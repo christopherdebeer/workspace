@@ -177,6 +177,33 @@ for (let round = 1; round <= ROUNDS; round++) {
 // the pattern, and pictures: the settled jacket from in front and the weapon side, coloured by stretch (red tight,
 // blue slack), and the pattern's pieces flat
 Object.assign(P, best.P); G = best.G; S = best.S;
+
+// the neckline against the neck: each piece's stretch of it (its length dressed against its paper's, along the collar's
+// seam, which is sewn to it), and a loop round the trunk and neck at the neckline's height, cut where the neckline's
+// pieces meet: is the neckline longer or shorter than the neck there, and where
+if (fieldNeck) {
+  const cpc = G.pieces.find((p) => p.kind === 'collar'), sts = G.stitches.filter((st) => st.seam === 'collar');
+  const Xs = (i) => [S.x[i * 3], S.x[i * 3 + 1], S.x[i * 3 + 2]], d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const pieceOf = (i) => G.pieces.find((pc) => i >= pc.base && i < pc.base + pc.rows * pc.cols)?.name;
+  const centre = [(B.shoulder[0] + B.rearShoulder[0]) / 2, 0, (B.shoulder[2] + B.rearShoulder[2]) / 2];
+  const yN = sts.reduce((m, st) => m + S.x[st.p * 3 + 1], 0) / sts.length;
+  const out = (y, a) => { const dir = [Math.cos(a), 0, Math.sin(a)], c0 = [centre[0], y, centre[2]], inside = (m) => fieldNeck.at([c0[0] + dir[0] * m, y, c0[2] + dir[2] * m]).d < 0;
+    let lo = 0, hi = 0.15; for (let m = hi; m > 0; m -= 0.004) if (inside(m)) { lo = m; hi = m + 0.004; break; } for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (inside(m)) lo = m; else hi = m; } return [c0[0] + dir[0] * lo, y, c0[2] + dir[2] * lo]; };
+  const ang = (q) => Math.atan2(q[2] - centre[2], q[0] - centre[0]);
+  const by = {};
+  for (let c = 1; c < sts.length; c++) {
+    const k = pieceOf(sts[c].q) + '', a = Xs(cpc.base + c - 1), b = Xs(cpc.base + c);
+    const fa = G.flat[cpc.base + c - 1], fb = G.flat[cpc.base + c];
+    by[k] ??= { dressed: 0, paper: 0, neck: 0, hi: 0, n: 0 };
+    by[k].dressed += d3(a, b); by[k].paper += Math.hypot(fa[0] - fb[0], fa[1] - fb[1]);
+    // (the neck between the same two angles, at the neckline's own height there, and how high above the shoulder joints)
+    let a0 = ang(a), a1 = ang(b); while (a1 - a0 > Math.PI) a1 -= 2 * Math.PI; while (a0 - a1 > Math.PI) a1 += 2 * Math.PI;
+    let prev = out((a[1] + b[1]) / 2, a0); for (let s2 = 1; s2 <= 4; s2++) { const q = out((a[1] + b[1]) / 2, a0 + (a1 - a0) * s2 / 4); by[k].neck += d3(prev, q); prev = q; }
+    by[k].hi += (a[1] + b[1]) / 2 - (B.shoulder[1] + B.rearShoulder[1]) / 2; by[k].n++;
+  }
+  console.log(`\nthe neckline against the neck (mean height ${(1000 * yN).toFixed(0)} mm):`);
+  for (const [k, v] of Object.entries(by)) console.log(`  ${k.padEnd(4)} paper ${(1000 * v.paper).toFixed(0)} mm, dressed ${(1000 * v.dressed).toFixed(0)} mm (${(100 * (v.dressed / v.paper - 1)).toFixed(1)}%), the neck there ${(1000 * v.neck).toFixed(0)} mm, ${(100 * v.hi / v.n).toFixed(1)} cm above the shoulder joints`);
+}
 console.log(`\nbest: ${pct(best.score)} (stretch p90 and half the seams' p90 gap)`);
 writeFileSync(new URL('../client/piste/look/jacket-pattern.json', import.meta.url), JSON.stringify(P, null, 1));
 // the settled jacket, for the game to dress the fencers in (the default; `?jacket=loft` for the old one): its points in the fencer's frame (this one

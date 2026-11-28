@@ -101,7 +101,7 @@ export function draftJacket(B: Body): JacketPattern {
     length, stations, widths: { FW: [...q], FR: [...q], BW: [...q], BR: [...q] },
     // (over the shoulder: the trunk's depth there, front and behind, is climbed to the seam on top)
     lengths: (() => { const S = slice(B, B.shoulder[1] - 0.05), fr = S.radius(scale(B.r, -1)), bk = S.radius(B.r); return { FW: length + fr, FR: length + fr, BW: length + bk, BR: length + bk }; })(),
-    armhole: (B.shoulder[1] - 0.15) - hem, drop: 0.045, neckW: 0.075, neckFront: 0.085, neckBack: 0.025, hemSide: 0.14, hemPoint: 0.06,
+    armhole: (B.shoulder[1] - 0.15) - hem, drop: 0.045, neckW: 0.081, neckFront: 0.09, neckBack: 0.025, hemSide: 0.14, hemPoint: 0.06,
     shoulderW: 0.19,
     // (the rear sleeve's cuff fitted to the bare wrist, 21 cm round (the weapon's goes into the glove's gauntlet))
     // (the weapon sleeve cut bent, as a fencing jacket's is, for the arm in guard: a straight tube round a bent arm has
@@ -131,8 +131,10 @@ export interface Piece { name: string; rows: number; cols: number; flat: [number
 export interface Stitch { p: number; q: number; q2: number; t: number; /** which seam it's part of */ seam?: string }
 /** a point held at a place (a cuff under the glove's gauntlet) */
 export interface Pin { p: number; at: V; /** held round, not up and down: free to rise and fall */ level?: boolean;
-  /** held up: its height kept this far above another point's (a collar's stand above its seam, however the neckline moves);
-   * round, it goes where the cloth's own lengths take it */ stand?: { below: number; rise: number } }
+  /** held up: its height kept this far above another point's (a collar's stand above its seam, however the neckline
+   * moves). Exactly: held only from below, or to a height worked out from how far it leans now, the band drew its seam
+   * up after it a little each pass and the neckline climbed the neck, 5 cm. Round, it goes where the cloth's own
+   * lengths take it */ stand?: { below: number; rise: number } }
 /** a point kept no further than a length from a place (the crotch strap: the hem in front and behind, held to where the
  * strap passes under the crotch) */
 export interface Tie { p: number; at: V; len: number }
@@ -406,9 +408,8 @@ export function meshJacket(P: JacketPattern, B: Body): Garment {
     // (no: up. The neckline rises as the shoulders are sewn and take the jacket's weight, 2 to 3 cm at the back; the rim
     // held at a height, the seam climbed past it and the band turned down; held round too as it rose, it was stretched a
     // quarter. Interfaced, it stands its height above its own seam, wherever that comes to, and round its own length)
-    // (its rise what the band's height leaves once it's leant in from the neckline to the neck there: held a full band's
-    // height up, it could only stand straight, a band's height off the neck)
     for (let c = 0; c < CC; c++) {
+      // (its rise what the band's height leaves once it's leant in from the neckline to the neck there, as laid)
       const lo = piece.at[c], hi = piece.at[(CR - 1) * CC + c], lean = Math.hypot(hi[0] - lo[0], hi[2] - lo[2]);
       pins.push({ p: n + (CR - 1) * CC + c, at: hi, level: true, stand: { below: n + c, rise: Math.sqrt(Math.max((0.7 * HIGH) ** 2, HIGH ** 2 - lean ** 2)) } });
     }
