@@ -21,13 +21,14 @@ const B = {
 };
 // (fitted on the undressed body (look/body.ts), its distance sampled once over a box round it; CAPSULES=1: on the
 // capsules, as before)
-let field = null, fieldTrunk = null;
+let field = null, fieldTrunk = null, fieldNeck = null;
 if (!process.env.CAPSULES) {
   const t0 = Date.now(), bare = M.bareBody(f), lo = [F.o[0] - 0.6, 0.4, -0.6], hi = [F.o[0] + 0.6, 1.75, 0.6];
   const trunkOnly = { parts: bare.parts.filter((p) => p.name === 'trunk' || p.name.startsWith('thigh')) };
   // (the box only as big as the jacket can reach: hips to above the shoulders, out past the hands)
+  fieldNeck = M.bodyField({ parts: bare.parts.filter((p) => p.name === 'trunk' || p.name === 'head') }, [F.o[0] - 0.4, 1.0, -0.4], [F.o[0] + 0.4, 1.75, 0.4], 0.012);
   field = M.bodyField(bare, lo, hi, 0.012); fieldTrunk = M.bodyField(trunkOnly, [F.o[0] - 0.4, 0.45, -0.4], [F.o[0] + 0.4, 1.7, 0.4], 0.012);
-  B.dist = (p) => fieldTrunk.at(p).d; B.distAll = (p) => field.at(p).d;
+  B.dist = (p) => fieldTrunk.at(p).d; B.distAll = (p) => field.at(p).d; B.distNeck = (p) => fieldNeck.at(p).d;
   console.log(`the body's distance field: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 // (the breeches it goes on over: their settled surface (static/piste/breeches-draft.json), each point's side out the body's
@@ -50,6 +51,17 @@ if (!process.env.CAPSULES && process.env.BREECHES !== '0') {
     if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return { d: 1, n: [0, 1, 0] }; const o = ((k * ny + j) * nx + i) * 4; return { d: g[o], n: [g[o + 1], g[o + 2], g[o + 3]] }; } };
 }
 const P = M.draftJacket(B);
+// (TRACE_COLLAR=8,9,10,11: those columns of the collar through the settle, each tenth of a second: how high its upper
+// edge stands above where it's sewn (rise, mm), its seam's height and its rim's above the floor (mm))
+function traceCollar(G) {
+  if (!process.env.TRACE_COLLAR) return undefined;
+  const pc = G.pieces.find((p) => p.kind === 'collar'), cols = process.env.TRACE_COLLAR.split(',').map(Number), y0 = (B.shoulderY ?? 0);
+  const yOf = (x, i) => x[i * 3 + 1];
+  console.log('collar trace, columns ' + cols.join(' ') + ': rise (seam y / rim y), mm');
+  const row = (t, x) => console.log(`  t ${t.toFixed(1)}  ` + cols.map((c) => { const lo = pc.base + c, hi = pc.base + (pc.rows - 1) * pc.cols + c; return `${String(Math.round(1000 * (yOf(x, hi) - yOf(x, lo)))).padStart(4)} (${Math.round(1000 * (yOf(x, lo) - y0))}/${Math.round(1000 * (yOf(x, hi) - y0))})`; }).join('  '));
+  row(-0.1, G.at.flat());
+  return row;
+}
 if (process.env.OVERSIZE) { const k = Number(process.env.OVERSIZE); for (const qq of M.QUARTERS) P.widths[qq] = P.widths[qq].map((w) => w * k); for (const sd of ['W', 'R']) { P.sleeves[sd].round = P.sleeves[sd].round.map((x) => x * k); P.sleeves[sd].length *= 1.05; } for (const qq of M.QUARTERS) P.lengths[qq] += 0.08; P.shoulderW *= 1.1; }
 console.log('measured girths (cm), hem to shoulder:', P.stations.map((h) => (M.slice(B, B.pelvis[1] - 0.1 + h).girth * 100).toFixed(0)).join(' '));
 const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN; };
@@ -74,7 +86,7 @@ for (let round = 1; round <= ROUNDS; round++) {
   // (long enough to finish: shorter, the solver's unfinished business reads as tightness)
   // (put on as Fab does: pinned, weightless while sewn, then let fall, in small steps: a third of the time, settled as
   // far; SETTLE=old: the long settle it replaced)
-  S = process.env.SETTLE !== 'old' ? M.settle(G, B.bodyCaps, { mode: 'fab', seconds: Number(process.env.SECS ?? 3), sleeveCaps: B.sleeveCaps, body: field ?? undefined, trunkBody: fieldTrunk ?? undefined, under: under ?? undefined })
+  S = process.env.SETTLE !== 'old' ? M.settle(G, B.bodyCaps, { mode: 'fab', seconds: Number(process.env.SECS ?? 3), sleeveCaps: B.sleeveCaps, body: field ?? undefined, trunkBody: fieldTrunk ?? undefined, under: under ?? undefined, trace: traceCollar(G), collarBody: fieldNeck ?? undefined })
     : M.settle(G, B.bodyCaps, { seconds: 8, sleeveCaps: B.sleeveCaps, passes: 16, body: field ?? undefined, trunkBody: fieldTrunk ?? undefined });
   const X = (i) => [S.x[i * 3], S.x[i * 3 + 1], S.x[i * 3 + 2]];
   const strain = S.edges.map((e) => Math.hypot(...[0, 1, 2].map((k) => S.x[e.a * 3 + k] - S.x[e.b * 3 + k])) / e.rest - 1);

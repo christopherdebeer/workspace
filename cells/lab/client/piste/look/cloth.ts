@@ -301,7 +301,7 @@ export class GpuCloth {
     const ps = athlete.pieces.slice(0, 16), cols = (p: ClothPiece) => (p.closed ? p.J - 1 : p.J);
     this.N = ps.reduce((s, p) => s + p.R * cols(p), 0);
     this.H = Math.ceil(this.N / this.W);
-    { let off = 0; for (const p of ps) { this.kinds.push({ kind: p.kind, off, R: p.R, S: cols(p) }); off += p.R * cols(p); } }
+    { let off = 0; for (const p of ps) { this.kinds.push({ kind: p.kind, off, R: p.R, S: cols(p), joint: p.joint ?? 0.5 }); off += p.R * cols(p); } }
     const n = this.W * this.H, bind = new Float32Array(n * 4), bindN = new Float32Array(n * 4), jt = new Float32Array(n * 4), wt = new Float32Array(n * 4);
     const metaA = new Float32Array(n * 4), metaB = new Float32Array(n * 4), V = athlete.verts;
     this.pieces = new Int32Array(64);
@@ -324,7 +324,8 @@ export class GpuCloth {
         jt.set(V.subarray(v + 12, v + 16), t); wt.set(V.subarray(v + 16, v + 20), t);
         metaA.set([r, c, p.R, p.closed ? S : -S], t); // (MetaB: first texel; thickness, negative for a piece the arms don't press (the sleeves themselves); backstop
         // inset; ease. Packed so the solver reads ten textures: phones allow sixteen, and the renderer keeps three)
-        metaB.set([off, (p.kind.startsWith('sleeve') ? -1 : 1) * thickness(p), inset, slack], t);
+        // (the sign says sleeve: kept off zero so a sleeve with no pull toward the skin's curvature is still a sleeve)
+        metaB.set([off, (p.kind.startsWith('sleeve') ? -1 : 1) * Math.max(1e-6, thickness(p)), inset, slack], t);
       }
       off += p.R * S;
     });
@@ -383,12 +384,12 @@ export class GpuCloth {
 
   /** for the devtools: `f`'s cloth points now and where the skin carries them (x, y, z, and for the points the fold rule's
    * weight), and each piece's kind and first texel, read back off the card */
-  probe(f: object): { x: Float32Array; a: Float32Array; meta: Float32Array; pieces: { kind: string; off: number; R: number; S: number }[] } | null {
+  probe(f: object): { x: Float32Array; a: Float32Array; meta: Float32Array; rest: Float32Array; pieces: { kind: string; off: number; R: number; S: number; joint: number }[] } | null {
     const st = this.states.get(f); if (!st) return null;
     const gl = this.gl, read = (t: WebGLTexture) => { const fb = this.fb([t]), out = new Float32Array(this.W * this.H * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.readPixels(0, 0, this.W, this.H, gl.RGBA, gl.FLOAT, out); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return out; };
-    return { x: read(st.x), a: read(st.a[1].tex[0]), meta: read(this.stat.metaB), pieces: this.kinds };
+    return { x: read(st.x), a: read(st.a[1].tex[0]), meta: read(this.stat.metaB), rest: read(this.stat.rest0), pieces: this.kinds };
   }
-  private kinds: { kind: string; off: number; R: number; S: number }[] = [];
+  private kinds: { kind: string; off: number; R: number; S: number; joint: number }[] = [];
   /** the texture of `f`'s cloth points now (to draw with), or null before its first step */
   points(f: object): WebGLTexture | null { return this.states.get(f)?.x ?? null; }
   /** the welded seams (each sewn point's place on the edge it's sewn to), for drawing */

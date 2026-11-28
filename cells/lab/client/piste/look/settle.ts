@@ -20,7 +20,11 @@ export function settle(G: Garment, caps: Capsule[], o: { seconds?: number; thick
   mode?: 'fab';
   /** a garment it goes on over (the breeches, under the jacket): how far outside its surface a point is, which way is out;
    * the body's pieces (not the sleeves) kept two thicknesses off it */
-  under?: { at: (p: V) => { d: number; n: V } } } = {}): Settled {
+  under?: { at: (p: V) => { d: number; n: V } };
+  /** called every tenth of a second with the time and the points: for tracing how a part comes to rest */
+  trace?: (t: number, x: Float64Array) => void;
+  /** what the collar's kept off: the trunk and the head with its neck (not the arms beside it); else as the body's pieces */
+  collarBody?: { at: (p: V) => { d: number; n: V } } } = {}): Settled {
   const n = G.n, x = new Float64Array(n * 3), prev = new Float64Array(n * 3);
   G.at.forEach((p, i) => { x.set(p, i * 3); prev.set(p, i * 3); });
   const edges: Settled['edges'] = [];
@@ -32,7 +36,9 @@ export function settle(G: Garment, caps: Capsule[], o: { seconds?: number; thick
     }
   });
   // (the jacket's body goes round the trunk; its sleeves round the arms too, and the gussets under them)
-  const isSleeve = new Uint8Array(n); G.pieces.forEach((pc) => { if (pc.kind !== 'body') isSleeve.fill(1, pc.base, pc.base + pc.rows * pc.cols); });
+  // (the collar with the body's pieces: it goes round the neck, kept off the trunk alone, not pushed out by the head)
+  const isSleeve = new Uint8Array(n), isCollar = new Uint8Array(n);
+  G.pieces.forEach((pc) => { if (pc.kind === 'collar') isCollar.fill(1, pc.base, pc.base + pc.rows * pc.cols); else if (pc.kind !== 'body') isSleeve.fill(1, pc.base, pc.base + pc.rows * pc.cols); });
   // (the kit's fabric (cloth.ts): bending as the cube of its bending length, from the 0.12 it was set at for a 3 cm cloth)
   const k = { across: 1, along: 1, diag: 0.5, bend: 0.12 * (FABRIC.bendingLength / 0.03) ** 3 };
   const STEP = 0.005;
@@ -47,7 +53,9 @@ export function settle(G: Garment, caps: Capsule[], o: { seconds?: number; thick
   const pinAt = pinIds.map((i) => G.at[i]);
   const pinned = (t: number) => { const u = (t - 1.1) / 0.5; return u <= 0 ? 1 : u >= 1 ? 0 : 1 - u * u * (3 - 2 * u); };
   const P = (i: number): V => [x[i * 3], x[i * 3 + 1], x[i * 3 + 2]];
+  const every = Math.max(1, Math.round(0.1 / h));
   for (let s = 0; s < steps; s++) {
+    if (o.trace && s % every === 0) o.trace(s * h, x);
     // (the seams drawn closed gently, over two and a half seconds: pulled shut at once they fling the cloth)
     const seam = Math.min(1, (s * h) / (fab ? 0.8 : 2.5)), pw = fab ? pinned(s * h) : 0;
     // inertia and gravity (damped hard: it's settling, not moving)
@@ -81,7 +89,7 @@ export function settle(G: Garment, caps: Capsule[], o: { seconds?: number; thick
         const a = tie.p * 3, dx = x[a] - tie.at[0], dy = x[a + 1] - tie.at[1], dz = x[a + 2] - tie.at[2], l = Math.hypot(dx, dy, dz);
         if (l > tie.len) { const m = tie.len / l; x[a] = tie.at[0] + dx * m; x[a + 1] = tie.at[1] + dy * m; x[a + 2] = tie.at[2] + dz * m; }
       }
-      if (!o.free) for (const pn of G.pins ?? []) { if (pn.level) { x[pn.p * 3] = pn.at[0]; x[pn.p * 3 + 2] = pn.at[2]; } else x.set(pn.at, pn.p * 3); }
+      if (!o.free) for (const pn of G.pins ?? []) { if (pn.stand) x[pn.p * 3 + 1] = x[pn.stand.below * 3 + 1] + pn.stand.rise; else if (pn.level) { x[pn.p * 3] = pn.at[0]; x[pn.p * 3 + 2] = pn.at[2]; } else x.set(pn.at, pn.p * 3); }
       if (pw > 0) pinIds.forEach((i, k) => { for (let a = 0; a < 3; a++) x[i * 3 + a] += (pinAt[k][a] - x[i * 3 + a]) * 0.6 * pw; });
       // the body (look/body.ts): out of it, a little off it, the friction as below (the jacket's body out of the trunk
       // and thighs: an arm by the side is in its sleeve, outside the body of the jacket)
@@ -92,7 +100,7 @@ export function settle(G: Garment, caps: Capsule[], o: { seconds?: number; thick
         const m = lie - q.d; x[j] += q.n[0] * m; x[j + 1] += q.n[1] * m; x[j + 2] += q.n[2] * m;
       }
       if (o.body) { for (let i = 0; i < n; i++) {
-        const j = i * 3, q = (isSleeve[i] || !o.trunkBody ? o.body : o.trunkBody).at([x[j], x[j + 1], x[j + 2]]);
+        const j = i * 3, q = (isCollar[i] && o.collarBody ? o.collarBody : isSleeve[i] || !o.trunkBody ? o.body : o.trunkBody).at([x[j], x[j + 1], x[j + 2]]);
         if (q.d >= thick) continue;
         const m = thick - q.d; x[j] += q.n[0] * m; x[j + 1] += q.n[1] * m; x[j + 2] += q.n[2] * m;
         prev[j] = prev[j] + (x[j] - prev[j]) * 0.3; prev[j + 1] = prev[j + 1] + (x[j + 1] - prev[j + 1]) * 0.3; prev[j + 2] = prev[j + 2] + (x[j + 2] - prev[j + 2]) * 0.3;
@@ -115,5 +123,6 @@ export function settle(G: Garment, caps: Capsule[], o: { seconds?: number; thick
       }
     }
   }
+  o.trace?.(steps * h, x);
   return { x, edges };
 }

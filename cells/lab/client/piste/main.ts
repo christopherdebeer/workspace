@@ -540,6 +540,8 @@ function publish() {
     begin: () => runner?.begin(),
     startReplay: (from: number, to: number) => startReplay(from, to, to),
     clothProbe: () => renderer.cloth?.probe(bout.fencers[0]) ?? null,
+    // (for the devtools: on by whole frames, the cloth with it, as the still's run-on does: one history, sampled as it goes)
+    runFor: (sec: number) => { for (let s = 0; s < sec - 1e-9; s += 1 / 60) { tick(1 / 60, false); bout.drain(); renderer.simulate(bout); } return bout.t; },
   };
 }
 dressed.then(() => { runOn(); requestAnimationFrame(frame); });
