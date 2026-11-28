@@ -12,6 +12,7 @@
  */
 import { mergeDrafts } from './look/athlete';
 import { useFabric, OLD_FABRIC, CLOTH } from './look/cloth';
+import { KIT } from './look/athlete';
 import { Bout, type BoutEvent } from './bout';
 import { WEAPONS, EPEE } from './weapons';
 import { Opponent, Dummy, SPARRING, LEVELS } from './ai';
@@ -112,6 +113,8 @@ const you: Controller = {
 if (lesson) thumbs.allow = { ...lesson.controls };
 // (`fabric=old`: the kit in the lighter, stiffer cloth the dials were first set for, to compare)
 if (qs.get('fabric') === 'old') useFabric(OLD_FABRIC);
+// (`bib=off`: the mask without its bib, to see the jacket's collar and the neck under it)
+if (qs.get('bib') === 'off') KIT.bib = false;
 if (qs.has('sleevethick')) CLOTH.sleeveThick = Math.max(0, Number(qs.get('sleevethick')) || 0);
 if (qs.has('sleeveunfold')) CLOTH.sleeveUnfold = Math.max(0, Number(qs.get('sleeveunfold')) || 0);
 const renderer = new Renderer(canvas, { cloth: pick('cloth') === 'sim', clothStress: Number(qs.get('clothx') ?? 1) || 1 });
@@ -150,8 +153,9 @@ function view(b: Bout): View {
   // (\`armcam=angle,dist\`: close on the near fencer's weapon arm, from an angle (degrees, round from their right side,
   // toward the front), for judging the sleeve)
   if (qs.has('armcam')) {
-    const [deg, dist] = (qs.get('armcam') ?? '').split(',').map(Number), a = ((deg || 0) * Math.PI) / 180, d = dist || 1.1;
-    const at = madd(lerp(me.capsules[0].b, me.blade.guard, 0.5), [0, 0, 0], 0); at[1] -= 0.05;
+    const [deg, dist, onNeck] = (qs.get('armcam') ?? '').split(',').map(Number), a = ((deg || 0) * Math.PI) / 180, d = dist || 1.1;
+    // (a third number, 1: on the neck instead, the collar and the tops of the shoulders)
+    const at = onNeck ? madd(me.capsules[0].b, [0, 1, 0], 0.02) : madd(lerp(me.capsules[0].b, me.blade.guard, 0.5), [0, 0, 0], 0); if (!onNeck) at[1] -= 0.05;
     const dir = madd(me.frame.r.map((v) => v * Math.cos(a)) as V, me.frame.f, Math.sin(a));
     const eye = madd(at, dir, d); eye[1] += 0.12;
     return { eye, at, fov: 0.75, self: -1 };

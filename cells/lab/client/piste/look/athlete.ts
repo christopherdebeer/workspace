@@ -286,6 +286,8 @@ export function mergeDrafts(a: Draft, b: Draft): Draft {
 /** where the garments were sewn, as the last athlete built them (for devtools/piste-seams.mjs) */
 export const SEAMS: { what: string; rows: number[]; cols: number[]; heights: number[] }[] = [];
 
+/** what's worn that can be left off, for looking at what's under it (`bib=off`: the mask's bib, for the collar) */
+export const KIT = { bib: true };
 export function buildAthlete(o: { draft?: Draft; bare?: boolean } = {}): Athlete {
   const f = new Fencer(EPEE, 0, 1);
   f.pose();
@@ -684,6 +686,7 @@ export function buildAthlete(o: { draft?: Draft; bare?: boolean } = {}): Athlete
     r: a => [0.087 + 0.068*t + piping, 0.084 + 0.018*t + piping],
   });
   const bibWeights = (t: number): W => [[B.head, 0.85*(1-t)], [B.chest, 0.15 + 0.85*t]];
+  if (KIT.bib) {
   loft(m, Array.from({length:18}, (_,i)=>bibRow(i/17)), {
     arc: bibArc, panel: 5, seg: 40, col: white, mat: fab, tone: TONE.jacket,
     weights: i => bibWeights(i/17), extra: hx,
@@ -692,6 +695,7 @@ export function buildAthlete(o: { draft?: Draft; bare?: boolean } = {}): Athlete
     arc: bibArc, seg: 40, col: () => [0.42,0.41,0.38], mat: () => MAT.cloth,
     weights: i => bibWeights([0.945,0.975,1][i]), extra: hx,
   });
+  }
 
   // ── the weapon hand: a gloved hand on the grip ─────────────────────────────────────────────────────────────────
   {
