@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:10819ee8cf1eff3ca07b9bc04aeef40b9b348ff84d70c69a3d8296a901e05962",
-  "syncedAt": "2026-11-28T15:09:57.319Z",
+  "treeVersion": "tree:d9321b0aff13be364e30614dacae3e19c3a09d1f54bcaba111f5196f03f0bbb6",
+  "syncedAt": "2026-11-28T15:10:53.691Z",
   "files": {
     "README.md": "sha256:0bf552fbd99c966b00484b4d831c42db1b25a8420e2332a20e39db53d4747e0b",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -282,7 +282,7 @@
     "client/piste/input.ts": "sha256:3ddc13d9e3ea76b2cbde8926c8d85df30935a987e2cfd4b85d7b5f5d17a0d894",
     "client/piste/intent.ts": "sha256:090c6aac2512bf78248ce05c39c0080af0c658d6c8aa245d5303993ec232a281",
     "client/piste/lessons.ts": "sha256:d5482222aebd607311df2e720734a9a18aaa357acde6f6987c60465c7bc7d3fa",
-    "client/piste/look/athlete.ts": "sha256:0a8691df575ad44456f34a7889a4b55c94d4b723cc26ff4e61950c3b61bbf45b",
+    "client/piste/look/athlete.ts": "sha256:843570f6ff8ae8ffa2cde0a3d2bdbb95d01b0fdf8fa029f9c4e865142dca15ed",
     "client/piste/look/body.ts": "sha256:d2c82c2774832060c6fd5d7b22b24b09dd6602d799b33f3f1219dde7a8ef240a",
     "client/piste/look/breeches-pattern.json": "sha256:4787c4f88a88017a1c96b9b3793588dd6343ae7ebf254b225f3b7e7651b0cf62",
     "client/piste/look/breeches.ts": "sha256:59b8d2320b415ed16a7c958683c20a99805594294f41c4e41bd2e1db520403a5",
@@ -296,7 +296,7 @@
     "client/piste/look/settle.ts": "sha256:d832650f3f994a4a7dc2b98ff655035c5534d8169e79e92f332f9fcb9ddf441b",
     "client/piste/look/shaders.ts": "sha256:3fb25ff98fe08297136caae97536cf785e6e5b36551ecde530d46c88b9e7f8f1",
     "client/piste/look/tailor.ts": "sha256:c844cf372a931b4de2300a02e1919cd2ad3a01c693038f3105bacd6e3c7f6f60",
-    "client/piste/main.ts": "sha256:6b023c377078c2feeb182394e467a26c80d28de6372da1cbb700560a4d64f715",
+    "client/piste/main.ts": "sha256:93d7293166ddce2208904dfee5f53d7f923eba10eea417ebc4607b98b5c1711a",
     "client/piste/motion.ts": "sha256:d76ba85ffeccb29a22a90f66d523888ec30755846bd22828b5e110ffb938de3f",
     "client/piste/replay.ts": "sha256:fa4226219b7fd4ae798d0262db8a28a88869d6f5b0c80b7945c53b703bff9453",
     "client/piste/settings.ts": "sha256:f5d13b9affe640e88fb92af95687a83a37dc39d698cf0f0f1fc013ce51dc344c",
