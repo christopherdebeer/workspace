@@ -27,6 +27,28 @@ export interface Experiment {
 
 export const EXPERIMENTS: Experiment[] = [
   {
+    id: 'things', title: 'Things', group: 'Contemplation', tags: ['hci'],
+    blurb: 'Three things. Relate, enclose, compose, enter. A study of conceptualisation before computation: shared identities, private viewpoints, and abstractions made by inhabitants.',
+    page: 'static/things.html', preview: 'preview', readme: 'static/things.md', presets: [{label:'enter',query:''}],
+  },
+  {
+    id: 'truthmine', title: 'Truth Mine', group: 'Contemplation', tags: ['hci'],
+    blurb: 'Something is changing. Leave a trace, compare moments, compose an instrument and leave it for another inhabitant. A small experiment in a world that grows through inquiry.',
+    page: 'static/truthmine.html', preview: 'preview', readme: 'static/truthmine.md', presets: [{label:'enter',query:''}],
+  },
+  {
+    id: 'penny', title: 'Penny Vision', group: 'Perception', tags: ['hci'],
+    blurb: 'Virtual reality for small change. Three engraved optical plates in red and cyan. Turn the specimen, rack the focus, and watch the two impressions register.',
+    page: 'static/penny.html', preview: 'preview', readme: 'static/penny.md',
+    presets: [{ label: 'Armillary', query: 'plate=armillary' }, { label: 'Volute', query: 'plate=volute' }],
+  },
+  {
+    id: 'piste', title: 'Piste', group: 'Play', tags: ['hci'],
+    blurb: 'A fencing bout seen through your own mask, with two thumbs. Nothing in it is animated: the épée is a flexible blade solved in two-thousandths of a second (a tapered beam with its set, held by a hand of two heavy points pulled by muscles that can only push so hard), so a beat on the foible moves it and a beat on the forte doesn\'t, a bind slides, a point pressed home bends the blade into an arc. The tip is a button: it has to be pushed along its axis with 750 g for a couple of milliseconds to light the lamp, and the box gives the other fencer 45 ms to answer. The left thumb is the body (push up to extend, further to lunge; tap to advance; down to retreat), the right thumb the hand (across to parry, up and down for the point). Fourteen lessons teach it in the order a fencer learns: distance, the straight arm, the lunge, the advance-lunge, the parries in quarte, sixte, septime and octave with their ripostes, the stop-hit, the point in line, the beat attack, the disengage, the one-two, second intention. A coach sets each one up, a judge reads the bout (was the arm first? where did the parry meet?), and the pace speeds up as you get it right. Against an opponent, bullet time slows the moments that decide a touch, less at each level, and every touch is replayed slowly from the side. An arm held out tires in seconds; the opponent goes for whatever your bell leaves open, won\'t walk onto your point in line, and beats a tired one. Three minutes on the clock, then a priority minute.',
+    page: 'static/piste.html', preview: 'preview&seed=2&t=2', readme: 'static/piste.md',
+    presets: [{ label: 'learn or fence', query: '' }, { label: 'the study: one step, one turn of the wrist', query: 'study' }, { label: 'lesson: parry quarte', query: 'lesson=quarte' }, { label: 'lesson: the one-two', query: 'lesson=one-two' }, { label: 'novice (bullet time)', query: 'level=0' }, { label: 'master (none)', query: 'level=3' }, { label: 'watch', query: 'auto' }, { label: 'from the side', query: 'auto&view=side&readout' }, { label: 'slowly, from the side', query: 'auto&view=side&readout&time=0.2' }, { label: 'over the shoulder', query: 'auto&view=over' }, { label: 'a dummy to hit', query: 'ai=dummy' }, { label: 'a dummy, arm out', query: 'ai=line&readout' }, { label: 'foil', query: 'weapon=foil' }, { label: 'to fifteen', query: 'to=15' }],
+  },
+  {
     id: 'roofjumps', title: 'Roof Jumps', group: 'Play',
     blurb: 'A figure running over an endless city of rooftops, in any direction, leaping whatever is in the way. A study of two things only: the geometry (chunks of plain boxes on a one-metre lattice, made from a seed as you reach them, with the places a hand can take tagged on them: edges, sills, pipes, rails) and a rigged figure of thirteen blocks whose every pose is worked out from what it is doing, its hands taken to whatever hold is in reach. Hold a direction and it does the rest: it finds where it can next stand and throws itself there by whatever move suits (a hop over clutter, a split bound or a flip across a gap, a spring up a storey, a dive down one and a roll out, a slow glide for the long ones), dashes off a clean landing, balances along ledges, runs along walls and up them. Drawn as plainly as it can be, on purpose: one grey, one light, so that looks can be tried over the same geometry later.',
     page: 'static/roofjumps.html', preview: 'preview&seed=1&t=5', readme: 'static/roofjumps.md',

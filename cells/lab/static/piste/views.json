@@ -1,0 +1,95 @@
+[
+ {
+  "group": "The look",
+  "views": [
+   {
+    "name": "study-start",
+    "title": "The study: en garde in the daylight room",
+    "caption": "five quiet seconds to judge the look by: the opponent at their line, your bell low on the right, the windows' light on the floor",
+    "file": "v-study-start.jpg"
+   },
+   {
+    "name": "study-closer",
+    "title": "One step closer",
+    "caption": "the same moment a step later: how much nearer they are, read off their size, the piste's lines and the window light sliding under them",
+    "file": "v-study-closer.jpg"
+   },
+   {
+    "name": "study-rolled",
+    "title": "Your hand rolled",
+    "caption": "the wrist turned a little: the blade's faces take the window differently, the bell (mounted off-centre) shifts, the glove turns",
+    "file": "v-study-rolled.jpg"
+   }
+  ]
+ },
+ {
+  "group": "Learning",
+  "views": [
+   {
+    "name": "menu",
+    "title": "Learn, or fence",
+    "caption": "seven lessons in the order a beginner learns them; four opponents, each allowing less bullet time",
+    "file": "v-menu.jpg"
+   },
+   {
+    "name": "brief",
+    "title": "A lesson’s brief",
+    "caption": "what the master says before the first repetition",
+    "file": "v-brief.jpg"
+   },
+   {
+    "name": "lesson",
+    "title": "A lesson under way",
+    "caption": "the coach about to attack on your inside line; the count of good repetitions at full speed, and the pace",
+    "file": "v-lesson.jpg"
+   },
+   {
+    "name": "verdict",
+    "title": "The verdict",
+    "caption": "the judge reads the bout: here, no parry at all, and what to do instead",
+    "file": "v-verdict.jpg"
+   },
+   {
+    "name": "replay",
+    "title": "The touch again",
+    "caption": "after each touch, the last second again, slowing into the hit, from the side, with what happened written as it happens",
+    "file": "v-replay.jpg"
+   }
+  ]
+ },
+ {
+  "group": "The bout",
+  "views": [
+   {
+    "name": "mask",
+    "title": "En garde, through the mask",
+    "caption": "at the lines, before allez: their point toward you, your own bell low on the right",
+    "file": "v-mask.jpg"
+   },
+   {
+    "name": "close",
+    "title": "In distance",
+    "caption": "a riposte coming: their bell turned toward your blade, your blade crossing theirs",
+    "file": "v-close.jpg"
+   },
+   {
+    "name": "wrist",
+    "title": "Touched on the arm",
+    "caption": "your bell covered your chest, so they went for what it didn't: your arm. Their lamp is lit",
+    "file": "v-wrist.jpg"
+   },
+   {
+    "name": "double",
+    "title": "A touch, from the side",
+    "caption": "the lunge home, the blade bowed against the chest, your lamp lit; the clock under the score",
+    "file": "v-double.jpg"
+   },
+   {
+    "name": "readout",
+    "title": "What the box hears",
+    "caption": "the readout: the gap, each tip's force against its 7.35 N, how far each blade is bowed, how hard each hand is working, what the opponent is doing",
+    "file": "v-readout.jpg"
+   }
+  ]
+ }
+]
