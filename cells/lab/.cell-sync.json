@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:fd946c4e9d46ea74da82103e4f06bdcb9075b8e92746a1b91f8ff414ec8498bb",
-  "syncedAt": "2026-11-29T18:45:18.892Z",
+  "treeVersion": "tree:98fc3b6a0c1bb7f988c0195d79a1cbbda43b333cc583b18b6b7ebfb64d46d644",
+  "syncedAt": "2026-11-29T20:03:31.741Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1984,7 +1984,7 @@
     "static/dialogue/st-24.webp": "sha256:74325116499a42b6561647803e70af6e974b999cf54ba502d77778a0fc9389db",
     "static/dialogue/st-26a.webp": "sha256:327d857ac1d7723b56b3cc71f055ee947316e062b1efa348437a426acb4a6ed8",
     "static/dialogue/st-26b.webp": "sha256:e10de8d4204041cb01965f511706f9d1fd17ce68f92d0afafd16ff63c9d9a379",
-    "static/dialogue/trial.md": "sha256:457ed6619b6592d48d1b36d547cb6b29874e715721b5df25101280b2d00dbe9d",
+    "static/dialogue/trial.md": "sha256:55b022c6fdf55d4ae4d849c9f331fe7148112e919a280ad8a90ca5e1694400e7",
     "static/dialogue/v-cu-revised.jpg": "sha256:fd35f801a1c1932fb44975deb22d983e4837fbb65607fa70127e76e8617a9261",
     "static/dialogue/v-cu-written.jpg": "sha256:4f802738985e6d0f4418862c38eca567e8db81b8dff0570a442b79f54aa93989",
     "static/dialogue/v-exit-revised.jpg": "sha256:bc0082667738f96fad55ac1d26536b67cd60bec9b82d3ff8c001c8c93c1fa542",
@@ -2005,6 +2005,7 @@
     "static/dialogue/v-two-shot.jpg": "sha256:8253f4d621c64fc044f3fa5c61039329fdb5be115336e8a78a92963b8c078624",
     "static/dialogue/views.json": "sha256:09a034b29085521338e0bdde4f191a3475b84ba65bb98d3d8071e49fd7d20e81",
     "static/dialogue/views.md": "sha256:25b776f6b0932b25b54a83656df5675977a28406a6d586c1402de443498b41f7",
+    "static/dialogue/voices.json": "sha256:94538f02bfde2ef0598ea01b46b648b589590c3ee96a0bd289d74c626fe404f7",
     "static/drawer.html": "sha256:157cad920b3c059f45b7e69c9e00b918b10bbf45a896cab9ce2267bb8839487f",
     "static/drawer.md": "sha256:cd284234ae2e25da381d5c60115a81da51a4ffafc7b6b3e68da291e1c9d0dcfe",
     "static/drawer/v-closed.jpg": "sha256:5d4985d748ec0c3993d006c45fa174fe512cec720a629a0b64f9fd6f20910c65",

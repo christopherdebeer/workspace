@@ -1,0 +1,19 @@
+{
+ "about": "The voice shortlist for A Dialogue, from Higgsfield's preset voices (text2speech_v2; voice_type 'preset'). Chosen by ear from Higgsfield's sample clips; to be auditioned on the script's own lines before one is cast per part.",
+ "engine": { "model": "text2speech_v2", "variant": "elevenlabs", "quote": "0.15 credits for a short line (2026-11-29)" },
+ "william": [
+  { "name": "Bob", "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c" },
+  { "name": "Desmond", "voice_id": "563f728c-e249-5a85-97ab-8461e8c09da6" }
+ ],
+ "stranger": [
+  { "name": "Brooks", "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598" },
+  { "name": "Knox", "voice_id": "195e386a-cb61-5c1b-a53b-0e2f0669c408" },
+  { "name": "Grady", "voice_id": "e2a2d2e6-9ed2-59cd-82af-feaa27f8a678" },
+  { "name": "Cillian", "voice_id": "d8ba9f14-8a24-44db-932b-99e16c45bd32" },
+  { "name": "Arthur", "voice_id": "30fc8796-ceb6-4a66-b3a7-4a145ef7f346" }
+ ],
+ "audition": {
+  "william": ["Hmm? It's fine.", "Excuse me!?", "Um... This is where my trip ends. Good evening."],
+  "stranger": ["So what you reading, eh?", "Haha, yeah... Life, it'll kill ya.", "In the end, the ledger either balances or it doesn't."]
+ }
+}

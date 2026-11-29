@@ -62,9 +62,13 @@ minimum, and cut to its length.
 
    Whatever isn't ready when the trial starts gets made in it, on Nano Banana Pro (unlimited there).
 2. **No more set photographs.** From every camera the photographs already cover 89–98% of the carriage.
-3. **The voices.** Cast William and the Stranger from Higgsfield's preset voices by ear: Fraser, Callum,
-   Callan, Archie and Cillian are candidates by name only and need listening to. Every line in the sheet is
-   then one speech job each in the trial.
+3. **The voices (shortlisted).** Chosen by ear from Higgsfield's preset voices (`voices.json`):
+   - William: Bob, Desmond.
+   - The Stranger: Brooks, Knox, Grady, Cillian, Arthur.
+
+   Next, an audition: each candidate reads three of his part's lines (the quiet one, the sharp one, the long
+   one) through the ElevenLabs engine. That's 21 lines at 0.15 credits each, about 3 credits; it doesn't need the
+   trial, and it's unlimited in it. Then cast one voice per part, and every line in the sheet is one job each.
 4. **The requests**, one per shot, already written (`trial.json`): start frame, end frame where the shot moves
    (9's turn, 18's push-in, 5, 6, 22, 23), both identity crops, the sheet's "what we see" and its lines.
 5. **For the fill-in test (built):**
