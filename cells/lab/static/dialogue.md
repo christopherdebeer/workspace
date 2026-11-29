@@ -199,6 +199,12 @@ reflections, now of the projected carriage. Then the camera moves (`?move=right,
 ![Swung 35° round the table](dialogue/v-proj-around.jpg)
 ![What it covers, from there](dialogue/v-proj-coverage.jpg)
 
+In the page, **Pass** (or `g`, or `?pass=projected`) puts every photograph made over the current
+geometry onto the carriage at once, up to four, seen through whatever camera is in use: a shot's
+camera as the film plays, or orbit. Each surface takes the photograph that saw it most squarely
+and from nearest; the people stay blockout over them. **Coverage**, the next pass, shows what the
+photographs reach.
+
 `node cells/lab/devtools/dialogue-project.mjs` renders the moves and measures coverage, the share
 of visible carriage the photograph covers. Seen from its own camera, the projection matches the
 photograph (mean difference 8/255, mostly the windows and JPEG):

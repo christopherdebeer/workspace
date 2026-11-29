@@ -8,14 +8,14 @@
  * Beside it, the whole production sheet (panel.ts): this shot's row, the shot list, the generation
  * plan, the Bible, the references and the script.
  *
- * `?t=` seconds or `?shot=` a shot to start at; `?view=shot|plan|orbit`; `?cc=0` no captions;
+ * `?pass=projected|coverage` (or Pass, g) the generated photographs on the carriage; `?t=` seconds or `?shot=` a shot to start at; `?view=shot|plan|orbit`; `?cc=0` no captions;
  * `?sheet=shot|list|gen|bible|refs|script|rev` opens the sheet; `?rev=0` the sheet as written; `?paused`; `?preview` the lab's card
  * (no controls, looping). `window.__dialogue` is for a harness.
  */
 import { Renderer, type Box, type Pass, type Rect } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { TABS, mountPanel, type Tab } from './panel';
-import { CAMS, CLASSES, LANDMARKS, WALL, carriage, classOf, shotCam, state } from './world';
+import { CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, state } from './world';
 import { REVISED, revisionsFor } from './revisions';
 import { OBSERVATIONS } from './projections';
 import { MESHES } from './meshes';
@@ -51,19 +51,29 @@ function obsCam() {
   if (a) { const d = sub(eye, target), r = rotY(d, a); eye = [target[0] + r[0], target[1] + r[1], target[2] + r[2]]; }
   return { eye, target, mm: Number(q.get('mm')) || o.mm };
 }
-const PASSES: Pass[] = ['beauty', 'depth', 'normal', 'lines', 'ids', 'pose'];
+/** the photographs made over this geometry (projections.ts), for the Projected and Coverage passes */
+const MINE = OBSERVATIONS.filter((o) => o.geo === GEO);
+const PASSES: Pass[] = ['beauty', 'depth', 'normal', 'lines', 'ids', 'pose', ...(MINE.length ? ['projected', 'coverage'] as Pass[] : [])];
 let pass: Pass = PASSES.find((p) => p === q.get('pass')) ?? 'beauty';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const canvas = $<HTMLCanvasElement>('view');
 const R = new Renderer(canvas);
 for (const m of Object.values(MESHES)) R.addMesh(m);
-if (obs) {
-  const im = new Image();
-  R.coverage = q.has('coverage');
-  im.onload = () => { R.setObservation(im, mul(perspective(vfovAt(obs.mm, obs.aspect), obs.aspect, 0.1, 40), obsView!), obs.eye); obsReady = true; if (!playing) draw(); };
-  im.src = (document.documentElement.dataset.assets ?? '') + obs.image;
+/** load observations and hand them to the renderer (all of them before any is drawn) */
+let obsLoading = false;
+function loadObservations(list: typeof OBSERVATIONS) {
+  if (obsLoading || !list.length) return;
+  obsLoading = true;
+  Promise.all(list.map((o) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = (document.documentElement.dataset.assets ?? '') + o.image; })))
+    .then((ims) => {
+      ims.forEach((im, k) => { const o = list[k]; R.addObservation(im, mul(perspective(vfovAt(o.mm, o.aspect), o.aspect, 0.1, 40), lookAt(o.eye, o.target, [0, 1, 0])), o.eye); });
+      obsReady = true; if (!playing) draw();
+    })
+    .catch(() => { obsLoading = false; });
 }
+if (obs) loadObservations([obs]);
+else if (pass === 'projected' || pass === 'coverage') loadObservations(MINE);
 const STATIC = carriage();
 
 type View = 'shot' | 'plan' | 'orbit';
@@ -106,7 +116,11 @@ $('play').onclick = toggle;
 $('prev').onclick = () => jump(-1);
 $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
-const nextPass = () => { pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length]; sync(); };
+const nextPass = () => {
+  pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length];
+  if ((pass === 'projected' || pass === 'coverage') && !obs) loadObservations(MINE);
+  sync();
+};
 $('pass').onclick = nextPass;
 $('inset').onclick = () => { inset = !inset; sync(); };
 for (const v of ['shot', 'plan', 'orbit'] as View[]) $(`v-${v}`).onclick = () => { view = v; sync(); };
@@ -138,7 +152,7 @@ function sync() {
   $('cc').classList.toggle('on', cc);
   $('pass').textContent = pass === 'beauty' ? 'Pass' : pass.charAt(0).toUpperCase() + pass.slice(1);
   $('pass').classList.toggle('on', pass !== 'beauty');
-  $('pass').hidden = view !== 'shot';
+  $('pass').hidden = view === 'plan';
   $('inset').classList.toggle('on', inset);
   $('inset').hidden = view !== 'shot';
   for (const v of ['shot', 'plan', 'orbit']) $(`v-${v}`).classList.toggle('on', v === view);
@@ -386,7 +400,9 @@ function draw() {
   const i = shotAt(t), shot = SHOTS[i], u = (t - STARTS[i]) / shot.secs;
   const st = state(t, { empty });
   const boxes = STATIC.concat(st.boxes);
-  const proj = obsReady && pass === 'beauty';
+  // (projected: the photographs on the carriage, through whatever camera this is; with ?project=, that one alone)
+  const proj = obsReady && ((!!obs && pass === 'beauty') || pass === 'projected' || pass === 'coverage');
+  R.coverage = q.has('coverage') || pass === 'coverage';
   if (proj) R.observe(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'));
   const active = shot.cam;
   const shown = new Set<string>();
@@ -396,7 +412,7 @@ function draw() {
     const r = L.frame, cam = frameCam(i, u);
     R.frame(r, [0, 0, 0]);
     poseCanvas.style.display = cam && pass === 'pose' ? '' : 'none';
-    if (cam && pass !== 'beauty') {
+    if (cam && pass !== 'beauty' && pass !== 'projected' && pass !== 'coverage') {
       const viewM = lookAt(cam.eye, cam.target, [0, 1, 0]), vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), viewM);
       const people = inView(st, cam.eye, cam.target, shot);
       if (pass === 'pose') drawPose(r, vp, people);
@@ -404,14 +420,18 @@ function draw() {
     } else if (cam) {
       const vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
       const opaque = boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark');
-      if (proj) R.projected(opaque, vp, cam.eye, 0.018, [0, 0, 0]); else R.boxes(opaque, vp, cam.eye, 0.018, [0, 0, 0]);
+      // (the photographs are of the empty set: the people stay blockout over them)
+      if (proj) { R.projected(opaque.filter((b) => b.tag !== 'fig'), vp, cam.eye, 0.018, [0, 0, 0]); R.boxes(opaque.filter((b) => b.tag === 'fig'), vp, cam.eye, 0.018, [0, 0, 0]); }
+      else R.boxes(opaque, vp, cam.eye, 0.018, [0, 0, 0]);
       R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
       // the carriage in the glass, as bright as it is (no boost for the men): strong against the night,
       // faint once the lit platform is outside (projected: the photograph's carriage, as the glass would show it)
       const mirrored = boxes.filter((b) => b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig');
       const lit = clamp(1 - (Math.abs(st.platform) - 25) / 40, 0, 1);
-      if (proj && !R.coverage) R.projectedReflections(mirrored, vp, cam.eye, WALL, 0.3 - 0.18 * lit);
-      else if (proj) { /* (coverage: the glass left out) */ }
+      if (proj && !R.coverage) {
+        R.projectedReflections(mirrored.filter((b) => b.tag !== 'fig'), vp, cam.eye, WALL, 0.3 - 0.18 * lit);
+        R.reflections(mirrored.filter((b) => b.tag === 'fig'), vp, cam.eye, WALL, 0.26 - 0.18 * lit);
+      } else if (proj) { /* (coverage: the glass left out) */ }
       else R.reflections(mirrored, vp, cam.eye, WALL, 0.26 - 0.18 * lit);
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
@@ -424,7 +444,8 @@ function draw() {
     const vp = mul(perspective(0.8, r.w / r.h, 0.05, 300), lookAt(eye, orbit.at, [0, 1, 0]));
     R.frame(r, [0.07, 0.075, 0.08]);
     const seen = boxes.filter((b) => b.tag !== 'ceil' && b.tag !== 'glass' && !(b.tag === 'ext' && (b.c[1] > 2.5 || b.e > 0)));
-    if (proj) R.projected(seen, vp, eye, 0.01, [0.07, 0.075, 0.08]); else R.boxes(seen, vp, eye, 0.01, [0.07, 0.075, 0.08]);
+    if (proj) { R.projected(seen.filter((b) => b.tag !== 'fig'), vp, eye, 0.01, [0.07, 0.075, 0.08]); R.boxes(seen.filter((b) => b.tag === 'fig'), vp, eye, 0.01, [0.07, 0.075, 0.08]); }
+    else R.boxes(seen, vp, eye, 0.01, [0.07, 0.075, 0.08]);
     R.lines(camLines(false, active), vp, true);
     for (const k of CAM_KEYS) { label(k, vp, r, CAMS[k].eye, k === active, true); shown.add(k); }
   }

@@ -17,7 +17,8 @@ export interface Box { c: V3; s: V3; yaw: number; col: V3; e: number; tag: Tag; 
 const origin = (b: Box): V3 => (b.mesh && b.at ? b.at : b.c);
 export interface Rect { x: number; y: number; w: number; h: number }
 /** how the boxes are drawn: lit (the blockout), or as a conditioning pass */
-export type Pass = 'beauty' | 'depth' | 'normal' | 'ids' | 'lines' | 'pose';
+/** (projected and coverage: the generated photographs put back onto the carriage, and what they reach: projections.ts) */
+export type Pass = 'beauty' | 'depth' | 'normal' | 'ids' | 'lines' | 'pose' | 'projected' | 'coverage';
 /** the depth pass's encoding: grey = (1/d - 1/far) / (1/near - 1/far), d metres along the camera's axis; the range
  * is chosen per picture (`depthRange` in main.ts) and this is its default */
 export const DEPTH_RANGE: [number, number] = [0.6, 12];
@@ -48,30 +49,44 @@ void main(){
   col=mix(col, fogC, clamp(f,0.,1.));
   o=vec4(col*gain,1.);
 }`;
-// (an observation projected back: each fragment looks itself up in the photograph's camera; where that camera saw
-// it, facing it and unobstructed, it takes the photograph's colour; where not, dim stripes say so. A mirrored
-// fragment, in the window glass, looks up where it really is.)
+// (observations projected back, up to four: each fragment looks itself up in each photograph's camera, and takes
+// the photograph that saw it most squarely and from nearest (facing it, unobstructed); where none saw it, dim
+// stripes say so. A mirrored fragment, in the window glass, looks up where it really is.)
 const PROJ_FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec3 vW; in vec4 vC;
-uniform mat4 src; uniform vec3 srcEye; uniform sampler2D img; uniform sampler2D dep;
+uniform mat4 src0, src1, src2, src3; uniform vec3 se0, se1, se2, se3;
+uniform sampler2D img0, img1, img2, img3, dep0, dep1, dep2, dep3; uniform int nObs;
 uniform float mz; uniform float gain; uniform vec3 eye; uniform float fogD; uniform vec3 fogC; uniform int cov; out vec4 o;
+float look(mat4 src, vec3 se, sampler2D dep, vec3 P, vec3 N, out vec2 uv){
+  vec4 c=src*vec4(P+N*0.006,1.);
+  vec3 ndc=c.xyz/c.w; uv=ndc.xy*.5+.5; float d=ndc.z*.5+.5;
+  if(!(c.w>0.&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)) return 0.;
+  vec3 v=se-P; float dist=length(v), f=dot(N,v/dist);
+  if(f<=0.||d>texture(dep,uv).r+0.0004) return 0.;
+  return f/max(dist,.3);
+}
 void main(){
   vec3 N=normalize(vN), P=vW;
   if(mz!=0.){ P.z=2.*mz-P.z; N.z=-N.z; }
-  vec4 c=src*vec4(P+N*0.006,1.);
-  vec3 ndc=c.xyz/c.w; vec2 uv=ndc.xy*.5+.5; float d=ndc.z*.5+.5;
-  bool inF=c.w>0.&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.;
-  bool facing=dot(N,srcEye-P)>0.;
-  bool seen=inF&&facing&&d<=texture(dep,uv).r+0.0004;
+  vec2 u0,u1,u2,u3; float w0=0.,w1=0.,w2=0.,w3=0.;
+  w0=look(src0,se0,dep0,P,N,u0);
+  if(nObs>1) w1=look(src1,se1,dep1,P,N,u1);
+  if(nObs>2) w2=look(src2,se2,dep2,P,N,u2);
+  if(nObs>3) w3=look(src3,se3,dep3,P,N,u3);
+  float best=max(max(w0,w1),max(w2,w3));
+  bool seen=best>0.;
   if(cov==1){ o=vec4(vec3(seen?1.:.12)*gain,1.); return; }
   vec3 col;
-  if(seen) col=texture(img,vec2(uv.x,1.-uv.y)).rgb;
-  else {
+  if(!seen){
     vec3 L=normalize(vec3(.35,1.,.25)); float sh=.36+.40*max(dot(N,L),0.)+.18*(N.y*.5+.5);
     float st=step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)/16.));
     col=vC.rgb*sh*mix(.22,.34,st)+vec3(.0,.012,.03);
   }
+  else if(best==w0) col=texture(img0,vec2(u0.x,1.-u0.y)).rgb;
+  else if(best==w1) col=texture(img1,vec2(u1.x,1.-u1.y)).rgb;
+  else if(best==w2) col=texture(img2,vec2(u2.x,1.-u2.y)).rgb;
+  else col=texture(img3,vec2(u3.x,1.-u3.y)).rgb;
   float f=1.-exp(-length(vW-eye)*fogD);
   col=mix(col,fogC,clamp(f,0.,1.));
   o=vec4(col*gain,1.);
@@ -158,7 +173,7 @@ export class Renderer {
   private pu: Record<string, WebGLUniformLocation | null>;
   private meshVao = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   meshes: Record<string, Mesh> = {};
-  private obs: { img: WebGLTexture; dep: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3 } | null = null;
+  private obs: { img: WebGLTexture; dep: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3 }[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: false });
@@ -169,7 +184,7 @@ export class Renderer {
     this.u = Object.fromEntries(['vp', 'eye', 'fogD', 'fogC', 'gain', 'mode', 'view', 'dr'].map((k) => [k, gl.getUniformLocation(this.box, k)]));
     this.lu = gl.getUniformLocation(this.line, 'vp');
     this.proj = compile(gl, BOX_VS, PROJ_FS);
-    this.pu = Object.fromEntries(['vp', 'src', 'srcEye', 'img', 'dep', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov'].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
+    this.pu = Object.fromEntries(['vp', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov', 'nObs', ...[0, 1, 2, 3].flatMap((i) => [`src${i}`, `se${i}`, `img${i}`, `dep${i}`])].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
 
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
@@ -194,10 +209,11 @@ export class Renderer {
   }
 
   /**
-   * An observation to project: the photograph, and the camera it was taken through (`vp`, its view-projection;
-   * `eye`). Its depth, what that camera could see, is rendered by `observe`.
+   * An observation to project (up to four): the photograph, and the camera it was taken through (`vp`, its
+   * view-projection; `eye`). Its depth, what that camera could see, is rendered by `observe`.
    */
-  setObservation(image: TexImageSource, vp: M4, eye: V3) {
+  addObservation(image: TexImageSource, vp: M4, eye: V3) {
+    if (this.obs.length >= 4) return;
     const gl = this.gl;
     const img = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, img);
@@ -218,12 +234,16 @@ export class Renderer {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dep, 0);
     gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.obs = { img, dep, fb, w, h, vp, eye };
+    this.obs.push({ img, dep, fb, w, h, vp, eye });
   }
+  /** forget the observations (another set of them is wanted) */
+  clearObservations() { this.obs = []; }
 
   /** what the observation's camera could see: the scene's depth from it (call before drawing the frame) */
   observe(list: Box[]) {
-    const o = this.obs; if (!o) return;
+    for (const o of this.obs) this.observeOne(o, list);
+  }
+  private observeOne(o: { fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3 }, list: Box[]) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb);
     gl.disable(gl.SCISSOR_TEST);
@@ -236,19 +256,24 @@ export class Renderer {
     gl.enable(gl.CULL_FACE);
   }
 
-  get observing() { return !!this.obs; }
+  get observing() { return this.obs.length > 0; }
   /** draw coverage instead: white where the observation saw a surface, dark where it didn't */
   coverage = false;
 
   private useProj(vp: M4, eye: V3, fog: number, fogC: V3, gain: number, mz: number) {
-    const gl = this.gl, o = this.obs!;
+    const gl = this.gl;
     gl.useProgram(this.proj);
-    gl.uniformMatrix4fv(this.pu.vp, false, vp); gl.uniformMatrix4fv(this.pu.src, false, o.vp);
-    gl.uniform3fv(this.pu.srcEye, o.eye); gl.uniform3fv(this.pu.eye, eye);
+    gl.uniformMatrix4fv(this.pu.vp, false, vp); gl.uniform3fv(this.pu.eye, eye);
+    gl.uniform1i(this.pu.nObs, this.obs.length);
     gl.uniform1f(this.pu.fogD, this.coverage ? 0 : fog); gl.uniform3fv(this.pu.fogC, fogC); gl.uniform1f(this.pu.gain, gain); gl.uniform1f(this.pu.mz, mz);
     gl.uniform1i(this.pu.cov, this.coverage ? 1 : 0);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.img); gl.uniform1i(this.pu.img, 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.dep); gl.uniform1i(this.pu.dep, 1);
+    for (let i = 0; i < 4; i++) {
+      // (a slot without an observation still needs a texture bound: the first one's, never looked up)
+      const o = this.obs[Math.min(i, this.obs.length - 1)];
+      gl.uniformMatrix4fv(this.pu[`src${i}`], false, o.vp); gl.uniform3fv(this.pu[`se${i}`], o.eye);
+      gl.activeTexture(gl.TEXTURE0 + i * 2); gl.bindTexture(gl.TEXTURE_2D, o.img); gl.uniform1i(this.pu[`img${i}`], i * 2);
+      gl.activeTexture(gl.TEXTURE1 + i * 2); gl.bindTexture(gl.TEXTURE_2D, o.dep); gl.uniform1i(this.pu[`dep${i}`], i * 2 + 1);
+    }
     gl.activeTexture(gl.TEXTURE0);
   }
 
