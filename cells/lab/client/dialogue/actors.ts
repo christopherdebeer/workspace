@@ -29,6 +29,12 @@ export interface ActorPlate {
   /** the performance beat it shows: reading (head down to the book), or turned (eyes lifted to the Stranger, the
    * head turned toward him); chosen by the blocking's head turn at the time */
   beat: 'reading' | 'turned' | 'any';
+  /** seated (the default: in his seat) or standing (on his feet: rising, walking the aisle, leaving) */
+  posture?: 'seated' | 'standing';
+  /** the cameras it was made for: among the plates near enough, one made for the shot's camera is preferred */
+  cams?: string[];
+  /** the lenses it holds up on (where it is cropped short: at a wider lens its edge comes into frame) */
+  lenses?: number[];
   note: string;
 }
 
@@ -60,5 +66,20 @@ export const ACTORS: ActorPlate[] = [
     id: 'stranger-c2', who: 'stranger', image: 'a-stranger-c2.webp', width: 1024, height: 1536,
     eyes: { right: [398, 232], left: [504, 212] }, use: 'direct', azimuth: 8, beat: 'any',
     note: 'Astra, from R02: the Stranger for the C2 two-shot, empty hands, lips slightly parted, his attention on William at screen left; for shot 7 (“So what you reading, eh?”) and opposite the turned William in 15. Alpha 253 at most as made, brought to 255.',
+  },
+  {
+    id: 'stranger-c4', who: 'stranger', image: 'a-stranger-c4.webp', width: 1672, height: 941,
+    eyes: { right: [681, 355], left: [857, 365] }, use: 'direct', azimuth: 10, beat: 'any', cams: ['C4'], lenses: [50],
+    note: 'Sol: the Stranger close, head and shoulders, for C4 on 50 mm (shots 20, 23 and 25; cropped at the chest, so at 35 mm its edge is in frame and stranger-c2 stands in), his head turned a little toward William, watching. Pupils marked by hand; the matte pulled in a pixel and its fringe recoloured (a red and yellow halo at the hair).',
+  },
+  {
+    id: 'stranger-standing', who: 'stranger', image: 'a-stranger-standing.webp', width: 1672, height: 941,
+    eyes: { right: [790, 83], left: [830, 78] }, use: 'direct', azimuth: 0, beat: 'any', posture: 'standing',
+    note: 'Sol: the Stranger on his feet, full length, facing the lens, overcoat buttoned: rising out of his seat in 5 (C7) and walking up the aisle in 6 (C1). Pupils marked by hand (a 40 px eye span: placement is good to a few percent).',
+  },
+  {
+    id: 'william-leaving', who: 'william', image: 'a-william-leaving.webp', width: 1672, height: 941,
+    eyes: { right: [881, 100], left: [903, 99] }, use: 'direct', azimuth: 65, beat: 'any', posture: 'standing',
+    note: 'Sol: William standing to leave, walking to frame right, his bag on his shoulder, the book put away: for 22 (C8) and behind in 23. Three-quarter, so the far eye is half behind the nose and its mark an estimate; the eye span is only 22 px, and the scale with it.',
   },
 ];

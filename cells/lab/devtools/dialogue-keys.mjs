@@ -16,6 +16,9 @@ const out = args.find((a) => !a.startsWith('--')) ?? new URL('./out/keys/', impo
 const only = opt.only ? String(opt.only).split(',').map(Number) : null;
 const [u0, u1] = opt.at ? String(opt.at).split(',').map(Number) : [0.06, 0.94];
 const pad = (n) => String(n).padStart(2, '0');
+// (shots whose ends are no use as frames: 22 ends with William at the lens as he passes it, so its end is taken
+// mid-stride, out of his seat and past the Stranger)
+const AT = { 22: [u0, 0.65] };
 mkdirSync(out, { recursive: true });
 
 const shots = [];
@@ -26,7 +29,7 @@ await withWood(async (lab) => {
   for (const s of list) {
     if (s.cam === 'BLACK' || (only && !only.includes(s.n))) continue;
     const row = { n: s.n, cam: s.cam, mm: s.mm, secs: s.secs, setup: s.setup, size: s.size, says: s.says, keys: {} };
-    for (const [name, u] of [['start', u0], ['end', u1]]) {
+    for (const [name, u] of [['start', (AT[s.n] ?? [u0])[0]], ['end', (AT[s.n] ?? [u0, u1])[1]]]) {
       const page = await lab.open('plate&paused&cc=0&pass=projected', SIZE_WIDE);
       await page.evaluate(([n, u]) => window.__dialogue.at(n, u), [s.n, u]);
       await page.waitForTimeout(400);

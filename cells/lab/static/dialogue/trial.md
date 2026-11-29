@@ -74,6 +74,40 @@ minimum, and cut to its length.
    scorer as the plates: lines against chance, landmarks, the cards' body marks for drift), and a phone-size
    contact sheet of every take.
 
+## What came back (Sol, round 1)
+
+All nine came back. Each still was scored against its plate (`dialogue-score.mjs`: the share of the plate's line
+art kept, against chance; `lift` is the difference, and near 0 means the geometry was ignored):
+
+| still | for | lift | verdict |
+|---|---|---|---|
+| `st-01.webp` | 1, the glass | 0.45 | Holds the plate: the window, its surround and the rack where they are; William reading in the reflection, the Stranger far back at his seat. |
+| `st-13.webp` | 13, both in the glass | 0.30 | Holds it, dim as asked. (A brighter version, 0.28, reads as a window shot, not a reflection, and is left out.) |
+| `st-26a.webp` | 26, near | 0.48 | Holds it; the platform reads more as a metro than Waverley's lit glass roof. |
+| `st-26b.webp` | 26, far | 0.53 | Holds it, and with `st-26a` gives shot 26 a start and an end: he gets smaller as the train pulls away. |
+| `st-03.webp` | 3, the book | 0.08 | **Misread the plate.** It's shot from above his head, from his own eyes (knees at the top, hands at the bottom). The plate looks at the book from the facing seat, his torso behind it. Its navy blocks were his arms; here they became blue armrests the carriage doesn't have, and the pale lines of his legs became a stripe down the seat. |
+| `st-14.webp` | 14, the book again | 0.11 | The same misreading. Its continuity with 3 is right: the same book, the same dog-ear, the chapter opening. |
+| `st-24.webp` | 24, the notebook | 0.17 | The same overhead view, but it reads as his lap (the grey coat, no invented furniture). "Waverley 22:47" is right. |
+
+The inserts are kept for now: an overhead view from his own eyes works as an insert. The armrests in 3 and 14 don't
+belong to this carriage, though, and are worth one more pass, from the facing seat as the plate has it, or overhead
+with the teal moquette seat and no armrests.
+
+The three cards are registered (`actors.ts`):
+
+- `stranger-standing` stands in for him on his feet. He rises out of the top of C7 in 5; in 6 he walks up the
+  aisle in C1, the first time anyone moves in a picture.
+- `william-leaving` takes him out of his seat and past the Stranger in 22. The shot's end frame is now taken
+  mid-stride (65% of the way), because at its end he's at the lens.
+- `stranger-c4` is preferred for C4, but only on 50 mm (20, 23 and 25). It's cropped at the chest: at 35 mm the
+  crop's edge comes into the frame, so the C2 card stands in there. On 50 mm the edge falls below the 2.39:1
+  frame, but it's still in the open-gate start frame the video model gets. Extending it to the waist would cover
+  the 35 mm singles too.
+
+Cards now carry a posture (seated or standing), the cameras they were made for, and the lenses they hold up on.
+A standing card is chosen when he's on his feet, a seated one only when he's in his seat; between the two, while
+he rises, neither is used.
+
 ## The three days
 
 **Day 1: the recipe** (calibrate on three shots before spending on 26)

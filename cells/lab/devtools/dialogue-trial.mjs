@@ -30,6 +30,8 @@ for f in sys.argv[1:]:
   n=s+g+b; out[f.split('/')[-1]]={'seen':s/n,'unseen':g/n,'out':b/n}
 print(json.dumps(out))`, ...K.shots.flatMap((s) => Object.values(s.keys).map((k) => join(keys, k.coverage)))], { encoding: 'utf8' }));
 
+// (the stills made for the shots no plate holds, among the experiment's assets: start and, for 26, end)
+const STILLS = { 1: ['st-01.webp'], 3: ['st-03.webp'], 13: ['st-13.webp'], 14: ['st-14.webp'], 24: ['st-24.webp'], 26: ['st-26a.webp', 'st-26b.webp'] };
 const lines = (s) => s.says.filter((l) => /^[A-Z ]+:/.test(l));
 const grade = (k, s) => {
   const c = cov[k.coverage], set = c.seen + c.unseen;
@@ -43,7 +45,8 @@ const grade = (k, s) => {
 };
 const plan = K.shots.map((s) => {
   const sh = SHOTS.find((x) => x.n === s.n);
-  const g = { start: grade(s.keys.start, s), end: grade(s.keys.end, s) };
+  const still = STILLS[s.n];
+  const g = still ? { start: 'made', end: still[1] ? 'made' : 'still' } : { start: grade(s.keys.start, s), end: grade(s.keys.end, s) };
   // (an end frame only where it differs from the start: the turn, the push-in, the moves)
   const moves = /to|push|turn|stands|sits|walk|leav/i.test(`${sh.camera} ${sh.see} ${sh.size}`);
   const secs = Math.max(4, Math.ceil(sh.secs));
@@ -52,7 +55,8 @@ const plan = K.shots.map((s) => {
     n: s.n, cam: s.cam, mm: sh.mm, setup: s.setup, size: s.size, secs: sh.secs, generate: secs,
     grade: g, cards: [...new Set([...s.keys.start.cards, ...s.keys.end.cards])],
     coverage: { start: cov[s.keys.start.coverage], end: cov[s.keys.end.coverage] },
-    medias: { start_image: s.keys.start.file, ...(moves ? { end_image: s.keys.end.file } : {}) },
+    medias: still ? { start_image: `static/dialogue/${still[0]}`, ...(still[1] ? { end_image: `static/dialogue/${still[1]}` } : {}) }
+      : { start_image: s.keys.start.file, ...(moves ? { end_image: s.keys.end.file } : {}) },
     lines: said,
     prompt: [`Locked camera on a ${sh.mm}mm lens${/push/i.test(sh.camera) ? ', slow push in' : ''}; night train carriage, real interior, nothing in the set changes.`,
       sh.see, said.length ? `Dialogue: ${said.join(' ')}` : '', 'Restrained, realistic performance; no cuts.'].filter(Boolean).join(' '),
@@ -70,9 +74,9 @@ k,plan=sys.argv[1],json.load(open(sys.argv[2]))['shots']
 W,H,C=320,180,6; R=(len(plan)+C-1)//C; sheet=Image.new('RGB',(W*C,H*R),(0,0,0)); d=ImageDraw.Draw(sheet)
 col={'ready':(80,200,120),'thin':(240,180,40),'still':(230,70,60)}
 for i,p in enumerate(plan):
-  x,y=(i%C)*W,(i//C)*H; sheet.paste(Image.open(k+'/'+p['medias']['start_image']).resize((W,H)),(x,y))
+  x,y=(i%C)*W,(i//C)*H; f=p['medias']['start_image']; sheet.paste(Image.open((sys.argv[3]+'/'+f) if f.startswith('static/') else (k+'/'+f)).convert('RGB').resize((W,H)),(x,y))
   d.rectangle([x,y,x+W-1,y+22],fill=(0,0,0)); d.text((x+6,y+5),f"{p['n']} {p['cam']} {p['setup']}",fill=(255,255,255))
   d.rectangle([x+W-60,y,x+W-1,y+22],fill=col[p['grade']['start']]); d.text((x+W-54,y+5),p['grade']['start'],fill=(0,0,0))
-sheet.save(k+'/keys.jpg',quality=88)`, keys, join(keys, 'trial.json')]);
+sheet.save(k+'/keys.jpg',quality=88)`, keys, join(keys, 'trial.json'), new URL('..', import.meta.url).pathname]);
 const n = (g) => plan.filter((p) => p.grade.start === g).length;
-console.log(`${plan.length} shots: ${n('ready')} ready, ${n('thin')} thin, ${n('still')} need a still first → ${keys}trial.md, keys.jpg`);
+console.log(`${plan.length} shots: ${n('made')} made, ${n('ready')} ready, ${n('thin')} thin, ${n('still')} need a still first → ${keys}trial.md, keys.jpg`);

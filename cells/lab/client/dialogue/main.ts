@@ -422,7 +422,10 @@ const PARTS: Record<'william' | 'stranger', Set<string>> = {
 /** the card this shot shows a man by, if any: in the glass for a shot in the window at night, else direct */
 function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3): ActorPlate | null {
   const pose = who === 'william' ? st.william : st.stranger;
-  if (!cardsWanted() || !pose || pose.sit < 0.9) return null;
+  if (!cardsWanted() || !pose) return null;
+  // (seated in his seat, or on his feet; between the two, rising or lowering himself, no card holds him)
+  const posture = pose.sit >= 0.9 ? 'seated' : pose.sit <= 0.1 ? 'standing' : null;
+  if (!posture) return null;
   const use = shot.setup === 'Reflection' ? (seeThrough(st.platform, shot.n) ? null : 'glass') : 'direct';
   const wf = st.figures.find((f) => f.who === who);
   if (!wf) return null;
@@ -430,14 +433,17 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   // (`?beat=reading|turned` forces one, to compare the two through the same camera at the same instant)
   const forced = q.get('beat');
   const beat = forced === 'reading' || forced === 'turned' ? forced : Math.abs(pose.head ?? 0) > 0.2 ? 'turned' : 'reading';
-  const a = ACTORS.find((x) => x.who === who && x.use === use && (x.beat === beat || x.beat === 'any') && R.hasCard(x.id));
-  if (!a) return null;
+  const fits = ACTORS.filter((x) => x.who === who && x.use === use && (x.posture ?? 'seated') === posture && (posture === 'standing' || x.beat === beat || x.beat === 'any') && (!x.lenses || x.lenses.includes(shot.mm)) && R.hasCard(x.id));
+  if (!fits.length) return null;
   // (only near the angle the plate was made from: a seated man, the camera, or its mirror in the glass, within 40° of
   // the plate's view of his face)
   const side = Math.sign(target[2] - eye[2]) || 1, E: V3 = use === 'glass' ? [eye[0], eye[1], 2 * side * WALL - eye[2]] : eye;
   const d = norm([E[0] - wf.head[0], 0, E[2] - wf.head[2]]), f = wf.faces, R_: V3 = [-f[2], 0, f[0]];
   const az = (Math.atan2(dot(d, R_), dot(d, f)) * 180) / Math.PI;
-  return Math.abs(az - a.azimuth) <= 40 ? a : null;
+  // (of those near enough, one made for this camera first, then the nearest in angle; a beat of its own before 'any')
+  const near = fits.filter((x) => Math.abs(az - x.azimuth) <= 40);
+  const rank = (x: ActorPlate) => (x.cams?.includes(shot.cam) ? 0 : 1000) + (x.beat === beat ? 0 : 100) + Math.abs(az - x.azimuth);
+  return near.sort((x, y) => rank(x) - rank(y))[0] ?? null;
 }
 /**
  * The seated body's reference: where a man's collar, shoulders and book spine are, in his own frame (from his seat,
@@ -587,7 +593,8 @@ function draw() {
     } else if (cam) {
       const vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
       const cards = (['william', 'stranger'] as const).map((who) => ({ who, card: actorCard(who, shot, st, cam.eye, cam.target) })).filter((x) => !!x.card) as { who: 'william' | 'stranger'; card: ActorPlate }[];
-      const hidden = (use: 'direct' | 'glass') => (b: Box) => b.tag === 'fig' && cards.some((x) => x.card.use === use && PARTS[x.who].has(classOf(b) ?? ''));
+      // (a man on his feet carries his rucksack, and his card shows it: the box on his back goes with him)
+      const hidden = (use: 'direct' | 'glass') => (b: Box) => b.tag === 'fig' && cards.some((x) => x.card.use === use && (PARTS[x.who].has(classOf(b) ?? '') || (x.who === 'william' && x.card.posture === 'standing' && classOf(b) === 'rucksack')));
       const hideW = hidden('direct'), hideWg = hidden('glass');
       const opaque = boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark' && !hideW(b));
       // (the photographs are of the empty set: the people stay blockout over them)
