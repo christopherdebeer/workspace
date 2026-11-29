@@ -2,17 +2,22 @@
 // Renders every plate listed in client/dialogue/plates.mjs (each shot at its keys, every camera's view of the empty
 // set) in each pass, at one pixel per pixel, and writes static/dialogue/p-<shot>-<key>-<pass>.{png,jpg},
 // static/dialogue/s-<cam>-<pass>.{png,jpg} and static/dialogue/plates.json.
-// (node cells/lab/devtools/dialogue-plates.mjs [--only=7,13] [--no-set])
+// --wide: the open-gate plates instead (16:9, the same lens across, taller than the film), each name with `-169`
+// (p-07-a-169-depth.png), their manifest plates-169.json, and guide-169.png, the 2.39:1 frame on a transparent
+// ground, apart from the plates. Each run owns only its own files: the 2.39:1 set stays as it is (the control).
+// (node cells/lab/devtools/dialogue-plates.mjs [--wide] [--only=7,13] [--no-set])
 import { join } from 'node:path';
 import { writeFileSync, readdirSync, unlinkSync, statSync } from 'node:fs';
 import { withWood } from './harness.mjs';
-import { SIZE, PASSES, KEYS, SET, SURVEY } from '../client/dialogue/plates.mjs';
+import { SIZE as SIZE_FILM, SIZE_WIDE, PASSES, KEYS, SET, SURVEY } from '../client/dialogue/plates.mjs';
 process.env.EXPERIMENT = 'dialogue';
 process.env.READY = '__dialogue';
 const dir = new URL('../static/dialogue/', import.meta.url).pathname;
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => [a.slice(2).split('=')[0], a.split('=')[1] ?? true]));
 const only = opt.only ? String(opt.only).split(',').map(Number) : null;
 const pad = (n) => String(n).padStart(2, '0');
+const wide = !!opt.wide, SIZE = wide ? SIZE_WIDE : SIZE_FILM, tag = wide ? '-169' : '', manifest = wide ? 'plates-169.json' : 'plates.json';
+const mine = (f) => /^[ps]-.*\.(png|jpg)$/.test(f) && (wide ? f.includes('-169-') : !f.includes('-169-'));
 const ext = (p) => (p === 'beauty' ? 'jpg' : 'png');
 
 async function shoot(page, base, passes) {
@@ -34,7 +39,7 @@ await withWood(async (lab) => {
   const list = await probe.evaluate(() => window.__dialogue.shots);
   await probe.close();
   // (plates already made but no longer listed would linger: the run owns every p-* and s-* file)
-  if (!only) for (const f of readdirSync(dir)) if (/^[ps]-.*\.(png|jpg)$/.test(f) && (!opt['no-set'] || f.startsWith('p-'))) unlinkSync(join(dir, f));
+  if (!only) for (const f of readdirSync(dir)) if (mine(f) && (!opt['no-set'] || f.startsWith('p-'))) unlinkSync(join(dir, f));
   for (const s of list) {
     if (s.cam === 'BLACK' || (only && !only.includes(s.n))) continue;
     const keys = KEYS[s.n] ?? [0.5];
@@ -42,10 +47,10 @@ await withWood(async (lab) => {
       const page = await lab.open('plate&paused', SIZE);
       await page.evaluate(([n, u]) => window.__dialogue.at(n, u), [s.n, keys[k]]);
       await page.waitForTimeout(200);
-      const base = `p-${pad(s.n)}-${'abcdefgh'[k]}`;
+      const base = `p-${pad(s.n)}-${'abcdefgh'[k]}${tag}`;
       const files = await shoot(page, base, PASSES);
       const info = await page.evaluate(() => window.__dialogue.plate());
-      shots.push({ id: base.slice(2), ...info, files });
+      shots.push({ id: base.slice(2).replace(tag, ''), ...info, files });
       console.log(base, info.camera.name, `${info.camera.mm}mm`, info.subjects.map((x) => `${x.who}:${x.framing}`).join(' '), page.errors.length ? page.errors : '');
       await page.close();
     }
@@ -54,7 +59,7 @@ await withWood(async (lab) => {
     for (const cam of SET.cams) {
       const page = await lab.open(`plate&paused&empty&cam=${cam}&t=${SET.t}`, SIZE);
       await page.waitForTimeout(200);
-      const base = `s-${cam.toLowerCase()}`;
+      const base = `s-${cam.toLowerCase()}${tag}`;
       const files = await shoot(page, base, SET.passes);
       const info = await page.evaluate(() => window.__dialogue.plate());
       set.push({ id: cam, ...info, files });
@@ -64,7 +69,7 @@ await withWood(async (lab) => {
     for (const v of SURVEY) {
       const page = await lab.open(`plate&paused&empty&cam=${v.name}&eye=${v.eye}&target=${v.target}&mm=${v.mm}&t=${SET.t}`, SIZE);
       await page.waitForTimeout(200);
-      const base = `s-${v.name}`;
+      const base = `s-${v.name}${tag}`;
       const files = await shoot(page, base, SET.passes);
       const info = await page.evaluate(() => window.__dialogue.plate());
       set.push({ id: v.name, what: v.what, ...info, files });
@@ -73,17 +78,36 @@ await withWood(async (lab) => {
     }
   }
   conventions = await (await lab.open('plate&paused', SIZE)).evaluate(() => window.__dialogue.conventions);
+  if (wide) {
+    // (the guide: the film's frame and its centre, on a transparent ground, for checking a result against, never
+    // for giving a generator)
+    const g = await lab.open('plate&paused', SIZE), fh = Math.round(SIZE.width / 2.39), y = Math.round((SIZE.height - fh) / 2);
+    await g.setContent(`<html><body style="margin:0;background:transparent"><canvas id="c" width="${SIZE.width}" height="${SIZE.height}"></canvas></body></html>`);
+    await g.evaluate(([w, h, y, fh]) => {
+      const x = document.getElementById('c').getContext('2d');
+      x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(0, 0, w, y); x.fillRect(0, y + fh, w, h - y - fh);
+      x.strokeStyle = '#ff6b1f'; x.lineWidth = 2; x.strokeRect(1, y, w - 2, fh);
+      x.beginPath(); x.moveTo(w / 2 - 14, h / 2); x.lineTo(w / 2 + 14, h / 2); x.moveTo(w / 2, h / 2 - 14); x.lineTo(w / 2, h / 2 + 14); x.stroke();
+      x.fillStyle = '#ff6b1f'; x.font = '600 16px system-ui'; x.fillText('2.39:1', 10, y + 22);
+    }, [SIZE.width, SIZE.height, y, fh]);
+    await g.screenshot({ path: join(dir, 'guide-169.png'), omitBackground: true });
+  }
 });
 
-if (only) { console.log('(--only: plates.json left as it was)'); process.exit(0); }
-const bytes = readdirSync(dir).filter((f) => /^[ps]-/.test(f)).reduce((a, f) => a + statSync(join(dir, f)).size, 0);
-writeFileSync(join(dir, 'plates.json'), `${JSON.stringify({
+if (only) { console.log(`(--only: ${manifest} left as it was)`); process.exit(0); }
+const bytes = readdirSync(dir).filter(mine).reduce((a, f) => a + statSync(join(dir, f)).size, 0);
+writeFileSync(join(dir, manifest), `${JSON.stringify({
   film: 'A Dialogue',
   about: 'The blockout rendered as conditioning images for generating the film’s pictures. Each plate is one moment through one camera, in several passes of the same pixels. `shots` follows the shot list (revised: see the sheet’s Revisions); `set` is every camera of the plan looking through the empty carriage, and three survey cameras round the bay the two men sit in (facing seats, a table between them). Files sit beside this manifest: fetch /dialogue/a/<file> from the lab.',
   generated: new Date().toISOString(),
   size: SIZE,
+  ...(wide ? {
+    openGate: 'Open-gate plates: 16:9, the film’s lens, camera and centre, the same horizontal field of view, the vertical extended. The 2.39:1 frame is each plate’s `film.extraction`, and guide-169.png marks it on a transparent ground (for checking, not for the generator). The plates themselves carry no marks.',
+    guide: 'guide-169.png',
+    control: 'plates.json: the first plates (2.39:1, before the faces), kept unchanged as the control.',
+  } : {}),
   conventions,
   shots,
   set,
 }, null, 1)}\n`);
-console.log(`plates.json: ${shots.length} shot plates, ${set.length} set plates, ${(bytes / 1e6).toFixed(1)} MB of images`);
+console.log(`${manifest}: ${shots.length} shot plates, ${set.length} set plates, ${(bytes / 1e6).toFixed(1)} MB of images`);

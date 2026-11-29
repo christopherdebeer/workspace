@@ -58,3 +58,6 @@ export function project(vp: M4, p: V3): [number, number] | null {
 
 /** vertical field of view for a focal length on a full-frame sensor cropped to 2.39:1 */
 export const vfovFor = (mm: number) => 2 * Math.atan((36 / 2.39) / 2 / mm);
+/** the same lens's vertical field of view in a picture of another aspect, the 36 mm width (the horizontal field
+ * of view) kept: an open gate, taller than the film's 2.39:1, not a different lens */
+export const vfovAt = (mm: number, aspect: number) => 2 * Math.atan(18 / mm / aspect);

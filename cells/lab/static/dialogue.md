@@ -153,6 +153,37 @@ for beauty. Each plate entry has:
 `node cells/lab/devtools/dialogue-plates.mjs` makes the plates from `client/dialogue/plates.mjs`,
 which lists which moments of which shots, and the survey cameras.
 
+**Open gate, faces, landmarks.** The first generations kept the look but not the geometry. They came
+back at 16:9, and with the two men facing away from a camera that faces them: a head that is a cube
+doesn't say which way it faces. So there is a second set of plates, kept beside the first:
+
+- **16:9** (`-169`, 1600 × 900): the film's lens, camera and centre, with the same horizontal field
+  of view. Only the vertical view is extended, so the 2.39:1 frame is a band inside it
+  (`film.extraction`). `guide-169.png` marks that band on a transparent ground, to check a result
+  against. It isn't for the generator, and the plates themselves carry no marks.
+- **Faces**: every head has a nose block on its front, with its own classes in the object-ID pass
+  (`william-face`, `stranger-face`). Each person in the manifest also has a `facing` field, the angle
+  from the camera and the words for it in the picture's terms ("facing the camera, the head turned a
+  little to frame right"), ready to quote in a prompt.
+- **Landmarks**: the corners of the bay the men sit in (the table top, the window, the seat-back tops
+  and the division between each pair), projected into every plate they fall in.
+
+Its manifest is `/dialogue/a/plates-169.json`. The first set (`plates.json`, 2.39:1, no faces) stays
+as it was, as the control.
+
+**Scoring what comes back.** `node cells/lab/devtools/dialogue-score.mjs <plate> <image>…` brings
+each image to the plate's size; if the aspect differs, it tries both centre-cropping and stretching.
+It reports:
+
+- **lines**: the share of the plate's line art that lands near an edge in the image, against
+  chance (the same lines shifted a quarter of the way across and down) and the lift between them.
+  A plate's own render scores a lift of 0.54–0.64 against itself, and an unrelated one about 0.06.
+  The first six generations scored 0.03–0.14, and −0.09 for the shot in the glass.
+- **landmarks** (`--landmarks=marks.json`): where an image puts each named landmark, marked by hand
+  or by a detector, against where the plate has it.
+- **silhouettes** (`--mask=table:mask.png`): a segmenter's mask of an object, against that class in
+  the plate's object IDs, as IoU.
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in

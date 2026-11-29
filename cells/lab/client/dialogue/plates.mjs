@@ -6,6 +6,9 @@
  * pass. Set: every camera of the plan through the empty carriage, mid-journey, for the set alone.
  */
 export const SIZE = { width: 1280, height: 536 };
+/** the open-gate plates: 16:9, the same lens across, taller than the film; the 2.39:1 frame inside is marked in a
+ * separate guide, never on the plates */
+export const SIZE_WIDE = { width: 1600, height: 900 };
 export const PASSES = ['beauty', 'depth', 'normal', 'lines', 'ids', 'pose'];
 /** where in each shot (0–1) a plate is taken, when not just its middle */
 export const KEYS = {

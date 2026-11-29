@@ -15,9 +15,9 @@
 import { Renderer, type Box, type Pass, type Rect } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { TABS, mountPanel, type Tab } from './panel';
-import { CAMS, CLASSES, WALL, carriage, classOf, shotCam, state } from './world';
+import { CAMS, CLASSES, LANDMARKS, WALL, carriage, classOf, shotCam, state } from './world';
 import { REVISED, revisionsFor } from './revisions';
-import { clamp, dot, lookAt, mul, norm, ortho, perspective, project, rotY, sub, vfovFor, type M4, type V3 } from './m';
+import { clamp, dot, lookAt, mul, norm, ortho, perspective, project, rotY, sub, vfovAt, vfovFor, cross, type M4, type V3 } from './m';
 
 const q = new URLSearchParams(location.search);
 const preview = q.has('preview');
@@ -286,14 +286,14 @@ function hits(a: V3, b: V3, box: Box): boolean {
 const clear = (a: V3, b: V3) => !SOLID.some((x) => hits(a, b, x));
 /** OpenPose's sides swap in a mirror: the reflection's right arm is where a left arm would be */
 const MIRROR_ORDER = [0, 1, 5, 6, 7, 2, 3, 4, 11, 12, 13, 8, 9, 10, 15, 14, 17, 16];
-interface InView { who: string; head: V3; joints: V3[]; seen: boolean[]; glass: boolean }
+interface InView { who: string; head: V3; joints: V3[]; faces: V3; seen: boolean[]; glass: boolean }
 /**
  * Everyone the camera could show: each figure, with which joints it can see past the carriage; and for a shot
  * in the window glass at night, each figure as reflected in the glass on the side the camera faces (seen where
  * the line of sight lands on a pane and nothing is in the way either side of it).
  */
 function inView(st: ReturnType<typeof state>, eye: V3, target: V3, shot: (typeof SHOTS)[number]): InView[] {
-  const out: InView[] = st.figures.map((f) => ({ who: f.who, head: f.head, joints: f.joints, seen: f.joints.map((j) => clear(eye, j)), glass: false }));
+  const out: InView[] = st.figures.map((f) => ({ who: f.who, head: f.head, joints: f.joints, faces: f.faces, seen: f.joints.map((j) => clear(eye, j)), glass: false }));
   if (shot.setup === 'Reflection' && !camOverride && !seeThrough(st.platform, shot.n)) {
     const side = Math.sign(target[2] - eye[2]) || 1, wz = side * WALL;
     for (const f of st.figures) {
@@ -307,7 +307,7 @@ function inView(st: ReturnType<typeof state>, eye: V3, target: V3, shot: (typeof
         const onPane = PANES.some((b) => Math.abs(q[0] - b.c[0]) <= b.s[0] / 2 && Math.abs(q[1] - b.c[1]) <= b.s[1] / 2 && Math.sign(b.c[2]) === side);
         return onPane && clear(eye, q) && clear(q, real[k]);
       });
-      out.push({ who: `${f.who} (in the glass)`, head: m(f.head), joints, seen, glass: true });
+      out.push({ who: `${f.who} (in the glass)`, head: m(f.head), joints, faces: [f.faces[0], f.faces[1], -f.faces[2]], seen, glass: true });
     }
   }
   return out;
@@ -366,12 +366,12 @@ function draw() {
     R.frame(r, [0, 0, 0]);
     poseCanvas.style.display = cam && pass === 'pose' ? '' : 'none';
     if (cam && pass !== 'beauty') {
-      const viewM = lookAt(cam.eye, cam.target, [0, 1, 0]), vp = mul(perspective(vfovFor(cam.mm), r.w / r.h, 0.03, 300), viewM);
+      const viewM = lookAt(cam.eye, cam.target, [0, 1, 0]), vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), viewM);
       const people = inView(st, cam.eye, cam.target, shot);
       if (pass === 'pose') drawPose(r, vp, people);
       else drawPass(r, boxes, vp, viewM, cam.eye, st, shot.n, depthRange(people, cam.eye, cam.target, st.platform, shot.n));
     } else if (cam) {
-      const vp = mul(perspective(vfovFor(cam.mm), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
+      const vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
       R.boxes(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'), vp, cam.eye, 0.018, [0, 0, 0]);
       R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
       // the carriage in the glass, as bright as it is (no boost for the men): strong against the night,
@@ -464,7 +464,10 @@ function tick(now: number) {
     windows: 'at night the glass is drawn as a surface in every pass (the class `window`); when the lit platform is outside (from shot 21), the passes look through it. `windows` on each plate says which.',
     classes: Object.fromEntries([['nothing', { rgb: [0, 0, 0], what: 'nothing there: outside at night, beyond the carriage' }], ...Object.entries(CLASSES)]),
     keypoints: 'per subject, 18 points in OpenPose COCO-18 order (nose, neck, right shoulder, right elbow, right wrist, left shoulder, left elbow, left wrist, right hip, right knee, right ankle, left hip, left knee, left ankle, right eye, left eye, right ear, left ear): `keypointsPx` in the plate’s pixels (null: behind the camera; may fall outside the frame), `seen` whether the carriage leaves each one visible, `joints` the same in the world (for a reflection, where it appears to be, behind the glass).',
-    framing: 'from the frame’s height at the subject’s head: ECU < 0.3 m, CU < 0.48, MCU < 0.75, medium < 1.3, wide beyond.',
+    framing: 'from the film frame’s height (2.39:1) at the subject’s head: ECU < 0.3 m, CU < 0.48, MCU < 0.75, medium < 1.3, wide beyond.',
+    facing: 'per subject, which way the face points as the camera sees it: `degreesFromCamera` (0 straight at the lens, 180 straight away) and words in the picture’s terms (frame left and right). Every head has a nose block on its front (classes `*-face`), so the blockout itself says which way each one faces.',
+    aspect: 'a plate may be taller than the film (an open gate): the lens, the camera and the centre of the picture are the film’s, the horizontal field of view the same, only the vertical one extended. `film.extraction` is the 2.39:1 frame inside it, in the plate’s pixels; a separate guide image marks it, and the plates themselves carry no marks.',
+    landmarks: 'named corners of the bay the two men sit in (table, window, seat-back tops), projected into each plate where they fall inside it: `px` in the plate’s pixels, `seen` whether the carriage leaves them visible. To measure a generated picture, mark where it puts each one and compare.',
   },
 };
 
@@ -477,11 +480,31 @@ const SIZES: [string, number][] = [['ECU', 0.3], ['CU', 0.48], ['MCU', 0.75], ['
  * in the world and in the picture, and the framing they get. Matrices are column-major, as WebGL takes them;
  * `view` is world to camera (the camera looks down its -z, +y up), `projection` OpenGL clip space.
  */
+/**
+ * Which way someone faces, as the camera sees it: the angle between where their face points and the way back to
+ * the lens (0: straight at it), and the words for it, in the picture's own terms (frame left and right).
+ */
+function facing(f: InView, eye: V3, fwd: V3) {
+  const to = norm([eye[0] - f.head[0], 0, eye[2] - f.head[2]]), fc = norm([f.faces[0], 0, f.faces[2]]);
+  const ang = (Math.acos(clamp(dot(to, fc), -1, 1)) * 180) / Math.PI;
+  const right = norm(cross(fwd, [0, 1, 0]));
+  const side = dot(fc, right) >= 0 ? 'frame right' : 'frame left';
+  const words = ang < 8 ? 'facing the camera, straight at the lens'
+    : ang < 30 ? `facing the camera, the head turned a little to ${side}`
+    : ang < 75 ? `three-quarter front, face toward the camera and turned to ${side}`
+      : ang < 110 ? `in profile, facing ${side}`
+        : ang < 150 ? `three-quarter rear, back of the head toward the camera, turned to ${side}`
+          : 'facing away from the camera: the back of the head toward the lens';
+  return { degreesFromCamera: Math.round(ang), words };
+}
+
 function plateInfo() {
   const L = layout(), r = L.frame;
   const i = shotAt(t), shot = SHOTS[i], u = (t - STARTS[i]) / shot.secs, cam = frameCam(i, u);
   if (!r || !cam) return null;
-  const vfov = vfovFor(cam.mm), viewM = lookAt(cam.eye, cam.target, [0, 1, 0]), proj = perspective(vfov, r.w / r.h, 0.03, 300), vp = mul(proj, viewM);
+  // (the picture's own vertical field of view, taller than the film's in an open-gate plate; the framing is named
+  // from the film's 2.39:1 frame, as the sheet means it)
+  const vfov = vfovAt(cam.mm, r.w / r.h), filmV = vfovFor(cam.mm), viewM = lookAt(cam.eye, cam.target, [0, 1, 0]), proj = perspective(vfov, r.w / r.h, 0.03, 300), vp = mul(proj, viewM);
   const fy = r.h / 2 / Math.tan(vfov / 2);
   const st = state(t, { empty }), fwd = norm(sub(cam.target, cam.eye));
   const people = inView(st, cam.eye, cam.target, shot);
@@ -491,18 +514,27 @@ function plateInfo() {
     const kp = keypoints(f.joints, vp, r), h = project(vp, f.head);
     const headPx = h ? [(h[0] * 0.5 + 0.5) * r.w, (0.5 - h[1] * 0.5) * r.h] : null;
     const inFrame = !!headPx && headPx[0] >= 0 && headPx[0] <= r.w && headPx[1] >= 0 && headPx[1] <= r.h;
-    const frameH = 2 * depth * Math.tan(vfov / 2);
+    const frameH = 2 * depth * Math.tan(filmV / 2);
     return {
-      who: f.who, inFrame, distanceM: r4(depth), frameHeightM: r4(frameH), framing: SIZES.find(([, m]) => frameH < m)![0],
+      who: f.who, facing: facing(f, cam.eye, fwd), inFrame, distanceM: r4(depth), frameHeightM: r4(frameH), framing: SIZES.find(([, m]) => frameH < m)![0],
       head: r4s(f.head), headPx: headPx && r4s(headPx),
       keypointsPx: kp.map((p) => (p ? r4s(p) : null)), seen: f.seen, joints: f.joints.map(r4s),
     };
   }).filter((x) => !!x && x.keypointsPx.some((p, k) => p && x.seen[k] && p[0] >= 0 && p[0] <= r.w && p[1] >= 0 && p[1] <= r.h));
+  const filmH = Math.round(r.w / 2.39);
+  const landmarks = LANDMARKS.map((m) => {
+    const s = project(vp, m.p);
+    if (!s) return null;
+    const px = [(s[0] * 0.5 + 0.5) * r.w, (0.5 - s[1] * 0.5) * r.h];
+    if (px[0] < 0 || px[0] > r.w || px[1] < 0 || px[1] > r.h) return null;
+    return { name: m.name, p: r4s(m.p), px: r4s(px), seen: clear(cam.eye, m.p) };
+  }).filter(Boolean);
   return {
     shot: shot.n, u: r4(u), t: r4(t), empty,
+    film: { aspect: 2.39, extraction: { x: 0, y: Math.round((r.h - filmH) / 2), w: r.w, h: Math.min(r.h, filmH) } },
     camera: {
       name: camOverride ?? shot.cam, eye: r4s(cam.eye), target: r4s(cam.target), up: [0, 1, 0], mm: cam.mm,
-      sensorMm: [36, r4(36 / 2.39)], aspect: 2.39, vfovDeg: r4((vfov * 180) / Math.PI), hfovDeg: r4((2 * Math.atan(Math.tan(vfov / 2) * (r.w / r.h)) * 180) / Math.PI),
+      sensorMm: [36, r4((36 * r.h) / r.w)], aspect: r4(r.w / r.h), vfovDeg: r4((vfov * 180) / Math.PI), hfovDeg: r4((2 * Math.atan(Math.tan(vfov / 2) * (r.w / r.h)) * 180) / Math.PI),
       near: 0.03, far: 300, view: r4s(viewM), projection: r4s(proj),
       intrinsics: { width: r.w, height: r.h, fx: r4(fy), fy: r4(fy), cx: r.w / 2, cy: r.h / 2 },
     },
@@ -513,6 +545,7 @@ function plateInfo() {
     windows: seeThrough(st.platform, shot.n) ? 'see-through (the lit platform is outside)' : 'surface (night outside)',
     depthRange: depthRange(people, cam.eye, cam.target, st.platform, shot.n),
     subjects,
+    landmarks,
   };
 }
 

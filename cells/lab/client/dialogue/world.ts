@@ -21,6 +21,7 @@ const C = {
   will: [0.17, 0.29, 0.47] as V3, willHead: [0.62, 0.67, 0.76] as V3,
   str: [0.2, 0.21, 0.23] as V3, strHead: [0.8, 0.64, 0.62] as V3, strMark: [0.62, 0.16, 0.22] as V3, willMark: [0.3, 0.5, 0.85] as V3,
   pass: [0.36, 0.38, 0.39] as V3, passHead: [0.5, 0.51, 0.52] as V3,
+  willFace: [0.5, 0.53, 0.6] as V3, strFace: [0.66, 0.5, 0.48] as V3, passFace: [0.42, 0.43, 0.44] as V3,
   book: [0.8, 0.65, 0.22] as V3, note: [0.42, 0.1, 0.14] as V3, sack: [0.22, 0.23, 0.25] as V3,
   slab: [0.46, 0.47, 0.45] as V3, edge: [0.86, 0.8, 0.42] as V3, pillar: [0.3, 0.31, 0.32] as V3,
   lamp: [1, 1, 0.95] as V3, roof: [0.16, 0.17, 0.18] as V3, light: [1, 0.97, 0.9] as V3, station: [0.6, 0.61, 0.59] as V3,
@@ -47,6 +48,9 @@ export const CLASSES: Record<string, { rgb: [number, number, number]; what: stri
   'stranger-head': { rgb: [255, 120, 160], what: 'the Stranger: head' },
   passenger: { rgb: [110, 110, 160], what: 'the other two passengers: bodies' },
   'passenger-head': { rgb: [180, 180, 220], what: 'the other two passengers: heads' },
+  'william-face': { rgb: [0, 230, 255], what: 'William: the front of his face (a nose block, so which way he faces is unmistakable)' },
+  'stranger-face': { rgb: [255, 0, 200], what: 'the Stranger: the front of his face (a nose block)' },
+  'passenger-face': { rgb: [140, 140, 255], what: 'the other passengers: the fronts of their faces' },
   book: { rgb: [255, 220, 0], what: 'William’s paperback' },
   notebook: { rgb: [255, 90, 0], what: 'the Stranger’s notebook' },
   rucksack: { rgb: [0, 140, 140], what: 'William’s rucksack' },
@@ -60,7 +64,7 @@ const CLASS_OF = new Map<V3, string>([
   [C.floor, 'floor'], [C.wall, 'wall'], [C.panel, 'wall'], [C.post, 'wall'], [C.ceil, 'ceiling'], [C.door, 'door'],
   [C.cushion, 'seat'], [C.back, 'seat'], [C.base, 'seat'], [C.table, 'table'], [C.bracket, 'table'], [C.rack, 'rack'], [C.strip, 'light'],
   [C.will, 'william'], [C.willHead, 'william-head'], [C.str, 'stranger'], [C.strHead, 'stranger-head'],
-  [C.pass, 'passenger'], [C.passHead, 'passenger-head'], [C.book, 'book'], [C.note, 'notebook'], [C.sack, 'rucksack'],
+  [C.pass, 'passenger'], [C.passHead, 'passenger-head'], [C.willFace, 'william-face'], [C.strFace, 'stranger-face'], [C.passFace, 'passenger-face'], [C.book, 'book'], [C.note, 'notebook'], [C.sack, 'rucksack'],
   [C.slab, 'platform'], [C.edge, 'platform-edge'], [C.pillar, 'station'], [C.station, 'station'], [C.roof, 'station'],
   [C.lamp, 'station-light'], [C.light, 'exterior-light'],
 ]);
@@ -135,7 +139,9 @@ export interface Pose { x: number; z: number; yaw: number; sit: number; walk: nu
 /** a posed figure: where its head is, and its joints in the OpenPose COCO-18 order (nose, neck, right shoulder,
  * elbow, wrist, left shoulder, elbow, wrist, right hip, knee, ankle, left hip, knee, ankle, right eye, left eye,
  * right ear, left ear), worked out from its boxes. Its right is local +z (it faces +x). */
-export interface Figure { head: V3; joints: V3[] }
+export interface Figure { head: V3; joints: V3[]; /** which way the face points (unit, horizontal) */ faces: V3 }
+/** each head's face: a nose block on the front of it, so a head that is otherwise a cube says which way it faces */
+const FACE = new Map<V3, V3>([[C.willHead, C.willFace], [C.strHead, C.strFace], [C.passHead, C.passFace]]);
 
 /** a figure's boxes, posed */
 export function figure(p: Pose, body: V3, head: V3, out: Box[]): Figure {
@@ -155,6 +161,10 @@ export function figure(p: Pose, body: V3, head: V3, out: Box[]): Figure {
     if (i >= 6 && p.sit < 0.5) c[0] += -Math.sin(p.walk) * 0.1 * (i === 6 ? 1 : -1);
     const w = rotY(c, p.yaw);
     out.push(bx([p.x + w[0], w[1], p.z + w[2]], s, i === 5 ? head : body, 'fig', 0, yaw));
+    if (i === 5 && FACE.has(head)) {
+      const n = rotY([s[0] / 2 + 0.02, -0.025, 0], yaw - p.yaw), nc = rotY([c[0] + n[0], c[1] + n[1], c[2] + n[2]], p.yaw);
+      out.push(bx([p.x + nc[0], nc[1], p.z + nc[2]], [0.04, 0.06, 0.05], FACE.get(head)!, 'fig', 0, yaw));
+    }
     cs.push(c); ss.push(s);
   }
   // (the joints, from the boxes: each limb's ends, sitting or standing as the pose has it)
@@ -179,7 +189,7 @@ export function figure(p: Pose, body: V3, head: V3, out: Box[]): Figure {
     hip(1), knee(1), ankle(3), hip(0), knee(0), ankle(2),
     face([0.085, 0.03, 0.035]), face([0.085, 0.03, -0.035]), face([0, 0.01, 0.1]), face([0, 0.01, -0.1]),
   ];
-  return { head: W(hd), joints: local.map(W) };
+  return { head: W(hd), joints: local.map(W), faces: rotY([1, 0, 0], p.yaw + (p.head ?? 0)) };
 }
 
 // ─── the film's clock: who is where ───
@@ -290,7 +300,7 @@ export interface State {
   /** where each man's head is (William's on the platform once he's off), for checking the framing */
   heads: { william: V3 | null; stranger: V3 };
   /** everyone in the scene, posed: their heads and joints (for the pose pass and the plates' keypoints) */
-  figures: { who: 'william' | 'stranger' | 'passenger'; head: V3; joints: V3[] }[];
+  figures: { who: 'william' | 'stranger' | 'passenger'; head: V3; joints: V3[]; faces: V3 }[];
 }
 
 /** the scene at `t`; `empty` leaves out the people, their props and the lights passing outside (the set alone) */
@@ -381,6 +391,27 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
   const boxes = empty ? o.filter((b) => b.tag !== 'fig' && b.tag !== 'mark' && !(b.tag === 'ext' && b.col === C.light)) : o;
   return { boxes, william: W, stranger: S, shot: n, platform: px, doors, heads: { william: wHead, stranger: sHead }, figures: empty ? [] : figures };
 }
+
+// ─── landmarks: named points of the set, for measuring where a generated picture puts them ───
+/**
+ * The bay William and the Stranger sit in, by its corners: the table top's four, the window's four, and the tops of
+ * the two seat backs either side of the table (their outer corners, and the division between the pair). `rear` is
+ * toward the back of the train (−x), `front` toward the doors; `wall` and `aisle` the table's two ends.
+ */
+export const LANDMARKS: { name: string; p: V3 }[] = (() => {
+  const x0 = xs(2), tr = x0 + 0.75, tf = x0 + 1.15, ty = 0.72, wr = xs(2) + 0.15, wf = xs(3) - 0.15;
+  const fwd = x0 + 0.1, back = x0 + 1.8, top = 1.25;
+  return [
+    { name: 'table, aisle-rear corner', p: [tr, ty, 0.28] }, { name: 'table, aisle-front corner', p: [tf, ty, 0.28] },
+    { name: 'table, wall-rear corner', p: [tr, ty, 1.35] }, { name: 'table, wall-front corner', p: [tf, ty, 1.35] },
+    { name: 'window, top-rear corner', p: [wr, 1.75, 1.36] }, { name: 'window, top-front corner', p: [wf, 1.75, 1.36] },
+    { name: 'window, bottom-rear corner', p: [wr, 0.85, 1.36] }, { name: 'window, bottom-front corner', p: [wf, 0.85, 1.36] },
+    { name: 'William’s seat back, top, window corner', p: [fwd, top, 1.29] }, { name: 'William and the Stranger’s seat backs, top, between them', p: [fwd, top, 0.775] },
+    { name: 'the Stranger’s seat back, top, aisle corner', p: [fwd, top, 0.26] },
+    { name: 'facing seat backs, top, window corner', p: [back, top, 1.29] }, { name: 'facing seat backs, top, between them', p: [back, top, 0.775] },
+    { name: 'facing seat backs, top, aisle corner', p: [back, top, 0.26] },
+  ];
+})();
 
 // ─── the cameras on the plan ───
 export interface CamDef { eye: V3; target: V3; label: string }
