@@ -71,6 +71,12 @@ export const REVISIONS: Revision[] = [
     why: '“Excuse me” asks for the seat: it is said at the seat. A goodbye is said to someone, at arm’s length, not over a shoulder from the aisle.',
   },
   {
+    id: 'voices', title: 'Shots 6, 11, 15 and 19: long enough for the recorded lines', shots: [6, 11, 15, 19],
+    was: 'Shot 6: 6 s. Shot 11: 3 s. Shot 15: 12 s. Shot 19: 3 s. With the cast recorded (William, Bob; the Stranger, Brooks), “Oh... excuse me” and “Hmm? It’s fine” overlapped in 6; “Um, well, I’ve been a bit distracted” is 3.3 s in a 3 s shot; “Urgh... Work, I guess...” ran 1.3 s past the end of 15, even with its pauses tightened.',
+    now: 'Shot 6: 7.5 s (his line as he arrives at the bay, William’s as he lowers himself in). Shot 11: 4 s. Shot 15: 14.5 s. Shot 19: 3.5 s. The film runs 2:29.',
+    why: 'The voices set the pace once there are voices: the cut makes room for the lines as said, as it made room in 10 and 18 for the lines as written.',
+  },
+  {
     id: 'watch', title: 'Shots 7 and 8: the Stranger looks at the man he talks to', shots: [7, 8],
     was: 'The Stranger faces straight ahead in 7 and 8, and turns his head to William only from 10, while asking “So what you reading, eh?” and saying “So... I’ve been watching you.”',
     now: 'His head is turned to William from 7, the first thing he says once seated. William stays on his book until “I’ve been watching you” turns him (9).',
@@ -81,7 +87,7 @@ export const REVISIONS: Revision[] = [
 /** where a shot's spoken lines start, as fractions of the shot (revised only): each sentence in order, one u each,
  * in place of the even spread; a sentence ends at the next one's start, or as long as it takes to say */
 export const CUE_AT: Record<number, number[]> = {
-  6: [0.6, 0.67, 0.77, 0.85],
+  6: [0.53, 0.6, 0.78, 0.86],
   22: [0.04, 0.14, 0.42],
 };
 
@@ -92,7 +98,11 @@ export const BAY_CAMS = new Set(['C2', 'C3', 'C4', 'C7']);
 export interface ShotEdit { secs?: number; cam?: string; camera?: string; see?: string; mm?: number }
 export const SHOT_EDITS: Record<number, ShotEdit> = {
   7: { see: 'Side by side, facing forward, the black window at William’s shoulder.' },
+  6: { secs: 7.5 },
   10: { secs: 11 },
+  11: { secs: 4 },
+  15: { secs: 14.5 },
+  19: { secs: 3.5 },
   18: { secs: 12 },
   22: { cam: 'C8', camera: 'Medium, static · C8' },
 };

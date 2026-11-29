@@ -11,8 +11,8 @@
  */
 import type { Cue } from './shots';
 
-export interface Take { who: 'william' | 'stranger'; voice: string; text: string; file: string; secs: number }
-interface Voices { william: { name: string }[]; stranger: { name: string }[]; takes?: Take[] }
+export interface Take { who: 'william' | 'stranger' | 'announcer'; voice: string; text: string; file: string; secs: number; /** its shot */ n?: number }
+interface Voices { william: { name: string }[]; stranger: { name: string }[]; takes?: Take[]; cast?: { william?: string; stranger?: string; announcer?: string } }
 
 const words = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -25,12 +25,14 @@ export class Voice {
   private buffers = new Map<string, AudioBuffer>();
   private bytes = new Map<string, ArrayBuffer>();
   private cues: Cue[] = [];
-  cast: { william: string; stranger: string } = { william: '', stranger: '' };
+  cast: { william: string; stranger: string; announcer: string } = { william: '', stranger: '', announcer: '' };
+  private shotOf: (t: number) => number = () => 0;
   constructor(private base: string, q: URLSearchParams) {
-    this.cast = { william: (q.get('william') ?? '').toLowerCase(), stranger: (q.get('stranger') ?? '').toLowerCase() };
+    this.cast = { william: (q.get('william') ?? '').toLowerCase(), stranger: (q.get('stranger') ?? '').toLowerCase(), announcer: '' };
   }
-  async load(cues: Cue[]) {
-    this.cues = cues;
+  /** `shotOf`: which shot (its number) a time falls in, so a take is matched to a cue in its own shot */
+  async load(cues: Cue[], shotOf: (t: number) => number) {
+    this.cues = cues; this.shotOf = shotOf;
     try {
       const r = await fetch(`${this.base}voices.json`);
       this.short = await r.json();
@@ -39,8 +41,10 @@ export class Voice {
       await Promise.all(this.takes.map(async (k) => { try { this.bytes.set(k.file, await (await fetch(this.base + k.file)).arrayBuffer()); } catch { /* a take that won't load stays silent */ } }));
       this.decode();
     } catch { this.takes = []; }
-    this.cast.william ||= this.short?.william[0]?.name.toLowerCase() ?? '';
-    this.cast.stranger ||= this.short?.stranger[0]?.name.toLowerCase() ?? '';
+    // (the cast as recorded in voices.json, else the first on each shortlist)
+    this.cast.william ||= (this.short?.cast?.william ?? this.short?.william[0]?.name ?? '').toLowerCase();
+    this.cast.stranger ||= (this.short?.cast?.stranger ?? this.short?.stranger[0]?.name ?? '').toLowerCase();
+    this.cast.announcer = (this.short?.cast?.announcer ?? '').toLowerCase();
     this.replan();
   }
   /** the shortlist for a part, by name */
@@ -51,7 +55,9 @@ export class Voice {
     this.plan = [];
     for (const take of this.takes) {
       if (take.voice.toLowerCase() !== this.cast[take.who]) continue;
-      const w = words(take.text), c = this.cues.find((x) => x.who === take.who.toUpperCase() && words(x.text) && w.startsWith(words(x.text)));
+      // (in its own shot: William says "Sorry" in 7, 13 and 15, and a take found by its words alone went to 7)
+      const who = take.who === 'announcer' ? 'TRAIN ANNOUNCEMENT' : take.who.toUpperCase();
+      const w = words(take.text), c = this.cues.find((x) => x.who === who && (take.n === undefined || this.shotOf(x.from + 1e-3) === take.n) && words(x.text) && w.startsWith(words(x.text)));
       if (c) this.plan.push({ at: c.from, take });
     }
   }

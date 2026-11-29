@@ -426,30 +426,20 @@ off. While the film plays, a cue whose line has a take in the cast voice speaks 
 the captions break into sentences (6, 22) plays once, from its first sentence. Lines with no take stay captions
 only, and `?voice=0` turns the voices off. Plates are always silent.
 
-So far there's one audition: William's two candidates (Bob, Desmond) and the Stranger's five (Brooks, Knox, Grady,
-Cillian, Arthur), three lines each, read with no direction through ElevenLabs. That's 21 takes, `vo-<voice>-<n>.mp3`.
-Every pairing speaks six lines of the film: "Hmm? It's fine." (6), "So what you reading, eh?" (7),
-"Excuse me!?" (9), "Haha, yeah... Life, it'll kill ya." (16), the ledger line (18) and William's goodbye (22).
-Once a voice is cast for each part, the rest of the script is recorded in it and the whole film speaks.
+**The cast (2026-11-29): William is Bob, the Stranger is Brooks.** The whole script is recorded in their voices:
+26 lines and the station announcement, in a female preset, Isla, chosen by name and not yet heard. The player opens
+with that cast. The Voices button still steps through the audition pairings, which have six lines each.
 
-## The carriage's sound, and the stills in the player
+Every take is **tightened for the cut**: silences inside a line capped at 0.38 s, 60 ms of air kept at each end.
+The voice engine holds long silences at every "...". The recordings as made are kept beside them (`raw` in
+`voices.json`). Each take is found in **its own shot**: William says "Sorry" in 7, 13 and 15, and found by its
+words alone every "Sorry" went to 7.
 
-**Sound** (`sound.ts`) is made in the browser from the film's own clock, so it follows the train:
-- a rumble that opens up and grows with speed;
-- the four-beat clatter of the wheelsets over the rail joints, every 18.3 m of track actually travelled;
-- the brakes rising into Waverley;
-- the two-note chime before the announcement (21);
-- the doors' hiss and thump with the platform under them (23);
-- the pen on paper (24).
-
-It ducks a little under the voices, and the first tap that arms the voices arms it. Higgsfield's sound library is
-licensed per video, one download per track, so nothing is downloaded and replayed here. `?sound=0` keeps only the
-voices.
-
-**The made stills** (`stills.ts`) show in the Projected pass wherever there's one, in place of a projection that
-has nothing to project: the glass (1, 13), the book (3, 14), the notebook (24) and the platform (26). 26 dissolves
-from its near still to its far one. Before this the player showed stripes where the notebook should be, and the
-best pictures the film has were only in the trial's requests.
+**The voices set the pace.** With the lines as said, shots 6, 11, 15 and 19 were too short: the two lines in 6
+overlapped, and William's 3.3 s line didn't fit in 11's 3 s. They're lengthened (see Revisions), and the film runs
+2:29. `devtools/dialogue-voices.mjs` places every take as the player does and fails if a line has no cue,
+overlaps the next line, or runs more than half a second past its cut. Half a second carried into the next shot
+is an ordinary L-cut, as in 15 into 16.
 
 ## The rig
 

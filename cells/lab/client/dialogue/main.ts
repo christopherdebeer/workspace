@@ -160,7 +160,7 @@ $('cc').onclick = () => { cc = !cc; sync(); };
 $('vo').onclick = () => { VO.unlock(); nextCast(); };
 // (the first tap or key anywhere arms the sound)
 for (const ev of ['pointerdown', 'keydown'] as const) addEventListener(ev, () => VO.unlock(), { once: true, capture: true });
-VO.load(CUES).then(() => sync());
+VO.load(CUES, (x) => SHOTS[shotAt(x)].n).then(() => sync());
 const nextPass = () => {
   pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length];
   if (projPass(pass) && !obs) loadObservations(MINE);
