@@ -16,6 +16,7 @@ import { Renderer, type Box, type Pass, type Rect } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
+import { cutFor, cutB, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
 import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state } from './world';
@@ -95,10 +96,22 @@ type View = 'shot' | 'plan' | 'orbit';
 let view: View = (['shot', 'plan', 'orbit'] as View[]).find((v) => v === q.get('view')) ?? 'shot';
 let cc = q.get('cc') !== '0' && !q.has('plate');
 let inset = q.get('plan') !== '0';
-let t = clamp(Number(q.get('t') ?? (q.get('shot') ? STARTS[clamp(Number(q.get('shot')) - 1, 0, SHOTS.length - 1)] : 0)) || 0, 0, TOTAL - 0.01);
+let t = clamp(Number(q.get('t') ?? (q.get('shot') && !q.get('cut') ? STARTS[clamp(Number(q.get('shot')) - 1, 0, SHOTS.length - 1)] : 0)) || 0, 0, TOTAL - 0.01);
 // (paused until a person presses Play: browsers won't start sound without them, and their first tap unlocks it;
 // `?play` starts it moving anyway, silent until that tap, and the lab's preview card loops)
 let playing = q.has('play') || preview;
+/** the cut being played (cut.ts): none for the revised film as the sheet has it, or an edit of it (`?cut=b`) */
+let CUT: Cut | null = cutFor(q);
+let CL = CUT ? cutLayout(CUT) : null;
+/** the length of what's playing */
+const total = () => CL?.total ?? TOTAL;
+/** where the player's clock is in the source film: the clip it's in, how far through, and the source time */
+function src(tc: number): { ts: number; k: number; u: number } {
+  if (!CUT || !CL) return { ts: tc, k: -1, u: 0 };
+  let k = 0; while (k + 1 < CUT.clips.length && CL.starts[k + 1] <= tc) k++;
+  const c = CUT.clips[k], dur = c.secs ?? c.src[1] - c.src[0], u = clamp((tc - CL.starts[k]) / dur, 0, 0.9999);
+  return { ts: c.src[0] + u * (c.src[1] - c.src[0]), k, u };
+}
 /** the recorded lines, spoken at their cues while the film plays (voice.ts); `?voice=0` for captions alone */
 const VO = new Voice(document.documentElement.dataset.assets ?? '', q);
 let voiceOn = q.get('voice') !== '0' && !q.has('plate');
@@ -121,25 +134,36 @@ const ACCENT: V3 = [1, 0.42, 0.12];
 
 // ─── the timeline ───
 const bar = $('bar');
-bar.innerHTML = SHOTS.map((s, i) => `<i data-i='${i}' style='flex:${s.secs};background:${COL[s.setup]}' title='${s.n} · ${s.setup}'></i>`).join('') + `<b id='head'></b>`;
-const segs = [...bar.querySelectorAll('i')] as HTMLElement[];
+let segs: HTMLElement[] = [];
+/** the timeline's segments: the sheet's shots, or the cut's clips (each coloured as the shot it comes from) */
+function buildBar() {
+  bar.innerHTML = (CUT && CL ? CUT.clips.map((c, i) => { const s = SHOTS[c.n - 1]; return `<i data-i='${i}' style='flex:${c.secs ?? c.src[1] - c.src[0]};background:${COL[s.setup]}' title='${c.n} · ${c.note}'></i>`; })
+    : SHOTS.map((s, i) => `<i data-i='${i}' style='flex:${s.secs};background:${COL[s.setup]}' title='${s.n} · ${s.setup}'></i>`)).join('') + `<b id='head'></b>`;
+  segs = [...bar.querySelectorAll('i')] as HTMLElement[];
+}
+buildBar();
 const scrub = (e: PointerEvent) => {
   const r = bar.getBoundingClientRect();
-  seek(clamp((e.clientX - r.left) / r.width, 0, 0.9999) * TOTAL);
+  seek(clamp((e.clientX - r.left) / r.width, 0, 0.9999) * total());
 };
 bar.addEventListener('pointerdown', (e) => { bar.setPointerCapture(e.pointerId); scrub(e); bar.onpointermove = scrub; });
 const unscrub = () => { bar.onpointermove = null; };
 bar.addEventListener('pointerup', unscrub);
 bar.addEventListener('pointercancel', unscrub);
 
-function seek(x: number) { VO.stop(); AMB.stop(); t = clamp(x, 0, TOTAL - 0.001); if (!playing) draw(); }
+function seek(x: number) { VO.stop(); AMB.stop(); t = clamp(x, 0, total() - 0.001); if (playing && voiceOn) VO.startAt(src(t).ts); if (!playing) draw(); }
 const jump = (d: number) => {
+  if (CUT && CL) { const k = src(t).k, into = t - CL.starts[k], j = d < 0 && into > 0.6 ? k : clamp(k + d, 0, CUT.clips.length - 1); return seek(CL.starts[j] + 0.001); }
   const i = shotAt(t);
   const into = t - STARTS[i];
   const k = d < 0 && into > 0.6 ? i : clamp(i + d, 0, SHOTS.length - 1);
   seek(STARTS[k] + 0.001);
 };
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
+/** play another cut (from its start) */
+function setCut(c: Cut | null) { CUT = c; CL = c ? cutLayout(c) : null; buildBar(); VO.stop(); AMB.stop(); t = 0; sync(); }
+/** the Cut button: the revised film, cut B ending on the Stranger, cut B ending on the platform, round again */
+function nextCut() { setCut(!CUT ? cutB('stranger') : CUT.id === 'b-stranger' ? cutB('platform') : null); }
 /** the next cast: every pairing of the shortlists in turn, then voices off, then round again */
 function nextCast() {
   const W = VO.list('william'), S = VO.list('stranger');
@@ -152,12 +176,13 @@ function nextCast() {
   sync();
 }
 const toggle = () => { VO.unlock(); toggle0(); };
-const toggle0 = () => { if (!playing && t >= TOTAL - 0.01) t = 0; playing = !playing; if (playing && voiceOn) VO.startAt(t); sync(); };
+const toggle0 = () => { if (!playing && t >= total() - 0.01) t = 0; playing = !playing; if (playing && voiceOn) VO.startAt(src(t).ts); sync(); };
 $('play').onclick = toggle;
 $('prev').onclick = () => jump(-1);
 $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
 $('vo').onclick = () => { VO.unlock(); nextCast(); };
+$('cutbtn').onclick = () => { VO.unlock(); nextCut(); };
 // (the first tap or key anywhere arms the sound)
 for (const ev of ['pointerdown', 'keydown'] as const) addEventListener(ev, () => VO.unlock(), { once: true, capture: true });
 VO.load(CUES, (x) => SHOTS[shotAt(x)].n).then(() => sync());
@@ -187,6 +212,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowRight') jump(1);
   else if (e.key === 'c') { cc = !cc; sync(); }
   else if (e.key === 'v') nextCast();
+  else if (e.key === 'k') nextCut();
   else if (e.key === 'v') { view = view === 'shot' ? 'plan' : view === 'plan' ? 'orbit' : 'shot'; sync(); }
   else if (e.key === 'p') { inset = !inset; sync(); }
   else if (e.key === 'g') nextPass();
@@ -195,6 +221,8 @@ addEventListener('keydown', (e) => {
 });
 function sync() {
   if (!playing) { VO.stop(); AMB.stop(); }
+  const cb = $('cutbtn');
+  if (cb) { cb.textContent = !CUT ? 'Cut A' : CUT.id === 'b-stranger' ? 'Cut B · Stranger' : 'Cut B · Platform'; cb.classList.toggle('on', !!CUT); cb.title = 'The cut (k): the revised film, cut B ending on the Stranger, cut B ending on the platform'; }
   const vo = $('vo');
   if (vo) { vo.textContent = voiceOn ? `${cap(VO.cast.william)} · ${cap(VO.cast.stranger)}` : 'Voices off'; vo.classList.toggle('on', voiceOn); vo.title = `Voices: ${VO.coverage} lines recorded in this cast (v cycles the cast)`; }
   $('play').textContent = playing ? 'Pause' : 'Play';
@@ -296,7 +324,7 @@ function frustum(eye: V3, target: V3, mm: number, d: number, pts: number[], col:
 
 function camLines(flat: boolean, active: string): number[] {
   const pts: number[] = [];
-  const i = shotAt(t), sc = shotCam(i, (t - STARTS[i]) / SHOTS[i].secs);
+  const ts = src(t).ts, i = shotAt(ts), sc = shotCam(i, (ts - STARTS[i]) / SHOTS[i].secs);
   for (const k of CAM_KEYS) {
     const c = CAMS[k], on = k === active;
     const eye = on && sc ? sc.eye : c.eye;
@@ -628,8 +656,9 @@ function assignOwners(list: typeof OBSERVATIONS) {
 
 function draw() {
   const L = layout();
-  const i = shotAt(t), shot = SHOTS[i], u = (t - STARTS[i]) / shot.secs;
-  const st = state(t, { empty });
+  const at = src(t), ts = at.ts, clip = CUT && at.k >= 0 ? CUT.clips[at.k] : null;
+  const i = shotAt(ts), shot = SHOTS[i], u = (ts - STARTS[i]) / shot.secs;
+  const st = state(ts, { empty });
   const boxes = STATIC.concat(st.boxes);
   // (projected: the photographs on the carriage, through whatever camera this is; with ?project=, that one alone)
   const proj = obsReady && ((!!obs && pass === 'beauty') || projPass(pass));
@@ -638,12 +667,12 @@ function draw() {
   const counting = R.coverage || R.sources;
   $('legend').hidden = !(pass === 'sources' && obsReady && view !== 'plan');
   if (proj) R.observe(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'));
-  const active = shot.cam;
+  const active = clip?.cam ?? shot.cam;
   const shown = new Set<string>();
   R.frame({ x: 0, y: 0, w: canvas.width, h: canvas.height }, BG);
 
   if (L.frame) {
-    const r = L.frame, cam = frameCam(i, u);
+    const r = L.frame, cam = clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, ts) : frameCam(i, u);
     R.frame(r, [0, 0, 0]);
     poseCanvas.style.display = cam && pass === 'pose' ? '' : 'none';
     if (cam && pass !== 'beauty' && !projPass(pass)) {
@@ -694,14 +723,23 @@ function draw() {
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });
     // (a made still in place of the projection where there is one; 26 dissolves from its start to its end)
-    const st0 = proj && !plate && pass === 'projected' ? STILLS[shot.n] : undefined;
+    // (in a cut, a clip's performance frames in sequence: the one before held under the next as it fades in)
+    const showing = proj && !plate && pass === 'projected';
+    let pair: [string | undefined, string | undefined, number] = [undefined, undefined, 0];
+    if (showing && clip?.frames?.length) {
+      const fr = clip.frames, dur = clip.secs ?? clip.src[1] - clip.src[0];
+      let j = 0; while (j + 1 < fr.length && fr[j + 1].at <= at.u) j++;
+      pair = j === 0 ? [fr[0].file, undefined, 0] : [fr[j - 1].file, fr[j].file, clamp((at.u - fr[j].at) * dur / 0.25, 0, 1)];
+    } else if (showing && STILLS[shot.n]) {
+      const st0 = STILLS[shot.n];
+      pair = [st0[0], st0[1], smoothstep(0.15, 0.85, u)];
+    }
     for (let k = 0; k < 2; k++) {
-      const im = stillImgs[k], f = st0?.[k];
+      const im = stillImgs[k], f = (k === 0 ? pair[0] : pair[1]);
       if (!f) { im.hidden = true; continue; }
-      const src = (document.documentElement.dataset.assets ?? '') + f;
-      if (im.dataset.f !== f) { im.src = src; im.dataset.f = f; }
+      if (im.dataset.f !== f) { im.src = (document.documentElement.dataset.assets ?? '') + f; im.dataset.f = f; }
       im.hidden = false;
-      im.style.opacity = String(k === 0 ? 1 : smoothstep(0.15, 0.85, u));
+      im.style.opacity = String(k === 0 ? 1 : pair[2]);
     }
   }
   if (L.plan) planView(L.plan, boxes, active, shown, view === 'plan' || L.plan.w > 700 * dpr, Math.abs(st.platform) < 30 || shot.n >= 24);
@@ -720,7 +758,7 @@ function draw() {
 
   // the words
   $('title').hidden = !(view === 'shot' && shot.cam === 'BLACK');
-  const cue = cc ? CUES.find((c) => t >= c.from && t < c.to && !c.sound) ?? CUES.find((c) => t >= c.from && t < c.to) : undefined;
+  const cue = cc ? CUES.find((c) => ts >= c.from && ts < c.to && !c.sound) ?? CUES.find((c) => ts >= c.from && ts < c.to) : undefined;
   const capEl = $('caption');
   const capText = cue ? (cue.sound ? `[${cue.text.replace(/[.]$/, '')}]` : cue.text) : '';
   if (capEl.dataset.k !== `${cue?.who}|${capText}`) {
@@ -733,7 +771,8 @@ function draw() {
     capEl.hidden = !cue;
   }
   const revised = shot.mm !== shot.bibleMm || shot.camera !== shot.row.camera || shot.secs !== shot.row.secs || shot.see !== shot.row.see;
-  $('shotline').textContent = `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.camera ? ' · ' + shot.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}${revised ? ' · revised' : ''}`;
+  $('shotline').textContent = CUT && clip ? `${CUT.title} · ${at.k + 1} / ${CUT.clips.length} · shot ${shot.n} · ${clip.note}`
+    : `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.camera ? ' · ' + shot.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}${revised ? ' · revised' : ''}`;
   panel.update(i);
   // on a phone the sheet fills the space between the picture and the timeline
   const sh = $('sheet');
@@ -743,9 +782,9 @@ function draw() {
     sh.style.bottom = `${$('foot').offsetHeight}px`;
   } else { sh.style.top = ''; sh.style.bottom = ''; }
   const mm = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  $('time').textContent = `${mm(t)} / ${mm(TOTAL)}`;
-  segs.forEach((s, k) => s.classList.toggle('on', k === i));
-  $('head').style.left = `${(t / TOTAL) * 100}%`;
+  $('time').textContent = `${mm(t)} / ${mm(total())}`;
+  segs.forEach((s, k) => s.classList.toggle('on', k === (CUT ? at.k : i)));
+  $('head').style.left = `${(t / total()) * 100}%`;
 }
 
 // ─── the clock ───
@@ -755,23 +794,37 @@ function tick(now: number) {
   if (playing) {
     const was = t;
     t += dt;
-    if (voiceOn) VO.advance(was, t);
-    if (soundOn && VO.context) { AMB.attach(VO.context); AMB.start(); AMB.advance(was, t, VO.sounding > 0); }
-    if (t >= TOTAL) { if (preview) t = Number(q.get('t') ?? 0) || 0; else { t = TOTAL - 0.001; playing = false; sync(); } }
+    // (sound runs on the source clock: across a cut that jumps the source, what was sounding stops)
+    const a = src(was).ts, b = src(Math.min(t, total() - 0.001)).ts, joined = b >= a && b - a < dt + 0.05;
+    if (!joined) VO.stop();
+    if (voiceOn && joined) VO.advance(a, b);
+    if (voiceOn && !joined) VO.startAt(b);
+    if (soundOn && VO.context) { AMB.attach(VO.context); AMB.start(); if (joined) AMB.advance(a, b, VO.sounding > 0); }
+    if (t >= total()) { if (preview) t = Number(q.get('t') ?? 0) || 0; else { t = total() - 0.001; playing = false; sync(); } }
     draw();
   }
   requestAnimationFrame(tick);
 }
 
 (window as unknown as Record<string, unknown>).__dialogue = {
-  get t() { return t; }, get shot() { return SHOTS[shotAt(t)].n; }, get playing() { return playing; },
+  get t() { return t; }, get shot() { return SHOTS[shotAt(src(t).ts)].n; }, get playing() { return playing; },
+  /** the cut playing (`null`: the revised film), and choosing one: `setCut('b', 'stranger' | 'platform')` or `setCut(null)` */
+  get cut() { return CUT ? { id: CUT.id, title: CUT.title, total: total(), clip: src(t).k, clips: CUT.clips.map((c, k) => ({ n: c.n, start: CL!.starts[k], note: c.note })) } : null; },
+  setCut: (id: string | null, end?: 'stranger' | 'platform') => setCut(id ? cutB(end ?? 'stranger') : null),
   seek: (x: number) => seek(x), play: () => { playing = true; sync(); }, pause: () => { playing = false; sync(); },
   /** the voices: who is cast (`cast('william', 'desmond')`), and how many lines that cast has recorded */
   get voices() { return { on: voiceOn, cast: { ...VO.cast }, recorded: VO.coverage, armed: VO.armed, sounding: VO.sounding }; },
   cast: (who: 'william' | 'stranger', name: string) => { voiceOn = true; VO.setCast(who, name); sync(); },
   view: (v: View) => { view = v; sync(); }, sheet: (k?: Tab) => { if (k) panel.show(k); else panel.hide(); sync(); }, ready: true,
   /** go to a point `u` (0–1) of the way through shot `n`, by its number in the sheet */
-  at: (n: number, u = 0) => { const i = SHOTS.findIndex((s) => s.n === n); if (i >= 0) seek(STARTS[i] + clamp(u, 0, 0.999) * SHOTS[i].secs); },
+  at: (n: number, u = 0) => {
+    const i = SHOTS.findIndex((s) => s.n === n); if (i < 0) return;
+    const x = STARTS[i] + clamp(u, 0, 0.999) * SHOTS[i].secs;
+    if (!CUT || !CL) return seek(x);
+    // (in a cut: the first clip that holds that moment of the source)
+    const k = CUT.clips.findIndex((c) => x >= c.src[0] && x < c.src[1]);
+    if (k >= 0) { const c = CUT.clips[k], dur = c.secs ?? c.src[1] - c.src[0]; seek(CL.starts[k] + ((x - c.src[0]) / (c.src[1] - c.src[0])) * dur); }
+  },
   revised: REVISED,
   shots: SHOTS.map((s, k) => ({ n: s.n, cam: s.cam, setup: s.setup, start: STARTS[k], secs: s.secs })),
   get pass() { return pass; },

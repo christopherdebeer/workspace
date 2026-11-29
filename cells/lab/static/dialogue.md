@@ -416,6 +416,31 @@ at a tab · `?rev=0` the sheet as written · `?paused` · `?preview` the lab's c
 `revised`) is for a harness. The pictures here are made by `node cells/lab/views.mjs dialogue`
 from `client/dialogue/views.mjs`.
 
+## Cut B
+
+A second cut, from the review of the first against the 2009 draft (`cut.ts`; `?cut=b`, `&end=platform`, or the
+**Cut** button, or `k`, to step through cut A, cut B ending on the Stranger, and cut B ending on the platform). A cut
+is an edit decision list over the revised film's own timeline. Each clip is a span of it, through its own shot's
+camera or another, at its own speed or held longer. So the blocking, the voices, the carriage's sound and the
+captions stay where they were said, whatever the order.
+
+- **It starts close to the brush.** The book, William, then the Stranger sitting down beside him, seen in the
+  two-shot's camera. The wide, with every other seat empty, comes only once he has sat: the review's "appalling in
+  a completely ordinary way".
+- **"I've been watching you" stays in the two-shot.** William's eyes go first, his head after, on the cut to 9.
+- **"I can imagine" plays on William.**
+- **His going back to the page is held five seconds**, long enough to be rude.
+- **The ledger speech plays over William's face**, not on the twelve-second push in to the Stranger.
+- **"More like an accountant" stays on William**, who likes the man despite himself and looks back at the page
+  smiling.
+- **Two endings.** Ending on the Stranger (2:09), as the draft does: alone after the entry, the smile going, the
+  eyes lowering. Ending on the platform (2:13): the train leaves William behind.
+
+In the Projected pass, cut B's clips show **Sol's performance frames** (`pf-*.webp`: William, the Stranger and the
+two-shot, cut from three contact sheets) in sequence over the line, each fading in over the one before. These
+are whole frames, not cards. In the brush clip the Stranger is still a block figure: no card holds a man sitting
+down, and that's the first of the next frames asked for.
+
 ## The voices
 
 The film opens paused on the Projected pass. Press Play: browsers only start sound from a person's own tap, and

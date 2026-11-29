@@ -162,6 +162,34 @@ holds a man turning side-on and lowering himself.
 Fixed in the pipeline: lines that carry on in the same speaker's voice now reach the video requests. 16's
 "It's better when it's all over." had been dropped from them, while the captions kept it.
 
+## Round 3: four key frames (from the second review)
+
+These four answer the dramatic questions the projection handles least well: how they touch, when William starts
+listening, how they part, and what the encounter costs the man who stays. In that order of value:
+
+1. **Shot 25, C4, the smile goes** (over `p-25-a`, the 50 mm C4 Stranger card, Stranger sheet row 3 column 2).
+   After the entry he holds his public face a beat longer; then the mouth relaxes and the eyes lose their social
+   brightness, before he looks down. It needs one face, and it can be screened at once: 23, then 24, then 25 in
+   cut B.
+2. **Shot 6, C1, the brush** (a fresh plate at about 88–90% of 6, between `p-06-b` and `p-06-c`). He's halfway
+   into the aisle seat; his coat or upper arm just catches William, who keeps a finger in the book and gives a
+   little room. Generate the whole composition, since contact is where separately made cutouts look right apart and
+   false together; separate them only if the shot must project live.
+3. **Shots 7–9, C2, he heard** (over `p-07-a`, William's reading card, William sheet row 1 column 2, the two-shot
+   sheet's lower left). His chin is still over the book and his eyes have moved; the Stranger has finished and
+   gives him time. Delivered as William's card, registered.
+4. **Shot 22, C8, "Good evening"** (over `p-22-b`, William's leaving card, the seated Stranger). William passes
+   sideways in front of the older man, who makes the minimum room. For an instant the coats overlap, and William's
+   body hides much of the Stranger. A whole composition, as for 6.
+
+Then: William almost smiling at 19–20 and the Stranger enjoying his own joke at 20 (both, to screen whose face
+gets the line); the Stranger half-risen in 5, if 5 survives cut B; and the working ledger in 24.
+
+Faces come as transparent cutouts with the pupils marked and collar, shoulder and book landmarks where visible; the
+1600 × 900 open-gate frame is the alignment proof. Cards will need choosing by time within a shot (eyes before
+head, a smile fading, halfway into a seat), which the selector doesn't do yet; meanwhile, a frame can be tried as
+a whole-shot still in a cut, as the sheets are in cut B.
+
 ## The three days
 
 **Day 1: the recipe** (calibrate on three shots before spending on 26)
