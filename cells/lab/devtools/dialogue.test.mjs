@@ -40,7 +40,7 @@ function hits(a, b, box) {
 
 function measure(M) {
   const { SHOTS, STARTS, shotCam, state, carriage, lookAt, perspective, mul, vfovFor, project, sub, norm, dot, WALL } = M;
-  const solid = carriage().filter((b) => b.tag === 'int');
+  const solid = carriage().filter((b) => b.tag === 'int' && !b.mesh?.startsWith('window'));
   const rows = [];
   SHOTS.forEach((s, i) => {
     if (s.cam === 'BLACK' || s.setup === 'Insert') return;

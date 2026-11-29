@@ -2,8 +2,8 @@
 //
 //   node cells/lab/devtools/dialogue-score.mjs <plate> <image> [<image> …] [--landmarks=marks.json] [--mask=<class>:<png> …] [--json]
 //
-// <plate> is a plate's base name in static/dialogue (s-bay-end-169, p-07-a-169; the 2.39:1 control set without
-// -169), its manifest found beside it. Each image is brought to the plate's size; if its aspect differs, it is scored
+// <plate> is a plate's base name in static/dialogue (s-bay-end-169-g2, p-07-a-169-g2; -169 alone the first
+// geometry's open-gate plates, no tag the 2.39:1 control set), its manifest found beside it. Each image is brought to the plate's size; if its aspect differs, it is scored
 // both centre-cropped and stretched, and the better is reported with which it was.
 //
 // - lines: the share of the plate's line art within a few pixels of an edge in the image (r = 8 px at 1280 wide),
@@ -29,9 +29,10 @@ for (const a of args) {
 }
 const [plate, ...images] = files;
 if (!plate || !images.length) { console.log('usage: dialogue-score.mjs <plate> <image> […] [--landmarks=marks.json] [--mask=<class>:<png>] [--json]'); process.exit(1); }
-const wide = plate.endsWith('-169');
-const man = JSON.parse(readFileSync(join(dir, wide ? 'plates-169.json' : 'plates.json'), 'utf8'));
-const id = plate.replace(/^[ps]-/, '').replace(/-169$/, '');
+// (a plate's name ends in its set's tag: -169 the open-gate plates, -g2 the second geometry's)
+const tag = plate.match(/(-169)?(-g2)?$/)[0];
+const man = JSON.parse(readFileSync(join(dir, `plates${tag}.json`), 'utf8'));
+const id = plate.replace(/^[ps]-/, '').slice(0, plate.length - 2 - tag.length);
 const entry = [...man.shots, ...man.set].find((p) => p.id.toLowerCase() === id.toLowerCase());
 if (!entry) { console.log(`no plate ${plate} in the manifest`); process.exit(1); }
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };

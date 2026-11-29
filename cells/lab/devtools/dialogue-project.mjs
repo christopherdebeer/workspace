@@ -8,7 +8,10 @@ import { withWood } from './harness.mjs';
 process.env.EXPERIMENT = 'dialogue';
 process.env.READY = '__dialogue';
 const id = process.argv[2] ?? 'bay-end-a';
-const out = process.argv[3] ?? new URL('./out', import.meta.url).pathname;
+// (onto the geometry it was generated over, unless --geo= says otherwise)
+const geoArg = process.argv.find((a) => a.startsWith('--geo='));
+const geoQ = geoArg ? `&geo=${geoArg.slice(6)}` : id === 'bay-end-a' ? '&geo=1' : '';
+const out = process.argv.filter((a) => !a.startsWith('--'))[3] ?? new URL('./out', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 export const MOVES = [
   ['source', ''], ['right-15cm', '&move=0.15,0,0'], ['right-40cm', '&move=0.4,0,0'], ['down-40cm', '&move=0,-0.4,0'],
@@ -18,13 +21,13 @@ export const MOVES = [
 await withWood(async (lab) => {
   for (const [name, m] of MOVES) {
     const plate = m.includes('orbit') ? '' : 'plate&';
-    const page = await lab.open(`${plate}paused&empty&t=30&project=${id}${m}`, { width: 1600, height: 900 });
+    const page = await lab.open(`${plate}paused&empty&t=30&project=${id}${m}${geoQ}`, { width: 1600, height: 900 });
     await page.waitForTimeout(900);
     await page.screenshot({ path: join(out, `project-${id}-${name}.jpg`), type: 'jpeg', quality: 88 });
     let line = name;
     if (plate) {
       // (coverage: of the carriage the camera sees here, how much the photograph covers)
-      const c = await lab.open(`plate&paused&empty&t=30&project=${id}${m}&coverage`, { width: 1600, height: 900 });
+      const c = await lab.open(`plate&paused&empty&t=30&project=${id}${m}&coverage${geoQ}`, { width: 1600, height: 900 });
       await c.waitForTimeout(900);
       await c.screenshot({ path: join(out, `project-${id}-${name}-coverage.png`) });
       const png = readFileSync(join(out, `project-${id}-${name}-coverage.png`)).toString('base64');

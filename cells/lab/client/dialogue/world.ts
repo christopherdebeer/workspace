@@ -7,6 +7,16 @@
 import type { Box, Tag } from './gl';
 import { SHOTS, STARTS, shotAt } from './shots';
 import { REVISED } from './revisions';
+import { MESHES, SEAT_GEO } from './meshes';
+
+/** which geometry: 2, the furniture as real forms (meshes.ts), unless `?geo=1` (or `__dialogueGeo`) asks for the
+ * first, all boxes (the one the first plates and the first generations were made over) */
+export const GEO: 1 | 2 = (() => {
+  const g = (globalThis as { __dialogueGeo?: number }).__dialogueGeo;
+  if (g === 1 || g === 2) return g;
+  if (typeof location === 'undefined') return 2;
+  return new URLSearchParams(location.search).get('geo') === '1' ? 1 : 2;
+})();
 import { clamp, lerp, rotY, smooth, type V3 } from './m';
 
 export const WALL = 1.4;
@@ -26,6 +36,8 @@ const C = {
   slab: [0.46, 0.47, 0.45] as V3, edge: [0.86, 0.8, 0.42] as V3, pillar: [0.3, 0.31, 0.32] as V3,
   lamp: [1, 1, 0.95] as V3, roof: [0.16, 0.17, 0.18] as V3, light: [1, 0.97, 0.9] as V3, station: [0.6, 0.61, 0.59] as V3,
   table: [0.66, 0.66, 0.62] as V3, bracket: [0.5, 0.52, 0.52] as V3,
+  shell: [0.3, 0.32, 0.33] as V3, surround: [0.78, 0.79, 0.77] as V3, seal: [0.08, 0.08, 0.09] as V3,
+  seam: [0.62, 0.64, 0.62] as V3, skirt: [0.2, 0.21, 0.22] as V3, cove: [0.88, 0.88, 0.85] as V3, rail: [0.7, 0.72, 0.73] as V3,
 };
 
 /**
@@ -40,7 +52,8 @@ export const CLASSES: Record<string, { rgb: [number, number, number]; what: stri
   door: { rgb: [8, 255, 51], what: 'the vestibule doors' },
   seat: { rgb: [204, 70, 3], what: 'seats: cushion, back, base' },
   table: { rgb: [255, 6, 82], what: 'the bay tables and their wall brackets' },
-  rack: { rgb: [255, 184, 6], what: 'luggage racks' },
+  rack: { rgb: [255, 184, 6], what: 'luggage racks: shelf, front rail, brackets' },
+  'window-surround': { rgb: [190, 120, 255], what: 'the window surrounds: the moulded frame, the recess back to the glass, the rubber seal' },
   light: { rgb: [255, 255, 170], what: 'the ceiling light strips' },
   william: { rgb: [40, 90, 220], what: 'William: body and clothes' },
   'william-head': { rgb: [120, 180, 255], what: 'William: head' },
@@ -62,7 +75,8 @@ export const CLASSES: Record<string, { rgb: [number, number, number]; what: stri
 };
 const CLASS_OF = new Map<V3, string>([
   [C.floor, 'floor'], [C.wall, 'wall'], [C.panel, 'wall'], [C.post, 'wall'], [C.ceil, 'ceiling'], [C.door, 'door'],
-  [C.cushion, 'seat'], [C.back, 'seat'], [C.base, 'seat'], [C.table, 'table'], [C.bracket, 'table'], [C.rack, 'rack'], [C.strip, 'light'],
+  [C.cushion, 'seat'], [C.back, 'seat'], [C.base, 'seat'], [C.shell, 'seat'], [C.table, 'table'], [C.bracket, 'table'], [C.rack, 'rack'], [C.rail, 'rack'], [C.strip, 'light'],
+  [C.surround, 'window-surround'], [C.seal, 'window-surround'], [C.seam, 'wall'], [C.skirt, 'wall'], [C.cove, 'ceiling'],
   [C.will, 'william'], [C.willHead, 'william-head'], [C.str, 'stranger'], [C.strHead, 'stranger-head'],
   [C.pass, 'passenger'], [C.passHead, 'passenger-head'], [C.willFace, 'william-face'], [C.strFace, 'stranger-face'], [C.passFace, 'passenger-face'], [C.book, 'book'], [C.note, 'notebook'], [C.sack, 'rucksack'],
   [C.slab, 'platform'], [C.edge, 'platform-edge'], [C.pillar, 'station'], [C.station, 'station'], [C.roof, 'station'],
@@ -82,7 +96,25 @@ function seat(x0: number, side: number, window: boolean, forward: boolean, out: 
   out.push(bx([bxx, 0.85, z], [0.1, 0.8, 0.48], C.back));
 }
 
+/** an instance of a mesh at an origin and yaw; its centre and size are its bounds in the world, for the CPU's tests */
+function inst(mesh: string, at: V3, yaw: number, col: V3, tag: Tag = 'int'): Box {
+  const m = MESHES[mesh], c = Math.cos(yaw), s = Math.sin(yaw);
+  const lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
+  for (const x of [m.min[0], m.max[0]]) for (const y of [m.min[1], m.max[1]]) for (const z of [m.min[2], m.max[2]]) {
+    const w: V3 = [at[0] + x * c + z * s, at[1] + y, at[2] - x * s + z * c];
+    for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], w[i]); hi[i] = Math.max(hi[i], w[i]); }
+  }
+  return { c: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], s: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], col, tag, e: 0, yaw, mesh, at };
+}
+
+/** the second geometry's seat: base, cushion, shell and pad, facing +x (forward) or −x */
+function seatForms(x0: number, side: number, window: boolean, forward: boolean, out: Box[]) {
+  const z = side * (window ? 1.05 : 0.5), at: V3 = [forward ? x0 + 0.35 : x0 + 1.55, 0, z], yaw = forward ? 0 : Math.PI;
+  out.push(inst('seat-base', at, yaw, C.base), inst('seat-cushion', at, yaw, C.cushion), inst('seat-shell', at, yaw, C.shell), inst('seat-pad', at, yaw, C.back));
+}
+
 export function carriage(): Box[] {
+  if (GEO === 2) return carriage2();
   const o: Box[] = [];
   o.push(bx([0.25, -0.05, 0], [12.6, 0.1, 2.9], C.floor));
   o.push(bx([0.25, 2.16, 0], [12.6, 0.1, 2.9], C.ceil, 'ceil'));
@@ -114,6 +146,49 @@ export function carriage(): Box[] {
   for (let b = 0; b < 5; b++) for (const side of [1, -1]) {
     o.push(bx([xs(b) + 0.95, 0.705, side * 0.815], [0.4, 0.03, 1.07], C.table));
     o.push(bx([xs(b) + 0.95, 0.56, side * 1.3], [0.24, 0.26, 0.06], C.bracket));
+  }
+  return o;
+}
+
+/** the carriage in its second geometry: the shell as before, the furniture and fittings as real forms */
+function carriage2(): Box[] {
+  const o: Box[] = [];
+  o.push(bx([0.25, -0.05, 0], [12.6, 0.1, 2.9], C.floor));
+  o.push(bx([0.25, 2.16, 0], [12.6, 0.1, 2.9], C.ceil, 'ceil'));
+  o.push(bx([-6.05, 1.05, 0], [0.1, 2.2, 2.9], C.wall));
+  o.push(bx([6.55, 1.05, 0], [0.1, 2.2, 2.9], C.wall));
+  for (const side of [1, -1]) {
+    const z = side * WALL, yaw = side === 1 ? 0 : Math.PI;
+    o.push(bx([-0.95, 0.425, z], [10.1, 0.85, 0.1], C.panel));
+    o.push(bx([-0.95, 1.93, z], [10.1, 0.36, 0.1], C.wall));
+    o.push(bx([-5.8, 1.3, z], [0.4, 0.9, 0.1], C.post));
+    for (let b = 1; b <= 5; b++) o.push(bx([xs(b), 1.3, z], [0.3, 0.9, 0.1], C.post));
+    // (the glass in the middle of the wall's thickness, at the back of the surround's recess)
+    for (let b = 0; b < 5; b++) {
+      o.push({ ...bx([xs(b) + BAY / 2, 1.3, z], [BAY - 0.3, 0.9, 0.01], [0, 0, 0], 'glass'), side });
+      o.push(inst('window-surround', [xs(b) + BAY / 2, 0, 0], yaw, C.surround), inst('window-seal', [xs(b) + BAY / 2, 0, 0], yaw, C.seal));
+    }
+    // (the lower panels' seams, at each window post, and the skirting)
+    for (let b = 0; b <= 5; b++) o.push(bx([b === 0 ? -5.6 : xs(b), 0.42, side * 1.347], [0.008, 0.76, 0.004], C.seam));
+    o.push(bx([-0.95, 0.045, side * 1.345], [10.1, 0.09, 0.012], C.skirt));
+    o.push(inst('cove', [0, 0, 0], yaw, C.cove, 'ceil'));
+    o.push(bx([4.55, 1.05, z], [0.9, 2.1, 0.1], C.wall));
+    o.push(bx([6.35, 1.05, z], [0.3, 2.1, 0.1], C.wall));
+    o.push(bx([5.6, 2.03, z], [1.2, 0.16, 0.1], C.wall));
+    o.push(bx([4.1, 1.05, side * 0.925], [0.08, 2.1, 0.95], C.wall));
+    // racks: a thin shelf, a front rail, a bracket at each post
+    o.push(bx([-0.95, 1.85, side * 1.17], [10, 0.022, 0.4], C.rack, 'ceil'));
+    o.push(inst('rack-rail', [-0.95, 1.865, side * 0.975], 0, C.rail, 'ceil'));
+    for (const x of [-5.55, xs(1), xs(2), xs(3), xs(4), 3.95]) o.push(inst('rack-bracket', [x, 0, 0], yaw, C.rail, 'ceil'));
+    o.push(bx([-0.95, 2.09, side * 0.45], [10, 0.03, 0.12], C.strip, 'ceil', 1));
+  }
+  o.push(bx([4.1, 2.02, 0], [0.08, 0.16, 0.9], C.wall));
+  for (let b = 0; b < 5; b++) for (const side of [1, -1]) for (const w of [true, false]) {
+    seatForms(xs(b), side, w, true, o); seatForms(xs(b), side, w, false, o);
+  }
+  for (let b = 0; b < 5; b++) for (const side of [1, -1]) {
+    const yaw = side === 1 ? 0 : Math.PI;
+    o.push(inst('table-top', [xs(b) + 0.95, 0, side * 0.815], yaw, C.table), inst('table-bracket', [xs(b) + 0.95, 0, side * 0.815], yaw, C.bracket));
   }
   return o;
 }
@@ -399,13 +474,15 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
  * toward the back of the train (−x), `front` toward the doors; `wall` and `aisle` the table's two ends.
  */
 export const LANDMARKS: { name: string; p: V3 }[] = (() => {
-  const x0 = xs(2), tr = x0 + 0.75, tf = x0 + 1.15, ty = 0.72, wr = xs(2) + 0.15, wf = xs(3) - 0.15;
-  const fwd = x0 + 0.1, back = x0 + 1.8, top = 1.25;
+  // (in the second geometry the corners are rounded: a corner's landmark is its arc's middle, the point a hand marks)
+  const tc = GEO === 2 ? 0.04 * (1 - Math.SQRT1_2) : 0, wc = GEO === 2 ? 0.09 * (1 - Math.SQRT1_2) : 0;
+  const x0 = xs(2), tr = x0 + 0.75 + tc, tf = x0 + 1.15 - tc, ty = 0.72, wr = xs(2) + 0.15 + wc, wf = xs(3) - 0.15 - wc;
+  const fwd = GEO === 2 ? x0 + 0.35 + SEAT_GEO.backTopX + 0.03 : x0 + 0.1, back = GEO === 2 ? x0 + 1.55 - SEAT_GEO.backTopX - 0.03 : x0 + 1.8, top = 1.25;
   return [
-    { name: 'table, aisle-rear corner', p: [tr, ty, 0.28] }, { name: 'table, aisle-front corner', p: [tf, ty, 0.28] },
-    { name: 'table, wall-rear corner', p: [tr, ty, 1.35] }, { name: 'table, wall-front corner', p: [tf, ty, 1.35] },
-    { name: 'window, top-rear corner', p: [wr, 1.75, 1.36] }, { name: 'window, top-front corner', p: [wf, 1.75, 1.36] },
-    { name: 'window, bottom-rear corner', p: [wr, 0.85, 1.36] }, { name: 'window, bottom-front corner', p: [wf, 0.85, 1.36] },
+    { name: 'table, aisle-rear corner', p: [tr, ty, 0.28 + tc] }, { name: 'table, aisle-front corner', p: [tf, ty, 0.28 + tc] },
+    { name: 'table, wall-rear corner', p: [tr, ty, 1.35 - tc] }, { name: 'table, wall-front corner', p: [tf, ty, 1.35 - tc] },
+    { name: 'window, top-rear corner', p: [wr, 1.75 - wc, 1.36] }, { name: 'window, top-front corner', p: [wf, 1.75 - wc, 1.36] },
+    { name: 'window, bottom-rear corner', p: [wr, 0.85 + wc, 1.36] }, { name: 'window, bottom-front corner', p: [wf, 0.85 + wc, 1.36] },
     { name: 'William’s seat back, top, window corner', p: [fwd, top, 1.29] }, { name: 'William and the Stranger’s seat backs, top, between them', p: [fwd, top, 0.775] },
     { name: 'the Stranger’s seat back, top, aisle corner', p: [fwd, top, 0.26] },
     { name: 'facing seat backs, top, window corner', p: [back, top, 1.29] }, { name: 'facing seat backs, top, between them', p: [back, top, 0.775] },

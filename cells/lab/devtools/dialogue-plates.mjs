@@ -5,7 +5,7 @@
 // --wide: the open-gate plates instead (16:9, the same lens across, taller than the film), each name with `-169`
 // (p-07-a-169-depth.png), their manifest plates-169.json, and guide-169.png, the 2.39:1 frame on a transparent
 // ground, apart from the plates. Each run owns only its own files: the 2.39:1 set stays as it is (the control).
-// (node cells/lab/devtools/dialogue-plates.mjs [--wide] [--only=7,13] [--no-set])
+// (node cells/lab/devtools/dialogue-plates.mjs [--wide] [--geo=1] [--only=7,13] [--no-set])
 import { join } from 'node:path';
 import { writeFileSync, readdirSync, unlinkSync, statSync } from 'node:fs';
 import { withWood } from './harness.mjs';
@@ -16,8 +16,12 @@ const dir = new URL('../static/dialogue/', import.meta.url).pathname;
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => [a.slice(2).split('=')[0], a.split('=')[1] ?? true]));
 const only = opt.only ? String(opt.only).split(',').map(Number) : null;
 const pad = (n) => String(n).padStart(2, '0');
-const wide = !!opt.wide, SIZE = wide ? SIZE_WIDE : SIZE_FILM, tag = wide ? '-169' : '', manifest = wide ? 'plates-169.json' : 'plates.json';
-const mine = (f) => /^[ps]-.*\.(png|jpg)$/.test(f) && (wide ? f.includes('-169-') : !f.includes('-169-'));
+// (--geo=1: the first geometry, all boxes, as the first plates were rendered; the default is the second, real forms,
+// whose files carry -g2)
+const geo = Number(opt.geo) === 1 ? 1 : 2, geoQ = geo === 1 ? '&geo=1' : '';
+const wide = !!opt.wide, SIZE = wide ? SIZE_WIDE : SIZE_FILM, tag = `${wide ? '-169' : ''}${geo === 2 ? '-g2' : ''}`, manifest = `plates${tag}.json`;
+const tagOf = (f) => f.replace(/-(beauty|depth|normal|lines|ids|pose)\.(png|jpg)$/, '').match(/(-169)?(-g2)?$/)[0];
+const mine = (f) => /^[ps]-.*-(beauty|depth|normal|lines|ids|pose)\.(png|jpg)$/.test(f) && tagOf(f) === tag;
 const ext = (p) => (p === 'beauty' ? 'jpg' : 'png');
 
 async function shoot(page, base, passes) {
@@ -35,7 +39,7 @@ async function shoot(page, base, passes) {
 const shots = [], set = [];
 let conventions;
 await withWood(async (lab) => {
-  const probe = await lab.open('plate&paused', SIZE);
+  const probe = await lab.open(`plate&paused${geoQ}`, SIZE);
   const list = await probe.evaluate(() => window.__dialogue.shots);
   await probe.close();
   // (plates already made but no longer listed would linger: the run owns every p-* and s-* file)
@@ -44,7 +48,7 @@ await withWood(async (lab) => {
     if (s.cam === 'BLACK' || (only && !only.includes(s.n))) continue;
     const keys = KEYS[s.n] ?? [0.5];
     for (let k = 0; k < keys.length; k++) {
-      const page = await lab.open('plate&paused', SIZE);
+      const page = await lab.open(`plate&paused${geoQ}`, SIZE);
       await page.evaluate(([n, u]) => window.__dialogue.at(n, u), [s.n, keys[k]]);
       await page.waitForTimeout(200);
       const base = `p-${pad(s.n)}-${'abcdefgh'[k]}${tag}`;
@@ -57,7 +61,7 @@ await withWood(async (lab) => {
   }
   if (!opt['no-set'] && !only) {
     for (const cam of SET.cams) {
-      const page = await lab.open(`plate&paused&empty&cam=${cam}&t=${SET.t}`, SIZE);
+      const page = await lab.open(`plate&paused${geoQ}&empty&cam=${cam}&t=${SET.t}`, SIZE);
       await page.waitForTimeout(200);
       const base = `s-${cam.toLowerCase()}${tag}`;
       const files = await shoot(page, base, SET.passes);
@@ -67,7 +71,7 @@ await withWood(async (lab) => {
       await page.close();
     }
     for (const v of SURVEY) {
-      const page = await lab.open(`plate&paused&empty&cam=${v.name}&eye=${v.eye}&target=${v.target}&mm=${v.mm}&t=${SET.t}`, SIZE);
+      const page = await lab.open(`plate&paused${geoQ}&empty&cam=${v.name}&eye=${v.eye}&target=${v.target}&mm=${v.mm}&t=${SET.t}`, SIZE);
       await page.waitForTimeout(200);
       const base = `s-${v.name}${tag}`;
       const files = await shoot(page, base, SET.passes);
@@ -77,11 +81,11 @@ await withWood(async (lab) => {
       await page.close();
     }
   }
-  conventions = await (await lab.open('plate&paused', SIZE)).evaluate(() => window.__dialogue.conventions);
+  conventions = await (await lab.open(`plate&paused${geoQ}`, SIZE)).evaluate(() => window.__dialogue.conventions);
   if (wide) {
     // (the guide: the film's frame and its centre, on a transparent ground, for checking a result against, never
     // for giving a generator)
-    const g = await lab.open('plate&paused', SIZE), fh = Math.round(SIZE.width / 2.39), y = Math.round((SIZE.height - fh) / 2);
+    const g = await lab.open(`plate&paused${geoQ}`, SIZE), fh = Math.round(SIZE.width / 2.39), y = Math.round((SIZE.height - fh) / 2);
     await g.setContent(`<html><body style="margin:0;background:transparent"><canvas id="c" width="${SIZE.width}" height="${SIZE.height}"></canvas></body></html>`);
     await g.evaluate(([w, h, y, fh]) => {
       const x = document.getElementById('c').getContext('2d');
@@ -101,10 +105,11 @@ writeFileSync(join(dir, manifest), `${JSON.stringify({
   about: 'The blockout rendered as conditioning images for generating the film’s pictures. Each plate is one moment through one camera, in several passes of the same pixels. `shots` follows the shot list (revised: see the sheet’s Revisions); `set` is every camera of the plan looking through the empty carriage, and three survey cameras round the bay the two men sit in (facing seats, a table between them). Files sit beside this manifest: fetch /dialogue/a/<file> from the lab.',
   generated: new Date().toISOString(),
   size: SIZE,
+  geometry: geo === 2 ? 'the second: the furniture as real forms (contoured seats, the table’s edge and bracket, window surrounds and seals, the cove, rack rails), materials kept plain' : 'the first: all boxes',
   ...(wide ? {
     openGate: 'Open-gate plates: 16:9, the film’s lens, camera and centre, the same horizontal field of view, the vertical extended. The 2.39:1 frame is each plate’s `film.extraction`, and guide-169.png marks it on a transparent ground (for checking, not for the generator). The plates themselves carry no marks.',
     guide: 'guide-169.png',
-    control: 'plates.json: the first plates (2.39:1, before the faces), kept unchanged as the control.',
+    control: geo === 2 ? 'plates-169.json: the same plates over the first geometry (all boxes), the one the first generations were made over; plates.json, the first plates of all (2.39:1, no faces). Both kept unchanged as controls.' : 'plates.json: the first plates (2.39:1, before the faces), kept unchanged as the control.',
   } : {}),
   conventions,
   shots,

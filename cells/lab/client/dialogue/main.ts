@@ -18,6 +18,7 @@ import { TABS, mountPanel, type Tab } from './panel';
 import { CAMS, CLASSES, LANDMARKS, WALL, carriage, classOf, shotCam, state } from './world';
 import { REVISED, revisionsFor } from './revisions';
 import { OBSERVATIONS } from './projections';
+import { MESHES } from './meshes';
 import { clamp, dot, lookAt, mul, norm, ortho, perspective, project, rotY, sub, vfovAt, vfovFor, cross, type M4, type V3 } from './m';
 
 const q = new URLSearchParams(location.search);
@@ -56,6 +57,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const canvas = $<HTMLCanvasElement>('view');
 const R = new Renderer(canvas);
+for (const m of Object.values(MESHES)) R.addMesh(m);
 if (obs) {
   const im = new Image();
   R.coverage = q.has('coverage');
@@ -294,7 +296,8 @@ function drawPass(r: Rect, boxes: Box[], vp: M4, view: M4, eye: V3, st: ReturnTy
 }
 
 // ─── who is in view, and which of their joints the camera can see ───
-const SOLID = STATIC.filter((b) => b.tag === 'int' || b.tag === 'ceil');
+// (a window surround's bounds would close the window: the surround is a frame, not a solid)
+const SOLID = STATIC.filter((b) => (b.tag === 'int' || b.tag === 'ceil') && !b.mesh?.startsWith('window') && b.mesh !== 'cove');
 const PANES = STATIC.filter((b) => b.tag === 'glass');
 /** does the segment a→b pass through a box (the carriage's boxes are all square to it)? */
 function hits(a: V3, b: V3, box: Box): boolean {

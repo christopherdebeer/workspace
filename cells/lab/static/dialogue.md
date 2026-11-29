@@ -223,6 +223,28 @@ camera never saw: the seat fronts, under the table, the backs of seats. The ligh
 photograph stays put, which is right for a carriage lit by fixed strips. A specular highlight
 would not stay right; image A has little, but tests B and D have more.
 
+**The second geometry.** The projection showed where boxes were too crude, and the generator copied
+their crudeness whenever it obeyed them. So the furniture is now real forms (`meshes.ts`, the
+default; `?geo=1` gives the boxes):
+
+- **Seats**: a tapered moulded base; a crowned cushion with rolled edges; a plastic shell with an
+  upholstered pad inside it (the panel line between them), reclined 5°, with a lumbar curve.
+- **Table**: rounded corners, a bullnose edge, on a wall plate and gusset.
+- **Windows**: a moulded surround round a rounded opening, the recess back to the glass, and the seal.
+- **Walls and racks**: the cove where wall meets ceiling, panel seams and skirting, and the racks'
+  front rail with a bracket at each post.
+
+They change silhouettes, occlusion and the way light falls; the materials stay plain on purpose, so
+the generated photographs have to supply weave, grain and wear. Every pass draws them: line art draws
+each mesh's creases and, from the camera, its silhouettes, and the object IDs give the surrounds a
+class of their own (`window-surround`). The people are still boxes.
+
+Its plates are the open-gate set again, tagged `-g2` (`/dialogue/a/plates-169-g2.json`). The box
+plates (`plates-169.json`) and the first plates (`plates.json`) are unchanged, as controls. Image A
+was generated over boxes, and projected onto the second geometry it is no better (the same coverage
+at every move) and wrong in new ways, the photograph's square seats against the contoured ones. An
+observation belongs to the geometry it was generated over.
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in
