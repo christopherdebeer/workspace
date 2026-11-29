@@ -209,7 +209,9 @@ const STAND: Part[] = [
   [[0, 1.18, -0.25], [0.09, 0.55, 0.09]], [[0, 1.18, 0.25], [0.09, 0.55, 0.09]],
 ];
 
-export interface Pose { x: number; z: number; yaw: number; sit: number; walk: number; aside?: number; head?: number; bow?: number }
+export interface Pose { x: number; z: number; yaw: number; sit: number; walk: number; aside?: number; head?: number; bow?: number;
+  /** the ride: how far the head sways across the carriage (world z, metres), the shoulders a little less */
+  sway?: number }
 
 /** a posed figure: where its head is, and its joints in the OpenPose COCO-18 order (nose, neck, right shoulder,
  * elbow, wrist, left shoulder, elbow, wrist, right hip, knee, ankle, left hip, knee, ankle, right eye, left eye,
@@ -234,11 +236,11 @@ export function figure(p: Pose, body: V3, head: V3, out: Box[]): Figure {
     }
     if (i === 5) { yaw += p.head ?? 0; if (p.bow) { c[0] += 0.06 * p.bow; c[1] -= 0.06 * p.bow; } }
     if (i >= 6 && p.sit < 0.5) c[0] += -Math.sin(p.walk) * 0.1 * (i === 6 ? 1 : -1);
-    const w = rotY(c, p.yaw);
-    out.push(bx([p.x + w[0], w[1], p.z + w[2]], s, i === 5 ? head : body, 'fig', 0, yaw));
+    const w = rotY(c, p.yaw), sz = (p.sway ?? 0) * (i === 5 ? 1 : i >= 4 ? 0.6 : 0);
+    out.push(bx([p.x + w[0], w[1], p.z + w[2] + sz], s, i === 5 ? head : body, 'fig', 0, yaw));
     if (i === 5 && FACE.has(head)) {
       const n = rotY([s[0] / 2 + 0.02, -0.025, 0], yaw - p.yaw), nc = rotY([c[0] + n[0], c[1] + n[1], c[2] + n[2]], p.yaw);
-      out.push(bx([p.x + nc[0], nc[1], p.z + nc[2]], [0.04, 0.06, 0.05], FACE.get(head)!, 'fig', 0, yaw));
+      out.push(bx([p.x + nc[0], nc[1], p.z + nc[2] + (p.sway ?? 0)], [0.04, 0.06, 0.05], FACE.get(head)!, 'fig', 0, yaw));
     }
     cs.push(c); ss.push(s);
   }
@@ -264,7 +266,10 @@ export function figure(p: Pose, body: V3, head: V3, out: Box[]): Figure {
     hip(1), knee(1), ankle(3), hip(0), knee(0), ankle(2),
     face([0.085, 0.03, 0.035]), face([0.085, 0.03, -0.035]), face([0, 0.01, 0.1]), face([0, 0.01, -0.1]),
   ];
-  return { head: W(hd), joints: local.map(W), faces: rotY([1, 0, 0], p.yaw + (p.head ?? 0)) };
+  // (the ride sways the head and the upper body; hips, knees and ankles stay put)
+  const swayed = (v: V3, j: number): V3 => { const f = j === 0 || j >= 14 ? 1 : j <= 7 ? 0.6 : 0; return [v[0], v[1], v[2] + (p.sway ?? 0) * f]; };
+  const hw = W(hd);
+  return { head: [hw[0], hw[1], hw[2] + (p.sway ?? 0)], joints: local.map((l, j) => swayed(W(l), j)), faces: rotY([1, 0, 0], p.yaw + (p.head ?? 0)) };
 }
 
 // ─── the film's clock: who is where ───
@@ -402,6 +407,11 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
   if (W && n >= B.talkFrom && n <= B.talkTo) W.head = 0.42;
   if (W && n === B.sits && local(t, B.sits) > 0.76) W.head = 0.3;
 
+  // the ride: seated or standing, a man sways across the carriage with it, a centimetre at the head at speed, each
+  // at his own phase (the body lags the floor)
+  const ride = clamp(speedAt(t) / SPEED, 0, 1), sway = (ph: number) => ride * (0.007 * Math.sin(2 * Math.PI * 0.83 * t + ph) + 0.003 * Math.sin(2 * Math.PI * 1.37 * t + 2 * ph));
+  S.sway = sway(0.9);
+  if (W) W.sway = sway(2.3);
   const figures: State['figures'] = [];
   const sFig = figure(S, C.str, C.strHead, o), sHead = sFig.head;
   figures.push({ who: 'stranger', ...sFig });

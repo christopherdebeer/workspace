@@ -32,8 +32,8 @@ if (plate) document.body.classList.add('plate');
 const empty = q.has('empty');
 const v3q = (k: string) => { const v = (q.get(k) ?? '').split(',').map(Number); return v.length === 3 && v.every(Number.isFinite) ? (v as V3) : null; };
 /** `?eye=x,y,z&target=x,y,z&mm=24` (named by `?cam=`): a camera of one's own, for surveying the set */
-const freeCam = v3q('eye') && v3q('target') ? { eye: v3q('eye')!, target: v3q('target')!, mm: Number(q.get('mm')) || 24 } : null;
-const camOverride = freeCam ? (q.get('cam') ?? 'survey') : q.get('cam') && CAMS[q.get('cam')!] ? q.get('cam')! : null;
+let freeCam: { eye: V3; target: V3; mm: number } | null = v3q('eye') && v3q('target') ? { eye: v3q('eye')!, target: v3q('target')!, mm: Number(q.get('mm')) || 24 } : null;
+let camOverride: string | null = freeCam ? (q.get('cam') ?? 'survey') : q.get('cam') && CAMS[q.get('cam')!] ? q.get('cam')! : null;
 /**
  * `?project=<id>`: a generated photograph (projections.ts) projected back onto the carriage through the camera it
  * was generated from. With no camera asked for, the picture is taken from that same camera; `?move=r,u,b` moves it
@@ -640,7 +640,7 @@ function draw() {
       placedCards.length = 0;
       for (const { who, card, f } of placed) {
         const pose = who === 'william' ? st.william : st.stranger, ref = q.get('reg') === 'eyes' ? null : bodyRef(who);
-        const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z] as V3; }) : undefined;
+        const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z + 0.6 * (pose.sway ?? 0)] as V3; }) : undefined;
         if (card.use === 'direct') placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt);
         else {
           const side = Math.sign(cam.target[2] - cam.eye[2]) || 1, wz = side * WALL, m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
@@ -718,6 +718,8 @@ function tick(now: number) {
   get pass() { return pass; },
   setPass: (p: Pass) => { pass = p; sync(); },
   plate: () => plateInfo(),
+  /** look through any camera, without a reload (the solver's loop): eye, target, lens in mm */
+  setCam: (eye: V3, target: V3, mm: number) => { freeCam = { eye, target, mm }; camOverride = q.get('cam') ?? 'survey'; draw(); },
   /** the cards placed in the last frame: which, its eyes' and body marks' screen points, its scale */
   get cards() { return placedCards.map((c) => ({ ...c })); },
   /** how to read a plate: what every pass's pixels mean, and the coordinates the manifest uses */

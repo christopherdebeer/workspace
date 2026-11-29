@@ -67,12 +67,25 @@ minimum, and cut to its length.
    then one speech job each in the trial.
 4. **The requests**, one per shot, already written (`trial.json`): start frame, end frame where the shot moves
    (9's turn, 18's push-in, 5, 6, 22, 23), both identity crops, the sheet's "what we see" and its lines.
-5. **For the fill-in test:** the move keyframes, rendered empty in the Projected pass, and a frame-to-geometry
-   solver that fits a video frame's camera to our lines and landmarks, so its frames can be scored and
-   projected.
-6. **A clip measure**, to build: the first and last frames of a result scored against the keyframes (the same
-   scorer as the plates: lines against chance, landmarks, the cards' body marks for drift), and a phone-size
-   contact sheet of every take.
+5. **For the fill-in test (built):**
+   - `devtools/dialogue-moves.mjs` renders the start and end frames of the two moves through the empty set
+     (round the table, down the aisle), with their cameras and prompts, in `moves.json`. The platform move is
+     shot 26 itself, between Sol's two platform stills.
+   - `devtools/dialogue-solve.mjs` is the frame-to-geometry solver. It fits the empty set's line art to a
+     picture's edges, by chamfer distance both ways, with Nelder–Mead restarted twice.
+     - On Sol's E it recovers the known camera to within 1.5 cm, from starting points up to 22 cm and 6° off,
+       in about 15 s.
+     - Given a clip, it tracks every n-th frame and reports each frame's residual and its distance from the
+       straight line between the move's ends.
+     - If the lens is left free, it trades distance for lens (8 cm for 1 mm on Astra's C2), so fix the lens
+       where it's known.
+6. **The clip measure (built):** `devtools/dialogue-clip.mjs` measures each take:
+   - the first and last frames against the start and end images it was given (SSIM, and the share of the
+     image's edges kept);
+   - camera drift and jitter (phase correlation, frame to frame), and flicker;
+   - a phone-width contact sheet of eight frames, for the performance, which it doesn't measure.
+
+   Given `--shot`, it finds the shot's images itself.
 
 ## What came back (Sol, round 1)
 
