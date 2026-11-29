@@ -427,7 +427,9 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   const wf = st.figures.find((f) => f.who === who);
   if (!wf) return null;
   // (the beat by the blocking: turned once his head has turned toward the other man)
-  const beat = Math.abs(pose.head ?? 0) > 0.2 ? 'turned' : 'reading';
+  // (`?beat=reading|turned` forces one, to compare the two through the same camera at the same instant)
+  const forced = q.get('beat');
+  const beat = forced === 'reading' || forced === 'turned' ? forced : Math.abs(pose.head ?? 0) > 0.2 ? 'turned' : 'reading';
   const a = ACTORS.find((x) => x.who === who && x.use === use && (x.beat === beat || x.beat === 'any') && R.hasCard(x.id));
   if (!a) return null;
   // (only near the angle the plate was made from: a seated man, the camera, or its mirror in the glass, within 40° of
@@ -438,20 +440,70 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   return Math.abs(az - a.azimuth) <= 40 ? a : null;
 }
 /**
+ * The seated body's reference: where a man's collar, shoulders and book spine are, in his own frame (from his seat,
+ * facing his way), measured once through shot 7's camera from his reading plate as its eyes place it. A plate with
+ * body marks is then registered to these, wherever the camera is: one upright scale and placement fitted to all of
+ * them, and the photographed head goes where the photograph has it. (`?reg=eyes` keeps every card on its eyes.)
+ */
+const BODY_KEYS = ['collar', 'shoulderR', 'shoulderL', 'spineTop', 'spineBottom'] as const;
+const bodyRefs = new Map<string, V3[]>();
+function bodyRef(who: 'william' | 'stranger'): V3[] | null {
+  if (bodyRefs.has(who)) return bodyRefs.get(who)!;
+  const ref = ACTORS.find((a) => a.who === who && a.use === 'direct' && a.beat === 'reading' && a.body);
+  const i = SHOTS.findIndex((s) => s.n === 7);
+  if (!ref || i < 0) return null;
+  const t7 = STARTS[i] + SHOTS[i].secs / 2, st = state(t7), cam = shotCam(i, 0.5)!, f = st.figures.find((x) => x.who === who), pose = who === 'william' ? st.william : st.stranger;
+  if (!f || !pose) return null;
+  const W = 1600, H = Math.round(1600 / 2.39), aspect = W / H, vf = vfovAt(cam.mm, aspect);
+  const vp = mul(perspective(vf, aspect, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
+  const px = (p: V3) => { const s = project(vp, p)!; return [(s[0] * 0.5 + 0.5) * W, (0.5 - s[1] * 0.5) * H]; };
+  // (the reference plate placed by its eyes, as before: image → screen)
+  const sR = px(f.joints[14]), sL = px(f.joints[15]), iR = ref.eyes.right, iL = ref.eyes.left;
+  const kk = Math.hypot(sL[0] - sR[0], sL[1] - sR[1]) / Math.hypot(iL[0] - iR[0], iL[1] - iR[1]);
+  const eI = [(iR[0] + iL[0]) / 2, (iR[1] + iL[1]) / 2], eS = [(sR[0] + sL[0]) / 2, (sR[1] + sL[1]) / 2];
+  // (each body mark's screen point, back along its ray onto the card's plane through his head, then into his frame)
+  const fwd = norm(sub(cam.target, cam.eye)), right = norm(cross(fwd, [0, 1, 0])), up = cross(right, fwd), tv = Math.tan(vf / 2), th = tv * aspect;
+  const out = BODY_KEYS.map((key) => {
+    const ip = ref.body![key], X = (ip[0] - eI[0]) * kk + eS[0], Y = (ip[1] - eI[1]) * kk + eS[1];
+    const x = (X / W) * 2 - 1, y = 1 - (Y / H) * 2;
+    const dir: V3 = [fwd[0] + right[0] * x * th + up[0] * y * tv, fwd[1] + right[1] * x * th + up[1] * y * tv, fwd[2] + right[2] * x * th + up[2] * y * tv];
+    const tt = dot(sub(f.head, cam.eye), fwd) / dot(dir, fwd);
+    const w: V3 = [cam.eye[0] + dir[0] * tt, cam.eye[1] + dir[1] * tt, cam.eye[2] + dir[2] * tt];
+    return rotY([w[0] - pose.x, w[1], w[2] - pose.z], -pose.yaw);
+  });
+  bodyRefs.set(who, out);
+  return out;
+}
+/** the last cards placed, for a harness: which, where its marks landed, and how much it was scaled */
+const placedCards: { id: string; k: number; eyes: number[][]; body: number[][] | null }[] = [];
+
+/**
  * Place a card: the midpoint of its eyes onto the midpoint of `eyeR`, `eyeL` (world) as the camera sees them, scaled
  * so the eyes are as far apart as there, and kept upright (a photographed head tilts; the blockout's eyes are level,
  * and matching them would tilt the whole man). A flipped plate, in the glass, is flipped first. Drawn at the depth
  * of `head`.
  */
-function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number) {
+function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number, bodyAt?: V3[]) {
   const px = (p: V3): [number, number] | null => { const s = project(vp, p); return s ? [(s[0] * 0.5 + 0.5) * r.w, (0.5 - s[1] * 0.5) * r.h] : null; };
   const sR = px(eyeR), sL = px(eyeL);
   if (!sR || !sL) return;
   const flip = glassSide !== null;
   const img = (x: number, y: number): [number, number] => [flip ? a.width - x : x, y];
   const iR = img(...a.eyes.right), iL = img(...a.eyes.left);
-  const k = Math.hypot(sL[0] - sR[0], sL[1] - sR[1]) / Math.hypot(iL[0] - iR[0], iL[1] - iR[1]);
-  const mI = [(iR[0] + iL[0]) / 2, (iR[1] + iL[1]) / 2], mS = [(sR[0] + sL[0]) / 2, (sR[1] + sL[1]) / 2];
+  let k = Math.hypot(sL[0] - sR[0], sL[1] - sR[1]) / Math.hypot(iL[0] - iR[0], iL[1] - iR[1]);
+  let mI = [(iR[0] + iL[0]) / 2, (iR[1] + iL[1]) / 2], mS = [(sR[0] + sL[0]) / 2, (sR[1] + sL[1]) / 2];
+  // (by the body, where the plate is marked and the reference known: least squares, one scale, upright)
+  const targets = bodyAt && a.body && !flip ? bodyAt.map(px) : null;
+  if (targets && targets.every(Boolean)) {
+    const src = BODY_KEYS.map((key) => a.body![key]), dst = targets as [number, number][];
+    const ms = [src.reduce((s, p) => s + p[0], 0) / src.length, src.reduce((s, p) => s + p[1], 0) / src.length];
+    const md = [dst.reduce((s, p) => s + p[0], 0) / dst.length, dst.reduce((s, p) => s + p[1], 0) / dst.length];
+    let num = 0, den = 0;
+    src.forEach((p, j) => { const ax = p[0] - ms[0], ay = p[1] - ms[1]; num += ax * (dst[j][0] - md[0]) + ay * (dst[j][1] - md[1]); den += ax * ax + ay * ay; });
+    k = num / den; mI = ms; mS = md;
+  }
+  placedCards.push({ id: a.id, k, eyes: [a.eyes.right, a.eyes.left].map((p) => { const q = img(...p); return [(q[0] - mI[0]) * k + mS[0], (q[1] - mI[1]) * k + mS[1]]; }),
+    body: a.body ? BODY_KEYS.map((key) => { const q = img(...a.body![key]); return [(q[0] - mI[0]) * k + mS[0], (q[1] - mI[1]) * k + mS[1]]; }) : null });
   const map = (p: [number, number]): [number, number] => {
     const X = (p[0] - mI[0]) * k + mS[0], Y = (p[1] - mI[1]) * k + mS[1];
     return [(X / r.w) * 2 - 1, 1 - (Y / r.h) * 2];
@@ -560,8 +612,11 @@ function draw() {
       // drawn last, so a card in front covers one behind)
       const placed = cards.map((x) => ({ ...x, f: st.figures.find((f) => f.who === x.who)! }))
         .sort((a, b) => Math.hypot(...sub(b.f.head, cam.eye)) - Math.hypot(...sub(a.f.head, cam.eye)));
-      for (const { card, f } of placed) {
-        if (card.use === 'direct') placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1);
+      placedCards.length = 0;
+      for (const { who, card, f } of placed) {
+        const pose = who === 'william' ? st.william : st.stranger, ref = q.get('reg') === 'eyes' ? null : bodyRef(who);
+        const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z] as V3; }) : undefined;
+        if (card.use === 'direct') placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt);
         else {
           const side = Math.sign(cam.target[2] - cam.eye[2]) || 1, wz = side * WALL, m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
           placeCard(card, vp, r, m(f.joints[14]), m(f.joints[15]), m(f.head), side, 0.26 - 0.18 * lit);
@@ -638,6 +693,8 @@ function tick(now: number) {
   get pass() { return pass; },
   setPass: (p: Pass) => { pass = p; sync(); },
   plate: () => plateInfo(),
+  /** the cards placed in the last frame: which, its eyes' and body marks' screen points, its scale */
+  get cards() { return placedCards.map((c) => ({ ...c })); },
   /** how to read a plate: what every pass's pixels mean, and the coordinates the manifest uses */
   conventions: {
     world: 'metres; +x the direction of travel (the front of the carriage, the doors), +y up, +z William’s window and the platform side. The carriage floor is y = 0.',

@@ -342,6 +342,31 @@ you reading, eh?”) and opposite the turned William in 15, and in C4's singles,
 near straight on. With both men photographic, the cut from 9 (William's close-up, the Stranger out of
 frame) to 15 (both faces) shows where his look lands; by eye, at the Stranger's brow.
 
+**Keeping his seat.** Registered by its eyes, the turned card came out 35% bigger than the reading
+one: the reading plate's pupils are 118 px apart and the turned plate's 88 px, along a sloping eye
+line, for the same target. Turning his face enlarged his coat. But the turned C3 plate was edited
+from the reading one: its jacket, hands and book match the reading plate's to 0.2 px. So plates now
+carry body marks (the collar's base, both shoulders, the book's spine), and a plate that has them
+is registered by its body. Shot 7 is the reference: there the reading plate, placed by its eyes,
+fixes where those marks are in William's own frame. Any plate with body marks is then scaled and
+placed to put its marks there, through whatever camera, and the photographed head goes where the
+photograph has it. `?beat=reading|turned` forces a beat; `?reg=eyes` restores eye registration;
+`node cells/lab/devtools/dialogue-beats.mjs <shot> <u>` renders both beats at one instant under
+both registrations and measures the drift.
+
+| shot | eye registration: turned ÷ reading | body moves between beats | by the body |
+|---|---|---|---|
+| 15 (C2) | ×1.35 | collar 127 px, spine 196–240 px | ×1.00, 0 px |
+| 9 (C3) | ×1.35 | collar 167 px, spine 258–316 px | ×1.00, 0 px |
+
+The body scale agrees with shot 7's eye scale to 2% in shot 15. In shot 9 it is 10% bigger than eye
+registration gave. That is right: there his head is turned 24°, which narrowed the blockout's eyes
+by about cos 24°, and eye registration shrank the man to match. With the body registered, the turned
+head lands 0.5–0.6 eye spans from the scene's: about 1.7 cm aside and 4 cm up, the lift the
+photograph has and the blockout's head doesn't. Head and body from the same photograph agree. A
+split between them is only needed when they come from different photographs, or a beat moves the
+head without a plate for it.
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in

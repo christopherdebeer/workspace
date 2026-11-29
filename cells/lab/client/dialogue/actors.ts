@@ -1,4 +1,6 @@
 /**
+ * (Body registration, the shot-7 reference: main.ts, `bodyRef`.)
+ *
  * Actor plates: photographed (generated) people as cutouts, the simplest actor there is, to see whether a man holds
  * together in the film before anything more is built (a fitted face proxy, splats). Each is drawn as a card at his
  * head's depth through the shot's camera, registered by its two eyes onto where the scene puts his eyes; a
@@ -13,6 +15,12 @@ export interface ActorPlate {
   width: number; height: number;
   /** his right and left eye in the image's pixels (marked by hand) */
   eyes: { right: [number, number]; left: [number, number] };
+  /**
+   * The seated body, where it is marked (image pixels): the collar's base, each shoulder, the book's spine. A plate
+   * with these is registered by its body, not its eyes: scaled and placed to put them where the shot-7 reference
+   * puts them on him, so the man keeps his seat whatever his head does.
+   */
+  body?: { collar: [number, number]; shoulderR: [number, number]; shoulderL: [number, number]; spineTop: [number, number]; spineBottom: [number, number] };
   /** direct: seen by the camera itself; glass: seen in the window, from the camera mirrored across it */
   use: 'direct' | 'glass';
   /** where the plate's camera stood, in degrees round from his face to his right (0: straight on): the card stands
@@ -28,6 +36,8 @@ export const ACTORS: ActorPlate[] = [
   {
     id: 'william-direct', who: 'william', image: 'a-william-direct.webp', width: 1122, height: 1402,
     eyes: { right: [527, 307], left: [645, 302] }, use: 'direct', azimuth: -11, beat: 'reading',
+    // (the same body as the turned C3 plate, which was edited from this one: book within 0.2 px, the rest within noise)
+    body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },
     note: 'Astra, from R01: the C2 view, seated, reading. Shot 7 has C2 11° to his left and level, his head forward.',
   },
   {
@@ -38,6 +48,7 @@ export const ACTORS: ActorPlate[] = [
   {
     id: 'william-turn-c3', who: 'william', image: 'a-william-turn-c3.webp', width: 1122, height: 1402,
     eyes: { right: [626, 269], left: [710, 244] }, use: 'direct', azimuth: 23, beat: 'turned',
+    body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },
     note: 'Astra: the turn beat for shot 9 (C3, 23° to the right of his face): eyes lifted to the Stranger, lips parted, the paperback open. Pupils measured by Astra.',
   },
   {
