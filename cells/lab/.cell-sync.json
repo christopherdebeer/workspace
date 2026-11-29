@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:85b51251f6ad16cbcc7a625bd2318e8324855d6332106b53d2fffc68034e3576",
-  "syncedAt": "2026-11-29T16:39:02.460Z",
+  "treeVersion": "tree:f50555ec29815dcd8aa51857ad97aeecabd3d912b27789808667559ea2c66bc7",
+  "syncedAt": "2026-11-29T16:41:01.805Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1026,7 +1026,7 @@
     "devtools/volley-hit.mjs": "sha256:3193163110b3dc21e50322d1fa7a1031b15a723607c913dfcfdef683318dda38",
     "devtools/volley.test.mjs": "sha256:ad8dd4b049c76066333c710d701d41e5d878b16fad78b23716af2e53f1a67a0b",
     "experiments.ts": "sha256:2e9223d60039d86ddda2770cee3fa566020f1dff0cad5211e12b821996d10988",
-    "index.ts": "sha256:3a82395cf9c382496d1d18b6a987d156746b3431497a517b5f07765425a5c1e5",
+    "index.ts": "sha256:d0e72ba5b1ae09bc7b0ed16a3e7194f47bda57d40096c6d090f020efda2ea8b8",
     "md.ts": "sha256:789ba0fa8bc21f0206f2c2d7baf24c64613e6ea5606b8fb398bb24f49158b99e",
     "static/autograph.html": "sha256:8b0d23763850444ec00626b5ea2b1e12457c58953926faa8cf9a7f7b58b57372",
     "static/autograph.md": "sha256:2c925644395bc8511af209d8f408e3597a3f94022ca351ee5155abc821067bc6",
