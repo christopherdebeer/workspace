@@ -4,8 +4,9 @@
  * lens comes from the Bible's rule (wides on 35mm, mediums on 50mm, close-ups on 85mm).
  */
 import { SHOT_LIST, type ShotRow } from './sheet';
+import { BAY_CAMS, REVISED, SHOT_EDITS } from './revisions';
 
-export type Cam = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'BOOK' | 'NOTE' | 'BLACK';
+export type Cam = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'BOOK' | 'NOTE' | 'BLACK';
 export type Setup = 'Wide' | 'Two-shot' | 'William single' | 'Stranger single' | 'Reflection' | 'Insert' | 'Platform' | 'Post';
 
 export interface Shot {
@@ -15,6 +16,10 @@ export interface Shot {
   /** the size, as the Camera column starts */
   size: string;
   mm: number;
+  /** the lens the Bible's rule gives, as written (mm may differ: revisions.ts) */
+  bibleMm: number;
+  /** the Camera column as played (the sheet's, or a revision's) */
+  camera: string;
   secs: number;
   see: string;
   says: string[];
@@ -22,20 +27,27 @@ export interface Shot {
   row: ShotRow;
 }
 
-const camOf = (r: ShotRow): Cam => {
-  const m = /· (C[1-7])\s*$/.exec(r.camera);
+const camOf = (r: ShotRow, camera: string): Cam => {
+  const m = /· (C[1-8])\s*$/.exec(camera);
   if (m) return m[1] as Cam;
   if (r.setup === 'Insert') return /notebook/i.test(r.see) ? 'NOTE' : 'BOOK';
   return 'BLACK';
 };
 /** the Bible's lens rule, by the size the Camera column gives */
 export const lensFor = (size: string) => (/^Wide/.test(size) ? 35 : /^E?CU/.test(size) ? 85 : 50);
+/** the revised rule for the cameras on the facing seats: one lens wider (revisions.ts, 'lens') */
+const bayLens = (size: string) => (/^E?CU/.test(size) ? 50 : 35);
 
 export const SHOTS: Shot[] = SHOT_LIST.map((r) => {
-  const size = r.camera.split(/,| ·/)[0].trim() || r.setup;
+  const ed = REVISED ? SHOT_EDITS[r.n] ?? {} : {};
+  const camera = ed.camera ?? r.camera;
+  const size = camera.split(/,| ·/)[0].trim() || r.setup;
+  const cam = (ed.cam as Cam | undefined) ?? camOf(r, camera);
+  const bibleMm = lensFor(size);
+  const mm = ed.mm ?? (REVISED && BAY_CAMS.has(cam) ? bayLens(size) : bibleMm);
   return {
-    n: r.n, setup: r.setup as Setup, cam: camOf(r), size, mm: lensFor(size), secs: r.secs,
-    see: r.see, says: r.says ? r.says.split('\n') : [], note: r.notes, row: r,
+    n: r.n, setup: r.setup as Setup, cam, size, mm, bibleMm, camera, secs: ed.secs ?? r.secs,
+    see: ed.see ?? r.see, says: r.says ? r.says.split('\n') : [], note: r.notes, row: r,
   };
 });
 

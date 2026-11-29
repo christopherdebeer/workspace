@@ -4,13 +4,62 @@ A previs of *A Dialogue*, a two-hander written in 2009: on a night train into Ed
 stranger sits down beside William and starts a conversation that William would rather not have.
 Here it is in plain boxes, so the plan can be checked before any picture is generated: the
 carriage, both men, the blocking, the 27 shots cut from the planned camera positions at their
-lenses and lengths (2:19), and the dialogue as closed captions.
+lenses and lengths (2:24; 2:19 as the sheet has it), and the dialogue as closed captions.
 
 It is built from the script, the production sheet (the shot list with its Pass and From columns
 and camera numbers, the generation plan, the Bible and the references) and the carriage plan, an
 overhead drawing with seven numbered camera positions. All of it travels with the film.
 It doesn't try to look like the film. The point is geometry: what each camera can actually see,
 where each man is, when the platform arrives, what the glass reflects.
+
+![The Stranger sits down (shot 6, C1)](dialogue/v-sits.jpg)
+![The two-shot (shot 7, C2, 35mm)](dialogue/v-two-shot.jpg)
+
+## What the blockout found
+
+Built to the plan, several shots don't come out as the sheet describes them. The sheet stays
+verbatim (`sheet.ts`). The changes the blockout proposes sit over it in `revisions.ts`, each with
+the measurement behind it, and the film plays them. **Revised**, at the top, plays the sheet as
+written instead (`?rev=0`), and the sheet's **Revisions** tab lists them all.
+
+- **The lens rule doesn't fit the bay.** C2, C3, C4 and C7 are on the facing seats, 1.3–1.4 m
+  from the faces. On a full-frame sensor cropped to 2.39:1, the Bible's 85mm close-up frames
+  0.25 m there (an extreme close-up) and its 50mm medium close-up frames 0.42 m (a close-up).
+  Revised: one lens wider in the bay (35mm for two-shots and medium close-ups, 50mm for close-ups).
+
+![A close-up as written (shot 9, C3, 85mm)](dialogue/v-cu-written.jpg)
+![Revised (50mm)](dialogue/v-cu-revised.jpg)
+
+- **Shot 7's window isn't behind them.** From C2 the window is at William's shoulder. Only the
+  wording changes, so that it doesn't send a generation the wrong way.
+- **Shot 22 loses William from C2.** He is out of frame as soon as he stands. Revised: a new
+  position, C8, over the aisle seat a bay forward: both men in a medium shot, and William comes up
+  the aisle to pass camera left.
+
+![William leaving, as written (shot 22, C2)](dialogue/v-exit-written.jpg)
+![Revised (C8)](dialogue/v-exit-revised.jpg)
+
+- **Shot 26 wipes past William rather than leaving him.** Looking straight out, he slides out of
+  the frame 2.5 s into the 6 s shot, and C6 sat inside the Stranger's head, which made the ending
+  his point of view. Revised: C6 in the empty front bay, its lens against the glass, turned 70°
+  back, with William five metres back along the platform. He stays on the same line of sight and
+  gets smaller, from a medium shot to a full figure.
+
+![The platform, as written (shot 26, C6)](dialogue/v-platform-written.jpg)
+![Revised (C6 in the front bay)](dialogue/v-platform-revised.jpg)
+
+- **The arrival was an emergency stop**: 65 km/h to nothing within shot 21 is 3.6 m/s². Revised:
+  the cut into 21 skips time, and the train brakes at 1 m/s² from 29 km/h, stopping 3 s into
+  shot 22 while William gets up.
+- **Two shots are too short for their lines.** Shot 10 had 28 words in 8 s; shot 18, the ledger
+  line, 27 words and three pauses in 10 s. Revised: 11 s and 12 s (2:24 in all).
+
+`node cells/lab/devtools/dialogue.test.mjs` checks all of this without a page. For every shot it
+places the subject in the camera across the shot and names the framing from the frame's height
+at the subject (extreme close-up under 0.3 m, close-up under 0.48, medium close-up under 0.75,
+medium under 1.3). It also checks the subject stays in frame and isn't hidden by the carriage,
+that the train brakes as a train can, and that no line needs more than three words a second.
+It prints both versions side by side; only the revised film has to pass.
 
 ## What's in it
 
@@ -28,10 +77,18 @@ where each man is, when the platform arrives, what the glass reflects.
   back, slowing into Waverley over shot 21, stopped through 25 (the platform-side doors open in
   23), pulling away in 26.
 - **The cameras** (`CAMS`): C1 to C7 where the plan puts them, plus the two inserts, each at its
-  shot's lens on a full-frame sensor cropped to 2.39:1. Shot 18 pushes in.
+  shot's lens on a full-frame sensor cropped to 2.39:1. Shot 18 pushes in. Revised, C6 moves and
+  C8 is added (above).
 - **Reflections**: the window panes are drawn into a stencil, and the carriage, mirrored in each
-  wall, is added faintly through them, the two men more strongly than the seats. That's how night
-  glass looks, and it's what shots 1, 13 and 26 depend on: both men's reflections have to be there.
+  wall, is added through them at its own brightness, strongly against the night and faintly once
+  the lit platform is outside. That's what shots 1, 13 and 26 depend on: both men's reflections
+  have to be there, and they are without being boosted.
+- **The beats** (`BEATS` in `world.ts`): the blocking is timed to named beats (the Stranger stands,
+  sits, they talk, the arrival, William leaves, the doors…), each pointing at the shot list row that
+  plays it. If the sheet reorders its shots, that table is the one place to change.
+
+![Both of them in the glass (shot 13, C5)](dialogue/v-glass.jpg)
+![The ledger line, pushed in (shot 18, C4)](dialogue/v-ledger.jpg)
 
 ## The sheet
 
@@ -48,6 +105,10 @@ two-shots on 50mm, close-ups on 85mm). **Sheet** opens it beside the film:
 - **Bible**: all 26 entries, each with its description, continuity and what to avoid.
 - **References**: the 12 films and what to take from each, or steer clear of.
 - **Script**: the 2009 first draft, as written.
+- **Revisions**: what the blockout changes, the sheet's words beside its own, and why.
+
+![This shot’s row, on a phone](dialogue/v-sheet.jpg)
+![The revisions](dialogue/v-revisions.jpg)
 
 ## Views
 
@@ -56,7 +117,10 @@ two-shots on 50mm, close-ups on 85mm). **Sheet** opens it beside the film:
 - **Plan**: the carriage from above, as the plan drawing has it, with every camera's view as a
   wedge.
 - **Orbit**: drag to turn and pinch or scroll to zoom round the whole carriage, with every camera's
-  frustum.
+  frustum. It shows plainly that C2–C5 are all on the seat facing the men: one position, in effect.
+
+![The plan](dialogue/v-plan.jpg)
+![Orbit](dialogue/v-orbit.jpg)
 
 Keys: space plays and pauses, ← and → step a shot, `c` captions, `v` the next view, `p` the plan
 inset, `s` the sheet.
@@ -64,13 +128,16 @@ inset, `s` the sheet.
 ## The address
 
 `?t=` seconds or `?shot=` a shot number to start at · `?view=shot|plan|orbit` · `?cc=0` no
-captions · `?plan=0` no plan inset · `?sheet=shot|list|gen|bible|refs|script` the sheet open at a
-tab · `?paused` · `?preview` the lab's card. `window.__dialogue` (`t`, `shot`, `seek`, `play`,
-`pause`, `view`, `sheet`) is for a harness.
+captions · `?plan=0` no plan inset · `?sheet=shot|list|gen|bible|refs|script|rev` the sheet open
+at a tab · `?rev=0` the sheet as written · `?paused` · `?preview` the lab's card.
+`window.__dialogue` (`t`, `shot`, `seek`, `at(n, u)`, `play`, `pause`, `view`, `sheet`,
+`revised`) is for a harness. The pictures here are made by `node cells/lab/views.mjs dialogue`
+from `client/dialogue/views.mjs`.
 
 ## Files
 
-`sheet.ts` the production sheet and the script, verbatim · `shots.ts` the shots read from it and
+`sheet.ts` the production sheet and the script, verbatim · `revisions.ts` what the blockout
+changes in it, and why · `shots.ts` the shots read from it (revised) and
 the captions laid out from them · `panel.ts` the sheet beside the film · `world.ts` the carriage,
 figures, blocking, train and cameras · `gl.ts` instanced boxes, lines and the reflection stencil ·
 `m.ts` matrices · `main.ts` the player, the views and the timeline.

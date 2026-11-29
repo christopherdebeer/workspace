@@ -7,9 +7,10 @@
 import { BIBLE, GENERATION, REFERENCES, SCRIPT, SHOT_LIST } from './sheet';
 import { SHOTS, STARTS } from './shots';
 import { CAMS } from './world';
+import { REVISED, REVISIONS, revisionsFor, type Revision } from './revisions';
 
-export type Tab = 'shot' | 'list' | 'gen' | 'bible' | 'refs' | 'script';
-const TABS: [Tab, string][] = [['shot', 'This shot'], ['list', 'Shot list'], ['gen', 'Generation'], ['bible', 'Bible'], ['refs', 'References'], ['script', 'Script']];
+export type Tab = 'shot' | 'list' | 'gen' | 'bible' | 'refs' | 'script' | 'rev';
+export const TABS: [Tab, string][] = [['shot', 'This shot'], ['list', 'Shot list'], ['gen', 'Generation'], ['bible', 'Bible'], ['refs', 'References'], ['script', 'Script'], ['rev', 'Revisions']];
 
 function h(tag: string, cls = '', text = ''): HTMLElement {
   const e = document.createElement(tag);
@@ -75,6 +76,13 @@ export function mountPanel(root: HTMLElement, seek: (t: number) => void) {
   function shotView(i: number): HTMLElement {
     const s = SHOTS[i], r = s.row, v = h('div');
     v.append(h('h3', '', `Shot ${r.n} of ${SHOT_LIST.length}`));
+    // (what the blockout changes in it first: the row below stays as the sheet has it)
+    const revs = revisionsFor(r.n);
+    if (revs.length) {
+      v.append(h('h4', '', 'Revised by the blockout'));
+      for (const x of revs) v.append(revCard(x, false));
+      v.append(h('h4', '', 'The sheet’s row'));
+    }
     v.append(fields([
       ['Setup', r.setup], ['Camera', r.camera], ['Secs', r.secs], ['Pass', r.pass], ['From', r.from],
       ['Shot?', r.done ? 'Yes' : 'Not yet'], ['What we see', r.see], ['Dialogue / sound', r.says], ['Notes', r.notes],
@@ -93,11 +101,36 @@ export function mountPanel(root: HTMLElement, seek: (t: number) => void) {
       const c = CAMS[s.cam];
       v.append(h('h4', '', 'In the blockout, not in the sheet'));
       v.append(fields([
-        ['Lens', `${s.mm}mm (the Bible's rule for ${s.size.toLowerCase()})`],
+        ['Lens', s.mm === s.bibleMm ? `${s.mm}mm (the Bible's rule for ${s.size.toLowerCase()})` : `${s.mm}mm (revised; the Bible's rule gives ${s.bibleMm}mm)`],
+        ['Camera', s.camera === r.camera ? undefined : `${s.camera} (revised)`],
+        ['Secs', s.secs === r.secs ? undefined : `${s.secs} (revised)`],
         ['Camera at', `${f2(c.eye)} m`], ['Looking at', `${f2(c.target)} m`],
         ['Axes', '+x the direction of travel, +y up, +z William’s window'],
       ]));
     }
+    return v;
+  }
+
+  function revCard(x: Revision, full: boolean): HTMLElement {
+    const card = h('div', 'card');
+    card.append(h('h4', '', x.title));
+    const rows: [string, string][] = [['Sheet', x.was], ['Blockout', x.now], ['Why', x.why]];
+    if (full) rows.unshift(['Shots', x.shots.join(', ')]);
+    card.append(fields(rows));
+    if (full) {
+      const go = h('p', 'go', `Go to shot ${x.shots[x.shots.length - 1]}`);
+      go.onclick = () => seek(STARTS[x.shots[x.shots.length - 1] - 1] + 0.001);
+      card.append(go);
+    }
+    return card;
+  }
+
+  function revView(): HTMLElement {
+    const v = h('div');
+    v.append(h('p', 'lead', REVISED
+      ? 'What the blockout changes in the sheet, and what it measured. The film is playing these; Revised, at the top, plays the sheet as written.'
+      : 'What the blockout would change in the sheet. The film is playing the sheet as written; As written, at the top, plays these.'));
+    for (const x of REVISIONS) v.append(revCard(x, true));
     return v;
   }
 
@@ -157,7 +190,7 @@ export function mountPanel(root: HTMLElement, seek: (t: number) => void) {
     let v = views.get(tab);
     if (tab === 'shot') { v = shotView(Math.max(0, current)); views.set('shot', v); }
     else if (!v) {
-      v = tab === 'list' ? listView() : tab === 'gen' ? genView() : tab === 'bible' ? bibleView() : tab === 'refs' ? refsView() : scriptView();
+      v = tab === 'list' ? listView() : tab === 'gen' ? genView() : tab === 'bible' ? bibleView() : tab === 'refs' ? refsView() : tab === 'rev' ? revView() : scriptView();
       views.set(tab, v);
     }
     body.replaceChildren(v);

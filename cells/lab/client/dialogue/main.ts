@@ -9,13 +9,14 @@
  * plan, the Bible, the references and the script.
  *
  * `?t=` seconds or `?shot=` a shot to start at; `?view=shot|plan|orbit`; `?cc=0` no captions;
- * `?sheet=shot|list|gen|bible|refs|script` opens the sheet; `?paused`; `?preview` the lab's card
+ * `?sheet=shot|list|gen|bible|refs|script|rev` opens the sheet; `?rev=0` the sheet as written; `?paused`; `?preview` the lab's card
  * (no controls, looping). `window.__dialogue` is for a harness.
  */
 import { Renderer, type Box, type Rect } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
-import { mountPanel, type Tab } from './panel';
+import { TABS, mountPanel, type Tab } from './panel';
 import { CAMS, WALL, carriage, shotCam, state } from './world';
+import { REVISED } from './revisions';
 import { clamp, lookAt, mul, ortho, perspective, project, rotY, sub, vfovFor, type M4, type V3 } from './m';
 
 const q = new URLSearchParams(location.search);
@@ -51,7 +52,9 @@ const scrub = (e: PointerEvent) => {
   seek(clamp((e.clientX - r.left) / r.width, 0, 0.9999) * TOTAL);
 };
 bar.addEventListener('pointerdown', (e) => { bar.setPointerCapture(e.pointerId); scrub(e); bar.onpointermove = scrub; });
-bar.addEventListener('pointerup', () => { bar.onpointermove = null; });
+const unscrub = () => { bar.onpointermove = null; };
+bar.addEventListener('pointerup', unscrub);
+bar.addEventListener('pointercancel', unscrub);
 
 function seek(x: number) { t = clamp(x, 0, TOTAL - 0.001); if (!playing) draw(); }
 const jump = (d: number) => {
@@ -69,6 +72,15 @@ $('inset').onclick = () => { inset = !inset; sync(); };
 for (const v of ['shot', 'plan', 'orbit'] as View[]) $(`v-${v}`).onclick = () => { view = v; sync(); };
 const panel = mountPanel($('sheet'), (x) => seek(x));
 $('sheetbtn').onclick = () => { panel.toggle(); sync(); };
+// (the sheet as written, or as the blockout revises it: a reload, since the shots' timing changes)
+{
+  const a = $<HTMLAnchorElement>('rev'), u = new URLSearchParams(location.search);
+  if (REVISED) u.set('rev', '0'); else u.delete('rev');
+  a.textContent = REVISED ? 'Revised' : 'As written';
+  a.title = REVISED ? 'Playing the blockout’s revisions to the sheet; tap to play the sheet as written' : 'Playing the sheet as written; tap to play the blockout’s revisions';
+  a.classList.toggle('on', REVISED);
+  a.href = `${location.pathname}${u.toString() ? `?${u}` : ''}`;
+}
 addEventListener('keydown', (e) => {
   if (e.key === ' ') { e.preventDefault(); toggle(); }
   else if (e.key === 'ArrowLeft') jump(-1);
@@ -148,7 +160,7 @@ function layout(): { frame: Rect | null; plan: Rect | null; full: Rect } {
 function narrow() { return innerWidth <= 620; }
 
 // ─── drawing ───
-const CAM_KEYS = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'];
+const CAM_KEYS = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', ...(REVISED ? ['C8'] : [])];
 /** a camera's lens as its latest shot so far has it (its first, before it is used): the Bible's rule */
 function lensOf(k: string, i: number): number {
   for (let j = i; j >= 0; j--) if (SHOTS[j].cam === k) return SHOTS[j].mm;
@@ -225,10 +237,11 @@ function draw() {
       const vp = mul(perspective(vfovFor(cam.mm), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
       R.boxes(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'), vp, cam.eye, 0.018, [0, 0, 0]);
       R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
-      // the two men read more strongly in the glass than the seats around them
-      const mirrored = boxes.filter((b) => b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig')
-        .map((b) => b.tag === 'fig' ? { ...b, col: [b.col[0] * 2.4, b.col[1] * 2.4, b.col[2] * 2.4] as V3 } : b);
-      R.reflections(mirrored, vp, cam.eye, WALL, 0.18);
+      // the carriage in the glass, as bright as it is (no boost for the men): strong against the night,
+      // faint once the lit platform is outside
+      const mirrored = boxes.filter((b) => b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig');
+      const lit = clamp(1 - (Math.abs(st.platform) - 25) / 40, 0, 1);
+      R.reflections(mirrored, vp, cam.eye, WALL, 0.26 - 0.18 * lit);
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });
@@ -259,7 +272,8 @@ function draw() {
     }
     capEl.hidden = !cue;
   }
-  $('shotline').textContent = `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.row.camera ? ' · ' + shot.row.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}`;
+  const revised = shot.mm !== shot.bibleMm || shot.camera !== shot.row.camera || shot.secs !== shot.row.secs || shot.see !== shot.row.see;
+  $('shotline').textContent = `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.camera ? ' · ' + shot.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}${revised ? ' · revised' : ''}`;
   panel.update(i);
   // on a phone the sheet fills the space between the picture and the timeline
   const sh = $('sheet');
@@ -290,10 +304,13 @@ function tick(now: number) {
   get t() { return t; }, get shot() { return SHOTS[shotAt(t)].n; }, get playing() { return playing; },
   seek: (x: number) => seek(x), play: () => { playing = true; sync(); }, pause: () => { playing = false; sync(); },
   view: (v: View) => { view = v; sync(); }, sheet: (k?: Tab) => { if (k) panel.show(k); else panel.hide(); sync(); }, ready: true,
+  /** go to a point `u` (0–1) of the way through shot `n`, by its number in the sheet */
+  at: (n: number, u = 0) => { const i = SHOTS.findIndex((s) => s.n === n); if (i >= 0) seek(STARTS[i] + clamp(u, 0, 0.999) * SHOTS[i].secs); },
+  revised: REVISED,
 };
 
 const asked = q.get('sheet') as Tab | null;
-if (asked && !preview) panel.show((['shot', 'list', 'gen', 'bible', 'refs', 'script'] as Tab[]).includes(asked) ? asked : 'shot');
+if (asked && !preview) panel.show(TABS.some(([k]) => k === asked) ? asked : 'shot');
 resize();
 sync();
 requestAnimationFrame(tick);

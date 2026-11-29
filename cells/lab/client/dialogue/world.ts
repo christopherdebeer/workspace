@@ -5,7 +5,8 @@
  * window seat in the third bay, the Stranger one bay back across the aisle, doors at the front.
  */
 import type { Box, Tag } from './gl';
-import { SHOTS, STARTS } from './shots';
+import { SHOTS, STARTS, shotAt } from './shots';
+import { REVISED } from './revisions';
 import { clamp, lerp, rotY, smooth, type V3 } from './m';
 
 export const WALL = 1.4;
@@ -85,7 +86,9 @@ const STAND: Part[] = [
 
 export interface Pose { x: number; z: number; yaw: number; sit: number; walk: number; aside?: number; head?: number; bow?: number }
 
-export function figure(p: Pose, body: V3, head: V3, out: Box[]) {
+/** a figure's boxes, posed; returns where its head is */
+export function figure(p: Pose, body: V3, head: V3, out: Box[]): V3 {
+  let at: V3 = [p.x, 1.5, p.z];
   for (let i = 0; i < 8; i++) {
     const a = STAND[i], b = SIT[i];
     const c: V3 = [lerp(a[0][0], b[0][0], p.sit), lerp(a[0][1], b[0][1], p.sit), lerp(a[0][2], b[0][2], p.sit)];
@@ -101,10 +104,40 @@ export function figure(p: Pose, body: V3, head: V3, out: Box[]) {
     if (i >= 6 && p.sit < 0.5) c[0] += -Math.sin(p.walk) * 0.1 * (i === 6 ? 1 : -1);
     const w = rotY(c, p.yaw);
     out.push(bx([p.x + w[0], w[1], p.z + w[2]], s, i === 5 ? head : body, 'fig', 0, yaw));
+    if (i === 5) at = [p.x + w[0], w[1], p.z + w[2]];
   }
+  return at;
 }
 
 // ─── the film's clock: who is where ───
+/**
+ * The beats the blocking is timed to, by the shot list row that plays each one. Everything below
+ * reads these names, not numbers: if the sheet reorders or renumbers its shots, this table is the
+ * one place to say where each beat went.
+ */
+export const BEATS = {
+  /** the Stranger closes his notebook, pockets it and stands */
+  stands: 5,
+  /** he walks up the aisle and sits beside William */
+  sits: 6,
+  /** they talk, heads turned to each other: from the first exchange to the accountant line */
+  talkFrom: 9, talkTo: 20,
+  /** the Stranger's eyes on William, before he speaks */
+  watchFrom: 10,
+  /** the announcement, and the train slowing into Waverley */
+  arrive: 21,
+  /** William packs his book, stands and gets past the Stranger */
+  leaves: 22,
+  /** the doors open; William goes out */
+  doors: 23,
+  /** the notebook: a time and a place written */
+  writes: 24,
+  /** the sigh, the notebook lowered */
+  sighs: 25,
+  /** the train pulls away from William on the platform */
+  departs: 26,
+};
+const B = BEATS;
 const at = (n: number) => STARTS[n - 1];
 const dur = (n: number) => SHOTS[n - 1].secs;
 const local = (t: number, n: number) => (t - at(n)) / dur(n);
@@ -153,47 +186,60 @@ const W23: Key[] = [
   { u: 1, x: 5.6, z: 0.8, yaw: -1.0, sit: 0 },
 ];
 
-// the train: steady until the announcement, slowing into Waverley over shot 21, still through 25,
-// pulling away in 26
-const SPEED = 18, ARRIVE = 45, PULL = 0.25;
+// the train: steady until the announcement, then into Waverley, still until it departs.
+// As written, it stops within the announcement's shot (3.6 m/s²). Revised (revisions.ts, 'arrival'),
+// the cut into that shot skips time: it is already down to 8 m/s and brakes at 1 m/s², stopping
+// 8 s later, a few seconds into William getting up.
+const SPEED = 18, PULL = 0.25;
+const SLOW = REVISED ? { v0: 8, a: 1 } : { v0: SPEED, a: SPEED / 5 };
+const ARRIVE = (SLOW.v0 * SLOW.v0) / (2 * SLOW.a), BRAKE = SLOW.v0 / SLOW.a;
 export function travelled(t: number): number {
-  const t21 = at(21), t26 = at(26), d21 = SPEED * t21;
-  if (t < t21) return SPEED * t;
-  if (t < t21 + dur(21)) { const u = (t - t21) / dur(21); return d21 + ARRIVE * (1 - (1 - u) ** 2); }
-  if (t < t26) return d21 + ARRIVE;
-  const tau = t - t26;
-  return d21 + ARRIVE + 0.5 * PULL * tau * tau;
+  const t0 = at(B.arrive), t1 = at(B.departs), d0 = SPEED * t0;
+  if (t < t0) return SPEED * t;
+  if (t < t0 + BRAKE) { const k = t - t0; return d0 + SLOW.v0 * k - 0.5 * SLOW.a * k * k; }
+  if (t < t1) return d0 + ARRIVE;
+  const tau = t - t1;
+  return d0 + ARRIVE + 0.5 * PULL * tau * tau;
 }
+/** the train's speed, m/s */
+export const speedAt = (t: number) => (travelled(t + 0.05) - travelled(t - 0.05)) / 0.1;
 /** where the platform is, along the train (0: stopped at it) */
-export const platformAt = (t: number) => SPEED * at(21) + ARRIVE - travelled(t);
+export const platformAt = (t: number) => SPEED * at(B.arrive) + ARRIVE - travelled(t);
+/** where William stands on the platform, along the train when it stopped: outside his own window as
+ * written; revised, five metres back along the platform from the doors he got off by */
+const OFF_X = REVISED ? 0.4 : SEAT_W[0] + 0.1;
 
-export interface State { boxes: Box[]; william: Pose | null; stranger: Pose; shot: number; platform: number; doors: number }
+export interface State {
+  boxes: Box[]; william: Pose | null; stranger: Pose; shot: number; platform: number; doors: number;
+  /** where each man's head is (William's on the platform once he's off), for checking the framing */
+  heads: { william: V3 | null; stranger: V3 };
+}
 
 export function state(t: number): State {
   const o: Box[] = [];
-  const n = (() => { for (let i = SHOTS.length - 1; i >= 0; i--) if (t >= STARTS[i]) return i + 1; return 1; })();
+  const n = SHOTS[shotAt(t)].n;
 
   // the Stranger
   let S: Pose;
-  if (n < 5 || (n === 5 && local(t, 5) < 0.55)) S = { x: SEAT_S0[0], z: -0.5, yaw: 0, sit: 1, walk: 0 };
-  else if (n === 5) { const k = smooth((local(t, 5) - 0.55) / 0.45); S = { x: SEAT_S0[0] + 0.15 * k, z: -0.5, yaw: 0, sit: 1 - k, walk: 0 }; }
-  else if (n === 6) S = path(S6, local(t, 6));
+  if (n < B.stands || (n === B.stands && local(t, B.stands) < 0.55)) S = { x: SEAT_S0[0], z: -0.5, yaw: 0, sit: 1, walk: 0 };
+  else if (n === B.stands) { const k = smooth((local(t, B.stands) - 0.55) / 0.45); S = { x: SEAT_S0[0] + 0.15 * k, z: -0.5, yaw: 0, sit: 1 - k, walk: 0 }; }
+  else if (n === B.sits) S = path(S6, local(t, B.sits));
   else S = { x: SEAT_S[0], z: 0.5, yaw: 0, sit: 1, walk: 0 };
-  if (n === 22) { const u = local(t, 22); S.aside = smooth((u - 0.22) / 0.12) * (1 - smooth((u - 0.62) / 0.12)); }
-  if (n >= 10 && n <= 20) S.head = -0.22;
-  if (n === 23) S.head = -0.05;
+  if (n === B.leaves) { const u = local(t, B.leaves); S.aside = smooth((u - 0.22) / 0.12) * (1 - smooth((u - 0.62) / 0.12)); }
+  if (n >= B.watchFrom && n <= B.talkTo) S.head = -0.22;
+  if (n === B.doors) S.head = -0.05;
 
   // William
   let W: Pose | null;
-  if (n < 22) W = { x: SEAT_W[0], z: 1.05, yaw: 0, sit: 1, walk: 0, bow: n <= 6 ? 1 : 0.3 };
-  else if (n === 22) W = path(W22, local(t, 22));
-  else if (n === 23) W = path(W23, local(t, 23));
+  if (n < B.leaves) W = { x: SEAT_W[0], z: 1.05, yaw: 0, sit: 1, walk: 0, bow: n <= B.sits ? 1 : 0.3 };
+  else if (n === B.leaves) W = path(W22, local(t, B.leaves));
+  else if (n === B.doors) W = path(W23, local(t, B.doors));
   else W = null;
-  if (W && n >= 9 && n <= 20) W.head = 0.42;
-  if (W && n === 6 && local(t, 6) > 0.8) W.head = 0.3;
+  if (W && n >= B.talkFrom && n <= B.talkTo) W.head = 0.42;
+  if (W && n === B.sits && local(t, B.sits) > 0.8) W.head = 0.3;
 
-  figure(S, C.str, C.strHead, o);
-  if (W) figure(W, C.will, C.willHead, o);
+  const sHead = figure(S, C.str, C.strHead, o);
+  let wHead: V3 | null = W ? figure(W, C.will, C.willHead, o) : null;
   // (who is who from above: plan and orbit only)
   o.push(bx([S.x, 2.4, S.z], [0.34, 0.02, 0.34], C.strMark, 'mark', 1));
   if (W) o.push(bx([W.x, 2.4, W.z], [0.34, 0.02, 0.34], C.willMark, 'mark', 1));
@@ -203,16 +249,16 @@ export function state(t: number): State {
   // props
   const onW = (l: V3) => { const w = rotY(l, W!.yaw); return [W!.x + w[0], w[1], W!.z + w[2]] as V3; };
   const onS = (l: V3) => { const w = rotY(l, S.yaw); return [S.x + w[0], w[1], S.z + w[2]] as V3; };
-  const u22 = n === 22 ? local(t, 22) : n < 22 ? -1 : 2;
+  const u22 = n === B.leaves ? local(t, B.leaves) : n < B.leaves ? -1 : 2;
   if (W && u22 < 0.18) o.push(bx(onW([0.27, 0.8, 0]), [0.17, 0.03, 0.24], C.book, 'fig', 0, W.yaw));
   if (W && u22 < 0.3) o.push(bx([SEAT_W[0] + 0.52, 0.17, 1.05], [0.26, 0.34, 0.3], C.sack, 'fig'));
   else if (W) o.push(bx(onW([-0.2, 1.2, 0]), [0.14, 0.4, 0.3], C.sack, 'fig', 0, W.yaw));
-  if (n === 5 && local(t, 5) < 0.5) o.push(bx(onS([0.27, 0.8, 0]), [0.1, 0.025, 0.14], C.note, 'fig', 0, S.yaw));
-  if (n === 24) o.push(bx(onS([0.27, 0.8, 0]), [0.2, 0.02, 0.14], C.note, 'fig', 0, S.yaw));
-  if (n === 25) o.push(bx(onS([0.22, 0.62, 0]), [0.1, 0.025, 0.14], C.note, 'fig', 0, S.yaw));
+  if (n === B.stands && local(t, B.stands) < 0.5) o.push(bx(onS([0.27, 0.8, 0]), [0.1, 0.025, 0.14], C.note, 'fig', 0, S.yaw));
+  if (n === B.writes) o.push(bx(onS([0.27, 0.8, 0]), [0.2, 0.02, 0.14], C.note, 'fig', 0, S.yaw));
+  if (n === B.sighs) o.push(bx(onS([0.22, 0.62, 0]), [0.1, 0.025, 0.14], C.note, 'fig', 0, S.yaw));
 
-  // the doors on the platform side: open through 23–25
-  const doors = n >= 23 && n <= 25 ? smooth((t - at(23)) / 1.0) * (1 - smooth((t - (at(26) - 0.8)) / 0.8)) : 0;
+  // the doors on the platform side: open from William's going until the train departs
+  const doors = n >= B.doors && n < B.departs ? smooth((t - at(B.doors)) / 1.0) * (1 - smooth((t - (at(B.departs) - 0.8)) / 0.8)) : 0;
   for (const side of [1, -1]) {
     const op = side === 1 ? doors : 0, z = side * WALL;
     o.push(bx([5.3 - 0.6 * op, 0.975, z], [0.6, 1.95, 0.06], C.door));
@@ -231,14 +277,14 @@ export function state(t: number): State {
       o.push(bx([px + k * 8 + 4, 4.6, 3.4], [1.3, 0.08, 0.22], C.lamp, 'ext', 1));
     }
     o.push(bx([px - 4.5, 0.22, 5.4], [1.8, 0.44, 0.5], C.pillar, 'ext'));
-    if (n >= 24) {
-      figure({ x: px + SEAT_W[0] + 0.1, z: 2.75, yaw: -Math.PI / 2, sit: 0, walk: 0 }, C.will, C.willHead, o);
-      o.push(bx([px + SEAT_W[0] + 0.1, 2.4, 2.75], [0.34, 0.02, 0.34], C.willMark, 'mark', 1));
+    if (n > B.doors) {
+      wHead = figure({ x: px + OFF_X, z: 2.75, yaw: -Math.PI / 2, sit: 0, walk: 0 }, C.will, C.willHead, o);
+      o.push(bx([px + OFF_X, 2.4, 2.75], [0.34, 0.02, 0.34], C.willMark, 'mark', 1));
     }
   }
 
   // passing lights, front to back, slowing as the train pulls in
-  if (n <= 21) {
+  if (n <= B.arrive || speedAt(t) > 0.5 && n < B.departs) {
     const d = travelled(t), L = 72, sp = 9;
     for (const side of [1, -1]) {
       if (side === 1 && px < 40) continue;
@@ -248,7 +294,7 @@ export function state(t: number): State {
       }
     }
   }
-  return { boxes: o, william: W, stranger: S, shot: n, platform: px, doors };
+  return { boxes: o, william: W, stranger: S, shot: n, platform: px, doors, heads: { william: wHead, stranger: sHead } };
 }
 
 // ─── the cameras on the plan ───
@@ -259,8 +305,13 @@ export const CAMS: Record<string, CamDef> = {
   C3: { eye: [-0.05, 1.24, 1.03], target: [-1.46, 1.24, 1.05], label: 'C3' },
   C4: { eye: [-0.05, 1.24, 0.52], target: [-1.46, 1.24, 0.5], label: 'C4' },
   C5: { eye: [-0.05, 1.22, 1.0], target: [-1.46, 1.27, 2.0], label: 'C5' },
-  C6: { eye: [-1.25, 1.32, 0.66], target: [-1.25, 1.5, 3.5], label: 'C6' },
+  // (revised: the front bay's window seat, its lens against the glass, turned 70° back; as written: the Stranger's seat, straight out)
+  C6: REVISED
+    ? { eye: [3.4, 1.25, 1.25], target: [3.4 - 3 * Math.sin(1.22), 1.42, 1.25 + 3 * Math.cos(1.22)], label: 'C6' }
+    : { eye: [-1.25, 1.32, 0.66], target: [-1.25, 1.5, 3.5], label: 'C6' },
   C7: { eye: [-2.0, 1.24, -0.5], target: [-3.26, 1.24, -0.5], label: 'C7' },
+  // (revised only: over the aisle seat one bay forward, looking back at the bay, for William leaving)
+  C8: { eye: [1.6, 1.6, -0.3], target: [-1.3, 1.45, 0.75], label: 'C8' },
   BOOK: { eye: [-0.3, 1.75, 1.05], target: [-1.13, 0.79, 1.05], label: 'insert' },
   NOTE: { eye: [-0.3, 1.75, 0.5], target: [-1.13, 0.79, 0.5], label: 'insert' },
 };
@@ -270,7 +321,8 @@ export function shotCam(i: number, u: number): { eye: V3; target: V3; mm: number
   const s = SHOTS[i];
   if (s.cam === 'BLACK') return null;
   const d = CAMS[s.cam];
-  if (s.n === 18) {
+  // the push-in (the ledger line: the one shot whose Camera column says so)
+  if (/push-in/.test(s.camera)) {
     const k = smooth(clamp(u, 0, 1));
     return { eye: [lerp(d.eye[0], -0.7, k), lerp(d.eye[1], 1.25, k), lerp(d.eye[2], 0.51, k)], target: d.target, mm: s.mm };
   }
