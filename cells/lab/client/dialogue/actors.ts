@@ -23,12 +23,12 @@ export interface ActorPlate {
 
 export const ACTORS: ActorPlate[] = [
   {
-    id: 'william-direct', who: 'william', image: 'a-william-direct.png', width: 1122, height: 1402,
+    id: 'william-direct', who: 'william', image: 'a-william-direct.webp', width: 1122, height: 1402,
     eyes: { right: [527, 307], left: [645, 302] }, use: 'direct', azimuth: -11,
     note: 'Astra, from R01: the C2 view, seated, reading. Shot 7 has C2 11° to his left and level, his head forward.',
   },
   {
-    id: 'william-window', who: 'william', image: 'a-william-window.png', width: 1122, height: 1402,
+    id: 'william-window', who: 'william', image: 'a-william-window.webp', width: 1122, height: 1402,
     eyes: { right: [545, 325], left: [655, 317] }, use: 'glass', azimuth: 40,
     note: 'Astra, from R01: from the window side, for C5’s view of him in the glass. Shot 13 has the mirrored C5 52° to the right of his face (28° of his body), level; his head there is turned 24° toward the Stranger, where this plate has him reading.',
   },
