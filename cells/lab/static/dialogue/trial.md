@@ -134,6 +134,34 @@ Cards now carry a posture (seated or standing), the cameras they were made for, 
 A standing card is chosen when he's on his feet, a seated one only when he's in his seat; between the two, while
 he rises, neither is used.
 
+## After the review (round 2)
+
+A critique of the cut against the 2009 draft found that **the performance is the gap**. William's three
+reactions, alarm at "Excuse me!?" (9), flat disagreement at "I doubt it." (17) and a flicker of pleasure despite
+himself at "You some kind of philosopher?" (19), are one image: the same turned card. The Stranger's face is the
+same either side of the notebook (23, 25), where the draft ends on his sigh, the first thing he does for himself.
+And while he turns to sit beside William in 6, the action the whole film rests on, he's a block figure: no card
+holds a man turning side-on and lowering himself.
+
+**Round 2 asks for Sol and Astra**, each a cutout like the cards before, with the eyes marked:
+
+1. **William, alarmed** (9, C3, 50 mm): the head snapped round, brows up, mouth open on "Excuse me!?".
+2. **William, closed** (17, C3): "I doubt it.", eyes going back to the book, the mouth set.
+3. **William, nearly amused** (19, C3): "You some kind of philosopher?", the corner of a smile he hasn't decided to
+   give.
+4. **The Stranger, unguarded** (13, in the glass): "I doubt that you would.", a beat of something at stake: hurt
+   that he isn't recognised.
+5. **The Stranger, alone** (23, C4, 50 mm): the face with nobody to perform for, after William has gone.
+6. **The Stranger's sigh** (25, C4, 50 mm): the notebook lowered, the breath out.
+7. **The Stranger sitting down** (6, C1, wide): three-quarter from the front, turning into the seat beside
+   William, halfway down. This closes the block-figure gap.
+8. **The ledger, written in** (24, the same overhead view): the notebook well used, a page of entries in the same
+   hand, "Waverley 22:47" one line among dozens. The review's point is that a single entry on an empty page reads
+   as a clue laid out for us.
+
+Fixed in the pipeline: lines that carry on in the same speaker's voice now reach the video requests. 16's
+"It's better when it's all over." had been dropped from them, while the captions kept it.
+
 ## The three days
 
 **Day 1: the recipe** (calibrate on three shots before spending on 26)

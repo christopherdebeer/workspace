@@ -12,8 +12,9 @@ import { execFileSync } from 'node:child_process';
 const keys = process.argv[2] ?? new URL('./out/keys/', import.meta.url).pathname;
 const dir = new URL('../client/dialogue/', import.meta.url).pathname;
 globalThis.__dialogueRev = true;
-const bundle = await build({ stdin: { contents: `export * from './shots'; export * from './revisions';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { SHOTS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const bundle = await build({ stdin: { contents: `export * from './shots'; export * from './revisions'; export * from './stills';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const M = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const { SHOTS } = M;
 const K = JSON.parse(readFileSync(join(keys, 'keys.json'), 'utf8'));
 
 // (the coverage of each keyframe, counted in Python: white seen, grey never photographed, blue left out)
@@ -31,8 +32,22 @@ for f in sys.argv[1:]:
 print(json.dumps(out))`, ...K.shots.flatMap((s) => Object.values(s.keys).map((k) => join(keys, k.coverage)))], { encoding: 'utf8' }));
 
 // (the stills made for the shots no plate holds, among the experiment's assets: start and, for 26, end)
-const STILLS = { 1: ['st-01.webp'], 3: ['st-03.webp'], 13: ['st-13.webp'], 14: ['st-14.webp'], 24: ['st-24.webp'], 26: ['st-26a.webp', 'st-26b.webp'] };
-const lines = (s) => s.says.filter((l) => /^[A-Z ]+:/.test(l));
+const STILLS = M.STILLS;
+// (every spoken line, as the captions take them: a line with no name goes on in the last speaker's voice, a bare
+// "..." or "(beat)" is a pause held in the line; earlier this kept only lines that open with a name, and dropped
+// 16's "It's better when it's all over.", the turn of that scene)
+const lines = (s) => {
+  const out = [];
+  let who = '';
+  for (const raw of s.says) {
+    const l = raw.trim(), m = /^([A-Z][A-Z ]*[A-Z]):\s*(.*)$/.exec(l);
+    if (m) { who = m[1]; out.push(`${who}: ${m[2]}`); continue; }
+    if (!who) continue;
+    if (l === '...' || l === '(beat)') { out.push(`(${who === 'WILLIAM' ? 'William' : 'the Stranger'} pauses)`); continue; }
+    out.push(`${who}: ${l}`);
+  }
+  return out;
+};
 const grade = (k, s) => {
   const c = cov[k.coverage], set = c.seen + c.unseen;
   // (a shot of people is held by its cards: none for its subject means blockout where the face should be)

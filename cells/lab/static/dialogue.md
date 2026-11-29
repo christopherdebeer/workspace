@@ -432,6 +432,25 @@ Every pairing speaks six lines of the film: "Hmm? It's fine." (6), "So what you 
 "Excuse me!?" (9), "Haha, yeah... Life, it'll kill ya." (16), the ledger line (18) and William's goodbye (22).
 Once a voice is cast for each part, the rest of the script is recorded in it and the whole film speaks.
 
+## The carriage's sound, and the stills in the player
+
+**Sound** (`sound.ts`) is made in the browser from the film's own clock, so it follows the train:
+- a rumble that opens up and grows with speed;
+- the four-beat clatter of the wheelsets over the rail joints, every 18.3 m of track actually travelled;
+- the brakes rising into Waverley;
+- the two-note chime before the announcement (21);
+- the doors' hiss and thump with the platform under them (23);
+- the pen on paper (24).
+
+It ducks a little under the voices, and the first tap that arms the voices arms it. Higgsfield's sound library is
+licensed per video, one download per track, so nothing is downloaded and replayed here. `?sound=0` keeps only the
+voices.
+
+**The made stills** (`stills.ts`) show in the Projected pass wherever there's one, in place of a projection that
+has nothing to project: the glass (1, 13), the book (3, 14), the notebook (24) and the platform (26). 26 dissolves
+from its near still to its far one. Before this the player showed stripes where the notebook should be, and the
+best pictures the film has were only in the trial's requests.
+
 ## The rig
 
 The two men are skeletons now, not eight boxes (`rig.ts`). The proportions are real fractions of standing height,

@@ -15,8 +15,10 @@
 import { Renderer, type Box, type Pass, type Rect } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
+import { STILLS } from './stills';
+import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
-import { CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state } from './world';
+import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state } from './world';
 import { REVISED, revisionsFor } from './revisions';
 import { OBSERVATIONS } from './projections';
 import { MESHES } from './meshes';
@@ -100,6 +102,14 @@ let playing = q.has('play') || preview;
 /** the recorded lines, spoken at their cues while the film plays (voice.ts); `?voice=0` for captions alone */
 const VO = new Voice(document.documentElement.dataset.assets ?? '', q);
 let voiceOn = q.get('voice') !== '0' && !q.has('plate');
+/** the carriage's sound (sound.ts), made from the train's own motion; `?sound=0` for silence but the voices */
+const soundOn = q.get('sound') !== '0' && !q.has('plate');
+const atBeat = (n: number) => STARTS[n - 1];
+const AMB = new Ambience({
+  chime: atBeat(BEATS.arrive) + 0.1, doors: atBeat(BEATS.doors) + 0.05,
+  pen: [atBeat(BEATS.writes) + 0.6, atBeat(BEATS.writes) + 3.4],
+  brakeFrom: atBeat(BEATS.arrive), brakeTo: atBeat(BEATS.leaves) + SHOTS[BEATS.leaves - 1].secs,
+});
 let dpr = 1;
 
 const COL: Record<Setup, string> = {
@@ -122,7 +132,7 @@ const unscrub = () => { bar.onpointermove = null; };
 bar.addEventListener('pointerup', unscrub);
 bar.addEventListener('pointercancel', unscrub);
 
-function seek(x: number) { VO.stop(); t = clamp(x, 0, TOTAL - 0.001); if (!playing) draw(); }
+function seek(x: number) { VO.stop(); AMB.stop(); t = clamp(x, 0, TOTAL - 0.001); if (!playing) draw(); }
 const jump = (d: number) => {
   const i = shotAt(t);
   const into = t - STARTS[i];
@@ -184,7 +194,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && panel.open) { panel.hide(); sync(); }
 });
 function sync() {
-  if (!playing) VO.stop();
+  if (!playing) { VO.stop(); AMB.stop(); }
   const vo = $('vo');
   if (vo) { vo.textContent = voiceOn ? `${cap(VO.cast.william)} · ${cap(VO.cast.stranger)}` : 'Voices off'; vo.classList.toggle('on', voiceOn); vo.title = `Voices: ${VO.coverage} lines recorded in this cast (v cycles the cast)`; }
   $('play').textContent = playing ? 'Pause' : 'Play';
@@ -429,6 +439,10 @@ const poseCanvas = document.createElement('canvas');
 poseCanvas.id = 'pose';
 Object.assign(poseCanvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'none' });
 $('frame').prepend(poseCanvas);
+/** the made stills, over the frame (open gate, cropped to the film's 2.39:1 by covering it, centred as the extraction is) */
+const stillImgs = [0, 1].map(() => { const im = document.createElement('img'); im.className = 'still'; im.alt = ''; im.hidden = true; return im; });
+$('frame').prepend(...stillImgs); // (in order: the second, the end of 26, over the first)
+const smoothstep = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
 /** a figure's joints in the picture, in its pixels from the top left (null: behind the camera) */
 function keypoints(joints: V3[], vp: M4, r: Rect): ([number, number] | null)[] {
@@ -679,6 +693,16 @@ function draw() {
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });
+    // (a made still in place of the projection where there is one; 26 dissolves from its start to its end)
+    const st0 = proj && !plate && pass === 'projected' ? STILLS[shot.n] : undefined;
+    for (let k = 0; k < 2; k++) {
+      const im = stillImgs[k], f = st0?.[k];
+      if (!f) { im.hidden = true; continue; }
+      const src = (document.documentElement.dataset.assets ?? '') + f;
+      if (im.dataset.f !== f) { im.src = src; im.dataset.f = f; }
+      im.hidden = false;
+      im.style.opacity = String(k === 0 ? 1 : smoothstep(0.15, 0.85, u));
+    }
   }
   if (L.plan) planView(L.plan, boxes, active, shown, view === 'plan' || L.plan.w > 700 * dpr, Math.abs(st.platform) < 30 || shot.n >= 24);
   if (view === 'orbit') {
@@ -732,6 +756,7 @@ function tick(now: number) {
     const was = t;
     t += dt;
     if (voiceOn) VO.advance(was, t);
+    if (soundOn && VO.context) { AMB.attach(VO.context); AMB.start(); AMB.advance(was, t, VO.sounding > 0); }
     if (t >= TOTAL) { if (preview) t = Number(q.get('t') ?? 0) || 0; else { t = TOTAL - 0.001; playing = false; sync(); } }
     draw();
   }

@@ -57,6 +57,8 @@ export class Voice {
   }
   /** how many of the film's spoken lines this cast has a take for */
   get coverage() { return this.plan.length; }
+  /** the one audio context (made on the first tap), for the carriage's sound to share */
+  get context() { return this.ctx; }
   /** whether sound can play yet (the context made and running, which takes a person's tap or key) */
   get armed() { return this.ctx?.state === 'running'; }
   /** call from a tap or key: make (or resume) the one context, inside the gesture, and play a silent buffer */
