@@ -19,6 +19,7 @@ import { CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, state 
 import { REVISED, revisionsFor } from './revisions';
 import { OBSERVATIONS } from './projections';
 import { MESHES } from './meshes';
+import { ACTORS, type ActorPlate } from './actors';
 import { clamp, dot, lookAt, mul, norm, ortho, perspective, project, rotY, sub, vfovAt, vfovFor, cross, type M4, type V3 } from './m';
 
 const q = new URLSearchParams(location.search);
@@ -128,6 +129,7 @@ $('cc').onclick = () => { cc = !cc; sync(); };
 const nextPass = () => {
   pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length];
   if (projPass(pass) && !obs) loadObservations(MINE);
+  if (cardsWanted()) loadCards();
   sync();
 };
 $('pass').onclick = nextPass;
@@ -404,6 +406,54 @@ function drawPose(r: Rect, vp: M4, people: InView[]) {
   }
 }
 
+// ─── actor cards (actors.ts): cutouts registered at the eyes, in place of a man's blockout ───
+let cardsLoading = false;
+function cardsWanted() { return q.has('cards') || pass === 'projected'; }
+function loadCards() {
+  if (cardsLoading) return;
+  cardsLoading = true;
+  for (const a of ACTORS) { const im = new Image(); im.onload = () => { R.addCard(a.id, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + a.image; }
+}
+const WILLIAM_PARTS = new Set(['william', 'william-head', 'william-face', 'book']);
+/** the card this shot shows William by, if any: in the glass for a shot in the window at night, else direct */
+function williamCard(shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3): ActorPlate | null {
+  if (!cardsWanted() || !st.william || st.william.sit < 0.9) return null;
+  const use = shot.setup === 'Reflection' ? (seeThrough(st.platform, shot.n) ? null : 'glass') : 'direct';
+  const a = ACTORS.find((x) => x.who === 'william' && x.use === use && R.hasCard(x.id));
+  const wf = st.figures.find((f) => f.who === 'william');
+  if (!a || !wf) return null;
+  // (only near the angle the plate was made from: a seated man, the camera, or its mirror in the glass, within 40° of
+  // the plate's view of his face)
+  const side = Math.sign(target[2] - eye[2]) || 1, E: V3 = use === 'glass' ? [eye[0], eye[1], 2 * side * WALL - eye[2]] : eye;
+  const d = norm([E[0] - wf.head[0], 0, E[2] - wf.head[2]]), f = wf.faces, R_: V3 = [-f[2], 0, f[0]];
+  const az = (Math.atan2(dot(d, R_), dot(d, f)) * 180) / Math.PI;
+  return Math.abs(az - a.azimuth) <= 40 ? a : null;
+}
+/**
+ * Place a card: its eyes onto the points `eyeR`, `eyeL` (world) as the camera sees them; the corners follow by the
+ * same similarity (a flipped plate, in the glass, flipped first). Drawn at the depth of `head`.
+ */
+function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number) {
+  const px = (p: V3): [number, number] | null => { const s = project(vp, p); return s ? [(s[0] * 0.5 + 0.5) * r.w, (0.5 - s[1] * 0.5) * r.h] : null; };
+  const sR = px(eyeR), sL = px(eyeL);
+  if (!sR || !sL) return;
+  const flip = glassSide !== null;
+  const img = (x: number, y: number): [number, number] => [flip ? a.width - x : x, y];
+  const iR = img(...a.eyes.right), iL = img(...a.eyes.left);
+  // (as complex numbers: screen = k · image + b)
+  const dI: [number, number] = [iL[0] - iR[0], iL[1] - iR[1]], dS: [number, number] = [sL[0] - sR[0], sL[1] - sR[1]];
+  const den = dI[0] * dI[0] + dI[1] * dI[1];
+  const k: [number, number] = [(dS[0] * dI[0] + dS[1] * dI[1]) / den, (dS[1] * dI[0] - dS[0] * dI[1]) / den];
+  const map = (p: [number, number]): [number, number] => {
+    const x = p[0] - iR[0], y = p[1] - iR[1], X = k[0] * x - k[1] * y + sR[0], Y = k[1] * x + k[0] * y + sR[1];
+    return [(X / r.w) * 2 - 1, 1 - (Y / r.h) * 2];
+  };
+  // (the texture's corners, top left first: where each lands in the image, flipped or not, then on screen)
+  const corners = ([[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][]).map(([u, v]) => map(img(u * a.width, v * a.height)));
+  const c = [0, 1, 2, 3].map((i) => vp[i] * head[0] + vp[4 + i] * head[1] + vp[8 + i] * head[2] + vp[12 + i]);
+  R.drawCard(a.id, corners, Math.min(1, Math.max(0, (c[2] / c[3]) * 0.5 + 0.5)), glassSide, gain);
+}
+
 /** the Sources pass's key: each photograph's colour, and grey for what none of them saw */
 function legend() {
   const el = $('legend');
@@ -476,7 +526,10 @@ function draw() {
       else drawPass(r, boxes, vp, viewM, cam.eye, st, shot.n, depthRange(people, cam.eye, cam.target, st.platform, shot.n));
     } else if (cam) {
       const vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
-      const opaque = boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark');
+      const card = williamCard(shot, st, cam.eye, cam.target);
+      const hideW = (b: Box) => !!card && card.use === 'direct' && b.tag === 'fig' && WILLIAM_PARTS.has(classOf(b) ?? '');
+      const hideWg = (b: Box) => !!card && card.use === 'glass' && b.tag === 'fig' && WILLIAM_PARTS.has(classOf(b) ?? '');
+      const opaque = boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark' && !hideW(b));
       // (the photographs are of the empty set: the people stay blockout over them)
       if (proj && counting) {
         // (coverage and sources count the carriage only: the people, what's outside and the glass drawn flat blue, to be left out)
@@ -488,13 +541,22 @@ function draw() {
       if (!(proj && counting)) R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
       // the carriage in the glass, as bright as it is (no boost for the men): strong against the night,
       // faint once the lit platform is outside (projected: the photograph's carriage, as the glass would show it)
-      const mirrored = boxes.filter((b) => b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig');
+      const mirrored = boxes.filter((b) => (b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig') && !hideWg(b));
       const lit = clamp(1 - (Math.abs(st.platform) - 25) / 40, 0, 1);
       if (proj && !R.coverage) {
         R.projectedReflections(mirrored.filter((b) => b.tag !== 'fig'), vp, cam.eye, WALL, 0.3 - 0.18 * lit);
         R.reflections(mirrored.filter((b) => b.tag === 'fig'), vp, cam.eye, WALL, 0.26 - 0.18 * lit);
       } else if (proj) { /* (coverage, sources: the glass left out) */ }
       else R.reflections(mirrored, vp, cam.eye, WALL, 0.26 - 0.18 * lit);
+      // (William's card, if one stands in for him: direct, or in the glass from the mirrored camera)
+      const wf = st.figures.find((f) => f.who === 'william');
+      if (card && wf) {
+        if (card.use === 'direct') placeCard(card, vp, r, wf.joints[14], wf.joints[15], wf.head, null, 1);
+        else {
+          const side = Math.sign(cam.target[2] - cam.eye[2]) || 1, wz = side * WALL, m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
+          placeCard(card, vp, r, m(wf.joints[14]), m(wf.joints[15]), m(wf.head), side, 0.26 - 0.18 * lit);
+        }
+      }
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });
@@ -669,6 +731,7 @@ function plateInfo() {
 
 const asked = q.get('sheet') as Tab | null;
 if (asked && !preview) panel.show(TABS.some(([k]) => k === asked) ? asked : 'shot');
+if (cardsWanted()) loadCards();
 resize();
 sync();
 requestAnimationFrame(tick);

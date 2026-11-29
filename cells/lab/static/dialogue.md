@@ -302,6 +302,27 @@ flecked pattern and Astra's a plain dark weave, and E is brighter (L 59 against 
 correlates at 0.64). Geometry is consistent across generations; appearance isn't, which is the case
 for generating materials once and rendering them, Sol's second workflow.
 
+**Actors as cutouts.** The simplest actor is a photographed cutout, and it is the baseline anything
+more (a fitted face proxy, hair splats) has to beat. Astra made two RGBA plates of William from his
+casting sheet (`actors.ts`): the direct C2 view, and a view from the window side for C5's view of him
+in the glass. In the Projected pass (or with `?cards`) each stands in for his blockout and his book
+as a card at his head's depth, registered by its two eyes onto where the scene puts his. The
+window plate is drawn in the glass: flipped as a reflection is, mapped onto his eyes mirrored in the
+window plane, inside the panes, and as faint as the rest of the reflection. A card is used only
+where he is seated and the camera, or its mirror, is within 40° of the angle the plate was made
+from.
+
+The angles the plates have to match, in William's own frame, at eye level in each case:
+
+| shot | camera | distance | from his face | from his body | his head |
+|---|---|---|---|---|---|
+| 7 | C2 | 1.42 m | 11° to his left | 11° to his left | forward |
+| 9 | C3 | 1.39 m | 23° to his right | straight on | turned 24° toward the Stranger |
+| 13 | C5 mirrored to z 1.80 | 1.58 m | 52° to his right | 28° to his right | turned 24° toward the Stranger |
+
+So the glass needs his right cheek and ear from 52° round, in the beat where he has turned to the
+Stranger, not the one where he reads.
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in

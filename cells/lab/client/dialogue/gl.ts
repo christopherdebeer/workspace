@@ -103,6 +103,13 @@ void main(){
   col=mix(col,fogC,clamp(f,0.,1.));
   o=vec4(col*gain,1.);
 }`;
+// (an actor card: a cutout drawn straight into clip space at one depth, its corners where the registration put them)
+const CARD_VS = `#version 300 es
+layout(location=0) in vec4 p; out vec2 vUv;
+void main(){ vUv=p.zw; gl_Position=vec4(p.xy,0.,1.); }`;
+const CARD_FS = `#version 300 es
+precision highp float; in vec2 vUv; uniform sampler2D tex; uniform float gain; uniform float depth; uniform int add; out vec4 o;
+void main(){ vec4 c=texture(tex,vUv); if(c.a<.04) discard; gl_FragDepth=depth; o=add==1?vec4(c.rgb*c.a*gain,1.):vec4(c.rgb,c.a); }`;
 const LINE_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 c; uniform mat4 vp; out vec3 vc;
 void main(){ vc=c; gl_Position=vp*vec4(p,1.); }`;
@@ -182,6 +189,8 @@ export class Renderer {
   private u: Record<string, WebGLUniformLocation | null>;
   private lu: WebGLUniformLocation | null;
   private proj: WebGLProgram;
+  private card: WebGLProgram; private cu: Record<string, WebGLUniformLocation | null>; private cvao: WebGLVertexArrayObject; private cbuf: WebGLBuffer;
+  private cardTex = new Map<string, WebGLTexture>();
   private pu: Record<string, WebGLUniformLocation | null>;
   private meshVao = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   meshes: Record<string, Mesh> = {};
@@ -196,6 +205,12 @@ export class Renderer {
     this.u = Object.fromEntries(['vp', 'eye', 'fogD', 'fogC', 'gain', 'mode', 'view', 'dr'].map((k) => [k, gl.getUniformLocation(this.box, k)]));
     this.lu = gl.getUniformLocation(this.line, 'vp');
     this.proj = compile(gl, BOX_VS, PROJ_FS);
+    this.card = compile(gl, CARD_VS, CARD_FS);
+    this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
+    this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
+    this.cbuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+    gl.bindVertexArray(null);
     this.pu = Object.fromEntries(['vp', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov', 'pick', 'nObs', 'sc0', 'sc1', 'sc2', 'sc3', ...[0, 1, 2, 3].flatMap((i) => [`src${i}`, `se${i}`, `img${i}`, `dep${i}`])].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
 
     this.vao = gl.createVertexArray()!;
@@ -319,6 +334,43 @@ export class Renderer {
       gl.cullFace(gl.FRONT); this.drawList(list, side * wall); gl.cullFace(gl.BACK);
     }
     gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.stencilMask(0xff);
+  }
+
+  /** an actor plate's image, uploaded once */
+  addCard(id: string, image: TexImageSource) {
+    const gl = this.gl, t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.cardTex.set(id, t);
+  }
+  hasCard(id: string) { return this.cardTex.has(id); }
+
+  /**
+   * Draw an actor card: `corners` its image's corners (top left, top right, bottom right, bottom left) in clip x, y,
+   * `depth` the window depth (0–1) it is tested at. Direct, it is blended over the scene, hidden where the scene is
+   * nearer; in the glass (`glassSide`), added faintly (`gain`) inside that side's panes, as a reflection is.
+   */
+  drawCard(id: string, corners: [number, number][], depth: number, glassSide: number | null = null, gain = 1) {
+    const gl = this.gl, t = this.cardTex.get(id); if (!t) return;
+    const [a, b, c, d] = corners;
+    gl.useProgram(this.card); gl.bindVertexArray(this.cvao); gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...a, 0, 0, ...b, 1, 0, ...c, 1, 1, ...a, 0, 0, ...c, 1, 1, ...d, 0, 1]), gl.DYNAMIC_DRAW);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.cu.tex, 0);
+    gl.uniform1f(this.cu.gain, gain); gl.uniform1f(this.cu.depth, depth); gl.uniform1i(this.cu.add, glassSide === null ? 0 : 1);
+    gl.disable(gl.CULL_FACE);
+    if (glassSide === null) {
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.STENCIL_TEST);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    } else {
+      gl.disable(gl.DEPTH_TEST); gl.enable(gl.STENCIL_TEST); gl.stencilMask(0); gl.stencilFunc(gl.EQUAL, glassSide === 1 ? 1 : 2, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.enable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST);
   }
 
   /** set the drawing rectangle (CSS-free device pixels, origin bottom left) and clear it */
