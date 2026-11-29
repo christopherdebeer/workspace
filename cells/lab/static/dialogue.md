@@ -255,6 +255,30 @@ carriage the window reflects is a side C2 never saw. So one generated background
 of the shots from the facing seats (4, 8–12, 15–20, 23 and 25). The reflections need observations of
 their own, taken from the camera mirrored in the glass.
 
+Test E is the second geometry's beauty pass edited directly into a photograph
+(`?project=bay-end-e`). The second round's four tests, measured the same way (the table segmented
+by GrabCut within a tight band around the plate's own):
+
+| test | geometry | line lift | table IoU | table corners, mean |
+|---|---|---|---|---|
+| A, beauty reference | boxes | 0.28 | 0.88 | 7.9 px |
+| B, beauty, depth, lines | boxes | 0.36 | 0.86 | 8.0 px |
+| D, direct edit | boxes | 0.38 | 0.89 | 11.2 px |
+| E, direct edit | real forms | 0.41 | 0.89 | 10.3 px |
+
+The table no longer separates them; the lines do, and E is the best. Projected back, its coverage
+is the same as A's at every move, as it must be, since coverage depends only on the geometry and
+the camera. But the projection holds together. At 40 cm no slivers of table land on the cushions,
+and at 35° the seats keep their shells and pads, where A's smear.
+
+**Across views.** E and Astra's C2 photograph are two generations over the same geometry, and both
+see the front of William's pair of seats. E projected into C2's camera covers 40% of that picture.
+There, 48% of its edges fall within 6 px of an edge in Astra's photograph, against 9% by chance:
+the two agree on where things are. They don't agree on what they look like. E's moquette is a light
+flecked pattern and Astra's a plain dark weave, and E is brighter (L 59 against 54; the lightness
+correlates at 0.64). Geometry is consistent across generations; appearance isn't, which is the case
+for generating materials once and rendering them, Sol's second workflow.
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in
