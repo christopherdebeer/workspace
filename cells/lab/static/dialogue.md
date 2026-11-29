@@ -416,6 +416,20 @@ at a tab · `?rev=0` the sheet as written · `?paused` · `?preview` the lab's c
 `revised`) is for a harness. The pictures here are made by `node cells/lab/views.mjs dialogue`
 from `client/dialogue/views.mjs`.
 
+## The voices
+
+The film speaks where it has recordings (`voice.ts`, `voices.json`). Each part is cast from its shortlist:
+`?william=desmond&stranger=cillian`, or the **Voices** button (or `v`) to step through every pairing and then
+off. While the film plays, a cue whose line has a take in the cast voice speaks it from the cue's start. A line
+the captions break into sentences (6, 22) plays once, from its first sentence. Lines with no take stay captions
+only, and `?voice=0` turns the voices off. Plates are always silent.
+
+So far there's one audition: William's two candidates (Bob, Desmond) and the Stranger's five (Brooks, Knox, Grady,
+Cillian, Arthur), three lines each, read with no direction through ElevenLabs. That's 21 takes, `vo-<voice>-<n>.mp3`.
+Every pairing speaks six lines of the film: "Hmm? It's fine." (6), "So what you reading, eh?" (7),
+"Excuse me!?" (9), "Haha, yeah... Life, it'll kill ya." (16), the ledger line (18) and William's goodbye (22).
+Once a voice is cast for each part, the rest of the script is recorded in it and the whole film speaks.
+
 ## The rig
 
 The two men are skeletons now, not eight boxes (`rig.ts`). The proportions are real fractions of standing height,

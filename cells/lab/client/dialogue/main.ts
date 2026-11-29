@@ -14,6 +14,7 @@
  */
 import { Renderer, type Box, type Pass, type Rect } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
+import { Voice } from './voice';
 import { TABS, mountPanel, type Tab } from './panel';
 import { CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state } from './world';
 import { REVISED, revisionsFor } from './revisions';
@@ -92,6 +93,9 @@ let cc = q.get('cc') !== '0' && !q.has('plate');
 let inset = q.get('plan') !== '0';
 let t = clamp(Number(q.get('t') ?? (q.get('shot') ? STARTS[clamp(Number(q.get('shot')) - 1, 0, SHOTS.length - 1)] : 0)) || 0, 0, TOTAL - 0.01);
 let playing = !q.has('paused');
+/** the recorded lines, spoken at their cues while the film plays (voice.ts); `?voice=0` for captions alone */
+const VO = new Voice(document.documentElement.dataset.assets ?? '', q);
+let voiceOn = q.get('voice') !== '0' && !q.has('plate');
 let dpr = 1;
 
 const COL: Record<Setup, string> = {
@@ -114,18 +118,32 @@ const unscrub = () => { bar.onpointermove = null; };
 bar.addEventListener('pointerup', unscrub);
 bar.addEventListener('pointercancel', unscrub);
 
-function seek(x: number) { t = clamp(x, 0, TOTAL - 0.001); if (!playing) draw(); }
+function seek(x: number) { VO.stop(); t = clamp(x, 0, TOTAL - 0.001); if (!playing) draw(); }
 const jump = (d: number) => {
   const i = shotAt(t);
   const into = t - STARTS[i];
   const k = d < 0 && into > 0.6 ? i : clamp(i + d, 0, SHOTS.length - 1);
   seek(STARTS[k] + 0.001);
 };
+const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
+/** the next cast: every pairing of the shortlists in turn, then voices off, then round again */
+function nextCast() {
+  const W = VO.list('william'), S = VO.list('stranger');
+  if (!W.length || !S.length) return;
+  if (!voiceOn) { voiceOn = true; VO.setCast('william', W[0]); VO.setCast('stranger', S[0]); return sync(); }
+  const i = W.indexOf(VO.cast.william), j = S.indexOf(VO.cast.stranger);
+  if (j + 1 < S.length) VO.setCast('stranger', S[j + 1]);
+  else if (i + 1 < W.length) { VO.setCast('william', W[i + 1]); VO.setCast('stranger', S[0]); }
+  else { voiceOn = false; VO.stop(); }
+  sync();
+}
 const toggle = () => { if (!playing && t >= TOTAL - 0.01) t = 0; playing = !playing; sync(); };
 $('play').onclick = toggle;
 $('prev').onclick = () => jump(-1);
 $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
+$('vo').onclick = () => nextCast();
+VO.load(CUES).then(() => sync());
 const nextPass = () => {
   pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length];
   if (projPass(pass) && !obs) loadObservations(MINE);
@@ -151,6 +169,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') jump(-1);
   else if (e.key === 'ArrowRight') jump(1);
   else if (e.key === 'c') { cc = !cc; sync(); }
+  else if (e.key === 'v') nextCast();
   else if (e.key === 'v') { view = view === 'shot' ? 'plan' : view === 'plan' ? 'orbit' : 'shot'; sync(); }
   else if (e.key === 'p') { inset = !inset; sync(); }
   else if (e.key === 'g') nextPass();
@@ -158,6 +177,9 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && panel.open) { panel.hide(); sync(); }
 });
 function sync() {
+  if (!playing) VO.stop();
+  const vo = $('vo');
+  if (vo) { vo.textContent = voiceOn ? `${cap(VO.cast.william)} · ${cap(VO.cast.stranger)}` : 'Voices off'; vo.classList.toggle('on', voiceOn); vo.title = `Voices: ${VO.coverage} lines recorded in this cast (v cycles the cast)`; }
   $('play').textContent = playing ? 'Pause' : 'Play';
   $('play').setAttribute('aria-pressed', String(playing));
   $('cc').classList.toggle('on', cc);
@@ -700,7 +722,9 @@ let last = performance.now();
 function tick(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (playing) {
+    const was = t;
     t += dt;
+    if (voiceOn) VO.advance(was, t);
     if (t >= TOTAL) { if (preview) t = Number(q.get('t') ?? 0) || 0; else { t = TOTAL - 0.001; playing = false; sync(); } }
     draw();
   }
@@ -710,6 +734,9 @@ function tick(now: number) {
 (window as unknown as Record<string, unknown>).__dialogue = {
   get t() { return t; }, get shot() { return SHOTS[shotAt(t)].n; }, get playing() { return playing; },
   seek: (x: number) => seek(x), play: () => { playing = true; sync(); }, pause: () => { playing = false; sync(); },
+  /** the voices: who is cast (`cast('william', 'desmond')`), and how many lines that cast has recorded */
+  get voices() { return { on: voiceOn, cast: { ...VO.cast }, recorded: VO.coverage }; },
+  cast: (who: 'william' | 'stranger', name: string) => { voiceOn = true; VO.setCast(who, name); sync(); },
   view: (v: View) => { view = v; sync(); }, sheet: (k?: Tab) => { if (k) panel.show(k); else panel.hide(); sync(); }, ready: true,
   /** go to a point `u` (0–1) of the way through shot `n`, by its number in the sheet */
   at: (n: number, u = 0) => { const i = SHOTS.findIndex((s) => s.n === n); if (i >= 0) seek(STARTS[i] + clamp(u, 0, 0.999) * SHOTS[i].secs); },

@@ -66,7 +66,9 @@ minimum, and cut to its length.
    - William: Bob, Desmond.
    - The Stranger: Brooks, Knox, Grady, Cillian, Arthur.
 
-   Next, an audition: each candidate reads three of his part's lines (the quiet one, the sharp one, the long
+   **Auditioned (2026-11-29):** 21 takes, 3.9 credits (about 0.19 a line, a little over the 0.15 quoted; the free
+   plan runs one job at a time). They're stored with the experiment and spoken in the player at their cues; the
+   casting page plays them side by side. Was planned: each candidate reads three of his part's lines (the quiet one, the sharp one, the long
    one) through the ElevenLabs engine. That's 21 lines at 0.15 credits each, about 3 credits; it doesn't need the
    trial, and it's unlimited in it. Then cast one voice per part, and every line in the sheet is one job each.
 4. **The requests**, one per shot, already written (`trial.json`): start frame, end frame where the shot moves
