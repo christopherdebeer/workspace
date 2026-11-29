@@ -14,7 +14,8 @@
 //   by a detector, for the plate's landmarks (its manifest's `landmarks`): displacement per landmark, mean and
 //   worst, in plate pixels and as a share of its width.
 // - silhouettes (--mask=table:table.png): a mask of where the image has an object (white), from any segmenter; its
-//   IoU against that class's pixels in the plate's ids pass.
+//   IoU against that class's pixels in the plate's ids pass (the pieces of it the mask overlaps: this table, not
+//   every table in view).
 import { readFileSync, existsSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { chromium } from 'playwright';
@@ -129,9 +130,27 @@ for (const img of images) {
       res.silhouettes = {};
       for (const m of masks) {
         const M = pixels(await load(m.src), best.mode);
+        // (only the plate's objects of that class the mask is about: the pieces of it the mask overlaps, not every
+        // table in the carriage)
+        const cls = new Uint8Array(W * H), mk = new Uint8Array(W * H);
+        for (let i = 0; i < W * H; i++) {
+          cls[i] = Math.abs(I[i * 4] - m.rgb[0]) + Math.abs(I[i * 4 + 1] - m.rgb[1]) + Math.abs(I[i * 4 + 2] - m.rgb[2]) < 6 ? 1 : 0;
+          mk[i] = M[i * 4] > 127 ? 1 : 0;
+        }
+        const comp = new Int32Array(W * H).fill(-1), keep = new Set();
+        for (let s0 = 0, c = 0; s0 < W * H; s0++) {
+          if (!cls[s0] || comp[s0] >= 0) continue;
+          const st = [s0]; comp[s0] = c; let hit = false;
+          while (st.length) {
+            const i = st.pop(); if (mk[i]) hit = true;
+            const x = i % W, y = (i / W) | 0;
+            for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && cls[j] && comp[j] < 0) { comp[j] = c; st.push(j); }
+          }
+          if (hit) keep.add(c); c++;
+        }
         let inter = 0, uni = 0;
         for (let i = 0; i < W * H; i++) {
-          const a = Math.abs(I[i * 4] - m.rgb[0]) + Math.abs(I[i * 4 + 1] - m.rgb[1]) + Math.abs(I[i * 4 + 2] - m.rgb[2]) < 6, b = M[i * 4] > 127;
+          const a = cls[i] && keep.has(comp[i]), b = mk[i];
           if (a && b) inter++; if (a || b) uni++;
         }
         res.silhouettes[m.cls] = uni ? +(inter / uni).toFixed(3) : null;
