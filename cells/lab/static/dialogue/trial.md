@@ -190,6 +190,18 @@ Faces come as transparent cutouts with the pupils marked and collar, shoulder an
 head, a smile fading, halfway into a seat), which the selector doesn't do yet; meanwhile, a frame can be tried as
 a whole-shot still in a cut, as the sheets are in cut B.
 
+## What came back (Astra, round 3)
+
+All four came back, scored against their plates (line lift):
+
+- **25, the smile goes:** 0.21. A close-up is mostly face, so there are few lines to keep. It holds the C4 frame,
+  and the change is in the face alone, as asked. It's cut B's last image.
+- **6, the brush:** two moments, the lean-in to ask (0.40) and halfway into the seat (0.43), both against `p-06-c`.
+  Cut B shows them in sequence in the wide.
+- **7, he heard:** a cutout edited from William's reading card, the body within noise of it, so it shares its body
+  marks. It's a `forced` card: cut B's two-shot uses it from halfway through "I've been watching you".
+- **22, "Good evening":** two takes, 0.33 and 0.31. The first is in cut B; the second is kept (`r3-22-b.webp`).
+
 ## The three days
 
 **Day 1: the recipe** (calibrate on three shots before spending on 26)

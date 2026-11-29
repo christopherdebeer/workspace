@@ -6,8 +6,8 @@
  * sound and the captions all run on the source clock, so whatever the order, a line is said where it was said.
  *
  * Cut B (`?cut=b`, from the review of the first cut against the 2009 draft):
- * - it starts close to the brush: the book, William, and the Stranger sitting down beside him in the two-shot's
- *   camera; the carriage wide, with all its empty seats, comes only once he has sat;
+ * - it starts close to the brush: the book, William, and then the wide, the Stranger leaning in to ask and lowering
+ *   himself into the seat beside William with every other seat empty;
  * - it stays in the two-shot through "I've been watching you" (8): William's eyes go first, his head after (9);
  * - his going back to the page (14) is held long enough to be rude;
  * - the ledger speech (18) plays over William's face, not on a push in to the Stranger;
@@ -18,8 +18,13 @@
  */
 import { SHOTS, STARTS } from './shots';
 
-export interface Frame { file: string; at: number }
-export interface Clip { n: number; src: [number, number]; cam?: string; mm?: number; secs?: number; frames?: Frame[]; note: string }
+export interface Frame { file: string; at: number; until?: number }
+export interface Clip {
+  n: number; src: [number, number]; cam?: string; mm?: number; secs?: number; frames?: Frame[];
+  /** actor cards this clip uses in place of the choice by angle, from a point `from` of it (actors.ts, `forced` ones) */
+  cards?: { william?: string; stranger?: string; from?: number };
+  note: string;
+}
 export interface Cut { id: string; title: string; clips: Clip[] }
 
 /** a span of shot n, from u0 to u1 of it, in source seconds */
@@ -30,10 +35,9 @@ export function cutB(end: 'stranger' | 'platform'): Cut {
   const clips: Clip[] = [
     { n: 3, src: S(3), note: 'the book: where we start, with him' },
     { n: 4, src: S(4), note: 'William reading' },
-    { n: 6, src: S(6, 0.45, 1), cam: 'C2', mm: 35, note: 'the brush: the Stranger sits down beside him, in the two-shot’s camera' },
-    { n: 7, src: S(7, 0, 0.17), cam: 'C1', mm: 35, note: 'now the wide: every other seat empty' },
-    { n: 7, src: S(7, 0.17, 1), note: 'the two-shot' },
-    { n: 8, src: S(8), cam: 'C2', mm: 35, frames: [f('two', 1, 1, 0), f('two', 1, 2, 0.3), f('two', 2, 1, 0.62)], note: '“I’ve been watching you” held in the two-shot: his eyes go first' },
+    { n: 6, src: S(6, 0.45, 1), frames: [{ file: 'r3-06-lean.webp', at: 0.12 }, { file: 'r3-06-sit.webp', at: 0.72 }], note: 'the brush, in the wide, every other seat empty: he leans in to ask, then lowers himself in beside him (Astra, round 3)' },
+    { n: 7, src: S(7), note: 'the two-shot' },
+    { n: 8, src: S(8), cam: 'C2', mm: 35, cards: { william: 'william-heard', from: 0.5 }, note: '“I’ve been watching you” held in the two-shot: his eyes go first (Astra’s card, round 3)' },
     { n: 9, src: S(9), note: 'and his head: “Excuse me!?”' },
     { n: 10, src: S(10), frames: [f('s', 1, 1, 0), f('s', 1, 2, 0.35), f('s', 1, 3, 0.75)], note: 'the Stranger explains, hoping to be known' },
     { n: 11, src: S(11), note: 'William, distracted' },
@@ -47,14 +51,14 @@ export function cutB(end: 'stranger' | 'platform'): Cut {
     { n: 19, src: S(19), frames: [f('w', 3, 1, 0)], note: '“You some kind of philosopher?”' },
     { n: 20, src: S(20), cam: 'C3', mm: 50, frames: [f('w', 3, 2, 0), f('w', 3, 3, 0.6)], note: '“More like an accountant”, on William: he likes him' },
     { n: 21, src: S(21), note: 'the announcement' },
-    { n: 22, src: S(22), note: '“Good evening.”' },
+    { n: 22, src: S(22), frames: [{ file: 'r3-22-a.webp', at: 0.36, until: 0.66 }], note: '“Good evening”: he squeezes past the man who owes him the apology (Astra, round 3)' },
     { n: 23, src: S(23), frames: [f('s', 3, 1, 0)], note: 'the Stranger alone' },
     { n: 24, src: S(24), note: 'the entry' },
   ];
   if (end === 'stranger') {
-    clips.push({ n: 25, src: S(25), secs: 5.5, frames: [f('s', 3, 1, 0), f('s', 3, 2, 0.3), f('s', 3, 3, 0.8)], note: 'the smile goes; the sigh; the end' });
+    clips.push({ n: 25, src: S(25), secs: 5.5, frames: [{ file: 'r3-25.webp', at: 0.3 }], note: 'his public face a beat longer, then it goes (Astra, round 3): the end' });
   } else {
-    clips.push({ n: 25, src: S(25), frames: [f('s', 3, 2, 0)], note: 'the Stranger after the entry' });
+    clips.push({ n: 25, src: S(25), frames: [{ file: 'r3-25.webp', at: 0.4 }], note: 'the Stranger after the entry' });
     clips.push({ n: 26, src: S(26), note: 'the platform: the train leaves him' });
   }
   clips.push({ n: 27, src: S(27), note: 'black' });

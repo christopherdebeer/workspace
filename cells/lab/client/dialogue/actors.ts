@@ -35,6 +35,8 @@ export interface ActorPlate {
   cams?: string[];
   /** the lenses it holds up on (where it is cropped short: at a wider lens its edge comes into frame) */
   lenses?: number[];
+  /** chosen only where a cut asks for it (a clip's `cards`), never by angle alone */
+  forced?: boolean;
   note: string;
 }
 
@@ -81,5 +83,11 @@ export const ACTORS: ActorPlate[] = [
     id: 'william-leaving', who: 'william', image: 'a-william-leaving.webp', width: 1672, height: 941,
     eyes: { right: [881, 100], left: [903, 99] }, use: 'direct', azimuth: 65, beat: 'any', posture: 'standing',
     note: 'Sol: William standing to leave, walking to frame right, his bag on his shoulder, the book put away: for 22 (C8) and behind in 23. Three-quarter, so the far eye is half behind the nose and its mark an estimate; the eye span is only 22 px, and the scale with it.',
+  },
+  {
+    id: 'william-heard', who: 'william', image: 'a-william-heard.webp', width: 1122, height: 1402,
+    eyes: { right: [527, 307], left: [645, 302] }, use: 'direct', azimuth: -11, beat: 'any', forced: true,
+    body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },
+    note: 'Astra, round 3: "he heard", for the two-shot (C2) through "I’ve been watching you": his eyes have gone to the Stranger, his chin still over the book. Edited from william-direct (the body within noise of it), so it shares its body marks and registers exactly over it; only the eyes and brow move.',
   },
 ];

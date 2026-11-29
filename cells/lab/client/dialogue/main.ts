@@ -509,7 +509,11 @@ const PARTS: Record<'william' | 'stranger', Set<string>> = {
   stranger: new Set(['stranger', 'stranger-head', 'stranger-face', 'notebook']),
 };
 /** the card this shot shows a man by, if any: in the glass for a shot in the window at night, else direct */
+/** the cards a cut's clip asks for at this moment (`cards` on the clip), over the choice by angle */
+let forcedCards: Partial<Record<'william' | 'stranger', string>> = {};
 function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3): ActorPlate | null {
+  const want = forcedCards[who], chosen = want ? ACTORS.find((x) => x.id === want && R.hasCard(x.id)) : undefined;
+  if (chosen && cardsWanted()) return chosen;
   const pose = who === 'william' ? st.william : st.stranger;
   if (!cardsWanted() || !pose) return null;
   // (seated in his seat, or on his feet; between the two, rising or lowering himself, no card holds him)
@@ -522,7 +526,7 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   // (`?beat=reading|turned` forces one, to compare the two through the same camera at the same instant)
   const forced = q.get('beat');
   const beat = forced === 'reading' || forced === 'turned' ? forced : Math.abs(pose.head ?? 0) > 0.2 ? 'turned' : 'reading';
-  const fits = ACTORS.filter((x) => x.who === who && x.use === use && (x.posture ?? 'seated') === posture && (posture === 'standing' || x.beat === beat || x.beat === 'any') && (!x.lenses || x.lenses.includes(shot.mm)) && R.hasCard(x.id));
+  const fits = ACTORS.filter((x) => !x.forced && x.who === who && x.use === use && (x.posture ?? 'seated') === posture && (posture === 'standing' || x.beat === beat || x.beat === 'any') && (!x.lenses || x.lenses.includes(shot.mm)) && R.hasCard(x.id));
   if (!fits.length) return null;
   // (only near the angle the plate was made from: a seated man, the camera, or its mirror in the glass, within 40° of
   // the plate's view of his face)
@@ -657,6 +661,7 @@ function assignOwners(list: typeof OBSERVATIONS) {
 function draw() {
   const L = layout();
   const at = src(t), ts = at.ts, clip = CUT && at.k >= 0 ? CUT.clips[at.k] : null;
+  forcedCards = clip?.cards && at.u >= (clip.cards.from ?? 0) ? clip.cards : {};
   const i = shotAt(ts), shot = SHOTS[i], u = (ts - STARTS[i]) / shot.secs;
   const st = state(ts, { empty });
   const boxes = STATIC.concat(st.boxes);
@@ -729,7 +734,10 @@ function draw() {
     if (showing && clip?.frames?.length) {
       const fr = clip.frames, dur = clip.secs ?? clip.src[1] - clip.src[0];
       let j = 0; while (j + 1 < fr.length && fr[j + 1].at <= at.u) j++;
-      pair = j === 0 ? [fr[0].file, undefined, 0] : [fr[j - 1].file, fr[j].file, clamp((at.u - fr[j].at) * dur / 0.25, 0, 1)];
+      const fade = (from: number) => clamp((at.u - from) * dur / 0.25, 0, 1);
+      // (before the first frame, the projection; past a frame's `until`, the projection again)
+      if (at.u < fr[0].at || (fr[j].until !== undefined && at.u >= fr[j].until!)) pair = [undefined, undefined, 0];
+      else pair = j === 0 ? (fr[0].at > 0 ? [undefined, fr[0].file, fade(fr[0].at)] : [fr[0].file, undefined, 0]) : [fr[j - 1].file, fr[j].file, fade(fr[j].at)];
     } else if (showing && STILLS[shot.n]) {
       const st0 = STILLS[shot.n];
       pair = [st0[0], st0[1], smoothstep(0.15, 0.85, u)];

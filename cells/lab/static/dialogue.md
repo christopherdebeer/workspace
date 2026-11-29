@@ -424,17 +424,23 @@ is an edit decision list over the revised film's own timeline. Each clip is a sp
 camera or another, at its own speed or held longer. So the blocking, the voices, the carriage's sound and the
 captions stay where they were said, whatever the order.
 
-- **It starts close to the brush.** The book, William, then the Stranger sitting down beside him, seen in the
-  two-shot's camera. The wide, with every other seat empty, comes only once he has sat: the review's "appalling in
-  a completely ordinary way".
-- **"I've been watching you" stays in the two-shot.** William's eyes go first, his head after, on the cut to 9.
+- **It starts close to the brush.** The book, William, then the wide: the Stranger walks up, leans in to ask, and
+  lowers himself into the seat beside William with every other seat empty. These are Astra's round 3 frames, over
+  the C1 plates. The review's "appalling in a completely ordinary way" is the empty seats and the choice in one
+  picture.
+- **"I've been watching you" stays in the two-shot.** Halfway through the line Astra's "he heard" card takes over
+  from William's reading card: his eyes go to the Stranger, and the chin, book and hands stay. It was edited from
+  the reading card and registers exactly over it. His head goes after, on the cut to 9. A clip can now name the
+  cards it uses, from a point in it (`cards`): the first choice of card by time, not by angle.
 - **"I can imagine" plays on William.**
 - **His going back to the page is held five seconds**, long enough to be rude.
 - **The ledger speech plays over William's face**, not on the twelve-second push in to the Stranger.
 - **"More like an accountant" stays on William**, who likes the man despite himself and looks back at the page
   smiling.
-- **Two endings.** Ending on the Stranger (2:09), as the draft does: alone after the entry, the smile going, the
-  eyes lowering. Ending on the platform (2:13): the train leaves William behind.
+- **"Good evening"** is Astra's whole composition: William squeezing past, his body hiding the man who owes him
+  the apology.
+- **Two endings.** Ending on the Stranger (2:09), as the draft does: alone after the entry, his public face a beat longer, then
+  Astra's frame, the smile gone and the eyes not yet down. Ending on the platform (2:13): the train leaves William behind.
 
 In the Projected pass, cut B's clips show **Sol's performance frames** (`pf-*.webp`: William, the Stranger and the
 two-shot, cut from three contact sheets) in sequence over the line, each fading in over the one before. These
