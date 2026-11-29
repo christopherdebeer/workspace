@@ -67,7 +67,10 @@ minimum, and cut to its length.
    then one speech job each in the trial.
 4. **The requests**, one per shot, already written (`trial.json`): start frame, end frame where the shot moves
    (9's turn, 18's push-in, 5, 6, 22, 23), both identity crops, the sheet's "what we see" and its lines.
-5. **A clip measure**, to build: the first and last frames of a result scored against the keyframes (the same
+5. **For the fill-in test:** the move keyframes, rendered empty in the Projected pass, and a frame-to-geometry
+   solver that fits a video frame's camera to our lines and landmarks, so its frames can be scored and
+   projected.
+6. **A clip measure**, to build: the first and last frames of a result scored against the keyframes (the same
    scorer as the plates: lines against chance, landmarks, the cards' body marks for drift), and a phone-size
    contact sheet of every take.
 
@@ -83,6 +86,25 @@ minimum, and cut to its length.
   - Draft at 480p, against 720p.
 - Measure them all, and pick a recipe per kind of shot (close-up, two-shot, move).
 - The same day, make any stills still missing, and speak every line.
+- **The fill-in test** (about an hour of generation, alongside the rest): can a generated camera move be
+  trusted as more views of the set?
+  - Three moves through the empty set (`?empty`), each with start and end frames from known cameras, in
+    the Projected pass, and a prompt for a smooth move with nothing else moving:
+    - from bay-end to bay-seat, round the table;
+    - from the aisle beside the bay, down the aisle (bay-aisle to C1's line);
+    - the platform sliding past the window as the train pulls out. This is a sideways move along a still
+      scene, the parallax a reconstruction wants. It needs still 6 first, since no photograph holds the
+      platform yet.
+  - For every fourth frame, solve the camera by fitting it to our geometry (its lines and landmarks, as the
+    scorer does), project the frame onto the boxes and meshes, and measure how well frames agree with each
+    other along the move. Use the same cross-view edge measure that gave 0.48 against 0.09 chance for E
+    against Astra's C2.
+  - If agreement holds across the move, the frames become observations. Frames from angles the stills never
+    saw fill exactly the gaps that camera moves open up (seat fronts, under the table; shots 6, 18 and 22).
+    Only then is a Gaussian splat worth a rented GPU, on credits, for what boxes can't hold: the moquette,
+    the real reflections in the glass.
+  - If it falls apart within a second of movement, the video's geometry isn't to be trusted, and the stills
+    stay the record of the set.
 
 **Day 2: the film**
 
