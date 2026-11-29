@@ -205,6 +205,23 @@ camera as the film plays, or orbit. Each surface takes the photograph that saw i
 and from nearest; the people stay blockout over them. **Coverage**, the next pass, shows what the
 photographs reach.
 
+**Sources**, the pass after Projected, colours each surface by the photograph it takes (a key
+names them; grey where none saw it). It tells a fault inside one photograph from a handover between
+two, which look the same in the coverage view. Coverage and Sources count the carriage only: the
+people, the glass and what's outside are drawn flat blue, to be left out. `?obs=a,b` projects just
+those photographs; `?pick=view` chooses, for a surface several saw, the photograph taken from
+nearest the camera now (so each reproduces exactly from its own camera) instead of the squarest
+and nearest; `?own=panel` gives each upholstered part of a seat one photograph, the one that sees
+most of it, so its weave doesn't change halfway across.
+`node cells/lab/devtools/dialogue-sources.mjs <shot> <u> <set> <set+one>` renders the Sources pass
+with and without a photograph and counts what it adds and what it takes over.
+
+Astra's C1 photograph, the aisle wide, came out about 2% wide and 24 px left and 8 px up of its
+plate (line lift 0.29). Registered by that single similarity transform its lift is 0.45, the best
+yet; the registered image is the one projected (`c1-astra`). In shot 6, the wide from C1, it takes
+the carriage in frame from 14% covered (E and C2) to 99.5%: 86% is new, and it takes over 0.9% from
+the others, or 11% with `?pick=view`. In shot 7 it changes almost nothing (0.2% new).
+
 `node cells/lab/devtools/dialogue-project.mjs` renders the moves and measures coverage, the share
 of visible carriage the photograph covers. Seen from its own camera, the projection matches the
 photograph (mean difference 8/255, mostly the windows and JPEG):

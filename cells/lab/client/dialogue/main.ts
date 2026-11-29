@@ -52,28 +52,37 @@ function obsCam() {
   return { eye, target, mm: Number(q.get('mm')) || o.mm };
 }
 /** the photographs made over this geometry (projections.ts), for the Projected and Coverage passes */
-const MINE = OBSERVATIONS.filter((o) => o.geo === GEO);
-const PASSES: Pass[] = ['beauty', 'depth', 'normal', 'lines', 'ids', 'pose', ...(MINE.length ? ['projected', 'coverage'] as Pass[] : [])];
+// (`?obs=a,b`: just these, in this order)
+const MINE = q.get('obs') ? q.get('obs')!.split(',').map((id) => OBSERVATIONS.find((o) => o.id === id)).filter((o): o is (typeof OBSERVATIONS)[number] => !!o && o.geo === GEO)
+  : OBSERVATIONS.filter((o) => o.geo === GEO);
+const PASSES: Pass[] = ['beauty', 'depth', 'normal', 'lines', 'ids', 'pose', ...(MINE.length ? ['projected', 'sources', 'coverage'] as Pass[] : [])];
+const projPass = (p: Pass) => p === 'projected' || p === 'coverage' || p === 'sources';
 let pass: Pass = PASSES.find((p) => p === q.get('pass')) ?? 'beauty';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const canvas = $<HTMLCanvasElement>('view');
 const R = new Renderer(canvas);
+if (q.get('pick') === 'view') R.pick = 'view';
 for (const m of Object.values(MESHES)) R.addMesh(m);
 /** load observations and hand them to the renderer (all of them before any is drawn) */
 let obsLoading = false;
+let loaded: typeof OBSERVATIONS = [];
 function loadObservations(list: typeof OBSERVATIONS) {
   if (obsLoading || !list.length) return;
   obsLoading = true;
   Promise.all(list.map((o) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = (document.documentElement.dataset.assets ?? '') + o.image; })))
     .then((ims) => {
       ims.forEach((im, k) => { const o = list[k]; R.addObservation(im, mul(perspective(vfovAt(o.mm, o.aspect), o.aspect, 0.1, 40), lookAt(o.eye, o.target, [0, 1, 0])), o.eye); });
+      R.sourceColours = [0, 1, 2, 3].map((k) => list[Math.min(k, list.length - 1)].colour);
+      loaded = list.slice(0, 4);
+      if (q.get('own') === 'panel') assignOwners(loaded);
+      legend();
       obsReady = true; if (!playing) draw();
     })
     .catch(() => { obsLoading = false; });
 }
 if (obs) loadObservations([obs]);
-else if (pass === 'projected' || pass === 'coverage') loadObservations(MINE);
+else if (projPass(pass)) loadObservations(MINE);
 const STATIC = carriage();
 
 type View = 'shot' | 'plan' | 'orbit';
@@ -118,7 +127,7 @@ $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
 const nextPass = () => {
   pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length];
-  if ((pass === 'projected' || pass === 'coverage') && !obs) loadObservations(MINE);
+  if (projPass(pass) && !obs) loadObservations(MINE);
   sync();
 };
 $('pass').onclick = nextPass;
@@ -395,14 +404,62 @@ function drawPose(r: Rect, vp: M4, people: InView[]) {
   }
 }
 
+/** the Sources pass's key: each photograph's colour, and grey for what none of them saw */
+function legend() {
+  const el = $('legend');
+  el.innerHTML = '';
+  for (const o of loaded) {
+    const row = document.createElement('div'), sw = document.createElement('i');
+    sw.style.background = `rgb(${o.colour.map((v) => Math.round(v * 255)).join(',')})`;
+    row.append(sw, o.id);
+    el.append(row);
+  }
+  const none = document.createElement('div'), sw = document.createElement('i');
+  sw.style.background = 'rgb(31,31,31)'; none.append(sw, 'none saw it');
+  const out = document.createElement('div'), sw2 = document.createElement('i');
+  sw2.style.background = 'rgb(0,0,255)'; out.append(sw2, 'not counted: people, glass, outside');
+  el.append(none, out);
+}
+
+/**
+ * `?own=panel`: each upholstered part of a seat (cushion, pad, shell) takes one photograph, the one that sees most
+ * of it, most squarely and nearest, wherever that one saw it; so a seat's weave doesn't change halfway across.
+ * Judged from points over the part (its middle and its faces' middles), each one in a photograph's frame and not
+ * hidden from it by anything but the rest of the same seat.
+ */
+function assignOwners(list: typeof OBSERVATIONS) {
+  const cams = list.map((o) => ({ o, vp: mul(perspective(vfovAt(o.mm, o.aspect), o.aspect, 0.1, 40), lookAt(o.eye, o.target, [0, 1, 0])) }));
+  for (const b of STATIC) {
+    if (!b.mesh || !/^seat-(cushion|pad|shell)$/.test(b.mesh)) continue;
+    const pts: V3[] = [b.c];
+    for (let k = 0; k < 3; k++) for (const sg of [1, -1]) { const p: V3 = [...b.c]; p[k] += (sg * b.s[k]) / 2 * 0.9; pts.push(p); }
+    const others = SOLID.filter((x) => x !== b && !(x.at && b.at && x.at[0] === b.at[0] && x.at[2] === b.at[2]));
+    let best = -1, bestScore = 0;
+    cams.forEach(({ o, vp }, k) => {
+      let score = 0;
+      for (const p of pts) {
+        const s = project(vp, p);
+        if (!s || Math.abs(s[0]) > 1 || Math.abs(s[1]) > 1) continue;
+        if (others.some((x) => hits(o.eye, p, x))) continue;
+        score += 1 / Math.max(0.3, Math.hypot(p[0] - o.eye[0], p[1] - o.eye[1], p[2] - o.eye[2]));
+      }
+      if (score > bestScore) { bestScore = score; best = k; }
+    });
+    b.own = best >= 0 ? best : undefined;
+  }
+}
+
 function draw() {
   const L = layout();
   const i = shotAt(t), shot = SHOTS[i], u = (t - STARTS[i]) / shot.secs;
   const st = state(t, { empty });
   const boxes = STATIC.concat(st.boxes);
   // (projected: the photographs on the carriage, through whatever camera this is; with ?project=, that one alone)
-  const proj = obsReady && ((!!obs && pass === 'beauty') || pass === 'projected' || pass === 'coverage');
+  const proj = obsReady && ((!!obs && pass === 'beauty') || projPass(pass));
   R.coverage = q.has('coverage') || pass === 'coverage';
+  R.sources = pass === 'sources';
+  const counting = R.coverage || R.sources;
+  $('legend').hidden = !(pass === 'sources' && obsReady && view !== 'plan');
   if (proj) R.observe(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'));
   const active = shot.cam;
   const shown = new Set<string>();
@@ -412,7 +469,7 @@ function draw() {
     const r = L.frame, cam = frameCam(i, u);
     R.frame(r, [0, 0, 0]);
     poseCanvas.style.display = cam && pass === 'pose' ? '' : 'none';
-    if (cam && pass !== 'beauty' && pass !== 'projected' && pass !== 'coverage') {
+    if (cam && pass !== 'beauty' && !projPass(pass)) {
       const viewM = lookAt(cam.eye, cam.target, [0, 1, 0]), vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), viewM);
       const people = inView(st, cam.eye, cam.target, shot);
       if (pass === 'pose') drawPose(r, vp, people);
@@ -421,9 +478,14 @@ function draw() {
       const vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
       const opaque = boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark');
       // (the photographs are of the empty set: the people stay blockout over them)
-      if (proj) { R.projected(opaque.filter((b) => b.tag !== 'fig'), vp, cam.eye, 0.018, [0, 0, 0]); R.boxes(opaque.filter((b) => b.tag === 'fig'), vp, cam.eye, 0.018, [0, 0, 0]); }
+      if (proj && counting) {
+        // (coverage and sources count the carriage only: the people, what's outside and the glass drawn flat blue, to be left out)
+        R.projected(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye, 0, [0, 0, 0]);
+        const vm = lookAt(cam.eye, cam.target, [0, 1, 0]);
+        R.pass('ids', boxes.filter((b) => b.tag === 'fig' || b.tag === 'ext' || b.tag === 'glass').map((b) => ({ ...b, col: [0, 0, 1] as V3, e: 1 })), vp, vm, cam.eye);
+      } else if (proj) { R.projected(opaque.filter((b) => b.tag !== 'fig'), vp, cam.eye, 0.018, [0, 0, 0]); R.boxes(opaque.filter((b) => b.tag === 'fig'), vp, cam.eye, 0.018, [0, 0, 0]); }
       else R.boxes(opaque, vp, cam.eye, 0.018, [0, 0, 0]);
-      R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
+      if (!(proj && counting)) R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
       // the carriage in the glass, as bright as it is (no boost for the men): strong against the night,
       // faint once the lit platform is outside (projected: the photograph's carriage, as the glass would show it)
       const mirrored = boxes.filter((b) => b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig');
@@ -431,7 +493,7 @@ function draw() {
       if (proj && !R.coverage) {
         R.projectedReflections(mirrored.filter((b) => b.tag !== 'fig'), vp, cam.eye, WALL, 0.3 - 0.18 * lit);
         R.reflections(mirrored.filter((b) => b.tag === 'fig'), vp, cam.eye, WALL, 0.26 - 0.18 * lit);
-      } else if (proj) { /* (coverage: the glass left out) */ }
+      } else if (proj) { /* (coverage, sources: the glass left out) */ }
       else R.reflections(mirrored, vp, cam.eye, WALL, 0.26 - 0.18 * lit);
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };

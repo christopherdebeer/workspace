@@ -13,12 +13,12 @@ import type { Mesh } from './meshes';
 export type Tag = 'int' | 'ceil' | 'glass' | 'ext' | 'fig' | 'mark';
 /** a box (centre, size, yaw), or with `mesh` an instance of that mesh at the centre and yaw, `s` then its bounds (for
  * what the CPU tests: occlusion, rays) */
-export interface Box { c: V3; s: V3; yaw: number; col: V3; e: number; tag: Tag; side?: number; mesh?: string; /** a mesh instance's origin (c is then its bounds' centre) */ at?: V3 }
+export interface Box { c: V3; s: V3; yaw: number; col: V3; e: number; tag: Tag; side?: number; mesh?: string; /** a mesh instance's origin (c is then its bounds' centre) */ at?: V3; /** the observation (its slot) this surface prefers, where that one saw it */ own?: number }
 const origin = (b: Box): V3 => (b.mesh && b.at ? b.at : b.c);
 export interface Rect { x: number; y: number; w: number; h: number }
 /** how the boxes are drawn: lit (the blockout), or as a conditioning pass */
 /** (projected and coverage: the generated photographs put back onto the carriage, and what they reach: projections.ts) */
-export type Pass = 'beauty' | 'depth' | 'normal' | 'ids' | 'lines' | 'pose' | 'projected' | 'coverage';
+export type Pass = 'beauty' | 'depth' | 'normal' | 'ids' | 'lines' | 'pose' | 'projected' | 'coverage' | 'sources';
 /** the depth pass's encoding: grey = (1/d - 1/far) / (1/near - 1/far), d metres along the camera's axis; the range
  * is chosen per picture (`depthRange` in main.ts) and this is its default */
 export const DEPTH_RANGE: [number, number] = [0.6, 12];
@@ -26,11 +26,12 @@ export const DEPTH_RANGE: [number, number] = [0.6, 12];
 const BOX_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n;
 layout(location=2) in vec3 ic; layout(location=3) in vec3 isz; layout(location=4) in float iy; layout(location=5) in vec4 icol;
-uniform mat4 vp; out vec3 vN; out vec3 vW; out vec4 vC;
+layout(location=6) in float iown;
+uniform mat4 vp; out vec3 vN; out vec3 vW; out vec4 vC; flat out float vOwn;
 void main(){
   float c=cos(iy), s=sin(iy);
   vec3 l=p*isz; vec3 r=vec3(l.x*c+l.z*s, l.y, -l.x*s+l.z*c);
-  vec3 m=n*sign(isz); vec3 w=ic+r; vN=vec3(m.x*c+m.z*s, m.y, -m.x*s+m.z*c); vW=w; vC=icol;
+  vec3 m=n*sign(isz); vec3 w=ic+r; vN=vec3(m.x*c+m.z*s, m.y, -m.x*s+m.z*c); vW=w; vC=icol; vOwn=iown;
   gl_Position=vp*vec4(w,1.);
 }`;
 const BOX_FS = `#version 300 es
@@ -54,29 +55,40 @@ void main(){
 // stripes say so. A mirrored fragment, in the window glass, looks up where it really is.)
 const PROJ_FS = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vW; in vec4 vC;
+in vec3 vN; in vec3 vW; in vec4 vC; flat in float vOwn;
+uniform vec3 sc0, sc1, sc2, sc3;
 uniform mat4 src0, src1, src2, src3; uniform vec3 se0, se1, se2, se3;
 uniform sampler2D img0, img1, img2, img3, dep0, dep1, dep2, dep3; uniform int nObs;
-uniform float mz; uniform float gain; uniform vec3 eye; uniform float fogD; uniform vec3 fogC; uniform int cov; out vec4 o;
+uniform float mz; uniform float gain; uniform vec3 eye; uniform float fogD; uniform vec3 fogC; uniform int cov; uniform int pick; out vec4 o;
+vec3 viewP; vec3 viewDir;
 float look(mat4 src, vec3 se, sampler2D dep, vec3 P, vec3 N, out vec2 uv){
   vec4 c=src*vec4(P+N*0.006,1.);
   vec3 ndc=c.xyz/c.w; uv=ndc.xy*.5+.5; float d=ndc.z*.5+.5;
   if(!(c.w>0.&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)) return 0.;
   vec3 v=se-P; float dist=length(v), f=dot(N,v/dist);
   if(f<=0.||d>texture(dep,uv).r+0.0004) return 0.;
+  // (pick 1: the photograph whose line of sight is nearest the camera's own; pick 0: the squarest and nearest)
+  if(pick==1) return 1e-3+pow(.5+.5*dot(v/dist,viewDir),8.)*f;
   return f/max(dist,.3);
 }
 void main(){
   vec3 N=normalize(vN), P=vW;
+  // (the camera's line of sight to this point; for a reflection, from where the mirrored camera would be)
+  vec3 E=eye; if(mz!=0.) E.z=2.*mz-E.z;
   if(mz!=0.){ P.z=2.*mz-P.z; N.z=-N.z; }
+  viewDir=normalize(E-P);
   vec2 u0,u1,u2,u3; float w0=0.,w1=0.,w2=0.,w3=0.;
   w0=look(src0,se0,dep0,P,N,u0);
   if(nObs>1) w1=look(src1,se1,dep1,P,N,u1);
   if(nObs>2) w2=look(src2,se2,dep2,P,N,u2);
   if(nObs>3) w3=look(src3,se3,dep3,P,N,u3);
   float best=max(max(w0,w1),max(w2,w3));
+  // (a surface with a preferred photograph takes it wherever that one saw it, whoever saw it better)
+  int own=int(vOwn+.5);
+  if(vOwn>=0.){ float wo=own==0?w0:own==1?w1:own==2?w2:w3; if(wo>0.) best=wo; }
   bool seen=best>0.;
   if(cov==1){ o=vec4(vec3(seen?1.:.12)*gain,1.); return; }
+  if(cov==2){ o=vec4((!seen?vec3(.12):best==w0?sc0:best==w1?sc1:best==w2?sc2:sc3)*gain,1.); return; }
   vec3 col;
   if(!seen){
     vec3 L=normalize(vec3(.35,1.,.25)); float sh=.36+.40*max(dot(N,L),0.)+.18*(N.y*.5+.5);
@@ -166,7 +178,7 @@ export class Renderer {
   private box: WebGLProgram; private line: WebGLProgram;
   private vao: WebGLVertexArrayObject; private inst: WebGLBuffer;
   private lvao: WebGLVertexArrayObject; private lbuf: WebGLBuffer;
-  private data = new Float32Array(11 * 4096);
+  private data = new Float32Array(12 * 4096);
   private u: Record<string, WebGLUniformLocation | null>;
   private lu: WebGLUniformLocation | null;
   private proj: WebGLProgram;
@@ -184,7 +196,7 @@ export class Renderer {
     this.u = Object.fromEntries(['vp', 'eye', 'fogD', 'fogC', 'gain', 'mode', 'view', 'dr'].map((k) => [k, gl.getUniformLocation(this.box, k)]));
     this.lu = gl.getUniformLocation(this.line, 'vp');
     this.proj = compile(gl, BOX_VS, PROJ_FS);
-    this.pu = Object.fromEntries(['vp', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov', 'nObs', ...[0, 1, 2, 3].flatMap((i) => [`src${i}`, `se${i}`, `img${i}`, `dep${i}`])].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
+    this.pu = Object.fromEntries(['vp', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov', 'pick', 'nObs', 'sc0', 'sc1', 'sc2', 'sc3', ...[0, 1, 2, 3].flatMap((i) => [`src${i}`, `se${i}`, `img${i}`, `dep${i}`])].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
 
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
@@ -195,9 +207,9 @@ export class Renderer {
     this.inst = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst); gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
     const at = (loc: number, size: number, off: number) => {
-      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 44, off); gl.vertexAttribDivisor(loc, 1);
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 48, off); gl.vertexAttribDivisor(loc, 1);
     };
-    at(2, 3, 0); at(3, 3, 12); at(4, 1, 24); at(5, 4, 28);
+    at(2, 3, 0); at(3, 3, 12); at(4, 1, 24); at(5, 4, 28); at(6, 1, 44);
 
     this.lvao = gl.createVertexArray()!;
     gl.bindVertexArray(this.lvao);
@@ -259,14 +271,22 @@ export class Renderer {
   get observing() { return this.obs.length > 0; }
   /** draw coverage instead: white where the observation saw a surface, dark where it didn't */
   coverage = false;
+  /** draw which photograph each surface takes instead, each in its colour (`sourceColours`, by slot) */
+  sources = false;
+  /** how a surface seen by several photographs chooses: 'square' (the squarest and nearest view of it), or 'view'
+   * (the one taken from nearest where the camera now is: each photograph reproduced exactly from its own camera) */
+  pick: 'square' | 'view' = 'square';
+  sourceColours: V3[] = [[1, 0.42, 0.12], [0, 0.78, 1], [1, 0, 0.78], [0.7, 1, 0]];
 
   private useProj(vp: M4, eye: V3, fog: number, fogC: V3, gain: number, mz: number) {
     const gl = this.gl;
     gl.useProgram(this.proj);
     gl.uniformMatrix4fv(this.pu.vp, false, vp); gl.uniform3fv(this.pu.eye, eye);
     gl.uniform1i(this.pu.nObs, this.obs.length);
-    gl.uniform1f(this.pu.fogD, this.coverage ? 0 : fog); gl.uniform3fv(this.pu.fogC, fogC); gl.uniform1f(this.pu.gain, gain); gl.uniform1f(this.pu.mz, mz);
-    gl.uniform1i(this.pu.cov, this.coverage ? 1 : 0);
+    gl.uniform1f(this.pu.fogD, this.coverage || this.sources ? 0 : fog); gl.uniform3fv(this.pu.fogC, fogC); gl.uniform1f(this.pu.gain, gain); gl.uniform1f(this.pu.mz, mz);
+    gl.uniform1i(this.pu.cov, this.sources ? 2 : this.coverage ? 1 : 0);
+    gl.uniform1i(this.pu.pick, this.pick === 'view' ? 1 : 0);
+    for (let i = 0; i < 4; i++) gl.uniform3fv(this.pu[`sc${i}`], this.sourceColours[i]);
     for (let i = 0; i < 4; i++) {
       // (a slot without an observation still needs a texture bound: the first one's, never looked up)
       const o = this.obs[Math.min(i, this.obs.length - 1)];
@@ -321,8 +341,8 @@ export class Renderer {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    const at = (loc: number, size: number, off: number) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 44, off); gl.vertexAttribDivisor(loc, 1); };
-    at(2, 3, 0); at(3, 3, 12); at(4, 1, 24); at(5, 4, 28);
+    const at = (loc: number, size: number, off: number) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 48, off); gl.vertexAttribDivisor(loc, 1); };
+    at(2, 3, 0); at(3, 3, 12); at(4, 1, 24); at(5, 4, 28); at(6, 1, 44);
     gl.bindVertexArray(null);
     this.meshVao.set(m.id, { vao, count: m.count });
     this.meshes[m.id] = m;
@@ -342,17 +362,18 @@ export class Renderer {
   private upload(list: Box[], mirror: number | null, gain = 1): number {
     const n = Math.min(list.length, 4096), d = this.data;
     for (let i = 0; i < n; i++) {
-      const b = list[i], o = i * 11, sz = b.mesh ? [1, 1, 1] : b.s;
+      const b = list[i], o = i * 12, sz = b.mesh ? [1, 1, 1] : b.s;
       // (mirrored: across the plane z = mirror, a reflection, so its z scale turns negative and its yaw round)
       const c = origin(b);
       d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = mirror === null ? c[2] : 2 * mirror - c[2];
       d[o + 3] = sz[0]; d[o + 4] = sz[1]; d[o + 5] = mirror === null ? sz[2] : -sz[2];
       d[o + 6] = mirror === null ? b.yaw : -b.yaw;
       d[o + 7] = b.col[0] * gain; d[o + 8] = b.col[1] * gain; d[o + 9] = b.col[2] * gain; d[o + 10] = b.e;
+      d[o + 11] = b.own ?? -1;
     }
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, d, 0, n * 11);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, d, 0, n * 12);
     return n;
   }
 

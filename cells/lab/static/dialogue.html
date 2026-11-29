@@ -31,6 +31,10 @@ button[hidden]{display:none}
 #sheet a{color:#ffd9b8}
 #sheet .script{margin:0;white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 #frame{position:fixed;pointer-events:none;z-index:2}
+#legend{position:absolute;left:8px;top:8px;background:#000000b0;padding:6px 8px;border-radius:3px;font-size:11px;line-height:1.6;z-index:3}
+#legend div{display:flex;align-items:center;gap:6px}#legend i{display:inline-block;width:12px;height:12px;border-radius:2px}
+#legend[hidden]{display:none}
+.plate #legend{display:none!important}
 #caption{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);max-width:88%;width:max-content;text-align:center;font:500 clamp(13px,2.1vw,19px)/1.35 system-ui,-apple-system,'Segoe UI',sans-serif;background:#000000c4;color:#fff;padding:4px 10px 5px;border-radius:2px}
 #caption b{font-weight:700;color:#ffd9b8;margin-right:.25em}
 #caption .snd{font-style:italic;opacity:.85}
@@ -68,7 +72,7 @@ button[hidden]{display:none}
   </nav>
 </div>
 <aside id='sheet' hidden aria-label='The production sheet'></aside>
-<div id='frame'><div id='caption' hidden></div><div id='title' hidden>A DIALOGUE</div></div>
+<div id='frame'><div id='legend' hidden></div><div id='caption' hidden></div><div id='title' hidden>A DIALOGUE</div></div>
 <div id='foot'>
   <div id='bar' role='slider' aria-label='The film’s timeline, one block per shot' aria-valuemin='0' aria-valuemax='139'></div>
   <div class='row'><button id='prev' title='Previous shot (←)'>Prev</button><button id='play' title='Play or pause (space)'>Pause</button><button id='next' title='Next shot (→)'>Next</button><span id='time'></span></div>
