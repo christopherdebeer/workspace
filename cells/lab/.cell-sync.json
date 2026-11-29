@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:f50555ec29815dcd8aa51857ad97aeecabd3d912b27789808667559ea2c66bc7",
-  "syncedAt": "2026-11-29T16:41:01.805Z",
+  "treeVersion": "tree:091bdc459ac5db080d1501ed70fa69194f299d647b93fdeb252c565760b23b16",
+  "syncedAt": "2026-11-29T16:49:02.923Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1970,7 +1970,7 @@
     "static/dialogue/s-c8-ids.png": "sha256:a5cf92e207517ad075794785310afbb68052f63c6e9f9b96da332c4c6b2b5d17",
     "static/dialogue/s-c8-lines.png": "sha256:c4888ef600c36bdb9db7f6377b724de61dd7253b8063099cf6b1d5f068028c38",
     "static/dialogue/s-c8-normal.png": "sha256:9062a6e6d2e5a85b7054d0e56047c2c3947865f14674c8f5f88703e6acf742ae",
-    "static/dialogue/trial.md": "sha256:f0da8a83d0db3b32f53b980928cbd3b85f02b9e63650c2564fb26c3c03fc0901",
+    "static/dialogue/trial.md": "sha256:17b9dd4e4ffcc0e9606e1ffbb9d8114964073e78447157d504fce92674aded19",
     "static/dialogue/v-cu-revised.jpg": "sha256:87f156e6331f903fb2362a5be33d24830d3e6fca4aa8da448fb7788666d4cc33",
     "static/dialogue/v-cu-written.jpg": "sha256:a8ccb3e6a27840736733bb0c636a85698033dbe5e4b836234618f199708c0675",
     "static/dialogue/v-exit-revised.jpg": "sha256:4da49ca7acd3872b7bf37059426e2504e380bae0da1c25bdd1fbb38c3abe0bca",

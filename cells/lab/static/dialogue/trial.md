@@ -42,20 +42,26 @@ minimum, and cut to its length.
 
 ## Before the trial (free)
 
-1. **The six stills**, made by Sol or Astra as before, over each shot's plates (open gate, 16:9):
+1. **Nine pictures from Sol and Astra**, in order: the six stills unblock shots, the three cards improve
+   the thin ones. Each is made over its open-gate plates, fetched from `/dialogue/a/<file>`:
+   `p-<shot>-<key>-169-g2-beauty.jpg`, `-depth.png` and `-lines.png`. Each is 1600×900, through the same
+   camera, with no marks, and with the existing cards (`a-william-direct.webp`, `a-stranger-c2.webp`) as the
+   faces.
 
-   | shot | camera | the still |
-   |---|---|---|
-   | 1 | C5, 85 mm | Black window glass at night, lights sweeping, the carriage faint in it; William's reflection reading (CU). |
-   | 3 | BOOK, 85 mm | William's paperback, his thumb on the first page (ECU, his jacket and knee in shadow behind). |
-   | 13 | C5, 50 mm | Both men in the black glass, side by side, a light across their faces (two-shot in the reflection). |
-   | 14 | BOOK, 85 mm | The same book, his finger at the top of the first page again. |
-   | 24 | NOTE, 85 mm | The Stranger's small leather notebook open on his knee, pen on paper: "Waverley 22:47". |
-   | 26 | C6, 50 mm | William alone on the lit platform, seen through the carriage window as it starts to move. He doesn't look back. |
+   | # | for | plates | the picture |
+   |---|---|---|---|
+   | 1 | shot 3 | p-03-a | **The book, ECU, 85 mm.** William's paperback open low in both hands, his thumb on the first line of the first page; his navy jacket and knees soft behind. Still. |
+   | 2 | shot 14 | p-14-a | **The book again.** Same frame, his forefinger back at the top of the first page. The head is turned a little to frame right, out of shot. |
+   | 3 | shot 24 | p-24-a | **The notebook, ECU, 85 mm.** The Stranger's small dark leather notebook open on his knee, his pen mid-word: "Waverley 22:47". His grey overcoat behind. |
+   | 4 | shot 1 | p-01-a | **The glass, CU, 85 mm.** The black window at night, a streak of passing light; in it, faint, the carriage and William reading (his face close, turned slightly frame left). The Stranger is further back in the reflection, at his own seat. |
+   | 5 | shot 13 | p-13-a | **Both men in the glass, 50 mm.** Side by side in the reflection, William nearer (three-quarter, turned frame left), the Stranger beside him; a band of light across both faces. Reflected, so mirrored and dim. |
+   | 6 | shot 26 | p-26-a, p-26-b | **The platform, 50 mm.** Through the carriage window as the train moves off: William alone on a lit Waverley platform, three-quarter from behind, bag on his shoulder. He doesn't look back. Both keys: a, nearer; b, further and in profile. |
+   | 7 | shots 5, 6 | p-05-b, p-06-b | **Card: the Stranger standing.** Full length, facing the lens, overcoat buttoned, notebook pocketed, a cutout on transparent ground. One card serves him rising (5) and walking up the aisle (6). Mark the eyes as before. |
+   | 8 | shots 22, 23 | p-22-b | **Card: William standing to leave.** Three-quarter, turned frame right, sack on his shoulder, book put away; a cutout, eyes marked. |
+   | 9 | shots 8–25 (C4) | p-20-a | **Card: the Stranger close.** A head-and-shoulders cutout from C4 at 50 mm, head turned about 12° to frame left toward William, watching. He is in eight shots, and his card is now enlarged from a two-shot. |
 
-   With these, every shot has a start frame that's a picture. Whatever isn't ready by the trial can be made in it,
-   on Nano Banana Pro, which is unlimited.
-2. **Cards still missing:** the Stranger standing (end of 5), walking (6), and in the glass (13).
+   Whatever isn't ready when the trial starts gets made in it, on Nano Banana Pro (unlimited there).
+2. **No more set photographs.** From every camera the photographs already cover 89–98% of the carriage.
 3. **The voices.** Cast William and the Stranger from Higgsfield's preset voices by ear: Fraser, Callum,
    Callan, Archie and Cillian are candidates by name only and need listening to. Every line in the sheet is
    then one speech job each in the trial.
