@@ -245,6 +245,16 @@ was generated over boxes, and projected onto the second geometry it is no better
 at every move) and wrong in new ways, the photograph's square seats against the contoured ones. An
 observation belongs to the geometry it was generated over.
 
+The first photograph made over the second geometry is Astra's, of the empty C2 plate
+(`?project=c2-astra`). It has the best line lift of any generation so far: 0.35, against 0.22 for
+the box plate of the same view. Projected back, it covers 99% from its own camera. Through the
+cameras that share C2's seat it covers 95% at C3, 82% at C4 and 96% at C5. At C3 and C4 the
+missing parts are strips at the edges: a window's lower corner, and the sides of the aisle seats.
+C5 is a different case: what it lacks is mostly in the glass. It looks at the window, and the
+carriage the window reflects is a side C2 never saw. So one generated background could serve most
+of the shots from the facing seats (4, 8–12, 15–20, 23 and 25). The reflections need observations of
+their own, taken from the camera mirrored in the glass.
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in
