@@ -4,6 +4,10 @@
  * first on its shortlist; a cue speaks if a take of its line exists in that voice. A take is matched to the cue
  * its line starts with (the words alone: case, punctuation and curly quotes don't count), so a line the captions
  * break into sentences (6, 22) plays once, from its first sentence. Lines with no take stay captions only.
+ *
+ * Sound goes through one Web Audio context, every take decoded up front. Browsers start sound only from a person's
+ * own tap or key, and iOS only for what was unlocked inside one: `unlock()` is called from the first interaction
+ * (and from Play), resumes the context with a silent buffer, and from then on any take can start at its cue.
  */
 import type { Cue } from './shots';
 
@@ -16,7 +20,10 @@ export class Voice {
   private takes: Take[] = [];
   private short: Voices | null = null;
   private plan: { at: number; take: Take }[] = [];
-  private playing: { a: HTMLAudioElement; at: number; take: Take }[] = [];
+  private playing: AudioBufferSourceNode[] = [];
+  private ctx: AudioContext | null = null;
+  private buffers = new Map<string, AudioBuffer>();
+  private bytes = new Map<string, ArrayBuffer>();
   private cues: Cue[] = [];
   cast: { william: string; stranger: string } = { william: '', stranger: '' };
   constructor(private base: string, q: URLSearchParams) {
@@ -28,6 +35,9 @@ export class Voice {
       const r = await fetch(`${this.base}voices.json`);
       this.short = await r.json();
       this.takes = this.short?.takes ?? [];
+      // (fetched now, decoded once there's a context to decode them with)
+      await Promise.all(this.takes.map(async (k) => { try { this.bytes.set(k.file, await (await fetch(this.base + k.file)).arrayBuffer()); } catch { /* a take that won't load stays silent */ } }));
+      this.decode();
     } catch { this.takes = []; }
     this.cast.william ||= this.short?.william[0]?.name.toLowerCase() ?? '';
     this.cast.stranger ||= this.short?.stranger[0]?.name.toLowerCase() ?? '';
@@ -47,17 +57,51 @@ export class Voice {
   }
   /** how many of the film's spoken lines this cast has a take for */
   get coverage() { return this.plan.length; }
-  /** the clock moved from `from` to `to` while playing: start what begins between them */
+  /** whether sound can play yet (the context made and running, which takes a person's tap or key) */
+  get armed() { return this.ctx?.state === 'running'; }
+  /** call from a tap or key: make (or resume) the one context, inside the gesture, and play a silent buffer */
+  unlock() {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    if (!this.ctx) this.ctx = new AC();
+    const c = this.ctx, b = c.createBuffer(1, 1, 22050), src = c.createBufferSource();
+    src.buffer = b; src.connect(c.destination); src.start(0);
+    if (c.state !== 'running') c.resume().catch(() => {});
+    this.decode();
+  }
+  private decode() {
+    const c = this.ctx;
+    if (!c) return;
+    for (const [f, ab] of this.bytes) {
+      if (this.buffers.has(f)) continue;
+      this.buffers.set(f, null as unknown as AudioBuffer);
+      c.decodeAudioData(ab.slice(0)).then((buf) => this.buffers.set(f, buf), () => this.buffers.delete(f));
+    }
+  }
+  /** the clock moved from `from` to `to` while playing: start what begins between them, from where it should be */
   advance(from: number, to: number) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
     for (const p of this.plan) {
       if (p.at > from && p.at <= to) {
-        const a = new Audio(this.base + p.take.file);
-        a.currentTime = Math.max(0, to - p.at);
-        a.play().catch(() => {});
-        this.playing.push({ a, at: p.at, take: p.take });
+        const buf = this.buffers.get(p.take.file);
+        if (!buf) continue;
+        const src = c.createBufferSource();
+        src.buffer = buf; src.connect(c.destination);
+        src.start(0, Math.max(0, to - p.at));
+        src.onended = () => { this.playing = this.playing.filter((x) => x !== src); };
+        this.playing.push(src);
       }
     }
-    this.playing = this.playing.filter((x) => !x.a.ended);
   }
-  stop() { for (const x of this.playing) x.a.pause(); this.playing = []; }
+  /** playing from `t`: start any take already under way there, from the right place in it (once the context runs) */
+  startAt(t: number) {
+    const c = this.ctx;
+    if (!c) return;
+    const go = () => { for (const p of this.plan) if (p.at <= t && t < p.at + p.take.secs) this.advance(p.at - 1e-3, t); };
+    if (c.state === 'running') go(); else c.resume().then(go, () => {});
+  }
+  /** how many takes are sounding now */
+  get sounding() { return this.playing.length; }
+  stop() { for (const x of this.playing) { try { x.stop(); } catch { /* already ended */ } } this.playing = []; }
 }

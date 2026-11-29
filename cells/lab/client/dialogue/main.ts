@@ -59,7 +59,9 @@ const MINE = q.get('obs') ? q.get('obs')!.split(',').map((id) => OBSERVATIONS.fi
   : OBSERVATIONS.filter((o) => o.geo === GEO);
 const PASSES: Pass[] = ['beauty', 'depth', 'normal', 'lines', 'ids', 'pose', ...(MINE.length ? ['projected', 'sources', 'coverage'] as Pass[] : [])];
 const projPass = (p: Pass) => p === 'projected' || p === 'coverage' || p === 'sources';
-let pass: Pass = PASSES.find((p) => p === q.get('pass')) ?? 'beauty';
+// (the film opens on the photographs, where there are any: the Projected pass; plates and a single observation's
+// `?project=` view start on the boxes)
+let pass: Pass = PASSES.find((p) => p === q.get('pass')) ?? (!plate && !q.has('project') && PASSES.includes('projected') ? 'projected' : 'beauty');
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const canvas = $<HTMLCanvasElement>('view');
@@ -92,7 +94,9 @@ let view: View = (['shot', 'plan', 'orbit'] as View[]).find((v) => v === q.get('
 let cc = q.get('cc') !== '0' && !q.has('plate');
 let inset = q.get('plan') !== '0';
 let t = clamp(Number(q.get('t') ?? (q.get('shot') ? STARTS[clamp(Number(q.get('shot')) - 1, 0, SHOTS.length - 1)] : 0)) || 0, 0, TOTAL - 0.01);
-let playing = !q.has('paused');
+// (paused until a person presses Play: browsers won't start sound without them, and their first tap unlocks it;
+// `?play` starts it moving anyway, silent until that tap, and the lab's preview card loops)
+let playing = q.has('play') || preview;
 /** the recorded lines, spoken at their cues while the film plays (voice.ts); `?voice=0` for captions alone */
 const VO = new Voice(document.documentElement.dataset.assets ?? '', q);
 let voiceOn = q.get('voice') !== '0' && !q.has('plate');
@@ -137,12 +141,15 @@ function nextCast() {
   else { voiceOn = false; VO.stop(); }
   sync();
 }
-const toggle = () => { if (!playing && t >= TOTAL - 0.01) t = 0; playing = !playing; sync(); };
+const toggle = () => { VO.unlock(); toggle0(); };
+const toggle0 = () => { if (!playing && t >= TOTAL - 0.01) t = 0; playing = !playing; if (playing && voiceOn) VO.startAt(t); sync(); };
 $('play').onclick = toggle;
 $('prev').onclick = () => jump(-1);
 $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
-$('vo').onclick = () => nextCast();
+$('vo').onclick = () => { VO.unlock(); nextCast(); };
+// (the first tap or key anywhere arms the sound)
+for (const ev of ['pointerdown', 'keydown'] as const) addEventListener(ev, () => VO.unlock(), { once: true, capture: true });
 VO.load(CUES).then(() => sync());
 const nextPass = () => {
   pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length];
@@ -735,7 +742,7 @@ function tick(now: number) {
   get t() { return t; }, get shot() { return SHOTS[shotAt(t)].n; }, get playing() { return playing; },
   seek: (x: number) => seek(x), play: () => { playing = true; sync(); }, pause: () => { playing = false; sync(); },
   /** the voices: who is cast (`cast('william', 'desmond')`), and how many lines that cast has recorded */
-  get voices() { return { on: voiceOn, cast: { ...VO.cast }, recorded: VO.coverage }; },
+  get voices() { return { on: voiceOn, cast: { ...VO.cast }, recorded: VO.coverage, armed: VO.armed, sounding: VO.sounding }; },
   cast: (who: 'william' | 'stranger', name: string) => { voiceOn = true; VO.setCast(who, name); sync(); },
   view: (v: View) => { view = v; sync(); }, sheet: (k?: Tab) => { if (k) panel.show(k); else panel.hide(); sync(); }, ready: true,
   /** go to a point `u` (0–1) of the way through shot `n`, by its number in the sheet */

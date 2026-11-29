@@ -418,7 +418,9 @@ from `client/dialogue/views.mjs`.
 
 ## The voices
 
-The film speaks where it has recordings (`voice.ts`, `voices.json`). Each part is cast from its shortlist:
+The film opens paused on the Projected pass. Press Play: browsers only start sound from a person's own tap, and
+that first tap unlocks it (one Web Audio context, every take decoded up front; `?play` starts moving at once, silent
+until a tap). The film speaks where it has recordings (`voice.ts`, `voices.json`). Each part is cast from its shortlist:
 `?william=desmond&stranger=cillian`, or the **Voices** button (or `v`) to step through every pairing and then
 off. While the film plays, a cue whose line has a take in the cast voice speaks it from the cue's start. A line
 the captions break into sentences (6, 22) plays once, from its first sentence. Lines with no take stay captions
