@@ -45,6 +45,7 @@ const experiments: Record<string, () => Promise<unknown>> = {
   truthmine: () => import('./truthmine/main'),
   penny: () => import('./penny/main'),
   piste: () => import('./piste/main'),
+  dialogue: () => import('./dialogue/main'),
 };
 
 // (loaded as a worker by an experiment that shapes off the page's thread: serve it)

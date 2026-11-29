@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang='en' data-exp='dialogue'><head>
+<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover'><meta name='theme-color' content='#0b0b0d'><title>A Dialogue · blocked out</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0b0d;color:#e9e7e2;font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#top{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 14px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;letter-spacing:.06em;pointer-events:none}
+#top>div{min-width:0}
+#top b{font-weight:700;letter-spacing:.14em}
+#shotline{opacity:.75;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}
+button,nav a{font:inherit;letter-spacing:.06em;color:inherit;background:#ffffff10;border:1px solid #ffffff26;border-radius:3px;padding:0 10px;min-height:34px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.on{background:#e9e7e2;color:#0b0b0d;border-color:#e9e7e2}
+button:focus-visible,nav a:focus-visible{outline:2px solid #ff6b1f;outline-offset:2px}
+button[hidden]{display:none}
+#sheet{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);display:flex;flex-direction:column;background:#0e0f11f7;border-left:1px solid #ffffff1f;z-index:6;-webkit-user-select:text;user-select:text}
+#sheet[hidden]{display:none}
+#sheet .head{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding:max(12px,env(safe-area-inset-top)) 12px 10px;border-bottom:1px solid #ffffff1a}
+#sheet .close{margin-left:auto}
+#sheet .body{overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 14px max(18px,env(safe-area-inset-bottom));font:400 13px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:0}
+#sheet h3{margin:2px 0 10px;font:600 15px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif}
+#sheet h4{margin:14px 0 6px;font:600 13px/1.35 system-ui,-apple-system,'Segoe UI',sans-serif;color:#ffd9b8}
+#sheet .card h4{margin:0 0 6px;color:#e9e7e2}
+#sheet .card{border-top:1px solid #ffffff14;padding:10px 0 10px 10px;border-left:2px solid transparent}
+#sheet .card.on{border-left-color:#ff6b1f;background:#ff6b1f0d}
+#sheet .go{cursor:pointer;text-decoration:underline;text-decoration-color:#ffffff40;text-underline-offset:3px}
+#sheet .lead{margin:0 0 10px;opacity:.75}
+#sheet dl{display:grid;grid-template-columns:minmax(6.5em,28%) minmax(0,1fr);gap:4px 12px;margin:0}
+#sheet dt{opacity:.55}
+#sheet dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#sheet a{color:#ffd9b8}
+#sheet .script{margin:0;white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#frame{position:fixed;pointer-events:none;z-index:2}
+#caption{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);max-width:88%;width:max-content;text-align:center;font:500 clamp(13px,2.1vw,19px)/1.35 system-ui,-apple-system,'Segoe UI',sans-serif;background:#000000c4;color:#fff;padding:4px 10px 5px;border-radius:2px}
+#caption b{font-weight:700;color:#ffd9b8;margin-right:.25em}
+#caption .snd{font-style:italic;opacity:.85}
+#caption[hidden]{display:none}
+#title{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 500 clamp(18px,4vw,38px) system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.42em;color:#d8d4cc}
+#title[hidden]{display:none}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:1}
+#labels .cam{position:absolute;transform:translate(-50%,-140%);font-weight:700;font-size:10px;letter-spacing:.06em;background:#0b0b0dcc;border:1px solid #ffffff40;border-radius:3px;padding:1px 4px}
+#labels .cam.on{background:#ff6b1f;border-color:#ff6b1f;color:#0b0b0d}
+#foot{position:fixed;left:0;right:0;bottom:0;padding:8px 14px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;background:linear-gradient(#0b0b0d00,#0b0b0d 30%)}
+#bar{position:relative;display:flex;gap:1px;height:22px;cursor:pointer;touch-action:none;border-radius:2px;overflow:hidden}
+#bar i{display:block;opacity:.42;min-width:0}
+#bar i.on{opacity:1}
+#bar b{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
+.row{display:flex;gap:6px;align-items:center}
+#time{margin-left:auto;font-variant-numeric:tabular-nums;opacity:.8;white-space:nowrap}
+#play{min-width:64px;justify-content:center}
+@media(max-width:620px){#top{flex-direction:column;gap:6px}nav{justify-content:flex-start}button,nav a{min-height:30px;padding:0 8px}nav a{display:none}#sheet{width:100%;border-left:0;border-top:1px solid #ffffff26;border-radius:8px 8px 0 0}#sheet .head{padding-top:10px}}
+@media(min-width:621px){.sheet-open #top,.sheet-open #foot{right:min(460px,100%)}}
+.preview #top,.preview #foot,.preview #labels,.preview #sheet{display:none}
+</style></head><body>
+<canvas id='view' aria-label='A Dialogue, blocked out: a night train carriage in plain boxes, two figures, and the shot list played from the planned camera positions, with captions.'></canvas>
+<div id='labels'></div>
+<div id='top'>
+  <div><b>A DIALOGUE</b> · BLOCKED OUT<div id='shotline'></div></div>
+  <nav aria-label='View'>
+    <button id='v-shot'>Shot</button><button id='v-plan'>Plan</button><button id='v-orbit'>Orbit</button>
+    <button id='inset' title='The plan beside the shot (p)'>Inset</button>
+    <button id='cc' title='Closed captions (c)'>CC</button>
+    <button id='sheetbtn' title='The production sheet (s)'>Sheet</button>
+    <a href='{{readme}}'>Readme</a>
+  </nav>
+</div>
+<aside id='sheet' hidden aria-label='The production sheet'></aside>
+<div id='frame'><div id='caption' hidden></div><div id='title' hidden>A DIALOGUE</div></div>
+<div id='foot'>
+  <div id='bar' role='slider' aria-label='The film’s timeline, one block per shot' aria-valuemin='0' aria-valuemax='139'></div>
+  <div class='row'><button id='prev' title='Previous shot (←)'>Prev</button><button id='play' title='Play or pause (space)'>Pause</button><button id='next' title='Next shot (→)'>Next</button><span id='time'></span></div>
+</div>
+<script type='module' src='{{app}}'></script></body></html>
