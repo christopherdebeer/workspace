@@ -184,6 +184,45 @@ It reports:
 - **silhouettes** (`--mask=table:mask.png`): a segmenter's mask of an object, against that class in
   the plate's object IDs, as IoU.
 
+**Projection: the photographs as observations of the set.** Given only aspect-matched plates (the
+second round), the generator kept their geometry. Test A's table lands at IoU 0.88, with its corners
+8 px out on average. That makes the photographs usable as observations of the set: each was taken
+through a known camera, so it can be projected back onto the carriage through that camera
+(`projections.ts`, `?project=bay-end-a`). Each surface that camera saw, unobstructed and facing it,
+takes the photograph's colour; what it didn't see is striped. The windows keep their own rendered
+reflections, now of the projected carriage. Then the camera moves (`?move=right,up,back` in metres,
+`?around=degrees`), and `?coverage` shows what the photograph covers.
+
+![A generated photograph, projected back](dialogue/v-proj-source.jpg)
+![40 cm to the right](dialogue/v-proj-right.jpg)
+
+![Swung 35° round the table](dialogue/v-proj-around.jpg)
+![What it covers, from there](dialogue/v-proj-coverage.jpg)
+
+`node cells/lab/devtools/dialogue-project.mjs` renders the moves and measures coverage, the share
+of visible carriage the photograph covers. Seen from its own camera, the projection matches the
+photograph (mean difference 8/255, mostly the windows and JPEG):
+
+| move | covered |
+|---|---|
+| none (its own camera) | 99% |
+| 15 cm right | 89% |
+| 50 cm forward | 87% |
+| 15° round the table | 78% |
+| 40 cm right | 73% |
+| 35° round | 60% |
+| 40 cm down | 49% |
+| from C2 | 49% |
+| 60° round | 29% |
+
+What it shows: small moves (up to 15 cm or 15°) hold up. Beyond them, the photograph and the boxes
+disagree where the boxes are too crude. The photographed table's edge sits a few pixels off the
+box's, so slivers of table land on the cushion behind it, and the seat backs' rounded tops smear
+down square sides. The holes are the places this
+camera never saw: the seat fronts, under the table, the backs of seats. The light baked into the
+photograph stays put, which is right for a carriage lit by fixed strips. A specular highlight
+would not stay right; image A has little, but tests B and D have more.
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in

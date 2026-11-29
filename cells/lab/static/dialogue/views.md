@@ -18,6 +18,13 @@ Made by `node cells/lab/views.mjs dialogue` from `client/dialogue/views.mjs`. Th
 ![The platform, as written (shot 26, C6): looking straight out from the Stranger’s seat: William has already slid out of the side of the frame](v-platform-written.jpg)
 ![Revised (C6 in the front bay): from ahead of him, nearly along the train: he stays on the same line of sight and gets smaller as it pulls away](v-platform-revised.jpg)
 
+## Projection
+
+![A generated photograph, projected back (from its own camera): test A, put back onto the boxes through the camera it was generated from: it lands where it came from](v-proj-source.jpg)
+![40 cm to the right: where the photographed table edge sits a little off the box’s, slivers of table land on the cushion behind it; beside them, cushion the table hid from the photograph (striped)](v-proj-right.jpg)
+![Swung 35° round the table: the seat fronts and under the table were never in the photograph; the near seat back’s rounded top smears down its square side](v-proj-around.jpg)
+![What it covers, from there: white: surfaces the photograph saw; grey: surfaces it didn’t (60% covered at 35°)](v-proj-coverage.jpg)
+
 ## Plan, orbit and sheet
 
 ![The plan: the carriage from above, every camera’s view as a wedge, the active one orange; William blue, the Stranger red](v-plan.jpg)

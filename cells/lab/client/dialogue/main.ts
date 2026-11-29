@@ -17,6 +17,7 @@ import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots
 import { TABS, mountPanel, type Tab } from './panel';
 import { CAMS, CLASSES, LANDMARKS, WALL, carriage, classOf, shotCam, state } from './world';
 import { REVISED, revisionsFor } from './revisions';
+import { OBSERVATIONS } from './projections';
 import { clamp, dot, lookAt, mul, norm, ortho, perspective, project, rotY, sub, vfovAt, vfovFor, cross, type M4, type V3 } from './m';
 
 const q = new URLSearchParams(location.search);
@@ -31,12 +32,36 @@ const v3q = (k: string) => { const v = (q.get(k) ?? '').split(',').map(Number); 
 /** `?eye=x,y,z&target=x,y,z&mm=24` (named by `?cam=`): a camera of one's own, for surveying the set */
 const freeCam = v3q('eye') && v3q('target') ? { eye: v3q('eye')!, target: v3q('target')!, mm: Number(q.get('mm')) || 24 } : null;
 const camOverride = freeCam ? (q.get('cam') ?? 'survey') : q.get('cam') && CAMS[q.get('cam')!] ? q.get('cam')! : null;
+/**
+ * `?project=<id>`: a generated photograph (projections.ts) projected back onto the carriage through the camera it
+ * was generated from. With no camera asked for, the picture is taken from that same camera; `?move=r,u,b` moves it
+ * (metres to its right, up, back) and `?around=deg` swings it round the point it looks at, to see what survives.
+ */
+const obs = OBSERVATIONS.find((o) => o.id === q.get('project')) ?? null;
+let obsReady = false;
+const obsView = obs ? lookAt(obs.eye, obs.target, [0, 1, 0]) : null;
+/** the observation's camera, moved as asked */
+function obsCam() {
+  const o = obs!, f = norm(sub(o.target, o.eye)), right = norm(cross(f, [0, 1, 0])), up = cross(right, f);
+  const mv = (q.get('move') ?? '0,0,0').split(',').map(Number), [mr, mu, mb] = [mv[0] || 0, mv[1] || 0, mv[2] || 0];
+  let eye: V3 = [o.eye[0] + right[0] * mr + up[0] * mu - f[0] * mb, o.eye[1] + right[1] * mr + up[1] * mu - f[1] * mb, o.eye[2] + right[2] * mr + up[2] * mu - f[2] * mb];
+  let target: V3 = [o.target[0] + right[0] * mr + up[0] * mu, o.target[1] + right[1] * mr + up[1] * mu, o.target[2] + right[2] * mr + up[2] * mu];
+  const a = ((Number(q.get('around')) || 0) * Math.PI) / 180;
+  if (a) { const d = sub(eye, target), r = rotY(d, a); eye = [target[0] + r[0], target[1] + r[1], target[2] + r[2]]; }
+  return { eye, target, mm: Number(q.get('mm')) || o.mm };
+}
 const PASSES: Pass[] = ['beauty', 'depth', 'normal', 'lines', 'ids', 'pose'];
 let pass: Pass = PASSES.find((p) => p === q.get('pass')) ?? 'beauty';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const canvas = $<HTMLCanvasElement>('view');
 const R = new Renderer(canvas);
+if (obs) {
+  const im = new Image();
+  R.coverage = q.has('coverage');
+  im.onload = () => { R.setObservation(im, mul(perspective(vfovAt(obs.mm, obs.aspect), obs.aspect, 0.1, 40), obsView!), obs.eye); obsReady = true; if (!playing) draw(); };
+  im.src = (document.documentElement.dataset.assets ?? '') + obs.image;
+}
 const STATIC = carriage();
 
 type View = 'shot' | 'plan' | 'orbit';
@@ -241,6 +266,7 @@ function planView(r: Rect, boxes: Box[], active: string, shown: Set<string>, all
 
 /** the camera the picture is taken through now: the shot's, or the one `?cam=` names */
 function frameCam(i: number, u: number) {
+  if (obs && !q.has('cam') && !freeCam) return obsCam();
   if (!camOverride) return shotCam(i, u);
   if (freeCam) return freeCam;
   const c = CAMS[camOverride];
@@ -357,6 +383,8 @@ function draw() {
   const i = shotAt(t), shot = SHOTS[i], u = (t - STARTS[i]) / shot.secs;
   const st = state(t, { empty });
   const boxes = STATIC.concat(st.boxes);
+  const proj = obsReady && pass === 'beauty';
+  if (proj) R.observe(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'));
   const active = shot.cam;
   const shown = new Set<string>();
   R.frame({ x: 0, y: 0, w: canvas.width, h: canvas.height }, BG);
@@ -372,13 +400,16 @@ function draw() {
       else drawPass(r, boxes, vp, viewM, cam.eye, st, shot.n, depthRange(people, cam.eye, cam.target, st.platform, shot.n));
     } else if (cam) {
       const vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
-      R.boxes(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'), vp, cam.eye, 0.018, [0, 0, 0]);
+      const opaque = boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark');
+      if (proj) R.projected(opaque, vp, cam.eye, 0.018, [0, 0, 0]); else R.boxes(opaque, vp, cam.eye, 0.018, [0, 0, 0]);
       R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
       // the carriage in the glass, as bright as it is (no boost for the men): strong against the night,
-      // faint once the lit platform is outside
+      // faint once the lit platform is outside (projected: the photograph's carriage, as the glass would show it)
       const mirrored = boxes.filter((b) => b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig');
       const lit = clamp(1 - (Math.abs(st.platform) - 25) / 40, 0, 1);
-      R.reflections(mirrored, vp, cam.eye, WALL, 0.26 - 0.18 * lit);
+      if (proj && !R.coverage) R.projectedReflections(mirrored, vp, cam.eye, WALL, 0.3 - 0.18 * lit);
+      else if (proj) { /* (coverage: the glass left out) */ }
+      else R.reflections(mirrored, vp, cam.eye, WALL, 0.26 - 0.18 * lit);
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });
@@ -389,7 +420,8 @@ function draw() {
     const eye: V3 = [orbit.at[0] + orbit.dist * Math.cos(orbit.pitch) * Math.cos(orbit.yaw), orbit.at[1] + orbit.dist * Math.sin(orbit.pitch), orbit.at[2] + orbit.dist * Math.cos(orbit.pitch) * Math.sin(orbit.yaw)];
     const vp = mul(perspective(0.8, r.w / r.h, 0.05, 300), lookAt(eye, orbit.at, [0, 1, 0]));
     R.frame(r, [0.07, 0.075, 0.08]);
-    R.boxes(boxes.filter((b) => b.tag !== 'ceil' && b.tag !== 'glass' && !(b.tag === 'ext' && (b.c[1] > 2.5 || b.e > 0))), vp, eye, 0.01, [0.07, 0.075, 0.08]);
+    const seen = boxes.filter((b) => b.tag !== 'ceil' && b.tag !== 'glass' && !(b.tag === 'ext' && (b.c[1] > 2.5 || b.e > 0)));
+    if (proj) R.projected(seen, vp, eye, 0.01, [0.07, 0.075, 0.08]); else R.boxes(seen, vp, eye, 0.01, [0.07, 0.075, 0.08]);
     R.lines(camLines(false, active), vp, true);
     for (const k of CAM_KEYS) { label(k, vp, r, CAMS[k].eye, k === active, true); shown.add(k); }
   }

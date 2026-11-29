@@ -44,6 +44,34 @@ void main(){
   col=mix(col, fogC, clamp(f,0.,1.));
   o=vec4(col*gain,1.);
 }`;
+// (an observation projected back: each fragment looks itself up in the photograph's camera; where that camera saw
+// it, facing it and unobstructed, it takes the photograph's colour; where not, dim stripes say so. A mirrored
+// fragment, in the window glass, looks up where it really is.)
+const PROJ_FS = `#version 300 es
+precision highp float;
+in vec3 vN; in vec3 vW; in vec4 vC;
+uniform mat4 src; uniform vec3 srcEye; uniform sampler2D img; uniform sampler2D dep;
+uniform float mz; uniform float gain; uniform vec3 eye; uniform float fogD; uniform vec3 fogC; uniform int cov; out vec4 o;
+void main(){
+  vec3 N=normalize(vN), P=vW;
+  if(mz!=0.){ P.z=2.*mz-P.z; N.z=-N.z; }
+  vec4 c=src*vec4(P+N*0.006,1.);
+  vec3 ndc=c.xyz/c.w; vec2 uv=ndc.xy*.5+.5; float d=ndc.z*.5+.5;
+  bool inF=c.w>0.&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.;
+  bool facing=dot(N,srcEye-P)>0.;
+  bool seen=inF&&facing&&d<=texture(dep,uv).r+0.0004;
+  if(cov==1){ o=vec4(vec3(seen?1.:.12)*gain,1.); return; }
+  vec3 col;
+  if(seen) col=texture(img,vec2(uv.x,1.-uv.y)).rgb;
+  else {
+    vec3 L=normalize(vec3(.35,1.,.25)); float sh=.36+.40*max(dot(N,L),0.)+.18*(N.y*.5+.5);
+    float st=step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)/16.));
+    col=vC.rgb*sh*mix(.22,.34,st)+vec3(.0,.012,.03);
+  }
+  float f=1.-exp(-length(vW-eye)*fogD);
+  col=mix(col,fogC,clamp(f,0.,1.));
+  o=vec4(col*gain,1.);
+}`;
 const LINE_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 c; uniform mat4 vp; out vec3 vc;
 void main(){ vc=c; gl_Position=vp*vec4(p,1.); }`;
@@ -100,6 +128,9 @@ export class Renderer {
   private data = new Float32Array(11 * 4096);
   private u: Record<string, WebGLUniformLocation | null>;
   private lu: WebGLUniformLocation | null;
+  private proj: WebGLProgram;
+  private pu: Record<string, WebGLUniformLocation | null>;
+  private obs: { img: WebGLTexture; dep: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3 } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: false });
@@ -109,6 +140,8 @@ export class Renderer {
     this.line = compile(gl, LINE_VS, LINE_FS);
     this.u = Object.fromEntries(['vp', 'eye', 'fogD', 'fogC', 'gain', 'mode', 'view', 'dr'].map((k) => [k, gl.getUniformLocation(this.box, k)]));
     this.lu = gl.getUniformLocation(this.line, 'vp');
+    this.proj = compile(gl, BOX_VS, PROJ_FS);
+    this.pu = Object.fromEntries(['vp', 'src', 'srcEye', 'img', 'dep', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov'].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
 
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
@@ -130,6 +163,90 @@ export class Renderer {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
     gl.bindVertexArray(null);
+  }
+
+  /**
+   * An observation to project: the photograph, and the camera it was taken through (`vp`, its view-projection;
+   * `eye`). Its depth, what that camera could see, is rendered by `observe`.
+   */
+  setObservation(image: TexImageSource, vp: M4, eye: V3) {
+    const gl = this.gl;
+    const img = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, img);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const w = 2048, h = Math.round(2048 / ((image as HTMLImageElement).width / (image as HTMLImageElement).height || 16 / 9));
+    const dep = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, dep);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT32F, w, h, 0, gl.DEPTH_COMPONENT, gl.FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dep, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.obs = { img, dep, fb, w, h, vp, eye };
+  }
+
+  /** what the observation's camera could see: the scene's depth from it (call before drawing the frame) */
+  observe(list: Box[]) {
+    const o = this.obs; if (!o) return;
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, o.w, o.h);
+    gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
+    this.use(o.vp, o.eye, 0, [0, 0, 0], 1);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.upload(list, null));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.enable(gl.CULL_FACE);
+  }
+
+  get observing() { return !!this.obs; }
+  /** draw coverage instead: white where the observation saw a surface, dark where it didn't */
+  coverage = false;
+
+  private useProj(vp: M4, eye: V3, fog: number, fogC: V3, gain: number, mz: number) {
+    const gl = this.gl, o = this.obs!;
+    gl.useProgram(this.proj);
+    gl.uniformMatrix4fv(this.pu.vp, false, vp); gl.uniformMatrix4fv(this.pu.src, false, o.vp);
+    gl.uniform3fv(this.pu.srcEye, o.eye); gl.uniform3fv(this.pu.eye, eye);
+    gl.uniform1f(this.pu.fogD, this.coverage ? 0 : fog); gl.uniform3fv(this.pu.fogC, fogC); gl.uniform1f(this.pu.gain, gain); gl.uniform1f(this.pu.mz, mz);
+    gl.uniform1i(this.pu.cov, this.coverage ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.img); gl.uniform1i(this.pu.img, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.dep); gl.uniform1i(this.pu.dep, 1);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindVertexArray(this.vao);
+  }
+
+  /** opaque boxes, wearing the observation where its camera saw them */
+  projected(list: Box[], vp: M4, eye: V3, fog = 0, fogC: V3 = [0, 0, 0]) {
+    const gl = this.gl;
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
+    this.useProj(vp, eye, fog, fogC, 1, 0);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.upload(list, null));
+  }
+
+  /** the projected carriage, mirrored in each wall's glass, added faintly through the panes (as `reflections`) */
+  projectedReflections(list: Box[], vp: M4, eye: V3, wall: number, strength: number) {
+    const gl = this.gl;
+    gl.enable(gl.STENCIL_TEST); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.stencilMask(0);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.CULL_FACE);
+    for (const side of [1, -1]) {
+      gl.stencilFunc(gl.EQUAL, side === 1 ? 1 : 2, 0xff);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      this.useProj(vp, eye, 0.05, [0, 0, 0], strength, side * wall);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.upload(list, side * wall));
+    }
+    gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.stencilMask(0xff);
   }
 
   /** set the drawing rectangle (CSS-free device pixels, origin bottom left) and clear it */
