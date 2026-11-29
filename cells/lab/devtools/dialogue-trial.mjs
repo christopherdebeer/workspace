@@ -59,7 +59,7 @@ const plan = K.shots.map((s) => {
       : { start_image: s.keys.start.file, ...(moves ? { end_image: s.keys.end.file } : {}) },
     lines: said,
     prompt: [`Locked camera on a ${sh.mm}mm lens${/push/i.test(sh.camera) ? ', slow push in' : ''}; night train carriage, real interior, nothing in the set changes.`,
-      sh.see, said.length ? `Dialogue: ${said.join(' ')}` : '', 'Restrained, realistic performance; no cuts.'].filter(Boolean).join(' '),
+      sh.see, said.length ? `Dialogue: ${said.join(' ')}` : '', s.n === 26 ? '' : 'The carriage rides gently: a faint sway and vibration in the frame, the men swaying slightly with it.', 'Restrained, realistic performance; no cuts.'].filter(Boolean).join(' '),
   };
 });
 writeFileSync(join(keys, 'trial.json'), `${JSON.stringify({ made: new Date().toISOString(), shots: plan }, null, 1)}\n`);

@@ -4,7 +4,7 @@
  * lens comes from the Bible's rule (wides on 35mm, mediums on 50mm, close-ups on 85mm).
  */
 import { SHOT_LIST, type ShotRow } from './sheet';
-import { BAY_CAMS, REVISED, SHOT_EDITS } from './revisions';
+import { BAY_CAMS, CUE_AT, REVISED, SHOT_EDITS } from './revisions';
 
 export type Cam = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'BOOK' | 'NOTE' | 'BLACK';
 export type Setup = 'Wide' | 'Two-shot' | 'William single' | 'Stranger single' | 'Reflection' | 'Insert' | 'Platform' | 'Post';
@@ -97,7 +97,17 @@ for (let i = 0; i < SHOTS.length; i++) {
   for (const l of lines.filter((x) => x.sound)) CUES.push({ from: t0, to: t0 + Math.min(s.secs, 2.6), who: '', text: l.text, sound: true });
   const speech = lines.filter((x) => !x.sound);
   const total = speech.reduce((a, l) => a + l.w, 0);
-  if (total > 0) {
+  const anchors = REVISED ? CUE_AT[s.n] : undefined;
+  if (anchors) {
+    // (placed on the blocking: each sentence at its own start, held until the next or as long as it takes to say)
+    const said = speech.filter((l) => !l.beat).flatMap((l) => l.text.split(/(?<=[.?!]) +/).map((text) => ({ who: l.who, text })));
+    if (said.length !== anchors.length) throw new Error(`shot ${s.n}: ${said.length} sentences, ${anchors.length} cue starts`);
+    said.forEach((l, k) => {
+      const from = t0 + anchors[k] * s.secs, end = k + 1 < said.length ? t0 + anchors[k + 1] * s.secs : t0 + s.secs - 0.15;
+      const words = l.text.split(/ +/).length;
+      CUES.push({ from, to: Math.min(end - 0.06, from + 0.6 + 0.42 * words), who: l.who, text: l.text, sound: false });
+    });
+  } else if (total > 0) {
     const lead = 0.25, span = s.secs - lead - 0.15;
     let at = t0 + lead;
     for (const l of speech) {

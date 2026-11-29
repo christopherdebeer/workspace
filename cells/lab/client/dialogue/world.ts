@@ -280,8 +280,8 @@ export const BEATS = {
   sits: 6,
   /** they talk, heads turned to each other: from the first exchange to the accountant line */
   talkFrom: 9, talkTo: 20,
-  /** the Stranger's eyes on William, before he speaks */
-  watchFrom: 10,
+  /** the Stranger's eyes on William: from his first question once he's seated (revised; as written, from 10) */
+  watchFrom: REVISED ? 7 : 10,
   /** the announcement, and the train slowing into Waverley */
   arrive: 21,
   /** William packs his book, stands and gets past the Stranger */
@@ -400,7 +400,7 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
   else if (n === B.doors) W = path(W23, local(t, B.doors));
   else W = null;
   if (W && n >= B.talkFrom && n <= B.talkTo) W.head = 0.42;
-  if (W && n === B.sits && local(t, B.sits) > 0.8) W.head = 0.3;
+  if (W && n === B.sits && local(t, B.sits) > 0.76) W.head = 0.3;
 
   const figures: State['figures'] = [];
   const sFig = figure(S, C.str, C.strHead, o), sHead = sFig.head;

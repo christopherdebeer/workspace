@@ -8,14 +8,14 @@
  * Beside it, the whole production sheet (panel.ts): this shot's row, the shot list, the generation
  * plan, the Bible, the references and the script.
  *
- * `?pass=projected|coverage` (or Pass, g) the generated photographs on the carriage; `?t=` seconds or `?shot=` a shot to start at; `?view=shot|plan|orbit`; `?cc=0` no captions;
+ * `?pass=projected|coverage` (or Pass, g) the generated photographs on the carriage; `?t=` seconds or `?shot=` a shot to start at; `?view=shot|plan|orbit`; `?cc=0` no captions; `?ride=0` a camera rigidly still in the carriage;
  * `?sheet=shot|list|gen|bible|refs|script|rev` opens the sheet; `?rev=0` the sheet as written; `?paused`; `?preview` the lab's card
  * (no controls, looping). `window.__dialogue` is for a harness.
  */
 import { Renderer, type Box, type Pass, type Rect } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { TABS, mountPanel, type Tab } from './panel';
-import { CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, state } from './world';
+import { CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state } from './world';
 import { REVISED, revisionsFor } from './revisions';
 import { OBSERVATIONS } from './projections';
 import { MESHES } from './meshes';
@@ -292,9 +292,27 @@ function planView(r: Rect, boxes: Box[], active: string, shown: Set<string>, all
 }
 
 /** the camera the picture is taken through now: the shot's, or the one `?cam=` names */
+/**
+ * The ride: a camera rigged in a moving carriage isn't perfectly still against it. A few millimetres of sway and
+ * bounce and a few hundredths of a degree of pan and tilt, at the frequencies a carriage rides at (lateral sway under
+ * a hertz, vertical bounce near two), growing with the train's speed; under braking the rig nods forward. Off in
+ * the plates (conditioning images are still) and with `?ride=0`. A video model is told it in words instead.
+ */
+const RIDE = !plate && q.get('ride') !== '0';
+function ride(cam: { eye: V3; target: V3; mm: number }, t: number) {
+  if (!RIDE) return cam;
+  const a = clamp(speedAt(t) / 18, 0, 1), brake = Math.max(0, -(speedAt(t + 0.1) - speedAt(t - 0.1)) / 0.2);
+  const w = (f: number, p = 0) => Math.sin(2 * Math.PI * f * t + p);
+  const f = norm(sub(cam.target, cam.eye)), right = norm(cross(f, [0, 1, 0])), up = cross(right, f), dist = Math.hypot(...sub(cam.target, cam.eye));
+  const dx = a * (0.0018 * w(0.83) + 0.0008 * w(1.37, 1)), dy = a * (0.0012 * w(2.1, 0.4) + 0.0005 * w(3.3, 2));
+  const deg = Math.PI / 180, pan = a * 0.025 * deg * w(0.93, 1.7), tilt = a * 0.02 * deg * w(1.9) - 0.06 * deg * brake;
+  const off = (v: V3, k: number): V3 => [v[0] + (right[0] * dx + up[0] * dy) * k, v[1] + (right[1] * dx + up[1] * dy) * k, v[2] + (right[2] * dx + up[2] * dy) * k];
+  const eye = off(cam.eye, 1), tg = off(cam.target, 1);
+  return { ...cam, eye, target: [tg[0] + (right[0] * pan + up[0] * tilt) * dist, tg[1] + (right[1] * pan + up[1] * tilt) * dist, tg[2] + (right[2] * pan + up[2] * tilt) * dist] as V3 };
+}
 function frameCam(i: number, u: number) {
   if (obs && !q.has('cam') && !freeCam) return obsCam();
-  if (!camOverride) return shotCam(i, u);
+  if (!camOverride) { const c = shotCam(i, u); return c ? ride(c, STARTS[i] + u * SHOTS[i].secs) : c; }
   if (freeCam) return freeCam;
   const c = CAMS[camOverride];
   return { eye: c.eye, target: c.target, mm: Number(q.get('mm')) || lensOf(camOverride, SHOTS.length - 1) };

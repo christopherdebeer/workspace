@@ -64,7 +64,26 @@ export const REVISIONS: Revision[] = [
     now: 'Shot 10: 11 s. Shot 18: 12 s. The film runs 2:24 instead of 2:19.',
     why: '28 words in 8 s is 3.5 words a second; easy and unbothered is nearer 2.5. The ledger line needs its pauses.',
   },
+  {
+    id: 'cues', title: 'Shots 6 and 22: the lines where the blocking puts them', shots: [6, 22],
+    was: 'Each shot’s lines spread evenly across it from its first frame: the Stranger says “Oh... excuse me” while still walking up the aisle, 1.5 m short of the bay, and William answers while he is still on his way; in 22 William says “This is where my trip ends. Good evening.” as one line over the whole shot, the last of it after he has passed the Stranger and gone.',
+    now: 'Lines placed on the blocking. 6: “Oh...” as the Stranger stops beside the bay, “excuse me” as he turns to sit, William’s “Hmm?” as he glances up and “It’s fine” as the Stranger lowers himself in. 22: “Um...” still seated, “This is where my trip ends” as he stands, “Good evening” as he edges past the Stranger’s knees.',
+    why: '“Excuse me” asks for the seat: it is said at the seat. A goodbye is said to someone, at arm’s length, not over a shoulder from the aisle.',
+  },
+  {
+    id: 'watch', title: 'Shots 7 and 8: the Stranger looks at the man he talks to', shots: [7, 8],
+    was: 'The Stranger faces straight ahead in 7 and 8, and turns his head to William only from 10, while asking “So what you reading, eh?” and saying “So... I’ve been watching you.”',
+    now: 'His head is turned to William from 7, the first thing he says once seated. William stays on his book until “I’ve been watching you” turns him (9).',
+    why: 'The line is about watching; said facing the seat in front, it isn’t. The C2 card was already made that way: his attention on William at screen left.',
+  },
 ];
+
+/** where a shot's spoken lines start, as fractions of the shot (revised only): each sentence in order, one u each,
+ * in place of the even spread; a sentence ends at the next one's start, or as long as it takes to say */
+export const CUE_AT: Record<number, number[]> = {
+  6: [0.6, 0.67, 0.77, 0.85],
+  22: [0.04, 0.14, 0.42],
+};
 
 /** the cameras on the facing seats, 1.3–1.4 m from the faces */
 export const BAY_CAMS = new Set(['C2', 'C3', 'C4', 'C7']);

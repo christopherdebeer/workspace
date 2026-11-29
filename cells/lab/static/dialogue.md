@@ -416,6 +416,20 @@ at a tab · `?rev=0` the sheet as written · `?paused` · `?preview` the lab's c
 `revised`) is for a harness. The pictures here are made by `node cells/lab/views.mjs dialogue`
 from `client/dialogue/views.mjs`.
 
+## The ride and the cues
+
+The camera rides with the carriage: a rig in a moving train isn't perfectly still against it. It gets a few
+millimetres of sway and bounce and a few hundredths of a degree of pan and tilt, at the frequencies a carriage
+rides at, scaled by the train's speed, and nods forward under braking (`?ride=0` for a camera held still). The
+plates stay still, because conditioning images must not wobble. A video model is told about the ride in words.
+
+The lines are where the blocking puts them (revised; `CUE_AT` in `revisions.ts`). As written, each shot's lines
+were spread evenly from its first frame. That had the Stranger saying "Oh... excuse me" 1.5 m short of the bay,
+still walking, and William's goodbye trailing after he had already gone. The Stranger also faced straight ahead
+in 7 and 8 while saying "I've been watching you"; he now looks at William from his first question.
+`dialogue.test.mjs` checks every line: its speaker is there, within reach of the man he's talking to, and the
+Stranger faces William when he speaks to him seated.
+
 ## The three-day run
 
 A plan for a three-day video-generation trial, written before it starts: where each of the 26 shots stands

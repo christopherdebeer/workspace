@@ -131,6 +131,28 @@ for (const r of now) {
   c.ok('the doors open only with the train stopped', open);
   c.ok('the train is travelling forwards throughout', (() => { for (let t = 0.1; t < TOTAL; t += 0.1) if (travelled(t) < travelled(t - 0.1) - 1e-6) return false; return true; })());
 }
+// the lines on the blocking: said by someone there, within reach of the man they're said to, and (the Stranger,
+// who seeks the conversation) facing him; William may keep his eyes on his book, which is the point of 7
+function cueChecks(M) {
+  const out = [];
+  for (const c of M.CUES.filter((x) => !x.sound && (x.who === 'WILLIAM' || x.who === 'STRANGER'))) {
+    const t = (c.from + c.to) / 2, st = M.state(t), n = M.SHOTS[M.shotAt(t)].n;
+    const me = c.who === 'WILLIAM' ? st.william : st.stranger, them = c.who === 'WILLIAM' ? st.stranger : st.william;
+    const d = me && them ? Math.hypot(me.x - them.x, me.z - them.z) : Infinity;
+    out.push({ n, who: c.who, text: c.text, there: !!me, d, faces: c.who !== 'STRANGER' || me.sit < 0.9 || Math.abs(me.head ?? 0) > 0.1 });
+  }
+  return out;
+}
+{
+  const was = cueChecks(W), now = cueChecks(R);
+  c.ok('as written, the Stranger says “excuse me” from 1.5 m away, still walking', was.some((x) => x.n === 6 && x.who === 'STRANGER' && x.d > 1.2), was.filter((x) => x.n === 6).map((x) => x.d.toFixed(2)));
+  for (const x of now) {
+    c.ok(`shot ${x.n}: ${x.who.toLowerCase()} is there and within reach (1.2 m: the aisle beside his seat) to say “${x.text}”`, x.there && x.d <= 1.2, x.d);
+    if (!x.faces) c.ok(`shot ${x.n}: the Stranger faces William to say “${x.text}”`, false);
+  }
+  c.ok('the Stranger faces William for every line he says to him seated', now.every((x) => x.faces));
+}
+
 // the lines: no more than three words a second
 for (const s of R.SHOTS.filter(speaks)) c.ok(`shot ${s.n}: ${words(s)} words in ${s.secs} s (${(words(s) / s.secs).toFixed(1)}/s)`, words(s) / s.secs <= 3.0, words(s) / s.secs);
 c.done();
