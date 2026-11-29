@@ -37,7 +37,8 @@ const grade = (k, s) => {
   const subjects = k.subjects.filter((x) => x.inFrame ?? true);
   const faceless = subjects.length > 0 && k.cards.length === 0;
   const held = set > 0.05 ? c.seen / set : 1;
-  if (s.setup === 'Insert' || faceless || held < 0.6) return 'still';
+  // (an insert has no plate to hold it; in the glass the cards are faint over blockout reflections, not a picture)
+  if (s.setup === 'Insert' || s.setup === 'Reflection' || faceless || held < 0.6) return 'still';
   return held < 0.85 || subjects.length > k.cards.length ? 'thin' : 'ready';
 };
 const plan = K.shots.map((s) => {
@@ -48,12 +49,12 @@ const plan = K.shots.map((s) => {
   const secs = Math.max(4, Math.ceil(sh.secs));
   const said = lines(sh);
   return {
-    n: s.n, cam: s.cam, mm: s.mm, setup: s.setup, size: s.size, secs: sh.secs, generate: secs,
+    n: s.n, cam: s.cam, mm: sh.mm, setup: s.setup, size: s.size, secs: sh.secs, generate: secs,
     grade: g, cards: [...new Set([...s.keys.start.cards, ...s.keys.end.cards])],
     coverage: { start: cov[s.keys.start.coverage], end: cov[s.keys.end.coverage] },
     medias: { start_image: s.keys.start.file, ...(moves ? { end_image: s.keys.end.file } : {}) },
     lines: said,
-    prompt: [`Locked camera on a ${s.mm}mm lens${/push/i.test(sh.camera) ? ', slow push in' : ''}; night train carriage, real interior, nothing in the set changes.`,
+    prompt: [`Locked camera on a ${sh.mm}mm lens${/push/i.test(sh.camera) ? ', slow push in' : ''}; night train carriage, real interior, nothing in the set changes.`,
       sh.see, said.length ? `Dialogue: ${said.join(' ')}` : '', 'Restrained, realistic performance; no cuts.'].filter(Boolean).join(' '),
   };
 });

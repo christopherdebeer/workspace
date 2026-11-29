@@ -416,6 +416,13 @@ at a tab · `?rev=0` the sheet as written · `?paused` · `?preview` the lab's c
 `revised`) is for a harness. The pictures here are made by `node cells/lab/views.mjs dialogue`
 from `client/dialogue/views.mjs`.
 
+## The three-day run
+
+A plan for a three-day video-generation trial, written before it starts: where each of the 26 shots stands
+(7 ready, 13 thin, 6 needing a still), the stills to make first, and a day-by-day plan (calibrate, the film, fixes):
+[trial.md](dialogue/trial.md). `devtools/dialogue-keys.mjs` renders every shot's start and end frame;
+`devtools/dialogue-trial.mjs` grades them and writes one request per shot.
+
 ## Files
 
 `sheet.ts` the production sheet and the script, verbatim · `revisions.ts` what the blockout
