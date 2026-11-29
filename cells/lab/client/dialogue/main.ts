@@ -12,16 +12,27 @@
  * `?sheet=shot|list|gen|bible|refs|script|rev` opens the sheet; `?rev=0` the sheet as written; `?paused`; `?preview` the lab's card
  * (no controls, looping). `window.__dialogue` is for a harness.
  */
-import { Renderer, type Box, type Rect } from './gl';
+import { Renderer, type Box, type Pass, type Rect } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { TABS, mountPanel, type Tab } from './panel';
-import { CAMS, WALL, carriage, shotCam, state } from './world';
-import { REVISED } from './revisions';
-import { clamp, lookAt, mul, ortho, perspective, project, rotY, sub, vfovFor, type M4, type V3 } from './m';
+import { CAMS, CLASSES, WALL, carriage, classOf, shotCam, state } from './world';
+import { REVISED, revisionsFor } from './revisions';
+import { clamp, dot, lookAt, mul, norm, ortho, perspective, project, rotY, sub, vfovFor, type M4, type V3 } from './m';
 
 const q = new URLSearchParams(location.search);
 const preview = q.has('preview');
 if (preview) document.body.classList.add('preview');
+/** `?plate`: the picture alone, filling the page at one pixel per pixel, nothing over it (for rendering plates) */
+const plate = q.has('plate');
+if (plate) document.body.classList.add('plate');
+/** `?empty`: the set alone, nobody in it; `?cam=C3` (with `?mm=`) a camera of the plan in place of the shot's */
+const empty = q.has('empty');
+const v3q = (k: string) => { const v = (q.get(k) ?? '').split(',').map(Number); return v.length === 3 && v.every(Number.isFinite) ? (v as V3) : null; };
+/** `?eye=x,y,z&target=x,y,z&mm=24` (named by `?cam=`): a camera of one's own, for surveying the set */
+const freeCam = v3q('eye') && v3q('target') ? { eye: v3q('eye')!, target: v3q('target')!, mm: Number(q.get('mm')) || 24 } : null;
+const camOverride = freeCam ? (q.get('cam') ?? 'survey') : q.get('cam') && CAMS[q.get('cam')!] ? q.get('cam')! : null;
+const PASSES: Pass[] = ['beauty', 'depth', 'normal', 'lines', 'ids', 'pose'];
+let pass: Pass = PASSES.find((p) => p === q.get('pass')) ?? 'beauty';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const canvas = $<HTMLCanvasElement>('view');
@@ -30,7 +41,7 @@ const STATIC = carriage();
 
 type View = 'shot' | 'plan' | 'orbit';
 let view: View = (['shot', 'plan', 'orbit'] as View[]).find((v) => v === q.get('view')) ?? 'shot';
-let cc = q.get('cc') !== '0';
+let cc = q.get('cc') !== '0' && !q.has('plate');
 let inset = q.get('plan') !== '0';
 let t = clamp(Number(q.get('t') ?? (q.get('shot') ? STARTS[clamp(Number(q.get('shot')) - 1, 0, SHOTS.length - 1)] : 0)) || 0, 0, TOTAL - 0.01);
 let playing = !q.has('paused');
@@ -68,6 +79,8 @@ $('play').onclick = toggle;
 $('prev').onclick = () => jump(-1);
 $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
+const nextPass = () => { pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length]; sync(); };
+$('pass').onclick = nextPass;
 $('inset').onclick = () => { inset = !inset; sync(); };
 for (const v of ['shot', 'plan', 'orbit'] as View[]) $(`v-${v}`).onclick = () => { view = v; sync(); };
 const panel = mountPanel($('sheet'), (x) => seek(x));
@@ -88,6 +101,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'c') { cc = !cc; sync(); }
   else if (e.key === 'v') { view = view === 'shot' ? 'plan' : view === 'plan' ? 'orbit' : 'shot'; sync(); }
   else if (e.key === 'p') { inset = !inset; sync(); }
+  else if (e.key === 'g') nextPass();
   else if (e.key === 's') { panel.toggle(); sync(); }
   else if (e.key === 'Escape' && panel.open) { panel.hide(); sync(); }
 });
@@ -95,6 +109,9 @@ function sync() {
   $('play').textContent = playing ? 'Pause' : 'Play';
   $('play').setAttribute('aria-pressed', String(playing));
   $('cc').classList.toggle('on', cc);
+  $('pass').textContent = pass === 'beauty' ? 'Pass' : pass.charAt(0).toUpperCase() + pass.slice(1);
+  $('pass').classList.toggle('on', pass !== 'beauty');
+  $('pass').hidden = view !== 'shot';
   $('inset').classList.toggle('on', inset);
   $('inset').hidden = view !== 'shot';
   for (const v of ['shot', 'plan', 'orbit']) $(`v-${v}`).classList.toggle('on', v === view);
@@ -126,7 +143,7 @@ canvas.addEventListener('wheel', (e) => { if (view !== 'orbit') return; e.preven
 
 // ─── layout ───
 function resize() {
-  dpr = Math.min(devicePixelRatio || 1, 2) * (preview ? 0.6 : 1);
+  dpr = plate ? 1 : Math.min(devicePixelRatio || 1, 2) * (preview ? 0.6 : 1);
   const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   if (!playing) draw();
@@ -136,6 +153,7 @@ addEventListener('resize', resize);
 /** the picture's rectangle and the plan's, in device pixels from the bottom left */
 function layout(): { frame: Rect | null; plan: Rect | null; full: Rect } {
   const W = canvas.width, H = canvas.height;
+  if (plate) { const all: Rect = { x: 0, y: 0, w: W, h: H }; return { frame: all, plan: null, full: all }; }
   const top = preview ? 0 : $('top').offsetHeight * dpr, bot = preview ? 0 : $('foot').offsetHeight * dpr;
   const side = panel.open && !narrow() ? $('sheet').offsetWidth * dpr : 0;
   const full: Rect = { x: 0, y: bot, w: Math.max(1, W - side), h: Math.max(1, H - top - bot) };
@@ -221,19 +239,138 @@ function planView(r: Rect, boxes: Box[], active: string, shown: Set<string>, all
   for (const k of CAM_KEYS) if (all || k === active) { label(k, vp, r, [CAMS[k].eye[0], 2.6, CAMS[k].eye[2]], k === active, true); shown.add(k); }
 }
 
+/** the camera the picture is taken through now: the shot's, or the one `?cam=` names */
+function frameCam(i: number, u: number) {
+  if (!camOverride) return shotCam(i, u);
+  if (freeCam) return freeCam;
+  const c = CAMS[camOverride];
+  return { eye: c.eye, target: c.target, mm: Number(q.get('mm')) || lensOf(camOverride, SHOTS.length - 1) };
+}
+
+/** the ID colour of each box, for the ids pass (boxes with no class, the marks, are left out) */
+const idCol = (b: Box): Box | null => { const k = classOf(b); return k ? { ...b, col: CLASSES[k].rgb.map((x) => x / 255) as V3, e: 1 } : null; };
+/** whether the lit platform is out there to be seen: then the passes look through the glass, else it's a surface */
+const seeThrough = (platform: number, n: number) => Math.abs(platform) < 90 && n >= 21;
+
+/** the conditioning passes, drawn into the picture's rectangle */
+function drawPass(r: Rect, boxes: Box[], vp: M4, view: M4, eye: V3, st: ReturnType<typeof state>, n: number, dr: [number, number]) {
+  // (in a shot in the window glass, at night, the passes show what the glass shows: the carriage mirrored in it)
+  const glass = SHOTS.find((s) => s.n === n)!.setup === 'Reflection' && !camOverride && !seeThrough(st.platform, n);
+  const solid = boxes.filter((b) => b.tag !== 'mark' && !(b.tag === 'glass' && (glass || seeThrough(st.platform, n))));
+  const ids = (list: Box[]) => list.map(idCol).filter((b): b is Box => !!b);
+  const kind = pass as 'depth' | 'normal' | 'ids' | 'lines';
+  if (kind === 'lines') R.frame(r, [1, 1, 1]);
+  R.pass(kind, kind === 'ids' ? ids(solid) : solid, vp, view, eye, dr);
+  if (glass) {
+    const seen = boxes.filter((b) => b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig');
+    R.mirrorPass(kind, kind === 'ids' ? ids(seen) : seen, boxes.filter((b) => b.tag === 'glass'), vp, view, eye, WALL, dr);
+  }
+}
+
+// ─── who is in view, and which of their joints the camera can see ───
+const SOLID = STATIC.filter((b) => b.tag === 'int' || b.tag === 'ceil');
+const PANES = STATIC.filter((b) => b.tag === 'glass');
+/** does the segment a→b pass through a box (the carriage's boxes are all square to it)? */
+function hits(a: V3, b: V3, box: Box): boolean {
+  let t0 = 0, t1 = 1;
+  for (let k = 0; k < 3; k++) {
+    const lo = box.c[k] - box.s[k] / 2, hi = box.c[k] + box.s[k] / 2, d = b[k] - a[k];
+    if (Math.abs(d) < 1e-9) { if (a[k] < lo || a[k] > hi) return false; continue; }
+    let u = (lo - a[k]) / d, v = (hi - a[k]) / d;
+    if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v);
+    if (t0 > t1) return false;
+  }
+  return t1 > 0.02 && t0 < 0.97;
+}
+const clear = (a: V3, b: V3) => !SOLID.some((x) => hits(a, b, x));
+/** OpenPose's sides swap in a mirror: the reflection's right arm is where a left arm would be */
+const MIRROR_ORDER = [0, 1, 5, 6, 7, 2, 3, 4, 11, 12, 13, 8, 9, 10, 15, 14, 17, 16];
+interface InView { who: string; head: V3; joints: V3[]; seen: boolean[]; glass: boolean }
+/**
+ * Everyone the camera could show: each figure, with which joints it can see past the carriage; and for a shot
+ * in the window glass at night, each figure as reflected in the glass on the side the camera faces (seen where
+ * the line of sight lands on a pane and nothing is in the way either side of it).
+ */
+function inView(st: ReturnType<typeof state>, eye: V3, target: V3, shot: (typeof SHOTS)[number]): InView[] {
+  const out: InView[] = st.figures.map((f) => ({ who: f.who, head: f.head, joints: f.joints, seen: f.joints.map((j) => clear(eye, j)), glass: false }));
+  if (shot.setup === 'Reflection' && !camOverride && !seeThrough(st.platform, shot.n)) {
+    const side = Math.sign(target[2] - eye[2]) || 1, wz = side * WALL;
+    for (const f of st.figures) {
+      const m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
+      const joints = MIRROR_ORDER.map((k) => m(f.joints[k]));
+      const real = MIRROR_ORDER.map((k) => f.joints[k]);
+      const seen = joints.map((j, k) => {
+        const s = (wz - eye[2]) / (j[2] - eye[2]);
+        if (!(s > 0 && s < 1)) return false;
+        const q: V3 = [eye[0] + (j[0] - eye[0]) * s, eye[1] + (j[1] - eye[1]) * s, wz - side * 0.05];
+        const onPane = PANES.some((b) => Math.abs(q[0] - b.c[0]) <= b.s[0] / 2 && Math.abs(q[1] - b.c[1]) <= b.s[1] / 2 && Math.sign(b.c[2]) === side);
+        return onPane && clear(eye, q) && clear(q, real[k]);
+      });
+      out.push({ who: `${f.who} (in the glass)`, head: m(f.head), joints, seen, glass: true });
+    }
+  }
+  return out;
+}
+/** the depth pass's range for a picture: from a little short of the nearest person in it, out to the far end
+ * (out to the station when it's there to see) */
+function depthRange(people: InView[], eye: V3, target: V3, platform: number, n: number): [number, number] {
+  const fwd = norm(sub(target, eye));
+  const ds = people.filter((p) => p.seen.some(Boolean)).map((p) => dot(sub(p.head, eye), fwd)).filter((d) => d > 0.2);
+  const near = clamp(0.6 * (ds.length ? Math.min(...ds) : 1.5), 0.3, 3);
+  return [Math.round(near * 100) / 100, seeThrough(platform, n) ? 40 : 12];
+}
+
+// ─── the pose pass: OpenPose's COCO-18 skeleton, its limb colours, over black ───
+const LIMBS = [[1, 2], [1, 5], [2, 3], [3, 4], [5, 6], [6, 7], [1, 8], [8, 9], [9, 10], [1, 11], [11, 12], [12, 13], [1, 0], [0, 14], [14, 16], [0, 15], [15, 17]];
+const POSE_COL = [[255, 0, 0], [255, 85, 0], [255, 170, 0], [255, 255, 0], [170, 255, 0], [85, 255, 0], [0, 255, 0], [0, 255, 85], [0, 255, 170], [0, 255, 255], [0, 170, 255], [0, 85, 255], [0, 0, 255], [85, 0, 255], [170, 0, 255], [255, 0, 255], [255, 0, 170], [255, 0, 85]];
+const poseCanvas = document.createElement('canvas');
+poseCanvas.id = 'pose';
+Object.assign(poseCanvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'none' });
+$('frame').prepend(poseCanvas);
+
+/** a figure's joints in the picture, in its pixels from the top left (null: behind the camera) */
+function keypoints(joints: V3[], vp: M4, r: Rect): ([number, number] | null)[] {
+  return joints.map((j) => { const s = project(vp, j); return s ? [(s[0] * 0.5 + 0.5) * r.w, (0.5 - s[1] * 0.5) * r.h] : null; });
+}
+function drawPose(r: Rect, vp: M4, people: InView[]) {
+  poseCanvas.width = r.w; poseCanvas.height = r.h;
+  const g = poseCanvas.getContext('2d')!;
+  g.fillStyle = '#000'; g.fillRect(0, 0, r.w, r.h);
+  const sc = r.h / 536, lw = Math.max(2, 4 * sc), dot = Math.max(2, 4 * sc);
+  for (const f of people) {
+    // (a joint the carriage hides is left out, as OpenPose leaves out what it can't see)
+    const k = keypoints(f.joints, vp, r).map((p, ki) => (f.seen[ki] ? p : null));
+    LIMBS.forEach(([a, b], li) => {
+      const A = k[a], B = k[b];
+      if (!A || !B) return;
+      g.strokeStyle = `rgb(${POSE_COL[li].join(',')})`; g.globalAlpha = 0.6; g.lineWidth = lw * 1.6;
+      g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke();
+    });
+    g.globalAlpha = 1;
+    k.forEach((p, ki) => { if (!p) return; g.fillStyle = `rgb(${POSE_COL[ki].join(',')})`; g.beginPath(); g.arc(p[0], p[1], dot, 0, Math.PI * 2); g.fill(); });
+  }
+}
+
 function draw() {
   const L = layout();
   const i = shotAt(t), shot = SHOTS[i], u = (t - STARTS[i]) / shot.secs;
-  const st = state(t);
+  const st = state(t, { empty });
   const boxes = STATIC.concat(st.boxes);
   const active = shot.cam;
   const shown = new Set<string>();
   R.frame({ x: 0, y: 0, w: canvas.width, h: canvas.height }, BG);
 
   if (L.frame) {
-    const r = L.frame, cam = shotCam(i, u);
+    const r = L.frame, cam = frameCam(i, u);
     R.frame(r, [0, 0, 0]);
-    if (cam) {
+    poseCanvas.style.display = cam && pass === 'pose' ? '' : 'none';
+    if (cam && pass !== 'beauty') {
+      const viewM = lookAt(cam.eye, cam.target, [0, 1, 0]), vp = mul(perspective(vfovFor(cam.mm), r.w / r.h, 0.03, 300), viewM);
+      const people = inView(st, cam.eye, cam.target, shot);
+      if (pass === 'pose') drawPose(r, vp, people);
+      else drawPass(r, boxes, vp, viewM, cam.eye, st, shot.n, depthRange(people, cam.eye, cam.target, st.platform, shot.n));
+    } else if (cam) {
       const vp = mul(perspective(vfovFor(cam.mm), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
       R.boxes(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'), vp, cam.eye, 0.018, [0, 0, 0]);
       R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
@@ -307,7 +444,77 @@ function tick(now: number) {
   /** go to a point `u` (0–1) of the way through shot `n`, by its number in the sheet */
   at: (n: number, u = 0) => { const i = SHOTS.findIndex((s) => s.n === n); if (i >= 0) seek(STARTS[i] + clamp(u, 0, 0.999) * SHOTS[i].secs); },
   revised: REVISED,
+  shots: SHOTS.map((s, k) => ({ n: s.n, cam: s.cam, setup: s.setup, start: STARTS[k], secs: s.secs })),
+  get pass() { return pass; },
+  setPass: (p: Pass) => { pass = p; sync(); },
+  plate: () => plateInfo(),
+  /** how to read a plate: what every pass's pixels mean, and the coordinates the manifest uses */
+  conventions: {
+    world: 'metres; +x the direction of travel (the front of the carriage, the doors), +y up, +z William’s window and the platform side. The carriage floor is y = 0.',
+    camera: 'a full-frame sensor cropped to 2.39:1 (36 × 15.06 mm), focal length `mm`; `view` world→camera (camera looks down its −z, +y up) and `projection` OpenGL clip space, both 4×4 column-major; `intrinsics` in this plate’s pixels, origin top left.',
+    passes: {
+      beauty: 'the blockout as drawn: flat-lit grey boxes, the carriage reflected in the night glass. For layout, not for look.',
+      glass: 'in the shots in the window glass (1, 13), at night, every pass shows what the glass shows: inside the panes, the carriage as reflected, at its apparent depth (behind the glass) and with its own classes; around them, the window frame as it is.',
+      depth: 'grey g = (1/d − 1/far) / (1/near − 1/far), d metres along the camera’s axis, [near, far] the plate’s `depthRange` (near: a little short of the nearest person in it): near white, far black; nearer than near is white, nothing at all black. 8-bit.',
+      normal: 'surface normal in camera space, rgb = n × 0.5 + 0.5: red +x right, green +y up, blue +z toward the camera. Nothing: black.',
+      lines: 'every box’s edges, black on white, hidden lines removed (1 px).',
+      ids: 'one flat colour per class (see `classes`); black where there is nothing. Not antialiased by intent: match colours exactly.',
+      pose: 'OpenPose COCO-18 skeletons over black, its standard limb colours, for everyone in view. A joint the carriage hides is left out (a man behind a seat back is a head and shoulders). In the shots in the window glass, the reflections are skeletons too, their sides swapped as a mirror swaps them.',
+    },
+    windows: 'at night the glass is drawn as a surface in every pass (the class `window`); when the lit platform is outside (from shot 21), the passes look through it. `windows` on each plate says which.',
+    classes: Object.fromEntries([['nothing', { rgb: [0, 0, 0], what: 'nothing there: outside at night, beyond the carriage' }], ...Object.entries(CLASSES)]),
+    keypoints: 'per subject, 18 points in OpenPose COCO-18 order (nose, neck, right shoulder, right elbow, right wrist, left shoulder, left elbow, left wrist, right hip, right knee, right ankle, left hip, left knee, left ankle, right eye, left eye, right ear, left ear): `keypointsPx` in the plate’s pixels (null: behind the camera; may fall outside the frame), `seen` whether the carriage leaves each one visible, `joints` the same in the world (for a reflection, where it appears to be, behind the glass).',
+    framing: 'from the frame’s height at the subject’s head: ECU < 0.3 m, CU < 0.48, MCU < 0.75, medium < 1.3, wide beyond.',
+  },
 };
+
+const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+const r4s = (v: ArrayLike<number>) => Array.from(v, r4);
+const SIZES: [string, number][] = [['ECU', 0.3], ['CU', 0.48], ['MCU', 0.75], ['Medium', 1.3], ['Wide', Infinity]];
+/**
+ * What a plate of the picture as it is now needs to say: the camera (where, the lens, its matrices, and its
+ * intrinsics in this picture's pixels), the shot as played, and everyone in view: where their heads and joints are
+ * in the world and in the picture, and the framing they get. Matrices are column-major, as WebGL takes them;
+ * `view` is world to camera (the camera looks down its -z, +y up), `projection` OpenGL clip space.
+ */
+function plateInfo() {
+  const L = layout(), r = L.frame;
+  const i = shotAt(t), shot = SHOTS[i], u = (t - STARTS[i]) / shot.secs, cam = frameCam(i, u);
+  if (!r || !cam) return null;
+  const vfov = vfovFor(cam.mm), viewM = lookAt(cam.eye, cam.target, [0, 1, 0]), proj = perspective(vfov, r.w / r.h, 0.03, 300), vp = mul(proj, viewM);
+  const fy = r.h / 2 / Math.tan(vfov / 2);
+  const st = state(t, { empty }), fwd = norm(sub(cam.target, cam.eye));
+  const people = inView(st, cam.eye, cam.target, shot);
+  const subjects = people.map((f) => {
+    const depth = dot(sub(f.head, cam.eye), fwd);
+    if (depth <= 0.05 || !f.seen.some(Boolean)) return null;
+    const kp = keypoints(f.joints, vp, r), h = project(vp, f.head);
+    const headPx = h ? [(h[0] * 0.5 + 0.5) * r.w, (0.5 - h[1] * 0.5) * r.h] : null;
+    const inFrame = !!headPx && headPx[0] >= 0 && headPx[0] <= r.w && headPx[1] >= 0 && headPx[1] <= r.h;
+    const frameH = 2 * depth * Math.tan(vfov / 2);
+    return {
+      who: f.who, inFrame, distanceM: r4(depth), frameHeightM: r4(frameH), framing: SIZES.find(([, m]) => frameH < m)![0],
+      head: r4s(f.head), headPx: headPx && r4s(headPx),
+      keypointsPx: kp.map((p) => (p ? r4s(p) : null)), seen: f.seen, joints: f.joints.map(r4s),
+    };
+  }).filter((x) => !!x && x.keypointsPx.some((p, k) => p && x.seen[k] && p[0] >= 0 && p[0] <= r.w && p[1] >= 0 && p[1] <= r.h));
+  return {
+    shot: shot.n, u: r4(u), t: r4(t), empty,
+    camera: {
+      name: camOverride ?? shot.cam, eye: r4s(cam.eye), target: r4s(cam.target), up: [0, 1, 0], mm: cam.mm,
+      sensorMm: [36, r4(36 / 2.39)], aspect: 2.39, vfovDeg: r4((vfov * 180) / Math.PI), hfovDeg: r4((2 * Math.atan(Math.tan(vfov / 2) * (r.w / r.h)) * 180) / Math.PI),
+      near: 0.03, far: 300, view: r4s(viewM), projection: r4s(proj),
+      intrinsics: { width: r.w, height: r.h, fx: r4(fy), fy: r4(fy), cx: r.w / 2, cy: r.h / 2 },
+    },
+    sheet: camOverride ? null : {
+      setup: shot.setup, camera: shot.camera, size: shot.size, see: shot.see, says: shot.says, notes: shot.note, secs: shot.secs,
+      revisions: revisionsFor(shot.n).map((x) => x.id),
+    },
+    windows: seeThrough(st.platform, shot.n) ? 'see-through (the lit platform is outside)' : 'surface (night outside)',
+    depthRange: depthRange(people, cam.eye, cam.target, st.platform, shot.n),
+    subjects,
+  };
+}
 
 const asked = q.get('sheet') as Tab | null;
 if (asked && !preview) panel.show(TABS.some(([k]) => k === asked) ? asked : 'shot');

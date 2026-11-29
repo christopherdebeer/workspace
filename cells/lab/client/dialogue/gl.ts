@@ -2,12 +2,21 @@
  * A small WebGL2 renderer for blocked-out geometry: instanced boxes (centre, size, yaw, colour,
  * how much each glows), lines for cameras and overlays, and a stencil for the windows so the
  * carriage can be seen reflected in them, faintly, as night glass does.
+ *
+ * The same boxes also draw as conditioning passes (`Pass`): depth (inverse, between two fixed
+ * distances), normals (camera space), flat colours (the object IDs; their colours are the caller's),
+ * and line art (white faces, black edges).
  */
 import type { M4, V3 } from './m';
 
 export type Tag = 'int' | 'ceil' | 'glass' | 'ext' | 'fig' | 'mark';
 export interface Box { c: V3; s: V3; yaw: number; col: V3; e: number; tag: Tag; side?: number }
 export interface Rect { x: number; y: number; w: number; h: number }
+/** how the boxes are drawn: lit (the blockout), or as a conditioning pass */
+export type Pass = 'beauty' | 'depth' | 'normal' | 'ids' | 'lines' | 'pose';
+/** the depth pass's encoding: grey = (1/d - 1/far) / (1/near - 1/far), d metres along the camera's axis; the range
+ * is chosen per picture (`depthRange` in main.ts) and this is its default */
+export const DEPTH_RANGE: [number, number] = [0.6, 12];
 
 const BOX_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n;
@@ -21,9 +30,14 @@ void main(){
 }`;
 const BOX_FS = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vW; in vec4 vC; uniform vec3 eye; uniform float fogD; uniform vec3 fogC; uniform float gain; out vec4 o;
+in vec3 vN; in vec3 vW; in vec4 vC; uniform vec3 eye; uniform float fogD; uniform vec3 fogC; uniform float gain;
+uniform int mode; uniform mat4 view; uniform vec2 dr; out vec4 o;
 void main(){
-  vec3 N=normalize(vN); vec3 L=normalize(vec3(.35,1.,.25));
+  vec3 N=normalize(vN);
+  if(mode==1){ float d=-(view*vec4(vW,1.)).z; float g=(1./max(d,1e-3)-1./dr.y)/(1./dr.x-1./dr.y); o=vec4(vec3(clamp(g,0.,1.)),1.); return; }
+  if(mode==2){ vec3 n=normalize((view*vec4(N,0.)).xyz); o=vec4(n*.5+.5,1.); return; }
+  if(mode==3){ o=vec4(vC.rgb,1.); return; }
+  vec3 L=normalize(vec3(.35,1.,.25));
   float sh=.36+.40*max(dot(N,L),0.)+.18*(N.y*.5+.5)+.05*abs(N.x);
   vec3 col=mix(vC.rgb*sh, vC.rgb, vC.a);
   float f=1.-exp(-length(vW-eye)*fogD);
@@ -63,6 +77,21 @@ function cube(): Float32Array {
   return new Float32Array(f);
 }
 
+/** every box's twelve edges, black, as line pairs (position, colour) for `lines` */
+export function edges(list: Box[]): number[] {
+  const out: number[] = [];
+  for (const b of list) {
+    const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    const p = (i: number): V3 => {
+      const l: V3 = [(i & 1 ? 0.5 : -0.5) * b.s[0], (i & 2 ? 0.5 : -0.5) * b.s[1], (i & 4 ? 0.5 : -0.5) * b.s[2]];
+      return [b.c[0] + l[0] * c + l[2] * s, b.c[1] + l[1], b.c[2] - l[0] * s + l[2] * c];
+    };
+    const v = [0, 1, 2, 3, 4, 5, 6, 7].map(p);
+    for (const [a, z] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) out.push(...v[a], 0, 0, 0, ...v[z], 0, 0, 0);
+  }
+  return out;
+}
+
 export class Renderer {
   gl: WebGL2RenderingContext;
   private box: WebGLProgram; private line: WebGLProgram;
@@ -78,7 +107,7 @@ export class Renderer {
     this.gl = gl;
     this.box = compile(gl, BOX_VS, BOX_FS);
     this.line = compile(gl, LINE_VS, LINE_FS);
-    this.u = Object.fromEntries(['vp', 'eye', 'fogD', 'fogC', 'gain'].map((k) => [k, gl.getUniformLocation(this.box, k)]));
+    this.u = Object.fromEntries(['vp', 'eye', 'fogD', 'fogC', 'gain', 'mode', 'view', 'dr'].map((k) => [k, gl.getUniformLocation(this.box, k)]));
     this.lu = gl.getUniformLocation(this.line, 'vp');
 
     this.vao = gl.createVertexArray()!;
@@ -128,11 +157,14 @@ export class Renderer {
     return n;
   }
 
-  private use(vp: M4, eye: V3, fog: number, fogC: V3, gain: number) {
+  private use(vp: M4, eye: V3, fog: number, fogC: V3, gain: number, mode = 0, view?: M4, dr: [number, number] = DEPTH_RANGE) {
     const gl = this.gl;
     gl.useProgram(this.box);
     gl.uniformMatrix4fv(this.u.vp, false, vp);
     gl.uniform3fv(this.u.eye, eye); gl.uniform1f(this.u.fogD, fog); gl.uniform3fv(this.u.fogC, fogC); gl.uniform1f(this.u.gain, gain);
+    gl.uniform1i(this.u.mode, mode);
+    gl.uniformMatrix4fv(this.u.view, false, view ?? new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+    gl.uniform2fv(this.u.dr, dr);
     gl.bindVertexArray(this.vao);
   }
 
@@ -144,6 +176,26 @@ export class Renderer {
     gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
     this.use(vp, eye, fog, fogC, 1);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.upload(list, null));
+  }
+
+  /**
+   * The boxes as a conditioning pass, through a camera (`view` its world-to-camera matrix): depth, normals,
+   * flat colours (each box's own: the caller gives the ID colours), or line art (white faces held back a
+   * little, so the black edges drawn over them win the depth test). Glass draws as a surface like any other.
+   */
+  pass(kind: 'depth' | 'normal' | 'ids' | 'lines', list: Box[], vp: M4, view: M4, eye: V3, dr: [number, number] = DEPTH_RANGE) {
+    const gl = this.gl;
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
+    const mode = kind === 'depth' ? 1 : kind === 'normal' ? 2 : 3;
+    const draw = kind === 'lines' ? list.map((b) => ({ ...b, col: [1, 1, 1] as V3 })) : list;
+    if (kind === 'lines') { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); }
+    this.use(vp, eye, 0, [0, 0, 0], 1, mode, view, dr);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.upload(draw, null));
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.enable(gl.CULL_FACE);
+    if (kind === 'lines') this.lines(edges(list), vp, true);
   }
 
   /** window panes into the stencil (1 for the +z side, 2 for -z), where they can be seen */
@@ -178,7 +230,31 @@ export class Renderer {
     gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.stencilMask(0xff);
   }
 
-  lines(pts: number[], vp: M4, depth: boolean) {
+  /**
+   * A conditioning pass of what the window glass shows: the carriage mirrored in each wall (`list` as it is; this
+   * mirrors it), drawn only where the panes are seen (`panes`), at its apparent depth. Drawn after the pass of the
+   * carriage itself, with the glass left out of that.
+   */
+  mirrorPass(kind: 'depth' | 'normal' | 'ids' | 'lines', list: Box[], panes: Box[], vp: M4, view: M4, eye: V3, wall: number, dr: [number, number] = DEPTH_RANGE) {
+    const gl = this.gl;
+    this.panes(panes, vp, eye);
+    const mode = kind === 'depth' ? 1 : kind === 'normal' ? 2 : 3;
+    for (const side of [1, -1]) {
+      const w = side * wall;
+      const m = list.map((b) => ({ ...b, c: [b.c[0], b.c[1], 2 * w - b.c[2]] as V3, yaw: -b.yaw, col: kind === 'lines' ? [1, 1, 1] as V3 : b.col }));
+      gl.enable(gl.STENCIL_TEST); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.stencilMask(0); gl.stencilFunc(gl.EQUAL, side === 1 ? 1 : 2, 0xff);
+      gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+      if (kind === 'lines') { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); }
+      this.use(vp, eye, 0, [0, 0, 0], 1, mode, view, dr);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.upload(m, null));
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      if (kind === 'lines') this.lines(edges(m), vp, true, true);
+    }
+    gl.disable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.enable(gl.CULL_FACE);
+  }
+
+  lines(pts: number[], vp: M4, depth: boolean, keepStencil = false) {
     if (!pts.length) return;
     const gl = this.gl;
     gl.useProgram(this.line);
@@ -187,7 +263,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lbuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW);
     if (depth) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
+    gl.disable(gl.BLEND); if (!keepStencil) gl.disable(gl.STENCIL_TEST);
     gl.drawArrays(gl.LINES, 0, pts.length / 6);
   }
 }

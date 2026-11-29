@@ -42,6 +42,8 @@ interface Built {
   objects: Map<string, Obj>;
   pageOf: Map<string, string>;
   readmeOf: Map<string, string>;
+  /** each experiment's hashed assets folder (`/~/a/<id>/<hash>/`), or empty */
+  assetsOf: Map<string, string>;
   index: string;
 }
 let built: Built | null = null;
@@ -90,7 +92,7 @@ function build(): Built {
     objects.set(p, { body: doc, type: 'text/html; charset=utf-8' });
     readmeOf.set(e.id, p);
   }
-  built = { objects, pageOf, readmeOf, index: '' };
+  built = { objects, pageOf, readmeOf, assetsOf, index: '' };
   built.index = indexPage(built);
   return built;
 }
@@ -335,6 +337,9 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
         ...(binary ? { isBase64Encoded: true } : {}),
       };
     }
+    // (/<id>/a/<file>: one of its assets as it is now, a stable address for what the hashed one moves to each deploy)
+    const as = /^\/([^/]+)\/a\/([\w.-]+)$/.exec(path);
+    if (as && b.assetsOf.get(as[1]) && b.objects.has(b.assetsOf.get(as[1]) + as[2])) return { statusCode: 302, headers: { location: b.assetsOf.get(as[1])! + as[2], 'cache-control': 'no-store' }, body: '' };
     // (/<id>/readme: its README as it is now)
     const rd = /^\/([^/]+)\/readme\/?$/.exec(path);
     if (rd && b.readmeOf.has(rd[1])) return { statusCode: 302, headers: { location: b.readmeOf.get(rd[1])!, 'cache-control': 'no-store' }, body: '' };

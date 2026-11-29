@@ -63,7 +63,7 @@ It prints both versions side by side; only the revised film has to pass.
 
 ## What's in it
 
-- **The carriage** (`world.ts`): four-seat bays either side of the aisle, a vestibule with doors
+- **The carriage** (`world.ts`): four-seat bays either side of the aisle, a table in each, a vestibule with doors
   at the front, racks, light strips, windows. Metres; +x is the direction of travel, +z William's
   window and the platform side.
 - **The two men and two passengers**, eight boxes each, posed between sitting and standing, with a
@@ -89,6 +89,74 @@ It prints both versions side by side; only the revised film has to pass.
 
 ![Both of them in the glass (shot 13, C5)](dialogue/v-glass.jpg)
 ![The ledger line, pushed in (shot 18, C4)](dialogue/v-ledger.jpg)
+
+## Plates: the film as conditioning
+
+The blockout is the geometry the film's pictures are generated over. Every shot is rendered as
+**plates**: one moment through one camera, in six passes of the same pixels. A plate also has a
+manifest entry saying exactly what it shows, so whoever generates the pictures (Sol, Astra) can
+read it without the source.
+
+![Shot 7, the blockout as drawn](dialogue/p-07-a-beauty.jpg)
+![Depth](dialogue/p-07-a-depth.png)
+![Normals](dialogue/p-07-a-normal.png)
+
+![Line art](dialogue/p-07-a-lines.png)
+![Object IDs](dialogue/p-07-a-ids.png)
+![Pose](dialogue/p-07-a-pose.png)
+
+- **beauty**: the blockout as drawn. For layout, not for look.
+- **depth**: inverse depth along the camera's axis, near white. Each plate's `depthRange` is set
+  from a little short of the nearest person in it, so the people and the bay use the grey range.
+- **normal**: camera-space normals (red right, green up, blue toward the camera).
+- **lines**: every box's edges, black on white, hidden lines removed.
+- **ids**: one flat colour per class (wall, window, seat, table, rack, light, door, William and his
+  head, the Stranger and his head, the book, the notebook, the rucksack, the platform…). The
+  legend is in the manifest.
+- **pose**: OpenPose COCO-18 skeletons for everyone in view. Joints the carriage hides are left
+  out, so a man behind a seat back is a head and shoulders.
+
+In the two shots in the window glass (1 and 13), every pass shows what the glass shows: inside the
+panes, the carriage as reflected, at its apparent depth and with its own classes. Both men are
+there, as skeletons too, with their sides swapped as a mirror swaps them.
+
+![Shot 13: depth of what the glass shows](dialogue/p-13-a-depth.png)
+![Shot 13: what is where in the glass](dialogue/p-13-a-ids.png)
+
+**The set** is plated as well: every camera of the plan through the empty carriage, plus three
+survey cameras round the bay the two men sit in. It has facing seats and a table between them,
+from the wall to the aisle seat's edge, with their knees under it. The tables changed the blocking
+in two places: the Stranger lowers himself into his seat sideways from the aisle, and William
+edges out along the gap between his seat and the table.
+
+![The bay from the aisle a bay forward](dialogue/s-bay-end-beauty.jpg)
+![The same, object IDs](dialogue/s-bay-end-ids.png)
+
+**Reading them.** The manifest is `plates.json`, at a stable address:
+`https://c15r-lab.on.parc.land/dialogue/a/plates.json`. Every file it names is beside it, at
+`/dialogue/a/<file>`, for example `/dialogue/a/p-13-a-depth.png`. Shot plates are
+`p-<shot>-<key>-<pass>`; set plates are `s-<camera>-<pass>`. Images are 1280 × 536: PNG, and JPG
+for beauty. Each plate entry has:
+
+- **camera**: eye, target, lens, field of view, `view` and `projection` matrices
+  (column-major), and intrinsics in the plate's pixels;
+- **sheet**: the shot as played (setup, camera, what we see, the lines, the notes, the revisions
+  that touch it);
+- **windows**: whether the glass is a surface (night) or seen through (the lit platform);
+- **subjects**: everyone in view, with their framing, head position, and 18 keypoints in pixels
+  and in the world, each marked seen or hidden.
+
+`conventions` in the manifest spells out every encoding. In the page, **Pass** (or `g`, or
+`?pass=depth|normal|lines|ids|pose`) shows the passes live through the shot's camera.
+`?plate` gives the picture alone at one pixel per pixel, `?empty` the set alone, and
+`?cam=C3` or `?eye=x,y,z&target=x,y,z&mm=24` a camera of your own.
+`node cells/lab/devtools/dialogue-plates.mjs` makes the plates from `client/dialogue/plates.mjs`,
+which lists which moments of which shots, and the survey cameras.
+
+The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
+The pose is worked out from those boxes, and is right in its joints' places rather than their
+detail. Lines are one pixel wide. Use the plates for where things are and how big they are in
+frame, not for their shapes.
 
 ## The sheet
 
@@ -123,7 +191,7 @@ two-shots on 50mm, close-ups on 85mm). **Sheet** opens it beside the film:
 ![Orbit](dialogue/v-orbit.jpg)
 
 Keys: space plays and pauses, ← and → step a shot, `c` captions, `v` the next view, `p` the plan
-inset, `s` the sheet.
+inset, `s` the sheet, `g` the next pass.
 
 ## The address
 
@@ -140,4 +208,5 @@ from `client/dialogue/views.mjs`.
 changes in it, and why · `shots.ts` the shots read from it (revised) and
 the captions laid out from them · `panel.ts` the sheet beside the film · `world.ts` the carriage,
 figures, blocking, train and cameras · `gl.ts` instanced boxes, lines and the reflection stencil ·
-`m.ts` matrices · `main.ts` the player, the views and the timeline.
+`m.ts` matrices · `main.ts` the player, the views, the passes and the timeline · `plates.mjs` which plates
+are made · `views.mjs` the README's pictures.

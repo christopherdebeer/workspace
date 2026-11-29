@@ -24,7 +24,48 @@ const C = {
   book: [0.8, 0.65, 0.22] as V3, note: [0.42, 0.1, 0.14] as V3, sack: [0.22, 0.23, 0.25] as V3,
   slab: [0.46, 0.47, 0.45] as V3, edge: [0.86, 0.8, 0.42] as V3, pillar: [0.3, 0.31, 0.32] as V3,
   lamp: [1, 1, 0.95] as V3, roof: [0.16, 0.17, 0.18] as V3, light: [1, 0.97, 0.9] as V3, station: [0.6, 0.61, 0.59] as V3,
+  table: [0.66, 0.66, 0.62] as V3, bracket: [0.5, 0.52, 0.52] as V3,
 };
+
+/**
+ * What each box is, for the object-ID pass (the plates' `ids`): one flat colour per class, the same in every plate.
+ * Our own palette, not a standard one: a box's class follows from its colour here, the glass from its tag.
+ */
+export const CLASSES: Record<string, { rgb: [number, number, number]; what: string }> = {
+  floor: { rgb: [80, 50, 50], what: 'the carriage floor' },
+  wall: { rgb: [120, 120, 120], what: 'walls, panels under and over the windows, window posts, the partition, end walls' },
+  ceiling: { rgb: [120, 120, 80], what: 'the ceiling' },
+  window: { rgb: [230, 230, 230], what: 'window glass (in the film: black at night, reflecting the carriage)' },
+  door: { rgb: [8, 255, 51], what: 'the vestibule doors' },
+  seat: { rgb: [204, 70, 3], what: 'seats: cushion, back, base' },
+  table: { rgb: [255, 6, 82], what: 'the bay tables and their wall brackets' },
+  rack: { rgb: [255, 184, 6], what: 'luggage racks' },
+  light: { rgb: [255, 255, 170], what: 'the ceiling light strips' },
+  william: { rgb: [40, 90, 220], what: 'William: body and clothes' },
+  'william-head': { rgb: [120, 180, 255], what: 'William: head' },
+  stranger: { rgb: [150, 5, 61], what: 'the Stranger: body and clothes' },
+  'stranger-head': { rgb: [255, 120, 160], what: 'the Stranger: head' },
+  passenger: { rgb: [110, 110, 160], what: 'the other two passengers: bodies' },
+  'passenger-head': { rgb: [180, 180, 220], what: 'the other two passengers: heads' },
+  book: { rgb: [255, 220, 0], what: 'William’s paperback' },
+  notebook: { rgb: [255, 90, 0], what: 'the Stranger’s notebook' },
+  rucksack: { rgb: [0, 140, 140], what: 'William’s rucksack' },
+  platform: { rgb: [160, 150, 100], what: 'the platform at Waverley' },
+  'platform-edge': { rgb: [200, 255, 0], what: 'the platform’s edge line' },
+  station: { rgb: [90, 60, 120], what: 'the station: back wall, pillars, roof, bench' },
+  'station-light': { rgb: [255, 230, 230], what: 'the station’s lamps' },
+  'exterior-light': { rgb: [255, 200, 120], what: 'lights passing outside' },
+};
+const CLASS_OF = new Map<V3, string>([
+  [C.floor, 'floor'], [C.wall, 'wall'], [C.panel, 'wall'], [C.post, 'wall'], [C.ceil, 'ceiling'], [C.door, 'door'],
+  [C.cushion, 'seat'], [C.back, 'seat'], [C.base, 'seat'], [C.table, 'table'], [C.bracket, 'table'], [C.rack, 'rack'], [C.strip, 'light'],
+  [C.will, 'william'], [C.willHead, 'william-head'], [C.str, 'stranger'], [C.strHead, 'stranger-head'],
+  [C.pass, 'passenger'], [C.passHead, 'passenger-head'], [C.book, 'book'], [C.note, 'notebook'], [C.sack, 'rucksack'],
+  [C.slab, 'platform'], [C.edge, 'platform-edge'], [C.pillar, 'station'], [C.station, 'station'], [C.roof, 'station'],
+  [C.lamp, 'station-light'], [C.light, 'exterior-light'],
+]);
+/** a box's class (marks, which only plan and orbit draw, have none) */
+export const classOf = (b: Box): string | null => (b.tag === 'glass' ? 'window' : b.tag === 'mark' ? null : CLASS_OF.get(b.col) ?? null);
 
 const bx = (c: V3, s: V3, col: V3, tag: Tag = 'int', e = 0, yaw = 0): Box => ({ c, s, col, tag, e, yaw });
 
@@ -65,6 +106,11 @@ export function carriage(): Box[] {
   for (let b = 0; b < 5; b++) for (const side of [1, -1]) for (const w of [true, false]) {
     seat(xs(b), side, w, true, o); seat(xs(b), side, w, false, o);
   }
+  // a table in every bay, between the facing pairs: from the wall to the aisle seat's edge, knees under it
+  for (let b = 0; b < 5; b++) for (const side of [1, -1]) {
+    o.push(bx([xs(b) + 0.95, 0.705, side * 0.815], [0.4, 0.03, 1.07], C.table));
+    o.push(bx([xs(b) + 0.95, 0.56, side * 1.3], [0.24, 0.26, 0.06], C.bracket));
+  }
   return o;
 }
 
@@ -86,9 +132,14 @@ const STAND: Part[] = [
 
 export interface Pose { x: number; z: number; yaw: number; sit: number; walk: number; aside?: number; head?: number; bow?: number }
 
-/** a figure's boxes, posed; returns where its head is */
-export function figure(p: Pose, body: V3, head: V3, out: Box[]): V3 {
-  let at: V3 = [p.x, 1.5, p.z];
+/** a posed figure: where its head is, and its joints in the OpenPose COCO-18 order (nose, neck, right shoulder,
+ * elbow, wrist, left shoulder, elbow, wrist, right hip, knee, ankle, left hip, knee, ankle, right eye, left eye,
+ * right ear, left ear), worked out from its boxes. Its right is local +z (it faces +x). */
+export interface Figure { head: V3; joints: V3[] }
+
+/** a figure's boxes, posed */
+export function figure(p: Pose, body: V3, head: V3, out: Box[]): Figure {
+  const cs: V3[] = [], ss: V3[] = [];
   for (let i = 0; i < 8; i++) {
     const a = STAND[i], b = SIT[i];
     const c: V3 = [lerp(a[0][0], b[0][0], p.sit), lerp(a[0][1], b[0][1], p.sit), lerp(a[0][2], b[0][2], p.sit)];
@@ -104,9 +155,31 @@ export function figure(p: Pose, body: V3, head: V3, out: Box[]): V3 {
     if (i >= 6 && p.sit < 0.5) c[0] += -Math.sin(p.walk) * 0.1 * (i === 6 ? 1 : -1);
     const w = rotY(c, p.yaw);
     out.push(bx([p.x + w[0], w[1], p.z + w[2]], s, i === 5 ? head : body, 'fig', 0, yaw));
-    if (i === 5) at = [p.x + w[0], w[1], p.z + w[2]];
+    cs.push(c); ss.push(s);
   }
-  return at;
+  // (the joints, from the boxes: each limb's ends, sitting or standing as the pose has it)
+  const k = p.sit, W = (l: V3): V3 => { const r = rotY(l, p.yaw); return [p.x + r[0], r[1], p.z + r[2]]; };
+  const end = (i: number, sitEnd: V3, standEnd: V3): V3 => {
+    const c = cs[i], s = ss[i];
+    return [c[0] + lerp(standEnd[0], sitEnd[0], k) * s[0] / 2, c[1] + lerp(standEnd[1], sitEnd[1], k) * s[1] / 2, c[2]];
+  };
+  const torso = cs[4], top = torso[1] + ss[4][1] / 2, hd = cs[5];
+  const neck: V3 = [torso[0], top, 0];
+  const shoulder = (z: number): V3 => [torso[0], top - 0.05, z];
+  const elbow = (i: number) => end(i, [-1, 0, 0], [0, 0.1, 0]);
+  const wrist = (i: number) => end(i, [1, 0, 0], [0, -1, 0]);
+  const hip = (i: number) => end(i, [-1, 0, 0], [0, 1, 0]);
+  const knee = (i: number) => end(i, [1, 0, 0], [0, -1, 0]);
+  const ankle = (i: number): V3 => [cs[i][0], cs[i][1] - ss[i][1] / 2 + 0.04, cs[i][2]];
+  // (the face turns with the head)
+  const face = (l: V3): V3 => { const r = rotY(l, p.head ?? 0); return [hd[0] + r[0], hd[1] + r[1], hd[2] + r[2]]; };
+  const local: V3[] = [
+    face([0.1, -0.02, 0]), neck,
+    shoulder(0.2), elbow(7), wrist(7), shoulder(-0.2), elbow(6), wrist(6),
+    hip(1), knee(1), ankle(3), hip(0), knee(0), ankle(2),
+    face([0.085, 0.03, 0.035]), face([0.085, 0.03, -0.035]), face([0, 0.01, 0.1]), face([0, 0.01, -0.1]),
+  ];
+  return { head: W(hd), joints: local.map(W) };
 }
 
 // ─── the film's clock: who is where ───
@@ -162,22 +235,25 @@ export const SEAT_W: V3 = [xs(2) + 0.3, 0, 1.05];
 export const SEAT_S0: V3 = [xs(1) + 0.3, 0, -0.5];
 export const SEAT_S: V3 = [xs(2) + 0.3, 0, 0.5];
 
+// (the table fills the bay between the facing seats, so nobody walks through it: the Stranger stops in the aisle
+// beside his seat, turns to the window and lowers himself in sideways; William stands in the gap between his seat
+// and the table and edges out along it, past the Stranger's knees)
 const S6: Key[] = [
   { u: 0, x: SEAT_S0[0] + 0.15, z: -0.5, yaw: 0, sit: 0 },
   { u: 0.12, x: SEAT_S0[0] + 0.3, z: -0.08, yaw: -1.2, sit: 0 },
   { u: 0.2, x: SEAT_S0[0] + 0.55, z: 0, yaw: 0, sit: 0 },
-  { u: 0.62, x: -0.85, z: 0, yaw: 0, sit: 0 },
-  { u: 0.72, x: -0.85, z: 0.45, yaw: -Math.PI / 2, sit: 0 },
-  { u: 0.8, x: -0.95, z: 0.5, yaw: 0, sit: 0 },
+  { u: 0.62, x: SEAT_S[0] + 0.15, z: 0, yaw: 0, sit: 0 },
+  { u: 0.72, x: SEAT_S[0] + 0.12, z: 0.05, yaw: -Math.PI / 2, sit: 0 },
+  { u: 0.84, x: SEAT_S[0] + 0.05, z: 0.3, yaw: -Math.PI / 2, sit: 0.35 },
   { u: 1, x: SEAT_S[0], z: 0.5, yaw: 0, sit: 1 },
 ];
 const W22: Key[] = [
   { u: 0, x: SEAT_W[0], z: 1.05, yaw: 0, sit: 1 },
   { u: 0.1, x: SEAT_W[0], z: 1.05, yaw: 0, sit: 1 },
-  { u: 0.25, x: SEAT_W[0] + 0.25, z: 1.05, yaw: 0, sit: 0 },
-  { u: 0.35, x: -0.95, z: 0.95, yaw: Math.PI / 2, sit: 0 },
-  { u: 0.62, x: -0.95, z: 0.02, yaw: Math.PI / 2, sit: 0 },
-  { u: 0.72, x: -0.75, z: 0, yaw: 0, sit: 0 },
+  { u: 0.25, x: SEAT_W[0] + 0.2, z: 1.05, yaw: 0, sit: 0 },
+  { u: 0.35, x: SEAT_W[0] + 0.2, z: 0.95, yaw: Math.PI / 2, sit: 0 },
+  { u: 0.62, x: SEAT_W[0] + 0.2, z: 0.05, yaw: Math.PI / 2, sit: 0 },
+  { u: 0.72, x: SEAT_W[0] + 0.4, z: 0, yaw: 0, sit: 0 },
   { u: 1, x: 1.0, z: 0, yaw: 0, sit: 0 },
 ];
 const W23: Key[] = [
@@ -213,9 +289,12 @@ export interface State {
   boxes: Box[]; william: Pose | null; stranger: Pose; shot: number; platform: number; doors: number;
   /** where each man's head is (William's on the platform once he's off), for checking the framing */
   heads: { william: V3 | null; stranger: V3 };
+  /** everyone in the scene, posed: their heads and joints (for the pose pass and the plates' keypoints) */
+  figures: { who: 'william' | 'stranger' | 'passenger'; head: V3; joints: V3[] }[];
 }
 
-export function state(t: number): State {
+/** the scene at `t`; `empty` leaves out the people, their props and the lights passing outside (the set alone) */
+export function state(t: number, { empty = false }: { empty?: boolean } = {}): State {
   const o: Box[] = [];
   const n = SHOTS[shotAt(t)].n;
 
@@ -238,13 +317,17 @@ export function state(t: number): State {
   if (W && n >= B.talkFrom && n <= B.talkTo) W.head = 0.42;
   if (W && n === B.sits && local(t, B.sits) > 0.8) W.head = 0.3;
 
-  const sHead = figure(S, C.str, C.strHead, o);
-  let wHead: V3 | null = W ? figure(W, C.will, C.willHead, o) : null;
+  const figures: State['figures'] = [];
+  const sFig = figure(S, C.str, C.strHead, o), sHead = sFig.head;
+  figures.push({ who: 'stranger', ...sFig });
+  const wFig = W ? figure(W, C.will, C.willHead, o) : null;
+  let wHead: V3 | null = wFig?.head ?? null;
+  if (wFig) figures.push({ who: 'william', ...wFig });
   // (who is who from above: plan and orbit only)
   o.push(bx([S.x, 2.4, S.z], [0.34, 0.02, 0.34], C.strMark, 'mark', 1));
   if (W) o.push(bx([W.x, 2.4, W.z], [0.34, 0.02, 0.34], C.willMark, 'mark', 1));
   // the two other passengers, at the far end, backs to the front, heads down
-  for (const z of [-1.05, 0.5]) figure({ x: xs(0) + 1.6, z, yaw: Math.PI, sit: 1, walk: 0, bow: 1 }, C.pass, C.passHead, o);
+  for (const z of [-1.05, 0.5]) figures.push({ who: 'passenger', ...figure({ x: xs(0) + 1.6, z, yaw: Math.PI, sit: 1, walk: 0, bow: 1 }, C.pass, C.passHead, o) });
 
   // props
   const onW = (l: V3) => { const w = rotY(l, W!.yaw); return [W!.x + w[0], w[1], W!.z + w[2]] as V3; };
@@ -278,7 +361,8 @@ export function state(t: number): State {
     }
     o.push(bx([px - 4.5, 0.22, 5.4], [1.8, 0.44, 0.5], C.pillar, 'ext'));
     if (n > B.doors) {
-      wHead = figure({ x: px + OFF_X, z: 2.75, yaw: -Math.PI / 2, sit: 0, walk: 0 }, C.will, C.willHead, o);
+      const f = figure({ x: px + OFF_X, z: 2.75, yaw: -Math.PI / 2, sit: 0, walk: 0 }, C.will, C.willHead, o);
+      wHead = f.head; figures.push({ who: 'william', ...f });
       o.push(bx([px + OFF_X, 2.4, 2.75], [0.34, 0.02, 0.34], C.willMark, 'mark', 1));
     }
   }
@@ -294,7 +378,8 @@ export function state(t: number): State {
       }
     }
   }
-  return { boxes: o, william: W, stranger: S, shot: n, platform: px, doors, heads: { william: wHead, stranger: sHead } };
+  const boxes = empty ? o.filter((b) => b.tag !== 'fig' && b.tag !== 'mark' && !(b.tag === 'ext' && b.col === C.light)) : o;
+  return { boxes, william: W, stranger: S, shot: n, platform: px, doors, heads: { william: wHead, stranger: sHead }, figures: empty ? [] : figures };
 }
 
 // ─── the cameras on the plan ───

@@ -51,6 +51,7 @@ button[hidden]{display:none}
 @media(max-width:620px){#top{flex-direction:column;gap:6px}nav{justify-content:flex-start}button,nav a{min-height:30px;padding:0 8px}nav a:not(#rev){display:none}#sheet{width:100%;border-left:0;border-top:1px solid #ffffff26;border-radius:8px 8px 0 0}#sheet .head{padding-top:10px}}
 @media(min-width:621px){.sheet-open #top,.sheet-open #foot{right:min(460px,100%)}}
 .preview #top,.preview #foot,.preview #labels,.preview #sheet{display:none}
+.plate #top,.plate #foot,.plate #labels,.plate #sheet,.plate #caption,.plate #title{display:none!important}
 </style></head><body>
 <canvas id='view' aria-label='A Dialogue, blocked out: a night train carriage in plain boxes, two figures, and the shot list played from the planned camera positions, with captions.'></canvas>
 <div id='labels'></div>
@@ -60,6 +61,7 @@ button[hidden]{display:none}
     <button id='v-shot'>Shot</button><button id='v-plan'>Plan</button><button id='v-orbit'>Orbit</button>
     <button id='inset' title='The plan beside the shot (p)'>Inset</button>
     <button id='cc' title='Closed captions (c)'>CC</button>
+    <button id='pass' title='The conditioning passes: depth, normals, lines, object IDs, pose (g)'>Pass</button>
     <button id='sheetbtn' title='The production sheet (s)'>Sheet</button>
     <a id='rev' href='?rev=0'>Revised</a>
     <a href='{{readme}}'>Readme</a>
