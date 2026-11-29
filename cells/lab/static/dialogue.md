@@ -336,6 +336,12 @@ by eye 10–15°, which at that distance lands at the Stranger's hairline. Eithe
 comes down, or the Stranger sits taller (an early-sixties man of some height, which the blocking,
 giving both men the same body, doesn't yet say).
 
+The Stranger has a card too, from R02 for the C2 two-shot: empty hands, lips slightly parted, his
+attention on William at screen left. It plays any beat, so it stands in for him in shot 7 (“So what
+you reading, eh?”) and opposite the turned William in 15, and in C4's singles, where the camera is as
+near straight on. With both men photographic, the cut from 9 (William's close-up, the Stranger out of
+frame) to 15 (both faces) shows where his look lands; by eye, at the Stranger's brow.
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in

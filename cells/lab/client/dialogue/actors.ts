@@ -20,7 +20,7 @@ export interface ActorPlate {
   azimuth: number;
   /** the performance beat it shows: reading (head down to the book), or turned (eyes lifted to the Stranger, the
    * head turned toward him); chosen by the blocking's head turn at the time */
-  beat: 'reading' | 'turned';
+  beat: 'reading' | 'turned' | 'any';
   note: string;
 }
 
@@ -44,5 +44,10 @@ export const ACTORS: ActorPlate[] = [
     id: 'william-turn-window', who: 'william', image: 'a-william-turn-window.webp', width: 1122, height: 1402,
     eyes: { right: [560, 285], left: [623, 251] }, use: 'glass', azimuth: 52, beat: 'turned',
     note: 'Astra: the turn beat from the window side for shot 13 (C5 mirrored, 52° to the right of his face), more of his right cheek and ear; full brightness, unflipped (the renderer flips and dims it once). Pupils measured by Astra.',
+  },
+  {
+    id: 'stranger-c2', who: 'stranger', image: 'a-stranger-c2.webp', width: 1024, height: 1536,
+    eyes: { right: [398, 232], left: [504, 212] }, use: 'direct', azimuth: 8, beat: 'any',
+    note: 'Astra, from R02: the Stranger for the C2 two-shot, empty hands, lips slightly parted, his attention on William at screen left; for shot 7 (“So what you reading, eh?”) and opposite the turned William in 15. Alpha 253 at most as made, brought to 255.',
   },
 ];

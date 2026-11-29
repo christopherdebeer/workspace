@@ -414,16 +414,21 @@ function loadCards() {
   cardsLoading = true;
   for (const a of ACTORS) { const im = new Image(); im.onload = () => { R.addCard(a.id, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + a.image; }
 }
-const WILLIAM_PARTS = new Set(['william', 'william-head', 'william-face', 'book']);
-/** the card this shot shows William by, if any: in the glass for a shot in the window at night, else direct */
-function williamCard(shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3): ActorPlate | null {
-  if (!cardsWanted() || !st.william || st.william.sit < 0.9) return null;
+/** what each man's card stands in for: his blockout and the prop he holds */
+const PARTS: Record<'william' | 'stranger', Set<string>> = {
+  william: new Set(['william', 'william-head', 'william-face', 'book']),
+  stranger: new Set(['stranger', 'stranger-head', 'stranger-face', 'notebook']),
+};
+/** the card this shot shows a man by, if any: in the glass for a shot in the window at night, else direct */
+function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3): ActorPlate | null {
+  const pose = who === 'william' ? st.william : st.stranger;
+  if (!cardsWanted() || !pose || pose.sit < 0.9) return null;
   const use = shot.setup === 'Reflection' ? (seeThrough(st.platform, shot.n) ? null : 'glass') : 'direct';
-  const wf = st.figures.find((f) => f.who === 'william');
+  const wf = st.figures.find((f) => f.who === who);
   if (!wf) return null;
-  // (the beat by the blocking: turned once his head has turned toward the Stranger)
-  const beat = Math.abs(st.william.head ?? 0) > 0.2 ? 'turned' : 'reading';
-  const a = ACTORS.find((x) => x.who === 'william' && x.use === use && x.beat === beat && R.hasCard(x.id));
+  // (the beat by the blocking: turned once his head has turned toward the other man)
+  const beat = Math.abs(pose.head ?? 0) > 0.2 ? 'turned' : 'reading';
+  const a = ACTORS.find((x) => x.who === who && x.use === use && (x.beat === beat || x.beat === 'any') && R.hasCard(x.id));
   if (!a) return null;
   // (only near the angle the plate was made from: a seated man, the camera, or its mirror in the glass, within 40° of
   // the plate's view of his face)
@@ -529,9 +534,9 @@ function draw() {
       else drawPass(r, boxes, vp, viewM, cam.eye, st, shot.n, depthRange(people, cam.eye, cam.target, st.platform, shot.n));
     } else if (cam) {
       const vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
-      const card = williamCard(shot, st, cam.eye, cam.target);
-      const hideW = (b: Box) => !!card && card.use === 'direct' && b.tag === 'fig' && WILLIAM_PARTS.has(classOf(b) ?? '');
-      const hideWg = (b: Box) => !!card && card.use === 'glass' && b.tag === 'fig' && WILLIAM_PARTS.has(classOf(b) ?? '');
+      const cards = (['william', 'stranger'] as const).map((who) => ({ who, card: actorCard(who, shot, st, cam.eye, cam.target) })).filter((x) => !!x.card) as { who: 'william' | 'stranger'; card: ActorPlate }[];
+      const hidden = (use: 'direct' | 'glass') => (b: Box) => b.tag === 'fig' && cards.some((x) => x.card.use === use && PARTS[x.who].has(classOf(b) ?? ''));
+      const hideW = hidden('direct'), hideWg = hidden('glass');
       const opaque = boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark' && !hideW(b));
       // (the photographs are of the empty set: the people stay blockout over them)
       if (proj && counting) {
@@ -551,13 +556,15 @@ function draw() {
         R.reflections(mirrored.filter((b) => b.tag === 'fig'), vp, cam.eye, WALL, 0.26 - 0.18 * lit);
       } else if (proj) { /* (coverage, sources: the glass left out) */ }
       else R.reflections(mirrored, vp, cam.eye, WALL, 0.26 - 0.18 * lit);
-      // (William's card, if one stands in for him: direct, or in the glass from the mirrored camera)
-      const wf = st.figures.find((f) => f.who === 'william');
-      if (card && wf) {
-        if (card.use === 'direct') placeCard(card, vp, r, wf.joints[14], wf.joints[15], wf.head, null, 1);
+      // (each man's card, where one stands in for him: direct, or in the glass from the mirrored camera; the nearer
+      // drawn last, so a card in front covers one behind)
+      const placed = cards.map((x) => ({ ...x, f: st.figures.find((f) => f.who === x.who)! }))
+        .sort((a, b) => Math.hypot(...sub(b.f.head, cam.eye)) - Math.hypot(...sub(a.f.head, cam.eye)));
+      for (const { card, f } of placed) {
+        if (card.use === 'direct') placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1);
         else {
           const side = Math.sign(cam.target[2] - cam.eye[2]) || 1, wz = side * WALL, m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
-          placeCard(card, vp, r, m(wf.joints[14]), m(wf.joints[15]), m(wf.head), side, 0.26 - 0.18 * lit);
+          placeCard(card, vp, r, m(f.joints[14]), m(f.joints[15]), m(f.head), side, 0.26 - 0.18 * lit);
         }
       }
     }
