@@ -119,8 +119,10 @@ The three cards are registered (`actors.ts`):
   frame, but it's still in the open-gate start frame the video model gets. Extending it to the waist would cover
   the 35 mm singles too.
 
-**Where the film stands now:** of 26 shots, 6 have a made still, 10 are ready, 10 are thin, and none is waiting
-on a still. The thin ten are the 35 mm C4 singles (8, 10, 12, 16, 18), the wides (2, 6, 21), 5 and 22.
+**Where the film stands now (after the rig):** of 26 shots, 6 have a made still, 19 are ready and 1 is thin: 5,
+where the Stranger rises out of his seat and no card holds him mid-rise. The earlier grading counted the two
+passengers at the far end as people missing a card, which made the 35 mm C4 singles and the wides look thinner
+than they were. It now counts only William and the Stranger.
 
 Cards now carry a posture (seated or standing), the cameras they were made for, and the lenses they hold up on.
 A standing card is chosen when he's on his feet, a seated one only when he's in his seat; between the two, while

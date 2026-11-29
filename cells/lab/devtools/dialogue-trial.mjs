@@ -36,7 +36,7 @@ const lines = (s) => s.says.filter((l) => /^[A-Z ]+:/.test(l));
 const grade = (k, s) => {
   const c = cov[k.coverage], set = c.seen + c.unseen;
   // (a shot of people is held by its cards: none for its subject means blockout where the face should be)
-  const subjects = k.subjects.filter((x) => x.inFrame ?? true);
+  const subjects = k.subjects.filter((x) => (x.inFrame ?? true) && (x.who === 'william' || x.who === 'stranger'));
   const faceless = subjects.length > 0 && k.cards.length === 0;
   const held = set > 0.05 ? c.seen / set : 1;
   // (an insert has no plate to hold it; in the glass the cards are faint over blockout reflections, not a picture)
