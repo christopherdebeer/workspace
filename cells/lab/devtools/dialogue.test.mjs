@@ -108,8 +108,9 @@ c.ok('as written, William is out of C6’s frame before shot 26 ends', byN(was, 
 
 // the revised film
 for (const r of now) {
-  // (where the subject travels, toward the lens in 22, away from it in 26, the size asked is the one it starts at)
-  const travels = r.n === 22 || r.n === 26;
+  // (where the subject travels, toward the lens in 22 and 5, away from it in 26, the size asked is the one it starts at)
+  // (and in 5 the Stranger stands toward the lens: his head comes 20 cm nearer as it goes over his feet, and out of the top)
+  const travels = r.n === 22 || r.n === 26 || r.n === 5;
   if (r.want) c.ok(`shot ${r.n} (${r.setup}, ${r.cam}, ${r.mm}mm) frames ${travels ? `${r.want[0]} as it starts` : r.want.join(' to ')}`, r.got && r.got[0] === r.want[0] && (travels || r.got[1] === r.want[1]), r.got);
   // (William leaves past the camera at the end of 22; the Stranger rises out of the top of 5 as he stands)
   const until = { 22: 0.75, 5: 0.55 }[r.n];

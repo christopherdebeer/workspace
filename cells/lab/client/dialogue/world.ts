@@ -8,6 +8,7 @@ import type { Box, Tag } from './gl';
 import { SHOTS, STARTS, shotAt } from './shots';
 import { REVISED } from './revisions';
 import { MESHES, SEAT_GEO } from './meshes';
+import { rig } from './rig';
 
 /** which geometry: 2, the furniture as real forms (meshes.ts), unless `?geo=1` (or `__dialogueGeo`) asks for the
  * first, all boxes (the one the first plates and the first generations were made over) */
@@ -194,24 +195,11 @@ function carriage2(): Box[] {
 }
 
 // ─── figures ───
-type Part = [V3, V3];
-// thighL, thighR, shinL, shinR, torso, head, armL, armR (local: facing +x, origin at the hip)
-const SIT: Part[] = [
-  [[0.12, 0.52, -0.09], [0.46, 0.15, 0.16]], [[0.12, 0.52, 0.09], [0.46, 0.15, 0.16]],
-  [[0.36, 0.25, -0.09], [0.13, 0.5, 0.14]], [[0.36, 0.25, 0.09], [0.13, 0.5, 0.14]],
-  [[-0.08, 0.83, 0], [0.24, 0.6, 0.4]], [[-0.06, 1.27, 0], [0.2, 0.24, 0.19]],
-  [[0.1, 0.74, -0.2], [0.32, 0.09, 0.09]], [[0.1, 0.74, 0.2], [0.32, 0.09, 0.09]],
-];
-const STAND: Part[] = [
-  [[0, 0.72, -0.09], [0.15, 0.42, 0.16]], [[0, 0.72, 0.09], [0.15, 0.42, 0.16]],
-  [[0, 0.26, -0.09], [0.13, 0.5, 0.14]], [[0, 0.26, 0.09], [0.13, 0.5, 0.14]],
-  [[0, 1.23, 0], [0.24, 0.6, 0.4]], [[0, 1.67, 0], [0.2, 0.24, 0.19]],
-  [[0, 1.18, -0.25], [0.09, 0.55, 0.09]], [[0, 1.18, 0.25], [0.09, 0.55, 0.09]],
-];
-
 export interface Pose { x: number; z: number; yaw: number; sit: number; walk: number; aside?: number; head?: number; bow?: number;
   /** the ride: how far the head sways across the carriage (world z, metres), the shoulders a little less */
-  sway?: number }
+  sway?: number;
+  /** what his hands hold (rig.ts) */
+  holds?: 'book' | 'notebook' | 'notebook-open' | 'notebook-low' }
 
 /** a posed figure: where its head is, and its joints in the OpenPose COCO-18 order (nose, neck, right shoulder,
  * elbow, wrist, left shoulder, elbow, wrist, right hip, knee, ankle, left hip, knee, ankle, right eye, left eye,
@@ -220,56 +208,13 @@ export interface Figure { head: V3; joints: V3[]; /** which way the face points 
 /** each head's face: a nose block on the front of it, so a head that is otherwise a cube says which way it faces */
 const FACE = new Map<V3, V3>([[C.willHead, C.willFace], [C.strHead, C.strFace], [C.passHead, C.passFace]]);
 
-/** a figure's boxes, posed */
+/** each man's standing height, by his colours: William 1.78 m, the Stranger 1.81, the passengers 1.75 */
+const HEIGHT = new Map<V3, number>([[C.will, 1.78], [C.str, 1.81], [C.pass, 1.75]]);
+/** a figure, posed: the rig (rig.ts) builds him, his boxes go into the scene */
 export function figure(p: Pose, body: V3, head: V3, out: Box[]): Figure {
-  const cs: V3[] = [], ss: V3[] = [];
-  for (let i = 0; i < 8; i++) {
-    const a = STAND[i], b = SIT[i];
-    const c: V3 = [lerp(a[0][0], b[0][0], p.sit), lerp(a[0][1], b[0][1], p.sit), lerp(a[0][2], b[0][2], p.sit)];
-    const s: V3 = [lerp(a[1][0], b[1][0], p.sit), lerp(a[1][1], b[1][1], p.sit), lerp(a[1][2], b[1][2], p.sit)];
-    let yaw = p.yaw;
-    if (i < 4) {
-      // a stride, and knees turned into the aisle to let someone by
-      const sw = Math.sin(p.walk) * 0.16 * (1 - p.sit) * (i % 2 ? -1 : 1);
-      c[0] += i < 2 ? sw * 0.5 : sw;
-      if (p.aside) { c[2] -= 0.2 * p.aside * (i < 2 ? 0.6 : 1); yaw += 0.35 * p.aside; }
-    }
-    if (i === 5) { yaw += p.head ?? 0; if (p.bow) { c[0] += 0.06 * p.bow; c[1] -= 0.06 * p.bow; } }
-    if (i >= 6 && p.sit < 0.5) c[0] += -Math.sin(p.walk) * 0.1 * (i === 6 ? 1 : -1);
-    const w = rotY(c, p.yaw), sz = (p.sway ?? 0) * (i === 5 ? 1 : i >= 4 ? 0.6 : 0);
-    out.push(bx([p.x + w[0], w[1], p.z + w[2] + sz], s, i === 5 ? head : body, 'fig', 0, yaw));
-    if (i === 5 && FACE.has(head)) {
-      const n = rotY([s[0] / 2 + 0.02, -0.025, 0], yaw - p.yaw), nc = rotY([c[0] + n[0], c[1] + n[1], c[2] + n[2]], p.yaw);
-      out.push(bx([p.x + nc[0], nc[1], p.z + nc[2] + (p.sway ?? 0)], [0.04, 0.06, 0.05], FACE.get(head)!, 'fig', 0, yaw));
-    }
-    cs.push(c); ss.push(s);
-  }
-  // (the joints, from the boxes: each limb's ends, sitting or standing as the pose has it)
-  const k = p.sit, W = (l: V3): V3 => { const r = rotY(l, p.yaw); return [p.x + r[0], r[1], p.z + r[2]]; };
-  const end = (i: number, sitEnd: V3, standEnd: V3): V3 => {
-    const c = cs[i], s = ss[i];
-    return [c[0] + lerp(standEnd[0], sitEnd[0], k) * s[0] / 2, c[1] + lerp(standEnd[1], sitEnd[1], k) * s[1] / 2, c[2]];
-  };
-  const torso = cs[4], top = torso[1] + ss[4][1] / 2, hd = cs[5];
-  const neck: V3 = [torso[0], top, 0];
-  const shoulder = (z: number): V3 => [torso[0], top - 0.05, z];
-  const elbow = (i: number) => end(i, [-1, 0, 0], [0, 0.1, 0]);
-  const wrist = (i: number) => end(i, [1, 0, 0], [0, -1, 0]);
-  const hip = (i: number) => end(i, [-1, 0, 0], [0, 1, 0]);
-  const knee = (i: number) => end(i, [1, 0, 0], [0, -1, 0]);
-  const ankle = (i: number): V3 => [cs[i][0], cs[i][1] - ss[i][1] / 2 + 0.04, cs[i][2]];
-  // (the face turns with the head)
-  const face = (l: V3): V3 => { const r = rotY(l, p.head ?? 0); return [hd[0] + r[0], hd[1] + r[1], hd[2] + r[2]]; };
-  const local: V3[] = [
-    face([0.1, -0.02, 0]), neck,
-    shoulder(0.2), elbow(7), wrist(7), shoulder(-0.2), elbow(6), wrist(6),
-    hip(1), knee(1), ankle(3), hip(0), knee(0), ankle(2),
-    face([0.085, 0.03, 0.035]), face([0.085, 0.03, -0.035]), face([0, 0.01, 0.1]), face([0, 0.01, -0.1]),
-  ];
-  // (the ride sways the head and the upper body; hips, knees and ankles stay put)
-  const swayed = (v: V3, j: number): V3 => { const f = j === 0 || j >= 14 ? 1 : j <= 7 ? 0.6 : 0; return [v[0], v[1], v[2] + (p.sway ?? 0) * f]; };
-  const hw = W(hd);
-  return { head: [hw[0], hw[1], hw[2] + (p.sway ?? 0)], joints: local.map((l, j) => swayed(W(l), j)), faces: rotY([1, 0, 0], p.yaw + (p.head ?? 0)) };
+  const r = rig(p, { body, head, face: FACE.get(head) ?? head, prop: p.holds === 'book' ? C.book : C.note, height: HEIGHT.get(body) ?? 1.78 });
+  out.push(...r.boxes);
+  return { head: r.head, joints: r.joints, faces: r.faces };
 }
 
 // ─── the film's clock: who is where ───
@@ -405,6 +350,8 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
   else if (n === B.doors) W = path(W23, local(t, B.doors));
   else W = null;
   if (W && n >= B.talkFrom && n <= B.talkTo) W.head = 0.42;
+  // (the insert: he goes back to the top of the page and starts again, his head down to it)
+  if (W && n === 14) W.head = 0;
   if (W && n === B.sits && local(t, B.sits) > 0.76) W.head = 0.3;
 
   // the ride: seated or standing, a man sways across the carriage with it, a centimetre at the head at speed, each
@@ -412,6 +359,13 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
   const ride = clamp(speedAt(t) / SPEED, 0, 1), sway = (ph: number) => ride * (0.007 * Math.sin(2 * Math.PI * 0.83 * t + ph) + 0.003 * Math.sin(2 * Math.PI * 1.37 * t + 2 * ph));
   S.sway = sway(0.9);
   if (W) W.sway = sway(2.3);
+  // (what the hands hold: William's book until he packs it in 22; the Stranger's notebook as he pockets it in 5, opens it
+  // on his knee to write in 24 and lowers it in 25)
+  const u22h = n === B.leaves ? local(t, B.leaves) : n < B.leaves ? -1 : 2;
+  if (W && u22h < 0.18) W.holds = 'book';
+  if (n === B.stands && local(t, B.stands) < 0.5) S.holds = 'notebook';
+  if (n === B.writes) S.holds = 'notebook-open';
+  if (n === B.sighs) S.holds = 'notebook-low';
   const figures: State['figures'] = [];
   const sFig = figure(S, C.str, C.strHead, o), sHead = sFig.head;
   figures.push({ who: 'stranger', ...sFig });
@@ -428,12 +382,9 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
   const onW = (l: V3) => { const w = rotY(l, W!.yaw); return [W!.x + w[0], w[1], W!.z + w[2]] as V3; };
   const onS = (l: V3) => { const w = rotY(l, S.yaw); return [S.x + w[0], w[1], S.z + w[2]] as V3; };
   const u22 = n === B.leaves ? local(t, B.leaves) : n < B.leaves ? -1 : 2;
-  if (W && u22 < 0.18) o.push(bx(onW([0.27, 0.8, 0]), [0.17, 0.03, 0.24], C.book, 'fig', 0, W.yaw));
+
   if (W && u22 < 0.3) o.push(bx([SEAT_W[0] + 0.52, 0.17, 1.05], [0.26, 0.34, 0.3], C.sack, 'fig'));
   else if (W) o.push(bx(onW([-0.2, 1.2, 0]), [0.14, 0.4, 0.3], C.sack, 'fig', 0, W.yaw));
-  if (n === B.stands && local(t, B.stands) < 0.5) o.push(bx(onS([0.27, 0.8, 0]), [0.1, 0.025, 0.14], C.note, 'fig', 0, S.yaw));
-  if (n === B.writes) o.push(bx(onS([0.27, 0.8, 0]), [0.2, 0.02, 0.14], C.note, 'fig', 0, S.yaw));
-  if (n === B.sighs) o.push(bx(onS([0.22, 0.62, 0]), [0.1, 0.025, 0.14], C.note, 'fig', 0, S.yaw));
 
   // the doors on the platform side: open from William's going until the train departs
   const doors = n >= B.doors && n < B.departs ? smooth((t - at(B.doors)) / 1.0) * (1 - smooth((t - (at(B.departs) - 0.8)) / 0.8)) : 0;
@@ -515,8 +466,11 @@ export const CAMS: Record<string, CamDef> = {
   C7: { eye: [-2.0, 1.24, -0.5], target: [-3.26, 1.24, -0.5], label: 'C7' },
   // (revised only: over the aisle seat one bay forward, looking back at the bay, for William leaving)
   C8: { eye: [1.6, 1.6, -0.3], target: [-1.3, 1.45, 0.75], label: 'C8' },
-  BOOK: { eye: [-0.3, 1.75, 1.05], target: [-1.13, 0.79, 1.05], label: 'insert' },
-  NOTE: { eye: [-0.3, 1.75, 0.5], target: [-1.13, 0.79, 0.5], label: 'insert' },
+  // (the inserts from the reader's own eyes, a little above and in front of them: the book is held up to his face,
+  // so from the facing seat it would show its cover: over his right shoulder, clear of his head however far he bows it;
+  // the notebook lies open on the Stranger's knee, seen from just in front of his face)
+  BOOK: { eye: [-1.32, 1.42, 1.2], target: [-1.04, 1.01, 1.04], label: 'insert' },
+  NOTE: { eye: [-1.18, 1.45, 0.52], target: [-1.2, 0.626, 0.585], label: 'insert' },
 };
 
 /** the camera a shot uses at a point in it (the push-in moves) */

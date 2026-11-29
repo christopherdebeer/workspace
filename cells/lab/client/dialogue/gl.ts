@@ -13,7 +13,16 @@ import type { Mesh } from './meshes';
 export type Tag = 'int' | 'ceil' | 'glass' | 'ext' | 'fig' | 'mark';
 /** a box (centre, size, yaw), or with `mesh` an instance of that mesh at the centre and yaw, `s` then its bounds (for
  * what the CPU tests: occlusion, rays) */
-export interface Box { c: V3; s: V3; yaw: number; col: V3; e: number; tag: Tag; side?: number; mesh?: string; /** a mesh instance's origin (c is then its bounds' centre) */ at?: V3; /** the observation (its slot) this surface prefers, where that one saw it */ own?: number }
+export interface Box { c: V3; s: V3; yaw: number; col: V3; e: number; tag: Tag; side?: number; mesh?: string; /** a full orientation (unit quaternion x, y, z, w), in place of `yaw`: a rig's bones */ q?: Q; /** a mesh instance's origin (c is then its bounds' centre) */ at?: V3; /** the observation (its slot) this surface prefers, where that one saw it */ own?: number }
+export type Q = [number, number, number, number];
+/** a box's orientation as a quaternion: its own, or its yaw about +y */
+export const quatOf = (b: Box): Q => b.q ?? [0, Math.sin(b.yaw / 2), 0, Math.cos(b.yaw / 2)];
+/** rotate v by the unit quaternion q (and by its inverse with inv) */
+export function qrot(q: Q, v: V3, inv = false): V3 {
+  const x = inv ? -q[0] : q[0], y = inv ? -q[1] : q[1], z = inv ? -q[2] : q[2], w = q[3];
+  const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
+}
 const origin = (b: Box): V3 => (b.mesh && b.at ? b.at : b.c);
 export interface Rect { x: number; y: number; w: number; h: number }
 /** how the boxes are drawn: lit (the blockout), or as a conditioning pass */
@@ -25,13 +34,13 @@ export const DEPTH_RANGE: [number, number] = [0.6, 12];
 
 const BOX_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n;
-layout(location=2) in vec3 ic; layout(location=3) in vec3 isz; layout(location=4) in float iy; layout(location=5) in vec4 icol;
+layout(location=2) in vec3 ic; layout(location=3) in vec3 isz; layout(location=4) in vec4 iq; layout(location=5) in vec4 icol;
 layout(location=6) in float iown;
 uniform mat4 vp; out vec3 vN; out vec3 vW; out vec4 vC; flat out float vOwn;
+vec3 qr(vec4 q, vec3 v){ vec3 t=2.*cross(q.xyz,v); return v+q.w*t+cross(q.xyz,t); }
 void main(){
-  float c=cos(iy), s=sin(iy);
-  vec3 l=p*isz; vec3 r=vec3(l.x*c+l.z*s, l.y, -l.x*s+l.z*c);
-  vec3 m=n*sign(isz); vec3 w=ic+r; vN=vec3(m.x*c+m.z*s, m.y, -m.x*s+m.z*c); vW=w; vC=icol; vOwn=iown;
+  vec3 r=qr(iq, p*isz);
+  vec3 m=n*sign(isz); vec3 w=ic+r; vN=qr(iq, m); vW=w; vC=icol; vOwn=iown;
   gl_Position=vp*vec4(w,1.);
 }`;
 const BOX_FS = `#version 300 es
@@ -169,10 +178,10 @@ export function edges(list: Box[], meshes: Record<string, Mesh> = {}, eye: V3 = 
       }
       continue;
     }
-    const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    const q = quatOf(b);
     const p = (i: number): V3 => {
-      const l: V3 = [(i & 1 ? 0.5 : -0.5) * b.s[0], (i & 2 ? 0.5 : -0.5) * b.s[1], (i & 4 ? 0.5 : -0.5) * b.s[2]];
-      return [b.c[0] + l[0] * c + l[2] * s, b.c[1] + l[1], b.c[2] - l[0] * s + l[2] * c];
+      const l = qrot(q, [(i & 1 ? 0.5 : -0.5) * b.s[0], (i & 2 ? 0.5 : -0.5) * b.s[1], (i & 4 ? 0.5 : -0.5) * b.s[2]]);
+      return [b.c[0] + l[0], b.c[1] + l[1], b.c[2] + l[2]];
     };
     const v = [0, 1, 2, 3, 4, 5, 6, 7].map(p);
     for (const [a, z] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) out.push(...mz(v[a]), 0, 0, 0, ...mz(v[z]), 0, 0, 0);
@@ -185,7 +194,7 @@ export class Renderer {
   private box: WebGLProgram; private line: WebGLProgram;
   private vao: WebGLVertexArrayObject; private inst: WebGLBuffer;
   private lvao: WebGLVertexArrayObject; private lbuf: WebGLBuffer;
-  private data = new Float32Array(12 * 4096);
+  private data = new Float32Array(16 * 4096);
   private u: Record<string, WebGLUniformLocation | null>;
   private lu: WebGLUniformLocation | null;
   private proj: WebGLProgram;
@@ -222,9 +231,9 @@ export class Renderer {
     this.inst = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst); gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
     const at = (loc: number, size: number, off: number) => {
-      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 48, off); gl.vertexAttribDivisor(loc, 1);
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 64, off); gl.vertexAttribDivisor(loc, 1);
     };
-    at(2, 3, 0); at(3, 3, 12); at(4, 1, 24); at(5, 4, 28); at(6, 1, 44);
+    at(2, 3, 0); at(3, 3, 12); at(4, 4, 24); at(5, 4, 40); at(6, 1, 56);
 
     this.lvao = gl.createVertexArray()!;
     gl.bindVertexArray(this.lvao);
@@ -393,8 +402,8 @@ export class Renderer {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    const at = (loc: number, size: number, off: number) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 48, off); gl.vertexAttribDivisor(loc, 1); };
-    at(2, 3, 0); at(3, 3, 12); at(4, 1, 24); at(5, 4, 28); at(6, 1, 44);
+    const at = (loc: number, size: number, off: number) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 64, off); gl.vertexAttribDivisor(loc, 1); };
+    at(2, 3, 0); at(3, 3, 12); at(4, 4, 24); at(5, 4, 40); at(6, 1, 56);
     gl.bindVertexArray(null);
     this.meshVao.set(m.id, { vao, count: m.count });
     this.meshes[m.id] = m;
@@ -414,18 +423,19 @@ export class Renderer {
   private upload(list: Box[], mirror: number | null, gain = 1): number {
     const n = Math.min(list.length, 4096), d = this.data;
     for (let i = 0; i < n; i++) {
-      const b = list[i], o = i * 12, sz = b.mesh ? [1, 1, 1] : b.s;
-      // (mirrored: across the plane z = mirror, a reflection, so its z scale turns negative and its yaw round)
-      const c = origin(b);
+      const b = list[i], o = i * 16, sz = b.mesh ? [1, 1, 1] : b.s;
+      // (mirrored: across the plane z = mirror, a reflection, so its z scale turns negative and its rotation is
+      // reflected: a quaternion's x and y change sign, as a yaw does)
+      const c = origin(b), q = quatOf(b);
       d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = mirror === null ? c[2] : 2 * mirror - c[2];
       d[o + 3] = sz[0]; d[o + 4] = sz[1]; d[o + 5] = mirror === null ? sz[2] : -sz[2];
-      d[o + 6] = mirror === null ? b.yaw : -b.yaw;
-      d[o + 7] = b.col[0] * gain; d[o + 8] = b.col[1] * gain; d[o + 9] = b.col[2] * gain; d[o + 10] = b.e;
-      d[o + 11] = b.own ?? -1;
+      d[o + 6] = mirror === null ? q[0] : -q[0]; d[o + 7] = mirror === null ? q[1] : -q[1]; d[o + 8] = q[2]; d[o + 9] = q[3];
+      d[o + 10] = b.col[0] * gain; d[o + 11] = b.col[1] * gain; d[o + 12] = b.col[2] * gain; d[o + 13] = b.e;
+      d[o + 14] = b.own ?? -1;
     }
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, d, 0, n * 12);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, d, 0, n * 16);
     return n;
   }
 

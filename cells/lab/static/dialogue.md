@@ -416,6 +416,37 @@ at a tab · `?rev=0` the sheet as written · `?paused` · `?preview` the lab's c
 `revised`) is for a harness. The pictures here are made by `node cells/lab/views.mjs dialogue`
 from `client/dialogue/views.mjs`.
 
+## The rig
+
+The two men are skeletons now, not eight boxes (`rig.ts`). The proportions are real fractions of standing height,
+from Drillis and Contini's segment lengths: William is 1.78 m, the Stranger 1.81, the passengers 1.75. A pelvis,
+lower and upper back, neck and head; upper arms, forearms and hands; thighs, shins and feet. Each bone is a box
+along it, turned in any direction: the renderer's boxes now carry a full orientation (a quaternion) where they
+had only a turn about the vertical.
+
+- **Legs and trunk** are posed by angles: seated at 80° at the hip and 86° at the knee, the hip joints 57 cm up
+  on a 51 cm cushion (a measured seated eye height); a stride while walking; leaning forward through the rise as
+  he stands.
+- **Hands go where they hold something**, and the arms reach them by two-bone IK, the elbows dropping down and
+  out:
+  - William's paperback is open in his hands;
+  - the Stranger's notebook is in his hands as he pockets it, open on his right knee to write, lowered to his
+    lap after;
+  - otherwise palms on thighs, or at his sides swinging with the stride.
+- **Keypoints** (COCO-18, for the pose pass and the cards) come from the skeleton itself, not guessed from boxes.
+
+**The book.** As blocked out it was a 17 × 24 × 3 cm slab lying flat at the height of his lap. That's a bigger
+book than he'd carry, held where nobody reads. It's now an open paperback (11 × 18 cm a side, 1.2 cm thick),
+held 33 cm from his eyes with its pages turned up to face them, in a shallow V.
+
+Two things follow from this:
+
+- **The insert cameras moved.** A book held up to his face shows only its cover from the facing seat. BOOK now
+  looks over his right shoulder at the page, and NOTE looks down from just in front of the Stranger's face at
+  the notebook on his knee. This is how Sol drew the inserts: the "misreading" was the right reading.
+- **Shot 14 has his head down to the page.** It's his going back to the top of the page and starting again, so
+  his head is no longer turned to the Stranger there.
+
 ## The ride and the cues
 
 The camera rides with the carriage: a rig in a moving train isn't perfectly still against it. It gets a few

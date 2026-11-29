@@ -102,7 +102,9 @@ art kept, against chance; `lift` is the difference, and near 0 means the geometr
 | `st-14.webp` | 14, the book again | 0.11 | The same misreading. Its continuity with 3 is right: the same book, the same dog-ear, the chapter opening. |
 | `st-24.webp` | 24, the notebook | 0.17 | The same overhead view, but it reads as his lap (the grey coat, no invented furniture). "Waverley 22:47" is right. |
 
-The inserts are kept for now: an overhead view from his own eyes works as an insert. The armrests in 3 and 14 don't
+**Since then (the rig):** the book is now held up to his face, so from the facing seat it shows only its cover. The
+BOOK camera has moved over his shoulder to look at the page, as Sol drew it, so the overhead framing is no longer a
+misreading; the scores above are against the old plates. The inserts are kept for now: an overhead view from his own eyes works as an insert. The armrests in 3 and 14 don't
 belong to this carriage, though, and are worth one more pass, from the facing seat as the plate has it, or overhead
 with the teal moquette seat and no armrests.
 
