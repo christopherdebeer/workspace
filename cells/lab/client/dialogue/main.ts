@@ -419,9 +419,12 @@ const WILLIAM_PARTS = new Set(['william', 'william-head', 'william-face', 'book'
 function williamCard(shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3): ActorPlate | null {
   if (!cardsWanted() || !st.william || st.william.sit < 0.9) return null;
   const use = shot.setup === 'Reflection' ? (seeThrough(st.platform, shot.n) ? null : 'glass') : 'direct';
-  const a = ACTORS.find((x) => x.who === 'william' && x.use === use && R.hasCard(x.id));
   const wf = st.figures.find((f) => f.who === 'william');
-  if (!a || !wf) return null;
+  if (!wf) return null;
+  // (the beat by the blocking: turned once his head has turned toward the Stranger)
+  const beat = Math.abs(st.william.head ?? 0) > 0.2 ? 'turned' : 'reading';
+  const a = ACTORS.find((x) => x.who === 'william' && x.use === use && x.beat === beat && R.hasCard(x.id));
+  if (!a) return null;
   // (only near the angle the plate was made from: a seated man, the camera, or its mirror in the glass, within 40° of
   // the plate's view of his face)
   const side = Math.sign(target[2] - eye[2]) || 1, E: V3 = use === 'glass' ? [eye[0], eye[1], 2 * side * WALL - eye[2]] : eye;
@@ -430,8 +433,10 @@ function williamCard(shot: (typeof SHOTS)[number], st: ReturnType<typeof state>,
   return Math.abs(az - a.azimuth) <= 40 ? a : null;
 }
 /**
- * Place a card: its eyes onto the points `eyeR`, `eyeL` (world) as the camera sees them; the corners follow by the
- * same similarity (a flipped plate, in the glass, flipped first). Drawn at the depth of `head`.
+ * Place a card: the midpoint of its eyes onto the midpoint of `eyeR`, `eyeL` (world) as the camera sees them, scaled
+ * so the eyes are as far apart as there, and kept upright (a photographed head tilts; the blockout's eyes are level,
+ * and matching them would tilt the whole man). A flipped plate, in the glass, is flipped first. Drawn at the depth
+ * of `head`.
  */
 function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number) {
   const px = (p: V3): [number, number] | null => { const s = project(vp, p); return s ? [(s[0] * 0.5 + 0.5) * r.w, (0.5 - s[1] * 0.5) * r.h] : null; };
@@ -440,12 +445,10 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
   const flip = glassSide !== null;
   const img = (x: number, y: number): [number, number] => [flip ? a.width - x : x, y];
   const iR = img(...a.eyes.right), iL = img(...a.eyes.left);
-  // (as complex numbers: screen = k · image + b)
-  const dI: [number, number] = [iL[0] - iR[0], iL[1] - iR[1]], dS: [number, number] = [sL[0] - sR[0], sL[1] - sR[1]];
-  const den = dI[0] * dI[0] + dI[1] * dI[1];
-  const k: [number, number] = [(dS[0] * dI[0] + dS[1] * dI[1]) / den, (dS[1] * dI[0] - dS[0] * dI[1]) / den];
+  const k = Math.hypot(sL[0] - sR[0], sL[1] - sR[1]) / Math.hypot(iL[0] - iR[0], iL[1] - iR[1]);
+  const mI = [(iR[0] + iL[0]) / 2, (iR[1] + iL[1]) / 2], mS = [(sR[0] + sL[0]) / 2, (sR[1] + sL[1]) / 2];
   const map = (p: [number, number]): [number, number] => {
-    const x = p[0] - iR[0], y = p[1] - iR[1], X = k[0] * x - k[1] * y + sR[0], Y = k[1] * x + k[0] * y + sR[1];
+    const X = (p[0] - mI[0]) * k + mS[0], Y = (p[1] - mI[1]) * k + mS[1];
     return [(X / r.w) * 2 - 1, 1 - (Y / r.h) * 2];
   };
   // (the texture's corners, top left first: where each lands in the image, flipped or not, then on screen)

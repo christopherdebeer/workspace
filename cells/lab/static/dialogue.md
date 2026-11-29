@@ -323,6 +323,19 @@ The angles the plates have to match, in William's own frame, at eye level in eac
 So the glass needs his right cheek and ear from 52° round, in the beat where he has turned to the
 Stranger, not the one where he reads.
 
+Astra's second pair is that turn: eyes lifted to the Stranger, lips parted, the paperback open,
+one plate for C3 (23° round) and one from the window side (52°). Plates now carry their beat, and
+the blocking picks it: the reading plate while his head is forward (shots 7, 8), the turned plates
+once he has turned (9 to 20, the glass in 13). A card is kept upright, scaled by the eyes' spacing
+and placed by their midpoint: a photographed head tilts, the blockout's eyes are level, and
+matching them would tilt the whole man.
+
+The eyeline the turn has to find: the Stranger's eyes are 0.50–0.52 m from William's and 2° above
+them (shots 9, 13, 15; on screen within 2° of level). Both turned plates lift his gaze more than that,
+by eye 10–15°, which at that distance lands at the Stranger's hairline. Either the plates' gaze
+comes down, or the Stranger sits taller (an early-sixties man of some height, which the blocking,
+giving both men the same body, doesn't yet say).
+
 The limits: the people are eight boxes each, so their silhouettes, normals and lines are boxes.
 The pose is worked out from those boxes, and is right in its joints' places rather than their
 detail. Lines are one pixel wide. Use the plates for where things are and how big they are in
