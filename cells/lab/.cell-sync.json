@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:f218728e88985c47d020dbf4e8f76be488e020c517ba79c8c87071bec28ce1be",
-  "syncedAt": "2026-11-29T09:49:19.915Z",
+  "treeVersion": "tree:4353947085a9b3133457801ba04fa428820cc5c3feaf109a196cac0e9f0c3b77",
+  "syncedAt": "2026-11-29T11:02:29.586Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -685,7 +685,7 @@
     "devtools/deer-sim.ts": "sha256:9533a40d62fcfa5accc671580ae360e1238ac1768c7f6f82f745957bbb3decf1",
     "devtools/determinism.test.mjs": "sha256:d787773b47bb850635c8e0139de11e7deb726041c276e85277ea0c59d405edf4",
     "devtools/dialogue-plates.mjs": "sha256:2591632274907e405f32df3f70a9dd6e0fb9966c1203f4828bebd7018ba68c4f",
-    "devtools/dialogue-score.mjs": "sha256:8fe2ef8f06abfb56e8f4e1c8f50529a34cdd3633d73d826461c24afbce26103a",
+    "devtools/dialogue-score.mjs": "sha256:8c290993e81dfcaaa65b26d10a5af3dc9aa09d6d82c45d2e475b817d9ac35dfc",
     "devtools/dialogue.test.mjs": "sha256:fc110a91c81451854fecd7b3f85f7fbffe31316123ddebff75da595eba97c326",
     "devtools/drawer-check.mjs": "sha256:f187353770ca3a2199f40890c52399ff7c5568be9d0da4a9f420fa662e3d7c3f",
     "devtools/fab-evidence.ts": "sha256:c17f8cf77a3a45bbf82a858b991ebb286515e74d4824a1c4a29bae127b6a3f0e",
