@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:e4771ff92c469abd21cf377098bab21471521b65118e7db034f038bc0e25401f",
-  "syncedAt": "2026-11-29T17:17:41.566Z",
+  "treeVersion": "tree:74bbf936ee285f99dc26084e461908ab0395f5f4470b857cddb6c3f1ac750694",
+  "syncedAt": "2026-11-29T17:29:08.754Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -693,7 +693,7 @@
     "devtools/dialogue-project.mjs": "sha256:a8bb194a1d70677c1fea438b3c1f45484f77f7e40eab8a9e549ebbbc37ef57a3",
     "devtools/dialogue-score.mjs": "sha256:46217f2115c0ccba6abe2e525e0480f45bffcf79eb21f1c2f548572232d8a372",
     "devtools/dialogue-sources.mjs": "sha256:026f675c14c8ce4bb87cf1f72d0648608ee78fcce38512327cac1fd61d2da11d",
-    "devtools/dialogue-trial.mjs": "sha256:f400a38430fe28e59a72cf6965efe373fe0d744882809ceba437b17b0b8bfbe4",
+    "devtools/dialogue-trial.mjs": "sha256:55e6590c71f019d5aa98bb9ae8e9723117ec4b6a8003106ce29c923358171595",
     "devtools/dialogue.test.mjs": "sha256:4fe48152140f92426f290dd4c41e2d38e91d876e56c0babd7edd308e9ead8120",
     "devtools/drawer-check.mjs": "sha256:f187353770ca3a2199f40890c52399ff7c5568be9d0da4a9f420fa662e3d7c3f",
     "devtools/fab-evidence.ts": "sha256:c17f8cf77a3a45bbf82a858b991ebb286515e74d4824a1c4a29bae127b6a3f0e",
@@ -1980,7 +1980,7 @@
     "static/dialogue/st-24.webp": "sha256:74325116499a42b6561647803e70af6e974b999cf54ba502d77778a0fc9389db",
     "static/dialogue/st-26a.webp": "sha256:327d857ac1d7723b56b3cc71f055ee947316e062b1efa348437a426acb4a6ed8",
     "static/dialogue/st-26b.webp": "sha256:e10de8d4204041cb01965f511706f9d1fd17ce68f92d0afafd16ff63c9d9a379",
-    "static/dialogue/trial.md": "sha256:b8da3950e72781d8436015610712ac80d4e63009312d82f1689637ff12bf69d7",
+    "static/dialogue/trial.md": "sha256:faa3f18994c5c2c4a406b3db6a486a9241e629641d6d035e3356c82df2eb0b6c",
     "static/dialogue/v-cu-revised.jpg": "sha256:87f156e6331f903fb2362a5be33d24830d3e6fca4aa8da448fb7788666d4cc33",
     "static/dialogue/v-cu-written.jpg": "sha256:a8ccb3e6a27840736733bb0c636a85698033dbe5e4b836234618f199708c0675",
     "static/dialogue/v-exit-revised.jpg": "sha256:4da49ca7acd3872b7bf37059426e2504e380bae0da1c25bdd1fbb38c3abe0bca",

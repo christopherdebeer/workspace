@@ -72,7 +72,7 @@ import json,sys
 from PIL import Image,ImageDraw
 k,plan=sys.argv[1],json.load(open(sys.argv[2]))['shots']
 W,H,C=320,180,6; R=(len(plan)+C-1)//C; sheet=Image.new('RGB',(W*C,H*R),(0,0,0)); d=ImageDraw.Draw(sheet)
-col={'ready':(80,200,120),'thin':(240,180,40),'still':(230,70,60)}
+col={'ready':(80,200,120),'made':(80,160,230),'thin':(240,180,40),'still':(230,70,60)}
 for i,p in enumerate(plan):
   x,y=(i%C)*W,(i//C)*H; f=p['medias']['start_image']; sheet.paste(Image.open((sys.argv[3]+'/'+f) if f.startswith('static/') else (k+'/'+f)).convert('RGB').resize((W,H)),(x,y))
   d.rectangle([x,y,x+W-1,y+22],fill=(0,0,0)); d.text((x+6,y+5),f"{p['n']} {p['cam']} {p['setup']}",fill=(255,255,255))
