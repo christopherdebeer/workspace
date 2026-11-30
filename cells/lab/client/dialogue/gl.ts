@@ -119,6 +119,23 @@ void main(){ vUv=p.zw; gl_Position=vec4(p.xy,0.,1.); }`;
 const CARD_FS = `#version 300 es
 precision highp float; in vec2 vUv; uniform sampler2D tex; uniform float gain; uniform float depth; uniform int add; out vec4 o;
 void main(){ vec4 c=texture(tex,vUv); if(c.a<.04) discard; gl_FragDepth=depth; o=add==1?vec4(c.rgb*c.a*gain,1.):vec4(c.rgb,c.a); }`;
+// (a relief card: the same card as a grid. Each point is where the flat card is placed as the shot's own camera
+// sees it at this moment, taken out along that camera's ray to the eyes' depth plus its depth relative to the eyes
+// (rd-<card>.png), then drawn through the camera as it is now: identical to the flat card from the shot's camera,
+// with its own depth for occlusion and its own parallax once the camera moves. The placement stays the flat card's,
+// registered every frame; only the shape is added: research.md, 2c.)
+const RELIEF_VS = `#version 300 es
+layout(location=0) in vec2 uv; layout(location=1) in float dz;
+uniform vec2 c0, c1, c2, c3; uniform vec3 eye, fw, rt, up; uniform vec2 tan2; uniform float hd, k; uniform mat4 vp;
+out vec2 vUv;
+void main(){
+  vec2 xy=mix(mix(c0,c1,uv.x),mix(c3,c2,uv.x),uv.y);              // where the card is placed, seen from the shot's camera
+  vec3 P=eye+(fw+xy.x*tan2.x*rt+xy.y*tan2.y*up)*(hd+dz*k);         // out along that camera's ray, to the eyes' depth and its shape
+  vUv=uv; gl_Position=vp*vec4(P,1.);                               // seen from wherever the camera is now
+}`;
+const RELIEF_FS = `#version 300 es
+precision highp float; in vec2 vUv; uniform sampler2D tex; out vec4 o;
+void main(){ vec4 c=texture(tex,vUv); if(c.a<.04) discard; o=c; }`;
 const LINE_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 c; uniform mat4 vp; out vec3 vc;
 void main(){ vc=c; gl_Position=vp*vec4(p,1.); }`;
@@ -200,6 +217,8 @@ export class Renderer {
   private proj: WebGLProgram;
   private card: WebGLProgram; private cu: Record<string, WebGLUniformLocation | null>; private cvao: WebGLVertexArrayObject; private cbuf: WebGLBuffer;
   private cardTex = new Map<string, WebGLTexture>();
+  private relief: WebGLProgram; private ru: Record<string, WebGLUniformLocation | null>;
+  private reliefMesh = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   private pu: Record<string, WebGLUniformLocation | null>;
   private meshVao = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   meshes: Record<string, Mesh> = {};
@@ -216,6 +235,8 @@ export class Renderer {
     this.proj = compile(gl, BOX_VS, PROJ_FS);
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
+    this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
+    this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
     this.cbuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
@@ -402,6 +423,48 @@ export class Renderer {
     this.cardTex.set(id, t);
   }
   hasCard(id: string) { return this.cardTex.has(id); }
+
+  /** a card's relief: its offset map (grey 128 + 320 × metres, + farther), one grid point per pixel */
+  addRelief(id: string, map: ImageData) {
+    const gl = this.gl, { width: w, height: h, data } = map;
+    const v = new Float32Array(w * h * 3);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; v[i * 3] = x / (w - 1); v[i * 3 + 1] = y / (h - 1); v[i * 3 + 2] = (data[i * 4] - 128) / 320;
+    }
+    const idx = new Uint32Array((w - 1) * (h - 1) * 6); let j = 0;
+    for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+      const a = y * w + x, b = a + 1, c = a + w, d = c + 1;
+      idx.set([a, c, b, b, c, d], j); j += 6;
+    }
+    const vao = gl.createVertexArray()!; gl.bindVertexArray(vao);
+    const vb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 12, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 12, 8);
+    const ib = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.reliefMesh.set(id, { vao, count: idx.length });
+  }
+  hasRelief(id: string) { return this.reliefMesh.has(id); }
+
+  /**
+   * Draw a card as relief: `corners` where the card is placed through the shot's own camera `ref` (its eye, forward,
+   * right and up, the tangents of its half angles); `hd` the eyes' distance along that forward; `k` the depth's
+   * strength (0: the flat card at the eyes' depth); `vp` the camera it's seen through now.
+   */
+  drawRelief(id: string, corners: [number, number][], ref: { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] }, hd: number, k: number, vp: M4) {
+    const cam = ref;
+    const gl = this.gl, t = this.cardTex.get(id), m = this.reliefMesh.get(id); if (!t || !m) return;
+    gl.useProgram(this.relief); gl.bindVertexArray(m.vao);
+    corners.forEach((c, i) => gl.uniform2f(this.ru[`c${i}`], c[0], c[1]));
+    gl.uniform3fv(this.ru.eye, cam.eye); gl.uniform3fv(this.ru.fw, cam.fw); gl.uniform3fv(this.ru.rt, cam.rt); gl.uniform3fv(this.ru.up, cam.up);
+    gl.uniform2f(this.ru.tan2, cam.tan2[0], cam.tan2[1]); gl.uniform1f(this.ru.hd, hd); gl.uniform1f(this.ru.k, k);
+    gl.uniformMatrix4fv(this.ru.vp, false, vp);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.ru.tex, 0);
+    gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.STENCIL_TEST);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
+  }
 
   /**
    * Draw an actor card: `corners` its image's corners (top left, top right, bottom right, bottom left) in clip x, y,

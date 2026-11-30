@@ -480,6 +480,20 @@ projection where a made still would otherwise cover it, as in 1 and 13.)
 come out half his size and floating over the Stranger. Now he stands in front of him at full height, as in Astra's
 frame.
 
+**Cards in relief.** Six cards now have depth (`rd-*.png`, baked from Sol and Astra's maps by
+`devtools/relief/bake.py`): William reading (which "he heard" shares), William turned, the Stranger in C2 and in C4,
+the Stranger standing, and William leaving. Each is drawn as a grid rather than a flat quad:
+1. The card is placed exactly as before, registered by its eyes, body or feet, but through the shot's own camera at
+   that moment.
+2. Each point is taken out along that camera's ray to the eyes' depth plus its own depth relative to the eyes.
+3. It's drawn through the camera as it is now.
+
+From the shot's camera it's the flat card, pixel for pixel. It also has its own depth: a seat back or a knee hides
+per pixel, not at one depth for the whole head. When the camera moves (the ride, the push in 18, a free camera),
+it has its own parallax. The push ends where the flat card does, because the placement is still made every frame
+and only the shape is added. `?relief=0` draws the flat cards; `?relief=2` doubles the depth, to see it. The cards
+in the glass stay flat.
+
 ## The voices
 
 The film opens paused on the Projected pass. Press Play: browsers only start sound from a person's own tap, and

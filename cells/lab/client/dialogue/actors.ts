@@ -38,6 +38,8 @@ export interface ActorPlate {
   /** a standing plate's ankles (their midpoint, image pixels): it's scaled by the height from the eyes to here, not by
    * the eyes' spacing, which on a turned face is a few pixels and a small error in it a large one in scale */
   feet?: [number, number];
+  /** its relief (rd-<card>.png, devtools/relief/bake.py): the shape added to the placed card, where there is one */
+  relief?: string;
   /** chosen only where a cut asks for it (a clip's `cards`), never by angle alone */
   forced?: boolean;
   note: string;
@@ -45,7 +47,7 @@ export interface ActorPlate {
 
 export const ACTORS: ActorPlate[] = [
   {
-    id: 'william-direct', who: 'william', image: 'a-william-direct.webp', width: 1122, height: 1402,
+    id: 'william-direct', who: 'william', relief: 'rd-william-direct.png', image: 'a-william-direct.webp', width: 1122, height: 1402,
     eyes: { right: [527, 307], left: [645, 302] }, use: 'direct', azimuth: -11, beat: 'reading',
     // (the same body as the turned C3 plate, which was edited from this one: book within 0.2 px, the rest within noise)
     body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },
@@ -57,7 +59,7 @@ export const ACTORS: ActorPlate[] = [
     note: 'Astra, from R01: from the window side, for C5’s view of him in the glass. Shot 13 has the mirrored C5 52° to the right of his face (28° of his body), level; his head there is turned 24° toward the Stranger, where this plate has him reading.',
   },
   {
-    id: 'william-turn-c3', who: 'william', image: 'a-william-turn-c3.webp', width: 1122, height: 1402,
+    id: 'william-turn-c3', who: 'william', relief: 'rd-william-turn-c3.png', image: 'a-william-turn-c3.webp', width: 1122, height: 1402,
     eyes: { right: [626, 269], left: [710, 244] }, use: 'direct', azimuth: 23, beat: 'turned',
     body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },
     note: 'Astra: the turn beat for shot 9 (C3, 23° to the right of his face): eyes lifted to the Stranger, lips parted, the paperback open. Pupils measured by Astra.',
@@ -68,27 +70,27 @@ export const ACTORS: ActorPlate[] = [
     note: 'Astra: the turn beat from the window side for shot 13 (C5 mirrored, 52° to the right of his face), more of his right cheek and ear; full brightness, unflipped (the renderer flips and dims it once). Pupils measured by Astra.',
   },
   {
-    id: 'stranger-c2', who: 'stranger', image: 'a-stranger-c2.webp', width: 1024, height: 1536,
+    id: 'stranger-c2', who: 'stranger', relief: 'rd-stranger-c2.png', image: 'a-stranger-c2.webp', width: 1024, height: 1536,
     eyes: { right: [398, 232], left: [504, 212] }, use: 'direct', azimuth: 8, beat: 'any',
     note: 'Astra, from R02: the Stranger for the C2 two-shot, empty hands, lips slightly parted, his attention on William at screen left; for shot 7 (“So what you reading, eh?”) and opposite the turned William in 15. Alpha 253 at most as made, brought to 255.',
   },
   {
-    id: 'stranger-c4', who: 'stranger', image: 'a-stranger-c4.webp', width: 1672, height: 941,
+    id: 'stranger-c4', who: 'stranger', relief: 'rd-stranger-c4.png', image: 'a-stranger-c4.webp', width: 1672, height: 941,
     eyes: { right: [681, 355], left: [857, 365] }, use: 'direct', azimuth: 10, beat: 'any', cams: ['C4'], lenses: [50],
     note: 'Sol: the Stranger close, head and shoulders, for C4 on 50 mm (shots 20, 23 and 25; cropped at the chest, so at 35 mm its edge is in frame and stranger-c2 stands in), his head turned a little toward William, watching. Pupils marked by hand; the matte pulled in a pixel and its fringe recoloured (a red and yellow halo at the hair).',
   },
   {
-    id: 'stranger-standing', who: 'stranger', image: 'a-stranger-standing.webp', width: 1672, height: 941,
+    id: 'stranger-standing', who: 'stranger', relief: 'rd-stranger-standing.png', image: 'a-stranger-standing.webp', width: 1672, height: 941,
     eyes: { right: [790, 83], left: [830, 78] }, feet: [812, 882], use: 'direct', azimuth: 0, beat: 'any', posture: 'standing',
     note: 'Sol: the Stranger on his feet, full length, facing the lens, overcoat buttoned: rising out of his seat in 5 (C7) and walking up the aisle in 6 (C1). Pupils marked by hand (a 40 px eye span: placement is good to a few percent).',
   },
   {
-    id: 'william-leaving', who: 'william', image: 'a-william-leaving.webp', width: 1672, height: 941,
+    id: 'william-leaving', who: 'william', relief: 'rd-william-leaving.png', image: 'a-william-leaving.webp', width: 1672, height: 941,
     eyes: { right: [881, 100], left: [903, 99] }, feet: [770, 882], use: 'direct', azimuth: 65, beat: 'any', posture: 'standing',
     note: 'Sol: William standing to leave, walking to frame right, his bag on his shoulder, the book put away: for 22 (C8) and behind in 23. Three-quarter, so the far eye is half behind the nose and its mark an estimate; the eye span is only 22 px, and the scale with it.',
   },
   {
-    id: 'william-heard', who: 'william', image: 'a-william-heard.webp', width: 1122, height: 1402,
+    id: 'william-heard', who: 'william', relief: 'rd-william-direct.png', image: 'a-william-heard.webp', width: 1122, height: 1402,
     eyes: { right: [527, 307], left: [645, 302] }, use: 'direct', azimuth: -11, beat: 'any', forced: true,
     body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },
     note: 'Astra, round 3: "he heard", for the two-shot (C2) through "I’ve been watching you": his eyes have gone to the Stranger, his chin still over the book. Edited from william-direct (the body within noise of it), so it shares its body marks and registers exactly over it; only the eyes and brow move.',

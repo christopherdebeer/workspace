@@ -497,11 +497,24 @@ function drawPose(r: Rect, vp: M4, people: InView[]) {
 
 // ─── actor cards (actors.ts): cutouts registered at the eyes, in place of a man's blockout ───
 let cardsLoading = false;
+/** relief cards (research.md, 2c): on unless `?relief=0`; `?relief=2` doubles the depth, to see it */
+const RELIEF = q.get('relief') !== '0';
+const RELIEF_K = Number(q.get('relief')) > 0 ? Number(q.get('relief')) : 1;
 function cardsWanted() { return q.has('cards') || pass === 'projected'; }
 function loadCards() {
   if (cardsLoading) return;
   cardsLoading = true;
   for (const a of ACTORS) { const im = new Image(); im.onload = () => { R.addCard(a.id, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + a.image; }
+  // (each card's relief, where it has one: its offset map read back as pixels, made into a grid)
+  for (const a of ACTORS) if (a.relief && RELIEF) {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(im, 0, 0);
+      R.addRelief(a.id, x.getImageData(0, 0, im.width, im.height)); if (!playing) draw();
+    };
+    im.src = (document.documentElement.dataset.assets ?? '') + a.relief;
+  }
 }
 /** what each man's card stands in for: his blockout and the prop he holds */
 const PARTS: Record<'william' | 'stranger', Set<string>> = {
@@ -582,7 +595,7 @@ const placedCards: { id: string; k: number; eyes: number[][]; body: number[][] |
  * and matching them would tilt the whole man). A flipped plate, in the glass, is flipped first. Drawn at the depth
  * of `head`.
  */
-function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number, bodyAt?: V3[], ankles?: V3): { id: string; corners: [number, number][]; depth: number; glassSide: number | null; gain: number } | undefined {
+function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number, bodyAt?: V3[], ankles?: V3, quiet = false): { id: string; corners: [number, number][]; depth: number; glassSide: number | null; gain: number } | undefined {
   const px = (p: V3): [number, number] | null => { const s = project(vp, p); return s ? [(s[0] * 0.5 + 0.5) * r.w, (0.5 - s[1] * 0.5) * r.h] : null; };
   const sR = px(eyeR), sL = px(eyeL);
   if (!sR || !sL) return undefined;
@@ -604,7 +617,7 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
     src.forEach((p, j) => { const ax = p[0] - ms[0], ay = p[1] - ms[1]; num += ax * (dst[j][0] - md[0]) + ay * (dst[j][1] - md[1]); den += ax * ax + ay * ay; });
     k = num / den; mI = ms; mS = md;
   }
-  placedCards.push({ id: a.id, k, eyes: [a.eyes.right, a.eyes.left].map((p) => { const q = img(...p); return [(q[0] - mI[0]) * k + mS[0], (q[1] - mI[1]) * k + mS[1]]; }),
+  if (!quiet) placedCards.push({ id: a.id, k, eyes: [a.eyes.right, a.eyes.left].map((p) => { const q = img(...p); return [(q[0] - mI[0]) * k + mS[0], (q[1] - mI[1]) * k + mS[1]]; }),
     body: a.body ? BODY_KEYS.map((key) => { const q = img(...a.body![key]); return [(q[0] - mI[0]) * k + mS[0], (q[1] - mI[1]) * k + mS[1]]; }) : null });
   const map = (p: [number, number]): [number, number] => {
     const X = (p[0] - mI[0]) * k + mS[0], Y = (p[1] - mI[1]) * k + mS[1];
@@ -714,13 +727,22 @@ function draw() {
       const placed = cards.map((x) => ({ ...x, f: st.figures.find((f) => f.who === x.who)! }))
         .sort((a, b) => Math.hypot(...sub(b.f.head, cam.eye)) - Math.hypot(...sub(a.f.head, cam.eye)));
       placedCards.length = 0;
-      const quads: NonNullable<ReturnType<typeof placeCard>>[] = [];
+      // (the shot's own camera, or the clip's, without the ride: a relief's shape is made from it, whatever the camera does)
+      const rc = clip?.cam && CAMS[clip.cam] ? { eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) } : (shotCam(i, 0) ?? cam);
+      const refVp = mul(perspective(vfovAt(rc.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(rc.eye, rc.target, [0, 1, 0]));
+      const quads: (NonNullable<ReturnType<typeof placeCard>> & { rel?: { corners: [number, number][]; eyes: V3 } })[] = [];
       for (const { who, card, f } of placed) {
         const pose = who === 'william' ? st.william : st.stranger, ref = q.get('reg') === 'eyes' ? null : bodyRef(who);
         const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z + 0.6 * (pose.sway ?? 0)] as V3; }) : undefined;
         const ankles: V3 = [(f.joints[10][0] + f.joints[13][0]) / 2, (f.joints[10][1] + f.joints[13][1]) / 2, (f.joints[10][2] + f.joints[13][2]) / 2];
         let qd;
-        if (card.use === 'direct') qd = placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles);
+        if (card.use === 'direct') {
+          qd = placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles);
+          const rq = RELIEF && R.hasRelief(card.id) ? placeCard(card, refVp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles, true) : undefined;
+          const eyes: V3 = [0, 1, 2].map((j) => (f.joints[14][j] + f.joints[15][j]) / 2) as V3;
+          if (qd) quads.push({ ...qd, rel: rq ? { corners: rq.corners, eyes } : undefined });
+          continue;
+        }
         else {
           const side = Math.sign(cam.target[2] - cam.eye[2]) || 1, wz = side * WALL, m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
           qd = placeCard(card, vp, r, m(f.joints[14]), m(f.joints[15]), m(f.head), side, 0.26 - 0.18 * lit);
@@ -732,7 +754,13 @@ function draw() {
       // (the carriage's depth again, the reflections having cleared it: so the seats in front of a man hide his card)
       const direct = quads.filter((x) => x.glassSide === null);
       if (direct.length) R.depthOnly(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye);
-      for (const x of direct) R.drawCard(x.id, x.corners, x.depth, null, x.gain);
+      // (a card with a relief drawn as one, its shape made from the shot's own camera)
+      const fw = norm(sub(rc.target, rc.eye)), rt = norm(cross(fw, [0, 1, 0])), upv = cross(rt, fw), ty = Math.tan(vfovAt(rc.mm, r.w / r.h) / 2);
+      const basis = { eye: rc.eye, fw, rt, up: upv, tan2: [ty * r.w / r.h, ty] as [number, number] };
+      for (const x of direct) {
+        if (x.rel) R.drawRelief(x.id, x.rel.corners, basis, dot(sub(x.rel.eyes, rc.eye), fw), RELIEF_K, vp);
+        else R.drawCard(x.id, x.corners, x.depth, null, x.gain);
+      }
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });

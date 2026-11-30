@@ -175,3 +175,37 @@ Fit to the rig (median): the Stranger in C2 1.6–2.7 cm, the Stranger in C4 2.8
 4. **Silhouettes:** cut the grid where depth jumps, feather the edge. Orbits stay under about 10°.
 
 The compositing is `devtools/relief/comp.py`.
+
+## 2d. Relief cards in the player (2026-11-30)
+
+Built as planned in 2c: the placement is the flat card's, and only the shape is added.
+
+- **The maps** (`devtools/relief/bake.py`): each card's depth is fitted to the rig in the test scene that fits it
+  best, and stored as depth relative to the eyes. A scene only counts if it sees his face: the C4 Stranger's only
+  scene (9) saw his shoulder, and that fit had put his chest 14 cm in front of his eyes. He takes an anatomical
+  scale instead: chest and shoulders 10 cm behind the eyes. The fits run 1.5 cm (the Stranger in C2) to 6.7 cm
+  (William reading). The depth spans 30–35 cm on William reading and turned (book and knees forward) and 5 cm on
+  the Stranger standing.
+- **The drawing** (`gl.ts`, `drawRelief`): the card is placed through the shot's own camera, without the ride, at
+  this moment. Each grid point goes out along that camera's ray to the eyes' depth plus its own, then through the
+  camera as it is now.
+- **A first attempt was wrong, usefully.** It put the points on the flat card's plane through the current camera,
+  then pushed them toward the lens by their depth. That added the photograph's perspective a second time: the book
+  came out a fifth too big. Points have to go out along the rays of the camera the card is seen from.
+
+![In the player, flat against relief: the two-shot orbited 10° and dollied 30 cm, the end of the push in 18, the turn in 9, the leaving in 22 and the wide in 6, each orbited](dialogue/research-relief-player.jpg)
+
+What it does (`devtools/dialogue-relief.mjs`, against `?relief=0`):
+- **From the shot's camera it's the flat card:** a mean pixel difference of 0.03–0.5 across the five tests,
+  from the per-pixel occlusion.
+- **The push (18) now holds.** At the end of the push the Stranger is where the flat card puts him, at the same size.
+  2c's runaway came from a depth fitted once; this one is fixed to the rig's eyes every frame.
+- **Moved cameras:** the orbits and dollies hold. Book and knees come forward, and a face turns a little with the
+  camera. Where a head is turned well away from the lens (the Stranger in 22), the flat card visibly changes size
+  as the camera moves, because its eye spacing foreshortens. The relief keeps its size, being a solid placed once
+  per frame from the shot's camera.
+- **The wide (6):** no difference worth the name, as 2c predicted. It costs nothing to keep.
+
+**Still to do:** cut the grid where depth jumps sharply (not needed yet: within these small moves, the stretched
+grid doesn't show); depth for the glass cards and for Astra's round 3 cards (william-heard borrows william-direct's);
+and a card made at the push's final size for 18's end (the texture is magnified there).
