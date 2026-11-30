@@ -51,6 +51,9 @@ export interface ActorPlate {
   madeAt?: { head: [number, number]; offset: [number, number, number]; dist: number; f: number };
   /** a second card of the same face, and the morph between them (devtools/relief/morph.py): the face's controls */
   morph?: { with: string; map: string; brows: string };
+  /** a mouth that speaks: its morph's first control driven by the man's lines (0 the first card's mouth, open; 1 the
+   * second's, closed), where no take directs it */
+  speaks?: boolean;
   /** chosen only where a cut asks for it (a clip's `cards`), never by angle alone */
   forced?: boolean;
   note: string;
@@ -117,5 +120,11 @@ export const ACTORS: ActorPlate[] = [
     eyes: { right: [72, 72], left: [90, 72] }, use: 'direct', azimuth: 10, beat: 'any', cams: ['C1'], lenses: [35], shots: [21],
     madeAt: { head: [80, 67], offset: [0.021, -0.08, 0.308], dist: 5.04, f: 1555.56 },
     note: 'Astra, round 3 (r3-06-sit): the Stranger seated beside William, looking down at his book, from C1: for 21. (Not 2, where he watches from across the carriage, nor 6, where he walks in.) Placed where Astra drew him: 31 cm nearer the window, 8 cm lower than the blocking.',
+  },
+  {
+    id: 'stranger-window', who: 'stranger', image: 'a-stranger-window-a.webp', width: 1122, height: 1402,
+    eyes: { right: [388, 251], left: [492, 230] }, use: 'glass', azimuth: 31, beat: 'any', relief: 'rd-stranger-window-a.png',
+    morph: { with: 'a-stranger-window-b.webp', map: 'rd-morph-stranger-window-a.png', brows: 'rd-morph-stranger-window-a-brows.png' }, speaks: true,
+    note: 'Astra, round 4: the Stranger seated, from his window side, for 13 in the glass (31° from his face there; William’s window cards are at 52°). Two cards edited in place around the mouth only: a, “I doubt that you would”, lips parted; b, the public half-smile, closed. One card with a mouth control between them (devtools/relief/morph.py --mouth), driven by his line. Pupils Astra’s.',
   },
 ];

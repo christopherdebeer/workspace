@@ -834,7 +834,11 @@ function draw() {
         const trunk = chest ? { at: hips, rise: [hips[1] + 0.05, shoulders[1] - 0.05] as [number, number], yaw: chest } : undefined;
         const twisted = (p: V3): V3 => { const r = rotY([p[0] - hips[0], 0, p[2] - hips[2]], chest); return [hips[0] + r[0], p[1], hips[2] + r[2]]; };
         const pivNow = chest ? twisted(piv) : piv;
-        const morph = card.morph && glassSide === null ? { tex2: `${card.id}:with`, map: `${card.id}:map`, brows_map: `${card.id}:brows`, size: [card.width, card.height] as [number, number], eyes: tk?.eyes ?? 0, brows: tk?.brows ?? 0 } : undefined;
+        // (a mouth that speaks, where no take directs it: open and closing at a syllable's pace through his lines, closed
+        // outside them)
+        const talking = card.speaks && !tk ? CUES.some((c) => c.who.toLowerCase().includes(who) && ts >= c.from && ts <= c.to) : false;
+        const mouth = card.speaks && !tk ? (talking ? 0.5 + 0.5 * Math.sin(2 * Math.PI * 4.2 * ts + 1.3 * Math.sin(2 * Math.PI * 1.1 * ts)) : 1) : null;
+        const morph = card.morph ? { tex2: `${card.id}:with`, map: `${card.id}:map`, brows_map: `${card.id}:brows`, size: [card.width, card.height] as [number, number], eyes: mouth ?? tk?.eyes ?? 0, brows: tk?.brows ?? 0 } : undefined;
         return { corners: rq.corners, ref: basis, hd: dot(sub(mid(J[14], J[15]), rc.eye), fw), k: RELIEF_K,
           head: { pivot: pivNow, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch, trunk }, morph };
       };

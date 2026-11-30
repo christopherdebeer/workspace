@@ -77,6 +77,19 @@
    5.3
   ]
  },
+ "stranger-window-a": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   140
+  ],
+  "dz_cm": [
+   -22.5,
+   -4.7,
+   6.2
+  ]
+ },
  "stranger-c4": {
   "fit": "anatomical",
   "median_err_cm": null,

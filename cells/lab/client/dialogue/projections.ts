@@ -60,4 +60,15 @@ export const OBSERVATIONS: Observation[] = [
     eye: [1.6, 1.6, -0.3], target: [-1.3, 1.45, 0.75], mm: 50, aspect: 16 / 9, geo: 2, colour: [0.55, 0.45, 1],
     note: 'Astra, round 3: the second frame of 22, William up the aisle, a passenger head down behind; all three cut out (23%). Registered (scale 0.996, shift −5, +11 px). With the first, each fills where the other’s people were.',
   },
+  // (round 4: Astra's empty set from the two cameras no photograph had seen from: the far end (5) and the platform (26))
+  {
+    id: 'c7-astra', image: 'g-c7-astra.jpg', plate: 'p-05-empty-169-g2',
+    eye: [-2.0, 1.24, -0.5], target: [-3.26, 1.24, -0.5], mm: 35, aspect: 16 / 9, geo: 2, colour: [0.2, 0.9, 0.6],
+    note: 'Astra, round 4: the empty carriage from C7, toward the far end (5), over its empty plate. Lines against the plate as made (registering made them worse).',
+  },
+  {
+    id: 'c6-astra', image: 'g-c6-astra.jpg', plate: 'p-26-empty-169-g2',
+    eye: [3.4, 1.25, 1.25], target: [0.58, 1.42, 2.28], mm: 50, aspect: 16 / 9, geo: 2, colour: [0.95, 0.6, 0.85],
+    note: 'Astra, round 4: the empty platform at night from C6, through the front bay’s window, over its empty plate: the station never photographed before. As made.',
+  },
 ];

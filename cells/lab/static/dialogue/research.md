@@ -480,3 +480,30 @@ the least that still reads as a turn.) This is the case Sol named: a larger turn
 where a targeted extra view earns its cost. The face brief's addendum asks for it: the leaving card turned 20° and
 10° to the Stranger, edited above the hips only. With it, the turn is a morph between two registered cards, as the
 eyes are, and the twist carries only the in-between.
+
+## 3c. Round 4 in (2026-11-30)
+
+Astra's answers to the round 4 brief:
+- **The empty carriage from C7 (5) and the empty platform from C6 (26)** are set photographs now (`c7-astra`,
+  `c6-astra`), used as made. Registering them made their lines worse: Astra's own overlays show them on the plate.
+  Coverage: **5 from 76–85% to 100%, 26 from 34% to 100%.**
+- **The book (3, 14):** `r4-03` and `r4-14`, over the rig's new book plate, replace Sol's stills:
+  - real hands, the teal moquette, our grey table;
+  - "Chapter One" on the first page;
+  - in 14, a finger back at the top of it.
+- **The Stranger in the glass (13):** `stranger-window`, seen 31° from his face on his window side, with relief
+  (Depth Anything V2, the calibrated scale).
+  - **The two beats were edited in place:** the cards differ only around the mouth (3,388 pixels changed, alpha
+    identical), as the face brief asks. So they're one card with a mouth control between them (`morph.py --mouth`):
+    lips parted ("I doubt that you would") to the closed public half-smile.
+  - **The control speaks:** where no take directs it, the mouth opens and closes at a syllable's pace through his
+    lines and rests closed outside them (`speaks` in actors.ts). Crude lip motion, but it moves.
+  - **13 drops Sol's still** and plays live: the reflected carriage, William's glass card and the Stranger's, both
+    in relief, the heads drifting.
+
+Still open:
+- **26:** the platform is projected now, but William on it has no card (he's seen from behind, walking away), so
+  Sol's stills stay over it for now. Needed: William from behind, standing, bag on his shoulder, from C6.
+- **5:** the Stranger rising out of his seat has no card between seated and standing (blockout for a moment at the
+  end of the shot).
+- **24:** the notebook insert is still Sol's still.

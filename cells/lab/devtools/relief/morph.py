@@ -15,10 +15,13 @@ import sys, os, numpy as np, cv2
 A, B, OUT = sys.argv[1:4]
 a = cv2.imread(A, cv2.IMREAD_UNCHANGED); b = cv2.imread(B, cv2.IMREAD_UNCHANGED); h, w = a.shape[:2]
 EYES = [(527, 307), (645, 302)]
+# (`--mouth x,y,rx,ry`: a pair edited in place around the mouth (the Stranger's glass cards): one control, the mouth's
+# ellipse, in the first mask's place; no brows; no colour match, the rest of the two cards being the same pixels)
+MOUTH = tuple(int(v) for v in sys.argv[sys.argv.index('--mouth') + 1].split(',')) if '--mouth' in sys.argv else None
 # (the face's box, for the colour match and the flow)
-x0, x1, y0, y1 = 400, 780, 170, 480
+x0, x1, y0, y1 = (400, 780, 170, 480) if '--mouth' not in sys.argv else (0, w, 0, h)
 bm = b.copy()
-for c in range(3):
+for c in (range(3) if not MOUTH else []):
     fa, fb = a[y0:y1, x0:x1, c].astype(np.float32), b[y0:y1, x0:x1, c].astype(np.float32)
     k = fa.std() / max(1e-3, fb.std()); bm[..., c] = np.clip((b[..., c] - fb.mean()) * k + fa.mean(), 0, 255)
 cv2.imwrite(os.path.join(OUT, os.path.basename(B).replace('.webp', '-m.webp')), bm, [cv2.IMWRITE_WEBP_QUALITY, 95])
@@ -29,7 +32,8 @@ F = dis.calc(ga, gb, None)            # a(x) ~ b(x + F(x))
 F = cv2.GaussianBlur(F, (0, 0), 3)
 # (the masks: each eye's lids and socket, an ellipse; each brow, a band above it; feathered)
 eyes = np.zeros((h, w), np.float32); brows = np.zeros((h, w), np.float32)
-for (ex, ey) in EYES:
+if MOUTH: cv2.ellipse(eyes, MOUTH[:2], MOUTH[2:], 0, 0, 360, 1, -1)
+for (ex, ey) in ([] if MOUTH else EYES):
     cv2.ellipse(eyes, (ex, ey + 2), (46, 26), 0, 0, 360, 1, -1)
     cv2.ellipse(brows, (ex, ey - 34), (58, 22), 0, 0, 360, 1, -1)
 brows = np.clip(brows - eyes, 0, 1)
