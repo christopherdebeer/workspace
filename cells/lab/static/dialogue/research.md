@@ -603,3 +603,49 @@ stands (0.25–0.38, 21°), the same.
   alone. Astra's "Good evening" frame is re-timed to the shorter clip.
 - **For cut A's full shot,** a card of William walking toward the lens, bag on his shoulder, belongs in the next
   brief, with 21's reaction to the announcement.
+
+## 5. Cut C, and B straight to the platform (2026-11-30)
+
+Sol's proposal: keep the platform as the last image, but lose the Stranger's ending (the entry, the smile going).
+Even an unreadable entry tells us the encounter was an event in somebody's scheme, and a private reaction gives the
+Stranger the last word. Leave him on "Good evening", and go with William.
+
+**B · Exit** (`?cut=b&end=exit`): cut B through the announcement and "Good evening", then from William clearing the
+Stranger (22, cut at 0.7) straight to the platform (26) and black. No 23–25. B and C now share the same dramatic
+decision. The difference left to judge is what the cut does to our relationship with William: in B we find him
+outside; in C we go with him as far as the train allows.
+
+**Cut C** (`?cut=c`): one continuous camera (`cutC` in cut.ts; `path`, eased keys in source seconds, the ride's
+shake on top).
+- **Placement:** at the aisle end of the empty facing bench, seated eye height, 35 mm. It's where C2, C3 and C4
+  stand, so most of the scene runs through angles the cards were made for.
+- **The opening:** it begins on William reading. The Stranger gets up and comes down the aisle out of frame, and
+  sits before we've had a good look at him, so "I've been watching you" lands on a quiet opening we've just sat
+  through. It eases back to an untidy two-shot as he sits and holds there through "watching you".
+- **The middle:** when William breaks to his book after "Do I know you?", it moves toward the window end (shoulder,
+  page, glass). It stays on his side of the two-shot through the ledger and "accountant".
+- **The exit:**
+  1. On "Good evening" it slides back to the aisle end. His jacket fills the frame as he squeezes past the knees,
+     and it catches his shoulder as he clears the seat.
+  2. It turns with him (the Stranger falls out of frame) and travels a little way up the aisle behind him.
+  3. It comes level with the front bay's window, finds him on the platform with his bag, and rests.
+  4. The train makes the last move. Black at 141.8 s, while he's plainly there, the train carrying on into it.
+
+![Cut C: William reading, the Stranger arriving, the two-shot, the window end, the squeeze, the aisle (dark: see below), the platform from the window](dialogue/research-cut-c.jpg)
+
+**What C exposed, and what was fixed for it:**
+- **Cards for a travelling camera.** Cards were chosen by the source shot's camera:
+  - in 13's span the chooser looked for glass cards;
+  - in 21's span it took the C1 cards, made for 5 m, in close.
+
+  A travelling camera now sees the men directly and prefers no named camera's cards (`CardView`).
+- **Angles round a man wrap:** 170° and −110° are 80° apart, not 280°. William from behind, walking away, had shown
+  as a blockout.
+- **Getting up or down** takes the nearest card within 110°, as standing does (the Stranger lowering himself in,
+  side-on, on his frontal rising card).
+- **Not fixed: the walk up the aisle is dark** for about three seconds. Every photograph of the carriage looks
+  backward (C1 stands at the front looking back), so nothing has seen the backs of the forward seats, the end
+  partition or the vestibule door. Round 6's first request is that photograph, empty, looking forward.
+
+**Not yet tried:** Sol's test. Block C's first exchange, from William alone through "Excuse me!?", show it beside B's
+version to someone who doesn't know the script, and ask only when they realised the Stranger had been watching.

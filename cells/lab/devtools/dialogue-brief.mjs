@@ -21,11 +21,13 @@ const CASES = [
 if (process.env.CASES) CASES.splice(0, CASES.length, ...JSON.parse(process.env.CASES));
 const info = {};
 await withWood(async (lab) => {
-  for (const [folder, n, key, u, empty] of CASES) {
+  for (const [folder, n, key, u, empty, view] of CASES) {
     const dir = join(out, folder); mkdirSync(dir, { recursive: true });
     const pad = String(n).padStart(2, '0'), base = `p-${pad}-${key}-169-g2`;
     const page = await lab.open(`plate&paused&cc=0&stills=0${empty ? '&empty' : ''}`, SIZE_WIDE);
     await page.evaluate(([n, u]) => window.__dialogue.at(n, u), [n, u]);
+    // (a camera of the brief's own, [eye, target, mm], where no shot's camera stands: cut C's travelling views)
+    if (view) await page.evaluate((v) => window.__dialogue.setCam(...v), view);
     await page.waitForTimeout(400);
     for (const p of PASSES) {
       await page.evaluate((p) => window.__dialogue.setPass(p), p); await page.waitForTimeout(150);
@@ -37,7 +39,9 @@ await withWood(async (lab) => {
     await page.close();
     if (!empty) {
       const now = await lab.open('plate&paused&cc=0&stills=0&pass=projected', SIZE_WIDE);
-      await now.evaluate(([n, u]) => window.__dialogue.at(n, u), [n, u]); await now.waitForTimeout(1500);
+      await now.evaluate(([n, u]) => window.__dialogue.at(n, u), [n, u]);
+      if (view) await now.evaluate((v) => window.__dialogue.setCam(...v), view);
+      await now.waitForTimeout(1500);
       await now.screenshot({ path: join(dir, `now-${pad}-${key}-projected.jpg`), type: 'jpeg', quality: 88 });
       await now.close();
     }

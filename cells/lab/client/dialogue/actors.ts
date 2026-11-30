@@ -139,12 +139,12 @@ export const ACTORS: ActorPlate[] = [
   },
   {
     id: 'william-platform', who: 'william', image: 'a-william-platform.webp', width: 1024, height: 1536, relief: 'rd-william-platform.png',
-    eyes: { right: [518, 162], left: [522, 162] }, headBack: [520, 162], feet: [516, 1434], use: 'direct', azimuth: -110, beat: 'any', posture: 'standing', cams: ['C6'], shots: [26],
+    eyes: { right: [518, 162], left: [522, 162] }, headBack: [520, 162], feet: [516, 1434], use: 'direct', azimuth: -110, beat: 'any', posture: 'standing', cams: ['C6'], shots: [22, 23, 24, 25, 26],
     note: 'Astra, round 5: William on the platform from behind, bag on his right shoulder, his head turning to frame left (110° round from his face; 118° to 103° through 26). Placed by the back of his head and his ankles. His jacket reads a little browner than the navy of the other cards.',
   },
   {
     id: 'stranger-rising', who: 'stranger', image: 'a-stranger-rising.webp', width: 1024, height: 1536, relief: 'rd-stranger-rising.png',
-    eyes: { right: [435, 276], left: [565, 266] }, use: 'direct', azimuth: 0, beat: 'any', posture: 'rising', cams: ['C7'], shots: [5],
+    eyes: { right: [435, 276], left: [565, 266] }, use: 'direct', azimuth: 0, beat: 'any', posture: 'rising', cams: ['C7'], shots: [5, 6],
     note: 'Astra, round 5: the Stranger getting up in 5 (C7, straight to the lens, under a metre): weight forward, hands on his knees, his eyes on William past the lens. The rising posture, between seated and standing. Pupils Astra’s.',
   },
 ];

@@ -18,7 +18,7 @@ import { Voice } from './voice';
 import { STILLS } from './stills';
 import { TAKES, takeAt, trackAt, type Take } from './takes';
 import { faceAt } from './face';
-import { cutFor, cutB, layout as cutLayout, type Cut } from './cut';
+import { cutFor, cutB, cutC, pathAt, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
 import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD, platformAt } from './world';
@@ -166,7 +166,9 @@ const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
 /** play another cut (from its start) */
 function setCut(c: Cut | null) { CUT = c; CL = c ? cutLayout(c) : null; buildBar(); VO.stop(); AMB.stop(); t = 0; sync(); }
 /** the Cut button: the revised film, cut B ending on the Stranger, cut B ending on the platform, round again */
-function nextCut() { setCut(!CUT ? cutB('stranger') : CUT.id === 'b-stranger' ? cutB('platform') : null); }
+const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC()];
+const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c'];
+function nextCut() { setCut(CUTS[(CUT_IDS.indexOf(CUT?.id ?? null) + 1) % CUTS.length]()); }
 /** the next cast: every pairing of the shortlists in turn, then voices off, then round again */
 function nextCast() {
   const W = VO.list('william'), S = VO.list('stranger');
@@ -240,7 +242,7 @@ addEventListener('keydown', (e) => {
 function sync() {
   if (!playing) { VO.stop(); AMB.stop(); }
   const cb = $('cutbtn');
-  if (cb) { cb.textContent = !CUT ? 'Cut A' : CUT.id === 'b-stranger' ? 'Cut B · Stranger' : 'Cut B · Platform'; cb.classList.toggle('on', !!CUT); cb.title = 'The cut (k): the revised film, cut B ending on the Stranger, cut B ending on the platform'; }
+  if (cb) { cb.textContent = !CUT ? 'Cut A' : ({ 'b-stranger': 'Cut B · Stranger', 'b-platform': 'Cut B · Platform', 'b-exit': 'Cut B · Exit', c: 'Cut C' } as Record<string, string>)[CUT.id] ?? CUT.id; cb.classList.toggle('on', !!CUT); cb.title = 'The cut (k): the revised film; cut B ending on the Stranger, on the platform, or straight to the platform; cut C, one camera from the empty seat opposite'; }
   const tb = $('takebtn');
   if (tb) { tb.textContent = TAKE ? TAKE.title : 'Take'; tb.classList.toggle('on', !!TAKE); tb.title = 'A directed take (j): William’s response to “I’ve been watching you” in cut B’s two-shot, three ways (takes.ts)'; }
   const db = $('depthbtn');
@@ -573,7 +575,10 @@ const PARTS: Record<'william' | 'stranger', Set<string>> = {
 /** the card this shot shows a man by, if any: in the glass for a shot in the window at night, else direct */
 /** the cards a cut's clip asks for at this moment (`cards` on the clip), over the choice by angle */
 let forcedCards: Partial<Record<'william' | 'stranger', string>> = {};
-function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3): ActorPlate | null {
+/** the camera a card is chosen for: the shot's (or the clip's) named camera and lens, or a travelling one (cut C), which
+ * sees the men directly whatever the source shot was, and has no name for cards made for a camera to prefer */
+type CardView = { cam: string | null; mm: number; travelling: boolean };
+function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3, view: CardView = { cam: shot.cam, mm: shot.mm, travelling: false }): ActorPlate | null {
   const want = forcedCards[who], chosen = want ? ACTORS.find((x) => x.id === want && R.hasCard(x.id)) : undefined;
   if (chosen && cardsWanted()) return chosen;
   // (William on the platform has a figure but no pose in the carriage's blocking: he's standing)
@@ -581,14 +586,14 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   if (!cardsWanted() || !pose) return null;
   // (seated in his seat, on his feet, or between the two, rising or lowering himself: a card made for that)
   const posture = pose.sit >= 0.9 ? 'seated' : pose.sit <= 0.1 ? 'standing' : 'rising';
-  const use = shot.setup === 'Reflection' ? (seeThrough(st.platform, shot.n) ? null : 'glass') : 'direct';
+  const use = shot.setup === 'Reflection' && !view.travelling ? (seeThrough(st.platform, shot.n) ? null : 'glass') : 'direct';
   const wf = st.figures.find((f) => f.who === who);
   if (!wf) return null;
   // (the beat by the blocking: turned once his head has turned toward the other man)
   // (`?beat=reading|turned` forces one, to compare the two through the same camera at the same instant)
   const forced = q.get('beat');
   const beat = forced === 'reading' || forced === 'turned' ? forced : Math.abs(pose.head ?? 0) > 0.2 ? 'turned' : 'reading';
-  const fits = ACTORS.filter((x) => !x.forced && x.who === who && x.use === use && (x.posture ?? 'seated') === posture && (posture === 'standing' || x.beat === beat || x.beat === 'any') && (!x.lenses || x.lenses.includes(shot.mm)) && (!x.shots || x.shots.includes(shot.n)) && R.hasCard(x.id));
+  const fits = ACTORS.filter((x) => !x.forced && x.who === who && x.use === use && (x.posture ?? 'seated') === posture && (posture === 'standing' || x.beat === beat || x.beat === 'any') && (!x.lenses || x.lenses.includes(view.mm)) && (!x.shots || x.shots.includes(shot.n)) && (!x.madeAt || (!!view.cam && !!x.cams?.includes(view.cam))) && R.hasCard(x.id));
   if (!fits.length) return null;
   // (only near the angle the plate was made from: a seated man, the camera, or its mirror in the glass, within 40° of
   // the plate's view of his face)
@@ -596,11 +601,13 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   const d = norm([E[0] - wf.head[0], 0, E[2] - wf.head[2]]), f = wf.faces, R_: V3 = [-f[2], 0, f[0]];
   const az = (Math.atan2(dot(d, R_), dot(d, f)) * 180) / Math.PI;
   // (of those near enough, one made for this camera first, then the nearest in angle; a beat of its own before 'any')
-  const near = fits.filter((x) => Math.abs(az - x.azimuth) <= 40);
-  const rank = (x: ActorPlate) => (x.cams?.includes(shot.cam) ? 0 : 1000) + (x.beat === beat ? 0 : 100) + Math.abs(az - x.azimuth);
-  // (a man on his feet with no card near enough takes the nearest within 110°: a little off his angle reads as a man; a
+  // (angles round the man, wrapped: 170° and −170° are 20° apart)
+  const off = (x: ActorPlate) => Math.abs((((az - x.azimuth) % 360) + 540) % 360 - 180);
+  const near = fits.filter((x) => off(x) <= 40);
+  const rank = (x: ActorPlate) => (view.cam && x.cams?.includes(view.cam) ? 0 : 1000) + (x.beat === beat ? 0 : 100) + off(x);
+  // (a man on his feet, or getting up or down, with no card near enough takes the nearest within 110°: a little off his angle reads as a man; a
   // blockout box in frame doesn't)
-  const far = posture === 'standing' && !near.length ? fits.filter((x) => Math.abs(az - x.azimuth) <= 110) : [];
+  const far = posture !== 'seated' && !near.length ? fits.filter((x) => off(x) <= 110) : [];
   return (near.length ? near : far).sort((x, y) => rank(x) - rank(y))[0] ?? null;
 }
 /**
@@ -776,7 +783,7 @@ function draw() {
   R.sources = pass === 'sources';
   const counting = R.coverage || R.sources;
   $('legend').hidden = !(pass === 'sources' && obsReady && view !== 'plan');
-  const camNow = clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, t) : frameCam(i, u);
+  const camNow = clip?.path ? ride(pathAt(clip.path, ts), t) : clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, t) : frameCam(i, u);
   // (what each photograph could see: the set only. No photograph has the blockout men in it (the empty set's are
   // empty, round 3's have their people cut out), so they hide nothing from it: where a card stands off its blocking,
   // the set behind the blockout figure is still seen)
@@ -803,7 +810,8 @@ function draw() {
       else drawPass(r, boxes, vp, viewM, cam.eye, st, shot.n, depthRange(people, cam.eye, cam.target, st.platform, shot.n));
     } else if (cam) {
       const vp = mul(perspective(vfovAt(cam.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(cam.eye, cam.target, [0, 1, 0]));
-      const cards = (['william', 'stranger'] as const).map((who) => ({ who, card: actorCard(who, shot, st, cam.eye, cam.target) })).filter((x) => !!x.card) as { who: 'william' | 'stranger'; card: ActorPlate }[];
+      const view: CardView = clip?.path ? { cam: null, mm: cam.mm, travelling: true } : { cam: clip?.cam ?? shot.cam, mm: clip?.mm ?? shot.mm, travelling: false };
+      const cards = (['william', 'stranger'] as const).map((who) => ({ who, card: actorCard(who, shot, st, cam.eye, cam.target, view) })).filter((x) => !!x.card) as { who: 'william' | 'stranger'; card: ActorPlate }[];
       // (a man on his feet carries his rucksack, and his card shows it: the box on his back goes with him)
       const hidden = (use: 'direct' | 'glass') => (b: Box) => b.tag === 'fig' && cards.some((x) => x.card.use === use && (PARTS[x.who].has(classOf(b) ?? '') || (x.who === 'william' && x.card.posture === 'standing' && classOf(b) === 'rucksack')));
       const hideW = hidden('direct'), hideWg = hidden('glass');
@@ -828,7 +836,7 @@ function draw() {
         .sort((a, b) => Math.hypot(...sub(b.f.head, cam.eye)) - Math.hypot(...sub(a.f.head, cam.eye)));
       placedCards.length = 0;
       // (the shot's own camera, or the clip's, without the ride: a relief's shape is made from it, whatever the camera does)
-      const rc = clip?.cam && CAMS[clip.cam] ? { eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) } : (shotCam(i, 0) ?? cam);
+      const rc = clip?.path ? pathAt(clip.path, ts) : clip?.cam && CAMS[clip.cam] ? { eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) } : (shotCam(i, 0) ?? cam);
       const refVp = mul(perspective(vfovAt(rc.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(rc.eye, rc.target, [0, 1, 0]));
       // (a card with a relief drawn as one, its shape made from the shot's own camera: placed through that camera,
       // out along its rays, drawn through the camera as it is now; in the glass the same, from the man mirrored)
@@ -890,7 +898,7 @@ function draw() {
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });
     // (a made still in place of the projection where there is one; 26 dissolves from its start to its end)
     // (in a cut, a clip's performance frames in sequence: the one before held under the next as it fades in)
-    const showing = proj && !plate && pass === 'projected' && q.get('stills') !== '0';
+    const showing = proj && !plate && pass === 'projected' && q.get('stills') !== '0' && !clip?.path;
     let pair: [string | undefined, string | undefined, number] = [undefined, undefined, 0];
     if (showing && clip?.frames?.length) {
       const fr = clip.frames, dur = clip.secs ?? clip.src[1] - clip.src[0];
@@ -979,7 +987,7 @@ function tick(now: number) {
   get t() { return t; }, get shot() { return SHOTS[shotAt(src(t).ts)].n; }, get playing() { return playing; },
   /** the cut playing (`null`: the revised film), and choosing one: `setCut('b', 'stranger' | 'platform')` or `setCut(null)` */
   get cut() { return CUT ? { id: CUT.id, title: CUT.title, total: total(), clip: src(t).k, clips: CUT.clips.map((c, k) => ({ n: c.n, start: CL!.starts[k], note: c.note })) } : null; },
-  setCut: (id: string | null, end?: 'stranger' | 'platform') => setCut(id ? cutB(end ?? 'stranger') : null),
+  setCut: (id: string | null, end?: 'stranger' | 'platform' | 'exit') => setCut(id === 'c' ? cutC() : id ? cutB(end ?? 'stranger') : null),
   seek: (x: number) => seek(x), play: () => { playing = true; sync(); }, pause: () => { playing = false; sync(); },
   /** the voices: who is cast (`cast('william', 'desmond')`), and how many lines that cast has recorded */
   get voices() { return { on: voiceOn, cast: { ...VO.cast }, recorded: VO.coverage, armed: VO.armed, sounding: VO.sounding }; },
