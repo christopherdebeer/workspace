@@ -74,7 +74,9 @@ export function cutB(end: 'stranger' | 'platform' | 'exit'): Cut {
   ];
   if (end === 'exit') {
     // (the platform without the Stranger's ending: from William clearing him straight to the platform; no notebook, no
-    // smile going. The same decision as cut C, found outside rather than accompanied there)
+    // smile going. The same decision as cut C, found outside rather than accompanied there. 23 and 24, the Stranger
+    // alone and his entry, come out of the shared list)
+    clips.splice(clips.findIndex((c) => c.n === 23), 2);
     clips.push({ n: 26, src: S(26), note: 'the platform: the train leaves him' });
     clips.push({ n: 27, src: S(27), note: 'black' });
     return { id: 'b-exit', title: 'Cut B, straight to the platform', clips };
@@ -105,7 +107,7 @@ export function cutB(end: 'stranger' | 'platform' | 'exit'): Cut {
  *   him. It comes level with a window and finds him on the platform, bag on his shoulder, and rests there. The train
  *   makes the last move. Black while he's still plainly there, the train carrying on under it.
  */
-export function cutC(): Cut {
+export function cutC(stay = false): Cut {
   const B = -0.05, H = 1.25;
   const path: PathKey[] = [
     { t: 14, eye: [B, H, 0.6], target: [-1.38, 1.18, 0.98] },               // William reading; the empty aisle seat beside him
@@ -124,6 +126,20 @@ export function cutC(): Cut {
     { t: 134.6, eye: [2.9, 1.32, 0.95], target: [1.0, 1.4, 2.6] },           // level with a window: he's on the platform
     { t: 137, eye: [3.3, 1.27, 1.15], target: [0.6, 1.42, 2.35] },           // and rests, at the front bay's window. The train makes the last move.
   ];
+  // (the camera that stays (the second review's alternative): it never leaves its seat. It keeps the gap at the knees
+  // as William squeezes out, lets him go out of frame, and holds on the Stranger beside the empty seat until black;
+  // the absence William leaves becomes the last image)
+  if (stay) {
+    const k = path.findIndex((p) => p.t === 125.9);
+    path.splice(k + 1, path.length, { t: 127.3, eye: [B, H, 0.55], target: [-1.25, 1.24, 0.6] }, { t: 130, eye: [B, H, 0.7], target: [-1.4, 1.2, 0.78] }, { t: 132.4, eye: [B, H, 0.7], target: [-1.4, 1.2, 0.78] });
+    return {
+      id: 'c-stay', title: 'Cut C, the camera stays',
+      clips: [
+        { n: 4, src: [14, 132.4], path, note: 'one camera from the empty facing seat; when William leaves, it stays with the Stranger and the empty seat, and goes to black before he reaches for his notebook' },
+        { n: 27, src: [145.5, 149.5], note: 'black' },
+      ],
+    };
+  }
   return {
     id: 'c', title: 'Cut C, the empty seat opposite',
     clips: [
@@ -135,7 +151,7 @@ export function cutC(): Cut {
 
 /** the cut a page asks for (`?cut=b&end=platform|stranger|exit`, `?cut=c`), or none: the revised film as the sheet has it */
 export function cutFor(q: URLSearchParams): Cut | null {
-  if (q.get('cut') === 'c') return cutC();
+  if (q.get('cut') === 'c') return cutC(q.get('end') === 'stay');
   if (q.get('cut') !== 'b') return null;
   const e = q.get('end');
   return cutB(e === 'platform' ? 'platform' : e === 'exit' ? 'exit' : 'stranger');

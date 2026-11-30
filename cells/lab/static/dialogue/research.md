@@ -678,3 +678,21 @@ card was made at (`placeCard`; `?scale=eyes` for the old way). Placement is stil
 right:
 - the Stranger in shot 7 comes down to William's size;
 - in the glass (13) William is now larger than the Stranger, being nearer the camera there (1.5 m against 1.9 m).
+
+## 6. The second review: fixes, and a variant
+
+Its concrete findings, checked against the code (two had already gone in the player rework: the double `v`, and the
+plan inset on by default):
+- **Cut B · Direct to platform still played 23 and 24**, the Stranger alone and his entry. It now goes 22 (cut as
+  he clears him) → 26 → black, as section 5 said it did.
+- **One photograph that failed to load stopped them all.** Each now loads on its own; a failed one is left out.
+- **`takeAt` held the first key's value at a key's exact time.** Rewritten as the tracks are.
+- **The face's three slots could drop the mouth.** They're now filled mouth first, then eyes, then brows or body.
+- **A shot 8 take** opens cut B unless the cut is B or C; before, it only did so from cut A.
+- **Comparing cuts:** with Production open, choosing another cut lands on the same moment of the scene in it, where it
+  has one. For a viewer it still plays from the start.
+
+**Cut C · The camera stays** (`?cut=c&end=stay`): the review's alternative. The same unbroken take, but the camera
+never leaves its seat. William squeezes out of frame, and it holds on the Stranger beside the empty place, going to
+black before he reaches for his notebook. It's the purest test of sustained performance, with no moving-camera
+reconstruction at the end.

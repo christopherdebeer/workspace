@@ -76,5 +76,7 @@ export function faceAt(card: ActorPlate, who: string, t: number, cues: Cue[], ta
     for (const [k, v] of Object.entries(track)) if (ctl[k]) w[k] = v;
     if (card.rest && w[card.rest] === undefined) w[card.rest] = 1;
   }
-  return Object.entries(w).filter(([, v]) => v > 0.01).slice(0, 3).map(([id, v]) => ({ img: `${card.id}:${id}`, map: `${card.id}:${id}:map`, w: v }));
+  // (three slots: the mouth first, then the eyes, then whatever's left (brows, body), so speech is never the one dropped)
+  const rank = (id: string) => (card.rest === id || Object.values(card.visemes ?? {}).includes(id) || id === 'smile' ? 0 : id === 'blink' || id === 'heard' || id === 'lens' || id === 'lookup' ? 1 : 2);
+  return Object.entries(w).filter(([, v]) => v > 0.01).sort((a, b) => rank(a[0]) - rank(b[0])).slice(0, 3).map(([id, v]) => ({ img: `${card.id}:${id}`, map: `${card.id}:${id}:map`, w: v }));
 }

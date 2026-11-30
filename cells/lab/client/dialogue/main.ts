@@ -79,8 +79,13 @@ let loaded: typeof OBSERVATIONS = [];
 function loadObservations(list: typeof OBSERVATIONS) {
   if (obsLoading || !list.length) return;
   obsLoading = true;
-  Promise.all(list.map((o) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = (document.documentElement.dataset.assets ?? '') + o.image; })))
-    .then((ims) => {
+  // (each photograph on its own: one that fails to load is left out, not the lot)
+  Promise.allSettled(list.map((o) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = (document.documentElement.dataset.assets ?? '') + o.image; })))
+    .then((res) => {
+      const okd = res.map((r, k) => [r, list[k]] as const).filter(([r]) => r.status === 'fulfilled');
+      list = okd.map(([, o]) => o);
+      const ims = okd.map(([r]) => (r as PromiseFulfilledResult<HTMLImageElement>).value);
+      if (!ims.length) { obsLoading = false; return; }
       ims.forEach((im, k) => { const o = list[k]; R.addObservation(im, mul(perspective(vfovAt(o.mm, o.aspect), o.aspect, 0.1, 40), lookAt(o.eye, o.target, [0, 1, 0])), o.eye, o.rides !== undefined); });
       R.sourceColours = list.map((o) => o.colour);
       loaded = list;
@@ -174,8 +179,8 @@ const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
 /** play another cut (from its start) */
 function setCut(c: Cut | null) { CUT = c; CL = c ? cutLayout(c) : null; buildBar(); VO.stop(); AMB.stop(); t = 0; sync(); }
 /** the Cut button: the revised film, cut B ending on the Stranger, cut B ending on the platform, round again */
-const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC()];
-const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c'];
+const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true)];
+const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay'];
 function nextCut() { setCut(CUTS[(CUT_IDS.indexOf(CUT?.id ?? null) + 1) % CUTS.length]()); }
 /** the cuts as a viewer chooses them: a name and what it does */
 const CUT_NAMES: Record<string, [string, string]> = {
@@ -184,6 +189,7 @@ const CUT_NAMES: Record<string, [string, string]> = {
   'b-platform': ['Cut B · Platform ending', 'Cut B, then after the Stranger’s ending, William on the platform as the train leaves.'],
   'b-exit': ['Cut B · Direct to platform', 'Cut B through “Good evening”, then straight to William on the platform: no notebook, no last look at the Stranger.'],
   c: ['Cut C · Continuous take', 'One camera from the empty seat opposite, the whole scene unbroken; it follows William off the train and rests on him on the platform.'],
+  'c-stay': ['Cut C · The camera stays', 'The same unbroken take, but when William gets up the camera keeps its seat: he leaves, and we stay with the Stranger beside the empty place.'],
 };
 const cutKey = () => CUT?.id ?? 'a';
 function buildCutMenu() {
@@ -193,9 +199,25 @@ function buildCutMenu() {
     const b = document.createElement('button'); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(cutKey() === key));
     const n = document.createElement('b'); n.textContent = name; const d = document.createElement('span'); d.textContent = what; b.append(n, d);
     // (choosing one plays it from its beginning; the one playing just closes the menu)
-    b.onclick = () => { closeCutMenu(); if (cutKey() !== key) { VO.unlock(); setCut(CUTS[k]()); playing = false; toggle0(); } };
+    // (with Production open, the same moment in the other cut, to compare one event's treatments; for a viewer, from
+    // the beginning)
+    b.onclick = () => {
+      closeCutMenu(); if (cutKey() === key) return;
+      VO.unlock(); const was = src(t).ts, compare = !$('prod').hidden;
+      setCut(CUTS[k]());
+      if (compare) { const x = cutTimeOf(was); if (x !== null) { t = x; draw(); sync(); return; } }
+      playing = false; toggle0();
+    };
     m.append(b);
   });
+}
+/** the cut time at which the current cut shows source second x, or null if it never does */
+function cutTimeOf(x: number): number | null {
+  if (!CUT || !CL) return x;
+  const k = CUT.clips.findIndex((c) => x >= c.src[0] && x < c.src[1]);
+  if (k < 0) return null;
+  const c = CUT.clips[k], dur = c.secs ?? c.src[1] - c.src[0];
+  return CL.starts[k] + ((x - c.src[0]) / (c.src[1] - c.src[0])) * dur;
 }
 function closeCutMenu() { $('cutmenu').hidden = true; $('cutbtn').setAttribute('aria-expanded', 'false'); }
 function openCutMenu() { buildCutMenu(); $('cutmenu').hidden = false; $('cutbtn').setAttribute('aria-expanded', 'true'); ($('cutmenu').querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus(); }
@@ -269,7 +291,8 @@ $('depthbtn').onclick = nextDepth;
 // (the takes: none, then each in turn; a take is directed in cut B's two-shot, so choosing one opens that cut there)
 const nextTake = () => {
   const k = TAKE ? TAKES.indexOf(TAKE) + 1 : 0; TAKE = k < TAKES.length ? TAKES[k] : null;
-  if (TAKE && !CUT) nextCut();
+  // (shot 8's takes play in cut B's two-shot or cut C's; elsewhere, open cut B for them. 22's play in any cut)
+  if (TAKE && TAKE.shot === 8 && !(CUT && (CUT.id.startsWith('b-') || CUT.id.startsWith('c')))) setCut(cutB('stranger'));
   if (TAKE) { (window as any).__dialogue?.at(TAKE.shot, 0.3); }
   sync(); if (!playing) draw();
 };
@@ -1087,7 +1110,7 @@ function tick(now: number) {
   get t() { return t; }, get shot() { return SHOTS[shotAt(src(t).ts)].n; }, get playing() { return playing; },
   /** the cut playing (`null`: the revised film), and choosing one: `setCut('b', 'stranger' | 'platform')` or `setCut(null)` */
   get cut() { return CUT ? { id: CUT.id, title: CUT.title, total: total(), clip: src(t).k, clips: CUT.clips.map((c, k) => ({ n: c.n, start: CL!.starts[k], note: c.note })) } : null; },
-  setCut: (id: string | null, end?: 'stranger' | 'platform' | 'exit') => setCut(id === 'c' ? cutC() : id ? cutB(end ?? 'stranger') : null),
+  setCut: (id: string | null, end?: 'stranger' | 'platform' | 'exit' | 'stay') => setCut(id === 'c' ? cutC(end === 'stay') : id ? cutB((end ?? 'stranger') as 'stranger') : null),
   seek: (x: number) => seek(x), play: () => { playing = true; sync(); }, pause: () => { playing = false; sync(); },
   /** the voices: who is cast (`cast('william', 'desmond')`), and how many lines that cast has recorded */
   get voices() { return { on: voiceOn, cast: { ...VO.cast }, recorded: VO.coverage, armed: VO.armed, sounding: VO.sounding }; },

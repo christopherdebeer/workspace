@@ -54,14 +54,11 @@ export function takeAt(take: Take, u: number) {
   for (const ch of ['eyes', 'brows', 'turn', 'nod', 'chest'] as const) {
     const ks = take.keys.filter((k) => k[ch] !== undefined);
     if (!ks.length) continue;
-    let v = ks[0][ch]!;
-    for (let i = 0; i < ks.length; i++) {
-      const a = ks[i], b = ks[i + 1];
-      if (u <= a.u) { v = i === 0 ? a[ch]! : v; break; }
-      if (!b) { v = a[ch]!; break; }
-      if (u < b.u) { v = a[ch]! + (b[ch]! - a[ch]!) * ease((u - a.u) / (b.u - a.u)); break; }
-    }
-    out[ch] = v;
+    // (the first key after u, and the one before it; exactly on a key, that key's value)
+    const i = ks.findIndex((k) => k.u > u);
+    if (i === 0) out[ch] = ks[0][ch]!;
+    else if (i < 0) out[ch] = ks[ks.length - 1][ch]!;
+    else { const a = ks[i - 1], b = ks[i]; out[ch] = a[ch]! + (b[ch]! - a[ch]!) * ease((u - a.u) / (b.u - a.u)); }
   }
   return out;
 }
