@@ -416,6 +416,16 @@ at a tab · `?rev=0` the sheet as written · `?paused` · `?preview` the lab's c
 `revised`) is for a harness. The pictures here are made by `node cells/lab/views.mjs dialogue`
 from `client/dialogue/views.mjs`.
 
+## Research
+
+Two tracks, written up in [research.md](dialogue/research.md):
+
+- **Directing the voices.** What the platform's speech models offer beyond lines read cold: whole exchanges in one
+  generation, direction per line, a performance re-voiced.
+- **Depth to relief.** Monocular depth of a card can't carry the room's scale, but anchored to the rig it holds a
+  face's shape to about 3 cm, and survives sideways moves and the push in. Relief cards are the next step;
+  splats and parametric bodies are critiqued.
+
 ## Cut B
 
 A second cut, from the review of the first against the 2009 draft (`cut.ts`; `?cut=b`, `&end=platform`, or the
