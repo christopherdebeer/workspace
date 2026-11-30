@@ -209,3 +209,13 @@ What it does (`devtools/dialogue-relief.mjs`, against `?relief=0`):
 **Still to do:** cut the grid where depth jumps sharply (not needed yet: within these small moves, the stretched
 grid doesn't show); depth for the glass cards and for Astra's round 3 cards (william-heard borrows william-direct's);
 and a card made at the push's final size for 18's end (the texture is magnified there).
+
+**Held shots (follow-up).** On a static shot the relief's parallax is under a pixel, as it should be. The ride
+moves the camera 2–3 mm (0.7 px for the book against William's face at 35 mm), its pans and tilts make none, and
+the men sway with the carriage the camera rides in. Two ways to make the depth read, both in the player (the Depth
+button):
+- **The heads move on their necks:** about ±1.5° of turn and ±1° of nod, bent into the grid above the collar.
+  Against still heads at the same moment, only the heads change (a mean difference of about 1 grey level over the
+  frame, all of it in the faces).
+- **A handheld float:** about 1 cm. It moves the whole frame (a mean difference of about 9), with the faces and
+  books shifting against the carriage.

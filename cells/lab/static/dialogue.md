@@ -494,6 +494,17 @@ it has its own parallax. The push ends where the flat card does, because the pla
 and only the shape is added. `?relief=0` draws the flat cards; `?relief=2` doubles the depth, to see it. The cards
 in the glass stay flat.
 
+**Depth in a held shot** (the Depth button, `h`). A held shot barely moves the camera relative to the men: the
+ride's shake is 2–3 mm, the rest is turning on the spot. So a relief card's depth showed there only as occlusion,
+its parallax under a pixel. There are two ways to show it, cycled by the button: Still, Heads (the default),
+Handheld, and both.
+- **Heads:** each relief card's head moves a little on its neck. It drifts slowly in turn (about ±1.5°) and nod
+  (about ±1°), and the turn leans with the train's sway. The card's grid bends between the collar and the ears, so
+  the book and the body stay put. At 1.3 m that moves a nose 3–4 px against the ears. `?heads=2` doubles it.
+- **Handheld** (`?ride=handheld`): the camera floats as if held, on top of the train's shake: about a centimetre
+  across and up, half that in and out, and a quarter of a degree of pan and tilt. The relief is made from the
+  shot's still camera and drawn through the floating one, so faces and books shift against what's behind them.
+
 ## The voices
 
 The film opens paused on the Projected pass. Press Play: browsers only start sound from a person's own tap, and

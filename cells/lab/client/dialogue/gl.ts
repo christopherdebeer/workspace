@@ -127,10 +127,14 @@ void main(){ vec4 c=texture(tex,vUv); if(c.a<.04) discard; gl_FragDepth=depth; o
 const RELIEF_VS = `#version 300 es
 layout(location=0) in vec2 uv; layout(location=1) in float dz;
 uniform vec2 c0, c1, c2, c3; uniform vec3 eye, fw, rt, up; uniform vec2 tan2; uniform float hd, k; uniform mat4 vp;
+uniform vec3 piv, pax; uniform vec2 yr; uniform float yaw, pitch;
 out vec2 vUv;
+vec3 rot(vec3 v, vec3 a, float t){ float c=cos(t), s=sin(t); return v*c+cross(a,v)*s+a*dot(a,v)*(1.-c); }
 void main(){
   vec2 xy=mix(mix(c0,c1,uv.x),mix(c3,c2,uv.x),uv.y);              // where the card is placed, seen from the shot's camera
   vec3 P=eye+(fw+xy.x*tan2.x*rt+xy.y*tan2.y*up)*(hd+dz*k);         // out along that camera's ray, to the eyes' depth and its shape
+  float w=smoothstep(yr.x,yr.y,P.y);                               // the head (above the collar), turning on the neck
+  vec3 d=rot(rot(P-piv,vec3(0.,1.,0.),yaw*w),pax,pitch*w); P=piv+d;
   vUv=uv; gl_Position=vp*vec4(P,1.);                               // seen from wherever the camera is now
 }`;
 const RELIEF_FS = `#version 300 es
@@ -236,7 +240,7 @@ export class Renderer {
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
-    this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
+    this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
     this.cbuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
@@ -449,15 +453,20 @@ export class Renderer {
   /**
    * Draw a card as relief: `corners` where the card is placed through the shot's own camera `ref` (its eye, forward,
    * right and up, the tangents of its half angles); `hd` the eyes' distance along that forward; `k` the depth's
-   * strength (0: the flat card at the eyes' depth); `vp` the camera it's seen through now.
+   * strength (0: the flat card at the eyes' depth); `vp` the camera it's seen through now; `head` a small turn of
+   * the head on the neck (`pivot`; radians of yaw about the vertical and of pitch about `axis`, faded in over the
+   * heights `rise`, from the collar up), none by default.
    */
-  drawRelief(id: string, corners: [number, number][], ref: { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] }, hd: number, k: number, vp: M4) {
+  drawRelief(id: string, corners: [number, number][], ref: { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] }, hd: number, k: number, vp: M4,
+    head: { pivot: V3; axis: V3; rise: [number, number]; yaw: number; pitch: number } = { pivot: [0, 0, 0], axis: [1, 0, 0], rise: [1e3, 1e3 + 1], yaw: 0, pitch: 0 }) {
     const cam = ref;
     const gl = this.gl, t = this.cardTex.get(id), m = this.reliefMesh.get(id); if (!t || !m) return;
     gl.useProgram(this.relief); gl.bindVertexArray(m.vao);
     corners.forEach((c, i) => gl.uniform2f(this.ru[`c${i}`], c[0], c[1]));
     gl.uniform3fv(this.ru.eye, cam.eye); gl.uniform3fv(this.ru.fw, cam.fw); gl.uniform3fv(this.ru.rt, cam.rt); gl.uniform3fv(this.ru.up, cam.up);
     gl.uniform2f(this.ru.tan2, cam.tan2[0], cam.tan2[1]); gl.uniform1f(this.ru.hd, hd); gl.uniform1f(this.ru.k, k);
+    gl.uniform3fv(this.ru.piv, head.pivot); gl.uniform3fv(this.ru.pax, head.axis); gl.uniform2f(this.ru.yr, head.rise[0], head.rise[1]);
+    gl.uniform1f(this.ru.yaw, head.yaw); gl.uniform1f(this.ru.pitch, head.pitch);
     gl.uniformMatrix4fv(this.ru.vp, false, vp);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.ru.tex, 0);
     gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.STENCIL_TEST);

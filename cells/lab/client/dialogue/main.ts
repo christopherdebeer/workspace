@@ -183,6 +183,11 @@ $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
 $('vo').onclick = () => { VO.unlock(); nextCast(); };
 $('cutbtn').onclick = () => { VO.unlock(); nextCut(); };
+// (depth in a held shot: the relief cards' heads moving on their necks, the camera floating as if held, both, neither)
+const DEPTH_MODES = [['Still', 0, false], ['Heads', 1, false], ['Handheld', 0, true], ['Heads · handheld', 1, true]] as const;
+const depthMode = () => DEPTH_MODES.findIndex(([, h, c]) => (HEADS > 0 ? 1 : 0) === h && HANDHELD === c);
+const nextDepth = () => { const m = DEPTH_MODES[(Math.max(0, depthMode()) + 1) % DEPTH_MODES.length]; HEADS = m[1]; HANDHELD = m[2]; sync(); if (!playing) draw(); };
+$('depthbtn').onclick = nextDepth;
 // (the first tap or key anywhere arms the sound)
 for (const ev of ['pointerdown', 'keydown'] as const) addEventListener(ev, () => VO.unlock(), { once: true, capture: true });
 VO.load(CUES, (x) => SHOTS[shotAt(x)].n).then(() => sync());
@@ -213,6 +218,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'c') { cc = !cc; sync(); }
   else if (e.key === 'v') nextCast();
   else if (e.key === 'k') nextCut();
+  else if (e.key === 'h') nextDepth();
   else if (e.key === 'v') { view = view === 'shot' ? 'plan' : view === 'plan' ? 'orbit' : 'shot'; sync(); }
   else if (e.key === 'p') { inset = !inset; sync(); }
   else if (e.key === 'g') nextPass();
@@ -223,6 +229,8 @@ function sync() {
   if (!playing) { VO.stop(); AMB.stop(); }
   const cb = $('cutbtn');
   if (cb) { cb.textContent = !CUT ? 'Cut A' : CUT.id === 'b-stranger' ? 'Cut B · Stranger' : 'Cut B · Platform'; cb.classList.toggle('on', !!CUT); cb.title = 'The cut (k): the revised film, cut B ending on the Stranger, cut B ending on the platform'; }
+  const db = $('depthbtn');
+  if (db) { const m = depthMode(); db.textContent = m >= 0 ? DEPTH_MODES[m][0] : `Heads ×${HEADS}`; db.classList.toggle('on', HEADS > 0 || HANDHELD); db.title = 'Depth in a held shot (h): still; the heads moving a little on their necks; the camera floating as if held; both. The relief cards show it'; }
   const vo = $('vo');
   if (vo) { vo.textContent = voiceOn ? `${cap(VO.cast.william)} · ${cap(VO.cast.stranger)}` : 'Voices off'; vo.classList.toggle('on', voiceOn); vo.title = `Voices: ${VO.coverage} lines recorded in this cast (v cycles the cast)`; }
   $('play').textContent = playing ? 'Pause' : 'Play';
@@ -366,6 +374,8 @@ function planView(r: Rect, boxes: Box[], active: string, shown: Set<string>, all
  * the plates (conditioning images are still) and with `?ride=0`. A video model is told it in words instead.
  */
 const RIDE = !plate && q.get('ride') !== '0';
+/** `?ride=handheld`: the camera floats as if held, a centimetre or so each way, on top of the train's shake */
+let HANDHELD = q.get('ride') === 'handheld';
 function ride(cam: { eye: V3; target: V3; mm: number }, t: number) {
   if (!RIDE) return cam;
   const a = clamp(speedAt(t) / 18, 0, 1), brake = Math.max(0, -(speedAt(t + 0.1) - speedAt(t - 0.1)) / 0.2);
@@ -373,6 +383,14 @@ function ride(cam: { eye: V3; target: V3; mm: number }, t: number) {
   const f = norm(sub(cam.target, cam.eye)), right = norm(cross(f, [0, 1, 0])), up = cross(right, f), dist = Math.hypot(...sub(cam.target, cam.eye));
   const dx = a * (0.0018 * w(0.83) + 0.0008 * w(1.37, 1)), dy = a * (0.0012 * w(2.1, 0.4) + 0.0005 * w(3.3, 2));
   const deg = Math.PI / 180, pan = a * 0.025 * deg * w(0.93, 1.7), tilt = a * 0.02 * deg * w(1.9) - 0.06 * deg * brake;
+  if (HANDHELD) {
+    // (an operator's float: slow, a centimetre or so across and up, half that in and out, and a little pan and tilt)
+    const hx = 0.012 * (0.6 * w(0.21) + 0.4 * w(0.47, 2)), hy = 0.008 * (0.6 * w(0.17, 1) + 0.4 * w(0.39, 3)), hz = 0.006 * w(0.13, 0.5);
+    const hp = 0.25 * deg * (0.7 * w(0.19, 2.2) + 0.3 * w(0.53)), ht = 0.18 * deg * (0.7 * w(0.15, 0.7) + 0.3 * w(0.44, 1.1));
+    const e = [cam.eye[0] + right[0] * hx + up[0] * hy + f[0] * hz, cam.eye[1] + right[1] * hx + up[1] * hy + f[1] * hz, cam.eye[2] + right[2] * hx + up[2] * hy + f[2] * hz] as V3;
+    const tg0 = [cam.target[0] + right[0] * (hx + hp * dist) + up[0] * (hy + ht * dist), cam.target[1] + right[1] * (hx + hp * dist) + up[1] * (hy + ht * dist), cam.target[2] + right[2] * (hx + hp * dist) + up[2] * (hy + ht * dist)] as V3;
+    cam = { ...cam, eye: e, target: tg0 };
+  }
   const off = (v: V3, k: number): V3 => [v[0] + (right[0] * dx + up[0] * dy) * k, v[1] + (right[1] * dx + up[1] * dy) * k, v[2] + (right[2] * dx + up[2] * dy) * k];
   const eye = off(cam.eye, 1), tg = off(cam.target, 1);
   return { ...cam, eye, target: [tg[0] + (right[0] * pan + up[0] * tilt) * dist, tg[1] + (right[1] * pan + up[1] * tilt) * dist, tg[2] + (right[2] * pan + up[2] * tilt) * dist] as V3 };
@@ -500,6 +518,17 @@ let cardsLoading = false;
 /** relief cards (research.md, 2c): on unless `?relief=0`; `?relief=2` doubles the depth, to see it */
 const RELIEF = q.get('relief') !== '0';
 const RELIEF_K = Number(q.get('relief')) > 0 ? Number(q.get('relief')) : 1;
+/** a relief card's head moves a little on the neck (`?heads=0` holds it still, `?heads=2` doubles it) */
+let HEADS = q.has('heads') ? Number(q.get('heads')) || 0 : 1;
+/** the small turn of a man's head on his neck at time t: a slow drift in turn and nod, the turn leaning with the
+ * train's sway, about ±1.5° and ±1° (the card's grid bends at the collar) */
+function headMotion(who: 'william' | 'stranger', t: number, sway: number) {
+  const ph = who === 'william' ? 0 : 2.4, deg = Math.PI / 180, w = (f: number, p = 0) => Math.sin(2 * Math.PI * f * t + p + ph);
+  return {
+    yaw: HEADS * deg * (1.0 * w(0.11) + 0.5 * w(0.27, 1.3) + 40 * sway),
+    pitch: HEADS * deg * (0.6 * w(0.17, 0.8) + 0.35 * w(0.41, 2.1)),
+  };
+}
 function cardsWanted() { return q.has('cards') || pass === 'projected'; }
 function loadCards() {
   if (cardsLoading) return;
@@ -730,7 +759,7 @@ function draw() {
       // (the shot's own camera, or the clip's, without the ride: a relief's shape is made from it, whatever the camera does)
       const rc = clip?.cam && CAMS[clip.cam] ? { eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) } : (shotCam(i, 0) ?? cam);
       const refVp = mul(perspective(vfovAt(rc.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(rc.eye, rc.target, [0, 1, 0]));
-      const quads: (NonNullable<ReturnType<typeof placeCard>> & { rel?: { corners: [number, number][]; eyes: V3 } })[] = [];
+      const quads: (NonNullable<ReturnType<typeof placeCard>> & { rel?: { corners: [number, number][]; eyes: V3; who: 'william' | 'stranger'; neck: V3; ears: V3; sway: number } })[] = [];
       for (const { who, card, f } of placed) {
         const pose = who === 'william' ? st.william : st.stranger, ref = q.get('reg') === 'eyes' ? null : bodyRef(who);
         const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z + 0.6 * (pose.sway ?? 0)] as V3; }) : undefined;
@@ -740,7 +769,8 @@ function draw() {
           qd = placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles);
           const rq = RELIEF && R.hasRelief(card.id) ? placeCard(card, refVp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles, true) : undefined;
           const eyes: V3 = [0, 1, 2].map((j) => (f.joints[14][j] + f.joints[15][j]) / 2) as V3;
-          if (qd) quads.push({ ...qd, rel: rq ? { corners: rq.corners, eyes } : undefined });
+          const ears: V3 = [0, 1, 2].map((j) => (f.joints[16][j] + f.joints[17][j]) / 2) as V3;
+          if (qd) quads.push({ ...qd, rel: rq ? { corners: rq.corners, eyes, who, neck: f.joints[1], ears, sway: pose?.sway ?? 0 } : undefined });
           continue;
         }
         else {
@@ -758,7 +788,14 @@ function draw() {
       const fw = norm(sub(rc.target, rc.eye)), rt = norm(cross(fw, [0, 1, 0])), upv = cross(rt, fw), ty = Math.tan(vfovAt(rc.mm, r.w / r.h) / 2);
       const basis = { eye: rc.eye, fw, rt, up: upv, tan2: [ty * r.w / r.h, ty] as [number, number] };
       for (const x of direct) {
-        if (x.rel) R.drawRelief(x.id, x.rel.corners, basis, dot(sub(x.rel.eyes, rc.eye), fw), RELIEF_K, vp);
+        if (x.rel) {
+          // (the head turns on the top of the neck, between the collar's base and the ears; what's above the collar
+          // goes with it, faded in over the chin, so the book and the body stay where they are)
+          const { neck, ears } = x.rel, piv: V3 = [neck[0] + 0.45 * (ears[0] - neck[0]), neck[1] + 0.45 * (ears[1] - neck[1]), neck[2] + 0.45 * (ears[2] - neck[2])];
+          const hm = headMotion(x.rel.who, t, x.rel.sway), toCam = norm(sub(rc.eye, piv)), axis = norm(cross([0, 1, 0], toCam));
+          R.drawRelief(x.id, x.rel.corners, basis, dot(sub(x.rel.eyes, rc.eye), fw), RELIEF_K, vp,
+            { pivot: piv, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch });
+        }
         else R.drawCard(x.id, x.corners, x.depth, null, x.gain);
       }
     }
@@ -876,6 +913,8 @@ function tick(now: number) {
   setPass: (p: Pass) => { pass = p; sync(); },
   plate: () => plateInfo(),
   /** look through any camera, without a reload (the solver's loop): eye, target, lens in mm */
+  /** depth in a held shot: heads (0 still, 1, 2 doubled) and the handheld camera */
+  depth: (heads: number, handheld: boolean) => { HEADS = heads; HANDHELD = handheld; sync(); draw(); },
   setCam: (eye: V3, target: V3, mm: number) => { freeCam = { eye, target, mm }; camOverride = q.get('cam') ?? 'survey'; draw(); },
   /** the cards placed in the last frame: which, its eyes' and body marks' screen points, its scale */
   get cards() { return placedCards.map((c) => ({ ...c })); },
