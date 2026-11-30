@@ -16,7 +16,8 @@ import { Renderer, SLOTS, type Box, type Pass, type Rect, type Relief } from './
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
-import { TAKES, takeAt, type Take } from './takes';
+import { TAKES, takeAt, trackAt, type Take } from './takes';
+import { faceAt } from './face';
 import { cutFor, cutB, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
@@ -549,9 +550,9 @@ function loadCards() {
   if (cardsLoading) return;
   cardsLoading = true;
   for (const a of ACTORS) { const im = new Image(); im.onload = () => { R.addCard(a.id, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + a.image; }
-  // (a face's morph: its second card and the maps, loaded as cards under their own ids)
-  for (const a of ACTORS) if (a.morph) for (const [k, f] of [['with', a.morph.with], ['map', a.morph.map], ['brows', a.morph.brows]] as const) {
-    const im = new Image(); im.onload = () => { R.addCard(`${a.id}:${k}`, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + f;
+  // (a face's controls: each reference and its map, loaded as cards under their own ids: <card>:<control>[:map])
+  for (const a of ACTORS) for (const [k, c] of Object.entries(a.controls ?? {})) for (const [id, f] of [[`${a.id}:${k}`, c.image], [`${a.id}:${k}:map`, c.map]]) {
+    const im = new Image(); im.onload = () => { R.addCard(id, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + f;
   }
   // (each card's relief, where it has one: its offset map read back as pixels, made into a grid)
   for (const a of ACTORS) if (a.relief && RELIEF) {
@@ -829,15 +830,15 @@ function draw() {
         if (tk) { hm.yaw += (tk.turn * Math.PI) / 180; hm.pitch += (tk.nod * Math.PI) / 180; }
         // (the trunk's twist: about the vertical through the hips' middle, from the hips' height to the shoulders'; the
         // head's pivot goes round with it, the head turning on top)
-        const hips = mid(J[8], J[11]), shoulders = mid(J[2], J[5]), chest = tk ? (tk.chest * Math.PI) / 180 : 0;
+        // (where the card has a turned reference (W5), the reference carries the turn and the twist only what's beyond it)
+        const turnedW = tk && card.controls?.turned ? Math.min(1, Math.max(0, tk.chest / 20)) : 0;
+        const hips = mid(J[8], J[11]), shoulders = mid(J[2], J[5]), chest = tk ? ((tk.chest - 20 * turnedW) * Math.PI) / 180 : 0;
         const trunk = chest ? { at: hips, rise: [hips[1] + 0.05, shoulders[1] - 0.05] as [number, number], yaw: chest } : undefined;
         const twisted = (p: V3): V3 => { const r = rotY([p[0] - hips[0], 0, p[2] - hips[2]], chest); return [hips[0] + r[0], p[1], hips[2] + r[2]]; };
         const pivNow = chest ? twisted(piv) : piv;
-        // (a mouth that speaks, where no take directs it: open and closing at a syllable's pace through his lines, closed
-        // outside them)
-        const talking = card.speaks && !tk ? CUES.some((c) => c.who.toLowerCase().includes(who) && ts >= c.from && ts <= c.to) : false;
-        const mouth = card.speaks && !tk ? (talking ? 0.5 + 0.5 * Math.sin(2 * Math.PI * 4.2 * ts + 1.3 * Math.sin(2 * Math.PI * 1.1 * ts)) : 1) : null;
-        const morph = card.morph ? { tex2: `${card.id}:with`, map: `${card.id}:map`, brows_map: `${card.id}:brows`, size: [card.width, card.height] as [number, number], eyes: mouth ?? tk?.eyes ?? 0, brows: tk?.brows ?? 0 } : undefined;
+        // (the face: blinks, his lines' mouth shapes, the shot's track, the take; face.ts)
+        const fc = faceAt(card, who, ts, CUES, tk, trackAt(shot.n, who, u));
+        const morph = fc.length ? { size: [card.width, card.height] as [number, number], controls: fc } : undefined;
         return { corners: rq.corners, ref: basis, hd: dot(sub(mid(J[14], J[15]), rc.eye), fw), k: RELIEF_K,
           head: { pivot: pivNow, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch, trunk }, morph };
       };

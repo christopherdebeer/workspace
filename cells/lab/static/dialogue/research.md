@@ -507,3 +507,44 @@ Still open:
 - **5:** the Stranger rising out of his seat has no card between seated and standing (blockout for a moment at the
   end of the shot).
 - **24:** the notebook insert is still Sol's still.
+
+### 4c. The face references in: controls (2026-11-30)
+
+Astra's answers to the face brief, all edited in place: **every reference has 0 changed pixels outside its mask and
+an untouched alpha** (Astra's `verification.json`). So each is a clean control.
+
+| Card | Controls |
+|---|---|
+| William reading | blink (W1), lens (W4), sorry (W2: lips parted), ex (W3: open), plus heard and heardbrows (the round 3 pair) |
+| The Stranger close (C4) | blink, mm, ah, oo, ee (S1–S5), smile (S6: the public face) |
+| The Stranger, two-shot (C2) | blink, mm, ah, oo, ee |
+| William leaving | turned (W5: shoulders and head toward the Stranger, for 22) |
+| The Stranger in the glass | closed (his two round 4 beats as one control) |
+
+**How it works:**
+- **Maps** (`devtools/relief/controls.py`): each reference gets a control map, the optical flow from the card to it
+  (DIS, up to 41 px for "oo", whose lips push forward) and its region, the brief's mask where something changed,
+  feathered.
+- **The shader's slots** (`gl.ts`): three controls at once, each warping card and reference toward each other inside
+  its region and dissolving.
+- **The driver** (`client/dialogue/face.ts`) decides the weights each frame:
+  - **Blinks:** each man every 3.6–4.3 s, a little irregular, 0.18 s.
+  - **Lines:** a mouth shape per syllable from the line's own words: a vowel opens to "ah", "oo" or "ee", an m, b or
+    p closes the lips first, punctuation rests. Spoken at about 15 characters a second from the cue's start. The
+    glass card, whose own mouth is open, holds "closed" and lets go of it on each syllable. William reading speaks
+    through "ex" and "sorry".
+  - **Tracks** (`takes.ts`, `TRACKS`): the Stranger's public smile in 23 and, in 25, going: the draft's ending, now
+    a performance across the shot, not a cut to a still.
+  - **The takes:** shot 8's eyes and brows, and in 22a the turn carried by W5. The trunk's twist is now only what's
+    beyond W5's 20°, so his face comes round toward the lens instead of squashing.
+
+![The Stranger in 20 (C4), through "More like an accountant": a frame every 0.2 s](dialogue/research-lips.jpg)
+
+![William's blink (7), the smile going (25), the Stranger's mouth in the glass (13), 22a with W5, take 2](dialogue/research-faces.jpg)
+
+**Limits:**
+- The lip motion comes from text, not the voice: it has the right shapes in roughly the right order, but its timing
+  is the cue's, not the take's. Next, the voices' own envelopes could time the openings.
+- The mouth shapes blend from the card's closed mouth to one shape at a time, so "ah" to "oo" passes through closed
+  rather than morphing directly. At a syllable's pace it reads as speech.
+- William's "lens" control isn't used yet. It's ready for a take where he looks up past the book.

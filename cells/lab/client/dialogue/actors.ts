@@ -50,11 +50,18 @@ export interface ActorPlate {
    * its pixels. Scaled by how big 10 cm at his head is now against then.
    */
   madeAt?: { head: [number, number]; offset: [number, number, number]; dist: number; f: number };
-  /** a second card of the same face, and the morph between them (devtools/relief/morph.py): the face's controls */
-  morph?: { with: string; map: string; brows: string };
-  /** a mouth that speaks: its morph's first control driven by the man's lines (0 the first card's mouth, open; 1 the
-   * second's, closed), where no take directs it */
-  speaks?: boolean;
+  /**
+   * The face's controls (face.ts): references of the same card edited in place, each with its control map
+   * (devtools/relief/controls.py): blink, heard, heardbrows, lens (eyes); mm, ah, oo, ee, sorry, ex, smile, closed
+   * (mouth); turned (the upper body).
+   */
+  controls?: Record<string, { image: string; map: string }>;
+  /** which control makes each mouth shape while he speaks */
+  visemes?: { mm?: string; ah?: string; oo?: string; ee?: string };
+  /** the control held when he isn't speaking (a card whose own mouth is open, held closed) */
+  rest?: string;
+  /** the card's own mouth is open: speaking lets go of `rest` on each syllable */
+  openMouth?: boolean;
   /** chosen only where a cut asks for it (a clip's `cards`), never by angle alone */
   forced?: boolean;
   note: string;
@@ -62,7 +69,7 @@ export interface ActorPlate {
 
 export const ACTORS: ActorPlate[] = [
   {
-    id: 'william-direct', who: 'william', morph: { with: 'a-william-heard-m.webp', map: 'rd-morph-william-direct.png', brows: 'rd-morph-william-direct-brows.png' }, relief: 'rd-william-direct.png', image: 'a-william-direct.webp', width: 1122, height: 1402,
+    id: 'william-direct', who: 'william', controls: {heard: { image: 'a-william-heard-m.webp', map: 'rd-ctl-william-direct-heard.png' }, heardbrows: { image: 'a-william-heard-m.webp', map: 'rd-ctl-william-direct-heardbrows.png' }, blink: { image: 'a-william-direct-blink.webp', map: 'rd-ctl-william-direct-blink.png' }, lens: { image: 'a-william-direct-lens.webp', map: 'rd-ctl-william-direct-lens.png' }, sorry: { image: 'a-william-direct-sorry.webp', map: 'rd-ctl-william-direct-sorry.png' }, ex: { image: 'a-william-direct-ex.webp', map: 'rd-ctl-william-direct-ex.png' } }, visemes: { ah: 'ex', oo: 'sorry', ee: 'sorry' }, relief: 'rd-william-direct.png', image: 'a-william-direct.webp', width: 1122, height: 1402,
     eyes: { right: [527, 307], left: [645, 302] }, use: 'direct', azimuth: -11, beat: 'reading',
     // (the same body as the turned C3 plate, which was edited from this one: book within 0.2 px, the rest within noise)
     body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },
@@ -85,12 +92,12 @@ export const ACTORS: ActorPlate[] = [
     note: 'Astra: the turn beat from the window side for shot 13 (C5 mirrored, 52° to the right of his face), more of his right cheek and ear; full brightness, unflipped (the renderer flips and dims it once). Pupils measured by Astra.',
   },
   {
-    id: 'stranger-c2', who: 'stranger', relief: 'rd-stranger-c2.png', image: 'a-stranger-c2.webp', width: 1024, height: 1536,
+    id: 'stranger-c2', who: 'stranger', controls: {blink: { image: 'a-stranger-c2-blink.webp', map: 'rd-ctl-stranger-c2-blink.png' }, mm: { image: 'a-stranger-c2-mm.webp', map: 'rd-ctl-stranger-c2-mm.png' }, ah: { image: 'a-stranger-c2-ah.webp', map: 'rd-ctl-stranger-c2-ah.png' }, oo: { image: 'a-stranger-c2-oo.webp', map: 'rd-ctl-stranger-c2-oo.png' }, ee: { image: 'a-stranger-c2-ee.webp', map: 'rd-ctl-stranger-c2-ee.png' } }, visemes: { mm: 'mm', ah: 'ah', oo: 'oo', ee: 'ee' }, relief: 'rd-stranger-c2.png', image: 'a-stranger-c2.webp', width: 1024, height: 1536,
     eyes: { right: [398, 232], left: [504, 212] }, use: 'direct', azimuth: 8, beat: 'any',
     note: 'Astra, from R02: the Stranger for the C2 two-shot, empty hands, lips slightly parted, his attention on William at screen left; for shot 7 (“So what you reading, eh?”) and opposite the turned William in 15. Alpha 253 at most as made, brought to 255.',
   },
   {
-    id: 'stranger-c4', who: 'stranger', relief: 'rd-stranger-c4.png', image: 'a-stranger-c4.webp', width: 1672, height: 941,
+    id: 'stranger-c4', who: 'stranger', controls: {blink: { image: 'a-stranger-c4-blink.webp', map: 'rd-ctl-stranger-c4-blink.png' }, mm: { image: 'a-stranger-c4-mm.webp', map: 'rd-ctl-stranger-c4-mm.png' }, ah: { image: 'a-stranger-c4-ah.webp', map: 'rd-ctl-stranger-c4-ah.png' }, oo: { image: 'a-stranger-c4-oo.webp', map: 'rd-ctl-stranger-c4-oo.png' }, ee: { image: 'a-stranger-c4-ee.webp', map: 'rd-ctl-stranger-c4-ee.png' }, smile: { image: 'a-stranger-c4-smile.webp', map: 'rd-ctl-stranger-c4-smile.png' } }, visemes: { mm: 'mm', ah: 'ah', oo: 'oo', ee: 'ee' }, relief: 'rd-stranger-c4.png', image: 'a-stranger-c4.webp', width: 1672, height: 941,
     eyes: { right: [681, 355], left: [857, 365] }, use: 'direct', azimuth: 10, beat: 'any', cams: ['C4'], lenses: [50],
     note: 'Sol: the Stranger close, head and shoulders, for C4 on 50 mm (shots 20, 23 and 25; cropped at the chest, so at 35 mm its edge is in frame and stranger-c2 stands in), his head turned a little toward William, watching. Pupils marked by hand; the matte pulled in a pixel and its fringe recoloured (a red and yellow halo at the hair).',
   },
@@ -100,7 +107,7 @@ export const ACTORS: ActorPlate[] = [
     note: 'Sol: the Stranger on his feet, full length, facing the lens, overcoat buttoned: rising out of his seat in 5 (C7) and walking up the aisle in 6 (C1). Pupils marked by hand (a 40 px eye span: placement is good to a few percent).',
   },
   {
-    id: 'william-leaving', who: 'william', relief: 'rd-william-leaving.png', image: 'a-william-leaving.webp', width: 1672, height: 941,
+    id: 'william-leaving', who: 'william', controls: {turned: { image: 'a-william-leaving-turned.webp', map: 'rd-ctl-william-leaving-turned.png' } }, relief: 'rd-william-leaving.png', image: 'a-william-leaving.webp', width: 1672, height: 941,
     eyes: { right: [881, 100], left: [903, 99] }, feet: [770, 882], use: 'direct', azimuth: 65, beat: 'any', posture: 'standing',
     note: 'Sol: William standing to leave, walking to frame right, his bag on his shoulder, the book put away: for 22 (C8) and behind in 23. Three-quarter, so the far eye is half behind the nose and its mark an estimate; the eye span is only 22 px, and the scale with it.',
   },
@@ -125,7 +132,7 @@ export const ACTORS: ActorPlate[] = [
   {
     id: 'stranger-window', who: 'stranger', image: 'a-stranger-window-a.webp', width: 1122, height: 1402,
     eyes: { right: [388, 251], left: [492, 230] }, use: 'glass', azimuth: 31, beat: 'any', relief: 'rd-stranger-window-a.png',
-    morph: { with: 'a-stranger-window-b.webp', map: 'rd-morph-stranger-window-a.png', brows: 'rd-morph-stranger-window-a-brows.png' }, speaks: true,
+    controls: { closed: { image: 'a-stranger-window-b.webp', map: 'rd-ctl-stranger-window-closed.png' } }, visemes: { mm: 'closed' }, rest: 'closed', openMouth: true,
     note: 'Astra, round 4: the Stranger seated, from his window side, for 13 in the glass (31° from his face there; William’s window cards are at 52°). Two cards edited in place around the mouth only: a, “I doubt that you would”, lips parted; b, the public half-smile, closed. One card with a mouth control between them (devtools/relief/morph.py --mouth), driven by his line. Pupils Astra’s.',
   },
 ];

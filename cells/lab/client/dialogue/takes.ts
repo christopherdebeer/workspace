@@ -65,3 +65,23 @@ export function takeAt(take: Take, u: number) {
   }
   return out;
 }
+
+/** a shot's standing direction for a face: control weights by point of the shot, eased (face.ts) */
+export interface Track { shot: number; who: 'william' | 'stranger'; keys: ({ u: number } & Record<string, number>)[] }
+export const TRACKS: Track[] = [
+  // (the public face: his pleasant smile through his entry's aftermath in 23, and in 25 it goes, as the draft ends)
+  { shot: 23, who: 'stranger', keys: [{ u: 0, smile: 0.8 }] },
+  { shot: 25, who: 'stranger', keys: [{ u: 0, smile: 0.8 }, { u: 0.25, smile: 0.8 }, { u: 0.65, smile: 0 }] },
+];
+export function trackAt(shot: number, who: string, u: number): Record<string, number> {
+  const tr = TRACKS.find((x) => x.shot === shot && x.who === who); if (!tr) return {};
+  const out: Record<string, number> = {};
+  for (const ch of new Set(tr.keys.flatMap((k) => Object.keys(k).filter((c) => c !== 'u')))) {
+    const ks = tr.keys.filter((k) => k[ch] !== undefined);
+    const i = ks.findIndex((k) => k.u > u);
+    if (i === 0) out[ch] = ks[0][ch];
+    else if (i < 0) out[ch] = ks[ks.length - 1][ch];
+    else { const a = ks[i - 1], b = ks[i]; out[ch] = a[ch] + (b[ch] - a[ch]) * ease((u - a.u) / (b.u - a.u)); }
+  }
+  return out;
+}
