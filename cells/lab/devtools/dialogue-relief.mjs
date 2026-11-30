@@ -9,7 +9,7 @@ process.env.EXPERIMENT = 'dialogue';
 process.env.READY = '__dialogue';
 const out = process.argv[2] ?? new URL('./out/relief/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
-const CASES = [['two7', 7, 0.5], ['push18', 18, 0.03], ['turn9', 9, 0.5], ['leave22', 22, 0.4], ['walk6', 6, 0.3]].filter((c) => !process.env.ONLY || process.env.ONLY.split(',').includes(c[0]));
+const CASES = [['two7', 7, 0.5], ['glass13', 13, 0.5], ['glass1', 1, 0.6], ['push18', 18, 0.03], ['turn9', 9, 0.5], ['leave22', 22, 0.4], ['walk6', 6, 0.3]].filter((c) => !process.env.ONLY || process.env.ONLY.split(',').includes(c[0]));
 const sub = (a, b) => a.map((x, i) => x - b[i]), add = (a, b) => a.map((x, i) => x + b[i]), mulS = (a, s) => a.map((x) => x * s);
 const norm = (a) => mulS(a, 1 / Math.hypot(...a));
 const report = {};

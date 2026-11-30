@@ -12,7 +12,7 @@
  * `?sheet=shot|list|gen|bible|refs|script|rev` opens the sheet; `?rev=0` the sheet as written; `?paused`; `?preview` the lab's card
  * (no controls, looping). `window.__dialogue` is for a harness.
  */
-import { Renderer, type Box, type Pass, type Rect } from './gl';
+import { Renderer, type Box, type Pass, type Rect, type Relief } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
@@ -759,43 +759,45 @@ function draw() {
       // (the shot's own camera, or the clip's, without the ride: a relief's shape is made from it, whatever the camera does)
       const rc = clip?.cam && CAMS[clip.cam] ? { eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) } : (shotCam(i, 0) ?? cam);
       const refVp = mul(perspective(vfovAt(rc.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(rc.eye, rc.target, [0, 1, 0]));
-      const quads: (NonNullable<ReturnType<typeof placeCard>> & { rel?: { corners: [number, number][]; eyes: V3; who: 'william' | 'stranger'; neck: V3; ears: V3; sway: number } })[] = [];
+      // (a card with a relief drawn as one, its shape made from the shot's own camera: placed through that camera,
+      // out along its rays, drawn through the camera as it is now; in the glass the same, from the man mirrored)
+      const fw = norm(sub(rc.target, rc.eye)), rt = norm(cross(fw, [0, 1, 0])), upv = cross(rt, fw), ty = Math.tan(vfovAt(rc.mm, r.w / r.h) / 2);
+      const basis = { eye: rc.eye, fw, rt, up: upv, tan2: [ty * r.w / r.h, ty] as [number, number] };
+      const mid = (a: V3, b: V3, k = 0.5): V3 => [a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1]), a[2] + k * (b[2] - a[2])];
+      const reliefOf = (card: ActorPlate, J: V3[], head: V3, glassSide: number | null, who: 'william' | 'stranger', sway: number, bodyAt?: V3[], ankles?: V3): Relief | undefined => {
+        if (!RELIEF || !R.hasRelief(card.id)) return undefined;
+        const rq = placeCard(card, refVp, r, J[14], J[15], head, glassSide, 1, bodyAt, ankles, true);
+        if (!rq) return undefined;
+        // (the head turns on the top of the neck, between the collar's base and the ears; what's above the collar goes
+        // with it, faded in over the chin, so the book and the body stay where they are)
+        const neck = J[1], ears = mid(J[16], J[17]), piv = mid(neck, ears, 0.45);
+        const hm = headMotion(who, t, sway), axis = norm(cross([0, 1, 0], norm(sub(rc.eye, piv))));
+        return { corners: rq.corners, ref: basis, hd: dot(sub(mid(J[14], J[15]), rc.eye), fw), k: RELIEF_K,
+          head: { pivot: piv, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch } };
+      };
+      const quads: (NonNullable<ReturnType<typeof placeCard>> & { relief?: Relief })[] = [];
       for (const { who, card, f } of placed) {
         const pose = who === 'william' ? st.william : st.stranger, ref = q.get('reg') === 'eyes' ? null : bodyRef(who);
         const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z + 0.6 * (pose.sway ?? 0)] as V3; }) : undefined;
         const ankles: V3 = [(f.joints[10][0] + f.joints[13][0]) / 2, (f.joints[10][1] + f.joints[13][1]) / 2, (f.joints[10][2] + f.joints[13][2]) / 2];
-        let qd;
+        const sway = pose?.sway ?? 0;
         if (card.use === 'direct') {
-          qd = placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles);
-          const rq = RELIEF && R.hasRelief(card.id) ? placeCard(card, refVp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles, true) : undefined;
-          const eyes: V3 = [0, 1, 2].map((j) => (f.joints[14][j] + f.joints[15][j]) / 2) as V3;
-          const ears: V3 = [0, 1, 2].map((j) => (f.joints[16][j] + f.joints[17][j]) / 2) as V3;
-          if (qd) quads.push({ ...qd, rel: rq ? { corners: rq.corners, eyes, who, neck: f.joints[1], ears, sway: pose?.sway ?? 0 } : undefined });
-          continue;
-        }
-        else {
+          const qd = placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles);
+          if (qd) quads.push({ ...qd, relief: reliefOf(card, f.joints, f.head, null, who, sway, bodyAt, ankles) });
+        } else {
           const side = Math.sign(cam.target[2] - cam.eye[2]) || 1, wz = side * WALL, m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
-          qd = placeCard(card, vp, r, m(f.joints[14]), m(f.joints[15]), m(f.head), side, 0.26 - 0.18 * lit);
+          const gain = 0.26 - 0.18 * lit, J = f.joints.map(m);
+          const qd = placeCard(card, vp, r, J[14], J[15], m(f.head), side, gain);
+          if (qd) quads.push({ ...qd, relief: reliefOf(card, J, m(f.head), side, who, sway) });
         }
-        if (qd) quads.push(qd);
       }
       // the glass: the reflected room, nearer things hiding farther, the glass cards among them
       if (!(proj && counting)) R.reflectScene(mirrored.filter((b) => b.tag !== 'fig'), mirrored.filter((b) => b.tag === 'fig'), quads.filter((x) => x.glassSide !== null), vp, cam.eye, WALL, (proj ? 0.3 : 0.26) - 0.18 * lit, 0.26 - 0.18 * lit, proj);
       // (the carriage's depth again, the reflections having cleared it: so the seats in front of a man hide his card)
       const direct = quads.filter((x) => x.glassSide === null);
       if (direct.length) R.depthOnly(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye);
-      // (a card with a relief drawn as one, its shape made from the shot's own camera)
-      const fw = norm(sub(rc.target, rc.eye)), rt = norm(cross(fw, [0, 1, 0])), upv = cross(rt, fw), ty = Math.tan(vfovAt(rc.mm, r.w / r.h) / 2);
-      const basis = { eye: rc.eye, fw, rt, up: upv, tan2: [ty * r.w / r.h, ty] as [number, number] };
       for (const x of direct) {
-        if (x.rel) {
-          // (the head turns on the top of the neck, between the collar's base and the ears; what's above the collar
-          // goes with it, faded in over the chin, so the book and the body stay where they are)
-          const { neck, ears } = x.rel, piv: V3 = [neck[0] + 0.45 * (ears[0] - neck[0]), neck[1] + 0.45 * (ears[1] - neck[1]), neck[2] + 0.45 * (ears[2] - neck[2])];
-          const hm = headMotion(x.rel.who, t, x.rel.sway), toCam = norm(sub(rc.eye, piv)), axis = norm(cross([0, 1, 0], toCam));
-          R.drawRelief(x.id, x.rel.corners, basis, dot(sub(x.rel.eyes, rc.eye), fw), RELIEF_K, vp,
-            { pivot: piv, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch });
-        }
+        if (x.relief) R.drawRelief(x.id, x.relief.corners, x.relief.ref, x.relief.hd, x.relief.k, vp, x.relief.head);
         else R.drawCard(x.id, x.corners, x.depth, null, x.gain);
       }
     }

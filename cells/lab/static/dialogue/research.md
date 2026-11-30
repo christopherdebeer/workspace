@@ -219,3 +219,56 @@ button):
   frame, all of it in the faces).
 - **A handheld float:** about 1 cm. It moves the whole frame (a mean difference of about 9), with the faces and
   books shifting against the carriage.
+
+## 2e. Depth for the glass cards, a second opinion, and a correction (2026-11-30)
+
+**Depth made here.** Depth Anything V2 (small; `onnx-community/depth-anything-v2-small`, Apache-2.0) runs on the CPU
+through onnxruntime (`devtools/relief/dav2.py`), in about half a second a card. Before it was trusted, it was run on
+the six cards that already had maps from Sol and Astra:
+- **The seated cards agree** (William reading, William turned, the Stranger in C2): a rank correlation of 0.96–0.97
+  with the maps we were given.
+- **The 16:9 cards don't** (the Stranger in C4, the Stranger standing, William leaving): 0.2–0.4. On those it reads
+  the bottom of the frame as near (a man's feet, a portrait's chest), the usual bias of a single-image model on a
+  cutout. Those cards keep the maps we were given.
+
+**A correction.** The Stranger's C2 relief was wrong. Every test scene had fitted it with a negative or near-zero
+slope: the rig's seated Stranger hardly varies in depth, so the fit's small error (the "1.5 cm" of 2b and 2d)
+measured a flat target, not his shape. His knees and hands were going backwards. The bake now keeps a fit only if:
+- lighter is nearer (the slope is positive);
+- the rig's depth over his pixels varies by 4 cm or more;
+- the shape it implies is a body's: 0.3–1.5 m of depth per unit of the map (the good fits of the seated men give
+  0.5–0.6).
+
+Kept: William reading and turned, and William leaving. Rejected: every Stranger fit, and the fits from the wide (6).
+The claims in 2b and 2d about the Stranger's fit are withdrawn. The two-shot looked right for the wrong reason: at
+these distances a reversed 10 cm relief barely shows.
+
+**Where each card's depth comes from now** (`devtools/relief/bake.json`):
+
+| Card | Source | Relief (2nd to 98th percentile, relative to the eyes) |
+|---|---|---|
+| William reading (and "he heard") | Astra's map, fitted to the rig (6.7 cm) | 20 cm forward to 15 cm back |
+| William turned | Astra's map, fitted to the rig (4.6 cm) | 23 cm forward to 13 cm back |
+| William leaving | Sol's map, fitted to the rig (4.8 cm) | 4 cm forward to 19 cm back |
+| **The Stranger in C2** | **Depth Anything V2**, 0.077 m per unit | 28 cm forward (knees) to 4 cm back |
+| **William in the glass, reading** | **Depth Anything V2** | 23 cm forward (book) to 6 cm back |
+| **William in the glass, turned** | **Depth Anything V2** | 24 cm forward to 5 cm back |
+| The Stranger in C4 | Sol's map, anatomical scale (chest 10 cm behind the eyes) | 5 cm forward to 16 cm back |
+| The Stranger standing | Sol's map, anatomical scale (shins 3 cm behind the eyes) | 0 to 8 cm back |
+
+The model's scale, 0.077 m per unit of its disparity, is calibrated on the two kept fits it agrees with, William
+reading and turned (0.072 and 0.081). "He heard" (round 3) keeps William reading's relief. Its own map matches that
+one within 0.3 cm (median) and 1.7 cm round the eyes, because it's the same picture with the eyes changed, and
+sharing the relief means the cut to it inside shot 8 doesn't change his shape. Astra's other round 3 images are
+whole-frame stills, not cards, and are drawn flat over the projection as before.
+
+**The glass cards are now relief too.** They're placed through the shot's own camera onto William mirrored in the
+window, out along its rays, drawn through the camera as it is now. Their depth goes into the reflected room's depth
+pass and their light is added only where they're frontmost, as the flat ones were. From the shot's camera the mean
+pixel difference against the flat card is 0.1 (13) and 0.7 (1). From a moved camera the flat card in the glass
+changes size, because at 40–52° to his face its eye spacing is foreshortened. The relief holds its size.
+
+![The new maps (the Stranger in C2, William in the glass reading and turned: yellow near), 13 in the glass from 15 cm right, flat against relief, and the two-shot orbited with the Stranger corrected](dialogue/research-relief-more.jpg)
+
+To redo it: fetch the model (`onnx/model.onnx` from that repository, 99 MB, not kept in git), run `dav2.py` on the
+cards, then `DAV=<its out> python3 bake.py <scene folders>`.

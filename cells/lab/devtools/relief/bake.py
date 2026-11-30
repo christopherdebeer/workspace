@@ -55,28 +55,78 @@ for d in sys.argv[1:]:
             if not (r < ex < W - r and 116 + r < ey < 785 - r) or anchor[int(ey - r):int(ey + r), int(ex - r):int(ex + r)].sum() < 0.2 * (2 * r) ** 2: continue
             if anchor.sum() < 500: continue
             p, err = fit(D, Zrig, anchor)
+            # (a fit counts only if it says something: lighter must be nearer, and the rig's depth over his pixels must
+            # vary, by 4 cm or more, or a flat target's small error passes for a shape: the Stranger in C2 had fitted
+            # "to 1.5 cm" with his knees going backwards)
+            # (and the shape it implies must be a body's: metres of depth per unit of the map, slope × distance², from
+            # 0.3 to 1.5; the kept fits of the seated men give 0.5–0.6, a fit at 6 m or one gone flat much less)
+            spread = float(np.std(Zrig[anchor])); zm = float(np.median(Zrig[anchor])); mpu = float(p[0]) * zm * zm
+            ok = p[0] > 0 and spread > 0.04 and 0.3 < mpu < 1.5
+            print('fit', c['id'], f'{os.path.basename(d)}/{name}', 'slope', round(float(p[0]), 3), 'rig spread', round(spread, 3), 'm/unit', round(mpu, 2), 'err', round(err, 3), 'kept' if ok else 'rejected', file=sys.stderr)
+            if not ok: continue
             if c['id'] not in best or err < best[c['id']][1]: best[c['id']] = (p, err, f'{os.path.basename(d)}/{name}', dm, rgba, (iR, iL))
 
-# (a card no test scene sees face on: the shape by an anatomical scale instead, linear in the map's lightness, set so
-# the lowest quarter of the cutout, chest and shoulders, sits 10 cm behind the eyes)
+# (cards with no fit worth keeping, and those with no map from Sol or Astra: Depth Anything V2 run here (dav2.py),
+# scaled by metres per unit of its disparity as calibrated on the cards whose rig fits were kept, relative to the eyes)
+# Its disparity is trusted, and used for calibration, only on cards where it ranks the pixels as Sol and Astra's map
+# does (rank correlation 0.8 or more: the seated cards, 0.96–0.97). On the full-length and C4 cards made on 16:9
+# canvases it reads the bottom of the frame as near (0.2–0.4), and those keep their own maps.
+# (william-heard is edited from william-direct and its own map matches that one within a centimetre or so: it shares
+# william-direct's relief, in actors.ts, so the cut to it inside shot 8 doesn't change his shape.)
+DAV = os.environ.get('DAV')
+MORE = {'william-window': ([545, 325], [655, 317]), 'william-turn-window': ([560, 285], [623, 251])}
+dav = {}
+def ranks(x): r = np.empty(len(x)); r[np.argsort(x)] = np.arange(len(x)); return r
+def agrees(cid, d0):
+    path = next((os.path.join(d, f'd-{cid}.png') for d in d0 if os.path.exists(os.path.join(d, f'd-{cid}.png'))), None)
+    if not path: return None
+    v = np.load(os.path.join(DAV, f'v-{cid}.npy')); m = cv2.imread(DL + CARDS[cid][0], cv2.IMREAD_UNCHANGED)[..., 3] > 128
+    i = np.flatnonzero(m.ravel())[::9]; r = np.corrcoef(ranks(v.ravel()[i]), ranks(L(path).ravel()[i]))[0, 1]
+    print('dav2 agrees with', cid, round(float(r), 2), file=sys.stderr); return r >= 0.8
+if DAV:
+    alphas, used = [], []
+    for cid, (p, err, where, dm, rgba, (iR, iL)) in best.items():
+        if not agrees(cid, sys.argv[1:]): continue
+        used.append(cid)
+        v = np.load(os.path.join(DAV, f'v-{cid}.npy')); z = 1 / np.clip(np.polyval(p, cv2.medianBlur((dm * 255).astype(np.uint8), 5).astype(np.float32) / 255), 1e-3, None)
+        m = rgba[..., 3] > 128; ve = np.mean([v[int(y), int(x)] for x, y in (iR, iL)]); ze = np.mean([z[int(y), int(x)] for x, y in (iR, iL)])
+        x_, y_ = (ve - v)[m][::7], (z - ze)[m][::7]; alphas.append(float(np.dot(x_, y_) / np.dot(x_, x_)))
+    alpha = float(np.mean(alphas)) if alphas else 0.075
+    print('dav2 alpha (m per unit), from', used, [round(a, 4) for a in alphas], '->', round(alpha, 4), file=sys.stderr)
+    for cid, eyes in [(k, v[2]) for k, v in CARDS.items()] + list(MORE.items()):
+        if cid in best or (cid in CARDS and not agrees(cid, sys.argv[1:])): continue
+        img = CARDS[cid][0] if cid in CARDS else f'a-{cid}.webp'
+        dav[cid] = (alpha, eyes, np.load(os.path.join(DAV, f'v-{cid}.npy')), cv2.imread(DL + img, cv2.IMREAD_UNCHANGED))
+    for cid, (alpha, eyes, v, rgba) in dav.items():
+        ve = np.mean([v[int(y), int(x)] for x, y in eyes])
+        best[cid] = ('dav2', alpha * (ve - v), f'Depth Anything V2 here, {alpha:.3f} m per unit', None, rgba, eyes)
+
+# (a card with no fit worth keeping and no agreeing second opinion: the shape by an anatomical scale, linear in its own
+# map's lightness, set so the lowest quarter of the cutout sits behind the eyes: chest and shoulders 10 cm, a standing
+# man's shins 3 cm)
 d0 = sys.argv[1:]
 for cid, (img, who, eyes) in CARDS.items():
     if cid in best: continue
+    if cid in dav: continue
     path = next((os.path.join(d, f'd-{cid}.png') for d in d0 if os.path.exists(os.path.join(d, f'd-{cid}.png'))), None)
     if path: best[cid] = (None, None, 'anatomical', L(path), cv2.imread(DL + img, cv2.IMREAD_UNCHANGED), eyes)
 
 report = {}
 for cid, (p, err, where, dm, rgba, (iR, iL)) in best.items():
-    h, w = dm.shape
-    Ls = cv2.medianBlur((dm * 255).astype(np.uint8), 5).astype(np.float32) / 255
-    if p is None:
-        le = np.mean([Ls[int(y), int(x)] for x, y in (iR, iL)]); cut = rgba[..., 3] > 128
-        low = cut.copy(); low[:int(h * 0.75)] = False
-        s = 0.10 / max(0.05, le - np.median(Ls[low])); z = 1.0 - s * (Ls - le); err = float('nan')
+    if isinstance(p, str):   # (dav2: err holds dz already)
+        dz = np.clip(err, -0.39, 0.39); err = float('nan'); h, w = dz.shape
     else:
-        z = 1 / np.clip(np.polyval(p, Ls), 1e-3, None)
-    ze = np.mean([z[int(y), int(x)] for x, y in (iR, iL)])
-    dz = np.clip(z - ze, -0.39, 0.39)
+      h, w = dm.shape
+      Ls = cv2.medianBlur((dm * 255).astype(np.uint8), 5).astype(np.float32) / 255
+      if p is None:
+          le = np.mean([Ls[int(y), int(x)] for x, y in (iR, iL)]); cut = rgba[..., 3] > 128
+          low = cut.copy(); low[:int(h * 0.75)] = False
+          # (10 cm for a head and shoulders; a man standing full length, facing the lens, is nearly flat: 3 cm)
+          s = (0.03 if cid == 'stranger-standing' else 0.10) / max(0.05, le - np.median(Ls[low])); z = 1.0 - s * (Ls - le); err = float('nan')
+      else:
+          z = 1 / np.clip(np.polyval(p, Ls), 1e-3, None)
+      ze = np.mean([z[int(y), int(x)] for x, y in (iR, iL)])
+      dz = np.clip(z - ze, -0.39, 0.39)
     rows = round(COLS * h / w)
     a = cv2.resize(rgba[..., 3].astype(np.float32) / 255, (COLS, rows), interpolation=cv2.INTER_AREA)
     g = cv2.resize(dz, (COLS, rows), interpolation=cv2.INTER_AREA)

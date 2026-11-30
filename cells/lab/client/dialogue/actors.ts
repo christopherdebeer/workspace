@@ -54,7 +54,7 @@ export const ACTORS: ActorPlate[] = [
     note: 'Astra, from R01: the C2 view, seated, reading. Shot 7 has C2 11° to his left and level, his head forward.',
   },
   {
-    id: 'william-window', who: 'william', image: 'a-william-window.webp', width: 1122, height: 1402,
+    id: 'william-window', who: 'william', relief: 'rd-william-window.png', image: 'a-william-window.webp', width: 1122, height: 1402,
     eyes: { right: [545, 325], left: [655, 317] }, use: 'glass', azimuth: 40, beat: 'reading',
     note: 'Astra, from R01: from the window side, for C5’s view of him in the glass. Shot 13 has the mirrored C5 52° to the right of his face (28° of his body), level; his head there is turned 24° toward the Stranger, where this plate has him reading.',
   },
@@ -65,7 +65,7 @@ export const ACTORS: ActorPlate[] = [
     note: 'Astra: the turn beat for shot 9 (C3, 23° to the right of his face): eyes lifted to the Stranger, lips parted, the paperback open. Pupils measured by Astra.',
   },
   {
-    id: 'william-turn-window', who: 'william', image: 'a-william-turn-window.webp', width: 1122, height: 1402,
+    id: 'william-turn-window', who: 'william', relief: 'rd-william-turn-window.png', image: 'a-william-turn-window.webp', width: 1122, height: 1402,
     eyes: { right: [560, 285], left: [623, 251] }, use: 'glass', azimuth: 52, beat: 'turned',
     note: 'Astra: the turn beat from the window side for shot 13 (C5 mirrored, 52° to the right of his face), more of his right cheek and ear; full brightness, unflipped (the renderer flips and dims it once). Pupils measured by Astra.',
   },

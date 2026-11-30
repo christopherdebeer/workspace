@@ -480,9 +480,10 @@ projection where a made still would otherwise cover it, as in 1 and 13.)
 come out half his size and floating over the Stranger. Now he stands in front of him at full height, as in Astra's
 frame.
 
-**Cards in relief.** Six cards now have depth (`rd-*.png`, baked from Sol and Astra's maps by
-`devtools/relief/bake.py`): William reading (which "he heard" shares), William turned, the Stranger in C2 and in C4,
-the Stranger standing, and William leaving. Each is drawn as a grid rather than a flat quad:
+**Cards in relief.** Every card now has depth (`rd-*.png`, baked by `devtools/relief/bake.py`): William reading
+(which "he heard" shares), William turned, William leaving, the Stranger in C2, in C4 and standing, and William in
+the glass, reading and turned. Most come from Sol and Astra's maps. The Stranger in C2 and the two glass cards come
+from Depth Anything V2, run here and calibrated on the cards it agrees with (research.md, 2e). Each is drawn as a grid rather than a flat quad:
 1. The card is placed exactly as before, registered by its eyes, body or feet, but through the shot's own camera at
    that moment.
 2. Each point is taken out along that camera's ray to the eyes' depth plus its own depth relative to the eyes.
@@ -492,7 +493,7 @@ From the shot's camera it's the flat card, pixel for pixel. It also has its own 
 per pixel, not at one depth for the whole head. When the camera moves (the ride, the push in 18, a free camera),
 it has its own parallax. The push ends where the flat card does, because the placement is still made every frame
 and only the shape is added. `?relief=0` draws the flat cards; `?relief=2` doubles the depth, to see it. The cards
-in the glass stay flat.
+in the glass are relief too, placed on William mirrored in the window.
 
 **Depth in a held shot** (the Depth button, `h`). A held shot barely moves the camera relative to the men: the
 ride's shake is 2–3 mm, the rest is turning on the spot. So a relief card's depth showed there only as occlusion,

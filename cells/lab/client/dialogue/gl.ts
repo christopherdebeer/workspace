@@ -138,13 +138,19 @@ void main(){
   vUv=uv; gl_Position=vp*vec4(P,1.);                               // seen from wherever the camera is now
 }`;
 const RELIEF_FS = `#version 300 es
-precision highp float; in vec2 vUv; uniform sampler2D tex; out vec4 o;
-void main(){ vec4 c=texture(tex,vUv); if(c.a<.04) discard; o=c; }`;
+precision highp float; in vec2 vUv; uniform sampler2D tex; uniform int add; uniform float gain; out vec4 o;
+void main(){ vec4 c=texture(tex,vUv); if(c.a<.04) discard; o=add==1?vec4(c.rgb*c.a*gain,1.):c; }`;
 const LINE_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 c; uniform mat4 vp; out vec3 vc;
 void main(){ vc=c; gl_Position=vp*vec4(p,1.); }`;
 const LINE_FS = `#version 300 es
 precision mediump float; in vec3 vc; out vec4 o; void main(){ o=vec4(vc,1.); }`;
+
+/** the camera a relief is made from, its head's small motion, and the whole of one to draw (drawRelief) */
+export type ReliefRef = { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] };
+export type ReliefHead = { pivot: V3; axis: V3; rise: [number, number]; yaw: number; pitch: number };
+export type Relief = { corners: [number, number][]; ref: ReliefRef; hd: number; k: number; head: ReliefHead };
+const STILL_HEAD: ReliefHead = { pivot: [0, 0, 0], axis: [1, 0, 0], rise: [1e3, 1e3 + 1], yaw: 0, pitch: 0 };
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
   const mk = (type: number, src: string) => {
@@ -240,7 +246,7 @@ export class Renderer {
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
-    this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
+    this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'add', 'gain'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
     this.cbuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
@@ -362,7 +368,7 @@ export class Renderer {
    * (the carriage, the people, and any actor card in the glass at its head's depth), then the colour, each pixel
    * only from what's frontmost there.
    */
-  reflectScene(carriage: Box[], figs: Box[], cards: { id: string; corners: [number, number][]; depth: number; glassSide: number | null; gain: number }[], vp: M4, eye: V3, wall: number, sCar: number, sFig: number, projected: boolean) {
+  reflectScene(carriage: Box[], figs: Box[], cards: { id: string; corners: [number, number][]; depth: number; glassSide: number | null; gain: number; relief?: Relief }[], vp: M4, eye: V3, wall: number, sCar: number, sFig: number, projected: boolean) {
     const gl = this.gl;
     gl.enable(gl.STENCIL_TEST); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.stencilMask(0);
     gl.enable(gl.CULL_FACE);
@@ -375,16 +381,27 @@ export class Renderer {
       gl.colorMask(false, false, false, false);
       this.use(vp, eye, 0, [0, 0, 0], 1);
       gl.cullFace(gl.FRONT); this.drawList(carriage.concat(figs), side * wall); gl.cullFace(gl.BACK);
-      for (const c of mine) this.cardQuad(c, 'depth', side);
+      for (const c of mine) this.glassCard(c, 'depth', side, vp);
       gl.colorMask(true, true, true, true);
       // its light, frontmost only
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       if (projected) this.useProj(vp, eye, 0.05, [0, 0, 0], sCar, side * wall); else this.use(vp, eye, 0.05, [0, 0, 0], sCar);
       gl.cullFace(gl.FRONT); this.drawList(carriage, side * wall);
       this.use(vp, eye, 0.05, [0, 0, 0], sFig); this.drawList(figs, side * wall); gl.cullFace(gl.BACK);
-      for (const c of mine) this.cardQuad(c, 'add', side);
+      for (const c of mine) this.glassCard(c, 'add', side, vp);
     }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.enable(gl.CULL_FACE);
+  }
+  /** a card in the glass as relief where it has one (its own depth, its light added at its gain), else flat */
+  private glassCard(c: { id: string; corners: [number, number][]; depth: number; gain: number; relief?: Relief }, mode: 'depth' | 'add', side: number, vp: M4) {
+    const gl = this.gl;
+    if (c.relief && this.reliefMesh.has(c.id)) {
+      gl.disable(gl.CULL_FACE); gl.stencilFunc(gl.EQUAL, side === 1 ? 1 : 2, 0xff);
+      this.reliefMeshDraw(c.id, c.relief, vp, 1, c.gain);
+      gl.enable(gl.CULL_FACE);
+      return;
+    }
+    this.cardQuad(c, mode, side);
   }
   /** a card in the glass: its depth (alpha-cut, at its head) or its light added, inside one wall's panes */
   private cardQuad(c: { id: string; corners: [number, number][]; depth: number; gain: number }, mode: 'depth' | 'add', side: number) {
@@ -457,23 +474,31 @@ export class Renderer {
    * the head on the neck (`pivot`; radians of yaw about the vertical and of pitch about `axis`, faded in over the
    * heights `rise`, from the collar up), none by default.
    */
-  drawRelief(id: string, corners: [number, number][], ref: { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] }, hd: number, k: number, vp: M4,
-    head: { pivot: V3; axis: V3; rise: [number, number]; yaw: number; pitch: number } = { pivot: [0, 0, 0], axis: [1, 0, 0], rise: [1e3, 1e3 + 1], yaw: 0, pitch: 0 }) {
-    const cam = ref;
-    const gl = this.gl, t = this.cardTex.get(id), m = this.reliefMesh.get(id); if (!t || !m) return;
+  drawRelief(id: string, corners: [number, number][], ref: ReliefRef, hd: number, k: number, vp: M4, head: ReliefHead = STILL_HEAD) {
+    const gl = this.gl;
+    gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.STENCIL_TEST);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    this.reliefMeshDraw(id, { corners, ref, hd, k, head }, vp, 0, 1);
+    gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+  }
+  /** a relief's grid with whatever state is set: its colour (add 0), or its light added at `gain` (add 1, the glass) */
+  private reliefMeshDraw(id: string, r: Relief, vp: M4, add: number, gain: number) {
+    const gl = this.gl, t = this.cardTex.get(id), m = this.reliefMesh.get(id); if (!t || !m) return false;
+    const { corners, ref: cam, hd, k, head } = r;
     gl.useProgram(this.relief); gl.bindVertexArray(m.vao);
     corners.forEach((c, i) => gl.uniform2f(this.ru[`c${i}`], c[0], c[1]));
     gl.uniform3fv(this.ru.eye, cam.eye); gl.uniform3fv(this.ru.fw, cam.fw); gl.uniform3fv(this.ru.rt, cam.rt); gl.uniform3fv(this.ru.up, cam.up);
     gl.uniform2f(this.ru.tan2, cam.tan2[0], cam.tan2[1]); gl.uniform1f(this.ru.hd, hd); gl.uniform1f(this.ru.k, k);
     gl.uniform3fv(this.ru.piv, head.pivot); gl.uniform3fv(this.ru.pax, head.axis); gl.uniform2f(this.ru.yr, head.rise[0], head.rise[1]);
     gl.uniform1f(this.ru.yaw, head.yaw); gl.uniform1f(this.ru.pitch, head.pitch);
+    gl.uniform1i(this.ru.add, add); gl.uniform1f(this.ru.gain, gain);
     gl.uniformMatrix4fv(this.ru.vp, false, vp);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.ru.tex, 0);
-    gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.STENCIL_TEST);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
-    gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
+    gl.bindVertexArray(null);
+    return true;
   }
+
 
   /**
    * Draw an actor card: `corners` its image's corners (top left, top right, bottom right, bottom left) in clip x, y,
