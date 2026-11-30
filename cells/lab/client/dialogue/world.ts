@@ -329,6 +329,10 @@ export interface State {
 }
 
 /** the scene at `t`; `empty` leaves out the people, their props and the lights passing outside (the set alone) */
+/** the film's options: the two other passengers are left out (the director's call, after the audit: grey boxes in
+ * every wide, and no card for them); `?passengers=1` puts them back */
+export const WORLD = { passengers: false };
+
 export function state(t: number, { empty = false }: { empty?: boolean } = {}): State {
   const o: Box[] = [];
   const n = SHOTS[shotAt(t)].n;
@@ -376,7 +380,7 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
   o.push(bx([S.x, 2.4, S.z], [0.34, 0.02, 0.34], C.strMark, 'mark', 1));
   if (W) o.push(bx([W.x, 2.4, W.z], [0.34, 0.02, 0.34], C.willMark, 'mark', 1));
   // the two other passengers, at the far end, backs to the front, heads down
-  for (const z of [-1.05, 0.5]) figures.push({ who: 'passenger', ...figure({ x: xs(0) + 1.6, z, yaw: Math.PI, sit: 1, walk: 0, bow: 1 }, C.pass, C.passHead, o) });
+  if (WORLD.passengers) for (const z of [-1.05, 0.5]) figures.push({ who: 'passenger', ...figure({ x: xs(0) + 1.6, z, yaw: Math.PI, sit: 1, walk: 0, bow: 1 }, C.pass, C.passHead, o) });
 
   // props
   const onW = (l: V3) => { const w = rotY(l, W!.yaw); return [W!.x + w[0], w[1], W!.z + w[2]] as V3; };

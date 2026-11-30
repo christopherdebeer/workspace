@@ -12,14 +12,14 @@
  * `?sheet=shot|list|gen|bible|refs|script|rev` opens the sheet; `?rev=0` the sheet as written; `?paused`; `?preview` the lab's card
  * (no controls, looping). `window.__dialogue` is for a harness.
  */
-import { Renderer, type Box, type Pass, type Rect, type Relief } from './gl';
+import { Renderer, SLOTS, type Box, type Pass, type Rect, type Relief } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
 import { cutFor, cutB, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
-import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state } from './world';
+import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD } from './world';
 import { REVISED, revisionsFor } from './revisions';
 import { OBSERVATIONS } from './projections';
 import { MESHES } from './meshes';
@@ -80,8 +80,8 @@ function loadObservations(list: typeof OBSERVATIONS) {
   Promise.all(list.map((o) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = (document.documentElement.dataset.assets ?? '') + o.image; })))
     .then((ims) => {
       ims.forEach((im, k) => { const o = list[k]; R.addObservation(im, mul(perspective(vfovAt(o.mm, o.aspect), o.aspect, 0.1, 40), lookAt(o.eye, o.target, [0, 1, 0])), o.eye); });
-      R.sourceColours = [0, 1, 2, 3].map((k) => list[Math.min(k, list.length - 1)].colour);
-      loaded = list.slice(0, 4);
+      R.sourceColours = list.map((o) => o.colour);
+      loaded = list;
       if (q.get('own') === 'panel') assignOwners(loaded);
       legend();
       obsReady = true; if (!playing) draw();
@@ -91,6 +91,7 @@ function loadObservations(list: typeof OBSERVATIONS) {
 if (obs) loadObservations([obs]);
 else if (projPass(pass)) loadObservations(MINE);
 const STATIC = carriage();
+WORLD.passengers = q.get('passengers') === '1';
 
 type View = 'shot' | 'plan' | 'orbit';
 let view: View = (['shot', 'plan', 'orbit'] as View[]).find((v) => v === q.get('view')) ?? 'shot';
@@ -568,7 +569,7 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   // (`?beat=reading|turned` forces one, to compare the two through the same camera at the same instant)
   const forced = q.get('beat');
   const beat = forced === 'reading' || forced === 'turned' ? forced : Math.abs(pose.head ?? 0) > 0.2 ? 'turned' : 'reading';
-  const fits = ACTORS.filter((x) => !x.forced && x.who === who && x.use === use && (x.posture ?? 'seated') === posture && (posture === 'standing' || x.beat === beat || x.beat === 'any') && (!x.lenses || x.lenses.includes(shot.mm)) && R.hasCard(x.id));
+  const fits = ACTORS.filter((x) => !x.forced && x.who === who && x.use === use && (x.posture ?? 'seated') === posture && (posture === 'standing' || x.beat === beat || x.beat === 'any') && (!x.lenses || x.lenses.includes(shot.mm)) && (!x.shots || x.shots.includes(shot.n)) && R.hasCard(x.id));
   if (!fits.length) return null;
   // (only near the angle the plate was made from: a seated man, the camera, or its mirror in the glass, within 40° of
   // the plate's view of his face)
@@ -633,11 +634,16 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
   const iR = img(...a.eyes.right), iL = img(...a.eyes.left);
   let k = Math.hypot(sL[0] - sR[0], sL[1] - sR[1]) / Math.hypot(iL[0] - iR[0], iL[1] - iR[1]);
   let mI = [(iR[0] + iL[0]) / 2, (iR[1] + iL[1]) / 2], mS = [(sR[0] + sL[0]) / 2, (sR[1] + sL[1]) / 2];
+  // (made through this camera: placed where the frame drew him, as big as 10 cm at his head is now against then)
+  const made = a.madeAt && !flip ? a.madeAt : null;
+  const hW: V3 | null = made ? [head[0] + made.offset[0], head[1] + made.offset[1], head[2] + made.offset[2]] : null;
+  const sH = hW ? px(hW) : null, sU = hW ? px([hW[0], hW[1] + 0.1, hW[2]]) : null;
   // (standing, with the ankles marked: scaled by the eyes-to-ankles height, kept on the eyes)
   const sA = a.feet && ankles ? px(ankles) : null;
   if (sA && a.feet) { const fI = img(...a.feet); k = Math.hypot(sA[0] - mS[0], sA[1] - mS[1]) / Math.hypot(fI[0] - mI[0], fI[1] - mI[1]); }
+  if (made && sH && sU) { k = Math.hypot(sU[0] - sH[0], sU[1] - sH[1]) / ((0.1 * made.f) / made.dist); mI = [...made.head]; mS = sH; }
   // (by the body, where the plate is marked and the reference known: least squares, one scale, upright)
-  const targets = bodyAt && a.body && !flip ? bodyAt.map(px) : null;
+  const targets = bodyAt && a.body && !flip && !made ? bodyAt.map(px) : null;
   if (targets && targets.every(Boolean)) {
     const src = BODY_KEYS.map((key) => a.body![key]), dst = targets as [number, number][];
     const ms = [src.reduce((s, p) => s + p[0], 0) / src.length, src.reduce((s, p) => s + p[1], 0) / src.length];
@@ -662,7 +668,7 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
 function legend() {
   const el = $('legend');
   el.innerHTML = '';
-  for (const o of loaded) {
+  for (const o of loaded.filter((x) => !boundIds || boundIds.split(',').includes(x.id))) {
     const row = document.createElement('div'), sw = document.createElement('i');
     sw.style.background = `rgb(${o.colour.map((v) => Math.round(v * 255)).join(',')})`;
     row.append(sw, o.id);
@@ -703,6 +709,29 @@ function assignOwners(list: typeof OBSERVATIONS) {
   }
 }
 
+/**
+ * The photographs bound for this frame: the shader takes SLOTS (six), the film may have more: those taken nearest where the
+ * camera is, pointing most nearly its way (`?obs=` keeps the order asked for). Each slot's colour in the Sources
+ * pass is its photograph's.
+ */
+let boundIds = '';
+function bindObservations(cam: { eye: V3; target: V3 } | null) {
+  if (!loaded.length) return;
+  let idx = loaded.map((_, k) => k);
+  if (cam && !q.get('obs') && loaded.length > SLOTS) {
+    const f = norm(sub(cam.target, cam.eye));
+    const score = (o: (typeof loaded)[number]) => {
+      const g = norm(sub(o.target, o.eye)), ang = Math.acos(clamp(dot(f, g), -1, 1)) * 180 / Math.PI;
+      return ang + 40 * Math.hypot(...sub(o.eye, cam.eye));
+    };
+    idx = idx.sort((a, b) => score(loaded[a]) - score(loaded[b])).slice(0, SLOTS);
+  }
+  R.setActive(idx);
+  R.sourceColours = idx.map((k) => loaded[k].colour);
+  const ids = idx.map((k) => loaded[k].id).join(',');
+  if (ids !== boundIds) { boundIds = ids; if (pass === 'sources') legend(); }
+}
+
 function draw() {
   const L = layout();
   const at = src(t), ts = at.ts, clip = CUT && at.k >= 0 ? CUT.clips[at.k] : null;
@@ -716,13 +745,17 @@ function draw() {
   R.sources = pass === 'sources';
   const counting = R.coverage || R.sources;
   $('legend').hidden = !(pass === 'sources' && obsReady && view !== 'plan');
-  if (proj) R.observe(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark'));
+  const camNow = clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, t) : frameCam(i, u);
+  // (what each photograph could see: the set only. No photograph has the blockout men in it (the empty set's are
+  // empty, round 3's have their people cut out), so they hide nothing from it: where a card stands off its blocking,
+  // the set behind the blockout figure is still seen)
+  if (proj) { bindObservations(camNow); R.observe(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark' && b.tag !== 'fig')); }
   const active = clip?.cam ?? shot.cam;
   const shown = new Set<string>();
   R.frame({ x: 0, y: 0, w: canvas.width, h: canvas.height }, BG);
 
   if (L.frame) {
-    const r = L.frame, cam = clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, t) : frameCam(i, u);
+    const r = L.frame, cam = camNow;
     R.frame(r, [0, 0, 0]);
     poseCanvas.style.display = cam && pass === 'pose' ? '' : 'none';
     if (cam && pass !== 'beauty' && !projPass(pass)) {

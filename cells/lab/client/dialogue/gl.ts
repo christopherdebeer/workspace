@@ -59,23 +59,28 @@ void main(){
   col=mix(col, fogC, clamp(f,0.,1.));
   o=vec4(col*gain,1.);
 }`;
-// (observations projected back, up to four: each fragment looks itself up in each photograph's camera, and takes
+// (observations projected back, up to SLOTS at once: each fragment looks itself up in each photograph's camera, and takes
 // the photograph that saw it most squarely and from nearest (facing it, unobstructed); where none saw it, dim
 // stripes say so. A mirrored fragment, in the window glass, looks up where it really is.)
+/** photographs bound at once: each takes two texture units (the picture, its camera's depth), WebGL2 promises 16 */
+export const SLOTS = 6;
+const SL = [...Array(SLOTS).keys()];
 const PROJ_FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec3 vW; in vec4 vC; flat in float vOwn;
-uniform vec3 sc0, sc1, sc2, sc3;
-uniform mat4 src0, src1, src2, src3; uniform vec3 se0, se1, se2, se3;
-uniform sampler2D img0, img1, img2, img3, dep0, dep1, dep2, dep3; uniform int nObs;
+uniform vec3 ${SL.map((i) => `sc${i}`).join(', ')};
+uniform mat4 ${SL.map((i) => `src${i}`).join(', ')}; uniform vec3 ${SL.map((i) => `se${i}`).join(', ')};
+uniform sampler2D ${SL.map((i) => `img${i}, dep${i}`).join(', ')}; uniform int nObs;
 uniform float mz; uniform float gain; uniform vec3 eye; uniform float fogD; uniform vec3 fogC; uniform int cov; uniform int pick; out vec4 o;
 vec3 viewP; vec3 viewDir;
-float look(mat4 src, vec3 se, sampler2D dep, vec3 P, vec3 N, out vec2 uv){
+float look(mat4 src, vec3 se, sampler2D dep, sampler2D img, vec3 P, vec3 N, out vec2 uv){
   vec4 c=src*vec4(P+N*0.006,1.);
   vec3 ndc=c.xyz/c.w; uv=ndc.xy*.5+.5; float d=ndc.z*.5+.5;
   if(!(c.w>0.&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)) return 0.;
   vec3 v=se-P; float dist=length(v), f=dot(N,v/dist);
   if(f<=0.||d>texture(dep,uv).r+0.0004) return 0.;
+  // (a photograph's people are cut out of it (alpha 0): there it saw a man, not the set, and says nothing)
+  if(texture(img,vec2(uv.x,1.-uv.y)).a<.5) return 0.;
   // (pick 1: the photograph whose line of sight is nearest the camera's own; pick 0: the squarest and nearest)
   if(pick==1) return 1e-3+pow(.5+.5*dot(v/dist,viewDir),8.)*f;
   return f/max(dist,.3);
@@ -86,28 +91,22 @@ void main(){
   vec3 E=eye; if(mz!=0.) E.z=2.*mz-E.z;
   if(mz!=0.){ P.z=2.*mz-P.z; N.z=-N.z; }
   viewDir=normalize(E-P);
-  vec2 u0,u1,u2,u3; float w0=0.,w1=0.,w2=0.,w3=0.;
-  w0=look(src0,se0,dep0,P,N,u0);
-  if(nObs>1) w1=look(src1,se1,dep1,P,N,u1);
-  if(nObs>2) w2=look(src2,se2,dep2,P,N,u2);
-  if(nObs>3) w3=look(src3,se3,dep3,P,N,u3);
-  float best=max(max(w0,w1),max(w2,w3));
+  vec2 ${SL.map((i) => `u${i}`).join(',')}; float ${SL.map((i) => `w${i}=0.`).join(',')};
+${SL.map((i) => `  ${i ? `if(nObs>${i}) ` : ''}w${i}=look(src${i},se${i},dep${i},img${i},P,N,u${i});`).join('\n')}
+  float best=${SL.slice(1).reduce((acc, i) => `max(${acc},w${i})`, 'w0')};
   // (a surface with a preferred photograph takes it wherever that one saw it, whoever saw it better)
   int own=int(vOwn+.5);
-  if(vOwn>=0.){ float wo=own==0?w0:own==1?w1:own==2?w2:w3; if(wo>0.) best=wo; }
+  if(vOwn>=0.){ float wo=${SL.slice(0, -1).map((i) => `own==${i}?w${i}:`).join('')}w${SLOTS - 1}; if(wo>0.) best=wo; }
   bool seen=best>0.;
   if(cov==1){ o=vec4(vec3(seen?1.:.12)*gain,1.); return; }
-  if(cov==2){ o=vec4((!seen?vec3(.12):best==w0?sc0:best==w1?sc1:best==w2?sc2:sc3)*gain,1.); return; }
+  if(cov==2){ o=vec4((!seen?vec3(.12):${SL.slice(0, -1).map((i) => `best==w${i}?sc${i}:`).join('')}sc${SLOTS - 1})*gain,1.); return; }
   vec3 col;
   if(!seen){
     vec3 L=normalize(vec3(.35,1.,.25)); float sh=.36+.40*max(dot(N,L),0.)+.18*(N.y*.5+.5);
     float st=step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)/16.));
     col=vC.rgb*sh*mix(.22,.34,st)+vec3(.0,.012,.03);
   }
-  else if(best==w0) col=texture(img0,vec2(u0.x,1.-u0.y)).rgb;
-  else if(best==w1) col=texture(img1,vec2(u1.x,1.-u1.y)).rgb;
-  else if(best==w2) col=texture(img2,vec2(u2.x,1.-u2.y)).rgb;
-  else col=texture(img3,vec2(u3.x,1.-u3.y)).rgb;
+${SL.map((i) => `  ${i ? 'else ' : ''}${i < SLOTS - 1 ? `if(best==w${i}) ` : ''}col=texture(img${i},vec2(u${i}.x,1.-u${i}.y)).rgb;`).join('\n').replace(/^  if\(best==w0\)/, '  else if(best==w0)')}
   float f=1.-exp(-length(vW-eye)*fogD);
   col=mix(col,fogC,clamp(f,0.,1.));
   o=vec4(col*gain,1.);
@@ -232,7 +231,7 @@ export class Renderer {
   private pu: Record<string, WebGLUniformLocation | null>;
   private meshVao = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   meshes: Record<string, Mesh> = {};
-  private obs: { img: WebGLTexture; dep: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3 }[] = [];
+  private obs: { img: WebGLTexture; dep: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3; sig?: number }[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: false });
@@ -251,7 +250,7 @@ export class Renderer {
     this.cbuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
     gl.bindVertexArray(null);
-    this.pu = Object.fromEntries(['vp', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov', 'pick', 'nObs', 'sc0', 'sc1', 'sc2', 'sc3', ...[0, 1, 2, 3].flatMap((i) => [`src${i}`, `se${i}`, `img${i}`, `dep${i}`])].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
+    this.pu = Object.fromEntries(['vp', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov', 'pick', 'nObs', ...SL.map((i) => `sc${i}`), ...SL.flatMap((i) => [`src${i}`, `se${i}`, `img${i}`, `dep${i}`])].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
 
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
@@ -276,11 +275,11 @@ export class Renderer {
   }
 
   /**
-   * An observation to project (up to four): the photograph, and the camera it was taken through (`vp`, its
-   * view-projection; `eye`). Its depth, what that camera could see, is rendered by `observe`.
+   * An observation to project: the photograph (its alpha 0 where it saw a person, not the set), and the camera it
+   * was taken through (`vp`, its view-projection; `eye`). Any number can be added; four at a time are bound
+   * (`setActive`). Its depth, what that camera could see, is rendered by `observe`.
    */
   addObservation(image: TexImageSource, vp: M4, eye: V3) {
-    if (this.obs.length >= 4) return;
     const gl = this.gl;
     const img = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, img);
@@ -304,11 +303,20 @@ export class Renderer {
     this.obs.push({ img, dep, fb, w, h, vp, eye });
   }
   /** forget the observations (another set of them is wanted) */
-  clearObservations() { this.obs = []; }
+  clearObservations() { this.obs = []; this.active = SL.slice(); }
+  /** the observations bound for this frame (indices, in the order added; at most four: the shader has four slots) */
+  private active = SL.slice();
+  setActive(idx: number[]) { this.active = idx.slice(0, SLOTS); }
+  private get bound() { return this.active.filter((k) => k < this.obs.length).map((k) => this.obs[k]); }
+  /** an observation's slot this frame, or -1 (a surface's preferred photograph, `own`, by its index) */
+  slotOf(k: number | undefined) { return k === undefined ? -1 : this.active.indexOf(k); }
 
-  /** what the observation's camera could see: the scene's depth from it (call before drawing the frame) */
+  /** what the bound observations' cameras could see: the scene's depth from each (call before drawing the frame) */
   observe(list: Box[]) {
-    for (const o of this.obs) this.observeOne(o, list);
+    // (redrawn only when what it sees has moved: the set is still but for the doors and the platform)
+    let sig = list.length;
+    for (const b of list) sig += b.c[0] * 1.3 + b.c[1] * 3.7 + b.c[2] * 7.1 + b.s[0] * 0.7 + b.yaw;
+    for (const o of this.bound) if (o.sig !== sig) { this.observeOne(o, list); o.sig = sig; }
   }
   private observeOne(o: { fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3 }, list: Box[]) {
     const gl = this.gl;
@@ -337,14 +345,15 @@ export class Renderer {
     const gl = this.gl;
     gl.useProgram(this.proj);
     gl.uniformMatrix4fv(this.pu.vp, false, vp); gl.uniform3fv(this.pu.eye, eye);
-    gl.uniform1i(this.pu.nObs, this.obs.length);
+    const bound = this.bound;
+    gl.uniform1i(this.pu.nObs, bound.length);
     gl.uniform1f(this.pu.fogD, this.coverage || this.sources ? 0 : fog); gl.uniform3fv(this.pu.fogC, fogC); gl.uniform1f(this.pu.gain, gain); gl.uniform1f(this.pu.mz, mz);
     gl.uniform1i(this.pu.cov, this.sources ? 2 : this.coverage ? 1 : 0);
     gl.uniform1i(this.pu.pick, this.pick === 'view' ? 1 : 0);
-    for (let i = 0; i < 4; i++) gl.uniform3fv(this.pu[`sc${i}`], this.sourceColours[i]);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < SLOTS; i++) gl.uniform3fv(this.pu[`sc${i}`], this.sourceColours[Math.min(i, this.sourceColours.length - 1)]);
+    for (let i = 0; i < SLOTS; i++) {
       // (a slot without an observation still needs a texture bound: the first one's, never looked up)
-      const o = this.obs[Math.min(i, this.obs.length - 1)];
+      const o = bound[Math.min(i, bound.length - 1)];
       gl.uniformMatrix4fv(this.pu[`src${i}`], false, o.vp); gl.uniform3fv(this.pu[`se${i}`], o.eye);
       gl.activeTexture(gl.TEXTURE0 + i * 2); gl.bindTexture(gl.TEXTURE_2D, o.img); gl.uniform1i(this.pu[`img${i}`], i * 2);
       gl.activeTexture(gl.TEXTURE1 + i * 2); gl.bindTexture(gl.TEXTURE_2D, o.dep); gl.uniform1i(this.pu[`dep${i}`], i * 2 + 1);
@@ -573,7 +582,7 @@ export class Renderer {
       d[o + 3] = sz[0]; d[o + 4] = sz[1]; d[o + 5] = mirror === null ? sz[2] : -sz[2];
       d[o + 6] = mirror === null ? q[0] : -q[0]; d[o + 7] = mirror === null ? q[1] : -q[1]; d[o + 8] = q[2]; d[o + 9] = q[3];
       d[o + 10] = b.col[0] * gain; d[o + 11] = b.col[1] * gain; d[o + 12] = b.col[2] * gain; d[o + 13] = b.e;
-      d[o + 14] = b.own ?? -1;
+      d[o + 14] = this.slotOf(b.own);
     }
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);

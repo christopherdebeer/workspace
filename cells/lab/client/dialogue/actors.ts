@@ -40,6 +40,15 @@ export interface ActorPlate {
   feet?: [number, number];
   /** its relief (rd-<card>.png, devtools/relief/bake.py): the shape added to the placed card, where there is one */
   relief?: string;
+  /** the shots it may stand in, where it holds only for some (a pose of that moment) */
+  shots?: number[];
+  /**
+   * Made through the shot's own camera, so placed as made, not by eyes, body or feet (a man 5 m off has eyes a few
+   * pixels apart): `head` his head's centre in the card's pixels, `offset` from where the blocking puts his head to
+   * where the frame drew it (metres, world), `dist` how far that was from the lens, `f` the frame's focal length in
+   * its pixels. Scaled by how big 10 cm at his head is now against then.
+   */
+  madeAt?: { head: [number, number]; offset: [number, number, number]; dist: number; f: number };
   /** chosen only where a cut asks for it (a clip's `cards`), never by angle alone */
   forced?: boolean;
   note: string;
@@ -94,5 +103,17 @@ export const ACTORS: ActorPlate[] = [
     eyes: { right: [527, 307], left: [645, 302] }, use: 'direct', azimuth: -11, beat: 'any', forced: true,
     body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },
     note: 'Astra, round 3: "he heard", for the two-shot (C2) through "I’ve been watching you": his eyes have gone to the Stranger, his chin still over the book. Edited from william-direct (the body within noise of it), so it shares its body marks and registers exactly over it; only the eyes and brow move.',
+  },
+  {
+    id: 'william-c1', who: 'william', image: 'a-william-c1.webp', width: 148, height: 240,
+    eyes: { right: [62, 66], left: [80, 66] }, use: 'direct', azimuth: 10, beat: 'any', cams: ['C1'], lenses: [35], shots: [2, 6, 21],
+    madeAt: { head: [71, 60], offset: [0.019, -0.075, 0.267], dist: 5.11, f: 1555.56 },
+    note: 'Astra, round 3 (r3-06-sit, devtools/relief/c1cards.py): William reading, from C1 itself, for the wides. His C2-level cards were made at eye level from 1.3 m. Cut at the seat back in front of him (the set draws that), so placed where Astra drew him: 27 cm nearer the window and 8 cm lower than the blocking’s head (see the audit).',
+  },
+  {
+    id: 'stranger-c1', who: 'stranger', image: 'a-stranger-c1.webp', width: 180, height: 250,
+    eyes: { right: [72, 72], left: [90, 72] }, use: 'direct', azimuth: 10, beat: 'any', cams: ['C1'], lenses: [35], shots: [21],
+    madeAt: { head: [80, 67], offset: [0.021, -0.08, 0.308], dist: 5.04, f: 1555.56 },
+    note: 'Astra, round 3 (r3-06-sit): the Stranger seated beside William, looking down at his book, from C1: for 21. (Not 2, where he watches from across the carriage, nor 6, where he walks in.) Placed where Astra drew him: 31 cm nearer the window, 8 cm lower than the blocking.',
   },
 ];

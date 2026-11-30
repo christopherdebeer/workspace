@@ -349,3 +349,61 @@ known cameras, but none of them is projected.
    - a C7 photograph of the far end (5);
    - a re-sourced BOOK insert over a new plate, after the rig's hands and book are refined (3, 14).
 6. **The platform (26)** stays on Sol's stills until there's platform geometry worth projecting onto.
+
+## 3b. Projecting what we have (2026-11-30)
+
+Steps 1–4 of the audit, done:
+
+1. **Six photographs at a time, chosen per frame.** The shader binds six photographs (`SLOTS`; each takes two
+   texture units of WebGL2's sixteen). The film may load any number. Each frame binds the six taken nearest the
+   camera and pointing most nearly its way (`bindObservations`). The Sources pass's legend lists the bound ones.
+2. **People cut out of the photographs** (`devtools/relief/matte.py`, `mask.py`). A photograph's alpha is 0 where it
+   saw a person, and there it says nothing about the set, so another photograph fills in.
+   - **The mask:** MODNet person mattes (Xenova/modnet, Apache-2.0, run here), widened a little, joined with the
+     plate's blockout figures (MODNet misses a small head-down passenger; the blocking misses where Astra moved a
+     man).
+   - **Two first attempts failed:** a depth cut took out windows and seats, and the blocking alone left hair and a
+     rucksack on the seats.
+3. **Round 3 as photographs of the set** (`projections.ts`):
+   - **r3-25 (C4, 50 mm):** the Stranger cut out, used as made (registering it made its lines worse).
+   - **r3-22-a and r3-22-b (C8):** registered to their plate by `devtools/relief/register.py` (a similarity solved on
+     the set's lines with people left out; r3-22-b's line agreement 2.27 → 2.71). Each fills where the other's people
+     were.
+
+   r3-06-lean and r3-06-sit aren't added: they're C1, which Astra's empty C1 photograph already covers exactly.
+   **No photograph's view is blocked by the blockout men any more:** none of them contains one. That alone uncovers
+   the set behind any card that stands off its blocking.
+4. **C1 cards for the wides** (`devtools/relief/c1cards.py`, from r3-06-sit): William reading (2, 6, 21) and the
+   Stranger seated beside him looking at the book (21 only).
+   - **How they're cut:** each is his MODNet matte, less the seat back in front of him (from the plate's depth),
+     cropped.
+   - **How they're placed:** a card made through the shot's own camera is placed as made (`madeAt`): by its head,
+     scaled by how big 10 cm at his head is then and now, not by eyes 3 px apart.
+   - **Where:** Astra seated both men about 28 cm nearer the window and 8 cm lower than the blocking's heads. Her set
+     is registered and the cards are cut at the seat backs, so they go where she drew them (a fixed offset from
+     the blocking, so they still sway with it). The rig's seats are right (William at the window seat's centre,
+     the Stranger at the aisle seat's): this is her drawing, not our geometry.
+5. **The two passengers are out** (`WORLD.passengers`, `?passengers=1` brings them back). They were grey boxes in
+   every wide. Astra's frame for 22 has one; he's cut out with the rest.
+
+**Observations are cached.** With the men out of it, what each photograph sees changes only when the set moves (the
+doors, the platform), so its depth is redrawn only then.
+
+![21 now: the C1 cards, the passengers gone, the set behind the men seen; 2 with William's C1 card](dialogue/audit-21-after.jpg)
+
+**Coverage now** (share of the carriage some photograph saw, first and last frame; before → after):
+
+| Shots | Camera | Before | After |
+|---|---|---|---|
+| 4, 9, 11, 17, 19 | C3 | 94–96% | **100%** |
+| 8, 10, 12, 16, 18, 20, 23, 25 | C4 | 91–95% | **96–98%**, the set behind the Stranger from C4 itself |
+| 22 | C8 | 86–95% | **100%**, from C8 itself |
+| 5 | C7 | 70–84% | 76–85% |
+| 24 | NOTE | 74% | 98% (magnified moquette: the insert is the notebook, still Sol's still) |
+| 26 | C6, platform | 34% | 34% |
+
+Still open, all needing new pictures:
+- **5 (C7):** a photograph of the far end.
+- **13:** the Stranger's glass card.
+- **3 and 14:** a re-sourced BOOK insert, after the rig's hands and book are refined.
+- **26:** the platform.

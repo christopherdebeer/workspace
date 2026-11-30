@@ -43,4 +43,21 @@ export const OBSERVATIONS: Observation[] = [
     eye: [3.6, 1.8, 0], target: [-2.6, 0.95, 0.2], mm: 35, aspect: 16 / 9, geo: 2, colour: [1, 0, 0.78],
     note: 'Astra, over the second geometry’s C1 plate (the aisle wide), E as the material reference. As generated it sat about 2% wide and 24 px left, 8 px up of its plate (line lift 0.29); registered by that one similarity transform (scale 0.98, shift −24, −8 px at 1600 wide) its lift is 0.45, the best yet. This is the registered image.',
   },
+  // (round 3: Astra's frames, made over the plates for 25 and 22, with their people cut out (devtools/relief:
+  // matte.py, MODNet; mask.py, joined with the plates' figures): photographs of the set from C4 and C8 themselves)
+  {
+    id: 'c4-r3', image: 'o-r3-25.webp', plate: 'p-25-a-169-g2',
+    eye: [-0.05, 1.24, 0.52], target: [-1.46, 1.24, 0.5], mm: 50, aspect: 16 / 9, geo: 2, colour: [0.7, 1, 0],
+    note: 'Astra, round 3: the smile goes (25), over its plate. The Stranger cut out (37% of the frame). The set behind him from C4 at 50 mm: the eight C4 shots had only C2’s view of it, from 26 cm to the side. Lines against its plate: as made (registering made them worse).',
+  },
+  {
+    id: 'c8-r3-a', image: 'o-r3-22-a.webp', plate: 'p-22-b-169-g2',
+    eye: [1.6, 1.6, -0.3], target: [-1.3, 1.45, 0.75], mm: 50, aspect: 16 / 9, geo: 2, colour: [1, 0.85, 0.2],
+    note: 'Astra, round 3: “Good evening” (22), William passing the Stranger; both cut out (30%). Registered to its plate by one similarity (scale 1.004, shift −8, −1 px).',
+  },
+  {
+    id: 'c8-r3-b', image: 'o-r3-22-b.webp', plate: 'p-22-b-169-g2',
+    eye: [1.6, 1.6, -0.3], target: [-1.3, 1.45, 0.75], mm: 50, aspect: 16 / 9, geo: 2, colour: [0.55, 0.45, 1],
+    note: 'Astra, round 3: the second frame of 22, William up the aisle, a passenger head down behind; all three cut out (23%). Registered (scale 0.996, shift −5, +11 px). With the first, each fills where the other’s people were.',
+  },
 ];
