@@ -49,6 +49,8 @@ export interface ActorPlate {
    * its pixels. Scaled by how big 10 cm at his head is now against then.
    */
   madeAt?: { head: [number, number]; offset: [number, number, number]; dist: number; f: number };
+  /** a second card of the same face, and the morph between them (devtools/relief/morph.py): the face's controls */
+  morph?: { with: string; map: string; brows: string };
   /** chosen only where a cut asks for it (a clip's `cards`), never by angle alone */
   forced?: boolean;
   note: string;
@@ -56,7 +58,7 @@ export interface ActorPlate {
 
 export const ACTORS: ActorPlate[] = [
   {
-    id: 'william-direct', who: 'william', relief: 'rd-william-direct.png', image: 'a-william-direct.webp', width: 1122, height: 1402,
+    id: 'william-direct', who: 'william', morph: { with: 'a-william-heard-m.webp', map: 'rd-morph-william-direct.png', brows: 'rd-morph-william-direct-brows.png' }, relief: 'rd-william-direct.png', image: 'a-william-direct.webp', width: 1122, height: 1402,
     eyes: { right: [527, 307], left: [645, 302] }, use: 'direct', azimuth: -11, beat: 'reading',
     // (the same body as the turned C3 plate, which was edited from this one: book within 0.2 px, the rest within noise)
     body: { collar: [612, 558], shoulderR: [315, 575], shoulderL: [905, 565], spineTop: [540, 848], spineBottom: [553, 1052] },

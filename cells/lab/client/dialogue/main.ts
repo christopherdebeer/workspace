@@ -16,6 +16,7 @@ import { Renderer, SLOTS, type Box, type Pass, type Rect, type Relief } from './
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
+import { TAKES, takeAt, type Take } from './takes';
 import { cutFor, cutB, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
@@ -189,6 +190,14 @@ const DEPTH_MODES = [['Still', 0, false], ['Heads', 1, false], ['Handheld', 0, t
 const depthMode = () => DEPTH_MODES.findIndex(([, h, c]) => (HEADS > 0 ? 1 : 0) === h && HANDHELD === c);
 const nextDepth = () => { const m = DEPTH_MODES[(Math.max(0, depthMode()) + 1) % DEPTH_MODES.length]; HEADS = m[1]; HANDHELD = m[2]; sync(); if (!playing) draw(); };
 $('depthbtn').onclick = nextDepth;
+// (the takes: none, then each in turn; a take is directed in cut B's two-shot, so choosing one opens that cut there)
+const nextTake = () => {
+  const k = TAKE ? TAKES.indexOf(TAKE) + 1 : 0; TAKE = k < TAKES.length ? TAKES[k] : null;
+  if (TAKE && !CUT) nextCut();
+  if (TAKE) { (window as any).__dialogue?.at(TAKE.shot, 0.3); }
+  sync(); if (!playing) draw();
+};
+$('takebtn').onclick = () => { VO.unlock(); nextTake(); };
 // (the first tap or key anywhere arms the sound)
 for (const ev of ['pointerdown', 'keydown'] as const) addEventListener(ev, () => VO.unlock(), { once: true, capture: true });
 VO.load(CUES, (x) => SHOTS[shotAt(x)].n).then(() => sync());
@@ -220,6 +229,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'v') nextCast();
   else if (e.key === 'k') nextCut();
   else if (e.key === 'h') nextDepth();
+  else if (e.key === 'j') nextTake();
   else if (e.key === 'v') { view = view === 'shot' ? 'plan' : view === 'plan' ? 'orbit' : 'shot'; sync(); }
   else if (e.key === 'p') { inset = !inset; sync(); }
   else if (e.key === 'g') nextPass();
@@ -230,6 +240,8 @@ function sync() {
   if (!playing) { VO.stop(); AMB.stop(); }
   const cb = $('cutbtn');
   if (cb) { cb.textContent = !CUT ? 'Cut A' : CUT.id === 'b-stranger' ? 'Cut B · Stranger' : 'Cut B · Platform'; cb.classList.toggle('on', !!CUT); cb.title = 'The cut (k): the revised film, cut B ending on the Stranger, cut B ending on the platform'; }
+  const tb = $('takebtn');
+  if (tb) { tb.textContent = TAKE ? TAKE.title : 'Take'; tb.classList.toggle('on', !!TAKE); tb.title = 'A directed take (j): William’s response to “I’ve been watching you” in cut B’s two-shot, three ways (takes.ts)'; }
   const db = $('depthbtn');
   if (db) { const m = depthMode(); db.textContent = m >= 0 ? DEPTH_MODES[m][0] : `Heads ×${HEADS}`; db.classList.toggle('on', HEADS > 0 || HANDHELD); db.title = 'Depth in a held shot (h): still; the heads moving a little on their necks; the camera floating as if held; both. The relief cards show it'; }
   const vo = $('vo');
@@ -519,6 +531,8 @@ let cardsLoading = false;
 /** relief cards (research.md, 2c): on unless `?relief=0`; `?relief=2` doubles the depth, to see it */
 const RELIEF = q.get('relief') !== '0';
 const RELIEF_K = Number(q.get('relief')) > 0 ? Number(q.get('relief')) : 1;
+/** the take directed (takes.ts; `?take=1|2|3`, the Take button, key j), or none: the cut as it is */
+let TAKE: Take | null = TAKES.find((x) => x.id === q.get('take')) ?? null;
 /** a relief card's head moves a little on the neck (`?heads=0` holds it still, `?heads=2` doubles it) */
 let HEADS = q.has('heads') ? Number(q.get('heads')) || 0 : 1;
 /** the small turn of a man's head on his neck at time t: a slow drift in turn and nod, the turn leaning with the
@@ -535,6 +549,10 @@ function loadCards() {
   if (cardsLoading) return;
   cardsLoading = true;
   for (const a of ACTORS) { const im = new Image(); im.onload = () => { R.addCard(a.id, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + a.image; }
+  // (a face's morph: its second card and the maps, loaded as cards under their own ids)
+  for (const a of ACTORS) if (a.morph) for (const [k, f] of [['with', a.morph.with], ['map', a.morph.map], ['brows', a.morph.brows]] as const) {
+    const im = new Image(); im.onload = () => { R.addCard(`${a.id}:${k}`, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + f;
+  }
   // (each card's relief, where it has one: its offset map read back as pixels, made into a grid)
   for (const a of ACTORS) if (a.relief && RELIEF) {
     const im = new Image();
@@ -736,6 +754,8 @@ function draw() {
   const L = layout();
   const at = src(t), ts = at.ts, clip = CUT && at.k >= 0 ? CUT.clips[at.k] : null;
   forcedCards = clip?.cards && at.u >= (clip.cards.from ?? 0) ? clip.cards : {};
+  // (a directed take holds its card through the shot: the take moves the face, not a cut to another card)
+  if (TAKE && SHOTS[shotAt(at.ts)].n === TAKE.shot) forcedCards = { ...forcedCards, [TAKE.who]: TAKE.card };
   const i = shotAt(ts), shot = SHOTS[i], u = (ts - STARTS[i]) / shot.secs;
   const st = state(ts, { empty });
   const boxes = STATIC.concat(st.boxes);
@@ -805,8 +825,12 @@ function draw() {
         // with it, faded in over the chin, so the book and the body stay where they are)
         const neck = J[1], ears = mid(J[16], J[17]), piv = mid(neck, ears, 0.45);
         const hm = headMotion(who, t, sway), axis = norm(cross([0, 1, 0], norm(sub(rc.eye, piv))));
+        // (a take, where one is directed for this man in this shot: its turn and nod on top, its face's controls)
+        const tk = TAKE && TAKE.who === who && TAKE.shot === shot.n && TAKE.card === card.id ? takeAt(TAKE, u) : null;
+        if (tk) { hm.yaw += (tk.turn * Math.PI) / 180; hm.pitch += (tk.nod * Math.PI) / 180; }
+        const morph = card.morph && glassSide === null ? { tex2: `${card.id}:with`, map: `${card.id}:map`, brows_map: `${card.id}:brows`, size: [card.width, card.height] as [number, number], eyes: tk?.eyes ?? 0, brows: tk?.brows ?? 0 } : undefined;
         return { corners: rq.corners, ref: basis, hd: dot(sub(mid(J[14], J[15]), rc.eye), fw), k: RELIEF_K,
-          head: { pivot: piv, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch } };
+          head: { pivot: piv, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch }, morph };
       };
       const quads: (NonNullable<ReturnType<typeof placeCard>> & { relief?: Relief })[] = [];
       for (const { who, card, f } of placed) {
@@ -830,7 +854,7 @@ function draw() {
       const direct = quads.filter((x) => x.glassSide === null);
       if (direct.length) R.depthOnly(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye);
       for (const x of direct) {
-        if (x.relief) R.drawRelief(x.id, x.relief.corners, x.relief.ref, x.relief.hd, x.relief.k, vp, x.relief.head);
+        if (x.relief) R.drawRelief(x.id, x.relief.corners, x.relief.ref, x.relief.hd, x.relief.k, vp, x.relief.head, x.relief.morph);
         else R.drawCard(x.id, x.corners, x.depth, null, x.gain);
       }
     }
@@ -948,6 +972,8 @@ function tick(now: number) {
   setPass: (p: Pass) => { pass = p; sync(); },
   plate: () => plateInfo(),
   /** look through any camera, without a reload (the solver's loop): eye, target, lens in mm */
+  /** a directed take by id ('1', '2', '3'), or null */
+  take: (id: string | null) => { TAKE = TAKES.find((x) => x.id === id) ?? null; sync(); draw(); },
   /** depth in a held shot: heads (0 still, 1, 2 doubled) and the handheld camera */
   depth: (heads: number, handheld: boolean) => { HEADS = heads; HANDHELD = handheld; sync(); draw(); },
   setCam: (eye: V3, target: V3, mm: number) => { freeCam = { eye, target, mm }; camOverride = q.get('cam') ?? 'survey'; draw(); },

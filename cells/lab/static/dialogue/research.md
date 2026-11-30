@@ -407,3 +407,55 @@ Still open, all needing new pictures:
 - **13:** the Stranger's glass card.
 - **3 and 14:** a re-sourced BOOK insert, after the rig's hands and book are refined.
 - **26:** the platform.
+
+## 4. Directing a take (2026-11-30)
+
+Sol's proposal: fit one face per actor, use the generated cards as its skin, and direct a performance the
+generator never made. The first test, as Sol set it: one line, one camera, three takes. "So... I've been watching
+you" (8) in cut B's two-shot (C2), the voice, the framing and the book fixed, only William's response directed.
+
+**What was built, and what wasn't.** Not a FLAME, DECA or SMPL-X fit: those need licensed model downloads and a GPU
+this lab doesn't have. This is the same idea in image space, from what we already have:
+- **One face:** the reading card's relief (Astra's depth map, fitted to the rig), placed every frame as before.
+- **Its head on the neck:** the relief's turn and nod, the grid bending above the collar, pushed past the ambient
+  drift to ±12°.
+- **Two controls learned from the pair** (`devtools/relief/morph.py`): the eyes (lids and sockets) and the brows.
+  - The reading card and "he heard" register, but "he heard" was regenerated, not edited: its skin detail differs
+    everywhere. What actually moves is the lids (lowered over a downward look, then open with the iris to the side)
+    and the brows (drawn in).
+  - So neither a crossfade of the whole card nor a warp of the reading card alone will do: the iris "he heard" shows
+    isn't in the reading card.
+  - Each control is a morph inside its own mask: both cards warped toward each other along the optical flow between
+    them (at most 16 px), and dissolved. "He heard" is first colour-matched to the reading card over the face.
+  - A saccade takes about 100 ms, so a quick morph reads as the eyes moving. Held halfway, it reads as half-raised
+    lids (the strip in `morph.py`'s check), not a double exposure.
+
+The takes are keyframes (`client/dialogue/takes.ts`; `?take=1|2|3`, the Take button, key j): eyes and brows 0–1,
+turn and nod in degrees, each channel eased from key to key.
+
+![Shot 8 in cut B, William's face, from just before "watching you" to the end of the shot: the cut as it is (a cut to "he heard"), then the three takes](dialogue/research-takes.jpg)
+
+- **Take 1, he looks at him.** The eyes go on "watching", the brows draw in, then the head turns 12° to the
+  Stranger and the chin lifts 6°. It reads as him meeting the man. At 12° the near cheek starts to stretch: this is
+  about the limit before the far side of his face, which no card has seen, is needed.
+- **Take 2, only his eyes.** The eyes go in a saccade, the brows follow. Against "he heard", the held-out check
+  Sol suggested, it lands within 1.5 grey levels in the eyes' region. That's nearly circular: at full strength the
+  region *is* "he heard", warped. What the take adds is the move itself: the cut as it is now jumps to the other
+  card at 0.5; here the eyes travel.
+- **Take 3, he thinks better of it.**
+  1. The eyes go.
+  2. The chin starts to follow (5° of turn, 3° up).
+  3. Then the eyes drop back first, and the head returns to the page.
+
+  It reads as a decision, and he's still unmistakably the same man: one card's skin and one card's eyes
+  throughout. The shot is 3 s, so the whole hesitation is about 1.5 s. It may want the clip held longer.
+
+**What it can't do yet**, and what it would take:
+- **Only between the two states the pair shows:** reading, and eyes to the Stranger. No eyes to the lens, no blink,
+  no mouth. As Sol says, those need matched references: the same card with the lids closed, with the lips parted
+  (the mouth's inside), and with the eyes to the lens. Each becomes a further control by the same morph.
+- **The head:** past about 12° of turn the relief has nothing for the far side of the face. A turned card (William
+  turned, C3) is the other end of a larger turn, if it's registered to the same head.
+- **The body:** 22 (shoulders early or late to spare the Stranger) needs the rig's pelvis, spine and arm driving a
+  coat and bag as surfaces of their own. That's the next build, and the place where a targeted extra view (the coat's
+  side) earns its cost.
