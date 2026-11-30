@@ -272,3 +272,80 @@ changes size, because at 40–52° to his face its eye spacing is foreshortened.
 
 To redo it: fetch the model (`onnx/model.onnx` from that repository, 99 MB, not kept in git), run `dav2.py` on the
 cards, then `DAV=<its out> python3 bake.py <scene folders>`.
+
+## 3. What isn't projected (audit, 2026-11-30)
+
+The Coverage pass, at every shot's first and last frame (`devtools/dialogue-keys.mjs`), counts the share of the
+carriage that some photograph saw. People, glass and the outside are left out of the count.
+
+**Why so little gets projected.** The renderer binds four photographs at most (`img0`–`img3`), and on the second
+geometry only three are loaded:
+- the bay end (E);
+- Astra's C2;
+- Astra's C1.
+
+Every other shot borrows them from another angle. Round 3's frames and Sol's stills were made over our plates, with
+known cameras, but none of them is projected.
+
+| Shot | Camera | Seen | What's on screen now | What it lacks |
+|---|---|---|---|---|
+| 1 | C5, glass | (glass) | Sol's still (st-01) | A projected reflection exists. It needs no still once the glass has its cards |
+| 2, 6, 21 | C1 | 100% | Projected from Astra's C1 (its own camera) | The two passengers are grey boxes; at C1 the men are cards made for C2's eye level (see 21) |
+| 3, 14 | BOOK | (props) | Sol's stills | The book, hands and knees are rig and props, not set. Nothing to project onto: see 3 |
+| 4, 9, 11, 17, 19 | C3 | 94–96% | Projected from Astra's C2, 25 cm to the side | Fine. A C3 photograph would sharpen the background |
+| 5 | C7 | 70–84% | Projected, with gaps | C7 looks toward the far end, which no photograph saw. The biggest gap inside the carriage |
+| 7, 15 | C2 | 100% | Projected from its own photograph | Nothing |
+| 8, 10, 12, 16, 18, 20, 23, 25 | C4 | 91–95% | Projected from Astra's C2 | **r3-25 is a photograph from C4 itself at 50 mm, unused** |
+| 13 | C5, glass | (glass) | Sol's still (st-13), held 7 s over three lines | The Stranger has no card in the glass: see 13 |
+| 22 | C8 | 86–95% | Projected, with gaps | **r3-22-a and r3-22-b are from C8, unused** |
+| 24 | NOTE | 74% | Sol's still (st-24) | The notebook and the hand are props |
+| 26 | C6, platform | 34% | Sol's two stills | The platform was never photographed. Sol's stills are the only source |
+
+**The three in cut B (platform):**
+
+![Now: 3, 13 and 21 as cut B shows them. Unused: Astra's both-seated frame from C1, the set from C4 at 50 mm, the set from C8](dialogue/audit-projection.jpg)
+
+- **3, the book.** Sol's still is a different train and a different shot:
+  - The seats are blue vinyl with armrests, where ours are teal moquette with no armrests.
+  - It looks straight down between his knees, where BOOK looks over his right shoulder.
+  - It's a still held 3 s.
+
+  Re-source it over a BOOK plate, rendered from the rig at that moment: the hands, the paperback open at
+  11 × 18 cm a page, his knees and the seat cushion. Before that plate is worth generating over, the rig needs a
+  better insert:
+  - fingers that hold the book, not box hands;
+  - the spread pages curving into the spine;
+  - jacket cuffs.
+
+  With depth (Depth Anything V2 runs here) the new frame can be drawn as a relief card, so it moves with the ride.
+- **13, the glass.** A single dim still under "Sorry!? Do I know you?", "I doubt that you would" and "Um... OK?":
+  nothing moves for 7 s. The player could play the reflection itself:
+  - the carriage projected in the glass (it exists);
+  - William's glass card, now relief, with moving heads.
+
+  It stops for the Stranger: he has no card for the glass and shows as grey boxes, which is why the still covers
+  the shot. **Needed: a Stranger card from the window side** (seated, about 50° to his face, turned to William),
+  ideally two beats: "I doubt that you would" and the half-smile after it. Then drop st-13.
+- **21, the announcement.** Projected from its own photograph, so the set is right. Three things are wrong:
+  1. The Stranger is his C2 card, made at eye level 1.3 m away, shown from C1, high and 6 m away. He comes out too
+     big, square to the lens, his coat spilling into the aisle.
+  2. The two passengers at the far end are grey boxes.
+  3. Nobody reacts to the announcement.
+
+  Astra's r3-06-sit is the same camera with both men seated in those seats. Cut from it as C1 cards (its own
+  depth, segmented here), it gives figures at the right angle and size for 2, 6 and 21. The passengers need a
+  card each from C1, or should go.
+
+**What to do, in order.**
+1. **Bind photographs per shot, not four for the film.** Load them all and give each shot the four that see its
+   camera best.
+2. **Mask the people** in every photograph made with them in it, from its plate's ids and its own depth, dilated.
+   Their pixels mustn't land on the seats behind them.
+3. **Add r3-25 (C4), r3-22-a and r3-22-b (C8), and r3-06-lean and r3-06-sit (C1)** as photographs of the set. That
+   lifts the eight C4 shots and 22 from borrowed views to their own.
+4. **C1 cards from r3-06-sit** for 21 (and 2 and 6), and a decision on the passengers.
+5. **From Sol and Astra:**
+   - the Stranger's glass card (13);
+   - a C7 photograph of the far end (5);
+   - a re-sourced BOOK insert over a new plate, after the rig's hands and book are refined (3, 14).
+6. **The platform (26)** stays on Sol's stills until there's platform geometry worth projecting onto.
