@@ -79,4 +79,11 @@ export const OBSERVATIONS: Observation[] = [
     eye: [3.4, 1.25, 1.25], target: [0.58, 1.42, 2.28], mm: 50, aspect: 16 / 9, geo: 2, colour: [0.85, 0.45, 1], rides: 142.5,
     note: 'Astra, round 4: the empty platform at night from C6, over its empty plate: the station never photographed before. As made. It rides with the platform: the station moves past the train in 21 and away from it in 26, and the photograph goes with it, painting only the outside.',
   },
+  // (round 6: the carriage looking forward, empty: what every other photograph, all looking back, never saw; cut C's
+  // walk up the aisle)
+  {
+    id: 'fwd-astra', image: 'g-fwd-astra.jpg', plate: 'p-22-fwd-169-g2',
+    eye: [-0.4, 1.5, 0.15], target: [5.0, 1.32, 0.55], mm: 24, aspect: 16 / 9, geo: 2, colour: [1, 1, 0.4],
+    note: 'Astra, round 6: the empty carriage from the aisle forward of William’s bay, looking to the front: the backs of the forward seats, the end partition, the vestibule door, the platform-side windows. As made (its lines on the plate).',
+  },
 ];

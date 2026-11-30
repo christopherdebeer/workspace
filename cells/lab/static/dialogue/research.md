@@ -649,3 +649,20 @@ shake on top).
 
 **Not yet tried:** Sol's test. Block C's first exchange, from William alone through "Excuse me!?", show it beside B's
 version to someone who doesn't know the script, and ask only when they realised the Stranger had been watching.
+
+### 5b. Round 6 in
+
+- **The carriage looking forward** (`fwd-astra`, 24 mm, used as made: its lines sit on the plate). Cut C's walk up
+  the aisle now shows: the backs of the seats, the end partition, the vestibule door. With the view covered, the
+  camera follows William up the aisle as Sol wrote it (it had been aimed at the platform-side windows to dodge the
+  dark), loses him through the door, then turns to the window and finds him on the platform.
+- **William walking toward the lens** (`william-to-lens`, 0°, C8): the end of cut A's 22 is on his own card now,
+  not the 65° fallback.
+- **21, the announcement:** Astra's two edits of her both-seated frame, 0 pixels changed outside William's mask.
+  - **The look-up** is a control on his C1 card, driven by 21's track: he looks up at "Next stop, Edinburgh
+    Waverley" and the Stranger doesn't. The C1 cards needed relief for it (controls run on relief cards), so both
+    have it now.
+  - **The book closing** happens below the seat back in front of him, where the C1 card is cut, so at C1 it doesn't
+    show. Held back.
+
+![Cut C's walk up the aisle (forward view), 21's look-up (before, after), the end of cut A's 22 on the to-lens card](dialogue/research-round6.jpg)

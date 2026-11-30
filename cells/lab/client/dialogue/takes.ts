@@ -71,6 +71,9 @@ export interface Track { shot: number; who: 'william' | 'stranger'; keys: ({ u: 
 export const TRACKS: Track[] = [
   // (the public face: his pleasant smile through his entry's aftermath in 23, and in 25 it goes, as the draft ends)
   { shot: 23, who: 'stranger', keys: [{ u: 0, smile: 0.8 }] },
+  // (the announcement: William looks up at "Next stop, Edinburgh Waverley": Astra's edit of her both-seated frame,
+  // round 6, on his C1 card. Her second edit, the book closing, happens behind the seat back in front of him there)
+  { shot: 21, who: 'william', keys: [{ u: 0, lookup: 0 }, { u: 0.28, lookup: 0 }, { u: 0.42, lookup: 1 }] },
   { shot: 25, who: 'stranger', keys: [{ u: 0, smile: 0.8 }, { u: 0.25, smile: 0.8 }, { u: 0.65, smile: 0 }] },
 ];
 export function trackAt(shot: number, who: string, u: number): Record<string, number> {

@@ -119,8 +119,8 @@ export function cutC(): Cut {
     { t: 125.9, eye: [B, H, 0.55], target: [-1.3, 1.22, 0.74] },             // he stands: back to the aisle end, the gap at the knees
     { t: 127.3, eye: [B, H, 0.55], target: [-1.0, 1.3, 0.25] },              // his shoulder as he clears the seat
     { t: 128.6, eye: [0.0, 1.27, 0.5], target: [1.6, 1.35, -0.1] },          // he passes us in the aisle; we turn with him (the Stranger falls out of frame)
-    { t: 130.0, eye: [0.0, 1.4, 0.25], target: [2.3, 1.38, 1.5] },           // up and into the aisle behind him, toward the platform side
-    { t: 132.2, eye: [1.5, 1.42, 0.4], target: [2.7, 1.36, 2.2] },           // a little way down it; seat backs, the door, we lose him
+    { t: 130.0, eye: [0.0, 1.4, 0.2], target: [3.2, 1.38, 0.2] },            // up and into the aisle behind him (round 6: the forward view)
+    { t: 132.2, eye: [1.5, 1.42, 0.25], target: [4.8, 1.33, 0.6] },          // a little way down it; seat backs, the door jamb, we lose him
     { t: 134.6, eye: [2.9, 1.32, 0.95], target: [1.0, 1.4, 2.6] },           // level with a window: he's on the platform
     { t: 137, eye: [3.3, 1.27, 1.15], target: [0.6, 1.42, 2.35] },           // and rests, at the front bay's window. The train makes the last move.
   ];

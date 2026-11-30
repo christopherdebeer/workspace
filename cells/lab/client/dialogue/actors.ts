@@ -120,13 +120,13 @@ export const ACTORS: ActorPlate[] = [
     note: 'Astra, round 3: "he heard", for the two-shot (C2) through "I’ve been watching you": his eyes have gone to the Stranger, his chin still over the book. Edited from william-direct (the body within noise of it), so it shares its body marks and registers exactly over it; only the eyes and brow move.',
   },
   {
-    id: 'william-c1', who: 'william', image: 'a-william-c1.webp', width: 148, height: 240,
+    id: 'william-c1', who: 'william', relief: 'rd-william-c1.png', controls: { lookup: { image: 'a-william-c1-lookup.webp', map: 'rd-ctl-william-c1-lookup.png' } }, image: 'a-william-c1.webp', width: 148, height: 240,
     eyes: { right: [62, 66], left: [80, 66] }, use: 'direct', azimuth: 10, beat: 'any', cams: ['C1'], lenses: [35], shots: [2, 6, 21],
     madeAt: { head: [71, 60], offset: [0.019, -0.075, 0.267], dist: 5.11, f: 1555.56 },
     note: 'Astra, round 3 (r3-06-sit, devtools/relief/c1cards.py): William reading, from C1 itself, for the wides. His C2-level cards were made at eye level from 1.3 m. Cut at the seat back in front of him (the set draws that), so placed where Astra drew him: 27 cm nearer the window and 8 cm lower than the blocking’s head (see the audit).',
   },
   {
-    id: 'stranger-c1', who: 'stranger', image: 'a-stranger-c1.webp', width: 180, height: 250,
+    id: 'stranger-c1', who: 'stranger', relief: 'rd-stranger-c1.png', image: 'a-stranger-c1.webp', width: 180, height: 250,
     eyes: { right: [72, 72], left: [90, 72] }, use: 'direct', azimuth: 10, beat: 'any', cams: ['C1'], lenses: [35], shots: [21],
     madeAt: { head: [80, 67], offset: [0.021, -0.08, 0.308], dist: 5.04, f: 1555.56 },
     note: 'Astra, round 3 (r3-06-sit): the Stranger seated beside William, looking down at his book, from C1: for 21. (Not 2, where he watches from across the carriage, nor 6, where he walks in.) Placed where Astra drew him: 31 cm nearer the window, 8 cm lower than the blocking.',
@@ -146,5 +146,10 @@ export const ACTORS: ActorPlate[] = [
     id: 'stranger-rising', who: 'stranger', image: 'a-stranger-rising.webp', width: 1024, height: 1536, relief: 'rd-stranger-rising.png',
     eyes: { right: [435, 276], left: [565, 266] }, use: 'direct', azimuth: 0, beat: 'any', posture: 'rising', cams: ['C7'], shots: [5, 6],
     note: 'Astra, round 5: the Stranger getting up in 5 (C7, straight to the lens, under a metre): weight forward, hands on his knees, his eyes on William past the lens. The rising posture, between seated and standing. Pupils Astra’s.',
+  },
+  {
+    id: 'william-to-lens', who: 'william', image: 'a-william-to-lens.webp', width: 1024, height: 1536, relief: 'rd-william-to-lens.png',
+    eyes: { right: [481, 142], left: [538, 139] }, feet: [495, 1365], use: 'direct', azimuth: 0, beat: 'any', posture: 'standing', cams: ['C8'], shots: [22, 23],
+    note: 'Astra, round 6: William walking up the aisle straight toward the lens after squeezing past the Stranger (22, C8), bag on his right shoulder, his eyes on the way out. Pupils and ankles Astra’s.',
   },
 ];
