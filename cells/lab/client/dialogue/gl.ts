@@ -70,7 +70,7 @@ precision highp float;
 in vec3 vN; in vec3 vW; in vec4 vC; flat in float vOwn;
 uniform vec3 ${SL.map((i) => `sc${i}`).join(', ')};
 uniform mat4 ${SL.map((i) => `src${i}`).join(', ')}; uniform vec3 ${SL.map((i) => `se${i}`).join(', ')};
-uniform sampler2D ${SL.map((i) => `img${i}, dep${i}`).join(', ')}; uniform int nObs;
+uniform sampler2D ${SL.map((i) => `img${i}, dep${i}`).join(', ')}; uniform int nObs, rides;
 uniform float mz; uniform float gain; uniform vec3 eye; uniform float fogD; uniform vec3 fogC; uniform int cov; uniform int pick; out vec4 o;
 vec3 viewP; vec3 viewDir;
 float look(mat4 src, vec3 se, sampler2D dep, sampler2D img, vec3 P, vec3 N, out vec2 uv){
@@ -93,6 +93,11 @@ void main(){
   viewDir=normalize(E-P);
   vec2 ${SL.map((i) => `u${i}`).join(',')}; float ${SL.map((i) => `w${i}=0.`).join(',')};
 ${SL.map((i) => `  ${i ? `if(nObs>${i}) ` : ''}w${i}=look(src${i},se${i},dep${i},img${i},P,N,u${i});`).join('\n')}
+  // (a photograph that rides with the platform paints only the outside, and there wins: the station moves past the
+  // train, and the photograph with it; the rest paint the carriage, and the outside only where it doesn't reach)
+  bool ext=vOwn<-1.5; float wr=0.;
+${SL.map((i) => `  if(((rides>>${i})&1)==1) wr+=w${i};`).join('\n')}
+${SL.map((i) => `  if(((rides>>${i})&1)==1){ if(!ext) w${i}=0.; } else if(ext&&wr>0.) w${i}=0.;`).join('\n')}
   float best=${SL.slice(1).reduce((acc, i) => `max(${acc},w${i})`, 'w0')};
   // (a surface with a preferred photograph takes it wherever that one saw it, whoever saw it better)
   int own=int(vOwn+.5);
@@ -252,7 +257,7 @@ export class Renderer {
   private pu: Record<string, WebGLUniformLocation | null>;
   private meshVao = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   meshes: Record<string, Mesh> = {};
-  private obs: { img: WebGLTexture; dep: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3; sig?: number }[] = [];
+  private obs: { img: WebGLTexture; dep: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3; sig?: number; rides?: boolean; shift?: number }[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: false });
@@ -271,7 +276,7 @@ export class Renderer {
     this.cbuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
     gl.bindVertexArray(null);
-    this.pu = Object.fromEntries(['vp', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov', 'pick', 'nObs', ...SL.map((i) => `sc${i}`), ...SL.flatMap((i) => [`src${i}`, `se${i}`, `img${i}`, `dep${i}`])].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
+    this.pu = Object.fromEntries(['vp', 'mz', 'gain', 'eye', 'fogD', 'fogC', 'cov', 'pick', 'nObs', 'rides', ...SL.map((i) => `sc${i}`), ...SL.flatMap((i) => [`src${i}`, `se${i}`, `img${i}`, `dep${i}`])].map((k) => [k, gl.getUniformLocation(this.proj, k)]));
 
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
@@ -300,7 +305,7 @@ export class Renderer {
    * was taken through (`vp`, its view-projection; `eye`). Any number can be added; four at a time are bound
    * (`setActive`). Its depth, what that camera could see, is rendered by `observe`.
    */
-  addObservation(image: TexImageSource, vp: M4, eye: V3) {
+  addObservation(image: TexImageSource, vp: M4, eye: V3, rides = false) {
     const gl = this.gl;
     const img = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, img);
@@ -321,9 +326,14 @@ export class Renderer {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dep, 0);
     gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.obs.push({ img, dep, fb, w, h, vp, eye });
+    this.obs.push({ img, dep, fb, w, h, vp, eye, rides });
   }
   /** forget the observations (another set of them is wanted) */
+  /** move an observation's camera (one that rides with the platform: where it is now, relative to the station) */
+  setObsCamera(k: number, vp: M4, eye: V3, shift: number) {
+    const o = this.obs[k]; if (!o) return;
+    if (o.eye[0] !== eye[0] || o.eye[1] !== eye[1] || o.eye[2] !== eye[2]) { o.vp = vp; o.eye = eye; o.shift = shift; o.sig = undefined; }
+  }
   clearObservations() { this.obs = []; this.active = SL.slice(); }
   /** the observations bound for this frame (indices, in the order added; at most four: the shader has four slots) */
   private active = SL.slice();
@@ -337,7 +347,13 @@ export class Renderer {
     // (redrawn only when what it sees has moved: the set is still but for the doors and the platform)
     let sig = list.length;
     for (const b of list) sig += b.c[0] * 1.3 + b.c[1] * 3.7 + b.c[2] * 7.1 + b.s[0] * 0.7 + b.yaw;
-    for (const o of this.bound) if (o.sig !== sig) { this.observeOne(o, list); o.sig = sig; }
+    for (const o of this.bound) if (o.sig !== sig) {
+      // (a photograph riding with the platform: the carriage goes with its camera, as it stood when the photograph was
+      // taken, so it hides what it hid then, not the walls the moved camera would now be behind)
+      const sh = o.rides ? o.shift ?? 0 : 0;
+      const seen = sh ? list.map((b) => (b.tag === 'ext' ? b : { ...b, c: [b.c[0] + sh, b.c[1], b.c[2]] as V3, at: b.at ? [b.at[0] + sh, b.at[1], b.at[2]] as V3 : undefined })) : list;
+      this.observeOne(o, seen); o.sig = sig;
+    }
   }
   private observeOne(o: { fb: WebGLFramebuffer; w: number; h: number; vp: M4; eye: V3 }, list: Box[]) {
     const gl = this.gl;
@@ -368,6 +384,7 @@ export class Renderer {
     gl.uniformMatrix4fv(this.pu.vp, false, vp); gl.uniform3fv(this.pu.eye, eye);
     const bound = this.bound;
     gl.uniform1i(this.pu.nObs, bound.length);
+    gl.uniform1i(this.pu.rides, bound.reduce((m, o, k) => (o.rides ? m | (1 << k) : m), 0));
     gl.uniform1f(this.pu.fogD, this.coverage || this.sources ? 0 : fog); gl.uniform3fv(this.pu.fogC, fogC); gl.uniform1f(this.pu.gain, gain); gl.uniform1f(this.pu.mz, mz);
     gl.uniform1i(this.pu.cov, this.sources ? 2 : this.coverage ? 1 : 0);
     gl.uniform1i(this.pu.pick, this.pick === 'view' ? 1 : 0);
@@ -613,7 +630,7 @@ export class Renderer {
       d[o + 3] = sz[0]; d[o + 4] = sz[1]; d[o + 5] = mirror === null ? sz[2] : -sz[2];
       d[o + 6] = mirror === null ? q[0] : -q[0]; d[o + 7] = mirror === null ? q[1] : -q[1]; d[o + 8] = q[2]; d[o + 9] = q[3];
       d[o + 10] = b.col[0] * gain; d[o + 11] = b.col[1] * gain; d[o + 12] = b.col[2] * gain; d[o + 13] = b.e;
-      d[o + 14] = this.slotOf(b.own);
+      d[o + 14] = b.tag === 'ext' ? -2 : this.slotOf(b.own);
     }
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);

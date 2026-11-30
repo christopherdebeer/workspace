@@ -21,7 +21,7 @@ import { faceAt } from './face';
 import { cutFor, cutB, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
-import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD } from './world';
+import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD, platformAt } from './world';
 import { REVISED, revisionsFor } from './revisions';
 import { OBSERVATIONS } from './projections';
 import { MESHES } from './meshes';
@@ -81,7 +81,7 @@ function loadObservations(list: typeof OBSERVATIONS) {
   obsLoading = true;
   Promise.all(list.map((o) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = (document.documentElement.dataset.assets ?? '') + o.image; })))
     .then((ims) => {
-      ims.forEach((im, k) => { const o = list[k]; R.addObservation(im, mul(perspective(vfovAt(o.mm, o.aspect), o.aspect, 0.1, 40), lookAt(o.eye, o.target, [0, 1, 0])), o.eye); });
+      ims.forEach((im, k) => { const o = list[k]; R.addObservation(im, mul(perspective(vfovAt(o.mm, o.aspect), o.aspect, 0.1, 40), lookAt(o.eye, o.target, [0, 1, 0])), o.eye, o.rides !== undefined); });
       R.sourceColours = list.map((o) => o.colour);
       loaded = list;
       if (q.get('own') === 'panel') assignOwners(loaded);
@@ -777,6 +777,13 @@ function draw() {
   // (what each photograph could see: the set only. No photograph has the blockout men in it (the empty set's are
   // empty, round 3's have their people cut out), so they hide nothing from it: where a card stands off its blocking,
   // the set behind the blockout figure is still seen)
+  // (a photograph of the station rides with the platform: its camera moved along the train by however far the platform
+  // has moved since it was taken)
+  if (proj) loaded.forEach((o, k) => {
+    if (o.rides === undefined) return;
+    const dx = platformAt(ts) - platformAt(o.rides), e: V3 = [o.eye[0] + dx, o.eye[1], o.eye[2]], g: V3 = [o.target[0] + dx, o.target[1], o.target[2]];
+    R.setObsCamera(k, mul(perspective(vfovAt(o.mm, o.aspect), o.aspect, 0.1, 40), lookAt(e, g, [0, 1, 0])), e, dx);
+  });
   if (proj) { bindObservations(camNow); R.observe(boxes.filter((b) => b.tag !== 'glass' && b.tag !== 'mark' && b.tag !== 'fig')); }
   const active = clip?.cam ?? shot.cam;
   const shown = new Set<string>();

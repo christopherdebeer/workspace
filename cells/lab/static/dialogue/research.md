@@ -570,3 +570,24 @@ Both have relief (Depth Anything V2, the calibrated scale).
 
 **Every person in the film is now a card.** What's still a still: 1 (William in the glass, Sol's) and 24 (the
 notebook insert).
+
+### 3e. The station moves (21 and 26)
+
+Cut B's 21, the announcement, broke at its end as the train came into Waverley: tan slabs and dark streaks slid
+across the windows. The platform photograph (C6, round 4) was projected as if fixed in the world, but the platform
+moves past the train (into the station in 21, away from it in 26), so its pillars and wall landed on the wrong
+boxes. 26 only looked right at the one moment the photograph was taken.
+
+The photograph now **rides with the platform** (`rides` in projections.ts):
+- **Its camera moves** along the train by however far the platform has moved since it was taken.
+- **It paints only the outside** (the station's boxes, marked to the shader), and there it wins.
+- **Its view is worked out with the carriage moved with it**, as the carriage stood when it was taken, so the walls
+  and window posts hide what they hid then. The moved camera alone sat behind walls that hid the whole platform.
+- **It goes in twice:** riding for the station, fixed (`c6-astra`) for the carriage's own window frame, which only it
+  sees.
+
+![26 as the train pulls away (the lamps slide past, William recedes) and 21's end, the station arriving in the windows](dialogue/research-platform-rides.jpg)
+
+**Still in 21:** nobody reacts to the announcement. William's C1 card is Astra's reading frame, and at 5 m the
+relief's head turn barely reads. It needs a matched edit of Astra's both-seated frame (r3-06-sit), in place: William
+looking up at "Next stop, Edinburgh Waverley", then closing the book.

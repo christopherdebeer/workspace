@@ -18,6 +18,9 @@ export interface Observation {
   geo: 1 | 2;
   /** its colour in the Sources pass (the same whichever photographs are loaded beside it) */
   colour: V3;
+  /** taken of the station: the film time it was taken at. It rides with the platform (its camera moved by however far
+   * the platform has moved since), and paints only the outside */
+  rides?: number;
   /** how it was made */
   note: string;
 }
@@ -69,6 +72,11 @@ export const OBSERVATIONS: Observation[] = [
   {
     id: 'c6-astra', image: 'g-c6-astra.jpg', plate: 'p-26-empty-169-g2',
     eye: [3.4, 1.25, 1.25], target: [0.58, 1.42, 2.28], mm: 50, aspect: 16 / 9, geo: 2, colour: [0.95, 0.6, 0.85],
-    note: 'Astra, round 4: the empty platform at night from C6, through the front bay’s window, over its empty plate: the station never photographed before. As made.',
+    note: 'Astra, round 4: the empty platform from C6 (see c6-platform), as taken, for what of the carriage it shows: the window and its frame.',
+  },
+  {
+    id: 'c6-platform', image: 'g-c6-astra.jpg', plate: 'p-26-empty-169-g2',
+    eye: [3.4, 1.25, 1.25], target: [0.58, 1.42, 2.28], mm: 50, aspect: 16 / 9, geo: 2, colour: [0.85, 0.45, 1], rides: 142.5,
+    note: 'Astra, round 4: the empty platform at night from C6, over its empty plate: the station never photographed before. As made. It rides with the platform: the station moves past the train in 21 and away from it in 26, and the photograph goes with it, painting only the outside.',
   },
 ];
