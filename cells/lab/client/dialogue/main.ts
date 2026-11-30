@@ -582,10 +582,10 @@ const placedCards: { id: string; k: number; eyes: number[][]; body: number[][] |
  * and matching them would tilt the whole man). A flipped plate, in the glass, is flipped first. Drawn at the depth
  * of `head`.
  */
-function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number, bodyAt?: V3[], ankles?: V3) {
+function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number, bodyAt?: V3[], ankles?: V3): { id: string; corners: [number, number][]; depth: number; glassSide: number | null; gain: number } | undefined {
   const px = (p: V3): [number, number] | null => { const s = project(vp, p); return s ? [(s[0] * 0.5 + 0.5) * r.w, (0.5 - s[1] * 0.5) * r.h] : null; };
   const sR = px(eyeR), sL = px(eyeL);
-  if (!sR || !sL) return;
+  if (!sR || !sL) return undefined;
   const flip = glassSide !== null;
   const img = (x: number, y: number): [number, number] => [flip ? a.width - x : x, y];
   const iR = img(...a.eyes.right), iL = img(...a.eyes.left);
@@ -613,7 +613,7 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
   // (the texture's corners, top left first: where each lands in the image, flipped or not, then on screen)
   const corners = ([[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][]).map(([u, v]) => map(img(u * a.width, v * a.height)));
   const c = [0, 1, 2, 3].map((i) => vp[i] * head[0] + vp[4 + i] * head[1] + vp[8 + i] * head[2] + vp[12 + i]);
-  R.drawCard(a.id, corners, Math.min(1, Math.max(0, (c[2] / c[3]) * 0.5 + 0.5)), glassSide, gain);
+  return { id: a.id, corners, depth: Math.min(1, Math.max(0, (c[2] / c[3]) * 0.5 + 0.5)), glassSide, gain };
 }
 
 /** the Sources pass's key: each photograph's colour, and grey for what none of them saw */
@@ -708,34 +708,37 @@ function draw() {
       // faint once the lit platform is outside (projected: the photograph's carriage, as the glass would show it)
       const mirrored = boxes.filter((b) => (b.tag === 'int' || b.tag === 'ceil' || b.tag === 'fig') && !hideWg(b));
       const lit = clamp(1 - (Math.abs(st.platform) - 25) / 40, 0, 1);
-      if (proj && !R.coverage) {
-        R.projectedReflections(mirrored.filter((b) => b.tag !== 'fig'), vp, cam.eye, WALL, 0.3 - 0.18 * lit);
-        R.reflections(mirrored.filter((b) => b.tag === 'fig'), vp, cam.eye, WALL, 0.26 - 0.18 * lit);
-      } else if (proj) { /* (coverage, sources: the glass left out) */ }
-      else R.reflections(mirrored, vp, cam.eye, WALL, 0.26 - 0.18 * lit);
-      // (each man's card, where one stands in for him: direct, or in the glass from the mirrored camera; the nearer
-      // drawn last, so a card in front covers one behind)
+      // (each man's card, where one stands in for him: direct, or in the glass from the mirrored camera; placed first,
+      // so a card in the glass can hide what's behind it there; the nearer drawn last, so a card in front covers one
+      // behind)
       const placed = cards.map((x) => ({ ...x, f: st.figures.find((f) => f.who === x.who)! }))
         .sort((a, b) => Math.hypot(...sub(b.f.head, cam.eye)) - Math.hypot(...sub(a.f.head, cam.eye)));
-      // (the carriage's depth again, the reflections having cleared it: so the seats in front of a man hide his card)
-      if (placed.length) R.depthOnly(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye);
       placedCards.length = 0;
+      const quads: NonNullable<ReturnType<typeof placeCard>>[] = [];
       for (const { who, card, f } of placed) {
         const pose = who === 'william' ? st.william : st.stranger, ref = q.get('reg') === 'eyes' ? null : bodyRef(who);
         const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z + 0.6 * (pose.sway ?? 0)] as V3; }) : undefined;
         const ankles: V3 = [(f.joints[10][0] + f.joints[13][0]) / 2, (f.joints[10][1] + f.joints[13][1]) / 2, (f.joints[10][2] + f.joints[13][2]) / 2];
-        if (card.use === 'direct') placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles);
+        let qd;
+        if (card.use === 'direct') qd = placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles);
         else {
           const side = Math.sign(cam.target[2] - cam.eye[2]) || 1, wz = side * WALL, m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
-          placeCard(card, vp, r, m(f.joints[14]), m(f.joints[15]), m(f.head), side, 0.26 - 0.18 * lit);
+          qd = placeCard(card, vp, r, m(f.joints[14]), m(f.joints[15]), m(f.head), side, 0.26 - 0.18 * lit);
         }
+        if (qd) quads.push(qd);
       }
+      // the glass: the reflected room, nearer things hiding farther, the glass cards among them
+      if (!(proj && counting)) R.reflectScene(mirrored.filter((b) => b.tag !== 'fig'), mirrored.filter((b) => b.tag === 'fig'), quads.filter((x) => x.glassSide !== null), vp, cam.eye, WALL, (proj ? 0.3 : 0.26) - 0.18 * lit, 0.26 - 0.18 * lit, proj);
+      // (the carriage's depth again, the reflections having cleared it: so the seats in front of a man hide his card)
+      const direct = quads.filter((x) => x.glassSide === null);
+      if (direct.length) R.depthOnly(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye);
+      for (const x of direct) R.drawCard(x.id, x.corners, x.depth, null, x.gain);
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });
     // (a made still in place of the projection where there is one; 26 dissolves from its start to its end)
     // (in a cut, a clip's performance frames in sequence: the one before held under the next as it fades in)
-    const showing = proj && !plate && pass === 'projected';
+    const showing = proj && !plate && pass === 'projected' && q.get('stills') !== '0';
     let pair: [string | undefined, string | undefined, number] = [undefined, undefined, 0];
     if (showing && clip?.frames?.length) {
       const fr = clip.frames, dur = clip.secs ?? clip.src[1] - clip.src[0];

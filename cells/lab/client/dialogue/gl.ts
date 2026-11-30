@@ -330,6 +330,51 @@ export class Renderer {
     this.drawList(list, null);
   }
 
+  /**
+   * Everything the window glass shows, drawn so that what's nearer in the reflected room hides what's behind it. The
+   * glass adds light, so each thing is added at its strength; added one after another, a reflected man let the
+   * seats behind him show through. So per pane: a fresh depth, then the depth alone of the whole reflected room
+   * (the carriage, the people, and any actor card in the glass at its head's depth), then the colour, each pixel
+   * only from what's frontmost there.
+   */
+  reflectScene(carriage: Box[], figs: Box[], cards: { id: string; corners: [number, number][]; depth: number; glassSide: number | null; gain: number }[], vp: M4, eye: V3, wall: number, sCar: number, sFig: number, projected: boolean) {
+    const gl = this.gl;
+    gl.enable(gl.STENCIL_TEST); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.stencilMask(0);
+    gl.enable(gl.CULL_FACE);
+    for (const side of [1, -1]) {
+      gl.stencilFunc(gl.EQUAL, side === 1 ? 1 : 2, 0xff);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      const mine = cards.filter((c) => c.glassSide === side);
+      // the depth of the reflected room
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.colorMask(false, false, false, false);
+      this.use(vp, eye, 0, [0, 0, 0], 1);
+      gl.cullFace(gl.FRONT); this.drawList(carriage.concat(figs), side * wall); gl.cullFace(gl.BACK);
+      for (const c of mine) this.cardQuad(c, 'depth', side);
+      gl.colorMask(true, true, true, true);
+      // its light, frontmost only
+      gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      if (projected) this.useProj(vp, eye, 0.05, [0, 0, 0], sCar, side * wall); else this.use(vp, eye, 0.05, [0, 0, 0], sCar);
+      gl.cullFace(gl.FRONT); this.drawList(carriage, side * wall);
+      this.use(vp, eye, 0.05, [0, 0, 0], sFig); this.drawList(figs, side * wall); gl.cullFace(gl.BACK);
+      for (const c of mine) this.cardQuad(c, 'add', side);
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.enable(gl.CULL_FACE);
+  }
+  /** a card in the glass: its depth (alpha-cut, at its head) or its light added, inside one wall's panes */
+  private cardQuad(c: { id: string; corners: [number, number][]; depth: number; gain: number }, mode: 'depth' | 'add', side: number) {
+    const gl = this.gl, t = this.cardTex.get(c.id); if (!t) return;
+    const [a, b, cc, d] = c.corners;
+    gl.useProgram(this.card); gl.bindVertexArray(this.cvao); gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...a, 0, 0, ...b, 1, 0, ...cc, 1, 1, ...a, 0, 0, ...cc, 1, 1, ...d, 0, 1]), gl.DYNAMIC_DRAW);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.cu.tex, 0);
+    gl.uniform1f(this.cu.gain, c.gain); gl.uniform1f(this.cu.depth, c.depth); gl.uniform1i(this.cu.add, 1);
+    gl.disable(gl.CULL_FACE);
+    gl.stencilFunc(gl.EQUAL, side === 1 ? 1 : 2, 0xff);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.enable(gl.CULL_FACE);
+  }
+
   /** the projected carriage, mirrored in each wall's glass, added faintly through the panes (as `reflections`) */
   projectedReflections(list: Box[], vp: M4, eye: V3, wall: number, strength: number) {
     const gl = this.gl;

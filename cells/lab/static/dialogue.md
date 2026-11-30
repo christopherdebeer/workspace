@@ -458,6 +458,13 @@ landed on top of everything. The carriage's depth is now laid down again just be
 6, 21) only heads and shoulders show above the seat backs, as from a real camera at the front of a real carriage.
 In 22 the seat back in the foreground hides William's legs as he passes.
 
+**The glass shows a room, not a double exposure.** A reflection adds light, and the reflected carriage, the
+reflected men and any card in the glass were each added in turn, so the seats behind a man showed through his face
+(1 and 13; the blockout's glass too). Each pane now gets a fresh depth. First the depth alone of the whole
+reflected room is drawn, cards in the glass included at their heads' depth; then its light is added, each pixel
+only from what's frontmost. A man in the glass now hides what's behind him, as he would. (`?stills=0` shows the
+projection where a made still would otherwise cover it, as in 1 and 13.)
+
 **Standing cards are scaled by height.** They're scaled by the distance from the eyes to the ankles (`feet` in
 `actors.ts`), not by the spacing of the eyes, which on a turned face is a few pixels. William leaving (22) had
 come out half his size and floating over the Stranger. Now he stands in front of him at full height, as in Astra's
