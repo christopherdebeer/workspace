@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:c16e9e89181ce00ae36cec8dd5cbdad970b343fc45dc1e78bbdb66e532f808ff",
-  "syncedAt": "2026-11-30T22:40:16.206Z",
+  "treeVersion": "tree:e371ce6c9ca57fcc73d3d639003cdb0c7cab8db7ac8a6637c956154d93dad85d",
+  "syncedAt": "2026-11-30T23:00:03.989Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -155,7 +155,7 @@
     "client/dialogue/face.ts": "sha256:4482c75be3aeea0ca09ee71ead43007803ce349e2c774a9180b967f4fea7d638",
     "client/dialogue/gl.ts": "sha256:6973bf99281ffd4a74c1bb40a8ab3b46013ca6482565da1cdf90fe4d2f964b34",
     "client/dialogue/m.ts": "sha256:821b551a4ed6a3e3343c0097245c11661bb5f3cd2a3875475d2d8ff6899862ba",
-    "client/dialogue/main.ts": "sha256:1f87d7f67d075a3d033745210389d7d720a10035b91371fb6da52485ffcde36d",
+    "client/dialogue/main.ts": "sha256:81ca564296769a1d04dc121aea08728d781f2514afa3f4eeb47f965b874dd4d5",
     "client/dialogue/meshes.ts": "sha256:c0be8df77e43a1d3c57d4014868be62840397651241ab447d847d0b674de5770",
     "client/dialogue/panel.ts": "sha256:b0c44b81cfe78d4f4f749ee7b38074a790f538b09b0c4ae5d09933687b58e065",
     "client/dialogue/plates.mjs": "sha256:d80bc43ff2f87a7ce8ee7466fd561508656567c6021b2a55b454fb4270919e8f",
@@ -1946,7 +1946,7 @@
     "static/dialogue/research-round6.jpg": "sha256:50d69a596665e6da51f71ce1e5b02162f756ae12a20aaba098abef519bf18f47",
     "static/dialogue/research-takes.jpg": "sha256:b5d6242d0f5ef41507e0bfa7527a35b8c8963fd6b08e73e28239a902a49353e1",
     "static/dialogue/research-takes22.jpg": "sha256:ad1f5a596fbb826297e219b00688d08cb23af189a034c3e1aaa7fee7b2f1cbe8",
-    "static/dialogue/research.md": "sha256:f5f43a008063332a30c6b2625432b61a17251a91edf75aa391f8330b3894624a",
+    "static/dialogue/research.md": "sha256:2168e6e391abe03fc5815cb8a93c025ebea15bfe49ce433bc13fdb67d54643a1",
     "static/dialogue/s-bay-aisle-169-beauty.jpg": "sha256:675abc4899af6c8b3bf6aca76753ff99252a924dd7a451205e5784d41f8bed9a",
     "static/dialogue/s-bay-aisle-169-depth.png": "sha256:0d954d0dd94810b910288b3e20942f0b8e1c9be3f50f6343c5773ba3db854d41",
     "static/dialogue/s-bay-aisle-169-g2-beauty.jpg": "sha256:35af6305754dbd1a98e39acd3edd216edeeaf2c097d8b4394122b4f81100bb49",

@@ -661,7 +661,15 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
   const flip = glassSide !== null;
   const img = (x: number, y: number): [number, number] => [flip ? a.width - x : x, y];
   const iR = img(...a.eyes.right), iL = img(...a.eyes.left);
-  let k = Math.hypot(sL[0] - sR[0], sL[1] - sR[1]) / Math.hypot(iL[0] - iR[0], iL[1] - iR[1]);
+  // (scaled by how big a metre at his eyes is on screen, against how big it is on the card: the card's eye spacing over
+  // the rig's, foreshortened by the angle the card was made at. Not by the eyes' spacing on screen, which shrinks as
+  // he turns side-on (the Stranger lowering himself in, side-on, came out a doll) and grows as a camera sees him more
+  // squarely than his card did (seated beside William in cut C, he came out too big))
+  const em: V3 = [(eyeR[0] + eyeL[0]) / 2, (eyeR[1] + eyeL[1]) / 2, (eyeR[2] + eyeL[2]) / 2];
+  const sM = px(em), sM2 = px([em[0], em[1] + 0.1, em[2]]);
+  const ipd = Math.hypot(eyeR[0] - eyeL[0], eyeR[1] - eyeL[1], eyeR[2] - eyeL[2]) || 0.064;
+  const cardPerM = Math.hypot(iL[0] - iR[0], iL[1] - iR[1]) / (ipd * Math.max(0.3, Math.cos((a.azimuth * Math.PI) / 180)));
+  let k = sM && sM2 && q.get('scale') !== 'eyes' ? Math.hypot(sM2[0] - sM[0], sM2[1] - sM[1]) / 0.1 / cardPerM : Math.hypot(sL[0] - sR[0], sL[1] - sR[1]) / Math.hypot(iL[0] - iR[0], iL[1] - iR[1]);
   let mI = [(iR[0] + iL[0]) / 2, (iR[1] + iL[1]) / 2], mS = [(sR[0] + sL[0]) / 2, (sR[1] + sL[1]) / 2];
   // (made through this camera: placed where the frame drew him, as big as 10 cm at his head is now against then)
   const made = a.madeAt && !flip ? a.madeAt : null;
@@ -670,7 +678,6 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
   // (seen from behind: anchored on the back of the head, at ear height: the head's centre, back from the eyes by as far
   // again and a little more, ~10 cm behind it)
   if (a.headBack && !flip) {
-    const em: V3 = [(eyeR[0] + eyeL[0]) / 2, (eyeR[1] + eyeL[1]) / 2, (eyeR[2] + eyeL[2]) / 2];
     const sB = px([head[0] + (head[0] - em[0]) * 1.1, em[1], head[2] + (head[2] - em[2]) * 1.1]);
     if (sB) { mI = img(...a.headBack); mS = sB; }
   }

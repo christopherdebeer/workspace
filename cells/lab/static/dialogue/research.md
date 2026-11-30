@@ -666,3 +666,15 @@ version to someone who doesn't know the script, and ask only when they realised 
     show. Held back.
 
 ![Cut C's walk up the aisle (forward view), 21's look-up (before, after), the end of cut A's 22 on the to-lens card](dialogue/research-round6.jpg)
+
+### 5c. Cards scaled by distance, not eye spacing
+
+In cut C the Stranger came out as a small floating figure as he lowered himself in, and too big once seated beside
+William. Cards registered by their eyes were scaled by the eyes' spacing on screen. That shrinks as a man turns
+side-on (lowering himself in sideways), and grows when the camera sees him more squarely than his card was made
+(cut C's camera, nearer the Stranger's line than C2's). Now they're scaled by how big a metre at his eyes is on
+screen, against how big it is on the card: the card's eye spacing over the rig's, foreshortened by the angle the
+card was made at (`placeCard`; `?scale=eyes` for the old way). Placement is still on the eyes. Side effects, both
+right:
+- the Stranger in shot 7 comes down to William's size;
+- in the glass (13) William is now larger than the Stranger, being nearer the camera there (1.5 m against 1.9 m).
