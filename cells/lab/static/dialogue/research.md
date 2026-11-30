@@ -135,3 +135,43 @@ This time each relief was placed in the scene itself, not re-rendered on its own
    they're used in depth.
 
 The method is `devtools/relief/scene.py`.
+
+## 2c. The last four: a push, a close-up, a wide and a standing man (2026-11-30)
+
+Depth for four more cards (William leaving, the Stranger standing, the Stranger in C4, William turned in C3), each
+placed in the scene as in 2b, then moved:
+- **push18:** shot 18's push in. The relief is fitted at the start of the push (3%) and carried to its end (97%),
+  next to the flat card the player places there.
+- **turn9:** William's turn in close-up, with the Stranger's shoulder in frame.
+- **walk6:** the Stranger walking up the aisle in the wide, 5.9 m from the lens.
+- **leave22:** William standing to leave, bag on his shoulder.
+
+![Push in 18 and the leaving in 22 (top), the turn in 9 and the wide in 6 (bottom): the player now, the relief from the same camera, then 15 cm right, a 10° orbit, a 30 cm dolly in or the push's end](dialogue/research-relief-four.jpg)
+
+Fit to the rig (median): the Stranger in C2 1.6–2.7 cm, the Stranger in C4 2.8 cm, standing 3.4 cm; William turned
+4.6–4.8 cm, leaving 4.8 cm, reading 8.4 cm (the book and knees again).
+
+- **The standing man (22) holds.** The figure is right at the base camera, 15 cm sideways, a 30 cm dolly and a 10°
+  orbit, and the Stranger behind him is fine too. The only fault is a few stray points at the edge of his hair when
+  the camera moves sideways. A standing card registered to the rig (eyes and feet) works as well as the seated ones.
+- **The wide (6) holds, but the relief buys nothing.** At 5.9 m a face's 5–10 cm of relief is under a pixel of
+  parallax, and the flat card at the right depth already gives the right occlusion against the seat backs. Beyond
+  about 3 m, keep the flat card.
+- **The close-up (9) holds for the dolly, and tears at the edges.** A 30 cm dolly in is convincing. At 15 cm sideways,
+  the jaw's silhouette pulls out a sliver. At 10° of orbit, the cheek and collar scatter into points, and the
+  Stranger's shoulder card shows its straight border. At 50 mm and this close, the tearing seen in 2 returns:
+  cut the mesh where depth jumps, and feather the cards' alpha.
+- **The push (18) is the finding.** Fitted at the start and carried to the end, the Stranger arrives bigger and
+  higher than the flat card (his head runs out of the top of frame). The grid's faces also show as faint lines: the
+  card's pixels are magnified about three times. A 2 cm error at 2.5 m becomes a visible one at under a metre.
+  Depth fitted once can't carry a push to a close-up.
+
+**What this changes in the plan for relief cards.**
+1. **Place the relief as the flat card is placed, then add only its shape.** The player already scales and places
+   each card by its eye marks every frame, which is why the flat card is right at the end of the push. The relief
+   should inherit that placement and add only depth relative to the eyes, not an absolute depth fitted once.
+2. **Use relief by distance:** relief within about 3 m (the two-shots, 22, the close-ups), flat cards beyond.
+3. **Close-ups need resolution:** for the end of a push, a card made at that size, or a second card swapped in.
+4. **Silhouettes:** cut the grid where depth jumps, feather the edge. Orbits stay under about 10°.
+
+The compositing is `devtools/relief/comp.py`.
