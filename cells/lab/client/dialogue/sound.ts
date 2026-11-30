@@ -80,6 +80,8 @@ export class Ambience {
     const c = this.ctx;
     if (!c || !this.rumble || c.state !== 'running') return;
     const now = c.currentTime, v = Math.max(0, speedAt(to)), k = Math.min(1, v / 18);
+    // (sound off: the beds down, nothing new scheduled; the odometer still runs, so the joints resume in step)
+    if (this.level === 0) { this.rumble.g.gain.setTargetAtTime(0, now, 0.05); this.brake!.g.gain.setTargetAtTime(0, now, 0.05); this.odo += v * Math.max(0, real); return; }
     const duck = ducked ? 0.6 : 1;
     this.rumble.g.gain.setTargetAtTime(this.level * duck * (0.05 + 0.35 * k), now, 0.15);
     this.rumble.lp.frequency.setTargetAtTime(90 + 260 * k, now, 0.2);

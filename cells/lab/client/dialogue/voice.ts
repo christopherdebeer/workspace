@@ -87,9 +87,11 @@ export class Voice {
     }
   }
   /** the clock moved from `from` to `to` while playing: start what begins between them, from where it should be */
+  /** sound off: nothing starts (the viewer's Sound button) */
+  muted = false;
   advance(from: number, to: number) {
     const c = this.ctx;
-    if (!c || c.state !== 'running') return;
+    if (!c || c.state !== 'running' || this.muted) return;
     for (const p of this.plan) {
       if (p.at > from && p.at <= to) {
         const buf = this.buffers.get(p.take.file);

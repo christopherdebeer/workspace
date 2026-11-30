@@ -416,6 +416,37 @@ at a tab · `?rev=0` the sheet as written · `?paused` · `?preview` the lab's c
 `revised`) is for a harness. The pictures here are made by `node cells/lab/views.mjs dialogue`
 from `client/dialogue/views.mjs`.
 
+## Watching it
+
+The page opens as a film: **A Dialogue**, the cut, and Play.
+- **Choose a cut** from the menu at the top. Each is listed with what it does:
+  - Cut A · Original edit
+  - Cut B · Stranger ending
+  - Cut B · Platform ending
+  - Cut B · Direct to platform
+  - Cut C · Continuous take
+
+  Opening the menu leaves playback alone; choosing another cut plays it from the beginning. Links with `?cut=` still
+  open their cut.
+- **Below the picture:** Play, the scrubber (arrow keys move it five seconds, page keys thirty), Sound (all sound off
+  and back, m), captions (c) and Fullscreen (f).
+  - On an iPhone, which allows fullscreen only for video, it's **Theatre**: the title away and the picture as large
+    as the screen allows, with Exit theatre in the corner.
+- **While it plays,** the controls fade after three seconds; a tap brings them back without pausing. The picture is
+  a fixed 2.39:1 rectangle fitted to the window: controls lie over it or in its letterbox, so it never changes size
+  when they come and go, and rotating the phone keeps the cut, the moment and the sound.
+- **The title stays up** until the photographs and the cards have loaded, so the first frame is the film's.
+
+**Production** (top right) holds the tools, grouped:
+- **Camera:** film camera, overhead plan, free orbit (w), and the carriage plan beside the film (p; off by default,
+  `?plan=1` to share it).
+- **Performance:** takes (j), heads and handheld (h), the cast (v).
+- **Image:** the render passes (g).
+- **Script:** the production sheet (s), the sheet as written or revised, this readme.
+- **Shots:** previous and next (← →).
+
+With it open, the timeline shows the shots in their colours; closed, it's a plain scrubber, so cut C shows no cuts.
+
 ## Research
 
 Two tracks, written up in [research.md](dialogue/research.md):

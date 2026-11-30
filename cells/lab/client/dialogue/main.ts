@@ -98,7 +98,7 @@ WORLD.passengers = q.get('passengers') === '1';
 type View = 'shot' | 'plan' | 'orbit';
 let view: View = (['shot', 'plan', 'orbit'] as View[]).find((v) => v === q.get('view')) ?? 'shot';
 let cc = q.get('cc') !== '0' && !q.has('plate');
-let inset = q.get('plan') !== '0';
+let inset = q.get('plan') === '1';
 let t = clamp(Number(q.get('t') ?? (q.get('shot') && !q.get('cut') ? STARTS[clamp(Number(q.get('shot')) - 1, 0, SHOTS.length - 1)] : 0)) || 0, 0, TOTAL - 0.01);
 // (paused until a person presses Play: browsers won't start sound without them, and their first tap unlocks it;
 // `?play` starts it moving anyway, silent until that tap, and the lab's preview card loops)
@@ -141,7 +141,8 @@ let segs: HTMLElement[] = [];
 /** the timeline's segments: the sheet's shots, or the cut's clips (each coloured as the shot it comes from) */
 function buildBar() {
   bar.innerHTML = (CUT && CL ? CUT.clips.map((c, i) => { const s = SHOTS[c.n - 1]; return `<i data-i='${i}' style='flex:${c.secs ?? c.src[1] - c.src[0]};background:${COL[s.setup]}' title='${c.n} · ${c.note}'></i>`; })
-    : SHOTS.map((s, i) => `<i data-i='${i}' style='flex:${s.secs};background:${COL[s.setup]}' title='${s.n} · ${s.setup}'></i>`)).join('') + `<b id='head'></b>`;
+    : SHOTS.map((s, i) => `<i data-i='${i}' style='flex:${s.secs};background:${COL[s.setup]}' title='${s.n} · ${s.setup}'></i>`)).join('') + `<span class='fill' id='fill'></span><b id='head'></b>`;
+  bar.setAttribute('aria-valuemax', String(Math.round(total())));
   segs = [...bar.querySelectorAll('i')] as HTMLElement[];
 }
 buildBar();
@@ -152,6 +153,13 @@ const scrub = (e: PointerEvent) => {
 bar.addEventListener('pointerdown', (e) => { bar.setPointerCapture(e.pointerId); scrub(e); bar.onpointermove = scrub; });
 const unscrub = () => { bar.onpointermove = null; };
 bar.addEventListener('pointerup', unscrub);
+// (the timeline from the keyboard: arrows five seconds, page keys thirty, home and end)
+bar.addEventListener('keydown', (e) => {
+  const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 5 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -5 : e.key === 'PageUp' ? 30 : e.key === 'PageDown' ? -30 : 0;
+  if (d) { e.preventDefault(); e.stopPropagation(); seek(t + d); sync(); }
+  else if (e.key === 'Home') { e.preventDefault(); e.stopPropagation(); seek(0); sync(); }
+  else if (e.key === 'End') { e.preventDefault(); e.stopPropagation(); seek(total() - 0.01); sync(); }
+});
 bar.addEventListener('pointercancel', unscrub);
 
 function seek(x: number) { VO.stop(); AMB.stop(); t = clamp(x, 0, total() - 0.001); if (playing && voiceOn) VO.startAt(src(t).ts); if (!playing) draw(); }
@@ -169,6 +177,28 @@ function setCut(c: Cut | null) { CUT = c; CL = c ? cutLayout(c) : null; buildBar
 const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC()];
 const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c'];
 function nextCut() { setCut(CUTS[(CUT_IDS.indexOf(CUT?.id ?? null) + 1) % CUTS.length]()); }
+/** the cuts as a viewer chooses them: a name and what it does */
+const CUT_NAMES: Record<string, [string, string]> = {
+  a: ['Cut A · Original edit', 'The film as the sheet plans it: the Stranger seen watching before he speaks, singles for each line, his notebook at the end.'],
+  'b-stranger': ['Cut B · Stranger ending', 'Held in the two-shot so William’s eyes move first; the ledger heard over his face; it ends on the Stranger alone.'],
+  'b-platform': ['Cut B · Platform ending', 'Cut B, then after the Stranger’s ending, William on the platform as the train leaves.'],
+  'b-exit': ['Cut B · Direct to platform', 'Cut B through “Good evening”, then straight to William on the platform: no notebook, no last look at the Stranger.'],
+  c: ['Cut C · Continuous take', 'One camera from the empty seat opposite, the whole scene unbroken; it follows William off the train and rests on him on the platform.'],
+};
+const cutKey = () => CUT?.id ?? 'a';
+function buildCutMenu() {
+  const m = $('cutmenu'); m.innerHTML = '';
+  CUT_IDS.forEach((id, k) => {
+    const key = id ?? 'a', [name, what] = CUT_NAMES[key];
+    const b = document.createElement('button'); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(cutKey() === key));
+    const n = document.createElement('b'); n.textContent = name; const d = document.createElement('span'); d.textContent = what; b.append(n, d);
+    // (choosing one plays it from its beginning; the one playing just closes the menu)
+    b.onclick = () => { closeCutMenu(); if (cutKey() !== key) { VO.unlock(); setCut(CUTS[k]()); playing = false; toggle0(); } };
+    m.append(b);
+  });
+}
+function closeCutMenu() { $('cutmenu').hidden = true; $('cutbtn').setAttribute('aria-expanded', 'false'); }
+function openCutMenu() { buildCutMenu(); $('cutmenu').hidden = false; $('cutbtn').setAttribute('aria-expanded', 'true'); ($('cutmenu').querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus(); }
 /** the next cast: every pairing of the shortlists in turn, then voices off, then round again */
 function nextCast() {
   const W = VO.list('william'), S = VO.list('stranger');
@@ -187,7 +217,50 @@ $('prev').onclick = () => jump(-1);
 $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
 $('vo').onclick = () => { VO.unlock(); nextCast(); };
-$('cutbtn').onclick = () => { VO.unlock(); nextCut(); };
+$('cutbtn').onclick = () => { VO.unlock(); if ($('cutmenu').hidden) openCutMenu(); else closeCutMenu(); };
+// (production: every tool, in one panel over the picture)
+$('prodbtn').onclick = () => { const p = $('prod'); p.hidden = !p.hidden; sync(); };
+// (sound: the voices and the carriage together, off and back as they were)
+let muted = q.get('mute') === '1';
+$('snd').onclick = () => { VO.unlock(); muted = !muted; applyMute(); sync(); };
+function applyMute() { VO.muted = muted; AMB.level = muted ? 0 : 1; if (muted) { VO.stop(); } else if (playing && voiceOn) VO.startAt(src(t).ts); }
+// (fullscreen: the whole player, the picture, its stills, captions and controls together; where the browser won't
+// (an iPhone allows it only for video), a theatre view: the picture as large as the window allows, the title away)
+const canFull = !!(document.documentElement.requestFullscreen || (document.documentElement as any).webkitRequestFullscreen) && !/iPhone|iPod/.test(navigator.userAgent);
+let theatre = false;
+function toggleFull() {
+  VO.unlock();
+  if (canFull) {
+    const d = document as any;
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else { const el = document.documentElement as any; (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+  } else { theatre = !theatre; document.body.classList.toggle('theatre', theatre); $('fsx').hidden = !theatre; sync(); }
+}
+$('fs').onclick = toggleFull;
+$('fsx').onclick = toggleFull;
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { sync(); resize(); });
+// (the controls recede while the film plays, three seconds after the last touch; a tap brings them back without
+// pausing; they stay while paused, while a menu is open, or while one of them has focus)
+let lastPoke = performance.now();
+const poke = () => { lastPoke = performance.now(); if (document.body.classList.contains('idle')) { document.body.classList.remove('idle'); } };
+for (const ev of ['pointermove', 'pointerdown', 'keydown', 'touchstart'] as const) addEventListener(ev, poke, { passive: true });
+function idleCheck() {
+  const busy = !playing || !$('cutmenu').hidden || !$('prod').hidden || panel.open || (!!document.activeElement && document.activeElement.matches(':focus-visible') && ($('ctl').contains(document.activeElement) || $('hud').contains(document.activeElement)));
+  document.body.classList.toggle('idle', !busy && performance.now() - lastPoke > 3000 && !plate && !preview);
+}
+setInterval(idleCheck, 500);
+// (the veil: the title until the photographs and the cards are in, so the first thing seen is the film, not boxes;
+// ten seconds at most)
+const veilFrom = performance.now();
+const veilCheck = () => {
+  const v = $('veil'); if (v.classList.contains('gone')) return;
+  const ready = (!projPass(pass) || obsReady) && (!cardsWanted() || cardsDone >= ACTORS.length);
+  if (ready || performance.now() - veilFrom > 10000 || plate || preview) { v.classList.add('gone'); setTimeout(() => { v.hidden = true; }, 700); }
+  else setTimeout(veilCheck, 150);
+};
+setTimeout(veilCheck, 0);
+applyMute();
+addEventListener('pointerdown', (e) => { const m = $('cutmenu'); if (!m.hidden && !m.contains(e.target as Node) && e.target !== $('cutbtn')) closeCutMenu(); }, true);
 // (depth in a held shot: the relief cards' heads moving on their necks, the camera floating as if held, both, neither)
 const DEPTH_MODES = [['Still', 0, false], ['Heads', 1, false], ['Handheld', 0, true], ['Heads · handheld', 1, true]] as const;
 const depthMode = () => DEPTH_MODES.findIndex(([, h, c]) => (HEADS > 0 ? 1 : 0) === h && HANDHELD === c);
@@ -225,7 +298,8 @@ $('sheetbtn').onclick = () => { panel.toggle(); sync(); };
   a.href = `${location.pathname}${u.toString() ? `?${u}` : ''}`;
 }
 addEventListener('keydown', (e) => {
-  if (e.key === ' ') { e.preventDefault(); toggle(); }
+  if ((e.target as HTMLElement)?.closest?.('#cutmenu') && e.key !== 'Escape') return;
+  if (e.key === ' ') { if ((e.target as HTMLElement)?.tagName === 'BUTTON') return; e.preventDefault(); toggle(); }
   else if (e.key === 'ArrowLeft') jump(-1);
   else if (e.key === 'ArrowRight') jump(1);
   else if (e.key === 'c') { cc = !cc; sync(); }
@@ -233,16 +307,24 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'k') nextCut();
   else if (e.key === 'h') nextDepth();
   else if (e.key === 'j') nextTake();
-  else if (e.key === 'v') { view = view === 'shot' ? 'plan' : view === 'plan' ? 'orbit' : 'shot'; sync(); }
+  else if (e.key === 'w') { view = view === 'shot' ? 'plan' : view === 'plan' ? 'orbit' : 'shot'; sync(); }
+  else if (e.key === 'm') { $('snd').click(); }
+  else if (e.key === 'f') toggleFull();
   else if (e.key === 'p') { inset = !inset; sync(); }
   else if (e.key === 'g') nextPass();
   else if (e.key === 's') { panel.toggle(); sync(); }
-  else if (e.key === 'Escape' && panel.open) { panel.hide(); sync(); }
+  else if (e.key === 'Escape') { if (!$('cutmenu').hidden) closeCutMenu(); else if (panel.open) panel.hide(); else if (!$('prod').hidden) $('prod').hidden = true; else if (theatre) toggleFull(); sync(); }
 });
 function sync() {
   if (!playing) { VO.stop(); AMB.stop(); }
   const cb = $('cutbtn');
-  if (cb) { cb.textContent = !CUT ? 'Cut A' : ({ 'b-stranger': 'Cut B · Stranger', 'b-platform': 'Cut B · Platform', 'b-exit': 'Cut B · Exit', c: 'Cut C' } as Record<string, string>)[CUT.id] ?? CUT.id; cb.classList.toggle('on', !!CUT); cb.title = 'The cut (k): the revised film; cut B ending on the Stranger, on the platform, or straight to the platform; cut C, one camera from the empty seat opposite'; }
+  if (cb) cb.textContent = `${CUT_NAMES[cutKey()][0]} ▾`;
+  const prodOpen = !$('prod').hidden;
+  document.body.classList.toggle('prod', prodOpen);
+  $('prodbtn').classList.toggle('on', prodOpen); $('prodbtn').setAttribute('aria-expanded', String(prodOpen));
+  $('snd').textContent = muted ? 'Sound off' : 'Sound'; $('snd').setAttribute('aria-pressed', String(!muted)); $('snd').classList.toggle('on', !muted);
+  const full = !!((document as any).fullscreenElement || (document as any).webkitFullscreenElement);
+  $('fs').textContent = full ? 'Exit fullscreen' : canFull ? 'Fullscreen' : theatre ? 'Exit theatre' : 'Theatre';
   const tb = $('takebtn');
   if (tb) { tb.textContent = TAKE ? TAKE.title : 'Take'; tb.classList.toggle('on', !!TAKE); tb.title = 'A directed take (j): William’s response to “I’ve been watching you” in cut B’s two-shot, three ways (takes.ts)'; }
   const db = $('depthbtn');
@@ -251,7 +333,7 @@ function sync() {
   if (vo) { vo.textContent = voiceOn ? `${cap(VO.cast.william)} · ${cap(VO.cast.stranger)}` : 'Voices off'; vo.classList.toggle('on', voiceOn); vo.title = `Voices: ${VO.coverage} lines recorded in this cast (v cycles the cast)`; }
   $('play').textContent = playing ? 'Pause' : 'Play';
   $('play').setAttribute('aria-pressed', String(playing));
-  $('cc').classList.toggle('on', cc);
+  $('cc').classList.toggle('on', cc); $('cc').setAttribute('aria-pressed', String(cc));
   $('pass').textContent = pass === 'beauty' ? 'Pass' : pass.charAt(0).toUpperCase() + pass.slice(1);
   $('pass').classList.toggle('on', pass !== 'beauty');
   $('pass').hidden = view === 'plan';
@@ -297,8 +379,11 @@ addEventListener('resize', resize);
 function layout(): { frame: Rect | null; plan: Rect | null; full: Rect } {
   const W = canvas.width, H = canvas.height;
   if (plate) { const all: Rect = { x: 0, y: 0, w: W, h: H }; return { frame: all, plan: null, full: all }; }
-  const top = preview ? 0 : $('top').offsetHeight * dpr, bot = preview ? 0 : $('foot').offsetHeight * dpr;
-  const side = panel.open && !narrow() ? $('sheet').offsetWidth * dpr : 0;
+  // (the picture's rectangle is the window's own, whatever controls are shown: they lie over it or in its letterbox, so
+  // a button never makes William's face smaller and controls receding never makes it jump; only the production sheet,
+  // on a wide screen, takes a side of it)
+  const top = 0, bot = 0;
+  const side = panel.open && innerWidth >= 1000 ? $('sheet').offsetWidth * dpr : 0;
   const full: Rect = { x: 0, y: bot, w: Math.max(1, W - side), h: Math.max(1, H - top - bot) };
   if (view !== 'shot') return { frame: null, plan: view === 'plan' ? full : null, full };
   const portrait = full.h > full.w * 0.9;
@@ -547,11 +632,12 @@ function headMotion(who: 'william' | 'stranger', t: number, sway: number) {
     pitch: HEADS * deg * (0.6 * w(0.17, 0.8) + 0.35 * w(0.41, 2.1)),
   };
 }
+let cardsDone = 0;
 function cardsWanted() { return q.has('cards') || pass === 'projected'; }
 function loadCards() {
   if (cardsLoading) return;
   cardsLoading = true;
-  for (const a of ACTORS) { const im = new Image(); im.onload = () => { R.addCard(a.id, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + a.image; }
+  for (const a of ACTORS) { const im = new Image(); im.onload = () => { R.addCard(a.id, im); cardsDone++; if (!playing) draw(); }; im.onerror = () => cardsDone++; im.src = (document.documentElement.dataset.assets ?? '') + a.image; }
   // (a face's controls: each reference and its map, loaded as cards under their own ids: <card>:<control>[:map])
   for (const a of ACTORS) for (const [k, c] of Object.entries(a.controls ?? {})) for (const [id, f] of [[`${a.id}:${k}`, c.image], [`${a.id}:${k}:map`, c.map]]) {
     const im = new Image(); im.onload = () => { R.addCard(id, im); if (!playing) draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + f;
@@ -963,12 +1049,19 @@ function draw() {
   if (panel.open && narrow()) {
     const fr = $('frame').getBoundingClientRect();
     sh.style.top = `${Math.round(view === 'shot' ? fr.bottom + 6 : innerHeight * 0.42)}px`;
-    sh.style.bottom = `${$('foot').offsetHeight}px`;
+    sh.style.bottom = `${$('ctl').offsetHeight}px`;
   } else { sh.style.top = ''; sh.style.bottom = ''; }
   const mm = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   $('time').textContent = `${mm(t)} / ${mm(total())}`;
   segs.forEach((s, k) => s.classList.toggle('on', k === (CUT ? at.k : i)));
   $('head').style.left = `${(t / total()) * 100}%`;
+  $('fill').style.width = `${(t / total()) * 100}%`;
+  bar.setAttribute('aria-valuenow', String(Math.round(t))); bar.setAttribute('aria-valuetext', `${mm(t)} of ${mm(total())}`);
+  // (captions clear of the controls while they're shown over the picture)
+  const fr = $('frame').getBoundingClientRect(), ctlTop = document.body.classList.contains('idle') ? innerHeight : $('ctl').getBoundingClientRect().top;
+  // (in portrait, where the letterbox below is deep, under the picture, clear of the faces)
+  const below = innerHeight - fr.bottom - (innerHeight - ctlTop);
+  $('caption').style.bottom = innerHeight > innerWidth && below > 60 ? `${-Math.min(below - 8, 56)}px` : `${Math.max(fr.height * 0.08, fr.bottom - ctlTop + 8)}px`;
 }
 
 // ─── the clock ───
