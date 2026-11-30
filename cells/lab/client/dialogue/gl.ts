@@ -126,12 +126,14 @@ void main(){ vec4 c=texture(tex,vUv); if(c.a<.04) discard; gl_FragDepth=depth; o
 const RELIEF_VS = `#version 300 es
 layout(location=0) in vec2 uv; layout(location=1) in float dz;
 uniform vec2 c0, c1, c2, c3; uniform vec3 eye, fw, rt, up; uniform vec2 tan2; uniform float hd, k; uniform mat4 vp;
-uniform vec3 piv, pax; uniform vec2 yr; uniform float yaw, pitch;
+uniform vec3 piv, pax, tpiv; uniform vec2 yr, tyr; uniform float yaw, pitch, tyaw;
 out vec2 vUv;
 vec3 rot(vec3 v, vec3 a, float t){ float c=cos(t), s=sin(t); return v*c+cross(a,v)*s+a*dot(a,v)*(1.-c); }
 void main(){
   vec2 xy=mix(mix(c0,c1,uv.x),mix(c3,c2,uv.x),uv.y);              // where the card is placed, seen from the shot's camera
   vec3 P=eye+(fw+xy.x*tan2.x*rt+xy.y*tan2.y*up)*(hd+dz*k);         // out along that camera's ray, to the eyes' depth and its shape
+  float tw=smoothstep(tyr.x,tyr.y,P.y);                            // the trunk, twisting on the hips about the spine: none at the
+  P=tpiv+rot(P-tpiv,vec3(0.,1.,0.),tyaw*tw);                        // hips, all of it at the shoulders and above (bag, strap, arm)
   float w=smoothstep(yr.x,yr.y,P.y);                               // the head (above the collar), turning on the neck
   vec3 d=rot(rot(P-piv,vec3(0.,1.,0.),yaw*w),pax,pitch*w); P=piv+d;
   vUv=uv; gl_Position=vp*vec4(P,1.);                               // seen from wherever the camera is now
@@ -158,7 +160,9 @@ precision mediump float; in vec3 vc; out vec4 o; void main(){ o=vec4(vc,1.); }`;
 
 /** the camera a relief is made from, its head's small motion, and the whole of one to draw (drawRelief) */
 export type ReliefRef = { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] };
-export type ReliefHead = { pivot: V3; axis: V3; rise: [number, number]; yaw: number; pitch: number };
+export type ReliefHead = { pivot: V3; axis: V3; rise: [number, number]; yaw: number; pitch: number;
+  /** the trunk's twist on the hips: about the vertical through `at`, faded in from the hips' height to the shoulders' */
+  trunk?: { at: V3; rise: [number, number]; yaw: number } };
 /** a face's two controls: the second card and the morph map (by their card ids), the card's size, eyes and brows 0–1 */
 export type ReliefMorph = { tex2: string; map: string; brows_map: string; size: [number, number]; eyes: number; brows: number };
 export type Relief = { corners: [number, number][]; ref: ReliefRef; hd: number; k: number; head: ReliefHead; morph?: ReliefMorph };
@@ -258,7 +262,7 @@ export class Renderer {
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
-    this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'add', 'gain', 'tex2', 'mmap', 'mbrow', 'mo', 'te', 'tb', 'csz'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
+    this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'tpiv', 'tyr', 'tyaw', 'add', 'gain', 'tex2', 'mmap', 'mbrow', 'mo', 'te', 'tb', 'csz'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
     this.cbuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
@@ -513,6 +517,8 @@ export class Renderer {
     gl.uniform2f(this.ru.tan2, cam.tan2[0], cam.tan2[1]); gl.uniform1f(this.ru.hd, hd); gl.uniform1f(this.ru.k, k);
     gl.uniform3fv(this.ru.piv, head.pivot); gl.uniform3fv(this.ru.pax, head.axis); gl.uniform2f(this.ru.yr, head.rise[0], head.rise[1]);
     gl.uniform1f(this.ru.yaw, head.yaw); gl.uniform1f(this.ru.pitch, head.pitch);
+    const tr = head.trunk ?? { at: [0, 0, 0] as V3, rise: [1e3, 1e3 + 1] as [number, number], yaw: 0 };
+    gl.uniform3fv(this.ru.tpiv, tr.at); gl.uniform2f(this.ru.tyr, tr.rise[0], tr.rise[1]); gl.uniform1f(this.ru.tyaw, tr.yaw);
     gl.uniform1i(this.ru.add, add); gl.uniform1f(this.ru.gain, gain);
     const mo = r.morph, t2 = mo && this.cardTex.get(mo.tex2), mm = mo && this.cardTex.get(mo.map), mb = mo && this.cardTex.get(mo.brows_map);
     gl.uniform1i(this.ru.mo, t2 && mm && mb ? 1 : 0);

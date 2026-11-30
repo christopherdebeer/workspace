@@ -459,3 +459,24 @@ turn and nod in degrees, each channel eased from key to key.
 - **The body:** 22 (shoulders early or late to spare the Stranger) needs the rig's pelvis, spine and arm driving a
   coat and bag as surfaces of their own. That's the next build, and the place where a targeted extra view (the coat's
   side) earns its cost.
+
+### 4b. A body: "Good evening" (22), two takes
+
+The rig's trunk can now twist on the hips. The relief card is rotated about the vertical through the middle of the
+hips, by none of the twist at the hips and all of it from the shoulders up, so the bag, the strap and the hand on it
+go with the shoulders. The head turns on top (`gl.ts`, the relief's `trunk`; `chest` in takes.ts).
+
+- **22a, he spares him early:** the shoulders come round 20° to the Stranger as he starts to pass, his head
+  another 6° on "Good evening", then back to the aisle.
+- **22b, square to the last:** facing the aisle, eyes down (a 5° nod), the shoulders turning only where he has to
+  squeeze past, briefly.
+
+![22 in C8 (stills off), from his first step to the squeeze: as it is, 22a, 22b](dialogue/research-takes22.jpg)
+
+**The twist reads on the jacket and the bag, and fails on the face.** William's leaving card already sees him at
+65°, close to profile, and its relief over the face is shallow. Turning him further toward the Stranger squashes his
+face to a sliver: the card has never seen that side of him. (At first, at 25° plus 10°, it was worse; 20° plus 6° is
+the least that still reads as a turn.) This is the case Sol named: a larger turn reveals the side of him, which is
+where a targeted extra view earns its cost. The face brief's addendum asks for it: the leaving card turned 20° and
+10° to the Stranger, edited above the hips only. With it, the turn is a morph between two registered cards, as the
+eyes are, and the twist carries only the in-between.

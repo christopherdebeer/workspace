@@ -828,9 +828,15 @@ function draw() {
         // (a take, where one is directed for this man in this shot: its turn and nod on top, its face's controls)
         const tk = TAKE && TAKE.who === who && TAKE.shot === shot.n && TAKE.card === card.id ? takeAt(TAKE, u) : null;
         if (tk) { hm.yaw += (tk.turn * Math.PI) / 180; hm.pitch += (tk.nod * Math.PI) / 180; }
+        // (the trunk's twist: about the vertical through the hips' middle, from the hips' height to the shoulders'; the
+        // head's pivot goes round with it, the head turning on top)
+        const hips = mid(J[8], J[11]), shoulders = mid(J[2], J[5]), chest = tk ? (tk.chest * Math.PI) / 180 : 0;
+        const trunk = chest ? { at: hips, rise: [hips[1] + 0.05, shoulders[1] - 0.05] as [number, number], yaw: chest } : undefined;
+        const twisted = (p: V3): V3 => { const r = rotY([p[0] - hips[0], 0, p[2] - hips[2]], chest); return [hips[0] + r[0], p[1], hips[2] + r[2]]; };
+        const pivNow = chest ? twisted(piv) : piv;
         const morph = card.morph && glassSide === null ? { tex2: `${card.id}:with`, map: `${card.id}:map`, brows_map: `${card.id}:brows`, size: [card.width, card.height] as [number, number], eyes: tk?.eyes ?? 0, brows: tk?.brows ?? 0 } : undefined;
         return { corners: rq.corners, ref: basis, hd: dot(sub(mid(J[14], J[15]), rc.eye), fw), k: RELIEF_K,
-          head: { pivot: piv, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch }, morph };
+          head: { pivot: pivNow, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch, trunk }, morph };
       };
       const quads: (NonNullable<ReturnType<typeof placeCard>> & { relief?: Relief })[] = [];
       for (const { who, card, f } of placed) {

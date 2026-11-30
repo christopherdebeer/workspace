@@ -7,9 +7,15 @@
  *  2. Only his eyes move (the "he heard" card, as the cut has it now, but reached in a saccade, not cut to).
  *  3. He thinks better of it: the eyes go, the chin starts to follow, then he catches himself and looks back down.
  * Keys are points of the shot (u, 0–1): eyes and brows 0–1, turn (toward the Stranger, +) and nod (down, +) in
- * degrees. Each channel eases from one key that names it to the next.
+ * degrees, and the chest: the trunk's twist on the hips, the shoulders turned toward the Stranger (+), the head
+ * going with them.
+ *
+ * And Sol's second test, a body: "Good evening" (22, C8), William squeezing out past the Stranger with his bag.
+ *  22a. He spares him early: the shoulders turn to the Stranger as he starts to pass, he says it to his face, then
+ *       turns back to the aisle.
+ *  22b. He keeps them square until the last moment: the turn comes only where he must squeeze, brief, eyes down. Each channel eases from one key that names it to the next.
  */
-export interface Key { u: number; eyes?: number; brows?: number; turn?: number; nod?: number }
+export interface Key { u: number; eyes?: number; brows?: number; turn?: number; nod?: number; chest?: number }
 export interface Take { id: string; title: string; shot: number; who: 'william' | 'stranger'; card: string; keys: Key[] }
 
 export const TAKES: Take[] = [
@@ -29,13 +35,23 @@ export const TAKES: Take[] = [
       { u: 0.95, turn: 0, nod: 0, brows: 0.15 },
     ],
   },
+  {
+    id: '22a', title: 'Take 22a · he spares him early', shot: 22, who: 'william', card: 'william-leaving',
+    keys: [{ u: 0, chest: 0, turn: 0, nod: 0 }, { u: 0.3, chest: 0, turn: 0 }, { u: 0.38, chest: 20 }, { u: 0.36, turn: 0 }, { u: 0.43, turn: 6 },
+      { u: 0.56, turn: 6, chest: 20 }, { u: 0.64, turn: 0 }, { u: 0.7, chest: 0 }],
+  },
+  {
+    id: '22b', title: 'Take 22b · square to the last', shot: 22, who: 'william', card: 'william-leaving',
+    keys: [{ u: 0, chest: 0, turn: 0, nod: 0 }, { u: 0.4, nod: 0 }, { u: 0.45, nod: 5 }, { u: 0.5, chest: 0 }, { u: 0.55, chest: 20 },
+      { u: 0.58, chest: 20 }, { u: 0.64, chest: 0, nod: 5 }, { u: 0.72, nod: 0 }],
+  },
 ];
 
 const ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 /** a take's controls at a point of its shot */
 export function takeAt(take: Take, u: number) {
-  const out = { eyes: 0, brows: 0, turn: 0, nod: 0 };
-  for (const ch of ['eyes', 'brows', 'turn', 'nod'] as const) {
+  const out = { eyes: 0, brows: 0, turn: 0, nod: 0, chest: 0 };
+  for (const ch of ['eyes', 'brows', 'turn', 'nod', 'chest'] as const) {
     const ks = take.keys.filter((k) => k[ch] !== undefined);
     if (!ks.length) continue;
     let v = ks[0][ch]!;
