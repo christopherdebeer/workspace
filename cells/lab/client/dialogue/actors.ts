@@ -29,8 +29,9 @@ export interface ActorPlate {
   /** the performance beat it shows: reading (head down to the book), or turned (eyes lifted to the Stranger, the
    * head turned toward him); chosen by the blocking's head turn at the time */
   beat: 'reading' | 'turned' | 'any';
-  /** seated (the default: in his seat) or standing (on his feet: rising, walking the aisle, leaving) */
-  posture?: 'seated' | 'standing';
+  /** seated (the default: in his seat), standing (on his feet: walking the aisle, leaving), or rising (between the
+   * two: getting up, lowering himself in) */
+  posture?: 'seated' | 'standing' | 'rising';
   /** the cameras it was made for: among the plates near enough, one made for the shot's camera is preferred */
   cams?: string[];
   /** the lenses it holds up on (where it is cropped short: at a wider lens its edge comes into frame) */

@@ -577,9 +577,8 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   if (chosen && cardsWanted()) return chosen;
   const pose = who === 'william' ? st.william : st.stranger;
   if (!cardsWanted() || !pose) return null;
-  // (seated in his seat, or on his feet; between the two, rising or lowering himself, no card holds him)
-  const posture = pose.sit >= 0.9 ? 'seated' : pose.sit <= 0.1 ? 'standing' : null;
-  if (!posture) return null;
+  // (seated in his seat, on his feet, or between the two, rising or lowering himself: a card made for that)
+  const posture = pose.sit >= 0.9 ? 'seated' : pose.sit <= 0.1 ? 'standing' : 'rising';
   const use = shot.setup === 'Reflection' ? (seeThrough(st.platform, shot.n) ? null : 'glass') : 'direct';
   const wf = st.figures.find((f) => f.who === who);
   if (!wf) return null;

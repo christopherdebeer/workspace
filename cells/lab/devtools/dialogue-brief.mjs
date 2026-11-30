@@ -17,6 +17,8 @@ const CASES = [
   ['3-shot13-glass', 13, 'a', 0.3, false], ['3-shot13-glass', 13, 'b', 0.75, false],
   ['4-shot26-platform', 26, 'empty', 0.5, true], ['4-shot26-platform', 26, 'a', 0.06, false], ['4-shot26-platform', 26, 'b', 0.94, false],
 ];
+// (`CASES='[["folder", 5, "a", 0.85, false], ...]'` in the environment: these instead)
+if (process.env.CASES) CASES.splice(0, CASES.length, ...JSON.parse(process.env.CASES));
 const info = {};
 await withWood(async (lab) => {
   for (const [folder, n, key, u, empty] of CASES) {
