@@ -90,6 +90,32 @@
    6.2
   ]
  },
+ "william-platform": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   168
+  ],
+  "dz_cm": [
+   -5.7,
+   -4.1,
+   1.4
+  ]
+ },
+ "stranger-rising": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   168
+  ],
+  "dz_cm": [
+   -6.3,
+   4.8,
+   11.7
+  ]
+ },
  "stranger-c4": {
   "fit": "anatomical",
   "median_err_cm": null,

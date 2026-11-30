@@ -62,6 +62,8 @@ export interface ActorPlate {
   rest?: string;
   /** the card's own mouth is open: speaking lets go of `rest` on each syllable */
   openMouth?: boolean;
+  /** seen from behind: the centre of the back of his head at ear height (image pixels), in place of the eyes */
+  headBack?: [number, number];
   /** chosen only where a cut asks for it (a clip's `cards`), never by angle alone */
   forced?: boolean;
   note: string;
@@ -134,5 +136,15 @@ export const ACTORS: ActorPlate[] = [
     eyes: { right: [388, 251], left: [492, 230] }, use: 'glass', azimuth: 31, beat: 'any', relief: 'rd-stranger-window-a.png',
     controls: { closed: { image: 'a-stranger-window-b.webp', map: 'rd-ctl-stranger-window-closed.png' } }, visemes: { mm: 'closed' }, rest: 'closed', openMouth: true,
     note: 'Astra, round 4: the Stranger seated, from his window side, for 13 in the glass (31° from his face there; William’s window cards are at 52°). Two cards edited in place around the mouth only: a, “I doubt that you would”, lips parted; b, the public half-smile, closed. One card with a mouth control between them (devtools/relief/morph.py --mouth), driven by his line. Pupils Astra’s.',
+  },
+  {
+    id: 'william-platform', who: 'william', image: 'a-william-platform.webp', width: 1024, height: 1536, relief: 'rd-william-platform.png',
+    eyes: { right: [518, 162], left: [522, 162] }, headBack: [520, 162], feet: [516, 1434], use: 'direct', azimuth: -110, beat: 'any', posture: 'standing', cams: ['C6'], shots: [26],
+    note: 'Astra, round 5: William on the platform from behind, bag on his right shoulder, his head turning to frame left (110° round from his face; 118° to 103° through 26). Placed by the back of his head and his ankles. His jacket reads a little browner than the navy of the other cards.',
+  },
+  {
+    id: 'stranger-rising', who: 'stranger', image: 'a-stranger-rising.webp', width: 1024, height: 1536, relief: 'rd-stranger-rising.png',
+    eyes: { right: [435, 276], left: [565, 266] }, use: 'direct', azimuth: 0, beat: 'any', posture: 'rising', cams: ['C7'], shots: [5],
+    note: 'Astra, round 5: the Stranger getting up in 5 (C7, straight to the lens, under a metre): weight forward, hands on his knees, his eyes on William past the lens. The rising posture, between seated and standing. Pupils Astra’s.',
   },
 ];

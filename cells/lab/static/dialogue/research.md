@@ -548,3 +548,25 @@ an untouched alpha** (Astra's `verification.json`). So each is a clean control.
 - The mouth shapes blend from the card's closed mouth to one shape at a time, so "ah" to "oo" passes through closed
   rather than morphing directly. At a syllable's pace it reads as speech.
 - William's "lens" control isn't used yet. It's ready for a take where he looks up past the book.
+
+## 3d. Round 5 in: the last two people (2026-11-30)
+
+- **William on the platform (26):** `william-platform`, from behind, at −110° (118° to 103° through the shot), bag
+  on his right shoulder, his head turning to frame left.
+  - **Placed by the back of his head and his ankles,** Astra's two marks, the way the brief asked. The back of the
+    head is ~19 cm behind the eyes: anchored on the rig's eyes it would have stood ~80 px off at 3.4 m. The anchor is
+    the rig's head centre, back from the eyes by as far again (`headBack`).
+  - **A fix along the way:** the platform William has a figure but no pose in the blocking (he's off the train), so
+    the card chooser had skipped him. He's standing, and is now treated so.
+  - **26 drops Sol's stills** and plays live: Astra's projected platform, William on it, the carriage window in front,
+    the train pulling away from him. His jacket reads a little browner than the other cards' navy.
+- **The Stranger getting up (5):** `stranger-rising`, the new rising posture (between seated and standing): weight
+  forward, hands on his knees, eyes past the lens. He rises out of the top of the frame on his own card; the blockout
+  moment at the end of 5 is gone.
+
+Both have relief (Depth Anything V2, the calibrated scale).
+
+![26 through the shot, William on the platform; 5 as he rises](dialogue/research-round5.jpg)
+
+**Every person in the film is now a card.** What's still a still: 1 (William in the glass, Sol's) and 24 (the
+notebook insert).

@@ -576,7 +576,8 @@ let forcedCards: Partial<Record<'william' | 'stranger', string>> = {};
 function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3): ActorPlate | null {
   const want = forcedCards[who], chosen = want ? ACTORS.find((x) => x.id === want && R.hasCard(x.id)) : undefined;
   if (chosen && cardsWanted()) return chosen;
-  const pose = who === 'william' ? st.william : st.stranger;
+  // (William on the platform has a figure but no pose in the carriage's blocking: he's standing)
+  const pose = (who === 'william' ? st.william : st.stranger) ?? (st.figures.some((f) => f.who === who) ? { sit: 0, head: 0 } : null);
   if (!cardsWanted() || !pose) return null;
   // (seated in his seat, on his feet, or between the two, rising or lowering himself: a card made for that)
   const posture = pose.sit >= 0.9 ? 'seated' : pose.sit <= 0.1 ? 'standing' : 'rising';
@@ -656,6 +657,13 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
   const made = a.madeAt && !flip ? a.madeAt : null;
   const hW: V3 | null = made ? [head[0] + made.offset[0], head[1] + made.offset[1], head[2] + made.offset[2]] : null;
   const sH = hW ? px(hW) : null, sU = hW ? px([hW[0], hW[1] + 0.1, hW[2]]) : null;
+  // (seen from behind: anchored on the back of the head, at ear height: the head's centre, back from the eyes by as far
+  // again and a little more, ~10 cm behind it)
+  if (a.headBack && !flip) {
+    const em: V3 = [(eyeR[0] + eyeL[0]) / 2, (eyeR[1] + eyeL[1]) / 2, (eyeR[2] + eyeL[2]) / 2];
+    const sB = px([head[0] + (head[0] - em[0]) * 1.1, em[1], head[2] + (head[2] - em[2]) * 1.1]);
+    if (sB) { mI = img(...a.headBack); mS = sB; }
+  }
   // (standing, with the ankles marked: scaled by the eyes-to-ankles height, kept on the eyes)
   const sA = a.feet && ankles ? px(ankles) : null;
   if (sA && a.feet) { const fI = img(...a.feet); k = Math.hypot(sA[0] - mS[0], sA[1] - mS[1]) / Math.hypot(fI[0] - mI[0], fI[1] - mI[1]); }

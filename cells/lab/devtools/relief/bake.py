@@ -74,7 +74,7 @@ for d in sys.argv[1:]:
 # (william-heard is edited from william-direct and its own map matches that one within a centimetre or so: it shares
 # william-direct's relief, in actors.ts, so the cut to it inside shot 8 doesn't change his shape.)
 DAV = os.environ.get('DAV')
-MORE = {'william-window': ([545, 325], [655, 317]), 'william-turn-window': ([560, 285], [623, 251]), 'stranger-window-a': ([388, 251], [492, 230])}
+MORE = {'william-window': ([545, 325], [655, 317]), 'william-turn-window': ([560, 285], [623, 251]), 'stranger-window-a': ([388, 251], [492, 230]), 'william-platform': ([518, 162], [522, 162]), 'stranger-rising': ([435, 276], [565, 266])}
 dav = {}
 def ranks(x): r = np.empty(len(x)); r[np.argsort(x)] = np.arange(len(x)); return r
 def agrees(cid, d0):
