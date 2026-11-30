@@ -473,7 +473,7 @@ export const CAMS: Record<string, CamDef> = {
   // (the inserts from the reader's own eyes, a little above and in front of them: the book is held up to his face,
   // so from the facing seat it would show its cover: over his right shoulder, clear of his head however far he bows it;
   // the notebook lies open on the Stranger's knee, seen from just in front of his face)
-  BOOK: { eye: [-1.32, 1.42, 1.2], target: [-1.04, 1.01, 1.04], label: 'insert' },
+  BOOK: { eye: [-1.21, 1.46, 1.31], target: [-1.04, 1.02, 1.05], label: 'insert' },
   NOTE: { eye: [-1.18, 1.45, 0.52], target: [-1.2, 0.626, 0.585], label: 'insert' },
 };
 

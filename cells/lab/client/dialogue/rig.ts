@@ -111,21 +111,42 @@ export function rig(p: RigPose, look: RigLook): Rigged {
   const props: { c: V3; s: V3; f: [V3, V3, V3] }[] = [];
   let handR: V3, handL: V3;
   const chestFwd = add(chestMid, [0.12, 0, 0]);
+  // (the hands that hold the book, as parts: palm behind the cover, fingers up its back, the thumb on the page)
+  const grips: { c: V3; s: V3; f: [V3, V3, V3] }[] = [];
   if (p.holds === 'book') {
-    // an open paperback (11 × 18 cm closed, 22 × 18 open, each half 1.2 cm thick) held 33 cm from his eyes, tilted
-    // to face them: its spine on the line from his eyes, the page 55° from the horizontal, a shallow V
+    // an open paperback (11 × 18 cm a page, 22 × 18 open, 2.4 cm of pages) held 33 cm from his eyes, tilted to face
+    // them: its spine on the line from his eyes, the page 55° from the horizontal, a shallow V. Each half is its
+    // cover board behind and its pages in five strips from the spine out: the paper curving up out of the gutter
+    // and flat by a third of the way across, as a paperback's does when it's held open.
     const eyes = mid(J.eyeR, J.eyeL), gaze = norm(add(rotY([1, 0, 0], 0), [0, -1.25, 0]));
     const bc = add(eyes, mulv(gaze, 0.33));
     const pageN = norm(mulv(gaze, -1)), along: V3 = [0, 0, 1];
     const yAx = norm(cross(along, pageN)); // up the page, away from him and up
+    const W = 0.11, N = 5, lift = (z: number) => 0.011 * Math.sin(Math.min(1, z / 0.04) * Math.PI / 2);
     for (const s of [1, -1]) {
-      const zc = s * 0.056, open = s * 10 * D;
-      const nrm = norm(add(mulv(pageN, Math.cos(open)), mulv(along, -Math.sin(open))));
-      const xAx = nrm, zAx = norm(cross(xAx, yAx));
-      props.push({ c: add(bc, add(mulv(along, zc), mulv(nrm, -0.004 - Math.abs(zc) * Math.sin(10 * D)))), s: [0.012, 0.18, 0.11], f: [xAx, yAx, zAx] });
+      const open = s * 10 * D;
+      const nrm = norm(add(mulv(pageN, Math.cos(open)), mulv(along, -Math.sin(open))));  // this half's face normal
+      const acr = norm(cross(yAx, nrm)), out = dot(acr, along) * s > 0 ? acr : mulv(acr, -1);    // across it, outward
+      // (the cover board, 3 mm, a little larger than the pages, behind them)
+      props.push({ c: add(bc, add(mulv(out, W / 2), mulv(nrm, -0.004))), s: [0.003, 0.185, W + 0.003], f: [nrm, yAx, norm(cross(nrm, yAx))] });
+      for (let i = 0; i < N; i++) {
+        const z0 = (i / N) * W, z1 = ((i + 1) / N) * W, zc = (z0 + z1) / 2, h0 = lift(z0), h1 = lift(z1);
+        const slope = Math.atan2(h1 - h0, z1 - z0), tn = norm(add(mulv(nrm, Math.cos(slope)), mulv(out, -Math.sin(slope))));
+        const c = add(bc, add(mulv(out, zc), mulv(nrm, (h0 + h1) / 2 - 0.0025)));
+        props.push({ c, s: [0.005, 0.18, Math.hypot(z1 - z0, h1 - h0)], f: [tn, yAx, norm(cross(tn, yAx))] });
+      }
+      // (the hand: its palm behind the cover at the outer edge, low; four fingers up the back; the thumb across the
+      // page, pointing in toward the spine and a little up; the side of the hand round the edge)
+      const edge = add(bc, add(mulv(out, W - 0.012), mulv(yAx, -0.035)));
+      const back = mulv(nrm, -1), fx: [V3, V3, V3] = [nrm, yAx, norm(cross(nrm, yAx))];
+      grips.push({ c: add(edge, add(mulv(back, 0.022), mulv(out, -0.02))), s: [0.028, 0.085, 0.075], f: fx });
+      for (let k = 0; k < 4; k++) grips.push({ c: add(edge, add(mulv(back, 0.013), add(mulv(out, -0.045 + k * 0.016), mulv(yAx, 0.075)))), s: [0.016, 0.07, 0.015], f: fx });
+      grips.push({ c: add(edge, add(mulv(out, 0.006), mulv(back, 0.006))), s: [0.03, 0.08, 0.016], f: fx });
+      const thumbDir = norm(add(mulv(out, -1), mulv(yAx, 0.55))), tf = frame(thumbDir, nrm);
+      grips.push({ c: add(edge, add(mulv(thumbDir, 0.03), mulv(nrm, lift(W) + 0.009))), s: [0.017, 0.058, 0.02], f: [tf[2], tf[1], mulv(tf[0], -1)] });
     }
     // (his hands at the book's outer edges, a little below the middle, thumbs on the pages)
-    handR = add(bc, add(mulv(along, 0.1), mulv(yAx, -0.03))); handL = add(bc, add(mulv(along, -0.1), mulv(yAx, -0.03)));
+    handR = add(bc, add(mulv(along, W - 0.01), mulv(yAx, -0.035))); handL = add(bc, add(mulv(along, -(W - 0.01)), mulv(yAx, -0.035)));
   } else if (p.holds === 'notebook-open') {
     // open on his right knee (18 × 14 cm open), the pen hand over it, the other holding its edge
     const kn = mid(J.kneeR, J.hipR), nc = add(kn, [0.08, 0.095, 0.0]);
@@ -169,12 +190,17 @@ export function rig(p: RigPose, look: RigLook): Rigged {
     bone(add(J[`ankle${n}`], [-0.05, -0.02, 0]), J[`toe${n}`], 0.1, 0.075, B);
     bone(J[`shoulder${n}`], J[`elbow${n}`], 0.1, 0.1, B, [0, 0, 1], 0.05);
     bone(J[`elbow${n}`], J[`wrist${n}`], 0.085, 0.08, B, [0, 0, 1], 0.03);
-    bone(J[`wrist${n}`], add(J[`hand${n}`], mulv(norm(sub(J[`hand${n}`], J[`wrist${n}`])), 0.07)), 0.085, 0.035, look.head);
+    if (!grips.length) bone(J[`wrist${n}`], add(J[`hand${n}`], mulv(norm(sub(J[`hand${n}`], J[`wrist${n}`])), 0.07)), 0.085, 0.035, look.head);
+    else bone(J[`wrist${n}`], add(J[`wrist${n}`], mulv(norm(sub(J[`hand${n}`], J[`wrist${n}`])), 0.035)), 0.06, 0.04, look.head);
+    // (the cuff: the jacket's sleeve ends a little wider than the forearm, 2 cm short of the wrist)
+    const fa = norm(sub(J[`wrist${n}`], J[`elbow${n}`]));
+    bone(add(J[`wrist${n}`], mulv(fa, -0.07)), add(J[`wrist${n}`], mulv(fa, -0.015)), 0.105, 0.1, B);
   }
   // (the head: 21 cm front to back, 23 tall, 19 wide; a nose block on its front says which way it faces)
   out.push({ c: headC, s: [0.21, 0.23, 0.19], f: [hx, hy, hz], col: look.head });
   out.push({ c: add(onHead(0.105, -0.025, 0), mulv(hx, 0.01)), s: [0.04, 0.06, 0.05], f: [hx, hy, hz], col: look.face });
   for (const pr of props) out.push({ ...pr, col: look.prop });
+  for (const g of grips) out.push({ ...g, col: look.head });
 
   // into the world: yaw about the origin, his place, and the ride's sway at the head and shoulders
   const sway = p.sway ?? 0, swayAt = (y: number) => sway * smooth((y - hipY) / (headC[1] - hipY));

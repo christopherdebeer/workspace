@@ -105,6 +105,10 @@ export const SHOT_EDITS: Record<number, ShotEdit> = {
   19: { secs: 3.5 },
   18: { secs: 12 },
   22: { cam: 'C8', camera: 'Medium, static · C8' },
+  // (the book's insert over his right shoulder, on 50 mm: both pages, both thumbs and his lap, so a picture made over
+  // its plate has the hands that hold the book to hold on to; on 85 it was a page and a thumb)
+  3: { mm: 50, camera: 'CU, static, over his right shoulder · insert' },
+  14: { mm: 50, camera: 'CU, static, over his right shoulder · insert' },
 };
 
 /** the revisions that touch a shot */
