@@ -591,3 +591,15 @@ The photograph now **rides with the platform** (`rides` in projections.ts):
 **Still in 21:** nobody reacts to the announcement. William's C1 card is Astra's reading frame, and at 5 m the
 relief's head turn barely reads. It needs a matched edit of Astra's both-seated frame (r3-06-sit), in place: William
 looking up at "Next stop, Edinburgh Waverley", then closing the book.
+
+### 3f. William up the aisle (22)
+
+Late in 22 (both cuts), William went back to a blockout. From u 0.7 he walks up the aisle toward C8, facing it (0°
+to −19°), and his only standing card in 22 is the leaving card at 65°: nothing was within its 40°. For a moment as he
+stands (0.25–0.38, 21°), the same.
+- **A wider fallback:** a man on his feet with no card within 40° takes the nearest within 110°. A little off his
+  angle reads as a man; a grey box in frame doesn't. At the very end he passes the lens at frame left.
+- **Cut B's 22 now cuts at 0.7,** as he clears the Stranger and before he turns up the aisle, into 23, the Stranger
+  alone. Astra's "Good evening" frame is re-timed to the shorter clip.
+- **For cut A's full shot,** a card of William walking toward the lens, bag on his shoulder, belongs in the next
+  brief, with 21's reaction to the announcement.

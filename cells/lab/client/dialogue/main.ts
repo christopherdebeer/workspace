@@ -598,7 +598,10 @@ function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st
   // (of those near enough, one made for this camera first, then the nearest in angle; a beat of its own before 'any')
   const near = fits.filter((x) => Math.abs(az - x.azimuth) <= 40);
   const rank = (x: ActorPlate) => (x.cams?.includes(shot.cam) ? 0 : 1000) + (x.beat === beat ? 0 : 100) + Math.abs(az - x.azimuth);
-  return near.sort((x, y) => rank(x) - rank(y))[0] ?? null;
+  // (a man on his feet with no card near enough takes the nearest within 110°: a little off his angle reads as a man; a
+  // blockout box in frame doesn't)
+  const far = posture === 'standing' && !near.length ? fits.filter((x) => Math.abs(az - x.azimuth) <= 110) : [];
+  return (near.length ? near : far).sort((x, y) => rank(x) - rank(y))[0] ?? null;
 }
 /**
  * The seated body's reference: where a man's collar, shoulders and book spine are, in his own frame (from his seat,

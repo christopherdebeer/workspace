@@ -54,7 +54,7 @@ export function cutB(end: 'stranger' | 'platform'): Cut {
     { n: 19, src: S(19), frames: [f('w', 3, 1, 0)], note: '“You some kind of philosopher?”' },
     { n: 20, src: S(20), cam: 'C3', mm: 50, frames: [f('w', 3, 2, 0), f('w', 3, 3, 0.6)], note: '“More like an accountant”, on William: he likes him' },
     { n: 21, src: S(21), note: 'the announcement' },
-    { n: 22, src: S(22), frames: [{ file: 'r3-22-a.webp', at: 0.36, until: 0.66 }], note: '“Good evening”: he squeezes past the man who owes him the apology (Astra, round 3)' },
+    { n: 22, src: S(22, 0, 0.7), frames: [{ file: 'r3-22-a.webp', at: 0.514, until: 0.943 }], note: '“Good evening”: he squeezes past the man who owes him the apology (Astra, round 3); cut as he clears him, before he turns up the aisle to the lens' },
     { n: 23, src: S(23), frames: [f('s', 3, 1, 0)], note: 'the Stranger alone' },
     { n: 24, src: S(24), note: 'the entry' },
   ];
