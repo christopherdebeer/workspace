@@ -5,7 +5,8 @@
  * where there are some (`frames`, each from a point `at` of the clip). The blocking, the voices, the carriage's
  * sound and the captions all run on the source clock, so whatever the order, a line is said where it was said.
  *
- * Cut B (`?cut=b`, from the review of the first cut against the 2009 draft):
+ * Cut B (`?cut=b`, from the review of the first cut against the 2009 draft, and what the director kept):
+ * - it keeps cut A's opening, the glass (1) and the wide with the Stranger watching (2), each held longer: 8 s and 9 s;
  * - it starts close to the brush: the book, William, and then the wide, the Stranger leaning in to ask and lowering
  *   himself into the seat beside William with every other seat empty;
  * - it stays in the two-shot through "I've been watching you" (8): William's eyes go first, his head after (9);
@@ -33,7 +34,9 @@ const f = (sheet: 'w' | 's' | 'two', r: number, c: number, at: number): Frame =>
 
 export function cutB(end: 'stranger' | 'platform'): Cut {
   const clips: Clip[] = [
-    { n: 3, src: S(3), note: 'the book: where we start, with him' },
+    { n: 1, src: S(1), secs: 8, note: 'the black glass, held: the train before anyone in it' },
+    { n: 2, src: S(2), secs: 9, note: 'the carriage, nearly empty, held: the Stranger watching William from across it' },
+    { n: 3, src: S(3), note: 'the book' },
     { n: 4, src: S(4), note: 'William reading' },
     { n: 6, src: S(6, 0.45, 1), frames: [{ file: 'r3-06-lean.webp', at: 0.12 }, { file: 'r3-06-sit.webp', at: 0.72 }], note: 'the brush, in the wide, every other seat empty: he leans in to ask, then lowers himself in beside him (Astra, round 3)' },
     { n: 7, src: S(7), note: 'the two-shot' },

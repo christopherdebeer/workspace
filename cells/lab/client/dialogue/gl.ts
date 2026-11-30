@@ -450,6 +450,18 @@ export class Renderer {
   }
 
   /** opaque boxes */
+  /**
+   * the depth of these boxes, and nothing else: the reflections clear the depth buffer to draw the carriage in the
+   * glass, so before the actor cards (depth-tested at the head) the solid carriage's depth is laid down again, and
+   * a seat back in front of a man hides him as it should
+   */
+  depthOnly(list: Box[], vp: M4, eye: V3) {
+    const gl = this.gl;
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.colorMask(false, false, false, false);
+    this.boxes(list, vp, eye);
+    gl.colorMask(true, true, true, true);
+  }
   boxes(list: Box[], vp: M4, eye: V3, fog = 0, fogC: V3 = [0, 0, 0]) {
     const gl = this.gl;
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);

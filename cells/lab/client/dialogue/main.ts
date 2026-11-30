@@ -379,7 +379,7 @@ function ride(cam: { eye: V3; target: V3; mm: number }, t: number) {
 }
 function frameCam(i: number, u: number) {
   if (obs && !q.has('cam') && !freeCam) return obsCam();
-  if (!camOverride) { const c = shotCam(i, u); return c ? ride(c, STARTS[i] + u * SHOTS[i].secs) : c; }
+  if (!camOverride) { const c = shotCam(i, u); return c ? ride(c, t) : c; }
   if (freeCam) return freeCam;
   const c = CAMS[camOverride];
   return { eye: c.eye, target: c.target, mm: Number(q.get('mm')) || lensOf(camOverride, SHOTS.length - 1) };
@@ -582,7 +582,7 @@ const placedCards: { id: string; k: number; eyes: number[][]; body: number[][] |
  * and matching them would tilt the whole man). A flipped plate, in the glass, is flipped first. Drawn at the depth
  * of `head`.
  */
-function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number, bodyAt?: V3[]) {
+function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3, glassSide: number | null, gain: number, bodyAt?: V3[], ankles?: V3) {
   const px = (p: V3): [number, number] | null => { const s = project(vp, p); return s ? [(s[0] * 0.5 + 0.5) * r.w, (0.5 - s[1] * 0.5) * r.h] : null; };
   const sR = px(eyeR), sL = px(eyeL);
   if (!sR || !sL) return;
@@ -591,6 +591,9 @@ function placeCard(a: ActorPlate, vp: M4, r: Rect, eyeR: V3, eyeL: V3, head: V3,
   const iR = img(...a.eyes.right), iL = img(...a.eyes.left);
   let k = Math.hypot(sL[0] - sR[0], sL[1] - sR[1]) / Math.hypot(iL[0] - iR[0], iL[1] - iR[1]);
   let mI = [(iR[0] + iL[0]) / 2, (iR[1] + iL[1]) / 2], mS = [(sR[0] + sL[0]) / 2, (sR[1] + sL[1]) / 2];
+  // (standing, with the ankles marked: scaled by the eyes-to-ankles height, kept on the eyes)
+  const sA = a.feet && ankles ? px(ankles) : null;
+  if (sA && a.feet) { const fI = img(...a.feet); k = Math.hypot(sA[0] - mS[0], sA[1] - mS[1]) / Math.hypot(fI[0] - mI[0], fI[1] - mI[1]); }
   // (by the body, where the plate is marked and the reference known: least squares, one scale, upright)
   const targets = bodyAt && a.body && !flip ? bodyAt.map(px) : null;
   if (targets && targets.every(Boolean)) {
@@ -677,7 +680,7 @@ function draw() {
   R.frame({ x: 0, y: 0, w: canvas.width, h: canvas.height }, BG);
 
   if (L.frame) {
-    const r = L.frame, cam = clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, ts) : frameCam(i, u);
+    const r = L.frame, cam = clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, t) : frameCam(i, u);
     R.frame(r, [0, 0, 0]);
     poseCanvas.style.display = cam && pass === 'pose' ? '' : 'none';
     if (cam && pass !== 'beauty' && !projPass(pass)) {
@@ -714,11 +717,14 @@ function draw() {
       // drawn last, so a card in front covers one behind)
       const placed = cards.map((x) => ({ ...x, f: st.figures.find((f) => f.who === x.who)! }))
         .sort((a, b) => Math.hypot(...sub(b.f.head, cam.eye)) - Math.hypot(...sub(a.f.head, cam.eye)));
+      // (the carriage's depth again, the reflections having cleared it: so the seats in front of a man hide his card)
+      if (placed.length) R.depthOnly(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye);
       placedCards.length = 0;
       for (const { who, card, f } of placed) {
         const pose = who === 'william' ? st.william : st.stranger, ref = q.get('reg') === 'eyes' ? null : bodyRef(who);
         const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z + 0.6 * (pose.sway ?? 0)] as V3; }) : undefined;
-        if (card.use === 'direct') placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt);
+        const ankles: V3 = [(f.joints[10][0] + f.joints[13][0]) / 2, (f.joints[10][1] + f.joints[13][1]) / 2, (f.joints[10][2] + f.joints[13][2]) / 2];
+        if (card.use === 'direct') placeCard(card, vp, r, f.joints[14], f.joints[15], f.head, null, 1, bodyAt, ankles);
         else {
           const side = Math.sign(cam.target[2] - cam.eye[2]) || 1, wz = side * WALL, m = (p: V3): V3 => [p[0], p[1], 2 * wz - p[2]];
           placeCard(card, vp, r, m(f.joints[14]), m(f.joints[15]), m(f.head), side, 0.26 - 0.18 * lit);
@@ -807,7 +813,7 @@ function tick(now: number) {
     if (!joined) VO.stop();
     if (voiceOn && joined) VO.advance(a, b);
     if (voiceOn && !joined) VO.startAt(b);
-    if (soundOn && VO.context) { AMB.attach(VO.context); AMB.start(); if (joined) AMB.advance(a, b, VO.sounding > 0); }
+    if (soundOn && VO.context) { AMB.attach(VO.context); AMB.start(); if (joined) AMB.advance(a, b, VO.sounding > 0, dt); }
     if (t >= total()) { if (preview) t = Number(q.get('t') ?? 0) || 0; else { t = total() - 0.001; playing = false; sync(); } }
     draw();
   }

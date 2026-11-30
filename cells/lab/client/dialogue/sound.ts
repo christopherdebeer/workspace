@@ -4,7 +4,8 @@
  *
  * - the rumble: brown noise through a low-pass that opens with speed, louder with speed;
  * - the rail joints: every 18.3 m of track (a jointed rail's length), the two wheelsets of one bogie and then the
- *   next, 2.5 m and 16 m behind: the four-beat clatter of a carriage at speed, from the distance actually travelled;
+ *   next, 2.5 m and 16 m behind: the four-beat clatter of a carriage at speed, at the train's speed in real time
+ *   (so a clip a cut holds longer still clatters at the train's pace);
  * - the brakes: a hiss and a faint squeal that rise as the train slows into Waverley, gone as it stops;
  * - the chime before the announcement (21), the doors' hiss and thump and the platform under them (23), the pen on
  *   paper (24);
@@ -12,7 +13,7 @@
  *
  * It runs through the voices' Web Audio context, so the same first tap that arms the voices arms it.
  */
-import { travelled, speedAt } from './world';
+import { speedAt } from './world';
 
 const RAIL = 18.3;
 type Events = { chime: number; doors: number; pen: [number, number]; brakeFrom: number; brakeTo: number };
@@ -25,6 +26,8 @@ export class Ambience {
   private noise: AudioBuffer | null = null;
   private brown: AudioBuffer | null = null;
   level = 1;
+  /** metres of track under the carriage, as heard: the source's speed times real time, so a held clip clatters at the train's own pace */
+  private odo = 0;
   constructor(private ev: Events) {}
 
   /** made inside the voices' context, once it exists */
@@ -73,7 +76,7 @@ export class Ambience {
     o.connect(g).connect(this.out!); o.start(at); o.stop(at + dur + 0.05);
   }
   /** the clock moved from `from` to `to` while playing: set the beds to the train's speed and schedule what happens */
-  advance(from: number, to: number, ducked: boolean) {
+  advance(from: number, to: number, ducked: boolean, real = to - from) {
     const c = this.ctx;
     if (!c || !this.rumble || c.state !== 'running') return;
     const now = c.currentTime, v = Math.max(0, speedAt(to)), k = Math.min(1, v / 18);
@@ -85,7 +88,8 @@ export class Ambience {
     this.brake!.g.gain.setTargetAtTime(this.level * duck * 0.05 * br, now, 0.3);
     this.brake!.bp.frequency.setTargetAtTime(2200 + 900 * (1 - k), now, 0.4);
     // (the joints passed between the two times, each heard four times as the wheelsets cross it)
-    const d0 = travelled(from), d1 = travelled(to);
+    const d0 = this.odo, d1 = this.odo + v * Math.max(0, real);
+    this.odo = d1;
     if (v > 0.5) for (let j = Math.ceil(d0 / RAIL) * RAIL; j < d1; j += RAIL) {
       const lag = (j - d0) / Math.max(0.5, v), g = this.level * duck * (0.05 + 0.25 * k);
       for (const off of [0, 2.5, 16, 18.5]) this.burst(now + lag + off / v, 900 + 500 * k, 1.2, 0.07, g);

@@ -424,7 +424,10 @@ is an edit decision list over the revised film's own timeline. Each clip is a sp
 camera or another, at its own speed or held longer. So the blocking, the voices, the carriage's sound and the
 captions stay where they were said, whatever the order.
 
-- **It starts close to the brush.** The book, William, then the wide: the Stranger walks up, leans in to ask, and
+- **It keeps cut A's opening, held longer:** the black glass (8 s) and the nearly empty carriage with the Stranger
+  watching William from across it (9 s). A held clip plays its stretch of the film slower, while the train's
+  clatter keeps the train's own pace in real time.
+- **Then close to the brush.** The book, William, then the wide: the Stranger walks up, leans in to ask, and
   lowers himself into the seat beside William with every other seat empty. These are Astra's round 3 frames, over
   the C1 plates. The review's "appalling in a completely ordinary way" is the empty seats and the choice in one
   picture.
@@ -439,13 +442,26 @@ captions stay where they were said, whatever the order.
   smiling.
 - **"Good evening"** is Astra's whole composition: William squeezing past, his body hiding the man who owes him
   the apology.
-- **Two endings.** Ending on the Stranger (2:09), as the draft does: alone after the entry, his public face a beat longer, then
-  Astra's frame, the smile gone and the eyes not yet down. Ending on the platform (2:13): the train leaves William behind.
+- **Two endings.** Ending on the Stranger (2:27), as the draft does: alone after the entry, his public face a beat longer, then
+  Astra's frame, the smile gone and the eyes not yet down. Ending on the platform (2:30): the train leaves William behind.
 
 In the Projected pass, cut B's clips show **Sol's performance frames** (`pf-*.webp`: William, the Stranger and the
 two-shot, cut from three contact sheets) in sequence over the line, each fading in over the one before. These
 are whole frames, not cards. In the brush clip the Stranger is still a block figure: no card holds a man sitting
 down, and that's the first of the next frames asked for.
+
+## Cards in the room
+
+**A card sits in the room, not on top of it.** Cards are depth-tested at the head, so a seat back in front of a
+man hides him. But drawing the carriage reflected in the window glass cleared the whole depth buffer, so every card
+landed on top of everything. The carriage's depth is now laid down again just before the cards. In the wides (2,
+6, 21) only heads and shoulders show above the seat backs, as from a real camera at the front of a real carriage.
+In 22 the seat back in the foreground hides William's legs as he passes.
+
+**Standing cards are scaled by height.** They're scaled by the distance from the eyes to the ankles (`feet` in
+`actors.ts`), not by the spacing of the eyes, which on a turned face is a few pixels. William leaving (22) had
+come out half his size and floating over the Stranger. Now he stands in front of him at full height, as in Astra's
+frame.
 
 ## The voices
 

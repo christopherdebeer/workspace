@@ -35,6 +35,9 @@ export interface ActorPlate {
   cams?: string[];
   /** the lenses it holds up on (where it is cropped short: at a wider lens its edge comes into frame) */
   lenses?: number[];
+  /** a standing plate's ankles (their midpoint, image pixels): it's scaled by the height from the eyes to here, not by
+   * the eyes' spacing, which on a turned face is a few pixels and a small error in it a large one in scale */
+  feet?: [number, number];
   /** chosen only where a cut asks for it (a clip's `cards`), never by angle alone */
   forced?: boolean;
   note: string;
@@ -76,12 +79,12 @@ export const ACTORS: ActorPlate[] = [
   },
   {
     id: 'stranger-standing', who: 'stranger', image: 'a-stranger-standing.webp', width: 1672, height: 941,
-    eyes: { right: [790, 83], left: [830, 78] }, use: 'direct', azimuth: 0, beat: 'any', posture: 'standing',
+    eyes: { right: [790, 83], left: [830, 78] }, feet: [812, 882], use: 'direct', azimuth: 0, beat: 'any', posture: 'standing',
     note: 'Sol: the Stranger on his feet, full length, facing the lens, overcoat buttoned: rising out of his seat in 5 (C7) and walking up the aisle in 6 (C1). Pupils marked by hand (a 40 px eye span: placement is good to a few percent).',
   },
   {
     id: 'william-leaving', who: 'william', image: 'a-william-leaving.webp', width: 1672, height: 941,
-    eyes: { right: [881, 100], left: [903, 99] }, use: 'direct', azimuth: 65, beat: 'any', posture: 'standing',
+    eyes: { right: [881, 100], left: [903, 99] }, feet: [770, 882], use: 'direct', azimuth: 65, beat: 'any', posture: 'standing',
     note: 'Sol: William standing to leave, walking to frame right, his bag on his shoulder, the book put away: for 22 (C8) and behind in 23. Three-quarter, so the far eye is half behind the nose and its mark an estimate; the eye span is only 22 px, and the scale with it.',
   },
   {
