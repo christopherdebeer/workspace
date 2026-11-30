@@ -95,3 +95,43 @@ anchor (nose to ear about 10 cm, face to shoulder blades about 25 cm) is the bet
    seats in the wides.
 
 The method is in `devtools/relief/` (align, calibrate, views).
+
+## 2b. Relief cards in the scene (six depth maps, 2026-11-30)
+
+Depth maps for six of the requested frames, at the cards' own pixel sizes, so they map one-to-one:
+- William reading (`a-william-direct`, which also stands for "he heard");
+- the Stranger in C2 (`a-stranger-c2`);
+- William in the glass, reading and turned;
+- the brush and "Good evening", whole frames from Astra.
+
+This time each relief was placed in the scene itself, not re-rendered on its own:
+1. The card is put exactly where the player puts it.
+2. It's fitted to metres against the rig figure under it.
+3. It's re-projected into a moved camera.
+4. It's depth-tested against the real set rendered from that camera and laid over it.
+
+![The two-shot, "Good evening" and the brush, as reliefs in the scene: the player now, then the same camera, 15 cm right, a 30 cm dolly in, a 10° orbit](dialogue/research-relief-scene.jpg)
+
+- **The two-shot works.** Both cards as reliefs, the Stranger fitted to 1.5 cm and William to 6.7 cm (his book and
+  knees reach beyond the rig's figure), hold under every move: 15 cm sideways, a 30 cm dolly in, a 10° orbit.
+  The real set sits behind them, the seats hide what they should, and what the cards never saw is carriage, not
+  holes. This is the case to build: cards registered to the rig.
+- **The brush works,** once the men are cut out by the frame's own depth (nearer than the set there, by the fitted
+  scale) rather than the rig's mask. Astra placed them a little differently from the blockout figures, so the
+  rig's mask chopped them.
+- **"Good evening" fails, usefully.** In Astra's frame William is taller and nearer the lens than the blocking puts
+  him. Fitted against the rig he lands at the wrong depth: the luggage rack cuts his head, and his coat breaks
+  apart as the camera moves. A generated frame that departs from the blocking can't be re-projected until one of
+  the two moves: re-block to the frame (move the rig's William to where Astra drew him), or generate tighter to the
+  plates. Its line lift against the plate was 0.33, the weakest of round 3, which agrees.
+
+**What this settles.**
+1. **Relief cards are worth building in the renderer.** Per-pixel depth from the card's map, fitted to the rig at
+   placement, drawn as a displaced grid with its own depth (occlusion against the seats for free), torn where the
+   depth jumps.
+2. **Depth should come with every card,** at the card's pixel size, as greyscale with near as light and no colour
+   ramp.
+3. **Whole generated frames need their own segmentation,** and a check of their figures against the rig before
+   they're used in depth.
+
+The method is `devtools/relief/scene.py`.
