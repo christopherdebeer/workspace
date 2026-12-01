@@ -869,3 +869,53 @@ rotations, the landmarker run on each render, and the residuals reported in four
 
 Section 7's conclusion holds: no new identity views yet; experiment A next. The 478-point mesh is a scaffold, with the
 relief refining it, and its refinement rests on photographs, not on the landmarker's depth.
+
+### 7c. Experiment A: William's canonical head
+
+Astra's direction: a complete, anatomically plausible head volume with the face fitted onto it, not a displaced
+photograph; the relief only as filtered local detail; the hair as its own shell; unobserved surfaces shown as such,
+never stretched texture; clay, wireframe, photographic and confidence passes; head and camera independent. Built
+(`devtools/actor/head.py` → `static/dialogue/actor/william/head.bin`, 26k vertices, 38k triangles; drawn by
+`gl.ts` `drawActor`; the lab view `?actor=lab`; sweeps `devtools/actor/evaluate.mjs`; numbers `measure.py`).
+
+**The head**, in its own frame (origin between the pupils, +x his left, +y up, +z out of his face, metres), built from
+the landmarks. The card's camera is recorded as an observation of it (19° above, 2° to the side: he reads with his
+head bowed), never used to place it.
+- **Cranium:** an ellipsoid sized by his face. Breadth 15.8 cm from the temples, length 19.5 cm back from the brow,
+  from 11.5 cm above the eyes to just under the chin (11.7 cm below them). The jaw narrows toward the chin, and the
+  back comes forward to the neck under the occiput.
+- **Face:** the landmarker's surface (its prior a plausible human face; nose 2.3 cm proud of the brow, temples 7.7 cm
+  behind), its facets eased. The cranium is first pulled to meet the face's outline, then the face feathered into it,
+  so it sits on the head rather than being stuck on.
+- **Relief:** only what survives: the card's depth less the mesh's own, its slow part removed, then a 6 mm average,
+  at most ±2 mm, on the face's skin where the card saw squarely. At this mesh's 5 mm spacing anything finer was the
+  monocular depth's noise.
+- **Hair:** a shell over the cranium above the hairline, 1.4 cm at the crown, nothing at its edges.
+- **Ears and neck:** flattened ellipsoids seated on the surface at the tragus; the neck a tilted cylinder rising
+  inside the volume.
+- **What the card saw** (`conf`): facing its camera, not hidden from it (depth-tested in its view), inside its cutout.
+  21% of the vertices; everything else draws clay.
+
+![Clay through a full turn and from behind; photographic; the confidence pass (green seen, magenta unobserved) and the wireframe; the independence test (the camera 30° about the neck against the head turned −30° on it); from below](dialogue/research-actor-head.jpg)
+
+**Against Astra's acceptance criteria:**
+
+| Criterion | Result |
+|---|---|
+| A complete, anatomically plausible head volume | Yes: cranium, face, jaw, neck, ears, hair shell. The ears are placeholders; the clay jawline is ragged where the face's outline meets the jaw |
+| Plausible clay through ±60° | Yes, from behind and below too. The face's clay reads as a face, a little lumpy |
+| Independent head and camera rotation | Yes. The camera orbiting the neck's pivot by +30° against the head turned −30° on it: silhouettes overlap 0.999, pixels differ by 3.3 grey levels (the lighting on the clay, which is the world's) |
+| No significant regression at the reference view | Small. Through the card's own camera the landmarks agree with the card to 0.14 cm (outline 0.66: the clay temples) and the fine structure correlates 0.52, against 0.59 for an in-place edit of the card itself. The flat relief card is still exact there, as it's the card |
+| Stable landmarks during camera movement | Better than the relief. The landmarker on the head's own renders at ±20° and ±40°: 0.18–0.23 and 0.29–0.37 cm structural, against 0.24 and 0.52 on the relief renders of 7b |
+| Explicitly marked unobserved surfaces | Yes: the confidence pass, the wireframe's colours, and `u` tints them in the photographic pass |
+| Hair and facial skin separate | Yes, a shell. Only its front is textured: the card never saw the back |
+| No dependence on the current camera for placement | Yes: `headModel` takes the actor's state only (where his eyes are, how his head is turned) |
+
+**What the photographic pass shows:** convincing to about ±30°. Beyond that the far side goes to clay rather than
+stretching, and his own side of the face still reads as William at 60°. As Astra said, the gaps now say which
+pictures are needed: the side of the head and the ear from about 60–90°, and the back of the hair. Those are what
+to commission over this head's own plates, when a take needs them.
+
+**Not yet:** the head isn't in the film. It stands alone in the lab view, with no eyes of its own, and the face
+controls haven't moved onto it. Next, per the plan: separate eyes and world-space gaze, the controls carried onto the
+canonical face, then the fourth take in shot 8 with no new pictures.

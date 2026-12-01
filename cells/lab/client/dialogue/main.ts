@@ -18,6 +18,7 @@ import { Voice } from './voice';
 import { STILLS } from './stills';
 import { TAKES, takeAt, trackAt, type Take } from './takes';
 import { faceAt, setHasTake } from './face';
+import { loadActor, headModel, type ActorMesh } from './actor';
 import { applyScreening, SCREENING_KEYS } from './screening';
 import { cutFor, cutB, cutC, pathAt, clipTime, clipX, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
@@ -914,7 +915,60 @@ function bindObservations(cam: { eye: V3; target: V3 } | null) {
   if (ids !== boundIds) { boundIds = ids; if (pass === 'sources') legend(); }
 }
 
+/**
+ * `?actor=lab`: the canonical actor alone (actor.ts), for experiment A. The head at 1.3 m up; a camera on a sphere
+ * round it (drag to orbit, wheel or pinch to come closer), the head's own turn and nod set apart from the camera's
+ * (arrow keys), and the passes: photographic (1), clay (2), confidence (3), wireframe (4); u flags the unobserved in
+ * the photographic pass. `window.__actor` sets it all, for the sweeps (devtools/actor/evaluate.mjs).
+ */
+const ACTOR_LAB = q.get('actor') === 'lab';
+const lab = { camYaw: Number(q.get('cy') ?? 0), camPitch: Number(q.get('cp') ?? 0), dist: Number(q.get('cd') ?? 0.9), mm: Number(q.get('mm') ?? 50), headYaw: 0, headPitch: 0, aboutNeck: false, mode: Number(q.get('apass') ?? 0), flag: q.get('flag') === '1' ? 1 : 0, ready: false, ref: false };
+let actorMesh: ActorMesh | null = null;
+if (ACTOR_LAB) {
+  document.body.classList.add('actorlab');
+  loadActor(document.documentElement.dataset.assets ?? '', 'william').then((m) => {
+    actorMesh = m; if (!m) return;
+    R.addActor('william', m);
+    const im = new Image(); im.onload = () => { R.addCard('actor-william', im); lab.ready = true; draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + m.meta.identity;
+  });
+  (window as any).__actor = { set: (o: Partial<typeof lab>) => { Object.assign(lab, o); draw(); }, get: () => ({ ...lab, meta: actorMesh?.meta }), ready: () => lab.ready };
+  addEventListener('keydown', (e) => {
+    if (e.key >= '1' && e.key <= '4') lab.mode = Number(e.key) - 1;
+    else if (e.key === 'ArrowLeft') lab.headYaw -= 0.087; else if (e.key === 'ArrowRight') lab.headYaw += 0.087;
+    else if (e.key === 'ArrowUp') lab.headPitch -= 0.087; else if (e.key === 'ArrowDown') lab.headPitch += 0.087;
+    else if (e.key === 'u') lab.flag = 1 - lab.flag; else if (e.key === 'r') lab.ref = !lab.ref;
+    else return;
+    draw();
+  });
+  let drag: { x: number; y: number } | null = null;
+  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => { if (!drag) return; lab.camYaw -= (e.clientX - drag.x) * 0.4; lab.camPitch = clamp(lab.camPitch + (e.clientY - drag.y) * 0.3, -80, 80); drag = { x: e.clientX, y: e.clientY }; draw(); });
+  canvas.addEventListener('pointerup', () => { drag = null; });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); lab.dist = clamp(lab.dist * Math.exp(e.deltaY * 0.001), 0.3, 4); draw(); }, { passive: false });
+}
+function drawActorLab() {
+  const Wc = canvas.width, Hc = canvas.height;
+  R.frame({ x: 0, y: 0, w: Wc, h: Hc }, [0.16, 0.16, 0.17]);
+  if (!lab.ready || !actorMesh) return;
+  const at: V3 = [0, 1.3, 0];
+  // (the camera on its sphere round the eyes; `ref`: the identity card's own camera, its view in head space)
+  let eye: V3;
+  if (lab.ref) { const v = actorMesh.meta.camera.view; eye = [at[0] + v[0] * lab.dist, at[1] + v[1] * lab.dist, at[2] + v[2] * lab.dist]; }
+  else { const y = (lab.camYaw * Math.PI) / 180, p = (lab.camPitch * Math.PI) / 180; eye = [at[0] + Math.sin(y) * Math.cos(p) * lab.dist, at[1] + Math.sin(p) * lab.dist, at[2] + Math.cos(y) * Math.cos(p) * lab.dist]; }
+  let target: V3 = [at[0], at[1] - 0.02, at[2]];
+  // (`aboutNeck`: the camera orbits the head's own pivot on the neck instead of the eyes, so a camera turned +θ and a
+  // head turned −θ should give the same picture: the independence test)
+  if (lab.aboutNeck && !lab.ref) {
+    const c: V3 = [at[0], at[1] - 0.12, at[2] - 0.07], y = (lab.camYaw * Math.PI) / 180;
+    const rot = (v: V3): V3 => { const d = sub(v, c); return [c[0] + d[0] * Math.cos(y) + d[2] * Math.sin(y), v[1], c[2] - d[0] * Math.sin(y) + d[2] * Math.cos(y)]; };
+    eye = rot([at[0], at[1], at[2] + lab.dist]); target = rot(target);
+  }
+  const vp = mul(perspective(vfovAt(lab.mm, Wc / Hc), Wc / Hc, 0.05, 20), lookAt(eye, target, [0, 1, 0]));
+  R.drawActor('william', 'actor-william', headModel(at, lab.headYaw, lab.headPitch), vp, eye, lab.mode, lab.flag);
+}
+
 function draw() {
+  if (ACTOR_LAB) { drawActorLab(); return; }
   const L = layout();
   const at = src(t), ts = at.ts, clip = CUT && at.k >= 0 ? CUT.clips[at.k] : null;
   forcedCards = clip?.cards && at.u >= (clip.cards.from ?? 0) ? clip.cards : {};
