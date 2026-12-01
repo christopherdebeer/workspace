@@ -16,7 +16,7 @@ await withWood(async (lab) => {
   const page = await lab.open('actor=lab', { width: 900, height: 900 });
   for (let i = 0; i < 60 && !(await page.evaluate(() => window.__actor?.ready())); i++) await page.waitForTimeout(250);
   const shot = async (name, o) => {
-    await page.evaluate((o) => window.__actor.set(o), { camYaw: 0, camPitch: 0, headYaw: 0, headPitch: 0, ref: false, flag: 0, dist: 0.9, aboutNeck: false, ...o });
+    await page.evaluate((o) => window.__actor.set(o), { camYaw: 0, camPitch: 0, headYaw: 0, headPitch: 0, ref: false, flag: 0, dist: 0.9, aboutNeck: false, obs: true, ...o });
     await page.waitForTimeout(80); await page.screenshot({ path: join(out, `${name}.png`) }); shots.push({ name, ...o });
   };
   for (const mode of [0, 1, 2]) for (const y of [-60, -45, -30, -15, 0, 15, 30, 45, 60]) await shot(`cam-${['photo', 'clay', 'conf'][mode]}-${y}`, { mode, camYaw: y });
@@ -29,6 +29,10 @@ await withWood(async (lab) => {
   for (const y of [-30, 30]) await shot(`close-head-${y}`, { mode: 0, headYaw: (y * Math.PI) / 180, dist: 0.42 });
   for (const y of [-30, 30]) await shot(`close-neck-${y}`, { mode: 0, camYaw: y, dist: 0.42, aboutNeck: true }); await shot('ref-flag', { mode: 0, ref: true, dist: 1.3, flag: 1 });
   for (const y of [90, 135, 180]) await shot(`cam-clay-${y}`, { mode: 1, camYaw: y });
+  // (with and without round 7's observations, the card alone)
+  for (const y of [-90, -60, -30, 0, 30, 60, 90, 135, 180]) { await shot(`obs-on-${y}`, { mode: 0, camYaw: y }); await shot(`obs-off-${y}`, { mode: 0, camYaw: y, obs: false }); }
+  for (const p of [-35, 35]) await shot(`obs-on-p${p}`, { mode: 0, camPitch: p });
+  for (const y of [-60, 0, 60, 180]) await shot(`obs-conf-${y}`, { mode: 2, camYaw: y });
   if (page.errors.length) console.log(page.errors.slice(0, 3));
   console.log('meta', JSON.stringify((await page.evaluate(() => window.__actor.get())).meta.measures));
 });

@@ -164,21 +164,30 @@ void main(){
 // it didn't; passes: photographic, clay, confidence (green: seen, magenta: unobserved), and the wireframe over clay)
 const ACTOR_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; layout(location=3) in float conf; layout(location=4) in float reg;
-uniform mat4 vp, model; out vec3 vN, vW; out vec2 vUv; out float vC, vR;
-void main(){ vec4 w=model*vec4(p,1.); vW=w.xyz; vN=mat3(model)*n; vUv=uv; vC=conf; vR=reg; gl_Position=vp*w; }`;
+layout(location=5) in vec2 uv1; layout(location=6) in vec2 uv2; layout(location=7) in vec2 uv3; layout(location=8) in vec2 uv4; layout(location=9) in vec4 ow;
+uniform mat4 vp, model; out vec3 vN, vW; out vec2 vUv, vUv1, vUv2, vUv3, vUv4; out float vC, vR; out vec4 vOw;
+void main(){ vec4 w=model*vec4(p,1.); vW=w.xyz; vN=mat3(model)*n; vUv=uv; vUv1=uv1; vUv2=uv2; vUv3=uv3; vUv4=uv4; vOw=ow; vC=conf; vR=reg; gl_Position=vp*w; }`;
 const ACTOR_FS = `#version 300 es
-precision highp float; in vec3 vN, vW; in vec2 vUv; in float vC, vR; uniform sampler2D tex; uniform int mode; uniform vec3 eye; uniform float flag; out vec4 o;
+precision highp float; in vec3 vN, vW; in vec2 vUv, vUv1, vUv2, vUv3, vUv4; in float vC, vR; in vec4 vOw; uniform sampler2D tex, ot1, ot2, ot3, ot4; uniform int mode, nobs; uniform vec3 eye; uniform float flag; out vec4 o;
 void main(){
   vec3 N=normalize(vN), V=normalize(eye-vW); if(dot(N,V)<0.) N=-N;
   vec3 L=normalize(vec3(.35,.8,.45)); float sh=.32+.55*max(dot(N,L),0.)+.13*max(dot(N,V),0.);
   vec3 clay=(vR>2.5?vec3(.62,.58,.54):vR>1.5?vec3(.74,.70,.67):vec3(.72,.70,.68))*sh;
   if(mode==1||mode==3){ o=vec4(mode==3?clay*.9:clay,1.); return; }
-  if(mode==2){ o=vec4(vC>.05?mix(vec3(.15,.35,.15),vec3(.3,.95,.35),vC)*sh:vec3(.85,.25,.8)*sh,1.); return; }
+  float wo=nobs>0?dot(vOw,vec4(1.)):0.;
+  if(mode==2){ o=vec4(vC>.05?mix(vec3(.15,.35,.15),vec3(.3,.95,.35),vC)*sh:wo>.05?mix(vec3(.15,.2,.4),vec3(.3,.5,1.),clamp(wo,0.,1.))*sh:vec3(.85,.25,.8)*sh,1.); return; }   // (green the card, blue the observations, magenta neither)
   if(mode==4){ float d=length(eye-vW); float g=(1./d-1./1.6)/(1./.3-1./1.6); o=vec4(vec3(clamp(g,0.,1.)),1.); return; }   // (depth: light near, the plates' encoding, 0.3–1.6 m)
   if(mode==5){ o=vec4(N*.5+.5,1.); return; }                                                                            // (normals, world space)
-  vec4 tc=texture(tex,vUv); vec3 c=tc.rgb; float k=smoothstep(.05,.45,vC)*smoothstep(.4,.8,tc.a);   // (the card's cutout edge is unseen too)
+  vec4 tc=texture(tex,vUv); float k=smoothstep(.05,.45,vC)*smoothstep(.4,.8,tc.a);   // (the card's cutout edge is unseen too)
+  // (the observations where the card's confidence fails, each by its weight and its own cutout)
+  vec3 acc=tc.rgb*k; float wsum=k;
+  if(nobs>0){
+    vec4 a1=texture(ot1,vUv1), a2=texture(ot2,vUv2), a3=texture(ot3,vUv3), a4=texture(ot4,vUv4);
+    vec4 w=vOw*vec4(a1.a,a2.a,a3.a,a4.a);
+    acc+=a1.rgb*w.x+a2.rgb*w.y+a3.rgb*w.z+a4.rgb*w.w; wsum+=dot(w,vec4(1.));
+  }
   vec3 un=mix(clay, clay*vec3(1.,.55,1.), flag);
-  o=vec4(mix(un,c,k),1.);
+  o=vec4(wsum>1e-3?mix(un,acc/wsum,clamp(wsum,0.,1.)):un,1.);
 }`;
 const LINE_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 c; uniform mat4 vp; out vec3 vc;
@@ -274,7 +283,7 @@ export class Renderer {
   private cardTex = new Map<string, WebGLTexture>();
   private relief: WebGLProgram; private ru: Record<string, WebGLUniformLocation | null>;
   private actor: WebGLProgram; private au: Record<string, WebGLUniformLocation | null>;
-  private actors = new Map<string, { vao: WebGLVertexArrayObject; parts: { buf: WebGLBuffer; count: number }[]; lines: { buf: WebGLBuffer; count: number } }>();
+  private actors = new Map<string, { vao: WebGLVertexArrayObject; parts: { buf: WebGLBuffer; count: number }[]; lines: { buf: WebGLBuffer; count: number }; nobs: number }>();
   private reliefMesh = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   private pu: Record<string, WebGLUniformLocation | null>;
   private meshVao = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
@@ -293,7 +302,7 @@ export class Renderer {
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
     this.actor = compile(gl, ACTOR_VS, ACTOR_FS);
-    this.au = Object.fromEntries(['vp', 'model', 'tex', 'mode', 'eye', 'flag'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
+    this.au = Object.fromEntries(['vp', 'model', 'tex', 'mode', 'eye', 'flag', 'ot1', 'ot2', 'ot3', 'ot4', 'nobs'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
     this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'tpiv', 'tyr', 'tyaw', 'add', 'gain', 'ci0', 'ci1', 'ci2', 'cm0', 'cm1', 'cm2', 'cw0', 'cw1', 'cw2', 'csz'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
@@ -539,10 +548,14 @@ export class Renderer {
   hasRelief(id: string) { return this.reliefMesh.has(id); }
 
   /** a canonical actor's mesh (actor.ts): its vertex streams and its parts' indices, and every edge once for the wireframe */
-  addActor(id: string, m: { position: Float32Array; normal: Float32Array; uv: Float32Array; conf: Float32Array; region: Uint8Array; index: Record<string, Uint32Array> }) {
+  addActor(id: string, m: { position: Float32Array; normal: Float32Array; uv: Float32Array; conf: Float32Array; region: Uint8Array; index: Record<string, Uint32Array>; obsUv?: Float32Array[]; weights?: Float32Array }) {
     const gl = this.gl, vao = gl.createVertexArray()!; gl.bindVertexArray(vao);
     const attr = (loc: number, data: Float32Array, size: number) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
     attr(0, m.position, 3); attr(1, m.normal, 3); attr(2, m.uv, 2); attr(3, m.conf, 1); attr(4, Float32Array.from(m.region), 1);
+    // (the round's observations: their uvs and weights, where the actor has them)
+    const nobs = Math.min(4, m.obsUv?.length ?? 0);
+    for (let k = 0; k < 4; k++) if (k < nobs) attr(5 + k, m.obsUv![k], 2); else { gl.disableVertexAttribArray(5 + k); gl.vertexAttrib2f(5 + k, 0, 0); }
+    if (nobs && m.weights) attr(9, m.weights, 4); else { gl.disableVertexAttribArray(9); gl.vertexAttrib4f(9, 0, 0, 0, 0); }
     const parts = Object.values(m.index).map((ix) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); return { buf: b, count: ix.length }; });
     const seen = new Set<number>(), edges: number[] = [];
     for (const ix of Object.values(m.index)) for (let t = 0; t < ix.length; t += 3) for (let k = 0; k < 3; k++) {
@@ -551,17 +564,21 @@ export class Renderer {
     }
     const lb = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(edges), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    this.actors.set(id, { vao, parts, lines: { buf: lb, count: edges.length } });
+    this.actors.set(id, { vao, parts, lines: { buf: lb, count: edges.length }, nobs });
   }
   hasActor(id: string) { return this.actors.has(id); }
   /** draw a canonical actor: `model` head space to world; `tex` its identity card; mode 0 photographic, 1 clay, 2
    * confidence, 3 wireframe (clay, its edges over it); `flag` tints the unobserved in the photographic pass */
-  drawActor(id: string, tex: string, model: M4, vp: M4, eye: V3, mode: number, flag = 0) {
+  drawActor(id: string, tex: string, model: M4, vp: M4, eye: V3, mode: number, flag = 0, obsTex: string[] = []) {
     const gl = this.gl, a = this.actors.get(id), t = this.cardTex.get(tex); if (!a) return;
+    const ot = obsTex.map((x) => this.cardTex.get(x)); const nobs = ot.every(Boolean) ? Math.min(a.nobs, ot.length) : 0;
     gl.useProgram(this.actor); gl.bindVertexArray(a.vao);
     gl.uniformMatrix4fv(this.au.vp, false, vp); gl.uniformMatrix4fv(this.au.model, false, model); gl.uniform3fv(this.au.eye, eye);
     gl.uniform1i(this.au.mode, mode); gl.uniform1f(this.au.flag, flag);
     if (t) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.au.tex, 0); }
+    gl.uniform1i(this.au.nobs, nobs);
+    for (let k = 0; k < 4; k++) { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D, (k < nobs ? ot[k] : t) ?? null); gl.uniform1i(this.au[`ot${k + 1}`], 1 + k); }
+    gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
     if (mode === 3) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); }
     for (const p of a.parts) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.buf); gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, 0); }

@@ -13,6 +13,8 @@ export interface ActorMesh {
   meta: { identity: string; parts: string[]; camera: { view: V3; yawDeg: number; pitchDeg: number; pixelsPerMetre: number }; landmarks: Record<string, V3>; measures: Record<string, unknown> };
   position: Float32Array; normal: Float32Array; uv: Float32Array; conf: Float32Array; region: Uint8Array;
   index: Record<string, Uint32Array>;
+  /** the round's observations (register.py): each one's uvs, their weights (where the card's confidence fails) */
+  obsUv?: Float32Array[]; weights?: Float32Array; observations?: string[];
 }
 
 export async function loadActor(base: string, id: string): Promise<ActorMesh | null> {
@@ -30,7 +32,9 @@ export async function loadActor(base: string, id: string): Promise<ActorMesh | n
     };
     const index: Record<string, Uint32Array> = {};
     for (const p of meta.parts) index[p] = view(`index.${p}`) as Uint32Array;
-    return { meta, position: view('position') as Float32Array, normal: view('normal') as Float32Array, uv: view('uv') as Float32Array, conf: view('conf') as Float32Array, region: view('region') as Uint8Array, index };
+    const obsUv = (meta.observations ?? []).map((_: string, k: number) => view(`uv${k + 1}`) as Float32Array);
+    return { meta, position: view('position') as Float32Array, normal: view('normal') as Float32Array, uv: view('uv') as Float32Array, conf: view('conf') as Float32Array, region: view('region') as Uint8Array, index,
+      obsUv, weights: meta.layout.weights ? (view('weights') as Float32Array) : undefined, observations: meta.observations };
   } catch { return null; }
 }
 

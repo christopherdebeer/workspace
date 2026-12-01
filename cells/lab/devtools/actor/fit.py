@@ -250,6 +250,7 @@ meta = {
   'actor': 'william', 'identity': CARD, 'prior': 'MakeHuman hm08 base mesh (CC0), fitted', 'frame': 'origin between the pupils; +x his left, +y up, +z out of his face; metres',
   'layout': layout, 'parts': list(parts), 'regions': ['skin', 'neck', 'ear', 'hair', 'eye', 'mouth'],
   'camera': {'card': CARD, 'view': view.tolist(), 'yawDeg': round(yaw, 1), 'pitchDeg': round(pitch, 1), 'pixelsPerMetre': float(ppx)},
+  'landmarks478': np.round(Vf[lmv], 5).tolist(),
   'landmarks': {'eyeR': F[468].tolist(), 'eyeL': F[473].tolist(), 'nose': F[1].tolist(), 'chin': F[152].tolist(), 'forehead': F[10].tolist()},
   'eyes': {side: {'centre': Vf[np.unique(g)].mean(0).tolist(), 'radius': float(np.linalg.norm(Vf[np.unique(g)] - Vf[np.unique(g)].mean(0), axis=1).max())} for side, g in (('left', eyesL), ('right', eyesR))},
   'measures': {'scale': round(float(s), 3), 'fitResidualMm (2D, in the card)': [round(float(np.percentile(res, q)) * 1000, 1) for q in (50, 95)],

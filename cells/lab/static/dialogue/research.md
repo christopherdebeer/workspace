@@ -1000,3 +1000,49 @@ below (the jaw and throat), his left at 60°, and behind, in that order.
 
 **Next:** the round 7 pictures registered back onto this head; then the eyes, a globe-and-lid mechanism on the
 template's own eyeballs and lids, first raising his gaze from the book without moving his head.
+
+### 7e. Round 7 in: William completed
+
+Astra's four observations, made over the fitted head's plates: his right side at 60°, below, his left side at 60°,
+and behind. All the same man in the same moment: the head bowed, the lids lowered, the same hair, stubble and collar.
+Registered onto the head and blended in where the card never saw (`devtools/actor/register.py`, `register.json`).
+
+**Registration:**
+- **Cameras:** each view starts from its plate's camera. Where the face landmarker finds his face, a perspective pose
+  is solved from its 2D landmarks against the head's own; then a small 2D similarity on the outline.
+- **The outlines held:** after a nudge of 5–13 mm and up to 8% in scale, each view overlaps the head's projected
+  outline at 0.82–0.89. Before it, 0.73–0.86. The residual is mostly the hair, which stands off differently from the
+  shell. Below (12.8 mm) and his left side (12.1 mm, 8%) drifted most.
+- **A finding:** at 60° and from below, the face landmarks are useless for placing the head. The poses they gave
+  pulled 34–47° from the plate with 16–18 px of error: the landmarker extrapolating the far side of a face it sees
+  obliquely. Those poses were rejected (more than 15° or 10 cm off), so every view rests on its plate and its outline.
+  The plates did their job: the pictures were made to them.
+
+**Colour:** each view matched to the card where both saw, per channel, gain and offset; the view from behind matched
+to the matched sides where they overlap.
+
+**Blend,** Astra's rule: the card is the identity texture. A view contributes only where the card's confidence fails,
+weighted by its own confidence (squared, so the most squarely seen view leads). The rest stays clay. The shader
+blends the card and four views by those weights (`gl.ts`, `drawActor`; `o` toggles the views in the lab).
+
+![The card alone, then with round 7, through a full turn; the sources (green the card, blue round 7, magenta neither); from below and above; close at ±60°, 135° and −120°](dialogue/research-actor-round7.jpg)
+
+**Coverage** (`coverage.py`), with the four views in:
+
+| Measure | The card alone | With round 7 |
+|---|---|---|
+| Total surface | 32% | **72%** |
+| Film-weighted | 78% | **99%** |
+| A take's range before the two-shot (head ±30°, nod ±20°) | 67–91% | **98% at worst** |
+| C3 single turned / glass / leaving | 62% / 65–71% / 57% | **97% / 99% / 98%** |
+| His right / left side at 60°, below, behind | 57 / 59 / 75 / 11% | **97 / 97 / 99 / 93%** |
+
+**What's left:**
+- **The hollow behind each ear:** no view saw it. The 60° views see it edge-on, and from behind the ear hides it.
+  A view at about 130° each side would close it, if a shot ever shows it.
+- **The ears smear:** the template's ear isn't his shape or quite his place, so the views paint skin and hair stripes
+  onto it. The face landmarks don't reach the ears, so fitting them means fitting their outlines in the side views.
+  That's the next anatomical step.
+- **The hair** is still a shell with his texture on it: right from a distance, flat close up at the silhouette.
+- **Skin detail differs between generations,** as experiment 0 measured. Where the card hands over to a view (the
+  temples, the jaw's sides) the complexion changes. The blend is soft, but it shows at a close-up's resolution.

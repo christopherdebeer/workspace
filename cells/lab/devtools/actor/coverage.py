@@ -20,7 +20,10 @@ I = np.concatenate([g(f'index.{p}') for p in m['parts'] if p != 'eyes']).astype(
 chin_y = m['landmarks']['chin'][1]
 I = I[~((R[I] == 1).any(1) & (P[I][:, :, 1].mean(1) < chin_y - 0.06))]
 tri = P[I]; area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) / 2
-tconf = (C[I].mean(1) > 0.05).astype(float)
+# (what's seen: the card's confidence, or, with round 7, the observations' weights too)
+Wsum = g('weights').sum(1) if 'weights' in m['layout'] else np.zeros(len(P))
+seenv = np.maximum(C, Wsum)
+tconf = (seenv[I].mean(1) > 0.05).astype(float)
 nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
 cen_all = P[np.unique(I)].mean(0); out_ = ((tri.mean(1) - cen_all) * nrm).sum(1) < 0; nrm[out_] *= -1
 ref_pitch = m['camera']['pitchDeg']

@@ -922,21 +922,24 @@ function bindObservations(cam: { eye: V3; target: V3 } | null) {
  * the photographic pass. `window.__actor` sets it all, for the sweeps (devtools/actor/evaluate.mjs).
  */
 const ACTOR_LAB = q.get('actor') === 'lab';
-const lab = { camYaw: Number(q.get('cy') ?? 0), camPitch: Number(q.get('cp') ?? 0), dist: Number(q.get('cd') ?? 0.9), mm: Number(q.get('mm') ?? 50), headYaw: 0, headPitch: 0, aboutNeck: false, mode: Number(q.get('apass') ?? 0), flag: q.get('flag') === '1' ? 1 : 0, ready: false, ref: false };
+const lab = { camYaw: Number(q.get('cy') ?? 0), camPitch: Number(q.get('cp') ?? 0), dist: Number(q.get('cd') ?? 0.9), mm: Number(q.get('mm') ?? 50), headYaw: 0, headPitch: 0, aboutNeck: false, obs: q.get('views') !== '0', mode: Number(q.get('apass') ?? 0), flag: q.get('flag') === '1' ? 1 : 0, ready: false, ref: false };
 let actorMesh: ActorMesh | null = null;
 if (ACTOR_LAB) {
   document.body.classList.add('actorlab');
   loadActor(document.documentElement.dataset.assets ?? '', 'william').then((m) => {
     actorMesh = m; if (!m) return;
     R.addActor('william', m);
-    const im = new Image(); im.onload = () => { R.addCard('actor-william', im); lab.ready = true; draw(); }; im.src = (document.documentElement.dataset.assets ?? '') + m.meta.identity;
+    // (the identity card, then the round's observations, all before the head is shown)
+    const base = document.documentElement.dataset.assets ?? '', files = [m.meta.identity, ...(m.observations ?? [])];
+    let left = files.length;
+    files.forEach((f, k) => { const im = new Image(); im.onload = () => { R.addCard(k ? `actor-william-${k}` : 'actor-william', im); if (--left === 0) { lab.ready = true; draw(); } }; im.onerror = () => { if (--left === 0) { lab.ready = true; draw(); } }; im.src = base + f; });
   });
   (window as any).__actor = { set: (o: Partial<typeof lab>) => { Object.assign(lab, o); draw(); }, get: () => ({ ...lab, meta: actorMesh?.meta }), ready: () => lab.ready };
   addEventListener('keydown', (e) => {
     if (e.key >= '1' && e.key <= '4') lab.mode = Number(e.key) - 1;
     else if (e.key === 'ArrowLeft') lab.headYaw -= 0.087; else if (e.key === 'ArrowRight') lab.headYaw += 0.087;
     else if (e.key === 'ArrowUp') lab.headPitch -= 0.087; else if (e.key === 'ArrowDown') lab.headPitch += 0.087;
-    else if (e.key === 'u') lab.flag = 1 - lab.flag; else if (e.key === 'r') lab.ref = !lab.ref;
+    else if (e.key === 'u') lab.flag = 1 - lab.flag; else if (e.key === 'o') lab.obs = !lab.obs; else if (e.key === 'r') lab.ref = !lab.ref;
     else return;
     draw();
   });
@@ -964,7 +967,7 @@ function drawActorLab() {
     eye = rot([at[0], at[1], at[2] + lab.dist]); target = rot(target);
   }
   const vp = mul(perspective(vfovAt(lab.mm, Wc / Hc), Wc / Hc, 0.05, 20), lookAt(eye, target, [0, 1, 0]));
-  R.drawActor('william', 'actor-william', headModel(at, lab.headYaw, lab.headPitch), vp, eye, lab.mode, lab.flag);
+  R.drawActor('william', 'actor-william', headModel(at, lab.headYaw, lab.headPitch), vp, eye, lab.mode, lab.flag, lab.obs ? (actorMesh.observations ?? []).map((_, k) => `actor-william-${k + 1}`) : []);
 }
 
 function draw() {
