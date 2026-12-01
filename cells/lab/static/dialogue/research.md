@@ -728,3 +728,31 @@ reconstruction at the end.
 
 In 20, "More like an accountant" now has a closed mouth before the voice starts, opens on "More", closes between
 words, and opens wide on "-count-". Before, it opened and closed at a steady four times a second from the cue.
+
+### 6c. Picture, event and life: three clocks in the edit
+
+The edit had one mapping, cut time to source time, stretched to a clip's length. Holding a clip therefore slowed
+everything in it: the blocking, the blinks, the captions and the voices' cue times, while the recordings themselves
+played at full speed. Now (`clipTime` in cut.ts, `src` in main.ts) there are three clocks:
+- **The event:** what happens and what's heard (the lines, the captions, the voices, the blocking, the train's
+  progress). A held clip (`secs` longer than its span) **pauses** it at `hold`, a point of its span, by default the
+  end. The pause is moved off any spoken line it would fall in, so a voice is never left talking over a frozen
+  event. `stretch` keeps the old slow motion where it's wanted.
+- **The picture:** by default the event's own time, but a clip can take its picture from another moment
+  (`picture`, seconds off): a cutaway or a reaction stolen from elsewhere, while the sound stays on the event. The
+  lips then don't follow the voice, since that face isn't the one speaking at that moment. Because every camera
+  watches one continuous event, J- and L-cuts need nothing more: across a cut between cameras the sound simply carries
+  on.
+- **Life:** the cut's own clock. Blinks, the heads' drift, the ride's shake and the rail joints' clatter run on it, so
+  a held face still blinks and the carriage still rocks while nothing happens.
+
+Production's shot line says "held" or "cutaway" where either applies. Comparing cuts at the same moment, and jumping
+to a shot in a cut, map through the event clock.
+
+**In cut B:**
+- The holds (the glass 1, the watching wide 2, back to the page 14, the Stranger's face 25) were slow motion; they're
+  now pauses.
+- "More like an accountant" (20) is held a beat after the line, as Sol asked, to see it land on William.
+
+**Not yet:** an expression that develops during a hold (a smile that grows, a look that hardens) would need tracks
+on life's clock rather than the event's. The takes and tracks still pause with the event.

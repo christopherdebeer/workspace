@@ -64,12 +64,12 @@ export function speaking(who: string, t: number, cues: Cue[]) {
 /** a card's control weights at time t; `take` the take's channels if one directs it, `track` the shot's standing ones */
 /** the mouth from the recorded take sounding (voice.ts, `mouthAt`), where there is one */
 export type MouthSource = (who: string, t: number) => { open: number; shape: string; onset: number } | null;
-export function faceAt(card: ActorPlate, who: string, t: number, cues: Cue[], take: { eyes: number; brows: number; chest: number } | null, track: Weights, voiced?: MouthSource) {
+export function faceAt(card: ActorPlate, who: string, t: number, cues: Cue[], take: { eyes: number; brows: number; chest: number } | null, track: Weights, voiced?: MouthSource, life = t) {
   const ctl = card.controls; if (!ctl) return [];
   const w: Weights = {};
   // (eyes: the take's, else a blink)
   if (take && take.eyes > 0 && ctl.heard) w.heard = take.eyes;
-  else if (ctl.blink) w.blink = blinkAt(who, t);
+  else if (ctl.blink) w.blink = blinkAt(who, life);
   if (take && take.brows > 0 && ctl.heardbrows) w.heardbrows = take.brows;
   if (take && ctl.turned) w.turned = Math.min(1, Math.max(0, take.chest / 20));
   // (the mouth: his line, else the track's, else at rest)

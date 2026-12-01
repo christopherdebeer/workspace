@@ -12,18 +12,28 @@
  * - it stays in the two-shot through "I've been watching you" (8): William's eyes go first, his head after (9);
  * - his going back to the page (14) is held long enough to be rude;
  * - the ledger speech (18) plays over William's face, not on a push in to the Stranger;
- * - "More like an accountant" (20) stays on William, who likes the man despite himself;
+ * - "More like an accountant" (20) stays on William, who likes the man despite himself, held a beat after the line;
+ * - a held clip pauses the event (no line slows, nobody's blocking creeps) while life goes on: blinks, the heads'
+ *   drift, the ride, the train's sound (`hold`, clipTime);
  * - two endings (`&end=`): `stranger`, on the Stranger alone after his entry, the smile going, as the draft ends;
  *   `platform`, the train leaving William on the platform.
  * The performance frames are Sol's sheets (pf-*.webp): William, the Stranger and the two-shot, row by row.
  */
-import { SHOTS, STARTS } from './shots';
+import { CUES, SHOTS, STARTS } from './shots';
 
 export interface Frame { file: string; at: number; until?: number }
 /** a travelling camera's key: at source second t, where it is, what it looks at, its lens */
 export interface PathKey { t: number; eye: [number, number, number]; target: [number, number, number]; mm?: number }
 export interface Clip {
-  n: number; src: [number, number]; cam?: string; mm?: number; secs?: number; frames?: Frame[];
+  /**
+   * `src`, the span of the event it shows (source seconds: what happens and what's heard); `secs`, how long it's on
+   * screen. Longer than its span, it's held: the event pauses (no line is said, nobody's blocking moves) while life
+   * goes on (blinks, breath, the heads' drift, the ride, the train's sound), at `hold` (a point of its span, 0–1; by
+   * default its end), moved off any line it would fall in. `stretch` slows the event instead (slow motion).
+   * `picture`: the picture taken from another moment of the event, this many seconds off (a cutaway, a reaction
+   * stolen from elsewhere) while the sound stays on the event: what's heard never jumps.
+   */
+  n: number; src: [number, number]; cam?: string; mm?: number; secs?: number; frames?: Frame[]; hold?: number; stretch?: boolean; picture?: number;
   /** actor cards this clip uses in place of the choice by angle, from a point `from` of it (actors.ts, `forced` ones) */
   cards?: { william?: string; stranger?: string; from?: number };
   /** one continuous camera through the clip, in place of the shots' (cut C): keys in source seconds, eased between */
@@ -40,6 +50,36 @@ export function pathAt(path: PathKey[], t: number) {
   const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i)], k = b.t > a.t ? ease((t - a.t) / (b.t - a.t)) : 0;
   const L = (x: number[], y: number[]) => x.map((v, j) => v + (y[j] - v) * k) as [number, number, number];
   return { eye: L(a.eye, b.eye), target: L(a.target, b.target), mm: (a.mm ?? 35) + ((b.mm ?? 35) - (a.mm ?? 35)) * k };
+}
+
+/** where a held clip's pause falls (source seconds), off any spoken line */
+export function pauseAt(c: Clip): number {
+  const [a, b] = c.src;
+  let p = a + (c.hold ?? 1) * (b - a);
+  for (let i = 0; i < 4; i++) {
+    const cue = CUES.find((x) => !x.sound && x.text && p > x.from + 1e-3 && p < x.to - 1e-3);
+    if (!cue) break;
+    p = cue.to <= b ? cue.to : cue.from >= a ? cue.from : p;
+    if (p === cue.to || p === cue.from) continue;
+    break;
+  }
+  return Math.min(b, Math.max(a, p));
+}
+/** a clip at x seconds into it: the event's time (`ets`, sound and lines), the picture's (`pts`), and whether it's held */
+export function clipTime(c: Clip, x: number): { ets: number; pts: number; held: boolean } {
+  const [a, b] = c.src, L = b - a, dur = c.secs ?? L;
+  let ets: number, held = false;
+  if (c.stretch || dur < L) ets = a + (x / dur) * L;
+  else { const p = pauseAt(c) - a, E = dur - L; if (x < p) ets = a + x; else if (x < p + E) { ets = a + p; held = true; } else ets = a + x - E; }
+  ets = Math.min(b - 1e-4, Math.max(a, ets));
+  return { ets, pts: ets + (c.picture ?? 0), held };
+}
+/** the inverse: x seconds into the clip where the event is at `ets` (the pause's start, if it's held there) */
+export function clipX(c: Clip, ets: number): number {
+  const [a, b] = c.src, L = b - a, dur = c.secs ?? L, e = ets - a;
+  if (c.stretch || dur < L) return (e / L) * dur;
+  const p = pauseAt(c) - a;
+  return e <= p ? e : e + (dur - L);
 }
 
 /** a span of shot n, from u0 to u1 of it, in source seconds */
@@ -66,7 +106,7 @@ export function cutB(end: 'stranger' | 'platform' | 'exit'): Cut {
     { n: 17, src: S(17), note: '“I doubt it.”' },
     { n: 18, src: S(18), cam: 'C3', mm: 50, frames: [f('w', 1, 3, 0), f('w', 2, 1, 0.3), f('w', 2, 2, 0.55), f('w', 2, 3, 0.8)], note: 'the ledger speech over William’s face' },
     { n: 19, src: S(19), frames: [f('w', 3, 1, 0)], note: '“You some kind of philosopher?”' },
-    { n: 20, src: S(20), cam: 'C3', mm: 50, frames: [f('w', 3, 2, 0), f('w', 3, 3, 0.6)], note: '“More like an accountant”, on William: he likes him' },
+    { n: 20, src: S(20), secs: 6.5, cam: 'C3', mm: 50, frames: [f('w', 3, 2, 0), f('w', 3, 3, 0.6)], note: '“More like an accountant”, on William: he likes him; held a beat after the line (the event paused, life going on) to see it land' },
     { n: 21, src: S(21), note: 'the announcement' },
     { n: 22, src: S(22, 0, 0.7), frames: [{ file: 'r3-22-a.webp', at: 0.514, until: 0.943 }], note: '“Good evening”: he squeezes past the man who owes him the apology (Astra, round 3); cut as he clears him, before he turns up the aisle to the lens' },
     { n: 23, src: S(23), frames: [f('s', 3, 1, 0)], note: 'the Stranger alone' },

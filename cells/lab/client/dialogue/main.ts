@@ -19,7 +19,7 @@ import { STILLS } from './stills';
 import { TAKES, takeAt, trackAt, type Take } from './takes';
 import { faceAt, setHasTake } from './face';
 import { applyScreening, SCREENING_KEYS } from './screening';
-import { cutFor, cutB, cutC, pathAt, layout as cutLayout, type Cut } from './cut';
+import { cutFor, cutB, cutC, pathAt, clipTime, clipX, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
 import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD, platformAt } from './world';
@@ -117,11 +117,17 @@ let CL = CUT ? cutLayout(CUT) : null;
 /** the length of what's playing */
 const total = () => CL?.total ?? TOTAL;
 /** where the player's clock is in the source film: the clip it's in, how far through, and the source time */
-function src(tc: number): { ts: number; k: number; u: number } {
-  if (!CUT || !CL) return { ts: tc, k: -1, u: 0 };
+/**
+ * Cut time to the film's two source clocks (cut.ts, clipTime): `ts`, the picture's (what the camera sees), and `es`,
+ * the event's (what's heard: voices, captions, the train's sound). They differ only in a cutaway (a clip's `picture`).
+ * `held`: the event is paused here (a held clip), while life (`t`, the cut's own clock) goes on.
+ */
+function src(tc: number): { ts: number; es: number; k: number; u: number; held: boolean } {
+  if (!CUT || !CL) return { ts: tc, es: tc, k: -1, u: 0, held: false };
   let k = 0; while (k + 1 < CUT.clips.length && CL.starts[k + 1] <= tc) k++;
-  const c = CUT.clips[k], dur = c.secs ?? c.src[1] - c.src[0], u = clamp((tc - CL.starts[k]) / dur, 0, 0.9999);
-  return { ts: c.src[0] + u * (c.src[1] - c.src[0]), k, u };
+  const c = CUT.clips[k], dur = c.secs ?? c.src[1] - c.src[0], x = clamp(tc - CL.starts[k], 0, dur - 1e-4);
+  const ct = clipTime(c, x);
+  return { ts: ct.pts, es: ct.ets, k, u: x / dur, held: ct.held };
 }
 /** the recorded lines, spoken at their cues while the film plays (voice.ts); `?voice=0` for captions alone */
 const VO = new Voice(document.documentElement.dataset.assets ?? '', q);
@@ -170,7 +176,7 @@ bar.addEventListener('keydown', (e) => {
 });
 bar.addEventListener('pointercancel', unscrub);
 
-function seek(x: number) { VO.stop(); AMB.stop(); t = clamp(x, 0, total() - 0.001); if (playing && voiceOn) VO.startAt(src(t).ts); if (!playing) draw(); }
+function seek(x: number) { VO.stop(); AMB.stop(); t = clamp(x, 0, total() - 0.001); if (playing && voiceOn) VO.startAt(src(t).es); if (!playing) draw(); }
 const jump = (d: number) => {
   if (CUT && CL) { const k = src(t).k, into = t - CL.starts[k], j = d < 0 && into > 0.6 ? k : clamp(k + d, 0, CUT.clips.length - 1); return seek(CL.starts[j] + 0.001); }
   const i = shotAt(t);
@@ -206,7 +212,7 @@ function buildCutMenu() {
     // the beginning)
     b.onclick = () => {
       closeCutMenu(); if (cutKey() === key) return;
-      VO.unlock(); const was = src(t).ts, compare = !$('prod').hidden;
+      VO.unlock(); const was = src(t).es, compare = !$('prod').hidden;
       setCut(CUTS[k]());
       if (compare) { const x = cutTimeOf(was); if (x !== null) { t = x; draw(); sync(); return; } }
       playing = false; toggle0();
@@ -219,8 +225,7 @@ function cutTimeOf(x: number): number | null {
   if (!CUT || !CL) return x;
   const k = CUT.clips.findIndex((c) => x >= c.src[0] && x < c.src[1]);
   if (k < 0) return null;
-  const c = CUT.clips[k], dur = c.secs ?? c.src[1] - c.src[0];
-  return CL.starts[k] + ((x - c.src[0]) / (c.src[1] - c.src[0])) * dur;
+  return CL.starts[k] + clipX(CUT.clips[k], x);
 }
 function closeCutMenu() { $('cutmenu').hidden = true; $('cutbtn').setAttribute('aria-expanded', 'false'); }
 function openCutMenu() { buildCutMenu(); $('cutmenu').hidden = false; $('cutbtn').setAttribute('aria-expanded', 'true'); ($('cutmenu').querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus(); }
@@ -236,7 +241,7 @@ function nextCast() {
   sync();
 }
 const toggle = () => { VO.unlock(); toggle0(); };
-const toggle0 = () => { if (!playing && t >= total() - 0.01) t = 0; playing = !playing; if (playing && voiceOn) VO.startAt(src(t).ts); sync(); };
+const toggle0 = () => { if (!playing && t >= total() - 0.01) t = 0; playing = !playing; if (playing && voiceOn) VO.startAt(src(t).es); sync(); };
 $('play').onclick = toggle;
 $('prev').onclick = () => jump(-1);
 $('next').onclick = () => jump(1);
@@ -269,7 +274,7 @@ $('sharebtn').onclick = () => {
 // (sound: the voices and the carriage together, off and back as they were)
 let muted = q.get('mute') === '1';
 $('snd').onclick = () => { VO.unlock(); muted = !muted; applyMute(); sync(); };
-function applyMute() { VO.muted = muted; AMB.level = muted ? 0 : 1; if (muted) { VO.stop(); } else if (playing && voiceOn) VO.startAt(src(t).ts); }
+function applyMute() { VO.muted = muted; AMB.level = muted ? 0 : 1; if (muted) { VO.stop(); } else if (playing && voiceOn) VO.startAt(src(t).es); }
 // (fullscreen: the whole player, the picture, its stills, captions and controls together; where the browser won't
 // (an iPhone allows it only for video), a theatre view: the picture as large as the window allows, the title away)
 const canFull = !!(document.documentElement.requestFullscreen || (document.documentElement as any).webkitRequestFullscreen) && !/iPhone|iPod/.test(navigator.userAgent);
@@ -1004,7 +1009,9 @@ function draw() {
         const twisted = (p: V3): V3 => { const r = rotY([p[0] - hips[0], 0, p[2] - hips[2]], chest); return [hips[0] + r[0], p[1], hips[2] + r[2]]; };
         const pivNow = chest ? twisted(piv) : piv;
         // (the face: blinks, his lines' mouth shapes, the shot's track, the take; face.ts)
-        const fc = faceAt(card, who, ts, CUES, tk, trackAt(shot.n, who, u), voiceOn ? (w, x) => VO.mouthAt(w, x) : undefined);
+        // (the mouth on the event's clock, what's heard, unless the picture is a cutaway from another moment; blinks on
+        // life's: a held face still blinks)
+        const fc = faceAt(card, who, at.ts === at.es ? at.es : ts, CUES, tk, trackAt(shot.n, who, u), voiceOn && at.ts === at.es ? (w, x) => VO.mouthAt(w, x) : undefined, t);
         const morph = fc.length ? { size: [card.width, card.height] as [number, number], controls: fc } : undefined;
         return { corners: rq.corners, ref: basis, hd: dot(sub(mid(J[14], J[15]), rc.eye), fw), k: RELIEF_K,
           head: { pivot: pivNow, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch, trunk }, morph };
@@ -1076,7 +1083,9 @@ function draw() {
 
   // the words
   $('title').hidden = !(view === 'shot' && shot.cam === 'BLACK');
-  const cue = cc ? CUES.find((c) => ts >= c.from && ts < c.to && !c.sound) ?? CUES.find((c) => ts >= c.from && ts < c.to) : undefined;
+  // (captions say what's heard: the event's clock)
+  const es = at.es;
+  const cue = cc ? CUES.find((c) => es >= c.from && es < c.to && !c.sound) ?? CUES.find((c) => es >= c.from && es < c.to) : undefined;
   const capEl = $('caption');
   const capText = cue ? (cue.sound ? `[${cue.text.replace(/[.]$/, '')}]` : cue.text) : '';
   if (capEl.dataset.k !== `${cue?.who}|${capText}`) {
@@ -1090,8 +1099,9 @@ function draw() {
   }
   const revised = shot.mm !== shot.bibleMm || shot.camera !== shot.row.camera || shot.secs !== shot.row.secs || shot.see !== shot.row.see;
   const stale = q.get('assets') && manifestDigest && q.get('assets') !== manifestDigest;
+  const heldNote = at.held ? ' · held (the event paused, life going on)' : at.ts !== at.es ? ` · cutaway (the picture ${(at.ts - at.es).toFixed(1)} s off the sound)` : '';
   $('shotline').textContent = (SCREENING ? `Screening: ${SCREENING.title}${stale ? ' (the assets have changed since)' : ''} · ` : stale ? 'The assets have changed since this link was made · ' : '') + (CUT && clip ? `${CUT.title} · ${at.k + 1} / ${CUT.clips.length} · shot ${shot.n} · ${clip.note}`
-    : `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.camera ? ' · ' + shot.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}${revised ? ' · revised' : ''}`);
+    : `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.camera ? ' · ' + shot.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}${revised ? ' · revised' : ''}`) + heldNote;
   panel.update(i);
   // on a phone the sheet fills the space between the picture and the timeline
   const sh = $('sheet');
@@ -1120,8 +1130,9 @@ function tick(now: number) {
   if (playing) {
     const was = t;
     t += dt;
-    // (sound runs on the source clock: across a cut that jumps the source, what was sounding stops)
-    const a = src(was).ts, b = src(Math.min(t, total() - 0.001)).ts, joined = b >= a && b - a < dt + 0.05;
+    // (sound runs on the event's clock, which a hold pauses and a cutaway doesn't touch: across a cut that jumps it, what
+    // was sounding stops)
+    const a = src(was).es, b = src(Math.min(t, total() - 0.001)).es, joined = b >= a && b - a < dt + 0.05;
     if (!joined) VO.stop();
     if (voiceOn && joined) VO.advance(a, b);
     if (voiceOn && !joined) VO.startAt(b);
@@ -1149,7 +1160,7 @@ function tick(now: number) {
     if (!CUT || !CL) return seek(x);
     // (in a cut: the first clip that holds that moment of the source)
     const k = CUT.clips.findIndex((c) => x >= c.src[0] && x < c.src[1]);
-    if (k >= 0) { const c = CUT.clips[k], dur = c.secs ?? c.src[1] - c.src[0]; seek(CL.starts[k] + ((x - c.src[0]) / (c.src[1] - c.src[0])) * dur); }
+    if (k >= 0) seek(CL.starts[k] + clipX(CUT.clips[k], x));
   },
   revised: REVISED,
   shots: SHOTS.map((s, k) => ({ n: s.n, cam: s.cam, setup: s.setup, start: STARTS[k], secs: s.secs })),
@@ -1157,6 +1168,8 @@ function tick(now: number) {
   setPass: (p: Pass) => { pass = p; sync(); },
   plate: () => plateInfo(),
   /** look through any camera, without a reload (the solver's loop): eye, target, lens in mm */
+  /** the cut's clocks at cut time x: picture, event, held */
+  clocks: (x: number) => src(x),
   /** the mouth the recorded take gives a man at film time x (face.ts) */
   mouth: (who: string, x: number) => VO.mouthAt(who, x),
   /** a directed take by id ('1', '2', '3'), or null */
