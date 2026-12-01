@@ -816,3 +816,56 @@ compared on fine structure (skin lines, creases, nostrils; high-pass, so tone an
 relief, a shell for skull, ears and hair, the anchor as the one identity texture, an opt-in renderer path
 (`?actor=1`) beside the cards, and camera and head sweeps with a source/confidence view. Then separate eyes and
 world-space gaze, then a fourth take with no new pictures.
+
+### 7b. Experiment 0a: the landmarker's own error (Astra's control)
+
+Astra asked for the estimator's error on one unchanging face before reading anything into the cards' disagreements.
+William's reading card was rendered as its relief surface (the face that actually moves in the player) at known
+rotations, the landmarker run on each render, and the residuals reported in four categories:
+- **structural:** the alignment's own expression-invariant landmarks;
+- **expression:** lids, brows, mouth;
+- **silhouette:** the face's outline;
+- **photographic identity:** section 7's warp test.
+
+(`devtools/actor/calibrate.py`, `calibrate.json`.)
+
+![The same face rendered turned 0–50° (top) and pitched 0–30° (bottom), for the estimator's baseline](dialogue/research-actor-calibrate.jpg)
+
+**The estimator's baseline** (cm, one unchanging face):
+
+| Rotation | Structural | Expression | Silhouette |
+|---|---|---|---|
+| Yaw 10° | 0.11 | 0.13 | 0.21 |
+| Yaw 20° | 0.24 | 0.27 | 0.35 |
+| Yaw 30° | 0.31 | 0.30 | 0.52 |
+| Yaw 40° (recovered as 35°) | 0.52 | 0.50 | 0.87 |
+| Pitch 10° | 0.13 | 0.17 | 0.30 |
+| Pitch 20° | 0.28 | 0.26 | 0.60 |
+| Resolution halved (pupils 99 → 45 px) | 0.05 | 0.04 | 0.08 |
+
+**The cards against it** (each card's angle to the reading card in brackets):
+
+| Card | Structural, measured (baseline) | Silhouette, measured (baseline) |
+|---|---|---|
+| Turned C3 (31°) | 0.33 (0.34) | 0.61 (0.57) |
+| Window (35°) | 0.44 (0.42) | 0.63 (0.70) |
+| Turned window (48°) | 0.50 (0.52) | 1.08 (0.87) |
+| To-lens (level head, ~10° pitch) | 0.13 (0.13) | 0.33 (0.30) |
+| The Stranger (level head, 10–20° pitch) | 0.18–0.28 (0.13–0.28) | 0.42–0.60 (0.30–0.60) |
+
+**What it settles:**
+1. **The landmarker's 3D disagreement is its own, not the cards'.** Every William card sits on the estimator's
+   baseline for its pose. So does the Stranger once the head's pitch is counted. Section 7's first reading that it
+   could tell them apart was a pitch confound (William reads with his head bowed; the Stranger, and William walking,
+   hold theirs level). As Astra said: semantic correspondence, not metric.
+2. **So there's no geometric evidence that William's generated cards are inconsistent.** Even the turned cards
+   (3–5 mm) are indistinguishable from one face seen at those angles. The one excess is the turned window card's
+   outline at 48° (1.08 against 0.87): its ear and hair. That's local, and it's the region a shell needs anyway.
+3. **Registration can't stop at the landmarks.** At 30–40° they carry 3–5 mm of the estimator's own error, which is
+   doubled features at a close-up. Landmarks give the coarse fit; the photographic alignment refines it (Astra's
+   stage 3, non-rigid correspondence: the optical flow the face controls already use).
+4. **Identity is judged by eye and by the photometric test, which stand as section 7 had them:** the skin doesn't
+   carry between generations, so one card is the identity texture and the others contribute only where it can't see.
+
+Section 7's conclusion holds: no new identity views yet; experiment A next. The 478-point mesh is a scaffold, with the
+relief refining it, and its refinement rests on photographs, not on the landmarker's depth.
