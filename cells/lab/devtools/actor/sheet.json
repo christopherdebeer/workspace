@@ -1,0 +1,85 @@
+{
+ "canvas": 800,
+ "dist": 1.5,
+ "mm": 100.0,
+ "panels": {
+  "p1-rear-right": {
+   "yaw": -152.2,
+   "pitch": -42.3,
+   "scale": 0.6671533856968199,
+   "roll": -0.01081718956527981,
+   "shift": [
+    307.23224848224567,
+    295.7112598296362
+   ],
+   "points": 3,
+   "residual_px_median": 6.2,
+   "by": "ears and chin, by hand"
+  },
+  "p2-threequarter-right": {
+   "yaw": -37.7,
+   "pitch": 16.3,
+   "scale": 0.8513572471880426,
+   "roll": -0.006659698756520366,
+   "shift": [
+    364.705359794461,
+    253.68109955974776
+   ],
+   "points": 25,
+   "residual_px_median": 4.0,
+   "by": "face landmarks (rigid)"
+  },
+  "p3-front": {
+   "yaw": 0.4,
+   "pitch": 18.2,
+   "scale": 0.861851356285147,
+   "roll": -0.10070712991079914,
+   "shift": [
+    265.4296710685248,
+    266.08815325976127
+   ],
+   "points": 30,
+   "residual_px_median": 1.0,
+   "by": "face landmarks (rigid)"
+  },
+  "p4-front-left": {
+   "yaw": 18.4,
+   "pitch": 13.9,
+   "scale": 0.8374774271377746,
+   "roll": -0.2347586205456401,
+   "shift": [
+    230.0774175645607,
+    270.0203057045942
+   ],
+   "points": 27,
+   "residual_px_median": 2.3,
+   "by": "face landmarks (rigid)"
+  },
+  "p5-rear-left": {
+   "yaw": 141.3,
+   "pitch": -29.3,
+   "scale": 0.6742782915513618,
+   "roll": 0.05997584813588923,
+   "shift": [
+    186.6654978221771,
+    280.6755312502676
+   ],
+   "points": 3,
+   "residual_px_median": 2.6,
+   "by": "ears and chin, by hand"
+  },
+  "p6-rear": {
+   "yaw": 180.6,
+   "pitch": -20.1,
+   "scale": 1.0800000557858325,
+   "roll": -0.06746623188201772,
+   "shift": [
+    277.2401426448489,
+    260.5346201037823
+   ],
+   "points": 2,
+   "residual_px_median": 0.1,
+   "by": "ears and chin, by hand"
+  }
+ }
+}

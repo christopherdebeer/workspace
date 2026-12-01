@@ -1,0 +1,41 @@
+{
+ "before": {
+  "score": 0.7355,
+  "panels": {
+   "p2-threequarter-right": 0.655,
+   "p3-front": 0.827,
+   "p4-front-left": 0.717,
+   "p6-rear": 0.752
+  }
+ },
+ "thickness_cm": {
+  "crown": 0.0,
+  "back": 3.0,
+  "sides": 2.0
+ },
+ "after": {
+  "score": 0.7998,
+  "panels": {
+   "p2-threequarter-right": 0.757,
+   "p3-front": 0.923,
+   "p4-front-left": 0.785,
+   "p6-rear": 0.667
+  }
+ },
+ "over_ear_vertices": 89,
+ "over_ear_drop_mm": 12,
+ "grid_best": {
+  "score": 0.8061,
+  "thickness_cm": [
+   0,
+   4.0,
+   3.0
+  ],
+  "panels": {
+   "p2-threequarter-right": 0.784,
+   "p3-front": 0.906,
+   "p4-front-left": 0.803,
+   "p6-rear": 0.658
+  }
+ }
+}

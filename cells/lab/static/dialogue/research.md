@@ -1104,3 +1104,135 @@ Stranger's eyes, glances at the door, back to him, down to the book.
   the side, or straight ahead) is that iris carried round the globe. Plausible, but no photograph checks it. The lower
   lid doesn't move. There's no blink yet on this head: the lid mechanism could carry one.
 - **Take 4 is on the head alone,** in the lab: no body, not yet in shot 8.
+
+### 7g. Astra's turnaround study, and take 4 in shot 8
+
+Astra made a six-view study of William from three early photographs only: the reading card, his turned C3 card, a
+frame of his performance sheet. The fitted head and rounds 7–8 played no part in it. The comparison is reversed: the
+sheet is the evidence, the head is what's tested (`devtools/actor/sheet.py`, `sheet-compose.py`, `sheet-compare.json`).
+
+**Each panel's camera from features, not outlines** (the outline is what's under test):
+- **The face panels:** the rigid face landmarks facing the camera.
+- **The rear panels:** by hand, each visible ear's helix top and lobe bottom, and the chin where it shows.
+
+| Panel | Solved yaw, pitch | From | Residual |
+|---|---|---|---|
+| Rear, his right | −152°, −42° | ears, chin | 6.2 px |
+| 3/4 right | −38°, 16° | 25 landmarks | 4.0 px |
+| Front | 0°, 18° | 30 landmarks | 1.0 px |
+| "60° left" | **18°**, 14° | 27 landmarks | 2.3 px |
+| Rear, his left | 141°, −29° | ears, chin | 2.6 px |
+| Rear | 181°, −20° | ears | 0.1 px |
+
+- **The front panel is the card:** 0.9 px across the landmarks, the face's difference black; it sits at the card
+  camera's own 18.6°. Only the hair's outline differs, slightly fuller.
+- **The lower-left panel is 18° round, not 60°,** as Astra suspected.
+- **From behind, a bowed head puts a level camera below its own axes** (pitch −): his head is bowed.
+
+**A bug it found: the head's 3D landmarks were wrong.** They came from the template, matched to the nearest vertex in
+2D with no depth test. The upper lip (0) was on the throat 10 cm down and 6 cm back; the nose (4) behind the face; 127
+were more than 1 cm off. Any pose solved from them was pulled away, and round 7's landmark poses (34–47° off their
+plates) were probably partly this. `landmarks.py` recasts MediaPipe's landmarks on the card through the card's camera
+onto the front-most surface.
+
+![Astra's study against the head: the card beside the frontal panel; then each panel, the head rendered at its solved camera, the clay over it, and both outlines (green the sheet, red the head)](dialogue/research-actor-sheet.jpg)
+
+**What the comparison showed:**
+- **Volume:** in every turned view the sheet's head outline lies well outside the head's, at the back and sides. The
+  shell stood off only at the crown; elsewhere it lay on the skull.
+- **Above the ear:** the sheet's hair comes down over the ear's top; ours ended in a hard cap above a fully exposed ear.
+- **The neck's cut edge** stood out past the collar as ragged flaps in every turned view.
+
+**The changes:**
+- **Hair volume** (`hair.py`): the shell pushed out by region (crown, back, sides above the ears), faded to nothing at
+  the front hairline. The thicknesses are fitted to the panels' outlines above the jaw, the card's own panel included,
+  so its outline can't get worse.
+  - **The fit's wish:** the generated views kept asking for more, to the grid's edge (back 4 cm, sides 3 cm).
+  - **Taken instead:** sides 2 cm, back 3 cm, crown as it was, where the card's own outline is best (0.83 → 0.92).
+    Astra flagged the sheet's crown and rear as fuller than the card.
+  - **Over each ear:** the shell's lower edge comes down 12 mm, standing out over the ear's top.
+  - **Outline overlap** above the jaw, before → after: 3/4 0.66 → 0.76, front-left 0.72 → 0.79.
+  - **The rear panel** disagrees the more the fuller (0.75 → 0.67). It's placed by two ear points: reported, not
+    followed.
+- **The neck trimmed** (`trim.py`): nothing below the collar, nor the shoulders' start.
+
+**The circularity, from the other side.** The thicker shell, painted by rounds 7–8 (made over the thin one),
+parallaxed into grey smears in the slow turn: geometry changed without pictures made over it. The sheet is the
+consistent source for that shape (its hair is what the volume was fitted to). So its five panels (not the frontal: it's
+the card) are projected as made, through their solved cameras, onto the hair shell and the skin behind the ears. There
+they lead; rounds 7–8 keep the rest of the skin, the card the face. The shader now takes 12 observations.
+
+**Three more fixes the turn exposed** (`register.py`):
+- **Colour matching collapsed.** A least-squares line between two pictures registered within a few pixels has its
+  slope pulled toward 0 (regression dilution): gains of 0.03–0.2, some negative, flattening those textures to their
+  average. Round 7's view from below had been at 0.16 since it came in. Now by moments (mean and spread, gain held to
+  0.6–1.6); the gains are 0.8–1.4.
+- **The card's confidence was stale on moved surfaces.** Where a vertex's card uv now lands outside the card's cutout,
+  the card stood aside but its stored confidence still held off the views that do see it, leaving clay: the temple's
+  grey patch. The card's confidence now counts only inside its cutout.
+- **Hair band:** where the shell stands beyond a picture's hair outline, the picture's own edge is carried out (a
+  normalised blur from inside the cutout, at half weight). The first try inpainted from the background, and white came
+  in from right-60's JPEG.
+
+**Registration by feature** (Astra's critique: one overlap score hides which feature paid). Each view's pose:
+1. the face's rigid landmarks where they're found and agree (within 15° and 10 cm of the plate), with no outline nudge
+   after;
+2. else the ears' hand marks (a 2D similarity);
+3. else, only where nothing pins it, the outline.
+
+Each view reports face, ear and hair-outline residuals apart, with a residual image (`register.json`).
+
+![Registration by feature: each view with its cutout (green) and the head's outline (red), the face landmarks found (yellow) and the head's (red), the ear marks (magenta) and the head's ear extremes (white)](dialogue/research-actor-register.jpg)
+
+- **Face and ears disagree on the side views.** With the landmarks fixed, a face pose still pulls 34–40° off the
+  plate. Placed by the ears, the face misses by 13–20 px, and from below by 36 px. One of them doesn't match the head,
+  and the old outline score hid that.
+- **From behind, the two ears can't both fit:** 10–20 px, his left high, his right lobe low.
+
+**Round 8** (130° each side, registered by Astra to the helix and lobe) went in by its ear marks, within 0.1–1.3 px. It's
+admitted only round the ears (full within 1.5 cm of the ear region, gone by 3.5).
+
+**Coverage** now: total 70%, film-weighted 99%, behind 100%, sides 100%.
+
+![The slow turn, the head before 7g and after: his right side from the card's view to behind the ear, the light fixed](dialogue/research-actor-turn.jpg)
+
+[The slow turn as video, before and after side by side](dialogue/research-actor-turn.mp4).
+- **Better:** the head's shape and volume. The hair is one mass round the skull and comes over the ear's top. The back
+  of the head is hair, not smears.
+- **Still showing:** the handover at the temple. Where the card's hair meets the sheet's there are small jagged edges:
+  Astra's double hairline, in miniature. The sheet's hair is softer than the card's.
+
+**Take 4 in shot 8.** The canonical head plays William in cut B's two-shot, "So... I've been watching you", where the
+Stranger speaks; `take=4`, or Take in Production.
+- **Placement:** the head was fitted from his card, so its card uv is an affine map of head space. The card's relief
+  places each card point through the shot's camera. Composed and linearised at the eyes, that gives the head's matrix,
+  then the shot's sway and the take's turn about the relief's neck pivot.
+- **The card's head comes out:** its footprint on the card (`cardmask.py`) is cut from the relief. His body, the book
+  and the collar stay the card's.
+- **Attention, not angles** (`takes.ts`): what he looks at from each point of the shot (the book, the Stranger's eyes,
+  the far door). His eyes go there in a 0.15 s saccade; his head takes an eased share of the turn. The eyes are aimed
+  from inside the head as it now is, so they hold on the Stranger as the head comes round.
+
+![Take 4 in shot 8 at screening size, beside the card as it was](dialogue/research-actor-shot8.jpg)
+
+[Shot 8, the card as it was above and take 4 below, as video](dialogue/research-actor-shot8.mp4).
+
+**Found in the shot, fixed:**
+- **"The other figure" was a passenger:** the carriage has a third. Now the Stranger, by name.
+- **The door was behind him:** I'd taken the far end, so the glance swung past his shoulder. Now the end he faces.
+- **The sheet's panels painted his neck with their jacket collar** (it stands high in them), a teal band as the head
+  turned. Now the sheet covers only the hair and the skin behind the ears, above the jaw.
+- **A sliver of the card's ear was left behind** as the head turned: the fitted ear was moved in (ears.py), so the
+  head's footprint no longer covered the ear the card photographed. The cut is now wider, within the card's cutout.
+- **A 15-vertex island of the hair shell** floated behind his right ear: dropped (trim.py).
+
+**How it reads:** at screening size the head sits on his card as the card did, and the take plays: eyes first, the head
+late, the glance, back to him, down. Turned toward the Stranger, the temple's handover and the ear's top show at close
+inspection, not at the shot's size.
+
+**What's left:**
+- **The sheet's hair is low resolution** (a 512 px panel per view): right at screening size, soft in a close slow turn.
+- **The face–ear disagreement** in the generated side views is unresolved: a later round should be judged by it.
+- **Take 4 has no blink**, and his mouth is the head's at rest (he doesn't speak in 8).
+- **The head's light is the card's.** In the shot it matches because the card is the shot's, but a turned head keeps
+  the card's light on it.

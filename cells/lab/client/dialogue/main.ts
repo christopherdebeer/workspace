@@ -16,7 +16,7 @@ import { Renderer, SLOTS, type Box, type Pass, type Rect, type Relief, type Acto
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
-import { TAKES, takeAt, trackAt, type Take } from './takes';
+import { TAKES, takeAt, trackAt, attentionAt, type Take } from './takes';
 import { faceAt, setHasTake } from './face';
 import { loadActor, headModel, type ActorMesh } from './actor';
 import { applyScreening, SCREENING_KEYS } from './screening';
@@ -923,19 +923,27 @@ function bindObservations(cam: { eye: V3; target: V3 } | null) {
  */
 const ACTOR_LAB = q.get('actor') === 'lab';
 const lab = { camYaw: Number(q.get('cy') ?? 0), camPitch: Number(q.get('cp') ?? 0), dist: Number(q.get('cd') ?? 0.9), mm: Number(q.get('mm') ?? 50), headYaw: 0, headPitch: 0, aboutNeck: false, obs: q.get('views') !== '0', mode: Number(q.get('apass') ?? 0), flag: q.get('flag') === '1' ? 1 : 0, ready: false, ref: false, gaze: Number(q.get('gaze') ?? 0), gazeYaw: Number(q.get('gyaw') ?? 0), t: -1 };
-let actorMesh: ActorMesh | null = null;
-if (ACTOR_LAB) {
-  document.body.classList.add('actorlab');
-  loadActor(document.documentElement.dataset.assets ?? '', 'william').then((m) => {
+let actorMesh: ActorMesh | null = null, actorLoading = false, actorReady = false;
+/** the canonical head and its pictures (identity card, observations, the lens card, its footprint on the card), loaded
+ * once: for the lab, and for a take it plays in the film */
+function ensureActor(onReady: () => void) {
+  if (actorLoading) return; actorLoading = true;
+  const base = document.documentElement.dataset.assets ?? '';
+  loadActor(base, 'william').then((m) => {
     actorMesh = m; if (!m) return;
     R.addActor('william', m);
-    // (the identity card, then the round's observations, all before the head is shown)
-    const base = document.documentElement.dataset.assets ?? '', lensCard = (m.meta as any).gaze?.lensCard as string | undefined;
-    if (lensCard) { const im = new Image(); im.onload = () => { R.addCard('actor-william-lens', im); draw(); }; im.src = base + lensCard; }
-    const files = [m.meta.identity, ...(m.observations ?? [])];
+    const lensCard = (m.meta as any).gaze?.lensCard as string | undefined;
+    const extra: [string, string][] = [...(lensCard ? [['actor-william-lens', lensCard] as [string, string]] : []), ['actor-william-mask', 'actor/william/card-head-mask.png']];
+    extra.forEach(([id, f]) => { const im = new Image(); im.onload = () => { R.addCard(id, im); draw(); }; im.src = base + f; });
+    const files: [string, string][] = [['actor-william', m.meta.identity], ...(m.observations ?? []).map((f, k) => [`actor-william-${k + 1}`, f] as [string, string])];
     let left = files.length;
-    files.forEach((f, k) => { const im = new Image(); im.onload = () => { R.addCard(k ? `actor-william-${k}` : 'actor-william', im); if (--left === 0) { lab.ready = true; draw(); } }; im.onerror = () => { if (--left === 0) { lab.ready = true; draw(); } }; im.src = base + f; });
+    const done = () => { if (--left === 0) { actorReady = true; onReady(); } };
+    files.forEach(([id, f]) => { const im = new Image(); im.onload = () => { R.addCard(id, im); done(); }; im.onerror = done; im.src = base + f; });
   });
+}
+if (ACTOR_LAB) {
+  document.body.classList.add('actorlab');
+  ensureActor(() => { lab.ready = true; draw(); });
   (window as any).__actor = { set: (o: Partial<typeof lab>) => { Object.assign(lab, o); draw(); }, get: () => ({ ...lab, meta: actorMesh?.meta }), ready: () => lab.ready };
   addEventListener('keydown', (e) => {
     if (e.key >= '1' && e.key <= '4') lab.mode = Number(e.key) - 1;
@@ -1010,6 +1018,71 @@ if (ACTOR_LAB && q.get('take') === '4') {
   const t0 = performance.now();
   const tick = () => { lab.t = ((performance.now() - t0) / 1000) % TAKE_LEN; draw(); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
+}
+
+/**
+ * The canonical head placed where its card puts it in a shot (take 4): the head was fitted from that card, so its card
+ * uv is an affine map of head space (`cardAffine`); the card's relief places each card point through the shot's camera
+ * (its corners, out along the ray to the eyes' depth, gl.ts RELIEF_VS). Composing the two, linearised at the eyes, is
+ * the head's matrix: lateral scale from the card's size in the shot, depth along the card camera's own axis at the same
+ * scale. Then the head's turn and nod about the relief's neck pivot, as the card's head turns.
+ */
+type Basis = { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] };
+function headOnCard(A: number[][], corners: [number, number][], b: Basis, hd: number): M4 {
+  const a0: V3 = [A[0][0], A[0][1], A[0][2]], a1: V3 = [A[1][0], A[1][1], A[1][2]];
+  let vd = norm(cross(a0, a1)); if (vd[2] < 0) vd = [-vd[0], -vd[1], -vd[2]];
+  const pK = Math.abs(corners[1][0] - corners[0][0]) * b.tan2[0] * hd * Math.hypot(...a0);
+  const lerp = (p: [number, number], q: [number, number], k: number): [number, number] => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  const place = (p: V3): V3 => {
+    const u = A[0][0] * p[0] + A[0][1] * p[1] + A[0][2] * p[2] + A[0][3], v = A[1][0] * p[0] + A[1][1] * p[1] + A[1][2] * p[2] + A[1][3];
+    const xy = lerp(lerp(corners[0], corners[1], u), lerp(corners[3], corners[2], u), v), d = hd - pK * dot(vd, p);
+    return [0, 1, 2].map((i) => b.eye[i] + (b.fw[i] + xy[0] * b.tan2[0] * b.rt[i] + xy[1] * b.tan2[1] * b.up[i]) * d) as V3;
+  };
+  const h = 0.01, O = place([0, 0, 0]);
+  const col = (e: V3) => { const p = place([e[0] * h, e[1] * h, e[2] * h]), q = place([-e[0] * h, -e[1] * h, -e[2] * h]); return [0, 1, 2].map((i) => (p[i] - q[i]) / (2 * h)); };
+  const cx = col([1, 0, 0]), cy = col([0, 1, 0]), cz = col([0, 0, 1]);
+  return new Float32Array([...cx, 0, ...cy, 0, ...cz, 0, ...O, 1]);
+}
+/** a rotation about an axis through a point, as a matrix (Rodrigues: the relief's own rot) */
+function rotAbout(piv: V3, ax: V3, t: number): M4 {
+  const [x, y, z] = ax, c = Math.cos(t), s = Math.sin(t), k = 1 - c;
+  const R = [c + x * x * k, y * x * k + z * s, z * x * k - y * s, x * y * k - z * s, c + y * y * k, z * y * k + x * s, x * z * k + y * s, y * z * k - x * s, c + z * z * k];
+  const rp = [R[0] * piv[0] + R[3] * piv[1] + R[6] * piv[2], R[1] * piv[0] + R[4] * piv[1] + R[7] * piv[2], R[2] * piv[0] + R[5] * piv[1] + R[8] * piv[2]];
+  return new Float32Array([R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, piv[0] - rp[0], piv[1] - rp[1], piv[2] - rp[2], 1]);
+}
+const lin = (M: M4, v: V3): V3 => [M[0] * v[0] + M[4] * v[1] + M[8] * v[2], M[1] * v[0] + M[5] * v[1] + M[9] * v[2], M[2] * v[0] + M[6] * v[1] + M[10] * v[2]];
+function inv3(M: M4, v: V3): V3 {
+  const a = M[0], b = M[4], c = M[8], d = M[1], e = M[5], f = M[9], g = M[2], h = M[6], i = M[10];
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C;
+  const m = [A, -(b * i - c * h), b * f - c * e, B, a * i - c * g, -(a * f - c * d), C, -(a * h - b * g), a * e - b * d].map((x) => x / det);
+  return [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+}
+const DOOR: V3 = [3.3, 1.5, -0.5];        // (the door at the end of the carriage he faces)
+/**
+ * Take 4's head and eyes this frame: the head on its card, turned by the shot's own sway and its share of the turn
+ * toward what he attends to; the eyes, from inside the head as it now is, on that (so they hold on him as the head
+ * comes round), between the old target and the new through the saccade.
+ */
+function actorInShot(m: ActorMesh, base: M4, piv: V3, pax: V3, sway: { yaw: number; pitch: number }, att: ReturnType<typeof attentionAt>, targets: Record<string, V3 | null>) {
+  const rest = ((m.meta as any).gaze?.restDeg ?? -25) * Math.PI / 180;
+  const O: V3 = [base[12], base[13], base[14]], f0 = norm(lin(base, [0, Math.sin(rest), Math.cos(rest)]));
+  const az = (v: V3) => Math.atan2(v[0], v[2]), el = (v: V3) => Math.asin(clamp(v[1], -1, 1));
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+  const dirTo = (k: string) => { const T = targets[k]; return T ? norm(sub(T, O)) : f0; };
+  // (the head's share of the turn toward what he looks at now; its nod's sign found from the axis)
+  const t = dirTo(att.look), dyaw = clamp(wrap(az(t) - az(f0)) * att.head, -0.9, 0.9);
+  const probe = lin(rotAbout([0, 0, 0], pax, 0.1), f0), sgn = el(probe) > el(f0) ? 1 : -1;
+  const dpitch = clamp((el(t) - el(f0)) * att.head * sgn, -0.45, 0.45);
+  const model = mul(rotAbout(piv, pax, sway.pitch + dpitch), mul(rotAbout(piv, [0, 1, 0], sway.yaw + dyaw), base));
+  // (the eyes: each target seen from the head as it is now, in the head's frame; reading is the rest)
+  const eyesTo = (k: string) => {
+    if (k === 'book' || !targets[k]) return { g: 0, y: 0 };
+    const Om: V3 = [model[12], model[13], model[14]], d = norm(inv3(model, sub(targets[k]!, Om)));
+    return { g: el(d) * 180 / Math.PI - rest * 180 / Math.PI, y: Math.atan2(d[0], d[2]) * 180 / Math.PI };
+  };
+  const a = eyesTo(att.before), b = eyesTo(att.look);
+  const gaze = clamp(a.g + (b.g - a.g) * att.sacc, 0, 60), yaw = clamp(a.y + (b.y - a.y) * att.sacc, -40, 40);
+  return { model, eyes: actorEyes(m, gaze, yaw) };
 }
 /** the eyes this frame: `gazeDeg` off reading, + up (the lens card's gaze is its own: `meta.gaze`) */
 function actorEyes(m: ActorMesh, gazeDeg: number, yawDeg = 0): ActorEyes | undefined {
@@ -1119,10 +1192,25 @@ function draw() {
         // life's: a held face still blinks)
         const fc = faceAt(card, who, at.ts === at.es ? at.es : ts, CUES, tk, trackAt(shot.n, who, u), voiceOn && at.ts === at.es ? (w, x) => VO.mouthAt(w, x) : undefined, t);
         const morph = fc.length ? { size: [card.width, card.height] as [number, number], controls: fc } : undefined;
-        return { corners: rq.corners, ref: basis, hd: dot(sub(mid(J[14], J[15]), rc.eye), fw), k: RELIEF_K,
-          head: { pivot: pivNow, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch, trunk }, morph };
+        const hd = dot(sub(mid(J[14], J[15]), rc.eye), fw);
+        // (take 4: the canonical head plays him, where his card's head is; the card's head cut out of the relief)
+        let cut: string | undefined;
+        if (TAKE?.actor && TAKE.who === who && TAKE.shot === shot.n && TAKE.card === card.id && glassSide === null) {
+          if (!actorLoading) ensureActor(draw);
+          const A = (actorMesh?.meta as any)?.cardAffine;
+          if (actorReady && actorMesh && A) {
+            const att = attentionAt(TAKE.actor, u, (shot as any).secs ?? 3);
+            const other = st.figures.find((f) => f.who === (who === 'william' ? 'stranger' : 'william'));   // (by name: the carriage has a passenger too)
+            const eyesOf = other ? mid(other.joints[14], other.joints[15]) : null;
+            actorDraws.push(actorInShot(actorMesh, headOnCard(A, rq.corners, basis, hd), pivNow, axis, hm, att, { stranger: eyesOf, door: DOOR, book: null }));
+            cut = 'actor-william-mask';
+          }
+        }
+        return { corners: rq.corners, ref: basis, hd, k: RELIEF_K,
+          head: { pivot: pivNow, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch, trunk }, morph, cut };
       };
       const quads: (NonNullable<ReturnType<typeof placeCard>> & { relief?: Relief })[] = [];
+      const actorDraws: ReturnType<typeof actorInShot>[] = [];
       for (const { who, card, f } of placed) {
         const pose = who === 'william' ? st.william : st.stranger, ref = q.get('reg') === 'eyes' ? null : bodyRef(who);
         const bodyAt = ref && pose ? ref.map((l) => { const w = rotY(l, pose.yaw); return [w[0] + pose.x, w[1], w[2] + pose.z + 0.6 * (pose.sway ?? 0)] as V3; }) : undefined;
@@ -1144,9 +1232,11 @@ function draw() {
       const direct = quads.filter((x) => x.glassSide === null);
       if (direct.length) R.depthOnly(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye);
       for (const x of direct) {
-        if (x.relief) R.drawRelief(x.id, x.relief.corners, x.relief.ref, x.relief.hd, x.relief.k, vp, x.relief.head, x.relief.morph);
+        if (x.relief) R.drawRelief(x.id, x.relief.corners, x.relief.ref, x.relief.hd, x.relief.k, vp, x.relief.head, x.relief.morph, x.relief.cut);
         else R.drawCard(x.id, x.corners, x.depth, null, x.gain);
       }
+      // (the canonical head where a take has it play him, photographic, over the card it was cut from)
+      for (const a of actorDraws) R.drawActor('william', 'actor-william', a.model, vp, cam.eye, 0, 0, (actorMesh?.observations ?? []).map((_, k) => `actor-william-${k + 1}`), a.eyes);
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });

@@ -10,7 +10,7 @@ his face line. The film's views come from the cards' own angles and the beats th
 """
 import os, json, numpy as np, cv2
 D = os.path.join(os.path.dirname(__file__), '../../static/dialogue/actor/william/')
-m = json.load(open(D + 'head.json')); raw = {f: open(D + f'head-{f}.bin', 'rb').read() for f in 'vi'}
+m = json.load(open(D + 'head.json')); raw = {f: open(D + f'head-{f}.bin', 'rb').read() for f in {l['file'] for l in m['layout'].values()}}
 def g(k):
     l = m['layout'][k]; a = np.frombuffer(raw[l['file']], dtype=l['dtype'], count=int(np.prod(l['shape'])), offset=l['offset']).reshape(l['shape'])
     return a * l['scale'] if 'scale' in l else a
@@ -21,7 +21,7 @@ chin_y = m['landmarks']['chin'][1]
 I = I[~((R[I] == 1).any(1) & (P[I][:, :, 1].mean(1) < chin_y - 0.06))]
 tri = P[I]; area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) / 2
 # (what's seen: the card's confidence, or, with round 7, the observations' weights too)
-Wsum = g('weights').sum(1) if 'weights' in m['layout'] else np.zeros(len(P))
+Wsum = sum((g(k).sum(1) for k in ('weights', 'weights2', 'weights3') if k in m['layout']), np.zeros(len(P)))
 seenv = np.maximum(C, Wsum)
 tconf = (seenv[I].mean(1) > 0.05).astype(float)
 nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12

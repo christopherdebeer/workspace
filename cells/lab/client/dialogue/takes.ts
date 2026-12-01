@@ -16,7 +16,12 @@
  *  22b. He keeps them square until the last moment: the turn comes only where he must squeeze, brief, eyes down. Each channel eases from one key that names it to the next.
  */
 export interface Key { u: number; eyes?: number; brows?: number; turn?: number; nod?: number; chest?: number }
-export interface Take { id: string; title: string; shot: number; who: 'william' | 'stranger'; card: string; keys: Key[] }
+/** the canonical actor's attention (take 4): what he looks at from a point of the shot (his eyes go there in a saccade,
+ * about 0.15 s), and how much of the turn his head takes (eased, late) */
+export interface AttentionKey { u: number; look?: 'book' | 'stranger' | 'door'; head?: number }
+export interface Take { id: string; title: string; shot: number; who: 'william' | 'stranger'; card: string; keys: Key[];
+  /** played by the canonical head (actor.ts), not the card's face: its attention */
+  actor?: AttentionKey[] }
 
 export const TAKES: Take[] = [
   {
@@ -34,6 +39,14 @@ export const TAKES: Take[] = [
       { u: 0.62, brows: 0.7 }, { u: 0.71, turn: 5, nod: -3, eyes: 1 }, { u: 0.76, eyes: 0 }, { u: 0.78, turn: 5, nod: -3, brows: 0.7 },
       { u: 0.95, turn: 0, nod: 0, brows: 0.15 },
     ],
+  },
+  {
+    // (take 4, Astra's real test: no new pictures, the canonical head in the shot. He looks up from the book, meets the
+    // Stranger's eyes, glances at the door, back to him, down to the book: his eyes first, his head following late and
+    // only partly, his eyes kept on what he looks at as it moves)
+    id: '4', title: 'Take 4 · the actor: up, him, the door, back', shot: 8, who: 'william', card: 'william-direct', keys: [],
+    actor: [{ u: 0, look: 'book', head: 0 }, { u: 0.36, look: 'stranger', head: 0 }, { u: 0.62, head: 0.45 }, { u: 0.7, look: 'door' }, { u: 0.8, look: 'stranger' },
+      { u: 0.86, head: 0.45 }, { u: 0.92, look: 'book' }, { u: 1, head: 0.1 }],
   },
   {
     id: '22a', title: 'Take 22a · he spares him early', shot: 22, who: 'william', card: 'william-leaving',
@@ -84,4 +97,16 @@ export function trackAt(shot: number, who: string, u: number): Record<string, nu
     else { const a = ks[i - 1], b = ks[i]; out[ch] = a[ch] + (b[ch] - a[ch]) * ease((u - a.u) / (b.u - a.u)); }
   }
   return out;
+}
+
+/** the attention at a point of the shot: what he looks at now and before, how far through the saccade between them,
+ * and the head's share of the turn */
+export function attentionAt(keys: AttentionKey[], u: number, secs: number) {
+  const looks = keys.filter((k) => k.look), heads = keys.filter((k) => k.head !== undefined);
+  let i = looks.findIndex((k) => k.u > u); i = i < 0 ? looks.length - 1 : i - 1;
+  const now = looks[Math.max(0, i)], before = looks[Math.max(0, i - 1)];
+  const sacc = Math.min(1, (u - now.u) * secs / 0.15);
+  const j = heads.findIndex((k) => k.u > u);
+  const head = j === 0 ? heads[0].head! : j < 0 ? heads[heads.length - 1].head! : heads[j - 1].head! + (heads[j].head! - heads[j - 1].head!) * ease((u - heads[j - 1].u) / (heads[j].u - heads[j - 1].u));
+  return { look: now.look!, before: i > 0 ? before.look! : now.look!, sacc: ease(sacc), head };
 }

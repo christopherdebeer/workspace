@@ -14,7 +14,7 @@ export interface ActorMesh {
   position: Float32Array; normal: Float32Array; uv: Float32Array; conf: Float32Array; region: Uint8Array;
   index: Record<string, Uint32Array>;
   /** the round's observations (register.py): each one's uvs, their weights (where the card's confidence fails) */
-  obsUv?: Float32Array[]; weights?: Float32Array; observations?: string[];
+  obsUv?: Float32Array[]; weightSets?: Float32Array[]; observations?: string[];
   /** the eyes' mechanism (eyes.py): per vertex, how far it turns with the globe (the upper lid) and where the lens card replaces the reading card */
   lid?: Float32Array;
 }
@@ -24,7 +24,7 @@ export async function loadActor(base: string, id: string): Promise<ActorMesh | n
     const meta = await (await fetch(`${base}actor/${id}/head.json`)).json();
     // (two files, vertices and indices, quantised: scaled back here)
     const bufs: Record<string, ArrayBuffer> = {};
-    for (const f of ['v', 'i']) bufs[f] = await (await fetch(`${base}actor/${id}/head-${f}.bin`)).arrayBuffer();
+    for (const f of new Set(Object.values(meta.layout).map((l: any) => l.file as string))) bufs[f] = await (await fetch(`${base}actor/${id}/head-${f}.bin`)).arrayBuffer();
     const view = (k: string) => {
       const l = meta.layout[k], n = l.shape.reduce((a: number, b: number) => a * b, 1), buf = bufs[l.file];
       const raw = l.dtype === 'int16' ? new Int16Array(buf, l.offset, n) : l.dtype === 'uint16' ? new Uint16Array(buf, l.offset, n) : l.dtype === 'int8' ? new Int8Array(buf, l.offset, n) : new Uint8Array(buf, l.offset, n);
@@ -36,7 +36,7 @@ export async function loadActor(base: string, id: string): Promise<ActorMesh | n
     for (const p of meta.parts) index[p] = view(`index.${p}`) as Uint32Array;
     const obsUv = (meta.observations ?? []).map((_: string, k: number) => view(`uv${k + 1}`) as Float32Array);
     return { meta, position: view('position') as Float32Array, normal: view('normal') as Float32Array, uv: view('uv') as Float32Array, conf: view('conf') as Float32Array, region: view('region') as Uint8Array, index,
-      obsUv, weights: meta.layout.weights ? (view('weights') as Float32Array) : undefined, observations: meta.observations,
+      obsUv, weightSets: ['weights', 'weights2', 'weights3'].filter((k) => meta.layout[k]).map((k) => view(k) as Float32Array), observations: meta.observations,
       lid: meta.layout.lid ? (view('lid') as Float32Array) : undefined };
   } catch { return null; }
 }
