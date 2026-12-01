@@ -44,10 +44,25 @@ meta = json.load(open(D + 'head.json')); raw = {f: open(D + f'head-{f}.bin', 'rb
 def g(k):
     l = meta['layout'][k]; a = np.frombuffer(raw[l['file']], dtype=l['dtype'], count=int(np.prod(l['shape'])), offset=l['offset']).reshape(l['shape'])
     return a * l['scale'] if 'scale' in l else a
-P = g('position').astype(np.float64); Nn = g('normal').astype(np.float64); UV0 = g('uv'); C0 = g('conf').astype(np.float64); REG = g('region')
+P = g('position').astype(np.float64); Nn = g('normal').astype(np.float64); UV0 = g('uv'); C0 = g('conf0' if 'conf0' in meta['layout'] else 'conf').astype(np.float64); REG = g('region')
+C0_orig = C0.copy()          # (the card's confidence before this run's masks: kept as conf0, so a rerun doesn't compound them)
 I = np.concatenate([g(f'index.{p}') for p in meta['parts']]).astype(int)
 LM = np.array(meta['landmarks478'])
 det = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_path=MODEL), num_faces=1))
+# (7l: a source paints a part only where its own photograph shows that part. The temple's diagnostic found the card
+# painting skin onto the hair shell's edge, and four or five sources painting hair onto the ear. So: the hair shell only
+# from a source's hair pixels, the ear only from its skin pixels (MediaPipe's multiclass segmenter, the subject
+# isolated, each mask widened 4 px for registration). The rest of the skin keeps every source: the card's sparse fringe
+# stays painted on the forehead)
+SEGM = os.environ.get('SEG_MODEL', os.path.join(os.path.dirname(MODEL), 'selfie_multiclass.tflite'))
+segm = vision.ImageSegmenter.create_from_options(vision.ImageSegmenterOptions(base_options=mpp.BaseOptions(model_asset_path=SEGM), output_category_mask=True))
+def semantic(img_bgr):
+    m = segm.segment(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(img_bgr[..., ::-1]))).category_mask.numpy_view().copy().reshape(img_bgr.shape[:2])
+    k = np.ones((9, 9), np.uint8)
+    return cv2.dilate((m == 1).astype(np.uint8), k) > 0, cv2.dilate(((m == 2) | (m == 3)).astype(np.uint8), k) > 0
+def semantic_gate(img_bgr, ui, vi):
+    hair, skin = semantic(img_bgr); g_ = np.ones(len(ui))
+    g_[REG == 3] = hair[vi[REG == 3], ui[REG == 3]]; g_[REG == 2] = skin[vi[REG == 2], ui[REG == 2]]; return g_
 VIEWS = [('right-60', 'right60.jpg', -60, 0), ('low-jaw', 'low.png', -15, -30), ('left-60', 'left60.png', 60, 0), ('rear', 'rear.png', 180, 5),
          ('right-130', 'r8:right130.png', -130, 0), ('left-130', 'r8:left130.png', 130, 0)]
 # (the ears, marked by hand in each picture, 1024 frame: the helix's top and the lobe's bottom (y), the helix's back-most
@@ -201,7 +216,7 @@ for name, f, yaw, pitch in VIEWS:
             take = a_hair & ~filled & (den > 0.05)
             out[take] = num[take] / den[take, None]; filled |= take
         im = np.where(a[..., None], im, np.clip(out, 0, 255).astype(np.uint8))
-    conf = face * seen * inside
+    conf = face * seen * inside * semantic_gate(np.where(a[..., None], im, 128).astype(np.uint8), ui, vi)
     conf[REG == 4] = 0                         # (the eyeballs behind the lids: the card's, or nothing)
     conf[REG == 3] *= 0.25                    # (the hair shell's shape is the sheet's (hair.py): its panels lead there)
     if name in LOCAL:
@@ -242,7 +257,7 @@ if SHEET:
         face = np.clip(((Nn * vdir).sum(1) - 0.05) / 0.35, 0, 1); seen = dep <= zb[vi, ui] + 0.003
         inside = a[vi, ui] & (uv >= 0).all(1) & (uv < S).all(1)
         where = (REG == 3) | ((REG == 0) & (P[:, 2] < -0.06) & (P[:, 1] > -0.09))   # (the hair, and the skin behind the ears above the jaw: not the neck, where the panels' jacket collar stands high)
-        conf = face * seen * inside * where
+        conf = face * seen * inside * where * semantic_gate(im, ui, vi)
         r['observed'] = round(float((conf > 0.05).mean()), 3)
         if RES:
             vis = im.copy()
@@ -259,6 +274,12 @@ card_a = cv2.imread(os.path.join(here, '../../static/dialogue/', meta['identity'
 hc_, wc_ = card_a.shape[:2]
 inside_card = card_a[np.clip((UV0[:, 1] * hc_).astype(int), 0, hc_ - 1), np.clip((UV0[:, 0] * wc_).astype(int), 0, wc_ - 1), 3] > 127
 C0 = C0 * inside_card
+_cu = np.clip((UV0[:, 0] * wc_).astype(int), 0, wc_ - 1); _cv = np.clip((UV0[:, 1] * hc_).astype(int), 0, hc_ - 1)
+# (the card: the rule only where it sees the surface obliquely (its confidence under 0.85, fading in from 0.5): that's where
+# it painted skin onto the hair at the temple. Where it sees squarely it's the identity's anchor, whatever its pixel
+# shows: his left temple recedes, the shell covers it, and refusing the card there put a dark block on the card's view)
+_ss = lambda x, a_, b_: np.clip((x - a_) / (b_ - a_), 0, 1) ** 2 * (3 - 2 * np.clip((x - a_) / (b_ - a_), 0, 1))
+C0 = C0 * np.maximum(semantic_gate(np.where(card_a[..., 3:] > 127, card, 128).astype(np.uint8), _cu, _cv), _ss(C0, 0.5, 0.85))
 def sample(img, uv):
     h, w = img.shape[:2]; x = np.clip(uv[:, 0] * w, 0, w - 1).astype(int); y = np.clip(uv[:, 1] * h, 0, h - 1).astype(int); return img[y, x].astype(np.float64)
 ref_col = np.where((C0 > 0.5)[:, None], sample(card, UV0), np.nan)
@@ -302,6 +323,7 @@ add('position', np.round(P / 1e-4).astype(np.int16), 1e-4)
 add('normal', np.round(Nn * 127).astype(np.int8), 1 / 127)
 add('uv', np.round(np.clip(UV0, 0, 1) * 65535).astype(np.uint16), 1 / 65535)
 add('conf', np.round(np.clip(C0, 0, 1) * 255).astype(np.uint8), 1 / 255)
+add('conf0', np.round(np.clip(C0_orig, 0, 1) * 255).astype(np.uint8), 1 / 255)
 add('region', REG.astype(np.uint8))
 for k, o in enumerate(obs): add(f'uv{k + 1}', np.round(np.clip(o['uv'], 0, 1) * 65535).astype(np.uint16), 1 / 65535, 'o' if k < 6 else 'p')
 Wq = np.round(np.clip(Wo, 0, 1) * 255).astype(np.uint8)

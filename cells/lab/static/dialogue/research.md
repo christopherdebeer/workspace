@@ -1574,3 +1574,53 @@ flagged). 9A's envelope, fitted on A, shrinks the hair 9–13 mm. Fitted on 9A o
 
 The next production step is that candidate with appearance made over it (Astra's 9B.3), then the scalp chart and
 peripheral cards.
+
+### 7l. Toward 9B.3: the temple, diagnosed and fixed
+
+Astra's decision: keep A's face and ears; the floored 9A hair envelope is 9B.3's target; the ear investigation is
+closed for this pass, and 9B's profiles are retired as facial-shape targets. Her eye on the comparison turn, at about
+3.05 s: on both heads the dark hair above the ear ends in a blunt ledge with a fleck of flesh caught in it, and the
+sideburn reads as a separate rectangular patch.
+
+**Two new lab passes** (`gl.ts`): flat materials (skin, ear, hair, eye: no photograph) and which photograph paints each
+point (the card green, each observation its own hue, nothing magenta). `devtools/actor/temple.mjs` renders the temple
+at that angle (azimuth −79°) in the final texture, flat, by source and in clay.
+
+![The temple at −79°, before and after: final, flat materials, sources (green the card), clay](dialogue/research-actor-temple.jpg)
+
+**The diagnosis: both kinds, in different places.**
+- **The ledge is geometry:** in flat colour, the shell ends above the ear in a blunt, stepped edge standing off the
+  skin.
+- **The flesh in it is projection:** the card, seeing the temple obliquely, painted islands of skin onto the hair
+  shell.
+- **The ear was a patchwork** of four or five sources, some painting hair onto it.
+
+**The fixes:**
+- **The hair baked in** (`bake.py`): 9A's floored envelope, the production head now. The shell's edge is tapered to
+  1 mm off the scalp over 1.5 cm, so the hair meets the skin instead of stopping above it.
+- **Semantic masks** (`register.py`): a source paints the hair shell only from its own hair pixels, and the ear only
+  from its skin pixels (MediaPipe's multiclass segmenter). The rest of the skin keeps every source, so the card's sparse
+  fringe stays. For the card, the rule applies only where it sees obliquely (confidence under 0.85). Where it sees
+  squarely it's the anchor, whatever its pixel shows. Applying it everywhere put a dark block on the card's own view:
+  his left temple recedes, the shell covers it. The card's confidence before the masks is kept (`conf0`), so a rerun
+  doesn't compound them.
+- **Each part's own colour** where no photograph paints it (`fill.py`, from the card): the back of the ear's rim, which
+  his hair covers in every photograph, no longer flashes grey.
+- **Coverage, film-weighted:** 99% → 96%. The semantic masks take away paintings that used to count.
+
+![After: the card's own view (all card) and the temple at −79°, final and by source](dialogue/research-actor-temple-after.jpg)
+
+**The comparison turn, reframed** (Astra): pulled back from 0.62 to 0.95 m, the eye pivot fixed, so the occiput stays
+in frame through the turn. [Before and after](dialogue/research-actor-turn-wide.mp4).
+
+![The turn, wide: head A (top) and the 9B.3 target head (bottom)](dialogue/research-actor-turn-wide.jpg)
+
+**Take 4 in shot 8, on the new head:** [the card above, take 4 below](dialogue/research-actor-shot8-9b.mp4). The
+glance reads at screening size. As his head comes round to the Stranger, the side of his head behind the temple and
+the ear is soft, a smear rather than hair: the region the temple plate is for. This render is the baseline it'll be
+judged against.
+
+**9B.3's first plate** (`dialogue-round9b3.zip`): one photograph locked to this head at −79°. The sideburn's taper,
+the short hair in front of the tragus and a lock over the upper rim as one continuous arrangement; the card's sparse
+fringe kept; the ear sharp and the same ear. Peripheral hair cards wait for where its turn shows daylight between the
+lock and the skin.

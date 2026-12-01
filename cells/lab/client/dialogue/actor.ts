@@ -17,6 +17,8 @@ export interface ActorMesh {
   obsUv?: Float32Array[]; weightSets?: Float32Array[]; observations?: string[];
   /** the eyes' mechanism (eyes.py): per vertex, how far it turns with the globe (the upper lid) and where the lens card replaces the reading card */
   lid?: Float32Array;
+  /** each part's own colour, where no photograph paints it (fill.py) */
+  fill?: { skin: number[]; ear: number[]; hair: number[] };
 }
 
 export async function loadActor(base: string, id: string): Promise<ActorMesh | null> {
@@ -49,7 +51,7 @@ export async function loadActor(base: string, id: string): Promise<ActorMesh | n
         position[v * 3] += x * off; position[v * 3 + 1] += y * off; position[v * 3 + 2] += z * off;
       }
     }
-    return { meta, position, normal: view('normal') as Float32Array, uv: view('uv') as Float32Array, conf: view('conf') as Float32Array, region: view('region') as Uint8Array, index,
+    return { fill: meta.fill, meta, position, normal: view('normal') as Float32Array, uv: view('uv') as Float32Array, conf: view('conf') as Float32Array, region: view('region') as Uint8Array, index,
       obsUv, weightSets: ['weights', 'weights2', 'weights3'].filter((k) => meta.layout[k]).map((k) => view(k) as Float32Array), observations: meta.observations,
       lid: meta.layout.lid ? (view('lid') as Float32Array) : undefined };
   } catch { return null; }

@@ -184,10 +184,10 @@ void main(){
 // (each observation: its texture by its uv, weighted by its weight and its own cutout)
 const OBS_ACC = Array.from({ length: ACTOR_OBS }, (_, k) => {
   const uvx = `vUvp${k >> 1}.${k & 1 ? 'zw' : 'xy'}`, wx = `vOw${k >> 2}.${'xyzw'[k & 3]}`;
-  return `if(nobs>${k}){ vec4 a=texture(ot${k},${uvx}); float w=${wx}*a.a; acc+=a.rgb*w; wsum+=w; }`;
+  return `if(nobs>${k}){ vec4 a=texture(ot${k},${uvx}); float w=${wx}*a.a; acc+=a.rgb*w; wsum+=w; if(w>bw){ bw=w; bi=${k}; } }`;
 }).join('\n    ');
 const ACTOR_FS = `#version 300 es
-precision highp float; in vec3 vN, vW, vE, vCen; in vec2 vUv, vLens, vBl; in float vC, vR, vLw; ${UVLOC.map((_, i) => `in vec4 vUvp${i};`).join(' ')} ${WLOC.map((_, i) => `in vec4 vOw${i};`).join(' ')} uniform sampler2D tex, lens, blinkTex, ${Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`).join(', ')}; uniform int mode, nobs, hasLens, hasBlink; uniform vec3 eye; uniform float flag, gaze, gazeYaw, gazeLens, blink; uniform vec4 cardX, cardY; out vec4 o;
+precision highp float; in vec3 vN, vW, vE, vCen; in vec2 vUv, vLens, vBl; in float vC, vR, vLw; ${UVLOC.map((_, i) => `in vec4 vUvp${i};`).join(' ')} ${WLOC.map((_, i) => `in vec4 vOw${i};`).join(' ')} uniform sampler2D tex, lens, blinkTex, ${Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`).join(', ')}; uniform int mode, nobs, hasLens, hasBlink, hasFill; uniform vec3 eye, fillSkin, fillEar, fillHair; uniform float flag, gaze, gazeYaw, gazeLens, blink; uniform vec4 cardX, cardY; out vec4 o;
 vec3 rx(vec3 d, float a){ return vec3(d.x, d.y*cos(a)+d.z*sin(a), -d.y*sin(a)+d.z*cos(a)); }
 vec3 ry(vec3 d, float a){ return vec3(d.x*cos(a)+d.z*sin(a), d.y, -d.x*sin(a)+d.z*cos(a)); }
 vec2 card(vec3 q){ return vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.))); }
@@ -200,6 +200,7 @@ void main(){
   if(mode==2){ o=vec4(vC>.05?mix(vec3(.15,.35,.15),vec3(.3,.95,.35),vC)*sh:wo>.05?mix(vec3(.15,.2,.4),vec3(.3,.5,1.),clamp(wo,0.,1.))*sh:vec3(.85,.25,.8)*sh,1.); return; }   // (green the card, blue the observations, magenta neither)
   if(mode==4){ float d=length(eye-vW); float g=(1./d-1./1.6)/(1./.3-1./1.6); o=vec4(vec3(clamp(g,0.,1.)),1.); return; }   // (depth: light near, the plates' encoding, 0.3–1.6 m)
   if(mode==5){ o=vec4(N*.5+.5,1.); return; }                                                                            // (normals, world space)
+  if(mode==6){ vec3 m=vR>3.5?vec3(.92,.92,.9):vR>2.5?vec3(.32,.22,.16):vR>1.5?vec3(.86,.55,.5):vec3(.85,.68,.56); o=vec4(m*sh,1.); return; }   // (flat materials: skin, ear, hair, eye; no photograph)
   vec4 tc=texture(tex,vUv); float k=smoothstep(.05,.45,vC)*smoothstep(.4,.8,tc.a);   // (the card's cutout edge is unseen too)
   // (the eyes, eyes.py: off the reading gaze, the lens card round them, sampled where each point now is; on the globe,
   // the lens card's eye turned from its gaze to this one, so the iris moves on the globe)
@@ -212,11 +213,17 @@ void main(){
   // (a blink: the card's blink control (the same framing, his eyes closed) round the eye, where each point now is)
   if(hasBlink>0&&blink>0.&&vLw>0.){ vec4 bc=texture(blinkTex,vBl); float m=blink*vLw*smoothstep(.4,.8,bc.a); tc.rgb=mix(tc.rgb,bc.rgb,m); k=max(k,m); }
   // (the observations where the card's confidence fails, each by its weight and its own cutout)
-  vec3 acc=tc.rgb*k; float wsum=k;
+  vec3 acc=tc.rgb*k; float wsum=k; float bw=k; int bi=-1;   // (the strongest source: -1 the card)
   {
     ${OBS_ACC}
   }
-  vec3 un=mix(clay, clay*vec3(1.,.55,1.), flag);
+  if(mode==7){   // (which photograph paints each point: the card green, each observation its own hue, nothing magenta)
+    vec3 pal[12]=vec3[12](vec3(.95,.55,.1),vec3(.2,.6,1.),vec3(.95,.85,.2),vec3(.6,.3,.9),vec3(.1,.85,.85),vec3(.9,.3,.3),vec3(.5,.8,.3),vec3(.9,.5,.8),vec3(.6,.6,.6),vec3(.3,.3,.9),vec3(.8,.7,.5),vec3(.4,.9,.6));
+    vec3 c=wsum<.05?vec3(.85,.25,.8):bi<0?vec3(.25,.8,.3):pal[bi]; o=vec4(c*sh,1.); return;
+  }
+  // (where no photograph paints: the part's own colour (head.json fill, from the card), lightly shaded; the flag shows magenta)
+  vec3 part=vR>3.5?vec3(.9):vR>2.5?fillHair:vR>1.5?fillEar:fillSkin;
+  vec3 un=flag>.5?clay*vec3(1.,.55,1.):hasFill>0?part*(.75+.45*(sh-.55)):clay;
   o=vec4(wsum>1e-3?mix(un,acc/wsum,clamp(wsum,0.,1.)):un,1.);
 }`;
 const LINE_VS = `#version 300 es
@@ -318,7 +325,7 @@ export class Renderer {
   private cardTex = new Map<string, WebGLTexture>();
   private relief: WebGLProgram; private ru: Record<string, WebGLUniformLocation | null>;
   private actor: WebGLProgram; private au: Record<string, WebGLUniformLocation | null>;
-  private actors = new Map<string, { vao: WebGLVertexArrayObject; parts: { buf: WebGLBuffer; count: number }[]; lines: { buf: WebGLBuffer; count: number }; nobs: number }>();
+  private actors = new Map<string, { vao: WebGLVertexArrayObject; parts: { buf: WebGLBuffer; count: number }[]; lines: { buf: WebGLBuffer; count: number }; nobs: number; fill?: { skin: number[]; ear: number[]; hair: number[] } }>();
   private reliefMesh = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   private pu: Record<string, WebGLUniformLocation | null>;
   private meshVao = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
@@ -337,7 +344,7 @@ export class Renderer {
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
     this.actor = compile(gl, ACTOR_VS, ACTOR_FS);
-    this.au = Object.fromEntries(['vp', 'model', 'tex', 'mode', 'eye', 'flag', ...Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`), 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'blink', 'blinkTex', 'hasBlink', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
+    this.au = Object.fromEntries(['vp', 'model', 'tex', 'mode', 'eye', 'flag', ...Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`), 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'blink', 'blinkTex', 'hasBlink', 'hasFill', 'fillSkin', 'fillEar', 'fillHair', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
     this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'tpiv', 'tyr', 'tyaw', 'add', 'gain', 'ci0', 'ci1', 'ci2', 'cm0', 'cm1', 'cm2', 'cw0', 'cw1', 'cw2', 'csz', 'cut', 'useCut'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
@@ -583,7 +590,7 @@ export class Renderer {
   hasRelief(id: string) { return this.reliefMesh.has(id); }
 
   /** a canonical actor's mesh (actor.ts): its vertex streams and its parts' indices, and every edge once for the wireframe */
-  addActor(id: string, m: { position: Float32Array; normal: Float32Array; uv: Float32Array; conf: Float32Array; region: Uint8Array; index: Record<string, Uint32Array>; obsUv?: Float32Array[]; weightSets?: Float32Array[]; lid?: Float32Array }) {
+  addActor(id: string, m: { fill?: { skin: number[]; ear: number[]; hair: number[] }; position: Float32Array; normal: Float32Array; uv: Float32Array; conf: Float32Array; region: Uint8Array; index: Record<string, Uint32Array>; obsUv?: Float32Array[]; weightSets?: Float32Array[]; lid?: Float32Array }) {
     const gl = this.gl, vao = gl.createVertexArray()!; gl.bindVertexArray(vao);
     const attr = (loc: number, data: Float32Array, size: number) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
     attr(0, m.position, 3); attr(1, m.normal, 3); attr(2, m.uv, 2); attr(3, m.conf, 1); attr(4, Float32Array.from(m.region), 1);
@@ -606,7 +613,7 @@ export class Renderer {
     }
     const lb = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(edges), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    this.actors.set(id, { vao, parts, lines: { buf: lb, count: edges.length }, nobs });
+    this.actors.set(id, { vao, parts, lines: { buf: lb, count: edges.length }, nobs, fill: m.fill });
   }
   hasActor(id: string) { return this.actors.has(id); }
   /** draw a canonical actor: `model` head space to world; `tex` its identity card; mode 0 photographic, 1 clay, 2
@@ -619,6 +626,8 @@ export class Renderer {
     gl.uniform1i(this.au.mode, mode); gl.uniform1f(this.au.flag, flag);
     if (t) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.au.tex, 0); }
     gl.uniform1i(this.au.nobs, nobs);
+    const fl = a.fill; gl.uniform1i(this.au.hasFill, fl ? 1 : 0);
+    if (fl) { gl.uniform3fv(this.au.fillSkin, fl.skin); gl.uniform3fv(this.au.fillEar, fl.ear); gl.uniform3fv(this.au.fillHair, fl.hair); }
     // (the eyes' mechanism: the gaze off reading, radians + up; the lens card, its gaze; the card's affine camera)
     const lt = eyes ? this.cardTex.get(eyes.lensTex) : undefined;
     gl.uniform1i(this.au.hasLens, lt && eyes ? 1 : 0); gl.uniform1f(this.au.gaze, eyes?.gaze ?? 0); gl.uniform1f(this.au.gazeYaw, eyes?.yaw ?? 0); gl.uniform1f(this.au.gazeLens, eyes?.gazeLens ?? 1);

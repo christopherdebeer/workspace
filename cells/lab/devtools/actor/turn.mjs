@@ -14,7 +14,7 @@ await withWood(async (lab) => {
   const n = Math.round(secs * 24);
   for (let k = 0; k < n; k++) {
     const u = k / (n - 1), e = u * u * (3 - 2 * u);
-    await page.evaluate((o) => window.__actor.set(o), { camYaw: a + (b - a) * e, camPitch: 8, dist: 0.62, mm: 50, mode: pass, flag: 0, ref: false, aboutNeck: false, headYaw: 0, headPitch: 0, gaze: 0, gazeYaw: 0, t: -1, obs: true });
+    await page.evaluate((o) => window.__actor.set(o), { camYaw: a + (b - a) * e, camPitch: 8, dist: Number(process.env.DIST ?? 0.62), mm: 50, mode: pass, flag: 0, ref: false, aboutNeck: false, headYaw: 0, headPitch: 0, gaze: 0, gazeYaw: 0, t: -1, obs: true });
     await page.screenshot({ path: join(out, `f${String(k).padStart(4, '0')}.png`) });
   }
 });
