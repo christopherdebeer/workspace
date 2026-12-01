@@ -1,0 +1,89 @@
+{
+ "turn-c3": {
+  "solved_yaw_deg": -26.4,
+  "errors_by_correction": {
+   "x0": {
+    "top": 44.6,
+    "bottom": 43.7,
+    "tragus": 38.5,
+    "lobeattach": 28.8
+   },
+   "x0.5": {
+    "top": 50.3,
+    "bottom": 48.1,
+    "tragus": 43.0,
+    "lobeattach": 33.0
+   },
+   "x1.0": {
+    "top": 56.1,
+    "bottom": 52.7,
+    "tragus": 47.6,
+    "lobeattach": 37.6
+   },
+   "x1.5": {
+    "top": 62.2,
+    "bottom": 57.5,
+    "tragus": 52.4,
+    "lobeattach": 42.3
+   }
+  }
+ },
+ "window": {
+  "solved_yaw_deg": -26.5,
+  "errors_by_correction": {
+   "x0": {
+    "top": 58.2,
+    "bottom": 55.8,
+    "tragus": 45.1,
+    "lobeattach": 42.5
+   },
+   "x0.5": {
+    "top": 62.5,
+    "bottom": 58.3,
+    "tragus": 48.7,
+    "lobeattach": 45.7
+   },
+   "x1.0": {
+    "top": 67.3,
+    "bottom": 61.4,
+    "tragus": 52.8,
+    "lobeattach": 49.3
+   },
+   "x1.5": {
+    "top": 72.7,
+    "bottom": 64.8,
+    "tragus": 57.3,
+    "lobeattach": 53.3
+   }
+  }
+ },
+ "turn-window": {
+  "solved_yaw_deg": -40.6,
+  "errors_by_correction": {
+   "x0": {
+    "top": 36.8,
+    "bottom": 30.7,
+    "tragus": 41.8,
+    "lobeattach": 26.8
+   },
+   "x0.5": {
+    "top": 43.3,
+    "bottom": 35.6,
+    "tragus": 47.1,
+    "lobeattach": 31.9
+   },
+   "x1.0": {
+    "top": 50.5,
+    "bottom": 41.0,
+    "tragus": 52.6,
+    "lobeattach": 37.3
+   },
+   "x1.5": {
+    "top": 58.3,
+    "bottom": 47.0,
+    "tragus": 58.5,
+    "lobeattach": 43.2
+   }
+  }
+ }
+}

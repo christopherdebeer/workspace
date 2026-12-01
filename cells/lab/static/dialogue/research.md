@@ -1411,3 +1411,96 @@ the panel's edge; the 70° one is sound.
 
 **The slow turn, production and diagnostic** (the sources: green the card, blue the observations, magenta neither) for
 head A, under the lab's fixed light: [the turn, both modes](dialogue/research-actor-turn-diag.mp4).
+
+### 7j. Before 9B: the solver, the diagnostics, the hair and the ear (Astra's four investigations)
+
+Astra's challenge: the ears may not be the principal problem. The camera solve uses a head whose anatomy is uncertain
+to place the images meant to resolve it. The diagnostics showed artefacts. And the hair's gain hadn't been tested on
+the head as it is. All four checked; the reusable parts are now one module (`devtools/actor/recon.py`, generic over the
+actor), with the drivers `calibrate9.py`, `calib.mjs` and `turnaround.py`.
+
+**1. The solver's round trip** (`calibrate9.json`). The head rendered at exactly known cameras; the whole pipeline run
+on the renders: MediaPipe's landmarks, marks at the features 9A was marked at (as a hand marks them: the visible
+extreme), the same orbit solve. Azimuth error in degrees:
+
+| Rendered at | 0° | 45° | 90° | 135° | 180° | 225° | 270° | 315° |
+|---|---|---|---|---|---|---|---|---|
+| Near-orthographic, 10° up | −1.5 | **−8.6** | +4.1 | −2.9 | — | **−17.5** | +2.1 | **+4.7** |
+| 85 mm | −1.4 | −8.0 | +2.0 | +3.5 | — | −9.6 | +3.9 | +3.9 |
+| Elevation 0° | −0.8 | −6.2 | −4.0 | +2.1 | — | −0.6 | +1.4 | +7.6 |
+| Elevation 20° | −1.4 | −9.9 | +2.8 | −2.6 | +12.6 | +4.0 | −1.1 | +3.6 |
+| Framing varied | −1.5 | −8.1 | +4.1 | −8.6 | — | −13.5 | −0.9 | +5.6 |
+| **Attachment marks instead** | −1.0 | −7.6 | **−0.8** | 0.0 | — | 0.0 | **+0.9** | +3.5 |
+
+- **The face landmarks pull a 45° camera about 8° toward the front**, on our own clean renders. MediaPipe frontalises
+  oblique faces. So part of 9A's anterior pull is the detector, not the anatomy.
+- **A rear oblique placed by one ear is unreliable** (up to 17°).
+- **The ear's attachment marks** (the tragus, the lobe's root) instead of the helix's top bring the profiles within
+  1°. The helix's top, often under his hair, is a poor landmark, as Astra said.
+- **Elevation is recovered within 2–3°;** focal length and framing change little.
+
+**The coupling.** The head rendered with a known error, solved with the head as it is:
+- **Ears 15 mm further back:** both profiles pull toward the front (90° → about −12°, 270° → about +10°), the same
+  signature as 9A's 70° and 289°.
+- **The face 15% shallower:** the opposite (toward the back).
+
+So 9A's anterior pull is consistent with its ears sitting further back relative to the face than ours, *plus* the
+detector's frontal pull. But a camera error and an ear depth are nearly the same signal. In a profile, 1° of yaw moves
+the ear's marks almost exactly as 1 mm of the ear root's depth does (|cos| 0.93–0.96).
+
+**2. Diagnostic integrity.**
+- **A real bug, found by Astra's eye:** the label renderer drew its triangles nearest first. The back of the hair
+  shell painted over the face, so in 7i the hair's visible boundary crossed the brows. Every hair and hairline figure
+  there was of the wrong surface, and 9A's hair envelope was fitted against it. Fixed; all reported again below. The
+  head's silhouette (a union) was unaffected.
+- **The segmentation is isolated to the subject:** stray fragments (the green contours outside him) are dropped.
+- **The ear's marks are separate:** the attachment (the tragus, the lobe's root) from the occludable extremes (the
+  helix's top).
+
+**3. The hair, on the head as it is.** 9A's hair envelope, fitted only to 9A's hair (with the renderer fixed):
+
+| Held-out card | A: head / hair | A + 9A hair (refitted on A): head / hair |
+|---|---|---|
+| `turn-c3` | 0.757 / 0.544 | **0.781 / 0.583** |
+| `window` | 0.824 / 0.651 | **0.845 / 0.717** |
+| `turn-window` | 0.767 / 0.590 | **0.769 / 0.609** |
+
+The hairline (the hair against the skin above the brows) improves too: 0.48 → 0.52, 0.41 → 0.53, 0.55 → 0.66 (on C,
+`turnaround.json`). The gain survives without C's rejected anatomy. It's the one change that generalises. Still not
+applied: moved hair needs pictures made over it.
+
+**4. The ear, decomposed.** Its root (height, depth), the pinna's size, flare and tilt, apart from the face and the
+camera:
+- **Sensitivity:**
+  - In the profiles, the root's depth and the camera's yaw are almost indistinguishable (|cos| 0.93–0.96).
+  - On the 3/4 cards, the root's height is (0.74–0.97).
+  - The pinna's size, flare and tilt move the marks a third as much as the root does, and differently.
+- **Fitted on 9A's profiles:** with the cameras fixed, his right ear's root 7 mm up and 4 mm back, the pinna 1.5%
+  smaller. With the profiles' yaw free within ±5°, the right profile takes −8.6° and the root moves only 3.7 mm up.
+  Neither fit improves the held-out cards' ears.
+- **The held-out ear test itself is weak:** on a 3/4 card the face's landmarks barely pin the camera's yaw. Turning
+  `turn-c3`'s camera 15–20° further round halves its ear error (34 → 12–15 px) for 1–3 px of face fit; `turn-window`
+  alike (34 → 14). That's the direction of the detector's frontal pull, though it accounts for only about 5° at these
+  angles. `window` is different: a 10° turn improves both its face (6.1 → 4.7 px) and its ear, but the ear stays
+  35 px out. That's the one genuine ear discrepancy that no camera explains.
+
+**Judgement:** the ear's place is not determined by what we have. The camera's yaw absorbs it in every view that sees
+it. The next images have to break that tie: a true profile pins the ear to the face only if the face's own profile
+pins the camera. That's round 9B.1 (`dialogue-round9b.zip`): two true profiles, the ear's root clear, the far eye
+hidden, the neck bare.
+
+**The hair as more than a shell** (Astra: the diagnostic turn shows the hair reads as a textured solid). A design, for
+after 9B:
+- **A persistent scalp chart:** the scalp under the hair parametrised once (round the head, and up from the hairline),
+  so every hair feature has a place on the skull that doesn't depend on any photograph.
+- **One hairline,** a closed curve in that chart: across the brow (from the card), down to the sideburns and round the
+  ears (from the profiles), the nape (from 9C). The semantic boundary, one in 3D; every photograph contributes
+  appearance relative to it, not a hairline of its own.
+- **The envelope** a thickness field over the chart (9A's spherical-harmonic fit is its smooth version).
+- **Peripheral cards:** 60–120 narrow textured quads rooted on the shell near the hairline and along the silhouette's
+  band (the temples, over and behind the ears, the nape), laid along a flow field in the chart (the strands'
+  direction, from the photographs' local orientation), 2–5 cm long, with soft alpha. They carry the irregular
+  silhouette, the hair over the ear's top and onto the skin, and the curls; the shell keeps the mass.
+- **Their appearance:** strand clumps cut from the card and the observations, at the cards' own roots, so the
+  photographs stay the source and the geometry carries the shape.
+- **Judged by:** the held-out cards' outlines at the periphery, and the slow turn's stability.

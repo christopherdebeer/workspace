@@ -169,7 +169,9 @@ def solve_free(o, P, L):
 def render(o, P, Rm, s, t):
     uv = proj(Rm, s, t, P); dep = (P @ np.cross(Rm[0], Rm[1]))[TRIS].mean(1)
     img = np.zeros(o['im'].shape[:2], np.uint8)
-    for i in np.argsort(dep): cv2.fillConvexPoly(img, uv[TRIS[i]].astype(np.int32), int(LAB[i]))
+    # (painter's order, far to near: dep is the depth away from the camera, so the largest first. 7i had it reversed: the
+    # back of the hair shell painted over the face, and every hair and hairline measure there was of the wrong surface)
+    for i in np.argsort(-dep): cv2.fillConvexPoly(img, uv[TRIS[i]].astype(np.int32), int(LAB[i]))
     return img, uv
 def measures(o, P, L, Rm, s, t):
     out = {}
