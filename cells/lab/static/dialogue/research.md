@@ -1550,10 +1550,9 @@ flagged). 9A's envelope, fitted on A, shrinks the hair 9–13 mm. Fitted on 9A o
 | Held-out head outline | 0.757 · 0.824 · 0.767 | **0.810 · 0.842 · 0.791** |
 | Held-out hair outline | 0.544 · 0.651 · 0.590 | **0.593 · 0.652 · 0.602** |
 | Held-out hairline | 0.48 · 0.41 · 0.55 | 0.49 · 0.40 · 0.54 |
-| 9B head outline | 0.779 · 0.801 | **0.818 · 0.818**¹ |
+| 9B head outline | 0.779 · 0.801 | **0.803 · 0.818** |
 | 9B hair outline | 0.592 · 0.586 | **0.622 · 0.600** |
 
-¹ 0.803 for his right, 0.818 for his left.
 
 - **The floor matters.** Without it, the shell went inside the skull at the front, where it stood only 2 mm off, and
   uncovered untextured scalp: a grey band across the hairline in the turn, and the hairline's apparent gain. With it,
