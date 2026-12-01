@@ -25,6 +25,8 @@ export class Voice {
   private buffers = new Map<string, AudioBuffer>();
   private bytes = new Map<string, ArrayBuffer>();
   private cues: Cue[] = [];
+  /** each take's mouth track (devtools/voice/envelopes.py): loudness every 10 ms, and its syllables' onsets and shapes */
+  private env = new Map<string, { env: number[]; syl: [number, string][] }>();
   cast: { william: string; stranger: string; announcer: string } = { william: '', stranger: '', announcer: '' };
   private shotOf: (t: number) => number = () => 0;
   constructor(private base: string, q: URLSearchParams) {
@@ -37,6 +39,7 @@ export class Voice {
       const r = await fetch(`${this.base}voices.json`);
       this.short = await r.json();
       this.takes = this.short?.takes ?? [];
+      try { const e = await (await fetch(`${this.base}vo-env.json`)).json(); for (const [f, v] of Object.entries(e)) this.env.set(f, v as { env: number[]; syl: [number, string][] }); } catch { /* lips from the text, then */ }
       // (fetched now, decoded once there's a context to decode them with)
       await Promise.all(this.takes.map(async (k) => { try { this.bytes.set(k.file, await (await fetch(this.base + k.file)).arrayBuffer()); } catch { /* a take that won't load stays silent */ } }));
       this.decode();
@@ -61,6 +64,25 @@ export class Voice {
       if (c) this.plan.push({ at: c.from, take });
     }
   }
+  /**
+   * The mouth of `who` at film time t, from the take of this cast that's sounding there (whether or not sound is on:
+   * a muted film still moves its lips): how open (0–1, from the take's loudness) and the syllable's shape. Null where
+   * no take of his is under way.
+   */
+  mouthAt(who: string, t: number): { open: number; shape: string; onset: number } | null {
+    for (const p of this.plan) {
+      if (p.take.who !== who || t < p.at || t >= p.at + p.take.secs) continue;
+      const e = this.env.get(p.take.file); if (!e) return null;
+      const x = t - p.at, i = Math.min(e.env.length - 1, Math.max(0, Math.floor(x / 0.01)));
+      const level = e.env[i] / 255, open = Math.min(1, Math.max(0, (level - 0.4) / 0.42));
+      let shape = 'ah', onset = -1;
+      for (const [at, sh] of e.syl) { if (at <= x + 0.02) { shape = sh; onset = at; } else break; }
+      return { open, shape, onset: onset < 0 ? 1 : x - onset };
+    }
+    return null;
+  }
+  /** whether this cast has a take of `who` for the cue starting at `from` */
+  covers(who: string, from: number) { return this.plan.some((p) => p.take.who === who && Math.abs(p.at - from) < 1e-3); }
   /** how many of the film's spoken lines this cast has a take for */
   get coverage() { return this.plan.length; }
   /** the one audio context (made on the first tap), for the carriage's sound to share */

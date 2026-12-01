@@ -17,7 +17,8 @@ import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots
 import { Voice } from './voice';
 import { STILLS } from './stills';
 import { TAKES, takeAt, trackAt, type Take } from './takes';
-import { faceAt } from './face';
+import { faceAt, setHasTake } from './face';
+import { applyScreening, SCREENING_KEYS } from './screening';
 import { cutFor, cutB, cutC, pathAt, layout as cutLayout, type Cut } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
@@ -29,6 +30,8 @@ import { ACTORS, type ActorPlate } from './actors';
 import { clamp, dot, lookAt, mul, norm, ortho, perspective, project, rotY, sub, vfovAt, vfovFor, cross, type M4, type V3 } from './m';
 
 const q = new URLSearchParams(location.search);
+// (a named screening sets what the page doesn't: screening.ts)
+const SCREENING = applyScreening(q);
 const preview = q.has('preview');
 if (preview) document.body.classList.add('preview');
 /** `?plate`: the picture alone, filling the page at one pixel per pixel, nothing over it (for rendering plates) */
@@ -242,6 +245,27 @@ $('vo').onclick = () => { VO.unlock(); nextCast(); };
 $('cutbtn').onclick = () => { VO.unlock(); if ($('cutmenu').hidden) openCutMenu(); else closeCutMenu(); };
 // (production: every tool, in one panel over the picture)
 $('prodbtn').onclick = () => { const p = $('prod'); p.hidden = !p.hidden; sync(); };
+// (the film as it's set now, as a link that plays exactly it, and whether the assets still match a screening's)
+let manifestDigest = '';
+fetch((document.documentElement.dataset.assets ?? '') + 'manifest.json').then((r) => r.json()).then((m) => { manifestDigest = m.digest; sync(); }).catch(() => {});
+function screeningLink() {
+  const u = new URLSearchParams();
+  if (CUT) { const [c, e] = CUT.id === 'c' ? ['c', ''] : CUT.id === 'c-stay' ? ['c', 'stay'] : ['b', CUT.id.slice(2)]; u.set('cut', c); if (e) u.set('end', e); }
+  if (voiceOn) { u.set('william', VO.cast.william); u.set('stranger', VO.cast.stranger); } else u.set('voice', '0');
+  if (TAKE) u.set('take', TAKE.id);
+  u.set('heads', String(HEADS)); if (HANDHELD) u.set('ride', 'handheld');
+  if (RELIEF_K !== 1) u.set('relief', String(RELIEF_K)); if (!RELIEF) u.set('relief', '0');
+  if (!REVISED) u.set('rev', '0');
+  u.set('cc', cc ? '1' : '0');
+  if (manifestDigest) u.set('assets', manifestDigest);
+  return `${location.origin}${location.pathname}?${u}`;
+}
+$('sharebtn').onclick = () => {
+  const link = screeningLink(), b = $('sharebtn');
+  const done = (ok: boolean) => { b.textContent = ok ? 'Link copied' : 'Copy failed: see the console'; setTimeout(() => { b.textContent = 'Copy screening link'; }, 2000); };
+  console.log('screening:', link);
+  (navigator.clipboard?.writeText(link) ?? Promise.reject()).then(() => done(true), () => { prompt('The screening link', link); done(false); });
+};
 // (sound: the voices and the carriage together, off and back as they were)
 let muted = q.get('mute') === '1';
 $('snd').onclick = () => { VO.unlock(); muted = !muted; applyMute(); sync(); };
@@ -300,6 +324,7 @@ $('takebtn').onclick = () => { VO.unlock(); nextTake(); };
 // (the first tap or key anywhere arms the sound)
 for (const ev of ['pointerdown', 'keydown'] as const) addEventListener(ev, () => VO.unlock(), { once: true, capture: true });
 VO.load(CUES, (x) => SHOTS[shotAt(x)].n).then(() => sync());
+setHasTake((who, c) => VO.covers(who, c.from));
 const nextPass = () => {
   pass = PASSES[(PASSES.indexOf(pass) + 1) % PASSES.length];
   if (projPass(pass) && !obs) loadObservations(MINE);
@@ -979,7 +1004,7 @@ function draw() {
         const twisted = (p: V3): V3 => { const r = rotY([p[0] - hips[0], 0, p[2] - hips[2]], chest); return [hips[0] + r[0], p[1], hips[2] + r[2]]; };
         const pivNow = chest ? twisted(piv) : piv;
         // (the face: blinks, his lines' mouth shapes, the shot's track, the take; face.ts)
-        const fc = faceAt(card, who, ts, CUES, tk, trackAt(shot.n, who, u));
+        const fc = faceAt(card, who, ts, CUES, tk, trackAt(shot.n, who, u), voiceOn ? (w, x) => VO.mouthAt(w, x) : undefined);
         const morph = fc.length ? { size: [card.width, card.height] as [number, number], controls: fc } : undefined;
         return { corners: rq.corners, ref: basis, hd: dot(sub(mid(J[14], J[15]), rc.eye), fw), k: RELIEF_K,
           head: { pivot: pivNow, axis, rise: [neck[1] + 0.25 * (ears[1] - neck[1]), neck[1] + 0.75 * (ears[1] - neck[1])], yaw: hm.yaw, pitch: hm.pitch, trunk }, morph };
@@ -1064,8 +1089,9 @@ function draw() {
     capEl.hidden = !cue;
   }
   const revised = shot.mm !== shot.bibleMm || shot.camera !== shot.row.camera || shot.secs !== shot.row.secs || shot.see !== shot.row.see;
-  $('shotline').textContent = CUT && clip ? `${CUT.title} · ${at.k + 1} / ${CUT.clips.length} · shot ${shot.n} · ${clip.note}`
-    : `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.camera ? ' · ' + shot.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}${revised ? ' · revised' : ''}`;
+  const stale = q.get('assets') && manifestDigest && q.get('assets') !== manifestDigest;
+  $('shotline').textContent = (SCREENING ? `Screening: ${SCREENING.title}${stale ? ' (the assets have changed since)' : ''} · ` : stale ? 'The assets have changed since this link was made · ' : '') + (CUT && clip ? `${CUT.title} · ${at.k + 1} / ${CUT.clips.length} · shot ${shot.n} · ${clip.note}`
+    : `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.camera ? ' · ' + shot.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}${revised ? ' · revised' : ''}`);
   panel.update(i);
   // on a phone the sheet fills the space between the picture and the timeline
   const sh = $('sheet');
@@ -1131,6 +1157,8 @@ function tick(now: number) {
   setPass: (p: Pass) => { pass = p; sync(); },
   plate: () => plateInfo(),
   /** look through any camera, without a reload (the solver's loop): eye, target, lens in mm */
+  /** the mouth the recorded take gives a man at film time x (face.ts) */
+  mouth: (who: string, x: number) => VO.mouthAt(who, x),
   /** a directed take by id ('1', '2', '3'), or null */
   take: (id: string | null) => { TAKE = TAKES.find((x) => x.id === id) ?? null; sync(); draw(); },
   /** depth in a held shot: heads (0 still, 1, 2 doubled) and the handheld camera */

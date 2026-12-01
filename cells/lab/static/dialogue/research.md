@@ -696,3 +696,35 @@ plan inset on by default):
 never leaves its seat. William squeezes out of frame, and it holds on the Stranger beside the empty place, going to
 black before he reaches for his notebook. It's the purest test of sustained performance, with no moving-camera
 reconstruction at the end.
+
+### 6b. Screenings, and lips timed by the voice
+
+**Screenings** (`client/dialogue/screening.ts`): a reproducible showing.
+- **What one fixes:** everything that decides what's seen and heard, as page parameters:
+  - the cut and its ending;
+  - the cast (or no voices);
+  - a directed take, the heads' drift (0 for stillness), the handheld float, the relief;
+  - the sheet as written or revised, and captions.
+- **Which assets:** it also carries the assets' digest, `static/dialogue/manifest.json`, a short hash of every file
+  the player draws or plays (`devtools/dialogue-manifest.py`; rerun before deploying new pictures or voices). A
+  screening whose digest no longer matches says so in Production: "the assets have changed since".
+- **Using one:**
+  - `?screening=<id>` plays a named one. Two are defined: cut C for review, and cut B's Stranger ending with still
+    heads.
+  - Production → Copy screening link makes a link of the film as it's set now.
+  - A link's own parameters win over its screening's.
+- **What fixes the frames:** the title holds until every picture is in, so the first frame doesn't depend on load
+  order.
+
+**Lips from the recordings** (`devtools/voice/envelopes.py` → `vo-env.json`, 42 takes, 42 KB):
+- **What's stored:** each take's loudness every 10 ms, and its syllables. The onsets are the envelope's rises; the
+  shapes come from the line's text in order, spread over the onsets.
+- **How it plays:** while a take of this cast is under way, the mouth opens with the voice's own loudness (closed in
+  its pauses and breaths) and changes shape at its syllables. An m, b or p closes the lips for the first 70 ms of
+  its syllable. Change the cast and the lips change with it. A muted film still moves its lips.
+- **Fallback:** the text's own timing only for a line no take of this cast covers.
+- **Cost:** computed offline, so it works before anyone taps (audio can't be decoded until then) and in headless
+  checks.
+
+In 20, "More like an accountant" now has a closed mouth before the voice starts, opens on "More", closes between
+words, and opens wide on "-count-". Before, it opened and closed at a steady four times a second from the cue.

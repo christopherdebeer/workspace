@@ -14,6 +14,9 @@ import type { ActorPlate } from './actors';
 import type { Cue } from './shots';
 
 export type Weights = Record<string, number>;
+/** whether this cast has a take for a cue (set by the player): a voiced line between syllables is silent, not text-timed */
+export let hasTake: (who: string, c: Cue) => boolean = () => false;
+export function setHasTake(f: typeof hasTake) { hasTake = f; }
 
 /** a blink's weight for this man at time t (0 open, 1 closed) */
 export function blinkAt(who: string, t: number) {
@@ -59,7 +62,9 @@ export function speaking(who: string, t: number, cues: Cue[]) {
 }
 
 /** a card's control weights at time t; `take` the take's channels if one directs it, `track` the shot's standing ones */
-export function faceAt(card: ActorPlate, who: string, t: number, cues: Cue[], take: { eyes: number; brows: number; chest: number } | null, track: Weights) {
+/** the mouth from the recorded take sounding (voice.ts, `mouthAt`), where there is one */
+export type MouthSource = (who: string, t: number) => { open: number; shape: string; onset: number } | null;
+export function faceAt(card: ActorPlate, who: string, t: number, cues: Cue[], take: { eyes: number; brows: number; chest: number } | null, track: Weights, voiced?: MouthSource) {
   const ctl = card.controls; if (!ctl) return [];
   const w: Weights = {};
   // (eyes: the take's, else a blink)
@@ -68,7 +73,11 @@ export function faceAt(card: ActorPlate, who: string, t: number, cues: Cue[], ta
   if (take && take.brows > 0 && ctl.heardbrows) w.heardbrows = take.brows;
   if (take && ctl.turned) w.turned = Math.min(1, Math.max(0, take.chest / 20));
   // (the mouth: his line, else the track's, else at rest)
-  const sp = card.visemes ? speaking(who, t, cues) : null;
+  // (the recorded take's loudness and syllables where it's sounding; an m, b or p closes the lips for the first 70 ms of
+  // its syllable; the text's own timing only where no take of this cast exists)
+  const vm = card.visemes && voiced ? voiced(who, t) : null;
+  const sp = vm ? (vm.shape === 'mm' && vm.onset < 0.07 ? { shape: 'mm' as const, open: 1 } : { shape: (vm.shape === 'mm' ? 'ah' : vm.shape) as 'ah' | 'oo' | 'ee', open: vm.open })
+    : card.visemes && (!voiced || !cues.some((c) => c.who.toLowerCase().includes(who) && t >= c.from && t <= c.to && hasTake(who, c))) ? speaking(who, t, cues) : null;
   if (sp && card.visemes) {
     if (card.openMouth) { if (card.rest) w[card.rest] = sp.shape === 'mm' ? 1 : 1 - sp.open; }
     else { const id = sp.shape === 'rest' ? undefined : card.visemes[sp.shape]; if (id) w[id] = sp.open; }
