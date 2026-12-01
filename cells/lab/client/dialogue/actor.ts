@@ -51,8 +51,16 @@ export async function loadActor(base: string, id: string): Promise<ActorMesh | n
         position[v * 3] += x * off; position[v * 3 + 1] += y * off; position[v * 3 + 2] += z * off;
       }
     }
+    // (a named observation left out, ?skipobs=right-temple: its weight zeroed, for a comparison with and without it)
+    const skip = (new URLSearchParams(location.search).get('skipobs') ?? '').split(',').filter(Boolean);
+    const weightSets = ['weights', 'weights2', 'weights3'].filter((k) => meta.layout[k]).map((k) => view(k) as Float32Array);
+    (meta.observations ?? []).forEach((f: string, k: number) => {
+      if (!skip.some((s) => f.includes(`o-${s}.`))) return;
+      const w = weightSets[k >> 2]; if (!w) return;
+      for (let v = k & 3; v < w.length; v += 4) w[v] = 0;
+    });
     return { fill: meta.fill, meta, position, normal: view('normal') as Float32Array, uv: view('uv') as Float32Array, conf: view('conf') as Float32Array, region: view('region') as Uint8Array, index,
-      obsUv, weightSets: ['weights', 'weights2', 'weights3'].filter((k) => meta.layout[k]).map((k) => view(k) as Float32Array), observations: meta.observations,
+      obsUv, weightSets, observations: meta.observations,
       lid: meta.layout.lid ? (view('lid') as Float32Array) : undefined };
   } catch { return null; }
 }

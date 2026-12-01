@@ -187,6 +187,17 @@
    ],
    "scale": 1.5259021896696422e-05
   },
+  "uv12": {
+   "file": "p",
+   "offset": 393660,
+   "bytes": 78732,
+   "dtype": "uint16",
+   "shape": [
+    19683,
+    2
+   ],
+   "scale": 1.5259021896696422e-05
+  },
   "weights": {
    "file": "v",
    "offset": 314936,
@@ -2736,7 +2747,7 @@
   "vertices": 19683,
   "triangles": 39048,
   "observedCard": 0.395,
-  "observedAll": 0.691
+  "observedAll": 0.692
  },
  "observations": [
   "actor/william/o-right-60.webp",
@@ -2745,6 +2756,7 @@
   "actor/william/o-rear.webp",
   "actor/william/o-right-130.webp",
   "actor/william/o-left-130.webp",
+  "actor/william/o-right-temple.webp",
   "actor/william/o-sheet-rear-right.webp",
   "actor/william/o-sheet-threequarter-right.webp",
   "actor/william/o-sheet-front-left.webp",

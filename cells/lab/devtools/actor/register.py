@@ -64,7 +64,7 @@ def semantic_gate(img_bgr, ui, vi):
     hair, skin = semantic(img_bgr); g_ = np.ones(len(ui))
     g_[REG == 3] = hair[vi[REG == 3], ui[REG == 3]]; g_[REG == 2] = skin[vi[REG == 2], ui[REG == 2]]; return g_
 VIEWS = [('right-60', 'right60.jpg', -60, 0), ('low-jaw', 'low.png', -15, -30), ('left-60', 'left60.png', 60, 0), ('rear', 'rear.png', 180, 5),
-         ('right-130', 'r8:right130.png', -130, 0), ('left-130', 'r8:left130.png', 130, 0)]
+         ('right-130', 'r8:right130.png', -130, 0), ('left-130', 'r8:left130.png', 130, 0), ('right-temple', 'r8:right-temple.png', -79, 8)]
 # (the ears, marked by hand in each picture, 1024 frame: the helix's top and the lobe's bottom (y), the helix's back-most
 # point (x) or, from behind, each ear's outermost point (x))
 EAR_MARKS = {
@@ -75,6 +75,10 @@ EAR_MARKS = {
     'left-130': {'left.top': 412, 'left.bottom': 583},
 }
 LOCAL = {'right-130', 'left-130'}       # (round 8: admitted only round the ears, Astra's advice)
+# (9B.3's temple plate: aligned by Astra to the plate's ear rim, tragus, lobe and profile, so on the plate's camera with
+# no adjustment; admitted only round his right temple and ear, where it leads the other observations (the card keeps
+# its authority wherever it sees squarely: observations only fill where its confidence fails))
+NOADJUST = {'right-temple'}; TEMPLE = {'right-temple'}
 
 def load(f):
     im = cv2.imread(os.path.join(RD8, f[3:]) if f.startswith('r8:') else os.path.join(RD, f), cv2.IMREAD_UNCHANGED)
@@ -151,9 +155,10 @@ for name, f, yaw, pitch in VIEWS:
         R2, _ = cv2.Rodrigues(rv2); t2 = t2.ravel()
         dang = np.degrees(np.arccos(np.clip((np.trace(R2 @ R.T) - 1) / 2, -1, 1))); dpos = np.linalg.norm(-R2.T @ t2 - cam_eye)
         r.update(face_landmarks=int(len(use)), pose_moved_deg=round(float(dang), 1), pose_moved_cm=round(float(dpos) * 100, 1))
-        if dang < 15 and dpos < 0.10: R, t = R2, t2; r['pose'] = 'face landmarks'
+        if dang < 15 and dpos < 0.10 and name not in NOADJUST: R, t = R2, t2; r['pose'] = 'face landmarks'
     uv, dep = project(R, t, K, P); sc, dx, dy = 1.0, 0.0, 0.0; c0 = np.array([S / 2, S / 2])
-    if r.get('pose') != 'face landmarks':
+    if name in NOADJUST: r['pose'] = 'the plate, as aligned by Astra'
+    if r.get('pose') != 'face landmarks' and name not in NOADJUST:
         marks = EAR_MARKS.get(name)
         if marks:
             # (2. by the ears: a 2D similarity (scale, shift) putting the auricle's extremes on the marks)
@@ -219,6 +224,12 @@ for name, f, yaw, pitch in VIEWS:
     conf = face * seen * inside * semantic_gate(np.where(a[..., None], im, 128).astype(np.uint8), ui, vi)
     conf[REG == 4] = 0                         # (the eyeballs behind the lids: the card's, or nothing)
     conf[REG == 3] *= 0.25                    # (the hair shell's shape is the sheet's (hair.py): its panels lead there)
+    if name in TEMPLE:
+        # (the temple and the pinna, his right: full within 4 cm of the ear region's right side and the temple above
+        # it, gone by 6 cm; there, three times the weight, so its one account leads)
+        tz = (P[:, 0] < -0.03) & (P[:, 2] < 0.0) & (P[:, 1] > -0.10) & (P[:, 1] < 0.07)
+        d_t = cKDTree(P[(REG == 2) & (P[:, 0] < 0)]).query(P)[0]
+        conf *= np.where(tz, 1 - np.clip((d_t - 0.04) / 0.02, 0, 1), 0) * 3.0
     if name in LOCAL:
         # (round 8 only round the ears: full within 1.5 cm of the ear region, gone by 3.5)
         d_ear = cKDTree(P[REG == 2]).query(P)[0]; conf *= 1 - np.clip((d_ear - 0.015) / 0.02, 0, 1)

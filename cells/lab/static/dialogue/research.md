@@ -1624,3 +1624,41 @@ judged against.
 the short hair in front of the tragus and a lock over the upper rim as one continuous arrangement; the card's sparse
 fringe kept; the ear sharp and the same ear. Peripheral hair cards wait for where its turn shows daylight between the
 lock and the skin.
+
+### 7m. The temple plate in, and the neck that wouldn't stay in its collar
+
+**9B.3's temple plate** (Astra; `register.py`): aligned by her to the plate's ear rim, tragus, lobe and profile, so it
+goes in on the plate's own camera with no adjustment. Its outline against the head is 0.91: it held the geometry it was
+made over.
+- **Admitted only round his right temple and ear,** where it leads the other observations (three times the weight).
+  The card keeps its authority wherever it sees squarely.
+- **The ear and the skin beside it now come from one photograph,** where they were a patchwork of five. A lock crosses
+  the rim, the rim shows beneath it, and the sideburn continues down; its bottom still ends fairly squarely (Astra's
+  note). The back of the ear's rim still has no source (the part's colour).
+- **A lab switch,** `?skipobs=right-temple`, leaves an observation out. Not a fair before/after on its own: the others'
+  weights were set with the plate in, so the comparison below is with the head as it was before the plate.
+
+![The temple at −79°, before and with the plate: final, sources (the plate olive), flat](dialogue/research-actor-temple-plate.jpg)
+
+[The close turn with the plate](dialogue/research-actor-temple-turn.mp4).
+
+**The neck** (Astra: around 2.5 s in shot 8, a dark green-grey band across the front of his neck, between the turning
+jaw and the stationary shirt, takes the eye before anything at the temple). It was the carriage's seat, through a gap,
+for two reasons:
+- **The card's cut was too wide below the jaw.** Widening it (7k) to take the card's ear sliver also cut a band of the
+  card's own neck and collar that the head's mesh doesn't cover: the band showed before he turned at all. Now the head
+  above the jaw is widened and the neck below it only by 2 px (`cardmask.py`).
+- **The head turned rigidly down to its neck's base,** which swung away from the collar. Now the turn fades in up the
+  neck: none at its base (15.5 cm below the eyes, the collar) to all of it just under the chin (12.5 cm). The neck
+  twists, and the collar stays where the card has it (`gl.ts`, the actor's vertex shader, with the rest pose beside
+  the turned one). A first try started the fade higher and stretched the jaw.
+
+![Shot 8, the jaw, neck and collar through the head's turn: before (top), after (bottom)](dialogue/research-actor-shot8-neck.jpg)
+
+[The jaw, neck and collar crop through the turn, before and after](dialogue/research-actor-shot8-neck.mp4), and
+[shot 8 in full, before and after](dialogue/research-actor-shot8-9b3.mp4).
+
+**Left:**
+- a small dark speck on the throat;
+- a step in the hair behind the ear at the turn's furthest point;
+- the sideburn's square end.

@@ -169,7 +169,7 @@ const UVLOC = [5, 6, 7, 8, 11, 12], WLOC = [9, 13, 14];
 const ACTOR_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; layout(location=3) in float conf; layout(location=4) in float reg; layout(location=10) in vec2 lid;
 ${UVLOC.map((l, i) => `layout(location=${l}) in vec4 uvp${i};`).join(' ')} ${WLOC.map((l, i) => `layout(location=${l}) in vec4 ow${i};`).join(' ')}
-uniform mat4 vp, model; uniform vec3 eyeL, eyeR; uniform float gaze, lidFollow, blink; uniform vec4 cardX, cardY;
+uniform mat4 vp, model, modelRest; uniform int twist; uniform vec3 eyeL, eyeR; uniform float gaze, lidFollow, blink; uniform vec4 cardX, cardY;
 out vec3 vN, vW, vE, vCen; out vec2 vUv, vLens, vBl; out float vC, vR, vLw; ${UVLOC.map((_, i) => `out vec4 vUvp${i};`).join(' ')} ${WLOC.map((_, i) => `out vec4 vOw${i};`).join(' ')}
 // (the eye's mechanism, eyes.py: the upper lid turns with the globe about its centre, + up)
 vec3 rx(vec3 d, float a){ return vec3(d.x, d.y*cos(a)+d.z*sin(a), -d.y*sin(a)+d.z*cos(a)); }
@@ -179,7 +179,11 @@ void main(){
   vLens=vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.)));            // (the lid's own picture, where it is before a blink moves it)
   if(lid.x>0.&&blink>0.){ float b=-blink*.5*(gaze*lidFollow+.35)*lid.x; q=c+rx(q-c,b); nn=rx(nn,b); }   // (a blink: the lid partly down over the globe; the rest is the blink card's picture)
   vBl=vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.)));
-  vec4 w=model*vec4(q,1.); vW=w.xyz; vN=mat3(model)*nn; vE=q-c; vCen=c; vLw=lid.y;
+  // (the neck, 7m: where the head turns on a body that stays (a card's collar), the turn fades in up the neck, nothing at
+  // its base (15.5 cm below the eyes, the collar) to all of it just under the chin (12.5 cm below): the neck twists instead of the
+  // whole head swinging rigidly and uncovering what's behind the collar)
+  float tw=twist>0?smoothstep(-.155,-.125,q.y):1.;
+  vec4 w=mix(modelRest*vec4(q,1.),model*vec4(q,1.),tw); vW=w.xyz; vN=mix(mat3(modelRest)*nn,mat3(model)*nn,tw); vE=q-c; vCen=c; vLw=lid.y;
   vUv=uv; ${UVLOC.map((_, i) => `vUvp${i}=uvp${i};`).join(' ')} ${WLOC.map((_, i) => `vOw${i}=ow${i};`).join(' ')} vC=conf; vR=reg; gl_Position=vp*w; }`;
 // (each observation: its texture by its uv, weighted by its weight and its own cutout)
 const OBS_ACC = Array.from({ length: ACTOR_OBS }, (_, k) => {
@@ -344,7 +348,7 @@ export class Renderer {
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
     this.actor = compile(gl, ACTOR_VS, ACTOR_FS);
-    this.au = Object.fromEntries(['vp', 'model', 'tex', 'mode', 'eye', 'flag', ...Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`), 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'blink', 'blinkTex', 'hasBlink', 'hasFill', 'fillSkin', 'fillEar', 'fillHair', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
+    this.au = Object.fromEntries(['vp', 'model', 'modelRest', 'twist', 'tex', 'mode', 'eye', 'flag', ...Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`), 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'blink', 'blinkTex', 'hasBlink', 'hasFill', 'fillSkin', 'fillEar', 'fillHair', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
     this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'tpiv', 'tyr', 'tyaw', 'add', 'gain', 'ci0', 'ci1', 'ci2', 'cm0', 'cm1', 'cm2', 'cw0', 'cw1', 'cw2', 'csz', 'cut', 'useCut'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
@@ -618,11 +622,12 @@ export class Renderer {
   hasActor(id: string) { return this.actors.has(id); }
   /** draw a canonical actor: `model` head space to world; `tex` its identity card; mode 0 photographic, 1 clay, 2
    * confidence, 3 wireframe (clay, its edges over it); `flag` tints the unobserved in the photographic pass */
-  drawActor(id: string, tex: string, model: M4, vp: M4, eye: V3, mode: number, flag = 0, obsTex: string[] = [], eyes?: ActorEyes) {
+  drawActor(id: string, tex: string, model: M4, vp: M4, eye: V3, mode: number, flag = 0, obsTex: string[] = [], eyes?: ActorEyes, modelRest?: M4) {
     const gl = this.gl, a = this.actors.get(id), t = this.cardTex.get(tex); if (!a) return;
     const ot = obsTex.map((x) => this.cardTex.get(x)); const nobs = ot.every(Boolean) ? Math.min(a.nobs, ot.length) : 0;
     gl.useProgram(this.actor); gl.bindVertexArray(a.vao);
     gl.uniformMatrix4fv(this.au.vp, false, vp); gl.uniformMatrix4fv(this.au.model, false, model); gl.uniform3fv(this.au.eye, eye);
+    gl.uniformMatrix4fv(this.au.modelRest, false, modelRest ?? model); gl.uniform1i(this.au.twist, modelRest ? 1 : 0);
     gl.uniform1i(this.au.mode, mode); gl.uniform1f(this.au.flag, flag);
     if (t) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.au.tex, 0); }
     gl.uniform1i(this.au.nobs, nobs);

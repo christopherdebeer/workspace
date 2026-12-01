@@ -1085,7 +1085,7 @@ function actorInShot(m: ActorMesh, base: M4, piv: V3, pax: V3, sway: { yaw: numb
   // (a blink with a large shift of gaze, as people do: closing through the saccade's first half, open by its end)
   const big = Math.hypot(b.g - a.g, b.y - a.y) > 15 ? 1 : 0, bl = big * Math.max(0, 1 - Math.abs(att.sacc - 0.35) / 0.35);
   const e = actorEyes(m, gaze, yaw); if (e) e.blink = bl;
-  return { model, eyes: e };
+  return { model, rest: base, eyes: e };
 }
 /** the eyes this frame: `gazeDeg` off reading, + up (the lens card's gaze is its own: `meta.gaze`) */
 function actorEyes(m: ActorMesh, gazeDeg: number, yawDeg = 0): ActorEyes | undefined {
@@ -1239,7 +1239,7 @@ function draw() {
         else R.drawCard(x.id, x.corners, x.depth, null, x.gain);
       }
       // (the canonical head where a take has it play him, photographic, over the card it was cut from)
-      for (const a of actorDraws) R.drawActor('william', 'actor-william', a.model, vp, cam.eye, 0, 0, (actorMesh?.observations ?? []).map((_, k) => `actor-william-${k + 1}`), a.eyes);
+      for (const a of actorDraws) R.drawActor('william', 'actor-william', a.model, vp, cam.eye, 0, 0, (actorMesh?.observations ?? []).map((_, k) => `actor-william-${k + 1}`), a.eyes, a.rest);
     }
     const css = { l: r.x / dpr, t: (canvas.height - r.y - r.h) / dpr, w: r.w / dpr, h: r.h / dpr };
     Object.assign($('frame').style, { left: `${css.l}px`, top: `${css.t}px`, width: `${css.w}px`, height: `${css.h}px` });
