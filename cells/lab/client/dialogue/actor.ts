@@ -18,10 +18,15 @@ export interface ActorMesh {
 export async function loadActor(base: string, id: string): Promise<ActorMesh | null> {
   try {
     const meta = await (await fetch(`${base}actor/${id}/head.json`)).json();
-    const buf = await (await fetch(`${base}actor/${id}/head.bin`)).arrayBuffer();
+    // (two files, vertices and indices, quantised: scaled back here)
+    const bufs: Record<string, ArrayBuffer> = {};
+    for (const f of ['v', 'i']) bufs[f] = await (await fetch(`${base}actor/${id}/head-${f}.bin`)).arrayBuffer();
     const view = (k: string) => {
-      const l = meta.layout[k], n = l.shape.reduce((a: number, b: number) => a * b, 1);
-      return l.dtype === 'float32' ? new Float32Array(buf, l.offset, n) : l.dtype === 'uint32' ? new Uint32Array(buf, l.offset, n) : new Uint8Array(buf, l.offset, n);
+      const l = meta.layout[k], n = l.shape.reduce((a: number, b: number) => a * b, 1), buf = bufs[l.file];
+      const raw = l.dtype === 'int16' ? new Int16Array(buf, l.offset, n) : l.dtype === 'uint16' ? new Uint16Array(buf, l.offset, n) : l.dtype === 'int8' ? new Int8Array(buf, l.offset, n) : new Uint8Array(buf, l.offset, n);
+      if (k.startsWith('index.')) return Uint32Array.from(raw);
+      if (k === 'region') return raw as Uint8Array;
+      return Float32Array.from(raw, (x) => x * (l.scale ?? 1));
     };
     const index: Record<string, Uint32Array> = {};
     for (const p of meta.parts) index[p] = view(`index.${p}`) as Uint32Array;

@@ -875,7 +875,7 @@ relief refining it, and its refinement rests on photographs, not on the landmark
 Astra's direction: a complete, anatomically plausible head volume with the face fitted onto it, not a displaced
 photograph; the relief only as filtered local detail; the hair as its own shell; unobserved surfaces shown as such,
 never stretched texture; clay, wireframe, photographic and confidence passes; head and camera independent. Built
-(`devtools/actor/head.py` → `static/dialogue/actor/william/head.bin`, 26k vertices, 38k triangles; drawn by
+(`devtools/actor/head.py` → `static/dialogue/actor/william/head-v.bin` and `head-i.bin`, 26k vertices, 38k triangles, quantised to 610 KB with no visible change; drawn by
 `gl.ts` `drawActor`; the lab view `?actor=lab`; sweeps `devtools/actor/evaluate.mjs`; numbers `measure.py`).
 
 **The head**, in its own frame (origin between the pupils, +x his left, +y up, +z out of his face, metres), built from

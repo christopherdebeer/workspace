@@ -215,15 +215,23 @@ conf[(region == 0) & onhair[np.minimum(np.arange(len(V)), len(S) - 1)] & (np.ara
 collar_y = F[152, 1] - 0.05
 conf[(region == 1) & (V[:, 1] < collar_y)] = 0
 
-# ── write
-off, blobs, layout = 0, [], {}
-def add(name, arr):
-    global off
-    b = np.ascontiguousarray(arr).tobytes(); layout[name] = {'offset': off, 'bytes': len(b), 'dtype': str(arr.dtype), 'shape': list(arr.shape)}
-    blobs.append(b); off += len(b); pad = (-off) % 4; blobs.append(b'\0' * pad); off += pad
-add('position', V.astype(np.float32)); add('normal', Nn.astype(np.float32)); add('uv', UV.astype(np.float32)); add('conf', conf); add('region', region)
-for k, v in parts.items(): add(f'index.{k}', v.astype(np.uint32))
-open(OUT + 'head.bin', 'wb').write(b''.join(blobs))
+# ── write: two files, each under the cell's single-push limit (about 720 KB): head-v.bin, the vertices quantised
+# (positions int16 at 0.1 mm, normals int8, uvs uint16, conf and region uint8), head-i.bin, the indices (uint16: under
+# 65,536 vertices). The loader (actor.ts) scales them back
+files, layout = {'v': [], 'i': []}, {}
+offs = {'v': 0, 'i': 0}
+def add(f, name, arr, scale=None):
+    b = np.ascontiguousarray(arr).tobytes(); layout[name] = {'file': f, 'offset': offs[f], 'bytes': len(b), 'dtype': str(arr.dtype), 'shape': list(arr.shape), **({'scale': scale} if scale else {})}
+    files[f].append(b); offs[f] += len(b); pad = (-offs[f]) % 4; files[f].append(b'\0' * pad); offs[f] += pad
+assert len(V) < 65536
+add('v', 'position', np.round(V / 1e-4).astype(np.int16), 1e-4)
+add('v', 'normal', np.round(Nn * 127).astype(np.int8), 1 / 127)
+add('v', 'uv', np.round(np.clip(UV, 0, 1) * 65535).astype(np.uint16), 1 / 65535)
+add('v', 'conf', np.round(np.clip(conf, 0, 1) * 255).astype(np.uint8), 1 / 255)
+add('v', 'region', region)
+for k, v in parts.items(): add('i', f'index.{k}', v.astype(np.uint16))
+for f in ('v', 'i'): open(OUT + f'head-{f}.bin', 'wb').write(b''.join(files[f]))
+if os.path.exists(OUT + 'head.bin'): os.remove(OUT + 'head.bin')
 meta = {
   'actor': 'william', 'identity': CARD, 'relief': RELIEF, 'frame': 'origin between the pupils; +x his left, +y up, +z out of his face; metres',
   'layout': layout, 'parts': list(parts), 'regions': ['skin', 'neck', 'ear', 'hair'],

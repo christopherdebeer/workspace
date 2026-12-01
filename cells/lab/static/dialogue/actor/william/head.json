@@ -5,42 +5,51 @@
  "frame": "origin between the pupils; +x his left, +y up, +z out of his face; metres",
  "layout": {
   "position": {
+   "file": "v",
    "offset": 0,
-   "bytes": 309888,
-   "dtype": "float32",
+   "bytes": 154944,
+   "dtype": "int16",
    "shape": [
     25824,
     3
-   ]
+   ],
+   "scale": 0.0001
   },
   "normal": {
-   "offset": 309888,
-   "bytes": 309888,
-   "dtype": "float32",
+   "file": "v",
+   "offset": 154944,
+   "bytes": 77472,
+   "dtype": "int8",
    "shape": [
     25824,
     3
-   ]
+   ],
+   "scale": 0.007874015748031496
   },
   "uv": {
-   "offset": 619776,
-   "bytes": 206592,
-   "dtype": "float32",
+   "file": "v",
+   "offset": 232416,
+   "bytes": 103296,
+   "dtype": "uint16",
    "shape": [
     25824,
     2
-   ]
+   ],
+   "scale": 1.5259021896696422e-05
   },
   "conf": {
-   "offset": 826368,
-   "bytes": 103296,
-   "dtype": "float32",
+   "file": "v",
+   "offset": 335712,
+   "bytes": 25824,
+   "dtype": "uint8",
    "shape": [
     25824
-   ]
+   ],
+   "scale": 0.00392156862745098
   },
   "region": {
-   "offset": 929664,
+   "file": "v",
+   "offset": 361536,
    "bytes": 25824,
    "dtype": "uint8",
    "shape": [
@@ -48,36 +57,40 @@
    ]
   },
   "index.skin": {
-   "offset": 955488,
-   "bytes": 291840,
-   "dtype": "uint32",
+   "file": "i",
+   "offset": 0,
+   "bytes": 145920,
+   "dtype": "uint16",
    "shape": [
     24320,
     3
    ]
   },
   "index.neck": {
-   "offset": 1247328,
-   "bytes": 10368,
-   "dtype": "uint32",
+   "file": "i",
+   "offset": 145920,
+   "bytes": 5184,
+   "dtype": "uint16",
    "shape": [
     864,
     3
    ]
   },
   "index.ears": {
-   "offset": 1257696,
-   "bytes": 17280,
-   "dtype": "uint32",
+   "file": "i",
+   "offset": 151104,
+   "bytes": 8640,
+   "dtype": "uint16",
    "shape": [
     1440,
     3
    ]
   },
   "index.hair": {
-   "offset": 1274976,
-   "bytes": 131148,
-   "dtype": "uint32",
+   "file": "i",
+   "offset": 159744,
+   "bytes": 65574,
+   "dtype": "uint16",
    "shape": [
     10929,
     3

@@ -5,8 +5,10 @@ pitches of the camera round the head. Painter's order per triangle; good enough 
 """
 import sys, os, json, numpy as np, cv2
 D = os.path.join(os.path.dirname(__file__), '../../static/dialogue/')
-meta = json.load(open(D + 'actor/william/head.json')); raw = open(D + 'actor/william/head.bin', 'rb').read()
-get = lambda k: np.frombuffer(raw, dtype=meta['layout'][k]['dtype'], count=int(np.prod(meta['layout'][k]['shape'])), offset=meta['layout'][k]['offset']).reshape(meta['layout'][k]['shape'])
+meta = json.load(open(D + 'actor/william/head.json')); raw = {f: open(D + f'actor/william/head-{f}.bin', 'rb').read() for f in 'vi'}
+def get(k):
+    l = meta['layout'][k]; a = np.frombuffer(raw[l['file']], dtype=l['dtype'], count=int(np.prod(l['shape'])), offset=l['offset']).reshape(l['shape'])
+    return a * l['scale'] if 'scale' in l else a
 V, N, UV, C, Rg = get('position'), get('normal'), get('uv'), get('conf'), get('region')
 I = np.concatenate([get(f'index.{p}') for p in meta['parts']])
 card = cv2.imread(D + meta['identity'])
