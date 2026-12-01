@@ -1504,3 +1504,74 @@ after 9B:
 - **Their appearance:** strand clumps cut from the card and the observations, at the cards' own roots, so the
   photographs stay the source and the geometry carries the shape.
 - **Judged by:** the held-out cards' outlines at the periphery, and the slow turn's stability.
+
+### 7k. Round 9B.1: two true profiles, by Astra's protocol
+
+Astra's two profiles (selected from two pairs): the far eye hidden, the nose clear of the cheek, the ear's root visible,
+the neck bare. The protocol: **the ear's attachment is kept for evaluation, never used to place the camera.** For
+each profile the camera's yaw is swept; at each yaw the rest of the camera is solved from the face alone (the nose tip,
+subnasale, the lips, the chin's bottom, the near eye's outer corner, by hand); the ear's root is then predicted, against
+where it's marked (`devtools/actor/profiles9b.py`, `profiles9b.json`).
+
+**The ear: no move.**
+- **The face barely pins the yaw, even in a true profile.** Its fit is nearly flat from 60° to 120°, while the
+  ear-root error changes steadily with the yaw. Within the acceptable cameras (face fit within 2 px of the best), the
+  ear root misses by 44–114 px.
+- **The two profiles disagree on fore–aft:** his right asks 5–12 mm forward, his left −1 to +3 mm. No overlap, so by
+  the protocol the head's ears stay.
+- **Both ask for the root to go up** (9–23 mm), but in a profile the head's bow is the image's roll, and so is that.
+  Tried anyway on the held-out cards: worse on `turn-c3` and `turn-window`, slightly better on `window` only.
+  Rejected.
+- **The held-out cards, with their own camera ambiguity allowed** (turned within their face's acceptable fit):
+  `turn-c3` 14 px, `turn-window` 17 px, `window` 35 px. Only `window` keeps its discrepancy. By Astra's rule, the shared
+  head is left alone.
+
+![9B.1: the face's fit (blue) and the ear root's error (red) against the camera's azimuth, per profile; green the acceptable cameras](dialogue/research-actor-9b-sweep.jpg)
+
+**The face: a profile the evidence doesn't support.** At the true profile, both photographs put the nose's tip 22–38 px
+further forward than the head (5–9 mm at their scale), the upper lip back and the lower lip forward. Consistently on
+both sides; and that's why the face fit prefers 74°, turning to lengthen a short nose.
+- **Candidate N** (the nose's projection and the lips' depth, fitted to the two profiles' faces only) wanted the nose
+  23 mm longer and still pressed its ±8° limit.
+- **Judged independently,** everything got worse: the held-out cards' face landmarks (5.4 → 6.5, 5.8 → 6.0,
+  6.4 → 6.4 px), the reading card's (1.09 → 1.28 px), 9A's near-profiles' nose tips (8 → 20, 10 → 22 px).
+- **Rejected:** 9B's profiles were generated with a nose the card, the early cards and 9A don't have (`nose9b.py`,
+  `nose9b.json`).
+
+![9B.1's profiles with the head at its best face camera: the face marks (yellow), the head's ear root (magenta) and the photograph's (green), the head's outline (magenta) and hair (red)](dialogue/research-actor-9b.jpg)
+
+**The hair: the one change every independent source agrees on.** Scaled by the face, the head runs about 2.5 cm past
+9B's hair at the back and 3.5 cm at the crown. That's 7g's volume, taken from the first study (whose fullness Astra
+flagged). 9A's envelope, fitted on A, shrinks the hair 9–13 mm. Fitted on 9A only, with the shell never closer than
+2 mm to the scalp (`hair9.py`, `hair9.json`):
+
+| | A | A + 9A hair |
+|---|---|---|
+| Held-out head outline | 0.757 · 0.824 · 0.767 | **0.810 · 0.842 · 0.791** |
+| Held-out hair outline | 0.544 · 0.651 · 0.590 | **0.593 · 0.652 · 0.602** |
+| Held-out hairline | 0.48 · 0.41 · 0.55 | 0.49 · 0.40 · 0.54 |
+| 9B head outline | 0.779 · 0.801 | **0.818 · 0.818**¹ |
+| 9B hair outline | 0.592 · 0.586 | **0.622 · 0.600** |
+
+¹ 0.803 for his right, 0.818 for his left.
+
+- **The floor matters.** Without it, the shell went inside the skull at the front, where it stood only 2 mm off, and
+  uncovered untextured scalp: a grey band across the hairline in the turn, and the hairline's apparent gain. With it,
+  the hairline is unchanged and the outlines' gains are real.
+- **Kept as a candidate, not the production head** (Astra): stored in `head.json` (`candidates.hair9a`, its nine terms
+  and per-vertex floor), applied in the client with `?hair=9a`.
+
+[The slow turn, A and the candidate side by side](dialogue/research-actor-hair-candidate.mp4).
+
+![The slow turn: A (top) and A with 9A's hair (bottom)](dialogue/research-actor-hair-candidate.jpg)
+
+**Where this leaves William:**
+- **The ear's place** isn't determinable from generated views: the face doesn't pin the camera's yaw well enough, even
+  in a true profile. A real constraint would need features on the face that move differently with yaw than the ear
+  does, as the eye's corner and the nose's tip do in a three-quarter view, from a source whose face is trustworthy in
+  depth.
+- **The face's depth** is supported by the card, the early cards and 9A together; 9B's longer nose is rejected.
+- **The hair's volume** is too big; the candidate fixes it by the evidence.
+
+The next production step is that candidate with appearance made over it (Astra's 9B.3), then the scalp chart and
+peripheral cards.

@@ -35,7 +35,21 @@ export async function loadActor(base: string, id: string): Promise<ActorMesh | n
     const index: Record<string, Uint32Array> = {};
     for (const p of meta.parts) index[p] = view(`index.${p}`) as Uint32Array;
     const obsUv = (meta.observations ?? []).map((_: string, k: number) => view(`uv${k + 1}`) as Float32Array);
-    return { meta, position: view('position') as Float32Array, normal: view('normal') as Float32Array, uv: view('uv') as Float32Array, conf: view('conf') as Float32Array, region: view('region') as Uint8Array, index,
+    // (a candidate geometry, by name (?hair=9a): the hair shell moved along the direction from the head's centre by its
+    // spherical-harmonic envelope, the textures staying with their vertices. Not the production head: for comparison)
+    const position = view('position') as Float32Array, region0 = view('region') as Uint8Array, cand = new URLSearchParams(location.search).get('hair');
+    const hc = cand ? meta.candidates?.[`hair${cand}`] : undefined;
+    if (hc) {
+      const [cx, cy, cz] = hc.centre, c = hc.sh as number[], floor = (hc.floorMm ?? []) as number[]; let k = -1;
+      for (let v = 0; v < region0.length; v++) {
+        if (region0[v] !== 3) continue; k++;
+        let x = position[v * 3] - cx, y = position[v * 3 + 1] - cy, z = position[v * 3 + 2] - cz; const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l;
+        // (no closer than 2 mm to the scalp under it: `floorMm`, per hair vertex in order)
+        const off = Math.max(-hc.limit, -(floor[k] ?? 1e3) / 1000, c[0] + c[1] * y + c[2] * z + c[3] * x + c[4] * x * y + c[5] * y * z + c[6] * (3 * z * z - 1) + c[7] * x * z + c[8] * (x * x - y * y));
+        position[v * 3] += x * off; position[v * 3 + 1] += y * off; position[v * 3 + 2] += z * off;
+      }
+    }
+    return { meta, position, normal: view('normal') as Float32Array, uv: view('uv') as Float32Array, conf: view('conf') as Float32Array, region: view('region') as Uint8Array, index,
       obsUv, weightSets: ['weights', 'weights2', 'weights3'].filter((k) => meta.layout[k]).map((k) => view(k) as Float32Array), observations: meta.observations,
       lid: meta.layout.lid ? (view('lid') as Float32Array) : undefined };
   } catch { return null; }

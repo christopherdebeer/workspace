@@ -8,7 +8,7 @@ process.env.EXPERIMENT = 'dialogue'; process.env.READY = '__dialogue';
 const out = process.argv[2]; mkdirSync(out, { recursive: true });
 const [a, b, secs, pass] = [Number(process.argv[3] ?? -5), Number(process.argv[4] ?? -150), Number(process.argv[5] ?? 6), Number(process.argv[6] ?? 0)];
 await withWood(async (lab) => {
-  const page = await lab.open('actor=lab', { width: 720, height: 720 });
+  const page = await lab.open('actor=lab' + (process.env.LABQ ?? ''), { width: 720, height: 720 });
   for (let i = 0; i < 80 && !(await page.evaluate(() => window.__actor?.ready())); i++) await page.waitForTimeout(250);
   await page.waitForTimeout(800);
   const n = Math.round(secs * 24);
