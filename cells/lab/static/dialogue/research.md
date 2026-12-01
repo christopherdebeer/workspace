@@ -756,3 +756,63 @@ to a shot in a cut, map through the event clock.
 
 **Not yet:** an expression that develops during a hold (a smile that grows, a look that hardens) would need tracks
 on life's clock rather than the event's. The takes and tracks still pause with the event.
+
+## 7. The persistent actor, experiment 0: do William's cards agree? (2026-12-01)
+
+Astra's proposal: build each man as one canonical, articulated surface with the cards as photographic observations
+of it, not blend independently placed cards. Its principal risk is whether generated pictures of one man are
+consistent enough to register onto one face. This is the measurement, before any renderer code.
+
+**Tool:** MediaPipe's face landmarker (Apache 2.0, offline in `devtools/actor/`) fits the same 478 points (face, lids,
+lips, irises) to any face, so the same index is the same place on the face in every picture. It found faces on every
+card but the two at 65° and more (leaving, leaving-turned).
+
+**Geometry** (`consistency.py`): each card's points aligned to William reading on the face's rigid parts, the rest
+measured in cm (by the pupils, 6.4 cm).
+
+| Compared with William reading | Rigid parts (nose, forehead, eye corners, cheekbones) |
+|---|---|
+| His own in-place edits (blink, "Sorry?"): the landmarker's noise | 0.03–0.07 cm |
+| "He heard", to-lens (similar angle) | 0.05–0.18 cm |
+| His turned cards, 31–48° | 0.26–0.70 cm |
+| **The Stranger**, similar angles | 0.13–0.44 cm |
+
+The geometry can't tell William from the Stranger. Across every pair (`consistency-pairs.json`) the disagreement
+follows the angle between two pictures (about 0.07 cm plus 0.009 cm a degree), not who's in them: the landmarker's
+own face prior dominates. What it does show is that it registers any of these cards onto the anchor's face to a few
+millimetres. **It's a correspondence engine, not an identity test.**
+
+**Pixels** (`warp.py`): each card's face carried onto the anchor's through the shared mesh, triangle by triangle, then
+compared on fine structure (skin lines, creases, nostrils; high-pass, so tone and light don't count).
+
+![Each card's face warped onto William reading's (score: fine-structure correlation with it)](dialogue/research-actor-warp.jpg)
+
+| Warped onto William reading | Fine-structure correlation |
+|---|---|
+| "Ex-" (edited in place: same pixels but the mouth) | 0.59 |
+| "He heard" (regenerated from it) | 0.46 |
+| To-lens (another generation, half the resolution) | 0.35 |
+| **The Stranger's four cards** | 0.27–0.32 |
+| His turned cards (foreshortened, resampled) | 0.10–0.22 |
+
+**What this says:**
+1. **One face's geometry, yes.** By eye the warped William cards are one man: the hairline, the nose, the brows, the
+   stubble line land together. The Stranger's warped onto him plainly isn't. The cards register onto one surface to
+   within millimetres.
+2. **One face's skin, no.** Beyond an in-place edit, the fine detail doesn't carry between generations: a second
+   generation of William matches the anchor's pores and creases no better than a different man does. Blending two
+   William cards over the same region would double the fine detail, so the complexion would swim as the camera
+   moves. This confirms Astra's policy and makes it a rule: one authoritative identity texture (William reading);
+   other observations only where it never saw (the far cheek, the ear, under the jaw), and there only as colour and
+   shading blended in, never their detail laid over its.
+3. **The edit-in-place references are the only true correspondence:** the "Ex-" edit shares the anchor's skin
+   exactly. Every expression should keep coming this way.
+4. **No new identity views are needed yet.** The shot 8 work (head turns to about ±15°, gaze, lids, mouth) is within
+   what the anchor and its relief already see. Views at 60–90° are needed only once a take turns him further at
+   close range, and the 65°+ cards we have are too small and turned for the landmarker to fit. That's when to
+   commission Astra's Pass A, at the angles a take actually needs.
+
+**Next (experiment A):** William's canonical head from the anchor: the landmarker's face mesh fitted to his card and
+relief, a shell for skull, ears and hair, the anchor as the one identity texture, an opt-in renderer path
+(`?actor=1`) beside the cards, and camera and head sweeps with a source/confidence view. Then separate eyes and
+world-space gaze, then a fourth take with no new pictures.
