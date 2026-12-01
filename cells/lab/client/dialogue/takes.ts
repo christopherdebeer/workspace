@@ -49,6 +49,12 @@ export const TAKES: Take[] = [
       { u: 0.86, head: 0.45 }, { u: 0.92, look: 'book' }, { u: 1, head: 0.1 }],
   },
   {
+    // (take 4b, Astra's note: in three seconds, four beats is a lot. A slight interruption of his reading: his eyes lift
+    // late to the Stranger, his head barely follows, and he goes back to the book)
+    id: '4b', title: 'Take 4b · the actor: a glance, and back', shot: 8, who: 'william', card: 'william-direct', keys: [],
+    actor: [{ u: 0, look: 'book', head: 0 }, { u: 0.5, look: 'stranger', head: 0 }, { u: 0.64, head: 0 }, { u: 0.86, head: 0.15 }, { u: 0.88, look: 'book' }, { u: 1, head: 0.05 }],
+  },
+  {
     id: '22a', title: 'Take 22a · he spares him early', shot: 22, who: 'william', card: 'william-leaving',
     keys: [{ u: 0, chest: 0, turn: 0, nod: 0 }, { u: 0.3, chest: 0, turn: 0 }, { u: 0.38, chest: 20 }, { u: 0.36, turn: 0 }, { u: 0.43, turn: 6 },
       { u: 0.56, turn: 6, chest: 20 }, { u: 0.64, turn: 0 }, { u: 0.7, chest: 0 }],

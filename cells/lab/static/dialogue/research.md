@@ -1236,3 +1236,85 @@ inspection, not at the shot's size.
 - **Take 4 has no blink**, and his mouth is the head's at rest (he doesn't speak in 8).
 - **The head's light is the card's.** In the shot it matches because the card is the shot's, but a turned head keeps
   the card's light on it.
+
+### 7h. Reconstruction, not registration (Astra's direction)
+
+Astra's critique: we were treating an actor reconstruction problem as an image registration problem. Coverage measures
+whether a surface has a source, not whether it's right. A 34–40° disagreement between face and ears means the face's
+geometry, the ears' place, the cameras or the observations (likely several) are substantially wrong. And the
+landmarks recast through the card agree with the card by construction; ears registered by the ears prove nothing.
+The head should become the consensus of independent observations, the fitted head a strong prior, not the authority.
+
+**Baseline:** commit `1b2b3a4` (the 7g head, take 4) is kept as the reference.
+
+**Parts, apart.** Every image is segmented (MediaPipe's multiclass selfie segmenter: hair, face skin, body skin,
+clothes), and each part of the head is rendered with its own label. Residuals are then per part:
+- the hair's silhouette;
+- the head's silhouette (hair and skin, above the jaw);
+- the face's landmarks.
+
+**Independent validation.** A face view's camera comes from its rigid face landmarks alone, so the hair, the skull and
+the ears are predicted in it, never used to place it. The held-out views are the early cards of him turned
+(`turn-c3`, `window`, `turn-window`), never fitted to. Rounds 7–8 are left out of the fit: they were generated over the
+head, so they inherit what's tested.
+
+**The joint fit** (`anatomy.py`, `anatomy.json`):
+- **Fitted to:** the reading card, and the study's five other panels.
+- **Cameras:** each face view's from its landmarks. The three rear panels' are fitted on the head's outline: their
+  hand-marked cameras (two or three points) couldn't pin them; the panel from behind was 1.6× off.
+- **Anatomy:** eight low-dimensional deformations of the fitted head (the face's depth; the skull's length, width and
+  crown behind the ears; each ear's height and depth) and the hair's envelope as a 9-term spherical-harmonic thickness.
+- **Priors:** weak, toward no change. Held-out views are evaluated before and after.
+
+**Before the fit, the diagnostic already says three things:**
+- **The study and the early cards disagree about his hair.** On the study's 3/4 panel the head is too small at the back.
+  On the early card turned the same way (`turn-c3`, held out), it's too big at the crown and the back. The volume I
+  took from the study last round (7g) overshoots what his early photographs show. Astra's point exactly: region-based
+  inflation has reached its limit, and the study is a portrait, not a measurement.
+- **The fringe:** his hair falls onto his forehead, but the head models the front as skin with hair painted on. So the
+  hair's outline differs at the front in every face view. The hairline is a boundary between photographs, not an
+  anatomical feature.
+- **Held-out face landmarks** miss by 9 thousandths of the head's box (about 5 px on the cards), the card's own by 1.4:
+  the face's geometry is a little off at an angle, as round 7's side views said.
+
+**The fit's result: not adopted.** On the views it was fitted to, it improves (the head's silhouette 0.861 → 0.872, the
+hair's 0.69 → 0.72). On the held-out early cards the head's silhouette gets worse (0.828 → 0.813; the hair 0.640 →
+0.647, the face's landmarks unchanged), and the card's own falls (0.90 → 0.87).
+- **What it did:** the skull 10% longer behind the ears, 4% wider there, the face 6% flatter. That's what the study's
+  panels ask for, and what his early photographs contradict.
+- **The ears didn't move:** silhouettes can't see them.
+
+So the study, a portrait and not a measurement, can't be the authority for the skull, any more than for the hair. The
+fit is the instrument for the next study: the head stays the 7g baseline until a fit improves the held-out views.
+
+![The joint fit, before and after, per view: the segmentation (hair blue, head green) against the head (hair red, head magenta), the jaw's row in grey; fit views, then held out](dialogue/research-actor-anatomy.jpg)
+
+**Do the sources agree?** (`agreement.py`). The blend's weights are fixed per point on the surface, so appearance
+doesn't swim with the view; what can go wrong is two sources painting one patch differently. Where two or more paint a
+vertex (20% of the head), their spread in CIELAB:
+
+| Part | Median ΔE | Over 10 |
+|---|---|---|
+| Face | 4.6 | 12% |
+| Side skin | 4.4 | 18% |
+| Ears | 5.5 | 21% |
+| Hair | 4.3 | 9% |
+| Neck | 3.1 | 0% |
+
+The worst pairs are round 8's right view against right-60 (12.2) and the card against left-60 (11.1). The ears are
+the most disputed part, as the face–ear disagreement predicts.
+
+**Performance** (Astra's notes):
+- **Take 4b:** a slight interruption of his reading. His eyes lift late to the Stranger, his head barely follows, and
+  he goes back to the book.
+- **A blink:** comes with a large shift of gaze, as people do. The upper lid closes over the globe through the
+  saccade's first half, its skin with it (sampled where it was before the blink, so the lid doesn't wear the iris).
+
+[Shot 8: the card, take 4 and take 4b, as video](dialogue/research-actor-takes.mp4).
+
+**Round 9, the independent turnaround** (`dialogue-round9.zip`):
+- **Views:** eight around at the card's elevation, plus the crown, under the jaw and the nape.
+- **Camera and light:** long lens, fixed distance, diffuse neutral light, the collar low.
+- **Resolution:** 1024 px or more per head, separate files.
+- **No geometry conditioning.**
+- **Identity:** only the reading card and the C1 card, so the three early cards stay held out for validation.

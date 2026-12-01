@@ -922,7 +922,7 @@ function bindObservations(cam: { eye: V3; target: V3 } | null) {
  * the photographic pass. `window.__actor` sets it all, for the sweeps (devtools/actor/evaluate.mjs).
  */
 const ACTOR_LAB = q.get('actor') === 'lab';
-const lab = { camYaw: Number(q.get('cy') ?? 0), camPitch: Number(q.get('cp') ?? 0), dist: Number(q.get('cd') ?? 0.9), mm: Number(q.get('mm') ?? 50), headYaw: 0, headPitch: 0, aboutNeck: false, obs: q.get('views') !== '0', mode: Number(q.get('apass') ?? 0), flag: q.get('flag') === '1' ? 1 : 0, ready: false, ref: false, gaze: Number(q.get('gaze') ?? 0), gazeYaw: Number(q.get('gyaw') ?? 0), t: -1 };
+const lab = { camYaw: Number(q.get('cy') ?? 0), camPitch: Number(q.get('cp') ?? 0), dist: Number(q.get('cd') ?? 0.9), mm: Number(q.get('mm') ?? 50), headYaw: 0, headPitch: 0, aboutNeck: false, obs: q.get('views') !== '0', mode: Number(q.get('apass') ?? 0), flag: q.get('flag') === '1' ? 1 : 0, ready: false, ref: false, gaze: Number(q.get('gaze') ?? 0), gazeYaw: Number(q.get('gyaw') ?? 0), blink: 0, t: -1 };
 let actorMesh: ActorMesh | null = null, actorLoading = false, actorReady = false;
 /** the canonical head and its pictures (identity card, observations, the lens card, its footprint on the card), loaded
  * once: for the lab, and for a take it plays in the film */
@@ -933,7 +933,7 @@ function ensureActor(onReady: () => void) {
     actorMesh = m; if (!m) return;
     R.addActor('william', m);
     const lensCard = (m.meta as any).gaze?.lensCard as string | undefined;
-    const extra: [string, string][] = [...(lensCard ? [['actor-william-lens', lensCard] as [string, string]] : []), ['actor-william-mask', 'actor/william/card-head-mask.png']];
+    const extra: [string, string][] = [...(lensCard ? [['actor-william-lens', lensCard] as [string, string]] : []), ['actor-william-mask', 'actor/william/card-head-mask.png'], ['actor-william-blink', (m.meta as any).gaze?.blinkCard ?? 'a-william-direct-blink.webp']];
     extra.forEach(([id, f]) => { const im = new Image(); im.onload = () => { R.addCard(id, im); draw(); }; im.src = base + f; });
     const files: [string, string][] = [['actor-william', m.meta.identity], ...(m.observations ?? []).map((f, k) => [`actor-william-${k + 1}`, f] as [string, string])];
     let left = files.length;
@@ -979,7 +979,7 @@ function drawActorLab() {
     eye = rot([at[0], at[1], at[2] + lab.dist]); target = rot(target);
   }
   const vp = mul(perspective(vfovAt(lab.mm, Wc / Hc), Wc / Hc, 0.05, 20), lookAt(eye, target, [0, 1, 0]));
-  R.drawActor('william', 'actor-william', headModel(at, lab.headYaw, lab.headPitch), vp, eye, lab.mode, lab.flag, lab.obs ? (actorMesh.observations ?? []).map((_, k) => `actor-william-${k + 1}`) : [], actorEyes(actorMesh, lab.gaze, lab.gazeYaw));
+  R.drawActor('william', 'actor-william', headModel(at, lab.headYaw, lab.headPitch), vp, eye, lab.mode, lab.flag, lab.obs ? (actorMesh.observations ?? []).map((_, k) => `actor-william-${k + 1}`) : [], (() => { const e = actorEyes(actorMesh!, lab.gaze, lab.gazeYaw); if (e) e.blink = lab.blink; return e; })());
 }
 /**
  * Take 4 (research.md, 7f), on the canonical actor with no new pictures: he looks up from the book, meets the
@@ -1082,14 +1082,17 @@ function actorInShot(m: ActorMesh, base: M4, piv: V3, pax: V3, sway: { yaw: numb
   };
   const a = eyesTo(att.before), b = eyesTo(att.look);
   const gaze = clamp(a.g + (b.g - a.g) * att.sacc, 0, 60), yaw = clamp(a.y + (b.y - a.y) * att.sacc, -40, 40);
-  return { model, eyes: actorEyes(m, gaze, yaw) };
+  // (a blink with a large shift of gaze, as people do: closing through the saccade's first half, open by its end)
+  const big = Math.hypot(b.g - a.g, b.y - a.y) > 15 ? 1 : 0, bl = big * Math.max(0, 1 - Math.abs(att.sacc - 0.35) / 0.35);
+  const e = actorEyes(m, gaze, yaw); if (e) e.blink = bl;
+  return { model, eyes: e };
 }
 /** the eyes this frame: `gazeDeg` off reading, + up (the lens card's gaze is its own: `meta.gaze`) */
 function actorEyes(m: ActorMesh, gazeDeg: number, yawDeg = 0): ActorEyes | undefined {
   const g = (m.meta as any).gaze, E = (m.meta as any).eyes, A = (m.meta as any).cardAffine;
   if (!g || !E || !A) return undefined;
   const rad = Math.PI / 180;
-  return { gaze: gazeDeg * rad, yaw: yawDeg * rad, gazeLens: (g.lensDeg - g.restDeg) * rad, lidFollow: g.lidFollow, lensTex: 'actor-william-lens', left: E.left.centre, right: E.right.centre, cardAffine: A };
+  return { blinkTex: 'actor-william-blink', gaze: gazeDeg * rad, yaw: yawDeg * rad, gazeLens: (g.lensDeg - g.restDeg) * rad, lidFollow: g.lidFollow, lensTex: 'actor-william-lens', left: E.left.centre, right: E.right.centre, cardAffine: A };
 }
 
 function draw() {

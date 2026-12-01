@@ -1,0 +1,108 @@
+{
+ "painted_by_two_or_more": 0.197,
+ "parts": {
+  "face": {
+   "vertices": 590,
+   "median_dE": 4.6,
+   "over_10": 0.122
+  },
+  "side skin": {
+   "vertices": 810,
+   "median_dE": 4.4,
+   "over_10": 0.184
+  },
+  "ears": {
+   "vertices": 1566,
+   "median_dE": 5.5,
+   "over_10": 0.207
+  },
+  "hair": {
+   "vertices": 683,
+   "median_dE": 4.3,
+   "over_10": 0.091
+  },
+  "neck": {
+   "vertices": 96,
+   "median_dE": 3.1,
+   "over_10": 0.0
+  }
+ },
+ "pairs": {
+  "card / right-60": {
+   "vertices": 171,
+   "median_dE": 8.7
+  },
+  "card / low-jaw": {
+   "vertices": 179,
+   "median_dE": 9.6
+  },
+  "card / left-60": {
+   "vertices": 122,
+   "median_dE": 11.1
+  },
+  "card / right-130": {
+   "vertices": 55,
+   "median_dE": 14.6
+  },
+  "card / left-130": {
+   "vertices": 54,
+   "median_dE": 7.8
+  },
+  "right-60 / low-jaw": {
+   "vertices": 1225,
+   "median_dE": 8.3
+  },
+  "right-60 / right-130": {
+   "vertices": 650,
+   "median_dE": 12.2
+  },
+  "right-60 / sheet-rear-right": {
+   "vertices": 57,
+   "median_dE": 13.8
+  },
+  "right-60 / sheet-threequarter-right": {
+   "vertices": 50,
+   "median_dE": 13.8
+  },
+  "low-jaw / left-60": {
+   "vertices": 244,
+   "median_dE": 10.2
+  },
+  "low-jaw / right-130": {
+   "vertices": 384,
+   "median_dE": 15.3
+  },
+  "left-60 / left-130": {
+   "vertices": 844,
+   "median_dE": 8.3
+  },
+  "left-60 / sheet-rear-left": {
+   "vertices": 114,
+   "median_dE": 8.3
+  },
+  "left-130 / sheet-rear-left": {
+   "vertices": 82,
+   "median_dE": 9.0
+  },
+  "sheet-rear-right / sheet-threequarter-right": {
+   "vertices": 148,
+   "median_dE": 14.0
+  },
+  "sheet-rear-right / sheet-rear-left": {
+   "vertices": 542,
+   "median_dE": 7.1
+  },
+  "sheet-rear-right / sheet-rear": {
+   "vertices": 482,
+   "median_dE": 6.3
+  },
+  "sheet-front-left / sheet-rear-left": {
+   "vertices": 59,
+   "median_dE": 6.4
+  },
+  "sheet-rear-left / sheet-rear": {
+   "vertices": 460,
+   "median_dE": 7.0
+  }
+ }
+}
