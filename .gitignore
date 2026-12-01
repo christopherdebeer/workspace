@@ -148,3 +148,4 @@ playwright-report/
 
 # CDK context cache (lookup results; should not be committed)
 cdk.context.json
+__pycache__/
