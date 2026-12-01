@@ -1,66 +1,190 @@
 {
  "right-60": {
   "plate_outline_iou": 0.864,
-  "landmarks": 241,
+  "landmarks": 240,
   "reprojection_px": 17.7,
-  "pose_moved_deg": 44.7,
-  "pose_moved_cm": 45.7,
+  "pose_moved_deg": 45.1,
+  "pose_moved_cm": 46.2,
   "pose": "plate (the landmarks pulled too far)",
+  "camera": {
+   "R": [
+    [
+     0.5,
+     -0.0,
+     0.866025
+    ],
+    [
+     -0.027922,
+     -0.99948,
+     0.016121
+    ],
+    [
+     0.865575,
+     -0.032241,
+     -0.49974
+    ]
+   ],
+   "t": [
+    -0.0,
+    -0.01999,
+    0.619678
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.02,
+   "outline_shift_px": [
+    6,
+    -18
+   ]
+  },
   "outline_iou": 0.89,
   "outline_scale": 1.02,
   "outline_shift_mm": 6.8,
-  "observed": 0.299,
-  "colour_overlap_vertices": 3743,
+  "observed": 0.3,
+  "colour_overlap_vertices": 3435,
   "colour_gain": [
-   0.401,
-   0.422,
-   0.543
+   0.363,
+   0.384,
+   0.495
   ]
  },
  "low-jaw": {
-  "plate_outline_iou": 0.732,
+  "plate_outline_iou": 0.726,
   "landmarks": 371,
-  "reprojection_px": 16.9,
+  "reprojection_px": 16.7,
   "pose_moved_deg": 34.3,
-  "pose_moved_cm": 37.6,
+  "pose_moved_cm": 37.7,
   "pose": "plate (the landmarks pulled too far)",
-  "outline_iou": 0.817,
-  "outline_scale": 1.04,
+  "camera": {
+   "R": [
+    [
+     0.965926,
+     -0.0,
+     0.258819
+    ],
+    [
+     0.122996,
+     -0.879868,
+     -0.459026
+    ],
+    [
+     0.227727,
+     0.475218,
+     -0.849887
+    ]
+   ],
+   "t": [
+    -0.0,
+    -0.017597,
+    0.61975
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.06,
+   "outline_shift_px": [
+    0,
+    -36
+   ]
+  },
+  "outline_iou": 0.811,
+  "outline_scale": 1.06,
   "outline_shift_mm": 12.8,
-  "observed": 0.453,
-  "colour_overlap_vertices": 6077,
+  "observed": 0.44,
+  "colour_overlap_vertices": 5730,
   "colour_gain": [
-   0.156,
-   0.195,
-   0.238
+   0.119,
+   0.162,
+   0.199
   ]
  },
  "left-60": {
   "plate_outline_iou": 0.801,
-  "landmarks": 242,
-  "reprojection_px": 15.7,
-  "pose_moved_deg": 47.0,
-  "pose_moved_cm": 47.4,
+  "landmarks": 239,
+  "reprojection_px": 15.4,
+  "pose_moved_deg": 48.3,
+  "pose_moved_cm": 48.9,
   "pose": "plate (the landmarks pulled too far)",
+  "camera": {
+   "R": [
+    [
+     0.5,
+     0.0,
+     -0.866025
+    ],
+    [
+     0.027922,
+     -0.99948,
+     0.016121
+    ],
+    [
+     -0.865575,
+     -0.032241,
+     -0.49974
+    ]
+   ],
+   "t": [
+    0.0,
+    -0.01999,
+    0.619678
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.08,
+   "outline_shift_px": [
+    -24,
+    -24
+   ]
+  },
   "outline_iou": 0.874,
   "outline_scale": 1.08,
   "outline_shift_mm": 12.1,
-  "observed": 0.298,
-  "colour_overlap_vertices": 3814,
+  "observed": 0.302,
+  "colour_overlap_vertices": 3436,
   "colour_gain": [
-   0.38,
-   0.396,
-   0.406
+   0.466,
+   0.483,
+   0.507
   ]
  },
  "rear": {
-  "plate_outline_iou": 0.827,
+  "plate_outline_iou": 0.831,
   "landmarks": 0,
   "pose": "plate",
-  "outline_iou": 0.865,
+  "camera": {
+   "R": [
+    [
+     -1.0,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     -0.992892,
+     -0.119018
+    ],
+    [
+     -0.0,
+     -0.119018,
+     0.992892
+    ]
+   ],
+   "t": [
+    0.0,
+    -0.019858,
+    0.619682
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.08,
+   "outline_shift_px": [
+    -6,
+    12
+   ]
+  },
+  "outline_iou": 0.89,
   "outline_scale": 1.08,
   "outline_shift_mm": 4.8,
-  "observed": 0.063,
+  "observed": 0.064,
   "colour_overlap_vertices": 71,
   "colour_gain": [
    1.0,

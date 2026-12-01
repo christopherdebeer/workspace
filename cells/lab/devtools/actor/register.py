@@ -110,6 +110,7 @@ for name, f, yaw, pitch in VIEWS:
     iou1, sc, dx, dy = best
     uv = (uv - c0) * sc + c0 + [dx, dy]
     ppm = K[0, 0] / 0.62
+    r['camera'] = dict(R=R.round(6).tolist(), t=t.round(6).tolist(), f=float(K[0, 0]), size=int(S), outline_scale=float(sc), outline_shift_px=[int(dx), int(dy)])
     r.update(outline_iou=round(float(iou1), 3), outline_scale=round(float(sc), 3), outline_shift_mm=round(float(np.hypot(dx, dy) / ppm * 1000), 1))
     # (what it saw)
     zb = zbuffer(uv, dep, S)

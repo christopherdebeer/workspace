@@ -4,36 +4,6 @@
  "prior": "MakeHuman hm08 base mesh (CC0), fitted",
  "frame": "origin between the pupils; +x his left, +y up, +z out of his face; metres",
  "layout": {
-  "index.skin": {
-   "file": "i",
-   "offset": 0,
-   "bytes": 209664,
-   "dtype": "uint16",
-   "shape": [
-    34944,
-    3
-   ]
-  },
-  "index.eyes": {
-   "file": "i",
-   "offset": 209664,
-   "bytes": 6720,
-   "dtype": "uint16",
-   "shape": [
-    1120,
-    3
-   ]
-  },
-  "index.hair": {
-   "file": "i",
-   "offset": 216384,
-   "bytes": 17904,
-   "dtype": "uint16",
-   "shape": [
-    2984,
-    3
-   ]
-  },
   "position": {
    "file": "v",
    "offset": 0,
@@ -138,6 +108,47 @@
    "shape": [
     19683,
     4
+   ],
+   "scale": 0.00392156862745098
+  },
+  "index.skin": {
+   "file": "i",
+   "offset": 0,
+   "bytes": 209664,
+   "dtype": "uint16",
+   "shape": [
+    34944,
+    3
+   ]
+  },
+  "index.eyes": {
+   "file": "i",
+   "offset": 209664,
+   "bytes": 6720,
+   "dtype": "uint16",
+   "shape": [
+    1120,
+    3
+   ]
+  },
+  "index.hair": {
+   "file": "i",
+   "offset": 216384,
+   "bytes": 17904,
+   "dtype": "uint16",
+   "shape": [
+    2984,
+    3
+   ]
+  },
+  "lid": {
+   "file": "i",
+   "offset": 234288,
+   "bytes": 39366,
+   "dtype": "uint8",
+   "shape": [
+    19683,
+    2
    ],
    "scale": 0.00392156862745098
   }
@@ -2615,13 +2626,84 @@
   "observed": 0.442,
   "vertices": 19683,
   "triangles": 39048,
-  "observedCard": 0.442,
-  "observedAll": 0.685
+  "observedCard": 0.401,
+  "observedAll": 0.692
  },
  "observations": [
   "actor/william/o-right-60.webp",
   "actor/william/o-low-jaw.webp",
   "actor/william/o-left-60.webp",
   "actor/william/o-rear.webp"
- ]
+ ],
+ "ears": {
+  "right": {
+   "vertices": 956,
+   "shift_mm": [
+    12.3,
+    2.6,
+    -0.3
+   ],
+   "scale": 1.121,
+   "residual_px_before": [
+    20.3,
+    9.1,
+    0.9,
+    26.1,
+    13.4
+   ],
+   "residual_px_after": [
+    4.2,
+    1.0,
+    4.0,
+    1.1,
+    3.4
+   ]
+  },
+  "left": {
+   "vertices": 938,
+   "shift_mm": [
+    -7.3,
+    13.9,
+    1.5
+   ],
+   "scale": 0.925,
+   "residual_px_before": [
+    29.9,
+    23.0,
+    39.3,
+    28.2,
+    13.0
+   ],
+   "residual_px_after": [
+    2.0,
+    0.4,
+    1.6,
+    0.5,
+    2.0
+   ]
+  },
+  "card_affine_max_err_px": 0.08,
+  "card_released_vertices": 1894
+ },
+ "cardAffine": [
+  [
+   1.369791,
+   -0.175576,
+   0.044147,
+   0.526407
+  ],
+  [
+   -0.144445,
+   -1.038851,
+   0.350203,
+   0.207796
+  ]
+ ],
+ "gaze": {
+  "restDeg": -25.0,
+  "lensDeg": 18.6,
+  "lensCard": "a-william-direct-lens.webp",
+  "lidFollow": 0.9,
+  "note": "gaze in the head frame, + up; reading at restDeg (assumed), the lens card at the card camera\u2019s elevation"
+ }
 }

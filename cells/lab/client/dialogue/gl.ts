@@ -164,11 +164,21 @@ void main(){
 // it didn't; passes: photographic, clay, confidence (green: seen, magenta: unobserved), and the wireframe over clay)
 const ACTOR_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; layout(location=3) in float conf; layout(location=4) in float reg;
-layout(location=5) in vec2 uv1; layout(location=6) in vec2 uv2; layout(location=7) in vec2 uv3; layout(location=8) in vec2 uv4; layout(location=9) in vec4 ow;
-uniform mat4 vp, model; out vec3 vN, vW; out vec2 vUv, vUv1, vUv2, vUv3, vUv4; out float vC, vR; out vec4 vOw;
-void main(){ vec4 w=model*vec4(p,1.); vW=w.xyz; vN=mat3(model)*n; vUv=uv; vUv1=uv1; vUv2=uv2; vUv3=uv3; vUv4=uv4; vOw=ow; vC=conf; vR=reg; gl_Position=vp*w; }`;
+layout(location=5) in vec2 uv1; layout(location=6) in vec2 uv2; layout(location=7) in vec2 uv3; layout(location=8) in vec2 uv4; layout(location=9) in vec4 ow; layout(location=10) in vec2 lid;
+uniform mat4 vp, model; uniform vec3 eyeL, eyeR; uniform float gaze, lidFollow; uniform vec4 cardX, cardY;
+out vec3 vN, vW, vE, vCen; out vec2 vUv, vUv1, vUv2, vUv3, vUv4, vLens; out float vC, vR, vLw; out vec4 vOw;
+// (the eye's mechanism, eyes.py: the upper lid turns with the globe about its centre, + up)
+vec3 rx(vec3 d, float a){ return vec3(d.x, d.y*cos(a)+d.z*sin(a), -d.y*sin(a)+d.z*cos(a)); }
+void main(){
+  vec3 c=p.x>0.?eyeL:eyeR; vec3 q=p, nn=n;
+  if(lid.x>0.){ float a=gaze*lidFollow*lid.x; q=c+rx(p-c,a); nn=rx(n,a); }
+  vec4 w=model*vec4(q,1.); vW=w.xyz; vN=mat3(model)*nn; vE=q-c; vCen=c; vLens=vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.))); vLw=lid.y;
+  vUv=uv; vUv1=uv1; vUv2=uv2; vUv3=uv3; vUv4=uv4; vOw=ow; vC=conf; vR=reg; gl_Position=vp*w; }`;
 const ACTOR_FS = `#version 300 es
-precision highp float; in vec3 vN, vW; in vec2 vUv, vUv1, vUv2, vUv3, vUv4; in float vC, vR; in vec4 vOw; uniform sampler2D tex, ot1, ot2, ot3, ot4; uniform int mode, nobs; uniform vec3 eye; uniform float flag; out vec4 o;
+precision highp float; in vec3 vN, vW, vE, vCen; in vec2 vUv, vUv1, vUv2, vUv3, vUv4, vLens; in float vC, vR, vLw; in vec4 vOw; uniform sampler2D tex, ot1, ot2, ot3, ot4, lens; uniform int mode, nobs, hasLens; uniform vec3 eye; uniform float flag, gaze, gazeYaw, gazeLens; uniform vec4 cardX, cardY; out vec4 o;
+vec3 rx(vec3 d, float a){ return vec3(d.x, d.y*cos(a)+d.z*sin(a), -d.y*sin(a)+d.z*cos(a)); }
+vec3 ry(vec3 d, float a){ return vec3(d.x*cos(a)+d.z*sin(a), d.y, -d.x*sin(a)+d.z*cos(a)); }
+vec2 card(vec3 q){ return vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.))); }
 void main(){
   vec3 N=normalize(vN), V=normalize(eye-vW); if(dot(N,V)<0.) N=-N;
   vec3 L=normalize(vec3(.35,.8,.45)); float sh=.32+.55*max(dot(N,L),0.)+.13*max(dot(N,V),0.);
@@ -179,6 +189,14 @@ void main(){
   if(mode==4){ float d=length(eye-vW); float g=(1./d-1./1.6)/(1./.3-1./1.6); o=vec4(vec3(clamp(g,0.,1.)),1.); return; }   // (depth: light near, the plates' encoding, 0.3–1.6 m)
   if(mode==5){ o=vec4(N*.5+.5,1.); return; }                                                                            // (normals, world space)
   vec4 tc=texture(tex,vUv); float k=smoothstep(.05,.45,vC)*smoothstep(.4,.8,tc.a);   // (the card's cutout edge is unseen too)
+  // (the eyes, eyes.py: off the reading gaze, the lens card round them, sampled where each point now is; on the globe,
+  // the lens card's eye turned from its gaze to this one, so the iris moves on the globe)
+  float t=hasLens>0?clamp(max(gaze,abs(gazeYaw)*.6)/gazeLens,0.,1.):0.;
+  if(t>0.&&vLw>0.){
+    vec2 lu=vR>3.5?card(vCen+rx(ry(vE,-gazeYaw),gazeLens-gaze)):vLens;   // (the globe turned back by its yaw, then from this gaze to the lens card's)
+    vec4 lc=texture(lens,lu); float m=(vR>3.5?smoothstep(0.,.12,t):t)*vLw*smoothstep(.4,.8,lc.a);
+    tc.rgb=mix(tc.rgb,lc.rgb,m); k=max(k,m);
+  }
   // (the observations where the card's confidence fails, each by its weight and its own cutout)
   vec3 acc=tc.rgb*k; float wsum=k;
   if(nobs>0){
@@ -196,6 +214,9 @@ const LINE_FS = `#version 300 es
 precision mediump float; in vec3 vc; out vec4 o; void main(){ o=vec4(vc,1.); }`;
 
 /** the camera a relief is made from, its head's small motion, and the whole of one to draw (drawRelief) */
+/** an actor's eyes this frame (eyes.py): the gaze off reading (radians, + up) and to the side (`yaw`, + his left), the lens card and its gaze, how far the
+ * upper lid follows, the eyes' centres in head space and the card's affine camera (head metres → card uv) */
+export type ActorEyes = { gaze: number; yaw?: number; gazeLens: number; lidFollow: number; lensTex: string; left: V3; right: V3; cardAffine: [number[], number[]] };
 export type ReliefRef = { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] };
 export type ReliefHead = { pivot: V3; axis: V3; rise: [number, number]; yaw: number; pitch: number;
   /** the trunk's twist on the hips: about the vertical through `at`, faded in from the hips' height to the shoulders' */
@@ -302,7 +323,7 @@ export class Renderer {
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
     this.actor = compile(gl, ACTOR_VS, ACTOR_FS);
-    this.au = Object.fromEntries(['vp', 'model', 'tex', 'mode', 'eye', 'flag', 'ot1', 'ot2', 'ot3', 'ot4', 'nobs'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
+    this.au = Object.fromEntries(['vp', 'model', 'tex', 'mode', 'eye', 'flag', 'ot1', 'ot2', 'ot3', 'ot4', 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
     this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'tpiv', 'tyr', 'tyaw', 'add', 'gain', 'ci0', 'ci1', 'ci2', 'cm0', 'cm1', 'cm2', 'cw0', 'cw1', 'cw2', 'csz'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
@@ -548,7 +569,7 @@ export class Renderer {
   hasRelief(id: string) { return this.reliefMesh.has(id); }
 
   /** a canonical actor's mesh (actor.ts): its vertex streams and its parts' indices, and every edge once for the wireframe */
-  addActor(id: string, m: { position: Float32Array; normal: Float32Array; uv: Float32Array; conf: Float32Array; region: Uint8Array; index: Record<string, Uint32Array>; obsUv?: Float32Array[]; weights?: Float32Array }) {
+  addActor(id: string, m: { position: Float32Array; normal: Float32Array; uv: Float32Array; conf: Float32Array; region: Uint8Array; index: Record<string, Uint32Array>; obsUv?: Float32Array[]; weights?: Float32Array; lid?: Float32Array }) {
     const gl = this.gl, vao = gl.createVertexArray()!; gl.bindVertexArray(vao);
     const attr = (loc: number, data: Float32Array, size: number) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
     attr(0, m.position, 3); attr(1, m.normal, 3); attr(2, m.uv, 2); attr(3, m.conf, 1); attr(4, Float32Array.from(m.region), 1);
@@ -556,6 +577,7 @@ export class Renderer {
     const nobs = Math.min(4, m.obsUv?.length ?? 0);
     for (let k = 0; k < 4; k++) if (k < nobs) attr(5 + k, m.obsUv![k], 2); else { gl.disableVertexAttribArray(5 + k); gl.vertexAttrib2f(5 + k, 0, 0); }
     if (nobs && m.weights) attr(9, m.weights, 4); else { gl.disableVertexAttribArray(9); gl.vertexAttrib4f(9, 0, 0, 0, 0); }
+    if (m.lid) attr(10, m.lid, 2); else { gl.disableVertexAttribArray(10); gl.vertexAttrib2f(10, 0, 0); }
     const parts = Object.values(m.index).map((ix) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); return { buf: b, count: ix.length }; });
     const seen = new Set<number>(), edges: number[] = [];
     for (const ix of Object.values(m.index)) for (let t = 0; t < ix.length; t += 3) for (let k = 0; k < 3; k++) {
@@ -569,7 +591,7 @@ export class Renderer {
   hasActor(id: string) { return this.actors.has(id); }
   /** draw a canonical actor: `model` head space to world; `tex` its identity card; mode 0 photographic, 1 clay, 2
    * confidence, 3 wireframe (clay, its edges over it); `flag` tints the unobserved in the photographic pass */
-  drawActor(id: string, tex: string, model: M4, vp: M4, eye: V3, mode: number, flag = 0, obsTex: string[] = []) {
+  drawActor(id: string, tex: string, model: M4, vp: M4, eye: V3, mode: number, flag = 0, obsTex: string[] = [], eyes?: ActorEyes) {
     const gl = this.gl, a = this.actors.get(id), t = this.cardTex.get(tex); if (!a) return;
     const ot = obsTex.map((x) => this.cardTex.get(x)); const nobs = ot.every(Boolean) ? Math.min(a.nobs, ot.length) : 0;
     gl.useProgram(this.actor); gl.bindVertexArray(a.vao);
@@ -577,6 +599,12 @@ export class Renderer {
     gl.uniform1i(this.au.mode, mode); gl.uniform1f(this.au.flag, flag);
     if (t) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.au.tex, 0); }
     gl.uniform1i(this.au.nobs, nobs);
+    // (the eyes' mechanism: the gaze off reading, radians + up; the lens card, its gaze; the card's affine camera)
+    const lt = eyes ? this.cardTex.get(eyes.lensTex) : undefined;
+    gl.uniform1i(this.au.hasLens, lt && eyes ? 1 : 0); gl.uniform1f(this.au.gaze, eyes?.gaze ?? 0); gl.uniform1f(this.au.gazeYaw, eyes?.yaw ?? 0); gl.uniform1f(this.au.gazeLens, eyes?.gazeLens ?? 1);
+    gl.uniform1f(this.au.lidFollow, eyes?.lidFollow ?? 0.9);
+    if (eyes) { gl.uniform3fv(this.au.eyeL, eyes.left); gl.uniform3fv(this.au.eyeR, eyes.right); gl.uniform4fv(this.au.cardX, eyes.cardAffine[0]); gl.uniform4fv(this.au.cardY, eyes.cardAffine[1]); }
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, lt ?? t ?? null); gl.uniform1i(this.au.lens, 5);
     for (let k = 0; k < 4; k++) { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D, (k < nobs ? ot[k] : t) ?? null); gl.uniform1i(this.au[`ot${k + 1}`], 1 + k); }
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);

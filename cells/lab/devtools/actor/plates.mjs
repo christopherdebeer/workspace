@@ -7,7 +7,8 @@ import { withWood } from '../harness.mjs';
 process.env.EXPERIMENT = 'dialogue'; process.env.READY = '__dialogue';
 const out = process.argv[2]; mkdirSync(out, { recursive: true });
 // (camera angles in his head frame: +yaw to his left in the lab's terms, so his right side is camera yaw −60)
-const VIEWS = [['1-right-60', -60, 0], ['2-low-jaw', -15, -30], ['3-left-60', 60, 0], ['4-rear', 180, 5]];
+// (round 7's by default; another round's as JSON in PLATE_VIEWS, e.g. round 8: [["1-right-130",-130,0],["2-left-130",130,0]])
+const VIEWS = process.env.PLATE_VIEWS ? JSON.parse(process.env.PLATE_VIEWS) : [['1-right-60', -60, 0], ['2-low-jaw', -15, -30], ['3-left-60', 60, 0], ['4-rear', 180, 5]];
 const PASSES = [['beauty-clay', 1], ['depth', 4], ['normal', 5], ['confidence', 2], ['now-photographic', 0]];
 const info = {};
 await withWood(async (lab) => {

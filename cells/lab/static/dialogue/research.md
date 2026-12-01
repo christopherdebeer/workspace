@@ -1046,3 +1046,61 @@ blends the card and four views by those weights (`gl.ts`, `drawActor`; `o` toggl
 - **The hair** is still a shell with his texture on it: right from a distance, flat close up at the silhouette.
 - **Skin detail differs between generations,** as experiment 0 measured. Where the card hands over to a view (the
   temples, the jaw's sides) the complexion changes. The blend is soft, but it shows at a close-up's resolution.
+
+### 7f. His ears, his eyes, and take 4 with no new pictures
+
+**His ears** (`devtools/actor/ears.py`, `ears.json`). The head kept MakeHuman's ears; round 7 showed William's.
+- **Marks:** by hand in each picture, only what's unambiguous. In the 60° side views: the helix's top, its back-most
+  point, the lobe's bottom. From behind: each ear's outermost point and its length. Not its height: that view is
+  registered by the hair's outline, which pins height less well than the side views' faces do. Taken absolutely,
+  its marks put the ears 2–4 cm lower than the side views did.
+- **The auricle** is picked out by its mesh: MakeHuman meshes it far finer than the skull round it. Two false starts,
+  recorded: the head's "ear" region is a 3.5 cm band that also holds the skull's skin, and a protrusion test against a
+  smooth skull fails because the skull itself widens above the ear.
+- **The fit:** each ear a translation and a uniform scale about its root, through each view's registered camera
+  (now saved in `register.json`). The skin round it follows (4 mm full, gone by 2 cm).
+  - **His right:** 12 mm closer to the skull, 3 mm up, scale 1.12.
+  - **His left:** 7 mm closer, 14 mm up, 0.93.
+  - **Residuals:** 9–40 px → 0.4–4 px.
+
+  His ears aren't symmetrical; neither are most people's (nor, perhaps, two generations').
+- **The card gives up the auricles.** It sees them edge-on, so on the moved ears its picture was hair, and its
+  confidence outranked the side views'. The side views see them square, and now paint them.
+- **Knock-on:** with the ears in place, the view from behind fits the head better (outline 0.87 → 0.89) and covers
+  more of it (93 → 96%).
+
+**His eyes, as a mechanism** (`eyes.py`; `gl.ts`, the actor shader). Asked for: raise his gaze from the book without
+moving his head, the lids following the globes. The open eye isn't painted. The card's own face control
+`a-william-direct-lens` has his eyes raised to the lens, head unmoved, through the same camera. So the raised eye is
+observed.
+- **The globe** (the template's eyeballs) turns about its centre. The picture on it is the lens card's, re-projected
+  through the card's camera with the globe turned from the lens card's gaze to the current one. So the iris travels on
+  the globe as it turns, not as a slide. The card's camera is weak perspective: an affine map, fitted to the stored
+  uvs with 0.1 px error.
+- **The upper lid** (skin on the globe above it, 2,600 vertices) turns with the globe about the same centre, by 0.9 of
+  the gaze, fading out at the brow and the corners. Its skin goes with it.
+- **Round the eye**, the lens card replaces the reading card as the gaze approaches the lens card's, sampled where each
+  point now is. At the lens card's gaze, the raised lid's crease and the open eye are the photograph's.
+- **Gaze** is in the head frame: reading at −25° (an assumption), the lens card at +18.6° (the card camera's
+  elevation: he's looking into it). So the full raise is 44°. Yaw works the same way on the globe; the lids don't
+  follow it, as real lids barely do.
+- **In the lab:** `g` raises the gaze 5°, `b` lowers it. `?gaze=` and `?gyaw=` set it.
+
+**Take 4** (Astra's real test): no new pictures, the canonical actor directed. He looks up from the book, meets the
+Stranger's eyes, glances at the door, back to him, down to the book.
+- **Timing:** saccades of about 0.15 s; the head follows the eyes late and slow, and only partly. As it lifts, the
+  eyes give back what it took, so they stay on him.
+- **Where:** `?actor=lab&take=4` plays it (`TAKE4` in `main.ts`). [The take, 7 s](dialogue/research-actor-take4.mp4)
+  through a two-shot-like camera at his front right.
+
+![The eye test (the card's view, gaze raised in steps to the lens card's, beside the lens card itself); 3/4 and profile, reading and raised; take 4's beats; the ears: the template's (red) and fitted (green) over round 7](dialogue/research-actor-eyes.jpg)
+
+**Coverage** after the ears: total 73%, film-weighted 99%, sides 97%, below 99%, behind 96%.
+
+**What's left:**
+- **Behind each ear,** still unseen: round 8 asks for two views at 130°.
+- **The hair shell's edge** above each ear stands off the head as a hard wedge; it wants to fall onto the skin there.
+- **The eye between gazes:** the lens card's iris is the only open eye we have, so a gaze far from 44° up (looking to
+  the side, or straight ahead) is that iris carried round the globe. Plausible, but no photograph checks it. The lower
+  lid doesn't move. There's no blink yet on this head: the lid mechanism could carry one.
+- **Take 4 is on the head alone,** in the lab: no body, not yet in shot 8.

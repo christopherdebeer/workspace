@@ -1,0 +1,50 @@
+{
+ "right": {
+  "vertices": 956,
+  "shift_mm": [
+   12.3,
+   2.6,
+   -0.3
+  ],
+  "scale": 1.121,
+  "residual_px_before": [
+   20.3,
+   9.1,
+   0.9,
+   26.1,
+   13.4
+  ],
+  "residual_px_after": [
+   4.2,
+   1.0,
+   4.0,
+   1.1,
+   3.4
+  ]
+ },
+ "left": {
+  "vertices": 938,
+  "shift_mm": [
+   -7.3,
+   13.9,
+   1.5
+  ],
+  "scale": 0.925,
+  "residual_px_before": [
+   29.9,
+   23.0,
+   39.3,
+   28.2,
+   13.0
+  ],
+  "residual_px_after": [
+   2.0,
+   0.4,
+   1.6,
+   0.5,
+   2.0
+  ]
+ },
+ "card_affine_max_err_px": 0.08,
+ "card_released_vertices": 1894
+}

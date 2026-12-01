@@ -12,7 +12,7 @@
  * `?sheet=shot|list|gen|bible|refs|script|rev` opens the sheet; `?rev=0` the sheet as written; `?paused`; `?preview` the lab's card
  * (no controls, looping). `window.__dialogue` is for a harness.
  */
-import { Renderer, SLOTS, type Box, type Pass, type Rect, type Relief } from './gl';
+import { Renderer, SLOTS, type Box, type Pass, type Rect, type Relief, type ActorEyes } from './gl';
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
@@ -922,7 +922,7 @@ function bindObservations(cam: { eye: V3; target: V3 } | null) {
  * the photographic pass. `window.__actor` sets it all, for the sweeps (devtools/actor/evaluate.mjs).
  */
 const ACTOR_LAB = q.get('actor') === 'lab';
-const lab = { camYaw: Number(q.get('cy') ?? 0), camPitch: Number(q.get('cp') ?? 0), dist: Number(q.get('cd') ?? 0.9), mm: Number(q.get('mm') ?? 50), headYaw: 0, headPitch: 0, aboutNeck: false, obs: q.get('views') !== '0', mode: Number(q.get('apass') ?? 0), flag: q.get('flag') === '1' ? 1 : 0, ready: false, ref: false };
+const lab = { camYaw: Number(q.get('cy') ?? 0), camPitch: Number(q.get('cp') ?? 0), dist: Number(q.get('cd') ?? 0.9), mm: Number(q.get('mm') ?? 50), headYaw: 0, headPitch: 0, aboutNeck: false, obs: q.get('views') !== '0', mode: Number(q.get('apass') ?? 0), flag: q.get('flag') === '1' ? 1 : 0, ready: false, ref: false, gaze: Number(q.get('gaze') ?? 0), gazeYaw: Number(q.get('gyaw') ?? 0), t: -1 };
 let actorMesh: ActorMesh | null = null;
 if (ACTOR_LAB) {
   document.body.classList.add('actorlab');
@@ -930,7 +930,9 @@ if (ACTOR_LAB) {
     actorMesh = m; if (!m) return;
     R.addActor('william', m);
     // (the identity card, then the round's observations, all before the head is shown)
-    const base = document.documentElement.dataset.assets ?? '', files = [m.meta.identity, ...(m.observations ?? [])];
+    const base = document.documentElement.dataset.assets ?? '', lensCard = (m.meta as any).gaze?.lensCard as string | undefined;
+    if (lensCard) { const im = new Image(); im.onload = () => { R.addCard('actor-william-lens', im); draw(); }; im.src = base + lensCard; }
+    const files = [m.meta.identity, ...(m.observations ?? [])];
     let left = files.length;
     files.forEach((f, k) => { const im = new Image(); im.onload = () => { R.addCard(k ? `actor-william-${k}` : 'actor-william', im); if (--left === 0) { lab.ready = true; draw(); } }; im.onerror = () => { if (--left === 0) { lab.ready = true; draw(); } }; im.src = base + f; });
   });
@@ -939,6 +941,7 @@ if (ACTOR_LAB) {
     if (e.key >= '1' && e.key <= '4') lab.mode = Number(e.key) - 1;
     else if (e.key === 'ArrowLeft') lab.headYaw -= 0.087; else if (e.key === 'ArrowRight') lab.headYaw += 0.087;
     else if (e.key === 'ArrowUp') lab.headPitch -= 0.087; else if (e.key === 'ArrowDown') lab.headPitch += 0.087;
+    else if (e.key === 'g') lab.gaze = Math.min(lab.gaze + 5, 60); else if (e.key === 'b') lab.gaze = Math.max(lab.gaze - 5, 0);
     else if (e.key === 'u') lab.flag = 1 - lab.flag; else if (e.key === 'o') lab.obs = !lab.obs; else if (e.key === 'r') lab.ref = !lab.ref;
     else return;
     draw();
@@ -959,6 +962,7 @@ function drawActorLab() {
   if (lab.ref) { const v = actorMesh.meta.camera.view; eye = [at[0] + v[0] * lab.dist, at[1] + v[1] * lab.dist, at[2] + v[2] * lab.dist]; }
   else { const y = (lab.camYaw * Math.PI) / 180, p = (lab.camPitch * Math.PI) / 180; eye = [at[0] + Math.sin(y) * Math.cos(p) * lab.dist, at[1] + Math.sin(p) * lab.dist, at[2] + Math.cos(y) * Math.cos(p) * lab.dist]; }
   let target: V3 = [at[0], at[1] - 0.02, at[2]];
+  if (lab.t >= 0) Object.assign(lab, actorTakeAt(TAKE4, lab.t));
   // (`aboutNeck`: the camera orbits the head's own pivot on the neck instead of the eyes, so a camera turned +θ and a
   // head turned −θ should give the same picture: the independence test)
   if (lab.aboutNeck && !lab.ref) {
@@ -967,7 +971,52 @@ function drawActorLab() {
     eye = rot([at[0], at[1], at[2] + lab.dist]); target = rot(target);
   }
   const vp = mul(perspective(vfovAt(lab.mm, Wc / Hc), Wc / Hc, 0.05, 20), lookAt(eye, target, [0, 1, 0]));
-  R.drawActor('william', 'actor-william', headModel(at, lab.headYaw, lab.headPitch), vp, eye, lab.mode, lab.flag, lab.obs ? (actorMesh.observations ?? []).map((_, k) => `actor-william-${k + 1}`) : []);
+  R.drawActor('william', 'actor-william', headModel(at, lab.headYaw, lab.headPitch), vp, eye, lab.mode, lab.flag, lab.obs ? (actorMesh.observations ?? []).map((_, k) => `actor-william-${k + 1}`) : [], actorEyes(actorMesh, lab.gaze, lab.gazeYaw));
+}
+/**
+ * Take 4 (research.md, 7f), on the canonical actor with no new pictures: he looks up from the book, meets the
+ * Stranger's eyes, glances at the door, back to him, and down to the book. Saccades are fast (about 0.15 s); the
+ * head follows the eyes late and slow, and only partly. Each key: when it arrives (s), how long it takes to get
+ * there, the gaze off reading (up, degrees), its yaw (+ his left: the Stranger at his right, the door at his left)
+ * and the head's nod (radians, − up). `?actor=lab&take=4` plays it; `__actor.set({ t })` holds a moment.
+ */
+type TakeKey = { t: number; d: number; gaze?: number; gazeYaw?: number; headPitch?: number; headYaw?: number };
+const TAKE4: TakeKey[] = [
+  { t: 0, d: 0, gaze: 0, gazeYaw: 0, headPitch: 0, headYaw: 0 },
+  { t: 1.35, d: 0.16, gaze: 34, gazeYaw: -8 },                 // (the eyes go first)
+  { t: 2.3, d: 0.8, headPitch: -0.14, headYaw: -0.06 },        // (the head follows, late, partly)
+  { t: 2.3, d: 0.8, gaze: 26, gazeYaw: -4 },                   // (the eyes give back what the head took: still on him)
+  { t: 3.35, d: 0.14, gazeYaw: 30, gaze: 20 },                 // (the door)
+  { t: 3.95, d: 0.15, gazeYaw: -4, gaze: 26 },                 // (back to him)
+  { t: 4.9, d: 0.22, gaze: 0, gazeYaw: 0 },                    // (down to the book)
+  { t: 5.9, d: 0.9, headPitch: 0, headYaw: 0 },
+];
+const TAKE_LEN = 7;
+function actorTakeAt(keys: TakeKey[], t: number) {
+  const out: Record<string, number> = {};
+  for (const ch of ['gaze', 'gazeYaw', 'headPitch', 'headYaw'] as const) {
+    let v = 0;
+    for (const k of keys) {
+      const x = k[ch]; if (x === undefined) continue;
+      if (t >= k.t) v = x;
+      else if (t > k.t - k.d) { const u = (t - (k.t - k.d)) / k.d; v = v + (x - v) * u * u * (3 - 2 * u); break; }
+      else break;
+    }
+    out[ch] = v;
+  }
+  return out;
+}
+if (ACTOR_LAB && q.get('take') === '4') {
+  const t0 = performance.now();
+  const tick = () => { lab.t = ((performance.now() - t0) / 1000) % TAKE_LEN; draw(); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+/** the eyes this frame: `gazeDeg` off reading, + up (the lens card's gaze is its own: `meta.gaze`) */
+function actorEyes(m: ActorMesh, gazeDeg: number, yawDeg = 0): ActorEyes | undefined {
+  const g = (m.meta as any).gaze, E = (m.meta as any).eyes, A = (m.meta as any).cardAffine;
+  if (!g || !E || !A) return undefined;
+  const rad = Math.PI / 180;
+  return { gaze: gazeDeg * rad, yaw: yawDeg * rad, gazeLens: (g.lensDeg - g.restDeg) * rad, lidFollow: g.lidFollow, lensTex: 'actor-william-lens', left: E.left.centre, right: E.right.centre, cardAffine: A };
 }
 
 function draw() {

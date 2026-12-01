@@ -1,28 +1,28 @@
 {
- "total": 0.719,
+ "total": 0.729,
  "views": {
   "C2 two-shot, reading": {
-   "coverage": 0.99,
+   "coverage": 0.991,
    "seconds": 7
   },
   "C2 two-shot, turned": {
-   "coverage": 0.989,
+   "coverage": 0.988,
    "seconds": 21.5
   },
   "C3 single, reading": {
-   "coverage": 0.994,
+   "coverage": 0.993,
    "seconds": 3
   },
   "C3 single, turned": {
-   "coverage": 0.971,
+   "coverage": 0.973,
    "seconds": 11.5
   },
   "C5 in the glass, reading": {
-   "coverage": 0.986,
+   "coverage": 0.989,
    "seconds": 5
   },
   "C5 in the glass, turned": {
-   "coverage": 0.986,
+   "coverage": 0.988,
    "seconds": 7
   },
   "C1 wide": {
@@ -30,33 +30,33 @@
    "seconds": 18.5
   },
   "C8 leaving": {
-   "coverage": 0.975,
+   "coverage": 0.98,
    "seconds": 6
   }
  },
- "film_weighted": 0.986,
+ "film_weighted": 0.987,
  "performance_C2": {
-  "-30,-20": 0.997,
-  "-30,+0": 0.995,
-  "-30,+20": 0.99,
-  "-15,-20": 0.995,
-  "-15,+0": 0.99,
-  "-15,+20": 0.985,
-  "+0,-20": 0.995,
-  "+0,+0": 0.99,
+  "-30,-20": 0.995,
+  "-30,+0": 0.993,
+  "-30,+20": 0.989,
+  "-15,-20": 0.997,
+  "-15,+0": 0.991,
+  "-15,+20": 0.984,
+  "+0,-20": 0.997,
+  "+0,+0": 0.991,
   "+0,+20": 0.985,
-  "+15,-20": 0.994,
-  "+15,+0": 0.991,
+  "+15,-20": 0.996,
+  "+15,+0": 0.994,
   "+15,+20": 0.986,
-  "+30,-20": 0.984,
-  "+30,+0": 0.99,
-  "+30,+20": 0.976
+  "+30,-20": 0.99,
+  "+30,+0": 0.994,
+  "+30,+20": 0.98
  },
- "performance_C2_min": 0.976,
+ "performance_C2_min": 0.98,
  "sides": {
-  "his right 60": 0.966,
-  "his left 60": 0.966,
-  "below 30": 0.987,
-  "behind": 0.93
+  "his right 60": 0.97,
+  "his left 60": 0.971,
+  "below 30": 0.99,
+  "behind": 0.961
  }
 }
