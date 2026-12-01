@@ -1318,3 +1318,96 @@ the most disputed part, as the face–ear disagreement predicts.
 - **Resolution:** 1024 px or more per head, separate files.
 - **No geometry conditioning.**
 - **Identity:** only the reading card and the C1 card, so the three early cards stay held out for validation.
+
+### 7i. Round 9A: Astra's eight-view turnaround, as evidence
+
+An eight-view turnaround (nominally 0°–315° round to his left), made without the head: a coherent synthetic hypothesis,
+not a calibrated capture (Astra). Its geometric use is established before anything is generated from it, and it isn't
+projected into the appearance (`devtools/actor/turnaround.py`, `turnaround.json`; overlays `turnaround.mjs`,
+`turnaround-compose.py`).
+
+**Cameras, constrained for identifiability.** One bowed head, a camera circling it at one height. Shared: the bow, the
+elevation and the scale (a long lens: weak perspective). Per panel: the azimuth, with small penalised deviations in
+pitch, roll and scale, and a free shift. Solved from rigid features only:
+- the face's landmarks where MediaPipe finds the face (0°, 45°, 270°, 315°), each weighted by how squarely it faces
+  the camera;
+- by hand: each visible ear's helix top and lobe, and the nose tip and chin in the profiles.
+
+Never from outlines. Solved: the head bowed 14°, the camera 9° above.
+
+| Nominal | 0° | 45° | 90° | 135° | 180° | 225° | 270° | 315° |
+|---|---|---|---|---|---|---|---|---|
+| Solved azimuth | −4° | 32° | **70°** | 113° | — | 245° | **289°** | 326° |
+
+The "profiles" are 70° and 289°: every side view falls about 15–20° short of its nominal angle, toward the front or the
+back. 180° has no rigid feature at all (the ears hide in the hair): it can't be placed without its outline, and isn't.
+
+![Round 9A's eight panels against the head as it is: each panel, the head photographic laid onto it, the clay over it, the outlines (the photograph's hair blue and head green, the head's red)](dialogue/research-actor-r9a.jpg)
+
+**Three heads**, the same camera procedure for each:
+- **A,** as it is;
+- **B,** 7h's fit (not adopted);
+- **C,** fitted from 9A's non-hair features only: the face 15% shallower, the nose 10 mm further forward, the chin 8 mm
+  back, his right ear 11 mm up and 24 mm back, his left 14 mm back. The hair envelope is fitted apart, from 9A's hair
+  outlines, with C's cameras, and judged apart.
+
+**Held out:** the early cards, each card's camera from its face landmarks alone, so its ear (marked by hand) and its
+outlines are predictions.
+
+| | Ear (top, lobe) px | Head outline | Hair outline |
+|---|---|---|---|
+| **A** | 44/44 · 58/56 · 37/31 | 0.757 · 0.803 · 0.754 | 0.479 · 0.585 · 0.551 |
+| **B** | 39/43 · 51/56 · 31/30 | 0.745 · 0.789 · 0.765 | 0.477 · 0.575 · 0.575 |
+| **C** | 55/47 · 44/36 · 44/35 | 0.756 · 0.798 · 0.763 | 0.478 · 0.580 · 0.560 |
+| **C + 9A's hair** | (as C) | **0.766 · 0.804 · 0.780** | **0.486 · 0.593 · 0.580** |
+
+(`turn-c3` · `window` · `turn-window`; the cards are about 1550 px per metre.)
+
+**Leave one view out** (C refitted without a face panel's ears, those ears then predicted from that panel's face):
+
+| Panel | A | C |
+|---|---|---|
+| 0° | 19, 18, 31, 11 | 33, 21, 30, 13 |
+| 45° | 8, 32 | 8, 32 |
+| 270° | 22, 32 | 35, 33 |
+| 315° | 37, 54 | 30, 49 |
+
+![Each 9A panel and held-out card: the segmentation's parts (hair blue, head green, hand marks yellow) against head A (left) and C (right)](dialogue/research-actor-r9a-heads.jpg)
+
+**Judgement:**
+- **C's anatomy is rejected.** It fits 9A better and doesn't predict anything held out better: the cards' ears no
+  better, the left-out panels' ears no better. A flexible camera and a flexible head explained the sheet; they didn't
+  find a more coherent William.
+- **The ears are mutually incompatible across the evidence.** Predicted from a face's camera, they miss by 10–54 px
+  within 9A's own panels (the head is about 250 px tall) and by 2–4 cm on the early cards, whichever head. Rounds 7–8
+  placed them, and those were made over our plates: circular. 9A and the early cards don't agree with each other
+  either. Reported, not fitted: the ear's place relative to the face is the open question.
+- **9A's hair envelope is the one candidate that passes.** Fitted only to 9A's hair and touching only the hair, it
+  improves every held-out card's head and hair outline. The first study's hair failed this same test (7h). The
+  envelope is asymmetric left to right, as his parting is. It isn't applied yet: moved hair needs pictures made over
+  it, or the textures parallax (7g). It goes in with 9B's appearance.
+- **The face's profile agrees with A:** at 70° the nose tip is 3–8 px off, the chin 7–8 px, the profile curve 6 px. The
+  frontal and three-quarter fit of the face is not the problem.
+
+**Per panel, for 9B:**
+
+| Panel | Use |
+|---|---|
+| 0°, 45°, 315° | Reliable: the face's landmarks within 2–5 px |
+| 70°, 289° | Reliable for the face's profile; the ears disputed |
+| 113°, 245° | Placed by one ear alone (camera underdetermined): the hair only, with care |
+| 180° | Rejected for geometry (nothing rigid to place it); appearance of the nape only |
+
+**The highest-value missing observations, for 9B and 9C:**
+1. **True profiles (90°, 270°) at 1024 px or more,** ear and face sharp in the same frame. One view that pins the ear
+   to the face is worth more than any number that see one or the other.
+2. **A view near 120° each side** that still shows the brow's or the cheekbone's edge beside the ear, so the rear
+   cameras have a second rigid feature.
+3. **The neck uncovered** (the collar still hides its base in 9A).
+4. **The crown and under the jaw** (9C).
+
+**A metric bug, recorded:** the 289° profile-curve error (116 px) is invalid. The segmentation picked up a fragment at
+the panel's edge; the 70° one is sound.
+
+**The slow turn, production and diagnostic** (the sources: green the card, blue the observations, magenta neither) for
+head A, under the lab's fixed light: [the turn, both modes](dialogue/research-actor-turn-diag.mp4).

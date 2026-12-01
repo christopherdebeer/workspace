@@ -1,0 +1,663 @@
+{
+ "A": {
+  "camera": {
+   "bow_deg": -14.1,
+   "elevation_deg": 9.3,
+   "scale_px_per_m": 1054.1
+  },
+  "panels": {
+   "az000": {
+    "face_px": 3.1,
+    "right.top_px": 9.1,
+    "right.bottom_px": 19.0,
+    "left.top_px": 18.5,
+    "left.bottom_px": 12.0,
+    "head_iou": 0.796,
+    "hair_iou": 0.485,
+    "hairline_iou": 0.226,
+    "camera": {
+     "azimuth_deg": -3.8,
+     "dpitch_deg": -3.0,
+     "roll_deg": -3.3,
+     "scale": 0.971
+    }
+   },
+   "az045": {
+    "face_px": 3.6,
+    "left.top_px": 4.5,
+    "left.bottom_px": 27.9,
+    "head_iou": 0.785,
+    "hair_iou": 0.493,
+    "hairline_iou": 0.361,
+    "camera": {
+     "azimuth_deg": 31.8,
+     "dpitch_deg": -1.6,
+     "roll_deg": -3.7,
+     "scale": 1.017
+    }
+   },
+   "az090": {
+    "left.top_px": 6.1,
+    "left.bottom_px": 15.1,
+    "nose_px": 8.2,
+    "chin_px": 8.2,
+    "head_iou": 0.799,
+    "hair_iou": 0.543,
+    "profile_px": 5.8,
+    "profile_signed_px": 1.5,
+    "camera": {
+     "azimuth_deg": 70.1,
+     "dpitch_deg": -0.2,
+     "roll_deg": -0.6,
+     "scale": 1.078
+    }
+   },
+   "az135": {
+    "left.top_px": 7.5,
+    "left.bottom_px": 7.5,
+    "head_iou": 0.777,
+    "hair_iou": 0.561,
+    "camera": {
+     "azimuth_deg": 113.1,
+     "dpitch_deg": 0.3,
+     "roll_deg": 0.0,
+     "scale": 0.958
+    }
+   },
+   "az180": {
+    "head_iou": 0.0,
+    "hair_iou": 0.0,
+    "camera": {
+     "azimuth_deg": 180.0,
+     "dpitch_deg": 0.0,
+     "roll_deg": -0.0,
+     "scale": 1.0
+    }
+   },
+   "az225": {
+    "right.top_px": 4.5,
+    "right.bottom_px": 4.5,
+    "head_iou": 0.647,
+    "hair_iou": 0.418,
+    "camera": {
+     "azimuth_deg": 245.4,
+     "dpitch_deg": 0.2,
+     "roll_deg": -0.0,
+     "scale": 0.972
+    }
+   },
+   "az270": {
+    "face_px": 6.9,
+    "right.top_px": 11.3,
+    "right.bottom_px": 23.2,
+    "nose_px": 9.5,
+    "chin_px": 3.2,
+    "head_iou": 0.762,
+    "hair_iou": 0.552,
+    "hairline_iou": 0.155,
+    "profile_px": 116.2,
+    "profile_signed_px": 116.2,
+    "camera": {
+     "azimuth_deg": 288.6,
+     "dpitch_deg": 2.8,
+     "roll_deg": 1.9,
+     "scale": 0.981
+    }
+   },
+   "az315": {
+    "face_px": 4.5,
+    "right.top_px": 26.2,
+    "right.bottom_px": 43.8,
+    "head_iou": 0.748,
+    "hair_iou": 0.554,
+    "hairline_iou": 0.356,
+    "camera": {
+     "azimuth_deg": 325.6,
+     "dpitch_deg": 1.6,
+     "roll_deg": -2.9,
+     "scale": 1.028
+    }
+   }
+  },
+  "held": {
+   "turn-c3": {
+    "face_px": 5.4,
+    "right.top_px": 44.5,
+    "right.bottom_px": 43.7,
+    "head_iou": 0.757,
+    "hair_iou": 0.479,
+    "hairline_iou": 0.315
+   },
+   "window": {
+    "face_px": 5.8,
+    "right.top_px": 58.5,
+    "right.bottom_px": 56.1,
+    "head_iou": 0.803,
+    "hair_iou": 0.585,
+    "hairline_iou": 0.264
+   },
+   "turn-window": {
+    "face_px": 6.4,
+    "right.top_px": 37.1,
+    "right.bottom_px": 31.1,
+    "head_iou": 0.754,
+    "hair_iou": 0.551,
+    "hairline_iou": 0.434
+   }
+  }
+ },
+ "B": {
+  "camera": {
+   "bow_deg": -14.2,
+   "elevation_deg": 9.3,
+   "scale_px_per_m": 1057.0
+  },
+  "panels": {
+   "az000": {
+    "face_px": 2.9,
+    "right.top_px": 9.7,
+    "right.bottom_px": 19.2,
+    "left.top_px": 20.3,
+    "left.bottom_px": 11.6,
+    "head_iou": 0.765,
+    "hair_iou": 0.466,
+    "hairline_iou": 0.226,
+    "camera": {
+     "azimuth_deg": -3.8,
+     "dpitch_deg": -3.0,
+     "roll_deg": -3.3,
+     "scale": 0.969
+    }
+   },
+   "az045": {
+    "face_px": 3.5,
+    "left.top_px": 0.8,
+    "left.bottom_px": 28.0,
+    "head_iou": 0.775,
+    "hair_iou": 0.494,
+    "hairline_iou": 0.364,
+    "camera": {
+     "azimuth_deg": 32.1,
+     "dpitch_deg": -1.6,
+     "roll_deg": -3.6,
+     "scale": 1.019
+    }
+   },
+   "az090": {
+    "left.top_px": 7.1,
+    "left.bottom_px": 17.2,
+    "nose_px": 8.7,
+    "chin_px": 8.3,
+    "head_iou": 0.77,
+    "hair_iou": 0.503,
+    "profile_px": 5.6,
+    "profile_signed_px": 1.5,
+    "camera": {
+     "azimuth_deg": 69.8,
+     "dpitch_deg": -0.2,
+     "roll_deg": -0.7,
+     "scale": 1.078
+    }
+   },
+   "az135": {
+    "left.top_px": 7.5,
+    "left.bottom_px": 7.5,
+    "head_iou": 0.799,
+    "hair_iou": 0.559,
+    "camera": {
+     "azimuth_deg": 114.4,
+     "dpitch_deg": 0.3,
+     "roll_deg": 0.0,
+     "scale": 0.958
+    }
+   },
+   "az180": {
+    "head_iou": 0.0,
+    "hair_iou": 0.0,
+    "camera": {
+     "azimuth_deg": 180.0,
+     "dpitch_deg": 0.0,
+     "roll_deg": -0.0,
+     "scale": 1.0
+    }
+   },
+   "az225": {
+    "right.top_px": 4.6,
+    "right.bottom_px": 4.6,
+    "head_iou": 0.681,
+    "hair_iou": 0.431,
+    "camera": {
+     "azimuth_deg": 243.8,
+     "dpitch_deg": 0.2,
+     "roll_deg": -0.0,
+     "scale": 0.971
+    }
+   },
+   "az270": {
+    "face_px": 7.5,
+    "right.top_px": 11.0,
+    "right.bottom_px": 24.4,
+    "nose_px": 10.2,
+    "chin_px": 3.2,
+    "head_iou": 0.759,
+    "hair_iou": 0.545,
+    "hairline_iou": 0.127,
+    "profile_px": 116.5,
+    "profile_signed_px": 116.5,
+    "camera": {
+     "azimuth_deg": 289.3,
+     "dpitch_deg": 2.4,
+     "roll_deg": 1.8,
+     "scale": 0.98
+    }
+   },
+   "az315": {
+    "face_px": 4.6,
+    "right.top_px": 22.3,
+    "right.bottom_px": 44.4,
+    "head_iou": 0.729,
+    "hair_iou": 0.542,
+    "hairline_iou": 0.361,
+    "camera": {
+     "azimuth_deg": 325.5,
+     "dpitch_deg": 1.8,
+     "roll_deg": -3.0,
+     "scale": 1.031
+    }
+   }
+  },
+  "held": {
+   "turn-c3": {
+    "face_px": 5.3,
+    "right.top_px": 39.1,
+    "right.bottom_px": 42.7,
+    "head_iou": 0.745,
+    "hair_iou": 0.477,
+    "hairline_iou": 0.316
+   },
+   "window": {
+    "face_px": 5.8,
+    "right.top_px": 51.2,
+    "right.bottom_px": 55.5,
+    "head_iou": 0.789,
+    "hair_iou": 0.575,
+    "hairline_iou": 0.271
+   },
+   "turn-window": {
+    "face_px": 6.1,
+    "right.top_px": 30.5,
+    "right.bottom_px": 29.9,
+    "head_iou": 0.765,
+    "hair_iou": 0.575,
+    "hairline_iou": 0.439
+   }
+  }
+ },
+ "C": {
+  "camera": {
+   "bow_deg": -10.3,
+   "elevation_deg": 7.5,
+   "scale_px_per_m": 1034.6
+  },
+  "panels": {
+   "az000": {
+    "face_px": 2.1,
+    "right.top_px": 14.5,
+    "right.bottom_px": 14.9,
+    "left.top_px": 13.0,
+    "left.bottom_px": 14.5,
+    "head_iou": 0.834,
+    "hair_iou": 0.469,
+    "hairline_iou": 0.226,
+    "camera": {
+     "azimuth_deg": -4.4,
+     "dpitch_deg": -3.0,
+     "roll_deg": -4.1,
+     "scale": 0.986
+    }
+   },
+   "az045": {
+    "face_px": 3.3,
+    "left.top_px": 1.8,
+    "left.bottom_px": 23.3,
+    "head_iou": 0.81,
+    "hair_iou": 0.493,
+    "hairline_iou": 0.35,
+    "camera": {
+     "azimuth_deg": 32.3,
+     "dpitch_deg": -0.8,
+     "roll_deg": -4.4,
+     "scale": 1.033
+    }
+   },
+   "az090": {
+    "left.top_px": 9.8,
+    "left.bottom_px": 13.1,
+    "nose_px": 3.1,
+    "chin_px": 7.4,
+    "head_iou": 0.82,
+    "hair_iou": 0.606,
+    "profile_px": 5.6,
+    "profile_signed_px": 1.2,
+    "camera": {
+     "azimuth_deg": 72.1,
+     "dpitch_deg": -0.4,
+     "roll_deg": -1.0,
+     "scale": 1.061
+    }
+   },
+   "az135": {
+    "left.top_px": 7.0,
+    "left.bottom_px": 7.0,
+    "head_iou": 0.818,
+    "hair_iou": 0.593,
+    "camera": {
+     "azimuth_deg": 122.4,
+     "dpitch_deg": 0.3,
+     "roll_deg": 0.0,
+     "scale": 0.961
+    }
+   },
+   "az180": {
+    "head_iou": 0.0,
+    "hair_iou": 0.0,
+    "camera": {
+     "azimuth_deg": 180.0,
+     "dpitch_deg": -0.0,
+     "roll_deg": 0.0,
+     "scale": 1.0
+    }
+   },
+   "az225": {
+    "right.top_px": 3.9,
+    "right.bottom_px": 3.9,
+    "head_iou": 0.649,
+    "hair_iou": 0.488,
+    "camera": {
+     "azimuth_deg": 235.7,
+     "dpitch_deg": 0.2,
+     "roll_deg": -0.0,
+     "scale": 0.976
+    }
+   },
+   "az270": {
+    "face_px": 5.5,
+    "right.top_px": 12.8,
+    "right.bottom_px": 11.9,
+    "nose_px": 7.5,
+    "chin_px": 3.6,
+    "head_iou": 0.772,
+    "hair_iou": 0.598,
+    "hairline_iou": 0.392,
+    "profile_px": 113.8,
+    "profile_signed_px": 113.8,
+    "camera": {
+     "azimuth_deg": 290.7,
+     "dpitch_deg": 2.5,
+     "roll_deg": 1.3,
+     "scale": 0.958
+    }
+   },
+   "az315": {
+    "face_px": 4.6,
+    "right.top_px": 13.4,
+    "right.bottom_px": 34.0,
+    "head_iou": 0.804,
+    "hair_iou": 0.581,
+    "hairline_iou": 0.334,
+    "camera": {
+     "azimuth_deg": 324.2,
+     "dpitch_deg": 1.3,
+     "roll_deg": -3.5,
+     "scale": 1.03
+    }
+   }
+  },
+  "held": {
+   "turn-c3": {
+    "face_px": 5.8,
+    "right.top_px": 54.8,
+    "right.bottom_px": 47.1,
+    "head_iou": 0.756,
+    "hair_iou": 0.478,
+    "hairline_iou": 0.315
+   },
+   "window": {
+    "face_px": 6.5,
+    "right.top_px": 43.9,
+    "right.bottom_px": 35.7,
+    "head_iou": 0.798,
+    "hair_iou": 0.58,
+    "hairline_iou": 0.262
+   },
+   "turn-window": {
+    "face_px": 5.8,
+    "right.top_px": 44.0,
+    "right.bottom_px": 34.7,
+    "head_iou": 0.763,
+    "hair_iou": 0.56,
+    "hairline_iou": 0.434
+   }
+  }
+ },
+ "C+hair": {
+  "camera": {
+   "bow_deg": -10.3,
+   "elevation_deg": 7.5,
+   "scale_px_per_m": 1034.6
+  },
+  "panels": {
+   "az000": {
+    "face_px": 2.1,
+    "right.top_px": 14.5,
+    "right.bottom_px": 14.9,
+    "left.top_px": 13.0,
+    "left.bottom_px": 14.5,
+    "head_iou": 0.855,
+    "hair_iou": 0.479,
+    "hairline_iou": 0.226,
+    "camera": {
+     "azimuth_deg": -4.4,
+     "dpitch_deg": -3.0,
+     "roll_deg": -4.1,
+     "scale": 0.986
+    }
+   },
+   "az045": {
+    "face_px": 3.3,
+    "left.top_px": 1.8,
+    "left.bottom_px": 23.3,
+    "head_iou": 0.824,
+    "hair_iou": 0.511,
+    "hairline_iou": 0.344,
+    "camera": {
+     "azimuth_deg": 32.3,
+     "dpitch_deg": -0.8,
+     "roll_deg": -4.4,
+     "scale": 1.033
+    }
+   },
+   "az090": {
+    "left.top_px": 9.8,
+    "left.bottom_px": 13.1,
+    "nose_px": 3.1,
+    "chin_px": 7.4,
+    "head_iou": 0.815,
+    "hair_iou": 0.612,
+    "profile_px": 5.6,
+    "profile_signed_px": 1.2,
+    "camera": {
+     "azimuth_deg": 72.1,
+     "dpitch_deg": -0.4,
+     "roll_deg": -1.0,
+     "scale": 1.061
+    }
+   },
+   "az135": {
+    "left.top_px": 7.0,
+    "left.bottom_px": 7.0,
+    "head_iou": 0.843,
+    "hair_iou": 0.608,
+    "camera": {
+     "azimuth_deg": 122.4,
+     "dpitch_deg": 0.3,
+     "roll_deg": 0.0,
+     "scale": 0.961
+    }
+   },
+   "az180": {
+    "head_iou": 0.0,
+    "hair_iou": 0.0,
+    "camera": {
+     "azimuth_deg": 180.0,
+     "dpitch_deg": -0.0,
+     "roll_deg": 0.0,
+     "scale": 1.0
+    }
+   },
+   "az225": {
+    "right.top_px": 3.9,
+    "right.bottom_px": 3.9,
+    "head_iou": 0.701,
+    "hair_iou": 0.525,
+    "camera": {
+     "azimuth_deg": 235.7,
+     "dpitch_deg": 0.2,
+     "roll_deg": -0.0,
+     "scale": 0.976
+    }
+   },
+   "az270": {
+    "face_px": 5.5,
+    "right.top_px": 12.8,
+    "right.bottom_px": 11.9,
+    "nose_px": 7.5,
+    "chin_px": 3.6,
+    "head_iou": 0.798,
+    "hair_iou": 0.631,
+    "hairline_iou": 0.358,
+    "profile_px": 113.8,
+    "profile_signed_px": 113.8,
+    "camera": {
+     "azimuth_deg": 290.7,
+     "dpitch_deg": 2.5,
+     "roll_deg": 1.3,
+     "scale": 0.958
+    }
+   },
+   "az315": {
+    "face_px": 4.6,
+    "right.top_px": 13.4,
+    "right.bottom_px": 34.0,
+    "head_iou": 0.82,
+    "hair_iou": 0.601,
+    "hairline_iou": 0.333,
+    "camera": {
+     "azimuth_deg": 324.2,
+     "dpitch_deg": 1.3,
+     "roll_deg": -3.5,
+     "scale": 1.03
+    }
+   }
+  },
+  "held": {
+   "turn-c3": {
+    "face_px": 5.8,
+    "right.top_px": 54.8,
+    "right.bottom_px": 47.1,
+    "head_iou": 0.766,
+    "hair_iou": 0.486,
+    "hairline_iou": 0.311
+   },
+   "window": {
+    "face_px": 6.5,
+    "right.top_px": 43.9,
+    "right.bottom_px": 35.7,
+    "head_iou": 0.804,
+    "hair_iou": 0.593,
+    "hairline_iou": 0.265
+   },
+   "turn-window": {
+    "face_px": 5.8,
+    "right.top_px": 44.0,
+    "right.bottom_px": 34.7,
+    "head_iou": 0.78,
+    "hair_iou": 0.58,
+    "hairline_iou": 0.439
+   }
+  }
+ },
+ "leave_one_out": {
+  "az000": {
+   "A": {
+    "right.top_px": 19.0,
+    "right.bottom_px": 18.2,
+    "left.top_px": 30.9,
+    "left.bottom_px": 10.9
+   },
+   "C": {
+    "right.top_px": 33.2,
+    "right.bottom_px": 21.0,
+    "left.top_px": 30.3,
+    "left.bottom_px": 12.8
+   }
+  },
+  "az045": {
+   "A": {
+    "left.top_px": 8.4,
+    "left.bottom_px": 31.5
+   },
+   "C": {
+    "left.top_px": 8.3,
+    "left.bottom_px": 31.7
+   }
+  },
+  "az270": {
+   "A": {
+    "right.top_px": 21.6,
+    "right.bottom_px": 32.2
+   },
+   "C": {
+    "right.top_px": 35.2,
+    "right.bottom_px": 32.6
+   }
+  },
+  "az315": {
+   "A": {
+    "right.top_px": 36.5,
+    "right.bottom_px": 53.6
+   },
+   "C": {
+    "right.top_px": 29.7,
+    "right.bottom_px": 49.1
+   }
+  }
+ },
+ "C_parameters": {
+  "face_depth": -0.1518,
+  "nose": 0.0096,
+  "chin_fwd": -0.0083,
+  "chin_down": 0.003,
+  "ear_r_y": 0.0113,
+  "ear_r_z": -0.0244,
+  "ear_l_y": 0.0015,
+  "ear_l_z": -0.0141
+ },
+ "hair_sh": [
+  -0.0015,
+  -0.0007,
+  -0.0029,
+  0.0033,
+  0.0001,
+  0.012,
+  0.0076,
+  -0.011,
+  -0.0033
+ ],
+ "B_parameters": {
+  "face_depth": -0.0594,
+  "skull_length": 0.1016,
+  "skull_width": 0.0393,
+  "crown": 0.0168
+ }
+}
