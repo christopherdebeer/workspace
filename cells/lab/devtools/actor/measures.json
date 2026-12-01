@@ -1,40 +1,40 @@
 {
  "reference_2d_cm": {
-  "structural": 0.14,
-  "expression": 0.09,
-  "silhouette": 0.66
+  "structural": 0.12,
+  "expression": 0.15,
+  "silhouette": 0.72
  },
- "reference_fine_ncc": 0.517,
+ "reference_fine_ncc": 0.53,
  "independence": {
   "cam 30 vs head -30": {
-   "mean_abs_diff": 3.34,
+   "mean_abs_diff": 1.67,
    "silhouette_iou": 0.999
   },
   "cam -30 vs head 30": {
-   "mean_abs_diff": 3.26,
-   "silhouette_iou": 0.998
+   "mean_abs_diff": 0.78,
+   "silhouette_iou": 1.0
   }
  },
  "baseline_canonical": {
   "-40": {
-   "structural": 0.37,
-   "expression": 0.4,
-   "silhouette": 0.52
+   "structural": 0.34,
+   "expression": 0.57,
+   "silhouette": 0.73
   },
   "-20": {
-   "structural": 0.23,
-   "expression": 0.26,
-   "silhouette": 0.32
+   "structural": 0.22,
+   "expression": 0.29,
+   "silhouette": 0.39
   },
   "20": {
    "structural": 0.18,
-   "expression": 0.26,
-   "silhouette": 0.35
+   "expression": 0.3,
+   "silhouette": 0.44
   },
   "40": {
    "structural": 0.29,
-   "expression": 0.48,
-   "silhouette": 0.6
+   "expression": 0.44,
+   "silhouette": 0.8
   }
  }
 }

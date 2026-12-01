@@ -174,6 +174,8 @@ void main(){
   vec3 clay=(vR>2.5?vec3(.62,.58,.54):vR>1.5?vec3(.74,.70,.67):vec3(.72,.70,.68))*sh;
   if(mode==1||mode==3){ o=vec4(mode==3?clay*.9:clay,1.); return; }
   if(mode==2){ o=vec4(vC>.05?mix(vec3(.15,.35,.15),vec3(.3,.95,.35),vC)*sh:vec3(.85,.25,.8)*sh,1.); return; }
+  if(mode==4){ float d=length(eye-vW); float g=(1./d-1./1.6)/(1./.3-1./1.6); o=vec4(vec3(clamp(g,0.,1.)),1.); return; }   // (depth: light near, the plates' encoding, 0.3–1.6 m)
+  if(mode==5){ o=vec4(N*.5+.5,1.); return; }                                                                            // (normals, world space)
   vec4 tc=texture(tex,vUv); vec3 c=tc.rgb; float k=smoothstep(.05,.45,vC)*smoothstep(.4,.8,tc.a);   // (the card's cutout edge is unseen too)
   vec3 un=mix(clay, clay*vec3(1.,.55,1.), flag);
   o=vec4(mix(un,c,k),1.);

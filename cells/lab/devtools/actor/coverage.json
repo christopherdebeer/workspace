@@ -1,0 +1,62 @@
+{
+ "total": 0.316,
+ "views": {
+  "C2 two-shot, reading": {
+   "coverage": 0.898,
+   "seconds": 7
+  },
+  "C2 two-shot, turned": {
+   "coverage": 0.805,
+   "seconds": 21.5
+  },
+  "C3 single, reading": {
+   "coverage": 0.787,
+   "seconds": 3
+  },
+  "C3 single, turned": {
+   "coverage": 0.623,
+   "seconds": 11.5
+  },
+  "C5 in the glass, reading": {
+   "coverage": 0.649,
+   "seconds": 5
+  },
+  "C5 in the glass, turned": {
+   "coverage": 0.714,
+   "seconds": 7
+  },
+  "C1 wide": {
+   "coverage": 0.91,
+   "seconds": 18.5
+  },
+  "C8 leaving": {
+   "coverage": 0.569,
+   "seconds": 6
+  }
+ },
+ "film_weighted": 0.775,
+ "performance_C2": {
+  "-30,-20": 0.831,
+  "-30,+0": 0.816,
+  "-30,+20": 0.764,
+  "-15,-20": 0.874,
+  "-15,+0": 0.918,
+  "-15,+20": 0.84,
+  "+0,-20": 0.854,
+  "+0,+0": 0.898,
+  "+0,+20": 0.815,
+  "+15,-20": 0.802,
+  "+15,+0": 0.801,
+  "+15,+20": 0.735,
+  "+30,-20": 0.726,
+  "+30,+0": 0.724,
+  "+30,+20": 0.666
+ },
+ "performance_C2_min": 0.666,
+ "sides": {
+  "his right 60": 0.573,
+  "his left 60": 0.589,
+  "below 30": 0.747,
+  "behind": 0.105
+ }
+}

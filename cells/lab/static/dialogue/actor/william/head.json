@@ -1,164 +1,172 @@
 {
  "actor": "william",
  "identity": "a-william-direct.webp",
- "relief": "rd-william-direct.png",
+ "prior": "MakeHuman hm08 base mesh (CC0), fitted",
  "frame": "origin between the pupils; +x his left, +y up, +z out of his face; metres",
  "layout": {
   "position": {
    "file": "v",
    "offset": 0,
-   "bytes": 154944,
+   "bytes": 118098,
    "dtype": "int16",
    "shape": [
-    25824,
+    19683,
     3
    ],
    "scale": 0.0001
   },
   "normal": {
    "file": "v",
-   "offset": 154944,
-   "bytes": 77472,
+   "offset": 118100,
+   "bytes": 59049,
    "dtype": "int8",
    "shape": [
-    25824,
+    19683,
     3
    ],
    "scale": 0.007874015748031496
   },
   "uv": {
    "file": "v",
-   "offset": 232416,
-   "bytes": 103296,
+   "offset": 177152,
+   "bytes": 78732,
    "dtype": "uint16",
    "shape": [
-    25824,
+    19683,
     2
    ],
    "scale": 1.5259021896696422e-05
   },
   "conf": {
    "file": "v",
-   "offset": 335712,
-   "bytes": 25824,
+   "offset": 255884,
+   "bytes": 19683,
    "dtype": "uint8",
    "shape": [
-    25824
+    19683
    ],
    "scale": 0.00392156862745098
   },
   "region": {
    "file": "v",
-   "offset": 361536,
-   "bytes": 25824,
+   "offset": 275568,
+   "bytes": 19683,
    "dtype": "uint8",
    "shape": [
-    25824
+    19683
    ]
   },
   "index.skin": {
    "file": "i",
    "offset": 0,
-   "bytes": 145920,
+   "bytes": 209664,
    "dtype": "uint16",
    "shape": [
-    24320,
+    34944,
     3
    ]
   },
-  "index.neck": {
+  "index.eyes": {
    "file": "i",
-   "offset": 145920,
-   "bytes": 5184,
+   "offset": 209664,
+   "bytes": 6720,
    "dtype": "uint16",
    "shape": [
-    864,
-    3
-   ]
-  },
-  "index.ears": {
-   "file": "i",
-   "offset": 151104,
-   "bytes": 8640,
-   "dtype": "uint16",
-   "shape": [
-    1440,
+    1120,
     3
    ]
   },
   "index.hair": {
    "file": "i",
-   "offset": 159744,
-   "bytes": 65574,
+   "offset": 216384,
+   "bytes": 17904,
    "dtype": "uint16",
    "shape": [
-    10929,
+    2984,
     3
    ]
   }
  },
  "parts": [
   "skin",
-  "neck",
-  "ears",
+  "eyes",
   "hair"
  ],
  "regions": [
   "skin",
   "neck",
   "ear",
-  "hair"
+  "hair",
+  "eye",
+  "mouth"
  ],
  "camera": {
   "card": "a-william-direct.webp",
   "view": [
-   0.038849369640121645,
-   0.33139359533870405,
-   0.9426924267474797
+   0.010226110670580086,
+   0.31813837211682117,
+   0.9479891364606519
   ],
-  "yawDeg": 2.4,
-  "pitchDeg": 19.4,
+  "yawDeg": 0.6,
+  "pitchDeg": 18.6,
   "pixelsPerMetre": 1550.2781025233346
  },
  "landmarks": {
   "eyeR": [
-   -0.031998864377022554,
-   0.00015124917379676276,
-   -0.00022316421832822928
+   -0.03156634932029369,
+   0.0003910573702548192,
+   0.015962128869410577
   ],
   "eyeL": [
-   0.031998864377022554,
-   -0.00015124917379676276,
-   0.00022316421832822928
+   0.03508125038518049,
+   -0.009446510938250075,
+   -0.012953375533725298
   ],
   "nose": [
-   0.0007625572617759989,
-   -0.03671600665192285,
-   0.040896599731313314
+   -0.00173997207209225,
+   -0.04223707006852462,
+   0.05009372140237798
   ],
   "chin": [
-   0.0006667200465840143,
-   -0.11708503224313639,
-   0.007668161814528439
+   -0.0001761566329071193,
+   -0.11801975318251134,
+   0.028307171300679133
   ],
   "forehead": [
-   -0.0013269743725843482,
-   0.058716218040051,
-   0.0076681618145284436
+   -0.003512439102964434,
+   0.05611757910632311,
+   0.025962790176013766
   ]
  },
+ "eyes": {
+  "left": {
+   "centre": [
+    0.030826785905902918,
+    -0.004249858719552464,
+    0.0028044811954244225
+   ],
+   "radius": 0.016439048919334124
+  },
+  "right": {
+   "centre": [
+    -0.0319224262581169,
+    -0.004576730797578129,
+    0.002677351558565706
+   ],
+   "radius": 0.01643904891933411
+  }
+ },
  "measures": {
-  "breadthCm": 15.8,
-  "lengthCm": 19.5,
-  "eyeToVertexCm": 11.5,
-  "eyeToChinCm": 11.7,
-  "detailMm": [
-   -2.0,
-   0.3,
-   2.0
+  "scale": 1.231,
+  "fitResidualMm (2D, in the card)": [
+   0.1,
+   0.6
   ],
-  "observed": 0.214,
-  "vertices": 25824,
-  "triangles": 37553
+  "breadthCm": 20.2,
+  "lengthCm": 23.1,
+  "eyeToCrownCm": 12.7,
+  "observed": 0.442,
+  "vertices": 19683,
+  "triangles": 39048
  }
 }

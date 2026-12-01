@@ -919,3 +919,84 @@ to commission over this head's own plates, when a take needs them.
 **Not yet:** the head isn't in the film. It stands alone in the lab view, with no eyes of its own, and the face
 controls haven't moved onto it. Next, per the plan: separate eyes and world-space gaze, the controls carried onto the
 canonical face, then the fourth take in shot 8 with no new pictures.
+
+### 7d. Experiment A′: an anatomical prior (MakeHuman, fitted)
+
+Astra's critique of 7c, and it was right: the clay showed a face fitted onto a generic skull, shallow orbits,
+placeholder ears and a cylinder for a neck. The photographic layer was carrying the anatomy. The suggestion was to
+start from an established head rather than primitives. **MakeHuman's base mesh** (hm08, makehumancommunity/makehuman,
+"explicitly released as CC0 in September 2020") is a whole human built for animation: one continuous head, face,
+ears and neck, with the eyeballs, teeth and tongue as their own parts, and jaw and eye joints. FLAME and the Basel
+Face Model aren't permissively licensed.
+
+**Correspondence** (`devtools/actor/template.py`): the face landmarker finds a face on a plain clay render of the
+template, so all 478 landmarks get a template vertex (within 3 px). The template and every card share one anatomical
+vocabulary.
+
+**The fit** (`devtools/actor/fit.py`), using only what Astra called reliable, the landmarks' 2D positions in the
+photograph:
+1. **The card's camera, solved against the template's anatomy:** weak perspective, from the rigid landmarks' 2D
+   positions. Not from the landmarker's 3D: that's too flat, and it under-reads how far he bows (it said the camera was
+   19° above his face line; against real anatomy the bow, a pose, and a short forehead, an identity, are confusable).
+2. **Jointly with the bow:** for each candidate bow, the camera, the identity and the cranium are fitted, then the
+   landmarks' reprojection and the head's outline in the card are scored together. The landmarks are best 8–16°
+   beyond the landmarker's estimate, and the outline agrees.
+3. **Identity in the image plane only:** each landmark's 2D residual carried into the head frame along the camera's
+   own axes (never its depth: depth stays anatomical), a regularised thin-plate spline, anchored over the whole head
+   beyond the face. An early version without those anchors let the spline's affine part flatten the whole head to
+   11.5 cm front to back.
+4. **The cranium and hair against his outline** in the card (Astra's silhouette term). First fitted unconstrained,
+   it grew the skull to fill his hair: a crown 14.7 cm above the pupils. Bounded by anatomy (crown at most 1.1 times
+   the pupils-to-chin distance), the hair takes the rest: 2 cm at the crown.
+5. **Size from William's pupils** (6.4 cm, the rig's own value), not the template's: the landmarker places a clay
+   template's irises poorly.
+6. **The eyeballs move rigidly with their sockets.** The teeth and tongue are kept back until a take opens the mouth:
+   fitted rigidly they poked through lips the spline had moved. The template's long-hair helper (a cage over the whole
+   face) is replaced by a shell over its own scalp. One subdivision (39k triangles), and a per-pixel interpolated depth
+   test for what the card saw.
+
+The result: head breadth 20.2 cm across the ears, 23.1 cm front to back with the nose, the crown 12.7 cm above the
+pupils (the chin is 11.7 below them). The landmarks reproject into the card within 0.1 mm median, 0.6 mm at the 95th
+percentile; the rigid ones within 4.3 mm, the cost of a real face's depth against the landmarker's flatter one.
+
+![MakeHuman fitted to William: clay through a full turn and from behind, photographic, the wireframe; from below and above; the head turned ±30°; from above; through the card's own camera](dialogue/research-actor-head2.jpg)
+
+**Measured, as in 7c** (`measures.json`):
+- **Reference view:** landmarks within 0.12 cm of the card (outline 0.72), fine structure 0.53.
+- **Independence:** camera ±30° about the neck against the head ∓30° on it: silhouettes overlap 0.999–1.0, pixels
+  differ by 0.8–1.7 grey levels.
+- **Landmarks under camera movement:** 0.18–0.22 cm at ±20°, 0.29–0.34 at ±40°.
+
+**Coverage, Astra's four measures** (`coverage.py`, `coverage.json`; the neck below the collar left out, as it's
+the body card's):
+
+| Measure | Coverage |
+|---|---|
+| Total surface | 32% |
+| Film-weighted (each view by how long the film shows him so) | **78%** |
+| A take's range before the two-shot's camera (head ±30°, nod ±20°) | 67–91% |
+| The two-shot, reading / turned | 90% / 81% |
+| The wide (C1) | 91% |
+| The C3 single, turned | 62% |
+| The glass (C5) | 65–71% |
+| Leaving (C8) | 57% |
+| His right side at 60° / his left at 60° / from below / from behind | 57% / 59% / 75% / 11% |
+
+The film needs his right side most: the C3 single, the glass and his leaving are all on it. The back of his head
+hardly matters to this film.
+
+**The plates for round 7** (`devtools/actor/plates.mjs`), generated over the fitted head, as Astra asked, now the
+anatomy is credible: clay, depth, normals, confidence and today's photographic head, for his right side at 60°,
+below (the jaw and throat), his left at 60°, and behind, in that order.
+
+![The four plates: clay, depth, normals, confidence (green we have, magenta asked for) and the head today](dialogue/research-actor-plates.jpg)
+
+**Against the criteria, honestly:**
+- **Persistent volume, independence, camera-free placement, marked unobserved surfaces:** established.
+- **Anatomical plausibility in clay:** now credible as a human head (orbits and lids, nose, lips, jaw, throat, ears,
+  neck into the shoulders). Not yet William's own ears or the exact shape of his skull behind the hair.
+- **Reference fidelity:** small regression, as before.
+- **Hair:** a shell, textured at the front only.
+
+**Next:** the round 7 pictures registered back onto this head; then the eyes, a globe-and-lid mechanism on the
+template's own eyeballs and lids, first raising his gaze from the book without moving his head.
