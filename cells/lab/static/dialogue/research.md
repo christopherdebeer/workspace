@@ -1662,3 +1662,52 @@ for two reasons:
 - a small dark speck on the throat;
 - a step in the hair behind the ear at the turn's furthest point;
 - the sideburn's square end.
+
+### 7n. One decision, and a head that never snaps
+
+Astra, frame by frame against the source: in the last second of shot 8 William's head snapped between poses three times,
+one frame each (frames 49→50 at the door, 56→57 back to the Stranger, 65→66 down to the book). The cause:
+`attentionAt` eased the eyes and a number for the head's share of the turn, but `actorInShot` aimed that share at the
+*new* target at once. At the door cue the head already held 45% of the turn, now pointed somewhere else in one frame.
+The lab's seven-second take hid it, giving the door to the eyes while the head held.
+
+**The eyes and the head, directed apart** (`takes.ts`, `main.ts`):
+- **An eye key:** what he looks at. His eyes go there in a 0.15 s saccade, solved against the target from the head as
+  it is.
+- **A head key:** what his head faces, how far (the share of the full turn), and over how long. It eases from the
+  orientation on screen when it starts (`headAt`).
+- **A pure function of the shot's time,** so seeking and playing agree. So his eyes can glance away while his head
+  holds, and no head turn can jump.
+
+**Take 4, Astra's direction:** one decision on "I've been watching you". He keeps reading until the line turns personal
+("you", 1.6 s in by the line's syllables). His eyes leave the page (1.7 s); a little later his chin lifts and he turns
+only far enough to acknowledge the man beside him (2.0–2.8 s, a third of the turn); the shot cuts while he's still
+looking.
+- **Take 4b** (a glance, and back): the head now eases back to the book over half a second.
+- **Take 4x** keeps 7j's beats as the regression test, the door now a glance of the eyes while the head holds.
+
+![Take 4, one decision: frames from 0.85 s to the cut](dialogue/research-actor-take4-decision.jpg)
+
+[Shot 8, the old take 4 (top) and the new (bottom)](dialogue/research-actor-take4-decision.mp4) ·
+[take 4x](dialogue/research-actor-take4x.mp4)
+
+**The regression test** (`devtools/actor/continuity.test.mjs`): every actor take over shot 8's 72 frames.
+- **The bound:** the head may move at most 0.05 rad (about 3°) a frame.
+- **Astra's three frame pairs** on 4x, explicitly.
+- **Seeking:** in any order it must give what playing gives.
+- **A control:** the old mechanism, simulated, must fail, so the test can see the fault.
+- **What it found:** two of 4x's turns that didn't snap but whipped (0.053–0.055 rad a frame), now given more time. The
+  stand-in directions are the shot's own magnitudes: the Stranger is about 1.3 rad round.
+
+**In the player** (`take4-poses.json`), the head's resolved pose read off each frame:
+
+| Take | Worst head change per frame | Seek against play |
+|---|---|---|
+| 4 | 0.045 rad | 0 |
+| 4b | 0.029 rad | 0 |
+| 4x | 0.048 rad | 0 |
+
+![Take 4x at Astra's three frame pairs: continuous](dialogue/research-actor-take4x-pairs.jpg)
+
+The throat's mark and the hair are left alone for this pass, as Astra advised: a small blemish is tolerable while
+watching someone think; a one-frame reversal isn't.

@@ -16,7 +16,7 @@ import { Renderer, SLOTS, type Box, type Pass, type Rect, type Relief, type Acto
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
-import { TAKES, takeAt, trackAt, attentionAt, type Take } from './takes';
+import { TAKES, takeAt, trackAt, attentionAt, headAt, type AttentionKey, type Take } from './takes';
 import { faceAt, setHasTake } from './face';
 import { loadActor, headModel, type ActorMesh } from './actor';
 import { applyScreening, SCREENING_KEYS } from './screening';
@@ -380,7 +380,7 @@ function sync() {
   const full = !!((document as any).fullscreenElement || (document as any).webkitFullscreenElement);
   $('fs').textContent = full ? 'Exit fullscreen' : canFull ? 'Fullscreen' : theatre ? 'Exit theatre' : 'Theatre';
   const tb = $('takebtn');
-  if (tb) { tb.textContent = TAKE ? TAKE.title : 'Take'; tb.classList.toggle('on', !!TAKE); tb.title = 'A directed take (j): William’s response to “I’ve been watching you” in cut B’s two-shot, three ways (takes.ts)'; }
+  if (tb) { tb.textContent = TAKE ? TAKE.title : 'Take'; tb.classList.toggle('on', !!TAKE); tb.title = 'A directed take (j): William’s response to “I’ve been watching you” in cut B’s two-shot: the card’s three, and the canonical head’s 4 (one decision), 4b and 4x (takes.ts)'; }
   const db = $('depthbtn');
   if (db) { const m = depthMode(); db.textContent = m >= 0 ? DEPTH_MODES[m][0] : `Heads ×${HEADS}`; db.classList.toggle('on', HEADS > 0 || HANDHELD); db.title = 'Depth in a held shot (h): still; the heads moving a little on their necks; the camera floating as if held; both. The relief cards show it'; }
   const vo = $('vo');
@@ -1059,9 +1059,9 @@ function inv3(M: M4, v: V3): V3 {
 }
 const DOOR: V3 = [3.3, 1.5, -0.5];        // (the door at the end of the carriage he faces)
 /**
- * Take 4's head and eyes this frame: the head on its card, turned by the shot's own sway and its share of the turn
- * toward what he attends to; the eyes, from inside the head as it now is, on that (so they hold on him as the head
- * comes round), between the old target and the new through the saccade.
+ * Take 4's head and eyes this frame: the head on its card, turned by the shot's own sway and by its own keys (what it
+ * faces, how far, how fast, from where it is); the eyes, from inside the head as it now is, on what they look at (so
+ * they hold on him as the head comes round), between the old target and the new through the saccade.
  */
 function actorInShot(m: ActorMesh, base: M4, piv: V3, pax: V3, sway: { yaw: number; pitch: number }, att: ReturnType<typeof attentionAt>, targets: Record<string, V3 | null>) {
   const rest = ((m.meta as any).gaze?.restDeg ?? -25) * Math.PI / 180;
@@ -1069,11 +1069,17 @@ function actorInShot(m: ActorMesh, base: M4, piv: V3, pax: V3, sway: { yaw: numb
   const az = (v: V3) => Math.atan2(v[0], v[2]), el = (v: V3) => Math.asin(clamp(v[1], -1, 1));
   const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
   const dirTo = (k: string) => { const T = targets[k]; return T ? norm(sub(T, O)) : f0; };
-  // (the head's share of the turn toward what he looks at now; its nod's sign found from the axis)
-  const t = dirTo(att.look), dyaw = clamp(wrap(az(t) - az(f0)) * att.head, -0.9, 0.9);
+  // (the head, apart from the eyes (7n): each head key's orientation is its share of the turn toward what it faces; the
+  // head eases from the orientation on screen when a key starts to that over the key's duration (takes.ts headAt), so a
+  // new target never re-aims the head in one frame. The nod's sign found from the axis)
   const probe = lin(rotAbout([0, 0, 0], pax, 0.1), f0), sgn = el(probe) > el(f0) ? 1 : -1;
-  const dpitch = clamp((el(t) - el(f0)) * att.head * sgn, -0.45, 0.45);
+  const angles = (k: AttentionKey): [number, number] => {
+    const t = dirTo(k.face!), sh = k.share ?? 0;
+    return [clamp(wrap(az(t) - az(f0)) * sh, -0.9, 0.9), clamp((el(t) - el(f0)) * sh * sgn, -0.45, 0.45)];
+  };
+  const [dyaw, dpitch] = headAt(att.heads, att.u, att.secs, angles);
   const model = mul(rotAbout(piv, pax, sway.pitch + dpitch), mul(rotAbout(piv, [0, 1, 0], sway.yaw + dyaw), base));
+  (window as any).__actorPose = { u: att.u, yaw: dyaw, pitch: dpitch };
   // (the eyes: each target seen from the head as it is now, in the head's frame; reading is the rest)
   const eyesTo = (k: string) => {
     if (k === 'book' || !targets[k]) return { g: 0, y: 0 };

@@ -16,9 +16,13 @@
  *  22b. He keeps them square until the last moment: the turn comes only where he must squeeze, brief, eyes down. Each channel eases from one key that names it to the next.
  */
 export interface Key { u: number; eyes?: number; brows?: number; turn?: number; nod?: number; chest?: number }
-/** the canonical actor's attention (take 4): what he looks at from a point of the shot (his eyes go there in a saccade,
- * about 0.15 s), and how much of the turn his head takes (eased, late) */
-export interface AttentionKey { u: number; look?: 'book' | 'stranger' | 'door'; head?: number }
+/** the canonical actor's attention (take 4, 7n): the eyes and the head directed apart. An eye key: what he looks at from a
+ * point of the shot (his eyes go there in a saccade, about 0.15 s, solved against the target as the head moves). A head
+ * key: what his head faces, how far (the share of the full turn toward it), and over how long (seconds), starting from
+ * wherever the head is on screen at that moment. So the eyes can glance away while the head holds, and a head turn never
+ * jumps: every key starts from the orientation already there */
+export type Target = 'book' | 'stranger' | 'door';
+export interface AttentionKey { u: number; look?: Target; face?: Target; share?: number; d?: number }
 export interface Take { id: string; title: string; shot: number; who: 'william' | 'stranger'; card: string; keys: Key[];
   /** played by the canonical head (actor.ts), not the card's face: its attention */
   actor?: AttentionKey[] }
@@ -41,18 +45,25 @@ export const TAKES: Take[] = [
     ],
   },
   {
-    // (take 4, Astra's real test: no new pictures, the canonical head in the shot. He looks up from the book, meets the
-    // Stranger's eyes, glances at the door, back to him, down to the book: his eyes first, his head following late and
-    // only partly, his eyes kept on what he looks at as it moves)
-    id: '4', title: 'Take 4 · the actor: up, him, the door, back', shot: 8, who: 'william', card: 'william-direct', keys: [],
-    actor: [{ u: 0, look: 'book', head: 0 }, { u: 0.36, look: 'stranger', head: 0 }, { u: 0.62, head: 0.45 }, { u: 0.7, look: 'door' }, { u: 0.8, look: 'stranger' },
-      { u: 0.86, head: 0.45 }, { u: 0.92, look: 'book' }, { u: 1, head: 0.1 }],
+    // (take 4, Astra's direction (7n): one decision on "I've been watching you". He keeps reading until the line turns
+    // personal ("you", about 1.6 s in); his eyes leave the page; a little later his chin lifts and he turns only far
+    // enough to acknowledge the man beside him; the shot cuts while he's still looking)
+    id: '4', title: 'Take 4 · the actor: one decision', shot: 8, who: 'william', card: 'william-direct', keys: [],
+    actor: [{ u: 0, look: 'book', face: 'book', share: 0, d: 0.01 }, { u: 0.56, look: 'stranger' }, { u: 0.68, face: 'stranger', share: 0.35, d: 0.75 }],
   },
   {
-    // (take 4b, Astra's note: in three seconds, four beats is a lot. A slight interruption of his reading: his eyes lift
-    // late to the Stranger, his head barely follows, and he goes back to the book)
+    // (take 4b: a glance, and back: his eyes lift late, his head barely follows, and he returns to the book, the head
+    // easing back over half a second)
     id: '4b', title: 'Take 4b · the actor: a glance, and back', shot: 8, who: 'william', card: 'william-direct', keys: [],
-    actor: [{ u: 0, look: 'book', head: 0 }, { u: 0.5, look: 'stranger', head: 0 }, { u: 0.64, head: 0 }, { u: 0.86, head: 0.15 }, { u: 0.88, look: 'book' }, { u: 1, head: 0.05 }],
+    actor: [{ u: 0, look: 'book', face: 'book', share: 0, d: 0.01 }, { u: 0.5, look: 'stranger' }, { u: 0.62, face: 'stranger', share: 0.15, d: 0.6 }, { u: 0.86, look: 'book' }, { u: 0.88, face: 'book', share: 0, d: 0.5 }],
+  },
+  {
+    // (take 4x, the regression test: 7j's beats (up, him, the door, back, down), now with the eyes and head apart: the
+    // door is a glance of the eyes while the head holds toward the Stranger. Frames 49→50, 56→57 and 65→66 snapped
+    // before 7n: dialogue.test.mjs scrubs them)
+    id: '4x', title: 'Take 4x · regression: him, the door, back, down', shot: 8, who: 'william', card: 'william-direct', keys: [],
+    actor: [{ u: 0, look: 'book', face: 'book', share: 0, d: 0.01 }, { u: 0.36, look: 'stranger' }, { u: 0.42, face: 'stranger', share: 0.45, d: 0.9 },
+      { u: 0.7, look: 'door' }, { u: 0.8, look: 'stranger' }, { u: 0.92, look: 'book' }, { u: 0.78, face: 'book', share: 0, d: 1.0 }],
   },
   {
     id: '22a', title: 'Take 22a · he spares him early', shot: 22, who: 'william', card: 'william-leaving',
@@ -105,14 +116,23 @@ export function trackAt(shot: number, who: string, u: number): Record<string, nu
   return out;
 }
 
-/** the attention at a point of the shot: what he looks at now and before, how far through the saccade between them,
- * and the head's share of the turn */
+/** the attention at a point of the shot: the eyes' target now and before and how far through the saccade; and the head's
+ * keys, resolved by the caller against the targets (headAt) */
 export function attentionAt(keys: AttentionKey[], u: number, secs: number) {
-  const looks = keys.filter((k) => k.look), heads = keys.filter((k) => k.head !== undefined);
+  const looks = keys.filter((k) => k.look).sort((a, b) => a.u - b.u);
   let i = looks.findIndex((k) => k.u > u); i = i < 0 ? looks.length - 1 : i - 1;
   const now = looks[Math.max(0, i)], before = looks[Math.max(0, i - 1)];
-  const sacc = Math.min(1, (u - now.u) * secs / 0.15);
-  const j = heads.findIndex((k) => k.u > u);
-  const head = j === 0 ? heads[0].head! : j < 0 ? heads[heads.length - 1].head! : heads[j - 1].head! + (heads[j].head! - heads[j - 1].head!) * ease((u - heads[j - 1].u) / (heads[j].u - heads[j - 1].u));
-  return { look: now.look!, before: i > 0 ? before.look! : now.look!, sacc: ease(sacc), head };
+  const sacc = Math.min(1, Math.max(0, (u - now.u) * secs / 0.15));
+  return { look: now.look!, before: i > 0 ? before.look! : now.look!, sacc: ease(sacc), heads: keys.filter((k) => k.face).sort((a, b) => a.u - b.u), u, secs };
+}
+/** the head's orientation at u: each head key eases from the orientation on screen when it starts to its own (`angles`
+ * gives a key's yaw and pitch), over its duration; a pure function of u, so seeking and playing agree */
+export function headAt(heads: AttentionKey[], u: number, secs: number, angles: (k: AttentionKey) => [number, number]): [number, number] {
+  let from: [number, number] = [0, 0], to: [number, number] = [0, 0], t0 = -1, d = 1e-6;
+  const at = (t: number): [number, number] => { const s = t0 < 0 ? 1 : ease((t - t0) * secs / d); return [from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s]; };
+  for (const k of heads) {
+    if (k.u > u) break;
+    from = at(k.u); to = angles(k); t0 = k.u; d = Math.max(1e-3, k.d ?? 0.5);
+  }
+  return at(u);
 }
