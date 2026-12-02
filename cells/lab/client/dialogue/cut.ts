@@ -201,7 +201,8 @@ export function cutC(stay = false): Cut {
  * generation channel's verdicts, research.md 7o): blocked-out start and end frames plus identity references, the beats
  * timed in the prompt. The rest stay the projection until their takes land.
  */
-export const TAKES_G: Record<number, { file: string; speech?: number; offset?: number }> = {
+/** (`until`: the shot ends at this point of its span, where a take must stop short: 26 before William leaves the frame) */
+export const TAKES_G: Record<number, { file: string; speech?: number; offset?: number; until?: number }> = {
   2: { file: 'take-g21.mp4' },
   5: { file: 'take-g53.mp4' },
   6: { file: 'take-g63.mp4' },
@@ -210,12 +211,13 @@ export const TAKES_G: Record<number, { file: string; speech?: number; offset?: n
   22: { file: 'take-g222.mp4' },
   21: { file: 'take-g211.mp4' },
   23: { file: 'take-g231.mp4' },
-  26: { file: 'take-g261.mp4' },
+  24: { file: 'take-g241.mp4' },
+  26: { file: 'take-g262.mp4', until: 0.75 },
 };
 export function cutG(): Cut {
   return {
     id: 'g', title: 'Cut G: the generated takes',
-    clips: SHOTS.filter((s) => s.n <= 26).map((s) => ({ n: s.n, src: S(s.n), video: TAKES_G[s.n], note: TAKES_G[s.n] ? 'generated take' : 'projection (no take yet)' })),
+    clips: SHOTS.filter((s) => s.n <= 26).map((s) => ({ n: s.n, src: S(s.n, 0, TAKES_G[s.n]?.until ?? 1), video: TAKES_G[s.n], note: TAKES_G[s.n] ? 'generated take' : 'projection (no take yet)' })),
   };
 }
 
