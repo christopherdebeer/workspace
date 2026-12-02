@@ -20,6 +20,8 @@ export interface Intent {
   step: Step | null;
   /** lunge while this is held; recover when it's let go */
   lunge: boolean;
+  /** Analog desired lunge depth (0..1), omitted by established controllers. */
+  commitment?: number;
 }
 export const idle = (): Intent => ({ hand: [0, 0], point: [0, 0], extend: 0, roll: 0, step: null, lunge: false });
 

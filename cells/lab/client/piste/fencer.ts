@@ -48,6 +48,17 @@ export const TRUNK = { depth: 0.115, wide: 0.045 };
  * strength it costs at the end, how far the point trembles and the hand sags, m */
 export const FATIGUE = { from: 0.55, tire: 9, rest: 5, weak: 0.55, tremor: 0.018, droop: 0.05 };
 
+/** Reduced-order, bounded-acceleration depth drive. Release/reversal brakes existing momentum.
+ * This is not yet a ground-reaction or whole-body dynamics model. */
+export function driveLunge(depth: number, velocity: number, target: number, h: number): {depth: number; velocity: number} {
+  const goal = clamp(target,0,1), delta = goal-depth, brake = 28, accel = 22;
+  const desired = Math.sign(delta)*Math.min(5.2,Math.sqrt(2*brake*Math.abs(delta)));
+  const limit = (Math.abs(desired)<Math.abs(velocity)||desired*velocity<0?brake:accel)*h;
+  const v = velocity+clamp(desired-velocity,-limit,limit), next = depth+(velocity+v)*0.5*h;
+  if (next<=0||next>=1) return {depth:clamp(next,0,1),velocity:0};
+  if (Math.abs(delta)<0.0001&&Math.abs(v)<0.05) return {depth:goal,velocity:0};
+  return {depth:next,velocity:v};
+}
 type Act = { kind: 'advance' | 'retreat' | 'lunge' | 'recover'; t: number; dur: number; from: number };
 
 /**
@@ -76,6 +87,7 @@ export class Fencer {
   s: number; facing: 1 | -1;
   /** 0 en garde .. 1 full lunge */
   lunge = 0;
+  lungeVelocity = 0;
   /** feet along the fencer's forward axis, relative to the origin, and their lift */
   front = BODY.stance / 2; back = -BODY.stance / 2; frontLift = 0; backLift = 0;
   act: Act | null = null;
@@ -118,7 +130,7 @@ export class Fencer {
 
   /** back to the en garde line */
   reset(s: number) {
-    this.s = s; this.lunge = 0; this.front = BODY.stance / 2; this.back = -BODY.stance / 2; this.act = null; this.queued = null;
+    this.s = s; this.lunge = 0; this.lungeVelocity = 0; this.front = BODY.stance / 2; this.back = -BODY.stance / 2; this.act = null; this.queued = null;
     this.ext = this.hx = this.hy = this.px = this.py = this.roll = 0;
     this.fatigue = 0;
     this.standK = this.yaw = this.gait = this.walkV = this.armK = 0;
@@ -134,6 +146,18 @@ export class Fencer {
   feet(h: number) {
     const I = this.intent;
     if (I.step) { this.queued = I.step; I.step = null; }
+    if (I.commitment !== undefined && (!this.act || this.act.kind === 'lunge' || this.act.kind === 'recover') && (this.lunge > 0 || I.commitment > 0 || Math.abs(this.lungeVelocity) > 1e-6)) {
+      const goal = clamp(I.commitment, 0, 1), old = this.lunge;
+      const q = driveLunge(old, this.lungeVelocity, goal, h);
+      this.lunge = q.depth; this.lungeVelocity = q.velocity;
+      const moving = Math.abs(q.velocity) > 1e-5 || Math.abs(goal - q.depth) > 1e-5;
+      this.act = moving ? { kind: goal >= old ? 'lunge' : 'recover', t: 0, dur: BODY.lungeTime, from: old } : null;
+      this.front = BODY.stance / 2 + BODY.lungeFoot * q.depth; this.back = -BODY.stance / 2;
+      this.frontLift = 0.045 * Math.min(1, Math.abs(q.velocity) / 3); this.backLift = 0;
+      return;
+    }
+    if (this.lungeVelocity !== 0 && I.commitment === undefined) { this.act = null; this.frontLift = 0; }
+    this.lungeVelocity = 0;
     if (!this.act) {
       if (I.lunge && this.lunge < 1) this.act = { kind: 'lunge', t: 0, dur: BODY.lungeTime * (1 - this.lunge), from: this.lunge };
       else if (!I.lunge && this.lunge > 0) this.act = { kind: 'recover', t: 0, dur: BODY.recoverTime * this.lunge, from: this.lunge };
