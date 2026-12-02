@@ -237,6 +237,30 @@ object, or the engine's exterior with a generated reflection laid into the glass
 - clips longer than their coverage (section 3);
 - attention marks in the player.
 
+### Built: the first timing study (2 December 2026)
+
+`?screening=passenger-wide` and `?screening=passenger-thumb`: the whole assembly (cut G's takes) with the study's
+changes (`client/dialogue/study.ts`), no timeline, no clock, no captions, and a **Mark** button (or the key k) for
+each change of attention; at the end the marks are listed to copy (cut second, shot, event second). Rough by design:
+
+- **The window, 30 s, from William's seat**, looking out and a little back. Rows of lit windows across the fields,
+  70-130 m out, one in view for longer than the next takes to come; the line's masts passing about every 3 s; a darker
+  stretch from 11 to 23 s with no near lights, in which the carriage's reflection strengthens. His own reflection sits
+  at the right edge, the Stranger's further back across the aisle, from the first frame; nothing unveils either.
+- **The two exits:** to the wide of the Stranger watching (2), or to the thumb on the page (3, with 2 left out).
+- **The ending:** straight from 22 to the platform (23-25 left out). William walks along the middle of the platform at
+  1.4 m/s, the way the train goes; the train pulls away at 0.15 m/s² (the film's is 0.25), so from about 3 s to 18 s he
+  is level with our window, then falls behind. The camera is aboard, at the glass in the middle of his bay's window,
+  turning at most 55° to keep him; he leaves the frame at about 23 s. After that the glass fills with the carriage as
+  the station goes, and the Stranger's reflection is there. That return to him was not designed; it is a choice for
+  the screening. Then black, the train under it, before the first credit (27).
+- **What the geometry says:** from a side window, a man on a straight platform can only be kept for so long. He stays
+  in view longer the further from the edge he walks (5.2 m out here) and the gentler the departure. Holding him as an
+  ordinary figure for longer needs another view: looking back along the train from a door or the rear window, or a
+  platform that curves away.
+- **Try another camera:** `&ste=x,y,z&stt=x,y,z&stm=mm` (the window), `&spe=…&spt=…&spm=degrees&spmm=mm` (the
+  platform). `&pass=beauty` shows the blocking without the photographs.
+
 ## 9. One full turn
 
 An illustration. The take IDs, prompts and timings marked † are facts from the ledger and the sheet. The rest (the

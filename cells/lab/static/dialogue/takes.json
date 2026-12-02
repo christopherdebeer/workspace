@@ -138,7 +138,27 @@
      "start": "b01-start.jpg",
      "end": "b01-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 121,
+     "fps": 24,
+     "body": {
+      "william": 98,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 109,
+      "stranger": 0
+     },
+     "identity": 1,
+     "flags": [
+      "two bodies given one name in some frames"
+     ],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g11.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -233,7 +253,25 @@
      "start": "b01-start.jpg",
      "end": "b01-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 121,
+     "fps": 24,
+     "body": {
+      "william": 121,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 121,
+      "stranger": 0
+     },
+     "identity": 1,
+     "flags": [],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g12.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -420,7 +458,25 @@
      "start": "b02-start.jpg",
      "end": "b02-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 145,
+     "fps": 24,
+     "body": {
+      "william": 97,
+      "stranger": 7,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g21.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -593,7 +649,27 @@
      "start": "b03-start.jpg",
      "end": "b03-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [
+      "nobody found in most frames"
+     ],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g31.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -688,7 +764,27 @@
      "start": "b03-start.jpg",
      "end": "b03-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 88,
+      "stranger": 1,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [
+      "an insert: the \"bodies\" are hands and arms"
+     ],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g32.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -875,7 +971,25 @@
      "start": "b04-start.jpg",
      "end": "b04-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 97,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 97,
+      "stranger": 0
+     },
+     "identity": 0.47,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g41.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -1034,7 +1148,25 @@
      "start": "k05-start.jpg",
      "end": "k05-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 92,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 84
+     },
+     "identity": 0.66,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g51.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -1203,7 +1335,25 @@
      "start": "b05-start.jpg",
      "end": "b05-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 97,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 80
+     },
+     "identity": 0.64,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g52.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -1372,7 +1522,25 @@
      "start": "b05-start.jpg",
      "end": "b05-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 1,
+      "stranger": 97,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 89
+     },
+     "identity": 0.58,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g53.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -1531,7 +1699,27 @@
      "start": "k06-start.jpg",
      "end": "k06-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 145,
+     "fps": 24,
+     "body": {
+      "william": 56,
+      "stranger": 107,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [
+      "two bodies given one name in some frames"
+     ],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g61.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -1700,7 +1888,27 @@
      "start": "b06-start.jpg",
      "end": "b06-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 145,
+     "fps": 24,
+     "body": {
+      "william": 140,
+      "stranger": 48,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [
+      "two bodies given one name in some frames"
+     ],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g62.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -1869,7 +2077,27 @@
      "start": "b06-start.jpg",
      "end": "b06-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 145,
+     "fps": 24,
+     "body": {
+      "william": 120,
+      "stranger": 79,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [
+      "two bodies given one name in some frames"
+     ],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g63.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -2087,6 +2315,24 @@
      "fps": 24,
      "faceFound": "337/337",
      "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
+    },
+    "tracks": {
+     "frames": 337,
+     "fps": 24,
+     "body": {
+      "william": 120,
+      "stranger": 271,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 337,
+      "stranger": 303
+     },
+     "identity": 0.45,
+     "flags": [],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g71.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
     }
    },
    "speech": [
@@ -2327,7 +2573,25 @@
      "start": "b08-start.jpg",
      "end": "b08-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 97,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 97
+     },
+     "identity": 0.65,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g81.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 1.35,
    "review": {
@@ -2535,7 +2799,25 @@
      "start": "b08-start.jpg",
      "end": "b08-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 97,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 97
+     },
+     "identity": 0.68,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g82.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 1.25,
    "review": {
@@ -2690,7 +2972,25 @@
      "start": "b09-start.jpg",
      "end": "b09-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 97,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 95,
+      "stranger": 0
+     },
+     "identity": 0.28,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g91.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 2.18,
    "review": {
@@ -2868,6 +3168,24 @@
      "fps": 24,
      "faceFound": "97/97",
      "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
+    },
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 86,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 97,
+      "stranger": 0
+     },
+     "identity": 0.18,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g92.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
     }
    },
    "speech": 2.21,
@@ -3131,6 +3449,24 @@
      "fps": 24,
      "faceFound": "153/217",
      "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
+    },
+    "tracks": {
+     "frames": 217,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 217,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 153
+     },
+     "identity": 0.61,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g101.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
     }
    },
    "speech": 0.68,
@@ -3345,7 +3681,25 @@
      "start": "b11-start.jpg",
      "end": "b11-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 97,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 97,
+      "stranger": 0
+     },
+     "identity": 0.47,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g111.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 0.75,
    "review": {
@@ -3543,6 +3897,24 @@
      "fps": 24,
      "faceFound": "97/97",
      "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
+    },
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 97,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 97,
+      "stranger": 0
+     },
+     "identity": 0.58,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g112.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
     }
    },
    "speech": 1,
@@ -3757,7 +4129,25 @@
      "start": "b12-start.jpg",
      "end": "b12-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 97,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 97
+     },
+     "identity": 0.64,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g121.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 1.13,
    "review": {
@@ -3955,6 +4345,24 @@
      "fps": 24,
      "faceFound": "97/97",
      "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
+    },
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 75,
+      "stranger": 97,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 97,
+      "stranger": 97
+     },
+     "identity": 0.48,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g122.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
     }
    },
    "speech": 1.36,
@@ -4149,7 +4557,27 @@
      "start": "b13-start.jpg",
      "end": "b13-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 121,
+     "fps": 24,
+     "body": {
+      "william": 117,
+      "stranger": 10,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 121,
+      "stranger": 17
+     },
+     "identity": 1,
+     "flags": [
+      "two bodies given one name in some frames"
+     ],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g131.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -4388,7 +4816,27 @@
      "start": "b14-start.jpg",
      "end": "b14-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 51,
+      "stranger": 9,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [
+      "an insert: the \"bodies\" are hands and arms"
+     ],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g141.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -4659,6 +5107,24 @@
      "fps": 24,
      "faceFound": "361/361",
      "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
+    },
+    "tracks": {
+     "frames": 361,
+     "fps": 24,
+     "body": {
+      "william": 78,
+      "stranger": 361,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 307,
+      "stranger": 361
+     },
+     "identity": 0.73,
+     "flags": [],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g151.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
     }
    },
    "speech": [
@@ -4917,7 +5383,25 @@
      "start": "b16-start.jpg",
      "end": "b16-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 169,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 169,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 169,
+      "stranger": 169
+     },
+     "identity": 0.55,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g161.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 0.04,
    "review": {
@@ -5131,7 +5615,25 @@
      "start": "b17-start.jpg",
      "end": "b17-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 97,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 97,
+      "stranger": 0
+     },
+     "identity": 0.48,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g171.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 0.33,
    "review": {
@@ -5368,6 +5870,24 @@
      "fps": 24,
      "faceFound": "240/241",
      "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
+    },
+    "tracks": {
+     "frames": 241,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 241,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 73,
+      "stranger": 241
+     },
+     "identity": 0.77,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g181.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
     }
    },
    "speech": 0.15,
@@ -5596,7 +6116,25 @@
      "start": "b19-start.jpg",
      "end": "b19-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 97,
+      "stranger": 0,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 97,
+      "stranger": 0
+     },
+     "identity": 0.09,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g191.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 0.64,
    "review": {
@@ -5843,7 +6381,25 @@
      "start": "b20-start.jpg",
      "end": "b20-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 121,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 121,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 121
+     },
+     "identity": 0.62,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g201.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": 0.02,
    "review": {
@@ -6037,7 +6593,28 @@
      "start": "b21-start.jpg",
      "end": "b21-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 121,
+     "fps": 24,
+     "body": {
+      "william": 29,
+      "stranger": 9,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [
+      "nobody found in most frames",
+      "two bodies given one name in some frames"
+     ],
+     "named": "hair",
+     "file": "devtools/takes/tracks/g211.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -6205,7 +6782,25 @@
      "start": "b22-start.jpg",
      "end": "b22-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 145,
+     "fps": 24,
+     "body": {
+      "william": 142,
+      "stranger": 53,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 1,
+      "stranger": 0
+     },
+     "identity": 0.77,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g221.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -6341,7 +6936,25 @@
      "start": "b22-start.jpg",
      "end": "b22-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 145,
+     "fps": 24,
+     "body": {
+      "william": 145,
+      "stranger": 95,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 3,
+      "stranger": 0
+     },
+     "identity": 0.62,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g222.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -6528,7 +7141,25 @@
      "start": "b23-start.jpg",
      "end": "b23-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 97,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 97
+     },
+     "identity": 0.38,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g231.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -6701,7 +7332,27 @@
      "start": "b24-start.jpg",
      "end": "b24-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 60,
+      "stranger": 86,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 8
+     },
+     "identity": 0.72,
+     "flags": [
+      "an insert: the \"bodies\" are hands and arms"
+     ],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g241.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -6897,6 +7548,24 @@
      "fps": 24,
      "faceFound": "97/97",
      "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
+    },
+    "tracks": {
+     "frames": 97,
+     "fps": 24,
+     "body": {
+      "william": 0,
+      "stranger": 97,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 97
+     },
+     "identity": 0.63,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g251.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
     }
    },
    "speech": null,
@@ -7070,7 +7739,25 @@
      "start": "b26-start.jpg",
      "end": "b26-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 145,
+     "fps": 24,
+     "body": {
+      "william": 138,
+      "stranger": 2,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g261.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {
@@ -7211,7 +7898,25 @@
      "start": "b26-start.jpg",
      "end": "b26-end.jpg"
     },
-    "turn": null
+    "turn": null,
+    "tracks": {
+     "frames": 145,
+     "fps": 24,
+     "body": {
+      "william": 110,
+      "stranger": 5,
+      "unnamed": 0
+     },
+     "face": {
+      "william": 0,
+      "stranger": 0
+     },
+     "identity": null,
+     "flags": [],
+     "named": "shot list (the subject is the largest)",
+     "file": "devtools/takes/tracks/g262.json.gz",
+     "by": "devtools/takes/tools/track.py, then cast.py"
+    }
    },
    "speech": null,
    "review": {

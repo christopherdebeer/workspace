@@ -5,6 +5,7 @@
  */
 import { SHOT_LIST, type ShotRow } from './sheet';
 import { BAY_CAMS, CUE_AT, REVISED, SHOT_EDITS } from './revisions';
+import { STUDY_SECS } from './study';
 
 export type Cam = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'BOOK' | 'NOTE' | 'BLACK';
 export type Setup = 'Wide' | 'Two-shot' | 'William single' | 'Stranger single' | 'Reflection' | 'Insert' | 'Platform' | 'Post';
@@ -46,7 +47,7 @@ export const SHOTS: Shot[] = SHOT_LIST.map((r) => {
   const bibleMm = lensFor(size);
   const mm = ed.mm ?? (REVISED && BAY_CAMS.has(cam) ? bayLens(size) : bibleMm);
   return {
-    n: r.n, setup: r.setup as Setup, cam, size, mm, bibleMm, camera, secs: ed.secs ?? r.secs,
+    n: r.n, setup: r.setup as Setup, cam, size, mm, bibleMm, camera, secs: STUDY_SECS[r.n] ?? ed.secs ?? r.secs,
     see: ed.see ?? r.see, says: r.says ? r.says.split('\n') : [], note: r.notes, row: r,
   };
 });

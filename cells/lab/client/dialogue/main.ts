@@ -20,10 +20,11 @@ import { TAKES, takeAt, trackAt, attentionAt, headAt, perfAt, takeIn, type Atten
 import { faceAt, setHasTake } from './face';
 import { loadActor, headModel, type ActorMesh } from './actor';
 import { applyScreening, SCREENING_KEYS } from './screening';
-import { cutFor, cutB, cutC, cutG, cutGTurns, takeFrameAt, frameTime, type TakeG, pathAt, clipTime, clipX, layout as cutLayout, type Cut, type Clip } from './cut';
+import { PASSENGER } from './study';
+import { cutFor, cutB, cutC, cutG, cutGTurns, cutStudy, takeFrameAt, frameTime, type TakeG, pathAt, clipTime, clipX, layout as cutLayout, type Cut, type Clip } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
-import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD, platformAt } from './world';
+import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD, platformAt, studyDark, STUDY_WINDOW_X } from './world';
 import { REVISED, revisionsFor } from './revisions';
 import { OBSERVATIONS } from './projections';
 import { MESHES } from './meshes';
@@ -189,8 +190,8 @@ const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
 /** play another cut (from its start) */
 function setCut(c: Cut | null) { CUT = c; CL = c ? cutLayout(c) : null; buildBar(); VO.stop(); AMB.stop(); t = 0; sync(); }
 /** the Cut button: the revised film, cut B ending on the Stranger, cut B ending on the platform, round again */
-const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true), () => cutG(), () => cutGTurns()];
-const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay', 'g', 'g-turn'];
+const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true), () => cutG(), () => cutGTurns(), ...(PASSENGER ? [() => cutStudy('wide'), () => cutStudy('thumb')] : [])];
+const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay', 'g', 'g-turn', ...(PASSENGER ? ['p-wide', 'p-thumb'] : [])];
 function nextCut() { setCut(CUTS[(CUT_IDS.indexOf(CUT?.id ?? null) + 1) % CUTS.length]()); }
 /** the cuts as a viewer chooses them: a name and what it does */
 const CUT_NAMES: Record<string, [string, string]> = {
@@ -201,6 +202,8 @@ const CUT_NAMES: Record<string, [string, string]> = {
   c: ['Cut C · Continuous take', 'One camera from the empty seat opposite, the whole scene unbroken; it follows William off the train and rests on him on the platform.'],
   'c-stay': ['Cut C · The camera stays', 'The same unbroken take, but when William gets up the camera keeps its seat: he leaves, and we stay with the Stranger beside the empty place.'],
   g: ['Cut G · Generated takes', 'The sheet’s shots in order with the generated video takes where they’ve landed (the Stranger rising, the brush, the lines), the projection elsewhere.'],
+  'p-wide': ['Study · Window, then the wide', 'The passenger study: half a minute at the window (the carriage in the glass, the Stranger there from the first frame), then the wide of him watching; from William leaving straight to the platform, half a minute aboard as the train leaves him.'],
+  'p-thumb': ['Study · Window, then the thumb', 'The same study, but out of the window to William’s thumb on the page: the wide of the Stranger watching left out, so what the glass showed stays uncertain.'],
   'g-turn': ['Cut G · Shot 9 starts early', 'Cut G, but shot 9 starts 1.2 s sooner, over the end of the Stranger’s line: William looks up from his book and turns before “Excuse me!?”; the Stranger’s close-up loses its last 1.2 s, and the smile at the end of his line.'],
 };
 const cutKey = () => CUT?.id ?? 'a';
@@ -246,6 +249,43 @@ function nextCast() {
 const toggle = () => { VO.unlock(); toggle0(); };
 const toggle0 = () => { if (!playing && t >= total() - 0.01) t = 0; playing = !playing; if (playing && voiceOn) VO.startAt(src(t).es); sync(); };
 $('play').onclick = toggle;
+
+/**
+ * Attention marks (`&marks=1`, the study's screening): no timeline and no clock on screen; a Mark button (or the
+ * key k) notes the moment whenever attention changes (something found, the eye moving to someone, losing interest).
+ * The marks are kept in this browser for this link, and shown at the end, to copy: where in the film (the cut's
+ * seconds), which shot, and the event's own second, so they can be laid against the assembly afterwards.
+ */
+const MARKING = q.has('marks');
+const MARK_KEY = `dialogue-marks:${location.search}`;
+const marks: { at: number; shot: number | null; event: number }[] = (() => { try { return JSON.parse(localStorage.getItem(MARK_KEY) ?? '[]'); } catch { return []; } })();
+function mark() {
+  const at = src(t), clip = CUT && at.k >= 0 ? CUT.clips[at.k] : null;
+  marks.push({ at: Math.round(t * 10) / 10, shot: clip?.n ?? SHOTS[shotAt(at.ts)].n, event: Math.round(at.es * 10) / 10 });
+  try { localStorage.setItem(MARK_KEY, JSON.stringify(marks)); } catch { /* kept for this visit only */ }
+  const b = $('markbtn'); b.textContent = `Mark · ${marks.length}`; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 250);
+}
+function showMarks() {
+  const box = $('marks'); box.hidden = false;
+  const ta = box.querySelector('textarea')!;
+  ta.value = `${CUT?.title ?? 'The film'}${q.get('exit') ? ` (exit: ${q.get('exit')})` : ''}\n` + marks.map((m, i) => `${i + 1}. ${m.at.toFixed(1)} s, shot ${m.shot} (event ${m.event.toFixed(1)} s)`).join('\n');
+}
+if (MARKING) {
+  document.body.classList.add('marking');
+  const b = document.createElement('button'); b.id = 'markbtn'; b.textContent = marks.length ? `Mark · ${marks.length}` : 'Mark'; b.title = 'Mark where your attention changes (k)';
+  b.onclick = (e) => { e.stopPropagation(); mark(); };
+  $('play').after(b);
+  addEventListener('keydown', (e) => { if (e.key === 'k' && !(e.target instanceof HTMLTextAreaElement)) mark(); });
+  const box = document.createElement('div'); box.id = 'marks'; box.hidden = true;
+  box.innerHTML = '<p>Where your attention changed. Copy them to the production sheet’s screening notes.</p><textarea readonly></textarea><div><button data-k="copy">Copy</button><button data-k="clear">Clear and watch again</button><button data-k="close">Close</button></div>';
+  box.onclick = (e) => {
+    const k = (e.target as HTMLElement).dataset.k;
+    if (k === 'copy') navigator.clipboard?.writeText(box.querySelector('textarea')!.value);
+    if (k === 'clear') { marks.length = 0; try { localStorage.removeItem(MARK_KEY); } catch { /* */ } b.textContent = 'Mark'; box.hidden = true; t = 0; sync(); }
+    if (k === 'close') box.hidden = true;
+  };
+  document.body.append(box);
+}
 $('prev').onclick = () => jump(-1);
 $('next').onclick = () => jump(1);
 $('cc').onclick = () => { cc = !cc; sync(); };
@@ -767,6 +807,8 @@ let forcedCards: Partial<Record<'william' | 'stranger', string>> = {};
  * sees the men directly whatever the source shot was, and has no name for cards made for a camera to prefer */
 type CardView = { cam: string | null; mm: number; travelling: boolean };
 function actorCard(who: 'william' | 'stranger', shot: (typeof SHOTS)[number], st: ReturnType<typeof state>, eye: V3, target: V3, view: CardView = { cam: shot.cam, mm: shot.mm, travelling: false }): ActorPlate | null {
+  // (the study's platform: William walking, so the blockout figure with its stride, not a standing card sliding along)
+  if (PASSENGER && who === 'william' && shot.n === 26) return null;
   const want = forcedCards[who], chosen = want ? ACTORS.find((x) => x.id === want && R.hasCard(x.id)) : undefined;
   if (chosen && cardsWanted()) return chosen;
   // (William on the platform has a figure but no pose in the carriage's blocking: he's standing)
@@ -1175,6 +1217,20 @@ function actorEyes(m: ActorMesh, gazeDeg: number, yawDeg = 0): ActorEyes | undef
   return { blinkTex: 'actor-william-blink', smileTex: 'actor-william-smile', smile: 0, mouth, gaze: gazeDeg * rad, yaw: yawDeg * rad, gazeLens: (g.lensDeg - g.restDeg) * rad, lidFollow: g.lidFollow, lensTex: 'actor-william-lens', left: E.left.centre, right: E.right.centre, cardAffine: A };
 }
 
+/** a clip's travelling camera at source second ts: its path, turned toward whoever it follows (where he was `lag` ago) */
+function clipPath(c: Clip, ts: number) {
+  const p = pathAt(c.path!, ts);
+  if (!c.follow) return p;
+  const h = state(Math.max(0, ts - c.follow.lag)).heads[c.follow.who];
+  if (!h) return p;
+  const f = sub(p.target, p.eye), d = sub(h, p.eye), rad = Math.PI / 180;
+  const a0 = Math.atan2(f[0], f[2]), a1 = Math.atan2(d[0], d[2]);
+  let da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); da = clamp(da, -c.follow.max * rad, c.follow.max * rad);
+  (window as any).__follow = { head: h, eye: p.eye, turn: da / rad, want: Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) / rad };
+  const L = Math.hypot(f[0], f[2]), a = a0 + da, el = Math.atan2(d[1], Math.hypot(d[0], d[2]));
+  return { ...p, target: [p.eye[0] + Math.sin(a) * L, p.eye[1] + Math.tan(clamp(el, -0.3, 0.3)) * L, p.eye[2] + Math.cos(a) * L] as V3 };
+}
+
 function draw() {
   if (ACTOR_LAB) { drawActorLab(); return; }
   const L = layout();
@@ -1191,7 +1247,7 @@ function draw() {
   R.sources = pass === 'sources';
   const counting = R.coverage || R.sources;
   $('legend').hidden = !(pass === 'sources' && obsReady && view !== 'plan');
-  const camNow = clip?.path ? ride(pathAt(clip.path, ts), t) : clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, t) : frameCam(i, u);
+  const camNow = clip?.path ? ride(clipPath(clip, ts), t) : clip?.cam && CAMS[clip.cam] ? ride({ eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) }, t) : frameCam(i, u);
   // (what each photograph could see: the set only. No photograph has the blockout men in it (the empty set's are
   // empty, round 3's have their people cut out), so they hide nothing from it: where a card stands off its blocking,
   // the set behind the blockout figure is still seen)
@@ -1230,7 +1286,11 @@ function draw() {
         R.projected(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye, 0, [0, 0, 0]);
         const vm = lookAt(cam.eye, cam.target, [0, 1, 0]);
         R.pass('ids', boxes.filter((b) => b.tag === 'fig' || b.tag === 'ext' || b.tag === 'glass').map((b) => ({ ...b, col: [0, 0, 1] as V3, e: 1 })), vp, vm, cam.eye);
-      } else if (proj) { R.projected(opaque.filter((b) => b.tag !== 'fig'), vp, cam.eye, 0.018, [0, 0, 0]); R.boxes(opaque.filter((b) => b.tag === 'fig'), vp, cam.eye, 0.018, [0, 0, 0]); }
+      } else if (proj) {
+        // (the study's outside, the long platform and the scenery, has no photographs: drawn as blockout, not hatched)
+        const flat = (b: Box) => b.tag === 'fig' || (PASSENGER && b.tag === 'ext');
+        R.projected(opaque.filter((b) => !flat(b)), vp, cam.eye, 0.018, [0, 0, 0]); R.boxes(opaque.filter(flat), vp, cam.eye, 0.018, [0, 0, 0]);
+      }
       else R.boxes(opaque, vp, cam.eye, 0.018, [0, 0, 0]);
       if (!(proj && counting)) R.panes(boxes.filter((b) => b.tag === 'glass'), vp, cam.eye);
       // the carriage in the glass, as bright as it is (no boost for the men): strong against the night,
@@ -1244,7 +1304,7 @@ function draw() {
         .sort((a, b) => Math.hypot(...sub(b.f.head, cam.eye)) - Math.hypot(...sub(a.f.head, cam.eye)));
       placedCards.length = 0;
       // (the shot's own camera, or the clip's, without the ride: a relief's shape is made from it, whatever the camera does)
-      const rc = clip?.path ? pathAt(clip.path, ts) : clip?.cam && CAMS[clip.cam] ? { eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) } : (shotCam(i, 0) ?? cam);
+      const rc = clip?.path ? clipPath(clip, ts) : clip?.cam && CAMS[clip.cam] ? { eye: CAMS[clip.cam].eye, target: CAMS[clip.cam].target, mm: clip.mm ?? lensOf(clip.cam, i) } : (shotCam(i, 0) ?? cam);
       const refVp = mul(perspective(vfovAt(rc.mm, r.w / r.h), r.w / r.h, 0.03, 300), lookAt(rc.eye, rc.target, [0, 1, 0]));
       // (a card with a relief drawn as one, its shape made from the shot's own camera: placed through that camera,
       // out along its rays, drawn through the camera as it is now; in the glass the same, from the man mirrored)
@@ -1324,7 +1384,9 @@ function draw() {
         }
       }
       // the glass: the reflected room, nearer things hiding farther, the glass cards among them
-      if (!(proj && counting)) R.reflectScene(mirrored.filter((b) => b.tag !== 'fig'), mirrored.filter((b) => b.tag === 'fig'), quads.filter((x) => x.glassSide !== null), vp, cam.eye, WALL, (proj ? 0.3 : 0.26) - 0.18 * lit, 0.26 - 0.18 * lit, proj);
+      // (the study's darker stretch: the carriage stronger in the glass)
+      const dk = 0.12 * studyDark(ts);
+      if (!(proj && counting)) R.reflectScene(mirrored.filter((b) => b.tag !== 'fig'), mirrored.filter((b) => b.tag === 'fig'), quads.filter((x) => x.glassSide !== null), vp, cam.eye, WALL, (proj ? 0.3 : 0.26) - 0.18 * lit + dk, 0.26 - 0.18 * lit + dk, proj);
       // (the carriage's depth again, the reflections having cleared it: so the seats in front of a man hide his card)
       const direct = quads.filter((x) => x.glassSide === null);
       if (direct.length) R.depthOnly(opaque.filter((b) => b.tag !== 'fig' && b.tag !== 'ext'), vp, cam.eye);
@@ -1435,7 +1497,7 @@ function tick(now: number) {
     if (voiceOn && joined) VO.advance(a, b);
     if (voiceOn && !joined) VO.startAt(b);
     if (soundOn && VO.context) { AMB.attach(VO.context); AMB.start(); if (joined) AMB.advance(a, b, VO.sounding > 0, dt); }
-    if (t >= total()) { if (preview) t = Number(q.get('t') ?? 0) || 0; else { t = total() - 0.001; playing = false; sync(); } }
+    if (t >= total()) { if (preview) t = Number(q.get('t') ?? 0) || 0; else { t = total() - 0.001; playing = false; sync(); if (MARKING) showMarks(); } }
     draw();
   }
   requestAnimationFrame(tick);

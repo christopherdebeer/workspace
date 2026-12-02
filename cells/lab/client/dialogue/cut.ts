@@ -45,6 +45,9 @@ export interface Clip {
   cards?: { william?: string; stranger?: string; from?: number };
   /** one continuous camera through the clip, in place of the shots' (cut C): keys in source seconds, eased between */
   path?: PathKey[];
+  /** the camera turns to keep someone in view (the study's platform: a passenger watching William as the train leaves):
+   * from the path's aim toward where he was `lag` seconds ago, at most `max` degrees */
+  follow?: { who: 'william'; lag: number; max: number };
   note: string;
 }
 export interface Cut { id: string; title: string; clips: Clip[] }
@@ -282,8 +285,45 @@ export function leadsFrom(spec: string | null): Record<number, number> {
 /** the takes that have a start-early option: the cut G variant that uses them all */
 export const cutGTurns = () => cutG(leadsFrom(Object.entries(TAKES_G).filter(([, v]) => v.lead).map(([n]) => n).join(',')));
 
+/**
+ * The passenger study's cut (`?study=passenger&cut=p&exit=wide|thumb`, study.ts): cut G as it stands, but the window
+ * held half a minute in the engine (shot 1, no take: the take was made for five seconds of black glass), then one of
+ * two exits auditioned from the same opening: the wide of the Stranger watching (2), which tells us how to read what
+ * we've just seen, or William's thumb on the page (3, 2 left out), which lets the impression stay uncertain. At the
+ * end, straight from William leaving (22) to the platform (23-25 left out: no return to the Stranger), half a minute
+ * aboard, the camera keeping him in view as the train leaves him; then black with the train under it (27).
+ */
+export function cutStudy(exit: 'wide' | 'thumb'): Cut {
+  const g = cutG().clips;
+  const at26 = S(26)[0], X = SEAT_W_X;
+  const clips: Clip[] = [];
+  // (the window: from William's seat, looking out and a little back, so the glass holds his own face at the edge and,
+  // further back across the aisle, the Stranger, while the outside fills the frame. `&ste=x,y,z&stt=x,y,z&stm=mm`
+  // try another camera)
+  const qp = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
+  const v3 = (k: string, d: [number, number, number]) => (qp.get(k)?.split(',').map(Number) as [number, number, number] | undefined) ?? d;
+  const winEye = v3('ste', [X - 0.1, 1.25, 1.12]), winAim = v3('stt', [X - 0.95, 1.27, 3.4]), winMm = Number(qp.get('stm') ?? 28);
+  const pe = v3('spe', [X, 1.24, 1.24]), pt = v3('spt', [X + 0.6, 1.2, 3.4]);
+  for (const c of g) {
+    if (c.n === 1) clips.push({ n: 1, src: S(1), path: [{ t: S(1)[0], eye: winEye, target: winAim, mm: winMm }], note: 'the window, held: something outside to follow, then the carriage in the glass (engine)' });
+    else if (c.n === 2 && exit === 'thumb') continue;
+    else if (c.n >= 23 && c.n <= 25) continue;
+    else if (c.n === 26) clips.push({
+      n: 26, src: S(26), note: 'the platform, aboard: William walking; the train keeps level with him, then leaves him (engine)',
+      path: [{ t: at26, eye: pe, target: pt, mm: Number(qp.get('spmm') ?? 28) }], follow: { who: 'william', lag: 0.5, max: Number(qp.get('spm') ?? 55) },
+    });
+    else clips.push(c);
+  }
+  clips.push({ n: 27, src: S(27), note: 'black, the train going on under it, before the first credit' });
+  return { id: exit === 'thumb' ? 'p-thumb' : 'p-wide', title: `The passenger study, out of the window to ${exit === 'thumb' ? 'the thumb' : 'the wide'}`, clips };
+}
+/** (William's seat along the train: where our window is in the study's ending; world.ts SEAT_W) */
+/** (the middle of William's bay window along the train, where our window is in the study's ending: world.ts STUDY_WINDOW_X) */
+const SEAT_W_X = -5.5 + 2 * 1.9 + 1.9 / 2;
+
 /** the cut a page asks for (`?cut=b&end=platform|stranger|exit`, `?cut=c`, `?cut=g`), or none: the revised film as the sheet has it */
 export function cutFor(q: URLSearchParams): Cut | null {
+  if (q.get('cut') === 'p') return cutStudy(q.get('exit') === 'thumb' ? 'thumb' : 'wide');
   if (q.get('cut') === 'g') return cutG(leadsFrom(q.get('lead')));
   if (q.get('cut') === 'c') return cutC(q.get('end') === 'stay');
   if (q.get('cut') !== 'b') return null;

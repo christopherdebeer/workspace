@@ -87,7 +87,7 @@ export async function withWood(fn, { width = 390, height = 844 } = {}) {
     async open(query = '', size = {}) {
       const page = await browser.newPage({ viewport: { width: size.width ?? width, height: size.height ?? height }, deviceScaleFactor: size.dpr ?? 1, hasTouch: !!size.hasTouch });
       page.errors = [];
-      page.on('pageerror', (e) => page.errors.push(String(e)));
+      page.on('pageerror', (e) => page.errors.push(String(e) + (process.env.STACK ? '\n' + e.stack : '')));
       page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && page.errors.push(m.text()));
       await page.goto(base + (query ? `?${query}` : ''), { timeout: 600000 });
       // (what the experiment reports: `__mistwood`, or READY=__<id> for another; but a page that has thrown (a shader

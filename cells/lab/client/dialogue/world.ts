@@ -7,6 +7,7 @@
 import type { Box, Tag } from './gl';
 import { SHOTS, STARTS, shotAt } from './shots';
 import { REVISED } from './revisions';
+import { PASSENGER, WALK, DARK } from './study';
 import { MESHES, SEAT_GEO } from './meshes';
 import { rig } from './rig';
 
@@ -37,6 +38,7 @@ const C = {
   slab: [0.46, 0.47, 0.45] as V3, edge: [0.86, 0.8, 0.42] as V3, pillar: [0.3, 0.31, 0.32] as V3,
   lamp: [1, 1, 0.95] as V3, roof: [0.16, 0.17, 0.18] as V3, light: [1, 0.97, 0.9] as V3, station: [0.6, 0.61, 0.59] as V3,
   table: [0.66, 0.66, 0.62] as V3, bracket: [0.5, 0.52, 0.52] as V3,
+  farWin: [1, 0.8, 0.52] as V3, mast: [0.13, 0.14, 0.15] as V3,
   shell: [0.3, 0.32, 0.33] as V3, surround: [0.78, 0.79, 0.77] as V3, seal: [0.08, 0.08, 0.09] as V3,
   seam: [0.62, 0.64, 0.62] as V3, skirt: [0.2, 0.21, 0.22] as V3, cove: [0.88, 0.88, 0.85] as V3, rail: [0.7, 0.72, 0.73] as V3,
 };
@@ -73,6 +75,8 @@ export const CLASSES: Record<string, { rgb: [number, number, number]; what: stri
   station: { rgb: [90, 60, 120], what: 'the station: back wall, pillars, roof, bench' },
   'station-light': { rgb: [255, 230, 230], what: 'the station’s lamps' },
   'exterior-light': { rgb: [255, 200, 120], what: 'lights passing outside' },
+  'distant-window': { rgb: [255, 150, 40], what: 'lit windows far off (the passenger study)' },
+  mast: { rgb: [60, 70, 40], what: 'the line’s masts passing close outside (the passenger study)' },
 };
 const CLASS_OF = new Map<V3, string>([
   [C.floor, 'floor'], [C.wall, 'wall'], [C.panel, 'wall'], [C.post, 'wall'], [C.ceil, 'ceiling'], [C.door, 'door'],
@@ -81,7 +85,7 @@ const CLASS_OF = new Map<V3, string>([
   [C.will, 'william'], [C.willHead, 'william-head'], [C.str, 'stranger'], [C.strHead, 'stranger-head'],
   [C.pass, 'passenger'], [C.passHead, 'passenger-head'], [C.willFace, 'william-face'], [C.strFace, 'stranger-face'], [C.passFace, 'passenger-face'], [C.book, 'book'], [C.note, 'notebook'], [C.sack, 'rucksack'],
   [C.slab, 'platform'], [C.edge, 'platform-edge'], [C.pillar, 'station'], [C.station, 'station'], [C.roof, 'station'],
-  [C.lamp, 'station-light'], [C.light, 'exterior-light'],
+  [C.lamp, 'station-light'], [C.light, 'exterior-light'], [C.farWin, 'distant-window'], [C.mast, 'mast'],
 ]);
 /** a box's class (marks, which only plan and orbit draw, have none) */
 export const classOf = (b: Box): string | null => (b.tag === 'glass' ? 'window' : b.tag === 'mark' ? null : CLASS_OF.get(b.col) ?? null);
@@ -301,7 +305,7 @@ const W23: Key[] = [
 // As written, it stops within the announcement's shot (3.6 m/s²). Revised (revisions.ts, 'arrival'),
 // the cut into that shot skips time: it is already down to 8 m/s and brakes at 1 m/s², stopping
 // 8 s later, a few seconds into William getting up.
-const SPEED = 18, PULL = 0.25;
+const SPEED = 18, PULL = PASSENGER ? WALK.pull : 0.25;
 const SLOW = REVISED ? { v0: 8, a: 1 } : { v0: SPEED, a: SPEED / 5 };
 const ARRIVE = (SLOW.v0 * SLOW.v0) / (2 * SLOW.a), BRAKE = SLOW.v0 / SLOW.a;
 export function travelled(t: number): number {
@@ -319,6 +323,16 @@ export const platformAt = (t: number) => SPEED * at(B.arrive) + ARRIVE - travell
 /** where William stands on the platform, along the train when it stopped: outside his own window as
  * written; revised, five metres back along the platform from the doors he got off by */
 const OFF_X = REVISED ? 0.4 : SEAT_W[0] + 0.1;
+
+/** where our window is in the study's ending (the camera's, aboard): along the train */
+export const STUDY_WINDOW_X = xs(2) + BAY / 2;
+const rotYAt = (p: Pose, l: V3): V3 => { const w = rotY(l, p.yaw); return [p.x + w[0], w[1], p.z + w[2]]; };
+/** how dark it is outside in the study's opening (0-1), for the reflections: the darker stretch, eased in and out */
+export function studyDark(t: number): number {
+  if (!PASSENGER || SHOTS[shotAt(t)].n !== 1) return 0;
+  const x = t - at(1);
+  return smooth((x - DARK.from) / 1.5) * (1 - smooth((x - DARK.to + 1.5) / 1.5));
+}
 
 export interface State {
   boxes: Box[]; william: Pose | null; stranger: Pose; shot: number; platform: number; doors: number;
@@ -400,25 +414,50 @@ export function state(t: number, { empty = false }: { empty?: boolean } = {}): S
 
   // outside: the platform, and William on it once he's off
   const px = platformAt(t);
-  if (Math.abs(px) < 90) {
-    o.push(bx([px, -0.6, 4.1], [70, 1.1, 4.6], C.slab, 'ext'));
-    o.push(bx([px, 2.6, 7.3], [70, 5.4, 0.3], C.station, 'ext'));
-    o.push(bx([px, -0.04, 1.95], [70, 0.02, 0.18], C.edge, 'ext'));
-    o.push(bx([px, 6.4, 4.4], [70, 0.2, 9], C.roof, 'ext'));
-    for (let k = -4; k <= 4; k++) {
+  // (the study: a platform long enough to walk along and to be left on, running 160 m back from the doors)
+  const PL = PASSENGER ? 200 : 70, PC = PASSENGER ? -65 : 0, K0 = PASSENGER ? -20 : -4;
+  if (Math.abs(px) < (PASSENGER ? 260 : 90)) {
+    o.push(bx([px + PC, -0.6, 4.1], [PL, 1.1, 4.6], C.slab, 'ext'));
+    o.push(bx([px + PC, 2.6, 7.3], [PL, 5.4, 0.3], C.station, 'ext'));
+    o.push(bx([px + PC, -0.04, 1.95], [PL, 0.02, 0.18], C.edge, 'ext'));
+    o.push(bx([px + PC, 6.4, 4.4], [PL, 0.2, 9], C.roof, 'ext'));
+    for (let k = K0; k <= 4; k++) {
       o.push(bx([px + k * 8, 3.2, 5.6], [0.35, 6.4, 0.35], C.pillar, 'ext'));
       o.push(bx([px + k * 8 + 4, 4.6, 3.4], [1.3, 0.08, 0.22], C.lamp, 'ext', 1));
     }
     o.push(bx([px - 4.5, 0.22, 5.4], [1.8, 0.44, 0.5], C.pillar, 'ext'));
     if (n > B.doors) {
-      const f = figure({ x: px + OFF_X, z: 2.75, yaw: -Math.PI / 2, sit: 0, walk: 0 }, C.will, C.willHead, o);
+      // (the study: already walking along the platform, the way the train goes, at an ordinary pace)
+      const along = PASSENGER ? STUDY_WINDOW_X + WALK.behindAtDeparture + WALK.pace * (t - at(B.departs)) : OFF_X;
+      const wp: Pose = PASSENGER ? { x: px + along, z: WALK.out, yaw: 0, sit: 0, walk: along * 7 } : { x: px + OFF_X, z: 2.75, yaw: -Math.PI / 2, sit: 0, walk: 0 };
+      if (PASSENGER) o.push(bx(rotYAt(wp, [-0.2, 1.2, 0]), [0.14, 0.4, 0.3], C.sack, 'fig'));
+      const f = figure(wp, C.will, C.willHead, o);
       wHead = f.head; figures.push({ who: 'william', ...f });
-      o.push(bx([px + OFF_X, 2.4, 2.75], [0.34, 0.02, 0.34], C.willMark, 'mark', 1));
+      o.push(bx([wp.x, 2.4, wp.z], [0.34, 0.02, 0.34], C.willMark, 'mark', 1));
     }
   }
 
+  // (the study's opening: a row of distant lit windows that stays with us, the line's masts passing close, and a darker
+  // stretch without the near lights, in which the carriage shows more clearly in the glass)
+  const darkNow = PASSENGER && n === 1 && t - at(1) > DARK.from && t - at(1) < DARK.to;
+  if (PASSENGER && n <= B.arrive && !empty) {
+    const d = travelled(t);
+    for (const side of [1, -1]) {
+      // (terraces off across the fields: 16 houses to a row, 2 floors, most windows lit, rows 70-130 m out, one passing
+      // about every 8 s and each in view for longer than that; repeating every 600 m)
+      for (let r = 0; r < 4; r++) {
+        const zr = side * (70 + 30 * ((r * 2 + (side > 0 ? 1 : 0)) % 3)), x0 = ((((r * 150 + (side > 0 ? 0 : 75) - d) % 600) + 600) % 600) - 300;
+        for (let k = 0; k < 16; k++) for (let fl = 0; fl < 2; fl++) {
+          if (((r * 7 + k * 3 + fl * 5) % 5) === 0) continue;
+          o.push(bx([x0 + k * 6, 2.5 + fl * 2.8, zr], [2.2, 1.5, 0.2], C.farWin, 'ext', 1));
+        }
+      }
+      // (masts every 50 m, 3.6 m out: a dark shape passing about every 3 s at speed)
+      for (let k = 0; k < 5; k++) { const x = ((((k * 50 - d) % 250) + 250) % 250) - 125; o.push(bx([x, 3, side * 3.6], [0.3, 6, 0.3], C.mast, 'ext')); }
+    }
+  }
   // passing lights, front to back, slowing as the train pulls in
-  if (n <= B.arrive || speedAt(t) > 0.5 && n < B.departs) {
+  if (!darkNow && (n <= B.arrive || speedAt(t) > 0.5 && n < B.departs)) {
     const d = travelled(t), L = 72, sp = 9;
     for (const side of [1, -1]) {
       if (side === 1 && px < 40) continue;

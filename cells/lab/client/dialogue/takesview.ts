@@ -11,7 +11,8 @@ interface Rec {
   request: { exactness: string; revisions: number; note: string | null; settings: Record<string, unknown>; prompt: string; inputs: Input[] };
   generation: { jobId: string | null; resultUrl: string | null } | null;
   outputs: { raw: { key: string; sha256: string } | null; playback: { file: string; what: string } | null } | null;
-  measures: { secs: number; fps: number; frames: number; first: { edgesKept: number }; last: { edgesKept: number }; camera: { driftPx: number }; flicker: { worst: number }; turn: { from: number; to: number; degrees: number; faceFound: string } | null } | null;
+  measures: { secs: number; fps: number; frames: number; first: { edgesKept: number }; last: { edgesKept: number }; camera: { driftPx: number }; flicker: { worst: number }; turn: { from: number; to: number; degrees: number; faceFound: string } | null;
+    tracks?: { frames: number; body: Record<string, number>; face: Record<string, number>; named: string; flags: string[]; file: string } | null } | null;
   speech: number | number[] | null;
   review: { verdict: string | null; cutSelection: string | null; motionReference: string };
   performance?: { take: string; what: string; by: string; into: string }[];
@@ -73,6 +74,7 @@ function card(r: Rec, all: Rec[]): HTMLElement {
     ['Settings', `${s.model}, ${s.mode ?? ''} ${s.resolution ?? ''}, ${s.duration} s, audio ${s.generate_audio ? 'on' : 'off'}`],
     ['Job', r.generation?.jobId ?? null],
     ['Measures', r.measures ? `${r.measures.frames} frames at ${r.measures.fps} fps; drift ${r.measures.camera.driftPx} px; edges kept ${r.measures.first.edgesKept} at the start, ${r.measures.last.edgesKept} at the end; flicker ${r.measures.flicker.worst}` : undefined],
+    ['Pose tracked', r.measures?.tracks ? (() => { const k = r.measures!.tracks!; return `of ${k.frames} frames: William's body in ${k.body.william}, face in ${k.face.william}; the Stranger's body in ${k.body.stranger}, face in ${k.face.stranger} (named by ${k.named})${k.flags.length ? `; ${k.flags.join('; ')}` : ''}. ${k.file}`; })() : undefined],
     ['Biggest head turn', r.measures?.turn ? `frames ${r.measures.turn.from}-${r.measures.turn.to}, ${r.measures.turn.degrees}° (face found in ${r.measures.turn.faceFound})${r.edit && r.measures.turn.to < r.edit.usedFrames[0] ? '; before cut G enters, so not shown' : ''}` : undefined],
     ['Speech', r.speech === null ? undefined : `generated onset${Array.isArray(r.speech) ? 's' : ''} ${Array.isArray(r.speech) ? r.speech.join(', ') : r.speech} s`],
     ['Edit', r.edit ? `cut G plays frames ${r.edit.usedFrames[0]}-${r.edit.usedFrames[1]} of 0-${r.edit.availableFrames[1]} (${r.edit.used[0]}-${r.edit.used[1]} s)${r.edit.anchors.length ? `; lips anchored at frame${r.edit.anchors.length > 1 ? 's' : ''} ${r.edit.anchors.map((a) => a.takeFrame).join(', ')}` : ''}${r.edit.unused ? `; ${r.edit.unused}` : ''}` : undefined],

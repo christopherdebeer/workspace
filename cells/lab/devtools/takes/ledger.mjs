@@ -81,6 +81,7 @@ for (const d of C['dialogue/gen/board'].value.done ?? []) V[d.index] ??= d.verdi
 
 // ─── the edit: which stretch of the take the film plays (cut G's alignment), and where ───
 const G = M.cutG();
+const TRACKS = existsSync(new URL('./tracks/index.json', import.meta.url)) ? JSON.parse(readFileSync(new URL('./tracks/index.json', import.meta.url), 'utf8')) : {};
 const TURNS = existsSync(new URL('./turns.json', import.meta.url)) ? JSON.parse(readFileSync(new URL('./turns.json', import.meta.url), 'utf8')) : {};
 /** the stretch of the take a cut plays, in seconds and in the take's own frames (frame f shows from f/fps to (f+1)/fps) */
 function editOf(cut, shot, secs, fps, frames) {
@@ -136,7 +137,7 @@ for (const i of indices) {
     },
     generation: skipped.has(i) ? null : { provider: 'higgsfield', jobId: job, resultUrl: job ? resultOf[job] ?? null : null, unlimited: true, seed: null, submittedVia: 'claude.ai session (Higgsfield connector), one job at a time' },
     outputs: skipped.has(i) ? null : { raw: raw ? { key: raw.key, sha256: raw.sha256, bytes: raw.bytes } : null, playback: f.status === 'winner' || f.status === 'provisional' ? { file: `take-g${i}.mp4`, what: 'muted, re-encoded at 1280 for the film' } : { file: `take-g${i}.mp4`, what: 'muted reference copy at 960, for comparing in the sheet' } },
-    measures: meas ? { ...meas, turn: turnOf(`g${i}`) } : null, speech: f.speech ?? null,
+    measures: meas ? { ...meas, turn: turnOf(`g${i}`), tracks: TRACKS[`g${i}`] ? { ...TRACKS[`g${i}`], file: `devtools/takes/tracks/g${i}.json.gz`, by: 'devtools/takes/tools/track.py, then cast.py' } : null } : null, speech: f.speech ?? null,
     review: { verdict: V[i] ?? null, cutSelection: f.status ?? null, motionReference: f.motion ?? 'unassessed' },
     edit: f.status === 'winner' || f.status === 'provisional' ? editOf(G, shot, meas?.secs ?? settings.duration, meas?.fps ?? 24, meas?.frames ?? Math.round((meas?.secs ?? settings.duration) * 24)) : null,
     options: f.status === 'winner' || f.status === 'provisional' ? optionsOf(shot, meas?.secs ?? settings.duration, meas?.fps ?? 24, meas?.frames ?? 97, f.lead) : [],

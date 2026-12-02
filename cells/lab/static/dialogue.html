@@ -23,6 +23,11 @@ button[hidden]{display:none}
 #ctl{position:fixed;left:0;right:0;bottom:0;padding:22px max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;background:linear-gradient(#0b0b0d00,#0b0b0dd8 45%);z-index:4;transition:opacity .4s}
 #play{min-width:76px;justify-content:center;background:#e9e7e2;color:#0b0b0d;border-color:#e9e7e2;font-weight:700}
 #play[aria-pressed='true']{background:#ffffff10;color:inherit;border-color:#ffffff26;font-weight:500}
+body.marking #bar,body.marking #time{visibility:hidden}
+#markbtn.on{background:#ffd9b8;color:#0b0b0d}
+#marks{position:fixed;left:16px;right:16px;bottom:80px;z-index:30;background:#16181b;border:1px solid #ffffff26;border-radius:6px;padding:12px;color:#e9e7e2;font-size:13px}
+#marks textarea{width:100%;min-height:10em;box-sizing:border-box;background:#0b0b0d;color:#e9e7e2;border:1px solid #ffffff26;font:12px/1.5 ui-monospace,Menlo,monospace;margin:6px 0}
+#marks button{margin-right:6px}
 #bar{position:relative;flex:1;display:flex;gap:1px;height:20px;cursor:pointer;touch-action:none;border-radius:2px;overflow:hidden;min-width:60px}
 #bar i{display:block;opacity:.42;min-width:0}
 #bar i.on{opacity:1}
