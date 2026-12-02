@@ -40,7 +40,7 @@ export interface Clip {
    * line starts (measured from the video's own audio), so the video is offset to put it on that line's cue. Without a
    * line, `offset` (seconds into the video at the clip's start, default 0).
    */
-  video?: { file: string; speech?: number; offset?: number };
+  video?: { file: string; speech?: number | number[]; offset?: number };
   /** actor cards this clip uses in place of the choice by angle, from a point `from` of it (actors.ts, `forced` ones) */
   cards?: { william?: string; stranger?: string; from?: number };
   /** one continuous camera through the clip, in place of the shots' (cut C): keys in source seconds, eased between */
@@ -202,13 +202,16 @@ export function cutC(stay = false): Cut {
  * timed in the prompt. The rest stay the projection until their takes land.
  */
 /** (`until`: the shot ends at this point of its span, where a take must stop short: 26 before William leaves the frame) */
-export const TAKES_G: Record<number, { file: string; speech?: number; offset?: number; until?: number }> = {
+/** (`speech` as a list: the generated onset of each of the clip's lines in turn, for takes that deliver several lines at
+ * their own pace: the video is eased between them so each line's lips start on its cue) */
+export const TAKES_G: Record<number, { file: string; speech?: number | number[]; offset?: number; until?: number }> = {
   1: { file: 'take-g12.mp4' },
   2: { file: 'take-g21.mp4' },
   3: { file: 'take-g32.mp4' },
   4: { file: 'take-g41.mp4' },
   5: { file: 'take-g53.mp4' },
   6: { file: 'take-g63.mp4' },
+  7: { file: 'take-g71.mp4', speech: [0.65, 3.12, 4.14, 7.09] },
   8: { file: 'take-g81.mp4', speech: 1.35 },
   9: { file: 'take-g91.mp4', speech: 2.18 },
   10: { file: 'take-g101.mp4', speech: 0.68 },

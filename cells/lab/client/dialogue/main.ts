@@ -652,15 +652,23 @@ $('frame').append(takeVideo);
 // (paused, a seek asked for before the video had loaded is put right once it has)
 takeVideo.addEventListener('loadedmetadata', () => { if (!playing) draw(); });
 const takeBlobs = new Map<string, string>();
-/** seconds into a clip's video at x seconds into the clip: its speech onset on the clip's first line, or its offset */
-function takeTime(c: Clip, x: number): number {
+/**
+ * seconds into a clip's video at x seconds into the clip, and the rate it runs at there: the video's generated onset of
+ * each line put on that line's cue (one onset: an offset; several: eased between them, piecewise), else its offset
+ */
+function takeTime(c: Clip, x: number): { t: number; rate: number } {
   const v = c.video!;
-  let off = v.offset ?? 0;
-  if (v.speech !== undefined) {
-    const cue = CUES.find((k) => !k.sound && k.text && k.from >= c.src[0] - 1e-3 && k.from < c.src[1]);
-    if (cue) off = v.speech - clipX(c, cue.from);
-  }
-  return Math.max(0, off + x);
+  const on = v.speech === undefined ? [] : Array.isArray(v.speech) ? v.speech : [v.speech];
+  const cues = CUES.filter((k) => !k.sound && k.text && k.from >= c.src[0] - 1e-3 && k.from < c.src[1]);
+  const pts: [number, number][] = [];
+  for (let k = 0; k < Math.min(on.length, cues.length); k++) pts.push([clipX(c, cues[k].from), on[k]]);
+  if (!pts.length) return { t: Math.max(0, (v.offset ?? 0) + x), rate: 1 };
+  if (pts.length === 1 || x <= pts[0][0]) return { t: Math.max(0, pts[0][1] + x - pts[0][0]), rate: 1 };
+  let k = 0; while (k + 2 < pts.length && x > pts[k + 1][0]) k++;
+  const [a, b] = [pts[k], pts[k + 1]];
+  if (x >= b[0] && k + 2 >= pts.length) return { t: b[1] + x - b[0], rate: 1 };
+  const rate = (b[1] - a[1]) / Math.max(1e-3, b[0] - a[0]);
+  return { t: a[1] + (x - a[0]) * rate, rate };
 }
 function showTake(c: Clip | null, x: number) {
   if (!c?.video) { if (!takeVideo.hidden) { takeVideo.pause(); takeVideo.hidden = true; } return false; }
@@ -673,8 +681,10 @@ function showTake(c: Clip | null, x: number) {
     else fetch(f).then((r) => r.blob()).then((b) => { const u = URL.createObjectURL(b); takeBlobs.set(f, u); if (takeVideo.dataset.f === f) takeVideo.src = u; }).catch(() => {});
   }
   takeVideo.hidden = false;
-  const want = Math.min(takeTime(c, x), (takeVideo.duration || 99) - 0.04);
+  const tt = takeTime(c, x), want = Math.min(tt.t, (takeVideo.duration || 99) - 0.04);
   if (playing) {
+    const r = Math.min(2, Math.max(0.5, tt.rate));
+    if (Math.abs(takeVideo.playbackRate - r) > 0.01) takeVideo.playbackRate = r;
     if (takeVideo.paused) takeVideo.play().catch(() => {});
     if (Math.abs(takeVideo.currentTime - want) > 0.15) takeVideo.currentTime = want;
   } else {
