@@ -132,3 +132,11 @@
 {"key":"takes/inputs/frames/r2-263-start.jpg","bytes":79206,"sha256":"a4b1f6505a20a55a9c7ebe814fb9e8f93bfab6fe4e0069cebf0a7b0a3b33ef20"}
 {"key":"takes/inputs/frames/r2-264-end.jpg","bytes":100542,"sha256":"cd1ebf9ff4eb55ce5369fb80fd6cf53ee3d2671544dcd50c7832b8dbf578fb57"}
 {"key":"takes/inputs/frames/r2-264-start.jpg","bytes":61495,"sha256":"682e277134abbefd388b0388c6d72cdfde5bc27926024d5658e9f1acf5d45a8b"}
+{"key":"takes/inputs/frames/r2-64-end.jpg","bytes":247203,"sha256":"303d342ec001fdff843a89a93185355fd4e36a860d2ad63fbaa5e886ac7394d6"}
+{"key":"takes/inputs/frames/r2-64-mid.jpg","bytes":246471,"sha256":"85efb30c87ff0c9b49d2fe59c579b5833ecb8a1e3779159a4e87a553c8aa017b"}
+{"key":"takes/inputs/frames/r2-64-start.jpg","bytes":247425,"sha256":"486442918fa4f80f7b76e9771ccd640f3c089f758a1648e04a819b0403aa51cf"}
+{"key":"takes/inputs/frames/r2-54-end.jpg","bytes":167529,"sha256":"95bb0de1026b15756811129a721f568fea8302515ac4231754d9bcc2e02b00bf"}
+{"key":"takes/inputs/frames/r2-54-start.jpg","bytes":233451,"sha256":"5cbab537d5708970b2ad3b0e480d7cee7f2a4e77f01876a3fac8669abeaabcfb"}
+{"key":"takes/inputs/frames/r2-223-end.jpg","bytes":109318,"sha256":"6167715a76cd6db773f2973c38d5fced0a4b85b4dfe3a181f283ec0ad552b0e3"}
+{"key":"takes/inputs/frames/r2-223-mid.jpg","bytes":178576,"sha256":"fe6e8e75f537f587d3216532327dbe07df17294339053a6eaaa99c6761b270b7"}
+{"key":"takes/inputs/frames/r2-223-start.jpg","bytes":179862,"sha256":"1a135246838b2bfdbb4df25c230906fce5db43db85e6a349a450cbe44ff8b467"}

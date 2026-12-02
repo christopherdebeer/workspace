@@ -341,6 +341,231 @@
     ],
     "prompt": "Static camera aboard a train at a night station platform, looking out through the window from a seat; the camera turns only a little. A man in his late thirties in a navy jacket with a rucksack over one shoulder (the references) walks along the middle of the platform toward the left of frame, at an ordinary pace, never looking at the train. Beat 1 (0-7 s): the train gathers speed; he falls behind, drifting slowly to the right of the frame, an ordinary figure on a platform. Beat 2 (7-11 s): he leaves the window at the right edge; the platform, pillars and lamps slide past faster. Beat 3 (11-15 s): the station ends; the window goes dark and fills with the faint reflection of the lit carriage behind us. The grey box figure in the frames is only a blocking stand-in: replace them with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
    }
+  },
+  {
+   "index": 64,
+   "shot": 6,
+   "order": 101.1,
+   "cuts": [
+    "a",
+    "b",
+    "c",
+    "g",
+    "study"
+   ],
+   "choice": "the sit: intrusive, not physically rude (the intrusion is the choice of seat in an empty carriage; everything his body does is courteous)",
+   "observation": "g63: at the bay he folds double over the table, head almost to it, and appears seated half a second later (the tracks: his head drops 20% of the frame in a third of a second, then a jump); it reads as a lunge into William's space",
+   "reference": "g63's walk up the aisle (frames 0-70, kept); the sheet: \"Keep the brush small and accidental\"; revisions: the lines placed on the blocking",
+   "carry": "g63's walk, pace and coat; the C1 wide; William's book and his look-up-and-back from 62",
+   "change": "the sit: a small courteous nod, a turn, and one easy controlled lowering; no bow, no drop; the brush small; the lines timed to the blocking",
+   "judged": "cut G and B, 5 into 7, against g63",
+   "closes": "The audience feels the intrusion of where he sits, and nothing in how he sits.",
+   "params": {
+    "duration": 8,
+    "generate_audio": false,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "2770953c-666a-40b5-993b-c863aebd33dd"
+     },
+     {
+      "role": "end_image",
+      "value": "c2a2f9d8-9faa-4525-aeca-dce8a6fef176"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     },
+     {
+      "role": "image_references",
+      "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+     },
+     {
+      "role": "image_references",
+      "value": "6f2cebca-7e8c-4107-8513-8c814474d4a4"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     }
+    ],
+    "prompt": "Tripod, locked-off wide shot down the aisle of a near-empty night train carriage, no camera movement at all. Frame left, a few rows ahead, the younger man in a navy jacket sits reading a yellow paperback in a window seat (first references). Every other seat is empty. Beat 1 (0-3 s): the older grey-haired man in a long charcoal overcoat (the last references) walks up the aisle toward camera at an unhurried, ordinary pace, past many empty seats, hands at his sides. Beat 2 (3-4.5 s): at the younger man's bay he slows and stops in the aisle, glances at the empty seat beside him and gives a small polite nod, as if it were the obvious place to sit; he seems to say \"Oh... excuse me\". Beat 3 (4.5-6 s): he turns and lowers himself into the aisle seat beside the younger man in one easy, controlled movement, back straight, hand briefly on the seat back: no bending low over the table, no bow, no dropping heavily. As he settles, his shoulder lightly brushes the younger man's; the younger man glances up (\"Hmm?\"), shifts a few centimetres toward the window (\"It's fine\") and goes back to his book. Beat 4 (6-8 s): both face forward; the older man settles his coat and rests his hands on his knees, at ease, a little too close. Everything he does is courteous, small and unhurried; what is wrong is only that he chose this seat in an empty carriage. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+   },
+   "from": "the editor pass of 2 December (body shots: rise, walk and sit, exit)"
+  },
+  {
+   "index": 65,
+   "shot": 6,
+   "order": 101.2,
+   "cuts": [
+    "a",
+    "b",
+    "c",
+    "g",
+    "study"
+   ],
+   "choice": "the sit, a second reading to compare with 64: matter-of-fact, as if the seat were his",
+   "observation": "as 64",
+   "reference": "as 64",
+   "carry": "as 64",
+   "change": "no acknowledgement before he sits: he takes the seat as a man takes his own reserved seat; the \"excuse me\" only comes after the brush",
+   "judged": "cut G and B, 5 into 7, against 64 and g63",
+   "closes": "Of 64 and 65, the one where his sitting there feels more presumptuous and less physical wins.",
+   "params": {
+    "duration": 8,
+    "generate_audio": false,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "2770953c-666a-40b5-993b-c863aebd33dd"
+     },
+     {
+      "role": "end_image",
+      "value": "c2a2f9d8-9faa-4525-aeca-dce8a6fef176"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     },
+     {
+      "role": "image_references",
+      "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+     },
+     {
+      "role": "image_references",
+      "value": "6f2cebca-7e8c-4107-8513-8c814474d4a4"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     }
+    ],
+    "prompt": "Tripod, locked-off wide shot down the aisle of a near-empty night train carriage, no camera movement at all. Frame left, a few rows ahead, the younger man in a navy jacket sits reading a yellow paperback in a window seat (first references). Every other seat is empty. Beat 1 (0-3 s): the older grey-haired man in a long charcoal overcoat (the last references) walks up the aisle toward camera at an unhurried, ordinary pace, past many empty seats, hands at his sides. Beat 2 (3-4.5 s): at the younger man's bay he does not hesitate or look for permission: he turns into the aisle seat beside him as if it were his own reserved seat, and sits down in one ordinary, controlled movement, back straight: no bending low over the table, no bow, no dropping heavily. Beat 3 (4.5-6 s): as he settles, his shoulder brushes the younger man's; only then, mildly, he says \"Oh... excuse me\" without really looking at him; the younger man glances up (\"Hmm?\"), shifts a few centimetres toward the window (\"It's fine\") and goes back to his book. Beat 4 (6-8 s): both face forward; the older man straightens his coat and rests his hands on his knees, perfectly comfortable, a little too close. Nothing rough or hurried in his body: the presumption is in the choice. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+   },
+   "from": "the editor pass of 2 December (body shots: rise, walk and sit, exit)"
+  },
+  {
+   "index": 54,
+   "shot": 5,
+   "order": 101.3,
+   "cuts": [
+    "a",
+    "b",
+    "g",
+    "study"
+   ],
+   "choice": "the rise: a decision, not a performance; the notebook planted for the ending",
+   "observation": "g53: he smiles throughout, as if to the lens, fumbles the notebook, and rises straight into the camera, his head leaving the top of frame: eager, theatrical",
+   "reference": "g53's blocking (sitting, notebook, rise; kept); g51 for the notebook planted clearly",
+   "carry": "C7 MCU; his seat across the aisle a bay back; the coat, tie and notebook",
+   "change": "no smile; a look across at the younger man first (the decision); the notebook clearly closed and pocketed; an easy, ordinary rise",
+   "judged": "cut G and B, 4 into 6",
+   "closes": "You see him decide to go and sit by William, and nothing tells you how to feel about it yet.",
+   "params": {
+    "duration": 5,
+    "generate_audio": false,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "02e45e38-3086-477b-a69d-6b54b7a3dc64"
+     },
+     {
+      "role": "end_image",
+      "value": "95a67dc7-7ec5-48c6-8d87-205531a703fd"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     },
+     {
+      "role": "image_references",
+      "value": "45acd55e-cff8-4ab7-87cc-84323c12636e"
+     },
+     {
+      "role": "image_references",
+      "value": "6f2cebca-7e8c-4107-8513-8c814474d4a4"
+     }
+    ],
+    "prompt": "Static medium close-up on a train carriage seat at night, camera locked off and never moving. The older grey-haired man in a charcoal overcoat, dark suit and tie (the references) sits facing camera with a small brown leather notebook open on his knee. Beat 1 (0-1.5 s): he looks up past the camera toward the front of the carriage, at someone there, for a moment, without expression: not smiling. Beat 2 (1.5-3 s): he closes the notebook and puts it into the inside pocket of his coat, clearly, unhurried. Beat 3 (3-5 s): he places his hands on his knees and stands up in one easy, ordinary motion, his head and shoulders leaving the top of frame, ending on his coat front. No smile, no glance at the camera, no flourish: an ordinary man deciding to change seats. The grey box figure in the frames is only a blocking stand-in: replace it with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
+   },
+   "from": "the editor pass of 2 December (body shots: rise, walk and sit, exit)"
+  },
+  {
+   "index": 223,
+   "shot": 22,
+   "order": 101.4,
+   "cuts": [
+    "a",
+    "b",
+    "c",
+    "g",
+    "study"
+   ],
+   "choice": "William leaves past the Stranger: plainly, with his line, the knees turned aside just enough",
+   "observation": "g222: he packs and goes briskly and crosses in front of the Stranger at camera side; his line (\"This is where my trip ends. Good evening\") isn't in it, and whether the Stranger makes room is unclear",
+   "reference": "g222's packing and standing (kept); revisions: \"Um...\" seated, \"This is where my trip ends\" as he stands, \"Good evening\" as he edges past the knees",
+   "carry": "the C8 medium; the rucksack and the book going into it; the Stranger facing forward, eyes ahead (into 23, where he watches him go without turning his head)",
+   "change": "the line, timed to the blocking and said plainly; the Stranger turns his knees aside just enough, without looking up; William edges past, not rushing",
+   "judged": "cut G and B, 21 into 23 (and the study: 22 straight to the platform)",
+   "closes": "He leaves like a man getting off a train, and the line lands without leaning on its double meaning.",
+   "params": {
+    "duration": 6,
+    "generate_audio": false,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "0a078fa5-53ec-4481-b567-80d086579496"
+     },
+     {
+      "role": "end_image",
+      "value": "9ee4f74f-7ee4-4d78-8eac-9587a9f6bb17"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     },
+     {
+      "role": "image_references",
+      "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     }
+    ],
+    "prompt": "Tripod, locked-off medium shot across a night train carriage, no camera movement at all. The younger man in a navy jacket (first references) sits in the window seat with a yellow paperback; the older grey-haired man in a charcoal overcoat (the last reference) sits beside him in the aisle seat, facing forward. Beat 1 (0-1.5 s): the younger man closes the book, puts it into the rucksack on his lap and says, plainly, \"Um...\". Beat 2 (1.5-3.5 s): he shoulders the rucksack and stands, saying \"This is where my trip ends\", matter-of-fact, half to himself. Beat 3 (3.5-6 s): the older man turns his knees aside just enough to let him by, eyes still ahead, not looking up; the younger man edges past him into the aisle, not rushing, saying \"Good evening\" in passing without looking back, and walks out of frame. Nothing pointed in the line or the look: ordinary politeness. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+   },
+   "from": "the editor pass of 2 December (body shots: rise, walk and sit, exit)"
+  },
+  {
+   "index": 33,
+   "shot": 3,
+   "order": 109,
+   "cuts": [
+    "a",
+    "b",
+    "g",
+    "study (the thumb exit)"
+   ],
+   "choice": "the thumb on the page: the study's second exit from the window depends on it",
+   "observation": "g32 is provisional because its pages are blank",
+   "reference": "g32 (kept: the hands, the thumb, the framing)",
+   "carry": "g32's request, unchanged but for the page",
+   "change": "the pages printed: two pages of dense text, a paperback novel",
+   "judged": "the passenger study, thumb exit; cut G 2 into 4",
+   "closes": "The page reads as a book being read, at phone size.",
+   "params": {
+    "duration": 4,
+    "generate_audio": false,
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     }
+    ],
+    "prompt": "Cinematic film still look, 35mm, night, cool fluorescent train light. Tripod, locked-off extreme close-up from slightly above of a yellow paperback book held open in a man's two hands in his lap, on a train; navy jacket cuffs and a grey jumper just visible, as in the reference. His thumb rests at the top of the first page. Nothing happens: the thumb does not move and the page does not turn for the whole shot; only the faintest sway of the train. Real skin, real paper, shallow depth of field. The open pages are printed with ordinary dense text, two pages of a paperback novel: not blank."
+   },
+   "from": "the editor pass of 2 December (body shots: rise, walk and sit, exit)"
   }
  ]
 }
