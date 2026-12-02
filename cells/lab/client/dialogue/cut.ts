@@ -209,17 +209,82 @@ export function cutC(stay = false): Cut {
  * shot ends at this point of its span, where a take must stop short (26, before William leaves the frame).
  */
 import TAKES_G_JSON from './takes-g';
-export const TAKES_G: Record<number, { id: string; file: string; speech?: number | number[]; offset?: number; until?: number; provisional?: boolean }> = TAKES_G_JSON as never;
-export function cutG(): Cut {
-  return {
-    id: 'g', title: 'Cut G: the generated takes',
-    clips: SHOTS.filter((s) => s.n <= 26).map((s) => ({ n: s.n, src: S(s.n, 0, TAKES_G[s.n]?.until ?? 1), video: TAKES_G[s.n], note: TAKES_G[s.n] ? 'generated take' : 'projection (no take yet)' })),
-  };
+/**
+ * Each take's frame rate (`fps`; every take so far is 24), and an editorial option to start its shot early (`lead`):
+ * the frame of the take where the shot would begin instead, to let a turn play that cut G's alignment enters after
+ * (shot 9: William looks up and turns between frames 24 and 36; aligned on his line, cut G enters at frame 47).
+ * Measured in the take's own frames (devtools/takes/tools/turns.py), never in the screened cut.
+ */
+export interface TakeG { id: string; file: string; fps?: number; speech?: number | number[]; offset?: number; until?: number; provisional?: boolean; lead?: { frame: number; why: string } }
+export const TAKES_G: Record<number, TakeG> = TAKES_G_JSON as never;
+
+/**
+ * Where a clip's take is at x seconds into the clip: the take's time `t` (and its `frame`, shown from frame/fps to
+ * (frame+1)/fps), and the playback `rate`. Lips anchor the alignment: the take's generated onset of each line is put on
+ * that line's cue in the film; between two anchors the take is eased (rate ≠ 1), outside them it runs at speed.
+ * Without a line, `offset` places it. The player and the takes ledger both use this one function.
+ */
+export function takeFrameAt(c: Clip, x: number): { t: number; frame: number; rate: number } {
+  const v = c.video!, fps = (v as TakeG).fps ?? 24;
+  const out = (t: number, rate = 1) => ({ t: Math.max(0, t), frame: Math.floor(Math.max(0, t) * fps + 1e-6), rate });
+  const on = v.speech === undefined ? [] : Array.isArray(v.speech) ? v.speech : [v.speech];
+  const cues = CUES.filter((k) => !k.sound && k.text && k.from >= c.src[0] - 1e-3 && k.from < c.src[1]);
+  const pts: [number, number][] = [];
+  for (let k = 0; k < Math.min(on.length, cues.length); k++) pts.push([clipX(c, cues[k].from), on[k]]);
+  if (!pts.length) return out((v.offset ?? 0) + x);
+  if (pts.length === 1 || x <= pts[0][0]) return out(pts[0][1] + x - pts[0][0]);
+  let k = 0; while (k + 2 < pts.length && x > pts[k + 1][0]) k++;
+  const [a, b] = [pts[k], pts[k + 1]];
+  if (x >= b[0] && k + 2 >= pts.length) return out(b[1] + x - b[0]);
+  const rate = (b[1] - a[1]) / Math.max(1e-3, b[0] - a[0]);
+  return out(a[1] + (x - a[0]) * rate, rate);
 }
+
+/** a take's frame shown at its centre (a seek to a frame's edge can land on either neighbour) */
+export const frameTime = (frame: number, fps = 24) => (frame + 0.5) / fps;
+
+/**
+ * Cut G. `leads`: shots to start early, seconds taken from the end of the shot before (`?cut=g&lead=9`, the take's
+ * own option; `&lead=9:1.2`, seconds). The sound stays on the event, so the previous shot's line carries on under the
+ * new picture (a J-cut); the previous shot keeps at least half a second.
+ */
+export function cutG(leads: Record<number, number> = {}): Cut {
+  const clips: Clip[] = SHOTS.filter((s) => s.n <= 26).map((s) => ({ n: s.n, src: S(s.n, 0, TAKES_G[s.n]?.until ?? 1), video: TAKES_G[s.n], note: TAKES_G[s.n] ? 'generated take' : 'projection (no take yet)' }));
+  const applied: string[] = [];
+  for (const [n, want] of Object.entries(leads)) {
+    const k = clips.findIndex((c) => c.n === Number(n));
+    if (k < 1 || !(want > 0)) continue;
+    const prev = clips[k - 1], L = Math.min(want, prev.src[1] - prev.src[0] - 0.5);
+    if (L <= 0) continue;
+    clips[k] = { ...clips[k], src: [clips[k].src[0] - L, clips[k].src[1]], note: `${clips[k].note}; starts ${L.toFixed(2)} s early, over the end of shot ${prev.n}` };
+    clips[k - 1] = { ...prev, src: [prev.src[0], prev.src[0] + (prev.src[1] - prev.src[0]) - L] };
+    applied.push(`${n}`);
+  }
+  return applied.length
+    ? { id: 'g-turn', title: `Cut G, shot${applied.length > 1 ? 's' : ''} ${applied.join(', ')} starting early`, clips }
+    : { id: 'g', title: 'Cut G: the generated takes', clips };
+}
+/** the leads a page asks for: `9` (the take's own option, its `lead` frame), `9:1.2` (seconds), comma separated */
+export function leadsFrom(spec: string | null): Record<number, number> {
+  const out: Record<number, number> = {};
+  if (!spec) return out;
+  const base = cutG();
+  for (const part of spec.split(',')) {
+    const [n, secs] = part.split(':').map(Number), tk = TAKES_G[n];
+    if (!tk) continue;
+    if (secs) { out[n] = secs; continue; }
+    const c = base.clips.find((x) => x.n === n);
+    if (!tk.lead || !c?.video) continue;
+    out[n] = takeFrameAt(c, 0).t - tk.lead.frame / (tk.fps ?? 24);
+  }
+  return out;
+}
+/** the takes that have a start-early option: the cut G variant that uses them all */
+export const cutGTurns = () => cutG(leadsFrom(Object.entries(TAKES_G).filter(([, v]) => v.lead).map(([n]) => n).join(',')));
 
 /** the cut a page asks for (`?cut=b&end=platform|stranger|exit`, `?cut=c`, `?cut=g`), or none: the revised film as the sheet has it */
 export function cutFor(q: URLSearchParams): Cut | null {
-  if (q.get('cut') === 'g') return cutG();
+  if (q.get('cut') === 'g') return cutG(leadsFrom(q.get('lead')));
   if (q.get('cut') === 'c') return cutC(q.get('end') === 'stay');
   if (q.get('cut') !== 'b') return null;
   const e = q.get('end');

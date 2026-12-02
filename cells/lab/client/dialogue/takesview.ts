@@ -11,10 +11,11 @@ interface Rec {
   request: { exactness: string; revisions: number; note: string | null; settings: Record<string, unknown>; prompt: string; inputs: Input[] };
   generation: { jobId: string | null; resultUrl: string | null } | null;
   outputs: { raw: { key: string; sha256: string } | null; playback: { file: string; what: string } | null } | null;
-  measures: { secs: number; first: { edgesKept: number }; last: { edgesKept: number }; camera: { driftPx: number }; flicker: { worst: number } } | null;
+  measures: { secs: number; fps: number; frames: number; first: { edgesKept: number }; last: { edgesKept: number }; camera: { driftPx: number }; flicker: { worst: number }; turn: { from: number; to: number; degrees: number; faceFound: string } | null } | null;
   speech: number | number[] | null;
   review: { verdict: string | null; cutSelection: string | null; motionReference: string };
-  edit: { available: number[]; used: number[]; unused: string | null; anchors: { line: string; filmX: number; takeT: number }[] } | null;
+  edit: { fps: number; available: number[]; used: number[]; availableFrames: number[]; usedFrames: number[]; unused: string | null; anchors: { line: string; filmX: number; takeT: number; takeFrame: number }[] } | null;
+  options: { name: string; url: string; entryFrame: number; why: string; cost: string | null; leadSecs: number; takesFrom: { shot: number; secs: number; keeps: number }; underLines: string[]; usedFrames: number[] }[];
 }
 let ledger: Promise<{ records: Rec[] }> | null = null;
 const load = (): Promise<{ records: Rec[] }> => (ledger ??= fetch((document.documentElement.dataset.assets ?? '') + 'takes.json').then((r) => r.json()));
@@ -55,11 +56,14 @@ function card(r: Rec, all: Rec[]): HTMLElement {
     const whole = h('button', '', 'Play the whole take');
     whole.onclick = () => { v.ontimeupdate = null; v.currentTime = 0; v.play().catch(() => {}); };
     bar.append(whole);
-    if (r.edit) {
-      const used = h('button', '', `Play cut G's stretch (${r.edit.used[0]}-${r.edit.used[1]} s)`);
-      used.onclick = () => { const [a, b] = r.edit!.used; v.currentTime = a; v.ontimeupdate = () => { if (v.currentTime >= b) { v.pause(); v.ontimeupdate = null; } }; v.play().catch(() => {}); };
-      bar.append(used);
-    }
+    // (a stretch in the take's own frames: from the centre of its first frame to the end of its last)
+    const stretch = (label: string, [f0, f1]: number[], fps: number) => {
+      const b = h('button', '', label);
+      b.onclick = () => { v.currentTime = (f0 + 0.5) / fps; v.ontimeupdate = () => { if (v.currentTime >= (f1 + 1) / fps) { v.pause(); v.ontimeupdate = null; } }; v.play().catch(() => {}); };
+      bar.append(b);
+    };
+    if (r.edit) stretch(`Play cut G's stretch (frames ${r.edit.usedFrames[0]}-${r.edit.usedFrames[1]})`, r.edit.usedFrames, r.edit.fps);
+    for (const o of r.options ?? []) stretch(`Play the early start (frames ${o.usedFrames[0]}-${o.usedFrames[1]})`, o.usedFrames, r.edit?.fps ?? 24);
     c.append(v, bar);
   }
   const s = r.request.settings;
@@ -67,11 +71,18 @@ function card(r: Rec, all: Rec[]): HTMLElement {
     ['Request', `${r.request.exactness}${r.request.revisions > 1 ? ` (written ${r.request.revisions} times; the last is shown)` : ''}`],
     ['Settings', `${s.model}, ${s.mode ?? ''} ${s.resolution ?? ''}, ${s.duration} s, audio ${s.generate_audio ? 'on' : 'off'}`],
     ['Job', r.generation?.jobId ?? null],
-    ['Measures', r.measures ? `drift ${r.measures.camera.driftPx} px; edges kept ${r.measures.first.edgesKept} at the start, ${r.measures.last.edgesKept} at the end; flicker ${r.measures.flicker.worst}` : undefined],
+    ['Measures', r.measures ? `${r.measures.frames} frames at ${r.measures.fps} fps; drift ${r.measures.camera.driftPx} px; edges kept ${r.measures.first.edgesKept} at the start, ${r.measures.last.edgesKept} at the end; flicker ${r.measures.flicker.worst}` : undefined],
+    ['Biggest head turn', r.measures?.turn ? `frames ${r.measures.turn.from}-${r.measures.turn.to}, ${r.measures.turn.degrees}° (face found in ${r.measures.turn.faceFound})${r.edit && r.measures.turn.to < r.edit.usedFrames[0] ? '; before cut G enters, so not shown' : ''}` : undefined],
     ['Speech', r.speech === null ? undefined : `generated onset${Array.isArray(r.speech) ? 's' : ''} ${Array.isArray(r.speech) ? r.speech.join(', ') : r.speech} s`],
-    ['Edit', r.edit ? `cut G plays ${r.edit.used[0]}-${r.edit.used[1]} s of 0-${r.edit.available[1]} s${r.edit.unused ? `; ${r.edit.unused}` : ''}` : undefined],
+    ['Edit', r.edit ? `cut G plays frames ${r.edit.usedFrames[0]}-${r.edit.usedFrames[1]} of 0-${r.edit.availableFrames[1]} (${r.edit.used[0]}-${r.edit.used[1]} s)${r.edit.anchors.length ? `; lips anchored at frame${r.edit.anchors.length > 1 ? 's' : ''} ${r.edit.anchors.map((a) => a.takeFrame).join(', ')}` : ''}${r.edit.unused ? `; ${r.edit.unused}` : ''}` : undefined],
+    ...(r.options ?? []).map((o) => [`Option: ${o.name}`, `enter at frame ${o.entryFrame}, ${o.leadSecs} s sooner, taken from the end of shot ${o.takesFrom.shot} (which keeps ${o.takesFrom.keeps} s)${o.underLines.length ? `; the picture changes under "${o.underLines.join('", "')}"` : ''}. ${o.why}${o.cost ? ` The cost: ${o.cost}` : ''}`] as [string, string]),
     ['Motion reference', r.review.motionReference],
   ]));
+  for (const o of r.options ?? []) {
+    const a = h('a', 'try', `Watch the film with shot ${r.shot} ${o.name.replace("starts", "starting")}`) as HTMLAnchorElement;
+    a.href = `${location.pathname}${o.url}&sheet=takes`;
+    c.append(a);
+  }
   const det = h('details'); det.append(h('summary', '', 'The prompt and inputs as sent'));
   det.append(h('p', 'script', r.request.prompt));
   if (parent) {

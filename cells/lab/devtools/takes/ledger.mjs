@@ -7,11 +7,11 @@
 // worked out from the shot's span, its first line's cue and the take's speech onsets (as cut G plays it).
 //   node cells/lab/devtools/takes/ledger.mjs
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const here = (f) => new URL(f, import.meta.url);
 const J = (f) => JSON.parse(readFileSync(here(f), 'utf8'));
 const dir = new URL('../../client/dialogue/', import.meta.url).pathname;
-const bundle = await build({ stdin: { contents: `export * from './shots'; export { clipX, cutG } from './cut';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.json': 'json' } });
+const bundle = await build({ stdin: { contents: `export * from './shots'; export { clipX, cutG, leadsFrom, takeFrameAt } from './cut';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.json': 'json' } });
 const M = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 const S = J('./session-extract.json'), C = J('./channel.json').facts, MEAS = J('./measures.json'), FILM = J('./film.json');
@@ -81,27 +81,39 @@ for (const d of C['dialogue/gen/board'].value.done ?? []) V[d.index] ??= d.verdi
 
 // ─── the edit: which stretch of the take the film plays (cut G's alignment), and where ───
 const G = M.cutG();
-function editOf(shot, t, secs) {
-  const c = G.clips.find((x) => x.n === shot); if (!c?.video) return null;
+const TURNS = existsSync(new URL('./turns.json', import.meta.url)) ? JSON.parse(readFileSync(new URL('./turns.json', import.meta.url), 'utf8')) : {};
+/** the stretch of the take a cut plays, in seconds and in the take's own frames (frame f shows from f/fps to (f+1)/fps) */
+function editOf(cut, shot, secs, fps, frames) {
+  const c = cut.clips.find((x) => x.n === shot); if (!c?.video) return null;
   const dur = c.src[1] - c.src[0];
+  const at = (x) => M.takeFrameAt(c, x);
   const on = c.video.speech === undefined ? [] : Array.isArray(c.video.speech) ? c.video.speech : [c.video.speech];
   const cues = M.CUES.filter((k) => !k.sound && k.text && k.from >= c.src[0] - 1e-3 && k.from < c.src[1]);
   const pts = on.slice(0, cues.length).map((o, k) => [M.clipX(c, cues[k].from), o]);
-  const at = (x) => {
-    if (!pts.length) return Math.max(0, (c.video.offset ?? 0) + x);
-    if (pts.length === 1 || x <= pts[0][0]) return Math.max(0, pts[0][1] + x - pts[0][0]);
-    let k = 0; while (k + 2 < pts.length && x > pts[k + 1][0]) k++;
-    const [a, b] = [pts[k], pts[k + 1]]; if (x >= b[0] && k + 2 >= pts.length) return b[1] + x - b[0];
-    return a[1] + ((x - a[0]) * (b[1] - a[1])) / (b[0] - a[0]);
-  };
-  const r = (v) => Math.round(v * 100) / 100;
-  const used = [r(at(0)), r(Math.min(at(dur), secs))];
+  const r = (v) => Math.round(v * 100) / 100, last = frames - 1;
+  const t0 = at(0).t, t1 = Math.min(at(dur).t, secs);
+  const used = [r(t0), r(t1)], usedF = [Math.min(last, at(0).frame), Math.min(last, Math.ceil(t1 * fps - 1e-6) - 1)];
   return {
-    cut: 'g', file: c.video.file, film: { shot, src: c.src.map(r), secs: r(dur) },
-    available: [0, secs], used, heldAtStart: r(Math.max(0, -(pts[0] ? pts[0][1] - pts[0][0] : 0))), heldAtEnd: r(Math.max(0, at(dur) - secs)),
-    anchors: pts.map(([x, o], k) => ({ line: cues[k].text.slice(0, 40), filmX: r(x), takeT: o })),
-    unused: used[0] > 0.05 ? `the first ${used[0]} s of the take (before the film's entry point) are not shown` : null,
+    cut: cut.id, file: c.video.file, film: { shot, src: c.src.map(r), secs: r(dur) },
+    fps, available: [0, secs], availableFrames: [0, last], used, usedFrames: usedF,
+    heldAtStart: r(Math.max(0, -(pts[0] ? pts[0][1] - pts[0][0] : 0))), heldAtEnd: r(Math.max(0, at(dur).t - secs)),
+    anchors: pts.map(([x, o], k) => ({ line: cues[k].text.slice(0, 40), filmX: r(x), takeT: o, takeFrame: Math.floor(o * fps + 1e-6) })),
+    unused: usedF[0] > 0 ? `frames 0-${usedF[0] - 1} (the first ${used[0]} s, before the film's entry point) are not shown` : null,
   };
+}
+/** the editorial options a take carries (film.json `lead`): the same take in the variant cut, and what it costs */
+function optionsOf(shot, secs, fps, frames, lead) {
+  if (!lead) return [];
+  const L = M.leadsFrom(String(shot))[shot]; if (!L) return [];
+  const cut = M.cutG({ [shot]: L }), e = editOf(cut, shot, secs, fps, frames), prev = cut.clips[cut.clips.findIndex((c) => c.n === shot) - 1];
+  const r = (v) => Math.round(v * 100) / 100;
+  const under = M.CUES.filter((k) => !k.sound && k.text && k.to > e.film.src[0] && k.from < G.clips.find((c) => c.n === shot).src[0]).map((k) => k.text.slice(0, 40));
+  return [{ name: 'starts early', cut: 'g-turn', url: `?cut=g&lead=${shot}`, entryFrame: lead.frame, why: lead.why, cost: lead.cost ?? null, leadSecs: r(L), takesFrom: { shot: prev.n, secs: r(L), keeps: r(prev.src[1] - prev.src[0]) }, underLines: under, used: e.used, usedFrames: e.usedFrames }];
+}
+/** a take's biggest head turn (tools/turns.py: the largest face's yaw), in its own frames */
+function turnOf(id) {
+  const t = TURNS[id]; if (!t?.turn || t.found < t.frames / 2 || Math.abs(t.turn.degrees) < 10) return null;
+  return { ...t.turn, fps: t.fps, faceFound: `${t.found}/${t.frames}`, what: 'biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)' };
 }
 
 // ─── the records ───
@@ -124,9 +136,10 @@ for (const i of indices) {
     },
     generation: skipped.has(i) ? null : { provider: 'higgsfield', jobId: job, resultUrl: job ? resultOf[job] ?? null : null, unlimited: true, seed: null, submittedVia: 'claude.ai session (Higgsfield connector), one job at a time' },
     outputs: skipped.has(i) ? null : { raw: raw ? { key: raw.key, sha256: raw.sha256, bytes: raw.bytes } : null, playback: f.status === 'winner' || f.status === 'provisional' ? { file: `take-g${i}.mp4`, what: 'muted, re-encoded at 1280 for the film' } : { file: `take-g${i}.mp4`, what: 'muted reference copy at 960, for comparing in the sheet' } },
-    measures: meas, speech: f.speech ?? null,
+    measures: meas ? { ...meas, turn: turnOf(`g${i}`) } : null, speech: f.speech ?? null,
     review: { verdict: V[i] ?? null, cutSelection: f.status ?? null, motionReference: f.motion ?? 'unassessed' },
-    edit: f.status === 'winner' || f.status === 'provisional' ? editOf(shot, i, meas?.secs ?? settings.duration) : null,
+    edit: f.status === 'winner' || f.status === 'provisional' ? editOf(G, shot, meas?.secs ?? settings.duration, meas?.fps ?? 24, meas?.frames ?? Math.round((meas?.secs ?? settings.duration) * 24)) : null,
+    options: f.status === 'winner' || f.status === 'provisional' ? optionsOf(shot, meas?.secs ?? settings.duration, meas?.fps ?? 24, meas?.frames ?? 97, f.lead) : [],
     performance: [],
     ...(f.until ? { until: f.until } : {}),
   });
@@ -139,7 +152,7 @@ const doc = {
 writeFileSync(new URL('../../static/dialogue/takes.json', import.meta.url), JSON.stringify(doc, null, 1) + '\n');
 // (the player's share: cut G's take per shot, the winners (provisional ones included), derived here, never by hand)
 const g = Object.fromEntries(records.filter((r) => r.status === 'winner' || r.status === 'provisional').sort((a, b) => a.shot - b.shot)
-  .map((r) => [r.shot, { id: r.id, file: `take-${r.id}.mp4`, ...(r.speech !== null ? { speech: r.speech } : {}), ...(r.until ? { until: r.until } : {}), ...(r.status === 'provisional' ? { provisional: true } : {}) }]));
+  .map((r) => [r.shot, { id: r.id, file: `take-${r.id}.mp4`, fps: r.measures?.fps ?? 24, ...(r.speech !== null ? { speech: r.speech } : {}), ...(FILM[r.index].lead ? { lead: FILM[r.index].lead } : {}), ...(r.until ? { until: r.until } : {}), ...(r.status === 'provisional' ? { provisional: true } : {}) }]));
 writeFileSync(new URL('../../client/dialogue/takes-g.ts', import.meta.url), `/** Written by devtools/takes/ledger.mjs from the takes ledger: cut G's take per shot. Don't edit; edit film.json and rerun. */\nexport default ${JSON.stringify(g, null, 1)};\n`);
 const n = (s) => records.filter((r) => r.status === s).length;
 console.log(records.length, 'records:', ['winner', 'provisional', 'superseded', 'rejected', 'skipped', 'test'].map((s) => `${s} ${n(s)}`).join(', '), '| no job id:', records.filter((r) => r.status !== 'skipped' && !r.generation?.jobId).map((r) => r.id).join(' ') || 'none', '| no raw:', records.filter((r) => r.status !== 'skipped' && !r.outputs?.raw).map((r) => r.id).join(' ') || 'none');

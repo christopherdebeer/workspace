@@ -204,7 +204,13 @@ moves into devtools beside dialogue-keys.mjs.
 1. **Done (2026-12-02): the ledger**, backfilled for all 40 requests and 38 jobs (board, queue, messages,
    first-requests.md, the session transcript), exact and reconstructed records marked; `TAKES_G` derived from it
    (`client/dialogue/takes-g.ts`); takes in the screening manifest; the sheet's Takes tab for the shot 9 walkthrough.
-2. Cut G's timing in source frames, and the editorial option to start a shot early so a turn can play (shot 9).
+2. **Done (2026-12-02): cut G's timing in the takes' own frames**, and the option to start a shot early so a turn can
+   play. One alignment function (`takeFrameAt`, cut.ts) for the player and the ledger; the player shows the frame the
+   alignment asks for, seeked at its centre; the ledger records each take's stretch in frames and its biggest head turn
+   (`devtools/takes/tools/turns.py`). Only shot 9 loses a turn to the alignment (take 92 turns over frames 30-36; cut G
+   enters at 47). The option (`?cut=g&lead=9`, "Cut G · Shot 9 starts early" in the Cut menu) enters at frame 18,
+   1.21 s sooner, over the end of the Stranger's line; its cost, the Stranger's smile at the end of take 81 (from
+   frame 84), is recorded with it. Which one the film uses is the director's choice; the default is unchanged.
 3. Can William's persistent head smile? Before any tracking.
 4. The shot 19 pilot (three versions), with shot 9; blind screening at phone size from C3, then C2; the half-second test.
 5. The body: shot 22, then shot 6.

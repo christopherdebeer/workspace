@@ -137,7 +137,8 @@
     "against": {
      "start": "b01-start.jpg",
      "end": "b01-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -146,6 +147,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -230,7 +232,8 @@
     "against": {
      "start": "b01-start.jpg",
      "end": "b01-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -249,19 +252,29 @@
      ],
      "secs": 5
     },
+    "fps": 24,
     "available": [
      0,
      5.04
     ],
+    "availableFrames": [
+     0,
+     120
+    ],
     "used": [
      0,
      5
+    ],
+    "usedFrames": [
+     0,
+     119
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -406,7 +419,8 @@
     "against": {
      "start": "b02-start.jpg",
      "end": "b02-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -425,19 +439,29 @@
      ],
      "secs": 6
     },
+    "fps": 24,
     "available": [
      0,
      6.04
     ],
+    "availableFrames": [
+     0,
+     144
+    ],
     "used": [
      0,
      6
+    ],
+    "usedFrames": [
+     0,
+     143
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -568,7 +592,8 @@
     "against": {
      "start": "b03-start.jpg",
      "end": "b03-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -577,6 +602,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -661,7 +687,8 @@
     "against": {
      "start": "b03-start.jpg",
      "end": "b03-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -680,19 +707,29 @@
      ],
      "secs": 3
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0,
      3
+    ],
+    "usedFrames": [
+     0,
+     71
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -837,7 +874,8 @@
     "against": {
      "start": "b04-start.jpg",
      "end": "b04-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -856,19 +894,29 @@
      ],
      "secs": 3
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0,
      3
+    ],
+    "usedFrames": [
+     0,
+     71
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -985,7 +1033,8 @@
     "against": {
      "start": "k05-start.jpg",
      "end": "k05-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -994,6 +1043,7 @@
     "motionReference": "the notebook plant is good"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -1152,7 +1202,8 @@
     "against": {
      "start": "b05-start.jpg",
      "end": "b05-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -1161,6 +1212,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -1319,7 +1371,8 @@
     "against": {
      "start": "b05-start.jpg",
      "end": "b05-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -1338,19 +1391,29 @@
      ],
      "secs": 4
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0,
      4
+    ],
+    "usedFrames": [
+     0,
+     95
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -1467,7 +1530,8 @@
     "against": {
      "start": "k06-start.jpg",
      "end": "k06-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -1476,6 +1540,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -1634,7 +1699,8 @@
     "against": {
      "start": "b06-start.jpg",
      "end": "b06-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -1643,6 +1709,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -1801,7 +1868,8 @@
     "against": {
      "start": "b06-start.jpg",
      "end": "b06-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -1820,19 +1888,29 @@
      ],
      "secs": 7.5
     },
+    "fps": 24,
     "available": [
      0,
      6.04
     ],
+    "availableFrames": [
+     0,
+     144
+    ],
     "used": [
      0,
      6.04
+    ],
+    "usedFrames": [
+     0,
+     144
     ],
     "heldAtStart": 0,
     "heldAtEnd": 1.46,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -1999,6 +2077,16 @@
     "against": {
      "start": "b07-start.jpg",
      "end": "b07-end.jpg"
+    },
+    "turn": {
+     "from": 32,
+     "to": 35,
+     "degrees": -42.5,
+     "yawBefore": -1.3,
+     "yawAfter": -43.8,
+     "fps": 24,
+     "faceFound": "337/337",
+     "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
     }
    },
    "speech": [
@@ -2023,13 +2111,22 @@
      ],
      "secs": 14
     },
+    "fps": 24,
     "available": [
      0,
      14.04
     ],
+    "availableFrames": [
+     0,
+     336
+    ],
     "used": [
      0.4,
      11.97
+    ],
+    "usedFrames": [
+     9,
+     287
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
@@ -2037,26 +2134,31 @@
      {
       "line": "So what you reading, eh?",
       "filmX": 0.25,
-      "takeT": 0.65
+      "takeT": 0.65,
+      "takeFrame": 15
      },
      {
       "line": "Sorry?",
       "filmX": 3.21,
-      "takeT": 3.12
+      "takeT": 3.12,
+      "takeFrame": 74
      },
      {
       "line": "I said, what are you reading? ... Looks ",
       "filmX": 4.59,
-      "takeT": 4.14
+      "takeT": 4.14,
+      "takeFrame": 99
      },
      {
       "line": "Ah, it's nothing... I've just started.",
       "filmX": 9.12,
-      "takeT": 7.09
+      "takeT": 7.09,
+      "takeFrame": 170
      }
     ],
-    "unused": "the first 0.4 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-8 (the first 0.4 s, before the film's entry point) are not shown"
    },
+   "options": [],
    "performance": []
   },
   {
@@ -2224,7 +2326,8 @@
     "against": {
      "start": "b08-start.jpg",
      "end": "b08-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 1.35,
    "review": {
@@ -2243,13 +2346,22 @@
      ],
      "secs": 3
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      1.1,
      4.04
+    ],
+    "usedFrames": [
+     26,
+     96
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0.06,
@@ -2257,11 +2369,13 @@
      {
       "line": "So... I've been watching you.",
       "filmX": 0.25,
-      "takeT": 1.35
+      "takeT": 1.35,
+      "takeFrame": 32
      }
     ],
-    "unused": "the first 1.1 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-25 (the first 1.1 s, before the film's entry point) are not shown"
    },
+   "options": [],
    "performance": []
   },
   {
@@ -2420,7 +2534,8 @@
     "against": {
      "start": "b08-start.jpg",
      "end": "b08-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 1.25,
    "review": {
@@ -2429,6 +2544,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -2573,7 +2689,8 @@
     "against": {
      "start": "b09-start.jpg",
      "end": "b09-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 2.18,
    "review": {
@@ -2582,6 +2699,7 @@
     "motionReference": "William's turn"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -2740,13 +2858,23 @@
     "against": {
      "start": "b09-start.jpg",
      "end": "b09-end.jpg"
+    },
+    "turn": {
+     "from": 30,
+     "to": 36,
+     "degrees": 39.4,
+     "yawBefore": 14.3,
+     "yawAfter": 53.7,
+     "fps": 24,
+     "faceFound": "97/97",
+     "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
     }
    },
    "speech": 2.21,
    "review": {
     "verdict": "WINNER shot 9: the grey-haired Stranger at the edge; William jerks round on 'Excuse me!?' (speech 2.21 s); 3.2 px.",
     "cutSelection": "winner",
-    "motionReference": "William's turn (shown only from 1.96 s in cut G)"
+    "motionReference": "William's turn (frames 24-36; cut G enters at frame 47, so the turn is shown only with shot 9 starting early)"
    },
    "edit": {
     "cut": "g",
@@ -2759,13 +2887,22 @@
      ],
      "secs": 2
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      1.96,
      3.96
+    ],
+    "usedFrames": [
+     47,
+     95
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
@@ -2773,11 +2910,39 @@
      {
       "line": "Excuse me!?",
       "filmX": 0.25,
-      "takeT": 2.21
+      "takeT": 2.21,
+      "takeFrame": 53
      }
     ],
-    "unused": "the first 1.96 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-46 (the first 1.96 s, before the film's entry point) are not shown"
    },
+   "options": [
+    {
+     "name": "starts early",
+     "cut": "g-turn",
+     "url": "?cut=g&lead=9",
+     "entryFrame": 18,
+     "why": "William reads until frame 21, looks up at 24 and turns 39° over frames 30-36; aligned on his line, cut G enters at frame 47, after all of it. Entering at frame 18 shows the whole reaction, over the end of the Stranger's 'I've been watching you'.",
+     "cost": "Shot 8 ends at about frame 69 of take 81 instead of 96: the Stranger's smile at the end of 'I've been watching you' (rising from frame 84, smile blendshape 0.54-0.58 against 0-0.33 before) is not seen.",
+     "leadSecs": 1.21,
+     "takesFrom": {
+      "shot": 8,
+      "secs": 1.21,
+      "keeps": 1.79
+     },
+     "underLines": [
+      "So... I've been watching you."
+     ],
+     "used": [
+      0.75,
+      3.96
+     ],
+     "usedFrames": [
+      18,
+      95
+     ]
+    }
+   ],
    "performance": []
   },
   {
@@ -2956,6 +3121,16 @@
     "against": {
      "start": "b10-start.jpg",
      "end": "b10-end.jpg"
+    },
+    "turn": {
+     "from": 121,
+     "to": 128,
+     "degrees": -14.3,
+     "yawBefore": -8.4,
+     "yawAfter": -22.8,
+     "fps": 24,
+     "faceFound": "153/217",
+     "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
     }
    },
    "speech": 0.68,
@@ -2975,13 +3150,22 @@
      ],
      "secs": 11
     },
+    "fps": 24,
     "available": [
      0,
      9.04
     ],
+    "availableFrames": [
+     0,
+     216
+    ],
     "used": [
      0.43,
      9.04
+    ],
+    "usedFrames": [
+     10,
+     216
     ],
     "heldAtStart": 0,
     "heldAtEnd": 2.39,
@@ -2989,11 +3173,13 @@
      {
       "line": "Oh, well, I've been sitting across from ",
       "filmX": 0.25,
-      "takeT": 0.68
+      "takeT": 0.68,
+      "takeFrame": 16
      }
     ],
-    "unused": "the first 0.43 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-9 (the first 0.43 s, before the film's entry point) are not shown"
    },
+   "options": [],
    "performance": []
   },
   {
@@ -3158,7 +3344,8 @@
     "against": {
      "start": "b11-start.jpg",
      "end": "b11-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 0.75,
    "review": {
@@ -3167,6 +3354,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -3345,6 +3533,16 @@
     "against": {
      "start": "b11-start.jpg",
      "end": "b11-end.jpg"
+    },
+    "turn": {
+     "from": 21,
+     "to": 31,
+     "degrees": 20.9,
+     "yawBefore": 10.8,
+     "yawAfter": 31.7,
+     "fps": 24,
+     "faceFound": "97/97",
+     "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
     }
    },
    "speech": 1,
@@ -3364,13 +3562,22 @@
      ],
      "secs": 4
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0.75,
      4.04
+    ],
+    "usedFrames": [
+     18,
+     96
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0.71,
@@ -3378,11 +3585,13 @@
      {
       "line": "Um, well, I've been a bit distracted.",
       "filmX": 0.25,
-      "takeT": 1
+      "takeT": 1,
+      "takeFrame": 24
      }
     ],
-    "unused": "the first 0.75 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-17 (the first 0.75 s, before the film's entry point) are not shown"
    },
+   "options": [],
    "performance": []
   },
   {
@@ -3547,7 +3756,8 @@
     "against": {
      "start": "b12-start.jpg",
      "end": "b12-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 1.13,
    "review": {
@@ -3556,6 +3766,7 @@
     "motionReference": "the Stranger's delivery is good"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -3734,6 +3945,16 @@
     "against": {
      "start": "b12-start.jpg",
      "end": "b12-end.jpg"
+    },
+    "turn": {
+     "from": 29,
+     "to": 40,
+     "degrees": -26.2,
+     "yawBefore": -8.7,
+     "yawAfter": -34.9,
+     "fps": 24,
+     "faceFound": "97/97",
+     "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
     }
    },
    "speech": 1.36,
@@ -3753,13 +3974,22 @@
      ],
      "secs": 2
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      1.11,
      3.11
+    ],
+    "usedFrames": [
+     26,
+     74
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
@@ -3767,11 +3997,13 @@
      {
       "line": "I can imagine.",
       "filmX": 0.25,
-      "takeT": 1.36
+      "takeT": 1.36,
+      "takeFrame": 32
      }
     ],
-    "unused": "the first 1.11 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-25 (the first 1.11 s, before the film's entry point) are not shown"
    },
+   "options": [],
    "performance": []
   },
   {
@@ -3916,7 +4148,8 @@
     "against": {
      "start": "b13-start.jpg",
      "end": "b13-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -3935,19 +4168,29 @@
      ],
      "secs": 7
     },
+    "fps": 24,
     "available": [
      0,
      5.04
     ],
+    "availableFrames": [
+     0,
+     120
+    ],
     "used": [
      0,
      5.04
+    ],
+    "usedFrames": [
+     0,
+     120
     ],
     "heldAtStart": 0,
     "heldAtEnd": 1.96,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -4013,6 +4256,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -4143,7 +4387,8 @@
     "against": {
      "start": "b14-start.jpg",
      "end": "b14-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -4162,19 +4407,29 @@
      ],
      "secs": 3
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0,
      3
+    ],
+    "usedFrames": [
+     0,
+     71
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -4226,6 +4481,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -4393,6 +4649,16 @@
     "against": {
      "start": "b15-start.jpg",
      "end": "b15-end.jpg"
+    },
+    "turn": {
+     "from": 107,
+     "to": 117,
+     "degrees": -10.1,
+     "yawBefore": 2.1,
+     "yawAfter": -8,
+     "fps": 24,
+     "faceFound": "361/361",
+     "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
     }
    },
    "speech": [
@@ -4418,13 +4684,22 @@
      ],
      "secs": 14.5
     },
+    "fps": 24,
     "available": [
      0,
      15.04
     ],
+    "availableFrames": [
+     0,
+     360
+    ],
     "used": [
      0.4,
      15.04
+    ],
+    "usedFrames": [
+     9,
+     360
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0.79,
@@ -4432,31 +4707,37 @@
      {
       "line": "So... what's on your mind, eh?",
       "filmX": 0.25,
-      "takeT": 0.65
+      "takeT": 0.65,
+      "takeFrame": 15
      },
      {
       "line": "... Sorry!?",
       "filmX": 3.36,
-      "takeT": 3
+      "takeT": 3,
+      "takeFrame": 72
      },
      {
       "line": "I said, what's got you so distracted?",
       "filmX": 5.01,
-      "takeT": 4.56
+      "takeT": 4.56,
+      "takeFrame": 109
      },
      {
       "line": "Urgh... Work, I guess. Everything really",
       "filmX": 8.49,
-      "takeT": 9.13
+      "takeT": 9.13,
+      "takeFrame": 219
      },
      {
       "line": "But that's life, I suppose.",
       "filmX": 11.6,
-      "takeT": 12.93
+      "takeT": 12.93,
+      "takeFrame": 310
      }
     ],
-    "unused": "the first 0.4 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-8 (the first 0.4 s, before the film's entry point) are not shown"
    },
+   "options": [],
    "performance": []
   },
   {
@@ -4635,7 +4916,8 @@
     "against": {
      "start": "b16-start.jpg",
      "end": "b16-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 0.04,
    "review": {
@@ -4654,13 +4936,22 @@
      ],
      "secs": 7
     },
+    "fps": 24,
     "available": [
      0,
      7.04
     ],
+    "availableFrames": [
+     0,
+     168
+    ],
     "used": [
      0,
      6.79
+    ],
+    "usedFrames": [
+     0,
+     162
     ],
     "heldAtStart": 0.21,
     "heldAtEnd": 0,
@@ -4668,11 +4959,13 @@
      {
       "line": "Haha, yeah... Life, it'll kill ya.",
       "filmX": 0.25,
-      "takeT": 0.04
+      "takeT": 0.04,
+      "takeFrame": 0
      }
     ],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -4837,7 +5130,8 @@
     "against": {
      "start": "b17-start.jpg",
      "end": "b17-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 0.33,
    "review": {
@@ -4856,13 +5150,22 @@
      ],
      "secs": 2
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0.08,
      2.08
+    ],
+    "usedFrames": [
+     1,
+     49
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
@@ -4870,11 +5173,13 @@
      {
       "line": "I doubt it.",
       "filmX": 0.25,
-      "takeT": 0.33
+      "takeT": 0.33,
+      "takeFrame": 7
      }
     ],
-    "unused": "the first 0.08 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-0 (the first 0.08 s, before the film's entry point) are not shown"
    },
+   "options": [],
    "performance": []
   },
   {
@@ -5053,6 +5358,16 @@
     "against": {
      "start": "b18-start.jpg",
      "end": "b18-end.jpg"
+    },
+    "turn": {
+     "from": 121,
+     "to": 128,
+     "degrees": 10.3,
+     "yawBefore": -7.8,
+     "yawAfter": 2.6,
+     "fps": 24,
+     "faceFound": "240/241",
+     "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
     }
    },
    "speech": 0.15,
@@ -5072,13 +5387,22 @@
      ],
      "secs": 12
     },
+    "fps": 24,
     "available": [
      0,
      10.04
     ],
+    "availableFrames": [
+     0,
+     240
+    ],
     "used": [
      0,
      10.04
+    ],
+    "usedFrames": [
+     0,
+     240
     ],
     "heldAtStart": 0.1,
     "heldAtEnd": 1.86,
@@ -5086,11 +5410,13 @@
      {
       "line": "Sure it is... Nothing to worry about...",
       "filmX": 0.25,
-      "takeT": 0.15
+      "takeT": 0.15,
+      "takeFrame": 3
      }
     ],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -5269,7 +5595,8 @@
     "against": {
      "start": "b19-start.jpg",
      "end": "b19-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 0.64,
    "review": {
@@ -5288,13 +5615,22 @@
      ],
      "secs": 3.5
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0.39,
      3.89
+    ],
+    "usedFrames": [
+     9,
+     93
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
@@ -5302,11 +5638,13 @@
      {
       "line": "I suppose. You some kind of philosopher?",
       "filmX": 0.25,
-      "takeT": 0.64
+      "takeT": 0.64,
+      "takeFrame": 15
      }
     ],
-    "unused": "the first 0.39 s of the take (before the film's entry point) are not shown"
+    "unused": "frames 0-8 (the first 0.39 s, before the film's entry point) are not shown"
    },
+   "options": [],
    "performance": []
   },
   {
@@ -5485,7 +5823,8 @@
     "against": {
      "start": "b20-start.jpg",
      "end": "b20-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": 0.02,
    "review": {
@@ -5504,13 +5843,22 @@
      ],
      "secs": 5
     },
+    "fps": 24,
     "available": [
      0,
      5.04
     ],
+    "availableFrames": [
+     0,
+     120
+    ],
     "used": [
      0,
      4.77
+    ],
+    "usedFrames": [
+     0,
+     114
     ],
     "heldAtStart": 0.23,
     "heldAtEnd": 0,
@@ -5518,11 +5866,13 @@
      {
       "line": "Haha, no... More like an accountant.",
       "filmX": 0.25,
-      "takeT": 0.02
+      "takeT": 0.02,
+      "takeFrame": 0
      }
     ],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -5667,7 +6017,8 @@
     "against": {
      "start": "b21-start.jpg",
      "end": "b21-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -5686,19 +6037,29 @@
      ],
      "secs": 5
     },
+    "fps": 24,
     "available": [
      0,
      5.04
     ],
+    "availableFrames": [
+     0,
+     120
+    ],
     "used": [
      0,
      5
+    ],
+    "usedFrames": [
+     0,
+     119
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -5824,7 +6185,8 @@
     "against": {
      "start": "b22-start.jpg",
      "end": "b22-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -5833,6 +6195,7 @@
     "motionReference": "every beat of the exit lands; only the face is wrong"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -5958,7 +6321,8 @@
     "against": {
      "start": "b22-start.jpg",
      "end": "b22-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -5977,19 +6341,29 @@
      ],
      "secs": 6
     },
+    "fps": 24,
     "available": [
      0,
      6.04
     ],
+    "availableFrames": [
+     0,
+     144
+    ],
     "used": [
      0,
      6
+    ],
+    "usedFrames": [
+     0,
+     143
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -6134,7 +6508,8 @@
     "against": {
      "start": "b23-start.jpg",
      "end": "b23-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -6153,19 +6528,29 @@
      ],
      "secs": 3
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0,
      3
+    ],
+    "usedFrames": [
+     0,
+     71
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -6296,7 +6681,8 @@
     "against": {
      "start": "b24-start.jpg",
      "end": "b24-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -6315,19 +6701,29 @@
      ],
      "secs": 4
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0,
      4
+    ],
+    "usedFrames": [
+     0,
+     95
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -6472,6 +6868,16 @@
     "against": {
      "start": "b25-start.jpg",
      "end": "b25-end.jpg"
+    },
+    "turn": {
+     "from": 64,
+     "to": 80,
+     "degrees": 15.2,
+     "yawBefore": -6.8,
+     "yawAfter": 8.3,
+     "fps": 24,
+     "faceFound": "97/97",
+     "what": "biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)"
     }
    },
    "speech": null,
@@ -6491,19 +6897,29 @@
      ],
      "secs": 3
     },
+    "fps": 24,
     "available": [
      0,
      4.04
     ],
+    "availableFrames": [
+     0,
+     96
+    ],
     "used": [
      0,
      3
+    ],
+    "usedFrames": [
+     0,
+     71
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": []
   },
   {
@@ -6634,7 +7050,8 @@
     "against": {
      "start": "b26-start.jpg",
      "end": "b26-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -6643,6 +7060,7 @@
     "motionReference": "unassessed"
    },
    "edit": null,
+   "options": [],
    "performance": []
   },
   {
@@ -6773,7 +7191,8 @@
     "against": {
      "start": "b26-start.jpg",
      "end": "b26-end.jpg"
-    }
+    },
+    "turn": null
    },
    "speech": null,
    "review": {
@@ -6792,19 +7211,29 @@
      ],
      "secs": 4.5
     },
+    "fps": 24,
     "available": [
      0,
      6.04
     ],
+    "availableFrames": [
+     0,
+     144
+    ],
     "used": [
      0,
      4.5
+    ],
+    "usedFrames": [
+     0,
+     107
     ],
     "heldAtStart": 0,
     "heldAtEnd": 0,
     "anchors": [],
     "unused": null
    },
+   "options": [],
    "performance": [],
    "until": 0.75
   }

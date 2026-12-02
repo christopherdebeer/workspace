@@ -20,7 +20,7 @@ import { TAKES, takeAt, trackAt, attentionAt, headAt, type AttentionKey, type Ta
 import { faceAt, setHasTake } from './face';
 import { loadActor, headModel, type ActorMesh } from './actor';
 import { applyScreening, SCREENING_KEYS } from './screening';
-import { cutFor, cutB, cutC, cutG, pathAt, clipTime, clipX, layout as cutLayout, type Cut, type Clip } from './cut';
+import { cutFor, cutB, cutC, cutG, cutGTurns, takeFrameAt, frameTime, type TakeG, pathAt, clipTime, clipX, layout as cutLayout, type Cut, type Clip } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
 import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD, platformAt } from './world';
@@ -189,8 +189,8 @@ const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
 /** play another cut (from its start) */
 function setCut(c: Cut | null) { CUT = c; CL = c ? cutLayout(c) : null; buildBar(); VO.stop(); AMB.stop(); t = 0; sync(); }
 /** the Cut button: the revised film, cut B ending on the Stranger, cut B ending on the platform, round again */
-const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true), () => cutG()];
-const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay', 'g'];
+const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true), () => cutG(), () => cutGTurns()];
+const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay', 'g', 'g-turn'];
 function nextCut() { setCut(CUTS[(CUT_IDS.indexOf(CUT?.id ?? null) + 1) % CUTS.length]()); }
 /** the cuts as a viewer chooses them: a name and what it does */
 const CUT_NAMES: Record<string, [string, string]> = {
@@ -201,6 +201,7 @@ const CUT_NAMES: Record<string, [string, string]> = {
   c: ['Cut C · Continuous take', 'One camera from the empty seat opposite, the whole scene unbroken; it follows William off the train and rests on him on the platform.'],
   'c-stay': ['Cut C · The camera stays', 'The same unbroken take, but when William gets up the camera keeps its seat: he leaves, and we stay with the Stranger beside the empty place.'],
   g: ['Cut G · Generated takes', 'The sheet’s shots in order with the generated video takes where they’ve landed (the Stranger rising, the brush, the lines), the projection elsewhere.'],
+  'g-turn': ['Cut G · Shot 9 starts early', 'Cut G, but shot 9 starts 1.2 s sooner, over the end of the Stranger’s line: William looks up from his book and turns before “Excuse me!?”; the Stranger’s close-up loses its last 1.2 s, and the smile at the end of his line.'],
 };
 const cutKey = () => CUT?.id ?? 'a';
 function buildCutMenu() {
@@ -656,20 +657,6 @@ const takeBlobs = new Map<string, string>();
  * seconds into a clip's video at x seconds into the clip, and the rate it runs at there: the video's generated onset of
  * each line put on that line's cue (one onset: an offset; several: eased between them, piecewise), else its offset
  */
-function takeTime(c: Clip, x: number): { t: number; rate: number } {
-  const v = c.video!;
-  const on = v.speech === undefined ? [] : Array.isArray(v.speech) ? v.speech : [v.speech];
-  const cues = CUES.filter((k) => !k.sound && k.text && k.from >= c.src[0] - 1e-3 && k.from < c.src[1]);
-  const pts: [number, number][] = [];
-  for (let k = 0; k < Math.min(on.length, cues.length); k++) pts.push([clipX(c, cues[k].from), on[k]]);
-  if (!pts.length) return { t: Math.max(0, (v.offset ?? 0) + x), rate: 1 };
-  if (pts.length === 1 || x <= pts[0][0]) return { t: Math.max(0, pts[0][1] + x - pts[0][0]), rate: 1 };
-  let k = 0; while (k + 2 < pts.length && x > pts[k + 1][0]) k++;
-  const [a, b] = [pts[k], pts[k + 1]];
-  if (x >= b[0] && k + 2 >= pts.length) return { t: b[1] + x - b[0], rate: 1 };
-  const rate = (b[1] - a[1]) / Math.max(1e-3, b[0] - a[0]);
-  return { t: a[1] + (x - a[0]) * rate, rate };
-}
 function showTake(c: Clip | null, x: number) {
   if (!c?.video) { if (!takeVideo.hidden) { takeVideo.pause(); takeVideo.hidden = true; } return false; }
   const f = (document.documentElement.dataset.assets ?? '') + c.video.file;
@@ -681,16 +668,20 @@ function showTake(c: Clip | null, x: number) {
     else fetch(f).then((r) => r.blob()).then((b) => { const u = URL.createObjectURL(b); takeBlobs.set(f, u); if (takeVideo.dataset.f === f) takeVideo.src = u; }).catch(() => {});
   }
   takeVideo.hidden = false;
-  const tt = takeTime(c, x), want = Math.min(tt.t, (takeVideo.duration || 99) - 0.04);
+  // (in the take's own frames: paused, the frame the alignment asks for, seeked at its centre; playing, re-seeked only
+  // if it drifts more than three frames)
+  const fps = (c.video as TakeG).fps ?? 24, tt = takeFrameAt(c, x), last = Math.max(0, Math.floor((takeVideo.duration || 99) * fps) - 1);
+  const frame = Math.min(tt.frame, last), want = frameTime(frame, fps);
   if (playing) {
     const r = Math.min(2, Math.max(0.5, tt.rate));
     if (Math.abs(takeVideo.playbackRate - r) > 0.01) takeVideo.playbackRate = r;
     if (takeVideo.paused) takeVideo.play().catch(() => {});
-    if (Math.abs(takeVideo.currentTime - want) > 0.15) takeVideo.currentTime = want;
+    if (Math.abs(takeVideo.currentTime - Math.min(tt.t, want)) > 3 / fps) takeVideo.currentTime = Math.min(tt.t, want);
   } else {
     if (!takeVideo.paused) takeVideo.pause();
-    if (Math.abs(takeVideo.currentTime - want) > 0.02) takeVideo.currentTime = want;
+    if (Math.floor(takeVideo.currentTime * fps + 1e-6) !== frame) takeVideo.currentTime = want;
   }
+  takeVideo.dataset.frame = String(frame);
   return true;
 }
 const smoothstep = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -1358,9 +1349,11 @@ function draw() {
   const revised = shot.mm !== shot.bibleMm || shot.camera !== shot.row.camera || shot.secs !== shot.row.secs || shot.see !== shot.row.see;
   const stale = q.get('assets') && manifestDigest && q.get('assets') !== manifestDigest;
   const heldNote = at.held ? ' · held (the event paused, life going on)' : at.ts !== at.es ? ` · cutaway (the picture ${(at.ts - at.es).toFixed(1)} s off the sound)` : '';
-  $('shotline').textContent = (SCREENING ? `Screening: ${SCREENING.title}${stale ? ' (the assets have changed since)' : ''} · ` : stale ? 'The assets have changed since this link was made · ' : '') + (CUT && clip ? `${CUT.title} · ${at.k + 1} / ${CUT.clips.length} · shot ${shot.n} · ${clip.note}`
+  $('shotline').textContent = (SCREENING ? `Screening: ${SCREENING.title}${stale ? ' (the assets have changed since)' : ''} · ` : stale ? 'The assets have changed since this link was made · ' : '') + (CUT && clip ? `${CUT.title} · ${at.k + 1} / ${CUT.clips.length} · shot ${clip.n} · ${clip.note}`
     : `${shot.n} / ${SHOTS.length} · ${shot.setup}${shot.camera ? ' · ' + shot.camera : ''}${shot.cam === 'BLACK' ? '' : ' · ' + shot.mm + 'mm'}${revised ? ' · revised' : ''}`) + heldNote;
-  panel.update(i);
+  // (the sheet follows the event's shot; on a generated take, the take's shot, even where an early start reaches
+  // into the shot before)
+  panel.update(clip?.video ? Math.max(0, SHOTS.findIndex((x) => x.n === clip.n)) : i);
   // on a phone the sheet fills the space between the picture and the timeline
   const sh = $('sheet');
   if (panel.open && narrow()) {

@@ -89,7 +89,12 @@
   "parent": 91,
   "speech": 2.21,
   "change": "the Stranger's reference added (the edge figure was invented)",
-  "motion": "William's turn (shown only from 1.96 s in cut G)"
+  "motion": "William's turn (frames 24-36; cut G enters at frame 47, so the turn is shown only with shot 9 starting early)",
+  "lead": {
+   "frame": 18,
+   "why": "William reads until frame 21, looks up at 24 and turns 39° over frames 30-36; aligned on his line, cut G enters at frame 47, after all of it. Entering at frame 18 shows the whole reaction, over the end of the Stranger's 'I've been watching you'.",
+   "cost": "Shot 8 ends at about frame 69 of take 81 instead of 96: the Stranger's smile at the end of 'I've been watching you' (rising from frame 84, smile blendshape 0.54-0.58 against 0-0.33 before) is not seen."
+  }
  },
  "171": {
   "shot": 17,
