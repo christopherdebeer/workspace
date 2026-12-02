@@ -1,6 +1,7 @@
 # A Dialogue: plan for the generated takes (2026-12-02)
 
-Two lines of work, researched but not started. Probes and evidence are noted; nothing below is built yet.
+Two lines of work, researched but not started. Probes and evidence are noted; nothing below is built yet except step 0
+(the run's records saved, below). Revised the same day with Astra's critique: the parts taken from it are marked.
 
 1. **Performance from takes.** The 26 generated takes become performance references: their motion is measured,
    lifted onto the rig and the heads, and the film's own renderer then plays it from any camera.
@@ -74,11 +75,46 @@ cards. Revisit for cloth (the coat's folds as he sits) where identity doesn't ap
   tracks are opt-in per shot.
 - The trackers are 2D. Depth comes from the priors; anything they can't settle stays hand-keyed.
 
-### Pilot and success criteria
+### Pilot and success criteria (revised with Astra)
 
-- Body: shot 6 (take 63) and shot 22 (take 222). Head and attention: shots 8, 11 and 19.
-- Success: rig reprojection within 10 px at 1280 wide on frames where the tracker is confident; no frame-to-frame
-  snap beyond the continuity test's bound; the walk-and-sit plays in cut C and reads as natural in review.
+**The first test is artistic, not technical: William's smile in shot 19.** Can we recover what makes it work, play it on
+our William, and hold on him through "More like an accountant"? Cut B already holds on his close-up there with Astra's
+round-3 cards, so the pilot has a ready comparison: does a performance fitted from the footage beat the card frames?
+
+Three versions of the same seconds (Astra's comparison):
+
+| Version | What | What it tells us |
+|---|---|---|
+| Directed by hand | A few keys marked by eye: when he attends to the Stranger, when the smile becomes readable, its peak, what he holds. | How much a director recovers with a few keys: the baseline a fit must beat. |
+| Fitted from the footage | Track the visible face and shoulder landmarks; fit head, eyes and expression over time through the shot camera, his anatomy fixed. | Whether the footage adds what the hand pass misses (the chin before the smile, one corner of the mouth first). |
+| Fitted plus projected detail | A small masked patch around the mouth corner and cheek, fading as the angle leaves the source's. | Whether what's missing is in the movement or in the skin. Last, and only if the fit leaves a gap: the generated face isn't our William, and the persistent head's skin is photographic, so a patch risks reading as another man. |
+
+**A prerequisite found in the critique: William's persistent head can't smile yet.** It turns its eyes, closes its lids
+and blinks; his expressions (heard, sorry, ex) exist only on his photo cards, and none is a smile (only the Stranger's
+C4 card has one). Before any dense tracking, test whether the head can play a smile at all: expression as deformation
+of the mesh, or as an observation blended on it.
+
+**Measure in the original take's frames; apply the edit afterwards** (Astra). Cut G enters take 92 at 1.96 s, when
+William has already turned, so tracking the screened version would throw away the turn. The same cut loses about
+1.1 s before the line in shots 8 and 12. Whether the film shows those turns is an editorial choice (start the shot
+earlier, taking time from the shot before; or let the turn play under the line, lips early); the measurements must
+not depend on it.
+
+**Solve the carriage before the actor**, and give each observation only the authority it earns (Astra): the order of a
+glance, a turn and a smile is reliable; a hidden elbow's depth isn't. Two takes of the same moment are two
+performances, not two views of one.
+
+**Whether the tracker resolves subtleties is untested.** The probe read the smile clearly (0.1 to 0.57 on take 81) but
+not jaw opening; whether "one corner of the mouth first" stands above the tracker's noise at 1280 wide is the first
+thing to check.
+
+**Success** (Astra's test): screen the directed and fitted versions without labels at phone size, from C3 and then from
+the C2 two-shot. Can we see when William starts to like him? Can the director delay that moment by half a second and
+still believe it? C2 tests whether the performance travels; it can't establish true 3D motion from one view.
+
+**Then** shot 9 (the larger turn, source-to-film timing, continuity into 10, with the directed shot 8 take as the
+comparison for his attention), then the body on shot 22 (the order of bag, rise, shoulder turn, knees giving way and
+clearance, judged for contact and weight at screening size), then shot 6's brush.
 
 ## 2. A takes ledger: inputs, outputs, verdicts
 
@@ -96,12 +132,17 @@ cards. Revisit for cloth (the coat's folds as he sits) where identity doesn't ap
 | Verdicts and learnings | parc.land facts, research.md section 8 | Yes |
 | Winners | repo (`take-g*.mp4`, `TAKES_G` in cut.ts: file and speech onsets) | Yes |
 
-The scratch space is reclaimed with the session. The mapping, frames, audio guides, raw clips and tools should be
-saved before then (step 0 below).
+The scratch space is reclaimed with the session. **Since saved (step 0):** the mapping, the first requests, the
+channel snapshot and the tools are in `devtools/takes/`; the raw clips, frames, references and audio guides are in the
+lab cell's data store under `takes/`, listed with their sha256 in `devtools/takes/stored.jsonl`.
 
 ### The ledger
 
-`static/dialogue/takes.json`, one entry per take, committed:
+`static/dialogue/takes.json`, one entry per take, committed. Astra's refinements, adopted: a written request and an
+executed generation are separate records (a draft retake isn't a take until someone generates it); a historical
+record says whether it is the exact payload sent or reconstructed from notes, and missing fields stay visible; being
+chosen for a cut is separate from being useful as a motion reference (a rejected take can hold the best hand
+movement); and, after OpenTimelineIO, the media available is kept apart from the range an edit uses.
 
 - **id and lineage:** index, shot, recipe version, `retakeOf` and what changed ("added the Stranger's reference").
 - **request:** model, mode, resolution, duration, aspect, generate_audio, prompt (as sent).
@@ -111,7 +152,16 @@ saved before then (step 0 below).
 - **job:** job ID, submitted and finished times, unlimited or credits, result URL.
 - **outputs:** raw clip (stored, with its sha256), muted take file in the film.
 - **measures:** start and end match, drift, flicker, speech onsets per line.
-- **verdict:** winner, provisional, superseded, rejected; notes; superseded by.
+- **verdict:** winner, provisional, superseded, rejected; notes; superseded by; separately, its use as a motion reference.
+- **edit and performance:** which source frames each cut uses and their mapping to film time and the recorded lines,
+  any hold or trim; and the versions of any tracking, corrections or rig animation derived from it, so an approved
+  performance leads back through every manual edit to the observed frames.
+- **acceptance test** (Astra): open shot 9; see why 91 was superseded; compare the prompts and ordered inputs; play the
+  original turn, then the two seconds cut G uses; fork 92, change one direction, and see exactly what the request would
+  send.
+
+The screening manifest (`manifest.json`) must list the take files too: today its digest doesn't cover them, so it
+can't say which takes a screening used.
 
 `TAKES_G` in cut.ts is then derived from the ledger's winners instead of being written by hand.
 
@@ -146,13 +196,16 @@ moves into devtools beside dialogue-keys.mjs.
 - The parc.land channel stays the live queue between sessions; a sync script folds its queue and verdict facts into
   the ledger.
 
-## Order of work
+## Order of work (merged)
 
-0. **Save what's only in scratch:** the media mapping, audio guides, raw clips (with their audio) and the tools, into
-   the repo or the cell's data store. Urgent; small.
-1. The ledger, backfilled for all 41 jobs from the parc.land facts and the scratch files; `TAKES_G` derived from it.
-2. Requests as code; the blocked-out frame renderer in devtools.
-3. Stabilisation (per-frame camera solve) for cut G. It's also step 1 of the capture pipeline.
-4. The capture pilot: faces on shots 8, 11 and 19 (attention and face tracks), then bodies on shots 6 and 22.
-5. Retarget the pilot's motion into cut C; review.
-6. Then the rest of the shots, and the Production panel's takes view.
+0. **Done (2026-12-02): the run's records saved out of the session.** `devtools/takes/`: the channel snapshot
+   (76 facts), the first four requests, the media-ID map, the tools, and a manifest of 118 files put in the cell's data
+   store (all 38 raw clips with their audio, every frame and reference sent, the audio guides), with sha256.
+1. The ledger, backfilled for all 41 jobs (board, queue, messages, first-requests.md), exact and reconstructed records
+   marked; `TAKES_G` derived from it; takes in the screening manifest. Acceptance: the shot 9 walkthrough.
+2. Cut G's timing in source frames, and the editorial option to start a shot early so a turn can play (shot 9).
+3. Can William's persistent head smile? Before any tracking.
+4. The shot 19 pilot (three versions), with shot 9; blind screening at phone size from C3, then C2; the half-second test.
+5. The body: shot 22, then shot 6.
+6. Close the loop: an approved performance drives revised blocking, another camera, or conditioning frames for a
+   future generation, each traceable to the observed frames.
