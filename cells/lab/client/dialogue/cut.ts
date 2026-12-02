@@ -204,6 +204,7 @@ export function cutC(stay = false): Cut {
 /** (`until`: the shot ends at this point of its span, where a take must stop short: 26 before William leaves the frame) */
 export const TAKES_G: Record<number, { file: string; speech?: number; offset?: number; until?: number }> = {
   2: { file: 'take-g21.mp4' },
+  3: { file: 'take-g32.mp4' },
   5: { file: 'take-g53.mp4' },
   6: { file: 'take-g63.mp4' },
   8: { file: 'take-g81.mp4', speech: 1.35 },

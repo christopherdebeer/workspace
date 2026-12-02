@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:1c898bff92e5073a21fbc3efb94168c4f4201874c99d9336be7bb79db8a65158",
-  "syncedAt": "2026-12-02T02:40:04.780Z",
+  "treeVersion": "tree:e3a5c98b98d849a6dd33b984e920900d1f10b06508035d53d1e9e69c617077a4",
+  "syncedAt": "2026-12-02T02:50:34.341Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -152,7 +152,7 @@
     "client/crystals/shaders.ts": "sha256:2ef9d1dcfd8116597f10833cbad855c25b77c536ea213deef95286a7d46a3407",
     "client/dialogue/actor.ts": "sha256:4121fc3f1dfdf6229d3512fc7ecaac8796092e448dad4611cf8dd4493ded6b03",
     "client/dialogue/actors.ts": "sha256:7980af501c038f2769d59b911122951b5105a6b159b9d757abd8ea8a6288d21d",
-    "client/dialogue/cut.ts": "sha256:4b9abfcba31d042fe74360647f46ed7a83692cee3919d27758e623c647d152fe",
+    "client/dialogue/cut.ts": "sha256:1689d52492548f27733e279aa4979b51a610184ce62f14c414a730cf4a4e7f11",
     "client/dialogue/face.ts": "sha256:0a00c4ed3a1d2fd8374ff093633b4ac044370fc0b33769e5fa4f522d21e51ff7",
     "client/dialogue/gl.ts": "sha256:8b735d2239f4215d790eccea78060bf1472ef7deed22d4585091cf3565fff138",
     "client/dialogue/m.ts": "sha256:821b551a4ed6a3e3343c0097245c11661bb5f3cd2a3875475d2d8ff6899862ba",
@@ -2249,6 +2249,7 @@
     "static/dialogue/take-g241.mp4": "sha256:0df2cebc37183fc225d240e5100770075750f2a478dea9cb25f42ede69bb2d1a",
     "static/dialogue/take-g251.mp4": "sha256:57f919176482a01dc3732902cc727119f1c95f017c44458e9f687fb03b2900b3",
     "static/dialogue/take-g262.mp4": "sha256:90ed9bd78f75f978d723af7c34276e3bc6c6f2ae75d389448faa8f70329e8227",
+    "static/dialogue/take-g32.mp4": "sha256:4c5e1f40365166b48445dbd51095ed1aa59a8695dc66b3dcf56e586951bb9c8c",
     "static/dialogue/take-g53.mp4": "sha256:2fd4e8bf84f4db4c689d621460e96cdb568b1e01c3fbdd9e978cad609878626d",
     "static/dialogue/take-g63.mp4": "sha256:e01f2990cdad95dcd51a1f4365a2c847750cd0dd10c84e142bccc70864a7e790",
     "static/dialogue/take-g81.mp4": "sha256:82e564e3a26f413d0217ee76fb63ce32c7b44ab8d3930ade2d173a0b64fc3fc6",
