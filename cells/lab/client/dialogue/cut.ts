@@ -333,6 +333,11 @@ export function cutFor(q: URLSearchParams): Cut | null {
   // performance travels; Sol's frames are for C3, so they're left out there)
   const pc = q.get('pilotcam');
   if (pc) b.clips = b.clips.map((c) => (c.n === 19 || c.n === 20 ? { ...c, cam: pc, mm: SHOTS.find((x) => x.cam === pc)?.mm ?? 50, frames: undefined, note: `${c.note} (through ${pc})` } : c));
+  // (`&camfor=14:C2,18:C2`: any of its shots through another camera, for a request's frames or a comparison)
+  for (const part of (q.get('camfor') ?? '').split(',').filter(Boolean)) {
+    const [n, cam] = part.split(':');
+    b.clips = b.clips.map((c) => (c.n === Number(n) ? { ...c, cam, mm: SHOTS.find((x) => x.cam === cam)?.mm ?? 50, frames: undefined, note: `${c.note} (through ${cam})` } : c));
+  }
   return b;
 }
 
