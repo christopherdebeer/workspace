@@ -216,7 +216,7 @@ export const TAKES_G: Record<number, { file: string; speech?: number | number[];
   9: { file: 'take-g91.mp4', speech: 2.18 },
   10: { file: 'take-g101.mp4', speech: 0.68 },
   22: { file: 'take-g222.mp4' },
-  11: { file: 'take-g111.mp4', speech: 0.75 },
+  11: { file: 'take-g112.mp4', speech: 1.0 },
   13: { file: 'take-g131.mp4' },
   14: { file: 'take-g141.mp4' },
   15: { file: 'take-g151.mp4', speech: [0.65, 3.0, 4.56, 9.13, 12.93] },
