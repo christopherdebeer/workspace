@@ -305,7 +305,13 @@ export function cutStudy(exit: 'wide' | 'thumb'): Cut {
   const winEye = v3('ste', [X - 0.1, 1.25, 1.12]), winAim = v3('stt', [X - 0.95, 1.27, 3.4]), winMm = Number(qp.get('stm') ?? 28);
   const pe = v3('spe', [X, 1.24, 1.24]), pt = v3('spt', [X + 0.6, 1.2, 3.4]);
   for (const c of g) {
-    if (c.n === 1) clips.push({ n: 1, src: S(1), path: [{ t: S(1)[0], eye: winEye, target: winAim, mm: winMm }], note: 'the window, held: something outside to follow, then the carriage in the glass (engine)' });
+    // (\`&open=pan\`: the gaze starts forward and out, on the scenery and the train's movement alone, holds 3 s, then
+    // turns slowly back over 12 s until the glass holds the carriage behind: the reflections come into view by the turn,
+    // not from the first frame. It arrives at the window's framing by 15 s, where the second half of the window begins)
+    if (c.n === 1) clips.push(qp.get('open') === 'pan'
+      ? { n: 1, src: S(1), path: [{ t: S(1)[0], eye: winEye, target: v3('sto', [X + 0.85, 1.36, 3.4]), mm: winMm }, { t: S(1)[0] + 3, eye: winEye, target: v3('sto', [X + 0.85, 1.36, 3.4]), mm: winMm }, { t: S(1)[0] + 15, eye: winEye, target: winAim, mm: winMm }],
+          note: 'the window: the scenery first, then the gaze turns back to the carriage in the glass (engine)' }
+      : { n: 1, src: S(1), path: [{ t: S(1)[0], eye: winEye, target: winAim, mm: winMm }], note: 'the window, held: something outside to follow, then the carriage in the glass (engine)' });
     else if (c.n === 2 && exit === 'thumb') continue;
     else if (c.n >= 23 && c.n <= 25) continue;
     else if (c.n === 26) clips.push({
@@ -315,7 +321,7 @@ export function cutStudy(exit: 'wide' | 'thumb'): Cut {
     else clips.push(c);
   }
   clips.push({ n: 27, src: S(27), note: 'black, the train going on under it, before the first credit' });
-  return { id: exit === 'thumb' ? 'p-thumb' : 'p-wide', title: `The passenger study, out of the window to ${exit === 'thumb' ? 'the thumb' : 'the wide'}`, clips };
+  return { id: exit === 'thumb' ? 'p-thumb' : 'p-wide', title: `The passenger study${qp.get('open') === 'pan' ? ' (the window turning to the glass)' : ''}, out of the window to ${exit === 'thumb' ? 'the thumb' : 'the wide'}`, clips };
 }
 /** (William's seat along the train: where our window is in the study's ending; world.ts SEAT_W) */
 /** (the middle of William's bay window along the train, where our window is in the study's ending: world.ts STUDY_WINDOW_X) */

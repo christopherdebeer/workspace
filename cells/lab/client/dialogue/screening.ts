@@ -32,6 +32,11 @@ export const SCREENINGS: Screening[] = [
     id: `passenger-${exit}`, title: `The passenger study, out of the window to ${exit === 'wide' ? 'the wide' : 'the thumb'}`,
     params: { study: 'passenger', cut: 'p', exit, marks: '1', william: 'bob', stranger: 'brooks', heads: '1', cc: '0' }, assets: STUDY_ASSETS,
   })),
+  // (the variant: the window starts on the scenery and the train's movement, and turns slowly back to the glass)
+  ...(['wide', 'thumb'] as const).map((exit) => ({
+    id: `passenger-pan-${exit}`, title: `The passenger study, the window turning to the glass, out to ${exit === 'wide' ? 'the wide' : 'the thumb'}`,
+    params: { study: 'passenger', cut: 'p', open: 'pan', exit, marks: '1', william: 'bob', stranger: 'brooks', heads: '1', cc: '0' }, assets: STUDY_ASSETS,
+  })),
   // (the shot 19 pilot, blind (plan-takes.md part 1): three versions of William through "You some kind of
   // philosopher?" and "More like an accountant", lettered at random; which is which is in devtools/takes/pilot-key.md,
   // to be opened after the screening. From C3 (his close-up, as cut B holds it), then the C2 two-shot, then each from
@@ -57,4 +62,4 @@ export function applyScreening(q: URLSearchParams) {
 }
 
 /** the keys a screening link carries */
-export const SCREENING_KEYS = ['cut', 'end', 'william', 'stranger', 'voice', 'take', 'heads', 'ride', 'relief', 'rev', 'cc', 'stills', 'blind', 'pilotcam', 'delay', 'study', 'exit', 'marks', 'assets'];
+export const SCREENING_KEYS = ['cut', 'end', 'william', 'stranger', 'voice', 'take', 'heads', 'ride', 'relief', 'rev', 'cc', 'stills', 'blind', 'pilotcam', 'delay', 'study', 'exit', 'open', 'marks', 'assets'];

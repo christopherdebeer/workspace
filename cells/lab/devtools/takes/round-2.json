@@ -807,6 +807,48 @@
     ],
     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands; at the right edge of the frame, partly visible, the older grey-haired man in a dark charcoal overcoat (the last reference), who has just spoken to him. Beat 1 (0-1.5 s): the younger man is reading. Beat 2 (1.5-2.3 s): his eyes leave the page first and go to the older man; then his head follows, turning only partway toward him, slowly and contained. Beat 3 (2.3-3.5 s): eyebrows raised, a puzzled look, he says quietly: \"Excuse me!?\" Beat 4 (3.5-5 s): he holds the look, incredulous, waiting for an explanation. No jerk, no flinch, no big movement: a restrained, believable reaction. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
    }
+  },
+  {
+   "index": 15,
+   "shot": 1,
+   "order": 101.8,
+   "cuts": [
+    "study (open=pan)",
+    "a",
+    "b",
+    "g"
+   ],
+   "choice": "C-01, a variant: the scenery and the train's movement first, the reflections arriving by a slow turn of the gaze",
+   "observation": "the director: could the window open on the scenery and train movement, the reflections panned into view, not present from the start? (13 has them from the first frame, as the brief asked)",
+   "reference": "the passenger study, ?screening=passenger-pan-wide (engine rehearsal: hold 3 s, pan back over 12 s)",
+   "carry": "13's window, scenery and reflections; its end frame exactly (so 14 follows either)",
+   "change": "a slow pan from forward-and-out to the window's framing; the men enter the glass by the turn",
+   "judged": "the passenger study with marks: passenger-pan vs passenger (13), same exits",
+   "closes": "The opening is about being on a train, and the men are found in the glass, not shown.",
+   "from": "the director's variant of the window (2 December)",
+   "params": {
+    "duration": 15,
+    "generate_audio": false,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "8e3bd88e-eb92-4f03-9d0b-56de02f8f701"
+     },
+     {
+      "role": "end_image",
+      "value": "c979794e-7ce1-4b7b-88e4-4babf2b78589"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     }
+    ],
+    "prompt": "Looking out of a night train window from a window seat, toward the front of the train. Outside, dark countryside slides past: rows of distant lit house windows across the fields drift slowly and stay in view for many seconds, dark masts close to the line flick past every few seconds, and the glass faintly mirrors the empty lit carriage. Beat 1 (0-3 s): the camera holds on the window: only the scenery and the train's movement. Beat 2 (3-15 s): the camera pans very slowly to the right, turning back along the carriage, as a passenger's gaze drifts; as it turns, the glass begins to show faint reflections of the lit carriage behind: first the younger man in a navy jacket reading a yellow paperback, at the right of the frame (first reference), and then, further back across the aisle, the older grey-haired man in a charcoal overcoat, sitting still and watching him (second reference). The pan ends on the framing of the end frame and is still for the last moment. The reflections are faint; no light sweeps across their faces and nothing else picks them out: they arrive only because the gaze turns. Neither man moves much. The grey box figures in the end frame are only blocking stand-ins for the two men's reflections: replace them with the men from the reference images, as faint reflections in the glass, and keep the window, carriage and framing as in the frames."
+   }
   }
  ],
  "editorial": [
