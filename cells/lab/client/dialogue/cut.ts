@@ -34,6 +34,13 @@ export interface Clip {
    * stolen from elsewhere) while the sound stays on the event: what's heard never jumps.
    */
   n: number; src: [number, number]; cam?: string; mm?: number; secs?: number; frames?: Frame[]; hold?: number; stretch?: boolean; picture?: number;
+  /**
+   * a generated take in place of the projection (cut G): the video file, muted (the film speaks its own recorded
+   * lines), and where its lips are: `speech`, the second in the video where the generated delivery of the clip's first
+   * line starts (measured from the video's own audio), so the video is offset to put it on that line's cue. Without a
+   * line, `offset` (seconds into the video at the clip's start, default 0).
+   */
+  video?: { file: string; speech?: number; offset?: number };
   /** actor cards this clip uses in place of the choice by angle, from a point `from` of it (actors.ts, `forced` ones) */
   cards?: { william?: string; stranger?: string; from?: number };
   /** one continuous camera through the clip, in place of the shots' (cut C): keys in source seconds, eased between */
@@ -189,8 +196,29 @@ export function cutC(stay = false): Cut {
   };
 }
 
-/** the cut a page asks for (`?cut=b&end=platform|stranger|exit`, `?cut=c`), or none: the revised film as the sheet has it */
+/**
+ * cut G: the sheet's shots in order, each on its own camera, with the generated takes where there are winners (the
+ * generation channel's verdicts, research.md 7o): blocked-out start and end frames plus identity references, the beats
+ * timed in the prompt. The rest stay the projection until their takes land.
+ */
+export const TAKES_G: Record<number, { file: string; speech?: number; offset?: number }> = {
+  5: { file: 'take-g53.mp4' },
+  6: { file: 'take-g63.mp4' },
+  8: { file: 'take-g81.mp4', speech: 1.35 },
+  10: { file: 'take-g101.mp4', speech: 0.68 },
+  22: { file: 'take-g222.mp4' },
+  23: { file: 'take-g231.mp4' },
+};
+export function cutG(): Cut {
+  return {
+    id: 'g', title: 'Cut G: the generated takes',
+    clips: SHOTS.filter((s) => s.n <= 26).map((s) => ({ n: s.n, src: S(s.n), video: TAKES_G[s.n], note: TAKES_G[s.n] ? 'generated take' : 'projection (no take yet)' })),
+  };
+}
+
+/** the cut a page asks for (`?cut=b&end=platform|stranger|exit`, `?cut=c`, `?cut=g`), or none: the revised film as the sheet has it */
 export function cutFor(q: URLSearchParams): Cut | null {
+  if (q.get('cut') === 'g') return cutG();
   if (q.get('cut') === 'c') return cutC(q.get('end') === 'stay');
   if (q.get('cut') !== 'b') return null;
   const e = q.get('end');

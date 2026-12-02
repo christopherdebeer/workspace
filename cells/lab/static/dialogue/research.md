@@ -1711,3 +1711,30 @@ looking.
 
 The throat's mark and the hair are left alone for this pass, as Astra advised: a small blemish is tolerable while
 watching someone think; a one-frame reversal isn't.
+
+## 8. Generated takes on the Higgsfield trial (2026-12-02)
+
+Two sessions shared the work through a channel of facts in the parc.land workspace (`dialogue/gen/*`): this one
+rendered frames, wrote requests and judged every take; a claude.ai session submitted them, because Higgsfield refuses
+the trial's unlimited generations from Claude Code (its server's own message names Claude chat, Cowork and ChatGPT as
+the surfaces it allows). One job at a time, about five minutes each, Seedance 2.5 at 720p.
+
+**The recipe, from four pairs.** Start and end frames rendered with the actor cards make the model morph between two
+different photographs: William's book vanished (shot 6, take 61), the Stranger's coat changed colour as he stood
+(shot 5, take 51). Blocked-out frames instead (the projected carriage with the grey stand-ins, no cards) plus identity
+references (the cards as `image_references`) keep each man and what he holds (62, 52), and with every beat written
+with a rough time ("Beat 1 (0-1.5 s): …") the model plays them in order (53: the notebook closed, pocketed, patted,
+the rise; 63: the walk, the sit, a real bump that jostles William). It warms the Stranger unless told what his face
+must not do (221 smiled at William; 222, "never turns his head, never looks at him, never smiles", didn't).
+
+**Dialogue.** Given the recorded line as `audio_references` with its own audio on, Seedance doesn't use it as the
+soundtrack: it says the line again in its own voice and time (81: speech 1.35-3.26 s; ours 0.6-2.6 s in the
+reference). But its delivery runs nearly the length of ours (1.9 s against 2.0; 101: 8.3 s against 8.28), so an
+offset is all the lips need. A silent take (82) moves its lips at the same time (1.25-3.0 s, measured from the motion
+around the mouth), and both ignored the prompt's timing; the audio version wins because its speech marks the onset
+exactly.
+
+**In the film.** Cut G (`?cut=g`): the sheet's shots in order, each winner as a muted video over the projection,
+kept on the film's clock; a dialogue take is offset so its measured speech onset falls on the line's cue, and the film
+speaks its own recordings. Takes so far: 5 (53), 6 (63), 8 (81), 10 (101), 22 (222), 23 (231). Every take crept
+1-17 px though asked to be locked off (the dialogue singles least, the squeeze past most); not yet stabilised.

@@ -20,7 +20,7 @@ import { TAKES, takeAt, trackAt, attentionAt, headAt, type AttentionKey, type Ta
 import { faceAt, setHasTake } from './face';
 import { loadActor, headModel, type ActorMesh } from './actor';
 import { applyScreening, SCREENING_KEYS } from './screening';
-import { cutFor, cutB, cutC, pathAt, clipTime, clipX, layout as cutLayout, type Cut } from './cut';
+import { cutFor, cutB, cutC, cutG, pathAt, clipTime, clipX, layout as cutLayout, type Cut, type Clip } from './cut';
 import { Ambience } from './sound';
 import { TABS, mountPanel, type Tab } from './panel';
 import { BEATS, CAMS, CLASSES, GEO, LANDMARKS, WALL, carriage, classOf, shotCam, speedAt, state, WORLD, platformAt } from './world';
@@ -189,8 +189,8 @@ const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
 /** play another cut (from its start) */
 function setCut(c: Cut | null) { CUT = c; CL = c ? cutLayout(c) : null; buildBar(); VO.stop(); AMB.stop(); t = 0; sync(); }
 /** the Cut button: the revised film, cut B ending on the Stranger, cut B ending on the platform, round again */
-const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true)];
-const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay'];
+const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true), () => cutG()];
+const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay', 'g'];
 function nextCut() { setCut(CUTS[(CUT_IDS.indexOf(CUT?.id ?? null) + 1) % CUTS.length]()); }
 /** the cuts as a viewer chooses them: a name and what it does */
 const CUT_NAMES: Record<string, [string, string]> = {
@@ -200,6 +200,7 @@ const CUT_NAMES: Record<string, [string, string]> = {
   'b-exit': ['Cut B · Direct to platform', 'Cut B through “Good evening”, then straight to William on the platform: no notebook, no last look at the Stranger.'],
   c: ['Cut C · Continuous take', 'One camera from the empty seat opposite, the whole scene unbroken; it follows William off the train and rests on him on the platform.'],
   'c-stay': ['Cut C · The camera stays', 'The same unbroken take, but when William gets up the camera keeps its seat: he leaves, and we stay with the Stranger beside the empty place.'],
+  g: ['Cut G · Generated takes', 'The sheet’s shots in order with the generated video takes where they’ve landed (the Stranger rising, the brush, the lines), the projection elsewhere.'],
 };
 const cutKey = () => CUT?.id ?? 'a';
 function buildCutMenu() {
@@ -643,6 +644,45 @@ $('frame').prepend(poseCanvas);
 /** the made stills, over the frame (open gate, cropped to the film's 2.39:1 by covering it, centred as the extraction is) */
 const stillImgs = [0, 1].map(() => { const im = document.createElement('img'); im.className = 'still'; im.alt = ''; im.hidden = true; return im; });
 $('frame').prepend(...stillImgs); // (in order: the second, the end of 26, over the first)
+/** a clip's generated take (cut G), muted, over the projection: kept on the film's clock, its lips on the line's cue */
+const takeVideo = document.createElement('video');
+Object.assign(takeVideo, { muted: true, playsInline: true, preload: 'auto', className: 'still', hidden: true });
+takeVideo.setAttribute('muted', ''); takeVideo.setAttribute('playsinline', '');
+$('frame').append(takeVideo);
+// (paused, a seek asked for before the video had loaded is put right once it has)
+takeVideo.addEventListener('loadedmetadata', () => { if (!playing) draw(); });
+const takeBlobs = new Map<string, string>();
+/** seconds into a clip's video at x seconds into the clip: its speech onset on the clip's first line, or its offset */
+function takeTime(c: Clip, x: number): number {
+  const v = c.video!;
+  let off = v.offset ?? 0;
+  if (v.speech !== undefined) {
+    const cue = CUES.find((k) => !k.sound && k.text && k.from >= c.src[0] - 1e-3 && k.from < c.src[1]);
+    if (cue) off = v.speech - clipX(c, cue.from);
+  }
+  return Math.max(0, off + x);
+}
+function showTake(c: Clip | null, x: number) {
+  if (!c?.video) { if (!takeVideo.hidden) { takeVideo.pause(); takeVideo.hidden = true; } return false; }
+  const f = (document.documentElement.dataset.assets ?? '') + c.video.file;
+  // (each take fetched whole and played from memory: seekable whatever the server does with ranges)
+  if (takeVideo.dataset.f !== f) {
+    takeVideo.dataset.f = f;
+    const have = takeBlobs.get(f);
+    if (have) takeVideo.src = have;
+    else fetch(f).then((r) => r.blob()).then((b) => { const u = URL.createObjectURL(b); takeBlobs.set(f, u); if (takeVideo.dataset.f === f) takeVideo.src = u; }).catch(() => {});
+  }
+  takeVideo.hidden = false;
+  const want = Math.min(takeTime(c, x), (takeVideo.duration || 99) - 0.04);
+  if (playing) {
+    if (takeVideo.paused) takeVideo.play().catch(() => {});
+    if (Math.abs(takeVideo.currentTime - want) > 0.15) takeVideo.currentTime = want;
+  } else {
+    if (!takeVideo.paused) takeVideo.pause();
+    if (Math.abs(takeVideo.currentTime - want) > 0.02) takeVideo.currentTime = want;
+  }
+  return true;
+}
 const smoothstep = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
 /** a figure's joints in the picture, in its pixels from the top left (null: behind the camera) */
@@ -1253,7 +1293,10 @@ function draw() {
     // (in a cut, a clip's performance frames in sequence: the one before held under the next as it fades in)
     const showing = proj && !plate && pass === 'projected' && q.get('stills') !== '0' && !clip?.path;
     let pair: [string | undefined, string | undefined, number] = [undefined, undefined, 0];
-    if (showing && clip?.frames?.length) {
+    const dur0 = clip ? clip.secs ?? clip.src[1] - clip.src[0] : 0;
+    if (showTake(showing ? clip : null, at.u * dur0)) {
+      // (the generated take covers the frame: no stills under it)
+    } else if (showing && clip?.frames?.length) {
       const fr = clip.frames, dur = clip.secs ?? clip.src[1] - clip.src[0];
       let j = 0; while (j + 1 < fr.length && fr[j + 1].at <= at.u) j++;
       const fade = (from: number) => clamp((at.u - from) * dur / 0.25, 0, 1);
@@ -1352,7 +1395,7 @@ function tick(now: number) {
   get t() { return t; }, get shot() { return SHOTS[shotAt(src(t).ts)].n; }, get playing() { return playing; },
   /** the cut playing (`null`: the revised film), and choosing one: `setCut('b', 'stranger' | 'platform')` or `setCut(null)` */
   get cut() { return CUT ? { id: CUT.id, title: CUT.title, total: total(), clip: src(t).k, clips: CUT.clips.map((c, k) => ({ n: c.n, start: CL!.starts[k], note: c.note })) } : null; },
-  setCut: (id: string | null, end?: 'stranger' | 'platform' | 'exit' | 'stay') => setCut(id === 'c' ? cutC(end === 'stay') : id ? cutB((end ?? 'stranger') as 'stranger') : null),
+  setCut: (id: string | null, end?: 'stranger' | 'platform' | 'exit' | 'stay') => setCut(id === 'g' ? cutG() : id === 'c' ? cutC(end === 'stay') : id ? cutB((end ?? 'stranger') as 'stranger') : null),
   seek: (x: number) => seek(x), play: () => { playing = true; sync(); }, pause: () => { playing = false; sync(); },
   /** the voices: who is cast (`cast('william', 'desmond')`), and how many lines that cast has recorded */
   get voices() { return { on: voiceOn, cast: { ...VO.cast }, recorded: VO.coverage, armed: VO.armed, sounding: VO.sounding }; },
