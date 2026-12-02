@@ -212,6 +212,7 @@ export const TAKES_G: Record<number, { file: string; speech?: number; offset?: n
   21: { file: 'take-g211.mp4' },
   23: { file: 'take-g231.mp4' },
   24: { file: 'take-g241.mp4' },
+  25: { file: 'take-g251.mp4' },
   26: { file: 'take-g262.mp4', until: 0.75 },
 };
 export function cutG(): Cut {
