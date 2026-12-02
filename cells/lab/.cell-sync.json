@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:deb6c157697a7ecde4faf7f8c106aad7ed6e3b56369477bc777e71499b061766",
-  "syncedAt": "2026-12-02T17:33:55.767Z",
+  "treeVersion": "tree:1d245482d3ca8c0476bc5b8b54d777a8411b20a42744e44378012cb00b49d60c",
+  "syncedAt": "2026-12-02T17:37:24.674Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1128,7 +1128,7 @@
     "devtools/takes/patch-atlas-g191.json": "sha256:1e44ad7b1f92243a82d287ea6ac59bb190927581903592eade8a40415bb742a9",
     "devtools/takes/pilot-key.md": "sha256:a735b06eb2d0da5cfadc82aca11aa56075a5bb1940bd822a57c39f2afd9cde8a",
     "devtools/takes/queue.mjs": "sha256:1b513a33ac245b1486f8eebc50d17791a75f6db58e72d850fbe9441e9545cad3",
-    "devtools/takes/round-2.json": "sha256:4f72802d6e5b1db6d2c0b2d6c2786bc2d4e836b1ab36f0be436115ed27277a72",
+    "devtools/takes/round-2.json": "sha256:a8119522a7951c4e535e4c84dc0f2eb0394930c1a1b5d887c60bdf9fe559f3bf",
     "devtools/takes/session-extract.json": "sha256:96aa7674e37251172d512103feeb35664ce8dcf3cbd7f099fad8f9aaef984c2a",
     "devtools/takes/store.mjs": "sha256:e93c42937391e24fd3605e3c70f5cd521fbd9575c475271e58f0376173706da3",
     "devtools/takes/stored.jsonl": "sha256:e3bb30a9416cb8136ff6b5fec77faa46561012401f74f835ecb5bb717491d13c",

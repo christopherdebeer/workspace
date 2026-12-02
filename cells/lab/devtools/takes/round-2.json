@@ -566,6 +566,102 @@
     "prompt": "Cinematic film still look, 35mm, night, cool fluorescent train light. Tripod, locked-off extreme close-up from slightly above of a yellow paperback book held open in a man's two hands in his lap, on a train; navy jacket cuffs and a grey jumper just visible, as in the reference. His thumb rests at the top of the first page. Nothing happens: the thumb does not move and the page does not turn for the whole shot; only the faintest sway of the train. Real skin, real paper, shallow depth of field. The open pages are printed with ordinary dense text, two pages of a paperback novel: not blank."
    },
    "from": "the editor pass of 2 December (body shots: rise, walk and sit, exit)"
+  },
+  {
+   "shot": 9,
+   "cuts": [
+    "g",
+    "g-turn",
+    "a",
+    "b",
+    "study"
+   ],
+   "choice": "\"Excuse me!?\": incredulous, not dramatic",
+   "observation": "g92 (with shot 9 starting early, frames 18-95): he whips his head round 39 degrees in about a quarter of a second (turns.json: frames 30-36), as the prompt asked (\"sharply, startled and affronted\"); in context it is overboard",
+   "reference": "g92 (kept: frames, framing, references, native voice); turns.json for the size of its turn",
+   "carry": "g92's request: the same frames, references and settings; the C3 close-up; the Stranger at the right edge",
+   "change": "a restrained reaction: the incredulity in the eyes, brows and voice, the head turn small or almost none",
+   "judged": "cut G with shot 9 starting early (g-turn), 8 into 10, against g92 and each other",
+   "closes": "He is plainly incredulous, and nothing in the movement draws attention to itself.",
+   "index": 93,
+   "order": 101.05,
+   "reading": "eyes first, then a small contained turn",
+   "from": "the director's note on shot 9 (2 December): too dramatic; less motion but still incredulous",
+   "params": {
+    "duration": 5,
+    "generate_audio": true,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "6a82215a-5a49-4c8c-9aa7-5c590657bcce"
+     },
+     {
+      "role": "end_image",
+      "value": "29184aa6-0e43-46c9-af89-4a60d44677e9"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     },
+     {
+      "role": "image_references",
+      "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     }
+    ],
+    "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands; at the right edge of the frame, partly visible, the older grey-haired man in a dark charcoal overcoat (the last reference), who has just said something unexpected to him. Beat 1 (0-1.5 s): the younger man is reading. Beat 2 (1.5-2.3 s): his eyes leave the page first and go to the older man; then his head follows, turning only partway toward him, slowly and contained. Beat 3 (2.3-3.5 s): eyebrows raised, a disbelieving half-frown, he says quietly, more puzzled than angry: \"Excuse me!?\" Beat 4 (3.5-5 s): he holds the look, incredulous, waiting for an explanation. No jerk, no flinch, no big movement: a restrained, believable reaction. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+   }
+  },
+  {
+   "shot": 9,
+   "cuts": [
+    "g",
+    "g-turn",
+    "a",
+    "b",
+    "study"
+   ],
+   "choice": "\"Excuse me!?\": incredulous, not dramatic",
+   "observation": "g92 (with shot 9 starting early, frames 18-95): he whips his head round 39 degrees in about a quarter of a second (turns.json: frames 30-36), as the prompt asked (\"sharply, startled and affronted\"); in context it is overboard",
+   "reference": "g92 (kept: frames, framing, references, native voice); turns.json for the size of its turn",
+   "carry": "g92's request: the same frames, references and settings; the C3 close-up; the Stranger at the right edge",
+   "change": "a restrained reaction: the incredulity in the eyes, brows and voice, the head turn small or almost none",
+   "judged": "cut G with shot 9 starting early (g-turn), 8 into 10, against g92 and each other",
+   "closes": "He is plainly incredulous, and nothing in the movement draws attention to itself.",
+   "index": 94,
+   "order": 101.06,
+   "reading": "the head barely moves: the eyes, a slight lift of the chin, the face and the voice",
+   "from": "the director's note on shot 9 (2 December): too dramatic; less motion but still incredulous",
+   "params": {
+    "duration": 5,
+    "generate_audio": true,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "6a82215a-5a49-4c8c-9aa7-5c590657bcce"
+     },
+     {
+      "role": "end_image",
+      "value": "29184aa6-0e43-46c9-af89-4a60d44677e9"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     },
+     {
+      "role": "image_references",
+      "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     }
+    ],
+    "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands; at the right edge of the frame, partly visible, the older grey-haired man in a dark charcoal overcoat (the last reference), who has just said something unexpected to him. Beat 1 (0-1.5 s): the younger man is reading. Beat 2 (1.5-2.3 s): he stops reading; his eyes lift and slide sideways to the older man, his chin rising slightly; his head turns hardly at all. Beat 3 (2.3-3.5 s): eyebrows up, mouth slightly open in disbelief, he says, low and incredulous: \"Excuse me!?\" Beat 4 (3.5-5 s): he keeps looking at him sideways, waiting, the book still open in his hands. No jerk, no flinch, no big movement: a restrained, believable reaction. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+   }
   }
  ]
 }
