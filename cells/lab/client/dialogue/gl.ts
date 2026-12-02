@@ -164,7 +164,9 @@ void main(){
 // (the canonical actor: a mesh in head space, its model matrix from the performance; the card where it saw, clay where
 // it didn't; passes: photographic, clay, confidence (green: seen, magenta: unobserved), and the wireframe over clay)
 /** observation slots on the actor (register.py): uvs two to an attribute, weights four to one */
-export const ACTOR_OBS = 12;
+// (11, not 12: with the card, the lens, the blink, the smile and the mouth that's 16 textures in one pass, the most
+// many phones allow (iPhones among them); a 12th slot made 17 and the shader failed to link there)
+export const ACTOR_OBS = 11;
 const UVLOC = [5, 6, 7, 8, 11, 12], WLOC = [9, 13, 14];
 const ACTOR_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; layout(location=3) in float conf; layout(location=4) in float reg; layout(location=10) in vec2 lid;
@@ -344,7 +346,7 @@ export class Renderer {
   private card: WebGLProgram; private cu: Record<string, WebGLUniformLocation | null>; private cvao: WebGLVertexArrayObject; private cbuf: WebGLBuffer;
   private cardTex = new Map<string, WebGLTexture>();
   private relief: WebGLProgram; private ru: Record<string, WebGLUniformLocation | null>;
-  private actor: WebGLProgram; private au: Record<string, WebGLUniformLocation | null>;
+  private actor: WebGLProgram | null; private au: Record<string, WebGLUniformLocation | null>;
   private actors = new Map<string, { vao: WebGLVertexArrayObject; parts: { buf: WebGLBuffer; count: number }[]; lines: { buf: WebGLBuffer; count: number }; nobs: number; fill?: { skin: number[]; ear: number[]; hair: number[] } }>();
   private reliefMesh = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
   private pu: Record<string, WebGLUniformLocation | null>;
@@ -363,8 +365,9 @@ export class Renderer {
     this.proj = compile(gl, BOX_VS, PROJ_FS);
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
-    this.actor = compile(gl, ACTOR_VS, ACTOR_FS);
-    this.au = Object.fromEntries(['vp', 'model', 'modelRest', 'twist', 'tex', 'mode', 'eye', 'flag', ...Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`), 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'blink', 'blinkTex', 'hasBlink', 'smile', 'smileGeo', 'smileTex', 'hasSmile', 'mouthTex', 'mouthW', 'smileRect', 'smileCell', 'mouthC', 'cornerL', 'cornerR', 'hasFill', 'fillSkin', 'fillEar', 'fillHair', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
+    // (the canonical head's program is optional: where a GPU can't build it, the film plays without the head, not without the film)
+    try { this.actor = compile(gl, ACTOR_VS, ACTOR_FS); } catch (e) { this.actor = null; console.warn('the canonical head is off: its shader did not build here', e); }
+    this.au = !this.actor ? {} : Object.fromEntries(['vp', 'model', 'modelRest', 'twist', 'tex', 'mode', 'eye', 'flag', ...Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`), 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'blink', 'blinkTex', 'hasBlink', 'smile', 'smileGeo', 'smileTex', 'hasSmile', 'mouthTex', 'mouthW', 'smileRect', 'smileCell', 'mouthC', 'cornerL', 'cornerR', 'hasFill', 'fillSkin', 'fillEar', 'fillHair', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor!, x)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
     this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'tpiv', 'tyr', 'tyaw', 'add', 'gain', 'ci0', 'ci1', 'ci2', 'cm0', 'cm1', 'cm2', 'cw0', 'cw1', 'cw2', 'csz', 'cut', 'useCut'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
@@ -639,7 +642,7 @@ export class Renderer {
   /** draw a canonical actor: `model` head space to world; `tex` its identity card; mode 0 photographic, 1 clay, 2
    * confidence, 3 wireframe (clay, its edges over it); `flag` tints the unobserved in the photographic pass */
   drawActor(id: string, tex: string, model: M4, vp: M4, eye: V3, mode: number, flag = 0, obsTex: string[] = [], eyes?: ActorEyes, modelRest?: M4) {
-    const gl = this.gl, a = this.actors.get(id), t = this.cardTex.get(tex); if (!a) return;
+    const gl = this.gl, a = this.actors.get(id), t = this.cardTex.get(tex); if (!a || !this.actor) return;
     const ot = obsTex.map((x) => this.cardTex.get(x)); const nobs = ot.every(Boolean) ? Math.min(a.nobs, ot.length) : 0;
     gl.useProgram(this.actor); gl.bindVertexArray(a.vao);
     gl.uniformMatrix4fv(this.au.vp, false, vp); gl.uniformMatrix4fv(this.au.model, false, model); gl.uniform3fv(this.au.eye, eye);

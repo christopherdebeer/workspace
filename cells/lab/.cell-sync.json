@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:a765ae6a6be74897a0846a41a56fe78fb933557e32039258b98038b17a039b68",
-  "syncedAt": "2026-12-02T14:12:50.331Z",
+  "treeVersion": "tree:6335dedfd08bd22a861dee76eb1c50ace0e56dac1fb894ab1ec588f03549dc69",
+  "syncedAt": "2026-12-02T16:53:26.234Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -154,7 +154,7 @@
     "client/dialogue/actors.ts": "sha256:de935c6a6e8d4008800cfdd4545af12622184e0a37797e803b289910c7461612",
     "client/dialogue/cut.ts": "sha256:0843df4e8023227010e372c3e4dd9a52916bf32670c98b12b320b51cb663c3e0",
     "client/dialogue/face.ts": "sha256:0a00c4ed3a1d2fd8374ff093633b4ac044370fc0b33769e5fa4f522d21e51ff7",
-    "client/dialogue/gl.ts": "sha256:ebefb7d2d476170c6d5eda79da3c1eb7a0acb15313ff89b1121f26bde012165d",
+    "client/dialogue/gl.ts": "sha256:6872818963ad647819ab2a5a2029e00e4a25dda0f4764ced0de5cbe6ba750a2b",
     "client/dialogue/m.ts": "sha256:821b551a4ed6a3e3343c0097245c11661bb5f3cd2a3875475d2d8ff6899862ba",
     "client/dialogue/main.ts": "sha256:5ee1d24b816b0182b0a151a7754427e5d4d346ac2fa1059a0918d59d56b69a7e",
     "client/dialogue/meshes.ts": "sha256:c0be8df77e43a1d3c57d4014868be62840397651241ab447d847d0b674de5770",
@@ -1339,7 +1339,7 @@
     "static/cloudfold.md": "sha256:96319bf775f4a56d04d7b011e2620517091fb446014dc0d84d965cbbc4edbe59",
     "static/crystals.html": "sha256:c8617c9cfbe9936c49205b007dda1786dcda3ecd5db96694b31ea3cb51ac6045",
     "static/crystals.md": "sha256:8e65118b75dbc04959d15e5830ced15357e10bf6b4a361380630ff5fd0cb8a36",
-    "static/dialogue.html": "sha256:188d5196e6e95a71e0c20f5daa70bcbacf01281af26e82ebe641e9965ff9e0da",
+    "static/dialogue.html": "sha256:03ab84b54714d22d48a79a39c7a73d1b0f6b1601731909fe852598a7a739b693",
     "static/dialogue.md": "sha256:19000d6c58178fcdb83de41c262da8fd1bbdca46e71fde5e454056aa6c7edd98",
     "static/dialogue/a-stranger-c1.webp": "sha256:96e97c30d7d9a8347f2ebb038e39e1943096169dce9b5c649611dcb83de99103",
     "static/dialogue/a-stranger-c2-ah.webp": "sha256:d2c54a20371d449916732405a3f804fa6fbbd2c0019c3e09f8062d6508a971bb",
