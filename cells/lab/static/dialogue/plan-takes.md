@@ -222,7 +222,16 @@ moves into devtools beside dialogue-keys.mjs.
    reaches the eyes needs a lower-lid and cheek control, which neither the head nor the card has), and the lower face
    is softer than the card (the take's face is about 200 px wide). Check: `?actor=lab&smile=1` (`&cy=-40` for the
    angle). Nothing in the film uses it yet: that is the pilot (4).
-4. The shot 19 pilot (three versions), with shot 9; blind screening at phone size from C3, then C2; the half-second test.
+4. **Built (2026-12-02), awaiting the blind screening: the shot 19 pilot.** The persistent head plays a performance
+   channel by channel through 19 and 20 (`perf` in takes.ts: head turn and nod, eyes on a target, smile, blink), with
+   his card's mouth shapes for the syllable (ex, sorry, from the recorded voice), on his direct card through cut B's C3.
+   Three versions: by hand (`19h`, a few keys by eye); fitted from take 191 (`19f`: head, smile, blink frame by frame
+   through the edit; the rig's yaw and nod calibrated by rendering it through C3 and measuring it with the same
+   landmarker, `devtools/takes/fit.py`); fitted with the take's own mouth and cheeks registered into the card frame by
+   frame (`19p`, `smile.py --atlas`), fading to the smile card where the footage ends. Shot 20 has no footage, so all
+   three carry on from the same hand keys there. Screenings, lettered at random (key: `devtools/takes/pilot-key.md`):
+   `?screening=pilot-a-c3` (b, c), `pilot-a-c2` (the two-shot), `pilot-a-late` (the smile 0.5 s later). Shot 9 waits
+   for the verdict: if a fit wins, the same path fits take 92's turn.
 5. The body: shot 22, then shot 6.
 6. Close the loop: an approved performance drives revised blocking, another camera, or conditioning frames for a
    future generation, each traceable to the observed frames.

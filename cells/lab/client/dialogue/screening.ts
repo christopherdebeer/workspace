@@ -11,6 +11,9 @@
  */
 export interface Screening { id: string; title: string; params: Record<string, string>; assets: string }
 
+/** the assets' digest the pilot's screenings were made against (devtools/dialogue-manifest.py) */
+const PILOT_ASSETS = '963e995f89';
+
 export const SCREENINGS: Screening[] = [
   {
     id: 'review-2026-12-01', title: 'Cut C, continuous take, for review (1 December 2026)',
@@ -20,6 +23,19 @@ export const SCREENINGS: Screening[] = [
     id: 'stranger-ending-2026-12-01', title: 'Cut B, Stranger ending (Sol’s choice), still heads',
     params: { cut: 'b', end: 'stranger', william: 'bob', stranger: 'brooks', heads: '0', cc: '1' }, assets: 'f84b3855d8',
   },
+  // (the shot 19 pilot, blind (plan-takes.md part 1): three versions of William through "You some kind of
+  // philosopher?" and "More like an accountant", lettered at random; which is which is in devtools/takes/pilot-key.md,
+  // to be opened after the screening. From C3 (his close-up, as cut B holds it), then the C2 two-shot, then each from
+  // C3 with the smile half a second later. The rig shows (stills=0): Sol's frames would cover it. Watch at phone size;
+  // the question: can you see when William starts to like him?)
+  ...(['a', 'b', 'c'] as const).flatMap((l) => {
+    const take = { a: '19p', b: '19h', c: '19f' }[l], base = { cut: 'b', end: 'stranger', william: 'bob', stranger: 'brooks', heads: '1', cc: '1', stills: '0', blind: '1', take };
+    return [
+      { id: `pilot-${l}-c3`, title: `Pilot 19, version ${l.toUpperCase()}, from C3`, params: base, assets: PILOT_ASSETS },
+      { id: `pilot-${l}-c2`, title: `Pilot 19, version ${l.toUpperCase()}, from the C2 two-shot`, params: { ...base, pilotcam: 'C2' }, assets: PILOT_ASSETS },
+      { id: `pilot-${l}-late`, title: `Pilot 19, version ${l.toUpperCase()}, from C3, the smile half a second later`, params: { ...base, delay: '0.5' }, assets: PILOT_ASSETS },
+    ];
+  }),
 ];
 
 /** the parameters a screening sets, merged under the page's own */
@@ -32,4 +48,4 @@ export function applyScreening(q: URLSearchParams) {
 }
 
 /** the keys a screening link carries */
-export const SCREENING_KEYS = ['cut', 'end', 'william', 'stranger', 'voice', 'take', 'heads', 'ride', 'relief', 'rev', 'cc', 'assets'];
+export const SCREENING_KEYS = ['cut', 'end', 'william', 'stranger', 'voice', 'take', 'heads', 'ride', 'relief', 'rev', 'cc', 'stills', 'blind', 'pilotcam', 'delay', 'assets'];

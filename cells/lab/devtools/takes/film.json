@@ -105,7 +105,27 @@
   "shot": 19,
   "status": "winner",
   "speech": 0.64,
-  "motion": "the smile: first pilot"
+  "motion": "the smile: first pilot",
+  "performance": [
+   {
+    "take": "19f",
+    "what": "fitted: head yaw and nod (turns.json), smile and blink (blendshapes), frames 9-96, through the edit (take = film + 0.39 s) and the rig measured through C3 (yaw x0.937; nods about the mean x3 around -15)",
+    "by": "devtools/takes/fit.py",
+    "into": "client/dialogue/perf-19.ts (FIT_19)"
+   },
+   {
+    "take": "19p",
+    "what": "fitted plus the take mouth and cheeks: frames 9-96 registered into a-william-direct round the mouth (landmarks smoothed over three frames), near half mirrored",
+    "by": "devtools/actor/smile.py --atlas",
+    "into": "static/dialogue/a-william-patch-g191.webp, PATCH_19"
+   },
+   {
+    "take": "smile card",
+    "what": "frame 48 registered into a-william-direct: the smile control of the card and the head",
+    "by": "devtools/actor/smile.py",
+    "into": "static/dialogue/a-william-direct-smile.webp"
+   }
+  ]
  },
  "161": {
   "shot": 16,

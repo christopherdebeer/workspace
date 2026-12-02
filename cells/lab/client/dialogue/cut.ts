@@ -288,7 +288,12 @@ export function cutFor(q: URLSearchParams): Cut | null {
   if (q.get('cut') === 'c') return cutC(q.get('end') === 'stay');
   if (q.get('cut') !== 'b') return null;
   const e = q.get('end');
-  return cutB(e === 'platform' ? 'platform' : e === 'exit' ? 'exit' : 'stranger');
+  const b = cutB(e === 'platform' ? 'platform' : e === 'exit' ? 'exit' : 'stranger');
+  // (the pilot's second view, `&pilotcam=C2`: 19 and 20 through another camera (the two-shot), to see whether the
+  // performance travels; Sol's frames are for C3, so they're left out there)
+  const pc = q.get('pilotcam');
+  if (pc) b.clips = b.clips.map((c) => (c.n === 19 || c.n === 20 ? { ...c, cam: pc, mm: SHOTS.find((x) => x.cam === pc)?.mm ?? 50, frames: undefined, note: `${c.note} (through ${pc})` } : c));
+  return b;
 }
 
 /** a cut laid out: each clip's start in cut time, and the whole length */

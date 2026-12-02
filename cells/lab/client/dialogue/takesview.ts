@@ -14,6 +14,7 @@ interface Rec {
   measures: { secs: number; fps: number; frames: number; first: { edgesKept: number }; last: { edgesKept: number }; camera: { driftPx: number }; flicker: { worst: number }; turn: { from: number; to: number; degrees: number; faceFound: string } | null } | null;
   speech: number | number[] | null;
   review: { verdict: string | null; cutSelection: string | null; motionReference: string };
+  performance?: { take: string; what: string; by: string; into: string }[];
   edit: { fps: number; available: number[]; used: number[]; availableFrames: number[]; usedFrames: number[]; unused: string | null; anchors: { line: string; filmX: number; takeT: number; takeFrame: number }[] } | null;
   options: { name: string; url: string; entryFrame: number; why: string; cost: string | null; leadSecs: number; takesFrom: { shot: number; secs: number; keeps: number }; underLines: string[]; usedFrames: number[] }[];
 }
@@ -77,6 +78,7 @@ function card(r: Rec, all: Rec[]): HTMLElement {
     ['Edit', r.edit ? `cut G plays frames ${r.edit.usedFrames[0]}-${r.edit.usedFrames[1]} of 0-${r.edit.availableFrames[1]} (${r.edit.used[0]}-${r.edit.used[1]} s)${r.edit.anchors.length ? `; lips anchored at frame${r.edit.anchors.length > 1 ? 's' : ''} ${r.edit.anchors.map((a) => a.takeFrame).join(', ')}` : ''}${r.edit.unused ? `; ${r.edit.unused}` : ''}` : undefined],
     ...(r.options ?? []).map((o) => [`Option: ${o.name}`, `enter at frame ${o.entryFrame}, ${o.leadSecs} s sooner, taken from the end of shot ${o.takesFrom.shot} (which keeps ${o.takesFrom.keeps} s)${o.underLines.length ? `; the picture changes under "${o.underLines.join('", "')}"` : ''}. ${o.why}${o.cost ? ` The cost: ${o.cost}` : ''}`] as [string, string]),
     ['Motion reference', r.review.motionReference],
+    ...(r.performance ?? []).map((p) => [`Derived: ${p.take}`, `${p.what} (${p.by} → ${p.into})`] as [string, string]),
   ]));
   for (const o of r.options ?? []) {
     const a = h('a', 'try', `Watch the film with shot ${r.shot} ${o.name.replace("starts", "starting")}`) as HTMLAnchorElement;

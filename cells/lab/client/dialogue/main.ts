@@ -16,7 +16,7 @@ import { Renderer, SLOTS, type Box, type Pass, type Rect, type Relief, type Acto
 import { CUES, SHOTS, STARTS, TOTAL, shotAt, speaker, type Setup } from './shots';
 import { Voice } from './voice';
 import { STILLS } from './stills';
-import { TAKES, takeAt, trackAt, attentionAt, headAt, type AttentionKey, type Take } from './takes';
+import { TAKES, takeAt, trackAt, attentionAt, headAt, perfAt, takeIn, type AttentionKey, type Take, type Perf } from './takes';
 import { faceAt, setHasTake } from './face';
 import { loadActor, headModel, type ActorMesh } from './actor';
 import { applyScreening, SCREENING_KEYS } from './screening';
@@ -382,7 +382,8 @@ function sync() {
   const full = !!((document as any).fullscreenElement || (document as any).webkitFullscreenElement);
   $('fs').textContent = full ? 'Exit fullscreen' : canFull ? 'Fullscreen' : theatre ? 'Exit theatre' : 'Theatre';
   const tb = $('takebtn');
-  if (tb) { tb.textContent = TAKE ? TAKE.title : 'Take'; tb.classList.toggle('on', !!TAKE); tb.title = 'A directed take (j): William’s response to “I’ve been watching you” in cut B’s two-shot: the card’s three, and the canonical head’s 4 (one decision), 4b and 4x (takes.ts)'; }
+  // (a blind screening names no take: the versions are told apart by the screening's letter alone)
+  if (tb) { tb.textContent = TAKE ? (q.has('blind') ? 'Take' : TAKE.title) : 'Take'; tb.classList.toggle('on', !!TAKE); tb.title = 'A directed take (j): William’s response to “I’ve been watching you” in cut B’s two-shot: the card’s three, and the canonical head’s 4 (one decision), 4b and 4x (takes.ts)'; }
   const db = $('depthbtn');
   if (db) { const m = depthMode(); db.textContent = m >= 0 ? DEPTH_MODES[m][0] : `Heads ×${HEADS}`; db.classList.toggle('on', HEADS > 0 || HANDHELD); db.title = 'Depth in a held shot (h): still; the heads moving a little on their necks; the camera floating as if held; both. The relief cards show it'; }
   const vo = $('vo');
@@ -716,6 +717,12 @@ const RELIEF = q.get('relief') !== '0';
 const RELIEF_K = Number(q.get('relief')) > 0 ? Number(q.get('relief')) : 1;
 /** the take directed (takes.ts; `?take=1|2|3`, the Take button, key j), or none: the cut as it is */
 let TAKE: Take | null = TAKES.find((x) => x.id === q.get('take')) ?? null;
+/** the half-second test: the performance's smile moved later by this many seconds (`&delay=0.5`) */
+const PERF_DELAY = Number(q.get('delay') ?? 0) || 0;
+/** the performance's yaw sign in the world (+ toward his left): measured (devtools/takes/fit.mjs) */
+const PERF_YAW_SIGN = 1;
+/** (calibration: `&perfyaw=` forces the performance's yaw, degrees) */
+const PERF_YAW_FORCE = q.has('perfyaw') ? Number(q.get('perfyaw')) : null, PERF_PITCH_FORCE = q.has('perfpitch') ? Number(q.get('perfpitch')) : null;
 /** a relief card's head moves a little on the neck (`?heads=0` holds it still, `?heads=2` doubles it) */
 let HEADS = q.has('heads') ? Number(q.get('heads')) || 0 : 1;
 /** the small turn of a man's head on his neck at time t: a slow drift in turn and nod, the turn leaning with the
@@ -974,7 +981,7 @@ function ensureActor(onReady: () => void) {
     actorMesh = m; if (!m) return;
     R.addActor('william', m);
     const lensCard = (m.meta as any).gaze?.lensCard as string | undefined;
-    const extra: [string, string][] = [...(lensCard ? [['actor-william-lens', lensCard] as [string, string]] : []), ['actor-william-mask', 'actor/william/card-head-mask.png'], ['actor-william-blink', (m.meta as any).gaze?.blinkCard ?? 'a-william-direct-blink.webp'], ['actor-william-smile', 'a-william-direct-smile.webp']];
+    const extra: [string, string][] = [...(lensCard ? [['actor-william-lens', lensCard] as [string, string]] : []), ['actor-william-mask', 'actor/william/card-head-mask.png'], ['actor-william-blink', (m.meta as any).gaze?.blinkCard ?? 'a-william-direct-blink.webp'], ['actor-william-smile', 'a-william-direct-smile.webp'], ['actor-william-ex', 'a-william-direct-ex.webp'], ['actor-william-sorry', 'a-william-direct-sorry.webp'], ...(TAKE?.perf?.patch ? [['actor-william-patch', TAKE.perf.patch.atlas] as [string, string]] : [])];
     extra.forEach(([id, f]) => { const im = new Image(); im.onload = () => { R.addCard(id, im); draw(); }; im.src = base + f; });
     const files: [string, string][] = [['actor-william', m.meta.identity], ...(m.observations ?? []).map((f, k) => [`actor-william-${k + 1}`, f] as [string, string])];
     let left = files.length;
@@ -1134,6 +1141,29 @@ function actorInShot(m: ActorMesh, base: M4, piv: V3, pax: V3, sway: { yaw: numb
   const e = actorEyes(m, gaze, yaw); if (e) e.blink = bl;
   return { model, rest: base, eyes: e };
 }
+/** the head played by a performance's channels (takes.ts perfAt): turned and nodded from the card's head about the neck,
+ * the eyes solved to what they look at as the head now is, the smile and blink as given; the mouth's card for the
+ * syllable, or the take's own mouth as a patch */
+function actorPerf(m: ActorMesh, base: M4, piv: V3, pax: V3, sway: { yaw: number; pitch: number }, pf: ReturnType<typeof perfAt>, targets: Record<string, V3 | null>, perf: Perf, vis: { tex: string; w: number } | null) {
+  const rest = ((m.meta as any).gaze?.restDeg ?? -25) * Math.PI / 180, rad = Math.PI / 180;
+  const f0 = norm(lin(base, [0, Math.sin(rest), Math.cos(rest)]));
+  const probe = lin(rotAbout([0, 0, 0], pax, 0.1), f0), sgn = Math.asin(clamp(probe[1], -1, 1)) > Math.asin(clamp(f0[1], -1, 1)) ? -1 : 1;
+  const model = mul(rotAbout(piv, pax, sway.pitch + pf.pitch * rad * sgn), mul(rotAbout(piv, [0, 1, 0], sway.yaw + pf.yaw * rad * PERF_YAW_SIGN), base));
+  (window as any).__actorPose = { yaw: pf.yaw, pitch: pf.pitch, smile: pf.smile, frame: pf.patchFrame };
+  const eyesTo = (k: string) => {
+    if (k === 'book' || !targets[k]) return { g: 0, y: 0 };
+    const Om: V3 = [model[12], model[13], model[14]], d = norm(inv3(model, sub(targets[k]!, Om)));
+    return { g: Math.asin(clamp(d[1], -1, 1)) / rad - rest / rad, y: Math.atan2(d[0], d[2]) / rad };
+  };
+  const a = eyesTo(pf.before), b = eyesTo(pf.look);
+  const e = actorEyes(m, clamp(a.g + (b.g - a.g) * pf.sacc, 0, 60), clamp(a.y + (b.y - a.y) * pf.sacc, -40, 40));
+  if (e) {
+    e.blink = pf.blink; e.smile = pf.smile;
+    if (vis) { e.mouthTex = vis.tex; e.mouthW = vis.w; }
+    if (perf.patch && pf.patchW > 0) e.patch = { tex: 'actor-william-patch', rect: perf.patch.rect, cols: perf.patch.cols, rows: perf.patch.rows, cell: pf.patchFrame, w: pf.patchW };
+  }
+  return { model, rest: base, eyes: e };
+}
 /** the eyes this frame: `gazeDeg` off reading, + up (the lens card's gaze is its own: `meta.gaze`) */
 function actorEyes(m: ActorMesh, gazeDeg: number, yawDeg = 0): ActorEyes | undefined {
   const g = (m.meta as any).gaze, E = (m.meta as any).eyes, A = (m.meta as any).cardAffine;
@@ -1151,7 +1181,7 @@ function draw() {
   const at = src(t), ts = at.ts, clip = CUT && at.k >= 0 ? CUT.clips[at.k] : null;
   forcedCards = clip?.cards && at.u >= (clip.cards.from ?? 0) ? clip.cards : {};
   // (a directed take holds its card through the shot: the take moves the face, not a cut to another card)
-  if (TAKE && SHOTS[shotAt(at.ts)].n === TAKE.shot) forcedCards = { ...forcedCards, [TAKE.who]: TAKE.card };
+  if (TAKE && takeIn(TAKE, SHOTS[shotAt(at.ts)].n)) forcedCards = { ...forcedCards, [TAKE.who]: TAKE.card };
   const i = shotAt(ts), shot = SHOTS[i], u = (ts - STARTS[i]) / shot.secs;
   const st = state(ts, { empty });
   const boxes = STATIC.concat(st.boxes);
@@ -1248,6 +1278,20 @@ function draw() {
         const hd = dot(sub(mid(J[14], J[15]), rc.eye), fw);
         // (take 4: the canonical head plays him, where his card's head is; the card's head cut out of the relief)
         let cut: string | undefined;
+        // (the pilot: the canonical head played channel by channel, the mouth from his card's controls this moment)
+        if (TAKE?.perf && TAKE.who === who && takeIn(TAKE, shot.n) && TAKE.card === card.id && glassSide === null) {
+          if (!actorLoading) ensureActor(draw);
+          const A = (actorMesh?.meta as any)?.cardAffine;
+          if (actorReady && actorMesh && A) {
+            const p0 = STARTS[SHOTS.findIndex((x) => x.n === TAKE!.perf!.shots[0])];
+            const pf = perfAt(TAKE.perf, ts - p0, PERF_DELAY); if (PERF_YAW_FORCE !== null) pf.yaw = PERF_YAW_FORCE; if (PERF_PITCH_FORCE !== null) pf.pitch = PERF_PITCH_FORCE;
+            const other = st.figures.find((f) => f.who === (who === 'william' ? 'stranger' : 'william'));
+            const eyesOf = other ? mid(other.joints[14], other.joints[15]) : null;
+            const vis = fc.find((x) => /:(ex|sorry)$/.test(x.img));
+            actorDraws.push(actorPerf(actorMesh, headOnCard(A, rq.corners, basis, hd), pivNow, axis, hm, pf, { stranger: eyesOf, door: DOOR, book: null }, TAKE.perf, vis ? { tex: `actor-william-${vis.img.split(':')[1]}`, w: vis.w } : null));
+            cut = 'actor-william-mask';
+          }
+        }
         if (TAKE?.actor && TAKE.who === who && TAKE.shot === shot.n && TAKE.card === card.id && glassSide === null) {
           if (!actorLoading) ensureActor(draw);
           const A = (actorMesh?.meta as any)?.cardAffine;

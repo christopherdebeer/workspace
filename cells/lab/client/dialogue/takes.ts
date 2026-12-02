@@ -15,6 +15,7 @@
  *       turns back to the aisle.
  *  22b. He keeps them square until the last moment: the turn comes only where he must squeeze, brief, eyes down. Each channel eases from one key that names it to the next.
  */
+import { FIT_19, PATCH_19 } from './perf-19';
 export interface Key { u: number; eyes?: number; brows?: number; turn?: number; nod?: number; chest?: number }
 /** the canonical actor's attention (take 4, 7n): the eyes and the head directed apart. An eye key: what he looks at from a
  * point of the shot (his eyes go there in a saccade, about 0.15 s, solved against the target as the head moves). A head
@@ -25,7 +26,46 @@ export type Target = 'book' | 'stranger' | 'door';
 export interface AttentionKey { u: number; look?: Target; face?: Target; share?: number; d?: number }
 export interface Take { id: string; title: string; shot: number; who: 'william' | 'stranger'; card: string; keys: Key[];
   /** played by the canonical head (actor.ts), not the card's face: its attention */
-  actor?: AttentionKey[] }
+  actor?: AttentionKey[];
+  /** or played by the canonical head channel by channel over time, through one or more shots (the pilot) */
+  perf?: Perf }
+
+/**
+ * A performance by channel (plan-takes.md part 1, the shot 19 pilot): times in seconds from the start of the first of
+ * its `shots`, on the event's clock (a held clip holds it); `yaw` and `pitch` the head's turn and nod in degrees from
+ * the card's head (+ toward his left, toward the Stranger; + down), `look` what the eyes are on, `smile` and `blink`
+ * 0-1. Keys are eased between; `dense` samples (a fit, one per frame) are interpolated linearly. `patch`: frames of the
+ * source take registered into the card round the mouth (devtools/actor/smile.py --atlas), shown at the take's own
+ * frame for each moment (`t0`: the perf time of the take's frame 0).
+ */
+export interface PerfSample { t: number; yaw?: number; pitch?: number; smile?: number; blink?: number; look?: Target }
+export interface Perf {
+  shots: number[]; samples: PerfSample[]; dense?: boolean; source?: string;
+  patch?: { atlas: string; rect: [number, number, number, number]; cols: number; rows: number; frames: number; fps: number; t0: number };
+}
+/** a performance's channels at time t (seconds from its first shot's start); `smileDelay` moves the smile later (the
+ * half-second test: can the director delay the moment he starts to like him and still believe it?) */
+export function perfAt(p: Perf, t: number, smileDelay = 0) {
+  const ch = (name: 'yaw' | 'pitch' | 'smile' | 'blink', x: number) => {
+    const ks = p.samples.filter((k) => k[name] !== undefined); if (!ks.length) return 0;
+    const i = ks.findIndex((k) => k.t > x);
+    if (i === 0) return ks[0][name]!; if (i < 0) return ks[ks.length - 1][name]!;
+    const a = ks[i - 1], b = ks[i], s = (x - a.t) / (b.t - a.t);
+    return a[name]! + (b[name]! - a[name]!) * (p.dense ? s : ease(s));
+  };
+  const looks = p.samples.filter((k) => k.look);
+  let i = looks.findIndex((k) => k.t > t); i = i < 0 ? looks.length - 1 : i - 1;
+  const now = looks[Math.max(0, i)], before = looks[Math.max(0, i - 1)];
+  return {
+    yaw: ch('yaw', t), pitch: ch('pitch', t), smile: Math.min(1, Math.max(0, ch('smile', t - smileDelay))), blink: Math.min(1, Math.max(0, ch('blink', t))),
+    look: now?.look ?? 'stranger', before: i > 0 ? before.look! : now?.look ?? 'stranger', sacc: now ? ease((t - now.t) / 0.15) : 1,
+    patchFrame: p.patch ? Math.min(p.patch.frames - 1, Math.max(0, Math.floor((t - p.patch.t0) * p.patch.fps))) : -1,
+    // (the patch only where there's footage: it fades out over 0.3 s after the take's last frame, to the smile card)
+    patchW: p.patch ? Math.min(1, Math.max(0, 1 - (t - (p.patch.t0 + p.patch.frames / p.patch.fps)) / 0.3)) : 0,
+  };
+}
+/** whether a take plays in this shot */
+export const takeIn = (take: Take, shot: number) => (take.perf ? take.perf.shots.includes(shot) : take.shot === shot);
 
 export const TAKES: Take[] = [
   {
@@ -64,6 +104,28 @@ export const TAKES: Take[] = [
     id: '4x', title: 'Take 4x · regression: him, the door, back, down', shot: 8, who: 'william', card: 'william-direct', keys: [],
     actor: [{ u: 0, look: 'book', face: 'book', share: 0, d: 0.01 }, { u: 0.36, look: 'stranger' }, { u: 0.42, face: 'stranger', share: 0.45, d: 0.9 },
       { u: 0.7, look: 'door' }, { u: 0.8, look: 'stranger' }, { u: 0.92, look: 'book' }, { u: 0.78, face: 'book', share: 0, d: 1.0 }],
+  },
+  {
+    // (the pilot, version 1, directed by hand: a few keys by eye. He's turned to the Stranger for his line; the smile
+    // starts on "philosopher", eases as he waits; on "Haha, no..." it comes back, and on "accountant" it's there, held:
+    // he likes him despite himself. Through 19 and 20 on his C3 close-up, as cut B holds it)
+    id: '19h', title: 'Pilot 19 · directed by hand', shot: 19, who: 'william', card: 'william-direct', keys: [],
+    perf: { shots: [19, 20], samples: [
+      { t: 0, yaw: 40, pitch: -15, smile: 0.1, look: 'stranger' }, { t: 1.6, smile: 0.15 }, { t: 2.4, smile: 0.5 }, { t: 3.4, smile: 0.35, yaw: 40 },
+      { t: 3.9, smile: 0.35 }, { t: 4.4, smile: 0.7 }, { t: 5.6, smile: 0.75 }, { t: 6.4, smile: 1, yaw: 38, pitch: -13 }, { t: 8.5, smile: 1 },
+    ] },
+  },
+  {
+    // (version 2, fitted from the footage: take 191's head, smile and blink, frame by frame, through the edit and the
+    // rig's measured response (devtools/takes/fit.py); 20 from the hand version's keys, where there's no footage)
+    id: '19f', title: 'Pilot 19 · fitted from take 191', shot: 19, who: 'william', card: 'william-direct', keys: [],
+    perf: { shots: [19, 20], samples: FIT_19, dense: true, source: 'g191' },
+  },
+  {
+    // (version 3, fitted plus the take's own mouth and cheeks: each frame registered into his card round the mouth
+    // (devtools/actor/smile.py --atlas), the speech and smile as the take has them, fading to the smile card after it)
+    id: '19p', title: 'Pilot 19 · fitted, with the take’s mouth', shot: 19, who: 'william', card: 'william-direct', keys: [],
+    perf: { shots: [19, 20], samples: FIT_19, dense: true, source: 'g191', patch: PATCH_19 },
   },
   {
     id: '22a', title: 'Take 22a · he spares him early', shot: 22, who: 'william', card: 'william-leaving',

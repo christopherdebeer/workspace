@@ -140,7 +140,7 @@ for (const i of indices) {
     review: { verdict: V[i] ?? null, cutSelection: f.status ?? null, motionReference: f.motion ?? 'unassessed' },
     edit: f.status === 'winner' || f.status === 'provisional' ? editOf(G, shot, meas?.secs ?? settings.duration, meas?.fps ?? 24, meas?.frames ?? Math.round((meas?.secs ?? settings.duration) * 24)) : null,
     options: f.status === 'winner' || f.status === 'provisional' ? optionsOf(shot, meas?.secs ?? settings.duration, meas?.fps ?? 24, meas?.frames ?? 97, f.lead) : [],
-    performance: [],
+    performance: f.performance ?? [],
     ...(f.until ? { until: f.until } : {}),
   });
 }
