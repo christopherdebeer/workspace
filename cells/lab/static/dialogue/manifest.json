@@ -1,5 +1,5 @@
 {
-"digest": "3d8bbe2272",
+"digest": "7094834b3a",
 "files": {
 "a-stranger-c1.webp": "fa2426f10a",
 "a-stranger-c2-ah.webp": "54467a447e",
@@ -24,6 +24,7 @@
 "a-william-direct-blink.webp": "8133d23f49",
 "a-william-direct-ex.webp": "1f97878999",
 "a-william-direct-lens.webp": "c9b7cb6404",
+"a-william-direct-smile.webp": "f6cfedb790",
 "a-william-direct-sorry.webp": "4409c1ec74",
 "a-william-direct.webp": "65dd6dbb1c",
 "a-william-heard-m.webp": "3b9b53a427",
@@ -92,6 +93,7 @@
 "rd-ctl-william-direct-heard.png": "6040780844",
 "rd-ctl-william-direct-heardbrows.png": "41b31486ab",
 "rd-ctl-william-direct-lens.png": "5f7d147437",
+"rd-ctl-william-direct-smile.png": "444cb2937c",
 "rd-ctl-william-direct-sorry.png": "8cacc584a0",
 "rd-ctl-william-leaving-turned.png": "a8abc2d1c4",
 "rd-stranger-c1.png": "61d8f479ee",
@@ -154,7 +156,7 @@
 "take-g82.mp4": "88fdd15e3e",
 "take-g91.mp4": "c908058c4b",
 "take-g92.mp4": "7d538fb23a",
-"takes.json": "033bd724b6",
+"takes.json": "825728dcde",
 "vo-arthur-1-t.mp3": "6ccaaab30f",
 "vo-arthur-1.mp3": "1aa4577d6b",
 "vo-arthur-2-t.mp3": "23ab99d3e1",

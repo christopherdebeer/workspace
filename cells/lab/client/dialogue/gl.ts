@@ -169,8 +169,8 @@ const UVLOC = [5, 6, 7, 8, 11, 12], WLOC = [9, 13, 14];
 const ACTOR_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; layout(location=3) in float conf; layout(location=4) in float reg; layout(location=10) in vec2 lid;
 ${UVLOC.map((l, i) => `layout(location=${l}) in vec4 uvp${i};`).join(' ')} ${WLOC.map((l, i) => `layout(location=${l}) in vec4 ow${i};`).join(' ')}
-uniform mat4 vp, model, modelRest; uniform int twist; uniform vec3 eyeL, eyeR; uniform float gaze, lidFollow, blink; uniform vec4 cardX, cardY;
-out vec3 vN, vW, vE, vCen; out vec2 vUv, vLens, vBl; out float vC, vR, vLw; ${UVLOC.map((_, i) => `out vec4 vUvp${i};`).join(' ')} ${WLOC.map((_, i) => `out vec4 vOw${i};`).join(' ')}
+uniform mat4 vp, model, modelRest; uniform int twist; uniform vec3 eyeL, eyeR, mouthC, cornerL, cornerR; uniform float gaze, lidFollow, blink, smile; uniform vec4 cardX, cardY;
+out vec3 vN, vW, vE, vCen; out vec2 vUv, vLens, vBl, vSm; out float vC, vR, vLw, vSmW; ${UVLOC.map((_, i) => `out vec4 vUvp${i};`).join(' ')} ${WLOC.map((_, i) => `out vec4 vOw${i};`).join(' ')}
 // (the eye's mechanism, eyes.py: the upper lid turns with the globe about its centre, + up)
 vec3 rx(vec3 d, float a){ return vec3(d.x, d.y*cos(a)+d.z*sin(a), -d.y*sin(a)+d.z*cos(a)); }
 void main(){
@@ -179,6 +179,12 @@ void main(){
   vLens=vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.)));            // (the lid's own picture, where it is before a blink moves it)
   if(lid.x>0.&&blink>0.){ float b=-blink*.5*(gaze*lidFollow+.35)*lid.x; q=c+rx(q-c,b); nn=rx(nn,b); }   // (a blink: the lid partly down over the globe; the rest is the blink card's picture)
   vBl=vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.)));
+  // (a smile (devtools/actor/smile.py): the mouth's corners drawn up, out and a little back, fading over 2 cm; the smile
+  // card's picture where each point now is, round the mouth and up the cheeks)
+  vSmW=(1.-smoothstep(.035,.055,distance(q.xy,mouthC.xy)))*step(mouthC.z-.045,q.z)*step(.5,1.-step(3.5,reg));
+  if(smile>0.){ float fr=1.-smoothstep(.006,.022,distance(q,cornerR)), fl=1.-smoothstep(.006,.022,distance(q,cornerL));
+    q+=smile*(max(fr,fl)*vec3(0.,.0025,-.001)+vec3(.0012*(fl-fr),0.,0.))*step(mouthC.z-.03,q.z); }
+  vSm=vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.)));
   // (the neck, 7m: where the head turns on a body that stays (a card's collar), the turn fades in up the neck, nothing at
   // its base (15.5 cm below the eyes, the collar) to all of it just under the chin (12.5 cm below): the neck twists instead of the
   // whole head swinging rigidly and uncovering what's behind the collar)
@@ -191,7 +197,7 @@ const OBS_ACC = Array.from({ length: ACTOR_OBS }, (_, k) => {
   return `if(nobs>${k}){ vec4 a=texture(ot${k},${uvx}); float w=${wx}*a.a; acc+=a.rgb*w; wsum+=w; if(w>bw){ bw=w; bi=${k}; } }`;
 }).join('\n    ');
 const ACTOR_FS = `#version 300 es
-precision highp float; in vec3 vN, vW, vE, vCen; in vec2 vUv, vLens, vBl; in float vC, vR, vLw; ${UVLOC.map((_, i) => `in vec4 vUvp${i};`).join(' ')} ${WLOC.map((_, i) => `in vec4 vOw${i};`).join(' ')} uniform sampler2D tex, lens, blinkTex, ${Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`).join(', ')}; uniform int mode, nobs, hasLens, hasBlink, hasFill; uniform vec3 eye, fillSkin, fillEar, fillHair; uniform float flag, gaze, gazeYaw, gazeLens, blink; uniform vec4 cardX, cardY; out vec4 o;
+precision highp float; in vec3 vN, vW, vE, vCen; in vec2 vUv, vLens, vBl, vSm; in float vC, vR, vLw, vSmW; ${UVLOC.map((_, i) => `in vec4 vUvp${i};`).join(' ')} ${WLOC.map((_, i) => `in vec4 vOw${i};`).join(' ')} uniform sampler2D tex, lens, blinkTex, smileTex, ${Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`).join(', ')}; uniform int mode, nobs, hasLens, hasBlink, hasSmile, hasFill; uniform vec3 eye, fillSkin, fillEar, fillHair; uniform float flag, gaze, gazeYaw, gazeLens, blink, smile; uniform vec4 cardX, cardY; out vec4 o;
 vec3 rx(vec3 d, float a){ return vec3(d.x, d.y*cos(a)+d.z*sin(a), -d.y*sin(a)+d.z*cos(a)); }
 vec3 ry(vec3 d, float a){ return vec3(d.x*cos(a)+d.z*sin(a), d.y, -d.x*sin(a)+d.z*cos(a)); }
 vec2 card(vec3 q){ return vec2(dot(cardX,vec4(q,1.)),dot(cardY,vec4(q,1.))); }
@@ -216,6 +222,8 @@ void main(){
   }
   // (a blink: the card's blink control (the same framing, his eyes closed) round the eye, where each point now is)
   if(hasBlink>0&&blink>0.&&vLw>0.){ vec4 bc=texture(blinkTex,vBl); float m=blink*vLw*smoothstep(.4,.8,bc.a); tc.rgb=mix(tc.rgb,bc.rgb,m); k=max(k,m); }
+  // (a smile: the smile card (the identity card edited in place round the mouth) where each point now is)
+  if(hasSmile>0&&smile>0.&&vSmW>0.){ vec4 sc=texture(smileTex,vSm); float m=smile*vSmW*smoothstep(.4,.8,sc.a); tc.rgb=mix(tc.rgb,sc.rgb,m); k=max(k,m); }
   // (the observations where the card's confidence fails, each by its weight and its own cutout)
   vec3 acc=tc.rgb*k; float wsum=k; float bw=k; int bi=-1;   // (the strongest source: -1 the card)
   {
@@ -239,7 +247,7 @@ precision mediump float; in vec3 vc; out vec4 o; void main(){ o=vec4(vc,1.); }`;
 /** the camera a relief is made from, its head's small motion, and the whole of one to draw (drawRelief) */
 /** an actor's eyes this frame (eyes.py): the gaze off reading (radians, + up) and to the side (`yaw`, + his left), the lens card and its gaze, how far the
  * upper lid follows, the eyes' centres in head space and the card's affine camera (head metres → card uv) */
-export type ActorEyes = { gaze: number; yaw?: number; blink?: number; blinkTex?: string; gazeLens: number; lidFollow: number; lensTex: string; left: V3; right: V3; cardAffine: [number[], number[]] };
+export type ActorEyes = { gaze: number; yaw?: number; blink?: number; blinkTex?: string; smile?: number; smileTex?: string; mouth?: { centre: V3; left: V3; right: V3 }; gazeLens: number; lidFollow: number; lensTex: string; left: V3; right: V3; cardAffine: [number[], number[]] };
 export type ReliefRef = { eye: V3; fw: V3; rt: V3; up: V3; tan2: [number, number] };
 export type ReliefHead = { pivot: V3; axis: V3; rise: [number, number]; yaw: number; pitch: number;
   /** the trunk's twist on the hips: about the vertical through `at`, faded in from the hips' height to the shoulders' */
@@ -348,7 +356,7 @@ export class Renderer {
     this.card = compile(gl, CARD_VS, CARD_FS);
     this.cu = Object.fromEntries(['tex', 'gain', 'depth', 'add'].map((k) => [k, gl.getUniformLocation(this.card, k)]));
     this.actor = compile(gl, ACTOR_VS, ACTOR_FS);
-    this.au = Object.fromEntries(['vp', 'model', 'modelRest', 'twist', 'tex', 'mode', 'eye', 'flag', ...Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`), 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'blink', 'blinkTex', 'hasBlink', 'hasFill', 'fillSkin', 'fillEar', 'fillHair', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
+    this.au = Object.fromEntries(['vp', 'model', 'modelRest', 'twist', 'tex', 'mode', 'eye', 'flag', ...Array.from({ length: ACTOR_OBS }, (_, k) => `ot${k}`), 'nobs', 'lens', 'hasLens', 'eyeL', 'eyeR', 'gaze', 'gazeYaw', 'gazeLens', 'lidFollow', 'blink', 'blinkTex', 'hasBlink', 'smile', 'smileTex', 'hasSmile', 'mouthC', 'cornerL', 'cornerR', 'hasFill', 'fillSkin', 'fillEar', 'fillHair', 'cardX', 'cardY'].map((x) => [x, gl.getUniformLocation(this.actor, x)]));
     this.relief = compile(gl, RELIEF_VS, RELIEF_FS);
     this.ru = Object.fromEntries(['c0', 'c1', 'c2', 'c3', 'eye', 'fw', 'rt', 'up', 'tan2', 'hd', 'k', 'vp', 'tex', 'piv', 'pax', 'yr', 'yaw', 'pitch', 'tpiv', 'tyr', 'tyaw', 'add', 'gain', 'ci0', 'ci1', 'ci2', 'cm0', 'cm1', 'cm2', 'cw0', 'cw1', 'cw2', 'csz', 'cut', 'useCut'].map((x) => [x, gl.getUniformLocation(this.relief, x)]));
     this.cvao = gl.createVertexArray()!; gl.bindVertexArray(this.cvao);
@@ -641,6 +649,10 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE1 + ACTOR_OBS); gl.bindTexture(gl.TEXTURE_2D, lt ?? t ?? null); gl.uniform1i(this.au.lens, 1 + ACTOR_OBS);
     const bt = eyes?.blinkTex ? this.cardTex.get(eyes.blinkTex) : undefined;
     gl.uniform1i(this.au.hasBlink, bt ? 1 : 0); gl.activeTexture(gl.TEXTURE2 + ACTOR_OBS); gl.bindTexture(gl.TEXTURE_2D, bt ?? t ?? null); gl.uniform1i(this.au.blinkTex, 2 + ACTOR_OBS);
+    const st = eyes?.smileTex && eyes.mouth ? this.cardTex.get(eyes.smileTex) : undefined;
+    gl.uniform1i(this.au.hasSmile, st ? 1 : 0); gl.uniform1f(this.au.smile, st ? eyes?.smile ?? 0 : 0);
+    gl.uniform3fv(this.au.mouthC, eyes?.mouth?.centre ?? [0, -1, 0]); gl.uniform3fv(this.au.cornerL, eyes?.mouth?.left ?? [0, -1, 0]); gl.uniform3fv(this.au.cornerR, eyes?.mouth?.right ?? [0, -1, 0]);
+    gl.activeTexture(gl.TEXTURE3 + ACTOR_OBS); gl.bindTexture(gl.TEXTURE_2D, st ?? t ?? null); gl.uniform1i(this.au.smileTex, 3 + ACTOR_OBS);
     for (let k = 0; k < ACTOR_OBS; k++) { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D, (k < nobs ? ot[k] : t) ?? null); gl.uniform1i(this.au[`ot${k}`], 1 + k); }
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);

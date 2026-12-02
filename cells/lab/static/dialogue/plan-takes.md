@@ -211,7 +211,17 @@ moves into devtools beside dialogue-keys.mjs.
    enters at 47). The option (`?cut=g&lead=9`, "Cut G · Shot 9 starts early" in the Cut menu) enters at frame 18,
    1.21 s sooner, over the end of the Stranger's line; its cost, the Stranger's smile at the end of take 81 (from
    frame 84), is recorded with it. Which one the film uses is the director's choice; the default is unchanged.
-3. Can William's persistent head smile? Before any tracking.
+3. **Answered (2026-12-02): yes, a small closed smile; the eyes don't join in yet.** The persistent head gains a smile
+   channel built like the blink: the mouth's corners drawn up, out and back over 2 cm (the head's own landmarks 61,
+   291), and a smile card, his identity card edited in place round the mouth and cheeks, painted where each point now
+   is through the card's affine camera. The card comes from the footage, not a new generation: take 191 frame 48 (his
+   half-amused smile) registered into a-william-direct by the 478 landmarks, its near half mirrored for the far half
+   (the take's face is turned 45°), colour from the card (`devtools/actor/smile.py`). The same image is a `smile`
+   control on his relief card (controls.py), so the card can smile too. Front-on it reads as a closed, upturned,
+   private smile; at 40° the near corner lifts. Limits: the eyes and cheeks under them don't move (a smile that
+   reaches the eyes needs a lower-lid and cheek control, which neither the head nor the card has), and the lower face
+   is softer than the card (the take's face is about 200 px wide). Check: `?actor=lab&smile=1` (`&cy=-40` for the
+   angle). Nothing in the film uses it yet: that is the pilot (4).
 4. The shot 19 pilot (three versions), with shot 9; blind screening at phone size from C3, then C2; the half-second test.
 5. The body: shot 22, then shot 6.
 6. Close the loop: an approved performance drives revised blocking, another camera, or conditioning frames for a
