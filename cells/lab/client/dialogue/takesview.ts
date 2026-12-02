@@ -1,0 +1,111 @@
+/**
+ * The sheet's Takes tab: every generated take of the shot the film is on, from the takes ledger
+ * (static/dialogue/takes.json, devtools/takes/ledger.mjs). For each: its verdict and lineage (what its retake changed),
+ * the request as sent (settings, prompt, ordered inputs and where each came from), the job, the measures, the take
+ * itself (the whole of it, or only the stretch cut G plays), and a draft retake: the request as it would be sent, edited
+ * here, copied out; nothing is generated from the sheet.
+ */
+interface Input { role: string; mediaId: string; name: string | null; source: Record<string, unknown> & { kind: string }; stored: { key: string; sha256: string } | null }
+interface Rec {
+  id: string; index: number; shot: number; status: string | null; parent: number | null; change: string | null;
+  request: { exactness: string; revisions: number; note: string | null; settings: Record<string, unknown>; prompt: string; inputs: Input[] };
+  generation: { jobId: string | null; resultUrl: string | null } | null;
+  outputs: { raw: { key: string; sha256: string } | null; playback: { file: string; what: string } | null } | null;
+  measures: { secs: number; first: { edgesKept: number }; last: { edgesKept: number }; camera: { driftPx: number }; flicker: { worst: number } } | null;
+  speech: number | number[] | null;
+  review: { verdict: string | null; cutSelection: string | null; motionReference: string };
+  edit: { available: number[]; used: number[]; unused: string | null; anchors: { line: string; filmX: number; takeT: number }[] } | null;
+}
+let ledger: Promise<{ records: Rec[] }> | null = null;
+const load = (): Promise<{ records: Rec[] }> => (ledger ??= fetch((document.documentElement.dataset.assets ?? '') + 'takes.json').then((r) => r.json()));
+
+function h(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+function dl(rows: [string, string | null | undefined][]) {
+  const d = h('dl');
+  for (const [k, v] of rows) { if (v === undefined) continue; d.append(h('dt', '', k), h('dd', '', v === null || v === '' ? '—' : v)); }
+  return d;
+}
+const ORDER: Record<string, number> = { winner: 0, provisional: 1, test: 2, superseded: 3, rejected: 4, skipped: 5 };
+const LABEL: Record<string, string> = { winner: 'in the film', provisional: 'in the film, provisionally', superseded: 'superseded', rejected: 'rejected', skipped: 'never generated (skipped)', test: 'a test' };
+function where(i: Input): string {
+  const s = i.source;
+  if (s.kind === 'render') return `render of shot ${s.shot} at ${s.u} of it, ${s.cards ? 'with the cards' : 'blocked out (cards off)'}, commit ${s.commit}`;
+  if (s.kind === 'card') return `card ${s.file}`;
+  if (s.kind === 'audio-guide') return `audio guide: ${(s.lines as string[]).join(' + ')}, padded to ${s.pad} s`;
+  return 'unknown';
+}
+/** sentences in b that aren't in a: what a retake's prompt added */
+function added(a: string, b: string) {
+  const sa = new Set(a.split(/(?<=[.!?])\s+/));
+  return b.split(/(?<=[.!?])\s+/).filter((x) => !sa.has(x));
+}
+
+function card(r: Rec, all: Rec[]): HTMLElement {
+  const c = h('div', 'card take');
+  const parent = r.parent !== null ? all.find((x) => x.index === r.parent) : undefined;
+  c.append(h('h4', '', `${r.id} · ${LABEL[r.status ?? ''] ?? r.status ?? '—'}${parent ? ` · retake of ${parent.id}` : ''}`));
+  if (r.change) c.append(h('p', 'lead', `What changed: ${r.change}`));
+  if (r.review.verdict) c.append(h('p', '', r.review.verdict));
+  const pb = r.outputs?.playback;
+  if (pb) {
+    const v = h('video') as HTMLVideoElement;
+    Object.assign(v, { muted: true, playsInline: true, controls: true, preload: 'metadata' });
+    v.src = (document.documentElement.dataset.assets ?? '') + pb.file;
+    const bar = h('div', 'takebar');
+    const whole = h('button', '', 'Play the whole take');
+    whole.onclick = () => { v.ontimeupdate = null; v.currentTime = 0; v.play().catch(() => {}); };
+    bar.append(whole);
+    if (r.edit) {
+      const used = h('button', '', `Play cut G's stretch (${r.edit.used[0]}-${r.edit.used[1]} s)`);
+      used.onclick = () => { const [a, b] = r.edit!.used; v.currentTime = a; v.ontimeupdate = () => { if (v.currentTime >= b) { v.pause(); v.ontimeupdate = null; } }; v.play().catch(() => {}); };
+      bar.append(used);
+    }
+    c.append(v, bar);
+  }
+  const s = r.request.settings;
+  c.append(dl([
+    ['Request', `${r.request.exactness}${r.request.revisions > 1 ? ` (written ${r.request.revisions} times; the last is shown)` : ''}`],
+    ['Settings', `${s.model}, ${s.mode ?? ''} ${s.resolution ?? ''}, ${s.duration} s, audio ${s.generate_audio ? 'on' : 'off'}`],
+    ['Job', r.generation?.jobId ?? null],
+    ['Measures', r.measures ? `drift ${r.measures.camera.driftPx} px; edges kept ${r.measures.first.edgesKept} at the start, ${r.measures.last.edgesKept} at the end; flicker ${r.measures.flicker.worst}` : undefined],
+    ['Speech', r.speech === null ? undefined : `generated onset${Array.isArray(r.speech) ? 's' : ''} ${Array.isArray(r.speech) ? r.speech.join(', ') : r.speech} s`],
+    ['Edit', r.edit ? `cut G plays ${r.edit.used[0]}-${r.edit.used[1]} s of 0-${r.edit.available[1]} s${r.edit.unused ? `; ${r.edit.unused}` : ''}` : undefined],
+    ['Motion reference', r.review.motionReference],
+  ]));
+  const det = h('details'); det.append(h('summary', '', 'The prompt and inputs as sent'));
+  det.append(h('p', 'script', r.request.prompt));
+  if (parent) {
+    const add = added(parent.request.prompt, r.request.prompt);
+    const was = new Set(parent.request.inputs.map((i) => i.mediaId)), now = new Set(r.request.inputs.map((i) => i.mediaId));
+    const inAdd = r.request.inputs.filter((i) => !was.has(i.mediaId)).map((i) => i.name), inDrop = parent.request.inputs.filter((i) => !now.has(i.mediaId)).map((i) => i.name);
+    det.append(h('h4', '', `Against ${parent.id}`), dl([
+      ['Inputs added', inAdd.join(', ') || 'none'], ['Inputs dropped', inDrop.join(', ') || 'none'],
+      ['Prompt sentences dropped', added(r.request.prompt, parent.request.prompt).join('\n') || 'none'],
+      ['Prompt sentences added (a reworded sentence shows as dropped, then added)', add.length ? add.join('\n') : 'none'],
+    ]));
+  }
+  det.append(dl(r.request.inputs.map((i, k) => [`${k + 1}. ${i.role.replace('_', ' ')}`, `${i.name ?? i.mediaId}: ${where(i)}${i.stored ? `\nstored ${i.stored.key}` : ''}`] as [string, string])));
+  c.append(det);
+  const fork = h('details'); fork.append(h('summary', '', 'Draft a retake (nothing is generated from here)'));
+  const ta = h('textarea', 'draft') as HTMLTextAreaElement;
+  const req = { model: s.model, ...s, prompt: r.request.prompt, medias: r.request.inputs.map((i) => ({ role: i.role, value: i.mediaId })) };
+  ta.value = JSON.stringify(req, null, 1);
+  const copy = h('button', '', 'Copy the request');
+  copy.onclick = () => navigator.clipboard?.writeText(ta.value);
+  fork.append(h('p', 'lead', `A draft from ${r.id}: edit it, then copy it to the generation queue. It isn't a take until someone generates it.`), ta, copy);
+  c.append(fork);
+  return c;
+}
+
+export function takesView(shot: number): HTMLElement {
+  const v = h('div');
+  v.append(h('h3', '', `Shot ${shot}: generated takes`), h('p', 'lead', 'Loading the takes ledger…'));
+  load().then((L) => {
+    const rs = L.records.filter((r) => r.shot === shot).sort((a, b) => (ORDER[a.status ?? ''] ?? 9) - (ORDER[b.status ?? ''] ?? 9) || a.index - b.index);
+    v.replaceChildren(h('h3', '', `Shot ${shot}: generated takes`));
+    if (!rs.length) { v.append(h('p', 'lead', 'No generated takes of this shot yet.')); return; }
+    v.append(h('p', 'lead', `${rs.length} take${rs.length > 1 ? 's' : ''}, from the takes ledger (static/dialogue/takes.json). The one in the film first.`));
+    for (const r of rs) v.append(card(r, L.records));
+  }).catch(() => v.replaceChildren(h('p', 'lead', 'The takes ledger could not be loaded.')));
+  return v;
+}

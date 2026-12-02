@@ -1,0 +1,990 @@
+{
+ "g101": {
+  "frames": 217,
+  "fps": 24,
+  "secs": 9.04,
+  "first": {
+   "ssim": 0.546,
+   "edgesKept": 0.854
+  },
+  "last": {
+   "ssim": 0.541,
+   "edgesKept": 0.869
+  },
+  "camera": {
+   "driftPx": 2.4,
+   "endPx": 1.4,
+   "jitterPx": 0.05
+  },
+  "flicker": {
+   "worst": 0.27,
+   "mean": 0.09
+  },
+  "against": {
+   "start": "b10-start.jpg",
+   "end": "b10-end.jpg"
+  }
+ },
+ "g11": {
+  "frames": 121,
+  "fps": 24,
+  "secs": 5.04,
+  "first": {
+   "ssim": 0.706,
+   "edgesKept": 0.66
+  },
+  "last": {
+   "ssim": 0.693,
+   "edgesKept": 0.674
+  },
+  "camera": {
+   "driftPx": 40.4,
+   "endPx": 38.2,
+   "jitterPx": 0.57
+  },
+  "flicker": {
+   "worst": 1.17,
+   "mean": 0.25
+  },
+  "against": {
+   "start": "b01-start.jpg",
+   "end": "b01-end.jpg"
+  }
+ },
+ "g111": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.532,
+   "edgesKept": 0.885
+  },
+  "last": {
+   "ssim": 0.526,
+   "edgesKept": 0.876
+  },
+  "camera": {
+   "driftPx": 3.7,
+   "endPx": 1.8,
+   "jitterPx": 0.11
+  },
+  "flicker": {
+   "worst": 0.2,
+   "mean": 0.071
+  },
+  "against": {
+   "start": "b11-start.jpg",
+   "end": "b11-end.jpg"
+  }
+ },
+ "g112": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.528,
+   "edgesKept": 0.85
+  },
+  "last": {
+   "ssim": 0.531,
+   "edgesKept": 0.861
+  },
+  "camera": {
+   "driftPx": 3.5,
+   "endPx": 3.3,
+   "jitterPx": 0.18
+  },
+  "flicker": {
+   "worst": 0.24,
+   "mean": 0.083
+  },
+  "against": {
+   "start": "b11-start.jpg",
+   "end": "b11-end.jpg"
+  }
+ },
+ "g12": {
+  "frames": 121,
+  "fps": 24,
+  "secs": 5.04,
+  "first": {
+   "ssim": 0.523,
+   "edgesKept": 0.304
+  },
+  "last": {
+   "ssim": 0.525,
+   "edgesKept": 0.309
+  },
+  "camera": {
+   "driftPx": 50.1,
+   "endPx": 50.1,
+   "jitterPx": 0.45
+  },
+  "flicker": {
+   "worst": 0.26,
+   "mean": 0.071
+  },
+  "against": {
+   "start": "b01-start.jpg",
+   "end": "b01-end.jpg"
+  }
+ },
+ "g121": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.593,
+   "edgesKept": 0.833
+  },
+  "last": {
+   "ssim": 0.579,
+   "edgesKept": 0.829
+  },
+  "camera": {
+   "driftPx": 0.9,
+   "endPx": 0.3,
+   "jitterPx": 0.03
+  },
+  "flicker": {
+   "worst": 0.13,
+   "mean": 0.035
+  },
+  "against": {
+   "start": "b12-start.jpg",
+   "end": "b12-end.jpg"
+  }
+ },
+ "g122": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.533,
+   "edgesKept": 0.833
+  },
+  "last": {
+   "ssim": 0.525,
+   "edgesKept": 0.818
+  },
+  "camera": {
+   "driftPx": 4.5,
+   "endPx": 0.4,
+   "jitterPx": 0.1
+  },
+  "flicker": {
+   "worst": 0.2,
+   "mean": 0.065
+  },
+  "against": {
+   "start": "b12-start.jpg",
+   "end": "b12-end.jpg"
+  }
+ },
+ "g131": {
+  "frames": 121,
+  "fps": 24,
+  "secs": 5.04,
+  "first": {
+   "ssim": 0.646,
+   "edgesKept": 0.832
+  },
+  "last": {
+   "ssim": 0.669,
+   "edgesKept": 0.856
+  },
+  "camera": {
+   "driftPx": 0.8,
+   "endPx": 0.5,
+   "jitterPx": 0.12
+  },
+  "flicker": {
+   "worst": 2.23,
+   "mean": 0.276
+  },
+  "against": {
+   "start": "b13-start.jpg",
+   "end": "b13-end.jpg"
+  }
+ },
+ "g141": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.385,
+   "edgesKept": 0.622
+  },
+  "last": {
+   "ssim": 0.377,
+   "edgesKept": 0.628
+  },
+  "camera": {
+   "driftPx": 7.6,
+   "endPx": 6.5,
+   "jitterPx": 0.2
+  },
+  "flicker": {
+   "worst": 0.48,
+   "mean": 0.17
+  },
+  "against": {
+   "start": "b14-start.jpg",
+   "end": "b14-end.jpg"
+  }
+ },
+ "g151": {
+  "frames": 361,
+  "fps": 24,
+  "secs": 15.04,
+  "first": {
+   "ssim": 0.524,
+   "edgesKept": 0.849
+  },
+  "last": {
+   "ssim": 0.518,
+   "edgesKept": 0.847
+  },
+  "camera": {
+   "driftPx": 1.5,
+   "endPx": 1.3,
+   "jitterPx": 0.06
+  },
+  "flicker": {
+   "worst": 0.27,
+   "mean": 0.102
+  },
+  "against": {
+   "start": "b15-start.jpg",
+   "end": "b15-end.jpg"
+  }
+ },
+ "g161": {
+  "frames": 169,
+  "fps": 24,
+  "secs": 7.04,
+  "first": {
+   "ssim": 0.543,
+   "edgesKept": 0.851
+  },
+  "last": {
+   "ssim": 0.538,
+   "edgesKept": 0.84
+  },
+  "camera": {
+   "driftPx": 2,
+   "endPx": 0.7,
+   "jitterPx": 0.08
+  },
+  "flicker": {
+   "worst": 0.3,
+   "mean": 0.134
+  },
+  "against": {
+   "start": "b16-start.jpg",
+   "end": "b16-end.jpg"
+  }
+ },
+ "g171": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.542,
+   "edgesKept": 0.824
+  },
+  "last": {
+   "ssim": 0.533,
+   "edgesKept": 0.829
+  },
+  "camera": {
+   "driftPx": 1,
+   "endPx": 0.5,
+   "jitterPx": 0.06
+  },
+  "flicker": {
+   "worst": 0.22,
+   "mean": 0.062
+  },
+  "against": {
+   "start": "b17-start.jpg",
+   "end": "b17-end.jpg"
+  }
+ },
+ "g181": {
+  "frames": 241,
+  "fps": 24,
+  "secs": 10.04,
+  "first": {
+   "ssim": 0.532,
+   "edgesKept": 0.84
+  },
+  "last": {
+   "ssim": 0.519,
+   "edgesKept": 0.826
+  },
+  "camera": {
+   "driftPx": 3.4,
+   "endPx": 3.3,
+   "jitterPx": 0.08
+  },
+  "flicker": {
+   "worst": 0.45,
+   "mean": 0.21
+  },
+  "against": {
+   "start": "b18-start.jpg",
+   "end": "b18-end.jpg"
+  }
+ },
+ "g191": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.526,
+   "edgesKept": 0.88
+  },
+  "last": {
+   "ssim": 0.52,
+   "edgesKept": 0.893
+  },
+  "camera": {
+   "driftPx": 4.2,
+   "endPx": 2.9,
+   "jitterPx": 0.15
+  },
+  "flicker": {
+   "worst": 0.3,
+   "mean": 0.079
+  },
+  "against": {
+   "start": "b19-start.jpg",
+   "end": "b19-end.jpg"
+  }
+ },
+ "g201": {
+  "frames": 121,
+  "fps": 24,
+  "secs": 5.04,
+  "first": {
+   "ssim": 0.566,
+   "edgesKept": 0.807
+  },
+  "last": {
+   "ssim": 0.558,
+   "edgesKept": 0.83
+  },
+  "camera": {
+   "driftPx": 4,
+   "endPx": 2.5,
+   "jitterPx": 0.13
+  },
+  "flicker": {
+   "worst": 0.3,
+   "mean": 0.13
+  },
+  "against": {
+   "start": "b20-start.jpg",
+   "end": "b20-end.jpg"
+  }
+ },
+ "g21": {
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.484,
+   "edgesKept": 0.868
+  },
+  "last": {
+   "ssim": 0.475,
+   "edgesKept": 0.879
+  },
+  "camera": {
+   "driftPx": 0.3,
+   "endPx": 0.2,
+   "jitterPx": 0.02
+  },
+  "flicker": {
+   "worst": 0.23,
+   "mean": 0.054
+  },
+  "against": {
+   "start": "b02-start.jpg",
+   "end": "b02-end.jpg"
+  }
+ },
+ "g211": {
+  "frames": 121,
+  "fps": 24,
+  "secs": 5.04,
+  "first": {
+   "ssim": 0.489,
+   "edgesKept": 0.856
+  },
+  "last": {
+   "ssim": 0.469,
+   "edgesKept": 0.865
+  },
+  "camera": {
+   "driftPx": 1.9,
+   "endPx": 1.8,
+   "jitterPx": 0.04
+  },
+  "flicker": {
+   "worst": 0.23,
+   "mean": 0.09
+  },
+  "against": {
+   "start": "b21-start.jpg",
+   "end": "b21-end.jpg"
+  }
+ },
+ "g221": {
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.575,
+   "edgesKept": 0.885
+  },
+  "last": {
+   "ssim": 0.568,
+   "edgesKept": 0.904
+  },
+  "camera": {
+   "driftPx": 17.4,
+   "endPx": 17.4,
+   "jitterPx": 0.24
+  },
+  "flicker": {
+   "worst": 0.61,
+   "mean": 0.125
+  },
+  "against": {
+   "start": "b22-start.jpg",
+   "end": "b22-end.jpg"
+  }
+ },
+ "g222": {
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.577,
+   "edgesKept": 0.885
+  },
+  "last": {
+   "ssim": 0.581,
+   "edgesKept": 0.855
+  },
+  "camera": {
+   "driftPx": 7,
+   "endPx": 6.9,
+   "jitterPx": 0.17
+  },
+  "flicker": {
+   "worst": 0.55,
+   "mean": 0.119
+  },
+  "against": {
+   "start": "b22-start.jpg",
+   "end": "b22-end.jpg"
+  }
+ },
+ "g231": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.593,
+   "edgesKept": 0.815
+  },
+  "last": {
+   "ssim": 0.589,
+   "edgesKept": 0.826
+  },
+  "camera": {
+   "driftPx": 4,
+   "endPx": 3.9,
+   "jitterPx": 0.06
+  },
+  "flicker": {
+   "worst": 0.23,
+   "mean": 0.104
+  },
+  "against": {
+   "start": "b23-start.jpg",
+   "end": "b23-end.jpg"
+  }
+ },
+ "g241": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.509,
+   "edgesKept": 0.623
+  },
+  "last": {
+   "ssim": 0.482,
+   "edgesKept": 0.324
+  },
+  "camera": {
+   "driftPx": 15.3,
+   "endPx": 0.8,
+   "jitterPx": 1.13
+  },
+  "flicker": {
+   "worst": 7.09,
+   "mean": 1.009
+  },
+  "against": {
+   "start": "b24-start.jpg",
+   "end": "b24-end.jpg"
+  }
+ },
+ "g251": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.598,
+   "edgesKept": 0.802
+  },
+  "last": {
+   "ssim": 0.589,
+   "edgesKept": 0.825
+  },
+  "camera": {
+   "driftPx": 3.2,
+   "endPx": 1.5,
+   "jitterPx": 0.12
+  },
+  "flicker": {
+   "worst": 0.24,
+   "mean": 0.09
+  },
+  "against": {
+   "start": "b25-start.jpg",
+   "end": "b25-end.jpg"
+  }
+ },
+ "g261": {
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.619,
+   "edgesKept": 0.809
+  },
+  "last": {
+   "ssim": 0.58,
+   "edgesKept": 0.702
+  },
+  "camera": {
+   "driftPx": 126.6,
+   "endPx": 126.6,
+   "jitterPx": 0.88
+  },
+  "flicker": {
+   "worst": 0.33,
+   "mean": 0.114
+  },
+  "against": {
+   "start": "b26-start.jpg",
+   "end": "b26-end.jpg"
+  }
+ },
+ "g262": {
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.65,
+   "edgesKept": 0.931
+  },
+  "last": {
+   "ssim": 0.64,
+   "edgesKept": 0.68
+  },
+  "camera": {
+   "driftPx": 250.4,
+   "endPx": 135.3,
+   "jitterPx": 3.42
+  },
+  "flicker": {
+   "worst": 2.44,
+   "mean": 0.352
+  },
+  "against": {
+   "start": "b26-start.jpg",
+   "end": "b26-end.jpg"
+  }
+ },
+ "g31": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.607,
+   "edgesKept": 0.575
+  },
+  "last": {
+   "ssim": 0.636,
+   "edgesKept": 0.796
+  },
+  "camera": {
+   "driftPx": 2.8,
+   "endPx": 2.3,
+   "jitterPx": 0.22
+  },
+  "flicker": {
+   "worst": 0.34,
+   "mean": 0.163
+  },
+  "against": {
+   "start": "b03-start.jpg",
+   "end": "b03-end.jpg"
+  }
+ },
+ "g32": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.497,
+   "edgesKept": 0.148
+  },
+  "last": {
+   "ssim": 0.499,
+   "edgesKept": 0.153
+  },
+  "camera": {
+   "driftPx": 3.3,
+   "endPx": 1.3,
+   "jitterPx": 0.43
+  },
+  "flicker": {
+   "worst": 4.6,
+   "mean": 0.95
+  },
+  "against": {
+   "start": "b03-start.jpg",
+   "end": "b03-end.jpg"
+  }
+ },
+ "g41": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.541,
+   "edgesKept": 0.86
+  },
+  "last": {
+   "ssim": 0.539,
+   "edgesKept": 0.866
+  },
+  "camera": {
+   "driftPx": 0.5,
+   "endPx": 0.5,
+   "jitterPx": 0.02
+  },
+  "flicker": {
+   "worst": 0.17,
+   "mean": 0.062
+  },
+  "against": {
+   "start": "b04-start.jpg",
+   "end": "b04-end.jpg"
+  }
+ },
+ "g51": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.6,
+   "edgesKept": 0.877
+  },
+  "last": {
+   "ssim": 0.609,
+   "edgesKept": 0.815
+  },
+  "camera": {
+   "driftPx": 8.7,
+   "endPx": 6.1,
+   "jitterPx": 0.32
+  },
+  "flicker": {
+   "worst": 1.61,
+   "mean": 0.263
+  },
+  "against": {
+   "start": "k05-start.jpg",
+   "end": "k05-end.jpg"
+  }
+ },
+ "g52": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.62,
+   "edgesKept": 0.839
+  },
+  "last": {
+   "ssim": 0.682,
+   "edgesKept": 0.863
+  },
+  "camera": {
+   "driftPx": 12.6,
+   "endPx": 8,
+   "jitterPx": 0.29
+  },
+  "flicker": {
+   "worst": 1.34,
+   "mean": 0.231
+  },
+  "against": {
+   "start": "b05-start.jpg",
+   "end": "b05-end.jpg"
+  }
+ },
+ "g53": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.619,
+   "edgesKept": 0.811
+  },
+  "last": {
+   "ssim": 0.693,
+   "edgesKept": 0.866
+  },
+  "camera": {
+   "driftPx": 8.4,
+   "endPx": 8,
+   "jitterPx": 0.27
+  },
+  "flicker": {
+   "worst": 1.93,
+   "mean": 0.256
+  },
+  "against": {
+   "start": "b05-start.jpg",
+   "end": "b05-end.jpg"
+  }
+ },
+ "g61": {
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.481,
+   "edgesKept": 0.862
+  },
+  "last": {
+   "ssim": 0.481,
+   "edgesKept": 0.875
+  },
+  "camera": {
+   "driftPx": 11.2,
+   "endPx": 10.1,
+   "jitterPx": 0.11
+  },
+  "flicker": {
+   "worst": 0.21,
+   "mean": 0.061
+  },
+  "against": {
+   "start": "k06-start.jpg",
+   "end": "k06-end.jpg"
+  }
+ },
+ "g62": {
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.469,
+   "edgesKept": 0.876
+  },
+  "last": {
+   "ssim": 0.467,
+   "edgesKept": 0.865
+  },
+  "camera": {
+   "driftPx": 13.7,
+   "endPx": 12.6,
+   "jitterPx": 0.16
+  },
+  "flicker": {
+   "worst": 0.45,
+   "mean": 0.063
+  },
+  "against": {
+   "start": "b06-start.jpg",
+   "end": "b06-end.jpg"
+  }
+ },
+ "g63": {
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.468,
+   "edgesKept": 0.865
+  },
+  "last": {
+   "ssim": 0.468,
+   "edgesKept": 0.867
+  },
+  "camera": {
+   "driftPx": 6,
+   "endPx": 3.8,
+   "jitterPx": 0.16
+  },
+  "flicker": {
+   "worst": 0.31,
+   "mean": 0.055
+  },
+  "against": {
+   "start": "b06-start.jpg",
+   "end": "b06-end.jpg"
+  }
+ },
+ "g71": {
+  "frames": 337,
+  "fps": 24,
+  "secs": 14.04,
+  "first": {
+   "ssim": 0.523,
+   "edgesKept": 0.838
+  },
+  "last": {
+   "ssim": 0.511,
+   "edgesKept": 0.835
+  },
+  "camera": {
+   "driftPx": 2.3,
+   "endPx": 1.2,
+   "jitterPx": 0.08
+  },
+  "flicker": {
+   "worst": 0.39,
+   "mean": 0.139
+  },
+  "against": {
+   "start": "b07-start.jpg",
+   "end": "b07-end.jpg"
+  }
+ },
+ "g81": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.55,
+   "edgesKept": 0.841
+  },
+  "last": {
+   "ssim": 0.548,
+   "edgesKept": 0.859
+  },
+  "camera": {
+   "driftPx": 1.8,
+   "endPx": 0.9,
+   "jitterPx": 0.08
+  },
+  "flicker": {
+   "worst": 0.24,
+   "mean": 0.091
+  },
+  "against": {
+   "start": "b08-start.jpg",
+   "end": "b08-end.jpg"
+  }
+ },
+ "g82": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.546,
+   "edgesKept": 0.85
+  },
+  "last": {
+   "ssim": 0.541,
+   "edgesKept": 0.866
+  },
+  "camera": {
+   "driftPx": 1.2,
+   "endPx": 0.8,
+   "jitterPx": 0.06
+  },
+  "flicker": {
+   "worst": 0.21,
+   "mean": 0.094
+  },
+  "against": {
+   "start": "b08-start.jpg",
+   "end": "b08-end.jpg"
+  }
+ },
+ "g91": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.539,
+   "edgesKept": 0.872
+  },
+  "last": {
+   "ssim": 0.535,
+   "edgesKept": 0.863
+  },
+  "camera": {
+   "driftPx": 4,
+   "endPx": 3.5,
+   "jitterPx": 0.09
+  },
+  "flicker": {
+   "worst": 0.58,
+   "mean": 0.083
+  },
+  "against": {
+   "start": "b09-start.jpg",
+   "end": "b09-end.jpg"
+  }
+ },
+ "g92": {
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": {
+   "ssim": 0.54,
+   "edgesKept": 0.861
+  },
+  "last": {
+   "ssim": 0.533,
+   "edgesKept": 0.869
+  },
+  "camera": {
+   "driftPx": 3.2,
+   "endPx": 2.4,
+   "jitterPx": 0.16
+  },
+  "flicker": {
+   "worst": 0.52,
+   "mean": 0.104
+  },
+  "against": {
+   "start": "b09-start.jpg",
+   "end": "b09-end.jpg"
+  }
+ }
+}

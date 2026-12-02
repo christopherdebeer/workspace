@@ -8,9 +8,10 @@ import { BIBLE, GENERATION, REFERENCES, SCRIPT, SHOT_LIST } from './sheet';
 import { SHOTS, STARTS } from './shots';
 import { CAMS } from './world';
 import { REVISED, REVISIONS, revisionsFor, type Revision } from './revisions';
+import { takesView } from './takesview';
 
-export type Tab = 'shot' | 'list' | 'gen' | 'bible' | 'refs' | 'script' | 'rev';
-export const TABS: [Tab, string][] = [['shot', 'This shot'], ['list', 'Shot list'], ['gen', 'Generation'], ['bible', 'Bible'], ['refs', 'References'], ['script', 'Script'], ['rev', 'Revisions']];
+export type Tab = 'shot' | 'takes' | 'list' | 'gen' | 'bible' | 'refs' | 'script' | 'rev';
+export const TABS: [Tab, string][] = [['shot', 'This shot'], ['takes', 'Takes'], ['list', 'Shot list'], ['gen', 'Generation'], ['bible', 'Bible'], ['refs', 'References'], ['script', 'Script'], ['rev', 'Revisions']];
 
 function h(tag: string, cls = '', text = ''): HTMLElement {
   const e = document.createElement(tag);
@@ -189,6 +190,7 @@ export function mountPanel(root: HTMLElement, seek: (t: number) => void) {
     for (const [k, b] of tabBtns) b.classList.toggle('on', k === tab);
     let v = views.get(tab);
     if (tab === 'shot') { v = shotView(Math.max(0, current)); views.set('shot', v); }
+    else if (tab === 'takes') { v = takesView(SHOTS[Math.max(0, current)].row.n); views.set('takes', v); }
     else if (!v) {
       v = tab === 'list' ? listView() : tab === 'gen' ? genView() : tab === 'bible' ? bibleView() : tab === 'refs' ? refsView() : tab === 'rev' ? revView() : scriptView();
       views.set(tab, v);
@@ -214,7 +216,7 @@ export function mountPanel(root: HTMLElement, seek: (t: number) => void) {
       const first = current < 0;
       current = i;
       if (!isOpen) return;
-      if (tab === 'shot') render();
+      if (tab === 'shot' || tab === 'takes') render();
       else if (tab === 'list') mark(first);
     },
   };

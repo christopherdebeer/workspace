@@ -202,36 +202,14 @@ export function cutC(stay = false): Cut {
  * timed in the prompt. The rest stay the projection until their takes land.
  */
 /** (`until`: the shot ends at this point of its span, where a take must stop short: 26 before William leaves the frame) */
-/** (`speech` as a list: the generated onset of each of the clip's lines in turn, for takes that deliver several lines at
- * their own pace: the video is eased between them so each line's lips start on its cue) */
-export const TAKES_G: Record<number, { file: string; speech?: number | number[]; offset?: number; until?: number }> = {
-  1: { file: 'take-g12.mp4' },
-  2: { file: 'take-g21.mp4' },
-  3: { file: 'take-g32.mp4' },
-  4: { file: 'take-g41.mp4' },
-  5: { file: 'take-g53.mp4' },
-  6: { file: 'take-g63.mp4' },
-  7: { file: 'take-g71.mp4', speech: [0.65, 3.12, 4.14, 7.09] },
-  8: { file: 'take-g81.mp4', speech: 1.35 },
-  9: { file: 'take-g92.mp4', speech: 2.21 },
-  10: { file: 'take-g101.mp4', speech: 0.68 },
-  22: { file: 'take-g222.mp4' },
-  11: { file: 'take-g112.mp4', speech: 1.0 },
-  12: { file: 'take-g122.mp4', speech: 1.36 },
-  13: { file: 'take-g131.mp4' },
-  14: { file: 'take-g141.mp4' },
-  15: { file: 'take-g151.mp4', speech: [0.65, 3.0, 4.56, 9.13, 12.93] },
-  16: { file: 'take-g161.mp4', speech: 0.04 },
-  17: { file: 'take-g171.mp4', speech: 0.33 },
-  18: { file: 'take-g181.mp4', speech: 0.15 },
-  19: { file: 'take-g191.mp4', speech: 0.64 },
-  20: { file: 'take-g201.mp4', speech: 0.02 },
-  21: { file: 'take-g211.mp4' },
-  23: { file: 'take-g231.mp4' },
-  24: { file: 'take-g241.mp4' },
-  25: { file: 'take-g251.mp4' },
-  26: { file: 'take-g262.mp4', until: 0.75 },
-};
+/**
+ * Cut G's take per shot: derived from the takes ledger (static/dialogue/takes.json, written with takes-g.ts by
+ * devtools/takes/ledger.mjs), never written by hand. `speech`: the take's generated onset of the clip's first line, or
+ * of each line in turn (a list: the video is eased between them so each line's lips start on its cue). `until`: the
+ * shot ends at this point of its span, where a take must stop short (26, before William leaves the frame).
+ */
+import TAKES_G_JSON from './takes-g';
+export const TAKES_G: Record<number, { id: string; file: string; speech?: number | number[]; offset?: number; until?: number; provisional?: boolean }> = TAKES_G_JSON as never;
 export function cutG(): Cut {
   return {
     id: 'g', title: 'Cut G: the generated takes',
