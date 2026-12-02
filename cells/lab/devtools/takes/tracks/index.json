@@ -203,6 +203,23 @@
   ],
   "named": "hair"
  },
+ "g64": {
+  "frames": 193,
+  "fps": 24.0,
+  "body": {
+   "william": 147,
+   "stranger": 126,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "two bodies given one name in some frames"
+  ]
+ },
  "g71": {
   "frames": 337,
   "fps": 24.0,
