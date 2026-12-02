@@ -3482,9 +3482,9 @@
      "shot": 10,
      "src": [
       47.5,
-      58.5
+      56.14
      ],
-     "secs": 11
+     "secs": 8.63
     },
     "fps": 24,
     "available": [
@@ -3504,7 +3504,7 @@
      216
     ],
     "heldAtStart": 0,
-    "heldAtEnd": 2.39,
+    "heldAtEnd": 0.02,
     "anchors": [
      {
       "line": "Oh, well, I've been sitting across from ",
@@ -3516,7 +3516,8 @@
     "unused": "frames 0-9 (the first 0.43 s, before the film's entry point) are not shown"
    },
    "options": [],
-   "performance": []
+   "performance": [],
+   "until": 0.785
   },
   {
    "id": "g111",

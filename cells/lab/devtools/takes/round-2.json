@@ -662,6 +662,117 @@
     ],
     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands; at the right edge of the frame, partly visible, the older grey-haired man in a dark charcoal overcoat (the last reference), who has just said something unexpected to him. Beat 1 (0-1.5 s): the younger man is reading. Beat 2 (1.5-2.3 s): he stops reading; his eyes lift and slide sideways to the older man, his chin rising slightly; his head turns hardly at all. Beat 3 (2.3-3.5 s): eyebrows up, mouth slightly open in disbelief, he says, low and incredulous: \"Excuse me!?\" Beat 4 (3.5-5 s): he keeps looking at him sideways, waiting, the book still open in his hands. No jerk, no flinch, no big movement: a restrained, believable reaction. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
    }
+  },
+  {
+   "index": 152,
+   "shot": 15,
+   "order": 101.5,
+   "cuts": [
+    "a",
+    "b",
+    "c",
+    "g",
+    "study"
+   ],
+   "choice": "\"Sorry!?\" said to him, not to us: the two-shot stays inside the scene",
+   "observation": "g151: on \"Sorry!?\" (4-5 s) William's eyes go straight into the lens, frowning, while his head stays partly turned; it breaks the scene",
+   "reference": "g151 (kept: frames, references, audio guide, line timings)",
+   "carry": "g151's request; the C2 two-shot of 7",
+   "change": "William turns his head and eyes to the older man for \"Sorry!?\"; neither man ever looks into the camera",
+   "judged": "cut G and B, 14 into 16, against g151",
+   "closes": "Nobody looks at us, and the exchange plays between them.",
+   "from": "the dialogue pass on 7, 10, 15, 16 (2 December)",
+   "params": {
+    "duration": 15,
+    "generate_audio": true,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "a29fb0ae-2e67-4d1c-8aa7-a0363db1b88a"
+     },
+     {
+      "role": "end_image",
+      "value": "9b51c644-5573-4323-b707-2c6ca91889c0"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     },
+     {
+      "role": "audio_references",
+      "value": "6d00d074-e2cb-409c-9329-bfb1fdb6bd1e"
+     }
+    ],
+    "prompt": "Tripod, locked-off two-shot, no camera movement at all. A night train carriage, black window behind. Frame left, a younger man in a navy jacket with a yellow paperback; frame right beside him, an older grey-haired man in a dark charcoal overcoat; both face forward. Beat 1 (0-2.5 s): the older man, facing forward: \"So... what's on your mind, eh?\" Beat 2 (2.5-4 s): the younger man turns his head and eyes to the older man, puzzled, and says to him: \"... Sorry!?\" Beat 3 (4-6.5 s): the older man, glancing at him: \"I said, what's got you so distracted?\" Beat 4 (6.5-15 s): the younger man looks back down at his book, sighing: \"Urgh... Work, I guess. Everything really... But that's life, I suppose.\" Only the man speaking moves his lips, in sync with the reference audio voices. Neither man ever looks into the camera. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+   }
+  },
+  {
+   "index": 162,
+   "shot": 16,
+   "order": 101.6,
+   "cuts": [
+    "a",
+    "b",
+    "g",
+    "study"
+   ],
+   "choice": "\"Life, it'll kill ya\": a soft laugh, then the quiet claim, held a beat after",
+   "observation": "g161: the sheet says \"laughs softly\"; the take opens with a broad, open-mouthed laugh to the lens, and its speech starts in frame 0 (cut G holds the first frame 0.2 s)",
+   "reference": "g161 (kept: frames, references, voice)",
+   "carry": "g161's C4 framing and William at the left edge",
+   "change": "a soft laugh, more breath than laugh; eyes ahead, never the lens; a silent first second (a new audio guide with a 1 s lead); a held beat after \"It's better when it's all over\"",
+   "judged": "cut G and B, 15 into 17, against g161",
+   "closes": "The laugh is small enough that the line after it lands, and the beat after it gives the room a moment.",
+   "from": "the dialogue pass on 7, 10, 15, 16 (2 December)",
+   "params": {
+    "duration": 8,
+    "generate_audio": true,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "d57dfd85-6031-4289-ba72-ab12709062cc"
+     },
+     {
+      "role": "end_image",
+      "value": "24302cf8-1d41-45fb-a0e4-c84a15d701ca"
+     },
+     {
+      "role": "image_references",
+      "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+     },
+     {
+      "role": "image_references",
+      "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     },
+     {
+      "role": "audio_references",
+      "value": "652d9e49-6395-48e5-b683-152ab8de8a95"
+     }
+    ],
+    "prompt": "Tripod, locked-off medium close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat (first references) sits facing forward; at the left edge of the frame, partly visible, the younger man in a navy jacket with a yellow paperback (the last reference). Beat 1 (0-1 s): silence; he looks ahead, still. Beat 2 (1-3 s): a soft laugh, more a breath through the nose than a laugh, a small private smile, and in the voice of the reference audio: \"Haha, yeah... Life, it'll kill ya.\" Beat 3 (3-5 s): a pause; the smile fades; he looks ahead, not at the camera. Beat 4 (5-6.5 s): quietly, almost kindly: \"It's better when it's all over.\" Beat 5 (6.5-8 s): he stays still, eyes ahead, letting it sit. No broad laugh, no open mouth, never a look into the camera. Lips in sync. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+   }
+  }
+ ],
+ "editorial": [
+  {
+   "shot": 10,
+   "take": "g101",
+   "what": "until 0.785: the shot ends 0.1 s after the Stranger's line, where the take ends (no frozen frame; 2.4 s of silence skipped)",
+   "from": "the dialogue pass"
+  },
+  {
+   "shot": 7,
+   "take": "g71",
+   "what": "kept: the Stranger turned to William while he talks (intrusive, as it should be); the closing beat facing front is as directed and mostly unused",
+   "from": "the dialogue pass"
   }
  ]
 }

@@ -63,7 +63,8 @@ export default {
   "id": "g101",
   "file": "take-g101.mp4",
   "fps": 24,
-  "speech": 0.68
+  "speech": 0.68,
+  "until": 0.785
  },
  "11": {
   "id": "g112",

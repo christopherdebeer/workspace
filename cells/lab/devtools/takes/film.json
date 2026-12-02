@@ -50,7 +50,9 @@
  "101": {
   "shot": 10,
   "status": "winner",
-  "speech": 0.68
+  "speech": 0.68,
+  "until": 0.785,
+  "untilWhy": "the take (9 s) runs out 2.4 s before shot 10's 11 s, so cut G held a frozen frame; the shot now ends 0.1 s after the Stranger's recorded line (8.28 s from 47.75 s), skipping 2.4 s of silence, so William's reply comes straight back (the director's dialogue pass, 2 December)"
  },
  "111": {
   "shot": 11,
