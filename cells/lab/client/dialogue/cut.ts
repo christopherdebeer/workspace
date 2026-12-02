@@ -216,6 +216,7 @@ export const TAKES_G: Record<number, { file: string; speech?: number; offset?: n
   11: { file: 'take-g111.mp4', speech: 0.75 },
   13: { file: 'take-g131.mp4' },
   14: { file: 'take-g141.mp4' },
+  17: { file: 'take-g171.mp4', speech: 0.33 },
   21: { file: 'take-g211.mp4' },
   23: { file: 'take-g231.mp4' },
   24: { file: 'take-g241.mp4' },
