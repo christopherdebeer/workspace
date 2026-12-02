@@ -1738,3 +1738,15 @@ exactly.
 kept on the film's clock; a dialogue take is offset so its measured speech onset falls on the line's cue, and the film
 speaks its own recordings. Takes so far: 5 (53), 6 (63), 8 (81), 10 (101), 22 (222), 23 (231). Every take crept
 1-17 px though asked to be locked off (the dialogue singles least, the squeeze past most); not yet stabilised.
+
+**The tally (05:25).** Every one of the film's 26 shots has a generated take in cut G, from 41 jobs in about five
+hours, all on the trial's unlimited plan through the claude.ai session, one at a time; no credits spent. 26 takes
+used, 15 set aside: four in the first recipe test (61, 62, 51, 52), five superseded by retakes that said what must
+not happen (221 the smile, 261 the glance back, 11 the block remnants, 111 and 91 the wrong man at the edge), one
+rejected (121, William left a grey block), 31 rendered as literal toy blocks, 82 the silent dialogue test, and two
+fallbacks never needed (132, 142). What made the difference, in order of weight: blocked-out frames plus each man's
+reference rather than card frames; the beats written with times; saying what the face must not do; giving the
+OTHER man's reference too in a single (the edge figure is invented otherwise); and for a two-shot, aligning each
+line's onset separately (its delivery runs at its own pace). Still open: the creep (1-17 px) is not stabilised; shot 3's
+pages are blank; shot 1's reflected carriage is wood-panelled; shot 10's take is 9 s for an 11 s shot (it holds its
+last frame); within a line, the generated delivery's pace differs from the recording.
