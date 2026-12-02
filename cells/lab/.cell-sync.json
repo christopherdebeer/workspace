@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:c84c6d098d9ed59851487ceb60ec0190fbd2d95f33e7499d028d62ffa70a51d4",
-  "syncedAt": "2026-12-02T09:56:35.292Z",
+  "treeVersion": "tree:05e5741c87e84f4ef80e72fa16f9fe88f1403634ead652c40fe12137579e9d2e",
+  "syncedAt": "2026-12-02T10:04:55.897Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1992,7 +1992,8 @@
     "static/dialogue/pf-w-r3c1.webp": "sha256:bd0018d7237784259d4a2660458876a6dbd57d2fc307807137370321ef14ef67",
     "static/dialogue/pf-w-r3c2.webp": "sha256:76db6bec55ace91978d8e7dc7bdb8df714b44071deec96f74efb336d8cf0739a",
     "static/dialogue/pf-w-r3c3.webp": "sha256:8ebe89f63a321c4c4f4c5626b1d50ac25d32691960ae86bdfab8adaf0b04add0",
-    "static/dialogue/plan-takes.md": "sha256:07dabb5fb1dec9758b49d12fdae6bb5e9b48a55c8c740ad02d07bd5b9e8e3ae1",
+    "static/dialogue/plan-loop.md": "sha256:2dac5a37cd0890c77b3655871039192fbc0c6b71f7085f3ae21c53ff6aedbd76",
+    "static/dialogue/plan-takes.md": "sha256:3119de832a9266b0e55ae6d8bb760dbbed311e2df1450c16c5a8f2a5b667b4f2",
     "static/dialogue/plates-169-g2.json": "sha256:7da93b2e7de377630429c066f9e2e1eefd7b465800500515464a0b4270d1198c",
     "static/dialogue/plates-169.json": "sha256:4b20114fc58ad6b345852d05ecdff2959199430d1d336f4a37dcc98479520a55",
     "static/dialogue/plates.json": "sha256:fc32712b4ca18f5a2c138ddf9f20b9cf68f790b80025b63b9a6b19527c51bcd1",

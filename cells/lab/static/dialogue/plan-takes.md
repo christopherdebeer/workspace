@@ -201,11 +201,15 @@ moves into devtools beside dialogue-keys.mjs.
 0. **Done (2026-12-02): the run's records saved out of the session.** `devtools/takes/`: the channel snapshot
    (76 facts), the first four requests, the media-ID map, the tools, and a manifest of 118 files put in the cell's data
    store (all 38 raw clips with their audio, every frame and reference sent, the audio guides), with sha256.
-1. The ledger, backfilled for all 41 jobs (board, queue, messages, first-requests.md), exact and reconstructed records
-   marked; `TAKES_G` derived from it; takes in the screening manifest. Acceptance: the shot 9 walkthrough.
+1. **Done (2026-12-02): the ledger**, backfilled for all 40 requests and 38 jobs (board, queue, messages,
+   first-requests.md, the session transcript), exact and reconstructed records marked; `TAKES_G` derived from it
+   (`client/dialogue/takes-g.ts`); takes in the screening manifest; the sheet's Takes tab for the shot 9 walkthrough.
 2. Cut G's timing in source frames, and the editorial option to start a shot early so a turn can play (shot 9).
 3. Can William's persistent head smile? Before any tracking.
 4. The shot 19 pilot (three versions), with shot 9; blind screening at phone size from C3, then C2; the half-second test.
 5. The body: shot 22, then shot 6.
 6. Close the loop: an approved performance drives revised blocking, another camera, or conditioning frames for a
    future generation, each traceable to the observed frames.
+
+How successive rounds of takes become the final edit (the assembly, the choices register, the round, direction, and
+when to request, accept or leave a choice open) is designed in [plan-loop.md](plan-loop.md).
