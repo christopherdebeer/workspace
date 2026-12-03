@@ -1,0 +1,1449 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Rushes · A Dialogue</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #151615;
+        color: #eeeae1;
+        font:
+          15px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        --line: #383934;
+        --gold: #f5bd79;
+      }
+      button,
+      select,
+      input,
+      textarea,
+      a {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        background: #252622;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 7px 11px;
+        max-width: 100%;
+      }
+      button,
+      select,
+      a,
+      input[type="range"] {
+        cursor: pointer;
+      }
+      button:hover,
+      a:hover,
+      button.on {
+        color: var(--gold);
+        border-color: var(--gold);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      header,
+      nav {
+        padding: 13px 4vw;
+        border-bottom: 1px solid var(--line);
+      }
+      header strong {
+        font: italic 32px Georgia;
+        margin-right: 14px;
+      }
+      header select {
+        margin-left: auto;
+      }
+      nav button {
+        background: none;
+        border-color: transparent;
+      }
+      main {
+        max-width: 1500px;
+        margin: auto;
+        padding: 24px 4vw;
+      }
+      h1,
+      h2 {
+        font: normal 36px Georgia;
+        margin: 10px 0 20px;
+      }
+      h2 {
+        font-size: 25px;
+      }
+      small,
+      label,
+      .time {
+        color: #c2c1b6;
+        font:
+          13px/1.6 ui-monospace,
+          monospace;
+      }
+      small {
+        display: block;
+      }
+      aside,
+      article {
+        min-width: 0;
+      }
+      aside {
+        border-left: 1px solid var(--line);
+        padding-left: 22px;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 2.4fr) minmax(270px, 1fr);
+        gap: 26px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        text-align: left;
+        padding: 0 0 12px;
+        overflow: hidden;
+        width: 100%;
+        margin-bottom: 8px;
+      }
+      .card span,
+      .card small {
+        padding: 0 11px;
+      }
+      .card img,
+      img {
+        width: 100%;
+        display: block;
+      }
+      .still {
+        aspect-ratio: 2.39;
+        background-size: 200% 300%;
+        background-color: #000;
+        margin-bottom: 9px;
+      }
+      .rail {
+        display: flex;
+        overflow: auto;
+        gap: 4px;
+        padding: 12px 0;
+      }
+      .rail button {
+        min-width: 119px;
+        flex: 1;
+        text-align: left;
+        padding: 4px;
+        font-size: 13px;
+      }
+      .rail .still {
+        margin: 0;
+      }
+      #stage {
+        background: black;
+        position: relative;
+        aspect-ratio: 2.39;
+        margin: 15px 0;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        position: absolute;
+        inset: 0;
+      }
+      #screen:fullscreen {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        background: black;
+        padding: 8px;
+      }
+      #screen:fullscreen #stage {
+        flex: 1;
+        margin: 0;
+      }
+      #screen:fullscreen video {
+        object-fit: contain;
+      }
+      input[type="range"] {
+        flex: 1;
+        min-width: 70px;
+        accent-color: var(--gold);
+      }
+      textarea {
+        width: 100%;
+        min-height: 220px;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font: inherit;
+      }
+      .page {
+        background: #eeeae1;
+        color: #1e201e;
+        padding: clamp(16px, 4vw, 58px);
+        font:
+          16px/1.65 "Courier New",
+          monospace;
+      }
+      .passage {
+        display: block;
+        text-align: left;
+        background: none;
+        border: 0;
+        border-left: 3px solid transparent;
+        padding: 15px;
+        width: 100%;
+        white-space: pre-wrap;
+      }
+      .passage:hover,
+      .passage.on {
+        background: #ded9cc;
+        color: #151515;
+        border-color: #996328;
+      }
+      .page small {
+        color: #635342;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--gold);
+        padding: 10px 0;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 20px 0;
+      }
+      a {
+        color: var(--gold);
+      }
+      #error {
+        color: #ffbc9c;
+      }
+      dialog {
+        background: #191a18;
+        color: inherit;
+        width: min(720px, 96vw);
+        border: 1px solid #555;
+      }
+      dialog::backdrop {
+        background: #000b;
+      }
+      dialog input {
+        width: 100%;
+      }
+      .sticky {
+        position: sticky;
+        top: 10px;
+        align-self: start;
+        max-height: 94vh;
+        overflow: auto;
+      }
+      body.preview header,
+      body.preview nav,
+      body.preview aside,
+      body.preview main > div:not(.split),
+      body.preview article > *:not(#screen),
+      body.preview #screen > .row,
+      body.preview #error {
+        display: none;
+      }
+      body.preview main {
+        padding: 0;
+      }
+      body.preview .split {
+        display: block;
+      }
+      body.preview #stage {
+        margin: 0;
+        height: 100vh;
+      }
+      @media (max-width: 800px) {
+        .split {
+          display: flex;
+          flex-direction: column;
+        }
+        aside,
+        .sticky {
+          position: static;
+          max-height: none;
+          border: 0;
+          padding: 0;
+        }
+        nav {
+          gap: 0;
+          padding: 5px;
+        }
+        nav button {
+          padding: 8px;
+        }
+        header select {
+          margin: 0;
+        }
+        main {
+          padding: 14px;
+        }
+        h1 {
+          font-size: 29px;
+        }
+        .page {
+          font-size: 14px;
+          padding: 8px;
+        }
+        .row button {
+          padding: 7px;
+        }
+        #screen:fullscreen .row {
+          flex-wrap: nowrap;
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Rushes</strong><span>A Dialogue</span
+      ><select aria-label="Production history" id="history"></select
+      ><button onclick="archive()">Export</button
+      ><button onclick="file.click()">Import</button
+      ><input hidden id="file" type="file" accept=".json" />
+    </header>
+    <nav></nav>
+    <main></main>
+    <dialog></dialog>
+    <script>
+      const seed = {
+          beats: [
+            {
+              id: 0,
+              body: "INT. TRAIN, MOVING. DUSK, GOING DARK.\n\nA table seat in an empty carriage. WILLIAM reads a book with no cover. Opposite sits the STRANGER, hands folded, pleased to be there.\n\nWilliam has known for some time that he's being looked at. He has dealt with it the correct way, by not knowing.",
+              title: "Window reflections",
+            },
+            {
+              id: 1,
+              body: "STRANGER What are you reading?\n\nNothing in William changes: no stiffening, no flicker. This is the skill, and a lifetime of trains has gone into it. A line of print goes by before he hears the question.\n\nWILLIAM Sorry?\n\nSaid to the page. It means: you may withdraw that.\n\nSTRANGER I said, what are you reading? Looks interesting.\n\nIt has no cover. He says it warmly anyway.\n\nWILLIAM It's nothing. I've just started.\n\nThe least that manners allow. He goes on not reading; his eyes travel a line and return to its start.\n\nThe Stranger nods, satisfied, and settles in to wait. A long silence, the fields going dark. William's armour is complete and they both know it.",
+              title: "What are you reading?",
+            },
+            {
+              id: 2,
+              body: "STRANGER So. I've been watching you.\n\nSaid like \"lovely evening\". Entirely true.\n\nWilliam's eyes stop. This is not a thing people say. He has therefore not heard it.",
+              title: "So. I’ve been watching you",
+            },
+            {
+              id: 3,
+              body: "WILLIAM Sorry?\n\nThis one is real. He's looked up before he could stop himself. It's the first time we see his whole face. The Stranger sees it too, and is glad.",
+              title: "The second Sorry",
+            },
+            {
+              id: 4,
+              body: "STRANGER I've been watching you. (same warmth, no louder) I've been sitting across from you a while now. I couldn't help noticing you're not getting very far with that book of yours.\n\nSo it's innocent. It has also now been said twice, cheerfully, to his face. There's no mishearing left to hide in.\n\nWilliam is looking at him and can't yet stop. The Stranger holds the look gently, the way you'd hold a door.",
+              title: "The explanation",
+            },
+            {
+              id: 5,
+              body: "WILLIAM I've been a bit distracted.\n\nSTRANGER I can imagine.\n\nA silence in which William works it out. One explanation leaves the world as it was: he knows this man from somewhere and has forgotten.\n\nWILLIAM Do I know you?\n\nCourteous, and just on the safe side of rude. It's meant as a wall. But it's the first question he has asked, and a question is an opening.\n\nSTRANGER I doubt that you would.\n\nHe walks straight through it.\n\nSTRANGER So what's on your mind?\n\nAnd William, still off balance, still being asked by that friendly face, answers.",
+              title: "Do I know you?",
+            },
+            {
+              id: 6,
+              body: "WILLIAM Work, I guess. Everything, really.\n\nHe hears himself. It's more than he's said to anyone in some time. Something arrives in his face, private, nothing to do with the man opposite. The Stranger sees it arrive and leans in very slightly, the only time he does.\n\nWilliam declines it. We watch him do it: the breath, the eyes down, the face put back.\n\nWILLIAM But that's life, I suppose.\n\nA thing one says. The first brick back in the wall.",
+              title: "Everything, really",
+            },
+            {
+              id: 7,
+              body: "STRANGER Life. It'll kill you.\n\nHe laughs. William pays the smile that's owed: lips only, eyes on the page, gone at once. The second brick.\n\nThe Stranger knows it's closing. He doesn't hurry.\n\nSTRANGER It's better when it's all over. Nothing to worry about.\n\nHe stops there and leaves it where William can reach it.\n\nDead space. William's eyes move across the page. It was a kind thing to say and it requires a reply, and William lets the requirement age.\n\nIt goes past the point where an answer would be natural, then past the point where it would be late, to the point where any answer at all is an event.",
+              title: "Life",
+            },
+            {
+              id: 8,
+              body: "WILLIAM Mm.\n\nThe smallest sound he owns. Lips closed, no pitch to it: not yes, not no, not go on. It is still, technically, manners.\n\nThe Stranger registers how small it is, the way a chess player registers a quiet move. The smile holds.\n\nSilence again. The Stranger looks at William's reflection in the glass, since the man himself is unavailable. The reflection is reading too.\n\nHe gathers himself: a breath, a slight freshening of the smile. He tries again, as if the thought had only just occurred to him.",
+              title: "Mm",
+            },
+            {
+              id: 9,
+              body: "STRANGER All the choices you've made. Done and dusted.\n\nNothing. William has gone below \"Mm\". He might be alone in the carriage.\n\nThe Stranger gives it time, then more. Then he finishes, because a man finishes his sentence.\n\nSTRANGER In the end the ledger either balances or it doesn't.\n\nWilliam doesn't speak or look up. But there's a dip of the head so slight it could be the train, and could be taken back. No sound.",
+              title: "The ledger",
+            },
+            {
+              id: 10,
+              body: "Then nothing. The longest silence in the film. It should be almost painful to sit through.\n\nThe Stranger has nothing left that's friendly, and he doesn't say the other kind of thing. He can't answer nothing. The smile stays because he has no other way to hold his face.\n\nWilliam has nothing left either. He can't look up, can't turn the page too soon, can't let the breath go. He's holding the wall up with his whole body. Whatever arrived in his face earlier is behind it too, and it isn't quiet.\n\nTwo men at a table with nothing on it, held there by good manners.\n\nIt goes on.\n\nIt goes on.",
+              title: "The longest silence",
+            },
+            {
+              id: 11,
+              body: "TANNOY The next stop is Edinburgh Waverley.\n\nA breath goes out of the carriage, and it isn't clear whose. Both move at once, and barely: William's eyes come up off the page, the Stranger's go to the window. Each looks like a man let off.",
+              title: "Waverley",
+            },
+            {
+              id: 12,
+              body: "William closes the book and stands. Platform lights come across the glass. He's safe now, and a safe man can afford one remark.\n\nWILLIAM You some kind of philosopher?\n\nLight and dry, said to the Stranger's face. It's the only thing he's offered freely. It's also a question, the second he's asked.\n\nSTRANGER (lit up) Ha. No. More like an accountant.\n\nWilliam receives it. Whatever it does to him, he keeps.\n\nWILLIAM Good evening.\n\nSTRANGER Good evening.\n\nEntirely warm. William goes.",
+              title: "Good evening",
+            },
+            {
+              id: 13,
+              body: "The Stranger stays facing the empty seat, still smiling, for as long as he sat facing the full one. Then from his jacket he takes a small notebook and writes a figure. He shakes his head, the way you do at a sum that won't come out, or at a very good opponent.",
+              title: "The notebook",
+            },
+          ],
+          media: [
+            {
+              title: "Reading and the window",
+              s: 0,
+              kind: "Sheets",
+              beats: [0, 1, 2],
+              rev: null,
+            },
+            {
+              title: "Recognition",
+              s: 1,
+              kind: "Sheets",
+              beats: [3, 4, 5, 6],
+              rev: null,
+            },
+            {
+              title: "Night and silence",
+              s: 2,
+              kind: "Sheets",
+              beats: [7, 8, 9, 10],
+              rev: null,
+            },
+            {
+              title: "Departure study",
+              s: 3,
+              kind: "Sheets",
+              beats: [11, 12, 13],
+              rev: null,
+            },
+            {
+              title: "Carriage studies",
+              s: 4,
+              kind: "Sheets",
+              beats: [0, 1, 5, 6],
+              rev: null,
+            },
+            {
+              title: "Pickups",
+              s: 5,
+              kind: "Sheets",
+              beats: [1, 6, 9, 10, 11, 12],
+              rev: 1,
+            },
+            { title: "The Stranger", s: 6, kind: "Cast", beats: [], rev: null },
+            { title: "William", s: 7, kind: "Cast", beats: [], rev: null },
+            {
+              title: "Window reflections",
+              kind: "Takes",
+              beats: [0],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_100919_e4910125-6242-45f1-9ef1-27a4b833e38b.mp4",
+              d: 30,
+              prompt:
+                "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Silent opening. Look through the window for the entire take. Ordinary winter farmland at dusk travels continuously right to left, nearby branches faster than far hedges. Vary the fields naturally. The landscape holds our attention. In the glass retain the same very faint stationary reflections, younger William left reading the small open book, older Stranger right already watching him. They barely breathe. Reflections become briefly easier to see against dark trees. Stay on scenery, fixed exposure and focus. No speech.",
+              frame: [0, 0],
+              extra: [],
+              voices: [],
+            },
+            {
+              title: "What are you reading?",
+              kind: "Takes",
+              beats: [1],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_131630_abc7b670-a72b-4fcd-857f-073259b6f9e6.mp4",
+              d: 24,
+              prompt:
+                "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Dusk fields roll right to left. William keeps his eyes down behind the book for the entire take. Stranger watches William's face. Let the initial mouth settle. Three seconds of quiet. Stranger asks warmly “What are you reading?” William continues reading a whole line. At 9s William says quietly to the page “Sorry?” as if offering him a chance to withdraw it. No glance up. Stranger waits then says “I said, what are you reading? Looks interesting.” William answers curtly “It's nothing. I've just started.” Stay seated. Hold on their silence. No page turn.",
+              frame: [0, 1],
+              extra: [],
+              voices: [14, 12],
+            },
+            {
+              title: "So. I’ve been watching you",
+              kind: "Takes",
+              beats: [2],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_133755_7e9b6c07-865e-48d3-b608-7899bda6988f.mp4",
+              d: 16,
+              prompt:
+                "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Hold exactly on Stranger. Dusk fields pass right to left. He is content to wait, relaxed back in his seat, looking right at William offscreen left at seated eye height. Seven seconds of quiet. Then, conversationally, as though mentioning the weather, he says “So.” Small pause. “I've been watching you.” Let the smile stay gently in place for six seconds. Eyes remain on William.",
+              frame: [1, 1],
+              extra: [],
+              voices: [12],
+            },
+            {
+              title: "The second Sorry",
+              kind: "Takes",
+              beats: [3],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_092315_d4914250-5924-439f-9853-2aed901ec9b2.mp4",
+              d: 15,
+              prompt:
+                "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Only William speaks. The second photo gives the destination of his look. 0–4s he continues reading, eyes tracking print, book motionless. His eyes stop for a beat. At 5s his eyes lift first and head follows just enough to meet the older man's eyes screen right beyond camera. He has looked up involuntarily. At 6s say once, quietly and genuinely puzzled, in a natural low understated British male voice: ‘Sorry?’ Lips settle. Maintain eye contact to the end. The blurred shoulder stays still. No turn back, double take or other speech.",
+              frame: [1, 5],
+              extra: [[1, 0]],
+              voices: [],
+            },
+            {
+              title: "The explanation",
+              kind: "Takes",
+              beats: [4],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_093614_37abb287-0ddc-45ea-afc8-b9d1d7478085.mp4",
+              d: 15,
+              prompt:
+                "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Only the older Stranger in medium closeup. Throughout look directly towards seated William just off camera left at eye height. Eyes stay there. Two seconds of gentle friendly attention. In a warm conversational middle-aged British male voice, as ordinary as commenting on weather, say exactly once: ‘I’ve been watching you. I’ve been sitting across from you a while now. I couldn’t help noticing you’re not getting very far with that book of yours.’ Easy unhurried matter-of-fact delivery. Finish by 12s. Wait pleasantly with a small closed smile, sitting back throughout. Dusk fields moving right to left.",
+              frame: [1, 1],
+              extra: [],
+              voices: [],
+            },
+            {
+              title: "Do I know you?",
+              kind: "Takes",
+              beats: [5],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_140048_d0be2c78-9ed0-43a5-b7b3-a4234f0f40ec.mp4",
+              d: 28,
+              prompt:
+                "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Dusk deepening outside, fields passing right to left. Both men maintain eye contact across empty table. William quietly says “I've been a bit distracted.” Stranger replies warmly “I can imagine.” A long awkward pause of seven seconds. William studies his face to place him. William asks, just short of rude, “Do I know you?” Stranger gently answers “I doubt that you would.” A brief beat. Stranger continues, with perfectly ordinary curiosity, “So what's on your mind?” Hold with William still looking at him. Both stay back, book remains open.",
+              frame: [1, 2],
+              extra: [],
+              voices: [14, 12],
+            },
+            {
+              title: "Everything, really",
+              kind: "Takes",
+              beats: [6],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_095215_2600f669-4b6e-4155-8173-63ebef866a37.mp4",
+              d: 20,
+              prompt:
+                "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. William is already looking at the man opposite, screen right. Let lips settle. At 2s answer quietly in a low understated natural British male voice: ‘Work, I guess.’ Pause. ‘Everything, really.’ A particular unfinished thing at work comes to mind. His eyes lose their focus on the other man and settle in middle distance slightly lower, still clear of the page. Give him five uninterrupted seconds to see it, face momentarily undefended. Blurred older shoulder edges in a fraction just once. William breathes in, drops eyes back to the same page, collects his face, then around 15s says lightly to the page ‘But that’s life, I suppose.’ Hold. No other speech, tears, emphatic movement or page turn.",
+              frame: [1, 0],
+              extra: [[5, 1]],
+              voices: [],
+            },
+            {
+              title: "The longest silence",
+              kind: "Takes",
+              beats: [10],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_102657_033ea8db-ce97-4070-90f9-185594e2ef1b.mp4",
+              d: 30,
+              prompt:
+                "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Silent overhead, locked precisely to this top-down frame for all thirty seconds. Younger man left keeps both hands on the identical open spread in his lap. A thumb holds the very same line. Older man's hands stay folded in lap on right. The bare laminate table stays empty. They are holding themselves still out of politeness. Minute breathing in sleeves, almost imperceptible rail vibration through book and clothes, continuous sound of wheels. Nothing else happens. Never turn page, separate hands, reveal faces or speak.",
+              frame: [5, 3],
+              extra: [],
+              voices: [],
+            },
+            {
+              title: "Waverley",
+              kind: "Takes",
+              beats: [11],
+              rev: 1,
+              url: "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_104459_c8052c72-fda7-43b8-be24-a994b341955e.mp4",
+              d: 20,
+              prompt:
+                "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Night. Hold the first composition perfectly throughout. Second image guides the final eyelines only. First 9 seconds William left keeps eyes on same open page. Stranger right watches William with faint unwavering polite smile. Both still. At 9 seconds an ordinary slightly tinny female Scottish station announcement over the carriage PA says exactly ‘The next stop is Edinburgh Waverley.’ Neither man speaks. On the first words both move barely together: William lifts eyes just clear of page, head nearly still. Stranger finally breaks his gaze, glancing toward dark window with a small head turn. One quiet released breath, ambiguous whose. Hold both seated, book still open. First few station lights glide right to left outside after announcement. No standing, gestures or further words.",
+              frame: [2, 2],
+              extra: [[5, 4]],
+              voices: [],
+            },
+          ],
+          cuts: [
+            {
+              title: "Assembly",
+              shots: [
+                { id: 8, a: 0, b: 30 },
+                { id: 9, a: 0, b: 24 },
+                { id: 10, a: 0, b: 16 },
+                { id: 11, a: 0, b: 15 },
+                { id: 12, a: 0, b: 15 },
+                { id: 13, a: 0, b: 28 },
+                { id: 14, a: 0, b: 20 },
+              ],
+            },
+            {
+              title: "Naturalism",
+              shots: [
+                { id: 8, a: 5, b: 24 },
+                { id: 9, a: 2, b: 18 },
+                { id: 10, a: 5, b: 12 },
+                { id: 11, a: 3, b: 13 },
+                { id: 12, a: 2, b: 12 },
+                { id: 13, a: 1, b: 6 },
+                { id: 13, a: 17, b: 27 },
+                { id: 14, a: 1, b: 18 },
+              ],
+            },
+            {
+              title: "Duration",
+              shots: [
+                { id: 8, a: 0, b: 30 },
+                { id: 9, a: 0, b: 24 },
+                { id: 10, a: 0, b: 13 },
+                { id: 11, a: 1, b: 15 },
+                { id: 12, a: 1, b: 14 },
+                { id: 13, a: 0, b: 27 },
+                { id: 14, a: 0, b: 20 },
+              ],
+            },
+          ],
+        },
+        base = "{{assets}}",
+        key = "rushes.dialogue.v1",
+        $ = (s) => document.querySelector(s),
+        esc = (s) =>
+          String(s ?? "").replace(
+            /[&<>"']/g,
+            (c) => "&#" + c.charCodeAt(0) + ";",
+          );
+      const initial = [
+        ["Imported studies · source drafts unknown", 0, 5],
+        ["Assembled screenplay", 1, 5],
+        ["Pickups and casting", 1, 8],
+        ["First six rushes", 1, 17],
+        ["Opening exchanges and cuts", 1, 17],
+      ].map(([label, rev, n], i) => ({
+        label,
+        rev,
+        beats: rev ? seed.beats : [],
+        media: seed.media
+          .slice(0, n)
+          .map((m, j) => (i === 3 && [9, 10, 13].includes(j) ? null : m)),
+        cuts: i === 4 ? seed.cuts : [],
+        notes: [],
+      }));
+      let saved = localStorage.getItem(key),
+        states = saved ? JSON.parse(saved) : initial;
+      let query = new URLSearchParams(location.search),
+        at = states.length - 1,
+        tab = "Cut",
+        beat = 0,
+        asset = 8,
+        cut = Math.max(
+          0,
+          seed.cuts.findIndex(
+            (c) => c.title.toLowerCase() === query.get("cut"),
+          ),
+        ),
+        pos = 0,
+        offset = 0,
+        playing = false,
+        token = 0;
+      const preview = query.has("preview"),
+        state = () => states[at],
+        latest = () => at === states.length - 1,
+        edit = () => (latest() ? "" : "disabled"),
+        main = $("main"),
+        dialog = $("dialog");
+      if (preview) document.body.className = "preview";
+      function save(label, change) {
+        if (!latest()) return;
+        if (localStorage.getItem(key) !== saved)
+          return alert("Another tab saved changes. Reload before editing.");
+        let next = structuredClone(state());
+        change(next);
+        next.label = label;
+        next.date = new Date().toISOString();
+        let json = JSON.stringify([...states, next]);
+        try {
+          localStorage.setItem(key, json);
+        } catch (e) {
+          alert("Save failed. Export your production.");
+          return;
+        }
+        saved = json;
+        states.push(next);
+        at++;
+        dialog.close();
+        render();
+      }
+      function archive() {
+        let a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(states)], { type: "application/json" }),
+        );
+        a.download = "A-Dialogue-history.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+      function valid(data) {
+        const num = Number.isFinite,
+          int = Number.isSafeInteger;
+        return (
+          Array.isArray(data) &&
+          data.every(
+            (s) =>
+              int(s.rev) &&
+              s.beats.every(
+                (b, i) =>
+                  b.id === i &&
+                  (b.after === undefined || (int(b.after) && b.after < i)),
+              ) &&
+              s.media.every(
+                (m) =>
+                  !m ||
+                  ((m.rev === null || int(m.rev)) &&
+                    m.beats.every(int) &&
+                    (!m.parent || int(+m.parent)) &&
+                    (m.s === undefined || int(m.s)) &&
+                    (!m.d || num(m.d)) &&
+                    (!m.frame ||
+                      ([m.frame, ...m.extra].every((pair) => pair.every(int)) &&
+                        m.voices.every(int)))),
+              ) &&
+              s.notes.every((n) => int(n.id) && num(n.t)) &&
+              s.cuts.every(
+                (c) =>
+                  c.shots.length &&
+                  c.shots.every(
+                    (x) =>
+                      int(x.id) &&
+                      num(x.a) &&
+                      num(x.b) &&
+                      x.a >= 0 &&
+                      x.b > x.a &&
+                      x.b <= s.media[x.id].d,
+                  ),
+              ),
+          )
+        );
+      }
+      $("#file").onchange = async (e) => {
+        try {
+          let raw = await e.target.files[0].text(),
+            data = JSON.parse(raw);
+          if (
+            !valid(data) ||
+            !data.length ||
+            !data.every(
+              (s) =>
+                Array.isArray(s.beats) &&
+                Array.isArray(s.cuts) &&
+                Array.isArray(s.media) &&
+                s.media.every((m) => !m || !m.url || /^https:\/\//.test(m.url)),
+            )
+          )
+            throw Error();
+          if (
+            confirm(
+              "Replace this browser’s production with the imported history? Export first to retain local changes.",
+            )
+          ) {
+            localStorage.setItem(key, raw);
+            location.reload();
+          }
+        } catch {
+          alert("Unable to import this production.");
+        }
+      };
+      function go(t) {
+        tab = t;
+        render();
+        scrollTo(0, 0);
+      }
+      function visit(i) {
+        at = i;
+        pos = offset = 0;
+        render();
+      }
+      function scriptAt(r, b) {
+        beat = b;
+        if (state().rev !== r) at = states.findLastIndex((s) => s.rev === r);
+        tab = "Script";
+        render();
+        $("#b" + b)?.scrollIntoView({ block: "center" });
+      }
+      function show(i) {
+        asset = i;
+        go("Material");
+      }
+      function still(m) {
+        if (!m.frame && m.url && !m.d)
+          return '<img loading=lazy src="' + esc(m.url) + '">';
+        if (!m.frame)
+          return m.s != null
+            ? '<img loading=lazy src="' + base + "s" + m.s + '.jpg">'
+            : "";
+        let [s, p] = m.frame;
+        return (
+          '<div class=still style="background-image:url(' +
+          base +
+          "s" +
+          s +
+          ".jpg);background-position:" +
+          (p % 2) * 100 +
+          "% " +
+          Math.floor(p / 2) * 50 +
+          '%"></div>'
+        );
+      }
+      function card(m, i) {
+        return (
+          '<button class=card onclick="show(' +
+          i +
+          ')">' +
+          still(m) +
+          "<span>" +
+          esc(m.title) +
+          "</span><small>" +
+          esc(m.kind) +
+          (m.d ? " · " + m.d + " s" : "") +
+          " · " +
+          (m.rev ? "Script " + m.rev : "Source draft unknown") +
+          "</small></button>"
+        );
+      }
+      function cards(test) {
+        return state()
+          .media.map((m, i) => (m && test(m) ? card(m, i) : ""))
+          .join("");
+      }
+      function form(title, fields, submit) {
+        dialog.innerHTML =
+          "<form><h2>" +
+          esc(title) +
+          "</h2>" +
+          fields +
+          '<p><button>Save</button> <button type=button onclick="dialog.close()">Cancel</button></p></form>';
+        dialog.querySelector("form").onsubmit = (e) => {
+          e.preventDefault();
+          submit(new FormData(e.target));
+        };
+        dialog.showModal();
+      }
+      function revise(add = false) {
+        let b = state().beats[beat];
+        form(
+          add ? "Insert passage" : "New screenplay revision",
+          '<label>Passage title<input required name=title value="' +
+            esc(add ? "" : b.title) +
+            '"></label><textarea required name=body>' +
+            esc(add ? "" : b.body) +
+            "</textarea><label>Revision note<input required name=note></label>",
+          (f) =>
+            save(f.get("note"), (s) => {
+              s.rev++;
+              let id = add ? s.beats.length : beat;
+              if (add) s.beats.push({ id });
+              s.beats[id] = {
+                id,
+                title: f.get("title"),
+                body: f.get("body"),
+                after: add ? beat : b.after,
+              };
+              beat = id;
+            }),
+        );
+      }
+      function link() {
+        form(
+          "Add material to script " + state().rev,
+          '<select name=kind><option>Takes</option><option>Sheets</option><option>Cast</option></select><label>Title<input name=title required></label><label>Direct HTTPS media URL<input type=url pattern="https://.+" required name=url></label><label>Video length in seconds<input type=number min=.05 step=any name=d></label><textarea name=prompt placeholder="Direction and source references"></textarea><label>Based on<select name=parent><option value="">None</option>' +
+            state()
+              .media.map((m, i) =>
+                m
+                  ? '<option value="' + i + '">' + esc(m.title) + "</option>"
+                  : "",
+              )
+              .join("") +
+            "</select></label>",
+          (f) => {
+            let m = Object.fromEntries(f);
+            m.d = m.kind === "Takes" ? Number(m.d) : 0;
+            if (m.kind === "Takes" && !m.d)
+              return alert("Enter the video duration.");
+            save("Added " + m.title, (s) =>
+              s.media.push({ ...m, rev: s.rev, beats: [beat] }),
+            );
+          },
+        );
+      }
+      function scriptView() {
+        let s = state(),
+          b = s.beats[beat] || s.beats[0];
+        if (!b)
+          return "<p>The original draft is unknown. Select a later point in History.</p>";
+        beat = b.id;
+        function passages(parent) {
+          return s.beats
+            .filter((x) => x.after === parent)
+            .map(
+              (x) =>
+                "<button id=b" +
+                x.id +
+                ' class="passage ' +
+                (x.id === beat ? "on" : "") +
+                '" onclick="choose(' +
+                x.id +
+                ')"><small>' +
+                esc(x.title) +
+                " · " +
+                s.media.filter((m) => m?.beats.includes(x.id)).length +
+                " linked</small>" +
+                esc(x.body) +
+                "</button>" +
+                passages(x.id),
+            )
+            .join("");
+        }
+        return (
+          "<h1>Screenplay · Revision " +
+          s.rev +
+          "</h1><div class=split><article class=page>" +
+          passages(undefined) +
+          "</article><aside class=sticky id=links>" +
+          links() +
+          "</aside></div>"
+        );
+      }
+      function rememberPassage() {
+        const hash = tab === "Script" ? "#state=" + at + "&passage=" + beat : "";
+        window.history.replaceState(null, "", location.pathname + location.search + hash);
+      }
+      function choose(i) {
+        beat = i;
+        rememberPassage();
+        document
+          .querySelectorAll(".passage")
+          .forEach((x) => x.classList.toggle("on", x.id === "b" + i));
+        $("#links").innerHTML = links();
+        $("#links").scrollTop = 0;
+        if (innerWidth <= 800) $("#links").scrollIntoView();
+      }
+      function links() {
+        return (
+          "<h2>" +
+          esc(state().beats[beat].title) +
+          "</h2><div class=row><button " +
+          edit() +
+          ' onclick="revise()">Revise</button><button ' +
+          edit() +
+          ' onclick="revise(true)">Insert after</button><button ' +
+          edit() +
+          ' onclick="link()">Add material</button></div><h3>Passage history</h3>' +
+          states
+            .map((s, i) =>
+              s.beats[beat] &&
+              (s.beats[beat].body !== states[i - 1]?.beats[beat]?.body ||
+                s.beats[beat].title !== states[i - 1]?.beats[beat]?.title ||
+                s.media.some(
+                  (m, j) => m?.beats.includes(beat) && !states[i - 1]?.media[j],
+                ))
+                ? '<p><button onclick="visit(' +
+                  i +
+                  ')">R' +
+                  s.rev +
+                  " · " +
+                  esc(s.label) +
+                  "</button></p>"
+                : "",
+            )
+            .join("") +
+          "<hr>" +
+          (cards((m) => m.beats.includes(beat)) || "No linked material yet.")
+        );
+      }
+
+      function detail() {
+        let m = state().media[asset];
+        if (!m) return "This item was added later.";
+        let visual = m.d
+          ? '<video style="position:static" controls playsinline src="' +
+            esc(m.url) +
+            '"></video>'
+          : '<img src="' + esc(m.url || base + "s" + m.s + ".jpg") + '">';
+        return (
+          "<h1>" +
+          esc(m.title) +
+          "</h1><div class=split><article>" +
+          visual +
+          (m.url
+            ? '<a target=_blank rel=noopener href="' +
+              esc(m.url) +
+              '">Open original</a>'
+            : "") +
+          "<pre>" +
+          esc(m.prompt) +
+          "</pre></article><aside><h2>Script source</h2>" +
+          (m.rev
+            ? "Revision " + m.rev
+            : "Source revision unknown · related passages below") +
+          m.beats
+            .map(
+              (b) =>
+                '<p><button onclick="scriptAt(' +
+                (m.rev || 1) +
+                "," +
+                b +
+                ')">' +
+                esc(seed.beats[b]?.title || state().beats[b]?.title) +
+                "</button></p>",
+            )
+            .join("") +
+          (m.d && state().cuts.length
+            ? "<button " +
+              edit() +
+              ' onclick="append(' +
+              asset +
+              ')">Append to ' +
+              esc(current().title) +
+              "</button>"
+            : "") +
+          (m.frame
+            ? '<h3>Starting frame</h3><button class=card onclick="show(' +
+              m.frame[0] +
+              ')">' +
+              still(m) +
+              "</button><h3>References</h3>" +
+              m.extra.map((frame) => still({ frame })).join("") +
+              [7, 6, ...m.voices]
+                .map(
+                  (i) =>
+                    '<button onclick="show(' +
+                    i +
+                    ')">' +
+                    esc(state().media[i].title) +
+                    "</button>",
+                )
+                .join("")
+            : "") +
+          (m.parent ? card(state().media[m.parent], +m.parent) : "") +
+          "<h3>Production history</h3>" +
+          states
+            .map((s, i) =>
+              s.media[asset] && !states[i - 1]?.media[asset]
+                ? '<button onclick="visit(' +
+                  i +
+                  ')">' +
+                  esc(s.label) +
+                  "</button>"
+                : "",
+            )
+            .join("") +
+          "</aside></div>"
+        );
+      }
+      const current = () => state().cuts[cut],
+        shots = () => current().shots,
+        media = (x) => state().media[x.id],
+        length = (x) => x.b - x.a,
+        total = (n = shots().length) =>
+          shots()
+            .slice(0, n)
+            .reduce((v, x) => v + length(x), 0),
+        clock = (t) =>
+          Math.floor(t / 60) +
+          ":" +
+          String(Math.floor(t % 60)).padStart(2, "0");
+      let active, spare;
+      function switchCut(i) {
+        let old = shots()[pos],
+          fraction = offset / length(old),
+          b = media(old).beats[0];
+        cut = i;
+        let matches = shots()
+          .map((x, k) => (media(x).beats.includes(b) ? k : -1))
+          .filter((k) => k >= 0);
+        pos =
+          matches.find(
+            (k) =>
+              shots()[k].id === old.id &&
+              old.a + offset >= shots()[k].a &&
+              old.a + offset < shots()[k].b,
+          ) ??
+          matches[0] ??
+          0;
+        let x = shots()[pos];
+        offset = matches.length
+          ? x.id === old.id
+            ? Math.max(0, Math.min(length(x) - 0.05, old.a + offset - x.a))
+            : fraction * length(x)
+          : 0;
+        render(playing);
+      }
+      function timeline() {
+        if (!current())
+          return "<p>No cut existed here. Choose a later production state.</p>";
+        return (
+          '<div class=row><h1 style="margin:0 auto 0 0">Cutting room</h1><select aria-label="Cut" onchange="switchCut(+this.value)">' +
+          state()
+            .cuts.map(
+              (c, i) =>
+                '<option value="' +
+                i +
+                '" ' +
+                (i === cut ? "selected" : "") +
+                ">" +
+                esc(c.title) +
+                "</option>",
+            )
+            .join("") +
+          "</select><button " +
+          edit() +
+          ' onclick="duplicate()">Duplicate</button></div><div class=split><article><div id=screen><div id=stage><video playsinline preload=auto></video><video playsinline preload=auto hidden></video></div><div class=row><button id=play onclick="toggle()">Play</button><input aria-label="Seek" type=range id=seek min=0 max="' +
+          total() +
+          '" step=.01 oninput="seekTo(+this.value)"><span class=time></span><button onclick="full()">Screen</button></div><div id=error></div></div><div class=rail>' +
+          shots()
+            .map(
+              (x, i) =>
+                '<button onclick="loadShot(' +
+                i +
+                ',0)">' +
+                still(media(x)) +
+                esc(media(x).title) +
+                "<small>" +
+                length(x).toFixed(1) +
+                " s</small></button>",
+            )
+            .join("") +
+          "</div><small>24 fps · " +
+          shots().length +
+          " clips · " +
+          clock(total()) +
+          "</small><p>These opening cuts end after “But that’s life, I suppose.” The overhead and announcement are available in Takes.</p></article><aside id=inspector></aside></div>"
+        );
+      }
+      function full() {
+        let s = $("#screen");
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (s.requestFullscreen) s.requestFullscreen();
+        else active.webkitEnterFullscreen?.();
+      }
+      function tick() {
+        let x = shots()[pos];
+        offset = Math.max(0, active.currentTime - x.a);
+        $("#seek").value = total(pos) + offset;
+        $(".time").textContent =
+          clock(total(pos) + offset) + " / " + clock(total());
+        if (playing && !active.seeking && active.currentTime >= x.b - 0.015)
+          advance();
+      }
+      function advance() {
+        if (pos + 1 < shots().length) loadShot(pos + 1, 0);
+        else {
+          playing = false;
+          active.pause();
+          $("#play").textContent = "Replay";
+        }
+      }
+      function seekTo(t) {
+        let i = 0;
+        while (i + 1 < shots().length && total(i + 1) <= t) i++;
+        loadShot(i, t - total(i));
+      }
+      async function play() {
+        let id = token;
+        playing = true;
+        $("#play").textContent = "Pause";
+        try {
+          await active.play();
+        } catch (e) {
+          if (id === token) {
+            playing = false;
+            $("#play").textContent = "Play";
+            $("#error").textContent =
+              "Playback paused. Press Play to retry. " + e.message;
+          }
+        }
+      }
+      function toggle() {
+        if (playing) {
+          playing = false;
+          active.pause();
+          $("#play").textContent = "Play";
+        } else {
+          if ($("#play").textContent === "Replay") loadShot(0, 0);
+          play();
+        }
+      }
+      function loadShot(i, t) {
+        let id = ++token;
+        pos = i;
+        offset = t;
+        let x = shots()[i],
+          url = media(x).url;
+        $(".time").textContent = clock(total(i) + t) + " / " + clock(total());
+        $("#seek").value = total(i) + t;
+        active.pause();
+        if (spare.src === url) [active, spare] = [spare, active];
+        active.hidden = false;
+        spare.hidden = true;
+        $("#error").textContent = "";
+        active.onerror = () => {
+          if (token === id)
+            $("#error").textContent =
+              "Clip unavailable. Check the source in Takes.";
+        };
+        if (active.src !== url) active.src = url;
+        active.poster = media(x).frame ? base + "f" + x.id + ".jpg" : "";
+        active.style.background = "#111";
+        active.currentTime = x.a + t;
+        active.onended = () => {
+          if (token === id && playing) advance();
+        };
+        active.ontimeupdate = () => {
+          if (token === id) tick();
+        };
+        let next = shots()[i + 1];
+        if (next) {
+          if (spare.src !== media(next).url) spare.src = media(next).url;
+          spare.currentTime = next.a;
+        }
+        document
+          .querySelectorAll(".rail button")
+          .forEach((el, k) => el.classList.toggle("on", k === i));
+        inspect();
+        if (playing) play();
+        function frame() {
+          if (token !== id) return;
+          if (playing && !active.seeking && active.readyState >= 2) tick();
+          requestAnimationFrame(frame);
+        }
+        frame();
+      }
+      function inspect() {
+        let x = shots()[pos],
+          m = media(x),
+          b = m.beats[0];
+        $("#inspector").innerHTML =
+          "<small>Clip " +
+          (pos + 1) +
+          " · Script " +
+          m.rev +
+          "</small><h2>" +
+          esc(m.title) +
+          '</h2><div class=row><button onclick="show(' +
+          x.id +
+          ')">Source & direction</button><button onclick="scriptAt(' +
+          m.rev +
+          "," +
+          b +
+          ')">Read passage</button></div><hr><form id=trim><label>In <input style="width:90px" name=a type=number step=any min=0 value="' +
+          x.a +
+          '"></label> <label>Out <input style="width:90px" name=b type=number step=any max="' +
+          m.d +
+          '" value="' +
+          x.b +
+          '"></label> <button ' +
+          edit() +
+          '>Trim</button></form><div class=row style="margin-top:12px">' +
+          ["Earlier", "Later", "Split here", "Remove"]
+            .map(
+              (v, i) =>
+                "<button " +
+                edit() +
+                ' onclick="change(' +
+                i +
+                ')">' +
+                v +
+                "</button>",
+            )
+            .join("") +
+          "</div><h3>Alternate takes</h3>" +
+          (state()
+            .media.map((n, i) =>
+              n?.d && i !== x.id && n.beats.includes(b)
+                ? "<button " +
+                  edit() +
+                  ' onclick="replaceTake(' +
+                  i +
+                  ')">' +
+                  esc(n.title) +
+                  "</button>"
+                : "",
+            )
+            .join("") || "<small>One take linked to this passage.</small>") +
+          "<hr><button " +
+          edit() +
+          ' onclick="note()">Note at playhead</button>' +
+          state()
+            .notes.filter((n) => n.id === x.id)
+            .map((n) => "<p>" + n.t.toFixed(2) + " s · " + esc(n.text) + "</p>")
+            .join("");
+        $("#trim").onsubmit = (e) => {
+          e.preventDefault();
+          let f = new FormData(e.target),
+            a = +f.get("a"),
+            b = +f.get("b");
+          if (!(a >= 0 && b <= m.d && b - a >= 0.04))
+            return alert("Choose a valid source interval.");
+          save("Trimmed " + m.title, (s) => {
+            Object.assign(s.cuts[cut].shots[pos], { a, b });
+            offset = 0;
+          });
+        };
+      }
+      function note() {
+        let t = active.currentTime,
+          id = shots()[pos].id;
+        if (playing) toggle();
+        let text = prompt("Direction at " + t.toFixed(2) + " s");
+        if (text) save("Direction added", (s) => s.notes.push({ id, t, text }));
+      }
+      function duplicate() {
+        let title = prompt("Cut name", current().title + " copy");
+        if (title)
+          save("New cut · " + title, (s) => {
+            s.cuts.push({ ...structuredClone(current()), title });
+            cut = s.cuts.length - 1;
+          });
+      }
+      function append(id) {
+        save("Appended take", (s) => {
+          pos = s.cuts[cut].shots.push({ id, a: 0, b: s.media[id].d }) - 1;
+          offset = 0;
+          tab = "Cut";
+        });
+      }
+      function replaceTake(id) {
+        save("Changed take", (s) => {
+          s.cuts[cut].shots[pos] = { id, a: 0, b: s.media[id].d };
+          offset = 0;
+        });
+      }
+      function change(k) {
+        let t = active.currentTime,
+          x = shots()[pos],
+          j = pos + (k ? 1 : -1);
+        if ((k < 2 && !shots()[j]) || (k === 3 && shots().length === 1)) return;
+        if (k === 2 && (t <= x.a + 0.04 || t >= x.b - 0.04))
+          return alert("Seek inside this clip first.");
+        save(
+          ["Moved earlier", "Moved later", "Split clip", "Removed clip"][k],
+          (s) => {
+            let a = s.cuts[cut].shots;
+            if (k < 2) {
+              a.splice(j, 0, ...a.splice(pos, 1));
+              pos = j;
+            } else if (k === 2)
+              a.splice(pos, 1, { ...x, b: t }, { ...x, a: t });
+            else {
+              a.splice(pos, 1);
+              pos = Math.min(pos, a.length - 1);
+            }
+            offset = 0;
+          },
+        );
+      }
+      function render(resume = false) {
+        token++;
+        document.querySelectorAll("video").forEach((v) => v.pause());
+        playing = resume;
+        let s = state();
+        if (!s.cuts[cut]) cut = 0;
+        if (!s.beats[beat]) beat = 0;
+        $("#history").innerHTML = states
+          .map(
+            (v, i) =>
+              '<option value="' +
+              i +
+              '" ' +
+              (at === i ? "selected" : "") +
+              ">" +
+              (i === states.length - 1 ? "Latest · " : "") +
+              esc(v.date ? new Date(v.date).toLocaleString() + " · " : "") +
+              esc(v.label) +
+              "</option>",
+          )
+          .reverse()
+          .join("");
+        $("nav").innerHTML = [
+          "Cut",
+          "Script",
+          "Sheets",
+          "Cast",
+          "Takes",
+          "History",
+        ]
+          .map(
+            (t) =>
+              '<button class="' +
+              (tab === t ? "on" : "") +
+              '" onclick="go(\'' +
+              t +
+              "')\">" +
+              t +
+              "</button>",
+          )
+          .join("");
+        main.innerHTML =
+          (!latest()
+            ? '<p>Viewing an earlier production state. <button onclick="visit(states.length-1)">Return to latest</button></p>'
+            : "") +
+          (tab === "Cut"
+            ? timeline()
+            : tab === "Script"
+              ? scriptView()
+              : tab === "Material"
+                ? detail()
+                : tab === "History"
+                  ? "<h1>Production history</h1><p>The first five stages reconstruct the supplied material. Later changes are timestamped. Edits live in this browser. Export to transfer the history and media links.</p>" +
+                    states
+                      .map(
+                        (v, i) =>
+                          '<p><button onclick="visit(' +
+                          i +
+                          ')">' +
+                          esc(v.label) +
+                          "</button> · " +
+                          (v.rev ? "R" + v.rev : "Draft unknown") +
+                          " · " +
+                          v.media.filter(Boolean).length +
+                          " items " +
+                          esc(v.date || "") +
+                          "</p>",
+                      )
+                      .reverse()
+                      .join("")
+                  : "<h1>" +
+                    tab +
+                    "</h1><div class=grid>" +
+                    cards((m) => m.kind === tab) +
+                    "</div>");
+        rememberPassage();
+        if ($("#stage")) {
+          [active, spare] = document.querySelectorAll("video");
+          if (!shots()[pos]) pos = offset = 0;
+          if (preview) {
+            active.muted = spare.muted = true;
+            playing = true;
+          }
+          loadShot(pos, Math.min(offset, length(shots()[pos]) - 0.01));
+        }
+      }
+      const anchor = new URLSearchParams(location.hash.slice(1));
+      if (anchor.has("state") && states[Number(anchor.get("state"))]) {
+        at = Number(anchor.get("state"));
+        beat = Number(anchor.get("passage")) || 0;
+        tab = "Script";
+      }
+      $("#history").onchange = (e) => {
+        if (tab === "Material") tab = "History";
+        visit(+e.target.value);
+      };
+      render();
+      if (tab === "Script") $("#b" + beat)?.scrollIntoView({block:"center"});
+    </script>
+  </body>
+</html>
