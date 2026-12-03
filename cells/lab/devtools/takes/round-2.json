@@ -849,6 +849,43 @@
     ],
     "prompt": "Looking out of a night train window from a window seat, toward the front of the train. Outside, dark countryside slides past: rows of distant lit house windows across the fields drift slowly and stay in view for many seconds, dark masts close to the line flick past every few seconds, and the glass faintly mirrors the empty lit carriage. Beat 1 (0-3 s): the camera holds on the window: only the scenery and the train's movement. Beat 2 (3-15 s): the camera pans very slowly to the right, turning back along the carriage, as a passenger's gaze drifts; as it turns, the glass begins to show faint reflections of the lit carriage behind: first the younger man in a navy jacket reading a yellow paperback, at the right of the frame (first reference), and then, further back across the aisle, the older grey-haired man in a charcoal overcoat, sitting still and watching him (second reference). The pan ends on the framing of the end frame and is still for the last moment. The reflections are faint; no light sweeps across their faces and nothing else picks them out: they arrive only because the gaze turns. Neither man moves much. The grey box figures in the end frame are only blocking stand-ins for the two men's reflections: replace them with the men from the reference images, as faint reflections in the glass, and keep the window, carriage and framing as in the frames."
    }
+  },
+  {
+   "index": 265,
+   "shot": 26,
+   "order": 110,
+   "cuts": [
+    "study",
+    "b-platform",
+    "b-exit"
+   ],
+   "choice": "C-03 (the walk's second half: the distance opens), continuing 263",
+   "observation": "264 failed (its start frame's grey stand-in was never replaced); 263 itself turns him back into the end frame's stand-in in its last 0.3 s, so the study uses it to 14.5 s",
+   "reference": "263, from 14.5 s",
+   "carry": "263's frame at 14.5 s as the start (the real man, mid-stride): the two halves join by construction",
+   "change": "no end frame (its grey stand-in is the trap); the ending carried by the prompt",
+   "judged": "the passenger study, ending, after 263 at 14.5 s",
+   "closes": "We feel what it is to be carried away from him, with no seam at 14.5 s.",
+   "from": "the review of round 2 (3 December): chaining from real footage, not a blockout frame",
+   "params": {
+    "duration": 15,
+    "generate_audio": false,
+    "medias": [
+     {
+      "role": "start_image",
+      "value": "fea33e0a-31eb-4a28-9c76-f638d9959bc1"
+     },
+     {
+      "role": "image_references",
+      "value": "561d7acd-ceda-414f-9d43-ef76ac4c1b44"
+     },
+     {
+      "role": "image_references",
+      "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+     }
+    ],
+    "prompt": "This continues a shot already in progress, from its first frame exactly: static camera aboard a night train pulling out of a station, looking out through the window from a seat. On the platform, the man in a navy jacket with a rucksack over one shoulder (the references) keeps walking toward the left of frame at the same ordinary pace, never looking at the train. Beat 1 (0-6 s): the train gathers speed; he falls behind, drifting slowly to the right of the frame and growing smaller, an ordinary figure on a platform. Beat 2 (6-10 s): he leaves the window at the right edge; the platform, its pillars and lamps slide past faster and faster. Beat 3 (10-15 s): the station ends; outside goes dark, and the window fills with the faint reflection of the lit, empty carriage behind us. The camera turns only a little. Keep the man exactly as he is in the first frame: same face, jacket, rucksack and walk."
+   }
   }
  ],
  "editorial": [

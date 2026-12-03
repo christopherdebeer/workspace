@@ -12,9 +12,9 @@
 export interface Screening { id: string; title: string; params: Record<string, string>; assets: string }
 
 /** the assets' digest the pilot's screenings were made against (devtools/dialogue-manifest.py) */
-const PILOT_ASSETS = '0be78a0ade';
+const PILOT_ASSETS = '83bc50b573';
 /** the passenger study's */
-const STUDY_ASSETS = '0be78a0ade';
+const STUDY_ASSETS = '83bc50b573';
 
 export const SCREENINGS: Screening[] = [
   {

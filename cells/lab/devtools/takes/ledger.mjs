@@ -20,6 +20,12 @@ const stored = Object.fromEntries(readFileSync(here('./stored.jsonl'), 'utf8').t
 
 // ─── the inputs: what each uploaded file is, and how to make it again ───
 const RENDER_COMMIT = '849eabf';
+// (round 2's frames, as rendered: shot, point of it, page settings; at the commit that queued them)
+const R2_COMMIT = '8d7f635..745e652 (frames rendered as each request was written)';
+const R2_FRAMES = { 13: { start: [1, 0.01, 'study=passenger&cut=p'], end: [1, 0.5, 'study=passenger&cut=p'] }, 14: { start: [1, 0.5, 'study=passenger&cut=p'], end: [1, 0.99, 'study=passenger&cut=p'] },
+  15: { start: [1, 0.01, 'study=passenger&cut=p&open=pan'] }, 263: { start: [26, 0.01, 'study=passenger&cut=p'], end: [26, 0.5, 'study=passenger&cut=p'] }, 264: { start: [26, 0.5, 'study=passenger&cut=p'], end: [26, 0.98, 'study=passenger&cut=p'] },
+  182: { start: [18, 0.02, 'cut=b'], end: [18, 0.98, 'cut=b'] }, 202: { start: [20, 0.02, 'cut=b'], end: [20, 0.98, 'cut=b'] }, 143: { start: [14, 0.02, 'cut=b&camfor=14:C2'], end: [14, 0.98, 'cut=b&camfor=14:C2'] },
+  232: { start: [23, 0.05, 'cut=c&end=stay'], end: [23, 0.95, 'cut=c&end=stay'] }, 64: { start: [6, 0.01, ''], end: [6, 0.99, ''] }, 54: { start: [5, 0.02, ''], end: [5, 0.98, ''] }, 223: { start: [22, 0.02, ''], end: [22, 0.98, ''] } };
 const AUDIO = {
   a08: { lines: ['vo-brooks-s08-6.mp3'], lead: 0.6, gap: 0, pad: 4 },
   a07: { lines: ['vo-bob-s07-3.mp3', 'vo-brooks-s07-4.mp3', 'vo-bob-s07-5.mp3'], pad: 14 },
@@ -35,6 +41,10 @@ function source(name) {
     return { kind: 'render', shot: n, u: end ? (n === 22 ? 0.65 : 0.94) : 0.06, pass: 'projected', cards: m[1] === 'k', size: [1600, 900], commit: RENDER_COMMIT, tool: m[1] === 'b' ? 'devtools/takes/tools/block.mjs (asset requests for cards and the actor aborted)' : 'devtools/takes/tools/block.mjs (cards on)' };
   }
   if ((m = /^ref-(.+)$/.exec(name))) return { kind: 'card', file: `a-${m[1]}.webp` };
+  // (round 2's frames: block.mjs with the page's settings for the assembly the take is for)
+  if ((m = /^r2-(\d+)-(start|end)$/.exec(name))) { const r = R2_FRAMES[m[1]]?.[m[2]]; if (r) return { kind: 'render', shot: r[0], u: r[1], page: r[2] || '(the revised film)', pass: 'projected', cards: false, size: [1600, 900], commit: R2_COMMIT, tool: 'devtools/takes/tools/block.mjs (cards and the actor aborted), with the page settings given' }; }
+  if (name === 'r2-265-start') return { kind: 'take-frame', take: 'g263', t: 14.5, tool: 'ffmpeg -ss 14.5 on the raw take (the last real frame before it turns back into the stand-in)' };
+  if (name === 'a16b') return { kind: 'audio-guide', lines: ['vo-brooks-s16-19.mp3'], lead: 1.0, gap: 0, pad: 8, tool: 'ffmpeg: the line silence-trimmed, 1 s of silence before it, padded to 8 s' };
   if (AUDIO[name]) return { kind: 'audio-guide', lead: 0.5, gap: 0.45, ...AUDIO[name], tool: 'ffmpeg: each line silence-trimmed, in order, with the lead and gaps, padded to `pad` s' };
   return { kind: 'unknown' };
 }
@@ -117,6 +127,14 @@ function turnOf(id) {
   return { ...t.turn, fps: t.fps, faceFound: `${t.found}/${t.frames}`, what: 'biggest yaw change of the largest face within 0.75 s, if over 10° (in a two-shot, either man)' };
 }
 
+// ─── round 2 (round-2.json): each request written by the code session from an editorial observation, queued as a
+// dialogue/gen/queue fact; the observation, choice, carry-through, change, judging assembly and closing sentence kept
+const R2 = JSON.parse(readFileSync(new URL('./round-2.json', import.meta.url), 'utf8'));
+const DIRECTION = ['from', 'observation', 'choice', 'cuts', 'reference', 'carry', 'change', 'judged', 'closes', 'reading'];
+for (const r of R2.requests) S.requests[r.index] = [{ shot: r.shot, round: 2, at: R2.queuedAt, note: r.choice ?? null, params: { ...R2.common, ...r.params },
+  direction: Object.fromEntries(DIRECTION.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])) }];
+const USED = new Set(['winner', 'provisional', 'select']);
+
 // ─── the records ───
 const indices = [...new Set([...Object.keys(first).map(Number), ...Object.keys(S.requests).map(Number)])].sort((a, b) => a - b);
 const records = [];
@@ -132,17 +150,17 @@ for (const i of indices) {
     parent: f.parent ?? null, change: f.change ?? null,
     request: {
       exactness: rq ? 'exact: written by the code session; the gen session submitted it as written, `common` merged in' : first[i].composed ? 'reconstructed: media exact; the prompt composed from the hand-off ("the same as index N, plus: …")' : 'exact: the hand-off text, sent by hand',
-      revisions: rq ? S.requests[i].length : 1, writtenAt: rq?.at ?? null, note: rq?.note ?? null,
+      revisions: rq ? S.requests[i].length : 1, writtenAt: rq?.at ?? null, note: rq?.note ?? null, round: rq?.round ?? 1, direction: rq?.direction ?? null,
       settings, prompt, inputs: medias.map(input),
     },
     generation: skipped.has(i) ? null : { provider: 'higgsfield', jobId: job, resultUrl: job ? resultOf[job] ?? null : null, unlimited: true, seed: null, submittedVia: 'claude.ai session (Higgsfield connector), one job at a time' },
-    outputs: skipped.has(i) ? null : { raw: raw ? { key: raw.key, sha256: raw.sha256, bytes: raw.bytes } : null, playback: f.status === 'winner' || f.status === 'provisional' ? { file: `take-g${i}.mp4`, what: 'muted, re-encoded at 1280 for the film' } : { file: `take-g${i}.mp4`, what: 'muted reference copy at 960, for comparing in the sheet' } },
+    outputs: skipped.has(i) || f.status === 'refused' ? null : { raw: raw ? { key: raw.key, sha256: raw.sha256, bytes: raw.bytes } : null, playback: USED.has(f.status) ? { file: `take-g${i}.mp4`, what: 'muted, re-encoded at 1280 for the film' } : { file: `take-g${i}.mp4`, what: 'muted reference copy at 960, for comparing in the sheet' } },
     measures: meas ? { ...meas, turn: turnOf(`g${i}`), tracks: TRACKS[`g${i}`] ? { ...TRACKS[`g${i}`], file: `devtools/takes/tracks/g${i}.json.gz`, by: 'devtools/takes/tools/track.py, then cast.py' } : null } : null, speech: f.speech ?? null,
-    review: { verdict: V[i] ?? null, cutSelection: f.status ?? null, motionReference: f.motion ?? 'unassessed' },
+    review: { verdict: f.verdict ?? V[i] ?? null, selectFor: f.selectFor ?? null, supersededBy: f.supersededBy ?? null, cutSelection: f.status ?? null, motionReference: f.motion ?? 'unassessed' },
     edit: f.status === 'winner' || f.status === 'provisional' ? editOf(G, shot, meas?.secs ?? settings.duration, meas?.fps ?? 24, meas?.frames ?? Math.round((meas?.secs ?? settings.duration) * 24)) : null,
     options: f.status === 'winner' || f.status === 'provisional' ? optionsOf(shot, meas?.secs ?? settings.duration, meas?.fps ?? 24, meas?.frames ?? 97, f.lead) : [],
     performance: f.performance ?? [],
-    ...(f.until ? { until: f.until } : {}),
+    ...(f.until ? { until: f.until } : {}), ...(f.offset ? { offset: f.offset } : {}),
   });
 }
 const doc = {
@@ -154,6 +172,9 @@ writeFileSync(new URL('../../static/dialogue/takes.json', import.meta.url), JSON
 // (the player's share: cut G's take per shot, the winners (provisional ones included), derived here, never by hand)
 const g = Object.fromEntries(records.filter((r) => r.status === 'winner' || r.status === 'provisional').sort((a, b) => a.shot - b.shot)
   .map((r) => [r.shot, { id: r.id, file: `take-${r.id}.mp4`, fps: r.measures?.fps ?? 24, ...(r.speech !== null ? { speech: r.speech } : {}), ...(FILM[r.index].lead ? { lead: FILM[r.index].lead } : {}), ...(r.until ? { until: r.until } : {}), ...(r.status === 'provisional' ? { provisional: true } : {}) }]));
-writeFileSync(new URL('../../client/dialogue/takes-g.ts', import.meta.url), `/** Written by devtools/takes/ledger.mjs from the takes ledger: cut G's take per shot. Don't edit; edit film.json and rerun. */\nexport default ${JSON.stringify(g, null, 1)};\n`);
+// (and every other take an assembly may use: the selects for the study, cut B and C's endings, and the alternates, by id)
+const alt = Object.fromEntries(records.filter((r) => ['select', 'alternate', 'winner'].includes(r.status)).map((r) => [r.id, { id: r.id, shot: r.shot, status: r.status, file: `take-${r.id}.mp4`, fps: r.measures?.fps ?? 24,
+  ...(r.speech !== null ? { speech: r.speech } : {}), ...(r.offset ? { offset: r.offset } : {}), ...(r.review.selectFor ? { for: r.review.selectFor } : {}) }]));
+writeFileSync(new URL('../../client/dialogue/takes-g.ts', import.meta.url), `/** Written by devtools/takes/ledger.mjs from the takes ledger: cut G's take per shot (default), and every take an assembly may use, by id (TAKES_BY_ID). Don't edit; edit film.json and rerun. */\nexport default ${JSON.stringify(g, null, 1)};\nexport const TAKES_BY_ID: Record<string, { id: string; shot: number; status: string; file: string; fps: number; speech?: number | number[]; offset?: number; for?: string[] }> = ${JSON.stringify(alt, null, 1)};\n`);
 const n = (s) => records.filter((r) => r.status === s).length;
-console.log(records.length, 'records:', ['winner', 'provisional', 'superseded', 'rejected', 'skipped', 'test'].map((s) => `${s} ${n(s)}`).join(', '), '| no job id:', records.filter((r) => r.status !== 'skipped' && !r.generation?.jobId).map((r) => r.id).join(' ') || 'none', '| no raw:', records.filter((r) => r.status !== 'skipped' && !r.outputs?.raw).map((r) => r.id).join(' ') || 'none');
+console.log(records.length, 'records:', ['winner', 'provisional', 'select', 'alternate', 'superseded', 'rejected', 'refused', 'skipped', 'test'].map((s) => `${s} ${n(s)}`).join(', '), '| no job id:', records.filter((r) => r.status !== 'skipped' && !r.generation?.jobId).map((r) => r.id).join(' ') || 'none', '| no raw:', records.filter((r) => r.status !== 'skipped' && r.status !== 'refused' && !r.outputs?.raw).map((r) => r.id).join(' ') || 'none');

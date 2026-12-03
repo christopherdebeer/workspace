@@ -40,7 +40,7 @@ export interface Clip {
    * line starts (measured from the video's own audio), so the video is offset to put it on that line's cue. Without a
    * line, `offset` (seconds into the video at the clip's start, default 0).
    */
-  video?: { file: string; speech?: number | number[]; offset?: number };
+  video?: { file: string; speech?: number | number[]; offset?: number; fps?: number };
   /** actor cards this clip uses in place of the choice by angle, from a point `from` of it (actors.ts, `forced` ones) */
   cards?: { william?: string; stranger?: string; from?: number };
   /** one continuous camera through the clip, in place of the shots' (cut C): keys in source seconds, eased between */
@@ -157,7 +157,7 @@ export function cutB(end: 'stranger' | 'platform' | 'exit'): Cut {
  *   him. It comes level with a window and finds him on the platform, bag on his shoulder, and rests there. The train
  *   makes the last move. Black while he's still plainly there, the train carrying on under it.
  */
-export function cutC(stay = false): Cut {
+export function cutC(stay: boolean | 'notebook' = false): Cut {
   const B = -0.05, H = 1.25;
   const path: PathKey[] = [
     { t: 14, eye: [B, H, 0.6], target: [-1.38, 1.18, 0.98] },               // William reading; the empty aisle seat beside him
@@ -182,6 +182,16 @@ export function cutC(stay = false): Cut {
   if (stay) {
     const k = path.findIndex((p) => p.t === 125.9);
     path.splice(k + 1, path.length, { t: 127.3, eye: [B, H, 0.55], target: [-1.25, 1.24, 0.6] }, { t: 130, eye: [B, H, 0.7], target: [-1.4, 1.2, 0.78] }, { t: 132.4, eye: [B, H, 0.7], target: [-1.4, 1.2, 0.78] });
+    // (with the notebook, take 232: the camera has settled on the Stranger by the time 23 begins; from there the take
+    // plays, from the same seat: he sits alone beside the empty place, writes a line, shakes his head; then black)
+    if (stay === 'notebook') return {
+      id: 'c-stay-note', title: 'Cut C, the camera stays, with the notebook',
+      clips: [
+        { n: 4, src: [14, 129.5], path, note: 'one camera from the empty facing seat; when William leaves, it stays with the Stranger and the empty seat' },
+        { n: 23, src: [129.5, 139.5], video: vid('g232'), note: 'take 232, from the same seat: the Stranger alone, the notebook, the head shake' },
+        { n: 27, src: [145.5, 149.5], note: 'black' },
+      ],
+    };
     return {
       id: 'c-stay', title: 'Cut C, the camera stays',
       clips: [
@@ -211,7 +221,10 @@ export function cutC(stay = false): Cut {
  * of each line in turn (a list: the video is eased between them so each line's lips start on its cue). `until`: the
  * shot ends at this point of its span, where a take must stop short (26, before William leaves the frame).
  */
-import TAKES_G_JSON from './takes-g';
+import TAKES_G_JSON, { TAKES_BY_ID } from './takes-g';
+/** a take from the ledger as a clip's video (by id); `takes=0` on the page leaves the engine's rehearsal in its place */
+const useTakes = () => typeof location === 'undefined' || new URLSearchParams(location.search).get('takes') !== '0';
+const vid = (id: string, offset?: number): Clip['video'] | undefined => { const t = TAKES_BY_ID[id]; return t && useTakes() ? { file: t.file, ...(t.speech !== undefined ? { speech: t.speech } : {}), ...((offset ?? t.offset) ? { offset: offset ?? t.offset } : {}), fps: t.fps } as Clip['video'] : undefined; };
 /**
  * Each take's frame rate (`fps`; every take so far is 24), and an editorial option to start its shot early (`lead`):
  * the frame of the take where the shot would begin instead, to let a turn play that cut G's alignment enters after
@@ -308,16 +321,30 @@ export function cutStudy(exit: 'wide' | 'thumb'): Cut {
     // (\`&open=pan\`: the gaze starts forward and out, on the scenery and the train's movement alone, holds 3 s, then
     // turns slowly back over 12 s until the glass holds the carriage behind: the reflections come into view by the turn,
     // not from the first frame. It arrives at the window's framing by 15 s, where the second half of the window begins)
-    if (c.n === 1) clips.push(qp.get('open') === 'pan'
-      ? { n: 1, src: S(1), path: [{ t: S(1)[0], eye: winEye, target: v3('sto', [X + 0.85, 1.36, 3.4]), mm: winMm }, { t: S(1)[0] + 3, eye: winEye, target: v3('sto', [X + 0.85, 1.36, 3.4]), mm: winMm }, { t: S(1)[0] + 15, eye: winEye, target: winAim, mm: winMm }],
-          note: 'the window: the scenery first, then the gaze turns back to the carriage in the glass (engine)' }
-      : { n: 1, src: S(1), path: [{ t: S(1)[0], eye: winEye, target: winAim, mm: winMm }], note: 'the window, held: something outside to follow, then the carriage in the glass (engine)' });
+    if (c.n === 1) {
+      const t0 = S(1)[0], pan = qp.get('open') === 'pan';
+      const engine: Clip = pan
+        ? { n: 1, src: S(1), path: [{ t: t0, eye: winEye, target: v3('sto', [X + 0.85, 1.36, 3.4]), mm: winMm }, { t: t0 + 3, eye: winEye, target: v3('sto', [X + 0.85, 1.36, 3.4]), mm: winMm }, { t: t0 + 15, eye: winEye, target: winAim, mm: winMm }],
+            note: 'the window: the scenery first, then the gaze turns back to the carriage in the glass (engine)' }
+        : { n: 1, src: S(1), path: [{ t: t0, eye: winEye, target: winAim, mm: winMm }], note: 'the window, held: something outside to follow, then the carriage in the glass (engine)' };
+      // (round 2's takes: 15 (the pan) or 13 (from 4.7 s: its first seconds still show the grey stand-in, so the engine
+      // holds the window until then), and 14 for the second half, which follows either: 13 and 15 end on the same frame)
+      if (!useTakes()) { clips.push(engine); continue; }
+      if (pan) clips.push({ n: 1, src: [t0, t0 + 15], video: vid('g15'), note: 'the window, take 15: the scenery first, the gaze turning to the carriage in the glass' });
+      else clips.push({ ...engine, src: [t0, t0 + 4.7], note: 'the window (engine), until take 13 is clean' }, { n: 1, src: [t0 + 4.7, t0 + 15], video: vid('g13'), note: 'the window, take 13 (from 4.7 s): both men faint in the glass' });
+      clips.push({ n: 1, src: [t0 + 15, S(1)[1]], video: vid('g14'), note: 'the window, take 14: the darker stretch, then lights again' });
+    }
     else if (c.n === 2 && exit === 'thumb') continue;
     else if (c.n >= 23 && c.n <= 25) continue;
-    else if (c.n === 26) clips.push({
-      n: 26, src: S(26), note: 'the platform, aboard: William walking; the train keeps level with him, then leaves him (engine)',
-      path: [{ t: at26, eye: pe, target: pt, mm: Number(qp.get('spmm') ?? 28) }], follow: { who: 'william', lag: 0.5, max: Number(qp.get('spm') ?? 55) },
-    });
+    else if (c.n === 14 && useTakes()) clips.push({ n: 14, src: S(14), secs: 8, video: vid('g143'), note: 'take 143: back to the page, held on the two-shot: the Stranger stays (the event paused, life going on)' });
+    else if (c.n === 26) {
+      const engine: Clip = { n: 26, src: S(26), note: 'the platform, aboard: William walking; the train keeps level with him, then leaves him (engine)',
+        path: [{ t: at26, eye: pe, target: pt, mm: Number(qp.get('spmm') ?? 28) }], follow: { who: 'william', lag: 0.5, max: Number(qp.get('spm') ?? 55) } };
+      // (take 263 for the first 14.5 s (in its last 0.3 s it turns him back into the end frame's grey stand-in); the
+      // engine after it (264 failed: its stand-in was never replaced))
+      if (!useTakes()) clips.push(engine);
+      else clips.push({ n: 26, src: [at26, at26 + 14.5], video: vid('g263'), note: 'the platform, take 263: William walking, the train keeping level with him' }, { ...engine, src: [at26 + 14.5, S(26)[1]], note: 'the platform (engine): the train leaves him' });
+    }
     else clips.push(c);
   }
   clips.push({ n: 27, src: S(27), note: 'black, the train going on under it, before the first credit' });
@@ -331,12 +358,14 @@ const SEAT_W_X = -5.5 + 2 * 1.9 + 1.9 / 2;
 export function cutFor(q: URLSearchParams): Cut | null {
   if (q.get('cut') === 'p') return cutStudy(q.get('exit') === 'thumb' ? 'thumb' : 'wide');
   if (q.get('cut') === 'g') return cutG(leadsFrom(q.get('lead')));
-  if (q.get('cut') === 'c') return cutC(q.get('end') === 'stay');
+  if (q.get('cut') === 'c') return cutC(q.get('end') === 'stay-notebook' ? 'notebook' : q.get('end') === 'stay');
   if (q.get('cut') !== 'b') return null;
   const e = q.get('end');
   const b = cutB(e === 'platform' ? 'platform' : e === 'exit' ? 'exit' : 'stranger');
   // (the pilot's second view, `&pilotcam=C2`: 19 and 20 through another camera (the two-shot), to see whether the
   // performance travels; Sol's frames are for C3, so they're left out there)
+  // (round 2: William's face under the ledger speech (182) and on "accountant" (202), the takes cut B's choice asked for)
+  b.clips = b.clips.map((c) => (c.n === 18 && vid('g182') ? { ...c, video: vid('g182'), note: `${c.note} (take 182)` } : c.n === 20 && vid('g202') ? { ...c, video: vid('g202'), note: `${c.note} (take 202)` } : c));
   const pc = q.get('pilotcam');
   if (pc) b.clips = b.clips.map((c) => (c.n === 19 || c.n === 20 ? { ...c, cam: pc, mm: SHOTS.find((x) => x.cam === pc)?.mm ?? 50, frames: undefined, note: `${c.note} (through ${pc})` } : c));
   // (`&camfor=14:C2,18:C2`: any of its shots through another camera, for a request's frames or a comparison)

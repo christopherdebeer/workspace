@@ -190,8 +190,8 @@ const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
 /** play another cut (from its start) */
 function setCut(c: Cut | null) { CUT = c; CL = c ? cutLayout(c) : null; buildBar(); VO.stop(); AMB.stop(); t = 0; sync(); }
 /** the Cut button: the revised film, cut B ending on the Stranger, cut B ending on the platform, round again */
-const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true), () => cutG(), () => cutGTurns(), ...(PASSENGER ? [() => cutStudy('wide'), () => cutStudy('thumb')] : [])];
-const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay', 'g', 'g-turn', ...(PASSENGER ? ['p-wide', 'p-thumb'] : [])];
+const CUTS = [() => null, () => cutB('stranger'), () => cutB('platform'), () => cutB('exit'), () => cutC(), () => cutC(true), () => cutC('notebook'), () => cutG(), () => cutGTurns(), ...(PASSENGER ? [() => cutStudy('wide'), () => cutStudy('thumb')] : [])];
+const CUT_IDS = [null, 'b-stranger', 'b-platform', 'b-exit', 'c', 'c-stay', 'c-stay-note', 'g', 'g-turn', ...(PASSENGER ? ['p-wide', 'p-thumb'] : [])];
 function nextCut() { setCut(CUTS[(CUT_IDS.indexOf(CUT?.id ?? null) + 1) % CUTS.length]()); }
 /** the cuts as a viewer chooses them: a name and what it does */
 const CUT_NAMES: Record<string, [string, string]> = {
@@ -204,7 +204,8 @@ const CUT_NAMES: Record<string, [string, string]> = {
   g: ['Cut G · Generated takes', 'The sheet’s shots in order with the generated video takes where they’ve landed (the Stranger rising, the brush, the lines), the projection elsewhere.'],
   'p-wide': ['Study · Window, then the wide', 'The passenger study: half a minute at the window (the carriage in the glass, the Stranger there from the first frame), then the wide of him watching; from William leaving straight to the platform, half a minute aboard as the train leaves him.'],
   'p-thumb': ['Study · Window, then the thumb', 'The same study, but out of the window to William’s thumb on the page: the wide of the Stranger watching left out, so what the glass showed stays uncertain.'],
-  'g-turn': ['Cut G · Shot 9 starts early', 'Cut G, but shot 9 starts 1.2 s sooner, over the end of the Stranger’s line: William looks up from his book and turns before “Excuse me!?”; the Stranger’s close-up loses its last 1.2 s, and the smile at the end of his line.'],
+  'c-stay-note': ['Cut C · Stays, with the notebook', 'The camera stays with the Stranger beside the empty seat, and from the same seat take 232 plays: he writes a line in his notebook and shakes his head.'],
+  'g-turn': ['Cut G · Shot 9 starts early', 'Cut G, but shot 9 starts sooner, over the Stranger’s “I’ve been watching you”: William’s eyes lift from the book and he turns before “Excuse me!?”; the Stranger’s close-up loses most of its take.'],
 };
 const cutKey = () => CUT?.id ?? 'a';
 function buildCutMenu() {

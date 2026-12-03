@@ -986,5 +986,465 @@
    "start": "b09-start.jpg",
    "end": "b09-end.jpg"
   }
+ },
+ "g13": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g13.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-13-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-13-end.jpg",
+  "frames": 361,
+  "fps": 24,
+  "secs": 15.04,
+  "first": {
+   "ssim": 0.825,
+   "edgesKept": 0.651
+  },
+  "last": {
+   "ssim": 0.602,
+   "edgesKept": 0.85
+  },
+  "camera": {
+   "driftPx": 78.8,
+   "endPx": 77.8,
+   "jitterPx": 0.47
+  },
+  "flicker": {
+   "worst": 0.49,
+   "mean": 0.109
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g13-sheet.jpg"
+ },
+ "g264": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g264.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-264-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-264-end.jpg",
+  "frames": 361,
+  "fps": 24,
+  "secs": 15.04,
+  "first": {
+   "ssim": 0.856,
+   "edgesKept": 0.492
+  },
+  "last": {
+   "ssim": 0.376,
+   "edgesKept": 0.244
+  },
+  "camera": {
+   "driftPx": 103.9,
+   "endPx": 103.9,
+   "jitterPx": 0.72
+  },
+  "flicker": {
+   "worst": 4.45,
+   "mean": 0.259
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g264-sheet.jpg"
+ },
+ "g232": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g232.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-232-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-232-end.jpg",
+  "frames": 241,
+  "fps": 24,
+  "secs": 10.04,
+  "first": {
+   "ssim": 0.562,
+   "edgesKept": 0.848
+  },
+  "last": {
+   "ssim": 0.531,
+   "edgesKept": 0.816
+  },
+  "camera": {
+   "driftPx": 2.7,
+   "endPx": 2.1,
+   "jitterPx": 0.08
+  },
+  "flicker": {
+   "worst": 0.61,
+   "mean": 0.078
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g232-sheet.jpg"
+ },
+ "g15": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g15.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-15-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-13-end.jpg",
+  "frames": 361,
+  "fps": 24,
+  "secs": 15.04,
+  "first": {
+   "ssim": 0.791,
+   "edgesKept": 0.625
+  },
+  "last": {
+   "ssim": 0.762,
+   "edgesKept": 0.824
+  },
+  "camera": {
+   "driftPx": 366.2,
+   "endPx": 366.1,
+   "jitterPx": 1.03
+  },
+  "flicker": {
+   "worst": 0.39,
+   "mean": 0.09
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g15-sheet.jpg"
+ },
+ "g152": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g152.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/b15-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/b15-end.jpg",
+  "frames": 361,
+  "fps": 24,
+  "secs": 15.04,
+  "first": {
+   "ssim": 0.529,
+   "edgesKept": 0.848
+  },
+  "last": {
+   "ssim": 0.521,
+   "edgesKept": 0.848
+  },
+  "camera": {
+   "driftPx": 2.7,
+   "endPx": 2.3,
+   "jitterPx": 0.08
+  },
+  "flicker": {
+   "worst": 0.32,
+   "mean": 0.105
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g152-sheet.jpg"
+ },
+ "g33": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g33.mp4",
+  "frames": 97,
+  "fps": 24,
+  "secs": 4.04,
+  "first": null,
+  "last": null,
+  "camera": {
+   "driftPx": 0.8,
+   "endPx": 0.4,
+   "jitterPx": 0.15
+  },
+  "flicker": {
+   "worst": 0.34,
+   "mean": 0.151
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g33-sheet.jpg"
+ },
+ "g65": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g65.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-64-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-64-end.jpg",
+  "frames": 193,
+  "fps": 24,
+  "secs": 8.04,
+  "first": {
+   "ssim": 0.471,
+   "edgesKept": 0.874
+  },
+  "last": {
+   "ssim": 0.478,
+   "edgesKept": 0.873
+  },
+  "camera": {
+   "driftPx": 7,
+   "endPx": 6.7,
+   "jitterPx": 0.08
+  },
+  "flicker": {
+   "worst": 0.28,
+   "mean": 0.043
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g65-sheet.jpg"
+ },
+ "g162": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g162.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/b16-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/b16-end.jpg",
+  "frames": 193,
+  "fps": 24,
+  "secs": 8.04,
+  "first": {
+   "ssim": 0.541,
+   "edgesKept": 0.86
+  },
+  "last": {
+   "ssim": 0.533,
+   "edgesKept": 0.851
+  },
+  "camera": {
+   "driftPx": 1.5,
+   "endPx": 0.7,
+   "jitterPx": 0.05
+  },
+  "flicker": {
+   "worst": 0.48,
+   "mean": 0.094
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g162-sheet.jpg"
+ },
+ "g94": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g94.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/b09-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/b09-end.jpg",
+  "frames": 121,
+  "fps": 24,
+  "secs": 5.04,
+  "first": {
+   "ssim": 0.537,
+   "edgesKept": 0.853
+  },
+  "last": {
+   "ssim": 0.529,
+   "edgesKept": 0.858
+  },
+  "camera": {
+   "driftPx": 9.2,
+   "endPx": 9.1,
+   "jitterPx": 0.1
+  },
+  "flicker": {
+   "worst": 0.2,
+   "mean": 0.075
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g94-sheet.jpg"
+ },
+ "g64": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g64.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-64-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-64-end.jpg",
+  "frames": 193,
+  "fps": 24,
+  "secs": 8.04,
+  "first": {
+   "ssim": 0.463,
+   "edgesKept": 0.874
+  },
+  "last": {
+   "ssim": 0.464,
+   "edgesKept": 0.864
+  },
+  "camera": {
+   "driftPx": 3.3,
+   "endPx": 2.9,
+   "jitterPx": 0.12
+  },
+  "flicker": {
+   "worst": 0.37,
+   "mean": 0.067
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g64-sheet.jpg"
+ },
+ "g95": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g95.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/b09-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/b09-end.jpg",
+  "frames": 121,
+  "fps": 24,
+  "secs": 5.04,
+  "first": {
+   "ssim": 0.533,
+   "edgesKept": 0.855
+  },
+  "last": {
+   "ssim": 0.527,
+   "edgesKept": 0.853
+  },
+  "camera": {
+   "driftPx": 13.7,
+   "endPx": 13.7,
+   "jitterPx": 0.13
+  },
+  "flicker": {
+   "worst": 0.21,
+   "mean": 0.073
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g95-sheet.jpg"
+ },
+ "g263": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g263.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-263-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-263-end.jpg",
+  "frames": 361,
+  "fps": 24,
+  "secs": 15.04,
+  "first": {
+   "ssim": 0.459,
+   "edgesKept": 0.336
+  },
+  "last": {
+   "ssim": 0.851,
+   "edgesKept": 0.505
+  },
+  "camera": {
+   "driftPx": 160,
+   "endPx": 159.6,
+   "jitterPx": 0.62
+  },
+  "flicker": {
+   "worst": 0.79,
+   "mean": 0.157
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g263-sheet.jpg"
+ },
+ "g14": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g14.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-14-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-14-end.jpg",
+  "frames": 361,
+  "fps": 24,
+  "secs": 15.04,
+  "first": {
+   "ssim": 0.692,
+   "edgesKept": 0.678
+  },
+  "last": {
+   "ssim": 0.767,
+   "edgesKept": 0.739
+  },
+  "camera": {
+   "driftPx": 33.1,
+   "endPx": 33,
+   "jitterPx": 0.15
+  },
+  "flicker": {
+   "worst": 6.91,
+   "mean": 0.162
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g14-sheet.jpg"
+ },
+ "g143": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g143.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-143-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-143-end.jpg",
+  "frames": 193,
+  "fps": 24,
+  "secs": 8.04,
+  "first": {
+   "ssim": 0.527,
+   "edgesKept": 0.852
+  },
+  "last": {
+   "ssim": 0.518,
+   "edgesKept": 0.846
+  },
+  "camera": {
+   "driftPx": 1.1,
+   "endPx": 0.8,
+   "jitterPx": 0.02
+  },
+  "flicker": {
+   "worst": 0.19,
+   "mean": 0.067
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g143-sheet.jpg"
+ },
+ "g202": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g202.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-202-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-202-end.jpg",
+  "frames": 169,
+  "fps": 24,
+  "secs": 7.04,
+  "first": {
+   "ssim": 0.504,
+   "edgesKept": 0.839
+  },
+  "last": {
+   "ssim": 0.515,
+   "edgesKept": 0.841
+  },
+  "camera": {
+   "driftPx": 5.1,
+   "endPx": 5,
+   "jitterPx": 0.09
+  },
+  "flicker": {
+   "worst": 0.4,
+   "mean": 0.113
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g202-sheet.jpg"
+ },
+ "g182": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g182.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-182-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-182-end.jpg",
+  "frames": 289,
+  "fps": 24,
+  "secs": 12.04,
+  "first": {
+   "ssim": 0.441,
+   "edgesKept": 0.77
+  },
+  "last": {
+   "ssim": 0.444,
+   "edgesKept": 0.79
+  },
+  "camera": {
+   "driftPx": 3.8,
+   "endPx": 1.9,
+   "jitterPx": 0.06
+  },
+  "flicker": {
+   "worst": 0.4,
+   "mean": 0.124
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g182-sheet.jpg"
+ },
+ "g54": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g54.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-54-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-54-end.jpg",
+  "frames": 121,
+  "fps": 24,
+  "secs": 5.04,
+  "first": {
+   "ssim": 0.629,
+   "edgesKept": 0.846
+  },
+  "last": {
+   "ssim": 0.637,
+   "edgesKept": 0.872
+  },
+  "camera": {
+   "driftPx": 6.5,
+   "endPx": 5.6,
+   "jitterPx": 0.18
+  },
+  "flicker": {
+   "worst": 2.99,
+   "mean": 0.27
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g54-sheet.jpg"
+ },
+ "g223": {
+  "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/gen/g223.mp4",
+  "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-223-start.jpg",
+  "end": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/hf/r2/r2-223-end.jpg",
+  "frames": 145,
+  "fps": 24,
+  "secs": 6.04,
+  "first": {
+   "ssim": 0.578,
+   "edgesKept": 0.883
+  },
+  "last": {
+   "ssim": 0.531,
+   "edgesKept": 0.603
+  },
+  "camera": {
+   "driftPx": 12.8,
+   "endPx": 8.2,
+   "jitterPx": 0.22
+  },
+  "flicker": {
+   "worst": 1.2,
+   "mean": 0.136
+  },
+  "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/g223-sheet.jpg"
  }
 }
