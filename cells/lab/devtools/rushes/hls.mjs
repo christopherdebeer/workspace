@@ -44,7 +44,7 @@ const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : nu
 /** the takes the page knows: every `url: "…"` in rushes.html's seed (plus an export's media, plus --url) */
 function sources() {
   const html = readFileSync(PAGE, 'utf8');
-  const urls = [...html.matchAll(/\burl:\s*"([^"]+\.mp4[^"]*)"/g)].map((m) => m[1]);
+  const urls = [...html.matchAll(/\burl"?:\s*"([^"]+\.mp4[^"]*)"/g)].map((m) => m[1]);
   const exp = opt('--export');
   if (exp) for (const m of JSON.parse(readFileSync(exp, 'utf8')).states?.at(-1)?.media ?? JSON.parse(readFileSync(exp, 'utf8')).media ?? [])
     if (m?.url) urls.push(m.url);
