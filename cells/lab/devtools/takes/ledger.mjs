@@ -43,6 +43,7 @@ function source(name) {
   if ((m = /^ref-(.+)$/.exec(name))) return { kind: 'card', file: `a-${m[1]}.webp` };
   // (round 2's frames: block.mjs with the page's settings for the assembly the take is for)
   if ((m = /^r2-(\d+)-(start|end)$/.exec(name))) { const r = R2_FRAMES[m[1]]?.[m[2]]; if (r) return { kind: 'render', shot: r[0], u: r[1], page: r[2] || '(the revised film)', pass: 'projected', cards: false, size: [1600, 900], commit: R2_COMMIT, tool: 'devtools/takes/tools/block.mjs (cards and the actor aborted), with the page settings given' }; }
+  if (name === 'r2-163-start') return { kind: 'take-frame', take: 'g181', t: 0, tool: 'ffmpeg: the first frame of take 181 (the same C4 framing, William at the left edge)' };
   if (name === 'r2-265-start') return { kind: 'take-frame', take: 'g263', t: 14.5, tool: 'ffmpeg -ss 14.5 on the raw take (the last real frame before it turns back into the stand-in)' };
   if (name === 'a16b') return { kind: 'audio-guide', lines: ['vo-brooks-s16-19.mp3'], lead: 1.0, gap: 0, pad: 8, tool: 'ffmpeg: the line silence-trimmed, 1 s of silence before it, padded to 8 s' };
   if (AUDIO[name]) return { kind: 'audio-guide', lead: 0.5, gap: 0.45, ...AUDIO[name], tool: 'ffmpeg: each line silence-trimmed, in order, with the lead and gaps, padded to `pad` s' };

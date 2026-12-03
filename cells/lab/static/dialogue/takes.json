@@ -7970,6 +7970,150 @@
    "performance": []
   },
   {
+   "id": "g163",
+   "index": 163,
+   "shot": 16,
+   "status": null,
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: written by the code session; the gen session submitted it as written, `common` merged in",
+    "revisions": 1,
+    "writtenAt": "2026-12-02",
+    "note": "\"Life, it'll kill ya\": a soft laugh (third try), then the quiet claim, held a beat after",
+    "round": 2,
+    "direction": {
+     "from": "the review of round 2 (3 December): 162 still laughs broadly",
+     "observation": "161 and 162 both laugh broadly, teeth showing (162: 1.3-2.7 s), against the sheet's \"laughs softly\"; 162 also lost William at the left edge (its blocked-out start frame)",
+     "choice": "\"Life, it'll kill ya\": a soft laugh (third try), then the quiet claim, held a beat after",
+     "cuts": [
+      "a",
+      "b",
+      "g",
+      "study"
+     ],
+     "reference": "162 (kept: the 1 s lead, the audio guide a16b, the held end beat)",
+     "carry": "181's first frame as the start: the same C4 framing with William at the left edge, the Stranger's face at rest",
+     "change": "the laugh named physically: a breath through the nose, lips closed over the teeth, a smile at one corner; William kept at the edge; no end frame",
+     "judged": "cut G and B, 15 into 17, against 161",
+     "closes": "The laugh is small enough that \"It's better when it's all over\" lands on its own."
+    },
+    "settings": {
+     "model": "seedance_2_5",
+     "mode": "omni_reference",
+     "resolution": "720p",
+     "generate_audio": true,
+     "aspect_ratio": "16:9",
+     "use_unlim": true,
+     "duration": 8
+    },
+    "prompt": "This continues from its first frame exactly: tripod, locked-off medium close-up on a night train, no camera movement at all. The older grey-haired man in a dark charcoal overcoat (first references) sits facing forward; the younger man in a navy jacket with a yellow paperback stays at the left edge of the frame throughout, as in the first frame (the last reference). Beat 1 (0-1 s): silence; the older man looks ahead, still, his face at rest. Beat 2 (1-3 s): in the voice of the reference audio, \"Haha, yeah... Life, it'll kill ya.\": the laugh is only a quiet breath out through the nose, his lips stay closed over his teeth, a small private smile at one corner of his mouth, nothing more. Beat 3 (3-5 s): the smile fades; he looks ahead, not at the camera. Beat 4 (5-6.5 s): quietly, almost kindly: \"It's better when it's all over.\" Beat 5 (6.5-8 s): he stays still, eyes ahead, letting it sit. Never a broad smile, never an open-mouthed laugh, never his teeth showing in a grin, never a look into the camera. Lips in sync when he speaks.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "0fdf7b7b-413d-450a-b1da-3c55fe6cba0e",
+      "name": "r2-163-start",
+      "source": {
+       "kind": "take-frame",
+       "take": "g181",
+       "t": 0,
+       "tool": "ffmpeg: the first frame of take 181 (the same C4 framing, William at the left edge)"
+      },
+      "stored": null
+     },
+     {
+      "role": "image_references",
+      "mediaId": "fb0478eb-e861-4725-adb6-1f8a2fd14632",
+      "name": "ref-stranger-c4",
+      "source": {
+       "kind": "card",
+       "file": "a-stranger-c4.webp"
+      },
+      "stored": {
+       "key": "takes/inputs/frames/ref-stranger-c4.jpg",
+       "sha256": "c46875bfbabfbfb06b0f9a7ca838a9aa8daac8b4cb8cec4352caf38613d94f44",
+       "bytes": 211241
+      }
+     },
+     {
+      "role": "image_references",
+      "mediaId": "cc09fa99-668e-492a-b07a-3f2664ca5f94",
+      "name": "ref-stranger-c2",
+      "source": {
+       "kind": "card",
+       "file": "a-stranger-c2.webp"
+      },
+      "stored": {
+       "key": "takes/inputs/frames/ref-stranger-c2.jpg",
+       "sha256": "ba8bb45c04744f6474c7f4b3bb3a43bc45040a099bb991de4d6b2e0d9c024efb",
+       "bytes": 276621
+      }
+     },
+     {
+      "role": "image_references",
+      "mediaId": "d4e69a35-42b6-4535-826a-ada25485adaa",
+      "name": "ref-william-direct",
+      "source": {
+       "kind": "card",
+       "file": "a-william-direct.webp"
+      },
+      "stored": {
+       "key": "takes/inputs/frames/ref-william-direct.jpg",
+       "sha256": "bab9c845da4dad2330bf96b8562620bb293332da5f9d6b7cf306c3e50825eae7",
+       "bytes": 220179
+      }
+     },
+     {
+      "role": "audio_references",
+      "mediaId": "652d9e49-6395-48e5-b683-152ab8de8a95",
+      "name": "a16b",
+      "source": {
+       "kind": "audio-guide",
+       "lines": [
+        "vo-brooks-s16-19.mp3"
+       ],
+       "lead": 1,
+       "gap": 0,
+       "pad": 8,
+       "tool": "ffmpeg: the line silence-trimmed, 1 s of silence before it, padded to 8 s"
+      },
+      "stored": {
+       "key": "takes/inputs/audio/a16b.mp3",
+       "sha256": "d77b80cf64902c187487db05980a33f6926e8823a37cdb49c76e547049a55ea2",
+       "bytes": 96907
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": null,
+    "resultUrl": null,
+    "unlimited": true,
+    "seed": null,
+    "submittedVia": "claude.ai session (Higgsfield connector), one job at a time"
+   },
+   "outputs": {
+    "raw": null,
+    "playback": {
+     "file": "take-g163.mp4",
+     "what": "muted reference copy at 960, for comparing in the sheet"
+    }
+   },
+   "measures": null,
+   "speech": null,
+   "review": {
+    "verdict": null,
+    "selectFor": null,
+    "supersededBy": null,
+    "cutSelection": null,
+    "motionReference": "unassessed"
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
    "id": "g171",
    "index": 171,
    "shot": 17,
