@@ -1,6 +1,7 @@
 # A Dialogue: the director–editor loop
 
-*Design, 2 December 2026. Not implemented. It builds on [plan-takes.md](plan-takes.md), which covers the takes ledger,
+*Design, 2 December 2026. Not implemented. The player's side (assemblies as data, alternates visible and swappable)
+is designed in [plan-assemblies.md](plan-assemblies.md). It builds on [plan-takes.md](plan-takes.md), which covers the takes ledger,
 the shot 19 pilot and body capture. That take and performance work is going ahead separately. This document says
 how successive rounds of material become a final edit. Where it names something that already exists in the lab cell
 (the cuts, the sheet, the takes ledger, the rig), it says so.*
