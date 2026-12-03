@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Rushes · A Dialogue</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
     <style>
       * {
         box-sizing: border-box;
@@ -318,6 +319,84 @@
           flex-wrap: nowrap;
           font-size: 12px;
         }
+      }
+      /* streaming: the cut's loaded spans and clip joins under the seek bar, a waiting veil, each clip's load on the rail */
+      .seekwrap {
+        position: relative;
+        flex: 1;
+        min-width: 70px;
+        display: flex;
+      }
+      .bufbar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 12px;
+        height: 3px;
+        background: #ffffff14;
+        pointer-events: none;
+      }
+      .bufbar i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: #ffffff55;
+      }
+      .bufbar b {
+        position: absolute;
+        top: -3px;
+        bottom: -3px;
+        width: 1px;
+        background: #ffffff88;
+      }
+      .wait {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        color: #ddd;
+        font-size: 13px;
+        background: #0007;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+      }
+      .wait.on {
+        opacity: 1;
+      }
+      .wait i {
+        width: 22px;
+        height: 22px;
+        border: 2px solid #fff4;
+        border-top-color: var(--gold);
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      .rail button {
+        position: relative;
+      }
+      .rail button::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 2px;
+        width: calc(var(--got, 0) * 100%);
+        background: var(--gold);
+        opacity: 0.7;
+        transition: width 0.3s;
+      }
+      .load {
+        font-size: 12px;
+        opacity: 0.7;
+        white-space: nowrap;
       }
     </style>
   </head>
@@ -969,7 +1048,9 @@
         let m = state().media[asset];
         if (!m) return "This item was added later.";
         let visual = m.d
-          ? '<video style="position:static" controls playsinline src="' +
+          ? '<video style="position:static" controls playsinline ' +
+            (streamOf(m) && canMse() ? "" : 'src="' + esc(srcOf(m)) + '" ') +
+            'data-stream="' +
             esc(m.url) +
             '"></video>'
           : '<img src="' + esc(m.url || base + "s" + m.s + ".jpg") + '">';
@@ -1057,6 +1138,262 @@
           ":" +
           String(Math.floor(t % 60)).padStart(2, "0");
       let active, spare;
+      // Streaming. devtools/rushes/hls.mjs converts each take to HLS (fMP4, 1 s segments, a keyframe a second) beside
+      // this page, listed in hls.json by source URL. With hls.js (Media Source, or Managed Media Source on
+      // iOS 17.1+) the whole cut plays as one playlist: each clip's segments, joined by discontinuities, into one video
+      // element; at each clip's out point the player seeks over the unused tail and head (already loaded, so instant).
+      // Otherwise each clip plays from its own stream (native HLS) or the original file, as before. ?hls=0 forces that.
+      let streams = {},
+        mode = "direct",
+        broken = false,
+        hv = null,
+        hls = null,
+        hlsText = "",
+        plan = [],
+        waitTimer = 0,
+        lastBuffer = 0,
+        stuckAt = 0,
+        detailHls = null;
+      const canMse = () => !!window.Hls?.isSupported(),
+        nativeHls = () =>
+          !!document
+            .createElement("video")
+            .canPlayType("application/vnd.apple.mpegurl"),
+        streamOf = (m) => (m && m.url && streams[m.url]) || null,
+        // a take's stream files sit flat beside the page: hls-<key>.m3u8, hls-<key>-init.mp4, hls-<key>-s000.m4s …
+        streamDir = (st) =>
+          new URL(base + "hls-" + st.key + "-", location.href).href,
+        playlistOf = (st) =>
+          new URL(base + "hls-" + st.key + ".m3u8", location.href).href,
+        srcOf = (m) => {
+          let st = streamOf(m);
+          return st && nativeHls() && !canMse()
+            ? playlistOf(st)
+            : m.url;
+        },
+        posterOf = (x) =>
+          media(x).frame
+            ? base + "f" + x.id + ".jpg"
+            : streamOf(media(x))
+              ? streamDir(streamOf(media(x))) + "poster.jpg"
+              : "",
+        streamable = () =>
+          !broken &&
+          query.get("hls") !== "0" &&
+          canMse() &&
+          shots().every((x) => streamOf(media(x))),
+        vt = (i, t) => plan[i].P + plan[i].a + t - plan[i].s0,
+        clipEnd = (i) => vt(i, plan[i].b - plan[i].a);
+      /** the cut as one HLS playlist: for each clip, the segments covering [a, b] of its take */
+      function cutPlaylist() {
+        let P = 0,
+          lines = [
+            "#EXTM3U",
+            "#EXT-X-VERSION:7",
+            "#EXT-X-TARGETDURATION:1",
+            "#EXT-X-PLAYLIST-TYPE:VOD",
+            "#EXT-X-INDEPENDENT-SEGMENTS",
+          ];
+        plan = shots().map((x, i) => {
+          let st = streamOf(media(x)),
+            dir = streamDir(st),
+            starts = [],
+            t = 0;
+          st.segs.forEach((d) => {
+            starts.push(t);
+            t += d;
+          });
+          let k0 = 0;
+          while (k0 + 1 < starts.length && starts[k0 + 1] <= x.a + 1e-3) k0++;
+          let k1 = k0;
+          while (k1 + 1 < starts.length && starts[k1] + st.segs[k1] < x.b - 1e-3)
+            k1++;
+          if (i) lines.push("#EXT-X-DISCONTINUITY");
+          lines.push('#EXT-X-MAP:URI="' + dir + 'init.mp4"');
+          let p = { P, s0: starts[k0], a: x.a, b: Math.min(x.b, t) };
+          for (let k = k0; k <= k1; k++) {
+            lines.push(
+              "#EXTINF:" + st.segs[k].toFixed(6) + ",",
+              dir + "s" + String(k).padStart(3, "0") + ".m4s",
+            );
+            P += st.segs[k];
+          }
+          p.end = P;
+          return p;
+        });
+        lines.push("#EXT-X-ENDLIST");
+        return lines.join("\n") + "\n";
+      }
+      function watch(v) {
+        if (v.watched) return;
+        v.watched = true;
+        for (let e of [
+          "waiting",
+          "seeking",
+          "seeked",
+          "stalled",
+          "playing",
+          "pause",
+          "canplay",
+          "loadeddata",
+          "progress",
+        ])
+          v.addEventListener(e, () => {
+            if (v === active) updateWait();
+            if (e === "progress" || e === "seeked") showBuffer();
+          });
+      }
+      /** a veil and a spinner while the picture is waiting for data (after a short grace, so quick seeks don't flash) */
+      function updateWait() {
+        clearTimeout(waitTimer);
+        let w = $(".wait");
+        if (!w || !active) return;
+        let need =
+          active.seeking ||
+          (active.readyState < 3 && (playing || active.readyState < 2));
+        if (!need) return w.classList.remove("on");
+        waitTimer = setTimeout(() => w.classList.add("on"), 180);
+      }
+      /** what is loaded, in cut time: under the seek bar, on each rail clip, and as a percentage */
+      function showBuffer() {
+        let bar = $(".bufbar");
+        if (!bar || !active) return;
+        lastBuffer = performance.now();
+        let T = total(),
+          spans = [],
+          per = shots().map(() => 0),
+          r = active.buffered;
+        const add = (i, lo, hi) => {
+          for (let k = 0; k < r.length; k++) {
+            let s = Math.max(lo, r.start(k)),
+              e = Math.min(hi, r.end(k) + 0.05);
+            if (e > s) {
+              spans.push([total(i) + s - lo, total(i) + e - lo]);
+              per[i] += e - s;
+            }
+          }
+        };
+        if (mode === "hls") plan.forEach((p, i) => add(i, vt(i, 0), clipEnd(i)));
+        else if (shots()[pos]) add(pos, shots()[pos].a, shots()[pos].b);
+        bar.innerHTML =
+          spans
+            .map(
+              ([s, e]) =>
+                '<i style="left:' +
+                (s / T) * 100 +
+                "%;width:" +
+                ((e - s) / T) * 100 +
+                '%"></i>',
+            )
+            .join("") +
+          shots()
+            .slice(1)
+            .map((x, i) => '<b style="left:' + (total(i + 1) / T) * 100 + '%"></b>')
+            .join("");
+        document
+          .querySelectorAll(".rail button")
+          .forEach((el, k) =>
+            el.style.setProperty(
+              "--got",
+              Math.min(1, per[k] / Math.max(0.01, length(shots()[k]))).toFixed(3),
+            ),
+          );
+        let ready = per.reduce((a, b) => a + b, 0);
+        $("#load").textContent =
+          mode === "hls"
+            ? ready >= T - 0.5
+              ? "Stream · whole cut loaded"
+              : "Stream · loading " + Math.round((ready / T) * 100) + "% of the cut"
+            : streamOf(media(shots()[pos])) && nativeHls() && !canMse()
+              ? "Clip streams · loading clip by clip"
+              : "Originals · loading clip by clip";
+      }
+      /** the one screen element of streaming mode, kept across renders with its buffer; a new playlist only if the cut changed */
+      function mountStream() {
+        if (!hv) {
+          hv = document.createElement("video");
+          hv.playsInline = true;
+          hv.preload = "auto";
+          hv.disableRemotePlayback = true;
+          hv.addEventListener("ended", () => {
+            if (mode === "hls" && playing) advance();
+          });
+          watch(hv);
+        }
+        $("#stage").prepend(hv);
+        let text = cutPlaylist();
+        if (hls && text === hlsText) return;
+        hls?.destroy();
+        hlsText = text;
+        hv.removeAttribute("src");
+        hv.poster = posterOf(shots()[pos]);
+        hls = new Hls({
+          maxBufferLength: 1200,
+          maxMaxBufferLength: 1200,
+          maxBufferSize: 600e6,
+          backBufferLength: Infinity,
+          startPosition: vt(pos, offset),
+        });
+        let tries = 0;
+        hls.on(Hls.Events.ERROR, (e, d) => {
+          if (!d.fatal) return;
+          if (tries++ < 3 && d.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+          else if (tries < 4 && d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+          else {
+            // give up on the joined stream: back to clip by clip
+            broken = true;
+            hls.destroy();
+            hls = null;
+            hlsText = "";
+            render(playing);
+            $("#error").textContent = "The joined stream failed (" + d.details + "); playing clip by clip.";
+          }
+        });
+        hls.on(Hls.Events.FRAG_BUFFERED, showBuffer);
+        hls.loadSource(
+          URL.createObjectURL(
+            new Blob([text], { type: "application/vnd.apple.mpegurl" }),
+          ),
+        );
+        hls.attachMedia(hv);
+      }
+      function highlight() {
+        document
+          .querySelectorAll(".rail button")
+          .forEach((el, k) => el.classList.toggle("on", k === pos));
+      }
+      function loadStream(i, t) {
+        let id = ++token;
+        pos = i;
+        offset = t;
+        $(".time").textContent = clock(total(i) + t) + " / " + clock(total());
+        $("#seek").value = total(i) + t;
+        $("#error").textContent = "";
+        let target = vt(i, t);
+        if (hv.readyState) {
+          if (Math.abs(hv.currentTime - target) > 0.03) hv.currentTime = target;
+        } else if (hls) hls.config.startPosition = target;
+        highlight();
+        inspect();
+        updateWait();
+        if (playing) play();
+        function frame() {
+          if (token !== id) return;
+          if (playing && !hv.seeking && hv.readyState >= 2) tick();
+          // waiting in the last moments of a clip (its tail not loaded, or a timestamp gap at the join): go on to the next
+          if (playing && !hv.seeking && hv.readyState < 3 && pos + 1 < plan.length &&
+              hv.currentTime >= clipEnd(pos) - 0.3) {
+            if (!stuckAt) stuckAt = performance.now();
+            else if (performance.now() - stuckAt > 400) {
+              stuckAt = 0;
+              return advance();
+            }
+          } else stuckAt = 0;
+          if (performance.now() - lastBuffer > 700) showBuffer();
+          requestAnimationFrame(frame);
+        }
+        frame();
+      }
       function switchCut(i) {
         let old = shots()[pos],
           fraction = offset / length(old),
@@ -1101,9 +1438,9 @@
             .join("") +
           "</select><button " +
           edit() +
-          ' onclick="duplicate()">Duplicate</button></div><div class=split><article><div id=screen><div id=stage><video playsinline preload=auto></video><video playsinline preload=auto hidden></video></div><div class=row><button id=play onclick="toggle()">Play</button><input aria-label="Seek" type=range id=seek min=0 max="' +
+          ' onclick="duplicate()">Duplicate</button></div><div class=split><article><div id=screen><div id=stage><video playsinline preload=auto></video><video playsinline preload=auto hidden></video><div class=wait><i></i><span>Loading</span></div></div><div class=row><button id=play onclick="toggle()">Play</button><div class=seekwrap><input aria-label="Seek" type=range id=seek min=0 max="' +
           total() +
-          '" step=.01 oninput="seekTo(+this.value)"><span class=time></span><button onclick="full()">Screen</button></div><div id=error></div></div><div class=rail>' +
+          '" step=.01 oninput="seekTo(+this.value)"><div class=bufbar></div></div><span class=time></span><button onclick="full()">Screen</button></div><div class=row><span id=load class=load></span></div><div id=error></div></div><div class=rail>' +
           shots()
             .map(
               (x, i) =>
@@ -1131,6 +1468,23 @@
         else active.webkitEnterFullscreen?.();
       }
       function tick() {
+        if (mode === "hls") {
+          let v = hv.currentTime;
+          if (v < plan[pos].P - 0.05 || v > plan[pos].end + 0.05) {
+            let k = plan.findIndex((p) => v >= p.P && v < p.end);
+            if (k >= 0 && k !== pos) {
+              pos = k;
+              highlight();
+              inspect();
+            }
+          }
+          offset = Math.max(0, Math.min(length(shots()[pos]), v - vt(pos, 0)));
+          $("#seek").value = total(pos) + offset;
+          $(".time").textContent =
+            clock(total(pos) + offset) + " / " + clock(total());
+          if (playing && !hv.seeking && v >= clipEnd(pos) - 0.015) advance();
+          return;
+        }
         let x = shots()[pos];
         offset = Math.max(0, active.currentTime - x.a);
         $("#seek").value = total(pos) + offset;
@@ -1178,11 +1532,12 @@
         }
       }
       function loadShot(i, t) {
+        if (mode === "hls") return loadStream(i, t);
         let id = ++token;
         pos = i;
         offset = t;
         let x = shots()[i],
-          url = media(x).url;
+          url = srcOf(media(x));
         $(".time").textContent = clock(total(i) + t) + " / " + clock(total());
         $("#seek").value = total(i) + t;
         active.pause();
@@ -1196,7 +1551,7 @@
               "Clip unavailable. Check the source in Takes.";
         };
         if (active.src !== url) active.src = url;
-        active.poster = media(x).frame ? base + "f" + x.id + ".jpg" : "";
+        active.poster = posterOf(x);
         active.style.background = "#111";
         active.currentTime = x.a + t;
         active.onended = () => {
@@ -1207,7 +1562,7 @@
         };
         let next = shots()[i + 1];
         if (next) {
-          if (spare.src !== media(next).url) spare.src = media(next).url;
+          if (spare.src !== srcOf(media(next))) spare.src = srcOf(media(next));
           spare.currentTime = next.a;
         }
         document
@@ -1218,6 +1573,7 @@
         function frame() {
           if (token !== id) return;
           if (playing && !active.seeking && active.readyState >= 2) tick();
+          if (performance.now() - lastBuffer > 700) showBuffer();
           requestAnimationFrame(frame);
         }
         frame();
@@ -1422,9 +1778,28 @@
                     cards((m) => m.kind === tab) +
                     "</div>");
         rememberPassage();
+        detailHls?.destroy();
+        detailHls = null;
+        let one = $("video[data-stream]"),
+          st = one && streamOf({ url: one.dataset.stream });
+        if (st && canMse()) {
+          detailHls = new Hls();
+          detailHls.loadSource(playlistOf(st));
+          detailHls.attachMedia(one);
+        }
         if ($("#stage")) {
-          [active, spare] = document.querySelectorAll("video");
+          [active, spare] = document.querySelectorAll("#stage video");
           if (!shots()[pos]) pos = offset = 0;
+          mode = streamable() ? "hls" : "direct";
+          if (mode === "hls") {
+            active.remove();
+            spare.remove();
+            mountStream();
+            active = spare = hv;
+          } else {
+            watch(active);
+            watch(spare);
+          }
           if (preview) {
             active.muted = spare.muted = true;
             playing = true;
@@ -1442,8 +1817,15 @@
         if (tab === "Material") tab = "History";
         visit(+e.target.value);
       };
-      render();
-      if (tab === "Script") $("#b" + beat)?.scrollIntoView({block:"center"});
+      // the streams' manifest first (small), so the first render can choose how to play
+      fetch(base + "hls.json", { signal: AbortSignal.timeout?.(5000) })
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((j) => Object.assign(streams, j.items || {}))
+        .catch(() => {})
+        .finally(() => {
+          render();
+          if (tab === "Script") $("#b" + beat)?.scrollIntoView({block:"center"});
+        });
     </script>
   </body>
 </html>

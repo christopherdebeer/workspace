@@ -58,7 +58,7 @@ function build(): Built {
   const pageOf = new Map<string, string>();
   const readmeOf = new Map<string, string>();
   const assetsOf = new Map<string, string>();
-  const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', bin: 'application/octet-stream' };
+  const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', bin: 'application/octet-stream' };
   for (const e of EXPERIMENTS) {
     // (the experiment's assets, if it has a folder of them: one hash for the set)
     let assets = '';
