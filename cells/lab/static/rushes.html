@@ -714,6 +714,33 @@
       }));
       let saved = localStorage.getItem(key),
         states = saved ? JSON.parse(saved) : initial;
+      // Keep imported takes separate from user-created IDs and historical snapshots.
+      const deliveries = [
+        {"title":"Life. It’ll kill you","kind":"Takes","beats":[7],"rev":1,"url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_142519_6d6cfafc-d367-4982-afd6-b4ef6122b9a7.mp4","d":25,"prompt":"One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Night. William reads silently throughout, eyes always down. Stranger watches William. At 3s Stranger repeats reflectively “Life.” Then lightly “It'll kill you.” He chuckles naturally. William pays a tiny closed-lip smile which disappears immediately. Five seconds pass. Stranger continues kindly “It's better when it's all over. Nothing to worry about.” Hold the small friendly smile on William in silence for the remaining seconds. William stays on the same page and never speaks.","frame":[2,2],"poster":15,"extra":[],"voices":[14,12]},
+        // next delivery
+      ];
+      const previous = states[states.length - 1];
+      const arrivals = deliveries.filter(m => !previous.media.some(x => x?.url === m.url));
+      if (arrivals.length) {
+        const next = structuredClone(previous);
+        next.label = "Rushes · " + arrivals.map(m => m.title).join(", ");
+        delete next.date;
+        next.media.push(...arrivals);
+        const assembly = seed.cuts[0].shots.map(x => ({...x}));
+        for (const beat of [7,8,9,10,11,12,13]) {
+          const ids = next.media.map((m,i) => m?.kind === "Takes" && m.beats.includes(beat) && (i < 17 || deliveries.some(d => d.url === m.url)) ? i : -1).filter(i => i >= 0);
+          if (!ids.length) break;
+          for (const id of ids.filter((id,i) => !i || next.media[id].bridge)) {
+            assembly.push({id,a:0,b:next.media[id].d});
+          }
+        }
+        const work = {title:"Workprint",shots:assembly};
+        const old = next.cuts.findIndex(c => c.generatedWorkprint);
+        if (old >= 0) next.cuts[old].title = "Previous workprint · " + states.length;
+        if (old >= 0) delete next.cuts[old].generatedWorkprint;
+        next.cuts.push({...work,generatedWorkprint:true});
+        states.push(next);
+      }
       let query = new URLSearchParams(location.search),
         at = states.length - 1,
         tab = "Cut",
@@ -721,7 +748,7 @@
         asset = 8,
         cut = Math.max(
           0,
-          seed.cuts.findIndex(
+          states[states.length - 1].cuts.findIndex(
             (c) => c.title.toLowerCase() === query.get("cut"),
           ),
         ),
@@ -1173,7 +1200,7 @@
         },
         posterOf = (x) =>
           media(x).frame
-            ? base + "f" + x.id + ".jpg"
+            ? base + "f" + (media(x).poster ?? x.id) + ".jpg"
             : streamOf(media(x))
               ? streamDir(streamOf(media(x))) + "poster.jpg"
               : "",
@@ -1458,7 +1485,7 @@
           shots().length +
           " clips · " +
           clock(total()) +
-          "</small><p>These opening cuts end after “But that’s life, I suppose.” The overhead and announcement are available in Takes.</p></article><aside id=inspector></aside></div>"
+          "</small><p>Workprint follows consecutive coverage. Find later scenes and alternate performances in Takes.</p></article><aside id=inspector></aside></div>"
         );
       }
       function full() {
