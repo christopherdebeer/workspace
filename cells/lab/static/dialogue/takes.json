@@ -8019,7 +8019,11 @@
        "t": 0,
        "tool": "ffmpeg: the first frame of take 181 (the same C4 framing, William at the left edge)"
       },
-      "stored": null
+      "stored": {
+       "key": "takes/inputs/frames/r2-163-start.jpg",
+       "sha256": "4104b777c7f61fe2d04367202c57e0cbb866c05e3f78495c33bd6b68ea843787",
+       "bytes": 102347
+      }
      },
      {
       "role": "image_references",
@@ -11881,6 +11885,1748 @@
     "supersededBy": null,
     "cutSelection": null,
     "motionReference": "unassessed"
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x01",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 7,
+   "shots": [
+    7
+   ],
+   "lines": [
+    "WILLIAM: Sorry?"
+   ],
+   "what": "William over the Stranger's blurred shoulder: reading, then his eyes lift, involuntarily, and \"Sorry?\"",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T09:23Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 15,
+     "seed": 223008746
+    },
+    "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Only William speaks. The second photo gives the destination of his look. 0–4s he continues reading, eyes tracking print, book motionless. His eyes stop for a beat. At 5s his eyes lift first and head follows just enough to meet the older man's eyes screen right beyond camera. He has looked up involuntarily. At 6s say once, quietly and genuinely puzzled, in a natural low understated British male voice: ‘Sorry?’ Lips settle. Maintain eye contact to the end. The blurred shoulder stays still. No turn back, double take or other speech.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "155a1030-0fbc-4c6f-9c9d-e13fb759cbb3",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/155a1030-0fbc-4c6f-9c9d-e13fb759cbb3.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/155a1030-0fbc-4c6f-9c9d-e13fb759cbb3.jpg",
+       "sha256": "83c0a2f6e6b70e74023c8edc42c1d4de97f69e169ca67c3ab6eeaec6859e4596",
+       "bytes": 172785
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "3ce5b471-f438-431c-aefd-2326c1a6674b",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ce5b471-f438-431c-aefd-2326c1a6674b.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/3ce5b471-f438-431c-aefd-2326c1a6674b.jpg",
+       "sha256": "98903992890fe6f1ad39d94ac6e72a26ca03f4979bf7dc2d497317a217c746b6",
+       "bytes": 179304
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "d4914250-5924-439f-9853-2aed901ec9b2",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_092315_d4914250-5924-439f-9853-2aed901ec9b2.mp4",
+    "unlimited": null,
+    "seed": 223008746,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x01.mp4",
+     "sha256": "4aa3107b8b989e140658d1f59156624e27823c1e7585a3230adc3a0c003cb071",
+     "bytes": 10936930
+    },
+    "playback": {
+     "file": "take-x01.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x01.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/155a1030-0fbc-4c6f-9c9d-e13fb759cbb3.jpg",
+    "frames": 361,
+    "fps": 24,
+    "secs": 15.04,
+    "first": {
+     "ssim": 0.994,
+     "edgesKept": 0.98
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 4.6,
+     "endPx": 4.4,
+     "jitterPx": 0.08
+    },
+    "flicker": {
+     "worst": 0.54,
+     "mean": 0.105
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x01-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.02,
+     14.97
+    ]
+   ],
+   "review": {
+    "verdict": "restrained and particular: he reads, his eyes stop, lift involuntarily, and \"Sorry?\" is genuinely puzzled",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x02",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 8,
+   "shots": [
+    8,
+    10
+   ],
+   "lines": [
+    "STRANGER: I’ve been watching you. I’ve been sitting across from you a while now. I couldn’t help noticing you’re not getting very far with that book of yours."
+   ],
+   "what": "the Stranger in medium close-up, dusk fields behind him: lines 8 and 10 merged into one speech",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T09:36Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 15,
+     "seed": 1722569693
+    },
+    "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Only the older Stranger in medium closeup. Throughout look directly towards seated William just off camera left at eye height. Eyes stay there. Two seconds of gentle friendly attention. In a warm conversational middle-aged British male voice, as ordinary as commenting on weather, say exactly once: ‘I’ve been watching you. I’ve been sitting across from you a while now. I couldn’t help noticing you’re not getting very far with that book of yours.’ Easy unhurried matter-of-fact delivery. Finish by 12s. Wait pleasantly with a small closed smile, sitting back throughout. Dusk fields moving right to left.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "94af3e17-b66e-440a-92fc-38085dd8028e",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/94af3e17-b66e-440a-92fc-38085dd8028e.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/94af3e17-b66e-440a-92fc-38085dd8028e.jpg",
+       "sha256": "e121880646a05c787adb41c0833deabe03a335b9422fd54e3f2926623f0b2aec",
+       "bytes": 196508
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "37abb287-0ddc-45ea-afc8-b9d1d7478085",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_093614_37abb287-0ddc-45ea-afc8-b9d1d7478085.mp4",
+    "unlimited": null,
+    "seed": 1722569693,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x02.mp4",
+     "sha256": "178dae71b2cd276b0c66e59bdbf23c6f71d3d87d243ee1d19e783bafb7186ac7",
+     "bytes": 12456007
+    },
+    "playback": {
+     "file": "take-x02.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x02.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/94af3e17-b66e-440a-92fc-38085dd8028e.jpg",
+    "frames": 361,
+    "fps": 24,
+    "secs": 15.04,
+    "first": {
+     "ssim": 0.994,
+     "edgesKept": 0.985
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 16.9,
+     "endPx": 8.2,
+     "jitterPx": 0.25
+    },
+    "flicker": {
+     "worst": 0.62,
+     "mean": 0.139
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x02-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.27,
+     2.38
+    ],
+    [
+     2.69,
+     3.05
+    ],
+    [
+     3.31,
+     7.63
+    ],
+    [
+     7.95,
+     10.89
+    ],
+    [
+     12.2,
+     12.53
+    ]
+   ],
+   "review": {
+    "verdict": "warm and at ease, the fields moving behind him; lines 8 and 10 merged into one speech; the smile constant",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x03",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 15,
+   "shots": [
+    15
+   ],
+   "lines": [
+    "WILLIAM: Work, I guess. Everything, really.",
+    "WILLIAM: But that’s life, I suppose."
+   ],
+   "what": "William answers, his eyes drift off, undefended, then collect; back to the page",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T09:52Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 20,
+     "seed": 530138258
+    },
+    "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. William is already looking at the man opposite, screen right. Let lips settle. At 2s answer quietly in a low understated natural British male voice: ‘Work, I guess.’ Pause. ‘Everything, really.’ A particular unfinished thing at work comes to mind. His eyes lose their focus on the other man and settle in middle distance slightly lower, still clear of the page. Give him five uninterrupted seconds to see it, face momentarily undefended. Blurred older shoulder edges in a fraction just once. William breathes in, drops eyes back to the same page, collects his face, then around 15s says lightly to the page ‘But that’s life, I suppose.’ Hold. No other speech, tears, emphatic movement or page turn.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "3ce5b471-f438-431c-aefd-2326c1a6674b",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ce5b471-f438-431c-aefd-2326c1a6674b.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/3ce5b471-f438-431c-aefd-2326c1a6674b.jpg",
+       "sha256": "98903992890fe6f1ad39d94ac6e72a26ca03f4979bf7dc2d497317a217c746b6",
+       "bytes": 179304
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "f01c89df-e4b9-44f4-8972-9d18d29f8c40",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/f01c89df-e4b9-44f4-8972-9d18d29f8c40.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/f01c89df-e4b9-44f4-8972-9d18d29f8c40.jpg",
+       "sha256": "208dd58574bb7336525b28860ca5f9ff3018923ca55ff754011c96fd158c44e8",
+       "bytes": 223181
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "2600f669-4b6e-4155-8173-63ebef866a37",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_095215_2600f669-4b6e-4155-8173-63ebef866a37.mp4",
+    "unlimited": null,
+    "seed": 530138258,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x03.mp4",
+     "sha256": "0c2771f8529b918bd0a0d34c7b5292924d07aef89b2a6e374c05fea2228ad799",
+     "bytes": 18125571
+    },
+    "playback": {
+     "file": "take-x03.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x03.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/3ce5b471-f438-431c-aefd-2326c1a6674b.jpg",
+    "frames": 481,
+    "fps": 24,
+    "secs": 20.04,
+    "first": {
+     "ssim": 0.59,
+     "edgesKept": 0.74
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 5.9,
+     "endPx": 5.4,
+     "jitterPx": 0.15
+    },
+    "flicker": {
+     "worst": 1.22,
+     "mean": 0.236
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x03-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.02,
+     1.55
+    ],
+    [
+     1.85,
+     3.18
+    ],
+    [
+     3.53,
+     4.99
+    ],
+    [
+     5.94,
+     6.27
+    ],
+    [
+     7.9,
+     8.34
+    ],
+    [
+     9.87,
+     10.09
+    ],
+    [
+     10.52,
+     10.85
+    ],
+    [
+     11.74,
+     12.72
+    ],
+    [
+     15.18,
+     16.14
+    ],
+    [
+     16.65,
+     16.86
+    ],
+    [
+     17.68,
+     17.88
+    ],
+    [
+     19.36,
+     19.95
+    ]
+   ],
+   "review": {
+    "verdict": "the strongest performance of the run: his eyes drift off, undefended, then collect; back to the page for \"But that's life\"",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x04",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 1,
+   "shots": [
+    1
+   ],
+   "lines": [],
+   "what": "the window, 30 s in one take: dusk farmland, a dark stretch of trees in which both men show in the glass (about 7.5-19 s), fields again",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T10:09Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 30,
+     "seed": 1499966637
+    },
+    "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Silent opening. Look through the window for the entire take. Ordinary winter farmland at dusk travels continuously right to left, nearby branches faster than far hedges. Vary the fields naturally. The landscape holds our attention. In the glass retain the same very faint stationary reflections, younger William left reading the small open book, older Stranger right already watching him. They barely breathe. Reflections become briefly easier to see against dark trees. Stay on scenery, fixed exposure and focus. No speech.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "99adf97f-066e-47f0-a9e6-c137952282f1",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/99adf97f-066e-47f0-a9e6-c137952282f1.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/99adf97f-066e-47f0-a9e6-c137952282f1.jpg",
+       "sha256": "e205b8f06cc466b17d349389c304096918a9a2ace9e9010226389e02d81c8273",
+       "bytes": 163800
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "e4910125-6242-45f1-9ef1-27a4b833e38b",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_100919_e4910125-6242-45f1-9ef1-27a4b833e38b.mp4",
+    "unlimited": null,
+    "seed": 1499966637,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x04.mp4",
+     "sha256": "ee789f0abad230970badd0e8f05a45b3ab05dc0152c985ae811f0db5f12f3c62",
+     "bytes": 39454387
+    },
+    "playback": {
+     "file": "take-x04.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x04.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/99adf97f-066e-47f0-a9e6-c137952282f1.jpg",
+    "frames": 721,
+    "fps": 24,
+    "secs": 30.04,
+    "first": {
+     "ssim": 0.621,
+     "edgesKept": 0.839
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 699.5,
+     "endPx": 699.5,
+     "jitterPx": 1.14
+    },
+    "flicker": {
+     "worst": 6.54,
+     "mean": 0.683
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x04-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.02,
+     21.84
+    ],
+    [
+     22.25,
+     23.18
+    ],
+    [
+     23.53,
+     24.4
+    ],
+    [
+     24.67,
+     29.95
+    ]
+   ],
+   "review": {
+    "verdict": "the passenger brief in one 30 s take: dusk farmland, then dark trees that bring both men up in the glass (about 7.5-19 s), then fields again",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x05",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 3,
+   "shots": [
+    3,
+    14
+   ],
+   "lines": [],
+   "what": "overhead: the two men's hands either side of the empty table, held still out of politeness, 30 s",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T10:26Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 30,
+     "seed": 573546606
+    },
+    "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Silent overhead, locked precisely to this top-down frame for all thirty seconds. Younger man left keeps both hands on the identical open spread in his lap. A thumb holds the very same line. Older man's hands stay folded in lap on right. The bare laminate table stays empty. They are holding themselves still out of politeness. Minute breathing in sleeves, almost imperceptible rail vibration through book and clothes, continuous sound of wheels. Nothing else happens. Never turn page, separate hands, reveal faces or speak.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "3aa8506a-1d98-4bac-81df-f75d9d9501ae",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3aa8506a-1d98-4bac-81df-f75d9d9501ae.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/3aa8506a-1d98-4bac-81df-f75d9d9501ae.jpg",
+       "sha256": "9a952a76ed65875bf6eb6bfe8e929295f0f6babf139f21aeca3c3eb88a25dde2",
+       "bytes": 265510
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "033ea8db-ce97-4070-90f9-185594e2ef1b",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_102657_033ea8db-ce97-4070-90f9-185594e2ef1b.mp4",
+    "unlimited": null,
+    "seed": 573546606,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x05.mp4",
+     "sha256": "a0a3f0cda1ccdecc01b42aed8eb30eec72fb9618a62714b5f11e300a91f12ce3",
+     "bytes": 19432580
+    },
+    "playback": {
+     "file": "take-x05.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x05.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/3aa8506a-1d98-4bac-81df-f75d9d9501ae.jpg",
+    "frames": 721,
+    "fps": 24,
+    "secs": 30.04,
+    "first": {
+     "ssim": 0.514,
+     "edgesKept": 0.684
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 0.4,
+     "endPx": 0.2,
+     "jitterPx": 0.06
+    },
+    "flicker": {
+     "worst": 0.27,
+     "mean": 0.068
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x05-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.02,
+     7.6
+    ],
+    [
+     7.89,
+     29.95
+    ]
+   ],
+   "review": {
+    "verdict": "30 s of stillness by design (the hands either side of the empty table); to be judged in context",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x06",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 21,
+   "shots": [
+    21
+   ],
+   "lines": [
+    "ANNOUNCEMENT: The next stop is Edinburgh Waverley."
+   ],
+   "what": "the bay through the seat backs; the announcement; William's eyes lift, the Stranger breaks his gaze to the window",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T10:44Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 20,
+     "seed": 724428611
+    },
+    "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Night. Hold the first composition perfectly throughout. Second image guides the final eyelines only. First 9 seconds William left keeps eyes on same open page. Stranger right watches William with faint unwavering polite smile. Both still. At 9 seconds an ordinary slightly tinny female Scottish station announcement over the carriage PA says exactly ‘The next stop is Edinburgh Waverley.’ Neither man speaks. On the first words both move barely together: William lifts eyes just clear of page, head nearly still. Stranger finally breaks his gaze, glancing toward dark window with a small head turn. One quiet released breath, ambiguous whose. Hold both seated, book still open. First few station lights glide right to left outside after announcement. No standing, gestures or further words.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "914f012e-a398-491a-a85f-fba96f33959d",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/914f012e-a398-491a-a85f-fba96f33959d.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/914f012e-a398-491a-a85f-fba96f33959d.jpg",
+       "sha256": "1bddb0c05a0db179d98dfff06d9395780a8f4264bbf5552d1f3d90f8e5e6db53",
+       "bytes": 182426
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "36044c00-5c75-4a1f-bd0e-13897e09aa38",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/36044c00-5c75-4a1f-bd0e-13897e09aa38.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/36044c00-5c75-4a1f-bd0e-13897e09aa38.jpg",
+       "sha256": "65212e342929002b917709f2a97fd1c23d16c1ba216aab653f4f34a8d0843a98",
+       "bytes": 235906
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "c8052c72-fda7-43b8-be24-a994b341955e",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_104459_c8052c72-fda7-43b8-be24-a994b341955e.mp4",
+    "unlimited": null,
+    "seed": 724428611,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x06.mp4",
+     "sha256": "8d9d733ed9c9be484d8c31a3fdc7d86b0558abff86dbe5afb79c34e85f625e40",
+     "bytes": 12321460
+    },
+    "playback": {
+     "file": "take-x06.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x06.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/914f012e-a398-491a-a85f-fba96f33959d.jpg",
+    "frames": 481,
+    "fps": 24,
+    "secs": 20.04,
+    "first": {
+     "ssim": 0.467,
+     "edgesKept": 0.861
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 26.7,
+     "endPx": 26.7,
+     "jitterPx": 0.08
+    },
+    "flicker": {
+     "worst": 0.55,
+     "mean": 0.079
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x06-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.53,
+     1.63
+    ],
+    [
+     1.9,
+     2.4
+    ],
+    [
+     2.73,
+     3.64
+    ],
+    [
+     3.96,
+     4.35
+    ],
+    [
+     4.7,
+     5.2
+    ],
+    [
+     5.49,
+     5.64
+    ],
+    [
+     6.88,
+     8.84
+    ],
+    [
+     9.19,
+     9.42
+    ],
+    [
+     9.68,
+     11.45
+    ]
+   ],
+   "review": {
+    "verdict": "the bay through the seat backs; on the announcement William's eyes lift and the Stranger breaks his gaze to the window",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x07",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 7,
+   "shots": [
+    7
+   ],
+   "lines": [
+    "STRANGER: What are you reading?",
+    "WILLIAM: Sorry?",
+    "STRANGER: I said, what are you reading? Looks interesting.",
+    "WILLIAM: It’s nothing. I’ve just started."
+   ],
+   "what": "across the table: William behind the book throughout; the Stranger asks twice",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T13:16Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 24,
+     "seed": 1010114446
+    },
+    "prompt": "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Dusk fields roll right to left. William keeps his eyes down behind the book for the entire take. Stranger watches William's face. Let the initial mouth settle. Three seconds of quiet. Stranger asks warmly “What are you reading?” William continues reading a whole line. At 9s William says quietly to the page “Sorry?” as if offering him a chance to withdraw it. No glance up. Stranger waits then says “I said, what are you reading? Looks interesting.” William answers curtly “It's nothing. I've just started.” Stay seated. Hold on their silence. No page turn.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "f99bf280-03cc-43cb-9e8c-ab700e8f99ae",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/f99bf280-03cc-43cb-9e8c-ab700e8f99ae.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/f99bf280-03cc-43cb-9e8c-ab700e8f99ae.jpg",
+       "sha256": "4113a3457fb5abfaf555aebf7fbd8b9b39e21eea537f3c37cfdffb9f85e4402c",
+       "bytes": 204733
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     },
+     {
+      "role": "audio",
+      "mediaId": "3ae5c555-3d6f-4f34-9d15-a049d75adb78",
+      "name": "voice-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3",
+       "sha256": "ecadc7b2801dcd0635f74ae700fefe25cc6ec96df0efbdc452d3cba5fc568a8d",
+       "bytes": 98644
+      }
+     },
+     {
+      "role": "audio",
+      "mediaId": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+      "name": "voice-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3",
+       "sha256": "ef26919fe7de4fb5e08f4642759933c60feab8b738ff0a2e7235f5df3b747f2c",
+       "bytes": 206644
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "abc7b670-a72b-4fcd-857f-073259b6f9e6",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_131630_abc7b670-a72b-4fcd-857f-073259b6f9e6.mp4",
+    "unlimited": null,
+    "seed": 1010114446,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x07.mp4",
+     "sha256": "0358b507540b33331905070e28cf2667207035f796964158a6da7d0e069d7d50",
+     "bytes": 20088834
+    },
+    "playback": {
+     "file": "take-x07.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x07.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/f99bf280-03cc-43cb-9e8c-ab700e8f99ae.jpg",
+    "frames": 577,
+    "fps": 24,
+    "secs": 24.04,
+    "first": {
+     "ssim": 0.412,
+     "edgesKept": 0.608
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 34.6,
+     "endPx": 34.6,
+     "jitterPx": 0.08
+    },
+    "flicker": {
+     "worst": 0.54,
+     "mean": 0.117
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x07-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.02,
+     5.49
+    ],
+    [
+     5.75,
+     6.17
+    ],
+    [
+     6.63,
+     6.96
+    ],
+    [
+     7.28,
+     8.55
+    ],
+    [
+     8.83,
+     12.26
+    ],
+    [
+     12.56,
+     19.13
+    ],
+    [
+     19.42,
+     23.38
+    ],
+    [
+     23.69,
+     23.96
+    ]
+   ],
+   "review": {
+    "verdict": "William behind the book throughout, \"Sorry?\" to the page; the Stranger asks twice, watching him",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x08",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 8,
+   "shots": [
+    8
+   ],
+   "lines": [
+    "STRANGER: So. I’ve been watching you."
+   ],
+   "what": "the Stranger waits seven seconds, then says it as if mentioning the weather; the smile stays",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T13:37Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 16,
+     "seed": 369205808
+    },
+    "prompt": "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Hold exactly on Stranger. Dusk fields pass right to left. He is content to wait, relaxed back in his seat, looking right at William offscreen left at seated eye height. Seven seconds of quiet. Then, conversationally, as though mentioning the weather, he says “So.” Small pause. “I've been watching you.” Let the smile stay gently in place for six seconds. Eyes remain on William.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "aa79bdfc-a15b-41cc-8b8e-8b4637016f0a",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/aa79bdfc-a15b-41cc-8b8e-8b4637016f0a.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/aa79bdfc-a15b-41cc-8b8e-8b4637016f0a.jpg",
+       "sha256": "e121880646a05c787adb41c0833deabe03a335b9422fd54e3f2926623f0b2aec",
+       "bytes": 196508
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     },
+     {
+      "role": "audio",
+      "mediaId": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+      "name": "voice-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3",
+       "sha256": "ef26919fe7de4fb5e08f4642759933c60feab8b738ff0a2e7235f5df3b747f2c",
+       "bytes": 206644
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "7e9b6c07-865e-48d3-b608-7899bda6988f",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_133755_7e9b6c07-865e-48d3-b608-7899bda6988f.mp4",
+    "unlimited": null,
+    "seed": 369205808,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x08.mp4",
+     "sha256": "5381e91d4d07dd6e0b5c963608e555986e304abe59a7f12dfb4e8f26cc46191d",
+     "bytes": 14590963
+    },
+    "playback": {
+     "file": "take-x08.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x08.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/aa79bdfc-a15b-41cc-8b8e-8b4637016f0a.jpg",
+    "frames": 385,
+    "fps": 24,
+    "secs": 16.04,
+    "first": {
+     "ssim": 0.994,
+     "edgesKept": 0.987
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 2.9,
+     "endPx": 1.9,
+     "jitterPx": 0.1
+    },
+    "flicker": {
+     "worst": 0.62,
+     "mean": 0.153
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x08-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.02,
+     2.98
+    ],
+    [
+     4.38,
+     4.77
+    ],
+    [
+     5.13,
+     5.31
+    ],
+    [
+     5.67,
+     5.99
+    ],
+    [
+     6.27,
+     6.76
+    ],
+    [
+     7.22,
+     7.47
+    ],
+    [
+     7.76,
+     11.11
+    ],
+    [
+     11.44,
+     12.1
+    ],
+    [
+     13.85,
+     14.22
+    ],
+    [
+     14.74,
+     15.96
+    ]
+   ],
+   "review": {
+    "verdict": "seven seconds of waiting, then \"So. I've been watching you\" as if about the weather; the smile held after",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x09",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 11,
+   "shots": [
+    11,
+    12,
+    15
+   ],
+   "lines": [
+    "WILLIAM: I’ve been a bit distracted.",
+    "STRANGER: I can imagine.",
+    "WILLIAM: Do I know you?",
+    "STRANGER: I doubt that you would.",
+    "STRANGER: So what’s on your mind?"
+   ],
+   "what": "the wide across the table: \"distracted\", \"I can imagine\", seven seconds, \"Do I know you?\", \"I doubt that you would\", \"So what's on your mind?\"",
+   "status": "alt",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T14:00Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 28,
+     "seed": 1128513660
+    },
+    "prompt": "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Dusk deepening outside, fields passing right to left. Both men maintain eye contact across empty table. William quietly says “I've been a bit distracted.” Stranger replies warmly “I can imagine.” A long awkward pause of seven seconds. William studies his face to place him. William asks, just short of rude, “Do I know you?” Stranger gently answers “I doubt that you would.” A brief beat. Stranger continues, with perfectly ordinary curiosity, “So what's on your mind?” Hold with William still looking at him. Both stay back, book remains open.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "c31c015b-9da6-4eba-a622-e80010ae9d99",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/c31c015b-9da6-4eba-a622-e80010ae9d99.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/c31c015b-9da6-4eba-a622-e80010ae9d99.jpg",
+       "sha256": "266cc68c84ab437654c079085cfccd42f0b43d06b9a88ca7b1faf9117676142d",
+       "bytes": 204758
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     },
+     {
+      "role": "audio",
+      "mediaId": "3ae5c555-3d6f-4f34-9d15-a049d75adb78",
+      "name": "voice-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3",
+       "sha256": "ecadc7b2801dcd0635f74ae700fefe25cc6ec96df0efbdc452d3cba5fc568a8d",
+       "bytes": 98644
+      }
+     },
+     {
+      "role": "audio",
+      "mediaId": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+      "name": "voice-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3",
+       "sha256": "ef26919fe7de4fb5e08f4642759933c60feab8b738ff0a2e7235f5df3b747f2c",
+       "bytes": 206644
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "d0be2c78-9ed0-43a5-b7b3-a4234f0f40ec",
+    "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_140048_d0be2c78-9ed0-43a5-b7b3-a4234f0f40ec.mp4",
+    "unlimited": null,
+    "seed": 1128513660,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": {
+    "raw": {
+     "key": "takes/alt/raw/x09.mp4",
+     "sha256": "393753c2fbf26fb58c0545f9121c2a1c722b0e94a36c17f6d904ffa0695f56bb",
+     "bytes": 25093408
+    },
+    "playback": {
+     "file": "take-x09.mp4",
+     "what": "muted viewing copy at 960 (its own voices are in the raw clip)"
+    }
+   },
+   "measures": {
+    "clip": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/x09.mp4",
+    "start": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/alt/in/c31c015b-9da6-4eba-a622-e80010ae9d99.jpg",
+    "frames": 673,
+    "fps": 24,
+    "secs": 28.04,
+    "first": {
+     "ssim": 0.426,
+     "edgesKept": 0.621
+    },
+    "last": null,
+    "camera": {
+     "driftPx": 17.9,
+     "endPx": 17.8,
+     "jitterPx": 0.09
+    },
+    "flicker": {
+     "worst": 0.68,
+     "mean": 0.096
+    },
+    "sheet": "/tmp/claude-0/-home-user/f62f2193-205f-5c71-b1a3-83fe1167a4e4/scratchpad/clips/x09-sheet.jpg"
+   },
+   "speech": null,
+   "soundSegments": [
+    [
+     0.18,
+     3.69
+    ],
+    [
+     4.2,
+     5.21
+    ],
+    [
+     5.5,
+     5.65
+    ],
+    [
+     6.52,
+     6.68
+    ],
+    [
+     17.94,
+     18.46
+    ],
+    [
+     18.71,
+     18.94
+    ],
+    [
+     19.2,
+     21.01
+    ],
+    [
+     21.35,
+     26.07
+    ],
+    [
+     26.32,
+     26.58
+    ],
+    [
+     27.25,
+     27.96
+    ]
+   ],
+   "review": {
+    "verdict": "the wide across the table, with long pauses (\"Do I know you?\" / \"I doubt that you would\"); faces small at phone size",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
+   },
+   "edit": null,
+   "options": [],
+   "performance": []
+  },
+  {
+   "id": "x10",
+   "index": null,
+   "track": "alt-2026-12-03",
+   "shot": 16,
+   "shots": [
+    16,
+    18
+   ],
+   "lines": [
+    "STRANGER: Life. It’ll kill you.",
+    "STRANGER: It’s better when it’s all over. Nothing to worry about."
+   ],
+   "what": "(still generating at capture) the Stranger: \"Life... it'll kill you\", a chuckle, William's tiny closed-lip smile, then \"It's better when it's all over. Nothing to worry about.\"",
+   "status": "pending",
+   "parent": null,
+   "change": null,
+   "request": {
+    "exactness": "exact: read back from the account's generation history",
+    "revisions": 1,
+    "writtenAt": "2026-12-03T14:25Z",
+    "note": null,
+    "round": "alt",
+    "direction": null,
+    "settings": {
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "aspect_ratio": "auto",
+     "bitrate_mode": "high",
+     "generate_audio": true,
+     "width": 1280,
+     "height": 720,
+     "duration": 25,
+     "seed": 1803022422
+    },
+    "prompt": "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Night. William reads silently throughout, eyes always down. Stranger watches William. At 3s Stranger repeats reflectively “Life.” Then lightly “It'll kill you.” He chuckles naturally. William pays a tiny closed-lip smile which disappears immediately. Five seconds pass. Stranger continues kindly “It's better when it's all over. Nothing to worry about.” Hold the small friendly smile on William in silence for the remaining seconds. William stays on the same page and never speaks.",
+    "inputs": [
+     {
+      "role": "start_image",
+      "mediaId": "2b0ec716-73b5-459f-a0f2-edabc26d2625",
+      "name": null,
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/2b0ec716-73b5-459f-a0f2-edabc26d2625.jpg",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/2b0ec716-73b5-459f-a0f2-edabc26d2625.jpg",
+       "sha256": "1bddb0c05a0db179d98dfff06d9395780a8f4264bbf5552d1f3d90f8e5e6db53",
+       "bytes": 182426
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "7a7771f6-1dd8-4be7-9171-838df1406588",
+      "name": "turnaround-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/7a7771f6-1dd8-4be7-9171-838df1406588.png",
+       "sha256": "82cb9e7bd5db28f3f8577e8553aa7082f18e2290dfc4350db1395a7b6adc1eed",
+       "bytes": 2231117
+      }
+     },
+     {
+      "role": "image",
+      "mediaId": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+      "name": "turnaround-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/09c470ae-5a44-44ec-8549-1fff30eb8253.png",
+       "sha256": "16cef6ccce868d6386acf278e8fa26a2f3e96aa8f3f78fb617af0f9cd07c7506",
+       "bytes": 2200025
+      }
+     },
+     {
+      "role": "audio",
+      "mediaId": "3ae5c555-3d6f-4f34-9d15-a049d75adb78",
+      "name": "voice-william",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3",
+       "sha256": "ecadc7b2801dcd0635f74ae700fefe25cc6ec96df0efbdc452d3cba5fc568a8d",
+       "bytes": 98644
+      }
+     },
+     {
+      "role": "audio",
+      "mediaId": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+      "name": "voice-stranger",
+      "source": {
+       "kind": "alt-input",
+       "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3",
+       "by": "the director, in Higgsfield directly"
+      },
+      "stored": {
+       "key": "takes/alt/inputs/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3",
+       "sha256": "ef26919fe7de4fb5e08f4642759933c60feab8b738ff0a2e7235f5df3b747f2c",
+       "bytes": 206644
+      }
+     }
+    ]
+   },
+   "generation": {
+    "provider": "higgsfield",
+    "jobId": "6d6cfafc-d367-4982-afd6-b4ef6122b9a7",
+    "resultUrl": null,
+    "unlimited": null,
+    "seed": 1803022422,
+    "submittedVia": "the director, in Higgsfield directly, outside the queue"
+   },
+   "outputs": null,
+   "measures": null,
+   "speech": null,
+   "soundSegments": null,
+   "review": {
+    "verdict": "still generating when captured",
+    "cutSelection": "alt",
+    "motionReference": "unassessed",
+    "selectFor": null,
+    "supersededBy": null
    },
    "edit": null,
    "options": [],

@@ -164,6 +164,25 @@ for (const i of indices) {
     ...(f.until ? { until: f.until } : {}), ...(f.offset ? { offset: f.offset } : {}),
   });
 }
+// ─── the alternate run (alt-run.json): the director's own generations, made directly in Higgsfield, outside the
+// queue: a separate track (ids x01..), each on the sheet shots it covers (several, for a long take)
+const ALT = J('./alt-run.json');
+for (const j of ALT.jobs) {
+  const meas = MEAS[j.id] ?? null, raw = stored[j.id] ?? null;
+  records.push({
+    id: j.id, index: null, track: ALT.track, shot: j.shots[0], shots: j.shots, lines: j.lines, what: j.what,
+    status: j.resultUrl ? 'alt' : 'pending', parent: null, change: null,
+    request: { exactness: 'exact: read back from the account\'s generation history', revisions: 1, writtenAt: j.created, note: null, round: 'alt', direction: null,
+      settings: { ...ALT.common, duration: j.duration, seed: j.seed }, prompt: j.prompt,
+      inputs: j.medias.map((m) => ({ role: m.role, mediaId: m.id, name: m.id === ALT.identity.william.turnaround ? 'turnaround-william' : m.id === ALT.identity.stranger.turnaround ? 'turnaround-stranger' : m.id === ALT.identity.voices.william ? 'voice-william' : m.id === ALT.identity.voices.stranger ? 'voice-stranger' : null,
+        source: { kind: 'alt-input', url: m.url, by: ALT.by }, stored: stored[m.id] ? { key: stored[m.id].key, sha256: stored[m.id].sha256, bytes: stored[m.id].bytes } : null })) },
+    generation: { provider: 'higgsfield', jobId: j.job, resultUrl: j.resultUrl, unlimited: null, seed: j.seed, submittedVia: ALT.by + ', outside the queue' },
+    outputs: j.resultUrl ? { raw: raw ? { key: raw.key, sha256: raw.sha256, bytes: raw.bytes } : null, playback: { file: `take-${j.id}.mp4`, what: 'muted viewing copy at 960 (its own voices are in the raw clip)' } } : null,
+    measures: meas, speech: null, soundSegments: j.soundSegments ?? null,
+    review: { verdict: j.firstLook ?? null, cutSelection: 'alt', motionReference: 'unassessed', selectFor: null, supersededBy: null },
+    edit: null, options: [], performance: [],
+  });
+}
 const doc = {
   about: 'A Dialogue: every generation request and its take (plan-takes.md, part 2). Built by devtools/takes/ledger.mjs. Fields left null were not recorded.',
   run: { provider: 'Higgsfield', trial: 'Ultra (unlimited, via the claude.ai session)', from: '2026-12-02T00:19Z', to: '2026-12-02T05:21Z', renderCommit: RENDER_COMMIT, channel: 'parc.land dialogue/gen/* (snapshot: devtools/takes/channel.json)' },
@@ -178,4 +197,4 @@ const alt = Object.fromEntries(records.filter((r) => ['select', 'alternate', 'wi
   ...(r.speech !== null ? { speech: r.speech } : {}), ...(r.offset ? { offset: r.offset } : {}), ...(r.review.selectFor ? { for: r.review.selectFor } : {}) }]));
 writeFileSync(new URL('../../client/dialogue/takes-g.ts', import.meta.url), `/** Written by devtools/takes/ledger.mjs from the takes ledger: cut G's take per shot (default), and every take an assembly may use, by id (TAKES_BY_ID). Don't edit; edit film.json and rerun. */\nexport default ${JSON.stringify(g, null, 1)};\nexport const TAKES_BY_ID: Record<string, { id: string; shot: number; status: string; file: string; fps: number; speech?: number | number[]; offset?: number; for?: string[] }> = ${JSON.stringify(alt, null, 1)};\n`);
 const n = (s) => records.filter((r) => r.status === s).length;
-console.log(records.length, 'records:', ['winner', 'provisional', 'select', 'alternate', 'superseded', 'rejected', 'refused', 'skipped', 'test'].map((s) => `${s} ${n(s)}`).join(', '), '| no job id:', records.filter((r) => r.status !== 'skipped' && !r.generation?.jobId).map((r) => r.id).join(' ') || 'none', '| no raw:', records.filter((r) => r.status !== 'skipped' && r.status !== 'refused' && !r.outputs?.raw).map((r) => r.id).join(' ') || 'none');
+console.log(records.length, 'records:', ['winner', 'provisional', 'select', 'alternate', 'superseded', 'rejected', 'refused', 'skipped', 'test', 'alt', 'pending'].map((s) => `${s} ${n(s)}`).join(', '), '| no job id:', records.filter((r) => r.status !== 'skipped' && r.status !== 'pending' && !r.generation?.jobId).map((r) => r.id).join(' ') || 'none', '| no raw:', records.filter((r) => !['skipped', 'refused', 'pending'].includes(r.status) && !r.outputs?.raw).map((r) => r.id).join(' ') || 'none');
