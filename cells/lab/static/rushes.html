@@ -822,22 +822,38 @@ async function queueLoad(){
  (manage?['auto','paused','manual'].map(m=>'<button onclick="queueSave(\''+m+'\')" '+(qc.mode===m?'disabled':'')+'>'+({auto:'Resume',paused:'Pause submissions',manual:'Take over'})[m]+'</button>').join(' '):'<p>Read only. Open the private management link to change the queue.</p>')+
  '<p>Pause prevents future submissions. Manual takeover also stops automatic edits. Neither cancels accepted renders. Changes apply at the next worker check.</p>'+
  (qc.updated?'<small>Controls updated '+stamp(qc.updated)+'</small>':'')+
- qc.order.map((k,i)=>{const j=q.jobs.find(x=>x.key===k);return '<article style="border-top:1px solid #8886;padding:18px 0;overflow-wrap:anywhere"><small>'+esc(j.status.toUpperCase())+' · PASSAGE '+(j.beat+1)+'</small><h2>'+esc(j.title)+'</h2><p>'+esc(j.params.duration)+' s · '+esc(j.params.model)+' · '+esc(j.quote)+' credits quoted</p><p>'+esc(j.note)+'</p><p>'+esc(j.jobId||'No Higgsfield job ID')+'<br>'+esc(j.depends)+'</p>'+
+ (qc.unset?'<p><strong>No controls saved yet, so the worker treats the queue as paused.</strong> Resume to start it.</p>':'')+
+ '<p>Items are unlimited-only by default. Allow paid on an item to let the worker spend credits on it, up to its cap, when no unlimited generation is available.</p>'+
+ qc.order.map((k,i)=>{const j=q.jobs.find(x=>x.key===k);return '<article style="border-top:1px solid #8886;padding:18px 0;overflow-wrap:anywhere"><small>'+esc(j.status.toUpperCase())+' · PASSAGE '+(j.beat+1)+'</small><h2>'+esc(j.title)+'</h2><p>'+esc(j.params.duration)+' s · '+esc(j.params.model)+' · '+(j.estimate!=null?esc(j.estimate)+' credits if paid':'cost not quoted')+'</p>'+queuePay(j,manage)+'<p>'+esc(j.note)+'</p><p>'+esc(j.jobId||'No Higgsfield job ID')+'<br>'+esc(j.depends)+'</p>'+
  (/^https:\/\//.test(j.url||'')?'<a href="'+esc(j.url)+'">Watch take</a> ':'')+
  (manage&&!j.jobId&&i?'<button onclick="queueSave(qc.mode,'+i+')">Move to front of waiting list</button>':'')+
  '<details><summary>Direction and references</summary><p>'+esc(j.params.prompt)+'</p>'+j.params.medias.map((m,n)=>'<p>'+esc(['Start frame','William','Stranger'][n])+' · <a href="https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/'+esc(m.value)+(n?'.png':k==='hold'?'.jpg':'.webp')+'">'+esc(m.value)+'</a></p>').join('')+'</details></article>'}).join('')+
  '<h2>Editorial handoff</h2><p>'+esc(q.edit)+'</p><h2>Unscheduled</h2>'+q.backlog.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p><a href="/rushes/a/queue.json">Production JSON</a> · <a href="/rushes/control">Live controls</a></p><small>'+esc(q.handoff)+'</small>';
  }catch{box.textContent='Shared queue unavailable. Refresh to retry.'}
 }
-async function queueSave(mode,i){
+/** an item's payment: unlimited only, or paid allowed up to a cap (editable with the management link) */
+function queuePay(j,manage){
+ const cap=qc.paid?.[j.key];
+ if(j.jobId)return j.charged!=null?'<p>'+esc(j.charged)+' credits charged</p>':'';
+ if(!manage)return '<p>'+(cap?'<strong>Paid allowed</strong> · up to '+esc(cap)+' credits':'Unlimited only')+'</p>';
+ return '<p><label><input type=checkbox '+(cap?'checked':'')+' onchange="queuePaid(\''+esc(j.key)+'\')" id="pay-'+esc(j.key)+'"> Allow paid, up to </label><input type=number min=1 max=1000 step=1 style="width:6em" id="cap-'+esc(j.key)+'" value="'+esc(cap||j.estimate||210)+'" onchange="if($(\'#pay-'+esc(j.key)+'\').checked)queuePaid(\''+esc(j.key)+'\')"> credits</p>';
+}
+function queuePaid(k){
+ const paid={...qc.paid},cap=Math.round(+$('#cap-'+k).value);
+ if($('#pay-'+k).checked){
+  if(!(cap>0&&cap<=1000))return alert('Enter a cap between 1 and 1000 credits.');
+  paid[k]=cap;
+ }else delete paid[k];
+ queueSave(qc.mode,null,paid);
+}
+async function queueSave(mode,i,paid=qc.paid||{}){
  clearTimeout(queueTimer);
  const order=qc.order.slice();if(i!=null)order.unshift(...order.splice(i,1));
  try{
- const k=await import('https://parc.land/@c15r/kernel/app.js');
- const body=JSON.stringify({mode,order,version:qc.version,key:sessionStorage.getItem('rushManager')});
- const send=()=>fetch(controlPath,{method:'POST',headers:{'content-type':'application/json',...(k.accessToken()?{authorization:'Bearer '+k.accessToken()}:{})},body});
- let r=await send();if(r.status===401&&await k.loginSheet({identity:true}))r=await send();
- if(!r.ok)throw Error(r.status===409?'Queue changed elsewhere. Review and retry.':'Save failed ('+r.status+'). Check Parc sign-in and management link.');
+ // (the management key alone authorises a change; no sign-in token is sent)
+ const body=JSON.stringify({mode,order,paid,version:qc.version,key:sessionStorage.getItem('rushManager')});
+ const r=await fetch(controlPath,{method:'POST',headers:{'content-type':'application/json'},body});
+ if(!r.ok)throw Error(r.status===409?'Queue changed elsewhere. Review and retry.':r.status===403?'Save refused: check the management link.':'Save failed ('+r.status+').');
  }catch(e){alert(e.message)}
  await queueLoad()
 }
