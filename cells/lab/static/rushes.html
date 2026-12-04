@@ -179,12 +179,12 @@
         padding: 8px;
       }
       #screen:fullscreen #stage {
-        flex: 1;
+        flex: none;
+        width: min(100%, calc((100vh - 90px) * 2.39));
+        align-self: center;
         margin: 0;
       }
-      #screen:fullscreen video {
-        object-fit: contain;
-      }
+      #screen:fullscreen video { object-fit: cover; }
       input[type="range"] {
         flex: 1;
         min-width: 70px;
@@ -727,6 +727,8 @@
         {"title": "He closes the book and stands", "kind": "Takes", "beats": [12], "rev": 1, "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_001951_e71711f2-dcb6-420f-ae09-18967a963b6c.mp4", "d": 18, "prompt": "Single continuous locked camera British realist film shot. Begin exactly on first frame. Preserve monochrome, faces, wardrobe, set, grain. No cuts, zoom, text, music or extras. Quiet rail ambience. Restrained acting. William younger dark jacket, Stranger older light corduroy. Turnarounds identity only. Match vocal timbre in stated reference order, only speak scripted words. Sparse platform lights glide past slowing. Stranger glances to window. William closes paperback once, keeps it shut and rises left beside seat facing Stranger. Stranger looks up smiling. William stands book at thigh. Keep camera fixed even if head leaves frame. Silence.", "order": 1, "extra": [], "voices": []},
         {"title": "You some kind of philosopher?", "kind": "Takes", "beats": [12], "rev": 1, "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_001952_0917ac56-f4e2-4e97-a8c8-1d678e32df0c.mp4", "d": 24, "prompt": "Single continuous locked camera British realist film shot. Begin exactly on first frame. Preserve monochrome, faces, wardrobe, set, grain. No cuts, zoom, text, music or extras. Quiet rail ambience. Restrained acting. William younger dark jacket, Stranger older light corduroy. Turnarounds identity only. Match vocal timbre in stated reference order, only speak scripted words. William then Stranger Station at night. Standing William holds closed book at thigh. Seated Stranger smiles up. At 3s William asks dryly without smiling ‘You some kind of philosopher?’ Stranger lights up and replies ‘Ha. No. More like an accountant.’ William receives it silently for four seconds, unreadable. William says ‘Good evening.’ Stranger replies warmly ‘Good evening.’ William exits left into aisle with book. Stranger stays smiling across at vacant seat.", "order": 2, "bridge": true, "extra": [], "voices": []},
         {"title": "The notebook", "kind": "Takes", "beats": [13], "rev": 1, "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_001951_bad40714-bba6-47b9-8641-0aa31126d31b.mp4", "d": 30, "prompt": "Single continuous locked camera British realist film shot. Begin exactly on first frame. Preserve monochrome, faces, wardrobe, set, grain. No cuts, zoom, text, music or extras. Quiet rail ambience. Restrained acting. William younger dark jacket, Stranger older light corduroy. Turnarounds identity only. Match vocal timbre in stated reference order, only speak scripted words. Stationary at night. William exits immediately past camera left with closed book by 3s. Stays gone. Stranger stays smiling at vacant seat for fourteen seconds. At 18s reaches inside corduroy jacket, takes out palm-sized notebook and pen, opens it in lap and writes one small figure. Shakes head very slightly smiling at sum. Hold wide. Silence.", "extra": [], "voices": []},
+        {"title":"The ledger","beats":[9],"kind":"Takes","rev":1,"d":30,"frame":[2,2],"poster":15,"extra":[],"voices":[12],"prompt":"Single continuous locked camera British realist film shot. Begin exactly on first frame. Preserve monochrome, faces, wardrobe, set, grain. No cuts, zoom, text, music or extras. Quiet rail ambience. Restrained acting. William younger dark jacket, Stranger older light corduroy. Turnarounds identity only. Match vocal timbre of Stranger to reference, only speak scripted words. William silently reads same page. Stranger freshens smile, breathes. At 4s he says kindly ‘All the choices you've made. Done and dusted.’ Nine full seconds waiting. At 18s Stranger finishes ‘In the end the ledger either balances or it doesn't.’ His small smile holds. William's chin dips almost imperceptibly, possibly just the train. Hold silence.","url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_235514_dcd77bf8-7a65-4e8f-b841-44381672a811.mp4"},
+        {"title":"The ledger · B","beats":[9],"kind":"Takes","rev":1,"d":30,"frame":[2,2],"poster":15,"extra":[],"voices":[12],"prompt":"Single continuous locked camera British realist film shot. Begin exactly on first frame. Preserve monochrome, faces, wardrobe, set, grain. No cuts, zoom, text, music or extras. Quiet rail ambience. Restrained acting. William younger dark jacket, Stranger older light corduroy. Turnarounds identity only. Match vocal timbre of Stranger to reference, only speak scripted words. William silently reads same page. Stranger freshens smile, breathes. At 4s he says kindly ‘All the choices you've made. Done and dusted.’ Nine full seconds waiting. At 18s Stranger finishes ‘In the end the ledger either balances or it doesn't.’ His small smile holds. William's chin dips almost imperceptibly, possibly just the train. Hold silence.","url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_010620_74335031-cf46-4497-950e-1816a2cb9060.mp4"},
         // next delivery
       ];
       const previous = states[states.length - 1];
@@ -752,9 +754,101 @@
         next.cuts.push({...work,generatedWorkprint:true});
         states.push(next);
       }
+
+      const reviewVersion="2026-12-04-r2";
+      const reviewAudit=[["e4910125","Opening","Dark reflections; preserve slow discovery."],["abc7b670","Opening exchange","Wide 16:9 two-shot. ASR finds all four exchanges, 2.99–15.93s; verify speakers and first apology."],["7e9b6c07","Watching","Stranger single; ASR confirms line 6.77–10.56s; verify warmth and eyeline."],["d4914250","Second Sorry","William looks toward Stranger; ASR finds Sorry at 10.99–11.47s; compare alternate."],["37abb287","Explanation","ASR confirms scripted explanation 3.09–10.75s; verify eyeline."],["d0be2c78","Do I know you","16:9 source; ASR finds all five exchanges, 1.71–25.54s, with major pause 4.65–19.07s."],["2600f669","Everything really","William close-up; ASR confirms all three phrases 1.58–16.04s; verify private thought and withdrawal."],["033ea8db","Silence","Overhead hands and table; held two-shot needed."],["c8052c72","Waverley","Verify PA and simultaneous reaction."],["6d6cfafc","Life","Wide carriage; ASR confirms both lines 2.42–11.29s; verify smile and chuckle."],["f0bfd55a","First Sorry alternative","Partial William dialogue; not full exchange."],["42762a7e","Second Sorry alternative","ASR finds Sorry 4.66–5.20s; compare eye-head timing."],["7cd5202c","Mm","REJECT AS SYNC AUDIO: ASR detects Work, I guess / Everything really / Everything really (1.52–22.54s), not Mm. Retain original for possible silent picture use."],["0530f3e1","Reflection","Dim reflection; verify night continuity."],["fd7be394","Ledger reaction","Reaction only; cannot satisfy dialogue."],["b5d39a5d","Waverley wide","Compare PA and reactions."],["e71711f2","Standing","Verify book closure and match."],["0917ac56","Good evening","ASR confirms exchange 2.35–12.32s; verify speakers, exit and match."],["bad40714","Notebook","Stranger alone; alternate ending."]];
+      const coverageRequests=[
+        {role:"dialogue",status:"two takes available",title:"Ledger dialogue",reason:"Compare the pause, diction and held smile in A and B. Both contain the exchange according to provisional transcription."},
+        {role:"continuity",status:"review",title:"Window reflections",reason:"Check seating geometry and subtle movement before approving either reflection."},
+        {role:"performance / dialogue",status:"requested",title:"Mm — replacement",reason:"Speech recognition detects repeated Work, I guess / Everything really in the delivered Mm take. Excluded from revised cuts pending clean performance and listening verification."},
+        {role:"performance",status:"requested",title:"Held two-shot — longest silence",reason:"30 seconds, no speech; compare faces against overhead."},
+        {role:"alternate ending",status:"requested",title:"William on platform",reason:"Walk away as train departs; no return to Stranger."},
+        {role:"sound / overlapping coverage",status:"requested",title:"Opening exchange over window",reason:"Retain landscape while hearing exchange; separate voice and atmosphere."},
+        {role:"sound",status:"requested",title:"Continuous carriage atmosphere",reason:"Separate dialogue, ambience and local sound; preserve original sync."}
+      ];
+      function reviewKey(m){return m?.url?.match(/_([0-9a-f]{8})-/)?.[1]}
+      if(!states.some(s=>s.reviewVersion===reviewVersion)){
+        const next=structuredClone(states[states.length-1]);
+        const id=k=>next.media.findIndex(m=>reviewKey(m)===k);
+        const make=spec=>spec.map(([k,a=0,b])=>{const i=id(k);return i<0?null:{id:i,a,b:Math.min(b??next.media[i].d,next.media[i].d)}}).filter(Boolean);
+        const opening=[["e4910125"],["abc7b670"],["7e9b6c07"],["d4914250"],["37abb287"],["d0be2c78"],["2600f669"],["6d6cfafc"]];
+        const later=[["0530f3e1"],["fd7be394"],["033ea8db"],["c8052c72"],["e71711f2"],["0917ac56"]];
+        const proposals=[
+          {title:"Naturalism · full arc",spec:[["e4910125",4,26],["abc7b670"],["7e9b6c07",3,15],["42762a7e"],["37abb287"],["d0be2c78"],["2600f669"],["6d6cfafc"],["fd7be394"],["033ea8db",5,25],["b5d39a5d"],["e71711f2"],["0917ac56"],["bad40714"]],intent:"Favour social behaviour and direct coverage."},
+          {title:"Duration · full arc",spec:[...opening,...later,["bad40714"]],intent:"Preserve waiting and uncomfortable silence."},
+          {title:"Observational · platform",spec:[...opening,...later],intent:"Landscape, reflection, overhead; end with William leaving. Platform footage pending."}
+        ];
+        for(const c of next.cuts)if(c.reviewDraft&&proposals.some(p=>p.title===c.title))c.title+=" (prior review)";
+        for(const p of proposals)next.cuts.push({title:p.title,shots:make(p.spec),intent:p.intent,reviewDraft:true,gaps:p.title.includes("platform")?["Ledger dialogue","Mm performance","Platform ending"]:["Ledger dialogue","Mm performance"]});
+        next.reviewVersion=reviewVersion;next.label="Editorial review · three provisional cuts";states.push(next);
+      }
+      reviewAudit.push(["dcd77bf8","Ledger A","Selected for Duration and Observational. Check the wording by ear."],["74335031","Ledger B","Selected for Workprint and Naturalism. Check the wording by ear."]);
+      // Append independent cuts once. Never mutate a historical snapshot or reuse local asset indices.
+      if (!states.some(s=>s.ledgerEdit===1)) {
+        const n=structuredClone(states.at(-1));
+        const shot=([key,a=0,b])=>{
+          const id=n.media.findIndex(m=>reviewKey(m)===key);
+          if(id<0)return null;
+          return {id,a,b:Math.min(b??n.media[id].d,n.media[id].d)};
+        };
+        const open=["e4910125","abc7b670","7e9b6c07","d4914250","37abb287","d0be2c78","2600f669","6d6cfafc"];
+        const end=["e71711f2","0917ac56",["bad40714",7]];
+        const add=(title,intent,spec,platform=false)=>{
+          const shots=spec.map(x=>shot(Array.isArray(x)?x:[x]));
+          const gaps=["Mm performance",...(platform?["platform ending"]:[])];
+          if(shots.includes(null))gaps.push("source footage");
+          for(const c of n.cuts)if(c.title===title){c.title+=" · earlier assembly";delete c.generatedWorkprint}
+          n.cuts.push({title,intent,shots:shots.filter(Boolean),reviewDraft:true,gaps});
+        };
+        add("Workprint","Ledger B. Hold the reflection through the missing response. William exits once. The notebook begins seven seconds into its source.",[...open,"0530f3e1","74335031",["fd7be394",5,10],"033ea8db","b5d39a5d",...end]);
+        add("Naturalism · full arc","Shorter opening, alternate apology and Ledger B. Stay with the two men through the ledger.",[["e4910125",4,26],"abc7b670",["7e9b6c07",3,15],"42762a7e",...open.slice(4),"74335031",["033ea8db",5,25],"b5d39a5d",...end]);
+        add("Duration · full arc","Keep the full opening, Ledger A and the long overhead silence.",[...open,"0530f3e1","dcd77bf8","033ea8db","c8052c72",...end]);
+        add("Observational · platform","End on the departure until matching platform footage is available.",[...open,"0530f3e1","dcd77bf8","033ea8db","c8052c72",...end.slice(0,2)],true);
+        n.ledgerEdit=1;n.label="Ledger comparison · four assemblies";delete n.date;states.push(n);
+      }
+const management=new URLSearchParams(location.hash.slice(1)).get('manage');
+if(management){sessionStorage.setItem('rushManager',management);history.replaceState(null,'',location.pathname+location.search)}
+let qc,queueTimer;
+const controlPath='/rushes/control';
+async function queueLoad(){
+ const box=document.getElementById('queue');if(!box)return;
+ try{
+ const [a,b]=await Promise.all(['/rushes/a/queue.json',controlPath].map(u=>fetch(u,{cache:'no-store'})));
+ if(!a.ok||!b.ok)throw Error();
+ const q=await a.json();qc=await b.json();
+ const manage=!!sessionStorage.getItem('rushManager');
+ const stamp=t=>esc(new Date(t).toLocaleString('en-GB',{timeZone:'Europe/London'}))+' UK';
+ box.innerHTML='<small>SHARED PRODUCTION · SCRIPT R'+esc(q.revision)+'</small><button onclick="queueLoad()">Refresh</button><h1>Queue · '+esc(({auto:'automatic',paused:'paused',manual:'manual takeover'})[qc.mode])+'</h1><p>'+esc(q.worker)+'<br>Higgsfield last checked '+stamp(q.checked)+'<br>Submission deadline '+stamp(q.deadline)+'</p><p>'+esc(q.policy)+'</p>'+
+ (manage?['auto','paused','manual'].map(m=>'<button onclick="queueSave(\''+m+'\')" '+(qc.mode===m?'disabled':'')+'>'+({auto:'Resume',paused:'Pause submissions',manual:'Take over'})[m]+'</button>').join(' '):'<p>Read only. Open the private management link to change the queue.</p>')+
+ '<p>Pause prevents future submissions. Manual takeover also stops automatic edits. Neither cancels accepted renders. Changes apply at the next worker check.</p>'+
+ (qc.updated?'<small>Controls updated '+stamp(qc.updated)+'</small>':'')+
+ qc.order.map((k,i)=>{const j=q.jobs.find(x=>x.key===k);return '<article style="border-top:1px solid #8886;padding:18px 0;overflow-wrap:anywhere"><small>'+esc(j.status.toUpperCase())+' · PASSAGE '+(j.beat+1)+'</small><h2>'+esc(j.title)+'</h2><p>'+esc(j.params.duration)+' s · '+esc(j.params.model)+' · '+esc(j.quote)+' credits quoted</p><p>'+esc(j.note)+'</p><p>'+esc(j.jobId||'No Higgsfield job ID')+'<br>'+esc(j.depends)+'</p>'+
+ (/^https:\/\//.test(j.url||'')?'<a href="'+esc(j.url)+'">Watch take</a> ':'')+
+ (manage&&!j.jobId&&i?'<button onclick="queueSave(qc.mode,'+i+')">Move to front of waiting list</button>':'')+
+ '<details><summary>Direction and references</summary><p>'+esc(j.params.prompt)+'</p>'+j.params.medias.map((m,n)=>'<p>'+esc(['Start frame','William','Stranger'][n])+' · <a href="https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/'+esc(m.value)+(n?'.png':k==='hold'?'.jpg':'.webp')+'">'+esc(m.value)+'</a></p>').join('')+'</details></article>'}).join('')+
+ '<h2>Editorial handoff</h2><p>'+esc(q.edit)+'</p><h2>Unscheduled</h2>'+q.backlog.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p><a href="/rushes/a/queue.json">Production JSON</a> · <a href="/rushes/control">Live controls</a></p><small>'+esc(q.handoff)+'</small>';
+ }catch{box.textContent='Shared queue unavailable. Refresh to retry.'}
+}
+async function queueSave(mode,i){
+ clearTimeout(queueTimer);
+ const order=qc.order.slice();if(i!=null)order.unshift(...order.splice(i,1));
+ try{
+ const k=await import('https://parc.land/@c15r/kernel/app.js');
+ const body=JSON.stringify({mode,order,version:qc.version,key:sessionStorage.getItem('rushManager')});
+ const send=()=>fetch(controlPath,{method:'POST',headers:{'content-type':'application/json',...(k.accessToken()?{authorization:'Bearer '+k.accessToken()}:{})},body});
+ let r=await send();if(r.status===401&&await k.loginSheet({identity:true}))r=await send();
+ if(!r.ok)throw Error(r.status===409?'Queue changed elsewhere. Review and retry.':'Save failed ('+r.status+'). Check Parc sign-in and management link.');
+ }catch(e){alert(e.message)}
+ await queueLoad()
+}
+
+      function reviewView(){
+        return "<h1>Production review</h1><p>21 takes available. First 19 originals probed: 24 fps, stereo AAC 32 kHz. Sampled stills checked where available. Speech recognition also checked both Ledger takes; ASR is provisional and does not establish speaker attribution or performance quality. Full motion and listening assessment remain open.</p><h2>Sound audition</h2><p>21-second crossfaded carriage loop extracted from the original silent window take; not yet mixed into cuts.</p><audio controls loop preload=none src=\"https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/05ac0796-7127-4117-9417-034e238a7241.mp3\"></audio><h2>Coverage requests</h2>"+coverageRequests.map(x=>"<p><small>"+esc(x.status+" · "+x.role)+"</small> — <strong>"+esc(x.title)+"</strong><p>"+esc(x.reason)+"</p>").join("")+"<h2>Rushes audit</h2>"+reviewAudit.map(([k,t,n])=>{let i=state().media.findIndex(x=>reviewKey(x)===k);return "<p><small>"+esc(k)+"</small> · "+(i>=0?"<button onclick='show("+i+")'>"+esc(t)+"</button>":esc(t))+" — "+esc(n)+(i>=0?"<br><small>Used in "+esc(state().cuts.filter(c=>c.shots.some(s=>s.id===i)).map(c=>c.title).join(", ")||"no cuts")+"</small>":"")+"</p>"}).join("")+"<h2>Production contract</h2><p>Screenplay revision → beat → intention / coverage role → immutable generation request → take → review → cut → pickup. Shared baseline is source-versioned; authoring edits remain browser-local.</p>";
+      }
+
       let query = new URLSearchParams(location.search),
         at = states.length - 1,
-        tab = "Cut",
+        tab = query.get("view")==="queue"?"Queue":"Cut",
         beat = 0,
         asset = 8,
         cut = Math.max(
@@ -875,6 +969,7 @@
         }
       };
       function go(t) {
+        const u=new URL(location.href);if(t==="Queue")u.searchParams.set("view","queue");else u.searchParams.delete("view");window.history.replaceState(null,"",u);
         tab = t;
         render();
         scrollTo(0, 0);
@@ -1499,7 +1594,7 @@
           shots().length +
           " clips · " +
           clock(total()) +
-          "</small><p>Workprint follows consecutive coverage. Find later scenes and alternate performances in Takes.</p></article><aside id=inspector></aside></div>"
+          "</small><p>"+esc(current().intent||"Workprint follows consecutive coverage.")+"</p>"+(current().reviewDraft||current().title==="Workprint"?"<p>PROVISIONAL · missing "+esc((current().gaps||["see historical coverage notes"]).join("; "))+". See Review.</p>":"")+"</article><aside id=inspector></aside></div>"
         );
       }
       function full() {
@@ -1692,7 +1787,7 @@
         };
       }
       function note() {
-        let t = active.currentTime,
+        let t = shots()[pos].a + offset,
           id = shots()[pos].id;
         if (playing) toggle();
         let text = prompt("Direction at " + t.toFixed(2) + " s");
@@ -1720,7 +1815,7 @@
         });
       }
       function change(k) {
-        let t = active.currentTime,
+        let t = shots()[pos].a + offset,
           x = shots()[pos],
           j = pos + (k ? 1 : -1);
         if ((k < 2 && !shots()[j]) || (k === 3 && shots().length === 1)) return;
@@ -1744,6 +1839,7 @@
         );
       }
       function render(resume = false) {
+        if(tab==="Queue")setTimeout(queueLoad,0);
         token++;
         document.querySelectorAll("video").forEach((v) => v.pause());
         playing = resume;
@@ -1771,6 +1867,8 @@
           "Sheets",
           "Cast",
           "Takes",
+          "Queue",
+          "Review",
           "History",
         ]
           .map(
@@ -1790,6 +1888,8 @@
             : "") +
           (tab === "Cut"
             ? timeline()
+            : tab === "Queue" ? '<section id="queue" style="max-width:46rem;margin:auto;overflow-wrap:anywhere">Loading shared queue…</section>' : tab === "Review"
+              ? reviewView()
             : tab === "Script"
               ? scriptView()
               : tab === "Material"

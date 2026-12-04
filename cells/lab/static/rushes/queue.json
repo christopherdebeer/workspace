@@ -1,0 +1,126 @@
+{
+  "project": "A Dialogue",
+  "revision": 1,
+  "checked": "2026-12-04T09:32:18.599Z",
+  "worker": "ChatGPT scheduled task · hourly at :30 UK time",
+  "deadline": "2026-12-04T23:59:00Z",
+  "policy": "Unlimited only. Require a fresh zero-credit quote. One active generation. Never retry an uncertain submission.",
+  "control": "Read https://c15r-lab.on.parc.land/rushes/control before acting. Its mode and order override this file. If unavailable do not submit.",
+  "handoff": "Read rushes-worker.md in @c15r/lab. Update static/rushes/queue.json with ifVersion. Preserve existing cuts.",
+  "jobs": [
+    {
+      "key": "hold",
+      "title": "The long silence",
+      "beat": 10,
+      "status": "waiting",
+      "jobId": "46a35006-1fd0-42ce-a0ab-9bff80bbaa2f",
+      "quote": 0,
+      "depends": "Free unlimited slot",
+      "note": "Accepted by Higgsfield.",
+      "params": {
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "resolution": "720p",
+        "bitrate_mode": "high",
+        "aspect_ratio": "auto",
+        "generate_audio": true,
+        "count": 1,
+        "use_unlim": true,
+        "duration": 30,
+        "medias": [
+          {
+            "role": "start_image",
+            "value": "2b0ec716-73b5-459f-a0f2-edabc26d2625"
+          },
+          {
+            "role": "image",
+            "value": "7a7771f6-1dd8-4be7-9171-838df1406588"
+          },
+          {
+            "role": "image",
+            "value": "09c470ae-5a44-44ec-8549-1fff30eb8253"
+          }
+        ],
+        "prompt": "One continuous locked monochrome British realist night train two-shot. Start exactly on supplied frame. Identity references only. Thirty seconds of uncomfortable silence after a question nobody will answer. Both men are alive throughout, quietly trying to appear at ease. Left William reads the same open page without turning it or looking up. Tiny irregular eye movements, an isolated blink, thumb pressure easing on the paper. Halfway a breath starts under his jacket and catches. Right the older Stranger watches William throughout with an unbroken small courteous smile. An independent blink, shallow breathing in his collar, a tiny swallow late on. Unrelated timings. Real carriage sway barely shifts their weight, a passing faint strip of light crosses black glass. No gestures, nods, speech, lip movement, music, captions, cuts, camera motion or new people. Low continuous rolling rail sound."
+      }
+    },
+    {
+      "key": "night",
+      "title": "Night reflection",
+      "beat": 8,
+      "status": "planned",
+      "jobId": null,
+      "quote": 0,
+      "depends": "Free unlimited slot",
+      "note": "Previous submission rejected for concurrency. No provider job exists.",
+      "params": {
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "resolution": "720p",
+        "bitrate_mode": "high",
+        "aspect_ratio": "auto",
+        "generate_audio": true,
+        "count": 1,
+        "use_unlim": true,
+        "duration": 30,
+        "medias": [
+          {
+            "role": "start_image",
+            "value": "b644b5f8-74b1-4c42-8cf0-285794479f56"
+          },
+          {
+            "role": "image",
+            "value": "7a7771f6-1dd8-4be7-9171-838df1406588"
+          },
+          {
+            "role": "image",
+            "value": "09c470ae-5a44-44ec-8549-1fff30eb8253"
+          }
+        ],
+        "prompt": "Continuous locked monochrome British realist film. Match first frame exactly. Camera looks at the train window from inside. Only one pair of passengers, visible solely as faint reflections anchored to the glass. Preserve their seated profiles, scale, table, window rim and overhead light reflections. Identity sheets only guide likeness. Night. Sparse distant lights drift behind the dim reflections. Older Stranger on right keeps watching the younger reader in the glass with a small held smile. Almost still, unmistakably alive. William left keeps his eyes on the same open page. His eyes track a line then reset. A shallow breath lifts the book a few millimetres then settles. Much later his thumb eases against the paper. Stranger breathes independently, blinks once midway, swallows subtly near the end. Tiny irregular carriage sway. No gestures, page turns, head turns, speaking, new people, camera moves, cuts, titles or music. Quiet rolling rail ambience only."
+      }
+    },
+    {
+      "key": "dusk",
+      "title": "Dusk opening",
+      "beat": 0,
+      "status": "planned",
+      "jobId": null,
+      "quote": 0,
+      "depends": "Free unlimited slot",
+      "note": "Previous submission rejected for concurrency. No provider job exists.",
+      "params": {
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "resolution": "720p",
+        "bitrate_mode": "high",
+        "aspect_ratio": "auto",
+        "generate_audio": true,
+        "count": 1,
+        "use_unlim": true,
+        "duration": 30,
+        "medias": [
+          {
+            "role": "start_image",
+            "value": "2ae4c6ac-657a-416a-982f-acc11783b67a"
+          },
+          {
+            "role": "image",
+            "value": "7a7771f6-1dd8-4be7-9171-838df1406588"
+          },
+          {
+            "role": "image",
+            "value": "09c470ae-5a44-44ec-8549-1fff30eb8253"
+          }
+        ],
+        "prompt": "Continuous locked monochrome British realist film. Match first frame exactly. Camera looks at the train window from inside. Only one pair of passengers, visible solely as faint reflections anchored to the glass. Preserve their seated profiles, scale, table, window rim and overhead light reflections. Identity sheets only guide likeness. Dusk. Watch the passing fields for the entire shot. Near trees rush past faster than distant hills. Reflections fade against sky and reappear naturally over dark hedges. Let us slowly discover the men. Almost still, unmistakably alive. William left keeps his eyes on the same open page. His eyes track a line then reset. A shallow breath lifts the book a few millimetres then settles. Much later his thumb eases against the paper. Stranger breathes independently, blinks once midway, swallows subtly near the end. Tiny irregular carriage sway. No gestures, page turns, head turns, speaking, new people, camera moves, cuts, titles or music. Quiet rolling rail ambience only."
+      }
+    }
+  ],
+  "edit": "Stillness · compare against Workprint after checking motion, reflections and continuity.",
+  "backlog": [
+    "Replace the incorrect Mm performance",
+    "Match the platform ending",
+    "Mix continuous carriage sound"
+  ]
+}
