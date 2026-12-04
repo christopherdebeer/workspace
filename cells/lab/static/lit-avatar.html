@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-exp="lit-avatar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>lit · Avatar Lab</title>
+<style>
+:root{color-scheme:light;--ink:#302320;--muted:#765c53;--hair:#e3d3c8;--paper:#fff9f2}
+*{box-sizing:border-box} body{margin:0;background:#f4e9de;color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:750px;margin:auto;padding:24px} header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px;margin-bottom:12px}
+h1{font:700 44px/.95 Georgia,serif;letter-spacing:-.05em;margin:0} .tag{font:600 12px/1.5 system-ui,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#815f51}
+.stage{position:relative;background:radial-gradient(ellipse at 44% 37%,#fffdf6 2%,#fbead9 82%);border:1px solid var(--hair);border-radius:20px;overflow:hidden}
+#scene{width:100%;height:min(53vh,480px);min-height:260px;display:block;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}
+.stamp{position:absolute;bottom:14px;left:14px;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px;pointer-events:none}#mini{width:36px;height:36px;border-radius:50%;background:#fff8ee;border:1px solid var(--hair)}
+.readout{position:absolute;right:14px;bottom:17px;font:12px ui-monospace,monospace;color:var(--muted);pointer-events:none}
+.controls{border:1px solid var(--hair);background:var(--paper);border-radius:16px;padding:13px 15px;margin-top:10px}
+.row{display:grid;grid-template-columns:75px minmax(80px,1fr) 48px;align-items:center;gap:7px;margin-bottom:8px}input{width:100%;accent-color:#a73d16}.val{text-align:right;font:13px ui-monospace,monospace}
+button{font:inherit;font-size:14px;border:1px solid var(--hair);border-radius:100px;background:white;color:var(--ink);padding:6px 11px;cursor:pointer}button:hover,button[aria-pressed=true]{color:#762c13;background:#fae5d1;border-color:#d2a48e}button:focus-visible,input:focus-visible{outline:2px solid #ae4d24;outline-offset:2px}.buttons{display:flex;gap:6px;flex-wrap:wrap}
+.tip{color:var(--muted);font-size:14px;margin:8px 0 0}#error{color:#8f261a;padding:16px}body.capture main{padding:0;max-width:none}body.capture header,body.capture .controls,body.capture .stamp,body.capture .readout{display:none}body.capture .stage{border:0;border-radius:0}body.capture #scene{width:100vw;height:100vh}
+@media(max-width:460px){main{padding:13px}.row{grid-template-columns:60px minmax(80px,1fr) 42px}}
+
+.lab-notes{margin-left:auto;color:var(--muted);font-size:14px;text-underline-offset:3px}
+#poster{display:none;width:100%;height:auto}body.fallback #poster{display:block}
+body.fallback #scene,body.fallback .stamp,body.fallback .readout,body.fallback .controls{display:none}
+body.preview{overflow:hidden}body.preview main{max-width:none;padding:0}
+body.preview header,body.preview .controls,body.preview .stamp,body.preview .readout,body.preview #error{display:none}
+body.preview .stage{height:100vh;border:none;border-radius:0}
+body.preview #scene{height:100vh;min-height:0}
+body.preview #poster{height:100%;object-fit:contain}
+@media(max-width:450px){.lab-notes{margin-left:0}}
+</style></head><body><main>
+<header><h1>lit</h1><span class="tag">Avatar Lab · by lit</span><a class="lab-notes" href="{{readme}}">Lab notes</a></header>
+<section class="stage" aria-label="Interactive preview"><canvas id="scene" aria-label="The lit flame model. Drag to turn."></canvas><img id="poster" src="{{assets}}turn-study.webp" alt="The same flame model seen front-on, three-quarter, in profile, from the back, tilted and mid-hop."><div class="stamp"><canvas id="mini" width="40" height="40"></canvas>Icon scale</div><div id="view" class="readout"></div><div id="error" hidden role="alert"></div></section>
+<section class="controls" aria-label="Pose controls">
+<div class="row"><label for="yaw">Turn</label><input id="yaw" type="range" min="-180" max="180" value="0"><output id="yv" class="val" for="yaw">0°</output></div>
+<div class="row"><label for="pitch">Tilt</label><input id="pitch" type="range" min="-55" max="55" value="0"><output id="pv" class="val" for="pitch">0°</output></div>
+<div class="buttons"><button id="front">Front</button><button id="side">Profile</button><button id="back">Back</button><button id="orbit" aria-pressed="false">Orbit</button><button id="hop">Hop</button><button id="blink">Blink</button></div>
+<p class="tip">Drag to turn or use the sliders. A single body mesh carries the belly, eyes and smile through every pose.</p>
+</section></main>
+<script type="module" src="{{app}}"></script></body></html>

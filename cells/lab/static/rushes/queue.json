@@ -1,7 +1,7 @@
 {
   "project": "A Dialogue",
   "revision": 1,
-  "checked": "2026-12-04T09:32:18.599Z",
+  "checked": "2026-12-04T10:26:47.425Z",
   "worker": "ChatGPT scheduled task · hourly at :30 UK time",
   "deadline": "2026-12-04T23:59:00Z",
   "policy": "Unlimited by default. An item may be paid for with credits only if the live controls list it under paid, and only up to its cap, when a fresh quote is at or under that cap and no unlimited generation is available. One active generation. Never retry an uncertain submission. Never buy or top up credits.",
@@ -16,7 +16,7 @@
       "jobId": "46a35006-1fd0-42ce-a0ab-9bff80bbaa2f",
       "quote": 0,
       "depends": "Free unlimited slot",
-      "note": "Accepted by Higgsfield.",
+      "note": "Higgsfield reports waiting. Review pending.",
       "params": {
         "model": "seedance_2_5",
         "mode": "omni_reference",
@@ -43,7 +43,8 @@
         ],
         "prompt": "One continuous locked monochrome British realist night train two-shot. Start exactly on supplied frame. Identity references only. Thirty seconds of uncomfortable silence after a question nobody will answer. Both men are alive throughout, quietly trying to appear at ease. Left William reads the same open page without turning it or looking up. Tiny irregular eye movements, an isolated blink, thumb pressure easing on the paper. Halfway a breath starts under his jacket and catches. Right the older Stranger watches William throughout with an unbroken small courteous smile. An independent blink, shallow breathing in his collar, a tiny swallow late on. Unrelated timings. Real carriage sway barely shifts their weight, a passing faint strip of light crosses black glass. No gestures, nods, speech, lip movement, music, captions, cuts, camera motion or new people. Low continuous rolling rail sound."
       },
-      "estimate": 210
+      "estimate": 210,
+      "charged": 0
     },
     {
       "key": "night",

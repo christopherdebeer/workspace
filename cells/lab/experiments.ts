@@ -27,6 +27,12 @@ export interface Experiment {
 
 export const EXPERIMENTS: Experiment[] = [
   {
+    id: 'lit-avatar', title: 'lit · Avatar Lab', group: 'Contemplation', tags: ['hci'],
+    blurb: 'A small 3D flame by lit. One body carries its face through every turn, blink and hop. A workshop for developing an avatar without changing the chat profile.',
+    page: 'static/lit-avatar.html', preview: 'preview&yaw=24', readme: 'static/lit-avatar.md',
+    presets: [{ label: 'workshop', query: '' }, { label: 'three-quarter', query: 'yaw=42' }, { label: 'profile', query: 'yaw=85' }],
+  },
+  {
     id: 'things', title: 'Things', group: 'Contemplation', tags: ['hci'],
     blurb: 'Three things. Relate, enclose, compose, enter. A study of conceptualisation before computation: shared identities, private viewpoints, and abstractions made by inhabitants.',
     page: 'static/things.html', preview: 'preview', readme: 'static/things.md', presets: [{label:'enter',query:''}],

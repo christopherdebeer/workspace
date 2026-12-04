@@ -850,10 +850,13 @@ async function queueSave(mode,i,paid=qc.paid||{}){
  clearTimeout(queueTimer);
  const order=qc.order.slice();if(i!=null)order.unshift(...order.splice(i,1));
  try{
- // (the management key alone authorises a change; no sign-in token is sent)
+ // (parc.land lets a POST through to the cell only when signed in, so the parc sign-in token goes with it; the
+ // management key is what the cell itself checks)
+ const k=await import('https://parc.land/@c15r/kernel/app.js');
  const body=JSON.stringify({mode,order,paid,version:qc.version,key:sessionStorage.getItem('rushManager')});
- const r=await fetch(controlPath,{method:'POST',headers:{'content-type':'application/json'},body});
- if(!r.ok)throw Error(r.status===409?'Queue changed elsewhere. Review and retry.':r.status===403?'Save refused: check the management link.':'Save failed ('+r.status+').');
+ const send=()=>fetch(controlPath,{method:'POST',headers:{'content-type':'application/json',...(k.accessToken()?{authorization:'Bearer '+k.accessToken()}:{})},body});
+ let r=await send();if(r.status===401&&await k.loginSheet({identity:true}))r=await send();
+ if(!r.ok)throw Error(r.status===409?'Queue changed elsewhere. Review and retry.':r.status===401?'Sign in to parc.land to save.':r.status===403?'Save refused: check the management link.':'Save failed ('+r.status+').');
  }catch(e){alert(e.message)}
  await queueLoad()
 }
