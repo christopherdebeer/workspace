@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:dae4e4edaadfbaf3b46b12f4caa6264f2160e12bf9abe913310e4855cd0b2a71",
-  "syncedAt": "2026-12-04T10:37:54.279Z",
+  "treeVersion": "tree:cf0bdb5a89bada51f1a279bd533d80ac1b0245caac2d2eed580784572f5f8bb4",
+  "syncedAt": "2026-12-04T11:03:05.052Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -2947,7 +2947,7 @@
     "static/roofjumps/views.md": "sha256:7747ed5138b2341c156958fda30d0ee47dae8657657bb257e08e6f40cc7f489e",
     "static/rsvp.html": "sha256:630e37dab95506ed6c81419da4defbecf46301e8d89ed58848ec4801b12e9ede",
     "static/rsvp.md": "sha256:a81c6efd0781c6b877e5980c8dcb19a41f4bdcd273d9bf499369fd53f97f4c94",
-    "static/rushes.html": "sha256:bb5b4511e9577172481896a5efc6f62ea9c64cfcfac5350115c3bb73bab76e93",
+    "static/rushes.html": "sha256:a52aa855aeaaf180e40425c6713c1fbcea4a6f246f93128f990047295400d3c5",
     "static/rushes.md": "sha256:7c4ffe1abe716326c64915f47fbb820977ae2a498f993723dc9da803a48a9cf5",
     "static/rushes/f10.jpg": "sha256:3e6ccba1ce01915807aa9c012d4c8ce601cfed76b39fae7c90cf95ef83d82193",
     "static/rushes/f11.jpg": "sha256:fc98ea7cdad318c1961e2658c64f9180191b8ddb7b56866e513789929e3f23f1",

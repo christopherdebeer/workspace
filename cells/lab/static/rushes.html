@@ -861,13 +861,34 @@ async function queueSave(mode,i,paid=qc.paid||{}){
  await queueLoad()
 }
 
+const shoot=[{"title":"Silence · Kling 4","kind":"Takes","beats":[10],"rev":1,"d":30,"url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_100816_17179ca1-2a69-403e-ab66-c8df2b11e2a7.mp4","prompt":"One continuous locked monochrome British realist night train two-shot. Start exactly on supplied frame. Thirty seconds of uncomfortable silence after a question nobody will answer. Both men are alive throughout, quietly trying to appear at ease. Left William reads the same open page without turning it or looking up. Tiny irregular eye movements, an isolated blink, thumb pressure easing on the paper. Halfway a breath starts under his jacket and catches. Right the older Stranger watches William throughout with an unbroken small courteous smile. An independent blink, shallow breathing in his collar, a tiny swallow late on. Unrelated timings. Real carriage sway barely shifts their weight, a passing faint strip of light crosses black glass. No gestures, nods, speech, lip movement, music, captions, cuts, camera motion or new people. Low continuous rolling rail sound.","inputs":["https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/2b0ec716-73b5-459f-a0f2-edabc26d2625.jpg"],"extra":[],"voices":[],"trial":"17179ca1-2a69-403e-ab66-c8df2b11e2a7","credits":75},{"title":"Silence · MAGI-2","kind":"Takes","beats":[10],"rev":1,"d":30,"url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_100817_66bc03a9-f9d7-46be-96cc-08b33f4c9be2.mp4","prompt":"One continuous locked monochrome British realist night train two-shot. Start exactly on supplied frame. Thirty seconds of uncomfortable silence after a question nobody will answer. Both men are alive throughout, quietly trying to appear at ease. Left William reads the same open page without turning it or looking up. Tiny irregular eye movements, an isolated blink, thumb pressure easing on the paper. Halfway a breath starts under his jacket and catches. Right the older Stranger watches William throughout with an unbroken small courteous smile. An independent blink, shallow breathing in his collar, a tiny swallow late on. Unrelated timings. Real carriage sway barely shifts their weight, a passing faint strip of light crosses black glass. No gestures, nods, speech, lip movement, music, captions, cuts, camera motion or new people. Low continuous rolling rail sound.","inputs":["https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/2b0ec716-73b5-459f-a0f2-edabc26d2625.jpg"],"extra":[],"voices":[],"trial":"66bc03a9-f9d7-46be-96cc-08b33f4c9be2","credits":75},{"title":"Dip · Wan 3","kind":"Takes","beats":[9],"rev":1,"d":15,"url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_100816_de071315-0fcc-4702-b6eb-7e373e0cca26.mp4","prompt":"Single continuous locked monochrome British realist film shot. Begin exactly on supplied frame. Preserve face, wardrobe, book, set, grain and framing. William reads in night profile. After seven seconds a carriage vibration and his chin settles a fraction lower. Ambiguous acknowledgement. No deliberate nod. His eyes stay on the same page. Natural breathing, no speech, cuts, zoom, text, music or extras. Quiet rail ambience.","inputs":["https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/2d3b404e-4e96-401e-9a2e-df4e0d4ecd88.jpg"],"extra":[],"voices":[],"trial":"de071315-0fcc-4702-b6eb-7e373e0cca26","credits":22.5},{"title":"Withdrawal · Kling 4","kind":"Takes","beats":[6],"rev":1,"d":15,"url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_100938_ef85b0c5-8e09-44bf-b815-c372063f12e2.mp4","prompt":"One continuous locked monochrome British realist shot. The three frames are successive moments of the same performance. William has just said 'Everything, really.' The entire shot is silent. Initially his attention is on the blurred man opposite. His eyes lose contact before his head moves. By six seconds he is looking through nothing as in the middle frame. Let the thought stay private for four seconds, breathing almost imperceptibly. A small breath in, eyes drop first, chin follows, mouth closes softly. By thirteen seconds he is back on the same page as in the final frame. Hold. No dialogue, smile, tears, gestures, page turn, cuts, zoom or text. Keep the book, shoulder, camera, seat and light steady. Natural irregular blinks.","inputs":["https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ce5b471-f438-431c-aefd-2326c1a6674b.jpg","https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/a606caa0-3c23-4eb5-89cb-1ba5793f6b3a.png","https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/343755de-57a0-4070-83c6-98949a1ef9b2.png"],"extra":[],"voices":[],"trial":"ef85b0c5-8e09-44bf-b815-c372063f12e2","credits":37.5}];
+if(!states.some(s=>s.comparison1)){
+ const n=structuredClone(states.at(-1));for(const m of shoot)if(!n.media.some(x=>x?.url===m.url))n.media.push(m);
+ n.comparison1=true;n.label="Performance comparison · four takes";delete n.date;states.push(n)
+}
+let sceneTest=0,letter=0;
+function switchTest(i){
+ const vs=document.querySelectorAll('#trials video'),v=vs[letter],w=vs[i],t=v.currentTime,play=!v.paused;
+ v.pause();v.style.display='none';w.style.display='block';w.muted=true;letter=i;
+ const seek=()=>{if(letter!==i)return;w.currentTime=Math.min(t,w.duration-.05);if(play)w.play().catch(()=>{})};
+ if(w.readyState)seek();else w.addEventListener('loadedmetadata',seek,{once:true});
+ document.querySelectorAll('#letters button').forEach((b,j)=>b.classList.toggle('on',i===j))
+}
+function compareView(){
+ const keys=[['66bc03a9','17179ca1','46a35006'],['fd7be394','de071315'],['ef85b0c5','2600f669']][sceneTest];
+ const ids=keys.map(k=>state().media.findIndex(m=>m?.url?.includes(k+'-'))).filter(i=>i>=0);
+ if(!state().comparison1||ids.length<2)return '<p>Return to the latest production state to compare.</p>';
+ if(letter>=ids.length)letter=0;
+ const notes=['Prefer MAGI for the full hold. The small changes around 15–20 seconds register separately. Kling lets the smile fade more visibly halfway through. Same start and direction, different resolutions. The matching Seedance take appears here when integrated.','Prefer Seedance at the scripted cue. Wan gives the carriage life but William lifts before dipping around 10–12 seconds. Keep Wan as reading coverage. Kling returned no video after a provider flag.','Kling reaches both ChatGPT poses. The early sideways glance suggests an offscreen distraction. Try a smaller change of focus. Keep Seedance for the spoken exchange. These are different tasks and durations.'];
+ return '<section style="max-width:960px;margin:auto"><h1>Compare performances</h1>'+['Long silence','The dip','Withdrawal'].map((t,i)=>'<button class="'+(sceneTest===i?'on':'')+'" onclick="sceneTest='+i+';letter=0;render()">'+t+'</button>').join(' ')+'<p>Switch at the same elapsed time. Playback starts muted. Watch before revealing the models.</p><div id="trials">'+ids.map((id,i)=>'<video playsinline muted controls preload="metadata" style="position:static;display:'+(i===letter?'block':'none')+';height:auto;aspect-ratio:2.39;object-fit:contain;background:black" src="'+esc(state().media[id].url)+'"></video>').join('')+'</div><p id="letters">'+ids.map((id,i)=>'<button class="'+(letter===i?'on':'')+'" onclick="switchTest('+i+')">Take '+('ABC'[i])+'</button>').join(' ')+'</p><details><summary>Reveal models and editorial notes</summary><p>'+esc(notes[sceneTest])+'</p>'+ids.map((id,i)=>{const m=state().media[id];return '<h2>'+('ABC'[i])+' · '+esc(m.trial?m.title:'Seedance 2.5')+'</h2><button onclick="show('+id+')">Inspect take</button> <a href="'+esc(m.url)+'">Original video</a><p>'+(m.trial?m.credits+' credits quoted · input frames':'Existing reference')+'</p>'+(m.inputs||[]).map(u=>'<a href="'+esc(u)+'"><img style="width:31%;height:auto" src="'+esc(u)+'"></a>').join('')}).join('')+'</details></section>'
+}
       function reviewView(){
         return "<h1>Production review</h1><p>21 takes available. First 19 originals probed: 24 fps, stereo AAC 32 kHz. Sampled stills checked where available. Speech recognition also checked both Ledger takes; ASR is provisional and does not establish speaker attribution or performance quality. Full motion and listening assessment remain open.</p><h2>Sound audition</h2><p>21-second crossfaded carriage loop extracted from the original silent window take; not yet mixed into cuts.</p><audio controls loop preload=none src=\"https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/05ac0796-7127-4117-9417-034e238a7241.mp3\"></audio><h2>Coverage requests</h2>"+coverageRequests.map(x=>"<p><small>"+esc(x.status+" · "+x.role)+"</small> — <strong>"+esc(x.title)+"</strong><p>"+esc(x.reason)+"</p>").join("")+"<h2>Rushes audit</h2>"+reviewAudit.map(([k,t,n])=>{let i=state().media.findIndex(x=>reviewKey(x)===k);return "<p><small>"+esc(k)+"</small> · "+(i>=0?"<button onclick='show("+i+")'>"+esc(t)+"</button>":esc(t))+" — "+esc(n)+(i>=0?"<br><small>Used in "+esc(state().cuts.filter(c=>c.shots.some(s=>s.id===i)).map(c=>c.title).join(", ")||"no cuts")+"</small>":"")+"</p>"}).join("")+"<h2>Production contract</h2><p>Screenplay revision → beat → intention / coverage role → immutable generation request → take → review → cut → pickup. Shared baseline is source-versioned; authoring edits remain browser-local.</p>";
       }
 
       let query = new URLSearchParams(location.search),
         at = states.length - 1,
-        tab = query.get("view")==="queue"?"Queue":"Cut",
+        tab = query.get("view")==="compare"?"Compare":query.get("view")==="queue"?"Queue":"Cut",
         beat = 0,
         asset = 8,
         cut = Math.max(
@@ -988,7 +1009,7 @@ async function queueSave(mode,i,paid=qc.paid||{}){
         }
       };
       function go(t) {
-        const u=new URL(location.href);if(t==="Queue")u.searchParams.set("view","queue");else u.searchParams.delete("view");window.history.replaceState(null,"",u);
+        const u=new URL(location.href);if(t==="Queue"||t==="Compare")u.searchParams.set("view",t.toLowerCase());else u.searchParams.delete("view");window.history.replaceState(null,"",u);
         tab = t;
         render();
         scrollTo(0, 0);
@@ -1009,7 +1030,7 @@ async function queueSave(mode,i,paid=qc.paid||{}){
         asset = i;
         go("Material");
       }
-      function still(m) {
+      function still(m) {if(m.trial)return '<img loading="lazy" src="'+esc(m.inputs[0])+'">';
         if (!m.frame && m.url && !m.d)
           return '<img loading=lazy src="' + esc(m.url) + '">';
         // (a take delivered without a sheet frame: its stream's first frame)
@@ -1326,7 +1347,7 @@ async function queueSave(mode,i,paid=qc.paid||{}){
             ? playlistOf(st)
             : m.url;
         },
-        posterOf = (x) =>
+        posterOf = (x) => media(x).trial ? media(x).inputs[0] :
           media(x).frame
             ? base + "f" + (media(x).poster ?? x.id) + ".jpg"
             : streamOf(media(x))
@@ -1886,6 +1907,7 @@ async function queueSave(mode,i,paid=qc.paid||{}){
           "Sheets",
           "Cast",
           "Takes",
+          "Compare",
           "Queue",
           "Review",
           "History",
@@ -1907,7 +1929,7 @@ async function queueSave(mode,i,paid=qc.paid||{}){
             : "") +
           (tab === "Cut"
             ? timeline()
-            : tab === "Queue" ? '<section id="queue" style="max-width:46rem;margin:auto;overflow-wrap:anywhere">Loading shared queue…</section>' : tab === "Review"
+            : tab === "Compare" ? compareView() : tab === "Queue" ? '<section id="queue" style="max-width:46rem;margin:auto;overflow-wrap:anywhere">Loading shared queue…</section>' : tab === "Review"
               ? reviewView()
             : tab === "Script"
               ? scriptView()
