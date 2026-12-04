@@ -880,7 +880,7 @@ function compareView(){
  if(!state().comparison1||ids.length<2)return '<p>Return to the latest production state to compare.</p>';
  if(letter>=ids.length)letter=0;
  const notes=['Prefer MAGI for the full hold. The small changes around 15–20 seconds register separately. Kling lets the smile fade more visibly halfway through. Same start and direction, different resolutions. The matching Seedance take appears here when integrated.','Prefer Seedance at the scripted cue. Wan gives the carriage life but William lifts before dipping around 10–12 seconds. Keep Wan as reading coverage. Kling returned no video after a provider flag.','Kling reaches both ChatGPT poses. The early sideways glance suggests an offscreen distraction. Try a smaller change of focus. Keep Seedance for the spoken exchange. These are different tasks and durations.'];
- return '<section style="max-width:960px;margin:auto"><h1>Compare performances</h1>'+['Long silence','The dip','Withdrawal'].map((t,i)=>'<button class="'+(sceneTest===i?'on':'')+'" onclick="sceneTest='+i+';letter=0;render()">'+t+'</button>').join(' ')+'<p>Switch at the same elapsed time. Playback starts muted. Watch before revealing the models.</p><div id="trials">'+ids.map((id,i)=>'<video playsinline muted controls preload="metadata" style="position:static;display:'+(i===letter?'block':'none')+';height:auto;aspect-ratio:2.39;object-fit:contain;background:black" src="'+esc(state().media[id].url)+'"></video>').join('')+'</div><p id="letters">'+ids.map((id,i)=>'<button class="'+(letter===i?'on':'')+'" onclick="switchTest('+i+')">Take '+('ABC'[i])+'</button>').join(' ')+'</p><details><summary>Reveal models and editorial notes</summary><p>'+esc(notes[sceneTest])+'</p>'+ids.map((id,i)=>{const m=state().media[id];return '<h2>'+('ABC'[i])+' · '+esc(m.trial?m.title:'Seedance 2.5')+'</h2><button onclick="show('+id+')">Inspect take</button> <a href="'+esc(m.url)+'">Original video</a><p>'+(m.trial?m.credits+' credits quoted · input frames':'Existing reference')+'</p>'+(m.inputs||[]).map(u=>'<a href="'+esc(u)+'"><img style="width:31%;height:auto" src="'+esc(u)+'"></a>').join('')}).join('')+'</details></section>'
+ return '<section style="max-width:960px;margin:auto"><h1>Compare performances</h1>'+['Long silence','The dip','Withdrawal'].map((t,i)=>'<button class="'+(sceneTest===i?'on':'')+'" onclick="sceneTest='+i+';letter=0;render()">'+t+'</button>').join(' ')+'<p>Switch at the same elapsed time. Playback starts muted. Watch before revealing the models.</p><div id="trials">'+ids.map((id,i)=>'<video playsinline muted controls preload="metadata" style="position:static;display:'+(i===letter?'block':'none')+';height:auto;aspect-ratio:2.39;object-fit:contain;background:black" poster="'+esc(state().media[id].inputs?.[0]??'')+'" data-trial="'+esc(state().media[id].url)+'"'+(streamOf(state().media[id])&&canMse()?'':' src="'+esc(srcOf(state().media[id]))+'"')+'></video>').join('')+'</div><p id="letters">'+ids.map((id,i)=>'<button class="'+(letter===i?'on':'')+'" onclick="switchTest('+i+')">Take '+('ABC'[i])+'</button>').join(' ')+'</p><details><summary>Reveal models and editorial notes</summary><p>'+esc(notes[sceneTest])+'</p>'+ids.map((id,i)=>{const m=state().media[id];return '<h2>'+('ABC'[i])+' · '+esc(m.trial?m.title:'Seedance 2.5')+'</h2><button onclick="show('+id+')">Inspect take</button> <a href="'+esc(m.url)+'">Original video</a><p>'+(m.trial?m.credits+' credits quoted · input frames':'Existing reference')+'</p>'+(m.inputs||[]).map(u=>'<a href="'+esc(u)+'"><img style="width:31%;height:auto" src="'+esc(u)+'"></a>').join('')}).join('')+'</details></section>'
 }
       function reviewView(){
         return "<h1>Production review</h1><p>21 takes available. First 19 originals probed: 24 fps, stereo AAC 32 kHz. Sampled stills checked where available. Speech recognition also checked both Ledger takes; ASR is provisional and does not establish speaker attribution or performance quality. Full motion and listening assessment remain open.</p><h2>Sound audition</h2><p>21-second crossfaded carriage loop extracted from the original silent window take; not yet mixed into cuts.</p><audio controls loop preload=none src=\"https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/05ac0796-7127-4117-9417-034e238a7241.mp3\"></audio><h2>Coverage requests</h2>"+coverageRequests.map(x=>"<p><small>"+esc(x.status+" · "+x.role)+"</small> — <strong>"+esc(x.title)+"</strong><p>"+esc(x.reason)+"</p>").join("")+"<h2>Rushes audit</h2>"+reviewAudit.map(([k,t,n])=>{let i=state().media.findIndex(x=>reviewKey(x)===k);return "<p><small>"+esc(k)+"</small> · "+(i>=0?"<button onclick='show("+i+")'>"+esc(t)+"</button>":esc(t))+" — "+esc(n)+(i>=0?"<br><small>Used in "+esc(state().cuts.filter(c=>c.shots.some(s=>s.id===i)).map(c=>c.title).join(", ")||"no cuts")+"</small>":"")+"</p>"}).join("")+"<h2>Production contract</h2><p>Screenplay revision → beat → intention / coverage role → immutable generation request → take → review → cut → pickup. Shared baseline is source-versioned; authoring edits remain browser-local.</p>";
@@ -1329,7 +1329,8 @@ function compareView(){
         waitTimer = 0,
         lastBuffer = 0,
         stuckAt = 0,
-        detailHls = null;
+        detailHls = null,
+        trialHls = [];
       const canMse = () => !!window.Hls?.isSupported(),
         nativeHls = () =>
           !!document
@@ -1962,6 +1963,18 @@ function compareView(){
         rememberPassage();
         detailHls?.destroy();
         detailHls = null;
+        // the Compare view's takes stream too (one player per take, switched in place)
+        trialHls.forEach((h) => h.destroy());
+        trialHls = [];
+        if (canMse())
+          document.querySelectorAll("video[data-trial]").forEach((v) => {
+            let st = streamOf({ url: v.dataset.trial });
+            if (!st) return;
+            let h = new Hls();
+            h.loadSource(playlistOf(st));
+            h.attachMedia(v);
+            trialHls.push(h);
+          });
         let one = $("video[data-stream]"),
           st = one && streamOf({ url: one.dataset.stream });
         if (st && canMse()) {
