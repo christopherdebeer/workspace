@@ -51,6 +51,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button id="fwd" class="step" aria-label="Next frame">›</button>
   <button id="live" aria-pressed="true">Live</button>
   <button id="bake">Bake</button>
+  <button id="setbtn" title="A persistent set built offline from many frames of two Goldberg surveys">Set</button>
  </div>
  <div class="row">
   <button id="edges">Edges: clean</button>
@@ -81,6 +82,14 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 const Q = new URLSearchParams(location.search), PREVIEW = Q.has('preview');
 if (PREVIEW) document.documentElement.classList.add('preview');
 const ASSETS = '{{assets}}'.startsWith('{{') ? 'depth-splats/' : '{{assets}}';
+// Set mode: a separate viewer for the offline-built Goldberg set (depth-splats/set.js), over this page
+let setOpen = false;
+async function openSetMode() {
+  if (setOpen) return; setOpen = true;
+  const wasPlaying = typeof video !== 'undefined' && !video.paused; if (wasPlaying) video.pause();
+  const { openSet } = await import(new URL(ASSETS + 'set.js', location.href).href);
+  openSet(new URL(ASSETS, location.href).href, { set: Q.get('set') || undefined, view: Q.get('view') || undefined, frame: Q.get('frame') ?? undefined, scale: Q.get('disc') || undefined, onClose: () => { setOpen = false; } });
+}
 const MODEL = 'onnx-community/depth-anything-v2-small';
 const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
 const HLSJS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js';
@@ -599,6 +608,8 @@ $('fwd').onclick = () => stepFrame(1);
 $('time').oninput = (e) => { if (video.duration) video.currentTime = e.target.value * video.duration; };
 $('live').onclick = () => setLive(!S.live || !!baked);
 $('bake').onclick = bake;
+$('setbtn').onclick = openSetMode;
+if (Q.has('set')) openSetMode();
 $('reset').onclick = sourceCamera;
 $('more').onclick = (e) => { const o = $('panel').classList.toggle('closed'); e.target.setAttribute('aria-pressed', String(!o)); };
 $('edges').onclick = (e) => { S.edges = EDGES[(EDGES.indexOf(S.edges) + 1) % EDGES.length]; e.target.textContent = 'Edges: ' + S.edges; dirty = true; };

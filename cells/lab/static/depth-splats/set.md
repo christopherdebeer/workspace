@@ -1,0 +1,94 @@
+# Depth Splats · the Goldberg set
+
+A persistent set built offline from many frames of two Kling surveys of the café (A: towards the counter, B: towards the seating; same start image, 241 frames at 24 fps, 2036×1016), shown in the viewer's Set mode. Everything here was produced by the scripts in `devtools/depth-splats/`; the commands to rebuild it are at the end.
+
+## Splits (frozen before any fitting)
+
+Held-out frames 84–107 and 180–203, with 12-frame guards either side, are never used for tracking, depth calibration, fusion, texture or tuning. Development gaps 36–47 and 140–151 were used to choose parameters. Training keyframes: 4 a second outside those, plus the last frame before each gap (25 per survey). Held-out cameras are registered afterwards by PnP against the frozen landmarks (pose only), and their person masks are used only to keep people out of the scores.
+
+## Cameras
+
+| solve | images | points | mean reproj. | tri. angle median (p90) | path / depth | focal |
+|---|---|---|---|---|---|---|
+| A | 25 | 7319 | 0.47 px | 6.3° (20.5°) | 0.70 | 2410.9 px |
+| B | 25 | 6944 | 0.57 px | 3.3° (7.4°) | 0.12 | 2358.1 px |
+| AB | 50 | 13245 | 0.63 px | 4.3° (14.4°) | 1.24 | 2382.1, 2384.7 px |
+
+Every training keyframe registered in every solve; no spans rejected. The start frame, present twice in the joint solve, lands 0.0013 units and 0.003° from itself. Negative control: 13 views synthesised from one frame by pure rotation raise the low-parallax warning (the solver finds no triangulable points).
+
+**The two surveys share cameras but not surfaces.** Aligned on their camera paths, the independent solves agree with the joint one to 0.012 (A) and 0.0004 (B) baselines. But A's own surfaces sit nearer than the joint solve puts them, increasingly with distance:
+
+| depth (units) | A independent / joint | B independent / joint |
+|---|---|---|
+| 0–1 | 0.91 | 1.01 |
+| 1–1.5 | 0.84 | 1.01 |
+| 1.5–2 | 0.80 | 1.04 |
+| 2–2.5 | 0.76 | 1.04 |
+| 2.5–3.5 | 0.70 | 1.08 |
+
+Two generations from one image each invent their own room behind the first view, so a joint solve is a compromise (A's residuals rise in it). The viewer therefore offers A only, B only and A + B as separate sets, and the A + B set should be read as a demonstration of that disagreement rather than a better set.
+
+![cameras](set-topdown.png)
+
+![replay](set-replay.jpg)
+
+![residuals](set-residuals.png)
+
+## Depth
+
+Depth Anything V2 (base, ONNX, 1036×518) per keyframe, calibrated to the landmarks with one scale and one offset in inverse depth per frame (RANSAC, people excluded). Median relative depth error at the landmarks: A 2.5%, B 3.0%, A + B 3.1%; worst frame A/0228.jpg at 7.0%. About half the landmarks fall within 3% after one affine fit: the picture's depth is right in shape, not in detail.
+
+## Surface
+
+Every training keyframe's non-person pixels at half resolution become discs at the calibrated depth; pixels on a depth discontinuity are dropped, not stretched. A disc that sits more than 5% in front of what at least two other views saw along the same ray, with more views contradicting than supporting it, is flagged *contradicted*: it renders only on behalf of its own view, when that view is the one nearest the camera's time. A disc no other view confirms is *provisional* (tinted by One-view in the viewer). Nothing is invented; a pixel no disc reaches stays empty (the checkerboard).
+
+| set | discs | contradicted | provisional |
+|---|---|---|---|
+| A | 8,447,890 | 14% | 3.2% |
+| B | 8,315,511 | 17% | 1.3% |
+| AB | 16,709,909 | 20% | 1.9% |
+
+Rendering prefers the observation nearest in time: where the time-nearest view saw anything, it wins; other views only fill what it left empty. On the development gaps, letting multi-view-confirmed discs that are 10% nearer override it raised the shared-region error by 19%, and plain front-most compositing by 22–75%; most such "occluders" are the generation disagreeing with itself.
+
+## Held-out evaluation
+
+Every second held-out frame (24 per survey), rendered at 1018×508 into its registered camera. Holes: non-person pixels inside a 3% border that the nearest training frame lifted with its own depth leaves empty. Errors are mean |ΔY| (0–255).
+
+| set | median holes | planar: coverage, Δerr | nearest: coverage, err | layered: fills, Δerr, fill err | fused: fills, Δerr, fill err | gate |
+|---|---|---|---|---|---|---|
+| A | 19% | 83%, +66.8% | 81%, 8.1 | 66%, +0.0%, 11.9 | 90%, +0.0%, 15.2 | passed |
+| B | 8% | 97%, +35.2% | 92%, 7.0 | 67%, +0.0%, 12.6 | 91%, +0.0%, 14.8 | passed |
+| AB | 12% | 93%, +43.3% | 88%, 7.1 | 67%, +0.0%, 12.4 | 96%, +0.0%, 16.0 | passed |
+
+The gate (≥25% of single-frame holes recovered on the median target, ≤5% relative increase in shared-region error) is met, but read it honestly: with time-nearest rendering the shared region *is* the nearest frame, so its half of the gate holds by construction. The informative numbers are the fill rate and the error of the filled pixels (fill err: per target, the mean over the pixels that method fills, so fused is scored on more and harder pixels than layered), which is higher than the frame's own error elsewhere: recovered surfaces are in roughly the right place but softer and often lit differently, because they come from frames up to seconds away in a generated video.
+
+Worst targets by recovery: A/0202 and B/0100 (see the strip).
+
+![held-out strip](set-strip.jpg)
+
+## The reveal
+
+In survey A the camera moves along the counter, past the men standing at it. In a held-out frame (A/0096 is the largest) the nearest training frame cannot show the counter top, shelves and crockery behind them, since they stood in front; the fused set fills that area from frames where the camera had moved on. It is a reveal of the *set the generation drew*, not of a measured room: details recovered from distant frames can differ from what the target frame shows (the error column in the strip).
+
+## Viewer
+
+Set button (or `?set=A|B|AB&frame=94&view=fused|target|error|wipe`): camera time moves along the solved path (interpolated between solved frames); performance time chooses the frame shown as target (locked to camera time unless moved); drag orbits an inspection camera about a point ahead of the path camera, wheel or pinch dollies, Path camera resets. In the browser the time preference is approximated with a depth bias, so it can differ slightly from the offline renderer that produced the numbers above. The browser also gets far fewer discs (about 116k a set, thinned from 8–17 million, because the lab cell has a size limit), so it is sparser than the scored renders; target frames are read from the two takes themselves. People appear in the error view because the set has none.
+
+## Rebuild
+
+```
+cd cells/lab/devtools/depth-splats      # GOLDBERG_WORK defaults to /tmp/goldberg
+pip install pycolmap opencv-python onnxruntime scipy matplotlib
+python3 frames.py        # download, verify SHA-256, extract all frames
+python3 masks.py         # person masks (SegFormer-B4 ADE20K)
+python3 sfm.py A && python3 sfm.py B && python3 sfm.py AB
+python3 control.py       # pure-rotation negative control
+python3 camera.py        # alignment, export, audit plots
+python3 depth.py         # Depth Anything V2 + per-frame calibration
+python3 set.py A --dev   # parameters were chosen here (dev gaps only)
+python3 set.py A && python3 set.py B && python3 set.py AB   # held-out, once
+python3 export.py        # thinned sets, cameras, frames → static/depth-splats/
+python3 report.py        # strip + this report
+```
+
+Seeds are fixed (COLMAP 0, RANSAC 0); versions are recorded in each audit JSON.

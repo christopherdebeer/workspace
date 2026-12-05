@@ -208,6 +208,6 @@ ax[2].set_xlabel('frame'); ax[2].set_title('landmarks (inliers) per keyframe', f
 fig.tight_layout(); fig.savefig(OUT / 'residuals.png'); plt.close(fig)
 
 PUBLISH.mkdir(parents=True, exist_ok=True)
-for f in ('cameras.json', 'audit.json'): shutil.copy(OUT / f, PUBLISH / ('set-' + f))
+for f in ('audit.json',): shutil.copy(OUT / f, PUBLISH / ('set-' + f))
 for f in ('topdown.png', 'replay.jpg', 'residuals.png'): shutil.copy(OUT / f, PUBLISH / ('set-' + f))
 print(json.dumps({'agreement': agree, 'start_frame': summary['shared_start_frame'], 'depth_units': med_depth_joint}, indent=1))

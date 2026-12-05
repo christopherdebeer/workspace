@@ -72,6 +72,23 @@ device), or the camera (live only). Until something is chosen, a frame made earl
 Query: `take=<rushes key>`, `src=<video url>`, `still` (no drift), `face=you`, `edges=clean|torn|raw`, `cover`,
 `device=wasm`, and any setting by name (`grid=480&tear=0.06&drift=8`).
 
+## Set mode
+
+The Set button (or `?set=A`, `B` or `AB`, with `&frame=94` and `&view=fused|target|error|wipe`) opens a separate
+viewer, the first step of the experiment in Next below. It shows a persistent set built offline (the scripts in
+`devtools/depth-splats/`) from two Kling surveys of the Goldberg café that start from the same image. Cameras are
+recovered by structure from motion, each keyframe's depth is calibrated against the solved landmarks, every frame's
+non-person pixels become discs, and discs that other frames see straight through are flagged so they show only for
+their own frame. Frames 84–107 and 180–203 were held out from everything and are rendered from their own registered
+cameras to test the set: at those frames the readout gives the scores. Camera time and performance time are separate
+sliders (locked together by default), and dragging orbits an inspection camera. Unknown stays a checkerboard. One-view
+tints discs that no other frame confirms. `&disc=` scales the discs.
+
+The full account (camera audit, depth calibration, held-out numbers against baselines, the comparison strip, and the
+commands to rebuild it) is in [the set report](depth-splats/set.md). In short: the fused set fills about 90% of what
+the nearest frame leaves empty, the filled pixels are roughly right but not exact, and the two surveys agree on where
+the cameras were but not on the room behind the first view.
+
 ## Next
 
 Each frame is still reconstructed on its own, and a single frame can't show what is behind anything. The larger
