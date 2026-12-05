@@ -403,7 +403,7 @@
   <body>
     <header>
       <strong>Rushes</strong><span>A Dialogue</span
-      ><select aria-label="Production history" id="history"></select
+      ><span id="accountStatus" role="status">Checking sign-in…</span><button id="accountAction" onclick="accountActionClick()">Sign in</button><select aria-label="Production history" id="history"></select
       ><button onclick="archive()">Export</button
       ><button onclick="file.click()">Import</button
       ><input hidden id="file" type="file" accept=".json" />
@@ -806,36 +806,61 @@
         add("Observational · platform","End on the departure until matching platform footage is available.",[...open,"0530f3e1","dcd77bf8","033ea8db","c8052c72",...end.slice(0,2)],true);
         n.ledgerEdit=1;n.label="Ledger comparison · four assemblies";delete n.date;states.push(n);
       }
-const management=new URLSearchParams(location.hash.slice(1)).get('manage');
-if(management){sessionStorage.setItem('rushManager',management);history.replaceState(null,'',location.pathname+location.search)}
+sessionStorage.removeItem('rushManager');
+if(new URLSearchParams(location.hash.slice(1)).has('manage'))window.history.replaceState(null,'',location.pathname+location.search);
+const parcKernel=import('https://parc.land/@c15r/kernel/app.js').then(async k=>{
+ if(new URLSearchParams(location.search).has('code'))await k.ensureAuth({identity:true});
+ return k;
+}).catch(()=>null);
+let signedViewer=null;
+function showAccount(state){
+ signedViewer=state?.viewer||null;
+ document.getElementById('accountStatus').textContent=!state?'Account unavailable':signedViewer?'@'+signedViewer+(state.canManage?' · Owner':' · Read only'):'Signed out';
+ document.getElementById('accountAction').textContent=signedViewer?'Sign out':'Sign in';
+}
+async function accountActionClick(){
+ const k=await parcKernel;
+ if(!k)return alert('Parc sign-in unavailable. Reload and try again.');
+ if(signedViewer)return k.signOut();
+ try{if(await k.loginSheet({identity:true})){await refreshAccount();await queueLoad()}}catch{alert('Could not sign in to Parc. Please try again.')}
+}
+async function readControls(){
+ const k=await parcKernel,t=k?.accessToken();
+ const r=await fetch(controlPath,{cache:'no-store',headers:t?{authorization:'Bearer '+t}:{}});
+ if(!r.ok)throw Error('Controls unavailable');
+ const state=await r.json();showAccount(state);return state;
+}
+async function refreshAccount(){try{await readControls()}catch{showAccount(null)}}
 let qc,queueTimer;
 const controlPath='/rushes/control';
+refreshAccount();
+window.addEventListener('pageshow',e=>{if(e.persisted){refreshAccount();queueLoad()}});
 async function queueLoad(){
  const box=document.getElementById('queue');if(!box)return;
  try{
- const [a,b]=await Promise.all(['/rushes/a/queue.json',controlPath].map(u=>fetch(u,{cache:'no-store'})));
- if(!a.ok||!b.ok)throw Error();
- const q=await a.json();qc=await b.json();
- const manage=!!sessionStorage.getItem('rushManager');
+ const [a,state]=await Promise.all([fetch('/rushes/a/queue.json',{cache:'no-store'}),readControls()]);
+ if(!a.ok)throw Error();
+ const q=await a.json();qc=state;
+ const manage=qc.canManage===true;
  const stamp=t=>esc(new Date(t).toLocaleString('en-GB',{timeZone:'Europe/London'}))+' UK';
- box.innerHTML='<small>SHARED PRODUCTION · SCRIPT R'+esc(q.revision)+'</small><button onclick="queueLoad()">Refresh</button><h1>Queue · '+esc(({auto:'automatic',paused:'paused',manual:'manual takeover'})[qc.mode])+'</h1><p>'+esc(q.worker)+'<br>Higgsfield last checked '+stamp(q.checked)+'<br>Submission deadline '+stamp(q.deadline)+'</p><p>'+esc(q.policy)+'</p>'+
- (manage?['auto','paused','manual'].map(m=>'<button onclick="queueSave(\''+m+'\')" '+(qc.mode===m?'disabled':'')+'>'+({auto:'Resume',paused:'Pause submissions',manual:'Take over'})[m]+'</button>').join(' '):'<p>Read only. Open the private management link to change the queue.</p>')+
- '<p>Pause prevents future submissions. Manual takeover also stops automatic edits. Neither cancels accepted renders. Changes apply at the next worker check.</p>'+
+ box.innerHTML='<small>SHARED PRODUCTION · SCRIPT R'+esc(q.revision)+'</small><button onclick="queueLoad()">Refresh</button><h1>Production · '+esc(({auto:'open',paused:'paused',manual:'manual takeover'})[qc.mode])+'</h1><p>'+esc(q.worker)+'<br>Higgsfield last checked '+stamp(q.checked)+'<br>Submission deadline '+stamp(q.deadline)+'</p><p>'+esc(q.policy)+'</p>'+
+ (manage?['auto','paused','manual'].map(m=>'<button onclick="queueSave(\''+m+'\')" '+(qc.mode===m?'disabled':'')+'>'+({auto:'Open',paused:'Pause submissions',manual:'Take over'})[m]+'</button>').join(' '):'<p>Read only. Only the signed-in cell owner can change the queue.</p>')+
+ '<p>Pause prevents future submissions. Manual takeover also stops automatic edits. Neither cancels accepted renders. </p>'+
  (qc.updated?'<small>Controls updated '+stamp(qc.updated)+'</small>':'')+
  (qc.unset?'<p><strong>No controls saved yet, so the worker treats the queue as paused.</strong> Resume to start it.</p>':'')+
- '<p>Items are unlimited-only by default. Allow paid on an item to let the worker spend credits on it, up to its cap, when no unlimited generation is available.</p>'+
+ queueBudget(q,manage)+
  qc.order.map((k,i)=>{const j=q.jobs.find(x=>x.key===k);return '<article style="border-top:1px solid #8886;padding:18px 0;overflow-wrap:anywhere"><small>'+esc(j.status.toUpperCase())+' · PASSAGE '+(j.beat+1)+'</small><h2>'+esc(j.title)+'</h2><p>'+esc(j.params.duration)+' s · '+esc(j.params.model)+' · '+(j.estimate!=null?esc(j.estimate)+' credits if paid':'cost not quoted')+'</p>'+queuePay(j,manage)+'<p>'+esc(j.note)+'</p><p>'+esc(j.jobId||'No Higgsfield job ID')+'<br>'+esc(j.depends)+'</p>'+
  (/^https:\/\//.test(j.url||'')?'<a href="'+esc(j.url)+'">Watch take</a> ':'')+
  (manage&&!j.jobId&&i?'<button onclick="queueSave(qc.mode,'+i+')">Move to front of waiting list</button>':'')+
  '<details><summary>Direction and references</summary><p>'+esc(j.params.prompt)+'</p>'+j.params.medias.map((m,n)=>'<p>'+esc(['Start frame','William','Stranger'][n])+' · <a href="https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/'+esc(m.value)+(n?'.png':k==='hold'?'.jpg':'.webp')+'">'+esc(m.value)+'</a></p>').join('')+'</details></article>'}).join('')+
- '<h2>Editorial handoff</h2><p>'+esc(q.edit)+'</p><h2>Unscheduled</h2>'+q.backlog.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p><a href="/rushes/a/queue.json">Production JSON</a> · <a href="/rushes/control">Live controls</a></p><small>'+esc(q.handoff)+'</small>';
+ '<h2>Review</h2>'+q.jobs.filter(j=>j.status==="completed"&&j.url).map(j=>'<p><a href="'+esc(j.url)+'">'+esc(j.title)+'</a> · '+esc(j.note)+'</p>').join("")+'<p>'+esc(q.edit)+'</p><h2>Exploration and pickups</h2><p>Unscheduled</p>'+q.backlog.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p><a href="/rushes/a/queue.json">Production JSON</a> · <a href="/rushes/control">Live controls</a></p><small>'+esc(q.handoff)+'</small>';
  }catch{box.textContent='Shared queue unavailable. Refresh to retry.'}
 }
-/** an item's payment: unlimited only, or paid allowed up to a cap (editable with the management link) */
+/** an item's payment: unlimited only, or paid allowed up to a cap (editable by the owner) */
 function queuePay(j,manage){
  const cap=qc.paid?.[j.key];
  if(j.jobId)return j.charged!=null?'<p>'+esc(j.charged)+' credits charged</p>':'';
- if(!manage)return '<p>'+(cap?'<strong>Paid allowed</strong> · up to '+esc(cap)+' credits':'Unlimited only')+'</p>';
+ if(!manage)return '<p>'+(cap?'<strong>Paid allowed</strong> · up to '+esc(cap)+' credits':'Awaiting approval')+'</p>';
  return '<p><label><input type=checkbox '+(cap?'checked':'')+' onchange="queuePaid(\''+esc(j.key)+'\')" id="pay-'+esc(j.key)+'"> Allow paid, up to </label><input type=number min=1 max=1000 step=1 style="width:6em" id="cap-'+esc(j.key)+'" value="'+esc(cap||j.estimate||210)+'" onchange="if($(\'#pay-'+esc(j.key)+'\').checked)queuePaid(\''+esc(j.key)+'\')"> credits</p>';
 }
 function queuePaid(k){
@@ -846,17 +871,30 @@ function queuePaid(k){
  }else delete paid[k];
  queueSave(qc.mode,null,paid);
 }
-async function queueSave(mode,i,paid=qc.paid||{}){
+function queueBudget(q,manage){
+ const limit=qc.budget||0, used=Object.values(q.commitments||{}).reduce((n,r)=>n+r.credits,0);
+ return '<h2>Production budget</h2><p>'+used+' committed · '+limit+' limit · '+Math.max(0,limit-used)+' credits remaining</p>'+
+ (manage?'<label>Total credits <input id="workerLimit" type="number" min="0" step="1" style="width:7em" value="'+limit+'"></label> <button onclick="saveLimit()">Save budget</button>':'')+
+ '<p>'+(!limit?'Paid submissions blocked. Save a positive total budget.':'Each quote must fit both limits. Cashback does not increase the budget.')+'</p>'+
+ '<h2>Accounting</h2><p>Account balance at last check · '+esc(q.balance??'unknown')+' credits</p>'+
+ q.spending.map(r=>'<p>'+esc(r.when)+' · '+esc(r.charged)+' gross · '+esc(r.cashback??0)+' recorded cashback · '+esc(r.charged-(r.cashback??0))+' net</p>').join('')+
+ '<p>Recorded batches only. Earlier spending is outside the production budget.</p><h2>Production takes</h2>';
+}
+function saveLimit(){
+ const n=$('#workerLimit').valueAsNumber;
+ if(!Number.isSafeInteger(n)||n<0)return alert('Enter a whole number of credits, zero or more.');
+ queueSave(qc.mode,null,qc.paid||{},n);
+}
+async function queueSave(mode,i,paid=qc.paid||{},budget=qc.budget||0){
  clearTimeout(queueTimer);
  const order=qc.order.slice();if(i!=null)order.unshift(...order.splice(i,1));
  try{
- // (parc.land lets a POST through to the cell only when signed in, so the parc sign-in token goes with it; the
- // management key is what the cell itself checks)
- const k=await import('https://parc.land/@c15r/kernel/app.js');
- const body=JSON.stringify({mode,order,paid,version:qc.version,key:sessionStorage.getItem('rushManager')});
+ const k=await parcKernel;
+ if(!k)throw Error("Parc sign-in unavailable");
+ const body=JSON.stringify({mode,order,paid,budget,version:qc.version});
  const send=()=>fetch(controlPath,{method:'POST',headers:{'content-type':'application/json',...(k.accessToken()?{authorization:'Bearer '+k.accessToken()}:{})},body});
  let r=await send();if(r.status===401&&await k.loginSheet({identity:true}))r=await send();
- if(!r.ok)throw Error(r.status===409?'Queue changed elsewhere. Review and retry.':r.status===401?'Sign in to parc.land to save.':r.status===403?'Save refused: check the management link.':'Save failed ('+r.status+').');
+ if(!r.ok)throw Error(r.status===409?'Queue changed elsewhere. Review and retry.':r.status===401?'Sign in to parc.land to save.':r.status===403?'Only the cell owner can save changes.':'Save failed ('+r.status+').');
  }catch(e){alert(e.message)}
  await queueLoad()
 }
@@ -882,7 +920,28 @@ function compareView(){
  const notes=['Prefer MAGI for the full hold. The small changes around 15–20 seconds register separately. Kling lets the smile fade more visibly halfway through. Same start and direction, different resolutions. The matching Seedance take appears here when integrated.','Prefer Seedance at the scripted cue. Wan gives the carriage life but William lifts before dipping around 10–12 seconds. Keep Wan as reading coverage. Kling returned no video after a provider flag.','Kling reaches both ChatGPT poses. The early sideways glance suggests an offscreen distraction. Try a smaller change of focus. Keep Seedance for the spoken exchange. These are different tasks and durations.'];
  return '<section style="max-width:960px;margin:auto"><h1>Compare performances</h1>'+['Long silence','The dip','Withdrawal'].map((t,i)=>'<button class="'+(sceneTest===i?'on':'')+'" onclick="sceneTest='+i+';letter=0;render()">'+t+'</button>').join(' ')+'<p>Switch at the same elapsed time. Playback starts muted. Watch before revealing the models.</p><div id="trials">'+ids.map((id,i)=>'<video playsinline muted controls preload="metadata" style="position:static;display:'+(i===letter?'block':'none')+';height:auto;aspect-ratio:2.39;object-fit:contain;background:black" poster="'+esc(state().media[id].inputs?.[0]??'')+'" data-trial="'+esc(state().media[id].url)+'"'+(streamOf(state().media[id])&&canMse()?'':' src="'+esc(srcOf(state().media[id]))+'"')+'></video>').join('')+'</div><p id="letters">'+ids.map((id,i)=>'<button class="'+(letter===i?'on':'')+'" onclick="switchTest('+i+')">Take '+('ABC'[i])+'</button>').join(' ')+'</p><details><summary>Reveal models and editorial notes</summary><p>'+esc(notes[sceneTest])+'</p>'+ids.map((id,i)=>{const m=state().media[id];return '<h2>'+('ABC'[i])+' · '+esc(m.trial?m.title:'Seedance 2.5')+'</h2><button onclick="show('+id+')">Inspect take</button> <a href="'+esc(m.url)+'">Original video</a><p>'+(m.trial?m.credits+' credits quoted · input frames':'Existing reference')+'</p>'+(m.inputs||[]).map(u=>'<a href="'+esc(u)+'"><img style="width:31%;height:auto" src="'+esc(u)+'"></a>').join('')}).join('')+'</details></section>'
 }
-      function reviewView(){
+      if(!states.some(s=>s.stillnessHold1)){
+ const n=structuredClone(states.at(-1)),m={"title":"The long silence · Seedance","kind":"Takes","rev":1,"beats":[10],"d":30,"frame":[2,2],"poster":15,"extra":[],"voices":[],"url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_091437_46a35006-1fd0-42ce-a0ab-9bff80bbaa2f.mp4","prompt":"One continuous locked monochrome British realist night train two-shot. Start exactly on supplied frame. Identity references only. Thirty seconds of uncomfortable silence after a question nobody will answer. Both men are alive throughout, quietly trying to appear at ease. Left William reads the same open page without turning it or looking up. Tiny irregular eye movements, an isolated blink, thumb pressure easing on the paper. Halfway a breath starts under his jacket and catches. Right the older Stranger watches William throughout with an unbroken small courteous smile. An independent blink, shallow breathing in his collar, a tiny swallow late on. Unrelated timings. Real carriage sway barely shifts their weight, a passing faint strip of light crosses black glass. No gestures, nods, speech, lip movement, music, captions, cuts, camera motion or new people. Low continuous rolling rail sound.","inputs":["https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/2b0ec716-73b5-459f-a0f2-edabc26d2625.jpg"],"jobId":"46a35006-1fd0-42ce-a0ab-9bff80bbaa2f"};
+ let id=n.media.findIndex(x=>x?.url===m.url);
+ if(id<0)id=n.media.push(m)-1;
+ const w=n.cuts.find(c=>c.title==="Workprint");
+ if(w&&w.shots.some(x=>n.media[x.id]?.url?.includes("033ea8db"))){
+   const shots=w.shots.map(x=>n.media[x.id]?.url?.includes("033ea8db")?{id,a:0,b:30}:{...x});
+   n.cuts.push({title:n.cuts.some(c=>c.title==="Stillness")?"Stillness · Seedance":"Stillness",shots,reviewDraft:true,gaps:["Mm performance"],intent:"Hold both faces through the longest silence. Compare the overhead in Workprint. Original reflections retained."});
+ }
+ n.stillnessHold1=true;n.label="Stillness · held two-shot";delete n.date;states.push(n);
+}
+if(!states.some(s=>s.reflectionsV1)){
+ const n=structuredClone(states.at(-1));
+ const ids=[{"title":"Night reflection","kind":"Takes","rev":1,"beats":[8],"d":30,"extra":[],"voices":[],"url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_153621_fcb65589-0ff7-44fa-a97c-6c861db96b44.mp4","jobId":"fcb65589-0ff7-44fa-a97c-6c861db96b44","prompt":"Continuous locked monochrome British realist film. Match first frame exactly. Camera looks at the train window from inside. Only one pair of passengers, visible solely as faint reflections anchored to the glass. Preserve their seated profiles, scale, table, window rim and overhead light reflections. Identity sheets only guide likeness. Night. Sparse distant lights drift behind the dim reflections. Older Stranger on right keeps watching the younger reader in the glass with a small held smile. Almost still, unmistakably alive. William left keeps his eyes on the same open page. His eyes track a line then reset. A shallow breath lifts the book a few millimetres then settles. Much later his thumb eases against the paper. Stranger breathes independently, blinks once midway, swallows subtly near the end. Tiny irregular carriage sway. No gestures, page turns, head turns, speaking, new people, camera moves, cuts, titles or music. Quiet rolling rail ambience only.","reflectionPickup":true,"inputs":["https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/b644b5f8-74b1-4c42-8cf0-285794479f56.webp"]},{"title":"Dusk reflection","kind":"Takes","rev":1,"beats":[0],"d":30,"extra":[],"voices":[],"url":"https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_215641_a01f4425-ea70-4122-b935-811efe471766.mp4","jobId":"a01f4425-ea70-4122-b935-811efe471766","prompt":"Continuous locked monochrome British realist film. Match first frame exactly. Camera looks at the train window from inside. Only one pair of passengers, visible solely as faint reflections anchored to the glass. Preserve their seated profiles, scale, table, window rim and overhead light reflections. Identity sheets only guide likeness. Dusk. Watch the passing fields for the entire shot. Near trees rush past faster than distant hills. Reflections fade against sky and reappear naturally over dark hedges. Let us slowly discover the men. Almost still, unmistakably alive. William left keeps his eyes on the same open page. His eyes track a line then reset. A shallow breath lifts the book a few millimetres then settles. Much later his thumb eases against the paper. Stranger breathes independently, blinks once midway, swallows subtly near the end. Tiny irregular carriage sway. No gestures, page turns, head turns, speaking, new people, camera moves, cuts, titles or music. Quiet rolling rail ambience only.","reflectionPickup":true,"inputs":["https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/2ae4c6ac-657a-416a-982f-acc11783b67a.webp"]}].map(m=>{let i=n.media.findIndex(x=>x?.url===m.url);return i<0?n.media.push(m)-1:i});
+ const w=n.cuts.find(c=>c.title==='Workprint'),hold=n.media.findIndex(m=>m?.url?.includes('46a35006'));
+ if(w&&hold>=0){
+ const shots=w.shots.map(x=>{const u=n.media[x.id]?.url||'',id=u.includes('e4910125')?ids[1]:u.includes('0530f3e1')?ids[0]:u.includes('033ea8db')?hold:-1;return id<0?{...x}:{id,a:0,b:30}});
+ n.cuts.push({title:'Stillness · reflections',shots,reviewDraft:true,gaps:['Mm performance'],intent:'Full dusk and night reflections with the held two-shot. Compare against Stillness.'});
+ }
+ n.reflectionsV1=true;n.label='Stillness · reflections';delete n.date;states.push(n);
+}
+function reviewView(){
         return "<h1>Production review</h1><p>21 takes available. First 19 originals probed: 24 fps, stereo AAC 32 kHz. Sampled stills checked where available. Speech recognition also checked both Ledger takes; ASR is provisional and does not establish speaker attribution or performance quality. Full motion and listening assessment remain open.</p><h2>Sound audition</h2><p>21-second crossfaded carriage loop extracted from the original silent window take; not yet mixed into cuts.</p><audio controls loop preload=none src=\"https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/05ac0796-7127-4117-9417-034e238a7241.mp3\"></audio><h2>Coverage requests</h2>"+coverageRequests.map(x=>"<p><small>"+esc(x.status+" · "+x.role)+"</small> — <strong>"+esc(x.title)+"</strong><p>"+esc(x.reason)+"</p>").join("")+"<h2>Rushes audit</h2>"+reviewAudit.map(([k,t,n])=>{let i=state().media.findIndex(x=>reviewKey(x)===k);return "<p><small>"+esc(k)+"</small> · "+(i>=0?"<button onclick='show("+i+")'>"+esc(t)+"</button>":esc(t))+" — "+esc(n)+(i>=0?"<br><small>Used in "+esc(state().cuts.filter(c=>c.shots.some(s=>s.id===i)).map(c=>c.title).join(", ")||"no cuts")+"</small>":"")+"</p>"}).join("")+"<h2>Production contract</h2><p>Screenplay revision → beat → intention / coverage role → immutable generation request → take → review → cut → pickup. Shared baseline is source-versioned; authoring edits remain browser-local.</p>";
       }
 
@@ -1348,7 +1407,7 @@ function compareView(){
             ? playlistOf(st)
             : m.url;
         },
-        posterOf = (x) => media(x).trial ? media(x).inputs[0] :
+        posterOf = (x) => (media(x).reflectionPickup||media(x).trial) ? media(x).inputs[0] :
           media(x).frame
             ? base + "f" + (media(x).poster ?? x.id) + ".jpg"
             : streamOf(media(x))
