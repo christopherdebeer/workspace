@@ -12,17 +12,19 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible,select:focus-visible,.file:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 #view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-header{position:fixed;top:0;left:0;right:0;display:flex;align-items:baseline;gap:10px;padding:max(10px,env(safe-area-inset-top)) 16px 8px;pointer-events:none;background:linear-gradient(var(--bg),transparent)}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:baseline;gap:10px;padding:max(10px,env(safe-area-inset-top)) 16px 8px;pointer-events:none;background:linear-gradient(var(--bg),transparent);transition:opacity .2s}
 header strong{font:600 17px/1.2 ui-sans-serif,system-ui}
 #status{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#panel{position:fixed;left:0;right:0;bottom:0;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--edge);display:grid;gap:8px;max-height:52vh;overflow:auto}
+#panel{position:fixed;left:0;right:0;bottom:0;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--edge);display:grid;gap:8px;max-height:52vh;overflow:auto;transition:transform .2s}
 #panel.closed .more{display:none}
+.bare #panel{transform:translateY(105%)}.bare header,.bare #pip{opacity:0}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .file input{display:none}
 label.s{display:grid;grid-template-columns:76px 1fr 44px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
 label.s output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
 input[type=range]{width:100%;accent-color:var(--accent)}
 #time{flex:1;min-width:120px}
+.step{padding:0 10px}
 #pip{position:fixed;right:12px;top:calc(max(10px,env(safe-area-inset-top)) + 34px);display:grid;gap:4px;width:min(34vw,220px);transition:opacity .2s;pointer-events:none}
 #pip.hidden{opacity:0}
 #pip video,#pip canvas{width:100%;display:block;background:#000;border:1px solid var(--edge)}
@@ -44,33 +46,38 @@ input[type=range]{width:100%;accent-color:var(--accent)}
  </div>
  <div class="row">
   <button id="play">Play</button>
-  <input type="range" id="time" min="0" max="1" step="0.001" value="0" aria-label="Time">
+  <button id="back" class="step" aria-label="Previous frame">‹</button>
+  <input type="range" id="time" min="0" max="1" step="0.0001" value="0" aria-label="Time">
+  <button id="fwd" class="step" aria-label="Next frame">›</button>
   <button id="live" aria-pressed="true">Live</button>
   <button id="bake">Bake</button>
  </div>
  <div class="row">
+  <button id="edges">Edges: clean</button>
+  <button id="cover" aria-pressed="false">Coverage</button>
   <button id="drift" aria-pressed="true">Drift</button>
   <button id="facing" aria-pressed="false">Face you</button>
   <button id="pipbtn" aria-pressed="false">Source</button>
   <button id="sound" aria-pressed="false">Sound</button>
-  <button id="reset">Reset view</button>
+  <button id="reset">Source camera</button>
  </div>
  <div class="more">
   <label class="s">Density<input type="range" id="grid" min="96" max="640" step="16"><output></output></label>
   <label class="s">Splat size<input type="range" id="size" min="0.2" max="4" step="0.05"><output></output></label>
   <label class="s">Depth range<input type="range" id="range" min="1.5" max="30" step="0.5"><output></output></label>
-  <label class="s">Tear edges<input type="range" id="tear" min="0" max="0.5" step="0.01"><output></output></label>
+  <label class="s">Edge jump<input type="range" id="tear" min="0.02" max="0.5" step="0.01"><output></output></label>
   <label class="s">Field of view<input type="range" id="fov" min="20" max="100" step="1"><output></output></label>
   <label class="s">Depth detail<input type="range" id="detail" min="196" max="770" step="14"><output></output></label>
+  <label class="s">Drift<input type="range" id="driftamt" min="0" max="15" step="0.5"><output></output></label>
   <label class="s">Bake fps<input type="range" id="fps" min="4" max="30" step="1"><output></output></label>
  </div>
 </div>
 <script>
 // Depth Splats: a video, unfolded. Each frame goes through a monocular depth model (Depth Anything V2, small) in the
-// browser; every cell of a grid over the frame becomes a Gaussian disc at its depth, facing the camera that shot it;
-// the discs are sorted back to front and drawn with WebGL2. Move the camera off the original viewpoint and the frame
-// comes apart: the far side of everything is missing, edges tear, discs turn edge-on. One frame's worth of geometry,
-// rebuilt for every frame, so it flickers as the depth estimate does.
+// browser; every cell of a grid over the frame becomes a Gaussian disc at its depth, facing the camera that shot it,
+// and each disc paints the photograph across its footprint (so the source view keeps the source's resolution whatever
+// the grid). The discs are sorted back to front and drawn with WebGL2. Move the camera off the original viewpoint and
+// the frame comes apart: nothing behind anything, edges, discs edge-on. One frame's geometry, rebuilt every frame.
 const Q = new URLSearchParams(location.search), PREVIEW = Q.has('preview');
 if (PREVIEW) document.documentElement.classList.add('preview');
 const ASSETS = '{{assets}}'.startsWith('{{') ? 'depth-splats/' : '{{assets}}';
@@ -78,29 +85,34 @@ const MODEL = 'onnx-community/depth-anything-v2-small';
 const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
 const HLSJS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js';
 const $ = (id) => document.getElementById(id);
-const P = { grid: 320, size: 1.25, range: 6, tear: 0.15, fov: 50, detail: 392, fps: 12 };
-for (const k in P) if (Q.has(k)) P[k] = +Q.get(k);
+const P = { grid: 320, size: 1.25, range: 6, tear: 0.1, fov: 50, detail: 392, fps: 12, drift: 3 };
+for (const k in P) if (Q.has(k) && Q.get(k) !== '' && isFinite(+Q.get(k))) P[k] = +Q.get(k);
+if (Q.has('still')) P.drift = 0;
 if (PREVIEW) P.grid = Math.min(P.grid, 200);
-const S = { drift: !Q.has('still'), face: Q.get('face') === 'you', live: true };
+const EDGES = ['clean', 'torn', 'raw'];
+const S = { face: Q.get('face') === 'you', live: true, edges: EDGES.includes(Q.get('edges')) ? Q.get('edges') : 'clean', cover: Q.has('cover'), driftOn: P.drift > 0 };
 const video = $('video'), status = (t) => ($('status').textContent = t), hint = (t) => ($('hint').textContent = t || '');
+const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-// ─── frames: a grid of colours and normalised disparity (1 near, 0 far), from the model or from a file ───
-let frame = null;            // { gw, gh, col: Uint8Array rgba, n: Float32Array }
-let baked = null;            // [{ t, frame }] at P.fps, when baked
-let dirty = true;            // the splats need rebuilding from `frame`
-let aspect = 2.39;
+// ─── state ───
+// frame: the depth of one moment, { gw, gh, n: Float32Array normalised disparity (1 near, 0 far), t }
+// picture: the photograph the splats paint, from the same moment (a captured canvas, or the video itself when baked)
+let frame = null, picture = null, pictureNew = false, dirty = true, aspect = 2.39;
+let baked = null;        // { fps, gw, gh, frames: [{ t, n: Uint16Array }] }
 const norm = { lo: 0, hi: 1, init: false };
 
-/** a grid frame from the video's current picture and a depth map */
-function gridFrame(dm) {
-  const gw = P.grid & ~1, gh = Math.max(8, Math.round(gw / aspect));
-  const c = gridFrame.c ??= new OffscreenCanvas(1, 1);
-  c.width = gw; c.height = gh;
-  const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(video, 0, 0, gw, gh);
-  const col = new Uint8Array(x.getImageData(0, 0, gw, gh).data.buffer);
-  // robust range: 1st..99th percentile of this map, smoothed over time so the depth doesn't pump
-  const d = dm.d; let mn = Infinity, mx = -Infinity;
+/** one immutable picture of the video now: both the depth and the colour of a frame come from this */
+function capture() {
+  const w = Math.min(1280, video.videoWidth || 1280), h = Math.max(2, Math.round(w / aspect));
+  const c = canvasOf(w, h); c.getContext('2d').drawImage(video, 0, 0, w, h);
+  return { c, t: video.currentTime };
+}
+function setPicture(src) { picture = src; pictureNew = true; }
+
+/** the grid of normalised disparity for a depth map (the 1st..99th percentile, smoothed over time) */
+function gridFrame(dm, t) {
+  const gw = P.grid & ~1, gh = Math.max(8, Math.round(gw / aspect)), d = dm.d;
+  let mn = Infinity, mx = -Infinity;
   for (let i = 0; i < d.length; i++) { const v = d[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
   const H = new Uint32Array(256), sc = 255 / (mx - mn || 1);
   for (let i = 0; i < d.length; i++) H[(d[i] - mn) * sc | 0]++;
@@ -114,7 +126,7 @@ function gridFrame(dm) {
     const s = (d[r0] * (1 - fx) + d[r0 + 1] * fx) * (1 - fy) + (d[r1] * (1 - fx) + d[r1 + 1] * fx) * fy;
     n[j * gw + i] = Math.min(1, Math.max(0, (s - norm.lo) * k));
   }
-  return { gw, gh, col, n };
+  return { gw, gh, n, t };
 }
 
 // ─── the depth model, in a worker (so a slow backend never stalls the page) ───
@@ -167,14 +179,14 @@ function loadModel() {
     worker.postMessage({ type: 'load', device: Q.get('device'), dtype: Q.get('dtype') });
   });
 }
-/** the depth of the video's current picture: { d: disparity Float32Array, w, h } */
-async function depthNow() {
+/** the depth of a captured picture: { d: disparity Float32Array, w, h } */
+async function depthOf(snap) {
   await loadModel();
   const mw = Math.max(98, Math.round(P.detail / 14) * 14), mh = Math.max(98, Math.round(P.detail / aspect / 14) * 14);
-  const c = depthNow.c ??= new OffscreenCanvas(1, 1);
+  const c = depthOf.c ??= canvasOf(1, 1);
   c.width = mw; c.height = mh;
   const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(video, 0, 0, mw, mh);
+  x.drawImage(snap.c, 0, 0, mw, mh);
   const px = x.getImageData(0, 0, mw, mh).data, N = mw * mh, f = new Float32Array(3 * N);
   const M = [0.485, 0.456, 0.406], SD = [0.229, 0.224, 0.225];
   for (let i = 0; i < N; i++) for (let ch = 0; ch < 3; ch++) f[ch * N + i] = (px[i * 4 + ch] / 255 - M[ch]) / SD[ch];
@@ -183,34 +195,64 @@ async function depthNow() {
 }
 
 // ─── splats from a frame ───
-let count = 0, pos = new Float32Array(0), col = new Uint8Array(0);
+let count = 0, pos = new Float32Array(0), uvs = new Float32Array(0), gridDims = [1, 1];
 const TW = 1024;
+/** the picture, averaged down to the grid (for choosing which surface an edge cell belongs to) */
+function gridColour(gw, gh) {
+  const c = gridColour.c ??= canvasOf(1, 1); c.width = gw; c.height = gh;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(picture, 0, 0, gw, gh);
+  return x.getImageData(0, 0, gw, gh).data;
+}
 function build() {
-  if (!frame) { count = 0; return; }
+  if (!frame || !picture) { count = 0; return; }
   const { gw, gh, n } = frame, N = gw * gh, cap = Math.ceil(N / TW) * TW;
-  if (pos.length < cap * 4) { pos = new Float32Array(cap * 4); col = new Uint8Array(cap * 4); }
+  if (pos.length < cap * 4) { pos = new Float32Array(cap * 4); uvs = new Float32Array(cap * 2); }
   const near = 1, far = Math.max(1.01, P.range), a = 1 / near - 1 / far, b = 1 / far;
   const f = gw / 2 / Math.tan(P.fov * Math.PI / 360);
-  const z = build.z && build.z.length >= N ? build.z : (build.z = new Float32Array(N)), keep = build.k && build.k.length >= N ? build.k : (build.k = new Uint8Array(N));
-  for (let i = 0; i < N; i++) { z[i] = 1 / (n[i] * a + b); keep[i] = 1; }
-  if (P.tear > 0) for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    // a cell whose depth jumps against a neighbour sits on an edge the model blurred: drop both sides of the jump
-    const o = j * gw + i, zo = z[o];
-    if (i + 1 < gw && Math.abs(z[o + 1] - zo) / Math.min(zo, z[o + 1]) > P.tear) { keep[o] = 0; keep[o + 1] = 0; }
-    if (j + 1 < gh && Math.abs(z[o + gw] - zo) / Math.min(zo, z[o + gw]) > P.tear) { keep[o] = 0; keep[o + gw] = 0; }
+  const z = build.z?.length >= N ? build.z : (build.z = new Float32Array(N)), edge = build.e?.length >= N ? build.e : (build.e = new Uint8Array(N));
+  for (let i = 0; i < N; i++) { z[i] = 1 / (n[i] * a + b); edge[i] = 0; }
+  if (S.edges !== 'raw') {
+    // an edge the model blurred: the depth either side of a cell, up to three cells away, differs by more than the
+    // edge jump. That catches a hard step and also the soft ramp of in-between depths the model puts across an
+    // edge, which seen from the side is a curtain of strands
+    const jump = (p, q) => Math.abs(z[p] - z[q]) / Math.min(z[p], z[q]) > P.tear;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const o = j * gw + i;
+      for (let k = 1; k <= 3; k++) {
+        if ((i - k >= 0 && i + k < gw && jump(o - k, o + k)) || (j - k >= 0 && j + k < gh && jump(o - k * gw, o + k * gw))) { edge[o] = 1; break; }
+      }
+    }
+    if (S.edges === 'clean') {
+      // give each edge cell the depth of the nearby settled cell it looks most like (colour, then distance), so a
+      // silhouette closes against its own surface instead of being cut out or smeared into the background
+      const rgb = gridColour(gw, gh), z2 = z.slice(0, N);
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const o = j * gw + i; if (!edge[o]) continue;
+        let best = -1, bs = Infinity;
+        for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) {
+          const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= gw || jj >= gh) continue;
+          const q = jj * gw + ii; if (edge[q]) continue;
+          const s = Math.abs(rgb[o * 4] - rgb[q * 4]) + Math.abs(rgb[o * 4 + 1] - rgb[q * 4 + 1]) + Math.abs(rgb[o * 4 + 2] - rgb[q * 4 + 2]) + 12 * Math.hypot(di, dj);
+          if (s < bs) { bs = s; best = q; }
+        }
+        if (best >= 0) { z2[o] = z[best]; edge[o] = 0; }
+      }
+      z.set(z2);
+    }
   }
   let c = 0;
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    const o = j * gw + i; if (!keep[o]) continue;
+    const o = j * gw + i; if (edge[o]) continue;   // torn, or an edge cell nothing settled claimed
     const zz = z[o];
     pos[c * 4] = (i + 0.5 - gw / 2) / f * zz;
     pos[c * 4 + 1] = -(j + 0.5 - gh / 2) / f * zz;
     pos[c * 4 + 2] = -zz;
-    pos[c * 4 + 3] = 0.5 * zz / f;           // σ: half a cell's footprint at that depth
-    col[c * 4] = frame.col[o * 4]; col[c * 4 + 1] = frame.col[o * 4 + 1]; col[c * 4 + 2] = frame.col[o * 4 + 2]; col[c * 4 + 3] = 255;
+    pos[c * 4 + 3] = 0.5 * zz / f;               // σ: half a cell's footprint at that depth
+    uvs[c * 2] = (i + 0.5) / gw; uvs[c * 2 + 1] = (j + 0.5) / gh;
     c++;
   }
-  count = c;
+  count = c; gridDims = [gw, gh];
   upload();
   drawDepth();
 }
@@ -219,51 +261,69 @@ function build() {
 const canvas = $('view');
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
 if (!gl) hint('This needs WebGL2.');
-const VS = `#version 300 es
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; }
+function program(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); return p; }
+// each splat: a disc facing the source camera (or you), painted with the photograph across its footprint
+const prog = program(`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uPos; uniform sampler2D uCol; uniform mat4 uView, uProj; uniform float uScale; uniform vec3 uEye; uniform int uFace;
-in vec2 aCorner; in uint aIndex; out vec2 vUv; out vec4 vCol;
+uniform sampler2D uPos; uniform sampler2D uUv; uniform mat4 uView, uProj; uniform float uScale; uniform vec3 uEye; uniform int uFace; uniform vec2 uCell;
+in vec2 aCorner; in uint aIndex; out vec2 vG; out vec2 vPic;
 void main(){
  ivec2 tc = ivec2(int(aIndex) % ${TW}, int(aIndex) / ${TW});
- vec4 p = texelFetch(uPos, tc, 0); vCol = texelFetch(uCol, tc, 0);
+ vec4 p = texelFetch(uPos, tc, 0); vec2 uv = texelFetch(uUv, tc, 0).xy;
  vec3 c = p.xyz, n = normalize(uFace == 1 ? uEye - c : -c);
  vec3 up = abs(n.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0), t = normalize(cross(up, n)), b = cross(n, t);
  float r = p.w * uScale * 2.5;
- vUv = aCorner * 2.5;
+ vG = aCorner * 2.5;
+ vPic = uv + vec2(aCorner.x, -aCorner.y) * uScale * 1.25 * uCell;
  gl_Position = uProj * uView * vec4(c + (t * aCorner.x + b * aCorner.y) * r, 1.0);
-}`;
-const FS = `#version 300 es
-precision mediump float; in vec2 vUv; in vec4 vCol; out vec4 o;
-void main(){ float a = exp(-0.5 * dot(vUv, vUv)); if (a < 0.02) discard; o = vec4(vCol.rgb * a, a); }`;
-function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; }
-const prog = gl.createProgram();
-gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
-gl.useProgram(prog);
-const U = (n) => gl.getUniformLocation(prog, n);
-const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+}`, `#version 300 es
+precision mediump float; uniform sampler2D uPic; in vec2 vG; in vec2 vPic; out vec4 o;
+void main(){ float a = exp(-0.5 * dot(vG, vG)); if (a < 0.02) discard; o = vec4(texture(uPic, vPic).rgb * a, a); }`);
+// the result goes to a texture first, then onto the screen, marking weak coverage in orange when asked
+const comp = program(`#version 300 es
+in vec2 aCorner; out vec2 vT; void main(){ vT = aCorner * 0.5 + 0.5; gl_Position = vec4(aCorner, 0, 1); }`, `#version 300 es
+precision mediump float; uniform sampler2D uImg; uniform int uCover; uniform vec4 uRect; in vec2 vT; out vec4 o;
+void main(){
+ vec4 c = texture(uImg, vT); vec3 bg = vec3(0.071, 0.075, 0.078), rgb = c.rgb + bg * (1.0 - c.a);
+ bool inside = vT.x >= uRect.x && vT.x <= uRect.z && vT.y >= uRect.y && vT.y <= uRect.w;
+ if (uCover == 1 && inside && c.a < 0.5) rgb = mix(rgb, vec3(1.0, 0.45, 0.1), 0.85);
+ o = vec4(rgb, 1.0);
+}`);
+const U = (p, n) => gl.getUniformLocation(p, n);
 const cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
 const aC = gl.getAttribLocation(prog, 'aCorner'); gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 2, gl.FLOAT, false, 0, 0);
 const ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ib);
 const aI = gl.getAttribLocation(prog, 'aIndex'); gl.enableVertexAttribArray(aI); gl.vertexAttribIPointer(aI, 1, gl.UNSIGNED_INT, 0, 0); gl.vertexAttribDivisor(aI, 1);
-const posTex = gl.createTexture(), colTex = gl.createTexture();
-for (const [t, u] of [[posTex, 0], [colTex, 1]]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
-gl.uniform1i(U('uPos'), 0); gl.uniform1i(U('uCol'), 1);
+const vaoC = gl.createVertexArray(); gl.bindVertexArray(vaoC); gl.bindBuffer(gl.ARRAY_BUFFER, cb);
+const aC2 = gl.getAttribLocation(comp, 'aCorner'); gl.enableVertexAttribArray(aC2); gl.vertexAttribPointer(aC2, 2, gl.FLOAT, false, 0, 0);
+gl.bindVertexArray(null);
+function tex(filter) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
+const posTex = tex(gl.NEAREST), uvTex = tex(gl.NEAREST), picTex = tex(gl.LINEAR), imgTex = tex(gl.LINEAR);
+const fbo = gl.createFramebuffer(); let fboSize = [0, 0];
+gl.useProgram(prog); gl.uniform1i(U(prog, 'uPos'), 0); gl.uniform1i(U(prog, 'uUv'), 1); gl.uniform1i(U(prog, 'uPic'), 2);
+gl.useProgram(comp); gl.uniform1i(U(comp, 'uImg'), 3);
 let texRows = 0;
 function upload() {
-  const rows = Math.max(1, Math.ceil(count / TW));
+  const rows = Math.max(1, Math.ceil(count / TW)), grow = rows > texRows;
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, posTex);
-  if (rows > texRows) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TW, rows, 0, gl.RGBA, gl.FLOAT, pos.subarray(0, rows * TW * 4));
+  if (grow) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TW, rows, 0, gl.RGBA, gl.FLOAT, pos.subarray(0, rows * TW * 4));
   else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TW, rows, gl.RGBA, gl.FLOAT, pos.subarray(0, rows * TW * 4));
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, colTex);
-  if (rows > texRows) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, TW, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, col.subarray(0, rows * TW * 4));
-  else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TW, rows, gl.RGBA, gl.UNSIGNED_BYTE, col.subarray(0, rows * TW * 4));
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, uvTex);
+  if (grow) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, TW, rows, 0, gl.RG, gl.FLOAT, uvs.subarray(0, rows * TW * 2));
+  else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TW, rows, gl.RG, gl.FLOAT, uvs.subarray(0, rows * TW * 2));
   texRows = Math.max(texRows, rows);
-  sorted = false;
+  geometryNew = true;
+}
+function uploadPicture() {
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, picTex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture);
 }
 
-// back to front: a counting sort on 16-bit depth along the view, every frame the view or the splats change
-let order = new Uint32Array(0), keys = new Uint16Array(0), dep = new Float32Array(0), sorted = false;
+// back to front: a counting sort on 16-bit depth along the view, only when the view or the splats change
+let order = new Uint32Array(0), keys = new Uint16Array(0), dep = new Float32Array(0), geometryNew = false, lastV = new Float32Array(16);
 const counts = new Uint32Array(65536), starts = new Uint32Array(65536);
 function sortSplats(V) {
   const n = count;
@@ -275,13 +335,13 @@ function sortSplats(V) {
   starts[0] = 0; for (let k = 1; k < 65536; k++) starts[k] = starts[k - 1] + counts[k - 1];
   for (let i = 0; i < n; i++) order[starts[keys[i]]++] = i;
   gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferData(gl.ARRAY_BUFFER, order.subarray(0, n), gl.DYNAMIC_DRAW);
-  sorted = true;
 }
 
 // ─── camera: an orbit about a point in the middle of the depth, starting exactly where the source camera was ───
 const cam = { yaw: 0, pitch: 0, dist: 0, tx: 0, ty: 0, tz: 0 };
 const midZ = () => 2 / (1 + 1 / Math.max(1.01, P.range));
-function resetView() { const m = midZ(); Object.assign(cam, { yaw: 0, pitch: 0, dist: m, tx: 0, ty: 0, tz: -m }); }
+function resetView() { const m = midZ(); Object.assign(cam, { yaw: 0, pitch: 0, dist: m, tx: 0, ty: 0, tz: -m }); viewChanged = true; }
+let viewChanged = true;
 resetView();
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const nrm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -291,22 +351,24 @@ function lookAt(e, t) {
 }
 function persp(vfov, asp, n, f) { const t = 1 / Math.tan(vfov / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); }
 function eyeAt(time) {
-  const dy = S.drift ? 0.22 * Math.sin(time * 0.45) : 0, dp = S.drift ? 0.07 * Math.sin(time * 0.31) : 0;
-  const y = cam.yaw + dy, p = cam.pitch + dp;
+  // drift: a slow sway about the pivot, at most ±P.drift degrees across and a quarter of that up and down
+  const amp = S.driftOn ? P.drift * Math.PI / 180 : 0;
+  const y = cam.yaw + amp * Math.sin(time * 0.45), p = cam.pitch + amp * 0.25 * Math.sin(time * 0.31);
   return [cam.tx + cam.dist * Math.sin(y) * Math.cos(p), cam.ty + cam.dist * Math.sin(p), cam.tz + cam.dist * Math.cos(y) * Math.cos(p)];
 }
 
-// pointer: drag to orbit, two fingers to pinch and pan, wheel to dolly, double tap to reset
-const ptrs = new Map(); let lastTap = 0, pinch = null;
+// pointer: drag to orbit, two fingers to pinch and pan, wheel to dolly; tap hides the controls, double tap returns
+// to the source camera
+const ptrs = new Map(); let lastTap = 0, pinch = null, down = null, tapTimer = 0;
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 1) { const now = performance.now(); if (now - lastTap < 300) resetView(); lastTap = now; }
+  down = ptrs.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
   pinch = null;
 });
 canvas.addEventListener('pointermove', (e) => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   if (ptrs.size === 1) {
-    cam.yaw -= (e.clientX - p.x) * 0.006; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + (e.clientY - p.y) * 0.006));
+    cam.yaw -= (e.clientX - p.x) * 0.006; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + (e.clientY - p.y) * 0.006)); viewChanged = true;
   } else if (ptrs.size === 2) {
     p.x = e.clientX; p.y = e.clientY;
     const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = [(a.x + b.x) / 2, (a.y + b.y) / 2];
@@ -314,55 +376,111 @@ canvas.addEventListener('pointermove', (e) => {
       cam.dist = Math.max(0.05, Math.min(40, cam.dist * pinch.d / d));
       const e2 = eyeAt(0), z = nrm(sub(e2, [cam.tx, cam.ty, cam.tz])), x = nrm(cross([0, 1, 0], z)), y = cross(z, x), k = cam.dist * 0.0025;
       const dx = m[0] - pinch.m[0], dy = m[1] - pinch.m[1];
-      cam.tx += (-x[0] * dx + y[0] * dy) * k; cam.ty += (-x[1] * dx + y[1] * dy) * k; cam.tz += (-x[2] * dx + y[2] * dy) * k;
+      cam.tx += (-x[0] * dx + y[0] * dy) * k; cam.ty += (-x[1] * dx + y[1] * dy) * k; cam.tz += (-x[2] * dx + y[2] * dy) * k; viewChanged = true;
     }
     pinch = { d, m }; return;
   }
   p.x = e.clientX; p.y = e.clientY;
 });
-const up = (e) => { ptrs.delete(e.pointerId); pinch = null; };
+const up = (e) => {
+  ptrs.delete(e.pointerId); pinch = null;
+  if (down && e.type === 'pointerup' && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8 && performance.now() - down.t < 300) {
+    const now = performance.now();
+    if (now - lastTap < 320) { clearTimeout(tapTimer); sourceCamera(); lastTap = 0; }
+    else { lastTap = now; tapTimer = setTimeout(() => document.documentElement.classList.toggle('bare'), 320); }
+  }
+  down = null;
+};
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = Math.max(0.05, Math.min(40, cam.dist * Math.exp(e.deltaY * 0.0015))); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = Math.max(0.05, Math.min(40, cam.dist * Math.exp(e.deltaY * 0.0015))); viewChanged = true; }, { passive: false });
 
 // ─── the loop ───
-let fpsT = performance.now(), fpsN = 0, fpsShown = 0, depthMs = 0, lastShown = -1;
+let fpsT = performance.now(), fpsN = 0, fpsShown = 0, depthMs = 0, shownIndex = -1, lastPicT = -1, coverage = null, coverT = 0;
+function sourceRect(w, h) {
+  // where the source frame sits on screen, seen from the source camera (texture coordinates, y up)
+  const ca = w / h;
+  return ca >= aspect ? [0.5 - aspect / ca / 2, 0, 0.5 + aspect / ca / 2, 1] : [0, 0.5 - ca / aspect / 2, 1, 0.5 + ca / aspect / 2];
+}
 function frameLoop(now) {
   requestAnimationFrame(frameLoop);
-  // a baked clip follows the video's clock; live asks the model for the current picture whenever it's free
-  if (baked && baked.length) {
-    const i = Math.min(baked.length - 1, Math.max(0, Math.round(video.currentTime * P.fps)));
-    if (i !== lastShown) { lastShown = i; frame = baked[i].frame; dirty = true; }
+  if (baked) {
+    // the depth for the video's moment (by the stored times), the colour from the video itself
+    const i = nearest(baked.frames, video.currentTime);
+    if (i !== shownIndex) { shownIndex = i; const b = baked.frames[i]; frame = { gw: baked.gw, gh: baked.gh, n: Float32Array.from(b.n, (v) => v / 65535), t: b.t }; dirty = true; }
+    if (video.readyState >= 2 && video.currentTime !== lastPicT) { lastPicT = video.currentTime; setPicture(video); dirty = dirty || S.edges === 'clean'; }
   } else if (S.live && !bakeState && video.readyState >= 2 && !busy && (wantFrame || !video.paused)) liveStep();
-  if (dirty) { dirty = false; build(); }
-  if (!video.paused || !$('time').matches(':active')) $('time').value = video.duration ? video.currentTime / video.duration : 0;
+  if (dirty && picture) { dirty = false; build(); }
+  if (!$('time').matches(':active')) $('time').value = video.duration ? video.currentTime / video.duration : 0;
   const dpr = Math.min(devicePixelRatio || 1, PREVIEW ? 1 : 2), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  gl.viewport(0, 0, w, h); gl.clearColor(0.071, 0.075, 0.078, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-  if (!count) return;
-  // the source's horizontal field of view fills the screen's width, or its vertical one the height, whichever fits
+  let resized = false;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; resized = true; }
+  const drifting = S.driftOn && P.drift > 0;
+  // nothing moved, nothing new: leave the last picture up
+  if (!(viewChanged || geometryNew || pictureNew || resized || drifting || coverDirty)) return;
+  if (pictureNew && picture) { uploadPicture(); pictureNew = false; }
   const ca = w / h, hf = P.fov * Math.PI / 180, vfov = ca >= aspect ? 2 * Math.atan(Math.tan(hf / 2) / aspect) : 2 * Math.atan(Math.tan(hf / 2) / ca);
   const e = eyeAt(now / 1000), V = lookAt(e, [cam.tx, cam.ty, cam.tz]);
-  sortSplats(V);
-  gl.useProgram(prog); gl.bindVertexArray(vao);
-  gl.uniformMatrix4fv(U('uView'), false, V); gl.uniformMatrix4fv(U('uProj'), false, persp(vfov, ca, 0.02, 200));
-  gl.uniform1f(U('uScale'), P.size); gl.uniform3fv(U('uEye'), e); gl.uniform1i(U('uFace'), S.face ? 1 : 0);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
-  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-  fpsN++; if (now - fpsT > 1000) { fpsShown = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; showStats(); }
+  if (count && (geometryNew || V.some((v, k) => v !== lastV[k]))) { sortSplats(V); lastV = V; }
+  viewChanged = geometryNew = coverDirty = false;
+  // splats into a texture the size of the screen
+  if (fboSize[0] !== w || fboSize[1] !== h) {
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, imgTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, imgTex, 0);
+    fboSize = [w, h];
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (count) {
+    gl.useProgram(prog); gl.bindVertexArray(vao);
+    for (const [u, t] of [[0, posTex], [1, uvTex], [2, picTex]]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); }
+    gl.uniformMatrix4fv(U(prog, 'uView'), false, V); gl.uniformMatrix4fv(U(prog, 'uProj'), false, persp(vfov, ca, 0.02, 200));
+    gl.uniform1f(U(prog, 'uScale'), P.size); gl.uniform3fv(U(prog, 'uEye'), e); gl.uniform1i(U(prog, 'uFace'), S.face ? 1 : 0);
+    gl.uniform2f(U(prog, 'uCell'), 1 / gridDims[0], 1 / gridDims[1]);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+  }
+  // weak coverage: the share of the source frame's area where the splats leave less than half the picture
+  const rect = sourceRect(w, h);
+  if (S.cover && count && now - coverT > 400) {
+    coverT = now;
+    const x0 = Math.round(rect[0] * w), y0 = Math.round(rect[1] * h), rw = Math.max(1, Math.round((rect[2] - rect[0]) * w)), rh = Math.max(1, Math.round((rect[3] - rect[1]) * h));
+    const step = Math.max(1, Math.round(Math.sqrt(rw * rh / 40000))), px = new Uint8Array(rw * rh * 4);
+    gl.readPixels(x0, y0, rw, rh, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let weak = 0, all = 0;
+    for (let y = 0; y < rh; y += step) for (let x = 0; x < rw; x += step) { all++; if (px[(y * rw + x) * 4 + 3] < 128) weak++; }
+    coverage = weak / all;
+  }
+  gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(comp); gl.bindVertexArray(vaoC);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, imgTex);
+  gl.uniform1i(U(comp, 'uCover'), S.cover ? 1 : 0); gl.uniform4fv(U(comp, 'uRect'), rect);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.bindVertexArray(null);
+  fpsN++;
+  if (now - fpsT > 1000) { fpsShown = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; showStats(); }
 }
+let coverDirty = false;
+const nearest = (fr, t) => { let lo = 0, hi = fr.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (fr[m].t < t) lo = m + 1; else hi = m; } return lo > 0 && Math.abs(fr[lo - 1].t - t) < Math.abs(fr[lo].t - t) ? lo - 1 : lo; };
 let wantFrame = false;
 async function liveStep() {
   busy = true; wantFrame = false;
-  try { const t0 = performance.now(); const dm = await depthNow(); depthMs = performance.now() - t0; frame = gridFrame(dm); frame.dm = dm; dirty = true; hint(''); }
-  catch (e) { console.error(e); status('depth failed: ' + (e.message || e)); S.live = false; }
+  try {
+    const snap = capture(), t0 = performance.now(), dm = await depthOf(snap);
+    depthMs = performance.now() - t0;
+    frame = gridFrame(dm, snap.t); setPicture(snap.c); dirty = true; hint('');
+  } catch (e) { console.error(e); status('depth failed: ' + (e.message || e)); S.live = false; }
   busy = false;
 }
 function showStats() {
   if (bakeState) return;
   const parts = [];
   if (backend) parts.push(backend === 'webgpu' ? 'WebGPU' : 'WebAssembly');
-  if (baked) parts.push(`baked ${baked.length} frames`); else if (depthMs) parts.push(`depth ${depthMs | 0} ms`);
+  if (baked) parts.push(`baked ${baked.frames.length} frames`); else if (depthMs) parts.push(`depth ${depthMs | 0} ms`);
   parts.push(`${count.toLocaleString()} splats`, `${fpsShown | 0} fps`);
+  if (S.cover && coverage != null) parts.push(`weak coverage ${(coverage * 100).toFixed(1)}%`);
   status(parts.join(' · '));
 }
 requestAnimationFrame(frameLoop);
@@ -376,35 +494,37 @@ function drawDepth() {
   x.putImageData(im, 0, 0);
 }
 
-// ─── bake: step through the clip, a depth map a frame, then play it back smoothly ───
+// ─── bake: step through the clip, a depth map a frame (kept compact, with its time), then play it back smoothly ───
 let bakeState = null;
 async function bake() {
   if (bakeState) { bakeState.cancel = true; return; }
   if (!video.duration || !isFinite(video.duration)) return;
   bakeState = { cancel: false }; $('bake').textContent = 'Stop'; $('bake').setAttribute('aria-pressed', 'true');
   video.pause(); baked = null; norm.init = false;
-  const dur = Math.min(video.duration, 60), n = Math.max(1, Math.floor(dur * P.fps)), out = [];
+  const fps = P.fps, dur = Math.min(video.duration, 60), n = Math.max(1, Math.floor(dur * fps)), out = { fps, gw: 0, gh: 0, frames: [] };
   try {
     await loadModel();
     for (let k = 0; k < n && !bakeState.cancel; k++) {
-      await seek(k / P.fps);
-      const t0 = performance.now(), dm = await depthNow(); depthMs = performance.now() - t0;
-      const f = gridFrame(dm); out.push({ t: k / P.fps, frame: f });
-      frame = f; dirty = true;
+      await seek(k / fps);
+      const snap = capture(), t0 = performance.now(), dm = await depthOf(snap); depthMs = performance.now() - t0;
+      const f = gridFrame(dm, snap.t);
+      out.gw = f.gw; out.gh = f.gh;
+      out.frames.push({ t: snap.t, n: Uint16Array.from(f.n, (v) => Math.round(v * 65535)) });
+      frame = f; setPicture(snap.c); dirty = true;
       status(`baking ${k + 1} / ${n} · ${depthMs | 0} ms a frame · about ${Math.ceil((n - k - 1) * depthMs / 1000)} s left`);
     }
   } catch (e) { console.error(e); status('bake failed: ' + (e.message || e)); }
   bakeState = null; $('bake').textContent = 'Bake'; $('bake').setAttribute('aria-pressed', 'false');
-  if (out.length) { baked = out; lastShown = -1; setLive(false); await seek(0); video.play().catch(() => {}); }
+  if (out.frames.length) { baked = out; shownIndex = -1; lastPicT = -1; setLive(false, true); await seek(0); video.play().catch(() => {}); }
 }
 function seek(t) {
   return new Promise((res) => {
     // (a hidden or paused video may never present a frame: don't wait for one forever)
     let over = false; const end = () => { if (!over) { over = true; res(); } };
     const done = () => { if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(end); setTimeout(end, 250); };
-    setTimeout(done, 4000);
     if (Math.abs(video.currentTime - t) < 1e-3 && video.readyState >= 2) return done();
     video.addEventListener('seeked', done, { once: true }); video.currentTime = t;
+    setTimeout(done, 4000);
   });
 }
 
@@ -413,7 +533,7 @@ let hls = null, stream = null;
 async function useScript(src) { if (window.Hls) return; await new Promise((r, j) => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = j; document.head.append(s); }); }
 async function setSource(kind, url) {
   hls?.destroy(); hls = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
-  baked = null; frame = null; count = 0; norm.init = false; lastShown = -1;
+  baked = null; frame = null; count = 0; norm.init = false; shownIndex = -1; geometryNew = true;
   video.removeAttribute('src'); video.srcObject = null;
   $('bake').disabled = kind === 'camera';
   if (kind === 'camera') {
@@ -444,20 +564,21 @@ async function rushesTakes() {
   return Object.entries(man.items).map(([url, it]) => ({ key: it.key, label: `${titles[url] ?? 'Take'} · ${it.key} · ${Math.round(it.d)} s`, url: `${base}hls-${it.key}.m3u8` }));
 }
 
-// a frame made earlier (sample.bin), so the page has something to look at before the model arrives
+// a frame made earlier (sample.bin: its colours and depth), so there's something to look at before the model arrives
 async function sampleFrame() {
   const res = await fetch(ASSETS + 'sample.bin'); if (!res.ok) throw Error('no sample');
   const b = new Uint8Array(await res.arrayBuffer()), dv = new DataView(b.buffer);
   const gw = dv.getUint16(0, true), gh = dv.getUint16(2, true), N = gw * gh;
   if (!gw || !gh || b.length !== 4 + N * 4) throw Error('bad sample');
-  const col = new Uint8Array(N * 4), n = new Float32Array(N);
-  for (let i = 0; i < N; i++) { col[i * 4] = b[4 + i * 3]; col[i * 4 + 1] = b[5 + i * 3]; col[i * 4 + 2] = b[6 + i * 3]; col[i * 4 + 3] = 255; n[i] = b[4 + N * 3 + i] / 255; }
-  aspect = gw / gh; resetView();
-  return { gw, gh, col, n };
+  const c = canvasOf(gw, gh), x = c.getContext('2d'), im = x.createImageData(gw, gh), n = new Float32Array(N);
+  for (let i = 0; i < N; i++) { im.data[i * 4] = b[4 + i * 3]; im.data[i * 4 + 1] = b[5 + i * 3]; im.data[i * 4 + 2] = b[6 + i * 3]; im.data[i * 4 + 3] = 255; n[i] = b[4 + N * 3 + i] / 255; }
+  x.putImageData(im, 0, 0);
+  aspect = gw / gh; resetView(); setPicture(c);
+  return { gw, gh, n, t: 0 };
 }
 window.exportFrame = () => {
   // (devtool: the current frame as sample.bin, base64)
-  const { gw, gh, col: c, n } = frame, N = gw * gh, b = new Uint8Array(4 + N * 4), dv = new DataView(b.buffer);
+  const { gw, gh, n } = frame, N = gw * gh, c = gridColour(gw, gh), b = new Uint8Array(4 + N * 4), dv = new DataView(b.buffer);
   dv.setUint16(0, gw, true); dv.setUint16(2, gh, true);
   for (let i = 0; i < N; i++) { b[4 + i * 3] = c[i * 4]; b[5 + i * 3] = c[i * 4 + 1]; b[6 + i * 3] = c[i * 4 + 2]; b[4 + N * 3 + i] = Math.round(n[i] * 255); }
   let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
@@ -465,30 +586,45 @@ window.exportFrame = () => {
 };
 
 // ─── controls ───
-function setLive(on) { S.live = on; $('live').setAttribute('aria-pressed', String(on)); if (on) { baked = null; lastShown = -1; wantFrame = true; } }
+function setLive(on, keepBake) { S.live = on; $('live').setAttribute('aria-pressed', String(on)); if (on && !keepBake) { baked = null; shownIndex = -1; wantFrame = true; } }
+function sourceCamera() { resetView(); S.driftOn = false; $('drift').setAttribute('aria-pressed', 'false'); }
+function stepFrame(dir) {
+  video.pause();
+  const dt = baked ? 1 / baked.fps : 1 / 24;
+  video.currentTime = Math.max(0, Math.min((video.duration || 0) - 0.01, video.currentTime + dir * dt));
+}
 $('play').onclick = () => (video.paused ? video.play() : video.pause());
+$('back').onclick = () => stepFrame(-1);
+$('fwd').onclick = () => stepFrame(1);
 $('time').oninput = (e) => { if (video.duration) video.currentTime = e.target.value * video.duration; };
 $('live').onclick = () => setLive(!S.live || !!baked);
 $('bake').onclick = bake;
-$('reset').onclick = resetView;
+$('reset').onclick = sourceCamera;
 $('more').onclick = (e) => { const o = $('panel').classList.toggle('closed'); e.target.setAttribute('aria-pressed', String(!o)); };
-const toggle = (id, key, after) => ($(id).onclick = (e) => { S[key] = !S[key]; e.target.setAttribute('aria-pressed', String(S[key])); after?.(); });
-toggle('drift', 'drift'); toggle('facing', 'face');
-$('drift').setAttribute('aria-pressed', String(S.drift)); $('facing').setAttribute('aria-pressed', String(S.face));
+$('edges').onclick = (e) => { S.edges = EDGES[(EDGES.indexOf(S.edges) + 1) % EDGES.length]; e.target.textContent = 'Edges: ' + S.edges; dirty = true; };
+$('edges').textContent = 'Edges: ' + S.edges;
+$('cover').onclick = (e) => { S.cover = !S.cover; e.target.setAttribute('aria-pressed', String(S.cover)); coverDirty = true; coverT = 0; };
+$('cover').setAttribute('aria-pressed', String(S.cover));
+$('drift').onclick = (e) => { S.driftOn = !S.driftOn; e.target.setAttribute('aria-pressed', String(S.driftOn)); viewChanged = true; };
+$('drift').setAttribute('aria-pressed', String(S.driftOn));
+$('facing').onclick = (e) => { S.face = !S.face; e.target.setAttribute('aria-pressed', String(S.face)); viewChanged = true; };
+$('facing').setAttribute('aria-pressed', String(S.face));
 $('pipbtn').onclick = (e) => { const h = $('pip').classList.toggle('hidden'); e.target.setAttribute('aria-pressed', String(!h)); drawDepth(); };
 $('sound').onclick = (e) => { video.muted = !video.muted; e.target.setAttribute('aria-pressed', String(!video.muted)); };
 $('camera').onclick = () => setSource('camera').catch((e) => status('no camera: ' + e.message));
 $('file').onchange = (e) => { const f = e.target.files[0]; if (f) { $('source').value = ''; setSource('file', URL.createObjectURL(f)); } };
 $('source').onchange = (e) => { const o = e.target.selectedOptions[0]; if (o?.value) setSource(o.dataset.kind, o.value); };
-const LABELS = { grid: (v) => v, size: (v) => (+v).toFixed(2), range: (v) => v + '×', tear: (v) => (v > 0 ? Math.round(v * 100) + '%' : 'off'), fov: (v) => v + '°', detail: (v) => v, fps: (v) => v };
+const LABELS = { grid: (v) => v, size: (v) => (+v).toFixed(2), range: (v) => v + '×', tear: (v) => Math.round(v * 100) + '%', fov: (v) => v + '°', detail: (v) => v, drift: (v) => (+v ? '±' + v + '°' : 'off'), fps: (v) => v };
 for (const k of Object.keys(LABELS)) {
-  const el = $(k), out = el.nextElementSibling; el.value = P[k]; out.textContent = LABELS[k](P[k]);
+  const el = $(k === 'drift' ? 'driftamt' : k), out = el.nextElementSibling; el.value = P[k]; out.textContent = LABELS[k](P[k]);
   el.oninput = () => {
     P[k] = +el.value; out.textContent = LABELS[k](el.value);
-    // grid and detail change what the model is asked for; the rest only reshape the splats
-    if (k === 'grid' || k === 'detail') { if (!baked) wantFrame = true; else if (k === 'grid') status('density applies to the next bake'); }
+    // grid and detail change what the model is asked for; drift and fps change nothing built; the rest reshape the splats
+    if (k === 'grid' || k === 'detail') { if (!baked) wantFrame = true; else status('applies to the next bake'); }
+    else if (k === 'drift') { S.driftOn = P.drift > 0; $('drift').setAttribute('aria-pressed', String(S.driftOn)); viewChanged = true; }
+    else if (k === 'fps') { if (baked) status('applies to the next bake'); }
     else dirty = true;
-    if (k === 'range') { const m = midZ(); cam.tz = -m; cam.dist = m; }
+    if (k === 'range') { const m = midZ(); cam.tz = -m; cam.dist = m; viewChanged = true; }
   };
 }
 $('panel').classList.add('closed');
@@ -498,7 +634,8 @@ $('panel').classList.add('closed');
   try { frame = await sampleFrame(); dirty = true; status('a frame made earlier · choose a take to unfold'); } catch { status('choose a video'); }
   if (PREVIEW) return;
   try {
-    const takes = await rushesTakes(), sel = $('source');
+    // (just after a deploy the cell can be slow to answer its first asks: try once more)
+    const takes = await rushesTakes().catch(() => new Promise((r) => setTimeout(r, 2500)).then(rushesTakes)), sel = $('source');
     sel.innerHTML = '<option value="">Rushes take…</option>' + takes.map((t) => `<option data-kind="hls" value="${t.url}">${t.label.replace(/</g, '&lt;')}</option>`).join('');
     const want = Q.get('take') ?? (Q.has('src') ? null : '17179ca1'), t = takes.find((x) => x.key === want);
     if (Q.get('src')) setSource('file', Q.get('src'));

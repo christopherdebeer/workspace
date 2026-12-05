@@ -10,12 +10,21 @@ A video, unfolded into 3D in the browser, one frame at a time, then looked at fr
    inverse depth: what is nearer, not how far. **Depth range** says how much deeper the far wall is than the
    nearest thing. Each map is normalised by its own 1st–99th percentile, smoothed over time so the depth doesn't pump.
 2. **Splats.** A grid is laid over the frame (**density** cells across). Each cell becomes one Gaussian disc: placed
-   along its pixel's ray at its depth, coloured by the pixel, sized to cover the cell at that depth (**splat size**
-   scales it), and turned to face the camera that shot the frame. Seen from that camera they tile back into the picture.
-3. **Tears.** A depth model blurs edges, so between a near shoulder and a far wall it invents a curtain of pixels at
-   in-between depths. **Tear edges** drops cells whose depth jumps against a neighbour by more than the set fraction.
-4. **Drawing.** WebGL2, one instanced quad per splat, the splats in a float texture. They're translucent, so they're
-   sorted back to front every frame (a counting sort on 16-bit depth) and blended.
+   along its pixel's ray at its depth, sized to cover the cell at that depth (**splat size** scales it), and turned to
+   face the camera that shot the frame. Each disc is **painted with the photograph across its footprint**, not filled
+   with one colour, so from the source camera the picture keeps the source's resolution whatever the grid.
+3. **One moment.** Depth and colour come from the same captured picture of the video. The model takes a while, and
+   the video moves on in the meantime.
+4. **Edges.** A depth model blurs edges: between a near shoulder and a far wall it puts a ramp of in-between depths,
+   which seen from the side is a curtain of strands. A cell is on an edge when the depth either side of it, up to
+   three cells away, differs by more than the **edge jump**. Then:
+   - **clean** (the default) gives each edge cell the depth of the nearby settled cell it looks most like (colour first,
+     then distance), so a silhouette closes against its own surface;
+   - **torn** drops edge cells, so the picture splits open along every contour (a look in its own right);
+   - **raw** keeps the model's depth as it is.
+5. **Drawing.** WebGL2, one instanced quad per splat, the splats in float textures. They're translucent, so they're
+   sorted back to front (a counting sort on 16-bit depth) and blended. The sort and the drawing run only when the
+   view, the geometry or the picture changes.
 
 ## What you see when you move
 
@@ -28,9 +37,19 @@ estimate does from frame to frame.
 ## Live and Bake
 
 - **Live** asks the model for depth of whatever is on screen whenever it's free. On WebGPU that's several frames a
-  second; the splats trail the video.
-- **Bake** steps through the clip (up to 60 s) at **bake fps**, a depth map a frame, then plays the result back in time
-  with the video, smoothly, with sound if you want it.
+  second; the splats trail the video, each update consistent with itself.
+- **Bake** steps through the clip (up to 60 s) at **bake fps**, keeping each frame's depth compactly (16 bits a cell)
+  with the time it was taken from. Playback finds the depth for the video's moment by those times and paints it with
+  the video itself, so it plays smoothly, with sound if you want it.
+
+## Looking carefully
+
+- **Coverage** marks in orange where the splats leave less than half the picture within the source frame's area,
+  and gives the share of that area in the status line. At the source camera it should be nothing; the further you
+  move, the more of the scene one frame never saw.
+- **Source camera** (or a double tap) returns exactly to the camera that shot the frame and stops the drift.
+- **Drift** sways the view slowly about the pivot, ±3° by default (set it under Settings).
+- A tap hides the controls; ‹ and › step a frame.
 
 ## Sources
 
@@ -44,10 +63,18 @@ device), or the camera (live only). Until something is chosen, a frame made earl
 | Density | grid cells across the frame (more splats, smaller) |
 | Splat size | each disc's size relative to its cell |
 | Depth range | how many times deeper the far plane is than the near |
-| Tear edges | the relative depth jump that splits the surface (off at 0) |
+| Edge jump | the relative depth difference that marks a cell as on an edge |
 | Field of view | the source camera's horizontal angle; it sets how far the edges splay |
 | Depth detail | the width the model sees (a multiple of 14; more is slower and sharper) |
+| Drift | how far the view sways, in degrees (0 for still) |
 | Bake fps | frames per second stepped through when baking |
 
-Query: `take=<rushes key>`, `src=<video url>`, `still` (no drift), `face=you`, `device=wasm`, and any setting by name
-(`grid=480&tear=0.3`).
+Query: `take=<rushes key>`, `src=<video url>`, `still` (no drift), `face=you`, `edges=clean|torn|raw`, `cover`,
+`device=wasm`, and any setting by name (`grid=480&tear=0.06&drift=8`).
+
+## Next
+
+Each frame is still reconstructed on its own, and a single frame can't show what is behind anything. The larger
+experiment is to let frames accumulate evidence of the same place: estimate the camera across a clip, keep the set
+as it is seen from more and more sides, keep the actors as performances in time, and measure the result by rendering
+withheld frames from their own cameras.
