@@ -42,6 +42,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <select id="source" aria-label="Video source"><option value="">Loading takes…</option></select>
   <label class="file">File…<input type="file" id="file" accept="video/*"></label>
   <button id="camera">Camera</button>
+  <button id="rec" hidden aria-pressed="false" title="Record the camera, with the phone's motion, to bake and keep">Record</button>
+  <button id="save" hidden title="Save the recording and its motion log">Save take</button>
   <button id="more" aria-pressed="false">Settings</button>
  </div>
  <div class="row">
@@ -60,6 +62,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button id="facing" aria-pressed="false">Face you</button>
   <button id="pipbtn" aria-pressed="false">Source</button>
   <button id="sound" aria-pressed="false">Sound</button>
+  <button id="hold" aria-pressed="false" title="Freeze this moment and tilt the phone to look around it">Hold</button>
   <button id="reset">Source camera</button>
  </div>
  <div class="more">
@@ -99,7 +102,7 @@ for (const k in P) if (Q.has(k) && Q.get(k) !== '' && isFinite(+Q.get(k))) P[k] 
 if (Q.has('still')) P.drift = 0;
 if (PREVIEW) P.grid = Math.min(P.grid, 200);
 const EDGES = ['clean', 'torn', 'raw'];
-const S = { face: Q.get('face') === 'you', live: true, edges: EDGES.includes(Q.get('edges')) ? Q.get('edges') : 'clean', cover: Q.has('cover'), driftOn: P.drift > 0 };
+const S = { face: Q.get('face') === 'you', live: true, edges: EDGES.includes(Q.get('edges')) ? Q.get('edges') : 'clean', cover: Q.has('cover'), driftOn: P.drift > 0, hold: false };
 const video = $('video'), status = (t) => ($('status').textContent = t), hint = (t) => ($('hint').textContent = t || '');
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -545,6 +548,9 @@ async function setSource(kind, url) {
   baked = null; frame = null; count = 0; norm.init = false; shownIndex = -1; geometryNew = true;
   video.removeAttribute('src'); video.srcObject = null;
   $('bake').disabled = kind === 'camera';
+  $('rec').hidden = kind !== 'camera'; $('save').hidden = !(kind === 'take' && take);
+  if (kind !== 'take') take = kind === 'camera' ? take : null;
+  if (S.hold) setHold(false);
   if (kind === 'camera') {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
     video.srcObject = stream;
@@ -552,11 +558,18 @@ async function setSource(kind, url) {
     await useScript(HLSJS);
     hls = new Hls(); hls.loadSource(url); hls.attachMedia(video);
   } else video.src = url;
+  if (kind === 'take') $('save').hidden = false;
   setLive(true);
   video.play().catch(() => { $('play').textContent = 'Play'; });
   hint(model ? '' : 'Loading the depth model the first time takes a moment.');
 }
-video.addEventListener('loadedmetadata', () => { aspect = video.videoWidth / video.videoHeight || aspect; resetView(); wantFrame = true; });
+video.addEventListener('loadedmetadata', () => {
+  aspect = video.videoWidth / video.videoHeight || aspect; resetView(); wantFrame = true;
+  // a recording in webm reports an infinite duration until it has been seeked past its end
+  if (video.duration === Infinity && !video.srcObject) {
+    video.addEventListener('durationchange', () => { video.currentTime = 0; }, { once: true }); video.currentTime = 1e101;
+  }
+});
 video.addEventListener('seeked', () => { wantFrame = true; });
 video.addEventListener('play', () => ($('play').textContent = 'Pause'));
 video.addEventListener('pause', () => ($('play').textContent = 'Play'));
@@ -594,6 +607,130 @@ window.exportFrame = () => {
   return btoa(s);
 };
 
+// ─── motion: the phone's orientation and movement (iOS asks once, from a tap) ───
+// Orientation is the W3C device frame: alpha about z (out of the screen), beta about x (right), gamma about y (up).
+const motion = { asked: false, ok: false, R: null };
+function motionPermission() {
+  if (motion.asked) return Promise.resolve(motion.ok);
+  motion.asked = true;
+  const ask = [window.DeviceOrientationEvent, window.DeviceMotionEvent].filter((E) => E && typeof E.requestPermission === 'function').map((E) => E.requestPermission());
+  // (requestPermission must be called inside the tap's own handler, before anything is awaited)
+  return Promise.all(ask).then((r) => { motion.ok = r.every((x) => x === 'granted'); listenMotion(); return motion.ok; })
+    .catch(() => { motion.ok = !ask.length; listenMotion(); return motion.ok; });
+}
+const D2R = Math.PI / 180;
+function rotOf(a, b, g) {
+  // device → earth, R = Rz(alpha) · Rx(beta) · Ry(gamma), row-major
+  const [ca, sa, cb, sb, cg, sg] = [Math.cos(a * D2R), Math.sin(a * D2R), Math.cos(b * D2R), Math.sin(b * D2R), Math.cos(g * D2R), Math.sin(g * D2R)];
+  return [ca * cg - sa * sb * sg, -cb * sa, ca * sg + cg * sa * sb,
+          cg * sa + ca * sb * sg, ca * cb, sa * sg - ca * cg * sb,
+          -cb * sg, sb, cb * cg];
+}
+const screenAngle = () => (screen.orientation?.angle ?? window.orientation ?? 0) * D2R;
+let listening = false;
+function listenMotion() {
+  if (listening) return; listening = true;
+  addEventListener('deviceorientation', (e) => {
+    if (e.alpha == null) return;
+    motion.ok = true; motion.R = rotOf(e.alpha, e.beta, e.gamma);
+    if (recorder) log.orientation.push([+(performance.now() - log.t0).toFixed(1), e.alpha, e.beta, e.gamma, e.webkitCompassHeading ?? null]);
+    if (S.hold) holdTurn();
+  });
+  addEventListener('devicemotion', (e) => {
+    if (!recorder) return;
+    const r = e.rotationRate || {}, a = e.acceleration || {}, g = e.accelerationIncludingGravity || {};
+    log.motion.push([+(performance.now() - log.t0).toFixed(1), r.alpha, r.beta, r.gamma, a.x, a.y, a.z, g.x, g.y, g.z, e.interval]);
+  });
+}
+
+// ─── hold: freeze the splats of this moment; turning the phone orbits the view about the pivot ───
+// The rotation since Hold, taken in the screen's frame: turning about the screen's vertical swings the view left and
+// right, tipping about its horizontal swings it up and down, one degree for one degree (`tilt=` changes the gain; a
+// negative gain reverses it). No sensor: drag as usual.
+const TILT = Q.has('tilt') && isFinite(+Q.get('tilt')) ? +Q.get('tilt') : 1;
+const hold = { R0: null, yaw: 0, pitch: 0, wasLive: false, wasPlaying: false };
+function setHold(on) {
+  if (on === S.hold) return;
+  S.hold = on; $('hold').setAttribute('aria-pressed', String(on));
+  if (on) {
+    motionPermission();
+    Object.assign(hold, { R0: null, yaw: cam.yaw, pitch: cam.pitch, wasLive: S.live && !baked, wasPlaying: !video.paused && !video.srcObject });
+    if (hold.wasLive) setLive(false, true);
+    if (hold.wasPlaying) video.pause();
+    S.driftOn = false; $('drift').setAttribute('aria-pressed', 'false');
+    hint(motion.ok || listening ? 'Held. Turn the phone to look around this moment.' : 'Held. Drag to look around this moment.');
+    setTimeout(() => hint(''), 2500);
+  } else {
+    if (hold.wasLive) setLive(true);
+    if (hold.wasPlaying) video.play().catch(() => {});
+    hint('');
+  }
+}
+function holdTurn() {
+  const R = motion.R; if (!R) return;
+  if (!hold.R0) { hold.R0 = R; hold.yaw = cam.yaw; hold.pitch = cam.pitch; return; }
+  const A = hold.R0;   // relative rotation in the device frame: Rrel = R0ᵀ · R; its axis·sin(angle) from the skew part
+  const m = (i, j) => A[i] * R[j] + A[3 + i] * R[3 + j] + A[6 + i] * R[6 + j];
+  const wx = (m(2, 1) - m(1, 2)) / 2, wy = (m(0, 2) - m(2, 0)) / 2;
+  const a = screenAngle(), sx = wx * Math.cos(a) - wy * Math.sin(a), sy = wx * Math.sin(a) + wy * Math.cos(a);
+  cam.yaw = hold.yaw + TILT * Math.asin(Math.max(-1, Math.min(1, sy)));
+  cam.pitch = Math.max(-1.3, Math.min(1.3, hold.pitch + TILT * Math.asin(Math.max(-1, Math.min(1, sx)))));
+  viewChanged = true;
+}
+
+// ─── record: the camera into a clip (to bake like any file), with the phone's motion beside it ───
+// The log is what accumulating frames will need: orientation (alpha, beta, gamma, compass heading), motion (rotation
+// rate in °/s, acceleration without and with gravity in m/s², the sensor interval), and the preview's video frames
+// (performance time and media time), all on one clock in ms from the recorder's start.
+const REC_MAX = 60;
+let recorder = null, chunks = [], log = null, take = null, recTimer = 0;
+function startRecording() {
+  if (!stream || typeof MediaRecorder === 'undefined') { status('recording is not supported here'); return; }
+  motionPermission();
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported?.(m)) || '';
+  chunks = [];
+  const tr = stream.getVideoTracks()[0], st = tr?.getSettings?.() || {};
+  log = { version: 1, t0: performance.now(), started: new Date().toISOString(), mime, userAgent: navigator.userAgent,
+          screen_angle_deg: screenAngle() / D2R, video: { width: st.width, height: st.height, frameRate: st.frameRate, facingMode: st.facingMode },
+          columns: { orientation: ['t_ms', 'alpha', 'beta', 'gamma', 'compass'], motion: ['t_ms', 'rot_alpha', 'rot_beta', 'rot_gamma', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'interval_ms'], frames: ['t_ms', 'media_time_s'] },
+          orientation: [], motion: [], frames: [] };
+  recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : undefined);
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstart = () => { log.t0 = performance.now(); };
+  recorder.onstop = finishRecording;
+  recorder.start(1000);
+  $('rec').textContent = 'Stop'; $('rec').setAttribute('aria-pressed', 'true');
+  const tick = () => {
+    if (!recorder) return;
+    const s = (performance.now() - log.t0) / 1000;
+    status(`recording ${s.toFixed(1)} s · ${log.motion.length ? 'with motion' : 'no motion sensor'}`);
+    if (s >= REC_MAX) stopRecording(); else recTimer = setTimeout(tick, 250);
+  };
+  tick();
+  const vf = (now, meta) => { if (!recorder) return; log.frames.push([+(now - log.t0).toFixed(1), meta.mediaTime]); video.requestVideoFrameCallback(vf); };
+  video.requestVideoFrameCallback?.(vf);
+}
+function stopRecording() { clearTimeout(recTimer); if (recorder && recorder.state !== 'inactive') recorder.stop(); }
+function finishRecording() {
+  const r = recorder; recorder = null;
+  $('rec').textContent = 'Record'; $('rec').setAttribute('aria-pressed', 'false');
+  const blob = new Blob(chunks, { type: r.mimeType || log.mime || 'video/mp4' });
+  log.duration_s = +((performance.now() - log.t0) / 1000).toFixed(3);
+  take = { blob, log, url: URL.createObjectURL(blob) }; window.lastTake = take;
+  setSource('take', take.url).then(() => {
+    hint(`Recorded ${log.duration_s.toFixed(1)} s with ${log.motion.length ? log.motion.length + ' motion samples' : 'no motion sensor'}. Bake it to look around, or Save take.`);
+    setTimeout(() => hint(''), 5000);
+  });
+}
+function saveTake() {
+  if (!take) return;
+  const stamp = take.log.started.replace(/[:.]/g, '-'), ext = take.blob.type.includes('mp4') ? 'mp4' : 'webm';
+  const dl = (b, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); };
+  dl(take.blob, `take-${stamp}.${ext}`);
+  const { t0, ...rest } = take.log;
+  setTimeout(() => dl(new Blob([JSON.stringify(rest)], { type: 'application/json' }), `take-${stamp}.motion.json`), 600);
+}
+
 // ─── controls ───
 function setLive(on, keepBake) { S.live = on; $('live').setAttribute('aria-pressed', String(on)); if (on && !keepBake) { baked = null; shownIndex = -1; wantFrame = true; } }
 function sourceCamera() { resetView(); S.driftOn = false; $('drift').setAttribute('aria-pressed', 'false'); }
@@ -622,7 +759,11 @@ $('facing').onclick = (e) => { S.face = !S.face; e.target.setAttribute('aria-pre
 $('facing').setAttribute('aria-pressed', String(S.face));
 $('pipbtn').onclick = (e) => { const h = $('pip').classList.toggle('hidden'); e.target.setAttribute('aria-pressed', String(!h)); drawDepth(); };
 $('sound').onclick = (e) => { video.muted = !video.muted; e.target.setAttribute('aria-pressed', String(!video.muted)); };
-$('camera').onclick = () => setSource('camera').catch((e) => status('no camera: ' + e.message));
+$('camera').onclick = () => { motionPermission(); setSource('camera').catch((e) => status('no camera: ' + e.message)); };
+$('rec').onclick = () => (recorder ? stopRecording() : startRecording());
+$('save').onclick = saveTake;
+$('hold').onclick = () => setHold(!S.hold);
+if (Q.has('hold')) setHold(true);
 $('file').onchange = (e) => { const f = e.target.files[0]; if (f) { $('source').value = ''; setSource('file', URL.createObjectURL(f)); } };
 $('source').onchange = (e) => { const o = e.target.selectedOptions[0]; if (o?.value) setSource(o.dataset.kind, o.value); };
 const LABELS = { grid: (v) => v, size: (v) => (+v).toFixed(2), range: (v) => v + '×', tear: (v) => Math.round(v * 100) + '%', fov: (v) => v + '°', detail: (v) => v, drift: (v) => (+v ? '±' + v + '°' : 'off'), fps: (v) => v };

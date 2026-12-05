@@ -51,10 +51,24 @@ estimate does from frame to frame.
 - **Drift** sways the view slowly about the pivot, ±3° by default (set it under Settings).
 - A tap hides the controls; ‹ and › step a frame.
 
+## Hold
+
+**Hold** freezes the moment on screen and stops the video or the camera's updates. On a phone, turning the phone then
+orbits the view about the pivot, one degree for one degree, like looking round a small model held in your hand. Elsewhere,
+drag. On iOS the first tap asks permission for motion. `&tilt=` changes the gain, and a negative value reverses it.
+
+## Record
+
+With the camera as source, **Record** captures up to 60 s. Alongside the clip it logs the phone's motion on one clock:
+orientation, rotation rate, acceleration with and without gravity, and the time of every video frame. When you stop,
+the recording becomes the source, so **Bake** works on it like any file. **Save take** downloads the clip and its
+`.motion.json`. That pair is the input for the next step: accumulating the frames of a take into one set, with rotation
+from the gyroscope and position worked out from the video. That's splat SLAM, done on a recording rather than live.
+
 ## Sources
 
 Any take from **Rushes** (the experiment's own HLS streams, same origin), a video file of your own (it stays on your
-device), or the camera (live only). Until something is chosen, a frame made earlier is shown.
+device), or the camera (live, or recorded with Record). Until something is chosen, a frame made earlier is shown.
 
 ## Settings
 
@@ -70,7 +84,7 @@ device), or the camera (live only). Until something is chosen, a frame made earl
 | Bake fps | frames per second stepped through when baking |
 
 Query: `take=<rushes key>`, `src=<video url>`, `still` (no drift), `face=you`, `edges=clean|torn|raw`, `cover`,
-`device=wasm`, and any setting by name (`grid=480&tear=0.06&drift=8`).
+`device=wasm`, `hold`, `tilt=<gain>`, and any setting by name (`grid=480&tear=0.06&drift=8`).
 
 ## Set mode
 
