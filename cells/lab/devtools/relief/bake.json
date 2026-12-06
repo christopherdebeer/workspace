@@ -1,0 +1,184 @@
+{
+ "william-direct": {
+  "fit": "depth6/two",
+  "median_err_cm": 6.7,
+  "grid": [
+   112,
+   140
+  ],
+  "dz_cm": [
+   -19.6,
+   1.2,
+   14.5
+  ]
+ },
+ "william-turn-c3": {
+  "fit": "depth10/push18",
+  "median_err_cm": 4.6,
+  "grid": [
+   112,
+   140
+  ],
+  "dz_cm": [
+   -23.0,
+   -1.1,
+   13.1
+  ]
+ },
+ "william-leaving": {
+  "fit": "depth10/leave22",
+  "median_err_cm": 4.8,
+  "grid": [
+   112,
+   63
+  ],
+  "dz_cm": [
+   -3.9,
+   1.6,
+   19.1
+  ]
+ },
+ "stranger-c2": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   168
+  ],
+  "dz_cm": [
+   -27.5,
+   -5.2,
+   3.7
+  ]
+ },
+ "william-window": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   140
+  ],
+  "dz_cm": [
+   -22.5,
+   -4.3,
+   6.3
+  ]
+ },
+ "william-turn-window": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   140
+  ],
+  "dz_cm": [
+   -24.2,
+   -5.3,
+   5.3
+  ]
+ },
+ "stranger-window-a": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   140
+  ],
+  "dz_cm": [
+   -22.5,
+   -4.7,
+   6.2
+  ]
+ },
+ "william-platform": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   168
+  ],
+  "dz_cm": [
+   -5.7,
+   -4.1,
+   1.4
+  ]
+ },
+ "stranger-rising": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   168
+  ],
+  "dz_cm": [
+   -6.3,
+   4.8,
+   11.7
+  ]
+ },
+ "william-to-lens": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   168
+  ],
+  "dz_cm": [
+   -8.1,
+   0.8,
+   4.1
+  ]
+ },
+ "william-c1": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   182
+  ],
+  "dz_cm": [
+   -3.8,
+   4.1,
+   20.2
+  ]
+ },
+ "stranger-c1": {
+  "fit": "Depth Anything V2 here, 0.077 m per unit",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   156
+  ],
+  "dz_cm": [
+   -2.7,
+   7.3,
+   18.6
+  ]
+ },
+ "stranger-c4": {
+  "fit": "anatomical",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   63
+  ],
+  "dz_cm": [
+   -5.3,
+   6.2,
+   16.3
+  ]
+ },
+ "stranger-standing": {
+  "fit": "anatomical",
+  "median_err_cm": null,
+  "grid": [
+   112,
+   63
+  ],
+  "dz_cm": [
+   0.0,
+   2.0,
+   7.5
+  ]
+ }
+}

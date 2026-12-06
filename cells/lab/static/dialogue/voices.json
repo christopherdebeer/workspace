@@ -1,0 +1,573 @@
+{
+ "about": "The voice shortlist for A Dialogue, from Higgsfield's preset voices (text2speech_v2; voice_type 'preset'). Chosen by ear from Higgsfield's sample clips; to be auditioned on the script's own lines before one is cast per part.",
+ "engine": {
+  "model": "text2speech_v2",
+  "variant": "elevenlabs",
+  "quote": "0.15 credits for a short line (2026-11-29)"
+ },
+ "william": [
+  {
+   "name": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c"
+  },
+  {
+   "name": "Desmond",
+   "voice_id": "563f728c-e249-5a85-97ab-8461e8c09da6"
+  }
+ ],
+ "stranger": [
+  {
+   "name": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598"
+  },
+  {
+   "name": "Knox",
+   "voice_id": "195e386a-cb61-5c1b-a53b-0e2f0669c408"
+  },
+  {
+   "name": "Grady",
+   "voice_id": "e2a2d2e6-9ed2-59cd-82af-feaa27f8a678"
+  },
+  {
+   "name": "Cillian",
+   "voice_id": "d8ba9f14-8a24-44db-932b-99e16c45bd32"
+  },
+  {
+   "name": "Arthur",
+   "voice_id": "30fc8796-ceb6-4a66-b3a7-4a145ef7f346"
+  }
+ ],
+ "audition": {
+  "william": [
+   "Hmm? It's fine.",
+   "Excuse me!?",
+   "Um... This is where my trip ends. Good evening."
+  ],
+  "stranger": [
+   "So what you reading, eh?",
+   "Haha, yeah... Life, it'll kill ya.",
+   "In the end, the ledger either balances or it doesn't."
+  ]
+ },
+ "takes": [
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "text": "Hmm? It's fine.",
+   "file": "vo-bob-1-t.mp3",
+   "secs": 1.48,
+   "job_id": "4fb4a827-efc9-4c15-901b-423386cf2227",
+   "n": 6,
+   "raw": "vo-bob-1.mp3",
+   "rawSecs": 2.12
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "text": "Excuse me!?",
+   "file": "vo-bob-2-t.mp3",
+   "secs": 1.14,
+   "job_id": "04e45be8-5293-4f99-95ab-076f397cea55",
+   "n": 9,
+   "raw": "vo-bob-2.mp3",
+   "rawSecs": 1.41
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "text": "Um... This is where my trip ends. Good evening.",
+   "file": "vo-bob-3-t.mp3",
+   "secs": 3.92,
+   "job_id": "88cc03d2-69ca-4ac3-b067-794094c44fc8",
+   "n": 22,
+   "raw": "vo-bob-3.mp3",
+   "rawSecs": 5.96
+  },
+  {
+   "who": "william",
+   "voice": "Desmond",
+   "voice_id": "563f728c-e249-5a85-97ab-8461e8c09da6",
+   "text": "Hmm? It's fine.",
+   "file": "vo-desmond-1-t.mp3",
+   "secs": 1.24,
+   "job_id": "54121a55-0aff-420b-a121-a5e25c728fb5",
+   "n": 6,
+   "raw": "vo-desmond-1.mp3",
+   "rawSecs": 1.72
+  },
+  {
+   "who": "william",
+   "voice": "Desmond",
+   "voice_id": "563f728c-e249-5a85-97ab-8461e8c09da6",
+   "text": "Excuse me!?",
+   "file": "vo-desmond-2-t.mp3",
+   "secs": 1.18,
+   "job_id": "72753566-48e6-4a15-a21f-da86cd816779",
+   "n": 9,
+   "raw": "vo-desmond-2.mp3",
+   "rawSecs": 1.57
+  },
+  {
+   "who": "william",
+   "voice": "Desmond",
+   "voice_id": "563f728c-e249-5a85-97ab-8461e8c09da6",
+   "text": "Um... This is where my trip ends. Good evening.",
+   "file": "vo-desmond-3-t.mp3",
+   "secs": 3.0,
+   "job_id": "c7d4f8e6-b3f0-462a-9bca-d313b0a1c730",
+   "n": 22,
+   "raw": "vo-desmond-3.mp3",
+   "rawSecs": 4.05
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "text": "So what you reading, eh?",
+   "file": "vo-brooks-1-t.mp3",
+   "secs": 1.34,
+   "job_id": "2cd6f836-fb58-4a7e-be85-a87bcf5a19ac",
+   "n": 7,
+   "raw": "vo-brooks-1.mp3",
+   "rawSecs": 1.41
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "text": "Haha, yeah... Life, it'll kill ya.",
+   "file": "vo-brooks-2-t.mp3",
+   "secs": 3.2,
+   "job_id": "05a07b63-32eb-45a7-85aa-934f64555b58",
+   "n": 16,
+   "raw": "vo-brooks-2.mp3",
+   "rawSecs": 3.71
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "text": "In the end, the ledger either balances or it doesn't.",
+   "file": "vo-brooks-3-t.mp3",
+   "secs": 3.82,
+   "job_id": "85a8c1db-b065-4899-bba8-b5e48af3c46c",
+   "n": 18,
+   "raw": "vo-brooks-3.mp3",
+   "rawSecs": 4.05
+  },
+  {
+   "who": "stranger",
+   "voice": "Knox",
+   "voice_id": "195e386a-cb61-5c1b-a53b-0e2f0669c408",
+   "text": "So what you reading, eh?",
+   "file": "vo-knox-1-t.mp3",
+   "secs": 1.74,
+   "job_id": "f9421c21-aef7-4442-b12b-bc68410bc7fe",
+   "n": 7,
+   "raw": "vo-knox-1.mp3",
+   "rawSecs": 1.96
+  },
+  {
+   "who": "stranger",
+   "voice": "Knox",
+   "voice_id": "195e386a-cb61-5c1b-a53b-0e2f0669c408",
+   "text": "Haha, yeah... Life, it'll kill ya.",
+   "file": "vo-knox-2-t.mp3",
+   "secs": 4.34,
+   "job_id": "48cf10c0-7ef4-478a-9009-516058bd5aeb",
+   "n": 16,
+   "raw": "vo-knox-2.mp3",
+   "rawSecs": 5.25
+  },
+  {
+   "who": "stranger",
+   "voice": "Knox",
+   "voice_id": "195e386a-cb61-5c1b-a53b-0e2f0669c408",
+   "text": "In the end, the ledger either balances or it doesn't.",
+   "file": "vo-knox-3-t.mp3",
+   "secs": 3.2,
+   "job_id": "79895cbb-afbc-4871-9f55-12f75976cb97",
+   "n": 18,
+   "raw": "vo-knox-3.mp3",
+   "rawSecs": 3.32
+  },
+  {
+   "who": "stranger",
+   "voice": "Grady",
+   "voice_id": "e2a2d2e6-9ed2-59cd-82af-feaa27f8a678",
+   "text": "So what you reading, eh?",
+   "file": "vo-grady-1-t.mp3",
+   "secs": 1.42,
+   "job_id": "8abf5828-5059-498e-8dab-bca7ee819d8a",
+   "n": 7,
+   "raw": "vo-grady-1.mp3",
+   "rawSecs": 1.49
+  },
+  {
+   "who": "stranger",
+   "voice": "Grady",
+   "voice_id": "e2a2d2e6-9ed2-59cd-82af-feaa27f8a678",
+   "text": "Haha, yeah... Life, it'll kill ya.",
+   "file": "vo-grady-2-t.mp3",
+   "secs": 3.62,
+   "job_id": "ccde424f-aaa5-44e1-98ac-338ec47629e1",
+   "n": 16,
+   "raw": "vo-grady-2.mp3",
+   "rawSecs": 4.21
+  },
+  {
+   "who": "stranger",
+   "voice": "Grady",
+   "voice_id": "e2a2d2e6-9ed2-59cd-82af-feaa27f8a678",
+   "text": "In the end, the ledger either balances or it doesn't.",
+   "file": "vo-grady-3-t.mp3",
+   "secs": 3.78,
+   "job_id": "2cda34f5-03a3-4051-b6e1-a6ab31145963",
+   "n": 18,
+   "raw": "vo-grady-3.mp3",
+   "rawSecs": 4.21
+  },
+  {
+   "who": "stranger",
+   "voice": "Cillian",
+   "voice_id": "d8ba9f14-8a24-44db-932b-99e16c45bd32",
+   "text": "So what you reading, eh?",
+   "file": "vo-cillian-1-t.mp3",
+   "secs": 1.42,
+   "job_id": "518380db-c2fd-4c1d-bd20-40a4c12af323",
+   "n": 7,
+   "raw": "vo-cillian-1.mp3",
+   "rawSecs": 1.49
+  },
+  {
+   "who": "stranger",
+   "voice": "Cillian",
+   "voice_id": "d8ba9f14-8a24-44db-932b-99e16c45bd32",
+   "text": "Haha, yeah... Life, it'll kill ya.",
+   "file": "vo-cillian-2-t.mp3",
+   "secs": 3.02,
+   "job_id": "3184916c-fbb1-4df6-8e81-0b29fa13c5db",
+   "n": 16,
+   "raw": "vo-cillian-2.mp3",
+   "rawSecs": 3.4
+  },
+  {
+   "who": "stranger",
+   "voice": "Cillian",
+   "voice_id": "d8ba9f14-8a24-44db-932b-99e16c45bd32",
+   "text": "In the end, the ledger either balances or it doesn't.",
+   "file": "vo-cillian-3-t.mp3",
+   "secs": 3.42,
+   "job_id": "cde62981-c6db-4627-af96-8e289f592b9f",
+   "n": 18,
+   "raw": "vo-cillian-3.mp3",
+   "rawSecs": 3.47
+  },
+  {
+   "who": "stranger",
+   "voice": "Arthur",
+   "voice_id": "30fc8796-ceb6-4a66-b3a7-4a145ef7f346",
+   "text": "So what you reading, eh?",
+   "file": "vo-arthur-1-t.mp3",
+   "secs": 1.8,
+   "job_id": "8fe550f1-0682-4c33-8b78-19d8605a2a89",
+   "n": 7,
+   "raw": "vo-arthur-1.mp3",
+   "rawSecs": 2.59
+  },
+  {
+   "who": "stranger",
+   "voice": "Arthur",
+   "voice_id": "30fc8796-ceb6-4a66-b3a7-4a145ef7f346",
+   "text": "Haha, yeah... Life, it'll kill ya.",
+   "file": "vo-arthur-2-t.mp3",
+   "secs": 2.82,
+   "job_id": "be50daec-6cf6-47dd-ae74-6cd27b06e81e",
+   "n": 16,
+   "raw": "vo-arthur-2.mp3",
+   "rawSecs": 3.32
+  },
+  {
+   "who": "stranger",
+   "voice": "Arthur",
+   "voice_id": "30fc8796-ceb6-4a66-b3a7-4a145ef7f346",
+   "text": "In the end, the ledger either balances or it doesn't.",
+   "file": "vo-arthur-3-t.mp3",
+   "secs": 3.94,
+   "job_id": "5f7803c3-7a44-490f-90bc-60f75a186071",
+   "n": 18,
+   "raw": "vo-arthur-3.mp3",
+   "rawSecs": 4.05
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 6,
+   "text": "Oh... excuse me.",
+   "file": "vo-brooks-s06-0-t.mp3",
+   "secs": 1.76,
+   "job_id": "64e7050d-a9f7-469b-bd2c-b38f70d8d422",
+   "raw": "vo-brooks-s06-0.mp3",
+   "rawSecs": 2.27
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 7,
+   "text": "Sorry?",
+   "file": "vo-bob-s07-3-t.mp3",
+   "secs": 0.46,
+   "job_id": "676bd043-7fe8-4c96-8f75-17ac4b170a19",
+   "raw": "vo-bob-s07-3.mp3",
+   "rawSecs": 0.68
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 7,
+   "text": "I said, what are you reading? ... Looks interesting.",
+   "file": "vo-brooks-s07-4-t.mp3",
+   "secs": 2.76,
+   "job_id": "a6a9d01e-594f-40e8-a226-656addb6f5ef",
+   "raw": "vo-brooks-s07-4.mp3",
+   "rawSecs": 3.47
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 7,
+   "text": "Ah, it's nothing... I've just started.",
+   "file": "vo-bob-s07-5-t.mp3",
+   "secs": 2.32,
+   "job_id": "0ae7239e-bd8f-487f-852d-889a2b409cf3",
+   "raw": "vo-bob-s07-5.mp3",
+   "rawSecs": 2.51
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 8,
+   "text": "So... I've been watching you.",
+   "file": "vo-brooks-s08-6-t.mp3",
+   "secs": 1.92,
+   "job_id": "6f9a44ad-1320-4a7a-a075-5ee73bc83504",
+   "raw": "vo-brooks-s08-6.mp3",
+   "rawSecs": 2.04
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 10,
+   "text": "Oh, well, I've been sitting across from you for a while now... I couldn't help but notice you haven't been getting very far with that book of yours.",
+   "file": "vo-brooks-s10-8-t.mp3",
+   "secs": 7.44,
+   "job_id": "b50d0852-ce7f-4d76-b1e7-19d15df3fe25",
+   "raw": "vo-brooks-s10-8.mp3",
+   "rawSecs": 8.28
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 11,
+   "text": "Um, well, I've been a bit distracted.",
+   "file": "vo-bob-s11-9-t.mp3",
+   "secs": 3.34,
+   "job_id": "b1672e67-cfe6-4443-9670-df67f29fd26a",
+   "raw": "vo-bob-s11-9.mp3",
+   "rawSecs": 3.4
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 12,
+   "text": "I can imagine.",
+   "file": "vo-brooks-s12-10-t.mp3",
+   "secs": 0.86,
+   "job_id": "861b205f-4a86-427e-b2c7-b01e4de7d57c",
+   "raw": "vo-brooks-s12-10.mp3",
+   "rawSecs": 0.91
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 13,
+   "text": "Sorry!? ... Do I know you?",
+   "file": "vo-bob-s13-11-t.mp3",
+   "secs": 1.52,
+   "job_id": "1a86c9c8-8b1a-4045-b2cf-e257a8690936",
+   "raw": "vo-bob-s13-11.mp3",
+   "rawSecs": 2.04
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 13,
+   "text": "I doubt that you would.",
+   "file": "vo-brooks-s13-12-t.mp3",
+   "secs": 1.3,
+   "job_id": "efec79bb-0120-46d9-82bd-54ebf91e3cbd",
+   "raw": "vo-brooks-s13-12.mp3",
+   "rawSecs": 1.41
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 13,
+   "text": "Um... OK?",
+   "file": "vo-bob-s13-13-t.mp3",
+   "secs": 1.24,
+   "job_id": "c360f7f0-eb36-4225-93cc-2a1b7415b0d2",
+   "raw": "vo-bob-s13-13.mp3",
+   "rawSecs": 1.8
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 15,
+   "text": "So... what's on your mind, eh?",
+   "file": "vo-brooks-s15-14-t.mp3",
+   "secs": 2.06,
+   "job_id": "b8e7b905-0508-4552-a9f9-67e7beecfc7e",
+   "raw": "vo-brooks-s15-14.mp3",
+   "rawSecs": 2.12
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 15,
+   "text": "... Sorry!?",
+   "file": "vo-bob-s15-15-t.mp3",
+   "secs": 0.7,
+   "job_id": "2dd5590a-38ce-48b9-8441-1ef27356e455",
+   "raw": "vo-bob-s15-15.mp3",
+   "rawSecs": 1.15
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 15,
+   "text": "I said, what's got you so distracted?",
+   "file": "vo-brooks-s15-16-t.mp3",
+   "secs": 2.3,
+   "job_id": "5e5073fe-f139-4540-a55a-0bb4a33e3688",
+   "raw": "vo-brooks-s15-16.mp3",
+   "rawSecs": 2.69
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 15,
+   "text": "Urgh... Work, I guess. Everything really... But that's life, I suppose.",
+   "file": "vo-bob-s15-17-t.mp3",
+   "secs": 6.32,
+   "job_id": "46541d76-20dd-4c06-8d88-8d77a1e436a3",
+   "raw": "vo-bob-s15-17.mp3",
+   "rawSecs": 8.28
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 16,
+   "text": "It's better when it's all over.",
+   "file": "vo-brooks-s16-19-t.mp3",
+   "secs": 1.58,
+   "job_id": "63e3ab61-05d3-40da-aa78-f9441190b545",
+   "raw": "vo-brooks-s16-19.mp3",
+   "rawSecs": 1.65
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 17,
+   "text": "I doubt it.",
+   "file": "vo-bob-s17-20-t.mp3",
+   "secs": 0.8,
+   "job_id": "a3577bc1-88d0-4ef2-a663-81fed04ff8d1",
+   "raw": "vo-bob-s17-20.mp3",
+   "rawSecs": 0.99
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 18,
+   "text": "Sure it is... Nothing to worry about... All the choices you've made, they're all done and dusted.",
+   "file": "vo-brooks-s18a-21-t.mp3",
+   "secs": 6.14,
+   "job_id": "5be5bf5f-a9e4-44ca-998a-d288f57e65dc",
+   "raw": "vo-brooks-s18a-21.mp3",
+   "rawSecs": 7.16
+  },
+  {
+   "who": "william",
+   "voice": "Bob",
+   "voice_id": "ca12fd00-218c-5198-b10c-7d36e768c12c",
+   "n": 19,
+   "text": "I suppose. You some kind of philosopher?",
+   "file": "vo-bob-s19-22-t.mp3",
+   "secs": 2.9,
+   "job_id": "4a7181a6-b45a-4a3a-ad5d-6f79478b42c5",
+   "raw": "vo-bob-s19-22.mp3",
+   "rawSecs": 3.24
+  },
+  {
+   "who": "stranger",
+   "voice": "Brooks",
+   "voice_id": "c2acff45-84b2-4974-892d-89fa2d4e5598",
+   "n": 20,
+   "text": "Haha, no... More like an accountant.",
+   "file": "vo-brooks-s20-23-t.mp3",
+   "secs": 3.22,
+   "job_id": "e1619a8b-1d53-4733-ba7d-492827b77653",
+   "raw": "vo-brooks-s20-23.mp3",
+   "rawSecs": 3.55
+  },
+  {
+   "who": "announcer",
+   "voice": "Isla",
+   "voice_id": "7367e919-3069-5a0b-939e-dfb1c0fd91b4",
+   "n": 21,
+   "text": "Next stop, Edinburgh Waverley.",
+   "file": "vo-isla-s21-24-t.mp3",
+   "secs": 2.34,
+   "job_id": "f06fc2ee-b624-4d1d-b1b7-a926ccbd572e",
+   "raw": "vo-isla-s21-24.mp3",
+   "rawSecs": 2.43
+  }
+ ],
+ "audition_note": "Each candidate read three of his lines (text2speech_v2, ElevenLabs, preset voice, no direction), 2026-11-29, 21 jobs at 0.15 credits each.",
+ "cast": {
+  "william": "Bob",
+  "stranger": "Brooks",
+  "announcer": "Isla"
+ },
+ "announcer": [
+  {
+   "name": "Isla",
+   "voice_id": "7367e919-3069-5a0b-939e-dfb1c0fd91b4",
+   "note": "chosen by name, unheard: a Scottish-named female preset for the station announcement"
+  }
+ ],
+ "cast_note": "Cast 2026-11-29: William, Bob; the Stranger, Brooks. The rest of the script recorded in those voices the same day (21 jobs), the announcement in Isla.",
+ "tightened": "Each take tightened for the cut: silences inside a line capped at 0.38 s, 60 ms of air kept at each end; the recordings as made are kept beside them (`raw`)."
+}

@@ -38,7 +38,7 @@ const seed = seedFrom(qs.get('seed')) ?? 1;
 const weapon = WEAPONS[qs.get('weapon') ?? ''] ?? EPEE;
 const timeScale = Math.min(4, Math.max(0.02, Number(qs.get('time') ?? 1) || 1));
 const lesson = LESSONS.find((l) => l.id === qs.get('lesson')) ?? null;
-const BOUT_FLAGS = ['study', 'auto', 'preview', 'level', 'ai', 'weapon', 'to', 'view', 't', 'still', 'readout', 'time', 'assist', 'seed'];
+const BOUT_FLAGS = ['study', 'auto', 'preview', 'level', 'ai', 'weapon', 'to', 'view', 't', 'still', 'readout', 'time', 'assist', 'seed', 'movement', 'perception', 'sleeve'];
 const mode: 'menu' | 'lesson' | 'bout' = lesson ? 'lesson' : BOUT_FLAGS.some((f) => qs.has(f)) ? 'bout' : 'menu';
 // (the menu has a bout of its own running behind it, two of the AI fencing, from the side on a wide screen and from high
 // behind on a tall one)
@@ -80,6 +80,11 @@ const studyYou: Controller = { intent: () => {
 let studyLap = -1, studyStepped = -1;
 const studyThem: Controller = { intent: () => {
   const lap = Math.floor(bout.t / STUDY.loop), t = studyClock();
+  if (qs.get('study') === 'commitment') {
+    // A small lunge, release, then a larger thrust aborted while still accelerating.
+    const depth = t < 0.7 ? 0 : t < 1.65 ? 0.38 : t < 2.65 ? 0 : t < 2.85 ? 1 : t < 3.8 ? 0 : t < 4.7 ? 0.72 : 0;
+    return { ...idle(), extend: t < 0.5 ? 0.1 : depth > 0 ? 1 : 0.35, lunge: depth > 0, commitment: depth };
+  }
   if (clothStudy) {
     // One second to extend, a full second under tension, then a slow release.
     const phase = clamp(Math.min(t - 0.75, (4.5 - t) / 1.5), 0, 1);
@@ -95,11 +100,12 @@ const studyThem: Controller = { intent: () => {
 } };
 
 const thumbs = new Thumbs(canvas);
+thumbs.dynamic = qs.get('movement') === 'dynamic' && !lesson;
 thumbs.scheme = pick('thumb') === 'point' ? 'point' : 'hand';
 const ai = qs.get('ai') ?? 'sparring';
 const runner = lesson ? new LessonRunner(bout, lesson, seed) : null;
-const them: Controller = study ? studyThem : runner ? runner.coach : ai === 'dummy' ? new Dummy(0) : ai === 'line' ? new Dummy(1) : new Opponent(bout, 1, qs.has('level') ? level.style : SPARRING, seed);
-const standIn = new Opponent(bout, 0, SPARRING, seed + 101);
+const them: Controller = study ? studyThem : runner ? runner.coach : ai === 'dummy' ? new Dummy(0) : ai === 'line' ? new Dummy(1) : new Opponent(bout, 1, qs.has('level') ? level.style : SPARRING, seed, qs.get('perception') === 'strict');
+const standIn = new Opponent(bout, 0, SPARRING, seed + 101, qs.get('perception') === 'strict');
 let driven: Intent | null = null;
 const you: Controller = {
   intent: (dt) => {
@@ -117,6 +123,7 @@ if (qs.get('fabric') === 'old') useFabric(OLD_FABRIC);
 if (qs.get('bib') === 'off') KIT.bib = false;
 if (qs.has('sleevethick')) CLOTH.sleeveThick = Math.max(0, Number(qs.get('sleevethick')) || 0);
 if (qs.has('sleeveunfold')) CLOTH.sleeveUnfold = Math.max(0, Number(qs.get('sleeveunfold')) || 0);
+CLOTH.freeSleeve = qs.get('sleeve') === 'free';
 const renderer = new Renderer(canvas, { cloth: pick('cloth') === 'sim', clothStress: Number(qs.get('clothx') ?? 1) || 1 });
 // (`exposure=0.8`: the camera's exposure, for judging the light)
 if (qs.has('exposure')) renderer.exposure = Number(qs.get('exposure')) || renderer.exposure;

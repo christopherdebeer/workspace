@@ -1,0 +1,47 @@
+{
+ "likeness_landmark_residual_px": 0.9,
+ "panels": {
+  "p1-rear-right": {
+   "outline_iou_above_collar": 0.571,
+   "yaw": -152.2,
+   "pitch": -42.3,
+   "by": "ears and chin, by hand",
+   "residual_px": 6.2
+  },
+  "p2-threequarter-right": {
+   "outline_iou_above_collar": 0.684,
+   "yaw": -37.7,
+   "pitch": 16.3,
+   "by": "face landmarks (rigid)",
+   "residual_px": 4.0
+  },
+  "p3-front": {
+   "outline_iou_above_collar": 0.843,
+   "yaw": 0.4,
+   "pitch": 18.2,
+   "by": "face landmarks (rigid)",
+   "residual_px": 1.0
+  },
+  "p4-front-left": {
+   "outline_iou_above_collar": 0.74,
+   "yaw": 18.4,
+   "pitch": 13.9,
+   "by": "face landmarks (rigid)",
+   "residual_px": 2.3
+  },
+  "p5-rear-left": {
+   "outline_iou_above_collar": 0.563,
+   "yaw": 141.3,
+   "pitch": -29.3,
+   "by": "ears and chin, by hand",
+   "residual_px": 2.6
+  },
+  "p6-rear": {
+   "outline_iou_above_collar": 0.581,
+   "yaw": 180.6,
+   "pitch": -20.1,
+   "by": "ears and chin, by hand",
+   "residual_px": 0.1
+  }
+ }
+}

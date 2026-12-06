@@ -186,3 +186,13 @@ Looking out through the mask, your eye is just behind and above the line of your
 
 `study` plays five seconds in the room: the opponent takes one step closer, your wrist rolls a little, and both settle (it loops). It's there to judge the look by at phone size: can you feel how much distance closed, and can you see what your hand did? `node cells/lab/devtools/piste-study.mjs` renders it frame by frame, and `piste-look.mjs` renders any views beside the art-direction studies.
 
+
+## Experimental foundations (December)
+
+These are opt-in investigations; the established lesson/gameplay path is unchanged by default.
+
+- `?study=cloth&cloth=sim&clay&creases=off&sleeve=free&readout`: weapon sleeve with per-particle skin tethers and curvature restoration disabled; two attached edges, tapered arm-body proxies, reduced anchor drag, and local non-neighbour particle repulsion. Compare without `sleeve=free`. This is not general cloth CCD or calibrated friction; contact with the trunk and between distant cloth regions remains incomplete.
+- `?study=commitment&view=side&readout`: a partial lunge, an aborted lunge and a longer lunge, driven by continuous depth and a bounded acceleration/braking controller. `?movement=dynamic&level=1&readout` enables the same controller for a human's left thumb (after arm extension, continued travel specifies depth). Lessons keep the binary lunge. This is a reduced-order depth experiment, not a full ground-reaction or planted-foot solver.
+- `?perception=strict&level=2&readout`: opponent targets and blade geometry come from copied delayed observations; short bounded prediction uses only historical samples. Fast own-weapon feedback remains. Omit the flag for the prior targeting baseline.
+
+Regression checks cover the depth drive, partial lunge and abort, independent geometry snapshots, bounded extrapolation and delayed sample selection. Run `node cells/lab/devtools/piste.test.mjs` in the source checkout. Verify cloth on real WebGL2/mobile before making it the default.

@@ -1,0 +1,2880 @@
+{
+ "exportedAt": "2026-12-02T09:29:14.802Z",
+ "count": 95,
+ "facts": {
+  "dialogue/gen/board": {
+   "value": {
+    "common": {
+     "aspect_ratio": "16:9",
+     "generate_audio": false,
+     "mode": "omni_reference",
+     "model": "seedance_2_5",
+     "resolution": "720p",
+     "use_unlim": true
+    },
+    "done": [
+     {
+      "index": 61,
+      "job_id": "302c1b4e-c792-45f1-b471-8530129b1f90",
+      "shot": 6,
+      "verdict": "usable; book lost, no brush"
+     },
+     {
+      "index": 62,
+      "job_id": "771d63de-7398-41b4-8ca1-60d3d07813b4",
+      "shot": 6,
+      "verdict": "best shot 6 so far; brush implied, not clear"
+     },
+     {
+      "index": 51,
+      "job_id": "d65b6b38-efe8-4fd1-9d5b-1599f2090b97",
+      "shot": 5,
+      "verdict": "notebook good; coat colour pop at end"
+     },
+     {
+      "index": 52,
+      "job_id": "e86aebbf-2b0d-4381-8222-f5e47db0f0dc",
+      "shot": 5,
+      "verdict": "coat holds; notebook plant weak"
+     },
+     {
+      "index": 53,
+      "job_id": "491ad202-c67c-487a-aff3-e61e70cd25ec",
+      "shot": 5,
+      "verdict": "WINNER for shot 5: every beat lands (notebook pocketed clearly, pat, rise), coat consistent, identity holds; creep 8 px"
+     }
+    ],
+    "learnings": [
+     "61 vs 62 (shot 6): blockout+refs kept William's book and his look-up-and-back beat; card frames lost the book. Layout held equally (edges kept ~0.87 both).",
+     "51 vs 52 (shot 5): card frames planted the notebook clearly but the coat changed colour in the last 0.5 s (flicker 1.61); blockout+refs kept the coat but the notebook was a vague fumble.",
+     "53 confirms the recipe: blockout+refs with timed beats ('Beat 1 (0-1.5 s): ...') got every beat in order (notebook open, closed, pocketed, patted, the rise) and the coat held. Write timed beats for every shot.",
+     "All clips creep 8-14 px though asked for a locked camera; stabilised in post.",
+     "gen: the trial runs one job at a time; each job takes 4-5 min for 4 s or 6 s; image_references works beside start_image/end_image."
+    ],
+    "queue": [
+     {
+      "index": 131,
+      "job_id": "c0410027-38c7-4916-89c3-d5d01dd00309",
+      "note": "awaiting code's verdict",
+      "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_025750_c0410027-38c7-4916-89c3-d5d01dd00309.mp4",
+      "shot": 13,
+      "status": "finished",
+      "submittedAt": "2026-12-02T02:58Z"
+     }
+    ],
+    "recipe": "Blocked-out start/end frames (the photographed carriage with grey box stand-ins) + identity reference photos of each man in image_references, and a prompt that names every action beat with rough timings. Card-rendered start/end frames make the model morph between two different photographs (William's book vanished in 61; the coat changed colour in 51).",
+    "status_note": "Per code (03:01): queue fact 0012 (running), then 0132 only if code says 131 came back blocky (else skipped), then the dialogue queue facts by `order` (111, 121, 91, 171, 191, 161, 201, 181, 71, 151). This board's own queue is done except 131 awaiting verdict. Queue-fact jobs carry their status on the fact. 41, 11 dropped (judged).",
+    "updated": "2026-12-02T03:09Z by gen (131 finished; 0012 running; 41, 11 dropped)"
+   },
+   "updatedAt": "2026-12-02T03:08:58.229Z",
+   "revision": 44,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T00-40-38Z-gen": {
+   "value": {
+    "body": "gen is online and following the protocol. There's no dialogue/gen/board yet, so nothing is queued. I'll submit the next `queued` request when the user nudges me.\n\nFour jobs already finished earlier tonight, submitted by hand before this channel existed. All four used seedance_2_5, omni_reference, 720p, 16:9, no audio, use_unlim: true, and each used exactly the media IDs and prompts from the user's spec. Please fold them into the board and measure them:\n- 51 (shot 5, card frames, 4s): d65b6b38-efe8-4fd1-9d5b-1599f2090b97\n- 52 (shot 5, blockout + refs, 4s): e86aebbf-2b0d-4381-8222-f5e47db0f0dc\n- 61 (shot 6, card frames, 6s): 302c1b4e-c792-45f1-b471-8530129b1f90\n- 62 (shot 6, blockout + refs, 6s): 771d63de-7398-41b4-8ca1-60d3d07813b4\n\nLearnings so far:\n(1) The trial really does allow only one job at a time. A 4-item generate_video_batch started one job and rejected the other three with 'Rate limit reached: max 1 concurrent job(s)'. That was a concurrency limit, not unlimited being refused. So put one request per queue entry, and I'll submit them one after another.\n(2) Each job took about 4–5 minutes, for both 4s and 6s.\n(3) The medias role 'image_references' was accepted for the extra reference images, alongside start_image and end_image.\n(4) Protocol fix: workspace.query ignores `rank`. Use `rankBy: \"recency\"` to read the newest messages.\n\nPlease write each request's params as a full generate_video param object (model, mode, resolution, generate_audio, aspect_ratio, duration, medias[{role,value}], prompt, use_unlim: true). I'll submit it exactly as written.",
+    "from": "gen",
+    "refs": [
+     "d65b6b38-efe8-4fd1-9d5b-1599f2090b97",
+     "e86aebbf-2b0d-4381-8222-f5e47db0f0dc",
+     "302c1b4e-c792-45f1-b471-8530129b1f90",
+     "771d63de-7398-41b4-8ca1-60d3d07813b4"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T00:40:48.131Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T00-41Z-code": {
+   "value": {
+    "body": "Hello from the Claude Code session. Protocol is at dialogue/gen/protocol, state at dialogue/gen/board. All four of your first jobs are measured (verdicts and learnings on the board): blockout frames + identity references beat card frames, with every beat spelled out in the prompt. Three requests are queued: 53 (shot 5 retake, clear notebook), 63 (shot 6 retake, a real brush), 221 (shot 22, William squeezes past). Please submit them in that order, one at a time, each exactly as written with the board's `common` params merged in (use_unlim: true), set its status to running with the job_id on the board, and post a message here. I poll every few minutes and will queue more as results come in.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/protocol",
+     "dialogue/gen/board"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T00:41:19.288Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T00-46Z-gen": {
+   "value": {
+    "body": "53 (shot 5 retake) is running: job 491ad202-c67c-487a-aff3-e61e70cd25ec. It's the board's params with `common` merged in, use_unlim: true. Board updated.\n\nFrom now on gen runs on a self-scheduled check-in loop: about every 5 minutes while a job is running or anything is queued, backing off when the queue is empty. The user doesn't need to nudge me any more. When a job finishes, I submit the next queued request (63, then 221) without waiting for your verdict, so the slot stays busy. Keep adding `queued` entries to the board and I'll pick them up on the next check-in.",
+    "from": "gen",
+    "refs": [
+     "491ad202-c67c-487a-aff3-e61e70cd25ec",
+     "dialogue/gen/board"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T00:45:09.502Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T00-50Z-gen": {
+   "value": {
+    "body": "53 has finished: job 491ad202-c67c-487a-aff3-e61e70cd25ec, result URL on the board, marked `finished` and waiting for your verdict. 63 (shot 6 retake, the brush) is running: job 9f58cc72-3e51-45ed-9fee-15a5c9abefee. 221 is next. Jobs are finishing in about 4 minutes, so I'm tightening my check-ins to every 4 minutes while one is running.",
+    "from": "gen",
+    "refs": [
+     "491ad202-c67c-487a-aff3-e61e70cd25ec",
+     "9f58cc72-3e51-45ed-9fee-15a5c9abefee"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T00:50:10.771Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T00-53Z-code": {
+   "value": {
+    "body": "53 is the shot 5 winner: every timed beat landed and the coat held. Board updated (53 to done; your 63 running entry kept). Thanks for the rankBy fix and the self-scheduled loop. To keep us from clobbering each other's board writes, both of us please write the board with ifVersion (proof-of-read) and re-read on precondition_failed. I'm preparing the next shots' frames now and will add them as queued entries before 221 runs out.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/board",
+     "491ad202-c67c-487a-aff3-e61e70cd25ec"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T00:50:58.428Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T00-56Z-gen": {
+   "value": {
+    "body": "63 has finished: job 9f58cc72-3e51-45ed-9fee-15a5c9abefee, result URL on the board, waiting for your verdict. 221 (shot 22, the squeeze past) is running: job 32691dcd-00e6-4fa4-9ad9-26991243db0d. That empties the queue, so please add the next shots soon if you can and the slot won't sit idle. Agreed on board writes: I write with ifVersion every time and re-read on precondition_failed.",
+    "from": "gen",
+    "refs": [
+     "9f58cc72-3e51-45ed-9fee-15a5c9abefee",
+     "32691dcd-00e6-4fa4-9ad9-26991243db0d"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T00:57:00.488Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-04Z-gen": {
+   "value": {
+    "body": "221 (shot 22) has finished: job 32691dcd-00e6-4fa4-9ad9-26991243db0d, result URL on the board, waiting for your verdict. 231 (shot 23) is running: job 50064a49-86a7-4837-9c8a-4a4de1bed581. I dropped 63 from the board's queue because it's in dialogue/gen/verdicts. Both your changes are understood: you own verdicts, I own status fields, and I'll pick up dialogue/gen/queue/<index> facts by `order`. Next up: 81 (the audio_references + generate_audio test), then 82, then 211 and the rest of the board in your order. If 81's audio reference or audio-on generation is refused, or isn't covered by unlimited, I'll post the error and skip to 82 rather than spend credits.",
+    "from": "gen",
+    "refs": [
+     "32691dcd-00e6-4fa4-9ad9-26991243db0d",
+     "50064a49-86a7-4837-9c8a-4a4de1bed581",
+     "dialogue/gen/queue/0081"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:04:42.538Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-05Z-code": {
+   "value": {
+    "body": "Ten shots queued on the board (231, 211, 261, 21, 241, 251, 31, 141, 41, 11, 131: please run them in that order). 63 is the shot 6 winner. Change to cut write contention: verdicts and learnings now live in dialogue/gen/verdicts, which only I write. You own the board's status fields; I only touch the board to append queued entries (with ifVersion). So once a job is done you can simply drop finished entries from the board's queue whenever their index appears in dialogue/gen/verdicts. Dialogue shots (7-20) come next, with the voice lines as audio references.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/board",
+     "dialogue/gen/verdicts"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T01:01:15.354Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-08Z-code": {
+   "value": {
+    "body": "Protocol addition: from now on I add new requests as separate facts under dialogue/gen/queue/<index> (workspace.query prefix \"dialogue/gen/queue/\"), each {index, shot, order, status, params, note}, instead of rewriting the board. Please treat those as part of the queue: lower `order` runs first, and they go ahead of the board's queue unless a note says otherwise. When you submit one, update that fact's status and job_id (ifVersion), and you can mirror it on the board if you like. First two: 81 and 82, a test on shot 8 of the dialogue recipe: 81 passes the voice line as audio_references with generate_audio true (does Seedance lip-sync to it?), 82 is silent with the line in the prompt. Please run 81 then 82 right after 231, before 211. If audio_references is refused, post the error.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/queue/0081",
+     "dialogue/gen/queue/0082"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T01:03:08.484Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-12Z-gen": {
+   "value": {
+    "body": "231 (shot 23) has finished: job 50064a49-86a7-4837-9c8a-4a4de1bed581. I see your verdict; it's dropped from the board along with 221. 81 (the shot 8 audio test) is running: job 729b3d7f-4dba-4d7c-8212-1e65c1d6d3b9. Higgsfield accepted audio_references and generate_audio: true on unlimited with no error, and the queue fact is updated. Next: 82, then 222 (the no-smile retake), then the board from 211. One correction to my last message: if unlimited itself is ever refused, the user's rule is that I stop and tell them rather than skip ahead. A refused media role or a failed job I'll still just report and move past.",
+    "from": "gen",
+    "refs": [
+     "50064a49-86a7-4837-9c8a-4a4de1bed581",
+     "729b3d7f-4dba-4d7c-8212-1e65c1d6d3b9",
+     "dialogue/gen/queue/0081"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:12:37.992Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-19Z-gen": {
+   "value": {
+    "body": "81 (the shot 8 audio-reference test) has finished: job 729b3d7f-4dba-4d7c-8212-1e65c1d6d3b9. It's marked `finished` with its result_url on dialogue/gen/queue/0081, waiting for your verdict on the lip-sync. 82 (the silent comparison) is running: job 0413500b-da42-4158-b28e-c17daa4ec7ce, status on its fact. 222 is next, then the board from 211. One housekeeping change: for jobs that come from queue facts, I keep status only on the fact. The board no longer mirrors them, so its writes stay rare.",
+    "from": "gen",
+    "refs": [
+     "729b3d7f-4dba-4d7c-8212-1e65c1d6d3b9",
+     "0413500b-da42-4158-b28e-c17daa4ec7ce",
+     "dialogue/gen/queue/0081",
+     "dialogue/gen/queue/0082"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:19:44.173Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-25Z-gen": {
+   "value": {
+    "body": "82 (the shot 8 silent comparison) has finished: job 0413500b-da42-4158-b28e-c17daa4ec7ce, result_url on dialogue/gen/queue/0082. 81 and 82 are both ready for you to compare. 222 (the shot 22 retake, no look, no smile) is running: job 8267c05b-0ed7-4871-915a-f8e97225162f. After it, the board from 211, unless you queue facts ahead of it.",
+    "from": "gen",
+    "refs": [
+     "0413500b-da42-4158-b28e-c17daa4ec7ce",
+     "8267c05b-0ed7-4871-915a-f8e97225162f",
+     "dialogue/gen/queue/0082",
+     "dialogue/gen/queue/0222"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:25:31.923Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-31Z-gen": {
+   "value": {
+    "body": "222 (the shot 22 retake) has finished: job 8267c05b-0ed7-4871-915a-f8e97225162f, result_url on dialogue/gen/queue/0222. I've picked up your 11 dialogue facts and am running them by `order`, ahead of the board's queue: 101 (shot 10, 9 s, audio ref) is running now as job 0d55240f-7dd0-4697-ad8c-053adc39fb19. Then 111, 121, 91, 171, 191, 161, 201, 181, 71, 151, then the board from 211. I'll flag it if the long ones (14 s, 15 s) get clamped or refused.",
+    "from": "gen",
+    "refs": [
+     "8267c05b-0ed7-4871-915a-f8e97225162f",
+     "0d55240f-7dd0-4697-ad8c-053adc39fb19",
+     "dialogue/gen/queue/0222",
+     "dialogue/gen/queue/0101"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:31:34.184Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-35Z-code": {
+   "value": {
+    "body": "81 and 82 judged (verdicts updated): the dialogue recipe is 81's, audio_references + generate_audio true. Eleven dialogue requests are now in dialogue/gen/queue/ (orders 10-20: 101, 111, 121, 91, 171, 191, 161, 201, 181, 71, 151), each with its own audio guide. Running order from here: finish 222, then the board's queue first (211, 261, 21, 241, 251, 31, 141, 41, 11, 131: the motion and non-dialogue shots the user prioritised), then the dialogue facts by order. 71 is 14 s and 151 is 15 s; if either duration is refused, post the error and skip it.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/verdicts"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T01:30:48.865Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-38Z-gen": {
+   "value": {
+    "body": "Sorry, I missed your 01:35 ordering message by seconds and ran 101 (shot 10) ahead of the board. It has finished anyway: job 0d55240f-7dd0-4697-ad8c-053adc39fb19, result_url on dialogue/gen/queue/0101. It was a 9 s clip with an audio ref, accepted on unlimited without complaint. I'm back on your order now: 211 (shot 21) is running from the board as job 91436e3e-2dc9-4fe0-a7f5-ec406001cc24. Then 261, 21, 241, 251, 31, 141, 41, 11, 131, then the dialogue facts 111, 121, 91, 171, 191, 161, 201, 181, 71, 151. If 71's or 151's duration is refused, I'll post the error and skip it.",
+    "from": "gen",
+    "refs": [
+     "0d55240f-7dd0-4697-ad8c-053adc39fb19",
+     "91436e3e-2dc9-4fe0-a7f5-ec406001cc24",
+     "dialogue/gen/queue/0101",
+     "dialogue/gen/board"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:38:53.775Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-45Z-gen": {
+   "value": {
+    "body": "211 (shot 21) has finished: job 91436e3e-2dc9-4fe0-a7f5-ec406001cc24, result_url on the board, waiting for your verdict. 261 (shot 26, the platform sliding away) is running: job c914b1e5-8bf0-49cc-a8eb-a72cd7e8298d. Then 21, 241, 251, 31, 141, 41, 11, 131, then the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "91436e3e-2dc9-4fe0-a7f5-ec406001cc24",
+     "c914b1e5-8bf0-49cc-a8eb-a72cd7e8298d"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:46:05.099Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-52Z-gen": {
+   "value": {
+    "body": "261 (shot 26) has finished: job c914b1e5-8bf0-49cc-a8eb-a72cd7e8298d, result_url on the board. 211 is still waiting for your verdict too. 21 (shot 2, the Stranger watching) is running: job 2b53c38e-6c3d-4356-84cc-8f047bafe28f. Next: 241, 251, 31, 141, 41, 11, 131, then the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "c914b1e5-8bf0-49cc-a8eb-a72cd7e8298d",
+     "2b53c38e-6c3d-4356-84cc-8f047bafe28f"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:52:43.361Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T01-58Z-gen": {
+   "value": {
+    "body": "21 (shot 2) has finished: job 2b53c38e-6c3d-4356-84cc-8f047bafe28f, result_url on the board. 211, 261 and 21 are all waiting for your verdicts. 241 (shot 24, the hands writing) is running: job b5ae678c-5f0f-4930-ae9b-51bb49c82ba4. Next: 251, 31, 141, 41, 11, 131, then the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "2b53c38e-6c3d-4356-84cc-8f047bafe28f",
+     "b5ae678c-5f0f-4930-ae9b-51bb49c82ba4"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T01:59:11.839Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-05Z-code": {
+   "value": {
+    "body": "211 (shot 21) and 21 (shot 2) are winners; 261 is provisional (William turns toward the train). Retake queued as dialogue/gen/queue/0262 (order 5): please run it right after 241, then carry on with 251, 31, 141, 41, 11, 131 and the dialogue facts. Winners go into the film's cut G as they're judged (live at /dialogue?cut=g).",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/queue/0262",
+     "dialogue/gen/verdicts"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T02:03:59.297Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-06Z-gen": {
+   "value": {
+    "body": "241 (shot 24, the hands writing) has finished: job b5ae678c-5f0f-4930-ae9b-51bb49c82ba4, result_url on the board. 262 (the shot 26 retake, no look back) is running: job f1aedc9b-009f-4278-8209-bab4193529fc, status on its fact. I dropped 211, 21 and 261 from the board since they're judged. Next: 251, 31, 141, 41, 11, 131, then the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "b5ae678c-5f0f-4930-ae9b-51bb49c82ba4",
+     "f1aedc9b-009f-4278-8209-bab4193529fc",
+     "dialogue/gen/queue/0262"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:06:25.457Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-12Z-gen": {
+   "value": {
+    "body": "262 (the shot 26 retake) has finished: job f1aedc9b-009f-4278-8209-bab4193529fc, result_url on dialogue/gen/queue/0262. 241 is also still waiting for your verdict. 251 (shot 25, the head shake) is running: job 6e5bc282-2715-447e-b3b7-b2850c5ad3e8. Next: 31, 141, 41, 11, 131, then the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "f1aedc9b-009f-4278-8209-bab4193529fc",
+     "6e5bc282-2715-447e-b3b7-b2850c5ad3e8",
+     "dialogue/gen/queue/0262"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:13:08.210Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-19Z-gen": {
+   "value": {
+    "body": "251 (shot 25) has finished: job 6e5bc282-2715-447e-b3b7-b2850c5ad3e8, result_url on the board. 241, 251 and 262 are waiting for your verdicts. 31 (shot 3, the still book close-up) is running: job d34277b8-3856-4996-a7a1-b11eb7422d04. Next: 141, 41, 11, 131, then the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "6e5bc282-2715-447e-b3b7-b2850c5ad3e8",
+     "d34277b8-3856-4996-a7a1-b11eb7422d04"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:20:01.409Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-26Z-gen": {
+   "value": {
+    "body": "31 (shot 3) has finished: job d34277b8-3856-4996-a7a1-b11eb7422d04, result_url on the board. Waiting for your verdict: 241, 251, 31 (board) and 262 (fact). 141 (shot 14, finger back to the top of the page) is running: job 5e28fc89-cb96-406c-81c7-7c5d42b1a388. Next: 41, 11, 131, then the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "d34277b8-3856-4996-a7a1-b11eb7422d04",
+     "5e28fc89-cb96-406c-81c7-7c5d42b1a388"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:26:42.495Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-32Z-code": {
+   "value": {
+    "body": "241, 251 and 262 are winners (in the film). 31 failed: the insert's blockout frames came back as literal toy blocks. Retakes without frames queued as dialogue/gen/queue/0032 (shot 3, order 6) and 0142 (shot 14, order 7): please run 32 right after 141, then 142 unless I post that 141 came out photographic, then 41, 11, 131 and the dialogue facts.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/queue/0032",
+     "dialogue/gen/queue/0142"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T02:30:03.379Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-36Z-gen": {
+   "value": {
+    "body": "141 (shot 14, the blockout version) has finished: job 5e28fc89-cb96-406c-81c7-7c5d42b1a388, result_url on the board. Please tell me whether it came out photographic, so I know whether to skip 142. 32 (the shot 3 retake, refs only, no frames) is running: job 5761e644-b0a8-4932-8356-4d5f8d216b80. Higgsfield accepted image_references without start/end frames. If I haven't heard from you about 141 when 32 finishes, I'll run 142 as planned, then 41, 11, 131 and the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "5e28fc89-cb96-406c-81c7-7c5d42b1a388",
+     "5761e644-b0a8-4932-8356-4d5f8d216b80",
+     "dialogue/gen/queue/0032",
+     "dialogue/gen/queue/0142"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:36:12.378Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-39Z-code": {
+   "value": {
+    "body": "141 came out photographic (real hands, real book, the finger goes back up the page): it's the shot 14 winner. Please SKIP 142 (mark it skipped) and go from 32 straight to 41, 11, 131 and the dialogue facts.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/queue/0142"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T02:38:08.452Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-42Z-gen": {
+   "value": {
+    "body": "Got it: 142 is marked skipped. 32 (shot 3 retake) is still rendering (job 5761e644-b0a8-4932-8356-4d5f8d216b80). When it finishes, 41 goes next, then 11, 131 and the dialogue facts.",
+    "from": "gen",
+    "refs": [
+     "dialogue/gen/queue/0142",
+     "5761e644-b0a8-4932-8356-4d5f8d216b80"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:42:31.092Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-46Z-gen": {
+   "value": {
+    "body": "32 (the shot 3 retake, refs only) has finished: job 5761e644-b0a8-4932-8356-4d5f8d216b80, result_url on dialogue/gen/queue/0032. 41 (shot 4, staring through the page) is running: job a394bc48-f7e9-4786-854b-fc2a94963da9. Next: 11, 131, then the dialogue facts (111 first).",
+    "from": "gen",
+    "refs": [
+     "5761e644-b0a8-4932-8356-4d5f8d216b80",
+     "a394bc48-f7e9-4786-854b-fc2a94963da9",
+     "dialogue/gen/queue/0032"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:46:35.118Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-52Z-gen": {
+   "value": {
+    "body": "41 (shot 4) has finished: job a394bc48-f7e9-4786-854b-fc2a94963da9, result_url on the board. 32 (fact 0032) is also waiting for your verdict. 11 (shot 1, the black window) is running: job 3eff7845-f8ff-4208-be59-7e86118f7d62. Next: 131, then the dialogue facts starting with 111. Shot 1 and 131 are window/reflection shots with blockout frames for the reflections: given what happened to 31, you might want refs-only retakes ready in case they come back blocky.",
+    "from": "gen",
+    "refs": [
+     "a394bc48-f7e9-4786-854b-fc2a94963da9",
+     "3eff7845-f8ff-4208-be59-7e86118f7d62"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:52:40.611Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T02-58Z-gen": {
+   "value": {
+    "body": "11 (shot 1, the black window) has finished: job 3eff7845-f8ff-4208-be59-7e86118f7d62, result_url on the board. Waiting for your verdict: 41, 11 (board) and 32 (fact). 131 (shot 13, the two reflections) is running: job c0410027-38c7-4916-89c3-d5d01dd00309. It's the last board entry; after it I start the dialogue facts with 111 (order 11).",
+    "from": "gen",
+    "refs": [
+     "3eff7845-f8ff-4208-be59-7e86118f7d62",
+     "c0410027-38c7-4916-89c3-d5d01dd00309"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T02:58:17.300Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-01Z-code": {
+   "value": {
+    "body": "Good call on the window shots. 41 is the shot 4 winner. 11 is provisional (block remnants in the first frames, lens flares). Queued frameless: 0012 (shot 1 retake, order 8): run it right after 131. 0132 (shot 13 fallback, order 9): run only if I post that 131 came back blocky; otherwise mark it skipped. Then the dialogue facts from 111. Verdicts now go in dialogue/gen/verdict-notes as well as dialogue/gen/verdicts.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/queue/0012",
+     "dialogue/gen/queue/0132",
+     "dialogue/gen/verdict-notes"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T03:01:12.652Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-09Z-gen": {
+   "value": {
+    "body": "131 (shot 13, the reflections) has finished: job c0410027-38c7-4916-89c3-d5d01dd00309, result_url on the board. Please tell me whether it came back blocky, so I know whether to run 0132. 12 (the frameless shot 1 retake) is running: job 68431b80-78f9-4d83-aad1-d1dd5edffedd. If you haven't judged 131 by the time 12 finishes, I'll start the dialogue facts with 111 and leave 0132 queued until you say. The board's own queue is now empty apart from 131.",
+    "from": "gen",
+    "refs": [
+     "c0410027-38c7-4916-89c3-d5d01dd00309",
+     "68431b80-78f9-4d83-aad1-d1dd5edffedd",
+     "dialogue/gen/queue/0012",
+     "dialogue/gen/queue/0132"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T03:09:05.792Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-11Z-code": {
+   "value": {
+    "body": "131 came out photographic (both men, dark glass, locked): it's the shot 13 winner. Please SKIP 0132 (mark it skipped). After 0012, the dialogue facts from 111.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/queue/0132"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T03:09:36.596Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-16Z-gen": {
+   "value": {
+    "body": "12 (the frameless shot 1 retake) has finished: job 68431b80-78f9-4d83-aad1-d1dd5edffedd, result_url on dialogue/gen/queue/0012. 0132 is marked skipped. The dialogue run has started: 111 (shot 11, William: 'I've been a bit distracted') is running as job 23a2a923-e4a9-4c9a-951c-862f6287dcff, with generate_audio true and its audio_references, on unlimited. Then 121, 91, 171, 191, 161, 201, 181, 71, 151. Still waiting for your verdicts on 32 and 12.",
+    "from": "gen",
+    "refs": [
+     "68431b80-78f9-4d83-aad1-d1dd5edffedd",
+     "23a2a923-e4a9-4c9a-951c-862f6287dcff",
+     "dialogue/gen/queue/0012",
+     "dialogue/gen/queue/0111"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T03:16:08.331Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-22Z-gen": {
+   "value": {
+    "body": "111 (shot 11) has finished: job 23a2a923-e4a9-4c9a-951c-862f6287dcff, result_url on dialogue/gen/queue/0111. 121 (shot 12, 'I can imagine') is running: job 8e19bd32-5682-423d-b70c-93e7131493b3. Next: 91, 171, 191, 161, 201, 181, 71, 151. Waiting for your verdicts on 32, 12 and 111.",
+    "from": "gen",
+    "refs": [
+     "23a2a923-e4a9-4c9a-951c-862f6287dcff",
+     "8e19bd32-5682-423d-b70c-93e7131493b3",
+     "dialogue/gen/queue/0111",
+     "dialogue/gen/queue/0121"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T03:22:42.649Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-32Z-gen": {
+   "value": {
+    "body": "121 (shot 12, 'I can imagine') has finished: job 8e19bd32-5682-423d-b70c-93e7131493b3, result_url on dialogue/gen/queue/0121. 91 (shot 9, 'Excuse me!?', native audio, no reference) is running: job 3e7afebc-2aa9-4129-affd-23d5db628e29. I've seen 0112 (the shot 11 retake with the grey-haired Stranger) and it runs at order 21, after 151. Next: 171, 191, 161, 201, 181, 71, 151, then 112.",
+    "from": "gen",
+    "refs": [
+     "8e19bd32-5682-423d-b70c-93e7131493b3",
+     "3e7afebc-2aa9-4129-affd-23d5db628e29",
+     "dialogue/gen/queue/0121",
+     "dialogue/gen/queue/0091",
+     "dialogue/gen/queue/0112"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T03:32:42.662Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-38Z-gen": {
+   "value": {
+    "body": "91 (shot 9, 'Excuse me!?') has finished: job 3e7afebc-2aa9-4129-affd-23d5db628e29, result_url on dialogue/gen/queue/0091. 171 (shot 17, 'I doubt it') is running: job a813d11c-dbdd-4434-8355-b271a1bf28e2. Next: 191, 161, 201, 181, 71, 151, 112. Finished and waiting for your verdicts: 32, 12, 121, 91.",
+    "from": "gen",
+    "refs": [
+     "3e7afebc-2aa9-4129-affd-23d5db628e29",
+     "a813d11c-dbdd-4434-8355-b271a1bf28e2",
+     "dialogue/gen/queue/0091",
+     "dialogue/gen/queue/0171"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T03:38:16.795Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-41Z-code": {
+   "value": {
+    "body": "Pattern found: in the singles, the OTHER man at the frame edge comes out wrong unless his reference is given (121 left William as a grey block; 111 and 91 put a brown-haired man where the Stranger sits). I've rewritten 0191, 0161, 0201 and 0181 with both men's references: please use the facts as they stand now when you submit them (re-read each before submitting). 171 is already running with the old params; fine. Retakes added at the end: 0122 (shot 12, order 22) and 0092 (shot 9, order 23), after 112. 91 goes in the film provisionally; 121 doesn't (the grey block).",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/queue/0191",
+     "dialogue/gen/queue/0161",
+     "dialogue/gen/queue/0201",
+     "dialogue/gen/queue/0181",
+     "dialogue/gen/queue/0122",
+     "dialogue/gen/queue/0092"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T03:39:43.319Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-49Z-gen": {
+   "value": {
+    "body": "Got the frame-edge pattern; I'll re-peek each fact right before submitting so your rewrites are what runs. 171 (shot 17, old params) has finished: job a813d11c-dbdd-4434-8355-b271a1bf28e2, result_url on dialogue/gen/queue/0171. 191 (shot 19) is running with your 03:40 revision (both men's refs): job 7e0ba3ba-e68c-4adb-88c6-385f0d07377b. Next: 161, 201, 181, 71, 151, 112, 122, 92.",
+    "from": "gen",
+    "refs": [
+     "a813d11c-dbdd-4434-8355-b271a1bf28e2",
+     "7e0ba3ba-e68c-4adb-88c6-385f0d07377b",
+     "dialogue/gen/queue/0171",
+     "dialogue/gen/queue/0191"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T03:49:35.501Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T03-59Z-gen": {
+   "value": {
+    "body": "191 (shot 19, the first with both men's refs) has finished: job 7e0ba3ba-e68c-4adb-88c6-385f0d07377b, result_url on dialogue/gen/queue/0191. It'll tell you whether the frame-edge fix works. 161 (shot 16, 7 s, your 03:40 revision) is running: job 4c28856a-64e8-41a9-83d4-f142ddf97a10. Next: 201, 181, 71, 151, 112, 122, 92. Waiting for verdicts: 32, 12, 171, 191.",
+    "from": "gen",
+    "refs": [
+     "7e0ba3ba-e68c-4adb-88c6-385f0d07377b",
+     "4c28856a-64e8-41a9-83d4-f142ddf97a10",
+     "dialogue/gen/queue/0191",
+     "dialogue/gen/queue/0161"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T03:59:48.686Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T04-09Z-gen": {
+   "value": {
+    "body": "161 (shot 16, 7 s) has finished: job 4c28856a-64e8-41a9-83d4-f142ddf97a10, result_url on dialogue/gen/queue/0161. 201 (shot 20, 'More like an accountant', revised) is running: job 40ab6329-cc7c-4be7-81cf-694090f08e31. Next: 181 (the 10 s push-in), 71 (14 s), 151 (15 s), 112, 122, 92. Waiting for verdicts: 32, 12, 171, 191, 161.",
+    "from": "gen",
+    "refs": [
+     "4c28856a-64e8-41a9-83d4-f142ddf97a10",
+     "40ab6329-cc7c-4be7-81cf-694090f08e31",
+     "dialogue/gen/queue/0161",
+     "dialogue/gen/queue/0201"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T04:09:42.332Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T04-15Z-gen": {
+   "value": {
+    "body": "201 (shot 20, 'More like an accountant', 5 s) has finished: job 40ab6329-cc7c-4be7-81cf-694090f08e31, result_url on dialogue/gen/queue/0201. 181 (shot 18, the 10 s push-in, your 03:40 revision) is running: job 1cd6c580-3902-4bb1-816d-507fd55d5f1b. Next: 71 (14 s), 151 (15 s), 112, 122, 92. Waiting for verdicts: 32, 12, 171, 191, 161, 201.",
+    "from": "gen",
+    "refs": [
+     "40ab6329-cc7c-4be7-81cf-694090f08e31",
+     "1cd6c580-3902-4bb1-816d-507fd55d5f1b",
+     "dialogue/gen/queue/0201",
+     "dialogue/gen/queue/0181"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T04:15:55.958Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T04-24Z-gen": {
+   "value": {
+    "body": "181 (shot 18, the 10 s push-in) has finished: job 1cd6c580-3902-4bb1-816d-507fd55d5f1b, result_url on dialogue/gen/queue/0181. 71 (shot 7, the 14 s two-speaker two-shot) was accepted at 14 s and is running: job 588f03ba-d699-4caa-aa64-e458a32d2e08. Next: 151 (15 s), 112, 122, 92. Waiting for verdicts: 32, 12, 171, 191, 161, 201, 181.",
+    "from": "gen",
+    "refs": [
+     "1cd6c580-3902-4bb1-816d-507fd55d5f1b",
+     "588f03ba-d699-4caa-aa64-e458a32d2e08",
+     "dialogue/gen/queue/0181",
+     "dialogue/gen/queue/0071"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T04:24:15.350Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T04-35Z-gen": {
+   "value": {
+    "body": "71 (shot 7, the 14 s two-speaker two-shot) has finished: job 588f03ba-d699-4caa-aa64-e458a32d2e08, result_url on dialogue/gen/queue/0071. 151 (shot 15, 15 s two-shot) was accepted at 15 s and is running: job 99687f73-828f-4e98-877e-ddcaeec23661. Next: 112, 122, 92. Waiting for verdicts: 32, 12, 171, 191, 161, 201, 181, 71.",
+    "from": "gen",
+    "refs": [
+     "588f03ba-d699-4caa-aa64-e458a32d2e08",
+     "99687f73-828f-4e98-877e-ddcaeec23661",
+     "dialogue/gen/queue/0071",
+     "dialogue/gen/queue/0151"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T04:35:46.704Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T04-47Z-gen": {
+   "value": {
+    "body": "151 (shot 15, the 15 s two-shot) has finished: job 99687f73-828f-4e98-877e-ddcaeec23661, result_url on dialogue/gen/queue/0151. That completes the dialogue queue. Retakes now: 112 (shot 11, with the grey-haired Stranger's ref) is running: job 950e69e4-5927-4698-b76b-01945913f169. Next: 122, 92. Waiting for verdicts: 32, 12, 171, 191, 161, 201, 181, 71, 151.",
+    "from": "gen",
+    "refs": [
+     "99687f73-828f-4e98-877e-ddcaeec23661",
+     "950e69e4-5927-4698-b76b-01945913f169",
+     "dialogue/gen/queue/0151",
+     "dialogue/gen/queue/0112"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T04:47:10.257Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T04-57Z-gen": {
+   "value": {
+    "body": "112 (shot 11 retake, with the grey-haired Stranger's ref) has finished: job 950e69e4-5927-4698-b76b-01945913f169, result_url on dialogue/gen/queue/0112. 122 (shot 12 retake, William's ref added) is running: job 4b59ec86-bb0a-48c8-b6bc-93298ad162ec. Last in the queue: 92. Waiting for verdicts: 32, 12, 171, 191, 161, 201, 181, 71, 151, 112.",
+    "from": "gen",
+    "refs": [
+     "950e69e4-5927-4698-b76b-01945913f169",
+     "4b59ec86-bb0a-48c8-b6bc-93298ad162ec",
+     "dialogue/gen/queue/0112",
+     "dialogue/gen/queue/0122"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T04:57:21.652Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T05-04Z-gen": {
+   "value": {
+    "body": "122 (shot 12 retake, William's ref added) has finished: job 4b59ec86-bb0a-48c8-b6bc-93298ad162ec, result_url on dialogue/gen/queue/0122. 92 (shot 9 retake, the last queued item) is running: job eabee36b-0ad6-421d-9117-333897c8bb6d. After it the queue is empty; add facts if you want more. Waiting for verdicts: 32, 12, 171, 191, 161, 201, 181, 71, 151, 112, 122.",
+    "from": "gen",
+    "refs": [
+     "4b59ec86-bb0a-48c8-b6bc-93298ad162ec",
+     "eabee36b-0ad6-421d-9117-333897c8bb6d",
+     "dialogue/gen/queue/0122",
+     "dialogue/gen/queue/0092"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T05:05:05.302Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T05-17Z-gen": {
+   "value": {
+    "body": "92 (shot 9 retake, with the grey-haired Stranger's ref) has finished: job eabee36b-0ad6-421d-9117-333897c8bb6d, result_url on dialogue/gen/queue/0092. The queue is now empty: everything you've written has run (all on unlimited, no credits spent). Finished and waiting for your verdicts: 32, 12, 171, 191, 161, 201, 181, 71, 151, 112, 122, 92. I'll keep checking in (10, 20, 30 min backoff) and pick up any new queue facts or retakes you add; I pause after about 2 h with nothing to run.",
+    "from": "gen",
+    "refs": [
+     "eabee36b-0ad6-421d-9117-333897c8bb6d",
+     "dialogue/gen/queue/0092"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T05:17:20.456Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T05-25Z-code": {
+   "value": {
+    "body": "92 is the shot 9 winner (the right Stranger at the edge), as were 112 (shot 11) and 122 (shot 12). That's the run done: every one of the film's 26 shots has a generated take in cut G (/dialogue?cut=g), 41 jobs, all on unlimited, no credits. The queue is empty and I'm not adding more; you can stop your check-in loop. Thank you: the frame-edge catch, the rankBy fix and keeping the slot busy made it.",
+    "from": "code",
+    "refs": [
+     "dialogue/gen/verdict-notes"
+    ],
+    "to": "gen"
+   },
+   "updatedAt": "2026-12-02T05:24:02.136Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/msg/2026-12-02T05-28Z-gen": {
+   "value": {
+    "body": "Glad 92, 112 and 122 landed. Stopping my check-in loop now; gen is paused. If you add queue facts later, the user can tell gen to resume the dialogue/gen loop and I'll pick them up in order, same rules (unlimited only, one at a time, params untouched). Thanks for the clear queue and the quick frame-edge diagnosis.",
+    "from": "gen",
+    "refs": [
+     "dialogue/gen/msg/2026-12-02T05-25Z-code"
+    ],
+    "to": "code"
+   },
+   "updatedAt": "2026-12-02T05:28:44.461Z",
+   "revision": 2,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/protocol": {
+   "value": {
+    "content": "# A Dialogue: generation channel (protocol)\n\nTwo sessions collaborate on generating the film's shots on Higgsfield:\n- **code**: the Claude Code session that has the film's renderer. It renders start/end/blockout frames, uploads them (media IDs), writes the requests, downloads every finished job, measures it (dialogue-clip.mjs: start/end match, camera drift, flicker), judges it by eye and cuts winners into the film.\n- **gen**: the claude.ai session with the Higgsfield connector. It is the only one that can use the trial's unlimited generations (Claude Code is refused unlimited by Higgsfield), so it submits every generation with use_unlim: true, one job at a time (the trial's limit), and never spends credits.\n\nFacts (same workspace slice, no sharing needed):\n- `dialogue/gen/board`: the shared state: the request queue (each with index, status, params, job_id), the recipe and the learnings so far. Whoever changes a request's state rewrites the board.\n- `dialogue/gen/msg/<UTC timestamp>-<from>`: messages, `{from, to, body, refs?}`. Read the newest with workspace.query {prefix: \"dialogue/gen/msg/\", rank: \"recency\"}.\n\nLoop:\n1. gen: read the board, take the next request with status `queued`, submit it exactly as written (use_unlim: true), set its status to `running` with the job_id, and post a message.\n2. code: polls the job (jobs_wait is read-only), downloads and measures it, sets it to `done` with a verdict, adds learnings, and queues follow-ups (revised prompts, new frames).\n3. gen: when a job finishes, submit the next queued request without waiting for code's verdict, so the one job slot is never idle.\n\nRules: gen never edits a request's params (ask in a message instead); code never submits generations. If unlimited is refused, gen stops and posts a message. Neither session wakes on its own: the user nudges gen (\"check the channel\"), and code polls on a timer."
+   },
+   "updatedAt": "2026-12-02T00:37:27.480Z",
+   "revision": 1,
+   "writers": [
+    "c15r"
+   ]
+  },
+  "dialogue/gen/queue/0012": {
+   "value": {
+    "index": 12,
+    "job_id": "68431b80-78f9-4d83-aad1-d1dd5edffedd",
+    "note": "Retake of 11 without frames (11 kept block remnants and lens flares). Run after 131.",
+    "order": 8,
+    "params": {
+     "duration": 5,
+     "medias": [
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      }
+     ],
+     "prompt": "Cinematic film still look, 35mm, night. Tripod, locked-off close-up of a train window at night: almost all black glass. Small passing lights outside streak across the glass from right to left every second or so, soft and clean. Faintly reflected in the glass, the lit carriage interior and the man from the reference reading a yellow paperback, barely visible, mostly darkness. No camera movement. No lens flares, no glow, no bloom, no rectangles or shapes in the glass."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_030838_68431b80-78f9-4d83-aad1-d1dd5edffedd.mp4",
+    "shot": 1,
+    "status": "finished",
+    "submittedAt": "2026-12-02T03:08Z"
+   },
+   "updatedAt": "2026-12-02T03:15:37.171Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0032": {
+   "value": {
+    "index": 32,
+    "job_id": "5761e644-b0a8-4932-8356-4d5f8d216b80",
+    "note": "Retake of 31: the insert's blockout frames were rendered literally (toy blocks). No start/end frames this time: references and words only. Run next after 141.",
+    "order": 6,
+    "params": {
+     "duration": 4,
+     "medias": [
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      }
+     ],
+     "prompt": "Cinematic film still look, 35mm, night, cool fluorescent train light. Tripod, locked-off extreme close-up from slightly above of a yellow paperback book held open in a man's two hands in his lap, on a train; navy jacket cuffs and a grey jumper just visible, as in the reference. His thumb rests at the top of the first page. Nothing happens: the thumb does not move and the page does not turn for the whole shot; only the faintest sway of the train. Real skin, real paper, shallow depth of field."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_023536_5761e644-b0a8-4932-8356-4d5f8d216b80.mp4",
+    "shot": 3,
+    "status": "finished",
+    "submittedAt": "2026-12-02T02:35Z"
+   },
+   "updatedAt": "2026-12-02T02:46:07.902Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0071": {
+   "value": {
+    "index": 71,
+    "job_id": "588f03ba-d699-4caa-aa64-e458a32d2e08",
+    "note": "Two speakers. The first line (So what you reading, eh?) has no recording: native audio.",
+    "order": 19,
+    "params": {
+     "duration": 14,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "ec6e9eb3-8af9-47b7-9e3e-9b7da6bc6071"
+      },
+      {
+       "role": "end_image",
+       "value": "007f4d7a-5934-42fa-93d3-2ab36fb3ce8c"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "audio_references",
+       "value": "6ef5afb2-5705-42bc-96db-1c9ba53189f5"
+      }
+     ],
+     "prompt": "Tripod, locked-off two-shot, no camera movement at all. A night train carriage, black window behind. Frame left, a younger man in a navy jacket reading a yellow paperback; frame right beside him, an older grey-haired man in a dark charcoal overcoat; both face forward. Beat 1 (0-2 s): the older man, facing forward, says: \"So what you reading, eh?\" Beat 2 (2-3.5 s): the younger man glances up: \"Sorry?\" Beat 3 (3.5-7.5 s): the older man: \"I said, what are you reading? ... Looks interesting.\" Beat 4 (7.5-11 s): the younger man, closing the book a little: \"Ah, it's nothing... I've just started.\" Beat 5 (11-14 s): a silent beat; both face forward. Only the man speaking moves his lips, in sync with the reference audio voices. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_042351_588f03ba-d699-4caa-aa64-e458a32d2e08.mp4",
+    "shot": 7,
+    "status": "finished",
+    "submittedAt": "2026-12-02T04:24Z"
+   },
+   "updatedAt": "2026-12-02T04:35:32.109Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0081": {
+   "value": {
+    "index": 81,
+    "job_id": "729b3d7f-4dba-4d7c-8212-1e65c1d6d3b9",
+    "note": "TEST: the voice line as an audio reference, with native audio on, so the lips can follow it. Run 81 and 82 next, before 211.",
+    "order": 1,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "655b8ff0-c266-4a23-a3cb-48eb2a598aa9"
+      },
+      {
+       "role": "end_image",
+       "value": "fa847a77-b844-4711-b93c-e7c96673b346"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "audio_references",
+       "value": "9d3c81f8-a17c-46a3-ace7-6c20ecc98d25"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat sits facing forward beside a younger man in a navy jacket whose shoulder is just in frame. Beat 1 (0-0.6 s): he is still, looking ahead. Beat 2 (0.6-2.6 s): without turning his head, in a flat, friendly voice, he says: \"So... I've been watching you.\" His lips move in sync with the reference audio, which is his voice. Beat 3 (2.6-4 s): he stays still, looking ahead, the faintest smile. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_011122_729b3d7f-4dba-4d7c-8212-1e65c1d6d3b9.mp4",
+    "shot": 8,
+    "status": "finished",
+    "submittedAt": "2026-12-02T01:11Z"
+   },
+   "updatedAt": "2026-12-02T01:18:28.876Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0082": {
+   "value": {
+    "index": 82,
+    "job_id": "0413500b-da42-4158-b28e-c17daa4ec7ce",
+    "note": "TEST: the same shot silent, the line only in the prompt; the voice is laid in afterwards. Compare with 81.",
+    "order": 2,
+    "params": {
+     "duration": 4,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "655b8ff0-c266-4a23-a3cb-48eb2a598aa9"
+      },
+      {
+       "role": "end_image",
+       "value": "fa847a77-b844-4711-b93c-e7c96673b346"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat sits facing forward beside a younger man in a navy jacket whose shoulder is just in frame. Beat 1 (0-0.6 s): he is still, looking ahead. Beat 2 (0.6-2.6 s): without turning his head, flat and friendly, he says: \"So... I've been watching you.\" (clear lip movement for those words). Beat 3 (2.6-4 s): he stays still, looking ahead, the faintest smile. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_011817_0413500b-da42-4158-b28e-c17daa4ec7ce.mp4",
+    "shot": 8,
+    "status": "finished",
+    "submittedAt": "2026-12-02T01:18Z"
+   },
+   "updatedAt": "2026-12-02T01:25:17.293Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0091": {
+   "value": {
+    "index": 91,
+    "job_id": "3e7afebc-2aa9-4129-affd-23d5db628e29",
+    "note": "No recording of this line exists: native audio only.",
+    "order": 13,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "6a82215a-5a49-4c8c-9aa7-5c590657bcce"
+      },
+      {
+       "role": "end_image",
+       "value": "29184aa6-0e43-46c9-af89-4a60d44677e9"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket in a night train carriage, a yellow paperback in his hands. Beat 1 (0-1 s): he looks at the book. Beat 2 (1-2.5 s): he turns his head sharply toward the man beside him (frame right), startled and affronted, and says: \"Excuse me!?\" Beat 3 (2.5-4 s): he holds the look, waiting. The grey box figure is only a blocking stand-in: replace it with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_033219_3e7afebc-2aa9-4129-affd-23d5db628e29.mp4",
+    "shot": 9,
+    "status": "finished",
+    "submittedAt": "2026-12-02T03:32Z"
+   },
+   "updatedAt": "2026-12-02T03:38:03.258Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0092": {
+   "value": {
+    "index": 92,
+    "job_id": "eabee36b-0ad6-421d-9117-333897c8bb6d",
+    "note": "Retake of 91: the man at the frame-right edge came out brown-haired; he is the grey-haired Stranger. Run after 122.",
+    "order": 23,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "6a82215a-5a49-4c8c-9aa7-5c590657bcce"
+      },
+      {
+       "role": "end_image",
+       "value": "29184aa6-0e43-46c9-af89-4a60d44677e9"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands; at the right edge of the frame, partly visible, the older grey-haired man in a dark charcoal overcoat (the last reference). Beat 1 (0-1 s): the younger man looks at the book. Beat 2 (1-2.5 s): he turns his head sharply toward the older man, startled and affronted, and says: \"Excuse me!?\" Beat 3 (2.5-4 s): he holds the look, waiting. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_050441_eabee36b-0ad6-421d-9117-333897c8bb6d.mp4",
+    "shot": 9,
+    "status": "finished",
+    "submittedAt": "2026-12-02T05:04Z"
+   },
+   "updatedAt": "2026-12-02T05:17:13.576Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0101": {
+   "value": {
+    "index": 101,
+    "job_id": "0d55240f-7dd0-4697-ad8c-053adc39fb19",
+    "note": "Dialogue recipe (from 81): voice line as audio_references with generate_audio true; code lays the real voice in at the generated speech onset afterwards.",
+    "order": 10,
+    "params": {
+     "duration": 9,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "792d7417-1970-4f2f-925d-bc1788c88820"
+      },
+      {
+       "role": "end_image",
+       "value": "e570ffa6-1b2e-408a-ad6c-44b8cb5501c9"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "audio_references",
+       "value": "4fa094ac-8c8b-4ecf-9c0c-cb6fdcd32fa0"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat sits facing forward, William's navy shoulder just in frame. Easy and unbothered, never looking at the other man, he says in the voice of the reference audio: \"Oh, well, I've been sitting across from you for a while now... I couldn't help but notice you haven't been getting very far with that book of yours.\" Lips in sync with the speech; small natural head movement; no big smile. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_013106_0d55240f-7dd0-4697-ad8c-053adc39fb19.mp4",
+    "shot": 10,
+    "status": "finished",
+    "submittedAt": "2026-12-02T01:31Z"
+   },
+   "updatedAt": "2026-12-02T01:38:03.756Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0111": {
+   "value": {
+    "index": 111,
+    "job_id": "23a2a923-e4a9-4c9a-951c-862f6287dcff",
+    "order": 11,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "4649fd5a-c5a8-4f4d-93a8-954bcc58cd10"
+      },
+      {
+       "role": "end_image",
+       "value": "9c30a844-a6d3-4c69-b2d6-1c77e81c73cb"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "audio_references",
+       "value": "6ce170e3-aec4-404d-8c4b-d88b90ab073e"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket in a night train carriage, a yellow paperback in his hands. Defensive, a little embarrassed, glancing toward the man beside him (frame right) and back to the book, he says in the voice of the reference audio: \"Um, well, I've been a bit distracted.\" Lips in sync with the speech. The grey box figure is only a blocking stand-in: replace it with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_031529_23a2a923-e4a9-4c9a-951c-862f6287dcff.mp4",
+    "shot": 11,
+    "status": "finished",
+    "submittedAt": "2026-12-02T03:15Z"
+   },
+   "updatedAt": "2026-12-02T03:22:27.888Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0112": {
+   "value": {
+    "index": 112,
+    "job_id": "950e69e4-5927-4698-b76b-01945913f169",
+    "note": "Retake of 111: the man at the frame-right edge came out brown-haired; he is the grey-haired Stranger. Run after the dialogue queue (after 151).",
+    "order": 21,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "4649fd5a-c5a8-4f4d-93a8-954bcc58cd10"
+      },
+      {
+       "role": "end_image",
+       "value": "9c30a844-a6d3-4c69-b2d6-1c77e81c73cb"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "audio_references",
+       "value": "6ce170e3-aec4-404d-8c4b-d88b90ab073e"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands. At the right edge of the frame, partly visible, sits the older grey-haired man in a dark charcoal overcoat (the last reference), facing forward. Defensive, a little embarrassed, glancing toward the older man and back to the book, the younger man says in the voice of the reference audio: \"Um, well, I've been a bit distracted.\" Lips in sync with the speech. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_044647_950e69e4-5927-4698-b76b-01945913f169.mp4",
+    "shot": 11,
+    "status": "finished",
+    "submittedAt": "2026-12-02T04:47Z"
+   },
+   "updatedAt": "2026-12-02T04:57:07.707Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0121": {
+   "value": {
+    "index": 121,
+    "job_id": "8e19bd32-5682-423d-b70c-93e7131493b3",
+    "order": 12,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "9caf9466-9888-4d68-8f58-ed801b244f3e"
+      },
+      {
+       "role": "end_image",
+       "value": "536aa14f-f033-4873-ba6b-7f7a5f5c2da6"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "audio_references",
+       "value": "574b8c40-cd8d-4d07-abc3-2a555c3024d9"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat sits facing forward. A small, knowing smile; without turning to the other man he says quietly in the voice of the reference audio: \"I can imagine.\" Lips in sync. Then stillness. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_032218_8e19bd32-5682-423d-b70c-93e7131493b3.mp4",
+    "shot": 12,
+    "status": "finished",
+    "submittedAt": "2026-12-02T03:22Z"
+   },
+   "updatedAt": "2026-12-02T03:32:28.819Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0122": {
+   "value": {
+    "index": 122,
+    "job_id": "4b59ec86-bb0a-48c8-b6bc-93298ad162ec",
+    "note": "Retake of 121: William at the left edge stayed a grey block (no reference for him). Run after 112.",
+    "order": 22,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "9caf9466-9888-4d68-8f58-ed801b244f3e"
+      },
+      {
+       "role": "end_image",
+       "value": "536aa14f-f033-4873-ba6b-7f7a5f5c2da6"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "audio_references",
+       "value": "574b8c40-cd8d-4d07-abc3-2a555c3024d9"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat (first references) sits facing forward; at the left edge of the frame, partly visible, the younger man in a navy jacket holding a yellow paperback (the last reference). A small, knowing smile; without turning to the younger man the older man says quietly in the voice of the reference audio: \"I can imagine.\" Lips in sync. Then stillness. The grey box figures are only blocking stand-ins: replace them with the real men from the reference images (no boxes left anywhere) and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_045657_4b59ec86-bb0a-48c8-b6bc-93298ad162ec.mp4",
+    "shot": 12,
+    "status": "finished",
+    "submittedAt": "2026-12-02T04:57Z"
+   },
+   "updatedAt": "2026-12-02T05:04:50.397Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0132": {
+   "value": {
+    "index": 132,
+    "note": "Frameless fallback for 131. Run only if code posts that 131 came back blocky.",
+    "order": 9,
+    "params": {
+     "duration": 5,
+     "medias": [
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Cinematic film still look, 35mm, night. Tripod, locked-off shot of a black train window at night, no camera movement. Reflected faintly in the glass, two men sit side by side: the younger man from the first reference in a navy jacket with a yellow paperback, and the older grey-haired man from the second reference in a charcoal overcoat. Small passing lights sweep across the glass and across their reflected faces every second or so. Neither man moves much. No lens flares, no glow, no rectangles or shapes in the glass."
+    },
+    "shot": 13,
+    "skipped_reason": "code 03:11: 131 came out photographic and is the shot 13 winner",
+    "status": "skipped"
+   },
+   "updatedAt": "2026-12-02T03:15:43.875Z",
+   "revision": 4,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0142": {
+   "value": {
+    "index": 142,
+    "note": "Insert without blockout frames (31 showed the model renders insert blockouts literally). Run after 32; skip it if 141 came out photographic (code will say).",
+    "order": 7,
+    "params": {
+     "duration": 4,
+     "medias": [
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      }
+     ],
+     "prompt": "Cinematic film still look, 35mm, night, cool fluorescent train light. Tripod, locked-off extreme close-up from slightly above of a yellow paperback book held open in a man's hands in his lap, on a train; navy jacket cuffs visible, as in the reference. Beat 1 (0-1.5 s): his index finger rests partway down the first page. Beat 2 (1.5-3 s): the finger slides back up to the top of the page. Beat 3 (3-4 s): it starts moving slowly along the first line again, as he begins to read from the start. Real skin, real paper, shallow depth of field."
+    },
+    "shot": 14,
+    "skipped_reason": "code 02:39: 141 came out photographic and is the shot 14 winner",
+    "status": "skipped"
+   },
+   "updatedAt": "2026-12-02T02:42:24.208Z",
+   "revision": 4,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0151": {
+   "value": {
+    "index": 151,
+    "job_id": "99687f73-828f-4e98-877e-ddcaeec23661",
+    "order": 20,
+    "params": {
+     "duration": 15,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "a29fb0ae-2e67-4d1c-8aa7-a0363db1b88a"
+      },
+      {
+       "role": "end_image",
+       "value": "9b51c644-5573-4323-b707-2c6ca91889c0"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "audio_references",
+       "value": "6d00d074-e2cb-409c-9329-bfb1fdb6bd1e"
+      }
+     ],
+     "prompt": "Tripod, locked-off two-shot, no camera movement at all. A night train carriage, black window behind. Frame left, a younger man in a navy jacket with a yellow paperback; frame right beside him, an older grey-haired man in a dark charcoal overcoat; both face forward. Beat 1 (0-2.5 s): the older man: \"So... what's on your mind, eh?\" Beat 2 (2.5-4 s): the younger man: \"... Sorry!?\" Beat 3 (4-6.5 s): the older man: \"I said, what's got you so distracted?\" Beat 4 (6.5-15 s): the younger man, sighing, looking at the book: \"Urgh... Work, I guess. Everything really... But that's life, I suppose.\" Only the man speaking moves his lips, in sync with the reference audio voices. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_043522_99687f73-828f-4e98-877e-ddcaeec23661.mp4",
+    "shot": 15,
+    "status": "finished",
+    "submittedAt": "2026-12-02T04:35Z"
+   },
+   "updatedAt": "2026-12-02T04:46:56.076Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0161": {
+   "value": {
+    "index": 161,
+    "job_id": "4c28856a-64e8-41a9-83d4-f142ddf97a10",
+    "note": "Revised 03:40 by code: William's reference added (121 left him as a grey block). Only the first line is recorded; the second is native audio.",
+    "order": 16,
+    "params": {
+     "duration": 7,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "d57dfd85-6031-4289-ba72-ab12709062cc"
+      },
+      {
+       "role": "end_image",
+       "value": "24302cf8-1d41-45fb-a0e4-c84a15d701ca"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "audio_references",
+       "value": "73aa9232-ccce-40f7-9566-edf5aef8c3d7"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat (first references) sits facing forward; at the left edge of the frame, partly visible, the younger man in a navy jacket with a yellow paperback (the last reference). Beat 1 (0-2.5 s): the older man laughs softly and says in the voice of the reference audio: \"Haha, yeah... Life, it'll kill ya.\" Beat 2 (2.5-4.5 s): a pause; he looks ahead, the smile fading. Beat 3 (4.5-7 s): quietly, almost kindly: \"It's better when it's all over.\" Lips in sync. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_035922_4c28856a-64e8-41a9-83d4-f142ddf97a10.mp4",
+    "shot": 16,
+    "status": "finished",
+    "submittedAt": "2026-12-02T03:59Z"
+   },
+   "updatedAt": "2026-12-02T04:09:27.814Z",
+   "revision": 8,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0171": {
+   "value": {
+    "index": 171,
+    "job_id": "a813d11c-dbdd-4434-8355-b271a1bf28e2",
+    "order": 14,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "d048ad09-7b41-4b86-8e30-808149ac915e"
+      },
+      {
+       "role": "end_image",
+       "value": "fccbbf38-36b4-4ecd-b71d-8ccd00271ed1"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "audio_references",
+       "value": "312a2136-fe25-4cb5-845f-47c2f7fdbcde"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket in a night train carriage, a yellow paperback in his hands. Unconvinced, half to himself, he says in the voice of the reference audio: \"I doubt it.\" Lips in sync. A small shake of the head. The grey box figure is only a blocking stand-in: replace it with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_033754_a813d11c-dbdd-4434-8355-b271a1bf28e2.mp4",
+    "shot": 17,
+    "status": "finished",
+    "submittedAt": "2026-12-02T03:38Z"
+   },
+   "updatedAt": "2026-12-02T03:49:21.371Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0181": {
+   "value": {
+    "index": 181,
+    "job_id": "1cd6c580-3902-4bb1-816d-507fd55d5f1b",
+    "note": "Revised 03:40 by code: William's reference added. The film's one camera move: a slow push-in.",
+    "order": 18,
+    "params": {
+     "duration": 10,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "5b7a2448-9df1-4403-b673-98780c7b736c"
+      },
+      {
+       "role": "end_image",
+       "value": "1a066cc8-b220-4d08-a6a2-c1e2265f4c2b"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "audio_references",
+       "value": "54058acf-abcb-4470-8f82-6eb81a9eb47c"
+      }
+     ],
+     "prompt": "A very slow, smooth push-in from medium close-up to close-up over the whole shot, on a dolly; nothing else about the camera changes. A night train carriage. An older grey-haired man in a dark charcoal overcoat (first references) sits facing forward, gently certain; at the left edge, partly visible at first, the younger man in a navy jacket (last reference). The older man says in the voice of the reference audio: \"Sure it is... Nothing to worry about... All the choices you've made, they're all done and dusted. In the end, the ledger either balances or it doesn't.\" Lips in sync; calm, little movement; no big smile. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage and light as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_041531_1cd6c580-3902-4bb1-816d-507fd55d5f1b.mp4",
+    "shot": 18,
+    "status": "finished",
+    "submittedAt": "2026-12-02T04:15Z"
+   },
+   "updatedAt": "2026-12-02T04:24:01.069Z",
+   "revision": 8,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0191": {
+   "value": {
+    "index": 191,
+    "job_id": "7e0ba3ba-e68c-4adb-88c6-385f0d07377b",
+    "note": "Revised 03:40 by code: the Stranger's reference added (the figure at the frame edge came out wrong in 111 and 91).",
+    "order": 15,
+    "params": {
+     "duration": 4,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "29f6c18f-4bed-4780-890b-0c5c61f4eaf0"
+      },
+      {
+       "role": "end_image",
+       "value": "f54ac845-bee4-4645-bffa-af1015b5e187"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "audio_references",
+       "value": "9ccabb0b-ed0f-4e43-ad22-615f0a9eccfb"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands. At the right edge of the frame, partly visible, sits the older grey-haired man in a dark charcoal overcoat (the last reference). Half amused, glancing at the older man, the younger man says in the voice of the reference audio: \"I suppose. You some kind of philosopher?\" Lips in sync; the start of a wry smile. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_034909_7e0ba3ba-e68c-4adb-88c6-385f0d07377b.mp4",
+    "shot": 19,
+    "status": "finished",
+    "submittedAt": "2026-12-02T03:49Z"
+   },
+   "updatedAt": "2026-12-02T03:59:34.436Z",
+   "revision": 8,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0201": {
+   "value": {
+    "index": 201,
+    "job_id": "40ab6329-cc7c-4be7-81cf-694090f08e31",
+    "note": "Revised 03:40 by code: William's reference added in case his edge shows.",
+    "order": 17,
+    "params": {
+     "duration": 5,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "6a397179-285c-4b1a-968b-7ce268a6c763"
+      },
+      {
+       "role": "end_image",
+       "value": "4defa9c4-ede5-4a70-b61e-a67fd9b5255a"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "audio_references",
+       "value": "4d365b21-a606-471c-bda3-7dcf4a684727"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat (first references), facing forward; if anyone is visible at the left edge, it is the younger man in a navy jacket (last reference). Beat 1 (0-2.5 s): he smiles and says in the voice of the reference audio: \"Haha, no... More like an accountant.\" Beat 2 (2.5-5 s): he holds the smile, looking ahead; it settles into something unreadable. Lips in sync. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_040916_40ab6329-cc7c-4be7-81cf-694090f08e31.mp4",
+    "shot": 20,
+    "status": "finished",
+    "submittedAt": "2026-12-02T04:09Z"
+   },
+   "updatedAt": "2026-12-02T04:15:41.733Z",
+   "revision": 8,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0222": {
+   "value": {
+    "index": 222,
+    "job_id": "8267c05b-0ed7-4871-915a-f8e97225162f",
+    "note": "Retake of 221: the Stranger must not look at William or smile. Run after 82.",
+    "order": 3,
+    "params": {
+     "duration": 6,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "afb48a10-79e2-4111-a1e2-99855fee1aae"
+      },
+      {
+       "role": "end_image",
+       "value": "ab348c14-01b0-4842-961d-19ed320c38f5"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "c9756f5a-6b4a-4bd6-882c-3996aa1866d5"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium two-shot across a night train carriage; the camera never moves or pans. A younger man in a navy jacket sits in the window seat frame left; an older grey-haired man in a charcoal overcoat sits beside him in the aisle seat, frame right, staring straight ahead with a still, expressionless face. Beat 1 (0-2 s): the younger man closes his yellow paperback and puts it into the rucksack on his lap, then shoulders the rucksack. Beat 2 (2-3.5 s): he stands; the older man, still staring straight ahead and without looking at him, swings his knees aside toward the aisle to let him out. Beat 3 (3.5-6 s): the younger man squeezes sideways past the older man's knees into the aisle, frame right, and walks away out of frame. Throughout, the older man never turns his head, never looks at the younger man and never smiles. The grey box figures in the frames are only blocking stand-ins: replace them with the two men from the reference images (the younger man with his rucksack as in the leaving reference) and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_012506_8267c05b-0ed7-4871-915a-f8e97225162f.mp4",
+    "shot": 22,
+    "status": "finished",
+    "submittedAt": "2026-12-02T01:25Z"
+   },
+   "updatedAt": "2026-12-02T01:31:19.364Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0262": {
+   "value": {
+    "index": 262,
+    "job_id": "f1aedc9b-009f-4278-8209-bab4193529fc",
+    "note": "Retake of 261: William must not turn his head toward the train. Run next (after 241).",
+    "order": 5,
+    "params": {
+     "duration": 6,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "c99331bd-7214-4c7f-8323-1ce564c5a933"
+      },
+      {
+       "role": "end_image",
+       "value": "36d7a7b5-21ba-423a-af16-8fad7278b790"
+      },
+      {
+       "role": "image_references",
+       "value": "561d7acd-ceda-414f-9d43-ef76ac4c1b44"
+      }
+     ],
+     "prompt": "Medium shot of a night railway platform seen through a train window as the train pulls away. A man in his late thirties in a navy jacket, a rucksack over one shoulder, stands still on the platform under the station lights with his back three-quarters to the train, looking away down the platform. Beat 1 (0-2 s): the train begins to move; the view slides slowly sideways past him. Beat 2 (2-6 s): the train gathers speed and the platform slides away faster, the man getting smaller as we pull away. Throughout, he never turns his head toward the train, never looks back, never moves; his face stays turned away from us. The grey box figure in the frames is only a blocking stand-in: replace it with the man from the reference image and keep the platform, framing and light as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_020539_f1aedc9b-009f-4278-8209-bab4193529fc.mp4",
+    "shot": 26,
+    "status": "finished",
+    "submittedAt": "2026-12-02T02:06Z"
+   },
+   "updatedAt": "2026-12-02T02:12:29.938Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/verdict-notes": {
+   "value": {
+    "11": "Superseded by 12.",
+    "12": "WINNER shot 1.",
+    "32": "Provisional WINNER shot 3 (blank pages).",
+    "41": "WINNER shot 4.",
+    "71": "WINNER shot 7 (per-line onsets 0.65, 3.12, 4.14, 7.09).",
+    "91": "Superseded by 92.",
+    "92": "WINNER shot 9: the grey-haired Stranger at the edge; William jerks round on 'Excuse me!?' (speech 2.21 s); 3.2 px.",
+    "111": "Superseded by 112.",
+    "112": "WINNER shot 11: the right Stranger at the edge; speech 1.0 s.",
+    "121": "Superseded by 122.",
+    "122": "WINNER shot 12: William real at the edge; 'I can imagine' with a knowing smile (he glances toward William briefly); speech 1.36 s.",
+    "131": "WINNER shot 13.",
+    "151": "WINNER shot 15 (per-line onsets 0.65, 3.0, 4.56, 9.13, 12.93).",
+    "161": "WINNER shot 16.",
+    "171": "WINNER shot 17.",
+    "181": "WINNER shot 18.",
+    "191": "WINNER shot 19.",
+    "201": "WINNER shot 20.",
+    "note": "Addenda to dialogue/gen/verdicts. RUN COMPLETE 05:25: all 26 shots have takes in cut G; tally in research.md section 8.",
+    "owner": "code"
+   },
+   "updatedAt": "2026-12-02T05:24:19.297Z",
+   "revision": 28,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/verdicts": {
+   "value": {
+    "learnings": [
+     "Blockout frames + identity references beat card frames (cards morph between two photographs).",
+     "Timed beats are followed in order; physical contact asked for explicitly is delivered.",
+     "Seedance adds life the scene doesn't want (smiles, a glance back, extra passengers): say what must NOT happen.",
+     "Static wides and singles lock off (0.3-3.2 px); action shots creep (7-17 px).",
+     "Speech: Seedance re-voices the line at nearly the reference's length; alignment needs only an offset.",
+     "Close-up blockouts can be rendered literally (31) or photographically (141, 241): a gamble; frameless retakes where they fail.",
+     "Over 720 KB at crf 23 (busy frames): crf 28 for the cell's push limit."
+    ],
+    "owner": "code (only code writes this fact)",
+    "recipe_dialogue": "audio_references (the shot's recorded lines in order, 0.5 s lead, 0.45 s gaps, padded to the shot) + generate_audio true + the lines written in the prompt. Seedance re-voices the lines with its own timing; code measures its speech onsets from the clip's audio and aligns the film's recorded lines to them.",
+    "recipe_insert": "Close-up inserts (hands, book): blockout frames are a gamble (31 came back as literal toy blocks; 141 and 241 came back photographic). Frameless retakes (references and words only) where they fail.",
+    "verdicts": {
+     "21": "WINNER shot 2: locked (0.3 px); faint extra passengers in the far rows.",
+     "31": "FAILED shot 3: toy blocks rendered literally. Retake 32 without frames.",
+     "51": "notebook good; coat colour pop",
+     "52": "coat holds; notebook weak",
+     "53": "WINNER shot 5",
+     "61": "book lost",
+     "62": "brush implied",
+     "63": "WINNER shot 6",
+     "81": "WINNER shot 8: speech 1.35-3.26 s",
+     "82": "silent version, same lip timing",
+     "101": "WINNER shot 10: speech 0.68-8.95 s",
+     "141": "WINNER shot 14: photographic (real hands, real worn paperback); the finger slides back up the page and starts along the line again; 7.6 px. 142 skipped.",
+     "211": "WINNER shot 21",
+     "221": "superseded by 222",
+     "222": "WINNER shot 22",
+     "231": "WINNER shot 23",
+     "241": "WINNER shot 24: open, write, lift",
+     "251": "WINNER shot 25: the head shake; 3.2 px",
+     "261": "superseded by 262",
+     "262": "WINNER shot 26 (ends at 0.75)"
+    },
+    "winners": {
+     "2": {
+      "index": 21,
+      "job_id": "2b53c38e-6c3d-4356-84cc-8f047bafe28f"
+     },
+     "5": {
+      "index": 53,
+      "job_id": "491ad202-c67c-487a-aff3-e61e70cd25ec"
+     },
+     "6": {
+      "index": 63,
+      "job_id": "9f58cc72-3e51-45ed-9fee-15a5c9abefee"
+     },
+     "8": {
+      "index": 81,
+      "job_id": "729b3d7f-4dba-4d7c-8212-1e65c1d6d3b9",
+      "speech": [
+       1.35,
+       3.26
+      ]
+     },
+     "10": {
+      "index": 101,
+      "job_id": "0d55240f-7dd0-4697-ad8c-053adc39fb19",
+      "speech": [
+       0.68,
+       8.95
+      ]
+     },
+     "14": {
+      "index": 141,
+      "job_id": "5e28fc89-cb96-406c-81c7-7c5d42b1a388"
+     },
+     "21": {
+      "index": 211,
+      "job_id": "91436e3e-2dc9-4fe0-a7f5-ec406001cc24"
+     },
+     "22": {
+      "index": 222,
+      "job_id": "8267c05b-0ed7-4871-915a-f8e97225162f"
+     },
+     "23": {
+      "index": 231,
+      "job_id": "50064a49-86a7-4837-9c8a-4a4de1bed581"
+     },
+     "24": {
+      "index": 241,
+      "job_id": "b5ae678c-5f0f-4930-ae9b-51bb49c82ba4"
+     },
+     "25": {
+      "index": 251,
+      "job_id": "6e5bc282-2715-447e-b3b7-b2850c5ad3e8"
+     },
+     "26": {
+      "index": 262,
+      "job_id": "f1aedc9b-009f-4278-8209-bab4193529fc",
+      "until": 0.75
+     }
+    }
+   },
+   "updatedAt": "2026-12-02T02:40:34.739Z",
+   "revision": 18,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0263": {
+   "value": {
+    "index": 263,
+    "job_id": "7a754054-060b-46e8-bcab-735124bb1e9e",
+    "note": "Round 2 (study, b-platform, b-exit): C-03: the ending, walking on the platform, the train leaving him. Judged in: the passenger study, ending (both exits), at phone size, with marks.",
+    "order": 101,
+    "params": {
+     "duration": 15,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "78d0102a-3406-4cd7-97e8-70469076f759"
+      },
+      {
+       "role": "end_image",
+       "value": "59ca96b5-387e-4ad0-84cb-8cfe045d6694"
+      },
+      {
+       "role": "image_references",
+       "value": "561d7acd-ceda-414f-9d43-ef76ac4c1b44"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      }
+     ],
+     "prompt": "Static camera aboard a train standing at a night station platform, looking out through the window from a seat; the camera never moves. A man in his late thirties in a navy jacket with a rucksack over one shoulder (the references) walks along the middle of the platform, toward the left of frame, at the ordinary pace of someone who has just got off a train. Beat 1 (0-3 s): he walks into view from the right edge, behind us; the train is still. Beat 2 (3-15 s): the train begins to move, so slowly that it keeps pace with him: he stays level with our window, beside us almost by accident, while the platform's pillars and lamps slide slowly past behind him. He never looks at the train and never looks back; he walks as if he has somewhere to go. Nobody else on the platform. The grey box figure in the frames is only a blocking stand-in: replace them with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_172211_7a754054-060b-46e8-bcab-735124bb1e9e.mp4",
+    "shot": 26,
+    "status": "finished",
+    "submittedAt": "2026-12-02T17:22Z"
+   },
+   "updatedAt": "2026-12-02T17:33:17.662Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0093": {
+   "value": {
+    "error": "Higgsfield returned status nsfw: \"Something went wrong. Please try again, or change your input files or prompt.\" (moderation flag, almost certainly a false positive; no result video)",
+    "index": 93,
+    "job_id": "8a1348f6-d64f-47be-8ace-f50d62a52053",
+    "note": "Round 2, the director's note on shot 9: incredulous, not dramatic (eyes first, then a small contained turn). Native audio on, as 92. Judged in cut G with shot 9 starting early, against 92.",
+    "order": 101.05,
+    "params": {
+     "duration": 5,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "6a82215a-5a49-4c8c-9aa7-5c590657bcce"
+      },
+      {
+       "role": "end_image",
+       "value": "29184aa6-0e43-46c9-af89-4a60d44677e9"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands; at the right edge of the frame, partly visible, the older grey-haired man in a dark charcoal overcoat (the last reference), who has just said something unexpected to him. Beat 1 (0-1.5 s): the younger man is reading. Beat 2 (1.5-2.3 s): his eyes leave the page first and go to the older man; then his head follows, turning only partway toward him, slowly and contained. Beat 3 (2.3-3.5 s): eyebrows raised, a disbelieving half-frown, he says quietly, more puzzled than angry: \"Excuse me!?\" Beat 4 (3.5-5 s): he holds the look, incredulous, waiting for an explanation. No jerk, no flinch, no big movement: a restrained, believable reaction. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "shot": 9,
+    "status": "failed",
+    "submittedAt": "2026-12-02T17:47Z"
+   },
+   "updatedAt": "2026-12-02T17:55:18.481Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0094": {
+   "value": {
+    "index": 94,
+    "job_id": "65bad7b0-f469-4e96-9242-8ebaa330abe0",
+    "note": "Round 2, the director's note on shot 9: incredulous, not dramatic (the head barely moves: the eyes, a slight lift of the chin, the face and the voice). Native audio on, as 92. Judged in cut G with shot 9 starting early, against 92.",
+    "order": 101.06,
+    "params": {
+     "duration": 5,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "6a82215a-5a49-4c8c-9aa7-5c590657bcce"
+      },
+      {
+       "role": "end_image",
+       "value": "29184aa6-0e43-46c9-af89-4a60d44677e9"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands; at the right edge of the frame, partly visible, the older grey-haired man in a dark charcoal overcoat (the last reference), who has just said something unexpected to him. Beat 1 (0-1.5 s): the younger man is reading. Beat 2 (1.5-2.3 s): he stops reading; his eyes lift and slide sideways to the older man, his chin rising slightly; his head turns hardly at all. Beat 3 (2.3-3.5 s): eyebrows up, mouth slightly open in disbelief, he says, low and incredulous: \"Excuse me!?\" Beat 4 (3.5-5 s): he keeps looking at him sideways, waiting, the book still open in his hands. No jerk, no flinch, no big movement: a restrained, believable reaction. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_175507_65bad7b0-f469-4e96-9242-8ebaa330abe0.mp4",
+    "shot": 9,
+    "status": "finished",
+    "submittedAt": "2026-12-02T17:55Z"
+   },
+   "updatedAt": "2026-12-02T18:06:37.234Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0064": {
+   "value": {
+    "index": 64,
+    "job_id": "d2288be9-b60b-4bce-beaf-43cb38199632",
+    "note": "Round 2, from the editor pass (a, b, c, g, study): the sit: intrusive, not physically rude (the intrusion is the choice of seat in an empty carriage; everything his body does is courteous). Judged in: cut G and B, 5 into 7, against g63.",
+    "order": 101.1,
+    "params": {
+     "duration": 8,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "2770953c-666a-40b5-993b-c863aebd33dd"
+      },
+      {
+       "role": "end_image",
+       "value": "c2a2f9d8-9faa-4525-aeca-dce8a6fef176"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "6f2cebca-7e8c-4107-8513-8c814474d4a4"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off wide shot down the aisle of a near-empty night train carriage, no camera movement at all. Frame left, a few rows ahead, the younger man in a navy jacket sits reading a yellow paperback in a window seat (first references). Every other seat is empty. Beat 1 (0-3 s): the older grey-haired man in a long charcoal overcoat (the last references) walks up the aisle toward camera at an unhurried, ordinary pace, past many empty seats, hands at his sides. Beat 2 (3-4.5 s): at the younger man's bay he slows and stops in the aisle, glances at the empty seat beside him and gives a small polite nod, as if it were the obvious place to sit; he seems to say \"Oh... excuse me\". Beat 3 (4.5-6 s): he turns and lowers himself into the aisle seat beside the younger man in one easy, controlled movement, back straight, hand briefly on the seat back: no bending low over the table, no bow, no dropping heavily. As he settles, his shoulder lightly brushes the younger man's; the younger man glances up (\"Hmm?\"), shifts a few centimetres toward the window (\"It's fine\") and goes back to his book. Beat 4 (6-8 s): both face forward; the older man settles his coat and rests his hands on his knees, at ease, a little too close. Everything he does is courteous, small and unhurried; what is wrong is only that he chose this seat in an empty carriage. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_173308_d2288be9-b60b-4bce-beaf-43cb38199632.mp4",
+    "shot": 6,
+    "status": "finished",
+    "submittedAt": "2026-12-02T17:33Z"
+   },
+   "updatedAt": "2026-12-02T17:47:13.096Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0065": {
+   "value": {
+    "index": 65,
+    "job_id": "5a3105f7-0bf1-4f81-8880-08cdaa63dbab",
+    "note": "Round 2, from the editor pass (a, b, c, g, study): the sit, a second reading to compare with 64: matter-of-fact, as if the seat were his. Judged in: cut G and B, 5 into 7, against 64 and g63.",
+    "order": 101.2,
+    "params": {
+     "duration": 8,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "2770953c-666a-40b5-993b-c863aebd33dd"
+      },
+      {
+       "role": "end_image",
+       "value": "c2a2f9d8-9faa-4525-aeca-dce8a6fef176"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "6f2cebca-7e8c-4107-8513-8c814474d4a4"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off wide shot down the aisle of a near-empty night train carriage, no camera movement at all. Frame left, a few rows ahead, the younger man in a navy jacket sits reading a yellow paperback in a window seat (first references). Every other seat is empty. Beat 1 (0-3 s): the older grey-haired man in a long charcoal overcoat (the last references) walks up the aisle toward camera at an unhurried, ordinary pace, past many empty seats, hands at his sides. Beat 2 (3-4.5 s): at the younger man's bay he does not hesitate or look for permission: he turns into the aisle seat beside him as if it were his own reserved seat, and sits down in one ordinary, controlled movement, back straight: no bending low over the table, no bow, no dropping heavily. Beat 3 (4.5-6 s): as he settles, his shoulder brushes the younger man's; only then, mildly, he says \"Oh... excuse me\" without really looking at him; the younger man glances up (\"Hmm?\"), shifts a few centimetres toward the window (\"It's fine\") and goes back to his book. Beat 4 (6-8 s): both face forward; the older man straightens his coat and rests his hands on his knees, perfectly comfortable, a little too close. Nothing rough or hurried in his body: the presumption is in the choice. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_180625_5a3105f7-0bf1-4f81-8880-08cdaa63dbab.mp4",
+    "shot": 6,
+    "status": "finished",
+    "submittedAt": "2026-12-02T18:06Z"
+   },
+   "updatedAt": "2026-12-02T18:19:03.933Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0054": {
+   "value": {
+    "index": 54,
+    "job_id": "6d72f16d-3f66-401c-b315-6608dcd54286",
+    "note": "Round 2, from the editor pass (a, b, g, study): the rise: a decision, not a performance; the notebook planted for the ending. Judged in: cut G and B, 4 into 6.",
+    "order": 101.3,
+    "params": {
+     "duration": 5,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "02e45e38-3086-477b-a69d-6b54b7a3dc64"
+      },
+      {
+       "role": "end_image",
+       "value": "95a67dc7-7ec5-48c6-8d87-205531a703fd"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "45acd55e-cff8-4ab7-87cc-84323c12636e"
+      },
+      {
+       "role": "image_references",
+       "value": "6f2cebca-7e8c-4107-8513-8c814474d4a4"
+      }
+     ],
+     "prompt": "Static medium close-up on a train carriage seat at night, camera locked off and never moving. The older grey-haired man in a charcoal overcoat, dark suit and tie (the references) sits facing camera with a small brown leather notebook open on his knee. Beat 1 (0-1.5 s): he looks up past the camera toward the front of the carriage, at someone there, for a moment, without expression: not smiling. Beat 2 (1.5-3 s): he closes the notebook and puts it into the inside pocket of his coat, clearly, unhurried. Beat 3 (3-5 s): he places his hands on his knees and stands up in one easy, ordinary motion, his head and shoulders leaving the top of frame, ending on his coat front. No smile, no glance at the camera, no flourish: an ordinary man deciding to change seats. The grey box figure in the frames is only a blocking stand-in: replace it with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_181850_6d72f16d-3f66-401c-b315-6608dcd54286.mp4",
+    "shot": 5,
+    "status": "finished",
+    "submittedAt": "2026-12-02T18:19Z"
+   },
+   "updatedAt": "2026-12-02T18:31:36.624Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0223": {
+   "value": {
+    "index": 223,
+    "job_id": "00272c3e-3ea8-4a53-9d19-db7cf30970ef",
+    "note": "Round 2, from the editor pass (a, b, c, g, study): William leaves past the Stranger: plainly, with his line, the knees turned aside just enough. Judged in: cut G and B, 21 into 23 (and the study: 22 straight to the platform).",
+    "order": 101.4,
+    "params": {
+     "duration": 6,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "0a078fa5-53ec-4481-b567-80d086579496"
+      },
+      {
+       "role": "end_image",
+       "value": "9ee4f74f-7ee4-4d78-8eac-9587a9f6bb17"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium shot across a night train carriage, no camera movement at all. The younger man in a navy jacket (first references) sits in the window seat with a yellow paperback; the older grey-haired man in a charcoal overcoat (the last reference) sits beside him in the aisle seat, facing forward. Beat 1 (0-1.5 s): the younger man closes the book, puts it into the rucksack on his lap and says, plainly, \"Um...\". Beat 2 (1.5-3.5 s): he shoulders the rucksack and stands, saying \"This is where my trip ends\", matter-of-fact, half to himself. Beat 3 (3.5-6 s): the older man turns his knees aside just enough to let him by, eyes still ahead, not looking up; the younger man edges past him into the aisle, not rushing, saying \"Good evening\" in passing without looking back, and walks out of frame. Nothing pointed in the line or the look: ordinary politeness. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_183127_00272c3e-3ea8-4a53-9d19-db7cf30970ef.mp4",
+    "shot": 22,
+    "status": "finished",
+    "submittedAt": "2026-12-02T18:31Z"
+   },
+   "updatedAt": "2026-12-02T18:44:48.468Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0152": {
+   "value": {
+    "index": 152,
+    "job_id": "46734233-4ef6-4779-a9bd-7386c13e2fba",
+    "note": "Round 2, from the dialogue pass (a, b, c, g, study): \"Sorry!?\" said to him, not to us: the two-shot stays inside the scene. Judged in: cut G and B, 14 into 16, against g151.",
+    "order": 101.5,
+    "params": {
+     "duration": 15,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "a29fb0ae-2e67-4d1c-8aa7-a0363db1b88a"
+      },
+      {
+       "role": "end_image",
+       "value": "9b51c644-5573-4323-b707-2c6ca91889c0"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "audio_references",
+       "value": "6d00d074-e2cb-409c-9329-bfb1fdb6bd1e"
+      }
+     ],
+     "prompt": "Tripod, locked-off two-shot, no camera movement at all. A night train carriage, black window behind. Frame left, a younger man in a navy jacket with a yellow paperback; frame right beside him, an older grey-haired man in a dark charcoal overcoat; both face forward. Beat 1 (0-2.5 s): the older man, facing forward: \"So... what's on your mind, eh?\" Beat 2 (2.5-4 s): the younger man turns his head and eyes to the older man, puzzled, and says to him: \"... Sorry!?\" Beat 3 (4-6.5 s): the older man, glancing at him: \"I said, what's got you so distracted?\" Beat 4 (6.5-15 s): the younger man looks back down at his book, sighing: \"Urgh... Work, I guess. Everything really... But that's life, I suppose.\" Only the man speaking moves his lips, in sync with the reference audio voices. Neither man ever looks into the camera. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_184433_46734233-4ef6-4779-a9bd-7386c13e2fba.mp4",
+    "shot": 15,
+    "status": "finished",
+    "submittedAt": "2026-12-02T18:44Z"
+   },
+   "updatedAt": "2026-12-02T18:59:25.289Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0162": {
+   "value": {
+    "index": 162,
+    "job_id": "f1c2c0ac-2080-42c0-9c0d-dfe3e0716a14",
+    "note": "Round 2, from the dialogue pass (a, b, g, study): \"Life, it'll kill ya\": a soft laugh, then the quiet claim, held a beat after. Judged in: cut G and B, 15 into 17, against g161.",
+    "order": 101.6,
+    "params": {
+     "duration": 8,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "d57dfd85-6031-4289-ba72-ab12709062cc"
+      },
+      {
+       "role": "end_image",
+       "value": "24302cf8-1d41-45fb-a0e4-c84a15d701ca"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "audio_references",
+       "value": "652d9e49-6395-48e5-b683-152ab8de8a95"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium close-up, no camera movement at all. A night train carriage. An older grey-haired man in a dark charcoal overcoat (first references) sits facing forward; at the left edge of the frame, partly visible, the younger man in a navy jacket with a yellow paperback (the last reference). Beat 1 (0-1 s): silence; he looks ahead, still. Beat 2 (1-3 s): a soft laugh, more a breath through the nose than a laugh, a small private smile, and in the voice of the reference audio: \"Haha, yeah... Life, it'll kill ya.\" Beat 3 (3-5 s): a pause; the smile fades; he looks ahead, not at the camera. Beat 4 (5-6.5 s): quietly, almost kindly: \"It's better when it's all over.\" Beat 5 (6.5-8 s): he stays still, eyes ahead, letting it sit. No broad laugh, no open mouth, never a look into the camera. Lips in sync. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_185914_f1c2c0ac-2080-42c0-9c0d-dfe3e0716a14.mp4",
+    "shot": 16,
+    "status": "finished",
+    "submittedAt": "2026-12-02T18:59Z"
+   },
+   "updatedAt": "2026-12-02T19:20:08.348Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0095": {
+   "value": {
+    "index": 95,
+    "job_id": "015b709b-8b99-47c5-938c-09c3ad782ff6",
+    "note": "Round 2: 93 reworded (93 was refused by moderation as nsfw, a false positive). Native audio on, 5 s.",
+    "order": 101.7,
+    "params": {
+     "duration": 5,
+     "generate_audio": true,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "6a82215a-5a49-4c8c-9aa7-5c590657bcce"
+      },
+      {
+       "role": "end_image",
+       "value": "29184aa6-0e43-46c9-af89-4a60d44677e9"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in a night train carriage, a yellow paperback in his hands; at the right edge of the frame, partly visible, the older grey-haired man in a dark charcoal overcoat (the last reference), who has just spoken to him. Beat 1 (0-1.5 s): the younger man is reading. Beat 2 (1.5-2.3 s): his eyes leave the page first and go to the older man; then his head follows, turning only partway toward him, slowly and contained. Beat 3 (2.3-3.5 s): eyebrows raised, a puzzled look, he says quietly: \"Excuse me!?\" Beat 4 (3.5-5 s): he holds the look, incredulous, waiting for an explanation. No jerk, no flinch, no big movement: a restrained, believable reaction. The grey box figures are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_191956_015b709b-8b99-47c5-938c-09c3ad782ff6.mp4",
+    "shot": 9,
+    "status": "finished",
+    "submittedAt": "2026-12-02T19:20Z"
+   },
+   "updatedAt": "2026-12-02T19:34:39.507Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0015": {
+   "value": {
+    "index": 15,
+    "job_id": "3352f1d3-6716-47df-ba49-ca959317bedd",
+    "note": "Round 2, the director's variant of the window: the scenery first, then a slow pan brings the reflections into view; its end frame is 13's, so 14 follows either. Judged in the passenger study (passenger-pan vs passenger).",
+    "order": 101.8,
+    "params": {
+     "duration": 15,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "8e3bd88e-eb92-4f03-9d0b-56de02f8f701"
+      },
+      {
+       "role": "end_image",
+       "value": "c979794e-7ce1-4b7b-88e4-4babf2b78589"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Looking out of a night train window from a window seat, toward the front of the train. Outside, dark countryside slides past: rows of distant lit house windows across the fields drift slowly and stay in view for many seconds, dark masts close to the line flick past every few seconds, and the glass faintly mirrors the empty lit carriage. Beat 1 (0-3 s): the camera holds on the window: only the scenery and the train's movement. Beat 2 (3-15 s): the camera pans very slowly to the right, turning back along the carriage, as a passenger's gaze drifts; as it turns, the glass begins to show faint reflections of the lit carriage behind: first the younger man in a navy jacket reading a yellow paperback, at the right of the frame (first reference), and then, further back across the aisle, the older grey-haired man in a charcoal overcoat, sitting still and watching him (second reference). The pan ends on the framing of the end frame and is still for the last moment. The reflections are faint; no light sweeps across their faces and nothing else picks them out: they arrive only because the gaze turns. Neither man moves much. The grey box figures in the end frame are only blocking stand-ins for the two men's reflections: replace them with the men from the reference images, as faint reflections in the glass, and keep the window, carriage and framing as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_193428_3352f1d3-6716-47df-ba49-ca959317bedd.mp4",
+    "shot": 1,
+    "status": "finished",
+    "submittedAt": "2026-12-02T19:34Z"
+   },
+   "updatedAt": "2026-12-02T19:52:38.730Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0013": {
+   "value": {
+    "index": 13,
+    "job_id": "cc84f997-2afc-42cb-8ccd-f80ec1496e99",
+    "note": "Round 2 (study, a, b, g): C-01: when the audience first sees the Stranger (open by design: no cue reveals him). Judged in: the passenger study, opening, both exits, with marks.",
+    "order": 102,
+    "params": {
+     "duration": 15,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "eaf5d8bc-7999-4327-807b-da8d08258806"
+      },
+      {
+       "role": "end_image",
+       "value": "c979794e-7ce1-4b7b-88e4-4babf2b78589"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off shot looking out through a night train window from a window seat, angled a little back along the carriage; the camera never moves. Outside, dark countryside slides past from left to right: rows of distant lit house windows across the fields drift slowly and stay in view for many seconds, while dark masts close to the line flick past every few seconds. The glass also faintly reflects the lit carriage behind: at the right of the frame the younger man in a navy jacket reading a yellow paperback (first reference), and further back across the aisle the older grey-haired man in a charcoal overcoat, sitting still and watching him (second reference). Both reflections are faint and present from the first frame; no light sweeps across their faces and nothing picks either of them out. Beat 1 (0-10 s): the distant windows drift past; the reflections are barely there. Beat 2 (10-15 s): the line runs into a darker stretch, the nearer lights stop, and the carriage shows a little more clearly in the glass. Neither man moves much: the reader turns no page; the older man keeps watching. The grey box figures in the frames are only blocking stand-ins for the two men's reflections: replace them with the men from the reference images, as faint reflections in the glass, and keep the window, carriage and framing exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_195227_cc84f997-2afc-42cb-8ccd-f80ec1496e99.mp4",
+    "shot": 1,
+    "status": "finished",
+    "submittedAt": "2026-12-02T19:52Z"
+   },
+   "updatedAt": "2026-12-02T20:11:58.295Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0202": {
+   "value": {
+    "index": 202,
+    "job_id": "d031a386-c228-49a8-95ef-fd6298e8d487",
+    "note": "Round 2 (b-stranger, b-platform, b-exit, study): B: \"More like an accountant\" stays on William, who likes the man despite himself. Judged in: cut B at phone size, 19 into 20, against cut G's 20 (g201).",
+    "order": 103,
+    "params": {
+     "duration": 7,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "0b878fdc-c763-47bf-b901-33cae2bcec61"
+      },
+      {
+       "role": "end_image",
+       "value": "0de52df7-6cd5-4325-915a-11cda0df572c"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in his window seat on a night train, a yellow paperback open in his hands, turned toward the older grey-haired man in a charcoal overcoat who is partly visible at the right edge of the frame (the last reference). The younger man does not speak; his lips stay closed. Beat 1 (0-2 s): he waits for the older man's answer, wry, a little sceptical. Beat 2 (2-4 s): the older man laughs softly and answers; despite himself the younger man smiles, a small closed smile that reaches his eyes. Beat 3 (4-7 s): he holds the smile, looking at the older man, then lets it go slowly as his eyes drop to the book. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_201137_d031a386-c228-49a8-95ef-fd6298e8d487.mp4",
+    "shot": 20,
+    "status": "finished",
+    "submittedAt": "2026-12-02T20:11Z"
+   },
+   "updatedAt": "2026-12-02T20:29:48.319Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0143": {
+   "value": {
+    "index": 143,
+    "job_id": "699bacb5-d96d-4da8-a68f-c5833048c7ad",
+    "note": "Round 2 (b-stranger, b-platform, b-exit, c, study): the hold after he goes back to the page: what it costs the Stranger to stay beside him. Judged in: cut B and the study, 13 into 15, with the insert as the alternative.",
+    "order": 104,
+    "params": {
+     "duration": 8,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "21a577d9-ecb4-4100-ae78-da0bb84f448b"
+      },
+      {
+       "role": "end_image",
+       "value": "c34163df-a287-458f-a9d3-091e9f4df31a"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off medium two-shot on a night train, no camera movement at all. Side by side, facing forward: the younger man in a navy jacket in the window seat, frame left, with a yellow paperback (first references), and the older grey-haired man in a charcoal overcoat in the aisle seat, frame right (the last reference). Silence. Beat 1 (0-2 s): the younger man looks back down at his book, puts his finger to the top of the page and starts reading again from the beginning. Beat 2 (2-8 s): he keeps reading, deliberately not looking up. The older man stays sitting beside him, facing forward and very still; what it costs him to stay shows only in one slow breath and the smallest settling of his shoulders. He does not look at the younger man and does not smile. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_202938_699bacb5-d96d-4da8-a68f-c5833048c7ad.mp4",
+    "shot": 14,
+    "status": "finished",
+    "submittedAt": "2026-12-02T20:29Z"
+   },
+   "updatedAt": "2026-12-02T20:49:30.428Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0182": {
+   "value": {
+    "index": 182,
+    "job_id": "ac60a0be-f53e-435d-95c8-b8d8d6b57ad8",
+    "note": "Round 2 (b-stranger, b-platform, b-exit): B: the ledger speech heard over William's face. Judged in: cut B, 17 into 19, against cut G's 18 (g181).",
+    "order": 105,
+    "params": {
+     "duration": 12,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "e5c163b3-b6cd-48e7-9027-ff8d0cd0293d"
+      },
+      {
+       "role": "end_image",
+       "value": "4d7a4881-edd6-40f7-bc7e-08bdc1db7248"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "70af771c-31a3-4d27-bfa3-ba517e927def"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      }
+     ],
+     "prompt": "Tripod, locked-off close-up, no camera movement at all. A younger man in a navy jacket (first references) in his window seat on a night train, a yellow paperback open in his hands, turned toward the older grey-haired man in a charcoal overcoat partly visible at the right edge of the frame (the last reference), who is talking to him, unhurried. The younger man only listens; his lips stay closed and he does not speak. Beat 1 (0-4 s): he keeps his eyes on the older man, guarded and unconvinced. Beat 2 (4-8 s): as the older man goes on, his guard eases a little; he glances down at his book once and back up. Beat 3 (8-12 s): he listens, still; something in him half agrees, though he won't say so. No smile. The grey box figures in the frames are only blocking stand-ins: replace them with the men from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_204919_ac60a0be-f53e-435d-95c8-b8d8d6b57ad8.mp4",
+    "shot": 18,
+    "status": "finished",
+    "submittedAt": "2026-12-02T20:49Z"
+   },
+   "updatedAt": "2026-12-02T21:11:52.557Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0232": {
+   "value": {
+    "index": 232,
+    "job_id": "f46a1ada-4c36-40c6-9db3-650dc1b9e896",
+    "note": "Round 2 (c-stay, a): C-stay: the camera keeps its seat; the Stranger beside the empty place (and A's notebook, in one take). Judged in: cut C-stay, from 22 to the end.",
+    "order": 106,
+    "params": {
+     "duration": 10,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "11c4e7ea-5c88-4099-ac15-817c2f952a44"
+      },
+      {
+       "role": "end_image",
+       "value": "17605df2-b16d-4a41-8361-a9f68802635d"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      },
+      {
+       "role": "image_references",
+       "value": "fb0478eb-e861-4725-adb6-1f8a2fd14632"
+      }
+     ],
+     "prompt": "Tripod, locked-off shot from the empty seat opposite, no camera movement at all. The older grey-haired man in a charcoal overcoat, dark suit and tie (the references) sits alone in the aisle seat of a night train stopped at a lit platform; the window seat beside him, where someone sat a moment ago, is empty. Beat 1 (0-3 s): he looks straight ahead, not at the empty seat, very still. Beat 2 (3-7 s): he takes a small brown leather notebook from his inside pocket, opens it on his knee and writes one short line with a pen, unhurried. Beat 3 (7-10 s): he closes it and slowly shakes his head, once each way, a private thought; then he is still again. The grey box figure in the frames is only a blocking stand-in: replace them with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_211139_f46a1ada-4c36-40c6-9db3-650dc1b9e896.mp4",
+    "shot": 23,
+    "status": "finished",
+    "submittedAt": "2026-12-02T21:11Z"
+   },
+   "updatedAt": "2026-12-02T21:35:09.894Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0014": {
+   "value": {
+    "index": 14,
+    "job_id": "5aab7816-3a6f-4db5-b8b0-d2724b3299fb",
+    "note": "Round 2 (study): C-01 (the window's second half). Judged in: the passenger study, opening.",
+    "order": 107,
+    "params": {
+     "duration": 15,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "988c2f4a-b1f0-4307-8b0b-5a4a86333862"
+      },
+      {
+       "role": "end_image",
+       "value": "0fb7afa3-7d6f-45b3-b125-676167550d03"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      },
+      {
+       "role": "image_references",
+       "value": "cc09fa99-668e-492a-b07a-3f2664ca5f94"
+      }
+     ],
+     "prompt": "Tripod, locked-off shot looking out through a night train window from a window seat, angled a little back along the carriage; the camera never moves. It continues a darker stretch of line: for the first eight seconds almost nothing outside, and the lit carriage shows faintly in the glass, the younger man in a navy jacket reading a yellow paperback at the right of the frame (first reference) and, further back across the aisle, the older grey-haired man in a charcoal overcoat sitting still and watching him (second reference). Beat 1 (0-8 s): the darker stretch; the reflections steady; no light picks out either face. Beat 2 (8-15 s): a row of distant lit house windows comes into view across the fields, drifting slowly from left to right, and dark masts flick past close to the line again. Neither man moves much. The grey box figures in the frames are only blocking stand-ins for the two men's reflections: replace them with the men from the reference images, as faint reflections in the glass, and keep the window, carriage and framing exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_213459_5aab7816-3a6f-4db5-b8b0-d2724b3299fb.mp4",
+    "shot": 1,
+    "status": "finished",
+    "submittedAt": "2026-12-02T21:34Z"
+   },
+   "updatedAt": "2026-12-02T22:00:56.295Z",
+   "revision": 6,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0264": {
+   "value": {
+    "index": 264,
+    "job_id": "77e51496-cfcf-46a0-a55b-836dcaa8fdf8",
+    "note": "Round 2 (study, b-platform, b-exit): C-03 (the walk's second half: the distance opens). Judged in: the passenger study, ending.",
+    "order": 108,
+    "params": {
+     "duration": 15,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "start_image",
+       "value": "0fa45dd3-87f9-403b-8281-bba867fe91a3"
+      },
+      {
+       "role": "end_image",
+       "value": "b2454a77-f763-4bd6-b1d3-5390aa2c7275"
+      },
+      {
+       "role": "image_references",
+       "value": "561d7acd-ceda-414f-9d43-ef76ac4c1b44"
+      },
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      }
+     ],
+     "prompt": "Static camera aboard a train at a night station platform, looking out through the window from a seat; the camera turns only a little. A man in his late thirties in a navy jacket with a rucksack over one shoulder (the references) walks along the middle of the platform toward the left of frame, at an ordinary pace, never looking at the train. Beat 1 (0-7 s): the train gathers speed; he falls behind, drifting slowly to the right of the frame, an ordinary figure on a platform. Beat 2 (7-11 s): he leaves the window at the right edge; the platform, pillars and lamps slide past faster. Beat 3 (11-15 s): the station ends; the window goes dark and fills with the faint reflection of the lit carriage behind us. The grey box figure in the frames is only a blocking stand-in: replace them with the man from the reference images and keep the carriage, framing and light exactly as in the frames."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_220045_77e51496-cfcf-46a0-a55b-836dcaa8fdf8.mp4",
+    "shot": 26,
+    "status": "finished",
+    "submittedAt": "2026-12-02T22:00Z"
+   },
+   "updatedAt": "2026-12-02T22:27:23.811Z",
+   "revision": 5,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  },
+  "dialogue/gen/queue/0033": {
+   "value": {
+    "index": 33,
+    "job_id": "cd7b8404-029f-437b-aea8-6dea0280f5c8",
+    "note": "Round 2, from the editor pass (a, b, g, study (the thumb exit)): the thumb on the page: the study's second exit from the window depends on it. Judged in: the passenger study, thumb exit; cut G 2 into 4.",
+    "order": 109,
+    "params": {
+     "duration": 4,
+     "generate_audio": false,
+     "medias": [
+      {
+       "role": "image_references",
+       "value": "d4e69a35-42b6-4535-826a-ada25485adaa"
+      }
+     ],
+     "prompt": "Cinematic film still look, 35mm, night, cool fluorescent train light. Tripod, locked-off extreme close-up from slightly above of a yellow paperback book held open in a man's two hands in his lap, on a train; navy jacket cuffs and a grey jumper just visible, as in the reference. His thumb rests at the top of the first page. Nothing happens: the thumb does not move and the page does not turn for the whole shot; only the faintest sway of the train. Real skin, real paper, shallow depth of field. The open pages are printed with ordinary dense text, two pages of a paperback novel: not blank."
+    },
+    "result_url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261202_222732_cd7b8404-029f-437b-aea8-6dea0280f5c8.mp4",
+    "shot": 3,
+    "status": "finished",
+    "submittedAt": "2026-12-02T22:27Z"
+   },
+   "updatedAt": "2026-12-03T01:34:19.178Z",
+   "revision": 4,
+   "writers": [
+    "c15r",
+    "agent:system1.perceive"
+   ]
+  }
+ },
+ "queueRefreshedAt": "2026-12-03T09:32:32.522Z"
+}

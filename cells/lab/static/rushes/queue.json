@@ -1,0 +1,216 @@
+{
+  "project": "A Dialogue",
+  "revision": 1,
+  "checked": "2026-12-04T22:16:10.691Z",
+  "worker": "Direct passes in ChatGPT · scheduling off",
+  "deadline": "2026-12-04T23:59:00Z",
+  "commitments": {
+    "dusk": {
+      "credits": 210,
+      "state": "completed",
+      "when": "2026-12-04T21:56:30.566Z",
+      "controlVersion": 9,
+      "jobId": "a01f4425-ea70-4122-b935-811efe471766"
+    }
+  },
+  "policy": "Approve takes and save a total budget. Request a pass in chat to submit eligible takes together. Saving alone starts nothing.",
+  "control": "Read https://c15r-lab.on.parc.land/rushes/control before acting. Its mode, order and paid caps override this file. With no saved controls it reads paused. If unavailable do not submit.",
+  "handoff": "Refresh reads the published snapshot.",
+  "jobs": [
+    {
+      "key": "hold",
+      "title": "The long silence",
+      "beat": 10,
+      "status": "completed",
+      "jobId": "46a35006-1fd0-42ce-a0ab-9bff80bbaa2f",
+      "quote": 0,
+      "depends": "Already submitted",
+      "note": "Sampled frames hold the tableau. The smile tightens slightly. Compare in Stillness. Sound and continuous motion remain unreviewed.",
+      "params": {
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "resolution": "720p",
+        "bitrate_mode": "high",
+        "aspect_ratio": "auto",
+        "generate_audio": true,
+        "count": 1,
+        "use_unlim": true,
+        "duration": 30,
+        "medias": [
+          {
+            "role": "start_image",
+            "value": "2b0ec716-73b5-459f-a0f2-edabc26d2625"
+          },
+          {
+            "role": "image_references",
+            "value": "7a7771f6-1dd8-4be7-9171-838df1406588"
+          },
+          {
+            "role": "image_references",
+            "value": "09c470ae-5a44-44ec-8549-1fff30eb8253"
+          }
+        ],
+        "prompt": "One continuous locked monochrome British realist night train two-shot. Start exactly on supplied frame. Identity references only. Thirty seconds of uncomfortable silence after a question nobody will answer. Both men are alive throughout, quietly trying to appear at ease. Left William reads the same open page without turning it or looking up. Tiny irregular eye movements, an isolated blink, thumb pressure easing on the paper. Halfway a breath starts under his jacket and catches. Right the older Stranger watches William throughout with an unbroken small courteous smile. An independent blink, shallow breathing in his collar, a tiny swallow late on. Unrelated timings. Real carriage sway barely shifts their weight, a passing faint strip of light crosses black glass. No gestures, nods, speech, lip movement, music, captions, cuts, camera motion or new people. Low continuous rolling rail sound."
+      },
+      "estimate": 210,
+      "charged": 0,
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_091437_46a35006-1fd0-42ce-a0ab-9bff80bbaa2f.mp4",
+      "review": "Sampled visually",
+      "use": "Stillness comparison only"
+    },
+    {
+      "key": "night",
+      "title": "Night reflection",
+      "beat": 8,
+      "status": "completed",
+      "jobId": "fcb65589-0ff7-44fa-a97c-6c861db96b44",
+      "quote": 0,
+      "depends": "Already submitted",
+      "note": "Both reflections hold under passing lights. Sampled frames only. Check motion and sound.",
+      "params": {
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "resolution": "720p",
+        "bitrate_mode": "high",
+        "aspect_ratio": "auto",
+        "generate_audio": true,
+        "count": 1,
+        "use_unlim": true,
+        "duration": 30,
+        "medias": [
+          {
+            "role": "start_image",
+            "value": "b644b5f8-74b1-4c42-8cf0-285794479f56"
+          },
+          {
+            "role": "image_references",
+            "value": "7a7771f6-1dd8-4be7-9171-838df1406588"
+          },
+          {
+            "role": "image_references",
+            "value": "09c470ae-5a44-44ec-8549-1fff30eb8253"
+          }
+        ],
+        "prompt": "Continuous locked monochrome British realist film. Match first frame exactly. Camera looks at the train window from inside. Only one pair of passengers, visible solely as faint reflections anchored to the glass. Preserve their seated profiles, scale, table, window rim and overhead light reflections. Identity sheets only guide likeness. Night. Sparse distant lights drift behind the dim reflections. Older Stranger on right keeps watching the younger reader in the glass with a small held smile. Almost still, unmistakably alive. William left keeps his eyes on the same open page. His eyes track a line then reset. A shallow breath lifts the book a few millimetres then settles. Much later his thumb eases against the paper. Stranger breathes independently, blinks once midway, swallows subtly near the end. Tiny irregular carriage sway. No gestures, page turns, head turns, speaking, new people, camera moves, cuts, titles or music. Quiet rolling rail ambience only."
+      },
+      "estimate": 210,
+      "charged": 0,
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_153621_fcb65589-0ff7-44fa-a97c-6c861db96b44.mp4"
+    },
+    {
+      "key": "dusk",
+      "title": "Dusk opening",
+      "beat": 0,
+      "status": "completed",
+      "jobId": "a01f4425-ea70-4122-b935-811efe471766",
+      "quote": 0,
+      "depends": "Already submitted",
+      "note": "Passing trees alternately obscure and reveal the readers. Sampled frames only. Check motion and sound.",
+      "params": {
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "resolution": "720p",
+        "bitrate_mode": "high",
+        "aspect_ratio": "auto",
+        "generate_audio": true,
+        "count": 1,
+        "use_unlim": false,
+        "duration": 30,
+        "medias": [
+          {
+            "role": "start_image",
+            "value": "2ae4c6ac-657a-416a-982f-acc11783b67a"
+          },
+          {
+            "role": "image_references",
+            "value": "7a7771f6-1dd8-4be7-9171-838df1406588"
+          },
+          {
+            "role": "image_references",
+            "value": "09c470ae-5a44-44ec-8549-1fff30eb8253"
+          }
+        ],
+        "prompt": "Continuous locked monochrome British realist film. Match first frame exactly. Camera looks at the train window from inside. Only one pair of passengers, visible solely as faint reflections anchored to the glass. Preserve their seated profiles, scale, table, window rim and overhead light reflections. Identity sheets only guide likeness. Dusk. Watch the passing fields for the entire shot. Near trees rush past faster than distant hills. Reflections fade against sky and reappear naturally over dark hedges. Let us slowly discover the men. Almost still, unmistakably alive. William left keeps his eyes on the same open page. His eyes track a line then reset. A shallow breath lifts the book a few millimetres then settles. Much later his thumb eases against the paper. Stranger breathes independently, blinks once midway, swallows subtly near the end. Tiny irregular carriage sway. No gestures, page turns, head turns, speaking, new people, camera moves, cuts, titles or music. Quiet rolling rail ambience only."
+      },
+      "estimate": 210,
+      "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261204_215641_a01f4425-ea70-4122-b935-811efe471766.mp4",
+      "charged": 210
+    },
+    {
+      "key": "mm",
+      "title": "Mm · closed-mouth pickup",
+      "beat": 8,
+      "status": "planned",
+      "jobId": null,
+      "quote": null,
+      "depends": "Owner approval in Production",
+      "note": "No speech reference. Check the full soundtrack for stray words before cutting.",
+      "params": {
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "resolution": "720p",
+        "bitrate_mode": "high",
+        "aspect_ratio": "auto",
+        "generate_audio": true,
+        "count": 1,
+        "use_unlim": false,
+        "duration": 24,
+        "medias": [
+          {
+            "role": "start_image",
+            "value": "7f35d364-4e77-4699-ba20-b45f77e3d64b"
+          },
+          {
+            "role": "image",
+            "value": "7a7771f6-1dd8-4be7-9171-838df1406588"
+          },
+          {
+            "role": "image",
+            "value": "09c470ae-5a44-44ec-8549-1fff30eb8253"
+          }
+        ],
+        "prompt": "One continuous locked monochrome British realist train close-up. Begin exactly on the supplied frame. Preserve William, his dark jacket, book, framing, light and grain. Identity sheets only. Stay on William. Quiet rolling rail sound throughout. For fifteen uninterrupted seconds he seems to read the same line. Eyes travel and quietly return. A blink, shallow breathing, slight rail vibration. At second sixteen, with lips still touching, he gives one very brief low uninflected nasal “Mm.” Barely audible above the wheels. No rise or fall. His chin stays level. His eyes never leave the page. Nothing follows. Hold to the end. No words, other voices, lip articulation, nod, smile, page turn, cut, titles or music."
+      },
+      "estimate": 168,
+      "url": null,
+      "charged": null
+    }
+  ],
+  "edit": "Compare Stillness · reflections with Stillness. Original cuts preserved. Mm still needs a pickup.",
+  "backlog": [
+    "Match the platform ending",
+    "Mix continuous carriage sound"
+  ],
+  "estimate": "Credits at list price, quoted 4 December 2026 for the stored params (Seedance 2.5, 30 s, 720p, high bitrate, sound) with use_unlim false. Recent paid jobs were refunded half as cashback.",
+  "spending": [
+    {
+      "when": "2026-12-04T00:19Z",
+      "jobs": [
+        "42762a7e",
+        "b5d39a5d",
+        "f0bfd55a",
+        "0917ac56",
+        "0530f3e1",
+        "7cd5202c",
+        "bad40714",
+        "fd7be394",
+        "e71711f2",
+        "74335031"
+      ],
+      "charged": 1484,
+      "cashback": 742,
+      "note": "Charged in full on the paid plan (no unlimited generation available), then half refunded as cashback; read from Higgsfield job status on 4 December. Earlier jobs, including Ledger A (dcd77bf8), used the trial's unlimited generations."
+    },
+    {
+      "when": "2026-12-04T22:16:10.691Z",
+      "jobs": [
+        "a01f4425"
+      ],
+      "charged": 210,
+      "cashback": 105,
+      "note": "Higgsfield confirmed cashback."
+    }
+  ],
+  "unlimited": "Night accepted at zero credits on 4 December. Check each request separately.",
+  "balance": 1109.2
+}

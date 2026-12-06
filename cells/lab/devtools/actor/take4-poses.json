@@ -1,0 +1,20 @@
+{
+ "4": {
+  "worst_rad_per_frame": 0.0448,
+  "at_frame": 58,
+  "seek_vs_play_max_diff": 0,
+  "errors": []
+ },
+ "4b": {
+  "worst_rad_per_frame": 0.0288,
+  "at_frame": 69,
+  "seek_vs_play_max_diff": 0,
+  "errors": []
+ },
+ "4x": {
+  "worst_rad_per_frame": 0.0478,
+  "at_frame": 41,
+  "seek_vs_play_max_diff": 0,
+  "errors": []
+ }
+}

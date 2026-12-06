@@ -414,4 +414,28 @@ const lunge = (k, b, s) => (k === 0 ? { ...idle(), extend: 1, lunge: s > 0.3 } :
   const r = spawnSync(process.execPath, [new URL('./piste-jacket-motion.mjs', import.meta.url).pathname], { encoding: 'utf8' });
   c.ok('the drafted jacket isn\'t pulled apart by an extension (devtools/piste-jacket-motion.mjs)', r.status === 0, (r.stderr || '').split('\n').find((l) => l.includes('Error')) ?? '');
 }
+// Experimental lunge: partial commitment, reversal, finite bounded state and settled recovery.
+{
+  let q = { depth: 0, velocity: 0 }, peak = 0;
+  for (let i = 0; i < 2000; i++) { q = M.driveLunge(q.depth, q.velocity, 0.4, 0.0005); peak = Math.max(peak,q.depth); }
+  c.ok('analog lunge settles at partial depth, not full extension', Math.abs(q.depth-0.4)<0.01 && peak<0.48, {q,peak});
+  q = {depth:0,velocity:0};
+  for (let i=0;i<220;i++) q=M.driveLunge(q.depth,q.velocity,1,0.0005);
+  const before=q.depth, forward=q.velocity;
+  q=M.driveLunge(q.depth,q.velocity,0,0.0005);
+  c.ok('aborting a lunge preserves forward momentum while braking', q.depth>before && q.velocity>0 && q.velocity<forward, q);
+  for (let i=0;i<2400;i++) q=M.driveLunge(q.depth,q.velocity,0,0.0005);
+  c.ok('aborted lunge returns to guard', q.depth<0.001 && Math.abs(q.velocity)<0.01, q);
+}
+{
+  const b = new Bout({weapon:EPEE,to:5}); at(b,3);
+  const [A,B]=b.fencers, g=M.observeOpponent(B), prior=JSON.stringify(g);
+  B.reset(B.s+0.2);
+  c.ok('opponent observations are independent snapshots', JSON.stringify(g)===prior && JSON.stringify(M.observeOpponent(B))!==prior);
+  const predicted=M.predictOpponent(g,M.observeOpponent(B),0.06,0.2), latest=M.observeOpponent(B);
+  c.ok('opponent prediction has bounded displacement', Math.hypot(...sub(predicted.guard,latest.guard))<=0.075001);
+  const ai=new Opponent(b,0,SPARRING,9,true);
+  for(let i=0;i<40;i++){ A.intent=ai.intent(DT); B.intent=idle(); b.advance(DT); }
+  c.ok('strict targeting consumes delayed samples', b.t-ai.perceivedAt>=SPARRING.reaction-0.002, {now:b.t,seen:ai.perceivedAt});
+}
 c.done();

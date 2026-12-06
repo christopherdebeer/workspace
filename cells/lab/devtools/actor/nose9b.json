@@ -1,0 +1,58 @@
+{
+ "parameters_mm": {
+  "nose_mm": 23.2,
+  "upper_lip_mm": 3.8,
+  "lower_lip_mm": 9.7,
+  "chin_mm": -0.4
+ },
+ "profile_azimuth_offsets_deg": [
+  -8.5,
+  8.9
+ ],
+ "profiles_face_px (within \u00b18\u00b0 of true)": {
+  "A": {
+   "right": 17.2,
+   "left": 11.2
+  },
+  "N": {
+   "right": 6.2,
+   "left": 5.7
+  }
+ },
+ "held_face_landmarks_px": {
+  "A": {
+   "turn-c3": 5.43,
+   "window": 5.76,
+   "turn-window": 6.37,
+   "reading card (the anchor)": 1.09
+  },
+  "N": {
+   "turn-c3": 6.45,
+   "window": 6.0,
+   "turn-window": 6.4,
+   "reading card (the anchor)": 1.28
+  }
+ },
+ "9A_near_profiles_px": {
+  "A": {
+   "az090": {
+    "nose": 8.2,
+    "chin": 8.2
+   },
+   "az270": {
+    "nose": 9.5,
+    "chin": 3.2
+   }
+  },
+  "N": {
+   "az090": {
+    "nose": 20.4,
+    "chin": 8.1
+   },
+   "az270": {
+    "nose": 21.8,
+    "chin": 2.9
+   }
+  }
+ }
+}

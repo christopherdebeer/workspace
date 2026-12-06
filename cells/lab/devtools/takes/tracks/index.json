@@ -1,0 +1,648 @@
+{
+ "g11": {
+  "frames": 121,
+  "fps": 24.0,
+  "body": {
+   "william": 98,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 109,
+   "stranger": 0
+  },
+  "identity": 1.0,
+  "flags": [
+   "two bodies given one name in some frames"
+  ],
+  "named": "hair"
+ },
+ "g12": {
+  "frames": 121,
+  "fps": 24.0,
+  "body": {
+   "william": 121,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 121,
+   "stranger": 0
+  },
+  "identity": 1.0,
+  "flags": [],
+  "named": "hair"
+ },
+ "g21": {
+  "frames": 145,
+  "fps": 24.0,
+  "body": {
+   "william": 97,
+   "stranger": 7,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [],
+  "named": "hair"
+ },
+ "g31": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "nobody found in most frames"
+  ],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g32": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 88,
+   "stranger": 1,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "an insert: the \"bodies\" are hands and arms"
+  ],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g41": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 97,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 97,
+   "stranger": 0
+  },
+  "identity": 0.47,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g51": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 92,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 84
+  },
+  "identity": 0.66,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g52": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 97,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 80
+  },
+  "identity": 0.64,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g53": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 1,
+   "stranger": 97,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 89
+  },
+  "identity": 0.58,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g61": {
+  "frames": 145,
+  "fps": 24.0,
+  "body": {
+   "william": 56,
+   "stranger": 107,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "two bodies given one name in some frames"
+  ],
+  "named": "hair"
+ },
+ "g62": {
+  "frames": 145,
+  "fps": 24.0,
+  "body": {
+   "william": 140,
+   "stranger": 48,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "two bodies given one name in some frames"
+  ],
+  "named": "hair"
+ },
+ "g63": {
+  "frames": 145,
+  "fps": 24.0,
+  "body": {
+   "william": 120,
+   "stranger": 79,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "two bodies given one name in some frames"
+  ],
+  "named": "hair"
+ },
+ "g64": {
+  "frames": 193,
+  "fps": 24.0,
+  "body": {
+   "william": 147,
+   "stranger": 126,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "two bodies given one name in some frames"
+  ]
+ },
+ "g71": {
+  "frames": 337,
+  "fps": 24.0,
+  "body": {
+   "william": 120,
+   "stranger": 271,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 337,
+   "stranger": 303
+  },
+  "identity": 0.45,
+  "flags": [],
+  "named": "hair"
+ },
+ "g81": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 97,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 97
+  },
+  "identity": 0.65,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g82": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 97,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 97
+  },
+  "identity": 0.68,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g91": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 97,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 95,
+   "stranger": 0
+  },
+  "identity": 0.28,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g92": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 86,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 97,
+   "stranger": 0
+  },
+  "identity": 0.18,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g101": {
+  "frames": 217,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 217,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 153
+  },
+  "identity": 0.61,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g111": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 97,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 97,
+   "stranger": 0
+  },
+  "identity": 0.47,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g112": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 97,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 97,
+   "stranger": 0
+  },
+  "identity": 0.58,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g121": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 97,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 97
+  },
+  "identity": 0.64,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g122": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 75,
+   "stranger": 97,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 97,
+   "stranger": 97
+  },
+  "identity": 0.48,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g131": {
+  "frames": 121,
+  "fps": 24.0,
+  "body": {
+   "william": 117,
+   "stranger": 10,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 121,
+   "stranger": 17
+  },
+  "identity": 1.0,
+  "flags": [
+   "two bodies given one name in some frames"
+  ],
+  "named": "hair"
+ },
+ "g141": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 51,
+   "stranger": 9,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "an insert: the \"bodies\" are hands and arms"
+  ],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g151": {
+  "frames": 361,
+  "fps": 24.0,
+  "body": {
+   "william": 78,
+   "stranger": 361,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 307,
+   "stranger": 361
+  },
+  "identity": 0.73,
+  "flags": [],
+  "named": "hair"
+ },
+ "g161": {
+  "frames": 169,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 169,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 169,
+   "stranger": 169
+  },
+  "identity": 0.55,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g171": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 97,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 97,
+   "stranger": 0
+  },
+  "identity": 0.48,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g181": {
+  "frames": 241,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 241,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 73,
+   "stranger": 241
+  },
+  "identity": 0.77,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g191": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 97,
+   "stranger": 0,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 97,
+   "stranger": 0
+  },
+  "identity": 0.09,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g201": {
+  "frames": 121,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 121,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 121
+  },
+  "identity": 0.62,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g211": {
+  "frames": 121,
+  "fps": 24.0,
+  "body": {
+   "william": 29,
+   "stranger": 9,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [
+   "nobody found in most frames",
+   "two bodies given one name in some frames"
+  ],
+  "named": "hair"
+ },
+ "g221": {
+  "frames": 145,
+  "fps": 24.0,
+  "body": {
+   "william": 142,
+   "stranger": 53,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 1,
+   "stranger": 0
+  },
+  "identity": 0.77,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g222": {
+  "frames": 145,
+  "fps": 24.0,
+  "body": {
+   "william": 145,
+   "stranger": 95,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 3,
+   "stranger": 0
+  },
+  "identity": 0.62,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g231": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 97,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 97
+  },
+  "identity": 0.38,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g241": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 60,
+   "stranger": 86,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 8
+  },
+  "identity": 0.72,
+  "flags": [
+   "an insert: the \"bodies\" are hands and arms"
+  ],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g251": {
+  "frames": 97,
+  "fps": 24.0,
+  "body": {
+   "william": 0,
+   "stranger": 97,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 97
+  },
+  "identity": 0.63,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g261": {
+  "frames": 145,
+  "fps": 24.0,
+  "body": {
+   "william": 138,
+   "stranger": 2,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ },
+ "g262": {
+  "frames": 145,
+  "fps": 24.0,
+  "body": {
+   "william": 110,
+   "stranger": 5,
+   "unnamed": 0
+  },
+  "face": {
+   "william": 0,
+   "stranger": 0
+  },
+  "identity": null,
+  "flags": [],
+  "named": "shot list (the subject is the largest)"
+ }
+}

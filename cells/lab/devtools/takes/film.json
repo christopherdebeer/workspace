@@ -1,0 +1,430 @@
+{
+ "51": {
+  "shot": 5,
+  "status": "superseded",
+  "change": "recipe test: card start/end frames",
+  "motion": "the notebook plant is good"
+ },
+ "52": {
+  "shot": 5,
+  "status": "superseded",
+  "parent": 51,
+  "change": "recipe test: blocked-out frames + references"
+ },
+ "53": {
+  "shot": 5,
+  "status": "superseded",
+  "parent": 52,
+  "change": "beats timed in the prompt; notebook spelled out",
+  "supersededBy": 54
+ },
+ "61": {
+  "shot": 6,
+  "status": "superseded",
+  "change": "recipe test: card start/end frames"
+ },
+ "62": {
+  "shot": 6,
+  "status": "superseded",
+  "parent": 61,
+  "change": "recipe test: blocked-out frames + references"
+ },
+ "63": {
+  "shot": 6,
+  "status": "superseded",
+  "parent": 62,
+  "change": "beats timed; the brush asked for explicitly",
+  "supersededBy": 65
+ },
+ "81": {
+  "shot": 8,
+  "status": "winner",
+  "speech": 1.35,
+  "change": "dialogue test: voice as audio reference, native audio on"
+ },
+ "82": {
+  "shot": 8,
+  "status": "test",
+  "parent": 81,
+  "speech": 1.25,
+  "change": "dialogue test: silent, the line in the prompt only"
+ },
+ "101": {
+  "shot": 10,
+  "status": "winner",
+  "speech": 0.68,
+  "until": 0.785,
+  "untilWhy": "the take (9 s) runs out 2.4 s before shot 10's 11 s, so cut G held a frozen frame; the shot now ends 0.1 s after the Stranger's recorded line (8.28 s from 47.75 s), skipping 2.4 s of silence, so William's reply comes straight back (the director's dialogue pass, 2 December)"
+ },
+ "111": {
+  "shot": 11,
+  "status": "superseded",
+  "speech": 0.75
+ },
+ "112": {
+  "shot": 11,
+  "status": "winner",
+  "parent": 111,
+  "speech": 1.0,
+  "change": "the Stranger's reference added (the edge figure was invented)"
+ },
+ "121": {
+  "shot": 12,
+  "status": "rejected",
+  "speech": 1.13,
+  "motion": "the Stranger's delivery is good"
+ },
+ "122": {
+  "shot": 12,
+  "status": "winner",
+  "parent": 121,
+  "speech": 1.36,
+  "change": "William's reference added (he was left a grey block)"
+ },
+ "91": {
+  "shot": 9,
+  "status": "superseded",
+  "speech": 2.18,
+  "motion": "William's turn"
+ },
+ "92": {
+  "shot": 9,
+  "status": "superseded",
+  "parent": 91,
+  "speech": 2.21,
+  "change": "the Stranger's reference added (the edge figure was invented)",
+  "motion": "William's turn (frames 24-36; cut G enters at frame 47, so the turn is shown only with shot 9 starting early)",
+  "lead": {
+   "frame": 18,
+   "why": "William reads until frame 21, looks up at 24 and turns 39° over frames 30-36; aligned on his line, cut G enters at frame 47, after all of it. Entering at frame 18 shows the whole reaction, over the end of the Stranger's 'I've been watching you'.",
+   "cost": "Shot 8 ends at about frame 69 of take 81 instead of 96: the Stranger's smile at the end of 'I've been watching you' (rising from frame 84, smile blendshape 0.54-0.58 against 0-0.33 before) is not seen."
+  },
+  "supersededBy": 95
+ },
+ "171": {
+  "shot": 17,
+  "status": "winner",
+  "speech": 0.33
+ },
+ "191": {
+  "shot": 19,
+  "status": "winner",
+  "speech": 0.64,
+  "motion": "the smile: first pilot",
+  "performance": [
+   {
+    "take": "19f",
+    "what": "fitted: head yaw and nod (turns.json), smile and blink (blendshapes), frames 9-96, through the edit (take = film + 0.39 s) and the rig measured through C3 (yaw x0.937; nods about the mean x3 around -15)",
+    "by": "devtools/takes/fit.py",
+    "into": "client/dialogue/perf-19.ts (FIT_19)"
+   },
+   {
+    "take": "19p",
+    "what": "fitted plus the take mouth and cheeks: frames 9-96 registered into a-william-direct round the mouth (landmarks smoothed over three frames), near half mirrored",
+    "by": "devtools/actor/smile.py --atlas",
+    "into": "static/dialogue/a-william-patch-g191.webp, PATCH_19"
+   },
+   {
+    "take": "smile card",
+    "what": "frame 48 registered into a-william-direct: the smile control of the card and the head",
+    "by": "devtools/actor/smile.py",
+    "into": "static/dialogue/a-william-direct-smile.webp"
+   }
+  ]
+ },
+ "161": {
+  "shot": 16,
+  "status": "winner",
+  "speech": 0.04
+ },
+ "201": {
+  "shot": 20,
+  "status": "winner",
+  "speech": 0.02
+ },
+ "181": {
+  "shot": 18,
+  "status": "winner",
+  "speech": 0.15
+ },
+ "71": {
+  "shot": 7,
+  "status": "winner",
+  "speech": [
+   0.65,
+   3.12,
+   4.14,
+   7.09
+  ]
+ },
+ "151": {
+  "shot": 15,
+  "status": "superseded",
+  "speech": [
+   0.65,
+   3.0,
+   4.56,
+   9.13,
+   12.93
+  ],
+  "supersededBy": 152
+ },
+ "221": {
+  "shot": 22,
+  "status": "superseded",
+  "motion": "every beat of the exit lands; only the face is wrong"
+ },
+ "222": {
+  "shot": 22,
+  "status": "superseded",
+  "parent": 221,
+  "change": "negatives: never turns his head, never looks at him, never smiles",
+  "supersededBy": 223
+ },
+ "231": {
+  "shot": 23,
+  "status": "winner"
+ },
+ "211": {
+  "shot": 21,
+  "status": "winner"
+ },
+ "261": {
+  "shot": 26,
+  "status": "superseded"
+ },
+ "262": {
+  "shot": 26,
+  "status": "winner",
+  "parent": 261,
+  "change": "negatives: never looks back",
+  "until": 0.75
+ },
+ "21": {
+  "shot": 2,
+  "status": "winner"
+ },
+ "241": {
+  "shot": 24,
+  "status": "winner"
+ },
+ "251": {
+  "shot": 25,
+  "status": "winner"
+ },
+ "31": {
+  "shot": 3,
+  "status": "rejected"
+ },
+ "32": {
+  "shot": 3,
+  "status": "superseded",
+  "parent": 31,
+  "change": "no start/end frames: references and words only",
+  "supersededBy": 33
+ },
+ "141": {
+  "shot": 14,
+  "status": "winner"
+ },
+ "142": {
+  "shot": 14,
+  "parent": 141,
+  "change": "frameless fallback"
+ },
+ "41": {
+  "shot": 4,
+  "status": "winner"
+ },
+ "11": {
+  "shot": 1,
+  "status": "superseded"
+ },
+ "12": {
+  "shot": 1,
+  "status": "winner",
+  "parent": 11,
+  "change": "no start/end frames; no flares or shapes"
+ },
+ "131": {
+  "shot": 13,
+  "status": "winner"
+ },
+ "132": {
+  "shot": 13,
+  "parent": 131,
+  "change": "frameless fallback"
+ },
+ "263": {
+  "shot": 26,
+  "status": "select",
+  "selectFor": [
+   "study"
+  ],
+  "parent": 262,
+  "change": "he walks; the train starts so gently he stays level with the window (round 2)",
+  "motion": "the walk, the train matching his pace"
+ },
+ "264": {
+  "shot": 26,
+  "status": "rejected",
+  "parent": 263,
+  "change": "the walk's second half",
+  "verdict": "the grey stand-in on the platform was never replaced; at 11 s it jumps to a dark interior (flicker 4.45). Retake from 263's last frame."
+ },
+ "93": {
+  "shot": 9,
+  "status": "refused",
+  "parent": 92,
+  "change": "restrained: eyes first, then a small turn",
+  "verdict": "refused by Higgsfield moderation (\"nsfw\"), a false positive; reworded as 95"
+ },
+ "94": {
+  "shot": 9,
+  "status": "alternate",
+  "parent": 92,
+  "speech": 3.38,
+  "change": "restrained: the head barely moves (it turned 22 degrees over 0.75 s)"
+ },
+ "95": {
+  "shot": 9,
+  "status": "winner",
+  "parent": 93,
+  "speech": 3.37,
+  "change": "restrained: eyes first, then a small turn (18 degrees over 0.75 s; g92 turned 39 in 0.25 s)",
+  "motion": "William's small turn (frames 31-49)",
+  "lead": {
+   "frame": 24,
+   "why": "his eyes lift and the small turn come at frames 31-49, before cut G's entry (aligned on his line at 3.37 s, the take enters at 3.12 s); entering at frame 24 shows them, over \"...I've been watching you\"",
+   "cost": "shot 8 keeps 0.9 s of take 81 (2.1 s taken from it), so the Stranger's line plays mostly over William"
+  }
+ },
+ "64": {
+  "shot": 6,
+  "status": "alternate",
+  "parent": 63,
+  "change": "the sit, courteous: a nod, then a controlled lowering",
+  "verdict": "better than 63, not there: he still stoops low over the table edge and drops in about a third of a second"
+ },
+ "65": {
+  "shot": 6,
+  "status": "winner",
+  "parent": 63,
+  "change": "the sit, matter-of-fact: no asking, one easy controlled movement",
+  "verdict": "WINNER shot 6: he stops, bends only slightly and is seated in one motion (3.0-4.25 s), head above the seat backs: the intrusion is the choice, not the body. Drift 7 px.",
+  "motion": "the walk and the sit"
+ },
+ "54": {
+  "shot": 5,
+  "status": "winner",
+  "parent": 53,
+  "change": "no smile; a look across first; the notebook pocketed clearly; an ordinary rise",
+  "verdict": "WINNER shot 5: the look, the notebook into the pocket, the rise; no performance to the lens."
+ },
+ "223": {
+  "shot": 22,
+  "status": "winner",
+  "parent": 222,
+  "change": "plainly, the line timed to the blocking; the knees turned aside just enough",
+  "verdict": "WINNER shot 22: packs, stands, edges past the Stranger, who stays facing forward. Silent take (no recording of the line in this cast).",
+  "motion": "packing, standing, edging past"
+ },
+ "152": {
+  "shot": 15,
+  "status": "winner",
+  "parent": 151,
+  "speech": [
+   0.62,
+   3.05,
+   4.56,
+   9.48,
+   12.97
+  ],
+  "change": "William turns to the Stranger for \"Sorry!?\"; nobody looks into the camera",
+  "verdict": "WINNER shot 15: \"Sorry!?\" said to him (151 looked into the lens)."
+ },
+ "162": {
+  "shot": 16,
+  "status": "alternate",
+  "parent": 161,
+  "speech": 0.85,
+  "change": "a soft laugh, a 1 s lead, a held beat after",
+  "verdict": "the lead and the end beat landed; still a broad, teeth-showing laugh (1.3-2.7 s), and William's edge of frame is gone. 161 stays; 16 needs another try (a closed-mouth smile)."
+ },
+ "15": {
+  "shot": 1,
+  "status": "select",
+  "selectFor": [
+   "study (open=pan)"
+  ],
+  "parent": 12,
+  "change": "the scenery first, then a slow pan brings the reflections into the glass",
+  "motion": "the pan"
+ },
+ "13": {
+  "shot": 1,
+  "status": "select",
+  "selectFor": [
+   "study"
+  ],
+  "parent": 12,
+  "change": "the window held 15 s, both men faint in the glass from the first frame",
+  "verdict": "the grey stand-in shows in the glass for the first ~4 s; used from 4.7 s",
+  "offset": 4.7
+ },
+ "14": {
+  "shot": 1,
+  "status": "select",
+  "selectFor": [
+   "study"
+  ],
+  "parent": 13,
+  "change": "the window's second half: the darker stretch, then lights again"
+ },
+ "202": {
+  "shot": 20,
+  "status": "select",
+  "selectFor": [
+   "b"
+  ],
+  "parent": 191,
+  "change": "William on \"accountant\": the smile despite himself, held, let go",
+  "verdict": "the smile builds over 2-5 s, reaches his eyes, then his eyes drop to the book: cut B's choice now has footage",
+  "motion": "the smile"
+ },
+ "182": {
+  "shot": 18,
+  "status": "select",
+  "selectFor": [
+   "b"
+  ],
+  "parent": 191,
+  "change": "William listening to the ledger speech, his guard easing, no smile",
+  "verdict": "he listens without a word; the Stranger is larger at the frame edge, in profile, than the frame planned"
+ },
+ "143": {
+  "shot": 14,
+  "status": "select",
+  "selectFor": [
+   "study"
+  ],
+  "parent": 141,
+  "change": "the hold played on the two-shot: William rereads; the Stranger stays, still"
+ },
+ "232": {
+  "shot": 23,
+  "status": "select",
+  "selectFor": [
+   "c-stay-notebook"
+  ],
+  "parent": 231,
+  "change": "one unbroken take from the seat opposite: the Stranger alone, the notebook, the head shake"
+ },
+ "33": {
+  "shot": 3,
+  "status": "winner",
+  "parent": 32,
+  "change": "the same request, the pages printed",
+  "verdict": "WINNER shot 3: printed pages (32 was provisional for blank ones)."
+ }
+}

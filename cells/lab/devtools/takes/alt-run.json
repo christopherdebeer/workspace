@@ -1,0 +1,705 @@
+{
+ "about": "The alternate run of 3 December 2026: generations made directly in Higgsfield by the director (not through the queue), recorded from the account's generation history (show_generations) by the code session. A different production model: long performance takes (15-30 s), black and white British realism, a redesigned cast from turnaround sheets, facing seats across a table, dusk, scripted lines voiced natively with timbre references. Kept as its own track in the ledger (ids x01..).",
+ "track": "alt-2026-12-03",
+ "by": "the director, in Higgsfield directly",
+ "capturedAt": "2026-12-03",
+ "common": {
+  "model": "seedance_2_5",
+  "resolution": "720p",
+  "aspect_ratio": "auto",
+  "bitrate_mode": "high",
+  "generate_audio": true,
+  "width": 1280,
+  "height": 720
+ },
+ "identity": {
+  "william": {
+   "turnaround": "7a7771f6-1dd8-4be7-9171-838df1406588",
+   "look": "younger, dark hair, dark field jacket"
+  },
+  "stranger": {
+   "turnaround": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+   "look": "older, balding, lighter corduroy"
+  },
+  "voices": {
+   "william": "3ae5c555-3d6f-4f34-9d15-a049d75adb78",
+   "stranger": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+   "origin": "not recorded"
+  }
+ },
+ "jobs": [
+  {
+   "id": "x01",
+   "job": "d4914250-5924-439f-9853-2aed901ec9b2",
+   "created": "2026-12-03T09:23Z",
+   "duration": 15,
+   "seed": 223008746,
+   "shots": [
+    7
+   ],
+   "lines": [
+    "WILLIAM: Sorry?"
+   ],
+   "what": "William over the Stranger's blurred shoulder: reading, then his eyes lift, involuntarily, and \"Sorry?\"",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "155a1030-0fbc-4c6f-9c9d-e13fb759cbb3",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/155a1030-0fbc-4c6f-9c9d-e13fb759cbb3.jpg"
+    },
+    {
+     "role": "image",
+     "id": "3ce5b471-f438-431c-aefd-2326c1a6674b",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ce5b471-f438-431c-aefd-2326c1a6674b.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Only William speaks. The second photo gives the destination of his look. 0–4s he continues reading, eyes tracking print, book motionless. His eyes stop for a beat. At 5s his eyes lift first and head follows just enough to meet the older man's eyes screen right beyond camera. He has looked up involuntarily. At 6s say once, quietly and genuinely puzzled, in a natural low understated British male voice: ‘Sorry?’ Lips settle. Maintain eye contact to the end. The blurred shoulder stays still. No turn back, double take or other speech.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_092315_d4914250-5924-439f-9853-2aed901ec9b2.mp4",
+   "firstLook": "restrained and particular: he reads, his eyes stop, lift involuntarily, and \"Sorry?\" is genuinely puzzled",
+   "soundSegments": [
+    [
+     0.02,
+     14.97
+    ]
+   ]
+  },
+  {
+   "id": "x02",
+   "job": "37abb287-0ddc-45ea-afc8-b9d1d7478085",
+   "created": "2026-12-03T09:36Z",
+   "duration": 15,
+   "seed": 1722569693,
+   "shots": [
+    8,
+    10
+   ],
+   "lines": [
+    "STRANGER: I’ve been watching you. I’ve been sitting across from you a while now. I couldn’t help noticing you’re not getting very far with that book of yours."
+   ],
+   "what": "the Stranger in medium close-up, dusk fields behind him: lines 8 and 10 merged into one speech",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "94af3e17-b66e-440a-92fc-38085dd8028e",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/94af3e17-b66e-440a-92fc-38085dd8028e.jpg"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Only the older Stranger in medium closeup. Throughout look directly towards seated William just off camera left at eye height. Eyes stay there. Two seconds of gentle friendly attention. In a warm conversational middle-aged British male voice, as ordinary as commenting on weather, say exactly once: ‘I’ve been watching you. I’ve been sitting across from you a while now. I couldn’t help noticing you’re not getting very far with that book of yours.’ Easy unhurried matter-of-fact delivery. Finish by 12s. Wait pleasantly with a small closed smile, sitting back throughout. Dusk fields moving right to left.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_093614_37abb287-0ddc-45ea-afc8-b9d1d7478085.mp4",
+   "firstLook": "warm and at ease, the fields moving behind him; lines 8 and 10 merged into one speech; the smile constant",
+   "soundSegments": [
+    [
+     0.27,
+     2.38
+    ],
+    [
+     2.69,
+     3.05
+    ],
+    [
+     3.31,
+     7.63
+    ],
+    [
+     7.95,
+     10.89
+    ],
+    [
+     12.2,
+     12.53
+    ]
+   ]
+  },
+  {
+   "id": "x03",
+   "job": "2600f669-4b6e-4155-8173-63ebef866a37",
+   "created": "2026-12-03T09:52Z",
+   "duration": 20,
+   "seed": 530138258,
+   "shots": [
+    15
+   ],
+   "lines": [
+    "WILLIAM: Work, I guess. Everything, really.",
+    "WILLIAM: But that’s life, I suppose."
+   ],
+   "what": "William answers, his eyes drift off, undefended, then collect; back to the page",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "3ce5b471-f438-431c-aefd-2326c1a6674b",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ce5b471-f438-431c-aefd-2326c1a6674b.jpg"
+    },
+    {
+     "role": "image",
+     "id": "f01c89df-e4b9-44f4-8972-9d18d29f8c40",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/f01c89df-e4b9-44f4-8972-9d18d29f8c40.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. William is already looking at the man opposite, screen right. Let lips settle. At 2s answer quietly in a low understated natural British male voice: ‘Work, I guess.’ Pause. ‘Everything, really.’ A particular unfinished thing at work comes to mind. His eyes lose their focus on the other man and settle in middle distance slightly lower, still clear of the page. Give him five uninterrupted seconds to see it, face momentarily undefended. Blurred older shoulder edges in a fraction just once. William breathes in, drops eyes back to the same page, collects his face, then around 15s says lightly to the page ‘But that’s life, I suppose.’ Hold. No other speech, tears, emphatic movement or page turn.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_095215_2600f669-4b6e-4155-8173-63ebef866a37.mp4",
+   "firstLook": "the strongest performance of the run: his eyes drift off, undefended, then collect; back to the page for \"But that's life\"",
+   "soundSegments": [
+    [
+     0.02,
+     1.55
+    ],
+    [
+     1.85,
+     3.18
+    ],
+    [
+     3.53,
+     4.99
+    ],
+    [
+     5.94,
+     6.27
+    ],
+    [
+     7.9,
+     8.34
+    ],
+    [
+     9.87,
+     10.09
+    ],
+    [
+     10.52,
+     10.85
+    ],
+    [
+     11.74,
+     12.72
+    ],
+    [
+     15.18,
+     16.14
+    ],
+    [
+     16.65,
+     16.86
+    ],
+    [
+     17.68,
+     17.88
+    ],
+    [
+     19.36,
+     19.95
+    ]
+   ]
+  },
+  {
+   "id": "x04",
+   "job": "e4910125-6242-45f1-9ef1-27a4b833e38b",
+   "created": "2026-12-03T10:09Z",
+   "duration": 30,
+   "seed": 1499966637,
+   "shots": [
+    1
+   ],
+   "lines": [],
+   "what": "the window, 30 s in one take: dusk farmland, a dark stretch of trees in which both men show in the glass (about 7.5-19 s), fields again",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "99adf97f-066e-47f0-a9e6-c137952282f1",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/99adf97f-066e-47f0-a9e6-c137952282f1.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Silent opening. Look through the window for the entire take. Ordinary winter farmland at dusk travels continuously right to left, nearby branches faster than far hedges. Vary the fields naturally. The landscape holds our attention. In the glass retain the same very faint stationary reflections, younger William left reading the small open book, older Stranger right already watching him. They barely breathe. Reflections become briefly easier to see against dark trees. Stay on scenery, fixed exposure and focus. No speech.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_100919_e4910125-6242-45f1-9ef1-27a4b833e38b.mp4",
+   "firstLook": "the passenger brief in one 30 s take: dusk farmland, then dark trees that bring both men up in the glass (about 7.5-19 s), then fields again",
+   "soundSegments": [
+    [
+     0.02,
+     21.84
+    ],
+    [
+     22.25,
+     23.18
+    ],
+    [
+     23.53,
+     24.4
+    ],
+    [
+     24.67,
+     29.95
+    ]
+   ]
+  },
+  {
+   "id": "x05",
+   "job": "033ea8db-ce97-4070-90f9-185594e2ef1b",
+   "created": "2026-12-03T10:26Z",
+   "duration": 30,
+   "seed": 573546606,
+   "shots": [
+    3,
+    14
+   ],
+   "lines": [],
+   "what": "overhead: the two men's hands either side of the empty table, held still out of politeness, 30 s",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "3aa8506a-1d98-4bac-81df-f75d9d9501ae",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3aa8506a-1d98-4bac-81df-f75d9d9501ae.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Silent overhead, locked precisely to this top-down frame for all thirty seconds. Younger man left keeps both hands on the identical open spread in his lap. A thumb holds the very same line. Older man's hands stay folded in lap on right. The bare laminate table stays empty. They are holding themselves still out of politeness. Minute breathing in sleeves, almost imperceptible rail vibration through book and clothes, continuous sound of wheels. Nothing else happens. Never turn page, separate hands, reveal faces or speak.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_102657_033ea8db-ce97-4070-90f9-185594e2ef1b.mp4",
+   "firstLook": "30 s of stillness by design (the hands either side of the empty table); to be judged in context",
+   "soundSegments": [
+    [
+     0.02,
+     7.6
+    ],
+    [
+     7.89,
+     29.95
+    ]
+   ]
+  },
+  {
+   "id": "x06",
+   "job": "c8052c72-fda7-43b8-be24-a994b341955e",
+   "created": "2026-12-03T10:44Z",
+   "duration": 20,
+   "seed": 724428611,
+   "shots": [
+    21
+   ],
+   "lines": [
+    "ANNOUNCEMENT: The next stop is Edinburgh Waverley."
+   ],
+   "what": "the bay through the seat backs; the announcement; William's eyes lift, the Stranger breaks his gaze to the window",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "914f012e-a398-491a-a85f-fba96f33959d",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/914f012e-a398-491a-a85f-fba96f33959d.jpg"
+    },
+    {
+     "role": "image",
+     "id": "36044c00-5c75-4a1f-bd0e-13897e09aa38",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/36044c00-5c75-4a1f-bd0e-13897e09aa38.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous real-time black and white British realist film shot. Begin exactly on the supplied first frame. Preserve its full widescreen composition, actors, clothing, seat geometry, grey tones, fine grain and soft carriage lighting. Other images are continuity references only. The turnarounds show William in dark field jacket and Stranger in lighter corduroy. Never display a grid. Locked camera attached to moving train. No cuts, camera moves, music, captions, extra people or invented dialogue. Natural continuous subdued British rail carriage wheel sound and ventilation. Restrained acting. Night. Hold the first composition perfectly throughout. Second image guides the final eyelines only. First 9 seconds William left keeps eyes on same open page. Stranger right watches William with faint unwavering polite smile. Both still. At 9 seconds an ordinary slightly tinny female Scottish station announcement over the carriage PA says exactly ‘The next stop is Edinburgh Waverley.’ Neither man speaks. On the first words both move barely together: William lifts eyes just clear of page, head nearly still. Stranger finally breaks his gaze, glancing toward dark window with a small head turn. One quiet released breath, ambiguous whose. Hold both seated, book still open. First few station lights glide right to left outside after announcement. No standing, gestures or further words.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_104459_c8052c72-fda7-43b8-be24-a994b341955e.mp4",
+   "firstLook": "the bay through the seat backs; on the announcement William's eyes lift and the Stranger breaks his gaze to the window",
+   "soundSegments": [
+    [
+     0.53,
+     1.63
+    ],
+    [
+     1.9,
+     2.4
+    ],
+    [
+     2.73,
+     3.64
+    ],
+    [
+     3.96,
+     4.35
+    ],
+    [
+     4.7,
+     5.2
+    ],
+    [
+     5.49,
+     5.64
+    ],
+    [
+     6.88,
+     8.84
+    ],
+    [
+     9.19,
+     9.42
+    ],
+    [
+     9.68,
+     11.45
+    ]
+   ]
+  },
+  {
+   "id": "x07",
+   "job": "abc7b670-a72b-4fcd-857f-073259b6f9e6",
+   "created": "2026-12-03T13:16Z",
+   "duration": 24,
+   "seed": 1010114446,
+   "shots": [
+    7
+   ],
+   "lines": [
+    "STRANGER: What are you reading?",
+    "WILLIAM: Sorry?",
+    "STRANGER: I said, what are you reading? Looks interesting.",
+    "WILLIAM: It’s nothing. I’ve just started."
+   ],
+   "what": "across the table: William behind the book throughout; the Stranger asks twice",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "f99bf280-03cc-43cb-9e8c-ab700e8f99ae",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/f99bf280-03cc-43cb-9e8c-ab700e8f99ae.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    },
+    {
+     "role": "audio",
+     "id": "3ae5c555-3d6f-4f34-9d15-a049d75adb78",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3"
+    },
+    {
+     "role": "audio",
+     "id": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Dusk fields roll right to left. William keeps his eyes down behind the book for the entire take. Stranger watches William's face. Let the initial mouth settle. Three seconds of quiet. Stranger asks warmly “What are you reading?” William continues reading a whole line. At 9s William says quietly to the page “Sorry?” as if offering him a chance to withdraw it. No glance up. Stranger waits then says “I said, what are you reading? Looks interesting.” William answers curtly “It's nothing. I've just started.” Stay seated. Hold on their silence. No page turn.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_131630_abc7b670-a72b-4fcd-857f-073259b6f9e6.mp4",
+   "firstLook": "William behind the book throughout, \"Sorry?\" to the page; the Stranger asks twice, watching him",
+   "soundSegments": [
+    [
+     0.02,
+     5.49
+    ],
+    [
+     5.75,
+     6.17
+    ],
+    [
+     6.63,
+     6.96
+    ],
+    [
+     7.28,
+     8.55
+    ],
+    [
+     8.83,
+     12.26
+    ],
+    [
+     12.56,
+     19.13
+    ],
+    [
+     19.42,
+     23.38
+    ],
+    [
+     23.69,
+     23.96
+    ]
+   ]
+  },
+  {
+   "id": "x08",
+   "job": "7e9b6c07-865e-48d3-b608-7899bda6988f",
+   "created": "2026-12-03T13:37Z",
+   "duration": 16,
+   "seed": 369205808,
+   "shots": [
+    8
+   ],
+   "lines": [
+    "STRANGER: So. I’ve been watching you."
+   ],
+   "what": "the Stranger waits seven seconds, then says it as if mentioning the weather; the smile stays",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "aa79bdfc-a15b-41cc-8b8e-8b4637016f0a",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/aa79bdfc-a15b-41cc-8b8e-8b4637016f0a.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    },
+    {
+     "role": "audio",
+     "id": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Hold exactly on Stranger. Dusk fields pass right to left. He is content to wait, relaxed back in his seat, looking right at William offscreen left at seated eye height. Seven seconds of quiet. Then, conversationally, as though mentioning the weather, he says “So.” Small pause. “I've been watching you.” Let the smile stay gently in place for six seconds. Eyes remain on William.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_133755_7e9b6c07-865e-48d3-b608-7899bda6988f.mp4",
+   "firstLook": "seven seconds of waiting, then \"So. I've been watching you\" as if about the weather; the smile held after",
+   "soundSegments": [
+    [
+     0.02,
+     2.98
+    ],
+    [
+     4.38,
+     4.77
+    ],
+    [
+     5.13,
+     5.31
+    ],
+    [
+     5.67,
+     5.99
+    ],
+    [
+     6.27,
+     6.76
+    ],
+    [
+     7.22,
+     7.47
+    ],
+    [
+     7.76,
+     11.11
+    ],
+    [
+     11.44,
+     12.1
+    ],
+    [
+     13.85,
+     14.22
+    ],
+    [
+     14.74,
+     15.96
+    ]
+   ]
+  },
+  {
+   "id": "x09",
+   "job": "d0be2c78-9ed0-43a5-b7b3-a4234f0f40ec",
+   "created": "2026-12-03T14:00Z",
+   "duration": 28,
+   "seed": 1128513660,
+   "shots": [
+    11,
+    12,
+    15
+   ],
+   "lines": [
+    "WILLIAM: I’ve been a bit distracted.",
+    "STRANGER: I can imagine.",
+    "WILLIAM: Do I know you?",
+    "STRANGER: I doubt that you would.",
+    "STRANGER: So what’s on your mind?"
+   ],
+   "what": "the wide across the table: \"distracted\", \"I can imagine\", seven seconds, \"Do I know you?\", \"I doubt that you would\", \"So what's on your mind?\"",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "c31c015b-9da6-4eba-a622-e80010ae9d99",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/c31c015b-9da6-4eba-a622-e80010ae9d99.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    },
+    {
+     "role": "audio",
+     "id": "3ae5c555-3d6f-4f34-9d15-a049d75adb78",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3"
+    },
+    {
+     "role": "audio",
+     "id": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Dusk deepening outside, fields passing right to left. Both men maintain eye contact across empty table. William quietly says “I've been a bit distracted.” Stranger replies warmly “I can imagine.” A long awkward pause of seven seconds. William studies his face to place him. William asks, just short of rude, “Do I know you?” Stranger gently answers “I doubt that you would.” A brief beat. Stranger continues, with perfectly ordinary curiosity, “So what's on your mind?” Hold with William still looking at him. Both stay back, book remains open.",
+   "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261203_140048_d0be2c78-9ed0-43a5-b7b3-a4234f0f40ec.mp4",
+   "firstLook": "the wide across the table, with long pauses (\"Do I know you?\" / \"I doubt that you would\"); faces small at phone size",
+   "soundSegments": [
+    [
+     0.18,
+     3.69
+    ],
+    [
+     4.2,
+     5.21
+    ],
+    [
+     5.5,
+     5.65
+    ],
+    [
+     6.52,
+     6.68
+    ],
+    [
+     17.94,
+     18.46
+    ],
+    [
+     18.71,
+     18.94
+    ],
+    [
+     19.2,
+     21.01
+    ],
+    [
+     21.35,
+     26.07
+    ],
+    [
+     26.32,
+     26.58
+    ],
+    [
+     27.25,
+     27.96
+    ]
+   ]
+  },
+  {
+   "id": "x10",
+   "job": "6d6cfafc-d367-4982-afd6-b4ef6122b9a7",
+   "created": "2026-12-03T14:25Z",
+   "duration": 25,
+   "seed": 1803022422,
+   "result": null,
+   "shots": [
+    16,
+    18
+   ],
+   "lines": [
+    "STRANGER: Life. It’ll kill you.",
+    "STRANGER: It’s better when it’s all over. Nothing to worry about."
+   ],
+   "what": "(still generating at capture) the Stranger: \"Life... it'll kill you\", a chuckle, William's tiny closed-lip smile, then \"It's better when it's all over. Nothing to worry about.\"",
+   "medias": [
+    {
+     "role": "start_image",
+     "id": "2b0ec716-73b5-459f-a0f2-edabc26d2625",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/2b0ec716-73b5-459f-a0f2-edabc26d2625.jpg"
+    },
+    {
+     "role": "image",
+     "id": "7a7771f6-1dd8-4be7-9171-838df1406588",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/7a7771f6-1dd8-4be7-9171-838df1406588.png"
+    },
+    {
+     "role": "image",
+     "id": "09c470ae-5a44-44ec-8549-1fff30eb8253",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/09c470ae-5a44-44ec-8549-1fff30eb8253.png"
+    },
+    {
+     "role": "audio",
+     "id": "3ae5c555-3d6f-4f34-9d15-a049d75adb78",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/3ae5c555-3d6f-4f34-9d15-a049d75adb78.mp3"
+    },
+    {
+     "role": "audio",
+     "id": "5f11895f-050d-4160-8190-d8f2245fcc1e",
+     "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/5f11895f-050d-4160-8190-d8f2245fcc1e.mp3"
+    }
+   ],
+   "audio": true,
+   "prompt": "One continuous locked-off shot of a British realist film. Begin exactly on first frame, retain its composition, lenses, faces, wardrobe, soft monochrome lighting and fine grain throughout. No cuts, zoom, subtitles, music, added people or extra dialogue. Quiet continuous British train wheels and ventilation under natural sync sound. William is younger, dark hair, dark field jacket, low restrained British voice. Stranger is older, balding, lighter corduroy, warm conversational British voice. Turnaround sheets for identity only, never show grids. Audio references in order are William then Stranger. Match vocal timbre only. Speak only the scripted words below, never repeat reference lines. Night. William reads silently throughout, eyes always down. Stranger watches William. At 3s Stranger repeats reflectively “Life.” Then lightly “It'll kill you.” He chuckles naturally. William pays a tiny closed-lip smile which disappears immediately. Five seconds pass. Stranger continues kindly “It's better when it's all over. Nothing to worry about.” Hold the small friendly smile on William in silence for the remaining seconds. William stays on the same page and never speaks.",
+   "resultUrl": null,
+   "firstLook": "still generating when captured"
+  }
+ ]
+}

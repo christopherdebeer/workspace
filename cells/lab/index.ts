@@ -1,3 +1,4 @@
+import {control} from './rushes-control';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,6 +43,8 @@ interface Built {
   objects: Map<string, Obj>;
   pageOf: Map<string, string>;
   readmeOf: Map<string, string>;
+  /** each experiment's hashed assets folder (`/~/a/<id>/<hash>/`), or empty */
+  assetsOf: Map<string, string>;
   index: string;
 }
 let built: Built | null = null;
@@ -56,7 +59,7 @@ function build(): Built {
   const pageOf = new Map<string, string>();
   const readmeOf = new Map<string, string>();
   const assetsOf = new Map<string, string>();
-  const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', bin: 'application/octet-stream' };
+  const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', bin: 'application/octet-stream' };
   for (const e of EXPERIMENTS) {
     // (the experiment's assets, if it has a folder of them: one hash for the set)
     let assets = '';
@@ -90,7 +93,7 @@ function build(): Built {
     objects.set(p, { body: doc, type: 'text/html; charset=utf-8' });
     readmeOf.set(e.id, p);
   }
-  built = { objects, pageOf, readmeOf, index: '' };
+  built = { objects, pageOf, readmeOf, assetsOf, index: '' };
   built.index = indexPage(built);
   return built;
 }
@@ -306,6 +309,7 @@ const MAX_PLAIN = 1_000_000;
 
 export const handler = async (event: { rawPath?: string; rawQueryString?: string; headers?: Record<string, string | undefined>; requestContext?: {http?: {method?: string}}; body?: string; isBase64Encoded?: boolean }) => {
   const path = (event.rawPath ?? '/').replace(/^\/@[^/]+\/lab(?=\/|$)/, '') || '/';
+  if(path==='/rushes/control')return control(event);
   if (path.startsWith('/things/observe/')) return observeApi(event, path.split('/')[3] || '');
   if (path === '/things/api' || path.startsWith('/things/api/')) return thingsApi(event, path.split('/')[3] || '');
   if (path === '/truthmine/api' || path.startsWith('/truthmine/api/')) return truthmineApi(event, path.split('/')[3]);
@@ -335,6 +339,9 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
         ...(binary ? { isBase64Encoded: true } : {}),
       };
     }
+    // (/<id>/a/<file>: one of its assets as it is now, a stable address for what the hashed one moves to each deploy)
+    const as = /^\/([^/]+)\/a\/([\w.-]+)$/.exec(path);
+    if (as && b.assetsOf.get(as[1]) && b.objects.has(b.assetsOf.get(as[1]) + as[2])) return { statusCode: 302, headers: { location: b.assetsOf.get(as[1])! + as[2], 'cache-control': 'no-store' }, body: '' };
     // (/<id>/readme: its README as it is now)
     const rd = /^\/([^/]+)\/readme\/?$/.exec(path);
     if (rd && b.readmeOf.has(rd[1])) return { statusCode: 302, headers: { location: b.readmeOf.get(rd[1])!, 'cache-control': 'no-store' }, body: '' };

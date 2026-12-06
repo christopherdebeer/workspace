@@ -1,0 +1,158 @@
+{
+ "parameters": {
+  "face_depth": -0.0594,
+  "skull_length": 0.1016,
+  "skull_width": 0.0393,
+  "crown": 0.0168,
+  "ear_r_y": -0.0003,
+  "ear_r_z": 0.0,
+  "ear_l_y": -0.0,
+  "ear_l_z": 0.0,
+  "hair_sh0": -0.0006,
+  "hair_sh1": -0.0003,
+  "hair_sh2": 0.0009,
+  "hair_sh3": -0.0016,
+  "hair_sh4": -0.0028,
+  "hair_sh5": 0.0019,
+  "hair_sh6": 0.0052,
+  "hair_sh7": -0.0011,
+  "hair_sh8": 0.0048
+ },
+ "summary": {
+  "fit": {
+   "hair_iou": {
+    "before": 0.693,
+    "after": 0.715
+   },
+   "head_iou": {
+    "before": 0.861,
+    "after": 0.872
+   },
+   "face_px_per_1000": {
+    "before": 4.642,
+    "after": 4.828
+   }
+  },
+  "held": {
+   "hair_iou": {
+    "before": 0.64,
+    "after": 0.647
+   },
+   "head_iou": {
+    "before": 0.828,
+    "after": 0.813
+   },
+   "face_px_per_1000": {
+    "before": 8.896,
+    "after": 8.862
+   }
+  }
+ },
+ "before": {
+  "card": {
+   "hair_iou": 0.718,
+   "head_iou": 0.898,
+   "face_px_per_1000": 1.409,
+   "role": "fit"
+  },
+  "p1-rear-right": {
+   "hair_iou": 0.71,
+   "head_iou": 0.9,
+   "role": "fit"
+  },
+  "p2-threequarter-right": {
+   "hair_iou": 0.629,
+   "head_iou": 0.813,
+   "face_px_per_1000": 7.688,
+   "role": "fit"
+  },
+  "p4-front-left": {
+   "hair_iou": 0.583,
+   "head_iou": 0.811,
+   "face_px_per_1000": 4.829,
+   "role": "fit"
+  },
+  "p5-rear-left": {
+   "hair_iou": 0.71,
+   "head_iou": 0.875,
+   "role": "fit"
+  },
+  "p6-rear": {
+   "hair_iou": 0.81,
+   "head_iou": 0.867,
+   "role": "fit"
+  },
+  "turn-c3": {
+   "hair_iou": 0.563,
+   "head_iou": 0.781,
+   "face_px_per_1000": 9.213,
+   "role": "held"
+  },
+  "window": {
+   "hair_iou": 0.706,
+   "head_iou": 0.876,
+   "face_px_per_1000": 8.599,
+   "role": "held"
+  },
+  "turn-window": {
+   "hair_iou": 0.651,
+   "head_iou": 0.827,
+   "face_px_per_1000": 8.875,
+   "role": "held"
+  }
+ },
+ "after": {
+  "card": {
+   "hair_iou": 0.713,
+   "head_iou": 0.873,
+   "face_px_per_1000": 1.556,
+   "role": "fit"
+  },
+  "p1-rear-right": {
+   "hair_iou": 0.657,
+   "head_iou": 0.886,
+   "role": "fit"
+  },
+  "p2-threequarter-right": {
+   "hair_iou": 0.736,
+   "head_iou": 0.882,
+   "face_px_per_1000": 7.752,
+   "role": "fit"
+  },
+  "p4-front-left": {
+   "hair_iou": 0.659,
+   "head_iou": 0.848,
+   "face_px_per_1000": 5.176,
+   "role": "fit"
+  },
+  "p5-rear-left": {
+   "hair_iou": 0.743,
+   "head_iou": 0.877,
+   "role": "fit"
+  },
+  "p6-rear": {
+   "hair_iou": 0.785,
+   "head_iou": 0.868,
+   "role": "fit"
+  },
+  "turn-c3": {
+   "hair_iou": 0.577,
+   "head_iou": 0.788,
+   "face_px_per_1000": 8.6,
+   "role": "held"
+  },
+  "window": {
+   "hair_iou": 0.707,
+   "head_iou": 0.853,
+   "face_px_per_1000": 8.123,
+   "role": "held"
+  },
+  "turn-window": {
+   "hair_iou": 0.657,
+   "head_iou": 0.798,
+   "face_px_per_1000": 9.862,
+   "role": "held"
+  }
+ },
+ "seconds": 511
+}

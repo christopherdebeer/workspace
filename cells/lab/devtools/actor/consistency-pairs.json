@@ -1,0 +1,196 @@
+{
+ "pupil_px": {
+  "william-direct": 99.21779856149341,
+  "william-heard": 102.65873183853601,
+  "william-turn-c3": 102.980483599363,
+  "william-window": 101.50044519144514,
+  "william-turn-window": 65.56530159806877,
+  "william-to-lens": 56.97142989616444,
+  "stranger-c2": 109.61734002245791,
+  "stranger-c4": 183.16338379302906,
+  "stranger-window-a": 105.90893575446486,
+  "stranger-rising": 130.34295206041136
+ },
+ "pairs": {
+  "william-direct|william-heard": [
+   0.07,
+   4.0
+  ],
+  "william-direct|william-turn-c3": [
+   0.33,
+   31.0
+  ],
+  "william-direct|william-window": [
+   0.44,
+   35.0
+  ],
+  "william-direct|william-turn-window": [
+   0.5,
+   48.0
+  ],
+  "william-direct|william-to-lens": [
+   0.13,
+   2.0
+  ],
+  "william-heard|william-turn-c3": [
+   0.33,
+   27.0
+  ],
+  "william-heard|william-window": [
+   0.44,
+   31.0
+  ],
+  "william-heard|william-turn-window": [
+   0.5,
+   44.0
+  ],
+  "william-heard|william-to-lens": [
+   0.18,
+   -1.0
+  ],
+  "william-turn-c3|william-window": [
+   0.2,
+   6.0
+  ],
+  "william-turn-c3|william-turn-window": [
+   0.31,
+   18.0
+  ],
+  "william-turn-window|william-window": [
+   0.41,
+   -12.0
+  ],
+  "william-to-lens|william-turn-c3": [
+   0.25,
+   28.0
+  ],
+  "william-to-lens|william-window": [
+   0.38,
+   33.0
+  ],
+  "william-to-lens|william-turn-window": [
+   0.47,
+   46.0
+  ],
+  "stranger-c2|william-direct": [
+   0.26,
+   6.0
+  ],
+  "stranger-c2|william-heard": [
+   0.3,
+   11.0
+  ],
+  "stranger-c2|william-turn-c3": [
+   0.27,
+   38.0
+  ],
+  "stranger-c2|william-window": [
+   0.43,
+   44.0
+  ],
+  "stranger-c2|william-turn-window": [
+   0.52,
+   56.0
+  ],
+  "stranger-c2|william-to-lens": [
+   0.17,
+   8.0
+  ],
+  "stranger-c2|stranger-c4": [
+   0.09,
+   -5.0
+  ],
+  "stranger-c2|stranger-window-a": [
+   0.17,
+   15.0
+  ],
+  "stranger-c2|stranger-rising": [
+   0.09,
+   4.0
+  ],
+  "stranger-c4|william-direct": [
+   0.24,
+   9.0
+  ],
+  "stranger-c4|william-heard": [
+   0.28,
+   12.0
+  ],
+  "stranger-c4|william-turn-c3": [
+   0.29,
+   41.0
+  ],
+  "stranger-c4|william-window": [
+   0.43,
+   44.0
+  ],
+  "stranger-c4|william-turn-window": [
+   0.52,
+   58.0
+  ],
+  "stranger-c4|william-to-lens": [
+   0.14,
+   13.0
+  ],
+  "stranger-c4|stranger-window-a": [
+   0.17,
+   20.0
+  ],
+  "stranger-c4|stranger-rising": [
+   0.07,
+   9.0
+  ],
+  "stranger-window-a|william-direct": [
+   0.17,
+   -9.0
+  ],
+  "stranger-window-a|william-heard": [
+   0.22,
+   -5.0
+  ],
+  "stranger-window-a|william-turn-c3": [
+   0.21,
+   22.0
+  ],
+  "stranger-window-a|william-window": [
+   0.31,
+   28.0
+  ],
+  "stranger-window-a|william-turn-window": [
+   0.45,
+   40.0
+  ],
+  "stranger-window-a|william-to-lens": [
+   0.11,
+   -7.0
+  ],
+  "stranger-rising|william-direct": [
+   0.19,
+   1.0
+  ],
+  "stranger-rising|william-heard": [
+   0.25,
+   4.0
+  ],
+  "stranger-rising|william-turn-c3": [
+   0.26,
+   32.0
+  ],
+  "stranger-rising|william-window": [
+   0.39,
+   37.0
+  ],
+  "stranger-rising|william-turn-window": [
+   0.51,
+   50.0
+  ],
+  "stranger-rising|william-to-lens": [
+   0.11,
+   4.0
+  ],
+  "stranger-rising|stranger-window-a": [
+   0.13,
+   11.0
+  ]
+ }
+}

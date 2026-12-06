@@ -26,9 +26,23 @@ import { type V, add, dot, lerp, madd, norm, sub, toLocal } from './v3';
 interface Seen {
   t: number; tip: V; tipVel: V; s: number; lunge: number; ext: number; gap: number;
   /** their point's distance from my chest, and whether it's in line (arm straight, aimed at my chest) */
-  dChest: number; line: boolean;
+  dChest: number; line: boolean; geometry: OpponentGeometry;
 }
 
+/** Copied visual geometry. Tactical targeting never needs a live opponent object. */
+export interface OpponentGeometry { guard: V; tip: V; guardR: number; targets: V[]; wrist: V }
+export function observeOpponent(f: Fencer): OpponentGeometry {
+  const copy = (p: V): V => [p[0],p[1],p[2]];
+  return { guard: copy(f.blade.guard), tip: copy(f.blade.tip), guardR: f.weapon.guardR,
+    targets: TARGETS.map(t => copy(t.at(f))), wrist: add(madd(f.hand, norm(sub(f.elbow, f.hand)), WRIST.back), [0, WRIST.top, 0]) };
+}
+/** Extrapolate only perceived history, bounded to 75 ms and 75 mm; a feint need not continue. */
+export function predictOpponent(a: OpponentGeometry, b: OpponentGeometry, span: number, horizon: number): OpponentGeometry {
+  const k = span > 0.02 ? Math.min(0.075, Math.max(0,horizon)) / span : 0;
+  const extrapolate = (p: V, q: V): V => { const d = sub(q,p); return madd(q,d,Math.min(k,0.075/Math.max(1e-9,Math.hypot(...d)))); };
+  return { guard: extrapolate(a.guard,b.guard), tip: extrapolate(a.tip,b.tip), guardR: b.guardR,
+    targets: b.targets.map((p,i) => extrapolate(a.targets[i],p)), wrist: extrapolate(a.wrist,b.wrist) };
+}
 export type Answer = 'beat' | 'take' | 'wait';
 export interface Style {
   /** how long it takes to see, s */
@@ -89,24 +103,28 @@ export class Opponent implements Controller {
   stopHits = 0;
   private stepAt = -9; private extAtStep = 0; private counted = false;
 
-  constructor(readonly bout: Bout, readonly me: 0 | 1, readonly style: Style = SPARRING, seed = 1) {
+  constructor(readonly bout: Bout, readonly me: 0 | 1, readonly style: Style = SPARRING, seed = 1, readonly strictPerception = false) {
     this.rnd = seeded(seed * 7919 + me);
     // (the style's distances were measured for an athlete with a shorter reach: fencer.ts)
     this.want = style.measure + REACH_GAIN;
   }
 
+  perceivedAt = 0;
   private get self(): Fencer { return this.bout.fencers[this.me]; }
   private get other(): Fencer { return this.bout.fencers[1 - this.me]; }
 
   intent(dt: number): Intent {
     const b = this.bout, o = this.other, me = this.self;
-    const chest = this.chestOf(me), tip = o.blade.tip;
-    this.seen.push({ t: b.t, tip, tipVel: o.blade.velAt(o.blade.n - 1), s: o.s, lunge: o.lunge, ext: o.extension, gap: b.gap, dChest: Math.hypot(...sub(chest, tip)), line: inLine(o, chest) });
+    const chest = this.chestOf(me), geometry = observeOpponent(o), tip = geometry.tip;
+    if (this.seen.length && b.t < this.seen[this.seen.length - 1].t) { this.seen = []; this.percepts = []; }
+    this.seen.push({ t: b.t, tip, tipVel: o.blade.velAt(o.blade.n - 1), s: o.s, lunge: o.lunge, ext: o.extension, gap: b.gap, dChest: Math.hypot(...sub(chest, tip)), line: inLine(o, chest), geometry });
     while (this.seen.length > 2 && this.seen[1].t <= b.t - this.style.reaction) this.seen.shift();
     const see = this.seen[0];
     this.percepts.push(see);
     while (this.percepts.length > 2 && this.percepts[1].t <= see.t - 0.06) this.percepts.shift();
     const before = this.percepts[0], span = see.t - before.t;
+    const perceived = this.strictPerception ? predictOpponent(before.geometry, see.geometry, span, b.t - see.t) : geometry;
+    this.perceivedAt = this.strictPerception ? see.t : b.t;
     // how fast their point is closing on my chest (from its motion or mine)
     const closing = span > 0.02 ? (before.dChest - see.dChest) / span : 0;
     this.since += dt;
@@ -127,12 +145,12 @@ export class Opponent implements Controller {
       case 'measure': {
         // (a modern épée carriage: the arm well forward, the point toward their chest, short of a line (it doesn't tire))
         I.lunge = false; I.extend = CARRIAGE;
-        this.inLine(I, this.target(o, 'torso'));
+        this.inLine(I, this.target(perceived, 'torso'));
         if (threatened && this.rnd() < this.style.parry) { this.begin('parry'); this.side = this.sideOf(see.tip); break; }
         if (respect) {
           // a line: never onto it; back off if it's near; then answer it
           if (see.dChest < 0.62) { if (canStep) step('retreat'); break; }
-          if (this.lineFor > 0.25) { const a = this.answer(see); if (a) { this.begin(a); if (a === 'beat' || a === 'take') this.side = this.sideOf(lerp(o.blade.guard, o.blade.tip, 0.75)); break; } }
+          if (this.lineFor > 0.25) { const a = this.answer(see); if (a) { this.begin(a); if (a === 'beat' || a === 'take') this.side = this.sideOf(lerp(perceived.guard, perceived.tip, 0.75)); break; } }
           // (in its own time, closer, if a step wouldn't put it on their point)
           if (canStep && see.dChest > 1.05 && see.gap > 1.7 + REACH_GAIN) step('advance');
           break;
@@ -154,14 +172,14 @@ export class Opponent implements Controller {
       case 'draw': {
         // a step in, arm bent, point in line, the hand ready: their extension is what it's waiting for
         I.extend = 0.1; I.lunge = false;
-        this.inLine(I, this.target(o, 'torso'));
+        this.inLine(I, this.target(perceived, 'torso'));
         if (closing > 0.6 && see.dChest < 1.0) { this.side = this.sideOf(see.tip); this.begin('parry'); break; }
         if (this.since > 0.9) { this.aimAt = 'torso'; this.begin(see.gap < 1.5 + REACH_GAIN ? 'attack' : 'measure'); }
         break;
       }
       case 'attack': {
         // the arm first, then the legs; the point kept on its target all the way
-        { const tg = this.target(o, this.aimAt), e = see.gap < 0.9 + REACH_GAIN ? Math.max(0.15, Math.min(1, reachFor(me, tg))) : 1;
+        { const tg = this.target(perceived, this.aimAt), e = see.gap < 0.9 + REACH_GAIN ? Math.max(0.15, Math.min(1, reachFor(me, tg))) : 1;
           I.extend = e; this.inLine(I, tg, e); }
         if (me.extension > 0.55 && !me.act && !I.lunge) I.lunge = this.aimAt === 'torso' || see.gap > 0.9 + REACH_GAIN;
         if ((me.lunge > 0.98 && this.since > 0.45) || this.since > 1.3) this.begin('recover');
@@ -170,7 +188,7 @@ export class Opponent implements Controller {
       case 'beat': {
         // closer first if need be (the beat as the step lands); then a sharp blow on their blade toward the side it's
         // on, and straight in
-        if (this.approach(see, canStep, step)) break;
+        if (this.approach(see, perceived, canStep, step)) break;
         if (this.since < 0.001) this.from = b.t;
         // the blow goes on until it meets their blade; the attack starts the instant it does (the same tempo); a blow
         // that has met nothing by then has missed, and it doesn't go on onto their point
@@ -180,7 +198,7 @@ export class Opponent implements Controller {
           I.extend = 0.45; I.hand = [BEAT.hand * this.side, 0.02]; I.point = [BEAT.point * this.side, 0];
         } else {
           this.struck = true;
-          I.extend = 1; this.inLine(I, this.target(o, 'torso'), 1, [BEAT.hold * this.side, 0.03]);
+          I.extend = 1; this.inLine(I, this.target(perceived, 'torso'), 1, [BEAT.hold * this.side, 0.03]);
           if (!me.act && !I.lunge) I.lunge = see.gap > 0.95 + REACH_GAIN;
         }
         if ((me.lunge > 0.98 && this.since > 0.55) || this.since > 1.4) this.begin('recover');
@@ -188,9 +206,9 @@ export class Opponent implements Controller {
       }
       case 'take': {
         // into the attack with the blade held on theirs, pushing it off its line all the way
-        if (this.approach(see, canStep, step)) break;
+        if (this.approach(see, perceived, canStep, step)) break;
         I.extend = 1;
-        this.inLine(I, this.target(o, 'torso'), 1, [0.22 * this.side, 0.04]);
+        this.inLine(I, this.target(perceived, 'torso'), 1, [0.22 * this.side, 0.04]);
         if (me.extension > 0.45 && !me.act && !I.lunge) I.lunge = see.gap > 0.95 + REACH_GAIN;
         if ((me.lunge > 0.98 && this.since > 0.55) || this.since > 1.4) this.begin('recover');
         break;
@@ -198,7 +216,7 @@ export class Opponent implements Controller {
       case 'wait': {
         // out of reach, point in its own line, until their arm comes down: then at once
         I.extend = CARRIAGE; I.lunge = false;
-        this.inLine(I, this.target(o, 'torso'));
+        this.inLine(I, this.target(perceived, 'torso'));
         if (canStep && see.dChest < 0.95) step('retreat');
         if (see.ext < 0.5) {
           this.aimAt = 'torso';
@@ -212,7 +230,7 @@ export class Opponent implements Controller {
       }
       case 'recover': {
         I.lunge = false; I.extend = 0.2;
-        this.inLine(I, this.target(o, 'torso'));
+        this.inLine(I, this.target(perceived, 'torso'));
         if (me.lunge === 0 && this.since > 0.2) { if (this.rnd() < 0.6 && canStep) step('retreat'); this.begin('measure'); }
         break;
       }
@@ -228,7 +246,7 @@ export class Opponent implements Controller {
       }
       case 'riposte': {
         // (as long an arm as the distance wants: close, a straight arm slides past)
-        { const tg = this.target(o, 'torso'), e = Math.max(0.15, Math.min(1, reachFor(me, tg)));
+        { const tg = this.target(perceived, 'torso'), e = Math.max(0.15, Math.min(1, reachFor(me, tg)));
           I.extend = e; if (!I.lunge) I.lunge = see.gap > 1.0 + REACH_GAIN && e >= 1;
           this.inLine(I, tg, e); }
         if (this.since > 0.55) this.begin('recover');
@@ -242,11 +260,11 @@ export class Opponent implements Controller {
    * (beat, take) closing to where the blades overlap: an advance if it's far, and the action starts as the step lands.
    * Returns true while still closing (the clock of the action held at zero until then).
    */
-  private approach(see: Seen, canStep: boolean, step: (s: 'advance') => void): boolean {
+  private approach(see: Seen, perceived: OpponentGeometry, canStep: boolean, step: (s: 'advance') => void): boolean {
     const me = this.self, I = this.I;
     if (see.gap > 1.72 + REACH_GAIN && this.since < 1.5) {
       if (!me.act && canStep) step('advance');
-      I.extend = 0.15; this.inLine(I, this.target(this.other, 'torso'));
+      I.extend = 0.15; this.inLine(I, this.target(perceived, 'torso'));
       this.since = Math.min(this.since, 0.001);
       return true;
     }
@@ -283,10 +301,10 @@ export class Opponent implements Controller {
   }
 
   /** a target on `f`: their weapon forearm, or (for 'torso') the best open target, see `openTarget` */
-  private target(f: Fencer, what: 'torso' | 'arm'): V {
-    if (what === 'arm') return add(madd(f.hand, norm(sub(f.elbow, f.hand)), WRIST.back), [0, WRIST.top, 0]);
-    if (this.picked === null) this.picked = openTarget(this.self, f);
-    return TARGETS[this.picked].at(f);
+  private target(g: OpponentGeometry, what: 'torso' | 'arm'): V {
+    if (what === 'arm') return g.wrist;
+    if (this.picked === null) this.picked = chooseTarget(this.self.blade.guard, g);
+    return g.targets[this.picked];
   }
 
   /** the middle of a fencer's chest */
@@ -340,10 +358,13 @@ export const TARGETS: { name: string; at: (f: Fencer) => V; cost: number }[] = [
  * without passing behind their bell, and which is nearest. A fencer picks one and keeps it for the action.
  */
 export function openTarget(me: Fencer, f: Fencer): number {
-  const g = f.blade.guard, from = me.blade.guard, R = f.weapon.guardR + 0.035;
+  return chooseTarget(me.blade.guard, observeOpponent(f));
+}
+export function chooseTarget(from: V, observed: OpponentGeometry): number {
+  const g = observed.guard, R = observed.guardR + 0.035;
   let best = 0, score = Infinity;
   TARGETS.forEach((tg, i) => {
-    const p = tg.at(f), d = sub(p, from), l2 = dot(d, d), t = Math.max(0, Math.min(1, dot(sub(g, from), d) / l2));
+    const p = observed.targets[i], d = sub(p, from), l2 = Math.max(1e-9,dot(d, d)), t = Math.max(0, Math.min(1, dot(sub(g, from), d) / l2));
     // (how close the line from my guard to it passes their bell: inside its rim and the point meets steel)
     const near = Math.hypot(...sub(add(from, [d[0] * t, d[1] * t, d[2] * t]), g));
     const sc = Math.sqrt(l2) + tg.cost + (near < R && t < 0.97 ? 10 : 0);

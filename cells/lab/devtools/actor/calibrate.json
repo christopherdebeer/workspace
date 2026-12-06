@@ -1,0 +1,205 @@
+{
+ "baseline": {
+  "0": {
+   "structural": 0.0,
+   "expression": 0.0,
+   "silhouette": 0.0,
+   "yaw": 0.0
+  },
+  "10": {
+   "structural": 0.11,
+   "expression": 0.13,
+   "silhouette": 0.21,
+   "yaw": 11.0
+  },
+  "20": {
+   "structural": 0.24,
+   "expression": 0.27,
+   "silhouette": 0.35,
+   "yaw": 21.1
+  },
+  "30": {
+   "structural": 0.31,
+   "expression": 0.3,
+   "silhouette": 0.52,
+   "yaw": 28.8
+  },
+  "40": {
+   "structural": 0.52,
+   "expression": 0.5,
+   "silhouette": 0.87,
+   "yaw": 34.8
+  }
+ },
+ "cards": [
+  {
+   "card": "william-heard",
+   "kind": "william",
+   "structural": 0.07,
+   "expression": 0.13,
+   "silhouette": 0.14,
+   "yaw": 3.9,
+   "base": {
+    "structural": 0.04,
+    "expression": 0.05,
+    "silhouette": 0.08
+   }
+  },
+  {
+   "card": "william-turn-c3",
+   "kind": "william",
+   "structural": 0.33,
+   "expression": 0.35,
+   "silhouette": 0.61,
+   "yaw": 31.3,
+   "base": {
+    "structural": 0.34,
+    "expression": 0.33,
+    "silhouette": 0.57
+   }
+  },
+  {
+   "card": "william-window",
+   "kind": "william",
+   "structural": 0.44,
+   "expression": 0.38,
+   "silhouette": 0.63,
+   "yaw": 35.2,
+   "base": {
+    "structural": 0.42,
+    "expression": 0.4,
+    "silhouette": 0.7
+   }
+  },
+  {
+   "card": "william-turn-window",
+   "kind": "william",
+   "structural": 0.5,
+   "expression": 0.59,
+   "silhouette": 1.08,
+   "yaw": 47.9,
+   "base": {
+    "structural": 0.52,
+    "expression": 0.5,
+    "silhouette": 0.87
+   }
+  },
+  {
+   "card": "william-to-lens",
+   "kind": "william",
+   "structural": 0.13,
+   "expression": 0.24,
+   "silhouette": 0.33,
+   "yaw": 2.5,
+   "base": {
+    "structural": 0.03,
+    "expression": 0.03,
+    "silhouette": 0.05
+   }
+  },
+  {
+   "card": "william-direct-blink",
+   "kind": "floor",
+   "structural": 0.03,
+   "expression": 0.05,
+   "silhouette": 0.07,
+   "yaw": -0.1,
+   "base": {
+    "structural": 0.0,
+    "expression": 0.0,
+    "silhouette": 0.0
+   }
+  },
+  {
+   "card": "william-direct-sorry",
+   "kind": "floor",
+   "structural": 0.06,
+   "expression": 0.07,
+   "silhouette": 0.1,
+   "yaw": 0.2,
+   "base": {
+    "structural": 0.0,
+    "expression": 0.0,
+    "silhouette": 0.0
+   }
+  },
+  {
+   "card": "william-direct-ex",
+   "kind": "floor",
+   "structural": 0.09,
+   "expression": 0.08,
+   "silhouette": 0.13,
+   "yaw": 0.4,
+   "base": {
+    "structural": 0.0,
+    "expression": 0.01,
+    "silhouette": 0.01
+   }
+  },
+  {
+   "card": "william-direct-lens",
+   "kind": "floor",
+   "structural": 0.17,
+   "expression": 0.18,
+   "silhouette": 0.2,
+   "yaw": 1.0,
+   "base": {
+    "structural": 0.01,
+    "expression": 0.01,
+    "silhouette": 0.02
+   }
+  },
+  {
+   "card": "stranger-c2",
+   "kind": "other",
+   "structural": 0.28,
+   "expression": 0.27,
+   "silhouette": 0.6,
+   "yaw": -5.3,
+   "base": {
+    "structural": 0.06,
+    "expression": 0.07,
+    "silhouette": 0.11
+   }
+  },
+  {
+   "card": "stranger-c4",
+   "kind": "other",
+   "structural": 0.25,
+   "expression": 0.26,
+   "silhouette": 0.46,
+   "yaw": -10.7,
+   "base": {
+    "structural": 0.12,
+    "expression": 0.14,
+    "silhouette": 0.22
+   }
+  },
+  {
+   "card": "stranger-window-a",
+   "kind": "other",
+   "structural": 0.18,
+   "expression": 0.3,
+   "silhouette": 0.42,
+   "yaw": 9.5,
+   "base": {
+    "structural": 0.1,
+    "expression": 0.12,
+    "silhouette": 0.2
+   }
+  },
+  {
+   "card": "stranger-rising",
+   "kind": "other",
+   "structural": 0.21,
+   "expression": 0.28,
+   "silhouette": 0.46,
+   "yaw": -1.2,
+   "base": {
+    "structural": 0.01,
+    "expression": 0.02,
+    "silhouette": 0.03
+   }
+  }
+ ]
+}

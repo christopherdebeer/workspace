@@ -1,0 +1,427 @@
+{
+ "right-60": {
+  "round": 7,
+  "plate_outline_iou": 0.8,
+  "face_landmarks": 24,
+  "pose_moved_deg": 39.5,
+  "pose_moved_cm": 40.6,
+  "pose": "plate, then the ears",
+  "camera": {
+   "R": [
+    [
+     0.5,
+     -0.0,
+     0.866025
+    ],
+    [
+     -0.027922,
+     -0.99948,
+     0.016121
+    ],
+    [
+     0.865575,
+     -0.032241,
+     -0.49974
+    ]
+   ],
+   "t": [
+    -0.0,
+    -0.01999,
+    0.619678
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 0.8548379846481786,
+   "outline_shift_px": [
+    -40.090117982154595,
+    -11.252108715562269
+   ]
+  },
+  "scale": 0.855,
+  "shift_mm": 14.8,
+  "hair_outline_iou": 0.687,
+  "face_residual_px": 40.8,
+  "ear_residual_px": {
+   "right.top": -2.1,
+   "right.back": 0.0,
+   "right.bottom": 2.1
+  },
+  "observed": 0.306,
+  "colour_overlap_vertices": 3375,
+  "colour_gain": [
+   1.129,
+   1.105,
+   1.087
+  ]
+ },
+ "low-jaw": {
+  "round": 7,
+  "plate_outline_iou": 0.755,
+  "face_landmarks": 33,
+  "pose_moved_deg": 21.3,
+  "pose_moved_cm": 23.7,
+  "pose": "plate, then the outline",
+  "camera": {
+   "R": [
+    [
+     0.965926,
+     -0.0,
+     0.258819
+    ],
+    [
+     0.122996,
+     -0.879868,
+     -0.459026
+    ],
+    [
+     0.227727,
+     0.475218,
+     -0.849887
+    ]
+   ],
+   "t": [
+    -0.0,
+    -0.017597,
+    0.61975
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.08,
+   "outline_shift_px": [
+    12.0,
+    -36.0
+   ]
+  },
+  "scale": 1.08,
+  "shift_mm": 13.5,
+  "hair_outline_iou": 0.907,
+  "face_residual_px": 39.5,
+  "observed": 0.427,
+  "colour_overlap_vertices": 5376,
+  "colour_gain": [
+   0.78,
+   0.79,
+   0.825
+  ]
+ },
+ "left-60": {
+  "round": 7,
+  "plate_outline_iou": 0.755,
+  "face_landmarks": 19,
+  "pose_moved_deg": 33.9,
+  "pose_moved_cm": 34.6,
+  "pose": "plate, then the ears",
+  "camera": {
+   "R": [
+    [
+     0.5,
+     0.0,
+     -0.866025
+    ],
+    [
+     0.027922,
+     -0.99948,
+     0.016121
+    ],
+    [
+     -0.865575,
+     -0.032241,
+     -0.49974
+    ]
+   ],
+   "t": [
+    0.0,
+    -0.01999,
+    0.619678
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.0095549385210787,
+   "outline_shift_px": [
+    -25.483320059787868,
+    -15.875312137953163
+   ]
+  },
+  "scale": 1.01,
+  "shift_mm": 10.7,
+  "hair_outline_iou": 0.825,
+  "face_residual_px": 11.7,
+  "ear_residual_px": {
+   "left.top": 0.2,
+   "left.back": -0.0,
+   "left.bottom": -0.2
+  },
+  "observed": 0.295,
+  "colour_overlap_vertices": 3250,
+  "colour_gain": [
+   1.002,
+   1.032,
+   1.025
+  ]
+ },
+ "rear": {
+  "round": 7,
+  "plate_outline_iou": 0.806,
+  "pose": "plate, then the ears",
+  "camera": {
+   "R": [
+    [
+     -1.0,
+     0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     -0.992892,
+     -0.119018
+    ],
+    [
+     -0.0,
+     -0.119018,
+     0.992892
+    ]
+   ],
+   "t": [
+    0.0,
+    -0.019858,
+    0.619682
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.0312390027704939,
+   "outline_shift_px": [
+    -6.133652111461233,
+    -12.68091043590475
+   ]
+  },
+  "scale": 1.031,
+  "shift_mm": 5.0,
+  "hair_outline_iou": 0.826,
+  "ear_residual_px": {
+   "right.outer": -11.1,
+   "left.outer": 11.1,
+   "right.top": -18.2,
+   "left.top": -10.6,
+   "right.bottom": 30.5,
+   "left.bottom": -1.8
+  },
+  "observed": 0.028,
+  "colour_overlap_vertices": 29,
+  "colour_gain": [
+   1.0,
+   1.0,
+   1.0
+  ]
+ },
+ "right-130": {
+  "round": 8,
+  "plate_outline_iou": 0.82,
+  "pose": "plate, then the ears",
+  "camera": {
+   "R": [
+    [
+     -0.642788,
+     0.0,
+     0.766044
+    ],
+    [
+     -0.024698,
+     -0.99948,
+     -0.020724
+    ],
+    [
+     0.765646,
+     -0.032241,
+     0.642453
+    ]
+   ],
+   "t": [
+    0.0,
+    -0.01999,
+    0.619678
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 0.8723385513143028,
+   "outline_shift_px": [
+    0.15209529130442373,
+    -3.145009497421931
+   ]
+  },
+  "scale": 0.872,
+  "shift_mm": 1.1,
+  "hair_outline_iou": 0.784,
+  "ear_residual_px": {
+   "right.top": -1.6,
+   "right.bottom": 1.6
+  },
+  "observed": 0.06,
+  "colour_overlap_vertices": 799,
+  "colour_gain": [
+   0.96,
+   0.953,
+   1.015
+  ]
+ },
+ "left-130": {
+  "round": 8,
+  "plate_outline_iou": 0.81,
+  "pose": "plate, then the ears",
+  "camera": {
+   "R": [
+    [
+     -0.642788,
+     0.0,
+     -0.766044
+    ],
+    [
+     0.024698,
+     -0.99948,
+     -0.020724
+    ],
+    [
+     -0.765646,
+     -0.032241,
+     0.642453
+    ]
+   ],
+   "t": [
+    -0.0,
+    -0.01999,
+    0.619678
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.018999943753259,
+   "outline_shift_px": [
+    -1.507954583057853e-18,
+    -22.032859509566112
+   ]
+  },
+  "scale": 1.019,
+  "shift_mm": 7.8,
+  "hair_outline_iou": 0.835,
+  "ear_residual_px": {
+   "left.top": 0.3,
+   "left.bottom": -0.3
+  },
+  "observed": 0.069,
+  "colour_overlap_vertices": 852,
+  "colour_gain": [
+   0.652,
+   0.697,
+   0.728
+  ]
+ },
+ "right-temple": {
+  "round": 7,
+  "plate_outline_iou": 0.913,
+  "pose": "the plate, as aligned by Astra",
+  "camera": {
+   "R": [
+    [
+     0.190809,
+     -0.0,
+     0.981627
+    ],
+    [
+     -0.167445,
+     -0.985344,
+     0.032548
+    ],
+    [
+     0.967241,
+     -0.170579,
+     -0.188013
+    ]
+   ],
+   "t": [
+    0.0,
+    -0.019707,
+    0.619687
+   ],
+   "f": 1741.6639453125001,
+   "size": 1254,
+   "outline_scale": 1.0,
+   "outline_shift_px": [
+    0.0,
+    0.0
+   ]
+  },
+  "scale": 1.0,
+  "shift_mm": 0.0,
+  "hair_outline_iou": 0.913,
+  "observed": 0.098,
+  "colour_overlap_vertices": 299,
+  "colour_gain": [
+   1.038,
+   1.071,
+   1.037
+  ]
+ },
+ "sheet-rear-right": {
+  "round": "sheet",
+  "pose": "the sheet's camera, from its features (sheet.py: ears and chin, by hand)",
+  "feature_residual_px": 6.2,
+  "hair_outline_iou": 0.605,
+  "observed": 0.043,
+  "colour_overlap_vertices": 276,
+  "colour_gain": [
+   1.6,
+   1.6,
+   1.6
+  ]
+ },
+ "sheet-threequarter-right": {
+  "round": "sheet",
+  "pose": "the sheet's camera, from its features (sheet.py: face landmarks (rigid))",
+  "feature_residual_px": 4.0,
+  "hair_outline_iou": 0.723,
+  "observed": 0.027,
+  "colour_overlap_vertices": 273,
+  "colour_gain": [
+   1.059,
+   1.011,
+   1.047
+  ]
+ },
+ "sheet-front-left": {
+  "round": "sheet",
+  "pose": "the sheet's camera, from its features (sheet.py: face landmarks (rigid))",
+  "feature_residual_px": 2.3,
+  "hair_outline_iou": 0.743,
+  "observed": 0.025,
+  "colour_overlap_vertices": 315,
+  "colour_gain": [
+   1.051,
+   1.006,
+   1.006
+  ]
+ },
+ "sheet-rear-left": {
+  "round": "sheet",
+  "pose": "the sheet's camera, from its features (sheet.py: ears and chin, by hand)",
+  "feature_residual_px": 2.6,
+  "hair_outline_iou": 0.632,
+  "observed": 0.047,
+  "colour_overlap_vertices": 619,
+  "colour_gain": [
+   1.081,
+   1.073,
+   1.041
+  ]
+ },
+ "sheet-rear": {
+  "round": "sheet",
+  "pose": "the sheet's camera, from its features (sheet.py: ears and chin, by hand)",
+  "feature_residual_px": 0.1,
+  "hair_outline_iou": 0.716,
+  "observed": 0.027,
+  "colour_overlap_vertices": 493,
+  "colour_gain": [
+   1.02,
+   1.101,
+   1.173
+  ]
+ }
+}

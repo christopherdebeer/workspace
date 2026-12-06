@@ -44,7 +44,7 @@ export async function withWood(fn, { width = 390, height = 844 } = {}) {
   const exp = process.env.EXPERIMENT ?? 'mistwood';
   const ready = process.env.READY ?? '__mistwood';
   const html = readFileSync(join(CELL, `static/${exp}.html`), 'utf8').replace('{{app}}', '/app.js').replace(/\{\{assets\}\}/g, '/assets/');
-  const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', css: 'text/css', woff2: 'font/woff2', ttf: 'font/ttf', pdf: 'application/pdf' };
+  const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', css: 'text/css', woff2: 'font/woff2', ttf: 'font/ttf', pdf: 'application/pdf', mp3: 'audio/mpeg', mp4: 'video/mp4', json: 'application/json', md: 'text/markdown', bin: 'application/octet-stream' };
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/app.js') {
@@ -87,7 +87,7 @@ export async function withWood(fn, { width = 390, height = 844 } = {}) {
     async open(query = '', size = {}) {
       const page = await browser.newPage({ viewport: { width: size.width ?? width, height: size.height ?? height }, deviceScaleFactor: size.dpr ?? 1, hasTouch: !!size.hasTouch });
       page.errors = [];
-      page.on('pageerror', (e) => page.errors.push(String(e)));
+      page.on('pageerror', (e) => page.errors.push(String(e) + (process.env.STACK ? '\n' + e.stack : '')));
       page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && page.errors.push(m.text()));
       await page.goto(base + (query ? `?${query}` : ''), { timeout: 600000 });
       // (what the experiment reports: `__mistwood`, or READY=__<id> for another; but a page that has thrown (a shader
