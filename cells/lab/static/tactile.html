@@ -39,35 +39,34 @@ p.note{color:var(--muted);font-size:12px;line-height:1.5;margin:6px 0}
 </style></head><body>
 <main id="app">
 <header><div><strong>Tactile</strong> <small>pebble in the hand</small></div><a id="fw" href="https://github.com/christopherdebeer/tactile" target="_blank" rel="noopener">firmware</a></header>
-<section id="stage" aria-label="The device. Drag sideways to turn it like a dial, up or down to tip its top edge away or toward you.">
+<section id="stage" aria-label="The device. Drag sideways to turn it like a dial: clockwise reads forward, anticlockwise backward, centre pauses.">
   <div id="shadow"></div><canvas id="view"></canvas>
   <div id="trail"></div>
   <div id="mode" role="group" aria-label="Input"><button id="m-hand" aria-pressed="true">hand</button><button id="m-motion" aria-pressed="false">phone</button></div>
-  <div id="coach">drag sideways to turn · up / down to tip</div>
+  <div id="coach">drag sideways to turn the dial</div>
 </section>
 <div id="inst" aria-hidden="true">
-  <div><svg id="g-roll" viewBox="0 0 160 92"></svg><div class="lab">roll · pace</div></div>
-  <div><svg id="g-pitch" viewBox="0 0 60 92"></svg><div class="lab">pitch · depth</div></div>
+  <div><svg id="g-roll" viewBox="0 0 160 92"></svg><div class="lab">dial</div></div>
+  <div><svg id="g-upright" viewBox="0 0 60 92"></svg><div class="lab">text</div></div>
   <div><svg id="g-rate" viewBox="0 0 160 92"></svg><div class="lab">rate</div></div>
 </div>
-<div id="flags"><span id="f-ready">ready</span><span id="f-armed">armed</span><span id="f-active">turning</span><span id="f-focused">focused</span><span id="f-latched" class="warn">latched</span><span id="f-stage">—</span></div>
+<div id="flags"><span id="f-ready">centred</span><span id="f-active">reading</span><span id="f-mount" class="warn">mount</span><span id="f-stage">—</span></div>
 <nav id="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="events">Events</button><button role="tab" aria-selected="false" data-tab="measure">Measure</button><button role="tab" aria-selected="false" data-tab="settings">Settings</button><button role="tab" aria-selected="false" data-tab="trace">Trace</button></nav>
 <div id="panel">
-  <section id="events" data-panel="events"><ol id="log"></ol><p class="note" id="log-empty">Enters, exits, focus and every intention the firmware refuses appear here.</p></section>
-  <section data-panel="measure" hidden><div id="metrics"></div><div class="buttons"><button id="reset">Reset session</button><button id="restart">Restart tutorial</button></div></section>
+  <section id="events" data-panel="events"><ol id="log"></ol><p class="note" id="log-empty">Centre captures, losses (flat, shaken, stale), stops and reversals appear here.</p></section>
+  <section data-panel="measure" hidden><div id="metrics"></div><div class="buttons"><button id="reset">Reset session</button><button id="recentre">Recentre (reader centre)</button></div></section>
   <section data-panel="settings" hidden><div class="grid">
     <label class="field">Pace <span class="v" id="v-pace"></span><input type="range" id="s-pace" min="150" max="2000" step="10"></label>
     <label class="field">Hand <select id="s-hold"><option value="return">relaxes back to neutral</option><option value="hold">stays where left</option></select></label>
     <label class="field check"><input type="checkbox" id="s-invert-roll"> invert roll</label>
-    <label class="field check"><input type="checkbox" id="s-invert-pitch"> invert pitch</label>
+    <label class="field">Firmware IMU mount <select id="s-mount"><option value="0">0 (v0.7.0: text tilted)</option><option value="1">1 quarter turn</option><option value="2">2 quarter turns</option><option value="3">3 quarter turns</option></select></label>
     <label class="field">Tremor <span class="v" id="v-tremor"></span><input type="range" id="s-tremor" min="0" max="0.5" step="0.01"></label>
     <label class="field">Walking <span class="v" id="v-walk"></span><input type="range" id="s-walk" min="0" max="1.5" step="0.05"></label>
     <label class="field">Sensor noise <span class="v" id="v-noise"></span><input type="range" id="s-noise" min="0" max="4" step="0.1"></label>
     <label class="field">Gyro bias <span class="v" id="v-bias"></span><input type="range" id="s-bias" min="0" max="0.03" step="0.001"></label>
-    <label class="field check"><input type="checkbox" id="s-haptics"> haptic preview (P4: pulse on focus, enter, exit, refusal)</label>
+    <label class="field check"><input type="checkbox" id="s-haptics"> haptic preview (P4: pulse on centre, stop, reversal, loss)</label>
     <label class="field check"><input type="checkbox" id="s-auto"> scripted operator drives the hand</label>
-    <label class="field wide">The letter (saved note) <textarea id="s-note" rows="2" maxlength="95" placeholder="lowercase words; empty uses the built-in letter"></textarea></label>
-  </div><p class="note">Pace, inversions and the note are the firmware's own settings (USB <code>reader pace</code>, <code>reader invert-…</code>, the saved note); changing the note reboots the device. Realism changes only the simulated hand and sensors.</p></section>
+  </div><p class="note">Pace, roll inversion and the IMU mount are the firmware's own settings (USB <code>reader pace</code>, <code>reader invert-roll</code>, <code>reader mount</code>). The virtual pebble's BMI270 is built as board.h says (mount <span id="v-board"></span>); set the firmware's mount to anything else and the text tilts, as v0.7.0 did on the device. Realism changes only the simulated hand and sensors.</p></section>
   <section data-panel="trace" hidden>
     <div class="buttons"><button id="rec" aria-pressed="false">● Record</button><button id="save">Download JSONL</button><button id="load">Replay a capture…</button><input type="file" id="file" accept=".jsonl,.json,.txt" hidden></div>
     <p class="note" id="trace-status">Recordings use the firmware's telemetry schema (protocol/telemetry.md), so they run through <code>tools/replay.py</code>; a capture from the device (<code>tools/capture.py</code>) replays here through the same core, and its recorded reader state is checked against the simulated one.</p>

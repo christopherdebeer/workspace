@@ -7,7 +7,7 @@
 import type { Frame } from './core';
 
 export const LCD = 128;
-const BG = '#08141c', TEXT = '#f2f7f5', MUTED = '#84a3ad', TEAL = '#26d0a8', CORAL = '#f06f62', RULE = '#31505a';
+const BG = '#08141c', TEXT = '#f2f7f5', MUTED = '#84a3ad', TEAL = '#26d0a8', CORAL = '#f06f62';
 const CELL_W = 6, CELL_H = 8;
 
 const width = (s: string, size: number) => s.length * CELL_W * size;
@@ -36,36 +36,52 @@ function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, size
 
 export interface Backlight { level: number }
 
-/** Draw one reader frame. `anchor` is the core's fixation index for the word. */
-export function drawReader(g: CanvasRenderingContext2D, f: Frame, anchor: number, light: Backlight = { level: 1 }) {
-  g.save();
-  g.fillStyle = BG;
-  g.fillRect(0, 0, LCD, LCD);
-  text(g, f.section, 64, 12, 1, TEAL, 'center');
-  text(g, f.after, 64, 92, 1, MUTED, 'center');
-  text(g, f.hint, 64, 115, 1, MUTED, 'center');
+let inner: HTMLCanvasElement | null = null;
+
+/**
+ * Draw one reader frame as display.cpp does from 0.7: the label, word, recognition letter, ticks,
+ * hint and status go on a second 128×128 canvas, which is composited onto the screen rotated by
+ * the firmware's text rotation (degrees, clockwise positive, as M5GFX's pushRotateZoomWithAA).
+ * `anchor` is the core's fixation index for the word.
+ */
+export function drawReader(g: CanvasRenderingContext2D, f: Frame, anchor: number, degrees: number, label: string, light: Backlight = { level: 1 }) {
+  inner ??= Object.assign(document.createElement('canvas'), { width: LCD, height: LCD });
+  const c = inner.getContext('2d')!;
+  c.save();
+  c.fillStyle = BG;
+  c.fillRect(0, 0, LCD, LCD);
+  text(c, label, 64, 28, 1, MUTED, 'center');
+  text(c, f.hint, 64, 94, 1, MUTED, 'center');
+  text(c, f.status, 64, 106, 1, TEAL, 'center');
 
   const word = f.word;
   const a = anchor >= 0 && anchor < word.length ? anchor : 0;
   const prefix = word.slice(0, a), pivot = word.slice(a, a + 1), suffix = word.slice(a + 1);
+  // both sides of the anchor stay inside 52 px, so all ink is within a 60 px radius at any angle
   let size = 3;
-  if (width(word, size) > 108) size = 2;
-  if (width(word, size) > 108) size = 1;
+  for (; size > 1; size--) {
+    const pw = width(pivot, size);
+    if (Math.max(width(prefix, size) + pw / 2, width(suffix, size) + pw / 2) <= 52) break;
+  }
   const start = 64 - width(prefix, size) - Math.floor(width(pivot, size) / 2);
+  c.fillStyle = CORAL;
+  c.fillRect(64, 43, 1, 4);
+  c.fillRect(64, 81, 1, 4);
+  text(c, prefix, start, 64, size, TEXT, 'left');
+  text(c, pivot, start + width(prefix, size), 64, size, CORAL, 'left');
+  text(c, suffix, start + width(prefix, size) + width(pivot, size), 64, size, TEXT, 'left');
+  c.restore();
 
-  g.fillStyle = RULE;
-  g.fillRect(17, 31, 94, 1);
-  g.fillRect(17, 82, 94, 1);
-  g.fillStyle = CORAL;
-  g.fillRect(64, 31, 1, 5);
-  g.fillRect(64, 78, 1, 5);
-
-  text(g, prefix, start, 57, size, TEXT, 'left');
-  text(g, pivot, start + width(prefix, size), 57, size, CORAL, 'left');
-  text(g, suffix, start + width(prefix, size) + width(pivot, size), 57, size, TEXT, 'left');
+  g.save();
+  g.fillStyle = BG;
+  g.fillRect(0, 0, LCD, LCD);
+  g.translate(64, 64);
+  g.rotate((degrees * Math.PI) / 180);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(inner, -64, -64);
+  g.restore();
   if (light.level < 1) {
     g.fillStyle = `rgba(0,0,0,${1 - light.level})`;
     g.fillRect(0, 0, LCD, LCD);
   }
-  g.restore();
 }

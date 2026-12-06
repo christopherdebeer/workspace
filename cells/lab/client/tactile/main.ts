@@ -1,21 +1,21 @@
 /**
  * Tactile: the pebble in the hand, on a phone.
  *
- * A hardware simulation of the AtomS3R reader: the firmware's own interaction logic
- * (afterword.c, compiled unchanged to WebAssembly) fed by a simulated hand and IMU, drawn on a
- * 3D device whose screen is the device's screen. Three ways to hold it: drag it (the hand mode:
- * sideways turns it like a dial, up and down tips its top edge away or toward you), hold the
- * phone itself as the device (phone mode: its accelerometer and gyro become the BMI270), or
- * replay a capture from the real device. Everything the firmware decides is shown as it decides
- * it: the gauges carry its thresholds, the events are its refusals, and a session records in
- * its telemetry schema.
+ * A hardware simulation of the AtomS3R direct-dial reader: the firmware's own interaction logic
+ * (afterword.c, compiled unchanged to WebAssembly, behind board.h's sensor-to-screen mapping) fed
+ * by a simulated hand and IMU, drawn on a 3D device whose screen is the device's screen. Three
+ * ways to hold it: drag it (the hand mode: sideways turns it like a dial, up and down tips it),
+ * hold the phone itself as the device (phone mode: its accelerometer and gyro become the BMI270),
+ * or replay a capture from the real device. Everything the firmware decides is shown as it
+ * decides it: the gauges carry its thresholds, and a session records in its telemetry schema.
  *
  * Query: `preview` (quiet, the scripted operator holds it), `auto` (the operator, with the
- * instruments), `mode=motion`, `tutorial=0|1`, `pace=<ms>`, `walk=<0..1.5>`, `tremor=<deg>`.
+ * instruments), `mode=motion`, `pace=<ms>`, `mount=<0-3>` (the firmware's belief about how the
+ * IMU is mounted; 0 reproduces v0.7.0's tilted text), `walk=<0..1.5>`, `tremor=<deg>`.
  */
 import { Core } from './core';
 import { CORE } from './core.gen';
-import { anglesOf, poseQuat, NATURAL, type Quat, type Reading, type Realism, type V3 } from './imu';
+import { anglesOf, poseQuat, screenFromSensor, NATURAL, type Quat, type Reading, type Realism, type V3 } from './imu';
 import { drawReader, LCD } from './lcd';
 import { Operator } from './operator';
 import { DeviceView } from './render';
@@ -24,19 +24,19 @@ import { Session, type Observation, type SimEvent } from './session';
 const C = CORE.constants as Record<string, number>;
 const params = new URLSearchParams(location.search);
 const preview = params.has('preview');
-const STORE = 'tactile:v1';
+const STORE = 'tactile:v2';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-interface Saved { tutorialDone: boolean; pace: number; invertRoll: boolean; invertPitch: boolean; note: string; hold: 'return' | 'hold'; realism: Realism; haptics: boolean }
-const defaults: Saved = { tutorialDone: false, pace: C.DEFAULT_PACE_MS, invertRoll: false, invertPitch: false, note: '', hold: 'return', realism: { ...NATURAL }, haptics: false };
+interface Saved { pace: number; invertRoll: boolean; mount: number; hold: 'return' | 'hold'; realism: Realism; haptics: boolean }
+const defaults: Saved = { pace: 440, invertRoll: false, mount: CORE.boardMount, hold: 'return', realism: { ...NATURAL }, haptics: false };
 function load(): Saved {
   let s: Saved = { ...defaults, realism: { ...defaults.realism } };
   if (!preview) try { const j = JSON.parse(localStorage.getItem(STORE) ?? 'null'); if (j) s = { ...s, ...j, realism: { ...s.realism, ...j.realism } }; } catch { /* private window */ }
-  if (params.has('tutorial')) s.tutorialDone = params.get('tutorial') === '0';
   if (params.has('pace')) s.pace = +params.get('pace')! || s.pace;
+  if (params.has('mount')) s.mount = (+params.get('mount')! & 3);
   if (params.has('walk')) s.realism.walk = +params.get('walk')!;
   if (params.has('tremor')) s.realism.tremor = +params.get('tremor')!;
-  if (preview) s.tutorialDone = false;
+  if (preview) s.mount = CORE.boardMount;
   return s;
 }
 const saved = load();
@@ -47,7 +47,7 @@ $('fw').textContent = `fw ${CORE.firmware} · ${CORE.commit}`;
 ($('fw') as HTMLAnchorElement).href = `https://github.com/christopherdebeer/tactile/blob/${CORE.commit}/firmware/main/afterword.c`;
 
 const core = Core.loadSync(Uint8Array.from(atob(CORE.wasm), (c) => c.charCodeAt(0)));
-const session = new Session(core, { ...saved, realism: saved.realism, seed: 11, firmware: CORE.firmware });
+const session = new Session(core, { pace: saved.pace, invertRoll: saved.invertRoll, mount: saved.mount, realism: saved.realism, seed: 11, firmware: CORE.firmware });
 session.hand.place(0, 0);
 
 // --- the screen and the body -----------------------------------------------------------------
@@ -90,7 +90,8 @@ addEventListener('keyup', (e) => keys.delete(e.key));
 
 function clamp(v: number, lo: number, hi: number) { return v < lo ? lo : v > hi ? hi : v; }
 
-// phone: its IMU becomes the BMI270 (same axes: x right, y up the screen, z out of it)
+// phone: its IMU becomes the device's (screen axes: x right, y up the screen, z out of it; the
+// session mounts them in the virtual BMI270 as the real chip sits)
 let phone: Reading | null = null, phoneStatus = '';
 const ios = typeof (window as unknown as { DeviceMotionEvent?: { requestPermission?: unknown } }).DeviceMotionEvent?.requestPermission === 'function';
 function onMotion(e: DeviceMotionEvent) {
@@ -120,7 +121,8 @@ function setMode(m: Mode) {
   $('m-hand').setAttribute('aria-pressed', String(m === 'hand'));
   $('m-motion').setAttribute('aria-pressed', String(m === 'motion'));
   session.source = m === 'motion' ? () => phone ?? session.hand.step(0.01) : m === 'replay' ? replaySource : null;
-  $('coach').textContent = m === 'motion' ? phoneStatus || 'the phone is the device' : m === 'replay' ? 'replaying a capture' : 'drag sideways to turn · up / down to tip';
+  session.sourceFrame = m === 'replay' ? 'sensor' : 'screen';
+  $('coach').textContent = m === 'motion' ? phoneStatus || 'the phone is the device' : m === 'replay' ? 'replaying a capture' : 'drag sideways to turn the dial';
   $('coach').style.opacity = '1';
 }
 $('m-hand').onclick = () => setMode('hand');
@@ -128,38 +130,48 @@ $('m-motion').onclick = async () => { if (await startMotion()) setMode('motion')
 if (params.get('mode') === 'motion') void startMotion().then((ok) => ok && setMode('motion'));
 
 // --- replay a capture --------------------------------------------------------------------------
-let replay: { rows: Observation[]; t0: number; i: number; start: number; agree: number; total: number; rateAgree: number } | null = null;
+// Captures are raw BMI270 readings (sensor frame); they go to the core unchanged, through the
+// firmware mount set here. Where the capture carries the device's own reader state, it is checked
+// against this core: rate, and the text's upright angle (which shows a wrong mount at once).
+type Recorded = { rate?: number; text_rotation_rad?: number; mount_quarter_turns?: number };
+let replay: { rows: Observation[]; t0: number; i: number; start: number; total: number; rateAgree: number; rotTotal: number; rotAgree: number; rotOffset: number } | null = null;
 function replaySource(t: number): Reading {
   if (!replay) return session.hand.step(0.01);
   const due = replay.t0 + (t - replay.start) * 1e6;
   while (replay.i + 1 < replay.rows.length && replay.rows[replay.i + 1].monotonic_us <= due) replay.i++;
   const r = replay.rows[replay.i];
   const a = r.acceleration_mps2 as V3, w = r.angular_velocity_rps as V3;
-  const { roll, pitch } = anglesOf(a);
+  const { roll, pitch } = anglesOf(screenFromSensor(a, session.physicalMount));
   return { accel: a, gyro: w, q: poseQuat(roll, pitch), roll, pitch };
 }
 function startReplay(text: string) {
   const rows = text.split('\n').map((l) => { try { return JSON.parse(l); } catch { return null; } })
     .filter((o): o is Observation => o && o.type === 'observation' && Array.isArray(o.acceleration_mps2) && Array.isArray(o.angular_velocity_rps));
   if (!rows.length) { $('trace-status').textContent = 'No observation records in that file.'; return; }
-  const first = rows[0].reader as { tutorial_complete?: boolean } | undefined;
-  session.reset({ tutorialDone: first?.tutorial_complete ?? saved.tutorialDone });
-  replay = { rows, t0: rows[0].monotonic_us, i: 0, start: session.t, agree: 0, total: 0, rateAgree: 0 };
+  session.reset();
+  replay = { rows, t0: rows[0].monotonic_us, i: 0, start: session.t, total: 0, rateAgree: 0, rotTotal: 0, rotAgree: 0, rotOffset: 0 };
   operator = null; ($('s-auto') as HTMLInputElement).checked = false;
   setMode('replay');
-  $('trace-status').textContent = `Replaying ${rows.length} observations (${((rows[rows.length - 1].monotonic_us - rows[0].monotonic_us) / 1e6).toFixed(1)} s) from ${rows[0].role ?? 'a device'} · firmware ${rows[0].firmware_version ?? '?'}.`;
+  const recordedMount = (rows[0].reader as Recorded | undefined)?.mount_quarter_turns;
+  $('trace-status').textContent = `Replaying ${rows.length} observations (${((rows[rows.length - 1].monotonic_us - rows[0].monotonic_us) / 1e6).toFixed(1)} s) from ${rows[0].role ?? 'a device'} · firmware ${rows[0].firmware_version ?? '?'}${recordedMount !== undefined ? ` · device mount ${recordedMount}` : ''} · this core's mount ${session.mount}.`;
 }
 function checkReplay() {
   if (!replay) return;
-  const r = replay.rows[replay.i].reader as { tutorial_stage?: string; rate?: number } | undefined;
-  if (r?.tutorial_stage !== undefined) {
+  const r = replay.rows[replay.i].reader as Recorded | undefined;
+  if (r?.rate !== undefined && session.state.ready) {
     replay.total++;
-    if (r.tutorial_stage === session.state.stage) replay.agree++;
-    if (Math.abs((r.rate ?? 0) - session.state.rate) < 0.15) replay.rateAgree++;
+    if (Math.abs(r.rate - session.state.rate) < 0.15) replay.rateAgree++;
+  }
+  if (r?.text_rotation_rad !== undefined && session.state.ready) {
+    let d = (r.text_rotation_rad - session.state.textRotation) * 57.2958;
+    d -= 360 * Math.round(d / 360);
+    replay.rotTotal++; replay.rotOffset += d;
+    if (Math.abs(d) < 3) replay.rotAgree++;
   }
   if (replay.i >= replay.rows.length - 1) {
-    const pct = (n: number) => replay!.total ? `${Math.round((100 * n) / replay!.total)}%` : 'n/a';
-    $('trace-status').textContent = `Replay finished. The recorded reader state agreed with this core on tutorial stage ${pct(replay.agree)} and rate (±0.15) ${pct(replay.rateAgree)} of ticks.`;
+    const pct = (n: number, of: number) => of ? `${Math.round((100 * n) / of)}%` : 'n/a';
+    const offset = replay.rotTotal ? ` (mean recorded − simulated ${(replay.rotOffset / replay.rotTotal).toFixed(1)}°)` : '';
+    $('trace-status').textContent = `Replay finished. The recorded reader state agreed with this core on rate (±0.15) ${pct(replay.rateAgree, replay.total)} and on text angle (±3°) ${pct(replay.rotAgree, replay.rotTotal)} of ready ticks${offset}.`;
     replay = null; setMode('hand');
   }
 }
@@ -179,21 +191,17 @@ session.hand.realism = saved.realism;
 const check = (id: string, get: () => boolean, set: (v: boolean) => void) => {
   const el = $(`s-${id}`) as HTMLInputElement; el.checked = get(); el.onchange = () => { set(el.checked); persist(); };
 };
-check('invert-roll', () => saved.invertRoll, (v) => { saved.invertRoll = v; core.setInversions(saved.invertRoll, saved.invertPitch); });
-check('invert-pitch', () => saved.invertPitch, (v) => { saved.invertPitch = v; core.setInversions(saved.invertRoll, saved.invertPitch); });
+check('invert-roll', () => saved.invertRoll, (v) => { saved.invertRoll = v; core.setInvertRoll(v); });
 check('haptics', () => saved.haptics, (v) => { saved.haptics = v; });
 check('auto', () => !!operator, (v) => { operator = v ? new Operator() : null; if (!v) { session.hand.targetRoll = 0; session.hand.targetPitch = 0; } });
 const hold = $('s-hold') as HTMLSelectElement;
 hold.value = saved.hold; hold.onchange = () => { saved.hold = hold.value as Saved['hold']; persist(); };
-const note = $('s-note') as HTMLTextAreaElement;
-note.value = saved.note;
-note.onchange = () => {
-  saved.note = note.value.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim().slice(0, 95);
-  note.value = saved.note; persist();
-  session.reset({ note: saved.note, tutorialDone: saved.tutorialDone });
-};
-$('reset').onclick = () => session.reset({ tutorialDone: saved.tutorialDone, pace: saved.pace, invertRoll: saved.invertRoll, invertPitch: saved.invertPitch });
-$('restart').onclick = () => { saved.tutorialDone = false; persist(); session.restartTutorial(); };
+const mountSel = $('s-mount') as HTMLSelectElement;
+mountSel.value = String(saved.mount);
+mountSel.onchange = () => { saved.mount = +mountSel.value & 3; persist(); session.setMount(saved.mount); };
+$('v-board').textContent = String(CORE.boardMount);
+$('reset').onclick = () => session.reset({ pace: saved.pace, invertRoll: saved.invertRoll, mount: saved.mount });
+$('recentre').onclick = () => session.recentre();
 
 for (const b of document.querySelectorAll<HTMLButtonElement>('#tabs button')) b.onclick = () => {
   for (const o of document.querySelectorAll<HTMLButtonElement>('#tabs button')) o.setAttribute('aria-selected', String(o === b));
@@ -206,7 +214,7 @@ $('rec').onclick = () => {
   $('rec').setAttribute('aria-pressed', String(session.recording));
   $('rec').textContent = session.recording ? '■ Stop' : '● Record';
   if (session.recording) session.log = [];
-  $('trace-status').textContent = session.recording ? 'Recording at the reader\'s 50 Hz…' : `${session.log.length} observations recorded.`;
+  $('trace-status').textContent = session.recording ? 'Recording at the sensor task\'s 100 Hz…' : `${session.log.length} observations recorded.`;
 };
 $('save').onclick = () => {
   const blob = new Blob([session.log.map((o) => JSON.stringify(o)).join('\n') + '\n'], { type: 'application/x-ndjson' });
@@ -234,38 +242,34 @@ const dialA = (roll: number) => (clamp(roll, -ROLL_SPAN, ROLL_SPAN) / ROLL_SPAN)
 const rollSvg = $('g-roll') as unknown as SVGSVGElement;
 const rollLabel = rollSvg.parentElement!.querySelector('.lab')!;
 el(rollSvg, 'path', { d: arc(-Math.PI / 2, Math.PI / 2, 66), fill: 'none', stroke: 'var(--edge)', 'stroke-width': 10 });
-el(rollSvg, 'path', { d: arc(dialA(C.ROLL_DEADZONE), dialA(C.ROLL_FULL_SCALE), 66), fill: 'none', stroke: 'var(--teal)', 'stroke-width': 10, opacity: 0.55 });
-el(rollSvg, 'path', { d: arc(dialA(-C.ROLL_FULL_SCALE), dialA(-C.ROLL_DEADZONE), 66), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 10, opacity: 0.55 });
-el(rollSvg, 'text', { x: 150, y: 90, 'font-size': 8, fill: 'var(--muted)', 'text-anchor': 'end' }).textContent = 'faster';
-el(rollSvg, 'text', { x: 10, y: 90, 'font-size': 8, fill: 'var(--muted)' }).textContent = 'slower';
+el(rollSvg, 'path', { d: arc(dialA(C.PAUSE_EXIT), dialA(C.FULL_SCALE), 66), fill: 'none', stroke: 'var(--teal)', 'stroke-width': 10, opacity: 0.55 });
+el(rollSvg, 'path', { d: arc(dialA(-C.FULL_SCALE), dialA(-C.PAUSE_EXIT), 66), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 10, opacity: 0.55 });
+el(rollSvg, 'path', { d: arc(dialA(-C.PAUSE_ENTER), dialA(C.PAUSE_ENTER), 66), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 10, opacity: 0.35 });
+el(rollSvg, 'text', { x: 150, y: 90, 'font-size': 8, fill: 'var(--muted)', 'text-anchor': 'end' }).textContent = 'forward';
+el(rollSvg, 'text', { x: 10, y: 90, 'font-size': 8, fill: 'var(--muted)' }).textContent = 'reverse';
 const intentNeedle = el(rollSvg, 'line', { x1: 80, y1: 84, x2: 80, y2: 26, stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' });
 const rollNeedle = el(rollSvg, 'line', { x1: 80, y1: 84, x2: 80, y2: 22, stroke: 'var(--ink)', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
 el(rollSvg, 'circle', { cx: 80, cy: 84, r: 4, fill: 'var(--ink)' });
 
-const P_SPAN = 0.6, py = (p: number) => 46 - (clamp(p, -P_SPAN, P_SPAN) / P_SPAN) * 40;
-const pitchSvg = $('g-pitch') as unknown as SVGSVGElement;
-el(pitchSvg, 'rect', { x: 24, y: 6, width: 12, height: 80, rx: 6, fill: 'var(--edge)' });
-for (const s of [1, -1]) {
-  el(pitchSvg, 'line', { x1: 18, x2: 42, y1: py(s * C.TILT_THRESHOLD), y2: py(s * C.TILT_THRESHOLD), stroke: s > 0 ? 'var(--teal)' : 'var(--accent)', 'stroke-width': 2 });
-  el(pitchSvg, 'line', { x1: 20, x2: 40, y1: py(s * C.TILT_RELEASE), y2: py(s * C.TILT_RELEASE), stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '2 2' });
-}
-el(pitchSvg, 'text', { x: 46, y: py(C.TILT_THRESHOLD) + 3, 'font-size': 7, fill: 'var(--muted)' }).textContent = 'in';
-el(pitchSvg, 'text', { x: 46, y: py(-C.TILT_THRESHOLD) + 3, 'font-size': 7, fill: 'var(--muted)' }).textContent = 'out';
-const pitchIntent = el(pitchSvg, 'line', { x1: 14, x2: 46, y1: 46, y2: 46, stroke: 'var(--muted)', 'stroke-dasharray': '3 2' });
-const pitchDot = el(pitchSvg, 'circle', { cx: 30, cy: 46, r: 6, fill: 'var(--ink)' });
+// upright: the text's absolute counter-rotation, as the firmware draws it
+const uprightSvg = $('g-upright') as unknown as SVGSVGElement;
+el(uprightSvg, 'circle', { cx: 30, cy: 46, r: 26, fill: 'none', stroke: 'var(--edge)', 'stroke-width': 6 });
+el(uprightSvg, 'line', { x1: 30, y1: 16, x2: 30, y2: 22, stroke: 'var(--muted)', 'stroke-width': 1.5 });
+const uprightNeedle = el(uprightSvg, 'line', { x1: 30, y1: 46, x2: 30, y2: 24, stroke: 'var(--ink)', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+const uprightText = el(uprightSvg, 'text', { x: 30, y: 88, 'font-size': 9, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-family': 'ui-monospace,monospace' });
 
-const R_MIN = C.RATE_MIN, R_MAX = C.RATE_MAX, rx = (v: number) => 10 + ((clamp(v, R_MIN, R_MAX) - R_MIN) / (R_MAX - R_MIN)) * 140;
+const R_MAX = C.MAX_RATE, R_MIN = -C.MAX_RATE, rx = (v: number) => 10 + ((clamp(v, R_MIN, R_MAX) - R_MIN) / (R_MAX - R_MIN)) * 140;
 const rateSvg = $('g-rate') as unknown as SVGSVGElement;
 el(rateSvg, 'rect', { x: 10, y: 50, width: 140, height: 10, rx: 5, fill: 'var(--edge)' });
 el(rateSvg, 'rect', { x: rx(R_MIN), y: 50, width: rx(0) - rx(R_MIN), height: 10, rx: 5, fill: 'var(--accent)', opacity: 0.25 });
-for (const v of [-2, -1, 0, 1, 2, 3, 4]) {
+for (let v = -R_MAX; v <= R_MAX; v++) {
   el(rateSvg, 'line', { x1: rx(v), x2: rx(v), y1: 62, y2: v === 0 ? 70 : 66, stroke: 'var(--muted)', 'stroke-width': v === 0 ? 1.5 : 1 });
   el(rateSvg, 'text', { x: rx(v), y: 80, 'font-size': 8, 'text-anchor': 'middle', fill: 'var(--muted)' }).textContent = `${v}×`;
 }
 const rateBar = el(rateSvg, 'rect', { x: rx(0), y: 50, width: 0, height: 10, rx: 3, fill: 'var(--ink)' });
 const rateText = el(rateSvg, 'text', { x: 80, y: 36, 'font-size': 16, 'text-anchor': 'middle', fill: 'var(--ink)', 'font-family': 'ui-monospace,monospace' });
 
-const deg = (r: number) => `${r >= 0 ? '+' : '−'}${Math.abs(r * 57.2958).toFixed(0)}°`;
+const deg = (r: number) => { const d = Math.round(r * 57.2958); return `${d >= 0 ? '+' : '−'}${Math.abs(d)}°`; };
 function instruments() {
   const s = session.state;
   const a = dialA(s.roll), [x, y] = polar(a, 62);
@@ -273,19 +277,19 @@ function instruments() {
   const intent = mode === 'hand' ? session.hand.targetRoll : s.roll;
   const [ix, iy] = polar(dialA(intent), 58);
   intentNeedle.setAttribute('x2', ix.toFixed(1)); intentNeedle.setAttribute('y2', iy.toFixed(1));
-  rollLabel.textContent = `roll ${s.ready ? deg(s.roll) : '—'} · pace`;
-  pitchDot.setAttribute('cy', py(s.pitch).toFixed(1));
-  pitchDot.setAttribute('fill', s.latched ? 'var(--warn)' : 'var(--ink)');
-  const pi = py(mode === 'hand' ? session.hand.targetPitch : s.pitch).toFixed(1);
-  pitchIntent.setAttribute('y1', pi); pitchIntent.setAttribute('y2', pi);
+  rollLabel.textContent = `dial ${s.ready ? deg(s.roll) : '—'}`;
+  const ua = (s.textDegrees * Math.PI) / 180;
+  uprightNeedle.setAttribute('x2', (30 + 22 * Math.sin(ua)).toFixed(1)); uprightNeedle.setAttribute('y2', (46 - 22 * Math.cos(ua)).toFixed(1));
+  uprightText.textContent = s.ready ? `${s.textDegrees >= 0 ? '+' : ''}${s.textDegrees.toFixed(0)}°` : '—';
   const x0 = rx(0), x1 = rx(s.rate);
   rateBar.setAttribute('x', String(Math.min(x0, x1))); rateBar.setAttribute('width', String(Math.abs(x1 - x0)));
   rateBar.setAttribute('fill', s.rate < 0 ? 'var(--accent)' : 'var(--ink)');
   rateText.textContent = s.rate === 0 ? 'paused' : `${s.rate < 0 ? '◂ ' : ''}${Math.abs(s.rate).toFixed(2)}×`;
   const flag = (id: string, on: boolean) => $(id).classList.toggle('on', on);
-  flag('f-ready', s.ready); flag('f-armed', s.rollArmed); flag('f-active', s.rollActive); flag('f-focused', s.focused); flag('f-latched', s.latched);
-  $('f-stage').textContent = s.tutorial ? `tutorial · ${s.stage}` : `${CORE.firmware} reader`;
-  $('trail').textContent = s.tutorial ? '' : session.depth.join(' › ');
+  flag('f-ready', s.ready); flag('f-active', s.dialActive); flag('f-mount', s.mount !== session.physicalMount);
+  $('f-mount').textContent = s.mount !== session.physicalMount ? `mount ${s.mount} ≠ board ${session.physicalMount}` : `mount ${s.mount}`;
+  $('f-stage').textContent = `${CORE.firmware} dial · word ${s.wordIndex + 1}`;
+  $('trail').textContent = operator ? `seeking “${operator.target}”` : '';
 }
 
 let shown = 0;
@@ -300,25 +304,22 @@ function events() {
 }
 function metrics() {
   const m = session.metrics;
-  const stages = Object.entries(m.stages).filter(([k]) => k !== 'done').map(([k, v]) => `${k} ${v.toFixed(1)}s`).join(' · ') || '—';
-  const notices = Object.entries(m.notices).filter(([k]) => k !== 'tutorial complete').map(([k, v]) => `${k} ×${v}`).join(' · ') || 'none';
   const rows: [string, string][] = [
     ['session', `${session.t.toFixed(0)} s`],
-    ['tutorial', m.tutorialDoneAt !== null ? `done in ${m.tutorialDoneAt.toFixed(1)} s` : session.state.tutorial ? `at ${session.state.stage}` : 'skipped'],
-    ['stage times', stages],
     ['words shown', String(m.words)],
-    ['entered / left', `${m.enters} / ${m.exits}`],
-    ['refused intentions', notices],
-    ['reversals', String(m.reversals)],
+    ['stops / reversals', `${m.stops} / ${m.reversals}`],
     ['rate range', `${m.minRate.toFixed(2)}× … ${m.maxRate.toFixed(2)}×`],
     ['time paused', `${m.pausedSeconds.toFixed(1)} s`],
-    ['thresholds', `roll ${deg(C.ROLL_DEADZONE)}…${deg(C.ROLL_FULL_SCALE)} · tilt ${deg(C.TILT_THRESHOLD)} for ${C.TILT_DWELL_MS} ms · focus ${C.FOCUS_DWELL_MS} ms`],
+    ['centre captures / losses', `${m.centres} / ${m.losses}`],
+    ...(operator ? [['operator', `${operator.found.length} found, ${operator.overshoots} overshoots${operator.found.length ? `, last in ${operator.found[operator.found.length - 1].seconds.toFixed(1)} s` : ''}`] as [string, string]] : []),
+    ['thresholds', `stop ${deg(C.PAUSE_ENTER)} · go ${deg(C.PAUSE_EXIT)} · ${C.MAX_RATE}× at ${deg(C.FULL_SCALE)} · centre after ${C.SETTLE_MS} ms still`],
+    ['mount', `board ${session.physicalMount} · firmware ${session.mount}`],
   ];
   $('metrics').innerHTML = rows.map(([k, v]) => `<div class="row"><span>${k}</span><b>${v}</b></div>`).join('');
 }
 function haptic(e: SimEvent) {
   if (!saved.haptics || !navigator.vibrate) return;
-  const p = e.kind === 'enter' ? [28] : e.kind === 'exit' ? [12, 40, 12] : e.kind === 'focus' ? [6] : e.kind === 'notice' && e.detail !== 'tutorial complete' ? [60] : null;
+  const p = e.kind === 'centre' ? [6] : e.kind === 'stop' ? [10] : e.kind === 'reverse' ? [12, 40, 12] : e.kind === 'lost' ? [60] : null;
   if (p) navigator.vibrate(p);
 }
 
@@ -340,11 +341,10 @@ function frame(now: number) {
   }
   session.advance(dt);
   if (mode === 'replay') checkReplay();
-  if (session.state.tutorialDone && !saved.tutorialDone && !preview) { saved.tutorialDone = true; persist(); }
-  if (preview && session.t > 150) { session.reset({ tutorialDone: false }); operator = new Operator(); }
+  if (preview && session.t > 150) { session.reset(); operator = new Operator(); }
 
-  const f = session.frame, key = `${f.section}|${f.word}|${f.after}|${f.hint}|${session.state.anchor}`;
-  if (key !== lastFrameKey) { drawReader(g, f, session.state.anchor); view.screen(lcd); lastFrameKey = key; lastFrameChange = session.t; }
+  const f = session.frame, key = `${f.word}|${f.status}|${f.hint}|${session.state.anchor}|${session.state.textDegrees}`;
+  if (key !== lastFrameKey) { drawReader(g, f, session.state.anchor, session.state.textDegrees, `dial ${CORE.firmware}`); view.screen(lcd); lastFrameKey = key; lastFrameChange = session.t; }
   // the firmware's backlight: dims 30 s after the screen last changed, off after two minutes
   const idle = session.t - lastFrameChange;
   const backlight = idle > 120 ? 0 : idle > 30 ? 20 / 112 : 1;
@@ -360,7 +360,7 @@ function frame(now: number) {
   view.draw({ q, light, backlight });
   instruments();
   if (now - ui > 200) { events(); metrics(); ui = now; }
-  Object.assign(report, { t: session.t, mode, frame: f, state: session.state, depth: session.depth, events: session.events.length, metrics: session.metrics });
+  Object.assign(report, { t: session.t, mode, frame: f, state: session.state, events: session.events.length, metrics: session.metrics, found: operator?.found.length ?? 0 });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

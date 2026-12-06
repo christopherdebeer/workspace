@@ -1,27 +1,25 @@
-/* Native driver for the parity check: one "now gx gy gz wx wy wz" per line in,
- * one "section|word|after|hint|rate|stage|focused|latched" per line out. */
+/* Native driver for the parity check: one "now ax ay az wx wy wz" (sensor
+ * frame) per line in, one "word|status|hint|rate|rotation|ready" per line out. */
 #include "afterword.h"
-#include <math.h>
 #include <stdio.h>
 
-float *sim_gravity(void);
+float *sim_accel(void);
 float *sim_gyro(void);
 float *sim_state(void);
 aw_frame_t *sim_frame(void);
-void sim_init(int, int, int, int, uint32_t);
+int sim_board_mount(void);
+void sim_init(int, int, int, uint32_t);
 void sim_tick(uint32_t, int);
-const char *sim_stage_name(int);
 
 int main(void) {
-    sim_init(440, 0, 0, 0, 0);
+    sim_init(440, 0, sim_board_mount(), 0);
     unsigned now;
-    float *g = sim_gravity(), *w = sim_gyro();
-    while (scanf("%u %f %f %f %f %f %f", &now, &g[0], &g[1], &g[2], &w[0], &w[1], &w[2]) == 7) {
+    float *a = sim_accel(), *w = sim_gyro();
+    while (scanf("%u %f %f %f %f %f %f", &now, &a[0], &a[1], &a[2], &w[0], &w[1], &w[2]) == 7) {
         sim_tick(now, 1);
         aw_frame_t *f = sim_frame();
         float *s = sim_state();
-        printf("%s|%s|%s|%s|%.4f|%s|%d|%d\n", f->section, f->word, f->after, f->hint, s[2],
-               sim_stage_name((int)s[10]), (int)s[7], (int)s[6]);
+        printf("%s|%s|%s|%.4f|%.2f|%d\n", f->word, f->status, f->hint, s[2], s[6], (int)s[3]);
     }
     return 0;
 }

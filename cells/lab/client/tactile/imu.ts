@@ -1,10 +1,12 @@
 /**
  * A hand and the IMU it carries: pose in, BMI270 readings out.
  *
- * Device axes follow the firmware's reading of the AtomS3R (afterword.c): x to the right of the
- * screen, y up it, z out of it toward the reader. The accelerometer measures specific force, so
- * at rest it reads "up" in device axes (+9.81 on y when the screen faces you upright). Turning
- * the device clockwise as you look at it is +roll; tipping its top edge away is +pitch.
+ * The hand reads in SCREEN axes, the frame the firmware's reader works in (afterword.c): x to the
+ * right of the screen, y up it, z out of it toward the reader. The accelerometer measures
+ * specific force, so at rest it reads "up" (+9.81 on y when the screen faces you upright).
+ * Turning the device clockwise as you look at it is +roll; tipping its top edge away is +pitch.
+ * The BMI270 itself sits a quarter turn from the screen (board.h): `sensorFromScreen` gives the
+ * readings as the chip, the device's telemetry and the core's input have them.
  *
  * The hand is a critically damped spring toward a target pose (a finger, a script, or a recorded
  * session), with optional physiological tremor, a walking gait, sensor noise and gyro bias.
@@ -53,6 +55,15 @@ export function bodyRate(q0: Quat, q1: Quat, dt: number): V3 {
 export function anglesOf(a: ArrayLike<number>): { roll: number; pitch: number } {
   return { roll: -Math.atan2(a[0], a[1]), pitch: Math.atan2(a[2], Math.hypot(a[0], a[1])) };
 }
+
+/** board.h's tactile_imu_to_screen: rotate a sensor-frame vector by quarter turns about z into the screen frame. */
+export function screenFromSensor(v: ArrayLike<number>, quarterTurns: number): V3 {
+  let x = v[0], y = v[1];
+  for (let k = 0; k < (quarterTurns & 3); k++) [x, y] = [y, -x];
+  return [x, y, v[2]];
+}
+/** The inverse: what a BMI270 mounted `quarterTurns` from the screen reads for a screen-frame vector. */
+export const sensorFromScreen = (v: ArrayLike<number>, quarterTurns: number): V3 => screenFromSensor(v, (4 - (quarterTurns & 3)) & 3);
 
 export function mulberry(seed: number) {
   let s = seed >>> 0;

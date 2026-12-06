@@ -53,6 +53,20 @@ float sinf(float x) { return (float)dsin(x); }
 float cosf(float x) { return (float)dsin((double)x + 1.57079632679489661923); }
 float hypotf(float x, float y) { double a = x, b = y; return (float)__builtin_sqrt(a * a + b * b); }
 long lroundf(float x) { double v = x; return v < 0 ? -(long)(-v + 0.5) : (long)(v + 0.5); }
+/* Half away from zero, as C's roundf (wasm's f32.nearest is half-to-even). */
+float roundf(float x) { double v = x < 0 ? -(double)x : x; return __builtin_copysignf((float)__builtin_floor(v + 0.5), x); }
+/* e^x in double: x = k ln2 + r with |r| <= ln2/2, Taylor in r, then scale by 2^k. */
+float expf(float xf) {
+    const double ln2 = 0.69314718055994530942;
+    double x = xf;
+    if (x > 89) return __builtin_inff();
+    if (x < -104) return 0;
+    double k = __builtin_floor(x / ln2 + 0.5), r = x - k * ln2, term = 1, sum = 1;
+    for (int i = 1; i < 18; ++i) { term *= r / i; sum += term; }
+    for (; k > 0; --k) sum *= 2;
+    for (; k < 0; ++k) sum *= 0.5;
+    return (float)sum;
+}
 
 static void put(char *out, size_t cap, size_t *n, char c) { if (*n + 1 < cap) out[*n] = c; ++*n; }
 int vsnprintf(char *out, size_t cap, const char *f, va_list ap) {
@@ -60,6 +74,8 @@ int vsnprintf(char *out, size_t cap, const char *f, va_list ap) {
     for (; *f; ++f) {
         if (*f != '%') { put(out, cap, &n, *f); continue; }
         ++f;
+        int plus = 0;
+        while (*f == '+') { plus = 1; ++f; }
         int precision = -1;
         if (*f == '.') {
             ++f;
@@ -85,6 +101,7 @@ int vsnprintf(char *out, size_t cap, const char *f, va_list ap) {
             double v = va_arg(ap, double);
             if (precision < 0) precision = 6;
             if (v < 0 || (v == 0 && __builtin_signbit(v))) { put(out, cap, &n, '-'); v = -v; }
+            else if (plus) put(out, cap, &n, '+');
             double scale = 1; for (int i = 0; i < precision; ++i) scale *= 10;
             double x = v * scale, whole = __builtin_floor(x), frac = x - whole;
             if (frac > 0.5 || (frac == 0.5 && whole - 2 * __builtin_floor(whole / 2) == 1)) whole += 1;   /* half to even */

@@ -104,9 +104,9 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: 'tactile', title: 'Tactile · pebble in the hand', group: 'Contemplation',
-    blurb: 'A hardware simulation of the Tactile pebble (an M5Stack AtomS3R) for working out its interaction away from the bench. The firmware\'s own reader, compiled unchanged from C to WebAssembly, runs on a simulated BMI270 held in a simulated hand: turn the 3D device like a dial to change a retained reading pace, tip its top edge away to enter a word, toward you to come back out. Or hold the phone itself as the device. Gauges carry the firmware\'s thresholds, the event log lists every intention it refuses, tremor, walking and sensor noise can be dialled in, and sessions record in the device\'s telemetry schema (and device captures replay here).',
+    blurb: 'A hardware simulation of the Tactile pebble (an M5Stack AtomS3R) for working out its interaction away from the bench. The firmware\'s own direct-dial reader, compiled unchanged from C to WebAssembly behind the board\'s IMU mount, runs on a simulated BMI270 held in a simulated hand: turn the 3D device like a dial and the angle sets the reading speed, centre stops it, and the text stays upright however it is held. Or hold the phone itself as the device. Gauges carry the firmware\'s thresholds, a wrong mount tilts the text as the first v0.7 did on the device, tremor, walking and sensor noise can be dialled in, and sessions record in the device\'s telemetry schema (and device captures replay here).',
     page: 'static/tactile.html', preview: 'preview', readme: 'static/tactile.md',
-    presets: [{ label: 'hold it', query: '' }, { label: 'first use', query: 'tutorial=1' }, { label: 'watch it used', query: 'auto&tutorial=1' }, { label: 'walking', query: 'tutorial=0&walk=1' }, { label: 'the phone is the pebble', query: 'mode=motion' }],
+    presets: [{ label: 'hold it', query: '' }, { label: 'watch it used', query: 'auto' }, { label: 'v0.7.0 mount', query: 'mount=0' }, { label: 'walking', query: 'walk=1' }, { label: 'the phone is the pebble', query: 'mode=motion' }],
   },
   {
     id: 'rsvp', title: 'Afterword · RSVP', group: 'Contemplation',
