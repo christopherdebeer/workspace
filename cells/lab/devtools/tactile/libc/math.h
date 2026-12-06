@@ -8,3 +8,6 @@ float hypotf(float x, float y);
 long lroundf(float x);
 float sinf(float x);
 float cosf(float x);
+#define isfinite(x) __builtin_isfinite(x)
+float expf(float x);
+float roundf(float x);
