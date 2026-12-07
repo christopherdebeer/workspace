@@ -389,7 +389,7 @@ function draw(now: number) {
 }
 
 // ─── the loop ──────────────────────────────────────────────────────────────────────────────────────────────────
-let steps = 1, last = performance.now(), simT = 0, realT = 0;
+let steps = 1, last = performance.now(), simT = 0, realT = 0, frames = 0, fps = 0, simSpeed = 0;
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; realT += dt;
@@ -421,13 +421,15 @@ function frame(now: number) {
 function readout() {
   const el = $('readout');
   if (!el || preview) return;
-  const speed = realT > 0 ? simT / realT : 0;
-  if (realT > 1) { report.speed = speed; simT = realT = 0; }
+  // (frames a second, and how fast the creature's time runs against ours, over the last second)
+  frames++;
+  if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
+  const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · `;
   if (mode === 'nedo' && gpu) {
-    el.textContent = `NeDO · WebGPU · ${n} points · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}`;
+    el.textContent = head + `NeDO · WebGPU · ${n} points · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;
   } else {
-    el.textContent = `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted}`;
+    el.textContent = head + `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted}`;
     report.residual = [classic.residual];
   }
 }

@@ -21,16 +21,26 @@ export interface Creature {
 }
 
 export interface Matter { E: number; nu: number; rho: number }
-export const MATTER: Matter = { E: 40e3, nu: 0.4, rho: 1000 };
+/** soft as jelly a little set: Young's modulus 5 kPa (it was 40) */
+export const MATTER: Matter = { E: 5e3, nu: 0.4, rho: 1000 };
 
 export function makeCreature(seed: number, h = 0.0165): Creature {
   const r = seeded(seed * 40503 + 17);
-  const a = 0.085 + 0.015 * r(), b = 0.05 + 0.01 * r(), c = 0.062 + 0.01 * r();
-  const lumps = Array.from({ length: 3 + Math.floor(r() * 3) }, () => {
-    const u = 2 * r() - 1, t = 6.283 * r(), s = Math.sqrt(1 - u * u);
-    return { d: [s * Math.cos(t), u * 0.5, s * Math.sin(t)], amp: 0.12 + 0.2 * r(), w: 0.08 + 0.1 * r() };
-  });
-  lumps.forEach((l) => { const k = Math.hypot(...l.d); l.d = l.d.map((v) => v / k); });
+  const a = 0.06 + 0.012 * r(), b = 0.042 + 0.008 * r(), c = 0.05 + 0.008 * r();
+  const dir = (x: number, y: number, z: number) => { const k = Math.hypot(x, y, z); return [x / k, y / k, z / k]; };
+  const jit = () => (r() - 0.5) * 0.35;
+  // the limbs, each a narrow bulge of the surface out along a direction (amp: its length, in body radii; w: how
+  // wide, as 1 − cos of its half-angle, about): legs below, round the sides; two feelers forward and up; tentacles
+  // trailing behind
+  const lumps: { d: number[]; amp: number; w: number }[] = [];
+  const legs = 5 + Math.floor(r() * 3);
+  for (let k = 0; k < legs; k++) {
+    const t = (6.283 * (k + 0.5)) / legs + jit();
+    lumps.push({ d: dir(Math.cos(t), -0.55 - 0.3 * r(), Math.sin(t)), amp: 0.9 + 0.4 * r(), w: 0.022 + 0.008 * r() });
+  }
+  for (const side of [-1, 1]) lumps.push({ d: dir(1, 0.35 + 0.3 * r(), side * (0.35 + 0.2 * r())), amp: 1.7 + 0.6 * r(), w: 0.014 + 0.004 * r() });
+  const tails = 2 + Math.floor(r() * 2);
+  for (let k = 0; k < tails; k++) lumps.push({ d: dir(-1, 0.1 + 0.3 * (r() - 0.5), ((k + 0.5) / tails - 0.5) * 1.4 + jit()), amp: 1.4 + 0.6 * r(), w: 0.016 + 0.006 * r() });
   const shape: Shape = (x, y, z) => {
     const e = 1 / Math.sqrt((x * x) / (a * a) + (y * y) / (b * b) + (z * z) / (c * c));
     let m = 1;
@@ -81,7 +91,7 @@ function organelles(mesh: TetMesh, r: () => number) {
     bary(mesh.rest, mesh.tets, best, p, w);
     out.push({ tet: best, w: [...w], size });
   };
-  place([0.012 * (r() - 0.5), 0.004, 0.012 * (r() - 0.5)], 0.022);
-  for (let k = 0; k < 16; k++) place([(r() - 0.5) * 0.11, (r() - 0.5) * 0.05, (r() - 0.5) * 0.08], 0.004 + 0.006 * r());
+  place([0.01 * (r() - 0.5), 0.003, 0.01 * (r() - 0.5)], 0.018);
+  for (let k = 0; k < 16; k++) place([(r() - 0.5) * 0.08, (r() - 0.5) * 0.04, (r() - 0.5) * 0.06], 0.003 + 0.005 * r());
   return out;
 }
