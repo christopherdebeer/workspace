@@ -15,6 +15,7 @@ import { BODY, floorHeight, makeWorld } from './world';
 import { icosphere } from './mesh';
 import { blob, carry as follow, embed, Jelly, normals, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
+import { Darkfield } from './look/darkfield';
 
 noPageZoom();
 const qs = new URLSearchParams(location.search);
@@ -129,7 +130,7 @@ const HAND_K = 140;
 void FINGER;
 
 // ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
-const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.62, at: [...world.start] as number[] };
+const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.46, at: [...world.start] as number[] };
 function eye(): number[] {
   return [cam.at[0] + cam.dist * Math.cos(cam.el) * Math.sin(cam.az), cam.at[1] + cam.dist * Math.sin(cam.el), cam.at[2] + cam.dist * Math.cos(cam.el) * Math.cos(cam.az)];
 }
@@ -396,6 +397,9 @@ function send(d: Drawable, p: Float32Array, nrm: Float32Array, tris: ArrayLike<n
 }
 updateSkin();
 const skinMesh = mesh(skinPos, skinNrm, skin.tris, undefined, true);
+// (the look: volumetric darkfield, or the plain one it replaced, at ?look=legacy)
+const dark = qs.get('look') === 'legacy' ? null : new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodTris }, preview ? 0.6 : 1);
+report.look = dark ? 'darkfield' : 'legacy';
 
 function hsl(h: number, s: number, l: number): [number, number, number] {
   const f = (k: number) => { const a = s * Math.min(l, 1 - l), m = (k + h * 12) % 12; return l - a * Math.max(-1, Math.min(m - 3, 9 - m, 1)); };
@@ -407,6 +411,12 @@ function draw(now: number) {
   const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   gl.viewport(0, 0, w, h);
+  if (dark) {
+    updateSkin();
+    const b = basis();
+    dark.draw({ vp: viewProj(b.e, cam.at, w / h), eye: b.e, fwd: b.f, at: cam.at, w, h, now, fovY: FOV });
+    return;
+  }
   gl.clearColor(0.006, 0.01, 0.018, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
   gl.useProgram(prog);

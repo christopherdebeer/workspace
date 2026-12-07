@@ -1,0 +1,498 @@
+/**
+ * Mote's look: volumetric darkfield. Not a microscope's optics exactly, but its way with matter and light: a black
+ * field, and only what scatters light seen; thin things nearly invisible, thick things dense; edges, granules and
+ * inclusions catching the light. (The plain renderer it replaces is kept, at ?look=legacy.)
+ *
+ * The bodies are the solver's: nothing here fakes a deformation. What it adds is carried by the same tetrahedra:
+ *
+ * - the skin, smoothed apart from the solver's mesh (a Taubin filter, which rounds the feet into folds of one
+ *   membrane without shrinking it), textured in its rest coordinates so its detail stays put as it squashes and rolls;
+ * - its thickness along each ray, from its back faces drawn first at half resolution: light through it falls off as
+ *   e^(−σd), so a stretched foot all but vanishes and the thick middle is dense;
+ * - a thousand-odd granules fixed in its tetrahedra, drawn as points: the cytoplasm's grain;
+ * - the organs (a nucleus with its double boundary and chromatin, pigmented inclusions, clear vacuoles), each textured
+ *   in rest space;
+ * - the world drawn richer than it collides: grains of glassy mineral, warm sediment and milky silt (a little
+ *   irregular over the same spheres), a floor of detritus, food as golden-green clumps, particles drifting in the
+ *   water that blur away from the plane in focus, and a few long filaments.
+ */
+import type { Creature } from '../creature';
+import type { World } from '../world';
+import { floorHeight } from '../world';
+import { icosphere } from '../mesh';
+import { blob, carry, embed, normals, placed, type Embedded } from '../blobs';
+import { seeded } from '../../kit/rng';
+
+export interface DarkScene {
+  world: World; creature: Creature; seed: number;
+  /** the creature's points now (world, m) */
+  pos: () => ArrayLike<number>;
+  /** the skin's points now (from the solver's tetrahedra, before smoothing) */
+  skinPos: Float32Array;
+  /** the food's points now, and its triangles */
+  foodPos: Float32Array; foodTris: Uint32Array;
+}
+export interface View { vp: Float32Array; eye: number[]; fwd: number[]; at: number[]; w: number; h: number; now: number; fovY: number }
+
+// ─── shaders ──────────────────────────────────────────────────────────────────────────────────────────────────
+const NOISE = `
+float h13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float vnoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h13(i), h13(i + vec3(1,0,0)), f.x), mix(h13(i + vec3(0,1,0)), h13(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h13(i + vec3(0,0,1)), h13(i + vec3(1,0,1)), f.x), mix(h13(i + vec3(0,1,1)), h13(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float fbm(vec3 p){ return (0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + 7.1) + 0.125 * vnoise(p * 4.01 + 3.7)) / 0.875; }`;
+// (the light: from a ring round the field, oblique; three of its directions for glints)
+const LIGHT = `
+const vec3 L1 = normalize(vec3(0.6, 0.55, 0.3)), L2 = normalize(vec3(-0.5, 0.5, 0.55)), L3 = normalize(vec3(-0.1, 0.45, -0.85));
+float glint(vec3 N, vec3 V, float k){ vec3 R = reflect(-V, N); return pow(max(dot(R, L1), 0.0), k) + 0.7 * pow(max(dot(R, L2), 0.0), k) + 0.5 * pow(max(dot(R, L3), 0.0), k); }
+// (far off: dimmer, greyer, as out of the field's best light)
+vec3 depthCue(vec3 c, float d){ float k = exp(-max(d - 0.3, 0.0) * 1.3); float l = dot(c, vec3(0.3, 0.55, 0.15)); return mix(vec3(l), c, 0.4 + 0.6 * k) * k; }`;
+
+const MESH_VS = `#version 300 es
+in vec3 aPos; in vec3 aNrm; in vec3 aRest;
+uniform mat4 uVP; uniform int uPer;
+out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob;
+void main(){ vP = aPos; vN = aNrm; vR = aRest; vBlob = float(gl_VertexID / max(uPer, 1)); gl_Position = uVP * vec4(aPos, 1.0); }`;
+
+const HEAD = `#version 300 es
+precision highp float;
+${NOISE}
+${LIGHT}
+uniform vec3 uEye; uniform float uTime;
+in vec3 vP; in vec3 vN; in vec3 vR; flat in float vBlob;
+out vec4 o;`;
+
+const FLOOR_FS = `${HEAD}
+void main(){
+  vec3 N = normalize(vN); float d = length(uEye - vP), near = smoothstep(1.6, 0.25, d);
+  float slope = 1.0 - N.y;
+  float sand = smoothstep(0.93, 1.0, vnoise(vec3(vP.xz * 240.0, 0.0))) * near;
+  float patchy = smoothstep(0.55, 0.85, fbm(vec3(vP.xz * 7.0, 1.0)));
+  float grit = vnoise(vec3(vP.xz * 110.0, 3.0));
+  float fibre = smoothstep(0.985, 1.0, 1.0 - abs(vnoise(vec3(vP.xz * 18.0, 5.0)) - 0.5) * 2.0) * near;
+  vec3 c = vec3(0.010, 0.012, 0.016)
+    + vec3(0.45, 0.52, 0.6) * slope * 2.2
+    + vec3(0.55, 0.45, 0.25) * patchy * (0.04 + 0.45 * grit * grit * grit)
+    + vec3(0.75, 0.8, 0.85) * sand * 0.3
+    + vec3(0.5, 0.55, 0.35) * fibre * 0.08;
+  o = vec4(depthCue(c, d), 1.0);
+}`;
+
+const GRAIN_VS = `#version 300 es
+${NOISE}
+in vec3 aPos; in vec4 aInst;
+uniform mat4 uVP;
+out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob;
+float disp(vec3 n, float s){ return 1.0 + 0.16 * (vnoise(n * 2.1 + s) - 0.5) + 0.07 * (vnoise(n * 6.3 + s * 1.7) - 0.5); }
+void main(){
+  float s = h13(aInst.xyz * 17.0 + 0.5) * 100.0;
+  vec3 n = normalize(aPos);
+  vec3 t1 = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), t2 = cross(n, t1);
+  vec3 a = normalize(n + t1 * 0.04), b = normalize(n + t2 * 0.04);
+  vec3 p0 = n * disp(n, s), p1 = a * disp(a, s), p2 = b * disp(b, s);
+  vec3 N = normalize(cross(p1 - p0, p2 - p0)); vN = dot(N, n) < 0.0 ? -N : N;
+  vec3 p = aInst.xyz + p0 * aInst.w; vP = p; vR = p0 * aInst.w; vBlob = s;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+const GRAIN_FS = `${HEAD}
+void main(){
+  vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP);
+  float f = abs(dot(N, V)), rim = 1.0 - f, type = fract(vBlob * 0.61803);
+  vec3 c;
+  if (type < 0.4) {
+    // glassy mineral: dark through the middle, its edge and its fractures bright, glints
+    float crack = smoothstep(0.035, 0.0, abs(vnoise(vR * 38.0 + vBlob) - 0.5)) * (0.4 + 0.6 * vnoise(vR * 9.0));
+    float incl = smoothstep(0.86, 0.95, vnoise(vR * 70.0 + 3.0));
+    c = vec3(0.62, 0.7, 0.8) * (0.015 + 1.3 * pow(rim, 3.0) + 0.35 * crack + 0.25 * incl) + vec3(1.0) * glint(N, V, 90.0) * 0.8;
+  } else if (type < 0.78) {
+    // sediment: warm, granular, matt, lit where it faces the ring
+    float g = fbm(vR * 120.0), sp = smoothstep(0.78, 0.95, vnoise(vR * 260.0 + vBlob));
+    vec3 base = mix(vec3(0.33, 0.26, 0.14), vec3(0.72, 0.62, 0.4), g);
+    float lit = 0.04 + 0.35 * max(dot(N, L1), 0.0) + 0.2 * max(dot(N, L2), 0.0);
+    c = base * (lit * (0.5 + g) + 0.55 * pow(rim, 2.5)) + vec3(0.9, 0.85, 0.7) * sp * 0.4;
+  } else {
+    // milky silt: soft, translucent, a halo
+    float m = fbm(vR * 60.0);
+    c = vec3(0.55, 0.6, 0.66) * (0.06 + 0.12 * m + 0.8 * pow(rim, 2.0)) + vec3(1.0) * glint(N, V, 40.0) * 0.15;
+  }
+  o = vec4(depthCue(c, d), 1.0);
+}`;
+
+const FOOD_FS = `${HEAD}
+void main(){
+  vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP);
+  float rim = 1.0 - abs(dot(N, V));
+  // a clump of golden-green organic stuff: mottled, granular, a little translucent at the edge
+  float m = fbm(vR * 140.0), g = smoothstep(0.7, 0.92, vnoise(vR * 520.0)), lump = fbm(vR * 45.0 + 9.0);
+  vec3 base = mix(vec3(0.28, 0.36, 0.08), vec3(0.78, 0.6, 0.18), smoothstep(0.3, 0.75, m));
+  base = mix(base, vec3(0.42, 0.62, 0.22), smoothstep(0.65, 0.85, lump) * 0.6);
+  float lit = 0.08 + 0.4 * max(dot(N, L1), 0.0) + 0.25 * max(dot(N, L2), 0.0);
+  vec3 c = base * (lit + 0.9 * pow(rim, 2.0)) * (0.6 + 0.6 * m) + vec3(1.0, 0.92, 0.7) * g * 0.45 + vec3(1.0) * glint(N, V, 60.0) * 0.25;
+  o = vec4(depthCue(c, d), 1.0);
+}`;
+
+// (inside the creature: premultiplied colour, blended over what's behind)
+const ORGAN_FS = `${HEAD}
+uniform int uKind;
+void main(){
+  vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP);
+  float f = abs(dot(N, V)), rim = 1.0 - f;
+  vec3 c; float a;
+  if (uKind == 0) {
+    // the nucleus: a pale soft mass, its chromatin mottled, its boundary double
+    float chrom = fbm(vR * 420.0), coarse = fbm(vR * 120.0 + 4.0);
+    float edge = pow(rim, 3.0), band = smoothstep(0.5, 0.6, rim) * (1.0 - smoothstep(0.62, 0.72, rim));
+    c = vec3(0.8, 0.77, 0.68) * (0.06 + 0.22 * chrom * coarse + 0.7 * edge + 0.35 * band) + vec3(1.0) * glint(N, V, 50.0) * 0.12;
+    a = clamp(0.18 + 0.3 * chrom * coarse + 0.5 * edge, 0.0, 0.85);
+  } else if (uKind == 1) {
+    // inclusions: olive, amber, pale green; a few clear
+    float k = fract(sin(vBlob * 91.7 + 3.1) * 4375.85);
+    float gr = fbm(vR * 900.0);
+    if (k > 0.82) { c = vec3(0.85, 0.9, 0.95) * (pow(rim, 3.0) * 1.2 + 0.02); a = pow(rim, 3.0) * 0.8 + 0.04; }
+    else {
+      vec3 t = k < 0.35 ? vec3(0.42, 0.46, 0.12) : k < 0.62 ? vec3(0.78, 0.56, 0.16) : vec3(0.45, 0.66, 0.28);
+      c = t * (0.25 + 0.6 * gr + 0.9 * pow(rim, 2.0)) + vec3(1.0) * glint(N, V, 70.0) * 0.3;
+      a = 0.85;
+    }
+  } else {
+    // vacuoles: clear, a bright thin boundary, a faint structure inside
+    float s = fbm(vR * 300.0);
+    float ring = pow(rim, 5.0);
+    c = vec3(0.9, 0.93, 0.96) * (ring * 1.4 + 0.025 + 0.05 * s) + vec3(1.0) * glint(N, V, 120.0) * 0.6;
+    a = clamp(ring * 0.9 + 0.06, 0.0, 1.0);
+  }
+  c = depthCue(c, d);
+  o = vec4(c, a);
+}`;
+
+const THICK_FS = `#version 300 es
+precision highp float;
+uniform vec3 uEye; uniform vec3 uFwd; uniform float uRange;
+in vec3 vP; in vec3 vN; in vec3 vR; flat in float vBlob;
+out vec4 o;
+void main(){ float z = clamp(dot(vP - uEye, uFwd) / uRange, 0.0, 0.99998) * 255.0; o = vec4(floor(z) / 255.0, fract(z), 0.0, 1.0); }`;
+
+const SKIN_FS = `${HEAD}
+uniform sampler2D uThick; uniform vec2 uRes; uniform vec3 uFwd; uniform float uRange; uniform int uBack;
+void main(){
+  vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP);
+  float f = abs(dot(N, V)), rim = 1.0 - f;
+  // the membrane: thin, neutral, its edge fringed (a little dispersion), lit unevenly
+  float irr = 0.55 + 0.9 * vnoise(vR * 140.0);
+  vec3 edge = vec3(pow(rim, 4.4), pow(rim, 5.0), pow(rim, 5.7)) * irr;
+  float gl = glint(N, V, 110.0) * (0.4 + 0.8 * vnoise(vR * 60.0));
+  if (uBack == 1) { vec3 c = depthCue(edge * vec3(0.55, 0.62, 0.7) * 0.5, d); o = vec4(c, max(c.b, 0.0) * 0.5); return; }
+  // the cytoplasm: light lost along its thickness, scattered towards us by its grain
+  vec2 b = texture(uThick, gl_FragCoord.xy / uRes).rg;
+  float back = (b.r * 255.0 + b.g) / 255.0 * uRange, front = dot(vP - uEye, uFwd);
+  float t = clamp(back - front, 0.0, 0.12);
+  float dens = 0.55 + 0.9 * fbm(vR * 55.0), fine = vnoise(vR * 380.0);
+  vec3 T = exp(-vec3(19.0, 16.0, 13.0) * dens * t);
+  vec3 scatter = vec3(0.6, 0.68, 0.76) * (1.0 - T) * (0.5 + 0.7 * fine) + vec3(0.02, 0.025, 0.03);
+  vec3 c = scatter + edge * vec3(0.85, 0.92, 1.0) * 1.35 + vec3(1.0) * gl * 0.6;
+  c = depthCue(c, d);
+  // (it scatters light rather than hiding what's inside: little alpha, much added light)
+  float a = clamp(0.22 * (1.0 - T.g) + 0.7 * edge.g + gl * 0.3, 0.0, 0.6);
+  o = vec4(c, a);
+}`;
+
+const POINT_VS = `#version 300 es
+in vec3 aPos; in vec4 aG;
+uniform mat4 uVP; uniform vec3 uEye; uniform float uPx; uniform float uGain; uniform float uFocus; uniform float uBlur; uniform vec3 uAt; uniform vec3 uBox; uniform float uTime; uniform int uWrap;
+out vec4 vG; out float vRing; out float vSize;
+void main(){
+  vec3 p = aPos;
+  if (uWrap == 1) {
+    // (the water's motes: a box of them round where we look, wrapped, drifting)
+    vec3 drift = vec3(sin(uTime * 0.07 + aG.z * 6.0), cos(uTime * 0.05 + aG.z * 9.0) * 0.5, cos(uTime * 0.06 + aG.z * 4.0)) * 0.03;
+    p = uAt + mod(p + drift - uAt + 0.5 * uBox, uBox) - 0.5 * uBox;
+  }
+  gl_Position = uVP * vec4(p, 1.0);
+  float dist = length(p - uEye), s = aG.x * uPx / dist;
+  // (away from the plane in focus a point spreads into a dim disc)
+  float coc = uBlur * abs(dist - uFocus) / dist * uPx * 0.012;
+  float px = max(s, coc);
+  vSize = px; vRing = coc > s ? clamp((coc - s) / 6.0, 0.0, 1.0) : 0.0;
+  vG = aG; vG.y *= uGain * min(1.0, s * s) * min(1.0, (s * s + 1.0) / (px * px + 1.0)) * exp(-max(dist - 0.3, 0.0) * 1.3);
+  gl_PointSize = clamp(px, 1.0, 64.0);
+}`;
+const POINT_FS = `#version 300 es
+precision highp float;
+in vec4 vG; in float vRing; in float vSize; out vec4 o;
+void main(){
+  vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard;
+  float rr = sqrt(r);
+  float dot0 = pow(1.0 - r, 2.0);
+  // (a large granule, or a blurred one: a refracting ring, dim inside)
+  float ring = smoothstep(0.62, 0.86, rr) * (1.0 - smoothstep(0.86, 1.0, rr)) + 0.12 * (1.0 - rr);
+  float k = max(vRing, vG.w);
+  float i = mix(dot0, ring, k) * vG.y;
+  vec3 col = vG.z < 0.55 ? vec3(0.92, 0.95, 1.0) : vG.z < 0.82 ? vec3(0.95, 0.85, 0.6) : vec3(0.6, 0.72, 0.35);
+  o = vec4(col * i, 0.0);
+}`;
+const LINE_VS = `#version 300 es
+in vec3 aPos; uniform mat4 uVP; out float vD; uniform vec3 uEye;
+void main(){ gl_Position = uVP * vec4(aPos, 1.0); vD = length(aPos - uEye); }`;
+const LINE_FS = `#version 300 es
+precision highp float; in float vD; out vec4 o;
+void main(){ o = vec4(vec3(0.55, 0.6, 0.38) * 0.35 * exp(-max(vD - 0.3, 0.0) * 1.3), 0.0); }`;
+
+// ─── the renderer ─────────────────────────────────────────────────────────────────────────────────────────────
+interface Prog { p: WebGLProgram; u: (k: string) => WebGLUniformLocation | null }
+interface Vao { vao: WebGLVertexArrayObject; count: number; buf: Record<string, WebGLBuffer>; instances?: number; mode?: number }
+
+export class Darkfield {
+  private progs: Record<string, Prog> = {};
+  private floor!: Vao; private grains!: Vao; private food!: Vao; private nuc!: Vao; private bod!: Vao; private vac!: Vao; private skin!: Vao;
+  private gran!: Vao; private motes!: Vao; private fibres!: Vao;
+  private fbo: WebGLFramebuffer | null = null; private tex: WebGLTexture | null = null; private rb: WebGLRenderbuffer | null = null; private fw = 0; private fh = 0;
+  private skinS: Float32Array; private skinN: Float32Array; private skinTmp: Float32Array; private skinNbr: Int32Array; private skinNbrStart: Int32Array;
+  private nucP: Float32Array; private nucN: Float32Array; private bodP: Float32Array; private bodN: Float32Array; private vacP: Float32Array; private vacN: Float32Array; private foodN: Float32Array;
+  private vacE: Embedded;
+  private granTet: Uint32Array; private granW: Float32Array; private granP: Float32Array;
+  private bodPer: number;
+
+  constructor(private gl: WebGL2RenderingContext, private s: DarkScene, quality = 1) {
+    const { creature: c, world } = s, T = c.mesh.tets, rest = c.mesh.rest;
+    for (const [k, vs, fs] of [['floor', MESH_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS]] as const) this.progs[k] = this.program(vs, fs);
+    const r = seeded(s.seed * 104729 + 11);
+
+    // the floor (finer near the channel)
+    this.floor = (() => {
+      const x0 = -0.9, x1 = world.length + 0.9, z0 = -1.4, z1 = 1.4, step = 0.016;
+      const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1;
+      const p = new Float32Array(3 * nx * nz), nr = new Float32Array(3 * nx * nz);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const x = x0 + i * step, z = z0 + j * step, y = floorHeight(world.waves, x, z), o = 3 * (j * nx + i);
+        const hx = (floorHeight(world.waves, x + 1e-3, z) - floorHeight(world.waves, x - 1e-3, z)) / 2e-3, hz = (floorHeight(world.waves, x, z + 1e-3) - floorHeight(world.waves, x, z - 1e-3)) / 2e-3, l = Math.hypot(hx, 1, hz);
+        p.set([x, y, z], o); nr.set([-hx / l, 1 / l, -hz / l], o);
+      }
+      const idx = new Uint32Array(6 * (nx - 1) * (nz - 1));
+      let q = 0;
+      for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], q); q += 6; }
+      return this.vao({ aPos: p, aNrm: nr, aRest: p }, idx);
+    })();
+    // the grains (irregular in the vertex shader, over the same spheres)
+    const ico = icosphere(1, 3), ip = Float32Array.from(ico.pos);
+    this.grains = this.vao({ aPos: ip }, ico.tris, { aInst: Float32Array.from(world.grains) });
+    // the food, textured where it lay
+    this.foodN = new Float32Array(s.foodPos.length);
+    this.food = this.vao({ aPos: s.foodPos, aNrm: this.foodN, aRest: s.foodPos.slice() }, s.foodTris, undefined, true);
+    // the organs, textured in rest space
+    const { nucleus, bodies, count } = c.inner;
+    const restOf = (e: Embedded) => { const o = new Float32Array(3 * e.n); carry(e, rest, T, o); return o; };
+    this.nucP = new Float32Array(3 * nucleus.n); this.nucN = new Float32Array(3 * nucleus.n);
+    this.nuc = this.vao({ aPos: this.nucP, aNrm: this.nucN, aRest: restOf(nucleus) }, nucleus.tris, undefined, true);
+    this.bodP = new Float32Array(3 * bodies.n); this.bodN = new Float32Array(3 * bodies.n); this.bodPer = bodies.n / count;
+    this.bod = this.vao({ aPos: this.bodP, aNrm: this.bodN, aRest: restOf(bodies) }, bodies.tris, undefined, true);
+    // vacuoles, clear: one large, three small, inside and clear of the nucleus
+    {
+      const pts: number[] = [], b0 = blob(r, 2, 3, 0.12);
+      for (let k = 0; k < 4; k++) {
+        let p: number[];
+        for (let tries = 0; ; tries++) {
+          p = [(r() - 0.5) * 0.07, (r() - 0.5) * 0.04, (r() - 0.5) * 0.06];
+          const dd = Math.hypot(p[0], p[1], p[2]) || 1;
+          if ((dd < 0.55 * c.shape(p[0] / dd, p[1] / dd, p[2] / dd) && Math.hypot(p[0], p[1], p[2]) > 0.026) || tries > 200) break;
+        }
+        const R = k === 0 ? 0.0105 : 0.004 + 0.002 * r();
+        pts.push(...placed(blob(r, 2, 3, 0.12), p, [R, R * 0.95, R], r));
+      }
+      const per = b0.n, tris = new Uint32Array(b0.tris.length * 4);
+      for (let k = 0; k < 4; k++) for (let i = 0; i < b0.tris.length; i++) tris[k * b0.tris.length + i] = b0.tris[i] + k * per;
+      this.vacE = embed(rest, T, c.mesh.nt, Float64Array.from(pts), tris);
+      this.vacP = new Float32Array(3 * this.vacE.n); this.vacN = new Float32Array(3 * this.vacE.n);
+      this.vac = this.vao({ aPos: this.vacP, aNrm: this.vacN, aRest: restOf(this.vacE) }, tris, undefined, true);
+    }
+    // the skin: smoothed, textured in rest space
+    const sk = c.skin;
+    this.skinS = new Float32Array(3 * sk.n); this.skinN = new Float32Array(3 * sk.n); this.skinTmp = new Float32Array(3 * sk.n);
+    {
+      const sets: Set<number>[] = Array.from({ length: sk.n }, () => new Set());
+      for (let q = 0; q < sk.tris.length; q += 3) for (let k = 0; k < 3; k++) { const a = sk.tris[q + k], b = sk.tris[q + ((k + 1) % 3)]; sets[a].add(b); sets[b].add(a); }
+      this.skinNbrStart = new Int32Array(sk.n + 1); sets.forEach((x, i) => (this.skinNbrStart[i + 1] = this.skinNbrStart[i] + x.size));
+      this.skinNbr = new Int32Array(this.skinNbrStart[sk.n]); sets.forEach((x, i) => this.skinNbr.set([...x], this.skinNbrStart[i]));
+    }
+    this.skin = this.vao({ aPos: this.skinS, aNrm: this.skinN, aRest: Float32Array.from(sk.rest) }, sk.tris, undefined, true);
+    // the granules: in tetrahedra chosen by volume, at random places in them
+    {
+      const N = Math.round(1100 * quality), cum = new Float64Array(c.mesh.nt);
+      let tot = 0; for (let t = 0; t < c.mesh.nt; t++) { tot += c.V[t]; cum[t] = tot; }
+      this.granTet = new Uint32Array(N); this.granW = new Float32Array(4 * N); this.granP = new Float32Array(3 * N);
+      const g = new Float32Array(4 * N);
+      for (let i = 0; i < N; i++) {
+        const u = r() * tot; let lo = 0, hi = c.mesh.nt - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < u) lo = m + 1; else hi = m; }
+        this.granTet[i] = lo;
+        const e = [0, 0, 0, 0].map(() => -Math.log(1 - r() * 0.999)), es = e[0] + e[1] + e[2] + e[3];
+        for (let k = 0; k < 4; k++) this.granW[4 * i + k] = e[k] / es;
+        const big = r() < 0.06;
+        g.set([big ? 0.0018 + 0.0022 * r() : 0.00035 + 0.0011 * r() ** 3, 0.25 + 0.75 * r(), r(), big ? 1 : 0], 4 * i);
+      }
+      this.gran = this.vao({ aPos: this.granP }, null, undefined, true, { aG: g }, N);
+    }
+    // the water's motes, round where we look
+    {
+      const N = Math.round(320 * quality), p = new Float32Array(3 * N), g = new Float32Array(4 * N);
+      for (let i = 0; i < N; i++) { p.set([r() * 1.6, r() * 0.45 + 0.01, r() * 1.6], 3 * i); g.set([0.0005 + 0.0025 * r() ** 2, 0.25 + 0.6 * r(), r(), r() < 0.15 ? 1 : 0], 4 * i); }
+      this.motes = this.vao({ aPos: p }, null, undefined, false, { aG: g }, N);
+    }
+    // filaments: a few long strands, lying on and drifting over the floor
+    {
+      const pts: number[] = [];
+      for (let k = 0; k < 9; k++) {
+        let x = r() * world.length, z = world.centre(x) + (r() - 0.5) * 1.2, y = floorHeight(world.waves, x, z) + 0.004 + r() * 0.08, a = r() * 6.283, prev: number[] | null = null;
+        const len = 0.5 + r() * 1.1, step = 0.012;
+        for (let s2 = 0; s2 < len / step; s2++) {
+          a += (r() - 0.5) * 0.35; x += Math.cos(a) * step; z += Math.sin(a) * step; y = Math.max(floorHeight(world.waves, x, z) + 0.002, y + (r() - 0.52) * 0.004);
+          if (prev) pts.push(...prev, x, y, z);
+          prev = [x, y, z];
+        }
+      }
+      this.fibres = this.vao({ aPos: Float32Array.from(pts) }, null, undefined, false, undefined, pts.length / 3);
+      this.fibres.mode = gl.LINES;
+    }
+  }
+
+  draw(v: View) {
+    const gl = this.gl, s = this.s, c = s.creature, T = c.mesh.tets, x = s.pos();
+    // ─ the creature's parts where its tetrahedra are now
+    this.smoothSkin();
+    carry(c.inner.nucleus, x, T, this.nucP); normals(this.nucP, c.inner.nucleus.tris, this.nucN);
+    carry(c.inner.bodies, x, T, this.bodP); normals(this.bodP, c.inner.bodies.tris, this.bodN);
+    carry(this.vacE, x, T, this.vacP); normals(this.vacP, this.vacE.tris, this.vacN);
+    normals(s.foodPos, s.foodTris, this.foodN);
+    for (let i = 0; i < this.granTet.length; i++) {
+      const t = this.granTet[i];
+      let px = 0, py = 0, pz = 0;
+      for (let k = 0; k < 4; k++) { const vv = 3 * T[4 * t + k], w = this.granW[4 * i + k]; px += w * x[vv]; py += w * x[vv + 1]; pz += w * x[vv + 2]; }
+      this.granP[3 * i] = px; this.granP[3 * i + 1] = py; this.granP[3 * i + 2] = pz;
+    }
+    this.upload(this.skin, { aPos: this.skinS, aNrm: this.skinN });
+    this.upload(this.nuc, { aPos: this.nucP, aNrm: this.nucN });
+    this.upload(this.bod, { aPos: this.bodP, aNrm: this.bodN });
+    this.upload(this.vac, { aPos: this.vacP, aNrm: this.vacN });
+    this.upload(this.food, { aPos: s.foodPos, aNrm: this.foodN });
+    this.upload(this.gran, { aPos: this.granP });
+
+    const range = 4, time = v.now / 1000, px = v.h / (2 * Math.tan(v.fovY / 2));
+    const common = (p: Prog) => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u('uVP'), false, v.vp); gl.uniform3fv(p.u('uEye'), v.eye); gl.uniform1f(p.u('uTime'), time); gl.uniform1i(p.u('uPer'), 0); };
+
+    // ─ the skin's far side, to a texture: how far each ray goes before it leaves the body
+    this.target(Math.max(1, v.w >> 1), Math.max(1, v.h >> 1));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.fw, this.fh);
+    gl.clearColor(1, 1, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
+    { const p = this.progs.thick; common(p); gl.uniform3fv(p.u('uFwd'), v.fwd); gl.uniform1f(p.u('uRange'), range); this.drawVao(this.skin); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, v.w, v.h);
+
+    // ─ the field
+    gl.clearColor(0.004, 0.005, 0.008, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.CULL_FACE);
+    common(this.progs.floor); this.drawVao(this.floor);
+    common(this.progs.grain); this.drawVao(this.grains);
+    common(this.progs.food); this.drawVao(this.food);
+    // (the filaments and motes: light only, added)
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+    common(this.progs.line); this.drawVao(this.fibres);
+
+    // ─ inside the creature, then its skin over it
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uBack'), 1); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.drawVao(this.skin); gl.disable(gl.CULL_FACE); }
+    { const p = this.progs.organ; common(p);
+      gl.uniform1i(p.u('uKind'), 2); this.drawVao(this.vac);
+      gl.uniform1i(p.u('uKind'), 0); this.drawVao(this.nuc);
+      gl.uniform1i(p.u('uPer'), this.bodPer); gl.uniform1i(p.u('uKind'), 1); this.drawVao(this.bod); gl.uniform1i(p.u('uPer'), 0); }
+    gl.blendFunc(gl.ONE, gl.ONE);
+    { const p = this.progs.point; common(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 0.6); gl.uniform1f(p.u('uGain'), 2.6); gl.uniform1i(p.u('uWrap'), 0); this.drawVao(this.gran); }
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uBack'), 0); gl.uniform3fv(p.u('uFwd'), v.fwd); gl.uniform1f(p.u('uRange'), range); gl.uniform2f(p.u('uRes'), v.w, v.h);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(p.u('uThick'), 0);
+      gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); this.drawVao(this.skin); gl.disable(gl.CULL_FACE); }
+
+    // ─ the water's motes, last: some in focus, most a soft blur
+    gl.blendFunc(gl.ONE, gl.ONE);
+    { const p = this.progs.point; common(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 1.0); gl.uniform1f(p.u('uGain'), 1.0);
+      gl.uniform3fv(p.u('uAt'), v.at); gl.uniform3f(p.u('uBox'), 1.6, 0.45, 1.6); gl.uniform1i(p.u('uWrap'), 1); this.drawVao(this.motes); }
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+
+  /** the skin from the solver's tetrahedra, smoothed (Taubin: a step in, a step out, three times), and its normals */
+  private smoothSkin() {
+    const src = this.s.skinPos, a = this.skinS, t = this.skinTmp, S = this.skinNbrStart, N = this.skinNbr, n = src.length / 3;
+    a.set(src);
+    for (let it = 0; it < 3; it++) for (const lam of [0.5, -0.53]) {
+      for (let i = 0; i < n; i++) {
+        let mx = 0, my = 0, mz = 0; const s0 = S[i], s1 = S[i + 1];
+        for (let k = s0; k < s1; k++) { const j = 3 * N[k]; mx += a[j]; my += a[j + 1]; mz += a[j + 2]; }
+        const m = 1 / (s1 - s0), o = 3 * i;
+        t[o] = a[o] + lam * (mx * m - a[o]); t[o + 1] = a[o + 1] + lam * (my * m - a[o + 1]); t[o + 2] = a[o + 2] + lam * (mz * m - a[o + 2]);
+      }
+      a.set(t);
+    }
+    normals(a, this.s.creature.skin.tris, this.skinN);
+  }
+
+  private target(w: number, h: number) {
+    const gl = this.gl;
+    if (this.fbo && w === this.fw && h === this.fh) return;
+    if (this.fbo) { gl.deleteFramebuffer(this.fbo); gl.deleteTexture(this.tex); gl.deleteRenderbuffer(this.rb); }
+    this.fw = w; this.fh = h;
+    this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+    this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rb);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  private program(vs: string, fs: string): Prog {
+    const gl = this.gl, p = gl.createProgram()!;
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const sh = gl.createShader(type)!; gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error('mote/darkfield shader: ' + gl.getShaderInfoLog(sh));
+      gl.attachShader(p, sh);
+    }
+    ['aPos', 'aNrm', 'aRest', 'aInst', 'aG'].forEach((a, i) => gl.bindAttribLocation(p, i, a));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('mote/darkfield link: ' + gl.getProgramInfoLog(p));
+    const cache = new Map<string, WebGLUniformLocation | null>();
+    return { p, u: (k) => { if (!cache.has(k)) cache.set(k, gl.getUniformLocation(p, k)); return cache.get(k)!; } };
+  }
+
+  private vao(attrs: Record<string, Float32Array>, idx: Uint32Array | null, inst?: Record<string, Float32Array>, dynamic = false, perPoint?: Record<string, Float32Array>, count?: number): Vao {
+    const gl = this.gl, vao = gl.createVertexArray()!, buf: Record<string, WebGLBuffer> = {};
+    const LOC: Record<string, [number, number]> = { aPos: [0, 3], aNrm: [1, 3], aRest: [2, 3], aInst: [3, 4], aG: [4, 4] };
+    gl.bindVertexArray(vao);
+    const add = (k: string, data: Float32Array, divisor: number) => {
+      const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, dynamic && divisor === 0 ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+      const [at, size] = LOC[k]; gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(at, divisor); buf[k] = b;
+    };
+    for (const [k, d] of Object.entries(attrs)) add(k, d, 0);
+    for (const [k, d] of Object.entries(perPoint ?? {})) add(k, d, 0);
+    for (const [k, d] of Object.entries(inst ?? {})) add(k, d, 1);
+    if (!attrs.aNrm) gl.vertexAttrib3f(1, 0, 1, 0);
+    if (!attrs.aRest) gl.vertexAttrib3f(2, 0, 0, 0);
+    if (idx) { const e = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); }
+    gl.bindVertexArray(null);
+    const v: Vao = { vao, count: idx ? idx.length : count ?? 0, buf };
+    if (inst) v.instances = Object.values(inst)[0].length / 4;
+    if (!idx) v.mode = gl.POINTS;
+    return v;
+  }
+  private upload(v: Vao, data: Record<string, Float32Array>) {
+    const gl = this.gl;
+    for (const [k, d] of Object.entries(data)) { gl.bindBuffer(gl.ARRAY_BUFFER, v.buf[k]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); }
+  }
+  private drawVao(v: Vao) {
+    const gl = this.gl;
+    gl.bindVertexArray(v.vao);
+    if (v.mode !== undefined) gl.drawArrays(v.mode, 0, v.count);
+    else if (v.instances) gl.drawElementsInstanced(gl.TRIANGLES, v.count, gl.UNSIGNED_INT, 0, v.instances);
+    else gl.drawElements(gl.TRIANGLES, v.count, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(null);
+  }
+}

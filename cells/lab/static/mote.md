@@ -68,6 +68,29 @@ does. The next batch goes to the GPU only once the last is done, and no more ste
 readout gives frames a second, the creature's time against ours (sim ×1.00 is real time), the GPU's time a step, and
 the residual at the start and end of the last step. Friction is 1.0 (their 0.6): the feet have to grip.
 
+## The look: volumetric darkfield
+
+Not a microscope's optics exactly, but its way with matter and light: a black field, and only what scatters light
+seen. Nothing in the look fakes a deformation; everything it adds is carried by the solver's tetrahedra.
+
+- **The membrane** is thin and neutral, its edge fringed by a little dispersion, lit unevenly, with glints from a ring
+  of light round the field. The skin is smoothed apart from the solver's mesh (a Taubin filter: rounds the feet into
+  folds of one membrane without shrinking it), and textured in its rest coordinates, so its detail doesn't swim as it
+  squashes and rolls.
+- **The cytoplasm** is as dense as it is thick: the skin's back faces are drawn first, at half resolution, to a
+  texture of how far each ray goes before it leaves the body, and light through it falls off as e^(−σd). A stretched
+  foot all but vanishes; the middle is milky.
+- **Granules**, 1,100 of them, are fixed at random in its tetrahedra (chosen by volume) and drawn as points: most
+  tiny specks, a few larger, refracting rings.
+- **Organs**: the nucleus pale, its chromatin mottled, its boundary double; inclusions olive, amber and pale green, a
+  few clear; four clear vacuoles, one large. All textured in rest space.
+- **The world** is drawn richer than it collides: grains of glassy mineral (fractures, inclusions, glints), warm
+  sediment and milky silt, a little irregular over the same collision spheres; a floor of detritus; food as
+  golden-green clumps; motes drifting in the water that spread into dim discs away from the plane in focus; long
+  filaments over the floor.
+
+`?look=legacy` is the plain renderer it replaced, for comparison.
+
 ## The classical solver
 
 Tap **NeDO** to change to the classical solver on the same body, where it is: vertex block descent (Chen et al.;
@@ -81,6 +104,7 @@ comparison of feel, not of speed: one is a GPU network, the other a CPU Gauss–
 - `solver=classic`: the classical solver from the start
 - `it=30`: the network's iterations per step (also the menu at the top)
 - `near`: start beside the first piece of food
+- `look=legacy`: the plain renderer
 
 ## Notes
 
