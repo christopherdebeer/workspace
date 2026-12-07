@@ -2,9 +2,8 @@
  * Mote: a soft creature on the floor of a drop of water, moved by hand, its body solved by NeDO's network on the GPU
  * (or, without WebGPU, by vertex block descent). See static/mote.md.
  *
- * Touch the creature and pull: it is held where you touched it, as a fingertip holds jelly, and the rest of it comes
- * after (or doesn't: it is soft, and the floor holds it back). Two fingers on it pull it two ways. Touch anywhere else
- * and drag to look round it; pinch to come closer. Squeeze it through the gates to the food.
+ * Touch the creature and flick: it is held where you touched it for a moment and pushed a little way (the hand is an
+ * impulse, not a leash). Touch anywhere else and drag to look round it; pinch to come closer. Squeeze it through the gates to the food.
  */
 import { noPageZoom } from '../kit/nozoom';
 import { MATTER, makeCreature, type Creature } from './creature';
@@ -160,8 +159,24 @@ function switchTo(m: Mode) {
 }
 
 // ─── the hand ──────────────────────────────────────────────────────────────────────────────────────────────────
-interface Finger { id: number; pts: number[]; k: number[]; off: number[]; target: [number, number, number]; plane: number }
+// (the hand is an impulse, not a leash: a touch takes hold of the skin under it, but the hold fades by itself in a
+// second or so and can pull no further than LEASH from where it took hold, however far the finger goes; let go while
+// moving and it gives one short push that way (a flick). To take it further, touch it again. Dragging it about
+// endlessly, as it used to be, isn't a way to move a creature: it pulled the body apart)
+interface Finger {
+  id: number; pts: number[]; w: number[]; k: number[]; off: number[];
+  /** where it took hold, and where the finger is now (on the plane it took hold on) */
+  anchor: [number, number, number]; want: [number, number, number]; target: [number, number, number]; plane: number;
+  t0: number; trail: [number, number, number][];
+  /** a flick: when it was let go, and its push */
+  kick: { at: number; to: [number, number, number] } | null;
+}
 const fingers = new Map<number, Finger>();
+/** the hold, the whole patch (N/m): stiff, since it can pull only LEASH (m) from where it took hold; how fast it fades,
+ * in the creature's time (s); the flick's push (m) and its fading (s) */
+const HAND_K = 400, LEASH = 0.04, FADE = 0.45, KICK = 0.05, KICK_FADE = 0.1;
+/** the creature's own time (s), for the holds to fade by: on a slow device its second is longer than ours */
+let clock = 0;
 function setHold() {
   hold.k.fill(0); hold.kt.fill(0);
   for (const f of fingers.values()) f.pts.forEach((i, q) => {
@@ -176,13 +191,51 @@ function grab(id: number, p: [number, number, number]) {
     const d = Math.hypot(x[3 * i] - p[0], x[3 * i + 1] - p[1], x[3 * i + 2] - p[2]);
     if (d < reach) { pts.push(i); ws.push((1 - (d * d) / (reach * reach)) ** 2); off.push(x[3 * i] - p[0], x[3 * i + 1] - p[1], x[3 * i + 2] - p[2]); }
   }
-  const sum = ws.reduce((a, b) => a + b, 0) || 1;
+  const sum = ws.reduce((a, b) => a + b, 0) || 1, w = ws.map((v) => v / sum), now = performance.now();
   const hint = $("hint"); if (hint && id >= 0) hint.style.opacity = "0";
-  fingers.set(id, { id, pts, k: ws.map((w) => (HAND_K * w) / sum), off, target: [...p], plane: p[1] });
+  fingers.set(id, { id, pts, w, k: w.map((v) => HAND_K * v), off, anchor: [...p], want: [...p], target: [...p], plane: p[1], t0: clock, trail: [[now, p[0], p[2]]], kick: null });
   setHold();
 }
-/** the hand's hold, the whole patch (N/m): a fingertip's grip on jelly, firm enough to drag it, soft enough to tear free of */
-const HAND_K = 140;
+/** the finger moved to `p` (on its plane) */
+function moveFinger(f: Finger, p: [number, number, number]) {
+  const now = performance.now();
+  f.want = p; f.trail.push([now, p[0], p[2]]);
+  while (f.trail.length > 2 && now - f.trail[0][0] > 120) f.trail.shift();
+}
+/** let go: a flick if it was moving (its speed over the last tenth of a second), else nothing */
+function release(id: number) {
+  const f = fingers.get(id);
+  if (!f) return;
+  fingers.delete(id);
+  const a = f.trail[0], b = f.trail[f.trail.length - 1], dt = (b[0] - a[0]) / 1000;
+  const vx = dt > 0.01 ? (b[1] - a[1]) / dt : 0, vz = dt > 0.01 ? (b[2] - a[2]) / dt : 0, sp = Math.hypot(vx, vz);
+  if (sp > 0.12 && performance.now() - b[0] < 80) {
+    const len = Math.min(KICK, sp * 0.05);
+    f.kick = { at: clock, to: [f.target[0] + (vx / sp) * len, f.target[1], f.target[2] + (vz / sp) * len] };
+    fingers.set(-1000 - id, f);
+  }
+  setHold();
+}
+/** each frame: the holds fade, each pulls toward its finger no further than LEASH, the flicks push and are gone */
+function handTick() {
+  if (!fingers.size) return;
+  const now = clock;
+  for (const [id, f] of fingers) {
+    let s: number;
+    if (f.kick) {
+      const t = now - f.kick.at;
+      s = 1.6 * Math.exp(-t / KICK_FADE); f.target = f.kick.to;
+    } else {
+      const t = now - f.t0;
+      s = Math.exp(-t / FADE);
+      const dx = f.want[0] - f.anchor[0], dz = f.want[2] - f.anchor[2], l = Math.hypot(dx, dz), m = l > LEASH ? LEASH / l : 1;
+      f.target = [f.anchor[0] + dx * m, f.plane + 0.004, f.anchor[2] + dz * m];
+    }
+    if (s < 0.03) { fingers.delete(id); continue; }
+    f.k = f.w.map((v) => HAND_K * v * s);
+  }
+  setHold();
+}
 void FINGER;
 
 // ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -271,11 +324,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (Math.abs(d[1]) > 1e-4) {
       const t = (h - o[1]) / d[1];
       if (t > 0) {
-        let p = [o[0] + d[0] * t, h, o[2] + d[2] * t];
-        const c = centre(pos()), r = sub(p, c), l = Math.hypot(r[0], r[2]);
-        if (l > 0.32) p = [c[0] + (r[0] * 0.32) / l, h, c[2] + (r[2] * 0.32) / l];
-        f.target = [p[0], p[1], p[2]];
-        setHold();
+        moveFinger(f, [o[0] + d[0] * t, h, o[2] + d[2] * t]);
       }
     }
     return;
@@ -288,7 +337,7 @@ canvas.addEventListener('pointermove', (e) => {
     cam.az -= dx * 0.006; cam.el = clamp(cam.el + dy * 0.005, 0.15, 1.45);
   }
 });
-const up = (e: PointerEvent) => { pointers.delete(e.pointerId); if (fingers.delete(e.pointerId)) setHold(); pinch0 = 0; };
+const up = (e: PointerEvent) => { pointers.delete(e.pointerId); release(e.pointerId); pinch0 = 0; };
 canvas.addEventListener('pointerup', up);
 canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 0.25, 3); }, { passive: false });
@@ -554,6 +603,7 @@ function step(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; realT += dt;
   if (preview) previewHand(now);
+  handTick();
   if (gpu) {
     // (only once the GPU has finished the last batch, and as many steps as fit in about 10 ms of its time: one,
     // till it's been timed)
@@ -562,7 +612,7 @@ function step(now: number) {
       const want = Math.max(1, Math.round(Math.max(dt, 1 / 60) / PHYS.dt));
       steps = gpu.stepMs > 0 ? clamp(Math.min(want, Math.floor(14 / gpu.stepMs)), 1, 4) : 1;
       gpu.run(steps, iterations);
-      simT += steps * PHYS.dt;
+      simT += steps * PHYS.dt; clock += steps * PHYS.dt;
     }
     const c = centre(gpu.x), O = gpu.origin;
     if (Math.hypot(c[0] - O[0], c[1] - O[1], c[2] - O[2]) > 0.25) { gpu.recentre([c[0], c[1], c[2]]); setHold(); }
@@ -571,10 +621,11 @@ function step(now: number) {
     const good = Float64Array.from(classic.x);
     for (let s = 0; s < 2; s++) classic.step(CLASSIC.dt, CLASSIC.iterations);
     if (!classic.x.every(Number.isFinite)) { recoveries++; report.recoveries = recoveries; fault(`classical NaN (recovered, ${recoveries})`, { residual: classic.residual }); classic.x.set(good); classic.v.fill(0); }
-    simT += 2 * CLASSIC.dt;
+    simT += 2 * CLASSIC.dt; clock += 2 * CLASSIC.dt;
     report.classicMs = performance.now() - t1;
   }
   const c = centre(pos());
+  report.at = c;
   // (the grains it can meet: those near it, gathered again as it goes)
   if (world.near(c[0], c[2])) for (const g of Object.values(gpus)) g.setGrains(world.grains);
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
@@ -617,15 +668,17 @@ itSel?.addEventListener('change', () => { iterations = Number(itSel.value); if (
 
 /** the card's own hand: now and then it takes hold and draws the creature on a little */
 function previewHand(now: number) {
-  const phase = (now / 1000) % 4;
-  if (phase < 1.6 && !fingers.has(-1)) {
+  // (a touch and a flick, every few seconds)
+  const phase = (now / 1000) % 3;
+  if (phase < 0.5 && !fingers.has(-1) && !fingers.has(-999)) {
     const c = centre(pos());
-    grab(-1, [c[0] + 0.05, c[1] + 0.01, c[2]]);
+    grab(-1, [c[0] - 0.04, c[1] + 0.01, c[2]]);
   }
   const f = fingers.get(-1);
-  if (f) {
-    if (phase >= 1.6) { fingers.delete(-1); setHold(); return; }
-    f.target[0] += 0.0009; setHold();
+  if (f && !f.kick) {
+    const t = clock - f.t0;
+    moveFinger(f, [f.anchor[0] + Math.min(t, 0.25) * 0.4, f.plane, f.anchor[2]]);
+    if (t > 0.25) release(-1);
   }
   cam.az += 0.0015;
 }

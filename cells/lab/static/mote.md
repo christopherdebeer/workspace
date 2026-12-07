@@ -1,9 +1,12 @@
 # Mote
 
 A soft creature on the floor of a drop of water, seen as a darkfield microscope sees: the floor dark, edges and clear
-things glowing. You move it by hand. Touch it and pull: the skin under your finger is held, as a fingertip holds jelly,
-and the rest of the body comes after, or doesn't (it is soft, and the floor holds it back). Two fingers pull it two
-ways. Drag anywhere else to look round it; pinch, or scroll, to come closer.
+things glowing. You move it by hand, a nudge at a time. Touch it: the skin under your finger is held, as a fingertip holds jelly,
+but only for a moment (the hold fades in about a second of its time) and only so far (4 cm from where you touched,
+however far your finger goes). Let go while your finger is moving and it gets one short push that way: a flick. To
+take it further, touch it again. Each flick moves it a centimetre or two, its feet catching and rolling. (It used
+to follow your finger anywhere on a long leash, which is towing, not moving a creature, and pulled hard enough it
+tore the body apart.) Drag anywhere else to look round it; pinch, or scroll, to come closer.
 
 The floor has no edge. It is made a metre-square chunk at a time as the creature comes near, each chunk from its own
 sub-seed, so it goes on as far as you take it and is the same wherever you come back to. A coarse density field
