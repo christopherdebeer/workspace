@@ -14,7 +14,7 @@
  */
 import type { Creature, Matter } from './creature';
 import { LAYOUT, PHYS, type Weights } from './nedo';
-import { WGSL_FLOOR, type World } from './world';
+import { MAXG, WGSL_FLOOR, type World } from './world';
 
 export class GpuNedo {
   readonly n: number;
@@ -45,12 +45,12 @@ export class GpuNedo {
     for (const [k, len] of fl) { this.off[k] = o; o += len; }
     const fSize = o;
     // C: the weights, then the body and the world
-    const cl: [string, number][] = [['wts', w.all.length], ['mass', n], ['vol', nt], ['B', 9 * nt], ['adjR', 12 * nt], ['waves', 16], ['grains', world.grains.length]];
+    const cl: [string, number][] = [['wts', w.all.length], ['mass', n], ['vol', nt], ['B', 9 * nt], ['adjR', 12 * nt], ['waves', 16], ['grains', 4 * MAXG]];
     o = 0;
     for (const [k, len] of cl) { this.off[k] = o; o += len; }
     const cdata = new Float32Array(o);
     cdata.set(w.all, this.off.wts); cdata.set(c.mass, this.off.mass); cdata.set(c.V, this.off.vol); cdata.set(c.B, this.off.B); cdata.set(c.adjR, this.off.adjR);
-    cdata.set(world.waves, this.off.waves); cdata.set(world.grains, this.off.grains);
+    cdata.set(world.waves, this.off.waves);
     // I: the tetrahedra and the graph
     const il: [string, Uint32Array][] = [['tets', c.mesh.tets], ['adjS', c.adjStart], ['adjT', c.adjTet], ['nbrS', c.nbrStart], ['nbr', c.nbr]];
     o = 0;
@@ -74,12 +74,22 @@ export class GpuNedo {
       { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
     ] });
-    const module = d.createShaderModule({ code: shader(this.off, n, world.grains.length / 4, w, consts) });
+    const module = d.createShaderModule({ code: shader(this.off, n, w, consts) });
     const pl = d.createPipelineLayout({ bindGroupLayouts: [layout] });
     for (const k of ['predict', 'grad', 'rms', 'enc0', 'enc2', 'ln1', 'agg', 'proj', 'ln2', 'mlp0', 'mlp2', 'lnO', 'dir0', 'dir2', 'scale', 'apply', 'finish', 'shift'])
       this.pipes[k] = d.createComputePipeline({ layout: pl, compute: { module, entryPoint: k } });
     this.group = d.createBindGroup({ layout, entries: [0, 1, 2, 3].map((b) => ({ binding: b, resource: { buffer: [this.F, this.C, this.I, this.U][b] } })) });
+    this.setGrains(world.grains);
   }
+
+  /** the grains near it (world: x, y, z, radius each; at most MAXG), the ones it meets, kept about the origin */
+  setGrains(g: Float32Array) {
+    const k = Math.min(MAXG, g.length / 4), a = new Float32Array(4 * MAXG), O = this.origin;
+    for (let q = 0; q < k; q++) { a[4 * q] = g[4 * q] - O[0]; a[4 * q + 1] = g[4 * q + 1] - O[1]; a[4 * q + 2] = g[4 * q + 2] - O[2]; a[4 * q + 3] = g[4 * q + 3]; }
+    this.ng = k; this.grainsW = g;
+    this.device.queue.writeBuffer(this.C, 4 * this.off.grains, a);
+  }
+  private ng = 0; private grainsW: Float32Array<ArrayBufferLike> = new Float32Array(0);
 
   /** the shader's compile messages (errors first), for the page to show if it failed */
   static async check(device: GPUDevice, code: string): Promise<string[]> {
@@ -91,6 +101,7 @@ export class GpuNedo {
   place(at: [number, number, number]) {
     const n = this.n, r = this.c.mesh.rest, zero = new Float32Array(3 * n), x = new Float32Array(3 * n);
     this.origin = [at[0], at[1], at[2]];
+    this.setGrains(this.grainsW);
     for (let i = 0; i < 3 * n; i++) x[i] = r[i];
     const q = this.device.queue, F = this.F, o = this.off;
     q.writeBuffer(F, 4 * o.x, x); q.writeBuffer(F, 4 * o.cand, x);
@@ -120,7 +131,7 @@ export class GpuNedo {
   run(steps: number, iterations = PHYS.iterations) {
     const d = this.device, n = this.n;
     const u = this.uni;
-    u.set([PHYS.dt, PHYS.gravity, PHYS.drag, PHYS.contactR, PHYS.contactK, PHYS.friction, PHYS.frictionEps * PHYS.dt, PHYS.gamma, PHYS.query, this.origin[0], this.origin[1], this.origin[2], 0, 0, 0, 0]);
+    u.set([PHYS.dt, PHYS.gravity, PHYS.drag, PHYS.contactR, PHYS.contactK, PHYS.friction, PHYS.frictionEps * PHYS.dt, PHYS.gamma, PHYS.query, this.origin[0], this.origin[1], this.origin[2], 0, 0, 0, this.ng]);
     if (this.pendingShift) { u.set(this.pendingShift, 12); }
     d.queue.writeBuffer(this.U, 0, u);
     const enc = d.createCommandEncoder(), pass = enc.beginComputePass();
@@ -172,21 +183,22 @@ export class GpuNedo {
   recentre(to: [number, number, number]) {
     const s: [number, number, number] = [to[0] - this.origin[0], to[1] - this.origin[1], to[2] - this.origin[2]];
     this.pendingShift = s; this.origin = [to[0], to[1], to[2]];
+    this.setGrains(this.grainsW);
   }
 }
 
 /** the WGSL: every kernel, with the buffers' offsets and the network's shape written in */
-export function shader(off: Record<string, number>, n: number, nGrains: number, w: Weights, m: { mu: number; lambda: number; alpha: number }): string {
+export function shader(off: Record<string, number>, n: number, w: Weights, m: { mu: number; lambda: number; alpha: number }): string {
   const c = (k: string) => `${off[k]}u`, W = (k: string) => `${off.wts + w.offset[k]}u`;
   const f = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : v.toExponential(9));
   void LAYOUT;
   return /* wgsl */ `
-struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f32, feps: f32, gamma: f32, query: f32, ox: f32, oy: f32, oz: f32, sx: f32, sy: f32, sz: f32, pad: f32 }
+struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f32, feps: f32, gamma: f32, query: f32, ox: f32, oy: f32, oz: f32, sx: f32, sy: f32, sz: f32, ng: f32 }
 @group(0) @binding(0) var<storage, read_write> F: array<f32>;
 @group(0) @binding(1) var<storage, read> C: array<f32>;
 @group(0) @binding(2) var<storage, read> I: array<u32>;
 @group(0) @binding(3) var<uniform> P: Params;
-const N = ${n}u; const NG = ${nGrains}u;
+const N = ${n}u;
 const MU = ${f(m.mu)}; const LAMBDA = ${f(m.lambda)}; const ALPHA = ${f(m.alpha)};
 var<workgroup> wsum: array<f32, 256>;
 var<workgroup> wvec: array<f32, 96>;
@@ -205,8 +217,8 @@ fn clipMove(p: vec3f, d: vec3f) -> f32 {
   let fl = floorPlane(wp);
   let dn = dot(d, fl.xyz);
   if (fl.w > 0.0 && dn < 0.0) { t = min(t, P.gamma * fl.w / -dn); }
-  for (var q = 0u; q < NG; q++) {
-    let g = grain(q); let r = wp - g.xyz; let dd = length(r); let gap = dd - g.w;
+  for (var q = 0u; q < u32(P.ng); q++) {
+    let g = grain(q); let r = p - g.xyz; let dd = length(r); let gap = dd - g.w;
     if (gap < P.query && gap > 0.0 && dd > 1e-9) {
       let nn = r / dd; let dq = dot(d, nn);
       if (dq < 0.0) { t = min(t, P.gamma * gap / -dq); }
@@ -269,8 +281,8 @@ fn contact(gap: f32, nrm: vec3f, slip: vec3f) -> vec3f {
   let wp = p + org(); let slip = p - x;
   let fl = floorPlane(wp);
   g += contact(fl.w, fl.xyz, slip);
-  for (var qg = 0u; qg < NG; qg++) {
-    let gr = grain(qg); let r = wp - gr.xyz; let dd = length(r); let gap = dd - gr.w;
+  for (var qg = 0u; qg < u32(P.ng); qg++) {
+    let gr = grain(qg); let r = p - gr.xyz; let dd = length(r); let gap = dd - gr.w;
     if (gap < P.cr && dd > 1e-9) { g += contact(gap, r / dd, slip); }
   }
   let hb = ${c('hold')} + 4u * i; let hk = F[hb + 3u];

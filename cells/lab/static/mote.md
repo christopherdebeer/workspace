@@ -5,12 +5,21 @@ things glowing. You move it by hand. Touch it and pull: the skin under your fing
 and the rest of the body comes after, or doesn't (it is soft, and the floor holds it back). Two fingers pull it two
 ways. Drag anywhere else to look round it; pinch, or scroll, to come closer.
 
-The channel winds between grains along both banks. Four times two big grains stand across it with a gap about half the
-creature's breadth: a gate. It has to be squeezed through, or rolled, or stretched thin and drawn. There is food before
-each gate and one at the end.
+The floor has no edge. It is made a metre-square chunk at a time as the creature comes near, each chunk from its own
+sub-seed, so it goes on as far as you take it and is the same wherever you come back to. A coarse density field
+decides how crowded each chunk is: open clearings of silt, scattered grains, thickets of boulders. Here and there two
+big grains stand with a gap about half the creature's breadth (a gate), with food beyond it: it has to be squeezed
+through, or rolled, or stretched thin and drawn. More food lies about in the open. The counter is how many pieces it
+has eaten.
 
-Everything comes from the seed (`?seed=7` is the default): the floor's undulation, the channel's course and width, the
-grains, the gates, and the creature itself: a nearly round body bristling with 26–35 short, narrow feet all round it,
+The solvers only meet the grains near the creature: up to 128 within 60 cm, gathered again whenever it has moved 12 cm
+(on the GPU they're rewritten into the solver's buffer, relative to its origin, with their count in a uniform). So a
+step costs the same wherever it is. The renderer draws the chunks in view: near grains finely, far ones coarsely, and
+the floor as a grid round where you look, its height worked out in the vertex shader from the same four waves the
+solvers use.
+
+Everything comes from the seed (`?seed=7` is the default): the floor's undulation, the density field, the grains, the
+gates, the food, and the creature itself: a nearly round body bristling with 26–35 short, narrow feet all round it,
 so that pulled over the floor it walks on them, or rolls; filled with tetrahedra, as soft as jelly a little set
 (5 kPa). Inside it are a nucleus, round vesicles and long mitochondria, each an irregular blob fixed point by point
 in its tetrahedra (as the skin is), so they squash, stretch and shear with it rather than riding along as balls.
@@ -88,6 +97,9 @@ seen. Nothing in the look fakes a deformation; everything it adds is carried by 
   sediment and milky silt, a little irregular over the same collision spheres; a floor of detritus; food as
   golden-green clumps; motes drifting in the water that spread into dim discs away from the plane in focus; long
   filaments over the floor.
+- **Distance** dims and greys things as they fall out of the field's best light, measured against the distance to
+  where you're looking, not from the eye: drawn back, the whole field stays lit (it used to go dark, since everything
+  was then far from the eye).
 
 `?look=legacy` is the plain renderer it replaced, for comparison.
 
@@ -99,11 +111,11 @@ comparison of feel, not of speed: one is a GPU network, the other a CPU Gauss–
 
 ## Options
 
-- `seed=23`: another channel and creature
+- `seed=23`: another world and creature
 - `q=high`: a finer body (h = 13 mm, sharper feet, at some cost in speed)
 - `solver=classic`: the classical solver from the start
 - `it=30`: the network's iterations per step (also the menu at the top)
-- `near`: start beside the first piece of food
+- `near`: start beside the nearest piece of food
 - `look=legacy`: the plain renderer
 
 ## Notes

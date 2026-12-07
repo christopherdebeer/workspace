@@ -11,7 +11,7 @@ import { MATTER, makeCreature, type Creature } from './creature';
 import { GpuNedo } from './gpu';
 import { PHYS, parseWeights } from './nedo';
 import { Ball, FINGER } from './solver';
-import { BODY, floorHeight, makeWorld } from './world';
+import { BODY, CHUNK, floorHeight, foodNear, makeWorld, type Food } from './world';
 import { icosphere } from './mesh';
 import { blob, carry as follow, embed, Jelly, normals, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
@@ -27,8 +27,11 @@ const say = (s: string) => { const m = $('message'); if (m) m.textContent = s; }
 if (preview) document.documentElement.classList.add('preview');
 
 const world = makeWorld(seed);
-// (?near: start beside the first piece of food, a body's length short of it)
-if (qs.has('near')) { const fx = world.food[0] - 0.13, fz = world.centre(fx); world.start = [fx, floorHeight(world.waves, fx, fz) + 0.09, fz]; }
+// (?near: start beside the nearest piece of food, a body's length short of it)
+if (qs.has('near')) {
+  const f = foodNear(world, 0, 0, 6, () => false)[0];
+  if (f) { const fx = f.x - 0.13, fz = f.z; world.start = [fx, floorHeight(world.waves, fx, fz) + 0.09, fz]; world.near(fx, fz, true); }
+}
 const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016);
 const n = creature.mesh.n;
 const report: Record<string, unknown> = { seed, verts: n, tets: creature.mesh.nt };
@@ -46,9 +49,10 @@ const hold = { k: new Float64Array(n), kt: new Float64Array(3 * n) };
 classic.hold = hold;
 const place = () => {
   const s = world.start;
+  world.near(s[0], s[2], true);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] + s[k];
   classic.v.fill(0);
-  gpu?.place(s);
+  gpu?.setGrains(world.grains); gpu?.place(s);
 };
 place();
 
@@ -227,7 +231,7 @@ canvas.addEventListener('pointermove', (e) => {
   const free = [...pointers.entries()].filter(([, v]) => !v.grab);
   if (free.length >= 2) {
     const [a, b] = free.map(([, v]) => v), dd = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch0 > 0) cam.dist = clamp((dist0 * pinch0) / dd, 0.25, 2.2);
+    if (pinch0 > 0) cam.dist = clamp((dist0 * pinch0) / dd, 0.25, 3);
   } else {
     cam.az -= dx * 0.006; cam.el = clamp(cam.el + dy * 0.005, 0.15, 1.45);
   }
@@ -235,54 +239,74 @@ canvas.addEventListener('pointermove', (e) => {
 const up = (e: PointerEvent) => { pointers.delete(e.pointerId); if (fingers.delete(e.pointerId)) setHold(); pinch0 = 0; };
 canvas.addEventListener('pointerup', up);
 canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 0.25, 2.2); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 0.25, 3); }, { passive: false });
 
 // ─── the food ──────────────────────────────────────────────────────────────────────────────────────────────────
 // (each piece a jelly of its own, lying on the floor: dented where the creature presses, wobbling back; reached, it
-// is swallowed: drawn inside, fixed in the creature's tetrahedra as an organ is, and it dissolves there)
-const FOOD = world.food.length / 3, FR = 0.017, fr = seeded(seed * 7919 + 3);
-const jellies = Array.from({ length: FOOD }, (_, q) => {
-  const b = blob(fr, 2, 7, 0.75), x = world.food[3 * q], z = world.food[3 * q + 2], size = FR * (0.85 + 0.3 * fr());
-  return new Jelly(b, [x, floorHeight(world.waves, x, z) + size * 0.7, z], size);
-});
-const FN = jellies[0].n, foodTris = repeat(blob(() => 0.5, 2).tris, FN, FOOD);
-const foodPos = new Float32Array(3 * FN * FOOD), foodNrm = new Float32Array(3 * FN * FOOD);
-const swallowed: ({ at: number; e: Embedded; from: Float32Array } | null)[] = new Array(FOOD).fill(null);
-const eaten: number[] = new Array(FOOD).fill(-1);
+// is swallowed: drawn inside, fixed in the creature's tetrahedra as an organ is, and it dissolves there. The world
+// has food without end: a few slots of jelly are given to the pieces nearest the creature, and taken back from those
+// it leaves behind)
+const SLOTS = 8, FR = 0.017, SEE = 2.6;
+const FN = blob(() => 0.5, 2).n, foodTris = repeat(blob(() => 0.5, 2).tris, FN, SLOTS);
+const foodPos = new Float32Array(3 * FN * SLOTS), foodNrm = new Float32Array(3 * FN * SLOTS), foodRest = new Float32Array(3 * FN * SLOTS);
+interface Slot { food: Food | null; jelly: Jelly | null; swallowed: { at: number; e: Embedded; from: Float32Array } | null }
+const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ food: null, jelly: null, swallowed: null }));
+const eatenIds = new Set<number>();
+let eatenCount = 0;
 let t0 = performance.now();
+/** the slots given to the uneaten pieces nearest (x, z): those far behind freed, the nearest new ones taken up */
+function assignFood(x: number, z: number) {
+  const want = foodNear(world, x, z, SEE, (id) => eatenIds.has(id)).slice(0, SLOTS);
+  const ids = new Set(want.map((f) => f.id));
+  for (const s of slots) if (s.food && !s.swallowed && !ids.has(s.food.id)) { s.food = null; s.jelly = null; }
+  const have = new Set(slots.filter((s) => s.food).map((s) => s.food!.id));
+  for (const f of want) {
+    if (have.has(f.id)) continue;
+    const s = slots.find((q) => !q.food);
+    if (!s) break;
+    const r = seeded(f.id), size = FR * (0.85 + 0.3 * r());
+    s.food = f; s.swallowed = null;
+    s.jelly = new Jelly(blob(r, 2, 7, 0.75), [f.x, floorHeight(world.waves, f.x, f.z) + size * 0.7, f.z], size);
+    foodRest.set(Float32Array.from(s.jelly.rest), 3 * FN * slots.indexOf(s));
+  }
+}
 function feed(c: number[], now: number) {
-  for (let q = 0; q < FOOD; q++) {
-    if (eaten[q] >= 0) continue;
-    const j = jellies[q], f = j.centre;
+  for (const s of slots) {
+    if (!s.jelly || s.swallowed) continue;
+    const j = s.jelly, f = j.centre;
     if (Math.hypot(c[0] - f[0], c[2] - f[2]) < 0.07 && Math.abs(c[1] - f[1]) < 0.1) {
-      eaten[q] = now;
+      eatenIds.add(s.food!.id); eatenCount++;
       // (where it is now, and where it goes: a little off the middle of the creature, a little smaller)
       const from = new Float32Array(3 * FN); j.write(from);
       // (it stays on the side it came in by, between the nucleus and the skin)
       const dx = f[0] - c[0], dz = f[2] - c[2], l = Math.hypot(dx, dz) || 1;
       const off = [(dx / l) * 0.03, 0.006, (dz / l) * 0.03], to = new Float64Array(3 * FN);
       for (let i = 0; i < 3 * FN; i++) to[i] = c[i % 3] + off[i % 3] + (from[i] - f[i % 3]) * 0.6;
-      swallowed[q] = { at: now, e: embed(pos(), creature.mesh.tets, creature.mesh.nt, to, foodTris.subarray(0, foodTris.length / FOOD)), from };
-      const got = eaten.filter((e) => e >= 0).length;
-      say(got === FOOD ? `all ${got}, in ${((now - t0) / 1000).toFixed(0)} s` : '');
+      s.swallowed = { at: now, e: embed(pos(), creature.mesh.tets, creature.mesh.nt, to, foodTris.subarray(0, foodTris.length / SLOTS)), from };
+      say(eatenCount % 5 === 0 ? `${eatenCount} eaten, in ${((now - t0) / 1000).toFixed(0)} s` : '');
       ui();
     }
   }
 }
 const press = new Float64Array(3 * creature.mesh.surfPts.length);
+let lastAssign = -1e9;
 function foodTick(dt: number, now: number) {
   const x = pos(), c = centre(x), sp = creature.mesh.surfPts, tmp = new Float32Array(3 * FN);
+  if (now - lastAssign > 250) { assignFood(c[0], c[2]); lastAssign = now; }
   let pressed = false;
-  for (let q = 0; q < FOOD; q++) {
-    const at = 3 * FN * q, sw = swallowed[q];
+  slots.forEach((s, q) => {
+    const at = 3 * FN * q, sw = s.swallowed;
+    if (!s.jelly) { foodPos.fill(-50, at, at + 3 * FN); return; }
     if (!sw) {
-      const j = jellies[q], near = Math.hypot(c[0] - j.centre[0], c[1] - j.centre[1], c[2] - j.centre[2]) < 0.2;
+      const j = s.jelly, near = Math.hypot(c[0] - j.centre[0], c[1] - j.centre[1], c[2] - j.centre[2]) < 0.2;
       if (near && !pressed) { sp.forEach((i, k) => { press[3 * k] = x[3 * i]; press[3 * k + 1] = x[3 * i + 1]; press[3 * k + 2] = x[3 * i + 2]; }); pressed = true; }
-      for (let s = 0, m = Math.ceil(dt * 240); s < m; s++) j.step(dt / m, now / 1000 + q, near ? press : null, 0.012);
+      for (let st = 0, m = Math.ceil(dt * 240); st < m; st++) j.step(dt / m, now / 1000 + q, near ? press : null, 0.012);
       j.write(foodPos, FN * q);
-      continue;
+      return;
     }
     const k = (now - sw.at) / 1000;
+    // (gone: the slot free for the next piece)
+    if (k > 24.5) { s.food = null; s.jelly = null; s.swallowed = null; foodPos.fill(-50, at, at + 3 * FN); return; }
     follow(sw.e, x, creature.mesh.tets, tmp);
     // (drawn in over half a second, whole for four, then dissolving over twenty)
     const inn = Math.min(1, k / 0.5), ease = inn * inn * (3 - 2 * inn), keep = clamp(1 - (k - 4) / 20, 0, 1);
@@ -292,11 +316,11 @@ function foodTick(dt: number, now: number) {
       const m = d === 0 ? mx : d === 1 ? my : mz, inside = m + (tmp[3 * i + d] - m) * keep;
       foodPos[at + 3 * i + d] = sw.from[3 * i + d] + (inside - sw.from[3 * i + d]) * ease;
     }
-  }
+  });
 }
 function resetFood() {
-  swallowed.fill(null); eaten.fill(-1);
-  for (const j of jellies) { j.u.fill(0); j.v.fill(0); }
+  for (const s of slots) { s.food = null; s.jelly = null; s.swallowed = null; }
+  eatenIds.clear(); eatenCount = 0; lastAssign = -1e9;
 }
 
 // ─── drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -366,10 +390,11 @@ function mesh(p: Float32Array, nrm: Float32Array, idx: Uint32Array, inst?: Float
   gl.bindVertexArray(null);
   return { vao, count: idx.length, index: true, instances: inst ? inst.length / 4 : undefined, pos: pb, nrm: nb, inst: ib };
 }
-// the floor, over the whole world
-const floorMesh = (() => {
-  const x0 = -0.9, x1 = world.length + 0.9, z0 = -1.4, z1 = 1.4, step = 0.02;
-  const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1;
+// the floor, a patch round where we look (made again when we've gone far from its middle), and the grains near
+let floorAt: number[] = [], floorMesh: Drawable | null = null;
+function legacyFloor(cx: number, cz: number) {
+  const H = 4, step = 0.025, x0 = cx - H, z0 = cz - H;
+  const nx = Math.ceil((2 * H) / step) + 1, nz = nx;
   const p = new Float32Array(3 * nx * nz), nr = new Float32Array(3 * nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * step, z = z0 + j * step, y = floorHeight(world.waves, x, z), o = 3 * (j * nx + i);
@@ -379,10 +404,19 @@ const floorMesh = (() => {
   const idx = new Uint32Array(6 * (nx - 1) * (nz - 1));
   let q = 0;
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], q); q += 6; }
-  return mesh(p, nr, idx);
-})();
+  drop(floorMesh); floorMesh = mesh(p, nr, idx); floorAt = [cx, cz];
+}
+function drop(d: Drawable | null) { if (!d) return; gl.deleteVertexArray(d.vao); for (const b of [d.pos, d.nrm, d.inst]) if (b) gl.deleteBuffer(b); }
 const sphere = icosphere(1, 3), sp = Float32Array.from(sphere.pos);
-const grainMesh = mesh(sp, sp, sphere.tris, Float32Array.from(world.grains));
+let grainMesh: Drawable | null = null, grainKey = '';
+function legacyGrains(cx: number, cz: number) {
+  const key = `${Math.floor(cx / CHUNK)},${Math.floor(cz / CHUNK)}`;
+  if (key === grainKey && grainMesh) return;
+  grainKey = key;
+  const cs = world.around(cx, cz, 3.5), all = new Float32Array(cs.reduce((a, c) => a + c.grains.length, 0));
+  let o = 0; for (const c of cs) { all.set(c.grains, o); o += c.grains.length; }
+  drop(grainMesh); grainMesh = mesh(sp, sp, sphere.tris, all.length ? all : new Float32Array([0, -50, 0, 0]));
+}
 foodTick(0, 0);
 const foodMesh = mesh(foodPos, foodNrm, foodTris, undefined, true);
 const { nucleus, bodies } = creature.inner;
@@ -398,7 +432,7 @@ function send(d: Drawable, p: Float32Array, nrm: Float32Array, tris: ArrayLike<n
 updateSkin();
 const skinMesh = mesh(skinPos, skinNrm, skin.tris, undefined, true);
 // (the look: volumetric darkfield, or the plain one it replaced, at ?look=legacy)
-const dark = qs.get('look') === 'legacy' ? null : new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodTris }, preview ? 0.6 : 1);
+const dark = qs.get('look') === 'legacy' ? null : new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodRest, foodTris }, preview ? 0.6 : 1);
 report.look = dark ? 'darkfield' : 'legacy';
 
 function hsl(h: number, s: number, l: number): [number, number, number] {
@@ -429,8 +463,10 @@ function draw(now: number) {
     if (d.instances) gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.instances);
     else gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0);
   };
-  go(floorMesh, 0, [0.55, 0.75, 1.0]);
-  go(grainMesh, 1, [0.6, 0.72, 0.85]);
+  if (!floorMesh || Math.hypot(cam.at[0] - floorAt[0], cam.at[2] - floorAt[1]) > 1.5) legacyFloor(cam.at[0], cam.at[2]);
+  legacyGrains(cam.at[0], cam.at[2]);
+  go(floorMesh!, 0, [0.55, 0.75, 1.0]);
+  go(grainMesh!, 1, [0.6, 0.72, 0.85]);
   // food (on the floor, or swallowed)
   send(foodMesh, foodPos, foodNrm, foodTris);
   go(foodMesh, 4, [1.0, 0.72, 0.3]);
@@ -474,6 +510,8 @@ function frame(now: number) {
     report.classicMs = performance.now() - t1;
   }
   const c = centre(pos());
+  // (the grains it can meet: those near it, gathered again as it goes)
+  if (world.near(c[0], c[2])) gpu?.setGrains(world.grains);
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
   feed(c, now);
   foodTick(dt, now);
@@ -500,8 +538,8 @@ function readout() {
 const fmt = (v: number) => (v === 0 ? '0' : v < 0.01 ? v.toExponential(1) : v.toFixed(3));
 
 function ui() {
-  const got = eaten.filter((e) => e >= 0).length, f = $('food');
-  if (f) f.textContent = `${got} / ${eaten.length}`;
+  const got = eatenCount, f = $('food');
+  if (f) f.textContent = `${got} eaten`;
   const b = $('solver') as HTMLButtonElement | null;
   if (b) { b.textContent = mode === 'nedo' ? 'NeDO' : 'classical'; b.disabled = !gpu; }
   report.mode = mode; report.eaten = got;

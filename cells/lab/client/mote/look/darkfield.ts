@@ -31,6 +31,8 @@ export interface DarkScene {
   skinPos: Float32Array;
   /** the food's points now, and its triangles */
   foodPos: Float32Array; foodTris: Uint32Array;
+  /** each food point's place on its blob (for its texture), as the food slots are given out */
+  foodRest: Float32Array;
 }
 export interface View { vp: Float32Array; eye: number[]; fwd: number[]; at: number[]; w: number; h: number; now: number; fovY: number }
 
@@ -45,8 +47,25 @@ float fbm(vec3 p){ return (0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + 7.1) + 0.1
 const LIGHT = `
 const vec3 L1 = normalize(vec3(0.6, 0.55, 0.3)), L2 = normalize(vec3(-0.5, 0.5, 0.55)), L3 = normalize(vec3(-0.1, 0.45, -0.85));
 float glint(vec3 N, vec3 V, float k){ vec3 R = reflect(-V, N); return pow(max(dot(R, L1), 0.0), k) + 0.7 * pow(max(dot(R, L2), 0.0), k) + 0.5 * pow(max(dot(R, L3), 0.0), k); }
-// (far off: dimmer, greyer, as out of the field's best light)
-vec3 depthCue(vec3 c, float d){ float k = exp(-max(d - 0.3, 0.0) * 1.3); float l = dot(c, vec3(0.3, 0.55, 0.15)); return mix(vec3(l), c, 0.4 + 0.6 * k) * k; }`;
+// (far off: dimmer, greyer, as out of the field's best light. Far against where we look, not against the eye: so
+// it is the same field come close or drawn back, not one that goes dark as we pull away)
+uniform float uFocusD;
+float fade(float d){ return exp(-max(d / max(uFocusD, 0.05) - 1.4, 0.0) * 1.1); }
+vec3 depthCue(vec3 c, float d){ float k = fade(d); float l = dot(c, vec3(0.3, 0.55, 0.15)); return mix(vec3(l), c, 0.4 + 0.6 * k) * k; }`;
+
+// (the floor: a grid round where we look, fine in the middle and coarser out, its height from the waves)
+const FLOOR_VS = `#version 300 es
+in vec3 aPos;
+uniform mat4 uVP; uniform vec4 uWaves[4]; uniform vec3 uPatch;
+out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob;
+void main(){
+  vec2 u = aPos.xz, a = abs(u);
+  vec2 q = uPatch.xy + sign(u) * (a * 0.2 + a * a * a * 0.8) * uPatch.z;
+  float y = 0.0, fx = 0.0, fz = 0.0;
+  for (int k = 0; k < 4; k++) { vec4 w = uWaves[k]; float ph = w.x * q.x + w.y * q.y + w.w; y += w.z * sin(ph); float c = w.z * cos(ph); fx += c * w.x; fz += c * w.y; }
+  vP = vec3(q.x, y, q.y); vN = normalize(vec3(-fx, 1.0, -fz)); vR = vP; vBlob = 0.0;
+  gl_Position = uVP * vec4(vP, 1.0);
+}`;
 
 const MESH_VS = `#version 300 es
 in vec3 aPos; in vec3 aNrm; in vec3 aRest;
@@ -199,7 +218,7 @@ void main(){
 
 const POINT_VS = `#version 300 es
 in vec3 aPos; in vec4 aG;
-uniform mat4 uVP; uniform vec3 uEye; uniform float uPx; uniform float uGain; uniform float uFocus; uniform float uBlur; uniform vec3 uAt; uniform vec3 uBox; uniform float uTime; uniform int uWrap;
+uniform mat4 uVP; uniform vec3 uEye; uniform float uPx; uniform float uGain; uniform float uFocus; uniform float uFocusD; uniform float uBlur; uniform vec3 uAt; uniform vec3 uBox; uniform float uTime; uniform int uWrap;
 out vec4 vG; out float vRing; out float vSize;
 void main(){
   vec3 p = aPos;
@@ -214,7 +233,7 @@ void main(){
   float coc = uBlur * abs(dist - uFocus) / dist * uPx * 0.012;
   float px = max(s, coc);
   vSize = px; vRing = coc > s ? clamp((coc - s) / 6.0, 0.0, 1.0) : 0.0;
-  vG = aG; vG.y *= uGain * min(1.0, s * s) * min(1.0, (s * s + 1.0) / (px * px + 1.0)) * exp(-max(dist - 0.3, 0.0) * 1.3);
+  vG = aG; vG.y *= uGain * min(1.0, s * s) * min(1.0, (s * s + 1.0) / (px * px + 1.0)) * exp(-max(dist / max(uFocusD, 0.05) - 1.4, 0.0) * 1.1);
   gl_PointSize = clamp(px, 1.0, 64.0);
 }`;
 const POINT_FS = `#version 300 es
@@ -235,8 +254,8 @@ const LINE_VS = `#version 300 es
 in vec3 aPos; uniform mat4 uVP; out float vD; uniform vec3 uEye;
 void main(){ gl_Position = uVP * vec4(aPos, 1.0); vD = length(aPos - uEye); }`;
 const LINE_FS = `#version 300 es
-precision highp float; in float vD; out vec4 o;
-void main(){ o = vec4(vec3(0.55, 0.6, 0.38) * 0.35 * exp(-max(vD - 0.3, 0.0) * 1.3), 0.0); }`;
+precision highp float; in float vD; out vec4 o; uniform float uFocusD;
+void main(){ o = vec4(vec3(0.55, 0.6, 0.38) * 0.35 * exp(-max(vD / max(uFocusD, 0.05) - 1.4, 0.0) * 1.1), 0.0); }`;
 
 // ─── the renderer ─────────────────────────────────────────────────────────────────────────────────────────────
 interface Prog { p: WebGLProgram; u: (k: string) => WebGLUniformLocation | null }
@@ -244,7 +263,7 @@ interface Vao { vao: WebGLVertexArrayObject; count: number; buf: Record<string, 
 
 export class Darkfield {
   private progs: Record<string, Prog> = {};
-  private floor!: Vao; private grains!: Vao; private food!: Vao; private nuc!: Vao; private bod!: Vao; private vac!: Vao; private skin!: Vao;
+  private floor!: Vao; private grains!: Vao; private grainsFar!: Vao; private viewKey = ''; private patch = [0, 0, 1]; private food!: Vao; private nuc!: Vao; private bod!: Vao; private vac!: Vao; private skin!: Vao;
   private gran!: Vao; private motes!: Vao; private fibres!: Vao;
   private fbo: WebGLFramebuffer | null = null; private tex: WebGLTexture | null = null; private rb: WebGLRenderbuffer | null = null; private fw = 0; private fh = 0;
   private skinS: Float32Array; private skinN: Float32Array; private skinTmp: Float32Array; private skinNbr: Int32Array; private skinNbrStart: Int32Array;
@@ -255,30 +274,26 @@ export class Darkfield {
 
   constructor(private gl: WebGL2RenderingContext, private s: DarkScene, quality = 1) {
     const { creature: c, world } = s, T = c.mesh.tets, rest = c.mesh.rest;
-    for (const [k, vs, fs] of [['floor', MESH_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS]] as const) this.progs[k] = this.program(vs, fs);
+    for (const [k, vs, fs] of [['floor', FLOOR_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS]] as const) this.progs[k] = this.program(vs, fs);
     const r = seeded(s.seed * 104729 + 11);
 
-    // the floor (finer near the channel)
+    // the floor: a grid over [-1, 1]², stretched round where we look by its shader
     this.floor = (() => {
-      const x0 = -0.9, x1 = world.length + 0.9, z0 = -1.4, z1 = 1.4, step = 0.016;
-      const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1;
-      const p = new Float32Array(3 * nx * nz), nr = new Float32Array(3 * nx * nz);
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-        const x = x0 + i * step, z = z0 + j * step, y = floorHeight(world.waves, x, z), o = 3 * (j * nx + i);
-        const hx = (floorHeight(world.waves, x + 1e-3, z) - floorHeight(world.waves, x - 1e-3, z)) / 2e-3, hz = (floorHeight(world.waves, x, z + 1e-3) - floorHeight(world.waves, x, z - 1e-3)) / 2e-3, l = Math.hypot(hx, 1, hz);
-        p.set([x, y, z], o); nr.set([-hx / l, 1 / l, -hz / l], o);
-      }
-      const idx = new Uint32Array(6 * (nx - 1) * (nz - 1));
+      const N = 240, p = new Float32Array(3 * (N + 1) * (N + 1));
+      for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) p.set([(2 * i) / N - 1, 0, (2 * j) / N - 1], 3 * (j * (N + 1) + i));
+      const idx = new Uint32Array(6 * N * N);
       let q = 0;
-      for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], q); q += 6; }
-      return this.vao({ aPos: p, aNrm: nr, aRest: p }, idx);
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; idx.set([a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2], q); q += 6; }
+      return this.vao({ aPos: p }, idx);
     })();
-    // the grains (irregular in the vertex shader, over the same spheres)
-    const ico = icosphere(1, 3), ip = Float32Array.from(ico.pos);
-    this.grains = this.vao({ aPos: ip }, ico.tris, { aInst: Float32Array.from(world.grains) });
+    // the grains (irregular in the vertex shader, over the same spheres): near ones finely, far ones coarsely, from
+    // the chunks in view (filled in as the view moves)
+    const ico = icosphere(1, 3), ico1 = icosphere(1, 1);
+    this.grains = this.vao({ aPos: Float32Array.from(ico.pos) }, ico.tris, { aInst: new Float32Array(4) });
+    this.grainsFar = this.vao({ aPos: Float32Array.from(ico1.pos) }, ico1.tris, { aInst: new Float32Array(4) });
     // the food, textured where it lay
     this.foodN = new Float32Array(s.foodPos.length);
-    this.food = this.vao({ aPos: s.foodPos, aNrm: this.foodN, aRest: s.foodPos.slice() }, s.foodTris, undefined, true);
+    this.food = this.vao({ aPos: s.foodPos, aNrm: this.foodN, aRest: s.foodRest }, s.foodTris, undefined, true);
     // the organs, textured in rest space
     const { nucleus, bodies, count } = c.inner;
     const restOf = (e: Embedded) => { const o = new Float32Array(3 * e.n); carry(e, rest, T, o); return o; };
@@ -337,21 +352,33 @@ export class Darkfield {
       for (let i = 0; i < N; i++) { p.set([r() * 1.6, r() * 0.45 + 0.01, r() * 1.6], 3 * i); g.set([0.0005 + 0.0025 * r() ** 2, 0.25 + 0.6 * r(), r(), r() < 0.15 ? 1 : 0], 4 * i); }
       this.motes = this.vao({ aPos: p }, null, undefined, false, { aG: g }, N);
     }
-    // filaments: a few long strands, lying on and drifting over the floor
-    {
-      const pts: number[] = [];
-      for (let k = 0; k < 9; k++) {
-        let x = r() * world.length, z = world.centre(x) + (r() - 0.5) * 1.2, y = floorHeight(world.waves, x, z) + 0.004 + r() * 0.08, a = r() * 6.283, prev: number[] | null = null;
-        const len = 0.5 + r() * 1.1, step = 0.012;
-        for (let s2 = 0; s2 < len / step; s2++) {
-          a += (r() - 0.5) * 0.35; x += Math.cos(a) * step; z += Math.sin(a) * step; y = Math.max(floorHeight(world.waves, x, z) + 0.002, y + (r() - 0.52) * 0.004);
-          if (prev) pts.push(...prev, x, y, z);
-          prev = [x, y, z];
-        }
-      }
-      this.fibres = this.vao({ aPos: Float32Array.from(pts) }, null, undefined, false, undefined, pts.length / 3);
-      this.fibres.mode = gl.LINES;
+    // filaments, from the chunks in view (filled in as the view moves)
+    this.fibres = this.vao({ aPos: new Float32Array(6) }, null, undefined, false, undefined, 0);
+    this.fibres.mode = gl.LINES;
+    void r;
+  }
+
+  /** the grains and filaments of the chunks within view of `at`, if the view has moved to other chunks */
+  private fillView(at: number[], focus: number) {
+    const gl = this.gl, world = this.s.world;
+    const see = Math.min(9, 3.2 * focus + 0.8), fine = Math.min(see, 2.2);
+    const key = `${Math.floor(at[0])},${Math.floor(at[2])},${Math.round(see * 2)}`;
+    // (the floor's patch: moved in whole steps of its finest cells, so its grid doesn't swim)
+    const S = Math.max(2.5, see + 0.5), cell = (0.4 * S) / 240;
+    this.patch = [Math.round(at[0] / cell) * cell, Math.round(at[2] / cell) * cell, S];
+    if (key === this.viewKey) return;
+    this.viewKey = key;
+    const near: number[] = [], far: number[] = [], fib: number[] = [];
+    for (const c of world.around(at[0], at[2], see)) {
+      const dx = Math.max(c.i - at[0], 0, at[0] - (c.i + 1)), dz = Math.max(c.j - at[2], 0, at[2] - (c.j + 1));
+      const list = Math.hypot(dx, dz) < fine ? near : far;
+      for (const v of c.grains) list.push(v);
+      for (const v of c.fibres) fib.push(v);
     }
+    const set = (v: Vao, k: string, d: number[]) => { gl.bindBuffer(gl.ARRAY_BUFFER, v.buf[k]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); };
+    set(this.grains, 'aInst', near); this.grains.instances = near.length / 4;
+    set(this.grainsFar, 'aInst', far); this.grainsFar.instances = far.length / 4;
+    set(this.fibres, 'aPos', fib); this.fibres.count = fib.length / 3;
   }
 
   draw(v: View) {
@@ -372,11 +399,13 @@ export class Darkfield {
     this.upload(this.nuc, { aPos: this.nucP, aNrm: this.nucN });
     this.upload(this.bod, { aPos: this.bodP, aNrm: this.bodN });
     this.upload(this.vac, { aPos: this.vacP, aNrm: this.vacN });
-    this.upload(this.food, { aPos: s.foodPos, aNrm: this.foodN });
+    this.upload(this.food, { aPos: s.foodPos, aNrm: this.foodN, aRest: s.foodRest });
+    const focus = Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2]);
+    this.fillView(v.at, focus);
     this.upload(this.gran, { aPos: this.granP });
 
     const range = 4, time = v.now / 1000, px = v.h / (2 * Math.tan(v.fovY / 2));
-    const common = (p: Prog) => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u('uVP'), false, v.vp); gl.uniform3fv(p.u('uEye'), v.eye); gl.uniform1f(p.u('uTime'), time); gl.uniform1i(p.u('uPer'), 0); };
+    const common = (p: Prog) => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u('uVP'), false, v.vp); gl.uniform3fv(p.u('uEye'), v.eye); gl.uniform1f(p.u('uTime'), time); gl.uniform1i(p.u('uPer'), 0); gl.uniform1f(p.u('uFocusD'), focus); };
 
     // ─ the skin's far side, to a texture: how far each ray goes before it leaves the body
     this.target(Math.max(1, v.w >> 1), Math.max(1, v.h >> 1));
@@ -389,8 +418,8 @@ export class Darkfield {
     // ─ the field
     gl.clearColor(0.004, 0.005, 0.008, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.CULL_FACE);
-    common(this.progs.floor); this.drawVao(this.floor);
-    common(this.progs.grain); this.drawVao(this.grains);
+    { const p = this.progs.floor; common(p); gl.uniform4fv(p.u('uWaves'), s.world.waves); gl.uniform3fv(p.u('uPatch'), this.patch); this.drawVao(this.floor); }
+    common(this.progs.grain); this.drawVao(this.grains); this.drawVao(this.grainsFar);
     common(this.progs.food); this.drawVao(this.food);
     // (the filaments and motes: light only, added)
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
@@ -413,7 +442,7 @@ export class Darkfield {
     // ─ the water's motes, last: some in focus, most a soft blur
     gl.blendFunc(gl.ONE, gl.ONE);
     { const p = this.progs.point; common(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 1.0); gl.uniform1f(p.u('uGain'), 1.0);
-      gl.uniform3fv(p.u('uAt'), v.at); gl.uniform3f(p.u('uBox'), 1.6, 0.45, 1.6); gl.uniform1i(p.u('uWrap'), 1); this.drawVao(this.motes); }
+      gl.uniform3fv(p.u('uAt'), v.at); const bx = Math.min(6, Math.max(1.6, 3.5 * focus)); gl.uniform3f(p.u('uBox'), bx, 0.45, bx); gl.uniform1i(p.u('uWrap'), 1); this.drawVao(this.motes); }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
 
@@ -490,8 +519,8 @@ export class Darkfield {
   private drawVao(v: Vao) {
     const gl = this.gl;
     gl.bindVertexArray(v.vao);
-    if (v.mode !== undefined) gl.drawArrays(v.mode, 0, v.count);
-    else if (v.instances) gl.drawElementsInstanced(gl.TRIANGLES, v.count, gl.UNSIGNED_INT, 0, v.instances);
+    if (v.mode !== undefined) { if (v.count > 0) gl.drawArrays(v.mode, 0, v.count); }
+    else if (v.instances !== undefined) { if (v.instances > 0) gl.drawElementsInstanced(gl.TRIANGLES, v.count, gl.UNSIGNED_INT, 0, v.instances); }
     else gl.drawElements(gl.TRIANGLES, v.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
   }
