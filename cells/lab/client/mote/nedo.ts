@@ -25,7 +25,10 @@ import { coarsen, tinyNetwork, type Coarse, type Tiny } from './tiny';
 
 /** the step: as nedo's config.yaml and the squishy ball's, but gravity lightened (in water) and a drag (the water) */
 /** (NeDO ran at 1/300 s; at 1/120 s, the classical solver's step, it still cuts each step's residual 10–100× in fifteen iterations, and two steps a frame keep its time with ours. Friction 1.0, not their 0.6: a creature walks on its feet only if they grip.) */
-export const PHYS = { dt: 1 / 120, iterations: 15, gravity: 9.81 * 0.45, drag: 2.5, contactR: 0.002, contactK: 1000, friction: 1.0, frictionEps: 0.005, gamma: 0.85, query: 0.02, initialScale: 1e-4, minLogScale: -20 };
+/** (maxLogScale: the most a point may move in one iteration is e^−5, 7 mm, about half a tetrahedron. Neither network
+ * bounds it so for a body this size: tinyNeDO allows e^0.5, a metre and a half, for which it was seen to climb when
+ * the body was in a state it hadn't learnt, and wreck it within a step) */
+export const PHYS = { dt: 1 / 120, iterations: 15, gravity: 9.81 * 0.45, drag: 2.5, contactR: 0.002, contactK: 1000, friction: 1.0, frictionEps: 0.005, gamma: 0.85, query: 0.02, initialScale: 1e-4, minLogScale: -20, maxLogScale: -5 };
 
 /** the network's tensors, in the order static/mote/nedo.bin has them (devtools/mote-weights.py) */
 export const LAYOUT = [
@@ -102,7 +105,7 @@ export function network(w: Weights, n: number, nbrStart: Uint32Array, nbr: Uint3
   const s1 = new Float32Array(96), z = new Float32Array(3);
   linear(w.s0w, w.s0b, mean, 0, 96, s1, 0, 96, silu);
   linear(w.s2w, w.s2b, s1, 0, 96, z, 0, 3);
-  for (let c = 0; c < 3; c++) logScale[c] = Math.min(0.5, Math.max(PHYS.minLogScale, logScale[c] + 2 * Math.tanh(z[c] / 2) - 1));
+  for (let c = 0; c < 3; c++) logScale[c] = Math.min(PHYS.maxLogScale, Math.max(PHYS.minLogScale, logScale[c] + 2 * Math.tanh(z[c] / 2) - 1));
 }
 
 /** fingers: for each point held, its spring's stiffness, and stiffness times where it is held to */

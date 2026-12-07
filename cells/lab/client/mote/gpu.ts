@@ -16,6 +16,7 @@ import type { Creature, Matter } from './creature';
 import { LAYOUT, PHYS, type Weights } from './nedo';
 import { MAXG, WGSL_FLOOR, type World } from './world';
 import { coarsen, TINY, TOFF, type Tiny } from './tiny';
+const MAXLOG = Math.min(TINY.maxLog, PHYS.maxLogScale);
 
 export class GpuNedo {
   readonly n: number;
@@ -192,7 +193,8 @@ export class GpuNedo {
         const a = new Float32Array(buf.getMappedRange());
         const red = a.subarray(3 * n);
         // (not a number anywhere: keep the last good positions, and say so: the page puts it back from them)
-        let bad = !Number.isFinite(red[0]) || !Number.isFinite(red[100]) || !Number.isFinite(red[101]) || !Number.isFinite(red[102]);
+        // (or diverged: a residual a thousand times any it settles from, even if every number is still finite)
+        let bad = !Number.isFinite(red[0]) || !Number.isFinite(red[100]) || !Number.isFinite(red[101]) || !Number.isFinite(red[102]) || red[0] > 1e4 || red[2] > 1e4;
         for (let i = 0; i < 3 * n && !bad; i++) if (!Number.isFinite(a[i])) bad = true;
         if (bad) {
           const why = { residual: red[0], first: red[2], logScale: [red[100], red[101], red[102]], firstBadPoint: [...a.subarray(0, 3 * n)].findIndex((v) => !Number.isFinite(v)) };
@@ -454,8 +456,8 @@ fn layerNorm(src: u32, dst: u32, wo: u32, bo: u32, v: u32) {
     var z = C[${W('s2b')} + o];
     for (var k = 0u; k < 96u; k++) { z += C[${W('s2w')} + o * 96u + k] * wvec[k]; }
     let l = F[${c('red')} + 100u + o] + 2.0 * tanhS(z * 0.5) - 1.0;
-    // (and kept below e^0.5: unbounded, a body stuck against a grain had it climb till exp() overflowed)
-    F[${c('red')} + 100u + o] = clamp(l, ${f(PHYS.minLogScale)}, 0.5);
+    // (and kept below e^maxLogScale: unbounded, it was seen to climb till the body was wrecked)
+    F[${c('red')} + 100u + o] = clamp(l, ${f(PHYS.minLogScale)}, ${f(PHYS.maxLogScale)});
   }
 }
 `;
@@ -576,7 +578,7 @@ fn hop(q: u32, src: u32, dst: u32, wo: u32, bo: u32, act: bool) {
   }
 }
 
-/** the step size: from the mean over the points of the last layer norm; red[100..102] its log, kept in [${TINY.minLog}, ${TINY.maxLog}] */
+/** the step size: from the mean over the points of the last layer norm; red[100..102] its log, kept in [${TINY.minLog}, ${MAXLOG}] */
 @compute @workgroup_size(32) fn tScale(@builtin(local_invocation_id) lid: vec3u) {
   let o = lid.x;
   var s = 0.0;
@@ -591,7 +593,7 @@ fn hop(q: u32, src: u32, dst: u32, wo: u32, bo: u32, act: bool) {
   if (o < 3u) {
     var z = C[${T('s2b')} + o];
     for (var k = 0u; k < 32u; k++) { z += wvec[k] * C[${T('s2w')} + k * 4u + o]; }
-    F[${c('red')} + 100u + o] = clamp(F[${c('red')} + 100u + o] + 2.0 * tanhS(z * 0.5) - 1.0, ${TINY.minLog.toFixed(1)}, ${TINY.maxLog.toFixed(1)});
+    F[${c('red')} + 100u + o] = clamp(F[${c('red')} + 100u + o] + 2.0 * tanhS(z * 0.5) - 1.0, ${TINY.minLog.toFixed(1)}, ${MAXLOG.toFixed(1)});
   }
 }
 `;

@@ -17,7 +17,7 @@
  *   out       direction tanh(Linear(SiLU(Linear(LayerNorm(h))))) ; step size log s += 2 tanh(z/2) − 1 from the mean
  *             of LayerNorm(h), clamped to [−11.5, 0.5]
  */
-import { gelu, silu } from './nedo';
+import { gelu, PHYS, silu } from './nedo';
 
 export const TW = 32, TH = 64;
 /** where each tensor starts in the weights (input-major: W[k·out + o]) */
@@ -135,6 +135,6 @@ export function tinyNetwork(t: Tiny, g: Coarse, n: number, nbrStart: Uint32Array
   lin(w, O.s1w, O.s1b, pooled, 0, W, sh, 0, W, silu);
   for (let o = 0; o < 3; o++) {
     let z = w[O.s2b + o]; for (let k = 0; k < W; k++) z += sh[k] * w[O.s2w + 4 * k + o];
-    logScale[o] = Math.min(TINY.maxLog, Math.max(TINY.minLog, logScale[o] + 2 * Math.tanh(z / 2) - 1));
+    logScale[o] = Math.min(Math.min(TINY.maxLog, PHYS.maxLogScale), Math.max(TINY.minLog, logScale[o] + 2 * Math.tanh(z / 2) - 1));
   }
 }

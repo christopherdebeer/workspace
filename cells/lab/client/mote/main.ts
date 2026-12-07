@@ -134,9 +134,18 @@ function recover(k: Net, why: Record<string, unknown>) {
   const g = gpus[k];
   if (!g) return;
   recoveries++; report.recoveries = recoveries;
-  fault(`${NAME[k]} NaN (recovered, ${recoveries})`, { ...why, iterations, steps, mode });
-  g.setState(g.x, centre(g.x)); g.setHold(hold.k, hold.kt);
+  fault(`${NAME[k]} diverged (recovered, ${recoveries})`, { ...why, iterations, steps, mode });
+  // (again and again: the last good state is no good either; its rest shape, where it is, with the fingers let go)
+  const now = performance.now();
+  recentFaults.push(now); while (recentFaults.length && now - recentFaults[0] > 3000) recentFaults.shift();
+  if (recentFaults.length >= 3) {
+    const c = centre(g.x), r = creature.mesh.rest, x = new Float64Array(3 * n);
+    for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) x[3 * i + q] = r[3 * i + q] + c[q] + (q === 1 ? 0.01 : 0);
+    fingers.clear(); setHold(); g.setState(x, c); recentFaults.length = 0;
+    fault(`${NAME[k]}`, 'diverged three times in three seconds: reset to its rest shape');
+  } else { g.setState(g.x, centre(g.x)); g.setHold(hold.k, hold.kt); }
 }
+const recentFaults: number[] = [];
 /** the creature's points as they are (world, m) */
 const pos = (): ArrayLike<number> => (gpu ? gpu.x : classic.x);
 
@@ -584,7 +593,7 @@ function readout() {
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
   const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · `;
   if (gpu) {
-    el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}${recoveries ? ` · NaN recovered ×${recoveries}` : ''}`;
+    el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}${recoveries ? ` · diverged, recovered ×${recoveries}` : ''}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;
   } else {
     el.textContent = head + `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted}`;
