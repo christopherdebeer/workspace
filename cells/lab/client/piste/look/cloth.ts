@@ -56,7 +56,7 @@ export const CLOTH = { step: 1 / 480, maxSteps: 10, passes: 3, stretch: 1, shear
   unfold: 0.7,
   /** the sleeves' own scales on those two (`sleevethick=`, `sleeveunfold=`: for trying a sleeve that keeps less of the
    * arm's shape, and lets a fold turn further before it's smoothed, the rest of the kit as it is) */
-  sleeveThick: 1, sleeveUnfold: 1, freeSleeve: false };
+  sleeveThick: 1, sleeveUnfold: 1 };
 
 /** wear another fabric (`fabric=old`: the lighter, stiffer cloth the dials were first set by eye for), before the cloth starts */
 export function useFabric(f: typeof FABRIC) {
@@ -114,15 +114,14 @@ layout(location=0) out vec4 oX; layout(location=1) out vec4 oP;
 void main(){ int i = me(); vec4 a = i < N ? texelFetch(A, tc(i), 0) : vec4(0); oX = vec4(a.xyz, 1.0); oP = oX; }`;
 /** a substep's prediction: where inertia, gravity and the drag of the body take each point */
 const PREDICT_FS = HEAD + `
-uniform sampler2D X, P, A0, A1, MetaB; uniform float h, ratio, s0, s1, damp, drag; uniform int freeOff;
+uniform sampler2D X, P, A0, A1; uniform float h, ratio, s0, s1, damp, drag;
 layout(location=0) out vec4 oX; layout(location=1) out vec4 oP;
 void main(){
   int i = me(); if (i >= N) { oX = vec4(0); oP = vec4(0); return; }
   vec3 x = texelFetch(X, tc(i), 0).xyz, p = texelFetch(P, tc(i), 0).xyz;
   vec3 a0 = texelFetch(A0, tc(i), 0).xyz, a1 = texelFetch(A1, tc(i), 0).xyz;
   vec3 v = (x - p) * ratio, va = (a1 - a0) * (s1 - s0);
-  float coupling = int(texelFetch(MetaB, tc(i), 0).x) == freeOff ? 0.001 : drag;
-  v = mix(v, va, coupling) * damp;
+  v = mix(v, va, drag) * damp;
   oX = vec4(x + v + vec3(0.0, -9.81, 0.0) * h * h, 1.0); oP = vec4(x, 1.0);
 }`;
 /** a pass of the constraints, each point from its neighbours (Jacobi), then the body's: ease and backstop. Written
@@ -131,7 +130,7 @@ void main(){
 const SOLVE_FS = HEAD + `
 uniform sampler2D X, MetaA, MetaB, Rest0, Rest1, Rest2, A0, A1, N0, N1, Seam, SeamB; uniform float s, kStretch, kShear, kBend, omega, kThick; uniform vec2 kUnfold;
 /** the arms (upper and fore, each side: a, b, radius), for the jacket's body to lie against */
-uniform vec4 armA[4], armB[4]; uniform int freeOff;
+uniform vec4 armA[4], armB[4];
 const float LAYER = ${(2 * FABRIC.thickness + 0.009).toFixed(4)};
 out vec4 o;
 int r, c, R, S, off; bool open; vec3 x, acc; float n;
@@ -178,8 +177,7 @@ void main(){
   vec3 a = mix(texelFetch(A0, tc(i), 0).xyz, texelFetch(A1, tc(i), 0).xyz, s);
   // (how far the rule below took it as folded over, kept in the fourth channel: 'unfold=show' shows it)
   float unf = 0.0;
-  bool free = off == freeOff;
-  if (!free && up && down && okc(c + 1) && okc(c - 1)) {
+  if (up && down && okc(c + 1) && okc(c - 1)) {
     vec3 aU = anchorAt(r + 1, c), aD = anchorAt(r - 1, c), aR = anchorAt(r, c + 1), aL = anchorAt(r, c - 1);
     // thickness: the point's offset from its neighbours' middle eased toward the skin's offset there
     vec3 sheet = 0.25 * (xU + xD + xR + xL) + a - 0.25 * (aU + aD + aR + aL);
@@ -215,29 +213,7 @@ void main(){
     vec3 cx = A + ab * clamp(dot(x - A, ab) / ab2, 0.0, 1.0), dq = x - cx; float lq = length(dq);
     if (lq < rq && lq > 1e-6) x = cx + dq * (rq / lq);
   }
-  // Experimental weapon sleeve: only its two attached edges are prescribed. The rest is free
-  // to slide. Tapered arm proxies use bare-body radii rather than padded fencing hit capsules.
-  if (free) {
-    if (r == 0 || r == R-1) x = a;
-    else {
-      // Local non-neighbour particle contact: symmetric Jacobi repulsion. Not a full triangle CCD solver.
-      vec3 push = vec3(0); float count = 0.0;
-      for (int dr=-5; dr<=5; dr++) for (int dc=-2; dc<=2; dc++) {
-        int rr=r+dr, cc=c+dc;
-        if (abs(dr)+abs(dc)<=2 || rr<0 || rr>=R || !okc(cc)) continue;
-        vec3 d=x-at(rr,cc); float l=length(d);
-        if (l>1e-7 && l<0.004) { push += 0.5*(0.004-l)*d/l; count += 1.0; }
-      }
-      x += push/max(1.0,count);
-      for (int k=0; k<2; k++) {
-        vec3 A=armA[k].xyz, ab=armB[k].xyz-A;
-        float t=clamp(dot(x-A,ab)/max(1e-9,dot(ab,ab)),0.0,1.0);
-        float rad=(k==0?mix(0.054,0.038,t):mix(0.041,0.026,t))+0.0032;
-        vec3 p=A+t*ab, d=x-p; float l=length(d);
-        if (l<rad) x=p+rad*(l>1e-7?d/l:nn);
-      }
-    }
-  } else if (slack < 0.0005) x = a;
+  if (slack < 0.0005) x = a;
   else {
     vec3 e = x - a; float dn = dot(e, nn);
     if (dn < -mb.z) { x += (-mb.z - dn) * nn; e = x - a; }
@@ -400,7 +376,7 @@ export class GpuCloth {
     for (const [k, fs] of Object.entries(progs)) {
       const p = this.progs[k] = program(gl, QUAD_VS, fs);
       const l: Record<string, WebGLUniformLocation | null> = {};
-      for (const u of ['W', 'N', 'Bind', 'BindN', 'Joints', 'Weights', 'bones', 'A', 'X', 'P', 'A0', 'A1', 'N0', 'N1', 'MetaA', 'MetaB', 'Rest0', 'Rest1', 'Rest2', 'Seam', 'SeamB', 'h', 'ratio', 's0', 's1', 's', 'damp', 'drag', 'kStretch', 'kShear', 'kBend', 'omega', 'kThick', 'kUnfold', 'armA', 'armB', 'freeOff']) l[u] = gl.getUniformLocation(p, u);
+      for (const u of ['W', 'N', 'Bind', 'BindN', 'Joints', 'Weights', 'bones', 'A', 'X', 'P', 'A0', 'A1', 'N0', 'N1', 'MetaA', 'MetaB', 'Rest0', 'Rest1', 'Rest2', 'Seam', 'SeamB', 'h', 'ratio', 's0', 's1', 's', 'damp', 'drag', 'kStretch', 'kShear', 'kBend', 'omega', 'kThick', 'kUnfold', 'armA', 'armB']) l[u] = gl.getUniformLocation(p, u);
       this.loc[k] = l;
     }
     this.vao = gl.createVertexArray()!;
@@ -448,12 +424,10 @@ export class GpuCloth {
     } else {
       const n = Math.min(CLOTH.maxSteps * this.stress, Math.max(1, Math.ceil(dt * this.stress / CLOTH.step))), h = dt / n;
       const A0 = st.a[0].tex[0], A1 = st.a[1].tex[0], N0 = st.a[0].tex[1], N1 = st.a[1].tex[1];
-      const freeOff = CLOTH.freeSleeve ? (this.kinds.find(p => p.kind === 'sleeveW')?.off ?? -1) : -1;
       for (let k = 0; k < n; k++) {
         const ratio = h / st.h; st.h = h;
         const [nx, np] = st.spare;
-        this.pass('predict', this.fb([nx, np]), { X: st.x, P: st.p, A0, A1, MetaB: this.stat.metaB }, (l) => {
-          gl.uniform1i(l.freeOff, freeOff);
+        this.pass('predict', this.fb([nx, np]), { X: st.x, P: st.p, A0, A1 }, (l) => {
           gl.uniform1f(l.h, h); gl.uniform1f(l.ratio, ratio); gl.uniform1f(l.s0, k / n); gl.uniform1f(l.s1, (k + 1) / n);
           gl.uniform1f(l.damp, CLOTH.damp); gl.uniform1f(l.drag, CLOTH.drag);
         });
@@ -462,7 +436,6 @@ export class GpuCloth {
           const out = st.spare[0];
           this.pass('solve', this.fb([out]), { X: st.x, MetaA: this.stat.metaA, MetaB: this.stat.metaB, Rest0: this.stat.rest0, Rest1: this.stat.rest1, Rest2: this.stat.rest2, A0, A1, N0, N1, Seam: this.stat.seam, SeamB: this.stat.seamB }, (l) => {
             gl.uniform1f(l.s, (k + 1) / n); gl.uniform1f(l.kStretch, CLOTH.stretch); gl.uniform1f(l.kShear, CLOTH.shear); gl.uniform1f(l.kBend, CLOTH.bend); gl.uniform1f(l.omega, CLOTH.omega); gl.uniform1f(l.kThick, CLOTH.thick); gl.uniform2f(l.kUnfold, CLOTH.unfold, Math.min(1, CLOTH.unfold * CLOTH.sleeveUnfold));
-            gl.uniform1i(l.freeOff, freeOff);
             gl.uniform4fv(l.armA, arms.subarray(0, 16)); gl.uniform4fv(l.armB, arms.subarray(16, 32));
           });
           st.spare[0] = st.x; st.x = out;

@@ -414,19 +414,7 @@ const lunge = (k, b, s) => (k === 0 ? { ...idle(), extend: 1, lunge: s > 0.3 } :
   const r = spawnSync(process.execPath, [new URL('./piste-jacket-motion.mjs', import.meta.url).pathname], { encoding: 'utf8' });
   c.ok('the drafted jacket isn\'t pulled apart by an extension (devtools/piste-jacket-motion.mjs)', r.status === 0, (r.stderr || '').split('\n').find((l) => l.includes('Error')) ?? '');
 }
-// Experimental lunge: partial commitment, reversal, finite bounded state and settled recovery.
-{
-  let q = { depth: 0, velocity: 0 }, peak = 0;
-  for (let i = 0; i < 2000; i++) { q = M.driveLunge(q.depth, q.velocity, 0.4, 0.0005); peak = Math.max(peak,q.depth); }
-  c.ok('analog lunge settles at partial depth, not full extension', Math.abs(q.depth-0.4)<0.01 && peak<0.48, {q,peak});
-  q = {depth:0,velocity:0};
-  for (let i=0;i<220;i++) q=M.driveLunge(q.depth,q.velocity,1,0.0005);
-  const before=q.depth, forward=q.velocity;
-  q=M.driveLunge(q.depth,q.velocity,0,0.0005);
-  c.ok('aborting a lunge preserves forward momentum while braking', q.depth>before && q.velocity>0 && q.velocity<forward, q);
-  for (let i=0;i<2400;i++) q=M.driveLunge(q.depth,q.velocity,0,0.0005);
-  c.ok('aborted lunge returns to guard', q.depth<0.001 && Math.abs(q.velocity)<0.01, q);
-}
+// Strict perception: the opponent aims from copied, delayed observations (perception=strict).
 {
   const b = new Bout({weapon:EPEE,to:5}); at(b,3);
   const [A,B]=b.fencers, g=M.observeOpponent(B), prior=JSON.stringify(g);

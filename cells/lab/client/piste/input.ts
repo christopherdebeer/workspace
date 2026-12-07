@@ -49,7 +49,6 @@ export class Thumbs {
 
   /** which scheme the right thumb uses */
   scheme: 'hand' | 'point' = 'hand';
-  dynamic = false;
   /** which controls a lesson allows (all, in a bout) */
   allow = { feet: true, extend: true, lunge: true, hand: true };
 
@@ -128,14 +127,10 @@ export class Thumbs {
     if (k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyE')) up = GAIN.lungeAt + 0.1;
     I.extend = clamp(up / GAIN.extendAt, 0, 1);
     I.lunge = up >= GAIN.lungeAt;
-    if (this.dynamic) {
-      I.commitment = k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyE') ? 1 : clamp((up - GAIN.extendAt) / (1.8 - GAIN.extendAt), 0, 1);
-      I.lunge = I.commitment > 0;
-    } else delete I.commitment;
     if (this.left && up < -GAIN.retreatAt && t - this.lastRetreat > GAIN.repeat) { I.step = 'retreat'; this.lastRetreat = t; }
     const A = this.allow;
     if (!A.feet) I.step = null;
-    if (!A.lunge) { I.lunge = false; if (I.commitment !== undefined) I.commitment = 0; }
+    if (!A.lunge) I.lunge = false;
     if (!A.extend) I.extend = 0;
     if (!A.hand) { I.hand = [0, 0]; I.point = [0, 0]; I.roll = 0; }
     return I;
