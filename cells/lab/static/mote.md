@@ -103,9 +103,30 @@ seen. Nothing in the look fakes a deformation; everything it adds is carried by 
 
 `?look=legacy` is the plain renderer it replaced, for comparison.
 
+## The other network: tinyNeDO
+
+It now starts on **tinyNeDO** v2 (wrong-nebula/tinyNeDO, Apache-2.0; its notice is in `mote/TINYNEDO-NOTICE.txt`,
+its licence in `mote/TINYNEDO-LICENSE.txt`), a distillation of NeDO a tenth the size: 11,272 weights against
+113,574, 32 channels wide against 96. It reads the same nine features a point and gives the same outputs (a direction
+a point, a step size a body), so it drops into the same step: the gradient, the network, the clipped move. What it
+adds is a coarse graph beside the fine one: the points are grown into clusters of about sixteen (66 of them for the
+default body), and two hops over the clusters' own graph carry a message across the whole body each iteration, which
+NeDO's single hop over neighbours would take many iterations to. It was trained, self-supervised, on cloth and on
+Neo-Hookean tetrahedra (which our creature is); its step size is kept within e^−11.5 to e^0.5. It runs eight
+iterations a step by default.
+
+On the GPU it is six kernels an iteration, not twelve, each a thread a point (or a cluster) with its 32 channels in
+registers, the encoder's weights read once a workgroup into shared memory: about a twelfth of NeDO's arithmetic, and
+far fewer dispatches. Its kernels are checked against a CPU copy of the network (`devtools/mote-gpu.mjs … tiny`):
+positions within a few micrometres over a settle, residuals and step size alike.
+
+Tap the solver button to go round: **tinyNeDO**, **NeDO**, **classical**, each taking the body where it is (the
+fingers keep hold). The readout gives the frames a second, the GPU's milliseconds a step and each step's residual,
+for comparing them on the same device.
+
 ## The classical solver
 
-Tap **NeDO** to change to the classical solver on the same body, where it is: vertex block descent (Chen et al.;
+The classical solver takes the same body, where it is: vertex block descent (Chen et al.;
 the same as Squishy's), ten iterations a step at 1/120 s, on the CPU. Without WebGPU it is the only one. It is a fair
 comparison of feel, not of speed: one is a GPU network, the other a CPU Gauss–Seidel loop.
 
@@ -113,8 +134,9 @@ comparison of feel, not of speed: one is a GPU network, the other a CPU Gauss–
 
 - `seed=23`: another world and creature
 - `q=high`: a finer body (h = 13 mm, sharper feet, at some cost in speed)
-- `solver=classic`: the classical solver from the start
-- `it=30`: the network's iterations per step (also the menu at the top)
+- `solver=classic`: the classical solver from the start; `solver=nedo`: NeDO's own network
+- `it=30`: the network's iterations per step (also the menu at the top; each network keeps its own, 8 for
+  tinyNeDO and 15 for NeDO by default)
 - `near`: start beside the nearest piece of food
 - `look=legacy`: the plain renderer
 

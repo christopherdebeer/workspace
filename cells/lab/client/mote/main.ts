@@ -10,6 +10,7 @@ import { noPageZoom } from '../kit/nozoom';
 import { MATTER, makeCreature, type Creature } from './creature';
 import { GpuNedo } from './gpu';
 import { PHYS, parseWeights } from './nedo';
+import { parseTiny, TINY } from './tiny';
 import { Ball, FINGER } from './solver';
 import { BODY, CHUNK, floorHeight, foodNear, makeWorld, type Food } from './world';
 import { icosphere } from './mesh';
@@ -38,13 +39,21 @@ const report: Record<string, unknown> = { seed, verts: n, tets: creature.mesh.nt
 (window as unknown as { __mote: unknown }).__mote = report;
 
 // ─── the solvers ───────────────────────────────────────────────────────────────────────────────────────────────
-type Mode = 'nedo' | 'classic';
+// (two networks on the GPU, tinyNeDO and NeDO's own, both made at the start so a tap changes between them; or the
+// classical solver on the CPU)
+type Net = 'tiny' | 'nedo';
+type Mode = Net | 'classic';
 let mode: Mode = 'classic';
+const gpus: Partial<Record<Net, GpuNedo>> = {};
+/** the network running (the mode's), if one is */
 let gpu: GpuNedo | null = null;
+const NAME: Record<Mode, string> = { tiny: 'tinyNeDO', nedo: 'NeDO', classic: 'classical' };
 const classic = new Ball(creature.mesh, MATTER);
 classic.world = world; classic.gravity = -PHYS.gravity; classic.drag = PHYS.drag;
 const CLASSIC = { dt: 1 / 120, iterations: 10 };
-let iterations = Math.max(1, Math.min(60, Number(qs.get('it') ?? PHYS.iterations) || PHYS.iterations));
+const asked = qs.get('it') ? Math.max(1, Math.min(60, Number(qs.get('it')) || PHYS.iterations)) : 0;
+const its: Record<Net, number> = { tiny: asked || TINY.iterations, nedo: asked || PHYS.iterations };
+let iterations = its.tiny;
 const hold = { k: new Float64Array(n), kt: new Float64Array(3 * n) };
 classic.hold = hold;
 const place = () => {
@@ -52,7 +61,7 @@ const place = () => {
   world.near(s[0], s[2], true);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] + s[k];
   classic.v.fill(0);
-  gpu?.setGrains(world.grains); gpu?.place(s);
+  for (const g of Object.values(gpus)) { g.setGrains(world.grains); g.place(s); }
 };
 place();
 
@@ -61,9 +70,11 @@ let carry: Float64Array | null = null, losses = 0;
 /** the GPU lost (the system took it back: memory, a watchdog, the page in the background): carry on with the
  * classical solver from where it was, and try a fresh device, up to three times */
 function lost(why: string) {
-  if (!gpu) return;
-  const from = Float64Array.from(gpu.x);
+  if (!gpus.tiny && !gpus.nedo) return;
+  const from = Float64Array.from(pos()), was = mode;
+  delete gpus.tiny; delete gpus.nedo;
   gpu = null; classic.x.set(from); classic.v.fill(0); mode = 'classic';
+  if (was !== 'classic') want = was;
   losses++; report.losses = losses; report.lostWhy = why;
   if (losses > 3) { say(`the GPU was lost ${losses} times (${why}): the classical solver`); ui(); return; }
   say(`the GPU was lost (${why}): starting it again…`); ui();
@@ -73,6 +84,8 @@ function lost(why: string) {
   }, 1000);
 }
 
+/** the network to start with: tinyNeDO, unless ?solver=nedo (or the one running when the GPU was lost) */
+let want: Net = qs.get('solver') === 'nedo' ? 'nedo' : 'tiny';
 async function startGpu(): Promise<string> {
   if (qs.get('solver') === 'classic') return 'classical solver (asked for)';
   const nav = navigator as Navigator & { gpu?: GPU };
@@ -80,30 +93,34 @@ async function startGpu(): Promise<string> {
   const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) return 'no WebGPU adapter: the classical solver';
   const device = await adapter.requestDevice();
-  const buf = await (await fetch(`${document.documentElement.dataset.assets ?? ''}nedo.bin`)).arrayBuffer();
-  const w = parseWeights(buf);
+  const at = document.documentElement.dataset.assets ?? '';
+  const [nb, tb] = await Promise.all([fetch(`${at}nedo.bin`), fetch(`${at}tiny_nedo_v2.bin`)].map(async (r) => (await r).arrayBuffer()));
   device.pushErrorScope('validation');
-  gpu = new GpuNedo(device, creature, world, w, MATTER);
+  const made: Partial<Record<Net, GpuNedo>> = { tiny: new GpuNedo(device, creature, world, parseTiny(tb), MATTER), nedo: new GpuNedo(device, creature, world, parseWeights(nb), MATTER) };
   const err = await device.popErrorScope();
-  if (err) { gpu = null; return `WebGPU failed (${err.message.slice(0, 80)}): the classical solver`; }
+  if (err) return `WebGPU failed (${err.message.slice(0, 80)}): the classical solver`;
   device.lost.then((l: { message: string; reason?: string }) => lost(l.message || l.reason || 'no reason given'));
+  Object.assign(gpus, made);
   // carry over where the classical one has it
-  if (carry) gpu.setState(carry, centre(carry)); else gpu.place(world.start);
+  const from = carry ?? classic.x;
+  for (const g of Object.values(gpus)) g.setState(from, centre(from));
   carry = null;
-  mode = 'nedo';
+  gpu = gpus[want]!; mode = want; iterations = its[want];
   report.adapter = (adapter as GPUAdapter & { info?: { vendor?: string; architecture?: string } }).info?.vendor ?? 'webgpu';
+  report.clusters = gpus.tiny!.clusters;
   return '';
 }
 
 /** the creature's points as they are (world, m) */
-const pos = (): ArrayLike<number> => (mode === 'nedo' && gpu ? gpu.x : classic.x);
+const pos = (): ArrayLike<number> => (gpu ? gpu.x : classic.x);
 
 function switchTo(m: Mode) {
-  if (m === mode || (m === 'nedo' && !gpu)) return;
-  const from = pos();
-  if (m === 'classic') { classic.x.set(from); classic.v.fill(0); }
-  else if (gpu) gpu.setState(from, centre(from));
+  if (m === mode || (m !== 'classic' && !gpus[m])) return;
+  const from = Float64Array.from(pos());
+  if (m === 'classic') { classic.x.set(from); classic.v.fill(0); gpu = null; }
+  else { gpu = gpus[m]!; gpu.setState(from, centre(from)); iterations = its[m]; }
   mode = m;
+  setHold();
   ui();
 }
 
@@ -116,7 +133,7 @@ function setHold() {
     hold.k[i] += f.k[q];
     for (let c = 0; c < 3; c++) hold.kt[3 * i + c] += f.k[q] * (f.target[c] + f.off[3 * q + c]);
   });
-  gpu?.setHold(hold.k, hold.kt);
+  for (const g of Object.values(gpus)) g.setHold(hold.k, hold.kt);
 }
 function grab(id: number, p: [number, number, number]) {
   const x = pos(), reach = 0.045, pts: number[] = [], ws: number[] = [], off: number[] = [];
@@ -491,7 +508,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; realT += dt;
   if (preview) previewHand(now);
-  if (mode === 'nedo' && gpu) {
+  if (gpu) {
     // (only once the GPU has finished the last batch, and as many steps as fit in about 10 ms of its time: one,
     // till it's been timed)
     if (!gpu.inFlight) {
@@ -511,7 +528,7 @@ function frame(now: number) {
   }
   const c = centre(pos());
   // (the grains it can meet: those near it, gathered again as it goes)
-  if (world.near(c[0], c[2])) gpu?.setGrains(world.grains);
+  if (world.near(c[0], c[2])) for (const g of Object.values(gpus)) g.setGrains(world.grains);
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
   feed(c, now);
   foodTick(dt, now);
@@ -527,8 +544,8 @@ function readout() {
   frames++;
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
   const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · `;
-  if (mode === 'nedo' && gpu) {
-    el.textContent = head + `NeDO · WebGPU · ${n} points · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}`;
+  if (gpu) {
+    el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;
   } else {
     el.textContent = head + `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted}`;
@@ -537,17 +554,18 @@ function readout() {
 }
 const fmt = (v: number) => (v === 0 ? '0' : v < 0.01 ? v.toExponential(1) : v.toFixed(3));
 
+const itSel = $('iterations') as HTMLSelectElement | null;
 function ui() {
   const got = eatenCount, f = $('food');
   if (f) f.textContent = `${got} eaten`;
   const b = $('solver') as HTMLButtonElement | null;
-  if (b) { b.textContent = mode === 'nedo' ? 'NeDO' : 'classical'; b.disabled = !gpu; }
+  if (b) { b.textContent = NAME[mode]; b.disabled = !gpus.tiny && !gpus.nedo; }
+  if (itSel) { itSel.value = String(iterations); itSel.disabled = mode === 'classic'; }
   report.mode = mode; report.eaten = got;
 }
-$('solver')?.addEventListener('click', () => switchTo(mode === 'nedo' ? 'classic' : 'nedo'));
+$('solver')?.addEventListener('click', () => switchTo(mode === 'tiny' ? 'nedo' : mode === 'nedo' ? 'classic' : 'tiny'));
 $('restart')?.addEventListener('click', () => { fingers.clear(); setHold(); place(); resetFood(); t0 = performance.now(); say(''); ui(); });
-const itSel = $('iterations') as HTMLSelectElement | null;
-if (itSel) { itSel.value = String(iterations); itSel.addEventListener('change', () => { iterations = Number(itSel.value); }); }
+itSel?.addEventListener('change', () => { iterations = Number(itSel.value); if (mode !== 'classic') its[mode] = iterations; });
 
 /** the card's own hand: now and then it takes hold and draws the creature on a little */
 function previewHand(now: number) {

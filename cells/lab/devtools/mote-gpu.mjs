@@ -1,23 +1,23 @@
 // Mote's GPU solver against its CPU reference: the same creature dropped in the same world, step by step, on WebGPU
 // (SwiftShader in headless Chromium) and in plain JavaScript; positions, residuals and the step size should agree.
-// (node cells/lab/devtools/mote-gpu.mjs [h] [steps])
+// (node cells/lab/devtools/mote-gpu.mjs [h] [steps] [nedo|tiny])
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { checks } from './harness.mjs';
 const dir = new URL('../client/mote/', import.meta.url).pathname;
 const entry = `
-import { GpuNedo } from './gpu'; import { CpuNedo, parseWeights, PHYS } from './nedo';
+import { GpuNedo } from './gpu'; import { CpuNedo, parseWeights, PHYS } from './nedo'; import { parseTiny, TINY } from './tiny';
 import { makeCreature, MATTER } from './creature'; import { makeWorld } from './world';
-window.go = async (h, steps) => {
-  const w = parseWeights(await (await fetch('/nedo.bin')).arrayBuffer()), c = makeCreature(7, h), world = makeWorld(7);
+window.go = async (h, steps, net) => {
+  const w = net === 'tiny' ? parseTiny(await (await fetch('/tiny_nedo_v2.bin')).arrayBuffer()) : parseWeights(await (await fetch('/nedo.bin')).arrayBuffer()), it = net === 'tiny' ? TINY.iterations : PHYS.iterations, c = makeCreature(7, h), world = makeWorld(7);
   const d = await (await navigator.gpu.requestAdapter()).requestDevice();
   d.pushErrorScope('validation'); const g = new GpuNedo(d, c, world, w, MATTER);
   let err = await d.popErrorScope(); if (err) return 'validation: ' + err.message;
-  const at = [0.6, 0.12, world.centre(0.6)], cpu = new CpuNedo(c, world, w, MATTER); cpu.place(at); g.place(at);
+  const at = world.start, cpu = new CpuNedo(c, world, w, MATTER); cpu.place(at); g.place(at);
   const out = [];
   for (let s = 0; s < steps; s++) {
-    cpu.step(PHYS.iterations); g.run(1, PHYS.iterations);
+    cpu.step(it); g.run(1, it);
     await d.queue.onSubmittedWorkDone(); await new Promise((r) => setTimeout(r, 30));
     let m = 0; for (let i = 0; i < 3 * c.mesh.n; i++) m = Math.max(m, Math.abs(cpu.x[i] - g.x[i]));
     out.push({ s, diff: m, cpu: [cpu.residualStart, cpu.residual], gpu: [g.residualStart, g.residual], ls: [cpu.logScale[0], g.logScale[0]] });
@@ -25,16 +25,19 @@ window.go = async (h, steps) => {
   return out;
 };`;
 const js = (await build({ stdin: { contents: entry, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'iife' })).outputFiles[0].text;
-const browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader'] });
+const browser = await chromium.launch({ executablePath: (await import('node:fs')).existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined, args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader'] });
 const page = await browser.newPage();
 await page.route('https://mote.test/**', (r) => {
   const u = r.request().url();
+  if (u.endsWith('tiny_nedo_v2.bin')) return r.fulfill({ body: readFileSync(new URL('../static/mote/tiny_nedo_v2.bin', import.meta.url)) });
   if (u.endsWith('nedo.bin')) return r.fulfill({ body: readFileSync(new URL('../static/mote/nedo.bin', import.meta.url)) });
   if (u.endsWith('x.js')) return r.fulfill({ body: js, contentType: 'text/javascript' });
   return r.fulfill({ body: '<script src="/x.js"></script>', contentType: 'text/html' });
 });
 await page.goto('https://mote.test/');
-const res = await page.evaluate(([h, s]) => window.go(h, s), [Number(process.argv[2] ?? 0.03), Number(process.argv[3] ?? 5)]);
+const net = process.argv[4] ?? 'nedo';
+console.log('network:', net);
+const res = await page.evaluate(([h, s, n]) => window.go(h, s, n), [Number(process.argv[2] ?? 0.03), Number(process.argv[3] ?? 5), net]);
 await browser.close();
 const c = checks();
 c.ok('the GPU solver builds and runs without a validation error', Array.isArray(res), res);

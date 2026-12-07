@@ -21,6 +21,7 @@
  */
 import type { Creature, Matter } from './creature';
 import { contacts, type World } from './world';
+import { coarsen, tinyNetwork, type Coarse, type Tiny } from './tiny';
 
 /** the step: as nedo's config.yaml and the squishy ball's, but gravity lightened (in water) and a drag (the water) */
 /** (NeDO ran at 1/300 s; at 1/120 s, the classical solver's step, it still cuts each step's residual 10–100× in fifteen iterations, and two steps a frame keep its time with ours. Friction 1.0, not their 0.6: a creature walks on its feet only if they grip.) */
@@ -119,7 +120,10 @@ export class CpuNedo {
   residualStart = 0; residual = 0;
   private g: Float64Array; private inertial: Float64Array; private cand: Float64Array;
 
-  constructor(readonly c: Creature, readonly world: World, readonly w: Weights, matter: Matter) {
+  /** (for tinyNeDO: the coarse graph) */
+  private coarse: Coarse | null = null;
+  constructor(readonly c: Creature, readonly world: World, readonly w: Weights | Tiny, matter: Matter) {
+    if ('kind' in w) this.coarse = coarsen(c.mesh.n, c.nbrStart, c.nbr);
     const n = (this.n = c.mesh.n);
     this.x = new Float64Array(3 * n); this.v = new Float64Array(3 * n); this.prevV = new Float64Array(3 * n);
     this.lastGrad = new Float64Array(3 * n); this.lastUpdate = new Float64Array(3 * n);
@@ -151,7 +155,8 @@ export class CpuNedo {
       const rms = this.gradient(cand);
       if (it === 0) this.residualStart = rms;
       const feat = this.features(rms), dir = new Float32Array(3 * n);
-      network(this.w, n, this.c.nbrStart, this.c.nbr, feat, this.logScale, dir);
+      if ('kind' in this.w) tinyNetwork(this.w, this.coarse!, n, this.c.nbrStart, this.c.nbr, feat, this.logScale, dir);
+      else network(this.w, n, this.c.nbrStart, this.c.nbr, feat, this.logScale, dir);
       const s = this.logScale.map(Math.exp), prop = new Float64Array(3 * n);
       for (let o = 0; o < 3 * n; o++) prop[o] = cand[o] + s[o % 3] * dir[o];
       this.truncate(cand, prop, prop);

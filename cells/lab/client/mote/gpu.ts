@@ -15,6 +15,7 @@
 import type { Creature, Matter } from './creature';
 import { LAYOUT, PHYS, type Weights } from './nedo';
 import { MAXG, WGSL_FLOOR, type World } from './world';
+import { coarsen, TINY, TOFF, type Tiny } from './tiny';
 
 export class GpuNedo {
   readonly n: number;
@@ -34,13 +35,19 @@ export class GpuNedo {
   /** whether the last run is still on the GPU (run nothing more till it's done: a queue that only grows gets the device lost), and the GPU's time a step, smoothed (ms) */
   inFlight = false; stepMs = 0;
 
-  constructor(readonly device: GPUDevice, readonly c: Creature, readonly world: World, readonly w: Weights, matter: Matter) {
+  /** whether this is tinyNeDO's network (else NeDO's own), and (if so) its coarse graph's size */
+  readonly tiny: boolean; clusters = 0;
+  constructor(readonly device: GPUDevice, readonly c: Creature, readonly world: World, readonly w: Weights | Tiny, matter: Matter) {
     const n = (this.n = c.mesh.n), nt = c.mesh.nt;
+    this.tiny = 'kind' in w;
+    const g = this.tiny ? coarsen(n, c.nbrStart, c.nbr) : null;
+    if (g) this.clusters = g.C;
     this.x = new Float32Array(3 * n);
     this.hold = new Float32Array(4 * n);
     // F: the state and the scratch
-    const fl: [string, number][] = [['x', 3 * n], ['v', 3 * n], ['pv', 3 * n], ['inert', 3 * n], ['cand', 3 * n], ['g', 3 * n], ['lg', 3 * n], ['lu', 3 * n], ['dir', 3 * n], ['hold', 4 * n],
-      ['e1', 96 * n], ['h', 96 * n], ['a', 96 * n], ['m', 96 * n], ['xx', 96 * n], ['y', 96 * n], ['t', 384 * n], ['nn', 96 * n], ['d1', 96 * n], ['red', 112]];
+    const fl: [string, number][] = [['x', 3 * n], ['v', 3 * n], ['pv', 3 * n], ['inert', 3 * n], ['cand', 3 * n], ['g', 3 * n], ['lg', 3 * n], ['lu', 3 * n], ['dir', 3 * n], ['hold', 4 * n], ['red', 112],
+      ...((g ? [['th0', 32 * n], ['tv', 32 * n], ['thl', 32 * n], ['cm', 32 * g.C], ['ch', 32 * g.C], ['co', 32 * g.C]]
+        : [['e1', 96 * n], ['h', 96 * n], ['a', 96 * n], ['m', 96 * n], ['xx', 96 * n], ['y', 96 * n], ['t', 384 * n], ['nn', 96 * n], ['d1', 96 * n]]) as [string, number][])];
     let o = 0;
     for (const [k, len] of fl) { this.off[k] = o; o += len; }
     const fSize = o;
@@ -52,7 +59,8 @@ export class GpuNedo {
     cdata.set(w.all, this.off.wts); cdata.set(c.mass, this.off.mass); cdata.set(c.V, this.off.vol); cdata.set(c.B, this.off.B); cdata.set(c.adjR, this.off.adjR);
     cdata.set(world.waves, this.off.waves);
     // I: the tetrahedra and the graph
-    const il: [string, Uint32Array][] = [['tets', c.mesh.tets], ['adjS', c.adjStart], ['adjT', c.adjTet], ['nbrS', c.nbrStart], ['nbr', c.nbr]];
+    const il: [string, Uint32Array][] = [['tets', c.mesh.tets], ['adjS', c.adjStart], ['adjT', c.adjTet], ['nbrS', c.nbrStart], ['nbr', c.nbr],
+      ...(g ? [['cid', g.id], ['memS', g.memS], ['mem', g.mem], ['cS', g.cS], ['cN', g.cN]] as [string, Uint32Array][] : [])];
     o = 0;
     for (const [k, a] of il) { this.off[k] = o; o += a.length; }
     const idata = new Uint32Array(o);
@@ -74,9 +82,9 @@ export class GpuNedo {
       { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
     ] });
-    const module = d.createShaderModule({ code: shader(this.off, n, w, consts) });
+    const module = d.createShaderModule({ code: shader(this.off, n, w, consts, this.clusters) });
     const pl = d.createPipelineLayout({ bindGroupLayouts: [layout] });
-    for (const k of ['predict', 'grad', 'rms', 'enc0', 'enc2', 'ln1', 'agg', 'proj', 'ln2', 'mlp0', 'mlp2', 'lnO', 'dir0', 'dir2', 'scale', 'apply', 'finish', 'shift'])
+    for (const k of ['predict', 'grad', 'rms', 'apply', 'finish', 'shift', ...(this.tiny ? TINY_KERNELS : NEDO_KERNELS)])
       this.pipes[k] = d.createComputePipeline({ layout: pl, compute: { module, entryPoint: k } });
     this.group = d.createBindGroup({ layout, entries: [0, 1, 2, 3].map((b) => ({ binding: b, resource: { buffer: [this.F, this.C, this.I, this.U][b] } })) });
     this.setGrains(world.grains);
@@ -142,9 +150,14 @@ export class GpuNedo {
       go('predict', n);
       for (let it = 0; it < iterations; it++) {
         go('grad', n); pass.setPipeline(this.pipes.rms); pass.dispatchWorkgroups(1);
-        go('enc0', 96 * n); go('enc2', 96 * n); go('ln1', n); go('agg', 96 * n); go('proj', 96 * n); go('ln2', n);
-        go('mlp0', 384 * n); go('mlp2', 96 * n); go('lnO', n); go('dir0', 96 * n); go('dir2', n);
-        pass.setPipeline(this.pipes.scale); pass.dispatchWorkgroups(1);
+        if (this.tiny) {
+          go('tEnc', n); go('tPool', this.clusters); go('tHop1', this.clusters); go('tHop2', this.clusters); go('tUpd', n);
+          pass.setPipeline(this.pipes.tScale); pass.dispatchWorkgroups(1);
+        } else {
+          go('enc0', 96 * n); go('enc2', 96 * n); go('ln1', n); go('agg', 96 * n); go('proj', 96 * n); go('ln2', n);
+          go('mlp0', 384 * n); go('mlp2', 96 * n); go('lnO', n); go('dir0', 96 * n); go('dir2', n);
+          pass.setPipeline(this.pipes.scale); pass.dispatchWorkgroups(1);
+        }
         go('apply', n);
         if (it === 0) { /* (the first iteration's residual is kept by rms, in red[1]) */ }
       }
@@ -187,9 +200,12 @@ export class GpuNedo {
   }
 }
 
+const NEDO_KERNELS = ['enc0', 'enc2', 'ln1', 'agg', 'proj', 'ln2', 'mlp0', 'mlp2', 'lnO', 'dir0', 'dir2', 'scale'];
+const TINY_KERNELS = ['tEnc', 'tPool', 'tHop1', 'tHop2', 'tUpd', 'tScale'];
+
 /** the WGSL: every kernel, with the buffers' offsets and the network's shape written in */
-export function shader(off: Record<string, number>, n: number, w: Weights, m: { mu: number; lambda: number; alpha: number }): string {
-  const c = (k: string) => `${off[k]}u`, W = (k: string) => `${off.wts + w.offset[k]}u`;
+export function shader(off: Record<string, number>, n: number, w: Weights | Tiny, m: { mu: number; lambda: number; alpha: number }, clusters = 0): string {
+  const c = (k: string) => `${off[k]}u`;
   const f = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : v.toExponential(9));
   void LAYOUT;
   return /* wgsl */ `
@@ -319,6 +335,28 @@ fn feature(i: u32, k: u32) -> f32 {
   return softClip(F[${c('lu')} + 3u * i + k - 6u] / max(exp(F[${c('red')} + 100u + k - 6u]), 1e-30));
 }
 
+${'kind' in w ? tinyKernels(c, off.wts, clusters) : nedoKernels(c, w, f, off.wts)}
+@compute @workgroup_size(64) fn apply(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let s = exp(vec3f(F[${c('red')} + 100u], F[${c('red')} + 101u], F[${c('red')} + 102u]));
+  let p = ld3(${c('cand')}, i);
+  let d = s * ld3(${c('dir')}, i);
+  let moved = clipMove(p, d) * d;
+  st3(${c('lu')}, i, moved); st3(${c('lg')}, i, ld3(${c('g')}, i)); st3(${c('cand')}, i, p + moved);
+}
+@compute @workgroup_size(64) fn finish(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let p = ld3(${c('cand')}, i); let x = ld3(${c('x')}, i);
+  st3(${c('pv')}, i, ld3(${c('v')}, i)); st3(${c('v')}, i, (p - x) / P.dt); st3(${c('x')}, i, p);
+  if (i == 0u) { F[${c('red')} + 1u] = 0.0; }
+}
+`;
+}
+
+/** NeDO's own network, a kernel a layer (one thread a point and channel) */
+function nedoKernels(c: (k: string) => string, w: Weights, f: (v: number) => string, wts: number): string {
+  const W = (k: string) => `${wts + w.offset[k]}u`;
+  return /* wgsl */ `
 @compute @workgroup_size(64) fn enc0(@builtin(global_invocation_id) id: vec3u) {
   let v = id.x / 96u; let o = id.x % 96u; if (v >= N) { return; }
   if (o == 0u && v == 0u && F[${c('red')} + 1u] == 1.0) { F[${c('red')} + 2u] = F[${c('red')}]; }
@@ -402,19 +440,142 @@ fn layerNorm(src: u32, dst: u32, wo: u32, bo: u32, v: u32) {
     F[${c('red')} + 100u + o] = max(${f(PHYS.minLogScale)}, l);
   }
 }
-@compute @workgroup_size(64) fn apply(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x; if (i >= N) { return; }
-  let s = exp(vec3f(F[${c('red')} + 100u], F[${c('red')} + 101u], F[${c('red')} + 102u]));
-  let p = ld3(${c('cand')}, i);
-  let d = s * ld3(${c('dir')}, i);
-  let moved = clipMove(p, d) * d;
-  st3(${c('lu')}, i, moved); st3(${c('lg')}, i, ld3(${c('g')}, i)); st3(${c('cand')}, i, p + moved);
+`;
 }
-@compute @workgroup_size(64) fn finish(@builtin(global_invocation_id) id: vec3u) {
+
+/**
+ * tinyNeDO's network: a thread a point (or a cluster) for each stage, its 32 channels in registers. The encoder's
+ * weights (the first 1,536) are read once a workgroup into its shared memory.
+ */
+function tinyKernels(c: (k: string) => string, wts: number, clusters: number): string {
+  const T = (k: keyof typeof TOFF) => `${wts + TOFF[k]}u`;
+  return /* wgsl */ `
+const NC = ${clusters}u;
+var<workgroup> ws1: array<f32, 1536>;
+fn tanhS(x: f32) -> f32 { return tanh(clamp(x, -15.0, 15.0)); }
+fn siluS(x: f32) -> f32 { return x / (1.0 + exp(-clamp(x, -20.0, 20.0))); }
+
+@compute @workgroup_size(64) fn tEnc(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_id) lid: vec3u) {
+  for (var k = lid.x; k < 1536u; k += 64u) { ws1[k] = C[${wts}u + k]; }
+  workgroupBarrier();
   let i = id.x; if (i >= N) { return; }
-  let p = ld3(${c('cand')}, i); let x = ld3(${c('x')}, i);
-  st3(${c('pv')}, i, ld3(${c('v')}, i)); st3(${c('v')}, i, (p - x) / P.dt); st3(${c('x')}, i, p);
-  if (i == 0u) { F[${c('red')} + 1u] = 0.0; }
+  if (i == 0u && F[${c('red')} + 1u] == 1.0) { F[${c('red')} + 2u] = F[${c('red')}]; }
+  var fe: array<f32, 9>;
+  for (var k = 0u; k < 9u; k++) { fe[k] = feature(i, k); }
+  var h1: array<f32, 32>;
+  for (var o = 0u; o < 32u; o++) {
+    var s = ws1[${TOFF.b1}u + o];
+    for (var k = 0u; k < 9u; k++) { s += fe[k] * ws1[k * 32u + o]; }
+    h1[o] = siluS(s);
+  }
+  var h0: array<f32, 32>; var mean = 0.0;
+  for (var o = 0u; o < 32u; o++) {
+    var s = ws1[${TOFF.b2}u + o];
+    for (var k = 0u; k < 32u; k++) { s += h1[k] * ws1[${TOFF.w2}u + k * 32u + o]; }
+    h0[o] = s; mean += s;
+  }
+  mean /= 32.0;
+  var vr = 0.0;
+  for (var o = 0u; o < 32u; o++) { let d = h0[o] - mean; vr += d * d; }
+  let inv = inverseSqrt(vr / 32.0 + 1e-5);
+  for (var o = 0u; o < 32u; o++) {
+    F[${c('th0')} + 32u * i + o] = h0[o];
+    F[${c('tv')} + 32u * i + o] = (h0[o] - mean) * inv * ws1[${TOFF.g1}u + o] + ws1[${TOFF.be1}u + o];
+  }
+}
+
+/** each cluster: the mean of its points' encodings */
+@compute @workgroup_size(64) fn tPool(@builtin(global_invocation_id) id: vec3u) {
+  let q = id.x; if (q >= NC) { return; }
+  let s0 = I[${c('memS')} + q]; let s1 = I[${c('memS')} + q + 1u];
+  var acc: array<f32, 32>;
+  for (var e = s0; e < s1; e++) { let b = ${c('tv')} + 32u * I[${c('mem')} + e]; for (var o = 0u; o < 32u; o++) { acc[o] += F[b + o]; } }
+  let k = 1.0 / f32(max(s1 - s0, 1u));
+  for (var o = 0u; o < 32u; o++) { F[${c('cm')} + 32u * q + o] = acc[o] * k; }
+}
+
+/** a hop over the cluster graph: the mean over a cluster's neighbours (itself among them), then a linear layer */
+fn hop(q: u32, src: u32, dst: u32, wo: u32, bo: u32, act: bool) {
+  let s0 = I[${c('cS')} + q]; let s1 = I[${c('cS')} + q + 1u];
+  var mm: array<f32, 32>;
+  for (var e = s0; e < s1; e++) { let b = src + 32u * I[${c('cN')} + e]; for (var o = 0u; o < 32u; o++) { mm[o] += F[b + o]; } }
+  let k = 1.0 / f32(max(s1 - s0, 1u));
+  for (var o = 0u; o < 32u; o++) {
+    var s = C[bo + o];
+    for (var j = 0u; j < 32u; j++) { s += mm[j] * k * C[wo + j * 32u + o]; }
+    F[dst + 32u * q + o] = select(s, siluS(s), act);
+  }
+}
+@compute @workgroup_size(64) fn tHop1(@builtin(global_invocation_id) id: vec3u) { if (id.x < NC) { hop(id.x, ${c('cm')}, ${c('ch')}, ${T('c1w')}, ${T('c1b')}, true); } }
+@compute @workgroup_size(64) fn tHop2(@builtin(global_invocation_id) id: vec3u) { if (id.x < NC) { hop(id.x, ${c('ch')}, ${c('co')}, ${T('c2w')}, ${T('c2b')}, false); } }
+
+/** each point: its neighbours' message and its cluster's, the MLP, the direction head */
+@compute @workgroup_size(64) fn tUpd(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let s0 = I[${c('nbrS')} + i]; let s1 = I[${c('nbrS')} + i + 1u];
+  var mm: array<f32, 32>;
+  for (var e = s0; e < s1; e++) { let b = ${c('tv')} + 32u * I[${c('nbr')} + e]; for (var o = 0u; o < 32u; o++) { mm[o] += F[b + o]; } }
+  let k = 1.0 / f32(max(s1 - s0, 1u));
+  let cb = ${c('co')} + 32u * I[${c('cid')} + i];
+  var r: array<f32, 32>; var mean = 0.0;
+  for (var o = 0u; o < 32u; o++) {
+    var s = F[${c('th0')} + 32u * i + o] + F[cb + o] + C[${T('pb')} + o];
+    for (var j = 0u; j < 32u; j++) { s += mm[j] * k * C[${T('pw')} + j * 32u + o]; }
+    r[o] = s; mean += s;
+  }
+  mean /= 32.0;
+  var vr = 0.0;
+  for (var o = 0u; o < 32u; o++) { let d = r[o] - mean; vr += d * d; }
+  var inv = inverseSqrt(vr / 32.0 + 1e-5);
+  var rl: array<f32, 32>;
+  for (var o = 0u; o < 32u; o++) { rl[o] = (r[o] - mean) * inv; }
+  var mid: array<f32, 64>;
+  for (var o = 0u; o < 64u; o++) {
+    var s = C[${T('b3')} + o];
+    for (var j = 0u; j < 32u; j++) { s += rl[j] * C[${T('w3')} + j * 64u + o]; }
+    mid[o] = gelu(s);
+  }
+  var h: array<f32, 32>; mean = 0.0;
+  for (var o = 0u; o < 32u; o++) {
+    var s = r[o] + C[${T('b4')} + o];
+    for (var j = 0u; j < 64u; j++) { s += mid[j] * C[${T('w4')} + j * 32u + o]; }
+    h[o] = s; mean += s;
+  }
+  mean /= 32.0;
+  vr = 0.0;
+  for (var o = 0u; o < 32u; o++) { let d = h[o] - mean; vr += d * d; }
+  inv = inverseSqrt(vr / 32.0 + 1e-5);
+  for (var o = 0u; o < 32u; o++) { h[o] = (h[o] - mean) * inv; F[${c('thl')} + 32u * i + o] = h[o]; }
+  var dh: array<f32, 32>;
+  for (var o = 0u; o < 32u; o++) {
+    var s = C[${T('d1b')} + o];
+    for (var j = 0u; j < 32u; j++) { s += h[j] * C[${T('d1w')} + j * 32u + o]; }
+    dh[o] = siluS(s);
+  }
+  for (var o = 0u; o < 3u; o++) {
+    var s = C[${T('d2b')} + o];
+    for (var j = 0u; j < 32u; j++) { s += dh[j] * C[${T('d2w')} + j * 4u + o]; }
+    F[${c('dir')} + 3u * i + o] = tanhS(s);
+  }
+}
+
+/** the step size: from the mean over the points of the last layer norm; red[100..102] its log, kept in [${TINY.minLog}, ${TINY.maxLog}] */
+@compute @workgroup_size(32) fn tScale(@builtin(local_invocation_id) lid: vec3u) {
+  let o = lid.x;
+  var s = 0.0;
+  for (var v = 0u; v < N; v++) { s += F[${c('thl')} + 32u * v + o]; }
+  wvec[o] = s / f32(N);
+  workgroupBarrier();
+  var h = C[${T('s1b')} + o];
+  for (var k = 0u; k < 32u; k++) { h += wvec[k] * C[${T('s1w')} + k * 32u + o]; }
+  workgroupBarrier();
+  wvec[o] = siluS(h);
+  workgroupBarrier();
+  if (o < 3u) {
+    var z = C[${T('s2b')} + o];
+    for (var k = 0u; k < 32u; k++) { z += wvec[k] * C[${T('s2w')} + k * 4u + o]; }
+    F[${c('red')} + 100u + o] = clamp(F[${c('red')} + 100u + o] + 2.0 * tanhS(z * 0.5) - 1.0, ${TINY.minLog.toFixed(1)}, ${TINY.maxLog.toFixed(1)});
+  }
 }
 `;
 }
