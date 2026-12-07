@@ -8,15 +8,17 @@
  * every edge of every tetrahedron, both ways, and each point to itself (as in nedo/solver/solver.py).
  */
 import { seeded } from '../kit/rng';
-import { bary, blobMesh, inv3, skinOf, volume, type Shape, type Skin, type TetMesh } from './mesh';
+import { blobMesh, inv3, skinOf, volume, type Shape, type Skin, type TetMesh } from './mesh';
+import { blob, embed, placed, repeat, type Embedded } from './blobs';
 
 export interface Creature {
   mesh: TetMesh; skin: Skin & { rest: Float64Array }; shape: Shape;
   mass: Float64Array; V: Float64Array; B: Float64Array;
   adjStart: Uint32Array; adjTet: Uint32Array; adjR: Float64Array;
   nbrStart: Uint32Array; nbr: Uint32Array;
-  /** fixed points inside it (the nucleus first): tetrahedron, four weights, and the size drawn */
-  inner: { tet: number; w: number[]; size: number }[];
+  /** its organs, irregular blobs fixed point by point in its tetrahedra (so squashed and stretched with it): the
+   * nucleus, and the rest (round vesicles and long mitochondria) all in one */
+  inner: { nucleus: Embedded; bodies: Embedded; count: number };
   hue: number;
 }
 
@@ -48,7 +50,7 @@ export function makeCreature(seed: number, h = 0.0165): Creature {
   for (let i = 0; i < 400; i++) { const u = 2 * r() - 1, t = 6.283 * r(), s = Math.sqrt(1 - u * u); R = Math.max(R, shape(s * Math.cos(t), u, s * Math.sin(t))); }
   const mesh = blobMesh(shape, R * 1.05, h);
   const skin = skinOf(mesh, 4, shape);
-  return { ...topology(mesh, MATTER.rho), mesh, skin, shape, inner: organelles(mesh, r), hue: r() };
+  return { ...topology(mesh, MATTER.rho), mesh, skin, shape, inner: organelles(mesh, shape, r), hue: r() };
 }
 
 function topology(mesh: TetMesh, rho: number) {
@@ -78,17 +80,26 @@ function topology(mesh: TetMesh, rho: number) {
   return { mass, V, B, adjStart, adjTet, adjR, nbrStart, nbr };
 }
 
-/** the nucleus, near the middle, and organelles scattered inside: each fixed in the tetrahedron it falls in */
-function organelles(mesh: TetMesh, r: () => number) {
-  const out: Creature['inner'] = [], w = new Float64Array(4);
-  const place = (p: number[], size: number) => {
-    let best = -1, bm = -Infinity;
-    for (let t = 0; t < mesh.nt; t++) { bary(mesh.rest, mesh.tets, t, p, w); const m = Math.min(w[0], w[1], w[2], w[3]); if (m > bm) { bm = m; best = t; } }
-    if (bm < -0.05) return;
-    bary(mesh.rest, mesh.tets, best, p, w);
-    out.push({ tet: best, w: [...w], size });
-  };
-  place([0.01 * (r() - 0.5), 0.003, 0.01 * (r() - 0.5)], 0.018);
-  for (let k = 0; k < 16; k++) place([(r() - 0.5) * 0.08, (r() - 0.5) * 0.04, (r() - 0.5) * 0.06], 0.003 + 0.005 * r());
-  return out;
+/** the nucleus, near the middle, and organelles scattered inside, each an irregular blob fixed in the tetrahedra */
+function organelles(mesh: TetMesh, shape: Shape, r: () => number): Creature['inner'] {
+  const { rest, tets, nt } = mesh;
+  const nb = blob(r, 3, 5, 0.35), at = [0.01 * (r() - 0.5), 0.003, 0.01 * (r() - 0.5)];
+  const nucleus = embed(rest, tets, nt, placed(nb, at, [0.019, 0.016, 0.017], r), nb.tris);
+  // (the rest: each a blob of the same mesh, so one draw: round vesicles and long mitochondria, kept well inside)
+  const pts: number[] = [], count = 15;
+  let tris: Uint32Array | null = null, n = 0;
+  for (let k = 0; k < count; k++) {
+    const b = blob(r, 2, 4, 0.4);
+    tris ??= b.tris; n = b.n;
+    let p: number[];
+    for (;;) {
+      p = [(r() - 0.5) * 0.08, (r() - 0.5) * 0.05, (r() - 0.5) * 0.07];
+      const d = Math.hypot(p[0], p[1], p[2]);
+      if (d < 0.6 * shape(p[0] / d, p[1] / d, p[2] / d) && Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]) > 0.024) break;
+    }
+    const long = r() < 0.4, s = 0.0035 + 0.003 * r();
+    pts.push(...placed(b, p, long ? [s * 2.6, s * 0.8, s * 0.8] : [s, s, s], r));
+  }
+  const bodies = embed(rest, tets, nt, Float64Array.from(pts), repeat(tris!, n, count));
+  return { nucleus, bodies, count };
 }

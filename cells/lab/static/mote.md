@@ -12,7 +12,14 @@ each gate and one at the end.
 Everything comes from the seed (`?seed=7` is the default): the floor's undulation, the channel's course and width, the
 grains, the gates, and the creature itself: a nearly round body bristling with 26–35 short, narrow feet all round it,
 so that pulled over the floor it walks on them, or rolls; filled with tetrahedra, as soft as jelly a little set
-(5 kPa), with a nucleus and organelles fixed inside it and carried as it squashes.
+(5 kPa). Inside it are a nucleus, round vesicles and long mitochondria, each an irregular blob fixed point by point
+in its tetrahedra (as the skin is), so they squash, stretch and shear with it rather than riding along as balls.
+
+The food is soft too, by itself: each piece an irregular jelly lying on the floor, every point on a spring to its
+place and pulled by its neighbours, dented where the creature presses on it and wobbling back. Reached, it is
+swallowed: drawn inside in half a second, fixed in the creature's tetrahedra as an organ is, carried as it squashes,
+and after a few seconds dissolving away. (It isn't a third body in the solve: our port has no body-on-body
+contact, so the food's jelly is its own small spring model, pushed by the creature's surface points.)
 
 ## The solver: NeDO
 
@@ -73,6 +80,7 @@ comparison of feel, not of speed: one is a GPU network, the other a CPU Gauss–
 - `q=high`: a finer body (h = 13 mm, sharper feet, at some cost in speed)
 - `solver=classic`: the classical solver from the start
 - `it=30`: the network's iterations per step (also the menu at the top)
+- `near`: start beside the first piece of food
 
 ## Notes
 

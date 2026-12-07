@@ -284,6 +284,7 @@ export const EXPERIMENTS: Experiment[] = [
       { label: 'another channel', query: 'seed=23' },
       { label: 'a finer body', query: 'q=high' },
       { label: 'the classical solver', query: 'solver=classic' },
+      { label: 'beside the food', query: 'near' },
     ],
   },
   {

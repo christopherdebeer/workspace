@@ -38,7 +38,7 @@ c.ok('its tetrahedra all the right way out', inv0 === 0, inv0);
 const mass = k1.mass.reduce((a, b) => a + b, 0);
 c.ok('its mass about that of its volume of water (1–3 kg)', mass > 1 && mass < 3, mass);
 c.ok('its graph: every point its own neighbour', [...Array(k1.mesh.n).keys()].every((i) => k1.nbr.subarray(k1.nbrStart[i], k1.nbrStart[i + 1]).includes(i)));
-c.ok('a nucleus and organelles inside', k1.inner.length >= 10, k1.inner.length);
+c.ok('a nucleus and organelles inside, soft blobs fixed in its tetrahedra', k1.inner.nucleus.n > 100 && k1.inner.count >= 10 && [...k1.inner.bodies.tet].every((t) => t < k1.mesh.nt), k1.inner.count);
 
 // dropped
 const sim = new M.CpuNedo(k1, w1, w, M.MATTER);
