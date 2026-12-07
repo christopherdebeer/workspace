@@ -102,7 +102,7 @@ export function network(w: Weights, n: number, nbrStart: Uint32Array, nbr: Uint3
   const s1 = new Float32Array(96), z = new Float32Array(3);
   linear(w.s0w, w.s0b, mean, 0, 96, s1, 0, 96, silu);
   linear(w.s2w, w.s2b, s1, 0, 96, z, 0, 3);
-  for (let c = 0; c < 3; c++) logScale[c] = Math.max(PHYS.minLogScale, logScale[c] + 2 * Math.tanh(z[c] / 2) - 1);
+  for (let c = 0; c < 3; c++) logScale[c] = Math.min(0.5, Math.max(PHYS.minLogScale, logScale[c] + 2 * Math.tanh(z[c] / 2) - 1));
 }
 
 /** fingers: for each point held, its spring's stiffness, and stiffness times where it is held to */

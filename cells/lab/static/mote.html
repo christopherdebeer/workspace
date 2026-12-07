@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#02040a">
   <title>Mote</title>
+  <!-- (Eruda, a console on the page for phones: loaded first, so it catches errors while it starts; ?eruda=0 hides it) -->
+  <script src="https://cdn.jsdelivr.net/npm/eruda@3.4.1/eruda.min.js"></script>
+  <script>try { if (!/[?&]eruda=0/.test(location.search) && !/[?&]preview/.test(location.search)) eruda.init(); } catch (e) { /* runs without it */ }</script>
   <style>
     html, body { margin: 0; height: 100%; background: #02040a; overflow: hidden; touch-action: none; }
     body { color: #cfe3f2; font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; -webkit-user-select: none; user-select: none; }

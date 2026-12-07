@@ -19,6 +19,18 @@ import { seeded } from '../kit/rng';
 import { Darkfield } from './look/darkfield';
 
 noPageZoom();
+// ─── what goes wrong, caught: on the page (the message line) and in the console (eruda, on a phone) ───────────
+const report0: Record<string, unknown> = {};
+const errors: string[] = [];
+function fault(kind: string, detail: unknown) {
+  const text = `${kind}: ${detail instanceof Error ? `${detail.message}\n${detail.stack ?? ''}` : typeof detail === 'string' ? detail : JSON.stringify(detail)}`;
+  console.error('[mote]', text);
+  errors.push(text.slice(0, 300)); if (errors.length > 20) errors.shift();
+  report0.errors = errors;
+  const m = document.getElementById('message'); if (m) m.textContent = text.split('\n')[0].slice(0, 160);
+}
+addEventListener('error', (e) => fault('error', e.error ?? e.message));
+addEventListener('unhandledrejection', (e) => fault('unhandled rejection', e.reason));
 const qs = new URLSearchParams(location.search);
 const preview = qs.has('preview');
 const seed = Number(qs.get('seed') ?? 7) || 7;
@@ -35,7 +47,7 @@ if (qs.has('near')) {
 }
 const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016);
 const n = creature.mesh.n;
-const report: Record<string, unknown> = { seed, verts: n, tets: creature.mesh.nt };
+const report: Record<string, unknown> = Object.assign(report0, { seed, verts: n, tets: creature.mesh.nt });
 (window as unknown as { __mote: unknown }).__mote = report;
 
 // ─── the solvers ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -99,7 +111,12 @@ async function startGpu(): Promise<string> {
   const made: Partial<Record<Net, GpuNedo>> = { tiny: new GpuNedo(device, creature, world, parseTiny(tb), MATTER), nedo: new GpuNedo(device, creature, world, parseWeights(nb), MATTER) };
   const err = await device.popErrorScope();
   if (err) return `WebGPU failed (${err.message.slice(0, 80)}): the classical solver`;
-  device.lost.then((l: { message: string; reason?: string }) => lost(l.message || l.reason || 'no reason given'));
+  device.lost.then((l: { message: string; reason?: string }) => { fault('GPU device lost', l.message || l.reason || 'no reason given'); lost(l.message || l.reason || 'no reason given'); });
+  (device as unknown as { onuncapturederror: (e: { error: { message: string } }) => void }).onuncapturederror = (e) => fault('WebGPU', e.error.message);
+  for (const [k, g] of Object.entries(made) as [Net, GpuNedo][]) {
+    g.compiled.then((ms) => { for (const m of ms) (m.startsWith('error') ? fault : (a: string, b: string) => console.warn('[mote]', a, b))(`${NAME[k]} shader`, m); });
+    g.onBad = (why) => recover(k, why);
+  }
   Object.assign(gpus, made);
   // carry over where the classical one has it
   const from = carry ?? classic.x;
@@ -111,6 +128,15 @@ async function startGpu(): Promise<string> {
   return '';
 }
 
+/** a network's step went to NaN: put the body back where it last was good (its history fresh), and log what it saw */
+let recoveries = 0;
+function recover(k: Net, why: Record<string, unknown>) {
+  const g = gpus[k];
+  if (!g) return;
+  recoveries++; report.recoveries = recoveries;
+  fault(`${NAME[k]} NaN (recovered, ${recoveries})`, { ...why, iterations, steps, mode });
+  g.setState(g.x, centre(g.x)); g.setHold(hold.k, hold.kt);
+}
 /** the creature's points as they are (world, m) */
 const pos = (): ArrayLike<number> => (gpu ? gpu.x : classic.x);
 
@@ -449,7 +475,12 @@ function send(d: Drawable, p: Float32Array, nrm: Float32Array, tris: ArrayLike<n
 updateSkin();
 const skinMesh = mesh(skinPos, skinNrm, skin.tris, undefined, true);
 // (the look: volumetric darkfield, or the plain one it replaced, at ?look=legacy)
-const dark = qs.get('look') === 'legacy' ? null : new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodRest, foodTris }, preview ? 0.6 : 1);
+let dark: Darkfield | null = null;
+if (qs.get('look') !== 'legacy') {
+  try { dark = new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodRest, foodTris }, preview ? 0.6 : 1); }
+  catch (e) { fault('darkfield (the plain look instead)', e); }
+}
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fault('WebGL context lost', 'the drawing went (the GPU reset?): reload'); });
 report.look = dark ? 'darkfield' : 'legacy';
 
 function hsl(h: number, s: number, l: number): [number, number, number] {
@@ -504,7 +535,13 @@ function draw(now: number) {
 
 // ─── the loop ──────────────────────────────────────────────────────────────────────────────────────────────────
 let steps = 1, last = performance.now(), simT = 0, realT = 0, frames = 0, fps = 0, simSpeed = 0;
+/** a frame: whatever throws in it is caught and shown, and the next frame comes anyway (an uncaught throw here used
+ * to stop the loop, and the page went still or black) */
 function frame(now: number) {
+  try { step(now); } catch (e) { fault('frame', e); }
+  requestAnimationFrame(frame);
+}
+function step(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; realT += dt;
   if (preview) previewHand(now);
@@ -522,7 +559,9 @@ function frame(now: number) {
     if (Math.hypot(c[0] - O[0], c[1] - O[1], c[2] - O[2]) > 0.25) { gpu.recentre([c[0], c[1], c[2]]); setHold(); }
   } else {
     const t1 = performance.now();
+    const good = Float64Array.from(classic.x);
     for (let s = 0; s < 2; s++) classic.step(CLASSIC.dt, CLASSIC.iterations);
+    if (!classic.x.every(Number.isFinite)) { recoveries++; report.recoveries = recoveries; fault(`classical NaN (recovered, ${recoveries})`, { residual: classic.residual }); classic.x.set(good); classic.v.fill(0); }
     simT += 2 * CLASSIC.dt;
     report.classicMs = performance.now() - t1;
   }
@@ -532,9 +571,9 @@ function frame(now: number) {
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
   feed(c, now);
   foodTick(dt, now);
-  draw(now);
+  try { draw(now); } catch (e) { fault('draw', e); }
+  const err = gl.getError(); if (err && !report.glError) { report.glError = err; fault('WebGL', `error 0x${err.toString(16)}`); }
   readout();
-  requestAnimationFrame(frame);
 }
 
 function readout() {
@@ -545,7 +584,7 @@ function readout() {
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
   const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · `;
   if (gpu) {
-    el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}`;
+    el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}${recoveries ? ` · NaN recovered ×${recoveries}` : ''}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;
   } else {
     el.textContent = head + `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted}`;

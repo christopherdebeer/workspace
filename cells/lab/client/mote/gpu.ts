@@ -35,6 +35,10 @@ export class GpuNedo {
   /** whether the last run is still on the GPU (run nothing more till it's done: a queue that only grows gets the device lost), and the GPU's time a step, smoothed (ms) */
   inFlight = false; stepMs = 0;
 
+  /** the shader's compile messages */
+  compiled: Promise<string[]> = Promise.resolve([]);
+  /** called when a read back holds a NaN or an infinity (the positions kept are the last good ones) */
+  onBad: ((why: Record<string, unknown>) => void) | null = null;
   /** whether this is tinyNeDO's network (else NeDO's own), and (if so) its coarse graph's size */
   readonly tiny: boolean; clusters = 0;
   constructor(readonly device: GPUDevice, readonly c: Creature, readonly world: World, readonly w: Weights | Tiny, matter: Matter) {
@@ -83,6 +87,8 @@ export class GpuNedo {
       { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
     ] });
     const module = d.createShaderModule({ code: shader(this.off, n, w, consts, this.clusters) });
+    // (the shader's compile messages, warnings and errors, for the page to log)
+    this.compiled = module.getCompilationInfo().then((info: any) => info.messages.map((m: any) => `${m.type} ${m.lineNum}:${m.linePos} ${m.message}`)).catch(() => []);
     const pl = d.createPipelineLayout({ bindGroupLayouts: [layout] });
     for (const k of ['predict', 'grad', 'rms', 'apply', 'finish', 'shift', ...(this.tiny ? TINY_KERNELS : NEDO_KERNELS)])
       this.pipes[k] = d.createComputePipeline({ layout: pl, compute: { module, entryPoint: k } });
@@ -184,8 +190,17 @@ export class GpuNedo {
       const t0 = performance.now(), O = [...this.origin], buf = this.staging[k];
       buf.mapAsync(GPUMapMode.READ).then(() => {
         const a = new Float32Array(buf.getMappedRange());
-        for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) this.x[3 * i + c] = a[3 * i + c] + O[c];
         const red = a.subarray(3 * n);
+        // (not a number anywhere: keep the last good positions, and say so: the page puts it back from them)
+        let bad = !Number.isFinite(red[0]) || !Number.isFinite(red[100]) || !Number.isFinite(red[101]) || !Number.isFinite(red[102]);
+        for (let i = 0; i < 3 * n && !bad; i++) if (!Number.isFinite(a[i])) bad = true;
+        if (bad) {
+          const why = { residual: red[0], first: red[2], logScale: [red[100], red[101], red[102]], firstBadPoint: [...a.subarray(0, 3 * n)].findIndex((v) => !Number.isFinite(v)) };
+          buf.unmap(); this.busy[k] = false;
+          this.onBad?.(why);
+          return;
+        }
+        for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) this.x[3 * i + c] = a[3 * i + c] + O[c];
         this.residual = red[0]; this.residualStart = red[2]; this.logScale = [red[100], red[101], red[102]];
         buf.unmap(); this.busy[k] = false; this.gpuMs = performance.now() - t0;
       }).catch(() => { this.busy[k] = false; });
@@ -320,8 +335,10 @@ fn contact(gap: f32, nrm: vec3f, slip: vec3f) -> vec3f {
   }
 }
 
-fn softClip(v: f32) -> f32 { return 10.0 * tanh(v / 10.0); }
-fn silu(v: f32) -> f32 { return v / (1.0 + exp(-v)); }
+// (tanh and exp clamped: Metal's tanh of a large argument is NaN, not ±1, and one NaN spreads through the body in a step)
+fn tanhS(x: f32) -> f32 { return tanh(clamp(x, -15.0, 15.0)); }
+fn softClip(v: f32) -> f32 { return 10.0 * tanhS(v / 10.0); }
+fn silu(v: f32) -> f32 { return v / (1.0 + exp(-clamp(v, -20.0, 20.0))); }
 fn erf_(x: f32) -> f32 {
   let s = sign(x); let a = abs(x); let t = 1.0 / (1.0 + 0.3275911 * a);
   return s * (1.0 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-a * a));
@@ -418,7 +435,7 @@ fn layerNorm(src: u32, dst: u32, wo: u32, bo: u32, v: u32) {
   for (var o = 0u; o < 3u; o++) {
     var s = C[${W('d2b')} + o];
     for (var k = 0u; k < 96u; k++) { s += C[${W('d2w')} + o * 96u + k] * F[${c('d1')} + 96u * v + k]; }
-    F[${c('dir')} + 3u * v + o] = tanh(s);
+    F[${c('dir')} + 3u * v + o] = tanhS(s);
   }
 }
 /** the step size: the mean over the points of the output norm, through the scale head; red[100..102] its log */
@@ -436,8 +453,9 @@ fn layerNorm(src: u32, dst: u32, wo: u32, bo: u32, v: u32) {
   if (o < 3u) {
     var z = C[${W('s2b')} + o];
     for (var k = 0u; k < 96u; k++) { z += C[${W('s2w')} + o * 96u + k] * wvec[k]; }
-    let l = F[${c('red')} + 100u + o] + 2.0 * tanh(z * 0.5) - 1.0;
-    F[${c('red')} + 100u + o] = max(${f(PHYS.minLogScale)}, l);
+    let l = F[${c('red')} + 100u + o] + 2.0 * tanhS(z * 0.5) - 1.0;
+    // (and kept below e^0.5: unbounded, a body stuck against a grain had it climb till exp() overflowed)
+    F[${c('red')} + 100u + o] = clamp(l, ${f(PHYS.minLogScale)}, 0.5);
   }
 }
 `;
@@ -452,7 +470,6 @@ function tinyKernels(c: (k: string) => string, wts: number, clusters: number): s
   return /* wgsl */ `
 const NC = ${clusters}u;
 var<workgroup> ws1: array<f32, 1536>;
-fn tanhS(x: f32) -> f32 { return tanh(clamp(x, -15.0, 15.0)); }
 fn siluS(x: f32) -> f32 { return x / (1.0 + exp(-clamp(x, -20.0, 20.0))); }
 
 @compute @workgroup_size(64) fn tEnc(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_id) lid: vec3u) {
