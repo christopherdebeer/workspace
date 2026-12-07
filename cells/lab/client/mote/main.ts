@@ -239,7 +239,7 @@ function handTick() {
 void FINGER;
 
 // ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
-const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.46, at: [...world.start] as number[] };
+const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.92, at: [...world.start] as number[] };
 function eye(): number[] {
   return [cam.at[0] + cam.dist * Math.cos(cam.el) * Math.sin(cam.az), cam.at[1] + cam.dist * Math.sin(cam.el), cam.at[2] + cam.dist * Math.cos(cam.el) * Math.cos(cam.az)];
 }
