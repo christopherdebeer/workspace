@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:447ce7240aef9fbb202a9e2d04010ec4e04c909eada60b2e193fb67065526d19",
-  "syncedAt": "2026-12-07T14:58:01.767Z",
+  "treeVersion": "tree:1619ba28f4141242ecfb7d9a65a03dc390a30da53ec97e2bd418d1d3a53cd92b",
+  "syncedAt": "2026-12-07T15:02:27.932Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -2824,7 +2824,7 @@
     "static/markovs/s-vig5.png": "sha256:e354fc6bdd6bcceee6e5a3c3b92c460615a1aa22285db48dc0ef8e2a7b73e47b",
     "static/mistwood.html": "sha256:e96d5003b4130e410f1834b590ee1652028e44812de1dd34a1e2765f1b12d672",
     "static/mistwood.md": "sha256:08f968c2c7ac392b66214821978628fe935371623cb16253613280db960335dd",
-    "static/mote.html": "sha256:23c3bd570c9c1966e6c988c729313f8f0b91e5158424238bf0f9b705e07f2d94",
+    "static/mote.html": "sha256:1509781414c3090133a2830e30de8864ccc00da9cd6b4472c9777a5dd8d688aa",
     "static/mote.md": "sha256:926aa352bad0a46da60383894f1f655a4a8540d299bfe7805dbcbd96a3d4836a",
     "static/mote/NEDO-LICENSE.txt": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "static/mote/nedo.bin": "sha256:10b6ec1a81bfd60e0c26e8969f3de7c6c51c1bf46fdcf5918faa757c380fa3cf",

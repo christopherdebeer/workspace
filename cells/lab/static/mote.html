@@ -14,7 +14,7 @@
     nav > * { pointer-events: auto; }
     nav a, nav button, nav select { color: #cfe3f2; letter-spacing: .08em; text-decoration: none; padding: 4px 2px; opacity: .85; }
     nav button:disabled { opacity: .35; cursor: default; }
-    nav .grow { flex: 1; }
+    nav { white-space: nowrap; gap: 12px; } nav .grow { flex: 1; }
     #food { font-variant-numeric: tabular-nums; color: #ffc87a; }
     #food::before { content: "●  "; font-size: 9px; vertical-align: 2px; }
     #message { position: fixed; left: 0; right: 0; top: calc(max(12px, env(safe-area-inset-top)) + 34px); text-align: center; opacity: .8; pointer-events: none; }
