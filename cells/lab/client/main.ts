@@ -19,6 +19,7 @@ const experiments: Record<string, () => Promise<unknown>> = {
   marbles: () => import('./marbles/main'),
   squishy: () => import('./squishy/main'),
   'squishy-lab': () => import('./squishy-lab/main'),
+  mote: () => import('./mote/main'),
   fungi: () => import('./fungi/main'),
   markovs: () => import('./markovs/main'),
   crystals: () => import('./crystals/main'),

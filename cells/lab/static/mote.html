@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-exp="mote" data-assets="{{assets}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#02040a">
+  <title>Mote</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #02040a; overflow: hidden; touch-action: none; }
+    body { color: #cfe3f2; font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; -webkit-user-select: none; user-select: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    button, select { all: unset; cursor: pointer; }
+    nav { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; gap: 16px; align-items: baseline; pointer-events: none; }
+    nav > * { pointer-events: auto; }
+    nav a, nav button, nav select { color: #cfe3f2; letter-spacing: .08em; text-decoration: none; padding: 4px 2px; opacity: .85; }
+    nav button:disabled { opacity: .35; cursor: default; }
+    nav .grow { flex: 1; }
+    #food { font-variant-numeric: tabular-nums; color: #ffc87a; }
+    #food::before { content: "●  "; font-size: 9px; vertical-align: 2px; }
+    #message { position: fixed; left: 0; right: 0; top: calc(max(12px, env(safe-area-inset-top)) + 34px); text-align: center; opacity: .8; pointer-events: none; }
+    #readout { position: fixed; left: 14px; right: 14px; bottom: max(12px, env(safe-area-inset-bottom)); opacity: .55; font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+    #hint { position: fixed; left: 0; right: 0; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 40px); text-align: center; opacity: .6; pointer-events: none; transition: opacity 2s; }
+    .preview nav, .preview #readout, .preview #hint, .preview #message { display: none; }
+  </style>
+</head>
+<body>
+  <canvas></canvas>
+  <nav>
+    <a href="/">← lab</a>
+    <span id="food">0 / 5</span>
+    <span class="grow"></span>
+    <button id="solver" title="the network, or the classical solver, on the same body">NeDO</button>
+    <select id="iterations" title="the network's iterations per step">
+      <option value="5">5 it</option><option value="10">10 it</option><option value="15">15 it</option><option value="30">30 it</option>
+    </select>
+    <button id="restart">again</button>
+    <a href="{{readme}}">notes</a>
+  </nav>
+  <div id="message"></div>
+  <div id="hint">touch it and pull · drag elsewhere to look · pinch to come closer</div>
+  <div id="readout"></div>
+  <script type="module" src="{{app}}"></script>
+</body>
+</html>

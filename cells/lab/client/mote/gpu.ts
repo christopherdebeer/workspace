@@ -1,0 +1,399 @@
+/**
+ * Mote: NeDO on the GPU (WebGPU compute): the same step as nedo.ts's CpuNedo, kernel by kernel, every point at once.
+ *
+ * A phone allows only 8 storage buffers to a shader, so everything is in three flat ones, each array at an offset
+ * written into the shader as a constant: F (read-write: the state, the network's activations, the sums), C
+ * (read-only: the weights, then the body's masses, rest shapes and the world's grains) and I (read-only: the
+ * tetrahedra and the graph). Positions are kept relative to an origin near the creature (moved when it travels):
+ * a late iteration moves a point by micrometres, which a float32 position a few metres from the world's origin
+ * couldn't hold.
+ *
+ * A step: predict, then each iteration the gradient (one thread a point), its root mean square (one workgroup), the
+ * network layer by layer (one thread a point and channel; layer norms one thread a point; the step size one
+ * workgroup), and the clipped move. Dispatches in one compute pass see each other's writes, in order.
+ */
+import type { Creature, Matter } from './creature';
+import { LAYOUT, PHYS, type Weights } from './nedo';
+import { WGSL_FLOOR, type World } from './world';
+
+export class GpuNedo {
+  readonly n: number;
+  /** positions (world, after the last read back), and the last step's residuals (N) */
+  x: Float32Array; residualStart = 0; residual = 0; logScale = [0, 0, 0];
+  origin: [number, number, number] = [0, 0, 0];
+  private F!: GPUBuffer; private C!: GPUBuffer; private I!: GPUBuffer; private U!: GPUBuffer;
+  private staging: GPUBuffer[] = []; private busy: boolean[] = [];
+  private pipes: Record<string, GPUComputePipeline> = {};
+  private group!: GPUBindGroup;
+  private off: Record<string, number> = {};
+  private hold: Float32Array;
+  private uni = new Float32Array(24);
+  private pendingShift: [number, number, number] | null = null;
+  /** ms the last read back took to come back (a rough measure of the GPU's time for a frame) */
+  gpuMs = 0;
+
+  constructor(readonly device: GPUDevice, readonly c: Creature, readonly world: World, readonly w: Weights, matter: Matter) {
+    const n = (this.n = c.mesh.n), nt = c.mesh.nt;
+    this.x = new Float32Array(3 * n);
+    this.hold = new Float32Array(4 * n);
+    // F: the state and the scratch
+    const fl: [string, number][] = [['x', 3 * n], ['v', 3 * n], ['pv', 3 * n], ['inert', 3 * n], ['cand', 3 * n], ['g', 3 * n], ['lg', 3 * n], ['lu', 3 * n], ['dir', 3 * n], ['hold', 4 * n],
+      ['e1', 96 * n], ['h', 96 * n], ['a', 96 * n], ['m', 96 * n], ['xx', 96 * n], ['y', 96 * n], ['t', 384 * n], ['nn', 96 * n], ['d1', 96 * n], ['red', 112]];
+    let o = 0;
+    for (const [k, len] of fl) { this.off[k] = o; o += len; }
+    const fSize = o;
+    // C: the weights, then the body and the world
+    const cl: [string, number][] = [['wts', w.all.length], ['mass', n], ['vol', nt], ['B', 9 * nt], ['adjR', 12 * nt], ['waves', 16], ['grains', world.grains.length]];
+    o = 0;
+    for (const [k, len] of cl) { this.off[k] = o; o += len; }
+    const cdata = new Float32Array(o);
+    cdata.set(w.all, this.off.wts); cdata.set(c.mass, this.off.mass); cdata.set(c.V, this.off.vol); cdata.set(c.B, this.off.B); cdata.set(c.adjR, this.off.adjR);
+    cdata.set(world.waves, this.off.waves); cdata.set(world.grains, this.off.grains);
+    // I: the tetrahedra and the graph
+    const il: [string, Uint32Array][] = [['tets', c.mesh.tets], ['adjS', c.adjStart], ['adjT', c.adjTet], ['nbrS', c.nbrStart], ['nbr', c.nbr]];
+    o = 0;
+    for (const [k, a] of il) { this.off[k] = o; o += a.length; }
+    const idata = new Uint32Array(o);
+    for (const [k, a] of il) idata.set(a, this.off[k]);
+
+    const d = device, S = GPUBufferUsage;
+    this.F = d.createBuffer({ size: 4 * fSize, usage: S.STORAGE | S.COPY_SRC | S.COPY_DST });
+    this.C = d.createBuffer({ size: 4 * cdata.length, usage: S.STORAGE | S.COPY_DST });
+    this.I = d.createBuffer({ size: 4 * idata.length, usage: S.STORAGE | S.COPY_DST });
+    this.U = d.createBuffer({ size: 4 * this.uni.length, usage: S.UNIFORM | S.COPY_DST });
+    d.queue.writeBuffer(this.C, 0, cdata); d.queue.writeBuffer(this.I, 0, idata);
+    for (let k = 0; k < 2; k++) { this.staging.push(d.createBuffer({ size: 4 * (3 * n + 112), usage: S.MAP_READ | S.COPY_DST })); this.busy.push(false); }
+
+    const mu = matter.E / (2 * (1 + matter.nu)), lambda = (matter.E * matter.nu) / ((1 + matter.nu) * (1 - 2 * matter.nu)) + mu;
+    const consts = { mu, lambda, alpha: 1 + mu / lambda };
+    const layout = d.createBindGroupLayout({ entries: [
+      { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+    ] });
+    const module = d.createShaderModule({ code: shader(this.off, n, world.grains.length / 4, w, consts) });
+    const pl = d.createPipelineLayout({ bindGroupLayouts: [layout] });
+    for (const k of ['predict', 'grad', 'rms', 'enc0', 'enc2', 'ln1', 'agg', 'proj', 'ln2', 'mlp0', 'mlp2', 'lnO', 'dir0', 'dir2', 'scale', 'apply', 'finish', 'shift'])
+      this.pipes[k] = d.createComputePipeline({ layout: pl, compute: { module, entryPoint: k } });
+    this.group = d.createBindGroup({ layout, entries: [0, 1, 2, 3].map((b) => ({ binding: b, resource: { buffer: [this.F, this.C, this.I, this.U][b] } })) });
+  }
+
+  /** the shader's compile messages (errors first), for the page to show if it failed */
+  static async check(device: GPUDevice, code: string): Promise<string[]> {
+    const info = await device.createShaderModule({ code }).getCompilationInfo();
+    return info.messages.map((m: any) => `${m.type} ${m.lineNum}:${m.linePos} ${m.message}`);
+  }
+
+  /** put it at `at`, still, with a fresh history */
+  place(at: [number, number, number]) {
+    const n = this.n, r = this.c.mesh.rest, zero = new Float32Array(3 * n), x = new Float32Array(3 * n);
+    this.origin = [at[0], at[1], at[2]];
+    for (let i = 0; i < 3 * n; i++) x[i] = r[i];
+    const q = this.device.queue, F = this.F, o = this.off;
+    q.writeBuffer(F, 4 * o.x, x); q.writeBuffer(F, 4 * o.cand, x);
+    for (const k of ['v', 'pv', 'lg', 'lu']) q.writeBuffer(F, 4 * o[k], zero);
+    const red = new Float32Array(112); red.fill(Math.log(PHYS.initialScale), 100, 103);
+    q.writeBuffer(F, 4 * o.red, red);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) this.x[3 * i + k] = r[3 * i + k] + at[k];
+  }
+
+  /** put it as `x` (world) is, still, about origin `at`, with a fresh history (as on a change of solver) */
+  setState(xw: ArrayLike<number>, at: number[]) {
+    this.place([at[0], at[1], at[2]]);
+    const n = this.n, x = new Float32Array(3 * n);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { x[3 * i + k] = xw[3 * i + k] - at[k]; this.x[3 * i + k] = xw[3 * i + k]; }
+    const q = this.device.queue;
+    q.writeBuffer(this.F, 4 * this.off.x, x); q.writeBuffer(this.F, 4 * this.off.cand, x);
+  }
+
+  /** the fingers: per point, stiffness and stiffness times the (world) point it is held to */
+  setHold(k: Float64Array, kt: Float64Array) {
+    const h = this.hold, O = this.origin;
+    for (let i = 0; i < this.n; i++) { h[4 * i] = kt[3 * i] - k[i] * O[0]; h[4 * i + 1] = kt[3 * i + 1] - k[i] * O[1]; h[4 * i + 2] = kt[3 * i + 2] - k[i] * O[2]; h[4 * i + 3] = k[i]; }
+    this.device.queue.writeBuffer(this.F, 4 * this.off.hold, h);
+  }
+
+  /** `steps` steps of `iterations` iterations, then (if a buffer is free) the positions read back */
+  run(steps: number, iterations = PHYS.iterations) {
+    const d = this.device, n = this.n;
+    const u = this.uni;
+    u.set([PHYS.dt, PHYS.gravity, PHYS.drag, PHYS.contactR, PHYS.contactK, PHYS.friction, PHYS.frictionEps * PHYS.dt, PHYS.gamma, PHYS.query, this.origin[0], this.origin[1], this.origin[2], 0, 0, 0, 0]);
+    if (this.pendingShift) { u.set(this.pendingShift, 12); }
+    d.queue.writeBuffer(this.U, 0, u);
+    const enc = d.createCommandEncoder(), pass = enc.beginComputePass();
+    pass.setBindGroup(0, this.group);
+    const go = (k: string, threads: number) => { pass.setPipeline(this.pipes[k]); pass.dispatchWorkgroups(Math.ceil(threads / 64)); };
+    if (this.pendingShift) { go('shift', n); }
+    for (let s = 0; s < steps; s++) {
+      go('predict', n);
+      for (let it = 0; it < iterations; it++) {
+        go('grad', n); pass.setPipeline(this.pipes.rms); pass.dispatchWorkgroups(1);
+        go('enc0', 96 * n); go('enc2', 96 * n); go('ln1', n); go('agg', 96 * n); go('proj', 96 * n); go('ln2', n);
+        go('mlp0', 384 * n); go('mlp2', 96 * n); go('lnO', n); go('dir0', 96 * n); go('dir2', n);
+        pass.setPipeline(this.pipes.scale); pass.dispatchWorkgroups(1);
+        go('apply', n);
+        if (it === 0) { /* (the first iteration's residual is kept by rms, in red[1]) */ }
+      }
+      go('grad', n); pass.setPipeline(this.pipes.rms); pass.dispatchWorkgroups(1);
+      go('finish', n);
+    }
+    pass.end();
+    this.pendingShift = null;
+    const k = this.busy.indexOf(false);
+    if (k >= 0) {
+      enc.copyBufferToBuffer(this.F, 4 * this.off.x, this.staging[k], 0, 12 * n);
+      enc.copyBufferToBuffer(this.F, 4 * this.off.red, this.staging[k], 12 * n, 4 * 112);
+    }
+    d.queue.submit([enc.finish()]);
+    if (k >= 0) {
+      this.busy[k] = true;
+      const t0 = performance.now(), O = [...this.origin], buf = this.staging[k];
+      buf.mapAsync(GPUMapMode.READ).then(() => {
+        const a = new Float32Array(buf.getMappedRange());
+        for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) this.x[3 * i + c] = a[3 * i + c] + O[c];
+        const red = a.subarray(3 * n);
+        this.residual = red[0]; this.residualStart = red[2]; this.logScale = [red[100], red[101], red[102]];
+        buf.unmap(); this.busy[k] = false; this.gpuMs = performance.now() - t0;
+      }).catch(() => { this.busy[k] = false; });
+    }
+  }
+
+  /** move the origin to `to` (world), the stored positions shifted to match, at the next run */
+  recentre(to: [number, number, number]) {
+    const s: [number, number, number] = [to[0] - this.origin[0], to[1] - this.origin[1], to[2] - this.origin[2]];
+    this.pendingShift = s; this.origin = [to[0], to[1], to[2]];
+  }
+}
+
+/** the WGSL: every kernel, with the buffers' offsets and the network's shape written in */
+export function shader(off: Record<string, number>, n: number, nGrains: number, w: Weights, m: { mu: number; lambda: number; alpha: number }): string {
+  const c = (k: string) => `${off[k]}u`, W = (k: string) => `${off.wts + w.offset[k]}u`;
+  const f = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : v.toExponential(9));
+  void LAYOUT;
+  return /* wgsl */ `
+struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f32, feps: f32, gamma: f32, query: f32, ox: f32, oy: f32, oz: f32, sx: f32, sy: f32, sz: f32, pad: f32 }
+@group(0) @binding(0) var<storage, read_write> F: array<f32>;
+@group(0) @binding(1) var<storage, read> C: array<f32>;
+@group(0) @binding(2) var<storage, read> I: array<u32>;
+@group(0) @binding(3) var<uniform> P: Params;
+const N = ${n}u; const NG = ${nGrains}u;
+const MU = ${f(m.mu)}; const LAMBDA = ${f(m.lambda)}; const ALPHA = ${f(m.alpha)};
+var<workgroup> wsum: array<f32, 256>;
+var<workgroup> wvec: array<f32, 96>;
+
+fn ld3(base: u32, i: u32) -> vec3f { return vec3f(F[base + 3u * i], F[base + 3u * i + 1u], F[base + 3u * i + 2u]); }
+fn st3(base: u32, i: u32, v: vec3f) { F[base + 3u * i] = v.x; F[base + 3u * i + 1u] = v.y; F[base + 3u * i + 2u] = v.z; }
+fn org() -> vec3f { return vec3f(P.ox, P.oy, P.oz); }
+fn waveAt(k: u32) -> vec4f { let b = ${c('waves')} + 4u * k; return vec4f(C[b], C[b + 1u], C[b + 2u], C[b + 3u]); }
+${WGSL_FLOOR.replace('let w = waves[k];', 'let w = waveAt(k);')}
+fn grain(q: u32) -> vec4f { let b = ${c('grains')} + 4u * q; return vec4f(C[b], C[b + 1u], C[b + 2u], C[b + 3u]); }
+
+/** the most a move from p (local) by d may be taken before the floor or a grain: a fraction of it */
+fn clipMove(p: vec3f, d: vec3f) -> f32 {
+  let wp = p + org();
+  var t = 1.0;
+  let fl = floorPlane(wp);
+  let dn = dot(d, fl.xyz);
+  if (fl.w > 0.0 && dn < 0.0) { t = min(t, P.gamma * fl.w / -dn); }
+  for (var q = 0u; q < NG; q++) {
+    let g = grain(q); let r = wp - g.xyz; let dd = length(r); let gap = dd - g.w;
+    if (gap < P.query && gap > 0.0 && dd > 1e-9) {
+      let nn = r / dd; let dq = dot(d, nn);
+      if (dq < 0.0) { t = min(t, P.gamma * gap / -dq); }
+    }
+  }
+  return t;
+}
+
+fn contact(gap: f32, nrm: vec3f, slip: vec3f) -> vec3f {
+  let pen = max(P.cr - gap, 0.0);
+  if (pen <= 0.0) { return vec3f(0.0); }
+  let load = P.ck * (pen / P.cr) * pen;
+  var g = -load * nrm;
+  let tg = slip - dot(slip, nrm) * nrm; let dist = length(tg);
+  if (dist > 0.0) {
+    let ratio = min(dist / P.feps, 1.0);
+    var der = P.friction * load;
+    if (dist < P.feps) { der = P.friction * load * ratio * (2.0 - ratio); }
+    g += der * tg / dist;
+  }
+  return g;
+}
+
+@compute @workgroup_size(64) fn shift(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let s = vec3f(P.sx, P.sy, P.sz);
+  st3(${c('x')}, i, ld3(${c('x')}, i) - s); st3(${c('cand')}, i, ld3(${c('cand')}, i) - s);
+}
+
+@compute @workgroup_size(64) fn predict(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let x = ld3(${c('x')}, i); let v = ld3(${c('v')}, i); let pv = ld3(${c('pv')}, i);
+  let inert = x + P.dt * v;
+  st3(${c('inert')}, i, inert);
+  let dy = clamp((pv.y - v.y) * P.dt, 0.0, P.gravity * P.dt * P.dt);
+  let tgt = inert - vec3f(0.0, dy, 0.0);
+  let d = tgt - x;
+  st3(${c('cand')}, i, x + clipMove(x, d) * d);
+}
+
+@compute @workgroup_size(64) fn grad(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let p = ld3(${c('cand')}, i); let x = ld3(${c('x')}, i); let inert = ld3(${c('inert')}, i);
+  let m = C[${c('mass')} + i];
+  var g = m / (P.dt * P.dt) * (p - inert) + m * P.drag / P.dt * (p - x) + vec3f(0.0, P.gravity * m, 0.0);
+  for (var e = I[${c('adjS')} + i]; e < I[${c('adjS')} + i + 1u]; e++) {
+    let t = I[${c('adjT')} + e];
+    let ta = I[${c('tets')} + 4u * t]; let tb = I[${c('tets')} + 4u * t + 1u]; let tc = I[${c('tets')} + 4u * t + 2u]; let td = I[${c('tets')} + 4u * t + 3u];
+    let xa = ld3(${c('cand')}, ta);
+    let d1 = ld3(${c('cand')}, tb) - xa; let d2 = ld3(${c('cand')}, tc) - xa; let d3 = ld3(${c('cand')}, td) - xa;
+    let q = ${c('B')} + 9u * t;
+    let f0 = d1 * C[q] + d2 * C[q + 3u] + d3 * C[q + 6u];
+    let f1 = d1 * C[q + 1u] + d2 * C[q + 4u] + d3 * C[q + 7u];
+    let f2 = d1 * C[q + 2u] + d2 * C[q + 5u] + d3 * C[q + 8u];
+    let c0 = cross(f1, f2); let c1 = cross(f2, f0); let c2 = cross(f0, f1);
+    let pr = LAMBDA * (dot(f0, c0) - ALPHA);
+    let ro = ${c('adjR')} + 3u * e; let r = vec3f(C[ro], C[ro + 1u], C[ro + 2u]);
+    g += C[${c('vol')} + t] * (MU * (f0 * r.x + f1 * r.y + f2 * r.z) + pr * (c0 * r.x + c1 * r.y + c2 * r.z));
+  }
+  let wp = p + org(); let slip = p - x;
+  let fl = floorPlane(wp);
+  g += contact(fl.w, fl.xyz, slip);
+  for (var qg = 0u; qg < NG; qg++) {
+    let gr = grain(qg); let r = wp - gr.xyz; let dd = length(r); let gap = dd - gr.w;
+    if (gap < P.cr && dd > 1e-9) { g += contact(gap, r / dd, slip); }
+  }
+  let hb = ${c('hold')} + 4u * i; let hk = F[hb + 3u];
+  if (hk > 0.0) { g += hk * p - vec3f(F[hb], F[hb + 1u], F[hb + 2u]); }
+  st3(${c('g')}, i, g);
+}
+
+/** red[0]: the gradient's rms; red[1]: how many times it has been taken this step; red[2]: the step's first */
+@compute @workgroup_size(256) fn rms(@builtin(local_invocation_id) lid: vec3u) {
+  var s = 0.0;
+  for (var k = lid.x; k < 3u * N; k += 256u) { let v = F[${c('g')} + k]; s += v * v; }
+  wsum[lid.x] = s;
+  workgroupBarrier();
+  for (var w = 128u; w > 0u; w >>= 1u) { if (lid.x < w) { wsum[lid.x] += wsum[lid.x + w]; } workgroupBarrier(); }
+  if (lid.x == 0u) {
+    let r = sqrt(wsum[0] / f32(3u * N));
+    F[${c('red')}] = r;
+    F[${c('red')} + 1u] = F[${c('red')} + 1u] + 1.0;
+  }
+}
+
+fn softClip(v: f32) -> f32 { return 10.0 * tanh(v / 10.0); }
+fn silu(v: f32) -> f32 { return v / (1.0 + exp(-v)); }
+fn erf_(x: f32) -> f32 {
+  let s = sign(x); let a = abs(x); let t = 1.0 / (1.0 + 0.3275911 * a);
+  return s * (1.0 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-a * a));
+}
+fn gelu(v: f32) -> f32 { return 0.5 * v * (1.0 + erf_(v * 0.70710678)); }
+
+fn feature(i: u32, k: u32) -> f32 {
+  let r = max(F[${c('red')}], 1e-30);
+  if (k < 3u) { return softClip(F[${c('g')} + 3u * i + k] / r); }
+  if (k < 6u) { return softClip(F[${c('lg')} + 3u * i + k - 3u] / r); }
+  return softClip(F[${c('lu')} + 3u * i + k - 6u] / max(exp(F[${c('red')} + 100u + k - 6u]), 1e-30));
+}
+
+@compute @workgroup_size(64) fn enc0(@builtin(global_invocation_id) id: vec3u) {
+  let v = id.x / 96u; let o = id.x % 96u; if (v >= N) { return; }
+  if (o == 0u && v == 0u && F[${c('red')} + 1u] == 1.0) { F[${c('red')} + 2u] = F[${c('red')}]; }
+  var s = C[${W('e0b')} + o];
+  for (var k = 0u; k < 9u; k++) { s += C[${W('e0w')} + o * 9u + k] * feature(v, k); }
+  F[${c('e1')} + 96u * v + o] = silu(s);
+}
+@compute @workgroup_size(64) fn enc2(@builtin(global_invocation_id) id: vec3u) {
+  let v = id.x / 96u; let o = id.x % 96u; if (v >= N) { return; }
+  var s = C[${W('e2b')} + o];
+  for (var k = 0u; k < 96u; k++) { s += C[${W('e2w')} + o * 96u + k] * F[${c('e1')} + 96u * v + k]; }
+  F[${c('h')} + 96u * v + o] = s;
+}
+fn layerNorm(src: u32, dst: u32, wo: u32, bo: u32, v: u32) {
+  var mean = 0.0;
+  for (var k = 0u; k < 96u; k++) { mean += F[src + 96u * v + k]; }
+  mean /= 96.0;
+  var vr = 0.0;
+  for (var k = 0u; k < 96u; k++) { let d = F[src + 96u * v + k] - mean; vr += d * d; }
+  let inv = 1.0 / sqrt(vr / 96.0 + 1e-5);
+  for (var k = 0u; k < 96u; k++) { F[dst + 96u * v + k] = (F[src + 96u * v + k] - mean) * inv * C[wo + k] + C[bo + k]; }
+}
+@compute @workgroup_size(64) fn ln1(@builtin(global_invocation_id) id: vec3u) { if (id.x < N) { layerNorm(${c('h')}, ${c('a')}, ${W('n1w')}, ${W('n1b')}, id.x); } }
+@compute @workgroup_size(64) fn agg(@builtin(global_invocation_id) id: vec3u) {
+  let v = id.x / 96u; let o = id.x % 96u; if (v >= N) { return; }
+  let s0 = I[${c('nbrS')} + v]; let s1 = I[${c('nbrS')} + v + 1u];
+  var s = 0.0;
+  for (var e = s0; e < s1; e++) { s += F[${c('a')} + 96u * I[${c('nbr')} + e] + o]; }
+  F[${c('m')} + 96u * v + o] = s / f32(s1 - s0);
+}
+@compute @workgroup_size(64) fn proj(@builtin(global_invocation_id) id: vec3u) {
+  let v = id.x / 96u; let o = id.x % 96u; if (v >= N) { return; }
+  var s = C[${W('pb')} + o] + F[${c('h')} + 96u * v + o];
+  for (var k = 0u; k < 96u; k++) { s += C[${W('pw')} + o * 96u + k] * F[${c('m')} + 96u * v + k]; }
+  F[${c('xx')} + 96u * v + o] = s;
+}
+@compute @workgroup_size(64) fn ln2(@builtin(global_invocation_id) id: vec3u) { if (id.x < N) { layerNorm(${c('xx')}, ${c('y')}, ${W('n2w')}, ${W('n2b')}, id.x); } }
+@compute @workgroup_size(64) fn mlp0(@builtin(global_invocation_id) id: vec3u) {
+  let v = id.x / 384u; let o = id.x % 384u; if (v >= N) { return; }
+  var s = C[${W('m0b')} + o];
+  for (var k = 0u; k < 96u; k++) { s += C[${W('m0w')} + o * 96u + k] * F[${c('y')} + 96u * v + k]; }
+  F[${c('t')} + 384u * v + o] = gelu(s);
+}
+@compute @workgroup_size(64) fn mlp2(@builtin(global_invocation_id) id: vec3u) {
+  let v = id.x / 96u; let o = id.x % 96u; if (v >= N) { return; }
+  var s = C[${W('m2b')} + o];
+  for (var k = 0u; k < 384u; k++) { s += C[${W('m2w')} + o * 384u + k] * F[${c('t')} + 384u * v + k]; }
+  F[${c('xx')} + 96u * v + o] += s;
+}
+@compute @workgroup_size(64) fn lnO(@builtin(global_invocation_id) id: vec3u) { if (id.x < N) { layerNorm(${c('xx')}, ${c('nn')}, ${W('onw')}, ${W('onb')}, id.x); } }
+@compute @workgroup_size(64) fn dir0(@builtin(global_invocation_id) id: vec3u) {
+  let v = id.x / 96u; let o = id.x % 96u; if (v >= N) { return; }
+  var s = C[${W('d0b')} + o];
+  for (var k = 0u; k < 96u; k++) { s += C[${W('d0w')} + o * 96u + k] * F[${c('nn')} + 96u * v + k]; }
+  F[${c('d1')} + 96u * v + o] = silu(s);
+}
+@compute @workgroup_size(64) fn dir2(@builtin(global_invocation_id) id: vec3u) {
+  let v = id.x; if (v >= N) { return; }
+  for (var o = 0u; o < 3u; o++) {
+    var s = C[${W('d2b')} + o];
+    for (var k = 0u; k < 96u; k++) { s += C[${W('d2w')} + o * 96u + k] * F[${c('d1')} + 96u * v + k]; }
+    F[${c('dir')} + 3u * v + o] = tanh(s);
+  }
+}
+/** the step size: the mean over the points of the output norm, through the scale head; red[100..102] its log */
+@compute @workgroup_size(96) fn scale(@builtin(local_invocation_id) lid: vec3u) {
+  let o = lid.x;
+  var s = 0.0;
+  for (var v = 0u; v < N; v++) { s += F[${c('nn')} + 96u * v + o]; }
+  wvec[o] = s / f32(N);
+  workgroupBarrier();
+  var h = C[${W('s0b')} + o];
+  for (var k = 0u; k < 96u; k++) { h += C[${W('s0w')} + o * 96u + k] * wvec[k]; }
+  workgroupBarrier();
+  wvec[o] = silu(h);
+  workgroupBarrier();
+  if (o < 3u) {
+    var z = C[${W('s2b')} + o];
+    for (var k = 0u; k < 96u; k++) { z += C[${W('s2w')} + o * 96u + k] * wvec[k]; }
+    let l = F[${c('red')} + 100u + o] + 2.0 * tanh(z * 0.5) - 1.0;
+    F[${c('red')} + 100u + o] = max(${f(PHYS.minLogScale)}, l);
+  }
+}
+@compute @workgroup_size(64) fn apply(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let s = exp(vec3f(F[${c('red')} + 100u], F[${c('red')} + 101u], F[${c('red')} + 102u]));
+  let p = ld3(${c('cand')}, i);
+  let d = s * ld3(${c('dir')}, i);
+  let moved = clipMove(p, d) * d;
+  st3(${c('lu')}, i, moved); st3(${c('lg')}, i, ld3(${c('g')}, i)); st3(${c('cand')}, i, p + moved);
+}
+@compute @workgroup_size(64) fn finish(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let p = ld3(${c('cand')}, i); let x = ld3(${c('x')}, i);
+  st3(${c('pv')}, i, ld3(${c('v')}, i)); st3(${c('v')}, i, (p - x) / P.dt); st3(${c('x')}, i, p);
+  if (i == 0u) { F[${c('red')} + 1u] = 0.0; }
+}
+`;
+}

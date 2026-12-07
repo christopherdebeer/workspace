@@ -1,0 +1,465 @@
+/**
+ * Mote: a soft creature on the floor of a drop of water, moved by hand, its body solved by NeDO's network on the GPU
+ * (or, without WebGPU, by vertex block descent). See static/mote.md.
+ *
+ * Touch the creature and pull: it is held where you touched it, as a fingertip holds jelly, and the rest of it comes
+ * after (or doesn't: it is soft, and the floor holds it back). Two fingers on it pull it two ways. Touch anywhere else
+ * and drag to look round it; pinch to come closer. Squeeze it through the gates to the food.
+ */
+import { noPageZoom } from '../kit/nozoom';
+import { MATTER, makeCreature, type Creature } from './creature';
+import { GpuNedo } from './gpu';
+import { PHYS, parseWeights } from './nedo';
+import { Ball, FINGER } from './solver';
+import { BODY, floorHeight, makeWorld } from './world';
+import { icosphere } from './mesh';
+
+noPageZoom();
+const qs = new URLSearchParams(location.search);
+const preview = qs.has('preview');
+const seed = Number(qs.get('seed') ?? 7) || 7;
+const canvas = document.querySelector('canvas')!;
+const $ = (id: string) => document.getElementById(id);
+const say = (s: string) => { const m = $('message'); if (m) m.textContent = s; };
+if (preview) document.documentElement.classList.add('preview');
+
+const world = makeWorld(seed);
+const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.0165 : preview ? 0.024 : 0.019);
+const n = creature.mesh.n;
+const report: Record<string, unknown> = { seed, verts: n, tets: creature.mesh.nt };
+(window as unknown as { __mote: unknown }).__mote = report;
+
+// ─── the solvers ───────────────────────────────────────────────────────────────────────────────────────────────
+type Mode = 'nedo' | 'classic';
+let mode: Mode = 'classic';
+let gpu: GpuNedo | null = null;
+const classic = new Ball(creature.mesh, MATTER);
+classic.world = world; classic.gravity = -PHYS.gravity; classic.drag = PHYS.drag;
+const CLASSIC = { dt: 1 / 120, iterations: 10 };
+let iterations = Math.max(1, Math.min(60, Number(qs.get('it') ?? PHYS.iterations) || PHYS.iterations));
+const hold = { k: new Float64Array(n), kt: new Float64Array(3 * n) };
+classic.hold = hold;
+const place = () => {
+  const s = world.start;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] + s[k];
+  classic.v.fill(0);
+  gpu?.place(s);
+};
+place();
+
+async function startGpu(): Promise<string> {
+  if (qs.get('solver') === 'classic') return 'classical solver (asked for)';
+  const nav = navigator as Navigator & { gpu?: GPU };
+  if (!nav.gpu) return 'no WebGPU here: the classical solver';
+  const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) return 'no WebGPU adapter: the classical solver';
+  const device = await adapter.requestDevice();
+  const buf = await (await fetch(`${document.documentElement.dataset.assets ?? ''}nedo.bin`)).arrayBuffer();
+  const w = parseWeights(buf);
+  device.pushErrorScope('validation');
+  gpu = new GpuNedo(device, creature, world, w, MATTER);
+  const err = await device.popErrorScope();
+  if (err) { gpu = null; return `WebGPU failed (${err.message.slice(0, 80)}): the classical solver`; }
+  device.lost.then((l: { message: string }) => { if (mode === 'nedo') { mode = 'classic'; say(`the GPU was lost (${l.message}): the classical solver`); } });
+  // carry over where the classical one has it
+  gpu.place(world.start);
+  mode = 'nedo';
+  report.adapter = (adapter as GPUAdapter & { info?: { vendor?: string; architecture?: string } }).info?.vendor ?? 'webgpu';
+  return '';
+}
+
+/** the creature's points as they are (world, m) */
+const pos = (): ArrayLike<number> => (mode === 'nedo' && gpu ? gpu.x : classic.x);
+
+function switchTo(m: Mode) {
+  if (m === mode || (m === 'nedo' && !gpu)) return;
+  const from = pos();
+  if (m === 'classic') { classic.x.set(from); classic.v.fill(0); }
+  else if (gpu) gpu.setState(from, centre(from));
+  mode = m;
+  ui();
+}
+
+// ─── the hand ──────────────────────────────────────────────────────────────────────────────────────────────────
+interface Finger { id: number; pts: number[]; k: number[]; off: number[]; target: [number, number, number]; plane: number }
+const fingers = new Map<number, Finger>();
+function setHold() {
+  hold.k.fill(0); hold.kt.fill(0);
+  for (const f of fingers.values()) f.pts.forEach((i, q) => {
+    hold.k[i] += f.k[q];
+    for (let c = 0; c < 3; c++) hold.kt[3 * i + c] += f.k[q] * (f.target[c] + f.off[3 * q + c]);
+  });
+  gpu?.setHold(hold.k, hold.kt);
+}
+function grab(id: number, p: [number, number, number]) {
+  const x = pos(), reach = 0.045, pts: number[] = [], ws: number[] = [], off: number[] = [];
+  for (const i of creature.mesh.surfPts) {
+    const d = Math.hypot(x[3 * i] - p[0], x[3 * i + 1] - p[1], x[3 * i + 2] - p[2]);
+    if (d < reach) { pts.push(i); ws.push((1 - (d * d) / (reach * reach)) ** 2); off.push(x[3 * i] - p[0], x[3 * i + 1] - p[1], x[3 * i + 2] - p[2]); }
+  }
+  const sum = ws.reduce((a, b) => a + b, 0) || 1;
+  const hint = $("hint"); if (hint && id >= 0) hint.style.opacity = "0";
+  fingers.set(id, { id, pts, k: ws.map((w) => (HAND_K * w) / sum), off, target: [...p], plane: p[1] });
+  setHold();
+}
+/** the hand's hold, the whole patch (N/m): a fingertip's grip on jelly, firm enough to drag it, soft enough to tear free of */
+const HAND_K = 140;
+void FINGER;
+
+// ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
+const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.62, at: [...world.start] as number[] };
+function eye(): number[] {
+  return [cam.at[0] + cam.dist * Math.cos(cam.el) * Math.sin(cam.az), cam.at[1] + cam.dist * Math.sin(cam.el), cam.at[2] + cam.dist * Math.cos(cam.el) * Math.cos(cam.az)];
+}
+function basis() {
+  const e = eye(), f = norm(sub(cam.at, e)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
+  return { e, f, r, u };
+}
+const FOV = 0.75;
+function ray(px: number, py: number) {
+  const { e, f, r, u } = basis(), rect = canvas.getBoundingClientRect();
+  const sx = ((px - rect.left) / rect.width) * 2 - 1, sy = 1 - ((py - rect.top) / rect.height) * 2, t = Math.tan(FOV / 2), asp = rect.width / rect.height;
+  return { o: e, d: norm([f[0] + r[0] * sx * t * asp + u[0] * sy * t, f[1] + r[1] * sx * t * asp + u[1] * sy * t, f[2] + r[2] * sx * t * asp + u[2] * sy * t]) };
+}
+
+// ─── the skin, from the body ───────────────────────────────────────────────────────────────────────────────────
+const skin = creature.skin, skinPos = new Float32Array(3 * skin.n), skinNrm = new Float32Array(3 * skin.n);
+function updateSkin() {
+  const x = pos(), T = creature.mesh.tets;
+  for (let i = 0; i < skin.n; i++) {
+    const t = skin.tet[i];
+    let px = 0, py = 0, pz = 0;
+    for (let k = 0; k < 4; k++) { const v = 3 * T[4 * t + k], w = skin.w[4 * i + k]; px += w * x[v]; py += w * x[v + 1]; pz += w * x[v + 2]; }
+    skinPos[3 * i] = px; skinPos[3 * i + 1] = py; skinPos[3 * i + 2] = pz;
+  }
+  skinNrm.fill(0);
+  const tr = skin.tris;
+  for (let q = 0; q < tr.length; q += 3) {
+    const a = 3 * tr[q], b = 3 * tr[q + 1], c = 3 * tr[q + 2];
+    const ux = skinPos[b] - skinPos[a], uy = skinPos[b + 1] - skinPos[a + 1], uz = skinPos[b + 2] - skinPos[a + 2];
+    const vx = skinPos[c] - skinPos[a], vy = skinPos[c + 1] - skinPos[a + 1], vz = skinPos[c + 2] - skinPos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const v of [a, b, c]) { skinNrm[v] += nx; skinNrm[v + 1] += ny; skinNrm[v + 2] += nz; }
+  }
+}
+function pick(px: number, py: number): [number, number, number] | null {
+  const { o, d } = ray(px, py), tr = skin.tris;
+  let best = Infinity;
+  for (let q = 0; q < tr.length; q += 3) {
+    const a = 3 * tr[q], b = 3 * tr[q + 1], c = 3 * tr[q + 2];
+    const e1 = [skinPos[b] - skinPos[a], skinPos[b + 1] - skinPos[a + 1], skinPos[b + 2] - skinPos[a + 2]];
+    const e2 = [skinPos[c] - skinPos[a], skinPos[c + 1] - skinPos[a + 1], skinPos[c + 2] - skinPos[a + 2]];
+    const p = cross(d, e2), det = dot(e1, p);
+    if (Math.abs(det) < 1e-12) continue;
+    const s = [o[0] - skinPos[a], o[1] - skinPos[a + 1], o[2] - skinPos[a + 2]], u = dot(s, p) / det;
+    if (u < 0 || u > 1) continue;
+    const qv = cross(s, e1), v = dot(d, qv) / det;
+    if (v < 0 || u + v > 1) continue;
+    const t = dot(e2, qv) / det;
+    if (t > 0 && t < best) best = t;
+  }
+  // (a little generous: a touch just off its edge still takes hold)
+  if (best === Infinity) {
+    const c = centre(pos()), oc = sub(c, o), t = dot(oc, d), miss = Math.hypot(...sub(oc, scale(d, t)));
+    if (t > 0 && miss < BODY * 0.75) { const p = add(o, scale(d, t)); return [p[0], Math.max(p[1], c[1] - 0.02), p[2]]; }
+    return null;
+  }
+  return [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best];
+}
+
+// ─── input ─────────────────────────────────────────────────────────────────────────────────────────────────────
+const pointers = new Map<number, { x: number; y: number; grab: boolean }>();
+let pinch0 = 0, dist0 = cam.dist;
+canvas.addEventListener('pointerdown', (e) => {
+  if (preview) return;
+  canvas.setPointerCapture(e.pointerId);
+  const p = pick(e.clientX, e.clientY);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, grab: !!p });
+  if (p) grab(e.pointerId, p);
+  const free = [...pointers.values()].filter((q) => !q.grab);
+  if (free.length === 2) { pinch0 = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); dist0 = cam.dist; }
+});
+canvas.addEventListener('pointermove', (e) => {
+  const q = pointers.get(e.pointerId);
+  if (!q) return;
+  const dx = e.clientX - q.x, dy = e.clientY - q.y;
+  q.x = e.clientX; q.y = e.clientY;
+  const f = fingers.get(e.pointerId);
+  if (f) {
+    // (the finger moves its hold over a level plane at the height it took hold, a little lifted: the creature is drawn
+    // along the floor, not up off it)
+    const { o, d } = ray(e.clientX, e.clientY), h = f.plane + 0.004;
+    if (Math.abs(d[1]) > 1e-4) {
+      const t = (h - o[1]) / d[1];
+      if (t > 0) {
+        let p = [o[0] + d[0] * t, h, o[2] + d[2] * t];
+        const c = centre(pos()), r = sub(p, c), l = Math.hypot(r[0], r[2]);
+        if (l > 0.32) p = [c[0] + (r[0] * 0.32) / l, h, c[2] + (r[2] * 0.32) / l];
+        f.target = [p[0], p[1], p[2]];
+        setHold();
+      }
+    }
+    return;
+  }
+  const free = [...pointers.entries()].filter(([, v]) => !v.grab);
+  if (free.length >= 2) {
+    const [a, b] = free.map(([, v]) => v), dd = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch0 > 0) cam.dist = clamp((dist0 * pinch0) / dd, 0.25, 2.2);
+  } else {
+    cam.az -= dx * 0.006; cam.el = clamp(cam.el + dy * 0.005, 0.15, 1.45);
+  }
+});
+const up = (e: PointerEvent) => { pointers.delete(e.pointerId); if (fingers.delete(e.pointerId)) setHold(); pinch0 = 0; };
+canvas.addEventListener('pointerup', up);
+canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 0.25, 2.2); }, { passive: false });
+
+// ─── the food ──────────────────────────────────────────────────────────────────────────────────────────────────
+const eaten: number[] = new Array(world.food.length / 3).fill(-1);
+let t0 = performance.now();
+function feed(c: number[], now: number) {
+  for (let q = 0; q < eaten.length; q++) {
+    if (eaten[q] >= 0) continue;
+    const f = world.food;
+    if (Math.hypot(c[0] - f[3 * q], c[2] - f[3 * q + 2]) < 0.085 && Math.abs(c[1] - f[3 * q + 1]) < 0.12) {
+      eaten[q] = now;
+      const got = eaten.filter((e) => e >= 0).length;
+      say(got === eaten.length ? `all ${got}, in ${((now - t0) / 1000).toFixed(0)} s` : '');
+      ui();
+    }
+  }
+}
+
+// ─── drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })!;
+const VS = `#version 300 es
+in vec3 aPos; in vec3 aNrm; in vec4 aInst;
+uniform mat4 uVP; uniform float uInst;
+out vec3 vP; out vec3 vN;
+void main(){ vec3 p = uInst > 0.5 ? aInst.xyz + aPos * aInst.w : aPos; vP = p; vN = aNrm; gl_Position = uVP * vec4(p, 1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; out vec4 o;
+uniform vec3 uEye; uniform vec3 uTint; uniform float uKind; uniform float uTime; uniform vec4 uExtra;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+void main(){
+  vec3 N = normalize(vN), V = normalize(uEye - vP);
+  float facing = abs(dot(N, V)), rim = pow(1.0 - facing, 2.2);
+  float d = length(uEye - vP), fog = exp(-d * 0.55);
+  vec3 c;
+  if (uKind < 0.5) {
+    // the floor: dark, lit only where it slopes (darkfield shows edges), with silt
+    float slope = 1.0 - N.y;
+    float silt = smoothstep(0.82, 1.0, vnoise(vP.xz * 90.0)) * 0.5 + smoothstep(0.9, 1.0, vnoise(vP.xz * 23.0 + 7.0)) * 0.35;
+    c = uTint * (0.035 + slope * 9.0 + silt * 0.25);
+    o = vec4(c * fog, 1.0);
+  } else if (uKind < 1.5) {
+    // grains: glass-bright at the edges, dark through the middle
+    c = uTint * (0.05 + rim * 1.6) + vec3(0.9, 0.95, 1.0) * pow(rim, 6.0) * 0.6;
+    o = vec4(c * fog, 1.0);
+  } else if (uKind < 2.5) {
+    // the creature's skin: clear, its edge glowing
+    float a = clamp(0.06 + rim * 0.95, 0.0, 1.0);
+    c = uTint * (0.25 + rim * 1.8) + vec3(1.0) * pow(rim, 5.0) * 0.5;
+    o = vec4(c * fog, a);
+  } else if (uKind < 3.5) {
+    // organelles and the nucleus, inside
+    c = uTint * (0.35 + rim * 1.2);
+    o = vec4(c * fog, 1.0);
+  } else {
+    // food: a soft glow that breathes
+    float pulse = 0.75 + 0.25 * sin(uTime * 3.0 + uExtra.x);
+    c = uTint * (0.6 + rim * 2.0) * pulse;
+    o = vec4(c * fog, 1.0);
+  }
+}`;
+function compile(type: number, src: string) { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? ''); return s; }
+const prog = gl.createProgram()!;
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.bindAttribLocation(prog, 0, 'aPos'); gl.bindAttribLocation(prog, 1, 'aNrm'); gl.bindAttribLocation(prog, 2, 'aInst');
+gl.linkProgram(prog);
+const U = (k: string) => gl.getUniformLocation(prog, k);
+const loc = { vp: U('uVP'), inst: U('uInst'), eye: U('uEye'), tint: U('uTint'), kind: U('uKind'), time: U('uTime'), extra: U('uExtra') };
+
+interface Drawable { vao: WebGLVertexArrayObject; count: number; index: boolean; instances?: number; pos?: WebGLBuffer; nrm?: WebGLBuffer; inst?: WebGLBuffer }
+function mesh(p: Float32Array, nrm: Float32Array, idx: Uint32Array, inst?: Float32Array, dynamic = false): Drawable {
+  const vao = gl.createVertexArray()!; gl.bindVertexArray(vao);
+  const buf = (data: Float32Array, at: number, size: number, divisor = 0) => {
+    const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(at, divisor); return b;
+  };
+  const pb = buf(p, 0, 3), nb = buf(nrm, 1, 3);
+  let ib: WebGLBuffer | undefined;
+  if (inst) ib = buf(inst, 2, 4, 1); else gl.vertexAttrib4f(2, 0, 0, 0, 1);
+  const e = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, count: idx.length, index: true, instances: inst ? inst.length / 4 : undefined, pos: pb, nrm: nb, inst: ib };
+}
+// the floor, over the whole world
+const floorMesh = (() => {
+  const x0 = -0.9, x1 = world.length + 0.9, z0 = -1.4, z1 = 1.4, step = 0.02;
+  const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1;
+  const p = new Float32Array(3 * nx * nz), nr = new Float32Array(3 * nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + i * step, z = z0 + j * step, y = floorHeight(world.waves, x, z), o = 3 * (j * nx + i);
+    const hx = (floorHeight(world.waves, x + 1e-3, z) - floorHeight(world.waves, x - 1e-3, z)) / 2e-3, hz = (floorHeight(world.waves, x, z + 1e-3) - floorHeight(world.waves, x, z - 1e-3)) / 2e-3;
+    p.set([x, y, z], o); const l = Math.hypot(hx, 1, hz); nr.set([-hx / l, 1 / l, -hz / l], o);
+  }
+  const idx = new Uint32Array(6 * (nx - 1) * (nz - 1));
+  let q = 0;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], q); q += 6; }
+  return mesh(p, nr, idx);
+})();
+const sphere = icosphere(1, 3), sp = Float32Array.from(sphere.pos);
+const grainMesh = mesh(sp, sp, sphere.tris, Float32Array.from(world.grains));
+const foodInst = new Float32Array(world.food.length / 3 * 4);
+const foodMesh = mesh(sp, sp, sphere.tris, foodInst, true);
+const innerInst = new Float32Array(4 * creature.inner.length);
+const innerMesh = mesh(sp, sp, sphere.tris, innerInst, true);
+updateSkin();
+const skinMesh = mesh(skinPos, skinNrm, skin.tris, undefined, true);
+
+function hsl(h: number, s: number, l: number): [number, number, number] {
+  const f = (k: number) => { const a = s * Math.min(l, 1 - l), m = (k + h * 12) % 12; return l - a * Math.max(-1, Math.min(m - 3, 9 - m, 1)); };
+  return [f(0), f(8), f(4)];
+}
+const skinTint = hsl(0.42 + creature.hue * 0.18, 0.55, 0.62), innerTint = hsl(0.08 + creature.hue * 0.1, 0.7, 0.55);
+
+function draw(now: number) {
+  const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0.006, 0.01, 0.018, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+  gl.useProgram(prog);
+  const { e } = basis();
+  gl.uniformMatrix4fv(loc.vp, false, viewProj(e, cam.at, w / h));
+  gl.uniform3fv(loc.eye, e); gl.uniform1f(loc.time, now / 1000); gl.uniform4f(loc.extra, 0, 0, 0, 0);
+  const go = (d: Drawable, kind: number, tint: number[]) => {
+    gl.uniform1f(loc.kind, kind); gl.uniform3fv(loc.tint, tint); gl.uniform1f(loc.inst, d.instances ? 1 : 0);
+    gl.bindVertexArray(d.vao);
+    if (d.instances) gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.instances);
+    else gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0);
+  };
+  go(floorMesh, 0, [0.55, 0.75, 1.0]);
+  go(grainMesh, 1, [0.6, 0.72, 0.85]);
+  // food
+  for (let q = 0; q < eaten.length; q++) {
+    const gone = eaten[q] >= 0 ? clamp(1 - (now - eaten[q]) / 600, 0, 1) : 1;
+    foodInst.set([world.food[3 * q], world.food[3 * q + 1] + 0.004 * Math.sin(now / 700 + q), world.food[3 * q + 2], 0.013 * gone], 4 * q);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, foodMesh.inst!); gl.bufferSubData(gl.ARRAY_BUFFER, 0, foodInst);
+  go(foodMesh, 4, [1.0, 0.72, 0.3]);
+  // inside the creature
+  const x = pos(), T = creature.mesh.tets;
+  creature.inner.forEach((o, q) => {
+    let px = 0, py = 0, pz = 0;
+    for (let k = 0; k < 4; k++) { const v = 3 * T[4 * o.tet + k]; px += o.w[k] * x[v]; py += o.w[k] * x[v + 1]; pz += o.w[k] * x[v + 2]; }
+    innerInst.set([px, py, pz, o.size], 4 * q);
+  });
+  gl.bindBuffer(gl.ARRAY_BUFFER, innerMesh.inst!); gl.bufferSubData(gl.ARRAY_BUFFER, 0, innerInst);
+  go(innerMesh, 3, innerTint);
+  // the skin, last, clear
+  updateSkin();
+  gl.bindBuffer(gl.ARRAY_BUFFER, skinMesh.pos!); gl.bufferSubData(gl.ARRAY_BUFFER, 0, skinPos);
+  gl.bindBuffer(gl.ARRAY_BUFFER, skinMesh.nrm!); gl.bufferSubData(gl.ARRAY_BUFFER, 0, skinNrm);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  go(skinMesh, 2, skinTint);
+  gl.depthMask(true);
+}
+
+// ─── the loop ──────────────────────────────────────────────────────────────────────────────────────────────────
+let steps = 2, last = performance.now(), slow = 0, simT = 0, realT = 0;
+function frame(now: number) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now; realT += dt;
+  if (preview) previewHand(now);
+  if (mode === 'nedo' && gpu) {
+    // (as many steps as keep the frame near 60 a second: fewer if frames are slow, more if there's time)
+    if (dt > 0.022) slow++; else if (dt < 0.0175) slow--;
+    if (slow > 6) { steps = Math.max(1, steps - 1); slow = 0; }
+    if (slow < -30) { steps = Math.min(5, steps + 1); slow = 0; }
+    gpu.run(steps, iterations);
+    simT += steps * PHYS.dt;
+    const c = centre(gpu.x), O = gpu.origin;
+    if (Math.hypot(c[0] - O[0], c[1] - O[1], c[2] - O[2]) > 0.25) { gpu.recentre([c[0], c[1], c[2]]); setHold(); }
+  } else {
+    const t1 = performance.now();
+    for (let s = 0; s < 2; s++) classic.step(CLASSIC.dt, CLASSIC.iterations);
+    simT += 2 * CLASSIC.dt;
+    report.classicMs = performance.now() - t1;
+  }
+  const c = centre(pos());
+  for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
+  feed(c, now);
+  draw(now);
+  readout();
+  requestAnimationFrame(frame);
+}
+
+function readout() {
+  const el = $('readout');
+  if (!el || preview) return;
+  const speed = realT > 0 ? simT / realT : 0;
+  if (realT > 1) { report.speed = speed; simT = realT = 0; }
+  if (mode === 'nedo' && gpu) {
+    el.textContent = `NeDO · WebGPU · ${n} points · ${steps}×${iterations} it/frame · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}`;
+    report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;
+  } else {
+    el.textContent = `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted}`;
+    report.residual = [classic.residual];
+  }
+}
+const fmt = (v: number) => (v === 0 ? '0' : v < 0.01 ? v.toExponential(1) : v.toFixed(3));
+
+function ui() {
+  const got = eaten.filter((e) => e >= 0).length, f = $('food');
+  if (f) f.textContent = `${got} / ${eaten.length}`;
+  const b = $('solver') as HTMLButtonElement | null;
+  if (b) { b.textContent = mode === 'nedo' ? 'NeDO' : 'classical'; b.disabled = !gpu; }
+  report.mode = mode; report.eaten = got;
+}
+$('solver')?.addEventListener('click', () => switchTo(mode === 'nedo' ? 'classic' : 'nedo'));
+$('restart')?.addEventListener('click', () => { fingers.clear(); setHold(); place(); eaten.fill(-1); t0 = performance.now(); say(''); ui(); });
+const itSel = $('iterations') as HTMLSelectElement | null;
+if (itSel) { itSel.value = String(iterations); itSel.addEventListener('change', () => { iterations = Number(itSel.value); }); }
+
+/** the card's own hand: now and then it takes hold and draws the creature on a little */
+function previewHand(now: number) {
+  const phase = (now / 1000) % 4;
+  if (phase < 1.6 && !fingers.has(-1)) {
+    const c = centre(pos());
+    grab(-1, [c[0] + 0.05, c[1] + 0.01, c[2]]);
+  }
+  const f = fingers.get(-1);
+  if (f) {
+    if (phase >= 1.6) { fingers.delete(-1); setHold(); return; }
+    f.target[0] += 0.0009; setHold();
+  }
+  cam.az += 0.0015;
+}
+
+// ─── small vector helpers ──────────────────────────────────────────────────────────────────────────────────────
+function centre(x: ArrayLike<number>): number[] { let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { a += x[3 * i]; b += x[3 * i + 1]; c += x[3 * i + 2]; } return [a / n, b / n, c / n]; }
+function sub(a: number[], b: number[]) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function add(a: number[], b: number[]) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function scale(a: number[], s: number) { return [a[0] * s, a[1] * s, a[2] * s]; }
+function dot(a: number[], b: number[]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cross(a: number[], b: number[]) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function norm(a: number[]) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+function clamp(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }
+function viewProj(e: number[], at: number[], aspect: number): Float32Array {
+  const f = norm(sub(at, e)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
+  const view = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, e), -dot(u, e), dot(f, e), 1];
+  const t = 1 / Math.tan(FOV / 2), near = 0.01, far = 20;
+  const proj = [t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0];
+  const o = new Float32Array(16);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + j] * view[i * 4 + k]; o[i * 4 + j] = s; }
+  return o;
+}
+
+ui();
+startGpu().then((why) => { if (why) say(why); ui(); report.ready = true; }).catch((e) => { say(`WebGPU failed (${String(e).slice(0, 80)}): the classical solver`); ui(); report.ready = true; });
+requestAnimationFrame(frame);
