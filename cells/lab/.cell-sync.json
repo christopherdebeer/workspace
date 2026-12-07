@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:1619ba28f4141242ecfb7d9a65a03dc390a30da53ec97e2bd418d1d3a53cd92b",
-  "syncedAt": "2026-12-07T15:02:27.932Z",
+  "treeVersion": "tree:82a72f3b5418fb988c6641cced260a5ff955e6c1138eb6d20ef5ebadd8a37ca2",
+  "syncedAt": "2026-12-07T15:12:12.799Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -293,8 +293,8 @@
     "client/mistwood/tune.ts": "sha256:77dbd68d431462dd5dabfe304f92ffc5f954c51bc69999b69a392c1a5ca1d4f3",
     "client/mistwood/world.ts": "sha256:1886064c7e296ab61301fee42f10b5911d4a8301cd02672150bf00b42d07b266",
     "client/mote/creature.ts": "sha256:8ec38bb8b43650973d098d669fdadc965b57365d77326cba7f63b3cf1ea1f267",
-    "client/mote/gpu.ts": "sha256:361e597f2b889143b2f7cf43555342ef324f47da1b2719d166026d673f573783",
-    "client/mote/main.ts": "sha256:c174c396503c6fca8ab5d642b1b1e8863969b8ef214e5da7ca0f8202c8cb66b3",
+    "client/mote/gpu.ts": "sha256:099f3ca8ff86791f3dcf67802a64ba1a4725996cfb5b06f2a357bbbeaacd80a5",
+    "client/mote/main.ts": "sha256:90887132c6ee82fa349ce74d5fbb0fbce5ff516c6ab3711fae4e0fe9b89e7bd9",
     "client/mote/mesh.ts": "sha256:91f508a1c21b579bd755c5b5046e41b3700d5dcd5b677d24a12d42f1a88f3567",
     "client/mote/nedo.ts": "sha256:9bfd0019658aed8ffd958d574f3d20d62c6ce76b3df4854dc9b4c9d7f0d28244",
     "client/mote/solver.ts": "sha256:45bfa4981d52227ef61086501935067e4b1e3688606c87f24cd24ebdf0e16b52",

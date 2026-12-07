@@ -31,6 +31,8 @@ export class GpuNedo {
   private pendingShift: [number, number, number] | null = null;
   /** ms the last read back took to come back (a rough measure of the GPU's time for a frame) */
   gpuMs = 0;
+  /** whether the last run is still on the GPU (run nothing more till it's done: a queue that only grows gets the device lost), and the GPU's time a step, smoothed (ms) */
+  inFlight = false; stepMs = 0;
 
   constructor(readonly device: GPUDevice, readonly c: Creature, readonly world: World, readonly w: Weights, matter: Matter) {
     const n = (this.n = c.mesh.n), nt = c.mesh.nt;
@@ -146,6 +148,13 @@ export class GpuNedo {
       enc.copyBufferToBuffer(this.F, 4 * this.off.red, this.staging[k], 12 * n, 4 * 112);
     }
     d.queue.submit([enc.finish()]);
+    this.inFlight = true;
+    const t1 = performance.now();
+    d.queue.onSubmittedWorkDone().then(() => {
+      const ms = (performance.now() - t1) / steps;
+      this.stepMs = this.stepMs ? this.stepMs * 0.8 + ms * 0.2 : ms;
+      this.inFlight = false;
+    }).catch(() => { this.inFlight = false; });
     if (k >= 0) {
       this.busy[k] = true;
       const t0 = performance.now(), O = [...this.origin], buf = this.staging[k];

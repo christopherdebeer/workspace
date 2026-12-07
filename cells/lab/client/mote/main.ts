@@ -47,6 +47,23 @@ const place = () => {
 };
 place();
 
+/** where the creature was when the GPU was lost, for the next device to take it from */
+let carry: Float64Array | null = null, losses = 0;
+/** the GPU lost (the system took it back: memory, a watchdog, the page in the background): carry on with the
+ * classical solver from where it was, and try a fresh device, up to three times */
+function lost(why: string) {
+  if (!gpu) return;
+  const from = Float64Array.from(gpu.x);
+  gpu = null; classic.x.set(from); classic.v.fill(0); mode = 'classic';
+  losses++; report.losses = losses; report.lostWhy = why;
+  if (losses > 3) { say(`the GPU was lost ${losses} times (${why}): the classical solver`); ui(); return; }
+  say(`the GPU was lost (${why}): starting it again…`); ui();
+  setTimeout(() => {
+    carry = Float64Array.from(classic.x);
+    startGpu().then((w) => { say(w || ''); ui(); setHold(); }).catch((e) => { say(`WebGPU failed (${String(e).slice(0, 80)}): the classical solver`); ui(); });
+  }, 1000);
+}
+
 async function startGpu(): Promise<string> {
   if (qs.get('solver') === 'classic') return 'classical solver (asked for)';
   const nav = navigator as Navigator & { gpu?: GPU };
@@ -60,9 +77,10 @@ async function startGpu(): Promise<string> {
   gpu = new GpuNedo(device, creature, world, w, MATTER);
   const err = await device.popErrorScope();
   if (err) { gpu = null; return `WebGPU failed (${err.message.slice(0, 80)}): the classical solver`; }
-  device.lost.then((l: { message: string }) => { if (mode === 'nedo') { mode = 'classic'; say(`the GPU was lost (${l.message}): the classical solver`); } });
+  device.lost.then((l: { message: string; reason?: string }) => lost(l.message || l.reason || 'no reason given'));
   // carry over where the classical one has it
-  gpu.place(world.start);
+  if (carry) gpu.setState(carry, centre(carry)); else gpu.place(world.start);
+  carry = null;
   mode = 'nedo';
   report.adapter = (adapter as GPUAdapter & { info?: { vendor?: string; architecture?: string } }).info?.vendor ?? 'webgpu';
   return '';
@@ -371,18 +389,19 @@ function draw(now: number) {
 }
 
 // ─── the loop ──────────────────────────────────────────────────────────────────────────────────────────────────
-let steps = 2, last = performance.now(), slow = 0, simT = 0, realT = 0;
+let steps = 1, last = performance.now(), simT = 0, realT = 0;
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; realT += dt;
   if (preview) previewHand(now);
   if (mode === 'nedo' && gpu) {
-    // (as many steps as keep the frame near 60 a second: fewer if frames are slow, more if there's time)
-    if (dt > 0.022) slow++; else if (dt < 0.0175) slow--;
-    if (slow > 6) { steps = Math.max(1, steps - 1); slow = 0; }
-    if (slow < -30) { steps = Math.min(5, steps + 1); slow = 0; }
-    gpu.run(steps, iterations);
-    simT += steps * PHYS.dt;
+    // (only once the GPU has finished the last batch, and as many steps as fit in about 10 ms of its time: one,
+    // till it's been timed)
+    if (!gpu.inFlight) {
+      steps = gpu.stepMs > 0 ? clamp(Math.floor(10 / gpu.stepMs), 1, 5) : 1;
+      gpu.run(steps, iterations);
+      simT += steps * PHYS.dt;
+    }
     const c = centre(gpu.x), O = gpu.origin;
     if (Math.hypot(c[0] - O[0], c[1] - O[1], c[2] - O[2]) > 0.25) { gpu.recentre([c[0], c[1], c[2]]); setHold(); }
   } else {
@@ -405,7 +424,7 @@ function readout() {
   const speed = realT > 0 ? simT / realT : 0;
   if (realT > 1) { report.speed = speed; simT = realT = 0; }
   if (mode === 'nedo' && gpu) {
-    el.textContent = `NeDO · WebGPU · ${n} points · ${steps}×${iterations} it/frame · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}`;
+    el.textContent = `NeDO · WebGPU · ${n} points · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;
   } else {
     el.textContent = `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted}`;
