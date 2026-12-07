@@ -39,65 +39,85 @@ const here = (rel: string) => join(__dirname, rel);
 const hash = (b: Buffer | string) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** What this deploy publishes: each file at its hashed path, and where each experiment's page and README are. */
-interface Built {
-  objects: Map<string, Obj>;
-  pageOf: Map<string, string>;
-  readmeOf: Map<string, string>;
-  /** each experiment's hashed assets folder (`/~/a/<id>/<hash>/`), or empty */
-  assetsOf: Map<string, string>;
-  index: string;
-}
-let built: Built | null = null;
+const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', bin: 'application/octet-stream' };
+const typeOf = (f: string) => TYPES[f.split('.').pop() ?? ''];
 
-function build(): Built {
-  if (built) return built;
-  const objects = new Map<string, Obj>();
-  const html = (body: string) => Buffer.from(body);
-  const app = readFileSync(here('app.js'));
-  const appPath = `/~/a/${hash(app)}.js`;
-  objects.set(appPath, { body: app, type: 'application/javascript; charset=utf-8' });
-  const pageOf = new Map<string, string>();
-  const readmeOf = new Map<string, string>();
-  const assetsOf = new Map<string, string>();
-  const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', bin: 'application/octet-stream' };
-  for (const e of EXPERIMENTS) {
-    // (the experiment's assets, if it has a folder of them: one hash for the set)
-    let assets = '';
-    const dir = here(`static/${e.id}`);
-    if (existsSync(dir)) {
-      const files = readdirSync(dir).filter((f) => TYPES[f.split('.').pop() ?? '']).sort().map((f) => [f, readFileSync(join(dir, f))] as const);
-      assets = `/~/a/${e.id}/${hash(Buffer.concat(files.map(([, b]) => b)))}/`;
-      for (const [f, b] of files) objects.set(assets + f, { body: b, type: TYPES[f.split('.').pop()!] });
-    }
-    assetsOf.set(e.id, assets);
-    // (its address shown as the stable `/<id>?…`, not the hashed path it was served from: a reload
-    // then asks for the experiment as it is now, not this deploy's copy forever)
-    const stable = `<script>history.replaceState(null, '', '/${e.id}' + location.search + location.hash)</script>`;
-    const page = html(
-      readFileSync(here(e.page), 'utf8')
-        .replace('{{app}}', appPath)
-        .replace(/\{\{assets\}\}/g, assets)
-        .replace('{{readme}}', `/${e.id}/readme`)
-        .replace('<head>', `<head>\n${stable}`),
-    );
-    const p = `/~/e/${e.id}/${hash(page)}/`;
-    objects.set(p, { body: page, type: 'text/html; charset=utf-8' });
-    pageOf.set(e.id, p);
-  }
-  for (const e of EXPERIMENTS) {
-    if (!existsSync(here(e.readme))) continue;
-    // (its pictures, the whole set, if it registers views: static/<id>/views.json, written by views.mjs)
-    const vj = here(`static/${e.id}/views.json`), views = existsSync(vj) ? (JSON.parse(readFileSync(vj, 'utf8')) as ViewGroup[]) : [];
-    const doc = html(readmePage(e, readFileSync(here(e.readme), 'utf8'), pageOf.get(e.id)!, assetsOf.get(e.id) ?? '', views));
-    const p = `/~/r/${e.id}/${hash(doc)}/`;
-    objects.set(p, { body: doc, type: 'text/html; charset=utf-8' });
-    readmeOf.set(e.id, p);
-  }
-  built = { objects, pageOf, readmeOf, assetsOf, index: '' };
-  built.index = indexPage(built);
-  return built;
+/**
+ * Nothing is read until it is asked for. The static files are hundreds of MB (the films' frames and streams), and a
+ * cold Lambda at 512 MB has about a third of a CPU: reading and hashing all of them before answering anything took
+ * longer than its 10 s, so every request timed out and no instance ever got warm. So the bundle is hashed once, an
+ * experiment is hashed the first time it is asked for (its own folder only), and a file's bytes are read only when
+ * that file itself is asked for, and not kept.
+ */
+let appObj: { path: string; body: Buffer } | null = null;
+function app(): { path: string; body: Buffer } {
+  if (!appObj) { const body = readFileSync(here('app.js')); appObj = { path: `/~/a/${hash(body)}.js`, body }; }
+  return appObj;
 }
+
+/** An experiment as this deploy has it: its hashed assets folder (`/~/a/<id>/<hash>/`, or empty) and the files in it,
+ * its page, and (built when asked for) its README. */
+interface Entry { e: Experiment; assets: string; files: Set<string>; page: { path: string; body: Buffer }; readme?: { path: string; body: Buffer } | null }
+const entries = new Map<string, Entry>();
+const byId = new Map(EXPERIMENTS.map((e) => [e.id, e]));
+
+function entry(id: string): Entry | null {
+  const known = entries.get(id);
+  if (known) return known;
+  const e = byId.get(id);
+  if (!e) return null;
+  // (the experiment's assets, if it has a folder of them: one hash for the set, the files in name order, streamed
+  // through it a file at a time: the same hash as the files joined, so addresses already stored stay the same)
+  let assets = '';
+  const files = new Set<string>();
+  const dir = here(`static/${e.id}`);
+  if (existsSync(dir)) {
+    const names = readdirSync(dir).filter((f) => typeOf(f)).sort();
+    const h = createHash('sha256');
+    for (const f of names) { h.update(readFileSync(join(dir, f))); files.add(f); }
+    assets = `/~/a/${e.id}/${h.digest('hex').slice(0, 16)}/`;
+  }
+  // (its address shown as the stable `/<id>?…`, not the hashed path it was served from: a reload
+  // then asks for the experiment as it is now, not this deploy's copy forever)
+  const stable = `<script>history.replaceState(null, '', '/${e.id}' + location.search + location.hash)</script>`;
+  const body = Buffer.from(
+    readFileSync(here(e.page), 'utf8')
+      .replace('{{app}}', app().path)
+      .replace(/\{\{assets\}\}/g, assets)
+      .replace('{{readme}}', `/${e.id}/readme`)
+      .replace('<head>', `<head>\n${stable}`),
+  );
+  const made: Entry = { e, assets, files, page: { path: `/~/e/${e.id}/${hash(body)}/`, body } };
+  entries.set(id, made);
+  return made;
+}
+
+function readmeOf(n: Entry): { path: string; body: Buffer } | null {
+  if (n.readme !== undefined) return n.readme;
+  const e = n.e;
+  if (!existsSync(here(e.readme))) return (n.readme = null);
+  // (its pictures, the whole set, if it registers views: static/<id>/views.json, written by views.mjs)
+  const vj = here(`static/${e.id}/views.json`), views = existsSync(vj) ? (JSON.parse(readFileSync(vj, 'utf8')) as ViewGroup[]) : [];
+  const body = Buffer.from(readmePage(e, readFileSync(here(e.readme), 'utf8'), n.page.path, n.assets, views));
+  return (n.readme = { path: `/~/r/${e.id}/${hash(body)}/`, body });
+}
+
+/** what a `/~/…` path names in this deploy, or null */
+function object(path: string): Obj | null {
+  const a = app();
+  if (path === a.path) return { body: a.body, type: 'application/javascript; charset=utf-8' };
+  const m = /^\/~\/([aer])\/([^/]+)\/([0-9a-f]{16})\/(.*)$/.exec(path);
+  if (!m) return null;
+  const n = entry(m[2]);
+  if (!n) return null;
+  const [, kind, , , rest] = m;
+  if (kind === 'e') return path === n.page.path ? { body: n.page.body, type: 'text/html; charset=utf-8' } : null;
+  if (kind === 'r') { const r = readmeOf(n); return r && path === r.path ? { body: r.body, type: 'text/html; charset=utf-8' } : null; }
+  if (!n.assets || !path.startsWith(n.assets) || !n.files.has(rest)) return null;
+  return { body: readFileSync(here(`static/${n.e.id}/${rest}`)), type: typeOf(rest) };
+}
+
+let indexHtml = '';
 
 // ─── the look: raw, pixel, minimal — a monospace page, a pixel face for names, hairlines, no
 // rounding, no shadow; the experiments themselves the only images
@@ -125,9 +145,10 @@ const HEAD = (title: string) => `<!doctype html>
   .muted { color: var(--soft); }
 </style>`;
 
-function card(e: Experiment, b: Built): string {
-  const page = b.pageOf.get(e.id)!;
-  const readme = b.readmeOf.get(e.id);
+function card(e: Experiment): string {
+  // (the stable addresses, each a redirect to what this deploy has: the index hashes nothing, so it answers at once)
+  const page = `/${e.id}`;
+  const readme = existsSync(here(e.readme)) ? `/${e.id}/readme` : '';
   // (each preset a toggle: it shows that configuration in the card's live preview; `open` goes to whichever is chosen,
   // the experiment as it is when none is)
   const presets = e.presets.map((s) => `<button type="button" class="preset" aria-pressed="false" data-preview="${esc(page)}?preview${s.query ? `&amp;${esc(s.query)}` : ''}" data-open="${esc(page)}${s.query ? `?${esc(s.query)}` : ''}">${esc(s.label)}</button>`).join('');
@@ -142,9 +163,9 @@ function card(e: Experiment, b: Built): string {
 </article>`;
 }
 
-function indexPage(b: Built): string {
+function indexPage(): string {
   const body = groups()
-    .map((g) => `<section><h2 class="px">${esc(g.name)} <span class="muted">${g.experiments.length}</span></h2><div class="grid">${g.experiments.map((e) => card(e, b)).join('')}</div></section>`)
+    .map((g) => `<section><h2 class="px">${esc(g.name)} <span class="muted">${g.experiments.length}</span></h2><div class="grid">${g.experiments.map((e) => card(e)).join('')}</div></section>`)
     .join('');
   return `${HEAD('Lab')}
 <style>
@@ -316,13 +337,12 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
   if (path === '/things/api' || path.startsWith('/things/api/')) return thingsApi(event, path.split('/')[3] || '');
   if (path === '/truthmine/api' || path.startsWith('/truthmine/api/')) return truthmineApi(event, path.split('/')[3]);
   try {
-    const b = build();
     // (the lab's probes, one route for them all: client/squishy-lab/probes.ts)
     const pr = probe(path);
     if (pr) return text(pr.status, 'application/json; charset=utf-8', JSON.stringify(pr.body), 'no-store');
-    if (path === '/' || path === '/index.html') return text(200, 'text/html; charset=utf-8', b.index, 'no-cache');
+    if (path === '/' || path === '/index.html') return text(200, 'text/html; charset=utf-8', indexHtml || (indexHtml = indexPage()), 'no-cache');
     if (path.startsWith('/~/')) {
-      const o = b.objects.get(path);
+      const o = object(path);
       if (!o) return text(404, 'text/plain; charset=utf-8', 'not in this lab', 'no-store');
       await publish(path, o);
       const binary = !o.type.startsWith('text/') && !o.type.startsWith('application/javascript');
@@ -341,18 +361,15 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
         ...(binary ? { isBase64Encoded: true } : {}),
       };
     }
+    const go = (location: string) => ({ statusCode: 302, headers: { location, 'cache-control': 'no-store' }, body: '' });
     // (/<id>/a/<file>: one of its assets as it is now, a stable address for what the hashed one moves to each deploy)
     const as = /^\/([^/]+)\/a\/([\w.-]+)$/.exec(path);
-    if (as && b.assetsOf.get(as[1]) && b.objects.has(b.assetsOf.get(as[1]) + as[2])) return { statusCode: 302, headers: { location: b.assetsOf.get(as[1])! + as[2], 'cache-control': 'no-store' }, body: '' };
+    if (as) { const n = entry(as[1]); if (n?.assets && n.files.has(as[2])) return go(n.assets + as[2]); }
     // (/<id>/readme: its README as it is now)
     const rd = /^\/([^/]+)\/readme\/?$/.exec(path);
-    if (rd && b.readmeOf.has(rd[1])) return { statusCode: 302, headers: { location: b.readmeOf.get(rd[1])!, 'cache-control': 'no-store' }, body: '' };
-    const id = path.replace(/^\/|\/$/g, '');
-    const page = b.pageOf.get(id);
-    if (page) {
-      const q = event.rawQueryString ? `?${event.rawQueryString}` : '';
-      return { statusCode: 302, headers: { location: `${page}${q}`, 'cache-control': 'no-store' }, body: '' };
-    }
+    if (rd) { const n = entry(rd[1]), r = n && readmeOf(n); if (r) return go(r.path); }
+    const n = entry(path.replace(/^\/|\/$/g, ''));
+    if (n) return go(`${n.page.path}${event.rawQueryString ? `?${event.rawQueryString}` : ''}`);
   } catch (err) {
     return text(500, 'text/plain; charset=utf-8', `lab: ${(err as Error).message}`, 'no-store');
   }
