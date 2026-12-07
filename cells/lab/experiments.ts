@@ -275,7 +275,7 @@ export const EXPERIMENTS: Experiment[] = [
     id: 'mote',
     title: 'Mote',
     group: 'Play',
-    blurb: 'A soft creature on the floor of a drop of water, under a darkfield microscope, moved by hand: touch it and pull, and it is drawn after your finger as jelly is, squashing round grains and squeezing through gates narrower than itself to the food beyond. Its body (a thousand-odd points, five thousand tetrahedra, from a seed, as is the whole channel) is solved by NeDO, a pretrained neural network that steps an implicit physics solve (Zhou et al., Apache-2.0): its 114K weights, ported to WebGPU compute shaders and run fifteen times a step, three hundred steps a second. Without WebGPU, or at a tap, the classical solver (vertex block descent) takes the same body.',
+    blurb: 'A soft creature on the floor of a drop of water, under a darkfield microscope, moved by hand: touch it and pull, and it is drawn after your finger as jelly is, squashing round grains and squeezing through gates narrower than itself to the food beyond. Its body (a soft round thing bristling with short feet, so that it walks on them or rolls, from a seed, as is the whole channel) is solved by NeDO, a pretrained neural network that steps an implicit physics solve (Zhou et al., Apache-2.0): its 114K weights, ported to WebGPU compute shaders and run fifteen times a step, 120 steps a second. Without WebGPU, or at a tap, the classical solver (vertex block descent) takes the same body.',
     page: 'static/mote.html',
     preview: 'preview',
     readme: 'static/mote.md',

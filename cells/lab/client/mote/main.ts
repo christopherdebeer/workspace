@@ -24,7 +24,7 @@ const say = (s: string) => { const m = $('message'); if (m) m.textContent = s; }
 if (preview) document.documentElement.classList.add('preview');
 
 const world = makeWorld(seed);
-const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.0165 : preview ? 0.024 : 0.019);
+const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016);
 const n = creature.mesh.n;
 const report: Record<string, unknown> = { seed, verts: n, tets: creature.mesh.nt };
 (window as unknown as { __mote: unknown }).__mote = report;
@@ -398,7 +398,9 @@ function frame(now: number) {
     // (only once the GPU has finished the last batch, and as many steps as fit in about 10 ms of its time: one,
     // till it's been timed)
     if (!gpu.inFlight) {
-      steps = gpu.stepMs > 0 ? clamp(Math.floor(10 / gpu.stepMs), 1, 5) : 1;
+      // (enough steps to keep its time with ours, two a frame at sixty, if the GPU can do them in 14 ms)
+      const want = Math.max(1, Math.round(Math.max(dt, 1 / 60) / PHYS.dt));
+      steps = gpu.stepMs > 0 ? clamp(Math.min(want, Math.floor(14 / gpu.stepMs)), 1, 4) : 1;
       gpu.run(steps, iterations);
       simT += steps * PHYS.dt;
     }

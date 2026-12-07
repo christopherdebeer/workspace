@@ -23,7 +23,8 @@ import type { Creature, Matter } from './creature';
 import { contacts, type World } from './world';
 
 /** the step: as nedo's config.yaml and the squishy ball's, but gravity lightened (in water) and a drag (the water) */
-export const PHYS = { dt: 1 / 300, iterations: 15, gravity: 9.81 * 0.45, drag: 2.5, contactR: 0.002, contactK: 1000, friction: 0.6, frictionEps: 0.01, gamma: 0.85, query: 0.02, initialScale: 1e-4, minLogScale: -20 };
+/** (NeDO ran at 1/300 s; at 1/120 s, the classical solver's step, it still cuts each step's residual 10–100× in fifteen iterations, and two steps a frame keep its time with ours. Friction 1.0, not their 0.6: a creature walks on its feet only if they grip.) */
+export const PHYS = { dt: 1 / 120, iterations: 15, gravity: 9.81 * 0.45, drag: 2.5, contactR: 0.002, contactK: 1000, friction: 1.0, frictionEps: 0.005, gamma: 0.85, query: 0.02, initialScale: 1e-4, minLogScale: -20 };
 
 /** the network's tensors, in the order static/mote/nedo.bin has them (devtools/mote-weights.py) */
 export const LAYOUT = [

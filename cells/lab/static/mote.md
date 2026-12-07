@@ -10,8 +10,9 @@ creature's breadth: a gate. It has to be squeezed through, or rolled, or stretch
 each gate and one at the end.
 
 Everything comes from the seed (`?seed=7` is the default): the floor's undulation, the channel's course and width, the
-grains, the gates, and the creature itself (an ellipsoid with three to five bulges, filled with tetrahedra, with a
-nucleus and organelles fixed inside it and carried as it squashes).
+grains, the gates, and the creature itself: a nearly round body bristling with 26–35 short, narrow feet all round it,
+so that pulled over the floor it walks on them, or rolls; filled with tetrahedra, as soft as jelly a little set
+(5 kPa), with a nucleus and organelles fixed inside it and carried as it squashes.
 
 ## The solver: NeDO
 
@@ -47,15 +48,18 @@ and livelier than its material says, which suits a creature.
 
 ### On the GPU
 
-The network is about 100K multiply-adds per point per iteration: for 1,100 points, fifteen iterations, five steps a
-frame, some eight billion a second. That is WebGPU's work (the CPU reference does one step of 250 points in 0.7 s).
+The network is about 100K multiply-adds per point per iteration: for 800 points, fifteen iterations, two steps a
+frame, some two and a half billion a second. That is WebGPU's work (the CPU reference does one step of 250 points in 0.7 s).
 Every kernel (prediction, gradient, the network's layers one by one, the step-size controller, the move with its
 truncation) is a compute shader, all of a frame's steps in one pass; the positions are read back a frame late, for
 drawing and the hand. Positions on the GPU are kept about an origin near the creature (moved as it travels), since a
 late iteration's move is micrometres and float32 a few metres out can't hold that.
 
-As many steps run a frame (one to five, 1/300 s each) as keep it near sixty frames a second; the readout says how
-many, and the residual at the start and end of the last step.
+Each step is 1/120 s (NeDO's config has 1/300; at 1/120 it still cuts each step's residual 10–100× in fifteen
+iterations), two a frame at sixty frames a second, so the creature's time keeps with ours, as the classical solver's
+does. The next batch goes to the GPU only once the last is done, and no more steps than fit in 14 ms of its time. The
+readout gives frames a second, the creature's time against ours (sim ×1.00 is real time), the GPU's time a step, and
+the residual at the start and end of the last step. Friction is 1.0 (their 0.6): the feet have to grip.
 
 ## The classical solver
 
@@ -66,7 +70,7 @@ comparison of feel, not of speed: one is a GPU network, the other a CPU Gauss–
 ## Options
 
 - `seed=23`: another channel and creature
-- `q=high`: a finer body (h = 16.5 mm, ~1,130 points, ~4,800 tetrahedra)
+- `q=high`: a finer body (h = 13 mm, sharper feet, at some cost in speed)
 - `solver=classic`: the classical solver from the start
 - `it=30`: the network's iterations per step (also the menu at the top)
 
