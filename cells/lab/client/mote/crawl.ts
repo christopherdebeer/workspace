@@ -143,7 +143,7 @@ export class Crawl {
     if (!active && this.state === 'settling' && this.spread < 0.02) { this.state = 'still'; this.glue.clear(); this.pr.glued = []; }
     // (at rest, left alone: it feels about)
     if (this.state === 'still' && this.probe) this.probing(dt, x, cen, world, Rot);
-    else this.endProbe();
+    else { this.endProbe(); if (this.state === 'crawling') this.pr.phase = 'rest'; }
 
     // the glue: an anchor pulled too far slips after its point
     const dmax = CRAWL.glueF / CRAWL.glueK;
