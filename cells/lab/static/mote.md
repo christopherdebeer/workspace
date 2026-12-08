@@ -157,7 +157,7 @@ under your fingertip. If the finger runs off the body, the hand keeps pulling on
 read as still at once (not at its last speed), so putting a finger down and holding it there brakes a rolling body:
 from 0.42 m/s to 0.06 m/s in 0.6 s, in the headless test.
 
-The water's drag is 1.2/s (it was 2.5). A flick rolls it about once and sends it about 40 cm; a hard swipe about 60 cm; four seconds of steady swiping rolls it twice over a metre. Floor
+The water's drag is 0.6/s (it was 2.5). A flick rolls it about one and a half times and sends it about 60 cm; a hard swipe about 80 cm; four seconds of steady swiping rolls it two and a half times over more than a metre. (A drag of 1.2/s tamed the flick more, but slowed its own crawling to under a centimetre a second.) Floor
 friction is 0.6, enough for it to roll rather than slide. Its shape is irregular, so each roll is a little different,
 and it rocks back toward its own resting side.
 
@@ -214,7 +214,7 @@ Nothing in the crawl moves its middle. The controller changes only the body's ow
 
 The cycle: push a lobe out of the front, feel for ground under it, and glue it (if there is none, turn the lobe and
 try again). Then let the rear go, draw the rear up and glue it, let the front go, and start again. It makes about
-2 cm/s on the flat with every solver.
+2 cm/s on the flat with every solver. The crawl is sensitive to its settings: small changes in how far a lobe reaches or how flat it spreads swing it between under 1 and 4 cm/s, and the faster settings partly slide sideways. It needs a behavioural rework (several lobes, probing by contact) rather than more tuning.
 
 The classical solver's readout shows how many tetrahedra are inside out now, the longest any stretch of inversion has
 lasted and the most at once, so harmless transient deformation can be told from instability.

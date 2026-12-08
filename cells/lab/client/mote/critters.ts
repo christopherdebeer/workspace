@@ -346,7 +346,9 @@ export class Critters {
     const K = CRITTERS, chance = (rate: number) => this.rnd() < 1 - Math.exp(-rate * dt);
     // (every one alive counts, near or not: those far off are forgotten soon enough)
     const count = (k: Kind) => { let m = 0; for (const q of this.list) if (q.kind === k && !q.eaten && !(q.latch && q.latch.host === 0)) m++; return m; };
-    if (count('prey') < K.prey && chance(K.preyRate)) this.make('prey', cen);
+    // (arrivals in proportion to the shortfall: an empty field fills in a few seconds, a full one barely changes)
+    const np = count('prey');
+    if (np < K.prey && chance(K.preyRate * (K.prey - np))) this.make('prey', cen);
     if (this.time > K.predatorAfter && count('predator') < K.predators && chance(K.predatorRate)) this.make('predator', cen);
     if (count('phage') + this.latched < K.phages / 3 && chance(K.swarmRate)) {
       const a = this.rnd() * 6.283, d = K.spawnNear + (K.spawnFar - K.spawnNear) * this.rnd(), at = [cen[0] + Math.cos(a) * d, cen[2] + Math.sin(a) * d];

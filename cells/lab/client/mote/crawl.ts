@@ -30,7 +30,7 @@ import type { Creature } from './creature';
 import { contacts, type World } from './world';
 
 /** the cycle's length (s), the most a lobe stretches and the rear shortens (log strain), the glue (N/m a point, N a point before it slips) */
-export const CRAWL = { period: 1.0, extend: 0.7, contract: 0.5, glueK: 500, glueF: 2.5, lift: 0, turn: 1.4, touch: 0.004, lobes: 1, gripSpan: 99, flat: 0.45 };
+export const CRAWL = { period: 1.0, extend: 0.7, contract: 0.5, glueK: 500, glueF: 2.5, lift: 0, turn: 1.4, touch: 0.004, lobes: 1, gripSpan: 99, flat: 0.4 };
 
 interface Lobe { off: number; t: number; idle: boolean; front: number[]; rear: number[]; explored: number }
 
