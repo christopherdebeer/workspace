@@ -16,6 +16,7 @@ import { icosphere } from './mesh';
 import { blob, carry as follow, embed, Jelly, normals, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
 import { Darkfield } from './look/darkfield';
+import { Crawl } from './crawl';
 
 noPageZoom();
 // ─── what goes wrong, caught: on the page (the message line) and in the console (eruda, on a phone) ───────────
@@ -66,6 +67,8 @@ const asked = qs.get('it') ? Math.max(1, Math.min(60, Number(qs.get('it')) || PH
 const its: Record<Net, number> = { tiny: asked || TINY.iterations, nedo: asked || PHYS.iterations };
 let iterations = its.tiny;
 const hold = { k: new Float64Array(n), kt: new Float64Array(3 * n) };
+/** its own way of moving (crawl.ts): rest shapes and glue, given to whichever solver runs */
+const crawl = new Crawl(creature);
 classic.hold = hold;
 const place = () => {
   const s = world.start;
@@ -176,13 +179,14 @@ const fingers = new Map<number, Finger>();
  * in the creature's time (s); the flick's push (m) and its fading (s) */
 const HAND_K = 400, LEASH = 0.04, FADE = 0.45, KICK = 0.05, KICK_FADE = 0.1;
 /** the creature's own time (s), for the holds to fade by: on a slow device its second is longer than ours */
-let clock = 0;
+let clock = 0, lastClock = 0, glued = false;
 function setHold() {
   hold.k.fill(0); hold.kt.fill(0);
   for (const f of fingers.values()) f.pts.forEach((i, q) => {
     hold.k[i] += f.k[q];
     for (let c = 0; c < 3; c++) hold.kt[3 * i + c] += f.k[q] * (f.target[c] + f.off[3 * q + c]);
   });
+  crawl.springs(hold.k, hold.kt);
   for (const g of Object.values(gpus)) g.setHold(hold.k, hold.kt);
 }
 function grab(id: number, p: [number, number, number]) {
@@ -300,16 +304,28 @@ function pick(px: number, py: number): [number, number, number] | null {
 }
 
 // ─── input ─────────────────────────────────────────────────────────────────────────────────────────────────────
-const pointers = new Map<number, { x: number; y: number; grab: boolean }>();
-let pinch0 = 0, dist0 = cam.dist;
+// (a finger on the body takes hold of it (a push, a flick); a finger held anywhere else asks it to crawl that way,
+// for as long as it's held, moved to steer; two fingers move the camera (drag to turn round it, pinch to come
+// closer); a mouse: drag with the right button or shift held to turn, scroll to come closer)
+interface Ptr { x: number; y: number; grab: boolean; steer: boolean; cam: boolean }
+const pointers = new Map<number, Ptr>();
+let pinch0 = 0, dist0 = cam.dist, steerId: number | null = null;
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   if (preview) return;
   canvas.setPointerCapture(e.pointerId);
-  const p = pick(e.clientX, e.clientY);
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, grab: !!p });
-  if (p) grab(e.pointerId, p);
-  const free = [...pointers.values()].filter((q) => !q.grab);
-  if (free.length === 2) { pinch0 = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); dist0 = cam.dist; }
+  const mouseCam = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey);
+  const p = mouseCam ? null : pick(e.clientX, e.clientY);
+  const q: Ptr = { x: e.clientX, y: e.clientY, grab: !!p, steer: false, cam: mouseCam };
+  pointers.set(e.pointerId, q);
+  if (p) { grab(e.pointerId, p); return; }
+  const free = [...pointers.values()].filter((v) => !v.grab);
+  if (free.length >= 2) {
+    // (a second finger: the camera, and the crawling let go)
+    for (const v of free) { v.steer = false; v.cam = true; }
+    steerId = null;
+    pinch0 = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); dist0 = cam.dist;
+  } else if (!mouseCam) { q.steer = true; steerId = e.pointerId; const hint = $('hint'); if (hint) hint.style.opacity = '0'; }
 });
 canvas.addEventListener('pointermove', (e) => {
   const q = pointers.get(e.pointerId);
@@ -318,29 +334,53 @@ canvas.addEventListener('pointermove', (e) => {
   q.x = e.clientX; q.y = e.clientY;
   const f = fingers.get(e.pointerId);
   if (f) {
-    // (the finger moves its hold over a level plane at the height it took hold, a little lifted: the creature is drawn
-    // along the floor, not up off it)
+    // (the finger moves its hold over a level plane at the height it took hold, a little lifted)
     const { o, d } = ray(e.clientX, e.clientY), h = f.plane + 0.004;
-    if (Math.abs(d[1]) > 1e-4) {
-      const t = (h - o[1]) / d[1];
-      if (t > 0) {
-        moveFinger(f, [o[0] + d[0] * t, h, o[2] + d[2] * t]);
-      }
-    }
+    if (Math.abs(d[1]) > 1e-4) { const t = (h - o[1]) / d[1]; if (t > 0) moveFinger(f, [o[0] + d[0] * t, h, o[2] + d[2] * t]); }
     return;
   }
-  const free = [...pointers.entries()].filter(([, v]) => !v.grab);
-  if (free.length >= 2) {
-    const [a, b] = free.map(([, v]) => v), dd = Math.hypot(a.x - b.x, a.y - b.y);
+  if (q.steer) return;
+  const cams = [...pointers.values()].filter((v) => v.cam);
+  if (cams.length >= 2) {
+    const [a, b] = cams, dd = Math.hypot(a.x - b.x, a.y - b.y);
     if (pinch0 > 0) cam.dist = clamp((dist0 * pinch0) / dd, 0.25, 3);
-  } else {
+    // (both fingers moving together: turn round it, by half each one's move)
+    cam.az -= dx * 0.003; cam.el = clamp(cam.el + dy * 0.0025, 0.15, 1.45);
+  } else if (q.cam) {
     cam.az -= dx * 0.006; cam.el = clamp(cam.el + dy * 0.005, 0.15, 1.45);
   }
 });
-const up = (e: PointerEvent) => { pointers.delete(e.pointerId); release(e.pointerId); pinch0 = 0; };
+const up = (e: PointerEvent) => {
+  const q = pointers.get(e.pointerId);
+  pointers.delete(e.pointerId); release(e.pointerId);
+  if (e.pointerId === steerId) steerId = null;
+  if (q?.cam) pinch0 = 0;
+};
 canvas.addEventListener('pointerup', up);
 canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 0.25, 3); }, { passive: false });
+
+/** where the held finger asks it to go: the way, over the floor, from its middle to the point under the finger */
+function steerDir(c: number[]): [number, number] | null {
+  const q = steerId !== null ? pointers.get(steerId) : null;
+  if (!q) return null;
+  const { o, d } = ray(q.x, q.y);
+  if (Math.abs(d[1]) < 1e-4) return crawl.drive;
+  const t = (c[1] - o[1]) / d[1];
+  if (t <= 0) return crawl.drive;
+  const px = o[0] + d[0] * t - c[0], pz = o[2] + d[2] * t - c[2], l = Math.hypot(px, pz);
+  return l < 0.03 ? crawl.drive : [px / l, pz / l];
+}
+/** ?auto: on its own, toward the nearest food it can sense, else wandering */
+let wander = Math.random() * 6.283;
+function autoDir(c: number[], dt: number): [number, number] {
+  let best: number[] | null = null, bd = 1.2;
+  for (const sl of slots) if (sl.jelly && !sl.swallowed) { const d = Math.hypot(sl.jelly.centre[0] - c[0], sl.jelly.centre[2] - c[2]); if (d < bd) { bd = d; best = sl.jelly.centre; } }
+  if (best) { const dx = best[0] - c[0], dz = best[2] - c[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
+  wander += (Math.random() - 0.5) * dt * 3;
+  return [Math.cos(wander), Math.sin(wander)];
+}
+const auto = qs.has('auto');
 
 // ─── the food ──────────────────────────────────────────────────────────────────────────────────────────────────
 // (each piece a jelly of its own, lying on the floor: dented where the creature presses, wobbling back; reached, it
@@ -604,6 +644,14 @@ function step(now: number) {
   last = now; realT += dt;
   if (preview) previewHand(now);
   handTick();
+  // (crawling: where it's asked to go, its rest shapes and glue for this frame)
+  {
+    const cc = centre(pos()), dts = clock - lastClock;
+    lastClock = clock;
+    crawl.drive = steerId !== null ? steerDir(cc) : auto ? autoDir(cc, dts) : null;
+    if (crawl.step(dts, pos(), world)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
+    if (crawl.glue.size || glued) { setHold(); glued = crawl.glue.size > 0; }
+  }
   if (gpu) {
     // (only once the GPU has finished the last batch, and as many steps as fit in about 10 ms of its time: one,
     // till it's been timed)
@@ -642,7 +690,8 @@ function readout() {
   // (frames a second, and how fast the creature's time runs against ours, over the last second)
   frames++;
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
-  const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · `;
+  const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · ${crawl.state}${crawl.state !== 'still' ? ` (glue ${crawl.glue.size}, explored ${crawl.explores})` : ''} · `;
+  report.crawl = crawl.state;
   if (gpu) {
     el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}${recoveries ? ` · diverged, recovered ×${recoveries}` : ''}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;

@@ -135,6 +135,12 @@ export class GpuNedo {
     q.writeBuffer(this.F, 4 * this.off.x, x); q.writeBuffer(this.F, 4 * this.off.cand, x);
   }
 
+  /** the rest shapes (each tetrahedron's B, each point's row of it), as crawling changes them */
+  setShape(B: ArrayLike<number>, adjR: ArrayLike<number>) {
+    const q = this.device.queue;
+    q.writeBuffer(this.C, 4 * this.off.B, Float32Array.from(B)); q.writeBuffer(this.C, 4 * this.off.adjR, Float32Array.from(adjR));
+  }
+
   /** the fingers: per point, stiffness and stiffness times the (world) point it is held to */
   setHold(k: Float64Array, kt: Float64Array) {
     const h = this.hold, O = this.origin;

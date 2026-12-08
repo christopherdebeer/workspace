@@ -133,6 +133,27 @@ The classical solver takes the same body, where it is: vertex block descent (Che
 the same as Squishy's), ten iterations a step at 1/120 s, on the CPU. Without WebGPU it is the only one. It is a fair
 comparison of feel, not of speed: one is a GPU network, the other a CPU Gauss–Seidel loop.
 
+## Its own way of moving: crawling
+
+A finger on the body is still a hand: a push, a flick, an impulse that fades. A finger held anywhere else is a
+request: it asks the creature to crawl toward the point under it, re-aimed as the finger moves, and let go it
+finishes the stride it's in and settles. Two fingers move the camera (on a desktop: right-drag or shift-drag, and the
+wheel). With `?auto` it crawls on its own, toward food it can sense, else wandering.
+
+Nothing in the crawl moves its middle. It changes only the body's own rest shape and where it is stuck down
+(crawl.ts), and the solver does the rest:
+
+- **Active deformation.** Each tetrahedron's rest shape is multiplied by a bounded, volume-preserving strain (the
+  exponential of a traceless log strain), so the solvers see a new shape it wants to have and pull the body toward it.
+- **Adhesion.** Contacts can be glued: springs to where they touched, of finite strength, that slip when pulled too far
+  and are let go on purpose.
+- **Polarity.** A front and a back, turned toward the request slowly.
+
+The cycle: sense, push a lobe out the front (extend), feel for ground under it; if there is some, glue it (else
+explore: turn the lobe and try again), let the rear go, draw the rear up (contract), glue the rear, let the front go,
+and again. While crawling the body flattens a little, which roughly doubled its speed. The floor's friction is now
+0.2 (it was 1.0): with everything effectively glued, glue meant nothing. On the flat it makes about 2 cm/s.
+
 ## Options
 
 - `seed=23`: another world and creature

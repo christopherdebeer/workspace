@@ -24,11 +24,11 @@ import { contacts, type World } from './world';
 import { coarsen, tinyNetwork, type Coarse, type Tiny } from './tiny';
 
 /** the step: as nedo's config.yaml and the squishy ball's, but gravity lightened (in water) and a drag (the water) */
-/** (NeDO ran at 1/300 s; at 1/120 s, the classical solver's step, it still cuts each step's residual 10–100× in fifteen iterations, and two steps a frame keep its time with ours. Friction 1.0, not their 0.6: a creature walks on its feet only if they grip.) */
+/** (NeDO ran at 1/300 s; at 1/120 s, the classical solver's step, it still cuts each step's residual 10–100× in fifteen iterations, and two steps a frame keep its time with ours. Friction 0.2, not their 0.6: in water a cell glides over the ground; what grips is its own glue, crawl.ts.) */
 /** (maxLogScale: the most a point may move in one iteration is e^−5, 7 mm, about half a tetrahedron. Neither network
  * bounds it so for a body this size: tinyNeDO allows e^0.5, a metre and a half, for which it was seen to climb when
  * the body was in a state it hadn't learnt, and wreck it within a step) */
-export const PHYS = { dt: 1 / 120, iterations: 15, gravity: 9.81 * 0.45, drag: 2.5, contactR: 0.002, contactK: 1000, friction: 1.0, frictionEps: 0.005, gamma: 0.85, query: 0.02, initialScale: 1e-4, minLogScale: -20, maxLogScale: -5 };
+export const PHYS = { dt: 1 / 120, iterations: 15, gravity: 9.81 * 0.45, drag: 2.5, contactR: 0.002, contactK: 1000, friction: 0.2, frictionEps: 0.005, gamma: 0.85, query: 0.02, initialScale: 1e-4, minLogScale: -20, maxLogScale: -5 };
 
 /** the network's tensors, in the order static/mote/nedo.bin has them (devtools/mote-weights.py) */
 export const LAYOUT = [

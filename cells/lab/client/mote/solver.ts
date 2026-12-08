@@ -32,7 +32,7 @@ export interface Grab { id: number; pts: Uint32Array; k: Float64Array; off: Floa
 
 export const G = -9.81;
 /** the floor: its stiffness (N/m a point), its friction, and the slip it allows before friction holds fully (m a step) */
-export const FLOOR = { k: 3e4, mu: 1.0, slip: 1e-4 };
+export const FLOOR = { k: 3e4, mu: 0.2, slip: 1e-4 };
 /** a finger's hold (N/m, the whole patch), and how far round its touch it holds (in ball radii) */
 export const FINGER = { k: 300, reach: 0.42 };
 /** the most one point may move in one visit (m): a guard against a wild Newton step, never reached in ordinary use */
@@ -45,9 +45,9 @@ export class Ball {
   private xt: Float64Array; private y: Float64Array;
   readonly mass: Float64Array;
   /** each tetrahedron's rest volume, and the inverse of its rest shape (3×3, row-major) */
-  private V: Float64Array; private B: Float64Array;
+  private V: Float64Array; B: Float64Array;
   /** each point's tetrahedra: from adjStart[i], the tetrahedron, and the point's row r of its B (for the first point, minus the sum) */
-  private adjStart: Uint32Array; private adjTet: Uint32Array; private adjR: Float64Array;
+  private adjStart: Uint32Array; private adjTet: Uint32Array; adjR: Float64Array;
   mu = 0; lambda = 0; alpha = 1;
   /** stiffness-proportional damping (s): 0 is none */
   damping = 0;
