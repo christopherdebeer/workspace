@@ -42,11 +42,15 @@ const repick = (sx, sz) => { let best = null, by = -1e9; for (const i of k.mesh.
 const p0 = [S.x[3 * top], S.x[3 * top + 1], S.x[3 * top + 2]];
 hand.grab(0, p0, S.x, 0, 0, p0[0], p0[2]);
 const total = swipe + 5;
-let maxV = 0, lastMove = 0;
+let maxV = 0, lastMove = 0, caught = false, vBefore = 0, vAfter = -1, tCatch = 0;
+const speedNow = () => { const c1 = cen(); let vx = 0; for (let i = 0; i < n; i++) vx += (S.x[3 * i] - prev[3 * i]) / dt / n; return Math.abs(vx); };
 for (let s = 0; s < total / dt; s++) {
   const t = s * dt, ms = t * 1000;
   if (t < swipe) { const fx = p0[0] + speed * t; hand.move(0, [fx, p0[1], p0[2]], ms, fx, p0[2]); }
   else if (hand.grips.has(0)) hand.release(0, clock, ms);
+  // (CATCH: a finger put down on its top a moment after the throw, and held still)
+  if (process.env.CATCH && t >= swipe + 0.3 && !caught) { const cc = cen(); const p = repick(cc[0], cc[2]); if (p) { hand.grab(1, p, S.x, ms, clock, cc[0], cc[2]); caught = true; vBefore = speedNow(); tCatch = t; } }
+  if (caught && t - tCatch > 0.6 && vAfter < 0) vAfter = speedNow();
   S.hold.k.fill(0); S.hold.kt.fill(0); hand.springs(S.x, dt, clock, S.hold.k, S.hold.kt, repick);
   prev = Float64Array.from(S.x);
   S.step(); clock += dt;
@@ -59,6 +63,7 @@ for (let s = 0; s < total / dt; s++) {
 }
 const cc = cen();
 console.log(`went ${(cc[0] - a[0]).toFixed(3)} m, turned over ${(roll / 6.283).toFixed(2)} times, still turning until ${lastMove.toFixed(2)} s (let go at ${swipe}); inverted max ${inv}`);
+if (process.env.CATCH) { console.log('caught: speed', vBefore.toFixed(3), '→', vAfter.toFixed(3), 'm/s, 0.6 s after the finger came down'); c.ok('a still finger arrests it (speed under a fifth)', vAfter < vBefore * 0.2 || vAfter < 0.01, `${vBefore} → ${vAfter}`); }
 c.ok('a good swipe rolls it about once over (0.7–2 turns)', roll / 6.283 > 0.7 && roll / 6.283 < 2, roll / 6.283);
 c.ok('it coasts after the throw (still turning 0.8 s later)', lastMove > swipe + 0.8, lastMove);
 c.ok('whole: no tetrahedron inside out', inv === 0, inv);

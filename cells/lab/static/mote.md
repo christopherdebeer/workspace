@@ -1,12 +1,16 @@
 # Mote
 
 A soft creature on the floor of a drop of water, seen as a darkfield microscope sees: the floor dark, edges and clear
-things glowing. You move it by hand, a nudge at a time. Touch it: the skin under your finger is held, as a fingertip holds jelly,
-but only for a moment (the hold fades in about a second of its time) and only so far (4 cm from where you touched,
-however far your finger goes). Let go while your finger is moving and it gets one short push that way: a flick. To
-take it further, touch it again. Each flick moves it a centimetre or two, its feet catching and rolling. (It used
-to follow your finger anywhere on a long leash, which is towing, not moving a creature, and pulled hard enough it
-tore the body apart.) Drag anywhere else to look round it; pinch, or scroll, to come closer.
+things glowing. There are three ways to be with it, and they overlap:
+
+- **Manipulate.** Roll it, stretch it, squash it, catch it, spin it, throw it. A finger on it takes hold of the skin
+  under it; a swipe rolls it under your fingertip, a flick throws it, a still finger catches it (the hand, below).
+- **Inhabit.** It feeds, carries what sticks to it, escapes what hunts it. Rolled through loose grit and scraps, it
+  picks them up, and what it carries changes how it rolls.
+- **Observe.** Leave it alone and it goes about its own business, crawling toward food, among ciliates that graze,
+  predators that hunt them, and phages that burst them, whether or not it is there.
+
+Drag anywhere off it to look round it; pinch, or scroll, to come closer.
 
 The floor has no edge. It is made a metre-square chunk at a time as the creature comes near, each chunk from its own
 sub-seed, so it goes on as far as you take it and is the same wherever you come back to. A coarse density field
@@ -147,37 +151,57 @@ weighted toward the touch, so it becomes a force and a torque on all of it:
 - **Swipe off-centre** to spin it.
 - **Hold a finger still** on it to catch it and stop it.
 
-A touch has a budget. It is at full strength for 0.35 s, then fades and slips off within about half a second, and it
-can take hold again under a moving finger at most twice. You can't drag the creature about endlessly: to push again,
-touch again.
+No clock runs on a touch: the body decides when it ends. You can work it continuously, swipe after swipe, rolling it
+under your fingertip. If the finger runs off the body, the hand keeps pulling on the skin it holds until the finger is
+15 cm from it, then slips off. Coming back over the body, the finger takes hold again. A finger that stops moving is
+read as still at once (not at its last speed), so putting a finger down and holding it there brakes a rolling body:
+from 0.42 m/s to 0.06 m/s in 0.6 s, in the headless test.
 
-The water's drag is 1.2/s (it was 2.5). A flick rolls it about once and sends it about 40 cm; a hard swipe sends it about a metre. Floor
+The water's drag is 1.2/s (it was 2.5). A flick rolls it about once and sends it about 40 cm; a hard swipe about 60 cm; four seconds of steady swiping rolls it twice over a metre. Floor
 friction is 0.6, enough for it to roll rather than slide. Its shape is irregular, so each roll is a little different,
 and it rocks back toward its own resting side.
 
-## The wild things
+## The wild things, and loose matter
 
 Other organisms share the field (critters.ts). They are simpler bodies than the creature, a few linked spheres each,
-moving over the same floor and grains and meeting its skin point by point:
+moving over the same floor and grains (each with its own terrain from the chunks it is in, not only the grains near
+the creature) and meeting its skin point by point. They have lives of their own:
 
-- **Prey:** clear ciliates about 2 cm long, with a shimmering fringe. They graze and wander, and flee in fast, short
-  bursts when the creature comes near. The creature crawls far slower than they swim, so to catch one, roll into it.
-  Hit hard, or held against the skin, a prey is engulfed and dissolves inside, giving vigour.
-- **Predators:** dense amber hunters about 4.5 cm long, appearing after the first dozen seconds. They notice the
-  creature from about 80 cm away, stalk it faster than it can crawl, and lunge, glowing red, when close. A bite costs
-  vigour and shoves the skin in. Roll into one hard enough and it is stunned (dim, still), then flees.
-- **Phages:** bright violet specks that come in swarms. They drift toward the skin and latch on, each draining a little
-  vigour while it holds. A fast roll shakes them off.
+- **Prey:** clear ciliates about 2 cm long, with a shimmering fringe. They graze the world's food (the same pieces the
+  creature eats: what they take is gone for it too) and organic scraps, and divide when they have eaten enough. They
+  flee whatever hunts them, the creature or a predator, in fast, short bursts. To catch one, roll into it; hit hard,
+  or held against the skin, it is engulfed and dissolves inside.
+- **Predators:** dense amber hunters about 4.5 cm long. They hunt ciliates first, and the creature if nothing better
+  is near: stalking, then lunging (glowing red). A catch leaves scraps and sates the predator for a while. A bite
+  costs the creature vigour. Roll into one hard enough and it is stunned (dim, still), then flees. Only the
+  creature's own speed counts, so a predator lunging at a still creature can't stun itself.
+- **Phages:** bright violet specks in swarms. They drift to the nearest host (the creature, a ciliate, a predator) and
+  latch on. Three on a ciliate burst it after a few seconds, leaving two new phages and scraps of it on the floor. On
+  the creature each drains a little and gives out after about 20 seconds; a fast roll shakes them off sooner.
 
-Vigour (shown beside the food count) starts full. Food and prey fill it; time, bites and phages drain it. When it is
-spent the creature is exhausted and no longer goes about on its own until it eats. `?alone` removes the wild things.
+**Loose matter** lies on the floor: grit (sediment, a tenth of it large pieces up to 2 cm across) and organic scraps.
+It is laid per chunk the first time the creature comes near, and stays where it is moved to, so a path rolled through
+it stays disturbed. Rolled over, pieces stick to the moving skin (scraps more readily than grit) and ride round with
+it, up to 60 at a time. A piece's weight tilts the creature's balance, and a large piece meeting the floor is a lump
+it rolls over, changing how it rolls. A fast roll flings pieces off and the floor scrapes them off; scraps are drawn
+in and digested after about eight seconds.
 
-Food is now a glowing green cell packed with bright chloroplasts and slowly pulsing, so it can't be mistaken for the
-warm sediment grains, and its glow carries further than the field's falloff.
+**Vigour** is its metabolism, shown beside the food count as well fed, hungry, depleted or starving. Living costs a
+little (0.05% a second), crawling more, and phages and bites cost too; food, prey and scraps restore it. Low, it
+crawls more weakly and senses food from further off, but it can always seek it. Well fed, with no food near, it rests
+between wanderings. Left unattended for 100 seconds among the wild things, in the headless test, it ended hungry
+(62%), not spent.
+
+Everything living (crawling, feeding, digestion, the critters' rates and timers) runs on the creature's own time, as
+rates rather than chances per update. Held against the skin, a ciliate is engulfed after 0.50 s at 120 updates a
+second and 0.53 s at 30 (one 30 Hz step apart). `?alone` removes the wild things and the matter.
+
+Food is a glowing green cell packed with bright chloroplasts, slowly pulsing, so it can't be mistaken for the warm
+sediment grains or the unglowing scraps, and its glow carries further than the field's falloff.
 
 ## Left alone: crawling
 
-Left undisturbed for five seconds and settled, it goes about its own business: slowly, crawling toward food it can
+Its own agency comes back as the motion it was given dies away: two seconds after the hand, once it has settled for a second or so, it goes about its own business: slowly, crawling toward food it can
 sense, or wandering, and away from a predator first (`?still` turns this off). Touch it and it lets go of the ground at once.
 
 Nothing in the crawl moves its middle. The controller changes only the body's own rest shape and where it is stuck down
@@ -191,6 +215,9 @@ Nothing in the crawl moves its middle. The controller changes only the body's ow
 The cycle: push a lobe out of the front, feel for ground under it, and glue it (if there is none, turn the lobe and
 try again). Then let the rear go, draw the rear up and glue it, let the front go, and start again. It makes about
 2 cm/s on the flat with every solver.
+
+The classical solver's readout shows how many tetrahedra are inside out now, the longest any stretch of inversion has
+lasted and the most at once, so harmless transient deformation can be told from instability.
 
 ## Options
 

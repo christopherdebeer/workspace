@@ -266,7 +266,7 @@ uniform mat4 uVP; uniform float uTime;
 out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob; flat out vec4 vG;
 void main(){
   vec3 n = normalize(aPos);
-  float wob = aG.x > 0.5 && aG.x < 1.5 ? 1.0 + 0.16 * (vnoise(n * 3.0 + aG.y) - 0.5) : 1.0 + 0.07 * sin(dot(n, vec3(5.0, 7.0, 3.0)) + uTime * 3.0 + aG.y);
+  float wob = aG.x > 0.5 && abs(aG.x - 2.0) > 0.5 ? 1.0 + (aG.x > 2.5 ? 0.35 : 0.16) * (vnoise(n * 3.0 + aG.y) - 0.5) : 1.0 + 0.07 * sin(dot(n, vec3(5.0, 7.0, 3.0)) + uTime * 3.0 + aG.y);
   vec3 p = aInst.xyz + n * aInst.w * wob;
   vP = p; vN = n; vR = n * aInst.w; vBlob = aG.y; vG = aG;
   gl_Position = uVP * vec4(p, 1.0);
@@ -292,6 +292,18 @@ void main(){
     if (glow > 0.5) c += vec3(1.0, 0.25, 0.1) * (0.5 + 0.4 * sin(uTime * 30.0)) * 0.6;
     if (glow < -0.5) c *= 0.35 + 0.15 * sin(uTime * 4.0);
     a = 0.9;
+  } else if (k == 3) {
+    // grit: sediment, warm and granular like the floor's grains; large pieces a little glassy
+    float g = fbm(vR * 900.0 + vG.y), big = smoothstep(0.006, 0.009, length(vR));
+    vec3 base = mix(vec3(0.33, 0.26, 0.14), vec3(0.75, 0.66, 0.45), g);
+    float lit = 0.06 + 0.4 * max(dot(N, L1), 0.0) + 0.2 * max(dot(N, L2), 0.0);
+    c = base * (lit * (0.6 + g) + 0.6 * pow(rim, 2.5)) + vec3(0.7, 0.8, 0.9) * big * pow(rim, 3.0) * 0.8 + vec3(1.0) * glint(N, V, 70.0) * (0.1 + 0.4 * big);
+    a = 1.0;
+  } else if (k == 4) {
+    // organic scraps: soft, brownish olive, translucent at the edge, no glow (food glows; scraps don't)
+    float m = fbm(vR * 700.0 + vG.y);
+    c = mix(vec3(0.28, 0.22, 0.1), vec3(0.45, 0.42, 0.18), m) * (0.12 + 0.3 * max(dot(N, L1), 0.0) + 0.7 * pow(rim, 2.0));
+    a = 0.85;
   } else {
     // phage: a bright faceted speck, violet-white; pulsing while it holds on
     c = vec3(0.85, 0.75, 1.0) * (0.5 + 1.5 * pow(rim, 2.0)) + vec3(1.0) * glint(N, V, 30.0) * 1.2;

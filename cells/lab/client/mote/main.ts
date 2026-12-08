@@ -73,6 +73,11 @@ const hold = { k: new Float64Array(n), kt: new Float64Array(3 * n) };
 const crawl = new Crawl(creature);
 /** the wild things about it (critters.ts): prey, predators, phages; and its vigour. ?alone: none */
 const critters = new Critters(world, creature, seed), wild = !qs.has('alone');
+// (the world's food, shared: what a ciliate grazes is gone for the creature too)
+critters.food = {
+  near: (x, z, r) => foodNear(world, x, z, r, (id) => eatenIds.has(id)),
+  take: (id) => { eatenIds.add(id); for (const s of slots) if (s.food && s.food.id === id && !s.swallowed) { s.food = null; s.jelly = null; } },
+};
 classic.hold = hold;
 const place = () => {
   const s = world.start;
@@ -175,7 +180,7 @@ let clock = 0, lastClock = 0, touched = -1e9, glued = false, held = false, calm 
 /** each frame: the hold rebuilt, from the hand and the glue */
 function setHold() {
   hold.k.fill(0); hold.kt.fill(0);
-  hand.springs(pos(), clock - holdClock, clock, hold.k, hold.kt, (sx, sy) => pick(sx, sy));
+  hand.springs(pos(), clock - holdClock, clock, hold.k, hold.kt, (sx, sy) => pick(sx, sy), performance.now());
   holdClock = clock;
   crawl.springs(hold.k, hold.kt);
   if (wild) critters.springs(pos(), hold.k, hold.kt);
@@ -275,6 +280,8 @@ canvas.addEventListener('pointermove', (e) => {
   if (!q) return;
   const dx = e.clientX - q.x, dy = e.clientY - q.y;
   q.x = e.clientX; q.y = e.clientY;
+  // (a finger that slipped off: takes hold again if it comes back over the body)
+  if (q.grab && !hand.grips.has(e.pointerId)) { const p = pick(e.clientX, e.clientY); if (p) grab(e.pointerId, p, e.clientX, e.clientY); return; }
   const f = hand.grips.get(e.pointerId);
   if (f) {
     // (the finger moves over a level plane at the height it took hold)
@@ -304,13 +311,16 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(c
 
 /** ?auto: on its own, toward the nearest food it can sense, else wandering */
 let wander = Math.random() * 6.283;
-function autoDir(c: number[], dt: number): [number, number] {
+function autoDir(c: number[], dt: number): [number, number] | null {
   // (a predator near: away from it, first)
   const pr = wild ? critters.predatorNear(c, 0.35) : null;
   if (pr) { const dx = c[0] - pr[0], dz = c[2] - pr[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
-  let best: number[] | null = null, bd = 1.2;
+  // (hungry, it senses food further off; well fed and none near, it rests between wanderings)
+  const v = wild ? critters.vigour : 1;
+  let best: number[] | null = null, bd = v < 0.5 ? 2.2 : v > 0.7 ? 0.6 : 1.2;
   for (const sl of slots) if (sl.jelly && !sl.swallowed) { const d = Math.hypot(sl.jelly.centre[0] - c[0], sl.jelly.centre[2] - c[2]); if (d < bd) { bd = d; best = sl.jelly.centre; } }
   if (best) { const dx = best[0] - c[0], dz = best[2] - c[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
+  if (v > 0.7 && clock % 14 > 8) return null;
   wander += (Math.random() - 0.5) * dt * 3;
   return [Math.cos(wander), Math.sin(wander)];
 }
@@ -318,12 +328,17 @@ function autoDir(c: number[], dt: number): [number, number] {
 let lastSaid = -1e9;
 function onCritter(e: CritterEvent) {
   const now = performance.now(), quiet = now - lastSaid < 2500;
-  const line = e.kind === 'ate' ? (eatenCount++, 'caught one and engulfed it') : e.kind === 'bitten' ? 'bitten!' : e.kind === 'stunned' ? 'rolled into it: stunned' : e.kind === 'shaken' ? (quiet ? '' : 'shook a phage off') : e.kind === 'latched' ? (quiet ? '' : 'phages on its skin: roll fast to shake them off') : 'exhausted: it needs food';
+  const line = e.kind === 'ate' ? (eatenCount++, 'caught one and engulfed it') : e.kind === 'bitten' ? 'bitten!' : e.kind === 'stunned' ? 'rolled into it: stunned'
+    : e.kind === 'shaken' ? (quiet ? '' : 'shook a phage off') : e.kind === 'latched' ? (quiet ? '' : 'phages on its skin: roll fast to shake them off')
+    : e.kind === 'hunted' ? (e.near && !quiet ? 'a predator caught a ciliate' : '') : e.kind === 'lysed' ? (e.near && !quiet ? 'phages burst a ciliate' : '')
+    : 'depleted: it crawls weakly now, and needs food';
   if (e.kind === 'ate') ui();
   if (line) { say(line); lastSaid = now; }
 }
 /** left alone this long (s, its time) and nearly still, it goes about its own business; ?still: never */
-const IDLE = 5, auto = !qs.has('still');
+const IDLE = 2, auto = !qs.has('still');
+/** the classical solver's inverted tetrahedra: for how long now, the longest, the most at once */
+let invT = 0, invLong = 0, invMax = 0;
 
 // ─── the food ──────────────────────────────────────────────────────────────────────────────────────────────────
 // (each piece a jelly of its own, lying on the floor: dented where the creature presses, wobbling back; reached, it
@@ -337,7 +352,7 @@ interface Slot { food: Food | null; jelly: Jelly | null; swallowed: { at: number
 const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ food: null, jelly: null, swallowed: null }));
 const eatenIds = new Set<number>();
 let eatenCount = 0;
-let t0 = performance.now();
+let t0 = performance.now(), foodClock = 0;
 /** the slots given to the uneaten pieces nearest (x, z): those far behind freed, the nearest new ones taken up */
 function assignFood(x: number, z: number) {
   const want = foodNear(world, x, z, SEE, (id) => eatenIds.has(id)).slice(0, SLOTS);
@@ -367,7 +382,7 @@ function feed(c: number[], now: number) {
       const off = [(dx / l) * 0.03, 0.006, (dz / l) * 0.03], to = new Float64Array(3 * FN);
       for (let i = 0; i < 3 * FN; i++) to[i] = c[i % 3] + off[i % 3] + (from[i] - f[i % 3]) * 0.6;
       s.swallowed = { at: now, e: embed(pos(), creature.mesh.tets, creature.mesh.nt, to, foodTris.subarray(0, foodTris.length / SLOTS)), from };
-      say(eatenCount % 5 === 0 ? `${eatenCount} eaten, in ${((now - t0) / 1000).toFixed(0)} s` : '');
+      say(eatenCount % 5 === 0 ? `${eatenCount} eaten, in ${((performance.now() - t0) / 1000).toFixed(0)} s` : '');
       ui();
     }
   }
@@ -594,9 +609,12 @@ function step(now: number) {
     const sp = dts > 0 && lastCen ? Math.hypot(cc[0] - lastCen[0], cc[2] - lastCen[2]) / dts : 0;
     lastCen = cc;
     calm = sp < 0.03 ? calm + dts : 0;
-    const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || calm > 1);
-    if (wild) critters.tick(dts, x, onCritter);
-    crawl.drive = own && !critters.exhausted ? autoDir(cc, dts) : null;
+    // (its own agency comes back as the motion it was given dies away: settled a little, a moment after the hand)
+    const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || calm > 1.2);
+    if (wild) critters.tick(dts, x, crawl.state === 'crawling', onCritter);
+    crawl.power = wild ? critters.power : 1;
+    crawl.drive = own ? autoDir(cc, dts) : null;
+    if (classic.inverted > 0 && !gpu) { invT += dts; invMax = Math.max(invMax, classic.inverted); invLong = Math.max(invLong, invT); } else invT = 0;
     if (crawl.step(dts, x, world)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
     setHold();
   }
@@ -625,8 +643,9 @@ function step(now: number) {
   // (the grains it can meet: those near it, gathered again as it goes)
   if (world.near(c[0], c[2])) for (const g of Object.values(gpus)) g.setGrains(world.grains);
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
-  feed(c, now);
-  foodTick(dt, now);
+  // (feeding and digestion on the creature's time, like everything living)
+  feed(c, clock * 1000);
+  foodTick(clock - foodClock, clock * 1000); foodClock = clock;
   try { draw(now); } catch (e) { fault('draw', e); }
   const err = gl.getError(); if (err && !report.glError) { report.glError = err; fault('WebGL', `error 0x${err.toString(16)}`); }
   readout();
@@ -639,13 +658,14 @@ function readout() {
   frames++;
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
   const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · ${crawl.state}${crawl.state !== 'still' ? ` (glue ${crawl.glue.size}, explored ${crawl.explores})` : ''} · `;
-  report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched;
-  { const f = $('food'); if (f) f.textContent = `${eatenCount} eaten${wild ? ` · vigour ${Math.round(critters.vigour * 100)}%${critters.latched ? ` · ${critters.latched} phages` : ''}` : ''}`; }
+  report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched; report.carried = critters.carried; report.matter = critters.matter.length;
+  report.inverted = { now: classic.inverted, longest: +invLong.toFixed(2), most: invMax }; report.slips = hand.slips;
+  { const f = $('food'); if (f) f.textContent = `${eatenCount} eaten${wild ? ` · ${critters.mood}${critters.latched ? ` · ${critters.latched} phages` : ''}${critters.carried ? ` · carrying ${critters.carried}` : ''}` : ''}`; }
   if (gpu) {
     el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}${recoveries ? ` · diverged, recovered ×${recoveries}` : ''}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;
   } else {
-    el.textContent = head + `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted}`;
+    el.textContent = head + `classical (vertex block descent) · ${n} points · ${CLASSIC.iterations} it · residual ${fmt(classic.residual)} N · inverted ${classic.inverted} (longest ${invLong.toFixed(2)} s, most ${invMax})${recoveries ? ` · recovered ×${recoveries}` : ''}`;
     report.residual = [classic.residual];
   }
 }

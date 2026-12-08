@@ -40,6 +40,8 @@ export class Crawl {
   /** the preferred direction (x, z), and where it is asked to go (null: settle) */
   polarity: [number, number] = [1, 0];
   drive: [number, number] | null = null;
+  /** how hard it works (0–1): its metabolism's say; a depleted body reaches less and pulls less, and still goes */
+  power = 1;
   /** glued points: their anchors (world) */
   readonly glue = new Map<number, [number, number, number]>();
   /** what it's doing, for the page: still, crawling, settling; and how many times a lobe found no purchase, and how many slips */
@@ -84,7 +86,7 @@ export class Crawl {
     this.e.fill(0);
     // (crawling, it spreads itself on the ground: lower and wider, its volume kept, eased in and out)
     this.spread += ((this.state === 'crawling' ? 1 : 0) - this.spread) * Math.min(1, dt * 2.5);
-    if (this.spread > 0.01) { const mUp = this.toRest(Rot, [0, 1, 0]); for (let t = 0; t < nt; t++) this.addStrain(t, mUp, -CRAWL.flat * this.spread); }
+    if (this.spread > 0.01) { const mUp = this.toRest(Rot, [0, 1, 0]); for (let t = 0; t < nt; t++) this.addStrain(t, mUp, -CRAWL.flat * this.spread * (0.5 + 0.5 * this.power)); }
     let active = false;
     for (const l of this.lobes) {
       if (l.idle) continue;
@@ -120,8 +122,8 @@ export class Crawl {
         for (let k = 0; k < 4; k++) { const v = 3 * T[4 * t + k]; s += ((x[v] - cen[0]) * q[0] + (x[v + 2] - cen[2]) * q[1]) / 4; }
         s /= this.R;
         const wf = ss(-0.1, 0.9, s), wr = ss(0.5, -0.5, s);
-        if (ext > 0 && wf > 0) this.addStrain(t, mExt, CRAWL.extend * ext * wf);
-        if (con > 0 && wr > 0) this.addStrain(t, mCon, -CRAWL.contract * con * wr);
+        if (ext > 0 && wf > 0) this.addStrain(t, mExt, CRAWL.extend * ext * wf * this.power);
+        if (con > 0 && wr > 0) this.addStrain(t, mCon, -CRAWL.contract * con * wr * this.power);
       }
     }
     if (!active && this.state === 'settling' && this.spread < 0.02) { this.state = 'still'; this.glue.clear(); }
