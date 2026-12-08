@@ -17,6 +17,7 @@ import { blob, carry as follow, embed, Jelly, normals, repeat, type Embedded } f
 import { seeded } from '../kit/rng';
 import { Darkfield } from './look/darkfield';
 import { Crawl } from './crawl';
+import { Hand } from './hand';
 
 noPageZoom();
 // ─── what goes wrong, caught: on the page (the message line) and in the console (eruda, on a phone) ───────────
@@ -143,7 +144,7 @@ function recover(k: Net, why: Record<string, unknown>) {
   if (recentFaults.length >= 3) {
     const c = centre(g.x), r = creature.mesh.rest, x = new Float64Array(3 * n);
     for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) x[3 * i + q] = r[3 * i + q] + c[q] + (q === 1 ? 0.01 : 0);
-    fingers.clear(); setHold(); g.setState(x, c); recentFaults.length = 0;
+    hand.clear(); setHold(); g.setState(x, c); recentFaults.length = 0;
     fault(`${NAME[k]}`, 'diverged three times in three seconds: reset to its rest shape');
   } else { g.setState(g.x, centre(g.x)); g.setHold(hold.k, hold.kt); }
 }
@@ -162,83 +163,26 @@ function switchTo(m: Mode) {
 }
 
 // ─── the hand ──────────────────────────────────────────────────────────────────────────────────────────────────
-// (the hand is an impulse, not a leash: a touch takes hold of the skin under it, but the hold fades by itself in a
-// second or so and can pull no further than LEASH from where it took hold, however far the finger goes; let go while
-// moving and it gives one short push that way (a flick). To take it further, touch it again. Dragging it about
-// endlessly, as it used to be, isn't a way to move a creature: it pulled the body apart)
-interface Finger {
-  id: number; pts: number[]; w: number[]; k: number[]; off: number[];
-  /** where it took hold, and where the finger is now (on the plane it took hold on) */
-  anchor: [number, number, number]; want: [number, number, number]; target: [number, number, number]; plane: number;
-  t0: number; trail: [number, number, number][];
-  /** a flick: when it was let go, and its push */
-  kick: { at: number; to: [number, number, number] } | null;
-}
-const fingers = new Map<number, Finger>();
-/** the hold, the whole patch (N/m): stiff, since it can pull only LEASH (m) from where it took hold; how fast it fades,
- * in the creature's time (s); the flick's push (m) and its fading (s) */
-const HAND_K = 400, LEASH = 0.04, FADE = 0.45, KICK = 0.05, KICK_FADE = 0.1;
-/** the creature's own time (s), for the holds to fade by: on a slow device its second is longer than ours */
-let clock = 0, lastClock = 0, glued = false;
+// (hand.ts: a touch stretches the skin under it only so far, and the rest of the pull goes into the whole body as a
+// force and a torque, so it rolls and tumbles and keeps its momentum, and isn't torn; a swipe rolls it hand over hand;
+// let go moving and it's thrown; a finger held still catches it)
+const hand = new Hand(creature);
+/** the creature's own time (s); when last it was touched (its time) */
+let clock = 0, lastClock = 0, touched = -1e9, glued = false, held = false, calm = 0, lastCen: number[] | null = null;
+/** each frame: the hold rebuilt, from the hand and the glue */
 function setHold() {
   hold.k.fill(0); hold.kt.fill(0);
-  for (const f of fingers.values()) f.pts.forEach((i, q) => {
-    hold.k[i] += f.k[q];
-    for (let c = 0; c < 3; c++) hold.kt[3 * i + c] += f.k[q] * (f.target[c] + f.off[3 * q + c]);
-  });
+  hand.springs(pos(), clock - holdClock, clock, hold.k, hold.kt, (sx, sy) => pick(sx, sy));
+  holdClock = clock;
   crawl.springs(hold.k, hold.kt);
   for (const g of Object.values(gpus)) g.setHold(hold.k, hold.kt);
 }
-function grab(id: number, p: [number, number, number]) {
-  const x = pos(), reach = 0.045, pts: number[] = [], ws: number[] = [], off: number[] = [];
-  for (const i of creature.mesh.surfPts) {
-    const d = Math.hypot(x[3 * i] - p[0], x[3 * i + 1] - p[1], x[3 * i + 2] - p[2]);
-    if (d < reach) { pts.push(i); ws.push((1 - (d * d) / (reach * reach)) ** 2); off.push(x[3 * i] - p[0], x[3 * i + 1] - p[1], x[3 * i + 2] - p[2]); }
-  }
-  const sum = ws.reduce((a, b) => a + b, 0) || 1, w = ws.map((v) => v / sum), now = performance.now();
+let holdClock = 0;
+function grab(id: number, p: [number, number, number], sx = 0, sy = 0) {
   const hint = $("hint"); if (hint && id >= 0) hint.style.opacity = "0";
-  fingers.set(id, { id, pts, w, k: w.map((v) => HAND_K * v), off, anchor: [...p], want: [...p], target: [...p], plane: p[1], t0: clock, trail: [[now, p[0], p[2]]], kick: null });
-  setHold();
-}
-/** the finger moved to `p` (on its plane) */
-function moveFinger(f: Finger, p: [number, number, number]) {
-  const now = performance.now();
-  f.want = p; f.trail.push([now, p[0], p[2]]);
-  while (f.trail.length > 2 && now - f.trail[0][0] > 120) f.trail.shift();
-}
-/** let go: a flick if it was moving (its speed over the last tenth of a second), else nothing */
-function release(id: number) {
-  const f = fingers.get(id);
-  if (!f) return;
-  fingers.delete(id);
-  const a = f.trail[0], b = f.trail[f.trail.length - 1], dt = (b[0] - a[0]) / 1000;
-  const vx = dt > 0.01 ? (b[1] - a[1]) / dt : 0, vz = dt > 0.01 ? (b[2] - a[2]) / dt : 0, sp = Math.hypot(vx, vz);
-  if (sp > 0.12 && performance.now() - b[0] < 80) {
-    const len = Math.min(KICK, sp * 0.05);
-    f.kick = { at: clock, to: [f.target[0] + (vx / sp) * len, f.target[1], f.target[2] + (vz / sp) * len] };
-    fingers.set(-1000 - id, f);
-  }
-  setHold();
-}
-/** each frame: the holds fade, each pulls toward its finger no further than LEASH, the flicks push and are gone */
-function handTick() {
-  if (!fingers.size) return;
-  const now = clock;
-  for (const [id, f] of fingers) {
-    let s: number;
-    if (f.kick) {
-      const t = now - f.kick.at;
-      s = 1.6 * Math.exp(-t / KICK_FADE); f.target = f.kick.to;
-    } else {
-      const t = now - f.t0;
-      s = Math.exp(-t / FADE);
-      const dx = f.want[0] - f.anchor[0], dz = f.want[2] - f.anchor[2], l = Math.hypot(dx, dz), m = l > LEASH ? LEASH / l : 1;
-      f.target = [f.anchor[0] + dx * m, f.plane + 0.004, f.anchor[2] + dz * m];
-    }
-    if (s < 0.03) { fingers.delete(id); continue; }
-    f.k = f.w.map((v) => HAND_K * v * s);
-  }
-  setHold();
+  // (touched, it stops whatever it was doing of its own)
+  crawl.interrupt(); touched = clock;
+  hand.grab(id, p, pos(), performance.now(), sx, sy);
 }
 void FINGER;
 
@@ -304,42 +248,37 @@ function pick(px: number, py: number): [number, number, number] | null {
 }
 
 // ─── input ─────────────────────────────────────────────────────────────────────────────────────────────────────
-// (a finger on the body takes hold of it (a push, a flick); a finger held anywhere else asks it to crawl that way,
-// for as long as it's held, moved to steer; two fingers move the camera (drag to turn round it, pinch to come
-// closer); a mouse: drag with the right button or shift held to turn, scroll to come closer)
-interface Ptr { x: number; y: number; grab: boolean; steer: boolean; cam: boolean }
+// (a finger on the body takes hold of it: drag slowly to work the skin, swipe to roll it, flick to throw it, hold
+// still to catch it; a finger anywhere else turns the camera round it, two pinch to come closer; a mouse: scroll)
+interface Ptr { x: number; y: number; grab: boolean; cam: boolean }
 const pointers = new Map<number, Ptr>();
-let pinch0 = 0, dist0 = cam.dist, steerId: number | null = null;
+let pinch0 = 0, dist0 = cam.dist;
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   if (preview) return;
   canvas.setPointerCapture(e.pointerId);
   const mouseCam = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey);
   const p = mouseCam ? null : pick(e.clientX, e.clientY);
-  const q: Ptr = { x: e.clientX, y: e.clientY, grab: !!p, steer: false, cam: mouseCam };
+  const q: Ptr = { x: e.clientX, y: e.clientY, grab: !!p, cam: mouseCam };
   pointers.set(e.pointerId, q);
-  if (p) { grab(e.pointerId, p); return; }
+  if (p) { grab(e.pointerId, p, e.clientX, e.clientY); return; }
+  q.cam = true;
   const free = [...pointers.values()].filter((v) => !v.grab);
-  if (free.length >= 2) {
-    // (a second finger: the camera, and the crawling let go)
-    for (const v of free) { v.steer = false; v.cam = true; }
-    steerId = null;
-    pinch0 = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); dist0 = cam.dist;
-  } else if (!mouseCam) { q.steer = true; steerId = e.pointerId; const hint = $('hint'); if (hint) hint.style.opacity = '0'; }
+  if (free.length >= 2) { pinch0 = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); dist0 = cam.dist; }
 });
 canvas.addEventListener('pointermove', (e) => {
   const q = pointers.get(e.pointerId);
   if (!q) return;
   const dx = e.clientX - q.x, dy = e.clientY - q.y;
   q.x = e.clientX; q.y = e.clientY;
-  const f = fingers.get(e.pointerId);
+  const f = hand.grips.get(e.pointerId);
   if (f) {
-    // (the finger moves its hold over a level plane at the height it took hold, a little lifted)
-    const { o, d } = ray(e.clientX, e.clientY), h = f.plane + 0.004;
-    if (Math.abs(d[1]) > 1e-4) { const t = (h - o[1]) / d[1]; if (t > 0) moveFinger(f, [o[0] + d[0] * t, h, o[2] + d[2] * t]); }
+    // (the finger moves over a level plane at the height it took hold)
+    const { o, d } = ray(e.clientX, e.clientY), h = f.plane;
+    if (Math.abs(d[1]) > 1e-4) { const t = (h - o[1]) / d[1]; if (t > 0) hand.move(e.pointerId, [o[0] + d[0] * t, h, o[2] + d[2] * t], performance.now(), e.clientX, e.clientY); }
+    touched = clock;
     return;
   }
-  if (q.steer) return;
   const cams = [...pointers.values()].filter((v) => v.cam);
   if (cams.length >= 2) {
     const [a, b] = cams, dd = Math.hypot(a.x - b.x, a.y - b.y);
@@ -352,25 +291,13 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const up = (e: PointerEvent) => {
   const q = pointers.get(e.pointerId);
-  pointers.delete(e.pointerId); release(e.pointerId);
-  if (e.pointerId === steerId) steerId = null;
+  pointers.delete(e.pointerId); hand.release(e.pointerId, clock, performance.now());
   if (q?.cam) pinch0 = 0;
 };
 canvas.addEventListener('pointerup', up);
 canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 0.25, 3); }, { passive: false });
 
-/** where the held finger asks it to go: the way, over the floor, from its middle to the point under the finger */
-function steerDir(c: number[]): [number, number] | null {
-  const q = steerId !== null ? pointers.get(steerId) : null;
-  if (!q) return null;
-  const { o, d } = ray(q.x, q.y);
-  if (Math.abs(d[1]) < 1e-4) return crawl.drive;
-  const t = (c[1] - o[1]) / d[1];
-  if (t <= 0) return crawl.drive;
-  const px = o[0] + d[0] * t - c[0], pz = o[2] + d[2] * t - c[2], l = Math.hypot(px, pz);
-  return l < 0.03 ? crawl.drive : [px / l, pz / l];
-}
 /** ?auto: on its own, toward the nearest food it can sense, else wandering */
 let wander = Math.random() * 6.283;
 function autoDir(c: number[], dt: number): [number, number] {
@@ -380,7 +307,8 @@ function autoDir(c: number[], dt: number): [number, number] {
   wander += (Math.random() - 0.5) * dt * 3;
   return [Math.cos(wander), Math.sin(wander)];
 }
-const auto = qs.has('auto');
+/** left alone this long (s, its time) and nearly still, it goes about its own business; ?still: never */
+const IDLE = 5, auto = !qs.has('still');
 
 // ─── the food ──────────────────────────────────────────────────────────────────────────────────────────────────
 // (each piece a jelly of its own, lying on the floor: dented where the creature presses, wobbling back; reached, it
@@ -643,14 +571,18 @@ function step(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; realT += dt;
   if (preview) previewHand(now);
-  handTick();
-  // (crawling: where it's asked to go, its rest shapes and glue for this frame)
+  // (left alone and settled, it crawls of its own accord: toward food it can sense, else wandering)
   {
-    const cc = centre(pos()), dts = clock - lastClock;
+    const x = pos(), cc = centre(x), dts = clock - lastClock;
     lastClock = clock;
-    crawl.drive = steerId !== null ? steerDir(cc) : auto ? autoDir(cc, dts) : null;
-    if (crawl.step(dts, pos(), world)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
-    if (crawl.glue.size || glued) { setHold(); glued = crawl.glue.size > 0; }
+    if (hand.holding) touched = clock;
+    const sp = dts > 0 && lastCen ? Math.hypot(cc[0] - lastCen[0], cc[2] - lastCen[2]) / dts : 0;
+    lastCen = cc;
+    calm = sp < 0.03 ? calm + dts : 0;
+    const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || calm > 1);
+    crawl.drive = own ? autoDir(cc, dts) : null;
+    if (crawl.step(dts, x, world)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
+    if (crawl.glue.size || glued || hand.holding || held) { setHold(); glued = crawl.glue.size > 0; held = hand.holding; }
   }
   if (gpu) {
     // (only once the GPU has finished the last batch, and as many steps as fit in about 10 ms of its time: one,
@@ -712,25 +644,27 @@ function ui() {
   report.mode = mode; report.eaten = got;
 }
 $('solver')?.addEventListener('click', () => switchTo(mode === 'tiny' ? 'nedo' : mode === 'nedo' ? 'classic' : 'tiny'));
-$('restart')?.addEventListener('click', () => { fingers.clear(); setHold(); place(); resetFood(); t0 = performance.now(); say(''); ui(); });
+$('restart')?.addEventListener('click', () => { hand.clear(); crawl.interrupt(); setHold(); place(); resetFood(); t0 = performance.now(); say(''); ui(); });
 itSel?.addEventListener('change', () => { iterations = Number(itSel.value); if (mode !== 'classic') its[mode] = iterations; });
 
 /** the card's own hand: now and then it takes hold and draws the creature on a little */
 function previewHand(now: number) {
-  // (a touch and a flick, every few seconds)
-  const phase = (now / 1000) % 3;
-  if (phase < 0.5 && !fingers.has(-1) && !fingers.has(-999)) {
-    const c = centre(pos());
-    grab(-1, [c[0] - 0.04, c[1] + 0.01, c[2]]);
+  // (a swipe across its top, every few seconds)
+  const phase = (now / 1000) % 4;
+  if (phase < 0.3 && !hand.grips.has(-1) && !hand.grips.has(-999)) {
+    const x = pos(), c = centre(x);
+    let top = 0; for (const i of creature.mesh.surfPts) if (x[3 * i + 1] > x[3 * top + 1]) top = i;
+    previewT = clock; previewAt = [c[0], x[3 * top + 1], c[2]];
+    grab(-1, [...previewAt] as [number, number, number]);
   }
-  const f = fingers.get(-1);
-  if (f && !f.kick) {
-    const t = clock - f.t0;
-    moveFinger(f, [f.anchor[0] + Math.min(t, 0.25) * 0.4, f.plane, f.anchor[2]]);
-    if (t > 0.25) release(-1);
+  if (hand.grips.has(-1)) {
+    const t = clock - previewT, dir = Math.floor(now / 4000) % 2 ? 1 : -1;
+    hand.move(-1, [previewAt[0] + dir * t * 0.5, previewAt[1], previewAt[2]], now);
+    if (t > 0.3) hand.release(-1, clock, now);
   }
   cam.az += 0.0015;
 }
+let previewT = 0, previewAt = [0, 0, 0];
 
 // ─── small vector helpers ──────────────────────────────────────────────────────────────────────────────────────
 function centre(x: ArrayLike<number>): number[] { let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { a += x[3 * i]; b += x[3 * i + 1]; c += x[3 * i + 2]; } return [a / n, b / n, c / n]; }

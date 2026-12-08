@@ -133,26 +133,40 @@ The classical solver takes the same body, where it is: vertex block descent (Che
 the same as Squishy's), ten iterations a step at 1/120 s, on the CPU. Without WebGPU it is the only one. It is a fair
 comparison of feel, not of speed: one is a GPU network, the other a CPU Gauss–Seidel loop.
 
-## Its own way of moving: crawling
+## The hand: rolling
 
-A finger on the body is still a hand: a push, a flick, an impulse that fades. A finger held anywhere else is a
-request: it asks the creature to crawl toward the point under it, re-aimed as the finger moves, and let go it
-finishes the stride it's in and settles. Two fingers move the camera (on a desktop: right-drag or shift-drag, and the
-wheel). With `?auto` it crawls on its own, toward food it can sense, else wandering.
+The hand gives the creature momentum without tearing it apart. A touch takes hold of the skin under it (hand.ts). That
+patch stretches toward the finger, but only by up to 2.2 cm. Any pull beyond that is spread over the whole body,
+weighted toward the touch, so it becomes a force and a torque on all of it:
 
-Nothing in the crawl moves its middle. It changes only the body's own rest shape and where it is stuck down
+- **Drag slowly** to work the skin.
+- **Swipe across the top** to roll it. As the patch rolls away from the finger, the hand takes hold again of whatever is
+  under it now, so a long swipe rolls it hand over hand.
+- **Flick** to throw it. Released while moving, the finger keeps pushing for a moment, up to the finger's own speed and
+  never pulling back.
+- **Swipe off-centre** to spin it.
+- **Hold a finger still** on it to catch it and stop it.
+
+The water's drag is now 0.6/s (it was 2.5), so a good flick rolls it two or three times before it stops. Floor
+friction is 0.6, enough for it to roll rather than slide. Its shape is irregular, so each roll is a little different,
+and it rocks back toward its own resting side.
+
+## Left alone: crawling
+
+Left undisturbed for five seconds and settled, it goes about its own business: slowly, crawling toward food it can
+sense, or wandering (`?still` turns this off). Touch it and it lets go of the ground at once.
+
+Nothing in the crawl moves its middle. The controller changes only the body's own rest shape and where it is stuck down
 (crawl.ts), and the solver does the rest:
 
-- **Active deformation.** Each tetrahedron's rest shape is multiplied by a bounded, volume-preserving strain (the
-  exponential of a traceless log strain), so the solvers see a new shape it wants to have and pull the body toward it.
-- **Adhesion.** Contacts can be glued: springs to where they touched, of finite strength, that slip when pulled too far
-  and are let go on purpose.
-- **Polarity.** A front and a back, turned toward the request slowly.
+- **Active deformation.** Each tetrahedron's rest shape is multiplied by a bounded, volume-preserving strain.
+- **Adhesion.** Contacts can be glued: springs of finite strength that slip when pulled too far and are let go on
+  purpose.
+- **Polarity.** It has a front and a back, and turns toward where it is going slowly.
 
-The cycle: sense, push a lobe out the front (extend), feel for ground under it; if there is some, glue it (else
-explore: turn the lobe and try again), let the rear go, draw the rear up (contract), glue the rear, let the front go,
-and again. While crawling the body flattens a little, which roughly doubled its speed. The floor's friction is now
-0.2 (it was 1.0): with everything effectively glued, glue meant nothing. On the flat it makes about 2 cm/s.
+The cycle: push a lobe out of the front, feel for ground under it, and glue it (if there is none, turn the lobe and
+try again). Then let the rear go, draw the rear up and glue it, let the front go, and start again. It makes about
+2 cm/s on the flat with every solver.
 
 ## Options
 

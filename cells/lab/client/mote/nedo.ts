@@ -28,7 +28,7 @@ import { coarsen, tinyNetwork, type Coarse, type Tiny } from './tiny';
 /** (maxLogScale: the most a point may move in one iteration is e^−5, 7 mm, about half a tetrahedron. Neither network
  * bounds it so for a body this size: tinyNeDO allows e^0.5, a metre and a half, for which it was seen to climb when
  * the body was in a state it hadn't learnt, and wreck it within a step) */
-export const PHYS = { dt: 1 / 120, iterations: 15, gravity: 9.81 * 0.45, drag: 2.5, contactR: 0.002, contactK: 1000, friction: 0.2, frictionEps: 0.005, gamma: 0.85, query: 0.02, initialScale: 1e-4, minLogScale: -20, maxLogScale: -5 };
+export const PHYS = { dt: 1 / 120, iterations: 15, gravity: 9.81 * 0.45, drag: 0.6, contactR: 0.002, contactK: 1000, friction: 0.6, frictionEps: 0.005, gamma: 0.85, query: 0.02, initialScale: 1e-4, minLogScale: -20, maxLogScale: -5 };
 
 /** the network's tensors, in the order static/mote/nedo.bin has them (devtools/mote-weights.py) */
 export const LAYOUT = [

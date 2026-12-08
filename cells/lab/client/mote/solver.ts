@@ -32,7 +32,7 @@ export interface Grab { id: number; pts: Uint32Array; k: Float64Array; off: Floa
 
 export const G = -9.81;
 /** the floor: its stiffness (N/m a point), its friction, and the slip it allows before friction holds fully (m a step) */
-export const FLOOR = { k: 3e4, mu: 0.2, slip: 1e-4 };
+export const FLOOR = { k: 3e4, mu: 0.6, slip: 1e-4 };
 /** a finger's hold (N/m, the whole patch), and how far round its touch it holds (in ball radii) */
 export const FINGER = { k: 300, reach: 0.42 };
 /** the most one point may move in one visit (m): a guard against a wild Newton step, never reached in ordinary use */

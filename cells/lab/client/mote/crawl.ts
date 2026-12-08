@@ -135,6 +135,13 @@ export class Crawl {
     return this.shape();
   }
 
+  /** touched: it lets go of the ground at once and gives up the stride it was in (its shape eases back) */
+  interrupt() {
+    this.glue.clear(); this.drive = null;
+    for (const l of this.lobes) { l.idle = true; l.front = []; l.rear = []; l.t = 0; }
+    if (this.state !== 'still') this.state = 'settling';
+  }
+
   /** the glue's springs added to the hold (per point stiffness, and stiffness times anchor) */
   springs(k: Float64Array, kt: Float64Array) {
     for (const [i, a] of this.glue) { k[i] += CRAWL.glueK; kt[3 * i] += CRAWL.glueK * a[0]; kt[3 * i + 1] += CRAWL.glueK * a[1]; kt[3 * i + 2] += CRAWL.glueK * a[2]; }
