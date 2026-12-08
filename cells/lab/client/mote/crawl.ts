@@ -30,7 +30,12 @@ import type { Creature } from './creature';
 import { contacts, type World } from './world';
 
 /** the cycle's length (s), the most a lobe stretches and the rear shortens (log strain), the glue (N/m a point, N a point before it slips) */
-export const CRAWL = { period: 1.0, extend: 0.7, contract: 0.5, glueK: 500, glueF: 2.5, lift: 0, turn: 1.4, touch: 0.004, lobes: 1, gripSpan: 99, flat: 0.4 };
+/** rolling (the gait): how hard the leading top reaches over (log strain), where the reach is centred (radians up from
+ *  the front), how far ahead of the middle a landing foot is glued and how far behind it it is let go (body radii),
+ *  how long the leading edge may go without finding ground before it turns */
+export const ROLL = { radial: 2, speed: 0.05, gain: 3, ki: 3, lean0: 0.2, brake: 0.3, reach: 0.4, at: 0.785, glueAhead: 0.0, letGoBehind: -0.15, flat: 0.1, lost: 1.2 };
+
+export const CRAWL = { gait: 'roll' as 'roll' | 'inch', period: 1.0, extend: 0.7, contract: 0.5, glueK: 500, glueF: 2.5, lift: 0, turn: 1.4, touch: 0.004, lobes: 1, gripSpan: 99, flat: 0.4 };
 
 /** probing at rest: how far a probe reaches (log strain), how narrow (body radii), its lift, the pull that tests a grip */
 export const PROBE = { extend: 0.8, narrow: 0.5, lift: 0.05, test: 0.12, rest: [1.2, 3.5], reach: [1.0, 1.8], hold: [2, 5] };
@@ -83,7 +88,7 @@ export class Crawl {
       const a = have + Math.max(-CRAWL.turn * dt, Math.min(CRAWL.turn * dt, d));
       this.polarity = [Math.cos(a), Math.sin(a)];
       for (const l of this.lobes) if (l.idle) { l.idle = false; l.off = (this.rand() - 0.5) * 0.5; }
-      if (this.state !== 'crawling') { this.state = 'crawling'; this.gripRear(this.lobes[0], x, cen, world); }
+      if (this.state !== 'crawling') { this.state = 'crawling'; if (CRAWL.gait === 'inch') this.gripRear(this.lobes[0], x, cen, world); }
     } else if (this.state === 'crawling') this.state = 'settling';
 
     // the body's turn from its rest shape (polar decomposition of the points' spread against their rest spread)
@@ -94,9 +99,10 @@ export class Crawl {
     this.e.fill(0);
     // (crawling, it spreads itself on the ground: lower and wider, its volume kept, eased in and out)
     this.spread += ((this.state === 'crawling' ? 1 : 0) - this.spread) * Math.min(1, dt * 2.5);
-    if (this.spread > 0.01) { const mUp = this.toRest(Rot, [0, 1, 0]); for (let t = 0; t < nt; t++) this.addStrain(t, mUp, -CRAWL.flat * this.spread * (0.5 + 0.5 * this.power)); }
+    if (this.spread > 0.01) { const mUp = this.toRest(Rot, [0, 1, 0]); for (let t = 0; t < nt; t++) this.addStrain(t, mUp, -(CRAWL.gait === 'roll' ? ROLL.flat : CRAWL.flat) * this.spread * (0.5 + 0.5 * this.power)); }
     let active = false;
-    for (const l of this.lobes) {
+    if (CRAWL.gait === 'roll') active = this.rolling(dt, x, cen, world, Rot);
+    else for (const l of this.lobes) {
       if (l.idle) continue;
       active = true;
       const u0 = l.t / P;
@@ -202,6 +208,61 @@ export class Crawl {
       if (pull > 0 && wb > 0) this.addStrain(t, mCon, -PROBE.test * pull * wb);
     }
   }
+  /** the rolling gait. In the vertical plane through the way it is going, each tetrahedron is at an angle φ about the
+   *  middle (0 the front, π/2 the top). Its rest shape is stretched along the way a forward roll would carry it there
+   *  (forward on top, down at the front, back underneath, up behind) by reach·cos(φ − at): the leading top reaches
+   *  forward and over, the trailing underside draws in. The field stays with the world while the body turns through it,
+   *  so whatever comes over the top reaches in its turn. Feet are glued as they land ahead of the middle and let go as
+   *  they pass behind it, so it pivots over its front grip and the weight it has put forward tips it on: it rolls.
+   *  The leading edge, reaching ahead and down, is also its probing: what it lands on (floor or grain) it grips. */
+  private rolling(dt: number, x: ArrayLike<number>, cen: number[], world: World, Rot: number[]): boolean {
+    const L = this.lobes[0];
+    const go = this.drive ? 1 : 0;
+    this.amp += (go - this.amp) * Math.min(1, dt * (go ? 1.5 : 3));
+    if (this.amp < 0.01 && !go) { this.li = ROLL.lean0; this.vel = 0; this.lastCen = null; if (L.front.length) { this.letGo(L.front); L.front = []; } return false; }
+    if (go && L.idle) L.idle = false;
+    // (the way it leads wanders a little, and turns if the leading edge finds nothing)
+    L.off += (this.rand() - 0.5) * dt * 0.6; L.off *= 1 - dt * 0.3;
+    const q = this.dir(L);
+    // (how fast it is going its way, smoothed; the lean follows it: further when slow, back when too fast)
+    if (this.lastCen) {
+      const id = 1 / Math.max(dt, 1e-4), dx = (cen[0] - this.lastCen[0]) * id, dz = (cen[2] - this.lastCen[2]) * id, k = Math.min(1, dt * 4);
+      this.vel += (dx * q[0] + dz * q[1] - this.vel) * k; this.side += (-dx * q[1] + dz * q[0] - this.side) * k;
+      // (going aslant of where it means to: it leans the other way a little)
+      L.off -= Math.max(-0.5, Math.min(0.5, (this.side / Math.max(0.02, Math.abs(this.vel))) * 0.8)) * dt;
+      L.off = Math.max(-0.8, Math.min(0.8, L.off));
+    }
+    this.lastCen = cen.slice();
+    const target = ROLL.speed * (0.5 + 0.5 * this.power);
+    this.li = Math.max(-ROLL.brake, Math.min(ROLL.reach, this.li + ROLL.ki * (target - this.vel) * dt * this.amp));
+    const lean = Math.max(-ROLL.brake, Math.min(ROLL.reach, this.li + ROLL.gain * (target - this.vel)));
+    const T = this.c.mesh.tets, nt = this.c.mesh.nt, A = lean * this.amp;
+    for (let t = 0; t < nt; t++) {
+      let s = 0, y = 0;
+      for (let k = 0; k < 4; k++) { const v = 3 * T[4 * t + k], dx = x[v] - cen[0], dz = x[v + 2] - cen[2]; s += (dx * q[0] + dz * q[1]) / 4; y += (x[v + 1] - cen[1]) / 4; }
+      const r = Math.hypot(s, y) / this.R;
+      if (r < 0.05) continue;
+      const phi = Math.atan2(y, s), w = Math.min(1, r / 0.6);
+      const tw = ROLL.radial === 2 ? [Math.cos(ROLL.at) * q[0], Math.sin(ROLL.at), Math.cos(ROLL.at) * q[1]] : ROLL.radial ? [Math.cos(phi) * q[0], Math.sin(phi), Math.cos(phi) * q[1]] : [Math.sin(phi) * q[0], -Math.cos(phi), Math.sin(phi) * q[1]];
+      this.addStrain(t, this.toRest(Rot, tw), ROLL.radial === 2 ? A : A * w * Math.cos(phi - ROLL.at));
+    }
+    // feet: glue what lands ahead, let go what has passed behind
+    const sOf = (i: number) => ((x[3 * i] - cen[0]) * q[0] + (x[3 * i + 2] - cen[2]) * q[1]) / this.R;
+    if (go) for (const i of this.touching(x, cen, world, q, ROLL.glueAhead, 99)) if (!this.glue.has(i)) { this.glue.set(i, [x[3 * i], x[3 * i + 1], x[3 * i + 2]]); L.front.push(i); }
+    const keep: number[] = [];
+    for (const i of L.front) { if (!go || sOf(i) < ROLL.letGoBehind) this.glue.delete(i); else keep.push(i); }
+    L.front = keep;
+    // (nothing held ahead for a while: it turns, feeling for another way)
+    if (go) {
+      this.lostT = keep.length ? 0 : this.lostT + dt;
+      if (this.lostT > ROLL.lost) { L.off += (this.rand() < 0.5 ? -1 : 1) * (0.6 + 0.4 * this.rand()); this.lostT = 0; this.explores++; }
+    }
+    return true;
+  }
+  private amp = 0; private lostT = 0; private vel = 0; private side = 0; private li = ROLL.lean0; private lastCen: number[] | null = null;
+  /** its speed its way (m/s, smoothed), for the page */
+  get speed() { return this.vel; }
+
   private endProbe() {
     const P = this.pr;
     if (P.glued.length) { for (const i of P.glued) this.glue.delete(i); P.glued = []; }

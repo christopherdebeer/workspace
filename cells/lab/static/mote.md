@@ -211,9 +211,9 @@ second and 0.53 s at 30 (one 30 Hz step apart). `?alone` removes the wild things
 Food is a glowing green cell packed with bright chloroplasts, slowly pulsing, so it can't be mistaken for the warm
 sediment grains or the unglowing scraps, and its glow carries further than the field's falloff.
 
-## Left alone: crawling
+## Left alone: rolling itself along
 
-Its own agency comes back as the motion it was given dies away: two seconds after the hand, once it has settled for a second or so, it goes about its own business: slowly, crawling toward food it can
+Its own agency comes back as the motion it was given dies away: two seconds after the hand, once it has settled for a second or so, it goes about its own business: slowly, rolling itself toward food it can
 sense, or wandering, and away from a predator first (`?still` turns this off). Touch it and it lets go of the ground at once.
 
 **At rest it feels about.** Even when it isn't crawling, it isn't inert. Every few seconds it puts out a narrow
@@ -232,9 +232,22 @@ Nothing in the crawl moves its middle. The controller changes only the body's ow
   purpose.
 - **Polarity.** It has a front and a back, and turns toward where it is going slowly.
 
-The cycle: push a lobe out of the front, feel for ground under it, and glue it (if there is none, turn the lobe and
-try again). Then let the rear go, draw the rear up and glue it, let the front go, and start again. It makes about
-2 cm/s on the flat with every solver. The crawl is sensitive to its settings: small changes in how far a lobe reaches or how flat it spreads swing it between under 1 and 4 cm/s, and the faster settings partly slide sideways. It needs a behavioural rework (several lobes, probing by contact) rather than more tuning.
+It moves the way the hand moves it: by rolling. Its leading top reaches forward and over: the whole body's rest shape
+is stretched along a line tilted 45° up from the way it wants to go. Feet are glued as they land ahead of its middle
+and let go as they pass behind it. Held at the front and leaning out over its grip, it tips forward onto the next
+ground ahead, which it grips in turn, and what came over the top reaches in its turn, because the lean stays with the
+world while the body turns through it. So the leading edge, reaching ahead and down, is also its probing: whatever it
+lands on, floor or grain, it grips.
+
+Left to gravity, such a roll would run away. In the headless test, a fixed lean just past the tipping point took it to
+half a metre a second within a few seconds. So it regulates the lean by its own speed: further while it is slow,
+easing off as it gets going, leaning back to brake when it is too fast. It finds the tipping point by itself.
+Going aslant of where it means to go, it leans the other way a little. On the flat it makes about 5 cm/s (faster
+well fed, slower depleted), in a pulsing roll between 3 and 8 cm/s: 1.8 turns over 64 cm in 12 s, with 8 cm of
+sideways drift.
+
+(The earlier gait, which inched along by stretching a front lobe, gluing it and drawing the rear up, is still in
+crawl.ts as `CRAWL.gait = 'inch'`. It made 1–4 cm/s depending on small changes to its settings, and it never rolled.)
 
 The classical solver's readout shows how many tetrahedra are inside out now, the longest any stretch of inversion has
 lasted and the most at once, so harmless transient deformation can be told from instability.
