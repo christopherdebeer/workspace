@@ -88,6 +88,21 @@ export class Ball {
       this.adjR.set(r, 3 * e);
     }
     this.material(mat);
+    this.V0 = this.V.slice(); this.mass0 = this.mass.slice();
+  }
+  private V0: Float64Array; private mass0: Float64Array; private mu0 = 0; private lambda0 = 0;
+  /** its size against the mesh it was built as (growth): rest volumes and masses go with its cube; the rest shapes
+   *  themselves (B) are whoever sets them (the crawl, which scales them); its stiffness goes with it */
+  scale = 1;
+  setScale(s: number) {
+    if (s === this.scale) return;
+    const s3 = s * s * s;
+    for (let t = 0; t < this.nt; t++) this.V[t] = this.V0[t] * s3;
+    for (let i = 0; i < this.n; i++) this.mass[i] = this.mass0[i] * s3;
+    // (its own weight stresses it in proportion to its size: stiffer as it grows, so it sags no more than it did)
+    if (!this.mu0) { this.mu0 = this.mu / this.scale; this.lambda0 = this.lambda / this.scale; }
+    this.mu = this.mu0 * s; this.lambda = this.lambda0 * s;
+    this.scale = s;
   }
 
   material(m: Material) {

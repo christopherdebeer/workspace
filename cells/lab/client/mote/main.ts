@@ -79,10 +79,21 @@ critters.food = {
   take: (id) => { eatenIds.add(id); for (const s of slots) if (s.food && s.food.id === id && !s.swallowed) { s.food = null; s.jelly = null; } },
 };
 classic.hold = hold;
+/** growth: its size against the mesh, kept between visits (?size=1.5 to start at a size, ?fresh to start again) */
+const SAVE = 'mote.growth';
+{
+  let g = 0;
+  try { if (!qs.has('fresh')) g = Number(localStorage.getItem(SAVE) ?? 0) || 0; } catch { /* (no storage) */ }
+  if (qs.get('size')) g = Math.log(Math.max(0.1, Number(qs.get('size')) || 1));
+  critters.grown(g);
+}
+/** the size the solvers and the hand have now (they follow critters.size) */
+let sized = critters.size, savedAt = 0, view = sized;
+const applySize = (s: number) => { sized = s; classic.setScale(s); crawl.scale = s; hand.scale = s; };
 const place = () => {
   const s = world.start;
   world.near(s[0], s[2], true);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] + s[k];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] * sized + s[k] + (k === 1 ? 0.05 * (sized - 1) : 0);
   classic.v.fill(0);
   for (const g of Object.values(gpus)) { g.setGrains(world.grains); g.place(s); }
 };
@@ -151,7 +162,7 @@ function recover(k: Net, why: Record<string, unknown>) {
   recentFaults.push(now); while (recentFaults.length && now - recentFaults[0] > 3000) recentFaults.shift();
   if (recentFaults.length >= 3) {
     const c = centre(g.x), r = creature.mesh.rest, x = new Float64Array(3 * n);
-    for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) x[3 * i + q] = r[3 * i + q] + c[q] + (q === 1 ? 0.01 : 0);
+    for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) x[3 * i + q] = r[3 * i + q] * sized + c[q] + (q === 1 ? 0.01 : 0);
     hand.clear(); setHold(); g.setState(x, c); recentFaults.length = 0;
     fault(`${NAME[k]}`, 'diverged three times in three seconds: reset to its rest shape');
   } else { g.setState(g.x, centre(g.x)); g.setHold(hold.k, hold.kt); }
@@ -175,6 +186,7 @@ function switchTo(m: Mode) {
 // force and a torque, so it rolls and tumbles and keeps its momentum, and isn't torn; a swipe rolls it hand over hand;
 // let go moving and it's thrown; a finger held still catches it)
 const hand = new Hand(creature);
+applySize(sized);
 /** the creature's own time (s); when last it was touched (its time) */
 let clock = 0, lastClock = 0, touched = -1e9, glued = false, held = false, calm = 0, lastCen: number[] | null = null;
 /** each frame: the hold rebuilt, from the hand and the glue */
@@ -198,7 +210,9 @@ void FINGER;
 // ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
 const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.92, at: [...world.start] as number[] };
 function eye(): number[] {
-  return [cam.at[0] + cam.dist * Math.cos(cam.el) * Math.sin(cam.az), cam.at[1] + cam.dist * Math.sin(cam.el), cam.at[2] + cam.dist * Math.cos(cam.el) * Math.cos(cam.az)];
+  // (the view draws back as it grows, so it stays about the same on the screen and the world shrinks around it)
+  const d = cam.dist * view;
+  return [cam.at[0] + d * Math.cos(cam.el) * Math.sin(cam.az), cam.at[1] + d * Math.sin(cam.el), cam.at[2] + d * Math.cos(cam.el) * Math.cos(cam.az)];
 }
 function basis() {
   const e = eye(), f = norm(sub(cam.at, e)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
@@ -342,6 +356,7 @@ function onCritter(e: CritterEvent) {
     : e.kind === 'shaken' ? (quiet ? '' : 'shook a phage off') : e.kind === 'latched' ? (quiet ? '' : 'phages on its skin: roll fast to shake them off')
     : e.kind === 'rivalAte' ? (e.near && !quiet ? 'a rival amoeba took the food' : '')
     : e.kind === 'hunted' ? (e.near && !quiet ? 'a predator caught a ciliate' : '') : e.kind === 'lysed' ? (e.near && !quiet ? 'phages burst a ciliate' : '')
+    : e.kind === 'grew' ? `it grew: ${critters.size.toFixed(2)}× its first size` : e.kind === 'shrank' ? `starving, it lives on itself: shrunk to ${critters.size.toFixed(2)}×`
     : 'depleted: it crawls weakly now, and needs food';
   if (e.kind === 'ate') ui();
   if (line) { say(line); lastSaid = now; }
@@ -657,6 +672,10 @@ function step(now: number) {
   // (the grains it can meet: those near it, gathered again as it goes)
   if (world.near(c[0], c[2])) for (const g of Object.values(gpus)) g.setGrains(world.grains);
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
+  // growth: the solvers and the hand follow its size; the view eases after it; saved every few seconds
+  if (wild && Math.abs(critters.size / sized - 1) > 0.002) applySize(critters.size);
+  view += (sized - view) * Math.min(1, dt * 0.8);
+  if (wild && performance.now() - savedAt > 4000) { savedAt = performance.now(); try { localStorage.setItem(SAVE, critters.g.toFixed(4)); } catch { /* (no storage) */ } }
   // (feeding and digestion on the creature's time, like everything living)
   feed(c, clock * 1000);
   foodTick(clock - foodClock, clock * 1000); foodClock = clock;
@@ -673,9 +692,9 @@ function readout() {
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
   const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · ${crawl.state === 'still' ? (crawl.probe ? crawl.probeState : 'still') : crawl.state}${crawl.state !== 'still' ? ` (glue ${crawl.glue.size}, explored ${crawl.explores})` : ''} · `;
   report.probe = crawl.probeState; report.probes = crawl.probes; report.holds = crawl.holds;
-  report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched; report.carried = critters.carried; report.matter = critters.matter.length;
+  report.size = +sized.toFixed(3); report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched; report.carried = critters.carried; report.matter = critters.matter.length;
   report.inverted = { now: classic.inverted, longest: +invLong.toFixed(2), most: invMax }; report.slips = hand.slips;
-  { const f = $('food'); if (f) f.textContent = `${eatenCount} eaten${wild ? ` · ${critters.mood}${critters.latched ? ` · ${critters.latched} phages` : ''}${critters.carried ? ` · carrying ${critters.carried}` : ''}` : ''}`; }
+  { const f = $('food'); if (f) f.textContent = `${eatenCount} eaten${wild ? ` · ${critters.mood}${critters.latched ? ` · ${critters.latched} phages` : ''}${critters.carried ? ` · carrying ${critters.carried}` : ''} · size ${sized.toFixed(2)}×` : ''}`; }
   if (gpu) {
     el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}${recoveries ? ` · diverged, recovered ×${recoveries}` : ''}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;

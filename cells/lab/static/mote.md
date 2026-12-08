@@ -252,6 +252,45 @@ crawl.ts as `CRAWL.gait = 'inch'`. It made 1–4 cm/s depending on small changes
 The classical solver's readout shows how many tetrahedra are inside out now, the longest any stretch of inversion has
 lasted and the most at once, so harmless transient deformation can be told from instability.
 
+## Growth, and scale
+
+Its size changes with how it lives, continuously, and is kept between visits on this device (`?size=1.5` starts at a
+size, `?fresh` starts again).
+
+- **Growing.** Well fed (vigour above 80%), a third of what it eats goes to growing, and anything eaten beyond full
+  goes there entirely. A bigger body gets less from the same piece: a piece's worth is divided by its size. From
+  its first size, doubling takes 30–45 pieces of food eaten while well fed (fewer eaten beyond full). At most 2.5×.
+- **Shrinking.** Starving (vigour under 5%), it lives on its own body: it shrinks, and what it loses keeps it going.
+  So growth runs both ways, and a hard time takes it down a size, at most to 0.4×.
+- **What changes with size.** The body's rest shape is scaled, not remeshed: the same tetrahedra, bigger. Mass goes
+  with the cube of its size. Stiffness goes with size, so it sags under its own weight no more than before. Without
+  that, at 2.2× it slid instead of rolling, with tetrahedra inside out for nearly 2 s. Glue strength goes with area
+  and the hand's stiffness with the square of size, so a bigger body is heavier in the hand. The hand's reach and
+  slip distances, the crawl's touch and its target speed (with the square root of size) follow too. The view draws
+  back as it grows, so it stays about the same on the screen while the world (grains, food, critters, which stay
+  their size) gets smaller around it.
+- **Tested.** Rolling itself along on the flat at 0.5×, 1×, 1.5× and 2.2×: 4.3, 5.5, 7.0 and 7.5 cm/s, turning
+  about 1.6, 1.6, 1.6 and 1.1 times in 10 s, with only brief inversions. A swipe rolls it once or twice at 0.5×, 1×
+  and 2×. A still finger arrests it at 1× and 2× but only slows it to about a quarter at 0.5×, so that needs looking
+  at. The networks (NeDO, tinyNeDO) get the scaled rest shapes but not the masses, and they were trained on the
+  first size, so at other sizes the classical solver is the one to trust.
+
+### The plan from here
+
+Scale is to be the progression: as it grows or shrinks, the physics, the ecology and what you can do with it change.
+
+1. **Growth within the world** (above: done).
+2. **Roles by size, not kind.** A critter's role from the size ratio: much smaller is food or matter, about the same
+   is a competitor, larger is a threat. Growing changes the ecology by itself: shrunk, phages are peers and dangerous
+   and ciliates are giants; grown, today's predators become prey. Rivals grow too.
+3. **The small end.** Shrinking takes it toward a thicker world where viscosity rules: nothing coasts and nothing
+   can be thrown, Brownian jitter, food found by chemical gradients. The crawl needs a viscous-world version; drag
+   1.2 stopped the present one.
+4. **The large end.** Inertia, currents to ride, filaments to grip and climb, sand that was boulders.
+5. **A continuous world across scales.** What lives and lies about is drawn from the size it is now, so the world
+   fills in with new species and features as it grows or shrinks, and old ones become loose matter or vanish below
+   notice. No levels: one zoom.
+
 ## Options
 
 - `seed=23`: another world and creature

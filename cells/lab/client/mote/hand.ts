@@ -45,6 +45,8 @@ export interface Grip {
 }
 
 export class Hand {
+  /** the creature's size against its mesh (growth): the hand's lengths go with it, its stiffness with its square (so a bigger body is heavier in the hand) */
+  scale = 1;
   readonly grips = new Map<number, Grip>();
   private prev: Float64Array | null = null; private since = 0; private vel: Float64Array; private bw: Float64Array;
   /** re-takes of hold (for the page) */
@@ -54,7 +56,7 @@ export class Hand {
   get holding() { return this.grips.size > 0; }
 
   private patch(x: ArrayLike<number>, p: number[]) {
-    const pts: number[] = [], ws: number[] = [], r = HAND.reach;
+    const pts: number[] = [], ws: number[] = [], r = HAND.reach * this.scale;
     for (const i of this.c.mesh.surfPts) {
       const d = Math.hypot(x[3 * i] - p[0], x[3 * i + 1] - p[1], x[3 * i + 2] - p[2]);
       if (d < r) { pts.push(i); ws.push((1 - (d * d) / (r * r)) ** 2); }
@@ -111,7 +113,7 @@ export class Hand {
       pv.set(x as ArrayLike<number>); this.since = 0;
     }
     if (!this.grips.size) return;
-    const R = this.c.mesh.R;
+    const R = this.c.mesh.R * this.scale, S = this.scale;
     for (const [id, g] of this.grips) {
       // where the finger is, or (thrown) where its motion carries it
       const W = g.want;
@@ -134,11 +136,11 @@ export class Hand {
       const P = [0, 0, 0], vP = [0, 0, 0];
       g.pts.forEach((i, q) => { for (let c = 0; c < 3; c++) { P[c] += g.w[q] * x[3 * i + c]; vP[c] += g.w[q] * vel[3 * i + c]; } });
       // (rolled too far from the finger: take hold again under it)
-      if (repick && (Math.hypot(W[0] - P[0], W[2] - P[2]) > HAND.slip || P[1] < g.plane - HAND.drop * R)) {
+      if (repick && (Math.hypot(W[0] - P[0], W[2] - P[2]) > HAND.slip * S || P[1] < g.plane - HAND.drop * R)) {
         const p = repick(g.sx, g.sy);
         if (p) { const np = this.patch(x, p); g.pts = np.pts; g.w = np.w; g.plane = p[1]; this.regrips++; continue; }
         // (nothing under the finger: it pulls on what it has, until it is too far from it to hold, and slips off)
-        if (Math.hypot(W[0] - P[0], W[2] - P[2]) > HAND.far) { this.grips.delete(id); this.slips++; continue; }
+        if (Math.hypot(W[0] - P[0], W[2] - P[2]) > HAND.far * S) { this.grips.delete(id); this.slips++; continue; }
       }
       // (level only: holding it by the top and pulling it down isn't asked of it, and would stop it rolling)
       const d = [W[0] - P[0] - HAND.lead * (vP[0] - vW[0]), 0, W[2] - P[2] - HAND.lead * (vP[2] - vW[2])];
@@ -148,14 +150,14 @@ export class Hand {
 
   /** the patch toward `d` (m) by at most `local`, and the excess over the whole body, weighted toward the patch */
   private push(x: ArrayLike<number>, g: Grip, d: number[], k: Float64Array, kt: Float64Array, P?: number[]) {
-    const n = this.c.mesh.n, wid = HAND.width * this.c.mesh.R;
+    const n = this.c.mesh.n, wid = HAND.width * this.c.mesh.R * this.scale, S = this.scale;
     if (!P) { P = [0, 0, 0]; g.pts.forEach((i, q) => { for (let c = 0; c < 3; c++) P![c] += g.w[q] * x[3 * i + c]; }); }
     {
-      const dl = Math.hypot(d[0], d[1], d[2]), m = dl > HAND.local ? HAND.local / dl : 1;
+      const dl = Math.hypot(d[0], d[1], d[2]), m = dl > HAND.local * S ? (HAND.local * S) / dl : 1;
       const loc = d.map((v) => v * m);
       // the patch, by at most `local`
       g.pts.forEach((i, q) => {
-        const ki = HAND.k * g.w[q];
+        const ki = HAND.k * S * S * g.w[q];
         k[i] += ki;
         for (let c = 0; c < 3; c++) kt[3 * i + c] += ki * (x[3 * i + c] + loc[c]);
       });
@@ -163,14 +165,14 @@ export class Hand {
       let ex = d.map((v, c) => v - loc[c]);
       const el = Math.hypot(ex[0], ex[1], ex[2]);
       if (el < 1e-6) return;
-      if (el > HAND.excess) ex = ex.map((v) => (v * HAND.excess) / el);
+      if (el > HAND.excess * S) ex = ex.map((v) => (v * HAND.excess * S) / el);
       let s = 0;
       for (let i = 0; i < n; i++) {
         const q = Math.hypot(x[3 * i] - P[0], x[3 * i + 1] - P[1], x[3 * i + 2] - P[2]) / wid;
         s += (this.bw[i] = Math.exp(-0.5 * q * q) * this.c.mass[i]);
       }
       for (let i = 0; i < n; i++) {
-        const ki = (HAND.broad * this.bw[i]) / s;
+        const ki = (HAND.broad * S * S * this.bw[i]) / s;
         if (ki < 1e-6) continue;
         k[i] += ki;
         for (let c = 0; c < 3; c++) kt[3 * i + c] += ki * (x[3 * i + c] + ex[c]);

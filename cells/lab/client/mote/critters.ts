@@ -48,6 +48,10 @@ export const CRITTERS = {
   phageR: 0.0028, phageDrift: 0.04, phageSee: 1.4, phageDrain: 0.0015, shake: 0.16, maxLatched: 10, lyse: 3, lyseT: 4, phageMax: 30, latchLife: 22,
   /** vigour: basal cost a second, crawling's, worth of food, prey, a scrap */
   basal: 0.0005, crawling: 0.003, food: 0.25, preyWorth: 0.3, scrapWorth: 0.03,
+  /** growth: its size is exp(g) of the mesh's. What it eats beyond full goes to growing (g a unit of vigour), and so
+   *  does a share of what it eats while well fed; starving, it lives on itself (g a second, and the vigour it gets for
+   *  each unit of g); the bounds of g; a bigger body gets less from the same piece (worth / size) */
+  grow: 0.25, growShare: 0.35, growFrom: 0.8, shrink: 0.006, selfWorth: 3, gMin: Math.log(0.4), gMax: Math.log(2.5),
   /** rivals (amoebae, like the creature but smaller): how many, arrival rate, crawl (m/s), sight (m), radius at birth,
    *  growth a meal, radius at which it divides, most at once */
   rivals: 2, rivalRate: 0.05, rivalCrawl: 0.014, rivalSee: 0.8, rivalBirth: 0.022, rivalGrow: 0.004, rivalDivide: 0.036, rivalMax: 5,
@@ -79,14 +83,18 @@ interface Piece {
   stuck: { pt: number; off: number[]; at: number } | null; gone: number;
 }
 
-export type CritterEvent = { kind: 'ate' | 'bitten' | 'stunned' | 'latched' | 'shaken' | 'depleted' | 'hunted' | 'lysed' | 'rivalAte'; what: Kind; near: boolean };
+export type CritterEvent = { kind: 'ate' | 'bitten' | 'stunned' | 'latched' | 'shaken' | 'depleted' | 'hunted' | 'lysed' | 'rivalAte' | 'grew' | 'shrank'; what: Kind; near: boolean };
 /** the world's food, as main.ts keeps it (pieces eaten by anyone are gone for all) */
 export interface FoodSource { near: (x: number, z: number, r: number) => Food[]; take: (id: number) => void }
 
 export class Critters {
   readonly list: Critter[] = [];
   readonly matter: Piece[] = [];
-  vigour = 1; caught = 0; bites = 0; picked = 0; shed = 0;
+  vigour = 1;
+  /** log of its size against the mesh (main.ts saves it between visits) */
+  g = 0; private toldG = 0;
+  get size() { return Math.exp(this.g); }
+  caught = 0; bites = 0; picked = 0; shed = 0;
   /** the force on each creature point this frame (N) */
   readonly force: Float64Array;
   /** for the renderer: per sphere (x, y, z, r), and (kind, phase, glow, alpha) */
@@ -114,6 +122,8 @@ export class Critters {
     this.press = new Float64Array(3 * c.mesh.surfPts.length);
   }
 
+  /** start at size exp(g) (a saved visit) */
+  grown(g: number) { this.g = this.toldG = Math.max(CRITTERS.gMin, Math.min(CRITTERS.gMax, g)); }
   reset() { this.list.length = 0; this.matter.length = 0; this.seeded.clear(); this.vigour = 1; this.caught = this.bites = this.picked = this.shed = 0; this.prev = null; this.time = 0; this.saidDepleted = false; }
   get latched() { let k = 0; for (const q of this.list) if (q.latch && q.latch.host === 0) k++; return k; }
   get carried() { let k = 0; for (const p of this.matter) if (p.stuck) k++; return k; }
@@ -121,7 +131,15 @@ export class Critters {
   get mood() { return this.vigour > 0.7 ? 'well fed' : this.vigour > 0.35 ? 'hungry' : this.vigour > 0.12 ? 'depleted' : 'starving'; }
   /** how hard it can work (0.4–1) */
   get power() { const t = Math.min(1, this.vigour / 0.4); return 0.4 + 0.6 * t * t * (3 - 2 * t); }
-  fed(worth = CRITTERS.food) { this.vigour = Math.min(1, this.vigour + worth); if (this.vigour > 0.3) this.saidDepleted = false; }
+  fed(worth = CRITTERS.food) {
+    const K = CRITTERS; worth /= this.size;
+    // (well fed, a share goes to growing; beyond full, all of it)
+    const share = this.vigour > K.growFrom ? worth * K.growShare : 0, rest = worth - share;
+    const over = Math.max(0, this.vigour + rest - 1);
+    this.vigour = Math.min(1, this.vigour + rest);
+    this.g = Math.min(K.gMax, this.g + (share + over) * K.grow);
+    if (this.vigour > 0.3) this.saidDepleted = false;
+  }
   spend(v: number) { this.vigour = Math.max(0, this.vigour - v); }
   predatorNear(c: number[], r: number): number[] | null {
     let best: number[] | null = null, bd = r;
@@ -174,6 +192,11 @@ export class Critters {
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].dead) this.list.splice(i, 1);
     this.loose(dt, x, cen);
     if (this.vigour < 0.12 && !this.saidDepleted) { this.saidDepleted = true; on({ kind: 'depleted', what: 'prey', near: true }); }
+    // (starving: it lives on its own body, and shrinks)
+    if (this.vigour < 0.05 && this.g > K.gMin) { const d = Math.min(this.g - K.gMin, K.shrink * dt); this.g -= d; this.vigour += d * K.selfWorth; }
+    // (each tenth bigger or smaller, said)
+    if (this.g - this.toldG > 0.0953) { this.toldG = this.g; on({ kind: 'grew', what: 'prey', near: true }); }
+    else if (this.toldG - this.g > 0.0953) { this.toldG = this.g; on({ kind: 'shrank', what: 'prey', near: true }); }
     this.pack(cen);
   }
 

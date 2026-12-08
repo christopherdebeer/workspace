@@ -16,11 +16,12 @@ w.near = () => false; w.grains = new Float32Array(0);
 const b = new M.Ball(k.mesh, M.MATTER); b.world = w; b.gravity = -M.PHYS.gravity; b.drag = M.PHYS.drag;
 const hold = { k: new Float64Array(k.mesh.n), kt: new Float64Array(3 * k.mesh.n) }; b.hold = hold;
 const s0 = [0, M.floorHeight(w.waves, 0, 0) + 0.09, 0];
-for (let i = 0; i < k.mesh.n; i++) for (let q = 0; q < 3; q++) b.x[3 * i + q] = k.mesh.rest[3 * i + q] + s0[q];
+const S = Number(process.env.SCALE ?? 1); b.setScale(S); b.B.set(b.B.map((v) => v / S)); b.adjR.set(b.adjR.map((v) => v / S));
+for (let i = 0; i < k.mesh.n; i++) for (let q = 0; q < 3; q++) b.x[3 * i + q] = k.mesh.rest[3 * i + q] * S + s0[q] + (q === 1 ? 0.09 * (S - 1) : 0);
 const cen = () => { const r = [0, 0, 0]; for (let i = 0; i < k.mesh.n; i++) for (let q = 0; q < 3; q++) r[q] += b.x[3 * i + q] / k.mesh.n; return r; };
 const dt = 1 / 120;
 for (let s = 0; s < 120; s++) b.step(dt, 10); // settle
-const crawl = new M.Crawl(k), a = cen();
+const crawl = new M.Crawl(k), a = cen(); crawl.scale = S;
 let inv = 0, streak = 0, longest = 0, turn = 0, ang = null;
 const tp = k.mesh.surfPts[0];
 const drive = process.env.DRIVE ? JSON.parse(process.env.DRIVE) : [1, 0];

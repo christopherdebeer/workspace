@@ -48,6 +48,8 @@ export class Crawl {
   /** the preferred direction (x, z), and where it is asked to go (null: settle) */
   polarity: [number, number] = [1, 0];
   drive: [number, number] | null = null;
+  /** its size against the mesh (growth): rest shapes, lengths and the glue go with it */
+  scale = 1; private shapedAt = 1;
   /** how hard it works (0–1): its metabolism's say; a depleted body reaches less and pulls less, and still goes */
   power = 1;
   /** probing at rest: whether it may now (main.ts says: left alone, not crawling), and a way that interests it (x, z) */
@@ -61,7 +63,8 @@ export class Crawl {
   state: 'still' | 'crawling' | 'settling' = 'still'; explores = 0; slips = 0;
   private lobes: Lobe[] = []; private spread = 0;
   private e: Float64Array; private m: Float64Array;
-  private rc: number[]; private R: number;
+  private rc: number[]; private R0: number;
+  private get R() { return this.R0 * this.scale; }
   private rnd = 1;
 
   constructor(readonly c: Creature) {
@@ -70,7 +73,7 @@ export class Crawl {
     this.e = new Float64Array(9 * nt); this.m = new Float64Array(9);
     this.rc = [0, 0, 0];
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) this.rc[k] += r[3 * i + k] / n;
-    this.R = c.mesh.R;
+    this.R0 = c.mesh.R;
     for (let k = 0; k < CRAWL.lobes; k++) this.lobes.push({ off: 0, t: k * 0.5 * CRAWL.period, idle: true, front: [], rear: [], explored: 0 });
   }
 
@@ -146,7 +149,7 @@ export class Crawl {
     else { this.endProbe(); if (this.state === 'crawling') this.pr.phase = 'rest'; }
 
     // the glue: an anchor pulled too far slips after its point
-    const dmax = CRAWL.glueF / CRAWL.glueK;
+    const dmax = (CRAWL.glueF / CRAWL.glueK) * this.scale;
     for (const [i, a] of this.glue) {
       const dx = x[3 * i] - a[0], dy = x[3 * i + 1] - a[1], dz = x[3 * i + 2] - a[2], d = Math.hypot(dx, dy, dz);
       if (d > dmax) { const k = 1 - dmax / d; a[0] += dx * k; a[1] += dy * k; a[2] += dz * k; this.slips++; }
@@ -175,7 +178,7 @@ export class Crawl {
         for (const i of this.c.mesh.surfPts) {
           const s = ((x[3 * i] - cen[0]) * q[0] + (x[3 * i + 2] - cen[2]) * q[1]) / this.R;
           if (s < 0.55) continue;
-          contacts(world, x[3 * i], x[3 * i + 1], x[3 * i + 2], CRAWL.touch, (gap, _nx, ny) => { if (gap < CRAWL.touch) (ny < 0.7 ? grain : floor).push(i); });
+          contacts(world, x[3 * i], x[3 * i + 1], x[3 * i + 2], CRAWL.touch * this.scale, (gap, _nx, ny) => { if (gap < CRAWL.touch * this.scale) (ny < 0.7 ? grain : floor).push(i); });
         }
         const hold = grain.length ? grain : late && floor.length && this.rand() < 0.5 ? floor : [];
         if (hold.length) {
@@ -233,7 +236,7 @@ export class Crawl {
       L.off = Math.max(-0.8, Math.min(0.8, L.off));
     }
     this.lastCen = cen.slice();
-    const target = ROLL.speed * (0.5 + 0.5 * this.power);
+    const target = ROLL.speed * Math.sqrt(this.scale) * (0.5 + 0.5 * this.power);
     this.li = Math.max(-ROLL.brake, Math.min(ROLL.reach, this.li + ROLL.ki * (target - this.vel) * dt * this.amp));
     const lean = Math.max(-ROLL.brake, Math.min(ROLL.reach, this.li + ROLL.gain * (target - this.vel)));
     const T = this.c.mesh.tets, nt = this.c.mesh.nt, A = lean * this.amp;
@@ -259,6 +262,7 @@ export class Crawl {
     }
     return true;
   }
+  private B0s: Float64Array | null = null;
   private amp = 0; private lostT = 0; private vel = 0; private side = 0; private li = ROLL.lean0; private lastCen: number[] | null = null;
   /** its speed its way (m/s, smoothed), for the page */
   get speed() { return this.vel; }
@@ -280,7 +284,8 @@ export class Crawl {
 
   /** the glue's springs added to the hold (per point stiffness, and stiffness times anchor) */
   springs(k: Float64Array, kt: Float64Array) {
-    for (const [i, a] of this.glue) { k[i] += CRAWL.glueK; kt[3 * i] += CRAWL.glueK * a[0]; kt[3 * i + 1] += CRAWL.glueK * a[1]; kt[3 * i + 2] += CRAWL.glueK * a[2]; }
+    const g = CRAWL.glueK * this.scale; // (adhesion goes with area, s², its reach with s: stiffness with s)
+    for (const [i, a] of this.glue) { k[i] += g; kt[3 * i] += g * a[0]; kt[3 * i + 1] += g * a[1]; kt[3 * i + 2] += g * a[2]; }
   }
 
   private dir(l: Lobe): [number, number] {
@@ -295,7 +300,7 @@ export class Crawl {
       const s = ((x[3 * i] - cen[0]) * q[0] + (x[3 * i + 2] - cen[2]) * q[1]) / this.R;
       if (s < lo || s > hi) continue;
       let near = false;
-      contacts(world, x[3 * i], x[3 * i + 1], x[3 * i + 2], CRAWL.touch, (gap) => { if (gap < CRAWL.touch) near = true; });
+      contacts(world, x[3 * i], x[3 * i + 1], x[3 * i + 2], CRAWL.touch * this.scale, (gap) => { if (gap < CRAWL.touch * this.scale) near = true; });
       if (near) out.push(i);
     }
     return out;
@@ -322,8 +327,10 @@ export class Crawl {
 
   /** B = B₀ A⁻¹, A⁻¹ = exp(−E) ≈ I − E + E²/2 (|E| is kept small); the points' rows from it */
   private shape(): boolean {
-    const c = this.c, nt = c.mesh.nt, B0 = c.B, B = this.B, E = this.e, Ai = this.m;
+    const c = this.c, nt = c.mesh.nt, B = this.B, E = this.e, Ai = this.m;
     let changed = false;
+    if (this.scale !== this.shapedAt || !this.B0s) { this.B0s = c.B.map((v) => v / this.scale); this.shapedAt = this.scale; }
+    const B0 = this.B0s;
     for (let t = 0; t < nt; t++) {
       const o = 9 * t;
       let zero = true;
