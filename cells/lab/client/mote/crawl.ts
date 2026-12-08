@@ -32,6 +32,9 @@ import { contacts, type World } from './world';
 /** the cycle's length (s), the most a lobe stretches and the rear shortens (log strain), the glue (N/m a point, N a point before it slips) */
 export const CRAWL = { period: 1.0, extend: 0.7, contract: 0.5, glueK: 500, glueF: 2.5, lift: 0, turn: 1.4, touch: 0.004, lobes: 1, gripSpan: 99, flat: 0.4 };
 
+/** probing at rest: how far a probe reaches (log strain), how narrow (body radii), its lift, the pull that tests a grip */
+export const PROBE = { extend: 0.8, narrow: 0.5, lift: 0.05, test: 0.12, rest: [1.2, 3.5], reach: [1.0, 1.8], hold: [2, 5] };
+
 interface Lobe { off: number; t: number; idle: boolean; front: number[]; rear: number[]; explored: number }
 
 export class Crawl {
@@ -42,6 +45,11 @@ export class Crawl {
   drive: [number, number] | null = null;
   /** how hard it works (0–1): its metabolism's say; a depleted body reaches less and pulls less, and still goes */
   power = 1;
+  /** probing at rest: whether it may now (main.ts says: left alone, not crawling), and a way that interests it (x, z) */
+  probe = false; interest: [number, number] | null = null;
+  /** probes put out, and how many found something to hold */
+  probes = 0; holds = 0;
+  private pr: { phase: 'rest' | 'reach' | 'hold' | 'back'; t: number; len: number; dir: number; glued: number[]; onGrain: boolean } = { phase: 'rest', t: 0, len: 2, dir: 0, glued: [], onGrain: false };
   /** glued points: their anchors (world) */
   readonly glue = new Map<number, [number, number, number]>();
   /** what it's doing, for the page: still, crawling, settling; and how many times a lobe found no purchase, and how many slips */
@@ -126,7 +134,10 @@ export class Crawl {
         if (con > 0 && wr > 0) this.addStrain(t, mCon, -CRAWL.contract * con * wr * this.power);
       }
     }
-    if (!active && this.state === 'settling' && this.spread < 0.02) { this.state = 'still'; this.glue.clear(); }
+    if (!active && this.state === 'settling' && this.spread < 0.02) { this.state = 'still'; this.glue.clear(); this.pr.glued = []; }
+    // (at rest, left alone: it feels about)
+    if (this.state === 'still' && this.probe) this.probing(dt, x, cen, world, Rot);
+    else this.endProbe();
 
     // the glue: an anchor pulled too far slips after its point
     const dmax = CRAWL.glueF / CRAWL.glueK;
@@ -137,9 +148,71 @@ export class Crawl {
     return this.shape();
   }
 
+  /** a probe: a narrow pseudopod put out a little lifted, toward what interests it or anywhere; if its tip finds a grain
+   *  it grips and holds a while (testing the grip with a little pull), the floor only sometimes; then draws back and rests */
+  private probing(dt: number, x: ArrayLike<number>, cen: number[], world: World, Rot: number[]) {
+    const P = this.pr, rr = (a: number[]) => a[0] + (a[1] - a[0]) * this.rand();
+    const ss = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    P.t += dt;
+    let amt = 0, pull = 0;
+    if (P.phase === 'rest') {
+      if (P.t > P.len) {
+        P.dir = this.interest ? Math.atan2(this.interest[1], this.interest[0]) + (this.rand() - 0.5) * 0.5 : this.rand() * 6.283;
+        P.phase = 'reach'; P.t = 0; P.len = rr(PROBE.reach); this.probes++;
+      }
+    } else if (P.phase === 'reach') {
+      amt = ss(0, P.len, P.t);
+      // (a grain grips the moment the tip touches it, while it reaches and a little after: the body lags its shape)
+      const late = P.t >= P.len + 0.6;
+      if (P.t > 0.4 * P.len) {
+        const q: [number, number] = [Math.cos(P.dir), Math.sin(P.dir)], grain: number[] = [], floor: number[] = [];
+        for (const i of this.c.mesh.surfPts) {
+          const s = ((x[3 * i] - cen[0]) * q[0] + (x[3 * i + 2] - cen[2]) * q[1]) / this.R;
+          if (s < 0.55) continue;
+          contacts(world, x[3 * i], x[3 * i + 1], x[3 * i + 2], CRAWL.touch, (gap, _nx, ny) => { if (gap < CRAWL.touch) (ny < 0.7 ? grain : floor).push(i); });
+        }
+        const hold = grain.length ? grain : late && floor.length && this.rand() < 0.5 ? floor : [];
+        if (hold.length) {
+          for (const i of new Set(hold)) { this.glue.set(i, [x[3 * i], x[3 * i + 1], x[3 * i + 2]]); P.glued.push(i); }
+          P.onGrain = grain.length > 0; P.phase = 'hold'; P.t = 0; P.len = rr(PROBE.hold) * (P.onGrain ? 1 : 0.35); this.holds++;
+        } else if (late) { P.phase = 'back'; P.t = 0; P.len = 0.9; }
+      }
+    } else if (P.phase === 'hold') {
+      amt = 1; pull = ss(0, 0.6, P.t) * (1 - ss(P.len - 0.5, P.len, P.t));
+      if (P.t >= P.len) { this.endProbe(); P.phase = 'back'; P.t = 0; P.len = 0.9; }
+    } else {
+      amt = 1 - ss(0, P.len, P.t);
+      if (P.t >= P.len) { P.phase = 'rest'; P.t = 0; P.len = rr(PROBE.rest); }
+    }
+    if (amt <= 0.001 && pull <= 0.001) return;
+    const q: [number, number] = [Math.cos(P.dir), Math.sin(P.dir)], up = [q[0], PROBE.lift, q[1]], ul = Math.hypot(up[0], up[1], up[2]);
+    const mExt = this.toRest(Rot, [up[0] / ul, up[1] / ul, up[2] / ul]), mCon = this.toRest(Rot, [q[0], 0, q[1]]);
+    const T = this.c.mesh.tets, nt = this.c.mesh.nt;
+    for (let t = 0; t < nt; t++) {
+      let s = 0, lat = 0;
+      for (let k = 0; k < 4; k++) {
+        const v = 3 * T[4 * t + k], dx = x[v] - cen[0], dz = x[v + 2] - cen[2], a = dx * q[0] + dz * q[1];
+        s += a / 4; lat += Math.abs(-dx * q[1] + dz * q[0]) / 4;
+      }
+      s /= this.R; lat /= this.R;
+      const w = ss(0.1, 0.95, s) * ss(PROBE.narrow, PROBE.narrow * 0.3, lat);
+      if (w > 0) this.addStrain(t, mExt, PROBE.extend * amt * w * this.power);
+      // (holding: the base draws a little toward the tip, testing the grip)
+      const wb = ss(0.6, -0.2, s) * ss(0.2, 0.6, s + 0.6);
+      if (pull > 0 && wb > 0) this.addStrain(t, mCon, -PROBE.test * pull * wb);
+    }
+  }
+  private endProbe() {
+    const P = this.pr;
+    if (P.glued.length) { for (const i of P.glued) this.glue.delete(i); P.glued = []; }
+    if (P.phase === 'reach' || P.phase === 'hold') { P.phase = 'back'; P.t = 0; P.len = 0.9; }
+  }
+  /** what it's doing at rest, for the page */
+  get probeState() { return this.pr.phase === 'hold' ? (this.pr.onGrain ? 'gripping a grain' : 'holding the floor') : this.pr.phase === 'reach' ? 'probing' : this.pr.phase === 'back' ? 'drawing back' : 'resting'; }
+
   /** touched: it lets go of the ground at once and gives up the stride it was in (its shape eases back) */
   interrupt() {
-    this.glue.clear(); this.drive = null;
+    this.glue.clear(); this.drive = null; this.pr.glued = []; if (this.pr.phase !== 'rest') { this.pr.phase = 'back'; this.pr.t = 0; this.pr.len = 0.6; }
     for (const l of this.lobes) { l.idle = true; l.front = []; l.rear = []; l.t = 0; }
     if (this.state !== 'still') this.state = 'settling';
   }

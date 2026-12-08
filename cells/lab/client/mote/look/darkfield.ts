@@ -34,7 +34,7 @@ export interface DarkScene {
   /** each food point's place on its blob (for its texture), as the food slots are given out */
   foodRest: Float32Array;
   /** the wild things: spheres (x, y, z, r) and their looks (kind, phase, glow, alpha), and how many */
-  critters?: { inst: Float32Array; look: Float32Array; count: number };
+  critters?: { inst: Float32Array; look: Float32Array; count: number; softPos: Float32Array; softRest: Float32Array; softLook: Float32Array; softTris: Uint32Array; softCount: number; softMax: number };
 }
 export interface View { vp: Float32Array; eye: number[]; fwd: number[]; at: number[]; w: number; h: number; now: number; fovY: number }
 
@@ -271,6 +271,12 @@ void main(){
   vP = p; vN = n; vR = n * aInst.w; vBlob = aG.y; vG = aG;
   gl_Position = uVP * vec4(p, 1.0);
 }`;
+// (their soft bodies: a mesh a body, each point with its place on the body and its look)
+const SOFT_VS = `#version 300 es
+in vec3 aPos; in vec3 aNrm; in vec3 aRest; in vec4 aG;
+uniform mat4 uVP;
+out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob; flat out vec4 vG;
+void main(){ vP = aPos; vN = aNrm; vR = aRest; vBlob = aG.y; vG = aG; gl_Position = uVP * vec4(aPos, 1.0); }`;
 const CRITTER_FS = `${HEAD}
 flat in vec4 vG;
 void main(){
@@ -292,6 +298,12 @@ void main(){
     if (glow > 0.5) c += vec3(1.0, 0.25, 0.1) * (0.5 + 0.4 * sin(uTime * 30.0)) * 0.6;
     if (glow < -0.5) c *= 0.35 + 0.15 * sin(uTime * 4.0);
     a = 0.9;
+  } else if (k == 5) {
+    // a rival amoeba: the creature's kin, smaller and cooler; a clear grey-blue membrane, granular inside, a pale nucleus
+    float gr = fbm(vR * 260.0 + vG.y), fine = vnoise(vR * 900.0);
+    float nuc = smoothstep(0.45, 0.2, length(vR / max(length(vR), 1e-4) * 0.0 + vR * 40.0 - vec3(0.15, 0.1, 0.0)));
+    c = vec3(0.6, 0.72, 0.85) * (pow(rim, 3.5) * 1.3 + 0.04 + 0.18 * gr * fine) + vec3(0.85, 0.82, 0.7) * nuc * 0.12 + vec3(1.0) * glint(N, V, 100.0) * 0.4;
+    a = clamp(0.12 + 0.25 * gr + 0.6 * pow(rim, 3.5), 0.0, 0.7);
   } else if (k == 3) {
     // grit: sediment, warm and granular like the floor's grains; large pieces a little glassy
     float g = fbm(vR * 900.0 + vG.y), big = smoothstep(0.006, 0.009, length(vR));
@@ -327,7 +339,7 @@ interface Vao { vao: WebGLVertexArrayObject; count: number; buf: Record<string, 
 export class Darkfield {
   private progs: Record<string, Prog> = {};
   private floor!: Vao; private grains!: Vao; private grainsFar!: Vao; private viewKey = ''; private patch = [0, 0, 1]; private food!: Vao; private nuc!: Vao; private bod!: Vao; private vac!: Vao; private skin!: Vao;
-  private gran!: Vao; private motes!: Vao; private fibres!: Vao; private crit: Vao | null = null;
+  private gran!: Vao; private motes!: Vao; private fibres!: Vao; private crit: Vao | null = null; private soft: Vao | null = null; private softN: Float32Array | null = null;
   private fbo: WebGLFramebuffer | null = null; private tex: WebGLTexture | null = null; private rb: WebGLRenderbuffer | null = null; private fw = 0; private fh = 0;
   private skinS: Float32Array; private skinN: Float32Array; private skinTmp: Float32Array; private skinNbr: Int32Array; private skinNbrStart: Int32Array;
   private nucP: Float32Array; private nucN: Float32Array; private bodP: Float32Array; private bodN: Float32Array; private vacP: Float32Array; private vacN: Float32Array; private foodN: Float32Array;
@@ -337,7 +349,7 @@ export class Darkfield {
 
   constructor(private gl: WebGL2RenderingContext, private s: DarkScene, quality = 1) {
     const { creature: c, world } = s, T = c.mesh.tets, rest = c.mesh.rest;
-    for (const [k, vs, fs] of [['floor', FLOOR_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS], ['critter', CRITTER_VS, CRITTER_FS]] as const) this.progs[k] = this.program(vs, fs);
+    for (const [k, vs, fs] of [['floor', FLOOR_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS], ['critter', CRITTER_VS, CRITTER_FS], ['soft', SOFT_VS, CRITTER_FS]] as const) this.progs[k] = this.program(vs, fs);
     const r = seeded(s.seed * 104729 + 11);
 
     // the floor: a grid over [-1, 1]², stretched round where we look by its shader
@@ -355,7 +367,11 @@ export class Darkfield {
     this.grains = this.vao({ aPos: Float32Array.from(ico.pos) }, ico.tris, { aInst: new Float32Array(4) });
     this.grainsFar = this.vao({ aPos: Float32Array.from(ico1.pos) }, ico1.tris, { aInst: new Float32Array(4) });
     // the wild things
-    if (s.critters) { const ic = icosphere(1, 2); this.crit = this.vao({ aPos: Float32Array.from(ic.pos) }, ic.tris, { aInst: s.critters.inst, aG: s.critters.look }); this.crit.instances = 0; }
+    if (s.critters) {
+      const ic = icosphere(1, 2); this.crit = this.vao({ aPos: Float32Array.from(ic.pos) }, ic.tris, { aInst: s.critters.inst, aG: s.critters.look }); this.crit.instances = 0;
+      const k = s.critters; this.softN = new Float32Array(k.softPos.length);
+      this.soft = this.vao({ aPos: k.softPos, aNrm: this.softN, aRest: k.softRest }, k.softTris, undefined, true, { aG: k.softLook });
+    }
     // the food, textured where it lay
     this.foodN = new Float32Array(s.foodPos.length);
     this.food = this.vao({ aPos: s.foodPos, aNrm: this.foodN, aRest: s.foodRest }, s.foodTris, undefined, true);
@@ -492,6 +508,18 @@ export class Darkfield {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       common(this.progs.critter); this.drawVao(this.crit);
       gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+    if (this.soft && this.softN && s.critters && s.critters.softCount > 0) {
+      const k = s.critters;
+      normals(k.softPos, k.softTris, this.softN);
+      this.upload(this.soft, { aPos: k.softPos, aNrm: this.softN, aRest: k.softRest, aG: k.softLook });
+      // (only the bodies in use: each has an equal share of the triangles)
+      const total = this.soft.count;
+      this.soft.count = (total / k.softMax) * k.softCount;
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      common(this.progs.soft); this.drawVao(this.soft);
+      gl.depthMask(true); gl.disable(gl.BLEND);
+      this.soft.count = total;
     }
     // (the filaments and motes: light only, added)
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);

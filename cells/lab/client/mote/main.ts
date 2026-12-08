@@ -324,12 +324,23 @@ function autoDir(c: number[], dt: number): [number, number] | null {
   wander += (Math.random() - 0.5) * dt * 3;
   return [Math.cos(wander), Math.sin(wander)];
 }
+/** the nearest thing worth feeling for (food, a critter, a scrap), within a probe's reach: its way (x, z) */
+function interest(c: number[]): [number, number] | null {
+  let best: number[] | null = null, bd = 0.32;
+  const consider = (p: number[]) => { const d = Math.hypot(p[0] - c[0], p[2] - c[2]); if (d < bd && d > 0.03) { bd = d; best = p; } };
+  for (const sl of slots) if (sl.jelly && !sl.swallowed) consider(sl.jelly.centre);
+  if (wild) for (const q of critters.list) if (!q.eaten && !q.latch) consider(q.seg[0]);
+  if (!best) return null;
+  const b = best as number[], l = Math.hypot(b[0] - c[0], b[2] - c[2]) || 1;
+  return [(b[0] - c[0]) / l, (b[2] - c[2]) / l];
+}
 /** what the wild things did, said once in a while */
 let lastSaid = -1e9;
 function onCritter(e: CritterEvent) {
   const now = performance.now(), quiet = now - lastSaid < 2500;
   const line = e.kind === 'ate' ? (eatenCount++, 'caught one and engulfed it') : e.kind === 'bitten' ? 'bitten!' : e.kind === 'stunned' ? 'rolled into it: stunned'
     : e.kind === 'shaken' ? (quiet ? '' : 'shook a phage off') : e.kind === 'latched' ? (quiet ? '' : 'phages on its skin: roll fast to shake them off')
+    : e.kind === 'rivalAte' ? (e.near && !quiet ? 'a rival amoeba took the food' : '')
     : e.kind === 'hunted' ? (e.near && !quiet ? 'a predator caught a ciliate' : '') : e.kind === 'lysed' ? (e.near && !quiet ? 'phages burst a ciliate' : '')
     : 'depleted: it crawls weakly now, and needs food';
   if (e.kind === 'ate') ui();
@@ -614,6 +625,9 @@ function step(now: number) {
     if (wild) critters.tick(dts, x, crawl.state === 'crawling', onCritter);
     crawl.power = wild ? critters.power : 1;
     crawl.drive = own ? autoDir(cc, dts) : null;
+    // (at rest and left alone it feels about: toward the nearest thing of interest within reach, else anywhere)
+    crawl.probe = auto && !hand.holding && clock - touched > IDLE && !crawl.drive;
+    crawl.interest = crawl.probe ? interest(cc) : null;
     if (classic.inverted > 0 && !gpu) { invT += dts; invMax = Math.max(invMax, classic.inverted); invLong = Math.max(invLong, invT); } else invT = 0;
     if (crawl.step(dts, x, world)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
     setHold();
@@ -657,7 +671,8 @@ function readout() {
   // (frames a second, and how fast the creature's time runs against ours, over the last second)
   frames++;
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
-  const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · ${crawl.state}${crawl.state !== 'still' ? ` (glue ${crawl.glue.size}, explored ${crawl.explores})` : ''} · `;
+  const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · ${crawl.state === 'still' ? (crawl.probe ? crawl.probeState : 'still') : crawl.state}${crawl.state !== 'still' ? ` (glue ${crawl.glue.size}, explored ${crawl.explores})` : ''} · `;
+  report.probe = crawl.probeState; report.probes = crawl.probes; report.holds = crawl.holds;
   report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched; report.carried = critters.carried; report.matter = critters.matter.length;
   report.inverted = { now: classic.inverted, longest: +invLong.toFixed(2), most: invMax }; report.slips = hand.slips;
   { const f = $('food'); if (f) f.textContent = `${eatenCount} eaten${wild ? ` · ${critters.mood}${critters.latched ? ` · ${critters.latched} phages` : ''}${critters.carried ? ` · carrying ${critters.carried}` : ''}` : ''}`; }

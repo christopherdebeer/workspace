@@ -163,9 +163,20 @@ and it rocks back toward its own resting side.
 
 ## The wild things, and loose matter
 
-Other organisms share the field (critters.ts). They are simpler bodies than the creature, a few linked spheres each,
-moving over the same floor and grains (each with its own terrain from the chunks it is in, not only the grains near
-the creature) and meeting its skin point by point. They have lives of their own:
+Other organisms share the field (critters.ts). They move over the same floor and grains (each with its own terrain
+from the chunks it is in, not only the grains near the creature) and meet its skin point by point. They have lives of
+their own.
+
+Each of them except the phages is a small soft body (soft.ts), simpler than the creature: no tetrahedra and no network.
+It is an irregular icosphere of 162 points, each on a spring to a target shape that the critter's own logic moves and
+reshapes every frame. A ciliate's target is stretched along its heading and sways; a predator's is longer and tapers;
+a rival's puts out lobes. Springs between neighbouring points spread and round off any dent, the damping is measured
+against the target's own motion, the floor holds the points up, and the creature's skin pushes them out of the way. So
+a critter lags behind when it turns, squashes when it is pressed or rolled into, and wobbles when it stops.
+
+- **Rivals:** other amoebae, smaller and paler, looking for the same food. They crawl in slow pulses (at most 1.4 cm/s)
+  toward food they can see within 80 cm and eat it, so a piece you were heading for can be gone first. Well fed, they
+  grow and split, up to five at a time. Phages prey on them too: six latched on burst one into scraps.
 
 - **Prey:** clear ciliates about 2 cm long, with a shimmering fringe. They graze the world's food (the same pieces the
   creature eats: what they take is gone for it too) and organic scraps, and divide when they have eaten enough. They
@@ -175,8 +186,9 @@ the creature) and meeting its skin point by point. They have lives of their own:
   is near: stalking, then lunging (glowing red). A catch leaves scraps and sates the predator for a while. A bite
   costs the creature vigour. Roll into one hard enough and it is stunned (dim, still), then flees. Only the
   creature's own speed counts, so a predator lunging at a still creature can't stun itself.
-- **Phages:** bright violet specks in swarms. They drift to the nearest host (the creature, a ciliate, a predator) and
-  latch on. Three on a ciliate burst it after a few seconds, leaving two new phages and scraps of it on the floor. On
+- **Phages:** bright violet specks in swarms. They move as a flock (boids): each keeps clear of the phages beside it,
+  matches their heading and drifts toward the middle of the ones within 5 cm, while all of them seek the nearest host
+  (the creature, a ciliate, a predator, a rival). They latch on when they reach it. Three on a ciliate burst it after a few seconds, leaving two new phages and scraps of it on the floor. On
   the creature each drains a little and gives out after about 20 seconds; a fast roll shakes them off sooner.
 
 **Loose matter** lies on the floor: grit (sediment, a tenth of it large pieces up to 2 cm across) and organic scraps.
@@ -203,6 +215,14 @@ sediment grains or the unglowing scraps, and its glow carries further than the f
 
 Its own agency comes back as the motion it was given dies away: two seconds after the hand, once it has settled for a second or so, it goes about its own business: slowly, crawling toward food it can
 sense, or wandering, and away from a predator first (`?still` turns this off). Touch it and it lets go of the ground at once.
+
+**At rest it feels about.** Even when it isn't crawling, it isn't inert. Every few seconds it puts out a narrow
+pseudopod, low along the floor, toward food or prey it has noticed, or in a random direction. If the tip touches a
+grain, the tip grips it: those points are glued and it holds on for two to five seconds, giving a small tug as if to
+test it. A piece of floor it holds only half the time, and for a shorter while. Then it lets go, draws the pseudopod
+back and rests for one to three and a half seconds. The probe reaches only about a centimetre beyond the body, so a
+grain has to be close to be gripped. Probing doesn't carry it anywhere: in the headless test its middle moved 3–5 cm
+over 30 s. The page shows which phase it is in (probing, gripping a grain, holding the floor, drawing back, resting).
 
 Nothing in the crawl moves its middle. The controller changes only the body's own rest shape and where it is stuck down
 (crawl.ts), and the solver does the rest:
