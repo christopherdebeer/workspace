@@ -18,6 +18,7 @@ import { seeded } from '../kit/rng';
 import { Darkfield } from './look/darkfield';
 import { Crawl } from './crawl';
 import { Hand } from './hand';
+import { Critters, type CritterEvent } from './critters';
 
 noPageZoom();
 // ─── what goes wrong, caught: on the page (the message line) and in the console (eruda, on a phone) ───────────
@@ -70,6 +71,8 @@ let iterations = its.tiny;
 const hold = { k: new Float64Array(n), kt: new Float64Array(3 * n) };
 /** its own way of moving (crawl.ts): rest shapes and glue, given to whichever solver runs */
 const crawl = new Crawl(creature);
+/** the wild things about it (critters.ts): prey, predators, phages; and its vigour. ?alone: none */
+const critters = new Critters(world, creature, seed), wild = !qs.has('alone');
 classic.hold = hold;
 const place = () => {
   const s = world.start;
@@ -175,6 +178,7 @@ function setHold() {
   hand.springs(pos(), clock - holdClock, clock, hold.k, hold.kt, (sx, sy) => pick(sx, sy));
   holdClock = clock;
   crawl.springs(hold.k, hold.kt);
+  if (wild) critters.springs(pos(), hold.k, hold.kt);
   for (const g of Object.values(gpus)) g.setHold(hold.k, hold.kt);
 }
 let holdClock = 0;
@@ -182,7 +186,7 @@ function grab(id: number, p: [number, number, number], sx = 0, sy = 0) {
   const hint = $("hint"); if (hint && id >= 0) hint.style.opacity = "0";
   // (touched, it stops whatever it was doing of its own)
   crawl.interrupt(); touched = clock;
-  hand.grab(id, p, pos(), performance.now(), sx, sy);
+  hand.grab(id, p, pos(), performance.now(), clock, sx, sy);
 }
 void FINGER;
 
@@ -301,11 +305,22 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(c
 /** ?auto: on its own, toward the nearest food it can sense, else wandering */
 let wander = Math.random() * 6.283;
 function autoDir(c: number[], dt: number): [number, number] {
+  // (a predator near: away from it, first)
+  const pr = wild ? critters.predatorNear(c, 0.35) : null;
+  if (pr) { const dx = c[0] - pr[0], dz = c[2] - pr[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
   let best: number[] | null = null, bd = 1.2;
   for (const sl of slots) if (sl.jelly && !sl.swallowed) { const d = Math.hypot(sl.jelly.centre[0] - c[0], sl.jelly.centre[2] - c[2]); if (d < bd) { bd = d; best = sl.jelly.centre; } }
   if (best) { const dx = best[0] - c[0], dz = best[2] - c[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
   wander += (Math.random() - 0.5) * dt * 3;
   return [Math.cos(wander), Math.sin(wander)];
+}
+/** what the wild things did, said once in a while */
+let lastSaid = -1e9;
+function onCritter(e: CritterEvent) {
+  const now = performance.now(), quiet = now - lastSaid < 2500;
+  const line = e.kind === 'ate' ? (eatenCount++, 'caught one and engulfed it') : e.kind === 'bitten' ? 'bitten!' : e.kind === 'stunned' ? 'rolled into it: stunned' : e.kind === 'shaken' ? (quiet ? '' : 'shook a phage off') : e.kind === 'latched' ? (quiet ? '' : 'phages on its skin: roll fast to shake them off') : 'exhausted: it needs food';
+  if (e.kind === 'ate') ui();
+  if (line) { say(line); lastSaid = now; }
 }
 /** left alone this long (s, its time) and nearly still, it goes about its own business; ?still: never */
 const IDLE = 5, auto = !qs.has('still');
@@ -344,7 +359,7 @@ function feed(c: number[], now: number) {
     if (!s.jelly || s.swallowed) continue;
     const j = s.jelly, f = j.centre;
     if (Math.hypot(c[0] - f[0], c[2] - f[2]) < 0.07 && Math.abs(c[1] - f[1]) < 0.1) {
-      eatenIds.add(s.food!.id); eatenCount++;
+      eatenIds.add(s.food!.id); eatenCount++; critters.fed();
       // (where it is now, and where it goes: a little off the middle of the creature, a little smaller)
       const from = new Float32Array(3 * FN); j.write(from);
       // (it stays on the side it came in by, between the nucleus and the skin)
@@ -503,7 +518,7 @@ const skinMesh = mesh(skinPos, skinNrm, skin.tris, undefined, true);
 // (the look: volumetric darkfield, or the plain one it replaced, at ?look=legacy)
 let dark: Darkfield | null = null;
 if (qs.get('look') !== 'legacy') {
-  try { dark = new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodRest, foodTris }, preview ? 0.6 : 1); }
+  try { dark = new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodRest, foodTris, critters: wild ? critters : undefined }, preview ? 0.6 : 1); }
   catch (e) { fault('darkfield (the plain look instead)', e); }
 }
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fault('WebGL context lost', 'the drawing went (the GPU reset?): reload'); });
@@ -580,9 +595,10 @@ function step(now: number) {
     lastCen = cc;
     calm = sp < 0.03 ? calm + dts : 0;
     const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || calm > 1);
-    crawl.drive = own ? autoDir(cc, dts) : null;
+    if (wild) critters.tick(dts, x, onCritter);
+    crawl.drive = own && !critters.exhausted ? autoDir(cc, dts) : null;
     if (crawl.step(dts, x, world)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
-    if (crawl.glue.size || glued || hand.holding || held) { setHold(); glued = crawl.glue.size > 0; held = hand.holding; }
+    setHold();
   }
   if (gpu) {
     // (only once the GPU has finished the last batch, and as many steps as fit in about 10 ms of its time: one,
@@ -623,7 +639,8 @@ function readout() {
   frames++;
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
   const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · ${crawl.state}${crawl.state !== 'still' ? ` (glue ${crawl.glue.size}, explored ${crawl.explores})` : ''} · `;
-  report.crawl = crawl.state;
+  report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched;
+  { const f = $('food'); if (f) f.textContent = `${eatenCount} eaten${wild ? ` · vigour ${Math.round(critters.vigour * 100)}%${critters.latched ? ` · ${critters.latched} phages` : ''}` : ''}`; }
   if (gpu) {
     el.textContent = head + `${NAME[mode]} · WebGPU · ${n} points${gpu.tiny ? ` (${gpu.clusters} clusters)` : ''} · ${steps}×${iterations} it/frame · GPU ${gpu.stepMs.toFixed(1)} ms/step · residual ${fmt(gpu.residualStart)} → ${fmt(gpu.residual)} N · step e^${gpu.logScale[0].toFixed(1)}${recoveries ? ` · diverged, recovered ×${recoveries}` : ''}`;
     report.residual = [gpu.residualStart, gpu.residual]; report.logScale = gpu.logScale; report.steps = steps;
@@ -644,7 +661,7 @@ function ui() {
   report.mode = mode; report.eaten = got;
 }
 $('solver')?.addEventListener('click', () => switchTo(mode === 'tiny' ? 'nedo' : mode === 'nedo' ? 'classic' : 'tiny'));
-$('restart')?.addEventListener('click', () => { hand.clear(); crawl.interrupt(); setHold(); place(); resetFood(); t0 = performance.now(); say(''); ui(); });
+$('restart')?.addEventListener('click', () => { hand.clear(); crawl.interrupt(); critters.reset(); setHold(); place(); resetFood(); t0 = performance.now(); say(''); ui(); });
 itSel?.addEventListener('change', () => { iterations = Number(itSel.value); if (mode !== 'classic') its[mode] = iterations; });
 
 /** the card's own hand: now and then it takes hold and draws the creature on a little */

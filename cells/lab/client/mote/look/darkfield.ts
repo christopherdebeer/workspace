@@ -13,7 +13,7 @@
  * - the organs (a nucleus with its double boundary and chromatin, pigmented inclusions, clear vacuoles), each textured
  *   in rest space;
  * - the world drawn richer than it collides: grains of glassy mineral, warm sediment and milky silt (a little
- *   irregular over the same spheres), a floor of detritus, food as golden-green clumps, particles drifting in the
+ *   irregular over the same spheres), a floor of detritus, food as glowing green cells packed with chloroplasts, particles drifting in the
  *   water that blur away from the plane in focus, and a few long filaments.
  */
 import type { Creature } from '../creature';
@@ -33,6 +33,8 @@ export interface DarkScene {
   foodPos: Float32Array; foodTris: Uint32Array;
   /** each food point's place on its blob (for its texture), as the food slots are given out */
   foodRest: Float32Array;
+  /** the wild things: spheres (x, y, z, r) and their looks (kind, phase, glow, alpha), and how many */
+  critters?: { inst: Float32Array; look: Float32Array; count: number };
 }
 export interface View { vp: Float32Array; eye: number[]; fwd: number[]; at: number[]; w: number; h: number; now: number; fovY: number }
 
@@ -142,13 +144,19 @@ const FOOD_FS = `${HEAD}
 void main(){
   vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP);
   float rim = 1.0 - abs(dot(N, V));
-  // a clump of golden-green organic stuff: mottled, granular, a little translucent at the edge
-  float m = fbm(vR * 140.0), g = smoothstep(0.7, 0.92, vnoise(vR * 520.0)), lump = fbm(vR * 45.0 + 9.0);
-  vec3 base = mix(vec3(0.28, 0.36, 0.08), vec3(0.78, 0.6, 0.18), smoothstep(0.3, 0.75, m));
-  base = mix(base, vec3(0.42, 0.62, 0.22), smoothstep(0.65, 0.85, lump) * 0.6);
-  float lit = 0.08 + 0.4 * max(dot(N, L1), 0.0) + 0.25 * max(dot(N, L2), 0.0);
-  vec3 c = base * (lit + 0.9 * pow(rim, 2.0)) * (0.6 + 0.6 * m) + vec3(1.0, 0.92, 0.7) * g * 0.45 + vec3(1.0) * glint(N, V, 60.0) * 0.25;
-  o = vec4(depthCue(c, d), 1.0);
+  // living food, unlike any grain: a clear green cell packed with chloroplasts (bright discs of a vivid green), a
+  // pale halo, and a slow glow that breathes, so it reads as alive against the warm sediment and the glassy mineral
+  vec3 q = vR * 260.0; vec3 cell = floor(q), f = fract(q) - 0.5;
+  float pl = 0.0;
+  for (int k = 0; k < 2; k++) { vec3 o = vec3(h13(cell + float(k) * 7.0), h13(cell + 3.1 + float(k)), h13(cell + 5.7 - float(k))) - 0.5; pl = max(pl, smoothstep(0.32, 0.12, length(f - o * 0.5))); }
+  float breathe = 0.75 + 0.25 * sin(uTime * 1.7 + vBlob * 0.0 + dot(vP, vec3(31.0, 17.0, 23.0)));
+  vec3 chl = vec3(0.25, 0.95, 0.35) * pl * (0.35 + 0.5 * max(dot(N, L1), 0.0) + 0.4 * rim);
+  vec3 wall = vec3(0.65, 1.0, 0.7) * pow(rim, 3.0) * 1.4;
+  vec3 glow = vec3(0.12, 0.45, 0.16) * breathe * (0.35 + 0.65 * fbm(vR * 90.0));
+  vec3 c = chl + wall + glow + vec3(1.0) * glint(N, V, 80.0) * 0.35;
+  // (its glow carries further than the field's falloff: food can be spotted from afar)
+  float k = fade(d);
+  o = vec4(c * (0.35 + 0.65 * k) + glow * 0.5 * (1.0 - k), 1.0);
 }`;
 
 // (inside the creature: premultiplied colour, blended over what's behind)
@@ -250,6 +258,49 @@ void main(){
   vec3 col = vG.z < 0.55 ? vec3(0.92, 0.95, 1.0) : vG.z < 0.82 ? vec3(0.95, 0.85, 0.6) : vec3(0.6, 0.72, 0.35);
   o = vec4(col * i, 0.0);
 }`;
+// (the wild things: instanced spheres, a few to a critter; kind, phase, glow and alpha a sphere)
+const CRITTER_VS = `#version 300 es
+${NOISE}
+in vec3 aPos; in vec4 aInst; in vec4 aG;
+uniform mat4 uVP; uniform float uTime;
+out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob; flat out vec4 vG;
+void main(){
+  vec3 n = normalize(aPos);
+  float wob = aG.x > 0.5 && aG.x < 1.5 ? 1.0 + 0.16 * (vnoise(n * 3.0 + aG.y) - 0.5) : 1.0 + 0.07 * sin(dot(n, vec3(5.0, 7.0, 3.0)) + uTime * 3.0 + aG.y);
+  vec3 p = aInst.xyz + n * aInst.w * wob;
+  vP = p; vN = n; vR = n * aInst.w; vBlob = aG.y; vG = aG;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+const CRITTER_FS = `${HEAD}
+flat in vec4 vG;
+void main(){
+  vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP), rim = 1.0 - abs(dot(N, V));
+  int k = int(vG.x + 0.5); float glow = vG.z; vec3 c; float a;
+  if (k == 0) {
+    // prey: a clear ciliate, its fringe of cilia shimmering round its edge
+    float cil = 0.5 + 0.5 * sin(atan(N.z, N.x) * 26.0 + uTime * 24.0 + vG.y * 3.0);
+    float gr = vnoise(vR * 900.0 + vG.y);
+    c = vec3(0.7, 0.86, 1.0) * (pow(rim, 3.0) * (0.8 + 0.9 * cil) + 0.05 + 0.14 * gr) + vec3(1.0) * glint(N, V, 90.0) * 0.4;
+    c += vec3(0.3, 0.55, 0.8) * glow * 0.4 * pow(rim, 2.0);
+    a = clamp(0.1 + 0.6 * pow(rim, 3.0), 0.0, 0.7);
+  } else if (k == 1) {
+    // predator: dense, amber and rust, a darker core, a ridged edge; red when it lunges, dim when stunned
+    float m = fbm(vR * 300.0 + vG.y), ridge = smoothstep(0.55, 0.75, vnoise(vR * 500.0 + vG.y));
+    vec3 base = mix(vec3(0.35, 0.12, 0.04), vec3(0.85, 0.45, 0.12), m);
+    float lit = 0.08 + 0.45 * max(dot(N, L1), 0.0) + 0.25 * max(dot(N, L2), 0.0);
+    c = base * (lit + 1.1 * pow(rim, 2.0)) + vec3(1.0, 0.6, 0.3) * ridge * pow(rim, 1.5) * 0.5 + vec3(1.0) * glint(N, V, 60.0) * 0.3;
+    if (glow > 0.5) c += vec3(1.0, 0.25, 0.1) * (0.5 + 0.4 * sin(uTime * 30.0)) * 0.6;
+    if (glow < -0.5) c *= 0.35 + 0.15 * sin(uTime * 4.0);
+    a = 0.9;
+  } else {
+    // phage: a bright faceted speck, violet-white; pulsing while it holds on
+    c = vec3(0.85, 0.75, 1.0) * (0.5 + 1.5 * pow(rim, 2.0)) + vec3(1.0) * glint(N, V, 30.0) * 1.2;
+    if (glow > 0.5) c *= 1.0 + 0.6 * sin(uTime * 8.0 + vG.y);
+    a = 0.6;
+  }
+  c = depthCue(c, d);
+  o = vec4(c * vG.w, a * vG.w);
+}`;
 const LINE_VS = `#version 300 es
 in vec3 aPos; uniform mat4 uVP; out float vD; uniform vec3 uEye;
 void main(){ gl_Position = uVP * vec4(aPos, 1.0); vD = length(aPos - uEye); }`;
@@ -264,7 +315,7 @@ interface Vao { vao: WebGLVertexArrayObject; count: number; buf: Record<string, 
 export class Darkfield {
   private progs: Record<string, Prog> = {};
   private floor!: Vao; private grains!: Vao; private grainsFar!: Vao; private viewKey = ''; private patch = [0, 0, 1]; private food!: Vao; private nuc!: Vao; private bod!: Vao; private vac!: Vao; private skin!: Vao;
-  private gran!: Vao; private motes!: Vao; private fibres!: Vao;
+  private gran!: Vao; private motes!: Vao; private fibres!: Vao; private crit: Vao | null = null;
   private fbo: WebGLFramebuffer | null = null; private tex: WebGLTexture | null = null; private rb: WebGLRenderbuffer | null = null; private fw = 0; private fh = 0;
   private skinS: Float32Array; private skinN: Float32Array; private skinTmp: Float32Array; private skinNbr: Int32Array; private skinNbrStart: Int32Array;
   private nucP: Float32Array; private nucN: Float32Array; private bodP: Float32Array; private bodN: Float32Array; private vacP: Float32Array; private vacN: Float32Array; private foodN: Float32Array;
@@ -274,7 +325,7 @@ export class Darkfield {
 
   constructor(private gl: WebGL2RenderingContext, private s: DarkScene, quality = 1) {
     const { creature: c, world } = s, T = c.mesh.tets, rest = c.mesh.rest;
-    for (const [k, vs, fs] of [['floor', FLOOR_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS]] as const) this.progs[k] = this.program(vs, fs);
+    for (const [k, vs, fs] of [['floor', FLOOR_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS], ['critter', CRITTER_VS, CRITTER_FS]] as const) this.progs[k] = this.program(vs, fs);
     const r = seeded(s.seed * 104729 + 11);
 
     // the floor: a grid over [-1, 1]², stretched round where we look by its shader
@@ -291,6 +342,8 @@ export class Darkfield {
     const ico = icosphere(1, 3), ico1 = icosphere(1, 1);
     this.grains = this.vao({ aPos: Float32Array.from(ico.pos) }, ico.tris, { aInst: new Float32Array(4) });
     this.grainsFar = this.vao({ aPos: Float32Array.from(ico1.pos) }, ico1.tris, { aInst: new Float32Array(4) });
+    // the wild things
+    if (s.critters) { const ic = icosphere(1, 2); this.crit = this.vao({ aPos: Float32Array.from(ic.pos) }, ic.tris, { aInst: s.critters.inst, aG: s.critters.look }); this.crit.instances = 0; }
     // the food, textured where it lay
     this.foodN = new Float32Array(s.foodPos.length);
     this.food = this.vao({ aPos: s.foodPos, aNrm: this.foodN, aRest: s.foodRest }, s.foodTris, undefined, true);
@@ -421,6 +474,13 @@ export class Darkfield {
     { const p = this.progs.floor; common(p); gl.uniform4fv(p.u('uWaves'), s.world.waves); gl.uniform3fv(p.u('uPatch'), this.patch); this.drawVao(this.floor); }
     common(this.progs.grain); this.drawVao(this.grains); this.drawVao(this.grainsFar);
     common(this.progs.food); this.drawVao(this.food);
+    // (the wild things: premultiplied, over the field)
+    if (this.crit && s.critters && s.critters.count > 0) {
+      this.upload(this.crit, { aInst: s.critters.inst, aG: s.critters.look }); this.crit.instances = s.critters.count;
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      common(this.progs.critter); this.drawVao(this.crit);
+      gl.depthMask(true); gl.disable(gl.BLEND);
+    }
     // (the filaments and motes: light only, added)
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
     common(this.progs.line); this.drawVao(this.fibres);

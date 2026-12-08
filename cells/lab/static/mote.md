@@ -147,14 +147,38 @@ weighted toward the touch, so it becomes a force and a torque on all of it:
 - **Swipe off-centre** to spin it.
 - **Hold a finger still** on it to catch it and stop it.
 
-The water's drag is now 0.6/s (it was 2.5), so a good flick rolls it two or three times before it stops. Floor
+A touch has a budget. It is at full strength for 0.35 s, then fades and slips off within about half a second, and it
+can take hold again under a moving finger at most twice. You can't drag the creature about endlessly: to push again,
+touch again.
+
+The water's drag is 1.2/s (it was 2.5). A flick rolls it about once and sends it about 40 cm; a hard swipe sends it about a metre. Floor
 friction is 0.6, enough for it to roll rather than slide. Its shape is irregular, so each roll is a little different,
 and it rocks back toward its own resting side.
+
+## The wild things
+
+Other organisms share the field (critters.ts). They are simpler bodies than the creature, a few linked spheres each,
+moving over the same floor and grains and meeting its skin point by point:
+
+- **Prey:** clear ciliates about 2 cm long, with a shimmering fringe. They graze and wander, and flee in fast, short
+  bursts when the creature comes near. The creature crawls far slower than they swim, so to catch one, roll into it.
+  Hit hard, or held against the skin, a prey is engulfed and dissolves inside, giving vigour.
+- **Predators:** dense amber hunters about 4.5 cm long, appearing after the first dozen seconds. They notice the
+  creature from about 80 cm away, stalk it faster than it can crawl, and lunge, glowing red, when close. A bite costs
+  vigour and shoves the skin in. Roll into one hard enough and it is stunned (dim, still), then flees.
+- **Phages:** bright violet specks that come in swarms. They drift toward the skin and latch on, each draining a little
+  vigour while it holds. A fast roll shakes them off.
+
+Vigour (shown beside the food count) starts full. Food and prey fill it; time, bites and phages drain it. When it is
+spent the creature is exhausted and no longer goes about on its own until it eats. `?alone` removes the wild things.
+
+Food is now a glowing green cell packed with bright chloroplasts and slowly pulsing, so it can't be mistaken for the
+warm sediment grains, and its glow carries further than the field's falloff.
 
 ## Left alone: crawling
 
 Left undisturbed for five seconds and settled, it goes about its own business: slowly, crawling toward food it can
-sense, or wandering (`?still` turns this off). Touch it and it lets go of the ground at once.
+sense, or wandering, and away from a predator first (`?still` turns this off). Touch it and it lets go of the ground at once.
 
 Nothing in the crawl moves its middle. The controller changes only the body's own rest shape and where it is stuck down
 (crawl.ts), and the solver does the rest:

@@ -40,7 +40,7 @@ const hand = new M.Hand(k), a = cen();
 let top = 0; for (const i of k.mesh.surfPts) if (S.x[3 * i + 1] > S.x[3 * top + 1]) top = i;
 const repick = (sx, sz) => { let best = null, by = -1e9; for (const i of k.mesh.surfPts) { if (Math.hypot(S.x[3 * i] - sx, S.x[3 * i + 2] - sz) < 0.015 && S.x[3 * i + 1] > by) { by = S.x[3 * i + 1]; best = [S.x[3 * i], by, S.x[3 * i + 2]]; } } return best; };
 const p0 = [S.x[3 * top], S.x[3 * top + 1], S.x[3 * top + 2]];
-hand.grab(0, p0, S.x, 0, p0[0], p0[2]);
+hand.grab(0, p0, S.x, 0, 0, p0[0], p0[2]);
 const total = swipe + 5;
 let maxV = 0, lastMove = 0;
 for (let s = 0; s < total / dt; s++) {
@@ -59,7 +59,7 @@ for (let s = 0; s < total / dt; s++) {
 }
 const cc = cen();
 console.log(`went ${(cc[0] - a[0]).toFixed(3)} m, turned over ${(roll / 6.283).toFixed(2)} times, still turning until ${lastMove.toFixed(2)} s (let go at ${swipe}); inverted max ${inv}`);
-c.ok('a good swipe rolls it more than once', roll / 6.283 > 1, roll / 6.283);
+c.ok('a good swipe rolls it about once over (0.7–2 turns)', roll / 6.283 > 0.7 && roll / 6.283 < 2, roll / 6.283);
 c.ok('it coasts after the throw (still turning 0.8 s later)', lastMove > swipe + 0.8, lastMove);
 c.ok('whole: no tetrahedron inside out', inv === 0, inv);
 c.done();

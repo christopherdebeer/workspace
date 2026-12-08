@@ -19,13 +19,16 @@ export const HAND = {
   /** the patch: its reach (m), its whole stiffness (N/m), how far it may stretch from the body (m) */
   reach: 0.045, k: 400, local: 0.022,
   /** the body: stiffness of the follow-through (N/m), how wide its weight is spread (in body radii), the most excess (m) */
-  broad: 140, width: 0.4, excess: 0.09,
+  broad: 100, width: 0.4, excess: 0.06,
   /** damping lead (s): the pull eases off as the body closes on the finger */
   lead: 0.07,
   /** re-take hold when the patch has rolled this far from the finger (m) */
   slip: 0.05, drop: 0.3,
   /** a throw: the least speed (m/s), how long the finger's motion carries on (s), the most speed (m/s) */
-  flick: 0.12, follow: 0.1, maxSpeed: 2.5,
+  flick: 0.12, follow: 0.07, maxSpeed: 1.2, throw: 0.3,
+  /** a touch's budget: full strength this long (s, the creature's time), then fading over `fade`; at most `regrips`
+   *  re-takes of hold in one touch. Then the hand slips off: to push again, touch again (no endless dragging) */
+  hold: 0.35, fade: 0.25, regrips: 2,
 };
 
 export interface Grip {
@@ -34,6 +37,8 @@ export interface Grip {
   want: [number, number, number]; plane: number; trail: [number, number, number, number][];
   /** a throw: when let go (the creature's time), from where, at what velocity */
   thrown: { at: number; from: [number, number, number]; v: [number, number, number] } | null;
+  /** when it took hold (the creature's time), and how many times it has taken hold again */
+  t0: number; again: number;
   /** the screen point, to take hold again under it */
   sx: number; sy: number;
 }
@@ -62,9 +67,9 @@ export class Hand {
     return { pts, w: ws.map((v) => v / s) };
   }
 
-  grab(id: number, p: [number, number, number], x: ArrayLike<number>, now: number, sx = 0, sy = 0) {
+  grab(id: number, p: [number, number, number], x: ArrayLike<number>, now: number, clock: number, sx = 0, sy = 0) {
     const { pts, w } = this.patch(x, p);
-    this.grips.set(id, { id, pts, w, want: [...p], plane: p[1], trail: [[now, ...p]], thrown: null, sx, sy });
+    this.grips.set(id, { id, pts, w, want: [...p], plane: p[1], trail: [[now, ...p]], thrown: null, sx, sy, t0: clock, again: 0 });
   }
   move(id: number, p: [number, number, number], now: number, sx = 0, sy = 0) {
     const g = this.grips.get(id);
@@ -77,6 +82,7 @@ export class Hand {
     const g = this.grips.get(id);
     if (!g || g.thrown) return;
     this.grips.delete(id);
+    if (this.strength(g, clock) < 0.3) return;
     const a = g.trail[0], b = g.trail[g.trail.length - 1], dt = (b[0] - a[0]) / 1000;
     if (dt < 0.01 || now - b[0] > 80) return;
     let v: [number, number, number] = [(b[1] - a[1]) / dt, 0, (b[3] - a[3]) / dt];
@@ -85,6 +91,11 @@ export class Hand {
     if (sp > HAND.maxSpeed) v = [(v[0] * HAND.maxSpeed) / sp, 0, (v[2] * HAND.maxSpeed) / sp];
     g.thrown = { at: clock, from: [...g.want], v };
     this.grips.set(-1000 - id, g);
+  }
+  /** how much of its budget a touch has left (1 → 0) */
+  strength(g: Grip, clock: number) {
+    const t = clock - g.t0 - HAND.hold;
+    return t <= 0 ? 1 : Math.exp(-t / HAND.fade);
   }
   /** catch everything: let go of every grip at once (no throw) */
   clear() { this.grips.clear(); }
@@ -116,7 +127,7 @@ export class Hand {
         const v = g.thrown.v, sp = Math.hypot(v[0], v[2]), vP = [0, 0, 0];
         g.pts.forEach((i, q) => { for (let c = 0; c < 3; c++) vP[c] += g.w[q] * vel[3 * i + c]; });
         const short = Math.max(0, sp - (vP[0] * v[0] + vP[2] * v[2]) / sp);
-        this.push(x, g, [0, 1, 2].map((c) => (v[c] / sp) * short * HAND.follow), k, kt);
+        this.push(x, g, [0, 1, 2].map((c) => (v[c] / sp) * short * HAND.follow * HAND.throw), k, kt);
         continue;
       } else if (g.trail.length > 1) {
         const a = g.trail[0], b = g.trail[g.trail.length - 1], tt = (b[0] - a[0]) / 1000;
@@ -126,18 +137,20 @@ export class Hand {
       const P = [0, 0, 0], vP = [0, 0, 0];
       g.pts.forEach((i, q) => { for (let c = 0; c < 3; c++) { P[c] += g.w[q] * x[3 * i + c]; vP[c] += g.w[q] * vel[3 * i + c]; } });
       // (rolled too far from the finger: take hold again under it)
-      if (repick && (Math.hypot(W[0] - P[0], W[2] - P[2]) > HAND.slip || P[1] < g.plane - HAND.drop * R)) {
+      const str = this.strength(g, clock);
+      if (str < 0.03) { this.grips.delete(id); continue; }
+      if (repick && g.again < HAND.regrips && (Math.hypot(W[0] - P[0], W[2] - P[2]) > HAND.slip || P[1] < g.plane - HAND.drop * R)) {
         const p = repick(g.sx, g.sy);
-        if (p) { const np = this.patch(x, p); g.pts = np.pts; g.w = np.w; g.plane = p[1]; this.regrips++; continue; }
+        if (p) { const np = this.patch(x, p); g.pts = np.pts; g.w = np.w; g.plane = p[1]; this.regrips++; g.again++; continue; }
       }
       // (level only: holding it by the top and pulling it down isn't asked of it, and would stop it rolling)
       const d = [W[0] - P[0] - HAND.lead * (vP[0] - vW[0]), 0, W[2] - P[2] - HAND.lead * (vP[2] - vW[2])];
-      this.push(x, g, d, k, kt, P);
+      this.push(x, g, d, k, kt, P, str);
     }
   }
 
   /** the patch toward `d` (m) by at most `local`, and the excess over the whole body, weighted toward the patch */
-  private push(x: ArrayLike<number>, g: Grip, d: number[], k: Float64Array, kt: Float64Array, P?: number[]) {
+  private push(x: ArrayLike<number>, g: Grip, d: number[], k: Float64Array, kt: Float64Array, P?: number[], str = 1) {
     const n = this.c.mesh.n, wid = HAND.width * this.c.mesh.R;
     if (!P) { P = [0, 0, 0]; g.pts.forEach((i, q) => { for (let c = 0; c < 3; c++) P![c] += g.w[q] * x[3 * i + c]; }); }
     {
@@ -145,7 +158,7 @@ export class Hand {
       const loc = d.map((v) => v * m);
       // the patch, by at most `local`
       g.pts.forEach((i, q) => {
-        const ki = HAND.k * g.w[q];
+        const ki = HAND.k * g.w[q] * str;
         k[i] += ki;
         for (let c = 0; c < 3; c++) kt[3 * i + c] += ki * (x[3 * i + c] + loc[c]);
       });
@@ -160,7 +173,7 @@ export class Hand {
         s += (this.bw[i] = Math.exp(-0.5 * q * q) * this.c.mass[i]);
       }
       for (let i = 0; i < n; i++) {
-        const ki = (HAND.broad * this.bw[i]) / s;
+        const ki = (HAND.broad * str * this.bw[i]) / s;
         if (ki < 1e-6) continue;
         k[i] += ki;
         for (let c = 0; c < 3; c++) kt[3 * i + c] += ki * (x[3 * i + c] + ex[c]);
