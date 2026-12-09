@@ -267,6 +267,14 @@ out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob; flat out vec4 vG;
 void main(){
   vec3 n = normalize(aPos);
   float wob = aG.x > 0.5 && abs(aG.x - 2.0) > 0.5 ? 1.0 + (aG.x > 2.5 ? 0.35 : 0.16) * (vnoise(n * 3.0 + aG.y) - 0.5) : 1.0 + 0.07 * sin(dot(n, vec3(5.0, 7.0, 3.0)) + uTime * 3.0 + aG.y);
+  if (abs(aG.x - 2.0) < 0.5) {
+    // a phage: a spiked mine, turning; its spikes reach out further while it holds on
+    float a = uTime * (1.2 + 0.4 * sin(aG.y)) + aG.y, ca = cos(a), sa = sin(a);
+    vec3 m = vec3(ca * n.x + sa * n.z, n.y, -sa * n.x + ca * n.z);
+    float sp = max(0.0, sin(m.x * 6.0 + 1.3) * sin(m.y * 6.0 + 0.4) * sin(m.z * 6.0 + 2.1));
+    wob = 0.75 + (1.5 + 0.8 * step(0.5, aG.z)) * pow(sp, 2.5);
+  }
+  if (aG.x > 5.5) wob = 1.0 + 0.45 * (vnoise(n * 2.5 + aG.y) - 0.5);
   vec3 p = aInst.xyz + n * aInst.w * wob;
   vP = p; vN = n; vR = n * aInst.w; vBlob = aG.y; vG = aG;
   gl_Position = uVP * vec4(p, 1.0);
@@ -316,11 +324,18 @@ void main(){
     float m = fbm(vR * 700.0 + vG.y);
     c = mix(vec3(0.28, 0.22, 0.1), vec3(0.45, 0.42, 0.18), m) * (0.12 + 0.3 * max(dot(N, L1), 0.0) + 0.7 * pow(rim, 2.0));
     a = 0.85;
+  } else if (k == 6) {
+    // where a phage holds on to the creature: a dark, spreading stain, veined, throbbing as it drains it
+    float v = vnoise(vR * 260.0 + vG.y), vein = smoothstep(0.42, 0.5, v) * smoothstep(0.58, 0.5, v);
+    float th = 0.75 + 0.25 * sin(uTime * 6.0 + vG.y);
+    c = vec3(0.10, 0.0, 0.06) + vec3(0.9, 0.05, 0.35) * vein * th * 0.8 + vec3(0.5, 0.0, 0.25) * pow(rim, 2.0) * 0.4;
+    a = (0.55 + 0.3 * vein) * th;
   } else {
-    // phage: a bright faceted speck, violet-white; pulsing while it holds on
-    c = vec3(0.85, 0.75, 1.0) * (0.5 + 1.5 * pow(rim, 2.0)) + vec3(1.0) * glint(N, V, 30.0) * 1.2;
-    if (glow > 0.5) c *= 1.0 + 0.6 * sin(uTime * 8.0 + vG.y);
-    a = 0.6;
+    // phage: a hostile thing, a spiked mine, hot magenta with a white-hot rim; holding on, it throbs hard and flares
+    float hot = pow(rim, 1.5);
+    c = mix(vec3(0.75, 0.05, 0.4), vec3(1.0, 0.85, 0.95), hot) * (0.6 + 1.6 * hot) + vec3(1.0) * glint(N, V, 20.0) * 1.5;
+    if (glow > 0.5) c *= 1.2 + 0.9 * max(0.0, sin(uTime * 14.0 + vG.y));
+    a = 0.85;
   }
   c = depthCue(c, d);
   o = vec4(c * vG.w, a * vG.w);

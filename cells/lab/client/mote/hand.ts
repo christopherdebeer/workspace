@@ -47,6 +47,9 @@ export interface Grip {
 export class Hand {
   /** the creature's size against its mesh (growth): the hand's lengths go with it, its stiffness with its square (so a bigger body is heavier in the hand) */
   scale = 1;
+  /** how far the view is drawn back (pinched out) against its default: the finger's own limits (how far it may get
+   *  ahead before it slips off, how fast it throws) go with it, so a swipe on the screen does the same at any zoom */
+  zoom = 1;
   readonly grips = new Map<number, Grip>();
   private prev: Float64Array | null = null; private since = 0; private vel: Float64Array; private bw: Float64Array;
   /** re-takes of hold (for the page) */
@@ -90,8 +93,9 @@ export class Hand {
     if (dt < 0.01 || now - b[0] > 80) return;
     let v: [number, number, number] = [(b[1] - a[1]) / dt, 0, (b[3] - a[3]) / dt];
     const sp = Math.hypot(v[0], v[2]);
-    if (sp < HAND.flick) return;
-    if (sp > HAND.maxSpeed) v = [(v[0] * HAND.maxSpeed) / sp, 0, (v[2] * HAND.maxSpeed) / sp];
+    const Z = this.zoom * this.scale, top = HAND.maxSpeed * Z;
+    if (sp < HAND.flick * Z) return;
+    if (sp > top) v = [(v[0] * top) / sp, 0, (v[2] * top) / sp];
     g.thrown = { at: clock, from: [...g.want], v };
     this.grips.set(-1000 - id, g);
   }
@@ -140,7 +144,7 @@ export class Hand {
         const p = repick(g.sx, g.sy);
         if (p) { const np = this.patch(x, p); g.pts = np.pts; g.w = np.w; g.plane = p[1]; this.regrips++; continue; }
         // (nothing under the finger: it pulls on what it has, until it is too far from it to hold, and slips off)
-        if (Math.hypot(W[0] - P[0], W[2] - P[2]) > HAND.far * S) { this.grips.delete(id); this.slips++; continue; }
+        if (Math.hypot(W[0] - P[0], W[2] - P[2]) > HAND.far * S * this.zoom) { this.grips.delete(id); this.slips++; continue; }
       }
       // (level only: holding it by the top and pulling it down isn't asked of it, and would stop it rolling)
       const d = [W[0] - P[0] - HAND.lead * (vP[0] - vW[0]), 0, W[2] - P[2] - HAND.lead * (vP[2] - vW[2])];

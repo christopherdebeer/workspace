@@ -61,8 +61,10 @@ export const CRITTERS = {
   push: 60,
   /** loose matter: pieces a chunk (scaled by its crowding), sticking rates (/s, at speed), flung off above (m/s), most carried */
   matter: 70, stickGrit: 2.5, stickScrap: 7, flingGrit: 0.35, flingScrap: 0.5, scrape: 4, carried: 60, digest: 8,
-  /** its weight a piece (kg, at 4 mm; as the cube of size), the floor's stiffness under a carried piece (N/m) */
-  pieceMass: 0.002, pieceFloorK: 300,
+  /** its weight a piece (kg, at 4 mm; as the cube of size; in water, about half of it), the floor under a carried piece:
+   *  its stiffness (N/m), the most it pushes (N), its rolling resistance (a share of that push); all it carries weighs at
+   *  most this share of the body's own weight */
+  pieceMass: 0.002, pieceWet: 0.5, pieceFloorK: 120, pieceFloorMax: 0.12, pieceRoll: 0.08, carriedMax: 0.15,
 };
 
 interface Critter {
@@ -94,6 +96,8 @@ export class Critters {
   /** log of its size against the mesh (main.ts saves it between visits) */
   g = 0; private toldG = 0;
   get size() { return Math.exp(this.g); }
+  /** what it carries weighs at most carriedMax of its own weight: their weights scaled down to that */
+  private carriedScale = 1;
   caught = 0; bites = 0; picked = 0; shed = 0;
   /** the force on each creature point this frame (N) */
   readonly force: Float64Array;
@@ -521,8 +525,8 @@ export class Critters {
     }
   }
   private loose(dt: number, x: ArrayLike<number>, cen: number[]) {
-    const K = CRITTERS, R = this.c.mesh.R, sp = this.c.mesh.surfPts, G = 2.2;
-    let carried = 0;
+    const K = CRITTERS, R = this.c.mesh.R, sp = this.c.mesh.surfPts, G = 4.41;
+    let carried = 0, load = 0;
     for (let k = this.matter.length - 1; k >= 0; k--) {
       const p = this.matter[k];
       if (p.gone > 0) { if (p.stuck) { p.gone += dt; if (p.gone > 3) { this.matter.splice(k, 1); this.fed(K.scrapWorth); } } else this.matter.splice(k, 1); continue; }
@@ -532,14 +536,16 @@ export class Critters {
         p.x = x[3 * i] + p.stuck.off[0]; p.y = x[3 * i + 1] + p.stuck.off[1]; p.z = x[3 * i + 2] + p.stuck.off[2];
         // its weight on the skin, and the floor under it: a lump it rolls over
         const m = K.pieceMass * (p.r / 0.004) ** 3;
-        this.force[3 * i + 1] -= m * G * 2;
+        this.force[3 * i + 1] -= m * G * K.pieceWet * this.carriedScale;
+        load += m * G * K.pieceWet;
         const pen = floorHeight(this.world.waves, p.x, p.z) + 0.0005 - (p.y - p.r);
         let scraped = false;
         if (pen > 0) {
-          const N = K.pieceFloorK * pen;
+          // (a lump it rolls over: the floor pushes the skin up a little, and the piece rolls with it rather than drags)
+          const N = Math.min(K.pieceFloorMax, K.pieceFloorK * pen);
           this.force[3 * i + 1] += N;
           const hs = Math.hypot(svx, svz);
-          if (hs > 1e-4) { const f = Math.min(0.6 * N, hs * 2); this.force[3 * i] -= (svx / hs) * f; this.force[3 * i + 2] -= (svz / hs) * f; }
+          if (hs > 1e-4) { const f = Math.min(K.pieceRoll * N, hs * 0.5); this.force[3 * i] -= (svx / hs) * f; this.force[3 * i + 2] -= (svz / hs) * f; }
           scraped = hs > 0.06;
         }
         // flung off by a fast roll, scraped off by the floor; scraps drawn in and digested
@@ -580,7 +586,12 @@ export class Critters {
         break;
       }
     }
+    // (all it carries weighs at most a share of its own weight: next moment's weights scaled to that)
+    if (this.bodyW === 0) for (let i = 0; i < this.c.mesh.n; i++) this.bodyW += this.c.mass[i] * G;
+    const cap = K.carriedMax * this.bodyW * this.size ** 3;
+    this.carriedScale = load > cap ? cap / load : 1;
   }
+  private bodyW = 0;
   /** scraps of a body left on the floor */
   private scraps(at: number[], k: number) {
     for (let j = 0; j < k; j++) {
@@ -611,9 +622,16 @@ export class Critters {
       }
       for (let s = 0; s < q.seg.length && m < MAX; s++, m++) {
         const shrink = q.eaten ? 0.55 + 0.45 * q.alpha : 1;
-        this.inst.set([q.seg[s][0], q.seg[s][1], q.seg[s][2], q.r[s] * shrink], 4 * m);
+        this.inst.set([q.seg[s][0], q.seg[s][1], q.seg[s][2], q.r[s] * shrink * (q.kind === 'phage' ? 1.8 : 1)], 4 * m);
         this.look.set([KIND_ID[q.kind], q.phase + s * 0.7 + q.id, glow, q.alpha * (q.eaten ? 0.7 : 1)], 4 * m);
       }
+    }
+    // (where phages hold on to the creature: a stain on its skin, growing with how long it has held)
+    for (const q of this.list) if (q.kind === 'phage' && q.latch && q.latch.host === 0 && q.latch.pt >= 0 && m < MAX) {
+      const held = Math.min(1, (this.time - q.latch.at) / 6), P = this.prev;
+      const i = q.latch.pt, at = P ? [P[3 * i], P[3 * i + 1], P[3 * i + 2]] : q.seg[0];
+      this.inst.set([at[0], at[1], at[2], 0.006 + 0.008 * held], 4 * m);
+      this.look.set([6, q.id * 1.7, 0, Math.min(1, 0.4 + held) * q.alpha], 4 * m); m++;
     }
     for (let k = 0; k < this.matter.length && m < MAX; k++) {
       const p = this.matter[k];

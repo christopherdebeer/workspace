@@ -98,6 +98,8 @@ const place = () => {
   for (const g of Object.values(gpus)) { g.setGrains(world.grains); g.place(s); }
 };
 place();
+// (?phages: a few phages about it from the start, to see them come)
+if (qs.has('phages') && wild) { const s = world.start; for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; critters.make('phage', s, [s[0] + 0.15 * Math.cos(a), s[2] + 0.15 * Math.sin(a)]); } }
 
 /** where the creature was when the GPU was lost, for the next device to take it from */
 let carry: Float64Array | null = null, losses = 0;
@@ -675,6 +677,7 @@ function step(now: number) {
   // growth: the solvers and the hand follow its size; the view eases after it; saved every few seconds
   if (wild && Math.abs(critters.size / sized - 1) > 0.002) applySize(critters.size);
   view += (sized - view) * Math.min(1, dt * 0.8);
+  hand.zoom = (cam.dist * view) / (0.92 * sized);
   if (wild && performance.now() - savedAt > 4000) { savedAt = performance.now(); try { localStorage.setItem(SAVE, critters.g.toFixed(4)); } catch { /* (no storage) */ } }
   // (feeding and digestion on the creature's time, like everything living)
   feed(c, clock * 1000);
@@ -692,6 +695,8 @@ function readout() {
   if (realT >= 1) { fps = frames / realT; simSpeed = simT / realT; report.fps = fps; report.speed = simSpeed; simT = realT = 0; frames = 0; }
   const head = `${fps.toFixed(0)} fps · sim ×${simSpeed.toFixed(2)} · ${crawl.state === 'still' ? (crawl.probe ? crawl.probeState : 'still') : crawl.state}${crawl.state !== 'still' ? ` (glue ${crawl.glue.size}, explored ${crawl.explores})` : ''} · `;
   report.probe = crawl.probeState; report.probes = crawl.probes; report.holds = crawl.holds;
+  const c0 = cam.at;
+  { const kinds: Record<string, number> = {}; for (const q of critters.list) kinds[q.kind] = (kinds[q.kind] ?? 0) + 1; report.kinds = kinds; let pd = 9; for (const q of critters.list) if (q.kind === 'phage') pd = Math.min(pd, Math.hypot(q.seg[0][0] - c0[0], q.seg[0][2] - c0[2])); report.phageNear = +pd.toFixed(3); }
   report.size = +sized.toFixed(3); report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched; report.carried = critters.carried; report.matter = critters.matter.length;
   report.inverted = { now: classic.inverted, longest: +invLong.toFixed(2), most: invMax }; report.slips = hand.slips;
   { const f = $('food'); if (f) f.textContent = `${eatenCount} eaten${wild ? ` · ${critters.mood}${critters.latched ? ` · ${critters.latched} phages` : ''}${critters.carried ? ` · carrying ${critters.carried}` : ''} · size ${sized.toFixed(2)}×` : ''}`; }
