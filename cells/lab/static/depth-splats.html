@@ -162,10 +162,24 @@ async function run(m) {
   else d = d.slice();
   return { d, w: dims[dims.length - 1], h: dims[dims.length - 2] };
 }
+// Segmentation runs here too, so a page holds one ONNX runtime and its WebAssembly memory, not two. On a phone the
+// second runtime's memory can fail to allocate ("no available backend found ... Out of memory").
+const SEG = 'Xenova/segformer-b0-finetuned-ade-512-512';
+let segP = null;
+async function segment(m) {
+  segP ??= Promise.all([T.AutoProcessor.from_pretrained(SEG), T.AutoModelForSemanticSegmentation.from_pretrained(SEG, { dtype: 'q8', device: 'wasm' })]).catch((e) => { segP = null; throw e; });
+  const [proc, net] = await segP;
+  const { logits } = await net(await proc(new T.RawImage(m.px, m.w, m.h, 4)));
+  const [, classes, h, w] = logits.dims, ids = new Uint8Array(w * h), d = logits.data, N = ids.length;
+  for (let j = 1; j < classes; j++) for (let i = 0; i < N; i++) if (d[j * N + i] > d[ids[i] * N + i]) ids[i] = j;
+  logits.dispose?.();
+  return { w, h, ids, names: net.config.id2label };
+}
 self.onmessage = async (e) => {
   const m = e.data;
   try {
     if (m.type === 'load') { await load(m.device, m.dtype); postMessage({ type: 'ready', backend, dtype }); }
+    else if (m.type === 'segment') { const r = await segment(m); postMessage({ type: 'seg', id: m.id, ...r }, [r.ids.buffer]); }
     else { const r = await run(m); postMessage({ type: 'depth', id: m.id, ...r }, [r.d.buffer]); }
   } catch (err) { postMessage({ type: 'error', id: m.id, message: String((err && err.message) || err) }); }
 };`;
@@ -177,7 +191,7 @@ function loadModel() {
       if (m.type === 'progress') status(`downloading depth model · ${Math.round(m.progress)}% of ${(m.total / 1e6).toFixed(0)} MB`);
       else if (m.type === 'loading') { backend = m.backend; dtype = m.dtype; status(`loading depth model (${backend}, ${dtype})…`); }
       else if (m.type === 'ready') { backend = m.backend; dtype = m.dtype; model = true; status(`depth model ready (${backend})`); res(); }
-      else if (m.type === 'depth') { jobs.get(m.id)?.res(m); jobs.delete(m.id); }
+      else if (m.type === 'depth' || m.type === 'seg') { jobs.get(m.id)?.res(m); jobs.delete(m.id); }
       else if (m.type === 'error') { if (m.id != null && jobs.has(m.id)) { jobs.get(m.id).rej(Error(m.message)); jobs.delete(m.id); } else { modelPromise = null; rej(Error(m.message)); } }
     };
     worker.onerror = (e) => { modelPromise = null; rej(Error(e.message || 'the depth worker failed to start')); };
@@ -197,6 +211,12 @@ async function depthOf(snap, ratio = aspect) {
   for (let i = 0; i < N; i++) for (let ch = 0; ch < 3; ch++) f[ch * N + i] = (px[i * 4 + ch] / 255 - M[ch]) / SD[ch];
   const id = ++jobId;
   return new Promise((res, rej) => { jobs.set(id, { res, rej }); worker.postMessage({ type: 'run', id, f, w: mw, h: mh }, [f.buffer]); });
+}
+/** the semantic classes of a picture (ImageData), from the same worker: { w, h, ids, names } */
+async function segmentOf(image) {
+  await loadModel();
+  const px = new Uint8ClampedArray(image.data), id = ++jobId;
+  return new Promise((res, rej) => { jobs.set(id, { res, rej }); worker.postMessage({ type: 'segment', id, px, w: image.width, h: image.height }, [px.buffer]); });
 }
 
 // ─── splats from a frame ───
@@ -754,7 +774,7 @@ async function studio(stage = 'set', preset) {
         const {buildVideoSet} = await import(new URL('pipeline.js', assetBase));
         if (!preset && video.readyState < 2) throw Error('Choose a video in Capture first');
         const motion = video.src === take?.url ? take.log : fileMotion;
-        return buildVideoSet({video, preset, base: assetBase, log: preset ? null : motion, fov: P.fov, status, depth});
+        return buildVideoSet({video, preset, base: assetBase, log: preset ? null : motion, fov: P.fov, status, depth, segment: segmentOf});
       },
       capture: () => {
         if (video.readyState >= 2) {

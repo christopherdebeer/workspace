@@ -64,7 +64,7 @@ export function releaseMovie(video) {
   video.load();
   if (src.startsWith('blob:')) URL.revokeObjectURL(src);
 }
-export async function buildVideoSet({ video, log, preset, base, depth, fov, status }) {
+export async function buildVideoSet({ video, log, preset, base, depth, fov, status, segment }) {
   let frames = [],
     manifest;
   const movies = {};
@@ -88,7 +88,7 @@ export async function buildVideoSet({ video, log, preset, base, depth, fov, stat
       status('Selecting sharp, changing keyframes');
       frames = await sampleVideo(video);
     }
-    let poses = await trackFrames(frames, fov, log, status),
+    let poses = await trackFrames(frames, fov, log, status, segment),
       result;
     const maps = new Map();
     const loadDepth = async (im, id) => {
@@ -115,7 +115,7 @@ export async function buildVideoSet({ video, log, preset, base, depth, fov, stat
         }
         return true;
       };
-      poses = await trackFrames(frames, fov, log, status, undefined, accept);
+      poses = await trackFrames(frames, fov, log, status, segment, accept);
       result = await reconstruct(frames, poses, loadDepth, status);
     }
     let reliability;
