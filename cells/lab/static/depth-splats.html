@@ -53,6 +53,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button id="fwd" class="step" aria-label="Next frame">›</button>
   <button id="live" aria-pressed="true">Live</button>
   <button id="bake">Bake</button>
+  <button id="studioBtn" style="color:#f4bc77">Studio</button>
   <button id="setbtn" title="A persistent set built offline from many frames of two Goldberg surveys">Set</button>
  </div>
  <div class="row">
@@ -192,9 +193,9 @@ function loadModel() {
   });
 }
 /** the depth of a captured picture: { d: disparity Float32Array, w, h } */
-async function depthOf(snap) {
+async function depthOf(snap, ratio = aspect) {
   await loadModel();
-  const mw = Math.max(98, Math.round(P.detail / 14) * 14), mh = Math.max(98, Math.round(P.detail / aspect / 14) * 14);
+  const mw = Math.max(98, Math.round(P.detail / 14) * 14), mh = Math.max(98, Math.round(P.detail / ratio / 14) * 14);
   const c = depthOf.c ??= canvasOf(1, 1);
   c.width = mw; c.height = mh;
   const x = c.getContext('2d', { willReadFrequently: true });
@@ -415,6 +416,7 @@ function sourceRect(w, h) {
 }
 function frameLoop(now) {
   requestAnimationFrame(frameLoop);
+  if (studioOpen) return;
   if (baked) {
     // the depth for the video's moment (by the stored times), the colour from the video itself
     const i = nearest(baked.frames, video.currentTime);
@@ -745,6 +747,27 @@ $('fwd').onclick = () => stepFrame(1);
 $('time').oninput = (e) => { if (video.duration) video.currentTime = e.target.value * video.duration; };
 $('live').onclick = () => setLive(!S.live || !!baked);
 $('bake').onclick = bake;
+let studioOpen = false, videoStarted = false;
+async function studio() {
+  studioOpen = true;
+  video.pause();
+  try {
+    const {openStudio} = await import(new URL(ASSETS + 'studio.js', location.href).href);
+    await openStudio({
+      depth: im => depthOf({c:im},im.width/im.height),
+      capture: () => {
+        if (video.readyState >= 2) {
+          const a = capture();
+          return {im:a.c,name:'Video · '+a.t.toFixed(3)+' s',source:{time:a.t,take:Q.get('take'),label:$('source').selectedOptions[0]?.textContent}};
+        }
+        if (!picture || !frame) return null;
+        return {im:picture,name:'Sample frame',n:frame.n,w:frame.gw,h:frame.gh};
+      },
+      close: () => { studioOpen = false; if (!videoStarted) startVideo(); }
+    });
+  } catch(e) {studioOpen=false; status('Studio · '+e.message); console.error(e);}
+}
+$('studioBtn').onclick=studio;
 $('setbtn').onclick = openSetMode;
 if (Q.has('set')) openSetMode();
 $('reset').onclick = sourceCamera;
@@ -785,6 +808,10 @@ $('panel').classList.add('closed');
 (async () => {
   try { frame = await sampleFrame(); dirty = true; status('a frame made earlier · choose a take to unfold'); } catch { status('choose a video'); }
   if (PREVIEW) return;
+  if (Q.has('studio')) await studio(); else await startVideo();
+})();
+async function startVideo() {
+  videoStarted=true;
   try {
     // (just after a deploy the cell can be slow to answer its first asks: try once more)
     const takes = await rushesTakes().catch(() => new Promise((r) => setTimeout(r, 2500)).then(rushesTakes)), sel = $('source');
@@ -796,6 +823,6 @@ $('panel').classList.add('closed');
     console.warn(e); $('source').innerHTML = '<option value="">No Rushes takes found</option>';
     if (Q.get('src')) setSource('file', Q.get('src'));
   }
-})();
+}
 </script>
 </body></html>
