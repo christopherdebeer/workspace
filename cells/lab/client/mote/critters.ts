@@ -284,6 +284,8 @@ export class Critters {
       let prey: Critter | null = null, pd = K.predSee;
       for (const o of this.list) if (o.kind === 'prey' && !o.dead && !o.eaten) { const d = dist(o.seg[0]); if (d < pd) { pd = d; prey = o; } }
       const notice = this.bodyR > q.r[0] * 0.4, quarry = prey && (pd < gap * 1.3 || !notice) ? prey.seg[0] : gap < K.predSee && notice ? cen : null, qd = quarry === cen ? gap : pd;
+      // (a creature big enough to eat it: it keeps away)
+      if (this.canEat(q.r[0]) && gap < K.predSee * 0.4 && q.state !== 'stunned') { q.state = 'flee'; q.t = 0; }
       if (q.state === 'stunned') { speed = 0; if (q.t > K.stunT) { q.state = 'flee'; q.t = 0; } }
       else if (q.state === 'flee') { want = toMe + Math.PI; speed = K.predStalk * 1.4; if (q.t > (q.stuns > 1 ? 99 : 4)) { q.state = 'roam'; q.t = 0; } }
       else if (q.state === 'lunge') { if (quarry) want = toward(quarry); speed = K.predLunge; if (q.t > K.predLungeT) { q.state = 'rest'; q.t = 0; } }
@@ -307,7 +309,8 @@ export class Critters {
       let goal: number[] | null = f ? [f.x, 0, f.z] : null, scrap: Piece | null = null;
       if (!goal) for (const p of this.matter) if (p.scrap && !p.stuck && p.gone === 0 && Math.abs(p.x - h[0]) < 0.3 && Math.abs(p.z - h[2]) < 0.3) { const d = dist([p.x, 0, p.z]); if (!goal || d < dist(goal)) { goal = [p.x, 0, p.z]; scrap = p; } }
       const pulse = 0.35 + 0.65 * Math.max(0, Math.sin(q.phase * 1.6));
-      if (goal) { want = toward(goal); speed = K.rivalCrawl * pulse; q.state = 'forage'; }
+      if (this.canEat(q.r[0]) && gap < K.rivalSee * 0.3) { want = toMe + Math.PI; speed = K.rivalCrawl * 1.2 * pulse; q.state = 'flee'; }
+      else if (goal) { want = toward(goal); speed = K.rivalCrawl * pulse; q.state = 'forage'; }
       else { wander(0.8); speed = K.rivalCrawl * 0.5 * pulse; q.state = 'roam'; }
       if (goal && dist(goal) < q.size * 0.9) {
         if (f) { this.food!.take(f.id); on({ kind: 'rivalAte', what: 'rival', near: nearMe }); } else if (scrap) scrap.gone = 1;
@@ -406,10 +409,10 @@ export class Critters {
     }
     if (!touched) { q.touch = Math.max(0, q.touch - dt * 3); return; }
     q.touch += dt;
-    if (q.kind === 'prey' && this.canEat(q.r[0]) && (hardest > 0.08 * this.size || q.touch > 0.5)) {
-      q.eaten = { pt: at, at: this.time }; q.state = 'eaten'; this.caught++; this.fed(this.worth(q.r[0], K.preyWorth, 0.0075));
+    if (q.kind !== 'phage' && this.canEat(q.r[0]) && (hardest > 0.08 * this.size || q.touch > (q.kind === 'prey' ? 0.5 : 1))) {
+      q.eaten = { pt: at, at: this.time }; q.state = 'eaten'; this.caught++; this.fed(this.worth(q.r[0], q.kind === 'prey' ? K.preyWorth : K.preyWorth * 1.6, 0.0075 * (q.kind === 'prey' ? 1 : 1.6)));
       for (const o of this.list) if (o.latch && o.latch.host === q.id) { o.latch = null; o.state = 'tumble'; o.t = 0; }
-      on({ kind: 'ate', what: 'prey', near: true });
+      on({ kind: 'ate', what: q.kind, near: true });
     } else if (q.kind === 'predator') {
       if (q.state !== 'stunned' && hardest > K.stunSpeed) {
         q.state = 'stunned'; q.t = 0; q.stuns++;

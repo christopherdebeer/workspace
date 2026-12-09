@@ -20,6 +20,8 @@ export interface Creature {
    * nucleus, and the rest (round vesicles and long mitochondria) all in one */
   inner: { nucleus: Embedded; bodies: Embedded; count: number };
   hue: number;
+  /** its core: the radius of the round body under the feet, each way */
+  core: Shape;
 }
 
 export interface Matter { E: number; nu: number; rho: number }
@@ -50,7 +52,29 @@ export function makeCreature(seed: number, h = 0.0165): Creature {
   for (let i = 0; i < 400; i++) { const u = 2 * r() - 1, t = 6.283 * r(), s = Math.sqrt(1 - u * u); R = Math.max(R, shape(s * Math.cos(t), u, s * Math.sin(t))); }
   const mesh = blobMesh(shape, R * 1.05, h);
   const skin = skinOf(mesh, 4, shape);
-  return { ...topology(mesh, MATTER.rho), mesh, skin, shape, inner: organelles(mesh, shape, r), hue: r() };
+  const core: Shape = (x, y, z) => 1 / Math.sqrt((x * x) / (a * a) + (y * y) / (b * b) + (z * z) / (c * c));
+  return { ...topology(mesh, MATTER.rho), mesh, skin, shape, inner: organelles(mesh, shape, r), hue: r(), core };
+}
+
+/**
+ * Its rest shape with its feet only `k` grown (0–1): every point beyond most of the way to the core's surface drawn
+ * in toward it, so at k small it is a round cell with a few soft nubs and at 1 the full creature. The same mesh: only
+ * the rest shapes (each tetrahedron's inverse) change, as the crawl's do. Returns them (B, as Creature.B).
+ */
+export function grownShape(c: Creature, k: number): Float64Array {
+  const { n, nt, tets: T, rest } = c.mesh, p = new Float64Array(3 * n), B = new Float64Array(9 * nt);
+  for (let i = 0; i < n; i++) {
+    const x = rest[3 * i], y = rest[3 * i + 1], z = rest[3 * i + 2], r = Math.hypot(x, y, z);
+    if (r < 1e-9) continue;
+    const e = c.core(x / r, y / r, z / r), t = r / e, knee = 0.85;
+    const t2 = t <= knee ? t : knee + (t - knee) * k;
+    for (let q = 0; q < 3; q++) p[3 * i + q] = rest[3 * i + q] * (t2 / t);
+  }
+  for (let t = 0; t < nt; t++) {
+    const a = 3 * T[4 * t], b = 3 * T[4 * t + 1], cc = 3 * T[4 * t + 2], d = 3 * T[4 * t + 3];
+    B.set(inv3([p[b] - p[a], p[cc] - p[a], p[d] - p[a], p[b + 1] - p[a + 1], p[cc + 1] - p[a + 1], p[d + 1] - p[a + 1], p[b + 2] - p[a + 2], p[cc + 2] - p[a + 2], p[d + 2] - p[a + 2]]), 9 * t);
+  }
+  return B;
 }
 
 function topology(mesh: TetMesh, rho: number) {

@@ -260,42 +260,47 @@ lasted and the most at once, so harmless transient deformation can be told from 
 
 ## Growth, and scale
 
-Its size changes with how it lives, continuously, and is kept between visits on this device (`?size=1.5` starts at a
-size, `?fresh` starts again).
+It starts very small (0.03× its first size: a round cell a few millimetres across) and grows by eating, up to 2.5×.
+Its size is kept between visits on this device (`?size=1.5` starts at a size, `?fresh` starts again; a new game starts
+at the smallest).
 
-- **Growing.** Well fed (vigour above 80%), a third of what it eats goes to growing, and anything eaten beyond full
-  goes there entirely. A bigger body gets less from the same piece: a piece's worth is divided by its size. From
-  its first size, doubling takes 30–45 pieces of food eaten while well fed (fewer eaten beyond full). At most 2.5×.
-- **Shrinking.** Starving (vigour under 5%), it lives on its own body: it shrinks, and what it loses keeps it going.
-  So growth runs both ways, and a hard time takes it down a size, at most to 0.4×.
-- **What changes with size.** The body's rest shape is scaled, not remeshed: the same tetrahedra, bigger. Mass goes
-  with the cube of its size. Stiffness goes with size, so it sags under its own weight no more than before. Without
-  that, at 2.2× it slid instead of rolling, with tetrahedra inside out for nearly 2 s. Glue strength goes with area
-  and the hand's stiffness with the square of size, so a bigger body is heavier in the hand. The hand's reach and
-  slip distances, the crawl's touch and its target speed (with the square root of size) follow too. The view draws
-  back as it grows, so it stays about the same on the screen while the world (grains, food, critters, which stay
-  their size) gets smaller around it.
-- **Tested.** Rolling itself along on the flat at 0.5×, 1×, 1.5× and 2.2×: 4.3, 5.5, 7.0 and 7.5 cm/s, turning
-  about 1.6, 1.6, 1.6 and 1.1 times in 10 s, with only brief inversions. A swipe rolls it once or twice at 0.5×, 1×
-  and 2×. A still finger arrests it at 1× and 2× but only slows it to about a quarter at 0.5×, so that needs looking
-  at. The networks (NeDO, tinyNeDO) get the scaled rest shapes but not the masses, and they were trained on the
-  first size, so at other sizes the classical solver is the one to trust.
+- **The creature's frame** (frame.ts). The creature is always solved at the one size its feel was tuned at. What
+  grows or shrinks is the world about it: a point of the world is `O + S · sim`, S its size. The solvers meet the
+  floor's waves made over (each wave's number times S, its height over S, its phase from O, and a lift for O's
+  height) and the grains near it over S. Everything else (critters, food, the drawing) stays in the world and meets
+  the creature's points made true. A critter's push on it (a spring on a true overlap) is divided by S, and a
+  weight or a shove by S³, so it is the same share of the body's weight it would be. Shrinking it physically
+  instead stopped working below about 0.3×: a swipe that rolled it at 0.4× didn't tip it at 0.2× or 0.1×. In the
+  frame, rolling, the hand and the gait feel the same at every size, and the networks see only the size they were
+  trained at.
+- **A world at every scale** (world.ts). Besides the world's own chunks (a metre across) it is made again at five
+  finer scales, each a third the size of the last, down to chunks of about a centimetre: grains of each size,
+  thickets in crowded places, and food crumbs of that scale. One coarser scale has big food only. The solvers meet
+  the grains from every scale within 0.6 body-lengths of it and bigger than 0.8% of its size. The drawing shows the
+  grains of every scale it could see, and the floor's detail blends between the two scales nearest its size.
+- **What it can eat** goes by size against its body (radius 5 cm × size): food 0.15–0.85 of that is taken in;
+  smaller is beneath its notice, bigger it can only push about. A piece's worth goes as the cube of its size
+  against the body's (a standard meal at the standard ratio, at most 1.5 of one). Prey, predators and rivals are
+  eaten once their radius is under 0.55 of its own.
+- **What notices it.** Predators ignore a creature under 0.4 of their own radius (below about 0.12×) and hunt prey
+  instead; phages latch on only to a creature six times their radius (above about 0.34×); prey flee it only once it
+  can eat them. Big enough to eat them (about 0.55× for predators), predators and rivals keep away.
+- **Its body grows** (creature.ts grownShape): the same mesh, its rest shapes changed, as the crawl's are. Small, the
+  feet are drawn in toward the core, leaving a round cell with soft nubs; they grow out to the full creature by its
+  first size. Drawn in further than 0.3 of their length, the flattened tetrahedra stayed inside out.
+- **Its ways of moving grow too.** Smallest, it only oozes along (its rolling gait at 0.3 of its speed); it rolls
+  itself fully from 0.25×, and feels about with probes from 0.2×.
+- **Growing and shrinking.** Well fed (vigour above 80%), a third of what it eats goes to growing, and anything eaten
+  beyond full goes there entirely. Starving (vigour under 5%), it lives on its own body and shrinks.
 
 ### The plan from here
 
-Scale is to be the progression: as it grows or shrinks, the physics, the ecology and what you can do with it change.
-
-1. **Growth within the world** (above: done).
-2. **Roles by size, not kind.** A critter's role from the size ratio: much smaller is food or matter, about the same
-   is a competitor, larger is a threat. Growing changes the ecology by itself: shrunk, phages are peers and dangerous
-   and ciliates are giants; grown, today's predators become prey. Rivals grow too.
-3. **The small end.** Shrinking takes it toward a thicker world where viscosity rules: nothing coasts and nothing
-   can be thrown, Brownian jitter, food found by chemical gradients. The crawl needs a viscous-world version; drag
-   1.2 stopped the present one.
-4. **The large end.** Inertia, currents to ride, filaments to grip and climb, sand that was boulders.
-5. **A continuous world across scales.** What lives and lies about is drawn from the size it is now, so the world
-   fills in with new species and features as it grows or shrinks, and old ones become loose matter or vanish below
-   notice. No levels: one zoom.
+- **Life at the small end.** At its smallest there are crumbs and grit but no living things its size: the critters
+  are all centimetre-scale giants. It needs small-scale species (bacteria to graze or hunt, tiny phages).
+- **Viscosity at the small end, inertia at the large.** Now set apart from size by the frame, so a deliberate choice:
+  a little more drag small, perhaps currents to ride large.
+- **Loose matter by size.** Loose grit doesn't block the creature (only grains do), so at its smallest it pushes
+  pieces bigger than itself about.
 
 ## The title, the menu, and the dials
 

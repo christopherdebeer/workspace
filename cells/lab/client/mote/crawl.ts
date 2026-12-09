@@ -50,6 +50,11 @@ export class Crawl {
   drive: [number, number] | null = null;
   /** its size against the mesh (growth): rest shapes, lengths and the glue go with it */
   scale = 1; private shapedAt = 1;
+  /** its rest shape as it has grown so far (see creature.ts grownShape), if not the creature's own */
+  private base: Float64Array | null = null;
+  setBase(B: Float64Array) { this.base = B; this.B0s = null; }
+  /** how much of its own way of moving it has yet (0–1: the smallest only oozes) */
+  able = 1;
   /** how hard it works (0–1): its metabolism's say; a depleted body reaches less and pulls less, and still goes */
   power = 1;
   /** probing at rest: whether it may now (main.ts says: left alone, not crawling), and a way that interests it (x, z) */
@@ -236,7 +241,7 @@ export class Crawl {
       L.off = Math.max(-0.8, Math.min(0.8, L.off));
     }
     this.lastCen = cen.slice();
-    const target = ROLL.speed * Math.sqrt(this.scale) * (0.5 + 0.5 * this.power);
+    const target = ROLL.speed * Math.sqrt(this.scale) * (0.5 + 0.5 * this.power) * this.able;
     this.li = Math.max(-ROLL.brake, Math.min(ROLL.reach, this.li + ROLL.ki * (target - this.vel) * dt * this.amp));
     const lean = Math.max(-ROLL.brake, Math.min(ROLL.reach, this.li + ROLL.gain * (target - this.vel)));
     const T = this.c.mesh.tets, nt = this.c.mesh.nt, A = lean * this.amp;
@@ -329,7 +334,7 @@ export class Crawl {
   private shape(): boolean {
     const c = this.c, nt = c.mesh.nt, B = this.B, E = this.e, Ai = this.m;
     let changed = false;
-    if (this.scale !== this.shapedAt || !this.B0s) { this.B0s = c.B.map((v) => v / this.scale); this.shapedAt = this.scale; }
+    if (this.scale !== this.shapedAt || !this.B0s) { this.B0s = (this.base ?? c.B).map((v) => v / this.scale); this.shapedAt = this.scale; }
     const B0 = this.B0s;
     for (let t = 0; t < nt; t++) {
       const o = 9 * t;

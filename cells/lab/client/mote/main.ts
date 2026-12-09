@@ -6,7 +6,7 @@
  * impulse, not a leash). Touch anywhere else and drag to look round it; pinch to come closer. Squeeze it through the gates to the food.
  */
 import { noPageZoom } from '../kit/nozoom';
-import { MATTER, makeCreature, type Creature } from './creature';
+import { MATTER, grownShape, makeCreature, type Creature } from './creature';
 import { GpuNedo } from './gpu';
 import { PHYS, parseWeights } from './nedo';
 import { parseTiny, TINY } from './tiny';
@@ -108,10 +108,22 @@ const applySize = (s: number) => {
   sized = s; cf.resize(s, c);
   const t = cf.toTrue(c);
   world.near(t[0], t[2], true, REACH * s, MIN_GRAIN * s); reframe();
+  grow();
 };
+/** what it has grown into at its size: its feet (a round cell with soft nubs at its smallest, all of them by its first
+ *  size), how much of its own way of moving it has (it only oozes at its smallest, rolls itself by a quarter of its
+ *  first size), and whether it feels about with probes (from a fifth) */
+const GROWN = { from: 0.03, feet: 1, feetMin: 0.3, moves: 0.25, ableMin: 0.3, probes: 0.2 };
+const ramp = (s: number, a: number, b: number) => { const t = clamp(Math.log(s / a) / Math.log(b / a), 0, 1); return t * t * (3 - 2 * t); };
+let feetAt = -1;
+function grow() {
+  const k = GROWN.feetMin + (1 - GROWN.feetMin) * ramp(sized, GROWN.from, GROWN.feet);
+  crawl.able = GROWN.ableMin + (1 - GROWN.ableMin) * ramp(sized, GROWN.from, GROWN.moves);
+  if (Math.abs(k - feetAt) > 0.02) { feetAt = k; crawl.setBase(grownShape(creature, k)); report.feet = +k.toFixed(2); }
+}
 const place = () => {
   const s = world.start, S = critters.size;
-  sized = S;
+  sized = S; grow();
   // (the frame's origin under where it starts, on the floor)
   cf.reset(S, [s[0], floorHeight(world.waves, s[0], s[2]), s[2]]);
   world.near(s[0], s[2], true, REACH * S, MIN_GRAIN * S);
@@ -216,7 +228,7 @@ function switchTo(m: Mode) {
 // let go moving and it's thrown; a finger held still catches it)
 const hand = new Hand(creature);
 /** the creature's own time (s); when last it was touched (its time) */
-let clock = 0, lastClock = 0, touched = -1e9, glued = false, held = false, calm = 0, lastCen: number[] | null = null;
+let spS = 0, clock = 0, lastClock = 0, touched = -1e9, glued = false, held = false, calm = 0, lastCen: number[] | null = null;
 /** each frame: the hold rebuilt, from the hand and the glue */
 function setHold() {
   hold.k.fill(0); hold.kt.fill(0);
@@ -375,7 +387,7 @@ function interest(c: number[]): [number, number] | null {
 let lastSaid = -1e9;
 function onCritter(e: CritterEvent) {
   const now = performance.now(), quiet = now - lastSaid < 2500;
-  const line = e.kind === 'ate' ? (eatenCount++, 'caught one and engulfed it') : e.kind === 'bitten' ? 'bitten!' : e.kind === 'stunned' ? 'rolled into it: stunned'
+  const line = e.kind === 'ate' ? (eatenCount++, e.what === 'prey' ? 'caught one and engulfed it' : `big enough now: it engulfed a ${e.what === 'predator' ? 'predator' : 'rival'}`) : e.kind === 'bitten' ? 'bitten!' : e.kind === 'stunned' ? 'rolled into it: stunned'
     : e.kind === 'shaken' ? (quiet ? '' : 'shook a phage off') : e.kind === 'latched' ? (quiet ? '' : 'phages on its skin: roll fast to shake them off')
     : e.kind === 'rivalAte' ? (e.near && !quiet ? 'a rival amoeba took the food' : '')
     : e.kind === 'hunted' ? (e.near && !quiet ? 'a predator caught a ciliate' : '') : e.kind === 'lysed' ? (e.near && !quiet ? 'phages burst a ciliate' : '')
@@ -518,14 +530,17 @@ function step(now: number) {
     if (hand.holding) touched = clock;
     const sp = dts > 0 && lastCen ? Math.hypot(cc[0] - lastCen[0], cc[2] - lastCen[2]) / dts / sized : 0;
     lastCen = cc;
-    calm = sp < 0.03 ? calm + dts : 0;
+    // (settled: its speed, smoothed over half a second, low; a resting body's jitter doesn't count)
+    spS += (sp - spS) * Math.min(1, dts * 2);
+    calm = spS < 0.04 ? calm + dts : 0;
     // (its own agency comes back as the motion it was given dies away: settled a little, a moment after the hand)
     const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || calm > 1.2);
     if (wild) critters.tick(dts, x, crawl.state === 'crawling', onCritter);
     crawl.power = wild ? critters.power : 1;
     crawl.drive = own ? autoDir(cc, dts) : null;
+    report.own = own; report.calm = +calm.toFixed(2); report.sp = +spS.toFixed(3);
     // (at rest and left alone it feels about: toward the nearest thing of interest within reach, else anywhere)
-    crawl.probe = auto && !hand.holding && clock - touched > IDLE && !crawl.drive;
+    crawl.probe = auto && !hand.holding && clock - touched > IDLE && !crawl.drive && sized >= GROWN.probes;
     crawl.interest = crawl.probe ? interest(cc) : null;
     if (classic.inverted > 0 && !gpu) { invT += dts; invMax = Math.max(invMax, classic.inverted); invLong = Math.max(invLong, invT); } else invT = 0;
     if (crawl.step(dts, simPos(), simWorld)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
