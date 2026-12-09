@@ -1,1 +1,99 @@
-cat: remote/static/depth-splats/surface.js: No such file or directory
+import { calibrate, median, mm, mv, sub, tr, scale } from './pose.js';
+import { staticMask, movingClass } from './segment.js';
+export function calibratedFrame(frame, pose, depth, worldScale) {
+  const aspect = frame.im.width / frame.im.height,
+    w = Math.max(8, Math.round(320 * Math.min(1, aspect))),
+    h = Math.max(8, Math.round(320 * Math.min(1, 1 / aspect)));
+  const sample = (u, v) =>
+    depth.d[
+      Math.min(depth.h - 1, Math.floor(v * depth.h)) * depth.w +
+        Math.min(depth.w - 1, Math.floor(u * depth.w))
+    ];
+  const fit = calibrate(pose.landmarks.map(([u, v, z]) => [sample(u, v), 1 / z]));
+  if (!fit) return null;
+  const valid = staticMask(frame.seg, w, h),
+    z = new Float32Array(w * h),
+    classes = new Uint8Array(w * h),
+    actorZ = new Float32Array(w * h),
+    photoZ = new Float32Array(w * h);
+  const maxZ = 10 * median(pose.landmarks.map((p) => p[2]));
+  for (let i = 0; i < z.length; i++) {
+    const u = ((i % w) + 0.5) / w,
+      v = (Math.floor(i / w) + 0.5) / h,
+      q = fit.a * sample(u, v) + fit.b;
+    if (!(q > 1 / maxZ)) valid[i] = 0;
+    z[i] = valid[i] ? worldScale / q : 1;
+    classes[i] = frame.seg.ids[Math.floor(v * frame.seg.h) * frame.seg.w + Math.floor(u * frame.seg.w)];
+    photoZ[i] = q > 1 / maxZ ? worldScale / q : worldScale * maxZ;
+    if (q > 1 / maxZ && movingClass(frame.seg.names[classes[i]])) actorZ[i] = worldScale / q;
+  }
+  return {
+    w,
+    h,
+    aspect,
+    z,
+    classes,
+    actorZ,
+    photoZ,
+    valid,
+    pose: {
+      R: [pose.R.slice(0, 3), pose.R.slice(3, 6), pose.R.slice(6, 9)],
+      t: scale(pose.C, worldScale),
+      f: pose.fov,
+      s: 1,
+    },
+    fit,
+    sourceFrame: frame.id,
+  };
+}
+function vote(a, b, direction = 1) {
+  const Br = tr(b.pose.R.flat()),
+    R = mm(Br, a.pose.R.flat()),
+    t = scale(mv(Br, sub(a.pose.t, b.pose.t)), 1 / b.pose.s),
+    s = a.pose.s / b.pose.s;
+  const ka = 2 * Math.tan((a.pose.f * Math.PI) / 360),
+    kb = 2 * Math.tan((b.pose.f * Math.PI) / 360);
+  for (let i = 0; i < a.z.length; i++) {
+    if (!a.valid[i]) continue;
+    const z = a.z[i] * s,
+      x = (((i % a.w) + 0.5) / a.w - 0.5) * ka * z,
+      y = (((Math.floor(i / a.w) + 0.5) / a.h - 0.5) * ka * z) / a.aspect;
+    const d = R[6] * x + R[7] * y + R[8] * z + t[2];
+    if (d <= 0) continue;
+    const u = Math.floor((0.5 + (R[0] * x + R[1] * y + R[2] * z + t[0]) / (kb * d)) * b.w),
+      v = Math.floor((0.5 + (b.aspect * (R[3] * x + R[4] * y + R[5] * z + t[1])) / (kb * d)) * b.h);
+    if (u < 0 || v < 0 || u >= b.w || v >= b.h) continue;
+    const j = v * b.w + u;
+    if (!b.valid[j]) continue;
+    const err = d / b.z[j] - 1;
+    if (Math.abs(err) < 0.03) {
+      a.support[i] += direction;
+      a.agreement[i] += direction * (1 - Math.abs(err) / 0.03);
+    } else if (err < -0.05) a.violations[i] += direction;
+  }
+}
+export function withdrawSurface(peers, o) {
+  for (const v of peers) vote(v, o, -1);
+}
+export function addSurface(existing, o) {
+  o.support = new Uint16Array(o.z.length);
+  o.violations = new Uint16Array(o.z.length);
+  o.agreement = new Float32Array(o.z.length);
+  for (const v of existing) {
+    vote(o, v);
+    vote(v, o);
+  }
+  existing.push(o);
+}
+export function evidenceTexture(o) {
+  const data = new Uint8Array(o.w * o.h * 4);
+  for (let i = 0; i < o.z.length; i++) {
+    const n = o.support?.[i] || 0,
+      v = o.violations?.[i] || 0;
+    data[4 * i] = Math.min(255, n);
+    data[4 * i + 1] = o.fillConfidence ? o.fillConfidence[i] : n ? Math.round((255 * o.agreement[i]) / n) : 0;
+    data[4 * i + 2] = v >= 2 && v > n ? 255 : 0;
+    data[4 * i + 3] = o.valid ? o.valid[i] : 255;
+  }
+  return data;
+}
