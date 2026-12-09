@@ -27,7 +27,7 @@
  * added to the solvers' springs.
  */
 import type { Creature } from './creature';
-import { CHUNK, floorHeight, type Food, type World } from './world';
+import { CHUNK, FOOD_R, floorHeight, type Food, type World } from './world';
 import { seeded } from '../kit/rng';
 import { Soft } from './soft';
 
@@ -68,6 +68,9 @@ export const CRITTERS = {
 };
 
 interface Critter {
+  /** its size class: the world's own critters 1, smaller kinds of them a third, a ninth… (lengths and speeds scale
+   *  with it; see Critters.of) */
+  z: number;
   id: number; kind: Kind; seg: number[][]; r: number[]; spacing: number;
   heading: number; vel: number[]; state: string; t: number; stamina: number; phase: number;
   touch: number; stuns: number; fed: number;
@@ -87,7 +90,13 @@ interface Piece {
 
 export type CritterEvent = { kind: 'ate' | 'bitten' | 'stunned' | 'latched' | 'shaken' | 'depleted' | 'hunted' | 'lysed' | 'rivalAte' | 'grew' | 'shrank'; what: Kind; near: boolean };
 /** the world's food, as main.ts keeps it (pieces eaten by anyone are gone for all) */
-export interface FoodSource { near: (x: number, z: number, r: number) => Food[]; take: (id: number) => void }
+export interface FoodSource { near: (x: number, z: number, r: number, rMin: number, rMax: number) => Food[]; take: (id: number) => void }
+
+/** the lengths and speeds of CRITTERS (m, m/s), which a size class scales; and its bite, a weight, as the cube */
+const LENGTHS = ['range', 'spawnNear', 'spawnFar', 'forget', 'preyR', 'preyGraze', 'preyFlee', 'preyFear', 'preySee', 'predR', 'predStalk', 'predLunge', 'predSee', 'predStrike', 'phageR', 'phageDrift', 'phageSee', 'rivalCrawl', 'rivalSee', 'rivalBirth', 'rivalGrow', 'rivalDivide', 'flock'] as const;
+/** the size classes there are (z = 3^−k), and which live about a creature of size S: from a sixth of it to four times */
+export const CLASSES = [1, 1 / 3, 1 / 9, 1 / 27, 1 / 81];
+export const classesFor = (S: number) => CLASSES.filter((z) => z >= S / 6 && z <= S * 4);
 
 export class Critters {
   readonly list: Critter[] = [];
@@ -111,7 +120,7 @@ export class Critters {
   private saidDepleted = false;
   static readonly MAX = 640;
   /** soft bodies for the renderer: points (world), their place on the body (for texture), look (kind, phase, glow, alpha) a point, and how many bodies */
-  static readonly SOFTS = 28;
+  static readonly SOFTS = 40;
   readonly softPos: Float32Array; readonly softRest: Float32Array; readonly softLook: Float32Array; readonly softTris: Uint32Array; softCount = 0; readonly softN: number; readonly softMax = Critters.SOFTS;
   private press: Float64Array;
 
@@ -128,9 +137,24 @@ export class Critters {
     this.press = new Float64Array(3 * c.mesh.surfPts.length);
   }
 
+  /** the constants for size class z (cached; remade when the dials change them) */
+  private kz = new Map<number, typeof CRITTERS>(); private kzOf: string = '';
+  of(z: number): typeof CRITTERS {
+    const sig = `${CRITTERS.preyR[0]},${CRITTERS.predSee},${CRITTERS.phageSee},${CRITTERS.preyGraze},${CRITTERS.rivalCrawl},${CRITTERS.range}`;
+    if (sig !== this.kzOf) { this.kz.clear(); this.kzOf = sig; }
+    let k = this.kz.get(z);
+    if (!k) {
+      const o: Record<string, unknown> = { ...CRITTERS };
+      for (const key of LENGTHS) { const v = CRITTERS[key] as number | number[]; o[key] = Array.isArray(v) ? v.map((x) => x * z) : v * z; }
+      o.biteForce = CRITTERS.biteForce * z ** 3;
+      k = o as typeof CRITTERS; this.kz.set(z, k);
+    }
+    return k;
+  }
   /** start at size exp(g) (a saved visit) */
   grown(g: number) { this.g = this.toldG = Math.max(CRITTERS.gMin, Math.min(CRITTERS.gMax, g)); }
   reset() { this.list.length = 0; this.matter.length = 0; this.seeded.clear(); this.vigour = 1; this.caught = this.bites = this.picked = this.shed = 0; this.prev = null; this.time = 0; this.saidDepleted = false; }
+  latchedOf(z: number) { let k = 0; for (const q of this.list) if (q.latch && q.latch.host === 0 && q.z === z) k++; return k; }
   get latched() { let k = 0; for (const q of this.list) if (q.latch && q.latch.host === 0) k++; return k; }
   get carried() { let k = 0; for (const p of this.matter) if (p.stuck) k++; return k; }
   /** its metabolic state, for the page and the crawl */
@@ -216,8 +240,8 @@ export class Critters {
 
   // ─── one critter's moment ─────────────────────────────────────────────────────────────────────────────────
   private live(q: Critter, dt: number, x: ArrayLike<number>, cen: number[], byId: Map<number, Critter>, on: (e: CritterEvent) => void) {
-    const K = CRITTERS, R = this.c.mesh.R * this.size, h = q.seg[0];
-    const nearMe = Math.hypot(h[0] - cen[0], h[2] - cen[2]) < 0.6;
+    const K = this.of(q.z), z = q.z, S = this.size, R = this.c.mesh.R * S, h = q.seg[0];
+    const nearMe = Math.hypot(h[0] - cen[0], h[2] - cen[2]) < 0.6 * Math.max(z, S);
     if (!q.latch && !q.eaten && Math.hypot(h[0] - cen[0], h[2] - cen[2]) > K.forget) { q.dead = true; return; }
     q.t += dt; q.phase += dt;
     if (q.eaten) {
@@ -234,14 +258,14 @@ export class Critters {
         this.spend(K.phageDrain * dt);
         // (spent: a phage on the skin gives out after a while and drops off, dead)
         if (this.time - q.latch.at > K.latchLife * (0.7 + 0.6 * ((q.id * 0.618) % 1))) { q.dead = true; return; }
-        if (sp > K.shake && this.rnd() < 1 - Math.exp(-dt * 8 * (sp / K.shake))) {
+        if (sp > K.shake * S && this.rnd() < 1 - Math.exp(-dt * 8 * (sp / (K.shake * S)))) {
           q.latch = null; q.state = 'tumble'; q.t = 0;
-          q.vel = [this.vel[3 * p] * 1.3, Math.abs(this.vel[3 * p + 1]) + 0.05, this.vel[3 * p + 2] * 1.3];
+          q.vel = [this.vel[3 * p] * 1.3, Math.abs(this.vel[3 * p + 1]) + 0.05 * z, this.vel[3 * p + 2] * 1.3];
           on({ kind: 'shaken', what: 'phage', near: true });
         }
       } else {
         const host = byId.get(q.latch.host);
-        if (!host || host.dead || host.eaten) { q.latch = null; q.state = 'tumble'; q.t = 0; q.vel = [(this.rnd() - 0.5) * 0.05, 0.03, (this.rnd() - 0.5) * 0.05]; return; }
+        if (!host || host.dead || host.eaten) { q.latch = null; q.state = 'tumble'; q.t = 0; q.vel = [(this.rnd() - 0.5) * 0.05 * z, 0.03 * z, (this.rnd() - 0.5) * 0.05 * z]; return; }
         for (let d = 0; d < 3; d++) h[d] = host.seg[0][d] + q.latch.off[d];
       }
       return;
@@ -257,21 +281,21 @@ export class Critters {
       q.stamina = Math.min(K.preyBurst, q.stamina + dt * 0.4);
       // (the nearest hunter: the creature, or a predator on the hunt)
       let fear = gap < K.preyFear && this.canEat(q.r[0]) ? toMe : NaN, fd = gap;
-      for (const o of this.list) if (o.kind === 'predator' && !o.dead && (o.state === 'stalk' || o.state === 'lunge')) { const d = dist(o.seg[0]) - o.r[0]; if (d < K.preyFear && d < fd) { fd = d; fear = toward(o.seg[0]); } }
+      for (const o of this.list) if (o.kind === 'predator' && !o.dead && o.r[0] > q.r[0] && (o.state === 'stalk' || o.state === 'lunge')) { const d = dist(o.seg[0]) - o.r[0]; if (d < K.preyFear && d < fd) { fd = d; fear = toward(o.seg[0]); } }
       if (!isNaN(fear) && q.stamina > 0) q.state = 'flee';
       else if (q.state === 'flee' && (isNaN(fear) || q.stamina <= 0)) q.state = 'graze';
       if (q.state === 'flee') { want = fear + Math.PI + Math.sin(q.phase * 3) * 0.5; speed = K.preyFlee * (0.4 + 0.6 * Math.min(1, q.stamina)); q.stamina -= dt * 1.4; }
       else {
         // grazing: the nearest food or scrap it can see, else wandering
-        const f = this.food?.near(h[0], h[2], K.preySee)[0];
+        const f = this.food?.near(h[0], h[2], K.preySee, 0.4 * z * FOOD_R, 1.4 * z * FOOD_R)[0];
         let goal: number[] | null = f ? [f.x, 0, f.z] : null, scrap: Piece | null = null;
         if (!goal) for (const p of this.matter) if (p.scrap && !p.stuck && p.gone === 0 && Math.abs(p.x - h[0]) < K.preySee && Math.abs(p.z - h[2]) < K.preySee) { const d = dist([p.x, 0, p.z]); if (d < K.preySee && (!goal || d < dist(goal))) { goal = [p.x, 0, p.z]; scrap = p; } }
         if (goal) {
           want = toward(goal); speed = K.preyGraze * 1.3;
-          if (dist(goal) < q.r[0] + 0.008) {
+          if (dist(goal) < q.r[0] + 0.008 * z) {
             if (f) this.food!.take(f.id); else if (scrap) scrap.gone = 1;
             q.fed++; q.state = 'graze';
-            if (q.fed >= K.preyDivide && this.list.filter((o) => o.kind === 'prey' && !o.dead).length < K.preyMax) { q.fed = 0; this.make('prey', cen, [h[0] + 0.015, h[2] + 0.015]); }
+            if (q.fed >= K.preyDivide && this.list.filter((o) => o.kind === 'prey' && o.z === z && !o.dead).length < K.preyMax) { q.fed = 0; this.make('prey', cen, [h[0] + 0.015 * z, h[2] + 0.015 * z], z); }
           }
         } else { wander(2); speed = K.preyGraze * (0.6 + 0.4 * Math.sin(q.phase * 0.7 + q.id)); }
       }
@@ -282,7 +306,7 @@ export class Critters {
     } else if (q.kind === 'predator') {
       // its quarry: the nearest prey, else the creature
       let prey: Critter | null = null, pd = K.predSee;
-      for (const o of this.list) if (o.kind === 'prey' && !o.dead && !o.eaten) { const d = dist(o.seg[0]); if (d < pd) { pd = d; prey = o; } }
+      for (const o of this.list) if (o.kind === 'prey' && !o.dead && !o.eaten && o.r[0] < q.r[0] && o.r[0] > q.r[0] * 0.15) { const d = dist(o.seg[0]); if (d < pd) { pd = d; prey = o; } }
       const notice = this.bodyR > q.r[0] * 0.4, quarry = prey && (pd < gap * 1.3 || !notice) ? prey.seg[0] : gap < K.predSee && notice ? cen : null, qd = quarry === cen ? gap : pd;
       // (a creature big enough to eat it: it keeps away)
       if (this.canEat(q.r[0]) && gap < K.predSee * 0.4 && q.state !== 'stunned') { q.state = 'flee'; q.t = 0; }
@@ -298,16 +322,16 @@ export class Critters {
       // (it catches a ciliate)
       if (prey && (q.state === 'lunge' || q.state === 'stalk') && pd < q.r[0] + prey.r[0]) {
         prey.dead = true; q.state = 'sated'; q.t = 0;
-        this.scraps(prey.seg[0], 1);
+        this.scraps(prey.seg[0], 1, prey.z);
         on({ kind: 'hunted', what: 'predator', near: nearMe });
       }
-      if (load >= 5) { q.dead = true; this.scraps(h, 3); return; }
+      if (load >= 5) { q.dead = true; this.scraps(h, 3, z); return; }
     } else if (q.kind === 'rival') {
       // an amoeba like the creature, smaller: crawls (in pulses) to the nearest food or scrap it senses, takes it, grows,
       // and divides when big enough. It wants the same food the creature does
-      const f = this.food?.near(h[0], h[2], K.rivalSee)[0];
+      const f = this.food?.near(h[0], h[2], K.rivalSee, 0.4 * z * FOOD_R, 1.4 * z * FOOD_R)[0];
       let goal: number[] | null = f ? [f.x, 0, f.z] : null, scrap: Piece | null = null;
-      if (!goal) for (const p of this.matter) if (p.scrap && !p.stuck && p.gone === 0 && Math.abs(p.x - h[0]) < 0.3 && Math.abs(p.z - h[2]) < 0.3) { const d = dist([p.x, 0, p.z]); if (!goal || d < dist(goal)) { goal = [p.x, 0, p.z]; scrap = p; } }
+      if (!goal) for (const p of this.matter) if (p.scrap && !p.stuck && p.gone === 0 && Math.abs(p.x - h[0]) < 0.3 * z && Math.abs(p.z - h[2]) < 0.3 * z) { const d = dist([p.x, 0, p.z]); if (!goal || d < dist(goal)) { goal = [p.x, 0, p.z]; scrap = p; } }
       const pulse = 0.35 + 0.65 * Math.max(0, Math.sin(q.phase * 1.6));
       if (this.canEat(q.r[0]) && gap < K.rivalSee * 0.3) { want = toMe + Math.PI; speed = K.rivalCrawl * 1.2 * pulse; q.state = 'flee'; }
       else if (goal) { want = toward(goal); speed = K.rivalCrawl * pulse; q.state = 'forage'; }
@@ -315,9 +339,9 @@ export class Critters {
       if (goal && dist(goal) < q.size * 0.9) {
         if (f) { this.food!.take(f.id); on({ kind: 'rivalAte', what: 'rival', near: nearMe }); } else if (scrap) scrap.gone = 1;
         q.size += f ? K.rivalGrow : K.rivalGrow * 0.25; q.r[0] = q.size * 0.9;
-        if (q.size >= K.rivalDivide && this.list.filter((o) => o.kind === 'rival' && !o.dead).length < K.rivalMax) {
+        if (q.size >= K.rivalDivide && this.list.filter((o) => o.kind === 'rival' && o.z === z && !o.dead).length < K.rivalMax) {
           q.size = K.rivalBirth * 1.1; q.r[0] = q.size * 0.9;
-          this.make('rival', cen, [h[0] + q.size, h[2] + q.size * 0.5]);
+          this.make('rival', cen, [h[0] + q.size, h[2] + q.size * 0.5], z);
         }
       }
       speed *= Math.max(0.3, 1 - 0.08 * load);
@@ -327,8 +351,8 @@ export class Critters {
       else {
         // its host: the creature or a critter, whichever is nearest
         let best: number[] | null = gap < K.phageSee && this.bodyR > 6 * K.phageR ? cen : null, bd = best ? gap : 9, host: Critter | null = null;
-        for (const o of this.list) if (o.kind !== 'phage' && !o.dead && !o.eaten && o.state !== 'lysing') { const d = dist(o.seg[0]) - o.r[0]; if (d < bd && d < 0.4) { bd = d; best = o.seg[0]; host = o; } }
-        if (host && bd < 0.003) { q.latch = { pt: -1, host: host.id, off: [h[0] - host.seg[0][0], h[1] - host.seg[0][1], h[2] - host.seg[0][2]], at: this.time }; return; }
+        for (const o of this.list) if (o.kind !== 'phage' && !o.dead && !o.eaten && o.state !== 'lysing' && o.r[0] > 2 * q.r[0] && o.r[0] < 12 * q.r[0]) { const d = dist(o.seg[0]) - o.r[0]; if (d < bd && d < 0.4 * z) { bd = d; best = o.seg[0]; host = o; } }
+        if (host && bd < 0.003 * z) { q.latch = { pt: -1, host: host.id, off: [h[0] - host.seg[0][0], h[1] - host.seg[0][1], h[2] - host.seg[0][2]], at: this.time }; return; }
         // a flock (boids): apart from its nearest, along with them, toward their middle, and toward a host
         let sx = 0, sz = 0, ax = 0, az = 0, cx = 0, cz = 0, nn = 0;
         for (const o of this.list) {
@@ -352,7 +376,7 @@ export class Critters {
     // turn toward what it wants, swim (side to side), meet the floor and the grains
     let d = want - q.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
     q.heading += Math.max(-6 * dt, Math.min(6 * dt, d));
-    if (q.kind === 'phage' && q.state === 'tumble') { q.vel[1] -= 0.4 * dt; for (const k of [0, 2]) q.vel[k] *= Math.exp(-2 * dt); }
+    if (q.kind === 'phage' && q.state === 'tumble') { q.vel[1] -= 0.4 * z * dt; for (const k of [0, 2]) q.vel[k] *= Math.exp(-2 * dt); }
     else if (q.state === 'stunned') { for (const k of [0, 2]) q.vel[k] *= Math.exp(-4 * dt); }
     else if (speed >= 0) {
       const sway = q.kind === 'phage' || q.kind === 'rival' ? 0 : Math.sin(q.phase * (q.kind === 'prey' ? 9 : 4)) * 0.35;
@@ -362,7 +386,7 @@ export class Critters {
     for (let k = 0; k < 3; k++) h[k] += q.vel[k] * dt;
     const floor = floorHeight(this.world.waves, h[0], h[2]);
     if (q.kind === 'phage') {
-      const hover = q.state === 'tumble' ? q.r[0] : q.r[0] + 0.01 + 0.03 * (0.5 + 0.5 * Math.sin(q.phase * 0.9 + q.id));
+      const hover = q.state === 'tumble' ? q.r[0] : q.r[0] + (0.01 + 0.03 * (0.5 + 0.5 * Math.sin(q.phase * 0.9 + q.id))) * z;
       if (q.state === 'tumble') { if (h[1] < floor + hover) { h[1] = floor + hover; q.vel[1] = 0; } } else h[1] += (floor + hover - h[1]) * (1 - Math.exp(-dt * 2));
     } else h[1] = floor + q.r[0] * 0.95;
     if (this.outOfGrains(h, q.r[0])) q.heading += (this.rnd() - 0.5) * 0.5;
@@ -371,25 +395,25 @@ export class Critters {
       for (let k = 0; k < 3; k++) b[k] = a[k] + ((b[k] - a[k]) / l) * q.spacing;
       b[1] = floorHeight(this.world.waves, b[0], b[2]) + q.r[s] * 0.95;
     }
-    if (gap < 0.05) this.meet(q, dt, x, cen, on);
+    if (gap < 0.05 * z + 0.01 * S) this.meet(q, dt, x, cen, on);
   }
 
   /** a ciliate burst by its phages: scraps of it, and more phages */
   private lyse(q: Critter, on: (e: CritterEvent) => void, near: boolean) {
     q.dead = true;
     const h = q.seg[0];
-    this.scraps(h, 2);
-    const free = this.list.filter((o) => o.kind === 'phage').length;
-    for (let k = 0; k < 2 && free + k < CRITTERS.phageMax; k++) this.make('phage', h, [h[0] + (this.rnd() - 0.5) * 0.03, h[2] + (this.rnd() - 0.5) * 0.03]);
+    this.scraps(h, 2, q.z);
+    const free = this.list.filter((o) => o.kind === 'phage' && o.z === q.z).length;
+    for (let k = 0; k < 2 && free + k < CRITTERS.phageMax; k++) this.make('phage', h, [h[0] + (this.rnd() - 0.5) * 0.03 * q.z, h[2] + (this.rnd() - 0.5) * 0.03 * q.z], q.z);
     on({ kind: 'lysed', what: 'phage', near });
   }
 
   /** a critter against the skin */
   private meet(q: Critter, dt: number, x: ArrayLike<number>, cen: number[], on: (e: CritterEvent) => void) {
-    const K = CRITTERS, sp = this.c.mesh.surfPts, weight = q.kind === 'predator' ? 1 : q.kind === 'rival' ? 0.8 : q.kind === 'prey' ? 0.4 : 0.05;
+    const K = this.of(q.z), z = q.z, sp = this.c.mesh.surfPts, weight = q.kind === 'predator' ? 1 : q.kind === 'rival' ? 0.8 : q.kind === 'prey' ? 0.4 : 0.05;
     let touched = false, hardest = 0, at = -1;
     for (let s = 0; s < q.seg.length; s++) {
-      const g = q.seg[s], r = q.r[s] + 0.002;
+      const g = q.seg[s], r = q.r[s] + 0.002 * z;
       for (const i of sp) {
         const dx = g[0] - x[3 * i], dy = g[1] - x[3 * i + 1], dz = g[2] - x[3 * i + 2], d = Math.hypot(dx, dy, dz);
         if (d >= r || d < 1e-9) continue;
@@ -414,7 +438,7 @@ export class Critters {
       for (const o of this.list) if (o.latch && o.latch.host === q.id) { o.latch = null; o.state = 'tumble'; o.t = 0; }
       on({ kind: 'ate', what: q.kind, near: true });
     } else if (q.kind === 'predator') {
-      if (q.state !== 'stunned' && hardest > K.stunSpeed) {
+      if (q.state !== 'stunned' && hardest > K.stunSpeed * Math.max(this.size, z)) {
         q.state = 'stunned'; q.t = 0; q.stuns++;
         q.vel = [this.vel[3 * at] * 1.2, 0, this.vel[3 * at + 2] * 1.2];
         on({ kind: 'stunned', what: 'predator', near: true });
@@ -423,7 +447,7 @@ export class Critters {
         const h = q.seg[0], l = Math.hypot(cen[0] - h[0], cen[2] - h[2]) || 1;
         for (const i of sp) {
           const d = Math.hypot(x[3 * i] - h[0], x[3 * i + 1] - h[1], x[3 * i + 2] - h[2]);
-          if (d < 0.03) { const w = ((1 - d / 0.03) * K.biteForce) / 8 * Math.min(8, this.size ** -3); this.force[3 * i] += ((cen[0] - h[0]) / l) * w; this.force[3 * i + 2] += ((cen[2] - h[2]) / l) * w; }
+          if (d < 0.03 * z) { const w = ((1 - d / (0.03 * z)) * K.biteForce) / 8 * Math.min(8, this.size ** -3); this.force[3 * i] += ((cen[0] - h[0]) / l) * w; this.force[3 * i + 2] += ((cen[2] - h[2]) / l) * w; }
         }
         // (a bite feeds it too: as often as not, it has had enough)
         q.state = this.rnd() < 0.5 ? 'sated' : 'rest'; q.t = 0;
@@ -439,32 +463,39 @@ export class Critters {
   private spawn(cen: number[], dt: number) {
     const K = CRITTERS, chance = (rate: number) => this.rnd() < 1 - Math.exp(-rate * dt);
     // (every one alive counts, near or not: those far off are forgotten soon enough)
-    const count = (k: Kind) => { let m = 0; for (const q of this.list) if (q.kind === k && !q.eaten && !(q.latch && q.latch.host === 0)) m++; return m; };
+    const count = (k: Kind, z: number) => { let m = 0; for (const q of this.list) if (q.kind === k && q.z === z && !q.eaten && !(q.latch && q.latch.host === 0)) m++; return m; };
     // (arrivals in proportion to the shortfall: an empty field fills in a few seconds, a full one barely changes)
-    const np = count('prey');
-    if (np < K.prey && chance(K.preyRate * (K.prey - np))) this.make('prey', cen);
-    const nr = count('rival');
-    if (nr < K.rivals && chance(K.rivalRate * (K.rivals - nr))) this.make('rival', cen);
-    if (this.time > K.predatorAfter && count('predator') < K.predators && chance(K.predatorRate)) this.make('predator', cen);
-    if (count('phage') + this.latched < K.phages / 3 && chance(K.swarmRate)) {
-      const a = this.rnd() * 6.283, d = K.spawnNear + (K.spawnFar - K.spawnNear) * this.rnd(), at = [cen[0] + Math.cos(a) * d, cen[2] + Math.sin(a) * d];
-      for (let k = 0; k < K.phages; k++) this.make('phage', cen, [at[0] + (this.rnd() - 0.5) * 0.12, at[1] + (this.rnd() - 0.5) * 0.12]);
+    // (each size class that lives about a creature of its size keeps its own numbers: the one nearest its size in
+    // full, the others fewer)
+    const classes = classesFor(this.size);
+    let own = classes[0]; for (const z of classes) if (Math.abs(Math.log(z / this.size)) < Math.abs(Math.log(own / this.size))) own = z;
+    for (const z of classes) {
+      const Kz = this.of(z), share = z === own ? 1 : 0.45;
+      const np = count('prey', z), wantPrey = Math.round(K.prey * share);
+      if (np < wantPrey && chance(K.preyRate * (wantPrey - np))) this.make('prey', cen, undefined, z);
+      const nr = count('rival', z), wantR = Math.round(K.rivals * share);
+      if (nr < wantR && chance(K.rivalRate * (wantR - nr))) this.make('rival', cen, undefined, z);
+      if (this.time > K.predatorAfter && count('predator', z) < K.predators && chance(K.predatorRate * share)) this.make('predator', cen, undefined, z);
+      if (count('phage', z) + this.latchedOf(z) < K.phages / 3 && chance(K.swarmRate * share)) {
+        const a = this.rnd() * 6.283, d = Kz.spawnNear + (Kz.spawnFar - Kz.spawnNear) * this.rnd(), at = [cen[0] + Math.cos(a) * d, cen[2] + Math.sin(a) * d];
+        for (let k = 0; k < Math.round(K.phages * share); k++) this.make('phage', cen, [at[0] + (this.rnd() - 0.5) * 0.12 * z, at[1] + (this.rnd() - 0.5) * 0.12 * z], z);
+      }
     }
   }
-  make(kind: Kind, cen: number[], at?: number[]) {
-    const K = CRITTERS;
+  make(kind: Kind, cen: number[], at?: number[], z = 1) {
+    const K = this.of(z);
     let px = 0, pz = 0;
     for (let tries = 0; tries < 8; tries++) {
       if (at) { px = at[0]; pz = at[1]; } else { const a = this.rnd() * 6.283, d = K.spawnNear + (K.spawnFar - K.spawnNear) * this.rnd(); px = cen[0] + Math.cos(a) * d; pz = cen[2] + Math.sin(a) * d; }
-      const p = [px, floorHeight(this.world.waves, px, pz) + 0.01, pz];
-      if (!this.outOfGrains(p, 0.012) || at) break;
+      const p = [px, floorHeight(this.world.waves, px, pz) + 0.01 * z, pz];
+      if (!this.outOfGrains(p, 0.012 * z) || at) break;
     }
     const size = kind === 'rival' ? K.rivalBirth * (0.9 + 0.2 * this.rnd()) : 0;
     const r = kind === 'prey' ? K.preyR.map((v) => v * (0.85 + 0.3 * this.rnd())) : kind === 'predator' ? K.predR.slice() : kind === 'rival' ? [size * 0.9] : [K.phageR * (0.8 + 0.4 * this.rnd())];
-    const spacing = kind === 'prey' ? 0.0065 : kind === 'predator' ? 0.012 : 0;
+    const spacing = (kind === 'prey' ? 0.0065 : kind === 'predator' ? 0.012 : 0) * z;
     const heading = this.rnd() * 6.283, y = floorHeight(this.world.waves, px, pz) + r[0];
     const seg = r.map((_, s) => [px - Math.cos(heading) * spacing * s, y, pz - Math.sin(heading) * spacing * s]);
-    this.list.push({ id: this.nextId++, kind, seg, r, spacing, heading, vel: [0, 0, 0], state: kind === 'prey' ? 'graze' : 'roam', t: 0, stamina: K.preyBurst, phase: this.rnd() * 10, touch: 0, stuns: 0, fed: 0, latch: null, eaten: null, alpha: 1, dead: false,
+    this.list.push({ z, id: this.nextId++, kind, seg, r, spacing, heading, vel: [0, 0, 0], state: kind === 'prey' ? 'graze' : 'roam', t: 0, stamina: K.preyBurst, phase: this.rnd() * 10, touch: 0, stuns: 0, fed: 0, latch: null, eaten: null, alpha: 1, dead: false,
       soft: kind === 'phage' ? null : new Soft(seeded(this.nextId * 977 + this.seed), kind === 'rival' ? 6 : 4, kind === 'predator' ? 0.25 : 0.12), size });
   }
 
@@ -475,7 +506,7 @@ export class Critters {
   private body(q: Critter, dt: number, cen: number[]) {
     const b = q.soft;
     if (!b) return;
-    const n = b.n, u = b.unit, T = b.target, h = q.heading, fx = Math.cos(h), fz = Math.sin(h), t = q.phase;
+    const n = b.n, u = b.unit, T = b.target, h = q.heading, fx = Math.cos(h), fz = Math.sin(h), t = q.phase, z = q.z;
     const shrink = q.eaten ? 0.55 + 0.45 * q.alpha : 1;
     // the middle of it, and its length, breadth, height (m)
     let C: number[], L: number, W: number, H: number;
@@ -507,7 +538,7 @@ export class Critters {
       } else {
         // a body along its heading: the tail thinner, swaying side to side as it swims
         const taper = q.kind === 'predator' ? 1 - 0.45 * Math.max(0, -a) : 1 - 0.3 * Math.max(0, -a);
-        const sway = (q.kind === 'prey' ? 0.0013 : 0.0025) * Math.sin(a * 2.6 - t * (q.kind === 'prey' ? 9 : 4)) * (0.4 + 0.6 * Math.max(0, -a));
+        const sway = (q.kind === 'prey' ? 0.0013 : 0.0025) * z * Math.sin(a * 2.6 - t * (q.kind === 'prey' ? 9 : 4)) * (0.4 + 0.6 * Math.max(0, -a));
         la = a * L; ls = s * W * taper + sway; ly = y * H * taper;
       }
       // (turned to its heading: along → forward, side → across)
@@ -515,8 +546,8 @@ export class Critters {
       T[3 * i + 1] = cy + ly;
       T[3 * i + 2] = C[2] + la * fz + ls * fx;
     }
-    const near = Math.hypot(C[0] - cen[0], C[2] - cen[2]) < this.c.mesh.R * this.size + L + 0.03;
-    b.step(dt, this.world, near && !q.eaten ? this.press : null, 0.006, q.kind === 'rival' ? 0.7 : 1);
+    const near = Math.hypot(C[0] - cen[0], C[2] - cen[2]) < this.c.mesh.R * this.size + L + 0.03 * z;
+    b.step(dt, this.world, near && !q.eaten ? this.press : null, 0.006 * Math.max(z, this.size), q.kind === 'rival' ? 0.7 : 1, 0.0004 * z);
   }
 
   // ─── loose matter ─────────────────────────────────────────────────────────────────────────────────────────
@@ -592,6 +623,8 @@ export class Critters {
           p.stuck = { pt: i, off: [(ex / l) * p.r * 0.5, (ey / l) * p.r * 0.5, (ez / l) * p.r * 0.5], at: this.time }; this.picked++; carried++;
           break;
         }
+        // (a piece much bigger than it isn't pushed about: it is something to roll against, like a grain; see obstacles)
+        if (p.r >= Critters.HEAVY * this.bodyR) break;
         const nx = ex / d, ny = ey / d, nz = ez / d, m = r - d;
         p.x += nx * m; p.y = Math.max(p.y, p.y + ny * m); p.z += nz * m;
         const into = this.vel[3 * i] * nx + this.vel[3 * i + 2] * nz;
@@ -606,9 +639,9 @@ export class Critters {
   }
   private bodyW = 0;
   /** scraps of a body left on the floor */
-  private scraps(at: number[], k: number) {
+  private scraps(at: number[], k: number, zc = 1) {
     for (let j = 0; j < k; j++) {
-      const x = at[0] + (this.rnd() - 0.5) * 0.02, z = at[2] + (this.rnd() - 0.5) * 0.02, r = 0.003 + 0.002 * this.rnd();
+      const x = at[0] + (this.rnd() - 0.5) * 0.02 * zc, z = at[2] + (this.rnd() - 0.5) * 0.02 * zc, r = (0.003 + 0.002 * this.rnd()) * zc;
       this.matter.push({ x, y: floorHeight(this.world.waves, x, z) + r, z, r, scrap: true, v: [0, 0, 0], awake: false, stuck: null, gone: 0 });
     }
   }
@@ -643,7 +676,7 @@ export class Critters {
     for (const q of this.list) if (q.kind === 'phage' && q.latch && q.latch.host === 0 && q.latch.pt >= 0 && m < MAX) {
       const held = Math.min(1, (this.time - q.latch.at) / 6), P = this.prev;
       const i = q.latch.pt, at = P ? [P[3 * i], P[3 * i + 1], P[3 * i + 2]] : q.seg[0];
-      this.inst.set([at[0], at[1], at[2], 0.006 + 0.008 * held], 4 * m);
+      this.inst.set([at[0], at[1], at[2], (0.006 + 0.008 * held) * this.size], 4 * m);
       this.look.set([6, q.id * 1.7, 0, Math.min(1, 0.4 + held) * q.alpha], 4 * m); m++;
     }
     for (let k = 0; k < this.matter.length && m < MAX; k++) {
@@ -658,6 +691,14 @@ export class Critters {
     this.count = m; this.softCount = sc;
   }
 
+  /** pieces of loose matter too big for it to push (HEAVY of its radius or more), lying within `reach` of (x, z):
+   *  x, y, z, radius each, for the solvers to meet as grains */
+  static readonly HEAVY = 0.35;
+  obstacles(x: number, z: number, reach: number): number[] {
+    const out: number[] = [], min = Critters.HEAVY * this.bodyR;
+    for (const p of this.matter) if (!p.stuck && p.gone === 0 && p.r >= min && Math.abs(p.x - x) < reach && Math.abs(p.z - z) < reach) out.push(p.x, p.y, p.z, p.r);
+    return out;
+  }
   /** the forces as springs (stiffness a point, and stiffness times a target just past where it is) */
   springs(x: ArrayLike<number>, k: Float64Array, kt: Float64Array) {
     const n = this.c.mesh.n, K = 200;

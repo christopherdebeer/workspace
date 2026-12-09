@@ -81,7 +81,7 @@ const crawl = new Crawl(creature);
 const critters = new Critters(world, creature, seed), wild = !qs.has('alone');
 // (the world's food, shared: what a ciliate grazes is gone for the creature too)
 critters.food = {
-  near: (x, z, r) => foodNear(world, x, z, r, (id) => eatenIds.has(id), 0.004),
+  near: (x, z, r, a, b) => foodNear(world, x, z, r, (id) => eatenIds.has(id), a, b),
   take: (id) => { eatenIds.add(id); for (const s of slots) if (s.food && s.food.id === id && !s.swallowed) { s.food = null; s.jelly = null; } },
 };
 classic.hold = hold;
@@ -100,6 +100,7 @@ if (qs.get('size')) critters.grown(Math.log(Math.max(0.01, Number(qs.get('size')
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ g: +critters.g.toFixed(4), vigour: +critters.vigour.toFixed(3), eaten: eatenCount })); } catch { /* (no storage) */ } };
 /** the size the solvers and the hand have now (they follow critters.size) */
 let sized = critters.size, savedAt = 0, view = sized;
+let baseGrains: Float32Array<ArrayBufferLike> = new Float32Array(0), heavyAt = 0, heavyN = 0;
 /** the world's waves and grains in the frame, given to every solver */
 const reframe = () => { cf.update(); for (const g of Object.values(gpus)) { g.setWaves(simWorld.waves); g.setGrains(simWorld.grains); } };
 /** a new size: the world made over about where it is (it stays put, in the frame and in the world) */
@@ -107,7 +108,7 @@ const applySize = (s: number) => {
   const c = centre(simPos());
   sized = s; cf.resize(s, c);
   const t = cf.toTrue(c);
-  world.near(t[0], t[2], true, REACH * s, MIN_GRAIN * s); reframe();
+  world.near(t[0], t[2], true, REACH * s, MIN_GRAIN * s);  baseGrains = world.grains; heavyN = -1; reframe();
   grow();
 };
 /** what it has grown into at its size: its feet (a round cell with soft nubs at its smallest, all of them by its first
@@ -126,7 +127,7 @@ const place = () => {
   sized = S; grow();
   // (the frame's origin under where it starts, on the floor)
   cf.reset(S, [s[0], floorHeight(world.waves, s[0], s[2]), s[2]]);
-  world.near(s[0], s[2], true, REACH * S, MIN_GRAIN * S);
+  world.near(s[0], s[2], true, REACH * S, MIN_GRAIN * S); baseGrains = world.grains; heavyN = -1;
   reframe();
   const at: [number, number, number] = [0, 0.09, 0];
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] + at[k];
@@ -569,7 +570,18 @@ function step(now: number) {
   const c = centre(pos());
   report.at = c;
   // (the grains it can meet: those near it, gathered again as it goes)
-  if (world.near(c[0], c[2], false, REACH * sized, MIN_GRAIN * sized)) { cf.grains(); for (const g of Object.values(gpus)) g.setGrains(simWorld.grains); }
+  // (and loose pieces too big for it to push, met as grains: gathered with them, and every half second)
+  const fresh = world.near(c[0], c[2], false, REACH * sized, MIN_GRAIN * sized);
+  if (fresh) baseGrains = world.grains;
+  if (fresh || clock - heavyAt > 0.5) {
+    heavyAt = clock;
+    const heavy = wild ? critters.obstacles(c[0], c[2], REACH * sized) : [];
+    if (fresh || heavy.length || heavyN) {
+      heavyN = heavy.length;
+      const all = new Float32Array(baseGrains.length + heavy.length); all.set(baseGrains); all.set(heavy, baseGrains.length);
+      world.grains = all; cf.grains(); for (const g of Object.values(gpus)) g.setGrains(simWorld.grains);
+    }
+  }
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
   // growth: the solvers and the hand follow its size; the view eases after it; saved every few seconds
   if (wild && Math.abs(critters.size / sized - 1) > 0.002) applySize(critters.size);

@@ -30,7 +30,7 @@ export class Soft {
   }
 
   /** follow `target` (set it first) for `dt` s (world null: no floor, as the menu's buttons float); `press`: points (world, flat xyz) that push it, each with reach `reach` */
-  step(dt: number, world: World | null, press: ArrayLike<number> | null, reach: number, stiff = 1) {
+  step(dt: number, world: World | null, press: ArrayLike<number> | null, reach: number, stiff = 1, lift = 0.0004) {
     const { n, x, v, target, last } = this;
     if (!this.ready) { x.set(target); last.set(target); v.fill(0); this.ready = true; return; }
     const m = Math.min(8, Math.max(1, Math.ceil(dt * 240))), h = dt / m, K = 700 * stiff, KL = 900, D = 16, PK = this.pressK;
@@ -60,7 +60,7 @@ export class Soft {
     }
     // (never through the floor)
     if (world) for (let i = 0; i < n; i++) {
-      const fl = floorHeight(world.waves, x[3 * i], x[3 * i + 2]) + 0.0004;
+      const fl = floorHeight(world.waves, x[3 * i], x[3 * i + 2]) + lift;
       if (x[3 * i + 1] < fl) { x[3 * i + 1] = fl; if (v[3 * i + 1] < 0) v[3 * i + 1] = 0; }
     }
   }
