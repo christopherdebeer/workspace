@@ -24,12 +24,14 @@ export async function segment(image) {
     for (let i = 0; i < ids.length; i++) if (d[j * ids.length + i] > d[ids[i] * ids.length + i]) ids[i] = j;
   return { w, h, ids, names: net.config.id2label };
 }
+export const movingClass = (s) =>
+  /^(person|car|bus|truck|boat|motorcycle|bicycle|animal|airplane|van|ship)$/i.test(s);
 export function staticMask(seg, w, h) {
   const result = new Uint8Array(w * h),
     margin = 1;
   const moving = new Set(
     Object.entries(seg.names)
-      .filter(([, s]) => /^(person|car|bus|truck|boat|motorcycle|bicycle|animal|airplane|van|ship)$/i.test(s))
+      .filter(([, s]) => movingClass(s))
       .map(([k]) => +k),
   );
   const keep = seg.ids.map((_, i) => {

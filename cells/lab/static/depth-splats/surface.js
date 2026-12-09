@@ -1,5 +1,5 @@
 import { calibrate, median, mm, mv, sub, tr, scale } from './pose.js';
-import { staticMask } from './segment.js';
+import { staticMask, movingClass } from './segment.js';
 export function calibratedFrame(frame, pose, depth, worldScale) {
   const aspect = frame.im.width / frame.im.height,
     w = Math.max(8, Math.round(320 * Math.min(1, aspect))),
@@ -13,7 +13,9 @@ export function calibratedFrame(frame, pose, depth, worldScale) {
   if (!fit) return null;
   const valid = staticMask(frame.seg, w, h),
     z = new Float32Array(w * h),
-    classes = new Uint8Array(w * h);
+    classes = new Uint8Array(w * h),
+    actorZ = new Float32Array(w * h),
+    photoZ = new Float32Array(w * h);
   const maxZ = 10 * median(pose.landmarks.map((p) => p[2]));
   for (let i = 0; i < z.length; i++) {
     const u = ((i % w) + 0.5) / w,
@@ -22,6 +24,8 @@ export function calibratedFrame(frame, pose, depth, worldScale) {
     if (!(q > 1 / maxZ)) valid[i] = 0;
     z[i] = valid[i] ? worldScale / q : 1;
     classes[i] = frame.seg.ids[Math.floor(v * frame.seg.h) * frame.seg.w + Math.floor(u * frame.seg.w)];
+    photoZ[i] = q > 1 / maxZ ? worldScale / q : worldScale * maxZ;
+    if (q > 1 / maxZ && movingClass(frame.seg.names[classes[i]])) actorZ[i] = worldScale / q;
   }
   return {
     w,
@@ -29,6 +33,8 @@ export function calibratedFrame(frame, pose, depth, worldScale) {
     aspect,
     z,
     classes,
+    actorZ,
+    photoZ,
     valid,
     pose: {
       R: [pose.R.slice(0, 3), pose.R.slice(3, 6), pose.R.slice(6, 9)],

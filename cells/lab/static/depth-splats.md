@@ -1,5 +1,28 @@
 # Depth Splats
 
+## Accumulate from a video
+
+Open a file, Rushes take or camera in **Capture**. There are two ways to add it to the same browser project.
+
+- **Accumulate** follows playback from the current position. It samples up to 40 changing frames, masks moving classes and periodically solves the camera path. **Finish capture** stops sampling and lets the solve finish. The first useful set can appear after the clip ends on a slower device. A new solve replaces its own provisional reconstruction, so successive solves cannot vote for themselves.
+- **Set → Build set** scans a complete seekable clip or a Goldberg preset. It selects sharp keyframes across the duration. When a Bake is available, sampling seeks to matching baked times and reuses those depth maps. Other frames get fresh depth. Both paths show calibrated surfaces as they accumulate. Sideways motion, visible stationary texture and overlapping views help. A stationary camera, a pure pan or a cut may prevent a solve.
+
+For a locked shot, select **Fixed camera** in Set before building or following the current video. Frames must agree on stationary background edges. Moving people can uncover new parts of the room even without camera motion. Depth comes from the image model, aligned on unchanged pixels. Repeated frames receive no triangulation credit.
+
+Use **Measure accumulation** to compare the selected observation with the accumulated observations at the same camera. It excludes performances and refinements and reports how many initially empty pixels were filled.
+
+Each build has its own coordinates. To combine surveys, select an observation in one, open **Align photographs or sets**, choose a placed reference in another, enable the whole-set option and match three widely spaced static landmarks. This copies the enabled video observations into the reference set, transforms all cameras together and recomputes support. The original set remains available. Inspect the result for drift or conflicting geometry.
+
+## Separate the set from the performance
+
+In **View / Export**, orbit the room, then enable **Show people and moving objects**. Scrub **Moment** or press **Play** while the inspection camera stays put. Pause and orbit to examine a single pose. The performance consists of retained keyframes. Large camera moves can expose missing sides of bodies. Older projects need a new build to recover discarded foreground depth.
+
+Moving pixels keep their own calibrated depth and never vote for static geometry. A depth comparison lets nearer parts of the room occlude the selected performance. Segmentation errors can leave fragments in the room or holes in a person. Person numbers are tentative tracks inferred from reprojection into recent frames. Correct labels with the brush. For a moving prop, label it and use **Move label to performance** on each relevant observation.
+
+**Keep the whole source photograph** projects the selected moment's complete image, using the accumulated room behind it. This helps preserve faces and fine details near the original camera. Turn the performance off to judge static coverage. A filled pixel can still be wrong.
+
+Both sheet formats record the selected moment. Queued views retain their individual moments. Returned performance sheets start excluded from the static set. Use Selected only to inspect a return, or enable it for its linked moment. Save a project backup to retain the full sequence. Processing and storage stay in the browser. Model files, OpenCV and selected remote media download as needed.
+
 ## Capture, Set and View / Export
 
 In **Capture**, choose a Rushes take or a video file, or use Camera and Record. Live and Bake preview the depth splats. Choose **Set → Current video or recorded take → Build set** to track the camera, fit each keyframe’s inverse depth to triangulated landmarks, and build its textured mesh. The Goldberg A, B and joint presets use the same pipeline with a frozen list of training keyframes. A sideways camera move gives the tracker parallax. A pan from one position can leave it without a usable starting pair.

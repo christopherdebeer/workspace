@@ -53,8 +53,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button id="fwd" class="step" aria-label="Next frame">›</button>
   <button id="live" aria-pressed="true">Live</button>
   <button id="bake">Bake</button>
-  <button id="setbtn">Set</button>
-  <button id="studioBtn">View / Export</button>
+  <button hidden id="accumulate">Accumulate</button>
+  <button hidden id="setbtn">Set</button>
+  <button id="studioBtn">Return to scene</button>
  </div>
  <div class="row">
   <button id="edges">Edges: clean</button>
@@ -575,7 +576,7 @@ async function setSource(kind, url, motion = null) {
   } else video.src = url;
   if (kind === 'take') $('save').hidden = false;
   setLive(true);
-  video.play().catch(() => { $('play').textContent = 'Play'; });
+  if (!studioOpen) video.play().catch(() => { $('play').textContent = 'Play'; });
   hint(model ? '' : 'Loading the depth model the first time takes a moment.');
 }
 video.addEventListener('loadedmetadata', () => {
@@ -761,7 +762,9 @@ $('time').oninput = (e) => { if (video.duration) video.currentTime = e.target.va
 $('live').onclick = () => setLive(!S.live || !!baked);
 $('bake').onclick = bake;
 let studioOpen = false, videoStarted = false;
-async function studio(stage = 'set', preset) {
+async function studio(stage = 'set', preset,follow=false) {
+  if(typeof recorder!=='undefined'&&recorder?.state==='recording'){status('Finish recording before building a set');return;}
+  if(bakeState){status('Finish the bake first');return;}
   studioOpen = true;
   video.pause();
   try {
@@ -769,12 +772,33 @@ async function studio(stage = 'set', preset) {
     const assetBase = new URL(ASSETS, location.href);
     const depth = im => depthOf({c: im}, im.width / im.height);
     await openStudio({
-      stage, preset, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
-      build: async (preset, status) => {
+      video, sources: $("source"), openFile: () => $("file").click(), camera: () => $("camera").click(), choose: url => setSource("hls",url), stage, preset, follow, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
+      build: async (preset, status,options={}) => {
         const {buildVideoSet} = await import(new URL('pipeline.js', assetBase));
         if (!preset && video.readyState < 2) throw Error('Choose a video in Capture first');
         const motion = video.src === take?.url ? take.log : fileMotion;
-        return buildVideoSet({video, preset, base: assetBase, log: preset ? null : motion, fov: P.fov, status, depth, segment: segmentOf});
+        const maps=new Map(),start=video.currentTime;
+        const cachedDepth=(im,t)=>{
+          if(!options.follow&&!preset&&baked?.frames.length&&Number.isFinite(t)){
+            const b=baked.frames[nearest(baked.frames,t)];
+            if(Math.abs(b.t-t)<.001)return {w:baked.gw,h:baked.gh,d:Float32Array.from(b.n,x=>x/65535),origin:'Bake'};
+          }
+          return depth(im);
+        };
+        // Seek the colour to the actual baked timestamp. Never attach a nearby
+        // depth map to a different decoded picture during free playback.
+        const sampleTime=t=>{
+          if(!baked?.frames.length)return t;
+          const b=baked.frames[nearest(baked.frames,t)];
+          return Math.abs(t-b.t)<=.51/baked.fps?b.t:t;
+        };
+        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,fixed:options.fixed,progress:options.progress});
+        if(options.follow){
+          const {followVideo}=await import(new URL('performance.js',assetBase));
+          return followVideo(video,async(frames,report)=>{const r=await solve(frames,report);await options.progress(r.views);return r},options.stopped,status,options.preview);
+        }
+        try{return await solve(null,status)}finally{if(!preset&&Number.isFinite(video.duration))video.currentTime=start}
+
       },
       capture: () => {
         if (video.readyState >= 2) {
@@ -789,6 +813,7 @@ async function studio(stage = 'set', preset) {
   } catch(e) {studioOpen=false; status('Studio · '+e.message); console.error(e);}
 }
 $('studioBtn').onclick=()=>studio('view');
+$('accumulate').onclick=()=>studio('set',null,true);
 $('setbtn').onclick=()=>studio('set');
 $('reset').onclick = sourceCamera;
 $('more').onclick = (e) => { const o = $('panel').classList.toggle('closed'); e.target.setAttribute('aria-pressed', String(!o)); };
@@ -839,7 +864,7 @@ $('panel').classList.add('closed');
   try { frame = await sampleFrame(); dirty = true; status('a frame made earlier · choose a take to unfold'); } catch { status('choose a video'); }
   if (PREVIEW) return;
   if (Q.has('set')) await studio('set', ['A','B','AB'].includes(Q.get('set')) ? Q.get('set') : 'A');
-  else if (Q.has('studio')) await studio('legacy'); else await startVideo();
+  else if (Q.has('capture')) await startVideo(); else { startVideo(); await studio('legacy'); }
 })();
 async function startVideo() {
   videoStarted=true;
@@ -847,6 +872,7 @@ async function startVideo() {
     // (just after a deploy the cell can be slow to answer its first asks: try once more)
     const takes = await rushesTakes().catch(() => new Promise((r) => setTimeout(r, 2500)).then(rushesTakes)), sel = $('source');
     sel.innerHTML = '<option value="">Rushes take…</option>' + takes.map((t) => `<option data-kind="hls" value="${t.url}">${t.label.replace(/</g, '&lt;')}</option>`).join('');
+    if(video.srcObject || video.getAttribute('src'))return;
     const want = Q.get('take') ?? (Q.has('src') ? null : '17179ca1'), t = takes.find((x) => x.key === want);
     if (Q.get('src')) setSource('file', Q.get('src'));
     else if (t) { sel.value = t.url; setSource('hls', t.url); }

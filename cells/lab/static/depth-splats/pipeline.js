@@ -2,7 +2,7 @@ import { sampleVideo, trackFrames } from './capture.js';
 import { calibratedFrame, addSurface } from './surface.js';
 import { median, calibrate } from './pose.js';
 class DepthCalibrationError extends Error {}
-export async function reconstruct(frames, poses, depthOf, status) {
+export async function reconstruct(frames, poses, depthOf, status, progress) {
   const anchor = poses.find(Boolean),
     size = anchor ? 2 / median(anchor.landmarks.map((p) => p[2])) : 0;
   if (!size) throw new DepthCalibrationError('No calibrated camera scale');
@@ -20,7 +20,10 @@ export async function reconstruct(frames, poses, depthOf, status) {
     o.sourceFrame = frame.id;
     o.sourceTime = frame.t;
     o.sourceClip = frame.clip;
+    o.depthSource = depth.origin || 'estimated';
     addSurface(views, o);
+    if (progress && views.length >= 2 && (views.length === 2 || views.length % 5 === 0))
+      await progress(views);
   }
   if (views.length < 2)
     throw new DepthCalibrationError('Fewer than two keyframes have a reliable depth calibration');
@@ -64,12 +67,27 @@ export function releaseMovie(video) {
   video.load();
   if (src.startsWith('blob:')) URL.revokeObjectURL(src);
 }
-export async function buildVideoSet({ video, log, preset, base, depth, fov, status, segment }) {
+export async function buildVideoSet({
+  video,
+  log,
+  preset,
+  base,
+  depth,
+  fov,
+  status,
+  segment,
+  supplied,
+  maps = new Map(),
+  sampleTime,
+  progress,
+  fixed,
+}) {
   let frames = [],
     manifest;
   const movies = {};
   try {
-    if (preset) {
+    if (supplied) frames = supplied;
+    else if (preset) {
       manifest = await (await fetch(new URL('set.json', base))).json();
       for (const clip of preset) {
         status(`Loading Goldberg ${clip}`);
@@ -86,17 +104,28 @@ export async function buildVideoSet({ video, log, preset, base, depth, fov, stat
     } else {
       video.pause();
       status('Selecting sharp, changing keyframes');
-      frames = await sampleVideo(video);
+      frames = await sampleVideo(video, undefined, 24, sampleTime);
+    }
+    if (fixed && !preset) {
+      const { fixedSet } = await import('./fixed.js');
+      return fixedSet(frames, {
+        depth,
+        segment: segment || (await import('./segment.js')).segment,
+        fov,
+        status,
+        progress,
+        maps,
+      });
     }
     let poses = await trackFrames(frames, fov, log, status, segment),
       result;
-    const maps = new Map();
+
     const loadDepth = async (im, id) => {
       if (!maps.has(id)) maps.set(id, await depth(im, id));
       return maps.get(id);
     };
     try {
-      result = await reconstruct(frames, poses, loadDepth, status);
+      result = await reconstruct(frames, poses, loadDepth, status, progress);
     } catch (e) {
       if (!(e instanceof DepthCalibrationError)) throw e;
       status('Checking alternative starting pairs against their image depth');
@@ -116,7 +145,7 @@ export async function buildVideoSet({ video, log, preset, base, depth, fov, stat
         return true;
       };
       poses = await trackFrames(frames, fov, log, status, segment, accept);
-      result = await reconstruct(frames, poses, loadDepth, status);
+      result = await reconstruct(frames, poses, loadDepth, status, progress);
     }
     let reliability;
     if (preset === 'A') {

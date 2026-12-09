@@ -1,3 +1,4 @@
+import { associatePeople } from './performance.js';
 import { trajectory, referenceCamera } from './trajectory.js';
 import { openMovie, releaseMovie } from './pipeline.js';
 import { seekVideo } from './capture.js';
@@ -241,7 +242,7 @@ export function renderer(canvas) {
       `#version 300 es
  precision highp float;
  in vec2 uv;in float depth;in vec3 camPoint,sourceRay;
- uniform sampler2D photo,mask,palette,evidence;uniform int mode,only,tracked,own,refined,preferred,guided,restrictFill;
+ uniform sampler2D photo,mask,palette,evidence,roomDepth;uniform int actor;uniform int mode,only,tracked,own,refined,preferred,guided,restrictFill;
  uniform vec3 tint;uniform vec2 sampling;out vec4 color;
  void main(){
    int k=int(texture(mask,uv).r*255.+.5);vec4 label=texelFetch(palette,ivec2(k,0),0);
@@ -255,6 +256,12 @@ export function renderer(canvas) {
    float z=gl_FragCoord.z;
    if(guided!=0){float layer=preferred!=0?0.:refined!=0?.35:confidence<.42?.55:.1;
      z=layer+.07*(1.-confidence)+.02*gl_FragCoord.z;}gl_FragDepth=z;
+   if(actor!=0){
+     vec4 back=texelFetch(roomDepth,ivec2(gl_FragCoord.xy),0);
+     float q=dot(round(back.rg*255.),vec2(256.,1.));
+     if(actor==1&&back.a>.5&&depth>1.04*2.*q/max(1.,65534.-q))discard;
+     confidence=.18;gl_FragDepth=gl_FragCoord.z;
+   }
    if(mode==5){float d=clamp(floor(65534.*depth/(depth+2.)+.5),1.,65533.);color=vec4(floor(d/256.),mod(d,256.),float(k),255.)/255.;return;}
    vec3 c=src.rgb;
    if(mode==1)c=k==0?c*.32:mix(c,label.rgb,.72);
@@ -365,10 +372,108 @@ export function renderer(canvas) {
       ],
     };
   }
-  function draw(obs, p, mode, only, pal) {
+  // A fixed inspection camera can reuse the same room colour and depth while
+  // stepping through poses. Cache by actual geometry handles and view settings.
+  let actorMesh = null,
+    cacheKey = '',
+    handles = [],
+    room = new Map();
+  const readFB = gl.createFramebuffer();
+  function clearRoom() {
+    for (const t of room.values()) gl.deleteTexture(t);
+    room.clear();
+    handles = [];
+    cacheKey = '';
+  }
+  function draw(obs, p, mode, only, pal, performer = null, photo = false) {
+    if (!performer?.actorZ) {
+      if (actorMesh) {
+        free(actorMesh);
+        actorMesh = null;
+      }
+      clearRoom();
+      return pass(obs, p, mode, only, pal);
+    }
+    const key = JSON.stringify([
+      canvas.width,
+      canvas.height,
+      p,
+      only,
+      Array.from(pal),
+      obs.map(([o, r, , pref]) => [o.id, o.pose, r, pref]),
+    ]);
+    if (key !== cacheKey || obs.some(([o], i) => !o.g || handles[i] !== o.g)) {
+      clearRoom();
+      cacheKey = key;
+    }
+    function layer(channel) {
+      if (room.has(channel)) return room.get(channel);
+      pass(obs, p, channel, only, pal);
+      handles = obs.map(([o]) => o.g);
+      const t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, canvas.width, canvas.height, 0);
+      if (room.size >= 3) {
+        const old = [...room.keys()].find((k) => k !== 5);
+        gl.deleteTexture(room.get(old));
+        room.delete(old);
+      }
+      room.set(channel, t);
+      return t;
+    }
+    const depth = layer(5),
+      color = layer(mode);
+    const z = (photo && performer.photoZ) || performer.actorZ;
+    if (actorMesh?.source !== performer || actorMesh?.baseMesh !== performer.g || actorMesh?.map !== z) {
+      if (actorMesh) free(actorMesh);
+      actorMesh = {
+        source: performer,
+        baseMesh: performer.g,
+        map: z,
+        pose: performer.pose,
+        im: performer.im,
+        w: performer.w,
+        h: performer.h,
+        aspect: performer.aspect,
+        m: performer.m,
+        z: z.map((v) => v || 1),
+        valid: Uint8Array.from(z, (v) => (v > 0 ? 255 : 0)),
+      };
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, readFB);
+    gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+    gl.blitFramebuffer(
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+      gl.COLOR_BUFFER_BIT,
+      gl.NEAREST,
+    );
+    gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, depth);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    // A photograph taken at this optical centre already resolves visibility.
+    const sameCentre = Math.hypot(...performer.pose.t.map((x, i) => x - p.t[i])) < 1e-5;
+    pass([[actorMesh, 0, [0.9, 0.42, 0.79], false]], p, mode, only, pal, photo && sameCentre ? 2 : 1);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  function pass(obs, p, mode, only, pal, actor = false) {
+    gl.uniform1i(U('actor'), Number(actor));
+    gl.uniform1i(U('roomDepth'), 4);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (!actor) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let pt = texture(2, 'palette', pal, 256, 1);
     gl.uniform1i(U('mode'), mode);
     gl.uniform1i(U('only'), only);
@@ -427,7 +532,7 @@ async function tag(blob, data) {
 async function metadata(file) {
   const signature = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   if (signature[0] !== 137 || dec.decode(signature.slice(1, 4)) !== 'PNG') return;
-  for (let pos = 8; pos + 12 <= file.size; ) {
+  for (let pos = 8; pos + 12 <= file.size;) {
     const head = new Uint8Array(await file.slice(pos, pos + 20).arrayBuffer()),
       n = new DataView(head.buffer).getUint32(0),
       end = pos + n + 12;
@@ -493,12 +598,12 @@ const html = `<style>
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:52% 48%}header,footer{padding:5px 9px}header b{font-size:15px}#count{font-size:10px}#rail{padding:4px}#rail img{width:36px;height:26px;display:inline-block;vertical-align:middle;margin-right:4px}#rail button{width:116px;padding:3px}#tools{padding:4px}button,select,input{font-size:13px;min-height:34px;padding:4px 6px}#legend{padding:2px 8px}aside{border-top:1px solid #474b50}#blank b{font-size:17px}#blank p{font-size:12px}}
 :host([data-stage=view]) aside{display:flex;flex-direction:column}:host([data-stage=view]) #channelPanel{order:-2}:host([data-stage=view]) #goldbergCompare{order:-1}.setOnly,.viewOnly{display:none}:host([data-stage=set]) .setOnly,:host([data-stage=view]) .viewOnly,:host([data-stage=legacy]) .setOnly,:host([data-stage=legacy]) .viewOnly{display:block}nav{display:flex;gap:5px}nav [aria-current=page]{color:#f4bc77;border-color:#f4bc77}#confidenceReadout{font-variant-numeric:tabular-nums;font-size:12px;color:#c6cbce;padding:0 12px}#confidenceBars{display:inline-flex;width:40px;height:16px;gap:2px;align-items:flex-end;vertical-align:middle;margin-right:6px}#confidenceBars i{width:8px;background:#f4bc77}#compareCanvas{position:absolute;pointer-events:none;background:transparent}
 </style>
-<header><b>Depth Splats</b><nav aria-label="Stage"><button id="close">Capture</button><button id="setStage">Set</button><button id="viewStage">View / Export</button></nav><small id="count"></small></header>
+<header><b>Depth Splats</b><nav aria-label="Scene controls"><button id="inputs">Add</button><button id="layers">Layers</button><button id="outputs">Export</button><button id="close">Advanced</button></nav><button id="finishLive" hidden>Finish capture</button><small id="count"></small></header>
 <main><div id="stage"><div id="tools" class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option><option value="confidence">Confidence</option></select><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button><button id="pin">+ View</button><button id="done" hidden>Finish editing</button></div>
-<div id="well"><canvas id="gl"></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><div id="blank"><b>Start with a photograph</b><p>Add a still, split a sheet or bring in the current video frame. Your project stays in this browser.</p><button id="sample" class="primary">Use current frame</button></div></div>
+<div id="well"><canvas id="gl"></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><div id="blank"><b>Add a video, image or sheet</b><p>Add a still, split a sheet or press Play to collect views. Your project stays in this browser.</p><button id="sample" class="primary">Use current frame</button></div></div>
 <div id="confidenceReadout" aria-live="off"><span id="confidenceBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="confidenceText"></span></div><div id="legend">Drag to orbit · wheel or pinch to move closer</div><div id="rail"></div></div>
-<aside>
-<section class="setOnly"><h3>Build from video</h3><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · counter</option><option value="B">Goldberg B · seating</option><option value="AB">Goldberg A + B</option></select><button class="primary" id="buildSet">Build set</button></div><p>Move the camera sideways to reveal surfaces. People and moving-object classes are excluded. A recorded take can supply rotation.</p></section>
+<aside><p id="legacyHint" hidden>This older set contains only static surfaces. Build it again to retain performances.</p><section id="performance" style="order:-3" hidden><h3>Performance</h3><div class="row"><label><input type="checkbox" id="showActors"> Show people and moving objects</label><button id="playPoses">Play</button></div><label><input type="checkbox" id="photoPose"> Keep the whole source photograph</label><p>Use its visible surfaces and fill gaps from the set. Leave off to isolate moving subjects.</p><label>Moment <input id="moment" type="range" min="0" max="0" value="0"><output id="stamp"></output></label><p>One retained frame at a time. Pink in Evidence. Check provisional person labels and occlusions before exporting. Older sets need rebuilding to recover people.</p></section>
+<section class="setOnly"><h3>Video options</h3><label><input id="fixed" type="checkbox"> Fixed camera · current video only</label><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · counter</option><option value="B">Goldberg B · seating</option><option value="AB">Goldberg A + B</option></select><button class="primary" id="buildSet">Scan full clip</button><button id="followVideo">Accumulate during playback</button></div><canvas id="previewLive" width="240" height="135" hidden></canvas><p>Scan processes the full clip. Accumulate follows the current video or camera, keeping up to 40 changing frames and updating the set as camera solves finish. Move sideways for parallax. Moving classes stay in a separate performance.</p></section>
 <section><h3>Add observations</h3>
 <div class="row"><select id="layout" aria-label="Import layout"><option value="one">Individual images</option><option value="grid">Split a sheet</option></select><select id="kind" aria-label="Origin"><option value="observed">Observed</option><option value="generated">Generated / refined</option></select></div>
 <div class="row" id="grid"><label>Columns <input id="cols" type="number" min="1" max="12" value="2"></label><label>Rows <input id="rows" type="number" min="1" max="12" value="2"></label><label>Gutter px <input id="gap" type="number" min="0" value="0"></label><label>Margin px <input id="margin" type="number" min="0" value="0"></label></div>
@@ -512,16 +617,16 @@ const html = `<style>
 <p>Use aligned greyscale depth or an OpenGL normal map. Flat images need depth before they have parallax.</p>
 <div class="row"><button id="plate">Add empty plate…</button><button id="fit">Refit plate</button><button id="remove">Remove</button></div>
 <p>Use a people-free version from the same camera. The plate fills gaps behind the original.</p></section>
-<section class="setOnly"><h3>Segment across views</h3><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
+<section class="setOnly"><h3>Segment across views</h3><div id="poseMask" hidden><button id="isolateMotion">Move label to performance</button><p>For a moving prop, paint or choose its label on this frame. Moving it removes those pixels from static votes.</p></div><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
 <div class="row"><label><input type="checkbox" id="visible" checked> Visible in set</label><label><input type="checkbox" id="solo"> Solo</label></div>
 <div class="row"><button id="paint">Paint</button><button id="wand">Depth wand</button><button id="erase">Erase</button><button id="undo">Undo mask</button></div>
 <label>Brush <input type="range" id="size" min="1" max="32" value="5"></label><label>Wand tolerance <input type="range" id="tol" min="2" max="80" value="15"></label>
 <div class="row"><button id="semantic">Auto segment</button><button id="batch">Segment all sources</button><button id="mask">Add mask…</button><button id="saveMask">Save mask</button><button id="transfer">Project labels</button></div>
 <p>Labels are shared across observations. Auto uses an optional local scene model and fills unlabelled pixels. Split people into named parts with the brush or a white-on-black mask. Project labels from the reference after alignment.</p></section>
-<details class="setOnly"><summary>Align photographs</summary><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
+<details class="setOnly"><summary>Align photographs or sets</summary><label><input id="whole" type="checkbox"> Match 3 points for the whole video set</label><p>Copies its enabled video observations into the reference set and recomputes support. Originals stay separate. Pick static details.</p><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
 <div class="row"><select id="ref" aria-label="Reference observation"></select><button id="match">Match 3 points</button><button id="same">Same camera</button></div>
 <div class="row"><label>Horizontal FOV <input type="number" id="fov" min="12" max="120" value="50"></label><label><input id="placed" type="checkbox"> Placed</label></div>
-<p id="alignment"></p></details><section><h3>Source selection</h3><label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label></section>
+<p id="alignment"></p></details><section><h3>Source selection</h3><button id="compareCoverage">Measure accumulation</button><p id="gain"></p><label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label></section>
 <section id="goldbergCompare" hidden><h3>Goldberg reference frames</h3><div class="row"><select id="targetFrame" aria-label="Reference frame"></select><select id="compareMode" aria-label="Compare reference"><option value="fused">Set</option><option value="target">Reference</option><option value="wipe">Wipe</option><option value="error">Luminance error</option></select><button id="targetGo">View frame</button></div><label id="wipeControl" hidden>Wipe <input id="wipePosition" type="range" min="0" max="100" value="50"></label><p id="comparison"></p></section>
 <section class="viewOnly" id="channelPanel"><h3>Export current view</h3><div class="row"><label>Tile width <select id="width"><option>512</option><option selected>1024</option><option>1536</option></select></label><button id="channels" class="primary">Save 2×2 PNG</button></div><p>Image and editable depth above, camera normals and segments below. Choose its Return layout if your editor removes PNG metadata.</p></section>
 <section class="viewOnly"><h3>Multi-view sheet</h3><p>Orbit and tap + View for each angle, or make a sweep. Sheets run left to right, then down.</p>
@@ -595,8 +700,10 @@ export async function openStudio(api) {
       });
   async function run(fn) {
     if (busy) return msg('Wait for the current operation to finish');
+    pausePoses();
     busy = true;
-    root.querySelector('aside').inert = true;
+    $('pin').disabled = true;
+    root.querySelector('aside').inert=true;
     root.querySelector('nav').inert = true;
     try {
       await fn();
@@ -604,7 +711,9 @@ export async function openStudio(api) {
       fail(e);
     } finally {
       busy = false;
-      root.querySelector('aside').inert = false;
+      $('pin').disabled = false;
+      root.querySelector('aside').inert=false;
+      for(const node of root.querySelector('aside').children) node.inert=false;
       root.querySelector('nav').inert = false;
       refresh();
     }
@@ -612,7 +721,89 @@ export async function openStudio(api) {
   function on(k, fn) {
     $(k).onclick = () => run(fn);
   }
+  let moment = null,
+    playTimer = null,
+    finish = false;
+  function pausePoses() {
+    clearTimeout(playTimer);
+    playTimer = null;
+    $('playPoses').textContent = 'Play moments';
+  }
+  function moments(anchor = cur) {
+    return items
+      .filter((o) => o.actorZ && o.group === anchor?.group && (o.enabled || o === anchor))
+      .sort(
+        (a, b) =>
+          String(a.sequence || a.sourceClip || '').localeCompare(String(b.sequence || b.sourceClip || '')) ||
+          a.sourceTime - b.sourceTime,
+      );
+  }
+  function syncMoment() {
+    const seq = moments();
+    $('performance').hidden = !seq.length;
+    if (!seq.length) {
+      moment = null;
+      return;
+    }
+    let i = seq.findIndex((o) => o.id === moment);
+    if (i < 0) i = Math.max(0, seq.indexOf(cur));
+    const o = seq[i];
+    $('photoPose').disabled = !o.photoZ;
+    moment = o.id;
+    $('moment').max = seq.length - 1;
+    $('moment').value = i;
+    $('stamp').textContent =
+      (o.sourceClip || '') + ' ' + o.sourceTime.toFixed(2) + ' s · ' + (i + 1) + ' / ' + seq.length;
+  }
+  const activePose = () => ($('showActors').checked ? moment : null);
+  function moveMoment(i) {
+    if($('feed')) { $('feed').hidden=true; $('toggleFeed').textContent='Video'; }
+    clearComparison();
+    moment = moments()[i]?.id;
+    $('showActors').checked = true;
+    syncMoment();
+    draw();
+    save();
+  }
+  $('photoPose').onchange = () => {
+    clearComparison();
+    draw();
+    save();
+  };
+  $('moment').oninput = () => {
+    pausePoses();
+    moveMoment(+$('moment').value);
+  };
+  $('showActors').onchange = () => {
+    pausePoses();
+    clearComparison();
+    draw();
+    save();
+  };
+  $('playPoses').onclick = () => {
+    if (playTimer) return pausePoses();
+    const seq = moments();
+    if (!seq.length) return;
+    $('playPoses').textContent = 'Pause';
+    function tick() {
+      let i = (+$('moment').value + 1) % seq.length;
+      moveMoment(i);
+      playTimer = setTimeout(
+        tick,
+        clamp(1000 * ((seq[i + 1]?.sourceTime ?? seq[i].sourceTime + 0.4) - seq[i].sourceTime), 100, 1300),
+      );
+    }
+    tick();
+  };
+  $('finishLive').onclick = () => {
+    finish = true;
+    $('finishLive').disabled = true;
+    msg('Finishing the current solve…');
+  };
   function blank() {
+    pausePoses();
+    moment = null;
+    $('showActors').checked = false;
     items.forEach(rr.free);
     items = [];
     labels = [
@@ -640,10 +831,20 @@ export async function openStudio(api) {
     agreement,
     violations,
     fillConfidence,
+    actorZ,
+    photoZ,
     ...o
   }) {
     const entry = { ...o, z: pack(z), m: bytes(m), autoLabels: bytes(autoLabels) };
-    for (const [key, values] of Object.entries({ valid, support, agreement, violations, fillConfidence }))
+    for (const [key, values] of Object.entries({
+      valid,
+      support,
+      agreement,
+      violations,
+      fillConfidence,
+      actorZ,
+      photoZ,
+    }))
       if (values) entry[key] = bytes(new Uint8Array(values.buffer, values.byteOffset, values.byteLength));
     return entry;
   }
@@ -655,6 +856,9 @@ export async function openStudio(api) {
       pins,
       ...(full ? { sheets } : { sheetIds: sheets.map((s) => s.id) }),
       current: cur?.id,
+      moment,
+      photoPose: $('photoPose').checked,
+      showActors: $('showActors').checked,
       ...(full ? { items: items.map(itemRecord) } : { ids: items.map((o) => o.id) }),
     };
   }
@@ -671,6 +875,8 @@ export async function openStudio(api) {
       if (z.length !== o.w * o.h || m.length !== z.length) throw Error('Invalid map size');
       for (const [key, Type] of Object.entries({
         valid: Uint8Array,
+        actorZ: Float32Array,
+        photoZ: Float32Array,
         fillConfidence: Uint8Array,
         support: Uint16Array,
         agreement: Float32Array,
@@ -692,6 +898,10 @@ export async function openStudio(api) {
     items = list;
     ({ project, labels, pins, sheets } = d);
     select(items.find((o) => o.id === d.current) || items[0]);
+    moment = d.moment;
+    $('photoPose').checked = !!d.photoPose;
+    $('showActors').checked = !!d.showActors;
+    refresh();
   }
   let timer,
     revision = 0,
@@ -700,7 +910,11 @@ export async function openStudio(api) {
     dirtySheets = new Map(),
     removed = new Set();
   function save(o) {
-    if (o) dirtyItems.set(o.id, o);
+    if (o) {
+      dirtyItems.set(o.id, o);
+      lastGain = null;
+      $('gain').textContent = '';
+    }
     clearTimeout(timer);
     const version = ++revision;
     $('saved').textContent = 'Saving…';
@@ -747,8 +961,12 @@ export async function openStudio(api) {
     save();
   }
   function select(o) {
+    pausePoses();
+    moment = o?.performance || o?.id;
+    if (o?.performance) $('showActors').checked = true;
     clearComparison();
     cur = o;
+    if(o && $('feed')) { $('feed').hidden=true; $('toggleFeed').textContent='Video'; }
     undo = [];
     tool = '';
     match = null;
@@ -773,29 +991,77 @@ export async function openStudio(api) {
     }
   }
   new ResizeObserver(resize).observe($('well'));
-  function sources(p, anchor = cur) {
+  function sources(p, anchor = cur, poseId = activePose()) {
     let list = items.filter(
       (o) =>
         (o === anchor ||
           (!$('single').checked && anchor?.placed && o.placed && o.enabled && anchor.group === o.group)) &&
+        (!o.performance || o.performance === poseId || (o === anchor && $('single').checked)) &&
         ($('generated').checked || o.kind === 'observed' || o === anchor),
     );
     for (let o of items) if (o.g && !list.includes(o)) rr.free(o);
     return rankSources(list, p, $('prefer').checked || $('single').checked ? anchor : null);
   }
+  on('compareCoverage', () => {
+    const a = need(),
+      p = camera(),
+      W = 480,
+      H = Math.round(W / a.aspect),
+      before = $('single').checked,
+      generated = $('generated').checked;
+    function coverage(single) {
+      $('single').checked = single;
+      draw(p, a, W, H, 6, null, false);
+      const c = canvasImage(gl, W, H, true);
+      return ctx(c).getImageData(0, 0, W, H).data;
+    }
+    try {
+      if (a.kind !== 'observed') throw Error('Select an observed camera to compare coverage.');
+      $('generated').checked = false;
+      const one = coverage(true),
+        all = coverage(false);
+      let initial = 0,
+        total = 0,
+        filled = 0;
+      for (let i = 3; i < one.length; i += 4) {
+        if (one[i]) initial++;
+        if (all[i]) total++;
+        if (!one[i] && all[i]) filled++;
+      }
+      const n = W * H,
+        percent = (x, d = n) => ((100 * x) / d).toFixed(1) + '%';
+      $('gain').textContent =
+        'Static coverage at this view · selected ' +
+        percent(initial) +
+        ' · accumulated ' +
+        percent(total) +
+        ' · ' +
+        (initial === n ? 'no initial gaps' : percent(filled, n - initial) + ' of gaps filled') +
+        '. Excludes performances and refinements. Coverage measures visibility, not accuracy.';
+      lastGain = JSON.stringify([a.id, p]);
+    } finally {
+      $('single').checked = before;
+      $('generated').checked = generated;
+      draw();
+    }
+  });
+
   function reliability(anchor, contributors) {
     if (!contributors.length || contributors.some((o) => o.preset !== 'A' || !o.support)) return;
     return items.find((o) => o.group === anchor.group && o.reference)?.reference.reliability;
   }
-  let histogramTimer;
+  let histogramTimer, lastGain;
   function draw(
     p = camera(),
     anchor = cur,
     w = 0,
     h = 0,
     mode = $('mode').selectedIndex === 5 ? 6 : $('mode').selectedIndex,
+    poseId = activePose(),
+    photo = $('photoPose').checked,
   ) {
     if (!anchor) return;
+    if (!w && lastGain !== JSON.stringify([anchor.id, p])) $('gain').textContent = '';
     let W =
         w ||
         Math.min(
@@ -810,14 +1076,30 @@ export async function openStudio(api) {
     }
     let pal = new Uint8Array(1024);
     labels.forEach((l, i) => pal.set([...palette(i), l.on ? 255 : 0], i * 4));
-    const obs = sources(p, anchor),
+    const obs = sources(p, anchor, poseId),
       only = $('solo').checked ? selected() : -1;
-    rr.draw(obs, p, mode, only, pal);
+    rr.draw(
+      obs,
+      p,
+      mode,
+      only,
+      pal,
+      moments(anchor).find((o) => o.id === poseId),
+      photo,
+    );
     if (!w) {
       clearTimeout(histogramTimer);
       histogramTimer = setTimeout(() => {
         if (!cur || tool || host.style.display === 'none' || gl.width !== W || gl.height !== H) return;
-        rr.draw(obs, p, 6, only, pal);
+        rr.draw(
+          obs,
+          p,
+          6,
+          only,
+          pal,
+          moments(anchor).find((o) => o.id === poseId),
+          photo,
+        );
         const cw = Math.min(320, W),
           ch = Math.max(1, Math.round((cw * H) / W)),
           c = canvasImage(gl, cw, ch, true),
@@ -831,11 +1113,19 @@ export async function openStudio(api) {
           anchor,
           obs.map(([o]) => o),
         );
-        if (model)
+        if (model && !poseId)
           $('confidenceReadout').title =
             `${model.reference}, chance of ${model.event} for each bin: ${model.rates.map((r) => Math.round(100 * r) + '%').join(' / ')}`;
         else $('confidenceReadout').removeAttribute('title');
-        rr.draw(obs, p, mode, only, pal);
+        rr.draw(
+          obs,
+          p,
+          mode,
+          only,
+          pal,
+          moments(anchor).find((o) => o.id === poseId),
+          photo,
+        );
       }, 180);
     }
 
@@ -848,7 +1138,9 @@ export async function openStudio(api) {
     el.value = pairs.some(([v]) => String(v) === old) ? old : String(def ?? pairs[0]?.[0] ?? '');
   }
   function refresh() {
+    syncMoment();
     $('confidenceReadout').hidden = !cur || !!tool;
+    $('legacyHint').hidden = !(cur?.support && !cur.actorZ);
     const groupRef = items.find((o) => o.group === cur?.group && o.reference);
     $('goldbergCompare').hidden = !groupRef || host.dataset.stage === 'set';
     if (groupRef)
@@ -860,6 +1152,7 @@ export async function openStudio(api) {
     show('gl', !!cur && !tool);
     show('edit', !!tool);
     $('done').hidden = !tool;
+    $('poseMask').hidden = !cur?.actorZ;
     const active = items.filter(
       (o) => o.group === cur?.group && o.placed && o.enabled && o.kind === 'observed',
     ).length;
@@ -1100,11 +1393,12 @@ export async function openStudio(api) {
           parent: s.anchor,
           parents: s.sources,
           sourceKeyframes: s.keyframes,
+          performance: s.performance || null,
           sheet: s.id,
           group: s.group || undefined,
           pose: poseCopy(s.pose),
           placed: same,
-          enabled: same,
+          enabled: same && !s.performance,
           z,
           w,
           h,
@@ -1157,6 +1451,7 @@ export async function openStudio(api) {
             ? {
                 pose: poseCopy(v.pose),
                 parent: v.anchor,
+                performance: v.performance || null,
                 group: same ? items.find((x) => x.id === v.anchor)?.group : undefined,
                 parents: v.sources,
                 kind: embedded ? 'render' : 'refined',
@@ -1348,7 +1643,7 @@ export async function openStudio(api) {
     reviseSurface(o, () => {
       items = items.filter((x) => x !== o);
     });
-    pins = pins.filter((v) => v.anchor !== o.id);
+    pins = pins.filter((v) => v.anchor !== o.id && v.performance !== o.id);
     select(items[0]);
     save();
   });
@@ -1380,6 +1675,34 @@ export async function openStudio(api) {
     labels.push({ name, on: true });
     return labels.length - 1;
   }
+  on('isolateMotion', () => {
+    const o = need(),
+      k = selected();
+    if (!k || !o.actorZ) throw Error('Choose a named segment in a video set');
+    const count = o.m.reduce((n, v, i) => n + (v === k && o.valid[i] ? 1 : 0), 0);
+    if (!count) throw Error('No static pixels with this label in this frame');
+    if (
+      !confirm(
+        'Move ' +
+          count +
+          ' pixels of ' +
+          labels[k].name +
+          ' out of this static observation? Save a project backup first if you want to reverse this.',
+      )
+    )
+      return;
+    reviseSurface(o, () => {
+      for (let i = 0; i < o.m.length; i++)
+        if (o.m[i] === k && o.valid[i]) {
+          o.actorZ[i] = o.z[i];
+          o.valid[i] = 0;
+        }
+    });
+    moment = o.id;
+    $('showActors').checked = true;
+    changed(o);
+    msg('Moved this frame’s labelled pixels and recomputed support.');
+  });
   on('new', () => {
     let name = prompt('Shared segment name, e.g. Reg or counter')?.trim();
     if (name) {
@@ -1458,7 +1781,65 @@ export async function openStudio(api) {
     return clamp(Math.floor(v * o.h), 0, o.h - 1) * o.w + clamp(Math.floor(u * o.w), 0, o.w - 1);
   }
   function at(o, [u, v]) {
-    return local(o, u, v, o.z[index(o, u, v)]);
+    const i = index(o, u, v);
+    if ($('whole').checked && o.valid && !o.valid[i])
+      throw Error('Landmark is outside the static surface. Pick a visible background detail.');
+    return local(o, u, v, o.z[i]);
+  }
+  // Transport all the cameras by the same similarity. Keep both original
+  // projects inspectable and recompute votes only in the destination.
+  function joinVideo(p, b) {
+    const a = cur;
+    if (!a.support || !a.group || a.group === b.group || !b.placed)
+      throw Error('Select a video observation and a placed reference in a different set');
+    const R = mm(p.R, tr(a.pose.R)),
+      s = p.s / a.pose.s;
+    const peers = items.filter((o) => o.group === b.group && o.support && o.enabled && o.placed);
+    const incoming = items.filter(
+      (o) =>
+        o.group === a.group &&
+        o.support &&
+        o.enabled &&
+        o.placed &&
+        !items.some(
+          (v) => v.group === b.group && (v.url === o.url || v.original === o.id || o.original === v.id),
+        ),
+    );
+    if (!incoming.includes(a))
+      throw Error('Enable the selected source and choose one not already present in the destination');
+    let target;
+    for (const o of incoming) {
+      const pose = {
+        ...o.pose,
+        R: mm(R, o.pose.R),
+        s: o.pose.s * s,
+        t: add(p.t, mul(mv(R, sub(o.pose.t, a.pose.t)), s)),
+      };
+      const copy = {
+        ...o,
+        id: id(),
+        original: o.original || o.id,
+        parent: o.id,
+        group: b.group,
+        sequence: o.sequence || o.group,
+        pose,
+        name: o.name + ' · aligned',
+        preset: null,
+        reference: null,
+        g: null,
+        prev: null,
+      };
+      for (const key of ['m', 'autoLabels', 'z', 'valid', 'actorZ']) if (o[key]) copy[key] = o[key].slice();
+      addSurface(peers, copy);
+      items.push(copy);
+      if (o === a) target = copy;
+    }
+    for (const o of peers) {
+      rr.free(o);
+      dirtyItems.set(o.id, o);
+    }
+    $('whole').checked = false;
+    return target;
   }
   on('match', () => {
     need();
@@ -1498,12 +1879,14 @@ export async function openStudio(api) {
             match.b.map((x) => world(b.pose, at(b, x))),
             cur.pose.f,
           );
-          reviseSurface(cur, () => {
-            cur.group = b.group;
-            cur.pose = p;
-            cur.placed = b.placed;
-            cur.enabled = true;
-          });
+          if ($('whole').checked) cur = joinVideo(p, b);
+          else
+            reviseSurface(cur, () => {
+              cur.group = b.group;
+              cur.pose = p;
+              cur.placed = b.placed;
+              cur.enabled = true;
+            });
           cur.alignment = 'Three-point RMS ' + err.toFixed(3) + ' relative units · inspect before trusting';
           msg(cur.alignment);
           select(cur);
@@ -1665,7 +2048,12 @@ export async function openStudio(api) {
   on('home', () => select(need()));
   function pin(p) {
     need();
-    pins.push({ pose: poseCopy(p), anchor: cur.id });
+    pins.push({
+      pose: poseCopy(p),
+      anchor: cur.id,
+      photoPose: $('photoPose').checked,
+      performance: activePose(),
+    });
     save();
   }
   on('pin', () => pin(camera()));
@@ -1714,7 +2102,9 @@ export async function openStudio(api) {
         anchor: a.id,
         sources: contributors.map((o) => o.id),
         keyframes: [...keyframes.values()],
-        confidenceCalibration: reliability(a, contributors),
+        photoPose: $('photoPose').checked,
+        performance: activePose(),
+        confidenceCalibration: activePose() ? null : reliability(a, contributors),
         pose: p,
         labels: labels.map((label, i) => ({ ...label, rgb: palette(i) })),
         W,
@@ -1741,7 +2131,9 @@ export async function openStudio(api) {
   });
   on('export', async () => {
     need();
-    let views = pins.length ? pins : [{ pose: camera(), anchor: cur.id }],
+    let views = pins.length
+        ? pins
+        : [{ pose: camera(), anchor: cur.id, photoPose: $('photoPose').checked, performance: activePose() }],
       cols = Math.min(views.length, num('outcols', 1, 12)),
       rows = Math.ceil(views.length / cols),
       W = +$('width').value,
@@ -1769,13 +2161,13 @@ export async function openStudio(api) {
         let a = items.find((o) => o.id === v.anchor);
         if (!a) throw Error('A queued source is missing');
         if (Math.abs(a.aspect / (W / H) - 1) > 0.015) throw Error('Use one aspect ratio per sheet');
-        draw(v.pose, a, W, H);
+        draw(v.pose, a, W, H, undefined, v.performance || null, !!v.photoPose);
         x.drawImage(gl, (i % cols) * W, Math.floor(i / cols) * H);
         let mw = Math.max(8, Math.round(320 * Math.min(1, a.aspect))),
           mh = Math.max(8, Math.round(320 * Math.min(1, 1 / a.aspect)));
-        draw(v.pose, a, mw, mh, 5);
+        draw(v.pose, a, mw, mh, 5, v.performance || null, !!v.photoPose);
         let guide = canvasImage(gl, mw, mh, true).toDataURL();
-        s.views.push({ ...v, guide, sources: sources(v.pose, a).map(([o]) => o.id) });
+        s.views.push({ ...v, guide, sources: sources(v.pose, a, v.performance || null).map(([o]) => o.id) });
       }
       let file = await tag(await png(sheet), s);
       sheets.push(s);
@@ -1811,45 +2203,199 @@ export async function openStudio(api) {
     releaseMovie(referenceMovie);
     referenceMovie = null;
     referenceURL = null;
+    pausePoses();
     api.close();
   };
-  function stage(which) {
-    host.dataset.stage = which;
-    $('setStage').setAttribute('aria-current', which === 'set' ? 'page' : 'false');
-    $('viewStage').setAttribute('aria-current', which === 'view' ? 'page' : 'false');
-    if (which === 'view') {
-      tool = '';
-      match = null;
-    }
+  function stage() {
+    host.dataset.stage = 'legacy';
     refresh();
   }
-  $('setStage').onclick = () => stage('set');
-  $('viewStage').onclick = () => stage('view');
-  async function buildSet(preset) {
-    const result = await api.build(preset, msg),
-      group = id();
-    const built = result.views.map((v) => {
-      const lookup = new Map();
-      const m = v.classes.map((k) => {
-        if (!lookup.has(k)) lookup.set(k, labelFor(v.classNames[k]));
-        return lookup.get(k);
-      });
-      const { classes, classNames, ...o } = v;
-      return {
-        ...o,
-        id: id(),
-        group,
-        preset,
-        name: preset ? `Goldberg ${v.sourceFrame}` : `Frame ${v.sourceTime.toFixed(2)} s`,
-        url: v.im.toDataURL('image/png'),
-        m,
-        autoLabels: new Uint8Array(m.length).fill(1),
-        enabled: true,
-        placed: true,
-        depth: 'landmark-calibrated',
-        sourceOrigin: preset ? 'generated survey' : 'video',
-      };
+  function mountScene() {
+    const aside=root.querySelector('aside');
+    const jump=node=>{
+      aside.scrollTop+=node.getBoundingClientRect().top-aside.getBoundingClientRect().top;
+    };
+    const input=$('add').closest('section'), layers=$('paint').closest('section');
+    aside.prepend(input);
+    input.after($('performance'),layers);
+    $('inputs').onclick=()=>jump(input);
+    $('layers').onclick=()=>jump($('performance').hidden?layers:$('performance'));
+    $('outputs').onclick=()=>jump($('channelPanel'));
+    for(const key of ['estimate','match','compareCoverage','backup','buildSet']){
+      const section=$(key).closest('section,details');
+      if(!section || section.tagName==='DETAILS')continue;
+      const details=document.createElement('details'),heading=section.querySelector('h3');
+      details.append(Object.assign(document.createElement('summary'),{textContent:heading.textContent}));
+      heading.remove();
+      section.replaceWith(details);
+      details.append(section);
+    }
+    const v=api.video;
+    if(!v)return;
+    input.insertAdjacentHTML('afterbegin','<div class="row"><button id="movie">Video…</button><button id="cameraIn">Camera</button><select id="takes" aria-label="Rushes take"></select></div>');
+    $('movie').onclick=api.openFile;
+    $('cameraIn').onclick=api.camera;
+    const sync=()=> $('takes').replaceChildren(...Array.from(api.sources.options,o=>o.cloneNode(true)));
+    new MutationObserver(sync).observe(api.sources,{childList:true});
+    sync();
+    $('takes').onchange=()=>{
+      const url=$('takes').value;
+      if(url){api.sources.value=url;api.choose(url).catch(fail)}
+    };
+    $('well').insertAdjacentHTML('beforeend','<canvas id="feed" hidden style="position:absolute;width:100%;height:100%;object-fit:contain;background:#090a0c"></canvas>');
+    $('well').insertAdjacentHTML('afterend','<div class="row" style="padding:4px 8px"><button id="watch" class="primary">Play</button><input id="seekSource" aria-label="Video time" type="range" style="flex:1;min-width:48px" min="0" step="0.01"><button id="toggleFeed">Video</button><button id="still">+ Frame</button></div>');
+    const feed=$('feed'),seek=$('seekSource'),watch=$('watch');
+    const fixed=$('fixed').parentElement;
+    input.append(fixed);
+    $('followVideo').hidden=true;
+    $('previewLive').style.display='none';
+    $('performance').querySelector('h3').textContent='Scene time';
+    $('finishLive').textContent='Finish';
+    $('playPoses').textContent='Play moments';
+    function paint(){
+      if(feed.hidden||v.readyState<2)return;
+      if(feed.width!==v.videoWidth||feed.height!==v.videoHeight){
+        feed.width=v.videoWidth;feed.height=v.videoHeight;
+      }
+      feed.getContext('2d').drawImage(v,0,0);
+    }
+    function syncTime(){
+      seek.disabled=!Number.isFinite(v.duration)||busy;
+      seek.max=Number.isFinite(v.duration)?v.duration:0;
+      seek.value=v.currentTime||0;
+      watch.textContent=v.paused?'Play':'Pause';
+      $('toggleFeed').textContent=feed.hidden?'Video':'Scene';
+    }
+    v.addEventListener('loadeddata',()=>{feed.hidden=!!cur;paint();syncTime()});
+    for(const event of ['timeupdate','pause','durationchange','seeked'])v.addEventListener(event,()=>{syncTime();paint()});
+    v.addEventListener('play',function animate(){
+      syncTime();paint();
+      if(!v.paused&&!v.ended)requestAnimationFrame(animate);
     });
+    seek.oninput=()=>{feed.hidden=false;v.currentTime=+seek.value};
+    $('toggleFeed').onclick=()=>{
+      if(feed.hidden&&v.readyState<2)return msg('Choose a video under Add');
+      feed.hidden=!feed.hidden;paint();syncTime();
+    };
+    $('still').onclick=()=>run(capture);
+    if(v.readyState>=2&&!cur){feed.hidden=false;paint()}
+    watch.onclick=async()=>{
+      if(!v.paused){v.pause();return}
+      if(v.readyState<2){jump(input);return msg('Choose a video or camera under Add')}
+      if(busy)return msg('Finishing the current observations…');
+      feed.hidden=false;paint();
+      await run(async()=>{
+        try{await buildSet('',true)}
+        catch(e){
+          e=new Error(e.message.replace('Build set','Scan full clip'));
+          if(!cur&&v.readyState>=2){
+            await capture();
+            msg('Kept one frame. '+e.message);
+          }else throw e;
+        }
+      });
+      syncTime();
+    };
+    syncTime();
+  }
+
+  mountScene();
+  async function buildSet(preset, follow = false) {
+    const group = id(),
+      cache = new WeakMap(),
+      ids = new Map(),
+      names = [],
+      person = labelFor('Person');
+    let current = [];
+    function publish(views) {
+      let nextPerson = 0,
+        previous = new Map();
+      const built = views.map((v) => {
+        if (!ids.has(v.sourceFrame)) ids.set(v.sourceFrame, id());
+        const lookup = new Map();
+        const m = v.classes.map((k) => {
+          if (!lookup.has(k)) lookup.set(k, labelFor(v.classNames[k]));
+          return lookup.get(k);
+        });
+        const { classes, classNames, ...o } = v;
+        if (!cache.has(v.im)) cache.set(v.im, v.im.toDataURL('image/png'));
+        const item = {
+          ...o,
+          id: ids.get(v.sourceFrame),
+          group,
+          preset,
+          name: preset ? `Goldberg ${v.sourceFrame}` : `Frame ${v.sourceTime.toFixed(2)} s`,
+          url: cache.get(v.im),
+          m,
+          autoLabels: new Uint8Array(m.length).fill(1),
+          enabled: true,
+          placed: true,
+          depth: (v.fixed ? 'fixed camera · ' : 'landmark-calibrated · ') + v.depthSource,
+          sourceOrigin: preset ? 'generated survey' : 'video',
+        };
+        associatePeople(item, previous.get(v.sourceClip), person, () => {
+          const i = nextPerson++;
+          if (names[i]) return names[i];
+          if (labels.length >= 250) return person;
+          let n = 1;
+          while (labels.some((l) => l.name === 'Person ' + n)) n++;
+          return (names[i] = labelFor('Person ' + n));
+        });
+        for (const k of item.personIds) {
+          const pos = names.indexOf(k);
+          if (pos >= 0) nextPerson = Math.max(nextPerson, pos + 1);
+        }
+        for (let i = 0; i < m.length; i++) if (item.personIds.includes(m[i])) item.autoLabels[i] = 2;
+        previous.set(v.sourceClip, [...(previous.get(v.sourceClip) || []), item]);
+        return item;
+      });
+      const keep = new Set(built.map((o) => o.id));
+      for (const o of current) {
+        rr.free(o);
+        dirtyItems.delete(o.id);
+        if (!keep.has(o.id)) removed.add(o.id);
+      }
+      items = items.filter((o) => o.group !== group);
+      items.push(...built);
+      current = built;
+      for (const o of built) dirtyItems.set(o.id, o);
+      if (cur?.group === group) {
+        cur = built.find((o) => o.id === cur.id) || built[0];
+        base = poseCopy(cur.pose);
+        refresh();
+      } else {
+        select(built[0]);
+        inspector.scrollTop+=$('performance').getBoundingClientRect().top-inspector.getBoundingClientRect().top;
+      }
+      save();
+      return built;
+    }
+    const inspector=root.querySelector('aside');
+    inspector.inert=false;
+    for(const node of inspector.children) node.inert=node!==$('performance');
+    msg(follow ? 'Sampling playback. Waiting for enough parallax…' : 'Preparing video…');
+    finish = false;
+    $('finishLive').disabled = false;
+    $('finishLive').hidden = !follow;
+    $('previewLive').hidden = !follow;
+    $('showActors').checked = true;
+    let result;
+    try {
+      result = await api.build(preset, msg, {
+        fixed: !preset && $('fixed').checked,
+        follow,
+        preview: $('previewLive'),
+        stopped: () => finish,
+        progress: async (views) => {
+          publish(views);
+          await new Promise((r) => setTimeout(r, 30));
+        },
+      });
+    } finally {
+      $('finishLive').hidden = true;
+      $('previewLive').hidden = true;
+    }
+    const built = publish(result.views);
     if (preset) {
       const cameras = result.manifest.sets[preset].cameras,
         train = result.poses.map((p) => p && cameras.find((c) => `${c.clip}/${c.frame}` === p.id));
@@ -1864,16 +2410,17 @@ export async function openStudio(api) {
         };
       }
     }
-    items.push(...built);
     built.forEach((o) => dirtyItems.set(o.id, o));
-    select(built[0]);
+    refresh();
     save();
     stage('view');
+
     msg(
-      `${built.length} calibrated surfaces from ${result.poses.filter(Boolean).length} registered cameras / ${result.frames} keyframes`,
+      `${built.length} surfaces · ${result.poses.filter(Boolean).length} placed / ${result.frames} sampled frames · ${built.filter((o) => o.depthSource === 'Bake').length} baked maps reused. Scrub Moment to change the performance. ${result.warning || ''}`,
     );
   }
   on('buildSet', () => buildSet($('preset').value));
+  on('followVideo', () => buildSet('', true));
   function clearComparison() {
     comparisonVersion++;
     comparison = null;
@@ -1924,6 +2471,8 @@ export async function openStudio(api) {
     }
   }
   async function inspectReference() {
+    pausePoses();
+    $('showActors').checked = false;
     const ref = items.find((o) => o.group === cur?.group && o.reference)?.reference,
       target = ref?.cameras.find((c) => c.clip + '/' + c.frame === $('targetFrame').value);
     if (!target) return;
@@ -1952,9 +2501,13 @@ export async function openStudio(api) {
 
   async function enter(next) {
     stage(next.stage || 'set');
+    if (next.follow) {
+      await run(() => buildSet('', true));
+      return;
+    }
     if (next.preset) {
       $('preset').value = next.preset;
-      const existing = items.find((o) => o.preset === next.preset);
+      const existing = items.find((o) => o.preset === next.preset && o.reference && o.actorZ);
       if (existing) {
         select(existing);
         stage('view');

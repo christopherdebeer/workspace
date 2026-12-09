@@ -27,7 +27,7 @@ try {
   await $('#sample').click();
   await $('#rail button').first().waitFor();
   await $('#width').selectOption('512');
-  await $('#viewStage').click();
+  await $('#outputs').click();
   const sheet = await download('#channels', 'sheet.png');
   await upload(sheet);
   await $('#rail button').nth(1).waitFor();
@@ -57,6 +57,7 @@ try {
   await $('#layout').selectOption({ index: 2 });
   await upload({ name: 'generic-editor.png', mimeType: 'image/png', buffer: Buffer.from(edited, 'base64') });
   await $('#rail button').nth(2).waitFor();
+  await p.getByText('Project', { exact: true }).click();
   const backup = JSON.parse(await readFile(await download('#backup', 'project.json')));
   const [source, plain, edit] = backup.items;
   assert.equal(backup.sheets[0].format, 'ds-sheet-2');
@@ -116,7 +117,7 @@ try {
   );
   await p.reload();
   await $('#rail button').nth(2).waitFor();
-  await $('#viewStage').click();
+  await $('#outputs').click();
   await p.setViewportSize({ width: 390, height: 844 });
   await p.waitForTimeout(400);
   assert((await $('#gl').boundingBox()).width <= 390);

@@ -95,7 +95,7 @@ export function motionOrientation(log, t) {
     [1, 0, 0, 0, -1, 0, 0, 0, -1],
   );
 }
-export async function sampleVideo(video, frames, fps = 24) {
+export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t) {
   if (!Number.isFinite(video.duration) || video.duration <= 0)
     throw Error('Record a take before tracking a live camera.');
   const copy = () => {
@@ -130,7 +130,8 @@ export async function sampleVideo(video, frames, fps = 24) {
       best = null;
     }
   }
-  for (let t = 0; t < end; t += step) {
+  for (let requested = 0; requested < end; requested += step) {
+    const t = sampleTime(requested);
     const index = Math.floor(t / spacing);
     if (index !== windowIndex) {
       commit();
