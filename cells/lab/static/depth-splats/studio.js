@@ -1,0 +1,1441 @@
+// Depth Splats / Observations. All coordinates are relative. Camera axes right, down, forward.
+const $c = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }),
+  ctx = (c) => c.getContext('2d', { willReadFrequently: true }),
+  clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
+  id = () => crypto.randomUUID(),
+  rad = Math.PI / 180;
+const add = (a, b) => a.map((v, i) => v + b[i]),
+  sub = (a, b) => a.map((v, i) => v - b[i]),
+  mul = (a, s) => a.map((v) => v * s),
+  dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0),
+  len = (a) => Math.hypot(...a),
+  unit = (a) => mul(a, 1 / (len(a) || 1)),
+  cross = ([a, b, c], [x, y, z]) => [b * z - c * y, c * x - a * z, a * y - b * x];
+const I = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  tr = (m) => I.map((_, i) => m.map((r) => r[i])),
+  mv = (m, v) => m.map((r) => dot(r, v)),
+  mm = (m, n) => m.map((r) => mv(tr(n), r)),
+  origin = () => ({ R: I, t: [0, 0, 0], s: 1, f: 50 });
+function orbit(p, y, x, zoom = 0) {
+  y *= rad;
+  x *= rad;
+  let c = Math.cos(y),
+    s = Math.sin(y),
+    a = Math.cos(x),
+    b = Math.sin(x),
+    R = mm(
+      p.R,
+      mm(
+        [
+          [c, 0, s],
+          [0, 1, 0],
+          [-s, 0, c],
+        ],
+        [
+          [1, 0, 0],
+          [0, a, -b],
+          [0, b, a],
+        ],
+      ),
+    );
+  return { ...p, R, t: add(p.t, mul(sub(mv(p.R, [0, 0, 2]), mv(R, [0, 0, 2 - zoom])), p.s)) };
+}
+const world = (p, v) => add(p.t, mul(mv(p.R, v), p.s)),
+  local = (o, u, v, z) => {
+    let k = 2 * Math.tan((o.pose.f * rad) / 2);
+    return [(u - 0.5) * k * z, ((v - 0.5) * k * z) / o.aspect, z];
+  };
+function basis([a, b, c]) {
+  let x = unit(sub(b, a)),
+    z = unit(cross(x, sub(c, a)));
+  if (len(z) < 0.99 || len(sub(b, a)) < 0.001) throw Error('Choose three separated, non-collinear landmarks');
+  return [x, cross(z, x), z];
+}
+function register(a, b, f) {
+  let R = mm(tr(basis(b)), basis(a)),
+    mean = (v) => mul(v.reduce(add), 1 / v.length),
+    A = mean(a),
+    B = mean(b),
+    s =
+      a.reduce((v, x, i) => v + dot(mv(R, sub(x, A)), sub(b[i], B)), 0) /
+      a.reduce((v, x) => v + len(sub(x, A)) ** 2, 0);
+  if (!(s > 0.001)) throw Error('Check landmark order');
+  let p = { R, s, t: sub(B, mul(mv(R, A), s)), f };
+  return [p, Math.sqrt(a.reduce((v, x, i) => v + len(sub(world(p, x), b[i])) ** 2, 0) / 3) / s];
+}
+function canvasImage(src, w, h) {
+  let c = $c(w, h);
+  ctx(c).drawImage(src, 0, 0, w, h);
+  return c;
+}
+async function decode(url) {
+  let im = new Image();
+  im.src = url;
+  await im.decode();
+  return im;
+}
+const bytes = (a) => {
+    let s = '';
+    for (let i = 0; i < a.length; i += 16384) s += String.fromCharCode(...a.subarray(i, i + 16384));
+    return btoa(s);
+  },
+  unbytes = (s) => Uint8Array.from(atob(s), (x) => x.charCodeAt(0));
+const pack = (d) => bytes(new Uint8Array(Float32Array.from(d).buffer)),
+  unpack = (s) => new Float32Array(unbytes(s).buffer);
+function mapDepth(d, w, h, W, H) {
+  let q = Array.from(d).sort((a, b) => a - b),
+    lo = q[Math.floor(q.length * 0.01)],
+    hi = q[Math.floor(q.length * 0.99)];
+  return Float32Array.from(
+    { length: W * H },
+    (_, i) =>
+      6 /
+      (1 +
+        5 *
+          clamp(
+            (d[Math.floor(((Math.floor(i / W) + 0.5) * h) / H) * w + Math.floor((((i % W) + 0.5) * w) / W)] -
+              lo) /
+              (hi - lo || 1),
+            0,
+            1,
+          )),
+  );
+}
+const rgb = (im, o) => ctx(canvasImage(im, o.w, o.h)).getImageData(0, 0, o.w, o.h).data;
+const median = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+// Fit inverse depth on unchanged pixels. Carry local log-depth residuals across removed silhouettes.
+function plateFit(a, b, A, B, mask, w, h) {
+  let pairs = [],
+    n = w * h;
+  for (let i = 0; i < n; i++) {
+    let j = i * 4;
+    if (
+      !mask[i] &&
+      Math.abs(A[j] - B[j]) + Math.abs(A[j + 1] - B[j + 1]) + Math.abs(A[j + 2] - B[j + 2]) < 55
+    )
+      pairs.push([1 / b[i], 1 / a[i]]);
+  }
+  if (pairs.length < 32) throw Error('Too little unchanged background. Use a matching camera.');
+  let s = 1,
+    t = 0;
+  for (let k = 0; k < 3; k++) {
+    let X = 0,
+      Y = 0,
+      XX = 0,
+      XY = 0;
+    for (let [x, y] of pairs) {
+      X += x;
+      Y += y;
+      XX += x * x;
+      XY += x * y;
+    }
+    let m = pairs.length;
+    s = clamp((m * XY - X * Y) / (m * XX - X * X || 1), 0.1, 8);
+    if (m * XX - X * X < 1e-5) s = 1;
+    t = (Y - s * X) / m;
+    let e = median(pairs.map(([x, y]) => Math.abs(s * x + t - y)));
+    pairs = pairs.filter(([x, y]) => Math.abs(s * x + t - y) <= Math.max(0.01, 3 * e));
+  }
+  let z = b.map((v) => 1 / Math.max(0.05, s / v + t)),
+    hole = Uint8Array.from(a, (v, i) => (mask[i] || z[i] > 1.1 * v ? 1 : 0)),
+    d = a.map((v, i) => (hole[i] ? 0 : Math.log(v / z[i]))),
+    inside = [];
+  for (let i = 0; i < n; i++) if (hole[i]) inside.push(i);
+  for (let k = 0; k < 100; k++)
+    for (let i of inside)
+      d[i] =
+        ((i % w ? d[i - 1] : d[i]) +
+          (i % w < w - 1 ? d[i + 1] : d[i]) +
+          (i >= w ? d[i - w] : d[i]) +
+          (i < n - w ? d[i + w] : d[i])) *
+        0.25;
+  return z.map((v, i) => (hole[i] ? Math.max(a[i] * 1.015, v * Math.exp(d[i])) : a[i]));
+}
+// OpenGL normal maps (right, up, toward viewer). Integrate slopes within depth/label boundaries.
+function refine(o, z, m, n) {
+  let { w, h } = o,
+    k = (2 * Math.tan((o.pose.f * rad) / 2)) / w,
+    L = z.map(Math.log),
+    D = L.slice(),
+    gx = L.slice(),
+    gy = L.slice();
+  for (let i = 0; i < z.length; i++) {
+    let x = n[4 * i] / 127.5 - 1,
+      y = 1 - n[4 * i + 1] / 127.5,
+      b = 1 - n[4 * i + 2] / 127.5,
+      q = x * ((i % w) + 0.5 - w / 2) * k + y * (Math.floor(i / w) + 0.5 - h / 2) * k + b;
+    gx[i] = q < -0.12 ? (-k * x) / q : 0;
+    gy[i] = q < -0.12 ? (-k * y) / q : 0;
+  }
+  for (let j = 0; j < 50; j++)
+    for (let i = 0; i < L.length; i++) {
+      let v = 0.045 * L[i],
+        t = 0.045;
+      for (let r of [-1, 1, -w, w]) {
+        let p = i + r;
+        if (
+          p < 0 ||
+          p >= L.length ||
+          (Math.abs(r) === 1 && Math.floor(i / w) !== Math.floor(p / w)) ||
+          m[i] !== m[p] ||
+          Math.abs(L[i] - L[p]) > 0.1
+        )
+          continue;
+        let g = Math.abs(r) === 1 ? gx : gy;
+        v += D[p] - (Math.sign(r) * (g[i] + g[p])) / 2;
+        t++;
+      }
+      D[i] = v / t;
+    }
+  return D.map(Math.exp);
+}
+function grow(o, i, label, tol) {
+  let { w, h, z, m } = o,
+    seen = new Uint8Array(m.length),
+    stack = [i],
+    old = m[i];
+  while (stack.length) {
+    let p = stack.pop();
+    if (seen[p] || m[p] !== old || Math.abs(Math.log(z[p] / z[i])) > tol) continue;
+    seen[p] = 1;
+    m[p] = label;
+    if (p % w) stack.push(p - 1);
+    if (p % w < w - 1) stack.push(p + 1);
+    if (p >= w) stack.push(p - w);
+    if (p < w * (h - 1)) stack.push(p + w);
+  }
+}
+function renderer(canvas) {
+  const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, alpha: true, antialias: false });
+  if (!gl) throw Error('WebGL 2 is required');
+  let prog = gl.createProgram();
+  for (let [type, source] of [
+    [
+      gl.VERTEX_SHADER,
+      `#version 300 es
+ layout(location=0) in vec3 uvz; uniform mat3 rot; uniform vec3 shift; uniform vec4 lens;out vec2 uv;out float depth;
+ void main(){uv=uvz.xy;vec3 p=rot*(vec3((uv-.5)*lens.xy,1.)*uvz.z)+shift;depth=p.z;gl_Position=vec4(p.xy*lens.zw,p.z-.04,p.z);}`,
+    ],
+    [
+      gl.FRAGMENT_SHADER,
+      `#version 300 es
+ precision highp float;in vec2 uv;in float depth;uniform sampler2D photo,mask,palette;uniform int mode,only;uniform vec3 tint;out vec4 color;
+ void main(){vec4 m=texture(mask,uv);int k=int(m.r*255.+.5);vec4 label=texelFetch(palette,ivec2(k,0),0);if(label.a<.5||(only>=0&&only!=k))discard;
+ vec4 src=texture(photo,uv);if(src.a<.5)discard;if(mode==5){float z=clamp(floor(65534.*depth/(depth+2.)+.5),1.,65534.);color=vec4(floor(z/256.),mod(z,256.),float(k),255.)/255.;return;}vec3 c=src.rgb;if(mode==1)c=k==0?c*.32:mix(c,label.rgb,.72);if(mode==2)c=mix(c,tint,.68);if(mode==3)c=vec3(clamp(1./depth,0.,1.));if(mode==4){vec3 p=vec3(gl_FragCoord.x,gl_FragCoord.y,depth*700.);vec3 n=normalize(cross(dFdx(p),dFdy(p)));c=vec3(.18+.8*max(0.,dot(n,normalize(vec3(-.5,.4,.75)))));}color=vec4(c,1.);}`,
+    ],
+  ]) {
+    let sh = gl.createShader(type);
+    gl.shaderSource(sh, source);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  gl.enable(gl.DEPTH_TEST);
+  gl.disable(gl.DITHER);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const U = (k) => gl.getUniformLocation(prog, k),
+    texture = (unit, name, src, w, h) => {
+      let t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.uniform1i(U(name), unit);
+      for (let k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+        gl.texParameteri(gl.TEXTURE_2D, k, unit ? gl.NEAREST : gl.LINEAR);
+      if (w)
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          unit === 1 ? gl.R8 : gl.RGBA,
+          w,
+          h,
+          0,
+          unit === 1 ? gl.RED : gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          src,
+        );
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      return t;
+    };
+  function free(o) {
+    if (!o.g) return;
+    let g = o.g;
+    gl.deleteVertexArray(g.va);
+    for (let b of g.b) gl.deleteBuffer(b);
+    for (let t of g.t) gl.deleteTexture(t);
+    o.g = null;
+  }
+  function build(o) {
+    let { w, h, z, m } = o,
+      V = new Array(w * h * 3),
+      F = [];
+    function tri(a, b, c) {
+      if (m[a] === m[b] && m[b] === m[c] && Math.max(z[a], z[b], z[c]) < 1.14 * Math.min(z[a], z[b], z[c]))
+        F.push(a, b, c);
+    }
+    for (let i = 0; i < w * h; i++) {
+      V[i * 3] = (i % w) / (w - 1);
+      V[i * 3 + 1] = Math.floor(i / w) / (h - 1);
+      V[i * 3 + 2] = z[i];
+      if (i % w < w - 1 && i < w * (h - 1)) {
+        let corners = [i, i + 1, i + w, i + w + 1],
+          zs = corners.map((j) => z[j]);
+        if (corners.every((j) => m[j] === m[i]) && Math.max(...zs) < 1.14 * Math.min(...zs)) {
+          tri(i, i + 1, i + w);
+          tri(i + 1, i + w + 1, i + w);
+        } else {
+          // End each side at the pixel boundary. This covers the source photograph without bridging a depth break.
+          let x = i % w,
+            y = Math.floor(i / w);
+          for (let k = 0; k < 4; k++) {
+            let j = corners[k],
+              a = k % 2,
+              b = k >> 1,
+              u = a ? (x + 1) / w : x / (w - 1),
+              v = b ? (y + 1) / h : y / (h - 1),
+              U = a ? (x + 1) / (w - 1) : (x + 1) / w,
+              T = b ? (y + 1) / (h - 1) : (y + 1) / h,
+              n = V.length / 3;
+            V.push(u, v, z[j], U, v, z[j], u, T, z[j], U, T, z[j]);
+            F.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+          }
+        }
+      }
+    }
+    let va = gl.createVertexArray();
+    gl.bindVertexArray(va);
+    let b = [gl.createBuffer(), gl.createBuffer()];
+    gl.bindBuffer(gl.ARRAY_BUFFER, b[0]);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b[1]);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(F), gl.STATIC_DRAW);
+    o.g = { va, b, n: F.length, t: [texture(0, 'photo', o.im), texture(1, 'mask', m, w, h)] };
+  }
+  function draw(obs, p, mode, only, pal) {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    let pt = texture(2, 'palette', pal, 256, 1);
+    gl.uniform1i(U('mode'), mode);
+    gl.uniform1i(U('only'), only);
+    let f = 1 / Math.tan((p.f * rad) / 2);
+    for (let [o, rank, tint] of obs) {
+      if (!o.g) build(o);
+      let { R, t, s } = o.pose,
+        r = tr(p.R),
+        k = 2 * Math.tan((o.pose.f * rad) / 2);
+      gl.uniformMatrix3fv(
+        U('rot'),
+        false,
+        tr(mm(r, R))
+          .flat()
+          .map((v) => (v * s) / p.s),
+      );
+      gl.uniform3fv(U('shift'), mul(mv(r, sub(t, p.t)), 1 / p.s));
+      gl.uniform4f(U('lens'), k, k / o.aspect, f, (-f * canvas.width) / canvas.height);
+      gl.uniform3fv(U('tint'), tint);
+      gl.depthRange(rank * 0.23, rank * 0.23 + 0.22);
+      gl.bindVertexArray(o.g.va);
+      o.g.t.forEach((t, i) => {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+      });
+      gl.drawElements(gl.TRIANGLES, o.g.n, gl.UNSIGNED_INT, 0);
+    }
+    gl.deleteTexture(pt);
+  }
+  return { draw, free };
+}
+// PNG tEXt carries camera lineage through lossless round trips. Edited sheets can use a saved layout.
+const enc = new TextEncoder(),
+  dec = new TextDecoder(),
+  be = (n) => new Uint8Array([n >>> 24, n >>> 16, n >>> 8, n]);
+function crc(a) {
+  let c = -1;
+  for (let b of a) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+  }
+  return ~c >>> 0;
+}
+async function tag(blob, data) {
+  let a = new Uint8Array(await blob.arrayBuffer()),
+    b = enc.encode('tEXtDepthSplats\0' + bytes(enc.encode(JSON.stringify(data))));
+  return new Blob([a.slice(0, 33), be(b.length - 4), b, be(crc(b)), a.slice(33)], { type: 'image/png' });
+}
+async function metadata(file) {
+  let a = new Uint8Array(await file.slice(0, 16000000).arrayBuffer()),
+    v = new DataView(a.buffer);
+  if (a[0] !== 137) return;
+  for (let i = 8; i + 12 <= a.length;) {
+    let n = v.getUint32(i);
+    if (i + n + 12 > a.length) break;
+    let b = a.slice(i + 4, i + 8 + n);
+    if (dec.decode(b.slice(0, 16)) === 'tEXtDepthSplats\0' && crc(b) === v.getUint32(i + 8 + n))
+      return JSON.parse(dec.decode(unbytes(dec.decode(b.slice(16)))));
+    i += 12 + n;
+  }
+}
+function saveFile(blob, name) {
+  let a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const png = (c) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(Error('Image too large')))));
+function storage() {
+  return new Promise((res, rej) => {
+    let q = indexedDB.open('depth-splats-observations', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('project');
+    q.onerror = () => rej(q.error);
+    q.onsuccess = () => res(q.result);
+  });
+}
+const palette = (k) =>
+  k === 0 ? [110, 120, 131] : [0, 2, 4].map((i) => Math.round(147 + 93 * Math.cos(k * 2.4 + i)));
+const html = `<style>
+:host{position:fixed;inset:0;z-index:9999;background:#101214;color:#eceeea;font:14px/1.45 system-ui;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);color-scheme:dark}
+*{box-sizing:border-box}header,footer,.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header,footer{padding:10px 15px;border-bottom:1px solid #36393c}header b{font-size:17px}small,p,summary{color:#b3babd}p{margin:5px 0}main{display:grid;grid-template-columns:minmax(0,1fr) 340px;flex:1;min-height:0}aside{overflow:auto;background:#1b1e21;padding:0 15px 32px}section,details{padding:14px 0;border-bottom:1px solid #383c40}summary{cursor:pointer;font-weight:650}h3{font-size:14px;margin:0 0 8px}button,select,input{font:inherit;color:inherit;background:#282d31;border:1px solid #495056;border-radius:7px;min-height:36px;padding:6px 9px;max-width:100%}button,select{cursor:pointer}button:hover{border-color:#ddd}button:disabled{opacity:.45;cursor:default}.primary{background:#f4bc77;color:#211912;border-color:transparent;font-weight:600}input[type=number]{width:65px}input[type=range]{width:110px;vertical-align:middle;accent-color:#efac62}input[type=checkbox]{vertical-align:middle;min-height:auto}label{color:#c6cbce}#stage,aside,#well,#rail{min-width:0}#stage{min-height:0;display:flex;flex-direction:column}#well{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;position:relative;background:#090a0c}canvas{touch-action:none;max-width:100%;max-height:100%;background:repeating-conic-gradient(#26292b 0 25%,#323537 0 50%) 0/22px 22px}#rail{display:flex;gap:6px;overflow:auto;padding:9px}#rail button{flex:none;width:104px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}#rail img{width:84px;height:46px;object-fit:contain;background:#101214;display:block}#rail .on{border-color:#f4bc77;color:#f4bc77}#tools{padding:8px 12px}#msg{flex:1;overflow-wrap:anywhere}#blank{position:absolute;text-align:center;max-width:320px;padding:16px}#blank b{font-size:23px}#info{overflow-wrap:anywhere}#legend{font-size:12px;padding:5px 12px;color:#bac1c5}aside .row{margin:7px 0}#pins{overflow-wrap:anywhere}footer{font-size:12px;border-top:1px solid #34383a}button.active{border-color:#f4bc77;color:#f4bc77}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:52% 48%}header,footer{padding:5px 9px}header b{font-size:15px}#count{font-size:10px}#rail{padding:4px}#rail img{width:36px;height:26px;display:inline-block;vertical-align:middle;margin-right:4px}#rail button{width:116px;padding:3px}#tools{padding:4px}button,select,input{font-size:13px;min-height:34px;padding:4px 6px}#legend{padding:2px 8px}aside{border-top:1px solid #474b50}#blank b{font-size:17px}#blank p{font-size:12px}}
+</style>
+<header><b>Depth Splats / Studio</b><small id="count"></small><button id="close" style="margin-left:auto">Back to video</button></header>
+<main><div id="stage"><div id="tools" class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option></select><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button><button id="pin">+ View</button><button id="done" hidden>Finish editing</button></div>
+<div id="well"><canvas id="gl"></canvas><canvas id="edit" hidden></canvas><div id="blank"><b>Start with a photograph</b><p>Add a still, split a sheet or bring in the current video frame. Your project stays in this browser.</p><button id="sample" class="primary">Use current frame</button></div></div>
+<div id="legend">Drag to orbit · wheel or pinch to move closer</div><div id="rail"></div></div>
+<aside>
+<section><h3>01 &nbsp; Add observations</h3>
+<div class="row"><select id="layout" aria-label="Import layout"><option value="one">Individual images</option><option value="grid">Split a sheet</option></select><select id="kind" aria-label="Origin"><option value="observed">Observed</option><option value="generated">Generated / refined</option></select></div>
+<div class="row" id="grid"><label>Columns <input id="cols" type="number" min="1" max="12" value="2"></label><label>Rows <input id="rows" type="number" min="1" max="12" value="2"></label><label>Gutter px <input id="gap" type="number" min="0" value="0"></label><label>Margin px <input id="margin" type="number" min="0" value="0"></label></div>
+<div class="row"><button id="add" class="primary">Add images…</button><button id="capture">Current frame</button></div>
+<p>Drop or choose images. Depth runs locally after the model downloads. For an edited sheet, choose its saved layout above.</p>
+<label><input id="auto" type="checkbox" checked> Estimate depth on import</label><br><label><input id="autoSeg" type="checkbox"> Segment new source images on import</label></section>
+<section><h3>02 &nbsp; Selected observation</h3><p id="info"></p>
+<div class="row"><input id="name" aria-label="Observation name" placeholder="Name"><label><input id="enabled" type="checkbox"> In set</label></div>
+<div class="row"><button id="estimate">Estimate depth</button><button id="depth">Depth map…</button><button id="normal">Normals…</button><button id="revert">Undo geometry</button></div>
+<label><input type="checkbox" id="invert"> Imported depth is dark near</label>
+<p>Use aligned greyscale depth or an OpenGL normal map. Flat images need depth before they have parallax.</p>
+<div class="row"><button id="plate">Add empty plate…</button><button id="fit">Refit plate</button><button id="remove">Remove</button></div>
+<p>Use a people-free version from the same camera. The plate fills gaps behind the original.</p></section>
+<section><h3>03 &nbsp; Segment across views</h3><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
+<div class="row"><label><input type="checkbox" id="visible" checked> Visible in set</label><label><input type="checkbox" id="solo"> Solo</label></div>
+<div class="row"><button id="paint">Paint</button><button id="wand">Depth wand</button><button id="erase">Erase</button><button id="undo">Undo mask</button></div>
+<label>Brush <input type="range" id="size" min="1" max="32" value="5"></label><label>Wand tolerance <input type="range" id="tol" min="2" max="80" value="15"></label>
+<div class="row"><button id="semantic">Auto segment</button><button id="batch">Segment all sources</button><button id="mask">Add mask…</button><button id="saveMask">Save mask</button><button id="transfer">Project labels</button></div>
+<p>Labels are shared across observations. Auto uses an optional local scene model and fills unlabelled pixels. Split people into named parts with the brush or a white-on-black mask. Project labels from the reference after alignment.</p></section>
+<details open><summary>04 &nbsp; Align and accumulate</summary><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
+<div class="row"><select id="ref" aria-label="Reference observation"></select><button id="match">Match 3 points</button><button id="same">Same camera</button></div>
+<div class="row"><label>Horizontal FOV <input type="number" id="fov" min="12" max="120" value="50"></label><label><input id="placed" type="checkbox"> Placed</label></div>
+<label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label><p id="alignment"></p></details>
+<section><h3>05 &nbsp; View sheet</h3><p>Orbit and tap + View for each angle, or make a sweep. Sheets run left to right, then down.</p>
+<div class="row"><label>Arc ±° <input id="arc" type="number" min="1" max="60" value="6"></label><button id="sweep">Add 5 angles</button></div><div id="pins"></div>
+<div class="row"><label>Columns <input type="number" id="outcols" value="3" min="1" max="12"></label><label>Tile width <select id="width"><option>512</option><option selected>1024</option><option>1536</option></select></label></div>
+<div class="row"><button id="export" class="primary">Save PNG sheet</button><button id="clear">Clear views</button></div>
+<p>Exports use the current display and visible segments. Transparent areas are unknown. Cameras, depth and segment IDs travel in the PNG. Reimports are derived and start excluded.</p></section>
+<section><h3>Project</h3><div class="row"><button id="backup">Save project</button><button id="restore">Open project…</button><button id="reset">New project</button></div><p>Browser storage can be cleared. Save a project to keep pictures, masks, poses and sheet history together.</p></section>
+</aside></main><footer><span id="msg" role="status">Ready</span><span id="saved"></span></footer>`;
+let reopen;
+export async function openStudio(api) {
+  if (reopen) return reopen();
+  let host = document.createElement('div');
+  document.body.append(host);
+  let root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = html;
+  const $ = (k) => root.getElementById(k),
+    msg = (t) => ($('msg').textContent = t),
+    show = (k, v) => ($(k).style.display = v ? '' : 'none'),
+    num = (k, l, h) => clamp(Math.round(+$(k).value || 0), l, h),
+    opt = (v, t) => new Option(t, v),
+    fail = (e) => {
+      console.error(e);
+      msg(e.message || String(e));
+    };
+  let gl = $('gl'),
+    ed = $('edit'),
+    rr;
+  try {
+    rr = renderer(gl);
+  } catch (e) {
+    host.remove();
+    throw e;
+  }
+  let db,
+    items = [],
+    labels = [],
+    pins = [],
+    sheets = [],
+    cur,
+    tool = '',
+    match,
+    undo = [],
+    busy = false,
+    project = id(),
+    base = origin(),
+    yaw = 0,
+    pitch = 0,
+    zoom = 0,
+    segModel;
+  const selected = () => +$('label').value || 0,
+    ref = () => items.find((o) => o.id === $('ref').value),
+    need = () => {
+      if (!cur) throw Error('Add an observation first');
+      return cur;
+    },
+    camera = () => orbit(base, yaw, pitch, zoom),
+    poseCopy = (p) => structuredClone(p),
+    choose = (accept = 'image/*', multiple = false) =>
+      new Promise((res) => {
+        let f = document.createElement('input');
+        f.type = 'file';
+        f.accept = accept;
+        f.multiple = multiple;
+        f.onchange = () => res([...f.files]);
+        f.oncancel = () => res([]);
+        f.click();
+      });
+  async function run(fn) {
+    if (busy) return msg('Wait for the current operation to finish');
+    busy = true;
+    root.querySelector('aside').inert = true;
+    try {
+      await fn();
+    } catch (e) {
+      fail(e);
+    } finally {
+      busy = false;
+      root.querySelector('aside').inert = false;
+      refresh();
+    }
+  }
+  function on(k, fn) {
+    $(k).onclick = () => run(fn);
+  }
+  function blank() {
+    items.forEach(rr.free);
+    items = [];
+    labels = [
+      { name: 'Set / unlabelled', on: true },
+      { name: 'Person', on: true },
+    ];
+    pins = [];
+    sheets = [];
+    cur = null;
+    project = id();
+    undo = [];
+    tool = '';
+    match = null;
+  }
+  blank();
+  function record() {
+    return {
+      format: 'depth-studio-1',
+      project,
+      labels,
+      pins,
+      sheets,
+      current: cur?.id,
+      items: items.map(({ im, g, z, m, prev, ...o }) => ({ ...o, z: pack(z), m: bytes(m) })),
+    };
+  }
+  async function restore(d) {
+    if (d.format !== 'depth-studio-1' || !Array.isArray(d.items) || !d.labels?.length)
+      throw Error('Not a Depth Splats project');
+    let list = [];
+    for (let o of d.items) {
+      if (!/^data:image\/(png|jpeg|webp);base64,/.test(o.url) || o.w * o.h > 400000)
+        throw Error('Invalid project image');
+      let im = await decode(o.url),
+        z = unpack(o.z),
+        m = unbytes(o.m);
+      if (z.length !== o.w * o.h || m.length !== z.length) throw Error('Invalid map size');
+      list.push({ ...o, im, z, m });
+    }
+    blank();
+    items = list;
+    ({ project, labels, pins, sheets } = d);
+    select(items.find((o) => o.id === d.current) || items[0]);
+  }
+  let timer;
+  function save() {
+    clearTimeout(timer);
+    $('saved').textContent = 'Saving…';
+    timer = setTimeout(() => {
+      try {
+        if (!db) throw Error();
+        let tx = db.transaction('project', 'readwrite');
+        tx.objectStore('project').put(record(), 'current');
+        tx.oncomplete = () => ($('saved').textContent = 'Saved locally');
+        tx.onabort = () => ($('saved').textContent = 'Save failed · back up now');
+      } catch {
+        $('saved').textContent = 'Local save unavailable · use backup';
+      }
+    }, 150);
+  }
+  function select(o) {
+    cur = o;
+    undo = [];
+    tool = '';
+    match = null;
+    base = poseCopy(o?.pose || origin());
+    yaw = pitch = zoom = 0;
+    refresh();
+  }
+  function changed(o = cur) {
+    if (o) rr.free(o);
+    save();
+    refresh();
+  }
+  function resize() {
+    let box = $('well').getBoundingClientRect(),
+      c = tool ? ed : gl,
+      w = Math.min(box.width, (box.height * c.width) / c.height);
+    c.style.width = w + 'px';
+    c.style.height = (w * c.height) / c.width + 'px';
+  }
+  new ResizeObserver(resize).observe($('well'));
+  function sources(p, anchor = cur) {
+    let dist = (o) => len(sub(o.pose.t, p.t)) / p.s + 2 * (1 - dot(tr(o.pose.R)[2], tr(p.R)[2]));
+    let list = items.filter(
+      (o) =>
+        (o === anchor || (!$('single').checked && anchor?.placed && o.placed && o.enabled)) &&
+        ($('generated').checked || o.kind === 'observed' || o === anchor),
+    );
+    for (let o of items) if (o.g && !list.includes(o)) rr.free(o);
+    let best = list
+      .filter((o) => o.kind === 'observed')
+      .sort((a, b) => dist(a) - dist(b) || (a === anchor ? -1 : 1))[0];
+    return list.map((o) =>
+      $('prefer').checked && o === anchor
+        ? [o, 0, o.kind === 'observed' ? [0.25, 0.66, 1] : [0.94, 0.53, 0.18]]
+        : o.kind !== 'observed'
+          ? [o, 3, [0.94, 0.53, 0.18]]
+          : o === best
+            ? [o, $('prefer').checked ? 1 : 0, [0.25, 0.66, 1]]
+            : [o, 1, [0.22, 0.86, 0.55]],
+    );
+  }
+  function draw(p = camera(), anchor = cur, w = 0, h = 0, mode = $('mode').selectedIndex) {
+    if (!anchor) return;
+    let W =
+        w ||
+        Math.min(
+          1600,
+          Math.round(1800 * anchor.aspect),
+          Math.round($('well').clientWidth * (devicePixelRatio || 1)) || 900,
+        ),
+      H = h || Math.round(W / anchor.aspect);
+    if (gl.width !== W || gl.height !== H) {
+      gl.width = W;
+      gl.height = H;
+    }
+    let pal = new Uint8Array(1024);
+    labels.forEach((l, i) => pal.set([...palette(i), l.on ? 255 : 0], i * 4));
+    rr.draw(sources(p, anchor), p, mode, $('solo').checked ? selected() : -1, pal);
+    resize();
+  }
+  function options(k, pairs, def) {
+    let el = $(k),
+      old = el.value;
+    el.replaceChildren(...pairs.map(([v, t]) => opt(v, t)));
+    el.value = pairs.some(([v]) => String(v) === old) ? old : String(def ?? pairs[0]?.[0] ?? '');
+  }
+  function refresh() {
+    show('blank', !cur);
+    show('gl', !!cur && !tool);
+    show('edit', !!tool);
+    $('done').hidden = !tool;
+    $('count').textContent =
+      items.length +
+      ' images · ' +
+      items.filter((o) => o.placed && o.enabled && o.kind === 'observed').length +
+      ' placed sources';
+    options('layout', [
+      ['one', 'Individual images'],
+      ['grid', 'Split a sheet'],
+      ...sheets.map((s, i) => [s.id, 'Return · ' + s.name]),
+    ]);
+    show('grid', $('layout').value === 'grid');
+    options(
+      'label',
+      labels.map((l, i) => [i, (l.on ? '' : '○ ') + l.name]),
+      1,
+    );
+    $('visible').checked = labels[selected()]?.on ?? true;
+    options(
+      'ref',
+      items.filter((o) => o !== cur).map((o) => [o.id, o.name]),
+    );
+    $('rail').replaceChildren(
+      ...items.map((o) => {
+        let b = document.createElement('button'),
+          im = new Image();
+        im.src = o.url;
+        b.append(im, document.createTextNode((o.enabled && o.placed ? '● ' : '○ ') + o.name));
+        b.className = o === cur ? 'on' : '';
+        b.onclick = () => {
+          if (!busy) {
+            select(o);
+            save();
+          }
+        };
+        return b;
+      }),
+    );
+    $('name').value = cur?.name || '';
+    $('enabled').checked = !!cur?.enabled;
+    $('placed').checked = !!cur?.placed;
+    $('fov').value = cur?.pose.f || 50;
+    $('info').textContent = cur
+      ? [
+          cur.kind,
+          cur.depth,
+          cur.parent
+            ? 'from ' + (items.find((o) => o.id === cur.parent)?.name || cur.parent.slice(0, 8))
+            : '',
+          cur.sheet ? 'sheet ' + cur.sheet.slice(0, 8) : '',
+          cur.placed ? 'placed' : 'separate view',
+          cur.enabled ? '' : 'preview only · excluded from other views',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : 'No image selected';
+    $('alignment').textContent = cur?.alignment || '';
+    $('pins').replaceChildren(
+      ...pins.map((p, i) => {
+        let b = document.createElement('button');
+        b.textContent = i + 1 + ' ×';
+        b.title = 'Remove view ' + (i + 1);
+        b.onclick = () => {
+          pins.splice(i, 1);
+          save();
+          refresh();
+        };
+        return b;
+      }),
+    );
+    $('legend').textContent = tool
+      ? match
+        ? matchHint()
+        : 'Editing source mask · ' + tool + ' · ' + labels[selected()].name
+      : $('mode').selectedIndex === 2
+        ? 'Blue · preferred source    Green · other source    Amber · generated or returned    Checks · unknown'
+        : 'Drag to orbit · wheel or pinch to move closer';
+    if (cur) {
+      if (tool) editDraw();
+      else draw();
+    }
+    resize();
+  }
+  async function create(im, name, extra = {}) {
+    let scale = Math.min(1, 2048 / Math.max(im.width, im.height)),
+      c = canvasImage(
+        im,
+        Math.max(2, Math.round(im.width * scale)),
+        Math.max(2, Math.round(im.height * scale)),
+      ),
+      aspect = c.width / c.height,
+      w = Math.max(8, Math.round(320 * Math.min(1, aspect))),
+      h = Math.max(8, Math.round(320 * Math.min(1, 1 / aspect))),
+      url = c.toDataURL('image/png'),
+      first = !items.length;
+    let o = {
+      id: id(),
+      name,
+      url,
+      im: await decode(url),
+      w,
+      h,
+      aspect,
+      z: new Float32Array(w * h).fill(2),
+      m: new Uint8Array(w * h),
+      pose: origin(),
+      depth: 'flat',
+      kind: $('kind').value,
+      placed: first,
+      enabled: first,
+      ...extra,
+    };
+    items.push(o);
+    select(o);
+    save();
+    return o;
+  }
+  function geometry(o, z, depth) {
+    o.prev = { z: o.z, depth: o.depth };
+    o.z = z;
+    o.depth = depth;
+    changed(o);
+  }
+  async function estimate(o) {
+    msg('Estimating depth locally · ' + o.name);
+    let d = await api.depth(o.im);
+    geometry(o, mapDepth(d.d, d.w, d.h, o.w, o.h), 'estimated');
+  }
+  async function read(file) {
+    let u = URL.createObjectURL(file);
+    try {
+      return await decode(u);
+    } finally {
+      URL.revokeObjectURL(u);
+    }
+  }
+  function validPose(p) {
+    return (
+      p &&
+      p.R?.length === 3 &&
+      p.R.every((r) => r.length === 3 && r.every(Number.isFinite)) &&
+      p.t?.length === 3 &&
+      p.t.every(Number.isFinite) &&
+      p.s > 0 &&
+      p.s < 1e5 &&
+      p.f >= 12 &&
+      p.f <= 120
+    );
+  }
+  async function imports(files) {
+    let autoSeg = $('autoSeg').checked,
+      lastLayout = $('layout').value,
+      errors = [],
+      count = 0,
+      auto = $('auto').checked;
+    for (let file of files) {
+      let embedded = await metadata(file),
+        s = embedded?.format === 'ds-sheet-1' ? embedded : sheets.find((x) => x.id === lastLayout),
+        grid = lastLayout === 'grid',
+        cols = s?.cols ?? (grid ? num('cols', 1, 12) : 1),
+        rows = s?.rows ?? (grid ? num('rows', 1, 12) : 1),
+        gap = grid && !s ? num('gap', 0, 5000) : 0,
+        margin = grid && !s ? num('margin', 0, 5000) : 0,
+        im = await read(file),
+        w = (im.width - 2 * margin - gap * (cols - 1)) / cols,
+        h = (im.height - 2 * margin - gap * (rows - 1)) / rows;
+      if (
+        !Number.isInteger(cols) ||
+        !Number.isInteger(rows) ||
+        cols < 1 ||
+        rows < 1 ||
+        cols * rows > 144 ||
+        w < 2 ||
+        h < 2 ||
+        (s &&
+          (!Array.isArray(s.views) ||
+            s.views.length > cols * rows ||
+            s.views.some((v) => !validPose(v.pose))))
+      )
+        throw Error('Check sheet dimensions or camera metadata');
+      if (s && Math.abs(w / h / (s.W / s.H) - 1) > 0.04)
+        throw Error('Returned tiles have different proportions. Restore the original grid and framing.');
+      let group = s?.id || id(),
+        same = s?.project === project;
+      for (let i = 0; i < (s ? s.views.length : cols * rows); i++) {
+        let v = s?.views[i],
+          k = Math.min(1, 2048 / Math.max(w, h)),
+          c = $c(Math.round(w * k), Math.round(h * k));
+        ctx(c).drawImage(
+          im,
+          margin + (i % cols) * (w + gap),
+          margin + Math.floor(i / cols) * (h + gap),
+          w,
+          h,
+          0,
+          0,
+          c.width,
+          c.height,
+        );
+        let o = await create(c, file.name + (cols * rows > 1 ? ' · ' + (i + 1) : ''), {
+          sheet: cols * rows > 1 || s ? group : null,
+          tile: i,
+          sourceFile: file.name,
+          ...(v
+            ? {
+                pose: poseCopy(v.pose),
+                parent: v.anchor,
+                parents: v.sources,
+                kind: embedded ? 'render' : 'refined',
+                placed: !!same,
+                enabled: false,
+                alignment: same
+                  ? 'Returned camera restored. Inspect and enable deliberately.'
+                  : 'Foreign project. Align before enabling.',
+              }
+            : {}),
+        });
+        count++;
+        if (v?.guide && /^data:image\/png;base64,/.test(v.guide)) {
+          let g = rgb(await decode(v.guide), o),
+            lookup = new Map(),
+            unknown = 0;
+          for (let j = 0; j < o.z.length; j++) {
+            let k = 4 * j;
+            if (!g[k + 3]) {
+              unknown++;
+              continue;
+            }
+            let q = g[k] * 256 + g[k + 1];
+            o.z[j] = (2 * q) / (65534 - q || 1);
+            let l = g[k + 2];
+            if (!l) continue;
+            if (!lookup.has(l))
+              lookup.set(l, same && labels[l] ? l : labelFor(s.labels[l]?.name || 'Part ' + l));
+            o.m[j] = lookup.get(l);
+          }
+          o.depth = 'inherited depth and labels';
+          o.guideUnknown = unknown;
+          if (unknown && !embedded && auto)
+            try {
+              let d = await api.depth(o.im),
+                z = mapDepth(d.d, d.w, d.h, o.w, o.h),
+                ratios = [];
+              for (let j = 0; j < z.length; j++) if (g[4 * j + 3]) ratios.push(o.z[j] / z[j]);
+              let scale = median(ratios) || 1;
+              for (let j = 0; j < z.length; j++) if (!g[4 * j + 3]) o.z[j] = z[j] * scale;
+              o.depth += ' + estimated gaps';
+            } catch (e) {
+              errors.push(e.message);
+              auto = false;
+            }
+          changed(o);
+        } else if (auto)
+          try {
+            await estimate(o);
+          } catch (e) {
+            errors.push(e.message);
+            auto = false;
+          }
+        if (autoSeg && !v)
+          try {
+            await segment(o);
+          } catch (e) {
+            errors.push(e.message);
+            autoSeg = false;
+          }
+      }
+    }
+    msg(
+      count +
+        ' added. ' +
+        (errors.length
+          ? 'Some maps unavailable. Import or retry. ' + errors[0]
+          : 'Check placement and masks before enabling new views.'),
+    );
+  }
+  on('add', async () => {
+    let f = await choose('image/*', true);
+    if (f.length) await imports(f);
+  });
+  host.ondragover = (e) => e.preventDefault();
+  host.ondrop = (e) => {
+    e.preventDefault();
+    let f = [...e.dataTransfer.files];
+    if (f.length) run(() => imports(f));
+  };
+  $('layout').onchange = refresh;
+  async function capture() {
+    let a = await api.capture();
+    if (!a) throw Error('Wait for a video or sample frame');
+    let o = await create(a.im, a.name, { kind: a.kind || 'observed', source: a.source });
+    if (a.n)
+      geometry(
+        o,
+        Float32Array.from(
+          { length: o.w * o.h },
+          (_, i) =>
+            6 /
+            (1 +
+              5 *
+                a.n[
+                  Math.floor((Math.floor(i / o.w) * a.h) / o.h) * a.w + Math.floor(((i % o.w) * a.w) / o.w)
+                ]),
+        ),
+        'frame depth',
+      );
+    else if ($('auto').checked) await estimate(o);
+    if ($('autoSeg').checked) await segment(o);
+    msg('Frame added');
+  }
+  on('sample', capture);
+  on('capture', capture);
+  on('estimate', async () => {
+    await estimate(need());
+    msg('Depth ready');
+  });
+  async function imageAction(fn) {
+    let o = need(),
+      [f] = await choose();
+    if (f) await fn(o, await read(f), f);
+  }
+  on('depth', () =>
+    imageAction((o, im) => {
+      let a = rgb(im, o);
+      geometry(
+        o,
+        Float32Array.from(
+          o.z,
+          (_, i) => 6 / (1 + 5 * ($('invert').checked ? 1 - a[4 * i] / 255 : a[4 * i] / 255)),
+        ),
+        'imported depth',
+      );
+    }),
+  );
+  on('normal', () =>
+    imageAction((o, im) => {
+      o.normals = canvasImage(im, o.w, o.h).toDataURL();
+      geometry(o, refine(o, o.z, o.m, rgb(im, o)), 'normal refined');
+      msg('Refined slopes within continuous surfaces');
+    }),
+  );
+  on('revert', () => {
+    let o = need();
+    if (!o.prev) throw Error('No previous geometry in this session');
+    geometry(o, o.prev.z, o.prev.depth);
+  });
+  function fit(o) {
+    let a = items.find((x) => x.id === o.plateOf);
+    if (!a) throw Error('Select a linked empty plate');
+    if (a.depth === 'flat' || o.depth === 'flat') throw Error('Supply depth for both images, then refit');
+    let z = plateFit(a.z, o.z, rgb(a.im, a), rgb(o.im, a), a.m, a.w, a.h);
+    o.pose = poseCopy(a.pose);
+    o.placed = a.placed;
+    o.enabled = true;
+    geometry(o, z, 'fitted plate');
+    select(a);
+    msg('Plate fitted. Hide the foreground segment to inspect behind it.');
+  }
+  on('plate', () =>
+    imageAction(async (a, im, f) => {
+      if (Math.abs(im.width / im.height / a.aspect - 1) > 0.025)
+        throw Error('Use an empty plate with the same framing');
+      let o = await create(canvasImage(im, a.im.width, a.im.height), f.name, {
+        kind: 'generated',
+        plateOf: a.id,
+        parent: a.id,
+        pose: poseCopy(a.pose),
+        placed: a.placed,
+        enabled: false,
+      });
+      if ($('auto').checked) {
+        await estimate(o);
+        fit(o);
+      } else msg('Add depth to the plate and choose Refit plate');
+    }),
+  );
+  on('fit', () => fit(need()));
+  on('remove', () => {
+    let o = need();
+    if (!confirm('Remove ' + o.name + ' and its queued views from this project?')) return;
+    rr.free(o);
+    items = items.filter((x) => x !== o);
+    pins = pins.filter((v) => v.anchor !== o.id);
+    select(items[0]);
+    save();
+  });
+  for (let k of ['enabled', 'placed', 'name', 'fov'])
+    $(k).onchange = () => {
+      if (!cur) return;
+      if (k === 'fov') {
+        cur.pose.f = num(k, 12, 120);
+        base.f = cur.pose.f;
+      } else cur[k] = k === 'name' ? $(k).value || cur.name : $(k).checked;
+      save();
+      refresh();
+    };
+  for (let k of ['mode', 'label', 'solo', 'generated', 'single', 'prefer']) $(k).onchange = refresh;
+  $('visible').onchange = () => {
+    labels[selected()].on = $('visible').checked;
+    save();
+    refresh();
+  };
+  function labelFor(name) {
+    let i = labels.findIndex((l) => l.name.toLowerCase() === name.toLowerCase());
+    if (i >= 0) return i;
+    if (labels.length >= 256) throw Error('Maximum 256 labels');
+    labels.push({ name, on: true });
+    return labels.length - 1;
+  }
+  on('new', () => {
+    let name = prompt('Shared segment name, e.g. Reg or counter')?.trim();
+    if (name) {
+      let i = labelFor(name);
+      refresh();
+      $('label').value = i;
+      save();
+    }
+  });
+  on('rename', () => {
+    let l = labels[selected()],
+      n = prompt('Rename across all views', l.name)?.trim();
+    if (n) {
+      l.name = n;
+      save();
+    }
+  });
+  function remember() {
+    undo.push(cur.m.slice());
+    if (undo.length > 16) undo.shift();
+  }
+  on('undo', () => {
+    if (undo.length) {
+      cur.m = undo.pop();
+      changed();
+    }
+  });
+  function matchHint() {
+    return (
+      'Point ' +
+      (match.a.length + (match.side ? 0 : 1)) +
+      ' of 3 · tap ' +
+      (match.side ? 'the same detail in ' + match.bObj.name : 'a static detail in ' + cur.name)
+    );
+  }
+  const editing = () => (match?.side ? match.bObj : cur);
+  function editDraw() {
+    let o = editing(),
+      w = (ed.width = o.im.width),
+      h = (ed.height = o.im.height),
+      x = ctx(ed);
+    x.drawImage(o.im, 0, 0);
+    let c = $c(o.w, o.h),
+      q = ctx(c),
+      a = q.createImageData(o.w, o.h);
+    o.m.forEach((v, i) => {
+      if (v) a.data.set([...palette(v), 125], i * 4);
+    });
+    q.putImageData(a, 0, 0);
+    x.imageSmoothingEnabled = false;
+    x.drawImage(c, 0, 0, w, h);
+    if (match) {
+      x.lineWidth = w / 350;
+      x.strokeStyle = '#ffbe67';
+      for (let [u, v] of match.side ? match.b : match.a) {
+        x.beginPath();
+        x.arc(u * w, v * h, w / 70, 0, 7);
+        x.stroke();
+      }
+    }
+    resize();
+  }
+  for (let k of ['paint', 'erase', 'wand'])
+    on(k, () => {
+      need();
+      match = null;
+      tool = k;
+      msg('Edit the source. Finish editing to see the set.');
+    });
+  on('done', () => {
+    tool = '';
+    match = null;
+    msg('Viewing accumulated set');
+  });
+  function index(o, u, v) {
+    return clamp(Math.floor(v * o.h), 0, o.h - 1) * o.w + clamp(Math.floor(u * o.w), 0, o.w - 1);
+  }
+  function at(o, [u, v]) {
+    return local(o, u, v, o.z[index(o, u, v)]);
+  }
+  on('match', () => {
+    need();
+    if (!ref()) throw Error('Add a reference first');
+    match = { a: [], b: [], side: false, bObj: ref() };
+    tool = 'match';
+    msg('Choose a wide triangle of details at different depths');
+  });
+  on('same', () => {
+    let b = ref();
+    if (!b) throw Error('Choose a reference');
+    cur.pose = poseCopy(b.pose);
+    cur.placed = b.placed;
+    cur.enabled = true;
+    cur.alignment = 'Copied camera · depth scales may still differ';
+    select(cur);
+    save();
+  });
+  let last = null;
+  function stroke(e, start) {
+    if (!tool || busy) return;
+    let r = ed.getBoundingClientRect(),
+      u = clamp((e.clientX - r.left) / r.width, 0, 1),
+      v = clamp((e.clientY - r.top) / r.height, 0, 1);
+    if (match) {
+      if (!start) return;
+      let b = match.bObj;
+      (match.side ? match.b : match.a).push([u, v]);
+      match.side = !match.side;
+      if (match.b.length === 3) {
+        try {
+          let [p, err] = register(
+            match.a.map((x) => at(cur, x)),
+            match.b.map((x) => world(b.pose, at(b, x))),
+            cur.pose.f,
+          );
+          cur.pose = p;
+          cur.placed = b.placed;
+          cur.enabled = true;
+          cur.alignment = 'Three-point RMS ' + err.toFixed(3) + ' relative units · inspect before trusting';
+          msg(cur.alignment);
+          select(cur);
+          save();
+        } catch (e) {
+          match = null;
+          tool = '';
+          fail(e);
+        }
+      }
+      refresh();
+      return;
+    }
+    let o = cur,
+      i = index(o, u, v);
+    if (start) remember();
+    if (tool === 'wand') {
+      if (start) grow(o, i, selected(), +$('tol').value / 100);
+    } else {
+      let x = i % o.w,
+        y = Math.floor(i / o.w),
+        R = +$('size').value,
+        [a, b] = last || [x, y],
+        n = Math.max(1, Math.ceil(Math.hypot(x - a, y - b)));
+      for (let k = 0; k <= n; k++) {
+        let X = Math.round(a + ((x - a) * k) / n),
+          Y = Math.round(b + ((y - b) * k) / n);
+        for (let j = Math.max(0, Y - R); j <= Math.min(o.h - 1, Y + R); j++)
+          for (let t = Math.max(0, X - R); t <= Math.min(o.w - 1, X + R); t++)
+            if ((t - X) ** 2 + (j - Y) ** 2 <= R * R) o.m[j * o.w + t] = tool === 'erase' ? 0 : selected();
+      }
+      last = [x, y];
+    }
+    rr.free(o);
+    editDraw();
+    save();
+  }
+  ed.onpointerdown = (e) => {
+    last = null;
+    ed.setPointerCapture(e.pointerId);
+    stroke(e, true);
+  };
+  ed.onpointermove = (e) => {
+    if (ed.hasPointerCapture(e.pointerId) && e.buttons) stroke(e, false);
+  };
+  on('mask', () =>
+    imageAction((o, im) => {
+      let a = rgb(im, o);
+      remember();
+      o.m.forEach((_, i) => {
+        if (a[4 * i] > 127 && a[4 * i + 3] > 127) o.m[i] = selected();
+      });
+      $('mode').selectedIndex = 1;
+      changed();
+    }),
+  );
+  on('saveMask', async () => {
+    let o = need(),
+      c = $c(o.w, o.h),
+      x = ctx(c),
+      a = x.createImageData(o.w, o.h);
+    o.m.forEach((v, i) => a.data.set(v === selected() ? [255, 255, 255, 255] : [0, 0, 0, 255], i * 4));
+    x.putImageData(a, 0, 0);
+    saveFile(await png(canvasImage(c, o.im.width, o.im.height)), 'segment.png');
+  });
+  async function segment(o) {
+    msg('Loading the local scene segmentation model…');
+    let T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+    T.env.allowLocalModels = false;
+    let model = 'Xenova/segformer-b0-finetuned-ade-512-512';
+    if (!segModel)
+      segModel = await Promise.all([
+        T.AutoProcessor.from_pretrained(model),
+        T.AutoModelForSemanticSegmentation.from_pretrained(model, { dtype: 'q8', device: 'wasm' }),
+      ]);
+    let [proc, net] = segModel;
+    msg('Segmenting ' + o.name);
+    let input = await proc(await T.RawImage.fromURL(o.url)),
+      { logits } = await net(input),
+      [, K, H, W] = logits.dims,
+      d = logits.data,
+      ids = new Uint8Array(W * H);
+    for (let i = 0; i < ids.length; i++) {
+      let k = 0;
+      for (let j = 1; j < K; j++) if (d[j * W * H + i] > d[k * W * H + i]) k = j;
+      ids[i] = labelFor(net.config.id2label?.[k] || 'Class ' + k);
+    }
+    remember();
+    o.m.forEach((v, i) => {
+      if (!v)
+        o.m[i] = ids[Math.floor((Math.floor(i / o.w) * H) / o.h) * W + Math.floor(((i % o.w) * W) / o.w)];
+    });
+    $('mode').selectedIndex = 1;
+    changed();
+    msg('Scene classes added. Check outlines and separate individual people as needed.');
+  }
+  on('semantic', () => segment(need()));
+  on('batch', async () => {
+    let original = need();
+    try {
+      for (let o of items.filter((x) => !['render', 'refined'].includes(x.kind))) {
+        select(o);
+        await segment(o);
+      }
+    } finally {
+      select(original);
+    }
+  });
+  on('transfer', () => {
+    let a = need(),
+      b = ref();
+    if (!b || !a.placed || !b.placed) throw Error('Place both views first');
+    remember();
+    let n = 0,
+      k = 2 * Math.tan((b.pose.f * rad) / 2),
+      R = tr(b.pose.R);
+    a.m.forEach((v, i) => {
+      if (v) return;
+      let p = world(a.pose, at(a, [((i % a.w) + 0.5) / a.w, (Math.floor(i / a.w) + 0.5) / a.h])),
+        [x, y, z] = mul(mv(R, sub(p, b.pose.t)), 1 / b.pose.s),
+        u = 0.5 + x / (z * k),
+        t = 0.5 + (y * b.aspect) / (z * k);
+      if (z <= 0 || u < 0 || u >= 1 || t < 0 || t >= 1) return;
+      let j = index(b, u, t);
+      if (b.m[j] && Math.abs(b.z[j] / z - 1) < 0.08) {
+        a.m[i] = b.m[j];
+        n++;
+      }
+    });
+    $('mode').selectedIndex = 1;
+    changed();
+    msg(n + ' matching pixels labelled. Check boundaries.');
+  });
+  let fingers = new Map();
+  gl.onpointerdown = (e) => {
+    gl.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  };
+  gl.onlostpointercapture = (e) => fingers.delete(e.pointerId);
+  gl.onpointermove = (e) => {
+    if (!cur || !fingers.has(e.pointerId)) return;
+    let a = fingers.get(e.pointerId),
+      b = [e.clientX, e.clientY],
+      c = [...fingers.entries()].find(([k]) => k !== e.pointerId)?.[1];
+    if (c) zoom = clamp(zoom + (len(sub(b, c)) - len(sub(a, c))) * 0.006, -4, 1.6);
+    else {
+      yaw = clamp(yaw + (b[0] - a[0]) * 0.13, -85, 85);
+      pitch = clamp(pitch - (b[1] - a[1]) * 0.13, -65, 65);
+    }
+    fingers.set(e.pointerId, b);
+    draw();
+  };
+  gl.onwheel = (e) => {
+    e.preventDefault();
+    zoom = clamp(zoom - e.deltaY * 0.002, -4, 1.6);
+    draw();
+  };
+  on('home', () => select(need()));
+  function pin(p) {
+    need();
+    pins.push({ pose: poseCopy(p), anchor: cur.id });
+    save();
+  }
+  on('pin', () => pin(camera()));
+  on('sweep', () => {
+    for (let k of [-1, -0.5, 0, 0.5, 1]) pin(orbit(camera(), k * num('arc', 1, 60), 0));
+  });
+  on('clear', () => {
+    pins = [];
+    save();
+  });
+  on('export', async () => {
+    need();
+    let views = pins.length ? pins : [{ pose: camera(), anchor: cur.id }],
+      cols = Math.min(views.length, num('outcols', 1, 12)),
+      rows = Math.ceil(views.length / cols),
+      W = +$('width').value,
+      H = Math.round(W / items.find((o) => o.id === views[0].anchor).aspect);
+    if (cols * W > 8192 || rows * H > 8192 || W * H * cols * rows > 16000000)
+      throw Error('Use smaller tiles or fewer views (16 MP per sheet)');
+    let sheet = $c(W * cols, H * rows),
+      x = ctx(sheet),
+      s = {
+        format: 'ds-sheet-1',
+        project,
+        id: id(),
+        name: sheets.length + 1 + ' · ' + cols + '×' + rows + ' · ' + $('mode').value,
+        cols,
+        rows,
+        W,
+        H,
+        mode: $('mode').value,
+        labels: structuredClone(labels),
+        solo: $('solo').checked ? selected() : -1,
+        views: [],
+      };
+    try {
+      for (let [i, v] of views.entries()) {
+        let a = items.find((o) => o.id === v.anchor);
+        if (!a) throw Error('A queued source is missing');
+        if (Math.abs(a.aspect / (W / H) - 1) > 0.015) throw Error('Use one aspect ratio per sheet');
+        draw(v.pose, a, W, H);
+        x.drawImage(gl, (i % cols) * W, Math.floor(i / cols) * H);
+        let mw = Math.max(8, Math.round(320 * Math.min(1, a.aspect))),
+          mh = Math.max(8, Math.round(320 * Math.min(1, 1 / a.aspect)));
+        draw(v.pose, a, mw, mh, 5);
+        let guide = canvasImage(gl, mw, mh).toDataURL();
+        s.views.push({ ...v, guide, sources: sources(v.pose, a).map(([o]) => o.id) });
+      }
+      let file = await tag(await png(sheet), s);
+      sheets.push(s);
+      save();
+      saveFile(file, 'depth-views-' + sheets.length + '-' + s.id.slice(0, 8) + '.png');
+      msg('Sheet saved. Choose Return · ' + s.name + ' when importing an edited copy.');
+    } finally {
+      draw();
+    }
+  });
+  on('backup', () =>
+    saveFile(new Blob([JSON.stringify(record())], { type: 'application/json' }), 'depth-studio.json'),
+  );
+  on('restore', async () => {
+    let [f] = await choose('.json,application/json');
+    if (f && (!items.length || confirm('Replace this local project? Save a backup first if needed.'))) {
+      await restore(JSON.parse(await f.text()));
+      save();
+      msg('Project restored');
+    }
+  });
+  on('reset', () => {
+    if (confirm('Clear this browser project? Save a backup first if needed.')) {
+      blank();
+      save();
+      msg('New project');
+    }
+  });
+  $('close').onclick = () => {
+    host.style.display = 'none';
+    api.close();
+  };
+  reopen = () => {
+    host.style.display = '';
+    refresh();
+  };
+  ed.hidden = false;
+  gl.hidden = false;
+  try {
+    db = await storage();
+    let d = await new Promise((res, rej) => {
+      let q = db.transaction('project').objectStore('project').get('current');
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    });
+    if (d) await restore(d);
+    $('saved').textContent = 'Local project';
+  } catch (e) {
+    fail(e);
+    $('saved').textContent = 'Use project backup';
+  }
+  refresh();
+}
