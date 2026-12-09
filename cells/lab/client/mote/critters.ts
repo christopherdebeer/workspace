@@ -27,7 +27,7 @@
  * added to the solvers' springs.
  */
 import type { Creature } from './creature';
-import { CHUNK, FOOD_R, floorHeight, type Food, type World } from './world';
+import { CHUNK, FINE1, FOOD_R, floorHeight, type Food, type World } from './world';
 import { seeded } from '../kit/rng';
 import { Soft } from './soft';
 
@@ -557,23 +557,26 @@ export class Critters {
   // ─── loose matter ─────────────────────────────────────────────────────────────────────────────────────────
   /** the chunks about the creature given their matter, the first time it comes near (after that it stays as moved) */
   private lay(cen: number[]) {
-    if (this.matter.length > 12000) { const keep = this.matter.filter((p) => p.stuck || Math.hypot(p.x - cen[0], p.z - cen[2]) < 3); this.matter.length = 0; this.matter.push(...keep); }
-    for (const ch of this.world.around(cen[0], cen[2], 1.0)) {
-      const key = `${ch.i},${ch.j}`;
-      if (this.seeded.has(key)) continue;
+    if (this.matter.length > 12000) { const keep = this.matter.filter((p) => p.stuck || Math.hypot(p.x - cen[0], p.z - cen[2]) < 3 * this.size); this.matter.length = 0; this.matter.push(...keep); }
+    // (at every scale, as the food and the wild things are: the pieces of the scale nearest its size, of the one
+    // finer (grit it can pick up) and of the one coarser (stones to roll against), each over a few of its chunks)
+    const kc = Math.round(-Math.log(this.size) / Math.log(3));
+    for (let k = Math.max(0, kc - 1); k <= Math.min(FINE1, kc + 1); k++) this.world.aroundAll(cen[0], cen[2], 3 ** -k, k, k, (ch) => {
+      const L = 3 ** -k, key = `${k}:${ch.i},${ch.j}`;
+      if (this.seeded.has(key)) return;
       this.seeded.add(key);
-      const r = seeded(this.seed * 31337 + ch.i * 7919 + ch.j * 104729), N = Math.round(CRITTERS.matter * (0.4 + ch.density));
-      for (let k = 0; k < N; k++) {
-        const x = (ch.i + r()) * CHUNK, z = (ch.j + r()) * CHUNK, scrap = r() < 0.25, big = !scrap && r() < 0.1;
-        const rad = scrap ? 0.003 + 0.003 * r() : big ? 0.007 + 0.004 * r() : 0.0022 + 0.0035 * r();
+      const r = seeded(this.seed * 31337 + ch.i * 7919 + ch.j * 104729 + k * 15485863), N = Math.round(CRITTERS.matter * (0.4 + ch.density));
+      for (let q = 0; q < N; q++) {
+        const x = (ch.i + r()) * CHUNK * L, z = (ch.j + r()) * CHUNK * L, scrap = r() < 0.25, big = !scrap && r() < 0.1;
+        const rad = (scrap ? 0.003 + 0.003 * r() : big ? 0.007 + 0.004 * r() : 0.0022 + 0.0035 * r()) * L;
         const p = [x, floorHeight(this.world.waves, x, z) + rad, z];
         if (this.outOfGrains(p, rad)) continue;
         this.matter.push({ x, y: p[1], z, r: rad, scrap, v: [0, 0, 0], awake: false, stuck: null, gone: 0 });
       }
-    }
+    });
   }
   private loose(dt: number, x: ArrayLike<number>, cen: number[]) {
-    const K = CRITTERS, R = this.c.mesh.R * this.size, sp = this.c.mesh.surfPts, G = 4.41, fw = this.size ** -3;
+    const K = CRITTERS, S = this.size, R = this.c.mesh.R * S, sp = this.c.mesh.surfPts, G = 4.41, fw = S ** -3;
     let carried = 0, load = 0;
     for (let k = this.matter.length - 1; k >= 0; k--) {
       const p = this.matter[k];
@@ -586,42 +589,42 @@ export class Critters {
         const m = K.pieceMass * (p.r / 0.004) ** 3;
         this.force[3 * i + 1] -= m * G * K.pieceWet * this.carriedScale * fw;
         load += m * G * K.pieceWet;
-        const pen = floorHeight(this.world.waves, p.x, p.z) + 0.0005 - (p.y - p.r);
+        const pen = floorHeight(this.world.waves, p.x, p.z) + 0.125 * p.r - (p.y - p.r);
         let scraped = false;
         if (pen > 0) {
           // (a lump it rolls over: the floor pushes the skin up a little, and the piece rolls with it rather than drags)
-          const N = Math.min(K.pieceFloorMax, K.pieceFloorK * pen);
+          const N = Math.min(K.pieceFloorMax * S ** 3, K.pieceFloorK * S * S * pen);  // (forces as its size cubed)
           this.force[3 * i + 1] += N * fw;
           const hs = Math.hypot(svx, svz);
-          if (hs > 1e-4) { const f = Math.min(K.pieceRoll * N, hs * 0.5); this.force[3 * i] -= (svx / hs) * f * fw; this.force[3 * i + 2] -= (svz / hs) * f * fw; }
-          scraped = hs > 0.06;
+          if (hs > 1e-4) { const f = Math.min(K.pieceRoll * N, hs * 0.5 * S * S); this.force[3 * i] -= (svx / hs) * f * fw; this.force[3 * i + 2] -= (svz / hs) * f * fw; }
+          scraped = hs > 0.06 * S;
         }
         // flung off by a fast roll, scraped off by the floor; scraps drawn in and digested
-        const fling = p.scrap ? K.flingScrap : K.flingGrit;
+        const fling = (p.scrap ? K.flingScrap : K.flingGrit) * S;
         const rate = (s > fling ? 3 * (s / fling) : 0) + (scraped ? K.scrape * (p.scrap ? 0.3 : 1) : 0);
-        if (rate > 0 && this.rnd() < 1 - Math.exp(-rate * dt)) { p.stuck = null; p.awake = true; p.v = [svx * 1.1, Math.max(svy, 0) + 0.02, svz * 1.1]; this.shed++; continue; }
+        if (rate > 0 && this.rnd() < 1 - Math.exp(-rate * dt)) { p.stuck = null; p.awake = true; p.v = [svx * 1.1, Math.max(svy, 0) + 0.02 * S, svz * 1.1]; this.shed++; continue; }
         if (p.scrap && this.time - p.stuck.at > K.digest) p.gone = dt;
         continue;
       }
       const dx = p.x - cen[0], dz = p.z - cen[2], dc = Math.hypot(dx, dz);
-      const close = dc < R + 0.03;
+      const close = dc < R + 0.03 * S;
       if (!p.awake && !close) continue;
       if (p.awake) {
-        p.v[1] -= 1.5 * dt;
+        p.v[1] -= 1.5 * S * dt;
         for (const a of [0, 1, 2]) p.v[a] *= Math.exp(-3 * dt);
         p.x += p.v[0] * dt; p.y += p.v[1] * dt; p.z += p.v[2] * dt;
         const fl = floorHeight(this.world.waves, p.x, p.z) + p.r;
         if (p.y < fl) { p.y = fl; p.v[1] = 0; p.v[0] *= Math.exp(-10 * dt); p.v[2] *= Math.exp(-10 * dt); }
         const q = [p.x, p.y, p.z]; if (this.outOfGrains(q, p.r)) { p.x = q[0]; p.z = q[2]; p.v[0] *= 0.3; p.v[2] *= 0.3; }
-        if (p.y <= fl + 1e-4 && Math.hypot(p.v[0], p.v[1], p.v[2]) < 0.004) p.awake = false;
+        if (p.y <= fl + 1e-4 && Math.hypot(p.v[0], p.v[1], p.v[2]) < 0.004 * S) p.awake = false;
       }
       if (!close) continue;
       // the skin: sticks if the skin is moving over it, else pushes it along
       for (const i of sp) {
-        const ex = p.x - x[3 * i], ey = p.y - x[3 * i + 1], ez = p.z - x[3 * i + 2], d = Math.hypot(ex, ey, ez), r = p.r + 0.0015;
+        const ex = p.x - x[3 * i], ey = p.y - x[3 * i + 1], ez = p.z - x[3 * i + 2], d = Math.hypot(ex, ey, ez), r = p.r + 0.0015 * S;
         if (d >= r || d < 1e-9) continue;
         const s = Math.hypot(this.vel[3 * i], this.vel[3 * i + 1], this.vel[3 * i + 2]);
-        const stick = (p.scrap ? K.stickScrap : K.stickGrit) * Math.min(1, s / 0.1);
+        const stick = (p.scrap ? K.stickScrap : K.stickGrit) * Math.min(1, s / (0.1 * S));
         if (carried < K.carried && p.r < 0.35 * this.bodyR && s > 0.03 * this.size && this.rnd() < 1 - Math.exp(-stick * dt)) {
           const l = d || 1;
           p.stuck = { pt: i, off: [(ex / l) * p.r * 0.5, (ey / l) * p.r * 0.5, (ez / l) * p.r * 0.5], at: this.time }; this.picked++; carried++;
