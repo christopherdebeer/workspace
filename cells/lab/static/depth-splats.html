@@ -34,13 +34,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </head>
 <body>
 <canvas id="view"></canvas>
-<header><strong>Depth Splats</strong><span id="status">starting…</span></header>
+<header><strong>Depth Splats / Capture</strong><span id="status">starting…</span></header>
 <div id="hint"></div>
 <div id="pip" class="hidden"><video id="video" playsinline muted loop crossorigin="anonymous"></video><canvas id="depthview"></canvas></div>
 <div id="panel">
  <div class="row">
   <select id="source" aria-label="Video source"><option value="">Loading takes…</option></select>
-  <label class="file">File…<input type="file" id="file" accept="video/*"></label>
+  <label class="file">File…<input type="file" id="file" accept="video/*,.json" multiple title="Choose a video and optionally its Record motion log"></label>
   <button id="camera">Camera</button>
   <button id="rec" hidden aria-pressed="false" title="Record the camera, with the phone's motion, to bake and keep">Record</button>
   <button id="save" hidden title="Save the recording and its motion log">Save take</button>
@@ -53,11 +53,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button id="fwd" class="step" aria-label="Next frame">›</button>
   <button id="live" aria-pressed="true">Live</button>
   <button id="bake">Bake</button>
-  <button id="setbtn" title="A persistent set built offline from many frames of two Goldberg surveys">Set</button>
+  <button hidden id="accumulate">Accumulate</button>
+  <button hidden id="setbtn">Set</button>
+  <button id="studioBtn">Return to scene</button>
  </div>
  <div class="row">
   <button id="edges">Edges: clean</button>
-  <button id="cover" aria-pressed="false">Coverage</button>
+  <button id="cover" aria-pressed="false">Splat opacity</button>
   <button id="drift" aria-pressed="true">Drift</button>
   <button id="facing" aria-pressed="false">Face you</button>
   <button id="pipbtn" aria-pressed="false">Source</button>
@@ -85,14 +87,6 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 const Q = new URLSearchParams(location.search), PREVIEW = Q.has('preview');
 if (PREVIEW) document.documentElement.classList.add('preview');
 const ASSETS = '{{assets}}'.startsWith('{{') ? 'depth-splats/' : '{{assets}}';
-// Set mode: a separate viewer for the offline-built Goldberg set (depth-splats/set.js), over this page
-let setOpen = false;
-async function openSetMode() {
-  if (setOpen) return; setOpen = true;
-  const wasPlaying = typeof video !== 'undefined' && !video.paused; if (wasPlaying) video.pause();
-  const { openSet } = await import(new URL(ASSETS + 'set.js', location.href).href);
-  openSet(new URL(ASSETS, location.href).href, { set: Q.get('set') || undefined, view: Q.get('view') || undefined, frame: Q.get('frame') ?? undefined, scale: Q.get('disc') || undefined, onClose: () => { setOpen = false; } });
-}
 const MODEL = 'onnx-community/depth-anything-v2-small';
 const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
 const HLSJS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js';
@@ -169,10 +163,24 @@ async function run(m) {
   else d = d.slice();
   return { d, w: dims[dims.length - 1], h: dims[dims.length - 2] };
 }
+// Segmentation runs here too, so a page holds one ONNX runtime and its WebAssembly memory, not two. On a phone the
+// second runtime's memory can fail to allocate ("no available backend found ... Out of memory").
+const SEG = 'Xenova/segformer-b0-finetuned-ade-512-512';
+let segP = null;
+async function segment(m) {
+  segP ??= Promise.all([T.AutoProcessor.from_pretrained(SEG), T.AutoModelForSemanticSegmentation.from_pretrained(SEG, { dtype: 'q8', device: 'wasm' })]).catch((e) => { segP = null; throw e; });
+  const [proc, net] = await segP;
+  const { logits } = await net(await proc(new T.RawImage(m.px, m.w, m.h, 4)));
+  const [, classes, h, w] = logits.dims, ids = new Uint8Array(w * h), d = logits.data, N = ids.length;
+  for (let j = 1; j < classes; j++) for (let i = 0; i < N; i++) if (d[j * N + i] > d[ids[i] * N + i]) ids[i] = j;
+  logits.dispose?.();
+  return { w, h, ids, names: net.config.id2label };
+}
 self.onmessage = async (e) => {
   const m = e.data;
   try {
     if (m.type === 'load') { await load(m.device, m.dtype); postMessage({ type: 'ready', backend, dtype }); }
+    else if (m.type === 'segment') { const r = await segment(m); postMessage({ type: 'seg', id: m.id, ...r }, [r.ids.buffer]); }
     else { const r = await run(m); postMessage({ type: 'depth', id: m.id, ...r }, [r.d.buffer]); }
   } catch (err) { postMessage({ type: 'error', id: m.id, message: String((err && err.message) || err) }); }
 };`;
@@ -184,7 +192,7 @@ function loadModel() {
       if (m.type === 'progress') status(`downloading depth model · ${Math.round(m.progress)}% of ${(m.total / 1e6).toFixed(0)} MB`);
       else if (m.type === 'loading') { backend = m.backend; dtype = m.dtype; status(`loading depth model (${backend}, ${dtype})…`); }
       else if (m.type === 'ready') { backend = m.backend; dtype = m.dtype; model = true; status(`depth model ready (${backend})`); res(); }
-      else if (m.type === 'depth') { jobs.get(m.id)?.res(m); jobs.delete(m.id); }
+      else if (m.type === 'depth' || m.type === 'seg') { jobs.get(m.id)?.res(m); jobs.delete(m.id); }
       else if (m.type === 'error') { if (m.id != null && jobs.has(m.id)) { jobs.get(m.id).rej(Error(m.message)); jobs.delete(m.id); } else { modelPromise = null; rej(Error(m.message)); } }
     };
     worker.onerror = (e) => { modelPromise = null; rej(Error(e.message || 'the depth worker failed to start')); };
@@ -192,9 +200,9 @@ function loadModel() {
   });
 }
 /** the depth of a captured picture: { d: disparity Float32Array, w, h } */
-async function depthOf(snap) {
+async function depthOf(snap, ratio = aspect) {
   await loadModel();
-  const mw = Math.max(98, Math.round(P.detail / 14) * 14), mh = Math.max(98, Math.round(P.detail / aspect / 14) * 14);
+  const mw = Math.max(98, Math.round(P.detail / 14) * 14), mh = Math.max(98, Math.round(P.detail / ratio / 14) * 14);
   const c = depthOf.c ??= canvasOf(1, 1);
   c.width = mw; c.height = mh;
   const x = c.getContext('2d', { willReadFrequently: true });
@@ -204,6 +212,12 @@ async function depthOf(snap) {
   for (let i = 0; i < N; i++) for (let ch = 0; ch < 3; ch++) f[ch * N + i] = (px[i * 4 + ch] / 255 - M[ch]) / SD[ch];
   const id = ++jobId;
   return new Promise((res, rej) => { jobs.set(id, { res, rej }); worker.postMessage({ type: 'run', id, f, w: mw, h: mh }, [f.buffer]); });
+}
+/** the semantic classes of a picture (ImageData), from the same worker: { w, h, ids, names } */
+async function segmentOf(image) {
+  await loadModel();
+  const px = new Uint8ClampedArray(image.data), id = ++jobId;
+  return new Promise((res, rej) => { jobs.set(id, { res, rej }); worker.postMessage({ type: 'segment', id, px, w: image.width, h: image.height }, [px.buffer]); });
 }
 
 // ─── splats from a frame ───
@@ -415,6 +429,7 @@ function sourceRect(w, h) {
 }
 function frameLoop(now) {
   requestAnimationFrame(frameLoop);
+  if (studioOpen) return;
   if (baked) {
     // the depth for the video's moment (by the stored times), the colour from the video itself
     const i = nearest(baked.frames, video.currentTime);
@@ -492,7 +507,7 @@ function showStats() {
   if (backend) parts.push(backend === 'webgpu' ? 'WebGPU' : 'WebAssembly');
   if (baked) parts.push(`baked ${baked.frames.length} frames`); else if (depthMs) parts.push(`depth ${depthMs | 0} ms`);
   parts.push(`${count.toLocaleString()} splats`, `${fpsShown | 0} fps`);
-  if (S.cover && coverage != null) parts.push(`weak coverage ${(coverage * 100).toFixed(1)}%`);
+  if (S.cover && coverage != null) parts.push(`low splat opacity ${(coverage * 100).toFixed(1)}%`);
   status(parts.join(' · '));
 }
 requestAnimationFrame(frameLoop);
@@ -541,9 +556,10 @@ function seek(t) {
 }
 
 // ─── sources: a take from Rushes (its own HLS stream, same origin), a file, the camera ───
-let hls = null, stream = null;
+let hls = null, stream = null, fileMotion = null;
 async function useScript(src) { if (window.Hls) return; await new Promise((r, j) => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = j; document.head.append(s); }); }
-async function setSource(kind, url) {
+async function setSource(kind, url, motion = null) {
+  fileMotion = motion;
   hls?.destroy(); hls = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
   baked = null; frame = null; count = 0; norm.init = false; shownIndex = -1; geometryNew = true;
   video.removeAttribute('src'); video.srcObject = null;
@@ -560,7 +576,7 @@ async function setSource(kind, url) {
   } else video.src = url;
   if (kind === 'take') $('save').hidden = false;
   setLive(true);
-  video.play().catch(() => { $('play').textContent = 'Play'; });
+  if (!studioOpen) video.play().catch(() => { $('play').textContent = 'Play'; });
   hint(model ? '' : 'Loading the depth model the first time takes a moment.');
 }
 video.addEventListener('loadedmetadata', () => {
@@ -745,8 +761,60 @@ $('fwd').onclick = () => stepFrame(1);
 $('time').oninput = (e) => { if (video.duration) video.currentTime = e.target.value * video.duration; };
 $('live').onclick = () => setLive(!S.live || !!baked);
 $('bake').onclick = bake;
-$('setbtn').onclick = openSetMode;
-if (Q.has('set')) openSetMode();
+let studioOpen = false, videoStarted = false;
+async function studio(stage = 'set', preset,follow=false) {
+  if(typeof recorder!=='undefined'&&recorder?.state==='recording'){status('Finish recording before building a set');return;}
+  if(bakeState){status('Finish the bake first');return;}
+  studioOpen = true;
+  video.pause();
+  try {
+    const {openStudio} = await import(new URL(ASSETS + 'studio.js', location.href).href);
+    const assetBase = new URL(ASSETS, location.href);
+    const depth = im => depthOf({c: im}, im.width / im.height);
+    await openStudio({
+      video, sources: $("source"), openFile: () => $("file").click(), camera: () => $("camera").click(), choose: url => setSource("hls",url), stage, preset, follow, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
+      build: async (preset, status,options={}) => {
+        const {buildVideoSet} = await import(new URL('pipeline.js', assetBase));
+        if (!preset && video.readyState < 2) throw Error('Choose a video in Capture first');
+        const motion = video.src === take?.url ? take.log : fileMotion;
+        const maps=new Map(),start=video.currentTime;
+        const cachedDepth=(im,t)=>{
+          if(!options.follow&&!preset&&baked?.frames.length&&Number.isFinite(t)){
+            const b=baked.frames[nearest(baked.frames,t)];
+            if(Math.abs(b.t-t)<.001)return {w:baked.gw,h:baked.gh,d:Float32Array.from(b.n,x=>x/65535),origin:'Bake'};
+          }
+          return depth(im);
+        };
+        // Seek the colour to the actual baked timestamp. Never attach a nearby
+        // depth map to a different decoded picture during free playback.
+        const sampleTime=t=>{
+          if(!baked?.frames.length)return t;
+          const b=baked.frames[nearest(baked.frames,t)];
+          return Math.abs(t-b.t)<=.51/baked.fps?b.t:t;
+        };
+        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,fixed:options.fixed,progress:options.progress});
+        if(options.follow){
+          const {followVideo}=await import(new URL('performance.js',assetBase));
+          return followVideo(video,async(frames,report)=>{const r=await solve(frames,report);await options.progress(r.views);return r},options.stopped,status,options.preview);
+        }
+        try{return await solve(null,status)}finally{if(!preset&&Number.isFinite(video.duration))video.currentTime=start}
+
+      },
+      capture: () => {
+        if (video.readyState >= 2) {
+          const a = capture();
+          return {im:a.c,name:'Video · '+a.t.toFixed(3)+' s',source:{time:a.t,take:Q.get('take'),label:$('source').selectedOptions[0]?.textContent}};
+        }
+        if (!picture || !frame) return null;
+        return {im:picture,name:'Sample frame',n:frame.n,w:frame.gw,h:frame.gh};
+      },
+      close: () => { studioOpen = false; if (!videoStarted) startVideo(); }
+    });
+  } catch(e) {studioOpen=false; status('Studio · '+e.message); console.error(e);}
+}
+$('studioBtn').onclick=()=>studio('view');
+$('accumulate').onclick=()=>studio('set',null,true);
+$('setbtn').onclick=()=>studio('set');
 $('reset').onclick = sourceCamera;
 $('more').onclick = (e) => { const o = $('panel').classList.toggle('closed'); e.target.setAttribute('aria-pressed', String(!o)); };
 $('edges').onclick = (e) => { S.edges = EDGES[(EDGES.indexOf(S.edges) + 1) % EDGES.length]; e.target.textContent = 'Edges: ' + S.edges; dirty = true; };
@@ -764,7 +832,17 @@ $('rec').onclick = () => (recorder ? stopRecording() : startRecording());
 $('save').onclick = saveTake;
 $('hold').onclick = () => setHold(!S.hold);
 if (Q.has('hold')) setHold(true);
-$('file').onchange = (e) => { const f = e.target.files[0]; if (f) { $('source').value = ''; setSource('file', URL.createObjectURL(f)); } };
+$('file').onchange = async (e) => {
+  const files = [...e.target.files], logs = files.filter(f => f.name.toLowerCase().endsWith('.json'));
+  const clips = files.filter(f => !logs.includes(f));
+  try {
+    if (clips.length !== 1 || logs.length > 1) throw Error('Choose one video and optionally its .motion.json');
+    const motion = logs.length ? JSON.parse(await logs[0].text()) : null;
+    if (motion && (!Array.isArray(motion.frames) || !Array.isArray(motion.motion) || !Array.isArray(motion.orientation))) throw Error('Choose a Record motion log');
+    $('source').value = '';
+    await setSource('file', URL.createObjectURL(clips[0]), motion);
+  } catch (e) { status(e.message); }
+};
 $('source').onchange = (e) => { const o = e.target.selectedOptions[0]; if (o?.value) setSource(o.dataset.kind, o.value); };
 const LABELS = { grid: (v) => v, size: (v) => (+v).toFixed(2), range: (v) => v + '×', tear: (v) => Math.round(v * 100) + '%', fov: (v) => v + '°', detail: (v) => v, drift: (v) => (+v ? '±' + v + '°' : 'off'), fps: (v) => v };
 for (const k of Object.keys(LABELS)) {
@@ -785,10 +863,16 @@ $('panel').classList.add('closed');
 (async () => {
   try { frame = await sampleFrame(); dirty = true; status('a frame made earlier · choose a take to unfold'); } catch { status('choose a video'); }
   if (PREVIEW) return;
+  if (Q.has('set')) await studio('set', ['A','B','AB'].includes(Q.get('set')) ? Q.get('set') : 'A');
+  else if (Q.has('capture')) await startVideo(); else { startVideo(); await studio('legacy'); }
+})();
+async function startVideo() {
+  videoStarted=true;
   try {
     // (just after a deploy the cell can be slow to answer its first asks: try once more)
     const takes = await rushesTakes().catch(() => new Promise((r) => setTimeout(r, 2500)).then(rushesTakes)), sel = $('source');
     sel.innerHTML = '<option value="">Rushes take…</option>' + takes.map((t) => `<option data-kind="hls" value="${t.url}">${t.label.replace(/</g, '&lt;')}</option>`).join('');
+    if(video.srcObject || video.getAttribute('src'))return;
     const want = Q.get('take') ?? (Q.has('src') ? null : '17179ca1'), t = takes.find((x) => x.key === want);
     if (Q.get('src')) setSource('file', Q.get('src'));
     else if (t) { sel.value = t.url; setSource('hls', t.url); }
@@ -796,6 +880,6 @@ $('panel').classList.add('closed');
     console.warn(e); $('source').innerHTML = '<option value="">No Rushes takes found</option>';
     if (Q.get('src')) setSource('file', Q.get('src'));
   }
-})();
+}
 </script>
 </body></html>
