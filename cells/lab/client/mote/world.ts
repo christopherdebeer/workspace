@@ -14,8 +14,8 @@
  */
 import { hash, seeded } from '../kit/rng';
 
-/** a piece of food: its id (stable: the chunk's and its own), where it lies, its size */
-export interface Food { id: number; x: number; y: number; z: number }
+/** a piece of food: its id (stable: the chunk's and its own), where it lies, its radius (m) */
+export interface Food { id: number; x: number; y: number; z: number; r: number }
 export interface Chunk {
   i: number; j: number;
   /** grains: x, y, z, radius each */
@@ -39,17 +39,27 @@ export interface World {
   chunk: (i: number, j: number) => Chunk;
   /** the chunks within `r` (m) of (x, z) */
   around: (x: number, z: number, r: number) => Chunk[];
-  /** the grains near (x, z) gathered into `grains`, if it has moved far enough since they were: true if they changed */
-  near: (x: number, z: number, force?: boolean, reach?: number) => boolean;
+  /** the grains near (x, z) gathered into `grains`, if it has moved far enough since they were: true if they changed.
+   *  From every scale (see `fine`), those within `reach` and of radius at least `minR` */
+  near: (x: number, z: number, force?: boolean, reach?: number, minR?: number) => boolean;
+  /** a chunk of scale k (its side CHUNK/3^k: k 0 the world's own chunks, finer ones above, k −1 coarser: food only) */
+  fine: (k: number, i: number, j: number) => Chunk;
+  /** the chunks of every scale k in [k0, k1] within `r` of (x, z) */
+  aroundAll: (x: number, z: number, r: number, k0: number, k1: number, each: (c: Chunk, k: number) => void) => void;
 }
 
 /** the creature's breadth the world is laid out for (m): the gates are narrower than this */
 export const BODY = 0.15;
 /** a chunk's side (m) */
 export const CHUNK = 1;
+/** the scales the world is made at: chunks CHUNK/3^k across, k from FINE0 to FINE1 (each finer one a world of
+ *  smaller grains and crumbs, so there is a floor to meet and food to eat at every size) */
+export const FINE0 = -1, FINE1 = 4;
 /** the most grains the solvers meet at once, and how far round the creature they are gathered from (m) */
 export const MAXG = 128;
 export const REACH = 0.6;
+/** the smallest grain the solvers meet, at the creature's first size (m; as it grows or shrinks, this times its size) */
+export const MIN_GRAIN = 0.008;
 
 export function makeWorld(seed: number): World {
   const r0 = seeded(seed * 2654435761);
@@ -90,7 +100,7 @@ export function makeWorld(seed: number): World {
       const nx = Math.cos(a), nz = Math.sin(a);
       for (const side of [-1, 1]) put(cx + nx * side * (gap / 2 + R), cz + nz * side * (gap / 2 + R), R, 0.35);
       const s = r() < 0.5 ? -1 : 1, fx = cx - nz * s * 0.3, fz = cz + nx * s * 0.3;
-      food.push({ id: 0, x: fx, y: 0, z: fz });
+      food.push({ id: 0, x: fx, y: 0, z: fz, r: 0 });
     }
     // a thicket: boulders crowded together
     if (d > 0.5) {
@@ -113,10 +123,10 @@ export function makeWorld(seed: number): World {
     for (let q = 0, m = (r() < 0.55 - 0.3 * d ? 1 : 0) + (r() < 0.2 ? 1 : 0); q < m; q++) {
       for (let tries = 0; tries < 12; tries++) {
         const x = x0 + 0.1 + 0.8 * r(), z = z0 + 0.1 + 0.8 * r();
-        if (clear(x, z, 0.02, 0.05)) { food.push({ id: 0, x, y: 0, z }); break; }
+        if (clear(x, z, 0.02, 0.05)) { food.push({ id: 0, x, y: 0, z, r: 0 }); break; }
       }
     }
-    food.forEach((f, k) => { f.id = (hash(seed, i, j, k, 5) >>> 0) || 1; f.y = floorAt(f.x, f.z) + 0.03; });
+    food.forEach((f, k) => { f.id = (hash(seed, i, j, k, 5) >>> 0) || 1; f.y = floorAt(f.x, f.z) + 0.03; f.r = FOOD_R * (0.85 + 0.3 * r()); });
     // a filament, sometimes: lying on and drifting over the floor
     if (r() < 0.55) {
       let x = x0 + r() * CHUNK, z = z0 + r() * CHUNK, y = floorAt(x, z) + 0.004 + r() * 0.06, a = r() * 6.283, prev: number[] | null = null;
@@ -129,13 +139,69 @@ export function makeWorld(seed: number): World {
     }
     return { i, j, grains: Float32Array.from(g), food, fibres: Float32Array.from(fib), density: d };
   }
+  /** a chunk of a finer scale (k ≥ 1: the world's own made again a third the size, its grains and its food, without
+   *  the gates; its crowding from the same field, sampled as if it were the world's) or the coarser one (k −1: big
+   *  food, sparse, and nothing else) */
+  function makeFine(k: number, i: number, j: number): Chunk {
+    const L = 3 ** -k, side = CHUNK * L, r = seeded(hash(seed, i, j, 91 + k)), x0 = i * side, z0 = j * side;
+    const d = k < 0 ? 0 : density((x0 + side / 2) / L + 37 * k, (z0 + side / 2) / L - 53 * k);
+    const g: number[] = [], food: Food[] = [];
+    const clear = (x: number, z: number, R: number, pad: number) => {
+      if (Math.hypot(x - world.start[0], z - world.start[2]) < 0.25 * L + R) return false;
+      for (let q = 0; q < g.length; q += 4) if (Math.hypot(x - g[q], z - g[q + 2]) < g[q + 3] + R + pad) return false;
+      return true;
+    };
+    const put = (x: number, z: number, R: number, sink: number) => g.push(x, floorAt(x, z) + R * sink, z, R);
+    if (k > 0) {
+      if (d > 0.55) {
+        const m = 1 + Math.floor(r() * 4 * d), cx = x0 + r() * side, cz = z0 + r() * side;
+        for (let q = 0, tries = 0; q < m && tries < 30; tries++) {
+          const R = (0.07 + 0.1 * r()) * L, a = 6.283 * r(), l = (0.05 + 0.25 * r()) * L, x = cx + Math.cos(a) * l, z = cz + Math.sin(a) * l;
+          if (clear(x, z, R, -0.25 * R)) { put(x, z, R, 0.2 + 0.35 * r()); q++; }
+        }
+      }
+      for (let q = 0, m = Math.floor(r() * (1 + 7 * d)); q < m; q++) {
+        const R = (0.04 + 0.07 * r() ** 1.5) * L, x = x0 + r() * side, z = z0 + r() * side;
+        if (clear(x, z, R, 0.01 * L)) put(x, z, R, 0.15 + 0.4 * r());
+      }
+      for (let q = 0, m = Math.floor(3 + 22 * d * d + 4 * r()); q < m; q++) {
+        const R = (0.012 + 0.028 * r() ** 2) * L, x = x0 + r() * side, z = z0 + r() * side;
+        if (clear(x, z, R, 0.005 * L)) put(x, z, R, 0.3 + 0.3 * r());
+      }
+    }
+    // food: crumbs as many a chunk as the world has pieces (so as many a body's breadth, at every size), and more of
+    // them in the open; the big ones few
+    const want = k < 0 ? (r() < 0.35 ? 1 : 0) : (r() < 0.5 - 0.25 * d ? 1 : 0) + (r() < 0.15 ? 1 : 0);
+    for (let q = 0; q < want; q++) for (let tries = 0; tries < 12; tries++) {
+      const x = x0 + (0.1 + 0.8 * r()) * side, z = z0 + (0.1 + 0.8 * r()) * side, R = FOOD_R * L * (0.7 + 0.6 * r());
+      if (clear(x, z, R, R)) { food.push({ id: 0, x, y: 0, z, r: R }); break; }
+    }
+    food.forEach((f, q) => { f.id = (hash(seed, i, j, q, 5, 11 + k) >>> 0) || 1; f.y = floorAt(f.x, f.z) + f.r * 1.7; });
+    return { i, j, grains: Float32Array.from(g), food, fibres: new Float32Array(0), density: d };
+  }
+  const fine = (k: number, i: number, j: number) => {
+    if (k === 0) return chunk(i, j);
+    const key = `${k}:${i},${j}`;
+    let c = cache.get(key);
+    if (!c) { c = makeFine(k, i, j); cache.set(key, c); if (cache.size > 6000) cache.delete(cache.keys().next().value as string); }
+    return c;
+  };
+  const aroundAll = (x: number, z: number, rad: number, k0: number, k1: number, each: (c: Chunk, k: number) => void) => {
+    for (let k = k0; k <= k1; k++) {
+      const side = CHUNK * 3 ** -k;
+      for (let i = Math.floor((x - rad) / side); i <= Math.floor((x + rad) / side); i++) for (let j = Math.floor((z - rad) / side); j <= Math.floor((z + rad) / side); j++) {
+        const dx = Math.max(i * side - x, 0, x - (i + 1) * side), dz = Math.max(j * side - z, 0, z - (j + 1) * side);
+        if (dx * dx + dz * dz <= rad * rad) each(fine(k, i, j), k);
+      }
+    }
+  };
   const chunk = (i: number, j: number) => {
     const k = `${i},${j}`;
     let c = cache.get(k);
     if (!c) {
       c = make(i, j); cache.set(k, c);
       // (a long walk makes many: forget the oldest, which are remade the same if it comes back)
-      if (cache.size > 2500) cache.delete(cache.keys().next().value as string);
+      if (cache.size > 6000) cache.delete(cache.keys().next().value as string);
     }
     return c;
   };
@@ -149,20 +215,21 @@ export function makeWorld(seed: number): World {
   };
   let at: [number, number] | null = null;
   const world: World = {
-    seed, waves, grains: new Float32Array(0), start: [0, floorAt(0, 0) + 0.09, 0], chunk, around,
-    near(x, z, force = false, reach = REACH) {
+    seed, waves, grains: new Float32Array(0), start: [0, floorAt(0, 0) + 0.09, 0], chunk, around, fine, aroundAll,
+    near(x, z, force = false, reach = REACH, minR = MIN_GRAIN) {
       if (!force && at && Math.hypot(x - at[0], z - at[1]) < 0.2 * reach) return false;
-      const REACH = reach;
       at = [x, z];
-      const got: [number, number][] = [];
-      const cs = around(x, z, REACH + 0.25);
-      for (const c of cs) for (let q = 0; q < c.grains.length; q += 4) {
-        const gap = Math.hypot(c.grains[q] - x, c.grains[q + 2] - z) - c.grains[q + 3];
-        if (gap < REACH) got.push([gap, q + 0.5 + cs.indexOf(c) * 1e6]);
-      }
-      got.sort((a, b) => a[0] - b[0]);
+      const got: { gap: number; g: Float32Array; q: number }[] = [];
+      aroundAll(x, z, reach + 0.25 * Math.min(1, reach / REACH), 0, finest(minR), (c) => {
+        for (let q = 0; q < c.grains.length; q += 4) {
+          if (c.grains[q + 3] < minR) continue;
+          const gap = Math.hypot(c.grains[q] - x, c.grains[q + 2] - z) - c.grains[q + 3];
+          if (gap < reach) got.push({ gap, g: c.grains, q });
+        }
+      });
+      got.sort((a, b) => a.gap - b.gap);
       const k = Math.min(MAXG, got.length), out = new Float32Array(4 * k);
-      for (let m = 0; m < k; m++) { const t = got[m][1], c = cs[Math.floor(t / 1e6)], q = Math.floor(t % 1e6); out.set(c.grains.subarray(q, q + 4), 4 * m); }
+      for (let m = 0; m < k; m++) out.set(got[m].g.subarray(got[m].q, got[m].q + 4), 4 * m);
       world.grains = out;
       return true;
     },
@@ -171,16 +238,26 @@ export function makeWorld(seed: number): World {
   return world;
 }
 
+/** the food's radius in the world's own chunks (m) */
+export const FOOD_R = 0.017;
+/** the finest scale with grains of radius `minR` or more (a fine chunk's largest are 0.17 of its side) */
+export function finest(minR: number): number {
+  return minR <= 0 ? FINE1 : Math.max(0, Math.min(FINE1, Math.floor(Math.log(0.17 / minR) / Math.log(3))));
+}
+
 export function floorHeight(w: ArrayLike<number>, x: number, z: number): number {
   let y = 0;
   for (let k = 0; k < 16; k += 4) y += w[k + 2] * Math.sin(w[k] * x + w[k + 1] * z + w[k + 3]);
   return y;
 }
 
-/** the nearest uneaten food within `r` of (x, z), nearest first */
-export function foodNear(w: World, x: number, z: number, r: number, skip: (id: number) => boolean): Food[] {
+/** the nearest uneaten food within `r` of (x, z), nearest first; of radius between `rMin` and `rMax` (m), from
+ *  whichever scales make such pieces */
+export function foodNear(w: World, x: number, z: number, r: number, skip: (id: number) => boolean, rMin = 0.012, rMax = 1): Food[] {
   const out: Food[] = [];
-  for (const c of w.around(x, z, r)) for (const f of c.food) if (!skip(f.id) && Math.hypot(f.x - x, f.z - z) < r) out.push(f);
+  // (a scale k makes pieces of FOOD_R/3^k, from 0.7 to 1.3 of it)
+  const k0 = Math.max(FINE0, Math.ceil(Math.log((FOOD_R * 0.7) / rMax) / Math.log(3))), k1 = Math.min(FINE1, Math.floor(Math.log((FOOD_R * 1.3) / Math.max(rMin, 1e-9)) / Math.log(3)));
+  w.aroundAll(x, z, r, k0, k1, (c) => { for (const f of c.food) if (f.r >= rMin && f.r <= rMax && !skip(f.id) && Math.hypot(f.x - x, f.z - z) < r) out.push(f); });
   return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
 }
 

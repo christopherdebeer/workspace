@@ -11,13 +11,13 @@ import { GpuNedo } from './gpu';
 import { PHYS, parseWeights } from './nedo';
 import { parseTiny, TINY } from './tiny';
 import { Ball, FINGER } from './solver';
-import { BODY, REACH, floorHeight, foodNear, makeWorld, type Food } from './world';
+import { BODY, MIN_GRAIN, REACH, floorHeight, foodNear, makeWorld, type Food } from './world';
 import { blob, carry as follow, embed, Jelly, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
 import { Darkfield } from './look/darkfield';
 import { Crawl } from './crawl';
 import { Hand } from './hand';
-import { Critters, type CritterEvent } from './critters';
+import { CRITTERS, Critters, type CritterEvent } from './critters';
 import { Menu, type Item } from './menu';
 import { applyTune, buildTunePanel } from './tune';
 import { Frame } from './frame';
@@ -49,7 +49,7 @@ const world = makeWorld(seed);
 // (?near: start beside the nearest piece of food, a body's length short of it)
 if (qs.has('near')) {
   const f = foodNear(world, 0, 0, 6, () => false)[0];
-  if (f) { const fx = f.x - 0.13, fz = f.z; world.start = [fx, floorHeight(world.waves, fx, fz) + 0.09, fz]; world.near(fx, fz, true); }
+  if (f) { const fx = f.x - 0.13, fz = f.z; world.start = [fx, floorHeight(world.waves, fx, fz) + 0.09, fz]; }
 }
 const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016);
 const n = creature.mesh.n;
@@ -81,7 +81,7 @@ const crawl = new Crawl(creature);
 const critters = new Critters(world, creature, seed), wild = !qs.has('alone');
 // (the world's food, shared: what a ciliate grazes is gone for the creature too)
 critters.food = {
-  near: (x, z, r) => foodNear(world, x, z, r, (id) => eatenIds.has(id)),
+  near: (x, z, r) => foodNear(world, x, z, r, (id) => eatenIds.has(id), 0.004),
   take: (id) => { eatenIds.add(id); for (const s of slots) if (s.food && s.food.id === id && !s.swallowed) { s.food = null; s.jelly = null; } },
 };
 classic.hold = hold;
@@ -95,8 +95,8 @@ try {
     if (j) saved = JSON.parse(j); else if (old) saved = { g: Number(old) || 0, vigour: 1, eaten: 0 };
   }
 } catch { /* (no storage) */ }
-critters.grown(saved?.g ?? 0); if (saved) critters.vigour = Math.max(0.2, Math.min(1, saved.vigour ?? 1));
-if (qs.get('size')) critters.grown(Math.log(Math.max(0.1, Number(qs.get('size')) || 1)));
+critters.grown(saved?.g ?? CRITTERS.gMin); if (saved) critters.vigour = Math.max(0.2, Math.min(1, saved.vigour ?? 1));
+if (qs.get('size')) critters.grown(Math.log(Math.max(0.01, Number(qs.get('size')) || 1)));
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ g: +critters.g.toFixed(4), vigour: +critters.vigour.toFixed(3), eaten: eatenCount })); } catch { /* (no storage) */ } };
 /** the size the solvers and the hand have now (they follow critters.size) */
 let sized = critters.size, savedAt = 0, view = sized;
@@ -107,14 +107,14 @@ const applySize = (s: number) => {
   const c = centre(simPos());
   sized = s; cf.resize(s, c);
   const t = cf.toTrue(c);
-  world.near(t[0], t[2], true, REACH * s); reframe();
+  world.near(t[0], t[2], true, REACH * s, MIN_GRAIN * s); reframe();
 };
 const place = () => {
   const s = world.start, S = critters.size;
   sized = S;
   // (the frame's origin under where it starts, on the floor)
   cf.reset(S, [s[0], floorHeight(world.waves, s[0], s[2]), s[2]]);
-  world.near(s[0], s[2], true, REACH * S);
+  world.near(s[0], s[2], true, REACH * S, MIN_GRAIN * S);
   reframe();
   const at: [number, number, number] = [0, 0.09, 0];
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] + at[k];
@@ -355,7 +355,7 @@ function autoDir(c: number[], dt: number): [number, number] | null {
   // (hungry, it senses food further off; well fed and none near, it rests between wanderings)
   const v = wild ? critters.vigour : 1;
   let best: number[] | null = null, bd = (v < 0.5 ? 2.2 : v > 0.7 ? 0.6 : 1.2) * sized;
-  for (const sl of slots) if (sl.jelly && !sl.swallowed) { const d = Math.hypot(sl.jelly.centre[0] - c[0], sl.jelly.centre[2] - c[2]); if (d < bd) { bd = d; best = sl.jelly.centre; } }
+  for (const sl of slots) if (sl.jelly && !sl.swallowed && edible(sl.jelly.size)) { const d = Math.hypot(sl.jelly.centre[0] - c[0], sl.jelly.centre[2] - c[2]); if (d < bd) { bd = d; best = sl.jelly.centre; } }
   if (best) { const dx = best[0] - c[0], dz = best[2] - c[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
   if (v > 0.7 && clock % 14 > 8) return null;
   wander += (Math.random() - 0.5) * dt * 3;
@@ -395,6 +395,10 @@ let invT = 0, invLong = 0, invMax = 0;
 // has food without end: a few slots of jelly are given to the pieces nearest the creature, and taken back from those
 // it leaves behind)
 const SLOTS = 8, FR = 0.017, SEE = 2.6;
+/** the creature's body radius (m, in the world), and what it can take in: food from EAT[0] to EAT[1] of that across
+ *  (smaller is beneath its notice, bigger it can only push about) */
+const bodyR = () => 0.05 * sized, EAT = [0.15, 0.85];
+const edible = (r: number) => r >= EAT[0] * bodyR() && r <= EAT[1] * bodyR();
 const FN = blob(() => 0.5, 2).n, foodTris = repeat(blob(() => 0.5, 2).tris, FN, SLOTS);
 const foodPos = new Float32Array(3 * FN * SLOTS), foodRest = new Float32Array(3 * FN * SLOTS);
 interface Slot { food: Food | null; jelly: Jelly | null; swallowed: { at: number; e: Embedded; from: Float32Array } | null }
@@ -404,7 +408,7 @@ let eatenCount = saved?.eaten ?? 0;
 let t0 = performance.now(), foodClock = 0;
 /** the slots given to the uneaten pieces nearest (x, z): those far behind freed, the nearest new ones taken up */
 function assignFood(x: number, z: number) {
-  const want = foodNear(world, x, z, SEE, (id) => eatenIds.has(id)).slice(0, SLOTS);
+  const want = foodNear(world, x, z, SEE * sized, (id) => eatenIds.has(id), 0.06 * bodyR(), 2.5 * bodyR()).slice(0, SLOTS);
   const ids = new Set(want.map((f) => f.id));
   for (const s of slots) if (s.food && !s.swallowed && !ids.has(s.food.id)) { s.food = null; s.jelly = null; }
   const have = new Set(slots.filter((s) => s.food).map((s) => s.food!.id));
@@ -412,18 +416,19 @@ function assignFood(x: number, z: number) {
     if (have.has(f.id)) continue;
     const s = slots.find((q) => !q.food);
     if (!s) break;
-    const r = seeded(f.id), size = FR * (0.85 + 0.3 * r());
+    const r = seeded(f.id), size = f.r;
     s.food = f; s.swallowed = null;
     s.jelly = new Jelly(blob(r, 2, 7, 0.75), [f.x, floorHeight(world.waves, f.x, f.z) + size * 0.7, f.z], size);
-    foodRest.set(Float32Array.from(s.jelly.rest), 3 * FN * slots.indexOf(s));
+    // (textured as if it were the usual size: a crumb's chloroplasts as many as a big one's)
+    foodRest.set(Float32Array.from(s.jelly.rest, (v) => (v * FR) / size), 3 * FN * slots.indexOf(s));
   }
 }
 function feed(c: number[], now: number) {
   for (const s of slots) {
     if (!s.jelly || s.swallowed) continue;
     const j = s.jelly, f = j.centre;
-    if (Math.hypot(c[0] - f[0], c[2] - f[2]) < 0.07 * sized && Math.abs(c[1] - f[1]) < 0.1 * sized) {
-      eatenIds.add(s.food!.id); eatenCount++; critters.fed();
+    if (edible(j.size) && Math.hypot(c[0] - f[0], c[2] - f[2]) < bodyR() + j.size && Math.abs(c[1] - f[1]) < 0.1 * sized) {
+      eatenIds.add(s.food!.id); eatenCount++; critters.fed(critters.worth(j.size, CRITTERS.food, FR));
       // (where it is now, and where it goes: a little off the middle of the creature, a little smaller)
       const from = new Float32Array(3 * FN); j.write(from);
       // (it stays on the side it came in by, between the nucleus and the skin)
@@ -446,9 +451,9 @@ function foodTick(dt: number, now: number) {
     const at = 3 * FN * q, sw = s.swallowed;
     if (!s.jelly) { foodPos.fill(-50, at, at + 3 * FN); return; }
     if (!sw) {
-      const j = s.jelly, near = Math.hypot(c[0] - j.centre[0], c[1] - j.centre[1], c[2] - j.centre[2]) < 0.2 * Math.max(1, sized);
+      const j = s.jelly, near = Math.hypot(c[0] - j.centre[0], c[1] - j.centre[1], c[2] - j.centre[2]) < 0.1 * sized + 2 * j.size;
       if (near && !pressed) { sp.forEach((i, k) => { press[3 * k] = x[3 * i]; press[3 * k + 1] = x[3 * i + 1]; press[3 * k + 2] = x[3 * i + 2]; }); pressed = true; }
-      for (let st = 0, m = Math.ceil(dt * 240); st < m; st++) j.step(dt / m, now / 1000 + q, near ? press : null, 0.012);
+      for (let st = 0, m = Math.ceil(dt * 240); st < m; st++) j.step(dt / m, now / 1000 + q, near ? press : null, 0.012 * sized);
       j.write(foodPos, FN * q);
       return;
     }
@@ -477,7 +482,7 @@ foodTick(0, 0);
 updateSkin();
 // (the look: volumetric darkfield)
 let dark: Darkfield | null = null;
-try { dark = new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodRest, foodTris, critters: wild ? critters : undefined }, preview ? 0.6 : 1); }
+try { dark = new Darkfield(gl, { world, creature, seed, size: () => view, pos, skinPos, foodPos, foodRest, foodTris, critters: wild ? critters : undefined }, preview ? 0.6 : 1); }
 catch (e) { fault('darkfield: this device could not draw it', e); }
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fault('WebGL context lost', 'the drawing went (the GPU reset?): reload'); });
 
@@ -549,7 +554,7 @@ function step(now: number) {
   const c = centre(pos());
   report.at = c;
   // (the grains it can meet: those near it, gathered again as it goes)
-  if (world.near(c[0], c[2], false, REACH * sized)) { cf.grains(); for (const g of Object.values(gpus)) g.setGrains(simWorld.grains); }
+  if (world.near(c[0], c[2], false, REACH * sized, MIN_GRAIN * sized)) { cf.grains(); for (const g of Object.values(gpus)) g.setGrains(simWorld.grains); }
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
   // growth: the solvers and the hand follow its size; the view eases after it; saved every few seconds
   if (wild && Math.abs(critters.size / sized - 1) > 0.002) applySize(critters.size);
@@ -630,11 +635,11 @@ function norm(a: number[]) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return
 function clamp(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }
 function viewProj(e: number[], at: number[], aspect: number): Float32Array {
   const f = norm(sub(at, e)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
-  const view = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, e), -dot(u, e), dot(f, e), 1];
-  const t = 1 / Math.tan(FOV / 2), near = 0.01, far = 20;
+  const vm = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, e), -dot(u, e), dot(f, e), 1];
+  const t = 1 / Math.tan(FOV / 2), near = 0.01 * Math.min(1, view), far = 20 * Math.max(0.2, Math.min(1, view));
   const proj = [t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0];
   const o = new Float32Array(16);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + j] * view[i * 4 + k]; o[i * 4 + j] = s; }
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + j] * vm[i * 4 + k]; o[i * 4 + j] = s; }
   return o;
 }
 
@@ -657,13 +662,13 @@ function screen(to: 'title' | 'paused' | 'settings' | 'tune' | 'play') {
 /** where settings goes back to */
 let back: 'title' | 'paused' = 'title';
 function newGame() {
-  hand.clear(); crawl.interrupt(); critters.reset(); critters.grown(0); critters.vigour = 1; eatenCount = 0;
-  place(); view = sized; cam.at = cf.toTrue(centre(simPos())); resetFood(); setHold(); t0 = performance.now(); say(''); saved = { g: 0, vigour: 1, eaten: 0 }; keep(); ui();
+  hand.clear(); crawl.interrupt(); critters.reset(); critters.grown(CRITTERS.gMin); critters.vigour = 1; eatenCount = 0;
+  place(); view = sized; cam.at = cf.toTrue(centre(simPos())); resetFood(); setHold(); t0 = performance.now(); say(''); saved = { g: CRITTERS.gMin, vigour: 1, eaten: 0 }; keep(); ui();
 }
 menu.onPick = (id) => {
   if (id === 'resume') { screen('play'); saved = saved ?? { g: critters.g, vigour: critters.vigour, eaten: eatenCount }; return; }
   if (id === 'new') {
-    const progress = saved && (saved.g > 0.01 || saved.eaten > 0 || eatenCount > 0);
+    const progress = saved && (saved.g > CRITTERS.gMin + 0.01 || saved.eaten > 0 || eatenCount > 0);
     if (progress && performance.now() - confirmNew > 3000) { confirmNew = performance.now(); menu.relabel('new', 'tap again: start over'); setTimeout(() => { if (performance.now() - confirmNew >= 2900) menu.relabel('new', 'new game'); }, 3000); return; }
     newGame(); screen('play'); return;
   }

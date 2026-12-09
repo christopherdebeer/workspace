@@ -18,13 +18,15 @@
  */
 import type { Creature } from '../creature';
 import type { World } from '../world';
-import { floorHeight } from '../world';
+import { finest, floorHeight } from '../world';
 import { icosphere } from '../mesh';
 import { blob, carry, embed, normals, placed, type Embedded } from '../blobs';
 import { seeded } from '../../kit/rng';
 
 export interface DarkScene {
   world: World; creature: Creature; seed: number;
+  /** the creature's size (eased, as the view follows it): the scale the field is drawn at (see frame.ts) */
+  size?: () => number;
   /** the creature's points now (world, m) */
   pos: () => ArrayLike<number>;
   /** the skin's points now (from the solver's tetrahedra, before smoothing) */
@@ -79,23 +81,27 @@ const HEAD = `#version 300 es
 precision highp float;
 ${NOISE}
 ${LIGHT}
-uniform vec3 uEye; uniform float uTime;
+uniform vec3 uEye; uniform float uTime; uniform float uSize;
 in vec3 vP; in vec3 vN; in vec3 vR; flat in float vBlob;
 out vec4 o;`;
 
 const FLOOR_FS = `${HEAD}
+// (its detritus at a scale: the floor of a world 3^l the size, with its own seed)
+vec3 detritus(vec2 q, float near, float l){
+  vec3 o = vec3(l * 17.3, 0.0, -l * 9.1);
+  float sand = smoothstep(0.93, 1.0, vnoise(vec3(q * 240.0, 0.0) + o)) * near;
+  float patchy = smoothstep(0.55, 0.85, fbm(vec3(q * 7.0, 1.0) + o));
+  float grit = vnoise(vec3(q * 110.0, 3.0) + o);
+  float fibre = smoothstep(0.985, 1.0, 1.0 - abs(vnoise(vec3(q * 18.0, 5.0) + o) - 0.5) * 2.0) * near;
+  return vec3(0.55, 0.45, 0.25) * patchy * (0.04 + 0.45 * grit * grit * grit) + vec3(0.75, 0.8, 0.85) * sand * 0.3 + vec3(0.5, 0.55, 0.35) * fibre * 0.08;
+}
 void main(){
-  vec3 N = normalize(vN); float d = length(uEye - vP), near = smoothstep(1.6, 0.25, d);
+  vec3 N = normalize(vN); float d = length(uEye - vP), sz = max(uSize, 1e-3), near = smoothstep(1.6, 0.25, d / sz);
   float slope = 1.0 - N.y;
-  float sand = smoothstep(0.93, 1.0, vnoise(vec3(vP.xz * 240.0, 0.0))) * near;
-  float patchy = smoothstep(0.55, 0.85, fbm(vec3(vP.xz * 7.0, 1.0)));
-  float grit = vnoise(vec3(vP.xz * 110.0, 3.0));
-  float fibre = smoothstep(0.985, 1.0, 1.0 - abs(vnoise(vec3(vP.xz * 18.0, 5.0)) - 0.5) * 2.0) * near;
-  vec3 c = vec3(0.010, 0.012, 0.016)
-    + vec3(0.45, 0.52, 0.6) * slope * 2.2
-    + vec3(0.55, 0.45, 0.25) * patchy * (0.04 + 0.45 * grit * grit * grit)
-    + vec3(0.75, 0.8, 0.85) * sand * 0.3
-    + vec3(0.5, 0.55, 0.35) * fibre * 0.08;
+  // (smaller than the world's own size, the detritus of the finer worlds about it, blended between the two nearest)
+  float L = min(0.0, log(sz) / log(3.0)), l0 = floor(L), f = L - l0;
+  vec3 det = mix(detritus(vP.xz / pow(3.0, l0), near, l0), detritus(vP.xz / pow(3.0, l0 + 1.0), near, l0 + 1.0), f);
+  vec3 c = vec3(0.010, 0.012, 0.016) + vec3(0.45, 0.52, 0.6) * slope * 2.2 + det;
   o = vec4(depthCue(c, d), 1.0);
 }`;
 
@@ -213,7 +219,7 @@ void main(){
   // the cytoplasm: light lost along its thickness, scattered towards us by its grain
   vec2 b = texture(uThick, gl_FragCoord.xy / uRes).rg;
   float back = (b.r * 255.0 + b.g) / 255.0 * uRange, front = dot(vP - uEye, uFwd);
-  float t = clamp(back - front, 0.0, 0.12);
+  float t = clamp((back - front) / max(uSize, 1e-3), 0.0, 0.12);
   float dens = 0.55 + 0.9 * fbm(vR * 55.0), fine = vnoise(vR * 380.0);
   vec3 T = exp(-vec3(19.0, 16.0, 13.0) * dens * t);
   vec3 scatter = vec3(0.6, 0.68, 0.76) * (1.0 - T) * (0.5 + 0.7 * fine) + vec3(0.02, 0.025, 0.03);
@@ -226,19 +232,19 @@ void main(){
 
 const POINT_VS = `#version 300 es
 in vec3 aPos; in vec4 aG;
-uniform mat4 uVP; uniform vec3 uEye; uniform float uPx; uniform float uGain; uniform float uFocus; uniform float uFocusD; uniform float uBlur; uniform vec3 uAt; uniform vec3 uBox; uniform float uTime; uniform int uWrap;
+uniform mat4 uVP; uniform vec3 uEye; uniform float uPx; uniform float uGain; uniform float uFocus; uniform float uFocusD; uniform float uBlur; uniform vec3 uAt; uniform vec3 uBox; uniform float uTime; uniform int uWrap; uniform float uSize;
 out vec4 vG; out float vRing; out float vSize;
 void main(){
   vec3 p = aPos;
   if (uWrap == 1) {
     // (the water's motes: a box of them round where we look, wrapped, drifting)
     vec3 drift = vec3(sin(uTime * 0.07 + aG.z * 6.0), cos(uTime * 0.05 + aG.z * 9.0) * 0.5, cos(uTime * 0.06 + aG.z * 4.0)) * 0.03;
-    p = uAt + mod(p + drift - uAt + 0.5 * uBox, uBox) - 0.5 * uBox;
+    p = uAt + mod(p * uSize + drift * uSize - uAt + 0.5 * uBox, uBox) - 0.5 * uBox;
   }
   gl_Position = uVP * vec4(p, 1.0);
-  float dist = length(p - uEye), s = aG.x * uPx / dist;
+  float dist = length(p - uEye), s = aG.x * uSize * uPx / dist;
   // (away from the plane in focus a point spreads into a dim disc)
-  float coc = uBlur * abs(dist - uFocus) / dist * uPx * 0.012;
+  float coc = uBlur * abs(dist - uFocus) / dist * uPx * 0.012 * uSize;
   float px = max(s, coc);
   vSize = px; vRing = coc > s ? clamp((coc - s) / 6.0, 0.0, 1.0) : 0.0;
   vG = aG; vG.y *= uGain * min(1.0, s * s) * min(1.0, (s * s + 1.0) / (px * px + 1.0)) * exp(-max(dist / max(uFocusD, 0.05) - 1.4, 0.0) * 1.1);
@@ -484,20 +490,30 @@ export class Darkfield {
 
   /** the grains and filaments of the chunks within view of `at`, if the view has moved to other chunks */
   private fillView(at: number[], focus: number) {
-    const gl = this.gl, world = this.s.world;
-    const see = Math.min(9, 3.2 * focus + 0.8), fine = Math.min(see, 2.2);
-    const key = `${Math.floor(at[0])},${Math.floor(at[2])},${Math.round(see * 2)}`;
+    const gl = this.gl, world = this.s.world, sz = this.s.size?.() ?? 1;
+    const see = Math.min(9, 3.2 * focus + 0.8 * sz), fine = Math.min(see, 2.2 * sz);
+    // (moved a fifth of the way across what it sees, or grown or shrunk a little: gathered again)
+    const step = 0.2 * see, key = `${Math.floor(at[0] / step)},${Math.floor(at[2] / step)},${Math.round(Math.log(see) * 12)}`;
     // (the floor's patch: moved in whole steps of its finest cells, so its grid doesn't swim)
-    const S = Math.max(2.5, see + 0.5), cell = (0.4 * S) / 240;
+    const S = Math.max(2.5 * sz, see + 0.5 * sz), cell = (0.4 * S) / 240;
     this.patch = [Math.round(at[0] / cell) * cell, Math.round(at[2] / cell) * cell, S];
     if (key === this.viewKey) return;
     this.viewKey = key;
     const near: number[] = [], far: number[] = [], fib: number[] = [];
-    for (const c of world.around(at[0], at[2], see)) {
-      const dx = Math.max(c.i - at[0], 0, at[0] - (c.i + 1)), dz = Math.max(c.j - at[2], 0, at[2] - (c.j + 1));
-      const list = Math.hypot(dx, dz) < fine ? near : far;
-      for (const v of c.grains) list.push(v);
-      for (const v of c.fibres) fib.push(v);
+    // (the grains of every scale big enough to see at this size: each scale's out to a dozen of its chunks)
+    const minR = 0.004 * sz;
+    for (let k = 0; k <= finest(minR); k++) {
+      const side = 3 ** -k;
+      world.aroundAll(at[0], at[2], Math.min(see + 0.6 * side, 12 * side), k, k, (c) => {
+        const G = c.grains;
+        for (let q = 0; q < G.length; q += 4) {
+          if (G[q + 3] < minR) continue;
+          const d = Math.hypot(G[q] - at[0], G[q + 2] - at[2]) - G[q + 3], list = d < fine ? near : far;
+          if (d > see) continue;
+          list.push(G[q], G[q + 1], G[q + 2], G[q + 3]);
+        }
+        for (const v of c.fibres) fib.push(v);
+      });
     }
     const set = (v: Vao, k: string, d: number[]) => { gl.bindBuffer(gl.ARRAY_BUFFER, v.buf[k]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); };
     set(this.grains, 'aInst', near); this.grains.instances = near.length / 4;
@@ -528,8 +544,9 @@ export class Darkfield {
     this.fillView(v.at, focus);
     this.upload(this.gran, { aPos: this.granP });
 
-    const range = 4, time = v.now / 1000, px = v.h / (2 * Math.tan(v.fovY / 2));
-    const common = (p: Prog) => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u('uVP'), false, v.vp); gl.uniform3fv(p.u('uEye'), v.eye); gl.uniform1f(p.u('uTime'), time); gl.uniform1i(p.u('uPer'), 0); gl.uniform1f(p.u('uFocusD'), focus); };
+    const range = 4 * Math.min(1, Math.max(0.05, this.s.size?.() ?? 1)), time = v.now / 1000, px = v.h / (2 * Math.tan(v.fovY / 2));
+    const sz = s.size?.() ?? 1;
+    const common = (p: Prog) => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u('uVP'), false, v.vp); gl.uniform3fv(p.u('uEye'), v.eye); gl.uniform1f(p.u('uTime'), time); gl.uniform1i(p.u('uPer'), 0); gl.uniform1f(p.u('uFocusD'), focus); gl.uniform1f(p.u('uSize'), sz); };
 
     // ─ the skin's far side, to a texture: how far each ray goes before it leaves the body
     this.target(Math.max(1, v.w >> 1), Math.max(1, v.h >> 1));
@@ -585,7 +602,7 @@ export class Darkfield {
     // ─ the water's motes, last: some in focus, most a soft blur
     gl.blendFunc(gl.ONE, gl.ONE);
     { const p = this.progs.point; common(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 1.0); gl.uniform1f(p.u('uGain'), 1.0);
-      gl.uniform3fv(p.u('uAt'), v.at); const bx = Math.min(6, Math.max(1.6, 3.5 * focus)); gl.uniform3f(p.u('uBox'), bx, 0.45, bx); gl.uniform1i(p.u('uWrap'), 1); this.drawVao(this.motes); }
+      gl.uniform3fv(p.u('uAt'), v.at); const bx = Math.min(6, Math.max(1.6 * sz, 3.5 * focus)); gl.uniform3f(p.u('uBox'), bx, 0.45 * sz, bx); gl.uniform1i(p.u('uWrap'), 1); this.drawVao(this.motes); }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
 
