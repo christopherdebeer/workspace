@@ -53,9 +53,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button id="fwd" class="step" aria-label="Next frame">›</button>
   <button id="live" aria-pressed="true">Live</button>
   <button id="bake">Bake</button>
-  <button id="accumulate">Accumulate</button>
-  <button id="setbtn">Set</button>
-  <button id="studioBtn">View / Export</button>
+  <button hidden id="accumulate">Accumulate</button>
+  <button hidden id="setbtn">Set</button>
+  <button id="studioBtn">Return to scene</button>
  </div>
  <div class="row">
   <button id="edges">Edges: clean</button>
@@ -576,7 +576,7 @@ async function setSource(kind, url, motion = null) {
   } else video.src = url;
   if (kind === 'take') $('save').hidden = false;
   setLive(true);
-  video.play().catch(() => { $('play').textContent = 'Play'; });
+  if (!studioOpen) video.play().catch(() => { $('play').textContent = 'Play'; });
   hint(model ? '' : 'Loading the depth model the first time takes a moment.');
 }
 video.addEventListener('loadedmetadata', () => {
@@ -772,7 +772,7 @@ async function studio(stage = 'set', preset,follow=false) {
     const assetBase = new URL(ASSETS, location.href);
     const depth = im => depthOf({c: im}, im.width / im.height);
     await openStudio({
-      stage, preset, follow, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
+      video, sources: $("source"), openFile: () => $("file").click(), camera: () => $("camera").click(), choose: url => setSource("hls",url), stage, preset, follow, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
       build: async (preset, status,options={}) => {
         const {buildVideoSet} = await import(new URL('pipeline.js', assetBase));
         if (!preset && video.readyState < 2) throw Error('Choose a video in Capture first');
@@ -864,7 +864,7 @@ $('panel').classList.add('closed');
   try { frame = await sampleFrame(); dirty = true; status('a frame made earlier · choose a take to unfold'); } catch { status('choose a video'); }
   if (PREVIEW) return;
   if (Q.has('set')) await studio('set', ['A','B','AB'].includes(Q.get('set')) ? Q.get('set') : 'A');
-  else if (Q.has('studio')) await studio('legacy'); else await startVideo();
+  else if (Q.has('capture')) await startVideo(); else { startVideo(); await studio('legacy'); }
 })();
 async function startVideo() {
   videoStarted=true;
@@ -872,6 +872,7 @@ async function startVideo() {
     // (just after a deploy the cell can be slow to answer its first asks: try once more)
     const takes = await rushesTakes().catch(() => new Promise((r) => setTimeout(r, 2500)).then(rushesTakes)), sel = $('source');
     sel.innerHTML = '<option value="">Rushes take…</option>' + takes.map((t) => `<option data-kind="hls" value="${t.url}">${t.label.replace(/</g, '&lt;')}</option>`).join('');
+    if(video.srcObject || video.getAttribute('src'))return;
     const want = Q.get('take') ?? (Q.has('src') ? null : '17179ca1'), t = takes.find((x) => x.key === want);
     if (Q.get('src')) setSource('file', Q.get('src'));
     else if (t) { sel.value = t.url; setSource('hls', t.url); }
