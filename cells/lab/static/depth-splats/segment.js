@@ -10,22 +10,60 @@ async function load() {
   ]);
   return { T, proc, net };
 }
+export const movingClass = (s) =>
+  /^(person|car|bus|truck|boat|motorcycle|bicycle|animal|airplane|van|ship)$/i.test(s);
+// On square tiles, not the whole frame squashed into the model's square: squashed, a wide frame's people come out
+// half as wide and are missed or taken for statues. Tiles overlap; where they disagree, one that sees a moving thing
+// wins, since a missed person costs the tracker more than a masked wall. (The page's depth worker does the same.)
 export async function segment(image) {
   const { T, proc, net } = await (session ??= load().catch((e) => {
     session = null;
     throw e;
   }));
-  const inputs = await proc(new T.RawImage(image.data, image.width, image.height, 4));
-  const { logits } = await net(inputs),
-    [, classes, h, w] = logits.dims,
-    ids = new Uint8Array(w * h),
-    d = logits.data;
-  for (let j = 1; j < classes; j++)
-    for (let i = 0; i < ids.length; i++) if (d[j * ids.length + i] > d[ids[i] * ids.length + i]) ids[i] = j;
-  return { w, h, ids, names: net.config.id2label };
+  const names = net.config.id2label,
+    moving = new Set(
+      Object.entries(names)
+        .filter(([, s]) => movingClass(s))
+        .map(([k]) => +k),
+    );
+  const W = image.width,
+    H = image.height,
+    side = Math.min(W, H),
+    n = Math.max(1, Math.ceil((Math.max(W, H) / side - 1) * 1.5) + 1);
+  const gh = Math.round((128 * H) / side),
+    gw = Math.round((128 * W) / side),
+    ids = new Uint8Array(gw * gh),
+    seen = new Uint8Array(gw * gh);
+  const src = new OffscreenCanvas(W, H);
+  src.getContext('2d').putImageData(image, 0, 0);
+  const tile = new OffscreenCanvas(side, side),
+    tx = tile.getContext('2d', { willReadFrequently: true });
+  for (let k = 0; k < n; k++) {
+    const o = n === 1 ? 0 : Math.round((k * (Math.max(W, H) - side)) / (n - 1)),
+      x0 = W >= H ? o : 0,
+      y0 = W >= H ? 0 : o;
+    tx.drawImage(src, x0, y0, side, side, 0, 0, side, side);
+    const { logits } = await net(await proc(new T.RawImage(tx.getImageData(0, 0, side, side).data, side, side, 4)));
+    const [, C, th, tw] = logits.dims,
+      L = logits.data,
+      N = tw * th,
+      t = new Uint8Array(N);
+    for (let j = 1; j < C; j++) for (let i = 0; i < N; i++) if (L[j * N + i] > L[t[i] * N + i]) t[i] = j;
+    const gx0 = Math.round((x0 / side) * 128),
+      gy0 = Math.round((y0 / side) * 128);
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++) {
+        const gx = gx0 + x,
+          gy = gy0 + y;
+        if (gx >= gw || gy >= gh) continue;
+        const g = gy * gw + gx,
+          v = t[Math.min(th - 1, Math.floor(((y + 0.5) * th) / 128)) * tw + Math.min(tw - 1, Math.floor(((x + 0.5) * tw) / 128))];
+        if (!seen[g] || (moving.has(v) && !moving.has(ids[g]))) ids[g] = v;
+        seen[g] = 1;
+      }
+  }
+  return { w: gw, h: gh, ids, names };
 }
-export const movingClass = (s) =>
-  /^(person|car|bus|truck|boat|motorcycle|bicycle|animal|airplane|van|ship)$/i.test(s);
 export function staticMask(seg, w, h) {
   const result = new Uint8Array(w * h),
     margin = 1;

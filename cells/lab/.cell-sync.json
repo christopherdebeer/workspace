@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:b7ae913a78fda0fc1c81cc7b5645cfcf4ac0c441587d165890b538937a22da16",
-  "syncedAt": "2026-12-09T17:03:58.987Z",
+  "treeVersion": "tree:6032ceec8a4bfa0500bc26b80f35a19d6bd64feb2d20909a29e76c5ad6a4f626",
+  "syncedAt": "2026-12-09T17:32:39.425Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1395,7 +1395,7 @@
     "static/cloudfold.md": "sha256:96319bf775f4a56d04d7b011e2620517091fb446014dc0d84d965cbbc4edbe59",
     "static/crystals.html": "sha256:c8617c9cfbe9936c49205b007dda1786dcda3ecd5db96694b31ea3cb51ac6045",
     "static/crystals.md": "sha256:8e65118b75dbc04959d15e5830ced15357e10bf6b4a361380630ff5fd0cb8a36",
-    "static/depth-splats.html": "sha256:23479dff74a18f345a2d9f6d0b48ea77cb0c010d750a2e5ebd4d9a9ba3b46cc0",
+    "static/depth-splats.html": "sha256:e9b6d8ed423d6e61dd62ef4f2a4851155dffebd61ab568e6b174d57dd31d5d17",
     "static/depth-splats.md": "sha256:f44f1b71b4eff9d438f7ca9a392181c8e39f00188d521defcafdd61e2e8a2cf3",
     "static/depth-splats/browser-benchmark.json": "sha256:d94c66ee7b41c68709b04f4baed25744786232cff50e111e43a127bcd11509d0",
     "static/depth-splats/bundle.js": "sha256:f9f239afceb7afbdab009fe26ce83eb8f3f119c7dce14c8fa814b7f1e7fa9840",
@@ -1407,7 +1407,7 @@
     "static/depth-splats/pipeline.js": "sha256:b65b8ba1763334b9ab698c8feca553dbcfd784879f9eecd8ebe6b19ea278b8e9",
     "static/depth-splats/pose.js": "sha256:2f983db90c503d422f00e62ad2cdc9d1355a20f5b28b1d860295301302e0cd86",
     "static/depth-splats/sample.bin": "sha256:61d257e98d75eed98b52811f12e79a4a0588b1537185f4b2f6e3286e4df76359",
-    "static/depth-splats/segment.js": "sha256:cd1aadfa6a43e1cf3b2363440115cd6053b93c85a4caf2d52df3864dcb96a982",
+    "static/depth-splats/segment.js": "sha256:50a71637fec47320fe45bf8f00b7afbafe65c7bd4e3616685f1fb252f8f2a5bb",
     "static/depth-splats/set-A-0.bin": "sha256:d982a769ede040e93c5b12919f1b2b71f0a2d2c2e876cf36d824b3ed53a52ab3",
     "static/depth-splats/set-A-1.bin": "sha256:042e01d3c6fb98804a91152e1948320fdd583eb7326512baea30d2bc57dc8f8d",
     "static/depth-splats/set-AB-0.bin": "sha256:606b5bfabc653580085a44addae5c681bfbde421537143981bfc24700b8ebac6",
