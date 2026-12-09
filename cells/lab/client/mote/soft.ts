@@ -17,6 +17,8 @@ export class Soft {
   /** the points (world), their velocities, and last frame's target (for the damping) */
   readonly x: Float64Array; readonly v: Float64Array; readonly target: Float64Array; private last: Float64Array;
   private nbr: number[][]; private ready = false;
+  /** how hard a pressing point pushes it away (per metre inside its reach) */
+  pressK = 5000;
 
   constructor(r: () => number, lobes = 5, amp = 0.18) {
     const b = blob(r, SOFT_LEVEL, lobes, amp);
@@ -27,11 +29,11 @@ export class Soft {
     this.nbr = s.map((x) => [...x]);
   }
 
-  /** follow `target` (set it first) for `dt` s; `press`: points (world, flat xyz) that push it, each with reach `reach` */
-  step(dt: number, world: World, press: ArrayLike<number> | null, reach: number, stiff = 1) {
+  /** follow `target` (set it first) for `dt` s (world null: no floor, as the menu's buttons float); `press`: points (world, flat xyz) that push it, each with reach `reach` */
+  step(dt: number, world: World | null, press: ArrayLike<number> | null, reach: number, stiff = 1) {
     const { n, x, v, target, last } = this;
     if (!this.ready) { x.set(target); last.set(target); v.fill(0); this.ready = true; return; }
-    const m = Math.min(8, Math.max(1, Math.ceil(dt * 240))), h = dt / m, K = 700 * stiff, KL = 900, D = 16;
+    const m = Math.min(8, Math.max(1, Math.ceil(dt * 240))), h = dt / m, K = 700 * stiff, KL = 900, D = 16, PK = this.pressK;
     const u = new Float64Array(3 * n), f = new Float64Array(3 * n), vt = new Float64Array(3 * n);
     for (let o = 0; o < 3 * n; o++) vt[o] = (target[o] - last[o]) / Math.max(dt, 1e-4);
     last.set(target);
@@ -51,13 +53,13 @@ export class Soft {
           const dx = px - press[q], dy = py - press[q + 1], dz = pz - press[q + 2];
           if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
           const d = Math.hypot(dx, dy, dz);
-          if (d < reach && d > 1e-6) { const k = (5000 * (reach - d)) / d; f[3 * i] += k * dx; f[3 * i + 1] += k * dy; f[3 * i + 2] += k * dz; }
+          if (d < reach && d > 1e-6) { const k = (PK * (reach - d)) / d; f[3 * i] += k * dx; f[3 * i + 1] += k * dy; f[3 * i + 2] += k * dz; }
         }
       }
       for (let o = 0; o < 3 * n; o++) { v[o] += h * f[o]; x[o] += h * v[o]; }
     }
     // (never through the floor)
-    for (let i = 0; i < n; i++) {
+    if (world) for (let i = 0; i < n; i++) {
       const fl = floorHeight(world.waves, x[3 * i], x[3 * i + 2]) + 0.0004;
       if (x[3 * i + 1] < fl) { x[3 * i + 1] = fl; if (v[3 * i + 1] < 0) v[3 * i + 1] = 0; }
     }

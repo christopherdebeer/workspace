@@ -19,8 +19,12 @@ import { Darkfield } from './look/darkfield';
 import { Crawl } from './crawl';
 import { Hand } from './hand';
 import { Critters, type CritterEvent } from './critters';
+import { Menu, type Item } from './menu';
+import { applyTune, buildTunePanel } from './tune';
 
 noPageZoom();
+// (the dials, as last set on this device: before anything is built from the tables)
+const tuned = applyTune();
 // ─── what goes wrong, caught: on the page (the message line) and in the console (eruda, on a phone) ───────────
 const report0: Record<string, unknown> = {};
 const errors: string[] = [];
@@ -80,13 +84,18 @@ critters.food = {
 };
 classic.hold = hold;
 /** growth: its size against the mesh, kept between visits (?size=1.5 to start at a size, ?fresh to start again) */
-const SAVE = 'mote.growth';
-{
-  let g = 0;
-  try { if (!qs.has('fresh')) g = Number(localStorage.getItem(SAVE) ?? 0) || 0; } catch { /* (no storage) */ }
-  if (qs.get('size')) g = Math.log(Math.max(0.1, Number(qs.get('size')) || 1));
-  critters.grown(g);
-}
+const SAVE = 'mote.save';
+/** what a visit left: its size (log), vigour, food eaten; and whether there was one to resume */
+let saved: { g: number; vigour: number; eaten: number } | null = null;
+try {
+  if (!qs.has('fresh')) {
+    const j = localStorage.getItem(SAVE), old = localStorage.getItem('mote.growth');
+    if (j) saved = JSON.parse(j); else if (old) saved = { g: Number(old) || 0, vigour: 1, eaten: 0 };
+  }
+} catch { /* (no storage) */ }
+critters.grown(saved?.g ?? 0); if (saved) critters.vigour = Math.max(0.2, Math.min(1, saved.vigour ?? 1));
+if (qs.get('size')) critters.grown(Math.log(Math.max(0.1, Number(qs.get('size')) || 1)));
+const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ g: +critters.g.toFixed(4), vigour: +critters.vigour.toFixed(3), eaten: eatenCount })); } catch { /* (no storage) */ } };
 /** the size the solvers and the hand have now (they follow critters.size) */
 let sized = critters.size, savedAt = 0, view = sized;
 const applySize = (s: number) => { sized = s; classic.setScale(s); crawl.scale = s; hand.scale = s; };
@@ -282,6 +291,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   if (preview) return;
   canvas.setPointerCapture(e.pointerId);
+  if (menu.down(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight)) { menuPtr = e.pointerId; return; }
   const mouseCam = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey);
   const p = mouseCam ? null : pick(e.clientX, e.clientY);
   const q: Ptr = { x: e.clientX, y: e.clientY, grab: !!p, cam: mouseCam };
@@ -292,6 +302,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (free.length >= 2) { pinch0 = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); dist0 = cam.dist; }
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId === menuPtr) { menu.move(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight); return; }
   const q = pointers.get(e.pointerId);
   if (!q) return;
   const dx = e.clientX - q.x, dy = e.clientY - q.y;
@@ -317,6 +328,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
 });
 const up = (e: PointerEvent) => {
+  if (e.pointerId === menuPtr) { menuPtr = -1; menu.up(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight); return; }
   const q = pointers.get(e.pointerId);
   pointers.delete(e.pointerId); hand.release(e.pointerId, clock, performance.now());
   if (q?.cam) pinch0 = 0;
@@ -379,7 +391,7 @@ const foodPos = new Float32Array(3 * FN * SLOTS), foodNrm = new Float32Array(3 *
 interface Slot { food: Food | null; jelly: Jelly | null; swallowed: { at: number; e: Embedded; from: Float32Array } | null }
 const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ food: null, jelly: null, swallowed: null }));
 const eatenIds = new Set<number>();
-let eatenCount = 0;
+let eatenCount = saved?.eaten ?? 0;
 let t0 = performance.now(), foodClock = 0;
 /** the slots given to the uneaten pieces nearest (x, z): those far behind freed, the nearest new ones taken up */
 function assignFood(x: number, z: number) {
@@ -581,6 +593,8 @@ function draw(now: number) {
     updateSkin();
     const b = basis();
     dark.draw({ vp: viewProj(b.e, cam.at, w / h), eye: b.e, fwd: b.f, at: cam.at, w, h, now, fovY: FOV });
+    if (menu.screen === 'title' || menu.screen === 'paused') { menu.tick(Math.min(0.05, (now - menuLast) / 1000), now, w, h, dpr); dark.overlay(menu.overlay(), now); }
+    menuLast = now;
     return;
   }
   gl.clearColor(0.006, 0.01, 0.018, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -633,6 +647,7 @@ function step(now: number) {
   {
     const x = pos(), cc = centre(x), dts = clock - lastClock;
     lastClock = clock;
+    if (menu.screen !== 'play') { touched = -1e9; critters.harmless = true; cam.az += dt * 0.05; } else critters.harmless = false;
     if (hand.holding) touched = clock;
     const sp = dts > 0 && lastCen ? Math.hypot(cc[0] - lastCen[0], cc[2] - lastCen[2]) / dts : 0;
     lastCen = cc;
@@ -678,7 +693,7 @@ function step(now: number) {
   if (wild && Math.abs(critters.size / sized - 1) > 0.002) applySize(critters.size);
   view += (sized - view) * Math.min(1, dt * 0.8);
   hand.zoom = (cam.dist * view) / (0.92 * sized);
-  if (wild && performance.now() - savedAt > 4000) { savedAt = performance.now(); try { localStorage.setItem(SAVE, critters.g.toFixed(4)); } catch { /* (no storage) */ } }
+  if (wild && menu.screen === 'play' && performance.now() - savedAt > 4000) { savedAt = performance.now(); keep(); }
   // (feeding and digestion on the creature's time, like everything living)
   feed(c, clock * 1000);
   foodTick(clock - foodClock, clock * 1000); foodClock = clock;
@@ -720,7 +735,6 @@ function ui() {
   report.mode = mode; report.eaten = got;
 }
 $('solver')?.addEventListener('click', () => switchTo(mode === 'tiny' ? 'nedo' : mode === 'nedo' ? 'classic' : 'tiny'));
-$('restart')?.addEventListener('click', () => { hand.clear(); crawl.interrupt(); critters.reset(); setHold(); place(); resetFood(); t0 = performance.now(); say(''); ui(); });
 itSel?.addEventListener('change', () => { iterations = Number(itSel.value); if (mode !== 'classic') its[mode] = iterations; });
 
 /** the card's own hand: now and then it takes hold and draws the creature on a little */
@@ -760,6 +774,57 @@ function viewProj(e: number[], at: number[], aspect: number): Float32Array {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + j] * view[i * 4 + k]; o[i * 4 + j] = s; }
   return o;
 }
+
+// ─── the title and the menu ────────────────────────────────────────────────────────────────────────────────────
+// (it opens on the title: the creature going about its business under its name; resume, a new game, settings.
+// ⋯ or Escape pauses to the same buttons over the game. ?play: straight in. The legacy look has no menu.)
+const menu = new Menu();
+let menuPtr = -1, menuLast = performance.now(), confirmNew = 0;
+const body = document.body;
+function screen(to: 'title' | 'paused' | 'settings' | 'tune' | 'play') {
+  const items: Item[] = [];
+  if (to === 'title') { if (saved) items.push({ id: 'resume', label: 'resume' }); items.push({ id: 'new', label: 'new game' }, { id: 'settings', label: 'settings' }); }
+  if (to === 'paused') items.push({ id: 'resume', label: 'resume' }, { id: 'new', label: 'new game' }, { id: 'settings', label: 'settings' });
+  if (to !== 'settings' && to !== 'tune' && menu.screen !== 'settings') back = to === 'play' ? back : to;
+  menu.show(to === 'tune' ? 'settings' : to, items);
+  for (const k of ['title', 'paused', 'settings', 'tune', 'play']) body.classList.toggle(`on-${k}`, k === to);
+  if (to !== 'play') { hand.clear(); setHold(); for (const id of [...pointers.keys()]) pointers.delete(id); crawl.interrupt(); }
+  confirmNew = 0;
+}
+/** where settings goes back to */
+let back: 'title' | 'paused' = 'title';
+function newGame() {
+  hand.clear(); crawl.interrupt(); critters.reset(); critters.grown(0); critters.vigour = 1; eatenCount = 0;
+  applySize(critters.size); view = sized; place(); resetFood(); setHold(); t0 = performance.now(); say(''); saved = { g: 0, vigour: 1, eaten: 0 }; keep(); ui();
+}
+menu.onPick = (id) => {
+  if (id === 'resume') { screen('play'); saved = saved ?? { g: critters.g, vigour: critters.vigour, eaten: eatenCount }; return; }
+  if (id === 'new') {
+    const progress = saved && (saved.g > 0.01 || saved.eaten > 0 || eatenCount > 0);
+    if (progress && performance.now() - confirmNew > 3000) { confirmNew = performance.now(); menu.relabel('new', 'tap again: start over'); setTimeout(() => { if (performance.now() - confirmNew >= 2900) menu.relabel('new', 'new game'); }, 3000); return; }
+    newGame(); screen('play'); return;
+  }
+  if (id === 'settings') screen('settings');
+};
+$('more')?.addEventListener('click', () => { if (menu.screen === 'play') { keep(); screen('paused'); } });
+addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (menu.screen === 'play') { keep(); screen('paused'); } else if (menu.screen === 'paused') screen('play'); else if (menu.screen === 'settings') screen(back); });
+$('s-back')?.addEventListener('click', () => (body.classList.contains('on-tune') ? screen('settings') : screen(back)));
+$('s-tune')?.addEventListener('click', () => screen('tune'));
+// (tuning: try it in play, the dials a tap away)
+document.addEventListener('click', (e) => { if ((e.target as HTMLElement | null)?.id === 'tune-try') { body.classList.add('tuning'); if (!saved) newGame(); screen('play'); } });
+$('dials')?.addEventListener('click', () => screen('tune'));
+$('s-hint')?.addEventListener('click', () => { try { localStorage.removeItem('mote.hinted'); } catch { /* */ } const h = $('hint'); if (h) { h.style.display = ''; h.classList.remove('gone'); } });
+addEventListener('pagehide', () => { if (menu.screen === 'play') keep(); });
+{
+  const root = $('tune');
+  let rho = MATTER.rho;
+  if (root) buildTunePanel(root, (g) => {
+    if (g === 'MATTER') { if (MATTER.rho !== rho && MATTER.rho > 0) { classic.density(MATTER.rho, rho); rho = MATTER.rho; } classic.material(MATTER); }
+    if (g === 'PHYS') { classic.gravity = -PHYS.gravity; classic.drag = PHYS.drag; }
+  });
+  if (tuned) report.tuned = tuned;
+}
+screen(preview || !dark || qs.has('play') ? 'play' : 'title');
 
 ui();
 startGpu().then((why) => { if (why) say(why); ui(); report.ready = true; }).catch((e) => { say(`WebGPU failed (${String(e).slice(0, 80)}): the classical solver`); ui(); report.ready = true; });

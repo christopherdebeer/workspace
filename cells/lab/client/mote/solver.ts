@@ -100,16 +100,18 @@ export class Ball {
     for (let t = 0; t < this.nt; t++) this.V[t] = this.V0[t] * s3;
     for (let i = 0; i < this.n; i++) this.mass[i] = this.mass0[i] * s3;
     // (its own weight stresses it in proportion to its size: stiffer as it grows, so it sags no more than it did)
-    if (!this.mu0) { this.mu0 = this.mu / this.scale; this.lambda0 = this.lambda / this.scale; }
     this.mu = this.mu0 * s; this.lambda = this.lambda0 * s;
     this.scale = s;
   }
 
   material(m: Material) {
-    this.mu = m.E / (2 * (1 + m.nu));
-    this.lambda = (m.E * m.nu) / ((1 + m.nu) * (1 - 2 * m.nu));
+    this.mu0 = m.E / (2 * (1 + m.nu));
+    this.lambda0 = (m.E * m.nu) / ((1 + m.nu) * (1 - 2 * m.nu));
+    this.mu = this.mu0 * this.scale; this.lambda = this.lambda0 * this.scale;
     this.alpha = 1 + this.mu / this.lambda;
   }
+  /** a new density (dialled): masses again, at its size now */
+  density(rho: number, was: number) { const k = rho / was; for (let i = 0; i < this.n; i++) { this.mass0[i] *= k; this.mass[i] *= k; } }
 
   get weight(): number { let m = 0; for (let i = 0; i < this.n; i++) m += this.mass[i]; return -m * G; }
 

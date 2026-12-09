@@ -144,7 +144,9 @@ export class Critters {
     this.g = Math.min(K.gMax, this.g + (share + over) * K.grow);
     if (this.vigour > 0.3) this.saidDepleted = false;
   }
-  spend(v: number) { this.vigour = Math.max(0, this.vigour - v); }
+  /** in the menu: the world goes on, but nothing costs it anything */
+  harmless = false;
+  spend(v: number) { if (this.harmless) return; this.vigour = Math.max(0, this.vigour - v); }
   predatorNear(c: number[], r: number): number[] | null {
     let best: number[] | null = null, bd = r;
     for (const q of this.list) if (q.kind === 'predator' && (q.state === 'stalk' || q.state === 'lunge')) { const d = Math.hypot(q.seg[0][0] - c[0], q.seg[0][2] - c[2]); if (d < bd) { bd = d; best = q.seg[0]; } }

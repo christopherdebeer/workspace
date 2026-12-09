@@ -161,6 +161,10 @@ The water's drag is 0.6/s (it was 2.5). A flick rolls it about one and a half ti
 friction is 0.6, enough for it to roll rather than slide. Its shape is irregular, so each roll is a little different,
 and it rocks back toward its own resting side.
 
+Zoomed out, the same swipe on the screen is a longer, faster one in the world. So the finger's own limits follow the
+zoom: how far it may get ahead of the skin before it slips off, the slowest release that throws, and the fastest
+throw. Before that, zoomed out, the finger outran the body and slipped off, and a throw was capped.
+
 ## The wild things, and loose matter
 
 Other organisms share the field (critters.ts). They move over the same floor and grains (each with its own terrain
@@ -186,16 +190,20 @@ a critter lags behind when it turns, squashes when it is pressed or rolled into,
   is near: stalking, then lunging (glowing red). A catch leaves scraps and sates the predator for a while. A bite
   costs the creature vigour. Roll into one hard enough and it is stunned (dim, still), then flees. Only the
   creature's own speed counts, so a predator lunging at a still creature can't stun itself.
-- **Phages:** bright violet specks in swarms. They move as a flock (boids): each keeps clear of the phages beside it,
+- **Phages:** hostile little things, spiked magenta mines with white-hot rims, turning, in swarms (`?phages` starts
+  with a few about it). They move as a flock (boids): each keeps clear of the phages beside it,
   matches their heading and drifts toward the middle of the ones within 5 cm, while all of them seek the nearest host
   (the creature, a ciliate, a predator, a rival). They latch on when they reach it. Three on a ciliate burst it after a few seconds, leaving two new phages and scraps of it on the floor. On
-  the creature each drains a little and gives out after about 20 seconds; a fast roll shakes them off sooner.
+  the creature each throbs as it drains it, leaving a dark, veined stain spreading on the skin, and gives out after
+  about 20 seconds; a fast roll shakes them off sooner.
 
 **Loose matter** lies on the floor: grit (sediment, a tenth of it large pieces up to 2 cm across) and organic scraps.
 It is laid per chunk the first time the creature comes near, and stays where it is moved to, so a path rolled through
 it stays disturbed. Rolled over, pieces stick to the moving skin (scraps more readily than grit) and ride round with
-it, up to 60 at a time. A piece's weight tilts the creature's balance, and a large piece meeting the floor is a lump
-it rolls over, changing how it rolls. A fast roll flings pieces off and the floor scrapes them off; scraps are drawn
+it, up to 60 at a time. A piece's weight (buoyed: half of it, in water) tilts the creature's balance a little, and a piece pressed against
+the floor is a lump it rolls over: the floor pushes the skin up at most 0.12 N there, and the piece rolls with it
+rather than drags. Together what it carries weighs at most 15% of the body. (It used to be up to about 3 N of push
+and 1.8 N of drag a piece, more than the creature's own weight in water, and carried grit anchored it.) A fast roll flings pieces off and the floor scrapes them off; scraps are drawn
 in and digested after about eight seconds.
 
 **Vigour** is its metabolism, shown beside the food count as well fed, hungry, depleted or starving. Living costs a
@@ -290,6 +298,30 @@ Scale is to be the progression: as it grows or shrinks, the physics, the ecology
 5. **A continuous world across scales.** What lives and lies about is drawn from the size it is now, so the world
    fills in with new species and features as it grows or shrinks, and old ones become loose matter or vanish below
    notice. No levels: one zoom.
+
+## The title, the menu, and the dials
+
+It opens on its title: the creature going about its business under its name, which comes up letter by letter, then
+the buttons, one by one (a touch hurries it). The buttons are soft bodies drawn in the darkfield, cells of the same
+glass as the creature, floating in a space of their own over the scene (menu.ts, soft.ts). Each breathes and
+ripples, dents where it is touched, squashes as it is pressed and glows while held; it is chosen once it has
+squashed. The words come from a canvas of text drawn into the same frame. Behind it the world goes on, but nothing
+costs the creature anything while a menu is up.
+
+- **resume** (when there is something to resume): its size, vigour and food eaten are kept on this device, every few
+  seconds and on leaving.
+- **new game**: starts again at its first size. With progress to lose, it asks for a second tap.
+- **settings**: the solver, the networks' iterations, the readout, the hint again, and **tuning**.
+- **⋯** or Escape pauses to the same buttons over the game.
+
+**Tuning** is every number in the tables that shape the body, the hand and the world as a slider, grouped: the hand,
+the body (stiffness, Poisson's ratio, density), the water (gravity, drag), the floor, rolling itself along, grip,
+probing at rest, and the wild things with metabolism and growth (tune.ts). A change applies at once and is kept on
+this device until reset (per group or all). **Try it ›** goes straight into play with a **dials** pill at the top to
+come back. **Copy changes** puts what differs from the defaults on the clipboard as JSON. The networks ignore the
+body, the water and the floor: their physics is in their weights.
+
+`?play` skips the title. The legacy look has no menu.
 
 ## Options
 

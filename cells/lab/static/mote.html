@@ -21,10 +21,31 @@
     #more { font-size: 18px; line-height: 1; padding: 2px 8px 6px; }
     #food { position: fixed; left: 14px; right: 14px; top: calc(max(10px, env(safe-area-inset-top)) + 34px); font-variant-numeric: tabular-nums; color: #ffc87a; font-size: 12px; opacity: .9; pointer-events: none; white-space: normal; }
     #food::before { content: "●  "; font-size: 9px; vertical-align: 2px; }
-    #menu { position: fixed; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 32px); display: none; flex-direction: column; gap: 2px; padding: 8px 4px; background: rgba(6, 12, 22, .92); border: 1px solid rgba(207, 227, 242, .15); border-radius: 8px; z-index: 2; }
-    #menu.open { display: flex; }
-    #menu > * { padding: 9px 14px; }
-    #menu button:disabled { opacity: .35; cursor: default; }
+    .panel { position: fixed; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 44px); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 8px); width: min(92vw, 460px); display: none; flex-direction: column; gap: 4px; padding: 14px 12px; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: rgba(4, 9, 18, .78); border: 1px solid rgba(207, 227, 242, .14); border-radius: 14px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 3; }
+    .on-settings #settings, .on-tune #tunepage { display: flex; }
+    .panel h2 { font-weight: 200; font-size: 22px; letter-spacing: .3em; margin: 2px 4px 10px; color: #eaf6ff; text-shadow: 0 0 12px rgba(140, 200, 255, .7); }
+    .panel .row { display: flex; align-items: center; justify-content: space-between; padding: 10px 6px; border-bottom: 1px solid rgba(207, 227, 242, .07); }
+    .panel .row > span { opacity: .7; }
+    .panel button, .panel select, .panel a { color: #cfe3f2; text-decoration: none; padding: 6px 12px; border: 1px solid rgba(207, 227, 242, .22); border-radius: 999px; }
+    .panel button:disabled, .panel select:disabled { opacity: .35; }
+    .panel .back { align-self: center; margin-top: 12px; padding: 9px 28px; }
+    .tune-note { opacity: .6; font-size: 11px; margin: 0 4px 8px; line-height: 1.5; }
+    .tune-head { display: flex; gap: 8px; margin: 0 4px 8px; }
+    .tune-group { border-bottom: 1px solid rgba(207, 227, 242, .08); padding: 6px 4px; }
+    .tune-group summary { cursor: pointer; padding: 6px 0; list-style: none; }
+    .tune-group summary i, .tune-name i { opacity: .5; font-style: normal; font-size: 10px; }
+    .tune-row { display: grid; grid-template-columns: 1fr 76px; gap: 2px 8px; align-items: center; padding: 7px 0; font-size: 11px; }
+    .tune-row .tune-name { grid-column: 1 / 3; }
+    .tune-row.moved .tune-name { color: #ffc87a; }
+    .tune-row input[type=range] { width: 100%; accent-color: #9fd0ff; }
+    .tune-row input[type=number] { width: 72px; background: transparent; color: #cfe3f2; border: 1px solid rgba(207, 227, 242, .2); border-radius: 6px; padding: 3px 4px; font: inherit; }
+    .tune-reset { margin: 6px 0 4px; font-size: 11px; }
+    #dials { display: none; font-size: 12px; border: 1px solid rgba(255, 200, 122, .5); color: #ffc87a; border-radius: 999px; padding: 4px 12px; }
+    .tuning.on-play #dials { display: inline-block; }
+    .on-title #more, .on-settings #more, .on-tune #more, .on-paused #more { display: none; }
+    .on-title #food, .on-title #hint, .on-paused #hint, .on-settings #hint, .on-tune #hint, .on-settings #food, .on-tune #food { display: none !important; }
+    .on-title #message, .on-settings #message, .on-tune #message, .on-paused #message { display: none; }
+    .on-title #readout, .on-paused #readout, .on-settings #readout, .on-tune #readout { display: none !important; }
     #message { position: fixed; left: 14px; right: 14px; top: calc(max(10px, env(safe-area-inset-top)) + 58px); text-align: center; opacity: .8; pointer-events: none; }
     #readout { position: fixed; left: 14px; right: 14px; bottom: max(10px, env(safe-area-inset-bottom)); opacity: .55; font-size: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; pointer-events: none; display: none; }
     body.readout #readout { display: block; }
@@ -39,34 +60,42 @@
   <nav>
     <a href="/">← lab</a>
     <span class="grow"></span>
+    <button id="dials" title="back to the dials">dials</button>
     <button id="more" title="options" aria-label="options">⋯</button>
   </nav>
   <div id="food">0 eaten</div>
-  <div id="menu">
-    <button id="solver" title="tinyNeDO, NeDO, or the classical solver, on the same body">tinyNeDO</button>
-    <select id="iterations" title="the network's iterations per step">
+  <div id="settings" class="panel">
+    <h2>settings</h2>
+    <div class="row"><span>solver</span><button id="solver" title="tinyNeDO, NeDO, or the classical solver, on the same body">tinyNeDO</button></div>
+    <div class="row"><span>network iterations</span><select id="iterations" title="the network's iterations per step">
       <option value="5">5 it</option><option value="8">8 it</option><option value="10">10 it</option><option value="15">15 it</option><option value="30">30 it</option>
-    </select>
-    <button id="restart">start again</button>
-    <button id="toggleReadout">show readout</button>
-    <a href="{{readme}}">notes</a>
+    </select></div>
+    <div class="row"><span>readout</span><button id="toggleReadout">show readout</button></div>
+    <div class="row"><span>how to play</span><button id="s-hint">show the hint again</button></div>
+    <div class="row"><span>tuning: every dial</span><button id="s-tune">open ›</button></div>
+    <div class="row"><span>about it</span><a href="{{readme}}">notes</a></div>
+    <button class="back" id="s-back">back</button>
+  </div>
+  <div id="tunepage" class="panel">
+    <h2>tuning</h2>
+    <div id="tune"></div>
+    <button class="back" id="s-back2">back</button>
   </div>
   <div id="message"></div>
   <div id="hint">swipe across it to roll it · flick to throw<br>roll into prey to eat · drag off it to look</div>
   <div id="readout"></div>
   <script>
-    // (the menu; the readout on or off, remembered; the hint until it has been used, then not again)
+    // (the readout on or off, remembered; the hint until it has been used three times, then not again)
     (function () {
-      var m = document.getElementById('menu'), r = document.getElementById('toggleReadout'), h = document.getElementById('hint');
+      var r = document.getElementById('toggleReadout'), h = document.getElementById('hint');
       var store = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
       var setR = function (on) { document.body.classList.toggle('readout', on); r.textContent = on ? 'hide readout' : 'show readout'; store('mote.readout', on ? '1' : '0'); };
       setR(store('mote.readout') === '1' || /[?&]readout/.test(location.search));
-      document.getElementById('more').addEventListener('click', function (e) { e.stopPropagation(); m.classList.toggle('open'); });
       r.addEventListener('click', function () { setR(!document.body.classList.contains('readout')); });
-      document.addEventListener('pointerdown', function (e) { if (!m.contains(e.target) && e.target.id !== 'more') m.classList.remove('open'); }, true);
+      document.getElementById('s-back2').addEventListener('click', function () { document.getElementById('s-back').click(); });
       var hide = function () { h.classList.add('gone'); store('mote.hinted', '1'); };
       if (store('mote.hinted') === '1') h.style.display = 'none';
-      else { var n = 0; document.querySelector('canvas').addEventListener('pointerup', function () { if (++n >= 3) hide(); }); setTimeout(hide, 25000); }
+      else { var n = 0; document.querySelector('canvas').addEventListener('pointerup', function () { if (document.body.classList.contains('on-play') && ++n >= 3) hide(); }); }
     })();
   </script>
   <script type="module" src="{{app}}"></script>

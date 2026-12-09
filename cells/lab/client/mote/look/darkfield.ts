@@ -324,6 +324,15 @@ void main(){
     float m = fbm(vR * 700.0 + vG.y);
     c = mix(vec3(0.28, 0.22, 0.1), vec3(0.45, 0.42, 0.18), m) * (0.12 + 0.3 * max(dot(N, L1), 0.0) + 0.7 * pow(rim, 2.0));
     a = 0.85;
+  } else if (k == 7) {
+    // a button: a soft cell of the same glass as the creature, a bright membrane, granular inside, a warm glow when
+    // touched or chosen; drawn over the scene, in its own space (no depth cue)
+    float gr = fbm(vR * 9.0 + vG.y), fine = vnoise(vR * 40.0 + vG.y);
+    vec3 mem = vec3(0.78, 0.9, 1.0) * (pow(rim, 2.4) * 1.6 + 0.03 + 0.12 * gr * fine);
+    mem += vec3(1.0, 0.72, 0.35) * glow * (0.25 + 0.5 * (1.0 - rim)) + vec3(1.0) * glint(N, V, 40.0) * 0.5;
+    float aa = clamp(0.05 + 0.08 * gr + 0.75 * pow(rim, 2.4) + 0.25 * glow, 0.0, 0.9) * vG.w;
+    o = vec4(mem * vG.w, aa);
+    return;
   } else if (k == 6) {
     // where a phage holds on to the creature: a dark, spreading stain, veined, throbbing as it drains it
     float v = vnoise(vR * 260.0 + vG.y), vein = smoothstep(0.42, 0.5, v) * smoothstep(0.58, 0.5, v);
@@ -348,6 +357,25 @@ precision highp float; in float vD; out vec4 o; uniform float uFocusD;
 void main(){ o = vec4(vec3(0.55, 0.6, 0.38) * 0.35 * exp(-max(vD / max(uFocusD, 0.05) - 1.4, 0.0) * 1.1), 0.0); }`;
 
 // ─── the renderer ─────────────────────────────────────────────────────────────────────────────────────────────
+// (words over it all: quads in clip space, from a canvas of text; aRest carries u, v and opacity)
+const LABEL_VS = `#version 300 es
+in vec3 aPos; in vec3 aRest; out vec3 vT;
+void main(){ vT = aRest; gl_Position = vec4(aPos.xy, 0.0, 1.0); }`;
+const LABEL_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uText; in vec3 vT; out vec4 o;
+void main(){ vec4 t = texture(uText, vT.xy); o = t * vT.z; }`;
+
+/** a layer drawn over the scene in its own space: soft bodies (the menu's buttons) and words */
+export interface Overlay {
+  /** its view: projection and eye */
+  vp: Float32Array; eye: number[];
+  /** the bodies, as the critters' soft bodies are given (points, rest places, looks, triangles), and how many in use */
+  bodies: { softPos: Float32Array; softRest: Float32Array; softLook: Float32Array; softTris: Uint32Array; softCount: number; softMax: number } | null;
+  /** the words: a canvas of them (premultiplied), redrawn when `version` changes; quads, six vertices each (x, y in clip; u, v, opacity) */
+  text: HTMLCanvasElement | null; version: number; quads: Float32Array; nQuads: number;
+}
+
 interface Prog { p: WebGLProgram; u: (k: string) => WebGLUniformLocation | null }
 interface Vao { vao: WebGLVertexArrayObject; count: number; buf: Record<string, WebGLBuffer>; instances?: number; mode?: number }
 
@@ -364,7 +392,7 @@ export class Darkfield {
 
   constructor(private gl: WebGL2RenderingContext, private s: DarkScene, quality = 1) {
     const { creature: c, world } = s, T = c.mesh.tets, rest = c.mesh.rest;
-    for (const [k, vs, fs] of [['floor', FLOOR_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS], ['critter', CRITTER_VS, CRITTER_FS], ['soft', SOFT_VS, CRITTER_FS]] as const) this.progs[k] = this.program(vs, fs);
+    for (const [k, vs, fs] of [['floor', FLOOR_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS], ['critter', CRITTER_VS, CRITTER_FS], ['soft', SOFT_VS, CRITTER_FS], ['label', LABEL_VS, LABEL_FS]] as const) this.progs[k] = this.program(vs, fs);
     const r = seeded(s.seed * 104729 + 11);
 
     // the floor: a grid over [-1, 1]², stretched round where we look by its shader
@@ -591,6 +619,45 @@ export class Darkfield {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rb);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  private ov: { body: Vao | null; n: Float32Array | null; quads: Vao | null; qMax: number; tex: WebGLTexture | null; version: number } = { body: null, n: null, quads: null, qMax: 0, tex: null, version: -1 };
+  /** draw a layer over the frame just drawn: its soft bodies (over everything, no depth), then its words */
+  overlay(o: Overlay, now: number) {
+    const gl = this.gl, ov = this.ov, time = (now / 1000) % 1000;
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const b = o.bodies;
+    if (b && b.softCount > 0) {
+      if (!ov.body) { ov.n = new Float32Array(b.softPos.length); ov.body = this.vao({ aPos: b.softPos, aNrm: ov.n, aRest: b.softRest }, b.softTris, undefined, true, { aG: b.softLook }); }
+      normals(b.softPos, b.softTris, ov.n!);
+      this.upload(ov.body, { aPos: b.softPos, aNrm: ov.n!, aRest: b.softRest, aG: b.softLook });
+      const p = this.progs.soft; gl.useProgram(p.p);
+      gl.uniformMatrix4fv(p.u('uVP'), false, o.vp); gl.uniform3fv(p.u('uEye'), o.eye); gl.uniform1f(p.u('uTime'), time); gl.uniform1i(p.u('uPer'), 0); gl.uniform1f(p.u('uFocusD'), 1);
+      const total = ov.body.count; ov.body.count = (total / b.softMax) * b.softCount; this.drawVao(ov.body); ov.body.count = total;
+    }
+    if (o.text && o.nQuads > 0) {
+      if (!ov.tex) { ov.tex = gl.createTexture(); }
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ov.tex);
+      if (ov.version !== o.version) {
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.text);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        ov.version = o.version;
+      }
+      if (!ov.quads || ov.qMax < o.nQuads) {
+        ov.qMax = Math.max(16, o.nQuads); const nv = 6 * ov.qMax;
+        ov.quads = this.vao({ aPos: new Float32Array(3 * nv), aRest: new Float32Array(3 * nv) }, Uint32Array.from({ length: nv }, (_, i) => i), undefined, true);
+      }
+      const nv = 6 * o.nQuads, P = new Float32Array(3 * 6 * ov.qMax), R = new Float32Array(3 * 6 * ov.qMax);
+      for (let i = 0; i < nv; i++) { P[3 * i] = o.quads[5 * i]; P[3 * i + 1] = o.quads[5 * i + 1]; R[3 * i] = o.quads[5 * i + 2]; R[3 * i + 1] = o.quads[5 * i + 3]; R[3 * i + 2] = o.quads[5 * i + 4]; }
+      this.upload(ov.quads, { aPos: P, aRest: R });
+      const p = this.progs.label; gl.useProgram(p.p); gl.uniform1i(p.u('uText'), 0);
+      const total = ov.quads.count; ov.quads.count = nv; this.drawVao(ov.quads); ov.quads.count = total;
+    }
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
   }
 
   private program(vs: string, fs: string): Prog {
