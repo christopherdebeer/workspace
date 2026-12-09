@@ -367,9 +367,10 @@ function autoDir(c: number[], dt: number): [number, number] | null {
   if (pr) { const dx = c[0] - pr[0], dz = c[2] - pr[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
   // (hungry, it senses food further off; well fed and none near, it rests between wanderings)
   const v = wild ? critters.vigour : 1;
-  let best: number[] | null = null, bd = (v < 0.5 ? 2.2 : v > 0.7 ? 0.6 : 1.2) * sized;
+  let best: number[] | null = null, bd = (v < 0.5 ? 2.6 : v > 0.7 ? 1.6 : 2.2) * sized;  // (food is sparse: it smells it from well off)
   for (const sl of slots) if (sl.jelly && !sl.swallowed && edible(sl.jelly.size)) { const d = Math.hypot(sl.jelly.centre[0] - c[0], sl.jelly.centre[2] - c[2]); if (d < bd) { bd = d; best = sl.jelly.centre; } }
-  if (best) { const dx = best[0] - c[0], dz = best[2] - c[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
+  if (best) { report.goal = `food ${(bd / sized).toFixed(2)}`; const dx = best[0] - c[0], dz = best[2] - c[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
+  report.goal = `none (${slots.filter((sl) => sl.jelly && !sl.swallowed).length} held, ${slots.filter((sl) => sl.jelly && !sl.swallowed && edible(sl.jelly.size)).length} edible)`;
   if (v > 0.7 && clock % 14 > 8) return null;
   wander += (Math.random() - 0.5) * dt * 3;
   return [Math.cos(wander), Math.sin(wander)];
@@ -421,7 +422,11 @@ let eatenCount = saved?.eaten ?? 0;
 let t0 = performance.now(), foodClock = 0;
 /** the slots given to the uneaten pieces nearest (x, z): those far behind freed, the nearest new ones taken up */
 function assignFood(x: number, z: number) {
-  const want = foodNear(world, x, z, SEE * sized, (id) => eatenIds.has(id), 0.06 * bodyR(), 2.5 * bodyR()).slice(0, SLOTS);
+  // (what it can eat first, nearest first: crumbs far too small, or pieces too big, only in the slots left over, so
+  // a field of dust never crowds out its meals)
+  const all = foodNear(world, x, z, SEE * sized, (id) => eatenIds.has(id), 0.06 * bodyR(), 2.5 * bodyR());
+  const ok = all.filter((f) => edible(f.r)), want = ok.slice(0, SLOTS - 2).concat(all.filter((f) => !edible(f.r)).slice(0, 2));
+  for (const f of ok.slice(SLOTS - 2)) if (want.length < SLOTS) want.push(f);
   const ids = new Set(want.map((f) => f.id));
   for (const s of slots) if (s.food && !s.swallowed && !ids.has(s.food.id)) { s.food = null; s.jelly = null; }
   const have = new Set(slots.filter((s) => s.food).map((s) => s.food!.id));
@@ -535,7 +540,7 @@ function step(now: number) {
     spS += (sp - spS) * Math.min(1, dts * 2);
     calm = spS < 0.04 ? calm + dts : 0;
     // (its own agency comes back as the motion it was given dies away: settled a little, a moment after the hand)
-    const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || calm > 1.2);
+    const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || calm > 1.2 || clock - touched > 5);  // (and never left waiting long on a body that won't quite settle)
     if (wild) critters.tick(dts, x, crawl.state === 'crawling', onCritter);
     crawl.power = wild ? critters.power : 1;
     crawl.drive = own ? autoDir(cc, dts) : null;
@@ -568,7 +573,7 @@ function step(now: number) {
     report.classicMs = performance.now() - t1;
   }
   const c = centre(pos());
-  report.at = c;
+  report.at = c; report.S = cf.S; report.simAt = centre(simPos());
   // (the grains it can meet: those near it, gathered again as it goes)
   // (and loose pieces too big for it to push, met as grains: gathered with them, and every half second)
   const fresh = world.near(c[0], c[2], false, REACH * sized, MIN_GRAIN * sized);
@@ -607,7 +612,7 @@ function readout() {
   report.probe = crawl.probeState; report.probes = crawl.probes; report.holds = crawl.holds;
   const c0 = cam.at;
   { const kinds: Record<string, number> = {}; for (const q of critters.list) kinds[q.kind] = (kinds[q.kind] ?? 0) + 1; report.kinds = kinds; let pd = 9; for (const q of critters.list) if (q.kind === 'phage') pd = Math.min(pd, Math.hypot(q.seg[0][0] - c0[0], q.seg[0][2] - c0[2])); report.phageNear = +pd.toFixed(3);  const nr: Record<string, number> = {}; for (const q of critters.list) { const d = Math.hypot(q.seg[0][0] - c0[0], q.seg[0][2] - c0[2]) / sized; if (!(q.kind in nr) || d < nr[q.kind]) nr[q.kind] = +d.toFixed(2); } report.nearest = nr; }
-  report.size = +sized.toFixed(3); report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched; report.carried = critters.carried; report.matter = critters.matter.length;
+  report.vel = +(crawl.speed / 0.05).toFixed(2); report.size = +sized.toFixed(3); report.crawl = crawl.state; report.vigour = +critters.vigour.toFixed(3); report.critters = critters.list.length; report.latched = critters.latched; report.carried = critters.carried; report.matter = critters.matter.length;
   report.inverted = { now: classic.inverted, longest: +invLong.toFixed(2), most: invMax }; report.slips = hand.slips;
   { const f = $('food'); if (f) f.textContent = `${eatenCount} eaten${wild ? ` · ${critters.mood}${critters.latched ? ` · ${critters.latched} phages` : ''}${critters.carried ? ` · carrying ${critters.carried}` : ''} · size ${sized.toFixed(2)}×` : ''}`; }
   if (gpu) {
