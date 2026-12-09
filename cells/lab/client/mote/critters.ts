@@ -486,7 +486,11 @@ export class Critters {
     const K = this.of(z);
     let px = 0, pz = 0;
     for (let tries = 0; tries < 8; tries++) {
-      if (at) { px = at[0]; pz = at[1]; } else { const a = this.rnd() * 6.283, d = K.spawnNear + (K.spawnFar - K.spawnNear) * this.rnd(); px = cen[0] + Math.cos(a) * d; pz = cen[2] + Math.sin(a) * d; }
+      if (at) { px = at[0]; pz = at[1]; } else {
+        // (just past the edge of what the creature's view holds, so life turns up in sight: a body's size and its
+        // own both count, the big kept further off)
+        const S = this.size, near = Math.max(0.2 * S, 0.3 * z), far = near + Math.max(0.25 * S, 0.3 * z);
+        const a = this.rnd() * 6.283, d = near + (far - near) * this.rnd(); px = cen[0] + Math.cos(a) * d; pz = cen[2] + Math.sin(a) * d; }
       const p = [px, floorHeight(this.world.waves, px, pz) + 0.01 * z, pz];
       if (!this.outOfGrains(p, 0.012 * z) || at) break;
     }

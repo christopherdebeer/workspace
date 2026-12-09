@@ -18,7 +18,7 @@
  */
 import type { Creature } from '../creature';
 import type { World } from '../world';
-import { finest, floorHeight } from '../world';
+import { finest, floorHeight, MIN_GRAIN } from '../world';
 import { icosphere } from '../mesh';
 import { blob, carry, embed, normals, placed, type Embedded } from '../blobs';
 import { seeded } from '../../kit/rng';
@@ -54,7 +54,7 @@ float glint(vec3 N, vec3 V, float k){ vec3 R = reflect(-V, N); return pow(max(do
 // (far off: dimmer, greyer, as out of the field's best light. Far against where we look, not against the eye: so
 // it is the same field come close or drawn back, not one that goes dark as we pull away)
 uniform float uFocusD;
-float fade(float d){ return exp(-max(d / max(uFocusD, 0.05) - 1.4, 0.0) * 1.1); }
+float fade(float d){ return exp(-max(d / max(uFocusD, 0.002) - 1.4, 0.0) * 1.1); }
 vec3 depthCue(vec3 c, float d){ float k = fade(d); float l = dot(c, vec3(0.3, 0.55, 0.15)); return mix(vec3(l), c, 0.4 + 0.6 * k) * k; }`;
 
 // (the floor: a grid round where we look, fine in the middle and coarser out, its height from the waves)
@@ -109,7 +109,7 @@ const GRAIN_VS = `#version 300 es
 ${NOISE}
 in vec3 aPos; in vec4 aInst;
 uniform mat4 uVP;
-out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob;
+out vec3 vP; out vec3 vN; out vec3 vR; flat out float vBlob; flat out float vRad;
 float disp(vec3 n, float s){ return 1.0 + 0.16 * (vnoise(n * 2.1 + s) - 0.5) + 0.07 * (vnoise(n * 6.3 + s * 1.7) - 0.5); }
 void main(){
   float s = h13(aInst.xyz * 17.0 + 0.5) * 100.0;
@@ -118,11 +118,12 @@ void main(){
   vec3 a = normalize(n + t1 * 0.04), b = normalize(n + t2 * 0.04);
   vec3 p0 = n * disp(n, s), p1 = a * disp(a, s), p2 = b * disp(b, s);
   vec3 N = normalize(cross(p1 - p0, p2 - p0)); vN = dot(N, n) < 0.0 ? -N : N;
-  vec3 p = aInst.xyz + p0 * aInst.w; vP = p; vR = p0 * aInst.w; vBlob = s;
+  vec3 p = aInst.xyz + p0 * aInst.w; vP = p; vR = p0 * 0.05; vBlob = s; vRad = aInst.w;  // (its markings sized to it: every grain as detailed at its own scale)
   gl_Position = uVP * vec4(p, 1.0);
 }`;
 
 const GRAIN_FS = `${HEAD}
+flat in float vRad;
 void main(){
   vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP);
   float f = abs(dot(N, V)), rim = 1.0 - f, type = fract(vBlob * 0.61803);
@@ -143,6 +144,8 @@ void main(){
     float m = fbm(vR * 60.0);
     c = vec3(0.55, 0.6, 0.66) * (0.06 + 0.12 * m + 0.8 * pow(rim, 2.0)) + vec3(1.0) * glint(N, V, 40.0) * 0.15;
   }
+  // (silt far smaller than the body: quieter, a speck in the ground and not a jewel; what's its size or bigger, full)
+  c *= mix(0.3, 1.0, smoothstep(0.15, 0.6, vRad / (0.05 * uSize)));
   o = vec4(depthCue(c, d), 1.0);
 }`;
 
@@ -300,9 +303,13 @@ void main(){
     // prey: a clear ciliate, its fringe of cilia shimmering round its edge
     float cil = 0.5 + 0.5 * sin(atan(N.z, N.x) * 26.0 + uTime * 24.0 + vG.y * 3.0);
     float gr = vnoise(vR * 900.0 + vG.y);
-    c = vec3(0.7, 0.86, 1.0) * (pow(rim, 3.0) * (0.8 + 0.9 * cil) + 0.05 + 0.14 * gr) + vec3(1.0) * glint(N, V, 90.0) * 0.4;
-    c += vec3(0.3, 0.55, 0.8) * glow * 0.4 * pow(rim, 2.0);
-    a = clamp(0.1 + 0.6 * pow(rim, 3.0), 0.0, 0.7);
+    // (and a body, not a bubble: a faint teal cytoplasm with its granules and a pale nucleus showing through, so it
+    // reads as alive among the glassy grains, which are rim and nothing else)
+    float f = 1.0 - rim, body = smoothstep(0.0, 0.6, f), nuc = smoothstep(0.82, 0.95, f) * (0.6 + 0.4 * vnoise(vR * 400.0 + vG.y));
+    vec3 cyto = vec3(0.3, 0.7, 0.62) * (0.16 + 0.35 * gr) * body + vec3(0.85, 0.95, 0.8) * nuc * 0.3;
+    c = vec3(0.7, 0.92, 1.0) * pow(rim, 2.5) * (0.9 + 1.1 * cil) + cyto + vec3(1.0) * glint(N, V, 90.0) * 0.4;
+    c += vec3(0.3, 0.75, 0.8) * glow * 0.5 * pow(rim, 2.0);
+    a = clamp(0.3 + 0.25 * gr * body + 0.5 * pow(rim, 2.5), 0.0, 0.85);
   } else if (k == 1) {
     // predator: dense, amber and rust, a darker core, a ridged edge; red when it lunges, dim when stunned
     float m = fbm(vR * 300.0 + vG.y), ridge = smoothstep(0.55, 0.75, vnoise(vR * 500.0 + vG.y));
@@ -360,7 +367,7 @@ in vec3 aPos; uniform mat4 uVP; out float vD; uniform vec3 uEye;
 void main(){ gl_Position = uVP * vec4(aPos, 1.0); vD = length(aPos - uEye); }`;
 const LINE_FS = `#version 300 es
 precision highp float; in float vD; out vec4 o; uniform float uFocusD;
-void main(){ o = vec4(vec3(0.55, 0.6, 0.38) * 0.35 * exp(-max(vD / max(uFocusD, 0.05) - 1.4, 0.0) * 1.1), 0.0); }`;
+void main(){ o = vec4(vec3(0.55, 0.6, 0.38) * 0.35 * exp(-max(vD / max(uFocusD, 0.002) - 1.4, 0.0) * 1.1), 0.0); }`;
 
 // ─── the renderer ─────────────────────────────────────────────────────────────────────────────────────────────
 // (words over it all: quads in clip space, from a canvas of text; aRest carries u, v and opacity)
@@ -501,7 +508,7 @@ export class Darkfield {
     this.viewKey = key;
     const near: number[] = [], far: number[] = [], fib: number[] = [];
     // (the grains of every scale big enough to see at this size: each scale's out to a dozen of its chunks)
-    const minR = 0.004 * sz;
+    const minR = MIN_GRAIN * sz;  // (the grains it would touch: no finer)
     for (let k = 0; k <= finest(minR); k++) {
       const side = 3 ** -k;
       world.aroundAll(at[0], at[2], Math.min(see + 0.6 * side, 12 * side), k, k, (c) => {
