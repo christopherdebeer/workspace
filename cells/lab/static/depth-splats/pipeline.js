@@ -1,0 +1,130 @@
+import { sampleVideo, trackFrames } from './capture.js';
+import { calibratedFrame, addSurface } from './surface.js';
+import { median, calibrate } from './pose.js';
+class DepthCalibrationError extends Error {}
+export async function reconstruct(frames, poses, depthOf, status) {
+  const anchor = poses.find(Boolean),
+    size = anchor ? 2 / median(anchor.landmarks.map((p) => p[2])) : 0;
+  if (!size) throw new DepthCalibrationError('No calibrated camera scale');
+  const views = [];
+  for (const [i, frame] of frames.entries()) {
+    const p = poses[i];
+    if (!p) continue;
+    status(`Calibrating depth ${i + 1} / ${frames.length}`);
+    const depth = await depthOf(frame.im, frame.id),
+      o = calibratedFrame(frame, p, depth, size);
+    if (!o) continue;
+    o.im = frame.im;
+    o.classNames = frame.seg.names;
+    o.kind = 'observed';
+    o.sourceFrame = frame.id;
+    o.sourceTime = frame.t;
+    o.sourceClip = frame.clip;
+    addSurface(views, o);
+  }
+  if (views.length < 2)
+    throw new DepthCalibrationError('Fewer than two keyframes have a reliable depth calibration');
+  return { views, size };
+}
+export async function openMovie(url) {
+  // The preset clips are short. One download avoids a remote range request on every keyframe seek.
+  let local = url;
+  if (!url.startsWith('blob:')) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(120000) });
+    if (!response.ok) throw Error(`Could not fetch the survey video (${response.status})`);
+    local = URL.createObjectURL(await response.blob());
+  }
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  try {
+    await new Promise((ok, fail) => {
+      const timer = setTimeout(() => fail(Error('Timed out decoding the survey video')), 30000);
+      video.onloadeddata = () => {
+        clearTimeout(timer);
+        ok();
+      };
+      video.onerror = () => {
+        clearTimeout(timer);
+        fail(Error('Could not decode the survey video'));
+      };
+      video.src = local;
+    });
+    return video;
+  } catch (e) {
+    if (local !== url) URL.revokeObjectURL(local);
+    throw e;
+  }
+}
+export function releaseMovie(video) {
+  if (!video) return;
+  const src = video.src;
+  video.removeAttribute('src');
+  video.load();
+  if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+}
+export async function buildVideoSet({ video, log, preset, base, depth, fov, status }) {
+  let frames = [],
+    manifest;
+  const movies = {};
+  try {
+    if (preset) {
+      manifest = await (await fetch(new URL('set.json', base))).json();
+      for (const clip of preset) {
+        status(`Loading Goldberg ${clip}`);
+        const movie = await openMovie(manifest.videos[clip].url);
+        movies[clip] = movie;
+        const ids = manifest.sets[clip].cameras.filter((c) => c.kind === 'train').map((c) => c.frame);
+        const chosen = await sampleVideo(movie, ids);
+        for (const v of chosen) {
+          v.clip = clip;
+          v.id = `${clip}/${v.id}`;
+        }
+        frames.push(...chosen);
+      }
+    } else {
+      video.pause();
+      status('Selecting sharp, changing keyframes');
+      frames = await sampleVideo(video);
+    }
+    let poses = await trackFrames(frames, fov, log, status),
+      result;
+    const maps = new Map();
+    const loadDepth = async (im, id) => {
+      if (!maps.has(id)) maps.set(id, await depth(im, id));
+      return maps.get(id);
+    };
+    try {
+      result = await reconstruct(frames, poses, loadDepth, status);
+    } catch (e) {
+      if (!(e instanceof DepthCalibrationError)) throw e;
+      status('Checking alternative starting pairs against their image depth');
+      const accept = async (i, j, pairs) => {
+        for (const [side, index] of [i, j].entries()) {
+          const frame = frames[index],
+            d = await loadDepth(frame.im, frame.id),
+            k = side * 3;
+          const samples = pairs.map((p) => [
+            d.d[
+              Math.min(d.h - 1, Math.floor(p[k + 1] * d.h)) * d.w + Math.min(d.w - 1, Math.floor(p[k] * d.w))
+            ],
+            p[k + 2],
+          ]);
+          if (!calibrate(samples)) return false;
+        }
+        return true;
+      };
+      poses = await trackFrames(frames, fov, log, status, undefined, accept);
+      result = await reconstruct(frames, poses, loadDepth, status);
+    }
+    let reliability;
+    if (preset === 'A') {
+      const r = await fetch(new URL('browser-benchmark.json', base)).catch(() => null);
+      if (r?.ok) reliability = (await r.json()).reliability;
+    }
+    return { ...result, poses, frames: frames.length, manifest, reliability };
+  } finally {
+    for (const v of Object.values(movies)) releaseMovie(v);
+  }
+}

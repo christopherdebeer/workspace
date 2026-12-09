@@ -1,3 +1,10 @@
+import { trajectory, referenceCamera } from './trajectory.js';
+import { openMovie, releaseMovie } from './pipeline.js';
+import { seekVideo } from './capture.js';
+import { rankSources, confidenceStats } from './confidence.js';
+import { channelSheet, readChannels } from './sheet.js';
+import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
+import { segment as sceneClasses } from './segment.js';
 // Depth Splats / Observations. All coordinates are relative. Camera axes right, down, forward.
 const $c = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }),
   ctx = (c) => c.getContext('2d', { willReadFrequently: true }),
@@ -50,9 +57,13 @@ const world = (p, v) => add(p.t, mul(mv(p.R, v), p.s)),
     return [(u - 0.5) * k * z, ((v - 0.5) * k * z) / o.aspect, z];
   };
 function basis([a, b, c]) {
-  let x = unit(sub(b, a)),
-    z = unit(cross(x, sub(c, a)));
-  if (len(z) < 0.99 || len(sub(b, a)) < 0.001) throw Error('Choose three separated, non-collinear landmarks');
+  let ab = sub(b, a),
+    ac = sub(c, a),
+    x = unit(ab),
+    normal = cross(x, ac);
+  if (Math.min(len(ab), len(ac), len(sub(b, c))) < 0.001 || len(normal) < 0.05 * len(ac))
+    throw Error('Choose three separated, non-collinear landmarks');
+  const z = unit(normal);
   return [x, cross(z, x), z];
 }
 function register(a, b, f) {
@@ -67,8 +78,9 @@ function register(a, b, f) {
   let p = { R, s, t: sub(B, mul(mv(R, A), s)), f };
   return [p, Math.sqrt(a.reduce((v, x, i) => v + len(sub(world(p, x), b[i])) ** 2, 0) / 3) / s];
 }
-function canvasImage(src, w, h) {
+function canvasImage(src, w, h, nearest = false) {
   let c = $c(w, h);
+  ctx(c).imageSmoothingEnabled = !nearest;
   ctx(c).drawImage(src, 0, 0, w, h);
   return c;
 }
@@ -105,7 +117,8 @@ function mapDepth(d, w, h, W, H) {
           )),
   );
 }
-const rgb = (im, o) => ctx(canvasImage(im, o.w, o.h)).getImageData(0, 0, o.w, o.h).data;
+const rgb = (im, o, nearest = false) =>
+  ctx(canvasImage(im, o.w, o.h, nearest)).getImageData(0, 0, o.w, o.h).data;
 const median = (a) => a.sort((x, y) => x - y)[a.length >> 1];
 // Fit inverse depth on unchanged pixels. Carry local log-depth residuals across removed silhouettes.
 function plateFit(a, b, A, B, mask, w, h) {
@@ -203,13 +216,14 @@ function grow(o, i, label, tol) {
     if (seen[p] || m[p] !== old || Math.abs(Math.log(z[p] / z[i])) > tol) continue;
     seen[p] = 1;
     m[p] = label;
+    o.autoLabels[p] = 0;
     if (p % w) stack.push(p - 1);
     if (p % w < w - 1) stack.push(p + 1);
     if (p >= w) stack.push(p - w);
     if (p < w * (h - 1)) stack.push(p + w);
   }
 }
-function renderer(canvas) {
+export function renderer(canvas) {
   const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, alpha: true, antialias: false });
   if (!gl) throw Error('WebGL 2 is required');
   let prog = gl.createProgram();
@@ -217,15 +231,38 @@ function renderer(canvas) {
     [
       gl.VERTEX_SHADER,
       `#version 300 es
- layout(location=0) in vec3 uvz; uniform mat3 rot; uniform vec3 shift; uniform vec4 lens;out vec2 uv;out float depth;
- void main(){uv=uvz.xy;vec3 p=rot*(vec3((uv-.5)*lens.xy,1.)*uvz.z)+shift;depth=p.z;gl_Position=vec4(p.xy*lens.zw,p.z-.04,p.z);}`,
+ layout(location=0) in vec3 uvz;
+ uniform mat3 rot; uniform vec3 shift; uniform vec4 lens; out vec2 uv;out float depth;out vec3 camPoint,sourceRay;
+ void main(){uv=uvz.xy;sourceRay=rot*(vec3((uv-.5)*lens.xy,1.)*uvz.z);camPoint=sourceRay+shift;depth=camPoint.z;
+ gl_Position=vec4(camPoint.xy*lens.zw,camPoint.z-.04,camPoint.z);}`,
     ],
     [
       gl.FRAGMENT_SHADER,
       `#version 300 es
- precision highp float;in vec2 uv;in float depth;uniform sampler2D photo,mask,palette;uniform int mode,only;uniform vec3 tint;out vec4 color;
- void main(){vec4 m=texture(mask,uv);int k=int(m.r*255.+.5);vec4 label=texelFetch(palette,ivec2(k,0),0);if(label.a<.5||(only>=0&&only!=k))discard;
- vec4 src=texture(photo,uv);if(src.a<.5)discard;if(mode==5){float z=clamp(floor(65534.*depth/(depth+2.)+.5),1.,65534.);color=vec4(floor(z/256.),mod(z,256.),float(k),255.)/255.;return;}vec3 c=src.rgb;if(mode==1)c=k==0?c*.32:mix(c,label.rgb,.72);if(mode==2)c=mix(c,tint,.68);if(mode==3)c=vec3(clamp(1./depth,0.,1.));if(mode==4){vec3 p=vec3(gl_FragCoord.x,gl_FragCoord.y,depth*700.);vec3 n=normalize(cross(dFdx(p),dFdy(p)));c=vec3(.18+.8*max(0.,dot(n,normalize(vec3(-.5,.4,.75)))));}color=vec4(c,1.);}`,
+ precision highp float;
+ in vec2 uv;in float depth;in vec3 camPoint,sourceRay;
+ uniform sampler2D photo,mask,palette,evidence;uniform int mode,only,tracked,own,refined,preferred,guided,restrictFill;
+ uniform vec3 tint;uniform vec2 sampling;out vec4 color;
+ void main(){
+   int k=int(texture(mask,uv).r*255.+.5);vec4 label=texelFetch(palette,ivec2(k,0),0);
+   if(label.a<.5||(only>=0&&only!=k))discard;
+   vec4 src=texture(photo,uv),v=texture(evidence,uv);if(src.a<.5||v.a<.5||(v.b>.5&&own==0))discard;
+   if(restrictFill!=0&&preferred==0&&v.g>=.42)discard;
+   float n=v.r*255., agreement=v.g, angle=max(0.,dot(normalize(sourceRay),normalize(camPoint)));
+   float resolution=clamp(depth/max(.001,length(sourceRay))*sampling.x,0.,1.);
+   float confidence=(.20+.80*(1.-exp(-.20*n)))*(.7+.3*agreement)*pow(angle,6.)*resolution;
+   if(v.b>.5)confidence*=.25;if(tracked==0)confidence=.35*angle*resolution;
+   float z=gl_FragCoord.z;
+   if(guided!=0){float layer=preferred!=0?0.:refined!=0?.35:confidence<.42?.55:.1;
+     z=layer+.07*(1.-confidence)+.02*gl_FragCoord.z;}gl_FragDepth=z;
+   if(mode==5){float d=clamp(floor(65534.*depth/(depth+2.)+.5),1.,65533.);color=vec4(floor(d/256.),mod(d,256.),float(k),255.)/255.;return;}
+   vec3 c=src.rgb;
+   if(mode==1)c=k==0?c*.32:mix(c,label.rgb,.72);
+   if(mode==2)c=mix(c,tint,.68);
+   if(mode==3)c=vec3(clamp(1./depth,0.,1.));
+   if(mode==4||mode==7){vec3 n=normalize(cross(dFdx(camPoint),dFdy(camPoint)));if(n.z>0.)n=-n;n*=vec3(1.,-1.,-1.);c=mode==7?.5+.5*n:vec3(.18+.8*max(0.,dot(n,normalize(vec3(-.5,.4,.75)))));}
+   if(mode==6)c=vec3(confidence);color=vec4(c,1.);
+ }`,
     ],
   ]) {
     let sh = gl.createShader(type);
@@ -317,7 +354,16 @@ function renderer(canvas) {
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b[1]);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(F), gl.STATIC_DRAW);
-    o.g = { va, b, n: F.length, t: [texture(0, 'photo', o.im), texture(1, 'mask', m, w, h)] };
+    o.g = {
+      va,
+      b,
+      n: F.length,
+      t: [
+        texture(0, 'photo', o.im),
+        texture(1, 'mask', m, w, h),
+        texture(3, 'evidence', evidenceTexture(o), w, h),
+      ],
+    };
   }
   function draw(obs, p, mode, only, pal) {
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -326,8 +372,9 @@ function renderer(canvas) {
     let pt = texture(2, 'palette', pal, 256, 1);
     gl.uniform1i(U('mode'), mode);
     gl.uniform1i(U('only'), only);
+    gl.uniform1i(U('guided'), obs.some(([o]) => o.support || o.kind === 'refined') ? 1 : 0);
     let f = 1 / Math.tan((p.f * rad) / 2);
-    for (let [o, rank, tint] of obs) {
+    for (let [o, rank, tint, preferred] of obs) {
       if (!o.g) build(o);
       let { R, t, s } = o.pose,
         r = tr(p.R),
@@ -342,10 +389,16 @@ function renderer(canvas) {
       gl.uniform3fv(U('shift'), mul(mv(r, sub(t, p.t)), 1 / p.s));
       gl.uniform4f(U('lens'), k, k / o.aspect, f, (-f * canvas.width) / canvas.height);
       gl.uniform3fv(U('tint'), tint);
+      gl.uniform1i(U('tracked'), o.support ? 1 : 0);
+      gl.uniform1i(U('own'), rank === 0 ? 1 : 0);
+      gl.uniform1i(U('restrictFill'), o.fillConfidence ? 1 : 0);
+      gl.uniform1i(U('refined'), o.kind === 'refined' ? 1 : 0);
+      gl.uniform1i(U('preferred'), preferred ? 1 : 0);
+      gl.uniform2f(U('sampling'), o.im.width / k / ((canvas.width * f) / 2), 0);
       gl.depthRange(rank * 0.23, rank * 0.23 + 0.22);
       gl.bindVertexArray(o.g.va);
       o.g.t.forEach((t, i) => {
-        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.activeTexture(gl.TEXTURE0 + (i === 2 ? 3 : i));
         gl.bindTexture(gl.TEXTURE_2D, t);
       });
       gl.drawElements(gl.TRIANGLES, o.g.n, gl.UNSIGNED_INT, 0);
@@ -372,16 +425,26 @@ async function tag(blob, data) {
   return new Blob([a.slice(0, 33), be(b.length - 4), b, be(crc(b)), a.slice(33)], { type: 'image/png' });
 }
 async function metadata(file) {
-  let a = new Uint8Array(await file.slice(0, 16000000).arrayBuffer()),
-    v = new DataView(a.buffer);
-  if (a[0] !== 137) return;
-  for (let i = 8; i + 12 <= a.length;) {
-    let n = v.getUint32(i);
-    if (i + n + 12 > a.length) break;
-    let b = a.slice(i + 4, i + 8 + n);
-    if (dec.decode(b.slice(0, 16)) === 'tEXtDepthSplats\0' && crc(b) === v.getUint32(i + 8 + n))
-      return JSON.parse(dec.decode(unbytes(dec.decode(b.slice(16)))));
-    i += 12 + n;
+  const signature = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  if (signature[0] !== 137 || dec.decode(signature.slice(1, 4)) !== 'PNG') return;
+  for (let pos = 8; pos + 12 <= file.size; ) {
+    const head = new Uint8Array(await file.slice(pos, pos + 20).arrayBuffer()),
+      n = new DataView(head.buffer).getUint32(0),
+      end = pos + n + 12;
+    if (end > file.size) return;
+    if (dec.decode(head.subarray(4, 20)) === 'tEXtDepthSplats\0') {
+      const data = new Uint8Array(await file.slice(pos + 4, end).arrayBuffer()),
+        chunk = data.subarray(0, n + 4),
+        expected = new DataView(data.buffer).getUint32(n + 4);
+      if (crc(chunk) === expected) {
+        try {
+          return JSON.parse(dec.decode(unbytes(dec.decode(chunk.subarray(16)))));
+        } catch {
+          return;
+        }
+      }
+    }
+    pos = end;
   }
 }
 function saveFile(blob, name) {
@@ -394,8 +457,30 @@ function saveFile(blob, name) {
 const png = (c) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(Error('Image too large')))));
 function storage() {
   return new Promise((res, rej) => {
-    let q = indexedDB.open('depth-splats-observations', 1);
-    q.onupgradeneeded = () => q.result.createObjectStore('project');
+    let q = indexedDB.open('depth-splats-observations', 3);
+    q.onupgradeneeded = () => {
+      const db = q.result,
+        tx = q.transaction,
+        store = (name) =>
+          db.objectStoreNames.contains(name) ? tx.objectStore(name) : db.createObjectStore(name),
+        meta = store('project'),
+        items = store('items'),
+        sheets = store('sheets'),
+        get = meta.get('current');
+      get.onsuccess = () => {
+        if (!get.result) return;
+        const { items: old, sheets: layouts, ...current } = get.result;
+        if (old) {
+          for (const o of old) items.put(o, o.id);
+          current.ids = old.map((o) => o.id);
+        }
+        if (layouts) {
+          for (const s of layouts) sheets.put(s, s.id);
+          current.sheetIds = layouts.map((s) => s.id);
+        }
+        meta.put(current, 'current');
+      };
+    };
     q.onerror = () => rej(q.error);
     q.onsuccess = () => res(q.result);
   });
@@ -406,45 +491,49 @@ const html = `<style>
 :host{position:fixed;inset:0;z-index:9999;background:#101214;color:#eceeea;font:14px/1.45 system-ui;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);color-scheme:dark}
 *{box-sizing:border-box}header,footer,.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header,footer{padding:10px 15px;border-bottom:1px solid #36393c}header b{font-size:17px}small,p,summary{color:#b3babd}p{margin:5px 0}main{display:grid;grid-template-columns:minmax(0,1fr) 340px;flex:1;min-height:0}aside{overflow:auto;background:#1b1e21;padding:0 15px 32px}section,details{padding:14px 0;border-bottom:1px solid #383c40}summary{cursor:pointer;font-weight:650}h3{font-size:14px;margin:0 0 8px}button,select,input{font:inherit;color:inherit;background:#282d31;border:1px solid #495056;border-radius:7px;min-height:36px;padding:6px 9px;max-width:100%}button,select{cursor:pointer}button:hover{border-color:#ddd}button:disabled{opacity:.45;cursor:default}.primary{background:#f4bc77;color:#211912;border-color:transparent;font-weight:600}input[type=number]{width:65px}input[type=range]{width:110px;vertical-align:middle;accent-color:#efac62}input[type=checkbox]{vertical-align:middle;min-height:auto}label{color:#c6cbce}#stage,aside,#well,#rail{min-width:0}#stage{min-height:0;display:flex;flex-direction:column}#well{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;position:relative;background:#090a0c}canvas{touch-action:none;max-width:100%;max-height:100%;background:repeating-conic-gradient(#26292b 0 25%,#323537 0 50%) 0/22px 22px}#rail{display:flex;gap:6px;overflow:auto;padding:9px}#rail button{flex:none;width:104px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}#rail img{width:84px;height:46px;object-fit:contain;background:#101214;display:block}#rail .on{border-color:#f4bc77;color:#f4bc77}#tools{padding:8px 12px}#msg{flex:1;overflow-wrap:anywhere}#blank{position:absolute;text-align:center;max-width:320px;padding:16px}#blank b{font-size:23px}#info{overflow-wrap:anywhere}#legend{font-size:12px;padding:5px 12px;color:#bac1c5}aside .row{margin:7px 0}#pins{overflow-wrap:anywhere}footer{font-size:12px;border-top:1px solid #34383a}button.active{border-color:#f4bc77;color:#f4bc77}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:52% 48%}header,footer{padding:5px 9px}header b{font-size:15px}#count{font-size:10px}#rail{padding:4px}#rail img{width:36px;height:26px;display:inline-block;vertical-align:middle;margin-right:4px}#rail button{width:116px;padding:3px}#tools{padding:4px}button,select,input{font-size:13px;min-height:34px;padding:4px 6px}#legend{padding:2px 8px}aside{border-top:1px solid #474b50}#blank b{font-size:17px}#blank p{font-size:12px}}
+:host([data-stage=view]) aside{display:flex;flex-direction:column}:host([data-stage=view]) #channelPanel{order:-2}:host([data-stage=view]) #goldbergCompare{order:-1}.setOnly,.viewOnly{display:none}:host([data-stage=set]) .setOnly,:host([data-stage=view]) .viewOnly,:host([data-stage=legacy]) .setOnly,:host([data-stage=legacy]) .viewOnly{display:block}nav{display:flex;gap:5px}nav [aria-current=page]{color:#f4bc77;border-color:#f4bc77}#confidenceReadout{font-variant-numeric:tabular-nums;font-size:12px;color:#c6cbce;padding:0 12px}#confidenceBars{display:inline-flex;width:40px;height:16px;gap:2px;align-items:flex-end;vertical-align:middle;margin-right:6px}#confidenceBars i{width:8px;background:#f4bc77}#compareCanvas{position:absolute;pointer-events:none;background:transparent}
 </style>
-<header><b>Depth Splats / Studio</b><small id="count"></small><button id="close" style="margin-left:auto">Back to video</button></header>
-<main><div id="stage"><div id="tools" class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option></select><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button><button id="pin">+ View</button><button id="done" hidden>Finish editing</button></div>
-<div id="well"><canvas id="gl"></canvas><canvas id="edit" hidden></canvas><div id="blank"><b>Start with a photograph</b><p>Add a still, split a sheet or bring in the current video frame. Your project stays in this browser.</p><button id="sample" class="primary">Use current frame</button></div></div>
-<div id="legend">Drag to orbit · wheel or pinch to move closer</div><div id="rail"></div></div>
+<header><b>Depth Splats</b><nav aria-label="Stage"><button id="close">Capture</button><button id="setStage">Set</button><button id="viewStage">View / Export</button></nav><small id="count"></small></header>
+<main><div id="stage"><div id="tools" class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option><option value="confidence">Confidence</option></select><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button><button id="pin">+ View</button><button id="done" hidden>Finish editing</button></div>
+<div id="well"><canvas id="gl"></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><div id="blank"><b>Start with a photograph</b><p>Add a still, split a sheet or bring in the current video frame. Your project stays in this browser.</p><button id="sample" class="primary">Use current frame</button></div></div>
+<div id="confidenceReadout" aria-live="off"><span id="confidenceBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="confidenceText"></span></div><div id="legend">Drag to orbit · wheel or pinch to move closer</div><div id="rail"></div></div>
 <aside>
-<section><h3>01 &nbsp; Add observations</h3>
+<section class="setOnly"><h3>Build from video</h3><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · counter</option><option value="B">Goldberg B · seating</option><option value="AB">Goldberg A + B</option></select><button class="primary" id="buildSet">Build set</button></div><p>Move the camera sideways to reveal surfaces. People and moving-object classes are excluded. A recorded take can supply rotation.</p></section>
+<section><h3>Add observations</h3>
 <div class="row"><select id="layout" aria-label="Import layout"><option value="one">Individual images</option><option value="grid">Split a sheet</option></select><select id="kind" aria-label="Origin"><option value="observed">Observed</option><option value="generated">Generated / refined</option></select></div>
 <div class="row" id="grid"><label>Columns <input id="cols" type="number" min="1" max="12" value="2"></label><label>Rows <input id="rows" type="number" min="1" max="12" value="2"></label><label>Gutter px <input id="gap" type="number" min="0" value="0"></label><label>Margin px <input id="margin" type="number" min="0" value="0"></label></div>
 <div class="row"><button id="add" class="primary">Add images…</button><button id="capture">Current frame</button></div>
 <p>Drop or choose images. Depth runs locally after the model downloads. For an edited sheet, choose its saved layout above.</p>
 <label><input id="auto" type="checkbox" checked> Estimate depth on import</label><br><label><input id="autoSeg" type="checkbox"> Segment new source images on import</label></section>
-<section><h3>02 &nbsp; Selected observation</h3><p id="info"></p>
+<section class="setOnly"><h3>Selected observation</h3><p id="info"></p>
 <div class="row"><input id="name" aria-label="Observation name" placeholder="Name"><label><input id="enabled" type="checkbox"> In set</label></div>
 <div class="row"><button id="estimate">Estimate depth</button><button id="depth">Depth map…</button><button id="normal">Normals…</button><button id="revert">Undo geometry</button></div>
 <label><input type="checkbox" id="invert"> Imported depth is dark near</label>
 <p>Use aligned greyscale depth or an OpenGL normal map. Flat images need depth before they have parallax.</p>
 <div class="row"><button id="plate">Add empty plate…</button><button id="fit">Refit plate</button><button id="remove">Remove</button></div>
 <p>Use a people-free version from the same camera. The plate fills gaps behind the original.</p></section>
-<section><h3>03 &nbsp; Segment across views</h3><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
+<section class="setOnly"><h3>Segment across views</h3><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
 <div class="row"><label><input type="checkbox" id="visible" checked> Visible in set</label><label><input type="checkbox" id="solo"> Solo</label></div>
 <div class="row"><button id="paint">Paint</button><button id="wand">Depth wand</button><button id="erase">Erase</button><button id="undo">Undo mask</button></div>
 <label>Brush <input type="range" id="size" min="1" max="32" value="5"></label><label>Wand tolerance <input type="range" id="tol" min="2" max="80" value="15"></label>
 <div class="row"><button id="semantic">Auto segment</button><button id="batch">Segment all sources</button><button id="mask">Add mask…</button><button id="saveMask">Save mask</button><button id="transfer">Project labels</button></div>
 <p>Labels are shared across observations. Auto uses an optional local scene model and fills unlabelled pixels. Split people into named parts with the brush or a white-on-black mask. Project labels from the reference after alignment.</p></section>
-<details open><summary>04 &nbsp; Align and accumulate</summary><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
+<details class="setOnly"><summary>Align photographs</summary><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
 <div class="row"><select id="ref" aria-label="Reference observation"></select><button id="match">Match 3 points</button><button id="same">Same camera</button></div>
 <div class="row"><label>Horizontal FOV <input type="number" id="fov" min="12" max="120" value="50"></label><label><input id="placed" type="checkbox"> Placed</label></div>
-<label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label><p id="alignment"></p></details>
-<section><h3>05 &nbsp; View sheet</h3><p>Orbit and tap + View for each angle, or make a sweep. Sheets run left to right, then down.</p>
+<p id="alignment"></p></details><section><h3>Source selection</h3><label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label></section>
+<section id="goldbergCompare" hidden><h3>Goldberg reference frames</h3><div class="row"><select id="targetFrame" aria-label="Reference frame"></select><select id="compareMode" aria-label="Compare reference"><option value="fused">Set</option><option value="target">Reference</option><option value="wipe">Wipe</option><option value="error">Luminance error</option></select><button id="targetGo">View frame</button></div><label id="wipeControl" hidden>Wipe <input id="wipePosition" type="range" min="0" max="100" value="50"></label><p id="comparison"></p></section>
+<section class="viewOnly" id="channelPanel"><h3>Export current view</h3><div class="row"><label>Tile width <select id="width"><option>512</option><option selected>1024</option><option>1536</option></select></label><button id="channels" class="primary">Save 2×2 PNG</button></div><p>Image and editable depth above, camera normals and segments below. Choose its Return layout if your editor removes PNG metadata.</p></section>
+<section class="viewOnly"><h3>Multi-view sheet</h3><p>Orbit and tap + View for each angle, or make a sweep. Sheets run left to right, then down.</p>
 <div class="row"><label>Arc ±° <input id="arc" type="number" min="1" max="60" value="6"></label><button id="sweep">Add 5 angles</button></div><div id="pins"></div>
-<div class="row"><label>Columns <input type="number" id="outcols" value="3" min="1" max="12"></label><label>Tile width <select id="width"><option>512</option><option selected>1024</option><option>1536</option></select></label></div>
+<div class="row"><label>Columns <input type="number" id="outcols" value="3" min="1" max="12"></label></div>
 <div class="row"><button id="export" class="primary">Save PNG sheet</button><button id="clear">Clear views</button></div>
 <p>Exports use the current display and visible segments. Transparent areas are unknown. Cameras, depth and segment IDs travel in the PNG. Reimports are derived and start excluded.</p></section>
 <section><h3>Project</h3><div class="row"><button id="backup">Save project</button><button id="restore">Open project…</button><button id="reset">New project</button></div><p>Browser storage can be cleared. Save a project to keep pictures, masks, poses and sheet history together.</p></section>
 </aside></main><footer><span id="msg" role="status">Ready</span><span id="saved"></span></footer>`;
 let reopen;
 export async function openStudio(api) {
-  if (reopen) return reopen();
+  if (reopen) return reopen(api);
   let host = document.createElement('div');
   document.body.append(host);
   let root = host.attachShadow({ mode: 'open' });
@@ -458,6 +547,10 @@ export async function openStudio(api) {
       console.error(e);
       msg(e.message || String(e));
     };
+  let comparison = null,
+    referenceMovie = null,
+    referenceURL = null,
+    comparisonVersion = 0;
   let gl = $('gl'),
     ed = $('edit'),
     rr;
@@ -481,8 +574,7 @@ export async function openStudio(api) {
     base = origin(),
     yaw = 0,
     pitch = 0,
-    zoom = 0,
-    segModel;
+    zoom = 0;
   const selected = () => +$('label').value || 0,
     ref = () => items.find((o) => o.id === $('ref').value),
     need = () => {
@@ -505,6 +597,7 @@ export async function openStudio(api) {
     if (busy) return msg('Wait for the current operation to finish');
     busy = true;
     root.querySelector('aside').inert = true;
+    root.querySelector('nav').inert = true;
     try {
       await fn();
     } catch (e) {
@@ -512,6 +605,7 @@ export async function openStudio(api) {
     } finally {
       busy = false;
       root.querySelector('aside').inert = false;
+      root.querySelector('nav').inert = false;
       refresh();
     }
   }
@@ -534,15 +628,34 @@ export async function openStudio(api) {
     match = null;
   }
   blank();
-  function record() {
+  function itemRecord({
+    im,
+    g,
+    z,
+    m,
+    autoLabels,
+    prev,
+    valid,
+    support,
+    agreement,
+    violations,
+    fillConfidence,
+    ...o
+  }) {
+    const entry = { ...o, z: pack(z), m: bytes(m), autoLabels: bytes(autoLabels) };
+    for (const [key, values] of Object.entries({ valid, support, agreement, violations, fillConfidence }))
+      if (values) entry[key] = bytes(new Uint8Array(values.buffer, values.byteOffset, values.byteLength));
+    return entry;
+  }
+  function record(full = true) {
     return {
       format: 'depth-studio-1',
       project,
       labels,
       pins,
-      sheets,
+      ...(full ? { sheets } : { sheetIds: sheets.map((s) => s.id) }),
       current: cur?.id,
-      items: items.map(({ im, g, z, m, prev, ...o }) => ({ ...o, z: pack(z), m: bytes(m) })),
+      ...(full ? { items: items.map(itemRecord) } : { ids: items.map((o) => o.id) }),
     };
   }
   async function restore(d) {
@@ -556,30 +669,85 @@ export async function openStudio(api) {
         z = unpack(o.z),
         m = unbytes(o.m);
       if (z.length !== o.w * o.h || m.length !== z.length) throw Error('Invalid map size');
-      list.push({ ...o, im, z, m });
+      for (const [key, Type] of Object.entries({
+        valid: Uint8Array,
+        fillConfidence: Uint8Array,
+        support: Uint16Array,
+        agreement: Float32Array,
+        violations: Uint16Array,
+      }))
+        if (o[key]) {
+          o[key] = new Type(unbytes(o[key]).buffer);
+          if (o[key].length !== z.length) throw Error('Invalid surface evidence');
+        }
+      list.push({
+        ...o,
+        im,
+        z,
+        m,
+        autoLabels: o.autoLabels ? unbytes(o.autoLabels) : m.map((v) => (v ? 2 : 0)),
+      });
     }
     blank();
     items = list;
     ({ project, labels, pins, sheets } = d);
     select(items.find((o) => o.id === d.current) || items[0]);
   }
-  let timer;
-  function save() {
+  let timer,
+    revision = 0,
+    replaceItems = false;
+  const dirtyItems = new Map(),
+    dirtySheets = new Map(),
+    removed = new Set();
+  function save(o) {
+    if (o) dirtyItems.set(o.id, o);
     clearTimeout(timer);
+    const version = ++revision;
     $('saved').textContent = 'Saving…';
     timer = setTimeout(() => {
       try {
-        if (!db) throw Error();
-        let tx = db.transaction('project', 'readwrite');
-        tx.objectStore('project').put(record(), 'current');
-        tx.oncomplete = () => ($('saved').textContent = 'Saved locally');
-        tx.onabort = () => ($('saved').textContent = 'Save failed · back up now');
+        const tx = db.transaction(['project', 'items', 'sheets'], 'readwrite'),
+          store = tx.objectStore('items');
+        const pending = new Map(dirtyItems),
+          deleted = [...removed],
+          replace = replaceItems;
+        const sheetStore = tx.objectStore('sheets');
+        if (replace) {
+          store.clear();
+          sheetStore.clear();
+        }
+        for (const [key, layout] of dirtySheets) sheetStore.put(layout, key);
+
+        for (const k of deleted) store.delete(k);
+        for (const [k, v] of pending) if (items.includes(v)) store.put(itemRecord(v), k);
+        tx.objectStore('project').put(record(false), 'current');
+        tx.oncomplete = () => {
+          if (version === revision) {
+            dirtyItems.clear();
+            dirtySheets.clear();
+            removed.clear();
+            replaceItems = false;
+            $('saved').textContent = 'Saved locally';
+          }
+        };
+        tx.onabort = () => {
+          $('saved').textContent = 'Save failed · back up now';
+        };
       } catch {
         $('saved').textContent = 'Local save unavailable · use backup';
       }
     }, 150);
   }
+  function saveReplacement() {
+    replaceItems = true;
+    dirtyItems.clear();
+    dirtySheets.clear();
+    for (const s of sheets) dirtySheets.set(s.id, s);
+    for (const o of items) dirtyItems.set(o.id, o);
+    save();
+  }
   function select(o) {
+    clearComparison();
     cur = o;
     undo = [];
     tool = '';
@@ -590,7 +758,7 @@ export async function openStudio(api) {
   }
   function changed(o = cur) {
     if (o) rr.free(o);
-    save();
+    save(o);
     refresh();
   }
   function resize() {
@@ -599,30 +767,34 @@ export async function openStudio(api) {
       w = Math.min(box.width, (box.height * c.width) / c.height);
     c.style.width = w + 'px';
     c.style.height = (w * c.height) / c.width + 'px';
+    if (comparison) {
+      $('compareCanvas').style.width = c.style.width;
+      $('compareCanvas').style.height = c.style.height;
+    }
   }
   new ResizeObserver(resize).observe($('well'));
   function sources(p, anchor = cur) {
-    let dist = (o) => len(sub(o.pose.t, p.t)) / p.s + 2 * (1 - dot(tr(o.pose.R)[2], tr(p.R)[2]));
     let list = items.filter(
       (o) =>
-        (o === anchor || (!$('single').checked && anchor?.placed && o.placed && o.enabled)) &&
+        (o === anchor ||
+          (!$('single').checked && anchor?.placed && o.placed && o.enabled && anchor.group === o.group)) &&
         ($('generated').checked || o.kind === 'observed' || o === anchor),
     );
     for (let o of items) if (o.g && !list.includes(o)) rr.free(o);
-    let best = list
-      .filter((o) => o.kind === 'observed')
-      .sort((a, b) => dist(a) - dist(b) || (a === anchor ? -1 : 1))[0];
-    return list.map((o) =>
-      $('prefer').checked && o === anchor
-        ? [o, 0, o.kind === 'observed' ? [0.25, 0.66, 1] : [0.94, 0.53, 0.18]]
-        : o.kind !== 'observed'
-          ? [o, 3, [0.94, 0.53, 0.18]]
-          : o === best
-            ? [o, $('prefer').checked ? 1 : 0, [0.25, 0.66, 1]]
-            : [o, 1, [0.22, 0.86, 0.55]],
-    );
+    return rankSources(list, p, $('prefer').checked || $('single').checked ? anchor : null);
   }
-  function draw(p = camera(), anchor = cur, w = 0, h = 0, mode = $('mode').selectedIndex) {
+  function reliability(anchor, contributors) {
+    if (!contributors.length || contributors.some((o) => o.preset !== 'A' || !o.support)) return;
+    return items.find((o) => o.group === anchor.group && o.reference)?.reference.reliability;
+  }
+  let histogramTimer;
+  function draw(
+    p = camera(),
+    anchor = cur,
+    w = 0,
+    h = 0,
+    mode = $('mode').selectedIndex === 5 ? 6 : $('mode').selectedIndex,
+  ) {
     if (!anchor) return;
     let W =
         w ||
@@ -638,7 +810,35 @@ export async function openStudio(api) {
     }
     let pal = new Uint8Array(1024);
     labels.forEach((l, i) => pal.set([...palette(i), l.on ? 255 : 0], i * 4));
-    rr.draw(sources(p, anchor), p, mode, $('solo').checked ? selected() : -1, pal);
+    const obs = sources(p, anchor),
+      only = $('solo').checked ? selected() : -1;
+    rr.draw(obs, p, mode, only, pal);
+    if (!w) {
+      clearTimeout(histogramTimer);
+      histogramTimer = setTimeout(() => {
+        if (!cur || tool || host.style.display === 'none' || gl.width !== W || gl.height !== H) return;
+        rr.draw(obs, p, 6, only, pal);
+        const cw = Math.min(320, W),
+          ch = Math.max(1, Math.round((cw * H) / W)),
+          c = canvasImage(gl, cw, ch, true),
+          s = confidenceStats(ctx(c).getImageData(0, 0, cw, ch).data);
+        [...$('confidenceBars').children].forEach(
+          (bar, i) => (bar.style.height = (100 * s.bins[i]) / (s.covered || 1) + '%'),
+        );
+        $('confidenceText').textContent =
+          `Coverage ${((100 * s.covered) / s.total).toFixed(1)}% · confidence bins (0–25–50–75–100%) ${s.bins.map((n) => Math.round((100 * n) / (s.covered || 1)) + '%').join(' / ')}`;
+        const model = reliability(
+          anchor,
+          obs.map(([o]) => o),
+        );
+        if (model)
+          $('confidenceReadout').title =
+            `${model.reference}, chance of ${model.event} for each bin: ${model.rates.map((r) => Math.round(100 * r) + '%').join(' / ')}`;
+        else $('confidenceReadout').removeAttribute('title');
+        rr.draw(obs, p, mode, only, pal);
+      }, 180);
+    }
+
     resize();
   }
   function options(k, pairs, def) {
@@ -648,15 +848,23 @@ export async function openStudio(api) {
     el.value = pairs.some(([v]) => String(v) === old) ? old : String(def ?? pairs[0]?.[0] ?? '');
   }
   function refresh() {
+    $('confidenceReadout').hidden = !cur || !!tool;
+    const groupRef = items.find((o) => o.group === cur?.group && o.reference);
+    $('goldbergCompare').hidden = !groupRef || host.dataset.stage === 'set';
+    if (groupRef)
+      options(
+        'targetFrame',
+        groupRef.reference.cameras.map((c) => [c.clip + '/' + c.frame, `${c.clip} / ${c.frame} · ${c.kind}`]),
+      );
     show('blank', !cur);
     show('gl', !!cur && !tool);
     show('edit', !!tool);
     $('done').hidden = !tool;
+    const active = items.filter(
+      (o) => o.group === cur?.group && o.placed && o.enabled && o.kind === 'observed',
+    ).length;
     $('count').textContent =
-      items.length +
-      ' images · ' +
-      items.filter((o) => o.placed && o.enabled && o.kind === 'observed').length +
-      ' placed sources';
+      `${items.length} ${items.length === 1 ? 'image' : 'images'} · ${active} ${active === 1 ? 'source' : 'sources'} in this set`;
     options('layout', [
       ['one', 'Individual images'],
       ['grid', 'Split a sheet'],
@@ -696,6 +904,7 @@ export async function openStudio(api) {
     $('info').textContent = cur
       ? [
           cur.kind,
+          cur.sourceOrigin,
           cur.depth,
           cur.parent
             ? 'from ' + (items.find((o) => o.id === cur.parent)?.name || cur.parent.slice(0, 8))
@@ -756,6 +965,7 @@ export async function openStudio(api) {
       aspect,
       z: new Float32Array(w * h).fill(2),
       m: new Uint8Array(w * h),
+      autoLabels: new Uint8Array(w * h),
       pose: origin(),
       depth: 'flat',
       kind: $('kind').value,
@@ -765,13 +975,36 @@ export async function openStudio(api) {
     };
     items.push(o);
     select(o);
-    save();
+    save(o);
     return o;
+  }
+  function reviseSurface(o, change) {
+    if (!o.support) {
+      change();
+      return;
+    }
+    const peers = () =>
+      items.filter((v) => v !== o && v.group === o.group && v.support && v.enabled && v.placed);
+    const before = o.placed && o.enabled ? peers() : [];
+    withdrawSurface(before, o);
+    change();
+    const after = items.includes(o) && o.placed && o.enabled ? peers() : [];
+    const affected = new Set([...before, ...after]);
+    if (items.includes(o)) {
+      addSurface(after, o);
+      affected.add(o);
+    }
+    for (const v of affected) {
+      rr.free(v);
+      dirtyItems.set(v.id, v);
+    }
   }
   function geometry(o, z, depth) {
     o.prev = { z: o.z, depth: o.depth };
-    o.z = z;
-    o.depth = depth;
+    reviseSurface(o, () => {
+      o.z = z;
+      o.depth = depth;
+    });
     changed(o);
   }
   async function estimate(o) {
@@ -808,7 +1041,9 @@ export async function openStudio(api) {
       auto = $('auto').checked;
     for (let file of files) {
       let embedded = await metadata(file),
-        s = embedded?.format === 'ds-sheet-1' ? embedded : sheets.find((x) => x.id === lastLayout),
+        s = ['ds-sheet-1', 'ds-sheet-2'].includes(embedded?.format)
+          ? embedded
+          : sheets.find((x) => x.id === lastLayout),
         grid = lastLayout === 'grid',
         cols = s?.cols ?? (grid ? num('cols', 1, 12) : 1),
         rows = s?.rows ?? (grid ? num('rows', 1, 12) : 1),
@@ -817,6 +1052,70 @@ export async function openStudio(api) {
         im = await read(file),
         w = (im.width - 2 * margin - gap * (cols - 1)) / cols,
         h = (im.height - 2 * margin - gap * (rows - 1)) / rows;
+      if (s?.format === 'ds-sheet-2') {
+        if (
+          !validPose(s.pose) ||
+          !Array.isArray(s.labels) ||
+          s.labels.length > 256 ||
+          !Array.isArray(s.sources)
+        )
+          throw Error('Invalid sheet camera or labels');
+        const aspect = im.width / im.height,
+          w = Math.max(8, Math.round(320 * Math.min(1, aspect))),
+          h = Math.max(8, Math.round(320 * Math.min(1, 1 / aspect))),
+          same = s.project === project;
+        const remap = (k) =>
+          !k
+            ? 0
+            : same && labels[k]?.name === s.labels[k]?.name
+              ? k
+              : labelFor(s.labels[k]?.name || 'Part ' + k);
+        const maps = await readChannels(im, s, w, h, remap, palette),
+          o = { w, h, pose: s.pose };
+        let z = maps.z;
+        if (maps.needsDepth.some(Boolean) && auto) {
+          const raw = await api.depth(maps.photo),
+            est = mapDepth(raw.d, raw.w, raw.h, w, h),
+            ratios = [];
+          for (let i = 0; i < z.length; i++)
+            if (maps.valid[i] && !maps.needsDepth[i]) ratios.push(z[i] / est[i]);
+          const gain = median(ratios) || 1;
+          maps.needsDepth.forEach((need, i) => {
+            if (need) z[i] = gain * est[i];
+          });
+        }
+        if (maps.normalEdits.some(Boolean)) {
+          const integrated = refine(o, z, maps.m, maps.normals);
+          maps.normalEdits.forEach((edit, i) => {
+            if (edit) z[i] = integrated[i];
+          });
+        }
+        if (!sheets.some((x) => x.id === s.id)) {
+          sheets.push(s);
+          dirtySheets.set(s.id, s);
+        }
+        await create(maps.photo, file.name, {
+          kind: 'refined',
+          sourceFile: file.name,
+          parent: s.anchor,
+          parents: s.sources,
+          sourceKeyframes: s.keyframes,
+          sheet: s.id,
+          group: s.group || undefined,
+          pose: poseCopy(s.pose),
+          placed: same,
+          enabled: same,
+          z,
+          w,
+          h,
+          m: maps.m,
+          valid: maps.valid,
+          fillConfidence: maps.fillConfidence,
+          depth: 'returned depth and normals',
+        });
+        count++;
+        continue;
+      }
       if (
         !Number.isInteger(cols) ||
         !Number.isInteger(rows) ||
@@ -858,6 +1157,7 @@ export async function openStudio(api) {
             ? {
                 pose: poseCopy(v.pose),
                 parent: v.anchor,
+                group: same ? items.find((x) => x.id === v.anchor)?.group : undefined,
                 parents: v.sources,
                 kind: embedded ? 'render' : 'refined',
                 placed: !!same,
@@ -870,7 +1170,7 @@ export async function openStudio(api) {
         });
         count++;
         if (v?.guide && /^data:image\/png;base64,/.test(v.guide)) {
-          let g = rgb(await decode(v.guide), o),
+          let g = rgb(await decode(v.guide), o, true),
             lookup = new Map(),
             unknown = 0;
           for (let j = 0; j < o.z.length; j++) {
@@ -941,7 +1241,7 @@ export async function openStudio(api) {
   async function capture() {
     let a = await api.capture();
     if (!a) throw Error('Wait for a video or sample frame');
-    let o = await create(a.im, a.name, { kind: a.kind || 'observed', source: a.source });
+    let o = await create(a.im, a.name, { kind: a.kind || $('kind').value, source: a.source });
     if (a.n)
       geometry(
         o,
@@ -1001,7 +1301,10 @@ export async function openStudio(api) {
     let a = items.find((x) => x.id === o.plateOf);
     if (!a) throw Error('Select a linked empty plate');
     if (a.depth === 'flat' || o.depth === 'flat') throw Error('Supply depth for both images, then refit');
-    let z = plateFit(a.z, o.z, rgb(a.im, a), rgb(o.im, a), a.m, a.w, a.h);
+    const foreground = a.m.map((k) =>
+      k && (k === selected() || !labels[k]?.on || labels[k]?.name.toLowerCase() === 'person') ? 1 : 0,
+    );
+    let z = plateFit(a.z, o.z, rgb(a.im, a), rgb(o.im, a), foreground, a.w, a.h);
     o.pose = poseCopy(a.pose);
     o.placed = a.placed;
     o.enabled = true;
@@ -1016,6 +1319,7 @@ export async function openStudio(api) {
       let o = await create(canvasImage(im, a.im.width, a.im.height), f.name, {
         kind: 'generated',
         plateOf: a.id,
+        group: a.group,
         parent: a.id,
         pose: poseCopy(a.pose),
         placed: a.placed,
@@ -1032,7 +1336,18 @@ export async function openStudio(api) {
     let o = need();
     if (!confirm('Remove ' + o.name + ' and its queued views from this project?')) return;
     rr.free(o);
-    items = items.filter((x) => x !== o);
+    removed.add(o.id);
+    dirtyItems.delete(o.id);
+    if (o.reference) {
+      const heir = items.find((v) => v !== o && v.group === o.group && v.support);
+      if (heir) {
+        heir.reference = o.reference;
+        dirtyItems.set(heir.id, heir);
+      }
+    }
+    reviseSurface(o, () => {
+      items = items.filter((x) => x !== o);
+    });
     pins = pins.filter((v) => v.anchor !== o.id);
     select(items[0]);
     save();
@@ -1040,11 +1355,16 @@ export async function openStudio(api) {
   for (let k of ['enabled', 'placed', 'name', 'fov'])
     $(k).onchange = () => {
       if (!cur) return;
-      if (k === 'fov') {
-        cur.pose.f = num(k, 12, 120);
-        base.f = cur.pose.f;
-      } else cur[k] = k === 'name' ? $(k).value || cur.name : $(k).checked;
-      save();
+      if (k === 'name') {
+        cur.name = $(k).value || cur.name;
+      } else
+        reviseSurface(cur, () => {
+          if (k === 'fov') {
+            cur.pose.f = num(k, 12, 120);
+            base.f = cur.pose.f;
+          } else cur[k] = $(k).checked;
+        });
+      save(cur);
       refresh();
     };
   for (let k of ['mode', 'label', 'solo', 'generated', 'single', 'prefer']) $(k).onchange = refresh;
@@ -1078,12 +1398,12 @@ export async function openStudio(api) {
     }
   });
   function remember() {
-    undo.push(cur.m.slice());
+    undo.push([cur.m.slice(), cur.autoLabels.slice()]);
     if (undo.length > 16) undo.shift();
   }
   on('undo', () => {
     if (undo.length) {
-      cur.m = undo.pop();
+      [cur.m, cur.autoLabels] = undo.pop();
       changed();
     }
   });
@@ -1150,12 +1470,15 @@ export async function openStudio(api) {
   on('same', () => {
     let b = ref();
     if (!b) throw Error('Choose a reference');
-    cur.pose = poseCopy(b.pose);
-    cur.placed = b.placed;
-    cur.enabled = true;
+    reviseSurface(cur, () => {
+      cur.group = b.group;
+      cur.pose = poseCopy(b.pose);
+      cur.placed = b.placed;
+      cur.enabled = true;
+    });
     cur.alignment = 'Copied camera · depth scales may still differ';
     select(cur);
-    save();
+    save(cur);
   });
   let last = null;
   function stroke(e, start) {
@@ -1175,13 +1498,16 @@ export async function openStudio(api) {
             match.b.map((x) => world(b.pose, at(b, x))),
             cur.pose.f,
           );
-          cur.pose = p;
-          cur.placed = b.placed;
-          cur.enabled = true;
+          reviseSurface(cur, () => {
+            cur.group = b.group;
+            cur.pose = p;
+            cur.placed = b.placed;
+            cur.enabled = true;
+          });
           cur.alignment = 'Three-point RMS ' + err.toFixed(3) + ' relative units · inspect before trusting';
           msg(cur.alignment);
           select(cur);
-          save();
+          save(cur);
         } catch (e) {
           match = null;
           tool = '';
@@ -1207,13 +1533,16 @@ export async function openStudio(api) {
           Y = Math.round(b + ((y - b) * k) / n);
         for (let j = Math.max(0, Y - R); j <= Math.min(o.h - 1, Y + R); j++)
           for (let t = Math.max(0, X - R); t <= Math.min(o.w - 1, X + R); t++)
-            if ((t - X) ** 2 + (j - Y) ** 2 <= R * R) o.m[j * o.w + t] = tool === 'erase' ? 0 : selected();
+            if ((t - X) ** 2 + (j - Y) ** 2 <= R * R) {
+              o.m[j * o.w + t] = tool === 'erase' ? 0 : selected();
+              o.autoLabels[j * o.w + t] = 0;
+            }
       }
       last = [x, y];
     }
     rr.free(o);
     editDraw();
-    save();
+    save(o);
   }
   ed.onpointerdown = (e) => {
     last = null;
@@ -1228,7 +1557,10 @@ export async function openStudio(api) {
       let a = rgb(im, o);
       remember();
       o.m.forEach((_, i) => {
-        if (a[4 * i] > 127 && a[4 * i + 3] > 127) o.m[i] = selected();
+        if (a[4 * i] > 127 && a[4 * i + 3] > 127) {
+          o.m[i] = selected();
+          o.autoLabels[i] = 0;
+        }
       });
       $('mode').selectedIndex = 1;
       changed();
@@ -1245,30 +1577,22 @@ export async function openStudio(api) {
   });
   async function segment(o) {
     msg('Loading the local scene segmentation model…');
-    let T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
-    T.env.allowLocalModels = false;
-    let model = 'Xenova/segformer-b0-finetuned-ade-512-512';
-    if (!segModel)
-      segModel = await Promise.all([
-        T.AutoProcessor.from_pretrained(model),
-        T.AutoModelForSemanticSegmentation.from_pretrained(model, { dtype: 'q8', device: 'wasm' }),
-      ]);
-    let [proc, net] = segModel;
-    msg('Segmenting ' + o.name);
-    let input = await proc(await T.RawImage.fromURL(o.url)),
-      { logits } = await net(input),
-      [, K, H, W] = logits.dims,
-      d = logits.data,
-      ids = new Uint8Array(W * H);
-    for (let i = 0; i < ids.length; i++) {
-      let k = 0;
-      for (let j = 1; j < K; j++) if (d[j * W * H + i] > d[k * W * H + i]) k = j;
-      ids[i] = labelFor(net.config.id2label?.[k] || 'Class ' + k);
-    }
+    const { w, h, ids, names } = await sceneClasses(
+      ctx(canvasImage(o.im, o.im.width, o.im.height)).getImageData(0, 0, o.im.width, o.im.height),
+    );
+    const mapping = new Map();
     remember();
     o.m.forEach((v, i) => {
-      if (!v)
-        o.m[i] = ids[Math.floor((Math.floor(i / o.w) * H) / o.h) * W + Math.floor(((i % o.w) * W) / o.w)];
+      const k = ids[Math.floor((Math.floor(i / o.w) * h) / o.h) * w + Math.floor(((i % o.w) * w) / o.w)];
+      if (v && o.autoLabels[i] !== 1) {
+        // Legacy masks mixed manual and model labels. An explicit segmentation pass can reclaim matching predictions.
+        if (o.autoLabels[i] === 2 && labels[v]?.name.toLowerCase() === names[k]?.toLowerCase())
+          o.autoLabels[i] = 1;
+        return;
+      }
+      if (!mapping.has(k)) mapping.set(k, labelFor(names[k]));
+      o.m[i] = mapping.get(k);
+      o.autoLabels[i] = 1;
     });
     $('mode').selectedIndex = 1;
     changed();
@@ -1295,7 +1619,7 @@ export async function openStudio(api) {
       k = 2 * Math.tan((b.pose.f * rad) / 2),
       R = tr(b.pose.R);
     a.m.forEach((v, i) => {
-      if (v) return;
+      if (v && a.autoLabels[i] !== 1) return;
       let p = world(a.pose, at(a, [((i % a.w) + 0.5) / a.w, (Math.floor(i / a.w) + 0.5) / a.h])),
         [x, y, z] = mul(mv(R, sub(p, b.pose.t)), 1 / b.pose.s),
         u = 0.5 + x / (z * k),
@@ -1304,6 +1628,7 @@ export async function openStudio(api) {
       let j = index(b, u, t);
       if (b.m[j] && Math.abs(b.z[j] / z - 1) < 0.08) {
         a.m[i] = b.m[j];
+        a.autoLabels[i] = b.autoLabels[j];
         n++;
       }
     });
@@ -1319,6 +1644,7 @@ export async function openStudio(api) {
   gl.onlostpointercapture = (e) => fingers.delete(e.pointerId);
   gl.onpointermove = (e) => {
     if (!cur || !fingers.has(e.pointerId)) return;
+    clearComparison();
     let a = fingers.get(e.pointerId),
       b = [e.clientX, e.clientY],
       c = [...fingers.entries()].find(([k]) => k !== e.pointerId)?.[1];
@@ -1332,6 +1658,7 @@ export async function openStudio(api) {
   };
   gl.onwheel = (e) => {
     e.preventDefault();
+    clearComparison();
     zoom = clamp(zoom - e.deltaY * 0.002, -4, 1.6);
     draw();
   };
@@ -1348,6 +1675,69 @@ export async function openStudio(api) {
   on('clear', () => {
     pins = [];
     save();
+  });
+  on('channels', async () => {
+    const a = need(),
+      p = poseCopy(camera()),
+      W = +$('width').value,
+      H = Math.round(W / a.aspect);
+    if (W * H > 4e6) throw Error('Use a smaller tile width');
+    try {
+      const pack = channelSheet(
+        W,
+        H,
+        (mode) => {
+          draw(p, a, W, H, mode);
+          return gl;
+        },
+        palette,
+      );
+      const contributors = sources(p, a).map(([o]) => o);
+      const keyframes = new Map();
+      for (const o of contributors) {
+        for (const key of o.sourceKeyframes || [
+          {
+            id: o.id,
+            frame: o.sourceFrame,
+            time: o.sourceTime,
+            clip: o.sourceClip,
+            origin: o.sourceOrigin || o.kind,
+          },
+        ])
+          keyframes.set(key.id, key);
+      }
+      const s = {
+        format: 'ds-sheet-2',
+        id: id(),
+        project,
+        group: a.group,
+        anchor: a.id,
+        sources: contributors.map((o) => o.id),
+        keyframes: [...keyframes.values()],
+        confidenceCalibration: reliability(a, contributors),
+        pose: p,
+        labels: labels.map((label, i) => ({ ...label, rgb: palette(i) })),
+        W,
+        H,
+        cols: 2,
+        rows: 2,
+        name: `${sheets.length + 1} · ${a.name} · image / depth / normals / segments`,
+        depthEncoding:
+          'q=256*R+G in guide PNG. Camera z in set units = 2q/(65534-q). A=0 is unknown. B is the label ID.',
+        depthTileEncoding: 'white near, intensity = 255-round(255*q/65534)',
+        normalEncoding: 'camera normal RGB = round(127.5*(xyz+1)), axes right/up/toward viewer',
+        confidenceEncoding: '8-bit support score in R; A=0 is missing',
+        ...pack.maps,
+      };
+      const file = await tag(await png(pack.canvas), s);
+      sheets.push(s);
+      dirtySheets.set(s.id, s);
+      save();
+      saveFile(file, 'depth-set-' + s.id.slice(0, 8) + '.png');
+      msg('2×2 PNG saved. Return it here after editing.');
+    } finally {
+      draw();
+    }
   });
   on('export', async () => {
     need();
@@ -1384,11 +1774,12 @@ export async function openStudio(api) {
         let mw = Math.max(8, Math.round(320 * Math.min(1, a.aspect))),
           mh = Math.max(8, Math.round(320 * Math.min(1, 1 / a.aspect)));
         draw(v.pose, a, mw, mh, 5);
-        let guide = canvasImage(gl, mw, mh).toDataURL();
+        let guide = canvasImage(gl, mw, mh, true).toDataURL();
         s.views.push({ ...v, guide, sources: sources(v.pose, a).map(([o]) => o.id) });
       }
       let file = await tag(await png(sheet), s);
       sheets.push(s);
+      dirtySheets.set(s.id, s);
       save();
       saveFile(file, 'depth-views-' + sheets.length + '-' + s.id.slice(0, 8) + '.png');
       msg('Sheet saved. Choose Return · ' + s.name + ' when importing an edited copy.');
@@ -1403,32 +1794,207 @@ export async function openStudio(api) {
     let [f] = await choose('.json,application/json');
     if (f && (!items.length || confirm('Replace this local project? Save a backup first if needed.'))) {
       await restore(JSON.parse(await f.text()));
-      save();
+      saveReplacement();
       msg('Project restored');
     }
   });
   on('reset', () => {
     if (confirm('Clear this browser project? Save a backup first if needed.')) {
       blank();
-      save();
+      saveReplacement();
       msg('New project');
     }
   });
   $('close').onclick = () => {
     host.style.display = 'none';
+    clearComparison();
+    releaseMovie(referenceMovie);
+    referenceMovie = null;
+    referenceURL = null;
     api.close();
   };
-  reopen = () => {
-    host.style.display = '';
+  function stage(which) {
+    host.dataset.stage = which;
+    $('setStage').setAttribute('aria-current', which === 'set' ? 'page' : 'false');
+    $('viewStage').setAttribute('aria-current', which === 'view' ? 'page' : 'false');
+    if (which === 'view') {
+      tool = '';
+      match = null;
+    }
     refresh();
+  }
+  $('setStage').onclick = () => stage('set');
+  $('viewStage').onclick = () => stage('view');
+  async function buildSet(preset) {
+    const result = await api.build(preset, msg),
+      group = id();
+    const built = result.views.map((v) => {
+      const lookup = new Map();
+      const m = v.classes.map((k) => {
+        if (!lookup.has(k)) lookup.set(k, labelFor(v.classNames[k]));
+        return lookup.get(k);
+      });
+      const { classes, classNames, ...o } = v;
+      return {
+        ...o,
+        id: id(),
+        group,
+        preset,
+        name: preset ? `Goldberg ${v.sourceFrame}` : `Frame ${v.sourceTime.toFixed(2)} s`,
+        url: v.im.toDataURL('image/png'),
+        m,
+        autoLabels: new Uint8Array(m.length).fill(1),
+        enabled: true,
+        placed: true,
+        depth: 'landmark-calibrated',
+        sourceOrigin: preset ? 'generated survey' : 'video',
+      };
+    });
+    if (preset) {
+      const cameras = result.manifest.sets[preset].cameras,
+        train = result.poses.map((p) => p && cameras.find((c) => `${c.clip}/${c.frame}` === p.id));
+      if (train.filter(Boolean).length >= 3) {
+        const { alignment } = trajectory(result.poses, train);
+        built[0].reference = {
+          alignment,
+          size: result.size,
+          cameras: cameras.map(({ clip, frame, kind, R, t, f }) => ({ clip, frame, kind, R, t, f })),
+          videos: result.manifest.videos,
+          reliability: result.reliability,
+        };
+      }
+    }
+    items.push(...built);
+    built.forEach((o) => dirtyItems.set(o.id, o));
+    select(built[0]);
+    save();
+    stage('view');
+    msg(
+      `${built.length} calibrated surfaces from ${result.poses.filter(Boolean).length} registered cameras / ${result.frames} keyframes`,
+    );
+  }
+  on('buildSet', () => buildSet($('preset').value));
+  function clearComparison() {
+    comparisonVersion++;
+    comparison = null;
+    $('compareCanvas').hidden = true;
+    $('comparison').textContent = '';
+    $('wipeControl').hidden = true;
+  }
+  function paintComparison() {
+    if (!comparison) return;
+    const overlay = $('compareCanvas'),
+      mode = $('compareMode').value;
+    overlay.width = gl.width;
+    overlay.height = gl.height;
+    overlay.style.width = gl.style.width;
+    overlay.style.height = gl.style.height;
+    overlay.hidden = mode === 'fused';
+    $('wipeControl').hidden = mode !== 'wipe';
+    if (overlay.hidden) return;
+    const g = ctx(overlay),
+      W = overlay.width,
+      H = overlay.height;
+    g.drawImage(comparison, 0, 0, W, H);
+    if (mode === 'wipe') {
+      g.clearRect(0, 0, (W * +$('wipePosition').value) / 100, H);
+      return;
+    }
+    if (mode === 'error') {
+      const target = g.getImageData(0, 0, W, H),
+        src = rgb(gl, { w: W, h: H }, true),
+        a = target.data;
+      let sum = 0,
+        n = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        if (!src[i + 3]) {
+          a[i + 3] = 0;
+          continue;
+        }
+        const e = Math.abs(
+          0.299 * (a[i] - src[i]) + 0.587 * (a[i + 1] - src[i + 1]) + 0.114 * (a[i + 2] - src[i + 2]),
+        );
+        sum += e;
+        n++;
+        a[i] = a[i + 1] = a[i + 2] = Math.min(255, 4 * e);
+      }
+      g.putImageData(target, 0, 0);
+      $('comparison').textContent =
+        `Covered pixels · mean |ΔY| ${(sum / (n || 1)).toFixed(1)} / 255 · error shown at 4×`;
+    }
+  }
+  async function inspectReference() {
+    const ref = items.find((o) => o.group === cur?.group && o.reference)?.reference,
+      target = ref?.cameras.find((c) => c.clip + '/' + c.frame === $('targetFrame').value);
+    if (!target) return;
+    clearComparison();
+    const version = comparisonVersion,
+      url = ref.videos[target.clip].url;
+    if (url !== referenceURL) {
+      releaseMovie(referenceMovie);
+      referenceMovie = await openMovie(url);
+      referenceURL = url;
+    }
+    await seekVideo(referenceMovie, (target.frame + 0.5) / 24);
+    if (comparisonVersion !== version) return;
+    base = referenceCamera(target, ref.alignment, ref.size, referenceMovie.videoWidth);
+    yaw = pitch = zoom = 0;
+    tool = '';
+    $('mode').selectedIndex = 0;
+    comparison = canvasImage(referenceMovie, referenceMovie.videoWidth, referenceMovie.videoHeight);
+    draw();
+    paintComparison();
+  }
+  on('targetGo', inspectReference);
+  $('compareMode').onchange = () => run(inspectReference);
+  $('targetFrame').onchange = () => run(inspectReference);
+  $('wipePosition').oninput = paintComparison;
+
+  async function enter(next) {
+    stage(next.stage || 'set');
+    if (next.preset) {
+      $('preset').value = next.preset;
+      const existing = items.find((o) => o.preset === next.preset);
+      if (existing) {
+        select(existing);
+        stage('view');
+      } else await run(() => buildSet(next.preset));
+      if (cur?.preset === next.preset && next.requestedFrame !== null && next.requestedFrame !== undefined) {
+        const key = [...$('targetFrame').options].find((o) => o.value.endsWith('/' + next.requestedFrame));
+        if (key) {
+          $('targetFrame').value = key.value;
+          if (['target', 'wipe', 'error', 'fused'].includes(next.requestedView))
+            $('compareMode').value = next.requestedView;
+          await run(inspectReference);
+        }
+      }
+    }
+  }
+  reopen = async (next) => {
+    host.style.display = '';
+    await enter(next);
   };
   ed.hidden = false;
   gl.hidden = false;
   try {
     db = await storage();
     let d = await new Promise((res, rej) => {
-      let q = db.transaction('project').objectStore('project').get('current');
-      q.onsuccess = () => res(q.result);
+      const tx = db.transaction(['project', 'items', 'sheets']);
+      let q = tx.objectStore('project').get('current');
+      const read = (store, key) =>
+        new Promise((ok, fail) => {
+          const r = tx.objectStore(store).get(key);
+          r.onsuccess = () => ok(r.result);
+          r.onerror = () => fail(r.error);
+        });
+      q.onsuccess = () => {
+        const meta = q.result;
+        if (!meta) return res(null);
+        Promise.all([
+          Promise.all(meta.ids.map((id) => read('items', id))),
+          Promise.all((meta.sheetIds || []).map((id) => read('sheets', id))),
+        ]).then(([items, sheets]) => res({ ...meta, items, sheets }), rej);
+      };
       q.onerror = () => rej(q.error);
     });
     if (d) await restore(d);
@@ -1437,5 +2003,5 @@ export async function openStudio(api) {
     fail(e);
     $('saved').textContent = 'Use project backup';
   }
-  refresh();
+  await enter(api);
 }

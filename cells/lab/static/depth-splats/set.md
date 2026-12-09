@@ -1,6 +1,6 @@
 # Depth Splats · the Goldberg set
 
-A persistent set built offline from many frames of two Kling surveys of the café (A: towards the counter, B: towards the seating; same start image, 241 frames at 24 fps, 2036×1016), shown in the viewer's Set mode. Everything here was produced by the scripts in `devtools/depth-splats/`; the commands to rebuild it are at the end.
+A persistent set built offline from many frames of two Kling surveys of the café (A: towards the counter, B: towards the seating; same start image, 241 frames at 24 fps, 2036×1016), retained as a reference for the browser-built Goldberg preset. Everything here was produced by the scripts in `devtools/depth-splats/`; the commands to rebuild it are at the end.
 
 ## Splits (frozen before any fitting)
 
@@ -26,7 +26,7 @@ Every training keyframe registered in every solve; no spans rejected. The start 
 | 2–2.5 | 0.76 | 1.04 |
 | 2.5–3.5 | 0.70 | 1.08 |
 
-Two generations from one image each invent their own room behind the first view, so a joint solve is a compromise (A's residuals rise in it). The viewer therefore offers A only, B only and A + B as separate sets, and the A + B set should be read as a demonstration of that disagreement rather than a better set.
+Two generations from one image each invent their own room behind the first view, so a joint solve is a compromise (A's residuals rise in it). The preset offers A only, B only and A + B as separate sets, and the A + B set should be read as a demonstration of that disagreement rather than a better set.
 
 ![cameras](set-topdown.png)
 
@@ -70,9 +70,9 @@ Worst targets by recovery: A/0202 and B/0100 (see the strip).
 
 In survey A the camera moves along the counter, past the men standing at it. In a held-out frame (A/0096 is the largest) the nearest training frame cannot show the counter top, shelves and crockery behind them, since they stood in front; the fused set fills that area from frames where the camera had moved on. It is a reveal of the *set the generation drew*, not of a measured room: details recovered from distant frames can differ from what the target frame shows (the error column in the strip).
 
-## Viewer
+## Browser comparison
 
-Set button (or `?set=A|B|AB&frame=94&view=fused|target|error|wipe`): camera time moves along the solved path (interpolated between solved frames); performance time chooses the frame shown as target (locked to camera time unless moved); drag orbits an inspection camera about a point ahead of the path camera, wheel or pinch dollies, Path camera resets. In the browser the time preference is approximated with a depth bias, so it can differ slightly from the offline renderer that produced the numbers above. The browser also gets far fewer discs (about 116k a set, thinned from 8–17 million, because the lab cell has a size limit), so it is sparser than the scored renders; target frames are read from the two takes themselves. People appear in the error view because the set has none.
+The Goldberg preset solves the same training frames in the browser. Its reference frame selector uses a single similarity alignment fitted to the registered training camera centres to place held-out COLMAP cameras in the browser set. The offline surfel scores above belong to the archived offline renderer. The browser benchmark below uses the current mesh compositor.
 
 ## Rebuild
 
@@ -92,3 +92,30 @@ python3 report.py        # strip + this report
 ```
 
 Seeds are fixed (COLMAP 0, RANSAC 0); versions are recorded in each audit JSON.
+
+## Browser benchmark on survey A
+
+The tracker received 25 training images, their scene masks and a starting horizontal field of view of 50°. Its final estimate was 46.70°. One similarity transform aligned the resulting camera centres to the independent COLMAP solve. All 25 cameras registered. Centre RMS error was 0.00354 of the survey baseline and median rotation error was 1.04°. The provisional thresholds are 90% registration, 0.05 baseline RMS and 2° median rotation. COLMAP supplies a reference reconstruction in relative units.
+
+The frozen browser set contained 25 surfaces. At 1018×508 on 24 held-out cameras it covered 99.78% of 9,135,714 eligible pixels. Evaluation excludes masked dynamic classes and a 3% frame border. A covered pixel can still have the wrong appearance. The luminance tolerance below is 10 on a 0–255 scale.
+
+| Browser confidence score | Covered pixels | Mean absolute luminance error | Within tolerance |
+|---|---:|---:|---:|
+| 0–0.25 | 582,651 | 30.53 | 29.4% |
+| 0.25–0.50 | 3,679,724 | 23.68 | 42.9% |
+| 0.50–0.75 | 3,509,799 | 22.09 | 45.8% |
+| 0.75–1.00 | 1,343,009 | 24.37 | 46.5% |
+
+The lowest-scoring bin had higher mean error than the highest-scoring bin in all 24 held-out frames. The top two bins have similar success rates, with larger misses in the highest bin. A separate training-only calibration took every third training camera starting at index 1 (eight cameras), then rebuilt the votes and appearance for each target without any source within 18 frames. Its camera geometry stayed frozen. Pooling adjacent bins to give monotonic success rates yielded 30.2%, 39.9%, 43.6% and 43.6% for a luminance error within 10. The browser exposes this conversion with the Goldberg A histogram and in its sheet metadata. On the independent held-out frames, the pixel-weighted mean absolute gap between predicted and observed bin success rates was 2.54 percentage points. The conversion applies to this survey at the measured resolution. The [per-frame results](browser-benchmark.json) retain the camera residuals and the counts and errors for each confidence bin.
+
+To repeat the browser measurements, serve the cell's `static` directory and run the following from the cell root with Playwright Chromium installed. `GOLDBERG_VIDEO` points to the original A.mp4 identified by the manifest SHA-256. `GOLDBERG_WORK` selects a directory for model outputs, masks and reports. `OPENCV_JS` optionally supplies the official pinned browser build from disk.
+
+```sh
+python3 -m http.server 8327 --bind 127.0.0.1 --directory static
+# In a second terminal, set GOLDBERG_VIDEO and GOLDBERG_WORK before running these commands.
+node devtools/depth-splats/browser-bench.mjs
+node devtools/depth-splats/browser-confidence.mjs
+node devtools/depth-splats/browser-confidence.mjs --calibrate
+node devtools/depth-splats/browser-report.mjs
+node devtools/depth-splats/browser-sheet-test.mjs
+```
