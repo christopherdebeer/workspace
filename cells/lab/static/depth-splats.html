@@ -34,13 +34,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </head>
 <body>
 <canvas id="view"></canvas>
-<header><strong>Depth Splats</strong><span id="status">starting…</span></header>
+<header><strong>Depth Splats / Capture</strong><span id="status">starting…</span></header>
 <div id="hint"></div>
 <div id="pip" class="hidden"><video id="video" playsinline muted loop crossorigin="anonymous"></video><canvas id="depthview"></canvas></div>
 <div id="panel">
  <div class="row">
   <select id="source" aria-label="Video source"><option value="">Loading takes…</option></select>
-  <label class="file">File…<input type="file" id="file" accept="video/*"></label>
+  <label class="file">File…<input type="file" id="file" accept="video/*,.json" multiple title="Choose a video and optionally its Record motion log"></label>
   <button id="camera">Camera</button>
   <button id="rec" hidden aria-pressed="false" title="Record the camera, with the phone's motion, to bake and keep">Record</button>
   <button id="save" hidden title="Save the recording and its motion log">Save take</button>
@@ -53,12 +53,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button id="fwd" class="step" aria-label="Next frame">›</button>
   <button id="live" aria-pressed="true">Live</button>
   <button id="bake">Bake</button>
-  <button id="studioBtn" style="color:#f4bc77">Studio</button>
-  <button id="setbtn" title="A persistent set built offline from many frames of two Goldberg surveys">Set</button>
+  <button id="setbtn">Set</button>
+  <button id="studioBtn">View / Export</button>
  </div>
  <div class="row">
   <button id="edges">Edges: clean</button>
-  <button id="cover" aria-pressed="false">Coverage</button>
+  <button id="cover" aria-pressed="false">Splat opacity</button>
   <button id="drift" aria-pressed="true">Drift</button>
   <button id="facing" aria-pressed="false">Face you</button>
   <button id="pipbtn" aria-pressed="false">Source</button>
@@ -86,14 +86,6 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 const Q = new URLSearchParams(location.search), PREVIEW = Q.has('preview');
 if (PREVIEW) document.documentElement.classList.add('preview');
 const ASSETS = '{{assets}}'.startsWith('{{') ? 'depth-splats/' : '{{assets}}';
-// Set mode: a separate viewer for the offline-built Goldberg set (depth-splats/set.js), over this page
-let setOpen = false;
-async function openSetMode() {
-  if (setOpen) return; setOpen = true;
-  const wasPlaying = typeof video !== 'undefined' && !video.paused; if (wasPlaying) video.pause();
-  const { openSet } = await import(new URL(ASSETS + 'set.js', location.href).href);
-  openSet(new URL(ASSETS, location.href).href, { set: Q.get('set') || undefined, view: Q.get('view') || undefined, frame: Q.get('frame') ?? undefined, scale: Q.get('disc') || undefined, onClose: () => { setOpen = false; } });
-}
 const MODEL = 'onnx-community/depth-anything-v2-small';
 const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
 const HLSJS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js';
@@ -494,7 +486,7 @@ function showStats() {
   if (backend) parts.push(backend === 'webgpu' ? 'WebGPU' : 'WebAssembly');
   if (baked) parts.push(`baked ${baked.frames.length} frames`); else if (depthMs) parts.push(`depth ${depthMs | 0} ms`);
   parts.push(`${count.toLocaleString()} splats`, `${fpsShown | 0} fps`);
-  if (S.cover && coverage != null) parts.push(`weak coverage ${(coverage * 100).toFixed(1)}%`);
+  if (S.cover && coverage != null) parts.push(`low splat opacity ${(coverage * 100).toFixed(1)}%`);
   status(parts.join(' · '));
 }
 requestAnimationFrame(frameLoop);
@@ -543,9 +535,10 @@ function seek(t) {
 }
 
 // ─── sources: a take from Rushes (its own HLS stream, same origin), a file, the camera ───
-let hls = null, stream = null;
+let hls = null, stream = null, fileMotion = null;
 async function useScript(src) { if (window.Hls) return; await new Promise((r, j) => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = j; document.head.append(s); }); }
-async function setSource(kind, url) {
+async function setSource(kind, url, motion = null) {
+  fileMotion = motion;
   hls?.destroy(); hls = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
   baked = null; frame = null; count = 0; norm.init = false; shownIndex = -1; geometryNew = true;
   video.removeAttribute('src'); video.srcObject = null;
@@ -748,13 +741,21 @@ $('time').oninput = (e) => { if (video.duration) video.currentTime = e.target.va
 $('live').onclick = () => setLive(!S.live || !!baked);
 $('bake').onclick = bake;
 let studioOpen = false, videoStarted = false;
-async function studio() {
+async function studio(stage = 'set', preset) {
   studioOpen = true;
   video.pause();
   try {
     const {openStudio} = await import(new URL(ASSETS + 'studio.js', location.href).href);
+    const assetBase = new URL(ASSETS, location.href);
+    const depth = im => depthOf({c: im}, im.width / im.height);
     await openStudio({
-      depth: im => depthOf({c:im},im.width/im.height),
+      stage, preset, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
+      build: async (preset, status) => {
+        const {buildVideoSet} = await import(new URL('pipeline.js', assetBase));
+        if (!preset && video.readyState < 2) throw Error('Choose a video in Capture first');
+        const motion = video.src === take?.url ? take.log : fileMotion;
+        return buildVideoSet({video, preset, base: assetBase, log: preset ? null : motion, fov: P.fov, status, depth});
+      },
       capture: () => {
         if (video.readyState >= 2) {
           const a = capture();
@@ -767,9 +768,8 @@ async function studio() {
     });
   } catch(e) {studioOpen=false; status('Studio · '+e.message); console.error(e);}
 }
-$('studioBtn').onclick=studio;
-$('setbtn').onclick = openSetMode;
-if (Q.has('set')) openSetMode();
+$('studioBtn').onclick=()=>studio('view');
+$('setbtn').onclick=()=>studio('set');
 $('reset').onclick = sourceCamera;
 $('more').onclick = (e) => { const o = $('panel').classList.toggle('closed'); e.target.setAttribute('aria-pressed', String(!o)); };
 $('edges').onclick = (e) => { S.edges = EDGES[(EDGES.indexOf(S.edges) + 1) % EDGES.length]; e.target.textContent = 'Edges: ' + S.edges; dirty = true; };
@@ -787,7 +787,17 @@ $('rec').onclick = () => (recorder ? stopRecording() : startRecording());
 $('save').onclick = saveTake;
 $('hold').onclick = () => setHold(!S.hold);
 if (Q.has('hold')) setHold(true);
-$('file').onchange = (e) => { const f = e.target.files[0]; if (f) { $('source').value = ''; setSource('file', URL.createObjectURL(f)); } };
+$('file').onchange = async (e) => {
+  const files = [...e.target.files], logs = files.filter(f => f.name.toLowerCase().endsWith('.json'));
+  const clips = files.filter(f => !logs.includes(f));
+  try {
+    if (clips.length !== 1 || logs.length > 1) throw Error('Choose one video and optionally its .motion.json');
+    const motion = logs.length ? JSON.parse(await logs[0].text()) : null;
+    if (motion && (!Array.isArray(motion.frames) || !Array.isArray(motion.motion) || !Array.isArray(motion.orientation))) throw Error('Choose a Record motion log');
+    $('source').value = '';
+    await setSource('file', URL.createObjectURL(clips[0]), motion);
+  } catch (e) { status(e.message); }
+};
 $('source').onchange = (e) => { const o = e.target.selectedOptions[0]; if (o?.value) setSource(o.dataset.kind, o.value); };
 const LABELS = { grid: (v) => v, size: (v) => (+v).toFixed(2), range: (v) => v + '×', tear: (v) => Math.round(v * 100) + '%', fov: (v) => v + '°', detail: (v) => v, drift: (v) => (+v ? '±' + v + '°' : 'off'), fps: (v) => v };
 for (const k of Object.keys(LABELS)) {
@@ -808,7 +818,8 @@ $('panel').classList.add('closed');
 (async () => {
   try { frame = await sampleFrame(); dirty = true; status('a frame made earlier · choose a take to unfold'); } catch { status('choose a video'); }
   if (PREVIEW) return;
-  if (Q.has('studio')) await studio(); else await startVideo();
+  if (Q.has('set')) await studio('set', ['A','B','AB'].includes(Q.get('set')) ? Q.get('set') : 'A');
+  else if (Q.has('studio')) await studio('legacy'); else await startVideo();
 })();
 async function startVideo() {
   videoStarted=true;
