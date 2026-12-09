@@ -598,12 +598,12 @@ const html = `<style>
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:52% 48%}header,footer{padding:5px 9px}header b{font-size:15px}#count{font-size:10px}#rail{padding:4px}#rail img{width:36px;height:26px;display:inline-block;vertical-align:middle;margin-right:4px}#rail button{width:116px;padding:3px}#tools{padding:4px}button,select,input{font-size:13px;min-height:34px;padding:4px 6px}#legend{padding:2px 8px}aside{border-top:1px solid #474b50}#blank b{font-size:17px}#blank p{font-size:12px}}
 :host([data-stage=view]) aside{display:flex;flex-direction:column}:host([data-stage=view]) #channelPanel{order:-2}:host([data-stage=view]) #goldbergCompare{order:-1}.setOnly,.viewOnly{display:none}:host([data-stage=set]) .setOnly,:host([data-stage=view]) .viewOnly,:host([data-stage=legacy]) .setOnly,:host([data-stage=legacy]) .viewOnly{display:block}nav{display:flex;gap:5px}nav [aria-current=page]{color:#f4bc77;border-color:#f4bc77}#confidenceReadout{font-variant-numeric:tabular-nums;font-size:12px;color:#c6cbce;padding:0 12px}#confidenceBars{display:inline-flex;width:40px;height:16px;gap:2px;align-items:flex-end;vertical-align:middle;margin-right:6px}#confidenceBars i{width:8px;background:#f4bc77}#compareCanvas{position:absolute;pointer-events:none;background:transparent}
 </style>
-<header><b>Depth Splats</b><nav aria-label="Stage"><button id="close">Capture</button><button id="setStage">Set</button><button id="viewStage">View / Export</button></nav><button id="finishLive" hidden>Finish capture</button><small id="count"></small></header>
+<header><b>Depth Splats</b><nav aria-label="Scene controls"><button id="inputs">Add</button><button id="layers">Layers</button><button id="outputs">Export</button><button id="close">Advanced</button></nav><button id="finishLive" hidden>Finish capture</button><small id="count"></small></header>
 <main><div id="stage"><div id="tools" class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option><option value="confidence">Confidence</option></select><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button><button id="pin">+ View</button><button id="done" hidden>Finish editing</button></div>
-<div id="well"><canvas id="gl"></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><div id="blank"><b>Start with a photograph</b><p>Add a still, split a sheet or bring in the current video frame. Your project stays in this browser.</p><button id="sample" class="primary">Use current frame</button></div></div>
+<div id="well"><canvas id="gl"></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><div id="blank"><b>Add a video, image or sheet</b><p>Add a still, split a sheet or press Play to collect views. Your project stays in this browser.</p><button id="sample" class="primary">Use current frame</button></div></div>
 <div id="confidenceReadout" aria-live="off"><span id="confidenceBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="confidenceText"></span></div><div id="legend">Drag to orbit · wheel or pinch to move closer</div><div id="rail"></div></div>
 <aside><p id="legacyHint" hidden>This older set contains only static surfaces. Build it again to retain performances.</p><section id="performance" style="order:-3" hidden><h3>Performance</h3><div class="row"><label><input type="checkbox" id="showActors"> Show people and moving objects</label><button id="playPoses">Play</button></div><label><input type="checkbox" id="photoPose"> Keep the whole source photograph</label><p>Use its visible surfaces and fill gaps from the set. Leave off to isolate moving subjects.</p><label>Moment <input id="moment" type="range" min="0" max="0" value="0"><output id="stamp"></output></label><p>One retained frame at a time. Pink in Evidence. Check provisional person labels and occlusions before exporting. Older sets need rebuilding to recover people.</p></section>
-<section class="setOnly"><h3>Build from video</h3><label><input id="fixed" type="checkbox"> Fixed camera · current video only</label><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · counter</option><option value="B">Goldberg B · seating</option><option value="AB">Goldberg A + B</option></select><button class="primary" id="buildSet">Build set</button><button id="followVideo">Accumulate during playback</button></div><canvas id="previewLive" width="240" height="135" hidden></canvas><p>Build scans the full clip. Accumulate follows the current Capture video or camera, keeping up to 40 changing frames and updating the set as camera solves finish. Move sideways for parallax. Moving classes stay in a separate performance.</p></section>
+<section class="setOnly"><h3>Video options</h3><label><input id="fixed" type="checkbox"> Fixed camera · current video only</label><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · counter</option><option value="B">Goldberg B · seating</option><option value="AB">Goldberg A + B</option></select><button class="primary" id="buildSet">Scan full clip</button><button id="followVideo">Accumulate during playback</button></div><canvas id="previewLive" width="240" height="135" hidden></canvas><p>Scan processes the full clip. Accumulate follows the current video or camera, keeping up to 40 changing frames and updating the set as camera solves finish. Move sideways for parallax. Moving classes stay in a separate performance.</p></section>
 <section><h3>Add observations</h3>
 <div class="row"><select id="layout" aria-label="Import layout"><option value="one">Individual images</option><option value="grid">Split a sheet</option></select><select id="kind" aria-label="Origin"><option value="observed">Observed</option><option value="generated">Generated / refined</option></select></div>
 <div class="row" id="grid"><label>Columns <input id="cols" type="number" min="1" max="12" value="2"></label><label>Rows <input id="rows" type="number" min="1" max="12" value="2"></label><label>Gutter px <input id="gap" type="number" min="0" value="0"></label><label>Margin px <input id="margin" type="number" min="0" value="0"></label></div>
@@ -703,7 +703,7 @@ export async function openStudio(api) {
     pausePoses();
     busy = true;
     $('pin').disabled = true;
-    root.querySelector('aside').inert = true;
+    root.querySelector('aside').inert=true;
     root.querySelector('nav').inert = true;
     try {
       await fn();
@@ -712,7 +712,8 @@ export async function openStudio(api) {
     } finally {
       busy = false;
       $('pin').disabled = false;
-      root.querySelector('aside').inert = false;
+      root.querySelector('aside').inert=false;
+      for(const node of root.querySelector('aside').children) node.inert=false;
       root.querySelector('nav').inert = false;
       refresh();
     }
@@ -726,7 +727,7 @@ export async function openStudio(api) {
   function pausePoses() {
     clearTimeout(playTimer);
     playTimer = null;
-    $('playPoses').textContent = 'Play';
+    $('playPoses').textContent = 'Play moments';
   }
   function moments(anchor = cur) {
     return items
@@ -756,6 +757,7 @@ export async function openStudio(api) {
   }
   const activePose = () => ($('showActors').checked ? moment : null);
   function moveMoment(i) {
+    if($('feed')) { $('feed').hidden=true; $('toggleFeed').textContent='Video'; }
     clearComparison();
     moment = moments()[i]?.id;
     $('showActors').checked = true;
@@ -964,6 +966,7 @@ export async function openStudio(api) {
     if (o?.performance) $('showActors').checked = true;
     clearComparison();
     cur = o;
+    if(o && $('feed')) { $('feed').hidden=true; $('toggleFeed').textContent='Video'; }
     undo = [];
     tool = '';
     match = null;
@@ -2203,19 +2206,100 @@ export async function openStudio(api) {
     pausePoses();
     api.close();
   };
-  function stage(which) {
-    host.dataset.stage = which;
-    $('setStage').setAttribute('aria-current', which === 'set' ? 'page' : 'false');
-    $('viewStage').setAttribute('aria-current', which === 'view' ? 'page' : 'false');
-    if (which === 'set') pausePoses();
-    if (which === 'view') {
-      tool = '';
-      match = null;
-    }
+  function stage() {
+    host.dataset.stage = 'legacy';
     refresh();
   }
-  $('setStage').onclick = () => stage('set');
-  $('viewStage').onclick = () => stage('view');
+  function mountScene() {
+    const aside=root.querySelector('aside');
+    const jump=node=>{
+      aside.scrollTop+=node.getBoundingClientRect().top-aside.getBoundingClientRect().top;
+    };
+    const input=$('add').closest('section'), layers=$('paint').closest('section');
+    aside.prepend(input);
+    input.after($('performance'),layers);
+    $('inputs').onclick=()=>jump(input);
+    $('layers').onclick=()=>jump($('performance').hidden?layers:$('performance'));
+    $('outputs').onclick=()=>jump($('channelPanel'));
+    for(const key of ['estimate','match','compareCoverage','backup','buildSet']){
+      const section=$(key).closest('section,details');
+      if(!section || section.tagName==='DETAILS')continue;
+      const details=document.createElement('details'),heading=section.querySelector('h3');
+      details.append(Object.assign(document.createElement('summary'),{textContent:heading.textContent}));
+      heading.remove();
+      section.replaceWith(details);
+      details.append(section);
+    }
+    const v=api.video;
+    if(!v)return;
+    input.insertAdjacentHTML('afterbegin','<div class="row"><button id="movie">Video…</button><button id="cameraIn">Camera</button><select id="takes" aria-label="Rushes take"></select></div>');
+    $('movie').onclick=api.openFile;
+    $('cameraIn').onclick=api.camera;
+    const sync=()=> $('takes').replaceChildren(...Array.from(api.sources.options,o=>o.cloneNode(true)));
+    new MutationObserver(sync).observe(api.sources,{childList:true});
+    sync();
+    $('takes').onchange=()=>{
+      const url=$('takes').value;
+      if(url){api.sources.value=url;api.choose(url).catch(fail)}
+    };
+    $('well').insertAdjacentHTML('beforeend','<canvas id="feed" hidden style="position:absolute;width:100%;height:100%;object-fit:contain;background:#090a0c"></canvas>');
+    $('well').insertAdjacentHTML('afterend','<div class="row" style="padding:4px 8px"><button id="watch" class="primary">Play</button><input id="seekSource" aria-label="Video time" type="range" style="flex:1;min-width:48px" min="0" step="0.01"><button id="toggleFeed">Video</button><button id="still">+ Frame</button></div>');
+    const feed=$('feed'),seek=$('seekSource'),watch=$('watch');
+    const fixed=$('fixed').parentElement;
+    input.append(fixed);
+    $('followVideo').hidden=true;
+    $('previewLive').style.display='none';
+    $('performance').querySelector('h3').textContent='Scene time';
+    $('finishLive').textContent='Finish';
+    $('playPoses').textContent='Play moments';
+    function paint(){
+      if(feed.hidden||v.readyState<2)return;
+      if(feed.width!==v.videoWidth||feed.height!==v.videoHeight){
+        feed.width=v.videoWidth;feed.height=v.videoHeight;
+      }
+      feed.getContext('2d').drawImage(v,0,0);
+    }
+    function syncTime(){
+      seek.disabled=!Number.isFinite(v.duration)||busy;
+      seek.max=Number.isFinite(v.duration)?v.duration:0;
+      seek.value=v.currentTime||0;
+      watch.textContent=v.paused?'Play':'Pause';
+      $('toggleFeed').textContent=feed.hidden?'Video':'Scene';
+    }
+    v.addEventListener('loadeddata',()=>{feed.hidden=!!cur;paint();syncTime()});
+    for(const event of ['timeupdate','pause','durationchange','seeked'])v.addEventListener(event,()=>{syncTime();paint()});
+    v.addEventListener('play',function animate(){
+      syncTime();paint();
+      if(!v.paused&&!v.ended)requestAnimationFrame(animate);
+    });
+    seek.oninput=()=>{feed.hidden=false;v.currentTime=+seek.value};
+    $('toggleFeed').onclick=()=>{
+      if(feed.hidden&&v.readyState<2)return msg('Choose a video under Add');
+      feed.hidden=!feed.hidden;paint();syncTime();
+    };
+    $('still').onclick=()=>run(capture);
+    if(v.readyState>=2&&!cur){feed.hidden=false;paint()}
+    watch.onclick=async()=>{
+      if(!v.paused){v.pause();return}
+      if(v.readyState<2){jump(input);return msg('Choose a video or camera under Add')}
+      if(busy)return msg('Finishing the current observations…');
+      feed.hidden=false;paint();
+      await run(async()=>{
+        try{await buildSet('',true)}
+        catch(e){
+          e=new Error(e.message.replace('Build set','Scan full clip'));
+          if(!cur&&v.readyState>=2){
+            await capture();
+            msg('Kept one frame. '+e.message);
+          }else throw e;
+        }
+      });
+      syncTime();
+    };
+    syncTime();
+  }
+
+  mountScene();
   async function buildSet(preset, follow = false) {
     const group = id(),
       cache = new WeakMap(),
@@ -2279,16 +2363,22 @@ export async function openStudio(api) {
         cur = built.find((o) => o.id === cur.id) || built[0];
         base = poseCopy(cur.pose);
         refresh();
-      } else select(built[0]);
+      } else {
+        select(built[0]);
+        inspector.scrollTop+=$('performance').getBoundingClientRect().top-inspector.getBoundingClientRect().top;
+      }
       save();
       return built;
     }
+    const inspector=root.querySelector('aside');
+    inspector.inert=false;
+    for(const node of inspector.children) node.inert=node!==$('performance');
     msg(follow ? 'Sampling playback. Waiting for enough parallax…' : 'Preparing video…');
     finish = false;
     $('finishLive').disabled = false;
     $('finishLive').hidden = !follow;
     $('previewLive').hidden = !follow;
-    $('showActors').checked = false;
+    $('showActors').checked = true;
     let result;
     try {
       result = await api.build(preset, msg, {
@@ -2321,12 +2411,12 @@ export async function openStudio(api) {
       }
     }
     built.forEach((o) => dirtyItems.set(o.id, o));
-    select(built[0]);
+    refresh();
     save();
     stage('view');
-    root.querySelector('aside').scrollTop = 0;
+
     msg(
-      `${built.length} surfaces · ${result.poses.filter(Boolean).length} placed / ${result.frames} sampled frames · ${built.filter((o) => o.depthSource === 'Bake').length} baked maps reused. Use Performance to show moving subjects. ${result.warning || ''}`,
+      `${built.length} surfaces · ${result.poses.filter(Boolean).length} placed / ${result.frames} sampled frames · ${built.filter((o) => o.depthSource === 'Bake').length} baked maps reused. Scrub Moment to change the performance. ${result.warning || ''}`,
     );
   }
   on('buildSet', () => buildSet($('preset').value));
