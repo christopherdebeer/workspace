@@ -2,6 +2,21 @@
 
 A video, unfolded into 3D in the browser, one frame at a time, then looked at from somewhere the camera never was.
 
+## Studio
+
+[Open Studio](https://c15r-lab.on.parc.land/depth-splats?studio). Build a scene from stills, video frames and returned view sheets. Images, geometry and labels stay in this browser. Depth Anything V2 and optional SegFormer B0 scene segmentation download on first use. You can also supply maps yourself. Save a project backup before changing devices or clearing site data.
+
+1. Add photographs individually or split a regular grid with optional margins and gutters. Choose Generated for invented material. The first view anchors the set. From Live or Bake, pause on a frame, open Studio and choose Current frame.
+2. Segment the source. Auto segment recognises scene classes. Use named masks to distinguish individuals within a class. Paint, erase, grow a connected depth region, or import a white-on-black mask. Visibility and solo apply across views.
+3. Place another angle. Select it, choose an already placed reference, then tap three corresponding static landmarks in alternating images. Spread them across the image and in depth. This fits a relative 3D similarity from estimated depths. Inspect the result, especially away from the landmarks. Same camera is for genuinely coincident views. Project labels copies through matching geometry with an 8% depth tolerance.
+4. Add an empty plate from the same framing to reveal what was hidden. The fit uses unchanged regions to align inverse depth and carries local corrections across removed objects. Hide a labelled person to inspect the result. Refit after correcting masks or depth. Optional OpenGL normals refine local slopes within surface boundaries. These techniques take inspiration from [PlayBanana3](https://github.com/xikhar/playbanana3).
+5. Drag to orbit, pinch or scroll to dolly. Queue individual cameras with + View or add a five-angle sweep. Save PNG sheet exports the queue, or the current camera when the queue is empty. The display, visible labels and enabled sources are evaluated at export. Keep the grid, tile order and framing fixed during refinement.
+6. Reimport the PNG directly. If editing removed metadata, choose the matching Return layout in the original project. Both routes retain camera poses, source IDs, depth and segment guides. Check masks after edits. Returned tiles start excluded from other views. Enable useful ones deliberately. Prefer selected can show a refinement over the original while retaining its provenance.
+
+Studio draws textured meshes with cuts at depth and label boundaries. The nearest observed camera by position and direction gets first choice. Other observed views fill gaps, then generated material. Evidence colours indicate that choice. The selected image is always available for inspection. Transparent pixels are unknown. The source count counts enabled, placed observations, without testing statistical independence. A stripped sheet imported as unrelated photographs loses lineage.
+
+Working photographs are capped at 2048 pixels on the long edge, geometry and masks at 320. Sheets are limited to 16 megapixels. The PNG includes camera and label information, so remove metadata before sharing if those details are private. Project backups include the working pictures. Browser storage holds one active project. This is an interactive approximation with manual registration, separate from the measured offline Set benchmark.
+
 ## What happens to each frame
 
 1. **Depth.** The frame goes through **Depth Anything V2 (small)**, a monocular depth model, in the browser with
@@ -102,10 +117,3 @@ The full account (camera audit, depth calibration, held-out numbers against base
 commands to rebuild it) is in [the set report](depth-splats/set.md). In short: the fused set fills about 90% of what
 the nearest frame leaves empty, the filled pixels are roughly right but not exact, and the two surveys agree on where
 the cameras were but not on the room behind the first view.
-
-## Next
-
-Each frame is still reconstructed on its own, and a single frame can't show what is behind anything. The larger
-experiment is to let frames accumulate evidence of the same place: estimate the camera across a clip, keep the set
-as it is seen from more and more sides, keep the actors as performances in time, and measure the result by rendering
-withheld frames from their own cameras.
