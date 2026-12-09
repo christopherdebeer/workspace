@@ -11,7 +11,7 @@ import { GpuNedo } from './gpu';
 import { PHYS, parseWeights } from './nedo';
 import { parseTiny, TINY } from './tiny';
 import { Ball, FINGER } from './solver';
-import { BODY, floorHeight, foodNear, makeWorld, type Food } from './world';
+import { BODY, REACH, floorHeight, foodNear, makeWorld, type Food } from './world';
 import { blob, carry as follow, embed, Jelly, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
 import { Darkfield } from './look/darkfield';
@@ -20,6 +20,7 @@ import { Hand } from './hand';
 import { Critters, type CritterEvent } from './critters';
 import { Menu, type Item } from './menu';
 import { applyTune, buildTunePanel } from './tune';
+import { Frame } from './frame';
 
 noPageZoom();
 // (the dials, as last set on this device: before anything is built from the tables)
@@ -66,7 +67,9 @@ const gpus: Partial<Record<Net, GpuNedo>> = {};
 let gpu: GpuNedo | null = null;
 const NAME: Record<Mode, string> = { tiny: 'tinyNeDO', nedo: 'NeDO', classic: 'classical' };
 const classic = new Ball(creature.mesh, MATTER);
-classic.world = world; classic.gravity = -PHYS.gravity; classic.drag = PHYS.drag;
+/** the creature's frame (frame.ts): it is solved at its mesh's size always, the world made over about it */
+const cf = new Frame(world), simWorld = cf.sim;
+classic.world = simWorld; classic.gravity = -PHYS.gravity; classic.drag = PHYS.drag;
 const CLASSIC = { dt: 1 / 120, iterations: 10 };
 const asked = qs.get('it') ? Math.max(1, Math.min(60, Number(qs.get('it')) || PHYS.iterations)) : 0;
 const its: Record<Net, number> = { tiny: asked || TINY.iterations, nedo: asked || PHYS.iterations };
@@ -97,13 +100,26 @@ if (qs.get('size')) critters.grown(Math.log(Math.max(0.1, Number(qs.get('size'))
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ g: +critters.g.toFixed(4), vigour: +critters.vigour.toFixed(3), eaten: eatenCount })); } catch { /* (no storage) */ } };
 /** the size the solvers and the hand have now (they follow critters.size) */
 let sized = critters.size, savedAt = 0, view = sized;
-const applySize = (s: number) => { sized = s; classic.setScale(s); crawl.scale = s; hand.scale = s; };
+/** the world's waves and grains in the frame, given to every solver */
+const reframe = () => { cf.update(); for (const g of Object.values(gpus)) { g.setWaves(simWorld.waves); g.setGrains(simWorld.grains); } };
+/** a new size: the world made over about where it is (it stays put, in the frame and in the world) */
+const applySize = (s: number) => {
+  const c = centre(simPos());
+  sized = s; cf.resize(s, c);
+  const t = cf.toTrue(c);
+  world.near(t[0], t[2], true, REACH * s); reframe();
+};
 const place = () => {
-  const s = world.start;
-  world.near(s[0], s[2], true);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] * sized + s[k] + (k === 1 ? 0.05 * (sized - 1) : 0);
+  const s = world.start, S = critters.size;
+  sized = S;
+  // (the frame's origin under where it starts, on the floor)
+  cf.reset(S, [s[0], floorHeight(world.waves, s[0], s[2]), s[2]]);
+  world.near(s[0], s[2], true, REACH * S);
+  reframe();
+  const at: [number, number, number] = [0, 0.09, 0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) classic.x[3 * i + k] = creature.mesh.rest[3 * i + k] + at[k];
   classic.v.fill(0);
-  for (const g of Object.values(gpus)) { g.setGrains(world.grains); g.place(s); }
+  for (const g of Object.values(gpus)) g.place(at);
 };
 place();
 // (?phages: a few phages about it from the start, to see them come)
@@ -115,7 +131,7 @@ let carry: Float64Array | null = null, losses = 0;
  * classical solver from where it was, and try a fresh device, up to three times */
 function lost(why: string) {
   if (!gpus.tiny && !gpus.nedo) return;
-  const from = Float64Array.from(pos()), was = mode;
+  const from = Float64Array.from(simPos()), was = mode;
   delete gpus.tiny; delete gpus.nedo;
   gpu = null; classic.x.set(from); classic.v.fill(0); mode = 'classic';
   if (was !== 'classic') want = was;
@@ -140,7 +156,7 @@ async function startGpu(): Promise<string> {
   const at = document.documentElement.dataset.assets ?? '';
   const [nb, tb] = await Promise.all([fetch(`${at}nedo.bin`), fetch(`${at}tiny_nedo_v2.bin`)].map(async (r) => (await r).arrayBuffer()));
   device.pushErrorScope('validation');
-  const made: Partial<Record<Net, GpuNedo>> = { tiny: new GpuNedo(device, creature, world, parseTiny(tb), MATTER), nedo: new GpuNedo(device, creature, world, parseWeights(nb), MATTER) };
+  const made: Partial<Record<Net, GpuNedo>> = { tiny: new GpuNedo(device, creature, simWorld, parseTiny(tb), MATTER), nedo: new GpuNedo(device, creature, simWorld, parseWeights(nb), MATTER) };
   const err = await device.popErrorScope();
   if (err) return `WebGPU failed (${err.message.slice(0, 80)}): the classical solver`;
   device.lost.then((l: { message: string; reason?: string }) => { fault('GPU device lost', l.message || l.reason || 'no reason given'); lost(l.message || l.reason || 'no reason given'); });
@@ -172,18 +188,21 @@ function recover(k: Net, why: Record<string, unknown>) {
   recentFaults.push(now); while (recentFaults.length && now - recentFaults[0] > 3000) recentFaults.shift();
   if (recentFaults.length >= 3) {
     const c = centre(g.x), r = creature.mesh.rest, x = new Float64Array(3 * n);
-    for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) x[3 * i + q] = r[3 * i + q] * sized + c[q] + (q === 1 ? 0.01 : 0);
+    for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) x[3 * i + q] = r[3 * i + q] + c[q] + (q === 1 ? 0.01 : 0);
     hand.clear(); setHold(); g.setState(x, c); recentFaults.length = 0;
     fault(`${NAME[k]}`, 'diverged three times in three seconds: reset to its rest shape');
   } else { g.setState(g.x, centre(g.x)); g.setHold(hold.k, hold.kt); }
 }
 const recentFaults: number[] = [];
-/** the creature's points as they are (world, m) */
-const pos = (): ArrayLike<number> => (gpu ? gpu.x : classic.x);
+/** the creature's points as the solver has them (in its frame) */
+const simPos = (): ArrayLike<number> => (gpu ? gpu.x : classic.x);
+/** the creature's points as they are in the world (m): what the critters, the food and the drawing meet */
+const truePos = new Float64Array(3 * n);
+const pos = (): ArrayLike<number> => cf.allTrue(simPos(), truePos);
 
 function switchTo(m: Mode) {
   if (m === mode || (m !== 'classic' && !gpus[m])) return;
-  const from = Float64Array.from(pos());
+  const from = Float64Array.from(simPos());
   if (m === 'classic') { classic.x.set(from); classic.v.fill(0); gpu = null; }
   else { gpu = gpus[m]!; gpu.setState(from, centre(from)); iterations = its[m]; }
   mode = m;
@@ -196,29 +215,29 @@ function switchTo(m: Mode) {
 // force and a torque, so it rolls and tumbles and keeps its momentum, and isn't torn; a swipe rolls it hand over hand;
 // let go moving and it's thrown; a finger held still catches it)
 const hand = new Hand(creature);
-applySize(sized);
 /** the creature's own time (s); when last it was touched (its time) */
 let clock = 0, lastClock = 0, touched = -1e9, glued = false, held = false, calm = 0, lastCen: number[] | null = null;
 /** each frame: the hold rebuilt, from the hand and the glue */
 function setHold() {
   hold.k.fill(0); hold.kt.fill(0);
-  hand.springs(pos(), clock - holdClock, clock, hold.k, hold.kt, (sx, sy) => pick(sx, sy), performance.now());
+  hand.springs(simPos(), clock - holdClock, clock, hold.k, hold.kt, (sx, sy) => { const p = pick(sx, sy); return p ? cf.toSim(p) : null; }, performance.now());
   holdClock = clock;
   crawl.springs(hold.k, hold.kt);
-  if (wild) critters.springs(pos(), hold.k, hold.kt);
+  if (wild) critters.springs(simPos(), hold.k, hold.kt);
   for (const g of Object.values(gpus)) g.setHold(hold.k, hold.kt);
 }
 let holdClock = 0;
+/** take hold at `p` (a point in the world) */
 function grab(id: number, p: [number, number, number], sx = 0, sy = 0) {
   const hint = $("hint"); if (hint && id >= 0) hint.style.opacity = "0";
   // (touched, it stops whatever it was doing of its own)
   crawl.interrupt(); touched = clock;
-  hand.grab(id, p, pos(), performance.now(), clock, sx, sy);
+  hand.grab(id, cf.toSim(p), simPos(), performance.now(), clock, sx, sy);
 }
 void FINGER;
 
 // ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
-const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.92, at: [...world.start] as number[] };
+const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.92, at: cf.toTrue(centre(classic.x)) };
 function eye(): number[] {
   // (the view draws back as it grows, so it stays about the same on the screen and the world shrinks around it)
   const d = cam.dist * view;
@@ -265,7 +284,7 @@ function pick(px: number, py: number): [number, number, number] | null {
   // (a little generous: a touch just off its edge still takes hold)
   if (best === Infinity) {
     const c = centre(pos()), oc = sub(c, o), t = dot(oc, d), miss = Math.hypot(...sub(oc, scale(d, t)));
-    if (t > 0 && miss < BODY * 0.75) { const p = add(o, scale(d, t)); return [p[0], Math.max(p[1], c[1] - 0.02), p[2]]; }
+    if (t > 0 && miss < BODY * 0.75 * sized) { const p = add(o, scale(d, t)); return [p[0], Math.max(p[1], c[1] - 0.02 * sized), p[2]]; }
     return null;
   }
   return [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best];
@@ -302,7 +321,7 @@ canvas.addEventListener('pointermove', (e) => {
   const f = hand.grips.get(e.pointerId);
   if (f) {
     // (the finger moves over a level plane at the height it took hold)
-    const { o, d } = ray(e.clientX, e.clientY), h = f.plane;
+    const r = ray(e.clientX, e.clientY), o = cf.toSim(r.o), d = r.d, h = f.plane;
     if (Math.abs(d[1]) > 1e-4) { const t = (h - o[1]) / d[1]; if (t > 0) hand.move(e.pointerId, [o[0] + d[0] * t, h, o[2] + d[2] * t], performance.now(), e.clientX, e.clientY); }
     touched = clock;
     return;
@@ -331,11 +350,11 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(c
 let wander = Math.random() * 6.283;
 function autoDir(c: number[], dt: number): [number, number] | null {
   // (a predator near: away from it, first)
-  const pr = wild ? critters.predatorNear(c, 0.35) : null;
+  const pr = wild ? critters.predatorNear(c, 0.35 * sized) : null;
   if (pr) { const dx = c[0] - pr[0], dz = c[2] - pr[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
   // (hungry, it senses food further off; well fed and none near, it rests between wanderings)
   const v = wild ? critters.vigour : 1;
-  let best: number[] | null = null, bd = v < 0.5 ? 2.2 : v > 0.7 ? 0.6 : 1.2;
+  let best: number[] | null = null, bd = (v < 0.5 ? 2.2 : v > 0.7 ? 0.6 : 1.2) * sized;
   for (const sl of slots) if (sl.jelly && !sl.swallowed) { const d = Math.hypot(sl.jelly.centre[0] - c[0], sl.jelly.centre[2] - c[2]); if (d < bd) { bd = d; best = sl.jelly.centre; } }
   if (best) { const dx = best[0] - c[0], dz = best[2] - c[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
   if (v > 0.7 && clock % 14 > 8) return null;
@@ -344,8 +363,8 @@ function autoDir(c: number[], dt: number): [number, number] | null {
 }
 /** the nearest thing worth feeling for (food, a critter, a scrap), within a probe's reach: its way (x, z) */
 function interest(c: number[]): [number, number] | null {
-  let best: number[] | null = null, bd = 0.32;
-  const consider = (p: number[]) => { const d = Math.hypot(p[0] - c[0], p[2] - c[2]); if (d < bd && d > 0.03) { bd = d; best = p; } };
+  let best: number[] | null = null, bd = 0.32 * sized;
+  const consider = (p: number[]) => { const d = Math.hypot(p[0] - c[0], p[2] - c[2]); if (d < bd && d > 0.03 * sized) { bd = d; best = p; } };
   for (const sl of slots) if (sl.jelly && !sl.swallowed) consider(sl.jelly.centre);
   if (wild) for (const q of critters.list) if (!q.eaten && !q.latch) consider(q.seg[0]);
   if (!best) return null;
@@ -403,13 +422,13 @@ function feed(c: number[], now: number) {
   for (const s of slots) {
     if (!s.jelly || s.swallowed) continue;
     const j = s.jelly, f = j.centre;
-    if (Math.hypot(c[0] - f[0], c[2] - f[2]) < 0.07 && Math.abs(c[1] - f[1]) < 0.1) {
+    if (Math.hypot(c[0] - f[0], c[2] - f[2]) < 0.07 * sized && Math.abs(c[1] - f[1]) < 0.1 * sized) {
       eatenIds.add(s.food!.id); eatenCount++; critters.fed();
       // (where it is now, and where it goes: a little off the middle of the creature, a little smaller)
       const from = new Float32Array(3 * FN); j.write(from);
       // (it stays on the side it came in by, between the nucleus and the skin)
       const dx = f[0] - c[0], dz = f[2] - c[2], l = Math.hypot(dx, dz) || 1;
-      const off = [(dx / l) * 0.03, 0.006, (dz / l) * 0.03], to = new Float64Array(3 * FN);
+      const off = [(dx / l) * 0.03 * sized, 0.006 * sized, (dz / l) * 0.03 * sized], to = new Float64Array(3 * FN);
       for (let i = 0; i < 3 * FN; i++) to[i] = c[i % 3] + off[i % 3] + (from[i] - f[i % 3]) * 0.6;
       s.swallowed = { at: now, e: embed(pos(), creature.mesh.tets, creature.mesh.nt, to, foodTris.subarray(0, foodTris.length / SLOTS)), from };
       say(eatenCount % 5 === 0 ? `${eatenCount} eaten, in ${((performance.now() - t0) / 1000).toFixed(0)} s` : '');
@@ -427,7 +446,7 @@ function foodTick(dt: number, now: number) {
     const at = 3 * FN * q, sw = s.swallowed;
     if (!s.jelly) { foodPos.fill(-50, at, at + 3 * FN); return; }
     if (!sw) {
-      const j = s.jelly, near = Math.hypot(c[0] - j.centre[0], c[1] - j.centre[1], c[2] - j.centre[2]) < 0.2;
+      const j = s.jelly, near = Math.hypot(c[0] - j.centre[0], c[1] - j.centre[1], c[2] - j.centre[2]) < 0.2 * Math.max(1, sized);
       if (near && !pressed) { sp.forEach((i, k) => { press[3 * k] = x[3 * i]; press[3 * k + 1] = x[3 * i + 1]; press[3 * k + 2] = x[3 * i + 2]; }); pressed = true; }
       for (let st = 0, m = Math.ceil(dt * 240); st < m; st++) j.step(dt / m, now / 1000 + q, near ? press : null, 0.012);
       j.write(foodPos, FN * q);
@@ -492,7 +511,7 @@ function step(now: number) {
     lastClock = clock;
     if (menu.screen !== 'play') { touched = -1e9; critters.harmless = true; cam.az += dt * 0.05; } else critters.harmless = false;
     if (hand.holding) touched = clock;
-    const sp = dts > 0 && lastCen ? Math.hypot(cc[0] - lastCen[0], cc[2] - lastCen[2]) / dts : 0;
+    const sp = dts > 0 && lastCen ? Math.hypot(cc[0] - lastCen[0], cc[2] - lastCen[2]) / dts / sized : 0;
     lastCen = cc;
     calm = sp < 0.03 ? calm + dts : 0;
     // (its own agency comes back as the motion it was given dies away: settled a little, a moment after the hand)
@@ -504,7 +523,7 @@ function step(now: number) {
     crawl.probe = auto && !hand.holding && clock - touched > IDLE && !crawl.drive;
     crawl.interest = crawl.probe ? interest(cc) : null;
     if (classic.inverted > 0 && !gpu) { invT += dts; invMax = Math.max(invMax, classic.inverted); invLong = Math.max(invLong, invT); } else invT = 0;
-    if (crawl.step(dts, x, world)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
+    if (crawl.step(dts, simPos(), simWorld)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
     setHold();
   }
   if (gpu) {
@@ -517,7 +536,7 @@ function step(now: number) {
       gpu.run(steps, iterations);
       simT += steps * PHYS.dt; clock += steps * PHYS.dt;
     }
-    const c = centre(gpu.x), O = gpu.origin;
+    const c = centre(gpu.x), O = gpu.origin;  // (in the frame)
     if (Math.hypot(c[0] - O[0], c[1] - O[1], c[2] - O[2]) > 0.25) { gpu.recentre([c[0], c[1], c[2]]); setHold(); }
   } else {
     const t1 = performance.now();
@@ -530,11 +549,12 @@ function step(now: number) {
   const c = centre(pos());
   report.at = c;
   // (the grains it can meet: those near it, gathered again as it goes)
-  if (world.near(c[0], c[2])) for (const g of Object.values(gpus)) g.setGrains(world.grains);
+  if (world.near(c[0], c[2], false, REACH * sized)) { cf.grains(); for (const g of Object.values(gpus)) g.setGrains(simWorld.grains); }
   for (let k = 0; k < 3; k++) cam.at[k] += (c[k] - cam.at[k]) * Math.min(1, dt * 4);
   // growth: the solvers and the hand follow its size; the view eases after it; saved every few seconds
   if (wild && Math.abs(critters.size / sized - 1) > 0.002) applySize(critters.size);
   view += (sized - view) * Math.min(1, dt * 0.8);
+  // (the hand works in the frame: a finger's move on the screen is the same move of the creature at every size)
   hand.zoom = (cam.dist * view) / (0.92 * sized);
   if (wild && menu.screen === 'play' && performance.now() - savedAt > 4000) { savedAt = performance.now(); keep(); }
   // (feeding and digestion on the creature's time, like everything living)
@@ -592,7 +612,7 @@ function previewHand(now: number) {
   }
   if (hand.grips.has(-1)) {
     const t = clock - previewT, dir = Math.floor(now / 4000) % 2 ? 1 : -1;
-    hand.move(-1, [previewAt[0] + dir * t * 0.5, previewAt[1], previewAt[2]], now);
+    hand.move(-1, cf.toSim([previewAt[0] + dir * t * 0.5 * sized, previewAt[1], previewAt[2]]), now);
     if (t > 0.3) hand.release(-1, clock, now);
   }
   cam.az += 0.0015;
@@ -638,7 +658,7 @@ function screen(to: 'title' | 'paused' | 'settings' | 'tune' | 'play') {
 let back: 'title' | 'paused' = 'title';
 function newGame() {
   hand.clear(); crawl.interrupt(); critters.reset(); critters.grown(0); critters.vigour = 1; eatenCount = 0;
-  applySize(critters.size); view = sized; place(); resetFood(); setHold(); t0 = performance.now(); say(''); saved = { g: 0, vigour: 1, eaten: 0 }; keep(); ui();
+  place(); view = sized; cam.at = cf.toTrue(centre(simPos())); resetFood(); setHold(); t0 = performance.now(); say(''); saved = { g: 0, vigour: 1, eaten: 0 }; keep(); ui();
 }
 menu.onPick = (id) => {
   if (id === 'resume') { screen('play'); saved = saved ?? { g: critters.g, vigour: critters.vigour, eaten: eatenCount }; return; }

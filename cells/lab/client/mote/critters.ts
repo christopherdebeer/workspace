@@ -99,7 +99,9 @@ export class Critters {
   /** what it carries weighs at most carriedMax of its own weight: their weights scaled down to that */
   private carriedScale = 1;
   caught = 0; bites = 0; picked = 0; shed = 0;
-  /** the force on each creature point this frame (N) */
+  /** the force on each creature point this frame (N, in the creature's frame: see frame.ts. A contact's push, a
+   * spring on a true overlap, over its size; a weight or a shove over the cube of its size, so it is the same share of
+   * the body's own weight as it would be in the world) */
   readonly force: Float64Array;
   /** for the renderer: per sphere (x, y, z, r), and (kind, phase, glow, alpha) */
   readonly inst: Float32Array; readonly look: Float32Array; count = 0;
@@ -176,7 +178,7 @@ export class Critters {
     return hit;
   }
 
-  /** advance `dt` seconds of the creature's time; x: its points; crawling: whether it is crawling now */
+  /** advance `dt` seconds of the creature's time; x: its points (true, in the world); crawling: whether it is crawling now */
   tick(dt: number, x: ArrayLike<number>, crawling: boolean, on: (e: CritterEvent) => void) {
     if (dt <= 0) return;
     dt = Math.min(dt, 0.05);
@@ -208,7 +210,7 @@ export class Critters {
 
   // ─── one critter's moment ─────────────────────────────────────────────────────────────────────────────────
   private live(q: Critter, dt: number, x: ArrayLike<number>, cen: number[], byId: Map<number, Critter>, on: (e: CritterEvent) => void) {
-    const K = CRITTERS, R = this.c.mesh.R, h = q.seg[0];
+    const K = CRITTERS, R = this.c.mesh.R * this.size, h = q.seg[0];
     const nearMe = Math.hypot(h[0] - cen[0], h[2] - cen[2]) < 0.6;
     if (!q.latch && !q.eaten && Math.hypot(h[0] - cen[0], h[2] - cen[2]) > K.forget) { q.dead = true; return; }
     q.t += dt; q.phase += dt;
@@ -387,7 +389,7 @@ export class Critters {
         if (nx * ox + nz * oz < 0) { const l = Math.hypot(ox, oz) || 1; nx = ox / l; ny = 0; nz = oz / l; }
         const m = r - d;
         g[0] += nx * m * (1 - weight * 0.5); g[2] += nz * m * (1 - weight * 0.5);
-        const f = K.push * m * weight;
+        const f = (K.push * m * weight) / this.size;
         this.force[3 * i] -= nx * f; this.force[3 * i + 1] -= ny * f * 0.3; this.force[3 * i + 2] -= nz * f;
         // (how hard the skin met it: the skin's own speed into it; the critter's own speed doesn't count, so a
         // lunge into a still creature can't stun the predator)
@@ -412,7 +414,7 @@ export class Critters {
         const h = q.seg[0], l = Math.hypot(cen[0] - h[0], cen[2] - h[2]) || 1;
         for (const i of sp) {
           const d = Math.hypot(x[3 * i] - h[0], x[3 * i + 1] - h[1], x[3 * i + 2] - h[2]);
-          if (d < 0.03) { const w = ((1 - d / 0.03) * K.biteForce) / 8; this.force[3 * i] += ((cen[0] - h[0]) / l) * w; this.force[3 * i + 2] += ((cen[2] - h[2]) / l) * w; }
+          if (d < 0.03) { const w = ((1 - d / 0.03) * K.biteForce) / 8 / this.size ** 3; this.force[3 * i] += ((cen[0] - h[0]) / l) * w; this.force[3 * i + 2] += ((cen[2] - h[2]) / l) * w; }
         }
         // (a bite feeds it too: as often as not, it has had enough)
         q.state = this.rnd() < 0.5 ? 'sated' : 'rest'; q.t = 0;
@@ -504,7 +506,7 @@ export class Critters {
       T[3 * i + 1] = cy + ly;
       T[3 * i + 2] = C[2] + la * fz + ls * fx;
     }
-    const near = Math.hypot(C[0] - cen[0], C[2] - cen[2]) < this.c.mesh.R + L + 0.03;
+    const near = Math.hypot(C[0] - cen[0], C[2] - cen[2]) < this.c.mesh.R * this.size + L + 0.03;
     b.step(dt, this.world, near && !q.eaten ? this.press : null, 0.006, q.kind === 'rival' ? 0.7 : 1);
   }
 
@@ -527,7 +529,7 @@ export class Critters {
     }
   }
   private loose(dt: number, x: ArrayLike<number>, cen: number[]) {
-    const K = CRITTERS, R = this.c.mesh.R, sp = this.c.mesh.surfPts, G = 4.41;
+    const K = CRITTERS, R = this.c.mesh.R * this.size, sp = this.c.mesh.surfPts, G = 4.41, fw = this.size ** -3;
     let carried = 0, load = 0;
     for (let k = this.matter.length - 1; k >= 0; k--) {
       const p = this.matter[k];
@@ -538,16 +540,16 @@ export class Critters {
         p.x = x[3 * i] + p.stuck.off[0]; p.y = x[3 * i + 1] + p.stuck.off[1]; p.z = x[3 * i + 2] + p.stuck.off[2];
         // its weight on the skin, and the floor under it: a lump it rolls over
         const m = K.pieceMass * (p.r / 0.004) ** 3;
-        this.force[3 * i + 1] -= m * G * K.pieceWet * this.carriedScale;
+        this.force[3 * i + 1] -= m * G * K.pieceWet * this.carriedScale * fw;
         load += m * G * K.pieceWet;
         const pen = floorHeight(this.world.waves, p.x, p.z) + 0.0005 - (p.y - p.r);
         let scraped = false;
         if (pen > 0) {
           // (a lump it rolls over: the floor pushes the skin up a little, and the piece rolls with it rather than drags)
           const N = Math.min(K.pieceFloorMax, K.pieceFloorK * pen);
-          this.force[3 * i + 1] += N;
+          this.force[3 * i + 1] += N * fw;
           const hs = Math.hypot(svx, svz);
-          if (hs > 1e-4) { const f = Math.min(K.pieceRoll * N, hs * 0.5); this.force[3 * i] -= (svx / hs) * f; this.force[3 * i + 2] -= (svz / hs) * f; }
+          if (hs > 1e-4) { const f = Math.min(K.pieceRoll * N, hs * 0.5); this.force[3 * i] -= (svx / hs) * f * fw; this.force[3 * i + 2] -= (svz / hs) * f * fw; }
           scraped = hs > 0.06;
         }
         // flung off by a fast roll, scraped off by the floor; scraps drawn in and digested

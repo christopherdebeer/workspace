@@ -40,7 +40,7 @@ export interface World {
   /** the chunks within `r` (m) of (x, z) */
   around: (x: number, z: number, r: number) => Chunk[];
   /** the grains near (x, z) gathered into `grains`, if it has moved far enough since they were: true if they changed */
-  near: (x: number, z: number, force?: boolean) => boolean;
+  near: (x: number, z: number, force?: boolean, reach?: number) => boolean;
 }
 
 /** the creature's breadth the world is laid out for (m): the gates are narrower than this */
@@ -150,8 +150,9 @@ export function makeWorld(seed: number): World {
   let at: [number, number] | null = null;
   const world: World = {
     seed, waves, grains: new Float32Array(0), start: [0, floorAt(0, 0) + 0.09, 0], chunk, around,
-    near(x, z, force = false) {
-      if (!force && at && Math.hypot(x - at[0], z - at[1]) < 0.12) return false;
+    near(x, z, force = false, reach = REACH) {
+      if (!force && at && Math.hypot(x - at[0], z - at[1]) < 0.2 * reach) return false;
+      const REACH = reach;
       at = [x, z];
       const got: [number, number][] = [];
       const cs = around(x, z, REACH + 0.25);
@@ -194,6 +195,7 @@ export function contacts(w: World, x: number, y: number, z: number, reach: numbe
     const a = W[k + 2], ph = W[k] * x + W[k + 1] * z + W[k + 3];
     fy += a * Math.sin(ph); const c = a * Math.cos(ph); fx += c * W[k]; fz += c * W[k + 1];
   }
+  if (W.length > 16) fy += W[16];
   const l = Math.hypot(fx, 1, fz);
   hit((y - fy) / l, -fx / l, 1 / l, -fz / l);
   const G = w.grains;
@@ -203,7 +205,8 @@ export function contacts(w: World, x: number, y: number, z: number, reach: numbe
   }
 }
 
-/** the same, in WGSL: `fn contacts_<n>` is written by the solver around this, with `waves` and `grains` bound */
+/** the same, in WGSL: `fn contacts_<n>` is written by the solver around this, with `waves` and `grains` bound (and
+ * `waveAt(4u).x` the lift: the frame's, see frame.ts) */
 export const WGSL_FLOOR = /* wgsl */ `
 fn floorPlane(p: vec3f) -> vec4f {
   var fy = 0.0; var fx = 0.0; var fz = 0.0;
@@ -214,6 +217,7 @@ fn floorPlane(p: vec3f) -> vec4f {
     let c = w.z * cos(ph);
     fx += c * w.x; fz += c * w.y;
   }
+  fy += waveAt(4u).x;
   let l = length(vec3f(fx, 1.0, fz));
   return vec4f(vec3f(-fx, 1.0, -fz) / l, (p.y - fy) / l);
 }`;

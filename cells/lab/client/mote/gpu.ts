@@ -57,7 +57,7 @@ export class GpuNedo {
     for (const [k, len] of fl) { this.off[k] = o; o += len; }
     const fSize = o;
     // C: the weights, then the body and the world
-    const cl: [string, number][] = [['wts', w.all.length], ['mass', n], ['vol', nt], ['B', 9 * nt], ['adjR', 12 * nt], ['waves', 16], ['grains', 4 * MAXG]];
+    const cl: [string, number][] = [['wts', w.all.length], ['mass', n], ['vol', nt], ['B', 9 * nt], ['adjR', 12 * nt], ['waves', 20], ['grains', 4 * MAXG]];
     o = 0;
     for (const [k, len] of cl) { this.off[k] = o; o += len; }
     const cdata = new Float32Array(o);
@@ -104,6 +104,8 @@ export class GpuNedo {
     this.ng = k; this.grainsW = g;
     this.device.queue.writeBuffer(this.C, 4 * this.off.grains, a);
   }
+  /** the floor's waves (in the frame: four, then the lift) */
+  setWaves(w: Float32Array) { this.device.queue.writeBuffer(this.C, 4 * this.off.waves, w); }
   private ng = 0; private grainsW: Float32Array<ArrayBufferLike> = new Float32Array(0);
 
   /** the shader's compile messages (errors first), for the page to show if it failed */
