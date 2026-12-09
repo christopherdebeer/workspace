@@ -26,10 +26,15 @@ def exercise(page, directory):
         event.value.save_as(path)
 
     find("#sample").click()
+    find("#tools").click()
+    find("#importOptions summary").click()
     find("#auto").uncheck()
+    find("#still").click()
+    page.get_by_text("Labels & masks", exact=True).click()
     find("#paint").click()
     find("#edit").click()
     find("#done").click()
+    find("#sheetOptions summary").click()
     find("#sweep").click()
     find("#width").select_option("512")
     sheet = directory / "sheet.png"
@@ -41,10 +46,12 @@ def exercise(page, directory):
     image.info.clear()
     edited = directory / "edited.png"
     image.save(edited)
+    find("#importOptions summary").click()
     find("#layout").select_option(index=2)
     upload("#add", edited)
     expect(rail).to_have_count(11)
     backup = directory / "project.json"
+    find("#projectOptions summary").click()
     download("#backup", backup)
     data = json.loads(backup.read_text())
     assert [o["kind"] for o in data["items"]] == ["observed"] + ["render"] * 5 + ["refined"] * 5
@@ -59,6 +66,8 @@ def exercise(page, directory):
     page.wait_for_timeout(300)
     assert find("#gl").bounding_box()["width"] <= 390
     page.on("dialog", lambda dialog: dialog.accept())
+    find("#tools").click()
+    find("#projectOptions summary").click()
     find("aside #reset").click()
     upload("#restore", backup)
     expect(rail).to_have_count(11)

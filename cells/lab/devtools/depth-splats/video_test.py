@@ -32,30 +32,44 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         event.value.save_as(path)
         return path
 
-    click("close")
-    find("#file").set_input_files(args.clip)
+    def open_tool(group):
+        if not find("#inspector").is_visible():
+            click("tools")
+        if find("#" + group).get_attribute("open") is None:
+            find("#" + group + " summary").click()
+
+    with page.expect_file_chooser() as picked:
+        click("openFiles")
+    picked.value.set_files(args.clip)
     page.wait_for_function("document.querySelector('video').readyState>=2")
     page.evaluate("video.pause();video.currentTime=0")
     if args.mode == "bake":
+        open_tool("videoOptions")
+        click("close")
         page.evaluate("P.fps=4")
         click("bake")
         page.wait_for_function("Boolean(baked)")
+        click("studioBtn")
     if args.mode == "follow":
-        click("accumulate")
+        click("watch")
     else:
-        click("setbtn")
+        open_tool("videoOptions")
         click("buildSet")
     page.wait_for_function("""() => {
       const root=Array.from(document.querySelectorAll('div')).find(e=>e.shadowRoot?.querySelector('#rail')).shadowRoot;
-      return !root.querySelector('aside').inert && root.querySelectorAll('#rail button').length>=2
+      return !root.querySelector('nav').inert && root.querySelectorAll('#rail button').length>=2
     }""", timeout=900000)
+    open_tool("displayOptions")
     click("compareCoverage")
     print(find("#gain").inner_text())
+    open_tool("performance")
     find("#showActors").check()
     find("#moment").fill(find("#moment").get_attribute("max"))
+    open_tool("sheetOptions")
     find("#width").select_option("512")
     sheet = Image.open(download("channels"))
     layout = json.loads(base64.b64decode(sheet.info["DepthSplats"]))
+    open_tool("projectOptions")
     project = json.loads(download("backup").read_text())
     assert layout["performance"] == project["moment"]
     assert project["showActors"]
@@ -64,6 +78,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         assert any(o["depthSource"] == "Bake" for o in project["items"])
     expect(find("#saved")).to_have_text("Saved locally", timeout=120000)
     page.reload()
+    open_tool("performance")
     expect(find("#showActors")).to_be_checked(timeout=120000)
     assert find("#moment").input_value() == find("#moment").get_attribute("max")
     assert not errors, errors

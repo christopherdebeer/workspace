@@ -23,11 +23,30 @@ try {
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), $('#add').click()]);
     await fc.setFiles(file);
   };
+  await $('#openFiles').waitFor();
+  assert.equal(await $('#inspector').isVisible(), false);
+  assert.equal(await $('#channels').isVisible(), false);
+  assert.equal(await $('#transport').isVisible(), false);
+  await p.getByRole('button', {name: 'Play Goldberg A', exact: true}).click();
+  await p.waitForFunction(() => !video.paused && video.currentTime > 0.1);
+  const sample = await p.evaluate(async () => {
+    const manifest = await (await fetch('depth-splats/set.json')).json();
+    return video.currentSrc === manifest.videos.A.url;
+  });
+  assert(sample, 'sample playback must use the survey A video');
+  await $('#playSource').click();
+  assert(await p.evaluate(() => video.paused));
+  assert.equal(await $('#channels').isVisible(), false);
+  await $('#tools').click();
+  await $('#importOptions summary').click();
   await $('#auto').uncheck();
-  await $('#sample').click();
-  await $('#rail button').first().waitFor();
+  await $('#still').click();
+  await $('#channels').waitFor();
+  assert.equal(await $('#rail').isVisible(), false);
+  await $('#sheetOptions summary').click();
   await $('#width').selectOption('512');
-  await $('#outputs').click();
+  await p.keyboard.press('Escape');
+  assert.equal(await $('#inspector').isVisible(), false);
   const sheet = await download('#channels', 'sheet.png');
   await upload(sheet);
   await $('#rail button').nth(1).waitFor();
@@ -54,12 +73,17 @@ try {
     },
     (await readFile(sheet)).toString('base64'),
   );
+  await $('#tools').click();
+  await $('#importOptions summary').click();
   await $('#layout').selectOption({ index: 2 });
+  await $('#tools').click();
   await upload({ name: 'generic-editor.png', mimeType: 'image/png', buffer: Buffer.from(edited, 'base64') });
   await $('#rail button').nth(2).waitFor();
-  await p.getByText('Project', { exact: true }).click();
+  await $('#tools').click();
+  await $('#projectOptions summary').click();
   const backup = JSON.parse(await readFile(await download('#backup', 'project.json')));
   const [source, plain, edit] = backup.items;
+  assert.equal(source.source.label, 'Goldberg A');
   assert.equal(backup.sheets[0].format, 'ds-sheet-2');
   assert(backup.sheets[0].confidence);
   assert.equal(plain.kind, 'refined');
@@ -117,11 +141,21 @@ try {
   );
   await p.reload();
   await $('#rail button').nth(2).waitFor();
-  await $('#outputs').click();
+  assert.equal(await $('#inspector').isVisible(), false);
   await p.setViewportSize({ width: 390, height: 844 });
   await p.waitForTimeout(400);
   assert((await $('#gl').boundingBox()).width <= 390);
   await p.screenshot({ path: join(dir, 'mobile.png') });
+  await $('#tools').click();
+  await $('#videoOptions summary').click();
+  await $('#sampleSource').click();
+  await $('#feed').waitFor();
+  await p.waitForFunction(() => !video.paused);
+  await $('#playSource').click();
+  await $('#seekSource').press('End');
+  await p.waitForFunction(() => !video.seeking && video.currentTime > 9);
+  assert.equal(await $('#watch').isEnabled(), true);
+  assert.equal(await $('#rail button').count(), 3);
   assert.deepEqual(errors, []);
   console.log(
     'PNG round trip, saved layout, depth edit, lineage and reload passed. Screenshot ' +
