@@ -1,7 +1,7 @@
 /**
  * Mote's look: volumetric darkfield. Not a microscope's optics exactly, but its way with matter and light: a black
  * field, and only what scatters light seen; thin things nearly invisible, thick things dense; edges, granules and
- * inclusions catching the light. (The plain renderer it replaces is kept, at ?look=legacy.)
+ * inclusions catching the light.
  *
  * The bodies are the solver's: nothing here fakes a deformation. What it adds is carried by the same tetrahedra:
  *

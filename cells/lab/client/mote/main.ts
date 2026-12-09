@@ -11,9 +11,8 @@ import { GpuNedo } from './gpu';
 import { PHYS, parseWeights } from './nedo';
 import { parseTiny, TINY } from './tiny';
 import { Ball, FINGER } from './solver';
-import { BODY, CHUNK, floorHeight, foodNear, makeWorld, type Food } from './world';
-import { icosphere } from './mesh';
-import { blob, carry as follow, embed, Jelly, normals, repeat, type Embedded } from './blobs';
+import { BODY, floorHeight, foodNear, makeWorld, type Food } from './world';
+import { blob, carry as follow, embed, Jelly, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
 import { Darkfield } from './look/darkfield';
 import { Crawl } from './crawl';
@@ -237,7 +236,7 @@ function ray(px: number, py: number) {
 }
 
 // ─── the skin, from the body ───────────────────────────────────────────────────────────────────────────────────
-const skin = creature.skin, skinPos = new Float32Array(3 * skin.n), skinNrm = new Float32Array(3 * skin.n);
+const skin = creature.skin, skinPos = new Float32Array(3 * skin.n);
 function updateSkin() {
   const x = pos(), T = creature.mesh.tets;
   for (let i = 0; i < skin.n; i++) {
@@ -245,15 +244,6 @@ function updateSkin() {
     let px = 0, py = 0, pz = 0;
     for (let k = 0; k < 4; k++) { const v = 3 * T[4 * t + k], w = skin.w[4 * i + k]; px += w * x[v]; py += w * x[v + 1]; pz += w * x[v + 2]; }
     skinPos[3 * i] = px; skinPos[3 * i + 1] = py; skinPos[3 * i + 2] = pz;
-  }
-  skinNrm.fill(0);
-  const tr = skin.tris;
-  for (let q = 0; q < tr.length; q += 3) {
-    const a = 3 * tr[q], b = 3 * tr[q + 1], c = 3 * tr[q + 2];
-    const ux = skinPos[b] - skinPos[a], uy = skinPos[b + 1] - skinPos[a + 1], uz = skinPos[b + 2] - skinPos[a + 2];
-    const vx = skinPos[c] - skinPos[a], vy = skinPos[c + 1] - skinPos[a + 1], vz = skinPos[c + 2] - skinPos[a + 2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const v of [a, b, c]) { skinNrm[v] += nx; skinNrm[v + 1] += ny; skinNrm[v + 2] += nz; }
   }
 }
 function pick(px: number, py: number): [number, number, number] | null {
@@ -387,7 +377,7 @@ let invT = 0, invLong = 0, invMax = 0;
 // it leaves behind)
 const SLOTS = 8, FR = 0.017, SEE = 2.6;
 const FN = blob(() => 0.5, 2).n, foodTris = repeat(blob(() => 0.5, 2).tris, FN, SLOTS);
-const foodPos = new Float32Array(3 * FN * SLOTS), foodNrm = new Float32Array(3 * FN * SLOTS), foodRest = new Float32Array(3 * FN * SLOTS);
+const foodPos = new Float32Array(3 * FN * SLOTS), foodRest = new Float32Array(3 * FN * SLOTS);
 interface Slot { food: Food | null; jelly: Jelly | null; swallowed: { at: number; e: Embedded; from: Float32Array } | null }
 const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ food: null, jelly: null, swallowed: null }));
 const eatenIds = new Set<number>();
@@ -464,171 +454,24 @@ function resetFood() {
 
 // ─── drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
 const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })!;
-const VS = `#version 300 es
-in vec3 aPos; in vec3 aNrm; in vec4 aInst;
-uniform mat4 uVP; uniform float uInst;
-out vec3 vP; out vec3 vN;
-void main(){ vec3 p = uInst > 0.5 ? aInst.xyz + aPos * aInst.w : aPos; vP = p; vN = aNrm; gl_Position = uVP * vec4(p, 1.0); }`;
-const FS = `#version 300 es
-precision highp float;
-in vec3 vP; in vec3 vN; out vec4 o;
-uniform vec3 uEye; uniform vec3 uTint; uniform float uKind; uniform float uTime; uniform vec4 uExtra;
-float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-void main(){
-  vec3 N = normalize(vN), V = normalize(uEye - vP);
-  float facing = abs(dot(N, V)), rim = pow(1.0 - facing, 2.2);
-  float d = length(uEye - vP), fog = exp(-d * 0.55);
-  vec3 c;
-  if (uKind < 0.5) {
-    // the floor: dark, lit only where it slopes (darkfield shows edges), with silt
-    float slope = 1.0 - N.y;
-    float silt = smoothstep(0.82, 1.0, vnoise(vP.xz * 90.0)) * 0.5 + smoothstep(0.9, 1.0, vnoise(vP.xz * 23.0 + 7.0)) * 0.35;
-    c = uTint * (0.035 + slope * 9.0 + silt * 0.25);
-    o = vec4(c * fog, 1.0);
-  } else if (uKind < 1.5) {
-    // grains: glass-bright at the edges, dark through the middle
-    c = uTint * (0.05 + rim * 1.6) + vec3(0.9, 0.95, 1.0) * pow(rim, 6.0) * 0.6;
-    o = vec4(c * fog, 1.0);
-  } else if (uKind < 2.5) {
-    // the creature's skin: clear, its edge glowing
-    float a = clamp(0.06 + rim * 0.95, 0.0, 1.0);
-    c = uTint * (0.25 + rim * 1.8) + vec3(1.0) * pow(rim, 5.0) * 0.5;
-    o = vec4(c * fog, a);
-  } else if (uKind < 3.5) {
-    // organelles and the nucleus, inside
-    c = uTint * (0.35 + rim * 1.2);
-    o = vec4(c * fog, 1.0);
-  } else {
-    // food: a soft glow that breathes
-    float pulse = 0.8 + 0.2 * sin(uTime * 3.0 + dot(vP, vec3(40.0)));
-    c = uTint * (0.6 + rim * 2.0) * pulse;
-    o = vec4(c * fog, 1.0);
-  }
-}`;
-function compile(type: number, src: string) { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? ''); return s; }
-const prog = gl.createProgram()!;
-gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
-gl.bindAttribLocation(prog, 0, 'aPos'); gl.bindAttribLocation(prog, 1, 'aNrm'); gl.bindAttribLocation(prog, 2, 'aInst');
-gl.linkProgram(prog);
-const U = (k: string) => gl.getUniformLocation(prog, k);
-const loc = { vp: U('uVP'), inst: U('uInst'), eye: U('uEye'), tint: U('uTint'), kind: U('uKind'), time: U('uTime'), extra: U('uExtra') };
-
-interface Drawable { vao: WebGLVertexArrayObject; count: number; index: boolean; instances?: number; pos?: WebGLBuffer; nrm?: WebGLBuffer; inst?: WebGLBuffer }
-function mesh(p: Float32Array, nrm: Float32Array, idx: Uint32Array, inst?: Float32Array, dynamic = false): Drawable {
-  const vao = gl.createVertexArray()!; gl.bindVertexArray(vao);
-  const buf = (data: Float32Array, at: number, size: number, divisor = 0) => {
-    const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(at, divisor); return b;
-  };
-  const pb = buf(p, 0, 3), nb = buf(nrm, 1, 3);
-  let ib: WebGLBuffer | undefined;
-  if (inst) ib = buf(inst, 2, 4, 1); else gl.vertexAttrib4f(2, 0, 0, 0, 1);
-  const e = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-  gl.bindVertexArray(null);
-  return { vao, count: idx.length, index: true, instances: inst ? inst.length / 4 : undefined, pos: pb, nrm: nb, inst: ib };
-}
-// the floor, a patch round where we look (made again when we've gone far from its middle), and the grains near
-let floorAt: number[] = [], floorMesh: Drawable | null = null;
-function legacyFloor(cx: number, cz: number) {
-  const H = 4, step = 0.025, x0 = cx - H, z0 = cz - H;
-  const nx = Math.ceil((2 * H) / step) + 1, nz = nx;
-  const p = new Float32Array(3 * nx * nz), nr = new Float32Array(3 * nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = x0 + i * step, z = z0 + j * step, y = floorHeight(world.waves, x, z), o = 3 * (j * nx + i);
-    const hx = (floorHeight(world.waves, x + 1e-3, z) - floorHeight(world.waves, x - 1e-3, z)) / 2e-3, hz = (floorHeight(world.waves, x, z + 1e-3) - floorHeight(world.waves, x, z - 1e-3)) / 2e-3;
-    p.set([x, y, z], o); const l = Math.hypot(hx, 1, hz); nr.set([-hx / l, 1 / l, -hz / l], o);
-  }
-  const idx = new Uint32Array(6 * (nx - 1) * (nz - 1));
-  let q = 0;
-  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], q); q += 6; }
-  drop(floorMesh); floorMesh = mesh(p, nr, idx); floorAt = [cx, cz];
-}
-function drop(d: Drawable | null) { if (!d) return; gl.deleteVertexArray(d.vao); for (const b of [d.pos, d.nrm, d.inst]) if (b) gl.deleteBuffer(b); }
-const sphere = icosphere(1, 3), sp = Float32Array.from(sphere.pos);
-let grainMesh: Drawable | null = null, grainKey = '';
-function legacyGrains(cx: number, cz: number) {
-  const key = `${Math.floor(cx / CHUNK)},${Math.floor(cz / CHUNK)}`;
-  if (key === grainKey && grainMesh) return;
-  grainKey = key;
-  const cs = world.around(cx, cz, 3.5), all = new Float32Array(cs.reduce((a, c) => a + c.grains.length, 0));
-  let o = 0; for (const c of cs) { all.set(c.grains, o); o += c.grains.length; }
-  drop(grainMesh); grainMesh = mesh(sp, sp, sphere.tris, all.length ? all : new Float32Array([0, -50, 0, 0]));
-}
 foodTick(0, 0);
-const foodMesh = mesh(foodPos, foodNrm, foodTris, undefined, true);
-const { nucleus, bodies } = creature.inner;
-const nucPos = new Float32Array(3 * nucleus.n), nucNrm = new Float32Array(3 * nucleus.n);
-const bodPos = new Float32Array(3 * bodies.n), bodNrm = new Float32Array(3 * bodies.n);
-const nucMesh = mesh(nucPos, nucNrm, nucleus.tris, undefined, true), bodMesh = mesh(bodPos, bodNrm, bodies.tris, undefined, true);
-/** a dynamic mesh's points and normals, sent */
-function send(d: Drawable, p: Float32Array, nrm: Float32Array, tris: ArrayLike<number>) {
-  normals(p, tris, nrm);
-  gl.bindBuffer(gl.ARRAY_BUFFER, d.pos!); gl.bufferSubData(gl.ARRAY_BUFFER, 0, p);
-  gl.bindBuffer(gl.ARRAY_BUFFER, d.nrm!); gl.bufferSubData(gl.ARRAY_BUFFER, 0, nrm);
-}
 updateSkin();
-const skinMesh = mesh(skinPos, skinNrm, skin.tris, undefined, true);
-// (the look: volumetric darkfield, or the plain one it replaced, at ?look=legacy)
+// (the look: volumetric darkfield)
 let dark: Darkfield | null = null;
-if (qs.get('look') !== 'legacy') {
-  try { dark = new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodRest, foodTris, critters: wild ? critters : undefined }, preview ? 0.6 : 1); }
-  catch (e) { fault('darkfield (the plain look instead)', e); }
-}
+try { dark = new Darkfield(gl, { world, creature, seed, pos, skinPos, foodPos, foodRest, foodTris, critters: wild ? critters : undefined }, preview ? 0.6 : 1); }
+catch (e) { fault('darkfield: this device could not draw it', e); }
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fault('WebGL context lost', 'the drawing went (the GPU reset?): reload'); });
-report.look = dark ? 'darkfield' : 'legacy';
-
-function hsl(h: number, s: number, l: number): [number, number, number] {
-  const f = (k: number) => { const a = s * Math.min(l, 1 - l), m = (k + h * 12) % 12; return l - a * Math.max(-1, Math.min(m - 3, 9 - m, 1)); };
-  return [f(0), f(8), f(4)];
-}
-const skinTint = hsl(0.42 + creature.hue * 0.18, 0.55, 0.62), innerTint = hsl(0.78 + creature.hue * 0.1, 0.45, 0.6), bodyTint = hsl(0.3 + creature.hue * 0.12, 0.5, 0.5);
 
 function draw(now: number) {
   const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   gl.viewport(0, 0, w, h);
-  if (dark) {
-    updateSkin();
-    const b = basis();
-    dark.draw({ vp: viewProj(b.e, cam.at, w / h), eye: b.e, fwd: b.f, at: cam.at, w, h, now, fovY: FOV });
-    if (menu.screen === 'title' || menu.screen === 'paused') { menu.tick(Math.min(0.05, (now - menuLast) / 1000), now, w, h, dpr); dark.overlay(menu.overlay(), now); }
-    menuLast = now;
-    return;
-  }
-  gl.clearColor(0.006, 0.01, 0.018, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
-  gl.useProgram(prog);
-  const { e } = basis();
-  gl.uniformMatrix4fv(loc.vp, false, viewProj(e, cam.at, w / h));
-  gl.uniform3fv(loc.eye, e); gl.uniform1f(loc.time, now / 1000); gl.uniform4f(loc.extra, 0, 0, 0, 0);
-  const go = (d: Drawable, kind: number, tint: number[]) => {
-    gl.uniform1f(loc.kind, kind); gl.uniform3fv(loc.tint, tint); gl.uniform1f(loc.inst, d.instances ? 1 : 0);
-    gl.bindVertexArray(d.vao);
-    if (d.instances) gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.instances);
-    else gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0);
-  };
-  if (!floorMesh || Math.hypot(cam.at[0] - floorAt[0], cam.at[2] - floorAt[1]) > 1.5) legacyFloor(cam.at[0], cam.at[2]);
-  legacyGrains(cam.at[0], cam.at[2]);
-  go(floorMesh!, 0, [0.55, 0.75, 1.0]);
-  go(grainMesh!, 1, [0.6, 0.72, 0.85]);
-  // food (on the floor, or swallowed)
-  send(foodMesh, foodPos, foodNrm, foodTris);
-  go(foodMesh, 4, [1.0, 0.72, 0.3]);
-  // inside the creature: the organs, carried by its tetrahedra
-  const x = pos(), T = creature.mesh.tets;
-  follow(nucleus, x, T, nucPos); send(nucMesh, nucPos, nucNrm, nucleus.tris);
-  go(nucMesh, 3, innerTint);
-  follow(bodies, x, T, bodPos); send(bodMesh, bodPos, bodNrm, bodies.tris);
-  go(bodMesh, 3, bodyTint);
-  // the skin, last, clear
+  if (!dark) return;
   updateSkin();
-  gl.bindBuffer(gl.ARRAY_BUFFER, skinMesh.pos!); gl.bufferSubData(gl.ARRAY_BUFFER, 0, skinPos);
-  gl.bindBuffer(gl.ARRAY_BUFFER, skinMesh.nrm!); gl.bufferSubData(gl.ARRAY_BUFFER, 0, skinNrm);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-  go(skinMesh, 2, skinTint);
-  gl.depthMask(true);
+  const b = basis();
+  dark.draw({ vp: viewProj(b.e, cam.at, w / h), eye: b.e, fwd: b.f, at: cam.at, w, h, now, fovY: FOV });
+  if (menu.screen === 'title' || menu.screen === 'paused') { menu.tick(Math.min(0.05, (now - menuLast) / 1000), now, w, h, dpr); dark.overlay(menu.overlay(), now); }
+  menuLast = now;
 }
 
 // ─── the loop ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -777,7 +620,7 @@ function viewProj(e: number[], at: number[], aspect: number): Float32Array {
 
 // ─── the title and the menu ────────────────────────────────────────────────────────────────────────────────────
 // (it opens on the title: the creature going about its business under its name; resume, a new game, settings.
-// ⋯ or Escape pauses to the same buttons over the game. ?play: straight in. The legacy look has no menu.)
+// ⋯ or Escape pauses to the same buttons over the game. ?play: straight in.)
 const menu = new Menu();
 let menuPtr = -1, menuLast = performance.now(), confirmNew = 0;
 const body = document.body;

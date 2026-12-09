@@ -108,8 +108,6 @@ seen. Nothing in the look fakes a deformation; everything it adds is carried by 
   where you're looking, not from the eye: drawn back, the whole field stays lit (it used to go dark, since everything
   was then far from the eye).
 
-`?look=legacy` is the plain renderer it replaced, for comparison.
-
 ## The other network: tinyNeDO
 
 It now starts on **tinyNeDO** v2 (wrong-nebula/tinyNeDO, Apache-2.0; its notice is in `mote/TINYNEDO-NOTICE.txt`,
@@ -321,7 +319,7 @@ this device until reset (per group or all). **Try it ›** goes straight into pl
 come back. **Copy changes** puts what differs from the defaults on the clipboard as JSON. The networks ignore the
 body, the water and the floor: their physics is in their weights.
 
-`?play` skips the title. The legacy look has no menu.
+`?play` skips the title.
 
 ## Options
 
@@ -331,7 +329,6 @@ body, the water and the floor: their physics is in their weights.
 - `it=30`: the network's iterations per step (also the menu at the top; each network keeps its own, 8 for
   tinyNeDO and 15 for NeDO by default)
 - `near`: start beside the nearest piece of food
-- `look=legacy`: the plain renderer
 
 ## Notes
 

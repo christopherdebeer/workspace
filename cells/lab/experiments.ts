@@ -286,7 +286,6 @@ export const EXPERIMENTS: Experiment[] = [
       { label: 'NeDO itself', query: 'solver=nedo' },
       { label: 'the classical solver', query: 'solver=classic' },
       { label: 'beside the food', query: 'near' },
-      { label: 'the plain look', query: 'look=legacy' },
     ],
   },
   {
