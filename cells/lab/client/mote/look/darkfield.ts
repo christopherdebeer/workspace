@@ -82,7 +82,7 @@ precision highp float;
 ${NOISE}
 ${LIGHT}
 uniform vec3 uEye; uniform float uTime; uniform float uSize;
-uniform bool uRefine; uniform vec3 uFoot; uniform float uBodyDepth;
+uniform bool uMaterial; uniform bool uRefine; uniform vec3 uFoot; uniform float uBodyDepth;
 in vec3 vP; in vec3 vN; in vec3 vR; flat in float vBlob;
 out vec4 o;`;
 
@@ -90,6 +90,22 @@ out vec4 o;`;
 const firstStudy = typeof location !== 'undefined' && new URLSearchParams(location.search).get('study') === '1';
 const study = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('study');
 const detailed = !firstStudy && study !== '2';
+const optical = detailed && study !== '3';
+const material = optical && study !== '4';
+
+// RG holds the exit depth, BA the entry depth. Both are linear distances
+// along the camera axis. Convert their difference to distance along the ray.
+const ENTRY = `
+uniform bool uOptical;
+uniform sampler2D uShell;
+uniform vec2 uViewport;
+uniform float uSpan;
+float throughSkin(float axial, float rayScale, float size) {
+  vec2 ba = texture(uShell, gl_FragCoord.xy/uViewport).ba;
+  float entry = (ba.x + ba.y/255.0)*uSpan;
+  if (entry <= 0.0) return -1.0;
+  return clamp((axial-entry)*rayScale/size,0.0,0.15);
+}`;
 const FLOOR_FS = `${HEAD}
 // (its detritus at a scale: the floor of a world 3^l the size, with its own seed)
 vec3 detritus(vec2 q, float near, float l){
@@ -171,10 +187,19 @@ void main(){
   // (silt far smaller than the body: quieter, a speck in the ground and not a jewel; what's its size or bigger, full)
   if (vRad < 0.0) {
     // A broken facet catches the same oblique key as the membrane.
-    vec3 facet = normalize(mix(N,normalize(cross(dFdx(vP),dFdy(vP))),0.68));
+    vec3 facet = normalize(mix(N,normalize(cross(dFdx(vP),dFdy(vP))),uMaterial ? 0.32 : 0.68));
     float light = max(dot(facet,L1),0.0);
     c = c * (0.28+0.65*light) + vec3(0.17,0.15,0.13)*light*light
         + vec3(0.95,0.91,0.86)*glint(facet,V,42.0)*0.76;
+    if (uMaterial) {
+      float mineral = fbm(vR*125.0+vBlob);
+      float warm = fract(vBlob*0.38197);
+      vec3 tint = mix(vec3(0.51,0.57,0.61),vec3(0.78,0.53,0.29),warm);
+      float flecks = vnoise(vR*430.0+vBlob);
+      c = c*(0.48+0.54*mineral) + tint*(0.09+0.55*light)*mineral
+        + vec3(0.92,0.84,0.72)*smoothstep(0.77,0.98,flecks)*light;
+      c *= 0.42+0.58*smoothstep(-0.2,0.55,N.y);
+    }
   } else c *= mix(0.3, 1.0, smoothstep(0.15, 0.6, vRad / (0.05 * uSize)));
   o = vec4(depthCue(c, d), 1.0);
 }`;
@@ -200,6 +225,7 @@ void main(){
 
 // (inside the creature: premultiplied colour, blended over what's behind)
 const ORGAN_FS = `${HEAD}
+${ENTRY}
 uniform int uKind;
 void main(){
   vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP);
@@ -242,7 +268,42 @@ void main(){
       float amber = 0.12 + 0.47*key + 0.17*fbm(vR*420.0) + 0.13*pow(rim,3.0);
       c = vec3(0.92,0.45,0.095)*amber + vec3(0.86)*glint(N,V,80.0);
     } else if (uKind == 1) c *= 1.38;
-    c *= (1.0 + 0.38*small) * mix(vec3(1.22),vec3(0.49,0.54,0.59),farSide);
+    if (uOptical) {
+      float axial = 1.0/gl_FragCoord.w;
+      float path = throughSkin(axial,d/axial,uSize);
+      if (path < 0.0) discard;
+      // A thin, stretched lobe transmits more detail than the thick middle.
+      vec3 transmission = exp(-vec3(15.0,12.5,10.0)*path);
+      if (uKind == 0) {
+        float core = fbm(vR*230.0);
+        float shoulder = pow(max(dot(N,normalize(L1+V)),0.0),18.0);
+        c = vec3(0.96,0.42,0.085)*(0.08+0.68*key)*(0.46+core)
+          + vec3(0.9,0.78,0.59)*shoulder*0.25 + vec3(0.78)*glint(N,V,100.0);
+      }
+      if (uMaterial) {
+        // Warm light transmitted through the inclusion collects opposite the key.
+        float lower = pow(max(dot(N,normalize(V-L1)),0.0),5.0);
+        float fleck = vnoise(vR*680.0);
+        if (uKind == 0) {
+          float pigment = 0.55 + 0.45*fbm(vR*165.0);
+          c = vec3(0.90,0.32,0.035)*pigment*(0.15+0.38*key+0.79*lower)
+            + vec3(1.0,0.68,0.26)*lower*smoothstep(0.64,0.94,fleck)*0.45
+            + vec3(1.0,0.91,0.77)*glint(N,V,155.0)*0.85;
+          a = 0.93;
+        } else if (uKind == 1) {
+          float id = fract(vBlob*0.61803399+0.19);
+          vec3 tint = id < 0.27 ? vec3(0.99,0.53,0.10) :
+                      id < 0.70 ? vec3(0.48,0.57,0.17) : vec3(0.43,0.36,0.27);
+          c = tint*(0.09+0.38*key+0.42*lower)*(0.6+0.55*fleck)
+            + vec3(0.85)*glint(N,V,115.0)*0.6;
+          a = mix(0.45,0.87,id);
+        } else {
+          c *= 0.52;
+          c += vec3(0.68,0.77,0.81)*glint(N,V,140.0)*0.55;
+        }
+      }
+      c *= (1.64 + 0.45*small)*transmission;
+    } else c *= (1.0 + 0.38*small) * mix(vec3(1.22),vec3(0.49,0.54,0.59),farSide);
   }
   c = depthCue(c, d);
   o = vec4(c, a);
@@ -253,10 +314,10 @@ precision highp float;
 uniform vec3 uEye; uniform vec3 uFwd; uniform float uRange;
 in vec3 vP; in vec3 vN; in vec3 vR; flat in float vBlob;
 out vec4 o;
-void main(){ float z = clamp(dot(vP - uEye, uFwd) / uRange, 0.0, 0.99998) * 255.0; o = vec4(floor(z) / 255.0, fract(z), 0.0, 1.0); }`;
+void main(){ float z = clamp(dot(vP - uEye, uFwd) / uRange, 0.0, 0.99998) * 255.0; o = vec2(floor(z) / 255.0, fract(z)).xyxy; }`;
 
 const SKIN_FS = `${HEAD}
-uniform sampler2D uThick; uniform vec2 uRes; uniform vec3 uFwd; uniform float uRange; uniform int uBack;
+uniform bool uOptical; uniform sampler2D uThick; uniform vec2 uRes; uniform vec3 uFwd; uniform float uRange; uniform int uBack;
 void main(){
   vec3 N = normalize(vN), V = normalize(uEye - vP); float d = length(uEye - vP);
   float f = abs(dot(N, V)), rim = 1.0 - f;
@@ -268,6 +329,24 @@ void main(){
                   : 0.12 + 1.4 * pow(max(dot(N,L1),0.0),2.0);
   if (uRefine) edge *= 1.0 + 0.45*smoothstep(0.42,0.95,uFocusD/uSize);
   float gl = glint(N, V, 110.0) * (0.4 + 0.8 * vnoise(vR * 60.0));
+  if (uOptical) {
+    // Uneven silver shoulder above the clear membrane, strongest on the lit side.
+    float shoulder = pow(max(0.0,dot(N,normalize(L1+vec3(0.0,0.8,0.0)))),2.0);
+    edge *= 0.82 + 0.48*shoulder;
+    edge += vec3(0.76,0.79,0.83)*0.48*shoulder*pow(rim,1.85)*irr;
+  }
+  if (uMaterial) {
+    // The inner reflection follows the same folds as the outer rim.
+    // Limit the second line to close views and soften it at subpixel widths.
+    float closeUp = 1.0-smoothstep(0.38,0.90,uFocusD/uSize);
+    float band = 0.29+0.10*(irr-1.0);
+    float width = 0.035+fwidth(f);
+    float inner = 1.0-smoothstep(0.0,width,abs(f-band));
+    float key = max(dot(N,L1),0.0);
+    edge *= 0.68+0.32*f;
+    edge += vec3(0.88,0.85,0.78)*inner*closeUp*(0.045+0.18*key)*irr;
+    gl *= 0.75+0.55*irr;
+  }
   if (uBack == 1) { vec3 c = depthCue(edge * vec3(0.55, 0.62, 0.7) * 0.5, d); o = vec4(c, max(c.b, 0.0) * 0.5); return; }
   // the cytoplasm: light lost along its thickness, scattered towards us by its grain
   vec2 b = texture(uThick, gl_FragCoord.xy / uRes).rg;
@@ -277,6 +356,20 @@ void main(){
   vec3 T = exp(-vec3(19.0, 16.0, 13.0) * dens * t);
   vec3 scatter = vec3(0.6, 0.68, 0.76) * (1.0 - T) * (0.5 + 0.7 * fine) + vec3(0.02, 0.025, 0.03);
   vec3 c = scatter * (uRefine ? vec3(.35,.34,.33) : vec3(.45,.41,.38)) + edge * vec3(0.85, 0.92, 1.0) * 1.35 + vec3(1.0) * gl * 0.6;
+  if (uOptical) c -= scatter*vec3(0.10,0.09,0.08);
+  if (uMaterial) {
+    // Rest coordinates keep the mottling attached as the body rolls.
+    // Thin tips clear first. Leave windows through denser regions.
+    float cloud = smoothstep(0.28,0.78,fbm(vR*42.0+vec3(2.1,0.7,4.2)));
+    float resolved = 1.0-smoothstep(0.3,1.4,length(fwidth(vR))*680.0);
+    float dust = mix(0.5,vnoise(vR*680.0),resolved);
+    float column = 1.0-exp(-t*(6.0+18.0*cloud));
+    float key = max(dot(N,L1),0.0);
+    c -= scatter*vec3(0.16,0.15,0.15);
+    c += mix(vec3(0.18,0.19,0.19),vec3(0.49,0.40,0.29),cloud)
+      * column*(0.28+0.41*key+0.27*fine+0.23*dust);
+    c += vec3(0.58,0.47,0.31)*column*cloud*smoothstep(0.77,0.96,dust);
+  }
   c = depthCue(c, d);
   // (it scatters light rather than hiding what's inside: little alpha, much added light)
   float a = clamp(0.22 * (1.0 - T.g) + 0.7 * edge.g + gl * 0.3, 0.0, 0.6);
@@ -285,7 +378,7 @@ void main(){
 
 const POINT_VS = `#version 300 es
 in vec3 aPos; in vec4 aG;
-uniform mat4 uVP; uniform vec3 uEye; uniform float uPx; uniform float uGain; uniform float uFocus; uniform float uFocusD; uniform float uBlur; uniform vec3 uAt; uniform vec3 uBox; uniform float uTime; uniform int uWrap; uniform float uSize;
+uniform mat4 uVP; uniform vec3 uEye; uniform float uPx; uniform float uGain; uniform float uFocus; uniform float uFocusD; uniform float uBlur; uniform vec3 uAt; uniform vec3 uBox; uniform float uTime; uniform highp int uWrap; uniform float uSize;
 out vec4 vG; out float vRing; out float vSize;
 void main(){
   vec3 p = aPos;
@@ -305,6 +398,8 @@ void main(){
 }`;
 const POINT_FS = `#version 300 es
 precision highp float;
+${ENTRY}
+uniform float uSize; uniform highp int uWrap;
 in vec4 vG; in float vRing; in float vSize; out vec4 o;
 void main(){
   vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard;
@@ -315,6 +410,11 @@ void main(){
   float k = max(vRing, vG.w);
   float i = mix(dot0, ring, k) * vG.y;
   vec3 col = vG.z < 0.55 ? vec3(0.92, 0.95, 1.0) : vG.z < 0.82 ? vec3(0.95, 0.85, 0.6) : vec3(0.6, 0.72, 0.35);
+  if (uOptical && uWrap == 0) {
+    float path = throughSkin(1.0/gl_FragCoord.w,1.0,uSize);
+    if (path < 0.0) discard;
+    i *= 1.45*exp(-17.0*path);
+  }
   o = vec4(col * i, 0.0);
 }`;
 // (the wild things: instanced spheres, a few to a critter; kind, phase, glow and alpha a sphere)
@@ -579,12 +679,25 @@ export class Darkfield {
           for (let m=0;m<44;m++) {
             const u=(rand()+rand()-1)*tile, v=(rand()+rand()-1)*tile*0.36;
             const x=x0+u*ca-v*sa, z=z0+u*sa+v*ca;
-            const r=unit*(0.0018+0.009*rand()**3);
+            const r=unit*(0.0018+0.009*rand()**3)*(material ? 1.23 : 1);
             const distance = Math.hypot(x-at[0],z-at[2])/tile;
             const fade = Math.min(1,Math.max(0,reach-distance));
             if (!fade || r < focus*0.0009) continue;
             const y=floorHeight(world.waves,x,z)+r*(strength*fade-1.12);
             chips.push(x,y,z,-r);
+            // Finer fragments collect beside the larger exposed pieces. Use a
+            // separate seed so the existing bed keeps its location in A/B views.
+            if (material && r > 0.006*unit && distance < 2.4) {
+              const bits = seeded((i*19349663)^(j*73856093)^(m*83492791)^this.s.seed);
+              for (let n=0;n<5;n++) {
+                const angle=bits()*6.283, offset=r*(0.85+bits()*1.28);
+                const bx=x+Math.cos(angle)*offset, bz=z+Math.sin(angle)*offset;
+                const radius=r*(0.15+0.37*bits());
+                if (radius < focus*0.0014) continue;
+                const lift = strength*fade*Math.min(1,(2.4-distance)*2);
+                chips.push(bx,floorHeight(world.waves,bx,bz)+radius*(lift-1.09),bz,-radius);
+              }
+            }
           }
         }
       }
@@ -616,19 +729,141 @@ export class Darkfield {
     set(this.fibres, 'aPos', fib); this.fibres.count = fib.length / 3;
   }
 
+  // Bounded visual displacement of each inclusion relative to its deformed
+  // anchor. A rigid translation preserves the solver deformation and normals.
+  private centres = new Map<number, number[]>();
+  private settle(points: Float32Array, per: number, nucleus: boolean, dt: number, size: number) {
+    for (let start=0; start<points.length; start+=3*per) {
+      const id = nucleus ? -1 : start/(3*per);
+      const tau = nucleus ? 0.16 : 0.05+0.017*(id%5);
+      const limit = size*(nucleus ? 0.004 : 0.0019);
+      let x=0,y=0,z=0;
+      for (let i=start;i<start+3*per;i+=3) {
+        x+=points[i]; y+=points[i+1]; z+=points[i+2];
+      }
+      x/=per; y/=per; z/=per;
+      if (nucleus) {
+        // Keep a rounded core while carrying the broad strain of the body.
+        for (let i=start;i<start+3*per;i+=3) {
+          const dx=points[i]-x, dy=points[i+1]-y, dz=points[i+2]-z;
+          const scale=0.56+0.44*Math.min(1.9,0.020*size/Math.max(1e-9,Math.hypot(dx,dy,dz)));
+          points[i]=x+dx*scale; points[i+1]=y+dy*scale; points[i+2]=z+dz*scale;
+        }
+      }
+      const old=this.centres.get(id);
+      if (!old) { this.centres.set(id,[x,y,z]); continue; }
+      const dx=old[0]-x, dy=old[1]-y, dz=old[2]-z;
+      const distance=Math.hypot(dx,dy,dz);
+      const lag=dt>=0 && dt<0.25 && distance<size*0.15
+        ? Math.min(Math.exp(-dt/tau),limit/Math.max(distance,1e-12)) : 0;
+      old[0]=x+dx*lag; old[1]=y+dy*lag; old[2]=z+dz*lag;
+      for (let i=start;i<start+3*per;i+=3) {
+        points[i]+=dx*lag; points[i+1]+=dy*lag; points[i+2]+=dz*lag;
+      }
+    }
+  }
+  // Close views only. Resolve the substrate before drawing the transparent
+  // organisms. Preserve its depth so a foreground stone can still hide the skin.
+  private lens?: Prog;
+  private fieldTarget?: { w:number; h:number; fb:WebGLFramebuffer; colour:WebGLTexture; depth:WebGLTexture };
+  private lensFailed = false;
+  private prepareField(w:number,h:number) {
+    const gl=this.gl, old=this.fieldTarget;
+    if (this.lensFailed) return false;
+    if (old && old.w===w && old.h===h) return true;
+    if (old) {
+      gl.deleteTexture(old.colour); gl.deleteTexture(old.depth); gl.deleteFramebuffer(old.fb);
+      this.fieldTarget=undefined;
+    }
+    const fb=gl.createFramebuffer(), colour=gl.createTexture(), depth=gl.createTexture();
+    if (!fb || !colour || !depth) {
+      gl.deleteFramebuffer(fb); gl.deleteTexture(colour); gl.deleteTexture(depth);
+      this.lensFailed=true; return false;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    for (const tex of [colour,depth]) {
+      const z=tex===depth;
+      gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texStorage2D(gl.TEXTURE_2D,1,z?gl.DEPTH_COMPONENT24:gl.RGBA8,w,h);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,z?gl.NEAREST:gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,z?gl.NEAREST:gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,z?gl.DEPTH_ATTACHMENT:gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+    }
+    const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if (!ok) {
+      gl.deleteFramebuffer(fb); gl.deleteTexture(colour); gl.deleteTexture(depth);
+      this.lensFailed=true; return false;
+    }
+    this.fieldTarget={w,h,fb,colour,depth};
+    return true;
+  }
+  private resolveField(v:View,focus:number,size:number,aperture:number) {
+    const gl=this.gl, target=this.fieldTarget!;
+    const p=this.lens ??= this.program(`#version 300 es
+    void main(){
+      vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
+      gl_Position=vec4(p*2.0-1.0,0.0,1.0);
+    }`,`#version 300 es
+    precision highp float;
+    uniform sampler2D colour;
+    uniform highp sampler2D depth;
+    uniform vec4 optical;
+    uniform vec2 projection;
+    out vec4 outColour;
+    void main(){
+      vec2 pixel=1.0/vec2(textureSize(colour,0)), uv=gl_FragCoord.xy*pixel;
+      float z=texture(depth,uv).r;
+      gl_FragDepth=z;
+      float distanceZ=projection.y/(2.0*z-1.0-projection.x);
+      float spread=max(0.0,abs(distanceZ-optical.x)/optical.y-0.055);
+      float radius=optical.z*smoothstep(0.0,0.34,spread);
+      vec3 centre=texture(colour,uv).rgb;
+      if(radius<0.35){outColour=vec4(centre,1.0);return;}
+      vec3 sum=centre*centre;
+      float weight=1.0;
+      for(int i=0;i<16;i++){
+        float a=float(i)*2.399963;
+        vec2 q=uv+pixel*radius*sqrt((float(i)+0.5)/16.0)*vec2(cos(a),sin(a));
+        float other=projection.y/(2.0*texture(depth,q).r-1.0-projection.x);
+        float w=0.16+0.84*smoothstep(0.025,0.12,abs(other-optical.x)/optical.y);
+        vec3 c=texture(colour,q).rgb;
+        sum+=c*c*w;weight+=w;
+      }
+      outColour=vec4(sqrt(sum/weight),1.0);
+    }`);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.useProgram(p.p); gl.bindVertexArray(null);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,target.colour); gl.uniform1i(p.u('colour'),0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,target.depth); gl.uniform1i(p.u('depth'),1);
+    // Recover the perspective coefficients from the combined view/projection.
+    const m=v.vp, a=m[2]*v.fwd[0]+m[6]*v.fwd[1]+m[10]*v.fwd[2];
+    gl.uniform2f(p.u('projection'),a,m[14]-a*m[15]);
+    gl.uniform4f(p.u('optical'),focus,size,Math.min(6,v.h*0.009)*aperture,0);
+    gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES,0,3); gl.depthFunc(gl.LESS);
+    gl.bindTexture(gl.TEXTURE_2D,null); gl.activeTexture(gl.TEXTURE0);
+  }
+
   private lastGrainTime = -Infinity;
   draw(v: View) {
     const gl = this.gl, s = this.s, c = s.creature, T = c.mesh.tets, x = s.pos();
     // ─ the creature's parts where its tetrahedra are now
     this.smoothSkin();
-    carry(c.inner.nucleus, x, T, this.nucP); normals(this.nucP, c.inner.nucleus.tris, this.nucN);
+    carry(c.inner.nucleus, x, T, this.nucP);
     carry(c.inner.bodies, x, T, this.bodP); normals(this.bodP, c.inner.bodies.tris, this.bodN);
     carry(this.vacE, x, T, this.vacP); normals(this.vacP, this.vacE.tris, this.vacN);
     normals(s.foodPos, s.foodTris, this.foodN);
-    // Small, bounded lag in the fine suspended fraction. Larger anatomy stays
-    // registered to the mesh. Reset on discontinuities and after a paused tab.
+    // Small, bounded lag in the fine suspended fraction. Larger inclusions follow their own
+    // anchors with a separate time constant. Reset on discontinuities and after a paused tab.
     const elapsed = (v.now-this.lastGrainTime)*0.001;
     this.lastGrainTime = v.now;
+    if (material) {
+      this.settle(this.nucP,this.nucP.length/3,true,elapsed,s.size?.() ?? 1);
+      this.settle(this.bodP,this.bodPer,false,elapsed,s.size?.() ?? 1);
+    }
+    normals(this.nucP, c.inner.nucleus.tris, this.nucN);
     const drift = 0.003*(s.size?.() ?? 1);
     const memory = detailed && elapsed >= 0 && elapsed < 0.25 ? Math.exp(-elapsed/0.085) : 0;
     for (let i = 0; i < this.granTet.length; i++) {
@@ -652,7 +887,7 @@ export class Darkfield {
     this.fillView(v.at, focus);
     this.upload(this.gran, { aPos: this.granP });
 
-    const range = 4 * Math.min(1, Math.max(0.05, this.s.size?.() ?? 1)), time = v.now / 1000, px = v.h / (2 * Math.tan(v.fovY / 2));
+    const range = optical ? focus + 0.5 * (s.size?.() ?? 1) : 4 * Math.min(1, Math.max(0.05, this.s.size?.() ?? 1)), time = v.now / 1000, px = v.h / (2 * Math.tan(v.fovY / 2));
     const sz = s.size?.() ?? 1;
     // Estimate the contact patch from the lowest band of the deformed membrane.
     // Average the band to avoid a jumping shadow when the lowest vertex changes.
@@ -670,23 +905,38 @@ export class Darkfield {
       fx += skin[i]*w; fz += skin[i+2]*w; weight += w;
     }
     const common = (p: Prog) => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u('uVP'), false, v.vp); gl.uniform3fv(p.u('uEye'), v.eye); gl.uniform1f(p.u('uTime'), time); gl.uniform1i(p.u('uPer'), 0); gl.uniform1f(p.u('uFocusD'), focus); gl.uniform1f(p.u('uSize'), sz);
+      if (p === this.progs.skin || p === this.progs.organ || p === this.progs.grain)
+        gl.uniform1i(p.u('uMaterial'), material ? 1 : 0);
       if (p === this.progs.floor || p === this.progs.skin || p === this.progs.organ) gl.uniform1i(p.u('uRefine'), firstStudy ? 0 : 1);
     };
 
     // ─ the skin's far side, to a texture: how far each ray goes before it leaves the body
     this.target(Math.max(1, v.w >> 1), Math.max(1, v.h >> 1));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.fw, this.fh);
-    gl.clearColor(1, 1, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(1, 1, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
     { const p = this.progs.thick; common(p); gl.uniform3fv(p.u('uFwd'), v.fwd); gl.uniform1f(p.u('uRange'), range); this.drawVao(this.skin); }
+    if (optical) {
+      // Reuse the half-resolution target and its depth buffer. Keep the exit
+      // distances intact while finding the nearest front-facing surface.
+      gl.colorMask(false,false,true,true);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.cullFace(gl.BACK);
+      this.drawVao(this.skin);
+      gl.colorMask(true,true,true,true);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, v.w, v.h);
 
     // ─ the field
+    const aperture = material ? Math.min(1,Math.max(0,(0.65-focus/sz)/0.33)) : 0;
+    const closeField = aperture>0.01 && this.prepareField(v.w,v.h);
+    if (closeField) gl.bindFramebuffer(gl.FRAMEBUFFER,this.fieldTarget!.fb);
     gl.clearColor(0.004, 0.005, 0.008, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.CULL_FACE);
     { const p = this.progs.floor; common(p); gl.uniform3f(p.u('uFoot'), fx/weight, low, fz/weight); gl.uniform4fv(p.u('uWaves'), s.world.waves); gl.uniform3fv(p.u('uPatch'), this.patch); this.drawVao(this.floor); }
     common(this.progs.grain); this.drawVao(this.grains); this.drawVao(this.grainsFar);
     if (detailed && this.bed.instances) this.drawVao(this.bed);
+    if (closeField) this.resolveField(v,bodyDepth,sz,aperture);
     common(this.progs.food); this.drawVao(this.food);
     // (the wild things: premultiplied, over the field)
     if (this.crit && s.critters && s.critters.count > 0) {
@@ -712,14 +962,21 @@ export class Darkfield {
     common(this.progs.line); this.drawVao(this.fibres);
 
     // ─ inside the creature, then its skin over it
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,this.tex);
+    const shell = (p: Prog) => {
+      gl.uniform1i(p.u('uOptical'),optical ? 1 : 0);
+      gl.uniform1i(p.u('uShell'),0);
+      gl.uniform2f(p.u('uViewport'),v.w,v.h);
+      gl.uniform1f(p.u('uSpan'),range);
+    };
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uBack'), 1); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.drawVao(this.skin); gl.disable(gl.CULL_FACE); }
-    { const p = this.progs.organ; common(p); gl.uniform1f(p.u('uBodyDepth'), bodyDepth);
+    { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uOptical'),optical ? 1 : 0); gl.uniform1i(p.u('uBack'), 1); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.drawVao(this.skin); gl.disable(gl.CULL_FACE); }
+    { const p = this.progs.organ; common(p); shell(p); gl.uniform1f(p.u('uBodyDepth'), bodyDepth);
       gl.uniform1i(p.u('uKind'), 2); this.drawVao(this.vac);
       gl.uniform1i(p.u('uKind'), 0); this.drawVao(this.nuc);
       gl.uniform1i(p.u('uPer'), this.bodPer); gl.uniform1i(p.u('uKind'), 1); this.drawVao(this.bod); gl.uniform1i(p.u('uPer'), 0); }
     gl.blendFunc(gl.ONE, gl.ONE);
-    { const p = this.progs.point; common(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 0.6); gl.uniform1f(p.u('uGain'), 0.8); gl.uniform1i(p.u('uWrap'), 0); this.drawVao(this.gran); }
+    { const p = this.progs.point; common(p); shell(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 0.6); gl.uniform1f(p.u('uGain'), 0.8); gl.uniform1i(p.u('uWrap'), 0); this.drawVao(this.gran); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uBack'), 0); gl.uniform3fv(p.u('uFwd'), v.fwd); gl.uniform1f(p.u('uRange'), range); gl.uniform2f(p.u('uRes'), v.w, v.h);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(p.u('uThick'), 0);
