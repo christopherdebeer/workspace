@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:a556726e90fe4001008bf46ad4315c0c4fba08d4a3830db9ea2e3fad08e0ec04",
-  "syncedAt": "2026-12-10T12:29:27.022Z",
+  "treeVersion": "tree:b87e4c6168af89925a58725380a30e0b0aba23eed18c9dae42c52ae530c6aaaf",
+  "syncedAt": "2026-12-10T12:35:45.576Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -795,7 +795,7 @@
     "devtools/depth-splats/export.py": "sha256:d196b83d07dde7e79f8624393f06ddb8434e3b31fe090a9ae26a268fed107c68",
     "devtools/depth-splats/frames.py": "sha256:fe9a3952a3d3a5f5ac572c678bf5d29a65f549500dc49a8c8587341aba4a9e0b",
     "devtools/depth-splats/masks.py": "sha256:f8498d9165e7b7f0404bfe7889c92fbfaf4818eb44b87250494dc598e4ce14b5",
-    "devtools/depth-splats/prepare-opening-layers.py": "sha256:d7eae38757e616aa42c3c4e84cca04ae76042c5b0480b5324e75f28be4d8b682",
+    "devtools/depth-splats/prepare-opening-layers.py": "sha256:046fd5b08b6cd839f90dc3c4de612b0be95822a9208256144c28251d0ac94816",
     "devtools/depth-splats/report.py": "sha256:11053a9c50231f32cef329cf2abe2824a8e397f3b558c57646ccb0a3745f4cc4",
     "devtools/depth-splats/set.py": "sha256:53ba1c59622532e61f812066918807f664eac9d46a7d8c8c5c07a823c5a48f1c",
     "devtools/depth-splats/sfm.py": "sha256:329267b441c1127654384101ddf9d864f503ee279823429abb73fd2553f49aeb",

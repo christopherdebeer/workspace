@@ -17,6 +17,7 @@ PEOPLE = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0), (255, 0, 255)]
 # (decode_hilbert_depth: 7 segments, 6 quarter-circle corners of radius 10/255, depth_m = 10 * ((1 - w) ** -0.5 - 1)).
 CORNERS = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1), (1, 0, 1), (1, 1, 1)]
 RADIUS = 10 / 255
+COOKBOOK = "https://github.com/google-gemini/cookbook/blob/main/quickstarts/Promptable_visual_perception.ipynb"
 
 
 def dot(a, b):
@@ -84,8 +85,35 @@ def prepare(path):
                 raise ValueError("Checksum mismatch: " + name)
         jobs = json.loads(z.read("jobs.json"))
 
+        # Provenance travels with each channel: the generator's service, model, settings and exact prompt, read from
+        # the job records in the archive (Higgsfield's result shape), else kept from the manifest already written.
+        try:
+            previous = json.loads((OUT / "goldberg-opening.json").read_text())["channels"].values()
+        except (FileNotFoundError, KeyError, ValueError):
+            previous = []
+        kept = {c["job"]: c["generator"] for c in previous if "generator" in c}
+
+        def generator(job):
+            params = job.get("params") or job
+            if not params.get("prompt"):
+                return kept.get(job["id"])
+            return dict(
+                service="Higgsfield",
+                model=job.get("model") or params.get("model"),
+                resolution=params.get("resolution"),
+                size=[params["width"], params["height"]] if "width" in params else None,
+                thinking=params.get("thinking_level"),
+                prompt=params["prompt"],
+            )
+
         def channel(file, index):
-            return dict(file=file, job=jobs[index - 1]["id"])
+            job = jobs[index - 1]
+            entry = dict(file=file, job=job["id"])
+            made = generator(job)
+            if not made:
+                raise ValueError(f"No prompt recorded for job {job['id']}: provenance would be lost")
+            entry["generator"] = {k: v for k, v in made.items() if v is not None}
+            return entry
 
         maps = {}
         for key, index in [("visibleDistance", 2), ("emptyDistance", 5)]:
@@ -147,6 +175,10 @@ def prepare(path):
                 for i, n in enumerate(["Reg", "Owner", "Mrs Pike", "Courier", "Dot"])
             ],
             channels=maps,
+            decoding=dict(
+                depth="rounded Hilbert RGB path, corner radius 10/255; depth_m = 10 * ((1 - w)^-0.5 - 1)",
+                reference=COOKBOOK,
+            ),
         )
         (OUT / "goldberg-opening.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
