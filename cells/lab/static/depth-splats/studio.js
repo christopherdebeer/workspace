@@ -3,6 +3,7 @@ import { trajectory, referenceCamera } from './trajectory.js';
 import { openMovie, releaseMovie } from './pipeline.js';
 import { seekVideo } from './capture.js';
 import { rankSources, confidenceStats } from './confidence.js';
+import { placeView } from './place.js';
 import { channelSheet, readChannels, looksLikeSheet, thumb, thumbURL } from './sheet.js';
 import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
 import { segment as sceneClasses } from './segment.js';
@@ -1581,7 +1582,7 @@ export async function openStudio(api) {
         const added = maps.newLabels.length ? `, ${maps.newLabels.length} new segment${maps.newLabels.length > 1 ? 's' : ''}` : '';
         if (fresh) {
           // (the image model moved the camera: a view of its own, unplaced, until it's aligned)
-          await create(maps.photo, file.name.replace(/\.\w+$/, '') + ' · new angle', {
+          const view = await create(maps.photo, file.name.replace(/\.\w+$/, '') + ' · new angle', {
             kind: 'refined',
             sourceFile: file.name,
             sheet: s.id,
@@ -1595,7 +1596,28 @@ export async function openStudio(api) {
             valid: maps.valid,
             depth: 'sheet depth · new angle',
           });
-          reports.push(`New angle from ${file.name}: the image model moved the camera, so it opens as its own view${added}. To merge it, use Align in advanced tools.`);
+          // (then find where its camera stood, from details it shares with the view the sheet came from)
+          const ref = anchor || items.find((x) => x.sheet === s.id && x !== view && !/new angle$/.test(x.depth || ''));
+          let placed = null;
+          if (ref)
+            try {
+              placed = await placeView(view, ref, msg);
+            } catch (e) {
+              reports.push(`New angle from ${file.name}${added}: opened as its own view. ${e.message}`);
+            }
+          if (placed) {
+            reviseSurface(view, () => {
+              view.group = ref.group;
+              view.pose = placed.pose;
+              view.placed = ref.placed;
+              view.enabled = true;
+            });
+            view.alignment = `Placed automatically from ${placed.inliers} of ${placed.matched} shared details · typical error ${(100 * placed.error).toFixed(1)}% of distance`;
+            save(view);
+            // (show the scene it now fills, not the new angle on its own)
+            select(ref);
+            reports.push(`New angle from ${file.name}${added}: placed in the scene from ${placed.inliers} shared details. It fills in behind what the scene's own frames can see; select it in the strip to inspect it.`);
+          } else if (!ref) reports.push(`New angle from ${file.name}${added}: opened as its own view. To merge it, use Align in advanced tools.`);
           count++;
           continue;
         }
@@ -1612,7 +1634,8 @@ export async function openStudio(api) {
           group: s.group || undefined,
           pose: poseCopy(s.pose),
           placed: same,
-          enabled: same && !s.performance,
+          // (in the set: drawn behind the observed frames, it fills the gaps they leave; tied to its moment, if any)
+          enabled: same,
           z,
           w,
           h,
@@ -2328,7 +2351,7 @@ export async function openStudio(api) {
       dirtySheets.set(s.id, s);
       save();
       saveFile(file, 'depth-set-' + s.id.slice(0, 8) + '.png');
-      msg('Sheet saved. Refine it in any image tool, then press Bring back sheet (or drop it here).');
+      msg('Sheet saved. To fill the scene\'s gaps, export from an angle where they show and ask an image model to fill only the empty areas without moving the camera. Then press Bring back sheet.');
       syncSourceControls();
     } finally {
       draw();

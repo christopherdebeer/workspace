@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:e7240435add0ed6e4ad5c5fc4eff16219f833eb55f689a38e90c4906971dad3f",
-  "syncedAt": "2026-12-10T00:55:16.410Z",
+  "treeVersion": "tree:e89095c956c279969b08d13e7a370fa047d7388b46a7c90c4071ca4b5f3ecb9e",
+  "syncedAt": "2026-12-10T01:06:40.436Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1405,6 +1405,7 @@
     "static/depth-splats/goldberg-a.jpg": "sha256:050487db6cffdbb8004cb185492362d6770d9da52067e9ba1c775fd00e4d0989",
     "static/depth-splats/performance.js": "sha256:f85f96249db0bf0876de1878d8d2d3e3a7d2d924ba092f6b5b7b91886782dd8b",
     "static/depth-splats/pipeline.js": "sha256:b65b8ba1763334b9ab698c8feca553dbcfd784879f9eecd8ebe6b19ea278b8e9",
+    "static/depth-splats/place.js": "sha256:1a4904409d74df19499935c8d441f14e47ea0bf733bd64d1c820168bf1863232",
     "static/depth-splats/pose.js": "sha256:2f983db90c503d422f00e62ad2cdc9d1355a20f5b28b1d860295301302e0cd86",
     "static/depth-splats/sample.bin": "sha256:61d257e98d75eed98b52811f12e79a4a0588b1537185f4b2f6e3286e4df76359",
     "static/depth-splats/segment.js": "sha256:50a71637fec47320fe45bf8f00b7afbafe65c7bd4e3616685f1fb252f8f2a5bb",
@@ -1422,7 +1423,7 @@
     "static/depth-splats/set.json": "sha256:5bf80d0d773b40004f283959d803bfebf73f6c35fd408ebe4c95d28b0ae3ceeb",
     "static/depth-splats/set.md": "sha256:158dd0e4643f06b54018dd85fc826a471bed75c1a05c0efffad5525cb81a260d",
     "static/depth-splats/sheet.js": "sha256:f4d15a968f65a453f82b91267a00f3cff92e420bb5f06b77248993856a21d1b6",
-    "static/depth-splats/studio.js": "sha256:1e9e0e68141266238ee0fa413982c280be01f272756837281d618334d765bb57",
+    "static/depth-splats/studio.js": "sha256:9de503e97f01fefb88e4a7c20950fef0b5b46fddae6e56161fb1684461cfa731",
     "static/depth-splats/surface.js": "sha256:2dcf3311392ec5cc61f07e64e411a6f01eec2634ca72c4997c3a70902e736d88",
     "static/depth-splats/tracker.js": "sha256:34115978f6b8c4edbd6c1696d42596eb96bbddd3ca958228ca16af9aeec53f5d",
     "static/depth-splats/trajectory.js": "sha256:add61b482d162b684a664448aa9436149b4f20cf25b9d80ffca16e707438383c",
