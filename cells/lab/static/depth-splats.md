@@ -1,13 +1,15 @@
 # Depth Splats
 
-Choose **Play Goldberg A** to watch the ten-second survey *Towards the counter*, or drop in your own video, image or PNG sheet. Choose **Build scene** to start tracking the video. Drag to orbit, then choose **Save PNG** to export the current view.
+Choose **Play Goldberg A** to watch the ten-second survey *Towards the counter*, or drop in your own video, image or PNG sheet. Choose **Build scene** to start tracking the video. Drag to orbit, then choose **Export sheet** to export the current view.
+
+Select a thumbnail to inspect that frame, or use the arrow keys to move through the strip. A dashed thumbnail is a sampled photograph awaiting its camera. You can delete it during tracking. **Finish** keeps the solved frames. **Frame tools** opens the selected frame’s depth, masks and alignment. **Delete frame** removes the selection and its queued views, then selects its neighbour. **Scene tools** controls the view and project.
 
 ## Accumulate from a video
 
-Use **Choose files** for a local clip, or open **Tools → Video sources** for Goldberg A, Rushes or the camera. There are two ways to add it to the same browser project.
+Use **Choose files** for a local clip, or open **Scene tools → Video sources** for Goldberg A, Rushes or the camera. There are two ways to add it to the same browser project.
 
-- **Build scene** follows playback from the current position. It samples up to 40 changing frames, masks moving classes and periodically solves the camera path. **Finish** stops sampling and lets the solve finish. The first useful set can appear after the clip ends on a slower device. A new solve replaces its own provisional reconstruction, so successive solves cannot vote for themselves.
-- **Tools → Video sources → Scan full clip** scans a complete seekable clip or a Goldberg preset. It selects sharp keyframes across the duration. When a Bake is available, sampling seeks to matching baked times and reuses those depth maps. Other frames get fresh depth. Both paths show calibrated surfaces as they accumulate. Sideways motion, visible stationary texture and overlapping views help. A stationary camera, a pure pan or a cut may prevent a solve.
+- **Build scene** scans local videos and recorded takes from the playhead. It scans the Goldberg A sample from the beginning. The browser seeks through the clip to select sharp, changing frames and publishes surfaces as camera poses and depth become available. Select a solved frame to inspect it or choose **Finish** to keep the current result. For live cameras and Rushes streams, Build scene follows playback, sampling up to 40 changing frames. It masks moving classes and periodically solves the camera path. Each solve replaces its own preview.
+- **Scene tools → Video sources → Scan full clip** (advanced) scans a complete seekable clip or a Goldberg preset. It selects sharp keyframes across the duration. When a Bake is available, sampling seeks to matching baked times and reuses those depth maps. Other frames get fresh depth. Both paths show calibrated surfaces as they accumulate. Sideways motion, visible stationary texture and overlapping views help. A stationary camera, a pure pan or a cut may prevent a solve.
 
 For a locked shot, select **Fixed camera** under **Video sources** before building or following the current video. Frames must agree on stationary background edges. Moving people can uncover new parts of the room even without camera motion. Depth comes from the image model, aligned on unchanged pixels. Repeated frames receive no triangulation credit.
 
@@ -17,34 +19,34 @@ Each build has its own coordinates. To combine surveys, select an observation in
 
 ## Separate the set from the performance
 
-Orbit the room, then open **Tools → Scene time** and enable **Show people and moving objects**. Scrub **Moment** or press **Play moments** while the inspection camera stays put. Pause and orbit to examine a single pose. The performance consists of retained keyframes. Large camera moves can expose missing sides of bodies. Older projects need a new build to recover discarded foreground depth.
+Orbit the room, then open **Scene tools → Scene time** and enable **Show people and moving objects**. Scrub **Moment** or press **Play moments** while the inspection camera stays put. Pause and orbit to examine a single pose. The performance consists of retained keyframes. Large camera moves can expose missing sides of bodies. Older projects need a new build to recover discarded foreground depth.
 
 Moving pixels keep their own calibrated depth and never vote for static geometry. A depth comparison lets nearer parts of the room occlude the selected performance. Segmentation errors can leave fragments in the room or holes in a person. Person numbers are tentative tracks inferred from reprojection into recent frames. Correct labels with the brush. For a moving prop, label it and use **Move label to performance** on each relevant observation.
 
 **Keep the whole source photograph** projects the selected moment's complete image, using the accumulated room behind it. This helps preserve faces and fine details near the original camera. Turn the performance off to judge static coverage. A filled pixel can still be wrong.
 
-Both sheet formats record the selected moment. Queued views retain their individual moments. Returned performance sheets start excluded from the static set. Use Selected only to inspect a return, or enable it for its linked moment. Save a project backup to retain the full sequence. Processing and storage stay in the browser. Model files, OpenCV and selected remote media download as needed.
+Both sheet formats record the selected moment. Queued views retain their individual moments. A returned four-tile sheet keeps its link to the exported moment when that moment is present in the project. Select its frame to inspect the returned photograph. Save a project backup to retain the full sequence. Processing and storage stay in the browser. Model files, OpenCV and selected remote media download as needed.
 
 ## Camera tracking and confidence
 
-Open **Tools → Video sources → Capture & recording** to record a take. Live and Bake preview the depth splats. Choose **Scan full clip** in **Video sources** to track the camera, fit each keyframe’s inverse depth to triangulated landmarks, and build its textured mesh. The Goldberg A, B and joint presets use the same pipeline with a frozen list of training keyframes. A sideways camera move gives the tracker parallax. A pan from one position can leave it without a usable starting pair.
+Open **Scene tools → Video sources → Capture & recording** to record a take. Live and Bake preview the depth splats. Choose **Scan full clip** in **Video sources** to track the camera, fit each keyframe’s inverse depth to triangulated landmarks, and build its textured mesh. The Goldberg A, B and joint presets use the same pipeline with a frozen list of training keyframes. A sideways camera move gives the tracker parallax. A pan from one position can leave it without a usable starting pair.
 
 The tracker uses masked ORB matches, subpixel patch tracks and landmark reprojection to estimate a shared focal length, camera poses and scene geometry. A timestamped orientation or rotation-rate log can constrain a recorded take’s rotation when the landmarks agree. SegFormer masks people and several vehicle classes before tracking and surface accumulation. Segmentation can miss a moving object. All distances are relative to the set.
 
-Drag to orbit and scroll or pinch to move closer. Open **Tools → View & confidence** to inspect coverage. Coverage counts pixels reached by a surface. Four confidence bins report shares of covered pixels. Support from other cameras, depth agreement, source resolution, viewing direction and free-space contradictions affect each pixel. Gaps have zero alpha. The Goldberg reference control compares a registered camera with its original photograph. Its error display measures the current browser render, including people in the photograph. The benchmark applies a static mask.
+Drag to orbit and scroll or pinch to move closer. Open **Scene tools → View & confidence** to inspect coverage. Coverage counts pixels reached by a surface. Four confidence bins report shares of covered pixels. Support from other cameras, depth agreement, source resolution, viewing direction and free-space contradictions affect each pixel. Gaps have zero alpha. The Goldberg reference control compares a registered camera with its original photograph. Its error display measures the current browser render, including people in the photograph. The benchmark applies a static mask.
 
 ### Edit a view in a generic PNG editor
 
-1. Frame the scene and choose **Save PNG**. To change the tile width, open **Tools → Sheet options**. The top row holds the image and white-near greyscale depth. The bottom row holds OpenGL camera normals and shared segment colours. Visible low-confidence pixels stay opaque so the editor can change them.
+1. Frame the scene and choose **Export sheet**. To change the tile width, open **Scene tools → Sheet options**. The top row holds the image and white-near greyscale depth. The bottom row holds OpenGL camera normals and shared segment colours. Visible low-confidence pixels stay opaque so the editor can change them.
 2. Keep the grid and framing. Paint the image, fill transparent areas, edit greyscale depth, or reuse a segment colour from the sheet. A valid normal points toward the camera, with red increasing right and green increasing up.
-3. Use **Add files** to return the PNG. If the editor stripped the metadata, choose its **Return** layout under **Tools → Import options** in the original project first. The saved layout retains exact 16-bit camera-depth codes, the confidence map, the label table, and source IDs. Unchanged greyscale retains full depth precision. Invalid edits fall back to the saved guides. Painted gaps can take depth from the edited tile or from depth estimation on import.
-4. The return becomes a refined view at the exported camera. In its original project it fills low-confidence regions and holes first. **Prefer selected image** gives it explicit priority. Save a project backup to move sheets and their history to another browser.
+3. Use **Bring back sheet** in the original project. If the editor stripped the metadata, the app compares the image with saved exports. When several fit, select the export you edited. The saved layout retains exact 16-bit camera-depth codes, the confidence map, the label table, and source IDs. Unchanged greyscale retains full depth precision. Invalid edits fall back to the saved guides. Painted gaps can take depth from the edited tile or from depth estimation on import.
+4. The return becomes a refined view at the exported camera. In its original project it fills low-confidence regions and holes first. Select the refinement to inspect its photograph. **Apply maps to source frame** in Frame tools explicitly copies its depth and labels to an observed frame at the same camera. Save a project backup to move sheets and their history to another browser.
 
 ### Stills and multi-view sheets
 
 Use **Add files** for additional photographs. Auto segment, brush, depth wand, mask import and label projection share a label table across views. Under **Align photographs**, select a reference and alternate three well-separated static landmarks between images. Same camera copies a coincident view. An empty plate can fill a masked foreground after fitting against unchanged background. The project stores each image and sheet separately in IndexedDB.
 
-The multi-view sheet retains the earlier queue workflow. Open **Tools → Sheet options** and use **Queue this view** or add a five-angle sweep. Returned multi-view tiles start excluded and can be enabled individually. Working geometry uses up to 320 samples on the long edge. Source photographs use up to 2048 pixels. Four-tile exports allow up to 16 megapixels total.
+The multi-view sheet retains the earlier queue workflow. Open **Scene tools → Sheet options** and use **Queue this view** or add a five-angle sweep. Returned multi-view tiles start excluded and can be enabled individually. Working geometry uses up to 320 samples on the long edge. Source photographs use up to 2048 pixels. Four-tile exports allow up to 16 megapixels total.
 
 ## What happens to each frame
 
@@ -111,7 +113,7 @@ the recording becomes the source, so **Bake** works on it like any file. **Save 
 ## Sources
 
 Any take from **Rushes** (the experiment's own HLS streams, same origin), a video file of your own (it stays on your
-device), or the camera (live, or recorded with Record). Until something is chosen, a frame made earlier is shown.
+device), or the camera (live, or recorded with Record). The gallery preview plays Goldberg A. The scene opens when you choose a source or resume a saved project.
 
 ## Settings
 

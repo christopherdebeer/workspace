@@ -5,7 +5,7 @@ import { calibrate } from './pose.js';
 // A locked shot can reveal background through motion but cannot triangulate it.
 // Keep a common image plane and align relative inverse depth on unchanged areas.
 // Do not award multi-camera support for repeated pixels.
-export async function fixedSet(frames, { depth, segment, fov, status, progress, maps }) {
+export async function fixedSet(frames, { depth, segment, fov, status, progress, maps, stopped }) {
   const views = [],
     poses = [],
     first = frames[0]?.im;
@@ -15,6 +15,7 @@ export async function fixedSet(frames, { depth, segment, fov, status, progress, 
     h = Math.max(8, Math.round(w / aspect));
   let anchor;
   for (const frame of frames) {
+    if (views.length >= 2 && stopped?.()) break;
     status('Checking fixed camera · ' + (poses.length + 1) + ' / ' + frames.length);
     frame.seg ??= await segment(pixels(frame.im, frame.im.width, frame.im.height), frame.id);
     const seg = frame.seg,
@@ -120,10 +121,10 @@ export async function fixedSet(frames, { depth, segment, fov, status, progress, 
   return {
     views,
     poses,
-    frames: frames.length,
+    frames: poses.length,
     warning:
       'Fixed camera · relative depth only. ' +
-      (frames.length - views.length) +
+      (poses.length - views.length) +
       ' inconsistent frames skipped.',
   };
 }

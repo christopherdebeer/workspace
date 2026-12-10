@@ -143,34 +143,42 @@ function surfaces(W, H, data, rgb, fov) {
 // disparity, white near: the tile's grey for a camera depth, and back
 export const tileGrey = (z, [zn, zf]) => Math.max(0, Math.min(255, Math.round((255 * (1 / z - 1 / zf)) / (1 / zn - 1 / zf))));
 export const greyDepth = (v, [zn, zf]) => 1 / ((v / 255) * (1 / zn - 1 / zf) + 1 / zf);
-export function channelSheet(W, H, render, palette, fov) {
-  const c = canvas(W * 2, H * 2),
-    g = context(c);
-  const pic = canvas(W, H);
-  context(pic).drawImage(render(0), 0, 0);
-  g.drawImage(pic, 0, 0);
-  const guide = canvas(W, H);
-  context(guide).drawImage(render(5), 0, 0);
-  const data = read(guide),
-    d = new ImageData(W, H),
-    sg = new ImageData(W, H);
-  const surf = surfaces(W, H, data.data, read(pic).data, fov);
+function visibleTiles(guide, pic, palette, fov) {
+  const W = guide.width, H = guide.height;
+  const surf = surfaces(W, H, read(guide).data, read(pic).data, fov);
+  const d = new ImageData(W, H), sg = new ImageData(W, H);
   for (let j = 0; j < W * H; j++) {
     if (!surf.ok[j]) continue;
     const v = tileGrey(surf.z[j], surf.range);
     d.data.set([v, v, v, 255], 4 * j);
     sg.data.set([...palette(surf.lab[j]), 255], 4 * j);
   }
-  g.putImageData(d, W, 0);
-  g.putImageData(sg, W, H);
+  const depth = canvas(W, H), segments = canvas(W, H);
+  context(depth).putImageData(d, 0, 0);
+  context(segments).putImageData(sg, 0, 0);
+  return { depth, segments, normals: surf.normals, range: surf.range };
+}
+export function channelSheet(W, H, render, palette, fov) {
+  const c = canvas(W * 2, H * 2), g = context(c);
+  const pic = canvas(W, H), guide = canvas(W, H);
+  context(pic).drawImage(render(0), 0, 0);
+  g.drawImage(pic, 0, 0);
+  context(guide).drawImage(render(5), 0, 0);
+  const tiles = visibleTiles(guide, pic, palette, fov);
+  g.drawImage(tiles.depth, W, 0);
+  g.drawImage(tiles.segments, W, H);
   const normals = canvas(W, H);
-  context(normals).putImageData(surf.normals, 0, 0);
+  context(normals).putImageData(tiles.normals, 0, 0);
   g.drawImage(normals, 0, H);
   const confidence = canvas(W, H);
   context(confidence).drawImage(render(6), 0, 0);
   return {
     canvas: c,
-    maps: { guide: guide.toDataURL(), normals: normals.toDataURL(), confidence: confidence.toDataURL(), depthTileRange: surf.range },
+    maps: {
+      guide: guide.toDataURL(), normals: normals.toDataURL(), confidence: confidence.toDataURL(),
+      depthTile: tiles.depth.toDataURL(), segmentTile: tiles.segments.toDataURL(),
+      depthTileRange: tiles.range,
+    },
   };
 }
 // A returned sheet that lost its metadata (a JPEG out of an image model): the depth tile is grey and the normals
@@ -191,6 +199,20 @@ export function thumb(src) {
 }
 export const thumbURL = (src) => { const c = canvas(64, 32); context(c).drawImage(src, 0, 0, 64, 32); return c.toDataURL('image/png'); };
 const likeness = (a, b) => a.reduce((t, x, j) => t + x * b[j], 0);
+export async function matchSheet(im, candidates) {
+  if (candidates.length === 1) return candidates[0];
+  if (!candidates.length || candidates.some((s) => !s.thumb)) return;
+  const preview = canvas(64, 32);
+  context(preview).drawImage(im, 0, 0, im.width / 2, im.height / 2, 0, 0, 64, 32);
+  const photo = thumb(preview);
+  const ranked = await Promise.all(candidates.map(async (sheet) => ({
+    sheet, score: likeness(photo, thumb(await image(sheet.thumb))),
+  })));
+  ranked.sort((a, b) => b.score - a.score);
+  const [first, second] = ranked;
+  if (first.score > 0.75 && first.score - second.score > 0.05) return first.sheet;
+  if (first.score > 0.9999 && second.score < 0.998) return first.sheet;
+}
 export function looksLikeSheet(im) {
   const q = (x, y) => read(tile(im, x, y, 32, 16)).data;
   const d = q(1, 0),
@@ -215,6 +237,16 @@ export async function readChannels(im, s, w, h, remap, palette, opts = {}) {
   const [guide, reference, confidence] = await Promise.all(
     [image(s.guide), image(s.normals), image(s.confidence)].map(async (p) => resized(await p, w, h)),
   );
+  let [depthTile, segmentTile] = await Promise.all([s.depthTile, s.segmentTile].map(async (url) =>
+    url && resized(await image(url), w, h)));
+  if (!depthTile && s.depthTileRange && !opts.free) {
+    // Earlier exports saved the guide and range, but omitted the smoothed tiles.
+    const original = canvas(s.W, s.H);
+    context(original).drawImage(await image(s.guide), 0, 0);
+    const tiles = visibleTiles(original, tile(im, 0, 0, s.W, s.H), (k) => s.labels[k]?.rgb || palette(k), s.pose?.f);
+    depthTile = resized(tiles.depth, w, h);
+    segmentTile = resized(tiles.segments, w, h);
+  }
   const N = w * h,
     z = new Float32Array(N).fill(2),
     m = new Uint8Array(N),
@@ -235,7 +267,7 @@ export async function readChannels(im, s, w, h, remap, palette, opts = {}) {
     }
     // (grey within a JPEG's colour noise)
     const v = depth[i];
-    grey[j] = depth[i + 3] >= 128 && v > 0 && v < 255 && Math.max(v, depth[i + 1], depth[i + 2]) - Math.min(v, depth[i + 1], depth[i + 2]) <= 8 ? 1 : 0;
+    grey[j] = depth[i + 3] >= 128 && (s.depthTileRange || (v > 0 && v < 255)) && Math.max(v, depth[i + 1], depth[i + 2]) - Math.min(v, depth[i + 1], depth[i + 2]) <= 8 ? 1 : 0;
   }
   // ─── is this still the exported view? An image model asked to refine a sheet sometimes moves the camera or
   // recomposes the room. Then its depth no longer lines up with ours: correlate its greys with our disparity.
@@ -311,15 +343,24 @@ export async function readChannels(im, s, w, h, remap, palette, opts = {}) {
   const eLine = lineZ ? err(lineZ) : Infinity, eCurve = curveZ ? err(curveZ) : Infinity;
   const fitZ = eCurve < eLine ? curveZ : lineZ;
   const asCode = err(codeZ), asFit = Math.min(eLine, eCurve);
-  const sameView = photoMatch != null ? photoMatch > 0.6 : match >= 0.8 && Math.min(asCode, asFit) <= 0.18;
-  const redrawn = asCode > 0.05 && asFit < Math.min(asCode, 0.5);
+  const intact = (j) => depthTile && known[j] && grey[j] && depthTile[4 * j + 3] && depthTile[4 * j] === depth[4 * j];
+  let unchanged = 0, comparable = 0;
+  for (let j = 0; depthTile && j < N; j++) if (known[j] && grey[j]) {
+    comparable++;
+    if (intact(j)) unchanged++;
+  }
+  const native = comparable > 0 && unchanged > comparable / 2;
+  const sameView = native || (photoMatch != null ? photoMatch > 0.6 : match >= 0.8 && Math.min(asCode, asFit) <= 0.18);
+  const redrawn = !native && asCode > 0.05 && asFit < Math.min(asCode, 0.5);
   for (let j = 0; j < N; j++) {
     const v = depth[4 * j];
     if (freeRange) {
       const i = 4 * j, flat = depth[i + 3] >= 128 && Math.max(v, depth[i + 1], depth[i + 2]) - Math.min(v, depth[i + 1], depth[i + 2]) <= 8;
       if (flat) z[j] = greyDepth(Math.max(1, Math.min(254, v)), freeRange);
       else if (valid[j]) needsDepth[j] = 1;
-    } else if (redrawn && grey[j]) z[j] = fitZ(v);
+    } else if (intact(j)) continue;
+    else if (redrawn && grey[j]) z[j] = fitZ(v);
+    else if (depthTile && grey[j] && (native || asCode <= 0.05)) z[j] = codeZ(v);
     else if (!redrawn && grey[j] && asCode <= 0.05 && (!known[j] || Math.abs(v - tileOf(guide[4 * j] * 256 + guide[4 * j + 1])) > (s.depthTileRange ? 3 : 0))) z[j] = codeZ(v);
     else if (!known[j] && valid[j]) needsDepth[j] = 1;
   }
@@ -330,7 +371,7 @@ export async function readChannels(im, s, w, h, remap, palette, opts = {}) {
     for (let y = 1; y < h - 1; y++)
       for (let x = 1; x < w - 1; x++) {
         const j = y * w + x;
-        if (!grey[j] && !freeRange) continue;
+        if (!freeRange && (!grey[j] || intact(j))) continue;
         win.length = 0;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) win.push(src[j + dy * w + dx]);
         win.sort((a, b) => a - b);
@@ -387,7 +428,8 @@ export async function readChannels(im, s, w, h, remap, palette, opts = {}) {
   // ─── normals: an edited normal refines the depth only where the depth tile itself wasn't redrawn
   for (let j = 0; j < N; j++) {
     const i = 4 * j, o = which[j] >= 0 ? centres[which[j]] : null;
-    m[j] = exact[j] >= 0 ? remap(exact[j]) : o ? remap(o.label, o.name) : remap(known[j] ? guide[i + 2] : 0);
+    const originalLabel = known[j] && segmentTile && [0, 1, 2, 3].every((k) => seg[i + k] === segmentTile[i + k]);
+    m[j] = originalLabel ? remap(guide[i + 2]) : exact[j] >= 0 ? remap(exact[j]) : o ? remap(o.label, o.name) : remap(known[j] ? guide[i + 2] : 0);
     const length = Math.hypot(...[0, 1, 2].map((k) => norm[i + k] / 127.5 - 1));
     if (
       !freeRange &&

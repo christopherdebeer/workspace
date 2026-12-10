@@ -35,6 +35,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     def open_tool(group):
         if not find("#inspector").is_visible():
             click("tools")
+        find("#advanced").check()
         if find("#" + group).get_attribute("open") is None:
             find("#" + group + " summary").click()
 

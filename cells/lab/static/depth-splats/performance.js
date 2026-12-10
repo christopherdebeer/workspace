@@ -102,6 +102,27 @@ export async function followVideo(video, solve, stopped, report, preview) {
     latest = null,
     attempted = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function sample(t) {
+    x.drawImage(video, 0, 0, 64, 36);
+    const pixels = x.getImageData(0, 0, 64, 36).data;
+    // play() can resolve before drawImage paints the first decoded picture.
+    // Retry at the next poll, including when the actual scene starts on black.
+    if (!last && !pixels.some((value, i) => i % 4 === 3 && value)) return;
+    lastT = t;
+    if (preview) preview.getContext('2d').drawImage(video, 0, 0, preview.width, preview.height);
+    let delta = 0;
+    if (last)
+      for (let j = 0; j < pixels.length; j += 4) delta += Math.abs(pixels[j + 1] - last[j + 1]);
+    if (!last || delta / 2304 > 1.4) {
+      const im = document.createElement('canvas'),
+        s = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+      im.width = Math.round(video.videoWidth * s);
+      im.height = Math.round(video.videoHeight * s);
+      im.getContext('2d').drawImage(video, 0, 0, im.width, im.height);
+      frames.push({ id: t, t, im });
+      last = pixels;
+    }
+  }
   video.loop = false;
   video.muted = true;
   try {
@@ -112,24 +133,7 @@ export async function followVideo(video, solve, stopped, report, preview) {
         while (!finished && !stopped() && !video.ended && frames.length < 40) {
           if (video.error) throw Error('Video decoding failed');
           const t = video.currentTime;
-          if (video.readyState >= 2 && t - lastT >= 0.24) {
-            lastT = t;
-            x.drawImage(video, 0, 0, 64, 36);
-            if (preview) preview.getContext('2d').drawImage(video, 0, 0, preview.width, preview.height);
-            const pixels = x.getImageData(0, 0, 64, 36).data;
-            let delta = 0;
-            if (last)
-              for (let j = 0; j < pixels.length; j += 4) delta += Math.abs(pixels[j + 1] - last[j + 1]);
-            if (!last || delta / 2304 > 1.4) {
-              const im = document.createElement('canvas'),
-                s = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
-              im.width = Math.round(video.videoWidth * s);
-              im.height = Math.round(video.videoHeight * s);
-              im.getContext('2d').drawImage(video, 0, 0, im.width, im.height);
-              frames.push({ id: t, t, im });
-              last = pixels;
-            }
-          }
+          if (video.readyState >= 2 && t - lastT >= 0.24) sample(t);
           if (video.paused) break;
           await sleep(36);
         }

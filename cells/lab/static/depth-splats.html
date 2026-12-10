@@ -30,7 +30,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 #pip.hidden{opacity:0}
 #pip video,#pip canvas{width:100%;display:block;background:#000;border:1px solid var(--edge)}
 #hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted);font-size:13px;text-align:center;pointer-events:none;max-width:80vw}
-.preview #panel,.preview header,.preview #pip,.preview #hint{display:none}
+.preview #panel,.preview header,.preview #hint,.preview #view,.preview #depthview{display:none}
+.preview #pip{display:block;position:fixed;inset:0;width:100%;opacity:1}
+.preview #pip video{width:100%;height:100%;object-fit:cover;border:0}
 </style>
 </head>
 <body>
@@ -509,7 +511,7 @@ function sourceRect(w, h) {
 }
 function frameLoop(now) {
   requestAnimationFrame(frameLoop);
-  if (studioOpen) return;
+  if (studioOpen || PREVIEW) return;
   if (baked) {
     // the depth for the video's moment (by the stored times), the colour from the video itself
     const i = nearest(baked.frames, video.currentTime);
@@ -636,9 +638,10 @@ function seek(t) {
 }
 
 // ─── sources: a take from Rushes (its own HLS stream, same origin), a file, the camera ───
-let hls = null, stream = null, fileMotion = null, sourceLabel = '';
+let hls = null, stream = null, fileMotion = null, sourceLabel = '', sourceKind = '';
 async function useScript(src) { if (window.Hls) return; await new Promise((r, j) => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = j; document.head.append(s); }); }
 async function setSource(kind, url, motion = null, label = '') {
+  sourceKind = kind;
   fileMotion = motion;
   sourceLabel = label;
   hls?.destroy(); hls = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
@@ -683,18 +686,6 @@ async function rushesTakes() {
   return Object.entries(man.items).map(([url, it]) => ({ key: it.key, label: `${titles[url] ?? 'Take'} · ${it.key} · ${Math.round(it.d)} s`, url: `${base}hls-${it.key}.m3u8` }));
 }
 
-// a frame made earlier (sample.bin: its colours and depth), so there's something to look at before the model arrives
-async function sampleFrame() {
-  const res = await fetch(ASSETS + 'sample.bin'); if (!res.ok) throw Error('no sample');
-  const b = new Uint8Array(await res.arrayBuffer()), dv = new DataView(b.buffer);
-  const gw = dv.getUint16(0, true), gh = dv.getUint16(2, true), N = gw * gh;
-  if (!gw || !gh || b.length !== 4 + N * 4) throw Error('bad sample');
-  const c = canvasOf(gw, gh), x = c.getContext('2d'), im = x.createImageData(gw, gh), n = new Float32Array(N);
-  for (let i = 0; i < N; i++) { im.data[i * 4] = b[4 + i * 3]; im.data[i * 4 + 1] = b[5 + i * 3]; im.data[i * 4 + 2] = b[6 + i * 3]; im.data[i * 4 + 3] = 255; n[i] = b[4 + N * 3 + i] / 255; }
-  x.putImageData(im, 0, 0);
-  aspect = gw / gh; resetView(); setPicture(c);
-  return { gw, gh, n, t: 0 };
-}
 window.exportFrame = () => {
   // (devtool: the current frame as sample.bin, base64)
   const { gw, gh, n } = frame, N = gw * gh, c = gridColour(gw, gh), b = new Uint8Array(4 + N * 4), dv = new DataView(b.buffer);
@@ -843,6 +834,13 @@ $('time').oninput = (e) => { if (video.duration) video.currentTime = e.target.va
 $('live').onclick = () => setLive(!S.live || !!baked);
 $('bake').onclick = bake;
 let studioOpen = false, videoStarted = false;
+async function openGoldbergA() {
+  const response = await fetch(ASSETS + 'set.json');
+  if (!response.ok) throw Error('Could not load the Goldberg survey');
+  const { videos } = await response.json();
+  $('source').value = '';
+  await setSource('file', videos.A.url, null, 'Goldberg A');
+}
 async function studio(stage = 'set', preset,follow=false) {
   if(typeof recorder!=='undefined'&&recorder?.state==='recording'){status('Finish recording before building a set');return;}
   if(bakeState){status('Finish the bake first');return;}
@@ -855,14 +853,9 @@ async function studio(stage = 'set', preset,follow=false) {
     const depth = im => depthOf({c: im}, im.width / im.height);
     await openStudio({
       video, sources: $('source'), openVideoFiles, camera: openCamera,
+      seekableFile: () => (sourceKind === 'file' || sourceKind === 'take') && Number.isFinite(video.duration),
       segment: segmentOf,
-      openSample: async () => {
-        const response = await fetch(new URL('set.json', assetBase));
-        if (!response.ok) throw Error('Could not load the Goldberg survey');
-        const { videos } = await response.json();
-        $('source').value = '';
-        await setSource('file', videos.A.url, null, 'Goldberg A');
-      },
+      openSample: openGoldbergA,
       loadSources: () => { if (!videoStarted) startVideo(false); },
       choose: url => setSource('hls',url), stage, preset, follow, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
       build: async (preset, status,options={}) => {
@@ -884,7 +877,7 @@ async function studio(stage = 'set', preset,follow=false) {
           const b=baked.frames[nearest(baked.frames,t)];
           return Math.abs(t-b.t)<=.51/baked.fps?b.t:t;
         };
-        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,fixed:options.fixed,progress:options.progress});
+        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,startTime:options.startTime,sampled:options.sampled,fixed:options.fixed,progress:options.progress,stopped:options.follow?undefined:options.stopped});
         if(options.follow){
           const {followVideo}=await import(new URL('performance.js',assetBase));
           return followVideo(video,async(frames,report)=>{const r=await solve(frames,report);await options.progress(r.views);return r},options.stopped,status,options.preview);
@@ -952,16 +945,15 @@ for (const k of Object.keys(LABELS)) {
 }
 $('panel').classList.add('closed');
 
-// Capture and the gallery preview can show a depth frame before a video opens.
+// The gallery plays the source clip. Scene geometry is built on demand.
 (async () => {
-  if (PREVIEW || captureRequested) {
-    try {
-      frame = await sampleFrame();
-      dirty = true;
-      status('Goldberg A · choose a video');
-    } catch { status('choose a video'); }
+  if (PREVIEW) {
+    video.poster = ASSETS + 'goldberg-a.jpg';
+    if (!Q.has('still')) {
+      try { await openGoldbergA(); } catch (e) { status(e.message); }
+    }
+    return;
   }
-  if (PREVIEW) return;
   if (Q.has('set')) await studio('set', ['A','B','AB'].includes(Q.get('set')) ? Q.get('set') : 'A');
   else if (captureRequested) await startVideo();
   else {
