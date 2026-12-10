@@ -3,7 +3,7 @@ import { trajectory, referenceCamera } from './trajectory.js';
 import { openMovie, releaseMovie } from './pipeline.js';
 import { seekVideo } from './capture.js';
 import { rankSources, confidenceStats } from './confidence.js';
-import { channelSheet, readChannels } from './sheet.js';
+import { channelSheet, readChannels, looksLikeSheet } from './sheet.js';
 import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
 import { segment as sceneClasses } from './segment.js';
 // Depth Splats / Observations. All coordinates are relative. Camera axes right, down, forward.
@@ -1516,6 +1516,11 @@ export async function openStudio(api) {
         im = await read(file),
         w = (im.width - 2 * margin - gap * (cols - 1)) / cols,
         h = (im.height - 2 * margin - gap * (rows - 1)) / rows;
+      // (a sheet back from an image model, its metadata stripped: the latest saved sheet of its proportions)
+      if (!embedded && lastLayout === 'one') {
+        const back = [...sheets].reverse().find((x) => x.format === 'ds-sheet-2' && Math.abs(im.width / im.height / (x.W / x.H) - 1) <= 0.015);
+        if (back && looksLikeSheet(im)) s = back;
+      }
       if (s?.format === 'ds-sheet-2') {
         if (
           !validPose(s.pose) ||
@@ -1528,12 +1533,12 @@ export async function openStudio(api) {
           w = Math.max(8, Math.round(320 * Math.min(1, aspect))),
           h = Math.max(8, Math.round(320 * Math.min(1, 1 / aspect))),
           same = s.project === project;
-        const remap = (k) =>
+        const remap = (k, name) =>
           !k
             ? 0
-            : same && labels[k]?.name === s.labels[k]?.name
+            : same && s.labels[k] && labels[k]?.name === s.labels[k]?.name
               ? k
-              : labelFor(s.labels[k]?.name || 'Part ' + k);
+              : labelFor(s.labels[k]?.name || name || 'Part ' + k);
         const maps = await readChannels(im, s, w, h, remap, palette),
           o = { w, h, pose: s.pose };
         let z = maps.z;
