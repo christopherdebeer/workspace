@@ -7,7 +7,7 @@ const OUT = process.argv[2];
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   p.on('pageerror', e => console.log('pageerror', e.message));
   // LOCAL=1: serve the app's modules from this checkout (static/depth-splats/*.js) instead of the deployed ones
-  const SRC = require('path').join(__dirname, '../../static/depth-splats');
+  const SRC = process.env.LOCAL && process.env.LOCAL !== '1' ? process.env.LOCAL : require('path').join(__dirname, '../../static/depth-splats');
   const local = (url) => { const f = new URL(url).pathname.split('/').pop(); return process.env.LOCAL && url.includes('depth-splats') && fs.existsSync(`${SRC}/${f}`) ? fs.readFileSync(`${SRC}/${f}`, 'utf8') : null; };
   if (process.env.LOCAL) await p.route('**/*.js*', async (r) => { const t = local(r.request().url()); if (t == null || r.request().url().includes('studio.js')) return r.fallback(); await r.fulfill({ body: t, contentType: 'text/javascript' }); });
   await p.route('**/studio.js*', async (r) => { const res = await r.fetch(); let t = local(r.request().url()) ?? await res.text(); t = t.replace('function select(o) {', 'function select(o) { window.__ds = { items: () => items, labels: () => labels };'); await r.fulfill({ response: res, body: t, headers: { ...res.headers(), 'content-type': 'text/javascript' } }); });
