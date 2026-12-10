@@ -2,7 +2,7 @@
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
   "treeVersion": "tree:d909edd78d8b564813ed5580c3c8fb69bcc36309f1f05d498c9b07d04252e48b",
-  "syncedAt": "2026-12-10T10:07:01.584Z",
+  "syncedAt": "2026-12-10T10:07:53.192Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1403,7 +1403,7 @@
     "static/depth-splats/confidence.js": "sha256:d93652faf8c53d748da6573184c4a7195aae6cd514f015132e653c52a8805d2e",
     "static/depth-splats/fixed.js": "sha256:d863768e8d4db2fd397724cb62f50f33c8de110409cee8c1262d6eb1c4bc2bec",
     "static/depth-splats/goldberg-a.jpg": "sha256:050487db6cffdbb8004cb185492362d6770d9da52067e9ba1c775fd00e4d0989",
-    "static/depth-splats/objects.js": "sha256:320898ea38252fdaed825d9d25e7e3d9d1a2eb60ee9dad6a021ea7dcb9ec0086",
+    "static/depth-splats/objects.js": "sha256:da5b866cc7b46b0e1a85d1896bb5d839ffdc08147278f09b455c57f518beb4cd",
     "static/depth-splats/performance.js": "sha256:6f87096a7a03217a269129521730a6e551d7db280fa33303f8b57df1c8f5448d",
     "static/depth-splats/pipeline.js": "sha256:8582c93dd83fd991295b6327f5147cfaccfd1d82e6baaad948f41c7753446d91",
     "static/depth-splats/place.js": "sha256:1a4904409d74df19499935c8d441f14e47ea0bf733bd64d1c820168bf1863232",
