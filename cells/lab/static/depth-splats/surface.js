@@ -22,7 +22,7 @@ export function calibratedFrame(frame, pose, depth, worldScale, earlier = []) {
       aspect,
       pose: { R: [pose.R.slice(0, 3), pose.R.slice(3, 6), pose.R.slice(6, 9)], t: scale(pose.C, worldScale), f: pose.fov, s: 1 },
     };
-  const fit = alignedFit(view, valid, sample, worldScale, earlier) || calibrate(pose.landmarks.map(([u, v, z]) => [sample(u, v), 1 / z]));
+  const fit = alignedFit(view, valid, sample, worldScale, earlier, frame.im) || calibrate(pose.landmarks.map(([u, v, z]) => [sample(u, v), 1 / z]));
   if (!fit) return null;
   const z = new Float32Array(w * h),
     classes = new Uint8Array(w * h),
@@ -55,7 +55,7 @@ export function calibratedFrame(frame, pose, depth, worldScale, earlier = []) {
     sourceFrame: frame.id,
   };
 }
-function alignedFit(view, valid, sample, worldScale, earlier) {
+function alignedFit(view, valid, sample, worldScale, earlier, im) {
   const pairs = [];
   for (const b of earlier.slice(-8)) {
     const step = Math.max(1, Math.round(Math.sqrt((b.w * b.h * Math.min(8, earlier.length)) / 6000)));
@@ -72,7 +72,7 @@ function alignedFit(view, valid, sample, worldScale, earlier) {
   if (pairs.length < 200) return null;
   const fit = calibrate(pairs);
   if (!fit || fit.inliers < 0.3 * pairs.length) return null;
-  return { ...fit, aligned: pairs.length, bend: fitBend(pairs, fit) };
+  return { ...fit, aligned: pairs.length, bend: fitBend(pairs, fit, photoSamples(view, valid, sample, fit, im, earlier)) };
 }
 // ─── bend. Relative depth models bend a frame's surfaces differently from one frame to the next (a wall bowed by
 // ±10–25%), which a single scale and shift can't undo. A smooth multiplicative correction of inverse depth, a coarse
@@ -90,27 +90,107 @@ export function bendAt(bend, u, v) {
   for (const [k, w] of bendWeights(u, v)) r += bend[k] * w;
   return r;
 }
-function fitBend(pairs, fit) {
-  const n = BW * BH;
+// The photographs steer the bend too: a pixel carried through its depth into an earlier frame should land on the same
+// grey level there. Fitted to depth agreement alone, frames came to agree with each other but not with the pictures
+// (offline the joint fit gained on both, devtools/depth-splats/refine-offline.py). Each sample keeps how its grey
+// mismatch changes as its depth moves (a finite difference in log depth), for a few Gauss-Newton steps.
+const greys = new WeakMap();
+function grey(im, w, h) {
+  const key = im, hit = greys.get(key);
+  if (hit && hit.w === w && hit.h === h) return hit;
+  const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(im, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, v = new Float32Array(w * h);
+  for (let i = 0; i < v.length; i++) v[i] = (px[4 * i] + px[4 * i + 1] + px[4 * i + 2]) / 765;
+  const out = { w, h, v };
+  greys.set(key, out);
+  return out;
+}
+function bilinear(G, u, v) {
+  const x = Math.min(G.w - 1.001, Math.max(0, u * G.w - 0.5)), y = Math.min(G.h - 1.001, Math.max(0, v * G.h - 0.5)),
+    i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, k = j * G.w + i;
+  return (G.v[k] * (1 - fx) + G.v[k + 1] * fx) * (1 - fy) + (G.v[k + G.w] * (1 - fx) + G.v[k + G.w + 1] * fx) * fy;
+}
+function projectUV(o, p) {
+  const R = o.pose.R, s = o.pose.s ?? 1, d = [p[0] - o.pose.t[0], p[1] - o.pose.t[1], p[2] - o.pose.t[2]];
+  const x = (R[0][0] * d[0] + R[1][0] * d[1] + R[2][0] * d[2]) / s,
+    y = (R[0][1] * d[0] + R[1][1] * d[1] + R[2][1] * d[2]) / s,
+    z = (R[0][2] * d[0] + R[1][2] * d[1] + R[2][2] * d[2]) / s;
+  if (z <= 0) return null;
+  const k = 2 * Math.tan((o.pose.f * Math.PI) / 360), u = 0.5 + x / (z * k), v = 0.5 + (y * o.aspect) / (z * k);
+  return u > 0.01 && v > 0.01 && u < 0.99 && v < 0.99 ? { u, v, z } : null;
+}
+function photoSamples(view, valid, sample, fit, im, earlier) {
+  if (!im || typeof OffscreenCanvas === 'undefined') return null;
+  const refs = earlier.filter((b) => b.im).slice(-4);
+  if (!refs.length) return null;
+  const own = grey(im, 2 * view.w, 2 * view.h), out = [];
+  for (let y = 1; y < view.h; y += 3)
+    for (let x = 1; x < view.w; x += 3) {
+      const i = y * view.w + x;
+      if (!valid[i]) continue;
+      const u = (x + 0.5) / view.w, v = (y + 0.5) / view.h, q0 = fit.a * sample(u, v) + fit.b;
+      if (!(q0 > 0)) continue;
+      out.push({ i, u, v, q0, g: bilinear(own, u, v) });
+    }
+  return { view, refs, greys: refs.map((b) => grey(b.im, 2 * b.w, 2 * b.h)), samples: out };
+}
+// (each sample, at its current depth: its grey mismatch in each earlier frame that sees it unhidden, and the
+// mismatch's change per unit of log depth)
+function photoTerms(P, bend) {
+  const terms = [], e = 0.02;
+  for (const s of P.samples) {
+    const z = 1 / (s.q0 * Math.exp(bendAt(bend, s.u, s.v)));
+    const p = lift(P.view, s.i, z), pa = lift(P.view, s.i, z * Math.exp(e)), pb = lift(P.view, s.i, z * Math.exp(-e));
+    for (const [n, b] of P.refs.entries()) {
+      const G = P.greys[n], c = projectUV(b, p), ca = projectUV(b, pa), cb = projectUV(b, pb);
+      if (!c || !ca || !cb) continue;
+      const j = Math.floor(c.v * b.h) * b.w + Math.floor(c.u * b.w);
+      if (!b.valid[j] || c.z > 1.1 * b.z[j]) continue; // (hidden there, or a moving thing)
+      const r = bilinear(G, c.u, c.v) - s.g,
+        dr = (bilinear(G, ca.u, ca.v) - bilinear(G, cb.u, cb.v)) / (2 * e);
+      terms.push([s.u, s.v, r, -dr]); // (bend raises inverse depth: log depth moves by −bend)
+    }
+  }
+  return terms;
+}
+function fitBend(pairs, fit, P) {
+  const n = BW * BH, GEO = 0.25, dGeo = 0.02, dPhoto = 0.05;
   let bend = new Float64Array(n);
-  for (const keep of [0.25, 0.08]) {
+  const steps = P ? [0.25, 0.08, 0.08, 0.08] : [0.25, 0.08];
+  for (const keep of steps) {
     const A = Array.from({ length: n }, () => new Float64Array(n)), b = new Float64Array(n);
-    let used = 0;
+    let used = 0, weight = 0;
+    const add = (u, v, r, J, w) => {
+      const W = bendWeights(u, v);
+      for (const [k, wk] of W) {
+        b[k] += w * J * J * wk * r;
+        for (const [l, wl] of W) A[k][l] += w * J * J * wk * wl;
+      }
+      weight += w;
+    };
+    // depth agreement: residual log(target / q) − bend, so the step solves for the bend directly
     for (const [d, target, u, v] of pairs) {
       const q = fit.a * d + fit.b;
       if (!(q > 0 && target > 0)) continue;
-      const r = Math.log(target / q);
-      if (Math.abs(r - bendAt(bend, u, v)) > keep) continue;
-      const W = bendWeights(u, v);
-      for (const [k, w] of W) {
-        b[k] += w * r;
-        for (const [l, x] of W) A[k][l] += w * x;
-      }
+      const r = Math.log(target / q), res = r - bendAt(bend, u, v);
+      if (Math.abs(res) > keep) continue;
+      const w = (P ? GEO : 1) * Math.min(1, dGeo / Math.max(Math.abs(res), 1e-9));
+      // (Gauss-Newton on the bend itself: target r, Jacobian 1, about the current bend)
+      add(u, v, r, 1, w);
       used++;
     }
     if (used < 200) return null;
+    if (P) {
+      // photometric: r(bend + δ) ≈ r + J δ; solve for the new bend B = bend + δ: J·B = J·bend − r
+      for (const [u, v, r, J] of photoTerms(P, bend)) {
+        if (Math.abs(J) < 1e-6) continue;
+        const w = Math.min(1, dPhoto / Math.max(Math.abs(r), 1e-9));
+        add(u, v, bendAt(bend, u, v) - r / J, J, w);
+      }
+    }
     // (pulled gently towards no bend, and firmly towards a smooth one)
-    const ridge = (0.05 * used) / n, smooth = (0.5 * used) / n;
+    const ridge = (0.05 * weight) / n, smooth = (0.5 * weight) / n;
     for (let k = 0; k < n; k++) {
       A[k][k] += ridge;
       const x = k % BW, y = (k / BW) | 0;
