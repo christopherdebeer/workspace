@@ -41,7 +41,7 @@ try {
     async ({ poses, alignment, cameras, calibrating }) => {
       const { openMovie, reconstruct } = await import('./depth-splats/pipeline.js'),
         { sampleVideo, seekVideo, pixels, canvas } = await import('./depth-splats/capture.js'),
-        { segment, staticMask } = await import('./depth-splats/segment.js'),
+        { staticMask } = await import('./depth-splats/segment.js'),
         { renderer } = await import('./depth-splats/studio.js'),
         { addSurface } = await import('./depth-splats/surface.js'),
         { referenceCamera } = await import('./depth-splats/trajectory.js'),
@@ -53,11 +53,11 @@ try {
           train.map((c) => c.frame),
         );
       async function mask(im, id) {
-        const k = 'segformer-b0-q8-512-v1',
+        const k = 'segformer-tiled-sam2-wasm-v1',
           cache = await window.cacheMap(k, id);
-        if (cache) return { ...cache, ids: Uint8Array.from(cache.ids) };
-        const seg = await segment(pixels(im, im.width || im.videoWidth, im.height || im.videoHeight));
-        await window.cacheMap(k, id, { ...seg, ids: Array.from(seg.ids) });
+        if (cache) return { ...cache, ids: Uint8Array.from(cache.ids), inst: cache.inst && Uint8Array.from(cache.inst) };
+        const seg = await segmentOf(pixels(im, im.width || im.videoWidth, im.height || im.videoHeight));
+        await window.cacheMap(k, id, { ...seg, ids: Array.from(seg.ids), inst: seg.inst && Array.from(seg.inst) });
         return seg;
       }
       for (const f of frames) f.seg = await mask(f.im, f.id);

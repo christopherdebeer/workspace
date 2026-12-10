@@ -74,7 +74,34 @@ try {
     ];
   });
   assert.deepEqual(result, [[0, 0, 255, 255], [255, 0, 0, 255], [0, 0, 255, 255], 2, 3, 2, 0]);
-  console.log('Static view, nearer actor, occluded actor, guide IDs and label continuity passed.');
+  const fused = await page.evaluate(async () => {
+    const { renderer } = await import('./depth-splats/studio.js');
+    const { mergeObjects } = await import('./depth-splats/objects.js');
+    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+    const r = renderer(c), gl = c.getContext('webgl2');
+    const pose = { R: [[1,0,0],[0,1,0],[0,0,1]], t: [0,0,0], s: 1, f: 50 };
+    const confidence = [];
+    for (const seen of [[], [1], [4]]) {
+      const cloud = { n: 1, seen: Uint8Array.from(seen), pos: new Float32Array([0,0,2]),
+        col: new Uint8Array([80,80,80,0]), voxel: 0.1, id: seen[0] || 0 };
+      r.draw([], pose, 6, -1, new Uint8Array(1024).fill(255), null, false, cloud);
+      const pixel = new Uint8Array(4);
+      gl.readPixels(32, 32, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      confidence.push(pixel[3] === 255 ? pixel[0] : -1);
+      r.freeCloud(cloud);
+    }
+    const labels = [{}, ...['lamp','shelf','chair','chair'].map((cls) => ({ cls, object: true }))];
+    const views = [0,1].map((f) => {
+      const w = 80, h = 40, m = new Uint8Array(w*h);
+      for (const [label, row, start, end] of f ? [[2,2,5,12],[4,7,7,16]] : [[1,2,1,8],[3,7,1,10]])
+        for (let x = start; x <= end; x++) m[(4*row+1)*w + 4*x+1] = label;
+      return { w, h, pose, aspect: w/h, z: new Float32Array(w*h).fill(2), m };
+    });
+    return { confidence, merges: [...mergeObjects(views, labels)] };
+  });
+  assert.deepEqual(fused.merges, [[4,3]]);
+  assert(fused.confidence[0] > 0 && fused.confidence[0] < fused.confidence[1] && fused.confidence[1] < fused.confidence[2]);
+  console.log('Performance compositing, fused confidence and object association passed.');
 } finally {
   await browser.close();
 }

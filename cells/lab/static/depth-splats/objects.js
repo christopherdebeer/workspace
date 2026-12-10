@@ -126,7 +126,8 @@ export function mergeObjects(views, labels) {
     return { a, b, r: small >= 6 ? c / small : 0 };
   }).sort((p, q) => q.r - p.r);
   for (const { a, b, r } of pairs) {
-    if (r < (labels[a].cls === labels[b].cls ? 0.35 : 0.55)) break;
+    if (r < 0.35) break;
+    if (labels[a].cls !== labels[b].cls && r < 0.55) continue;
     const ra = find(a), rb = find(b);
     if (ra !== rb) root.set(Math.max(ra, rb), Math.min(ra, rb));
   }

@@ -29,7 +29,7 @@ try {
     await page.route('https://docs.opencv.org/4.12.0/opencv.js', (r) =>
       r.fulfill({ contentType: 'text/javascript', path: process.env.OPENCV_JS }),
     );
-  const version = 'segformer-b0-q8-512-v1';
+  const version = 'segformer-tiled-sam2-wasm-v1';
   await page.exposeFunction('maskCache', async (id, value) => {
     const p = resolve(work, `${version}-${id}.json`);
     if (value) {
@@ -42,11 +42,10 @@ try {
       return null;
     }
   });
-  await page.goto(base + '/depth-splats.html?preview&still');
+  await page.goto(base + '/depth-splats.html?preview&still&device=wasm');
   const rows = await page.evaluate(
     async (ids) => {
-      const { sampleVideo, trackFrames } = await import('./depth-splats/capture.js'),
-        { segment } = await import('./depth-splats/segment.js');
+      const { sampleVideo, trackFrames } = await import('./depth-splats/capture.js');
       const vid = document.createElement('video');
       vid.muted = true;
       vid.src = URL.createObjectURL(await (await fetch('/survey-A.mp4')).blob());
@@ -62,9 +61,9 @@ try {
         (s) => console.log('bench: ' + s),
         async (img, id) => {
           const old = await window.maskCache(id);
-          if (old) return { ...old, ids: Uint8Array.from(old.ids) };
-          const seg = await segment(img);
-          await window.maskCache(id, { ...seg, ids: Array.from(seg.ids) });
+          if (old) return { ...old, ids: Uint8Array.from(old.ids), inst: old.inst && Uint8Array.from(old.inst) };
+          const seg = await segmentOf(img);
+          await window.maskCache(id, { ...seg, ids: Array.from(seg.ids), inst: seg.inst && Array.from(seg.inst) });
           return seg;
         },
       );

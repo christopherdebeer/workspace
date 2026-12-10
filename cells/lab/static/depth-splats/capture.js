@@ -156,7 +156,7 @@ export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t
   commit();
   return out;
 }
-export async function trackFrames(frames, fov, log, status, segmentFrame, acceptSeed) {
+export async function trackFrames(frames, fov, log, status, segmentFrame, acceptSeed, allPairs = false) {
   if (frames.length < 2) throw Error('At least two distinct frames are needed.');
   await loadCV();
   const im = frames[0].im,
@@ -170,7 +170,7 @@ export async function trackFrames(frames, fov, log, status, segmentFrame, accept
       frame.seg ??= await segmentFrame(image, frame.id);
       tracker.add(image, staticMask(frame.seg, w, h), frame.id, motionOrientation(log, frame.t));
     }
-    return await tracker.solve(status, acceptSeed);
+    return await tracker.solve(status, acceptSeed, allPairs);
   } finally {
     tracker.close();
   }

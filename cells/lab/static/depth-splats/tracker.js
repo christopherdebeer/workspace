@@ -15,6 +15,7 @@ import {
   median,
 } from './pose.js';
 const release = (objects) => objects.forEach((x) => x?.delete());
+export class NoBaselineError extends Error {}
 export async function loadCV() {
   if (!window.cv) {
     await new Promise((ok, fail) => {
@@ -383,13 +384,15 @@ export class Tracker {
       }
     }
   }
-  async solve(progress = () => {}, acceptSeed) {
+  async solve(progress = () => {}, acceptSeed, allPairs = false) {
     const frames = this.frames,
       n = frames.length;
     let seed;
     // Start with a separated pair and advance through the clip if its opening is static or blurred.
-    for (let i = 0; i < n - 1 && !seed; i += 3) {
-      for (const step of [...new Set([Math.min(12, n - i - 1), 6, 3, 1])]) {
+    for (let i = 0; i < n - 1 && !seed; i += allPairs ? 1 : 3) {
+      const steps = new Set([Math.min(12, n - i - 1), 6, 3, 1]);
+      if (allPairs) for (let gap = n - i - 1; gap > 0; gap--) steps.add(gap);
+      for (const step of steps) {
         const j = i + step;
         if (j >= n) continue;
         const matches = this.matches(i, j),
@@ -429,7 +432,7 @@ export class Tracker {
         await new Promise((r) => setTimeout(r, 0));
       }
     }
-    if (!seed) throw Error('No triangulable pair. Move sideways past static details and try again.');
+    if (!seed) throw new NoBaselineError('No triangulable pair. Move sideways past static details and try again.');
     const [a, b, p, matches] = seed;
     this.anchor = a;
     frames[a].pose = { R: identity, C: [0, 0, 0] };

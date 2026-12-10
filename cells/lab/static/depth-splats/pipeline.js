@@ -1,6 +1,7 @@
 import { sampleVideo, trackFrames } from './capture.js';
 import { calibratedFrame, addSurface } from './surface.js';
 import { median, calibrate } from './pose.js';
+import { NoBaselineError } from './tracker.js';
 class DepthCalibrationError extends Error {}
 export async function reconstruct(frames, poses, depthOf, status, progress) {
   const anchor = poses.find(Boolean),
@@ -24,7 +25,7 @@ export async function reconstruct(frames, poses, depthOf, status, progress) {
     o.depthSource = depth.origin || 'estimated';
     addSurface(views, o);
     if (progress && views.length >= 2 && (views.length === 2 || views.length % 5 === 0))
-      await progress(views);
+      await progress(views, size);
   }
   if (views.length < 2)
     throw new DepthCalibrationError('Fewer than two keyframes have a reliable depth calibration');
@@ -80,8 +81,10 @@ export async function buildVideoSet({
   supplied,
   maps = new Map(),
   sampleTime,
+  sampled,
   progress,
   fixed,
+  stopped,
 }) {
   let frames = [],
     manifest;
@@ -107,6 +110,7 @@ export async function buildVideoSet({
       status('Selecting sharp, changing keyframes');
       frames = await sampleVideo(video, undefined, 24, sampleTime);
     }
+    sampled?.(frames);
     if (fixed && !preset) {
       const { fixedSet } = await import('./fixed.js');
       return fixedSet(frames, {
@@ -116,18 +120,58 @@ export async function buildVideoSet({
         status,
         progress,
         maps,
+        stopped,
       });
     }
-    let poses = await trackFrames(frames, fov, log, status, segment),
-      result;
-
     const loadDepth = async (im, id) => {
       if (!maps.has(id)) maps.set(id, await depth(im, id));
       return maps.get(id);
     };
+    let partial;
+    function keepPreview(warning = '') {
+      const views = [];
+      for (const view of partial.views) addSurface(views, { ...view });
+      return { ...partial, views, warning };
+    }
+    if (progress && !supplied) {
+      // Keep each solve in its own coordinate system. Reuse masks and depth for the final solve.
+      const previewCount = Math.min(12, frames.length);
+      const previewFrames = Array.from({ length: previewCount }, (_, i) =>
+        frames[Math.round(i * (frames.length - 1) / Math.max(1, previewCount - 1))]);
+      for (const count of [6, 12]) {
+        if (count >= frames.length) break;
+        // A clip can open on a near-static pan. Give the preview a chance to see the later baseline.
+        const batch = Array.from({ length: count }, (_, i) =>
+          previewFrames[Math.round(i * (previewCount - 1) / (count - 1))]);
+        try {
+          const poses = await trackFrames(batch, fov, log, status, segment, undefined, true);
+          const result = await reconstruct(batch, poses, loadDepth, status);
+          partial = { ...result, poses, frames: count, manifest };
+          await progress(result.views);
+        } catch (e) {
+          if (!(e instanceof NoBaselineError || e instanceof DepthCalibrationError)) throw e;
+        }
+        if (partial) break;
+      }
+    }
+    // Finish at a calibrated preview, including while the full batch is being masked.
+    const finished = Symbol('finished');
+    const report = (message) => {
+      if (partial && stopped?.()) throw finished;
+      status(message);
+    };
+    const publish = progress && (async (views, size) => {
+      if (partial && views.length <= partial.views.length) return;
+      if (await progress(views) !== false)
+        partial = { views: views.slice(), size, poses, frames: frames.length, manifest };
+    });
+    let poses, result;
     try {
-      result = await reconstruct(frames, poses, loadDepth, status, progress);
+      poses = await trackFrames(frames, fov, log, report, segment);
+      result = await reconstruct(frames, poses, loadDepth, report, publish);
     } catch (e) {
+      if (e === finished) return keepPreview();
+      if (e instanceof NoBaselineError && partial) return keepPreview(e.message);
       if (!(e instanceof DepthCalibrationError)) throw e;
       status('Checking alternative starting pairs against their image depth');
       const accept = async (i, j, pairs) => {
@@ -145,8 +189,15 @@ export async function buildVideoSet({
         }
         return true;
       };
-      poses = await trackFrames(frames, fov, log, status, segment, accept);
-      result = await reconstruct(frames, poses, loadDepth, status, progress);
+      try {
+        poses = await trackFrames(frames, fov, log, report, segment, accept);
+        result = await reconstruct(frames, poses, loadDepth, report, publish);
+      } catch (retry) {
+        if (retry === finished) return keepPreview();
+        if (partial && (retry instanceof NoBaselineError || retry instanceof DepthCalibrationError))
+          return keepPreview(retry.message);
+        throw retry;
+      }
     }
     let reliability;
     if (preset === 'A') {

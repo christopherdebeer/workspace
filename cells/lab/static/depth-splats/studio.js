@@ -4,7 +4,7 @@ import { openMovie, releaseMovie } from './pipeline.js';
 import { seekVideo } from './capture.js';
 import { rankSources, confidenceStats } from './confidence.js';
 import { placeView } from './place.js';
-import { channelSheet, readChannels, looksLikeSheet, thumb, thumbURL } from './sheet.js';
+import { channelSheet, readChannels, looksLikeSheet, matchSheet, thumb, thumbURL } from './sheet.js';
 import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
 import { movingClass } from './segment.js';
 import { labelObjects, mergeObjects, fuse, structure } from './objects.js';
@@ -289,22 +289,22 @@ export function renderer(canvas) {
     [
       gl.VERTEX_SHADER,
       `#version 300 es
- layout(location=0) in vec3 pos; layout(location=1) in vec4 col; layout(location=2) in float filled;
+ layout(location=0) in vec3 pos; layout(location=1) in vec4 col; layout(location=2) in float seen;
  uniform mat3 rot; uniform vec3 shift; uniform vec2 lens; uniform float px;
- out vec3 c; flat out int k; out float depth, fill;
- void main(){vec3 q=rot*pos+shift;depth=q.z;c=col.rgb;k=int(col.a*255.+.5);fill=filled;
+ out vec3 c; flat out int k; out float depth, observers;
+ void main(){vec3 q=rot*pos+shift;depth=q.z;c=col.rgb;k=int(col.a*255.+.5);observers=seen;
  gl_Position=vec4(q.xy*lens,q.z-.04,q.z);gl_PointSize=clamp(px/max(q.z,.01),1.,64.);}`,
     ],
     [
       gl.FRAGMENT_SHADER,
       `#version 300 es
- precision highp float; in vec3 c; flat in int k; in float depth, fill;
+ precision highp float; in vec3 c; flat in int k; in float depth, observers;
  uniform sampler2D palette; uniform int mode, only; out vec4 color;
  void main(){vec2 d=gl_PointCoord-.5;if(dot(d,d)>.25)discard;
    vec4 label=texelFetch(palette,ivec2(k,0),0);if(label.a<.5||(only>=0&&only!=k))discard;
    if(mode==5){float e=clamp(floor(65534.*depth/(depth+2.)+.5),1.,65533.);color=vec4(floor(e/256.),mod(e,256.),float(k),255.)/255.;return;}
    vec3 v=c;if(mode==1)v=k==0?v*.32:mix(v,label.rgb,.72);if(mode==3)v=vec3(clamp(1./depth,0.,1.));
-   if(mode==2)v=mix(v,fill>.5?vec3(.9,.42,.79):vec3(.25,.66,1.),.6);if(mode==6)v=vec3(fill>.5?.15:.8);color=vec4(v,1.);}`,
+   if(mode==2)v=mix(v,observers<.5?vec3(.9,.42,.79):vec3(.25,.66,1.),.6);if(mode==6)v=vec3(observers<.5?.15:.2+.8*(1.-exp(-.2*(observers-1.))));color=vec4(v,1.);}`,
     ],
   ]) {
     let sh = gl.createShader(type);
@@ -443,13 +443,15 @@ export function renderer(canvas) {
       gl.bufferData(gl.ARRAY_BUFFER, cloud.col, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(1);
       gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-      if (cloud.filled) {
-        b.push(gl.createBuffer());
-        gl.bindBuffer(gl.ARRAY_BUFFER, b[2]);
-        gl.bufferData(gl.ARRAY_BUFFER, cloud.filled, gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(2);
-        gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, true, 0, 0);
-      } else gl.vertexAttrib1f(2, 0);
+      // Synthetic points follow the observed voxels and have zero observers.
+      const observers = new Uint8Array(cloud.n);
+      if (cloud.seen) observers.set(cloud.seen);
+      else for (let i = 0; i < cloud.n; i++) observers[i] = cloud.filled?.[i] ? 0 : 1;
+      b.push(gl.createBuffer());
+      gl.bindBuffer(gl.ARRAY_BUFFER, b[2]);
+      gl.bufferData(gl.ARRAY_BUFFER, observers, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 0, 0);
       cloud.g = { va, b };
     }
     const C = gl.getUniformLocation.bind(gl, cloudProg),
@@ -749,7 +751,7 @@ main { display: flex; flex: 1; min-height: 0; }
 canvas { max-width: 100%; max-height: 100%; touch-action: none; }
 #gl,#edit { background: repeating-conic-gradient(#20211f 0 25%,#292a27 0 50%) 0/22px 22px; }
 #compareCanvas,#feed { position: absolute; pointer-events: none; }
-#feed { inset: 0; width: 100%; height: 100%; object-fit: contain; background: #111210; }
+#feed,#sampledPhoto { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#111210; }
 #blank {
   width: min(680px,100%);
   padding: 32px;
@@ -780,6 +782,17 @@ canvas { max-width: 100%; max-height: 100%; touch-action: none; }
 #sample span { font-size: 13px; }
 #transport { padding: 8px 16px; }
 .row #seekSource { flex: 1; min-width: 50px; }
+#frameBar { display:flex; align-items:center; gap:6px; padding:4px 12px 0; }
+#frameTitle { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+#frameBar button { font-size:12px; }
+#frameBar, #rail { flex-shrink:0; }
+#inspector.frame > :not([data-frame]), #inspector:not(.frame) > [data-frame] { display:none; }
+#frameHeading { font-size:16px; overflow-wrap:anywhere; }
+#sheetPicker { color:inherit; background:#22231f; border:1px solid var(--line); border-radius:8px; max-width:min(420px,90vw); }
+#sheetPicker::backdrop { background:#0009; }
+#sheetChoices { display:grid; gap:6px; max-height:55vh; overflow:auto; margin:10px 0; }
+#sheetChoices button { text-align:left; display:flex; gap:8px; align-items:center; }
+#sheetChoices img { width:64px; }
 #rail { display: flex; gap: 6px; overflow: auto; padding: 6px 12px; }
 #rail button {
   display: flex;
@@ -793,7 +806,9 @@ canvas { max-width: 100%; max-height: 100%; touch-action: none; }
   padding: 3px 8px 3px 3px;
 }
 #rail img { width: 42px; height: 28px; object-fit: cover; border-radius: 4px; }
-#rail .on { border-color: var(--gold); }
+#rail .on { border-color: var(--gold); background:#3c3429; }
+#rail button span { overflow:hidden; text-overflow:ellipsis; }
+#rail button[data-state=waiting] { border-style:dashed; }
 #legend { color: var(--muted); text-align: center; font-size: 12px; padding: 5px; }
 #done { align-self: center; margin: 4px; }
 footer {
@@ -855,34 +870,34 @@ aside select { max-width: 100%; }
   header { height: 46px; }
 }
 </style>
-<header><b>Depth Splats</b><nav aria-label="Scene actions"><button id="add" class="quiet" hidden>Add files</button><button id="channels" class="primary" hidden>Export sheet</button><button id="bringBack" class="quiet" hidden title="Open a sheet you refined in another tool">Bring back sheet</button><button id="tools" class="quiet" aria-controls="inspector" aria-expanded="false">Tools</button></nav><button id="finishLive" hidden>Finish</button></header>
-<main><div id="stage"><div id="well"><canvas id="gl" hidden></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><canvas id="feed" hidden></canvas>
+<header><b>Depth Splats</b><nav aria-label="Scene actions"><button id="add" class="quiet" hidden>Add files</button><button id="channels" class="primary" hidden>Export sheet</button><button id="bringBack" class="quiet" hidden title="Open a sheet you refined in another tool">Bring back sheet</button><button id="tools" class="quiet" aria-controls="inspector" aria-expanded="false">Scene tools</button></nav><button id="finishLive" hidden>Finish</button></header>
+<main><div id="stage"><div id="well"><canvas id="gl" hidden></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><img id="sampledPhoto" alt="Selected video frame awaiting its camera" hidden><canvas id="feed" hidden></canvas>
 <div id="blank"><div><h1>Open a scene</h1><p>Drop a video, image or PNG sheet here.</p><button id="openFiles" class="primary">Choose files</button></div><button id="sample"><img id="samplePhoto" alt=""><span>Play Goldberg A</span></button></div></div>
 <div id="transport" class="row" hidden><button id="watch" class="primary">Build scene</button><button id="playSource">Play</button><input id="seekSource" aria-label="Video time" type="range" min="0" step="0.01"><button id="toggleFeed">Show video</button><button id="still">Keep frame</button></div>
-<button id="done" hidden>Finish editing</button><div id="legend" hidden></div><div id="rail" aria-label="Scene images" hidden></div></div>
+<button id="done" hidden>Finish editing</button><div id="legend" hidden></div><div id="frameBar" hidden><strong id="frameTitle"></strong><button id="frameTools" aria-controls="inspector" aria-expanded="false">Frame tools</button><button id="remove">Delete frame</button></div><div id="rail" role="group" aria-label="Frames" hidden></div></div>
 <aside id="inspector" aria-label="Scene tools" hidden>
 <details name="scene-tool" id="videoOptions"><summary>Video sources</summary><div class="row"><button id="sampleSource">Play Goldberg A</button><button id="cameraIn">Use camera</button><select id="takes" aria-label="Rushes take"></select></div><button id="close">Capture &amp; recording</button>
-<p>Build scene uses the Goldberg reference frames for the sample, and picks its own frames for any other video.</p><div data-advanced><label><input id="fixed" type="checkbox"> Fixed camera · current video only</label><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · counter</option><option value="B">Goldberg B · seating</option><option value="AB">Goldberg A + B</option></select><button id="buildSet">Scan full clip</button></div></div><canvas id="previewLive" width="240" height="135" hidden></canvas><p data-advanced>For a locked shot, select Fixed camera. For a moving shot, include sideways motion.</p></details>
+<p>Build scene selects frames from the video. You can inspect them as their cameras and depth are solved.</p><div data-advanced><label><input id="fixed" type="checkbox"> Fixed camera · current video only</label><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · benchmark frames</option><option value="B">Goldberg B · benchmark frames</option><option value="AB">Goldberg A + B · benchmark frames</option></select><button id="buildSet">Scan full clip</button></div></div><canvas id="previewLive" width="240" height="135" hidden></canvas><p data-advanced>For a locked shot, select Fixed camera. For a moving shot, include sideways motion.</p></details>
 <details name="scene-tool" id="importOptions" data-advanced><summary>Import options</summary><div class="row"><select id="layout" aria-label="Import layout"><option value="one">Individual images</option><option value="grid">Split a sheet</option></select><select id="kind" aria-label="Origin"><option value="observed">Observed</option><option value="generated">Generated / refined</option></select></div>
 <div class="row" id="grid"><label>Columns <input id="cols" type="number" min="1" max="12" value="2"></label><label>Rows <input id="rows" type="number" min="1" max="12" value="2"></label><label>Gutter px <input id="gap" type="number" min="0" value="0"></label><label>Margin px <input id="margin" type="number" min="0" value="0"></label></div>
 <p>Sheets exported here come back on their own, even after an image model strips their metadata.</p>
 <label><input id="auto" type="checkbox" checked> Estimate depth on import</label><br><label><input id="autoSeg" type="checkbox"> Segment new source images on import</label></details>
 <details name="scene-tool" id="performance" hidden><summary>Scene time</summary><div class="row"><label><input type="checkbox" id="showActors"> Show people and moving objects</label><button id="playPoses">Play moments</button></div><label><input type="checkbox" id="photoPose"> Keep the whole source photograph</label><p>Use its visible surfaces and fill gaps from the set. Leave off to isolate moving subjects.</p><label>Moment <input id="moment" type="range" min="0" max="0" value="0"><output id="stamp"></output></label><p>One retained frame at a time. Pink in Evidence. Check provisional person labels and occlusions before exporting. Older sets need rebuilding to recover people.</p></details>
 <details name="scene-tool" id="displayOptions" data-scene><summary>View &amp; confidence</summary><div class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option><option value="confidence">Confidence</option></select><label><input id="fused" type="checkbox"> Fused objects</label><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button></div><p id="count"></p><div id="confidenceReadout" aria-live="off"><span id="confidenceBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="confidenceText"></span></div><button id="compareCoverage">Measure accumulation</button><p id="gain"></p><label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label><p id="legacyHint" hidden>Rebuild this older set to recover its moving subjects.</p></details>
-<details name="scene-tool" data-scene data-advanced><summary>Image &amp; depth</summary><p id="info"></p>
+<h2 id="frameHeading" data-frame></h2><details id="frameGeometry" name="frame-tool" data-scene data-frame open><summary>Image &amp; depth</summary><p id="info"></p>
 <div class="row"><input id="name" aria-label="Observation name" placeholder="Name"><label><input id="enabled" type="checkbox"> In set</label></div>
 <div class="row"><button id="estimate">Estimate depth</button><button id="depth">Depth map…</button><button id="normal">Normals…</button><button id="revert">Undo geometry</button></div>
 <label><input type="checkbox" id="invert"> Imported depth is dark near</label>
 <p>Use aligned greyscale depth or an OpenGL normal map. Flat images need depth before they have parallax.</p>
-<div class="row"><button id="plate">Add empty plate…</button><button id="fit">Refit plate</button><button id="remove">Remove</button></div>
+<div class="row"><button id="plate">Add empty plate…</button><button id="fit">Refit plate</button><button id="applyMaps" hidden>Apply maps to source frame</button></div>
 <p>Use a people-free version from the same camera. The plate fills gaps behind the original.</p></details>
-<details name="scene-tool" data-scene data-advanced><summary>Labels &amp; masks</summary><div id="poseMask" hidden><button id="isolateMotion">Move label to performance</button><p>For a moving prop, paint or choose its label on this frame. Moving it removes those pixels from static votes.</p></div><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
+<details name="frame-tool" data-scene data-frame><summary>Labels &amp; masks</summary><div id="poseMask" hidden><button id="isolateMotion">Move label to performance</button><p>For a moving prop, paint or choose its label on this frame. Moving it removes those pixels from static votes.</p></div><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
 <div class="row"><label><input type="checkbox" id="visible" checked> Visible in set</label><label><input type="checkbox" id="solo"> Solo</label></div>
 <div class="row"><button id="paint">Paint</button><button id="wand">Depth wand</button><button id="erase">Erase</button><button id="undo">Undo mask</button></div>
 <label>Brush <input type="range" id="size" min="1" max="32" value="5"></label><label>Wand tolerance <input type="range" id="tol" min="2" max="80" value="15"></label>
-<div class="row"><button id="semantic">Auto segment</button><button id="batch">Segment all sources</button><button id="mask">Add mask…</button><button id="saveMask">Save mask</button><button id="transfer">Project labels</button></div>
+<div class="row"><button id="semantic">Auto segment</button><button id="mask">Add mask…</button><button id="saveMask">Save mask</button><button id="transfer">Project labels</button></div>
 <p>Labels are shared across observations. Auto uses an optional local scene model and fills unlabelled pixels. Split people into named parts with the brush or a white-on-black mask. Project labels from the reference after alignment.</p></details>
-<details name="scene-tool" data-scene data-advanced><summary>Align photographs or sets</summary><label><input id="whole" type="checkbox"> Match 3 points for the whole video set</label><p>Copies its enabled video observations into the reference set and recomputes support. Originals stay separate. Pick static details.</p><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
+<details name="frame-tool" data-scene data-frame><summary>Align photographs or sets</summary><label><input id="whole" type="checkbox"> Match 3 points for the whole video set</label><p>Copies its enabled video observations into the reference set and recomputes support. Originals stay separate. Pick static details.</p><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
 <div class="row"><select id="ref" aria-label="Reference observation"></select><button id="match">Match 3 points</button><button id="same">Same camera</button></div>
 <div class="row"><label>Horizontal FOV <input type="number" id="fov" min="12" max="120" value="50"></label><label><input id="placed" type="checkbox"> Placed</label></div>
 <p id="alignment"></p></details>
@@ -892,8 +907,8 @@ aside select { max-width: 100%; }
 <div class="row"><label>Columns <input type="number" id="outcols" value="3" min="1" max="12"></label></div>
 <div class="row"><button id="export" class="primary">Save PNG sheet</button><button id="clear">Clear views</button></div>
 <p>Exports use the current display and visible segments. Transparent areas are unknown. Cameras, depth and segment IDs travel in the PNG. Reimports are derived and start excluded.</p></details>
-<details name="scene-tool" id="projectOptions"><summary>Project</summary><div class="row"><button id="backup">Save project</button><button id="restore">Open project…</button><button id="reset">New project</button></div><p>Browser storage can be cleared. Save a project to keep pictures, masks, poses and sheet history together.</p></details>
-<label id="advancedToggle"><input type="checkbox" id="advanced"> Show advanced tools</label></aside></main><footer><span id="msg" role="status"></span><span id="saved"></span></footer>`;
+<details name="scene-tool" id="projectOptions"><summary>Project</summary><div class="row"><button id="backup">Save project</button><button id="restore">Open project…</button><button id="batch" data-scene data-advanced>Segment all sources</button><button id="reset">New project</button></div><p>Browser storage can be cleared. Save a project to keep pictures, masks, poses and sheet history together.</p></details>
+<label id="advancedToggle"><input type="checkbox" id="advanced"> Show advanced tools</label></aside></main><dialog id="sheetPicker" aria-labelledby="sheetPrompt"><b id="sheetPrompt">Which export did you edit?</b><div id="sheetChoices"></div><form method="dialog"><button value="">Cancel</button></form></dialog><footer><span id="msg" role="status"></span><span id="saved"></span></footer>`;
 let reopen;
 export async function openStudio(api) {
   if (reopen) return reopen(api);
@@ -940,6 +955,7 @@ export async function openStudio(api) {
     match,
     undo = [],
     busy = false,
+    activeBuild = null,
     project = id(),
     base = origin(),
     yaw = 0,
@@ -968,7 +984,7 @@ export async function openStudio(api) {
     pausePoses();
     busy = true;
     syncSourceControls();
-    $('pin').disabled = true;
+    $('pin').disabled = $('remove').disabled = $('frameTools').disabled = true;
     inspector.inert = true;
     root.querySelector('nav').inert = true;
     try {
@@ -1119,17 +1135,18 @@ export async function openStudio(api) {
     return entry;
   }
   function record(full = true) {
+    const retained = items.filter((o) => !o.waiting);
     return {
       format: 'depth-studio-1',
       project,
       labels,
       pins,
       ...(full ? { sheets } : { sheetIds: sheets.map((s) => s.id) }),
-      current: cur?.id,
+      current: cur?.waiting ? retained[0]?.id : cur?.id,
       moment,
       photoPose: $('photoPose').checked,
       showActors: $('showActors').checked,
-      ...(full ? { items: items.map(itemRecord) } : { ids: items.map((o) => o.id) }),
+      ...(full ? { items: retained.map(itemRecord) } : { ids: retained.map((o) => o.id) }),
     };
   }
   async function restore(d) {
@@ -1231,19 +1248,35 @@ export async function openStudio(api) {
     for (const o of items) dirtyItems.set(o.id, o);
     save();
   }
+  function revealSelectedFrame() {
+    $('rail').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  new ResizeObserver(revealSelectedFrame).observe($('rail'));
+  $('rail').onkeydown = (event) => {
+    if (busy && !activeBuild) return;
+    const i = items.indexOf(cur);
+    const targets = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: items.length - 1 };
+    if (!Object.hasOwn(targets, event.key)) return;
+    event.preventDefault();
+    select(items[clamp(targets[event.key], 0, items.length - 1)]);
+    $('rail').querySelector('[aria-pressed=true]')?.focus();
+    save();
+  };
   function select(o) {
     pausePoses();
     moment = o?.performance || o?.id;
     if (o?.performance) $('showActors').checked = true;
     clearComparison();
     cur = o;
-    if (o) $('feed').hidden = true;
+    $('feed').hidden = !!o || !(api.video?.readyState >= 2);
+    if (!o && inspector.classList.contains('frame')) showTools(false);
     undo = [];
     tool = '';
     match = null;
     base = poseCopy(o?.pose || origin());
     yaw = pitch = zoom = 0;
     refresh();
+    revealSelectedFrame();
   }
   function changed(o = cur) {
     if (o) rr.free(o);
@@ -1320,8 +1353,11 @@ export async function openStudio(api) {
   });
 
   function reliability(anchor, contributors) {
-    if (!contributors.length || contributors.some((o) => o.preset !== 'A' || !o.support)) return;
-    return items.find((o) => o.group === anchor.group && o.reference)?.reference.reliability;
+    if (cloudFor(anchor) || !contributors.length || contributors.some((o) => o.preset !== 'A' || !o.support)) return;
+    const reference = items.find((o) => o.group === anchor.group && o.reference)?.reference;
+    const frames = new Set(contributors.map((o) => o.sourceFrame));
+    if (reference?.cameras.some((c) => c.kind === 'train' && !frames.has(`${c.clip}/${c.frame}`))) return;
+    return reference?.reliability;
   }
   let histogramTimer, lastGain;
   // ─── fused objects: the observed frames of a set gathered into one cloud per object (objects.js)
@@ -1332,7 +1368,7 @@ export async function openStudio(api) {
     cloud = null;
   }
   function cloudFor(anchor) {
-    if (!$('fused').checked || !anchor?.group || !anchor.placed) return null;
+    if (!$('fused').checked || $('single').checked || !anchor?.group || !anchor.placed) return null;
     const views = items.filter((o) => o.group === anchor.group && o.placed && o.enabled && o.kind === 'observed');
     if (views.length < 2) return null;
     const key = views.map((o) => o.id).join();
@@ -1356,7 +1392,7 @@ export async function openStudio(api) {
     poseId = activePose(),
     photo = $('photoPose').checked,
   ) {
-    if (!anchor) return;
+    if (!anchor || anchor.waiting) return;
     if (!w && lastGain !== JSON.stringify([anchor.id, p])) $('gain').textContent = '';
     let W =
         w ||
@@ -1448,9 +1484,21 @@ export async function openStudio(api) {
         groupRef.reference.cameras.map((c) => [c.clip + '/' + c.frame, `${c.clip} / ${c.frame} · ${c.kind}`]),
       );
     syncSourceControls();
-    $('rail').hidden = items.length < 2;
+    $('rail').hidden = $('frameBar').hidden = !cur;
+    const frameIndex = items.indexOf(cur);
+    $('frameTitle').textContent = cur ? `Frame ${frameIndex + 1} of ${items.length} · ${cur.name}` : '';
+    $('frameHeading').textContent = cur ? `${cur.name} · ${cur.kind}` : '';
+    $('frameTools').disabled = busy;
+    $('frameTools').title = busy ? 'Finish the build to edit frame maps' : 'Edit the selected frame';
+    $('remove').disabled = busy && !activeBuild;
+    $('remove').title = `Delete ${cur?.name || 'frame'}`;
+    $('applyMaps').hidden = !refinementSource(cur);
+    $('fit').hidden = !cur?.plateOf;
+    $('revert').disabled = !cur?.unrefined && !cur?.prev;
     for (const group of root.querySelectorAll('[data-scene]')) group.hidden = !cur;
-    show('gl', !!cur && !tool);
+    show('gl', !!cur && !cur.waiting && !tool);
+    show('sampledPhoto', !!cur?.waiting);
+    if (cur?.waiting) $('sampledPhoto').src = cur.url;
     show('edit', !!tool);
     $('done').hidden = !tool;
     $('poseMask').hidden = !cur?.actorZ;
@@ -1475,22 +1523,36 @@ export async function openStudio(api) {
       'ref',
       items.filter((o) => o !== cur).map((o) => [o.id, o.name]),
     );
-    $('rail').replaceChildren(
-      ...items.map((o) => {
-        let b = document.createElement('button'),
-          im = new Image();
-        im.src = o.url;
-        b.append(im, document.createTextNode((o.enabled && o.placed ? '● ' : '○ ') + o.name));
-        b.className = o === cur ? 'on' : '';
+    const rail = $('rail');
+    // Keep the actual buttons across selection changes and progressive updates so keyboard focus survives.
+    const buttons = new Map(Array.from(rail.children, (b) => [b.dataset.id, b]));
+    items.forEach((o, i) => {
+      let b = buttons.get(o.id);
+      if (!b) {
+        b = document.createElement('button');
+        b.dataset.id = o.id;
+        const im = new Image();
+        im.alt = '';
+        b.append(im, document.createElement('span'));
         b.onclick = () => {
-          if (!busy) {
-            select(o);
-            save();
-          }
+          if (busy && !activeBuild) return;
+          select(items.find((item) => item.id === b.dataset.id));
+          save();
         };
-        return b;
-      }),
-    );
+      }
+      buttons.delete(o.id);
+      if (rail.children[i] !== b) rail.insertBefore(b, rail.children[i] || null);
+      if (b.firstChild.getAttribute('src') !== o.url) b.firstChild.src = o.url;
+      b.lastChild.textContent = o.name;
+      b.dataset.state = o.waiting ? 'waiting' : o.placed ? 'placed' : 'separate';
+      b.title = `${o.name} · ${o.waiting ? 'awaiting camera' : o.kind + (o.placed && o.enabled ? ' · in set' : ' · separate')}`;
+      b.setAttribute('aria-label', b.title);
+      b.setAttribute('aria-pressed', String(o === cur));
+      b.tabIndex = o === cur ? 0 : -1;
+      b.classList.toggle('on', o === cur);
+      b.disabled = busy && !activeBuild;
+    });
+    for (const b of buttons.values()) b.remove();
     $('name').value = cur?.name || '';
     $('enabled').checked = !!cur?.enabled;
     $('placed').checked = !!cur?.placed;
@@ -1524,12 +1586,14 @@ export async function openStudio(api) {
         return b;
       }),
     );
-    $('legend').textContent = tool
+    $('legend').textContent = cur?.waiting ? 'Source photograph · awaiting camera' : tool
       ? match
         ? matchHint()
         : 'Editing source mask · ' + tool + ' · ' + labels[selected()].name
       : $('mode').selectedIndex === 2
-        ? 'Blue · preferred source    Green · other source    Amber · generated or returned    Checks · unknown'
+        ? cloudFor(cur)
+          ? 'Blue · observed surface    Pink · structural fill    Checks · unknown'
+          : 'Blue · preferred source    Green · other source    Amber · generated or returned    Checks · unknown'
         : 'Drag to orbit · wheel or pinch to move closer';
     if (cur) {
       if (tool) editDraw();
@@ -1628,7 +1692,7 @@ export async function openStudio(api) {
     );
   }
   const samePose = (a, b) =>
-    !!a && !!b && [0, 1, 2].every((r) => Math.abs(a.t[r] - b.t[r]) < 1e-3 && [0, 1, 2].every((c) => Math.abs(a.R[r][c] - b.R[r][c]) < 1e-3));
+    !!a && !!b && Math.abs(a.f - b.f) < 1e-3 && Math.abs(a.s - b.s) < 1e-3 && [0, 1, 2].every((r) => Math.abs(a.t[r] - b.t[r]) < 1e-3 && [0, 1, 2].every((c) => Math.abs(a.R[r][c] - b.R[r][c]) < 1e-3));
   // A refined sheet of an observed frame, at that frame's camera: its depth (fitted to the frame's), and its segment
   // outlines. People keep the identities the set gave them (Person 1, Person 2 …) but take the sheet's cut-outs;
   // static regions take the sheet's finer labels. Which pixels are performance and which are set follows the new
@@ -1646,43 +1710,73 @@ export async function openStudio(api) {
     // (the old label each new region mostly covers)
     const votes = new Map();
     for (let i = 0; i < N; i++) {
-      const k = m[at(i)], v = votes.get(k) || new Map();
+      const j = at(i);
+      if (!valid[j]) continue;
+      const k = m[j], v = votes.get(k) || new Map();
       v.set(o.m[i], (v.get(o.m[i]) || 0) + 1);
       votes.set(k, v);
     }
     // (the largest new region over each old label keeps that label, so labels the other frames share stay shared;
     // the rest are objects the sheet separated, and keep their new labels)
-    const map = new Map(), people = new Set(), keeper = new Map();
+    const map = new Map(), keeper = new Map();
     for (const [k, v] of votes) {
       const [old, n] = [...v.entries()].sort((a, b) => b[1] - a[1])[0];
       map.set(k, moving(old) ? old : k);
       if (!moving(old) && old && n > (keeper.get(old)?.[1] || 0)) keeper.set(old, [k, n]);
     }
     for (const [old, [k]] of keeper) map.set(k, old);
-    for (const k of map.values()) if (moving(k)) people.add(k);
     o.unrefined = {
       z: o.z.slice(), m: o.m.slice(), autoLabels: o.autoLabels?.slice(), valid: o.valid?.slice(),
       actorZ: o.actorZ?.slice(), photoZ: o.photoZ?.slice(), depth: o.depth,
     };
     reviseSurface(o, () => {
       for (let i = 0; i < N; i++) {
-        const j = at(i), k = map.get(m[j]), d = gain * z[j], person = moving(k);
+        const j = at(i);
+        if (!valid[j]) continue;
+        const k = map.get(m[j]), d = gain * z[j], person = moving(k);
         o.m[i] = k;
         if (o.autoLabels) o.autoLabels[i] = person ? 2 : 0;
         if (o.actorZ) {
-          o.photoZ[i] = d;
+          if (o.photoZ) o.photoZ[i] = d;
           o.actorZ[i] = person ? d : 0;
-          o.valid[i] = !person && valid[j] ? 255 : 0;
+          o.valid[i] = person ? 0 : 255;
           o.z[i] = o.valid[i] ? d : 1;
-        } else o.z[i] = d;
+        } else {
+          o.z[i] = d;
+          if (o.valid) o.valid[i] = 255;
+        }
       }
       o.depth = 'refined from sheet';
     });
     rr.free(o);
     save(o);
     select(o);
-    const before = new Set(o.unrefined.m), fresh = new Set([...map.values()].filter((k) => !before.has(k)));
-    return { people: people.size, segments: fresh.size };
+  }
+  function refinementSource(o) {
+    if (o?.kind !== 'refined' || !o.placed || !o.valid) return;
+    const sheet = sheets.find((s) => s.id === o.sheet && s.project === project);
+    return sheet && items.find((v) => v.id === sheet.anchor && v.kind === 'observed' && samePose(v.pose, o.pose) && samePose(v.pose, sheet.pose));
+  }
+  on('applyMaps', () => {
+    const o = need(), source = refinementSource(o);
+    if (!source || !confirm(`Apply depth and labels from ${o.name} to ${source.name}?`)) return;
+    mergeRefinement(source, o.z, o.m, o.valid, o.w, o.h);
+    msg(`Updated maps on ${source.name}. Undo geometry is available this session.`);
+  });
+  function chooseSheet(candidates) {
+    const dialog = $('sheetPicker');
+    $('sheetChoices').replaceChildren(...candidates.map((sheet) => {
+      const b = document.createElement('button');
+      if (sheet.thumb) { const im = new Image(); im.alt = ''; im.src = sheet.thumb; b.append(im); }
+      b.append(sheet.name);
+      b.onclick = () => dialog.close(sheet.id);
+      return b;
+    }));
+    dialog.returnValue = '';
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => resolve(candidates.find((s) => s.id === dialog.returnValue)), { once: true });
+      dialog.showModal();
+    });
   }
   async function imports(files, returning = false) {
     if (!files.length) return;
@@ -1705,12 +1799,12 @@ export async function openStudio(api) {
         im = await read(file),
         w = (im.width - 2 * margin - gap * (cols - 1)) / cols,
         h = (im.height - 2 * margin - gap * (rows - 1)) / rows;
-      // (a sheet back from an image model, its metadata stripped: the latest saved sheet of its proportions)
-      if (!embedded && (lastLayout === 'one' || returning)) {
-        const saved = [...sheets].reverse().filter((x) => x.format === 'ds-sheet-2'),
-          back = saved.find((x) => Math.abs(im.width / im.height / (x.W / x.H) - 1) <= 0.015);
-        if (back && (returning || looksLikeSheet(im))) s = back;
-        else if (returning) throw Error(saved.length ? 'This image doesn\'t have the proportions of an exported sheet. Keep the four tiles and their framing.' : 'Export a sheet first.');
+      if (!s && (returning || (lastLayout === 'one' && looksLikeSheet(im)))) {
+        const candidates = sheets.filter((x) => x.format === 'ds-sheet-2' && Math.abs(im.width / im.height / (x.W / x.H) - 1) <= 0.015);
+        if (candidates.length) {
+          s = await matchSheet(im, candidates) || await chooseSheet(candidates);
+          if (!s) { reports.push('Sheet import cancelled.'); continue; }
+        } else if (returning) throw Error(sheets.length ? 'Keep the four tiles and their original framing.' : 'Export a sheet first.');
       }
       if (s?.format === 'ds-sheet-2') {
         if (
@@ -1765,6 +1859,7 @@ export async function openStudio(api) {
           const view = await create(maps.photo, file.name.replace(/\.\w+$/, '') + ' · new angle', {
             kind: 'refined',
             sourceFile: file.name,
+            parent: s.anchor, parents: s.sources, sourceKeyframes: s.keyframes,
             sheet: s.id,
             pose: { ...origin(), f: s.pose.f },
             placed: false,
@@ -1798,15 +1893,6 @@ export async function openStudio(api) {
             select(ref);
             reports.push(`New angle from ${file.name}${added}: placed in the scene from ${placed.inliers} shared details. It fills in behind what the scene's own frames can see; select it in the strip to inspect it.`);
           } else if (!ref) reports.push(`New angle from ${file.name}${added}: opened as its own view. To merge it, use Align in advanced tools.`);
-          count++;
-          continue;
-        }
-        // (the frame itself, redrawn at its own camera: rewrite its maps rather than adding a second picture of it)
-        if (same && anchor?.kind === 'observed' && samePose(anchor.pose, s.pose)) {
-          const n = mergeRefinement(anchor, z, maps.m, maps.valid, w, h);
-          reports.push(
-            `Refined ${anchor.name} from ${file.name}: its depth and segments now come from the sheet${n.segments ? `, ${n.segments} new segment${n.segments > 1 ? 's' : ''}` : ''}${n.people ? `, ${n.people} people re-cut` : ''}${anchor.support ? '; the set\'s surfaces were recomputed' : ''}. Undo geometry (advanced tools › Image & depth) reverts it this session.`,
-          );
           count++;
           continue;
         }
@@ -1940,7 +2026,7 @@ export async function openStudio(api) {
           }
       }
     }
-    const done = reports.length && reports.length === count ? reports.join(' ') : `${count} added.`;
+    const done = reports.length >= count && reports.length ? reports.join(' ') : `${count} added.`;
     msg(errors.length ? `${done} Some maps unavailable. ${errors[0]}` : done);
   }
   async function openFiles(files) {
@@ -2052,9 +2138,11 @@ export async function openStudio(api) {
     }),
   );
   on('fit', () => fit(need()));
-  on('remove', () => {
+  function removeFrame() {
     let o = need();
-    if (!confirm('Remove ' + o.name + ' and its queued views from this project?')) return;
+    const index = items.indexOf(o);
+    if (!confirm(`Delete ${o.name} and its queued views from this project?`)) return;
+    if (activeBuild && o.group === activeBuild.group) activeBuild.excluded.add(o.sourceFrame);
     rr.free(o);
     removed.add(o.id);
     dirtyItems.delete(o.id);
@@ -2069,9 +2157,16 @@ export async function openStudio(api) {
       items = items.filter((x) => x !== o);
     });
     pins = pins.filter((v) => v.anchor !== o.id && v.performance !== o.id);
-    select(items[0]);
+    for (const frame of items) if (frame.performance === o.id) {
+      frame.performance = null;
+      frame.enabled = false;
+      dirtyItems.set(frame.id, frame);
+    }
+    select(items[Math.min(index, items.length - 1)]);
     save();
-  });
+    msg(`Deleted ${o.name}.`);
+  }
+  $('remove').onclick = () => activeBuild ? removeFrame() : run(removeFrame);
   for (let k of ['enabled', 'placed', 'name', 'fov'])
     $(k).onchange = () => {
       if (!cur) return;
@@ -2636,14 +2731,21 @@ export async function openStudio(api) {
     api.close();
   };
   const inspector = $('inspector');
-  function showTools(open) {
+  function showTools(open, frame = false) {
+    const wasFrame = inspector.classList.contains('frame');
     inspector.hidden = !open;
-    $('tools').setAttribute('aria-expanded', String(open));
-    if (open) (inspector.querySelector('details[open]:not([hidden]) > summary') || inspector.querySelector('summary')).focus();
-    else $('tools').focus();
+    inspector.classList.toggle('frame', open && frame);
+    inspector.setAttribute('aria-label', frame ? 'Selected frame tools' : 'Scene tools');
+    $('tools').setAttribute('aria-expanded', String(open && !frame));
+    $('frameTools').setAttribute('aria-expanded', String(open && frame));
+    if (open) {
+      const summaries = [...inspector.querySelectorAll('details > summary')].filter((el) => el.getClientRects().length);
+      (summaries.find((el) => el.parentNode.open) || summaries[0])?.focus();
+    } else $(wasFrame && cur ? 'frameTools' : 'tools').focus();
     if (cur) draw();
   }
-  $('tools').onclick = () => showTools(inspector.hidden);
+  $('tools').onclick = () => showTools(inspector.hidden || inspector.classList.contains('frame'));
+  $('frameTools').onclick = () => showTools(inspector.hidden || !inspector.classList.contains('frame'), true);
   {
     let on = false;
     try { on = localStorage.getItem('depthSplatsAdvanced') === '1'; } catch {}
@@ -2655,7 +2757,7 @@ export async function openStudio(api) {
     };
   }
   host.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !inspector.hidden) showTools(false);
+    if (event.key === 'Escape' && !$('sheetPicker').open && !inspector.hidden) showTools(false);
   });
   $('displayOptions').ontoggle = () => { if (cur && !inspector.hidden) draw(); };
   $('samplePhoto').src = new URL('goldberg-a.jpg', import.meta.url).href;
@@ -2664,7 +2766,7 @@ export async function openStudio(api) {
     $('transport').hidden = !ready;
     $('blank').hidden = !!cur || ready;
     $('add').hidden = !cur && !ready;
-    $('channels').hidden = !cur || !!tool || !$('feed').hidden;
+    $('channels').hidden = !cur || cur.waiting || !!tool || !$('feed').hidden;
     $('bringBack').hidden = $('channels').hidden || !sheets.some((x) => x.format === 'ds-sheet-2');
     $('toggleFeed').hidden = !cur;
     $('toggleFeed').textContent = $('feed').hidden ? 'Show video' : 'Show scene';
@@ -2683,7 +2785,7 @@ export async function openStudio(api) {
     const openSample = async () => {
       msg('Opening Goldberg A…');
       await api.openSample();
-      sampleSrc = video.currentSrc || video.src;
+      sampleSrc = video.src;
       syncTakes();
       if (!inspector.hidden) showTools(false);
       video.play().catch((e) => { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') fail(e); });
@@ -2721,6 +2823,8 @@ export async function openStudio(api) {
     video.addEventListener('emptied', () => { feed.hidden = true; syncSourceControls(); });
     video.addEventListener('error', () => { feed.hidden = true; syncSourceControls(); msg('This video could not be opened.'); });
     video.addEventListener('durationchange', () => { syncTime(); syncSourceControls(); });
+    video.addEventListener('canplay', syncSourceControls);
+    video.addEventListener('seeked', syncSourceControls);
     for (const event of ['play', 'pause']) video.addEventListener(event, syncSourceControls);
     for (const event of ['timeupdate', 'seeked']) video.addEventListener(event, () => { syncTime(); paint(); });
     video.addEventListener('play', function animate() {
@@ -2737,8 +2841,8 @@ export async function openStudio(api) {
     on('watch', async () => {
       feed.hidden = false;
       paint();
-      // (the sample has hand-picked reference frames: use them. Any other video: pick frames while it plays.)
-      if (sampleSrc && (video.currentSrc || video.src) === sampleSrc) return buildSet('A');
+      // Use the original sample video. The reference frame split is only used by the benchmark preset.
+      if (sampleSrc && (video.currentSrc || video.src) === sampleSrc) return buildSet('', false, 'Goldberg A');
       try { await buildSet('', true); }
       catch (e) {
         if (cur || video.readyState < 2) throw e;
@@ -2751,15 +2855,43 @@ export async function openStudio(api) {
     syncTime();
   }
   mountVideo();
-  async function buildSet(preset, follow = false) {
+  async function buildSet(preset, follow = false, sourceName = '') {
     const group = id(),
       cache = new WeakMap(),
       ids = new Map(),
       names = [],
       person = labelFor('Person'),
       objectCache = new Map();
-    let current = [];
-    function publish(views) {
+    let current = [], published = false;
+    const excluded = new Set(), candidates = new Map();
+    const frameName = (key, time) => preset ? `Goldberg ${key}` : `${sourceName || 'Frame'} · ${time.toFixed(2)} s`;
+    function sampled(frames) {
+      const first = candidates.size === 0;
+      for (const frame of frames) {
+        if (candidates.has(frame.id) || excluded.has(frame.id)) continue;
+        const frameId = id(), aspect = frame.im.width / frame.im.height;
+        ids.set(frame.id, frameId);
+        const width = Math.min(640, frame.im.width);
+        const o = { id: frameId, sourceFrame: frame.id, group, waiting: true, kind: 'observed',
+          name: frameName(frame.id, frame.t), aspect, pose: origin(),
+          url: canvasImage(frame.im, width, Math.max(1, Math.round(width / aspect))).toDataURL('image/jpeg', 0.85) };
+        candidates.set(frame.id, o);
+        items.push(o);
+      }
+      if (first && candidates.size) select(candidates.values().next().value);
+      else refresh();
+    }
+    function publish(views, final = false) {
+      // Solving can still use a deleted camera. Only retained frames contribute to the scene's evidence.
+      if (views.some((v) => excluded.has(v.sourceFrame))) {
+        const retained = [];
+        for (const v of views) {
+          if (excluded.has(v.sourceFrame)) continue;
+          if (v.support) addSurface(retained, { ...v });
+          else retained.push(v);
+        }
+        views = retained;
+      }
       let nextPerson = 0,
         previous = new Map();
       const done = [];
@@ -2773,7 +2905,8 @@ export async function openStudio(api) {
           id: ids.get(v.sourceFrame),
           group,
           preset,
-          name: preset ? `Goldberg ${v.sourceFrame}` : `Frame ${v.sourceTime.toFixed(2)} s`,
+          name: frameName(v.sourceFrame, v.sourceTime),
+          sourceClip: v.sourceClip || sourceName || undefined,
           url: cache.get(v.im),
           m,
           autoLabels: new Uint8Array(m.length).fill(1),
@@ -2808,19 +2941,28 @@ export async function openStudio(api) {
         if (!keep.has(o.id)) removed.add(o.id);
       }
       items = items.filter((o) => o.group !== group);
-      items.push(...built);
+      const solved = new Map(built.map((o) => [o.sourceFrame, o]));
+      const listed = final || !candidates.size ? built : [...candidates.values()]
+        .filter((o) => !excluded.has(o.sourceFrame)).map((o) => solved.get(o.sourceFrame) || o);
+      items.push(...listed);
       current = built;
       for (const o of built) dirtyItems.set(o.id, o);
-      if (cur?.group === group) {
-        cur = built.find((o) => o.id === cur.id) || built[0];
+      if (listed.length && cur?.group === group) {
+        cur = listed.find((o) => o.id === cur.id) || listed[0];
         base = poseCopy(cur.pose);
         refresh();
-      } else {
+      } else if (!listed.length && cur?.group === group) {
+        select(items.at(-1));
+      } else if (built.length && (!cur || !published)) {
         select(built[0]);
+      } else {
+        refresh();
       }
+      published = true;
       save();
       return built;
     }
+    activeBuild = { group, excluded };
     inspector.inert = false;
     for (const node of inspector.children) node.inert = node !== $('performance');
     msg(follow ? 'Sampling playback. Waiting for enough parallax…' : 'Preparing video…');
@@ -2835,18 +2977,27 @@ export async function openStudio(api) {
         fixed: !preset && $('fixed').checked,
         follow,
         preview: $('previewLive'),
+        sampled,
         stopped: () => finish,
         progress: async (views) => {
+          if (!cur?.waiting && cur?.group === group && !views.some((v) => v.sourceFrame === cur.sourceFrame)) return false;
           publish(views);
+          $('finishLive').hidden = false;
           await new Promise((r) => setTimeout(r, 30));
         },
       });
+    } catch (error) {
+      items = items.filter((o) => !o.waiting);
+      if (cur?.waiting) select(current.find((o) => items.includes(o)) || items.at(-1));
+      save();
+      throw error;
     } finally {
+      activeBuild = null;
       $('finishLive').hidden = true;
       $('previewLive').hidden = true;
     }
-    const built = publish(result.views);
-    if (preset) {
+    const built = publish(result.views, true);
+    if (preset && built.length) {
       const cameras = result.manifest.sets[preset].cameras,
         train = result.poses.map((p) => p && cameras.find((c) => `${c.clip}/${c.frame}` === p.id));
       if (train.filter(Boolean).length >= 3) {

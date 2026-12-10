@@ -19,8 +19,8 @@ try {
     await d.saveAs(path);
     return path;
   };
-  const upload = async (file) => {
-    const [fc] = await Promise.all([p.waitForEvent('filechooser'), $('#add').click()]);
+  const upload = async (file, button = '#add') => {
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), $(button).click()]);
     await fc.setFiles(file);
   };
   await $('#openFiles').waitFor();
@@ -38,11 +38,13 @@ try {
   assert(await p.evaluate(() => video.paused));
   assert.equal(await $('#channels').isVisible(), false);
   await $('#tools').click();
+  await $('#advanced').check();
   await $('#importOptions summary').click();
   await $('#auto').uncheck();
   await $('#still').click();
   await $('#channels').waitFor();
-  assert.equal(await $('#rail').isVisible(), false);
+  assert(await $('#rail').isVisible());
+  assert(await $('#remove').isVisible());
   await $('#sheetOptions summary').click();
   await $('#width').selectOption('512');
   await p.keyboard.press('Escape');
@@ -73,11 +75,15 @@ try {
     },
     (await readFile(sheet)).toString('base64'),
   );
-  await $('#tools').click();
-  await $('#importOptions summary').click();
-  await $('#layout').selectOption({ index: 2 });
-  await $('#tools').click();
-  await upload({ name: 'generic-editor.png', mimeType: 'image/png', buffer: Buffer.from(edited, 'base64') });
+  // A second export at the same camera has the same fingerprint. Require a choice.
+  await $('#rail button').first().click();
+  await download('#channels', 'other.png');
+  const generic = { name: 'generic-editor.png', mimeType: 'image/png', buffer: Buffer.from(edited, 'base64') };
+  await upload(generic, '#bringBack');
+  await $('#sheetPicker button').last().click();
+  assert.equal(await $('#rail button').count(), 2);
+  await upload(generic, '#bringBack');
+  await $('#sheetChoices button').first().click();
   await $('#rail button').nth(2).waitFor();
   await $('#tools').click();
   await $('#projectOptions summary').click();
@@ -87,6 +93,9 @@ try {
   assert.equal(backup.sheets[0].format, 'ds-sheet-2');
   assert(backup.sheets[0].confidence);
   assert.equal(plain.kind, 'refined');
+  assert.notEqual(edit.url, plain.url, 'the painted photograph is kept');
+  assert.equal(source.kind, 'observed');
+  assert.equal(source.depth, 'flat');
   assert.deepEqual(edit.parents, [source.id]);
   assert.equal(edit.sheet, plain.sheet);
   assert(edit.enabled && plain.placed);
@@ -134,6 +143,44 @@ try {
     { url: backup.sheets[0].guide, w: plain.w, h: plain.h, z: plain.z },
   );
   assert.equal(exact, 0, 'every unchanged valid sample must match its 16-bit guide');
+  const precision = await p.evaluate(async () => {
+    const { channelSheet, matchSheet, readChannels, thumbURL } = await import('./depth-splats/sheet.js');
+    const W = 192, H = 96;
+    const canvas = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const photo = canvas(), guide = canvas(), other = canvas(), g = guide.getContext('2d');
+    const data = g.createImageData(W, H), expected = new Float32Array(W * H);
+    const paint = photo.getContext('2d');
+    paint.fillStyle = 'white';
+    paint.fillRect(0, 0, W/2, H);
+    other.getContext('2d').fillRect(0, 0, W, H);
+    for (let j = 0; j < expected.length; j++) {
+      const x = j % W, y = Math.floor(j / W);
+      const z = 1.6 + 0.6*x/W + 0.03*Math.sin(1.1*x) + 0.02*Math.cos(0.9*y);
+      const q = Math.round(65534*z/(z+2));
+      expected[j] = 2*q/(65534-q);
+      data.data.set([q >> 8, q & 255, 0, 255], 4*j);
+    }
+    g.putImageData(data, 0, 0);
+    const colour = () => [90,90,90];
+    const pack = channelSheet(W,H,(mode) => mode === 0 ? photo : guide,colour,50);
+    const sheet = { W,H, id:'first', labels:[{name:'Room'}], thumb:thumbURL(photo), ...pack.maps };
+    const matched = await matchSheet(pack.canvas, [sheet, {id:'newer',thumb:thumbURL(other)}]);
+    const decode = async (s) => (await readChannels(pack.canvas,s,W,H,(k) => k,colour)).z;
+    const z = await decode(sheet);
+    const legacy = { ...sheet };
+    delete legacy.depthTile; delete legacy.segmentTile;
+    const prior = await decode(legacy);
+    const g2 = pack.canvas.getContext('2d');
+    g2.fillStyle = 'black';
+    g2.fillRect(W+W/2,H/2,1,1);
+    const edited = await decode(sheet), j = (H/2)*W+W/2;
+    return {
+      untouched: z.every((v,i) => v === expected[i]) && prior.every((v,i) => v === expected[i]),
+      edit: edited[j] !== z[j] && edited.every((v,i) => i === j || v === expected[i]),
+      matched: matched?.id,
+    };
+  });
+  assert.deepEqual(precision, { untouched: true, edit: true, matched: 'first' });
   await p.waitForFunction(() =>
     [...document.querySelectorAll('div')].some(
       (d) => d.shadowRoot?.getElementById('saved')?.textContent === 'Saved locally',
@@ -156,6 +203,37 @@ try {
   await p.waitForFunction(() => !video.seeking && video.currentTime > 9);
   assert.equal(await $('#watch').isEnabled(), true);
   assert.equal(await $('#rail button').count(), 3);
+  await $('#rail button').nth(1).click();
+  await $('#frameTools').click();
+  assert(await $('#estimate').isVisible());
+  assert.equal(await $('#projectOptions').isVisible(), false);
+  assert.equal(await $('#name').inputValue(), plain.name);
+  await $('#rail button').last().click();
+  assert.equal(await $('#name').inputValue(), edit.name);
+  assert.equal(await $('#rail button').last().getAttribute('aria-pressed'), 'true');
+  p.once('dialog', (dialog) => dialog.accept());
+  await $('#applyMaps').click();
+  assert.equal(await $('#name').inputValue(), source.name);
+  assert.match(await $('#info').innerText(), /refined from sheet/);
+  await $('#revert').click();
+  assert.match(await $('#info').innerText(), /flat/);
+  await $('#rail button').first().press('End');
+  assert.equal(await $('#name').inputValue(), edit.name);
+  const deleteFrame = async () => {
+    p.once('dialog', (dialog) => dialog.accept());
+    await $('#remove').click();
+  };
+  await deleteFrame();
+  assert.equal(await $('#name').inputValue(), plain.name);
+  await deleteFrame();
+  assert.equal(await $('#rail button').count(), 1);
+  await $('#saved').getByText('Saved locally').waitFor();
+  await p.reload();
+  await $('#rail button').first().waitFor();
+  assert.equal(await $('#rail button').count(), 1);
+  await deleteFrame();
+  await $('#openFiles').waitFor();
+  assert.equal(await $('#frameBar').isVisible(), false);
   assert.deepEqual(errors, []);
   console.log(
     'PNG round trip, saved layout, depth edit, lineage and reload passed. Screenshot ' +

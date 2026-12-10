@@ -95,18 +95,18 @@ Seeds are fixed (COLMAP 0, RANSAC 0); versions are recorded in each audit JSON.
 
 ## Browser benchmark on survey A
 
-The tracker received 25 training images, their scene masks and a starting horizontal field of view of 50°. Its final estimate was 46.70°. One similarity transform aligned the resulting camera centres to the independent COLMAP solve. All 25 cameras registered. Centre RMS error was 0.00354 of the survey baseline and median rotation error was 1.04°. The provisional thresholds are 90% registration, 0.05 baseline RMS and 2° median rotation. COLMAP supplies a reference reconstruction in relative units.
+The tracker received 25 training images, tiled SegFormer and SAM2 masks, and a starting horizontal field of view of 50°. Its final estimate was 47.18°. One similarity transform aligned the resulting camera centres to the independent COLMAP solve. All 25 cameras registered. Centre RMS error was 0.00529 of the survey baseline and median rotation error was 1.15°. The provisional thresholds are 90% registration, 0.05 baseline RMS and 2° median rotation. COLMAP supplies a reference reconstruction in relative units.
 
-The frozen browser set contained 25 surfaces. At 1018×508 on 24 held-out cameras it covered 99.78% of 9,135,714 eligible pixels. Evaluation excludes masked dynamic classes and a 3% frame border. A covered pixel can still have the wrong appearance. The luminance tolerance below is 10 on a 0–255 scale.
+The frozen browser set contained 25 surfaces. At 1018×508 on 24 held-out cameras it covered 98.87% of 8,347,796 eligible pixels. Evaluation excludes masked dynamic classes and a 3% frame border. The luminance tolerance below is 10 on a 0–255 scale.
 
 | Browser confidence score | Covered pixels | Mean absolute luminance error | Within tolerance |
 |---|---:|---:|---:|
-| 0–0.25 | 582,651 | 30.53 | 29.4% |
-| 0.25–0.50 | 3,679,724 | 23.68 | 42.9% |
-| 0.50–0.75 | 3,509,799 | 22.09 | 45.8% |
-| 0.75–1.00 | 1,343,009 | 24.37 | 46.5% |
+| 0–0.25 | 547,255 | 21.48 | 45.4% |
+| 0.25–0.50 | 2,656,355 | 20.72 | 50.2% |
+| 0.50–0.75 | 4,057,391 | 18.37 | 53.0% |
+| 0.75–1.00 | 992,751 | 27.05 | 43.0% |
 
-The lowest-scoring bin had higher mean error than the highest-scoring bin in all 24 held-out frames. The top two bins have similar success rates, with larger misses in the highest bin. A separate training-only calibration took every third training camera starting at index 1 (eight cameras), then rebuilt the votes and appearance for each target without any source within 18 frames. Its camera geometry stayed frozen. Pooling adjacent bins to give monotonic success rates yielded 30.2%, 39.9%, 43.6% and 43.6% for a luminance error within 10. The browser exposes this conversion with the Goldberg A histogram and in its sheet metadata. On the independent held-out frames, the pixel-weighted mean absolute gap between predicted and observed bin success rates was 2.54 percentage points. The conversion applies to this survey at the measured resolution. The [per-frame results](browser-benchmark.json) retain the camera residuals and the counts and errors for each confidence bin.
+The highest-scoring bin had the largest aggregate error and the lowest share of pixels within tolerance. The lowest bin had higher mean error than the highest bin in only 10 of 24 held-out frames. A separate training-only calibration took every third training camera starting at index 1 (eight cameras) and rebuilt the votes and appearance for each target without any source within 18 frames. Its camera geometry stayed frozen. Pooling adjacent training bins yielded success rates of 39.3%, 43.8%, 46.6% and 46.6%. The pixel-weighted mean absolute gap on held-out frames was 6.02 percentage points. These measurements describe the frame mesh renderer at this resolution. Fused objects use a separate observer-count score. The [per-frame results](browser-benchmark.json) contain the camera residuals, counts and errors.
 
 To repeat the browser measurements, serve the cell's `static` directory and run the following from the cell root with Playwright Chromium installed. `GOLDBERG_VIDEO` points to the original A.mp4 identified by the manifest SHA-256. `GOLDBERG_WORK` selects a directory for model outputs, masks and reports. `OPENCV_JS` optionally supplies the official pinned browser build from disk.
 
@@ -118,4 +118,5 @@ node devtools/depth-splats/browser-confidence.mjs
 node devtools/depth-splats/browser-confidence.mjs --calibrate
 node devtools/depth-splats/browser-report.mjs
 node devtools/depth-splats/browser-sheet-test.mjs
+node devtools/depth-splats/browser-progressive-test.mjs
 ```
