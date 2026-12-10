@@ -74,16 +74,79 @@ export function labelObjects(o, earlier, { classNames, objectClasses, labels, la
       }
     });
     let label = share >= 0.3 ? best : 0;
-    if (!label && labels.length < budget) {
+    if (!label) {
       let n = 1;
       while (labels.some((l) => l.name === `${name} ${n}`)) n++;
-      label = labelFor(`${name} ${n}`);
-      Object.assign(labels[label], { object: true, cls: name });
+      // (a label merged away is free: no frame uses it any more)
+      const free = labels.findIndex((l) => l.merged);
+      if (free >= 0) Object.assign(labels[free], { name: `${name} ${n}`, on: true, merged: false });
+      label = free >= 0 ? free : labels.length < budget ? labelFor(`${name} ${n}`) : 0;
+      if (label) Object.assign(labels[label], { object: true, cls: name });
     }
     if (label) for (const i of pixels[k]) m[i] = label;
     cache.set(key + k, label);
   }
   return m;
+}
+
+// ─── merging. Linking frame to frame misses where two frames' depths or poses disagree a little, and the same clock
+// becomes "clock 1" and "clock 3". Gathered from all frames into the room, the two occupy the same space: objects
+// whose cells (a few pixels' footprint) mostly coincide are one object. The earlier label is kept; frames are
+// relabelled in place, and the later label is freed. Returns the merges, label → kept label.
+export function mergeObjects(views, labels) {
+  const cell = 4 * footprint(views), cells = new Map(), owners = new Map();
+  for (const o of views) {
+    const { w, h, z, m } = o;
+    for (let y = 1; y < h - 1; y += 2)
+      for (let x = 1; x < w - 1; x += 2) {
+        const i = y * w + x, l = m[i];
+        if (!labels[l]?.object || (o.valid && !o.valid[i]) || (o.violations && o.violations[i] >= 2 && o.violations[i] > (o.support?.[i] || 0))) continue;
+        if (Math.abs(z[i - 1] / z[i] - 1) > 0.06 || Math.abs(z[i + 1] / z[i] - 1) > 0.06 || Math.abs(z[i - w] / z[i] - 1) > 0.06 || Math.abs(z[i + w] / z[i] - 1) > 0.06) continue;
+        const p = lift(o, i),
+          key = ((Math.floor(p[0] / cell) + 4096) * 8192 + (Math.floor(p[1] / cell) + 4096)) * 8192 + (Math.floor(p[2] / cell) + 4096);
+        if (!cells.has(l)) cells.set(l, new Set());
+        cells.get(l).add(key);
+      }
+  }
+  for (const [l, set] of cells) for (const key of set) {
+    if (!owners.has(key)) owners.set(key, []);
+    owners.get(key).push(l);
+  }
+  const shared = new Map();
+  for (const ls of owners.values())
+    for (let a = 0; a < ls.length; a++)
+      for (let b = a + 1; b < ls.length; b++) {
+        const k = Math.min(ls[a], ls[b]) * 256 + Math.max(ls[a], ls[b]);
+        shared.set(k, (shared.get(k) || 0) + 1);
+      }
+  const root = new Map(), find = (l) => (root.has(l) ? (root.set(l, find(root.get(l))), root.get(l)) : l);
+  // (most overlap first, so a chain of merges follows the strongest evidence)
+  const pairs = [...shared].map(([k, c]) => {
+    const a = Math.floor(k / 256), b = k % 256, small = Math.min(cells.get(a).size, cells.get(b).size);
+    return { a, b, r: small >= 6 ? c / small : 0 };
+  }).sort((p, q) => q.r - p.r);
+  for (const { a, b, r } of pairs) {
+    if (r < (labels[a].cls === labels[b].cls ? 0.35 : 0.55)) break;
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) root.set(Math.max(ra, rb), Math.min(ra, rb));
+  }
+  const merges = new Map();
+  for (const l of root.keys()) merges.set(l, find(l));
+  if (!merges.size) return merges;
+  for (const o of views) for (let i = 0; i < o.m.length; i++) if (merges.has(o.m[i])) o.m[i] = merges.get(o.m[i]);
+  for (const l of merges.keys()) labels[l].merged = true;
+  return merges;
+}
+// (about one pixel's footprint in the room, at the depth most of the room is seen)
+function footprint(views) {
+  const zs = [], feet = [];
+  for (const o of views) {
+    const k = 2 * Math.tan((o.pose.f * rad) / 2);
+    for (let i = 0; i < o.z.length; i += 97) if (!o.valid || o.valid[i]) { zs.push(o.z[i] * (o.pose.s ?? 1)); feet.push((k / o.w) * (o.pose.s ?? 1)); }
+  }
+  zs.sort((a, b) => a - b);
+  feet.sort((a, b) => a - b);
+  return (zs[zs.length >> 1] || 2) * (feet[feet.length >> 1] || 0.005);
 }
 
 // ─── fusion. Every static pixel of every placed frame, lifted into the room and gathered into voxels of about one
@@ -92,14 +155,7 @@ export function labelObjects(o, earlier, { classNames, objectClasses, labels, la
 // (contradicted), and pixels on a depth break, which belong to neither side.
 export function fuse(views, labels, colours) {
   const keep = (l) => !movingClass((labels[l]?.name || '').split(' · ')[0].replace(/\s+\d+$/, ''));
-  const zs = [], feet = [];
-  for (const o of views) {
-    const k = 2 * Math.tan((o.pose.f * rad) / 2);
-    for (let i = 0; i < o.z.length; i += 97) if (!o.valid || o.valid[i]) { zs.push(o.z[i] * (o.pose.s ?? 1)); feet.push((k / o.w) * (o.pose.s ?? 1)); }
-  }
-  zs.sort((a, b) => a - b);
-  feet.sort((a, b) => a - b);
-  const voxel = (zs[zs.length >> 1] || 2) * (feet[feet.length >> 1] || 0.005);
+  const voxel = footprint(views);
   const index = new Map(), acc = [];
   views.forEach((o, f) => {
     const rgb = colours(o), { w, h, z, m } = o;

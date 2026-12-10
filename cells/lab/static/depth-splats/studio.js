@@ -7,7 +7,7 @@ import { placeView } from './place.js';
 import { channelSheet, readChannels, looksLikeSheet, thumb, thumbURL } from './sheet.js';
 import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
 import { movingClass } from './segment.js';
-import { labelObjects, fuse, structure } from './objects.js';
+import { labelObjects, mergeObjects, fuse, structure } from './objects.js';
 // Depth Splats / Observations. All coordinates are relative. Camera axes right, down, forward.
 const $c = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }),
   ctx = (c) => c.getContext('2d', { willReadFrequently: true }),
@@ -1467,7 +1467,7 @@ export async function openStudio(api) {
     show('grid', $('layout').value === 'grid');
     options(
       'label',
-      labels.map((l, i) => [i, (l.on ? '' : '○ ') + l.name]),
+      labels.flatMap((l, i) => (l.merged ? [] : [[i, (l.on ? '' : '○ ') + l.name]])),
       1,
     );
     $('visible').checked = labels[selected()]?.on ?? true;
@@ -2799,6 +2799,8 @@ export async function openStudio(api) {
         done.push(item);
         return item;
       });
+      const merges = mergeObjects(built.filter((o) => o.placed), labels);
+      for (const [k, l] of objectCache) if (merges.has(l)) objectCache.set(k, merges.get(l));
       const keep = new Set(built.map((o) => o.id));
       for (const o of current) {
         rr.free(o);
