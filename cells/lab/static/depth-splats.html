@@ -209,7 +209,7 @@ async function segment(m) {
 // the class map inside them, which is what separates people from the set.
 const SAM = 'onnx-community/sam2.1-hiera-tiny-ONNX';
 const STUFF = /^(wall|floor|ceiling|sky|road|grass|sidewalk|earth|mountain|water|sea|field|sand|path|stairs|stairway|runway|building|house|fence|railing|rug|carpet)/i;
-let samP = null;
+let samP = null, small = false, warnedSmall = false;
 async function objects(px, W, H, ids, gw, gh, names) {
   const comp = new Int32Array(gw * gh).fill(-1), boxes = [];
   for (let s = 0; s < gw * gh; s++) {
@@ -228,6 +228,11 @@ async function objects(px, W, H, ids, gw, gh, names) {
   const keep = boxes.filter((b) => b.area >= 0.0015 * gw * gh).sort((a, b) => b.area - a.area).slice(0, 80);
   const inst = new Uint8Array(gw * gh);
   if (!keep.length) return { inst, classes: [] };
+  if (small) {
+    if (!warnedSmall) postMessage({ type: 'warning', message: 'Object masks (SAM2) skipped on this device to save memory; open with ?objects=1 to force them' });
+    warnedSmall = true;
+    return null;
+  }
   samP ??= Promise.all([
     T.AutoProcessor.from_pretrained(SAM),
     T.Sam2Model.from_pretrained(SAM, backend === 'webgpu'
@@ -241,26 +246,31 @@ async function objects(px, W, H, ids, gw, gh, names) {
   // (largest first, so a smaller thing in front of a larger one keeps its pixels)
   const classes = [];
   for (let k = 0; k < keep.length; k++) {
-    const out = await net({ ...emb, input_boxes: new T.Tensor('float32', Float32Array.from(IB.slice(4 * k, 4 * k + 4)), [1, 1, 4]) });
+    const box = new T.Tensor('float32', Float32Array.from(IB.slice(4 * k, 4 * k + 4)), [1, 1, 4]);
+    const out = await net({ ...emb, input_boxes: box });
     const [, , M, mh, mw] = out.pred_masks.dims, iou = out.iou_scores.data;
     let best = 0;
     for (let j = 1; j < M; j++) if (iou[j] > iou[best]) best = j;
-    if (iou[best] < 0.5) continue;
+    const free = () => { box.dispose?.(); for (const t of Object.values(out)) t?.dispose?.(); };
+    if (iou[best] < 0.5) { free(); continue; }
     const mask = out.pred_masks.data, base = best * mh * mw, id = classes.length + 1, cls = keep[k].cls;
     for (let g = 0; g < gw * gh; g++) {
       // (the mask covers the model's 1024² input, the picture resized into its top-left rw × rh)
       const u = Math.min(mw - 1, Math.floor((((g % gw) + 0.5) / gw) * (rw / 1024) * mw)), v = Math.min(mh - 1, Math.floor(((((g / gw) | 0) + 0.5) / gh) * (rh / 1024) * mh));
       if (mask[base + v * mw + u] > 0) { inst[g] = id; ids[g] = cls; }
     }
+    free();
     classes.push(cls);
     if (classes.length >= 255) break;
   }
+  for (const t of Object.values(emb)) t?.dispose?.();
+  for (const t of Object.values(inputs)) t?.dispose?.();
   return { inst, classes };
 }
 self.onmessage = async (e) => {
   const m = e.data;
   try {
-    if (m.type === 'load') { await load(m.device, m.dtype); postMessage({ type: 'ready', backend, dtype }); }
+    if (m.type === 'load') { small = !!m.small; await load(m.device, m.dtype); postMessage({ type: 'ready', backend, dtype }); }
     else if (m.type === 'segment') { const r = await segment(m); postMessage({ type: 'seg', id: m.id, ...r }, r.inst ? [r.ids.buffer, r.inst.buffer] : [r.ids.buffer]); }
     else { const r = await run(m); postMessage({ type: 'depth', id: m.id, ...r }, [r.d.buffer]); }
   } catch (err) { postMessage({ type: 'error', id: m.id, message: String((err && err.message) || err) }); }
@@ -278,7 +288,10 @@ function loadModel() {
       else if (m.type === 'error') { if (m.id != null && jobs.has(m.id)) { jobs.get(m.id).rej(Error(m.message)); jobs.delete(m.id); } else { modelPromise = null; rej(Error(m.message)); } }
     };
     worker.onerror = (e) => { modelPromise = null; rej(Error(e.message || 'the depth worker failed to start')); };
-    worker.postMessage({ type: 'load', device: Q.get('device'), dtype: Q.get('dtype') });
+    // (a phone or tablet can't hold SAM2 beside the depth and class models: the tab is killed, not an error;
+    // ?objects=1 or 0 overrides)
+    const small = Q.has('objects') ? Q.get('objects') === '0' : (navigator.deviceMemory || 8) <= 4 || navigator.maxTouchPoints > 1 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    worker.postMessage({ type: 'load', device: Q.get('device'), dtype: Q.get('dtype'), small });
   });
 }
 /** the depth of a captured picture: { d: disparity Float32Array, w, h } */

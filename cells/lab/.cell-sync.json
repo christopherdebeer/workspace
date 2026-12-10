@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:b87e4c6168af89925a58725380a30e0b0aba23eed18c9dae42c52ae530c6aaaf",
-  "syncedAt": "2026-12-10T12:35:45.576Z",
+  "treeVersion": "tree:61cd9fc486ad1e71113cef8e29625a474baf00dbfb14f3ea03484a407ad332d2",
+  "syncedAt": "2026-12-10T12:54:41.698Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1399,7 +1399,7 @@
     "static/cloudfold.md": "sha256:96319bf775f4a56d04d7b011e2620517091fb446014dc0d84d965cbbc4edbe59",
     "static/crystals.html": "sha256:c8617c9cfbe9936c49205b007dda1786dcda3ecd5db96694b31ea3cb51ac6045",
     "static/crystals.md": "sha256:8e65118b75dbc04959d15e5830ced15357e10bf6b4a361380630ff5fd0cb8a36",
-    "static/depth-splats.html": "sha256:f3ed29b8ccee664895bb638a5657aacf1c90b9eb7fe124f8190bcdab811861ea",
+    "static/depth-splats.html": "sha256:f7830fac6f6abb1c013d2d80fc26d0f7af9f06d93f905c28ce452bd0e3262450",
     "static/depth-splats.md": "sha256:40b6008cd18e5e18e8604cb3ac34cedb671065654d0a923a2025870b874d7c65",
     "static/depth-splats/browser-benchmark.json": "sha256:7c577d529a209ddf44ed243b236c755322560edb13c14e80dd855b2dc233aa9e",
     "static/depth-splats/bundle.js": "sha256:f9f239afceb7afbdab009fe26ce83eb8f3f119c7dce14c8fa814b7f1e7fa9840",
