@@ -120,7 +120,7 @@ if (which === 'crawl' || which === 'all') {
   const cen = () => { let x = 0, z = 0; for (let i = 0; i < s.mesh.n; i++) { x += s.B.x[3 * i] / s.mesh.n; z += s.B.x[3 * i + 2] / s.mesh.n; } return [x, z]; };
   const a = cen(), secs = Number(process.env.SECS ?? 8); let maxX = 0;
   for (let k = 0; k < secs / dt; k++) {
-    s.step((kk, kt) => oz.step(dt, s.B.x, s.B.B, s.B.adjR, s.B.adjStart, kk, kt, () => 0));
+    s.step((kk, kt) => oz.step(dt, s.B.x, s.B.B, s.B.adjR, s.B.adjStart, kk, kt, (x, y) => y));
     maxX = Math.max(maxX, s.ext().X);
     if (EVERY && k % EVERY === 0) log(s, 'ooze', `glued ${oz.glue.size} went ${(cen()[0] - a[0]).toFixed(3)}`);
   }

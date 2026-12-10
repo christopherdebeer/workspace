@@ -163,8 +163,9 @@ export class Ooze {
   slips = 0;
   constructor(readonly mesh: TetMesh, readonly R: number) {}
 
-  /** one step: rest shapes (B, adjR) changed, the grip added to finger springs (k, kt); floor(x, z) the ground's height */
-  step(dt: number, x: ArrayLike<number>, B: Float64Array, adjR: Float64Array, adjStart: ArrayLike<number>, k: Float64Array, kt: Float64Array, floor: (x: number, z: number) => number) {
+  /** one step: rest shapes (B, adjR) changed, the grip added to finger springs (k, kt); gap(x, y, z) how far a point
+   *  is from the ground or a grain (m) */
+  step(dt: number, x: ArrayLike<number>, B: Float64Array, adjR: Float64Array, adjStart: ArrayLike<number>, k: Float64Array, kt: Float64Array, gap: (x: number, y: number, z: number) => number) {
     const { mesh } = this, n = mesh.n, T = mesh.tets;
     if (!this.dir) { this.glue.clear(); return; }
     this.t += dt;
@@ -175,8 +176,10 @@ export class Ooze {
     // the grip: reaching, the rear holds; pulling, the front
     const want = new Set<number>();
     for (const i of mesh.surfPts) {
-      const a = along(i), low = x[3 * i + 1] - floor(x[3 * i], x[3 * i + 2]) < OOZE.touch;
-      if (low && (reaching ? a < OOZE.rear : a > OOZE.front)) want.add(i);
+      const a = along(i);
+      if (!(reaching ? a < OOZE.rear : a > OOZE.front)) continue;
+      const low = gap(x[3 * i], x[3 * i + 1], x[3 * i + 2]) < OOZE.touch;
+      if (low) want.add(i);
     }
     for (const i of [...this.glue.keys()]) if (!want.has(i)) this.glue.delete(i);
     for (const i of want) if (!this.glue.has(i)) this.glue.set(i, [x[3 * i], x[3 * i + 1], x[3 * i + 2]]);

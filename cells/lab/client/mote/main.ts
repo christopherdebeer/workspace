@@ -11,7 +11,7 @@ import { GpuNedo } from './gpu';
 import { PHYS, parseWeights } from './nedo';
 import { parseTiny, TINY } from './tiny';
 import { Ball, FINGER } from './solver';
-import { BODY, MIN_GRAIN, REACH, floorHeight, foodNear, makeWorld, type Food } from './world';
+import { BODY, MIN_GRAIN, REACH, contacts, floorHeight, foodNear, makeWorld, type Food } from './world';
 import { blob, carry as follow, embed, Jelly, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
 import { Darkfield } from './look/darkfield';
@@ -71,6 +71,8 @@ let gpu: GpuNedo | null = null;
 const NAME: Record<Mode, string> = { tiny: 'tinyNeDO', nedo: 'NeDO', classic: 'classical' };
 const classic = new Ball(creature.mesh, flowOn ? { ...MATTER, E: FLOW.E, nu: FLOW.nu } : MATTER);
 const flow = new Flow(creature.mesh), ooze = new Ooze(creature.mesh, creature.mesh.R);
+/** how far a point is from the floor or a grain, in the frame (as the solver meets them) */
+const gapAt = (x: number, y: number, z: number) => { let g = Infinity; contacts(simWorld, x, y, z, 0.01, (d) => { if (d < g) g = d; }); return g; };
 const flowHold = { k: new Float64Array(creature.mesh.n), kt: new Float64Array(3 * creature.mesh.n) };
 /** the creature's frame (frame.ts): it is solved at its mesh's size always, the world made over about it */
 const cf = new Frame(world), simWorld = cf.sim;
@@ -256,7 +258,8 @@ function grab(id: number, p: [number, number, number], sx = 0, sy = 0) {
 void FINGER;
 
 // ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
-const cam = { az: -Math.PI / 2 + 0.35, el: 0.82, dist: 0.92, at: cf.toTrue(centre(classic.x)) };
+// (?el=, ?dist=: where the view starts, as the reference films' low close camera: ?el=0.25&dist=0.35)
+const cam = { az: -Math.PI / 2 + 0.35, el: Number(qs.get('el') ?? 0.82) || 0.82, dist: Number(qs.get('dist') ?? 0.92) || 0.92, at: cf.toTrue(centre(classic.x)) };
 function eye(): number[] {
   // (the view draws back as it grows, so it stays about the same on the screen and the world shrinks around it)
   const d = cam.dist * view;
@@ -579,11 +582,18 @@ function step(now: number) {
         // (the liquid body: each step, the skin's pull and the oozing grip on top of the hand's and the critters')
         flowHold.k.set(hold.k); flowHold.kt.set(hold.kt);
         flow.skin(classic.x, flowHold.k, flowHold.kt, 1, classic.v, CLASSIC.dt);
-        ooze.step(CLASSIC.dt, classic.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, (x, z) => floorHeight(simWorld.waves, x, z));
+        ooze.step(CLASSIC.dt, classic.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, gapAt);
         classic.hold = flowHold;
       }
       classic.step(CLASSIC.dt, CLASSIC.iterations);
       if (flowOn) { flow.flow(classic.x, classic.B, classic.adjR, classic.adjStart, CLASSIC.dt); classic.hold = hold; }
+    }
+    if (flowOn) {
+      // (its shape, for the page's report: width, height, and its lowest point above the floor under its middle)
+      const x = classic.x, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], x[3 * i + q]); hi[q] = Math.max(hi[q], x[3 * i + q]); }
+      const cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2;
+      report.shape = { W: +((hi[0] - lo[0] + hi[2] - lo[2]) / 2).toFixed(4), H: +(hi[1] - lo[1]).toFixed(4), gap: +gapAt(cx, lo[1], cz).toFixed(4), inv: classic.inverted };
     }
     if (!classic.x.every(Number.isFinite)) { recoveries++; report.recoveries = recoveries; fault(`classical NaN (recovered, ${recoveries})`, { residual: classic.residual }); classic.x.set(good); classic.v.fill(0); }
     simT += 2 * CLASSIC.dt; clock += 2 * CLASSIC.dt;
