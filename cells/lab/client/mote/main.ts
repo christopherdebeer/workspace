@@ -254,7 +254,16 @@ function grab(id: number, p: [number, number, number], sx = 0, sy = 0) {
   // (touched, it stops whatever it was doing of its own)
   crawl.interrupt(); touched = clock;
   hand.grab(id, cf.toSim(p), simPos(), performance.now(), clock, sx, sy);
+  // (where and how big a pixel is there: the finger's moves are measured from here, the same every way)
+  const { e, f } = basis(), rect = canvas.getBoundingClientRect();
+  const depth = Math.max(1e-6, dot(sub(p, e), f));
+  anchors.set(id, { p: [...p], sx, sy, px: (2 * depth * Math.tan(FOV / 2)) / rect.height });
 }
+/** a finger's move against the creature's: more than one to one, as the view follows it and the finger would else
+ *  run out of screen (about what the ray to the level gave left and right, now the same every way) */
+const DRAG = { gain: 2.5 };
+/** each finger's hold: the point it took (world), the screen point it took it at, and a pixel's length there (m) */
+const anchors = new Map<number, { p: number[]; sx: number; sy: number; px: number }>();
 void FINGER;
 
 // ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -342,9 +351,17 @@ canvas.addEventListener('pointermove', (e) => {
   if (q.grab && !hand.grips.has(e.pointerId)) { const p = pick(e.clientX, e.clientY); if (p) grab(e.pointerId, p, e.clientX, e.clientY); return; }
   const f = hand.grips.get(e.pointerId);
   if (f) {
-    // (the finger moves over a level plane at the height it took hold)
-    const r = ray(e.clientX, e.clientY), o = cf.toSim(r.o), d = r.d, h = f.plane;
-    if (Math.abs(d[1]) > 1e-4) { const t = (h - o[1]) / d[1]; if (t > 0) hand.move(e.pointerId, [o[0] + d[0] * t, h, o[2] + d[2] * t], performance.now(), e.clientX, e.clientY); }
+    // (the finger moves over the level at the height it took hold, the same distance for a pixel every way: across
+    //  the screen along the camera's right, up it along the ground away from the camera. A ray cast to that level
+    //  would stretch moves up the screen, more the further up (the ground seen at a slant), and shrink moves down)
+    const A = anchors.get(e.pointerId);
+    if (A) {
+      const { r, f: fw } = basis(), gl = Math.hypot(fw[0], fw[2]) || 1, g = [fw[0] / gl, 0, fw[2] / gl], rl = Math.hypot(r[0], r[2]) || 1;
+      const mx = (e.clientX - A.sx) * A.px * DRAG.gain, my = -(e.clientY - A.sy) * A.px * DRAG.gain;
+      const w = [A.p[0] + (r[0] / rl) * mx + g[0] * my, A.p[1], A.p[2] + (r[2] / rl) * mx + g[2] * my];
+      const ws = cf.toSim(w);
+      hand.move(e.pointerId, [ws[0], f.plane, ws[2]], performance.now(), e.clientX, e.clientY);
+    }
     touched = clock;
     return;
   }
@@ -361,7 +378,7 @@ canvas.addEventListener('pointermove', (e) => {
 const up = (e: PointerEvent) => {
   if (e.pointerId === menuPtr) { menuPtr = -1; menu.up(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight); return; }
   const q = pointers.get(e.pointerId);
-  pointers.delete(e.pointerId); hand.release(e.pointerId, clock, performance.now());
+  pointers.delete(e.pointerId); anchors.delete(e.pointerId); hand.release(e.pointerId, clock, performance.now());
   if (q?.cam) pinch0 = 0;
 };
 canvas.addEventListener('pointerup', up);
