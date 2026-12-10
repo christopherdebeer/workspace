@@ -2856,6 +2856,9 @@ export async function openStudio(api) {
   }
   mountVideo();
   async function buildSet(preset, follow = false, sourceName = '') {
+    const scanFromPlayhead = follow && !preset && api.seekableFile?.();
+    const startTime = scanFromPlayhead && !api.video.ended ? api.video.currentTime : 0;
+    if (scanFromPlayhead) follow = false;
     const group = id(),
       cache = new WeakMap(),
       ids = new Map(),
@@ -2976,6 +2979,7 @@ export async function openStudio(api) {
       result = await api.build(preset, msg, {
         fixed: !preset && $('fixed').checked,
         follow,
+        startTime,
         preview: $('previewLive'),
         sampled,
         stopped: () => finish,

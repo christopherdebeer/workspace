@@ -214,6 +214,27 @@ function sensorTranslation(R, pairs, f) {
   }
   return best.length >= Math.max(12, 0.45 * pairs.length) ? fixedRotation(R, best, f) : null;
 }
+function* startingPairs(n, exhaustiveFirst, progress) {
+  const tried = new Set();
+  for (let i = 0; i < n - 1; i += exhaustiveFirst ? 1 : 3) {
+    const steps = new Set([Math.min(12, n - i - 1), 6, 3, 1]);
+    if (exhaustiveFirst) for (let gap = n - i - 1; gap > 0; gap--) steps.add(gap);
+    for (const step of steps) {
+      const j = i + step;
+      if (j >= n) continue;
+      tried.add(i * n + j);
+      yield [i, j];
+    }
+  }
+  if (tried.size === n * (n - 1) / 2) return;
+  progress('Checking remaining frame pairs for camera motion');
+  // A short interval may be the only part with both parallax and overlapping background.
+  for (let gap = 1; gap < n; gap++)
+    for (let j = gap; j < n; j++) {
+      const i = j - gap;
+      if (!tried.has(i * n + j)) yield [i, j];
+    }
+}
 export class Tracker {
   constructor(cv, w, h, fov = 50) {
     this.cv = cv;
@@ -384,53 +405,47 @@ export class Tracker {
       }
     }
   }
-  async solve(progress = () => {}, acceptSeed, allPairs = false) {
+  async solve(progress = () => {}, acceptSeed, exhaustiveFirst = false) {
     const frames = this.frames,
       n = frames.length;
     let seed;
     // Start with a separated pair and advance through the clip if its opening is static or blurred.
-    for (let i = 0; i < n - 1 && !seed; i += allPairs ? 1 : 3) {
-      const steps = new Set([Math.min(12, n - i - 1), 6, 3, 1]);
-      if (allPairs) for (let gap = n - i - 1; gap > 0; gap--) steps.add(gap);
-      for (const step of steps) {
-        const j = i + step;
-        if (j >= n) continue;
-        const matches = this.matches(i, j),
-          p = seedPose(
-            this.cv,
-            matches.map(([a, b]) => [frames[i].xy[a], frames[j].xy[b]]),
-            this.f,
-          );
-        if (p) {
-          let accepted = true;
-          if (acceptSeed) {
-            const anchor = { R: identity, C: [0, 0, 0] };
-            const observations = p.valid.map((k) => {
-              const [u, v] = matches[k],
-                first = frames[i],
-                second = frames[j],
-                X = triangulate([
-                  [anchor, first.xy[u]],
-                  [p.p, second.xy[v]],
-                ]);
-              return [
-                first.pixels[u][0] / this.w,
-                first.pixels[u][1] / this.h,
-                1 / X[2],
-                second.pixels[v][0] / this.w,
-                second.pixels[v][1] / this.h,
-                1 / project(p.p, X)[2],
-              ];
-            });
-            accepted = await acceptSeed(i, j, observations);
-          }
-          if (accepted) {
-            seed = [i, j, p, matches];
-            break;
-          }
+    for (const [i, j] of startingPairs(n, exhaustiveFirst, progress)) {
+      const matches = this.matches(i, j),
+        p = seedPose(
+          this.cv,
+          matches.map(([a, b]) => [frames[i].xy[a], frames[j].xy[b]]),
+          this.f,
+        );
+      if (p) {
+        let accepted = true;
+        if (acceptSeed) {
+          const anchor = { R: identity, C: [0, 0, 0] };
+          const observations = p.valid.map((k) => {
+            const [u, v] = matches[k],
+              first = frames[i],
+              second = frames[j],
+              X = triangulate([
+                [anchor, first.xy[u]],
+                [p.p, second.xy[v]],
+              ]);
+            return [
+              first.pixels[u][0] / this.w,
+              first.pixels[u][1] / this.h,
+              1 / X[2],
+              second.pixels[v][0] / this.w,
+              second.pixels[v][1] / this.h,
+              1 / project(p.p, X)[2],
+            ];
+          });
+          accepted = await acceptSeed(i, j, observations);
         }
-        await new Promise((r) => setTimeout(r, 0));
+        if (accepted) {
+          seed = [i, j, p, matches];
+          break;
+        }
       }
+      await new Promise((r) => setTimeout(r, 0));
     }
     if (!seed) throw new NoBaselineError('No triangulable pair. Move sideways past static details and try again.');
     const [a, b, p, matches] = seed;

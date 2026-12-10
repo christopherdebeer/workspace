@@ -638,9 +638,10 @@ function seek(t) {
 }
 
 // ─── sources: a take from Rushes (its own HLS stream, same origin), a file, the camera ───
-let hls = null, stream = null, fileMotion = null, sourceLabel = '';
+let hls = null, stream = null, fileMotion = null, sourceLabel = '', sourceKind = '';
 async function useScript(src) { if (window.Hls) return; await new Promise((r, j) => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = j; document.head.append(s); }); }
 async function setSource(kind, url, motion = null, label = '') {
+  sourceKind = kind;
   fileMotion = motion;
   sourceLabel = label;
   hls?.destroy(); hls = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
@@ -852,6 +853,7 @@ async function studio(stage = 'set', preset,follow=false) {
     const depth = im => depthOf({c: im}, im.width / im.height);
     await openStudio({
       video, sources: $('source'), openVideoFiles, camera: openCamera,
+      seekableFile: () => (sourceKind === 'file' || sourceKind === 'take') && Number.isFinite(video.duration),
       segment: segmentOf,
       openSample: openGoldbergA,
       loadSources: () => { if (!videoStarted) startVideo(false); },
@@ -875,7 +877,7 @@ async function studio(stage = 'set', preset,follow=false) {
           const b=baked.frames[nearest(baked.frames,t)];
           return Math.abs(t-b.t)<=.51/baked.fps?b.t:t;
         };
-        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,sampled:options.sampled,fixed:options.fixed,progress:options.progress,stopped:options.follow?undefined:options.stopped});
+        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,startTime:options.startTime,sampled:options.sampled,fixed:options.fixed,progress:options.progress,stopped:options.follow?undefined:options.stopped});
         if(options.follow){
           const {followVideo}=await import(new URL('performance.js',assetBase));
           return followVideo(video,async(frames,report)=>{const r=await solve(frames,report);await options.progress(r.views);return r},options.stopped,status,options.preview);

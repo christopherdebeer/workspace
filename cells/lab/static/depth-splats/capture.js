@@ -95,7 +95,7 @@ export function motionOrientation(log, t) {
     [1, 0, 0, 0, -1, 0, 0, 0, -1],
   );
 }
-export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t) {
+export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t, startTime = 0) {
   if (!Number.isFinite(video.duration) || video.duration <= 0)
     throw Error('Record a take before tracking a live camera.');
   const copy = () => {
@@ -116,8 +116,9 @@ export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t
     return out;
   }
   const end = video.duration,
-    step = Math.max(0.125, end / 220),
-    spacing = Math.max(0.25, end / 45);
+    duration = end - startTime,
+    step = Math.max(0.125, duration / 220),
+    spacing = Math.max(0.25, duration / 45);
   const thumb = canvas(64, 36),
     context = thumb.getContext('2d', { willReadFrequently: true });
   let last = null,
@@ -130,9 +131,10 @@ export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t
       best = null;
     }
   }
-  for (let requested = 0; requested < end; requested += step) {
+  for (let requested = startTime; requested < end; requested += step) {
     const t = sampleTime(requested);
-    const index = Math.floor(t / spacing);
+    if (t < startTime) continue;
+    const index = Math.floor((t - startTime) / spacing);
     if (index !== windowIndex) {
       commit();
       windowIndex = index;
@@ -142,6 +144,7 @@ export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t
     context.drawImage(video, 0, 0, 64, 36);
     const a = context.getImageData(0, 0, 64, 36).data,
       g = new Float32Array(64 * 36);
+    if (!last && !a.some((value, i) => i % 4 === 3 && value)) continue;
     let sharp = 0,
       diff = 0;
     for (let i = 0; i < g.length; i++) {

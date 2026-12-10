@@ -81,6 +81,7 @@ export async function buildVideoSet({
   supplied,
   maps = new Map(),
   sampleTime,
+  startTime,
   sampled,
   progress,
   fixed,
@@ -108,7 +109,7 @@ export async function buildVideoSet({
     } else {
       video.pause();
       status('Selecting sharp, changing keyframes');
-      frames = await sampleVideo(video, undefined, 24, sampleTime);
+      frames = await sampleVideo(video, undefined, 24, sampleTime, startTime);
     }
     sampled?.(frames);
     if (fixed && !preset) {

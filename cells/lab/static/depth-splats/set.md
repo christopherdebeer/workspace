@@ -120,3 +120,5 @@ node devtools/depth-splats/browser-report.mjs
 node devtools/depth-splats/browser-sheet-test.mjs
 node devtools/depth-splats/browser-progressive-test.mjs
 ```
+
+For the five-second café clip, set `CAFE_VIDEO` to the original MP4 and run `node devtools/depth-splats/browser-cafe-test.mjs` against the same server. The test checks the clip’s SHA-256 and verifies that playback supplies decoded pictures. It then seeks to frames 6, 12, 18, 24 and 30 at 24 fps. In this batch the old tracker skipped both viable starting pairs. The test requires all five cameras and depth maps, cross-view support, median landmark reprojection error below 1.5 pixels, and rejection of a repeated still.
