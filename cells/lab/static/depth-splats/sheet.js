@@ -36,31 +36,141 @@ async function image(url) {
   await im.decode();
   return im;
 }
-export function channelSheet(W, H, render, palette) {
+// The depth, normals and segment tiles, from the rendered guide (camera depth code and label per pixel). Depth is
+// smoothed within each label and across no depth edge, and a silhouette snaps to the picture's own edge. The
+// normals come from that depth (the rendered splats' screen derivatives are flat quads: streaks and grain). The
+// depth tile spans this frame's own near to far, as disparity, so an image model sees the scene's full range.
+function surfaces(W, H, data, rgb, fov) {
+  const N = W * H,
+    z = new Float32Array(N),
+    lab = new Uint8Array(N),
+    ok = new Uint8Array(N);
+  for (let j = 0; j < N; j++) {
+    const i = 4 * j;
+    if (!data[i + 3]) continue;
+    ok[j] = 1;
+    z[j] = Math.log(zFromCode(data[i] * 256 + data[i + 1]));
+    lab[j] = data[i + 2];
+  }
+  const jump = 0.06,
+    near = (a, b) => ok[a] && ok[b] && lab[a] === lab[b] && Math.abs(z[a] - z[b]) < jump;
+  // silhouettes: a pixel by a depth edge takes the depth and label of the nearby settled pixel it looks most like
+  const edge = new Uint8Array(N);
+  for (let y = 1; y < H - 1; y++)
+    for (let x = 1; x < W - 1; x++) {
+      const j = y * W + x;
+      if (ok[j] && [1, -1, W, -W].some((r) => ok[j + r] && Math.abs(z[j] - z[j + r]) > 2 * jump)) edge[j] = 1;
+    }
+  const band = new Uint8Array(N);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++)
+      if (edge[y * W + x])
+        for (let v = Math.max(0, y - 2); v <= Math.min(H - 1, y + 2); v++)
+          for (let u = Math.max(0, x - 2); u <= Math.min(W - 1, x + 2); u++) band[v * W + u] = 1;
+  const z1 = z.slice(),
+    l1 = lab.slice();
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const j = y * W + x;
+      if (!band[j] || !ok[j]) continue;
+      let best = -1,
+        bs = Infinity;
+      for (let v = Math.max(0, y - 4); v <= Math.min(H - 1, y + 4); v++)
+        for (let u = Math.max(0, x - 4); u <= Math.min(W - 1, x + 4); u++) {
+          const q = v * W + u;
+          if (band[q] || !ok[q]) continue;
+          const c = Math.abs(rgb[4 * j] - rgb[4 * q]) + Math.abs(rgb[4 * j + 1] - rgb[4 * q + 1]) + Math.abs(rgb[4 * j + 2] - rgb[4 * q + 2]) + 3 * Math.hypot(u - x, v - y);
+          if (c < bs) { bs = c; best = q; }
+        }
+      if (best >= 0) { z1[j] = z[best]; l1[j] = lab[best]; }
+    }
+  z.set(z1); lab.set(l1);
+  // smoothing: the splat raster's steps and the depth model's grain averaged out within a surface, out to 8 pixels
+  // each way, walking out from each pixel and stopping at another label or a depth edge (rows, then columns)
+  let a = z.slice();
+  const R = 8;
+  for (let it = 0; it < 3; it++)
+    for (const [step, len, lines, at] of [[1, W, H, (l, t) => l * W + t], [W, H, W, (l, t) => t * W + l]]) {
+      const b = a.slice();
+      for (let l = 0; l < lines; l++)
+        for (let t = 0; t < len; t++) {
+          const j = at(l, t);
+          if (!ok[j]) continue;
+          let s = a[j], n = 1;
+          for (const dir of [1, -1]) {
+            let prev = j;
+            for (let k = 1; k <= R; k++) {
+              const tt = t + dir * k;
+              if (tt < 0 || tt >= len) break;
+              const q = at(l, tt);
+              if (!near(prev, q) || Math.abs(a[q] - a[j]) >= jump) break;
+              s += a[q]; n++; prev = q;
+            }
+          }
+          b[j] = s / n;
+        }
+      a = b;
+    }
+  for (let j = 0; j < N; j++) z[j] = Math.exp(a[j]);
+  // normals: from the points of that depth, central differences within the surface, one-sided at its edge
+  const k = (2 * Math.tan(((fov || 50) * Math.PI) / 360)) / W,
+    P = (j) => { const x = j % W, y = (j / W) | 0, d = z[j]; return [d * (x + 0.5 - W / 2) * k, -d * (y + 0.5 - H / 2) * k, -d]; },
+    n = new Uint8ClampedArray(4 * N);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const j = y * W + x;
+      if (!ok[j]) continue;
+      const side = (r, inRow) => (inRow && near(j, j + r) ? j + r : j);
+      const xr = side(1, x < W - 1), xl = side(-1, x > 0), yd = side(W, y < H - 1), yu = side(-W, y > 0);
+      let nx = 0, ny = 0, nz = 1;
+      if (xr !== xl && yd !== yu) {
+        const A = P(xr), B = P(xl), C = P(yu), D = P(yd), u = [A[0] - B[0], A[1] - B[1], A[2] - B[2]], v = [C[0] - D[0], C[1] - D[1], C[2] - D[2]];
+        nx = u[1] * v[2] - u[2] * v[1]; ny = u[2] * v[0] - u[0] * v[2]; nz = u[0] * v[1] - u[1] * v[0];
+        const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l; ny /= l; nz /= l;
+        if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      }
+      n.set([Math.round(127.5 * (nx + 1)), Math.round(127.5 * (ny + 1)), Math.round(127.5 * (nz + 1)), 255], 4 * j);
+    }
+  // the depth tile's range: this frame's near and far (2nd and 98th percentile)
+  const zs = [];
+  for (let j = 0; j < N; j += 7) if (ok[j]) zs.push(z[j]);
+  zs.sort((p, q) => p - q);
+  const range = zs.length ? [zs[Math.floor(0.02 * (zs.length - 1))], zs[Math.floor(0.98 * (zs.length - 1))]] : [1, 4];
+  if (range[1] <= range[0] * 1.01) range[1] = range[0] * 1.5;
+  return { z, lab, ok, normals: new ImageData(n, W, H), range };
+}
+// disparity, white near: the tile's grey for a camera depth, and back
+export const tileGrey = (z, [zn, zf]) => Math.max(0, Math.min(255, Math.round((255 * (1 / z - 1 / zf)) / (1 / zn - 1 / zf))));
+export const greyDepth = (v, [zn, zf]) => 1 / ((v / 255) * (1 / zn - 1 / zf) + 1 / zf);
+export function channelSheet(W, H, render, palette, fov) {
   const c = canvas(W * 2, H * 2),
     g = context(c);
-  g.drawImage(render(0), 0, 0);
+  const pic = canvas(W, H);
+  context(pic).drawImage(render(0), 0, 0);
+  g.drawImage(pic, 0, 0);
   const guide = canvas(W, H);
   context(guide).drawImage(render(5), 0, 0);
   const data = read(guide),
     d = new ImageData(W, H),
-    s = new ImageData(W, H);
-  for (let i = 0; i < data.data.length; i += 4) {
-    if (!data.data[i + 3]) continue;
-    const v = shade(data.data[i] * 256 + data.data[i + 1]);
-    d.data.set([v, v, v, 255], i);
-    s.data.set([...palette(data.data[i + 2]), 255], i);
+    sg = new ImageData(W, H);
+  const surf = surfaces(W, H, data.data, read(pic).data, fov);
+  for (let j = 0; j < W * H; j++) {
+    if (!surf.ok[j]) continue;
+    const v = tileGrey(surf.z[j], surf.range);
+    d.data.set([v, v, v, 255], 4 * j);
+    sg.data.set([...palette(surf.lab[j]), 255], 4 * j);
   }
   g.putImageData(d, W, 0);
-  g.putImageData(s, W, H);
+  g.putImageData(sg, W, H);
   const normals = canvas(W, H);
-  context(normals).drawImage(render(7), 0, 0);
+  context(normals).putImageData(surf.normals, 0, 0);
   g.drawImage(normals, 0, H);
   const confidence = canvas(W, H);
   context(confidence).drawImage(render(6), 0, 0);
   return {
     canvas: c,
-    maps: { guide: guide.toDataURL(), normals: normals.toDataURL(), confidence: confidence.toDataURL() },
+    maps: { guide: guide.toDataURL(), normals: normals.toDataURL(), confidence: confidence.toDataURL(), depthTileRange: surf.range },
   };
 }
 // A returned sheet that lost its metadata (a JPEG out of an image model): the depth tile is grey and the normals
@@ -115,7 +225,10 @@ export async function readChannels(im, s, w, h, remap, palette) {
   // painted pixels), or an editor or image model has redrawn it in its own range (most generative models return
   // relative depth, whiter nearer). Then its greys mean nothing absolute: fit them to the depth we know, as
   // disparity a + b·grey, and take the whole tile through that fit.
-  const codeZ = (v) => zFromCode(Math.max(1, Math.min(65533, Math.round(((255 - v) * 65534) / 255))));
+  const codeZ = s.depthTileRange
+    ? (v) => greyDepth(v, s.depthTileRange)
+    : (v) => zFromCode(Math.max(1, Math.min(65533, Math.round(((255 - v) * 65534) / 255))));
+  const tileOf = (q) => (s.depthTileRange ? tileGrey(zFromCode(q), s.depthTileRange) : shade(q));
   const err = (f) => {
     const e = [];
     for (let j = 0; j < N; j += 3) if (known[j] && grey[j]) e.push(Math.abs(Math.log(f(depth[4 * j]) / z0[j])));
@@ -165,7 +278,7 @@ export async function readChannels(im, s, w, h, remap, palette) {
   for (let j = 0; j < N; j++) {
     const v = depth[4 * j];
     if (redrawn && grey[j]) z[j] = fitZ(v);
-    else if (!redrawn && grey[j] && asCode <= 0.05 && (!known[j] || v !== shade(guide[4 * j] * 256 + guide[4 * j + 1]))) z[j] = codeZ(v);
+    else if (!redrawn && grey[j] && asCode <= 0.05 && (!known[j] || Math.abs(v - tileOf(guide[4 * j] * 256 + guide[4 * j + 1])) > (s.depthTileRange ? 3 : 0))) z[j] = codeZ(v);
     else if (!known[j] && valid[j]) needsDepth[j] = 1;
   }
   // ─── segments. Colours of the saved palette keep their labels; colours an editor introduced (one region per

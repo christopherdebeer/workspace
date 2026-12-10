@@ -2241,6 +2241,7 @@ export async function openStudio(api) {
           return gl;
         },
         palette,
+        p.f,
       );
       const contributors = sources(p, a).map(([o]) => o);
       const keyframes = new Map();
@@ -2276,7 +2277,7 @@ export async function openStudio(api) {
         name: `${sheets.length + 1} · ${a.name} · image / depth / normals / segments`,
         depthEncoding:
           'q=256*R+G in guide PNG. Camera z in set units = 2q/(65534-q). A=0 is unknown. B is the label ID.',
-        depthTileEncoding: 'white near, intensity = 255-round(255*q/65534)',
+        depthTileEncoding: 'disparity, white near: intensity = round(255*(1/z-1/far)/(1/near-1/far)), [near, far] = depthTileRange',
         normalEncoding: 'camera normal RGB = round(127.5*(xyz+1)), axes right/up/toward viewer',
         confidenceEncoding: '8-bit support score in R; A=0 is missing',
         ...pack.maps,
