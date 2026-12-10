@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "source": {
+    "sha256": "601f72472e40fe0961c8215b6eac19bff29fdf5a640f254f1606d2ec9c4ab141",
+    "time": 0,
+    "width": 2036,
+    "height": 1016
+  },
+  "actors": [
+    {
+      "value": 1,
+      "name": "Reg"
+    },
+    {
+      "value": 2,
+      "name": "Owner"
+    },
+    {
+      "value": 3,
+      "name": "Mrs Pike"
+    },
+    {
+      "value": 4,
+      "name": "Courier"
+    },
+    {
+      "value": 5,
+      "name": "Dot"
+    }
+  ],
+  "channels": {
+    "visibleDistance": {
+      "file": "opening-visibleDistance.bin",
+      "job": "d8991bff-f29a-41a5-b9f1-08aac7ab89d5",
+      "w": 640,
+      "h": 319,
+      "encoding": "uint16le-mm",
+      "invalid": 0
+    },
+    "emptyDistance": {
+      "file": "opening-emptyDistance.bin",
+      "job": "484f1b77-7a01-4881-b08a-5bf15190718d",
+      "w": 640,
+      "h": 319,
+      "encoding": "uint16le-mm",
+      "invalid": 0
+    },
+    "actors": {
+      "file": "opening-actors.png",
+      "job": "da1700a7-8ed6-4b0c-adfd-62f1a04538fa",
+      "encoding": "red-channel-id"
+    },
+    "emptyImage": {
+      "file": "opening-empty.jpg",
+      "job": "80ac58bc-3062-4089-9fbc-40ec9ef7854d"
+    }
+  }
+}

@@ -8,6 +8,7 @@ export async function reconstruct(frames, poses, depthOf, status, progress) {
     size = anchor ? 2 / median(anchor.landmarks.map((p) => p[2])) : 0;
   if (!size) throw new DepthCalibrationError('No calibrated camera scale');
   const views = [];
+  const checkAppearance = frames.some(frame => frame.layered);
   for (const [i, frame] of frames.entries()) {
     const p = poses[i];
     if (!p) continue;
@@ -16,12 +17,15 @@ export async function reconstruct(frames, poses, depthOf, status, progress) {
       o = calibratedFrame(frame, p, depth, size);
     if (!o) continue;
     o.im = frame.im;
+    if (checkAppearance) o.checkAppearance = true;
     o.classNames = frame.seg.names;
     o.objectClasses = frame.seg.objects || [];
     o.kind = 'observed';
     o.sourceFrame = frame.id;
     o.sourceTime = frame.t;
     o.sourceClip = frame.clip;
+    if (frame.layered) o.layerLandmarks = p.landmarks.filter(point => point[3] <= 1.5)
+      .map(([u, v, z]) => [u, v, z * size]);
     o.depthSource = depth.origin || 'estimated';
     addSurface(views, o);
     if (progress && views.length >= 2 && (views.length === 2 || views.length % 5 === 0))
@@ -31,13 +35,20 @@ export async function reconstruct(frames, poses, depthOf, status, progress) {
     throw new DepthCalibrationError('Fewer than two keyframes have a reliable depth calibration');
   return { views, size };
 }
-export async function openMovie(url) {
+export async function matchesVideo(blob, expected) {
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('') === expected;
+}
+export async function openMovie(url, expectedHash) {
   // The preset clips are short. One download avoids a remote range request on every keyframe seek.
   let local = url;
   if (!url.startsWith('blob:')) {
     const response = await fetch(url, { signal: AbortSignal.timeout(120000) });
     if (!response.ok) throw Error(`Could not fetch the survey video (${response.status})`);
-    local = URL.createObjectURL(await response.blob());
+    const blob = await response.blob();
+    if (expectedHash && !(await matchesVideo(blob, expectedHash)))
+      throw Error('Survey video does not match the registered source');
+    local = URL.createObjectURL(blob);
   }
   const video = document.createElement('video');
   video.muted = true;
@@ -82,6 +93,9 @@ export async function buildVideoSet({
   maps = new Map(),
   sampleTime,
   startTime,
+  requiredTimes = [],
+  layerKeys = [],
+  prepareSeg,
   sampled,
   progress,
   fixed,
@@ -96,7 +110,8 @@ export async function buildVideoSet({
       manifest = await (await fetch(new URL('set.json', base))).json();
       for (const clip of preset) {
         status(`Loading Goldberg ${clip}`);
-        const movie = await openMovie(manifest.videos[clip].url);
+        const source = manifest.videos[clip];
+        const movie = await openMovie(source.url, source.layers?.length ? source.sha256 : undefined);
         movies[clip] = movie;
         const ids = manifest.sets[clip].cameras.filter((c) => c.kind === 'train').map((c) => c.frame);
         const chosen = await sampleVideo(movie, ids);
@@ -109,14 +124,19 @@ export async function buildVideoSet({
     } else {
       video.pause();
       status('Selecting sharp, changing keyframes');
-      frames = await sampleVideo(video, undefined, 24, sampleTime, startTime);
+      frames = await sampleVideo(video, undefined, 24, sampleTime, startTime, requiredTimes);
     }
+    for (const frame of frames) frame.layered = layerKeys.includes(frame.id);
     sampled?.(frames);
+    const segmentFrame = async (im, key) => {
+      const seg = await segment(im,key);
+      return prepareSeg?.(seg,key) || seg;
+    };
     if (fixed && !preset) {
       const { fixedSet } = await import('./fixed.js');
       return fixedSet(frames, {
         depth,
-        segment,
+        segment: segmentFrame,
         fov,
         status,
         progress,
@@ -145,7 +165,7 @@ export async function buildVideoSet({
         const batch = Array.from({ length: count }, (_, i) =>
           previewFrames[Math.round(i * (previewCount - 1) / (count - 1))]);
         try {
-          const poses = await trackFrames(batch, fov, log, status, segment, undefined, true);
+          const poses = await trackFrames(batch, fov, log, status, segmentFrame, undefined, true);
           const result = await reconstruct(batch, poses, loadDepth, status);
           partial = { ...result, poses, frames: count, manifest };
           await progress(result.views);
@@ -168,7 +188,7 @@ export async function buildVideoSet({
     });
     let poses, result;
     try {
-      poses = await trackFrames(frames, fov, log, report, segment);
+      poses = await trackFrames(frames, fov, log, report, segmentFrame);
       result = await reconstruct(frames, poses, loadDepth, report, publish);
     } catch (e) {
       if (e === finished) return keepPreview();
@@ -191,7 +211,7 @@ export async function buildVideoSet({
         return true;
       };
       try {
-        poses = await trackFrames(frames, fov, log, report, segment, accept);
+        poses = await trackFrames(frames, fov, log, report, segmentFrame, accept);
         result = await reconstruct(frames, poses, loadDepth, report, publish);
       } catch (retry) {
         if (retry === finished) return keepPreview();

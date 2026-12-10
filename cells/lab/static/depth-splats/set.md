@@ -2,6 +2,30 @@
 
 A persistent set built offline from many frames of two Kling surveys of the café (A: towards the counter, B: towards the seating; same start image, 241 frames at 24 fps, 2036×1016), retained as a reference for the browser-built Goldberg preset. Everything here was produced by the scripts in `devtools/depth-splats/`; the commands to rebuild it are at the end.
 
+## Opening-camera layer study
+
+All 25 Goldberg A training frames registered in the browser. The five-angle comparison freezes that solve, the opening moment and the orbit pivot. The top row keeps Reg present and the bottom row hides him. The other four characters remain visible in both rows. The checkerboard marks unfilled pixels. [Open the ten renders](opening-orbits.jpg) or [read the pixel counts](opening-study.json).
+
+Each inferred channel belongs to frame zero. On shared static surfaces, the browser compares axial and radial distance and fits each depth map independently. It holds out one quarter of the image blocks from fitting. The selected empty-depth model used axial distance and an inverse-depth slope of 0.9668 with a shift of 0.0369. There were 463 fitting landmarks and 173 check landmarks. Median absolute relative depth error on those check landmarks was **13.4%**, with a **36.8%** 90th percentile. These landmarks sample surfaces visible in the opening photograph. Depth behind the cast has no independent ground truth in this test.
+
+Reg covers 53,980 of the 523,264 rendered pixels at 0°. With him present, the opening photograph covers the entire view. With him absent, 31,117 pixels inside his silhouette come from corroborated video observations, 22,750 from the predicted café and 113 remain unknown. The orbit results below give percentages of the **whole image** with Reg hidden.
+
+| Orbit | Opening photo | Later video | Predicted | Unknown | Unknown with opening layers alone |
+|---|---:|---:|---:|---:|---:|
+| −6° | 71.0% | 11.4% | 7.3% | 10.3% | 14.7% |
+| −3° | 77.3% | 9.4% | 7.4% | 5.9% | 8.5% |
+| 0° | 89.7% | 5.9% | 4.3% | 0.02% | 0.03% |
+| +3° | 76.3% | 13.2% | 8.2% | 2.3% | 6.7% |
+| +6° | 67.7% | 18.3% | 10.2% | 3.8% | 11.9% |
+
+The windows and the broad floor pattern remain recognizable through the sweep. Behind Reg, the rear chair edges and floor tiles have a patch of mismatched texture. At −6° the front-left table breaks up and the right counter ends in an uncovered wedge. At +6° the counter rim and fluorescent light fragment, and a thin residual outline is visible near the former silhouette. Coverage measures which layer won a pixel. It cannot establish that the chair or wall behind Reg has the correct shape.
+
+The renderer projects the clean photograph on its own calibrated mesh. A later sample needs static segmentation, consistent camera-space depth, and similar observed colour from at least two other displaced cameras in the same clip. Four corroborating colours are required when its depth disagrees with the plate by more than 15%. A reveal inside an original actor silhouette must also fall behind that actor in the opening camera. The generated channels never cast an evidence vote. Disabling or deleting a frame withdraws its votes and can reveal the prediction again.
+
+**Reproduction.** Run `devtools/depth-splats/browser-layer-study.mjs` against the local cell with `BASE`, `GOLDBERG_VIDEO`, `GOLDBERG_WORK` and `STUDY_OUT`. The study uses the original MP4 and cached per-frame model outputs from the browser benchmark, solves the cameras anew, and writes the comparison, UI screenshot and exact pixel counts. `OPENCV_JS` can supply the pinned OpenCV build locally.
+
+**Equivalent observations.** A survey entry in `set.json` can list observation manifests in `layers`. Each manifest identifies a video SHA-256, timestamp in seconds, source dimensions, categorical actor IDs, a clean RGB plate and separate visible and empty distance grids. The sample schema is in [goldberg-opening.json](goldberg-opening.json). Distances use little-endian unsigned 16-bit millimetres with zero for invalid pixels. Files cover the full source frame and actor IDs use nearest-neighbour sampling. Include the video byte length in the catalogue to recognize a local MP4 by hash. `prepare-opening-layers.py` reproduces the compact Goldberg channels from the supplied handoff ZIP.
+
 ## Splits (frozen before any fitting)
 
 Held-out frames 84–107 and 180–203, with 12-frame guards either side, are never used for tracking, depth calibration, fusion, texture or tuning. Development gaps 36–47 and 140–151 were used to choose parameters. Training keyframes: 4 a second outside those, plus the last frame before each gap (25 per survey). Held-out cameras are registered afterwards by PnP against the frozen landmarks (pose only), and their person masks are used only to keep people out of the scores.

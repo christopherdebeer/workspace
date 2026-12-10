@@ -639,9 +639,12 @@ function seek(t) {
 
 // ─── sources: a take from Rushes (its own HLS stream, same origin), a file, the camera ───
 let hls = null, stream = null, fileMotion = null, sourceLabel = '', sourceKind = '';
+let sourceInfo = null, verifySource = null;
 async function useScript(src) { if (window.Hls) return; await new Promise((r, j) => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = j; document.head.append(s); }); }
 async function setSource(kind, url, motion = null, label = '') {
   sourceKind = kind;
+  sourceInfo = null;
+  verifySource = null;
   fileMotion = motion;
   sourceLabel = label;
   hls?.destroy(); hls = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
@@ -839,7 +842,24 @@ async function openGoldbergA() {
   if (!response.ok) throw Error('Could not load the Goldberg survey');
   const { videos } = await response.json();
   $('source').value = '';
-  await setSource('file', videos.A.url, null, 'Goldberg A');
+  const source = videos.A;
+  await setSource('file', source.url, null, 'Goldberg A');
+  sourceInfo = source;
+  // Playback streams immediately. Only a build that uses external observation layers needs the fingerprint.
+  if (source.layers?.length) verifySource = async () => {
+    const { matchesVideo } = await import(new URL(ASSETS + 'pipeline.js',location.href).href);
+    const response = await fetch(source.url);
+    return response.ok && await matchesVideo(await response.blob(),source.sha256);
+  };
+}
+async function registeredSource() {
+  const source = sourceInfo;
+  if (!verifySource) return source;
+  const verified = await verifySource().catch(() => false);
+  if (source !== sourceInfo) return null;
+  verifySource = null;
+  sourceInfo = verified ? source : null;
+  return sourceInfo;
 }
 async function studio(stage = 'set', preset,follow=false) {
   if(typeof recorder!=='undefined'&&recorder?.state==='recording'){status('Finish recording before building a set');return;}
@@ -856,6 +876,7 @@ async function studio(stage = 'set', preset,follow=false) {
       seekableFile: () => (sourceKind === 'file' || sourceKind === 'take') && Number.isFinite(video.duration),
       segment: segmentOf,
       openSample: openGoldbergA,
+      sourceInfo: registeredSource,
       loadSources: () => { if (!videoStarted) startVideo(false); },
       choose: url => setSource('hls',url), stage, preset, follow, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
       build: async (preset, status,options={}) => {
@@ -877,7 +898,7 @@ async function studio(stage = 'set', preset,follow=false) {
           const b=baked.frames[nearest(baked.frames,t)];
           return Math.abs(t-b.t)<=.51/baked.fps?b.t:t;
         };
-        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,startTime:options.startTime,sampled:options.sampled,fixed:options.fixed,progress:options.progress,stopped:options.follow?undefined:options.stopped});
+        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,startTime:options.startTime,requiredTimes:options.requiredTimes,layerKeys:options.layerKeys,prepareSeg:options.prepareSeg,sampled:options.sampled,fixed:options.fixed,progress:options.progress,stopped:options.follow?undefined:options.stopped});
         if(options.follow){
           const {followVideo}=await import(new URL('performance.js',assetBase));
           return followVideo(video,async(frames,report)=>{const r=await solve(frames,report);await options.progress(r.views);return r},options.stopped,status,options.preview);
@@ -927,6 +948,16 @@ async function openVideoFiles(files) {
   if (motion && (!Array.isArray(motion.frames) || !Array.isArray(motion.motion) || !Array.isArray(motion.orientation))) throw Error('Choose a Record motion log');
   $('source').value = '';
   await setSource('file', URL.createObjectURL(clips[0]), motion);
+  const src = video.src;
+  try {
+    const { videos } = await (await fetch(ASSETS + 'set.json')).json();
+    const candidates = Object.values(videos).filter(v => v.layers && v.bytes === clips[0].size);
+    if (candidates.length) {
+      const digest = await crypto.subtle.digest('SHA-256', await clips[0].arrayBuffer());
+      const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+      if (video.src === src) sourceInfo = candidates.find(v => v.sha256 === hash) || null;
+    }
+  } catch { /* A local video can always be used without a channel catalogue. */ }
 }
 $('file').onchange = (e) => openVideoFiles([...e.target.files]).catch((e) => status(e.message));
 $('source').onchange = (e) => { const o = e.target.selectedOptions[0]; if (o?.value) setSource(o.dataset.kind, o.value); };

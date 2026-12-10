@@ -95,7 +95,7 @@ export function motionOrientation(log, t) {
     [1, 0, 0, 0, -1, 0, 0, 0, -1],
   );
 }
-export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t, startTime = 0) {
+export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t, startTime = 0, requiredTimes = []) {
   if (!Number.isFinite(video.duration) || video.duration <= 0)
     throw Error('Record a take before tracking a live camera.');
   const copy = () => {
@@ -157,7 +157,12 @@ export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t
     if (!best || sharp > best.sharp) best = { t, sharp, g, im: copy() };
   }
   commit();
-  return out;
+  for (const t of requiredTimes) {
+    if (t < startTime || t >= end || out.some(frame => frame.t === t)) continue;
+    await seekVideo(video, t);
+    out.push({ id: t, t, im: copy() });
+  }
+  return out.sort((a, b) => a.t - b.t);
 }
 export async function trackFrames(frames, fov, log, status, segmentFrame, acceptSeed, allPairs = false) {
   if (frames.length < 2) throw Error('At least two distinct frames are needed.');
