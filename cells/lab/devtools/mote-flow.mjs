@@ -1,0 +1,116 @@
+// Mote as a sack of liquid (client/mote/flow.ts), without a page: a smooth body with skin tension and slow flow,
+// against what the reference films show. node mote-flow.mjs [rest|squash|pull|all]
+//   rest    settles into a drop: wider than tall (W/H 1.3–2.2), at rest
+//   squash  pressed to 60% of its height for 0.2 s and let go: back to 90% in under 0.5 s, little overshoot, volume kept
+//   pull    a soft pad at its side (SIGMA·R wide) drawn out 3 body radii over 2 s, its far end held, held 1 s: long
+//           while held; let go, a quarter of it stays a moment, and it is drawn back in within 4 s
+// env: F_<key> overrides FLOW (gamma, skinK, tau, yield); E (Young's modulus), H (mesh cell, m), EVERY (log steps)
+import { build } from 'esbuild';
+import { checks } from './harness.mjs';
+const dir = new URL('../client/mote/', import.meta.url).pathname;
+const out = await build({ stdin: { contents: `export * from './flow'; export * from './mesh'; export { MATTER } from './creature'; export { PHYS } from './nedo'; export { Ball, FLOOR } from './solver';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const M = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+for (const k of Object.keys(M.FLOW)) if (process.env['F_' + k]) M.FLOW[k] = Number(process.env['F_' + k]);
+const which = process.argv[2] ?? 'all', c = checks();
+const EVERY = Number(process.env.EVERY ?? 0);
+const dt = M.PHYS.dt;
+if (process.env.MU) M.FLOOR.mu = Number(process.env.MU);
+
+function body() {
+  // the creature's core, without its spines: an ellipsoid nearly round (makeCreature's a, b, c, about)
+  const a = 0.059, b = 0.051, cc = 0.053, h = Number(process.env.H ?? 0.016);
+  const shape = (x, y, z) => 1 / Math.sqrt((x * x) / (a * a) + (y * y) / (b * b) + (z * z) / (cc * cc));
+  const mesh = M.blobMesh(shape, a * 1.05, h);
+  const mat = { ...M.MATTER, E: Number(process.env.E ?? M.FLOW.E), nu: Number(process.env.NU ?? M.FLOW.nu) };
+  const B = new M.Ball(mesh, mat); B.gravity = -M.PHYS.gravity; B.drag = M.PHYS.drag;
+  B.hold = { k: new Float64Array(mesh.n), kt: new Float64Array(3 * mesh.n) };
+  let lo = Infinity; for (let i = 0; i < mesh.n; i++) lo = Math.min(lo, mesh.rest[3 * i + 1]);
+  for (let i = 0; i < mesh.n; i++) for (let q = 0; q < 3; q++) B.x[3 * i + q] = mesh.rest[3 * i + q] - (q === 1 ? lo - 0.002 : 0);
+  const fl = new M.Flow(mesh);
+  let t = 0, inv = 0;
+  const ext = () => { const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (let i = 0; i < mesh.n; i++) for (let q = 0; q < 3; q++) { mn[q] = Math.min(mn[q], B.x[3 * i + q]); mx[q] = Math.max(mx[q], B.x[3 * i + q]); } return { W: (mx[0] - mn[0] + mx[2] - mn[2]) / 2, H: mx[1] - mn[1], X: mx[0] - mn[0], mn, mx }; };
+  const step = (extra) => {
+    B.hold.k.fill(0); B.hold.kt.fill(0);
+    fl.skin(B.x, B.hold.k, B.hold.kt, 1, process.env.COAST === '0' ? undefined : B.v, dt);
+    if (extra) extra(B.hold.k, B.hold.kt);
+    B.step(dt, 10);
+    fl.flow(B.x, B.B, B.adjR, B.adjStart, dt);
+    inv = Math.max(inv, B.inverted); t += dt;
+    if (!B.x.every(Number.isFinite)) throw new Error('NaN at ' + t.toFixed(2));
+  };
+  return { mesh, B, fl, step, ext, get t() { return t; }, get inv() { return inv; }, vol: () => M.enclosed(mesh, B.x) };
+}
+// (SNAP=file.json: the skin's points, side on, at every logged step, for a picture: devtools/mote-flow-plot.py)
+const snaps = [];
+import { writeFileSync } from 'node:fs';
+process.on('exit', () => { if (process.env.SNAP) writeFileSync(process.env.SNAP, JSON.stringify(snaps)); });
+const log = (s, tag, extra = '') => {
+  if (process.env.SNAP) snaps.push({ tag, t: +s.t.toFixed(2), x: Array.from(s.mesh.surfPts, (i) => [+s.B.x[3 * i].toFixed(4), +s.B.x[3 * i + 1].toFixed(4), +s.B.x[3 * i + 2].toFixed(4)]) }); if (EVERY) { const e = s.ext(); console.log(`${tag} t ${s.t.toFixed(2)}  W ${e.W.toFixed(4)}  H ${e.H.toFixed(4)}  X ${e.X.toFixed(4)}  vol ${(s.vol() * 1e6).toFixed(1)}cm³ ${extra}`); } };
+const settle = (s, secs, tag) => { for (let k = 0; k < secs / dt; k++) { s.step(); if (EVERY && k % EVERY === 0) log(s, tag); } };
+
+console.log('FLOW', JSON.stringify(M.FLOW), 'E', process.env.E ?? M.FLOW.E);
+if (which === 'rest' || which === 'all') {
+  const s = body(); const v0 = s.vol();
+  settle(s, Number(process.env.SETTLE ?? 6), "rest");
+  const e = s.ext(), v1 = s.vol();
+  // still at rest? its shape a second on
+  settle(s, 1, 'rest'); const e2 = s.ext();
+  console.log(`rest: W ${e.W.toFixed(4)} H ${e.H.toFixed(4)} W/H ${(e.W / e.H).toFixed(2)}  volume ${(100 * (v1 / v0 - 1)).toFixed(1)}%  drift over 1 s ${(1000 * Math.abs(e2.H - e.H)).toFixed(2)} mm  inverted ${s.inv}`);
+  c.ok('rest: a drop, wider than tall (W/H 1.3–2.2)', e.W / e.H > 1.3 && e.W / e.H < 2.2, e.W / e.H);
+  c.ok('rest: settled (height drifts < 1 mm a second)', Math.abs(e2.H - e.H) < 0.001, e2.H - e.H);
+  c.ok('rest: volume kept (±5%)', Math.abs(v1 / v0 - 1) < 0.05, v1 / v0);
+}
+if (which === 'squash' || which === 'all') {
+  const s = body(); settle(s, Number(process.env.SETTLE ?? 6), "pre");
+  const e0 = s.ext(), H0 = e0.H, v0 = s.vol(), floor = e0.mn[1];
+  // a plate from above: every point over it pushed down to it (stiffly), lowered to 60% over 0.15 s, held 0.2 s
+  let plate = e0.mx[1], vmin = v0;
+  const press = (to) => (k, kt) => { for (let i = 0; i < s.mesh.n; i++) { const y = s.B.x[3 * i + 1]; if (y > to) { const K = 4000; k[i] += K; kt[3 * i] += K * s.B.x[3 * i]; kt[3 * i + 1] += K * to; kt[3 * i + 2] += K * s.B.x[3 * i + 2]; } } };
+  const target = floor + 0.6 * H0;
+  for (let k = 0; k < 0.15 / dt; k++) { plate = e0.mx[1] + (target - e0.mx[1]) * (k * dt / 0.15); s.step(press(plate)); vmin = Math.min(vmin, s.vol()); if (EVERY && k % EVERY === 0) log(s, 'press'); }
+  for (let k = 0; k < 0.2 / dt; k++) { s.step(press(target)); vmin = Math.min(vmin, s.vol()); if (EVERY && k % EVERY === 0) log(s, 'hold'); }
+  const Hs = s.ext().H;
+  let back = -1, peak = 0, t0 = s.t;
+  for (let k = 0; k < 2 / dt; k++) { s.step(); const H = s.ext().H; if (back < 0 && H >= 0.9 * H0) back = s.t - t0; peak = Math.max(peak, H); if (EVERY && k % EVERY === 0) log(s, 'free'); }
+  const Hend = s.ext().H;
+  console.log(`squash: H ${H0.toFixed(4)} → ${Hs.toFixed(4)} (${(100 * Hs / H0).toFixed(0)}%), back to 90% in ${back < 0 ? 'never' : back.toFixed(2) + ' s'}, peak ${(100 * peak / H0).toFixed(0)}%, after 2 s ${(100 * Hend / H0).toFixed(0)}%, volume dipped ${(100 * (1 - vmin / v0)).toFixed(1)}%, inverted ${s.inv}`);
+  c.ok('squash: pressed to about 60%', Hs / H0 < 0.7, Hs / H0);
+  c.ok('squash: back to 90% of its height in under 0.5 s', back >= 0 && back < 0.5, back);
+  c.ok('squash: little overshoot (peak ≤ 108%)', peak / H0 <= 1.08, peak / H0);
+  c.ok('squash: volume kept under the press (dip ≤ 5%)', 1 - vmin / v0 <= 0.05, 1 - vmin / v0);
+}
+if (which === 'pull' || which === 'all') {
+  const s = body(); settle(s, Number(process.env.SETTLE ?? 6), "pre");
+  const e0 = s.ext(), R = e0.X / 2, X0 = e0.X;
+  // the patch: the points within 0.3 R of its +x end, held by springs to where they were, moved out along +x
+  const pts = []; for (let i = 0; i < s.mesh.n; i++) if (s.B.x[3 * i] > e0.mx[0] - Number(process.env.PATCH ?? 0.3) * R) pts.push(i);
+  const home = pts.map((i) => [s.B.x[3 * i], s.B.x[3 * i + 1], s.B.x[3 * i + 2]]);
+  // (SIGMA=s: a soft pad instead, every point held in proportion to a bell of width s·R about the tip, as a finger
+  //  pressed into it pulls a region, most at the tip)
+  let wts = pts.map(() => 1);
+  if ((process.env.SIGMA ?? '0.5') !== '0') {
+    let tip = 0; for (let i = 0; i < s.mesh.n; i++) if (s.B.x[3 * i] > s.B.x[3 * tip]) tip = i;
+    const sg = Number(process.env.SIGMA ?? 0.5) * R; pts.length = 0; home.length = 0; wts = [];
+    for (let i = 0; i < s.mesh.n; i++) { const d = Math.hypot(s.B.x[3 * i] - s.B.x[3 * tip], s.B.x[3 * i + 1] - s.B.x[3 * tip + 1], s.B.x[3 * i + 2] - s.B.x[3 * tip + 2]) / sg; const w = Math.exp(-d * d); if (w > 0.02) { pts.push(i); home.push([s.B.x[3 * i], s.B.x[3 * i + 1], s.B.x[3 * i + 2]]); wts.push(w); } }
+  }
+  const wsum = wts.reduce((a, b) => a + b, 0), K = 3000 / wsum;
+  // (its far end holds, as its own grip on the ground would, or a strand caught between stones: ANCHOR=0 lets it slide)
+  const back = []; if (process.env.ANCHOR !== '0') for (let i = 0; i < s.mesh.n; i++) if (s.B.x[3 * i] < e0.mn[0] + 0.3 * R && s.B.x[3 * i + 1] < e0.mn[1] + 0.3 * R) back.push(i);
+  const bhome = back.map((i) => [s.B.x[3 * i], s.B.x[3 * i + 1], s.B.x[3 * i + 2]]);
+  const pull = (d) => (k, kt) => {
+    pts.forEach((i, j) => { const Kj = K * wts[j]; k[i] += Kj; kt[3 * i] += Kj * (home[j][0] + d); kt[3 * i + 1] += Kj * home[j][1]; kt[3 * i + 2] += Kj * home[j][2]; });
+    back.forEach((i, j) => { k[i] += K; for (let q = 0; q < 3; q++) kt[3 * i + q] += K * bhome[j][q]; });
+  };
+  for (let k = 0; k < 2 / dt; k++) { s.step(pull(3 * R * k * dt / 2)); if (EVERY && k % EVERY === 0) log(s, 'pull'); }
+  for (let k = 0; k < 1 / dt; k++) { s.step(pull(3 * R)); if (EVERY && k % EVERY === 0) log(s, 'held'); }
+  const Xh = s.ext().X;
+  let X03 = 0, t0 = s.t;
+  for (let k = 0; k < 4 / dt; k++) { s.step(); if (!X03 && s.t - t0 >= 0.3) X03 = s.ext().X; if (EVERY && k % EVERY === 0) log(s, 'let go'); if (Math.abs(s.t - t0 - 2) < dt / 2) var X2 = s.ext().X; }
+  const X4 = s.ext().X;
+  console.log(`pull: length ${X0.toFixed(4)} → held ${Xh.toFixed(4)} (+${((Xh - X0) / R).toFixed(1)} R); let go: +0.3 s ${((X03 - X0) / R).toFixed(1)} R, +2 s ${((X2 - X0) / R).toFixed(1)} R, +4 s ${((X4 - X0) / R).toFixed(1)} R over its rest length; inverted ${s.inv}`);
+  c.ok('pull: drawn out at least 2 body radii while held', (Xh - X0) / R >= 2, (Xh - X0) / R);
+  c.ok('pull: the arm stays a moment (at +0.3 s, still ≥ a quarter of it)', (X03 - X0) >= (Xh - X0) / 4, (X03 - X0) / (Xh - X0));
+  c.ok('pull: drawn back in 4 s (within 0.5 R of its rest length)', (X4 - X0) / R <= 0.5, (X4 - X0) / R);
+  c.ok('pull: whole (≤ 3 tetrahedra inside out at once)', s.inv <= 3, s.inv);
+}
+c.done();
