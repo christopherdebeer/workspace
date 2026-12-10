@@ -235,7 +235,7 @@ function switchTo(m: Mode) {
 // (hand.ts: a touch stretches the skin under it only so far, and the rest of the pull goes into the whole body as a
 // force and a torque, so it rolls and tumbles and keeps its momentum, and isn't torn; a swipe rolls it hand over hand;
 // let go moving and it's thrown; a finger held still catches it)
-const hand = new Hand(creature);
+const hand = new Hand(creature); hand.liquid = flowOn;
 /** the creature's own time (s); when last it was touched (its time) */
 let spS = 0, clock = 0, lastClock = 0, touched = -1e9, glued = false, held = false, calm = 0, lastCen: number[] | null = null;
 /** each frame: the hold rebuilt, from the hand and the glue */
@@ -253,7 +253,7 @@ function grab(id: number, p: [number, number, number], sx = 0, sy = 0) {
   const hint = $("hint"); if (hint && id >= 0) hint.style.opacity = "0";
   // (touched, it stops whatever it was doing of its own)
   crawl.interrupt(); touched = clock;
-  hand.grab(id, cf.toSim(p), simPos(), performance.now(), clock, sx, sy);
+  hand.grab(id, cf.toSim(p), simPos(), performance.now(), clock, sx, sy, sub(p, eye()).map((v, _i, a) => v / Math.hypot(a[0], a[1], a[2])));
   // (where and how big a pixel is there: the finger's moves are measured from here, the same every way)
   const { e, f } = basis(), rect = canvas.getBoundingClientRect();
   const depth = Math.max(1e-6, dot(sub(p, e), f));
@@ -570,6 +570,7 @@ function step(now: number) {
     if (wild) critters.tick(dts, x, crawl.state === 'crawling', onCritter);
     crawl.power = wild ? critters.power : 1;
     crawl.drive = own ? autoDir(cc, dts) : null;
+    report.hand = { grips: hand.grips.size, regrips: hand.regrips, slips: hand.slips, holding: hand.holding, g: [...hand.grips.values()].map((g) => ({ moved: g.moved, pressing: !!g.pressing, age: +(clock - g.born).toFixed(2), pts: g.pts.length })) };
     report.own = own; report.calm = +calm.toFixed(2); report.sp = +spS.toFixed(3);
     // (at rest and left alone it feels about: toward the nearest thing of interest within reach, else anywhere)
     crawl.probe = auto && !hand.holding && clock - touched > IDLE && !crawl.drive && sized >= GROWN.probes;
