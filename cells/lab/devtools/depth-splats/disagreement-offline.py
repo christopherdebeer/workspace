@@ -14,6 +14,7 @@ def add(k, bad):
     a = cats.setdefault(k, [0, 0]); a[0] += int(bad.sum()); a[1] += int(bad.numel())
 with torch.no_grad():
     for i in range(N):
+        if ns["KEY"] and i not in ns["KEY"]: continue  # KEY=0,3,...: only these frames as sources
         v = V[i]
         q = v["q"]
         # depth edge: >6% inverse-depth jump to a neighbour within 2 px

@@ -22,6 +22,8 @@ GEO = float(os.environ.get("GEO", "4"))
 HI = os.environ.get("HI") == "1"
 GRID = os.environ.get("GRID") == "1"
 BREG = float(os.environ.get("BREG", "1e-3"))
+EVAL = os.environ.get("EVAL") == "1"  # metrics only, no refinement
+KEY = {int(x) for x in os.environ["KEY"].split(",")} if os.environ.get("KEY") else None  # score only pairs touching these frames
 D = Path(sys.argv[1])
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else D
 meta = json.loads((D / "meta.json").read_text())
@@ -171,6 +173,8 @@ def metrics(tag):
         rs = residuals(4, 2)  # held-out pixels: optimisation uses offset 0/1 grids
         per, ph = {}, []
         for i, j, dg, dq, relerr in rs:
+            if KEY and i not in KEY and j not in KEY:
+                continue
             per.setdefault(i, []).append(float((relerr < 0.05).double().mean()))
             ph.append(dg.abs())
         ph = torch.cat(ph)
@@ -198,6 +202,8 @@ def metrics(tag):
 
 
 before = metrics("before")
+if EVAL:
+    sys.exit(0)
 t0 = time.time()
 params = [omega, delta, alpha, beta] + ([bend] if GRID else [])
 for stage, (blur_r, iters, lr) in enumerate([(4, 120, 3e-3), (2, 120, 2e-3), (0, 160, 1e-3)]):
