@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:1c2fbad4bb42a7cf9bdad2bfea056defe15d0b19d79574a09c63bb6cf945ebe0",
-  "syncedAt": "2026-12-10T16:11:45.402Z",
+  "treeVersion": "tree:17189db8c6ecc7269efde82fce87afe992b24c3f16bb83077189c3036f990b7d",
+  "syncedAt": "2026-12-10T16:42:24.197Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -1441,7 +1441,7 @@
     "static/depth-splats/set.md": "sha256:08f0098519de167eb25980429046c00fbed6c8b8bcff7bd3ee26cf43646818ca",
     "static/depth-splats/sheet.js": "sha256:542094de6ba14d509b038c3a3ae47829f0794da9bd1b1c21572a128ef64e9455",
     "static/depth-splats/studio.js": "sha256:ac96789a17bb936b3c99222c830bfb0fe5e04615c4dd1d1333df9cbd8c559015",
-    "static/depth-splats/surface.js": "sha256:77eff06d4d410ac796d6fc781c5d84a15294ed4ccdd3512792aa5b04e93ea060",
+    "static/depth-splats/surface.js": "sha256:b2f67b7f23aafce044f9fe95b9edb764d8789d202e7c22de6cf1a654f65b39f4",
     "static/depth-splats/tracker.js": "sha256:7b2b5dcec0328063a14564422a4c78c0db470d4b63538d9e158d4b56ae9a1c45",
     "static/depth-splats/trajectory.js": "sha256:add61b482d162b684a664448aa9436149b4f20cf25b9d80ffca16e707438383c",
     "static/dialogue.html": "sha256:03ab84b54714d22d48a79a39c7a73d1b0f6b1601731909fe852598a7a739b693",
