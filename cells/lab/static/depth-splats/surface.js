@@ -72,6 +72,18 @@ function alignedFit(view, valid, sample, worldScale, earlier) {
   const fit = calibrate(pairs);
   return fit && fit.inliers >= 0.3 * pairs.length ? { ...fit, aligned: pairs.length } : null;
 }
+const sampledColors = new WeakMap();
+function colors(o) {
+  let rgb = sampledColors.get(o.im);
+  if (!rgb) {
+    const c = Object.assign(document.createElement('canvas'), { width: o.w, height: o.h });
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(o.im, 0, 0, o.w, o.h);
+    rgb = g.getImageData(0, 0, o.w, o.h).data;
+    sampledColors.set(o.im, rgb);
+  }
+  return rgb;
+}
 function vote(a, b, direction = 1) {
   const Br = tr(b.pose.R.flat()),
     R = mm(Br, a.pose.R.flat()),
@@ -79,6 +91,10 @@ function vote(a, b, direction = 1) {
     s = a.pose.s / b.pose.s;
   const ka = 2 * Math.tan((a.pose.f * Math.PI) / 360),
     kb = 2 * Math.tan((b.pose.f * Math.PI) / 360);
+  const baseline = Math.hypot(...t);
+  const compareColor = a.appearanceSupport && a.im && b.im && a.sourceClip === b.sourceClip && a.sourceFrame !== b.sourceFrame;
+  const A = compareColor && colors(a),
+    B = compareColor && colors(b);
   for (let i = 0; i < a.z.length; i++) {
     if (!a.valid[i]) continue;
     const z = a.z[i] * s,
@@ -95,6 +111,14 @@ function vote(a, b, direction = 1) {
     if (Math.abs(err) < 0.03) {
       a.support[i] += direction;
       a.agreement[i] += direction * (1 - Math.abs(err) / 0.03);
+      if (compareColor && baseline > 0.012 * d) {
+        const x = 4 * i,
+          y = 4 * j;
+        if (
+          Math.max(Math.abs(A[x] - B[y]), Math.abs(A[x + 1] - B[y + 1]), Math.abs(A[x + 2] - B[y + 2])) <= 14
+        )
+          a.appearanceSupport[i] += direction;
+      }
     } else if (err < -0.05) a.violations[i] += direction;
   }
 }
@@ -105,6 +129,7 @@ export function addSurface(existing, o) {
   o.support = new Uint16Array(o.z.length);
   o.violations = new Uint16Array(o.z.length);
   o.agreement = new Float32Array(o.z.length);
+  if (o.checkAppearance) o.appearanceSupport = new Uint16Array(o.z.length);
   for (const v of existing) {
     vote(o, v);
     vote(v, o);
@@ -118,7 +143,7 @@ export function evidenceTexture(o) {
       v = o.violations?.[i] || 0;
     data[4 * i] = Math.min(255, n);
     data[4 * i + 1] = o.fillConfidence ? o.fillConfidence[i] : n ? Math.round((255 * o.agreement[i]) / n) : 0;
-    data[4 * i + 2] = v >= 2 && v > n ? 255 : 0;
+    data[4 * i + 2] = v >= 2 && v > n ? 255 : Math.min(127,o.appearanceSupport?.[i] || 0);
     data[4 * i + 3] = o.valid ? o.valid[i] : 255;
   }
   return data;

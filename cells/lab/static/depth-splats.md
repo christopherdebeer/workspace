@@ -4,6 +4,16 @@ Choose **Play Goldberg A** to watch the ten-second survey *Towards the counter*,
 
 Select a thumbnail to inspect that frame, or use the arrow keys to move through the strip. A dashed thumbnail is a sampled photograph awaiting its camera. You can delete it during tracking. **Finish** keeps the solved frames. **Frame tools** opens the selected frame’s depth, masks and alignment. **Delete frame** removes the selection and its queued views, then selects its neighbour. **Scene tools** controls the view and project.
 
+## Inspect the Goldberg opening
+
+Choose **Play Goldberg A → Build scene**, select the solved **0.00 s** frame and open **Observation layers** below the image. Reg, Owner, Mrs Pike, Courier and Dot each have a visibility checkbox. The angle buttons orbit the opening camera while keeping the moment fixed. These controls work during a progressive build.
+
+**Observed geometry** shows the source photograph and corroborated video surfaces. **Predicted empty geometry** isolates the registered clean café. **Combined geometry** fills remaining gaps with that prediction. In **Scene tools → View & confidence → Evidence**, blue marks the source photograph, green marks later video evidence and amber marks an inferred fill. The checkerboard shows where every layer runs out.
+
+![Reg present and absent at five camera angles](depth-splats/opening-orbits.jpg)
+
+The ten renders use a single browser solve. The [spatial study](depth-splats/set.md) reports the depth fit, how much of each view came from later video frames, and where the furniture and silhouettes break up.
+
 ## Accumulate from a video
 
 Use **Choose files** for a local clip, or open **Scene tools → Video sources** for Goldberg A, Rushes or the camera. There are two ways to add it to the same browser project.

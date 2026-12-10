@@ -38,6 +38,10 @@ try {
   console.log(`Inspecting the first ${count} calibrated frames.`);
   await placed.first().click();
   const retained = await selected.getAttribute('data-id');
+  await page.locator('#layerPanel summary').click();
+  assert.equal(await page.locator('#layerActors input').count(), 5);
+  await page.getByLabel('Reg', { exact: true }).uncheck();
+  await page.getByRole('button', { name: '+3°', exact: true }).click();
   await page.locator('#finishLive').click();
   await page.locator('#frameTools:enabled').waitFor({ timeout: 300000 });
   await page.locator('#watch').waitFor();
@@ -47,6 +51,8 @@ try {
   assert(await frames.count() >= count);
   assert.equal(await selected.getAttribute('data-id'), retained);
   assert.equal(await page.locator(`#rail [data-id="${deleted}"]`).count(), 0);
+  await page.locator('#layerPanel summary').click();
+  assert.equal(await page.getByLabel('Reg', { exact: true }).isChecked(), false);
   await page.locator('#frameTools').click();
   assert(await page.locator('#estimate').isVisible());
   assert.deepEqual(sceneDownloads, []);

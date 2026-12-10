@@ -6,8 +6,9 @@ import { rankSources, confidenceStats } from './confidence.js';
 import { placeView } from './place.js';
 import { channelSheet, readChannels, looksLikeSheet, matchSheet, thumb, thumbURL } from './sheet.js';
 import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
-import { movingClass } from './segment.js';
+import { movingClass, sampleGrid } from './segment.js';
 import { labelObjects, mergeObjects, fuse, structure } from './objects.js';
+import { loadLayers, registerLayers } from './layers.js';
 // Depth Splats / Observations. All coordinates are relative. Camera axes right, down, forward.
 const $c = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }),
   ctx = (c) => c.getContext('2d', { willReadFrequently: true }),
@@ -30,7 +31,7 @@ const I = [
   mv = (m, v) => m.map((r) => dot(r, v)),
   mm = (m, n) => m.map((r) => mv(tr(n), r)),
   origin = () => ({ R: I, t: [0, 0, 0], s: 1, f: 50 });
-function orbit(p, y, x, zoom = 0) {
+export function orbit(p, y, x, zoom = 0) {
   y *= rad;
   x *= rad;
   let c = Math.cos(y),
@@ -244,7 +245,8 @@ export function renderer(canvas) {
       `#version 300 es
  precision highp float;
  in vec2 uv;in float depth;in vec3 camPoint,sourceRay;
- uniform sampler2D photo,mask,palette,evidence,roomDepth;uniform int actor;uniform int mode,only,tracked,own,refined,preferred,guided,restrictFill;
+ uniform sampler2D photo,mask,palette,evidence,roomDepth,occluders;uniform int actor,layerRole;uniform int mode,only,tracked,own,refined,preferred,guided,restrictFill;
+ uniform mat3 toOpening;uniform vec3 openingShift;uniform vec2 openingLens;
  uniform vec3 tint;uniform vec2 sampling;out vec4 color;
  void main(){
    int k=int(texture(mask,uv).r*255.+.5);vec4 label=texelFetch(palette,ivec2(k,0),0);
@@ -253,6 +255,19 @@ export function renderer(canvas) {
    if(restrictFill!=0&&preferred==0&&v.g>=.42)discard;
    float n=v.r*255., agreement=v.g, angle=max(0.,dot(normalize(sourceRay),normalize(camPoint)));
    float resolution=clamp(depth/max(.001,length(sourceRay))*sampling.x,0.,1.);
+   if(layerRole==2){
+     if(n<2. || agreement<.4 || v.b>.5 || angle<.85 || round(v.b*255.)<2.)discard;
+     vec3 point=toOpening*camPoint+openingShift;
+     vec2 at=.5+openingLens*point.xy/point.z;
+     if(point.z>0. && all(greaterThanEqual(at,vec2(0))) && all(lessThan(at,vec2(1)))){
+       float front=texture(occluders,at).r;
+       if(front>0. && point.z<=1.05*front)discard;
+     }
+     vec4 plate=texelFetch(roomDepth,ivec2(gl_FragCoord.xy),0);
+     float q=dot(round(plate.rg*255.),vec2(256.,1.));
+     float predictedZ=2.*q/max(1.,65534.-q);
+     if(plate.a>.5 && abs(depth/predictedZ-1.)>.15 && round(v.b*255.)<4.)discard;
+   }
    float confidence=(.20+.80*(1.-exp(-.20*n)))*(.7+.3*agreement)*pow(angle,6.)*resolution;
    if(v.b>.5)confidence*=.25;if(tracked==0)confidence=.35*angle*resolution;
    float z=gl_FragCoord.z;
@@ -270,7 +285,10 @@ export function renderer(canvas) {
    if(mode==2)c=mix(c,tint,.68);
    if(mode==3)c=vec3(clamp(1./depth,0.,1.));
    if(mode==4||mode==7){vec3 n=normalize(cross(dFdx(camPoint),dFdy(camPoint)));if(n.z>0.)n=-n;n*=vec3(1.,-1.,-1.);c=mode==7?.5+.5*n:vec3(.18+.8*max(0.,dot(n,normalize(vec3(-.5,.4,.75)))));}
-   if(mode==6)c=vec3(confidence);color=vec4(c,1.);
+   if(layerRole==1)confidence=.08;
+   if(mode==6)c=vec3(confidence);
+   if(mode==2 && layerRole!=0)c=(layerRole==1||layerRole==4)?vec3(.98,.58,.18):layerRole==2?vec3(.22,.86,.55):vec3(.25,.66,1);
+   color=vec4(c,1.);
  }`,
     ],
   ]) {
@@ -348,6 +366,7 @@ export function renderer(canvas) {
     gl.deleteVertexArray(g.va);
     for (let b of g.b) gl.deleteBuffer(b);
     for (let t of g.t) gl.deleteTexture(t);
+    if (g.occluders) gl.deleteTexture(g.occluders);
     o.g = null;
   }
   function build(o) {
@@ -402,7 +421,7 @@ export function renderer(canvas) {
       n: F.length,
       t: [
         texture(0, 'photo', o.im),
-        texture(1, 'mask', m, w, h),
+        texture(1, 'mask', o.maskTexture?.ids || m, o.maskTexture?.w || w, o.maskTexture?.h || h),
         texture(3, 'evidence', evidenceTexture(o), w, h),
       ],
     };
@@ -560,16 +579,17 @@ export function renderer(canvas) {
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, null);
   }
-  function pass(obs, p, mode, only, pal, actor = false) {
+  function pass(obs, p, mode, only, pal, actor = false, role = 0, clear = !actor) {
     gl.uniform1i(U('actor'), Number(actor));
+    gl.uniform1i(U('layerRole'), role);
     gl.uniform1i(U('roomDepth'), 4);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
-    if (!actor) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (clear) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let pt = texture(2, 'palette', pal, 256, 1);
     gl.uniform1i(U('mode'), mode);
     gl.uniform1i(U('only'), only);
-    gl.uniform1i(U('guided'), obs.some(([o]) => o.support || o.kind === 'refined') ? 1 : 0);
+    gl.uniform1i(U('guided'), !role && obs.some(([o]) => o.support || o.kind === 'refined') ? 1 : 0);
     let f = 1 / Math.tan((p.f * rad) / 2);
     for (let [o, rank, tint, preferred] of obs) {
       if (!o.g) build(o);
@@ -592,7 +612,10 @@ export function renderer(canvas) {
       gl.uniform1i(U('refined'), o.kind === 'refined' ? 1 : 0);
       gl.uniform1i(U('preferred'), preferred ? 1 : 0);
       gl.uniform2f(U('sampling'), o.im.width / k / ((canvas.width * f) / 2), 0);
-      gl.depthRange(rank * 0.23, rank * 0.23 + 0.22);
+      // Reserve consecutive depth ranges for captured texture, corroborated reveals, and guesses.
+      // Within each range the physical z-buffer resolves overlapping surfaces.
+      const band = role === 1 ? 3 : role === 4 ? 2 : role ? 3-role : rank;
+      gl.depthRange(band * 0.23, band * 0.23 + 0.22);
       gl.bindVertexArray(o.g.va);
       o.g.t.forEach((t, i) => {
         gl.activeTexture(gl.TEXTURE0 + (i === 2 ? 3 : i));
@@ -602,7 +625,48 @@ export function renderer(canvas) {
     }
     gl.deleteTexture(pt);
   }
-  return { draw, free, freeCloud };
+  const plateDepth = gl.createTexture();
+  function drawLayers(layers, peers, p, mode, only, pal, view, fills = []) {
+    const plate = [[layers.predicted, 0, [0.98, 0.58, 0.18], false]];
+    if (view === 'predicted') return pass(plate, p, mode, only, pal, false, 1);
+    if (peers.length) {
+      const source = layers.opening;
+      if (!source.g) build(source);
+      gl.activeTexture(gl.TEXTURE5);
+      if (!source.g.occluders) {
+        source.g.occluders = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, source.g.occluders);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, source.w, source.h, 0, gl.RED, gl.FLOAT, source.occluderZ);
+      } else gl.bindTexture(gl.TEXTURE_2D, source.g.occluders);
+      const inverse = tr(source.pose.R),
+        f = 0.5 / Math.tan((source.pose.f * rad) / 2);
+      gl.uniform1i(U('occluders'), 5);
+      gl.uniform2f(U('openingLens'), f, f * source.aspect);
+      gl.uniformMatrix3fv(
+        U('toOpening'),
+        false,
+        tr(mm(inverse, p.R))
+          .flat()
+          .map((x) => (x * p.s) / source.pose.s),
+      );
+      gl.uniform3fv(U('openingShift'), mul(mv(inverse, sub(p.t, source.pose.t)), 1 / source.pose.s));
+      pass(plate, p, 5, -1, new Uint8Array(1024).fill(255), false, 1);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, plateDepth);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, canvas.width, canvas.height, 0);
+    }
+    pass(view === 'combined' ? plate : [], p, mode, only, pal, false, 1);
+    if (view === 'combined' && fills.length) pass(fills, p, mode, only, pal, false, 4, false);
+    if (peers.length) pass(peers, p, mode, only, pal, false, 2, false);
+    pass([[layers.opening, 0, [0.25, 0.66, 1], false]], p, mode, only, pal, false, 3, false);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  return { draw, drawLayers, free, freeCloud };
 }
 // PNG tEXt carries camera lineage through lossless round trips. Edited sheets can use a saved layout.
 const enc = new TextEncoder(),
@@ -810,6 +874,10 @@ canvas { max-width: 100%; max-height: 100%; touch-action: none; }
 #rail button span { overflow:hidden; text-overflow:ellipsis; }
 #rail button[data-state=waiting] { border-style:dashed; }
 #legend { color: var(--muted); text-align: center; font-size: 12px; padding: 5px; }
+#layerPanel { flex:none; padding:0 14px; }
+#layerPanel summary { padding:5px 0; }
+#layerPanel .row { margin:4px 0; }
+#layerFit { font-size:12px; color:var(--muted); }
 #done { align-self: center; margin: 4px; }
 footer {
   justify-content: space-between;
@@ -874,7 +942,9 @@ aside select { max-width: 100%; }
 <main><div id="stage"><div id="well"><canvas id="gl" hidden></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><img id="sampledPhoto" alt="Selected video frame awaiting its camera" hidden><canvas id="feed" hidden></canvas>
 <div id="blank"><div><h1>Open a scene</h1><p>Drop a video, image or PNG sheet here.</p><button id="openFiles" class="primary">Choose files</button></div><button id="sample"><img id="samplePhoto" alt=""><span>Play Goldberg A</span></button></div></div>
 <div id="transport" class="row" hidden><button id="watch" class="primary">Build scene</button><button id="playSource">Play</button><input id="seekSource" aria-label="Video time" type="range" min="0" step="0.01"><button id="toggleFeed">Show video</button><button id="still">Keep frame</button></div>
-<button id="done" hidden>Finish editing</button><div id="legend" hidden></div><div id="frameBar" hidden><strong id="frameTitle"></strong><button id="frameTools" aria-controls="inspector" aria-expanded="false">Frame tools</button><button id="remove">Delete frame</button></div><div id="rail" role="group" aria-label="Frames" hidden></div></div>
+<button id="done" hidden>Finish editing</button><div id="legend" hidden></div>
+<details id="layerPanel" hidden><summary>Observation layers</summary><div class="row"><select id="layerView" aria-label="Geometry"><option value="combined">Combined geometry</option><option value="observed">Observed geometry</option><option value="predicted">Predicted empty geometry</option></select><span id="layerAngles" class="row" role="group" aria-label="Orbit from source camera"></span></div><div class="row" id="layerActors" role="group" aria-label="Character visibility"></div><output id="layerFit"></output></details>
+<div id="frameBar" hidden><strong id="frameTitle"></strong><button id="frameTools" aria-controls="inspector" aria-expanded="false">Frame tools</button><button id="remove">Delete frame</button></div><div id="rail" role="group" aria-label="Frames" hidden></div></div>
 <aside id="inspector" aria-label="Scene tools" hidden>
 <details name="scene-tool" id="videoOptions"><summary>Video sources</summary><div class="row"><button id="sampleSource">Play Goldberg A</button><button id="cameraIn">Use camera</button><select id="takes" aria-label="Rushes take"></select></div><button id="close">Capture &amp; recording</button>
 <p>Build scene selects frames from the video. You can inspect them as their cameras and depth are solved.</p><div data-advanced><label><input id="fixed" type="checkbox"> Fixed camera · current video only</label><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · benchmark frames</option><option value="B">Goldberg B · benchmark frames</option><option value="AB">Goldberg A + B · benchmark frames</option></select><button id="buildSet">Scan full clip</button></div></div><canvas id="previewLive" width="240" height="135" hidden></canvas><p data-advanced>For a locked shot, select Fixed camera. For a moving shot, include sideways motion.</p></details>
@@ -933,12 +1003,19 @@ export async function openStudio(api) {
   let gl = $('gl'),
     ed = $('edit'),
     rr;
+  const layerData = new Map(), layerMeshes = new WeakMap();
   try {
     rr = renderer(gl);
     // (any change to a frame's geometry or labels invalidates the fused objects)
     const freeMesh = rr.free;
     rr.free = (o) => {
       if (cloud && o.group === cloud.group) dropCloud();
+      const layers = layerMeshes.get(o);
+      if (layers) {
+        freeMesh(layers.opening);
+        freeMesh(layers.predicted);
+        layerMeshes.delete(o);
+      }
       freeMesh(o);
     };
   } catch (e) {
@@ -1045,6 +1122,7 @@ export async function openStudio(api) {
     moment = moments()[i]?.id;
     $('showActors').checked = true;
     syncMoment();
+    layerControls();
     draw();
     save();
   }
@@ -1060,6 +1138,7 @@ export async function openStudio(api) {
   $('showActors').onchange = () => {
     pausePoses();
     clearComparison();
+    layerControls();
     draw();
     save();
   };
@@ -1087,6 +1166,7 @@ export async function openStudio(api) {
     pausePoses();
     moment = null;
     $('showActors').checked = false;
+    $('layerView').value = 'combined';
     items.forEach(rr.free);
     items = [];
     labels = [
@@ -1102,6 +1182,17 @@ export async function openStudio(api) {
     match = null;
   }
   blank();
+  async function bindChannels(file, sha256) {
+    const data = await loadLayers(file);
+    if (data.spec.source.sha256 !== sha256) throw Error('Video and layer manifest hashes differ');
+    layerData.set(file, data);
+    return {
+      file,
+      sha256,
+      time: data.spec.source.time,
+      actors: data.spec.actors.map((a) => ({ ...a, label: labelFor(a.name) })),
+    };
+  }
   function itemRecord({
     im,
     g,
@@ -1112,6 +1203,7 @@ export async function openStudio(api) {
     unrefined,
     valid,
     support,
+    appearanceSupport,
     agreement,
     violations,
     fillConfidence,
@@ -1124,6 +1216,7 @@ export async function openStudio(api) {
     for (const [key, values] of Object.entries({
       valid,
       support,
+      appearanceSupport,
       agreement,
       violations,
       fillConfidence,
@@ -1144,6 +1237,8 @@ export async function openStudio(api) {
       ...(full ? { sheets } : { sheetIds: sheets.map((s) => s.id) }),
       current: cur?.waiting ? retained[0]?.id : cur?.id,
       moment,
+      layerView: $('layerView').value,
+      inspection: { base, yaw, pitch, zoom },
       photoPose: $('photoPose').checked,
       showActors: $('showActors').checked,
       ...(full ? { items: retained.map(itemRecord) } : { ids: retained.map((o) => o.id) }),
@@ -1159,6 +1254,9 @@ export async function openStudio(api) {
       let im = await decode(o.url),
         z = unpack(o.z),
         m = unbytes(o.m);
+      // Video sampling originally supplies a canvas. Chromium downsamples an Image and a canvas
+      // differently even when their full-resolution bytes match, changing the static fit pixels.
+      if (o.kind === 'observed' && o.sourceFrame !== undefined) im = canvasImage(im, im.width, im.height);
       if (z.length !== o.w * o.h || m.length !== z.length) throw Error('Invalid map size');
       for (const [key, Type] of Object.entries({
         valid: Uint8Array,
@@ -1167,6 +1265,7 @@ export async function openStudio(api) {
         fillConfidence: Uint8Array,
         objects: Uint8Array,
         support: Uint16Array,
+        appearanceSupport: Uint16Array,
         agreement: Float32Array,
         violations: Uint16Array,
       }))
@@ -1185,11 +1284,63 @@ export async function openStudio(api) {
     blank();
     items = list;
     ({ project, labels, pins, sheets } = d);
+    await Promise.all(
+      [...new Set(items.flatMap((o) => (o.layers ? [o.layers.file] : [])))].map(async (file) => {
+        try {
+          layerData.set(file, await loadLayers(file));
+        } catch (e) {
+          msg(e.message);
+        }
+      }),
+    );
+    // Earlier benchmark projects retained the survey fingerprint and frame numbers.
+    // Keep their solved cameras and manual labels when attaching newly available channels.
+    const older = items.filter(
+      (o) => o.reference?.videos && !items.some((v) => v.group === o.group && v.layers),
+    );
+    if (older.length) {
+      try {
+        const catalogue = (await (await fetch(new URL('set.json', import.meta.url))).json()).videos;
+        for (const anchor of older) {
+          const group = items.filter((o) => o.group === anchor.group && o.kind === 'observed' && o.support);
+          let updated = false;
+          for (const [clip, video] of Object.entries(catalogue)) {
+            if (video.sha256 !== anchor.reference.videos[clip]?.sha256 || !anchor.preset?.includes(clip))
+              continue;
+            for (const file of video.layers || []) {
+              const data = await loadLayers(file);
+              const frame = group.find(
+                (o) => o.sourceClip === clip && o.sourceTime === data.spec.source.time,
+              );
+              if (!frame) continue;
+              frame.layers = await bindChannels(file, video.sha256);
+              const actors = sampleGrid(data.actors.ids, data.actors, frame.w, frame.h);
+              for (let i = 0; i < actors.length; i++) if (actors[i]) frame.valid[i] = 0;
+              updated = true;
+            }
+          }
+          if (updated) {
+            const peers = [];
+            for (const o of group) {
+              o.checkAppearance = true;
+              if (o.placed && o.enabled) addSurface(peers, o);
+              dirtyItems.set(o.id, o);
+            }
+          }
+        }
+      } catch (e) {
+        msg(e.message);
+      }
+    }
     select(items.find((o) => o.id === d.current) || items[0]);
     moment = d.moment;
+    $('layerView').value = d.layerView || 'combined';
+    if (d.inspection?.base && [d.inspection.yaw,d.inspection.pitch,d.inspection.zoom].every(Number.isFinite))
+      ({ base, yaw, pitch, zoom } = d.inspection);
     $('photoPose').checked = !!d.photoPose;
     $('showActors').checked = !!d.showActors;
     refresh();
+    if (dirtyItems.size) save();
   }
   let timer,
     revision = 0,
@@ -1295,6 +1446,88 @@ export async function openStudio(api) {
     }
   }
   new ResizeObserver(resize).observe($('well'));
+  function layerFrame(anchor, poseId) {
+    if (
+      !anchor ||
+      anchor.waiting ||
+      anchor.kind !== 'observed' ||
+      ($('fused').checked && !$('single').checked)
+    )
+      return;
+    const frame = poseId ? items.find((o) => o.id === poseId && o.group === anchor.group) : anchor;
+    if (frame?.layers && (frame === anchor || frame.enabled) && layerData.has(frame.layers.file))
+      return frame;
+  }
+  function meshesFor(frame) {
+    if (!layerMeshes.has(frame)) {
+      try {
+        layerMeshes.set(frame, registerLayers(frame, layerData.get(frame.layers.file), frame.layers));
+      } catch (e) {
+        layerMeshes.set(frame, null);
+        msg(e.message);
+      }
+    }
+    return layerMeshes.get(frame);
+  }
+  $('layerView').onchange = () => {
+    clearComparison();
+    refresh();
+    save();
+  };
+  for (const angle of [-6, -3, 0, 3, 6]) {
+    const b = document.createElement('button');
+    b.textContent = (angle > 0 ? '+' : '') + angle + '°';
+    b.onclick = () => {
+      const frame = layerFrame(cur, activePose());
+      if (!frame) return;
+      clearComparison();
+      base = poseCopy(frame.pose);
+      yaw = angle;
+      pitch = zoom = 0;
+      draw();
+      save();
+    };
+    $('layerAngles').append(b);
+  }
+  function layerControls() {
+    const frame = layerFrame(cur, activePose()),
+      layers = frame && meshesFor(frame);
+    $('layerPanel').hidden = !layers || !!tool || !$('feed').hidden;
+    if ($('layerPanel').hidden) return;
+    const controls = $('layerActors');
+    if (controls.dataset.frame !== frame.id) {
+      controls.replaceChildren();
+      for (const actor of frame.layers.actors) {
+        const label = document.createElement('label'),
+          input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = actor.label;
+        input.onchange = () => {
+          if (!$('showActors').checked) {
+            for (const a of frame.layers.actors) labels[a.label].on = false;
+            $('showActors').checked = true;
+            moment = frame.id;
+          }
+          labels[actor.label].on = input.checked;
+          clearComparison();
+          save();
+          refresh();
+        };
+        label.append(input, ' ' + actor.name);
+        controls.append(label);
+      }
+      controls.dataset.frame = frame.id;
+    }
+    for (const el of controls.querySelectorAll('input')) {
+      el.checked = $('showActors').checked && labels[+el.value].on;
+      el.disabled = $('layerView').value === 'predicted';
+    }
+    const { check, median, p90 } = layers.emptyFit;
+    $('layerFit').textContent =
+      `Empty depth fit · ${check.toLocaleString()} static check ${layers.emptyFit.reference} · median error ${(100 * median).toFixed(1)}% · 90th percentile ${(100 * p90).toFixed(1)}%`;
+    $('layerFit').title =
+      `${layers.emptyFit.convention} distance · inverse depth slope ${layers.emptyFit.a.toFixed(4)}, shift ${layers.emptyFit.b.toFixed(4)} · ${layers.emptyFit.fit.toLocaleString()} fit ${layers.emptyFit.reference}`;
+  }
   function sources(p, anchor = cur, poseId = activePose()) {
     let list = items.filter(
       (o) =>
@@ -1410,30 +1643,37 @@ export async function openStudio(api) {
     labels.forEach((l, i) => pal.set([...palette(i), l.on ? 255 : 0], i * 4));
     const obs = sources(p, anchor, poseId),
       only = $('solo').checked ? selected() : -1;
-    rr.draw(
-      obs,
-      p,
-      mode,
-      only,
-      pal,
-      moments(anchor).find((o) => o.id === poseId),
-      photo,
-      cloudFor(anchor),
-    );
+    const frame = layerFrame(anchor, poseId),
+      layers = frame && meshesFor(frame);
+    const render = (channel) => {
+      if (layers) {
+        const visibility = pal.slice();
+        if (!poseId) for (const actor of frame.layers.actors) visibility[4 * actor.label + 3] = 0;
+        const peers = obs.filter(
+          ([o]) => o !== frame && o.kind === 'observed' && o.placed && o.support && o.sourceClip === frame.sourceClip,
+        );
+        const view =
+          !$('generated').checked && $('layerView').value === 'combined' ? 'observed' : $('layerView').value;
+        const fills = obs.filter(([o]) => o.kind !== 'observed');
+        return rr.drawLayers(layers, peers, p, channel, only, visibility, view, fills);
+      }
+      rr.draw(
+        obs,
+        p,
+        channel,
+        only,
+        pal,
+        moments(anchor).find((o) => o.id === poseId),
+        photo,
+        cloudFor(anchor),
+      );
+    };
+    render(mode);
     if (!w) {
       clearTimeout(histogramTimer);
       histogramTimer = setTimeout(() => {
         if (!cur || tool || $('inspector').hidden || !$('displayOptions').open || host.style.display === 'none' || gl.width !== W || gl.height !== H) return;
-        rr.draw(
-          obs,
-          p,
-          6,
-          only,
-          pal,
-          moments(anchor).find((o) => o.id === poseId),
-          photo,
-          cloudFor(anchor),
-        );
+        render(6);
         const cw = Math.min(320, W),
           ch = Math.max(1, Math.round((cw * H) / W)),
           c = canvasImage(gl, cw, ch, true),
@@ -1443,7 +1683,7 @@ export async function openStudio(api) {
         );
         $('confidenceText').textContent =
           `Coverage ${((100 * s.covered) / s.total).toFixed(1)}% · confidence bins (0–25–50–75–100%) ${s.bins.map((n) => Math.round((100 * n) / (s.covered || 1)) + '%').join(' / ')}`;
-        const model = reliability(
+        const model = !layers && reliability(
           anchor,
           obs.map(([o]) => o),
         );
@@ -1451,16 +1691,7 @@ export async function openStudio(api) {
           $('confidenceReadout').title =
             `${model.reference}, chance of ${model.event} for each bin: ${model.rates.map((r) => Math.round(100 * r) + '%').join(' / ')}`;
         else $('confidenceReadout').removeAttribute('title');
-        rr.draw(
-          obs,
-          p,
-          mode,
-          only,
-          pal,
-          moments(anchor).find((o) => o.id === poseId),
-          photo,
-          cloudFor(anchor),
-        );
+        render(mode);
       }, 180);
     }
 
@@ -1484,6 +1715,7 @@ export async function openStudio(api) {
         groupRef.reference.cameras.map((c) => [c.clip + '/' + c.frame, `${c.clip} / ${c.frame} · ${c.kind}`]),
       );
     syncSourceControls();
+    layerControls();
     $('rail').hidden = $('frameBar').hidden = !cur;
     const frameIndex = items.indexOf(cur);
     $('frameTitle').textContent = cur ? `Frame ${frameIndex + 1} of ${items.length} · ${cur.name}` : '';
@@ -1591,7 +1823,9 @@ export async function openStudio(api) {
         ? matchHint()
         : 'Editing source mask · ' + tool + ' · ' + labels[selected()].name
       : $('mode').selectedIndex === 2
-        ? cloudFor(cur)
+        ? layerFrame(cur,activePose())
+          ? 'Blue · source photograph    Green · corroborated video    Amber · predicted café    Checks · unknown'
+          : cloudFor(cur)
           ? 'Blue · observed surface    Pink · structural fill    Checks · unknown'
           : 'Blue · preferred source    Green · other source    Amber · generated or returned    Checks · unknown'
         : 'Drag to orbit · wheel or pinch to move closer';
@@ -1901,6 +2135,7 @@ export async function openStudio(api) {
           kind: 'refined',
           sourceFile: file.name,
           parent: s.anchor,
+          sourceLayers: s.observationLayers,
           parents: s.sources,
           sourceKeyframes: s.keyframes,
           // (tied to its moment only where that moment is here: otherwise it would never be drawn)
@@ -2544,7 +2779,10 @@ export async function openStudio(api) {
     gl.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
   };
-  gl.onlostpointercapture = (e) => fingers.delete(e.pointerId);
+  gl.onlostpointercapture = (e) => {
+    fingers.delete(e.pointerId);
+    if (!fingers.size && cur) save();
+  };
   gl.onpointermove = (e) => {
     if (!cur || !fingers.has(e.pointerId)) return;
     clearComparison();
@@ -2564,6 +2802,7 @@ export async function openStudio(api) {
     clearComparison();
     zoom = clamp(zoom - e.deltaY * 0.002, -4, 1.6);
     draw();
+    save();
   };
   on('home', () => select(need()));
   function pin(p) {
@@ -2601,7 +2840,10 @@ export async function openStudio(api) {
         palette,
         p.f,
       );
-      const contributors = sources(p, a).map(([o]) => o);
+      const layered = layerFrame(a,activePose());
+      let contributors = sources(p, a).map(([o]) => o);
+      if (layered) contributors = $('layerView').value==='predicted' ? [layered] :
+        contributors.filter(o => o===layered || (o.kind==='observed' ? o.support && o.placed : $('layerView').value==='combined'));
       const keyframes = new Map();
       for (const o of contributors) {
         for (const key of o.sourceKeyframes || [
@@ -2623,9 +2865,12 @@ export async function openStudio(api) {
         anchor: a.id,
         sources: contributors.map((o) => o.id),
         keyframes: [...keyframes.values()],
+        ...(layered && { observationLayers: { ...layered.layers, parent:layered.id,
+          view:$('layerView').value, visibleActors:layered.layers.actors.filter(a=>$('showActors').checked && labels[a.label].on).map(a=>a.value),
+          channels:layerData.get(layered.layers.file).spec.channels } }),
         photoPose: $('photoPose').checked,
         performance: activePose(),
-        confidenceCalibration: activePose() ? null : reliability(a, contributors),
+        confidenceCalibration: activePose() || layered ? null : reliability(a, contributors),
         pose: p,
         labels: labels.map((label, i) => ({ ...label, rgb: palette(i) })),
         W,
@@ -2833,7 +3078,7 @@ export async function openStudio(api) {
     });
     seek.oninput = () => { feed.hidden = false; video.currentTime = +seek.value; syncSourceControls(); };
     $('playSource').onclick = () => { if (video.paused) video.play().catch(fail); else video.pause(); };
-    $('toggleFeed').onclick = () => { feed.hidden = !feed.hidden; paint(); syncSourceControls(); };
+    $('toggleFeed').onclick = () => { feed.hidden = !feed.hidden; paint(); syncSourceControls(); layerControls(); };
     on('still', () => {
       if (Number.isFinite(video.duration)) video.pause();
       return capture();
@@ -2865,6 +3110,32 @@ export async function openStudio(api) {
       names = [],
       person = labelFor('Person'),
       objectCache = new Map();
+    const bindings = new Map(),
+      layerWarnings = new Set();
+    const frameKey = (clip, time) => (preset ? `${clip}/${Math.round(time * 24)}` : time);
+    const videos = preset
+      ? (await (await fetch(new URL('set.json', import.meta.url))).json()).videos
+      : { '': await api.sourceInfo?.() };
+    for (const clip of preset || ['']) {
+      const video = videos[clip];
+      for (const file of video?.layers || []) {
+        try {
+          const binding = await bindChannels(file, video.sha256);
+          bindings.set(frameKey(clip, binding.time), binding);
+        } catch (e) {
+          layerWarnings.add(e.message);
+        }
+      }
+    }
+    function prepareSeg(seg, key) {
+      const binding = bindings.get(key);
+      if (!binding) return seg;
+      const mask = layerData.get(binding.file).actors;
+      const actors = sampleGrid(mask.ids, mask, seg.w, seg.h);
+      const personClass = Object.keys(seg.names).find((k) => seg.names[k]?.toLowerCase() === 'person');
+      if (personClass === undefined) return seg;
+      return { ...seg, ids: seg.ids.map((v, i) => (actors[i] ? Number(personClass) : v)) };
+    }
     let current = [], published = false;
     const excluded = new Set(), candidates = new Map();
     const frameName = (key, time) => preset ? `Goldberg ${key}` : `${sourceName || 'Frame'} · ${time.toFixed(2)} s`;
@@ -2926,6 +3197,15 @@ export async function openStudio(api) {
           while (labels.some((l) => l.name === 'Person ' + n)) n++;
           return (names[i] = labelFor('Person ' + n));
         });
+        const binding = bindings.get(v.sourceFrame);
+        if (binding) {
+          item.layers = binding;
+          const mask = layerData.get(binding.file).actors,
+            ids = sampleGrid(mask.ids, mask, v.w, v.h);
+          const named = new Map(binding.actors.map((a) => [a.value, a.label]));
+          for (let i = 0; i < m.length; i++) if (named.has(ids[i])) m[i] = named.get(ids[i]);
+          item.personIds = [...new Set([...item.personIds, ...named.values()])];
+        }
         for (const k of item.personIds) {
           const pos = names.indexOf(k);
           if (pos >= 0) nextPerson = Math.max(nextPerson, pos + 1);
@@ -2978,6 +3258,9 @@ export async function openStudio(api) {
     try {
       result = await api.build(preset, msg, {
         fixed: !preset && $('fixed').checked,
+        requiredTimes:[...bindings.values()].map(b=>b.time),
+        layerKeys:[...bindings.keys()],
+        prepareSeg,
         follow,
         startTime,
         preview: $('previewLive'),
@@ -3019,7 +3302,7 @@ export async function openStudio(api) {
     refresh();
     save();
     msg(
-      `${built.length} surfaces · ${result.poses.filter(Boolean).length} placed / ${result.frames} sampled frames · ${built.filter((o) => o.depthSource === 'Bake').length} baked maps reused. Scrub Moment to change the performance. ${result.warning || ''}`,
+      `${built.length} surfaces · ${result.poses.filter(Boolean).length} placed / ${result.frames} sampled frames · ${built.filter((o) => o.depthSource === 'Bake').length} baked maps reused. ${bindings.size && !built.some(o=>o.layers) ? 'The layered source camera was not registered.' : ''} ${[result.warning,...layerWarnings].filter(Boolean).join(' ')}`,
     );
   }
   on('buildSet', () => buildSet($('preset').value));
@@ -3114,7 +3397,9 @@ export async function openStudio(api) {
     if (next.preset) {
       $('preset').value = next.preset;
       const existing = items.find((o) => o.preset === next.preset && o.reference && o.actorZ);
-      if (existing) select(existing);
+      if (existing) {
+        if (cur?.group !== existing.group) select(existing);
+      }
       else await run(() => buildSet(next.preset));
       if (cur?.preset === next.preset && next.requestedFrame !== null && next.requestedFrame !== undefined) {
         const key = [...$('targetFrame').options].find((o) => o.value.endsWith('/' + next.requestedFrame));
