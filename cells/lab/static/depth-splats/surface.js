@@ -1,6 +1,12 @@
 import { calibrate, median, mm, mv, sub, tr, scale } from './pose.js';
 import { staticMask, movingClass, sampleGrid } from './segment.js';
-export function calibratedFrame(frame, pose, depth, worldScale) {
+import { lift, project } from './objects.js';
+// earlier: frames already placed. A frame's depth is relative (inverse depth up to a scale and shift), fitted at first
+// to the landmarks its camera tracked. Those often span a narrow range of depths, and then the fit is loose far away:
+// the back wall swings by a factor of two from one frame to the next. Where earlier frames exist, their static pixels,
+// carried into this frame through their own depth, give thousands of samples across the whole room, and the fit
+// is taken from those instead, so every frame agrees with the ones before it.
+export function calibratedFrame(frame, pose, depth, worldScale, earlier = []) {
   const aspect = frame.im.width / frame.im.height,
     w = Math.max(8, Math.round(320 * Math.min(1, aspect))),
     h = Math.max(8, Math.round(320 * Math.min(1, 1 / aspect)));
@@ -9,10 +15,16 @@ export function calibratedFrame(frame, pose, depth, worldScale) {
       Math.min(depth.h - 1, Math.floor(v * depth.h)) * depth.w +
         Math.min(depth.w - 1, Math.floor(u * depth.w))
     ];
-  const fit = calibrate(pose.landmarks.map(([u, v, z]) => [sample(u, v), 1 / z]));
-  if (!fit) return null;
   const valid = staticMask(frame.seg, w, h),
-    z = new Float32Array(w * h),
+    view = {
+      w,
+      h,
+      aspect,
+      pose: { R: [pose.R.slice(0, 3), pose.R.slice(3, 6), pose.R.slice(6, 9)], t: scale(pose.C, worldScale), f: pose.fov, s: 1 },
+    };
+  const fit = alignedFit(view, valid, sample, worldScale, earlier) || calibrate(pose.landmarks.map(([u, v, z]) => [sample(u, v), 1 / z]));
+  if (!fit) return null;
+  const z = new Float32Array(w * h),
     classes = new Uint8Array(w * h),
     actorZ = new Float32Array(w * h),
     photoZ = new Float32Array(w * h);
@@ -38,15 +50,27 @@ export function calibratedFrame(frame, pose, depth, worldScale) {
     actorZ,
     photoZ,
     valid,
-    pose: {
-      R: [pose.R.slice(0, 3), pose.R.slice(3, 6), pose.R.slice(6, 9)],
-      t: scale(pose.C, worldScale),
-      f: pose.fov,
-      s: 1,
-    },
+    pose: view.pose,
     fit,
     sourceFrame: frame.id,
   };
+}
+function alignedFit(view, valid, sample, worldScale, earlier) {
+  const pairs = [];
+  for (const b of earlier.slice(-8)) {
+    const step = Math.max(1, Math.round(Math.sqrt((b.w * b.h * Math.min(8, earlier.length)) / 6000)));
+    for (let y = step >> 1; y < b.h; y += step)
+      for (let x = step >> 1; x < b.w; x += step) {
+        const j = y * b.w + x;
+        if (!b.valid[j] || (b.violations && b.violations[j] >= 2 && b.violations[j] > (b.support?.[j] || 0))) continue;
+        const q = project(view, lift(b, j));
+        if (!q || !valid[q.i]) continue;
+        pairs.push([sample(((q.i % view.w) + 0.5) / view.w, (Math.floor(q.i / view.w) + 0.5) / view.h), worldScale / q.z]);
+      }
+  }
+  if (pairs.length < 200) return null;
+  const fit = calibrate(pairs);
+  return fit && fit.inliers >= 0.3 * pairs.length ? { ...fit, aligned: pairs.length } : null;
 }
 function vote(a, b, direction = 1) {
   const Br = tr(b.pose.R.flat()),

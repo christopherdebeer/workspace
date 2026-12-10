@@ -12,7 +12,7 @@ export async function reconstruct(frames, poses, depthOf, status, progress) {
     if (!p) continue;
     status(`Calibrating depth ${i + 1} / ${frames.length}`);
     const depth = await depthOf(frame.im, frame.id),
-      o = calibratedFrame(frame, p, depth, size);
+      o = calibratedFrame(frame, p, depth, size, views);
     if (!o) continue;
     o.im = frame.im;
     o.classNames = frame.seg.names;
