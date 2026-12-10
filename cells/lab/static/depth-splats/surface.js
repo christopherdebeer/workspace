@@ -32,7 +32,7 @@ export function calibratedFrame(frame, pose, depth, worldScale, earlier = []) {
   for (let i = 0; i < z.length; i++) {
     const u = ((i % w) + 0.5) / w,
       v = (Math.floor(i / w) + 0.5) / h,
-      q = fit.a * sample(u, v) + fit.b;
+      q = (fit.a * sample(u, v) + fit.b) * (fit.bend ? Math.exp(bendAt(fit.bend, u, v)) : 1);
     if (!(q > 1 / maxZ)) valid[i] = 0;
     z[i] = valid[i] ? worldScale / q : 1;
     classes[i] = frame.seg.ids[Math.floor(v * frame.seg.h) * frame.seg.w + Math.floor(u * frame.seg.w)];
@@ -65,12 +65,73 @@ function alignedFit(view, valid, sample, worldScale, earlier) {
         if (!b.valid[j] || (b.violations && b.violations[j] >= 2 && b.violations[j] > (b.support?.[j] || 0))) continue;
         const q = project(view, lift(b, j));
         if (!q || !valid[q.i]) continue;
-        pairs.push([sample(((q.i % view.w) + 0.5) / view.w, (Math.floor(q.i / view.w) + 0.5) / view.h), worldScale / q.z]);
+        const u = ((q.i % view.w) + 0.5) / view.w, v = (Math.floor(q.i / view.w) + 0.5) / view.h;
+        pairs.push([sample(u, v), worldScale / q.z, u, v]);
       }
   }
   if (pairs.length < 200) return null;
   const fit = calibrate(pairs);
-  return fit && fit.inliers >= 0.3 * pairs.length ? { ...fit, aligned: pairs.length } : null;
+  if (!fit || fit.inliers < 0.3 * pairs.length) return null;
+  return { ...fit, aligned: pairs.length, bend: fitBend(pairs, fit) };
+}
+// ─── bend. Relative depth models bend a frame's surfaces differently from one frame to the next (a wall bowed by
+// ±10–25%), which a single scale and shift can't undo. A smooth multiplicative correction of inverse depth, a coarse
+// grid across the frame, is fitted to the same samples, ignoring those another surface hides. Offline, on the café
+// clip, it took the share of pixels on which frames agree within 5% from 86% to 94%, with the photographs agreeing
+// better too (devtools/depth-splats/refine-offline.py).
+const BW = 8, BH = 4;
+function bendWeights(u, v) {
+  const x = Math.min(BW - 1.0001, Math.max(0, u * (BW - 1))), y = Math.min(BH - 1.0001, Math.max(0, v * (BH - 1))),
+    i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, k = j * BW + i;
+  return [[k, (1 - fx) * (1 - fy)], [k + 1, fx * (1 - fy)], [k + BW, (1 - fx) * fy], [k + BW + 1, fx * fy]];
+}
+export function bendAt(bend, u, v) {
+  let r = 0;
+  for (const [k, w] of bendWeights(u, v)) r += bend[k] * w;
+  return r;
+}
+function fitBend(pairs, fit) {
+  const n = BW * BH;
+  let bend = new Float64Array(n);
+  for (const keep of [0.25, 0.08]) {
+    const A = Array.from({ length: n }, () => new Float64Array(n)), b = new Float64Array(n);
+    let used = 0;
+    for (const [d, target, u, v] of pairs) {
+      const q = fit.a * d + fit.b;
+      if (!(q > 0 && target > 0)) continue;
+      const r = Math.log(target / q);
+      if (Math.abs(r - bendAt(bend, u, v)) > keep) continue;
+      const W = bendWeights(u, v);
+      for (const [k, w] of W) {
+        b[k] += w * r;
+        for (const [l, x] of W) A[k][l] += w * x;
+      }
+      used++;
+    }
+    if (used < 200) return null;
+    // (pulled gently towards no bend, and firmly towards a smooth one)
+    const ridge = (0.05 * used) / n, smooth = (0.5 * used) / n;
+    for (let k = 0; k < n; k++) {
+      A[k][k] += ridge;
+      const x = k % BW, y = (k / BW) | 0;
+      for (const l of [x + 1 < BW ? k + 1 : -1, y + 1 < BH ? k + BW : -1])
+        if (l >= 0) { A[k][k] += smooth; A[l][l] += smooth; A[k][l] -= smooth; A[l][k] -= smooth; }
+    }
+    bend = solve(A, b);
+    if (!bend) return null;
+  }
+  return Float32Array.from(bend, (x) => Math.max(-0.4, Math.min(0.4, x)));
+}
+function solve(A, b) {
+  const n = b.length, M = A.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return Float64Array.from(M, (row, i) => row[n] / row[i]);
 }
 const sampledColors = new WeakMap();
 function colors(o) {
