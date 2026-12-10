@@ -32,6 +32,14 @@ export const HAND = {
   flick: 0.12, follow: 0.07, maxSpeed: 1.2, throw: 0.3,
   /** a finger whose last move is older than this (ms) is still */
   still: 40,
+  /** the tow: a held finger also pulls the body's middle toward where the finger has it (m, at most `excess`), at
+   *  this stiffness (N/m), so a slow drag moves it. Without it the patch only rocks it up off its flat underside, and
+   *  let go it rocks back to where it was (0: off) */
+  tow: 800,
+  /** how low the tow takes hold: its weight goes as the depth below the middle to this power (0: evenly in the bottom half) */
+  low: 6,
+  /** the finger speed (m/s) by which the tow has faded out: faster is a swipe, which rolls it over its top */
+  towTop: 0.5,
 };
 
 export interface Grip {
@@ -42,6 +50,8 @@ export interface Grip {
   thrown: { at: number; from: [number, number, number]; v: [number, number, number] } | null;
   /** the screen point, to take hold again under it */
   sx: number; sy: number;
+  /** the finger against the body's middle when it took hold (level): the tow keeps the middle there */
+  off: [number, number];
 }
 
 export class Hand {
@@ -76,7 +86,8 @@ export class Hand {
   grab(id: number, p: [number, number, number], x: ArrayLike<number>, now: number, clock: number, sx = 0, sy = 0) {
     const { pts, w } = this.patch(x, p);
     void clock;
-    this.grips.set(id, { id, pts, w, want: [...p], plane: p[1], trail: [[now, ...p]], thrown: null, sx, sy });
+    const C = this.middle(x);
+    this.grips.set(id, { id, pts, w, want: [...p], plane: p[1], trail: [[now, ...p]], thrown: null, sx, sy, off: [p[0] - C[0], p[2] - C[2]] });
   }
   move(id: number, p: [number, number, number], now: number, sx = 0, sy = 0) {
     const g = this.grips.get(id);
@@ -149,6 +160,40 @@ export class Hand {
       // (level only: holding it by the top and pulling it down isn't asked of it, and would stop it rolling)
       const d = [W[0] - P[0] - HAND.lead * (vP[0] - vW[0]), 0, W[2] - P[2] - HAND.lead * (vP[2] - vW[2])];
       this.push(x, g, d, k, kt, P);
+      if (HAND.tow > 0) {
+        // (the middle toward where the finger has it: so a slow drag moves it, not just rocks it on its flat)
+        // (and only for a slow finger, gone by the speed of a flick: a swipe rolls it, and throws it, as before)
+        const fade = Math.max(0, 1 - Math.hypot(vW[0], vW[2]) / (HAND.towTop * this.zoom * S));
+        const C = this.middle(x), vC = this.middle(vel);
+        if (fade > 0) this.tow(x, fade, [W[0] - g.off[0] - C[0] - HAND.lead * (vC[0] - vW[0]), 0, W[2] - g.off[1] - C[2] - HAND.lead * (vC[2] - vW[2])], k, kt);
+      }
+    }
+  }
+
+  /** where its middle is (by mass), of positions or velocities */
+  private middle(x: ArrayLike<number>): number[] {
+    const n = this.c.mesh.n, m = this.c.mass, r = [0, 0, 0];
+    let M = 0;
+    for (let i = 0; i < n; i++) { M += m[i]; for (let c = 0; c < 3; c++) r[c] += m[i] * x[3 * i + c]; }
+    return r.map((v) => v / M);
+  }
+
+  /** the whole body toward `d` (m, at most `excess`), by the low part of it: it slides, rather than rolls over its top */
+  private tow(x: ArrayLike<number>, fade: number, d: number[], k: Float64Array, kt: Float64Array) {
+    const n = this.c.mesh.n, S = this.scale, m = this.c.mass;
+    let dl = Math.hypot(d[0], d[1], d[2]);
+    if (dl < 1e-6) return;
+    const t = dl > HAND.excess * S ? (HAND.excess * S) / dl : 1, dd = d.map((v) => v * t);
+    // (by the bottom half, more the lower: pulled through its middle it would roll on the floor's friction, off its flat,
+    //  and rock back when let go; pulled low, it slides, and stays where it is put)
+    const C = this.middle(x), wt = this.bw;
+    let M = 0; for (let i = 0; i < n; i++) M += (wt[i] = m[i] * Math.max(0, C[1] - x[3 * i + 1]) ** HAND.low);
+    if (M <= 0) return;
+    for (let i = 0; i < n; i++) {
+      const ki = (fade * HAND.tow * S * S * wt[i]) / M;
+      if (ki < 1e-9) continue;
+      k[i] += ki;
+      for (let c = 0; c < 3; c++) kt[3 * i + c] += ki * (x[3 * i + c] + dd[c]);
     }
   }
 
