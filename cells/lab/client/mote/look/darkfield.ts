@@ -88,6 +88,8 @@ out vec4 o;`;
 
 // Keep the first study available at ?study=1 for direct comparisons.
 const firstStudy = typeof location !== 'undefined' && new URLSearchParams(location.search).get('study') === '1';
+const study = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('study');
+const detailed = !firstStudy && study !== '2';
 const FLOOR_FS = `${HEAD}
 // (its detritus at a scale: the floor of a world 3^l the size, with its own seed)
 vec3 detritus(vec2 q, float near, float l){
@@ -137,7 +139,10 @@ void main(){
   vec3 a = normalize(n + t1 * 0.04), b = normalize(n + t2 * 0.04);
   vec3 p0 = n * disp(n, s), p1 = a * disp(a, s), p2 = b * disp(b, s);
   vec3 N = normalize(cross(p1 - p0, p2 - p0)); vN = dot(N, n) < 0.0 ? -N : N;
-  vec3 p = aInst.xyz + p0 * aInst.w; vP = p; vR = p0 * 0.05; vBlob = s; vRad = aInst.w;  // (its markings sized to it: every grain as detailed at its own scale)
+  // Negative radii mark embedded sediment. Break up its profile without altering collision grains.
+  vec3 axes = aInst.w < 0.0 ? vec3(0.68+0.51*fract(s),0.43+0.45*fract(s*3.1),0.74+0.36*fract(s*7.7)) : vec3(1.0);
+  vN = normalize(vN / axes);
+  vec3 p = aInst.xyz + p0 * axes * abs(aInst.w); vP = p; vR = p0 * 0.05; vBlob = s; vRad = aInst.w;  // (its markings sized to it: every grain as detailed at its own scale)
   gl_Position = uVP * vec4(p, 1.0);
 }`;
 
@@ -164,7 +169,13 @@ void main(){
     c = vec3(0.55, 0.6, 0.66) * (0.06 + 0.12 * m + 0.8 * pow(rim, 2.0)) + vec3(1.0) * glint(N, V, 40.0) * 0.15;
   }
   // (silt far smaller than the body: quieter, a speck in the ground and not a jewel; what's its size or bigger, full)
-  c *= mix(0.3, 1.0, smoothstep(0.15, 0.6, vRad / (0.05 * uSize)));
+  if (vRad < 0.0) {
+    // A broken facet catches the same oblique key as the membrane.
+    vec3 facet = normalize(mix(N,normalize(cross(dFdx(vP),dFdy(vP))),0.68));
+    float light = max(dot(facet,L1),0.0);
+    c = c * (0.28+0.65*light) + vec3(0.17,0.15,0.13)*light*light
+        + vec3(0.95,0.91,0.86)*glint(facet,V,42.0)*0.76;
+  } else c *= mix(0.3, 1.0, smoothstep(0.15, 0.6, vRad / (0.05 * uSize)));
   o = vec4(depthCue(c, d), 1.0);
 }`;
 
@@ -433,7 +444,7 @@ interface Vao { vao: WebGLVertexArrayObject; count: number; buf: Record<string, 
 
 export class Darkfield {
   private progs: Record<string, Prog> = {};
-  private floor!: Vao; private grains!: Vao; private grainsFar!: Vao; private viewKey = ''; private patch = [0, 0, 1]; private food!: Vao; private nuc!: Vao; private bod!: Vao; private vac!: Vao; private skin!: Vao;
+  private floor!: Vao; private grains!: Vao; private grainsFar!: Vao; private bed!: Vao; private bedKey = ""; private viewKey = ''; private patch = [0, 0, 1]; private food!: Vao; private nuc!: Vao; private bod!: Vao; private vac!: Vao; private skin!: Vao;
   private gran!: Vao; private motes!: Vao; private fibres!: Vao; private crit: Vao | null = null; private soft: Vao | null = null; private softN: Float32Array | null = null;
   private fbo: WebGLFramebuffer | null = null; private tex: WebGLTexture | null = null; private rb: WebGLRenderbuffer | null = null; private fw = 0; private fh = 0;
   private skinS: Float32Array; private skinN: Float32Array; private skinTmp: Float32Array; private skinNbr: Int32Array; private skinNbrStart: Int32Array;
@@ -461,6 +472,8 @@ export class Darkfield {
     const ico = icosphere(1, 3), ico1 = icosphere(1, 1);
     this.grains = this.vao({ aPos: Float32Array.from(ico.pos) }, ico.tris, { aInst: new Float32Array(4) });
     this.grainsFar = this.vao({ aPos: Float32Array.from(ico1.pos) }, ico1.tris, { aInst: new Float32Array(4) });
+    const chip = icosphere(1, 0);
+    this.bed = this.vao({ aPos: Float32Array.from(chip.pos) }, chip.tris, { aInst: new Float32Array(4) });
     // the wild things
     if (s.critters) {
       const ic = icosphere(1, 2); this.crit = this.vao({ aPos: Float32Array.from(ic.pos) }, ic.tris, { aInst: s.critters.inst, aG: s.critters.look }); this.crit.instances = 0;
@@ -543,6 +556,42 @@ export class Darkfield {
     // (the floor's patch: moved in whole steps of its finest cells, so its grid doesn't swim)
     const S = Math.max(2.5 * sz, see + 0.5 * sz), cell = (0.4 * S) / 240;
     this.patch = [Math.round(at[0] / cell) * cell, Math.round(at[2] / cell) * cell, S];
+    // Refresh independently of the large terrain chunks so the fine bed follows a close view.
+    const stride = 0.16*sz;
+    const bedKey = [Math.floor(at[0]/stride),Math.floor(at[2]/stride),Math.round(Math.log(sz)*32),Math.round(Math.log(focus)*8)].join('/');
+    if (detailed && bedKey !== this.bedKey) {
+      this.bedKey = bedKey;
+      const chips: number[] = [];
+      // Shallow mineral beds, fixed to world tiles. Crossfade adjacent scales by
+      // sinking the smaller relief into the floor. Loose matter remains interactive.
+      const level = Math.max(0,-Math.log(sz)/Math.log(3));
+      for (let k = Math.max(0,Math.floor(level)-1); k <= Math.ceil(level)+1; k++) {
+        const strength = Math.max(0,1-Math.abs(level-k)/1.18);
+        if (strength < 0.04) continue;
+        const unit = 3 ** -k, tile = 0.145*unit;
+        const reach = Math.min(5,Math.ceil((focus*0.65+stride)/tile)+1);
+        const ix = Math.floor(at[0]/tile), iz = Math.floor(at[2]/tile);
+        for (let i=ix-reach;i<=ix+reach;i++) for (let j=iz-reach;j<=iz+reach;j++) {
+          const rand = seeded(this.s.seed ^ Math.imul(i,73856093) ^ Math.imul(j,19349663) ^ Math.imul(k,83492791));
+          if (rand()<0.17) continue;
+          const x0=(i+rand())*tile, z0=(j+rand())*tile, angle=rand()*6.283;
+          const ca=Math.cos(angle), sa=Math.sin(angle);
+          for (let m=0;m<44;m++) {
+            const u=(rand()+rand()-1)*tile, v=(rand()+rand()-1)*tile*0.36;
+            const x=x0+u*ca-v*sa, z=z0+u*sa+v*ca;
+            const r=unit*(0.0018+0.009*rand()**3);
+            const distance = Math.hypot(x-at[0],z-at[2])/tile;
+            const fade = Math.min(1,Math.max(0,reach-distance));
+            if (!fade || r < focus*0.0009) continue;
+            const y=floorHeight(world.waves,x,z)+r*(strength*fade-1.12);
+            chips.push(x,y,z,-r);
+          }
+        }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.bed.buf.aInst);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(chips),gl.DYNAMIC_DRAW);
+      this.bed.instances=chips.length/4;
+    }
     if (key === this.viewKey) return;
     this.viewKey = key;
     const near: number[] = [], far: number[] = [], fib: number[] = [];
@@ -567,6 +616,7 @@ export class Darkfield {
     set(this.fibres, 'aPos', fib); this.fibres.count = fib.length / 3;
   }
 
+  private lastGrainTime = -Infinity;
   draw(v: View) {
     const gl = this.gl, s = this.s, c = s.creature, T = c.mesh.tets, x = s.pos();
     // ─ the creature's parts where its tetrahedra are now
@@ -575,10 +625,22 @@ export class Darkfield {
     carry(c.inner.bodies, x, T, this.bodP); normals(this.bodP, c.inner.bodies.tris, this.bodN);
     carry(this.vacE, x, T, this.vacP); normals(this.vacP, this.vacE.tris, this.vacN);
     normals(s.foodPos, s.foodTris, this.foodN);
+    // Small, bounded lag in the fine suspended fraction. Larger anatomy stays
+    // registered to the mesh. Reset on discontinuities and after a paused tab.
+    const elapsed = (v.now-this.lastGrainTime)*0.001;
+    this.lastGrainTime = v.now;
+    const drift = 0.003*(s.size?.() ?? 1);
+    const memory = detailed && elapsed >= 0 && elapsed < 0.25 ? Math.exp(-elapsed/0.085) : 0;
     for (let i = 0; i < this.granTet.length; i++) {
       const t = this.granTet[i];
       let px = 0, py = 0, pz = 0;
       for (let k = 0; k < 4; k++) { const vv = 3 * T[4 * t + k], w = this.granW[4 * i + k]; px += w * x[vv]; py += w * x[vv + 1]; pz += w * x[vv + 2]; }
+      if (memory && i%3) {
+        const dx=this.granP[3*i]-px, dy=this.granP[3*i+1]-py, dz=this.granP[3*i+2]-pz;
+        const dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        const lag=dist>20*drift ? 0 : memory*Math.min(1,drift/Math.max(dist,1e-9));
+        px+=dx*lag; py+=dy*lag; pz+=dz*lag;
+      }
       this.granP[3 * i] = px; this.granP[3 * i + 1] = py; this.granP[3 * i + 2] = pz;
     }
     this.upload(this.skin, { aPos: this.skinS, aNrm: this.skinN });
@@ -624,6 +686,7 @@ export class Darkfield {
     gl.disable(gl.CULL_FACE);
     { const p = this.progs.floor; common(p); gl.uniform3f(p.u('uFoot'), fx/weight, low, fz/weight); gl.uniform4fv(p.u('uWaves'), s.world.waves); gl.uniform3fv(p.u('uPatch'), this.patch); this.drawVao(this.floor); }
     common(this.progs.grain); this.drawVao(this.grains); this.drawVao(this.grainsFar);
+    if (detailed && this.bed.instances) this.drawVao(this.bed);
     common(this.progs.food); this.drawVao(this.food);
     // (the wild things: premultiplied, over the field)
     if (this.crit && s.critters && s.critters.count > 0) {
@@ -681,6 +744,31 @@ export class Darkfield {
         t[o] = a[o] + lam * (mx * m - a[o]); t[o + 1] = a[o + 1] + lam * (my * m - a[o + 1]); t[o + 2] = a[o + 2] + lam * (mz * m - a[o + 2]);
       }
       a.set(t);
+    }
+    if (detailed) {
+      // Round narrow tips on the render mesh only. Keep the lowest band registered
+      // with the feet and retain part of the original displacement on long reaches.
+      let bottom=Infinity;
+      for(let i=1;i<a.length;i+=3) bottom=Math.min(bottom,a[i]);
+      const size=this.s.size?.() ?? 1;
+      for(let pass=0;pass<16;pass++){
+        for(let i=0;i<n;i++){
+          const o=3*i, start=S[i], end=S[i+1];
+          let x=0,y=0,z=0;
+          for(let j=start;j<end;j++){
+            const q=3*N[j]; x+=a[q]; y+=a[q+1]; z+=a[q+2];
+          }
+          const w=0.66/(end-start);
+          t[o]=0.34*a[o]+x*w; t[o+1]=0.34*a[o+1]+y*w; t[o+2]=0.34*a[o+2]+z*w;
+        }
+        a.set(t);
+      }
+      for(let i=0;i<a.length;i+=3){
+        const foot=Math.max(0,1-(src[i+1]-bottom)/(0.018*size));
+        const dx=src[i]-a[i],dy=src[i+1]-a[i+1],dz=src[i+2]-a[i+2];
+        const keep=Math.max(0.12,foot,1-0.014*size/Math.max(1e-9,Math.sqrt(dx*dx+dy*dy+dz*dz)));
+        a[i]+=dx*keep; a[i+1]+=dy*keep; a[i+2]+=dz*keep;
+      }
     }
     normals(a, this.s.creature.skin.tris, this.skinN);
   }
