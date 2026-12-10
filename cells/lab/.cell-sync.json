@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:33833adc1eb56e09d5449a3c14d0eb48a7f7a6006b60561c77eb6455e9c109e8",
-  "syncedAt": "2026-12-10T12:14:44.943Z",
+  "treeVersion": "tree:a556726e90fe4001008bf46ad4315c0c4fba08d4a3830db9ea2e3fad08e0ec04",
+  "syncedAt": "2026-12-10T12:29:27.022Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -795,7 +795,7 @@
     "devtools/depth-splats/export.py": "sha256:d196b83d07dde7e79f8624393f06ddb8434e3b31fe090a9ae26a268fed107c68",
     "devtools/depth-splats/frames.py": "sha256:fe9a3952a3d3a5f5ac572c678bf5d29a65f549500dc49a8c8587341aba4a9e0b",
     "devtools/depth-splats/masks.py": "sha256:f8498d9165e7b7f0404bfe7889c92fbfaf4818eb44b87250494dc598e4ce14b5",
-    "devtools/depth-splats/prepare-opening-layers.py": "sha256:d6433cfa269f138366d86c3b2779a6250743a3a01cefe764b5ae22d8e359a81a",
+    "devtools/depth-splats/prepare-opening-layers.py": "sha256:d7eae38757e616aa42c3c4e84cca04ae76042c5b0480b5324e75f28be4d8b682",
     "devtools/depth-splats/report.py": "sha256:11053a9c50231f32cef329cf2abe2824a8e397f3b558c57646ccb0a3745f4cc4",
     "devtools/depth-splats/set.py": "sha256:53ba1c59622532e61f812066918807f664eac9d46a7d8c8c5c07a823c5a48f1c",
     "devtools/depth-splats/sfm.py": "sha256:329267b441c1127654384101ddf9d864f503ee279823429abb73fd2553f49aeb",
@@ -1407,7 +1407,7 @@
     "static/depth-splats/confidence.js": "sha256:d93652faf8c53d748da6573184c4a7195aae6cd514f015132e653c52a8805d2e",
     "static/depth-splats/fixed.js": "sha256:65c2662af46190c91296460a2239eb7e5aceb8212b2ce65c3918ba75ec5af8c5",
     "static/depth-splats/goldberg-a.jpg": "sha256:050487db6cffdbb8004cb185492362d6770d9da52067e9ba1c775fd00e4d0989",
-    "static/depth-splats/goldberg-opening.json": "sha256:68cb6880e064351124aeca4ac9b4ee3faf525a46205114fc205dee5e7c5fd420",
+    "static/depth-splats/goldberg-opening.json": "sha256:caef984a40eaea490326a9fd328d98566ff6323abbce9357e70b580ca7a5fbe0",
     "static/depth-splats/layers.js": "sha256:c3d36ee752a03a89c0fb6e91e5edd87b1436474569d025e3fe1095b54097ad59",
     "static/depth-splats/objects.js": "sha256:fd6b49c66555e1b0cdde019852b7ff99e7a69beb455e4ac2007a347aef4cc34e",
     "static/depth-splats/opening-actors.png": "sha256:d537458efbcadd54c22d70030421509c4785d767eb02cc48a4e00336d956ae5a",

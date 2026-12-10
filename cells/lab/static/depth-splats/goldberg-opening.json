@@ -35,7 +35,18 @@
       "w": 640,
       "h": 319,
       "encoding": "uint16le-mm",
-      "invalid": 0
+      "invalid": 0,
+      "generator": {
+        "service": "Higgsfield",
+        "model": "nano_banana_3",
+        "resolution": "2k",
+        "size": [
+          2880,
+          1437
+        ],
+        "thinking": "high",
+        "prompt": "Use the attached monochrome café frame. Preserve the exact camera, crop, aspect ratio and pixel registration across the entire frame. Return one full-frame opaque PNG only. No sheet, captions, borders, legend or annotations. Predict the first physical surface at each pixel, including all five people, furniture and props. Stop at the glass plane. Ignore reflections and anything beyond the glass. Estimate metric depth using the Google Nano Banana continuous rainbow distance encoding. In metres use black at 0, dark red 0.38, red 0.80, orange 1.28, yellow 1.83, yellow-green 2.47, green 3.23, aquamarine 4.14, cyan 5.28, sky blue 6.73, blue 8.71, violet 11.6, magenta 16.5, pink 27.4, pale pink 50 and white at infinity. Interpolate continuously on surfaces. Keep jumps sharp at occlusions. Strip texture, shadows, lighting and original colours. Use the same physical scale throughout."
+      }
     },
     "emptyDistance": {
       "file": "opening-emptyDistance.bin",
@@ -43,16 +54,53 @@
       "w": 640,
       "h": 319,
       "encoding": "uint16le-mm",
-      "invalid": 0
+      "invalid": 0,
+      "generator": {
+        "service": "Higgsfield",
+        "model": "nano_banana_3",
+        "resolution": "2k",
+        "size": [
+          2880,
+          1437
+        ],
+        "thinking": "high",
+        "prompt": "Use the attached monochrome café frame. Preserve the exact camera, crop, aspect ratio and pixel registration across the entire frame. Return one full-frame opaque PNG only. No sheet, captions, borders, legend or annotations. Imagine all five people absent, including clothing, worn or held belongings, cigarette and wiping cloth. Remove their reflections and shadows. Keep every freestanding object, including chairs, cups, tables, ashtray and urn, in its original position. Continue the counter, furniture, tiled floor and walls plausibly behind the silhouettes. Preserve every unaffected region. Predict the first remaining physical surface, stopping at glass. Estimate metric depth using the Google Nano Banana continuous rainbow distance encoding. In metres use black at 0, dark red 0.38, red 0.80, orange 1.28, yellow 1.83, yellow-green 2.47, green 3.23, aquamarine 4.14, cyan 5.28, sky blue 6.73, blue 8.71, violet 11.6, magenta 16.5, pink 27.4, pale pink 50 and white at infinity. Interpolate continuously on surfaces. Keep jumps sharp at occlusions. Strip texture, shadows, lighting and original colours. Use the same physical scale throughout."
+      }
     },
     "actors": {
       "file": "opening-actors.png",
       "job": "da1700a7-8ed6-4b0c-adfd-62f1a04538fa",
-      "encoding": "red-channel-id"
+      "encoding": "red-channel-id",
+      "generator": {
+        "service": "Higgsfield",
+        "model": "nano_banana_3",
+        "resolution": "2k",
+        "size": [
+          2880,
+          1437
+        ],
+        "thinking": "high",
+        "prompt": "Use the attached monochrome café frame. Preserve the exact camera, crop, aspect ratio and pixel registration across the entire frame. Return one full-frame opaque PNG only. No sheet, captions, borders, legend or annotations. The five people are the central man in a raincoat, the striped-apron man on the right, the seated woman on the left, the helmeted courier behind her and the standing waitress farther back. Make a visible instance mask. Colour those five people respectively #FF0000, #00FF00, #0000FF, #FFFF00 and #FF00FF. Include hair, hands, clothes, helmet, backpack and held objects including cigarette and wiping cloth with their owner. Everything else pure black, including gaps between limbs, furniture in front, shadows and reflections. Exact flat fills to fine silhouette edges. No shading, texture or outlines."
+      }
     },
     "emptyImage": {
       "file": "opening-empty.jpg",
-      "job": "80ac58bc-3062-4089-9fbc-40ec9ef7854d"
+      "job": "80ac58bc-3062-4089-9fbc-40ec9ef7854d",
+      "generator": {
+        "service": "Higgsfield",
+        "model": "nano_banana_3",
+        "resolution": "2k",
+        "size": [
+          2880,
+          1437
+        ],
+        "thinking": "high",
+        "prompt": "Use the attached monochrome café frame. Preserve the exact camera, crop, aspect ratio and pixel registration across the entire frame. Return one full-frame opaque PNG only. No sheet, captions, borders, legend or annotations. The five people are the central man in a raincoat, the striped-apron man on the right, the seated woman on the left, the helmeted courier behind her and the standing waitress farther back. Imagine all five people absent, including clothing, worn or held belongings, cigarette and wiping cloth. Remove their reflections and shadows. Keep every freestanding object, including chairs, cups, tables, ashtray and urn, in its original position. Continue the counter, furniture, tiled floor and walls plausibly behind the silhouettes. Preserve every unaffected region. Return the clean black-and-white photograph. Match the original grain, focus, lighting, reflections of remaining objects and tonal range. Keep all existing signage unchanged. No new objects."
+      }
     }
+  },
+  "decoding": {
+    "depth": "rounded Hilbert RGB path, corner radius 10/255; depth_m = 10 * ((1 - w)^-0.5 - 1)",
+    "reference": "https://github.com/google-gemini/cookbook/blob/main/quickstarts/Promptable_visual_perception.ipynb"
   }
 }

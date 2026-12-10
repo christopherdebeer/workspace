@@ -12,7 +12,9 @@ import zipfile
 OUT = Path(__file__).resolve().parents[2] / "static/depth-splats"
 SOURCE = "601f72472e40fe0961c8215b6eac19bff29fdf5a640f254f1606d2ec9c4ab141"
 PEOPLE = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0), (255, 0, 255)]
-# Google perception cookbook's rounded Hilbert curve in the unit RGB cube.
+# The rounded Hilbert curve in the unit RGB cube from Google's Nano Banana 3 perception cookbook (Apache-2.0):
+# https://github.com/google-gemini/cookbook/blob/main/quickstarts/Promptable_visual_perception.ipynb
+# (decode_hilbert_depth: 7 segments, 6 quarter-circle corners of radius 10/255, depth_m = 10 * ((1 - w) ** -0.5 - 1)).
 CORNERS = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1), (1, 0, 1), (1, 1, 1)]
 RADIUS = 10 / 255
 
