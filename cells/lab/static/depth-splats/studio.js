@@ -6,7 +6,7 @@ import { rankSources, confidenceStats } from './confidence.js';
 import { placeView } from './place.js';
 import { channelSheet, readChannels, looksLikeSheet, thumb, thumbURL } from './sheet.js';
 import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
-import { segment as sceneClasses } from './segment.js';
+import { segment as sceneClasses, movingClass } from './segment.js';
 // Depth Splats / Observations. All coordinates are relative. Camera axes right, down, forward.
 const $c = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }),
   ctx = (c) => c.getContext('2d', { willReadFrequently: true }),
@@ -998,6 +998,7 @@ export async function openStudio(api) {
     m,
     autoLabels,
     prev,
+    unrefined,
     valid,
     support,
     agreement,
@@ -1504,6 +1505,61 @@ export async function openStudio(api) {
   }
   const samePose = (a, b) =>
     !!a && !!b && [0, 1, 2].every((r) => Math.abs(a.t[r] - b.t[r]) < 1e-3 && [0, 1, 2].every((c) => Math.abs(a.R[r][c] - b.R[r][c]) < 1e-3));
+  // A refined sheet of an observed frame, at that frame's camera: its depth (fitted to the frame's), and its segment
+  // outlines. People keep the identities the set gave them (Person 1, Person 2 …) but take the sheet's cut-outs;
+  // static regions take the sheet's finer labels. Which pixels are performance and which are set follows the new
+  // labels, and the set's surface votes are recomputed.
+  const moving = (k) => movingClass((labels[k]?.name || '').split(' · ')[0].replace(/\s+\d+$/, ''));
+  function mergeRefinement(o, z, m, valid, w, h) {
+    const N = o.w * o.h,
+      at = (i) => Math.min(h - 1, Math.floor(((Math.floor(i / o.w) + 0.5) * h) / o.h)) * w + Math.min(w - 1, Math.floor((((i % o.w) + 0.5) * w) / o.w));
+    const ratios = [];
+    for (let i = 0; i < N; i += 3) {
+      const ref = o.photoZ?.[i] || (!o.valid || o.valid[i] ? o.z[i] : 0), v = z[at(i)];
+      if (ref > 0 && v > 0 && valid[at(i)]) ratios.push(ref / v);
+    }
+    const gain = median(ratios) || 1;
+    // (the old label each new region mostly covers)
+    const votes = new Map();
+    for (let i = 0; i < N; i++) {
+      const k = m[at(i)], v = votes.get(k) || new Map();
+      v.set(o.m[i], (v.get(o.m[i]) || 0) + 1);
+      votes.set(k, v);
+    }
+    // (the largest new region over each old label keeps that label, so labels the other frames share stay shared;
+    // the rest are objects the sheet separated, and keep their new labels)
+    const map = new Map(), people = new Set(), keeper = new Map();
+    for (const [k, v] of votes) {
+      const [old, n] = [...v.entries()].sort((a, b) => b[1] - a[1])[0];
+      map.set(k, moving(old) ? old : k);
+      if (!moving(old) && old && n > (keeper.get(old)?.[1] || 0)) keeper.set(old, [k, n]);
+    }
+    for (const [old, [k]] of keeper) map.set(k, old);
+    for (const k of map.values()) if (moving(k)) people.add(k);
+    o.unrefined = {
+      z: o.z.slice(), m: o.m.slice(), autoLabels: o.autoLabels?.slice(), valid: o.valid?.slice(),
+      actorZ: o.actorZ?.slice(), photoZ: o.photoZ?.slice(), depth: o.depth,
+    };
+    reviseSurface(o, () => {
+      for (let i = 0; i < N; i++) {
+        const j = at(i), k = map.get(m[j]), d = gain * z[j], person = moving(k);
+        o.m[i] = k;
+        if (o.autoLabels) o.autoLabels[i] = person ? 2 : 0;
+        if (o.actorZ) {
+          o.photoZ[i] = d;
+          o.actorZ[i] = person ? d : 0;
+          o.valid[i] = !person && valid[j] ? 255 : 0;
+          o.z[i] = o.valid[i] ? d : 1;
+        } else o.z[i] = d;
+      }
+      o.depth = 'refined from sheet';
+    });
+    rr.free(o);
+    save(o);
+    select(o);
+    const before = new Set(o.unrefined.m), fresh = new Set([...map.values()].filter((k) => !before.has(k)));
+    return { people: people.size, segments: fresh.size };
+  }
   async function imports(files, returning = false) {
     if (!files.length) return;
     const reports = [];
@@ -1618,6 +1674,15 @@ export async function openStudio(api) {
             select(ref);
             reports.push(`New angle from ${file.name}${added}: placed in the scene from ${placed.inliers} shared details. It fills in behind what the scene's own frames can see; select it in the strip to inspect it.`);
           } else if (!ref) reports.push(`New angle from ${file.name}${added}: opened as its own view. To merge it, use Align in advanced tools.`);
+          count++;
+          continue;
+        }
+        // (the frame itself, redrawn at its own camera: rewrite its maps rather than adding a second picture of it)
+        if (same && anchor?.kind === 'observed' && samePose(anchor.pose, s.pose)) {
+          const n = mergeRefinement(anchor, z, maps.m, maps.valid, w, h);
+          reports.push(
+            `Refined ${anchor.name} from ${file.name}: its depth and segments now come from the sheet${n.segments ? `, ${n.segments} new segment${n.segments > 1 ? 's' : ''}` : ''}${n.people ? `, ${n.people} people re-cut` : ''}${anchor.support ? '; the set\'s surfaces were recomputed' : ''}. Undo geometry (advanced tools › Image & depth) reverts it this session.`,
+          );
           count++;
           continue;
         }
@@ -1814,6 +1879,17 @@ export async function openStudio(api) {
   );
   on('revert', () => {
     let o = need();
+    if (o.unrefined) {
+      const u = o.unrefined;
+      delete o.unrefined;
+      reviseSurface(o, () => {
+        for (const key of ['z', 'm', 'autoLabels', 'valid', 'actorZ', 'photoZ']) if (u[key]) o[key] = u[key];
+        o.depth = u.depth;
+      });
+      changed(o);
+      msg('Refinement reverted.');
+      return;
+    }
     if (!o.prev) throw Error('No previous geometry in this session');
     geometry(o, o.prev.z, o.prev.depth);
   });
