@@ -16,6 +16,7 @@ export async function reconstruct(frames, poses, depthOf, status, progress) {
     if (!o) continue;
     o.im = frame.im;
     o.classNames = frame.seg.names;
+    o.objectClasses = frame.seg.objects || [];
     o.kind = 'observed';
     o.sourceFrame = frame.id;
     o.sourceTime = frame.t;
@@ -110,7 +111,7 @@ export async function buildVideoSet({
       const { fixedSet } = await import('./fixed.js');
       return fixedSet(frames, {
         depth,
-        segment: segment || (await import('./segment.js')).segment,
+        segment,
         fov,
         status,
         progress,

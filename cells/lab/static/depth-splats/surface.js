@@ -1,5 +1,5 @@
 import { calibrate, median, mm, mv, sub, tr, scale } from './pose.js';
-import { staticMask, movingClass } from './segment.js';
+import { staticMask, movingClass, sampleGrid } from './segment.js';
 export function calibratedFrame(frame, pose, depth, worldScale) {
   const aspect = frame.im.width / frame.im.height,
     w = Math.max(8, Math.round(320 * Math.min(1, aspect))),
@@ -33,6 +33,8 @@ export function calibratedFrame(frame, pose, depth, worldScale) {
     aspect,
     z,
     classes,
+    // (which object each pixel belongs to: 0 none, k the frame's k-th, of class seg.objects[k - 1])
+    objects: frame.seg.inst ? sampleGrid(frame.seg.inst, frame.seg, w, h) : null,
     actorZ,
     photoZ,
     valid,

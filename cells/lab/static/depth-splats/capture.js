@@ -1,4 +1,4 @@
-import { segment, staticMask } from './segment.js';
+import { staticMask } from './segment.js';
 import { Tracker, loadCV } from './tracker.js';
 import { mm } from './pose.js';
 export function canvas(w, h) {
@@ -156,7 +156,7 @@ export async function sampleVideo(video, frames, fps = 24, sampleTime = (t) => t
   commit();
   return out;
 }
-export async function trackFrames(frames, fov, log, status, segmentFrame = segment, acceptSeed) {
+export async function trackFrames(frames, fov, log, status, segmentFrame, acceptSeed) {
   if (frames.length < 2) throw Error('At least two distinct frames are needed.');
   await loadCV();
   const im = frames[0].im,

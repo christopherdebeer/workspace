@@ -6,7 +6,8 @@ import { rankSources, confidenceStats } from './confidence.js';
 import { placeView } from './place.js';
 import { channelSheet, readChannels, looksLikeSheet, thumb, thumbURL } from './sheet.js';
 import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
-import { segment as sceneClasses, movingClass } from './segment.js';
+import { movingClass } from './segment.js';
+import { labelObjects, fuse, structure } from './objects.js';
 // Depth Splats / Observations. All coordinates are relative. Camera axes right, down, forward.
 const $c = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }),
   ctx = (c) => c.getContext('2d', { willReadFrequently: true }),
@@ -281,6 +282,39 @@ export function renderer(canvas) {
   }
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
+  // Fused objects: one round splat per voxel, about its footprint across. Same camera model and output modes as the
+  // frame meshes (photograph, segments, depth, and the depth code the performance composites against).
+  const cloudProg = gl.createProgram();
+  for (let [type, source] of [
+    [
+      gl.VERTEX_SHADER,
+      `#version 300 es
+ layout(location=0) in vec3 pos; layout(location=1) in vec4 col; layout(location=2) in float filled;
+ uniform mat3 rot; uniform vec3 shift; uniform vec2 lens; uniform float px;
+ out vec3 c; flat out int k; out float depth, fill;
+ void main(){vec3 q=rot*pos+shift;depth=q.z;c=col.rgb;k=int(col.a*255.+.5);fill=filled;
+ gl_Position=vec4(q.xy*lens,q.z-.04,q.z);gl_PointSize=clamp(px/max(q.z,.01),1.,64.);}`,
+    ],
+    [
+      gl.FRAGMENT_SHADER,
+      `#version 300 es
+ precision highp float; in vec3 c; flat in int k; in float depth, fill;
+ uniform sampler2D palette; uniform int mode, only; out vec4 color;
+ void main(){vec2 d=gl_PointCoord-.5;if(dot(d,d)>.25)discard;
+   vec4 label=texelFetch(palette,ivec2(k,0),0);if(label.a<.5||(only>=0&&only!=k))discard;
+   if(mode==5){float e=clamp(floor(65534.*depth/(depth+2.)+.5),1.,65533.);color=vec4(floor(e/256.),mod(e,256.),float(k),255.)/255.;return;}
+   vec3 v=c;if(mode==1)v=k==0?v*.32:mix(v,label.rgb,.72);if(mode==3)v=vec3(clamp(1./depth,0.,1.));
+   if(mode==2)v=mix(v,fill>.5?vec3(.9,.42,.79):vec3(.25,.66,1.),.6);if(mode==6)v=vec3(fill>.5?.15:.8);color=vec4(v,1.);}`,
+    ],
+  ]) {
+    let sh = gl.createShader(type);
+    gl.shaderSource(sh, source);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(cloudProg, sh);
+  }
+  gl.linkProgram(cloudProg);
+  if (!gl.getProgramParameter(cloudProg, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(cloudProg));
   gl.useProgram(prog);
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.DITHER);
@@ -378,24 +412,79 @@ export function renderer(canvas) {
   let actorMesh = null,
     cacheKey = '',
     handles = [],
-    room = new Map();
+    rooms = new Map();
   const readFB = gl.createFramebuffer();
   function clearRoom() {
-    for (const t of room.values()) gl.deleteTexture(t);
-    room.clear();
+    for (const t of rooms.values()) gl.deleteTexture(t);
+    rooms.clear();
     handles = [];
     cacheKey = '';
   }
-  function draw(obs, p, mode, only, pal, performer = null, photo = false) {
+  function freeCloud(cloud) {
+    if (!cloud?.g) return;
+    gl.deleteVertexArray(cloud.g.va);
+    for (const b of cloud.g.b) gl.deleteBuffer(b);
+    cloud.g = null;
+  }
+  function cloudPass(cloud, p, mode, only, pal) {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.depthRange(0, 1);
+    gl.useProgram(cloudProg);
+    if (!cloud.g) {
+      const va = gl.createVertexArray(), b = [gl.createBuffer(), gl.createBuffer()];
+      gl.bindVertexArray(va);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b[0]);
+      gl.bufferData(gl.ARRAY_BUFFER, cloud.pos, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b[1]);
+      gl.bufferData(gl.ARRAY_BUFFER, cloud.col, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+      if (cloud.filled) {
+        b.push(gl.createBuffer());
+        gl.bindBuffer(gl.ARRAY_BUFFER, b[2]);
+        gl.bufferData(gl.ARRAY_BUFFER, cloud.filled, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, true, 0, 0);
+      } else gl.vertexAttrib1f(2, 0);
+      cloud.g = { va, b };
+    }
+    const C = gl.getUniformLocation.bind(gl, cloudProg),
+      r = tr(p.R),
+      f = 1 / Math.tan((p.f * rad) / 2);
+    gl.uniformMatrix3fv(C('rot'), false, tr(r).flat().map((v) => v / p.s));
+    gl.uniform3fv(C('shift'), mul(mv(r, p.t), -1 / p.s));
+    gl.uniform2f(C('lens'), f, (-f * canvas.width) / canvas.height);
+    gl.uniform1f(C('px'), (1.7 * cloud.voxel * f * canvas.width) / 2 / p.s);
+    gl.uniform1i(C('mode'), mode);
+    gl.uniform1i(C('only'), only);
+    const pt = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, pt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+    gl.uniform1i(C('palette'), 2);
+    gl.bindVertexArray(cloud.g.va);
+    gl.drawArrays(gl.POINTS, 0, cloud.n);
+    gl.deleteTexture(pt);
+    gl.useProgram(prog);
+  }
+  function draw(obs, p, mode, only, pal, performer = null, photo = false, cloud = null) {
+    const room = (channel) => (cloud ? cloudPass(cloud, p, channel, only, pal) : pass(obs, p, channel, only, pal));
     if (!performer?.actorZ) {
       if (actorMesh) {
         free(actorMesh);
         actorMesh = null;
       }
       clearRoom();
-      return pass(obs, p, mode, only, pal);
+      return room(mode);
     }
     const key = JSON.stringify([
+      cloud ? cloud.id : 0,
       canvas.width,
       canvas.height,
       p,
@@ -408,8 +497,8 @@ export function renderer(canvas) {
       cacheKey = key;
     }
     function layer(channel) {
-      if (room.has(channel)) return room.get(channel);
-      pass(obs, p, channel, only, pal);
+      if (rooms.has(channel)) return rooms.get(channel);
+      room(channel);
       handles = obs.map(([o]) => o.g);
       const t = gl.createTexture();
       gl.activeTexture(gl.TEXTURE4);
@@ -417,12 +506,12 @@ export function renderer(canvas) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, canvas.width, canvas.height, 0);
-      if (room.size >= 3) {
-        const old = [...room.keys()].find((k) => k !== 5);
-        gl.deleteTexture(room.get(old));
-        room.delete(old);
+      if (rooms.size >= 3) {
+        const old = [...rooms.keys()].find((k) => k !== 5);
+        gl.deleteTexture(rooms.get(old));
+        rooms.delete(old);
       }
-      room.set(channel, t);
+      rooms.set(channel, t);
       return t;
     }
     const depth = layer(5),
@@ -511,7 +600,7 @@ export function renderer(canvas) {
     }
     gl.deleteTexture(pt);
   }
-  return { draw, free };
+  return { draw, free, freeCloud };
 }
 // PNG tEXt carries camera lineage through lossless round trips. Edited sheets can use a saved layout.
 const enc = new TextEncoder(),
@@ -779,7 +868,7 @@ aside select { max-width: 100%; }
 <p>Sheets exported here come back on their own, even after an image model strips their metadata.</p>
 <label><input id="auto" type="checkbox" checked> Estimate depth on import</label><br><label><input id="autoSeg" type="checkbox"> Segment new source images on import</label></details>
 <details name="scene-tool" id="performance" hidden><summary>Scene time</summary><div class="row"><label><input type="checkbox" id="showActors"> Show people and moving objects</label><button id="playPoses">Play moments</button></div><label><input type="checkbox" id="photoPose"> Keep the whole source photograph</label><p>Use its visible surfaces and fill gaps from the set. Leave off to isolate moving subjects.</p><label>Moment <input id="moment" type="range" min="0" max="0" value="0"><output id="stamp"></output></label><p>One retained frame at a time. Pink in Evidence. Check provisional person labels and occlusions before exporting. Older sets need rebuilding to recover people.</p></details>
-<details name="scene-tool" id="displayOptions" data-scene><summary>View &amp; confidence</summary><div class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option><option value="confidence">Confidence</option></select><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button></div><p id="count"></p><div id="confidenceReadout" aria-live="off"><span id="confidenceBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="confidenceText"></span></div><button id="compareCoverage">Measure accumulation</button><p id="gain"></p><label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label><p id="legacyHint" hidden>Rebuild this older set to recover its moving subjects.</p></details>
+<details name="scene-tool" id="displayOptions" data-scene><summary>View &amp; confidence</summary><div class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option><option value="confidence">Confidence</option></select><label><input id="fused" type="checkbox"> Fused objects</label><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button></div><p id="count"></p><div id="confidenceReadout" aria-live="off"><span id="confidenceBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="confidenceText"></span></div><button id="compareCoverage">Measure accumulation</button><p id="gain"></p><label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label><p id="legacyHint" hidden>Rebuild this older set to recover its moving subjects.</p></details>
 <details name="scene-tool" data-scene data-advanced><summary>Image &amp; depth</summary><p id="info"></p>
 <div class="row"><input id="name" aria-label="Observation name" placeholder="Name"><label><input id="enabled" type="checkbox"> In set</label></div>
 <div class="row"><button id="estimate">Estimate depth</button><button id="depth">Depth map…</button><button id="normal">Normals…</button><button id="revert">Undo geometry</button></div>
@@ -831,6 +920,12 @@ export async function openStudio(api) {
     rr;
   try {
     rr = renderer(gl);
+    // (any change to a frame's geometry or labels invalidates the fused objects)
+    const freeMesh = rr.free;
+    rr.free = (o) => {
+      if (cloud && o.group === cloud.group) dropCloud();
+      freeMesh(o);
+    };
   } catch (e) {
     host.remove();
     throw e;
@@ -1006,6 +1101,7 @@ export async function openStudio(api) {
     fillConfidence,
     actorZ,
     photoZ,
+    objects,
     ...o
   }) {
     const entry = { ...o, z: pack(z), m: bytes(m), autoLabels: bytes(autoLabels) };
@@ -1017,6 +1113,7 @@ export async function openStudio(api) {
       fillConfidence,
       actorZ,
       photoZ,
+      objects,
     }))
       if (values) entry[key] = bytes(new Uint8Array(values.buffer, values.byteOffset, values.byteLength));
     return entry;
@@ -1051,6 +1148,7 @@ export async function openStudio(api) {
         actorZ: Float32Array,
         photoZ: Float32Array,
         fillConfidence: Uint8Array,
+        objects: Uint8Array,
         support: Uint16Array,
         agreement: Float32Array,
         violations: Uint16Array,
@@ -1226,6 +1324,29 @@ export async function openStudio(api) {
     return items.find((o) => o.group === anchor.group && o.reference)?.reference.reliability;
   }
   let histogramTimer, lastGain;
+  // ─── fused objects: the observed frames of a set gathered into one cloud per object (objects.js)
+  let cloud = null, cloudSerial = 0;
+  const colourCache = new WeakMap();
+  function dropCloud() {
+    if (cloud) rr.freeCloud(cloud);
+    cloud = null;
+  }
+  function cloudFor(anchor) {
+    if (!$('fused').checked || !anchor?.group || !anchor.placed) return null;
+    const views = items.filter((o) => o.group === anchor.group && o.placed && o.enabled && o.kind === 'observed');
+    if (views.length < 2) return null;
+    const key = views.map((o) => o.id).join();
+    if (cloud?.group === anchor.group && cloud.key === key) return cloud;
+    dropCloud();
+    const colours = (o) => {
+      if (!colourCache.has(o.im)) colourCache.set(o.im, rgb(o.im, o));
+      return colourCache.get(o.im);
+    };
+    cloud = { ...structure(fuse(views, labels, colours), views, labels), group: anchor.group, key, id: ++cloudSerial };
+    const objects = labels.filter((l, k) => l.object && cloud.count.get(k)).length;
+    msg(`Fused ${views.length} frames: ${cloud.n.toLocaleString()} splats, ${objects} objects, ${cloud.planes.length} structural planes${cloud.synthetic ? ` (${cloud.synthetic.toLocaleString()} filled behind occluders, pink in Evidence)` : ''}.`);
+    return cloud;
+  }
   function draw(
     p = camera(),
     anchor = cur,
@@ -1261,6 +1382,7 @@ export async function openStudio(api) {
       pal,
       moments(anchor).find((o) => o.id === poseId),
       photo,
+      cloudFor(anchor),
     );
     if (!w) {
       clearTimeout(histogramTimer);
@@ -1274,6 +1396,7 @@ export async function openStudio(api) {
           pal,
           moments(anchor).find((o) => o.id === poseId),
           photo,
+          cloudFor(anchor),
         );
         const cw = Math.min(320, W),
           ch = Math.max(1, Math.round((cw * H) / W)),
@@ -1300,6 +1423,7 @@ export async function openStudio(api) {
           pal,
           moments(anchor).find((o) => o.id === poseId),
           photo,
+          cloudFor(anchor),
         );
       }, 180);
     }
@@ -1963,7 +2087,7 @@ export async function openStudio(api) {
       save(cur);
       refresh();
     };
-  for (let k of ['mode', 'label', 'solo', 'generated', 'single', 'prefer']) $(k).onchange = refresh;
+  for (let k of ['mode', 'label', 'solo', 'generated', 'single', 'prefer', 'fused']) $(k).onchange = refresh;
   $('visible').onchange = () => {
     labels[selected()].on = $('visible').checked;
     save();
@@ -2260,8 +2384,8 @@ export async function openStudio(api) {
     saveFile(await png(canvasImage(c, o.im.width, o.im.height)), 'segment.png');
   });
   async function segment(o) {
-    msg('Loading the local scene segmentation model…');
-    const { w, h, ids, names } = await sceneClasses(
+    msg('Segmenting…');
+    const { w, h, ids, names } = await api.segment(
       ctx(canvasImage(o.im, o.im.width, o.im.height)).getImageData(0, 0, o.im.width, o.im.height),
     );
     const mapping = new Map();
@@ -2632,19 +2756,17 @@ export async function openStudio(api) {
       cache = new WeakMap(),
       ids = new Map(),
       names = [],
-      person = labelFor('Person');
+      person = labelFor('Person'),
+      objectCache = new Map();
     let current = [];
     function publish(views) {
       let nextPerson = 0,
         previous = new Map();
+      const done = [];
       const built = views.map((v) => {
         if (!ids.has(v.sourceFrame)) ids.set(v.sourceFrame, id());
-        const lookup = new Map();
-        const m = v.classes.map((k) => {
-          if (!lookup.has(k)) lookup.set(k, labelFor(v.classNames[k]));
-          return lookup.get(k);
-        });
-        const { classes, classNames, ...o } = v;
+        const m = labelObjects(v, done, { classNames: v.classNames, objectClasses: v.objectClasses, labels, labelFor, cache: objectCache, key: v.sourceFrame + ':' });
+        const { classes, classNames, objectClasses, ...o } = v;
         if (!cache.has(v.im)) cache.set(v.im, v.im.toDataURL('image/png'));
         const item = {
           ...o,
@@ -2674,6 +2796,7 @@ export async function openStudio(api) {
         }
         for (let i = 0; i < m.length; i++) if (item.personIds.includes(m[i])) item.autoLabels[i] = 2;
         previous.set(v.sourceClip, [...(previous.get(v.sourceClip) || []), item]);
+        done.push(item);
         return item;
       });
       const keep = new Set(built.map((o) => o.id));

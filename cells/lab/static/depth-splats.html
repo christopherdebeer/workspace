@@ -91,7 +91,7 @@ const Q = new URLSearchParams(location.search), PREVIEW = Q.has('preview');
 if (PREVIEW) document.documentElement.classList.add('preview');
 const ASSETS = '{{assets}}'.startsWith('{{') ? 'depth-splats/' : '{{assets}}';
 const MODEL = 'onnx-community/depth-anything-v2-small';
-const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
+const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 const HLSJS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js';
 const $ = (id) => document.getElementById(id);
 const captureRequested = Q.has('capture') || (!Q.has('studio') && ['still','edges','face','cover','grid','drift','hold'].some(k => Q.has(k)));
@@ -180,7 +180,7 @@ async function segment(m) {
   // thing wins, since a missed person costs the tracker more than a masked wall.
   const names = net.config.id2label, moving = new Set(Object.entries(names).filter(([, s]) => /^(person|car|bus|truck|boat|motorcycle|bicycle|animal|airplane|van|ship)$/i.test(s)).map(([k]) => +k));
   const W = m.w, H = m.h, side = Math.min(W, H), n = Math.max(1, Math.ceil((Math.max(W, H) / side - 1) * 1.5) + 1);
-  const gh = Math.round(128 * H / side), gw = Math.round(128 * W / side), ids = new Uint8Array(gw * gh), seen = new Uint8Array(gw * gh);
+  const G = 256, gh = Math.round(G * H / side), gw = Math.round(G * W / side), ids = new Uint8Array(gw * gh), seen = new Uint8Array(gw * gh);
   const src = new OffscreenCanvas(W, H); src.getContext('2d').putImageData(new ImageData(m.px, W, H), 0, 0);
   const tile = new OffscreenCanvas(side, side), tx = tile.getContext('2d', { willReadFrequently: true });
   for (let k = 0; k < n; k++) {
@@ -190,21 +190,76 @@ async function segment(m) {
     const [, C, th, tw] = logits.dims, L = logits.data, N = tw * th, t = new Uint8Array(N);
     for (let j = 1; j < C; j++) for (let i = 0; i < N; i++) if (L[j * N + i] > L[t[i] * N + i]) t[i] = j;
     logits.dispose?.();
-    const gx0 = Math.round((x0 / side) * 128), gy0 = Math.round((y0 / side) * 128);
-    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+    const gx0 = Math.round((x0 / side) * G), gy0 = Math.round((y0 / side) * G);
+    for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
       const gx = gx0 + x, gy = gy0 + y; if (gx >= gw || gy >= gh) continue;
-      const g = gy * gw + gx, v = t[Math.min(th - 1, Math.floor(((y + 0.5) * th) / 128)) * tw + Math.min(tw - 1, Math.floor(((x + 0.5) * tw) / 128))];
+      const g = gy * gw + gx, v = t[Math.min(th - 1, Math.floor(((y + 0.5) * th) / G)) * tw + Math.min(tw - 1, Math.floor(((x + 0.5) * tw) / G))];
       if (!seen[g] || (moving.has(v) && !moving.has(ids[g]))) ids[g] = v;
       seen[g] = 1;
     }
   }
-  return { w: gw, h: gh, ids, names };
+  let found = null;
+  try { found = await objects(m.px, W, H, ids, gw, gh, names); } catch (e) { postMessage({ type: 'warning', message: 'Object masks unavailable: ' + ((e && e.message) || e) }); }
+  return { w: gw, h: gh, ids, names, inst: found ? found.inst : null, objects: found ? found.classes : [] };
+}
+// ─── objects: SAM2 cuts each thing SegFormer found (one box per connected region of a thing class) along its real
+// outline. The masks give the frame its objects (inst: 0 none, k the k-th, of class objects[k - 1]) and sharpen
+// the class map inside them, which is what separates people from the set.
+const SAM = 'onnx-community/sam2.1-hiera-tiny-ONNX';
+const STUFF = /^(wall|floor|ceiling|sky|road|grass|sidewalk|earth|mountain|water|sea|field|sand|path|stairs|stairway|runway|building|house|fence|railing|rug|carpet)/i;
+let samP = null;
+async function objects(px, W, H, ids, gw, gh, names) {
+  const comp = new Int32Array(gw * gh).fill(-1), boxes = [];
+  for (let s = 0; s < gw * gh; s++) {
+    if (comp[s] >= 0 || STUFF.test(names[ids[s]] || '')) continue;
+    const k = boxes.length, q = [s];
+    let x0 = gw, y0 = gh, x1 = 0, y1 = 0, area = 0;
+    comp[s] = k;
+    while (q.length) {
+      const i = q.pop(), X = i % gw, Y = (i / gw) | 0;
+      area++; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
+      for (const j of [X > 0 ? i - 1 : -1, X < gw - 1 ? i + 1 : -1, i - gw, i + gw])
+        if (j >= 0 && j < gw * gh && comp[j] < 0 && ids[j] === ids[s]) { comp[j] = k; q.push(j); }
+    }
+    boxes.push({ box: [x0, y0, x1 + 1, y1 + 1], area, cls: ids[s] });
+  }
+  const keep = boxes.filter((b) => b.area >= 0.0015 * gw * gh).sort((a, b) => b.area - a.area).slice(0, 80);
+  const inst = new Uint8Array(gw * gh);
+  if (!keep.length) return { inst, classes: [] };
+  samP ??= Promise.all([
+    T.AutoProcessor.from_pretrained(SAM),
+    T.Sam2Model.from_pretrained(SAM, backend === 'webgpu'
+      ? { device: 'webgpu', dtype: { vision_encoder: dtype === 'fp16' ? 'fp16' : 'fp32', prompt_encoder_mask_decoder: 'fp32' } }
+      : { device: 'wasm', dtype: { vision_encoder: 'q8', prompt_encoder_mask_decoder: 'q8' } }),
+  ]).catch((e) => { samP = null; throw e; });
+  const [proc, net] = await samP;
+  const sx = W / gw, sy = H / gh;
+  const inputs = await proc(new T.RawImage(px, W, H, 4).rgb(), { input_boxes: [keep.map((b) => [b.box[0] * sx, b.box[1] * sy, b.box[2] * sx, b.box[3] * sy])] });
+  const emb = await net.get_image_embeddings(inputs), IB = inputs.input_boxes.data, [rh, rw] = inputs.reshaped_input_sizes[0];
+  // (largest first, so a smaller thing in front of a larger one keeps its pixels)
+  const classes = [];
+  for (let k = 0; k < keep.length; k++) {
+    const out = await net({ ...emb, input_boxes: new T.Tensor('float32', Float32Array.from(IB.slice(4 * k, 4 * k + 4)), [1, 1, 4]) });
+    const [, , M, mh, mw] = out.pred_masks.dims, iou = out.iou_scores.data;
+    let best = 0;
+    for (let j = 1; j < M; j++) if (iou[j] > iou[best]) best = j;
+    if (iou[best] < 0.5) continue;
+    const mask = out.pred_masks.data, base = best * mh * mw, id = classes.length + 1, cls = keep[k].cls;
+    for (let g = 0; g < gw * gh; g++) {
+      // (the mask covers the model's 1024² input, the picture resized into its top-left rw × rh)
+      const u = Math.min(mw - 1, Math.floor((((g % gw) + 0.5) / gw) * (rw / 1024) * mw)), v = Math.min(mh - 1, Math.floor(((((g / gw) | 0) + 0.5) / gh) * (rh / 1024) * mh));
+      if (mask[base + v * mw + u] > 0) { inst[g] = id; ids[g] = cls; }
+    }
+    classes.push(cls);
+    if (classes.length >= 255) break;
+  }
+  return { inst, classes };
 }
 self.onmessage = async (e) => {
   const m = e.data;
   try {
     if (m.type === 'load') { await load(m.device, m.dtype); postMessage({ type: 'ready', backend, dtype }); }
-    else if (m.type === 'segment') { const r = await segment(m); postMessage({ type: 'seg', id: m.id, ...r }, [r.ids.buffer]); }
+    else if (m.type === 'segment') { const r = await segment(m); postMessage({ type: 'seg', id: m.id, ...r }, r.inst ? [r.ids.buffer, r.inst.buffer] : [r.ids.buffer]); }
     else { const r = await run(m); postMessage({ type: 'depth', id: m.id, ...r }, [r.d.buffer]); }
   } catch (err) { postMessage({ type: 'error', id: m.id, message: String((err && err.message) || err) }); }
 };`;
@@ -217,6 +272,7 @@ function loadModel() {
       else if (m.type === 'loading') { backend = m.backend; dtype = m.dtype; status(`loading depth model (${backend}, ${dtype})…`); }
       else if (m.type === 'ready') { backend = m.backend; dtype = m.dtype; model = true; status(`depth model ready (${backend})`); res(); }
       else if (m.type === 'depth' || m.type === 'seg') { jobs.get(m.id)?.res(m); jobs.delete(m.id); }
+      else if (m.type === 'warning') console.warn(m.message);
       else if (m.type === 'error') { if (m.id != null && jobs.has(m.id)) { jobs.get(m.id).rej(Error(m.message)); jobs.delete(m.id); } else { modelPromise = null; rej(Error(m.message)); } }
     };
     worker.onerror = (e) => { modelPromise = null; rej(Error(e.message || 'the depth worker failed to start')); };
@@ -799,6 +855,7 @@ async function studio(stage = 'set', preset,follow=false) {
     const depth = im => depthOf({c: im}, im.width / im.height);
     await openStudio({
       video, sources: $('source'), openVideoFiles, camera: openCamera,
+      segment: segmentOf,
       openSample: async () => {
         const response = await fetch(new URL('set.json', assetBase));
         if (!response.ok) throw Error('Could not load the Goldberg survey');

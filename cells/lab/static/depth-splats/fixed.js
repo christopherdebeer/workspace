@@ -1,5 +1,5 @@
 import { pixels } from './capture.js';
-import { staticMask, movingClass } from './segment.js';
+import { staticMask, movingClass, sampleGrid } from './segment.js';
 import { calibrate } from './pose.js';
 
 // A locked shot can reveal background through motion but cannot triangulate it.
@@ -102,6 +102,8 @@ export async function fixedSet(frames, { depth, segment, fov, status, progress, 
       valid,
       classes,
       classNames: seg.names,
+      objects: seg.inst ? sampleGrid(seg.inst, seg, w, h) : null,
+      objectClasses: seg.objects || [],
       pose,
       im: frame.im,
       kind: 'observed',

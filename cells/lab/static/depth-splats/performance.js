@@ -14,7 +14,8 @@ export function associatePeople(o, history, person, allocate) {
       const j = stack.pop();
       g.push(j);
       for (const k of [j - w, j + w, j % w ? j - 1 : -1, j % w < w - 1 ? j + 1 : -1]) {
-        if (k >= 0 && k < m.length && !seen[k] && m[k] === person && o.actorZ[k]) {
+        // (and, where the frame has object masks, within one person's mask: touching people stay apart)
+        if (k >= 0 && k < m.length && !seen[k] && m[k] === person && o.actorZ[k] && (!o.objects || o.objects[k] === o.objects[j])) {
           seen[k] = 1;
           stack.push(k);
         }
