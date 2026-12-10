@@ -175,6 +175,22 @@ export function channelSheet(W, H, render, palette, fov) {
 }
 // A returned sheet that lost its metadata (a JPEG out of an image model): the depth tile is grey and the normals
 // tile is mostly blue. A plain photo of the same proportions is neither.
+// A photograph's fingerprint: 64×32 luma, mean removed, unit length. Two pictures of the same framing score near
+// 1 against each other; a recomposed room scores near 0.
+export function thumb(src) {
+  const c = canvas(64, 32), x = context(c);
+  x.drawImage(src, 0, 0, 64, 32);
+  const d = x.getImageData(0, 0, 64, 32).data, v = new Float32Array(2048);
+  let mean = 0;
+  for (let j = 0; j < 2048; j++) mean += v[j] = 0.3 * d[4 * j] + 0.59 * d[4 * j + 1] + 0.11 * d[4 * j + 2];
+  mean /= 2048;
+  let n = 0;
+  for (let j = 0; j < 2048; j++) n += (v[j] -= mean) ** 2;
+  n = Math.sqrt(n) || 1;
+  return v.map((x) => x / n);
+}
+export const thumbURL = (src) => { const c = canvas(64, 32); context(c).drawImage(src, 0, 0, 64, 32); return c.toDataURL('image/png'); };
+const likeness = (a, b) => a.reduce((t, x, j) => t + x * b[j], 0);
 export function looksLikeSheet(im) {
   const q = (x, y) => read(tile(im, x, y, 32, 16)).data;
   const d = q(1, 0),
@@ -188,7 +204,7 @@ export function looksLikeSheet(im) {
   return chroma / (d.length / 4) < 8 && blue / (n.length / 4) > 140;
 }
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-export async function readChannels(im, s, w, h, remap, palette) {
+export async function readChannels(im, s, w, h, remap, palette, opts = {}) {
   if (!(s.W > 0 && s.H > 0 && s.W * s.H <= 8e6) || Math.abs(im.width / im.height / (s.W / s.H) - 1) > 0.015)
     throw Error('Restore the four tiles to their original framing');
   const photo = tile(im, 0, 0, Math.round(im.width / 2), Math.round(im.height / 2));
@@ -220,6 +236,26 @@ export async function readChannels(im, s, w, h, remap, palette) {
     // (grey within a JPEG's colour noise)
     const v = depth[i];
     grey[j] = depth[i + 3] >= 128 && v > 0 && v < 255 && Math.max(v, depth[i + 1], depth[i + 2]) - Math.min(v, depth[i + 1], depth[i + 2]) <= 8 ? 1 : 0;
+  }
+  // ─── is this still the exported view? An image model asked to refine a sheet sometimes moves the camera or
+  // recomposes the room. Then its depth no longer lines up with ours: correlate its greys with our disparity.
+  let match = 0;
+  {
+    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (let j = 0; j < N; j += 2) if (known[j] && grey[j]) { const x = depth[4 * j], y = 1 / z0[j]; n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; }
+    const d = Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy));
+    match = n > 50 && d > 0 ? (n * sxy - sx * sy) / d : 0;
+  }
+  // (and, where the photograph it came from is known, compare the photographs: that settles it)
+  const ref = opts.thumb || (s.thumb ? thumb(await image(s.thumb)) : null);
+  const photoMatch = ref ? likeness(thumb(photo), ref) : null;
+  // (a new view: nothing of ours lines up, so its greys are read as disparity across our depth range)
+  let freeRange = null;
+  if (opts.free) {
+    const zs = [...z0].filter((v, j) => known[j]).sort((a, b) => a - b);
+    freeRange = s.depthTileRange || (zs.length ? [zs[Math.floor(0.02 * (zs.length - 1))], zs[Math.floor(0.98 * (zs.length - 1))]] : [1, 6]);
+    known.fill(0);
+    z.fill(2);
   }
   // ─── depth. Either the tile is still in the export's own code (unchanged, or painted over in places: take the
   // painted pixels), or an editor or image model has redrawn it in its own range (most generative models return
@@ -267,19 +303,39 @@ export async function readChannels(im, s, w, h, remap, palette) {
       }
     }
   }
-  const lo = Math.min(...[...z0].filter((v, j) => known[j])) * 0.5 || 0.1, hi = Math.max(...[...z0].filter((v, j) => known[j])) * 2 || 50;
+  const zk = [...z0].filter((v, j) => known[j]);
+  const lo = zk.length ? Math.min(...zk) * 0.5 : 0.1, hi = zk.length ? Math.max(...zk) * 2 : 50;
   const clampZ = (d) => Math.min(hi, Math.max(lo, 1 / Math.max(1e-6, d)));
   const lineZ = fit && fit.b > 0 ? (v) => clampZ(fit.a + fit.b * v) : null,
     curveZ = fit2 ? (v) => clampZ(fit2.a + (fit2.b + fit2.c * (v / 255)) * (v / 255)) : null;
   const eLine = lineZ ? err(lineZ) : Infinity, eCurve = curveZ ? err(curveZ) : Infinity;
   const fitZ = eCurve < eLine ? curveZ : lineZ;
   const asCode = err(codeZ), asFit = Math.min(eLine, eCurve);
+  const sameView = photoMatch != null ? photoMatch > 0.6 : match >= 0.8 && Math.min(asCode, asFit) <= 0.18;
   const redrawn = asCode > 0.05 && asFit < Math.min(asCode, 0.5);
   for (let j = 0; j < N; j++) {
     const v = depth[4 * j];
-    if (redrawn && grey[j]) z[j] = fitZ(v);
+    if (freeRange) {
+      const i = 4 * j, flat = depth[i + 3] >= 128 && Math.max(v, depth[i + 1], depth[i + 2]) - Math.min(v, depth[i + 1], depth[i + 2]) <= 8;
+      if (flat) z[j] = greyDepth(Math.max(1, Math.min(254, v)), freeRange);
+      else if (valid[j]) needsDepth[j] = 1;
+    } else if (redrawn && grey[j]) z[j] = fitZ(v);
     else if (!redrawn && grey[j] && asCode <= 0.05 && (!known[j] || Math.abs(v - tileOf(guide[4 * j] * 256 + guide[4 * j + 1])) > (s.depthTileRange ? 3 : 0))) z[j] = codeZ(v);
     else if (!known[j] && valid[j]) needsDepth[j] = 1;
+  }
+  // (a redrawn tile is 8-bit and often JPEG: its blocks and steps tear the surface. A 3×3 median in log depth
+  // takes them out and keeps the silhouettes)
+  if (redrawn || freeRange) {
+    const src = z.slice(), win = [];
+    for (let y = 1; y < h - 1; y++)
+      for (let x = 1; x < w - 1; x++) {
+        const j = y * w + x;
+        if (!grey[j] && !freeRange) continue;
+        win.length = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) win.push(src[j + dy * w + dx]);
+        win.sort((a, b) => a - b);
+        z[j] = win[4];
+      }
   }
   // ─── segments. Colours of the saved palette keep their labels; colours an editor introduced (one region per
   // object, say) become new labels, each named after the label it mostly covers.
@@ -320,7 +376,10 @@ export async function readChannels(im, s, w, h, remap, palette) {
   centres.forEach((o) => {
     let k = s.labels.findIndex((l, i) => dist(l.rgb || palette(i), o.c) < 10);
     if (k >= 0) { o.label = k; o.name = s.labels[k].name; return; }
-    const top = [...o.votes.entries()].sort((p, q) => q[1] - p[1])[0], base = (top && s.labels[top[0]]?.name) || 'Part';
+    // (a new view has no votes: name it after the nearest saved colour, if any is close)
+    let near = -1, nd = freeRange ? 60 : 0;
+    s.labels.forEach((l, i) => { const d = dist(l.rgb || palette(i), o.c); if (i && d < nd) { nd = d; near = i; } });
+    const top = [...o.votes.entries()].sort((p, q) => q[1] - p[1])[0], base = (top && s.labels[top[0]]?.name) || (near > 0 && s.labels[near].name) || 'Part';
     named.set(base, (named.get(base) || 0) + 1);
     o.label = s.labels.length + centres.indexOf(o);
     o.name = `${base} · ${named.get(base)}`;
@@ -331,6 +390,7 @@ export async function readChannels(im, s, w, h, remap, palette) {
     m[j] = exact[j] >= 0 ? remap(exact[j]) : o ? remap(o.label, o.name) : remap(known[j] ? guide[i + 2] : 0);
     const length = Math.hypot(...[0, 1, 2].map((k) => norm[i + k] / 127.5 - 1));
     if (
+      !freeRange &&
       !(redrawn && grey[j]) &&
       norm[i + 3] >= 128 &&
       norm[i + 2] > 127 &&
@@ -341,5 +401,5 @@ export async function readChannels(im, s, w, h, remap, palette) {
       reference.set(norm.subarray(i, i + 4), i);
     }
   }
-  return { photo, z, m, valid, fillConfidence, normals: reference, normalEdits, needsDepth, redrawn, depthFit: { asCode, line: eLine, curve: eCurve }, newLabels: centres.filter((o) => o.label >= s.labels.length).map((o) => o.name) };
+  return { photo, z, m, valid, fillConfidence, normals: reference, normalEdits, needsDepth, redrawn, match, photoMatch, sameView, free: !!freeRange, depthFit: { asCode, line: eLine, curve: eCurve }, newLabels: centres.filter((o) => o.label >= s.labels.length).map((o) => o.name) };
 }

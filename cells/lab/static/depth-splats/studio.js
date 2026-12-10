@@ -3,7 +3,7 @@ import { trajectory, referenceCamera } from './trajectory.js';
 import { openMovie, releaseMovie } from './pipeline.js';
 import { seekVideo } from './capture.js';
 import { rankSources, confidenceStats } from './confidence.js';
-import { channelSheet, readChannels, looksLikeSheet } from './sheet.js';
+import { channelSheet, readChannels, looksLikeSheet, thumb, thumbURL } from './sheet.js';
 import { evidenceTexture, addSurface, withdrawSurface } from './surface.js';
 import { segment as sceneClasses } from './segment.js';
 // Depth Splats / Observations. All coordinates are relative. Camera axes right, down, forward.
@@ -729,6 +729,8 @@ summary { font-weight: 600; padding: 13px 0; }
 details[open] { padding-bottom: 14px; }
 p,small { color: var(--muted); }
 aside p { margin: 8px 0; }
+#inspector:not(.advanced) [data-advanced] { display: none !important; }
+#advancedToggle { display: block; padding: 12px 0 4px; color: var(--muted, #888); }
 aside .row { margin: 7px 0; }
 aside select { max-width: 100%; }
 #info,#pins { overflow-wrap: anywhere; }
@@ -763,45 +765,45 @@ aside select { max-width: 100%; }
   header { height: 46px; }
 }
 </style>
-<header><b>Depth Splats</b><nav aria-label="Scene actions"><button id="add" class="quiet" hidden>Add files</button><button id="channels" class="primary" hidden>Save PNG</button><button id="tools" class="quiet" aria-controls="inspector" aria-expanded="false">Tools</button></nav><button id="finishLive" hidden>Finish</button></header>
+<header><b>Depth Splats</b><nav aria-label="Scene actions"><button id="add" class="quiet" hidden>Add files</button><button id="channels" class="primary" hidden>Export sheet</button><button id="bringBack" class="quiet" hidden title="Open a sheet you refined in another tool">Bring back sheet</button><button id="tools" class="quiet" aria-controls="inspector" aria-expanded="false">Tools</button></nav><button id="finishLive" hidden>Finish</button></header>
 <main><div id="stage"><div id="well"><canvas id="gl" hidden></canvas><canvas id="compareCanvas" hidden></canvas><canvas id="edit" hidden></canvas><canvas id="feed" hidden></canvas>
 <div id="blank"><div><h1>Open a scene</h1><p>Drop a video, image or PNG sheet here.</p><button id="openFiles" class="primary">Choose files</button></div><button id="sample"><img id="samplePhoto" alt=""><span>Play Goldberg A</span></button></div></div>
 <div id="transport" class="row" hidden><button id="watch" class="primary">Build scene</button><button id="playSource">Play</button><input id="seekSource" aria-label="Video time" type="range" min="0" step="0.01"><button id="toggleFeed">Show video</button><button id="still">Keep frame</button></div>
 <button id="done" hidden>Finish editing</button><div id="legend" hidden></div><div id="rail" aria-label="Scene images" hidden></div></div>
 <aside id="inspector" aria-label="Scene tools" hidden>
 <details name="scene-tool" id="videoOptions"><summary>Video sources</summary><div class="row"><button id="sampleSource">Play Goldberg A</button><button id="cameraIn">Use camera</button><select id="takes" aria-label="Rushes take"></select></div><button id="close">Capture &amp; recording</button>
-<label><input id="fixed" type="checkbox"> Fixed camera · current video only</label><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · counter</option><option value="B">Goldberg B · seating</option><option value="AB">Goldberg A + B</option></select><button class="primary" id="buildSet">Scan full clip</button></div><canvas id="previewLive" width="240" height="135" hidden></canvas><p>For a locked shot, select Fixed camera. For a moving shot, include sideways motion.</p></details>
-<details name="scene-tool" id="importOptions"><summary>Import options</summary><div class="row"><select id="layout" aria-label="Import layout"><option value="one">Individual images</option><option value="grid">Split a sheet</option></select><select id="kind" aria-label="Origin"><option value="observed">Observed</option><option value="generated">Generated / refined</option></select></div>
+<p>Build scene uses the Goldberg reference frames for the sample, and picks its own frames for any other video.</p><div data-advanced><label><input id="fixed" type="checkbox"> Fixed camera · current video only</label><div class="row"><select id="preset" aria-label="Set source"><option value="">Current video or recorded take</option><option value="A">Goldberg A · counter</option><option value="B">Goldberg B · seating</option><option value="AB">Goldberg A + B</option></select><button id="buildSet">Scan full clip</button></div></div><canvas id="previewLive" width="240" height="135" hidden></canvas><p data-advanced>For a locked shot, select Fixed camera. For a moving shot, include sideways motion.</p></details>
+<details name="scene-tool" id="importOptions" data-advanced><summary>Import options</summary><div class="row"><select id="layout" aria-label="Import layout"><option value="one">Individual images</option><option value="grid">Split a sheet</option></select><select id="kind" aria-label="Origin"><option value="observed">Observed</option><option value="generated">Generated / refined</option></select></div>
 <div class="row" id="grid"><label>Columns <input id="cols" type="number" min="1" max="12" value="2"></label><label>Rows <input id="rows" type="number" min="1" max="12" value="2"></label><label>Gutter px <input id="gap" type="number" min="0" value="0"></label><label>Margin px <input id="margin" type="number" min="0" value="0"></label></div>
-<p>For a PNG saved without metadata, choose its Return layout before opening it.</p>
+<p>Sheets exported here come back on their own, even after an image model strips their metadata.</p>
 <label><input id="auto" type="checkbox" checked> Estimate depth on import</label><br><label><input id="autoSeg" type="checkbox"> Segment new source images on import</label></details>
 <details name="scene-tool" id="performance" hidden><summary>Scene time</summary><div class="row"><label><input type="checkbox" id="showActors"> Show people and moving objects</label><button id="playPoses">Play moments</button></div><label><input type="checkbox" id="photoPose"> Keep the whole source photograph</label><p>Use its visible surfaces and fill gaps from the set. Leave off to isolate moving subjects.</p><label>Moment <input id="moment" type="range" min="0" max="0" value="0"><output id="stamp"></output></label><p>One retained frame at a time. Pink in Evidence. Check provisional person labels and occlusions before exporting. Older sets need rebuilding to recover people.</p></details>
 <details name="scene-tool" id="displayOptions" data-scene><summary>View &amp; confidence</summary><div class="row"><select id="mode" aria-label="Display"><option>Photograph</option><option>Segments</option><option>Evidence</option><option>Depth</option><option>Relief</option><option value="confidence">Confidence</option></select><label><input id="single" type="checkbox"> Selected only</label><button id="home">Source camera</button></div><p id="count"></p><div id="confidenceReadout" aria-live="off"><span id="confidenceBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="confidenceText"></span></div><button id="compareCoverage">Measure accumulation</button><p id="gain"></p><label><input id="generated" type="checkbox" checked> Show generated fills</label><br><label><input id="prefer" type="checkbox"> Prefer selected image, including refinements</label><p id="legacyHint" hidden>Rebuild this older set to recover its moving subjects.</p></details>
-<details name="scene-tool" data-scene><summary>Image &amp; depth</summary><p id="info"></p>
+<details name="scene-tool" data-scene data-advanced><summary>Image &amp; depth</summary><p id="info"></p>
 <div class="row"><input id="name" aria-label="Observation name" placeholder="Name"><label><input id="enabled" type="checkbox"> In set</label></div>
 <div class="row"><button id="estimate">Estimate depth</button><button id="depth">Depth map…</button><button id="normal">Normals…</button><button id="revert">Undo geometry</button></div>
 <label><input type="checkbox" id="invert"> Imported depth is dark near</label>
 <p>Use aligned greyscale depth or an OpenGL normal map. Flat images need depth before they have parallax.</p>
 <div class="row"><button id="plate">Add empty plate…</button><button id="fit">Refit plate</button><button id="remove">Remove</button></div>
 <p>Use a people-free version from the same camera. The plate fills gaps behind the original.</p></details>
-<details name="scene-tool" data-scene><summary>Labels &amp; masks</summary><div id="poseMask" hidden><button id="isolateMotion">Move label to performance</button><p>For a moving prop, paint or choose its label on this frame. Moving it removes those pixels from static votes.</p></div><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
+<details name="scene-tool" data-scene data-advanced><summary>Labels &amp; masks</summary><div id="poseMask" hidden><button id="isolateMotion">Move label to performance</button><p>For a moving prop, paint or choose its label on this frame. Moving it removes those pixels from static votes.</p></div><div class="row"><select id="label" aria-label="Shared segment"></select><button id="new">+ Segment</button><button id="rename">Rename</button></div>
 <div class="row"><label><input type="checkbox" id="visible" checked> Visible in set</label><label><input type="checkbox" id="solo"> Solo</label></div>
 <div class="row"><button id="paint">Paint</button><button id="wand">Depth wand</button><button id="erase">Erase</button><button id="undo">Undo mask</button></div>
 <label>Brush <input type="range" id="size" min="1" max="32" value="5"></label><label>Wand tolerance <input type="range" id="tol" min="2" max="80" value="15"></label>
 <div class="row"><button id="semantic">Auto segment</button><button id="batch">Segment all sources</button><button id="mask">Add mask…</button><button id="saveMask">Save mask</button><button id="transfer">Project labels</button></div>
 <p>Labels are shared across observations. Auto uses an optional local scene model and fills unlabelled pixels. Split people into named parts with the brush or a white-on-black mask. Project labels from the reference after alignment.</p></details>
-<details name="scene-tool" data-scene><summary>Align photographs or sets</summary><label><input id="whole" type="checkbox"> Match 3 points for the whole video set</label><p>Copies its enabled video observations into the reference set and recomputes support. Originals stay separate. Pick static details.</p><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
+<details name="scene-tool" data-scene data-advanced><summary>Align photographs or sets</summary><label><input id="whole" type="checkbox"> Match 3 points for the whole video set</label><p>Copies its enabled video observations into the reference set and recomputes support. Originals stay separate. Pick static details.</p><p>New angles start separate. Match three landmarks on static surfaces to place a view. Same camera copies the reference pose.</p>
 <div class="row"><select id="ref" aria-label="Reference observation"></select><button id="match">Match 3 points</button><button id="same">Same camera</button></div>
 <div class="row"><label>Horizontal FOV <input type="number" id="fov" min="12" max="120" value="50"></label><label><input id="placed" type="checkbox"> Placed</label></div>
 <p id="alignment"></p></details>
-<details name="scene-tool" id="goldbergCompare" hidden><summary>Goldberg reference frames</summary><div class="row"><select id="targetFrame" aria-label="Reference frame"></select><select id="compareMode" aria-label="Compare reference"><option value="fused">Set</option><option value="target">Reference</option><option value="wipe">Wipe</option><option value="error">Luminance error</option></select><button id="targetGo">View frame</button></div><label id="wipeControl" hidden>Wipe <input id="wipePosition" type="range" min="0" max="100" value="50"></label><p id="comparison"></p></details>
-<details name="scene-tool" data-scene id="sheetOptions"><summary>Sheet options</summary><label>Tile width <select id="width"><option>512</option><option selected>1024</option><option>1536</option></select></label><p>Save PNG exports image, depth, normals and labels in a 2×2 sheet.</p><button id="pin">Queue this view</button><p>Orbit and queue each angle, or add a sweep.</p>
+<details name="scene-tool" id="goldbergCompare" data-advanced hidden><summary>Goldberg reference frames</summary><div class="row"><select id="targetFrame" aria-label="Reference frame"></select><select id="compareMode" aria-label="Compare reference"><option value="fused">Set</option><option value="target">Reference</option><option value="wipe">Wipe</option><option value="error">Luminance error</option></select><button id="targetGo">View frame</button></div><label id="wipeControl" hidden>Wipe <input id="wipePosition" type="range" min="0" max="100" value="50"></label><p id="comparison"></p></details>
+<details name="scene-tool" data-scene data-advanced id="sheetOptions"><summary>Sheet options</summary><label>Tile width <select id="width"><option>512</option><option selected>1024</option><option>1536</option></select></label><p>Export sheet saves image, depth, normals and labels in a 2×2 PNG.</p><button id="pin">Queue this view</button><p>Orbit and queue each angle, or add a sweep.</p>
 <div class="row"><label>Arc ±° <input id="arc" type="number" min="1" max="60" value="6"></label><button id="sweep">Add 5 angles</button></div><div id="pins"></div>
 <div class="row"><label>Columns <input type="number" id="outcols" value="3" min="1" max="12"></label></div>
 <div class="row"><button id="export" class="primary">Save PNG sheet</button><button id="clear">Clear views</button></div>
 <p>Exports use the current display and visible segments. Transparent areas are unknown. Cameras, depth and segment IDs travel in the PNG. Reimports are derived and start excluded.</p></details>
 <details name="scene-tool" id="projectOptions"><summary>Project</summary><div class="row"><button id="backup">Save project</button><button id="restore">Open project…</button><button id="reset">New project</button></div><p>Browser storage can be cleared. Save a project to keep pictures, masks, poses and sheet history together.</p></details>
-</aside></main><footer><span id="msg" role="status"></span><span id="saved"></span></footer>`;
+<label id="advancedToggle"><input type="checkbox" id="advanced"> Show advanced tools</label></aside></main><footer><span id="msg" role="status"></span><span id="saved"></span></footer>`;
 let reopen;
 export async function openStudio(api) {
   if (reopen) return reopen(api);
@@ -1169,7 +1171,9 @@ export async function openStudio(api) {
         ($('generated').checked || o.kind === 'observed' || o === anchor),
     );
     for (let o of items) if (o.g && !list.includes(o)) rr.free(o);
-    return rankSources(list, p, $('prefer').checked || $('single').checked ? anchor : null);
+    // (a refined or generated view you selected is what you want to see: draw all of it, people included, not
+    // only where the observed set is thin)
+    return rankSources(list, p, $('prefer').checked || $('single').checked || (anchor && anchor.kind !== 'observed') ? anchor : null);
   }
   on('compareCoverage', () => {
     const a = need(),
@@ -1497,7 +1501,11 @@ export async function openStudio(api) {
       p.f <= 120
     );
   }
-  async function imports(files) {
+  const samePose = (a, b) =>
+    !!a && !!b && [0, 1, 2].every((r) => Math.abs(a.t[r] - b.t[r]) < 1e-3 && [0, 1, 2].every((c) => Math.abs(a.R[r][c] - b.R[r][c]) < 1e-3));
+  async function imports(files, returning = false) {
+    if (!files.length) return;
+    const reports = [];
     let autoSeg = $('autoSeg').checked,
       lastLayout = $('layout').value,
       errors = [],
@@ -1517,9 +1525,11 @@ export async function openStudio(api) {
         w = (im.width - 2 * margin - gap * (cols - 1)) / cols,
         h = (im.height - 2 * margin - gap * (rows - 1)) / rows;
       // (a sheet back from an image model, its metadata stripped: the latest saved sheet of its proportions)
-      if (!embedded && lastLayout === 'one') {
-        const back = [...sheets].reverse().find((x) => x.format === 'ds-sheet-2' && Math.abs(im.width / im.height / (x.W / x.H) - 1) <= 0.015);
-        if (back && looksLikeSheet(im)) s = back;
+      if (!embedded && (lastLayout === 'one' || returning)) {
+        const saved = [...sheets].reverse().filter((x) => x.format === 'ds-sheet-2'),
+          back = saved.find((x) => Math.abs(im.width / im.height / (x.W / x.H) - 1) <= 0.015);
+        if (back && (returning || looksLikeSheet(im))) s = back;
+        else if (returning) throw Error(saved.length ? 'This image doesn\'t have the proportions of an exported sheet. Keep the four tiles and their framing.' : 'Export a sheet first.');
       }
       if (s?.format === 'ds-sheet-2') {
         if (
@@ -1539,8 +1549,13 @@ export async function openStudio(api) {
             : same && s.labels[k] && labels[k]?.name === s.labels[k]?.name
               ? k
               : labelFor(s.labels[k]?.name || name || 'Part ' + k);
-        const maps = await readChannels(im, s, w, h, remap, palette),
-          o = { w, h, pose: s.pose };
+        // (the photograph it was exported from, when the sheet predates fingerprints and wasn't orbited)
+        const anchor = items.find((x) => x.id === s.anchor),
+          known = !s.thumb && anchor?.im && samePose(anchor.pose, s.pose) ? thumb(anchor.im) : undefined;
+        let maps = await readChannels(im, s, w, h, remap, palette, { thumb: known });
+        const fresh = !maps.sameView;
+        if (fresh) maps = await readChannels(im, s, w, h, remap, palette, { free: true });
+        const o = { w, h, pose: s.pose };
         let z = maps.z;
         if (maps.needsDepth.some(Boolean) && auto) {
           const raw = await api.depth(maps.photo),
@@ -1553,7 +1568,7 @@ export async function openStudio(api) {
             if (need) z[i] = gain * est[i];
           });
         }
-        if (maps.normalEdits.some(Boolean)) {
+        if (!fresh && maps.normalEdits.some(Boolean)) {
           const integrated = refine(o, z, maps.m, maps.normals);
           maps.normalEdits.forEach((edit, i) => {
             if (edit) z[i] = integrated[i];
@@ -1563,13 +1578,36 @@ export async function openStudio(api) {
           sheets.push(s);
           dirtySheets.set(s.id, s);
         }
+        const added = maps.newLabels.length ? `, ${maps.newLabels.length} new segment${maps.newLabels.length > 1 ? 's' : ''}` : '';
+        if (fresh) {
+          // (the image model moved the camera: a view of its own, unplaced, until it's aligned)
+          await create(maps.photo, file.name.replace(/\.\w+$/, '') + ' · new angle', {
+            kind: 'refined',
+            sourceFile: file.name,
+            sheet: s.id,
+            pose: { ...origin(), f: s.pose.f },
+            placed: false,
+            enabled: false,
+            z,
+            w,
+            h,
+            m: maps.m,
+            valid: maps.valid,
+            depth: 'sheet depth · new angle',
+          });
+          reports.push(`New angle from ${file.name}: the image model moved the camera, so it opens as its own view${added}. To merge it, use Align in advanced tools.`);
+          count++;
+          continue;
+        }
+        reports.push(`Refined ${anchor?.name || 'view'} from ${file.name}: ${maps.redrawn ? 'depth refitted' : 'edited depth kept'}${added}${maps.normalEdits.some(Boolean) ? ', normals applied' : ''}.`);
         await create(maps.photo, file.name, {
           kind: 'refined',
           sourceFile: file.name,
           parent: s.anchor,
           parents: s.sources,
           sourceKeyframes: s.keyframes,
-          performance: s.performance || null,
+          // (tied to its moment only where that moment is here: otherwise it would never be drawn)
+          performance: (same && s.performance && items.some((x) => x.id === s.performance) && s.performance) || null,
           sheet: s.id,
           group: s.group || undefined,
           pose: poseCopy(s.pose),
@@ -1690,7 +1728,8 @@ export async function openStudio(api) {
           }
       }
     }
-    msg(errors.length ? `${count} added. Some maps unavailable. ${errors[0]}` : `${count} added.`);
+    const done = reports.length && reports.length === count ? reports.join(' ') : `${count} added.`;
+    msg(errors.length ? `${done} Some maps unavailable. ${errors[0]}` : done);
   }
   async function openFiles(files) {
     if (!files.length) return;
@@ -1704,6 +1743,7 @@ export async function openStudio(api) {
   }
   const pickFiles = () => run(async () => openFiles(await choose('image/*,video/*,.motion.json', true)));
   $('add').onclick = pickFiles;
+  $('bringBack').onclick = () => run(async () => imports(await choose('image/*', true), true));
   $('openFiles').onclick = pickFiles;
   host.ondragover = (e) => e.preventDefault();
   host.ondrop = (e) => {
@@ -2281,13 +2321,15 @@ export async function openStudio(api) {
         normalEncoding: 'camera normal RGB = round(127.5*(xyz+1)), axes right/up/toward viewer',
         confidenceEncoding: '8-bit support score in R; A=0 is missing',
         ...pack.maps,
+        thumb: (() => { const c = $c(W, H); ctx(c).drawImage(pack.canvas, 0, 0, W, H, 0, 0, W, H); return thumbURL(c); })(),
       };
       const file = await tag(await png(pack.canvas), s);
       sheets.push(s);
       dirtySheets.set(s.id, s);
       save();
       saveFile(file, 'depth-set-' + s.id.slice(0, 8) + '.png');
-      msg('2×2 PNG saved. Return it here after editing.');
+      msg('Sheet saved. Refine it in any image tool, then press Bring back sheet (or drop it here).');
+      syncSourceControls();
     } finally {
       draw();
     }
@@ -2379,6 +2421,16 @@ export async function openStudio(api) {
     if (cur) draw();
   }
   $('tools').onclick = () => showTools(inspector.hidden);
+  {
+    let on = false;
+    try { on = localStorage.getItem('depthSplatsAdvanced') === '1'; } catch {}
+    $('advanced').checked = on;
+    inspector.classList.toggle('advanced', on);
+    $('advanced').onchange = () => {
+      inspector.classList.toggle('advanced', $('advanced').checked);
+      try { localStorage.setItem('depthSplatsAdvanced', $('advanced').checked ? '1' : '0'); } catch {}
+    };
+  }
   host.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !inspector.hidden) showTools(false);
   });
@@ -2390,6 +2442,7 @@ export async function openStudio(api) {
     $('blank').hidden = !!cur || ready;
     $('add').hidden = !cur && !ready;
     $('channels').hidden = !cur || !!tool || !$('feed').hidden;
+    $('bringBack').hidden = $('channels').hidden || !sheets.some((x) => x.format === 'ds-sheet-2');
     $('toggleFeed').hidden = !cur;
     $('toggleFeed').textContent = $('feed').hidden ? 'Show video' : 'Show scene';
     $('legend').hidden = !cur || !$('feed').hidden;
@@ -2400,12 +2453,14 @@ export async function openStudio(api) {
     $('still').disabled = busy;
     $('watch').hidden = busy;
   }
+  let sampleSrc = '';
   function mountVideo() {
     const video = api.video, seek = $('seekSource'), feed = $('feed');
     if (!video) return;
     const openSample = async () => {
       msg('Opening Goldberg A…');
       await api.openSample();
+      sampleSrc = video.currentSrc || video.src;
       syncTakes();
       if (!inspector.hidden) showTools(false);
       video.play().catch((e) => { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') fail(e); });
@@ -2459,6 +2514,8 @@ export async function openStudio(api) {
     on('watch', async () => {
       feed.hidden = false;
       paint();
+      // (the sample has hand-picked reference frames: use them. Any other video: pick frames while it plays.)
+      if (sampleSrc && (video.currentSrc || video.src) === sampleSrc) return buildSet('A');
       try { await buildSet('', true); }
       catch (e) {
         if (cur || video.readyState < 2) throw e;
