@@ -7,12 +7,13 @@ const fs = await import('fs');
 const OUT = process.argv[2] || 'out/mote-reference';
 fs.mkdirSync(OUT, { recursive: true });
 await withWood(async (lab) => {
-  for (const q of ['play', 'play&study=1']) {
+  // (QS=a,b: other queries; WAIT=ms: longer to settle first)
+  for (const q of process.env.QS ? process.env.QS.split(',') : ['play', 'play&study=1']) {
     const page = await lab.open(q, { width: 1080, height: 600 });
     while (!(await lab.state(page)).ready) await page.waitForTimeout(250);
     await page.waitForTimeout(3000);
-    await page.waitForTimeout(6000);
-    const tag = q.includes('study') ? 'study1' : 'current';
+    await page.waitForTimeout(Number(process.env.WAIT ?? 6000));
+    const tag = process.env.QS ? q.replace(/[^a-z0-9=]+/gi, '-') : q.includes('study') ? 'study1' : 'current';
     await page.screenshot({ path: `${OUT}/mote-${tag}-rest.png` });
     await page.mouse.move(540, 300); await page.mouse.down();
     for (let k = 1; k <= 30; k++) { await page.mouse.move(540 + 8 * k, 300 - 2 * k); await page.waitForTimeout(120); }

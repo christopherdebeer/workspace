@@ -21,6 +21,7 @@ import { CRITTERS, Critters, type CritterEvent } from './critters';
 import { Menu, type Item } from './menu';
 import { applyTune, buildTunePanel } from './tune';
 import { Frame } from './frame';
+import { FLOW, Flow, Ooze } from './flow';
 
 noPageZoom();
 // (the dials, as last set on this device: before anything is built from the tables)
@@ -51,7 +52,9 @@ if (qs.has('near')) {
   const f = foodNear(world, 0, 0, 6, () => false)[0];
   if (f) { const fx = f.x - 0.13, fz = f.z; world.start = [fx, floorHeight(world.waves, fx, fz) + 0.09, fz]; }
 }
-const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016);
+// (?flow: the liquid body (flow.ts), a smooth drop with skin tension and slow flow, that oozes; on the classical solver)
+const flowOn = qs.has('flow');
+const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016, flowOn);
 const n = creature.mesh.n;
 const report: Record<string, unknown> = Object.assign(report0, { seed, verts: n, tets: creature.mesh.nt });
 (window as unknown as { __mote: unknown }).__mote = report;
@@ -66,7 +69,9 @@ const gpus: Partial<Record<Net, GpuNedo>> = {};
 /** the network running (the mode's), if one is */
 let gpu: GpuNedo | null = null;
 const NAME: Record<Mode, string> = { tiny: 'tinyNeDO', nedo: 'NeDO', classic: 'classical' };
-const classic = new Ball(creature.mesh, MATTER);
+const classic = new Ball(creature.mesh, flowOn ? { ...MATTER, E: FLOW.E, nu: FLOW.nu } : MATTER);
+const flow = new Flow(creature.mesh), ooze = new Ooze(creature.mesh, creature.mesh.R);
+const flowHold = { k: new Float64Array(creature.mesh.n), kt: new Float64Array(3 * creature.mesh.n) };
 /** the creature's frame (frame.ts): it is solved at its mesh's size always, the world made over about it */
 const cf = new Frame(world), simWorld = cf.sim;
 classic.world = simWorld; classic.gravity = -PHYS.gravity; classic.drag = PHYS.drag;
@@ -161,6 +166,7 @@ function lost(why: string) {
 let want: Net = qs.get('solver') === 'nedo' ? 'nedo' : 'tiny';
 async function startGpu(): Promise<string> {
   if (qs.get('solver') === 'classic') return 'classical solver (asked for)';
+  if (flowOn) return 'the liquid body (?flow): the classical solver';
   const nav = navigator as Navigator & { gpu?: GPU };
   if (!nav.gpu) return 'no WebGPU here: the classical solver';
   const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -540,7 +546,7 @@ function step(now: number) {
     spS += (sp - spS) * Math.min(1, dts * 2);
     calm = spS < 0.04 ? calm + dts : 0;
     // (its own agency comes back as the motion it was given dies away: settled a little, a moment after the hand)
-    const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || calm > 1.2 || clock - touched > 5);  // (and never left waiting long on a body that won't quite settle)
+    const own = auto && !hand.holding && clock - touched > IDLE && (crawl.state === 'crawling' || (flowOn && ooze.dir !== null) || calm > 1.2 || clock - touched > 5);  // (and never left waiting long on a body that won't quite settle)
     if (wild) critters.tick(dts, x, crawl.state === 'crawling', onCritter);
     crawl.power = wild ? critters.power : 1;
     crawl.drive = own ? autoDir(cc, dts) : null;
@@ -549,7 +555,8 @@ function step(now: number) {
     crawl.probe = auto && !hand.holding && clock - touched > IDLE && !crawl.drive && sized >= GROWN.probes;
     crawl.interest = crawl.probe ? interest(cc) : null;
     if (classic.inverted > 0 && !gpu) { invT += dts; invMax = Math.max(invMax, classic.inverted); invLong = Math.max(invLong, invT); } else invT = 0;
-    if (crawl.step(dts, simPos(), simWorld)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
+    if (flowOn) { const d = crawl.drive, l = d ? Math.hypot(d[0], d[1]) : 0; ooze.dir = d && l > 1e-9 ? [d[0] / l, d[1] / l] : null; crawl.probe = false; report.ooze = ooze.dir ? ooze.glue.size : 'still'; }
+    else if (crawl.step(dts, simPos(), simWorld)) { classic.B.set(crawl.B); classic.adjR.set(crawl.adjR); for (const g of Object.values(gpus)) g.setShape(crawl.B, crawl.adjR); }
     setHold();
   }
   if (gpu) {
@@ -567,7 +574,17 @@ function step(now: number) {
   } else {
     const t1 = performance.now();
     const good = Float64Array.from(classic.x);
-    for (let s = 0; s < 2; s++) classic.step(CLASSIC.dt, CLASSIC.iterations);
+    for (let s = 0; s < 2; s++) {
+      if (flowOn) {
+        // (the liquid body: each step, the skin's pull and the oozing grip on top of the hand's and the critters')
+        flowHold.k.set(hold.k); flowHold.kt.set(hold.kt);
+        flow.skin(classic.x, flowHold.k, flowHold.kt, 1, classic.v, CLASSIC.dt);
+        ooze.step(CLASSIC.dt, classic.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, (x, z) => floorHeight(simWorld.waves, x, z));
+        classic.hold = flowHold;
+      }
+      classic.step(CLASSIC.dt, CLASSIC.iterations);
+      if (flowOn) { flow.flow(classic.x, classic.B, classic.adjR, classic.adjStart, CLASSIC.dt); classic.hold = hold; }
+    }
     if (!classic.x.every(Number.isFinite)) { recoveries++; report.recoveries = recoveries; fault(`classical NaN (recovered, ${recoveries})`, { residual: classic.residual }); classic.x.set(good); classic.v.fill(0); }
     simT += 2 * CLASSIC.dt; clock += 2 * CLASSIC.dt;
     report.classicMs = performance.now() - t1;

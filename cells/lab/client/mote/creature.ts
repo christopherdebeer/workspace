@@ -28,7 +28,7 @@ export interface Matter { E: number; nu: number; rho: number }
 /** soft as jelly a little set: Young's modulus 5 kPa (it was 40) */
 export const MATTER: Matter = { E: 5e3, nu: 0.4, rho: 1000 };
 
-export function makeCreature(seed: number, h = 0.0165): Creature {
+export function makeCreature(seed: number, h = 0.0165, smooth = false): Creature {
   const r = seeded(seed * 40503 + 17);
   // nearly round, so that it rolls
   const a = 0.055 + 0.008 * r(), b = 0.048 + 0.006 * r(), c = 0.05 + 0.006 * r();
@@ -36,7 +36,8 @@ export function makeCreature(seed: number, h = 0.0165): Creature {
   // pulled over the floor it walks on them, or rolls; a little longer underneath (amp: length, in body radii; w: how
   // wide, as 1 − cos of the half-angle, about)
   const lumps: { d: number[]; amp: number; w: number }[] = [];
-  const feet = 26 + Math.floor(r() * 10);
+  // (smooth: none, the liquid body of flow.ts, after the films: a drop with no spines)
+  const feet = smooth ? (r(), 0) : 26 + Math.floor(r() * 10);
   for (let k = 0; k < feet; k++) {
     const y = 1 - (2 * (k + 0.5)) / feet, s = Math.sqrt(1 - y * y), t = k * 2.39996 + (r() - 0.5) * 0.5;
     const d = [s * Math.cos(t) + (r() - 0.5) * 0.25, y + (r() - 0.5) * 0.25, s * Math.sin(t) + (r() - 0.5) * 0.25], m = Math.hypot(d[0], d[1], d[2]);

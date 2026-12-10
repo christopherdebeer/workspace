@@ -47,7 +47,7 @@ export class Ball {
   /** each tetrahedron's rest volume, and the inverse of its rest shape (3×3, row-major) */
   private V: Float64Array; B: Float64Array;
   /** each point's tetrahedra: from adjStart[i], the tetrahedron, and the point's row r of its B (for the first point, minus the sum) */
-  private adjStart: Uint32Array; private adjTet: Uint32Array; adjR: Float64Array;
+  readonly adjStart: Uint32Array; private adjTet: Uint32Array; adjR: Float64Array;
   mu = 0; lambda = 0; alpha = 1;
   /** stiffness-proportional damping (s): 0 is none */
   damping = 0;
