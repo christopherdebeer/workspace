@@ -72,14 +72,16 @@ function alignedFit(view, valid, sample, worldScale, earlier, im) {
   if (pairs.length < 200) return null;
   const fit = calibrate(pairs);
   if (!fit || fit.inliers < 0.3 * pairs.length) return null;
-  return { ...fit, aligned: pairs.length, bend: fitBend(pairs, fit, photoSamples(view, valid, sample, fit, im, earlier, worldScale)) };
+  // (the photographic term, photoSamples, is off: fitted frame by frame against earlier frames only, it bought
+  // photographic agreement at the cost of depth agreement, 91% -> 85% on the café clip; it waits for a joint fit)
+  return { ...fit, aligned: pairs.length, bend: fitBend(pairs, fit, PHOTO ? photoSamples(view, valid, sample, fit, im, earlier, worldScale) : null) };
 }
 // ─── bend. Relative depth models bend a frame's surfaces differently from one frame to the next (a wall bowed by
 // ±10–25%), which a single scale and shift can't undo. A smooth multiplicative correction of inverse depth, a coarse
 // grid across the frame, is fitted to the same samples, ignoring those another surface hides. Offline, on the café
 // clip, it took the share of pixels on which frames agree within 5% from 86% to 94%, with the photographs agreeing
 // better too (devtools/depth-splats/refine-offline.py).
-const BW = 8, BH = 4;
+const BW = 8, BH = 4, PHOTO = false;
 function bendWeights(u, v) {
   const x = Math.min(BW - 1.0001, Math.max(0, u * (BW - 1))), y = Math.min(BH - 1.0001, Math.max(0, v * (BH - 1))),
     i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, k = j * BW + i;
