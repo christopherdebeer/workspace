@@ -72,7 +72,7 @@ function alignedFit(view, valid, sample, worldScale, earlier, im) {
   if (pairs.length < 200) return null;
   const fit = calibrate(pairs);
   if (!fit || fit.inliers < 0.3 * pairs.length) return null;
-  return { ...fit, aligned: pairs.length, bend: fitBend(pairs, fit, photoSamples(view, valid, sample, fit, im, earlier)) };
+  return { ...fit, aligned: pairs.length, bend: fitBend(pairs, fit, photoSamples(view, valid, sample, fit, im, earlier, worldScale)) };
 }
 // ─── bend. Relative depth models bend a frame's surfaces differently from one frame to the next (a wall bowed by
 // ±10–25%), which a single scale and shift can't undo. A smooth multiplicative correction of inverse depth, a coarse
@@ -120,7 +120,7 @@ function projectUV(o, p) {
   const k = 2 * Math.tan((o.pose.f * Math.PI) / 360), u = 0.5 + x / (z * k), v = 0.5 + (y * o.aspect) / (z * k);
   return u > 0.01 && v > 0.01 && u < 0.99 && v < 0.99 ? { u, v, z } : null;
 }
-function photoSamples(view, valid, sample, fit, im, earlier) {
+function photoSamples(view, valid, sample, fit, im, earlier, worldScale) {
   if (!im || typeof OffscreenCanvas === 'undefined') return null;
   const refs = earlier.filter((b) => b.im).slice(-4);
   if (!refs.length) return null;
@@ -133,14 +133,14 @@ function photoSamples(view, valid, sample, fit, im, earlier) {
       if (!(q0 > 0)) continue;
       out.push({ i, u, v, q0, g: bilinear(own, u, v) });
     }
-  return { view, refs, greys: refs.map((b) => grey(b.im, 2 * b.w, 2 * b.h)), samples: out };
+  return { view, worldScale, refs, greys: refs.map((b) => grey(b.im, 2 * b.w, 2 * b.h)), samples: out };
 }
 // (each sample, at its current depth: its grey mismatch in each earlier frame that sees it unhidden, and the
 // mismatch's change per unit of log depth)
 function photoTerms(P, bend) {
   const terms = [], e = 0.02;
   for (const s of P.samples) {
-    const z = 1 / (s.q0 * Math.exp(bendAt(bend, s.u, s.v)));
+    const z = P.worldScale / (s.q0 * Math.exp(bendAt(bend, s.u, s.v))); // (a fit's q is worldScale / depth)
     const p = lift(P.view, s.i, z), pa = lift(P.view, s.i, z * Math.exp(e)), pb = lift(P.view, s.i, z * Math.exp(-e));
     for (const [n, b] of P.refs.entries()) {
       const G = P.greys[n], c = projectUV(b, p), ca = projectUV(b, pa), cb = projectUV(b, pb);

@@ -6,7 +6,11 @@ const OUT = process.argv[2];
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   p.on('pageerror', e => console.log('pageerror', e.message));
-  await p.route('**/studio.js*', async (r) => { const res = await r.fetch(); let t = await res.text(); t = t.replace('function select(o) {', 'function select(o) { window.__ds = { items: () => items, labels: () => labels };'); await r.fulfill({ response: res, body: t, headers: { ...res.headers(), 'content-type': 'text/javascript' } }); });
+  // LOCAL=1: serve the app's modules from this checkout (static/depth-splats/*.js) instead of the deployed ones
+  const SRC = require('path').join(__dirname, '../../static/depth-splats');
+  const local = (url) => { const f = new URL(url).pathname.split('/').pop(); return process.env.LOCAL && url.includes('depth-splats') && fs.existsSync(`${SRC}/${f}`) ? fs.readFileSync(`${SRC}/${f}`, 'utf8') : null; };
+  if (process.env.LOCAL) await p.route('**/*.js*', async (r) => { const t = local(r.request().url()); if (t == null || r.request().url().includes('studio.js')) return r.fallback(); await r.fulfill({ body: t, contentType: 'text/javascript' }); });
+  await p.route('**/studio.js*', async (r) => { const res = await r.fetch(); let t = local(r.request().url()) ?? await res.text(); t = t.replace('function select(o) {', 'function select(o) { window.__ds = { items: () => items, labels: () => labels };'); await r.fulfill({ response: res, body: t, headers: { ...res.headers(), 'content-type': 'text/javascript' } }); });
   await p.goto(`https://c15r-lab.on.parc.land/depth-splats?z=${Date.now()}`); await p.waitForTimeout(6000);
   await p.getByText('Play Goldberg A').first().click(); await p.waitForTimeout(8000);
   const t0 = Date.now(); await p.click('#watch');
