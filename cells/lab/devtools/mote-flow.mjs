@@ -113,4 +113,21 @@ if (which === 'pull' || which === 'all') {
   c.ok('pull: drawn back in 4 s (within 0.5 R of its rest length)', (X4 - X0) / R <= 0.5, (X4 - X0) / R);
   c.ok('pull: whole (≤ 3 tetrahedra inside out at once)', s.inv <= 3, s.inv);
 }
+if (which === 'crawl' || which === 'all') {
+  for (const k of Object.keys(M.OOZE)) if (process.env['O_' + k]) M.OOZE[k] = Number(process.env['O_' + k]);
+  const s = body(); settle(s, Number(process.env.SETTLE ?? 6), 'pre');
+  const e0 = s.ext(), R = e0.X / 2, oz = new M.Ooze(s.mesh, R);
+  const cen = () => { let x = 0, z = 0; for (let i = 0; i < s.mesh.n; i++) { x += s.B.x[3 * i] / s.mesh.n; z += s.B.x[3 * i + 2] / s.mesh.n; } return [x, z]; };
+  const a = cen(), secs = Number(process.env.SECS ?? 8); let maxX = 0;
+  for (let k = 0; k < secs / dt; k++) {
+    s.step((kk, kt) => oz.step(dt, s.B.x, s.B.B, s.B.adjR, s.B.adjStart, kk, kt, () => 0));
+    maxX = Math.max(maxX, s.ext().X);
+    if (EVERY && k % EVERY === 0) log(s, 'ooze', `glued ${oz.glue.size} went ${(cen()[0] - a[0]).toFixed(3)}`);
+  }
+  const b = cen(), went = b[0] - a[0], e1 = s.ext();
+  console.log(`crawl: went ${went.toFixed(3)} m (${(went / R).toFixed(1)} R) in ${secs} s, sideways ${(b[1] - a[1]).toFixed(3)}; longest ${(maxX / (2 * R)).toFixed(2)}× its rest length; after W/H ${(e1.W / e1.H).toFixed(2)}; slips ${oz.slips}; inverted ${s.inv}`);
+  c.ok('crawl: goes (at least 1 body radius in 8 s)', went / R >= 1 * secs / 8, went / R);
+  c.ok('crawl: an arm reaches (at least 1.3× its rest length at its longest)', maxX / (2 * R) >= 1.3, maxX / (2 * R));
+  c.ok('crawl: whole (≤ 3 tetrahedra inside out at once)', s.inv <= 3, s.inv);
+}
 c.done();

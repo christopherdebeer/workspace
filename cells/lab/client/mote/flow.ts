@@ -134,3 +134,83 @@ function eig3(A: Float64Array, V: Float64Array, w: Float64Array) {
   }
   w[0] = a[0]; w[1] = a[4]; w[2] = a[8];
 }
+
+/**
+ * Oozing: its own way of moving, as the films show it: an arm grows out ahead, its tip takes hold of the ground,
+ * the rear lets go, and the body flows into the arm. Nothing moves its middle: the arm grows by its rest shapes
+ * stretching along the way (volume kept), the rear by its shortening, and the ground's grip, held at one end then
+ * the other, turns those changes of shape into going. The flow then keeps what the arm has made, and the skin rounds
+ * it again behind.
+ */
+export const OOZE = {
+  /** a cycle (s); the share of it spent reaching (the rest pulling) */
+  period: 1.6, reach: 0.55,
+  /** how fast the front stretches and the rear shortens while they work (log strain a second) */
+  stretch: 4, shorten: 1.8,
+  /** the grip: stiffness (N/m a point), the pull it holds before slipping (N a point), how near the ground counts */
+  glueK: 400, glueF: 0.5, touch: 0.004,
+  /** where the front and rear begin (body radii from the middle, along the way) */
+  front: 0.1, rear: -0.1,
+  /** how narrow the arm is (body radii across the way: the stretch falls off as a bell of this width) */
+  narrow: 0.45,
+};
+
+export class Ooze {
+  /** the way it is going (x, z, unit), or null: still */
+  dir: [number, number] | null = [1, 0];
+  t = 0;
+  readonly glue = new Map<number, [number, number, number]>();
+  slips = 0;
+  constructor(readonly mesh: TetMesh, readonly R: number) {}
+
+  /** one step: rest shapes (B, adjR) changed, the grip added to finger springs (k, kt); floor(x, z) the ground's height */
+  step(dt: number, x: ArrayLike<number>, B: Float64Array, adjR: Float64Array, adjStart: ArrayLike<number>, k: Float64Array, kt: Float64Array, floor: (x: number, z: number) => number) {
+    const { mesh } = this, n = mesh.n, T = mesh.tets;
+    if (!this.dir) { this.glue.clear(); return; }
+    this.t += dt;
+    const ph = (this.t % OOZE.period) / OOZE.period, reaching = ph < OOZE.reach;
+    const C = [0, 0, 0]; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) C[c] += x[3 * i + c] / n;
+    const d = [this.dir[0], 0, this.dir[1]];
+    const along = (i: number) => ((x[3 * i] - C[0]) * d[0] + (x[3 * i + 2] - C[2]) * d[2]) / this.R;
+    // the grip: reaching, the rear holds; pulling, the front
+    const want = new Set<number>();
+    for (const i of mesh.surfPts) {
+      const a = along(i), low = x[3 * i + 1] - floor(x[3 * i], x[3 * i + 2]) < OOZE.touch;
+      if (low && (reaching ? a < OOZE.rear : a > OOZE.front)) want.add(i);
+    }
+    for (const i of [...this.glue.keys()]) if (!want.has(i)) this.glue.delete(i);
+    for (const i of want) if (!this.glue.has(i)) this.glue.set(i, [x[3 * i], x[3 * i + 1], x[3 * i + 2]]);
+    for (const [i, A] of this.glue) {
+      const dx = [x[3 * i] - A[0], 0, x[3 * i + 2] - A[2]], l = Math.hypot(dx[0], dx[2]), lim = OOZE.glueF / OOZE.glueK;
+      // (pulled past what it holds: the anchor slips after the point, as skin dragged over the ground)
+      if (l > lim) { A[0] = x[3 * i] - (dx[0] * lim) / l; A[2] = x[3 * i + 2] - (dx[2] * lim) / l; this.slips++; }
+      k[i] += OOZE.glueK; kt[3 * i] += OOZE.glueK * A[0]; kt[3 * i + 1] += OOZE.glueK * x[3 * i + 1]; kt[3 * i + 2] += OOZE.glueK * A[2];
+    }
+    // the shape: reaching, the front stretches along the way; pulling, the rear shortens along it
+    const rate = reaching ? OOZE.stretch : -OOZE.shorten;
+    const F = new Float64Array(9), b = new Float64Array(9);
+    for (let t = 0; t < mesh.nt; t++) {
+      let a = 0, sx = 0, sz = 0; for (let q = 0; q < 4; q++) { const i = T[4 * t + q]; a += along(i) / 4; sx += x[3 * i] / 4; sz += x[3 * i + 2] / 4; }
+      let w = reaching ? Math.max(0, Math.min(1, (a - OOZE.front) / 0.6)) : Math.max(0, Math.min(1, (OOZE.rear - a) / 0.6));
+      // (the arm: narrow across the way; the rear shortens across all of it)
+      if (reaching && w > 0) { const lat = ((sx - C[0]) * -d[2] + (sz - C[2]) * d[0]) / this.R; w *= Math.exp(-((lat / OOZE.narrow) ** 2)); }
+      if (w <= 0) continue;
+      const o = 9 * t, p = T.subarray(4 * t, 4 * t + 4);
+      const D = [0, 1, 2].map((q) => [x[3 * p[q + 1]] - x[3 * p[0]], x[3 * p[q + 1] + 1] - x[3 * p[0] + 1], x[3 * p[q + 1] + 2] - x[3 * p[0] + 2]]);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) F[3 * r + c] = D[0][r] * B[o + c] + D[1][r] * B[o + 3 + c] + D[2][r] * B[o + 6 + c];
+      // the way, in the tetrahedron's rest frame (Fᵀ d, near enough its rotation's inverse)
+      const m = [F[0] * d[0] + F[3] * d[1] + F[6] * d[2], F[1] * d[0] + F[4] * d[1] + F[7] * d[2], F[2] * d[0] + F[5] * d[1] + F[8] * d[2]];
+      const ml = Math.hypot(m[0], m[1], m[2]); if (ml < 1e-9) continue;
+      for (let c = 0; c < 3; c++) m[c] /= ml;
+      // B ← B (I − δ E), E = m mᵀ − (I − m mᵀ)/2: longer along m, narrower across, volume kept (to first order)
+      const del = rate * dt * w;
+      b.set(B.subarray(o, o + 9));
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        let s = 0;
+        for (let q = 0; q < 3; q++) { const E = 1.5 * m[q] * m[c] - (q === c ? 0.5 : 0); s += b[3 * r + q] * ((q === c ? 1 : 0) - del * E); }
+        B[o + 3 * r + c] = s;
+      }
+    }
+    rows(mesh, B, adjR, adjStart);
+  }
+}
