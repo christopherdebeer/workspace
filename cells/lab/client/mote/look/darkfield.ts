@@ -3,10 +3,11 @@
  * field, and only what scatters light seen; thin things nearly invisible, thick things dense; edges, granules and
  * inclusions catching the light.
  *
- * The bodies are the solver's: nothing here fakes a deformation. What it adds is carried by the same tetrahedra:
+ * Body motion comes from the solver. Render-only surface filtering and bounded inclusion lag
+ * refine that motion; they do not feed forces back into it. Detail follows the same tetrahedra:
  *
  * - the skin, smoothed apart from the solver's mesh (a Taubin filter, which rounds the feet into folds of one
- *   membrane without shrinking it), textured in its rest coordinates so its detail stays put as it squashes and rolls;
+ *   membrane; liquid-mode displacement is capped), textured in its rest coordinates so its detail stays put as it squashes and rolls;
  * - its thickness along each ray, from its back faces drawn first at half resolution: light through it falls off as
  *   e^(−σd), so a stretched foot all but vanishes and the thick middle is dense;
  * - a thousand-odd granules fixed in its tetrahedra, drawn as points: the cytoplasm's grain;
@@ -92,6 +93,9 @@ const study = typeof location === 'undefined' ? null : new URLSearchParams(locat
 const detailed = !firstStudy && study !== '2';
 const optical = detailed && study !== '3';
 const material = optical && study !== '4';
+// The liquid mesh already has a smooth rest surface. Preserve its new folds and
+// narrow reaches; the old spiny body retains its original rounding.
+const expressive = material && study !== '5' && typeof location !== 'undefined' && !new URLSearchParams(location.search).has('jelly');
 
 // RG holds the exit depth, BA the entry depth. Both are linear distances
 // along the camera axis. Convert their difference to distance along the ray.
@@ -973,8 +977,13 @@ export class Darkfield {
     { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uOptical'),optical ? 1 : 0); gl.uniform1i(p.u('uBack'), 1); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.drawVao(this.skin); gl.disable(gl.CULL_FACE); }
     { const p = this.progs.organ; common(p); shell(p); gl.uniform1f(p.u('uBodyDepth'), bodyDepth);
       gl.uniform1i(p.u('uKind'), 2); this.drawVao(this.vac);
+      // A pigmented core has a front surface. Drawing both sides without depth
+      // made rear triangles overwrite the front as it turned, breaking it into shards.
+      if (expressive) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.depthMask(true); }
       gl.uniform1i(p.u('uKind'), 0); this.drawVao(this.nuc);
-      gl.uniform1i(p.u('uPer'), this.bodPer); gl.uniform1i(p.u('uKind'), 1); this.drawVao(this.bod); gl.uniform1i(p.u('uPer'), 0); }
+      gl.depthMask(false);
+      gl.uniform1i(p.u('uPer'), this.bodPer); gl.uniform1i(p.u('uKind'), 1); this.drawVao(this.bod); gl.uniform1i(p.u('uPer'), 0);
+      gl.disable(gl.CULL_FACE); }
     gl.blendFunc(gl.ONE, gl.ONE);
     { const p = this.progs.point; common(p); shell(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 0.6); gl.uniform1f(p.u('uGain'), 0.8); gl.uniform1i(p.u('uWrap'), 0); this.drawVao(this.gran); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -1002,7 +1011,7 @@ export class Darkfield {
       }
       a.set(t);
     }
-    if (detailed) {
+    if (detailed && !expressive) {
       // Round narrow tips on the render mesh only. Keep the lowest band registered
       // with the feet and retain part of the original displacement on long reaches.
       let bottom=Infinity;
@@ -1025,6 +1034,16 @@ export class Darkfield {
         const dx=src[i]-a[i],dy=src[i+1]-a[i+1],dz=src[i+2]-a[i+2];
         const keep=Math.max(0.12,foot,1-0.014*size/Math.max(1e-9,Math.sqrt(dx*dx+dy*dy+dz*dz)));
         a[i]+=dx*keep; a[i+1]+=dy*keep; a[i+2]+=dz*keep;
+      }
+    }
+    if (expressive) {
+      // Bound the render/physics discrepancy at every size, especially at contact.
+      // A short Taubin pass removes tessellation noise without rounding away strain.
+      const limit=0.0015*(this.s.size?.() ?? 1);
+      for(let i=0;i<a.length;i+=3){
+        const dx=a[i]-src[i],dy=a[i+1]-src[i+1],dz=a[i+2]-src[i+2];
+        const w=Math.min(1,limit/Math.max(1e-12,Math.hypot(dx,dy,dz)));
+        a[i]=src[i]+dx*w; a[i+1]=src[i+1]+dy*w; a[i+2]=src[i+2]+dz*w;
       }
     }
     normals(a, this.s.creature.skin.tris, this.skinN);
