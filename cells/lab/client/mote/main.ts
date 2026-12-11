@@ -11,7 +11,7 @@ import { GpuNedo } from './gpu';
 import { PHYS, parseWeights } from './nedo';
 import { parseTiny, TINY } from './tiny';
 import { Ball, FINGER } from './solver';
-import { BODY, MIN_GRAIN, REACH, contacts, floorHeight, foodNear, makeWorld, type Food } from './world';
+import { MIN_GRAIN, REACH, contacts, floorHeight, foodNear, makeWorld, type Food } from './world';
 import { blob, carry as follow, embed, Jelly, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
 import { Darkfield, macroLook } from './look/darkfield';
@@ -321,7 +321,7 @@ function updateSkin() {
     skinPos[3 * i] = px; skinPos[3 * i + 1] = py; skinPos[3 * i + 2] = pz;
   }
 }
-function pick(px: number, py: number): [number, number, number] | null {
+function pick(px: number, py: number, slop = 0): [number, number, number] | null {
   const { o, d } = ray(px, py), tr = skin.tris;
   let best = Infinity;
   for (let q = 0; q < tr.length; q += 3) {
@@ -337,11 +337,19 @@ function pick(px: number, py: number): [number, number, number] | null {
     const t = dot(e2, qv) / det;
     if (t > 0 && t < best) best = t;
   }
-  // (a little generous: a touch just off its edge still takes hold)
+  // (a little generous: a touch just off its edge still takes hold, but by a margin on the screen, `slop` pixels,
+  //  not in the world: a margin a body wide fills the screen zoomed in close, and turning the view needs the space)
   if (best === Infinity) {
-    const c = centre(pos()), oc = sub(c, o), t = dot(oc, d), miss = Math.hypot(...sub(oc, scale(d, t)));
-    if (t > 0 && miss < BODY * 0.75 * sized) { const p = add(o, scale(d, t)); return [p[0], Math.max(p[1], c[1] - 0.02 * sized), p[2]]; }
-    return null;
+    if (slop <= 0) return null;
+    const { f } = basis(), px = (2 * lensTangent()) / canvas.getBoundingClientRect().height;
+    let near = -1, nearPx = slop;
+    for (let i = 0; i < skin.n; i++) {
+      const v = [skinPos[3 * i] - o[0], skinPos[3 * i + 1] - o[1], skinPos[3 * i + 2] - o[2]], t = dot(v, d), depth = dot(v, f);
+      if (t <= 0 || depth <= 0) continue;
+      const miss = Math.hypot(v[0] - d[0] * t, v[1] - d[1] * t, v[2] - d[2] * t) / (depth * px);
+      if (miss < nearPx) { nearPx = miss; near = i; }
+    }
+    return near < 0 ? null : [skinPos[3 * near], skinPos[3 * near + 1], skinPos[3 * near + 2]];
   }
   return [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best];
 }
@@ -358,7 +366,7 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   if (menu.down(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight)) { menuPtr = e.pointerId; return; }
   const mouseCam = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey);
-  const p = mouseCam ? null : pick(e.clientX, e.clientY);
+  const p = mouseCam ? null : pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 6 : 16);
   const q: Ptr = { x: e.clientX, y: e.clientY, grab: !!p, cam: mouseCam };
   pointers.set(e.pointerId, q);
   if (p) { grab(e.pointerId, p, e.clientX, e.clientY); return; }

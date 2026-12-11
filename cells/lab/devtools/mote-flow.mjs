@@ -10,7 +10,7 @@
 import { build } from 'esbuild';
 import { checks } from './harness.mjs';
 const dir = new URL('../client/mote/', import.meta.url).pathname;
-const out = await build({ stdin: { contents: `export * from './flow'; export * from './mesh'; export { Hand } from './hand'; export { MATTER, topology } from './creature'; export { PHYS, CpuNedo, parseWeights } from './nedo'; export { parseTiny } from './tiny'; export { Ball, FLOOR } from './solver';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const out = await build({ stdin: { contents: `export * from './flow'; export * from './mesh'; export { Hand, LIQUID } from './hand'; export { MATTER, topology } from './creature'; export { PHYS, CpuNedo, parseWeights } from './nedo'; export { parseTiny } from './tiny'; export { Ball, FLOOR } from './solver';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const M = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 for (const k of Object.keys(M.FLOW)) if (process.env['F_' + k]) M.FLOW[k] = Number(process.env['F_' + k]);
 const which = process.argv[2] ?? 'all', c = checks();
@@ -176,6 +176,33 @@ if (which === 'drag' || which === 'all') {
   c.ok('a finger drawing the side forms a lobe', peak > width*1.4, peak/width);
   c.ok('release frees the rear contacts and the lobe retracts', ooze.glue.size===0 && s.ext().X < (width+peak)/2);
   c.ok('the drag keeps the mesh whole',s.inv <= 3,s.inv);
+}
+if (which === 'far' || which === 'all') {
+  // a finger drawn far off (four widths in 3 s): the strand stops at its length and the body follows, not drawn out after it
+  for (const k of Object.keys(M.LIQUID)) if (process.env['L_' + k]) M.LIQUID[k] = Number(process.env['L_' + k]);
+  if (process.env.ARM) M.LIQUID.arm = Number(process.env.ARM); if (process.env.DRAG) M.LIQUID.drag = Number(process.env.DRAG);
+  const s = body(); settle(s, 2, 'pre');
+  const hand = new M.Hand({ mesh: s.mesh, mass: s.B.mass }), ooze = new M.Ooze(s.mesh, s.mesh.R);
+  const floorGap = (_x, y) => y - (SOLVER ? M.PHYS.contactR : 0);
+  ooze.dir = null; hand.liquid = true;
+  const e0 = s.ext(), width = e0.X, mid = () => { let x = 0; for (let i = 0; i < s.mesh.n; i++) x += s.B.x[3 * i] / s.mesh.n; return x; }, m0 = mid();
+  const tip = s.mesh.surfPts.reduce((best, i) => s.B.x[3 * i] > s.B.x[3 * best] ? i : best), start = Array.from(s.B.x.subarray(3 * tip, 3 * tip + 3));
+  hand.grab(1, start, s.B.x, 0, s.t);
+  let peak = width; const N = Math.round(Number(process.env.FAR_S ?? 3) / dt);
+  for (let i = 1; i <= N; i++) {
+    const ms = 1000 * i * dt;
+    hand.move(1, [start[0] + width * 4 * i / N, start[1], start[2]], ms);
+    s.step((k, kt) => { hand.springs(s.B.x, dt, s.t, k, kt, undefined, ms); ooze.step(dt, s.B.x, s.B.B, s.B.adjR, s.B.adjStart, k, kt, floorGap, true, hand.pullDirection()); });
+    peak = Math.max(peak, s.ext().X);
+    if (process.env.DBG && i % Math.round(0.25 / dt) === 0) { const e = s.ext(); console.log('t', (i * dt).toFixed(2), 'X/w', (e.X / width).toFixed(2), 'mn', ((e.mn[0] - e0.mn[0]) / width).toFixed(2), 'mx', ((e.mx[0] - e0.mn[0]) / width).toFixed(2), 'finger', ((start[0] + width * 4 * i / N - e0.mn[0]) / width).toFixed(2), 'mid', ((mid() - m0) / width).toFixed(2), 'patch', (() => { const g = hand.grips.get(1); if (!g) return '-'; let px = 0; g.pts.forEach((j, q) => px += g.w[q] * s.B.x[3 * j]); return ((px - e0.mn[0]) / width).toFixed(2) + ' n' + g.pts.length; })(), 'regrip', hand.regrips); }
+  }
+  const moved = (mid() - m0) / width;
+  hand.release(1, s.t, 4000); settle(s, 2, 'released');
+  console.log('far pull', { peak: +(peak / width).toFixed(2), moved: +moved.toFixed(2), released: +(s.ext().X / width).toFixed(2), inverted: s.inv });
+  c.ok('far pull: drawn out, not on and on (longest ≤ 2.6 widths; it was 5.5)', peak <= 2.6 * width, peak / width);
+  c.ok('far pull: let go, it gathers back (≤ 1.4 widths)', s.ext().X <= 1.4 * width, s.ext().X / width);
+  c.ok('far pull: the body follows the finger (its middle at least 2 widths on)', moved >= 2, moved);
+  c.ok('far pull: whole', s.inv <= 3, s.inv);
 }
 if (which === 'crawl' || which === 'all') {
   for (const k of Object.keys(M.OOZE)) if (process.env['O_' + k]) M.OOZE[k] = Number(process.env['O_' + k]);

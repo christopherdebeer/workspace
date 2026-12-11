@@ -46,8 +46,12 @@ export const HAND = {
 /** the hand on the liquid body (flow.ts): what differs. A pull draws a strand out of it, far (local), and the body
  *  comes after only by its own flow and skin, not hauled (broad, tow small), and is never rolled hand over hand (slip
  *  far); a finger held still on it presses it down from the top, against the ground */
-export const LIQUID: Partial<typeof HAND> & { press: number; pressAfter: number; pressSlop: number; pressIn: number; pressK: number; pressReach: number } = {
+export const LIQUID: Partial<typeof HAND> & { press: number; pressAfter: number; pressSlop: number; pressIn: number; pressK: number; pressReach: number; arm: number; drag: number } = {
   local: 0.05, broad: 50, tow: 45, lead: 0.018, slip: 0.4, drop: 9, far: 0.3,
+  /** how much longer a strand may draw the body out than it was, finger to rear (body radii); a finger past that drags the whole
+   *  body after it (at `drag` N/m, as the tow), the rear's grip let go, rather than drawing the
+   *  strand out further */
+  arm: 0.7, drag: 600,
   /** a press: how deep (body radii), after how long still (s), still meaning moved less than this (m), how long it takes to go in (s) */
   press: 0.45, pressAfter: 0.22, pressSlop: 0.006, pressIn: 0.12,
   /** a press is a fingertip pushed in, not skin drawn out: this much stiffer, over this much wider a patch */
@@ -93,10 +97,13 @@ export class Hand {
   pullDirection(): [number, number] | null {
     if (!this.liquid || this.grips.size !== 1) return null;
     const grip = this.grips.values().next().value!;
-    if (!grip.moved || grip.thrown) return null;
+    if (!grip.moved || grip.thrown || this.taut.has(grip.id)) return null;
     const x = grip.want[0]-grip.p0[0], z = grip.want[2]-grip.p0[2], length = Math.hypot(x,z);
     return length > LIQUID.pressSlop*this.scale ? [x/length,z/length] : null;
   }
+
+  /** the strands at their full length: dragging the body, not drawing it out */
+  private taut = new Set<number>();
 
   private patch(x: ArrayLike<number>, p: number[], reach = this.H.reach) {
     const pts: number[] = [], ws: number[] = [], r = reach * this.scale;
@@ -129,7 +136,7 @@ export class Hand {
   release(id: number, clock: number, now: number) {
     const g = this.grips.get(id);
     if (!g || g.thrown) return;
-    this.grips.delete(id);
+    this.grips.delete(id); this.taut.delete(id);
     const a = g.trail[0], b = g.trail[g.trail.length - 1], dt = (b[0] - a[0]) / 1000;
     if (dt < 0.01 || now - b[0] > 80) return;
     let v: [number, number, number] = [(b[1] - a[1]) / dt, 0, (b[3] - a[3]) / dt];
@@ -215,6 +222,22 @@ export class Hand {
           this.push(x, g, d, k, kt, P); this.H = H0;
           continue;
         }
+        // (a strand drawn out to its full length: the finger past that drags the whole body, and the strand no further.
+        //  Its length is from the body's rear, not its middle: the liquid flows into a strand, and its middle with it)
+        const C = this.middle(x), wx = W[0] - C[0], wz = W[2] - C[2], wl = Math.hypot(wx, wz);
+        let len = 0;
+        if (wl > 1e-6) for (let i = 0; i < n; i++) len = Math.max(len, ((W[0] - x[3 * i]) * wx + (W[2] - x[3 * i + 2]) * wz) / wl);
+        const lim = Math.hypot(g.off[0], g.off[1]) + (1 + L.arm) * R;
+        if (g.moved && len > lim) {
+          this.taut.add(id);
+          const over = len - lim, ux = wx / wl, uz = wz / wl;
+          d[0] -= ux * over; d[2] -= uz * over;
+          this.push(x, g, d, k, kt, P);
+          const H0 = this.H; this.H = { ...H0, tow: L.drag };
+          this.tow(x, 1, [ux * over, 0, uz * over], k, kt); this.H = H0;
+          continue;
+        }
+        this.taut.delete(id);
       }
       this.push(x, g, d, k, kt, P);
       if (this.H.tow > 0) {
