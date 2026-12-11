@@ -52,8 +52,10 @@ if (qs.has('near')) {
   const f = foodNear(world, 0, 0, 6, () => false)[0];
   if (f) { const fx = f.x - 0.13, fz = f.z; world.start = [fx, floorHeight(world.waves, fx, fz) + 0.09, fz]; }
 }
-// (?flow: the liquid body (flow.ts), a smooth drop with skin tension and slow flow, that oozes; on the classical solver)
-const flowOn = qs.has('flow');
+// (the liquid body (flow.ts), a smooth drop with skin tension and slow flow, that oozes, on the classical solver; ?jelly:
+// the springy body with spines, that rolls, on the networks)
+const flowOn = !qs.has('jelly');
+if (flowOn) { const h = $('hint'); if (h) h.innerHTML = 'drag it to draw it along · hold still on it to press it<br>pull it into prey to eat · drag off it to look'; }
 const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016, flowOn);
 const n = creature.mesh.n;
 const report: Record<string, unknown> = Object.assign(report0, { seed, verts: n, tets: creature.mesh.nt });
@@ -168,7 +170,7 @@ function lost(why: string) {
 let want: Net = qs.get('solver') === 'nedo' ? 'nedo' : 'tiny';
 async function startGpu(): Promise<string> {
   if (qs.get('solver') === 'classic') return 'classical solver (asked for)';
-  if (flowOn) return 'the liquid body (?flow): the classical solver';
+  if (flowOn) return 'classical solver (the liquid body; ?jelly for the networks)';
   const nav = navigator as Navigator & { gpu?: GPU };
   if (!nav.gpu) return 'no WebGPU here: the classical solver';
   const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });

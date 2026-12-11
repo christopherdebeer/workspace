@@ -3,7 +3,7 @@
 process.env.EXPERIMENT = 'mote'; process.env.READY = '__mote';
 process.env.CHROME_ARGS ??= '--enable-unsafe-webgpu --enable-features=Vulkan --use-webgpu-adapter=swiftshader';
 const { withWood } = await import('./harness.mjs');
-const queries = process.argv.slice(2).length ? process.argv.slice(2) : ['', 'solver=classic', 'preview'];
+const queries = process.argv.slice(2).length ? process.argv.slice(2) : ['', 'preview', 'jelly', 'jelly&solver=classic'];
 await withWood(async (lab) => {
   const shots = [];
   for (const q of queries) {
