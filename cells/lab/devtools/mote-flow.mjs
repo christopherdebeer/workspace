@@ -5,6 +5,7 @@
 //   pull    a soft pad at its side (SIGMA·R wide) drawn out 3 body radii over 2 s, its far end held, held 1 s: long
 //           while held; let go, a quarter of it stays a moment, and it is drawn back in within 4 s
 // SOLVER=tiny|nedo: the learned solvers (their CPU references) in the classical one's place, fed the same skin and flow
+// (TINY_BIN=file: other tinyNeDO weights, as devtools/mote-tiny-train.py writes them)
 // env: F_<key> overrides FLOW (gamma, skinK, tau, yield); E (Young's modulus), H (mesh cell, m), EVERY (log steps)
 import { build } from 'esbuild';
 import { checks } from './harness.mjs';
@@ -27,7 +28,7 @@ process.on('exit', () => {
 /** tinyNeDO or NeDO (CPU) dressed as a Ball: x, v, B, adjR, adjStart, hold, inverted, step */
 function learned(mesh, mat) {
   const top = M.topology(mesh, mat.rho), crt = { mesh, ...top };
-  const file = SOLVER === 'tiny' ? 'tiny_nedo_v2.bin' : 'nedo.bin', bin = readFileSync(new URL('../static/mote/' + file, import.meta.url));
+  const file = SOLVER === 'tiny' ? 'tiny_nedo_v2.bin' : 'nedo.bin', bin = readFileSync(SOLVER === 'tiny' && process.env.TINY_BIN ? process.env.TINY_BIN : new URL('../static/mote/' + file, import.meta.url));
   const ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
   const net = SOLVER === 'tiny' ? M.parseTiny(ab) : M.parseWeights(ab), its = Number(process.env.IT ?? (SOLVER === 'tiny' ? 8 : M.PHYS.iterations));
   const world = { waves: new Float32Array(20), grains: new Float32Array(0) };
