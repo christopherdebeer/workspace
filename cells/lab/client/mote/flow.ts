@@ -188,11 +188,13 @@ export class Ooze {
   t = 0;
   readonly glue = new Map<number, [number, number, number]>();
   slips = 0;
+  /** the last step's middle (m, as x), whether it was reaching, and its rate of reshaping (log strain, signed) */
+  last = { centre: [0, 0, 0], reaching: true, rate: 0 };
   constructor(readonly mesh: TetMesh, readonly R: number) {}
 
   /** one step: rest shapes (B, adjR) changed, the grip added to finger springs (k, kt); gap(x, y, z) how far a point
-   *  is from the ground or a grain (m) */
-  step(dt: number, x: ArrayLike<number>, B: Float64Array, adjR: Float64Array, adjStart: ArrayLike<number>, k: Float64Array, kt: Float64Array, gap: (x: number, y: number, z: number) => number) {
+   *  is from the ground or a grain (m). reshape false: the grip only (the GPU reshapes, from `last`) */
+  step(dt: number, x: ArrayLike<number>, B: Float64Array, adjR: Float64Array, adjStart: ArrayLike<number>, k: Float64Array, kt: Float64Array, gap: (x: number, y: number, z: number) => number, reshape = true) {
     const { mesh } = this, n = mesh.n, T = mesh.tets;
     if (!this.dir) { this.glue.clear(); return; }
     this.t += dt;
@@ -218,6 +220,8 @@ export class Ooze {
     }
     // the shape: reaching, the front stretches along the way; pulling, the rear shortens along it
     const rate = reaching ? OOZE.stretch : -OOZE.shorten;
+    this.last = { centre: C, reaching, rate };
+    if (!reshape) return;
     const F = new Float64Array(9), b = new Float64Array(9);
     for (let t = 0; t < mesh.nt; t++) {
       let a = 0, sx = 0, sz = 0; for (let q = 0; q < 4; q++) { const i = T[4 * t + q]; a += along(i) / 4; sx += x[3 * i] / 4; sz += x[3 * i + 2] / 4; }

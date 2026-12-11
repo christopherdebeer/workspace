@@ -21,7 +21,7 @@ import { CRITTERS, Critters, type CritterEvent } from './critters';
 import { Menu, type Item } from './menu';
 import { applyTune, buildTunePanel } from './tune';
 import { Frame } from './frame';
-import { FLOW, Flow, Ooze } from './flow';
+import { FLOW, Flow, Ooze, rows } from './flow';
 
 noPageZoom();
 // (the dials, as last set on this device: before anything is built from the tables)
@@ -230,8 +230,15 @@ const pos = (): ArrayLike<number> => cf.allTrue(simPos(), truePos);
 function switchTo(m: Mode) {
   if (m === mode || (m !== 'classic' && !gpus[m])) return;
   const from = Float64Array.from(simPos());
-  if (m === 'classic') { classic.x.set(from); classic.v.fill(0); gpu = null; }
-  else { gpu = gpus[m]!; gpu.setState(from, centre(from)); iterations = its[m]; }
+  // (the liquid body's rest shapes go with it: the GPU's are its own, changed there)
+  const was = gpu;
+  if (m === 'classic') {
+    classic.x.set(from); classic.v.fill(0); gpu = null;
+    if (flowOn && was) was.readShape().then((b) => { if (mode === 'classic') { classic.B.set(b); rows(creature.mesh, classic.B, classic.adjR, classic.adjStart); } });
+  } else {
+    gpu = gpus[m]!; gpu.setState(from, centre(from)); iterations = its[m];
+    if (flowOn) { if (was) was.readShape().then((b) => { if (gpu === gpus[m]) gpu.setShape(b); }); else gpu.setShape(classic.B); }
+  }
   mode = m;
   setHold();
   ui();
@@ -594,14 +601,17 @@ function step(now: number) {
       const want = Math.max(1, Math.round(Math.max(dt, 1 / 60) / PHYS.dt));
       steps = gpu.stepMs > 0 ? clamp(Math.min(want, Math.floor(14 / gpu.stepMs)), 1, 4) : 1;
       if (flowOn) {
-        // (the liquid body on a network: the rest shapes (classic's, kept for both) flow toward the shape it last had,
-        // the oozing grips and reshapes, a frame at a time; the skin's pull is the GPU's, each step)
-        const sdt = steps * PHYS.dt;
-        flow.flow(gpu.x, classic.B, classic.adjR, classic.adjStart, sdt);
+        // (the liquid body on a network: its skin's pull is the GPU's each step; its rest shapes flow and the ooze
+        // reshapes them there too, once a frame after the steps; the ooze's grip on the ground, a few points, and the
+        // liquid's pressure (one number) are the CPU's, from the positions last read back)
+        const sdt = steps * PHYS.dt, t0 = performance.now();
         flowHold.k.set(hold.k); flowHold.kt.set(hold.kt);
-        ooze.step(sdt, gpu.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, gapAt);
+        ooze.step(sdt, gpu.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, gapAt, false);
+        const L = ooze.last;
+        gpu.shapeStep = { a: Math.min(1, sdt / FLOW.tau), ooze: ooze.dir ? { del: L.rate * sdt, reaching: L.reaching, centre: L.centre, d: ooze.dir, R: ooze.R } : null };
         gpu.press = flow.pressure(gpu.x);
-        gpu.setShape(classic.B, classic.adjR); gpu.setHold(flowHold.k, flowHold.kt);
+        gpu.setHold(flowHold.k, flowHold.kt);
+        report.flowMs = +(performance.now() - t0).toFixed(2);
       }
       gpu.run(steps, iterations);
       simT += steps * PHYS.dt; clock += steps * PHYS.dt;

@@ -16,6 +16,7 @@ import type { Creature, Matter } from './creature';
 import { LAYOUT, PHYS, type Weights } from './nedo';
 import { MAXG, WGSL_FLOOR, type World } from './world';
 import { coarsen, TINY, TOFF, type Tiny } from './tiny';
+import { FLOW, OOZE } from './flow';
 const MAXLOG = Math.min(TINY.maxLog, PHYS.maxLogScale);
 
 export class GpuNedo {
@@ -29,7 +30,10 @@ export class GpuNedo {
   private group!: GPUBindGroup;
   private off: Record<string, number> = {};
   private hold: Float32Array;
-  private uni = new Float32Array(24);
+  private uni = new Float32Array(32);
+  /** the liquid body's change of rest shape this frame (flow.ts's Flow.flow and Ooze's reshaping, on the GPU, a
+   *  thread a tetrahedron, after the steps): the flow's share a = dt/τ, and the ooze's (null: still) */
+  shapeStep: { a: number; ooze: { del: number; reaching: boolean; centre: number[]; d: [number, number]; R: number } | null } | null = null;
   private pendingShift: [number, number, number] | null = null;
   /** ms the last read back took to come back (a rough measure of the GPU's time for a frame) */
   gpuMs = 0;
@@ -55,18 +59,18 @@ export class GpuNedo {
     this.x = new Float32Array(3 * n);
     this.hold = new Float32Array(4 * n);
     // F: the state and the scratch
-    const fl: [string, number][] = [['x', 3 * n], ['v', 3 * n], ['pv', 3 * n], ['inert', 3 * n], ['cand', 3 * n], ['g', 3 * n], ['lg', 3 * n], ['lu', 3 * n], ['dir', 3 * n], ['hold', 4 * n], ['skin', 4 * n], ['red', 112],
+    const fl: [string, number][] = [['x', 3 * n], ['v', 3 * n], ['pv', 3 * n], ['inert', 3 * n], ['cand', 3 * n], ['g', 3 * n], ['lg', 3 * n], ['lu', 3 * n], ['dir', 3 * n], ['hold', 4 * n], ['skin', 4 * n], ['B', 9 * nt], ['red', 112],
       ...((g ? [['th0', 32 * n], ['tv', 32 * n], ['thl', 32 * n], ['cm', 32 * g.C], ['ch', 32 * g.C], ['co', 32 * g.C]]
         : [['e1', 96 * n], ['h', 96 * n], ['a', 96 * n], ['m', 96 * n], ['xx', 96 * n], ['y', 96 * n], ['t', 384 * n], ['nn', 96 * n], ['d1', 96 * n]]) as [string, number][])];
     let o = 0;
     for (const [k, len] of fl) { this.off[k] = o; o += len; }
     const fSize = o;
     // C: the weights, then the body and the world
-    const cl: [string, number][] = [['wts', w.all.length], ['mass', n], ['vol', nt], ['B', 9 * nt], ['adjR', 12 * nt], ['waves', 20], ['grains', 4 * MAXG]];
+    const cl: [string, number][] = [['wts', w.all.length], ['mass', n], ['vol', nt], ['waves', 20], ['grains', 4 * MAXG]];
     o = 0;
     for (const [k, len] of cl) { this.off[k] = o; o += len; }
     const cdata = new Float32Array(o);
-    cdata.set(w.all, this.off.wts); cdata.set(c.mass, this.off.mass); cdata.set(c.V, this.off.vol); cdata.set(c.B, this.off.B); cdata.set(c.adjR, this.off.adjR);
+    cdata.set(w.all, this.off.wts); cdata.set(c.mass, this.off.mass); cdata.set(c.V, this.off.vol);
     cdata.set(world.waves, this.off.waves);
     // I: the tetrahedra and the graph; the skin's triangles, and each point's of them
     const sf = c.mesh.surf, sS = new Uint32Array(n + 1);
@@ -87,10 +91,11 @@ export class GpuNedo {
     this.I = d.createBuffer({ size: 4 * idata.length, usage: S.STORAGE | S.COPY_DST });
     this.U = d.createBuffer({ size: 4 * this.uni.length, usage: S.UNIFORM | S.COPY_DST });
     d.queue.writeBuffer(this.C, 0, cdata); d.queue.writeBuffer(this.I, 0, idata);
+    d.queue.writeBuffer(this.F, 4 * this.off.B, Float32Array.from(c.B));
     for (let k = 0; k < 2; k++) { this.staging.push(d.createBuffer({ size: 4 * (3 * n + 112), usage: S.MAP_READ | S.COPY_DST })); this.busy.push(false); }
 
     const mu = matter.E / (2 * (1 + matter.nu)), lambda = (matter.E * matter.nu) / ((1 + matter.nu) * (1 - 2 * matter.nu)) + mu;
-    const consts = { mu, lambda, alpha: 1 + mu / lambda, gamma: this.skin ? skin!.gamma : 0, skinK: this.skin ? skin!.k : 0 };
+    const consts = { mu, lambda, alpha: 1 + mu / lambda, gamma: this.skin ? skin!.gamma : 0, skinK: this.skin ? skin!.k : 0, nt };
     const layout = d.createBindGroupLayout({ entries: [
       { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
       { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
@@ -101,7 +106,7 @@ export class GpuNedo {
     // (the shader's compile messages, warnings and errors, for the page to log)
     this.compiled = module.getCompilationInfo().then((info: any) => info.messages.map((m: any) => `${m.type} ${m.lineNum}:${m.linePos} ${m.message}`)).catch(() => []);
     const pl = d.createPipelineLayout({ bindGroupLayouts: [layout] });
-    for (const k of ['predict', 'skin', 'grad', 'rms', 'apply', 'finish', 'shift', ...(this.tiny ? TINY_KERNELS : NEDO_KERNELS)])
+    for (const k of ['predict', 'skin', 'shape', 'grad', 'rms', 'apply', 'finish', 'shift', ...(this.tiny ? TINY_KERNELS : NEDO_KERNELS)])
       this.pipes[k] = d.createComputePipeline({ layout: pl, compute: { module, entryPoint: k } });
     this.group = d.createBindGroup({ layout, entries: [0, 1, 2, 3].map((b) => ({ binding: b, resource: { buffer: [this.F, this.C, this.I, this.U][b] } })) });
     this.setGrains(world.grains);
@@ -147,10 +152,20 @@ export class GpuNedo {
     q.writeBuffer(this.F, 4 * this.off.x, x); q.writeBuffer(this.F, 4 * this.off.cand, x);
   }
 
-  /** the rest shapes (each tetrahedron's B, each point's row of it), as crawling changes them */
-  setShape(B: ArrayLike<number>, adjR: ArrayLike<number>) {
-    const q = this.device.queue;
-    q.writeBuffer(this.C, 4 * this.off.B, Float32Array.from(B)); q.writeBuffer(this.C, 4 * this.off.adjR, Float32Array.from(adjR));
+  /** the rest shapes (each tetrahedron's B; each point's row of it is taken from it), as crawling changes them */
+  setShape(B: ArrayLike<number>, _adjR?: ArrayLike<number>) {
+    this.device.queue.writeBuffer(this.F, 4 * this.off.B, Float32Array.from(B));
+  }
+  /** the rest shapes as the GPU has them now (the liquid body's change them there) */
+  async readShape(): Promise<Float32Array> {
+    const len = 9 * this.c.mesh.nt, buf = this.device.createBuffer({ size: 4 * len, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder();
+    enc.copyBufferToBuffer(this.F, 4 * this.off.B, buf, 0, 4 * len);
+    this.device.queue.submit([enc.finish()]);
+    await buf.mapAsync(GPUMapMode.READ);
+    const out = new Float32Array(buf.getMappedRange()).slice();
+    buf.unmap(); buf.destroy();
+    return out;
   }
 
   /** the fingers: per point, stiffness and stiffness times the (world) point it is held to */
@@ -167,6 +182,8 @@ export class GpuNedo {
     u.set([PHYS.dt, PHYS.gravity, PHYS.drag, PHYS.contactR, PHYS.contactK, PHYS.friction, PHYS.frictionEps * PHYS.dt, PHYS.gamma, PHYS.query, this.origin[0], this.origin[1], this.origin[2], 0, 0, 0, this.ng]);
     if (this.pendingShift) { u.set(this.pendingShift, 12); }
     u[16] = this.press;
+    const sh = this.shapeStep, oz = sh?.ooze;
+    u.set([sh ? sh.a : 0, oz ? oz.del : 0, oz?.reaching ? 1 : 0, oz ? oz.centre[0] - this.origin[0] : 0, oz ? oz.centre[1] - this.origin[1] : 0, oz ? oz.centre[2] - this.origin[2] : 0, oz ? oz.d[0] : 0, oz ? oz.d[1] : 0, oz ? oz.R : 1], 17);
     d.queue.writeBuffer(this.U, 0, u);
     const enc = d.createCommandEncoder(), pass = enc.beginComputePass();
     pass.setBindGroup(0, this.group);
@@ -191,6 +208,7 @@ export class GpuNedo {
       go('grad', n); pass.setPipeline(this.pipes.rms); pass.dispatchWorkgroups(1);
       go('finish', n);
     }
+    if (this.shapeStep) { go('shape', this.c.mesh.nt); this.shapeStep = null; }
     pass.end();
     this.pendingShift = null;
     const k = this.busy.indexOf(false);
@@ -241,13 +259,14 @@ const NEDO_KERNELS = ['enc0', 'enc2', 'ln1', 'agg', 'proj', 'ln2', 'mlp0', 'mlp2
 const TINY_KERNELS = ['tEnc', 'tPool', 'tHop1', 'tHop2', 'tUpd', 'tScale'];
 
 /** the WGSL: every kernel, with the buffers' offsets and the network's shape written in */
-export function shader(off: Record<string, number>, n: number, w: Weights | Tiny, m: { mu: number; lambda: number; alpha: number; gamma?: number; skinK?: number }, clusters = 0): string {
+export function shader(off: Record<string, number>, n: number, w: Weights | Tiny, m: { mu: number; lambda: number; alpha: number; gamma?: number; skinK?: number; nt?: number }, clusters = 0): string {
   const sk = m.gamma ?? 0, skK = m.skinK ?? 0;
   const c = (k: string) => `${off[k]}u`;
   const f = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : v.toExponential(9));
   void LAYOUT;
   return /* wgsl */ `
-struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f32, feps: f32, gamma: f32, query: f32, ox: f32, oy: f32, oz: f32, sx: f32, sy: f32, sz: f32, ng: f32, press: f32 }
+struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f32, feps: f32, gamma: f32, query: f32, ox: f32, oy: f32, oz: f32, sx: f32, sy: f32, sz: f32, ng: f32, press: f32,
+  fa: f32, odel: f32, oreach: f32, ocx: f32, ocy: f32, ocz: f32, odx: f32, odz: f32, oR: f32 }
 @group(0) @binding(0) var<storage, read_write> F: array<f32>;
 @group(0) @binding(1) var<storage, read> C: array<f32>;
 @group(0) @binding(2) var<storage, read> I: array<u32>;
@@ -255,6 +274,8 @@ struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f3
 const N = ${n}u;
 const MU = ${f(m.mu)}; const LAMBDA = ${f(m.lambda)}; const ALPHA = ${f(m.alpha)};
 const SKIN_G = ${f(sk)}; const SKIN_K = ${f(skK)};
+const NT = ${m.nt ?? 0}u;
+const YIELD = ${f(FLOW.yield)}; const O_FRONT = ${f(OOZE.front)}; const O_REAR = ${f(OOZE.rear)}; const O_NARROW = ${f(OOZE.narrow)};
 var<workgroup> wsum: array<f32, 256>;
 var<workgroup> wvec: array<f32, 96>;
 
@@ -340,6 +361,90 @@ fn coast(i: u32) -> vec3f { return ld3(${c('x')}, i) + P.dt * ld3(${c('v')}, i);
   F[hb] = SKIN_K * y.x + f.x; F[hb + 1u] = SKIN_K * y.y + f.y; F[hb + 2u] = SKIN_K * y.z + f.z; F[hb + 3u] = SKIN_K;
 }
 
+/** a symmetric 3×3's eigenvectors (V's columns) and values (A's diagonal, after), by Jacobi rotations (flow.ts's eig3) */
+fn jacobi(A: ptr<function, array<f32, 9>>, V: ptr<function, array<f32, 9>>) {
+  *V = array<f32, 9>(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
+  var PP = array<u32, 3>(0u, 0u, 1u); var QQ = array<u32, 3>(1u, 2u, 2u);
+  for (var sw = 0; sw < 8; sw++) {
+    let od = (*A)[1] * (*A)[1] + (*A)[2] * (*A)[2] + (*A)[5] * (*A)[5];
+    let dg = (*A)[0] * (*A)[0] + (*A)[4] * (*A)[4] + (*A)[8] * (*A)[8];
+    if (od <= 1e-14 * dg) { break; }
+    for (var j = 0u; j < 3u; j++) {
+      let p = PP[j]; let q = QQ[j];
+      let apq = (*A)[3u * p + q];
+      if (abs(apq) < 1e-20) { continue; }
+      let th = ((*A)[3u * q + q] - (*A)[3u * p + p]) / (2.0 * apq);
+      var sg = 1.0; if (th < 0.0) { sg = -1.0; }
+      let t = sg / (abs(th) + sqrt(th * th + 1.0)); let c = 1.0 / sqrt(t * t + 1.0); let s = t * c;
+      for (var k = 0u; k < 3u; k++) { let akp = (*A)[3u * k + p]; let akq = (*A)[3u * k + q]; (*A)[3u * k + p] = c * akp - s * akq; (*A)[3u * k + q] = s * akp + c * akq; }
+      for (var k = 0u; k < 3u; k++) { let apk = (*A)[3u * p + k]; let aqk = (*A)[3u * q + k]; (*A)[3u * p + k] = c * apk - s * aqk; (*A)[3u * q + k] = s * apk + c * aqk; }
+      for (var k = 0u; k < 3u; k++) { let vkp = (*V)[3u * k + p]; let vkq = (*V)[3u * k + q]; (*V)[3u * k + p] = c * vkp - s * vkq; (*V)[3u * k + q] = s * vkp + c * vkq; }
+    }
+  }
+}
+fn alongO(p: vec3f) -> f32 { return ((p.x - P.ocx) * P.odx + (p.z - P.ocz) * P.odz) / P.oR; }
+/** a tetrahedron's rest shape, once a frame: the flow (B ← B S^(−k), isochoric, past the yield: flow.ts's
+ *  Flow.flow), then the ooze's reshaping (B ← B (I − δ E): Ooze.step's) */
+@compute @workgroup_size(64) fn shape(@builtin(global_invocation_id) id: vec3u) {
+  let t = id.x; if (t >= NT) { return; }
+  let ia = I[${c('tets')} + 4u * t]; let ib = I[${c('tets')} + 4u * t + 1u]; let ic = I[${c('tets')} + 4u * t + 2u]; let id4 = I[${c('tets')} + 4u * t + 3u];
+  let xa = ld3(${c('x')}, ia); let xb = ld3(${c('x')}, ib); let xc = ld3(${c('x')}, ic); let xd = ld3(${c('x')}, id4);
+  var e = array<vec3f, 3>(xb - xa, xc - xa, xd - xa);
+  let q = ${c('B')} + 9u * t;
+  var b: array<f32, 9>;
+  for (var k = 0u; k < 9u; k++) { b[k] = F[q + k]; }
+  // F = Ds B (Ds: the edges as columns): F[r][c] = Σ_k e_k[r] B[k][c]
+  var Fm: array<f32, 9>;
+  for (var r = 0u; r < 3u; r++) { for (var cc = 0u; cc < 3u; cc++) { Fm[3u * r + cc] = e[0][r] * b[cc] + e[1][r] * b[3u + cc] + e[2][r] * b[6u + cc]; } }
+  if (P.fa > 0.0) {
+    var A: array<f32, 9>; var V: array<f32, 9>;
+    for (var r = 0u; r < 3u; r++) { for (var cc = 0u; cc < 3u; cc++) { A[3u * r + cc] = Fm[r] * Fm[cc] + Fm[3u + r] * Fm[3u + cc] + Fm[6u + r] * Fm[6u + cc]; } }
+    jacobi(&A, &V);
+    let ls = vec3f(0.5 * log(max(A[0], 1e-12)), 0.5 * log(max(A[4], 1e-12)), 0.5 * log(max(A[8], 1e-12)));
+    let dev = ls - vec3f((ls.x + ls.y + ls.z) / 3.0);
+    let big = max(abs(dev.x), max(abs(dev.y), abs(dev.z)));
+    if (big >= YIELD) {
+      let s = exp(-(P.fa * (big - YIELD) / big) * dev);
+      var M: array<f32, 9>;
+      for (var r = 0u; r < 3u; r++) { for (var cc = 0u; cc < 3u; cc++) { M[3u * r + cc] = V[3u * r] * s.x * V[3u * cc] + V[3u * r + 1u] * s.y * V[3u * cc + 1u] + V[3u * r + 2u] * s.z * V[3u * cc + 2u]; } }
+      var nb: array<f32, 9>;
+      for (var r = 0u; r < 3u; r++) { for (var cc = 0u; cc < 3u; cc++) { nb[3u * r + cc] = b[3u * r] * M[cc] + b[3u * r + 1u] * M[3u + cc] + b[3u * r + 2u] * M[6u + cc]; } }
+      b = nb;
+      // (the ooze reads the way through the shape as the flow has left it)
+      for (var r = 0u; r < 3u; r++) { for (var cc = 0u; cc < 3u; cc++) { Fm[3u * r + cc] = e[0][r] * b[cc] + e[1][r] * b[3u + cc] + e[2][r] * b[6u + cc]; } }
+    }
+  }
+  if (P.odel != 0.0) {
+    let a = (alongO(xa) + alongO(xb) + alongO(xc) + alongO(xd)) / 4.0;
+    var w = 0.0;
+    if (P.oreach > 0.5) {
+      w = clamp((a - O_FRONT) / 0.6, 0.0, 1.0);
+      if (w > 0.0) {
+        let sc = (xa + xb + xc + xd) / 4.0;
+        let lat = ((sc.x - P.ocx) * -P.odz + (sc.z - P.ocz) * P.odx) / P.oR / O_NARROW;
+        w *= exp(-lat * lat);
+      }
+    } else { w = clamp((O_REAR - a) / 0.6, 0.0, 1.0); }
+    if (w > 0.0) {
+      // the way in the rest frame, Fᵀ d (d = (dx, 0, dz))
+      var m = vec3f(Fm[0] * P.odx + Fm[6] * P.odz, Fm[1] * P.odx + Fm[7] * P.odz, Fm[2] * P.odx + Fm[8] * P.odz);
+      let ml = length(m);
+      if (ml > 1e-9) {
+        m /= ml;
+        let del = P.odel * w;
+        var nb: array<f32, 9>;
+        for (var r = 0u; r < 3u; r++) { for (var cc = 0u; cc < 3u; cc++) {
+          var sum = 0.0;
+          for (var qq = 0u; qq < 3u; qq++) { var E = 1.5 * m[qq] * m[cc]; if (qq == cc) { E -= 0.5; } var I3 = 0.0; if (qq == cc) { I3 = 1.0; } sum += b[3u * r + qq] * (I3 - del * E); }
+          nb[3u * r + cc] = sum;
+        } }
+        b = nb;
+      }
+    }
+  }
+  for (var k = 0u; k < 9u; k++) { F[q + k] = b[k]; }
+}
+
 @compute @workgroup_size(64) fn grad(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= N) { return; }
   let p = ld3(${c('cand')}, i); let x = ld3(${c('x')}, i); let inert = ld3(${c('inert')}, i);
@@ -351,12 +456,15 @@ fn coast(i: u32) -> vec3f { return ld3(${c('x')}, i) + P.dt * ld3(${c('v')}, i);
     let xa = ld3(${c('cand')}, ta);
     let d1 = ld3(${c('cand')}, tb) - xa; let d2 = ld3(${c('cand')}, tc) - xa; let d3 = ld3(${c('cand')}, td) - xa;
     let q = ${c('B')} + 9u * t;
-    let f0 = d1 * C[q] + d2 * C[q + 3u] + d3 * C[q + 6u];
-    let f1 = d1 * C[q + 1u] + d2 * C[q + 4u] + d3 * C[q + 7u];
-    let f2 = d1 * C[q + 2u] + d2 * C[q + 5u] + d3 * C[q + 8u];
+    let b0 = vec3f(F[q], F[q + 1u], F[q + 2u]); let b1 = vec3f(F[q + 3u], F[q + 4u], F[q + 5u]); let b2 = vec3f(F[q + 6u], F[q + 7u], F[q + 8u]);
+    let f0 = d1 * b0.x + d2 * b1.x + d3 * b2.x;
+    let f1 = d1 * b0.y + d2 * b1.y + d3 * b2.y;
+    let f2 = d1 * b0.z + d2 * b1.z + d3 * b2.z;
     let c0 = cross(f1, f2); let c1 = cross(f2, f0); let c2 = cross(f0, f1);
     let pr = LAMBDA * (dot(f0, c0) - ALPHA);
-    let ro = ${c('adjR')} + 3u * e; let r = vec3f(C[ro], C[ro + 1u], C[ro + 2u]);
+    // (the point's row of B: the first point's is minus the sum of the rows)
+    var r = -(b0 + b1 + b2);
+    if (tb == i) { r = b0; } else if (tc == i) { r = b1; } else if (td == i) { r = b2; }
     g += C[${c('vol')} + t] * (MU * (f0 * r.x + f1 * r.y + f2 * r.z) + pr * (c0 * r.x + c1 * r.y + c2 * r.z));
   }
   let wp = p + org(); let slip = p - x;
