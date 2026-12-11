@@ -25,11 +25,35 @@ export const FLOW = {
   yield: 0.02,
   /** the stuff itself: softer than the jelly (5 kPa), and nearly incompressible, as a liquid is */
   E: 2500, nu: 0.4925,
+  /** its Poisson's ratio on the networks (tinyNeDO, NeDO): at 0.4925 its bulk stiffness is eight times any they were
+   *  trained on, and an arm held drawn out diverges in a second; at 0.45 it holds (devtools/mote-flow.mjs SOLVER=tiny) */
+  netNu: 0.45,
+  /** the liquid's pressure against its skin: the tension's own (⅔ γ A / V, which balances it on a round drop, so the
+   *  elastic body carries only the change of shape, not the squeeze), and this much more per part of volume lost
+   *  (Pa), holding the volume the skin would squeeze out of a body only nearly incompressible. 0: no pressure */
+  bulk: 20000,
+  /** whether to press back at all */
+  pressure: true,
 };
 
 export class Flow {
   private readonly area: Float64Array; private y: Float64Array | null = null;
-  constructor(readonly mesh: TetMesh) { this.area = new Float64Array(mesh.surf.length / 3); }
+  /** its rest volume (m³), and the pressure taken at the last skin() (Pa) */
+  readonly V0: number; p = 0;
+  constructor(readonly mesh: TetMesh) { this.area = new Float64Array(mesh.surf.length / 3); this.V0 = enclosed(mesh, mesh.rest); }
+
+  /** the liquid's pressure (Pa) for the skin at x: the tension's own, and the volume's, at a size `scale` (lengths) */
+  pressure(x: ArrayLike<number>, scale = 1): number {
+    if (!FLOW.pressure) return 0;
+    const S = this.mesh.surf; let A = 0;
+    for (let t = 0; t < S.length / 3; t++) {
+      const a = 3 * S[3 * t], b = 3 * S[3 * t + 1], c = 3 * S[3 * t + 2];
+      const e1 = [x[b] - x[a], x[b + 1] - x[a + 1], x[b + 2] - x[a + 2]], e2 = [x[c] - x[a], x[c + 1] - x[a + 1], x[c + 2] - x[a + 2]];
+      A += 0.5 * Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]);
+    }
+    const V = Math.max(enclosed(this.mesh, x), 1e-12), V0 = this.V0 * scale * scale * scale;
+    return (2 / 3) * FLOW.gamma * scale * A / V + FLOW.bulk * (V0 / V - 1);
+  }
 
   /** the skin's pull, added to finger springs k, kt (as hand.springs does): at the positions x */
   skin(x: ArrayLike<number>, k: Float64Array, kt: Float64Array, scale = 1, v?: ArrayLike<number>, dt = 0) {
@@ -37,6 +61,7 @@ export class Flow {
     //  starts from that guess too, so the two agree, and neither drags the body's motion nor feeds a quiver)
     if (v && dt > 0) { const y = this.y ?? (this.y = new Float64Array(x.length)); for (let o = 0; o < x.length; o++) y[o] = x[o] + v[o] * dt; x = y; }
     const S = this.mesh.surf, g = FLOW.gamma * scale, ks = FLOW.skinK * scale, f = new Float64Array(x.length);
+    const P = (this.p = this.pressure(x, scale));
     for (let t = 0; t < S.length / 3; t++) {
       const a = 3 * S[3 * t], b = 3 * S[3 * t + 1], c = 3 * S[3 * t + 2];
       const e1 = [x[b] - x[a], x[b + 1] - x[a + 1], x[b + 2] - x[a + 2]], e2 = [x[c] - x[a], x[c + 1] - x[a + 1], x[c + 2] - x[a + 2]];
@@ -45,6 +70,8 @@ export class Flow {
       this.area[t] = 0.5 * l;
       if (l < 1e-14) continue;
       const u = [n[0] / l, n[1] / l, n[2] / l];
+      // (the pressure's push: P ∂V/∂p, a sixth of the triangle's doubled-area normal at each of its points)
+      for (const p of [a, b, c]) { f[p] += (P * n[0]) / 6; f[p + 1] += (P * n[1]) / 6; f[p + 2] += (P * n[2]) / 6; }
       // ∂A/∂p = ½ n̂ × (the edge opposite p, in winding order)
       for (const [p, q, r] of [[a, b, c], [b, c, a], [c, a, b]]) {
         const e = [x[r] - x[q], x[r + 1] - x[q + 1], x[r + 2] - x[q + 2]];

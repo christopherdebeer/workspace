@@ -44,6 +44,8 @@ export class GpuNedo {
   readonly tiny: boolean; clusters = 0;
   /** whether it has a skin (flow.ts's tension, taken each step where the skin coasts to, as Flow.skin does) */
   readonly skin: boolean;
+  /** the liquid's pressure against the skin (Pa; flow.ts's Flow.pressure, from the positions last read back) */
+  press = 0;
   constructor(readonly device: GPUDevice, readonly c: Creature, readonly world: World, readonly w: Weights | Tiny, matter: Matter, skin?: { gamma: number; k: number }) {
     this.skin = !!skin && skin.gamma > 0;
     const n = (this.n = c.mesh.n), nt = c.mesh.nt;
@@ -164,6 +166,7 @@ export class GpuNedo {
     const u = this.uni;
     u.set([PHYS.dt, PHYS.gravity, PHYS.drag, PHYS.contactR, PHYS.contactK, PHYS.friction, PHYS.frictionEps * PHYS.dt, PHYS.gamma, PHYS.query, this.origin[0], this.origin[1], this.origin[2], 0, 0, 0, this.ng]);
     if (this.pendingShift) { u.set(this.pendingShift, 12); }
+    u[16] = this.press;
     d.queue.writeBuffer(this.U, 0, u);
     const enc = d.createCommandEncoder(), pass = enc.beginComputePass();
     pass.setBindGroup(0, this.group);
@@ -244,7 +247,7 @@ export function shader(off: Record<string, number>, n: number, w: Weights | Tiny
   const f = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : v.toExponential(9));
   void LAYOUT;
   return /* wgsl */ `
-struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f32, feps: f32, gamma: f32, query: f32, ox: f32, oy: f32, oz: f32, sx: f32, sy: f32, sz: f32, ng: f32 }
+struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f32, feps: f32, gamma: f32, query: f32, ox: f32, oy: f32, oz: f32, sx: f32, sy: f32, sz: f32, ng: f32, press: f32 }
 @group(0) @binding(0) var<storage, read_write> F: array<f32>;
 @group(0) @binding(1) var<storage, read> C: array<f32>;
 @group(0) @binding(2) var<storage, read> I: array<u32>;
@@ -312,7 +315,8 @@ fn contact(gap: f32, nrm: vec3f, slip: vec3f) -> vec3f {
 }
 
 /** the skin's pull on a point (flow.ts's Flow.skin): −γ ∂A/∂p over its triangles, all taken where they coast to
- *  (x + v dt), and held there with stiffness SKIN_K: into skin (k·y + f, k), as a finger's hold is */
+ *  (x + v dt), and held there with stiffness SKIN_K: into skin (k·y + f, k), as a finger's hold is; and the
+ *  liquid's pressure against it, P ∂V/∂p (a sixth of each triangle's doubled-area normal) */
 fn coast(i: u32) -> vec3f { return ld3(${c('x')}, i) + P.dt * ld3(${c('v')}, i); }
 @compute @workgroup_size(64) fn skin(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= N) { return; }
@@ -330,6 +334,7 @@ fn coast(i: u32) -> vec3f { return ld3(${c('x')}, i) + P.dt * ld3(${c('v')}, i);
     var ed = xb - xa;
     if (i == a) { ed = xc - xb; } else if (i == b) { ed = xa - xc; }
     f -= 0.5 * SKIN_G * cross(nr / l, ed);
+    f += P.press * nr / 6.0;
   }
   let y = coast(i);
   F[hb] = SKIN_K * y.x + f.x; F[hb + 1u] = SKIN_K * y.y + f.y; F[hb + 2u] = SKIN_K * y.z + f.z; F[hb + 3u] = SKIN_K;

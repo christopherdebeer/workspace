@@ -181,7 +181,7 @@ async function startGpu(): Promise<string> {
   const at = document.documentElement.dataset.assets ?? '';
   const [nb, tb] = await Promise.all([fetch(`${at}nedo.bin`), fetch(`${at}tiny_nedo_v2.bin`)].map(async (r) => (await r).arrayBuffer()));
   device.pushErrorScope('validation');
-  const mat = flowOn ? { ...MATTER, E: FLOW.E, nu: FLOW.nu } : MATTER, skin = flowOn ? { gamma: FLOW.gamma, k: FLOW.skinK } : undefined;
+  const mat = flowOn ? { ...MATTER, E: FLOW.E, nu: FLOW.netNu } : MATTER, skin = flowOn ? { gamma: FLOW.gamma, k: FLOW.skinK } : undefined;
   const made: Partial<Record<Net, GpuNedo>> = { tiny: new GpuNedo(device, creature, simWorld, parseTiny(tb), mat, skin), nedo: new GpuNedo(device, creature, simWorld, parseWeights(nb), mat, skin) };
   if (flowOn) for (const g of Object.values(made)) g!.setShape(classic.B, classic.adjR);
   const err = await device.popErrorScope();
@@ -600,6 +600,7 @@ function step(now: number) {
         flow.flow(gpu.x, classic.B, classic.adjR, classic.adjStart, sdt);
         flowHold.k.set(hold.k); flowHold.kt.set(hold.kt);
         ooze.step(sdt, gpu.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, gapAt);
+        gpu.press = flow.pressure(gpu.x);
         gpu.setShape(classic.B, classic.adjR); gpu.setHold(flowHold.k, flowHold.kt);
       }
       gpu.run(steps, iterations);
