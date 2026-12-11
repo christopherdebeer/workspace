@@ -1,6 +1,7 @@
 // Mote's GPU solver against its CPU reference: the same creature dropped in the same world, step by step, on WebGPU
 // (SwiftShader in headless Chromium) and in plain JavaScript; positions, residuals and the step size should agree.
-// (node cells/lab/devtools/mote-gpu.mjs [h] [steps] [nedo|tiny])
+// (node cells/lab/devtools/mote-gpu.mjs [h] [steps] [nedo|tiny] [skin]; skin: the liquid body, its skin's pull taken on
+// the GPU by its own kernel and on the CPU by flow.ts's Flow.skin into the hold)
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
@@ -8,15 +9,17 @@ import { checks } from './harness.mjs';
 const dir = new URL('../client/mote/', import.meta.url).pathname;
 const entry = `
 import { GpuNedo } from './gpu'; import { CpuNedo, parseWeights, PHYS } from './nedo'; import { parseTiny, TINY } from './tiny';
-import { makeCreature, MATTER } from './creature'; import { makeWorld } from './world';
-window.go = async (h, steps, net) => {
-  const w = net === 'tiny' ? parseTiny(await (await fetch('/tiny_nedo_v2.bin')).arrayBuffer()) : parseWeights(await (await fetch('/nedo.bin')).arrayBuffer()), it = net === 'tiny' ? TINY.iterations : PHYS.iterations, c = makeCreature(7, h), world = makeWorld(7);
+import { makeCreature, MATTER } from './creature'; import { makeWorld } from './world'; import { FLOW, Flow } from './flow';
+window.go = async (h, steps, net, skin) => {
+  const w = net === 'tiny' ? parseTiny(await (await fetch('/tiny_nedo_v2.bin')).arrayBuffer()) : parseWeights(await (await fetch('/nedo.bin')).arrayBuffer()), it = net === 'tiny' ? TINY.iterations : PHYS.iterations, c = makeCreature(7, h, skin), world = makeWorld(7), mat = skin ? { ...MATTER, E: FLOW.E, nu: FLOW.nu } : MATTER;
   const d = await (await navigator.gpu.requestAdapter()).requestDevice();
-  d.pushErrorScope('validation'); const g = new GpuNedo(d, c, world, w, MATTER);
+  d.pushErrorScope('validation'); const g = new GpuNedo(d, c, world, w, mat, skin ? { gamma: FLOW.gamma, k: FLOW.skinK } : undefined);
   let err = await d.popErrorScope(); if (err) return 'validation: ' + err.message;
-  const at = world.start, cpu = new CpuNedo(c, world, w, MATTER); cpu.place(at); g.place(at);
+  const at = world.start, cpu = new CpuNedo(c, world, w, mat); cpu.place(at); g.place(at);
+  const fl = new Flow(c.mesh);
   const out = [];
   for (let s = 0; s < steps; s++) {
+    if (skin) { cpu.hold.k.fill(0); cpu.hold.kt.fill(0); fl.skin(cpu.x, cpu.hold.k, cpu.hold.kt, 1, cpu.v, PHYS.dt); }
     cpu.step(it); g.run(1, it);
     await d.queue.onSubmittedWorkDone(); await new Promise((r) => setTimeout(r, 30));
     let m = 0; for (let i = 0; i < 3 * c.mesh.n; i++) m = Math.max(m, Math.abs(cpu.x[i] - g.x[i]));
@@ -35,9 +38,9 @@ await page.route('https://mote.test/**', (r) => {
   return r.fulfill({ body: '<script src="/x.js"></script>', contentType: 'text/html' });
 });
 await page.goto('https://mote.test/');
-const net = process.argv[4] ?? 'nedo';
-console.log('network:', net);
-const res = await page.evaluate(([h, s, n]) => window.go(h, s, n), [Number(process.argv[2] ?? 0.03), Number(process.argv[3] ?? 5), net]);
+const net = process.argv[4] ?? 'nedo', skin = process.argv[5] === 'skin';
+console.log('network:', net, skin ? '(liquid body, skin on the GPU)' : '');
+const res = await page.evaluate(([h, s, n, k]) => window.go(h, s, n, k), [Number(process.argv[2] ?? 0.03), Number(process.argv[3] ?? 5), net, skin]);
 await browser.close();
 const c = checks();
 c.ok('the GPU solver builds and runs without a validation error', Array.isArray(res), res);

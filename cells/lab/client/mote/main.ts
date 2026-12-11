@@ -170,7 +170,9 @@ function lost(why: string) {
 let want: Net = qs.get('solver') === 'nedo' ? 'nedo' : 'tiny';
 async function startGpu(): Promise<string> {
   if (qs.get('solver') === 'classic') return 'classical solver (asked for)';
-  if (flowOn) return 'classical solver (the liquid body; ?jelly for the networks)';
+  // (the liquid body runs on the classical solver unless a network is asked for: ?solver=tiny or ?solver=nedo, with its
+  // skin on the GPU, its flow and oozing on the CPU each frame)
+  if (flowOn && !qs.get('solver')) return 'classical solver (the liquid body; ?solver=tiny to try the network)';
   const nav = navigator as Navigator & { gpu?: GPU };
   if (!nav.gpu) return 'no WebGPU here: the classical solver';
   const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -179,7 +181,9 @@ async function startGpu(): Promise<string> {
   const at = document.documentElement.dataset.assets ?? '';
   const [nb, tb] = await Promise.all([fetch(`${at}nedo.bin`), fetch(`${at}tiny_nedo_v2.bin`)].map(async (r) => (await r).arrayBuffer()));
   device.pushErrorScope('validation');
-  const made: Partial<Record<Net, GpuNedo>> = { tiny: new GpuNedo(device, creature, simWorld, parseTiny(tb), MATTER), nedo: new GpuNedo(device, creature, simWorld, parseWeights(nb), MATTER) };
+  const mat = flowOn ? { ...MATTER, E: FLOW.E, nu: FLOW.nu } : MATTER, skin = flowOn ? { gamma: FLOW.gamma, k: FLOW.skinK } : undefined;
+  const made: Partial<Record<Net, GpuNedo>> = { tiny: new GpuNedo(device, creature, simWorld, parseTiny(tb), mat, skin), nedo: new GpuNedo(device, creature, simWorld, parseWeights(nb), mat, skin) };
+  if (flowOn) for (const g of Object.values(made)) g!.setShape(classic.B, classic.adjR);
   const err = await device.popErrorScope();
   if (err) return `WebGPU failed (${err.message.slice(0, 80)}): the classical solver`;
   device.lost.then((l: { message: string; reason?: string }) => { fault('GPU device lost', l.message || l.reason || 'no reason given'); lost(l.message || l.reason || 'no reason given'); });
@@ -589,6 +593,15 @@ function step(now: number) {
       // (enough steps to keep its time with ours, two a frame at sixty, if the GPU can do them in 14 ms)
       const want = Math.max(1, Math.round(Math.max(dt, 1 / 60) / PHYS.dt));
       steps = gpu.stepMs > 0 ? clamp(Math.min(want, Math.floor(14 / gpu.stepMs)), 1, 4) : 1;
+      if (flowOn) {
+        // (the liquid body on a network: the rest shapes (classic's, kept for both) flow toward the shape it last had,
+        // the oozing grips and reshapes, a frame at a time; the skin's pull is the GPU's, each step)
+        const sdt = steps * PHYS.dt;
+        flow.flow(gpu.x, classic.B, classic.adjR, classic.adjStart, sdt);
+        flowHold.k.set(hold.k); flowHold.kt.set(hold.kt);
+        ooze.step(sdt, gpu.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, gapAt);
+        gpu.setShape(classic.B, classic.adjR); gpu.setHold(flowHold.k, flowHold.kt);
+      }
       gpu.run(steps, iterations);
       simT += steps * PHYS.dt; clock += steps * PHYS.dt;
     }
@@ -608,16 +621,18 @@ function step(now: number) {
       classic.step(CLASSIC.dt, CLASSIC.iterations);
       if (flowOn) { flow.flow(classic.x, classic.B, classic.adjR, classic.adjStart, CLASSIC.dt); classic.hold = hold; }
     }
-    if (flowOn) {
-      // (its shape, for the page's report: width, height, and its lowest point above the floor under its middle)
-      const x = classic.x, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-      for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], x[3 * i + q]); hi[q] = Math.max(hi[q], x[3 * i + q]); }
-      const cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2;
-      report.shape = { W: +((hi[0] - lo[0] + hi[2] - lo[2]) / 2).toFixed(4), H: +(hi[1] - lo[1]).toFixed(4), gap: +gapAt(cx, lo[1], cz).toFixed(4), inv: classic.inverted };
-    }
     if (!classic.x.every(Number.isFinite)) { recoveries++; report.recoveries = recoveries; fault(`classical NaN (recovered, ${recoveries})`, { residual: classic.residual }); classic.x.set(good); classic.v.fill(0); }
     simT += 2 * CLASSIC.dt; clock += 2 * CLASSIC.dt;
     report.classicMs = performance.now() - t1;
+  }
+  if (flowOn) {
+    {
+      // (its shape, for the page's report: width, height, and its lowest point above the floor under its middle)
+      const x = simPos(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], x[3 * i + q]); hi[q] = Math.max(hi[q], x[3 * i + q]); }
+      const cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2;
+      report.shape = { W: +((hi[0] - lo[0] + hi[2] - lo[2]) / 2).toFixed(4), H: +(hi[1] - lo[1]).toFixed(4), gap: +gapAt(cx, lo[1], cz).toFixed(4), inv: gpu ? -1 : classic.inverted };
+    }
   }
   const c = centre(pos());
   report.at = c; report.S = cf.S; report.simAt = centre(simPos());

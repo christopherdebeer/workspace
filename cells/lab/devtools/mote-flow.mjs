@@ -4,11 +4,12 @@
 //   squash  pressed to 60% of its height for 0.2 s and let go: back to 90% in under 0.5 s, little overshoot, volume kept
 //   pull    a soft pad at its side (SIGMA·R wide) drawn out 3 body radii over 2 s, its far end held, held 1 s: long
 //           while held; let go, a quarter of it stays a moment, and it is drawn back in within 4 s
+// SOLVER=tiny|nedo: the learned solvers (their CPU references) in the classical one's place, fed the same skin and flow
 // env: F_<key> overrides FLOW (gamma, skinK, tau, yield); E (Young's modulus), H (mesh cell, m), EVERY (log steps)
 import { build } from 'esbuild';
 import { checks } from './harness.mjs';
 const dir = new URL('../client/mote/', import.meta.url).pathname;
-const out = await build({ stdin: { contents: `export * from './flow'; export * from './mesh'; export { MATTER } from './creature'; export { PHYS } from './nedo'; export { Ball, FLOOR } from './solver';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const out = await build({ stdin: { contents: `export * from './flow'; export * from './mesh'; export { MATTER, topology } from './creature'; export { PHYS, CpuNedo, parseWeights } from './nedo'; export { parseTiny } from './tiny'; export { Ball, FLOOR } from './solver';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const M = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 for (const k of Object.keys(M.FLOW)) if (process.env['F_' + k]) M.FLOW[k] = Number(process.env['F_' + k]);
 const which = process.argv[2] ?? 'all', c = checks();
@@ -16,13 +17,46 @@ const EVERY = Number(process.env.EVERY ?? 0);
 const dt = M.PHYS.dt;
 if (process.env.MU) M.FLOOR.mu = Number(process.env.MU);
 
+const SOLVER = process.env.SOLVER ?? '';
+const stats = { residual: [], cut: [], worst: 0 };
+process.on('exit', () => {
+  if (!SOLVER) return;
+  const r = stats.residual.sort((a, b) => a - b), q = (f) => r[Math.floor(f * (r.length - 1))] ?? NaN, cu = stats.cut.sort((a, b) => a - b);
+  console.log(`${SOLVER}: residual (N) median ${q(0.5).toExponential(2)}  p90 ${q(0.9).toExponential(2)}  worst ${stats.worst.toExponential(2)}; residual cut over a step, median ${cu[cu.length >> 1]?.toFixed(2)}×`);
+});
+/** tinyNeDO or NeDO (CPU) dressed as a Ball: x, v, B, adjR, adjStart, hold, inverted, step */
+function learned(mesh, mat) {
+  const top = M.topology(mesh, mat.rho), crt = { mesh, ...top };
+  const file = SOLVER === 'tiny' ? 'tiny_nedo_v2.bin' : 'nedo.bin', bin = readFileSync(new URL('../static/mote/' + file, import.meta.url));
+  const ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+  const net = SOLVER === 'tiny' ? M.parseTiny(ab) : M.parseWeights(ab), its = Number(process.env.IT ?? (SOLVER === 'tiny' ? 8 : M.PHYS.iterations));
+  const world = { waves: new Float32Array(20), grains: new Float32Array(0) };
+  const nd = new M.CpuNedo(crt, world, net, mat);
+  const T = mesh.tets, Bm = top.B;
+  const o = {
+    get x() { return nd.x; }, get v() { return nd.v; }, B: Bm, adjR: top.adjR, adjStart: top.adjStart, inverted: 0,
+    set hold(h) { nd.hold = h; }, get hold() { return nd.hold; },
+    step() {
+      nd.step(its);
+      stats.residual.push(nd.residual); stats.cut.push(nd.residualStart / Math.max(nd.residual, 1e-12)); stats.worst = Math.max(stats.worst, nd.residual);
+      let inv = 0; const x = nd.x;
+      for (let t = 0; t < mesh.nt; t++) {
+        const a = 3 * T[4 * t], d = [1, 2, 3].map((k) => [x[3 * T[4 * t + k]] - x[a], x[3 * T[4 * t + k] + 1] - x[a + 1], x[3 * T[4 * t + k] + 2] - x[a + 2]]);
+        const det = d[0][0] * (d[1][1] * d[2][2] - d[1][2] * d[2][1]) - d[0][1] * (d[1][0] * d[2][2] - d[1][2] * d[2][0]) + d[0][2] * (d[1][0] * d[2][1] - d[1][1] * d[2][0]);
+        if (det <= 0) inv++;
+      }
+      o.inverted = inv;
+    },
+  };
+  return o;
+}
 function body() {
   // the creature's core, without its spines: an ellipsoid nearly round (makeCreature's a, b, c, about)
   const a = 0.059, b = 0.051, cc = 0.053, h = Number(process.env.H ?? 0.016);
   const shape = (x, y, z) => 1 / Math.sqrt((x * x) / (a * a) + (y * y) / (b * b) + (z * z) / (cc * cc));
   const mesh = M.blobMesh(shape, a * 1.05, h);
   const mat = { ...M.MATTER, E: Number(process.env.E ?? M.FLOW.E), nu: Number(process.env.NU ?? M.FLOW.nu) };
-  const B = new M.Ball(mesh, mat); B.gravity = -M.PHYS.gravity; B.drag = M.PHYS.drag;
+  const B = SOLVER ? learned(mesh, mat) : new M.Ball(mesh, mat); B.gravity = -M.PHYS.gravity; B.drag = M.PHYS.drag;
   B.hold = { k: new Float64Array(mesh.n), kt: new Float64Array(3 * mesh.n) };
   let lo = Infinity; for (let i = 0; i < mesh.n; i++) lo = Math.min(lo, mesh.rest[3 * i + 1]);
   for (let i = 0; i < mesh.n; i++) for (let q = 0; q < 3; q++) B.x[3 * i + q] = mesh.rest[3 * i + q] - (q === 1 ? lo - 0.002 : 0);
@@ -42,7 +76,7 @@ function body() {
 }
 // (SNAP=file.json: the skin's points, side on, at every logged step, for a picture: devtools/mote-flow-plot.py)
 const snaps = [];
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 process.on('exit', () => { if (process.env.SNAP) writeFileSync(process.env.SNAP, JSON.stringify(snaps)); });
 const log = (s, tag, extra = '') => {
   if (process.env.SNAP) snaps.push({ tag, t: +s.t.toFixed(2), x: Array.from(s.mesh.surfPts, (i) => [+s.B.x[3 * i].toFixed(4), +s.B.x[3 * i + 1].toFixed(4), +s.B.x[3 * i + 2].toFixed(4)]) }); if (EVERY) { const e = s.ext(); console.log(`${tag} t ${s.t.toFixed(2)}  W ${e.W.toFixed(4)}  H ${e.H.toFixed(4)}  X ${e.X.toFixed(4)}  vol ${(s.vol() * 1e6).toFixed(1)}cm³ ${extra}`); } };

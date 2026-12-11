@@ -42,7 +42,10 @@ export class GpuNedo {
   onBad: ((why: Record<string, unknown>) => void) | null = null;
   /** whether this is tinyNeDO's network (else NeDO's own), and (if so) its coarse graph's size */
   readonly tiny: boolean; clusters = 0;
-  constructor(readonly device: GPUDevice, readonly c: Creature, readonly world: World, readonly w: Weights | Tiny, matter: Matter) {
+  /** whether it has a skin (flow.ts's tension, taken each step where the skin coasts to, as Flow.skin does) */
+  readonly skin: boolean;
+  constructor(readonly device: GPUDevice, readonly c: Creature, readonly world: World, readonly w: Weights | Tiny, matter: Matter, skin?: { gamma: number; k: number }) {
+    this.skin = !!skin && skin.gamma > 0;
     const n = (this.n = c.mesh.n), nt = c.mesh.nt;
     this.tiny = 'kind' in w;
     const g = this.tiny ? coarsen(n, c.nbrStart, c.nbr) : null;
@@ -50,7 +53,7 @@ export class GpuNedo {
     this.x = new Float32Array(3 * n);
     this.hold = new Float32Array(4 * n);
     // F: the state and the scratch
-    const fl: [string, number][] = [['x', 3 * n], ['v', 3 * n], ['pv', 3 * n], ['inert', 3 * n], ['cand', 3 * n], ['g', 3 * n], ['lg', 3 * n], ['lu', 3 * n], ['dir', 3 * n], ['hold', 4 * n], ['red', 112],
+    const fl: [string, number][] = [['x', 3 * n], ['v', 3 * n], ['pv', 3 * n], ['inert', 3 * n], ['cand', 3 * n], ['g', 3 * n], ['lg', 3 * n], ['lu', 3 * n], ['dir', 3 * n], ['hold', 4 * n], ['skin', 4 * n], ['red', 112],
       ...((g ? [['th0', 32 * n], ['tv', 32 * n], ['thl', 32 * n], ['cm', 32 * g.C], ['ch', 32 * g.C], ['co', 32 * g.C]]
         : [['e1', 96 * n], ['h', 96 * n], ['a', 96 * n], ['m', 96 * n], ['xx', 96 * n], ['y', 96 * n], ['t', 384 * n], ['nn', 96 * n], ['d1', 96 * n]]) as [string, number][])];
     let o = 0;
@@ -63,8 +66,13 @@ export class GpuNedo {
     const cdata = new Float32Array(o);
     cdata.set(w.all, this.off.wts); cdata.set(c.mass, this.off.mass); cdata.set(c.V, this.off.vol); cdata.set(c.B, this.off.B); cdata.set(c.adjR, this.off.adjR);
     cdata.set(world.waves, this.off.waves);
-    // I: the tetrahedra and the graph
-    const il: [string, Uint32Array][] = [['tets', c.mesh.tets], ['adjS', c.adjStart], ['adjT', c.adjTet], ['nbrS', c.nbrStart], ['nbr', c.nbr],
+    // I: the tetrahedra and the graph; the skin's triangles, and each point's of them
+    const sf = c.mesh.surf, sS = new Uint32Array(n + 1);
+    for (const v of sf) sS[v + 1]++;
+    for (let i = 0; i < n; i++) sS[i + 1] += sS[i];
+    const sT = new Uint32Array(sf.length), sFill = sS.slice(0, n);
+    for (let t = 0; t < sf.length / 3; t++) for (let k = 0; k < 3; k++) sT[sFill[sf[3 * t + k]]++] = t;
+    const il: [string, Uint32Array][] = [['tets', c.mesh.tets], ['adjS', c.adjStart], ['adjT', c.adjTet], ['nbrS', c.nbrStart], ['nbr', c.nbr], ['sTri', sf], ['sS', sS], ['sT', sT],
       ...(g ? [['cid', g.id], ['memS', g.memS], ['mem', g.mem], ['cS', g.cS], ['cN', g.cN]] as [string, Uint32Array][] : [])];
     o = 0;
     for (const [k, a] of il) { this.off[k] = o; o += a.length; }
@@ -80,7 +88,7 @@ export class GpuNedo {
     for (let k = 0; k < 2; k++) { this.staging.push(d.createBuffer({ size: 4 * (3 * n + 112), usage: S.MAP_READ | S.COPY_DST })); this.busy.push(false); }
 
     const mu = matter.E / (2 * (1 + matter.nu)), lambda = (matter.E * matter.nu) / ((1 + matter.nu) * (1 - 2 * matter.nu)) + mu;
-    const consts = { mu, lambda, alpha: 1 + mu / lambda };
+    const consts = { mu, lambda, alpha: 1 + mu / lambda, gamma: this.skin ? skin!.gamma : 0, skinK: this.skin ? skin!.k : 0 };
     const layout = d.createBindGroupLayout({ entries: [
       { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
       { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
@@ -91,7 +99,7 @@ export class GpuNedo {
     // (the shader's compile messages, warnings and errors, for the page to log)
     this.compiled = module.getCompilationInfo().then((info: any) => info.messages.map((m: any) => `${m.type} ${m.lineNum}:${m.linePos} ${m.message}`)).catch(() => []);
     const pl = d.createPipelineLayout({ bindGroupLayouts: [layout] });
-    for (const k of ['predict', 'grad', 'rms', 'apply', 'finish', 'shift', ...(this.tiny ? TINY_KERNELS : NEDO_KERNELS)])
+    for (const k of ['predict', 'skin', 'grad', 'rms', 'apply', 'finish', 'shift', ...(this.tiny ? TINY_KERNELS : NEDO_KERNELS)])
       this.pipes[k] = d.createComputePipeline({ layout: pl, compute: { module, entryPoint: k } });
     this.group = d.createBindGroup({ layout, entries: [0, 1, 2, 3].map((b) => ({ binding: b, resource: { buffer: [this.F, this.C, this.I, this.U][b] } })) });
     this.setGrains(world.grains);
@@ -163,6 +171,7 @@ export class GpuNedo {
     if (this.pendingShift) { go('shift', n); }
     for (let s = 0; s < steps; s++) {
       go('predict', n);
+      if (this.skin) go('skin', n);
       for (let it = 0; it < iterations; it++) {
         go('grad', n); pass.setPipeline(this.pipes.rms); pass.dispatchWorkgroups(1);
         if (this.tiny) {
@@ -229,7 +238,8 @@ const NEDO_KERNELS = ['enc0', 'enc2', 'ln1', 'agg', 'proj', 'ln2', 'mlp0', 'mlp2
 const TINY_KERNELS = ['tEnc', 'tPool', 'tHop1', 'tHop2', 'tUpd', 'tScale'];
 
 /** the WGSL: every kernel, with the buffers' offsets and the network's shape written in */
-export function shader(off: Record<string, number>, n: number, w: Weights | Tiny, m: { mu: number; lambda: number; alpha: number }, clusters = 0): string {
+export function shader(off: Record<string, number>, n: number, w: Weights | Tiny, m: { mu: number; lambda: number; alpha: number; gamma?: number; skinK?: number }, clusters = 0): string {
+  const sk = m.gamma ?? 0, skK = m.skinK ?? 0;
   const c = (k: string) => `${off[k]}u`;
   const f = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : v.toExponential(9));
   void LAYOUT;
@@ -241,6 +251,7 @@ struct Params { dt: f32, gravity: f32, drag: f32, cr: f32, ck: f32, friction: f3
 @group(0) @binding(3) var<uniform> P: Params;
 const N = ${n}u;
 const MU = ${f(m.mu)}; const LAMBDA = ${f(m.lambda)}; const ALPHA = ${f(m.alpha)};
+const SKIN_G = ${f(sk)}; const SKIN_K = ${f(skK)};
 var<workgroup> wsum: array<f32, 256>;
 var<workgroup> wvec: array<f32, 96>;
 
@@ -300,6 +311,30 @@ fn contact(gap: f32, nrm: vec3f, slip: vec3f) -> vec3f {
   st3(${c('cand')}, i, x + clipMove(x, d) * d);
 }
 
+/** the skin's pull on a point (flow.ts's Flow.skin): −γ ∂A/∂p over its triangles, all taken where they coast to
+ *  (x + v dt), and held there with stiffness SKIN_K: into skin (k·y + f, k), as a finger's hold is */
+fn coast(i: u32) -> vec3f { return ld3(${c('x')}, i) + P.dt * ld3(${c('v')}, i); }
+@compute @workgroup_size(64) fn skin(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= N) { return; }
+  let s0 = I[${c('sS')} + i]; let s1 = I[${c('sS')} + i + 1u];
+  let hb = ${c('skin')} + 4u * i;
+  if (s0 == s1) { F[hb] = 0.0; F[hb + 1u] = 0.0; F[hb + 2u] = 0.0; F[hb + 3u] = 0.0; return; }
+  var f = vec3f(0.0);
+  for (var e = s0; e < s1; e++) {
+    let t = I[${c('sT')} + e];
+    let a = I[${c('sTri')} + 3u * t]; let b = I[${c('sTri')} + 3u * t + 1u]; let cc = I[${c('sTri')} + 3u * t + 2u];
+    let xa = coast(a); let xb = coast(b); let xc = coast(cc);
+    let nr = cross(xb - xa, xc - xa); let l = length(nr);
+    if (l < 1e-14) { continue; }
+    // (∂A/∂p = ½ n̂ × the edge opposite p, in winding order)
+    var ed = xb - xa;
+    if (i == a) { ed = xc - xb; } else if (i == b) { ed = xa - xc; }
+    f -= 0.5 * SKIN_G * cross(nr / l, ed);
+  }
+  let y = coast(i);
+  F[hb] = SKIN_K * y.x + f.x; F[hb + 1u] = SKIN_K * y.y + f.y; F[hb + 2u] = SKIN_K * y.z + f.z; F[hb + 3u] = SKIN_K;
+}
+
 @compute @workgroup_size(64) fn grad(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= N) { return; }
   let p = ld3(${c('cand')}, i); let x = ld3(${c('x')}, i); let inert = ld3(${c('inert')}, i);
@@ -328,6 +363,7 @@ fn contact(gap: f32, nrm: vec3f, slip: vec3f) -> vec3f {
   }
   let hb = ${c('hold')} + 4u * i; let hk = F[hb + 3u];
   if (hk > 0.0) { g += hk * p - vec3f(F[hb], F[hb + 1u], F[hb + 2u]); }
+  if (SKIN_K > 0.0) { let sb = ${c('skin')} + 4u * i; let sk = F[sb + 3u]; if (sk > 0.0) { g += sk * p - vec3f(F[sb], F[sb + 1u], F[sb + 2u]); } }
   st3(${c('g')}, i, g);
 }
 

@@ -78,7 +78,7 @@ export function grownShape(c: Creature, k: number): Float64Array {
   return B;
 }
 
-function topology(mesh: TetMesh, rho: number) {
+export function topology(mesh: TetMesh, rho: number) {
   const { n, nt, tets: T, rest } = mesh;
   const mass = new Float64Array(n), V = new Float64Array(nt), B = new Float64Array(9 * nt);
   const count = new Uint32Array(n + 1);
