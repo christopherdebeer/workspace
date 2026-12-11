@@ -170,9 +170,9 @@ function lost(why: string) {
 let want: Net = qs.get('solver') === 'nedo' ? 'nedo' : 'tiny';
 async function startGpu(): Promise<string> {
   if (qs.get('solver') === 'classic') return 'classical solver (asked for)';
-  // (the liquid body runs on the classical solver unless a network is asked for: ?solver=tiny or ?solver=nedo, with its
-  // skin on the GPU, its flow and oozing on the CPU each frame)
-  if (flowOn && !qs.get('solver')) return 'classical solver (the liquid body; ?solver=tiny to try the network)';
+  // (the liquid body starts on the classical solver unless a network is asked for (?solver=tiny or ?solver=nedo); the
+  // networks are made all the same, for the button: on them its skin is the GPU's, its flow and oozing the CPU's)
+  const startClassic = flowOn && !qs.get('solver');
   const nav = navigator as Navigator & { gpu?: GPU };
   if (!nav.gpu) return 'no WebGPU here: the classical solver';
   const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -197,7 +197,7 @@ async function startGpu(): Promise<string> {
   const from = carry ?? classic.x;
   for (const g of Object.values(gpus)) g.setState(from, centre(from));
   carry = null;
-  gpu = gpus[want]!; mode = want; iterations = its[want];
+  if (startClassic) { gpu = null; mode = 'classic'; } else { gpu = gpus[want]!; mode = want; iterations = its[want]; }
   report.adapter = (adapter as GPUAdapter & { info?: { vendor?: string; architecture?: string } }).info?.vendor ?? 'webgpu';
   report.clusters = gpus.tiny!.clusters;
   return '';

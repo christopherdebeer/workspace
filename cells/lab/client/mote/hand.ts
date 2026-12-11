@@ -47,7 +47,7 @@ export const HAND = {
  *  comes after only by its own flow and skin, not hauled (broad, tow small), and is never rolled hand over hand (slip
  *  far); a finger held still on it presses it down from the top, against the ground */
 export const LIQUID: Partial<typeof HAND> & { press: number; pressAfter: number; pressSlop: number; pressIn: number; pressK: number; pressReach: number } = {
-  local: 0.12, broad: 20, tow: 120, slip: 0.4, drop: 9, far: 0.3,
+  local: 0.05, broad: 50, tow: 120, slip: 0.4, drop: 9, far: 0.3,
   /** a press: how deep (body radii), after how long still (s), still meaning moved less than this (m), how long it takes to go in (s) */
   press: 0.45, pressAfter: 0.22, pressSlop: 0.006, pressIn: 0.12,
   /** a press is a fingertip pushed in, not skin drawn out: this much stiffer, over this much wider a patch */
