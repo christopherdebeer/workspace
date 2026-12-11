@@ -47,7 +47,7 @@ export const HAND = {
  *  comes after only by its own flow and skin, not hauled (broad, tow small), and is never rolled hand over hand (slip
  *  far); a finger held still on it presses it down from the top, against the ground */
 export const LIQUID: Partial<typeof HAND> & { press: number; pressAfter: number; pressSlop: number; pressIn: number; pressK: number; pressReach: number } = {
-  local: 0.05, broad: 50, tow: 120, slip: 0.4, drop: 9, far: 0.3,
+  local: 0.05, broad: 50, tow: 45, lead: 0.018, slip: 0.4, drop: 9, far: 0.3,
   /** a press: how deep (body radii), after how long still (s), still meaning moved less than this (m), how long it takes to go in (s) */
   press: 0.45, pressAfter: 0.22, pressSlop: 0.006, pressIn: 0.12,
   /** a press is a fingertip pushed in, not skin drawn out: this much stiffer, over this much wider a patch */
@@ -89,8 +89,17 @@ export class Hand {
 
   get holding() { return this.grips.size > 0; }
 
-  private patch(x: ArrayLike<number>, p: number[]) {
-    const pts: number[] = [], ws: number[] = [], r = this.H.reach * this.scale;
+  /** A single deliberate pull gives the liquid body's opposite contact patch purchase. */
+  pullDirection(): [number, number] | null {
+    if (!this.liquid || this.grips.size !== 1) return null;
+    const grip = this.grips.values().next().value!;
+    if (!grip.moved || grip.thrown) return null;
+    const x = grip.want[0]-grip.p0[0], z = grip.want[2]-grip.p0[2], length = Math.hypot(x,z);
+    return length > LIQUID.pressSlop*this.scale ? [x/length,z/length] : null;
+  }
+
+  private patch(x: ArrayLike<number>, p: number[], reach = this.H.reach) {
+    const pts: number[] = [], ws: number[] = [], r = reach * this.scale;
     for (const i of this.c.mesh.surfPts) {
       const d = Math.hypot(x[3 * i] - p[0], x[3 * i + 1] - p[1], x[3 * i + 2] - p[2]);
       if (d < r) { pts.push(i); ws.push((1 - (d * d) / (r * r)) ** 2); }
@@ -106,7 +115,7 @@ export class Hand {
 
   grab(id: number, p: [number, number, number], x: ArrayLike<number>, now: number, clock: number, sx = 0, sy = 0, into?: number[]) {
     this.settle();
-    const { pts, w } = this.patch(x, p);
+    const { pts, w } = this.patch(x, p, this.H.reach*(this.liquid ? 0.64 : 1));
     const C = this.middle(x);
     this.grips.set(id, { id, pts, w, want: [...p], plane: p[1], trail: [[now, ...p]], thrown: null, sx, sy, off: [p[0] - C[0], p[2] - C[2]], born: clock, p0: [...p], moved: false, into: into ? [into[0], into[1], into[2]] : [0, -1, 0] });
   }
@@ -252,9 +261,10 @@ export class Hand {
     {
       const dl = Math.hypot(d[0], d[1], d[2]), m = dl > this.H.local * S ? (this.H.local * S) / dl : 1;
       const loc = d.map((v) => v * m);
+      const stiffness = this.H.k * (this.liquid && g.moved && !g.thrown ? 2.5 : 1) * S * S;
       // the patch, by at most `local`
       g.pts.forEach((i, q) => {
-        const ki = this.H.k * S * S * g.w[q];
+        const ki = stiffness * g.w[q];
         k[i] += ki;
         for (let c = 0; c < 3; c++) kt[3 * i + c] += ki * (x[3 * i + c] + loc[c]);
       });

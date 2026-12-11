@@ -1,10 +1,8 @@
 # Mote
 
-A soft creature on the floor of a drop of water, seen as a darkfield microscope sees: the floor dark, edges and clear
-things glowing. There are three ways to be with it, and they overlap:
+A soft creature on wet grit at the bottom of a drop of water. The opening view is low enough to see the grit through its clear skin.
 
-- **Manipulate.** Roll it, stretch it, squash it, catch it, spin it, throw it. A finger on it takes hold of the skin
-  under it; a swipe rolls it under your fingertip, a flick throws it, a still finger catches it (the hand, below).
+- **Manipulate.** Drag the side to draw out a lobe. The rear grips the bed until the contact slips. Release the skin and it draws back. Hold still to press. The spined jelly in `?jelly` can also roll and spin.
 - **Inhabit.** It feeds, carries what sticks to it, escapes what hunts it. Rolled through loose grit and scraps, it
   picks them up, and what it carries changes how it rolls.
 - **Observe.** Leave it alone and it goes about its own business, crawling toward food, among ciliates that graze,
@@ -25,11 +23,7 @@ step costs the same wherever it is. The renderer draws the chunks in view: near 
 the floor as a grid round where you look, its height worked out in the vertex shader from the same four waves the
 solvers use.
 
-Everything comes from the seed (`?seed=7` is the default): the floor's undulation, the density field, the grains, the
-gates, the food, and the creature itself: a nearly round body bristling with 26–35 short, narrow feet all round it,
-so that pulled over the floor it walks on them, or rolls; filled with tetrahedra, as soft as jelly a little set
-(5 kPa). Inside it are a nucleus, round vesicles and long mitochondria, each an irregular blob fixed point by point
-in its tetrahedra (as the skin is), so they squash, stretch and shear with it rather than riding along as balls.
+The seed (`?seed=7` by default) determines the floor, grains, gates, food and creature. The default body is a smooth drop with surface tension. Its tetrahedra give way slowly under a sustained pull. The spined jelly has 26–35 short feet and a stiffness of 5 kPa. Both carry their skin, nucleus and inclusions in the tetrahedral mesh.
 
 The food is soft too, by itself: each piece an irregular jelly lying on the floor, every point on a spring to its
 place and pulled by its neighbours, dented where the creature presses on it and wobbling back. Reached, it is
@@ -39,7 +33,7 @@ contact, so the food's jelly is its own small spring model, pushed by the creatu
 
 ## The solver: NeDO
 
-The body is stepped by **NeDO**, the Neural Deformable Optimizer of Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles
+Either body can be stepped by **NeDO**, the Neural Deformable Optimizer of Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles
 Macklin and Anka He Chen ([project](https://zhoujingyu.com/nedo/) ·
 [paper](https://zhoujingyu.com/nedo.pdf) · [code](https://github.com/zhojyu/nedo)), using their published pretrained
 checkpoint (`2026-12-05.pt`, Apache License 2.0; the licence is served beside the weights as `NEDO-LICENSE.txt`).
@@ -84,33 +78,19 @@ does. The next batch goes to the GPU only once the last is done, and no more ste
 readout gives frames a second, the creature's time against ours (sim ×1.00 is real time), the GPU's time a step, and
 the residual at the start and end of the last step. Friction is 1.0 (their 0.6): the feet have to grip.
 
-## The look: volumetric darkfield
+## The macro view
 
-Not a microscope's optics exactly, but its way with matter and light: a black field, and only what scatters light
-seen. Nothing in the look fakes a deformation; everything it adds is carried by the solver's tetrahedra.
+The Gen 2 film's four-second frame guided the opening view. Its amber nucleus sits low in a cloudy drop, a narrow strip of light catches one shoulder, and the nearest wet grains overlap its base. In the 8.5-second frame the main body keeps its pigment as the reaching tip clears. The earlier Mote view placed a roughly 105-pixel creature in a 1080-pixel frame. The high camera made the contact patch and the depth between inclusions hard to see.
 
-- **The membrane** is thin and neutral, its edge fringed by a little dispersion, lit unevenly, with glints from a ring
-  of light round the field. The skin is smoothed apart from the solver's mesh (a Taubin filter: rounds the feet into
-  folds of one membrane without shrinking it), and textured in its rest coordinates, so its detail doesn't swim as it
-  squashes and rolls.
-- **The cytoplasm** is as dense as it is thick: the skin's back faces are drawn first, at half resolution, to a
-  texture of how far each ray goes before it leaves the body, and light through it falls off as e^(−σd). A stretched
-  foot all but vanishes; the middle is milky.
-- **Granules**, 1,100 of them, are fixed at random in its tetrahedra (chosen by volume) and drawn as points: most
-  tiny specks, a few larger, refracting rings.
-- **Organs**: the nucleus pale, its chromatin mottled, its boundary double; inclusions olive, amber and pale green, a
-  few clear; four clear vacuoles, one large. All textured in rest space.
-- **The world** is drawn richer than it collides: grains of glassy mineral (fractures, inclusions, glints), warm
-  sediment and milky silt, a little irregular over the same collision spheres; a floor of detritus; food as
-  golden-green clumps; motes drifting in the water that spread into dim discs away from the plane in focus; long
-  filaments over the floor.
-- **Distance** dims and greys things as they fall out of the field's best light, measured against the distance to
-  where you're looking, not from the eye: drawn back, the whole field stays lit (it used to go dark, since everything
-  was then far from the eye).
+The renderer measures where each camera ray enters and exits the moving membrane. Light scatters through that column of fluid, then the renderer places the amber nucleus, olive inclusions and clear vacuoles at their depths. In close views the membrane bends the resulting image. A thin lobe bends and scatters less light than the rounded body.
+
+At full quality 1,600 granules travel with the tetrahedra. They collect in bands with clear spaces between them. Granules near the skin stay sharp over the softer inclusions. The wet gravel uses a seeded, mipmapped sand texture, irregular quartz and sediment fragments, and a shadow fitted to the body's lowest points. The focal plane follows the creature. The distant light and its reflections come from a small panorama assembled from unoccupied mineral areas of the Gen 2 frames at 4, 15.5, 18.5 and 21.5 seconds.
+
+Open `?play` for the new view, `?play&study=5` for the previous rendering, or `?play&dist=0.058` for a close look at the interior.
 
 ## The other network: tinyNeDO
 
-It now starts on **tinyNeDO** v2 (wrong-nebula/tinyNeDO, Apache-2.0; its notice is in `mote/TINYNEDO-NOTICE.txt`,
+The spined jelly starts on **tinyNeDO** v2 (wrong-nebula/tinyNeDO, Apache-2.0; its notice is in `mote/TINYNEDO-NOTICE.txt`,
 its licence in `mote/TINYNEDO-LICENSE.txt`), a distillation of NeDO a tenth the size: 11,272 weights against
 113,574, 32 channels wide against 96. It reads the same nine features a point and gives the same outputs (a direction
 a point, a step size a body), so it drops into the same step: the gradient, the network, the clipped move. What it
@@ -330,7 +310,8 @@ body, the water and the floor: their physics is in their weights.
 
 - `seed=23`: another world and creature
 - `q=high`: a finer body (h = 13 mm, sharper feet, at some cost in speed)
-- `solver=classic`: the classical solver from the start; `solver=nedo`: NeDO's own network
+- The liquid body starts with the classical solver. On a WebGPU device, `solver=tiny` and `solver=nedo` run the liquid on tinyNeDO and NeDO respectively.
+- `jelly` starts the spined body with tinyNeDO on WebGPU. The same solver options apply to it.
 - `it=30`: the network's iterations per step (also the menu at the top; each network keeps its own, 8 for
   tinyNeDO and 15 for NeDO by default)
 - `near`: start beside the nearest piece of food

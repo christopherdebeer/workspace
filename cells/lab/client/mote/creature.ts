@@ -28,7 +28,7 @@ export interface Matter { E: number; nu: number; rho: number }
 /** soft as jelly a little set: Young's modulus 5 kPa (it was 40) */
 export const MATTER: Matter = { E: 5e3, nu: 0.4, rho: 1000 };
 
-export function makeCreature(seed: number, h = 0.0165, smooth = false): Creature {
+export function makeCreature(seed: number, h = 0.0165, smooth = false, macro = false): Creature {
   const r = seeded(seed * 40503 + 17);
   // nearly round, so that it rolls
   const a = 0.055 + 0.008 * r(), b = 0.048 + 0.006 * r(), c = 0.05 + 0.006 * r();
@@ -54,7 +54,7 @@ export function makeCreature(seed: number, h = 0.0165, smooth = false): Creature
   const mesh = blobMesh(shape, R * 1.05, h);
   const skin = skinOf(mesh, 4, shape);
   const core: Shape = (x, y, z) => 1 / Math.sqrt((x * x) / (a * a) + (y * y) / (b * b) + (z * z) / (c * c));
-  return { ...topology(mesh, MATTER.rho), mesh, skin, shape, inner: organelles(mesh, shape, r), hue: r(), core };
+  return { ...topology(mesh, MATTER.rho), mesh, skin, shape, inner: macro ? macroOrganelles(mesh, r) : organelles(mesh, shape, r), hue: r(), core };
 }
 
 /**
@@ -106,6 +106,29 @@ export function topology(mesh: TetMesh, rho: number) {
 }
 
 /** the nucleus, near the middle, and organelles scattered inside, each an irregular blob fixed in the tetrahedra */
+function macroOrganelles(mesh: TetMesh, r: () => number): Creature['inner'] {
+  // Large inclusions occupy different depths. The smaller bodies leave clear fluid at the poles.
+  const { rest, tets, nt } = mesh;
+  const turn = (r() - 0.5) * 1.1, cs = Math.cos(turn), sn = Math.sin(turn);
+  const centre = (x: number, y: number, z: number) => [cs*x-sn*z, y, sn*x+cs*z];
+  const core = blob(r, 3, 4, 0.12);
+  const nucleus = embed(rest, tets, nt, placed(core, centre(-0.008, -0.009, -0.010), [0.018, 0.017, 0.017], r), core.tris);
+  const lobes = [
+    [0.003, 0.014, 0.017, 0.0105], [0.005, 0.020, -0.012, 0.0083],
+    [-0.005, -0.015, 0.026, 0.0081], [0.013, -0.008, 0.006, 0.0075],
+    [0.018, 0.003, -0.025, 0.0062], [-0.022, 0.016, 0.001, 0.0037],
+    [-0.020, -0.006, -0.029, 0.0033], [0.024, 0.016, 0.005, 0.0044],
+    [0.010, -0.026, -0.011, 0.0036], [-0.024, 0.005, 0.021, 0.0042],
+  ];
+  const points: number[] = [], grain = blob(r, 2, 3, 0.12);
+  for (const [x, y, z, radius] of lobes) {
+    const jitter = () => (r() - 0.5) * 0.004;
+    points.push(...placed(blob(r, 2, 4, 0.16), centre(x+jitter(), y+jitter(), z+jitter()), [radius, radius*0.93, radius*1.03], r));
+  }
+  const bodies = embed(rest, tets, nt, Float64Array.from(points), repeat(grain.tris, grain.n, lobes.length));
+  return { nucleus, bodies, count: lobes.length };
+}
+
 function organelles(mesh: TetMesh, shape: Shape, r: () => number): Creature['inner'] {
   const { rest, tets, nt } = mesh;
   const nb = blob(r, 3, 5, 0.35), at = [0.01 * (r() - 0.5), 0.003, 0.01 * (r() - 0.5)];

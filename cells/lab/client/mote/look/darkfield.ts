@@ -23,6 +23,8 @@ import { finest, floorHeight, MIN_GRAIN } from '../world';
 import { icosphere } from '../mesh';
 import { blob, carry, embed, normals, placed, type Embedded } from '../blobs';
 import { seeded } from '../../kit/rng';
+import * as macro from './macro';
+import { sedimentTexture } from './sediment';
 
 export interface DarkScene {
   world: World; creature: Creature; seed: number;
@@ -37,7 +39,7 @@ export interface DarkScene {
   /** each food point's place on its blob (for its texture), as the food slots are given out */
   foodRest: Float32Array;
   /** the wild things: spheres (x, y, z, r) and their looks (kind, phase, glow, alpha), and how many */
-  critters?: { inst: Float32Array; look: Float32Array; count: number; softPos: Float32Array; softRest: Float32Array; softLook: Float32Array; softTris: Uint32Array; softCount: number; softMax: number };
+  critters?: { inst: Float32Array; look: Float32Array; count: number; matterStart: number; softPos: Float32Array; softRest: Float32Array; softLook: Float32Array; softTris: Uint32Array; softCount: number; softMax: number };
 }
 export interface View { vp: Float32Array; eye: number[]; fwd: number[]; at: number[]; w: number; h: number; now: number; fovY: number }
 
@@ -93,9 +95,11 @@ const study = typeof location === 'undefined' ? null : new URLSearchParams(locat
 const detailed = !firstStudy && study !== '2';
 const optical = detailed && study !== '3';
 const material = optical && study !== '4';
+export const macroLook = material && study !== '5';
+const floorDivisions = macroLook ? 112 : 240;
 // The liquid mesh already has a smooth rest surface. Preserve its new folds and
 // narrow reaches; the old spiny body retains its original rounding.
-const expressive = material && study !== '5' && typeof location !== 'undefined' && !new URLSearchParams(location.search).has('jelly');
+const expressive = macroLook && typeof location !== 'undefined' && !new URLSearchParams(location.search).has('jelly');
 
 // RG holds the exit depth, BA the entry depth. Both are linear distances
 // along the camera axis. Convert their difference to distance along the ray.
@@ -514,7 +518,7 @@ void main(){
     a = 0.85;
   }
   c = depthCue(c, d);
-  o = vec4(c * vG.w, a * vG.w);
+  o = vec4(c * vG.w, a * vG.w * ${macroLook ? 'fade(d)' : '1.0'});
 }`;
 const LINE_VS = `#version 300 es
 in vec3 aPos; uniform mat4 uVP; out float vD; uniform vec3 uEye;
@@ -556,15 +560,45 @@ export class Darkfield {
   private vacE: Embedded;
   private granTet: Uint32Array; private granW: Float32Array; private granP: Float32Array;
   private bodPer: number;
+  private sand: WebGLTexture | null = null;
+  private habitat: WebGLTexture | null = null;
+  private loose: Vao | null = null;
 
   constructor(private gl: WebGL2RenderingContext, private s: DarkScene, quality = 1) {
     const { creature: c, world } = s, T = c.mesh.tets, rest = c.mesh.rest;
-    for (const [k, vs, fs] of [['floor', FLOOR_VS, FLOOR_FS], ['grain', GRAIN_VS, GRAIN_FS], ['food', MESH_VS, FOOD_FS], ['organ', MESH_VS, ORGAN_FS], ['thick', MESH_VS, THICK_FS], ['skin', MESH_VS, SKIN_FS], ['point', POINT_VS, POINT_FS], ['line', LINE_VS, LINE_FS], ['critter', CRITTER_VS, CRITTER_FS], ['soft', SOFT_VS, CRITTER_FS], ['label', LABEL_VS, LABEL_FS]] as const) this.progs[k] = this.program(vs, fs);
+    const surface = HEAD + macro.illumination;
+    for (const [k, vs, fs] of [
+      ['floor', FLOOR_VS, macroLook ? surface + macro.soil : FLOOR_FS],
+      ['grain', macroLook ? '#version 300 es\n' + NOISE + macro.grainVertex : GRAIN_VS, macroLook ? surface + macro.stone : GRAIN_FS],
+      ['organ', MESH_VS, macroLook ? surface + ENTRY + macro.organ : ORGAN_FS],
+      ['skin', MESH_VS, macroLook ? surface + macro.membrane : SKIN_FS],
+      ['point', POINT_VS, macroLook ? '#version 300 es\nprecision highp float;\nout vec4 o;\n' + ENTRY + macro.particles : POINT_FS],
+      ['thick', MESH_VS, THICK_FS], ['food', MESH_VS, macroLook ? surface + macro.food : FOOD_FS], ['line', LINE_VS, LINE_FS],
+      ['critter', CRITTER_VS, CRITTER_FS], ['soft', SOFT_VS, CRITTER_FS], ['label', LABEL_VS, LABEL_FS],
+    ]) this.progs[k] = this.program(vs, fs);
+    if (macroLook) {
+      this.progs.sky = this.program(macro.skyVertex, surface + macro.skyFragment);
+      this.sand = sedimentTexture(gl, s.seed);
+      this.habitat = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D,this.habitat);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array([29,25,23]));
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.activeTexture(gl.TEXTURE0);
+      const image = new Image();
+      image.onload = () => {
+        gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D,this.habitat);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,image);
+        gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+        gl.activeTexture(gl.TEXTURE0);
+      };
+      image.src = (document.documentElement.dataset.assets ?? '')+'mineral-light.jpg';
+    }
     const r = seeded(s.seed * 104729 + 11);
 
     // the floor: a grid over [-1, 1]², stretched round where we look by its shader
     this.floor = (() => {
-      const N = 240, p = new Float32Array(3 * (N + 1) * (N + 1));
+      const N = floorDivisions, p = new Float32Array(3 * (N + 1) * (N + 1));
       for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) p.set([(2 * i) / N - 1, 0, (2 * j) / N - 1], 3 * (j * (N + 1) + i));
       const idx = new Uint32Array(6 * N * N);
       let q = 0;
@@ -576,11 +610,15 @@ export class Darkfield {
     const ico = icosphere(1, 3), ico1 = icosphere(1, 1);
     this.grains = this.vao({ aPos: Float32Array.from(ico.pos) }, ico.tris, { aInst: new Float32Array(4) });
     this.grainsFar = this.vao({ aPos: Float32Array.from(ico1.pos) }, ico1.tris, { aInst: new Float32Array(4) });
-    const chip = icosphere(1, 0);
+    const chip = icosphere(1, macroLook ? 1 : 0);
     this.bed = this.vao({ aPos: Float32Array.from(chip.pos) }, chip.tris, { aInst: new Float32Array(4) });
     // the wild things
     if (s.critters) {
       const ic = icosphere(1, 2); this.crit = this.vao({ aPos: Float32Array.from(ic.pos) }, ic.tris, { aInst: s.critters.inst, aG: s.critters.look }); this.crit.instances = 0;
+      if (macroLook) {
+        this.progs.loose = this.program(CRITTER_VS,surface+'\n#define LOOSE\n'+macro.stone);
+        this.loose = this.vao({ aPos: Float32Array.from(ic.pos) },ic.tris,{ aInst: s.critters.inst, aG: s.critters.look });
+      }
       const k = s.critters; this.softN = new Float32Array(k.softPos.length);
       this.soft = this.vao({ aPos: k.softPos, aNrm: this.softN, aRest: k.softRest }, k.softTris, undefined, true, { aG: k.softLook });
     }
@@ -625,7 +663,7 @@ export class Darkfield {
     this.skin = this.vao({ aPos: this.skinS, aNrm: this.skinN, aRest: Float32Array.from(sk.rest) }, sk.tris, undefined, true);
     // the granules: in tetrahedra chosen by volume, at random places in them
     {
-      const N = Math.round(1100 * quality), cum = new Float64Array(c.mesh.nt);
+      const N = Math.round((macroLook ? 1600 : 1100) * quality), cum = new Float64Array(c.mesh.nt);
       let tot = 0; for (let t = 0; t < c.mesh.nt; t++) { tot += c.V[t]; cum[t] = tot; }
       this.granTet = new Uint32Array(N); this.granW = new Float32Array(4 * N); this.granP = new Float32Array(3 * N);
       const g = new Float32Array(4 * N);
@@ -636,6 +674,18 @@ export class Darkfield {
         for (let k = 0; k < 4; k++) this.granW[4 * i + k] = e[k] / es;
         const big = r() < 0.06;
         g.set([big ? 0.0018 + 0.0022 * r() : 0.00035 + 0.0011 * r() ** 3, 0.25 + 0.75 * r(), r(), big ? 1 : 0], 4 * i);
+        if (macroLook) {
+          // Two looping bands in rest space give the fine fraction flocks and clear gaps.
+          // Barycentric anchors carry those bands into the lobe during a pull.
+          let x = 0, y = 0, z = 0;
+          for (let j = 0; j < 4; j++) {
+            const q = 3*T[4*lo+j], w = this.granW[4*i+j];
+            x += rest[q]*w; y += rest[q+1]*w; z += rest[q+2]*w;
+          }
+          const flock = Math.max(0, Math.sin(95*x+2.6*Math.sin(47*z))+0.74*Math.cos(83*y-41*z));
+          g[4*i] *= big ? 1.34 : 0.95+0.61*flock;
+          g[4*i+1] *= 0.73+0.75*flock;
+        }
       }
       this.gran = this.vao({ aPos: this.granP }, null, undefined, true, { aG: g }, N);
     }
@@ -658,7 +708,7 @@ export class Darkfield {
     // (moved a fifth of the way across what it sees, or grown or shrunk a little: gathered again)
     const step = 0.2 * see, key = `${Math.floor(at[0] / step)},${Math.floor(at[2] / step)},${Math.round(Math.log(see) * 12)}`;
     // (the floor's patch: moved in whole steps of its finest cells, so its grid doesn't swim)
-    const S = Math.max(2.5 * sz, see + 0.5 * sz), cell = (0.4 * S) / 240;
+    const S = Math.max(2.5 * sz, see + 0.5 * sz), cell = (0.4 * S) / floorDivisions;
     this.patch = [Math.round(at[0] / cell) * cell, Math.round(at[2] / cell) * cell, S];
     // Refresh independently of the large terrain chunks so the fine bed follows a close view.
     const stride = 0.16*sz;
@@ -677,6 +727,20 @@ export class Darkfield {
         const ix = Math.floor(at[0]/tile), iz = Math.floor(at[2]/tile);
         for (let i=ix-reach;i<=ix+reach;i++) for (let j=iz-reach;j<=iz+reach;j++) {
           const rand = seeded(this.s.seed ^ Math.imul(i,73856093) ^ Math.imul(j,19349663) ^ Math.imul(k,83492791));
+          if (macroLook) {
+            // Gravel fills the gaps between the finer drifts. Bury the larger fragments
+            // so their broken faces emerge from the bed without covering the contact patch.
+            const gravel = seeded(Math.imul(i,2654435761) ^ Math.imul(j,1597334677) ^ k ^ this.s.seed);
+            for (let row = 0; row < 5; row++) for (let col = 0; col < 5; col++) {
+              const x = (i + (col+gravel())/5)*tile, z = (j + (row+gravel())/5)*tile;
+              const radius = unit*(0.004+0.022*gravel()**1.9);
+              const coverage = Math.min(1, Math.max(0, reach-Math.hypot(x-at[0],z-at[2])/tile));
+              if (coverage && radius > focus*0.0015) {
+                const y = floorHeight(world.waves,x,z) + radius*(0.94*coverage*strength-1.22);
+                chips.push(x,y,z,-radius);
+              }
+            }
+          }
           if (rand()<0.17) continue;
           const x0=(i+rand())*tile, z0=(j+rand())*tile, angle=rand()*6.283;
           const ca=Math.cos(angle), sa=Math.sin(angle);
@@ -750,7 +814,8 @@ export class Darkfield {
         // Keep a rounded core while carrying the broad strain of the body.
         for (let i=start;i<start+3*per;i+=3) {
           const dx=points[i]-x, dy=points[i+1]-y, dz=points[i+2]-z;
-          const scale=0.56+0.44*Math.min(1.9,0.020*size/Math.max(1e-9,Math.hypot(dx,dy,dz)));
+          const round = macroLook ? 0.65 : 0.44, radius = macroLook ? 0.0168 : 0.020;
+          const scale=1-round+round*Math.min(1.9,radius*size/Math.max(1e-9,Math.hypot(dx,dy,dz)));
           points[i]=x+dx*scale; points[i+1]=y+dy*scale; points[i+2]=z+dz*scale;
         }
       }
@@ -788,8 +853,10 @@ export class Darkfield {
     for (const tex of [colour,depth]) {
       const z=tex===depth;
       gl.bindTexture(gl.TEXTURE_2D,tex);
-      gl.texStorage2D(gl.TEXTURE_2D,1,z?gl.DEPTH_COMPONENT24:gl.RGBA8,w,h);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,z?gl.NEAREST:gl.LINEAR);
+      const mips = !z && macroLook ? 1+Math.floor(Math.log2(Math.max(w,h))) : 1;
+      // The opaque canvas has RGB channels. Copying its image into an RGBA texture is invalid in WebGL.
+      gl.texStorage2D(gl.TEXTURE_2D,mips,z?gl.DEPTH_COMPONENT24:macroLook?gl.RGB8:gl.RGBA8,w,h);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,z?gl.NEAREST:mips>1?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,z?gl.NEAREST:gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -822,10 +889,28 @@ export class Darkfield {
       float z=texture(depth,uv).r;
       gl_FragDepth=z;
       float distanceZ=projection.y/(2.0*z-1.0-projection.x);
+      float shade=1.0;
+      vec2 gradient=vec2(dFdx(distanceZ),dFdy(distanceZ));
+      if(optical.w>0.0 && abs(distanceZ-optical.x)<0.36*optical.y){
+        // A pebble blocks light at its foot. Compare against the local tangent plane
+        // so an unobstructed sloping bed does not shadow itself.
+        for(int i=0;i<6;i++){
+          float angle=float(i)*2.399963;
+          vec2 offset=vec2(cos(angle),sin(angle))*clamp(0.004*optical.y/(distanceZ*pixel.y),2.0,18.0);
+          float other=projection.y/(2.0*texture(depth,uv+offset*pixel).r-1.0-projection.x);
+          float dz=(distanceZ+dot(offset,gradient)-other)/optical.y;
+          shade-=0.09*smoothstep(0.002,0.012,dz)*(1.0-smoothstep(0.03,0.08,dz));
+        }
+      }
       float spread=max(0.0,abs(distanceZ-optical.x)/optical.y-0.055);
       float radius=optical.z*smoothstep(0.0,0.34,spread);
+      if(optical.w>0.0){
+        float coc=abs(distanceZ-optical.x)/max(distanceZ,0.00001);
+        radius=optical.z*smoothstep(0.026,0.92,coc);
+        shade=mix(shade,1.0,smoothstep(0.8,3.0,radius));
+      }
       vec3 centre=texture(colour,uv).rgb;
-      if(radius<0.35){outColour=vec4(centre,1.0);return;}
+      if(radius<0.35){outColour=vec4(centre*shade,1.0);return;}
       vec3 sum=centre*centre;
       float weight=1.0;
       for(int i=0;i<16;i++){
@@ -833,24 +918,48 @@ export class Darkfield {
         vec2 q=uv+pixel*radius*sqrt((float(i)+0.5)/16.0)*vec2(cos(a),sin(a));
         float other=projection.y/(2.0*texture(depth,q).r-1.0-projection.x);
         float w=0.16+0.84*smoothstep(0.025,0.12,abs(other-optical.x)/optical.y);
-        vec3 c=texture(colour,q).rgb;
+        vec3 c=textureLod(colour,q,max(0.0,log2(radius*0.40))*optical.w).rgb;
         sum+=c*c*w;weight+=w;
       }
-      outColour=vec4(sqrt(sum/weight),1.0);
+      outColour=vec4(sqrt(sum/weight)*shade,1.0);
     }`);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.useProgram(p.p); gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,target.colour); gl.uniform1i(p.u('colour'),0);
+    if (macroLook) gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,target.depth); gl.uniform1i(p.u('depth'),1);
     // Recover the perspective coefficients from the combined view/projection.
     const m=v.vp, a=m[2]*v.fwd[0]+m[6]*v.fwd[1]+m[10]*v.fwd[2];
     gl.uniform2f(p.u('projection'),a,m[14]-a*m[15]);
-    gl.uniform4f(p.u('optical'),focus,size,Math.min(6,v.h*0.009)*aperture,0);
+    const radius = macroLook ? Math.min(29,v.h*0.033) : Math.min(6,v.h*0.009);
+    gl.uniform4f(p.u('optical'),focus,size,radius*aperture,macroLook ? 1 : 0);
     gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES,0,3); gl.depthFunc(gl.LESS);
     gl.bindTexture(gl.TEXTURE_2D,null); gl.activeTexture(gl.TEXTURE0);
   }
 
   private lastGrainTime = -Infinity;
+  /** Copy only the pixels the refracted skin can sample. The same texture holds
+   * the resolved substrate until this point and is redrawn on the next frame. */
+  private captureInterior(v: View, size: number, focalPixels: number) {
+    const m = v.vp, skin = this.skinS;
+    let left = v.w, right = 0, bottom = v.h, top = 0, nearest = Infinity;
+    for (let i = 0; i < skin.length; i += 3) {
+      const x = skin[i], y = skin[i+1], z = skin[i+2];
+      const w = m[3]*x+m[7]*y+m[11]*z+m[15];
+      if (w <= 0) { left = bottom = 0; right = v.w; top = v.h; break; }
+      nearest = Math.min(nearest,w);
+      const u = (1+(m[0]*x+m[4]*y+m[8]*z+m[12])/w)*0.5*v.w;
+      const t = (1+(m[1]*x+m[5]*y+m[9]*z+m[13])/w)*0.5*v.h;
+      left = Math.min(left,u); right = Math.max(right,u);
+      bottom = Math.min(bottom,t); top = Math.max(top,t);
+    }
+    // Maximum shader deflection (0.078 x 0.17), scattering radius and texture filtering.
+    const pad = Math.ceil(0.014*size*focalPixels/nearest)+6;
+    const x = Math.max(0,Math.floor(left)-pad), y = Math.max(0,Math.floor(bottom)-pad);
+    const w = Math.min(v.w,Math.ceil(right)+pad)-x, h = Math.min(v.h,Math.ceil(top)+pad)-y;
+    if (w > 0 && h > 0) this.gl.copyTexSubImage2D(this.gl.TEXTURE_2D,0,x,y,x,y,w,h);
+  }
+
   draw(v: View) {
     const gl = this.gl, s = this.s, c = s.creature, T = c.mesh.tets, x = s.pos();
     // ─ the creature's parts where its tetrahedra are now
@@ -903,15 +1012,29 @@ export class Darkfield {
     }
     const inv = 3 / skin.length;
     const bodyDepth = Math.hypot(cx*inv-v.eye[0], cy*inv-v.eye[1], cz*inv-v.eye[2]);
-    let fx = 0, fz = 0, weight = 0;
+    let fx = 0, fz = 0, weight = 0, xx = 0, xz = 0, zz = 0;
     for (let i = 0; i < skin.length; i += 3) {
       const w = Math.max(0, 1-(skin[i+1]-low)/(0.022*sz));
-      fx += skin[i]*w; fz += skin[i+2]*w; weight += w;
+      const dx = (skin[i]-cx*inv)/sz, dz = (skin[i+2]-cz*inv)/sz;
+      fx += dx*w; fz += dz*w; weight += w;
+      xx += dx*dx*w; xz += dx*dz*w; zz += dz*dz*w;
     }
+    fx /= weight; fz /= weight;
+    xx = xx/weight-fx*fx+0.00055; xz = xz/weight-fx*fz; zz = zz/weight-fz*fz+0.00055;
+    const det = 2*(xx*zz-xz*xz);
+    const foot = [cx*inv+sz*fx, low, cz*inv+sz*fz];
+    const m = v.vp, rx = Math.hypot(m[0],m[4],m[8]), uy = Math.hypot(m[1],m[5],m[9]);
+    const right = [m[0]/rx,m[4]/rx,m[8]/rx], up = [m[1]/uy,m[5]/uy,m[9]/uy];
     const common = (p: Prog) => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u('uVP'), false, v.vp); gl.uniform3fv(p.u('uEye'), v.eye); gl.uniform1f(p.u('uTime'), time); gl.uniform1i(p.u('uPer'), 0); gl.uniform1f(p.u('uFocusD'), focus); gl.uniform1f(p.u('uSize'), sz);
       if (p === this.progs.skin || p === this.progs.organ || p === this.progs.grain)
         gl.uniform1i(p.u('uMaterial'), material ? 1 : 0);
       if (p === this.progs.floor || p === this.progs.skin || p === this.progs.organ) gl.uniform1i(p.u('uRefine'), firstStudy ? 0 : 1);
+      if (macroLook && (p === this.progs.floor || p === this.progs.grain || p === this.progs.loose)) {
+        gl.uniform3fv(p.u('uFoot'),foot);
+        gl.uniform3f(p.u('uContact'),zz/det,-xz/det,xx/det);
+        gl.uniform1i(p.u('uSand'),3);
+      }
+      if (macroLook) gl.uniform1i(p.u('uHabitat'),4);
     };
 
     // ─ the skin's far side, to a texture: how far each ray goes before it leaves the body
@@ -937,14 +1060,31 @@ export class Darkfield {
     if (closeField) gl.bindFramebuffer(gl.FRAMEBUFFER,this.fieldTarget!.fb);
     gl.clearColor(0.004, 0.005, 0.008, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.CULL_FACE);
-    { const p = this.progs.floor; common(p); gl.uniform3f(p.u('uFoot'), fx/weight, low, fz/weight); gl.uniform4fv(p.u('uWaves'), s.world.waves); gl.uniform3fv(p.u('uPatch'), this.patch); this.drawVao(this.floor); }
+    if (macroLook) {
+      const sky = this.progs.sky; common(sky);
+      gl.uniform3fv(sky.u('uRight'),right); gl.uniform3fv(sky.u('uUp'),up); gl.uniform3fv(sky.u('uFwd'),v.fwd);
+      gl.uniform2f(sky.u('uCone'),1/rx,1/uy);
+      gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES,0,3); gl.enable(gl.DEPTH_TEST);
+    }
+    { const p = this.progs.floor; common(p); gl.uniform3fv(p.u('uFoot'),foot); gl.uniform4fv(p.u('uWaves'), s.world.waves); gl.uniform3fv(p.u('uPatch'), this.patch);
+      if (this.sand) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,this.sand); gl.uniform1i(p.u('uSand'),3); gl.activeTexture(gl.TEXTURE0); }
+      this.drawVao(this.floor); }
     common(this.progs.grain); this.drawVao(this.grains); this.drawVao(this.grainsFar);
     if (detailed && this.bed.instances) this.drawVao(this.bed);
+    if (this.loose && s.critters && s.critters.count > s.critters.matterStart) {
+      const { inst, look, count, matterStart } = s.critters;
+      this.upload(this.loose,{ aInst: inst.subarray(4*matterStart,4*count), aG: look.subarray(4*matterStart,4*count) });
+      this.loose.instances = count-matterStart;
+      common(this.progs.loose);
+      this.drawVao(this.loose);
+    }
+    if (macroLook) { common(this.progs.food); this.drawVao(this.food); }
     if (closeField) this.resolveField(v,bodyDepth,sz,aperture);
-    common(this.progs.food); this.drawVao(this.food);
+    if (!macroLook) { common(this.progs.food); this.drawVao(this.food); }
     // (the wild things: premultiplied, over the field)
-    if (this.crit && s.critters && s.critters.count > 0) {
-      this.upload(this.crit, { aInst: s.critters.inst, aG: s.critters.look }); this.crit.instances = s.critters.count;
+    const nCrit = s.critters ? (macroLook ? s.critters.matterStart : s.critters.count) : 0;
+    if (this.crit && s.critters && nCrit > 0) {
+      this.upload(this.crit, { aInst: s.critters.inst.subarray(0,nCrit*4), aG: s.critters.look.subarray(0,nCrit*4) }); this.crit.instances = nCrit;
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       common(this.progs.critter); this.drawVao(this.crit);
       gl.depthMask(true); gl.disable(gl.BLEND);
@@ -974,23 +1114,49 @@ export class Darkfield {
       gl.uniform1f(p.u('uSpan'),range);
     };
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uOptical'),optical ? 1 : 0); gl.uniform1i(p.u('uBack'), 1); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.drawVao(this.skin); gl.disable(gl.CULL_FACE); }
+    { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uOptical'),optical ? 1 : 0); gl.uniform1i(p.u('uBack'), 1);
+      gl.uniform1f(p.u('uRange'),range); gl.uniform2f(p.u('uRes'),v.w,v.h);
+      gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.drawVao(this.skin); gl.disable(gl.CULL_FACE); }
     { const p = this.progs.organ; common(p); shell(p); gl.uniform1f(p.u('uBodyDepth'), bodyDepth);
-      gl.uniform1i(p.u('uKind'), 2); this.drawVao(this.vac);
-      // A pigmented core has a front surface. Drawing both sides without depth
-      // made rear triangles overwrite the front as it turned, breaking it into shards.
-      if (expressive) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.depthMask(true); }
+      if (macroLook) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.depthMask(true); }
+      else { gl.uniform1i(p.u('uKind'), 2); this.drawVao(this.vac); }
       gl.uniform1i(p.u('uKind'), 0); this.drawVao(this.nuc);
-      gl.depthMask(false);
-      gl.uniform1i(p.u('uPer'), this.bodPer); gl.uniform1i(p.u('uKind'), 1); this.drawVao(this.bod); gl.uniform1i(p.u('uPer'), 0);
-      gl.disable(gl.CULL_FACE); }
-    gl.blendFunc(gl.ONE, gl.ONE);
+      gl.uniform1i(p.u('uPer'), this.bodPer); gl.uniform1i(p.u('uKind'), 1); this.drawVao(this.bod);
+      gl.uniform1i(p.u('uPer'), 0);
+      if (macroLook) { gl.depthMask(false); gl.uniform1i(p.u('uKind'),2); this.drawVao(this.vac); gl.disable(gl.CULL_FACE); }
+    }
+    gl.blendFunc(gl.ONE, macroLook ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+    if (macroLook) {
+      const p = this.progs.point; common(p);
+      const lamp = (axis: number[]) => 0.20*axis[0]+0.74*axis[1]+0.64*axis[2];
+      gl.uniform3f(p.u('uLamp'),lamp(right),lamp(up),-lamp(v.fwd));
+      gl.uniform1i(p.u('uSurfaceGrains'),0);
+    }
     { const p = this.progs.point; common(p); shell(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 0.6); gl.uniform1f(p.u('uGain'), 0.8); gl.uniform1i(p.u('uWrap'), 0); this.drawVao(this.gran); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     { const p = this.progs.skin; common(p); gl.uniform1i(p.u('uBack'), 0); gl.uniform3fv(p.u('uFwd'), v.fwd); gl.uniform1f(p.u('uRange'), range); gl.uniform2f(p.u('uRes'), v.w, v.h);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(p.u('uThick'), 0);
+      if (macroLook) {
+        gl.uniform1i(p.u('uRefract'),closeField ? 1 : 0);
+        gl.uniform3fv(p.u('uRight'),right); gl.uniform3fv(p.u('uUp'),up); gl.uniform1f(p.u('uPx'),px);
+        gl.uniform1i(p.u('uScene'),1); gl.uniform1i(p.u('uTerrainDepth'),2);
+        if (closeField) {
+          // The substrate has been resolved. Reuse its colour texture for the image
+          // behind the front membrane, now including the volume, organs and granules.
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,this.fieldTarget!.colour);
+          this.captureInterior(v,sz,px);
+          gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,this.fieldTarget!.depth);
+          gl.activeTexture(gl.TEXTURE0);
+        }
+      }
       gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); this.drawVao(this.skin); gl.disable(gl.CULL_FACE); }
 
+    if (macroLook) {
+      // Material just under the lip stays in the focal plane. The deeper fraction
+      // has already passed through the fluid's forward-scattering lobe.
+      const p = this.progs.point; gl.useProgram(p.p);
+      gl.uniform1i(p.u('uSurfaceGrains'),1); this.drawVao(this.gran);
+    }
     // ─ the water's motes, last: some in focus, most a soft blur
     gl.blendFunc(gl.ONE, gl.ONE);
     { const p = this.progs.point; common(p); gl.uniform1f(p.u('uPx'), px); gl.uniform1f(p.u('uFocus'), Math.hypot(v.eye[0] - v.at[0], v.eye[1] - v.at[1], v.eye[2] - v.at[2])); gl.uniform1f(p.u('uBlur'), 1.0); gl.uniform1f(p.u('uGain'), 1.0);

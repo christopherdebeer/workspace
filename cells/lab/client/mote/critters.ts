@@ -113,7 +113,7 @@ export class Critters {
    * the body's own weight as it would be in the world) */
   readonly force: Float64Array;
   /** for the renderer: per sphere (x, y, z, r), and (kind, phase, glow, alpha) */
-  readonly inst: Float32Array; readonly look: Float32Array; count = 0;
+  readonly inst: Float32Array; readonly look: Float32Array; count = 0; matterStart = 0;
   food: FoodSource | null = null;
   private prev: Float64Array | null = null; private vel: Float64Array; private rnd: () => number; private nextId = 1; private time = 0;
   private seeded = new Set<string>(); private cache = new Map<string, Float32Array>();
@@ -686,6 +686,7 @@ export class Critters {
       this.inst.set([at[0], at[1], at[2], (0.006 + 0.008 * held) * this.size], 4 * m);
       this.look.set([6, q.id * 1.7, 0, Math.min(1, 0.4 + held) * q.alpha], 4 * m); m++;
     }
+    this.matterStart = m;
     for (let k = 0; k < this.matter.length && m < MAX; k++) {
       const p = this.matter[k];
       if (!p.stuck && Math.abs(p.x - cen[0]) > 1.6) continue;

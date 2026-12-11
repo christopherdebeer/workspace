@@ -14,7 +14,7 @@ import { Ball, FINGER } from './solver';
 import { BODY, MIN_GRAIN, REACH, contacts, floorHeight, foodNear, makeWorld, type Food } from './world';
 import { blob, carry as follow, embed, Jelly, repeat, type Embedded } from './blobs';
 import { seeded } from '../kit/rng';
-import { Darkfield } from './look/darkfield';
+import { Darkfield, macroLook } from './look/darkfield';
 import { Crawl } from './crawl';
 import { Hand } from './hand';
 import { CRITTERS, Critters, type CritterEvent } from './critters';
@@ -52,11 +52,10 @@ if (qs.has('near')) {
   const f = foodNear(world, 0, 0, 6, () => false)[0];
   if (f) { const fx = f.x - 0.13, fz = f.z; world.start = [fx, floorHeight(world.waves, fx, fz) + 0.09, fz]; }
 }
-// (the liquid body (flow.ts), a smooth drop with skin tension and slow flow, that oozes, on the classical solver; ?jelly:
-// the springy body with spines, that rolls, on the networks)
+// The smooth drop oozes by surface tension and slow flow. The spined jelly rolls.
 const flowOn = !qs.has('jelly');
 if (flowOn) { const h = $('hint'); if (h) h.innerHTML = 'drag it to draw it along · hold still on it to press it<br>pull it into prey to eat · drag off it to look'; }
-const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016, flowOn);
+const creature: Creature = makeCreature(seed, qs.get('q') === 'high' ? 0.013 : preview ? 0.02 : 0.016, flowOn, macroLook);
 const n = creature.mesh.n;
 const report: Record<string, unknown> = Object.assign(report0, { seed, verts: n, tets: creature.mesh.nt });
 (window as unknown as { __mote: unknown }).__mote = report;
@@ -75,6 +74,8 @@ const classic = new Ball(creature.mesh, flowOn ? { ...MATTER, E: FLOW.E, nu: FLO
 const flow = new Flow(creature.mesh), ooze = new Ooze(creature.mesh, creature.mesh.R);
 /** how far a point is from the floor or a grain, in the frame (as the solver meets them) */
 const gapAt = (x: number, y: number, z: number) => { let g = Infinity; contacts(simWorld, x, y, z, 0.01, (d) => { if (d < g) g = d; }); return g; };
+// A network supports the skin at contactR above the geometry. Measure a dragged foot's grip from that surface.
+const networkGripGap = (x: number, y: number, z: number) => gapAt(x, y, z) - PHYS.contactR;
 const flowHold = { k: new Float64Array(creature.mesh.n), kt: new Float64Array(3 * creature.mesh.n) };
 /** the creature's frame (frame.ts): it is solved at its mesh's size always, the world made over about it */
 const cf = new Frame(world), simWorld = cf.sim;
@@ -170,13 +171,12 @@ function lost(why: string) {
 let want: Net = qs.get('solver') === 'nedo' ? 'nedo' : 'tiny';
 async function startGpu(): Promise<string> {
   if (qs.get('solver') === 'classic') return 'classical solver (asked for)';
-  // (the liquid body starts on the classical solver unless a network is asked for (?solver=tiny or ?solver=nedo); the
-  // networks are made all the same, for the button: on them its skin is the GPU's, its flow and oozing the CPU's)
+  // The liquid starts on the classical solver by default. Both networks are available in settings.
   const startClassic = flowOn && !qs.get('solver');
   const nav = navigator as Navigator & { gpu?: GPU };
-  if (!nav.gpu) return 'no WebGPU here: the classical solver';
+  if (!nav.gpu) return startClassic ? '' : 'no WebGPU here: the classical solver';
   const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) return 'no WebGPU adapter: the classical solver';
+  if (!adapter) return startClassic ? '' : 'no WebGPU adapter: the classical solver';
   const device = await adapter.requestDevice();
   const at = document.documentElement.dataset.assets ?? '';
   const [nb, tb] = await Promise.all([fetch(`${at}nedo.bin`), fetch(`${at}tiny_nedo_v2.bin`)].map(async (r) => (await r).arrayBuffer()));
@@ -270,7 +270,7 @@ function grab(id: number, p: [number, number, number], sx = 0, sy = 0) {
   // (where and how big a pixel is there: the finger's moves are measured from here, the same every way)
   const { e, f } = basis(), rect = canvas.getBoundingClientRect();
   const depth = Math.max(1e-6, dot(sub(p, e), f));
-  anchors.set(id, { p: [...p], sx, sy, px: (2 * depth * Math.tan(FOV / 2)) / rect.height });
+  anchors.set(id, { p: [...p], sx, sy, px: (2 * depth * lensTangent()) / rect.height });
 }
 /** a finger's move against the creature's: more than one to one, as the view follows it and the finger would else
  *  run out of screen (about what the ray to the level gave left and right, now the same every way) */
@@ -281,20 +281,32 @@ void FINGER;
 
 // ─── the camera ────────────────────────────────────────────────────────────────────────────────────────────────
 // (?el=, ?dist=: where the view starts, as the reference films' low close camera: ?el=0.25&dist=0.35)
-const cam = { az: -Math.PI / 2 + 0.35, el: Number(qs.get('el') ?? 0.82) || 0.82, dist: Number(qs.get('dist') ?? 0.92) || 0.92, at: cf.toTrue(centre(classic.x)) };
+// Frame the whole drop with room to pull on a phone. Explicit camera studies keep their framing.
+const framing = () => macroLook ? Math.max(0.225, 0.24 * canvas.clientHeight / Math.max(1, canvas.clientWidth)) : 0.92;
+let openingDistance = framing();
+const cam = { az: -Math.PI / 2 + 0.35, el: Number(qs.get('el')) || (macroLook ? 0.24 : 0.82), dist: Number(qs.get('dist')) || openingDistance, at: cf.toTrue(centre(classic.x)) };
+const closest = macroLook ? 0.050 : 0.25;
+if (macroLook && !qs.has('dist')) addEventListener('resize', () => {
+  const next = framing();
+  cam.dist = clamp(cam.dist*next/openingDistance,closest,3);
+  openingDistance = next;
+});
+// Below this working distance, magnify optically so the camera can study the
+// inclusions without crossing the membrane. Picking uses the same projection.
+const workingDistance = () => macroLook ? Math.max(0.15, cam.dist) : cam.dist;
+const lensTangent = () => Math.tan(0.75/2)*cam.dist/workingDistance();
 function eye(): number[] {
   // (the view draws back as it grows, so it stays about the same on the screen and the world shrinks around it)
-  const d = cam.dist * view;
+  const d = workingDistance() * view;
   return [cam.at[0] + d * Math.cos(cam.el) * Math.sin(cam.az), cam.at[1] + d * Math.sin(cam.el), cam.at[2] + d * Math.cos(cam.el) * Math.cos(cam.az)];
 }
 function basis() {
   const e = eye(), f = norm(sub(cam.at, e)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
   return { e, f, r, u };
 }
-const FOV = 0.75;
 function ray(px: number, py: number) {
   const { e, f, r, u } = basis(), rect = canvas.getBoundingClientRect();
-  const sx = ((px - rect.left) / rect.width) * 2 - 1, sy = 1 - ((py - rect.top) / rect.height) * 2, t = Math.tan(FOV / 2), asp = rect.width / rect.height;
+  const sx = ((px - rect.left) / rect.width) * 2 - 1, sy = 1 - ((py - rect.top) / rect.height) * 2, t = lensTangent(), asp = rect.width / rect.height;
   return { o: e, d: norm([f[0] + r[0] * sx * t * asp + u[0] * sy * t, f[1] + r[1] * sx * t * asp + u[1] * sy * t, f[2] + r[2] * sx * t * asp + u[2] * sy * t]) };
 }
 
@@ -381,7 +393,7 @@ canvas.addEventListener('pointermove', (e) => {
   const cams = [...pointers.values()].filter((v) => v.cam);
   if (cams.length >= 2) {
     const [a, b] = cams, dd = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch0 > 0) cam.dist = clamp((dist0 * pinch0) / dd, 0.25, 3);
+    if (pinch0 > 0) cam.dist = clamp((dist0 * pinch0) / dd, closest, 3);
     // (both fingers moving together: turn round it, by half each one's move)
     cam.az -= dx * 0.003; cam.el = clamp(cam.el + dy * 0.0025, 0.15, 1.45);
   } else if (q.cam) {
@@ -396,7 +408,7 @@ const up = (e: PointerEvent) => {
 };
 canvas.addEventListener('pointerup', up);
 canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 0.25, 3); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), closest, 3); }, { passive: false });
 
 /** ?auto: on its own, toward the nearest food it can sense, else wandering */
 let wander = Math.random() * 6.283;
@@ -550,7 +562,7 @@ function draw(now: number) {
   if (!dark) return;
   updateSkin();
   const b = basis();
-  dark.draw({ vp: viewProj(b.e, cam.at, w / h), eye: b.e, fwd: b.f, at: cam.at, w, h, now, fovY: FOV });
+  dark.draw({ vp: viewProj(b.e, cam.at, w / h), eye: b.e, fwd: b.f, at: cam.at, w, h, now, fovY: 2*Math.atan(lensTangent()) });
   if (menu.screen === 'title' || menu.screen === 'paused') { menu.tick(Math.min(0.05, (now - menuLast) / 1000), now, w, h, dpr); dark.overlay(menu.overlay(), now); }
   menuLast = now;
 }
@@ -606,9 +618,10 @@ function step(now: number) {
         // liquid's pressure (one number) are the CPU's, from the positions last read back)
         const sdt = steps * PHYS.dt, t0 = performance.now();
         flowHold.k.set(hold.k); flowHold.kt.set(hold.kt);
-        ooze.step(sdt, gpu.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, gapAt, false);
+        const pull = hand.pullDirection();
+        ooze.step(sdt, gpu.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, pull ? networkGripGap : gapAt, false, pull);
         const L = ooze.last;
-        gpu.shapeStep = { a: Math.min(1, sdt / FLOW.tau), ooze: ooze.dir ? { del: L.rate * sdt, reaching: L.reaching, centre: L.centre, d: ooze.dir, R: ooze.R } : null };
+        gpu.shapeStep = { a: Math.min(1, sdt / FLOW.tau), ooze: ooze.dir && !pull ? { del: L.rate * sdt, reaching: L.reaching, centre: L.centre, d: ooze.dir, R: ooze.R } : null };
         gpu.press = flow.pressure(gpu.x);
         gpu.setHold(flowHold.k, flowHold.kt);
         report.flowMs = +(performance.now() - t0).toFixed(2);
@@ -621,12 +634,13 @@ function step(now: number) {
   } else {
     const t1 = performance.now();
     const good = Float64Array.from(classic.x);
+    const pull = hand.pullDirection();
     for (let s = 0; s < 2; s++) {
       if (flowOn) {
         // (the liquid body: each step, the skin's pull and the oozing grip on top of the hand's and the critters')
         flowHold.k.set(hold.k); flowHold.kt.set(hold.kt);
         flow.skin(classic.x, flowHold.k, flowHold.kt, 1, classic.v, CLASSIC.dt);
-        ooze.step(CLASSIC.dt, classic.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, gapAt);
+        ooze.step(CLASSIC.dt, classic.x, classic.B, classic.adjR, classic.adjStart, flowHold.k, flowHold.kt, gapAt, true, pull);
         classic.hold = flowHold;
       }
       classic.step(CLASSIC.dt, CLASSIC.iterations);
@@ -741,7 +755,7 @@ function clamp(v: number, a: number, b: number) { return Math.max(a, Math.min(b,
 function viewProj(e: number[], at: number[], aspect: number): Float32Array {
   const f = norm(sub(at, e)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
   const vm = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, e), -dot(u, e), dot(f, e), 1];
-  const t = 1 / Math.tan(FOV / 2), near = 0.01 * Math.min(1, view), far = 20 * Math.max(0.2, Math.min(1, view));
+  const t = 1 / lensTangent(), near = 0.01 * Math.min(1, view), far = 20 * Math.max(0.2, Math.min(1, view));
   const proj = [t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0];
   const o = new Float32Array(16);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + j] * vm[i * 4 + k]; o[i * 4 + j] = s; }

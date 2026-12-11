@@ -194,13 +194,14 @@ export class Ooze {
 
   /** one step: rest shapes (B, adjR) changed, the grip added to finger springs (k, kt); gap(x, y, z) how far a point
    *  is from the ground or a grain (m). reshape false: the grip only (the GPU reshapes, from `last`) */
-  step(dt: number, x: ArrayLike<number>, B: Float64Array, adjR: Float64Array, adjStart: ArrayLike<number>, k: Float64Array, kt: Float64Array, gap: (x: number, y: number, z: number) => number, reshape = true) {
+  step(dt: number, x: ArrayLike<number>, B: Float64Array, adjR: Float64Array, adjStart: ArrayLike<number>, k: Float64Array, kt: Float64Array, gap: (x: number, y: number, z: number) => number, reshape = true, pull: [number, number] | null = null) {
     const { mesh } = this, n = mesh.n, T = mesh.tets;
-    if (!this.dir) { this.glue.clear(); return; }
-    this.t += dt;
-    const ph = (this.t % OOZE.period) / OOZE.period, reaching = ph < OOZE.reach;
+    const dir = pull ?? this.dir;
+    if (!dir) { this.glue.clear(); return; }
+    if (!pull) this.t += dt;
+    const ph = (this.t % OOZE.period) / OOZE.period, reaching = !!pull || ph < OOZE.reach;
     const C = [0, 0, 0]; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) C[c] += x[3 * i + c] / n;
-    const d = [this.dir[0], 0, this.dir[1]];
+    const d = [dir[0], 0, dir[1]];
     const along = (i: number) => ((x[3 * i] - C[0]) * d[0] + (x[3 * i + 2] - C[2]) * d[2]) / this.R;
     // the grip: reaching, the rear holds; pulling, the front
     const want = new Set<number>();
@@ -213,11 +214,13 @@ export class Ooze {
     for (const i of [...this.glue.keys()]) if (!want.has(i)) this.glue.delete(i);
     for (const i of want) if (!this.glue.has(i)) this.glue.set(i, [x[3 * i], x[3 * i + 1], x[3 * i + 2]]);
     for (const [i, A] of this.glue) {
-      const dx = [x[3 * i] - A[0], 0, x[3 * i + 2] - A[2]], l = Math.hypot(dx[0], dx[2]), lim = OOZE.glueF / OOZE.glueK;
+      const dx = [x[3 * i] - A[0], 0, x[3 * i + 2] - A[2]], l = Math.hypot(dx[0], dx[2]), lim = (pull ? 5 : 1)*OOZE.glueF / OOZE.glueK;
       // (pulled past what it holds: the anchor slips after the point, as skin dragged over the ground)
       if (l > lim) { A[0] = x[3 * i] - (dx[0] * lim) / l; A[2] = x[3 * i + 2] - (dx[2] * lim) / l; this.slips++; }
       k[i] += OOZE.glueK; kt[3 * i] += OOZE.glueK * A[0]; kt[3 * i + 1] += OOZE.glueK * x[3 * i + 1]; kt[3 * i + 2] += OOZE.glueK * A[2];
     }
+    // While held, the finger supplies the strain. The rear contacts can still slip or lift.
+    if (pull) return;
     // the shape: reaching, the front stretches along the way; pulling, the rear shortens along it
     const rate = reaching ? OOZE.stretch : -OOZE.shorten;
     this.last = { centre: C, reaching, rate };

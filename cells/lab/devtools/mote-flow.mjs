@@ -10,7 +10,7 @@
 import { build } from 'esbuild';
 import { checks } from './harness.mjs';
 const dir = new URL('../client/mote/', import.meta.url).pathname;
-const out = await build({ stdin: { contents: `export * from './flow'; export * from './mesh'; export { MATTER, topology } from './creature'; export { PHYS, CpuNedo, parseWeights } from './nedo'; export { parseTiny } from './tiny'; export { Ball, FLOOR } from './solver';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const out = await build({ stdin: { contents: `export * from './flow'; export * from './mesh'; export { Hand } from './hand'; export { MATTER, topology } from './creature'; export { PHYS, CpuNedo, parseWeights } from './nedo'; export { parseTiny } from './tiny'; export { Ball, FLOOR } from './solver';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const M = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 for (const k of Object.keys(M.FLOW)) if (process.env['F_' + k]) M.FLOW[k] = Number(process.env['F_' + k]);
 const which = process.argv[2] ?? 'all', c = checks();
@@ -35,7 +35,7 @@ function learned(mesh, mat) {
   const nd = new M.CpuNedo(crt, world, net, mat);
   const T = mesh.tets, Bm = top.B;
   const o = {
-    get x() { return nd.x; }, get v() { return nd.v; }, B: Bm, adjR: top.adjR, adjStart: top.adjStart, inverted: 0,
+    get x() { return nd.x; }, get v() { return nd.v; }, mass: top.mass, B: Bm, adjR: top.adjR, adjStart: top.adjStart, inverted: 0,
     set hold(h) { nd.hold = h; }, get hold() { return nd.hold; },
     step() {
       nd.step(its);
@@ -56,7 +56,7 @@ function body() {
   const a = 0.059, b = 0.051, cc = 0.053, h = Number(process.env.H ?? 0.016);
   const shape = (x, y, z) => 1 / Math.sqrt((x * x) / (a * a) + (y * y) / (b * b) + (z * z) / (cc * cc));
   const mesh = M.blobMesh(shape, a * 1.05, h);
-  const mat = { ...M.MATTER, E: Number(process.env.E ?? M.FLOW.E), nu: Number(process.env.NU ?? M.FLOW.nu) };
+  const mat = { ...M.MATTER, E: Number(process.env.E ?? M.FLOW.E), nu: Number(process.env.NU ?? (SOLVER ? M.FLOW.netNu : M.FLOW.nu)) };
   const B = SOLVER ? learned(mesh, mat) : new M.Ball(mesh, mat); B.gravity = -M.PHYS.gravity; B.drag = M.PHYS.drag;
   B.hold = { k: new Float64Array(mesh.n), kt: new Float64Array(3 * mesh.n) };
   let lo = Infinity; for (let i = 0; i < mesh.n; i++) lo = Math.min(lo, mesh.rest[3 * i + 1]);
@@ -147,6 +147,35 @@ if (which === 'pull' || which === 'all') {
   c.ok('pull: the arm stays a moment (at +0.3 s, still ≥ a quarter of it)', (X03 - X0) >= (Xh - X0) / 4, (X03 - X0) / (Xh - X0));
   c.ok('pull: drawn back in 4 s (within 0.5 R of its rest length)', (X4 - X0) / R <= 0.5, (X4 - X0) / R);
   c.ok('pull: whole (≤ 3 tetrahedra inside out at once)', s.inv <= 3, s.inv);
+}
+if (which === 'drag' || which === 'all') {
+  const s = body(); settle(s, 2, 'pre');
+  const hand = new M.Hand({ mesh: s.mesh, mass: s.B.mass });
+  const ooze = new M.Ooze(s.mesh,s.mesh.R);
+  const contactRadius = SOLVER ? M.PHYS.contactR : 0;
+  const floorGap = (_x, y) => y - contactRadius;
+  ooze.dir = null; hand.liquid = true;
+  const width = s.ext().X;
+  const tip = s.mesh.surfPts.reduce((best,i) => s.B.x[3*i] > s.B.x[3*best] ? i : best);
+  const start = Array.from(s.B.x.subarray(3*tip,3*tip+3));
+  hand.grab(1,start,s.B.x,0,s.t);
+  let peak = width;
+  for (let i = 1; i <= 120; i++) {
+    const ms = 1000*i*dt;
+    hand.move(1,[start[0]+width*1.3*i/120,start[1],start[2]],ms);
+    s.step((k,kt) => {
+      hand.springs(s.B.x,dt,s.t,k,kt,undefined,ms);
+      ooze.step(dt,s.B.x,s.B.B,s.B.adjR,s.B.adjStart,k,kt,floorGap,true,hand.pullDirection());
+    });
+    peak = Math.max(peak,s.ext().X);
+  }
+  hand.release(1,s.t,2000);
+  s.step((k,kt) => ooze.step(dt,s.B.x,s.B.B,s.B.adjR,s.B.adjStart,k,kt,floorGap,true,hand.pullDirection()));
+  settle(s, 2, 'released');
+  console.log('finger drag', { peak: peak/width, released: s.ext().X/width, inverted: s.inv });
+  c.ok('a finger drawing the side forms a lobe', peak > width*1.4, peak/width);
+  c.ok('release frees the rear contacts and the lobe retracts', ooze.glue.size===0 && s.ext().X < (width+peak)/2);
+  c.ok('the drag keeps the mesh whole',s.inv <= 3,s.inv);
 }
 if (which === 'crawl' || which === 'all') {
   for (const k of Object.keys(M.OOZE)) if (process.env['O_' + k]) M.OOZE[k] = Number(process.env['O_' + k]);
