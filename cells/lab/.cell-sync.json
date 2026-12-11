@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:eb82f4fc723ded54a54ab09255b3bfa5a8eaa9808f08de618f13b52f8f251b2a",
-  "syncedAt": "2026-12-11T00:02:49.495Z",
+  "treeVersion": "tree:4e4174696e3c0f5dfee7601cc200e92dd90b721798b316c0f31ca0651d5f679f",
+  "syncedAt": "2026-12-11T00:32:48.328Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -301,7 +301,7 @@
     "client/mote/gpu.ts": "sha256:f424ffdfc20001c2237a54af370f7d4197f3244bc3db137a0a96036156309fea",
     "client/mote/hand.ts": "sha256:e6aff951acca1e9266d93378771de47a37aa0ab143ce25431baf9d1e26280d79",
     "client/mote/look/darkfield.ts": "sha256:0ca1d5431bc46d77fdc5c548b70685ba371f4fcdc9e70456976d8e5bedc28244",
-    "client/mote/main.ts": "sha256:7537533cf5576faa31df6e1837b4896a6e0173279c6b7bd4a6fb2c16d3a42e99",
+    "client/mote/main.ts": "sha256:24f0ed9badb37fd869f52472b5d3dca19c8ada5a9df717b1dd7de6daef19150f",
     "client/mote/menu.ts": "sha256:612b84d020ec40b7367c6c71a5c0af3ea869a4facbd32bf53975b348364971d8",
     "client/mote/mesh.ts": "sha256:91f508a1c21b579bd755c5b5046e41b3700d5dcd5b677d24a12d42f1a88f3567",
     "client/mote/nedo.ts": "sha256:4067ec16f9c3d6bcc84ac3a11052dd24cc3e5033bc8e75c6333cbca7a8f56234",
@@ -994,7 +994,7 @@
     "devtools/mote-probe.mjs": "sha256:8767155f424028b14b280c214d7dade0861ccc43a9c7e3f0eaa061629b275eab",
     "devtools/mote-reference-shot.mjs": "sha256:870398e31bf635cc7d1abe02ef06359b7b5965ba545ddc13bb18882a3adff551",
     "devtools/mote-roll.mjs": "sha256:46b47f38f3d3a7dd83f0f37c314f351cb96b000dee9bf291651f9b20dbebf890",
-    "devtools/mote-shot.mjs": "sha256:fef800d596b45215bd4949fb2769258686e0ec55564e63aa37ac0a94ce500652",
+    "devtools/mote-shot.mjs": "sha256:9dbbbdc73a49d9ce22d8fe1be389aae9d5fcda5ba8af293f4455d4a0dd1db18f",
     "devtools/mote-weights.py": "sha256:2236ed876ac2befed52bb66eb17a6c72e1fbfbdb11b49035c51515fdaa63a1f6",
     "devtools/mote.test.mjs": "sha256:391f956b8029e411249b22fbeca7bb40fa1f30ee4ff5ccbddcf71fff122105c1",
     "devtools/mote/reference/compare-2026-12-10.jpg": "sha256:ce59ca5c2b7d50b7b3e27f7343bbd74b4a45b39ba44cccbd05dff7466c268a39",
