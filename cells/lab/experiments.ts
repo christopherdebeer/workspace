@@ -26,6 +26,7 @@ export interface Experiment {
 }
 
 export const EXPERIMENTS: Experiment[] = [
+  { id: 'simcap', title: 'SIMCAP · magnetic observatory', group: 'Perception', tags: ['hci'], blurb: 'Five passive finger magnets, one palm sensor: a virtual observation and inverse-inference bench. Compare fixed-reference, attitude-corrected and differential measurements over seeded held-out orientations; vary noise, offsets, magnet displacement and sensor clipping. Synthetic research, not a calibrated device.', page: 'static/simcap.html', preview: 'preview', readme: 'static/simcap.md', presets: [{label:'observatory',query:''}] },
   {
     id: 'lit-avatar', title: 'lit · Avatar Lab', group: 'Contemplation', tags: ['hci'],
     blurb: 'A small 3D flame by lit. One body carries its face through every turn, blink and hop. A workshop for developing an avatar without changing the chat profile.',
