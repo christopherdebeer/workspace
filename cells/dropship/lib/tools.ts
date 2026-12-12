@@ -1,0 +1,355 @@
+/** Tool catalog + implementations for @c15r/dropship. */
+import {
+  unitEconomics, sensitivity, evaluate, type Criterion, type EconInput, type Observation,
+} from '../shared/econ';
+import { keys, NS, put, get, list, newId, nowIso } from './store';
+import {
+  HYP_TX, EXP_TX, SEED_HYPOTHESES, PLAYBOOKS,
+  type Hypothesis, type Product, type Experiment, type Level,
+} from './model';
+
+type Args = Record<string, unknown>;
+type Out = { statusCode: number; body: unknown };
+const ok = (body: unknown): Out => ({ statusCode: 200, body });
+const err = (statusCode: number, error: string, extra: Record<string, unknown> = {}): Out => ({ statusCode, body: { error, ...extra } });
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const strOpt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+const numOpt = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const strArr = (v: unknown) => (Array.isArray(v) ? v.map(str).filter(Boolean) : undefined);
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+
+const writeHyp = (h: Hypothesis) => put(keys.hyp(h.id), h, 'ds-hypothesis', ['hypothesis', `status:${h.status}`], 'dropship.hypothesis');
+const writeProduct = (p: Product) => put(keys.product(p.id), p, 'ds-product', ['product', `status:${p.status}`], 'dropship.product');
+const writeExp = (e: Experiment) =>
+  put(keys.exp(e.id), e, 'ds-experiment', ['experiment', `status:${e.status}`, `level:${e.level}`, ...(e.hypothesis ? [`hyp:${e.hypothesis}`] : [])], 'dropship.experiment');
+
+function transition(tx: Record<string, string[]>, from: string, to: string): string | null {
+  if (!tx[to]) return `unknown status "${to}"; allowed: ${Object.keys(tx).join(', ')}`;
+  if (from !== to && !(tx[from] ?? []).includes(to)) return `illegal ${from} → ${to}; allowed: ${(tx[from] ?? []).join(', ')}`;
+  return null;
+}
+
+function econInputFrom(args: Args): EconInput {
+  const src = (typeof args.econ === 'object' && args.econ ? args.econ : args) as Args;
+  const fields = ['price', 'productCost', 'shippingCost', 'dutyRate', 'otherPerOrder', 'vatRate', 'paymentPct', 'paymentFixed',
+    'refundRate', 'chargebackRate', 'chargebackFee', 'cpc', 'cvr', 'cpm', 'ctr'] as const;
+  const out: Record<string, number> = {};
+  for (const f of fields) {
+    const v = numOpt(src[f]);
+    if (v !== undefined) out[f] = v;
+  }
+  return out as unknown as EconInput;
+}
+
+function parseCriteria(v: unknown): Criterion[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  return v.filter((c): c is Criterion => !!c && typeof c === 'object' && typeof (c as Criterion).metric === 'string'
+    && typeof (c as Criterion).op === 'string' && typeof (c as Criterion).value === 'number');
+}
+
+const LEVELS: Level[] = ['L0', 'L1', 'L2', 'L3'];
+
+export async function toolCall(name: string, args: Args): Promise<Out> {
+  switch (name) {
+    /* ── pure economics ───────────────────────────────────────────── */
+    case 'unit_economics': {
+      try {
+        const input = econInputFrom(args);
+        const result = unitEconomics(input);
+        const grid = Array.isArray(args.cpcs) && Array.isArray(args.cvrs)
+          ? sensitivity(input, (args.cpcs as unknown[]).filter((x): x is number => typeof x === 'number'),
+            (args.cvrs as unknown[]).filter((x): x is number => typeof x === 'number'))
+          : undefined;
+        return ok({ input, result, ...(grid ? { sensitivity: grid } : {}) });
+      } catch (e) {
+        return err(400, (e as Error).message);
+      }
+    }
+    case 'playbooks': {
+      return ok({
+        playbooks: LEVELS.map((l) => {
+          const p = PLAYBOOKS[l];
+          return { level: l, name: p.name, design: p.design, defaultBudget: p.defaultBudget, ethics: p.ethics, defaultCriteria: p.criteria() };
+        }),
+      });
+    }
+
+    /* ── hypotheses ───────────────────────────────────────────────── */
+    case 'seed': {
+      const existing = new Set((await list<Hypothesis>(`${NS}/hyp/`)).map((h) => h.id));
+      const created: string[] = [];
+      for (const s of SEED_HYPOTHESES) {
+        if (existing.has(s.id)) continue;
+        await writeHyp({ ...s, status: 'open', createdAt: nowIso(), updatedAt: nowIso() });
+        created.push(s.id);
+      }
+      return ok({ created, skipped: SEED_HYPOTHESES.length - created.length });
+    }
+    case 'create_hypothesis': {
+      const title = str(args.title);
+      const statement = str(args.statement);
+      if (!title || !statement) return err(400, 'title and statement are required');
+      const h: Hypothesis = {
+        id: strOpt(args.id) ?? `${slug(title)}-${newId().slice(-4)}`, title, statement,
+        metric: strOpt(args.metric), threshold: strOpt(args.threshold), cheapestTest: strOpt(args.cheapestTest),
+        status: 'open', createdAt: nowIso(), updatedAt: nowIso(),
+      };
+      await writeHyp(h);
+      return ok({ ok: true, key: keys.hyp(h.id), hypothesis: h });
+    }
+    case 'set_hypothesis_status': {
+      const id = str(args.id);
+      const h = id ? await get<Hypothesis>(keys.hyp(id)) : null;
+      if (!h) return err(404, `no hypothesis ${id}`);
+      const to = str(args.status);
+      const bad = transition(HYP_TX, h.status, to);
+      if (bad) return err(409, bad);
+      h.status = to;
+      if (args.verdictNote !== undefined) h.verdictNote = strOpt(args.verdictNote);
+      h.updatedAt = nowIso();
+      await writeHyp(h);
+      return ok({ ok: true, hypothesis: h });
+    }
+    case 'list_hypotheses': {
+      const status = strOpt(args.status);
+      let hs = await list<Hypothesis>(`${NS}/hyp/`);
+      if (status) hs = hs.filter((h) => h.status === status);
+      hs.sort((a, b) => a.id.localeCompare(b.id));
+      return ok({ hypotheses: hs, count: hs.length });
+    }
+
+    /* ── products ─────────────────────────────────────────────────── */
+    case 'add_product': {
+      const name = str(args.name);
+      if (!name) return err(400, 'name is required');
+      const input = econInputFrom(args);
+      let econ;
+      try {
+        econ = unitEconomics(input);
+      } catch (e) {
+        return err(400, (e as Error).message);
+      }
+      const p: Product = {
+        id: strOpt(args.id) ?? `${slug(name)}-${newId().slice(-4)}`, name,
+        sourceUrl: strOpt(args.sourceUrl), supplier: strOpt(args.supplier), category: strOpt(args.category),
+        signals: typeof args.signals === 'object' && args.signals ? (args.signals as Record<string, unknown>) : undefined,
+        econInput: input, econ, notes: strOpt(args.notes), status: 'candidate', createdAt: nowIso(), updatedAt: nowIso(),
+      };
+      await writeProduct(p);
+      return ok({ ok: true, key: keys.product(p.id), product: p });
+    }
+    case 'update_product': {
+      const id = str(args.id);
+      const p = id ? await get<Product>(keys.product(id)) : null;
+      if (!p) return err(404, `no product ${id}`);
+      const patch = econInputFrom(args);
+      if (Object.keys(patch).length) {
+        p.econInput = { ...p.econInput, ...patch };
+        p.econ = unitEconomics(p.econInput);
+      }
+      if (args.signals && typeof args.signals === 'object') p.signals = { ...(p.signals ?? {}), ...(args.signals as Record<string, unknown>) };
+      if (args.notes !== undefined) p.notes = strOpt(args.notes);
+      if (args.sourceUrl !== undefined) p.sourceUrl = strOpt(args.sourceUrl);
+      if (args.supplier !== undefined) p.supplier = strOpt(args.supplier);
+      const st = strOpt(args.status);
+      if (st) {
+        if (!['candidate', 'testing', 'rejected', 'live'].includes(st)) return err(400, `bad status ${st}`);
+        p.status = st as Product['status'];
+      }
+      p.updatedAt = nowIso();
+      await writeProduct(p);
+      return ok({ ok: true, product: p });
+    }
+    case 'list_products': {
+      const status = strOpt(args.status);
+      const cvr = numOpt(args.assumedCvr) ?? 0.015;
+      let ps = await list<Product>(`${NS}/product/`);
+      if (status) ps = ps.filter((p) => p.status === status);
+      const ranked = ps
+        .map((p) => ({
+          id: p.id, name: p.name, status: p.status, price: p.econInput.price,
+          contribution: p.econ.contribution, margin: p.econ.contributionMargin,
+          breakEvenROAS: p.econ.breakEvenROAS,
+          maxCPCAtAssumedCvr: Math.round(Math.max(p.econ.contribution, 0) * cvr * 1000) / 1000,
+          signals: p.signals,
+        }))
+        .sort((a, b) => b.maxCPCAtAssumedCvr - a.maxCPCAtAssumedCvr);
+      return ok({ assumedCvr: cvr, products: ranked, count: ranked.length, note: 'Ranked by the highest CPC each product can afford at the assumed CVR — the bar the ad channel must beat.' });
+    }
+    case 'get_product': {
+      const id = str(args.id);
+      const p = id ? await get<Product>(keys.product(id)) : null;
+      return p ? ok({ product: p }) : err(404, `no product ${id}`);
+    }
+
+    /* ── experiments ──────────────────────────────────────────────── */
+    case 'create_experiment': {
+      const title = str(args.title);
+      const level = (str(args.level) || 'L1') as Level;
+      if (!title) return err(400, 'title is required');
+      if (!LEVELS.includes(level)) return err(400, `level must be one of ${LEVELS.join(', ')}`);
+      const products = strArr(args.products);
+      const hypothesis = strOpt(args.hypothesis);
+      if (hypothesis && !(await get<Hypothesis>(keys.hyp(hypothesis)))) return err(404, `no hypothesis ${hypothesis}`);
+      const firstProduct = products?.[0] ? await get<Product>(keys.product(products[0])) : null;
+      if (products?.[0] && !firstProduct) return err(404, `no product ${products[0]}`);
+      const pb = PLAYBOOKS[level];
+      const defaults = pb.criteria(firstProduct?.econ, numOpt(args.assumedCvr));
+      const e: Experiment = {
+        id: strOpt(args.id) ?? `${slug(title)}-${newId().slice(-4)}`, title, hypothesis, products, level,
+        channel: strOpt(args.channel), design: strOpt(args.design) ?? pb.design, variants: strArr(args.variants),
+        budgetCap: numOpt(args.budgetCap) ?? pb.defaultBudget,
+        kill: parseCriteria(args.kill) ?? defaults.kill, success: parseCriteria(args.success) ?? defaults.success,
+        status: 'planned', createdAt: nowIso(), updatedAt: nowIso(),
+      };
+      await writeExp(e);
+      return ok({ ok: true, key: keys.exp(e.id), experiment: e, ethics: pb.ethics });
+    }
+    case 'set_experiment_status': {
+      const id = str(args.id);
+      const e = id ? await get<Experiment>(keys.exp(id)) : null;
+      if (!e) return err(404, `no experiment ${id}`);
+      const to = str(args.status);
+      const bad = transition(EXP_TX, e.status, to);
+      if (bad) return err(409, bad);
+      e.status = to;
+      if (args.learnings !== undefined) e.learnings = strOpt(args.learnings);
+      e.updatedAt = nowIso();
+      await writeExp(e);
+      return ok({ ok: true, experiment: e });
+    }
+    case 'log_observation': {
+      const exp = str(args.experiment);
+      const e = exp ? await get<Experiment>(keys.exp(exp)) : null;
+      if (!e) return err(404, `no experiment ${exp}`);
+      const batch = Array.isArray(args.observations) ? (args.observations as Args[]) : [args];
+      const written: string[] = [];
+      for (const a of batch) {
+        const o: Observation = { at: strOpt(a.at) ?? nowIso() };
+        for (const f of ['impressions', 'clicks', 'spend', 'sessions', 'addToCart', 'signups', 'orders', 'revenue'] as const) {
+          const v = numOpt(a[f]);
+          if (v !== undefined) o[f] = v;
+        }
+        o.channel = strOpt(a.channel) ?? e.channel;
+        o.variant = strOpt(a.variant);
+        o.note = strOpt(a.note);
+        const id = newId();
+        await put(keys.obs(e.id, id), o, 'ds-observation', ['observation', `exp:${e.id}`], 'dropship.observe');
+        written.push(keys.obs(e.id, id));
+      }
+      return ok({ ok: true, written, note: 'Writes are applied asynchronously; evaluate a moment later.' });
+    }
+    case 'evaluate': {
+      const id = str(args.experiment);
+      const e = id ? await get<Experiment>(keys.exp(id)) : null;
+      if (!e) return err(404, `no experiment ${id}`);
+      const obs = await list<Observation>(`${NS}/obs/${e.id}/`);
+      const variant = strOpt(args.variant);
+      const scoped = variant ? obs.filter((o) => o.variant === variant) : obs;
+      const product = e.products?.[0] ? await get<Product>(keys.product(e.products[0])) : null;
+      const ev = evaluate(scoped, { kill: e.kill, success: e.success, budgetCap: e.budgetCap, contribution: product?.econ.contribution });
+      // Per-variant breakdown so creative tests (H2/H3) read directly.
+      const variants = [...new Set(obs.map((o) => o.variant).filter((v): v is string => !!v))];
+      const byVariant = variant ? undefined : Object.fromEntries(variants.map((v) => [v,
+        evaluate(obs.filter((o) => o.variant === v), { contribution: product?.econ.contribution }).metrics]));
+      if (!variant && args.record !== false) {
+        e.lastEvaluation = { at: nowIso(), decision: ev.decision, reasons: ev.reasons, budgetUsed: ev.budgetUsed, metrics: ev.metrics };
+        e.updatedAt = nowIso();
+        await writeExp(e);
+      }
+      return ok({ experiment: e.id, observations: scoped.length, ...ev, ...(byVariant ? { byVariant } : {}),
+        note: 'Decision is a recommendation; spend changes stay human-approved.' });
+    }
+    case 'list_experiments': {
+      const status = strOpt(args.status);
+      const hyp = strOpt(args.hypothesis);
+      let es = await list<Experiment>(`${NS}/exp/`);
+      if (status) es = es.filter((e) => e.status === status);
+      if (hyp) es = es.filter((e) => e.hypothesis === hyp);
+      es.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+      return ok({ experiments: es, count: es.length });
+    }
+    case 'get_experiment': {
+      const id = str(args.id);
+      const e = id ? await get<Experiment>(keys.exp(id)) : null;
+      if (!e) return err(404, `no experiment ${id}`);
+      const obs = await list<Observation>(`${NS}/obs/${e.id}/`);
+      return ok({ experiment: e, observations: obs.sort((a, b) => (a.at < b.at ? -1 : 1)) });
+    }
+    case 'overview': {
+      const [hs, ps, es] = await Promise.all([
+        list<Hypothesis>(`${NS}/hyp/`), list<Product>(`${NS}/product/`), list<Experiment>(`${NS}/exp/`),
+      ]);
+      const count = <T>(xs: T[], f: (x: T) => string) => xs.reduce<Record<string, number>>((m, x) => ((m[f(x)] = (m[f(x)] ?? 0) + 1), m), {});
+      return ok({
+        hypotheses: hs.sort((a, b) => a.id.localeCompare(b.id)).map((h) => ({ id: h.id, title: h.title, status: h.status, verdictNote: h.verdictNote })),
+        products: { count: ps.length, byStatus: count(ps, (p) => p.status) },
+        experiments: es.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).map((e) => ({
+          id: e.id, title: e.title, level: e.level, status: e.status, hypothesis: e.hypothesis,
+          decision: e.lastEvaluation?.decision, spend: e.lastEvaluation?.metrics.spend, budgetCap: e.budgetCap,
+        })),
+      });
+    }
+    default:
+      return err(404, `unknown tool ${name}`);
+  }
+}
+
+/* ── catalog ──────────────────────────────────────────────────────── */
+const econProps = {
+  price: { type: 'number', description: 'gross price the customer pays' },
+  productCost: { type: 'number' }, shippingCost: { type: 'number' },
+  dutyRate: { type: 'number', description: 'fraction of product cost' },
+  otherPerOrder: { type: 'number' }, vatRate: { type: 'number', description: 'VAT included in price that you remit, e.g. 0.2' },
+  paymentPct: { type: 'number', description: 'default 0.029' }, paymentFixed: { type: 'number', description: 'default 0.30' },
+  refundRate: { type: 'number', description: 'default 0.05' }, chargebackRate: { type: 'number', description: 'default 0.005' },
+  chargebackFee: { type: 'number', description: 'default 15' },
+  cpc: { type: 'number' }, cvr: { type: 'number', description: 'click→order, e.g. 0.02' },
+  cpm: { type: 'number' }, ctr: { type: 'number' },
+};
+const criteriaSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      metric: { type: 'string', enum: ['impressions', 'clicks', 'spend', 'sessions', 'addToCart', 'signups', 'orders', 'revenue', 'ctr', 'cpc', 'cpm', 'cvr', 'signupRate', 'atcRate', 'cpa', 'costPerSignup', 'roas', 'profit'] },
+      op: { type: 'string', enum: ['<', '<=', '>', '>='] }, value: { type: 'number' },
+      minSpend: { type: 'number' }, minClicks: { type: 'number' }, minImpressions: { type: 'number' }, label: { type: 'string' },
+    },
+    required: ['metric', 'op', 'value'],
+  },
+};
+const obsProps = {
+  at: { type: 'string' }, channel: { type: 'string' }, variant: { type: 'string' },
+  impressions: { type: 'number' }, clicks: { type: 'number' }, spend: { type: 'number' }, sessions: { type: 'number' },
+  addToCart: { type: 'number' }, signups: { type: 'number' }, orders: { type: 'number' }, revenue: { type: 'number' }, note: { type: 'string' },
+};
+
+export const TOOLS = [
+  { name: 'overview', kind: 'read', description: 'The programme at a glance: hypotheses + status, product counts, experiments with their last decision.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'unit_economics', kind: 'read', description: 'Pure calculator: contribution per order, break-even CPA/ROAS, and (with cpc+cvr or cpm+ctr) max CPC, min CVR, profit per order. Optional cpcs[]×cvrs[] sensitivity grid.',
+    inputSchema: { type: 'object', properties: { ...econProps, cpcs: { type: 'array', items: { type: 'number' } }, cvrs: { type: 'array', items: { type: 'number' } } }, required: ['price', 'productCost'] } },
+  { name: 'playbooks', kind: 'read', description: 'Experiment designs per level (L0 desk, L1 smoke test, L2 capped real sale, L3 agent loop) with default criteria and ethics notes.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'seed', kind: 'act', description: 'Seed the opening hypothesis programme (h0–h6). Idempotent.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'create_hypothesis', kind: 'act', description: 'Add a hypothesis: a falsifiable statement with the metric and threshold that would decide it.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, statement: { type: 'string' }, metric: { type: 'string' }, threshold: { type: 'string' }, cheapestTest: { type: 'string' } }, required: ['title', 'statement'] } },
+  { name: 'set_hypothesis_status', kind: 'act', description: 'open→testing→(supported|refuted|inconclusive), parked. Attach a verdictNote with the evidence.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: Object.keys(HYP_TX) }, verdictNote: { type: 'string' } }, required: ['id', 'status'] } },
+  { name: 'list_hypotheses', kind: 'read', description: 'List hypotheses, optionally by status.', inputSchema: { type: 'object', properties: { status: { type: 'string', enum: Object.keys(HYP_TX) } } } },
+  { name: 'add_product', kind: 'act', description: 'Add a candidate product with its cost inputs (economics computed and stored) and any demand signals.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, sourceUrl: { type: 'string' }, supplier: { type: 'string' }, category: { type: 'string' }, signals: { type: 'object' }, notes: { type: 'string' }, ...econProps }, required: ['name', 'price', 'productCost'] } },
+  { name: 'update_product', kind: 'act', description: 'Patch a product: cost inputs (economics recomputed), signals (merged), notes, status (candidate|testing|rejected|live).',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string' }, signals: { type: 'object' }, notes: { type: 'string' }, sourceUrl: { type: 'string' }, supplier: { type: 'string' }, ...econProps }, required: ['id'] } },
+  { name: 'list_products', kind: 'read', description: 'Products ranked by the max CPC they can afford at an assumed CVR (default 1.5%, Meta ecom median).', inputSchema: { type: 'object', properties: { status: { type: 'string' }, assumedCvr: { type: 'number' } } } },
+  { name: 'get_product', kind: 'read', description: 'One product with full economics.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+  { name: 'create_experiment', kind: 'act', description: 'Plan an experiment against a hypothesis. Kill/success criteria default from the level\'s playbook, derived from the first product\'s economics.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, hypothesis: { type: 'string' }, products: { type: 'array', items: { type: 'string' } }, level: { type: 'string', enum: LEVELS }, channel: { type: 'string' }, design: { type: 'string' }, variants: { type: 'array', items: { type: 'string' } }, budgetCap: { type: 'number' }, assumedCvr: { type: 'number' }, kill: criteriaSchema, success: criteriaSchema }, required: ['title'] } },
+  { name: 'set_experiment_status', kind: 'act', description: 'planned→running→(paused|done|killed). Record learnings when closing.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: Object.keys(EXP_TX) }, learnings: { type: 'string' } }, required: ['id', 'status'] } },
+  { name: 'log_observation', kind: 'act', description: 'Log metrics for an experiment (one, or a batch via observations[]). Counts are increments, not cumulative totals.',
+    inputSchema: { type: 'object', properties: { experiment: { type: 'string' }, ...obsProps, observations: { type: 'array', items: { type: 'object', properties: obsProps } } }, required: ['experiment'] } },
+  { name: 'evaluate', kind: 'act', description: 'Aggregate observations, check kill/success criteria (with 95% intervals on CTR/CVR), recommend kill|scale|continue|stop-budget, break down by variant, and record the decision on the experiment.',
+    inputSchema: { type: 'object', properties: { experiment: { type: 'string' }, variant: { type: 'string' }, record: { type: 'boolean' } }, required: ['experiment'] } },
+  { name: 'list_experiments', kind: 'read', description: 'Experiments, newest activity first; filter by status or hypothesis.', inputSchema: { type: 'object', properties: { status: { type: 'string' }, hypothesis: { type: 'string' } } } },
+  { name: 'get_experiment', kind: 'read', description: 'One experiment with its observations.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+];
