@@ -57,3 +57,9 @@ export async function list<T>(prefix: string): Promise<T[]> {
   const recs = await reader().list(prefix);
   return recs.map((r) => r.value as T).filter(Boolean);
 }
+
+/** Keys under a prefix (for cascading retires). */
+export async function listKeys(prefix: string): Promise<string[]> {
+  const recs = await reader().list(prefix);
+  return recs.map((r) => r.key);
+}

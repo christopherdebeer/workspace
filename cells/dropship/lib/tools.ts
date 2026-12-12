@@ -2,7 +2,7 @@
 import {
   unitEconomics, sensitivity, evaluate, type Criterion, type EconInput, type Observation,
 } from '../shared/econ';
-import { keys, NS, put, get, list, newId, nowIso } from './store';
+import { keys, NS, put, get, list, newId, nowIso, supersede, listKeys } from './store';
 import {
   HYP_TX, EXP_TX, SEED_HYPOTHESES, PLAYBOOKS,
   type Hypothesis, type Product, type Experiment, type Level,
@@ -290,6 +290,18 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
         })),
       });
     }
+    case 'retire': {
+      // Supersede (reversible — history is kept) a dropship fact, e.g. a fixture.
+      // Retiring an experiment also retires its observations.
+      const key = str(args.key);
+      if (!key.startsWith(`${NS}/`)) return err(400, `key must start with ${NS}/`);
+      if (!(await get<unknown>(key))) return err(404, `no fact ${key}`);
+      const retired = [key];
+      const m = key.match(/^dropship\/exp\/([^/]+)$/);
+      if (m) for (const r of await listKeys(`${NS}/obs/${m[1]}/`)) retired.push(r);
+      for (const k of retired) await supersede(k);
+      return ok({ ok: true, retired });
+    }
     default:
       return err(404, `unknown tool ${name}`);
   }
@@ -351,5 +363,7 @@ export const TOOLS = [
   { name: 'evaluate', kind: 'act', description: 'Aggregate observations, check kill/success criteria (with 95% intervals on CTR/CVR), recommend kill|scale|continue|stop-budget, break down by variant, and record the decision on the experiment.',
     inputSchema: { type: 'object', properties: { experiment: { type: 'string' }, variant: { type: 'string' }, record: { type: 'boolean' } }, required: ['experiment'] } },
   { name: 'list_experiments', kind: 'read', description: 'Experiments, newest activity first; filter by status or hypothesis.', inputSchema: { type: 'object', properties: { status: { type: 'string' }, hypothesis: { type: 'string' } } } },
+  { name: 'retire', kind: 'act', description: 'Retire (supersede, reversible) a dropship/… fact such as a test fixture; an experiment takes its observations with it.',
+    inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } },
   { name: 'get_experiment', kind: 'read', description: 'One experiment with its observations.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
 ];
