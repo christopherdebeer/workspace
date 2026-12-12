@@ -31,3 +31,13 @@ Before work, read research-index.md, this programme, and relevant dated notes fr
 
 ## Review follow-up · 12 December 2026
 The [v0.1 review](/simcap/a/2026-12-12-observatory-review.md) proposes testing whether six magnetic reference poses can predict untrained chords within real repeatability, followed by a frozen-calibration cross-session replay. R01 remains open. Record coverage, residuals and calibration time. The desktop page was exercised; the archive publication failed the deployment size limit.
+
+## 12 December 2026 · v0.2
+R01 now has a verified board-frame magnetic replay and a negative held-out compound test on one labelled session. R02 has a finite-disc field, local ring frames and explicit mount alternatives. R03/R06 now support frozen calibration, open re-zero and replay on identical synthetic observations. The geometry search still substantially underpredicts the little-finger signal. Field scale, rail censoring and independent mounting evidence remain open. [Run and source provenance](/simcap/a/2026-12-12-physical-bench.md).
+
+Archive packaging: the full original v0.1 results and v0.2 sample trace are in `research/simcap/` under their existing filenames. Lossless gzip copies are packaged for the lab. The index hashes and serves the original JSON bytes at the same asset routes. All dated Markdown remains in `static/simcap/`. Capture-fit B reaches a calibration rail; the bench marks differential and joint methods unavailable while A remains evaluable. Desktop and 390 px mobile interaction checks passed locally.
+
+[Matched replay controls](/simcap/a/2026-12-12-replay-controls.md): removing signed rail values did not rescue composition; the 71 low-motion frames across four compound holds had no full set of tilt-matched anchors. R01 needs independent matched holds. To publish under the shared package limit, the previously frozen Dialogue G2 plate manifest is also shipped as gzip; exact original source at `research/dialogue/plates-169-g2.json`, same public route and SHA-256 `7da93b2e7de377630429c066f9e2e1eefd7b465800500515464a0b4270d1198c`.
+
+## Critique follow-up · 12 December 2026
+The [critique](/simcap/a/2026-12-12-critique.md) proposes, as the next discriminating test on the existing capture, a least-squares anchor fit with neighbour-coupling terms (leave one compound out), to decide whether the six-pose calibration fails from tendon coupling of the single-flex anchors. It also proposes fitting the clipped little-finger anchor as censored, and widening the geometry search's closure range before interpreting it.

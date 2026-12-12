@@ -16,3 +16,8 @@ Source: https://github.com/christopherdebeer/simcap — especially docs/research
 [Raw Markdown index](/simcap/a/research-index.md) · [Active programme](/simcap/a/research-programme.md) · [Historical research](/simcap/a/2026-12-12-research-history.md) · [v0.1 dated experiment](/simcap/a/2026-12-12-observatory-v0.1.md) · [Raw results](/simcap/a/2026-12-12-observatory-v0.1-results.json).
 
 Future sessions: read the index and programme first; add dated raw Markdown notes and immutable result artefacts, including failures and source provenance, and update the index/programme. See the note protocol in the programme. Do not overwrite dated evidence.
+
+## Observatory v0.2 · 12 December 2026
+The mount bench models a 6 × 3 mm uniformly magnetized disc on each digit. Choose the mount side, polarity, individual ring displacement and tilt, closure and neighbouring-finger coupling. Roll, pitch and yaw rotate the ambient field. The palm and second sensor produce board-scale quantized observations. Calibration uses 16 observations for each of six reference poses. Change the mount with the template bank frozen, then compare open re-zero and six-pose recapture on identical noise draws. Joint A+B retains six axes. The legacy benchmark remains available under Original observatory.
+
+Replay all 3,807 magnetic readings from the December GAMBIT capture in acquisition order. The chart uses the recorded board-axis conversion. Labels identify instructed holds; their finger angles and magnet positions were not independently measured. The fitted candidate is exploratory and the simulator remains a geometry hypothesis. [Dated evidence](/simcap/a/2026-12-12-physical-bench.md).

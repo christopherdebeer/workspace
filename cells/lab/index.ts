@@ -3,7 +3,7 @@ import {goldbergPrivate} from './rushes-goldberg';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { EXPERIMENTS, groups, type Experiment } from './experiments';
 import { markdown } from './md';
 import { probe } from './client/squishy-lab/probes';
@@ -58,6 +58,12 @@ function app(): { path: string; body: Buffer } {
 /** An experiment as this deploy has it: its hashed assets folder (`/~/a/<id>/<hash>/`, or empty) and the files in it,
  * its page, and (built when asked for) its README. */
 interface Entry { e: Experiment; assets: string; files: Set<string>; page: { path: string; body: Buffer }; readme?: { path: string; body: Buffer } | null }
+// Large archived JSON may ship as .json.gz; the public filename, bytes and content hash stay stable.
+function assetBytes(id: string, name: string): Buffer {
+  const file = here(`static/${id}/${name}`);
+  if (name.endsWith('.json') && !existsSync(file)) return gunzipSync(readFileSync(file + '.gz'));
+  return readFileSync(file);
+}
 const entries = new Map<string, Entry>();
 const byId = new Map(EXPERIMENTS.map((e) => [e.id, e]));
 
@@ -72,9 +78,9 @@ function entry(id: string): Entry | null {
   const files = new Set<string>();
   const dir = here(`static/${e.id}`);
   if (existsSync(dir)) {
-    const names = readdirSync(dir).filter((f) => typeOf(f)).sort();
+    const names = [...new Set(readdirSync(dir).map(f => f.endsWith('.json.gz') ? f.slice(0, -3) : f).filter(f => typeOf(f)))].sort();
     const h = createHash('sha256');
-    for (const f of names) { h.update(readFileSync(join(dir, f))); files.add(f); }
+    for (const f of names) { h.update(assetBytes(id, f)); files.add(f); }
     assets = `/~/a/${e.id}/${h.digest('hex').slice(0, 16)}/`;
   }
   // (its address shown as the stable `/<id>?…`, not the hashed path it was served from: a reload
@@ -114,7 +120,7 @@ function object(path: string): Obj | null {
   if (kind === 'e') return path === n.page.path ? { body: n.page.body, type: 'text/html; charset=utf-8' } : null;
   if (kind === 'r') { const r = readmeOf(n); return r && path === r.path ? { body: r.body, type: 'text/html; charset=utf-8' } : null; }
   if (!n.assets || !path.startsWith(n.assets) || !n.files.has(rest)) return null;
-  return { body: readFileSync(here(`static/${n.e.id}/${rest}`)), type: typeOf(rest) };
+  return { body: assetBytes(n.e.id, rest), type: typeOf(rest) };
 }
 
 let indexHtml = '';
