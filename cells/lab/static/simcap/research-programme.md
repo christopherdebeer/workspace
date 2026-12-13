@@ -112,6 +112,11 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 - **Trade:** real-only is best on people (.118 vs .158) but worst on unusual hands (p90 +.05–.07); half-and-half keeps 58% of the gain at a cost of under .01 median.
 - **Recommendation:** mixed corpus by default, weighted toward real poses; stress sessions in every test set.
 
+[Context re-run](/simcap/a/2026-12-13-context-rerun.md) (Claude; answers the context audit). Raw, device-estimated and oracle calibration contexts, three seeds.
+- **Privileged calibration:** no effect; the routine finds heading to ~0.2° and gain to ~0.2%, so estimated equals oracle. Raw readings cost ~0.01.
+- **Context vs hybrid:** the context model no longer beats the hybrid (real poses: .120 vs .119 on held-out people; worse on stress hands). Hybrid is the default deployable model; the .115 headline was ~0.005 optimistic.
+- **Status:** corrects the context claims in real-poses, mixed-corpus and rings-and-models; the real-pose gain stands (.158 → .119, hybrid).
+
 
 ## Evening review · 13 December 2026
 [Review and next gates](/simcap/a/2026-12-13-evening-review.md): prioritise a unified replay contract, sensor-package slip and ring mechanics, nuisance-aware single-sensor geometry, real timing/mixed corpus with fresh outer test, and gesture-level tests with IMU-only/negative controls. 1–2 mm virtual sensor displacements can be comparable to a 0.1 thumb coordinate change. [Raw screen](/simcap/a/2026-12-13-sensor-translation-screen.json). Keep six-sensor studies as upper bound and physical capture deferred. Anatomy v3 display-only. R05 now includes trained context/window/hybrid models and BSL exploratory results; the status table's 'ML not started' is stale.

@@ -28,6 +28,7 @@ This is the canonical raw Markdown entry point for research agents and future ch
 | 2026-12-13 | [Training on real poses](/simcap/a/2026-12-13-real-prior.md) · [results](/simcap/a/2026-12-13-real-prior.json) | Executed synthetic with real joint angles; held-out people |
 | 2026-12-13 | [BSL numbers as signs: what the IMU adds](/simcap/a/2026-12-13-bsl-signs.md) · [results](/simcap/a/2026-12-13-bsl-signs.json) | Executed synthetic; authored sign forms |
 | 2026-12-13 | [Real, synthetic or mixed training](/simcap/a/2026-12-13-mixed-corpus.md) · [results](/simcap/a/2026-12-13-mixed-corpus.json) | Executed synthetic with real joint angles; held-out people + stress hands |
+| 2026-12-13 | [The context model, re-run without privileged calibration](/simcap/a/2026-12-13-context-rerun.md) · [results](/simcap/a/2026-12-13-context-rerun.json) | Executed synthetic, three seeds; corrects context claims in real-poses, mixed-corpus, rings-and-models |
 
 Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy coordinates, R05 learned models on generated sessions, R04 single-sensor placement; R02 physical fidelity; R01 historical comparison only. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).
 
