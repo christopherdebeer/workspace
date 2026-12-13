@@ -29,3 +29,11 @@ for(const side of ['dorsal','palmar']){
   assert.ok(f.length===10 && f.every(x=>x.reading.length===6));
 }
 console.log('ok  nominal mounts reproduce the plain rig; sessions generate');
+// v2 thumb: contact keeps it continuous along a moving session (no snaps through fingers)
+import {singleSession, singleFrames} from '../client/simcap/single.mjs';
+{
+  const s=singleSession(101,{side:'dorsal',coupling:'exact'}), c={...s.rig,mounts:s.mounts}, fr=singleFrames(s,{seconds:20,hz:50});
+  let prev=null, worst=0; for(const f of fr){ const m=handPose(f.pose,c)[0].marker.centre; if(prev) worst=Math.max(worst,norm(sub(m,prev))); prev=m; }
+  assert.ok(worst<.006, 'thumb ring jumps '+(worst*1e3).toFixed(1)+' mm in one frame');
+  console.log('ok  v2 thumb moves continuously (largest step', (worst*1e3).toFixed(1), 'mm per 20 ms frame)');
+}

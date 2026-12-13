@@ -42,7 +42,7 @@ export const THUMB = {cmc:[-.020,.010,.006], lengths:[.044,.033,.024],
   // contact: the thumb's axis keeps `fingerGap` from the other fingers' axes and `palmGap` above the palm's bone plane
   // over the palm. Where the commanded pose would pass through them it rests against them instead: it moves along a
   // contact path that ends `swing` degrees further radial, `lift` degrees more palmar and with `reach` of its flexion.
-  fingerGap:.017, palmGap:.024, contact:{swing:30, lift:20, reach:.5}};
+  fingerGap:.017, palmGap:.024, contact:{swing:30, lift:20, reach:.5}, contactSteps:4, contactScale:.06};
 
 function ring(i, start, tangent, len, normal, lateral, c){
   const shift=i===c.selected?(c.remount||0)/1000:0, tilt=rad(i===c.selected?(c.tilt||0):0);
@@ -61,7 +61,7 @@ function ring(i, start, tangent, len, normal, lateral, c){
 
 /** the v2 thumb: metacarpal direction and pad normal from thumb.cmc and thumb.opp, then two phalanges. `k` (0 … 1)
  *  moves it along the contact path: back toward the radial side, lifted palmward, flexion relaxed */
-function thumbV2(pose, c, k=0, T=THUMB){
+export function thumbV2(pose, c, k=0, T=THUMB){
   const C=T.contact, reach=1-k*(1-C.reach), lift=k*C.lift;
   const swing=rad(T.swing[0]+T.swing[1]*pose[0]+k*C.swing), abd=rad(T.abduction[0]+T.abduction[1]*pose[1]+lift);
   const pron=rad(T.pronation[0]+T.pronation[1]*pose[1]+T.pronation[2]*pose[0]);
@@ -86,24 +86,30 @@ function segmentGap(a,b,c,d){
   if(t<0){ t=0; s=Math.max(0,Math.min(1,-D/A)); } else if(t>1){ t=1; s=Math.max(0,Math.min(1,(B-D)/A)); }
   return norm(sub(add(a,mul(u,s)),add(c,mul(v,t))));
 }
+// 1 over the palm (x −32 … 34 mm, y 0 … 62 mm), easing to 0 within 8 mm outside it, so contact varies continuously
+const ease=(v,a,b)=>{ const t=Math.max(0,Math.min(1,(v-a)/(b-a))); return t*t*(3-2*t); };
+const overPalm=p=>ease(p[0],-.040,-.032)*(1-ease(p[0],.034,.042))*ease(p[1],-.008,0)*(1-ease(p[1],.062,.070));
 /** how far the thumb's phalanges are from touching (m; negative = passing through) the fingers or the palm */
-function thumbClearance(thumb, fingers, T=THUMB){
+export function thumbClearance(thumb, fingers, T=THUMB){
   let worst=Infinity;
   for(let k=1;k<3;k++){
     const a=thumb.pts[k], b=thumb.pts[k+1];
     for(const f of fingers) for(let j=0;j<f.pts.length-1;j++) worst=Math.min(worst, segmentGap(a,b,f.pts[j],f.pts[j+1])-T.fingerGap);
-    for(const p of [a,b,add(a,mul(sub(b,a),.5))]) if(p[0]>-.032&&p[0]<.034&&p[1]>0&&p[1]<.062) worst=Math.min(worst, p[2]-T.palmGap);
+    for(const p of [a,b,add(a,mul(sub(b,a),.5))]) worst=Math.min(worst, p[2]-T.palmGap*overPalm(p));
   }
   return worst;
 }
-/** the thumb resting on whatever its commanded pose would pass through: moved along the contact path by the least
- *  amount that clears the fingers and palm (bisection, then a secant step so it varies smoothly with the pose) */
-function thumbInContact(pose, c, fingers, T=THUMB){
-  const at=k=>thumbV2(pose,c,k,T), gap=k=>thumbClearance(at(k),fingers,T);
-  let glo=gap(0); if(glo>=0) return at(0);
-  let lo=0, hi=1, ghi=gap(1); if(ghi<0) return at(1);
-  for(let k=0;k<10;k++){ const mid=(lo+hi)/2, g=gap(mid); if(g>=0){ hi=mid; ghi=g; } else { lo=mid; glo=g; } }
-  return at(lo+(hi-lo)*(-glo)/(ghi-glo));
+/** the thumb pushed out of whatever its commanded pose passes through: a few fixed steps along the contact path,
+ *  each in proportion to the remaining penetration. Every step is a continuous function of the pose, so the thumb
+ *  never snaps (a first-touch search does, when a finger moves out of the way); the cost is that a thumb commanded
+ *  deep through the fingers can be left slightly inside them. */
+export function thumbInContact(pose, c, fingers, T=THUMB){
+  let k=0, t=thumbV2(pose,c,0,T);
+  for(let i=0;i<T.contactSteps;i++){
+    const depth=-thumbClearance(t,fingers,T); if(depth<=0) break;
+    k=Math.min(1,k+depth/T.contactScale); t=thumbV2(pose,c,k,T);
+  }
+  return t;
 }
 
 /** segment points and the ring magnet of each finger, for a pose (degrees) and a rig (physics.mjs rigDefaults: side,
