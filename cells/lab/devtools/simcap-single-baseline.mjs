@@ -5,7 +5,7 @@
 import {writeFileSync, readFileSync} from 'node:fs';
 import {setHandPrior, singleSession, singleFrames, trackSingle, nominalRig} from '../client/simcap/single.mjs';
 const [NS='90', SEC='60', side='dorsal', FIRST='5000', out, COUP='mix']=process.argv.slice(2), mix=['tight','natural','independent'];
-const PRIOR_FILE=process.env.SIMCAP_PRIOR ?? new URL('../static/simcap/hand-prior-kinmus.json', import.meta.url);
+const PRIOR_FILE=process.env.SIMCAP_PRIOR ?? new URL('./data/hand-prior-kinmus.json', import.meta.url);
 setHandPrior(JSON.parse(readFileSync(PRIOR_FILE,'utf8')));  // used only by couplings with a real-pose prior ('real')
 
 const by={exact:{}, nominal:{}};

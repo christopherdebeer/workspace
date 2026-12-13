@@ -10,7 +10,7 @@ import {COUPLING, setHandPrior, randomPose, coordsOf, singleSession, singleFrame
 import {earthFrom} from '../client/simcap/imu.mjs';
 const NS=+(process.argv[2]??4), SEC=+(process.argv[3]??20), out=process.argv[4];
 const ONLY=process.argv[5]?.split(',');
-setHandPrior(JSON.parse(readFileSync(new URL('../static/simcap/hand-prior-kinmus.json', import.meta.url),'utf8')));
+setHandPrior(JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url),'utf8')));
 const pct=(a,p)=>{ if(!a.length) return null; const s=a.slice().sort((x,y)=>x-y); return +s[Math.floor(p*(s.length-1))].toFixed(3); };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const summary=E=>({median:E.map(a=>pct(a,.5)), p90:E.map(a=>pct(a,.9)), pooledMedian:pct(E.flat(),.5), pooledP90:pct(E.flat(),.9)});

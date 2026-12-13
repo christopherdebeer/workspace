@@ -31,7 +31,7 @@ export const COUPLING={
   // 4.0; 2026-12-13 hand-data note): middle/ring/little about their mean σ 0.076, MCP–PIP disagreement σ 12.5°,
   // relative abduction σ 6–9° (≈ 5° per finger)
   measured:{finger:.076, joint:12.5, abd:5},
-  // targets drawn from real poses (setHandPrior: 4 000 KIN-MUS poses of subjects 1–16, static/simcap/hand-prior-kinmus.json);
+  // targets drawn from real poses (setHandPrior: 4 000 KIN-MUS poses of subjects 1–16, devtools/data/hand-prior-kinmus.json; dev tools only);
   // the spreads are used only where a routine asks for a pose near a reference (calibration)
   real:{finger:.076, joint:12.5, abd:5, prior:'kinmus'},
 };

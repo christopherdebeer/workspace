@@ -1,6 +1,6 @@
 // SIMCAP single-sensor panel: one palm magnetometer + IMU, three synergy coordinates and the IMU heading followed
 // by the filter in single.mjs. The session is generated and filtered when chosen, then played back.
-import {COORDS, setHandPrior, singleSession, singleFrames, trackSingle, singleCalibrationFrames, calibrateSingle, nominalRig, toFingers} from './single.mjs';
+import {COORDS, singleSession, singleFrames, trackSingle, singleCalibrationFrames, calibrateSingle, nominalRig, toFingers} from './single.mjs';
 import {handPose, synergy, LAYOUTS} from './pose.mjs';
 import {earthFrom} from './imu.mjs';
 import {renderHand} from './hand-render.mjs';
@@ -11,7 +11,7 @@ export function startSingle(root){
   <canvas id="stop" width="440" height="280" aria-label="Hand from the back, true and estimated"></canvas>
   <canvas id="strace" width="440" height="230" aria-label="Thumb, index and grasp coordinates over the last ten seconds, true and estimated"></canvas></div>
   <div class="panel"><div class="vcontrols">
-   <label>Hand<select id="scoup"><option value="exact">exact synergy</option><option value="tight">tight</option><option value="natural" selected>natural</option><option value="independent">independent fingers</option><option value="measured">measured (daily activities)</option><option value="real">real poses (22 people, daily activities)</option></select></label>
+   <label>Hand<select id="scoup"><option value="exact">exact synergy</option><option value="tight">tight</option><option value="natural" selected>natural</option><option value="independent">independent fingers</option><option value="measured">measured (daily activities)</option></select></label>
    <label>Rings<select id="sside"><option value="dorsal" selected>back of finger</option><option value="palmar">palm side</option></select></label>
    <label>Rig<select id="srig"><option value="exact" selected>known exactly</option><option value="calibrated">12-pose routine</option><option value="nominal">nominal, uncalibrated</option></select></label>
    <label>Session<select id="sseed">${[101,102,103,104].map(s=>`<option>${s}</option>`).join('')}</select></label>
@@ -20,11 +20,10 @@ export function startSingle(root){
   <p id="sstats" class="readout"></p>
   <small>One magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error. Synthetic: authored mounts, couplings and IMU noise. <a href="/simcap/a/2026-12-13-single-sensor.md">Method and results</a></small></div></div>`;
   const $=id=>root.querySelector('#'+id);
-  let s, fr, est, i=0, playing=true, note='', prior=null;
+  let s, fr, est, i=0, playing=true, note='';
   const reset=()=>{
     $('sstats').textContent='generating and filtering a 40 s session…';
-    setTimeout(async ()=>{
-      if($('scoup').value==='real' && !prior) setHandPrior(prior=await (await fetch('/simcap/a/hand-prior-kinmus.json')).json());
+    setTimeout(()=>{
       s=singleSession(+$('sseed').value,{side:$('sside').value, coupling:$('scoup').value}); fr=singleFrames(s,{seconds:40, hz:HZ}); i=0;
       let c={...s.rig,mounts:s.mounts}, offset=s.sensors[0].offset, gain=s.sensors[0].gain; note='';
       if($('srig').value==='calibrated'){ const t0=performance.now(), C=calibrateSingle(singleCalibrationFrames(s), nominalRig(s)); c={...nominalRig(s),mounts:C.mounts}; offset=C.offset; gain=C.gain; note=`routine solved in ${((performance.now()-t0)/1000).toFixed(1)} s (fit ${C.rms.toFixed(2)} µT) · `; }
