@@ -5,7 +5,7 @@ import {rng, norm, sub} from '../client/simcap/model.js';
 import {synergy, handPose, LAYOUTS, fieldAt, randomPose, JOINTS} from '../client/simcap/pose.mjs';
 const r=rng(5); let worst=0;
 for(const extra of [{}, {side:'palmar'}, {polarity:'same'}, {remount:3, tilt:15, selected:2}]){
-  const c={...rigDefaults, ...extra};
+  const c={...rigDefaults, anatomy:"legacy", ...extra};
   for(let k=0;k<50;k++){
     const q=[0,1,2,3,4].map(()=>r()), a=hand(q,c), b=handPose(synergy(q),c);
     a.forEach((f,i)=>{ worst=Math.max(worst, norm(sub(f.marker.centre,b[i].marker.centre)), norm(sub(f.marker.axis,b[i].marker.axis)));

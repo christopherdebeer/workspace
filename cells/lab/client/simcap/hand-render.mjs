@@ -71,7 +71,8 @@ function finger(dst,f,i,col){
   const t0=unit(sub(pts[1],pts[0]));
   const lat=norm([t0[1],-t0[0],0])>.001?unit([t0[1],-t0[0],0]):[1,0,0];
   const sections=[], N=pts.length-1;
-  const radii=i===0?[1,.83,.71]:[1,.88,.79,.65];
+  // A v2 thumb carries its metacarpal (four points); it is drawn thicker, as the thenar mass around it.
+  const radii=i===0?(pts.length===4?[1.22,1.05,.86,.72]:[1,.83,.71]):[1,.88,.79,.65];
   // Rounded joint transition: a quadratic fillet inside the 2 mm visual envelope.
   const append=(p,t,rx,rz)=>{const u=unit(sub(lat,mul(t,dot(lat,t)))),v=unit(cross(u,t)); sections.push({p,u,v,rx,rz});};
   const size=(j,u)=>r*(radii[j]*(1-u)+radii[j+1]*u);
@@ -105,7 +106,7 @@ function finger(dst,f,i,col){
   sweep(dst,sections,col,0,14);
   // Position and axis of the physical 6 × 3 mm magnet are authoritative.
   const m=f.marker;if(!m)return;
-  const j=i===0?0:1;if(!pts[j+1])return;
+  const j=f.ringSegment??(i===0?0:1);if(!pts[j+1])return;
   const t=unit(sub(pts[j+1],pts[j])),on=add(pts[j],mul(t,dot(sub(m.centre,pts[j]),t)));
   const radial=sub(m.centre,on),ringR=Math.max(.002,norm(radial)-.0015);
   const u=unit(radial),v=unit(cross(t,u)),width=.0028,thick=.0008;

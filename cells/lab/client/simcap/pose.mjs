@@ -1,6 +1,6 @@
 // SIMCAP continuous hand: every joint angle free, any sensor layout. Lengths in metres, angles in degrees, field in µT.
 // Hand frame as physics.mjs: +x little-finger side, +y distal, +z palmar. At the synergy (one flexion number per
-// finger) this reproduces physics.hand exactly (devtools/simcap-pose.test.mjs); physics.mjs itself is left as archived.
+// finger) and anatomy 'legacy' this reproduces physics.hand exactly (devtools/simcap-pose.test.mjs); physics.mjs itself is left as archived.
 import {add, sub, mul, dot, norm, rng} from './model.js';
 import {cylinder, measure, earthInHand, rigDefaults} from './physics.mjs';
 const rad = d => d*Math.PI/180;
@@ -30,35 +30,104 @@ export function synergy(q){
   return p;
 }
 
+/** Thumb anatomy. 'legacy' is physics.mjs's thumb: two segments rooted on the MCP line, flexing palmward like a finger.
+ *  'v2' adds the metacarpal from a CMC joint at the radial base of the palm and moves the thumb as a thumb:
+ *  thumb.cmc swings the metacarpal across the palm, thumb.opp lifts it out of the palm plane (palmar abduction) and
+ *  turns the pad to face the fingers (pronation), and thumb.ip flexes the MCP and IP joints about that turned axis, so
+ *  a closing thumb curls across the palm toward the little finger instead of straight into it. Authored from
+ *  textbook proportions, not measured on the wearer. The ring sits on the proximal phalanx. */
+export const ANATOMY = 'v2';
+export const THUMB = {cmc:[-.020,.010,.006], lengths:[.044,.033,.024],
+  swing:[40,-.55], abduction:[8,.6], pronation:[42,.6,.5], mcp:[.8,0],
+  // contact: the thumb's axis keeps `fingerGap` from the other fingers' axes and `palmGap` above the palm's bone plane
+  // over the palm. Where the commanded pose would pass through them it rests against them instead: it moves along a
+  // contact path that ends `swing` degrees further radial, `lift` degrees more palmar and with `reach` of its flexion.
+  fingerGap:.017, palmGap:.024, contact:{swing:30, lift:20, reach:.5}};
+
+function ring(i, start, tangent, len, normal, lateral, c){
+  const shift=i===c.selected?(c.remount||0)/1000:0, tilt=rad(i===c.selected?(c.tilt||0):0);
+  let marker={centre:add(add(start,mul(tangent,len/2+shift)),mul(normal,c.side==='dorsal'?-.007:.007)),
+    axis:mul(add(mul(normal,Math.cos(tilt)),mul(tangent,Math.sin(tilt))),c.polarity==='mixed'?polarities[i]:1), lateral};
+  const mount=c.mounts?.[i];
+  if(mount){
+    const angle=rad(mount.clock), incline=rad(mount.tilt);
+    const radial=add(mul(normal,Math.cos(angle)),mul(lateral,Math.sin(angle)));
+    const transverse=sub(mul(lateral,Math.cos(angle)),mul(normal,Math.sin(angle)));
+    marker={centre:add(add(start,mul(tangent,len/2+mount.slide/1000)),mul(radial,-mount.radius/1000)),
+      axis:mul(add(mul(radial,Math.cos(incline)),mul(tangent,Math.sin(incline))),mount.sign), lateral:transverse};
+  }
+  return marker;
+}
+
+/** the v2 thumb: metacarpal direction and pad normal from thumb.cmc and thumb.opp, then two phalanges. `k` (0 … 1)
+ *  moves it along the contact path: back toward the radial side, lifted palmward, flexion relaxed */
+function thumbV2(pose, c, k=0, T=THUMB){
+  const C=T.contact, reach=1-k*(1-C.reach), lift=k*C.lift;
+  const swing=rad(T.swing[0]+T.swing[1]*pose[0]+k*C.swing), abd=rad(T.abduction[0]+T.abduction[1]*pose[1]+lift);
+  const pron=rad(T.pronation[0]+T.pronation[1]*pose[1]+T.pronation[2]*pose[0]);
+  const m=[-Math.sin(swing)*Math.cos(abd), Math.cos(swing)*Math.cos(abd), Math.sin(abd)];
+  const n0=unit(sub([0,0,1],mul(m,m[2]))), toward=unit(cross(n0,m)).map((v,_,a)=>a[0]<0?-v:v);
+  const n=add(mul(n0,Math.cos(pron)),mul(toward,Math.sin(pron))), axis=cross(m,n);
+  const pts=[T.cmc, add(T.cmc,mul(m,T.lengths[0]))];
+  const mcp=T.mcp[0]*pose[0]+T.mcp[1]*pose[2], flex=[rad(mcp*reach), rad((mcp+pose[2])*reach)];
+  let marker;
+  flex.forEach((a,j)=>{
+    const tangent=add(mul(m,Math.cos(a)),mul(n,Math.sin(a))), normal=sub(mul(n,Math.cos(a)),mul(m,Math.sin(a)));
+    const start=pts[j+1], len=T.lengths[j+1];
+    pts.push(add(start,mul(tangent,len)));
+    if(j===0) marker=ring(0,start,tangent,len,normal,axis,c);
+  });
+  return {pts, marker, ringSegment:1, contact:k};
+}
+/** closest distance between segments ab and cd (m) */
+function segmentGap(a,b,c,d){
+  const u=sub(b,a), v=sub(d,c), w=sub(a,c), A=dot(u,u), B=dot(u,v), C=dot(v,v), D=dot(u,w), E=dot(v,w), den=A*C-B*B;
+  let s=den>1e-14?Math.max(0,Math.min(1,(B*E-C*D)/den)):0, t=(B*s+E)/C;
+  if(t<0){ t=0; s=Math.max(0,Math.min(1,-D/A)); } else if(t>1){ t=1; s=Math.max(0,Math.min(1,(B-D)/A)); }
+  return norm(sub(add(a,mul(u,s)),add(c,mul(v,t))));
+}
+/** how far the thumb's phalanges are from touching (m; negative = passing through) the fingers or the palm */
+function thumbClearance(thumb, fingers, T=THUMB){
+  let worst=Infinity;
+  for(let k=1;k<3;k++){
+    const a=thumb.pts[k], b=thumb.pts[k+1];
+    for(const f of fingers) for(let j=0;j<f.pts.length-1;j++) worst=Math.min(worst, segmentGap(a,b,f.pts[j],f.pts[j+1])-T.fingerGap);
+    for(const p of [a,b,add(a,mul(sub(b,a),.5))]) if(p[0]>-.032&&p[0]<.034&&p[1]>0&&p[1]<.062) worst=Math.min(worst, p[2]-T.palmGap);
+  }
+  return worst;
+}
+/** the thumb resting on whatever its commanded pose would pass through: moved along the contact path by the least
+ *  amount that clears the fingers and palm (bisection, then a secant step so it varies smoothly with the pose) */
+function thumbInContact(pose, c, fingers, T=THUMB){
+  const at=k=>thumbV2(pose,c,k,T), gap=k=>thumbClearance(at(k),fingers,T);
+  let glo=gap(0); if(glo>=0) return at(0);
+  let lo=0, hi=1, ghi=gap(1); if(ghi<0) return at(1);
+  for(let k=0;k<10;k++){ const mid=(lo+hi)/2, g=gap(mid); if(g>=0){ hi=mid; ghi=g; } else { lo=mid; glo=g; } }
+  return at(lo+(hi-lo)*(-glo)/(ghi-glo));
+}
+
 /** segment points and the ring magnet of each finger, for a pose (degrees) and a rig (physics.mjs rigDefaults: side,
- *  polarity, remount, tilt, selected, mounts) */
+ *  polarity, remount, tilt, selected, mounts; anatomy 'v2' or 'legacy'). ringSegment is the segment (index into pts)
+ *  that carries the ring. */
 export function handPose(pose, c=rigDefaults){
-  return [0,1,2,3,4].map(i=>{
+  const anatomy=c.anatomy||ANATOMY;
+  const hand=[0,1,2,3,4].map(i=>{
+    if(i===0&&anatomy==='v2') return null;
     let yaw, angles;
     if(i===0){ yaw=rad(spread[0]+pose[1]); angles=[pose[0], pose[0]+pose[2]]; }
     else { const o=3+4*(i-1); yaw=rad(spread[i]+pose[o+3]); angles=[pose[o], pose[o]+pose[o+1], pose[o]+pose[o+1]+pose[o+2]]; }
-    const lateral=[Math.cos(yaw),-Math.sin(yaw),0], pts=[roots[i]];
+    const lateral=[Math.cos(yaw),-Math.sin(yaw),0], pts=[roots[i]], ringSegment=i===0?0:1;
     let marker;
     for(let j=0;j<angles.length;j++){
       const a=rad(angles[j]), tangent=[Math.sin(yaw)*Math.cos(a),Math.cos(yaw)*Math.cos(a),Math.sin(a)];
       const normal=unit(cross(lateral,tangent)), start=pts[j], len=lengths[i][j];
       pts.push(add(start,mul(tangent,len)));
-      if(j===(i===0?0:1)){
-        const shift=i===c.selected?(c.remount||0)/1000:0, tilt=rad(i===c.selected?(c.tilt||0):0);
-        marker={centre:add(add(start,mul(tangent,len/2+shift)),mul(normal,c.side==='dorsal'?-.007:.007)),
-          axis:mul(add(mul(normal,Math.cos(tilt)),mul(tangent,Math.sin(tilt))),c.polarity==='mixed'?polarities[i]:1), lateral};
-        const mount=c.mounts?.[i];
-        if(mount){
-          const angle=rad(mount.clock), incline=rad(mount.tilt);
-          const radial=add(mul(normal,Math.cos(angle)),mul(lateral,Math.sin(angle)));
-          const transverse=sub(mul(lateral,Math.cos(angle)),mul(normal,Math.sin(angle)));
-          marker={centre:add(add(start,mul(tangent,len/2+mount.slide/1000)),mul(radial,-mount.radius/1000)),
-            axis:mul(add(mul(radial,Math.cos(incline)),mul(tangent,Math.sin(incline))),mount.sign), lateral:transverse};
-        }
-      }
+      if(j===ringSegment) marker=ring(i,start,tangent,len,normal,lateral,c);
     }
-    return {pts, marker};
+    return {pts, marker, ringSegment};
   });
+  if(anatomy==='v2') hand[0]=thumbInContact(pose,c,hand.slice(1));
+  return hand;
 }
 
 /** sensor layouts (metres, hand frame). A and B are physics.mjs's sites at its defaults (palm, 10 mm palmar of the
