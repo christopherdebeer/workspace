@@ -9,6 +9,7 @@
 //   coords    the same as ceiling, but from the true thumb/index/grasp coordinates: what the 3-coordinate model keeps
 // node devtools/simcap-bsl.mjs [out.json]
 import {writeFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import {rng} from '../client/simcap/model.js';
 import {JOINTS, fieldAt, LAYOUTS} from '../client/simcap/pose.mjs';
 import {coordsOf, singleSession} from '../client/simcap/single.mjs';
@@ -47,17 +48,17 @@ export function handshapePose(h, pick=()=>0){
   return p;
 }
 
-const r=rng(41), g=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
+export const r=rng(41), g=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const VAR=+(process.env.BSL_VAR??1);  // production variation scale (1: joints σ 8°, spread σ 4°, thumb σ 6°)
-const produce=base=>base.map((v,i)=>clamp(v+VAR*(i<3?6:i%4===2?4:8)*g(),JOINTS[i].min,JOINTS[i].max));
+export const produce=base=>base.map((v,i)=>clamp(v+VAR*(i<3?6:i%4===2?4:8)*g(),JOINTS[i].min,JOINTS[i].max));
 const EARTH_ERR=+(process.env.BSL_EARTH??1.5), NOISE=.5;  // µT per axis: residual Earth after IMU removal (median 2–4 µT in the filter study), sensor noise
 // ring designs from the ring-magnet study: magnets per ring as [clock offset, tilt (90 = along the finger), polarity]
 const DESIGNS={'one':[[0,0,1]], 'two-axial':[[0,90,1],[180,90,1]], 'six-axial':[0,60,120,180,240,300].map(c=>[c,90,1])};
 const DESIGN=process.env.BSL_DESIGN??'one';
 const field=(p,c)=>{ const b=[0,0,0]; for(const [dc,tilt,pol] of DESIGNS[DESIGN]){ const v=fieldAt(p,[LAYOUTS.A[0]],{...c, mounts:c.mounts.map(m=>({...m, clock:m.clock+dc, tilt:m.tilt+tilt, sign:m.sign*pol}))},[0,0,0]).magnets[0]; b[0]+=v[0]; b[1]+=v[1]; b[2]+=v[2]; } return b; };
-const reading=(p,c)=>field(p,c).map(v=>v+NOISE*g()+EARTH_ERR*g());
-const knn=(tr,x,k=5)=>{ const best=[]; for(const s of tr){ let d=0; for(let j=0;j<x.length;j++) d+=(s.x[j]-x[j])**2; if(best.length<k||d<best[k-1][0]){ best.push([d,s.y]); best.sort((a,b)=>a[0]-b[0]); if(best.length>k) best.pop(); } }
+export const reading=(p,c)=>field(p,c).map(v=>v+NOISE*g()+EARTH_ERR*g());
+export const knn=(tr,x,k=5)=>{ const best=[]; for(const s of tr){ let d=0; for(let j=0;j<x.length;j++) d+=(s.x[j]-x[j])**2; if(best.length<k||d<best[k-1][0]){ best.push([d,s.y]); best.sort((a,b)=>a[0]-b[0]); if(best.length>k) best.pop(); } }
   const votes={}; best.forEach(([d,y],i)=>votes[y]=(votes[y]??0)+1/(1+i)); return Object.entries(votes).sort((a,b)=>b[1]-a[1])[0][0]; };
 
 export function evaluate(names, side, {nTest=60}={}){
@@ -77,6 +78,7 @@ export function evaluate(names, side, {nTest=60}={}){
   return {ceiling, enrolled, generic, coords};
 }
 
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
 const SETS={all:Object.keys(HANDSHAPES), top12:Object.keys(FREQUENCY).slice(0,12), numbers:Object.values(NUMBERS)};
 const results={date:'2026-12-13', sets:SETS, frequency:FREQUENCY, numbers:NUMBERS, noise:{sensor_uT:NOISE, earthResidual_uT:EARTH_ERR, variationScale:VAR, ringDesign:DESIGN, joint_deg:8, spread_deg:4, thumb_deg:6}, rows:[]};
 for(const side of (process.env.BSL_SIDES??'dorsal,palmar').split(',')) for(const [set,names] of Object.entries(SETS)){
@@ -86,3 +88,4 @@ for(const side of (process.env.BSL_SIDES??'dorsal,palmar').split(',')) for(const
   console.log('   ceiling confusions', e.ceiling.confusions.slice(0,5).map(([k,v])=>`${k} ${v}`).join(', '));
 }
 if(out) writeFileSync(out, JSON.stringify(results,null,1));
+}

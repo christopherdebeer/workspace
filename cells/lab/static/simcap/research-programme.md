@@ -103,3 +103,11 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 - **Filter:** unchanged by the prior (it has none).
 - **Ninapro DB9:** index DIP slope 0.49 confirms the literature; other DIP and thumb glove angles are unusable.
 - **Next:** mixed real + synthetic corpus; real timing from contiguous segments; thumb calibration.
+
+[BSL numbers as signs](/simcap/a/2026-12-13-bsl-signs.md) (Claude). Numbers 1–10 with the palm reading plus IMU orientation (gravity) and movement (gyro).
+- **Accuracy:** 64% → 78% with orientation → 88% with movement (ceiling); 81–82% enrolled or generic; 93–97% for a consistent signer. Orientation fixes thumb pairs (1/7, 2/8, 3/9), movement fixes 5/10; 6/8 remains.
+- **Reading:** a small sign vocabulary looks practical with one hand; body location is the missing parameter for a larger one.
+
+[Real, synthetic or mixed training](/simcap/a/2026-12-13-mixed-corpus.md) (Claude). Context model trained three ways, tested on held-out people and synthetic stress hands.
+- **Trade:** real-only is best on people (.118 vs .158) but worst on unusual hands (p90 +.05–.07); half-and-half keeps 58% of the gain at a cost of under .01 median.
+- **Recommendation:** mixed corpus by default, weighted toward real poses; stress sessions in every test set.
