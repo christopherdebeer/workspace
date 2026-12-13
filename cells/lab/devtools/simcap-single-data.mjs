@@ -1,22 +1,28 @@
 // Single-sensor training data: one palm magnetometer and a 6-axis IMU, every joint's truth, the three synergy
 // coordinates, each finger's flexion. node devtools/simcap-single-data.mjs OUT_DIR [sessions=20] [seconds=60] [hz=50]
 //   [side=palmar] [coupling=mix] [first-seed=5000]
-// coupling: exact | tight | natural | independent | mix (cycles tight, natural, independent by session).
+// coupling: exact | tight | natural | independent | measured | real | mix (cycles tight, natural, independent by session).
+// 'real' draws targets from the real-pose prior (SIMCAP_PRIOR=file, default static/simcap/hand-prior-kinmus.json).
+// SIMCAP_TEST_ONLY=1 writes only the sessions simcap-single-train.py tests on (seed % 10 in 0-1).
 // Writes OUT_DIR/session-<seed>.csv (one row per sample), session-<seed>.json (fixed conditions) and manifest.json.
 // Split by session, never by row. Inputs a model may use: gyro, accel, mag (raw, as the device would report them).
 // filt_* columns are derived from those inputs alone (physics filter, nominal rig): deployable. Everything else is truth.
-import {mkdirSync, writeFileSync} from 'node:fs';
+import {mkdirSync, writeFileSync, readFileSync} from 'node:fs';
 import {JOINTS} from '../client/simcap/pose.mjs';
-import {COORDS, COUPLING, singleSession, singleFrames, trackSingle, nominalRig, singleCalibrationFrames} from '../client/simcap/single.mjs';
+import {COORDS, COUPLING, setHandPrior, singleSession, singleFrames, trackSingle, nominalRig, singleCalibrationFrames} from '../client/simcap/single.mjs';
 import {IMU_DEFAULTS, earthFrom} from '../client/simcap/imu.mjs';
 import {EARTH} from '../client/simcap/model.js';
 const [out, NS='20', SEC='60', HZ='50', side='palmar', coupling='mix', FIRST='5000']=process.argv.slice(2);
 if(!out){ console.error('usage: OUT_DIR [sessions] [seconds] [hz] [side] [coupling] [first-seed]'); process.exit(1); }
 mkdirSync(out,{recursive:true});
+const PRIOR_FILE=process.env.SIMCAP_PRIOR ?? new URL('../static/simcap/hand-prior-kinmus.json', import.meta.url);
+setHandPrior(JSON.parse(readFileSync(PRIOR_FILE,'utf8')));  // used only by couplings with a real-pose prior ('real')
+
 const mix=['tight','natural','independent'], list=[], t0=performance.now();
 const head=['t',...JOINTS.map(j=>j.name),...COORDS.map(c=>'coord_'+c),...['thumb','index','middle','ring','little'].map(f=>'flex_'+f),
   'yaw','pitch','roll','gyro_x_dps','gyro_y_dps','gyro_z_dps','accel_x','accel_y','accel_z','mag_x_uT','mag_y_uT','mag_z_uT','filt_thumb','filt_index','filt_grasp','filt_earth_x_uT','filt_earth_y_uT','filt_earth_z_uT','rail','clearance_mm'];
 for(let k=0;k<+NS;k++){
+  if(process.env.SIMCAP_TEST_ONLY && (+FIRST+k)%10>1) continue;
   const seed=+FIRST+k, cp=coupling==='mix'?mix[k%3]:coupling, s=singleSession(seed,{side, coupling:cp}), fr=singleFrames(s,{seconds:+SEC, hz:+HZ});
   // derived from the inputs alone (deployable): the physics filter with the nominal rig, and the Earth field its heading predicts
   const est=trackSingle(fr, nominalRig(s), {hz:+HZ});

@@ -31,6 +31,9 @@ export const COUPLING={
   // 4.0; 2026-12-13 hand-data note): middle/ring/little about their mean σ 0.076, MCP–PIP disagreement σ 12.5°,
   // relative abduction σ 6–9° (≈ 5° per finger)
   measured:{finger:.076, joint:12.5, abd:5},
+  // targets drawn from real poses (setHandPrior: 4 000 KIN-MUS poses of subjects 1–16, static/simcap/hand-prior-kinmus.json);
+  // the spreads are used only where a routine asks for a pose near a reference (calibration)
+  real:{finger:.076, joint:12.5, abd:5, prior:'kinmus'},
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function poseFrom(q3, r, gauss, cp){
@@ -39,6 +42,15 @@ function poseFrom(q3, r, gauss, cp){
   for(let k=0;k<4;k++){ const o=3+4*k, d=cp.joint*gauss(); p[o]+=d; p[o+1]-=d; p[o+3]=cp.abd*gauss(); }
   p[0]+=cp.joint*.5*gauss(); p[1]+=cp.joint*.5*gauss();
   return p.map((v,i)=>clamp(v,JOINTS[i].min,JOINTS[i].max));
+}
+
+let PRIOR=null;
+/** load the real-pose prior used by couplings with `prior` (an array of 19-joint poses, or the asset's {poses}) */
+export function setHandPrior(x){ PRIOR=Array.isArray(x)?x:x.poses; }
+/** a target pose: from the real-pose prior, or the synergy plus this coupling's departures */
+export function randomPose(cp, r, gauss){
+  if(cp.prior){ if(!PRIOR) throw new Error('real-pose prior not loaded (setHandPrior)'); return PRIOR[Math.floor(r()*PRIOR.length)].slice(); }
+  const q=[r(),r(),r()]; return poseFrom(q, r, gauss, cp);
 }
 
 /** a session: base conditions (ring mounts, sensor offset and gain, wrist motion) from trajectory.session with the
@@ -55,7 +67,7 @@ const ease=t=>t*t*t*(10-15*t+6*t*t);
 export function singleFrames(s, {seconds=30, hz=50, openHold=1, headingError=null, imu={}}={}){
   const r=rng(s.seed*7919+11), nr=rng(s.seed*104729+13), cp=COUPLING[s.coupling], c={...s.rig, mounts:s.mounts};
   const gauss=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
-  const target=()=>{ const q=[r(),r(),r()]; return poseFrom(q, r, gauss, cp); };
+  const target=()=>randomPose(cp, r, gauss);
   const open=synergy([.05,.05,.05,.05,.05]);
   let t0=openHold, from=open, to=target(), dur=.4+.8*r(), hold=r()<.3?.3+.5*r():0;
   const N=Math.round(seconds*hz), att=[], poses=[];
