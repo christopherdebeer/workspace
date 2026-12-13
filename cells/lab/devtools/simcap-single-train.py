@@ -18,6 +18,9 @@ import numpy as np
 
 data_dir = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else None
 LAGS = list(range(0, 50, 5))
+# which calibration context the context model reads (simcap-context-variants.mjs): context (as written), contextRaw,
+# contextEstimated, contextOracle, contextLegacy
+CONTEXT_FIELD = os.environ.get('SIMCAP_CONTEXT_FIELD', 'context')
 rng = np.random.default_rng(1)
 
 def load(path):
@@ -47,7 +50,7 @@ def features(rows, col, meta, kind):
     else:
         idx = np.arange(len(rows)); parts = [per[np.maximum(idx-l, 0)] for l in LAGS]
         extra = [rows[:, [col['filt_thumb'], col['filt_index'], col['filt_grasp']]]] if kind in ('hybrid', 'context') else []
-        if kind == 'context': extra.append(np.repeat(np.array(meta['context'])[None, :]/200, len(rows), 0))
+        if kind == 'context': extra.append(np.repeat(np.array(meta[CONTEXT_FIELD])[None, :]/200, len(rows), 0))
         X = np.concatenate(parts+[gyr]+extra, 1)
     y = rows[:, [col['coord_thumb'], col['coord_index'], col['coord_grasp']]]
     keep = (rows[:, col['rail']] == 0) & (rows[:, col['clearance_mm']] >= 6) & (np.arange(len(rows)) >= LAGS[-1])
@@ -100,6 +103,7 @@ for kind in KINDS:
                'perCoordMedian': [round(float(x), 3) for x in np.median(np.concatenate(v), 0)]} for c, v in sorted(by.items())}
     results[kind] = {'inputs': Xtr.shape[1], 'trainRows': int(len(Xtr)), 'valMedian': round(best, 3), 'test': res, 'seconds': round(time.time()-t0, 1)}
     if kind == 'context':
+        results[kind]['contextField'] = CONTEXT_FIELD
         results[kind]['contextMethods'] = sorted({m.get('contextMethod', 'legacy-unspecified (may use truth heading and gain)') for _, _, m in sessions})
     print(kind.ljust(7), 'inputs', Xtr.shape[1], 'train rows', len(Xtr), ' '.join(f"{c}: {r['median']}/{r['p90']}" for c, r in res.items()), f"({time.time()-t0:.0f} s)", flush=True)
 if out:
