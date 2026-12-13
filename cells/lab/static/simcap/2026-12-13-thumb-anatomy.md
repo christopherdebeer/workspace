@@ -85,7 +85,20 @@ That is physical, not a modelling artefact. A blocked thumb does not move, and n
 - **Every design is a little worse** with the rig known: about +0.02 median, +0.03–0.10 p90.
 - **The axial rings are now the best design across rigs** (0.12 median against 0.15 for one dorsal magnet). They ignore ring rotation, and rig-to-rig variation now dominates.
 
-MODELS_TABLE
+## Trained models, rerun
+A fresh 300-session set (`simcap-single-data.mjs`, 30 s each, seeds 6000–6299, dorsal rings, couplings cycled), the same split and MLPs as [rings and models](/simcap/a/2026-12-13-rings-and-models.md). The filter is scored on the same test sessions. Median / p90; legacy values in brackets.
+
+| Estimator | Tight hand | Natural hand | Independent fingers |
+|---|---|---|---|
+| filter, rig exact (not deployable) | 0.118 / 0.45 (0.054 / 0.17) | 0.184 / 0.57 (0.114 / 0.34) | 0.261 / 0.64 (0.183 / 0.52) |
+| filter, nominal rig | 0.186 / 0.55 (0.159 / 0.45) | 0.202 / 0.60 (0.196 / 0.48) | 0.267 / 0.64 (0.241 / 0.56) |
+| window model | 0.166 / 0.38 (0.145 / 0.35) | 0.165 / 0.39 (0.154 / 0.36) | 0.170 / 0.42 (0.149 / 0.37) |
+| hybrid | 0.153 / 0.36 (0.133 / 0.34) | 0.156 / 0.38 (0.145 / 0.35) | 0.168 / 0.41 (0.147 / 0.36) |
+| **context** | **0.147 / 0.34** (0.119 / 0.30) | 0.158 / 0.39 (0.139 / 0.35) | 0.185 / 0.46 (0.153 / 0.38) |
+
+- **Every estimator is 0.01–0.07 worse in median.** The filter with the rig known loses the most.
+- **The deployable models now beat even the filter that knows the rig exactly**, on natural and independent hands, and on the p90 for tight hands.
+- **The context model is still the best deployable estimator on tight hands.** Its lead over hybrid has narrowed (0.147 against 0.153).
 
 ## Next
 - **Score the achieved thumb.** Report error on the pose the thumb actually reaches, so a blocked thumb is not counted as an estimator failure.

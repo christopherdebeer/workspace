@@ -79,3 +79,10 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 - **Rings:** extra magnets do not move the natural-hand floor. An axially magnetised ring ignores ring rotation and gives 6× the signal.
 - **Models:** every learned model beats the filter with a nominal rig. Five reference poses held once at the start of a session (context) make the best deployable estimator: 0.119 median on tight hands, against 0.159 for the nominal filter and 0.054 for the filter with the rig known exactly.
 - **Limit:** per-session rig variation, not heading.
+
+[The thumb, corrected](/simcap/a/2026-12-13-thumb-anatomy.md) (Claude; the owner noticed it in Sol's render). The plant's thumb had no metacarpal and flexed like a finger. v2 adds the metacarpal, CMC opposition (palmar abduction plus pronation), flexion about the turned axis, the ring on the proximal phalanx, and continuous contact with the fingers and palm. `anatomy:'legacy'` keeps the physics.mjs thumb.
+- **Signal:** the thumb's signal per unit falls 15–26%. In 60% of poses it rests on the fingers.
+- **Separability:** the three coordinates are less separable (weakest direction 36 → 20 µT per unit).
+- **Estimators:** the local physics filter loses most; learned estimators lose 0.01–0.03. Deployable models now beat the rig-known filter on natural hands.
+- **Rings:** axial rings are the best design across rigs.
+- **Status:** all legacy-thumb numbers are superseded for the corrected hand.
