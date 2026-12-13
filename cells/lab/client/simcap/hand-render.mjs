@@ -1,0 +1,275 @@
+// SIMCAP display-only anatomical skin and hardware. All positions in metres.
+// Consumes the plant's actual pts, marker centre/axis/lateral and sites; never changes them.
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>Math.hypot(...a), unit=a=>mul(a,1/Math.max(1e-12,norm(a))), mix=(a,b,t)=>add(mul(a,1-t),mul(b,t));
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), TAU=Math.PI*2;
+const skin=[.70,.49,.39], estimate=[.70,.56,.37], nail=[.79,.57,.48], metal=[.77,.78,.79], north=[.84,.83,.79], south=[.76,.77,.78], sensor=[.15,.56,.59], ink=[.15,.24,.48], fabric=[.79,.79,.75], plastic=[.91,.91,.88];
+const perFinger=[.0105,.0085,.0090,.0083,.0068];
+function vertex(dst,p,n,c,m){const a=dst.data,i=dst.offset;a[i]=p[0];a[i+1]=p[1];a[i+2]=p[2];a[i+3]=n[0];a[i+4]=n[1];a[i+5]=n[2];a[i+6]=c[0];a[i+7]=c[1];a[i+8]=c[2];a[i+9]=m;dst.offset=i+10;}
+function quad(dst,a,b,c,d,na,nb,nc,nd,col,mat){
+  vertex(dst,a,na,col,mat);vertex(dst,b,nb,col,mat);vertex(dst,c,nc,col,mat);
+  vertex(dst,a,na,col,mat);vertex(dst,c,nc,col,mat);vertex(dst,d,nd,col,mat);
+}
+// A ring of elliptical cross-sections; axes may change at every section.
+function sweep(dst,sections,col,mat=0,res=16){
+  const rings=sections.map(({p,u,v,rx,rz})=>Array.from({length:res},(_,i)=>{
+    const a=TAU*i/res,x=Math.cos(a),z=Math.sin(a);
+    return [add(p,add(mul(u,rx*x),mul(v,rz*z))),unit(add(mul(u,x/Math.max(rx,1e-5)),mul(v,z/Math.max(rz,1e-5))))];
+  }));
+  for(let j=0;j<rings.length-1;j++)for(let k=0;k<res;k++){
+    const l=(k+1)%res,[a,na]=rings[j][k],[b,nb]=rings[j][l],[c,nc]=rings[j+1][l],[d,nd]=rings[j+1][k];
+    quad(dst,a,b,c,d,na,nb,nc,nd,col,mat);
+  }
+}
+function ellipsoid(dst,p,u,v,w,rx,ry,rz,col,mat=0,res=16,rows=10){
+  const at=(j,k)=>{
+    const t=Math.PI*j/rows,a=TAU*k/res,x=Math.sin(t)*Math.cos(a),y=Math.cos(t),z=Math.sin(t)*Math.sin(a);
+    return [add(p,add(mul(u,rx*x),add(mul(v,ry*y),mul(w,rz*z)))),unit(add(mul(u,x/rx),add(mul(v,y/ry),mul(w,z/rz))))];
+  };
+  for(let j=0;j<rows;j++)for(let k=0;k<res;k++){
+    const [a,na]=at(j,k),[b,nb]=at(j,k+1),[c,nc]=at(j+1,k+1),[d,nd]=at(j+1,k);quad(dst,a,b,c,d,na,nb,nc,nd,col,mat);
+  }
+}
+// One continuous cross-sectional palm surface, including broad thenar/hypothenar pads.
+// All dimensions are visual estimates; joint centres and physical plant remain unchanged.
+const palmRows=[[-.047,-.003,.0001,.0001],[-.046,-.003,.024,.014],[-.035,-.003,.026,.014],[-.024,-.003,.025,.0125],[-.012,-.002,.029,.013],[.002,-.002,.034,.013],[.018,-.003,.039,.0135],[.034,-.001,.039,.0125],[.046,.001,.037,.0110],[.054,.001,.035,.0100],[.060,-.001,.030,.0082],[.065,-.004,.021,.0062],[.070,-.005,.0001,.0001]];
+function palmProfile(y){
+  let j=0;while(j<palmRows.length-2&&y>palmRows[j+1][0])j++;
+  const a=palmRows[j],b=palmRows[j+1],u=clamp((y-a[0])/(b[0]-a[0]),0,1);
+  return [a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,a[3]+(b[3]-a[3])*u];
+}
+function palmPoint(y,a){
+  const [cx,rx,rz]=palmProfile(y),x=cx+rx*Math.cos(a),v=Math.sin(a);
+  // Flesh pads are smooth changes to the cross-section instead of intersecting ellipsoids.
+  const bump=(xc,yc,sx,sy)=>Math.exp(-(((x-xc)/sx)**2+((y-yc)/sy)**2));
+  const pad=v>0?(.0070*bump(-.021,.014,.017,.026)+.0045*bump(.024,.017,.014,.027)):0;
+  const z=rz*v+pad*v*v;
+  return [x,y,z];
+}
+function palmNormal(y,a){
+  const eps=.0002,da=.006;
+  const dy=sub(palmPoint(Math.min(.06999,y+eps),a),palmPoint(Math.max(-.04699,y-eps),a)),dtheta=sub(palmPoint(y,a+da),palmPoint(y,a-da));
+  return unit(cross(dy,dtheta));
+}
+function palm(dst,fingers,col){
+  // Closely-spaced rows retain a smooth silhouette across the hand.
+  const rows=palmRows.flatMap((r,i)=>i===palmRows.length-1?[r[0]]:[r[0],(2*r[0]+palmRows[i+1][0])/3,(r[0]+2*palmRows[i+1][0])/3]);
+  const surface=(y,k)=>{const a=k*TAU/40;return [palmPoint(y,a),palmNormal(clamp(y,-.0469,.0699),a)];};
+  for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
+    const [a,na]=surface(rows[j],k),[b,nb]=surface(rows[j],k+1),[c,nc]=surface(rows[j+1],k+1),[d,nd]=surface(rows[j+1],k);quad(dst,a,b,c,d,na,nb,nc,nd,col,5);
+  }
+  // Narrow soft tissue at the finger webs; keep these inside the main silhouette.
+  for(let i=1;i<4;i++){
+    const a=mix(fingers[i].pts[0],fingers[i].pts[1],.10),b=mix(fingers[i+1].pts[0],fingers[i+1].pts[1],.10),u=unit(sub(b,a)),v=unit(sub([0,1,0],mul(u,u[1]))),w=unit(cross(u,v));
+    ellipsoid(dst,mix(a,b,.5),u,v,w,norm(sub(b,a))*.53,.0075,.0044,col,0,14,8);
+  }
+}
+
+function finger(dst,f,i,col){
+  const pts=f.pts.map(p=>p.slice()), r=perFinger[i]||.007;
+  const t0=unit(sub(pts[1],pts[0]));
+  const lat=norm([t0[1],-t0[0],0])>.001?unit([t0[1],-t0[0],0]):[1,0,0];
+  const sections=[], N=pts.length-1;
+  const radii=i===0?[1,.83,.71]:[1,.88,.79,.65];
+  // Rounded joint transition: a quadratic fillet inside the 2 mm visual envelope.
+  const append=(p,t,rx,rz)=>{const u=unit(sub(lat,mul(t,dot(lat,t)))),v=unit(cross(u,t)); sections.push({p,u,v,rx,rz});};
+  const size=(j,u)=>r*(radii[j]*(1-u)+radii[j+1]*u);
+  const start=add(pts[0],mul(t0,-.004));
+  append(start,t0,r*.97,r*.79);
+  for(let j=0;j<N;j++){
+    const a=pts[j],b=pts[j+1],v=sub(b,a),len=norm(v),t=unit(v);
+    const before=j===0?0:Math.min(.0025,len*.18);
+    const after=j===N-1?Math.min(.004,len*.25):Math.min(.0025,len*.18);
+    for(let k=0;k<=4;k++){
+      const u=(before+(len-before-after)*k/4)/len,rr=size(j,u)*(1-.065*Math.sin(Math.PI*u));
+      append(mix(a,b,u),t,rr,rr*.83);
+    }
+    if(j<N-1){
+      const nt=unit(sub(pts[j+2],b)),cut=Math.min(.0025,norm(sub(pts[j+2],b))*.18);
+      const p0=add(b,mul(t,-after)),p2=add(b,mul(nt,cut));
+      for(let k=1;k<=4;k++){
+        const u=k/4,p=add(add(mul(p0,(1-u)**2),mul(b,2*u*(1-u))),mul(p2,u*u));
+        const tangent=unit(add(mul(sub(b,p0),1-u),mul(sub(p2,b),u)));
+        const rr=r*radii[j+1]*(1+.12*Math.sin(Math.PI*u));append(p,tangent,rr,rr*.88);
+      }
+    }else{
+      const cap=size(j,1)*1.08;
+      for(let k=1;k<=6;k++){const u=k/6,rr=cap*Math.cos(u*Math.PI/2);append(add(b,mul(t,-after*(1-Math.sin(u*Math.PI/2)))),t,Math.max(.00001,rr),Math.max(.00001,rr*.85));}
+      // Rounded nail plate on the dorsal side, oriented by the distal phalanx.
+      const lateral=unit(sub(lat,mul(t,dot(lat,t)))),dorsal=mul(unit(cross(lateral,t)),-1);
+      const p=add(add(b,mul(t,-Math.min(.0075,len*.42))),mul(dorsal,r*.56));
+      ellipsoid(dst,p,lateral,t,dorsal,r*.56,Math.min(.0075,len*.42),.0010,mix(col,nail,.48),1,16,8);
+    }
+  }
+  sweep(dst,sections,col,0,14);
+  // Position and axis of the physical 6 × 3 mm magnet are authoritative.
+  const m=f.marker;if(!m)return;
+  const j=i===0?0:1;if(!pts[j+1])return;
+  const t=unit(sub(pts[j+1],pts[j])),on=add(pts[j],mul(t,dot(sub(m.centre,pts[j]),t)));
+  const radial=sub(m.centre,on),ringR=Math.max(.002,norm(radial)-.0015);
+  const u=unit(radial),v=unit(cross(t,u)),width=.0028,thick=.0008;
+  // Rounded polished silver band, centred at the actual mount's axial location.
+  // It follows authored ring radius; it is not fitted to the display skin by moving the magnet.
+  const ringLat=unit(sub(lat,mul(t,dot(lat,t)))),ringNormal=unit(cross(ringLat,t));
+  const axial=clamp(dot(sub(on,pts[j]),t)/norm(sub(pts[j+1],pts[j])),0,1);
+  const skinR=size(j,axial)*(1-.065*Math.sin(Math.PI*axial));
+  const ringAt=(k,h)=>{
+    const a=TAU*k/24,b=TAU*h/8,n=add(mul(u,Math.cos(a)),mul(v,Math.sin(a)));
+    // Only the illustrative band fits the drawn skin. The disc and cup remain exactly at the plant's marker.
+    const envelope=1/Math.sqrt((dot(n,ringLat)/skinR)**2+(dot(n,ringNormal)/(skinR*.83))**2);
+    const bandR=Math.max(ringR,envelope+.00085);
+    return [add(on,add(mul(n,bandR-thick*.5+thick*.5*Math.cos(b)),mul(t,width*.5*Math.sin(b)))),unit(add(mul(n,Math.cos(b)),mul(t,Math.sin(b))))];
+  };
+  for(let k=0;k<24;k++)for(let h=0;h<8;h++){
+    const [a,na]=ringAt(k,h),[b,nb]=ringAt(k+1,h),[cc,nc]=ringAt(k+1,h+1),[d,nd]=ringAt(k,h+1);quad(dst,a,b,cc,d,na,nb,nc,nd,metal,2);
+  }
+  const axis=unit(m.axis),a0=unit(sub(m.lateral,mul(axis,dot(m.lateral,axis)))),b0=unit(cross(axis,a0));
+  const outward=dot(axis,radial)>=0?1:-1, nout=mul(axis,outward);
+  // The reference uses a small circular retaining cup. Its rim surrounds, not replaces, the actual magnet.
+  const cupRows=[[-.0024,.00315],[-.0018,.0038],[-.0005,.00405],[.00075,.00395],[.00105,.00330]];
+  for(let j=0;j<cupRows.length-1;j++)for(let k=0;k<24;k++){
+    const angle=TAU*k/24,next=TAU*(k+1)/24,na=add(mul(a0,Math.cos(angle)),mul(b0,Math.sin(angle))),nb=add(mul(a0,Math.cos(next)),mul(b0,Math.sin(next)));
+    const at=(n,row)=>add(add(m.centre,mul(n,row[1])),mul(nout,row[0]));
+    const dr=cupRows[j+1][1]-cupRows[j][1],dz=cupRows[j+1][0]-cupRows[j][0];
+    const normal=n=>unit(add(mul(n,dz),mul(nout,-dr)));
+    quad(dst,at(na,cupRows[j]),at(nb,cupRows[j]),at(nb,cupRows[j+1]),at(na,cupRows[j+1]),normal(na),normal(nb),normal(nb),normal(na),metal,2);
+  }
+  for(let k=0;k<24;k++){
+    const a=TAU*k/24,b=TAU*(k+1)/24,na=add(mul(a0,Math.cos(a)),mul(b0,Math.sin(a))),nb=add(mul(a0,Math.cos(b)),mul(b0,Math.sin(b)));
+    const at=(n,z)=>add(add(m.centre,mul(n,.003)),mul(axis,z));
+    quad(dst,at(na,-.0015),at(nb,-.0015),at(nb,.0015),at(na,.0015),na,nb,nb,na,[.68,.70,.71],2);
+    for(const sign of [-1,1]){const n=mul(axis,sign),p=add(m.centre,mul(axis,.0015*sign)),cc=sign===1?north:south;
+      vertex(dst,p,n,cc,4);vertex(dst,at(na,.0015*sign),n,cc,4);vertex(dst,at(nb,.0015*sign),n,cc,4);}
+  }
+  // Blue +/- is a visualization of the modeled outward polarity, not a transcription of the prototype labels.
+  const face=add(m.centre,mul(nout,.00154));
+  const stroke=(u,v)=>{const at=(x,y)=>add(face,add(mul(u,x),mul(v,y)));quad(dst,at(-.00135,-.00023),at(.00135,-.00023),at(.00135,.00023),at(-.00135,.00023),nout,nout,nout,nout,ink,4);};
+  stroke(a0,b0);if(outward===1)stroke(b0,a0);
+}
+function cube(dst,p,size,col,mat=2){
+  for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
+    const n=[0,0,0];n[axis]=sign;const a=(axis+1)%3,b=(axis+2)%3;
+    const at=(x,y)=>{const q=p.slice();q[axis]+=sign*size[axis]/2;q[a]+=x*size[a]/2;q[b]+=y*size[b]/2;return q;};
+    quad(dst,at(-1,-1),at(1,-1),at(1,1),at(-1,1),n,n,n,n,col,mat);
+  }
+}
+
+// Photo-inspired package, not metrology. Nominal dimensions: 34 mm puck × 10 mm thick,
+// 23 mm textile band. The actual sensor stays at plant.sites[0] and is visible in X-ray.
+function prototype(dst,site){
+  const centerY=site[1],xs=[1,0,0],ys=[0,1,0],zs=[0,0,1];
+  const slope=-.32, across=unit([1,slope,0]),along=unit([-slope,1,0]),center=[-.001,centerY,0];
+  // Strap wrapped around an elliptical palm section; slightly raised edges for textile thickness.
+  const strapAt=(a,w,offset)=>{
+    let y=centerY+w;
+    // Intersect the diagonal strap with the actual display surface, rather than an independent ellipse.
+    for(let i=0;i<5;i++){const x=palmPoint(y,a)[0];y=clamp(centerY+slope*x+w/Math.sqrt(1+slope*slope),-.041,.061);}
+    const p=palmPoint(y,a),n=palmNormal(y,a);
+    return [add(p,mul(n,.0007+offset)),n];
+  };
+  const widths=[-.0115,-.0108,-.006,0,.006,.0108,.0115];
+  for(let k=0;k<40;k++)for(let j=0;j<widths.length-1;j++){
+    const a=TAU*k/40,b=TAU*(k+1)/40,w0=widths[j],w1=widths[j+1];
+    const [p,np]=strapAt(a,w0,.0008),[q,nq]=strapAt(b,w0,.0008),[r,nr]=strapAt(b,w1,.0008),[s,ns]=strapAt(a,w1,.0008);quad(dst,p,q,r,s,np,nq,nr,ns,fabric,3);
+  }
+  for(const w of [-.0115,.0115])for(let k=0;k<40;k++){
+    const a=TAU*k/40,b=TAU*(k+1)/40,[p]=strapAt(a,w,0),[q]=strapAt(b,w,0),[r]=strapAt(b,w,.0008),[s]=strapAt(a,w,.0008),n=mul(along,Math.sign(w));quad(dst,p,q,r,s,n,n,n,n,fabric,3);
+  }
+  // Softly rounded white enclosure is offset from the active sensing point, rather than moving it.
+  const [cx,rx]=palmProfile(centerY),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));
+  const p=[site[0],site[1],Math.max(site[2]+.003,palmPoint(centerY,a)[2]+.0015)];
+  const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0092,.0161],[.0100,.0145],[.01025,.009],[.01035,0]];
+  for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
+    const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0];
+    const at=(n,row)=>add(add(p,mul(n,row[1])),mul(zs,row[0]));
+    const dr=rows[j+1][1]-rows[j][1],dz=rows[j+1][0]-rows[j][0],normal=n=>unit(add(mul(n,dz),mul(zs,-dr)));
+    quad(dst,at(na,rows[j]),at(nb,rows[j]),at(nb,rows[j+1]),at(na,rows[j+1]),normal(na),normal(nb),normal(nb),normal(na),plastic,4);
+  }
+  // Fine housing seam at the lower bevel.
+  for(let k=0;k<40;k++){const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0],at=(n,z)=>add(add(p,mul(n,.01665)),mul(zs,z));quad(dst,at(na,.0016),at(nb,.0016),at(nb,.0018),at(na,.0018),na,nb,nb,na,[.70,.71,.69],4);}
+}
+
+export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true}={}){
+  const out={data:buffer||new Float32Array(600000),offset:0},col=solved?estimate:skin;
+  palm(out,plant.fingers,col);plant.fingers.forEach((f,i)=>finger(out,f,i,col));
+  if(hardware){const sites=plant.sites||[];if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(out,sites[0]);sites.slice(1).forEach(p=>cube(out,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(out,p,[.004,.004,.003],sensor));}
+  if(out.offset>out.data.length)throw Error('Hand mesh capacity exceeded');return out.data.subarray(0,out.offset);
+}
+const VS='attribute vec3 p,n,c; attribute float mat; uniform vec3 right,up,center; uniform mediump vec3 eye; uniform vec2 extent; varying mediump vec3 N,C,P; varying mediump float M; void main(){vec3 v=p-center;gl_Position=vec4(dot(v,right)/extent.x,dot(v,up)/extent.y,-dot(v,eye)/.16,1.);N=n;C=c;P=p;M=mat;}';
+const FS='precision mediump float; varying mediump vec3 N,C,P; varying mediump float M; uniform mediump vec3 eye; void main(){vec3 n=normalize(N); vec3 l=normalize(vec3(-.65,.7,.8)); vec3 fill=normalize(vec3(.8,-.2,-.7)); float d=max(0.,dot(n,l)); float f=max(0.,dot(n,fill)); float wrap=clamp((dot(n,l)+.42)/1.42,0.,1.); float rim=pow(1.-abs(dot(n,eye)),2.); float sp=pow(max(0.,dot(n,normalize(l+eye))),M>1.5?38.:M>.5?28.:12.); float grain=fract(sin(dot(mod(floor(P*12000.),64.),vec3(.129898,.78233,.4171)))*127.1)-.5; vec3 col=C*(.48+.34*wrap+.24*d+.13*f)+vec3(.10,.055,.035)*rim+sp*.10; if(M>1.5&&M<2.5){vec3 r=reflect(-eye,n);float strip=pow(abs(dot(r,normalize(vec3(-.6,.3,.8)))),14.);float stripe=pow(abs(dot(r,normalize(vec3(.7,.1,-.5)))),26.);col=C*(.30+.40*max(0.,r.y)+.31*abs(r.z))+vec3(.65)*strip+vec3(.44)*stripe+sp*.40;} else if(M>2.5&&M<3.5){float a=sin((P.x+.32*P.y)*24000.);float b=sin((P.y-.32*P.x+P.z*.55)*21000.);col=C*(.55+.40*wrap+.12*d)+.032*a*b+.014*(a+b);} else if(M>4.5){float pal=smoothstep(.15,.65,n.z);float c1=exp(-pow((P.x-(-.018-.018*sin((P.y+.002)*44.)))/.00065,2.))*smoothstep(-.017,-.004,P.y)*(1.-smoothstep(.035,.050,P.y));float c2=exp(-pow((P.y-(.039-.12*P.x-4.*P.x*P.x))/.00060,2.))*smoothstep(-.032,-.016,P.x)*(1.-smoothstep(.024,.036,P.x));float c3=exp(-pow((P.y-(-.009+.09*P.x))/.00072,2.));col*=1.-pal*(.12*c1+.11*c2+.065*c3);} else if(M>3.5){col=C*(.55+.36*wrap+.16*d+.10*f)+sp*.12;} col+=grain*(M<.5||M>4.5?.025:.006); gl_FragColor=vec4(clamp(col,0.,1.),1.);}';
+const cache=new WeakMap();
+function create(canvas){
+  const surface=document.createElement('canvas');const gl=surface.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:false});
+  if(!gl)return null;
+  const shader=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;};
+  const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,VS));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  for(const [name,n,offset] of [['p',3,0],['n',3,12],['c',3,24],['mat',1,36]]){const a=gl.getAttribLocation(prog,name);if(a>=0){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,offset);}}
+  gl.enable(gl.DEPTH_TEST);gl.clearColor(.075,.105,.12,1);
+  const uniforms=Object.fromEntries(['right','up','eye','center','extent'].map(k=>[k,gl.getUniformLocation(prog,k)]));
+  const state={surface,gl,buffer,uniforms,yaw:2.87,pitch:.17,drag:null,last:null,failed:false,xray:false,lastPaint:0,buffer1:new Float32Array(600000),buffer2:new Float32Array(600000)};
+  // Orbit the display only. Touch on canvas drags; page scroll remains available elsewhere.
+  canvas.style.touchAction='none';canvas.tabIndex=0;canvas.title='Drag to orbit · arrow keys rotate · double-click or Home resets';
+  const redraw=()=>{if(state.last)renderHand(canvas,state.last[0],{...state.last[1],force:true});};
+  canvas.addEventListener('pointerdown',e=>{state.drag=[e.clientX,e.clientY];canvas.setPointerCapture?.(e.pointerId);});
+  canvas.addEventListener('pointermove',e=>{if(!state.drag)return;state.yaw+=(e.clientX-state.drag[0])*.012;state.pitch=clamp(state.pitch+(e.clientY-state.drag[1])*.012,-1.45,1.45);state.drag=[e.clientX,e.clientY];redraw();});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>state.drag=null);
+  const reset=()=>{state.yaw=2.87;state.pitch=.17;redraw();};
+  canvas.addEventListener('dblclick',reset);
+  canvas.addEventListener('keydown',e=>{if(e.key==='Home'){e.preventDefault();reset();return;}const d={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[e.key];if(d){e.preventDefault();state.yaw+=d[0];state.pitch=clamp(state.pitch+d[1],-1.45,1.45);redraw();}});
+  const tools=document.createElement('div');tools.style.cssText='display:flex;gap:6px;align-items:center;margin:5px 0;color:#9eb0ad;font-size:10px';
+  const xray=document.createElement('button');xray.type='button';xray.textContent='X-ray';xray.setAttribute('aria-pressed','false');xray.onclick=()=>{state.xray=!state.xray;xray.setAttribute('aria-pressed',String(state.xray));xray.classList.toggle('on',state.xray);redraw();};
+  const home=document.createElement('button');home.type='button';home.textContent='Reset view';home.onclick=reset;
+  const palmView=document.createElement('button');palmView.type='button';palmView.textContent='Palm';palmView.onclick=()=>{state.yaw=Math.PI;state.pitch=0;redraw();};
+  const backView=document.createElement('button');backView.type='button';backView.textContent='Back';backView.onclick=()=>{state.yaw=0;state.pitch=0;redraw();};
+  tools.style.flexWrap='wrap';const hint=document.createElement('span');hint.textContent='Drag to orbit';tools.append(xray,palmView,backView,home,hint);if(!new URLSearchParams(location.search).has('preview'))canvas.insertAdjacentElement('afterend',tools);
+  surface.addEventListener('webglcontextlost',e=>{e.preventDefault();state.failed=true;});
+  return state;
+}
+function camera(state,w,h,side){
+  const yaw=state.yaw+(side?Math.PI/2:0),pitch=state.pitch;
+  const eye=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
+  const right=unit(cross(eye,[0,1,0])),up=unit(cross(right,eye));
+  // fixed framing across pose and both halves; no autoscale that could hide errors
+  const scale=Math.max(.119,.087*h/w);
+  return {eye,right,up,scale,center:[0,.050,.017]};
+}
+function view(state,mesh,x,w,h,side){
+  const {gl,uniforms}=state,{eye,right,up,scale,center}=camera(state,w,h,side);
+  gl.viewport(x,0,w,h);gl.scissor(x,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform3fv(uniforms.eye,eye);gl.uniform3fv(uniforms.right,right);gl.uniform3fv(uniforms.up,up);gl.uniform3fv(uniforms.center,center);gl.uniform2fv(uniforms.extent,[scale*w/h,scale]);
+  gl.bindBuffer(gl.ARRAY_BUFFER,state.buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,mesh.length/10);
+}
+function overlay(ctx,state,plant,x,w,h,side){
+  const {right,up,scale,center}=camera(state,w,h,side);
+  const P=p=>{const q=sub(p,center);return [x+w/2+dot(q,right)*h/(2*scale),h/2-dot(q,up)*h/(2*scale)];};
+  ctx.save();ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();ctx.lineWidth=1.2;ctx.font='10px ui-monospace,monospace';
+  const mark=(p,r,col)=>{ctx.beginPath();ctx.arc(...P(p),r,0,TAU);ctx.strokeStyle=col;ctx.stroke();};
+  ctx.setLineDash([3,3]);for(const f of plant.fingers){ctx.strokeStyle='#c6d2ca';ctx.beginPath();f.pts.forEach((p,i)=>i?ctx.lineTo(...P(p)):ctx.moveTo(...P(p)));ctx.stroke();for(const p of f.pts)mark(p,2,'#d0dfd6');}
+  ctx.setLineDash([]);for(const f of plant.fingers){const m=f.marker;if(!m)continue;mark(m.centre,4,'#f3c575');ctx.strokeStyle='#f3c575';ctx.beginPath();ctx.moveTo(...P(m.centre));ctx.lineTo(...P(add(m.centre,mul(m.axis,.012))));ctx.stroke();}
+  (plant.sites||[]).forEach((p,i)=>{mark(p,5,'#7ae8e4');const [px,py]=P(p);ctx.fillStyle='#a5ffff';ctx.fillText(String.fromCharCode(65+i),px+7,py+3);});ctx.restore();
+}
+// Returns false if no GL; caller retains its existing schematic renderer. Hidden GL surface
+// is composited immediately into the original 2D canvas, so fallback remains possible.
+export function renderHand(canvas,plant,options={}){
+  if(!canvas||!plant?.fingers?.length)return false;
+  try{
+    let s=cache.get(canvas);
+    if(options.live&&s&&!options.force){const r=canvas.getBoundingClientRect();if(r.bottom<0||r.top>window.innerHeight)return true;}if(s===undefined){s=create(canvas)||false;cache.set(canvas,s);}
+    if(!s||s.failed||s.gl.isContextLost())return false;
+    s.last=[plant,options];const now=performance.now();if(options.live&&!options.force&&now-s.lastPaint<50)return true;s.lastPaint=now;const {surface,gl}=s, w=canvas.width,h=canvas.height,ratio=Math.min(2,Math.max(1,window.devicePixelRatio||1)),W=Math.round(w*ratio),H=Math.round(h*ratio);
+    if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H;}
+    gl.enable(gl.SCISSOR_TEST);const split=!!options.compare,half=split?Math.floor(W/2):W;
+    if(s.plant!==plant){s.mesh=handMesh(plant,{buffer:s.buffer1});s.plant=plant;}
+    view(s,s.mesh,0,half,H,options.side);
+    if(split){if(s.comparison!==options.compare){s.mesh2=handMesh(options.compare,{solved:true,buffer:s.buffer2});s.comparison=options.compare;}view(s,s.mesh2,half,W-half,H,options.side);}
+    gl.disable(gl.SCISSOR_TEST);
+    const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);ctx.drawImage(surface,0,0,w,h);
+    if(s.xray){overlay(ctx,s,plant,0,split?w/2:w,h,options.side);if(split)overlay(ctx,s,options.compare,w/2,w/2,h,options.side);}
+    ctx.font='10px ui-monospace,monospace';ctx.fillStyle='#b9c9c7';
+    if(split){ctx.fillRect(w/2,0,1,h);ctx.fillText('SIMULATED TRUTH',9,15);ctx.fillStyle='#eab777';ctx.fillText('ESTIMATED',w/2+9,15);}
+    else{ctx.fillText((plant.sites||[]).length<=2?'PROTOTYPE / HAND FRAME':'EXPERIMENTAL SENSOR ARRAY',9,15);ctx.fillText('DRAG TO ORBIT',9,h-9);}
+    return true;
+  }catch(e){console.warn('SIMCAP anatomical view unavailable',e);cache.set(canvas,false);return false;}
+}

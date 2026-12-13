@@ -23,3 +23,7 @@ This is the canonical raw Markdown entry point for research agents and future ch
 | 2026-12-13 | [One sensor + IMU: synergy hand, IMU model, filter, training-data generator](/simcap/a/2026-12-13-single-sensor.md) · [study](/simcap/a/2026-12-13-single-sensor.json) | Executed synthetic |
 
 Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy coordinates, R05 learned models on generated sessions, R04 single-sensor placement; R02 physical fidelity; R01 historical comparison only. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).
+
+- 2026-12-13 · [Anatomical display v1](/simcap/a/2026-12-13-anatomical-render.md) — display-only mesh and geometry checks.
+
+- 2026-12-13 · [Prototype photo reference and rendering v2](/simcap/a/2026-12-13-prototype-render.md) — owner photographs; display-only interpretation and dimensional caveats.

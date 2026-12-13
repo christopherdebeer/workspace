@@ -3,10 +3,11 @@
 import {COORDS, singleSession, singleFrames, trackSingle, singleCalibrationFrames, calibrateSingle, nominalRig, toFingers} from './single.mjs';
 import {handPose, synergy, LAYOUTS} from './pose.mjs';
 import {earthFrom} from './imu.mjs';
+import {renderHand} from './hand-render.mjs';
 
 const HZ=50, PLAY=25;
 export function startSingle(root){
-  root.innerHTML=`<div class="layout"><div class="panel"><h3>One sensor · truth (grey) and estimated synergy hand (gold)</h3>
+  root.innerHTML=`<div class="layout"><div class="panel"><h3>One sensor · truth and estimated synergy hand</h3>
   <canvas id="stop" width="440" height="280" aria-label="Hand from the back, true and estimated"></canvas>
   <canvas id="strace" width="440" height="230" aria-label="Thumb, index and grasp coordinates over the last ten seconds, true and estimated"></canvas></div>
   <div class="panel"><div class="vcontrols">
@@ -44,8 +45,10 @@ export function startSingle(root){
     drawHand(f, e); drawTrace(k);
   }
   function drawHand(f, e){
-    const cv=$('stop'), g=cv.getContext('2d'), w=cv.width, h=cv.height; g.clearRect(0,0,w,h);
-    const P=v=>[w/2+v[0]*1900, h-30-v[1]*1650], c={...s.rig,mounts:s.mounts};
+    const cv=$('stop'), c={...s.rig,mounts:s.mounts};
+    if(renderHand(cv,{fingers:handPose(f.pose,c),sites:LAYOUTS.A},{compare:{fingers:handPose(synergy(toFingers(e.q)),c),sites:LAYOUTS.A},live:true}))return;
+    const g=cv.getContext('2d'), w=cv.width, h=cv.height; g.clearRect(0,0,w,h);
+    const P=v=>[w/2+v[0]*1900, h-30-v[1]*1650];
     const hand=(pose,col,wd)=>handPose(pose,c).forEach(fi=>{ g.strokeStyle=col; g.lineWidth=wd; g.lineCap='round'; g.beginPath(); fi.pts.forEach((p,k)=>k?g.lineTo(...P(p)):g.moveTo(...P(p))); g.stroke();
       g.fillStyle=col; g.beginPath(); g.arc(...P(fi.marker.centre),4,0,7); g.fill(); });
     hand(f.pose,'#7d8f8c',7); hand(synergy(toFingers(e.q)),'#eab777',2.5);

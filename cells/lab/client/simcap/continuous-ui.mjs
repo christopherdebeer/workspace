@@ -2,10 +2,11 @@
 import {session, frames, rigOf, nominalRig, calibrationFrames} from './trajectory.mjs';
 import {SETS, project, expand, solve, calibrateRobust, calibrationPoses} from './estimate.mjs';
 import {handPose, LAYOUTS} from './pose.mjs';
+import {renderHand} from './hand-render.mjs';
 
 const set='F14', names=SETS[set].names, HZ=25;
 export function startContinuous(root){
-  root.innerHTML=`<div class="layout"><div class="panel"><h3>Continuous hand · truth (grey) and solved (gold)</h3>
+  root.innerHTML=`<div class="layout"><div class="panel"><h3>Continuous hand · truth and estimated anatomy</h3>
   <canvas id="ctop" width="440" height="300" aria-label="Hand from the back, true and solved"></canvas>
   <canvas id="cside" width="440" height="170" aria-label="Hand from the side, true and solved"></canvas></div>
   <div class="panel"><div class="vcontrols">
@@ -56,7 +57,10 @@ export function startContinuous(root){
     $('cstats').textContent=(learnt?`calibrated in ${(learnt.ms/1000).toFixed(1)} s (fit ${learnt.rms.toFixed(2)} µT) · `:'')+`last 10 s: joint error median ${sorted[sorted.length>>1].toFixed(1)}°, 90th percentile ${sorted[Math.floor(.9*sorted.length)].toFixed(1)}° · fit ${sol.rms.toFixed(2)} µT rms`;
   }
   function draw(truthPose, solvedPose, cTrue, cSolved){
+    const actual={fingers:handPose(truthPose,cTrue),sites:s.sites}, estimated={fingers:handPose(solvedPose,cSolved),sites:s.sites};
+    const rendered=renderHand($('ctop'),actual,{compare:estimated,live:true});
     for(const [id,view] of [['ctop',0],['cside',1]]){
+      if(id==='ctop'&&rendered)continue;
       const cv=$(id), g=cv.getContext('2d'), w=cv.width, h=cv.height; g.clearRect(0,0,w,h);
       const P=view===0 ? v=>[w/2+v[0]*1900, h-30-v[1]*1650] : v=>[60+v[1]*1500, 25+v[2]*1050];
       const hand=(pose,c,col,wd)=>handPose(pose,c).forEach(f=>{ g.strokeStyle=col; g.lineWidth=wd; g.lineCap='round'; g.beginPath(); f.pts.forEach((p,k)=>k?g.lineTo(...P(p)):g.moveTo(...P(p))); g.stroke();

@@ -1,4 +1,5 @@
 import {wearPanel} from './wear-ui.mjs';
+import {renderHand} from './hand-render.mjs';
 import {NAMES,rng} from './model.js';
 import {rigDefaults,plant,measure,encode,closest,calibrate,openReference,rezero,sweep} from './physics.mjs';
 const $=id=>document.getElementById(id);
@@ -6,6 +7,7 @@ const modes={A:'Palm A',diff:'A−B',AB:'Joint A+B'};
 const pretty=m=>m===0?'Open':m===31?'Fist':NAMES.filter((_,i)=>m&(1<<i)).join(' + ');
 const v3=v=>v.map(x=>x.toFixed(1)).join(' / ');
 function drawHand(canvas,p,commands){
+ if(renderHand(canvas,p))return;
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
  ctx.clearRect(0,0,w,h);ctx.lineCap='round';ctx.font='13px monospace';
  const project=([x,y,z])=>[w*.52+x*2300+z*870,h*.86-y*1600-z*780];
