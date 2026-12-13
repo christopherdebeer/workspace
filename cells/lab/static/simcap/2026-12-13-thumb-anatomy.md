@@ -23,33 +23,50 @@ The plant's thumb (physics.mjs, copied into pose.mjs) had three faults:
 - **`thumb.opp`:** palmar abduction (the metacarpal leaves the palm plane) and pronation (the pad turns toward the fingers).
 - **`thumb.ip`:** flexes the IP joint. The phalanges flex about the turned axis, so a closing thumb curls across the palm toward the ring and little fingers.
 - **Ring:** on the proximal phalanx, the segment a ring is actually worn on.
-- **Contact.** Where the commanded pose would pass through the other fingers or the palm, the thumb rests against them instead. It moves along a short path, back toward the radial side, slightly lifted and with flexion relaxed, by the least amount that clears. A secant step makes this smooth, so filters can differentiate through it.
+- **Contact.** Where the commanded pose would pass through the other fingers or the palm, the thumb is pushed out along a short path: back toward the radial side, slightly lifted and with flexion relaxed. It moves in four fixed steps, each proportional to the remaining overlap, so it always varies continuously with the pose. A thumb commanded deep into a full fist can be left up to about 4 mm inside the fingers.
+- **Why so simple.** Two smarter rules were tried and dropped. "Least lift that clears" and "stop at the first touch on the way in" both snap. When the sampled pose commands the thumb through the index and the index then moves away, the thumb jumped up to 35 mm in one 20 ms frame. Real thumbs can snap like that, but it wrecks a filter and is rare in real use. A new test (`simcap-pose.test.mjs`) fails if the thumb ring moves more than 6 mm in one frame of a moving session. The largest step now is 4.4 mm.
 
 Joint names and the synergy mapping are unchanged. `anatomy:'legacy'` on the rig gives the old thumb, and `devtools/simcap-pose.test.mjs` still checks that it equals physics.mjs exactly.
 
 Proportions are from textbook anatomy, not measured on the wearer. The fist is the plant's loose synergy fist, so the thumb rests against the radial side of the index rather than wrapping its middle phalanges.
 
-**Cost.** `handPose` takes about 190 µs instead of 20 µs, because of the contact search. That is fine for the live filter, but the studies run several times slower.
+**Cost.** `handPose` takes about 100 µs instead of 20 µs, because of the contact steps. That is fine for the live filter, but the studies run several times slower.
 
 ## What it does to the field
 Median size of the field change at the palm sensor per unit of each coordinate, over uniform poses:
 
 | Anatomy | Rings | Thumb | Index | Grasp |
 |---|---|---:|---:|---:|
-| legacy | dorsal | 106 µT | 66 µT | 208 µT |
-| v2 | dorsal | 71 µT | 75 µT | 208 µT |
-| legacy | palmar | 171 µT | 154 µT | 500 µT |
-| v2 | palmar | 90 µT | 174 µT | 456 µT |
+| legacy | dorsal | 108 µT | 67 µT | 206 µT |
+| v2 | dorsal | 80 µT | 76 µT | 201 µT |
+| legacy | palmar | 168 µT | 159 µT | 513 µT |
+| v2 | palmar | 143 µT | 175 µT | 485 µT |
 
-**The thumb is now 33–47% harder to see.**
-- Its ring sits further from the sensor.
-- In 57% of uniform poses the thumb is resting on the fingers. There, commanding more thumb flexion barely moves it: 46 µT per unit in contact against 94 µT free (dorsal).
+**The thumb is somewhat harder to see** (15–26% less signal per unit).
+- Its ring sits on a different segment, at a different distance and angle from the sensor.
+- In 60% of uniform poses the thumb is resting on the fingers. There, commanding more thumb flexion moves it less: 58 µT per unit in contact against 92 µT free (dorsal).
 
 That is physical, not a modelling artefact. A blocked thumb does not move, and no sensor can report flexion that does not happen. It does mean the thumb coordinate is partly undefined in contact. Scoring should eventually use the achieved thumb pose rather than the commanded one.
 
+**The three coordinates are less separable.** The weakest direction of the three-coordinate map (the smallest singular value of its Jacobian) fell from 36 to 20 µT per unit for one dorsal magnet. The thumb and index rings now move through overlapping regions of the sensor's view, and a resting thumb moves with the index. A one-sensor estimator therefore meets more poses that read nearly alike.
+
 SINGLE_TABLE
 
-RINGS_TABLE
+## Ring designs, rerun
+`simcap-ring-magnets.mjs` with the v2 thumb, the same seven designs and the same procedure as [rings and models](/simcap/a/2026-12-13-rings-and-models.md). The learned reference is nearest neighbours on static readings with the rig known, or trained on other rigs. Errors are median / p90 in flexion units; legacy values are in brackets.
+
+| Ring design | Signal | 10° ring turn | Model error (natural hand) | Learned, rig known | Learned, other rigs |
+|---|---:|---:|---:|---|---|
+| one dorsal | 112 µT (174) | 10 µT (22) | 24 µT (21) | 0.13 / 0.36 (0.10 / 0.26) | 0.15 / 0.37 (0.13 / 0.33) |
+| one palmar | 184 µT (188) | 37 µT (55) | 54 µT (49) | 0.13 / 0.36 (0.12 / 0.35) | 0.15 / 0.40 (0.14 / 0.35) |
+| dorsal + palmar, aligned | 295 µT (353) | 45 µT (72) | 76 µT (69) | 0.13 / 0.36 (0.12 / 0.32) | 0.15 / 0.37 (0.13 / 0.33) |
+| dorsal + palmar, opposed | 75 µT (77) | 28 µT (44) | 33 µT (30) | 0.13 / 0.35 (0.11 / 0.33) | 0.17 / 0.42 (0.17 / 0.40) |
+| four radial | 50 µT (108) | 3 µT (11) | 24 µT (24) | 0.11 / 0.33 (0.08 / 0.26) | 0.19 / 0.45 (0.16 / 0.41) |
+| six axial | 767 µT (1,066) | 0.01 µT (0.1) | 150 µT (148) | 0.12 / 0.34 (0.11 / 0.32) | **0.12 / 0.35** (0.14 / 0.35) |
+| two axial | 265 µT (342) | 5 µT (9) | 55 µT (53) | 0.13 / 0.35 (0.12 / 0.33) | **0.12 / 0.35** (0.14 / 0.34) |
+
+- **Every design is a little worse** with the rig known: about +0.02 median, +0.03–0.10 p90.
+- **The axial rings are now the best design across rigs** (0.12 median against 0.15 for one dorsal magnet). They ignore ring rotation, and rig-to-rig variation now dominates.
 
 MODELS_TABLE
 
