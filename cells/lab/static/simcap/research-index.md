@@ -17,5 +17,6 @@ This is the canonical raw Markdown entry point for research agents and future ch
 | 2026-12-13 | [Virtual clock and multirate sampling](/simcap/a/2026-12-13-virtual-clock.md) | Executed synthetic |
 | 2026-12-13 | [Synthetic training corpus, decoder and exposure refinement](/simcap/a/2026-12-13-training-corpus.md) | Executed simulation and held-out synthetic rigs |
 | 2026-12-13 | [Progress and direction review; tinyNeDO applicability](/simcap/a/2026-12-13-direction-review.md) | Archive and source review, no new runs |
+| 2026-12-13 | [Independent magnet layout and wear search](/simcap/a/2026-12-13-wear-layout.md) | Executed synthetic screen and moving-wrist transfer |
 
 Current focus: R01 real capture grounding; R02 physical fidelity; R03 calibration. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).

@@ -1,0 +1,452 @@
+{
+ "date": "2026-12-13",
+ "seed": {
+  "poses": 9001,
+  "noise": 77
+ },
+ "rig": {
+  "side": "dorsal",
+  "polarity": "mixed",
+  "coupling": 0,
+  "remount": 0,
+  "tilt": 0,
+  "handRoll": 0,
+  "handPitch": 0,
+  "handYaw": 0,
+  "baseline": 28,
+  "sensorY": 33,
+  "sensorZ": 10,
+  "closure": 1,
+  "selected": 3,
+  "noise": 0.5,
+  "field": "cylinder",
+  "seed": 17
+ },
+ "layouts": {
+  "A": [
+   [
+    0,
+    0.033,
+    0.01
+   ]
+  ],
+  "AB": [
+   [
+    0,
+    0.033,
+    0.01
+   ],
+   [
+    0.028,
+    0.033,
+    0.01
+   ]
+  ],
+  "quad": [
+   [
+    -0.018,
+    0.02,
+    0.01
+   ],
+   [
+    0.018,
+    0.02,
+    0.01
+   ],
+   [
+    -0.018,
+    0.046,
+    0.01
+   ],
+   [
+    0.018,
+    0.046,
+    0.01
+   ]
+  ],
+  "hex": [
+   [
+    -0.024,
+    0.018,
+    0.01
+   ],
+   [
+    0,
+    0.018,
+    0.01
+   ],
+   [
+    0.024,
+    0.018,
+    0.01
+   ],
+   [
+    -0.024,
+    0.046,
+    0.01
+   ],
+   [
+    0,
+    0.046,
+    0.01
+   ],
+   [
+    0.024,
+    0.046,
+    0.01
+   ]
+  ]
+ },
+ "rows": [
+  {
+   "set": "S5",
+   "layout": "AB",
+   "side": "dorsal",
+   "background": false,
+   "family": true,
+   "poses": 60,
+   "msPerSolve": 15.6,
+   "medianErrDeg": {
+    "thumb.q": 0.39,
+    "index.q": 0.92,
+    "middle.q": 1.87,
+    "ring.q": 1.14,
+    "little.q": 0.33
+   },
+   "p90ErrDeg": {
+    "thumb.q": 1.13,
+    "index.q": 5.21,
+    "middle.q": 12.53,
+    "ring.q": 4.91,
+    "little.q": 1.31
+   },
+   "medianCrlbDeg": {
+    "thumb.q": 0.61,
+    "index.q": 2.06,
+    "middle.q": 3.39,
+    "ring.q": 2.72,
+    "little.q": 0.64
+   },
+   "grossFailures": 2
+  },
+  {
+   "set": "S5",
+   "layout": "hex",
+   "side": "dorsal",
+   "background": true,
+   "family": true,
+   "poses": 60,
+   "msPerSolve": 42.3,
+   "medianErrDeg": {
+    "thumb.q": 0.02,
+    "index.q": 0.3,
+    "middle.q": 1.06,
+    "ring.q": 0.7,
+    "little.q": 0.11
+   },
+   "p90ErrDeg": {
+    "thumb.q": 0.06,
+    "index.q": 1.21,
+    "middle.q": 3.2,
+    "ring.q": 2.26,
+    "little.q": 0.61
+   },
+   "medianCrlbDeg": {
+    "thumb.q": 0.03,
+    "index.q": 0.49,
+    "middle.q": 1.5,
+    "ring.q": 1.15,
+    "little.q": 0.23
+   },
+   "grossFailures": 0
+  },
+  {
+   "set": "F10",
+   "layout": "hex",
+   "side": "dorsal",
+   "background": false,
+   "family": true,
+   "poses": 60,
+   "msPerSolve": 320.2,
+   "medianErrDeg": {
+    "thumb.cmc": 0.02,
+    "thumb.opp": 0.02,
+    "index.mcp": 1.24,
+    "index.pip": 1.28,
+    "middle.mcp": 3.05,
+    "middle.pip": 2.25,
+    "ring.mcp": 1.15,
+    "ring.pip": 1.51,
+    "little.mcp": 0.23,
+    "little.pip": 0.26
+   },
+   "p90ErrDeg": {
+    "thumb.cmc": 0.12,
+    "thumb.opp": 0.07,
+    "index.mcp": 5.58,
+    "index.pip": 5,
+    "middle.mcp": 15.54,
+    "middle.pip": 10.86,
+    "ring.mcp": 9.18,
+    "ring.pip": 8.21,
+    "little.mcp": 1.35,
+    "little.pip": 1.54
+   },
+   "medianCrlbDeg": {
+    "thumb.cmc": 0.03,
+    "thumb.opp": 0.04,
+    "index.mcp": 1.55,
+    "index.pip": 2.04,
+    "middle.mcp": 3.61,
+    "middle.pip": 4.24,
+    "ring.mcp": 2.25,
+    "ring.pip": 2.69,
+    "little.mcp": 0.35,
+    "little.pip": 0.61
+   },
+   "grossFailures": 7
+  },
+  {
+   "set": "F10",
+   "layout": "hex",
+   "side": "palmar",
+   "background": false,
+   "family": true,
+   "poses": 60,
+   "msPerSolve": 227.2,
+   "medianErrDeg": {
+    "thumb.cmc": 0.01,
+    "thumb.opp": 0.02,
+    "index.mcp": 0.51,
+    "index.pip": 0.25,
+    "middle.mcp": 1.15,
+    "middle.pip": 0.67,
+    "ring.mcp": 0.35,
+    "ring.pip": 0.44,
+    "little.mcp": 0.07,
+    "little.pip": 0.04
+   },
+   "p90ErrDeg": {
+    "thumb.cmc": 0.03,
+    "thumb.opp": 0.13,
+    "index.mcp": 3.78,
+    "index.pip": 1.49,
+    "middle.mcp": 7.03,
+    "middle.pip": 3.35,
+    "ring.mcp": 4.18,
+    "ring.pip": 1.83,
+    "little.mcp": 0.74,
+    "little.pip": 0.39
+   },
+   "medianCrlbDeg": {
+    "thumb.cmc": 0.01,
+    "thumb.opp": 0.03,
+    "index.mcp": 0.68,
+    "index.pip": 0.48,
+    "middle.mcp": 1.41,
+    "middle.pip": 1.05,
+    "ring.mcp": 0.75,
+    "ring.pip": 0.58,
+    "little.mcp": 0.09,
+    "little.pip": 0.09
+   },
+   "grossFailures": 3
+  },
+  {
+   "set": "F10",
+   "layout": "hex",
+   "side": "palmar",
+   "background": true,
+   "family": true,
+   "poses": 60,
+   "msPerSolve": 309.4,
+   "medianErrDeg": {
+    "thumb.cmc": 0.01,
+    "thumb.opp": 0.03,
+    "index.mcp": 0.63,
+    "index.pip": 0.36,
+    "middle.mcp": 1.22,
+    "middle.pip": 0.87,
+    "ring.mcp": 0.71,
+    "ring.pip": 0.57,
+    "little.mcp": 0.07,
+    "little.pip": 0.06
+   },
+   "p90ErrDeg": {
+    "thumb.cmc": 0.04,
+    "thumb.opp": 0.11,
+    "index.mcp": 4.07,
+    "index.pip": 1.61,
+    "middle.mcp": 10.66,
+    "middle.pip": 4.88,
+    "ring.mcp": 5.54,
+    "ring.pip": 2.42,
+    "little.mcp": 0.89,
+    "little.pip": 0.55
+   },
+   "medianCrlbDeg": {
+    "thumb.cmc": 0.02,
+    "thumb.opp": 0.05,
+    "index.mcp": 1.13,
+    "index.pip": 0.79,
+    "middle.mcp": 2.15,
+    "middle.pip": 1.49,
+    "ring.mcp": 1.29,
+    "ring.pip": 0.91,
+    "little.mcp": 0.12,
+    "little.pip": 0.14
+   },
+   "grossFailures": 5
+  },
+  {
+   "set": "F10",
+   "layout": "quad",
+   "side": "palmar",
+   "background": false,
+   "family": true,
+   "poses": 60,
+   "msPerSolve": 210.1,
+   "medianErrDeg": {
+    "thumb.cmc": 0.02,
+    "thumb.opp": 0.07,
+    "index.mcp": 0.85,
+    "index.pip": 0.65,
+    "middle.mcp": 1.33,
+    "middle.pip": 1.51,
+    "ring.mcp": 0.69,
+    "ring.pip": 0.64,
+    "little.mcp": 0.22,
+    "little.pip": 0.17
+   },
+   "p90ErrDeg": {
+    "thumb.cmc": 0.15,
+    "thumb.opp": 0.36,
+    "index.mcp": 6.18,
+    "index.pip": 2.51,
+    "middle.mcp": 11.43,
+    "middle.pip": 5.36,
+    "ring.mcp": 5.94,
+    "ring.pip": 3.25,
+    "little.mcp": 1.46,
+    "little.pip": 1.04
+   },
+   "medianCrlbDeg": {
+    "thumb.cmc": 0.06,
+    "thumb.opp": 0.14,
+    "index.mcp": 1.76,
+    "index.pip": 1.24,
+    "middle.mcp": 3,
+    "middle.pip": 2.6,
+    "ring.mcp": 1.68,
+    "ring.pip": 1.65,
+    "little.mcp": 0.33,
+    "little.pip": 0.26
+   },
+   "grossFailures": 4
+  },
+  {
+   "set": "F14",
+   "layout": "hex",
+   "side": "palmar",
+   "background": false,
+   "family": true,
+   "poses": 60,
+   "msPerSolve": 385.8,
+   "medianErrDeg": {
+    "thumb.cmc": 0.02,
+    "thumb.opp": 0.04,
+    "index.mcp": 0.83,
+    "index.pip": 0.9,
+    "middle.mcp": 1.5,
+    "middle.pip": 1.42,
+    "ring.mcp": 0.86,
+    "ring.pip": 1.05,
+    "little.mcp": 0.11,
+    "little.pip": 0.14,
+    "index.abd": 2.69,
+    "middle.abd": 3.15,
+    "ring.abd": 1.57,
+    "little.abd": 0.5
+   },
+   "p90ErrDeg": {
+    "thumb.cmc": 0.07,
+    "thumb.opp": 0.35,
+    "index.mcp": 9.88,
+    "index.pip": 8.96,
+    "middle.mcp": 22.71,
+    "middle.pip": 12.49,
+    "ring.mcp": 11,
+    "ring.pip": 8,
+    "little.mcp": 1.55,
+    "little.pip": 1.32,
+    "index.abd": 12.66,
+    "middle.abd": 12.25,
+    "ring.abd": 8.49,
+    "little.abd": 5.02
+   },
+   "medianCrlbDeg": {
+    "thumb.cmc": 0.03,
+    "thumb.opp": 0.07,
+    "index.mcp": 1.89,
+    "index.pip": 1.5,
+    "middle.mcp": 3.04,
+    "middle.pip": 3.55,
+    "ring.mcp": 2.5,
+    "ring.pip": 2.18,
+    "little.mcp": 0.29,
+    "little.pip": 0.29,
+    "index.abd": 5.49,
+    "middle.abd": 7.2,
+    "ring.abd": 3.83,
+    "little.abd": 0.89
+   },
+   "grossFailures": 13
+  },
+  {
+   "set": "F10",
+   "layout": "hex",
+   "side": "palmar",
+   "background": false,
+   "family": false,
+   "poses": 60,
+   "msPerSolve": 312.2,
+   "medianErrDeg": {
+    "thumb.cmc": 0.06,
+    "thumb.opp": 0.09,
+    "index.mcp": 2.79,
+    "index.pip": 2.66,
+    "middle.mcp": 5.58,
+    "middle.pip": 5.16,
+    "ring.mcp": 4.94,
+    "ring.pip": 3.4,
+    "little.mcp": 0.53,
+    "little.pip": 0.45
+   },
+   "p90ErrDeg": {
+    "thumb.cmc": 0.35,
+    "thumb.opp": 1.61,
+    "index.mcp": 14.91,
+    "index.pip": 12.42,
+    "middle.mcp": 35.59,
+    "middle.pip": 31.17,
+    "ring.mcp": 19.35,
+    "ring.pip": 16.38,
+    "little.mcp": 4.03,
+    "little.pip": 2.12
+   },
+   "medianCrlbDeg": {
+    "thumb.cmc": 0.01,
+    "thumb.opp": 0.03,
+    "index.mcp": 0.68,
+    "index.pip": 0.48,
+    "middle.mcp": 1.41,
+    "middle.pip": 1.05,
+    "ring.mcp": 0.75,
+    "ring.pip": 0.58,
+    "little.mcp": 0.09,
+    "little.pip": 0.09
+   },
+   "grossFailures": 31
+  }
+ ]
+}

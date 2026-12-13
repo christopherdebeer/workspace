@@ -1,5 +1,7 @@
 import {NAMES, bits,label,rig,sensors,defaults,observe,features,templates,infer,benchmark,norm,selfTest} from './model.js';
 import {startBench} from './bench.mjs';
+import {startContinuous} from './continuous-ui.mjs';
+if(!new URLSearchParams(location.search).has('preview')) startContinuous(document.getElementById('contbody')); else document.getElementById('cont').hidden=true;
 startBench();
 function startLegacy(){
 const $=id=>document.getElementById(id);

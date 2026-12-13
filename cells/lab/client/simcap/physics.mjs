@@ -31,6 +31,19 @@ export function hand(commands,c) {
         const centre=add(add(start,mul(tangent,len/2+shift)),mul(normal,c.side==='dorsal'?-.007:.007));
         const axis=mul(add(mul(normal,Math.cos(tilt)),mul(tangent,Math.sin(tilt))),c.polarity==='mixed'?polarities[i]:1);
         marker={centre,axis,lateral};
+        const mount=c.mounts?.[i];
+        if(mount){
+          // Clock rotates the complete ring about the phalanx. The disc normal
+          // follows the ring; tilt inclines it toward the distal tangent.
+          const angle=rad(mount.clock), incline=rad(mount.tilt);
+          const radial=add(mul(normal,Math.cos(angle)),mul(lateral,Math.sin(angle)));
+          const transverse=sub(mul(lateral,Math.cos(angle)),mul(normal,Math.sin(angle)));
+          marker={
+            centre:add(add(start,mul(tangent,len/2+mount.slide/1000)),mul(radial,-mount.radius/1000)),
+            axis:mul(add(mul(radial,Math.cos(incline)),mul(tangent,Math.sin(incline))),mount.sign),
+            lateral:transverse
+          };
+        }
       }
     }
     return {pts,marker};

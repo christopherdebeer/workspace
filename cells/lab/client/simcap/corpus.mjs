@@ -35,8 +35,9 @@ export function exposure(s,tick,n){
   }
   return sum;
 }
-export function sessionRows(seed,rich=true,n=4){
+export function sessionRows(seed,rich=true,n=4,mounts=null){
   const s=subject(seed),rows=[];
+  if(mounts)s.rig.mounts=mounts;
   for(let tick=3;tick<durationTicks;tick+=4){
     const {truth}=stateAt(s,tick), field=rich?exposure(s,tick,n):analog(s,tick,false);
     const obs=measure(field,s.rig.noise,rng((Math.imul(seed,16777619)^tick)>>>0));

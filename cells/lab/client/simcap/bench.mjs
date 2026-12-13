@@ -1,3 +1,4 @@
+import {wearPanel} from './wear-ui.mjs';
 import {NAMES,rng} from './model.js';
 import {rigDefaults,plant,measure,encode,closest,calibrate,openReference,rezero,sweep} from './physics.mjs';
 const $=id=>document.getElementById(id);
@@ -73,6 +74,7 @@ export function startBench(){
  const timeline=document.createElement('section');timeline.className='panel full';
  timeline.innerHTML='<h3>Virtual timeline</h3><label>Scenario seed <input type="number" value="301" min="0" max="4294967295" step="1"></label><label>Simulation tick <input type="range" min="0" max="3839" value="0"></label><output></output><p><a href="/simcap/a/2026-12-13-virtual-clock.md">Sampling-rate study</a></p>';
  $('v2body').prepend(timeline);
+ wearPanel($('v2body'),drawHand,$('v2').dataset.assets);
  const [seedInput,tickInput]=timeline.querySelectorAll('input'), report=timeline.querySelector('output');
  function seek(){
    const seed=seedInput.valueAsNumber;if(!Number.isInteger(seed)||seed<0||seed>4294967295){report.value='Enter an unsigned integer seed';return}

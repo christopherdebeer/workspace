@@ -1,0 +1,901 @@
+{
+ "date": "2026-12-13",
+ "sigma_uT": 0.5,
+ "poses": 200,
+ "seed": 4242,
+ "rig": {
+  "side": "dorsal",
+  "polarity": "mixed",
+  "coupling": 0,
+  "remount": 0,
+  "tilt": 0,
+  "handRoll": 0,
+  "handPitch": 0,
+  "handYaw": 0,
+  "baseline": 28,
+  "sensorY": 33,
+  "sensorZ": 10,
+  "closure": 1,
+  "selected": 3,
+  "noise": 0.5,
+  "field": "cylinder",
+  "seed": 17
+ },
+ "layouts": {
+  "A": [
+   [
+    0,
+    0.033,
+    0.01
+   ]
+  ],
+  "AB": [
+   [
+    0,
+    0.033,
+    0.01
+   ],
+   [
+    0.028,
+    0.033,
+    0.01
+   ]
+  ],
+  "quad": [
+   [
+    -0.018,
+    0.02,
+    0.01
+   ],
+   [
+    0.018,
+    0.02,
+    0.01
+   ],
+   [
+    -0.018,
+    0.046,
+    0.01
+   ],
+   [
+    0.018,
+    0.046,
+    0.01
+   ]
+  ],
+  "hex": [
+   [
+    -0.024,
+    0.018,
+    0.01
+   ],
+   [
+    0,
+    0.018,
+    0.01
+   ],
+   [
+    0.024,
+    0.018,
+    0.01
+   ],
+   [
+    -0.024,
+    0.046,
+    0.01
+   ],
+   [
+    0,
+    0.046,
+    0.01
+   ],
+   [
+    0.024,
+    0.046,
+    0.01
+   ]
+  ]
+ },
+ "rows": [
+  {
+   "set": "S5",
+   "layout": "A",
+   "readings": 3,
+   "unknowns": 5,
+   "background": false,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.q": null,
+    "index.q": null,
+    "middle.q": null,
+    "ring.q": null,
+    "little.q": null
+   },
+   "crlbP90Deg": {
+    "thumb.q": null,
+    "index.q": null,
+    "middle.q": null,
+    "ring.q": null,
+    "little.q": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "S5",
+   "layout": "A",
+   "readings": 3,
+   "unknowns": 8,
+   "background": true,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.q": null,
+    "index.q": null,
+    "middle.q": null,
+    "ring.q": null,
+    "little.q": null
+   },
+   "crlbP90Deg": {
+    "thumb.q": null,
+    "index.q": null,
+    "middle.q": null,
+    "ring.q": null,
+    "little.q": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "S5",
+   "layout": "AB",
+   "readings": 6,
+   "unknowns": 5,
+   "background": false,
+   "fullRank": 1,
+   "medianCondition": 43.77908680448992,
+   "crlbMedianDeg": {
+    "thumb.q": 0.552,
+    "index.q": 1.838,
+    "middle.q": 3.178,
+    "ring.q": 2.461,
+    "little.q": 0.501
+   },
+   "crlbP90Deg": {
+    "thumb.q": 1.111,
+    "index.q": 5.38,
+    "middle.q": 12.519,
+    "ring.q": 5.722,
+    "little.q": 1.318
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "S5",
+   "layout": "AB",
+   "readings": 6,
+   "unknowns": 8,
+   "background": true,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.q": null,
+    "index.q": null,
+    "middle.q": null,
+    "ring.q": null,
+    "little.q": null
+   },
+   "crlbP90Deg": {
+    "thumb.q": null,
+    "index.q": null,
+    "middle.q": null,
+    "ring.q": null,
+    "little.q": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "S5",
+   "layout": "quad",
+   "readings": 12,
+   "unknowns": 5,
+   "background": false,
+   "fullRank": 1,
+   "medianCondition": 35.38820198337891,
+   "crlbMedianDeg": {
+    "thumb.q": 0.053,
+    "index.q": 0.506,
+    "middle.q": 0.992,
+    "ring.q": 0.734,
+    "little.q": 0.206
+   },
+   "crlbP90Deg": {
+    "thumb.q": 0.109,
+    "index.q": 1.09,
+    "middle.q": 2.219,
+    "ring.q": 1.489,
+    "little.q": 0.523
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "S5",
+   "layout": "quad",
+   "readings": 12,
+   "unknowns": 8,
+   "background": true,
+   "fullRank": 1,
+   "medianCondition": 1198.1955489627733,
+   "crlbMedianDeg": {
+    "thumb.q": 0.063,
+    "index.q": 0.738,
+    "middle.q": 1.722,
+    "ring.q": 1.174,
+    "little.q": 0.324
+   },
+   "crlbP90Deg": {
+    "thumb.q": 0.162,
+    "index.q": 2.417,
+    "middle.q": 4.289,
+    "ring.q": 2.654,
+    "little.q": 0.848
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "S5",
+   "layout": "hex",
+   "readings": 18,
+   "unknowns": 5,
+   "background": false,
+   "fullRank": 1,
+   "medianCondition": 47.52068125098542,
+   "crlbMedianDeg": {
+    "thumb.q": 0.025,
+    "index.q": 0.379,
+    "middle.q": 0.752,
+    "ring.q": 0.559,
+    "little.q": 0.15
+   },
+   "crlbP90Deg": {
+    "thumb.q": 0.055,
+    "index.q": 0.822,
+    "middle.q": 1.736,
+    "ring.q": 1.14,
+    "little.q": 0.409
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "S5",
+   "layout": "hex",
+   "readings": 18,
+   "unknowns": 8,
+   "background": true,
+   "fullRank": 1,
+   "medianCondition": 1386.0115980076685,
+   "crlbMedianDeg": {
+    "thumb.q": 0.026,
+    "index.q": 0.498,
+    "middle.q": 1.163,
+    "ring.q": 0.784,
+    "little.q": 0.181
+   },
+   "crlbP90Deg": {
+    "thumb.q": 0.067,
+    "index.q": 1.271,
+    "middle.q": 2.486,
+    "ring.q": 1.535,
+    "little.q": 0.508
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F10",
+   "layout": "A",
+   "readings": 3,
+   "unknowns": 10,
+   "background": false,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F10",
+   "layout": "A",
+   "readings": 3,
+   "unknowns": 13,
+   "background": true,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F10",
+   "layout": "AB",
+   "readings": 6,
+   "unknowns": 10,
+   "background": false,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F10",
+   "layout": "AB",
+   "readings": 6,
+   "unknowns": 13,
+   "background": true,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F10",
+   "layout": "quad",
+   "readings": 12,
+   "unknowns": 10,
+   "background": false,
+   "fullRank": 1,
+   "medianCondition": 547.9726761447038,
+   "crlbMedianDeg": {
+    "thumb.cmc": 0.101,
+    "thumb.opp": 0.137,
+    "index.mcp": 3.455,
+    "index.pip": 3.67,
+    "middle.mcp": 7.152,
+    "middle.pip": 7.958,
+    "ring.mcp": 5.003,
+    "ring.pip": 6.113,
+    "little.mcp": 1.504,
+    "little.pip": 1.649
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": 0.199,
+    "thumb.opp": 0.239,
+    "index.mcp": 11.016,
+    "index.pip": 11.381,
+    "middle.mcp": 25.801,
+    "middle.pip": 24.14,
+    "ring.mcp": 16.501,
+    "ring.pip": 15.058,
+    "little.mcp": 5.341,
+    "little.pip": 4.841
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F10",
+   "layout": "quad",
+   "readings": 12,
+   "unknowns": 13,
+   "background": true,
+   "fullRank": 0,
+   "medianCondition": 30686330754.51882,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F10",
+   "layout": "hex",
+   "readings": 18,
+   "unknowns": 10,
+   "background": false,
+   "fullRank": 1,
+   "medianCondition": 426.9326492553388,
+   "crlbMedianDeg": {
+    "thumb.cmc": 0.037,
+    "thumb.opp": 0.038,
+    "index.mcp": 1.415,
+    "index.pip": 1.662,
+    "middle.mcp": 2.757,
+    "middle.pip": 3.522,
+    "ring.mcp": 2.425,
+    "ring.pip": 2.562,
+    "little.mcp": 0.412,
+    "little.pip": 0.613
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": 0.097,
+    "thumb.opp": 0.061,
+    "index.mcp": 3.796,
+    "index.pip": 3.564,
+    "middle.mcp": 10.576,
+    "middle.pip": 7.442,
+    "ring.mcp": 7.18,
+    "ring.pip": 4.896,
+    "little.mcp": 1.173,
+    "little.pip": 1.549
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F10",
+   "layout": "hex",
+   "readings": 18,
+   "unknowns": 13,
+   "background": true,
+   "fullRank": 1,
+   "medianCondition": 765.1853435865675,
+   "crlbMedianDeg": {
+    "thumb.cmc": 0.045,
+    "thumb.opp": 0.057,
+    "index.mcp": 2.013,
+    "index.pip": 2.88,
+    "middle.mcp": 4.457,
+    "middle.pip": 5.188,
+    "ring.mcp": 3.894,
+    "ring.pip": 3.726,
+    "little.mcp": 0.568,
+    "little.pip": 1.015
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": 0.169,
+    "thumb.opp": 0.096,
+    "index.mcp": 5.969,
+    "index.pip": 6.124,
+    "middle.mcp": 21.035,
+    "middle.pip": 13.574,
+    "ring.mcp": 13.764,
+    "ring.pip": 9.784,
+    "little.mcp": 1.686,
+    "little.pip": 2.925
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F14",
+   "layout": "A",
+   "readings": 3,
+   "unknowns": 14,
+   "background": false,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F14",
+   "layout": "A",
+   "readings": 3,
+   "unknowns": 17,
+   "background": true,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F14",
+   "layout": "AB",
+   "readings": 6,
+   "unknowns": 14,
+   "background": false,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F14",
+   "layout": "AB",
+   "readings": 6,
+   "unknowns": 17,
+   "background": true,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F14",
+   "layout": "quad",
+   "readings": 12,
+   "unknowns": 14,
+   "background": false,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F14",
+   "layout": "quad",
+   "readings": 12,
+   "unknowns": 17,
+   "background": true,
+   "fullRank": 0,
+   "medianCondition": null,
+   "crlbMedianDeg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": null,
+    "thumb.opp": null,
+    "index.mcp": null,
+    "index.pip": null,
+    "middle.mcp": null,
+    "middle.pip": null,
+    "ring.mcp": null,
+    "ring.pip": null,
+    "little.mcp": null,
+    "little.pip": null,
+    "index.abd": null,
+    "middle.abd": null,
+    "ring.abd": null,
+    "little.abd": null
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F14",
+   "layout": "hex",
+   "readings": 18,
+   "unknowns": 14,
+   "background": false,
+   "fullRank": 1,
+   "medianCondition": 1772.141307735746,
+   "crlbMedianDeg": {
+    "thumb.cmc": 0.053,
+    "thumb.opp": 0.075,
+    "index.mcp": 3.308,
+    "index.pip": 5.694,
+    "middle.mcp": 6.881,
+    "middle.pip": 10.799,
+    "ring.mcp": 5.065,
+    "ring.pip": 8.192,
+    "little.mcp": 1.098,
+    "little.pip": 2.429,
+    "index.abd": 5.556,
+    "middle.abd": 10.406,
+    "ring.abd": 8.16,
+    "little.abd": 1.409
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": 0.156,
+    "thumb.opp": 0.139,
+    "index.mcp": 11.231,
+    "index.pip": 17.775,
+    "middle.mcp": 23.735,
+    "middle.pip": 36.881,
+    "ring.mcp": 18.538,
+    "ring.pip": 26.897,
+    "little.mcp": 3.452,
+    "little.pip": 9.633,
+    "index.abd": 14.786,
+    "middle.abd": 24.874,
+    "ring.abd": 16.662,
+    "little.abd": 4.589
+   },
+   "skippedNearField": 0
+  },
+  {
+   "set": "F14",
+   "layout": "hex",
+   "readings": 18,
+   "unknowns": 17,
+   "background": true,
+   "fullRank": 1,
+   "medianCondition": 8091.814411350688,
+   "crlbMedianDeg": {
+    "thumb.cmc": 0.12,
+    "thumb.opp": 0.208,
+    "index.mcp": 13.682,
+    "index.pip": 19.856,
+    "middle.mcp": 29.292,
+    "middle.pip": 44.998,
+    "ring.mcp": 23.865,
+    "ring.pip": 33.707,
+    "little.mcp": 3.671,
+    "little.pip": 7.41,
+    "index.abd": 23.682,
+    "middle.abd": 44.508,
+    "ring.abd": 27.732,
+    "little.abd": 4.895
+   },
+   "crlbP90Deg": {
+    "thumb.cmc": 0.384,
+    "thumb.opp": 0.481,
+    "index.mcp": 52.494,
+    "index.pip": 80.077,
+    "middle.mcp": 117.717,
+    "middle.pip": 205.212,
+    "ring.mcp": 85.496,
+    "ring.pip": 124.106,
+    "little.mcp": 15.738,
+    "little.pip": 39.954,
+    "index.abd": 60.665,
+    "middle.abd": 116.617,
+    "ring.abd": 72.935,
+    "little.abd": 16.512
+   },
+   "skippedNearField": 0
+  }
+ ]
+}
