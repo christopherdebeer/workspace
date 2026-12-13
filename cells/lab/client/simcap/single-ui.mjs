@@ -11,7 +11,7 @@ export function startSingle(root){
   <canvas id="stop" width="440" height="280" aria-label="Hand from the back, true and estimated"></canvas>
   <canvas id="strace" width="440" height="230" aria-label="Thumb, index and grasp coordinates over the last ten seconds, true and estimated"></canvas></div>
   <div class="panel"><div class="vcontrols">
-   <label>Hand<select id="scoup"><option value="exact">exact synergy</option><option value="tight">tight</option><option value="natural" selected>natural</option><option value="independent">independent fingers</option></select></label>
+   <label>Hand<select id="scoup"><option value="exact">exact synergy</option><option value="tight">tight</option><option value="natural" selected>natural</option><option value="independent">independent fingers</option><option value="measured">measured (daily activities)</option></select></label>
    <label>Rings<select id="sside"><option value="dorsal" selected>back of finger</option><option value="palmar">palm side</option></select></label>
    <label>Rig<select id="srig"><option value="exact" selected>known exactly</option><option value="calibrated">12-pose routine</option><option value="nominal">nominal, uncalibrated</option></select></label>
    <label>Session<select id="sseed">${[101,102,103,104].map(s=>`<option>${s}</option>`).join('')}</select></label>

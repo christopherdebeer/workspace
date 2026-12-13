@@ -27,6 +27,10 @@ export const COUPLING={
   tight:{finger:.05, joint:3, abd:2},
   natural:{finger:.15, joint:8, abd:5},
   independent:{finger:null, joint:10, abd:8},
+  // fitted to 565 000 samples of 22 people doing 26 daily activities (KIN-MUS UJI, Jarque-Bou et al. 2019, CC BY
+  // 4.0; 2026-12-13 hand-data note): middle/ring/little about their mean σ 0.076, MCP–PIP disagreement σ 12.5°,
+  // relative abduction σ 6–9° (≈ 5° per finger)
+  measured:{finger:.076, joint:12.5, abd:5},
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function poseFrom(q3, r, gauss, cp){

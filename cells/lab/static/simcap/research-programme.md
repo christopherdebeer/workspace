@@ -86,3 +86,9 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 - **Estimators:** the local physics filter loses most; learned estimators lose 0.01–0.03. Deployable models now beat the rig-known filter on natural hands.
 - **Rings:** axial rings are the best design across rigs.
 - **Status:** all legacy-thumb numbers are superseded for the corrected hand.
+
+[Real hands](/simcap/a/2026-12-13-hand-data.md) (Claude; owner question on anatomy and range of motion). Literature constants and 565 000 real joint-angle samples (KIN-MUS UJI, 22 people, 26 daily activities).
+- **Geometry:** the plant's phalanx proportions match Melzner 2022 within ±9%. MCP extension is too short (real −25°, plant −10°).
+- **Coupling:** real M, R and L spread half as much as `natural` assumed; MCP–PIP disagreement is 1.5× larger. A fitted `measured` coupling is added. Index plus grasp is near-optimal (96.2% vs 96.8% for the best two components).
+- **Prior:** training on real people beats training on the authored hand on held-out people (.079 vs .132 dorsal, rig known). The fitted coupling closes about a third of the gap; the rest is mostly the thumb prior.
+- **Next:** a versioned v3 hand (ranges, measured coupling, real-pose prior), Ninapro DB9 for DIP and thumb.
