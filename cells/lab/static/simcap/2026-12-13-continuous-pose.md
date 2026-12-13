@@ -52,6 +52,19 @@ Cells give the 90th-percentile worst-joint bound. Rank is counted per pose: a se
 - **The real requirement is the sensor count.** Continuous flexion per finger needs two sensors. Two joints per finger need at least four, and abduction needs six.
 - **Ring position matters as much.** Rings on the palmar side, facing palm sensors, give 3–4× tighter bounds than dorsal rings (solve study below).
 
+### One sensor, fewer coordinates
+`simcap-one-sensor.mjs`: sensor A alone, background known, nominal mounts, noise only (σ 0.5 µT), 200 poses. The five finger flexions are tied into fewer coordinates. CRLB is for the worst coordinate, converted at 1 flexion unit ≈ 70°.
+
+| Coordinates | Dorsal rings: median / p90 | Palmar rings: median / p90 |
+|---|---|---|
+| 5 fingers independently | rank 3 of 5 | rank 3 of 5 |
+| thumb · index · middle+ring+little | 0.9° / 1.8° | 0.5° / 4.4° |
+| thumb · index+middle · ring+little | 3.2° / 16.8° | 1.6° / 10.5° |
+| thumb · four fingers together | 0.6° / 1.0° | 0.3° / 0.5° |
+
+- **One sensor can recover three coordinates.** Three numbers can carry three of them, and a split along the hand's natural synergies (thumb, index, rest of the hand) is well conditioned.
+- **What the bound leaves out:** mount uncertainty (calibration has to supply it, as for every layout), the background (it must come from the IMU and a known Earth vector), and model error when the hand leaves the subspace. That error is bias, as the abducting-hand row above shows.
+
 ## R05 · solving a single reading
 `simcap-solve.mjs 60`:
 - **Solver:** bounded Levenberg–Marquardt.
@@ -112,7 +125,24 @@ What went wrong first, and what fixed it. The first run (fit 0.29 and 0.41 µT o
 - If the fit is still above 0.35 µT (about twice the noise of an 8-reading average), restarts: from a one-turn subset, then from perturbed mounts. The lowest residual wins.
 - The fit residual itself flags a bad calibration, so a failure is detectable without ground truth.
 
-CALIBRATION_TABLE
+Six sessions, 8 s of free motion each, tracked with the learnt rig and compared against tracking with the exact rig:
+
+| Session | Exact rig: median / gross frames | 1 turn: fit, median / gross | 4 turns: fit, median / gross |
+|---|---|---|---|
+| 101 | 0.64° / 3.7% | 0.14 µT, 1.35° / 19.3% | 0.25 µT, 1.32° / 22.8% |
+| 102 | 0.56° / 14.1% | 0.14 µT, 1.43° / 30.2% | 0.19 µT, 1.08° / 14.7% |
+| 103 | 0.53° / 10.7% | 0.26 µT, 1.20° / 23.5% | 0.18 µT, 1.51° / 29.5% |
+| 104 | 0.48° / 2.8% | 0.13 µT, 1.31° / 21.5% | 0.18 µT, 1.29° / 10.7% |
+| 105 | 0.35° / 2.2% | 0.18 µT, 1.43° / 12.4% | 0.18 µT, 0.99° / 8.9% |
+| 106 | 0.81° / 12.2% | 0.20 µT, 2.17° / 19.8% | 0.17 µT, 1.50° / 12.8% |
+| mean gross | 7.6% | 21.1% | 16.6% |
+
+"Gross" counts frames with any of the 14 joints more than 15° off.
+
+- **Every calibration converged.** The worst session needed 6 attempts.
+- **Four turns help, but not reliably.** They cut gain error from 1–2% to 0.3–0.6% and reduce gross frames in four sessions of six, but are worse on 101 and 103.
+- **Calibration still costs about twice the exact rig's error.** The residual error sits mainly in ring tilt (3–6° worst per session), which the routine barely constrains, and in slide on some rings (up to 3 mm).
+- **Next for the routine:** poses chosen for tilt sensitivity, and online refinement of the mounts during free motion.
 
 ## Training data
 `node devtools/simcap-continuous-data.mjs OUT_DIR [sessions=10] [seconds=60] [hz=50] [layout=hex] [side=palmar] [first-seed=1000]`

@@ -6,48 +6,15 @@
  "hz": 50,
  "seconds": 8,
  "poseSigmaDeg": 8,
- "readingsPerPose": 8,
+ "readingsPerFrame": 8,
+ "turns": [
+  1,
+  4
+ ],
+ "gate_uT": 0.35,
  "rows": [
   {
    "seed": 101,
-   "calibration": {
-    "rmsFit_uT": 0.29,
-    "seconds": 2.6,
-    "mountError": [
-     {
-      "clock": -0.2,
-      "tilt": -0.7,
-      "slide": 0.07,
-      "radius": -0.2
-     },
-     {
-      "clock": 0.6,
-      "tilt": -0.3,
-      "slide": -0.23,
-      "radius": 0.06
-     },
-     {
-      "clock": 0,
-      "tilt": -2.2,
-      "slide": -1.29,
-      "radius": -0.84
-     },
-     {
-      "clock": -0.7,
-      "tilt": -1.7,
-      "slide": -0.77,
-      "radius": -0.86
-     },
-     {
-      "clock": -0.1,
-      "tilt": 0.6,
-      "slide": -0.09,
-      "radius": -0.07
-     }
-    ],
-    "offsetErrorMax_uT": 5.76,
-    "gainErrorMax": 0.0126
-   },
    "exact": {
     "median": 0.64,
     "p90": 4.61,
@@ -55,54 +22,119 @@
     "grossFrames": 0.037,
     "frames": 400
    },
-   "learnt": {
-    "median": 1.05,
-    "p90": 6.93,
-    "p99": 15.24,
-    "grossFrames": 0.138,
-    "frames": 400
-   }
+   "routines": [
+    {
+     "turns": 1,
+     "calibration": {
+      "rmsFit_uT": 0.137,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.137
+       }
+      ],
+      "seconds": 3.9,
+      "mountError": [
+       {
+        "clock": -0.3,
+        "tilt": -1.2,
+        "slide": 0.14,
+        "radius": -0.37
+       },
+       {
+        "clock": 0.7,
+        "tilt": 0.2,
+        "slide": -0.2,
+        "radius": 0.31
+       },
+       {
+        "clock": -0.1,
+        "tilt": -4.4,
+        "slide": -1.87,
+        "radius": -1.55
+       },
+       {
+        "clock": -1,
+        "tilt": -4.3,
+        "slide": -1.34,
+        "radius": -1.74
+       },
+       {
+        "clock": -0.2,
+        "tilt": 0.8,
+        "slide": -0.13,
+        "radius": -0.09
+       }
+      ],
+      "offsetErrorMax_uT": 7.21,
+      "gainErrorMax": 0.0215
+     },
+     "learnt": {
+      "median": 1.35,
+      "p90": 7.36,
+      "p99": 17.24,
+      "grossFrames": 0.193,
+      "frames": 400
+     }
+    },
+    {
+     "turns": 4,
+     "calibration": {
+      "rmsFit_uT": 0.248,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.248
+       }
+      ],
+      "seconds": 10.1,
+      "mountError": [
+       {
+        "clock": 0.1,
+        "tilt": -0.5,
+        "slide": -0.01,
+        "radius": -0.09
+       },
+       {
+        "clock": -0.5,
+        "tilt": -0.2,
+        "slide": -0.55,
+        "radius": 0.01
+       },
+       {
+        "clock": 0.8,
+        "tilt": -3.5,
+        "slide": -1.9,
+        "radius": -0.79
+       },
+       {
+        "clock": 0.8,
+        "tilt": 2.1,
+        "slide": -0.31,
+        "radius": 0.29
+       },
+       {
+        "clock": 0.6,
+        "tilt": 2.1,
+        "slide": 0.11,
+        "radius": 0.52
+       }
+      ],
+      "offsetErrorMax_uT": 8.06,
+      "gainErrorMax": 0.0183
+     },
+     "learnt": {
+      "median": 1.32,
+      "p90": 8.37,
+      "p99": 18.5,
+      "grossFrames": 0.228,
+      "frames": 400
+     }
+    }
+   ]
   },
   {
    "seed": 102,
-   "calibration": {
-    "rmsFit_uT": 0.41,
-    "seconds": 2.5,
-    "mountError": [
-     {
-      "clock": 0.1,
-      "tilt": -0.1,
-      "slide": 0,
-      "radius": -0.02
-     },
-     {
-      "clock": -0.5,
-      "tilt": 4.4,
-      "slide": 0.64,
-      "radius": 1.08
-     },
-     {
-      "clock": 0.6,
-      "tilt": 0.4,
-      "slide": -0.77,
-      "radius": 0.57
-     },
-     {
-      "clock": 0.1,
-      "tilt": 0,
-      "slide": -0.04,
-      "radius": -0.21
-     },
-     {
-      "clock": 0,
-      "tilt": 0.1,
-      "slide": -0.06,
-      "radius": 0.02
-     }
-    ],
-    "offsetErrorMax_uT": 5.56,
-    "gainErrorMax": 0.0088
-   },
    "exact": {
     "median": 0.56,
     "p90": 4.52,
@@ -110,54 +142,119 @@
     "grossFrames": 0.141,
     "frames": 368
    },
-   "learnt": {
-    "median": 1.21,
-    "p90": 7.26,
-    "p99": 20.47,
-    "grossFrames": 0.269,
-    "frames": 368
-   }
+   "routines": [
+    {
+     "turns": 1,
+     "calibration": {
+      "rmsFit_uT": 0.141,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.141
+       }
+      ],
+      "seconds": 4.1,
+      "mountError": [
+       {
+        "clock": 0.1,
+        "tilt": -0.2,
+        "slide": 0,
+        "radius": -0.03
+       },
+       {
+        "clock": -0.9,
+        "tilt": 6.6,
+        "slide": 0.24,
+        "radius": 1.63
+       },
+       {
+        "clock": 0.6,
+        "tilt": 2.8,
+        "slide": 0.5,
+        "radius": 1.32
+       },
+       {
+        "clock": -0.1,
+        "tilt": 1.5,
+        "slide": 0.52,
+        "radius": 0.15
+       },
+       {
+        "clock": -0.1,
+        "tilt": 0.6,
+        "slide": -0.11,
+        "radius": 0.02
+       }
+      ],
+      "offsetErrorMax_uT": 6.99,
+      "gainErrorMax": 0.0084
+     },
+     "learnt": {
+      "median": 1.43,
+      "p90": 7.21,
+      "p99": 20.33,
+      "grossFrames": 0.302,
+      "frames": 368
+     }
+    },
+    {
+     "turns": 4,
+     "calibration": {
+      "rmsFit_uT": 0.19,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.19
+       }
+      ],
+      "seconds": 9.8,
+      "mountError": [
+       {
+        "clock": 0,
+        "tilt": 0.3,
+        "slide": -0.03,
+        "radius": 0.08
+       },
+       {
+        "clock": 0.3,
+        "tilt": -1.6,
+        "slide": -0.41,
+        "radius": -0.46
+       },
+       {
+        "clock": 0.3,
+        "tilt": -0.5,
+        "slide": 0.48,
+        "radius": -0.16
+       },
+       {
+        "clock": -0.5,
+        "tilt": 0.4,
+        "slide": -0.58,
+        "radius": -0.07
+       },
+       {
+        "clock": 0.2,
+        "tilt": 5.4,
+        "slide": -0.65,
+        "radius": 0.77
+       }
+      ],
+      "offsetErrorMax_uT": 3.49,
+      "gainErrorMax": 0.003
+     },
+     "learnt": {
+      "median": 1.08,
+      "p90": 5.51,
+      "p99": 15.26,
+      "grossFrames": 0.147,
+      "frames": 368
+     }
+    }
+   ]
   },
   {
    "seed": 103,
-   "calibration": {
-    "rmsFit_uT": 3.07,
-    "seconds": 2.6,
-    "mountError": [
-     {
-      "clock": 2,
-      "tilt": -5.1,
-      "slide": 0.76,
-      "radius": -0.76
-     },
-     {
-      "clock": -15.5,
-      "tilt": 10.8,
-      "slide": 3.71,
-      "radius": -2.61
-     },
-     {
-      "clock": -1.1,
-      "tilt": 16.2,
-      "slide": -5.17,
-      "radius": -4.86
-     },
-     {
-      "clock": -3.2,
-      "tilt": -8.4,
-      "slide": 1.49,
-      "radius": -0.03
-     },
-     {
-      "clock": -0.9,
-      "tilt": -3.6,
-      "slide": 0.08,
-      "radius": -0.44
-     }
-    ],
-    "offsetErrorMax_uT": 81.72,
-    "gainErrorMax": 0.2983
-   },
    "exact": {
     "median": 0.53,
     "p90": 4.81,
@@ -165,13 +262,504 @@
     "grossFrames": 0.107,
     "frames": 400
    },
-   "learnt": {
-    "median": 7.99,
-    "p90": 27.99,
-    "p99": 70.76,
-    "grossFrames": 0.993,
+   "routines": [
+    {
+     "turns": 1,
+     "calibration": {
+      "rmsFit_uT": 0.263,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.398
+       },
+       {
+        "how": "restart 1",
+        "rms": 0.597
+       },
+       {
+        "how": "restart 2",
+        "rms": 0.408
+       },
+       {
+        "how": "restart 3",
+        "rms": 0.628
+       },
+       {
+        "how": "restart 4",
+        "rms": 0.657
+       },
+       {
+        "how": "restart 5",
+        "rms": 0.263
+       }
+      ],
+      "seconds": 24.3,
+      "mountError": [
+       {
+        "clock": 0,
+        "tilt": 0.2,
+        "slide": -0.02,
+        "radius": 0.06
+       },
+       {
+        "clock": -1.5,
+        "tilt": -1.4,
+        "slide": -0.26,
+        "radius": -0.3
+       },
+       {
+        "clock": 1,
+        "tilt": -3.2,
+        "slide": -0.5,
+        "radius": -1.14
+       },
+       {
+        "clock": 1.5,
+        "tilt": 0.8,
+        "slide": -0.42,
+        "radius": 0.42
+       },
+       {
+        "clock": 0.3,
+        "tilt": 1.4,
+        "slide": 0.23,
+        "radius": 0.42
+       }
+      ],
+      "offsetErrorMax_uT": 2.82,
+      "gainErrorMax": 0.0098
+     },
+     "learnt": {
+      "median": 1.2,
+      "p90": 8.83,
+      "p99": 23.51,
+      "grossFrames": 0.235,
+      "frames": 400
+     }
+    },
+    {
+     "turns": 4,
+     "calibration": {
+      "rmsFit_uT": 0.18,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 1.405
+       },
+       {
+        "how": "from one turn",
+        "rms": 0.652
+       },
+       {
+        "how": "restart 1",
+        "rms": 0.18
+       }
+      ],
+      "seconds": 31.5,
+      "mountError": [
+       {
+        "clock": 0.1,
+        "tilt": 0,
+        "slide": 0,
+        "radius": 0.01
+       },
+       {
+        "clock": -0.3,
+        "tilt": -2.5,
+        "slide": -0.21,
+        "radius": -0.76
+       },
+       {
+        "clock": -0.9,
+        "tilt": 0.1,
+        "slide": -0.77,
+        "radius": -0.21
+       },
+       {
+        "clock": 0.8,
+        "tilt": 4,
+        "slide": -0.54,
+        "radius": 1.19
+       },
+       {
+        "clock": 0,
+        "tilt": 1.4,
+        "slide": -0.25,
+        "radius": 0.36
+       }
+      ],
+      "offsetErrorMax_uT": 2.39,
+      "gainErrorMax": 0.0048
+     },
+     "learnt": {
+      "median": 1.51,
+      "p90": 9,
+      "p99": 23.27,
+      "grossFrames": 0.295,
+      "frames": 400
+     }
+    }
+   ]
+  },
+  {
+   "seed": 104,
+   "exact": {
+    "median": 0.48,
+    "p90": 4.22,
+    "p99": 12.05,
+    "grossFrames": 0.028,
     "frames": 400
-   }
+   },
+   "routines": [
+    {
+     "turns": 1,
+     "calibration": {
+      "rmsFit_uT": 0.128,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.128
+       }
+      ],
+      "seconds": 3.5,
+      "mountError": [
+       {
+        "clock": 0,
+        "tilt": -0.2,
+        "slide": 0,
+        "radius": -0.03
+       },
+       {
+        "clock": 0.7,
+        "tilt": 0.3,
+        "slide": 0.36,
+        "radius": 0.29
+       },
+       {
+        "clock": 2,
+        "tilt": 2,
+        "slide": -1.41,
+        "radius": 0.86
+       },
+       {
+        "clock": -0.2,
+        "tilt": 1.6,
+        "slide": -0.31,
+        "radius": -0.31
+       },
+       {
+        "clock": 0,
+        "tilt": 2.9,
+        "slide": -0.51,
+        "radius": 0.46
+       }
+      ],
+      "offsetErrorMax_uT": 6.87,
+      "gainErrorMax": 0.0148
+     },
+     "learnt": {
+      "median": 1.31,
+      "p90": 7.09,
+      "p99": 18.88,
+      "grossFrames": 0.215,
+      "frames": 400
+     }
+    },
+    {
+     "turns": 4,
+     "calibration": {
+      "rmsFit_uT": 0.175,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.175
+       }
+      ],
+      "seconds": 11.1,
+      "mountError": [
+       {
+        "clock": -0.1,
+        "tilt": 0.1,
+        "slide": -0.02,
+        "radius": 0.03
+       },
+       {
+        "clock": -0.1,
+        "tilt": -2.7,
+        "slide": -0.35,
+        "radius": -0.68
+       },
+       {
+        "clock": 0.8,
+        "tilt": 2.5,
+        "slide": -3.03,
+        "radius": 0.55
+       },
+       {
+        "clock": 0.1,
+        "tilt": 0.4,
+        "slide": -0.59,
+        "radius": -0.37
+       },
+       {
+        "clock": 0.3,
+        "tilt": -0.7,
+        "slide": 0.21,
+        "radius": -0.07
+       }
+      ],
+      "offsetErrorMax_uT": 4.76,
+      "gainErrorMax": 0.0052
+     },
+     "learnt": {
+      "median": 1.29,
+      "p90": 7.28,
+      "p99": 14.98,
+      "grossFrames": 0.107,
+      "frames": 400
+     }
+    }
+   ]
+  },
+  {
+   "seed": 105,
+   "exact": {
+    "median": 0.35,
+    "p90": 3.75,
+    "p99": 11.19,
+    "grossFrames": 0.022,
+    "frames": 370
+   },
+   "routines": [
+    {
+     "turns": 1,
+     "calibration": {
+      "rmsFit_uT": 0.178,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.178
+       }
+      ],
+      "seconds": 3.2,
+      "mountError": [
+       {
+        "clock": 0,
+        "tilt": -0.1,
+        "slide": 0.03,
+        "radius": -0.04
+       },
+       {
+        "clock": 0.8,
+        "tilt": 1.6,
+        "slide": 0.73,
+        "radius": 1.43
+       },
+       {
+        "clock": 0.5,
+        "tilt": -3.6,
+        "slide": -0.59,
+        "radius": 1.67
+       },
+       {
+        "clock": 0,
+        "tilt": 6.3,
+        "slide": -0.59,
+        "radius": 1.96
+       },
+       {
+        "clock": -0.3,
+        "tilt": 2,
+        "slide": -0.02,
+        "radius": 0.29
+       }
+      ],
+      "offsetErrorMax_uT": 5.27,
+      "gainErrorMax": 0.0221
+     },
+     "learnt": {
+      "median": 1.43,
+      "p90": 7.16,
+      "p99": 15.33,
+      "grossFrames": 0.124,
+      "frames": 370
+     }
+    },
+    {
+     "turns": 4,
+     "calibration": {
+      "rmsFit_uT": 0.184,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.184
+       }
+      ],
+      "seconds": 9.2,
+      "mountError": [
+       {
+        "clock": -0.2,
+        "tilt": -0.6,
+        "slide": 0.1,
+        "radius": -0.22
+       },
+       {
+        "clock": -0.3,
+        "tilt": 1,
+        "slide": 0.04,
+        "radius": 0.11
+       },
+       {
+        "clock": 0.1,
+        "tilt": 1.9,
+        "slide": 0.57,
+        "radius": 1.06
+       },
+       {
+        "clock": -0.7,
+        "tilt": -3.6,
+        "slide": -1.35,
+        "radius": -1.1
+       },
+       {
+        "clock": 0,
+        "tilt": 0.4,
+        "slide": -0.17,
+        "radius": 0.01
+       }
+      ],
+      "offsetErrorMax_uT": 3.91,
+      "gainErrorMax": 0.0033
+     },
+     "learnt": {
+      "median": 0.99,
+      "p90": 5.43,
+      "p99": 14.48,
+      "grossFrames": 0.089,
+      "frames": 370
+     }
+    }
+   ]
+  },
+  {
+   "seed": 106,
+   "exact": {
+    "median": 0.81,
+    "p90": 5.83,
+    "p99": 15.23,
+    "grossFrames": 0.122,
+    "frames": 400
+   },
+   "routines": [
+    {
+     "turns": 1,
+     "calibration": {
+      "rmsFit_uT": 0.202,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.202
+       }
+      ],
+      "seconds": 3.1,
+      "mountError": [
+       {
+        "clock": 0.1,
+        "tilt": 0.2,
+        "slide": -0.03,
+        "radius": 0.07
+       },
+       {
+        "clock": 0,
+        "tilt": -2,
+        "slide": -1.37,
+        "radius": -0.56
+       },
+       {
+        "clock": 0.2,
+        "tilt": -4.7,
+        "slide": -3.2,
+        "radius": -0.64
+       },
+       {
+        "clock": 0.4,
+        "tilt": 6.3,
+        "slide": -0.96,
+        "radius": 1.39
+       },
+       {
+        "clock": 0.1,
+        "tilt": 3.6,
+        "slide": -0.39,
+        "radius": 0.94
+       }
+      ],
+      "offsetErrorMax_uT": 5.89,
+      "gainErrorMax": 0.0113
+     },
+     "learnt": {
+      "median": 2.17,
+      "p90": 7.83,
+      "p99": 16.66,
+      "grossFrames": 0.198,
+      "frames": 400
+     }
+    },
+    {
+     "turns": 4,
+     "calibration": {
+      "rmsFit_uT": 0.172,
+      "attempts": [
+       {
+        "how": "staged",
+        "rms": 0.172
+       }
+      ],
+      "seconds": 8,
+      "mountError": [
+       {
+        "clock": 0,
+        "tilt": -0.2,
+        "slide": 0,
+        "radius": -0.03
+       },
+       {
+        "clock": -0.5,
+        "tilt": -2.4,
+        "slide": -0.15,
+        "radius": -0.66
+       },
+       {
+        "clock": 0.1,
+        "tilt": 2.1,
+        "slide": 1.03,
+        "radius": 0.69
+       },
+       {
+        "clock": -0.7,
+        "tilt": -3.5,
+        "slide": 0.62,
+        "radius": -1.3
+       },
+       {
+        "clock": 0,
+        "tilt": -0.8,
+        "slide": -0.47,
+        "radius": -0.38
+       }
+      ],
+      "offsetErrorMax_uT": 6.15,
+      "gainErrorMax": 0.006
+     },
+     "learnt": {
+      "median": 1.5,
+      "p90": 6.46,
+      "p99": 16.32,
+      "grossFrames": 0.128,
+      "frames": 400
+     }
+    }
+   ]
   }
  ]
 }
