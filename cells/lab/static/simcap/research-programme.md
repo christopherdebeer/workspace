@@ -97,3 +97,9 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 - **Accuracy:** about 50% over 28 handshapes, 72% for numbers 1–9 (ceiling); five enrolment examples per handshape come close to the ceiling.
 - **Limit:** how consistently a handshape is made, not sensor noise; at a quarter of the assumed variation numbers reach 98% and the inventory 80%. Thumb-only and spread-only pairs are the confusions.
 - **Next:** measured templates and variation from BSLDict clips; a sign-level eval with IMU orientation and movement.
+
+[Training on real poses](/simcap/a/2026-12-13-real-prior.md) (Claude). Session targets from KIN-MUS poses (coupling `real`, dev tools); tested on six held-out people.
+- **Models:** the context model trained on real poses scores .115/.328 on held-out people, against .170/.435 trained on synthetic hands; it beats the filter even with the rig known (.179). No gap between training people and new people.
+- **Filter:** unchanged by the prior (it has none).
+- **Ninapro DB9:** index DIP slope 0.49 confirms the literature; other DIP and thumb glove angles are unusable.
+- **Next:** mixed real + synthetic corpus; real timing from contiguous segments; thumb calibration.

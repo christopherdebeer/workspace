@@ -25,6 +25,7 @@ This is the canonical raw Markdown entry point for research agents and future ch
 | 2026-12-13 | [The thumb, corrected: anatomy v2 and reruns](/simcap/a/2026-12-13-thumb-anatomy.md) · [results](/simcap/a/2026-12-13-thumb-anatomy.json) | Executed synthetic; supersedes legacy-thumb numbers |
 | 2026-12-13 | [Real hands: anatomy literature and a glove dataset](/simcap/a/2026-12-13-hand-data.md) · [data](/simcap/a/2026-12-13-hand-data.json) | Literature constants; executed synthetic with real joint angles (KIN-MUS UJI) |
 | 2026-12-13 | [BSL handshapes from one hand](/simcap/a/2026-12-13-bsl-handshapes.md) · [results](/simcap/a/2026-12-13-bsl-handshapes.json) | Executed synthetic; authored handshapes (BSL SignBank inventory) |
+| 2026-12-13 | [Training on real poses](/simcap/a/2026-12-13-real-prior.md) · [results](/simcap/a/2026-12-13-real-prior.json) | Executed synthetic with real joint angles; held-out people |
 
 Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy coordinates, R05 learned models on generated sessions, R04 single-sensor placement; R02 physical fidelity; R01 historical comparison only. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).
 
