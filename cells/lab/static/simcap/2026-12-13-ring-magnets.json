@@ -1,0 +1,331 @@
+{
+ "date": "2026-12-13",
+ "sensor": "A only",
+ "coordinates": "thumb, index, grasp",
+ "hand": "natural coupling",
+ "designs": {
+  "one dorsal": [
+   [
+    0,
+    0,
+    1
+   ]
+  ],
+  "one palmar": [
+   [
+    180,
+    0,
+    1
+   ]
+  ],
+  "dorsal + palmar, same field direction": [
+   [
+    0,
+    0,
+    1
+   ],
+   [
+    180,
+    0,
+    -1
+   ]
+  ],
+  "dorsal + palmar, opposed": [
+   [
+    0,
+    0,
+    1
+   ],
+   [
+    180,
+    0,
+    1
+   ]
+  ],
+  "four radial (90° apart)": [
+   [
+    0,
+    0,
+    1
+   ],
+   [
+    90,
+    0,
+    1
+   ],
+   [
+    180,
+    0,
+    1
+   ],
+   [
+    270,
+    0,
+    1
+   ]
+  ],
+  "six axial (ring along the finger)": [
+   [
+    0,
+    90,
+    1
+   ],
+   [
+    60,
+    90,
+    1
+   ],
+   [
+    120,
+    90,
+    1
+   ],
+   [
+    180,
+    90,
+    1
+   ],
+   [
+    240,
+    90,
+    1
+   ],
+   [
+    300,
+    90,
+    1
+   ]
+  ],
+  "two axial (dorsal + palmar)": [
+   [
+    0,
+    90,
+    1
+   ],
+   [
+    180,
+    90,
+    1
+   ]
+  ]
+ },
+ "rows": [
+  {
+   "design": "one dorsal",
+   "magnets": 5,
+   "signal_uT": 174,
+   "sigmaMin_uTperUnit": {
+    "median": 35.928,
+    "p10": 17.373
+   },
+   "crlbUnits": {
+    "median": 0.012,
+    "p90": 0.025
+   },
+   "clockTurn10deg_uT": 22.114,
+   "clockToSignal": 0.127,
+   "naturalModelError_uT": 20.942,
+   "modelErrorOverSigmaMin": {
+    "median": 0.571,
+    "p90": 1.213
+   },
+   "railedPoses": 0,
+   "learnedRef": {
+    "rigKnown": {
+     "median": 0.097,
+     "p90": 0.26
+    },
+    "rigUnknown": {
+     "median": 0.132,
+     "p90": 0.334
+    }
+   }
+  },
+  {
+   "design": "one palmar",
+   "magnets": 5,
+   "signal_uT": 187.747,
+   "sigmaMin_uTperUnit": {
+    "median": 56.042,
+    "p10": 7.361
+   },
+   "crlbUnits": {
+    "median": 0.008,
+    "p90": 0.049
+   },
+   "clockTurn10deg_uT": 55.313,
+   "clockToSignal": 0.295,
+   "naturalModelError_uT": 48.883,
+   "modelErrorOverSigmaMin": {
+    "median": 0.934,
+    "p90": 9.46
+   },
+   "railedPoses": 0,
+   "learnedRef": {
+    "rigKnown": {
+     "median": 0.122,
+     "p90": 0.353
+    },
+    "rigUnknown": {
+     "median": 0.139,
+     "p90": 0.347
+    }
+   }
+  },
+  {
+   "design": "dorsal + palmar, same field direction",
+   "magnets": 10,
+   "signal_uT": 352.882,
+   "sigmaMin_uTperUnit": {
+    "median": 94.946,
+    "p10": 40.18
+   },
+   "crlbUnits": {
+    "median": 0.005,
+    "p90": 0.012
+   },
+   "clockTurn10deg_uT": 72.346,
+   "clockToSignal": 0.205,
+   "naturalModelError_uT": 68.729,
+   "modelErrorOverSigmaMin": {
+    "median": 0.648,
+    "p90": 3.709
+   },
+   "railedPoses": 0,
+   "learnedRef": {
+    "rigKnown": {
+     "median": 0.118,
+     "p90": 0.322
+    },
+    "rigUnknown": {
+     "median": 0.132,
+     "p90": 0.331
+    }
+   }
+  },
+  {
+   "design": "dorsal + palmar, opposed",
+   "magnets": 10,
+   "signal_uT": 77.249,
+   "sigmaMin_uTperUnit": {
+    "median": 26.935,
+    "p10": 6.555
+   },
+   "crlbUnits": {
+    "median": 0.017,
+    "p90": 0.065
+   },
+   "clockTurn10deg_uT": 44.48,
+   "clockToSignal": 0.576,
+   "naturalModelError_uT": 29.7,
+   "modelErrorOverSigmaMin": {
+    "median": 1.026,
+    "p90": 7.384
+   },
+   "railedPoses": 0,
+   "learnedRef": {
+    "rigKnown": {
+     "median": 0.114,
+     "p90": 0.325
+    },
+    "rigUnknown": {
+     "median": 0.167,
+     "p90": 0.399
+    }
+   }
+  },
+  {
+   "design": "four radial (90° apart)",
+   "magnets": 20,
+   "signal_uT": 107.669,
+   "sigmaMin_uTperUnit": {
+    "median": 17.922,
+    "p10": 1.594
+   },
+   "crlbUnits": {
+    "median": 0.025,
+    "p90": 0.201
+   },
+   "clockTurn10deg_uT": 10.883,
+   "clockToSignal": 0.101,
+   "naturalModelError_uT": 23.62,
+   "modelErrorOverSigmaMin": {
+    "median": 1.517,
+    "p90": 10.473
+   },
+   "railedPoses": 0,
+   "learnedRef": {
+    "rigKnown": {
+     "median": 0.081,
+     "p90": 0.26
+    },
+    "rigUnknown": {
+     "median": 0.156,
+     "p90": 0.413
+    }
+   }
+  },
+  {
+   "design": "six axial (ring along the finger)",
+   "magnets": 30,
+   "signal_uT": 1065.563,
+   "sigmaMin_uTperUnit": {
+    "median": 47.034,
+    "p10": 6.226
+   },
+   "crlbUnits": {
+    "median": 0.01,
+    "p90": 0.07
+   },
+   "clockTurn10deg_uT": 0.112,
+   "clockToSignal": 0,
+   "naturalModelError_uT": 147.663,
+   "modelErrorOverSigmaMin": {
+    "median": 2.542,
+    "p90": 14.062
+   },
+   "railedPoses": 0,
+   "learnedRef": {
+    "rigKnown": {
+     "median": 0.108,
+     "p90": 0.315
+    },
+    "rigUnknown": {
+     "median": 0.136,
+     "p90": 0.351
+    }
+   }
+  },
+  {
+   "design": "two axial (dorsal + palmar)",
+   "magnets": 10,
+   "signal_uT": 341.917,
+   "sigmaMin_uTperUnit": {
+    "median": 15.235,
+    "p10": 3.918
+   },
+   "crlbUnits": {
+    "median": 0.03,
+    "p90": 0.106
+   },
+   "clockTurn10deg_uT": 9.039,
+   "clockToSignal": 0.026,
+   "naturalModelError_uT": 52.85,
+   "modelErrorOverSigmaMin": {
+    "median": 2.649,
+    "p90": 13.205
+   },
+   "railedPoses": 0,
+   "learnedRef": {
+    "rigKnown": {
+     "median": 0.118,
+     "p90": 0.327
+    },
+    "rigUnknown": {
+     "median": 0.14,
+     "p90": 0.342
+    }
+   }
+  }
+ ]
+}
