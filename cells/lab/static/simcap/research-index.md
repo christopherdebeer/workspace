@@ -12,5 +12,8 @@ This is the canonical raw Markdown entry point for research agents and future ch
 | 2026-12-12 | [Physical bench v0.2, GAMBIT replay and geometry search](/simcap/a/2026-12-12-physical-bench.md) | Recorded within-session holdout, executed synthetic checks |
 | 2026-12-12 | [Rail and matched-wrist sensitivity checks](/simcap/a/2026-12-12-replay-controls.md) | Recorded; zero fully matched compound frames |
 | 2026-12-12 | [Critique of v0.1 and v0.2: signal scale, nuisance design, anchor coupling](/simcap/a/2026-12-12-critique.md) | Source inspection, executed synthetic (v0.1) |
+| 2026-12-13 | [20-remount calibration comparison](/simcap/a/2026-12-13-remount-study.md) | Executed synthetic and real design-rank check |
+| 2026-12-13 | [Post-calibration sensor mismatch](/simcap/a/2026-12-13-sensor-mismatch.md) | Paired synthetic stress test |
+| 2026-12-13 | [Virtual clock and multirate sampling](/simcap/a/2026-12-13-virtual-clock.md) | Executed synthetic |
 
 Current focus: R01 real capture grounding; R02 physical fidelity; R03 calibration. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).

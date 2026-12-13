@@ -15,6 +15,7 @@ function drawHand(canvas,p,commands){
  path([marker.centre,marker.centre.map((x,i)=>x+.010*marker.axis[i])],'#f6bd71',2)});
  p.sites.forEach((s,i)=>{pin(s,i?'#65c2c5':'#edf3e7',5);const [x,y]=project(s);ctx.fillStyle='#dce9e5';ctx.fillText(i?'B':'A',x-3,y+19)});
 }
+import {scenario,frameAt} from './timeline.mjs';
 export function startBench(){
  const c={...rigDefaults}, commands=[0,0,0,0,0];let bank=calibrate(c), calText='Factory session · six poses', mode='A';
  const preview=new URLSearchParams(location.search).has('preview');document.body.classList.toggle('preview',preview);
@@ -66,7 +67,17 @@ export function startBench(){
  $('openRef').onclick=()=>{try{bank=rezero(bank,openReference(c,503));calText='Open re-zero · finger changes frozen';update(true)}catch(e){$('readout').textContent=e.message}};
  $('restore').onclick=()=>location.reload();
  if(preview){commands[1]=.68;commands[2]=.25;commands[3]=.85;update(false);return}
- update(true);loadCapture($('v2').dataset.assets).catch(e=>{$('capture').textContent='Recording unavailable. '+e.message});
+ update(true);
+ const timeline=document.createElement('section');timeline.className='panel full';
+ timeline.innerHTML='<h3>Virtual timeline</h3><label>Scenario seed <input type="number" value="301" min="0" max="4294967295" step="1"></label><label>Simulation tick <input type="range" min="0" max="3839" value="0"></label><output></output><p><a href="/simcap/a/2026-12-13-virtual-clock.md">Sampling-rate study</a></p>';
+ $('v2body').prepend(timeline);
+ const [seedInput,tickInput]=timeline.querySelectorAll('input'), report=timeline.querySelector('output');
+ function seek(){
+   const seed=seedInput.valueAsNumber;if(!Number.isInteger(seed)||seed<0||seed>4294967295){report.value='Enter an unsigned integer seed';return}
+   const tick=Number(tickInput.value),frame=frameAt(scenario(seed),tick);
+   report.value=(tick/120).toFixed(3)+' virtual s · '+pretty(frame.truth.target)+' · '+(frame.truth.moving?'in motion':'settled')+' · flexion '+frame.truth.flex.map(v=>Math.round(100*v)+'%').join(' / ')+' · palm A '+v3(frame.observation.readings[0].uT)+' µT';
+ }
+ seedInput.oninput=tickInput.oninput=seek;seek();loadCapture($('v2').dataset.assets).catch(e=>{$('capture').textContent='Recording unavailable. '+e.message});
 }
 async function loadCapture(base){
  const get=async name=>{const r=await fetch(base+name);if(!r.ok)throw Error('HTTP '+r.status);return r.json()};

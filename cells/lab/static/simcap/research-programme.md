@@ -41,3 +41,10 @@ Archive packaging: the full original v0.1 results and v0.2 sample trace are in `
 
 ## Critique follow-up · 12 December 2026
 The [critique](/simcap/a/2026-12-12-critique.md) proposes, as the next discriminating test on the existing capture, a least-squares anchor fit with neighbour-coupling terms (leave one compound out), to decide whether the six-pose calibration fails from tendon coupling of the single-flex anchors. It also proposes fitting the clipped little-finger anchor as censored, and widening the geometry search's closure range before interpreting it.
+
+13 December 2026 · [20-remount comparison](/simcap/a/2026-12-13-remount-study.md). Open-hand re-zero improves reuse. Relative sensor mismatch and spatial gradients remain the next falsification test for differential sensing. Adjacent-pair interaction fit lacks held-out identifiability on the ten measured chords.
+
+[Post-calibration sensor mismatch test](/simcap/a/2026-12-13-sensor-mismatch.md) completed. A session-fixed gain/offset shift reveals a 41/96 worst remount under the strong bounds. Spatial gradients, within-hold kinematics and real transfer remain open.
+
+## Virtual-first direction · 13 December 2026
+Owner direction: independently explore the virtual plant, sensors and estimators. Use previous real recordings only for comparison or to inform observed scales. Keep execution independent of wall time. The [virtual clock study](/simcap/a/2026-12-13-virtual-clock.md) adds seekable deterministic scenarios, headless batch evaluation and matched sampling rates. Next focus: independently sweep sensor integration, gradients and within-hold variation.
