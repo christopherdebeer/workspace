@@ -18,7 +18,7 @@ This is the canonical raw Markdown entry point for research agents and future ch
 | 2026-12-13 | [Synthetic training corpus, decoder and exposure refinement](/simcap/a/2026-12-13-training-corpus.md) | Executed simulation and held-out synthetic rigs |
 | 2026-12-13 | [Progress and direction review; tinyNeDO applicability](/simcap/a/2026-12-13-direction-review.md) | Archive and source review, no new runs |
 | 2026-12-13 | [Independent magnet layout and wear search](/simcap/a/2026-12-13-wear-layout.md) | Executed synthetic screen and moving-wrist transfer |
-
 | 2026-12-13 | [Continuous observability review](/simcap/a/2026-12-13-continuous-observability-review.md) | Source review and independent numerical diagnostic |
+| 2026-12-13 | [Continuous hand pose: observability, solver, tracking, calibration, training-data generator](/simcap/a/2026-12-13-continuous-pose.md) · [observability](/simcap/a/2026-12-13-continuous-observability.json) · [solve](/simcap/a/2026-12-13-continuous-solve.json) · [tracking](/simcap/a/2026-12-13-continuous-tracking.json) · [calibration](/simcap/a/2026-12-13-continuous-calibration.json) | Executed synthetic |
 
 Current focus: R02 physical fidelity, R04 continuous observability, R05 continuous inverse and R06 continuous truth corpus; R01 historical comparison only. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).

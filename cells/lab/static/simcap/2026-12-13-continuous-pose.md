@@ -1,5 +1,10 @@
 # Continuous hand pose from the readings · 13 December 2026
-Author: Claude (Claude Code session), at the owner's request while Astra is away. The goal: solve for arbitrary finger positions, not just binary chords, so the simulation can later generate training data. Evidence type: executed synthetic. No real captures were used. physics.mjs is unmodified (its archived hash still pins earlier records); the new code builds on it.
+Author: Claude (Claude Code session), at the owner's request while Astra is away. The goal: solve for arbitrary finger positions, not just binary chords, so the simulation can later generate training data. Evidence type: executed synthetic. No real captures were used. This work does not modify physics.mjs (sha256 81335564…, as in the [continuous observability review](/simcap/a/2026-12-13-continuous-observability-review.md)); the new code builds on it.
+
+Relation to that review, written in parallel:
+- **Same conclusion on observability.** Its independent 6×5 Jacobian check matches the result below: one sensor (A, or A−B) has rank at most three; two sensors need a known background or a prior.
+- **This note answers its points 2 and 5.** It provides exact continuous truth exports split by session, and benchmarks constrained nonlinear least squares and a temporal estimator before any ML.
+- **Its points 3, 4 and 6 stay open here as well.** One of them: the wear UI's rig generator differs from the exported burst's.
 
 Source:
 - `client/simcap/pose.mjs`: continuous hand.
@@ -165,10 +170,10 @@ Established (synthetic):
   - Dorsal rings cost a factor of 3–4 in precision.
 
 Not established:
-- **Nothing here is checked against real data.** None of it touches a real capture, and the v0.2 [physical bench](/simcap/a/2026-12-12-physical-bench.md) found that the plant under-predicts real single-finger deltas and that real compounds are not additive. Until R01 closes that gap, the absolute numbers above are statements about this plant, not about a hand.
+- **Nothing here is checked against real data.** None of it touches a real capture, and the v0.2 [physical bench](/simcap/a/2026-12-12-physical-bench.md) found that the plant under-predicts real single-finger deltas and that real compounds are not additive. The absolute numbers above describe this plant, not a hand.
 
 ## Next
-1. **R01 first.** Reproduce one real compound hold in the continuous plant. The real single-finger deltas are 444–3,295 µT, against about 100 µT in the dorsal default. Determine whether the gap is ring placement (palmar rings give deltas of this size), magnet strength or field model, before trusting the solver on real readings.
+1. **A high-signal geometry family beside the dorsal default.** Real single-finger deltas are 444–3,295 µT; the dorsal default gives about 100 µT. Palmar rings over palm sensors give readings of that order. Keep both families and report every result per family. The real capture remains a scale and failure comparator (R01 comparison-only, as the programme now says), not a fitting target.
 2. **R04 layout search.** Optimise sensor positions (and count) against the Cramér–Rao bound over random poses and held-out mount draws, with the rail as a constraint. Hex palmar is a starting point, not an optimum.
 3. **R05 models.** Train on generated sessions, with the solver as baseline and teacher:
    - a direct regressor from readings to angles;

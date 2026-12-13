@@ -1,5 +1,5 @@
 # SIMCAP research programme
-Created: 2026-12-12. Last updated: 2026-12-12.
+Created: 2026-12-12. Last updated: 2026-12-13.
 Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
 
 ## North star
@@ -9,12 +9,12 @@ Establish what hand state is observable with minimal active sensing and passive 
 | ID | Status | Question / deliverable | Acceptance / evidence gate |
 |---|---|---|---|
 | R00 | DONE (synthetic only) | v0.1 forward field and inverse baseline | Units/norm/ideal self-tests; 768 trials per strategy, nuisance sweep; archived result and exact source |
-| R01 | NEXT | Ground the simulator in existing real GAMBIT captures; verify sensor model, units, ranges, marker sizes/locations and orientation convention | Inventory real sessions and metadata; explicit measured vs assumed parameters; hold out sessions before fitting; report real-vs-sim residuals without tuning on holdout |
-| R02 | OPEN | Continuous anatomically plausible hand, individual ring geometry, finite magnet model, configurable sensor positions and three-axis orientation | Unit and symmetry tests; compare dipole vs finite model over working distances; document geometry provenance and invalid poses |
-| R03 | OPEN | Calibration and nuisance model: hard/soft iron, independent offsets, gradients, saturation, drift, IMU timing and bias | Ablations with independently seeded cases; separate error sources; quantify what calibration erases/retains; compare 6-axis vs 9-axis with magnetic disturbances |
-| R04 | OPEN | Observability and topology optimization | Evaluate single, jointly observed dual, differential, array geometries; robust pairwise separability and Jacobian rank/conditioning; cost/noise/saturation penalties; evaluate candidates against locked held-out nuisance seeds and real sessions |
-| R05 | OPEN | Competing inference strategies (relative, probabilistic, physics inverse, temporal, ML) | Compare exact pose/per-finger, error/abstention and confidence calibration; report held-out session/orientation/participant separately; no synthetic-to-real claim without real data |
-| R06 | OPEN | Virtual instrument and reproducible scenario runner | Save/replay raw observations and ground truth separately, seed, timestamps, model revision, truth/inferred views and benchmark output; browser/headless parity; mobile without WebBLE |
+| R01 | COMPARISON ONLY (virtual-first) | Ground the simulator in existing real GAMBIT captures; verify sensor model, units, ranges, marker sizes/locations and orientation convention | Inventory real sessions and metadata; explicit measured vs assumed parameters; hold out sessions before fitting; report real-vs-sim residuals without tuning on holdout |
+| R02 | IN PROGRESS (continuous hand, per-ring mounts, finite disc) | Continuous anatomically plausible hand, individual ring geometry, finite magnet model, configurable sensor positions and three-axis orientation | Unit and symmetry tests; compare dipole vs finite model over working distances; document geometry provenance and invalid poses |
+| R03 | IN PROGRESS (held-pose bundle calibration, synthetic) | Calibration and nuisance model: hard/soft iron, independent offsets, gradients, saturation, drift, IMU timing and bias | Ablations with independently seeded cases; separate error sources; quantify what calibration erases/retains; compare 6-axis vs 9-axis with magnetic disturbances |
+| R04 | IN PROGRESS (Jacobian rank and CRLB per layout) | Observability and topology optimization | Evaluate single, jointly observed dual, differential, array geometries; robust pairwise separability and Jacobian rank/conditioning; cost/noise/saturation penalties; evaluate candidates against locked held-out nuisance seeds and real sessions |
+| R05 | IN PROGRESS (LM solver and tracker; ML not started) | Competing inference strategies (relative, probabilistic, physics inverse, temporal, ML) | Compare exact pose/per-finger, error/abstention and confidence calibration; report held-out session/orientation/participant separately; no synthetic-to-real claim without real data |
+| R06 | IN PROGRESS (deterministic sessions, continuous truth export) | Virtual instrument and reproducible scenario runner | Save/replay raw observations and ground truth separately, seed, timestamps, model revision, truth/inferred views and benchmark output; browser/headless parity; mobile without WebBLE |
 | R07 | DEFERRED | Physical prototype and deployable native/WASM inference | Only after virtual and real-capture evidence justifies hardware changes; measure latency, memory, power, iteration loop and calibration burden; no specialized browser for normal operation |
 
 R01 and R02 may proceed in parallel; R03 depends on R01/R02 for credible parameters. R04 can begin with synthetic screening but promotion requires robust validation. R05 should not substitute complexity for poor observability. R06 supports all tracks. R07 is deliberately deferred; do not conflate browser WASM with embedded WASM.
@@ -58,3 +58,11 @@ Owner direction: independently explore the virtual plant, sensors and estimators
 
 ## Continuous-pose direction · 13 December 2026
 [Independent observability review](/simcap/a/2026-12-13-continuous-observability-review.md): R04 has an exploratory continuous 6×5 Jacobian baseline and explicit single-sensor ambiguities. The binary wear-selected layout has lower median minimum singular value than neutral. Prioritise native Jacobian, collision and nuisance-aware sensor topology experiments, exact continuous truth exports (R06), then continuous inverses (R05). R01 remains comparison-only in the virtual-first programme. No deployment changed.
+
+[Continuous hand pose](/simcap/a/2026-12-13-continuous-pose.md) (Claude): a 19-joint continuous hand, with physics.mjs's binary hand as one curve through it.
+- **R04:** a native-JS Jacobian and Cramér–Rao study per sensor layout. Continuous flexion needs two sensors, two joints per finger need four, and abduction needs six; palmar rings are 3–4× tighter than dorsal.
+- **R05:** a bounded Levenberg–Marquardt solver and a temporal tracker. 14 angles track at sub-degree median error with six palm sensors facing palmar rings.
+- **R03:** a 16-pose calibration solves ring mounts, sensor offsets and gains together. It is staged, held through wrist turns, ignores railed axes, and gates on its own residual.
+- **R06:** `devtools/simcap-continuous-data.mjs` exports exact continuous truth, split by session.
+
+All synthetic. Next: a high-signal geometry family, layout optimisation on the bound, and models trained against the solver baseline on held-out sessions and mounts.
