@@ -186,7 +186,7 @@ try {
   });
   const { image, ...report } = result;
   await writeFile(resolve(out, 'opening-orbits.jpg'), Buffer.from(image.split(',')[1], 'base64'));
-  await page.screenshot({ path: resolve(out, 'opening-controls.png') });
+  await page.screenshot({ path: resolve(out, 'opening-controls.jpg'), type: 'jpeg', quality: 82 });
   await writeFile(
     resolve(out, 'opening-study.json'),
     JSON.stringify({ fit, calibration, ...report }, null, 2),
