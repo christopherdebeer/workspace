@@ -48,3 +48,7 @@ The [critique](/simcap/a/2026-12-12-critique.md) proposes, as the next discrimin
 
 ## Virtual-first direction · 13 December 2026
 Owner direction: independently explore the virtual plant, sensors and estimators. Use previous real recordings only for comparison or to inform observed scales. Keep execution independent of wall time. The [virtual clock study](/simcap/a/2026-12-13-virtual-clock.md) adds seekable deterministic scenarios, headless batch evaluation and matched sampling rates. Next focus: independently sweep sensor integration, gradients and within-hold variation.
+
+[Training corpus v1](/simcap/a/2026-12-13-training-corpus.md): exposure convergence, 44 isolated rigs, trained deployable decoders. R05 now has a frozen synthetic baseline. Worst-mount diagnostics identify thumb ring tilt on seed 3107. Next virtual search should separate ring-tilt tolerance from other nuisances on fresh held-out seeds.
+
+[Direction review](/simcap/a/2026-12-13-direction-review.md) (Claude): proposes reproducing the real compound-chord failure in the plant before further virtual screening, starting R04 observability with nuisances as signal ratios, evaluating calibration policy and decoder together on locked held-out rigs, and updating the status table. tinyNeDO's self-supervised residual training may transfer to R05; its architecture does not.

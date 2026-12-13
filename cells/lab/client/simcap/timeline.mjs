@@ -12,15 +12,11 @@ export function scenario(seed){
 }
 export function frameAt(s,tick){
   if(!Number.isInteger(tick)||tick<0||tick>=durationTicks)throw RangeError('Invalid simulation tick');
-  const segment=Math.floor(tick/clockHz),age=tick%clockHz,target=s.order[segment],prev=segment?s.order[segment-1]:0;
-  const start=bits(prev),end=bits(target);
-  const flex=end.map((b,i)=>{const u=Math.max(0,Math.min(1,(age-s.delay[i])/s.travel[i]));return start[i]+(b-start[i])*u*u*(3-2*u)});
-  const moving=end.some((b,i)=>b!==start[i]&&age<s.delay[i]+s.travel[i]);
-  const t=tick/clockHz,angle=s.phase;
-  const rig={...s.rig,handRoll:50*Math.sin(1.9*t+angle),handPitch:28*Math.sin(1.3*t-angle),handYaw:72*Math.sin(.83*t+angle)};
+  const {truth,rig}=stateAt(s,tick);
+  const flex=truth.flex;
   const field=plant(flex,rig).field;
   const readings=measure(field,rig.noise,rng((Math.imul(s.seed,16777619)^tick)>>>0));
-  return {truth:{target,segment,tick,flex,moving},observation:{tick,readings}};
+  return {truth,observation:{tick,readings}};
 }
 export function evaluate(frames,bank,hz,mode){
   if(!Number.isInteger(clockHz/hz)||hz<=0)throw RangeError('Rate must divide 120');
@@ -43,4 +39,15 @@ export function run(seed){
   const s=scenario(seed),bank=calibrate(s.rig,seed+1000);
   const frames=Array.from({length:durationTicks},(_,tick)=>frameAt(s,tick));
   return [10,30,60,120].flatMap(hz=>['A','diff','AB'].map(mode=>evaluate(frames,bank,hz,mode)));
+}
+
+export function stateAt(s,tick){
+  if(!Number.isFinite(tick)||tick<0||tick>=durationTicks)throw RangeError("Invalid simulation time");
+  const segment=Math.floor(tick/clockHz),age=tick%clockHz,target=s.order[segment],prev=segment?s.order[segment-1]:0;
+  const start=bits(prev),end=bits(target);
+  const flex=end.map((b,i)=>{const u=Math.max(0,Math.min(1,(age-s.delay[i])/s.travel[i]));return start[i]+(b-start[i])*u*u*(3-2*u)});
+  const moving=end.some((b,i)=>b!==start[i]&&age<s.delay[i]+s.travel[i]);
+  const t=tick/clockHz,angle=s.phase;
+  const rig={...s.rig,handRoll:50*Math.sin(1.9*t+angle),handPitch:28*Math.sin(1.3*t-angle),handYaw:72*Math.sin(.83*t+angle)};
+  return {truth:{target,segment,tick,flex,moving},rig};
 }

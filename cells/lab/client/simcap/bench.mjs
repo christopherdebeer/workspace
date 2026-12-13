@@ -15,6 +15,8 @@ function drawHand(canvas,p,commands){
  path([marker.centre,marker.centre.map((x,i)=>x+.010*marker.axis[i])],'#f6bd71',2)});
  p.sites.forEach((s,i)=>{pin(s,i?'#65c2c5':'#edf3e7',5);const [x,y]=project(s);ctx.fillStyle='#dce9e5';ctx.fillText(i?'B':'A',x-3,y+19)});
 }
+import {sessionRows,header} from './corpus.mjs';
+import {decode} from './decoder.mjs';
 import {scenario,frameAt} from './timeline.mjs';
 export function startBench(){
  const c={...rigDefaults}, commands=[0,0,0,0,0];let bank=calibrate(c), calText='Factory session · six poses', mode='A';
@@ -77,6 +79,32 @@ export function startBench(){
    const tick=Number(tickInput.value),frame=frameAt(scenario(seed),tick);
    report.value=(tick/120).toFixed(3)+' virtual s · '+pretty(frame.truth.target)+' · '+(frame.truth.moving?'in motion':'settled')+' · flexion '+frame.truth.flex.map(v=>Math.round(100*v)+'%').join(' / ')+' · palm A '+v3(frame.observation.readings[0].uT)+' µT';
  }
+ const trainButton=document.createElement('button'), sampleButton=document.createElement('button'), diagnostic=document.createElement('output');
+ trainButton.textContent='Run trained models on this seed';sampleButton.textContent='Download seed CSV';sampleButton.hidden=true;
+ timeline.append(trainButton,sampleButton,diagnostic);
+ let exported=null,weights=null;
+ trainButton.onclick=async()=>{
+   const seed=seedInput.valueAsNumber;if(!Number.isInteger(seed)||seed<0||seed>4294967295)return;
+   trainButton.disabled=true;sampleButton.hidden=true;diagnostic.value='Generating virtual observations…';
+   try{
+     if(!weights){
+       const response=await fetch($('v2').dataset.assets+'2026-12-13-decoder.json');
+       if(!response.ok)throw Error('Weights unavailable');weights=await response.json();
+     }
+     const rows=sessionRows(seed,true,2), settled=rows.filter(row=>row[10]===1);
+     const scores=['A','diff','joint'].map(mode=>{
+       const correct=settled.filter(r=>decode([r.slice(2,5),r.slice(5,8)],mode,weights)===r[9]).length;
+       return mode+' '+correct+'/'+settled.length;
+     });
+     exported={seed,text:[header,...rows.map(r=>r.join(','))].join('\n')+'\n'};
+     diagnostic.value='Seed '+seed+' · settled chords · '+scores.join(' · ');sampleButton.hidden=false;
+   }catch(e){diagnostic.value=e.message}finally{trainButton.disabled=false}
+ };
+ sampleButton.onclick=()=>{
+   if(!exported)return;
+   const url=URL.createObjectURL(new Blob([exported.text],{type:'text/csv'})),link=document.createElement('a');
+   link.href=url;link.download='simcap-seed-'+exported.seed+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
  seedInput.oninput=tickInput.oninput=seek;seek();loadCapture($('v2').dataset.assets).catch(e=>{$('capture').textContent='Recording unavailable. '+e.message});
 }
 async function loadCapture(base){
