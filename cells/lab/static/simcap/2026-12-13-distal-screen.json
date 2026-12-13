@@ -1,0 +1,275 @@
+{
+ "rigs": 24,
+ "posesPerRig": 24,
+ "minutes": 120,
+ "dipDegrees": [
+  30,
+  50
+ ],
+ "designs": [
+  {
+   "segment": 1,
+   "shiftMm": -2,
+   "polarityMultiplier": 1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   },
+   "wearUT": {
+    "p10": 8.697490516812374,
+    "median": 17.01899712757771,
+    "p90": 25.585777001511662
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   }
+  },
+  {
+   "segment": 1,
+   "shiftMm": -2,
+   "polarityMultiplier": -1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   },
+   "wearUT": {
+    "p10": 7.7309832611510005,
+    "median": 17.9348214638853,
+    "p90": 30.132119567941547
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   }
+  },
+  {
+   "segment": 1,
+   "shiftMm": 0,
+   "polarityMultiplier": 1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   },
+   "wearUT": {
+    "p10": 8.861642167130924,
+    "median": 16.691433955628725,
+    "p90": 25.457234560809553
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   }
+  },
+  {
+   "segment": 1,
+   "shiftMm": 0,
+   "polarityMultiplier": -1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   },
+   "wearUT": {
+    "p10": 7.785547969416065,
+    "median": 17.719294206532883,
+    "p90": 30.042920510321306
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   }
+  },
+  {
+   "segment": 1,
+   "shiftMm": 2,
+   "polarityMultiplier": 1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   },
+   "wearUT": {
+    "p10": 8.861055648603594,
+    "median": 16.36789795331617,
+    "p90": 25.347050578908906
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   }
+  },
+  {
+   "segment": 1,
+   "shiftMm": 2,
+   "polarityMultiplier": -1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   },
+   "wearUT": {
+    "p10": 7.825471846100714,
+    "median": 17.453012464998857,
+    "p90": 29.947702558909967
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0,
+    "median": 0,
+    "p90": 0
+   }
+  },
+  {
+   "segment": 2,
+   "shiftMm": -2,
+   "polarityMultiplier": 1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 4.770804108075818,
+    "median": 7.374999382658723,
+    "p90": 15.469059275057559
+   },
+   "wearUT": {
+    "p10": 8.793867504924837,
+    "median": 15.186772013131664,
+    "p90": 23.88026537202911
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0.2665005245550845,
+    "median": 0.5421450299914132,
+    "p90": 1.0265014229269183
+   }
+  },
+  {
+   "segment": 2,
+   "shiftMm": -2,
+   "polarityMultiplier": -1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 4.770804108075818,
+    "median": 7.374999382658743,
+    "p90": 15.469059275057562
+   },
+   "wearUT": {
+    "p10": 7.78628598768104,
+    "median": 16.20886315107548,
+    "p90": 26.688256427971744
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0.2523739083013195,
+    "median": 0.5224929114307284,
+    "p90": 1.0579046562669965
+   }
+  },
+  {
+   "segment": 2,
+   "shiftMm": 0,
+   "polarityMultiplier": 1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 4.940344670297441,
+    "median": 8.053177196633138,
+    "p90": 17.2647654384135
+   },
+   "wearUT": {
+    "p10": 8.86255485029101,
+    "median": 15.178414711645356,
+    "p90": 23.85554844663096
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0.2793217945541396,
+    "median": 0.5749576079253562,
+    "p90": 1.1122222646802928
+   }
+  },
+  {
+   "segment": 2,
+   "shiftMm": 0,
+   "polarityMultiplier": -1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 4.940344670297428,
+    "median": 8.053177196633142,
+    "p90": 17.264765438413498
+   },
+   "wearUT": {
+    "p10": 7.8280283591346995,
+    "median": 16.143849263939625,
+    "p90": 26.675157981728283
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0.2646147108017857,
+    "median": 0.5513318145011329,
+    "p90": 1.1429017107839539
+   }
+  },
+  {
+   "segment": 2,
+   "shiftMm": 2,
+   "polarityMultiplier": 1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 5.151453583388947,
+    "median": 8.550236710928397,
+    "p90": 19.657378387820092
+   },
+   "wearUT": {
+    "p10": 8.981847634159148,
+    "median": 15.119631810745696,
+    "p90": 23.826956141606317
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0.29217666492637145,
+    "median": 0.6188190834144375,
+    "p90": 1.221762387694927
+   }
+  },
+  {
+   "segment": 2,
+   "shiftMm": 2,
+   "polarityMultiplier": -1,
+   "pairs": 576,
+   "excluded": 0,
+   "signalUT": {
+    "p10": 5.15145358338894,
+    "median": 8.550236710928402,
+    "p90": 19.657378387820113
+   },
+   "wearUT": {
+    "p10": 7.788030626892698,
+    "median": 16.13731771963472,
+    "p90": 26.779901115326766
+   },
+   "signalOverWearAndNoise": {
+    "p10": 0.2781969967104754,
+    "median": 0.5976755218057709,
+    "p90": 1.2750804085125627
+   }
+  }
+ ]
+}

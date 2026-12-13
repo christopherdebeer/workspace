@@ -13,13 +13,25 @@ function quad(dst,a,b,c,d,na,nb,nc,nd,col,mat){
 }
 // A ring of elliptical cross-sections; axes may change at every section.
 function sweep(dst,sections,col,mat=0,res=16){
-  const rings=sections.map(({p,u,v,rx,rz})=>Array.from({length:res},(_,i)=>{
+  const rings=sections.map(({p,u,v,rx,rz,fold=0,pad=0})=>Array.from({length:res},(_,i)=>{
     const a=TAU*i/res,x=Math.cos(a),z=Math.sin(a);
-    return [add(p,add(mul(u,rx*x),mul(v,rz*z))),unit(add(mul(u,x/Math.max(rx,1e-5)),mul(v,z/Math.max(rz,1e-5))))];
+    // Flesh compresses on the inside of a bent joint; the dorsal knuckle stretches.
+    const pal=Math.max(0,z),dors=Math.max(0,-z),s=1-fold*.075*pal*pal;
+    const pos=add(p,add(mul(u,rx*x*(1+fold*.045)),mul(v,rz*z*s+pad*pal*pal)));
+    const radial=unit(add(mul(u,x/Math.max(rx,1e-5)),mul(v,z/Math.max(rz,1e-5))));
+    const tone=1-fold*(.15*pal*pal+.035*dors);
+    return [pos,radial,mul(col,tone)];
   }));
+  // Use surface derivatives, not purely radial normals, for the taper, cap and joint curves.
+  for(let j=0;j<rings.length;j++)for(let k=0;k<res;k++){
+    const r=rings[j][k],da=sub(rings[j][(k+1)%res][0],rings[j][(k+res-1)%res][0]);
+    const ds=sub(rings[Math.min(j+1,rings.length-1)][k][0],rings[Math.max(j-1,0)][k][0]);
+    const n=unit(cross(ds,da));if(norm(n)>.5)r[1]=dot(n,r[1])<0?mul(n,-1):n;
+  }
   for(let j=0;j<rings.length-1;j++)for(let k=0;k<res;k++){
-    const l=(k+1)%res,[a,na]=rings[j][k],[b,nb]=rings[j][l],[c,nc]=rings[j+1][l],[d,nd]=rings[j+1][k];
-    quad(dst,a,b,c,d,na,nb,nc,nd,col,mat);
+    const l=(k+1)%res,[a,na,ca]=rings[j][k],[b,nb,cb]=rings[j][l],[c,nc,cc]=rings[j+1][l],[d,nd,cd]=rings[j+1][k];
+    vertex(dst,a,na,ca,mat);vertex(dst,b,nb,cb,mat);vertex(dst,c,nc,cc,mat);
+    vertex(dst,a,na,ca,mat);vertex(dst,c,nc,cc,mat);vertex(dst,d,nd,cd,mat);
   }
 }
 function ellipsoid(dst,p,u,v,w,rx,ry,rz,col,mat=0,res=16,rows=10){
@@ -52,13 +64,15 @@ function palmNormal(y,a){
   const dy=sub(palmPoint(Math.min(.06999,y+eps),a),palmPoint(Math.max(-.04699,y-eps),a)),dtheta=sub(palmPoint(y,a+da),palmPoint(y,a-da));
   return unit(cross(dy,dtheta));
 }
-function palm(dst,fingers,col){
+function palmSurface(dst,col){
   // Closely-spaced rows retain a smooth silhouette across the hand.
   const rows=palmRows.flatMap((r,i)=>i===palmRows.length-1?[r[0]]:[r[0],(2*r[0]+palmRows[i+1][0])/3,(r[0]+2*palmRows[i+1][0])/3]);
   const surface=(y,k)=>{const a=k*TAU/40;return [palmPoint(y,a),palmNormal(clamp(y,-.0469,.0699),a)];};
   for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
     const [a,na]=surface(rows[j],k),[b,nb]=surface(rows[j],k+1),[c,nc]=surface(rows[j+1],k+1),[d,nd]=surface(rows[j+1],k);quad(dst,a,b,c,d,na,nb,nc,nd,col,5);
   }
+}
+function palmWebs(dst,fingers,col){
   // Narrow soft tissue at the finger webs; keep these inside the main silhouette.
   for(let i=1;i<4;i++){
     const a=mix(fingers[i].pts[0],fingers[i].pts[1],.10),b=mix(fingers[i+1].pts[0],fingers[i+1].pts[1],.10),u=unit(sub(b,a)),v=unit(sub([0,1,0],mul(u,u[1]))),w=unit(cross(u,v));
@@ -66,44 +80,59 @@ function palm(dst,fingers,col){
   }
 }
 
-function finger(dst,f,i,col){
+function finger(dst,f,i,col,hardware=true,detail=1){
   const pts=f.pts.map(p=>p.slice()), r=perFinger[i]||.007;
   const t0=unit(sub(pts[1],pts[0]));
-  const lat=norm([t0[1],-t0[0],0])>.001?unit([t0[1],-t0[0],0]):[1,0,0];
+  // Thumb pronation: recover its actual flexion plane from the corrected bone chain.
+  // Do not use a rotated ring marker to determine the skin frame.
+  const v2=i===0&&pts.length===4;
+  const bendAxis=v2?cross(t0,unit(sub(pts[2],pts[1]))):[0,0,0];
+  const distalAxis=v2?cross(unit(sub(pts[2],pts[1])),unit(sub(pts[3],pts[2]))):[0,0,0];
+  const thumbAxis=norm(bendAxis)>.005?bendAxis:distalAxis;
+  const flat=norm([t0[1],-t0[0],0])>.001?unit([t0[1],-t0[0],0]):[1,0,0];
+  const lat=v2&&norm(thumbAxis)>.005?unit(thumbAxis):flat;
   const sections=[], N=pts.length-1;
   // A v2 thumb carries its metacarpal (four points); it is drawn thicker, as the thenar mass around it.
   const radii=i===0?(pts.length===4?[1.22,1.05,.86,.72]:[1,.83,.71]):[1,.88,.79,.65];
   // Rounded joint transition: a quadratic fillet inside the 2 mm visual envelope.
-  const append=(p,t,rx,rz)=>{const u=unit(sub(lat,mul(t,dot(lat,t)))),v=unit(cross(u,t)); sections.push({p,u,v,rx,rz});};
+  const append=(p,t,rx,rz,fold=0,pad=0)=>{const u=unit(sub(lat,mul(t,dot(lat,t)))),v=unit(cross(u,t)); sections.push({p,u,v,rx,rz,fold,pad});};
   const size=(j,u)=>r*(radii[j]*(1-u)+radii[j+1]*u);
   const start=add(pts[0],mul(t0,-.004));
-  append(start,t0,r*.97,r*.79);
+  append(start,t0,r*(v2?1.18:.97),r*(v2?1.0:.79));
   for(let j=0;j<N;j++){
     const a=pts[j],b=pts[j+1],v=sub(b,a),len=norm(v),t=unit(v);
     const before=j===0?0:Math.min(.0025,len*.18);
     const after=j===N-1?Math.min(.004,len*.25):Math.min(.0025,len*.18);
-    for(let k=0;k<=4;k++){
-      const u=(before+(len-before-after)*k/4)/len,rr=size(j,u)*(1-.065*Math.sin(Math.PI*u));
-      append(mix(a,b,u),t,rr,rr*.83);
+    const samples=detail===1?6:4;
+    for(let k=0;k<=samples;k++){
+      const u=(before+(len-before-after)*k/samples)/len,rr=size(j,u)*(1-.065*Math.sin(Math.PI*u));
+      const pad=j===N-1?.0010*Math.sin(Math.PI*u):0;
+      append(mix(a,b,u),t,rr,rr*.83,0,pad);
     }
     if(j<N-1){
       const nt=unit(sub(pts[j+2],b)),cut=Math.min(.0025,norm(sub(pts[j+2],b))*.18);
       const p0=add(b,mul(t,-after)),p2=add(b,mul(nt,cut));
-      for(let k=1;k<=4;k++){
-        const u=k/4,p=add(add(mul(p0,(1-u)**2),mul(b,2*u*(1-u))),mul(p2,u*u));
+      const bend=Math.acos(clamp(dot(t,nt),-1,1)), compression=clamp(bend/(Math.PI*.65),0,1);
+      const samples=detail===1?8:5;
+      for(let k=1;k<=samples;k++){
+        const u=k/samples,p=add(add(mul(p0,(1-u)**2),mul(b,2*u*(1-u))),mul(p2,u*u));
         const tangent=unit(add(mul(sub(b,p0),1-u),mul(sub(p2,b),u)));
-        const rr=r*radii[j+1]*(1+.12*Math.sin(Math.PI*u));append(p,tangent,rr,rr*.88);
+        const rr=r*radii[j+1]*(1+.08*Math.sin(Math.PI*u));
+        // Narrow compressed fold at the centre, with two adjacent softer folds.
+        const fold=compression*(.78*Math.exp(-((u-.5)*(u-.5))/.013)+.22*Math.sin(Math.PI*u)**8);
+        append(p,tangent,rr,rr*.85,fold);
       }
     }else{
-      const cap=size(j,1)*1.08;
-      for(let k=1;k<=6;k++){const u=k/6,rr=cap*Math.cos(u*Math.PI/2);append(add(b,mul(t,-after*(1-Math.sin(u*Math.PI/2)))),t,Math.max(.00001,rr),Math.max(.00001,rr*.85));}
+      const cap=size(j,(len-after)/len)*(1-.065*Math.sin(Math.PI*(len-after)/len));
+      for(let k=1;k<=8;k++){const u=k/8,rr=cap*Math.cos(u*Math.PI/2);append(add(b,mul(t,-after*(1-Math.sin(u*Math.PI/2)))),t,Math.max(.00001,rr),Math.max(.00001,rr*.83),0,.00065*Math.sin(Math.PI*u));}
       // Rounded nail plate on the dorsal side, oriented by the distal phalanx.
       const lateral=unit(sub(lat,mul(t,dot(lat,t)))),dorsal=mul(unit(cross(lateral,t)),-1);
       const p=add(add(b,mul(t,-Math.min(.0075,len*.42))),mul(dorsal,r*.56));
       ellipsoid(dst,p,lateral,t,dorsal,r*.56,Math.min(.0075,len*.42),.0010,mix(col,nail,.48),1,16,8);
     }
   }
-  sweep(dst,sections,col,0,14);
+  sweep(dst,sections,col,0,detail===1?16:12);
+  if(!hardware)return;
   // Position and axis of the physical 6 × 3 mm magnet are authoritative.
   const m=f.marker;if(!m)return;
   const j=f.ringSegment??(i===0?0:1);if(!pts[j+1])return;
@@ -158,6 +187,7 @@ function cube(dst,p,size,col,mat=2){
 
 // Photo-inspired package, not metrology. Nominal dimensions: 34 mm puck × 10 mm thick,
 // 23 mm textile band. The actual sensor stays at plant.sites[0] and is visible in X-ray.
+export function prototypeEnvelope(site){const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015)],radius:.017,height:.01035};}
 function prototype(dst,site){
   const centerY=site[1],xs=[1,0,0],ys=[0,1,0],zs=[0,0,1];
   const slope=-.32, across=unit([1,slope,0]),along=unit([-slope,1,0]),center=[-.001,centerY,0];
@@ -178,8 +208,7 @@ function prototype(dst,site){
     const a=TAU*k/40,b=TAU*(k+1)/40,[p]=strapAt(a,w,0),[q]=strapAt(b,w,0),[r]=strapAt(b,w,.0008),[s]=strapAt(a,w,.0008),n=mul(along,Math.sign(w));quad(dst,p,q,r,s,n,n,n,n,fabric,3);
   }
   // Softly rounded white enclosure is offset from the active sensing point, rather than moving it.
-  const [cx,rx]=palmProfile(centerY),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));
-  const p=[site[0],site[1],Math.max(site[2]+.003,palmPoint(centerY,a)[2]+.0015)];
+  const p=prototypeEnvelope(site).center;
   const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0092,.0161],[.0100,.0145],[.01025,.009],[.01035,0]];
   for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
     const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0];
@@ -191,14 +220,21 @@ function prototype(dst,site){
   for(let k=0;k<40;k++){const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0],at=(n,z)=>add(add(p,mul(n,.01665)),mul(zs,z));quad(dst,at(na,.0016),at(nb,.0016),at(nb,.0018),at(na,.0018),na,nb,nb,na,[.70,.71,.69],4);}
 }
 
-export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true}={}){
+const staticMeshes=new Map();
+function copyStatic(dst,key,make){
+  let mesh=staticMeshes.get(key);
+  if(!mesh){const tmp={data:new Float32Array(220000),offset:0};make(tmp);if(tmp.offset>tmp.data.length)throw Error('Static mesh capacity exceeded');mesh=tmp.data.slice(0,tmp.offset);if(staticMeshes.size>=12)staticMeshes.delete(staticMeshes.keys().next().value);staticMeshes.set(key,mesh);}
+  dst.data.set(mesh,dst.offset);dst.offset+=mesh.length;
+}
+export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1}={}){
   const out={data:buffer||new Float32Array(600000),offset:0},col=solved?estimate:skin;
-  palm(out,plant.fingers,col);plant.fingers.forEach((f,i)=>finger(out,f,i,col));
-  if(hardware){const sites=plant.sites||[];if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(out,sites[0]);sites.slice(1).forEach(p=>cube(out,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(out,p,[.004,.004,.003],sensor));}
+  copyStatic(out,solved?'palm-est':'palm-truth',d=>palmSurface(d,col));
+  palmWebs(out,plant.fingers,col);plant.fingers.forEach((f,i)=>finger(out,f,i,col,hardware,detail));
+  if(hardware){const sites=plant.sites||[];copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,sites]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0]);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});}
   if(out.offset>out.data.length)throw Error('Hand mesh capacity exceeded');return out.data.subarray(0,out.offset);
 }
 const VS='attribute vec3 p,n,c; attribute float mat; uniform vec3 right,up,center; uniform mediump vec3 eye; uniform vec2 extent; varying mediump vec3 N,C,P; varying mediump float M; void main(){vec3 v=p-center;gl_Position=vec4(dot(v,right)/extent.x,dot(v,up)/extent.y,-dot(v,eye)/.16,1.);N=n;C=c;P=p;M=mat;}';
-const FS='precision mediump float; varying mediump vec3 N,C,P; varying mediump float M; uniform mediump vec3 eye; void main(){vec3 n=normalize(N); vec3 l=normalize(vec3(-.65,.7,.8)); vec3 fill=normalize(vec3(.8,-.2,-.7)); float d=max(0.,dot(n,l)); float f=max(0.,dot(n,fill)); float wrap=clamp((dot(n,l)+.42)/1.42,0.,1.); float rim=pow(1.-abs(dot(n,eye)),2.); float sp=pow(max(0.,dot(n,normalize(l+eye))),M>1.5?38.:M>.5?28.:12.); float grain=fract(sin(dot(mod(floor(P*12000.),64.),vec3(.129898,.78233,.4171)))*127.1)-.5; vec3 col=C*(.48+.34*wrap+.24*d+.13*f)+vec3(.10,.055,.035)*rim+sp*.10; if(M>1.5&&M<2.5){vec3 r=reflect(-eye,n);float strip=pow(abs(dot(r,normalize(vec3(-.6,.3,.8)))),14.);float stripe=pow(abs(dot(r,normalize(vec3(.7,.1,-.5)))),26.);col=C*(.30+.40*max(0.,r.y)+.31*abs(r.z))+vec3(.65)*strip+vec3(.44)*stripe+sp*.40;} else if(M>2.5&&M<3.5){float a=sin((P.x+.32*P.y)*24000.);float b=sin((P.y-.32*P.x+P.z*.55)*21000.);col=C*(.55+.40*wrap+.12*d)+.032*a*b+.014*(a+b);} else if(M>4.5){float pal=smoothstep(.15,.65,n.z);float c1=exp(-pow((P.x-(-.018-.018*sin((P.y+.002)*44.)))/.00065,2.))*smoothstep(-.017,-.004,P.y)*(1.-smoothstep(.035,.050,P.y));float c2=exp(-pow((P.y-(.039-.12*P.x-4.*P.x*P.x))/.00060,2.))*smoothstep(-.032,-.016,P.x)*(1.-smoothstep(.024,.036,P.x));float c3=exp(-pow((P.y-(-.009+.09*P.x))/.00072,2.));col*=1.-pal*(.12*c1+.11*c2+.065*c3);} else if(M>3.5){col=C*(.55+.36*wrap+.16*d+.10*f)+sp*.12;} col+=grain*(M<.5||M>4.5?.025:.006); gl_FragColor=vec4(clamp(col,0.,1.),1.);}';
+const FS='precision mediump float; varying mediump vec3 N,C,P; varying mediump float M; uniform mediump vec3 eye; void main(){vec3 n=normalize(N); vec3 l=normalize(vec3(-.65,.7,.8)); vec3 fill=normalize(vec3(.8,-.2,-.7)); float d=max(0.,dot(n,l)); float f=max(0.,dot(n,fill)); float wrap=clamp((dot(n,l)+.42)/1.42,0.,1.); float rim=pow(max(0.,1.-abs(dot(n,eye))),2.); float sp=pow(max(0.,dot(n,normalize(l+eye))),M>1.5?38.:M>.5?28.:12.); float grain=fract(sin(dot(mod(floor(P*12000.),64.),vec3(.129898,.78233,.4171)))*127.1)-.5; vec3 col=C*(.48+.34*wrap+.24*d+.13*f)+vec3(.10,.055,.035)*rim+sp*.10; if(M>1.5&&M<2.5){vec3 r=reflect(-eye,n);float strip=pow(abs(dot(r,normalize(vec3(-.6,.3,.8)))),14.);float stripe=pow(abs(dot(r,normalize(vec3(.7,.1,-.5)))),26.);col=C*(.30+.40*max(0.,r.y)+.31*abs(r.z))+vec3(.65)*strip+vec3(.44)*stripe+sp*.40;} else if(M>2.5&&M<3.5){float a=sin((P.x+.32*P.y)*24000.);float b=sin((P.y-.32*P.x+P.z*.55)*21000.);col=C*(.55+.40*wrap+.12*d)+.032*a*b+.014*(a+b);} else if(M>4.5){float pal=smoothstep(.15,.65,n.z);float c1=exp(-pow(abs((P.x-(-.018-.018*sin((P.y+.002)*44.)))/.00065),2.))*smoothstep(-.017,-.004,P.y)*(1.-smoothstep(.035,.050,P.y));float c2=exp(-pow(abs((P.y-(.039-.12*P.x-4.*P.x*P.x))/.00060),2.))*smoothstep(-.032,-.016,P.x)*(1.-smoothstep(.024,.036,P.x));float c3=exp(-pow(abs((P.y-(-.009+.09*P.x))/.00072),2.));col*=1.-pal*(.12*c1+.11*c2+.065*c3);} else if(M>3.5){col=C*(.55+.36*wrap+.16*d+.10*f)+sp*.12;} col+=grain*(M<.5||M>4.5?.025:.006); gl_FragColor=vec4(clamp(col,0.,1.),1.);}';
 const cache=new WeakMap();
 function create(canvas){
   const surface=document.createElement('canvas');const gl=surface.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:false});
@@ -209,7 +245,7 @@ function create(canvas){
   for(const [name,n,offset] of [['p',3,0],['n',3,12],['c',3,24],['mat',1,36]]){const a=gl.getAttribLocation(prog,name);if(a>=0){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,40,offset);}}
   gl.enable(gl.DEPTH_TEST);gl.clearColor(.075,.105,.12,1);
   const uniforms=Object.fromEntries(['right','up','eye','center','extent'].map(k=>[k,gl.getUniformLocation(prog,k)]));
-  const state={surface,gl,buffer,uniforms,yaw:2.87,pitch:.17,drag:null,last:null,failed:false,xray:false,lastPaint:0,buffer1:new Float32Array(600000),buffer2:new Float32Array(600000)};
+  const state={surface,gl,buffer,uniforms,yaw:2.87,pitch:.17,drag:null,last:null,failed:false,xray:false,hardware:true,lastPaint:0,buffer1:new Float32Array(600000),buffer2:new Float32Array(600000)};
   // Orbit the display only. Touch on canvas drags; page scroll remains available elsewhere.
   canvas.style.touchAction='none';canvas.tabIndex=0;canvas.title='Drag to orbit · arrow keys rotate · double-click or Home resets';
   const redraw=()=>{if(state.last)renderHand(canvas,state.last[0],{...state.last[1],force:true});};
@@ -224,7 +260,7 @@ function create(canvas){
   const home=document.createElement('button');home.type='button';home.textContent='Reset view';home.onclick=reset;
   const palmView=document.createElement('button');palmView.type='button';palmView.textContent='Palm';palmView.onclick=()=>{state.yaw=Math.PI;state.pitch=0;redraw();};
   const backView=document.createElement('button');backView.type='button';backView.textContent='Back';backView.onclick=()=>{state.yaw=0;state.pitch=0;redraw();};
-  tools.style.flexWrap='wrap';const hint=document.createElement('span');hint.textContent='Drag to orbit';tools.append(xray,palmView,backView,home,hint);if(!new URLSearchParams(location.search).has('preview'))canvas.insertAdjacentElement('afterend',tools);
+  tools.style.flexWrap='wrap';const hint=document.createElement('span');hint.textContent='Drag to orbit';const bare=document.createElement('button');bare.type='button';bare.textContent='Bare hand';bare.setAttribute('aria-pressed','false');bare.onclick=()=>{state.hardware=!state.hardware;bare.setAttribute('aria-pressed',String(!state.hardware));bare.classList.toggle('on',!state.hardware);state.plant=null;state.comparison=null;redraw();};tools.append(xray,bare,palmView,backView,home,hint);if(!new URLSearchParams(location.search).has('preview'))canvas.insertAdjacentElement('afterend',tools);
   surface.addEventListener('webglcontextlost',e=>{e.preventDefault();state.failed=true;});
   return state;
 }
@@ -241,6 +277,30 @@ function view(state,mesh,x,w,h,side){
   gl.viewport(x,0,w,h);gl.scissor(x,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(uniforms.eye,eye);gl.uniform3fv(uniforms.right,right);gl.uniform3fv(uniforms.up,up);gl.uniform3fv(uniforms.center,center);gl.uniform2fv(uniforms.extent,[scale*w/h,scale]);
   gl.bindBuffer(gl.ARRAY_BUFFER,state.buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,mesh.length/10);
+}
+// Illustrative surface clearance, NOT a contact solver or magnetic validity gate.
+export function inspectFit(plant){
+  const flags=[];
+  for(const [i,f] of plant.fingers.entries()){
+    const j=f.ringSegment??(i===0?0:1),m=f.marker;if(!m||!f.pts[j+1])continue;
+    const a=f.pts[j],t=unit(sub(f.pts[j+1],a)),radial=sub(sub(m.centre,a),mul(t,dot(sub(m.centre,a),t)));
+    const rad=norm(radial),ref=perFinger[i]||.007;
+    // Conservative inner disc clearance to a nominal phalanx radius; no fitting of the plant.
+    const inner=rad-.0015,nominal=ref*(i===0?.86:.79)*.83;
+    if(inner<nominal-.001)flags.push({kind:'mount',finger:i,overlapMm:(nominal-inner)*1000});
+  }
+  if(plant.sites?.length===1){
+    const e=prototypeEnvelope(plant.sites[0]),f=plant.fingers[0],start=f.pts.length===4?1:0;
+    let deepest=0;
+    for(let j=start;j<f.pts.length-1;j++)for(let k=0;k<=12;k++){
+      const p=mix(f.pts[j],f.pts[j+1],k/12),r=.008;
+      const horizontal=Math.hypot(p[0]-e.center[0],p[1]-e.center[1])-e.radius,vertical=Math.max(e.center[2]-p[2],p[2]-e.center[2]-e.height);
+      const distance=Math.hypot(Math.max(0,horizontal),Math.max(0,vertical))+Math.min(0,Math.max(horizontal,vertical));
+      deepest=Math.max(deepest,r-distance);
+    }
+    if(deepest>0)flags.push({kind:'puck',overlapMm:deepest*1000});
+  }
+  return flags;
 }
 function overlay(ctx,state,plant,x,w,h,side){
   const {right,up,scale,center}=camera(state,w,h,side);
@@ -262,12 +322,12 @@ export function renderHand(canvas,plant,options={}){
     s.last=[plant,options];const now=performance.now();if(options.live&&!options.force&&now-s.lastPaint<50)return true;s.lastPaint=now;const {surface,gl}=s, w=canvas.width,h=canvas.height,ratio=Math.min(2,Math.max(1,window.devicePixelRatio||1)),W=Math.round(w*ratio),H=Math.round(h*ratio);
     if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H;}
     gl.enable(gl.SCISSOR_TEST);const split=!!options.compare,half=split?Math.floor(W/2):W;
-    if(s.plant!==plant){s.mesh=handMesh(plant,{buffer:s.buffer1});s.plant=plant;}
+    if(s.plant!==plant){s.mesh=handMesh(plant,{buffer:s.buffer1,hardware:s.hardware,detail:options.live?0:1});s.plant=plant;}
     view(s,s.mesh,0,half,H,options.side);
-    if(split){if(s.comparison!==options.compare){s.mesh2=handMesh(options.compare,{solved:true,buffer:s.buffer2});s.comparison=options.compare;}view(s,s.mesh2,half,W-half,H,options.side);}
+    if(split){if(s.comparison!==options.compare){s.mesh2=handMesh(options.compare,{solved:true,buffer:s.buffer2,hardware:s.hardware,detail:options.live?0:1});s.comparison=options.compare;}view(s,s.mesh2,half,W-half,H,options.side);}
     gl.disable(gl.SCISSOR_TEST);
     const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);ctx.drawImage(surface,0,0,w,h);
-    if(s.xray){overlay(ctx,s,plant,0,split?w/2:w,h,options.side);if(split)overlay(ctx,s,options.compare,w/2,w/2,h,options.side);}
+    if(s.xray){overlay(ctx,s,plant,0,split?w/2:w,h,options.side);if(split)overlay(ctx,s,options.compare,w/2,w/2,h,options.side);const flags=inspectFit(plant);if(flags.length){ctx.fillStyle='#ffc28c';ctx.font='10px ui-monospace,monospace';ctx.fillText('Visual proxy fit: '+flags.length+' possible overlaps',8,h-24);}}
     ctx.font='10px ui-monospace,monospace';ctx.fillStyle='#b9c9c7';
     if(split){ctx.fillRect(w/2,0,1,h);ctx.fillText('SIMULATED TRUTH',9,15);ctx.fillStyle='#eab777';ctx.fillText('ESTIMATED',w/2+9,15);}
     else{ctx.fillText((plant.sites||[]).length<=2?'PROTOTYPE / HAND FRAME':'EXPERIMENTAL SENSOR ARRAY',9,15);ctx.fillText('DRAG TO ORBIT',9,h-9);}

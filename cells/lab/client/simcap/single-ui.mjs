@@ -20,7 +20,7 @@ export function startSingle(root){
   <p id="sstats" class="readout"></p>
   <small>One magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error. Synthetic: authored mounts, couplings and IMU noise. <a href="/simcap/a/2026-12-13-single-sensor.md">Method and results</a></small></div></div>`;
   const $=id=>root.querySelector('#'+id);
-  let s, fr, est, i=0, playing=true, note='';
+  let s, fr, est, estimatedRig, i=0, playing=true, note='';
   const reset=()=>{
     $('sstats').textContent='generating and filtering a 40 s session…';
     setTimeout(()=>{
@@ -28,7 +28,7 @@ export function startSingle(root){
       let c={...s.rig,mounts:s.mounts}, offset=s.sensors[0].offset, gain=s.sensors[0].gain; note='';
       if($('srig').value==='calibrated'){ const t0=performance.now(), C=calibrateSingle(singleCalibrationFrames(s), nominalRig(s)); c={...nominalRig(s),mounts:C.mounts}; offset=C.offset; gain=C.gain; note=`routine solved in ${((performance.now()-t0)/1000).toFixed(1)} s (fit ${C.rms.toFixed(2)} µT) · `; }
       if($('srig').value==='nominal'){ c=nominalRig(s); offset=[0,0,0]; gain=[1,1,1]; }
-      est=trackSingle(fr,c,{offset,gain,hz:HZ});
+      estimatedRig=c; est=trackSingle(fr,c,{offset,gain,hz:HZ});
     },30);
   };
   ['scoup','sside','srig','sseed'].forEach(id=>$(id).onchange=reset);
@@ -46,12 +46,12 @@ export function startSingle(root){
   }
   function drawHand(f, e){
     const cv=$('stop'), c={...s.rig,mounts:s.mounts};
-    if(renderHand(cv,{fingers:handPose(f.pose,c),sites:LAYOUTS.A},{compare:{fingers:handPose(synergy(toFingers(e.q)),c),sites:LAYOUTS.A},live:true}))return;
+    if(renderHand(cv,{fingers:handPose(f.pose,c),sites:LAYOUTS.A},{compare:{fingers:handPose(synergy(toFingers(e.q)),estimatedRig||c),sites:LAYOUTS.A},live:true}))return;
     const g=cv.getContext('2d'), w=cv.width, h=cv.height; g.clearRect(0,0,w,h);
     const P=v=>[w/2+v[0]*1900, h-30-v[1]*1650];
-    const hand=(pose,col,wd)=>handPose(pose,c).forEach(fi=>{ g.strokeStyle=col; g.lineWidth=wd; g.lineCap='round'; g.beginPath(); fi.pts.forEach((p,k)=>k?g.lineTo(...P(p)):g.moveTo(...P(p))); g.stroke();
+    const hand=(pose,col,wd,rig=c)=>handPose(pose,rig).forEach(fi=>{ g.strokeStyle=col; g.lineWidth=wd; g.lineCap='round'; g.beginPath(); fi.pts.forEach((p,k)=>k?g.lineTo(...P(p)):g.moveTo(...P(p))); g.stroke();
       g.fillStyle=col; g.beginPath(); g.arc(...P(fi.marker.centre),4,0,7); g.fill(); });
-    hand(f.pose,'#7d8f8c',7); hand(synergy(toFingers(e.q)),'#eab777',2.5);
+    hand(f.pose,'#7d8f8c',7); hand(synergy(toFingers(e.q)),'#eab777',2.5,estimatedRig||c);
     g.fillStyle='#68bbc4'; g.beginPath(); g.arc(...P(LAYOUTS.A[0]),5,0,7); g.fill();
   }
   function drawTrace(k){

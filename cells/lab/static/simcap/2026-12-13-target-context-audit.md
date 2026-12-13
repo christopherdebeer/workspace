@@ -1,0 +1,12 @@
+# Continuous target and calibration-context audit · 13 December 2026
+
+Source inspection, no new performance run. The 19-angle forward plant, continuous trajectories and session exporters already exist. The single-palm estimator's primary outputs are three normalized coordinates (thumb, index, shared grasp). Its error cannot be interpreted as per-joint degrees or fingertip displacement.
+
+## Priority finding
+In devtools/simcap-single-data.mjs the five calibration reference vectors subtract earthFrom(f.R, f.truthHeading) times the exact simulated sensor gain. devtools/simcap-single-train.py repeats that context vector across the session for the context model. The raw time-series columns need not contain truth for this privileged preprocessing to matter. The existing context results establish performance conditional on idealized calibration. Impact is unmeasured. Re-run three otherwise identical pipelines: raw reference readings, heading/gain available to the actual estimator, and oracle references. Fit each using its own feature definition. Freeze new outer rig/wear splits before selection.
+
+## Achieved targets and observability
+The thumb-v2 contact path changes the realized link geometry; the single-data writer exports f.pose, f.coords and f.fingers. Add explicit commanded and achieved pose columns, achieved fingertip XYZ in palm frame, contact flags, per-sensor rail and clearance. Verify export against forward kinematics including contact cases. Distal articulation can be inferred from a motion prior but is not independently observed by proximal magnets in free space. Test paired indistinguishable fields, including static holds and matching histories; report uncertainty coverage and excess error over a prior-only baseline.
+
+## Advancement gate
+Use synthetic-only training for the primary benchmark, with older observations confined to scale/coverage comparison per owner direction. Report deployable A+IMU errors per coordinate, per finger and fingertip, worst rig, p90 and prior-only ablation. Keep full-pose rendering, anatomical prior predictions and directly constrained degrees distinct. Maintain a separate ideal multisensor upper bound pinned to its anatomy version.

@@ -34,3 +34,12 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 - 2026-12-13 · [Anatomical display v1](/simcap/a/2026-12-13-anatomical-render.md) — display-only mesh and geometry checks.
 
 - 2026-12-13 · [Prototype photo reference and rendering v2](/simcap/a/2026-12-13-prototype-render.md) — owner photographs; display-only interpretation and dimensional caveats.
+
+- 2026-12-13 · [Anatomical render v3](/simcap/a/2026-12-13-anatomical-render-v3.md) — display-only geometry/fit checks.
+- 2026-12-13 · [Evening research review and next gates](/simcap/a/2026-12-13-evening-review.md) · [sensor translation screen](/simcap/a/2026-12-13-sensor-translation-screen.json) — archive critique and executed virtual sensitivity screen.
+
+13 December 2026 · [Continuous target and calibration-context audit](/simcap/a/2026-12-13-target-context-audit.md). Verify achieved labels and remove privileged heading/gain from deployable context before further model selection.
+
+13 December 2026 · [Continuous fingertip recovery and ring placement](/simcap/a/2026-12-13-achieved-target-benchmark.md). Achieved labels, three calibration controls, paired wear and a distal placement tested on 36 new virtual rigs. Little-tip mean error improved by 2.18 mm (95% paired interval 1.62–2.73).
+
+13 December 2026 · [Four placements, in-motion slips and matched hand paths](/simcap/a/2026-12-13-ring-slip-review.md). On 48 new rigs the little-only distal layout had the lowest five-tip mean, 23.31 mm. Three-second histories can give identical one-palm readings with ring tips 37.14 mm apart. [Placement results](/simcap/a/2026-12-13-ring-slip.json) · [Matched paths](/simcap/a/2026-12-13-matched-paths.json).

@@ -77,7 +77,8 @@ export function thumbV2(pose, c, k=0, T=THUMB){
     pts.push(add(start,mul(tangent,len)));
     if(j===0) marker=ring(0,start,tangent,len,normal,axis,c);
   });
-  return {pts, marker, ringSegment:1, contact:k};
+  return {pts, marker, ringSegment:1, contact:k,
+    anglesDeg:[swing, abd, pron, flex[0], flex[1]-flex[0]].map(v=>v*180/Math.PI)};
 }
 /** closest distance between segments ab and cd (m) */
 function segmentGap(a,b,c,d){
@@ -122,7 +123,8 @@ export function handPose(pose, c=rigDefaults){
     let yaw, angles;
     if(i===0){ yaw=rad(spread[0]+pose[1]); angles=[pose[0], pose[0]+pose[2]]; }
     else { const o=3+4*(i-1); yaw=rad(spread[i]+pose[o+3]); angles=[pose[o], pose[o]+pose[o+1], pose[o]+pose[o+1]+pose[o+2]]; }
-    const lateral=[Math.cos(yaw),-Math.sin(yaw),0], pts=[roots[i]], ringSegment=i===0?0:1;
+    const lateral=[Math.cos(yaw),-Math.sin(yaw),0], pts=[roots[i]], ringSegment=i===0?0:(c.mounts?.[i]?.segment??1);
+    if(!Number.isInteger(ringSegment)||ringSegment<0||ringSegment>=angles.length) throw new RangeError("Invalid ring segment");
     let marker;
     for(let j=0;j<angles.length;j++){
       const a=rad(angles[j]), tangent=[Math.sin(yaw)*Math.cos(a),Math.cos(yaw)*Math.cos(a),Math.sin(a)];

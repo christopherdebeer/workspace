@@ -99,6 +99,8 @@ for kind in KINDS:
     res = {c: {'median': round(float(np.median(np.concatenate(v))), 3), 'p90': round(float(np.quantile(np.concatenate(v), .9)), 3),
                'perCoordMedian': [round(float(x), 3) for x in np.median(np.concatenate(v), 0)]} for c, v in sorted(by.items())}
     results[kind] = {'inputs': Xtr.shape[1], 'trainRows': int(len(Xtr)), 'valMedian': round(best, 3), 'test': res, 'seconds': round(time.time()-t0, 1)}
+    if kind == 'context':
+        results[kind]['contextMethods'] = sorted({m.get('contextMethod', 'legacy-unspecified (may use truth heading and gain)') for _, _, m in sessions})
     print(kind.ljust(7), 'inputs', Xtr.shape[1], 'train rows', len(Xtr), ' '.join(f"{c}: {r['median']}/{r['p90']}" for c, r in res.items()), f"({time.time()-t0:.0f} s)", flush=True)
 if out:
     json.dump({'data': os.path.basename(os.path.normpath(data_dir)), 'split': 'seed % 10: 0-1 test, 2 validation, else train', 'lags': LAGS,

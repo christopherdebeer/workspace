@@ -82,9 +82,14 @@ export function singleFrames(s, {seconds=30, hz=50, openHold=1, headingError=nul
   const Rest=attitudeFilter(ins, hz, start);
   return poses.map((pose,k)=>{
     const ambient=earthFrom(rotationOf(att[k]));
-    const field=fieldAt(pose,[LAYOUTS.A[0]],c,ambient).field[0].map((v,j)=>v*s.sensors[0].gain[j]+s.sensors[0].offset[j]);
+    const sample=fieldAt(pose,[LAYOUTS.A[0]],c,ambient);
+    const thumb=sample.fingers[0], thumbContact=thumb.contact??0;
+    // The five-angle thumb target belongs to anatomy v2. Archived legacy rigs have no equivalent basis.
+    const achievedAngles=thumb.anglesDeg ? [...thumb.anglesDeg,...pose.slice(3)] : null;
+    const tipMm=sample.fingers.flatMap(f=>f.pts.at(-1).map(v=>v*1000));
+    const field=sample.field[0].map((v,j)=>v*s.sensors[0].gain[j]+s.sensors[0].offset[j]);
     const m=measure([field],s.rig.noise,nr)[0];
-    return {t:k/hz, pose, coords:coordsOf(pose), fingers:fingerFlexion(pose), attitude:att[k], gyro:ins[k].gyro, accel:ins[k].accel,
+    return {t:k/hz, pose, achievedAngles, tipMm, thumbContact, coords:coordsOf(pose), fingers:fingerFlexion(pose), attitude:att[k], gyro:ins[k].gyro, accel:ins[k].accel,
       R:Rest[k], ambient, reading:m.uT, rail:m.rail, clearance:clearance(pose,[LAYOUTS.A[0]],c)};
   });
 }
