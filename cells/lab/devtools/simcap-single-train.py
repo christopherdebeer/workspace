@@ -21,7 +21,7 @@ LAGS = list(range(0, 50, 5))
 # which calibration context the context model reads (simcap-context-variants.mjs): context (as written), contextRaw,
 # contextEstimated, contextOracle, contextLegacy
 CONTEXT_FIELD = os.environ.get('SIMCAP_CONTEXT_FIELD', 'context')
-rng = np.random.default_rng(1)
+rng = np.random.default_rng(int(os.environ.get('SIMCAP_TRAIN_SEED', '1')))  # one generator shared by every kind in a run
 
 def load(path):
     with open(path) as f:
