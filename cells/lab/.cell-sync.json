@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:c0ee142715f0a757d7ce84e527868152db9238ba1759932abae27cb4a1e5e141",
-  "syncedAt": "2026-12-13T11:57:53.004Z",
+  "treeVersion": "tree:ed2963521bcb442bd7220127e4cdbeea5cd8e7448e37318e49951ebe2891a391",
+  "syncedAt": "2026-12-13T12:05:29.507Z",
   "files": {
     "README.md": "sha256:f40db470cc6d8ff3bcb983e5fe8b51587068b06cfc7cc49fee5d7738feb3a6e1",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -802,7 +802,7 @@
     "devtools/depth-splats/browser-bench.mjs": "sha256:5def33bc427cc0dfae7c5130b017f1170d5141875b2a2f9268793eb82c8390c4",
     "devtools/depth-splats/browser-cafe-test.mjs": "sha256:f1124e3d432af493d7aee0a4f44f6fc5e14f2e03f752e6599df38bcb12b0db7d",
     "devtools/depth-splats/browser-confidence.mjs": "sha256:a5cf471e75e14556a4665a9892bcd845ee8828c2d982f24626d68efc560265cd",
-    "devtools/depth-splats/browser-layer-study.mjs": "sha256:ec3949ac1039e1342e329a6d0d706a1b05047363dcfa834599d323991b57e52f",
+    "devtools/depth-splats/browser-layer-study.mjs": "sha256:a14cfd46ebfacabe67999fb000c0191d2ff56257b8fd1a75df011b209c32a43b",
     "devtools/depth-splats/browser-performance-test.mjs": "sha256:cc962c49cae9b9d812cfd7b80864b1113d7769e3a3e1872ce429e3ee05e5cc0a",
     "devtools/depth-splats/browser-progressive-test.mjs": "sha256:87491ad97cc51ae1e4bde1573cc18504ea267792772efc752bde05644d192a64",
     "devtools/depth-splats/browser-report.mjs": "sha256:71f68c3dcb5a2164bae0234ff2e513857506e9c4d2caa635aaa7f0cd7471e3cb",
@@ -1488,7 +1488,7 @@
     "static/depth-splats/layers.js": "sha256:c3d36ee752a03a89c0fb6e91e5edd87b1436474569d025e3fe1095b54097ad59",
     "static/depth-splats/objects.js": "sha256:fd6b49c66555e1b0cdde019852b7ff99e7a69beb455e4ac2007a347aef4cc34e",
     "static/depth-splats/opening-actors.png": "sha256:d537458efbcadd54c22d70030421509c4785d767eb02cc48a4e00336d956ae5a",
-    "static/depth-splats/opening-controls.png": "sha256:3459facf2f518436c797d5a657cdc4b775ab749d45f74e5576fc79eca5eb88d2",
+    "static/depth-splats/opening-controls.jpg": "sha256:3f50f8e5f41056719d5777c4d3088ea5b854d86c959dc69269587f845c1de7f9",
     "static/depth-splats/opening-empty.jpg": "sha256:6cc120bb47c872172f1387e2caf281383fd14c252d33fa55edd7674d32c2de77",
     "static/depth-splats/opening-emptyDistance.bin": "sha256:a7f3b5ea3a777bd40719e74b778de0946d7a18077bbcd33fe5b4174c99f749b7",
     "static/depth-splats/opening-orbits.jpg": "sha256:371c6b72faba841b8724a157759465ecaa76e4d8c6db82deafb8cda32213801b",
