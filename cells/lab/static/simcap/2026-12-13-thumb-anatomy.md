@@ -50,7 +50,24 @@ That is physical, not a modelling artefact. A blocked thumb does not move, and n
 
 **The three coordinates are less separable.** The weakest direction of the three-coordinate map (the smallest singular value of its Jacobian) fell from 36 to 20 µT per unit for one dorsal magnet. The thumb and index rings now move through overlapping regions of the sensor's view, and a resting thumb moves with the index. A one-sensor estimator therefore meets more poses that read nearly alike.
 
-SINGLE_TABLE
+## Single-sensor study, rerun
+`simcap-single.mjs`, 4 sessions × 20 s per row, the same seeds and procedure as [one sensor + IMU](/simcap/a/2026-12-13-single-sensor.md). Median / p90 in flexion units over thumb, index and grasp; legacy values in brackets.
+
+| Rings | Hand | Filter, rig exact | Filter, calibrated | Filter, nominal | Learned, rig known | Learned, rig unknown |
+|---|---|---|---|---|---|---|
+| dorsal | exact | 0.09 / 0.43 (0.02 / 0.08) | 0.14 / 0.50 (0.09 / 0.22) | 0.18 / 0.51 (0.17 / 0.45) | 0.03 / 0.15 (0.01 / 0.03) | 0.11 / 0.33 (0.10 / 0.27) |
+| dorsal | tight | 0.11 / 0.48 (0.06 / 0.18) | 0.16 / 0.51 (0.11 / 0.27) | 0.20 / 0.55 (0.19 / 0.49) | 0.07 / 0.23 (0.05 / 0.14) | 0.12 / 0.34 (0.11 / 0.29) |
+| dorsal | natural | 0.21 / 0.59 (0.12 / 0.37) | 0.19 / 0.58 (0.17 / 0.46) | 0.24 / 0.61 (0.23 / 0.55) | 0.13 / 0.34 (0.10 / 0.26) | 0.15 / 0.38 (0.13 / 0.34) |
+| dorsal | independent | 0.26 / 0.63 (0.19 / 0.50) | 0.27 / 0.68 (0.20 / 0.46) | 0.32 / 0.67 (0.24 / 0.54) | 0.14 / 0.36 (0.12 / 0.29) | 0.15 / 0.41 (0.13 / 0.32) |
+| palmar | exact | 0.05 / 0.35 (0.01 / 0.08) | 0.18 / 0.52 (0.13 / 0.50) | 0.17 / 0.51 (0.15 / 0.56) | 0.03 / 0.14 (0.01 / 0.05) | 0.11 / 0.34 (0.10 / 0.28) |
+| palmar | tight | 0.11 / 0.39 (0.07 / 0.38) | 0.20 / 0.54 (0.15 / 0.48) | 0.20 / 0.55 (0.17 / 0.59) | 0.07 / 0.26 (0.05 / 0.17) | 0.12 / 0.33 (0.11 / 0.29) |
+| palmar | natural | 0.16 / 0.52 (0.13 / 0.49) | 0.24 / 0.63 (0.22 / 0.76) | 0.23 / 0.60 (0.20 / 0.63) | 0.12 / 0.34 (0.11 / 0.30) | 0.15 / 0.38 (0.14 / 0.35) |
+| palmar | independent | 0.23 / 0.57 (0.20 / 0.56) | 0.25 / 0.60 (0.26 / 0.61) | 0.28 / 0.64 (0.24 / 0.61) | 0.15 / 0.38 (0.12 / 0.33) | 0.16 / 0.39 (0.14 / 0.35) |
+
+- **The physics filter loses the most.** With the rig exact and the hand on the synergy, its p90 rises from 0.08 to 0.35–0.43. In the diagnostic sessions the v2 geometry alone, with contact switched off, raised the index median from 0.02 to 0.07–0.11. Contact adds to that.
+- **The learned reference loses much less.** With the rig known it stays near 0.03 median on an exact synergy, and moves 0.01–0.03 on natural and independent hands. The information is still in the readings. The filter is local: it follows the nearest solution, and with the corrected thumb, nearby poses that read alike are more common.
+- **With the rig unknown, both are close to before** (learned 0.11–0.16 median), because rig variation already dominated.
+- **The practical ordering is unchanged and stronger:** learned estimators over the local filter, and per-wearer knowledge of the rig as the largest single gain.
 
 ## Ring designs, rerun
 `simcap-ring-magnets.mjs` with the v2 thumb, the same seven designs and the same procedure as [rings and models](/simcap/a/2026-12-13-rings-and-models.md). The learned reference is nearest neighbours on static readings with the rig known, or trained on other rigs. Errors are median / p90 in flexion units; legacy values are in brackets.
