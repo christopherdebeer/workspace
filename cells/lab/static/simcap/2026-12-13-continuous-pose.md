@@ -95,7 +95,14 @@ Cells give the 90th-percentile worst-joint bound. Rank is counted per pose: a se
 - The tracker starts each frame from a constant-velocity prediction with a Gaussian prior of σ 4° per joint per frame. If the fit rms exceeds 3σ, it falls back to a full solve.
 - Frames within 6 mm of a magnet (outside the validated field model) and railed frames are skipped.
 
-TRACKING_TABLE
+| Condition | Mode | Median joint error | p90 | p99 | Frames with a joint >15° | Time per frame |
+|---|---|---:|---:|---:|---:|---:|
+| rig and sensors known | per-frame solve | 0.76° | 6.8° | 17.9° | 20.7% | 314 ms |
+| rig and sensors known | tracking | 0.58° | 4.7° | 14.2° | 9.4% | 18 ms |
+| sensors known, rings nominal | tracking | 11.8° | 46.1° | 77.6° | 100% | 613 ms (falls back every frame) |
+| nothing known | tracking | 11.7° | 45.6° | 77.4° | 100% | 575 ms |
+
+3 sessions × 8 s, 1,168 scored frames.
 
 - **Tracking halves the gross frames and is about 17× faster than solving each frame independently.** That is fast enough for the page to run at 25 Hz in a browser.
 - **The ring mounts must be known.** With offsets and gains known but nominal mounts, essentially every frame is wrong. The real rig's mount uncertainty (±15° clock, ±12° tilt, ±3 mm slide) is far larger than the signal the solver needs, so the mounts have to be calibrated.

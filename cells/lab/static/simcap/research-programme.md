@@ -66,3 +66,11 @@ Owner direction: independently explore the virtual plant, sensors and estimators
 - **R06:** `devtools/simcap-continuous-data.mjs` exports exact continuous truth, split by session.
 
 All synthetic. Next: a high-signal geometry family, layout optimisation on the bound, and models trained against the solver baseline on held-out sessions and mounts.
+
+[One sensor + IMU](/simcap/a/2026-12-13-single-sensor.md) (Claude, owner direction: a single palm sensor is the practical device). One magnetometer cannot recover five fingers, but it can recover three synergy coordinates: thumb, index and grasp.
+- **IMU model:** gyro bias and drift, accelerometer with linear acceleration, and a complementary filter. Heading comes from the gyro alone, and the estimator recovers it itself.
+- **On an exact synergy:** about 1° with the rig known.
+- **On a natural hand:** model error (7–44 µT from small departures) sets the floor near 0.1 flexion units median and 0.3 p90 for every estimator. A learned nearest-neighbour reference beats the physics filter by 1.2–2× on p90.
+- **Calibration:** single-sensor mount calibration is underdetermined. Training across rigs matches calibrating.
+
+`devtools/simcap-single-data.mjs` writes sessions with raw gyro, accelerometer and magnetometer inputs and full truth. Next: train models on held-out rigs, search single-sensor placement and magnet design for the model-error floor, and choose coordinates from hand-motion data.

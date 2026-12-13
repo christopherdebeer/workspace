@@ -127,7 +127,7 @@ export function solve(set, y, sites, {c=rigDefaults, ambient=[0,0,0], background
   return {...best, rms: Math.sqrt(fit/y.length), pose: expand(set, best.theta.slice(0,S.names.length)), background: background?best.theta.slice(-3):null};
 }
 
-function solveLinear(A,b){
+export function solveLinear(A,b){
   const n=b.length, M=A.map((r,i)=>[...r,b[i]]);
   for(let i=0;i<n;i++){
     let p=i; for(let k=i+1;k<n;k++) if(Math.abs(M[k][i])>Math.abs(M[p][i])) p=k;
