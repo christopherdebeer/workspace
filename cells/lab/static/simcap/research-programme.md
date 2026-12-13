@@ -74,3 +74,8 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 - **Calibration:** single-sensor mount calibration is underdetermined. Training across rigs matches calibrating.
 
 `devtools/simcap-single-data.mjs` writes sessions with raw gyro, accelerometer and magnetometer inputs and full truth. Next: train models on held-out rigs, search single-sensor placement and magnet design for the model-error floor, and choose coordinates from hand-motion data.
+
+[Rings and models](/simcap/a/2026-12-13-rings-and-models.md) (Claude). Seven ring designs and MLPs trained on 300 generated sessions, tested on held-out rigs.
+- **Rings:** extra magnets do not move the natural-hand floor. An axially magnetised ring ignores ring rotation and gives 6× the signal.
+- **Models:** every learned model beats the filter with a nominal rig. Five reference poses held once at the start of a session (context) make the best deployable estimator: 0.119 median on tight hands, against 0.159 for the nominal filter and 0.054 for the filter with the rig known exactly.
+- **Limit:** per-session rig variation, not heading.

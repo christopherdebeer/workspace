@@ -67,7 +67,37 @@ The models:
 
 The filter is `trackSingle`, scored on the same 18 test sessions, with the rig known exactly or nominal.
 
-MODELS_TABLE
+Two more inputs were added for a second run on a larger set (300 sessions × 30 s, seeds 6000–6299, same split, about 305,000 training rows):
+- **hybrid:** the window plus the attitude filter's own three coordinates and Earth estimate, computed with the nominal rig. Everything in it is available on the device.
+- **context:** the hybrid plus a per-session calibration context: the readings at five reference poses held once at the start of the session (open, fist, thumb alone closed, index alone closed, grasp alone closed), minus Earth. This is what a wearer could give in a few seconds of setup.
+
+| Estimator | Data | Tight hand | Natural hand | Independent fingers |
+|---|---|---|---|---|
+| filter, rig exact (not deployable) | 90 | 0.055 / 0.17 | 0.12 / 0.35 | 0.17 / 0.48 |
+| filter, nominal rig | 90 | 0.155 / 0.47 | 0.22 / 0.54 | 0.23 / 0.54 |
+| per-sample model | 90 | 0.149 / 0.34 | 0.153 / 0.37 | 0.150 / 0.35 |
+| window model | 90 | 0.154 / 0.36 | 0.157 / 0.37 | 0.154 / 0.38 |
+| window, oracle Earth | 90 | 0.135 / 0.34 | 0.156 / 0.38 | 0.153 / 0.37 |
+| hybrid | 90 | 0.134 / 0.33 | 0.157 / 0.38 | 0.148 / 0.36 |
+| filter, rig exact | 300 | 0.054 / 0.17 | 0.11 / 0.34 | 0.18 / 0.52 |
+| filter, nominal rig | 300 | 0.159 / 0.45 | 0.20 / 0.48 | 0.24 / 0.56 |
+| window model | 300 | 0.145 / 0.35 | 0.154 / 0.36 | 0.149 / 0.37 |
+| hybrid | 300 | 0.133 / 0.34 | 0.145 / 0.35 | 0.147 / 0.36 |
+| **context** | 300 | **0.119 / 0.30** | **0.139 / 0.35** | 0.153 / 0.38 |
+
+Median / p90 in flexion units over the three coordinates, test sessions only.
+
+**What the numbers say.**
+- **Every learned model beats the filter with a nominal rig**, on every hand. None comes near the filter with the rig known exactly on a tight hand (0.055).
+- **Heading is not the limit.** Giving the window model the true Earth field (oracle) barely helps, except a little on tight hands.
+- **The rig is the limit.** The gap between the filter with the exact and the nominal rig is about 3× on tight hands. The models sit between the two because each test session's rig is new to them.
+- **A few seconds of per-session calibration is worth having.** The context model is the best deployable estimator on tight and natural hands: 0.119 median on tight hands, against 0.133 for hybrid and 0.145 for the window. It does nothing for independent fingers, where the floor is the three-coordinate limit itself.
+- **More sessions help a little** (window 0.154 → 0.145 on tight hands from 90 to 300 sessions), so the model is not yet data-starved in a way that more of the same data fixes.
+
+These runs use the plant's original thumb kinematics. The thumb was later found to be anatomically wrong (no metacarpal, flexing like a finger); results after that correction are in later notes.
 
 ## Next
-NEXT_STEPS
+- **Correct the thumb.** The rendered hand made it plain that the thumb has no metacarpal and flexes like a finger. The ring position, the field and every number above depend on it.
+- **Rerun the single-sensor study and the training set** with the corrected thumb.
+- **Use the context.** Feed the five reference readings to the filter as a quick per-session calibration (mount and gain only), and compare with the context model.
+- **Real data.** One recorded session with ground-truth finger angles (camera hand tracking is enough) would test whether the simulated rig variation is the right size.

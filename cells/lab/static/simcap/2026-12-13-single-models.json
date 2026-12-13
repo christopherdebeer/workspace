@@ -1,0 +1,352 @@
+{
+ "note": "/simcap/a/2026-12-13-rings-and-models.md",
+ "anatomy": "legacy thumb (physics.mjs kinematics); superseded by later anatomy notes",
+ "units": "median / p90 error in flexion units, mean over thumb, index, grasp",
+ "datasets": {
+  "train90": "90 sessions x 60 s, 50 Hz, dorsal rings, couplings cycled tight/natural/independent, seeds 5000-5089",
+  "train300": "300 sessions x 30 s, 50 Hz, dorsal rings, couplings cycled, seeds 6000-6299, with per-session calibration context (5 reference poses, 1 turn)"
+ },
+ "models90": {
+  "data": "train90",
+  "split": "seed % 10: 0-1 test, 2 validation, else train",
+  "lags": [
+   0,
+   5,
+   10,
+   15,
+   20,
+   25,
+   30,
+   35,
+   40,
+   45
+  ],
+  "model": "MLP 256-256 ReLU, Adam, MSE, 40 epochs, best validation median kept",
+  "results": {
+   "sample": {
+    "inputs": 6,
+    "trainRows": 186165,
+    "valMedian": 0.147,
+    "test": {
+     "independent": {
+      "median": 0.15,
+      "p90": 0.352,
+      "perCoordMedian": [
+       0.152,
+       0.164,
+       0.138
+      ]
+     },
+     "natural": {
+      "median": 0.153,
+      "p90": 0.372,
+      "perCoordMedian": [
+       0.148,
+       0.128,
+       0.188
+      ]
+     },
+     "tight": {
+      "median": 0.149,
+      "p90": 0.341,
+      "perCoordMedian": [
+       0.119,
+       0.15,
+       0.183
+      ]
+     }
+    },
+    "seconds": 138.3
+   },
+   "window": {
+    "inputs": 63,
+    "trainRows": 186165,
+    "valMedian": 0.158,
+    "test": {
+     "independent": {
+      "median": 0.154,
+      "p90": 0.376,
+      "perCoordMedian": [
+       0.145,
+       0.175,
+       0.147
+      ]
+     },
+     "natural": {
+      "median": 0.157,
+      "p90": 0.374,
+      "perCoordMedian": [
+       0.147,
+       0.153,
+       0.173
+      ]
+     },
+     "tight": {
+      "median": 0.154,
+      "p90": 0.357,
+      "perCoordMedian": [
+       0.129,
+       0.151,
+       0.191
+      ]
+     }
+    },
+    "seconds": 252.2
+   },
+   "oracle": {
+    "inputs": 63,
+    "trainRows": 186165,
+    "valMedian": 0.144,
+    "test": {
+     "independent": {
+      "median": 0.153,
+      "p90": 0.374,
+      "perCoordMedian": [
+       0.146,
+       0.154,
+       0.16
+      ]
+     },
+     "natural": {
+      "median": 0.156,
+      "p90": 0.375,
+      "perCoordMedian": [
+       0.157,
+       0.134,
+       0.18
+      ]
+     },
+     "tight": {
+      "median": 0.135,
+      "p90": 0.336,
+      "perCoordMedian": [
+       0.112,
+       0.135,
+       0.169
+      ]
+     }
+    },
+    "seconds": 91.8
+   }
+  },
+  "hybrid": {
+   "inputs": 66,
+   "trainRows": 186165,
+   "valMedian": 0.151,
+   "test": {
+    "independent": {
+     "median": 0.148,
+     "p90": 0.364,
+     "perCoordMedian": [
+      0.141,
+      0.151,
+      0.152
+     ]
+    },
+    "natural": {
+     "median": 0.157,
+     "p90": 0.38,
+     "perCoordMedian": [
+      0.152,
+      0.144,
+      0.179
+     ]
+    },
+    "tight": {
+     "median": 0.134,
+     "p90": 0.331,
+     "perCoordMedian": [
+      0.11,
+      0.133,
+      0.169
+     ]
+    }
+   },
+   "seconds": 377.1
+  }
+ },
+ "models300": {
+  "data": "train300",
+  "split": "seed % 10: 0-1 test, 2 validation, else train",
+  "lags": [
+   0,
+   5,
+   10,
+   15,
+   20,
+   25,
+   30,
+   35,
+   40,
+   45
+  ],
+  "model": "MLP 256-256 ReLU, Adam, MSE, 40 epochs, best validation median kept",
+  "results": {
+   "window": {
+    "inputs": 63,
+    "trainRows": 305550,
+    "valMedian": 0.148,
+    "test": {
+     "independent": {
+      "median": 0.149,
+      "p90": 0.367,
+      "perCoordMedian": [
+       0.144,
+       0.162,
+       0.14
+      ]
+     },
+     "natural": {
+      "median": 0.154,
+      "p90": 0.362,
+      "perCoordMedian": [
+       0.141,
+       0.151,
+       0.17
+      ]
+     },
+     "tight": {
+      "median": 0.145,
+      "p90": 0.349,
+      "perCoordMedian": [
+       0.117,
+       0.152,
+       0.172
+      ]
+     }
+    },
+    "seconds": 258.1
+   },
+   "hybrid": {
+    "inputs": 66,
+    "trainRows": 305550,
+    "valMedian": 0.142,
+    "test": {
+     "independent": {
+      "median": 0.147,
+      "p90": 0.361,
+      "perCoordMedian": [
+       0.133,
+       0.169,
+       0.142
+      ]
+     },
+     "natural": {
+      "median": 0.145,
+      "p90": 0.347,
+      "perCoordMedian": [
+       0.125,
+       0.146,
+       0.168
+      ]
+     },
+     "tight": {
+      "median": 0.133,
+      "p90": 0.335,
+      "perCoordMedian": [
+       0.101,
+       0.137,
+       0.178
+      ]
+     }
+    },
+    "seconds": 155.3
+   },
+   "context": {
+    "inputs": 81,
+    "trainRows": 305550,
+    "valMedian": 0.135,
+    "test": {
+     "independent": {
+      "median": 0.153,
+      "p90": 0.381,
+      "perCoordMedian": [
+       0.138,
+       0.159,
+       0.164
+      ]
+     },
+     "natural": {
+      "median": 0.139,
+      "p90": 0.345,
+      "perCoordMedian": [
+       0.123,
+       0.137,
+       0.156
+      ]
+     },
+     "tight": {
+      "median": 0.119,
+      "p90": 0.296,
+      "perCoordMedian": [
+       0.096,
+       0.127,
+       0.143
+      ]
+     }
+    },
+    "seconds": 174.7
+   }
+  }
+ },
+ "filter90": {
+  "exact": {
+   "tight": {
+    "median": 0.055,
+    "p90": 0.168
+   },
+   "natural": {
+    "median": 0.117,
+    "p90": 0.35
+   },
+   "independent": {
+    "median": 0.167,
+    "p90": 0.482
+   }
+  },
+  "nominal": {
+   "tight": {
+    "median": 0.155,
+    "p90": 0.471
+   },
+   "natural": {
+    "median": 0.217,
+    "p90": 0.544
+   },
+   "independent": {
+    "median": 0.229,
+    "p90": 0.543
+   }
+  }
+ },
+ "filter300": {
+  "exact": {
+   "tight": {
+    "median": 0.054,
+    "p90": 0.172
+   },
+   "natural": {
+    "median": 0.114,
+    "p90": 0.344
+   },
+   "independent": {
+    "median": 0.183,
+    "p90": 0.515
+   }
+  },
+  "nominal": {
+   "tight": {
+    "median": 0.159,
+    "p90": 0.448
+   },
+   "natural": {
+    "median": 0.196,
+    "p90": 0.482
+   },
+   "independent": {
+    "median": 0.241,
+    "p90": 0.563
+   }
+  }
+ }
+}

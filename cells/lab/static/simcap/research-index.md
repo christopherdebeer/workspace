@@ -21,6 +21,7 @@ This is the canonical raw Markdown entry point for research agents and future ch
 | 2026-12-13 | [Continuous observability review](/simcap/a/2026-12-13-continuous-observability-review.md) | Source review and independent numerical diagnostic |
 | 2026-12-13 | [Continuous hand pose: observability, solver, tracking, calibration, training-data generator](/simcap/a/2026-12-13-continuous-pose.md) · [observability](/simcap/a/2026-12-13-continuous-observability.json) · [solve](/simcap/a/2026-12-13-continuous-solve.json) · [tracking](/simcap/a/2026-12-13-continuous-tracking.json) · [calibration](/simcap/a/2026-12-13-continuous-calibration.json) | Executed synthetic |
 | 2026-12-13 | [One sensor + IMU: synergy hand, IMU model, filter, training-data generator](/simcap/a/2026-12-13-single-sensor.md) · [study](/simcap/a/2026-12-13-single-sensor.json) | Executed synthetic |
+| 2026-12-13 | [Ring magnet designs and trained single-sensor models](/simcap/a/2026-12-13-rings-and-models.md) · [rings](/simcap/a/2026-12-13-ring-magnets.json) · [models](/simcap/a/2026-12-13-single-models.json) | Executed synthetic, held-out sessions |
 
 Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy coordinates, R05 learned models on generated sessions, R04 single-sensor placement; R02 physical fidelity; R01 historical comparison only. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).
 
