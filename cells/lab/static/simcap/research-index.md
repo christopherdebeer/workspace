@@ -1,5 +1,5 @@
 # SIMCAP — research archive
-Created and last updated: 2026-12-12.
+Created: 2026-12-12. Last updated: 2026-12-13.
 This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. Every dated note remains available; the index and active programme are maintained.
 
 | Date (UTC) | Record | Evidence type |
@@ -19,4 +19,6 @@ This is the canonical raw Markdown entry point for research agents and future ch
 | 2026-12-13 | [Progress and direction review; tinyNeDO applicability](/simcap/a/2026-12-13-direction-review.md) | Archive and source review, no new runs |
 | 2026-12-13 | [Independent magnet layout and wear search](/simcap/a/2026-12-13-wear-layout.md) | Executed synthetic screen and moving-wrist transfer |
 
-Current focus: R01 real capture grounding; R02 physical fidelity; R03 calibration. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).
+| 2026-12-13 | [Continuous observability review](/simcap/a/2026-12-13-continuous-observability-review.md) | Source review and independent numerical diagnostic |
+
+Current focus: R02 physical fidelity, R04 continuous observability, R05 continuous inverse and R06 continuous truth corpus; R01 historical comparison only. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).

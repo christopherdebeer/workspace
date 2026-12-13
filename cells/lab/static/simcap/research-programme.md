@@ -54,3 +54,7 @@ Owner direction: independently explore the virtual plant, sensors and estimators
 [Direction review](/simcap/a/2026-12-13-direction-review.md) (Claude): proposes reproducing the real compound-chord failure in the plant before further virtual screening, starting R04 observability with nuisances as signal ratios, evaluating calibration policy and decoder together on locked held-out rigs, and updating the status table. tinyNeDO's self-supervised residual training may transfer to R05; its architecture does not.
 
 [Independent mounts and wear](/simcap/a/2026-12-13-wear-layout.md): use designed geometry plus persistent wear state per digit. R04 now has a held-out polarity and placement screen, and R06 can export training bursts at reproducible wear checkpoints. Local layout improvement transfers partially to a moving wrist. Contact constraints, repeated activity-dependent slips, individualized tolerances and wear-diverse decoder training remain open.
+
+
+## Continuous-pose direction · 13 December 2026
+[Independent observability review](/simcap/a/2026-12-13-continuous-observability-review.md): R04 has an exploratory continuous 6×5 Jacobian baseline and explicit single-sensor ambiguities. The binary wear-selected layout has lower median minimum singular value than neutral. Prioritise native Jacobian, collision and nuisance-aware sensor topology experiments, exact continuous truth exports (R06), then continuous inverses (R05). R01 remains comparison-only in the virtual-first programme. No deployment changed.
