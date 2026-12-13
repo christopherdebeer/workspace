@@ -92,3 +92,8 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 - **Coupling:** real M, R and L spread half as much as `natural` assumed; MCP–PIP disagreement is 1.5× larger. A fitted `measured` coupling is added. Index plus grasp is near-optimal (96.2% vs 96.8% for the best two components).
 - **Prior:** training on real people beats training on the authored hand on held-out people (.079 vs .132 dorsal, rig known). The fitted coupling closes about a third of the gap; the rest is mostly the thumb prior.
 - **Next:** a versioned v3 hand (ranges, measured coupling, real-pose prior), Ninapro DB9 for DIP and thumb.
+
+[BSL handshapes](/simcap/a/2026-12-13-bsl-handshapes.md) (Claude; owner question). 28 BSL SignBank handshapes (91% of dictionary entries) authored as joint angles, classified from one held palm reading. Fingerspelling is two-handed and out of scope.
+- **Accuracy:** about 50% over 28 handshapes, 72% for numbers 1–9 (ceiling); five enrolment examples per handshape come close to the ceiling.
+- **Limit:** how consistently a handshape is made, not sensor noise; at a quarter of the assumed variation numbers reach 98% and the inventory 80%. Thumb-only and spread-only pairs are the confusions.
+- **Next:** measured templates and variation from BSLDict clips; a sign-level eval with IMU orientation and movement.
