@@ -7,7 +7,7 @@
 // filt_* columns are derived from those inputs alone (physics filter, nominal rig): deployable. Everything else is truth.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {JOINTS} from '../client/simcap/pose.mjs';
-import {COORDS, COUPLING, singleSession, singleFrames, trackSingle, nominalRig} from '../client/simcap/single.mjs';
+import {COORDS, COUPLING, singleSession, singleFrames, trackSingle, nominalRig, singleCalibrationFrames} from '../client/simcap/single.mjs';
 import {IMU_DEFAULTS, earthFrom} from '../client/simcap/imu.mjs';
 import {EARTH} from '../client/simcap/model.js';
 const [out, NS='20', SEC='60', HZ='50', side='palmar', coupling='mix', FIRST='5000']=process.argv.slice(2);
@@ -23,7 +23,12 @@ for(let k=0;k<+NS;k++){
   const rows=fr.map((f,i)=>[f.t.toFixed(4),...f.pose.map(v=>v.toFixed(3)),...f.coords.map(v=>v.toFixed(4)),...f.fingers.map(v=>v.toFixed(4)),
     ...f.attitude.map(v=>v.toFixed(2)),...f.gyro.map(v=>v.toFixed(3)),...f.accel.map(v=>v.toFixed(4)),...f.reading.map(v=>v.toFixed(3)),...est[i].q.map(v=>v.toFixed(4)),...earthFrom(f.R,est[i].heading).map(v=>v.toFixed(3)),+f.rail,(1000*f.clearance).toFixed(1)].join(','));
   writeFileSync(`${out}/session-${seed}.csv`, [head.join(','),...rows].join('\n')+'\n');
-  writeFileSync(`${out}/session-${seed}.json`, JSON.stringify({seed, side, coupling:cp, couplingSpec:COUPLING[cp], mounts:s.mounts, sensor:s.sensors[0], wrist:s.wrist, rig:s.rig, imu:IMU_DEFAULTS, earth_uT:EARTH}, null, 1));
+  // calibration context: the wearer holds five reference poses (roughly, with this session's coupling); each reading
+  // averaged, with Earth removed by the heading the routine recovers (taken as exact here; the routine finds it to ~1°)
+  const refs=[[.05,.05,.05],[1,1,1],[1,.05,.05],[.05,1,.05],[.05,.05,1]];
+  const cal=singleCalibrationFrames(s, refs, {turns:1});
+  const context=cal.flatMap(f=>{ const e=earthFrom(f.R, f.truthHeading); return f.y.map((v,j)=>+(v-e[j]*s.sensors[0].gain[j]).toFixed(3)); });
+  writeFileSync(`${out}/session-${seed}.json`, JSON.stringify({seed, side, coupling:cp, contextPoses:refs, context, couplingSpec:COUPLING[cp], mounts:s.mounts, sensor:s.sensors[0], wrist:s.wrist, rig:s.rig, imu:IMU_DEFAULTS, earth_uT:EARTH}, null, 1));
   list.push({seed, coupling:cp, rows:fr.length, rails:fr.filter(f=>f.rail).length, nearField:fr.filter(f=>f.clearance<.006).length});
 }
 writeFileSync(`${out}/manifest.json`, JSON.stringify({generator:'cells/lab/devtools/simcap-single-data.mjs', date:new Date().toISOString().slice(0,10), side, coupling, hz:+HZ, seconds:+SEC,

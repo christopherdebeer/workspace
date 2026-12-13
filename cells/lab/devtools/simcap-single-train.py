@@ -10,6 +10,8 @@ sensor offsets, IMU biases and motions are all unseen. numpy only.
   window+oracle Earth (reference, not deployable): the window with the true Earth field subtracted
   hybrid:      the window with the physics filter's Earth estimate subtracted, plus the filter's three coordinates
                (filt_* columns: derived from the inputs alone, deployable): a learned correction on the filter
+  context:     hybrid plus the session's calibration context (five reference poses' readings, Earth removed): the
+               model adapts to the wearer's rig from a short routine instead of solving for ring mounts
 """
 import sys, os, json, glob, csv, time
 import numpy as np
@@ -36,7 +38,7 @@ def features(rows, col, meta, kind):
     mag = rows[:, [col['mag_x_uT'], col['mag_y_uT'], col['mag_z_uT']]]
     if kind == 'oracle':
         mag = mag - earth_in_hand(rows[:, col['yaw']], rows[:, col['pitch']], rows[:, col['roll']], meta['earth_uT'])
-    if kind == 'hybrid':   # Earth as the physics filter's heading predicts it: derived from the inputs, deployable
+    if kind in ('hybrid', 'context'):   # Earth as the physics filter's heading predicts it: derived from the inputs, deployable
         mag = mag - rows[:, [col['filt_earth_x_uT'], col['filt_earth_y_uT'], col['filt_earth_z_uT']]]
     acc = rows[:, [col['accel_x'], col['accel_y'], col['accel_z']]]; acc = acc/np.linalg.norm(acc, axis=1, keepdims=True)
     gyr = rows[:, [col['gyro_x_dps'], col['gyro_y_dps'], col['gyro_z_dps']]]/100
@@ -44,7 +46,9 @@ def features(rows, col, meta, kind):
     if kind == 'sample': X = per
     else:
         idx = np.arange(len(rows)); parts = [per[np.maximum(idx-l, 0)] for l in LAGS]
-        X = np.concatenate(parts+[gyr]+([rows[:, [col['filt_thumb'], col['filt_index'], col['filt_grasp']]]] if kind == 'hybrid' else []), 1)
+        extra = [rows[:, [col['filt_thumb'], col['filt_index'], col['filt_grasp']]]] if kind in ('hybrid', 'context') else []
+        if kind == 'context': extra.append(np.repeat(np.array(meta['context'])[None, :]/200, len(rows), 0))
+        X = np.concatenate(parts+[gyr]+extra, 1)
     y = rows[:, [col['coord_thumb'], col['coord_index'], col['coord_grasp']]]
     keep = (rows[:, col['rail']] == 0) & (rows[:, col['clearance_mm']] >= 6) & (np.arange(len(rows)) >= LAGS[-1])
     return X[keep], y[keep]
