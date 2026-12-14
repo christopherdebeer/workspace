@@ -13,6 +13,11 @@ read another service's database — they call its commands or react to its event
   - `oauth.ts` - OAuth 2.1 handlers (DCR, consent, token, PKCE, refresh, device)
   - `webauthn.ts` - passkey register/authenticate (uses `@simplewebauthn/server`; kept out of unit tests)
   - `ui.ts` - passkey authorize/device-approval HTML page
+- `mail/` - Mail (ADR-0101): routeless; `sendSystem` (platform mail from no-reply@, peers only) + `resolveAddress`; gateway tools `mint`/`addresses`/`retire`/`allow`/`intake`/`approve`/`deliver`/`claim`/`grantVanity`; `peekApproval`/`approveByToken` for auth's held-mail page; handles `auth.email.verified` (owner's default sender)
+  - `inbound.ts` - recipient resolution; `receive.ts` - parse (mailparser), reply relay, intake modes (owner/screen/open, hold queue)
+  - `deliver.ts` - destinations: forward (with reply threads), fact (`mail.received` → workspace), cell `onMail`; held notices; `relay.ts` - MIME composition (nodemailer)
+  - `address.ts` - readable random IDs (themed word list), vanity policy, reserved/system names
+  - `templates.ts` - verify/recovery/signin/notice; `store.ts` - address rows + rate counters; `ses.ts` - lazy SES client (`__setSes`)
 - `documents/` - Example cell with DynamoDB persistence; calls `render` and emits `document.created`
   - `service.ts` - `defineService({ name, commands, events })` entry (exports `handler`)
   - `handlers.ts` - Command implementations

@@ -9,7 +9,8 @@
  */
 import { defineService } from '../../platform/runtime';
 import { workspaceHttpGuard } from './http-guard';
-import { createWorkspaceCommands, createSubstrateWriteHandler, createTendHandler, createMachineTickHandler, createCellLifecycleHandler, createDataFileMirrorHandler, createFactReactionHandler, createReindexHandler, createCapabilityTouchHandler, dynamoDeps } from './handlers';
+import { createWorkspaceCommands, createSubstrateWriteHandler, createTendHandler, createMachineTickHandler, createCellLifecycleHandler, createDataFileMirrorHandler,
+  createMailReceivedHandler, createFactReactionHandler, createReindexHandler, createCapabilityTouchHandler, dynamoDeps } from './handlers';
 
 const commands = createWorkspaceCommands(dynamoDeps);
 
@@ -53,6 +54,9 @@ export const handler = defineService({
       'cell.delete.requested': createCellLifecycleHandler(dynamoDeps),
       // ADR-0027 Inc 2: a cell data blob mirrors into a `file` fact in the uploader's slice.
       'cell.data.changed': createDataFileMirrorHandler(dynamoDeps),
+      // ADR-0101: inbound mail (source pinned to `mail`) → `email` fact in the owner's slice.
+      'mail.received': createMailReceivedHandler(dynamoDeps),
+      'mail.held.released': createMailReceivedHandler(dynamoDeps),
       // ADR-0030/0031: the async, chunked semantic-search backfill — one page per
       // invocation, chaining itself until the slice is embedded + similarTo-linked.
       'workspace.reindex.requested': createReindexHandler(dynamoDeps),

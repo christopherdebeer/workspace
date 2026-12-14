@@ -52,7 +52,14 @@ const NO_STORE = { 'cache-control': 'no-store' };
 /** Tier-1 (kernel) cells whose commands are dispatchable. Few, reviewed, IAM-granted. */
 // auth contributes only its small token-management vocabulary (tokens/mint/
 // revoke) — the OAuth plumbing stays on its own HTTP routes.
-const PROVIDERS = ['workspace', 'cells', 'auth'] as const;
+// mail (ADR-0101) contributes its inbox-address tools where it is deployed —
+// optional, since a stack without a mail domain has no mail service.
+const CORE_PROVIDERS = ['workspace', 'cells', 'auth'] as const;
+const OPTIONAL_PROVIDERS = ['mail'] as const;
+const providers = (ctx: ServiceContext): readonly string[] => [
+  ...CORE_PROVIDERS,
+  ...OPTIONAL_PROVIDERS.filter((p) => Boolean(ctx.config.registry?.[p])),
+];
 
 /** Sentinel target for the capability menu. */
 const CATALOG = '$catalog';
@@ -220,7 +227,7 @@ async function resolveTarget(ctx: ServiceContext, target: string): Promise<Capab
   if (dot < 1) return null;
   const cell = target.slice(0, dot);
   const command = target.slice(dot + 1);
-  if (!(PROVIDERS as readonly string[]).includes(cell) || !command) return null;
+  if (!providers(ctx).includes(cell) || !command) return null;
   const res = await ctx.serviceClient(cell).command<{ tools: ProviderTool[] }>('describeTools', {});
   const d = res?.tools?.find((t) => t.name === command);
   if (!d) return null;
@@ -239,7 +246,7 @@ async function resolveTarget(ctx: ServiceContext, target: string): Promise<Capab
 async function buildCatalog(ctx: ServiceContext): Promise<CatalogEntry[]> {
   const caps: CatalogEntry[] = [];
 
-  for (const cell of PROVIDERS) {
+  for (const cell of providers(ctx)) {
     try {
       const res = await ctx.serviceClient(cell).command<{ tools: ProviderTool[] }>('describeTools', {});
       for (const t of res?.tools ?? []) {
@@ -963,7 +970,7 @@ const tools: Record<string, McpToolDefinition> = {
   read: {
     title: 'Observe the substrate',
     description:
-      'Observe a parc.land substrate capability (side-effect-free), or discover them. Pass target="$catalog" (or omit target) to list every capability you can read/act on, as data — always current, no reconnect; the grouped one-line menu is the default, {detail:"full"} adds every schema. The self-model surfaces: "$catalog" (capabilities), "$types" (the type vocabulary — how to open/edit/render a fact of each type, and which cell manages it), "$graph" (the Reference projection — authored + derived edges), "$grants" (the authority self-model — what you may see and do), and "$cells" (each accessible cell\'s contract — the types it publishes, surfaces it backs, and substrate it may touch). Admins (platform:* scope): read("platform.logs", { service }) tails a tier-1 service\'s logs (auth/workspace/gateway/dispatch/cells), redacted.',
+      'Observe a parc.land substrate capability (side-effect-free), or discover them. Pass target="$catalog" (or omit target) to list every capability you can read/act on, as data — always current, no reconnect; the grouped one-line menu is the default, {detail:"full"} adds every schema. The self-model surfaces: "$catalog" (capabilities), "$types" (the type vocabulary — how to open/edit/render a fact of each type, and which cell manages it), "$graph" (the Reference projection — authored + derived edges), "$grants" (the authority self-model — what you may see and do), and "$cells" (each accessible cell\'s contract — the types it publishes, surfaces it backs, and substrate it may touch). Admins (platform:* scope): read("platform.logs", { service }) tails a tier-1 service\'s logs (auth/workspace/gateway/dispatch/cells/mail), redacted.',
     inputSchema: READ_SCHEMA,
     // Permissive outputSchema so spec-strict clients surface `structuredContent`
     // (read returns a different object per target — a generic object shape).

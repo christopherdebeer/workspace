@@ -14,7 +14,7 @@ import {
 } from '@simplewebauthn/server';
 import type { AuthenticatorTransportFuture } from '@simplewebauthn/server';
 import type { ServiceContext, ServiceHttpRequest, ServiceHttpResponse } from '../../platform/runtime';
-import { AuthStore, generateId } from './store';
+import { AuthStore, generateId, sha256 } from './store';
 
 export interface WebAuthnConfig {
   rpName: string;
@@ -22,31 +22,8 @@ export interface WebAuthnConfig {
   rpId?: string;
 }
 
-/**
- * Usernames the platform reserves — nobody may register them. A username becomes
- * the owner segment of a cell's subdomain AND an identity other users share facts
- * to, so a lookalike (`admin`, `support`, `official`) is a phishing/impersonation
- * surface, and platform-role names (`guest`, `public`, `system`, `parc`) are
- * claimed for platform use (the anonymous public reader, the grant audiences,
- * held namespaces). Compared case-insensitively; the register regex already
- * forces lowercase alnum, so this is the semantic layer on top of the syntactic
- * one. Not a collision check — reserved names may be unregistered yet still barred.
- */
-export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
-  // platform roles / audiences / held namespaces
-  'guest', 'public', 'anonymous', 'everyone', 'system', 'parc', 'owner', 'group', 'null', 'undefined', 'none',
-  // administrative / trust-signalling lookalikes
-  'admin', 'administrator', 'root', 'superuser', 'sysadmin', 'moderator', 'mod', 'staff', 'official', 'support',
-  'help', 'security', 'abuse', 'billing', 'team', 'operator',
-  // reserved infra / routing labels
-  'api', 'www', 'mail', 'smtp', 'ftp', 'ns', 'dns', 'cdn', 'app', 'apps', 'cell', 'cells', 'kernel', 'dispatch',
-  'auth', 'oauth', 'login', 'logout', 'register', 'mcp', 'well', 'static', 'assets',
-]);
-
-/** Is this username claimed by the platform (case-insensitive)? */
-export function isReservedUsername(username: string): boolean {
-  return RESERVED_USERNAMES.has(username.trim().toLowerCase());
-}
+export { RESERVED_USERNAMES, isReservedUsername } from '../../platform/runtime/usernames';
+import { isReservedUsername } from '../../platform/runtime/usernames';
 
 function originOf(req: ServiceHttpRequest): string {
   const u = new URL(req.url);
@@ -248,4 +225,87 @@ export async function handleAuthVerify(
     console.warn('[webauthn] auth: error', { error: (err as Error).message, credentialRpId: credential.rpId, rpId, origin });
     return json({ error: `Auth failed: ${(err as Error).message} (expectedRPID=${rpId}, expectedOrigin=${origin}, credentialRpId=${credential.rpId ?? 'null'})` }, 400);
   }
+}
+
+// ─── Account recovery (ADR-0101 phase 1b) ───────────────────────────
+// A recovery link (`/auth/recover?t=`) carries a single-use token mailed to the
+// user's verified address. These two ceremonies register a NEW passkey on the
+// EXISTING user; nothing else about the account changes. The token is only
+// peeked at options time and consumed after the passkey verifies, so a failed
+// ceremony doesn't burn the link, and a link can add at most one passkey.
+
+export async function handleRecoverOptions(
+  req: ServiceHttpRequest,
+  store: AuthStore,
+  config: WebAuthnConfig,
+): Promise<ServiceHttpResponse> {
+  const { token } = req.json<{ token?: string }>();
+  const rec = token ? await store.peekOneTimeToken(sha256(token), 'recover') : null;
+  if (!rec) return json({ error: 'This recovery link has expired or was already used. Ask for a new one.' }, 400);
+  const user = await store.getUserById(rec.userId);
+  if (!user) return json({ error: 'This recovery link has expired or was already used. Ask for a new one.' }, 400);
+  const rpId = rpIdOf(req, config);
+  const existing = await store.getCredentialsByUserId(user.id, rpId);
+  const options = await generateRegistrationOptions({
+    rpName: config.rpName,
+    rpID: rpId,
+    userName: user.username,
+    // Same user handle as the original registration, so authenticators treat
+    // the new passkey as belonging to the same account.
+    userID: new TextEncoder().encode(user.id),
+    attestationType: 'none',
+    excludeCredentials: existing.map((c) => ({ id: c.id, transports: c.transports as AuthenticatorTransportFuture[] | undefined })),
+    authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+  });
+  const challengeId = generateId();
+  await store.saveChallenge(challengeId, options.challenge, 'recovery', user.id);
+  return json({ options, challengeId, username: user.username });
+}
+
+export async function handleRecoverVerify(
+  req: ServiceHttpRequest,
+  ctx: ServiceContext,
+  store: AuthStore,
+  config: WebAuthnConfig,
+): Promise<ServiceHttpResponse> {
+  const { challengeId, token, response } = req.json<{ challengeId?: string; token?: string; response?: unknown }>();
+  const rpId = rpIdOf(req, config);
+  const origins = allowedOrigins(req);
+  const challenge = challengeId ? await store.getChallenge(challengeId) : null;
+  if (!challenge || challenge.type !== 'recovery' || !challenge.userId) return json({ error: 'Invalid or expired challenge' }, 400);
+  const peek = token ? await store.peekOneTimeToken(sha256(token), 'recover') : null;
+  if (!peek || peek.userId !== challenge.userId) return json({ error: 'This recovery link has expired or was already used.' }, 400);
+
+  let verification;
+  try {
+    verification = await verifyRegistrationResponse({
+      response: response as never,
+      expectedChallenge: challenge.challenge,
+      expectedOrigin: origins,
+      expectedRPID: rpId,
+    });
+  } catch (err) {
+    return json({ error: `Recovery failed: ${(err as Error).message}` }, 400);
+  }
+  if (!verification.verified || !verification.registrationInfo) return json({ error: 'Passkey verification failed' }, 400);
+
+  // Single use, enforced atomically: whoever consumes the token adds the passkey.
+  const rec = await store.consumeOneTimeToken(sha256(token as string), 'recover');
+  if (!rec || rec.userId !== challenge.userId) return json({ error: 'This recovery link has expired or was already used.' }, 400);
+
+  const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
+  await store.saveCredential({
+    id: credential.id,
+    userId: rec.userId,
+    publicKey: credential.publicKey,
+    counter: credential.counter,
+    transports: credential.transports as string[] | undefined,
+    deviceType: credentialDeviceType,
+    backedUp: credentialBackedUp,
+    rpId,
+  });
+  await store.deleteChallenge(challenge.id);
+  const sessionId = await store.createSession(rec.userId);
+  await ctx.events.emit('auth.user.recovered', { userId: rec.userId });
+  return json({ verified: true, sessionId });
 }

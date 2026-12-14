@@ -59,7 +59,28 @@ export interface User {
   id: string;
   username: string;
   created_at: string;
+  /** Verified contact email (ADR-0101 §8): verification, recovery. */
+  email?: string | null;
+  email_verified_at?: string | null;
 }
+
+/** Single-use, expiring tokens mailed to a user (only the sha256 is stored). */
+export type OneTimePurpose = 'email-verify' | 'recover';
+export interface OneTimeToken {
+  purpose: OneTimePurpose;
+  userId: string;
+  /** The address the token was sent to (email-verify: the one being verified). */
+  email: string;
+  expiresAt: string;
+}
+export const EMAIL_VERIFY_TTL_MS = 30 * 60 * 1000;
+export const RECOVER_TTL_MS = 15 * 60 * 1000;
+
+/** Canonical form of an email for lookup/uniqueness. */
+export function normaliseEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+export const EMAIL_RE = /^[^\s@<>()",;:]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
 
 export interface StoredCredential {
   id: string;
@@ -219,6 +240,19 @@ export interface AuthStore {
   createUser(id: string, username: string): Promise<void>;
   getUserByUsername(username: string): Promise<User | null>;
   getUserById(id: string): Promise<User | null>;
+  /**
+   * Bind a verified email to a user: claims the EMAIL# index (unique across
+   * users) and releases the user's previous address. False if another user
+   * holds it.
+   */
+  setVerifiedEmail(userId: string, email: string): Promise<boolean>;
+  getUserByEmail(email: string): Promise<User | null>;
+  /** Store a one-time token by its hash. */
+  saveOneTimeToken(hash: string, token: OneTimeToken): Promise<void>;
+  /** Read without consuming (null if absent, expired, or another purpose). */
+  peekOneTimeToken(hash: string, purpose: OneTimePurpose): Promise<OneTimeToken | null>;
+  /** Atomically delete and return (null if absent, expired, or another purpose). */
+  consumeOneTimeToken(hash: string, purpose: OneTimePurpose): Promise<OneTimeToken | null>;
   // credentials
   saveCredential(cred: SaveCredentialInput): Promise<void>;
   getCredentialsByUserId(userId: string, rpId?: string): Promise<StoredCredential[]>;
