@@ -33,6 +33,28 @@ export interface AddressRecord {
   grantedBy?: string;
   createdAt: string;
   retiredAt?: string;
+  /**
+   * Extra senders this address accepts beyond the owner's verified email:
+   * exact addresses (`a@b.com`) or whole domains (`@b.com`). Edited only by the
+   * owner (`mail.allow`); kept in the mail table, never in the slice, so
+   * nothing written to the slice can widen intake.
+   */
+  allowSenders?: string[];
+}
+
+const SENDER_RULE = /^(?:[^\s@<>()",;:]+@|@)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
+
+/** Normalise and validate an allow-list entry: `a@b.com` or `@b.com`. */
+export function normaliseSenderRule(rule: string): string | null {
+  const r = rule.trim().toLowerCase();
+  return SENDER_RULE.test(r) && r.length <= 254 ? r : null;
+}
+
+/** Does `sender` (a bare address) match any rule? */
+export function senderMatches(sender: string, rules: string[]): boolean {
+  const s = sender.trim().toLowerCase();
+  const domain = s.slice(s.lastIndexOf('@'));
+  return rules.some((r) => (r.startsWith('@') ? r === domain : r === s));
 }
 
 /** Park/nature-themed words for readable IDs: short, unambiguous, inoffensive. */

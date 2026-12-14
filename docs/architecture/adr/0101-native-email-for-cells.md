@@ -117,9 +117,23 @@ sender ─SMTP─▶ SES (us-east-1, receipt rule set)
                        ├─ resolve local part → {owner, cellId}
                        ├─ sender allow-list check
                        ├─ parse (mailparser), attachments → S3
-                       ├─ write fact mail/in/<cellId|inbox>/<id>  (type: email)
-                       └─ if the cell declares onMail: cells.callCellTool
+                       └─ emit mail.received ─▶ workspace writes
+                          mail/in/<local>/<sesMessageId>  (type: email)
+                       (phase 3: if the cell declares onMail: cells.callCellTool)
 ```
+
+*As built (phase 2).* The mail service never touches the substrate: it emits
+`mail.received {owner, key, value, tags}` and the workspace handler writes the
+fact. The route pins `source` to `mail` (IAM-attested) and the handler
+re-checks it, accepting only keys under `mail/in/`. This keeps the call graph
+acyclic (workspace already reaches auth, auth reaches mail). The key is
+`mail/in/<local>/<sesMessageId>`, so a cell's addresses group by local part.
+The owner's verified account email (auth's recovery email) reaches mail as
+`auth.email.verified` and is the default allowed sender; `mail.verify` for
+extra addresses is folded into `mail.allow` for now. The HTML part and
+attachments are written to the mail bucket (`bodies/`, `attachments/`) and the
+fact carries their refs; `text` is capped at 64 KB (`textTruncated`).
+Untrusted is the tag `untrusted` on the fact (`_meta.tags`).
 
 - **The fact is always written first** ("reference, not copy"). Value:
   `{from, to, subject, text, html?, date, messageId, inReplyTo?, thread?,
@@ -174,17 +188,16 @@ past the owner-only allow-list, but only for replies on that token. This is
 psst's IN/OUT thread model, kept as substrate facts and edges instead of a
 private table.
 
-SES leaves the **sandbox** only after a production-access request on the
-account, which is needed for any recipient who is not verified. Phase 4 sends
-only to the owner's addresses, which are verified as SES identities, so it
-works in the sandbox. Phase 5 needs the request.
+The account already has SES **production access** in us-east-1 (granted for
+psst.im: 10,000 a day, 5 a second), so no phase waits on a sandbox exit. The
+grants, caps and suppression list are what protect reputation.
 
 ### 5. Verified owner addresses
 
 Owners register their own addresses with `mail.verify`, which sends a
 confirmation link through SES. Those addresses do three things: they are
 senders allowed to every address the owner holds, they are recipients that
-need no grant, and (while in the sandbox) they are SES-verified identities.
+need no grant.
 
 ### 6. DNS, and taking over the apex MX
 
@@ -259,9 +272,8 @@ sends from `no-reply@parc.land` with fixed templates (`verify`, `recovery`,
   adds at most one passkey.
 - *Events:* `auth.email.verified`, `auth.user.recovered`.
 - *Not yet:* removing old passkeys after a recovery (a lost device may be a
-  stolen one), and a settings surface in home for the recovery address. In the SES sandbox, `sendSystem` reaches
-only verified recipients; real signups need production access (phase 5's
-request can be made as soon as phase 1b is ready).
+  stolen one), and a settings surface in home for the recovery address. SES is already in
+production in us-east-1, so `sendSystem` reaches any recipient.
 
 ## Phases
 
@@ -269,17 +281,20 @@ request can be made as soon as phase 1b is ready).
    receipt rule set, mail bucket, the `mail` service with `sendSystem` and
    `resolveAddress`, seeded system/reserved rows, the vanity policy, inbound
    summaries (logged, not yet written). *DNS: DKIM, MAIL FROM, SPF, DMARC.*
-1b. **Auth mail:** verified email on the auth user, verification and recovery
-   flows calling `mail.sendSystem`; SES production-access request.
-2. **Inbound to the slice:** apex MX record + activate the rule set, `mail.mint`,
-   `mail.verify`, owner-only intake, `email` facts and type, subscriptions
-   work.
+1b. **Auth mail (built):** verified email on the auth user, verification and
+   recovery flows calling `mail.sendSystem`.
+2. **Inbound to the slice (built):** `mail.mint`, `mail.addresses`,
+   `mail.retire`, `mail.allow` as gateway tools; owner-only intake (DMARC pass
+   + owner email or allow-list); `email` facts via `mail.received`. Going live
+   is manual: the apex MX record, then activating the rule set
+   (`aws ses set-active-receipt-rule-set --rule-set-name parc-mail-production`)
+   once no other set is active in us-east-1.
 3. **Cells:** cell-bound addresses, `onMail` delivery, an `email` type
    renderer in home.
 4. **Outbound to the owner:** `mail.send` plus `mail.send.requested`, rate
-   limits, suppression, `mail/out` facts. Works in the SES sandbox.
-5. **Any recipient:** `mail.grant`, threads with sub-address tokens, SES
-   production access, bounce and complaint handling, DMARC to `quarantine`.
+   limits, suppression, `mail/out` facts.
+5. **Any recipient:** `mail.grant`, threads with sub-address tokens, bounce
+   and complaint handling, DMARC to `quarantine`.
 
 ## Consequences
 

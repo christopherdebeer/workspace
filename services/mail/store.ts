@@ -16,11 +16,19 @@ export interface MailStore {
   bump(key: string, ttl: number): Promise<number>;
   /** Idempotently write the system/reserved rows. */
   seed(now: string): Promise<void>;
+  /** Replace mutable fields of an existing row (state, retiredAt, label, allowSenders). */
+  updateAddress(local: string, patch: Partial<Pick<AddressRecord, 'state' | 'retiredAt' | 'label' | 'allowSenders'>>): Promise<void>;
+  /** An owner's addresses, newest first. */
+  listAddresses(owner: string): Promise<AddressRecord[]>;
+  /** The owner's verified account email (from auth.email.verified), if known. */
+  getOwnerEmail(owner: string): Promise<string | undefined>;
+  setOwnerEmail(owner: string, email: string): Promise<void>;
 }
 
 export function createMemoryMailStore(): MailStore & { rows: Map<string, AddressRecord> } {
   const rows = new Map<string, AddressRecord>();
   const counters = new Map<string, number>();
+  const ownerEmails = new Map<string, string>();
   const store = {
     rows,
     async getAddress(local: string) {
@@ -38,6 +46,19 @@ export function createMemoryMailStore(): MailStore & { rows: Map<string, Address
     },
     async seed(now: string) {
       for (const r of seedRecords(now)) await store.claimAddress(r);
+    },
+    async updateAddress(local: string, patch: Partial<AddressRecord>) {
+      const r = rows.get(local);
+      if (r) rows.set(local, { ...r, ...patch });
+    },
+    async listAddresses(owner: string) {
+      return [...rows.values()].filter((r) => r.owner === owner).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    async getOwnerEmail(owner: string) {
+      return ownerEmails.get(owner);
+    },
+    async setOwnerEmail(owner: string, email: string) {
+      ownerEmails.set(owner, email);
     },
   };
   return store;
@@ -72,6 +93,12 @@ export function createDynamoMailStore(table: string): MailStore {
             ConditionExpression: 'attribute_not_exists(pk)',
           })
           .promise();
+        // Owner index: one row per address under the owner, for listing.
+        if (rec.owner) {
+          await getClient()
+            .put({ TableName: table, Item: { pk: `OWNER#${rec.owner}`, sk: `ADDR#${rec.createdAt}#${rec.local}`, local: rec.local } })
+            .promise();
+        }
         return true;
       } catch (err) {
         if ((err as { code?: string }).code === 'ConditionalCheckFailedException') return false;
@@ -93,6 +120,49 @@ export function createDynamoMailStore(table: string): MailStore {
     },
     async seed(now) {
       for (const r of seedRecords(now)) await store.claimAddress(r);
+    },
+    async updateAddress(local, patch) {
+      const names: Record<string, string> = {};
+      const values: Record<string, unknown> = {};
+      const sets: string[] = [];
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === undefined) continue;
+        names[`#${k}`] = k;
+        values[`:${k}`] = v;
+        sets.push(`#${k} = :${k}`);
+      }
+      if (!sets.length) return;
+      await getClient()
+        .update({
+          TableName: table,
+          Key: { pk: `ADDR#${local}`, sk: 'ADDR' },
+          UpdateExpression: `SET ${sets.join(', ')}`,
+          ConditionExpression: 'attribute_exists(pk)',
+          ExpressionAttributeNames: names,
+          ExpressionAttributeValues: values,
+        })
+        .promise();
+    },
+    async listAddresses(owner) {
+      const res = await getClient()
+        .query({
+          TableName: table,
+          KeyConditionExpression: 'pk = :pk AND begins_with(sk, :p)',
+          ExpressionAttributeValues: { ':pk': `OWNER#${owner}`, ':p': 'ADDR#' },
+          ScanIndexForward: false,
+          Limit: 200,
+        })
+        .promise();
+      const locals = (res.Items ?? []).map((i) => String(i.local));
+      const recs = await Promise.all(locals.map((l) => store.getAddress(l)));
+      return recs.filter((r): r is AddressRecord => !!r && r.owner === owner);
+    },
+    async getOwnerEmail(owner) {
+      const res = await getClient().get({ TableName: table, Key: { pk: `OWNER#${owner}`, sk: 'EMAIL' } }).promise();
+      return res.Item?.email as string | undefined;
+    },
+    async setOwnerEmail(owner, email) {
+      await getClient().put({ TableName: table, Item: { pk: `OWNER#${owner}`, sk: 'EMAIL', email } }).promise();
     },
   };
   return store;
