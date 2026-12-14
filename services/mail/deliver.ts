@@ -18,7 +18,7 @@
  * sign-in before approving the sender (auth's /auth/mail/approve).
  */
 import { createHash, randomBytes } from 'crypto';
-import { deliverOf, type AddressRecord } from './address';
+import { destinationsOf, type AddressRecord } from './address';
 import type { MailStore, ThreadRecord } from './store';
 import { composeRaw, viaName, forwardBanner, type RelayAttachment } from './relay';
 import { renderTemplate, type RenderedMail } from './templates';
@@ -45,6 +45,8 @@ export interface EmailMessage {
   sesMessageId: string;
   verdicts: Record<string, string | undefined>;
   sender: 'owner' | 'allowed' | 'stranger';
+  /** Set on the fact written because the address's cell could not take the message. */
+  cellError?: string;
 }
 
 /** Parsed parts already in memory at receipt (saves re-reading S3). */
@@ -91,20 +93,25 @@ export async function deliverMessage(
   parts: MessageParts = {},
 ): Promise<string[]> {
   const address = `${row.local}@${deps.domain}`;
-  if (row.cellId) {
-    // Best-effort: a missing or failing onMail is logged, not retried (a retry
-    // would re-run every destination of the message).
-    try {
-      await deps.callCell(row.cellId, row.owner!, { address, message: value });
-      return ['cell'];
-    } catch (err) {
-      deps.log({ msg: 'onMail delivery failed', cellId: row.cellId, error: (err as Error).message });
-      return [];
-    }
-  }
+  const dests = destinationsOf(row);
   const done: string[] = [];
-  for (const dest of deliverOf(row)) {
-    if (dest === 'fact') {
+  for (const dest of dests) {
+    if (dest === 'cell') {
+      // Not retried (a retry would re-run every destination). A message the
+      // cell could not take is never lost: without a `fact` destination it is
+      // written as a fact anyway, marked with the cell's error.
+      try {
+        await deps.callCell(row.cellId!, row.owner!, { address, message: value });
+        done.push('cell');
+      } catch (err) {
+        const error = (err as Error).message;
+        deps.log({ msg: 'onMail delivery failed', cellId: row.cellId, error });
+        if (!dests.includes('fact')) {
+          await deps.emit('mail.received', factDetail(row, id, { ...value, cellError: error.slice(0, 500) }));
+          done.push('fact');
+        }
+      }
+    } else if (dest === 'fact') {
       await deps.emit('mail.received', factDetail(row, id, value));
       done.push('fact');
     } else if (dest === 'forward') {

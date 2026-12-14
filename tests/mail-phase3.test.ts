@@ -271,6 +271,13 @@ describe('mail service: claim, grant, intake, approve, cell-bound mint', () => {
     await call('deliver', { address: 'c15r', to: ['forward'] });
   });
 
+  it('on a cell-bound address, deliver sets what goes beside the cell', async () => {
+    await store.claimAddress({ local: 'tidy-otter-1111', kind: 'random', state: 'active', owner: 'c15r', cellId: 'bot-1', createdAt: 't' });
+    expect((await call('addresses', {})).result.addresses).toEqual(expect.arrayContaining([expect.objectContaining({ address: 'tidy-otter-1111@parc.land', deliver: ['cell'] })]));
+    expect((await call('deliver', { address: 'tidy-otter-1111', to: ['cell', 'fact'] })).result).toMatchObject({ deliver: ['cell', 'fact'] });
+    expect((await call('deliver', { address: 'tidy-otter-1111', to: [] })).result).toMatchObject({ deliver: ['cell'] });
+  });
+
   it('a held-mail link is peeked without sign-in and redeemed only by the owner', async () => {
     await hold('h3', 'carol@friends.net');
     await store.putApproval(sha256('tok-1'), { owner: 'c15r', local: 'c15r', sender: 'carol@friends.net', ttl: Math.floor(Date.now() / 1000) + 3600 });
@@ -342,13 +349,37 @@ describe('cell delivery and reply relay', () => {
     expect(raws).toEqual([]);
   });
 
-  it('a failing onMail is logged, not thrown', async () => {
-    const { deps } = depsFor(store, raw('me@gmail.com'));
+  const msg: EmailMessage = { from: { address: 'me@gmail.com' }, to: 'x', subject: 's', receivedAt: 't', text: '', attachments: [], sesMessageId: 'm1', verdicts: {}, sender: 'owner' };
+
+  it("a failing onMail never loses the message: it's written as a fact marked with the cell's error", async () => {
+    const { deps, emitted } = depsFor(store, raw('me@gmail.com'));
     deps.callCell = async () => {
       throw new Error('no onMail');
     };
     const row = (await store.getAddress('tidy-otter-0000'))!;
-    expect(await deliverMessage(row, 'm1', { from: { address: 'me@gmail.com' }, to: 'x', subject: 's', receivedAt: 't', text: '', attachments: [], sesMessageId: 'm1', verdicts: {}, sender: 'owner' }, deps)).toEqual([]);
+    expect(await deliverMessage(row, 'm1', msg, deps)).toEqual(['fact']);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({ key: 'mail/in/tidy-otter-0000/m1', value: { cellError: 'no onMail' } });
+  });
+
+  it("a cell-bound address can keep a durable fact beside the cell's handling", async () => {
+    const calls: string[] = [];
+    const { deps, emitted } = depsFor(store, raw('me@gmail.com'));
+    deps.callCell = async (cellId) => void calls.push(cellId);
+    await store.updateAddress('tidy-otter-0000', { deliver: ['fact'] });
+    const row = (await store.getAddress('tidy-otter-0000'))!;
+    expect(await deliverMessage(row, 'm1', msg, deps)).toEqual(['cell', 'fact']);
+    expect(calls).toEqual(['bot-1']);
+    expect(emitted).toHaveLength(1);
+    expect((emitted[0].value as EmailMessage).cellError).toBeUndefined();
+
+    // ...and when the cell fails, the fact it already writes is the only copy (no duplicate).
+    const failing = depsFor(store, raw('me@gmail.com'));
+    failing.deps.callCell = async () => {
+      throw new Error('boom');
+    };
+    expect(await deliverMessage(row, 'm2', msg, failing.deps)).toEqual(['fact']);
+    expect(failing.emitted).toHaveLength(1);
   });
 
   it("relays the owner's reply to the original sender from the parc.land address, never leaking the owner's address", async () => {

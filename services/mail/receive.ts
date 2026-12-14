@@ -18,7 +18,7 @@
  * backscatter. Mail is untrusted input: facts are tagged `untrusted`.
  */
 import { simpleParser, type AddressObject, type ParsedMail } from 'mailparser';
-import { senderMatches, fromAligned, strangerAuthenticated, intakeOf, deliverOf, type IntakeMode } from './address';
+import { senderMatches, fromAligned, strangerAuthenticated, intakeOf, destinationsOf, type IntakeMode } from './address';
 import {
   deliverMessage,
   relayReply,
@@ -243,8 +243,8 @@ export async function receive(event: SesReceiptEvent, deps: ReceiveDeps): Promis
       const key = heldKey(row.local, s.messageId);
       // Where the owner hears about it: a held fact for fact and cell
       // addresses, a notice mail for forwarding ones (both when both).
-      const dests = deliverOf(row);
-      if (row.cellId || dests.includes('fact')) {
+      const dests = destinationsOf(row);
+      if (dests.includes('cell') || dests.includes('fact')) {
         await deps.emit('mail.received', {
           owner: row.owner,
           key,
@@ -254,7 +254,7 @@ export async function receive(event: SesReceiptEvent, deps: ReceiveDeps): Promis
           expiresInMs: HOLD_DAYS * 86400 * 1000,
         });
       }
-      if (!row.cellId && dests.includes('forward')) await sendHeldNotice(row, from.address, value.subject, HOLD_DAYS, deps);
+      if (dests.includes('forward')) await sendHeldNotice(row, from.address, value.subject, HOLD_DAYS, deps);
       results.push({ recipient: o.recipient, disposition: 'held', key });
     }
   }

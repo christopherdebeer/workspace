@@ -409,15 +409,23 @@ production in us-east-1, so `sendSystem` reaches any recipient.
 
 - **SES suspends the account, not the domain.** Bounces past ~5% or complaints
   past ~0.1% put the whole AWS account under review, which would stop
-  `no-reply@` and with it account recovery. Before phase 5 (or any commerce
-  mail): a configuration set with reputation metrics and bounce/complaint
-  alarms, recovery mail on its own configuration set, and ideally third-party
-  sending from a separate account. Commerce mail to buyers is out of scope:
+  `no-reply@` and with it account recovery. *Built:* two configuration sets
+  with reputation metrics (`parc-system-*` for the platform's own mail,
+  `parc-relay-*` for forwards and replies) and account-level alarms at 3%
+  bounces and 0.05% complaints. *Still before phase 5:* third-party sending
+  from a separate account. Commerce mail to buyers is out of scope:
   storefronts send from their own domains through their own provider.
 - **Cell delivery can lose mail.** A failing `onMail` is logged, not retried.
-  Cell-bound addresses should be able to add `fact` (durable copy plus the
-  cell's reaction), and a failed call should leave a record rather than
-  nothing.
+  *Built:* a cell-bound address can add destinations beside the cell
+  (`mail.deliver {to: ['fact']}` keeps a durable copy), and when the call
+  fails and there is no fact destination, the message is written as a fact
+  anyway, marked `cellError`.
+- **Alarms reach the platform owner.** *Built:* every platform alarm (errors
+  in each tier-1 service and the substrate's background functions, SES
+  reputation) notifies the `PlatformAlarms` topic. The mail service mails each
+  state change to the admins' (`MAIL_ADMIN_USERNAMES`) verified emails. An
+  alarm about mail or SES itself may not get through that way, so
+  `PLATFORM_ALARM_EMAIL` subscribes an out-of-band inbox to the topic.
 - **Personal data in mail.** Facts written from mail are indexed and linked
   like any other knowledge. Mail carrying customer data needs a class that is
   kept out of the search index, has a delete timer and a retention policy.

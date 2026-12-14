@@ -40,7 +40,7 @@ import {
   senderMatches,
   vanityRefusal,
   intakeOf,
-  deliverOf,
+  destinationsOf,
   INTAKE_MODES,
   DESTINATIONS,
   type Destination,
@@ -56,6 +56,7 @@ import { createDynamoMailStore, createMemoryMailStore, type MailStore } from './
 import { renderTemplate, TemplateError, type SystemTemplate, type TemplateVars } from './templates';
 import { sendMail, sendRaw } from './ses';
 import { isSesReceiptEvent, type SesReceiptEvent } from './inbound';
+import { isSnsEvent, renderAlarm, type SnsEvent } from './alarms';
 import { createEvents } from '../../platform/runtime';
 
 let store: MailStore = getOptional('TABLE_NAME') ? createDynamoMailStore(getOptional('TABLE_NAME')!) : createMemoryMailStore();
@@ -136,7 +137,7 @@ const view = (r: AddressRecord) => ({
   ...(r.cellId ? { cellId: r.cellId } : {}),
   allowSenders: r.allowSenders ?? [],
   intake: intakeOf(r),
-  deliver: r.cellId ? ['cell'] : deliverOf(r),
+  deliver: destinationsOf(r),
   createdAt: r.createdAt,
   ...(r.retiredAt ? { retiredAt: r.retiredAt } : {}),
 });
@@ -262,10 +263,11 @@ async function approveSender(row: AddressRecord, owner: string, sender: string |
 async function deliver(input: { address?: string; to?: string[] }, ctx: ServiceContext) {
   const owner = requireUser(ctx.identity);
   const row = await ownedRow(input?.address, owner);
-  if (row.cellId) throw new Error('cell_bound: mail to this address goes to its cell');
-  const to = Array.isArray(input?.to) ? [...new Set(input.to)] : [];
-  if (!to.length || !to.every((d): d is Destination => (DESTINATIONS as readonly string[]).includes(d))) {
-    throw new Error(`invalid_destinations: use one or both of ${DESTINATIONS.join(', ')}`);
+  // A cell-bound address always goes to its cell; `to` lists what goes beside it
+  // ('cell' may be included and is implied; empty means the cell alone).
+  const to = Array.isArray(input?.to) ? [...new Set(input.to)].filter((d) => !(row.cellId && d === 'cell')) : [];
+  if ((!row.cellId && !to.length) || !to.every((d): d is Destination => (DESTINATIONS as readonly string[]).includes(d))) {
+    throw new Error(`invalid_destinations: use one or both of ${DESTINATIONS.join(', ')}${row.cellId ? " beside 'cell'" : ''}`);
   }
   if (to.includes('forward') && !(await store.getOwnerEmail(owner))) throw new Error('no_verified_email: add a recovery email to your account first');
   await store.updateAddress(row.local, { deliver: to });
@@ -368,7 +370,7 @@ function describeTools() {
       {
         name: 'deliver',
         description:
-          "Choose where an address's mail goes: 'forward' (to your verified email, from '<sender> via parc.land'; your replies go back through parc.land so your own address stays private) and/or 'fact' (an `email` fact at mail/in/<local>/<id>). Vanity addresses default to forward, minted ones to fact. Cell-bound addresses always go to the cell's onMail, which decides what to keep.",
+          "Choose where an address's mail goes: 'forward' (to your verified email, from '<sender> via parc.land'; your replies go back through parc.land so your own address stays private) and/or 'fact' (an `email` fact at mail/in/<local>/<id>). Vanity addresses default to forward, minted ones to fact. Cell-bound addresses always go to the cell's onMail; `to` adds destinations beside it (e.g. ['fact'] for a durable copy; [] for the cell alone). If the cell fails and there is no fact destination, the message is written as a fact anyway, marked with the cell's error.",
         scope: 'write:workspace',
         kind: 'act' as const,
         inputSchema: {
@@ -499,7 +501,7 @@ function deliverDeps(emit: DeliverDeps['emit'], registry: Record<string, string>
     linkOrigin: linkOrigin(),
     systemFrom: systemFrom(),
     emit,
-    sendRaw: (source, to, raw) => sendRaw(source, to, raw, getOptional('MAIL_CONFIGURATION_SET')),
+    sendRaw: (source, to, raw) => sendRaw(source, to, raw, getOptional('MAIL_RELAY_CONFIGURATION_SET')),
     sendSystemMail: (to, mail) => sendMail({ from: systemFrom(), to, ...mail, configurationSet: getOptional('MAIL_CONFIGURATION_SET') }),
     getObject: async (key) => (await getS3().getObject({ Bucket: bucket(), Key: key }).promise()).Body as Buffer,
     callCell: async (cellId, owner, args) => {
@@ -521,9 +523,36 @@ export async function onInbound(event: SesReceiptEvent) {
   });
 }
 
-export async function handler(event: FunctionUrlEvent | CommandEnvelope | SesReceiptEvent): Promise<unknown> {
+/** Platform alarm topic → a notice to every admin's verified email. */
+export async function onAlarm(event: SnsEvent): Promise<number> {
+  await ensureSeeded();
+  const topic = getOptional('ALARM_TOPIC_ARN');
+  const to = [...new Set((await Promise.all(admins().map((u) => store.getOwnerEmail(u)))).filter((e): e is string => !!e))];
+  let sent = 0;
+  for (const r of event.Records) {
+    if (!topic || r.Sns.TopicArn !== topic) {
+      logJson({ level: 'warn', msg: 'alarm from an unexpected topic ignored', topic: r.Sns.TopicArn });
+      continue;
+    }
+    const notice = renderAlarm(r.Sns.Subject, r.Sns.Message);
+    if (!to.length) logJson({ level: 'error', msg: 'alarm not mailed: no admin has a verified email', subject: notice.subject });
+    for (const addr of to) {
+      const rendered = renderTemplate('notice', notice, linkOrigin());
+      await sendMail({ from: systemFrom(), to: addr, ...rendered, configurationSet: getOptional('MAIL_CONFIGURATION_SET') });
+      sent++;
+    }
+    logJson({ level: 'info', msg: 'alarm mailed', subject: notice.subject, recipients: to.length });
+  }
+  return sent;
+}
+
+export async function handler(event: FunctionUrlEvent | CommandEnvelope | SesReceiptEvent | SnsEvent): Promise<unknown> {
   if (isSesReceiptEvent(event)) {
     await onInbound(event);
+    return;
+  }
+  if (isSnsEvent(event)) {
+    await onAlarm(event);
     return;
   }
   return base(event as FunctionUrlEvent | CommandEnvelope);
