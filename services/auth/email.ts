@@ -10,7 +10,7 @@
  * The passkey half of recovery (`handleRecoverOptions` / `handleRecoverVerify`)
  * lives in webauthn.ts beside the other ceremonies.
  */
-import type { ServiceContext, ServiceHttpRequest, ServiceHttpResponse } from '../../platform/runtime';
+import { withIdentity, type ServiceContext, type ServiceHttpRequest, type ServiceHttpResponse } from '../../platform/runtime';
 import {
   AuthStore,
   EMAIL_RE,
@@ -154,4 +154,44 @@ export async function handleEmailStatus(req: ServiceHttpRequest, store: AuthStor
   const user = await store.getUserById(session.userId);
   if (!user) return json({ error: 'Sign in first' }, 401);
   return json({ email: user.email ?? null, verifiedAt: user.email_verified_at ?? null });
+}
+
+// ─── Held-mail approval (ADR-0101 §3b) ───────────────────────────────
+// A forwarding parc.land address in screen mode mails its owner a notice with
+// /auth/mail/approve?t=…; the page shows who is waiting (token-gated), then
+// approves only after a passkey sign-in as the address owner. The token lives
+// in the mail service (hashed); auth only proves who is asking.
+
+/** POST /auth/mail/approve/peek {token} — the address and sender a link approves. */
+export async function handleMailApprovePeek(req: ServiceHttpRequest, ctx: ServiceContext): Promise<ServiceHttpResponse> {
+  const { token } = req.json<{ token?: string }>();
+  if (!token) return json({ error: 'Missing link token' }, 400);
+  try {
+    const res = await ctx.serviceClient('mail').command<{ address: string; sender: string } | null>('peekApproval', { token });
+    return res ? json(res) : json({ error: 'This link has expired or was already used.' }, 400);
+  } catch (err) {
+    ctx.logger.warn('mail.peekApproval failed', { error: (err as Error).message });
+    return json({ error: 'Mail is unavailable right now.' }, 503);
+  }
+}
+
+/** POST /auth/mail/approve {token, sessionId} — approve as the signed-in user. */
+export async function handleMailApprove(req: ServiceHttpRequest, ctx: ServiceContext, store: AuthStore): Promise<ServiceHttpResponse> {
+  const { token, sessionId } = req.json<{ token?: string; sessionId?: string }>();
+  const session = sessionId ? await store.validateSession(sessionId) : null;
+  if (!session) return json({ error: 'Sign in first' }, 401);
+  const user = await store.getUserById(session.userId);
+  if (!user?.username || !token) return json({ error: 'Sign in first' }, 401);
+  try {
+    const res = await withIdentity(ctx, { user: user.username, scopes: [] })
+      .serviceClient('mail')
+      .command<{ address: string; sender: string; released: number }>('approveByToken', { token });
+    return json({ ok: true, ...res });
+  } catch (err) {
+    const msg = (err as Error).message;
+    if (msg.includes('wrong_account')) return json({ error: 'This link is for a different account. Sign in with that account’s passkey.' }, 403);
+    if (msg.includes('link_expired') || msg.includes('address_gone')) return json({ error: 'This link has expired or was already used.' }, 400);
+    ctx.logger.warn('mail.approveByToken failed', { error: msg });
+    return json({ error: 'Could not approve the sender.' }, 500);
+  }
 }

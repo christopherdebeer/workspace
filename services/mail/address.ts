@@ -33,6 +33,20 @@ export const INTAKE_MODES: readonly IntakeMode[] = ['owner', 'screen', 'open'];
 export const defaultIntake = (kind: AddressKind): IntakeMode => (kind === 'vanity' ? 'screen' : 'owner');
 export const intakeOf = (r: AddressRecord): IntakeMode => r.intake ?? defaultIntake(r.kind);
 
+/**
+ * Where an admitted message goes (ADR-0101 §3b), for addresses not bound to a
+ * cell. Combinable. A cell-bound address goes to the cell's `onMail` only, and
+ * the cell decides whether anything is kept.
+ *   forward — resent to the owner's verified email, From `… via parc.land`,
+ *             Reply-To a one-off parc.land reply address (the owner's own
+ *             address never reaches the sender)
+ *   fact    — an `email` fact at mail/in/<local>/<id>
+ */
+export type Destination = 'forward' | 'fact';
+export const DESTINATIONS: readonly Destination[] = ['forward', 'fact'];
+export const defaultDeliver = (kind: AddressKind): Destination[] => (kind === 'vanity' ? ['forward'] : ['fact']);
+export const deliverOf = (r: AddressRecord): Destination[] => (r.deliver?.length ? r.deliver : defaultDeliver(r.kind));
+
 export interface AddressRecord {
   local: string;
   kind: AddressKind;
@@ -55,6 +69,8 @@ export interface AddressRecord {
   allowSenders?: string[];
   /** Absent ⇒ `defaultIntake(kind)`. */
   intake?: IntakeMode;
+  /** Absent or empty ⇒ `defaultDeliver(kind)`. Ignored when `cellId` is set. */
+  deliver?: Destination[];
 }
 
 const SENDER_RULE = /^(?:[^\s@<>()",;:]+@|@)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;

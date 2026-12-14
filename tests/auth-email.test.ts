@@ -6,7 +6,8 @@
  */
 import { createMemoryStore } from '../services/auth/memory-store';
 import { sha256, isoIn } from '../services/auth/store';
-import { handleEmailStart, handleEmailConfirm, handleRecoverStart, handleEmailStatus, startEmailVerification, type Mailer } from '../services/auth/email';
+import { handleEmailStart, handleEmailConfirm, handleRecoverStart, handleEmailStatus, startEmailVerification, handleMailApprove, type Mailer } from '../services/auth/email';
+import { __setLambda } from '../platform/runtime/service-client';
 import type { ServiceContext, ServiceHttpRequest } from '../platform/runtime';
 
 function makeReq(opts: { method?: string; path: string; body?: unknown; query?: Record<string, string> }): ServiceHttpRequest {
@@ -175,5 +176,37 @@ describe('recovery by email', () => {
     await store.saveOneTimeToken('h', { purpose: 'recover', userId: 'u1', email: 'a@example.com', expiresAt: isoIn(-1000) });
     expect(await store.peekOneTimeToken('h', 'recover')).toBeNull();
     expect(await store.consumeOneTimeToken('h', 'recover')).toBeNull();
+  });
+});
+
+describe('held-mail approval (ADR-0101 §3b)', () => {
+  afterEach(() => __setLambda(undefined));
+
+  it('needs a session, and calls mail.approveByToken as the signed-in user', async () => {
+    const { store } = setup();
+    await store.createUser('u1', 'c15r');
+    const calls: Array<{ command: string; user?: string; payload: unknown }> = [];
+    __setLambda({
+      invoke: (p: { Payload: string }) => {
+        const env = JSON.parse(p.Payload) as { __command: string; user?: string; payload: unknown };
+        calls.push({ command: env.__command, user: env.user, payload: env.payload });
+        return { promise: async () => ({ Payload: JSON.stringify({ ok: true, result: { address: 'c15r@parc.land', sender: 'bob@example.org', released: 2 } }) }) };
+      },
+    } as unknown as Parameters<typeof __setLambda>[0]);
+    const ctx = {
+      config: { registry: { mail: 'mail-fn' } },
+      identity: { scopes: [] },
+      events: { emit: async () => undefined },
+      logger: { info: () => undefined, warn: () => undefined, error: () => undefined, debug: () => undefined },
+    } as unknown as ServiceContext;
+
+    const anon = await handleMailApprove(makeReq({ path: '/auth/mail/approve', body: { token: 't' } }), ctx, store);
+    expect(anon.statusCode).toBe(401);
+    expect(calls).toEqual([]);
+
+    const sessionId = await store.createSession('u1');
+    const ok = await handleMailApprove(makeReq({ path: '/auth/mail/approve', body: { token: 't', sessionId } }), ctx, store);
+    expect(ok.statusCode ?? 200).toBe(200);
+    expect(calls).toEqual([{ command: 'approveByToken', user: 'c15r', payload: { token: 't' } }]);
   });
 });

@@ -537,8 +537,8 @@ export class PlatformStack extends cdk.Stack {
         routes: [],
         // Address rows (incl. tombstones) are permanent; rate counters TTL out.
         persistence: { dynamo: true, dynamoTtl: true, retain: true },
-        commands: ['sendSystem', 'resolveAddress', 'mint', 'addresses', 'retire', 'allow', 'intake', 'approve', 'claim', 'grantVanity', 'describeTools'],
-        emits: ['mail.received'],
+        commands: ['sendSystem', 'resolveAddress', 'mint', 'addresses', 'retire', 'allow', 'intake', 'approve', 'deliver', 'claim', 'grantVanity', 'peekApproval', 'approveByToken', 'describeTools'],
+        emits: ['mail.received', 'mail.held.released'],
         eventBus,
         environment: {
           MAIL_DOMAIN: mailDomain,
@@ -591,7 +591,7 @@ export class PlatformStack extends cdk.Stack {
       // and parsed inbound mail becomes a fact (mail → workspace). Bus events,
       // not invokes: no allow-cycle (workspace already reaches auth).
       eventBus.routeTo('AuthEmailToMailRoute', mail.fn, ['auth.email.verified'], 'auth');
-      eventBus.routeTo('MailReceivedRoute', workspace.fn, ['mail.received'], 'mail');
+      eventBus.routeTo('MailReceivedRoute', workspace.fn, ['mail.received', 'mail.held.released'], 'mail');
 
       // DNS to add at the registrar (Namecheap), as outputs.
       identity.dkimRecords.forEach((r, i) => {

@@ -101,7 +101,7 @@ async function postJson<T = Record<string, unknown>>(path: string, body: unknown
   return (await res.json()) as T;
 }
 
-type Step = 'auth' | 'consent' | 'busy' | 'done' | 'error' | 'lost' | 'recover' | 'confirmEmail';
+type Step = 'auth' | 'consent' | 'busy' | 'done' | 'error' | 'lost' | 'recover' | 'confirmEmail' | 'approveMail';
 
 
 function App(): React.JSX.Element {
@@ -141,10 +141,20 @@ function App(): React.JSX.Element {
   const [recoverToken] = useState<string>(() => linkToken('/auth/recover'));
   // An email-verification link: bound only after a passkey sign-in as the same account.
   const [verifyToken] = useState<string>(() => linkToken('/auth/email/verify'));
+  // A held-mail notice link (ADR-0101 §3b): approve a sender after a passkey sign-in as the owner.
+  const [approveToken] = useState<string>(() => linkToken('/auth/mail/approve'));
+  const [approveInfo, setApproveInfo] = useState<{ address: string; sender: string } | null>(null);
   useEffect(() => {
     if (recoverToken) setStep('recover');
     else if (verifyToken) setStep('confirmEmail');
-  }, [recoverToken, verifyToken]);
+    else if (approveToken) setStep('approveMail');
+  }, [recoverToken, verifyToken, approveToken]);
+  useEffect(() => {
+    if (!approveToken) return;
+    postJson<{ address?: string; sender?: string; error?: string }>('/auth/mail/approve/peek', { token: approveToken })
+      .then((r) => (r.address && r.sender ? setApproveInfo({ address: r.address, sender: r.sender }) : (setError(r.error ?? 'This link has expired.'), setStep('error'))))
+      .catch((e) => (setError((e as Error).message), setStep('error')));
+  }, [approveToken]);
 
   const fail = useCallback((msg: string) => {
     setError(msg);
@@ -295,6 +305,31 @@ function App(): React.JSX.Element {
     }
   }, [verifyToken, fail]);
 
+  /** The held-mail link: sign in with a passkey, then approve the sender. */
+  const doApproveMail = useCallback(async () => {
+    setStep('busy');
+    try {
+      const opts = await postJson<{ options?: unknown; challengeId?: string; error?: string }>('/webauthn/authenticate/options', {});
+      if (opts.error || !opts.options) throw new Error(opts.error ?? 'Could not start sign-in');
+      const resp = await startAuthentication({ optionsJSON: opts.options as never });
+      const v = await postJson<{ verified?: boolean; sessionId?: string; error?: string }>('/webauthn/authenticate/verify', {
+        challengeId: opts.challengeId,
+        response: resp,
+      });
+      if (!v.verified || !v.sessionId) throw new Error(v.error ?? 'Verification failed');
+      const r = await postJson<{ ok?: boolean; address?: string; sender?: string; released?: number; error?: string }>('/auth/mail/approve', {
+        token: approveToken,
+        sessionId: v.sessionId,
+      });
+      if (!r.ok) throw new Error(r.error ?? 'Could not approve the sender');
+      const n = r.released ?? 0;
+      setOkMsg(`${r.sender} can now mail ${r.address}. ${n === 1 ? '1 held message was' : `${n} held messages were`} released.`);
+      setStep('done');
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }, [approveToken, fail]);
+
   /** The recovery link: register a new passkey on the existing account. */
   const doRecover = useCallback(async () => {
     setStep('busy');
@@ -428,6 +463,7 @@ function App(): React.JSX.Element {
           }
         >
           {step === 'confirmEmail' ? <>Confirm your recovery email</>
+            : step === 'approveMail' ? <>Held mail</>
             : step === 'recover' || step === 'lost' ? <>Recover your account</>
             : deviceMode ? <>workspace <Badge tone="dim">auth</Badge></>
             : requester ? <>Sign in to {requester}</>
@@ -511,6 +547,19 @@ function App(): React.JSX.Element {
               Sign in with your passkey to confirm this address belongs to your account.
             </p>
             <Button onClick={doConfirmEmail}>Sign in to confirm</Button>
+          </div>
+        ) : null}
+
+        {step === 'approveMail' ? (
+          <div style={{ display: 'grid', gap: '0.5rem', marginTop: '0.5rem' }}>
+            {approveInfo ? (
+              <p style={{ fontSize: '0.9rem', margin: 0, overflowWrap: 'anywhere' }}>
+                <strong>{approveInfo.sender}</strong> wants to mail <strong>{approveInfo.address}</strong>. Approving releases what they sent and lets their future mail through.
+              </p>
+            ) : (
+              <p style={{ color: theme.dim, fontSize: '0.85rem', margin: 0 }}>Checking the link…</p>
+            )}
+            <Button onClick={doApproveMail}>Sign in to approve</Button>
           </div>
         ) : null}
 
