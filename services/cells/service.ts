@@ -2874,6 +2874,7 @@ const PLATFORM_SERVICE_LABELS: Record<string, string> = {
   gateway: 'GatewayService',
   dispatch: 'DispatchService',
   cells: 'CellsService',
+  mail: 'MailService',
 };
 
 /**
