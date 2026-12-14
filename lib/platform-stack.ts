@@ -101,7 +101,7 @@ export class PlatformStack extends cdk.Stack {
       // Users, passkeys and tokens: retained like the substrate.
       persistence: { dynamo: true, dynamoTtl: true, retain: true },
       commands: ['validateToken', 'mintToken', 'listTokens', 'tokens', 'revokeToken', 'describeTools'],
-      emits: ['auth.user.registered', 'auth.token.minted', 'auth.token.revoked'],
+      emits: ['auth.user.registered', 'auth.user.recovered', 'auth.email.verified', 'auth.token.minted', 'auth.token.revoked'],
       eventBus,
       environment: {
         AUTH_SERVER_NAME: 'workspace',

@@ -101,7 +101,7 @@ async function postJson<T = Record<string, unknown>>(path: string, body: unknown
   return (await res.json()) as T;
 }
 
-type Step = 'auth' | 'consent' | 'busy' | 'done' | 'error';
+type Step = 'auth' | 'consent' | 'busy' | 'done' | 'error' | 'lost' | 'recover';
 
 
 function App(): React.JSX.Element {
@@ -127,6 +127,20 @@ function App(): React.JSX.Element {
   // Registration is the rare path — a returning reader should see one button,
   // not a form asking for a username they already have.
   const [registering, setRegistering] = useState<boolean>(false);
+  // Email (ADR-0101 phase 1b): optional recovery address at signup; recovery by email.
+  const [email, setEmail] = useState<string>('');
+  const [emailNote, setEmailNote] = useState<string>('');
+  // A recovery link lands here as /auth/recover?t=…. Capture the token once,
+  // then drop it from the address bar (and so from history and screenshots).
+  const [recoverToken] = useState<string>(() => {
+    if (typeof location === 'undefined' || location.pathname !== '/auth/recover') return '';
+    const t = new URLSearchParams(location.search).get('t') ?? '';
+    if (t) history.replaceState(null, '', location.pathname);
+    return t;
+  });
+  useEffect(() => {
+    if (recoverToken) setStep('recover');
+  }, [recoverToken]);
 
   const fail = useCallback((msg: string) => {
     setError(msg);
@@ -221,11 +235,63 @@ function App(): React.JSX.Element {
         { challengeId: opts.challengeId, userId: opts.userId, username: opts.username, response: resp },
       );
       if (!v.verified || !v.sessionId) throw new Error(v.error ?? 'Registration failed');
+      // The account exists now; a recovery address is a best-effort extra.
+      if (email.trim()) {
+        const r = await postJson<{ ok?: boolean; error?: string }>('/auth/email/start', { sessionId: v.sessionId, email: email.trim() }).catch(
+          () => ({ ok: false, error: 'Couldn’t send the email right now' }),
+        );
+        setEmailNote(r.ok ? `We sent a confirmation link to ${email.trim()}.` : `Recovery email not set: ${r.error ?? 'unknown error'}. You can add it later.`);
+      }
+      if (!oauthMode && !deviceMode) {
+        setOkMsg(`Account created. Welcome, ${opts.username ?? username.trim()}.`);
+        setStep('done');
+        return;
+      }
       await afterAuth(v.sessionId);
     } catch (e) {
       fail((e as Error).message);
     }
-  }, [username, afterAuth, fail]);
+  }, [username, email, oauthMode, deviceMode, afterAuth, fail]);
+
+  /** "Lost your passkey?" — mail a recovery link to the account's verified address. */
+  const doRecoverStart = useCallback(async () => {
+    if (!email.trim()) {
+      setError('Enter the email on your account');
+      return;
+    }
+    setStep('busy');
+    try {
+      const r = await postJson<{ ok?: boolean; message?: string; error?: string }>('/auth/recover/start', { email: email.trim() });
+      if (r.error) throw new Error(r.error);
+      setOkMsg(r.message ?? 'If that address belongs to an account, a recovery link is on its way.');
+      setStep('done');
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }, [email, fail]);
+
+  /** The recovery link: register a new passkey on the existing account. */
+  const doRecover = useCallback(async () => {
+    setStep('busy');
+    try {
+      const opts = await postJson<{ options?: unknown; challengeId?: string; username?: string; error?: string }>(
+        '/webauthn/recover/options',
+        { token: recoverToken },
+      );
+      if (opts.error || !opts.options) throw new Error(opts.error ?? 'Could not start recovery');
+      const resp = await startRegistration({ optionsJSON: opts.options as never });
+      const v = await postJson<{ verified?: boolean; sessionId?: string; error?: string }>('/webauthn/recover/verify', {
+        challengeId: opts.challengeId,
+        token: recoverToken,
+        response: resp,
+      });
+      if (!v.verified || !v.sessionId) throw new Error(v.error ?? 'Recovery failed');
+      setOkMsg(`New passkey added${opts.username ? ` for ${opts.username}` : ''}. Use it to sign in from now on.`);
+      setStep('done');
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }, [recoverToken, fail]);
 
   /**
    * Hand the result to the embedder rather than navigating.
@@ -336,7 +402,8 @@ function App(): React.JSX.Element {
                 : undefined
           }
         >
-          {deviceMode ? <>workspace <Badge tone="dim">auth</Badge></>
+          {step === 'recover' || step === 'lost' ? <>Recover your account</>
+            : deviceMode ? <>workspace <Badge tone="dim">auth</Badge></>
             : requester ? <>Sign in to {requester}</>
             : <>Sign in</>}
         </Heading>
@@ -359,6 +426,16 @@ function App(): React.JSX.Element {
                   autoComplete="username webauthn"
                   onEnter={doRegister}
                 />
+                <TextInput
+                  value={email}
+                  onChange={setEmail}
+                  placeholder="Recovery email (optional)"
+                  autoComplete="email"
+                  onEnter={doRegister}
+                />
+                <span style={{ color: theme.dim, fontSize: '0.75rem' }}>
+                  Only used to recover your account if you lose your passkeys.
+                </span>
                 <Button kind="secondary" onClick={doRegister}>
                   Create account
                 </Button>
@@ -376,6 +453,38 @@ function App(): React.JSX.Element {
                 First time here? Create an account
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => { setError(''); setStep('lost'); }}
+              style={{
+                background: 'none', border: 0, padding: 0, cursor: 'pointer',
+                color: theme.dim, fontSize: '0.8rem', textAlign: 'center',
+                textDecoration: 'underline',
+              }}
+            >
+              Lost your passkey?
+            </button>
+          </div>
+        ) : null}
+
+        {step === 'lost' ? (
+          <div style={{ display: 'grid', gap: '0.5rem', marginTop: '0.5rem' }}>
+            <p style={{ color: theme.dim, fontSize: '0.85rem', margin: 0 }}>
+              Enter the recovery email on your account. We’ll send a link that lets you add a new passkey.
+            </p>
+            <TextInput value={email} onChange={setEmail} placeholder="you@example.com" autoComplete="email" onEnter={doRecoverStart} />
+            {error ? <span style={{ color: theme.text, fontSize: '0.8rem' }}>{error}</span> : null}
+            <Button onClick={doRecoverStart}>Send recovery link</Button>
+            <Button kind="secondary" onClick={() => { setError(''); setStep('auth'); }}>Back to sign in</Button>
+          </div>
+        ) : null}
+
+        {step === 'recover' ? (
+          <div style={{ display: 'grid', gap: '0.5rem', marginTop: '0.5rem' }}>
+            <p style={{ color: theme.dim, fontSize: '0.85rem', margin: 0 }}>
+              Recovering your account. Create a new passkey on this device; your other passkeys keep working.
+            </p>
+            <Button onClick={doRecover}>Create a new passkey</Button>
           </div>
         ) : null}
 
@@ -383,6 +492,7 @@ function App(): React.JSX.Element {
 
         {step === 'consent' ? (
           <div style={{ display: 'grid', gap: '0.75rem', marginTop: '0.5rem' }}>
+            {emailNote ? <p style={{ color: theme.dim, fontSize: '0.8rem', margin: 0 }}>{emailNote}</p> : null}
             <p style={{ color: theme.dim, fontSize: '0.85rem', margin: 0 }}>
               {deviceMode ? (
                 <>
@@ -494,7 +604,11 @@ function App(): React.JSX.Element {
         ) : null}
 
         {step === 'done' ? (
-          <p style={{ color: theme.accent }}>✓ {okMsg || "You're signed in"}</p>
+          <div style={{ display: 'grid', gap: '0.4rem' }}>
+            <p style={{ color: theme.accent, margin: 0 }}>✓ {okMsg || "You're signed in"}</p>
+            {emailNote ? <p style={{ color: theme.dim, fontSize: '0.8rem', margin: 0 }}>{emailNote}</p> : null}
+            {!oauthMode && !deviceMode ? <a href="/" style={{ color: theme.dim, fontSize: '0.8rem' }}>Go to parc.land</a> : null}
+          </div>
         ) : null}
 
         {step === 'error' ? (() => {

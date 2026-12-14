@@ -1,7 +1,8 @@
 # ADR-0101 — Native email for cells: readable addresses at parc.land
 
-- **Status:** Accepted 2026-12-14. Phase 1 built (`services/mail`, `lib/platform-stack.ts`
-  behind `PLATFORM_MAIL_DOMAIN`); phases 2–5 not started.
+- **Status:** Accepted 2026-12-14. Phases 1 and 1b built (`services/mail`,
+  `services/auth/email.ts`, `lib/platform-stack.ts` behind `PLATFORM_MAIL_DOMAIN`);
+  phases 2–5 not started.
 - **Depends on:** the cell contract (`docs/cell-contract.md`: slot 2 writes,
   slot 5 tools), reactions (§3.4.x of `docs/architecture.md`), granular consent
   (`docs/capability-consent.md`), the cell permission boundary
@@ -229,8 +230,30 @@ sends from `no-reply@parc.land` with fixed templates (`verify`, `recovery`,
 - **Rate limits:** 5 an hour per recipient, 500 an hour overall.
 - **One recipient, never `@parc.land`**, so system mail can't loop into intake.
 
-Wiring auth's flows to it (store a verified email on the user; recovery link →
-register a new passkey) is phase 1b. In the SES sandbox, `sendSystem` reaches
+**Phase 1b (built): auth uses it.**
+
+- *Signup:* an optional recovery email beside the username. After the passkey
+  registers, auth mails a `verify` link; the address is bound only when the
+  link is followed (`GET /auth/email/verify?t=`). Signed-in users can also
+  start it with `POST /auth/email/start {sessionId, email}`.
+- *Uniqueness:* one verified address per account and one account per address
+  (`EMAIL#<email>` index row, claimed conditionally). Changing it releases the
+  old one.
+- *Recovery:* "Lost your passkey?" posts `/auth/recover/start {email}`, which
+  answers the same way whether or not the address is known, and mails a
+  `recovery` link only to a verified address. The link opens
+  `/auth/recover?t=`; the page strips the token from the address bar and runs
+  `/webauthn/recover/options` → `/webauthn/recover/verify`, which register a
+  **new passkey on the existing user** (same user handle, existing passkeys
+  excluded). Other passkeys keep working.
+- *Tokens:* 32 random bytes, stored only as sha256 (`OTT#<hash>`), TTL'd
+  (verify 30 min, recovery 15 min), single-use by an atomic conditional
+  delete. The recovery token is peeked at options time and consumed only after
+  the passkey verifies, so a failed ceremony doesn't burn the link and a link
+  adds at most one passkey.
+- *Events:* `auth.email.verified`, `auth.user.recovered`.
+- *Not yet:* removing old passkeys after a recovery (a lost device may be a
+  stolen one), and a settings surface in home for the recovery address. In the SES sandbox, `sendSystem` reaches
 only verified recipients; real signups need production access (phase 5's
 request can be made as soon as phase 1b is ready).
 

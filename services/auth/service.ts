@@ -47,7 +47,10 @@ import {
   handleRegisterVerify,
   handleAuthOptions,
   handleAuthVerify,
+  handleRecoverOptions,
+  handleRecoverVerify,
 } from './webauthn';
+import { handleEmailStart, handleEmailVerify, handleEmailStatus, handleRecoverStart } from './email';
 
 // In production a DynamoDB table is provisioned; locally/in tests fall back to
 // an in-memory store so the cell runs without AWS.
@@ -79,7 +82,7 @@ const OAUTH_CONFIG: OAuthConfig = {
 };
 
 // ─── React authorize/consent SPA (built from client/main.tsx by esbuild) ─────
-const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' };
+const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'referrer-policy': 'no-referrer' };
 const JS_HEADERS = { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300' };
 const SHELL = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -705,7 +708,7 @@ export const handler = defineService({
     dropGoal,
     describeTools: () => describeTools(),
   },
-  events: { emits: ['auth.user.registered', 'auth.token.minted', 'auth.token.exchanged', 'auth.token.revoked', 'auth.scope.focused', 'auth.scope.requested', 'auth.goal.adopted', 'auth.goal.dropped'] },
+  events: { emits: ['auth.user.registered', 'auth.user.recovered', 'auth.email.verified', 'auth.token.minted', 'auth.token.exchanged', 'auth.token.revoked', 'auth.scope.focused', 'auth.scope.requested', 'auth.goal.adopted', 'auth.goal.dropped'] },
   http: [
     { method: 'GET', path: '/.well-known/oauth-protected-resource', handler: (req) => handlePRM(req, OAUTH_CONFIG) },
     // RFC 9728 / MCP 2025-06-18: clients construct the PRM URL by inserting the
@@ -719,6 +722,8 @@ export const handler = defineService({
     // this cell owns, so it doesn't collide with the home cell's /app.js).
     { method: 'GET', path: '/oauth/authorize', handler: shell },
     { method: 'GET', path: '/auth/device', handler: shell },
+    // Recovery link target: the SPA reads `t` and runs the recovery ceremony.
+    { method: 'GET', path: '/auth/recover', handler: shell },
     { method: 'GET', path: '/auth/app.js', handler: () => ({ statusCode: 200, headers: JS_HEADERS, body: appJs() }) },
 
     // /oauth/register + /oauth/token are fetched cross-origin by host-isolated
@@ -736,6 +741,14 @@ export const handler = defineService({
     { method: 'POST', path: '/webauthn/register/verify', handler: (req, ctx) => handleRegisterVerify(req, ctx, store, WEBAUTHN_CONFIG) },
     { method: 'POST', path: '/webauthn/authenticate/options', handler: (req) => handleAuthOptions(req, store, WEBAUTHN_CONFIG) },
     { method: 'POST', path: '/webauthn/authenticate/verify', handler: (req) => handleAuthVerify(req, store, WEBAUTHN_CONFIG) },
+
+    // Email (ADR-0101 phase 1b): verify a recovery address; recover by email.
+    { method: 'POST', path: '/auth/email/start', handler: (req, ctx) => handleEmailStart(req, ctx, store) },
+    { method: 'POST', path: '/auth/email/status', handler: (req) => handleEmailStatus(req, store) },
+    { method: 'GET', path: '/auth/email/verify', handler: (req, ctx) => handleEmailVerify(req, ctx, store) },
+    { method: 'POST', path: '/auth/recover/start', handler: (req, ctx) => handleRecoverStart(req, ctx, store) },
+    { method: 'POST', path: '/webauthn/recover/options', handler: (req) => handleRecoverOptions(req, store, WEBAUTHN_CONFIG) },
+    { method: 'POST', path: '/webauthn/recover/verify', handler: (req, ctx) => handleRecoverVerify(req, ctx, store, WEBAUTHN_CONFIG) },
 
     { method: 'POST', path: '/auth/device', handler: (req) => handleDeviceInit(req, store) },
     { method: 'POST', path: '/auth/device/info', handler: (req) => handleDeviceInfo(req, store) },
