@@ -1,8 +1,9 @@
 /**
- * @c15r/docket surface — mobile-first. Two panes:
+ * @c15r/docket surface — mobile-first. Three panes:
  *   Calculator — runs shared/econ in the browser (no sign-in, no network).
  *   Lab        — the programme (hypotheses, experiments, products) via the
  *                kernel session calling @c15r/docket.* tools.
+ *   Desk       — supplier and platform-account mail, triaged (lib/desk).
  */
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -272,13 +273,89 @@ function Lab() {
   );
 }
 
+
+/* ── desk: supplier + platform mail ─────────────────────────────────── */
+type DeskView = {
+  open: Array<{ id: string; at: string; purpose: string; category: string; severity: string; subject: string; platform?: string; supplierId?: string; accountId?: string; proposedAction?: string }>;
+  openCount: number;
+  attention: Array<{ kind: string; id: string; name: string }>;
+  suppliers: number; accounts: number;
+};
+const SEV_TONE: Record<string, 'good' | 'warn' | 'bad' | undefined> = { critical: 'bad', high: 'warn' };
+
+function Desk() {
+  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [err, setErr] = useState('');
+  const [d, setD] = useState<DeskView | null>(null);
+  const load = useCallback(async () => {
+    setState('loading');
+    try {
+      await ensureAuth();
+      setD(await read<DeskView>(`${CELL}.desk`, {}));
+      setState('ready');
+    } catch (e) {
+      setErr((e as Error).message);
+      setState('error');
+    }
+  }, []);
+  const mark = async (id: string, status: 'ack' | 'resolved') => {
+    await act(`${CELL}.set_event_status`, { id, status });
+    setD((x) => (x ? { ...x, open: x.open.filter((e) => e.id !== id), openCount: x.openCount - 1 } : x));
+  };
+
+  if (state === 'idle') {
+    return (
+      <Card title="Desk">
+        <p style={{ fontSize: 13, color: C.mute }}>Supplier and platform-account mail, triaged. Sign in to see it.</p>
+        <button style={btn} onClick={load}>Sign in</button>
+      </Card>
+    );
+  }
+  if (state === 'loading' && !d) return <p style={{ color: C.mute }}>Loading…</p>;
+  if (state === 'error') return <Card title="Couldn't load"><p style={{ fontSize: 13 }}>{err}</p><button style={btn} onClick={load}>Retry</button></Card>;
+  if (!d) return null;
+  return (
+    <>
+      {d.attention.length > 0 && (
+        <Card title="Needs attention">
+          {d.attention.map((a) => (
+            <div key={a.kind + a.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: `1px solid ${C.line}` }}>
+              <span style={{ fontSize: 14 }}>{a.name}</span><Pill text={a.kind} tone="warn" />
+            </div>
+          ))}
+        </Card>
+      )}
+      <Card title={`Open (${d.openCount})`} right={<button style={{ ...btn, padding: '4px 10px', fontSize: 12 }} onClick={load}>Refresh</button>}>
+        {d.open.length === 0 && <p style={{ fontSize: 13, color: C.mute }}>Nothing open. {d.suppliers} suppliers · {d.accounts} accounts.</p>}
+        {d.open.map((e) => (
+          <div key={e.id} style={{ padding: '8px 0', borderTop: `1px solid ${C.line}` }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ fontSize: 14 }}>{e.subject || '(no subject)'}</div>
+              <Pill text={e.severity} tone={SEV_TONE[e.severity]} />
+            </div>
+            <div style={{ fontSize: 11, color: C.mute, fontFamily: MONO }}>
+              {e.at.slice(0, 16).replace('T', ' ')} · {e.category} · {e.supplierId ?? e.accountId ?? e.platform ?? e.purpose}
+            </div>
+            {e.proposedAction && <div style={{ fontSize: 12, marginTop: 4 }}>{e.proposedAction}</div>}
+            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+              <button style={{ ...btn, padding: '4px 10px', fontSize: 12 }} onClick={() => mark(e.id, 'ack')}>Acknowledge</button>
+              <button style={{ ...btn, padding: '4px 10px', fontSize: 12 }} onClick={() => mark(e.id, 'resolved')}>Resolved</button>
+            </div>
+          </div>
+        ))}
+      </Card>
+    </>
+  );
+}
+
 /* ── shell ──────────────────────────────────────────────────────────── */
 function App() {
-  const [tab, setTab] = useState<'calc' | 'lab'>(() => (location.hash === '#lab' ? 'lab' : 'calc'));
+  type Tab = 'calc' | 'lab' | 'desk';
+  const [tab, setTab] = useState<Tab>(() => (location.hash === '#lab' ? 'lab' : location.hash === '#desk' ? 'desk' : 'calc'));
   useEffect(() => {
-    location.hash = tab === 'lab' ? 'lab' : '';
+    location.hash = tab === 'calc' ? '' : tab;
   }, [tab]);
-  const tabBtn = (id: 'calc' | 'lab', label: string) => (
+  const tabBtn = (id: Tab, label: string) => (
     <button
       onClick={() => setTab(id)}
       style={{ flex: 1, padding: 12, fontSize: 14, border: 'none', background: 'none', cursor: 'pointer',
@@ -292,9 +369,9 @@ function App() {
           <h1 style={{ margin: 0, fontSize: 18, letterSpacing: '.06em', textTransform: 'uppercase' }}>Docket</h1>
           <div style={{ fontSize: 11, color: C.mute, fontFamily: MONO }}>COST PER ORDER &lt; CONTRIBUTION PER ORDER</div>
         </div>
-        <nav style={{ display: 'flex', maxWidth: 640, margin: '0 auto' }}>{tabBtn('calc', 'Calculator')}{tabBtn('lab', 'Lab')}</nav>
+        <nav style={{ display: 'flex', maxWidth: 640, margin: '0 auto' }}>{tabBtn('calc', 'Calculator')}{tabBtn('lab', 'Lab')}{tabBtn('desk', 'Desk')}</nav>
       </header>
-      <main style={{ maxWidth: 640, margin: '0 auto', padding: 16 }}>{tab === 'calc' ? <Calculator /> : <Lab />}</main>
+      <main style={{ maxWidth: 640, margin: '0 auto', padding: 16 }}>{tab === 'calc' ? <Calculator /> : tab === 'lab' ? <Lab /> : <Desk />}</main>
     </div>
   );
 }

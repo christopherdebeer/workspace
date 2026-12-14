@@ -8,6 +8,7 @@ import {
   type Hypothesis, type Product, type Experiment, type Level,
 } from './model';
 import { whitespaceScore, draftTargetingSpec, type Whitespace } from '../shared/whitespace';
+import { deskCall, DESK_TOOLS } from './desk';
 
 type Args = Record<string, unknown>;
 type Out = { statusCode: number; body: unknown };
@@ -361,7 +362,7 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
       return ok({ ok: true, retired });
     }
     default:
-      return err(404, `unknown tool ${name}`);
+      return (await deskCall(name, args)) ?? err(404, `unknown tool ${name}`);
   }
 }
 
@@ -430,4 +431,5 @@ export const TOOLS = [
   { name: 'retire', kind: 'act', description: 'Retire (supersede, reversible) a docket/… fact such as a test fixture; an experiment takes its observations with it.',
     inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } },
   { name: 'get_experiment', kind: 'read', description: 'One experiment with its observations.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+  ...DESK_TOOLS,
 ];

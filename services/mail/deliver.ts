@@ -4,7 +4,8 @@
  *
  *   cell-bound address → the cell's `onMail` gets the parsed message and
  *                        decides what (if anything) to keep. Nothing is
- *                        written for it.
+ *                        written for it. If onMail replies {forward: true}
+ *                        the message is also forwarded to the owner.
  *   otherwise, per the address's destinations (combinable):
  *     forward → a rebuilt copy to the owner's verified email, From
  *               "<sender> via parc.land" <local@domain>, Reply-To a one-off
@@ -63,8 +64,8 @@ export interface DeliverDeps {
   sendRaw: (source: string, to: string[], raw: Buffer) => Promise<string>;
   sendSystemMail: (to: string, mail: RenderedMail) => Promise<string>;
   getObject: (key: string) => Promise<Buffer>;
-  /** Calls the cell's onMail tool as the owner. */
-  callCell: (cellId: string, owner: string, args: Record<string, unknown>) => Promise<void>;
+  /** Calls the cell's onMail tool as the owner; resolves to the tool's reply body. */
+  callCell: (cellId: string, owner: string, args: Record<string, unknown>) => Promise<unknown>;
   log: (record: Record<string, unknown>) => void;
   now?: () => Date;
 }
@@ -94,13 +95,19 @@ export async function deliverMessage(
   if (row.cellId) {
     // Best-effort: a missing or failing onMail is logged, not retried (a retry
     // would re-run every destination of the message).
+    let reply: unknown;
     try {
-      await deps.callCell(row.cellId, row.owner!, { address, message: value });
-      return ['cell'];
+      reply = await deps.callCell(row.cellId, row.owner!, { address, message: value });
     } catch (err) {
       deps.log({ msg: 'onMail delivery failed', cellId: row.cellId, error: (err as Error).message });
       return [];
     }
+    // The cell decides: a reply of {forward: true} also sends this message to
+    // the owner's verified email (for mail a human must see that the cell
+    // should not keep, e.g. a sign-in code on a cell-managed account).
+    const done = ['cell'];
+    if ((reply as { forward?: unknown } | null)?.forward === true && (await forwardToOwner(row, value, deps, parts))) done.push('forward');
+    return done;
   }
   const done: string[] = [];
   for (const dest of deliverOf(row)) {

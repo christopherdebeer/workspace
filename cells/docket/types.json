@@ -19,8 +19,23 @@
         "updatedAt": "string — ISO"
       },
       "keyPattern": "docket/hyp/{id}",
-      "handlers": { "render": [{ "hint": "fields" }] },
-      "ambient": { "as": "work", "when": { "status": ["testing"] }, "label": "value.title", "verb": "@c15r/docket.overview" }
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      },
+      "ambient": {
+        "as": "work",
+        "when": {
+          "status": [
+            "testing"
+          ]
+        },
+        "label": "value.title",
+        "verb": "@c15r/docket.overview"
+      }
     },
     {
       "type": "docket-product",
@@ -39,7 +54,13 @@
         "status": "'candidate' | 'testing' | 'rejected' | 'live'"
       },
       "keyPattern": "docket/product/{id}",
-      "handlers": { "render": [{ "hint": "fields" }] }
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      }
     },
     {
       "type": "docket-experiment",
@@ -61,8 +82,23 @@
         "learnings": "string?"
       },
       "keyPattern": "docket/exp/{id}",
-      "handlers": { "render": [{ "hint": "fields" }] },
-      "ambient": { "as": "work", "when": { "status": ["running"] }, "label": "value.title", "verb": "@c15r/docket.evaluate" }
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      },
+      "ambient": {
+        "as": "work",
+        "when": {
+          "status": [
+            "running"
+          ]
+        },
+        "label": "value.title",
+        "verb": "@c15r/docket.evaluate"
+      }
     },
     {
       "type": "docket-observation",
@@ -74,13 +110,183 @@
         "at": "string — ISO",
         "channel": "string?",
         "variant": "string?",
-        "impressions": "number?", "clicks": "number?", "spend": "number?", "sessions": "number?",
-        "addToCart": "number?", "signups": "number?", "orders": "number?", "revenue": "number?",
+        "impressions": "number?",
+        "clicks": "number?",
+        "spend": "number?",
+        "sessions": "number?",
+        "addToCart": "number?",
+        "signups": "number?",
+        "orders": "number?",
+        "revenue": "number?",
         "note": "string?"
       },
       "keyPattern": "docket/obs/{exp}/{id}",
-      "keyEdges": [{ "from": "docket/obs/{exp}/{id}", "rel": "partOf", "to": "docket/exp/{exp}" }],
-      "handlers": { "render": [{ "hint": "fields" }] }
+      "keyEdges": [
+        {
+          "from": "docket/obs/{exp}/{id}",
+          "rel": "partOf",
+          "to": "docket/exp/{exp}"
+        }
+      ],
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      }
+    },
+    {
+      "type": "docket-channel",
+      "icon": "📮",
+      "label": "value.label",
+      "manager": "@c15r/docket",
+      "note": "A parc.land address minted for Docket (bound to its onMail) and what it is for: supplier mail or platform-account mail. Keyed `docket/channel/<local>`.",
+      "schema": {
+        "local": "string",
+        "address": "string",
+        "purpose": "'supplier' | 'platform'",
+        "label": "string",
+        "platform": "string?",
+        "supplierId": "string?",
+        "createdAt": "string",
+        "updatedAt": "string"
+      },
+      "keyPattern": "docket/channel/{local}",
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      }
+    },
+    {
+      "type": "docket-supplier",
+      "icon": "🏭",
+      "label": "value.name",
+      "manager": "@c15r/docket",
+      "note": "A supplier: sender domains that identify its mail, products it fulfils, baseline vs last-reported lead time. Keyed `docket/supplier/<id>`. Status active | attention | paused | dropped.",
+      "schema": {
+        "id": "string",
+        "name": "string",
+        "domains": "string[]",
+        "channel": "string?",
+        "products": "string[]",
+        "baselineLeadTimeDays": "number?",
+        "lastLeadTimeDays": "number?",
+        "status": "'active' | 'attention' | 'paused' | 'dropped'",
+        "lastEventAt": "string?",
+        "notes": "string?",
+        "createdAt": "string",
+        "updatedAt": "string"
+      },
+      "keyPattern": "docket/supplier/{id}",
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      },
+      "ambient": {
+        "as": "work",
+        "when": {
+          "status": [
+            "attention"
+          ]
+        },
+        "label": "value.name",
+        "verb": "@c15r/docket.desk"
+      }
+    },
+    {
+      "type": "docket-account",
+      "icon": "🔑",
+      "label": "value.label",
+      "manager": "@c15r/docket",
+      "note": "A platform account (ads, storefront, payments) whose email is a Docket channel. No credentials are stored. Keyed `docket/account/<id>`. Status planned | active | attention | closed.",
+      "schema": {
+        "id": "string",
+        "platform": "string",
+        "label": "string",
+        "channel": "string?",
+        "handle": "string?",
+        "status": "'planned' | 'active' | 'attention' | 'closed'",
+        "lastEventAt": "string?",
+        "lastSeverity": "string?",
+        "notes": "string?",
+        "createdAt": "string",
+        "updatedAt": "string"
+      },
+      "keyPattern": "docket/account/{id}",
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      },
+      "ambient": {
+        "as": "work",
+        "when": {
+          "status": [
+            "attention"
+          ]
+        },
+        "label": "value.label",
+        "verb": "@c15r/docket.desk"
+      }
+    },
+    {
+      "type": "docket-event",
+      "icon": "📨",
+      "label": "value.subject",
+      "manager": "@c15r/docket",
+      "note": "One triaged message from a Docket address. Subject and excerpt are UNTRUSTED mail content (links reduced to hosts, emails/phones masked); security mail keeps only a masked subject and is forwarded to the owner. Keyed `docket/event/<id>`. Status open | ack | resolved.",
+      "schema": {
+        "id": "string",
+        "at": "string",
+        "channel": "string",
+        "purpose": "'supplier' | 'platform'",
+        "category": "string",
+        "severity": "'critical' | 'high' | 'normal' | 'info'",
+        "security": "boolean",
+        "platform": "string?",
+        "senderDomain": "string",
+        "from": "{address, name?}",
+        "subject": "string",
+        "excerpt": "string?",
+        "entities": "{orderIds?, tracking?, carrier?, leadTimeDays?, amounts?}",
+        "proposedAction": "string? — a suggestion, never executed",
+        "supplierId": "string?",
+        "accountId": "string?",
+        "forwarded": "boolean",
+        "status": "'open' | 'ack' | 'resolved'",
+        "note": "string?"
+      },
+      "keyPattern": "docket/event/{id}",
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      },
+      "ambient": {
+        "as": "attention",
+        "when": {
+          "status": [
+            "open"
+          ],
+          "severity": [
+            "critical",
+            "high"
+          ]
+        },
+        "label": "value.subject",
+        "verb": "@c15r/docket.desk"
+      }
     }
   ]
 }
