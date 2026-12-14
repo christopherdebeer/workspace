@@ -342,6 +342,23 @@ describe('cell delivery and reply relay', () => {
     expect(raws).toEqual([]);
   });
 
+  it('a cell that replies {forward: true} also gets the message forwarded to the owner', async () => {
+    const { deps, emitted, raws } = depsFor(store, raw('me@gmail.com', 'your code is 123456'));
+    deps.callCell = async () => ({ ok: true, forward: true });
+    const [r] = await receive(sesEvent('tidy-otter-0000', { dmarc: 'PASS' }), deps);
+    expect(r).toMatchObject({ disposition: 'deliver', delivered: ['cell', 'forward'] });
+    expect(raws).toHaveLength(1);
+    expect(emitted).toEqual([]);
+  });
+
+  it('any other onMail reply forwards nothing', async () => {
+    const { deps, raws } = depsFor(store, raw('me@gmail.com'));
+    deps.callCell = async () => ({ ok: true, forward: 'yes' });
+    const [r] = await receive(sesEvent('tidy-otter-0000', { dmarc: 'PASS' }), deps);
+    expect(r).toMatchObject({ delivered: ['cell'] });
+    expect(raws).toEqual([]);
+  });
+
   it('a failing onMail is logged, not thrown', async () => {
     const { deps } = depsFor(store, raw('me@gmail.com'));
     deps.callCell = async () => {

@@ -1,0 +1,20 @@
+{
+  "cell": "c15r/docket",
+  "cellId": "docket-cb48dfe5",
+  "treeVersion": "tree:11c060835701ef4a2288753d598b5fb4721ec9a359a29229c1bf88a2543af760",
+  "syncedAt": "2026-12-14T23:50:16.283Z",
+  "files": {
+    "client/imports.json": "sha256:499f09e7aa1710a36e17a5ec52db0646b52db699354a3957d07233899799f14f",
+    "client/main.tsx": "sha256:cc97f2eab42b6c5e19480c75120358dfdf7b42f39b37c39de0bea81f75bce337",
+    "index.ts": "sha256:9d2936593f058989d346f8783fdd362aacdbdf7d1baba446eebfe625a28bef17",
+    "lib/desk.ts": "sha256:bb820addabb5187bd236ee59803a8f19e775b2e81037d01b0f55f488626276c3",
+    "lib/model.ts": "sha256:ec269df71846a154e1c7ae9c14fcbbdcb75c16cfc658d172a9b7dd92986dbcd9",
+    "lib/store.ts": "sha256:9d43561d7fbd8efcebce99747b4ad4069de6b14d1874950001eed34953848f24",
+    "lib/tools.ts": "sha256:afafc6c4e5136b765406400c06026f3c91b8a85d4243337777d04a30739b7203",
+    "shared/econ.ts": "sha256:8f3ed128dee88b749408602067316f93b8a11e32224511b95c5b9cf96ada02a7",
+    "shared/mail.ts": "sha256:b7605af2969d0a72d0ccd60bfc4e274612a0804f5d3812f477de684bc7fab31d",
+    "shared/whitespace.ts": "sha256:beb015d9159db83958ccec261b25992a1613708e7153acdff59c33e6832df785",
+    "static/index.html": "sha256:ce8e2d8e2278ba11217a5af95838516cbd41b6687d0e647da3044b1204b676b6",
+    "types.json": "sha256:2c0282f8112b00e134968a41fbbfe1edd89729997d38b3a914bcadcee6f00c9d"
+  }
+}
