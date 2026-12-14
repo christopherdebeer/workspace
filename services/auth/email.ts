@@ -71,7 +71,13 @@ export async function startEmailVerification(
   if (!user) return { ok: false, status: 401, error: 'Sign in first' };
   const e = normaliseEmail(email ?? '');
   if (!EMAIL_RE.test(e) || e.length > 254) return { ok: false, status: 400, error: 'That doesn’t look like an email address' };
-  if (user.email === e) return { ok: true, alreadyVerified: true };
+  if (user.email === e) {
+    // Re-assert it on the bus (idempotent): lets peers that keep a copy (the
+    // mail service's sender allow-list) catch up with addresses verified
+    // before they listened.
+    await ctx.events.emit('auth.email.verified', { userId: user.id, username: user.username, email: e });
+    return { ok: true, alreadyVerified: true };
+  }
   const holder = await store.getUserByEmail(e);
   if (holder && holder.id !== user.id) return { ok: false, status: 409, error: 'That address is already used by another account' };
 
@@ -114,7 +120,8 @@ export async function handleEmailConfirm(req: ServiceHttpRequest, ctx: ServiceCo
   if (!rec) return json({ error: 'This verification link has expired or was already used. Ask for a new one.' }, 400);
   const ok = await store.setVerifiedEmail(rec.userId, rec.email);
   if (!ok) return json({ error: 'That address is already verified on another account.' }, 409);
-  await ctx.events.emit('auth.email.verified', { userId: rec.userId });
+  const user = await store.getUserById(rec.userId);
+  await ctx.events.emit('auth.email.verified', { userId: rec.userId, username: user?.username, email: rec.email });
   return json({ ok: true, email: rec.email });
 }
 

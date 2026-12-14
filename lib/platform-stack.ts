@@ -533,7 +533,8 @@ export class PlatformStack extends cdk.Stack {
         routes: [],
         // Address rows (incl. tombstones) are permanent; rate counters TTL out.
         persistence: { dynamo: true, dynamoTtl: true, retain: true },
-        commands: ['sendSystem', 'resolveAddress'],
+        commands: ['sendSystem', 'resolveAddress', 'mint', 'addresses', 'retire', 'allow', 'describeTools'],
+        emits: ['mail.received'],
         eventBus,
         environment: {
           MAIL_DOMAIN: mailDomain,
@@ -543,6 +544,9 @@ export class PlatformStack extends cdk.Stack {
         },
       });
       mailBucket.grantRead(mail.fn, 'raw/*');
+      // Parsed parts the email fact points at (HTML bodies, attachments).
+      mailBucket.grantPut(mail.fn, 'bodies/*');
+      mailBucket.grantPut(mail.fn, 'attachments/*');
       const identity = new ses.EmailIdentity(this, 'MailIdentity', {
         identity: ses.Identity.domain(mailDomain),
         mailFromDomain,
@@ -556,8 +560,8 @@ export class PlatformStack extends cdk.Stack {
         }),
       );
       // Receipt: store raw → invoke mail. Created INACTIVE: an account has one
-      // active rule set per region, and the MX doesn't point at SES yet. Phase 2
-      // activates it (`aws ses set-active-receipt-rule-set`) after the MX swap.
+      // active rule set per region, so activation is a deliberate manual step
+      // (`aws ses set-active-receipt-rule-set`) once the apex MX points at SES.
       const ruleSet = new ses.ReceiptRuleSet(this, 'MailRuleSet', {
         receiptRuleSetName: `parc-mail-${envName}`,
       });
@@ -572,6 +576,13 @@ export class PlatformStack extends cdk.Stack {
       });
       // The platform's own mail: auth sends verify/recovery/sign-in through it.
       auth.allow(mail);
+      // Inbox-address tools (mail.mint/addresses/retire/allow) via the gateway.
+      gateway.allow(mail);
+      // The owner's verified email is the default allowed sender (auth → mail),
+      // and parsed inbound mail becomes a fact (mail → workspace). Bus events,
+      // not invokes: no allow-cycle (workspace already reaches auth).
+      eventBus.routeTo('AuthEmailToMailRoute', mail.fn, ['auth.email.verified'], 'auth');
+      eventBus.routeTo('MailReceivedRoute', workspace.fn, ['mail.received'], 'mail');
 
       // DNS to add at the registrar (Namecheap), as outputs.
       identity.dkimRecords.forEach((r, i) => {
@@ -581,7 +592,7 @@ export class PlatformStack extends cdk.Stack {
       new cdk.CfnOutput(this, 'MailFromSpf', { value: `TXT ${mailFromDomain} -> "v=spf1 include:amazonses.com ~all"` });
       new cdk.CfnOutput(this, 'MailApexSpf', { value: `TXT ${mailDomain} -> "v=spf1 include:amazonses.com ~all"` });
       new cdk.CfnOutput(this, 'MailDmarc', { value: `TXT _dmarc.${mailDomain} -> "v=DMARC1; p=none; rua=mailto:dmarc@${mailDomain}"` });
-      new cdk.CfnOutput(this, 'MailInboundMx', { value: `(phase 2) MX ${mailDomain} -> 10 inbound-smtp.${this.region}.amazonaws.com` });
+      new cdk.CfnOutput(this, 'MailInboundMx', { value: `MX ${mailDomain} -> 10 inbound-smtp.${this.region}.amazonaws.com` });
       new cdk.CfnOutput(this, 'MailRuleSetName', { value: ruleSet.receiptRuleSetName });
     }
 

@@ -1133,3 +1133,31 @@ export function createDataFileMirrorHandler(build: DepsBuilder): EventBridgeHand
 // readable by every user and the anonymous landing. A user's own `_types/<type>`
 // facts still act as personal overrides (the gateway's `$types` merges them on
 // top). See docs/type-vocabulary.md.
+
+/**
+ * ADR-0101 phase 2: inbound mail lands as an `email` fact in the address
+ * owner's slice. The mail service has already applied the owner-only policy
+ * (DMARC pass + allowed sender) and parsed the message; trust derives from the
+ * IAM-attested `source` (only the mail function may emit as `mail`). The
+ * content is the outside world's, so it is tagged `untrusted`.
+ */
+export function createMailReceivedHandler(build: DepsBuilder): EventBridgeHandler {
+  return async (detail, ctx, meta) => {
+    if (meta.source !== 'mail') {
+      ctx.logger.warn('mail.received from non-mail source refused', { source: meta.source });
+      return;
+    }
+    const owner = typeof detail.owner === 'string' ? detail.owner : '';
+    const key = typeof detail.key === 'string' ? detail.key : '';
+    const value = detail.value;
+    if (!owner || !key.startsWith('mail/in/') || !value || typeof value !== 'object') {
+      ctx.logger.warn('mail.received malformed, refused', { owner, key });
+      return;
+    }
+    const tags = Array.isArray(detail.tags) ? detail.tags.filter((t): t is string => typeof t === 'string') : ['email', 'untrusted'];
+    const { state } = build(ctx);
+    const writer: Identity = { user: 'platform/mail', scopes: [] };
+    await state.put({ scope: owner, key, value, via: 'platform/mail', type: 'email', tags }, writer);
+    ctx.logger.info('inbound mail written', { scope: owner, key });
+  };
+}
