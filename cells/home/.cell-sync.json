@@ -1,8 +1,8 @@
 {
   "cell": "c15r/home",
   "cellId": "home-a49b7b12",
-  "treeVersion": "tree:3376b97a96c685fe46ed6052d08420137f52f9f1c83932273b77e9f2dd3dd8f8",
-  "syncedAt": "2026-12-14T14:11:38.648Z",
+  "treeVersion": "tree:b43c979509ebbcabd38029e32532994df5ca78731fcd1b2f65510f2cf4943ca2",
+  "syncedAt": "2026-12-14T14:59:27.137Z",
   "files": {
     "client/app.tsx": "sha256:848ede89e1bac7e28246c1a3531dd7f0df88e47d1c12bb189422d1dfbd15325e",
     "client/auth.ts": "sha256:a9654ffd0c7d2e0eadef9c11824a0c6ace8593509874456c6e1b2f942c21e46c",
@@ -52,6 +52,6 @@
     "shared/vocab.ts": "sha256:9e137855051ca40b233896161bf6269624d15815666faa68c56f566984455b09",
     "ssr.json": "sha256:578d7d6971c5031b4d1a72f669d6e8cea72730e1ca373cdb987dfde35c2228db",
     "static/index.html": "sha256:fd2a1e44603c33b87afa82c0364c88debd42031b11522c9642e612a680aeb426",
-    "types.json": "sha256:c737d7f2e84eb5beb0dfd93ca3f2aa2426511210af61bbbed5b47a7af0a1c781"
+    "types.json": "sha256:ed43495af3b6fc548a2e5e9b0b74fa47079387534138ebb9757d22a6bdd16246"
   }
 }
