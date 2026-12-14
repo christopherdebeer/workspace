@@ -1134,14 +1134,30 @@ export function createDataFileMirrorHandler(build: DepsBuilder): EventBridgeHand
 // facts still act as personal overrides (the gateway's `$types` merges them on
 // top). See docs/type-vocabulary.md.
 
+/** Calls a cell's `onMail` as the slice owner (the reaction-delivery precedent). */
+export type MailCellDelivery = (cellId: string, args: Record<string, unknown>, asUser: string, ctx: ServiceContext) => Promise<void>;
+
+const deliverMailViaCells: MailCellDelivery = async (cellId, args, asUser, ctx) => {
+  const cells = createServiceClient({ registry: ctx.config.registry, user: asUser })('cells');
+  await cells.command('callCellTool', { cellId, tool: 'onMail', args });
+};
+
 /**
- * ADR-0101 phase 2: inbound mail lands as an `email` fact in the address
- * owner's slice. The mail service has already applied the owner-only policy
- * (DMARC pass + allowed sender) and parsed the message; trust derives from the
- * IAM-attested `source` (only the mail function may emit as `mail`). The
- * content is the outside world's, so it is tagged `untrusted`.
+ * ADR-0101: inbound mail lands as an `email` fact in the address owner's
+ * slice. The mail service has already applied the address's intake policy and
+ * parsed the message; trust derives from the IAM-attested `source` (only the
+ * mail function may emit as `mail`). The content is the outside world's, so it
+ * is tagged `untrusted`.
+ *
+ *   mail/in/<local>/<id>   delivered mail. If the address is bound to a cell,
+ *                          the cell's `onMail` tool is called (as the owner,
+ *                          after checking the cell is the owner's) with the
+ *                          fact key — never the body; the cell reads the fact.
+ *                          `releases` retires the held fact it came from.
+ *   mail/held/<local>/<id> a screened stranger's message awaiting approval;
+ *                          deleted by timer when the hold expires.
  */
-export function createMailReceivedHandler(build: DepsBuilder): EventBridgeHandler {
+export function createMailReceivedHandler(build: DepsBuilder, deliver: MailCellDelivery = deliverMailViaCells): EventBridgeHandler {
   return async (detail, ctx, meta) => {
     if (meta.source !== 'mail') {
       ctx.logger.warn('mail.received from non-mail source refused', { source: meta.source });
@@ -1150,14 +1166,42 @@ export function createMailReceivedHandler(build: DepsBuilder): EventBridgeHandle
     const owner = typeof detail.owner === 'string' ? detail.owner : '';
     const key = typeof detail.key === 'string' ? detail.key : '';
     const value = detail.value;
-    if (!owner || !key.startsWith('mail/in/') || !value || typeof value !== 'object') {
+    const isHeld = key.startsWith('mail/held/');
+    if (!owner || !(key.startsWith('mail/in/') || isHeld) || !value || typeof value !== 'object') {
       ctx.logger.warn('mail.received malformed, refused', { owner, key });
       return;
     }
     const tags = Array.isArray(detail.tags) ? detail.tags.filter((t): t is string => typeof t === 'string') : ['email', 'untrusted'];
     const { state } = build(ctx);
     const writer: Identity = { user: 'platform/mail', scopes: [] };
-    await state.put({ scope: owner, key, value, via: 'platform/mail', type: 'email', tags }, writer);
+    const holdMs = typeof detail.expiresInMs === 'number' && detail.expiresInMs > 0 ? detail.expiresInMs : undefined;
+    await state.put(
+      { scope: owner, key, value, via: 'platform/mail', type: 'email', tags, ...(isHeld && holdMs ? { timer: { ms: holdMs, effect: 'delete' as const } } : {}) },
+      writer,
+    );
     ctx.logger.info('inbound mail written', { scope: owner, key });
+
+    const releases = typeof detail.releases === 'string' && detail.releases.startsWith('mail/held/') ? detail.releases : undefined;
+    if (releases) {
+      const prior = await state.get(owner, releases);
+      if (prior && !prior._meta.superseded) await state.supersede(owner, releases, null, writer, {});
+    }
+
+    const cellId = typeof detail.cellId === 'string' ? detail.cellId : '';
+    if (isHeld || !cellId) return;
+    // Best-effort: the fact is the record; a cell without onMail, or failing,
+    // must not make the bus retry (and re-deliver) the whole message.
+    try {
+      const cell = (await ctx.serviceClient('cells').command('resolveCell', { cellId })) as { owner?: string } | null;
+      if (cell?.owner !== owner) {
+        ctx.logger.warn('mail for a cell the owner does not hold, not delivered', { cellId });
+        return;
+      }
+      const v = value as { from?: { address?: string }; subject?: string; sender?: string };
+      await deliver(cellId, { key, address: detail.address, from: v.from?.address, subject: v.subject, sender: v.sender }, owner, ctx);
+      ctx.logger.info('mail delivered to cell onMail', { cellId, key });
+    } catch (err) {
+      ctx.logger.warn('onMail delivery failed', { cellId, key, error: (err as Error).message });
+    }
   };
 }

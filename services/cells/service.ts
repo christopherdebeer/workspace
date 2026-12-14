@@ -622,12 +622,17 @@ async function callCell(input: CallCellInput, ctx: ServiceContext): Promise<unkn
  * routing without reading forge's table directly. Not exposed as an MCP tool.
  */
 interface ResolveInput {
-  cellId: string;
+  cellId?: string;
+  /** Or owner + name (the mail service binds an address to `<owner>/<name>`). */
+  owner?: string;
+  name?: string;
 }
 async function resolveCell(input: ResolveInput, ctx: ServiceContext): Promise<unknown> {
   const env = loadForgeEnv();
   const registry = createRegistry(env.registryTable);
-  const record = await registry.get(input?.cellId);
+  const cellId = input?.cellId ?? (input?.owner && input?.name ? makeCellId(input.owner, input.name) : undefined);
+  if (!cellId) return null;
+  const record = await registry.get(cellId);
   if (!record) return null;
   ctx.logger.info('resolveCell', { cellId: record.cellId, status: record.status });
   return {

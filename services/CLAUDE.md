@@ -13,8 +13,8 @@ read another service's database — they call its commands or react to its event
   - `oauth.ts` - OAuth 2.1 handlers (DCR, consent, token, PKCE, refresh, device)
   - `webauthn.ts` - passkey register/authenticate (uses `@simplewebauthn/server`; kept out of unit tests)
   - `ui.ts` - passkey authorize/device-approval HTML page
-- `mail/` - Mail (ADR-0101): routeless; `sendSystem` (platform mail from no-reply@, peers only) + `resolveAddress`; gateway tools `mint`/`addresses`/`retire`/`allow`; handles `auth.email.verified` (owner's default sender)
-  - `inbound.ts` - recipient resolution; `receive.ts` - parse (mailparser), owner-only intake, S3 parts, emits `mail.received` (the workspace writes the `email` fact)
+- `mail/` - Mail (ADR-0101): routeless; `sendSystem` (platform mail from no-reply@, peers only) + `resolveAddress`; gateway tools `mint`/`addresses`/`retire`/`allow`/`intake`/`approve`/`claim`/`grantVanity`; handles `auth.email.verified` (owner's default sender)
+  - `inbound.ts` - recipient resolution; `receive.ts` - parse (mailparser), intake modes (owner/screen/open, hold queue), S3 parts, emits `mail.received` (the workspace writes the `email` fact)
   - `address.ts` - readable random IDs (themed word list), vanity policy, reserved/system names
   - `templates.ts` - verify/recovery/signin/notice; `store.ts` - address rows + rate counters; `ses.ts` - lazy SES client (`__setSes`)
 - `documents/` - Example cell with DynamoDB persistence; calls `render` and emits `document.created`

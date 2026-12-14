@@ -13,6 +13,11 @@
  *   addresses {}                     tool: the caller's addresses
  *   retire {address}                 tool: retire one (a tombstone, never reused)
  *   allow {address, senders}         tool: who besides you may mail it
+ *   intake {address, mode}           tool: owner | screen | open (ADR-0101 §3a)
+ *   approve {address, sender}        tool: allow a sender and release their held mail
+ *   claim {local}                    tool: your username's address (c15r@parc.land)
+ *   grantVanity {local, owner}       tool (admins): grant a vanity address
+ *   mint {label?, cell?}             tool: a cell-bound address delivers to its onMail
  *
  * Events: `auth.email.verified` (source auth) keeps each owner's verified email,
  * the default sender. Inbound SES receipts are parsed and announced as
@@ -26,9 +31,19 @@ import {
   type FunctionUrlEvent,
   type CommandEnvelope,
 } from '../../platform/runtime';
-import { normaliseLocal, mintLocalPart, normaliseSenderRule, type AddressRecord } from './address';
+import {
+  normaliseLocal,
+  mintLocalPart,
+  normaliseSenderRule,
+  senderMatches,
+  vanityRefusal,
+  intakeOf,
+  INTAKE_MODES,
+  type AddressRecord,
+  type IntakeMode,
+} from './address';
 import { requireUser } from '../../platform/runtime';
-import { receive } from './receive';
+import { receive, deliveredDetail, heldKey, type EmailFactValue } from './receive';
 import type { S3 } from 'aws-sdk';
 import { createDynamoMailStore, createMemoryMailStore, type MailStore } from './store';
 import { renderTemplate, TemplateError, type SystemTemplate, type TemplateVars } from './templates';
@@ -113,6 +128,7 @@ const view = (r: AddressRecord) => ({
   ...(r.label ? { label: r.label } : {}),
   ...(r.cellId ? { cellId: r.cellId } : {}),
   allowSenders: r.allowSenders ?? [],
+  intake: intakeOf(r),
   createdAt: r.createdAt,
   ...(r.retiredAt ? { retiredAt: r.retiredAt } : {}),
 });
@@ -128,10 +144,20 @@ async function ownedRow(address: string | undefined, owner: string): Promise<Add
   return row;
 }
 
-async function mint(input: { label?: string }, ctx: ServiceContext) {
+/** The caller's own cell named `name` → its cellId (via cells.resolveCell), or throw. */
+async function ownCellId(name: string, owner: string, ctx: ServiceContext): Promise<string> {
+  const n = name.trim().replace(/^@[^/]+\//, '');
+  if (!n) throw new Error('cell_required');
+  const cell = (await ctx.serviceClient('cells').command('resolveCell', { owner, name: n })) as { cellId?: string; owner?: string } | null;
+  if (!cell?.cellId || cell.owner !== owner) throw new Error('cell_not_found');
+  return cell.cellId;
+}
+
+async function mint(input: { label?: string; cell?: string }, ctx: ServiceContext) {
   const owner = requireUser(ctx.identity);
   await ensureSeeded();
   const label = typeof input?.label === 'string' ? input.label.trim().slice(0, 80) : undefined;
+  const cellId = typeof input?.cell === 'string' && input.cell ? await ownCellId(input.cell, owner, ctx) : undefined;
   const active = (await store.listAddresses(owner)).filter((r) => r.state === 'active').length;
   if (active >= MAX_ACTIVE_PER_OWNER) throw new Error('too_many_addresses');
   for (let i = 0; i < 8; i++) {
@@ -140,6 +166,7 @@ async function mint(input: { label?: string }, ctx: ServiceContext) {
       kind: 'random',
       state: 'active',
       owner,
+      ...(cellId ? { cellId } : {}),
       ...(label ? { label } : {}),
       createdAt: new Date().toISOString(),
     };
@@ -181,6 +208,77 @@ async function allow(input: { address?: string; senders?: string[] }, ctx: Servi
   return view({ ...row, allowSenders: rules });
 }
 
+async function intake(input: { address?: string; mode?: string }, ctx: ServiceContext) {
+  const owner = requireUser(ctx.identity);
+  const row = await ownedRow(input?.address, owner);
+  const mode = input?.mode as IntakeMode;
+  if (!INTAKE_MODES.includes(mode)) throw new Error(`invalid_mode: use ${INTAKE_MODES.join(' | ')}`);
+  await store.updateAddress(row.local, { intake: mode });
+  return view({ ...row, intake: mode });
+}
+
+/**
+ * Allow a sender (exact address or @domain) on an address and release any of
+ * their held mail into the slice (and the bound cell's onMail).
+ */
+async function approve(input: { address?: string; sender?: string }, ctx: ServiceContext) {
+  const owner = requireUser(ctx.identity);
+  const row = await ownedRow(input?.address, owner);
+  const rule = typeof input?.sender === 'string' ? normaliseSenderRule(input.sender) : null;
+  if (!rule) throw new Error('invalid_sender');
+  const rules = row.allowSenders ?? [];
+  if (!rules.includes(rule)) {
+    if (rules.length >= MAX_ALLOW_RULES) throw new Error('too_many_senders');
+    rules.push(rule);
+    await store.updateAddress(row.local, { allowSenders: rules });
+  }
+  let released = 0;
+  for (const h of await store.listHeld(row.local)) {
+    if (h.owner !== owner || !senderMatches(h.sender, [rule])) continue;
+    const obj = await getS3().getObject({ Bucket: getOptional('MAIL_BUCKET') ?? '', Key: h.ref }).promise();
+    const value = { ...(JSON.parse(String(obj.Body)) as EmailFactValue), sender: 'allowed' as const };
+    await ctx.events.emit('mail.received', deliveredDetail(row, h.id, value, heldKey(row.local, h.id)));
+    await store.deleteHeld(row.local, h.receivedAt, h.id);
+    released++;
+  }
+  ctx.logger.info('sender approved', { owner, local: row.local, released });
+  return { ...view({ ...row, allowSenders: rules }), released };
+}
+
+async function claimVanity(local: string, owner: string, grantedBy: string, label?: string) {
+  await ensureSeeded();
+  const l = local.trim().toLowerCase();
+  const refusal = vanityRefusal(l, owner);
+  if (refusal) throw new Error(refusal);
+  const existing = await store.getAddress(l);
+  if (existing) {
+    // Idempotent for the holder; a tombstone or anyone else's row always wins.
+    if (existing.owner === owner && existing.state === 'active') return view(existing);
+    throw new Error('taken');
+  }
+  const rec: AddressRecord = { local: l, kind: 'vanity', state: 'active', owner, grantedBy, ...(label ? { label } : {}), createdAt: new Date().toISOString() };
+  if (!(await store.claimAddress(rec))) throw new Error('taken');
+  return view(rec);
+}
+
+/** Your username's address is yours to claim; anything else needs an admin grant. */
+async function claim(input: { local?: string }, ctx: ServiceContext) {
+  const owner = requireUser(ctx.identity);
+  const local = (input?.local ?? owner).trim().toLowerCase();
+  if (local !== owner.toLowerCase()) throw new Error('only_your_username: ask an admin for other vanity names');
+  return claimVanity(local, owner, 'self');
+}
+
+const admins = (): string[] => (getOptional('MAIL_ADMIN_USERNAMES') ?? '').split(/[\s,]+/).filter(Boolean);
+
+async function grantVanity(input: { local?: string; owner?: string; label?: string }, ctx: ServiceContext) {
+  const caller = requireUser(ctx.identity);
+  if (!admins().includes(caller)) throw new Error('admin_only');
+  if (!input?.local || !input?.owner) throw new Error('local_and_owner_required');
+  const label = typeof input.label === 'string' ? input.label.trim().slice(0, 80) : undefined;
+  return claimVanity(input.local, input.owner.trim(), caller, label);
+}
+
 function describeTools() {
   const addressProp = { type: 'string', description: 'The address (e.g. quiet-heron-7f3k@parc.land) or its local part' };
   return {
@@ -197,7 +295,58 @@ function describeTools() {
         description: 'Create a new readable parc.land inbox address (e.g. quiet-heron-7f3k@parc.land). Mail to it from an allowed sender lands in your workspace as an `email` fact (untrusted content) at mail/in/<local>/<id>. Subscribe to that prefix to react.',
         scope: 'write:workspace',
         kind: 'act' as const,
-        inputSchema: { type: 'object', properties: { label: { type: 'string', description: 'What the address is for' } }, additionalProperties: false },
+        inputSchema: {
+          type: 'object',
+          properties: {
+            label: { type: 'string', description: 'What the address is for' },
+            cell: { type: 'string', description: "Bind the address to one of your cells (its name). Delivered mail is also passed to the cell's `onMail` tool as {key, address, from, subject}." },
+          },
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'intake',
+        description:
+          "Set who may mail an address. 'owner' (default for minted addresses): only your verified email and the allow-list. 'screen' (default for vanity addresses): strangers who pass SPF or DKIM are held as `mail/held/<local>/<id>` facts for 30 days until you approve the sender. 'open': strangers who pass SPF or DKIM are delivered, capped at 200 a day per address and 20 an hour per sender. Spam and viruses are always dropped.",
+        scope: 'write:workspace',
+        kind: 'act' as const,
+        inputSchema: {
+          type: 'object',
+          properties: { address: addressProp, mode: { type: 'string', enum: [...INTAKE_MODES] } },
+          required: ['address', 'mode'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'approve',
+        description: "Approve a sender ('a@b.com' or '@b.com') on an address: adds it to the allow-list and releases their held mail into mail/in/ (and the bound cell's onMail).",
+        scope: 'write:workspace',
+        kind: 'act' as const,
+        inputSchema: {
+          type: 'object',
+          properties: { address: addressProp, sender: { type: 'string' } },
+          required: ['address', 'sender'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'claim',
+        description: 'Claim your username address (<username>@parc.land). It starts in screen intake: strangers are held for your approval. Other vanity names are granted by an admin.',
+        scope: 'write:workspace',
+        kind: 'act' as const,
+        inputSchema: { type: 'object', properties: { local: { type: 'string', description: 'Your username (default)' } }, additionalProperties: false },
+      },
+      {
+        name: 'grantVanity',
+        description: "Admins: grant a vanity address to a user. Plain alphanumeric names are held for the user with that username (unless the platform reserves it); names with '.' or '-' are free.",
+        scope: 'platform:admin',
+        kind: 'act' as const,
+        inputSchema: {
+          type: 'object',
+          properties: { local: { type: 'string' }, owner: { type: 'string' }, label: { type: 'string' } },
+          required: ['local', 'owner'],
+          additionalProperties: false,
+        },
       },
       {
         name: 'retire',
@@ -208,7 +357,7 @@ function describeTools() {
       },
       {
         name: 'allow',
-        description: "Set who besides your verified account email may mail an address: exact addresses ('a@b.com') or whole domains ('@b.com'). Replaces the list; [] resets to you only. Senders must pass DMARC.",
+        description: "Set who besides your verified account email may mail an address: exact addresses ('a@b.com') or whole domains ('@b.com'). Replaces the list; [] resets to you only. A listed sender's From must be authenticated (DMARC pass, or SPF aligned where the domain has no DMARC policy).",
         scope: 'write:workspace',
         kind: 'act' as const,
         inputSchema: {
@@ -236,7 +385,7 @@ async function onEmailVerified(detail: Record<string, unknown>, ctx: ServiceCont
 
 const base = defineService({
   name: 'mail',
-  commands: { sendSystem, resolveAddress, mint, addresses, retire, allow, describeTools: () => describeTools() },
+  commands: { sendSystem, resolveAddress, mint, addresses, retire, allow, intake, approve, claim, grantVanity, describeTools: () => describeTools() },
   events: { emits: ['mail.received'], handles: { 'auth.email.verified': onEmailVerified } },
   // Nothing here is for the public HTTP route: peers invoke directly (IAM).
   httpCommandGuard: (command) => {

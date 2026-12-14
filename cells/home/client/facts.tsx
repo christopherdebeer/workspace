@@ -278,6 +278,8 @@ function HintBody({ kind, e, tone = 'dark', edit }: { kind: string; e: ListEntry
     }
     case 'file':
       return <FileBody e={e} tone={tone} />;
+    case 'email':
+      return <EmailBody e={e} tone={tone} />;
     case 'fields':
       return <FieldsBody value={v} />;
     default:
@@ -328,6 +330,61 @@ function FileBody({ e, tone = 'dark' }: { e: ListEntry; tone?: 'light' | 'dark' 
       <span style={{ fontFamily: theme.mono, fontSize: '0.78rem', overflowWrap: 'anywhere' }}>{typeof v.path === 'string' ? v.path : e.key}</span>
       {meta ? <span style={{ color: t.dim, fontSize: '0.68rem', fontFamily: theme.mono }}>{meta}</span> : null}
       {href ? <a href={href} rel="noreferrer" style={{ color: t.accent, fontFamily: theme.mono, fontSize: '0.75rem', justifySelf: 'start' }}>open ↗</a> : null}
+    </div>
+  );
+}
+
+/**
+ * An `email` fact (ADR-0101): delivered mail (`mail/in/…`) or a screened
+ * stranger's message held for approval (`mail/held/…`, `held: true`). The body
+ * is the outside world's text, so it renders as plain text (never markdown or
+ * HTML) under an "untrusted" marker; the HTML part and attachments stay in the
+ * mail bucket by reference.
+ */
+function EmailBody({ e, tone = 'dark' }: { e: ListEntry; tone?: 'light' | 'dark' }): React.JSX.Element | null {
+  const t = SHEET_TONE[tone];
+  const v = (e.value && typeof e.value === 'object' ? e.value : {}) as Record<string, unknown>;
+  const from = (v.from && typeof v.from === 'object' ? v.from : {}) as { address?: unknown; name?: unknown };
+  const fromText = [typeof from.name === 'string' ? from.name : null, typeof from.address === 'string' ? `<${from.address}>` : null].filter(Boolean).join(' ');
+  const when = typeof v.date === 'string' ? v.date : typeof v.receivedAt === 'string' ? v.receivedAt : '';
+  const held = v.held === true;
+  const text = typeof v.text === 'string' ? v.text : typeof v.preview === 'string' ? v.preview : '';
+  const attachments = Array.isArray(v.attachments) ? (v.attachments as Array<{ name?: unknown; size?: unknown }>) : [];
+  const meta: Array<[string, string]> = [
+    ['from', fromText],
+    ['to', typeof v.to === 'string' ? v.to : ''],
+    ['date', when ? when.replace('T', ' ').slice(0, 16) : ''],
+  ];
+  return (
+    <div style={{ display: 'grid', gap: '0.45rem' }}>
+      <strong style={{ fontFamily: theme.serif, fontSize: '1rem', overflowWrap: 'anywhere' }}>{typeof v.subject === 'string' ? v.subject : '(no subject)'}</strong>
+      <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '0.1rem 0.6rem', fontFamily: theme.mono, fontSize: '0.7rem' }}>
+        {meta.filter(([, val]) => val).map(([k, val]) => (
+          <React.Fragment key={k}>
+            <span style={{ color: t.dim }}>{k}</span>
+            <span style={{ overflowWrap: 'anywhere' }}>{val}</span>
+          </React.Fragment>
+        ))}
+      </div>
+      <span style={{ color: t.dim, fontSize: '0.66rem', fontFamily: theme.mono }}>
+        {held
+          ? `held: unknown sender · expires ${typeof v.expiresAt === 'string' ? v.expiresAt.slice(0, 10) : 'in 30 days'} · approve with ${typeof v.approve === 'string' ? v.approve : 'mail.approve'}`
+          : `untrusted content${v.sender === 'stranger' ? ' · from a stranger' : ''}`}
+      </span>
+      {text ? (
+        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.85rem', lineHeight: 1.45, borderLeft: `2px solid ${t.line}`, paddingLeft: '0.6rem' }}>
+          {text.trim().slice(0, 8000)}
+          {v.textTruncated === true || text.length > 8000 ? '\n…' : ''}
+        </div>
+      ) : null}
+      {held && typeof v.attachments === 'number' && v.attachments > 0 ? (
+        <span style={{ color: t.dim, fontSize: '0.68rem', fontFamily: theme.mono }}>{v.attachments} attachment(s)</span>
+      ) : null}
+      {attachments.length ? (
+        <span style={{ color: t.dim, fontSize: '0.68rem', fontFamily: theme.mono, overflowWrap: 'anywhere' }}>
+          📎 {attachments.map((a) => [typeof a.name === 'string' ? a.name : 'attachment', humanBytes(a.size)].filter(Boolean).join(' ')).join(' · ')}
+        </span>
+      ) : null}
     </div>
   );
 }

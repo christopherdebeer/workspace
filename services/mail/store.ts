@@ -3,10 +3,27 @@
  * counters. pk/sk shape from TableFactory:
  *   ADDR#<local> / ADDR          → AddressRecord
  *   RATE#<bucket-key> / RATE     → { count, ttl }
+ *   OWNER#<owner> / ADDR#<at>#<l> → owner index; OWNER#<owner> / EMAIL → verified email
+ *   HELD#<local> / <at>#<id>     → HeldRecord (screened mail awaiting approval, TTL'd)
  * Peers never read this table; they call mail commands.
  */
 import type { DynamoDB } from 'aws-sdk';
 import { seedRecords, type AddressRecord } from './address';
+
+/** A screened message awaiting the owner's approval of its sender. */
+export interface HeldRecord {
+  local: string;
+  /** SES message id. */
+  id: string;
+  sender: string;
+  owner: string;
+  cellId?: string;
+  /** S3 key of the parsed EmailFactValue JSON, delivered on release. */
+  ref: string;
+  receivedAt: string;
+  /** Epoch seconds; the row (and the slice's held fact) expire together. */
+  ttl: number;
+}
 
 export interface MailStore {
   getAddress(local: string): Promise<AddressRecord | undefined>;
@@ -17,7 +34,11 @@ export interface MailStore {
   /** Idempotently write the system/reserved rows. */
   seed(now: string): Promise<void>;
   /** Replace mutable fields of an existing row (state, retiredAt, label, allowSenders). */
-  updateAddress(local: string, patch: Partial<Pick<AddressRecord, 'state' | 'retiredAt' | 'label' | 'allowSenders'>>): Promise<void>;
+  updateAddress(local: string, patch: Partial<Pick<AddressRecord, 'state' | 'retiredAt' | 'label' | 'allowSenders' | 'intake'>>): Promise<void>;
+  putHeld(rec: HeldRecord): Promise<void>;
+  /** Held messages for an address, oldest first (unexpired). */
+  listHeld(local: string): Promise<HeldRecord[]>;
+  deleteHeld(local: string, receivedAt: string, id: string): Promise<void>;
   /** An owner's addresses, newest first. */
   listAddresses(owner: string): Promise<AddressRecord[]>;
   /** The owner's verified account email (from auth.email.verified), if known. */
@@ -25,12 +46,24 @@ export interface MailStore {
   setOwnerEmail(owner: string, email: string): Promise<void>;
 }
 
-export function createMemoryMailStore(): MailStore & { rows: Map<string, AddressRecord> } {
+export function createMemoryMailStore(): MailStore & { rows: Map<string, AddressRecord>; held: Map<string, HeldRecord> } {
   const rows = new Map<string, AddressRecord>();
   const counters = new Map<string, number>();
   const ownerEmails = new Map<string, string>();
+  const held = new Map<string, HeldRecord>();
   const store = {
     rows,
+    held,
+    async putHeld(rec: HeldRecord) {
+      held.set(`${rec.local}|${rec.receivedAt}#${rec.id}`, rec);
+    },
+    async listHeld(local: string) {
+      const now = Math.floor(Date.now() / 1000);
+      return [...held.values()].filter((h) => h.local === local && h.ttl > now).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+    },
+    async deleteHeld(local: string, receivedAt: string, id: string) {
+      held.delete(`${local}|${receivedAt}#${id}`);
+    },
     async getAddress(local: string) {
       return rows.get(local);
     },
@@ -156,6 +189,27 @@ export function createDynamoMailStore(table: string): MailStore {
       const locals = (res.Items ?? []).map((i) => String(i.local));
       const recs = await Promise.all(locals.map((l) => store.getAddress(l)));
       return recs.filter((r): r is AddressRecord => !!r && r.owner === owner);
+    },
+    async putHeld(rec) {
+      await getClient().put({ TableName: table, Item: { pk: `HELD#${rec.local}`, sk: `${rec.receivedAt}#${rec.id}`, ...rec } }).promise();
+    },
+    async listHeld(local) {
+      const res = await getClient()
+        .query({
+          TableName: table,
+          KeyConditionExpression: 'pk = :pk',
+          ExpressionAttributeValues: { ':pk': `HELD#${local}` },
+          Limit: 500,
+        })
+        .promise();
+      // TTL deletion lags; filter expired rows ourselves.
+      const now = Math.floor(Date.now() / 1000);
+      return (res.Items ?? [])
+        .map(({ pk: _pk, sk: _sk, ...r }) => r as HeldRecord)
+        .filter((h) => h.ttl > now);
+    },
+    async deleteHeld(local, receivedAt, id) {
+      await getClient().delete({ TableName: table, Key: { pk: `HELD#${local}`, sk: `${receivedAt}#${id}` } }).promise();
     },
     async getOwnerEmail(owner) {
       const res = await getClient().get({ TableName: table, Key: { pk: `OWNER#${owner}`, sk: 'EMAIL' } }).promise();

@@ -16,9 +16,22 @@
  * owner (a recovery link, above all) can't reach a new one.
  */
 import { randomInt } from 'crypto';
+import { USERNAME_SHAPE, isReservedUsername } from '../../platform/runtime/usernames';
 
 export type AddressKind = 'random' | 'vanity' | 'system' | 'reserved';
 export type AddressState = 'active' | 'retired';
+
+/**
+ * Who may mail an address (ADR-0101 §3a). Set by the owner, never by a cell.
+ *   owner  — the owner's verified email + the allow-list (default for minted addresses)
+ *   screen — strangers are held (`mail/held/…`) until the owner approves the sender
+ *            (default for vanity addresses)
+ *   open   — any authenticated sender, within per-address and per-sender caps
+ */
+export type IntakeMode = 'owner' | 'screen' | 'open';
+export const INTAKE_MODES: readonly IntakeMode[] = ['owner', 'screen', 'open'];
+export const defaultIntake = (kind: AddressKind): IntakeMode => (kind === 'vanity' ? 'screen' : 'owner');
+export const intakeOf = (r: AddressRecord): IntakeMode => r.intake ?? defaultIntake(r.kind);
 
 export interface AddressRecord {
   local: string;
@@ -40,6 +53,8 @@ export interface AddressRecord {
    * nothing written to the slice can widen intake.
    */
   allowSenders?: string[];
+  /** Absent ⇒ `defaultIntake(kind)`. */
+  intake?: IntakeMode;
 }
 
 const SENDER_RULE = /^(?:[^\s@<>()",;:]+@|@)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
@@ -48,6 +63,31 @@ const SENDER_RULE = /^(?:[^\s@<>()",;:]+@|@)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.
 export function normaliseSenderRule(rule: string): string | null {
   const r = rule.trim().toLowerCase();
   return SENDER_RULE.test(r) && r.length <= 254 ? r : null;
+}
+
+const domainOf = (address: string): string => address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+
+/**
+ * Is the header From really the sender's? DMARC PASS says so. Where the
+ * sender's domain publishes no DMARC policy (GRAY/none), fall back to SPF
+ * alignment: SPF passed for the envelope sender and its domain is the From
+ * domain (or a subdomain of it). An explicit DMARC FAIL is never aligned.
+ */
+export function fromAligned(from: string, envelope: string | undefined, verdicts: Record<string, string | undefined>): boolean {
+  if (verdicts.dmarc === 'PASS') return true;
+  if (verdicts.dmarc === 'FAIL' || verdicts.spf !== 'PASS' || !envelope) return false;
+  const f = domainOf(from);
+  const e = domainOf(envelope);
+  return e === f || e.endsWith(`.${f}`);
+}
+
+/**
+ * The bar for a stranger (screen/open): some authentication passed (SPF or
+ * DKIM) and DMARC didn't explicitly fail. Identity isn't claimed, only that
+ * this isn't trivially forged junk.
+ */
+export function strangerAuthenticated(verdicts: Record<string, string | undefined>): boolean {
+  return verdicts.dmarc !== 'FAIL' && (verdicts.spf === 'PASS' || verdicts.dkim === 'PASS');
 }
 
 /** Does `sender` (a bare address) match any rule? */
@@ -132,11 +172,6 @@ export function normaliseLocal(local: string): { base: string; tag?: string } {
 
 const VANITY_SHAPE = /^[a-z0-9](?:[a-z0-9.-]{0,30}[a-z0-9])?$/;
 
-export interface VanityCheck {
-  /** Is `local` some platform user's username? Injected: auth owns users. */
-  isUsername: (local: string) => Promise<boolean>;
-}
-
 /**
  * May `local` be granted as a vanity address to `owner`? Pure policy; the
  * caller still claims the row atomically (an existing row — live or tombstone
@@ -144,13 +179,16 @@ export interface VanityCheck {
  *   - plain shape (letters, digits, inner dots/hyphens, ≤32 chars)
  *   - never the random-ID shape (keeps the namespaces disjoint)
  *   - never a system/reserved name
- *   - a username's local part belongs to that user alone
+ *   - a username's local part belongs to that user alone. Usernames are
+ *     `[a-z0-9]+`, so any such name is held for the user who has (or will
+ *     register) it, unless auth reserves it as a username nobody can register.
+ *     Names with a dot or hyphen can never be usernames. No lookup into auth.
  */
-export async function vanityRefusal(local: string, owner: string, check: VanityCheck): Promise<string | null> {
+export function vanityRefusal(local: string, owner: string): string | null {
   const l = local.toLowerCase();
   if (!VANITY_SHAPE.test(l) || l.includes('..')) return 'invalid_shape';
   if (isRandomShape(l)) return 'random_shape';
   if (SEEDED.has(l)) return 'reserved';
-  if (l !== owner.toLowerCase() && (await check.isUsername(l))) return 'username_owned';
+  if (l !== owner.toLowerCase() && USERNAME_SHAPE.test(l) && !isReservedUsername(l)) return 'username_owned';
   return null;
 }

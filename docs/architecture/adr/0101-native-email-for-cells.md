@@ -139,26 +139,79 @@ Untrusted is the tag `untrusted` on the fact (`_meta.tags`).
   `{from, to, subject, text, html?, date, messageId, inReplyTo?, thread?,
   attachments: [{name, type, size, ref}], verdicts}`. `text` falls back to an
   HTML-to-text rendering, because psst crashed on HTML-only mail.
-- Every inbound fact carries `_meta.untrusted: true`. Mail bodies reach
+- Every inbound fact is tagged `untrusted`. Mail bodies reach
   agents, so they are a prompt-injection route. Surfaces and agent harnesses
   must present them as data.
 - **Default policy: owner-only.** An address accepts mail only from its
   owner's verified addresses (§5) that pass DMARC. Each address has an
   allow-list (exact addresses or `@domain`), edited with `mail.allow` and
   stored in the mail table, not the slice, so a cell can't widen its own
-  intake. Mail that is refused gets a quiet SES bounce, or is dropped when it
-  is spam. It is never written to the slice.
+  intake. Refused mail is dropped, never bounced (a bounce to a forged sender
+  is backscatter), and never written to the slice. §3a opens this up.
 - Spam or virus `FAIL` is always dropped. The SES maximum is 40 MB; we cap at
-  10 MB and reject above that.
+  10 MB and drop above that.
+
+### 3a. Mail from arbitrary senders (phase 3)
+
+Vanity addresses (`c15r@`) and public-facing cell addresses (newsletters,
+forms) need strangers to get through. Each address has an **intake mode**,
+set by its owner with `mail.intake` and stored in the mail table, so a cell
+never widens its own intake:
+
+| Mode | Known sender | Authenticated stranger | Default for |
+|---|---|---|---|
+| `owner` | delivered | dropped | minted (random) addresses |
+| `screen` | delivered | **held** for approval | vanity addresses |
+| `open` | delivered | delivered, within caps | — |
+
+- *Known sender* = the owner's verified email or an allow-list rule, **and**
+  the header From is authenticated: DMARC PASS, or, where the domain
+  publishes no DMARC policy, SPF alignment (SPF passed for an envelope sender
+  in the From domain or a subdomain of it). An explicit DMARC FAIL is never
+  aligned. Without alignment a matching From is just a string, so it is
+  treated as a stranger.
+- *Authenticated stranger* = SPF or DKIM passed and DMARC did not explicitly
+  fail. This claims no identity, only that the mail isn't trivially forged.
+  Anything less is dropped in every mode.
+- *Caps* on strangers (screen and open): 200 a day per address, 20 an hour
+  per sender per address, counted in the mail table's TTL'd rate rows. Known
+  senders aren't counted.
+- *Held mail* (screen): the parsed message is parked in the mail bucket
+  (`held/<id>/<local>.json`, 31-day lifecycle), a `HELD#<local>` row records
+  it (TTL 30 days), and a small `mail/held/<local>/<id>` fact (sender,
+  subject, a 280-character preview, the `mail.approve` call to make; no body)
+  is written with a 30-day delete timer. `mail.approve {address, sender}`
+  adds the rule to the allow-list and releases every held message it matches:
+  each becomes `mail/in/…` (and goes to the cell's `onMail`), and the held
+  fact is superseded. Unapproved mail simply expires.
+- Every email fact records how its sender got in: `sender: owner | allowed |
+  stranger`.
+
+**Vanity addresses.** `mail.claim` lets a user claim their own username's
+address (`c15r@parc.land`) themselves; it starts in `screen`. Other names come
+from `mail.grantVanity`, admin-only (`MAIL_ADMIN_USERNAMES`). The username rule
+needs no lookup into auth: usernames are `[a-z0-9]+`, so a plain alphanumeric
+name is held for the user who has, or will register, that username, unless
+auth reserves it as a username nobody can register (`RESERVED_USERNAMES`, now
+in `platform/runtime/usernames.ts`). Names with a `.` or `-` can never be
+usernames and are free to grant. A platform name like `drive@` therefore needs
+`drive` added to the reserved usernames first, which is the right gate anyway.
 
 **How cells react**, two ways, both optional:
 - *Declarative:* a subscription with `match: {type: 'email', keyPrefix:
   'mail/in/<cellId>/'}` invoking a declared action. This needs no platform
   change.
-- *Code:* a cell declares an `onMail` tool (slot 5). The mail service calls it
-  through `cells.callCellTool` with `x-cell-caller: platform/mail` and the
-  fact key. The cell reads the fact through its own `LeadingKeys`-scoped
-  reader, so the body never travels in the invoke.
+- *Code:* a cell declares an `onMail` tool (slot 5) and the owner binds an
+  address to it (`mail.mint {cell}`, ownership checked with
+  `cells.resolveCell`). *As built:* after writing a delivered fact, the
+  workspace checks that the cell is the address owner's and calls
+  `cells.callCellTool {cellId, tool: 'onMail', args: {key, address, from,
+  subject, sender}}` as the owner, the same way reaction subscriptions deliver
+  (`x-cell-caller` is therefore the owner, not `platform/mail`; no special case
+  in `authorizeAccess`). The cell reads the body through its own
+  `LeadingKeys`-scoped reader, so the body never travels in the invoke.
+  Delivery is best-effort: the fact is the record, and a missing or failing
+  `onMail` is logged, not retried. Held mail reaches `onMail` only on release.
 
 ### 4. Outbound and threads
 
@@ -289,8 +342,9 @@ production in us-east-1, so `sendSystem` reaches any recipient.
    is manual: the apex MX record, then activating the rule set
    (`aws ses set-active-receipt-rule-set --rule-set-name parc-mail-production`)
    once no other set is active in us-east-1.
-3. **Cells:** cell-bound addresses, `onMail` delivery, an `email` type
-   renderer in home.
+3. **Cells and strangers (built):** intake modes (§3a) with the hold queue and
+   `mail.approve`, `mail.claim` and `mail.grantVanity`, cell-bound addresses
+   with `onMail` delivery, the `email` type and renderer in home.
 4. **Outbound to the owner:** `mail.send` plus `mail.send.requested`, rate
    limits, suppression, `mail/out` facts.
 5. **Any recipient:** `mail.grant`, threads with sub-address tokens, bounce

@@ -189,7 +189,7 @@ describe('address tools', () => {
 
   it('describes its tools with workspace scopes', async () => {
     const res = (await handler({ __command: 'describeTools', payload: {} })) as { result: { tools: Array<{ name: string; scope: string }> } };
-    expect(res.result.tools.map((t) => t.name).sort()).toEqual(['addresses', 'allow', 'mint', 'retire']);
+    expect(res.result.tools.map((t) => t.name).sort()).toEqual(['addresses', 'allow', 'approve', 'claim', 'grantVanity', 'intake', 'mint', 'retire']);
     expect(res.result.tools.find((t) => t.name === 'mint')?.scope).toBe('write:workspace');
   });
 
