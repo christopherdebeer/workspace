@@ -1,6 +1,8 @@
-# Dropship lab (`@c15r/docket`)
+# Docket (`@c15r/docket`)
 
-*Started 2026-12-12. This is an instrument for testing hypotheses about docketping. It is not a store.*
+*Formerly `@c15r/dropship`; recreated as `@c15r/docket` on 2026-12-14 (parc.land cells cannot be renamed: the name is the address).*
+
+*Started 2026-12-12. This is an instrument for testing hypotheses about dropshipping. It is not a store.*
 
 ## The one inequality
 
@@ -13,7 +15,7 @@ Worked example, using live tool output:
 - At Meta-typical CPC $1.20 and 1.5% CVR, **CPA is $80**.
 - So the max affordable CPC is $0.28, or the minimum CVR needed is 6.3%.
 
-That is why low-price-point docketping mostly fails. The lab bakes this check into every experiment's criteria.
+That is why low-price-point dropshipping mostly fails. The lab bakes this check into every experiment's criteria.
 
 ## Cell
 
@@ -137,7 +139,7 @@ Vendor benchmarks, directional only.
 - Ad and store benchmarks: [Triple Whale](https://www.triplewhale.com/blog/facebook-ads-benchmarks), [WordStream](https://wordstream.com/blog/facebook-ads-benchmarks-2025), [Shopify CVR](https://www.shopify.com/blog/ecommerce-conversion-rate)
 - Fees and disputes: [Shopify fees](https://help.shopify.com/en/manual/markets/pricing/fees), [Stripe pricing](https://stripe.com/us/payments/pricing), [Visa VAMP](https://corporate.visa.com/content/dam/VCOM/corporate/visa-perspectives/security-and-trust/documents/visa-acquirer-monitoring-program-fact-sheet-2025.pdf)
 - Customs and tariffs: [Fed. Register de minimis](https://www.federalregister.gov/documents/2026/06/24/2026-12669/indefinite-suspension-of-the-de-minimis-exemption-for-mail-shipments-and-new-postal-informal-entry), [EU €3 duty](https://trade.ec.europa.eu/access-to-markets/en/news/eu-applies-eu3-customs-duty-item-low-value-e-commerce-consignments), [UK low-value imports](https://www.gov.uk/government/publications/reforming-customs-rules-for-low-value-imports)
-- Suppliers: [CJ points](https://developers.cjdocketping.com/en/api/api2/standard/points.html), [Printful API](https://developers.printful.com/docs/v2-beta/)
+- Suppliers: [CJ points](https://developers.cjdropshipping.com/en/api/api2/standard/points.html), [Printful API](https://developers.printful.com/docs/v2-beta/)
 - Signals: [Google Trends API](https://developers.google.com/search/blog/2025/07/trends-api), [Meta Ad Library tools](https://transparency.meta.com/researchtools/ad-library-tools/), [FastMoss API](https://developers.fastmoss.com/api/overview.html)
 - Ad APIs and budgets: [TikTok budgets](https://ads.tiktok.com/resources/help/article/budget), [Meta v25 changelog](https://developers.facebook.com/documentation/ads-commerce/marketing-api/marketing-api-changelog/version25.0)
 - Legal: [FTC mail order rule](https://ftc.gov/business-guidance/resources/business-guide-ftcs-mail-internet-or-telephone-order-merchandise-rule)
