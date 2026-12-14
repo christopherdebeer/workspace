@@ -149,3 +149,56 @@ Vendor benchmarks, directional only.
 2. **L1 page generator:** a `generate_page` tool that serves a per-experiment honest waitlist page, with signups landing as observations.
 3. **Creative:** generate ad variants through the Higgsfield connector, tagging each as `variant` so `evaluate.byVariant` answers h2 and h3 directly.
 4. **Metrics ingestion:** pull Meta and TikTok insights into `log_observation`, read-only first. Any spend writes go through a human gate.
+
+## Ad-whitespace exploration (2026-12-14)
+
+**Question:** which products are for sale online but, for legacy reasons, are rarely advertised, yet have an audience we can model and target?
+
+**Data:** `docs/dropship-research/whitespace-2026-12.json` holds 24 candidates from three research passes:
+1. Trade tools and smallholding
+2. Catalogue products and legacy parts
+3. Institutional crossovers and heritage crafts
+
+Load them with `node scripts/dropship-load-candidates.mjs <file>`. Each candidate is stored as a `ds-product` with a whitespace profile; rank them with `@c15r/dropship.rank_whitespace`.
+
+**Model (`shared/whitespace.ts`):**
+- The score is a weighted geometric mean of six 0–5 ratings, so one zero sinks a candidate. Ad whitespace is weighted ×1.5 and targetability ×1.25.
+- Economics is *derived* from unit economics: the max CPC each product can afford at 1.5% CVR.
+- Measured data overrides research proxies when present:
+  - Meta reach caps targetability (below 50k is too small; above 50M is not a niche).
+  - Ad Library active-ad counts override the whitespace rating.
+- Compliance gates fire only on restricted categories, not on creative advice such as "no health claims".
+
+**Mechanism caveat:** Meta's auction prices the *person*, not the product category. Whitespace should therefore buy CTR and CVR (no competing offer, novelty to the audience), not cheap CPM. Cheap CPM is a separate bet on the audience itself. Hence two hypotheses:
+- **h7:** engagement beats benchmark.
+- **h8:** legacy-buyer audiences show CPM ≤ 0.7× a broad control.
+
+**What the research found:**
+- Whitespace evidence is a *proxy*. Search results are dominated by legacy, catalogue, trade or marketplace sellers with no DTC brand. The Meta Ad Library and TikTok Creative Center could not be queried, so every product needs a manual Ad Library check before spending.
+- For many items the real competitor is *price anchoring* from Chinese generics already passively listed on Walmart, VEVOR or The Range, not other advertisers. Margin has to come from presentation, education and bundles.
+- Heritage *machinery* often sits only about 2× above the Chinese source (looms, flat laps, melangers, presses), which is too thin. Margins work for:
+  - kits assembled from cheap parts that heritage suppliers price as expensive kits (signwriting, upholstery, stained glass, bonbon moulds);
+  - products whose incumbent price is set by restaurant-supply or lab catalogues (kakigori shaver, formulation bench).
+- True spare parts fail on fitment-driven refunds and trademark problems (they are searched by brand and model number). Old-fashioned household and craft equipment fares better.
+- Economics reorders the list. The top whitespace scorer (embroidery stand, score 78) can only afford a **$0.31 CPC**. The sewing-machine hand-crank kit has perfect whitespace but a $0.06 max CPC.
+
+**Shortlist (score ≥ 70 and max CPC ≥ $0.75):**
+
+| Product | Score | Max CPC | Audience |
+|---|---|---|---|
+| Goat milker | 77 | $1.06 | Homestead dairy-goat keepers |
+| Cordless shears | 76 | $1.24 | Hobby flock and fibre keepers |
+| Signwriting kit | 77 | $0.75 | Lettering hobbyists and sign makers |
+| Stained-glass kit | 75 | $1.38 | Craft adults moving up from classes |
+| Bonbon moulds | 73 | $0.88 | Advanced home bakers |
+| Formulation bench | 72 | $1.58 | Indie skincare formulators |
+
+**Planned L1 tests:** `l1-goat-milker`, `l1-cordless-shears`, `l1-signwriting-kit`, `l1-stained-glass-kit` (h7). Each test:
+- runs two ad sets at equal budget: **A**, the modelled audience (interest seeds plus age band), and **B**, a broad control, with the same creatives;
+- is capped at $120;
+- pays off twice: A vs B on CTR and signup rate tests h7, and A vs B on CPM tests h8.
+
+**Blocked on:**
+1. Connecting a Meta ad account (Higgsfield `meta_targeting`). This is needed to resolve interest IDs and get reach and delivery estimates; store the results with `set_whitespace {audience:{metaInterests, reach}}`.
+2. A manual Ad Library check for each product.
+3. A waitlist landing page per experiment.
