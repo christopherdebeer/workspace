@@ -50,7 +50,40 @@ export function publicOrigin(req: ServiceHttpRequest): string {
   return new URL(base ?? req.url).origin;
 }
 
-/** POST /auth/email/start {sessionId, email} — mail a verification link to a signed-in user. */
+export type StartResult = { ok: true; sent?: boolean; alreadyVerified?: boolean } | { ok: false; status: number; error: string };
+
+/**
+ * Mail a verification link for `email` to the account `userId`. Shared by the
+ * signup page (`POST /auth/email/start`) and the `auth.startEmailVerification`
+ * tool. Sending binds nothing: the link opens a page that requires a passkey
+ * sign-in AS THIS ACCOUNT before the address is bound (`/auth/email/confirm`),
+ * so a token holder can't attach their own inbox and then "recover" the account.
+ */
+export async function startEmailVerification(
+  ctx: ServiceContext,
+  store: AuthStore,
+  userId: string,
+  email: string,
+  origin: string,
+  mailer: Mailer = platformMailer,
+): Promise<StartResult> {
+  const user = await store.getUserById(userId);
+  if (!user) return { ok: false, status: 401, error: 'Sign in first' };
+  const e = normaliseEmail(email ?? '');
+  if (!EMAIL_RE.test(e) || e.length > 254) return { ok: false, status: 400, error: 'That doesn’t look like an email address' };
+  if (user.email === e) return { ok: true, alreadyVerified: true };
+  const holder = await store.getUserByEmail(e);
+  if (holder && holder.id !== user.id) return { ok: false, status: 409, error: 'That address is already used by another account' };
+
+  const token = generateToken('ev');
+  await store.saveOneTimeToken(sha256(token), { purpose: 'email-verify', userId: user.id, email: e, expiresAt: isoIn(EMAIL_VERIFY_TTL_MS) });
+  const link = `${origin}/auth/email/verify?t=${encodeURIComponent(token)}`;
+  const sent = await mailer(ctx, e, 'verify', { link, user: user.username, expiresMinutes: EMAIL_VERIFY_TTL_MS / 60000 });
+  if (!sent.ok) return { ok: false, status: 503, error: sent.error === 'rate_limited' ? 'Too many emails — try again in an hour' : 'Couldn’t send the email right now' };
+  return { ok: true, sent: true };
+}
+
+/** POST /auth/email/start {sessionId, email} — the signup page's call. */
 export async function handleEmailStart(
   req: ServiceHttpRequest,
   ctx: ServiceContext,
@@ -60,43 +93,29 @@ export async function handleEmailStart(
   const { sessionId, email } = req.json<{ sessionId?: string; email?: string }>();
   const session = sessionId ? await store.validateSession(sessionId) : null;
   if (!session) return json({ error: 'Sign in first' }, 401);
-  const user = await store.getUserById(session.userId);
-  if (!user) return json({ error: 'Sign in first' }, 401);
-  const e = normaliseEmail(email ?? '');
-  if (!EMAIL_RE.test(e) || e.length > 254) return json({ error: 'That doesn’t look like an email address' }, 400);
-  if (user.email === e) return json({ ok: true, alreadyVerified: true });
-  const holder = await store.getUserByEmail(e);
-  if (holder && holder.id !== user.id) return json({ error: 'That address is already used by another account' }, 409);
-
-  const token = generateToken('ev');
-  await store.saveOneTimeToken(sha256(token), { purpose: 'email-verify', userId: user.id, email: e, expiresAt: isoIn(EMAIL_VERIFY_TTL_MS) });
-  const link = `${publicOrigin(req)}/auth/email/verify?t=${encodeURIComponent(token)}`;
-  const sent = await mailer(ctx, e, 'verify', { link, user: user.username, expiresMinutes: EMAIL_VERIFY_TTL_MS / 60000 });
-  if (!sent.ok) return json({ error: sent.error === 'rate_limited' ? 'Too many emails — try again in an hour' : 'Couldn’t send the email right now' }, 503);
-  return json({ ok: true, sent: true });
+  const r = await startEmailVerification(ctx, store, session.userId, email ?? '', publicOrigin(req), mailer);
+  return r.ok ? json(r) : json({ error: r.error }, r.status);
 }
 
-function page(title: string, message: string, status = 200): ServiceHttpResponse {
-  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
-  return {
-    statusCode: status,
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
-    body:
-      `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>` +
-      `<body style="font-family:-apple-system,Segoe UI,sans-serif;max-width:480px;margin:15vh auto;padding:0 24px;color:#1d2a20">` +
-      `<h1 style="font-size:22px">${esc(title)}</h1><p>${esc(message)}</p><p><a href="/">Go to parc.land</a></p></body></html>`,
-  };
-}
-
-/** GET /auth/email/verify?t= — consume the link and bind the address. */
-export async function handleEmailVerify(req: ServiceHttpRequest, ctx: ServiceContext, store: AuthStore): Promise<ServiceHttpResponse> {
-  const token = req.query.t;
-  const rec = token ? await store.consumeOneTimeToken(sha256(token), 'email-verify') : null;
-  if (!rec) return page('Link expired', 'This verification link has expired or was already used. Ask for a new one from your account.', 400);
+/**
+ * POST /auth/email/confirm {token, sessionId} — the verification page, after a
+ * passkey sign-in. Binds the address only if the signed-in account is the one
+ * the link was issued for. The token is single-use.
+ */
+export async function handleEmailConfirm(req: ServiceHttpRequest, ctx: ServiceContext, store: AuthStore): Promise<ServiceHttpResponse> {
+  const { token, sessionId } = req.json<{ token?: string; sessionId?: string }>();
+  const session = sessionId ? await store.validateSession(sessionId) : null;
+  if (!session) return json({ error: 'Sign in first' }, 401);
+  const hash = token ? sha256(token) : '';
+  const peek = hash ? await store.peekOneTimeToken(hash, 'email-verify') : null;
+  if (!peek) return json({ error: 'This verification link has expired or was already used. Ask for a new one.' }, 400);
+  if (peek.userId !== session.userId) return json({ error: 'This link is for a different account. Sign in with that account’s passkey.' }, 403);
+  const rec = await store.consumeOneTimeToken(hash, 'email-verify');
+  if (!rec) return json({ error: 'This verification link has expired or was already used. Ask for a new one.' }, 400);
   const ok = await store.setVerifiedEmail(rec.userId, rec.email);
-  if (!ok) return page('Address in use', 'That address is already verified on another account.', 409);
+  if (!ok) return json({ error: 'That address is already verified on another account.' }, 409);
   await ctx.events.emit('auth.email.verified', { userId: rec.userId });
-  return page('Email confirmed', `${rec.email} is now your recovery address. If you lose your passkeys you can recover your account with it.`);
+  return json({ ok: true, email: rec.email });
 }
 
 /** POST /auth/recover/start {email} — always the same answer; mails a link only to a verified address. */

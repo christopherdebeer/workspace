@@ -50,7 +50,7 @@ import {
   handleRecoverOptions,
   handleRecoverVerify,
 } from './webauthn';
-import { handleEmailStart, handleEmailVerify, handleEmailStatus, handleRecoverStart } from './email';
+import { handleEmailStart, handleEmailConfirm, handleEmailStatus, handleRecoverStart, startEmailVerification } from './email';
 
 // In production a DynamoDB table is provisioned; locally/in tests fall back to
 // an in-memory store so the cell runs without AWS.
@@ -273,6 +273,24 @@ async function mintTokenFor(input: MintTokenForInput, ctx: ServiceContext) {
   return { ...result, scope, ...(act ? { act } : {}) };
 }
 
+/**
+ * Recovery email for the caller's account (ADR-0101 phase 1b). Mails a link;
+ * nothing is bound until the inbox owner follows it AND signs in with this
+ * account's passkey, so a token holder can't redirect recovery to their inbox.
+ */
+async function startEmailVerificationCmd(input: { email?: string }, ctx: ServiceContext) {
+  const userId = await callerAccountId(ctx);
+  const origin = new URL(process.env.PUBLIC_BASE_URL ?? 'https://parc.land').origin;
+  const r = await startEmailVerification(ctx, store, userId, input?.email ?? '', origin);
+  if (!r.ok) throw new Error(r.error);
+  return r;
+}
+
+async function emailStatus(_input: unknown, ctx: ServiceContext) {
+  const user = await store.getUserById(await callerAccountId(ctx));
+  return { email: user?.email ?? null, verifiedAt: user?.email_verified_at ?? null };
+}
+
 async function listTokens(_input: unknown, ctx: ServiceContext) {
   return store.listUserTokens(await callerAccountId(ctx));
 }
@@ -448,6 +466,34 @@ async function dropGoal(input: DropGoalInput | undefined, ctx: ServiceContext) {
 function describeTools() {
   return {
     tools: [
+      {
+        name: 'emailStatus',
+        description: "Your account's recovery email (verified address, or null) — the address a 'Lost your passkey?' recovery link goes to.",
+        scope: null,
+        kind: 'read' as const,
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        resultSchema: {
+          type: 'object',
+          properties: { email: { type: ['string', 'null'] }, verifiedAt: { type: ['string', 'null'] } },
+        },
+      },
+      {
+        name: 'startEmailVerification',
+        description:
+          "Set your account's recovery email: mails a confirmation link to the address. Nothing changes until the inbox owner opens the link and signs in with this account's passkey, so this can't redirect recovery to someone else's inbox. Links expire in 30 minutes.",
+        scope: null,
+        kind: 'act' as const,
+        inputSchema: {
+          type: 'object',
+          properties: { email: { type: 'string', description: 'The address to verify' } },
+          required: ['email'],
+          additionalProperties: false,
+        },
+        resultSchema: {
+          type: 'object',
+          properties: { ok: { type: 'boolean' }, sent: { type: 'boolean' }, alreadyVerified: { type: 'boolean' } },
+        },
+      },
       {
         name: 'tokens',
         description:
@@ -706,6 +752,8 @@ export const handler = defineService({
     requestScope,
     adoptGoal,
     dropGoal,
+    startEmailVerification: startEmailVerificationCmd,
+    emailStatus,
     describeTools: () => describeTools(),
   },
   events: { emits: ['auth.user.registered', 'auth.user.recovered', 'auth.email.verified', 'auth.token.minted', 'auth.token.exchanged', 'auth.token.revoked', 'auth.scope.focused', 'auth.scope.requested', 'auth.goal.adopted', 'auth.goal.dropped'] },
@@ -745,7 +793,9 @@ export const handler = defineService({
     // Email (ADR-0101 phase 1b): verify a recovery address; recover by email.
     { method: 'POST', path: '/auth/email/start', handler: (req, ctx) => handleEmailStart(req, ctx, store) },
     { method: 'POST', path: '/auth/email/status', handler: (req) => handleEmailStatus(req, store) },
-    { method: 'GET', path: '/auth/email/verify', handler: (req, ctx) => handleEmailVerify(req, ctx, store) },
+    // The verification link opens the SPA, which signs in with a passkey and then confirms.
+    { method: 'GET', path: '/auth/email/verify', handler: shell },
+    { method: 'POST', path: '/auth/email/confirm', handler: (req, ctx) => handleEmailConfirm(req, ctx, store) },
     { method: 'POST', path: '/auth/recover/start', handler: (req, ctx) => handleRecoverStart(req, ctx, store) },
     { method: 'POST', path: '/webauthn/recover/options', handler: (req) => handleRecoverOptions(req, store, WEBAUTHN_CONFIG) },
     { method: 'POST', path: '/webauthn/recover/verify', handler: (req, ctx) => handleRecoverVerify(req, ctx, store, WEBAUTHN_CONFIG) },

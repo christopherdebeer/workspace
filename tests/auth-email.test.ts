@@ -6,7 +6,7 @@
  */
 import { createMemoryStore } from '../services/auth/memory-store';
 import { sha256, isoIn } from '../services/auth/store';
-import { handleEmailStart, handleEmailVerify, handleRecoverStart, handleEmailStatus, type Mailer } from '../services/auth/email';
+import { handleEmailStart, handleEmailConfirm, handleRecoverStart, handleEmailStatus, startEmailVerification, type Mailer } from '../services/auth/email';
 import type { ServiceContext, ServiceHttpRequest } from '../platform/runtime';
 
 function makeReq(opts: { method?: string; path: string; body?: unknown; query?: Record<string, string> }): ServiceHttpRequest {
@@ -56,7 +56,7 @@ describe('email verification', () => {
     process.env.PUBLIC_BASE_URL = 'https://parc.land';
   });
 
-  it('mails a link to a signed-in user and binds the address when followed (once)', async () => {
+  it('mails a link; the address binds only after a passkey sign-in as the same account (once)', async () => {
     const { store, sent, emitted, mailer, ctx } = setup();
     await store.createUser('u1', 'alice');
     const sessionId = await store.createSession('u1');
@@ -66,19 +66,41 @@ describe('email verification', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: 'alice@example.com', template: 'verify' });
     expect(sent[0].link.startsWith('https://parc.land/auth/email/verify?t=')).toBe(true);
+    // Sending binds nothing.
+    expect((await store.getUserById('u1'))?.email ?? null).toBeNull();
 
-    const t = tokenOf(sent[0].link);
-    const page = await handleEmailVerify(makeReq({ method: 'GET', path: '/auth/email/verify', query: { t } }), ctx, store);
-    expect(page.statusCode).toBe(200);
+    const token = tokenOf(sent[0].link);
+    const later = await store.createSession('u1'); // the passkey sign-in on the link page
+    const ok = await handleEmailConfirm(makeReq({ path: '/auth/email/confirm', body: { token, sessionId: later } }), ctx, store);
+    expect(ok.statusCode ?? 200).toBe(200);
     expect((await store.getUserById('u1'))?.email).toBe('alice@example.com');
     expect((await store.getUserByEmail('ALICE@example.com'))?.id).toBe('u1');
     expect(emitted).toContain('auth.email.verified');
 
-    const again = await handleEmailVerify(makeReq({ method: 'GET', path: '/auth/email/verify', query: { t } }), ctx, store);
+    const again = await handleEmailConfirm(makeReq({ path: '/auth/email/confirm', body: { token, sessionId: later } }), ctx, store);
     expect(again.statusCode).toBe(400);
 
     const status = await handleEmailStatus(makeReq({ path: '/auth/email/status', body: { sessionId } }), store);
     expect(status.body).toMatchObject({ email: 'alice@example.com' });
+  });
+
+  it("a token holder can't bind their inbox: confirming needs the account's own passkey session", async () => {
+    const { store, sent, mailer, ctx } = setup();
+    await store.createUser('u1', 'victim');
+    await store.createUser('u2', 'attacker');
+    // e.g. via the auth.startEmailVerification tool with a leaked token for u1
+    const r = await startEmailVerification(ctx, store, 'u1', 'attacker@evil.example', 'https://parc.land', mailer);
+    expect(r.ok).toBe(true);
+    const token = tokenOf(sent[0].link);
+    // The attacker has the inbox, but only their own passkey.
+    const attackerSession = await store.createSession('u2');
+    const res = await handleEmailConfirm(makeReq({ path: '/auth/email/confirm', body: { token, sessionId: attackerSession } }), ctx, store);
+    expect(res.statusCode).toBe(403);
+    const noSession = await handleEmailConfirm(makeReq({ path: '/auth/email/confirm', body: { token } }), ctx, store);
+    expect(noSession.statusCode).toBe(401);
+    expect((await store.getUserById('u1'))?.email ?? null).toBeNull();
+    // The refused attempts didn't burn the link for the real owner.
+    expect(await store.peekOneTimeToken(sha256(token), 'email-verify')).not.toBeNull();
   });
 
   it('requires a session and a plausible address', async () => {

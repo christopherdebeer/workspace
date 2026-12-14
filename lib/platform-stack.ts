@@ -100,7 +100,7 @@ export class PlatformStack extends cdk.Stack {
       routes: ['/auth/*', '/oauth/*', '/webauthn/*', '/.well-known/*'],
       // Users, passkeys and tokens: retained like the substrate.
       persistence: { dynamo: true, dynamoTtl: true, retain: true },
-      commands: ['validateToken', 'mintToken', 'listTokens', 'tokens', 'revokeToken', 'describeTools'],
+      commands: ['validateToken', 'mintToken', 'listTokens', 'tokens', 'revokeToken', 'startEmailVerification', 'emailStatus', 'describeTools'],
       emits: ['auth.user.registered', 'auth.user.recovered', 'auth.email.verified', 'auth.token.minted', 'auth.token.revoked'],
       eventBus,
       environment: {

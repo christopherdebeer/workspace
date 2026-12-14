@@ -101,7 +101,7 @@ async function postJson<T = Record<string, unknown>>(path: string, body: unknown
   return (await res.json()) as T;
 }
 
-type Step = 'auth' | 'consent' | 'busy' | 'done' | 'error' | 'lost' | 'recover';
+type Step = 'auth' | 'consent' | 'busy' | 'done' | 'error' | 'lost' | 'recover' | 'confirmEmail';
 
 
 function App(): React.JSX.Element {
@@ -132,15 +132,19 @@ function App(): React.JSX.Element {
   const [emailNote, setEmailNote] = useState<string>('');
   // A recovery link lands here as /auth/recover?t=…. Capture the token once,
   // then drop it from the address bar (and so from history and screenshots).
-  const [recoverToken] = useState<string>(() => {
-    if (typeof location === 'undefined' || location.pathname !== '/auth/recover') return '';
+  const linkToken = (path: string): string => {
+    if (typeof location === 'undefined' || location.pathname !== path) return '';
     const t = new URLSearchParams(location.search).get('t') ?? '';
     if (t) history.replaceState(null, '', location.pathname);
     return t;
-  });
+  };
+  const [recoverToken] = useState<string>(() => linkToken('/auth/recover'));
+  // An email-verification link: bound only after a passkey sign-in as the same account.
+  const [verifyToken] = useState<string>(() => linkToken('/auth/email/verify'));
   useEffect(() => {
     if (recoverToken) setStep('recover');
-  }, [recoverToken]);
+    else if (verifyToken) setStep('confirmEmail');
+  }, [recoverToken, verifyToken]);
 
   const fail = useCallback((msg: string) => {
     setError(msg);
@@ -269,6 +273,27 @@ function App(): React.JSX.Element {
       fail((e as Error).message);
     }
   }, [email, fail]);
+
+  /** The verification link: sign in with a passkey, then bind the address. */
+  const doConfirmEmail = useCallback(async () => {
+    setStep('busy');
+    try {
+      const opts = await postJson<{ options?: unknown; challengeId?: string; error?: string }>('/webauthn/authenticate/options', {});
+      if (opts.error || !opts.options) throw new Error(opts.error ?? 'Could not start sign-in');
+      const resp = await startAuthentication({ optionsJSON: opts.options as never });
+      const v = await postJson<{ verified?: boolean; sessionId?: string; error?: string }>('/webauthn/authenticate/verify', {
+        challengeId: opts.challengeId,
+        response: resp,
+      });
+      if (!v.verified || !v.sessionId) throw new Error(v.error ?? 'Verification failed');
+      const r = await postJson<{ ok?: boolean; email?: string; error?: string }>('/auth/email/confirm', { token: verifyToken, sessionId: v.sessionId });
+      if (!r.ok) throw new Error(r.error ?? 'Could not confirm the address');
+      setOkMsg(`${r.email ?? 'Your address'} is now your recovery email.`);
+      setStep('done');
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }, [verifyToken, fail]);
 
   /** The recovery link: register a new passkey on the existing account. */
   const doRecover = useCallback(async () => {
@@ -402,7 +427,8 @@ function App(): React.JSX.Element {
                 : undefined
           }
         >
-          {step === 'recover' || step === 'lost' ? <>Recover your account</>
+          {step === 'confirmEmail' ? <>Confirm your recovery email</>
+            : step === 'recover' || step === 'lost' ? <>Recover your account</>
             : deviceMode ? <>workspace <Badge tone="dim">auth</Badge></>
             : requester ? <>Sign in to {requester}</>
             : <>Sign in</>}
@@ -476,6 +502,15 @@ function App(): React.JSX.Element {
             {error ? <span style={{ color: theme.text, fontSize: '0.8rem' }}>{error}</span> : null}
             <Button onClick={doRecoverStart}>Send recovery link</Button>
             <Button kind="secondary" onClick={() => { setError(''); setStep('auth'); }}>Back to sign in</Button>
+          </div>
+        ) : null}
+
+        {step === 'confirmEmail' ? (
+          <div style={{ display: 'grid', gap: '0.5rem', marginTop: '0.5rem' }}>
+            <p style={{ color: theme.dim, fontSize: '0.85rem', margin: 0 }}>
+              Sign in with your passkey to confirm this address belongs to your account.
+            </p>
+            <Button onClick={doConfirmEmail}>Sign in to confirm</Button>
           </div>
         ) : null}
 

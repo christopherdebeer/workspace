@@ -233,9 +233,15 @@ sends from `no-reply@parc.land` with fixed templates (`verify`, `recovery`,
 **Phase 1b (built): auth uses it.**
 
 - *Signup:* an optional recovery email beside the username. After the passkey
-  registers, auth mails a `verify` link; the address is bound only when the
-  link is followed (`GET /auth/email/verify?t=`). Signed-in users can also
-  start it with `POST /auth/email/start {sessionId, email}`.
+  registers, auth mails a `verify` link. Existing accounts start the same
+  flow with the `auth.startEmailVerification` tool (`auth.emailStatus` reads
+  it back).
+- *Binding needs the passkey too.* The link opens `/auth/email/verify`, which
+  asks for a passkey sign-in and then posts `/auth/email/confirm {token,
+  sessionId}`; the address binds only if the signed-in account is the one the
+  link was issued for. Otherwise anyone holding a token (an agent, a cell, a
+  leaked credential) could attach their own inbox and "recover" the account —
+  turning a narrow token into the whole account.
 - *Uniqueness:* one verified address per account and one account per address
   (`EMAIL#<email>` index row, claimed conditionally). Changing it releases the
   old one.
