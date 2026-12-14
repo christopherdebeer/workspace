@@ -1,5 +1,6 @@
 /** Fact shapes + lifecycles + the seed programme for @c15r/dropship. */
 import type { Criterion, EconInput, EconResult, Evaluation } from '../shared/econ';
+import type { Whitespace, WhitespaceScore } from '../shared/whitespace';
 
 export const HYP_TX: Record<string, string[]> = {
   open: ['testing', 'parked'],
@@ -45,6 +46,9 @@ export interface Product {
   econ: EconResult;
   notes?: string;
   status: 'candidate' | 'testing' | 'rejected' | 'live';
+  /** Ad-whitespace profile + its computed score (see shared/whitespace). */
+  whitespace?: Whitespace;
+  whitespaceScore?: WhitespaceScore;
   createdAt: string;
   updatedAt: string;
 }
@@ -127,6 +131,22 @@ export const SEED_HYPOTHESES: Array<Pick<Hypothesis, 'id' | 'title' | 'statement
     metric: 'signups per hour of effort vs paid cost per signup',
     threshold: 'organic effective cost < paid cost per signup',
     cheapestTest: 'Post the L1 creatives organically for 2 weeks alongside the paid test.',
+  },
+  {
+    id: 'h7-whitespace',
+    title: 'Unadvertised products outperform on engagement',
+    statement: 'Products that are sold online but (for legacy reasons) not advertised, shown to a modelled audience that has never seen an offer for them, earn higher CTR and signup rate than the benchmark for advertised products.',
+    metric: 'CTR and signup rate vs benchmark (Meta ecom CTR ~1.0–1.7%)',
+    threshold: 'median CTR ≥ 2% and signup rate ≥ 8% across ≥ 4 whitespace products',
+    cheapestTest: 'L1 smoke tests on the top-scored whitespace products, equal budgets, one creative angle each written for the modelled audience.',
+  },
+  {
+    id: 'h8-legacy-cpm',
+    title: 'Legacy-buyer audiences are cheaper to reach',
+    statement: 'The audiences that buy from legacy channels (older, rural, trade) deliver materially lower CPM than a broad-targeted ecom baseline.',
+    metric: 'CPM of modelled audience ÷ baseline CPM (broad, same country)',
+    threshold: '≤ 0.7',
+    cheapestTest: 'Pair each L1 whitespace ad set with a broad-targeted control ad set at equal budget; compare CPM.',
   },
 ];
 

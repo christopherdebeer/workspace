@@ -92,3 +92,46 @@ describe('dropship playbooks + lifecycles', () => {
     expect(new Set(SEED_HYPOTHESES.map((h) => h.id)).size).toBe(SEED_HYPOTHESES.length);
   });
 });
+
+import { whitespaceScore, economicsRating, draftTargetingSpec } from '../cells/dropship/shared/whitespace';
+
+describe('dropship whitespace scoring', () => {
+  const ratings = { demand: 4, supply: 4, adWhitespace: 5, targetability: 4, economics: 4, risk: 1 };
+
+  it('scores a strong candidate high and a zero sinks it', () => {
+    const strong = whitespaceScore({ ratings });
+    expect(strong.score).toBeGreaterThan(75);
+    const noSupply = whitespaceScore({ ratings: { ...ratings, supply: 0 } });
+    expect(noSupply.score).toBeLessThan(strong.score * 0.75);
+  });
+
+  it('derives economics from unit economics and gates negative contribution', () => {
+    const rich = unitEconomics({ price: 120, productCost: 15, shippingCost: 8 });
+    expect(economicsRating(rich)).toBeGreaterThanOrEqual(4);
+    const poor = unitEconomics({ price: 10, productCost: 9, shippingCost: 4 });
+    const s = whitespaceScore({ ratings }, poor);
+    expect(s.effective.economics).toBe(0);
+    expect(s.gates.join()).toMatch(/negative contribution/);
+    expect(s.score).toBeLessThanOrEqual(10);
+  });
+
+  it('caps targetability on tiny or huge reach and lets ad-library counts override proxies', () => {
+    const tiny = whitespaceScore({ ratings, audience: { reach: { lower: 1000, upper: 20000, at: 'x' } } });
+    expect(tiny.effective.targetability).toBe(2);
+    const huge = whitespaceScore({ ratings, audience: { reach: { lower: 9e7, upper: 1e8, at: 'x' } } });
+    expect(huge.effective.targetability).toBe(3);
+    const crowded = whitespaceScore({ ratings, adLibraryCheck: { activeAds: 40, source: 'meta', at: 'x' } });
+    expect(crowded.effective.adWhitespace).toBe(1);
+  });
+
+  it('gates restricted categories', () => {
+    expect(whitespaceScore({ ratings, complianceFlags: ['Meta restricted: weapons'] }).score).toBeLessThanOrEqual(10);
+  });
+
+  it('drafts a targeting spec with Meta age bounds', () => {
+    const spec = draftTargetingSpec({ ageMin: 50, ageMax: 80, countries: ['GB'], metaInterestProxies: ['Beekeeping'] });
+    expect(spec.age_max).toBe(65);
+    expect(spec.geo_locations).toEqual({ countries: ['GB'] });
+    expect(spec._unresolved).toEqual({ interests: ['Beekeeping'] });
+  });
+});

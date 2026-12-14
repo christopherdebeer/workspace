@@ -7,6 +7,7 @@ import {
   HYP_TX, EXP_TX, SEED_HYPOTHESES, PLAYBOOKS,
   type Hypothesis, type Product, type Experiment, type Level,
 } from './model';
+import { whitespaceScore, draftTargetingSpec, type Whitespace } from '../shared/whitespace';
 
 type Args = Record<string, unknown>;
 type Out = { statusCode: number; body: unknown };
@@ -45,6 +46,13 @@ function parseCriteria(v: unknown): Criterion[] | undefined {
   if (!Array.isArray(v)) return undefined;
   return v.filter((c): c is Criterion => !!c && typeof c === 'object' && typeof (c as Criterion).metric === 'string'
     && typeof (c as Criterion).op === 'string' && typeof (c as Criterion).value === 'number');
+}
+
+function parseWhitespace(v: unknown): Whitespace | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const w = v as Whitespace;
+  if (!w.ratings || typeof w.ratings !== 'object') return undefined;
+  return w;
 }
 
 const LEVELS: Level[] = ['L0', 'L1', 'L2', 'L3'];
@@ -135,6 +143,11 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
         signals: typeof args.signals === 'object' && args.signals ? (args.signals as Record<string, unknown>) : undefined,
         econInput: input, econ, notes: strOpt(args.notes), status: 'candidate', createdAt: nowIso(), updatedAt: nowIso(),
       };
+      const ws = parseWhitespace(args.whitespace);
+      if (ws) {
+        p.whitespace = ws;
+        p.whitespaceScore = whitespaceScore(ws, econ);
+      }
       await writeProduct(p);
       return ok({ ok: true, key: keys.product(p.id), product: p });
     }
@@ -156,6 +169,7 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
         if (!['candidate', 'testing', 'rejected', 'live'].includes(st)) return err(400, `bad status ${st}`);
         p.status = st as Product['status'];
       }
+      if (p.whitespace) p.whitespaceScore = whitespaceScore(p.whitespace, p.econ);
       p.updatedAt = nowIso();
       await writeProduct(p);
       return ok({ ok: true, product: p });
@@ -175,6 +189,50 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
         }))
         .sort((a, b) => b.maxCPCAtAssumedCvr - a.maxCPCAtAssumedCvr);
       return ok({ assumedCvr: cvr, products: ranked, count: ranked.length, note: 'Ranked by the highest CPC each product can afford at the assumed CVR — the bar the ad channel must beat.' });
+    }
+    case 'set_whitespace': {
+      // Patch semantics: ratings and audience merge; other fields replace.
+      const id = str(args.id);
+      const p = id ? await get<Product>(keys.product(id)) : null;
+      if (!p) return err(404, `no product ${id}`);
+      const patch = (typeof args.whitespace === 'object' && args.whitespace ? args.whitespace : {}) as Partial<Whitespace>;
+      const prev: Whitespace = p.whitespace ?? { ratings: { demand: 0, supply: 0, adWhitespace: 0, targetability: 0, economics: 0, risk: 5 } };
+      const next: Whitespace = {
+        ...prev,
+        ...patch,
+        ratings: { ...prev.ratings, ...(patch.ratings ?? {}) },
+        audience: patch.audience ? { ...(prev.audience ?? {}), ...patch.audience } : prev.audience,
+      };
+      p.whitespace = next;
+      p.whitespaceScore = whitespaceScore(next, p.econ);
+      p.updatedAt = nowIso();
+      await writeProduct(p);
+      return ok({ ok: true, id: p.id, whitespaceScore: p.whitespaceScore });
+    }
+    case 'rank_whitespace': {
+      const cvr = numOpt(args.assumedCvr) ?? 0.015;
+      const ps = (await list<Product>(`${NS}/product/`)).filter((p) => p.whitespace && p.status !== 'rejected');
+      const rows = ps.map((p) => {
+        const s = whitespaceScore(p.whitespace as Whitespace, p.econ, cvr);
+        return {
+          id: p.id, name: p.name, score: s.score, gates: s.gates, effective: s.effective, adjustments: s.adjustments,
+          price: p.econInput.price, contribution: p.econ.contribution,
+          maxCPC: Math.round(Math.max(p.econ.contribution, 0) * cvr * 100) / 100,
+          audience: p.whitespace?.audience?.who, reach: p.whitespace?.audience?.reach,
+          whyUnmarketed: p.whitespace?.whyUnmarketed, creativeAngle: p.whitespace?.creativeAngle,
+        };
+      }).sort((a, b) => b.score - a.score);
+      return ok({ assumedCvr: cvr, products: rows, count: rows.length,
+        note: 'Score = weighted geometric mean of 0–5 ratings (adWhitespace ×1.5, targetability ×1.25); economics derived from unit economics; reach and ad-library checks override proxies when present.' });
+    }
+    case 'targeting_spec': {
+      const id = str(args.id);
+      const p = id ? await get<Product>(keys.product(id)) : null;
+      if (!p) return err(404, `no product ${id}`);
+      if (!p.whitespace?.audience) return err(400, `product ${id} has no whitespace audience`);
+      const spec = draftTargetingSpec(p.whitespace.audience);
+      return ok({ id, spec, unresolved: (spec._unresolved as { interests?: string[] } | undefined)?.interests ?? [],
+        next: 'Resolve interest names via Meta targeting search (adinterest), store ids with set_whitespace {audience:{metaInterests}}, then reach_estimate and store {audience:{reach}}.' });
     }
     case 'get_product': {
       const id = str(args.id);
@@ -349,10 +407,16 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: Object.keys(HYP_TX) }, verdictNote: { type: 'string' } }, required: ['id', 'status'] } },
   { name: 'list_hypotheses', kind: 'read', description: 'List hypotheses, optionally by status.', inputSchema: { type: 'object', properties: { status: { type: 'string', enum: Object.keys(HYP_TX) } } } },
   { name: 'add_product', kind: 'act', description: 'Add a candidate product with its cost inputs (economics computed and stored) and any demand signals.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, sourceUrl: { type: 'string' }, supplier: { type: 'string' }, category: { type: 'string' }, signals: { type: 'object' }, notes: { type: 'string' }, ...econProps }, required: ['name', 'price', 'productCost'] } },
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, sourceUrl: { type: 'string' }, supplier: { type: 'string' }, category: { type: 'string' }, signals: { type: 'object' }, notes: { type: 'string' }, whitespace: { type: 'object', description: 'optional ad-whitespace profile (see set_whitespace)' }, ...econProps }, required: ['name', 'price', 'productCost'] } },
   { name: 'update_product', kind: 'act', description: 'Patch a product: cost inputs (economics recomputed), signals (merged), notes, status (candidate|testing|rejected|live).',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string' }, signals: { type: 'object' }, notes: { type: 'string' }, sourceUrl: { type: 'string' }, supplier: { type: 'string' }, ...econProps }, required: ['id'] } },
   { name: 'list_products', kind: 'read', description: 'Products ranked by the max CPC they can afford at an assumed CVR (default 1.5%, Meta ecom median).', inputSchema: { type: 'object', properties: { status: { type: 'string' }, assumedCvr: { type: 'number' } } } },
+  { name: 'set_whitespace', kind: 'act', description: 'Attach/patch a product\'s ad-whitespace profile: ratings (0–5: demand, supply, adWhitespace, targetability, economics, risk), whyUnmarketed, sellers, adSaturationEvidence, audience (who, ageMin/ageMax, countries, metaInterestProxies, metaInterests, reach), complianceFlags, creativeAngle, sources, adLibraryCheck. Ratings and audience merge.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, whitespace: { type: 'object' } }, required: ['id', 'whitespace'] } },
+  { name: 'rank_whitespace', kind: 'read', description: 'Products with a whitespace profile ranked by score (0–100), with gates (compliance, negative economics) and the adjustments made from measured economics/reach/ad-library data.',
+    inputSchema: { type: 'object', properties: { assumedCvr: { type: 'number' } } } },
+  { name: 'targeting_spec', kind: 'read', description: 'Draft a Meta targeting spec from a product\'s modelled audience (resolved interest ids if stored, else names to resolve).',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'get_product', kind: 'read', description: 'One product with full economics.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'create_experiment', kind: 'act', description: 'Plan an experiment against a hypothesis. Kill/success criteria default from the level\'s playbook, derived from the first product\'s economics.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, hypothesis: { type: 'string' }, products: { type: 'array', items: { type: 'string' } }, level: { type: 'string', enum: LEVELS }, channel: { type: 'string' }, design: { type: 'string' }, variants: { type: 'array', items: { type: 'string' } }, budgetCap: { type: 'number' }, assumedCvr: { type: 'number' }, kill: criteriaSchema, success: criteriaSchema }, required: ['title'] } },
