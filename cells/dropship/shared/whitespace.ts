@@ -121,7 +121,8 @@ export function whitespaceScore(w: Whitespace, econ?: EconResult, cvr = 0.015): 
     if (measured !== eff.adWhitespace) adjustments.push(`adWhitespace ${eff.adWhitespace} → ${measured} (ad library: ${n} active ads)`);
     eff.adWhitespace = measured;
   }
-  const flagged = (w.complianceFlags ?? []).filter((f) => RESTRICTED.test(f));
+  // A flag that says a category is NOT restricted ("Not Meta-restricted") must not gate.
+  const flagged = (w.complianceFlags ?? []).filter((f) => RESTRICTED.test(f) && !/^\s*not\b|\bnot (a )?meta-restricted/i.test(f));
   if (flagged.length) gates.push(`compliance: ${flagged.join('; ')}`);
   if (econ && econ.contribution <= 0) gates.push('economics: negative contribution before ads');
 
