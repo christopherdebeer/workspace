@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Load a whitespace research batch into @c15r/dropship via the parc.land
- * gateway (/mcp → act @c15r/dropship.add_product). Idempotent by id: an
+ * Load a whitespace research batch into @c15r/docket via the parc.land
+ * gateway (/mcp → act @c15r/docket.add_product). Idempotent by id: an
  * existing product is patched with set_whitespace + update_product instead.
  *
- *   node scripts/dropship-load-candidates.mjs docs/dropship-research/whitespace-2026-12.json
+ *   node scripts/docket-load-candidates.mjs docs/docket-research/whitespace-2026-12.json
  *
  * Economics assumptions (stated per product in `notes`):
  *   price      = retail low + 40% of the range (conservative mid)
@@ -55,7 +55,7 @@ for (const c of batch) {
     sources: c.sources,
   };
   const notes = `Market model: ${market}. Price ${price} = conservative mid of retail ${c.retail.join('–')}; shipping ${shippingCost} (${c.weight}${c.battery ? ' + lithium' : ''}); duty ${econ.dutyRate * 100}%${econ.vatRate ? `, VAT ${econ.vatRate * 100}% in price` : ''}; refunds ${econ.refundRate * 100}%. Supplier cost ${c.cost} from ${c.supplier}. Research batch ${c.batch}.`;
-  const add = await call('act', '@c15r/dropship.add_product', {
+  const add = await call('act', '@c15r/docket.add_product', {
     id: c.id, name: c.name, supplier: c.supplier, sourceUrl: c.sourceUrl, category: c.cluster,
     signals: { research: c.batch, retailRangeUSD: c.retail }, notes, whitespace, ...econ,
   });

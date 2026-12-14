@@ -1,11 +1,11 @@
 {
   "types": [
     {
-      "type": "ds-hypothesis",
+      "type": "docket-hypothesis",
       "icon": "🧪",
       "label": "value.title",
-      "manager": "@c15r/dropship",
-      "note": "A falsifiable dropshipping hypothesis with the metric and threshold that would decide it, and its cheapest test. Keyed `dropship/hyp/<id>`. Lifecycle: open → testing → (supported | refuted | inconclusive), parked.",
+      "manager": "@c15r/docket",
+      "note": "A falsifiable commerce hypothesis with the metric and threshold that would decide it, and its cheapest test. Keyed `docket/hyp/<id>`. Lifecycle: open → testing → (supported | refuted | inconclusive), parked.",
       "schema": {
         "id": "string",
         "title": "string",
@@ -18,16 +18,16 @@
         "createdAt": "string — ISO",
         "updatedAt": "string — ISO"
       },
-      "keyPattern": "dropship/hyp/{id}",
+      "keyPattern": "docket/hyp/{id}",
       "handlers": { "render": [{ "hint": "fields" }] },
-      "ambient": { "as": "work", "when": { "status": ["testing"] }, "label": "value.title", "verb": "@c15r/dropship.overview" }
+      "ambient": { "as": "work", "when": { "status": ["testing"] }, "label": "value.title", "verb": "@c15r/docket.overview" }
     },
     {
-      "type": "ds-product",
+      "type": "docket-product",
       "icon": "📦",
       "label": "value.name",
-      "manager": "@c15r/dropship",
-      "note": "A candidate product with its cost inputs and computed unit economics (contribution per order = break-even CPA, break-even ROAS). Keyed `dropship/product/<id>`.",
+      "manager": "@c15r/docket",
+      "note": "A candidate product with its cost inputs and computed unit economics (contribution per order = break-even CPA, break-even ROAS). Keyed `docket/product/<id>`.",
       "schema": {
         "id": "string",
         "name": "string",
@@ -38,15 +38,15 @@
         "econ": "object — contribution, contributionMargin, breakEvenCPA, breakEvenROAS, verdict, notes",
         "status": "'candidate' | 'testing' | 'rejected' | 'live'"
       },
-      "keyPattern": "dropship/product/{id}",
+      "keyPattern": "docket/product/{id}",
       "handlers": { "render": [{ "hint": "fields" }] }
     },
     {
-      "type": "ds-experiment",
+      "type": "docket-experiment",
       "icon": "⚗️",
       "label": "value.title",
-      "manager": "@c15r/dropship",
-      "note": "One experiment against a hypothesis: level (L0 desk, L1 smoke test, L2 capped real sale, L3 agent loop), budget cap, kill/success criteria, and its last evaluation (kill | scale | continue | stop-budget). Keyed `dropship/exp/<id>`; its observations nest under `dropship/obs/<id>/…`.",
+      "manager": "@c15r/docket",
+      "note": "One experiment against a hypothesis: level (L0 desk, L1 smoke test, L2 capped real sale, L3 agent loop), budget cap, kill/success criteria, and its last evaluation (kill | scale | continue | stop-budget). Keyed `docket/exp/<id>`; its observations nest under `docket/obs/<id>/…`.",
       "schema": {
         "id": "string",
         "title": "string",
@@ -60,16 +60,16 @@
         "lastEvaluation": "object? — decision, reasons, metrics",
         "learnings": "string?"
       },
-      "keyPattern": "dropship/exp/{id}",
+      "keyPattern": "docket/exp/{id}",
       "handlers": { "render": [{ "hint": "fields" }] },
-      "ambient": { "as": "work", "when": { "status": ["running"] }, "label": "value.title", "verb": "@c15r/dropship.evaluate" }
+      "ambient": { "as": "work", "when": { "status": ["running"] }, "label": "value.title", "verb": "@c15r/docket.evaluate" }
     },
     {
-      "type": "ds-observation",
+      "type": "docket-observation",
       "icon": "📈",
       "label": "value.at",
-      "manager": "@c15r/dropship",
-      "note": "An increment of experiment metrics (impressions, clicks, spend, signups, orders, revenue) for a channel/variant. Keyed `dropship/obs/<exp>/<id>`; the key projects partOf → its experiment.",
+      "manager": "@c15r/docket",
+      "note": "An increment of experiment metrics (impressions, clicks, spend, signups, orders, revenue) for a channel/variant. Keyed `docket/obs/<exp>/<id>`; the key projects partOf → its experiment.",
       "schema": {
         "at": "string — ISO",
         "channel": "string?",
@@ -78,8 +78,8 @@
         "addToCart": "number?", "signups": "number?", "orders": "number?", "revenue": "number?",
         "note": "string?"
       },
-      "keyPattern": "dropship/obs/{exp}/{id}",
-      "keyEdges": [{ "from": "dropship/obs/{exp}/{id}", "rel": "partOf", "to": "dropship/exp/{exp}" }],
+      "keyPattern": "docket/obs/{exp}/{id}",
+      "keyEdges": [{ "from": "docket/obs/{exp}/{id}", "rel": "partOf", "to": "docket/exp/{exp}" }],
       "handlers": { "render": [{ "hint": "fields" }] }
     }
   ]

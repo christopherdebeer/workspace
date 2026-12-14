@@ -1,4 +1,4 @@
-/** Tool catalog + implementations for @c15r/dropship. */
+/** Tool catalog + implementations for @c15r/docket. */
 import {
   unitEconomics, sensitivity, evaluate, type Criterion, type EconInput, type Observation,
 } from '../shared/econ';
@@ -19,10 +19,10 @@ const numOpt = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v 
 const strArr = (v: unknown) => (Array.isArray(v) ? v.map(str).filter(Boolean) : undefined);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
-const writeHyp = (h: Hypothesis) => put(keys.hyp(h.id), h, 'ds-hypothesis', ['hypothesis', `status:${h.status}`], 'dropship.hypothesis');
-const writeProduct = (p: Product) => put(keys.product(p.id), p, 'ds-product', ['product', `status:${p.status}`], 'dropship.product');
+const writeHyp = (h: Hypothesis) => put(keys.hyp(h.id), h, 'docket-hypothesis', ['hypothesis', `status:${h.status}`], 'docket.hypothesis');
+const writeProduct = (p: Product) => put(keys.product(p.id), p, 'docket-product', ['product', `status:${p.status}`], 'docket.product');
 const writeExp = (e: Experiment) =>
-  put(keys.exp(e.id), e, 'ds-experiment', ['experiment', `status:${e.status}`, `level:${e.level}`, ...(e.hypothesis ? [`hyp:${e.hypothesis}`] : [])], 'dropship.experiment');
+  put(keys.exp(e.id), e, 'docket-experiment', ['experiment', `status:${e.status}`, `level:${e.level}`, ...(e.hypothesis ? [`hyp:${e.hypothesis}`] : [])], 'docket.experiment');
 
 function transition(tx: Record<string, string[]>, from: string, to: string): string | null {
   if (!tx[to]) return `unknown status "${to}"; allowed: ${Object.keys(tx).join(', ')}`;
@@ -292,7 +292,7 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
         o.variant = strOpt(a.variant);
         o.note = strOpt(a.note);
         const id = newId();
-        await put(keys.obs(e.id, id), o, 'ds-observation', ['observation', `exp:${e.id}`], 'dropship.observe');
+        await put(keys.obs(e.id, id), o, 'docket-observation', ['observation', `exp:${e.id}`], 'docket.observe');
         written.push(keys.obs(e.id, id));
       }
       return ok({ ok: true, written, note: 'Writes are applied asynchronously; evaluate a moment later.' });
@@ -349,13 +349,13 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
       });
     }
     case 'retire': {
-      // Supersede (reversible — history is kept) a dropship fact, e.g. a fixture.
+      // Supersede (reversible — history is kept) a docket fact, e.g. a fixture.
       // Retiring an experiment also retires its observations.
       const key = str(args.key);
       if (!key.startsWith(`${NS}/`)) return err(400, `key must start with ${NS}/`);
       if (!(await get<unknown>(key))) return err(404, `no fact ${key}`);
       const retired = [key];
-      const m = key.match(/^dropship\/exp\/([^/]+)$/);
+      const m = key.match(/^docket\/exp\/([^/]+)$/);
       if (m) for (const r of await listKeys(`${NS}/obs/${m[1]}/`)) retired.push(r);
       for (const k of retired) await supersede(k);
       return ok({ ok: true, retired });
@@ -427,7 +427,7 @@ export const TOOLS = [
   { name: 'evaluate', kind: 'act', description: 'Aggregate observations, check kill/success criteria (with 95% intervals on CTR/CVR), recommend kill|scale|continue|stop-budget, break down by variant, and record the decision on the experiment.',
     inputSchema: { type: 'object', properties: { experiment: { type: 'string' }, variant: { type: 'string' }, record: { type: 'boolean' } }, required: ['experiment'] } },
   { name: 'list_experiments', kind: 'read', description: 'Experiments, newest activity first; filter by status or hypothesis.', inputSchema: { type: 'object', properties: { status: { type: 'string' }, hypothesis: { type: 'string' } } } },
-  { name: 'retire', kind: 'act', description: 'Retire (supersede, reversible) a dropship/… fact such as a test fixture; an experiment takes its observations with it.',
+  { name: 'retire', kind: 'act', description: 'Retire (supersede, reversible) a docket/… fact such as a test fixture; an experiment takes its observations with it.',
     inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } },
   { name: 'get_experiment', kind: 'read', description: 'One experiment with its observations.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
 ];

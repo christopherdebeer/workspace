@@ -1,5 +1,5 @@
 /**
- * Dropship economics — pure, dependency-free, shared by the server tools and
+ * Docket economics — pure, dependency-free, shared by the server tools and
  * the browser calculator. Everything here answers one inequality:
  *
  *     cost to acquire a customer  <  contribution per order
@@ -24,7 +24,7 @@ export interface EconInput {
   /** Payment processing: percentage and fixed fee per order. */
   paymentPct?: number;
   paymentFixed?: number;
-  /** Fraction of orders fully refunded (goods rarely recovered in dropship). */
+  /** Fraction of orders fully refunded (goods rarely recovered when shipped direct from supplier). */
   refundRate?: number;
   /** Fraction of orders that become chargebacks, and the fee per chargeback. */
   chargebackRate?: number;
@@ -128,7 +128,7 @@ export function unitEconomics(input: EconInput): EconResult {
     res.verdict = 'unviable';
   }
   if (price / Math.max(landedCost, 0.01) < 2.5) {
-    notes.push(`Price is ${round(price / Math.max(landedCost, 0.01), 2)}× landed cost; paid-traffic dropship usually needs ≳3×.`);
+    notes.push(`Price is ${round(price / Math.max(landedCost, 0.01), 2)}× landed cost; paid-traffic e-commerce usually needs ≳3×.`);
   }
 
   let cpc = num(input.cpc, NaN);

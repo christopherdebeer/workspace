@@ -1,8 +1,8 @@
 /**
- * @c15r/dropship surface — mobile-first. Two panes:
+ * @c15r/docket surface — mobile-first. Two panes:
  *   Calculator — runs shared/econ in the browser (no sign-in, no network).
  *   Lab        — the programme (hypotheses, experiments, products) via the
- *                kernel session calling @c15r/dropship.* tools.
+ *                kernel session calling @c15r/docket.* tools.
  */
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -10,15 +10,17 @@ import { ensureAuth, read, act, moduleAlive } from 'https://parc.land/@c15r/kern
 import { unitEconomics, ECON_DEFAULTS, type EconInput, type EconResult } from '../shared/econ';
 
 moduleAlive();
-const CELL = '@c15r/dropship';
+const CELL = '@c15r/docket';
 const { useState, useMemo, useEffect, useCallback } = React;
 
 /* ── primitives ─────────────────────────────────────────────────────── */
 const C = {
-  bg: '#f6f4ef', card: '#fff', ink: '#1d1b16', mute: '#6f6a5e', line: '#e4dfd3',
-  good: '#1f7a4d', warn: '#a86a00', bad: '#b3261e', accent: '#2d4a7a',
+  // Docket: unbleached paper + kraft rules, slate-navy ink, safety orange for status only.
+  bg: '#F4F1EA', card: '#FBFAF6', ink: '#1C2632', mute: '#5E6570', line: '#D9CDBB', kraft: '#C8B298',
+  good: '#2F6B4F', warn: '#E85D34', bad: '#B3261E', accent: '#1C2632',
 };
-const card: React.CSSProperties = { background: C.card, border: `1px solid ${C.line}`, borderRadius: 12, padding: 14, marginBottom: 12 };
+const MONO = "'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace";
+const card: React.CSSProperties = { background: C.card, border: `1px solid ${C.line}`, borderRadius: 4, padding: 14, marginBottom: 12 };
 
 function Card({ title, children, right }: { title?: string; children: React.ReactNode; right?: React.ReactNode }) {
   return (
@@ -54,7 +56,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'go
   return (
     <div style={{ flex: '1 1 45%', minWidth: 120 }}>
       <div style={{ fontSize: 11, color: C.mute, textTransform: 'uppercase', letterSpacing: '.04em' }}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 600, color }}>{value}</div>
+      <div style={{ fontSize: 20, fontWeight: 600, color, fontFamily: MONO }}>{value}</div>
     </div>
   );
 }
@@ -75,12 +77,12 @@ const INITIAL: Required<Pick<EconInput, 'price' | 'productCost' | 'cpc' | 'cvr'>
 function Calculator() {
   const [inp, setInp] = useState<EconInput>(() => {
     try {
-      return { ...INITIAL, ...JSON.parse(localStorage.getItem('dropship.calc') ?? '{}') };
+      return { ...INITIAL, ...JSON.parse(localStorage.getItem('docket.calc') ?? '{}') };
     } catch {
       return INITIAL;
     }
   });
-  useEffect(() => localStorage.setItem('dropship.calc', JSON.stringify(inp)), [inp]);
+  useEffect(() => localStorage.setItem('docket.calc', JSON.stringify(inp)), [inp]);
   const set = (k: keyof EconInput) => (v: number) => setInp((s) => ({ ...s, [k]: PCT_FIELDS.has(k) ? v / 100 : v }));
   const val = (k: keyof EconInput) => {
     const v = inp[k] as number | undefined;
@@ -237,7 +239,7 @@ function Lab() {
       </Card>
 
       <Card title={`Experiments (${ov.experiments.length})`}>
-        {ov.experiments.length === 0 && <p style={{ fontSize: 13, color: C.mute }}>None yet. Ask Claude to plan one: <code>@c15r/dropship.create_experiment</code>.</p>}
+        {ov.experiments.length === 0 && <p style={{ fontSize: 13, color: C.mute }}>None yet. Ask Claude to plan one: <code>@c15r/docket.create_experiment</code>.</p>}
         {ov.experiments.map((e) => (
           <div key={e.id} style={{ padding: '8px 0', borderTop: `1px solid ${C.line}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -284,11 +286,11 @@ function App() {
     >{label}</button>
   );
   return (
-    <div style={{ minHeight: '100vh', background: C.bg, color: C.ink, font: '15px/1.45 system-ui, -apple-system, sans-serif' }}>
+    <div style={{ minHeight: '100vh', background: C.bg, color: C.ink, font: "15px/1.45 'Helvetica Neue', Inter, system-ui, -apple-system, sans-serif" }}>
       <header style={{ position: 'sticky', top: 0, background: C.bg, borderBottom: `1px solid ${C.line}`, zIndex: 2 }}>
         <div style={{ maxWidth: 640, margin: '0 auto', padding: '12px 16px 0' }}>
-          <h1 style={{ margin: 0, fontSize: 18 }}>Dropship lab</h1>
-          <div style={{ fontSize: 12, color: C.mute }}>Cost per order &lt; contribution per order?</div>
+          <h1 style={{ margin: 0, fontSize: 18, letterSpacing: '.06em', textTransform: 'uppercase' }}>Docket</h1>
+          <div style={{ fontSize: 11, color: C.mute, fontFamily: MONO }}>COST PER ORDER &lt; CONTRIBUTION PER ORDER</div>
         </div>
         <nav style={{ display: 'flex', maxWidth: 640, margin: '0 auto' }}>{tabBtn('calc', 'Calculator')}{tabBtn('lab', 'Lab')}</nav>
       </header>

@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
- * @c15r/dropship — a hypothesis lab for dropshipping.
+ * @c15r/docket — commerce experimentation lab.
  *
  * Not a store: an instrument for running the smallest experiments that move
  * belief about one inequality — cost to acquire a customer < contribution per
@@ -8,11 +8,11 @@
  * observations are substrate facts in the owner's slice, so they federate into
  * workspace.query / $graph and any agent can drive the loop via tools.
  *
- * Keys (all under `dropship/`):
- *   dropship/hyp/<id>             ds-hypothesis
- *   dropship/product/<id>         ds-product
- *   dropship/exp/<id>             ds-experiment
- *   dropship/obs/<exp>/<id>       ds-observation  (keyEdge partOf → exp)
+ * Keys (all under `docket/`):
+ *   docket/hyp/<id>             docket-hypothesis
+ *   docket/product/<id>         docket-product
+ *   docket/exp/<id>             docket-experiment
+ *   docket/obs/<exp>/<id>       docket-observation  (keyEdge partOf → exp)
  *
  * Writes go out on the organ path (async). Reads use the IAM-scoped reader.
  * The page at `/` is a kernel surface: a public shell (no data) that signs in
@@ -47,7 +47,7 @@ export const handler = async (event: {
 
   if (method === 'POST' && path.startsWith('/_tools/')) {
     const name = path.slice('/_tools/'.length);
-    if (!PUBLIC_TOOLS.has(name) && caller !== OWNER) return json(403, { error: 'dropship is owner-only' });
+    if (!PUBLIC_TOOLS.has(name) && caller !== OWNER) return json(403, { error: 'docket is owner-only' });
     let args: Record<string, unknown> = {};
     try {
       args = event.body ? (JSON.parse(event.body) as Record<string, unknown>) : {};

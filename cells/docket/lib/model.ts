@@ -1,4 +1,4 @@
-/** Fact shapes + lifecycles + the seed programme for @c15r/dropship. */
+/** Fact shapes + lifecycles + the seed programme for @c15r/docket. */
 import type { Criterion, EconInput, EconResult, Evaluation } from '../shared/econ';
 import type { Whitespace, WhitespaceScore } from '../shared/whitespace';
 

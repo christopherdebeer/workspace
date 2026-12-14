@@ -1,6 +1,6 @@
-# Dropship lab (`@c15r/dropship`)
+# Dropship lab (`@c15r/docket`)
 
-*Started 2026-12-12. This is an instrument for testing hypotheses about dropshipping. It is not a store.*
+*Started 2026-12-12. This is an instrument for testing hypotheses about docketping. It is not a store.*
 
 ## The one inequality
 
@@ -13,19 +13,19 @@ Worked example, using live tool output:
 - At Meta-typical CPC $1.20 and 1.5% CVR, **CPA is $80**.
 - So the max affordable CPC is $0.28, or the minimum CVR needed is 6.3%.
 
-That is why low-price-point dropshipping mostly fails. The lab bakes this check into every experiment's criteria.
+That is why low-price-point docketping mostly fails. The lab bakes this check into every experiment's criteria.
 
 ## Cell
 
 | | |
 |---|---|
-| Source | `cells/dropship/` (`index.ts`, `lib/{store,model,tools}.ts`, `shared/econ.ts`, `client/main.tsx`) |
-| Page | https://parc.land/@c15r/dropship/ with two tabs: **Calculator** (offline, runs `shared/econ`) and **Lab** (sign in) |
-| Tests | `tests/dropship-econ.test.ts` |
-| Facts | `dropship/hyp/<id>`, `dropship/product/<id>`, `dropship/exp/<id>`, `dropship/obs/<exp>/<id>` (types `ds-*`, `types.json`) |
-| Writes | Organ path (asynchronous), with `@c15r/dropship` provenance |
+| Source | `cells/docket/` (`index.ts`, `lib/{store,model,tools}.ts`, `shared/econ.ts`, `client/main.tsx`) |
+| Page | https://parc.land/@c15r/docket/ with two tabs: **Calculator** (offline, runs `shared/econ`) and **Lab** (sign in) |
+| Tests | `tests/docket-econ.test.ts` |
+| Facts | `docket/hyp/<id>`, `docket/product/<id>`, `docket/exp/<id>`, `docket/obs/<exp>/<id>` (types `ds-*`, `types.json`) |
+| Writes | Organ path (asynchronous), with `@c15r/docket` provenance |
 
-**Tools** (`@c15r/dropship.*`):
+**Tools** (`@c15r/docket.*`):
 
 - **Read-only:**
   - `overview`
@@ -137,7 +137,7 @@ Vendor benchmarks, directional only.
 - Ad and store benchmarks: [Triple Whale](https://www.triplewhale.com/blog/facebook-ads-benchmarks), [WordStream](https://wordstream.com/blog/facebook-ads-benchmarks-2025), [Shopify CVR](https://www.shopify.com/blog/ecommerce-conversion-rate)
 - Fees and disputes: [Shopify fees](https://help.shopify.com/en/manual/markets/pricing/fees), [Stripe pricing](https://stripe.com/us/payments/pricing), [Visa VAMP](https://corporate.visa.com/content/dam/VCOM/corporate/visa-perspectives/security-and-trust/documents/visa-acquirer-monitoring-program-fact-sheet-2025.pdf)
 - Customs and tariffs: [Fed. Register de minimis](https://www.federalregister.gov/documents/2026/06/24/2026-12669/indefinite-suspension-of-the-de-minimis-exemption-for-mail-shipments-and-new-postal-informal-entry), [EU €3 duty](https://trade.ec.europa.eu/access-to-markets/en/news/eu-applies-eu3-customs-duty-item-low-value-e-commerce-consignments), [UK low-value imports](https://www.gov.uk/government/publications/reforming-customs-rules-for-low-value-imports)
-- Suppliers: [CJ points](https://developers.cjdropshipping.com/en/api/api2/standard/points.html), [Printful API](https://developers.printful.com/docs/v2-beta/)
+- Suppliers: [CJ points](https://developers.cjdocketping.com/en/api/api2/standard/points.html), [Printful API](https://developers.printful.com/docs/v2-beta/)
 - Signals: [Google Trends API](https://developers.google.com/search/blog/2025/07/trends-api), [Meta Ad Library tools](https://transparency.meta.com/researchtools/ad-library-tools/), [FastMoss API](https://developers.fastmoss.com/api/overview.html)
 - Ad APIs and budgets: [TikTok budgets](https://ads.tiktok.com/resources/help/article/budget), [Meta v25 changelog](https://developers.facebook.com/documentation/ads-commerce/marketing-api/marketing-api-changelog/version25.0)
 - Legal: [FTC mail order rule](https://ftc.gov/business-guidance/resources/business-guide-ftcs-mail-internet-or-telephone-order-merchandise-rule)
@@ -154,12 +154,12 @@ Vendor benchmarks, directional only.
 
 **Question:** which products are for sale online but, for legacy reasons, are rarely advertised, yet have an audience we can model and target?
 
-**Data:** `docs/dropship-research/whitespace-2026-12.json` holds 24 candidates from three research passes:
+**Data:** `docs/docket-research/whitespace-2026-12.json` holds 24 candidates from three research passes:
 1. Trade tools and smallholding
 2. Catalogue products and legacy parts
 3. Institutional crossovers and heritage crafts
 
-Load them with `node scripts/dropship-load-candidates.mjs <file>`. Each candidate is stored as a `ds-product` with a whitespace profile; rank them with `@c15r/dropship.rank_whitespace`.
+Load them with `node scripts/docket-load-candidates.mjs <file>`. Each candidate is stored as a `ds-product` with a whitespace profile; rank them with `@c15r/docket.rank_whitespace`.
 
 **Model (`shared/whitespace.ts`):**
 - The score is a weighted geometric mean of six 0–5 ratings, so one zero sinks a candidate. Ad whitespace is weighted ×1.5 and targetability ×1.25.

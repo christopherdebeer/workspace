@@ -1,7 +1,7 @@
-import { unitEconomics, evaluate, wilson, aggregate, sensitivity } from '../cells/dropship/shared/econ';
-import { PLAYBOOKS, HYP_TX, EXP_TX, SEED_HYPOTHESES } from '../cells/dropship/lib/model';
+import { unitEconomics, evaluate, wilson, aggregate, sensitivity } from '../cells/docket/shared/econ';
+import { PLAYBOOKS, HYP_TX, EXP_TX, SEED_HYPOTHESES } from '../cells/docket/lib/model';
 
-describe('dropship unit economics', () => {
+describe('docket unit economics', () => {
   it('computes contribution, break-even CPA/ROAS and acquisition maths', () => {
     // $35 item, $8 + $4 ship, 10% duty → landed 12.8; fees 35*.029+.3 = 1.315;
     // refund 5% of 35 = 1.75; chargeback .005*(35+15) = .25.
@@ -40,7 +40,7 @@ describe('dropship unit economics', () => {
   });
 });
 
-describe('dropship experiment evaluation', () => {
+describe('docket experiment evaluation', () => {
   const obs = [
     { at: '2026-12-01', impressions: 2000, clicks: 30, spend: 30, signups: 2 },
     { at: '2026-12-02', impressions: 2000, clicks: 34, spend: 34, signups: 4 },
@@ -78,7 +78,7 @@ describe('dropship experiment evaluation', () => {
   });
 });
 
-describe('dropship playbooks + lifecycles', () => {
+describe('docket playbooks + lifecycles', () => {
   it('L1 criteria tie the CPC bar to product economics', () => {
     const econ = unitEconomics({ price: 60, productCost: 12, shippingCost: 5 });
     const { kill, success } = PLAYBOOKS.L1.criteria(econ, 0.015);
@@ -93,9 +93,9 @@ describe('dropship playbooks + lifecycles', () => {
   });
 });
 
-import { whitespaceScore, economicsRating, draftTargetingSpec } from '../cells/dropship/shared/whitespace';
+import { whitespaceScore, economicsRating, draftTargetingSpec } from '../cells/docket/shared/whitespace';
 
-describe('dropship whitespace scoring', () => {
+describe('docket whitespace scoring', () => {
   const ratings = { demand: 4, supply: 4, adWhitespace: 5, targetability: 4, economics: 4, risk: 1 };
 
   it('scores a strong candidate high and a zero sinks it', () => {

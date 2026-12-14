@@ -1,8 +1,8 @@
 /**
- * Substrate access for @c15r/dropship. Reads go through the IAM-scoped cell
+ * Substrate access for @c15r/docket. Reads go through the IAM-scoped cell
  * reader (owner's slice, no token); writes go out on the organ path
  * (`substrate.write.requested`), applied asynchronously by the workspace with
- * `@c15r/dropship` provenance — so an immediate re-read can lag by a bus hop.
+ * `@c15r/docket` provenance — so an immediate re-read can lag by a bus hop.
  */
 import { createCellReader, createDynamoStateStore } from '@parc/runtime/cell';
 import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
@@ -10,7 +10,7 @@ import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge
 export const OWNER = process.env.CELL_OWNER || 'c15r';
 const TABLE = process.env.SUBSTRATE_TABLE || '';
 
-export const NS = 'dropship';
+export const NS = 'docket';
 export const keys = {
   hyp: (id: string) => `${NS}/hyp/${id}`,
   product: (id: string) => `${NS}/product/${id}`,
@@ -31,7 +31,7 @@ export async function put(key: string, value: unknown, type: string, tags: strin
       EventBusName: process.env.EVENT_BUS_NAME,
       Source: process.env.SERVICE_NAME,
       DetailType: 'substrate.write.requested',
-      Detail: JSON.stringify({ key, value, type, tags: ['dropship', ...tags], via }),
+      Detail: JSON.stringify({ key, value, type, tags: ['docket', ...tags], via }),
     }],
   }));
 }
