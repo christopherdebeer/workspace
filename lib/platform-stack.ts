@@ -7,6 +7,9 @@ import * as eventTargets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as ses from 'aws-cdk-lib/aws-ses';
+import * as sesActions from 'aws-cdk-lib/aws-ses-actions';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import {
@@ -43,6 +46,13 @@ export interface PlatformStackProps extends cdk.StackProps {
    * CDK-managed, DNS-validated `*.<cellDomain>` cert. Unset ⇒ nothing changes.
    */
   cellDomain?: string;
+  /**
+   * Mail domain (ADR-0101), e.g. "parc.land". When set, provisions the `mail`
+   * service, the SES domain identity (Easy DKIM + custom MAIL FROM), the mail
+   * bucket and an INACTIVE receipt rule set. The DNS records to add at the
+   * registrar are emitted as stack outputs. Unset ⇒ nothing changes.
+   */
+  mailDomain?: string;
 }
 
 /**
@@ -500,6 +510,80 @@ export class PlatformStack extends cdk.Stack {
     dispatch.allow(workspace);
     // (home no longer validates tokens or reads the registry server-side — its SPA
     // is a read/act client over /mcp — so it needs no allow() grants.)
+
+    // ── Mail (ADR-0101) ───────────────────────────────────────────────
+    // Routeless backend like forge: peers invoke it directly (IAM); SES invokes
+    // it for receipts. Cells never touch SES (the permission boundary has no
+    // ses:*) — mail is a platform capability they reach through audited routes.
+    if (props?.mailDomain) {
+      const mailDomain = props.mailDomain.toLowerCase();
+      const mailFromDomain = `bounce.${mailDomain}`;
+      const mailBucket = new s3.Bucket(this, 'MailBucket', {
+        blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+        encryption: s3.BucketEncryption.S3_MANAGED,
+        enforceSSL: true,
+        removalPolicy: cdk.RemovalPolicy.RETAIN,
+        // Raw messages are a transient landing zone: phase 2 parses them into
+        // facts (attachments under attachments/, kept). 90 days covers replay.
+        lifecycleRules: [{ prefix: 'raw/', expiration: cdk.Duration.days(90) }],
+      });
+      const mail = new HttpServiceCell(this, 'MailService', {
+        name: 'mail',
+        entry: serviceEntry('mail'),
+        routes: [],
+        // Address rows (incl. tombstones) are permanent; rate counters TTL out.
+        persistence: { dynamo: true, dynamoTtl: true, retain: true },
+        commands: ['sendSystem', 'resolveAddress'],
+        eventBus,
+        environment: {
+          MAIL_DOMAIN: mailDomain,
+          MAIL_SYSTEM_FROM: `parc.land <no-reply@${mailDomain}>`,
+          MAIL_BUCKET: mailBucket.bucketName,
+          ...(props.publicBaseUrl ? { MAIL_LINK_ORIGIN: props.publicBaseUrl } : {}),
+        },
+      });
+      mailBucket.grantRead(mail.fn, 'raw/*');
+      const identity = new ses.EmailIdentity(this, 'MailIdentity', {
+        identity: ses.Identity.domain(mailDomain),
+        mailFromDomain,
+      });
+      // Send only as the platform's own domain.
+      mail.fn.addToRolePolicy(
+        new iam.PolicyStatement({
+          actions: ['ses:SendEmail', 'ses:SendRawEmail'],
+          resources: [`arn:aws:ses:${this.region}:${this.account}:identity/*`],
+          conditions: { StringLike: { 'ses:FromAddress': `*@${mailDomain}` } },
+        }),
+      );
+      // Receipt: store raw → invoke mail. Created INACTIVE: an account has one
+      // active rule set per region, and the MX doesn't point at SES yet. Phase 2
+      // activates it (`aws ses set-active-receipt-rule-set`) after the MX swap.
+      const ruleSet = new ses.ReceiptRuleSet(this, 'MailRuleSet', {
+        receiptRuleSetName: `parc-mail-${envName}`,
+      });
+      ruleSet.addRule('Inbound', {
+        recipients: [mailDomain],
+        scanEnabled: true,
+        tlsPolicy: ses.TlsPolicy.OPTIONAL,
+        actions: [
+          new sesActions.S3({ bucket: mailBucket, objectKeyPrefix: 'raw/' }),
+          new sesActions.Lambda({ function: mail.fn, invocationType: sesActions.LambdaInvocationType.EVENT }),
+        ],
+      });
+      // The platform's own mail: auth sends verify/recovery/sign-in through it.
+      auth.allow(mail);
+
+      // DNS to add at the registrar (Namecheap), as outputs.
+      identity.dkimRecords.forEach((r, i) => {
+        new cdk.CfnOutput(this, `MailDkim${i + 1}`, { value: `CNAME ${r.name} -> ${r.value}` });
+      });
+      new cdk.CfnOutput(this, 'MailFromMx', { value: `MX ${mailFromDomain} -> 10 feedback-smtp.${this.region}.amazonses.com` });
+      new cdk.CfnOutput(this, 'MailFromSpf', { value: `TXT ${mailFromDomain} -> "v=spf1 include:amazonses.com ~all"` });
+      new cdk.CfnOutput(this, 'MailApexSpf', { value: `TXT ${mailDomain} -> "v=spf1 include:amazonses.com ~all"` });
+      new cdk.CfnOutput(this, 'MailDmarc', { value: `TXT _dmarc.${mailDomain} -> "v=DMARC1; p=none; rua=mailto:dmarc@${mailDomain}"` });
+      new cdk.CfnOutput(this, 'MailInboundMx', { value: `(phase 2) MX ${mailDomain} -> 10 inbound-smtp.${this.region}.amazonaws.com` });
+      new cdk.CfnOutput(this, 'MailRuleSetName', { value: ruleSet.receiptRuleSetName });
+    }
 
     // Single public entrypoint, behaviours generated from manifests. Optionally
     // fronted by a custom domain (CloudFront alias + ACM cert in us-east-1).

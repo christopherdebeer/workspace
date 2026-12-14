@@ -1,6 +1,7 @@
 # ADR-0101 — Native email for cells: readable addresses at parc.land
 
-- **Status:** Proposed 2026-12-14. Nothing is built yet.
+- **Status:** Accepted 2026-12-14. Phase 1 built (`services/mail`, `lib/platform-stack.ts`
+  behind `PLATFORM_MAIL_DOMAIN`); phases 2–5 not started.
 - **Depends on:** the cell contract (`docs/cell-contract.md`: slot 2 writes,
   slot 5 tools), reactions (§3.4.x of `docs/architecture.md`), granular consent
   (`docs/capability-consent.md`), the cell permission boundary
@@ -52,10 +53,35 @@ type, and hard to enumerate.
   independently. A retired address bounces; it is never reused.
 - An owner can also mint addresses that land in their own slice with no cell
   attached (an inbox).
-- Reserved local parts (`postmaster`, `abuse`, `hostmaster`, plus any
-  addresses carried over from Namecheap forwarding, see §6) never resolve to
-  an ID.
+- Reserved local parts (`postmaster`, `abuse`, `hostmaster` and the rest of
+  `RESERVED_LOCALS`) never resolve to anyone.
 - Sub-addressing `<id>+<token>@parc.land` carries the thread token (§4).
+
+
+### 1a. Vanity addresses, from the start
+
+Admin-granted readable names (`drive@`, `alice@`) live in the same table as
+random IDs, with no special path:
+
+```
+ADDR#<local> → { kind: random | vanity | system | reserved,
+                 owner?, cellId?, state: active | retired, grantedBy?, createdAt }
+```
+
+- **Identity is never parsed from a local part.** Delivery is one lookup,
+  whatever the address looks like. (ADR-0096 is the counter-example: the
+  `<owner>-<name>` host label was split in nine places and a vanity host broke
+  them all.)
+- **Disjoint namespaces by shape.** A vanity name may not match the random
+  shape `word-word-xxxx`, so the two never collide.
+- **A username's local part belongs to that user alone.** `c15r@parc.land`
+  can only be granted to `c15r`; this is a check at grant time, not an address
+  minted for every user.
+- **Tombstones.** A retired address, of any kind, is never reassigned: mail
+  meant for a past owner, above all a recovery link, must not reach a new one.
+- **Admin-only grants**, checked against `AUTH_ADMIN_USERNAMES`, with
+  `grantedBy` on the row. The policy (`vanityRefusal`) ships in phase 1; the
+  grant command ships in phase 3.
 
 ### 2. The `mail` service (tier-1)
 
@@ -171,19 +197,12 @@ These records are added once in Namecheap:
 | `bounce.parc.land MX` / `TXT` | custom MAIL FROM: `feedback-smtp.us-east-1.amazonses.com` / `v=spf1 include:amazonses.com ~all` |
 | `_dmarc.parc.land TXT` | `v=DMARC1; p=none; rua=mailto:dmarc@parc.land` (move to `quarantine` once reports are clean) |
 
-**Namecheap forwarding stops when the MX moves.** Before the cut-over, every
-alias in use is copied into the mail table as a *forward* entry,
-`ADDR#<alias>` → `{forward: '<destination>'}`, which the service re-sends
-through SES. The rewrite keeps `From` on parc.land and puts the original
-sender in `Reply-To`, so DMARC still passes. Those local parts are reserved.
-The cut-over sequence:
-1. Verify the domain and DKIM in SES (the DKIM records can go in alongside the
-   old MX).
-2. Deploy the mail service with the forward entries.
-3. Swap the MX and SPF records.
-4. Test each forwarded alias.
-5. Leave Namecheap forwarding configured, unused, for a week as a fallback
-   (switching back is just restoring the MX records).
+parc.land had no MX before this (registrar default, no forwarding in use),
+so there is nothing to carry over. The DKIM, MAIL FROM, SPF and DMARC records
+can go in at phase 1; the apex MX goes in at phase 2, right before the receipt
+rule set is activated. The deploy prints every record as a stack output
+(`MailDkim1–3`, `MailFromMx`, `MailFromSpf`, `MailApexSpf`, `MailDmarc`,
+`MailInboundMx`).
 
 ### 7. Lessons carried over from psst.im
 
@@ -195,12 +214,35 @@ The cut-over sequence:
 - Signature scrubbing and PGP-to-recipient are good *cell* features (a
   `@c15r/psst` cell could be rebuilt on this platform), not platform features.
 
+
+### 8. Platform mail: auth signup, verification, recovery
+
+The platform itself is the first sender. `mail.sendSystem {to, template, vars}`
+sends from `no-reply@parc.land` with fixed templates (`verify`, `recovery`,
+`signin`, `notice`), text and HTML both. Guards:
+
+- **Peers only.** The command is reachable by direct invoke from allow-listed
+  services (`auth.allow(mail)`); the mail service has no public route, and its
+  `httpCommandGuard` hides every command from HTTP.
+- **Links must be https on the platform origin** (`MAIL_LINK_ORIGIN`), so a
+  bug in a caller can't turn `no-reply@` into a phishing relay.
+- **Rate limits:** 5 an hour per recipient, 500 an hour overall.
+- **One recipient, never `@parc.land`**, so system mail can't loop into intake.
+
+Wiring auth's flows to it (store a verified email on the user; recovery link →
+register a new passkey) is phase 1b. In the SES sandbox, `sendSystem` reaches
+only verified recipients; real signups need production access (phase 5's
+request can be made as soon as phase 1b is ready).
+
 ## Phases
 
-1. **Infra:** SES domain identity with DKIM and MAIL FROM, receipt rule set,
-   raw bucket prefix, the `mail` service skeleton, scopes registered.
-   *No DNS change except DKIM.*
-2. **Inbound to the slice:** forward entries, MX cut-over, `mail.mint`,
+1. **Infra (built):** SES domain identity with DKIM and MAIL FROM, inactive
+   receipt rule set, mail bucket, the `mail` service with `sendSystem` and
+   `resolveAddress`, seeded system/reserved rows, the vanity policy, inbound
+   summaries (logged, not yet written). *DNS: DKIM, MAIL FROM, SPF, DMARC.*
+1b. **Auth mail:** verified email on the auth user, verification and recovery
+   flows calling `mail.sendSystem`; SES production-access request.
+2. **Inbound to the slice:** apex MX record + activate the rule set, `mail.mint`,
    `mail.verify`, owner-only intake, `email` facts and type, subscriptions
    work.
 3. **Cells:** cell-bound addresses, `onMail` delivery, an `email` type
@@ -214,16 +256,14 @@ The cut-over sequence:
 
 - Cells get email without gaining any IAM permission. Authority stays with
   the mail service and is granted by the owner as data.
-- The apex MX becomes platform infrastructure. A mail-service outage now
-  delays personal forwarded mail (SES retries for up to 14 days), so
-  forwarding needs a CloudWatch alarm on delivery failures.
+- The apex MX becomes platform infrastructure. A mail-service outage delays
+  inbound mail (senders retry for days), and once recovery runs on email it
+  also blocks account recovery, so the service needs an alarm on errors.
 - Reputation is shared: one cell's abusive sending hurts every parc.land
   address. Grants, caps, the suppression list and the owner-only default are
   the controls for that.
 
 ## Open questions
 
-- Which Namecheap forwarding aliases are in use, and where do they go?
-  (They're visible only in the Namecheap dashboard.)
-- Should the word list be themed (park/nature, to match the "parc" name) or
-  neutral?
+- None open. (Settled 2026-12-14: no existing forwarding on parc.land; the
+  word list is park/nature-themed.)

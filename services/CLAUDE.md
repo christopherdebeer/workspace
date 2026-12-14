@@ -13,6 +13,9 @@ read another service's database — they call its commands or react to its event
   - `oauth.ts` - OAuth 2.1 handlers (DCR, consent, token, PKCE, refresh, device)
   - `webauthn.ts` - passkey register/authenticate (uses `@simplewebauthn/server`; kept out of unit tests)
   - `ui.ts` - passkey authorize/device-approval HTML page
+- `mail/` - Mail (ADR-0101): routeless; `sendSystem` (platform mail from no-reply@, peers only) + `resolveAddress`; SES receipt events summarised in `inbound.ts`
+  - `address.ts` - readable random IDs (themed word list), vanity policy, reserved/system names
+  - `templates.ts` - verify/recovery/signin/notice; `store.ts` - address rows + rate counters; `ses.ts` - lazy SES client (`__setSes`)
 - `documents/` - Example cell with DynamoDB persistence; calls `render` and emits `document.created`
   - `service.ts` - `defineService({ name, commands, events })` entry (exports `handler`)
   - `handlers.ts` - Command implementations
