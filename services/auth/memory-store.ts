@@ -30,6 +30,8 @@ import {
   SESSION_TTL_MS,
   DEVICE_TTL_MS,
   REFRESH_TTL_MS,
+  OneTimeToken,
+  normaliseEmail,
 } from './store';
 
 interface TokenRow {
@@ -72,6 +74,8 @@ export function createMemoryStore(): AuthStore {
   const refreshRows = new Map<string, RefreshRow>();
   const deviceCodes = new Map<string, DeviceCode & { clientId: string | null }>();
   const deviceByUserCode = new Map<string, string>();
+  const usersByEmail = new Map<string, string>();
+  const oneTime = new Map<string, OneTimeToken>();
 
   return {
     async createUser(id, username) {
@@ -85,6 +89,34 @@ export function createMemoryStore(): AuthStore {
     },
     async getUserById(id) {
       return users.get(id) ?? null;
+    },
+    async setVerifiedEmail(userId, email) {
+      const e = normaliseEmail(email);
+      const holder = usersByEmail.get(e);
+      if (holder && holder !== userId) return false;
+      const user = users.get(userId);
+      if (!user) return false;
+      if (user.email && user.email !== e) usersByEmail.delete(user.email);
+      usersByEmail.set(e, userId);
+      users.set(userId, { ...user, email: e, email_verified_at: new Date().toISOString() });
+      return true;
+    },
+    async getUserByEmail(email) {
+      const id = usersByEmail.get(normaliseEmail(email));
+      return id ? users.get(id) ?? null : null;
+    },
+    async saveOneTimeToken(hash, token) {
+      oneTime.set(hash, { ...token });
+    },
+    async peekOneTimeToken(hash, purpose) {
+      const t = oneTime.get(hash);
+      return t && t.purpose === purpose && !isExpired(t.expiresAt) ? { ...t } : null;
+    },
+    async consumeOneTimeToken(hash, purpose) {
+      const t = oneTime.get(hash);
+      if (!t || t.purpose !== purpose) return null;
+      oneTime.delete(hash);
+      return isExpired(t.expiresAt) ? null : t;
     },
 
     async saveCredential(cred: SaveCredentialInput) {

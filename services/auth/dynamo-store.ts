@@ -23,6 +23,8 @@ import {
   RefreshResult,
   DeviceCode,
   SaveCredentialInput,
+  OneTimeToken,
+  normaliseEmail,
   generateId,
   generateToken,
   sha256,
@@ -53,6 +55,12 @@ export function createDynamoStore(tableName: string): AuthStore {
     return res.Item;
   };
   const del = (pk: string, sk: string = SK) => db.delete({ TableName: tableName, Key: { pk, sk } }).promise();
+  const loadUser = async (id: string): Promise<User | null> => {
+    const item = await get(`USER#${id}`);
+    return item
+      ? { id: item.id, username: item.username, created_at: item.created_at, email: item.email ?? null, email_verified_at: item.email_verified_at ?? null }
+      : null;
+  };
 
   return {
     // ── users ──
@@ -63,11 +71,76 @@ export function createDynamoStore(tableName: string): AuthStore {
     },
     async getUserByUsername(username): Promise<User | null> {
       const item = await get(`UNAME#${username}`);
-      return item ? { id: item.id, username: item.username, created_at: item.created_at } : null;
+      // The UNAME# index row carries no email: read the profile for the full user.
+      return item ? ((await loadUser(item.id)) ?? { id: item.id, username: item.username, created_at: item.created_at }) : null;
     },
     async getUserById(id): Promise<User | null> {
-      const item = await get(`USER#${id}`);
-      return item ? { id: item.id, username: item.username, created_at: item.created_at } : null;
+      return loadUser(id);
+    },
+    async setVerifiedEmail(userId, email) {
+      const e = normaliseEmail(email);
+      const user = await loadUser(userId);
+      if (!user) return false;
+      try {
+        // Claim the unique index row (or re-affirm our own claim).
+        await db
+          .put({
+            TableName: tableName,
+            Item: { pk: `EMAIL#${e}`, sk: SK, userId },
+            ConditionExpression: 'attribute_not_exists(pk) OR userId = :u',
+            ExpressionAttributeValues: { ':u': userId },
+          })
+          .promise();
+      } catch (err) {
+        if ((err as { code?: string }).code === 'ConditionalCheckFailedException') return false;
+        throw err;
+      }
+      await db
+        .update({
+          TableName: tableName,
+          Key: { pk: `USER#${userId}`, sk: SK },
+          UpdateExpression: 'SET email = :e, email_verified_at = :t',
+          ExpressionAttributeValues: { ':e': e, ':t': new Date().toISOString() },
+        })
+        .promise();
+      if (user.email && user.email !== e) {
+        await db
+          .delete({ TableName: tableName, Key: { pk: `EMAIL#${user.email}`, sk: SK }, ConditionExpression: 'userId = :u', ExpressionAttributeValues: { ':u': userId } })
+          .promise()
+          .catch(() => undefined);
+      }
+      return true;
+    },
+    async getUserByEmail(email): Promise<User | null> {
+      const item = await get(`EMAIL#${normaliseEmail(email)}`);
+      return item ? loadUser(item.userId) : null;
+    },
+    async saveOneTimeToken(hash, token: OneTimeToken) {
+      await put({ pk: `OTT#${hash}`, sk: SK, ...token, ttl: ttlOf(token.expiresAt) });
+    },
+    async peekOneTimeToken(hash, purpose): Promise<OneTimeToken | null> {
+      const i = await get(`OTT#${hash}`);
+      if (!i || i.purpose !== purpose || isExpired(i.expiresAt)) return null;
+      return { purpose: i.purpose, userId: i.userId, email: i.email, expiresAt: i.expiresAt };
+    },
+    async consumeOneTimeToken(hash, purpose): Promise<OneTimeToken | null> {
+      try {
+        const res = await db
+          .delete({
+            TableName: tableName,
+            Key: { pk: `OTT#${hash}`, sk: SK },
+            ConditionExpression: 'purpose = :p',
+            ExpressionAttributeValues: { ':p': purpose },
+            ReturnValues: 'ALL_OLD',
+          })
+          .promise();
+        const i = res.Attributes;
+        if (!i || isExpired(i.expiresAt)) return null;
+        return { purpose: i.purpose, userId: i.userId, email: i.email, expiresAt: i.expiresAt };
+      } catch (err) {
+        if ((err as { code?: string }).code === 'ConditionalCheckFailedException') return null;
+        throw err;
+      }
     },
 
     // ── credentials ──
