@@ -56,6 +56,7 @@ export const handler = defineService({
       'cell.data.changed': createDataFileMirrorHandler(dynamoDeps),
       // ADR-0101: inbound mail (source pinned to `mail`) → `email` fact in the owner's slice.
       'mail.received': createMailReceivedHandler(dynamoDeps),
+      'mail.held.released': createMailReceivedHandler(dynamoDeps),
       // ADR-0030/0031: the async, chunked semantic-search backfill — one page per
       // invocation, chaining itself until the slice is embedded + similarTo-linked.
       'workspace.reindex.requested': createReindexHandler(dynamoDeps),

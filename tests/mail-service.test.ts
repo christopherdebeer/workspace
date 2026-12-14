@@ -47,20 +47,23 @@ describe('readable random addresses', () => {
 });
 
 describe('vanity policy', () => {
-  const check = { isUsername: async (l: string) => ['c15r', 'alice'].includes(l) };
-  it('allows plain names, including your own username', async () => {
-    expect(await vanityRefusal('drive', 'c15r', check)).toBeNull();
-    expect(await vanityRefusal('c15r', 'c15r', check)).toBeNull();
-    expect(await vanityRefusal('first.last', 'bob', check)).toBeNull();
+  it('allows your own username and names that can never be usernames', () => {
+    expect(vanityRefusal('c15r', 'c15r')).toBeNull();
+    expect(vanityRefusal('first.last', 'bob')).toBeNull();
+    expect(vanityRefusal('drive-box', 'c15r')).toBeNull();
   });
-  it("refuses another user's username, reserved names, random shape and bad shapes", async () => {
-    expect(await vanityRefusal('alice', 'bob', check)).toBe('username_owned');
-    expect(await vanityRefusal('postmaster', 'c15r', check)).toBe('reserved');
-    expect(await vanityRefusal('no-reply', 'c15r', check)).toBe('reserved');
-    expect(await vanityRefusal('quiet-heron-7f3k', 'c15r', check)).toBe('random_shape');
-    expect(await vanityRefusal('-x', 'c15r', check)).toBe('invalid_shape');
-    expect(await vanityRefusal('a..b', 'c15r', check)).toBe('invalid_shape');
-    expect(await vanityRefusal('x'.repeat(40), 'c15r', check)).toBe('invalid_shape');
+  it("holds plain names for the user who has or will register them, unless auth reserves the username", () => {
+    expect(vanityRefusal('alice', 'bob')).toBe('username_owned');
+    expect(vanityRefusal('drive', 'c15r')).toBe('username_owned');
+    expect(vanityRefusal('team', 'c15r')).toBeNull(); // a reserved username: nobody can ever register it
+  });
+  it('refuses reserved names, the random shape and bad shapes', () => {
+    expect(vanityRefusal('postmaster', 'c15r')).toBe('reserved');
+    expect(vanityRefusal('no-reply', 'c15r')).toBe('reserved');
+    expect(vanityRefusal('quiet-heron-7f3k', 'c15r')).toBe('random_shape');
+    expect(vanityRefusal('-x', 'c15r')).toBe('invalid_shape');
+    expect(vanityRefusal('a..b', 'c15r')).toBe('invalid_shape');
+    expect(vanityRefusal('x'.repeat(40), 'c15r')).toBe('invalid_shape');
   });
 });
 

@@ -50,7 +50,7 @@ import {
   handleRecoverOptions,
   handleRecoverVerify,
 } from './webauthn';
-import { handleEmailStart, handleEmailConfirm, handleEmailStatus, handleRecoverStart, startEmailVerification } from './email';
+import { handleEmailStart, handleEmailConfirm, handleEmailStatus, handleRecoverStart, startEmailVerification, handleMailApprovePeek, handleMailApprove } from './email';
 
 // In production a DynamoDB table is provisioned; locally/in tests fall back to
 // an in-memory store so the cell runs without AWS.
@@ -797,6 +797,10 @@ export const handler = defineService({
     { method: 'GET', path: '/auth/email/verify', handler: shell },
     { method: 'POST', path: '/auth/email/confirm', handler: (req, ctx) => handleEmailConfirm(req, ctx, store) },
     { method: 'POST', path: '/auth/recover/start', handler: (req, ctx) => handleRecoverStart(req, ctx, store) },
+    // Held-mail approval links (ADR-0101 §3b): the SPA peeks, signs in with a passkey, then approves.
+    { method: 'GET', path: '/auth/mail/approve', handler: shell },
+    { method: 'POST', path: '/auth/mail/approve/peek', handler: (req, ctx) => handleMailApprovePeek(req, ctx) },
+    { method: 'POST', path: '/auth/mail/approve', handler: (req, ctx) => handleMailApprove(req, ctx, store) },
     { method: 'POST', path: '/webauthn/recover/options', handler: (req) => handleRecoverOptions(req, store, WEBAUTHN_CONFIG) },
     { method: 'POST', path: '/webauthn/recover/verify', handler: (req, ctx) => handleRecoverVerify(req, ctx, store, WEBAUTHN_CONFIG) },
 

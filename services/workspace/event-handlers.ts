@@ -1135,29 +1135,48 @@ export function createDataFileMirrorHandler(build: DepsBuilder): EventBridgeHand
 // top). See docs/type-vocabulary.md.
 
 /**
- * ADR-0101 phase 2: inbound mail lands as an `email` fact in the address
- * owner's slice. The mail service has already applied the owner-only policy
- * (DMARC pass + allowed sender) and parsed the message; trust derives from the
- * IAM-attested `source` (only the mail function may emit as `mail`). The
- * content is the outside world's, so it is tagged `untrusted`.
+ * ADR-0101: inbound mail lands as an `email` fact in the address owner's slice
+ * when the address's destinations include `fact` (forwarding and cell delivery
+ * happen in the mail service; a cell writes its own facts if it wants any).
+ * The mail service has already applied the intake policy and parsed the
+ * message; trust derives from the IAM-attested `source` (only the mail function
+ * may emit as `mail`). The content is the outside world's: tagged `untrusted`.
+ *
+ *   mail/in/<local>/<id>   delivered mail
+ *   mail/held/<local>/<id> a screened stranger's message awaiting approval;
+ *                          deleted by timer when the hold expires, superseded
+ *                          on release (`mail.held.released`)
  */
 export function createMailReceivedHandler(build: DepsBuilder): EventBridgeHandler {
   return async (detail, ctx, meta) => {
     if (meta.source !== 'mail') {
-      ctx.logger.warn('mail.received from non-mail source refused', { source: meta.source });
+      ctx.logger.warn(`${meta.detailType} from non-mail source refused`, { source: meta.source });
       return;
     }
     const owner = typeof detail.owner === 'string' ? detail.owner : '';
     const key = typeof detail.key === 'string' ? detail.key : '';
+    const isHeld = key.startsWith('mail/held/');
+    const { state } = build(ctx);
+    const writer: Identity = { user: 'platform/mail', scopes: [] };
+
+    if (meta.detailType === 'mail.held.released') {
+      if (!owner || !isHeld) return;
+      const prior = await state.get(owner, key);
+      if (prior && !prior._meta.superseded) await state.supersede(owner, key, null, writer, {});
+      return;
+    }
+
     const value = detail.value;
-    if (!owner || !key.startsWith('mail/in/') || !value || typeof value !== 'object') {
+    if (!owner || !(key.startsWith('mail/in/') || isHeld) || !value || typeof value !== 'object') {
       ctx.logger.warn('mail.received malformed, refused', { owner, key });
       return;
     }
     const tags = Array.isArray(detail.tags) ? detail.tags.filter((t): t is string => typeof t === 'string') : ['email', 'untrusted'];
-    const { state } = build(ctx);
-    const writer: Identity = { user: 'platform/mail', scopes: [] };
-    await state.put({ scope: owner, key, value, via: 'platform/mail', type: 'email', tags }, writer);
+    const holdMs = typeof detail.expiresInMs === 'number' && detail.expiresInMs > 0 ? detail.expiresInMs : undefined;
+    await state.put(
+      { scope: owner, key, value, via: 'platform/mail', type: 'email', tags, ...(isHeld && holdMs ? { timer: { ms: holdMs, effect: 'delete' as const } } : {}) },
+      writer,
+    );
     ctx.logger.info('inbound mail written', { scope: owner, key });
   };
 }

@@ -50,6 +50,8 @@ export interface RecipientOutcome {
 export interface InboundSummary {
   messageId: string;
   from?: string;
+  /** SMTP envelope sender (MAIL FROM), what SPF checked. */
+  envelope?: string;
   subject?: string;
   verdicts: Record<string, string | undefined>;
   outcomes: RecipientOutcome[];
@@ -93,7 +95,7 @@ export async function summariseInbound(
         outcomes.push({ recipient, local: base, tag, disposition: 'not_deliverable' });
       else outcomes.push({ recipient, local: base, tag, disposition: 'deliver', owner: row.owner, cellId: row.cellId });
     }
-    out.push({ messageId: mail.messageId, from: mail.commonHeaders?.from?.[0] ?? mail.source, subject: mail.commonHeaders?.subject, verdicts, outcomes });
+    out.push({ messageId: mail.messageId, envelope: mail.source, from: mail.commonHeaders?.from?.[0] ?? mail.source, subject: mail.commonHeaders?.subject, verdicts, outcomes });
   }
   return out;
 }

@@ -525,7 +525,11 @@ export class PlatformStack extends cdk.Stack {
         removalPolicy: cdk.RemovalPolicy.RETAIN,
         // Raw messages are a transient landing zone: phase 2 parses them into
         // facts (attachments under attachments/, kept). 90 days covers replay.
-        lifecycleRules: [{ prefix: 'raw/', expiration: cdk.Duration.days(90) }],
+        lifecycleRules: [
+          { prefix: 'raw/', expiration: cdk.Duration.days(90) },
+          // Screened mail parked for approval; the hold is 30 days (ADR-0101 §3a).
+          { prefix: 'held/', expiration: cdk.Duration.days(31) },
+        ],
       });
       const mail = new HttpServiceCell(this, 'MailService', {
         name: 'mail',
@@ -533,13 +537,14 @@ export class PlatformStack extends cdk.Stack {
         routes: [],
         // Address rows (incl. tombstones) are permanent; rate counters TTL out.
         persistence: { dynamo: true, dynamoTtl: true, retain: true },
-        commands: ['sendSystem', 'resolveAddress', 'mint', 'addresses', 'retire', 'allow', 'describeTools'],
-        emits: ['mail.received'],
+        commands: ['sendSystem', 'resolveAddress', 'mint', 'addresses', 'retire', 'allow', 'intake', 'approve', 'deliver', 'claim', 'grantVanity', 'peekApproval', 'approveByToken', 'describeTools'],
+        emits: ['mail.received', 'mail.held.released'],
         eventBus,
         environment: {
           MAIL_DOMAIN: mailDomain,
           MAIL_SYSTEM_FROM: `parc.land <no-reply@${mailDomain}>`,
           MAIL_BUCKET: mailBucket.bucketName,
+          MAIL_ADMIN_USERNAMES: 'c15r',
           ...(props.publicBaseUrl ? { MAIL_LINK_ORIGIN: props.publicBaseUrl } : {}),
         },
       });
@@ -547,6 +552,7 @@ export class PlatformStack extends cdk.Stack {
       // Parsed parts the email fact points at (HTML bodies, attachments).
       mailBucket.grantPut(mail.fn, 'bodies/*');
       mailBucket.grantPut(mail.fn, 'attachments/*');
+      mailBucket.grantReadWrite(mail.fn, 'held/*');
       const identity = new ses.EmailIdentity(this, 'MailIdentity', {
         identity: ses.Identity.domain(mailDomain),
         mailFromDomain,
@@ -578,11 +584,14 @@ export class PlatformStack extends cdk.Stack {
       auth.allow(mail);
       // Inbox-address tools (mail.mint/addresses/retire/allow) via the gateway.
       gateway.allow(mail);
+      // Binding an address to a cell checks ownership (cells.resolveCell). No
+      // cycle: cells calls no service.
+      mail.allow(cells);
       // The owner's verified email is the default allowed sender (auth → mail),
       // and parsed inbound mail becomes a fact (mail → workspace). Bus events,
       // not invokes: no allow-cycle (workspace already reaches auth).
       eventBus.routeTo('AuthEmailToMailRoute', mail.fn, ['auth.email.verified'], 'auth');
-      eventBus.routeTo('MailReceivedRoute', workspace.fn, ['mail.received'], 'mail');
+      eventBus.routeTo('MailReceivedRoute', workspace.fn, ['mail.received', 'mail.held.released'], 'mail');
 
       // DNS to add at the registrar (Namecheap), as outputs.
       identity.dkimRecords.forEach((r, i) => {

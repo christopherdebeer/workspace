@@ -5,7 +5,7 @@
  * HTML-escaped and links must be https on the platform's own origin.
  */
 
-export type SystemTemplate = 'verify' | 'recovery' | 'signin' | 'notice';
+export type SystemTemplate = 'verify' | 'recovery' | 'signin' | 'notice' | 'held';
 
 export interface TemplateVars {
   /** Absolute https link the recipient should follow (verify/recovery/signin). */
@@ -17,6 +17,11 @@ export interface TemplateVars {
   /** notice only. */
   subject?: string;
   body?: string;
+  /** held only: the parc.land address, the held sender and their (untrusted) subject. */
+  address?: string;
+  sender?: string;
+  heldSubject?: string;
+  expiresDays?: number;
 }
 
 export interface RenderedMail {
@@ -98,6 +103,23 @@ export function renderTemplate(template: SystemTemplate, vars: TemplateVars, all
       if (vars.subject.length > 200 || vars.body.length > 10_000) throw new TemplateError('too_long');
       const paragraphs = vars.body.split(/\n{2,}/);
       return { subject: vars.subject, text: `${vars.body}${footer}`, html: layout(vars.subject, paragraphs) };
+    }
+    case 'held': {
+      // The sender and subject are a stranger's words: escaped by layout, kept
+      // out of our Subject line, and clipped.
+      const link = checkLink(vars.link, allowedOrigin);
+      if (!vars.address || !vars.sender) throw new TemplateError('address_and_sender_required');
+      const subj = (vars.heldSubject ?? '').replace(/\s+/g, ' ').slice(0, 120);
+      const lines = [
+        `${vars.sender} sent mail to ${vars.address}. You haven't approved this sender, so it's being held${vars.expiresDays ? ` for ${vars.expiresDays} days` : ''}.`,
+        ...(subj ? [`Subject: ${subj}`] : []),
+        'Approve the sender to release this message and let their future mail through. Ignore this to let it expire.',
+      ];
+      return {
+        subject: `Held mail for ${vars.address}`,
+        text: `${lines.join('\n\n')}\n\n${link}${footer}`,
+        html: layout('Mail held for your approval', lines, { label: 'Review and approve', href: link }),
+      };
     }
     default:
       throw new TemplateError('unknown_template');

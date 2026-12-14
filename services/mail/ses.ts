@@ -40,3 +40,15 @@ export async function sendMail(mail: OutboundMail): Promise<string> {
     .promise();
   return res.MessageId;
 }
+
+/**
+ * Send a prebuilt MIME message (forwards and relayed replies). `source` is the
+ * envelope/From identity and must be on the platform domain: the role's
+ * ses:FromAddress condition refuses anything else.
+ */
+export async function sendRaw(source: string, to: string[], raw: Buffer, configurationSet?: string): Promise<string> {
+  const res = await getClient()
+    .sendRawEmail({ Source: source, Destinations: to, RawMessage: { Data: raw }, ...(configurationSet ? { ConfigurationSetName: configurationSet } : {}) })
+    .promise();
+  return res.MessageId;
+}

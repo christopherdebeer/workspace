@@ -54,6 +54,12 @@ function depsFor(store: ReturnType<typeof createMemoryMailStore>, message: Buffe
     putObject: async (k, b) => void (puts[k] = b.toString()),
     emit: async (type, detail) => void emitted.push({ type, detail }),
     log: () => {},
+    linkOrigin: 'https://parc.land',
+    systemFrom: 'parc.land <no-reply@parc.land>',
+    sendRaw: async () => 'sent',
+    sendSystemMail: async () => 'sent',
+    getObject: async (k) => Buffer.from(puts[k] ?? ''),
+    callCell: async () => {},
   };
   return { deps, puts, emitted };
 }
@@ -84,7 +90,8 @@ describe('inbound intake', () => {
   it("delivers the owner's own DMARC-passing mail as mail.received", async () => {
     const { deps, emitted } = depsFor(store, raw({ body: 'buy milk' }));
     const res = await receive(sesEvent(['quiet-heron-7f3k+todo@parc.land']), deps);
-    expect(res).toEqual([{ recipient: 'quiet-heron-7f3k+todo@parc.land', disposition: 'deliver', key: 'mail/in/quiet-heron-7f3k/m1' }]);
+    expect(res).toEqual([{ recipient: 'quiet-heron-7f3k+todo@parc.land', disposition: 'deliver', delivered: ['fact'] }]);
+    expect(emitted[0].detail.key).toBe('mail/in/quiet-heron-7f3k/m1');
     expect(emitted).toHaveLength(1);
     const d = emitted[0].detail as { owner: string; tags: string[]; value: { from: { address: string; name?: string }; text: string; tag?: string; subject: string; verdicts: { dmarc: string } } };
     expect(emitted[0].type).toBe('mail.received');
@@ -189,7 +196,7 @@ describe('address tools', () => {
 
   it('describes its tools with workspace scopes', async () => {
     const res = (await handler({ __command: 'describeTools', payload: {} })) as { result: { tools: Array<{ name: string; scope: string }> } };
-    expect(res.result.tools.map((t) => t.name).sort()).toEqual(['addresses', 'allow', 'mint', 'retire']);
+    expect(res.result.tools.map((t) => t.name).sort()).toEqual(['addresses', 'allow', 'approve', 'claim', 'deliver', 'grantVanity', 'intake', 'mint', 'retire']);
     expect(res.result.tools.find((t) => t.name === 'mint')?.scope).toBe('write:workspace');
   });
 
