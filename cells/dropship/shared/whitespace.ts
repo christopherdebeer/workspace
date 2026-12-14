@@ -85,7 +85,10 @@ export interface WhitespaceScore {
   adjustments: string[];
 }
 
-const RESTRICTED = /restricted|prohibited|weapon|ammo|tobacco|vape|supplement|adult|alcohol|medical claim|health claim/i;
+// Gate only on restricted CATEGORIES. Advice like "no health claims" or
+// "avoid low-vision claims" is guidance for creative, not a gate.
+const RESTRICTED = /\b(meta[- ]restricted|restricted category|prohibited|weapons?|ammo|ammunition|tobacco|vape|supplements?|adult content|alcohol)\b/i;
+const ADVICE = /^\s*(no|not|avoid|don't|do not|never|keep)\b|\bnot (a )?meta-restricted/i;
 
 export function whitespaceScore(w: Whitespace, econ?: EconResult, cvr = 0.015): WhitespaceScore {
   const r = w.ratings ?? ({} as Ratings);
@@ -122,7 +125,7 @@ export function whitespaceScore(w: Whitespace, econ?: EconResult, cvr = 0.015): 
     eff.adWhitespace = measured;
   }
   // A flag that says a category is NOT restricted ("Not Meta-restricted") must not gate.
-  const flagged = (w.complianceFlags ?? []).filter((f) => RESTRICTED.test(f) && !/^\s*not\b|\bnot (a )?meta-restricted/i.test(f));
+  const flagged = (w.complianceFlags ?? []).filter((f) => RESTRICTED.test(f) && !ADVICE.test(f));
   if (flagged.length) gates.push(`compliance: ${flagged.join('; ')}`);
   if (econ && econ.contribution <= 0) gates.push('economics: negative contribution before ads');
 

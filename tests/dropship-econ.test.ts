@@ -126,7 +126,7 @@ describe('dropship whitespace scoring', () => {
 
   it('gates restricted categories', () => {
     expect(whitespaceScore({ ratings, complianceFlags: ['Meta restricted: weapons'] }).score).toBeLessThanOrEqual(10);
-    expect(whitespaceScore({ ratings, complianceFlags: ['Not Meta-restricted', 'Not a Meta-restricted category'] }).gates).toEqual([]);
+    expect(whitespaceScore({ ratings, complianceFlags: ['Not Meta-restricted', 'Not a Meta-restricted category', 'No raw-milk health claims', 'Avoid any skin-health claims (Meta health policy)'] }).gates).toEqual([]);
   });
 
   it('drafts a targeting spec with Meta age bounds', () => {
