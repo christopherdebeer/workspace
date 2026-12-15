@@ -1,5 +1,5 @@
 # SIMCAP research programme
-Created: 2026-12-12. Last updated: 2026-12-13.
+Created: 2026-12-12. Last updated: 2026-12-15.
 Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
 
 ## North star
@@ -126,3 +126,11 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 13 December 2026 · [Continuous fingertip recovery and ring placement](/simcap/a/2026-12-13-achieved-target-benchmark.md). Achieved labels, three calibration controls, paired wear and a distal placement tested on 36 new virtual rigs. Little-tip mean error improved by 2.18 mm (95% paired interval 1.62–2.73).
 
 13 December 2026 · [Four placements, in-motion slips and matched hand paths](/simcap/a/2026-12-13-ring-slip-review.md). On 48 new rigs the little-only distal layout had the lowest five-tip mean, 23.31 mm. Three-second histories can give identical one-palm readings with ring tips 37.14 mm apart. [Placement results](/simcap/a/2026-12-13-ring-slip.json) · [Matched paths](/simcap/a/2026-12-13-matched-paths.json).
+
+
+14 December 2026 · [Package and ring robustness](/simcap/a/2026-12-14-package-robustness.md). New paired diagnostic: 2 mm/5° package movement and one ring slip, 64 held-out rigs per group. Joint AB reduces combined p90 vs A by 12–33%; difference-only hurts. Dorsal A remains single-site control. Next: package-aware achieved-tip temporal replay with co-mounted IMU, separate amplitude sweeps, frozen calibration and fresh rigs. No physical measurements or hardware change.
+
+
+15 December 2026 · Owner direction: explore minimal single-package architecture through mechanical/magnetic co-design before adding active sensors. [Equal-volume ring and polarity experiment](/simcap/a/2026-12-15-minimal-codesign.md): retain dorsal little-distal control and radial-thumb/axial-other ++--- candidate. Package registration dominates tested nuisance bounds; ring clock invariance alone does not improve inverse errors. Next implement lower-order pose-driven package/ring contact and settling, then continuous causal achieved-tip replay with no-motion/prior controls and fresh rigs. No production change.
+
+15 December 2026 · [Mount repeatability, fit-check results and next design](/simcap/a/2026-12-15-fit-check-review.md). R02/R03/R05 decision: compare an elastic mount with a registered saddle, model the repeatability a passive reference form actually delivers, and test whether reseating improves subsequent achieved-tip tracking. Keep the dorsal little-distal control and equal-volume hybrid challenger. Report nuisance alarms, false finger motion, tail error and per-finger uncertainty against matched histories on fresh outer rigs. Current paired studies measured shift detection only. [First run](/simcap/a/2026-12-15-fit-check-free.json) · [Independent tighter-reference run](/simcap/a/2026-12-15-fit-check-indexed.json).
