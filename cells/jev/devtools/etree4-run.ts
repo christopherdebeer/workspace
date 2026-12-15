@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { generate3, UNRES, CONFL, type Deps } from '../client/lib/etree';
-import { fromRound3, gather, learn, scoreWith, decideWith, bootstrap, singleCall, describe, SEED, type Case4, type Config, type Gathered } from '../client/lib/etree4';
+import { fromRound3, gather, learn, scoreWith, decideWith, bootstrap, singleCall, describe, SEED, type Membership, type Case4, type Config, type Gathered } from '../client/lib/etree4';
 import type { Answers, Questions } from '../client/lib/types';
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exit(n: number): never };
@@ -84,7 +84,7 @@ async function cached(name: string, cases: Case4[], dir: string): Promise<{ G: G
     if (j.ids.join() === cases.map((c) => c.id).join()) return { G: j.G, tokens: j.tokens };
   }
   const t0 = tokens;
-  const G = await gather(cases, deps, (p) => console.error(`${name}: ${p}`));
+  const G = await gather(cases, deps, (p) => console.error(`${name}: ${p}`), flag('membership', 'depends') as Membership);
   writeFileSync(f, JSON.stringify({ ids: cases.map((c) => c.id), G, tokens: tokens - t0 }));
   return { G, tokens: tokens - t0 };
 }

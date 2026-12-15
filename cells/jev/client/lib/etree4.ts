@@ -95,7 +95,20 @@ function readings(form: 'choice' | 'set', choice: Record<string, number>, set: R
 }
 
 /** Ask Jev everything any configuration could need, batched across cases. */
-export async function gather(cases: Case4[], d: Deps, onPhase?: (s: string) => void): Promise<Gathered[]> {
+/**
+ * How a mention's membership in the reference set is asked. 'depends' is the
+ * pre-registered round-4 wording; on dev it said yes to everything in the
+ * reference chain (the person, near-miss services), so 'candidate' (round 4b)
+ * asks whether the mention could be the thing the question is about.
+ */
+export const MEMBERSHIP = {
+  depends: (m: string) => `Does the answer to the question depend on the ${m} — do the records tie the question to it? Answer yes even if they also tie it to something else.`,
+  candidate: (m: string) =>
+    `Could the ${m} be the very thing the question asks about — the one whose answer is wanted, not merely something linked to it or similar to it? Answer yes if the records leave it open that the question means the ${m}, even if something else is likelier.`,
+} as const;
+export type Membership = keyof typeof MEMBERSHIP;
+
+export async function gather(cases: Case4[], d: Deps, onPhase?: (s: string) => void, membership: Membership = 'depends'): Promise<Gathered[]> {
   onPhase?.('establish');
   const est = await d.decideMany(
     cases.map((c) => ({
@@ -103,7 +116,7 @@ export async function gather(cases: Case4[], d: Deps, onPhase?: (s: string) => v
       questions: {
         ref: { type: 'choice', instructions: 'Which of these does the answer to the question depend on?', criteria: Object.fromEntries(c.mentions.map((m) => [m, null])) },
         ...Object.fromEntries(
-          c.mentions.map((m, k) => [`in${k}`, { type: 'noul', instructions: `Does the answer to the question depend on the ${m} — do the records tie the question to it? Answer yes even if they also tie it to something else.` }]),
+          c.mentions.map((m, k) => [`in${k}`, { type: 'noul', instructions: MEMBERSHIP[membership](m) }]),
         ),
         sought: { type: 'choice', instructions: 'What is the question asking for?', criteria: { ...MODAL4 } },
         ...Object.fromEntries(MODALS.map((m) => [`s_${m}`, { type: 'noul', instructions: `Is the question asking for ${MODAL4[m]}?` }])),
