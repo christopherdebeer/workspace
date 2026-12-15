@@ -51,6 +51,11 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 .stage .bar .t{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:rgba(214,228,220,.45)}
 .stage .bar .e{position:absolute;top:-3px;width:3px;height:14px;margin-left:-1.5px;border-radius:2px;background:var(--amber);box-shadow:0 0 6px rgba(234,183,119,.7)}
 .stage .err{text-align:right;font-family:ui-monospace,monospace;font-size:12px;color:var(--dim)}
+.stage .chips{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0 4px}
+.stage .chip{border-radius:9px;padding:4px 2px 5px;text-align:center;background:rgba(255,255,255,.06);font-size:11px;color:var(--dim);line-height:1.25;transition:background-color .2s}
+.stage .chip b{display:block;font:600 13px ui-monospace,monospace;color:var(--ink)}
+.stage .solvedbar{height:3px;border-radius:2px;background:rgba(255,255,255,.07);margin:2px 0 0;overflow:hidden}
+.stage .solvedbar i{display:block;height:100%;width:0;background:rgba(234,183,119,.55)}
 .stage .good{color:var(--good)}.stage .warn{color:var(--warn)}
 .stage .scrub{width:100%;margin:6px 0 0;accent-color:var(--amber);height:22px}
 .stage .body{overflow-y:auto;overscroll-behavior:contain;padding:2px 14px 18px;-webkit-overflow-scrolling:touch}
@@ -87,7 +92,7 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 <canvas id="gl" aria-label="The simulated hand: truth, and the estimate from one palm sensor. Drag to orbit."></canvas><canvas id="xr" aria-hidden="true"></canvas>
 <p id="nogl" hidden>This view needs WebGL. <a href="?view=classic">Open the classic page</a>.</p>
 <header id="topbar" class="glass"><a class="brand" href="/simcap/readme">SIMCAP <small>· magnetic observatory</small></a>
-<nav class="views" aria-label="Views"><a href="/simcap" aria-current="page">One sensor</a><a href="?view=array" title="Classic layout, until it moves to the stage">Array</a><a href="?view=bench" title="Classic layout, until it moves to the stage">Bench</a><a href="?view=replay" title="Classic layout, until it moves to the stage">Replay</a></nav></header>
+<nav class="views" aria-label="Views"><a href="/simcap" data-view="single" aria-current="page">One sensor</a><a href="/simcap?view=array" data-view="array">Array</a><a href="?view=bench" title="Classic layout, until it moves to the stage">Bench</a><a href="?view=replay" title="Classic layout, until it moves to the stage">Replay</a></nav></header>
 <div id="legend" class="glass" aria-hidden="true"></div>
 <section id="sheet" class="glass" data-state="peek" aria-label="Controls"><button class="grip" type="button" aria-expanded="false" aria-label="Open controls"></button><div class="peek"></div><div class="body"></div></section>
 <template id="classic"><style>

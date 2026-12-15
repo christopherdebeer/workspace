@@ -57,6 +57,7 @@ const workers: Record<string, () => Promise<unknown>> = {
   labyrinth: () => import('./labyrinth/mesher').then((m) => m.serve()),
   splats: () => import('./splats/sort').then((m) => m.serve()),
   simcap: () => import('./simcap/single-worker.mjs').then((m) => m.serve()),
+  'simcap-array': () => import('./simcap/array-worker.mjs').then((m) => m.serve()),
 };
 
 if (typeof document === 'undefined') {

@@ -1,0 +1,112 @@
+// SIMCAP stage views: the parts every view on the stage shares (options from the URL and back, the worker, the
+// play button and scrub, compare and camera controls, the trace). Each view (single-stage.mjs, array-stage.mjs)
+// owns its session, its readouts and its sheet's words.
+
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+export const COMPARE = [['ghost', 'Ghost'], ['split', 'Split'], ['truth', 'Truth'], ['estimate', 'Estimate']];
+export const LEGEND = {
+  ghost: '<i class="sw truth"></i>simulated truth <i class="sw ghost"></i>estimate',
+  split: '<i class="sw truth"></i>truth · <i class="sw est"></i>estimate',
+  truth: '<i class="sw truth"></i>simulated truth',
+  estimate: '<i class="sw est"></i>estimate',
+};
+
+/** the options asked in the URL, where they are offered; the defaults otherwise */
+export function readOptions(q, options, defaults) {
+  return Object.fromEntries(Object.entries(defaults).map(([k, v]) => {
+    const asked = q.get(k); return [k, asked && options[k].some(([o]) => String(o) === asked) ? asked : v];
+  }));
+}
+/** writes the options that differ from the defaults into the URL (the rest of the query, `view` included, is kept) */
+export function urlSync(opt, defaults) {
+  return () => {
+    const u = new URL(location.href);
+    for (const k of Object.keys(defaults)) { if (opt[k] === defaults[k]) u.searchParams.delete(k); else u.searchParams.set(k, opt[k]); }
+    history.replaceState(history.state, '', u);
+  };
+}
+/** the lab's bundle as a worker serving `name` (client/main.ts), or null where there is none */
+export function spawnWorker(doc, name, onmessage, onfail) {
+  try {
+    const src = doc.querySelector('script[type=module][src]')?.getAttribute('src') ?? doc.querySelector('script[src]')?.getAttribute('src');
+    if (!src || typeof Worker === 'undefined' || new URLSearchParams(location.search).has('noworkers')) return null;
+    const u = new URL(src, location.href); u.searchParams.set('worker', name);
+    const w = new Worker(u, {type: 'module'});
+    w.onmessage = (e) => onmessage(e.data);
+    w.onerror = () => onfail();
+    return w;
+  } catch { return null; }
+}
+/** marks the top bar's link for this view */
+export function markNav(doc, view) {
+  for (const a of doc.querySelectorAll('#topbar .views a')) {
+    if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+}
+
+// ─── markup ───
+export const selectField = (options, opt, k, label) => `<label class="field"><span>${label}</span><select data-k="${k}">${options[k].map(([v, t]) => `<option value="${v}"${String(v) === opt[k] ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+export const playButton = `<button class="play round" type="button" aria-label="Pause"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M4 2.5l9.5 5.5L4 13.5z"/></svg></button>`;
+export const miniCompare = `<div class="seg mini" role="group" aria-label="Compare">${COMPARE.slice(0, 2).map(([v, t]) => `<button type="button" data-compare="${v}">${t}</button>`).join('')}</div>`;
+export const compareSection = `<section><h3>Compare</h3><div class="seg" role="group" aria-label="Compare">${COMPARE.map(([v, t]) => `<button type="button" data-compare="${v}">${t}</button>`).join('')}</div></section>`;
+export const viewSection = `<section><h3>View</h3><div class="row">
+  <div class="seg" role="group" aria-label="Camera">${[['palm', 'Palm'], ['back', 'Back'], ['side', 'Side'], ['home', 'Reset']].map(([v, t]) => `<button type="button" data-view="${v}">${t}</button>`).join('')}</div>
+  <button type="button" class="toggle" data-toggle="xray" aria-pressed="false">X-ray</button><button type="button" class="toggle" data-toggle="bare" aria-pressed="false">Bare hand</button></div>
+  <p class="hint">Drag the hand to orbit, pinch or scroll to zoom, double-tap to reset.</p></section>`;
+
+/** wires the scenario selects (`onScenario` after one changes), compare, camera and toggles */
+export function wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario}) {
+  const paintCompare = () => {
+    for (const b of doc.querySelectorAll('[data-compare]')) b.setAttribute('aria-pressed', String(b.dataset.compare === opt.compare));
+    legend.innerHTML = LEGEND[opt.compare];
+  };
+  for (const sel of sheetEl.querySelectorAll('select[data-k]')) sel.onchange = () => { opt[sel.dataset.k] = sel.value; sync(); onScenario(); };
+  for (const b of doc.querySelectorAll('[data-compare]')) b.onclick = () => { opt.compare = b.dataset.compare; stage.compare(opt.compare); paintCompare(); sync(); };
+  for (const b of sheetEl.querySelectorAll('[data-view]')) b.onclick = () => stage.view(b.dataset.view);
+  for (const b of sheetEl.querySelectorAll('[data-toggle]')) b.onclick = () => {
+    const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on));
+    if (b.dataset.toggle === 'xray') stage.xray(on); else stage.hardware(!on);
+  };
+  paintCompare();
+}
+
+/** the play button, the scrub and the space bar. `onScrub(frame)` as the scrub moves. */
+export function player({doc, sheetEl, onScrub}) {
+  const play = sheetEl.querySelector('.play'), scrub = sheetEl.querySelector('.scrub');
+  const p = {
+    playing: true,
+    set(on) { p.playing = on; play.setAttribute('aria-label', on ? 'Pause' : 'Play'); play.classList.toggle('paused', !on); },
+  };
+  play.onclick = () => p.set(!p.playing);
+  let resume = false;
+  scrub.addEventListener('pointerdown', () => { resume = p.playing; p.set(false); });
+  scrub.addEventListener('input', () => onScrub(+scrub.value));
+  scrub.addEventListener('change', () => { if (resume) p.set(true); resume = false; });
+  doc.addEventListener('keydown', (e) => { if (e.key === ' ' && e.target === doc.body) { e.preventDefault(); p.set(!p.playing); } });
+  return p;
+}
+
+/** a trace of the last `span` frames up to frame k: one row per entry, truth thick and pale, estimate thin and amber.
+ *  `rows`: [{name, truth: (a) => 0..1, est: (a) => 0..1 or null}] */
+export function drawTrace(canvas, rows, k, span) {
+  const r = canvas.getBoundingClientRect(); if (!r.width) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const g = canvas.getContext('2d'); g.clearRect(0, 0, W, H);
+  const lo = Math.max(0, k - span), rowH = H / rows.length, X = (a) => 6 * dpr + (a - lo) / span * (W - 12 * dpr);
+  rows.forEach((row, j) => {
+    const y0 = j * rowH, Y = (v) => y0 + rowH - 6 * dpr - (rowH - 18 * dpr) * Math.max(0, Math.min(1, v));
+    g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y0 + rowH - .5); g.lineTo(W, y0 + rowH - .5); g.stroke();
+    g.fillStyle = 'rgba(220,232,228,.6)'; g.font = `${10 * dpr}px ui-monospace,monospace`; g.fillText(row.name, 6 * dpr, y0 + 11 * dpr);
+    for (const [key, col, wd] of [['truth', 'rgba(214,228,220,.55)', 3.5], ['est', '#eab777', 1.5]]) {
+      g.strokeStyle = col; g.lineWidth = wd * dpr; g.lineJoin = 'round'; g.beginPath();
+      let pen = false;
+      for (let a = lo; a <= k; a++) {
+        const v = row[key](a);
+        if (v == null) { pen = false; continue; }
+        if (pen) g.lineTo(X(a), Y(v)); else { g.moveTo(X(a), Y(v)); pen = true; }
+      }
+      g.stroke();
+    }
+  });
+}
