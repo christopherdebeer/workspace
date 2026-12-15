@@ -38,7 +38,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, QueryCommand, DeleteCommand } from '@aws-sdk/lib-dynamodb';
+import { gzipSync, gunzipSync } from 'node:zlib';
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
   marshallOptions: { removeUndefinedValues: true },
@@ -132,6 +133,130 @@ async function assertBudget(): Promise<void> {
   const [u, b] = await Promise.all([getUsage(), getBudget()]);
   budgetCache = { at: Date.now(), ok: u.inputTokens < b };
   if (!budgetCache.ok) throw Object.assign(new Error(`Jev daily token budget exhausted (${u.inputTokens}/${b})`), { statusCode: 429 });
+}
+
+/* ── qtree store (jev · lab experiment 05) ───────────────────────────
+ * The question-tree "model" lives in this cell's own table so the lab page
+ * and a teacher session (MCP) share one copy. A tree is opaque JSON here:
+ * all of its logic is client/lib/qtree.ts. Stored gzipped in ≤300 KB parts
+ * under a new version, then the HEAD is CAS-switched (ifVersion), so a
+ * reader never sees half a tree. The teacher's inbox is append-only items
+ * the page applies and acknowledges on its next put.
+ * ─────────────────────────────────────────────────────────────────── */
+
+const QPART = 300_000;
+const qname = (v: unknown) => {
+  const n = str(v) || 'main';
+  if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(n)) throw Object.assign(new Error('tree name: lowercase letters, digits, dashes'), { statusCode: 400 });
+  return n;
+};
+
+interface QHead { version: string; parts: number; bytes: number; step?: number; rev?: number; updatedAt: string; by: string; note?: string }
+
+async function qHead(name: string): Promise<QHead | null> {
+  const r = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: `QTREE#${name}`, sk: 'HEAD' } }));
+  return (r.Item as QHead | undefined) ?? null;
+}
+
+async function qGet(name: string): Promise<{ tree: unknown; head: QHead } | null> {
+  const head = await qHead(name);
+  if (!head) return null;
+  const chunks: string[] = [];
+  for (let i = 0; i < head.parts; i++) {
+    const r = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: `QTREE#${name}`, sk: `PART#${head.version}#${String(i).padStart(3, '0')}` } }));
+    const b = (r.Item as { b?: string } | undefined)?.b;
+    if (typeof b !== 'string') throw new Error(`tree ${name} part ${i} missing`);
+    chunks.push(b);
+  }
+  return { tree: JSON.parse(gunzipSync(Buffer.from(chunks.join(''), 'base64')).toString('utf8')), head };
+}
+
+async function qInbox(name: string, pendingOnly = true): Promise<Array<{ id: string; ops: unknown[]; note?: string; by: string; at: string; applied?: boolean }>> {
+  const r = await ddb.send(
+    new QueryCommand({
+      TableName: TABLE,
+      KeyConditionExpression: 'pk = :pk AND begins_with(sk, :p)',
+      ExpressionAttributeValues: { ':pk': `QTREE#${name}`, ':p': 'TEACH#' },
+    }),
+  );
+  const items = (r.Items ?? []) as Array<{ sk: string; ops: unknown[]; note?: string; by: string; at: string; applied?: boolean }>;
+  return items.filter((i) => !pendingOnly || !i.applied).map((i) => ({ id: i.sk.slice('TEACH#'.length), ops: i.ops, note: i.note, by: i.by, at: i.at, applied: i.applied }));
+}
+
+async function qtreeTool(name: string, args: Args, caller: string): Promise<{ statusCode: number; body: unknown }> {
+  if (!TABLE) return { statusCode: 503, body: { error: 'cell table unavailable' } };
+  const tree = qname(args.name);
+  switch (name) {
+    case 'qtree_get': {
+      const got = await qGet(tree);
+      const inbox = await qInbox(tree);
+      if (!got) return { statusCode: 200, body: { name: tree, exists: false, inbox } };
+      return { statusCode: 200, body: { name: tree, exists: true, version: got.head.version, head: got.head, tree: args.headOnly ? undefined : got.tree, inbox } };
+    }
+    case 'qtree_put': {
+      if (caller !== OWNER) return { statusCode: 403, body: { error: 'qtree_put is owner-only' } };
+      const body = args.tree;
+      if (!body || typeof body !== 'object') return { statusCode: 400, body: { error: 'tree (object) is required' } };
+      const prev = await qHead(tree);
+      const ifVersion = strOpt(args.ifVersion) ?? null;
+      if ((prev?.version ?? null) !== ifVersion) return { statusCode: 409, body: { error: 'version conflict — reload the tree', version: prev?.version ?? null } };
+      const b64 = gzipSync(Buffer.from(JSON.stringify(body), 'utf8')).toString('base64');
+      const version = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const parts = Math.ceil(b64.length / QPART) || 1;
+      if (parts > 30) return { statusCode: 413, body: { error: `tree too large (${b64.length} bytes gzipped)` } };
+      for (let i = 0; i < parts; i++) {
+        await ddb.send(new PutCommand({ TableName: TABLE, Item: { pk: `QTREE#${tree}`, sk: `PART#${version}#${String(i).padStart(3, '0')}`, b: b64.slice(i * QPART, (i + 1) * QPART) } }));
+      }
+      const t = body as { step?: number; rev?: number };
+      const head: QHead = { version, parts, bytes: b64.length, step: t.step, rev: t.rev, updatedAt: new Date().toISOString(), by: caller, note: strOpt(args.note) };
+      try {
+        await ddb.send(
+          new PutCommand({
+            TableName: TABLE,
+            Item: { pk: `QTREE#${tree}`, sk: 'HEAD', ...head },
+            ConditionExpression: prev ? 'version = :v' : 'attribute_not_exists(pk)',
+            ExpressionAttributeValues: prev ? { ':v': prev.version } : undefined,
+          }),
+        );
+      } catch (err) {
+        if ((err as Error).name === 'ConditionalCheckFailedException') return { statusCode: 409, body: { error: 'version conflict — reload the tree' } };
+        throw err;
+      }
+      if (prev) {
+        for (let i = 0; i < prev.parts; i++) {
+          await ddb.send(new DeleteCommand({ TableName: TABLE, Key: { pk: `QTREE#${tree}`, sk: `PART#${prev.version}#${String(i).padStart(3, '0')}` } })).catch(() => undefined);
+        }
+      }
+      const acked = Array.isArray(args.applied) ? (args.applied as unknown[]).map(String) : [];
+      for (const id of acked) {
+        await ddb
+          .send(new UpdateCommand({ TableName: TABLE, Key: { pk: `QTREE#${tree}`, sk: `TEACH#${id}` }, UpdateExpression: 'SET applied = :t, appliedAt = :at, results = :r', ConditionExpression: 'attribute_exists(pk)', ExpressionAttributeValues: { ':t': true, ':at': new Date().toISOString(), ':r': (args.results as Record<string, unknown> | undefined)?.[id] ?? null } }))
+          .catch(() => undefined);
+      }
+      return { statusCode: 200, body: { ok: true, name: tree, version, parts, bytes: b64.length, acked: acked.length } };
+    }
+    case 'qtree_teach': {
+      if (caller !== OWNER) return { statusCode: 403, body: { error: 'qtree_teach is owner-only' } };
+      const ops = args.ops;
+      if (!Array.isArray(ops) || !ops.length || ops.length > 200) return { statusCode: 400, body: { error: 'ops: an array of 1–200 edit ops' } };
+      const id = `${new Date().toISOString()}#${Math.random().toString(36).slice(2, 6)}`;
+      await ddb.send(new PutCommand({ TableName: TABLE, Item: { pk: `QTREE#${tree}`, sk: `TEACH#${id}`, ops, note: strOpt(args.note), by: strOpt(args.by) ?? caller, at: new Date().toISOString() } }));
+      return { statusCode: 200, body: { ok: true, name: tree, id, ops: ops.length, note: 'the lab page applies pending ops on its next load or sync' } };
+    }
+    case 'qtree_inbox': {
+      return { statusCode: 200, body: { name: tree, items: await qInbox(tree, !args.all) } };
+    }
+    case 'qtree_reset': {
+      if (caller !== OWNER) return { statusCode: 403, body: { error: 'qtree_reset is owner-only' } };
+      const prev = await qHead(tree);
+      if (!prev) return { statusCode: 200, body: { ok: true, existed: false } };
+      if (strOpt(args.ifVersion) !== prev.version) return { statusCode: 409, body: { error: 'pass ifVersion = the current version to reset', version: prev.version } };
+      await ddb.send(new DeleteCommand({ TableName: TABLE, Key: { pk: `QTREE#${tree}`, sk: 'HEAD' } }));
+      for (let i = 0; i < prev.parts; i++) await ddb.send(new DeleteCommand({ TableName: TABLE, Key: { pk: `QTREE#${tree}`, sk: `PART#${prev.version}#${String(i).padStart(3, '0')}` } })).catch(() => undefined);
+      return { statusCode: 200, body: { ok: true, existed: true } };
+    }
+  }
+  return { statusCode: 404, body: { error: `unknown tool ${name}` } };
 }
 
 /* ── TypeSafe System One client ──────────────────────────────────── */
@@ -246,6 +371,7 @@ async function systemOne(
 /* ── tool implementations ────────────────────────────────────────── */
 
 async function toolCall(name: string, args: Args, caller: string): Promise<{ statusCode: number; body: unknown }> {
+  if (name.startsWith('qtree_')) return qtreeTool(name, args, caller);
   switch (name) {
     case 'set_key': {
       if (caller !== OWNER) return { statusCode: 403, body: { error: 'set_key is owner-only' } };
@@ -586,6 +712,40 @@ TOOLS.push(
     inputSchema: { type: 'object', properties: { day: { type: 'string', description: 'YYYY-MM-DD' } } },
   },
   {
+    name: 'qtree_get',
+    kind: 'read',
+    description: 'jev · lab experiment 05: read a question-tree model (gzipped JSON in this cell\'s table) plus the teacher ops still pending. headOnly skips the tree body.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'tree name (default main)' }, headOnly: { type: 'boolean' } } },
+  },
+  {
+    name: 'qtree_put',
+    kind: 'act',
+    description: 'Owner-only: store a question tree, CAS on ifVersion (null/absent for a new tree). applied = teacher inbox ids this tree now includes; results = per-id op results.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: { type: 'string' }, tree: { type: 'object', additionalProperties: true }, ifVersion: { type: 'string' }, note: { type: 'string' }, applied: { type: 'array', items: { type: 'string' } }, results: { type: 'object', additionalProperties: true } },
+      required: ['tree'],
+    },
+  },
+  {
+    name: 'qtree_teach',
+    kind: 'act',
+    description: 'Owner-only: queue typed edit ops for a question tree (add_child, add_candidates, add_genome, split, set_router, …; see client/lib/qtree.ts Op). The lab page applies them in order on its next load and records each op\'s result.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, ops: { type: 'array', items: { type: 'object', additionalProperties: true } }, note: { type: 'string' }, by: { type: 'string' } }, required: ['ops'] },
+  },
+  {
+    name: 'qtree_inbox',
+    kind: 'read',
+    description: 'Teacher ops queued for a tree (pending only, or all with results).',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, all: { type: 'boolean' } } },
+  },
+  {
+    name: 'qtree_reset',
+    kind: 'act',
+    description: 'Owner-only: delete a question tree (CAS: pass ifVersion = its current version). The inbox is kept.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, ifVersion: { type: 'string' } }, required: ['ifVersion'] },
+  },
+  {
     name: 'set_budget',
     kind: 'act',
     description: 'Owner-only: set the daily input-token budget (calls past it are refused with 429).',
@@ -635,6 +795,13 @@ export const handler = async (event: {
       return page(200, 'text/html; charset=utf-8', readFileSync(join(__dirname, 'static/index.html'), 'utf8'));
     } catch {
       /* no bundled page (tool-only deploy) — fall through to the descriptor */
+    }
+  }
+  if ((method === 'GET' || method === 'HEAD') && path === '/qtree-stream.json') {
+    try {
+      return { statusCode: 200, headers: { 'content-type': 'application/json', 'cache-control': 'max-age=3600' }, body: readFileSync(join(__dirname, 'static/qtree-stream.json'), 'utf8') };
+    } catch {
+      return json(404, { error: 'no stream bundled' });
     }
   }
   if ((method === 'GET' || method === 'HEAD') && path === '/app.js') {

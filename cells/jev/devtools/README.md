@@ -10,6 +10,7 @@ small vfs plugin, then run under node.
 | `engine-smoke.ts` | vendored engine + in-memory fs: init → start → random legal moves |
 | `validate-purity.ts` | validating every candidate must not mutate state (the runner relies on it) — all 18 games: only a lazy `contestState` init on the first call |
 | `playtest-run.ts` | the full runner (classify → play → judge) against real Jev over `/mcp`; auth as `scripts/cell-sync.mjs`. `--no-jev` for random play, `--turns` to print every move |
+| `qtree-run.ts` | experiment 11's bench: train / eval / ask / brief / ops against a tree in the cell (`cell:main`, the copy the lab page shows) or a local JSON file — how a teacher session drives the question tree |
 | `browser-smoke.ts` | the runner in a real page (Chromium) with random play |
 
 Refresh the engine with `node scripts/vendor-playtest.mjs <playtest clone>`.

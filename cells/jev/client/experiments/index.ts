@@ -8,6 +8,7 @@ import FreeText from './freetext';
 import Program from './program';
 import ImageCS from './image-cs';
 import Playtest from './playtest';
+import QTree from './qtree';
 
 export interface Experiment {
   id: string;
@@ -98,6 +99,16 @@ export const EXPERIMENTS: Experiment[] = [
       'First run, markovs-chains (2026-09-29): Jev judged the session "degenerate: one move dominates" (0.53) — player-1 made 120 moves in turn 1. Root cause in the engine, not the player: board-state\'s move returns advanceTurn:false expecting game.ts to auto-advance, but game.ts reads false as "never advance"; and probability_movement is read by nothing, so every move succeeds. Random play wins in round 1 the same way.',
       'Also surfaced on markovs-chains: 4 card effects with no handler (auto_success, force_retarget, swap_positions, reroll_failed) and 2 declared mechanics nothing reads (probability-movement, card-boosts).',
     ],
+  },
+  {
+    id: 'qtree',
+    n: '11',
+    title: 'Growing questions',
+    blurb: 'A "model" that is only a loop over a tree of Jev questions: route a query down typed choices to a leaf that picks an answer, a label or an action. It starts as one fallback leaf and grows from its own mistakes — code memoises and splits by measured information, a teacher names what code cannot.',
+    exploits: ['hierarchical choice', 'width over depth', 'growth from residue', 'System One + System Two as teacher'],
+    status: 'live',
+    component: QTree,
+    findings: [],
   },
   {
     id: 'bisect',
