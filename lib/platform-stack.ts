@@ -608,8 +608,9 @@ export class PlatformStack extends cdk.Stack {
       });
       mailBucket.grantRead(mail.fn, 'raw/*');
       // Parsed parts the email fact points at (HTML bodies, attachments).
-      mailBucket.grantPut(mail.fn, 'bodies/*');
-      mailBucket.grantPut(mail.fn, 'attachments/*');
+      // Read too: forwarding a released held message rebuilds it from these.
+      mailBucket.grantReadWrite(mail.fn, 'bodies/*');
+      mailBucket.grantReadWrite(mail.fn, 'attachments/*');
       mailBucket.grantReadWrite(mail.fn, 'held/*');
       const identity = new ses.EmailIdentity(this, 'MailIdentity', {
         identity: ses.Identity.domain(mailDomain),

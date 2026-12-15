@@ -68,7 +68,7 @@ export interface Triage {
 }
 
 export const PLATFORM_DOMAINS: Record<string, string> = {
-  'facebookmail.com': 'meta', 'meta.com': 'meta', 'fb.com': 'meta', 'facebook.com': 'meta', 'instagram.com': 'meta',
+  'facebookmail.com': 'meta', 'meta.com': 'meta', 'fb.com': 'meta', 'facebook.com': 'meta', 'instagram.com': 'instagram',
   'tiktok.com': 'tiktok', 'tiktokglobalshop.com': 'tiktok', 'bytedance.com': 'tiktok',
   'google.com': 'google', 'accounts.google.com': 'google',
   'shopify.com': 'shopify', 'stripe.com': 'stripe', 'paypal.com': 'paypal', 'paypal.co.uk': 'paypal',
@@ -101,6 +101,7 @@ const SECURITY = new RegExp([
   'confirm (your )?email', 'verify (your )?(email|account|identity)', 'confirm (your )?(account|identity)',
   'new (sign[- ]?in|login|device)', '(sign[- ]?in|login) (attempt|alert)', 'unusual (sign[- ]?in|login|activity)',
   'two[- ]factor', '\\b2fa\\b', 'magic link', 'is your .{0,20}code', 'code (is|:)\\s*\\d{4,8}',
+  'code you requested', '(enter|use) (this|the) code', 'your code', '\\bverification\\b', 'access your .{0,40}account',
 ].join('|'), 'i');
 
 type Rule = { category: Category; severity: Severity; test: RegExp; action?: string };
@@ -193,7 +194,8 @@ export function triage(msg: MailIn, purpose: Purpose): Triage {
   return {
     category, severity, security: false, platform, senderDomain,
     subject: redact(msg.subject, 200),
-    excerpt: redact(msg.text),
+    // Belt and braces: a code the classifier missed is masked here too.
+    excerpt: redact(msg.text).replace(/\b\d{4,8}\b/g, (m) => '•'.repeat(m.length)),
     entities: extractEntities(hay),
     proposedAction: rule?.action,
     // Critical platform mail also goes to a human inbox: Docket's view of it

@@ -1,3 +1,4 @@
+import type { Landing } from './landing';
 /** Fact shapes + lifecycles + the seed programme for @c15r/docket. */
 import type { Criterion, EconInput, EconResult, Evaluation } from '../shared/econ';
 import type { Whitespace, WhitespaceScore } from '../shared/whitespace';
@@ -49,6 +50,8 @@ export interface Product {
   /** Ad-whitespace profile + its computed score (see shared/whitespace). */
   whitespace?: Whitespace;
   whitespaceScore?: WhitespaceScore;
+  /** Buyer-facing waitlist page copy (lib/landing); a page exists only when published. */
+  landing?: Landing;
   createdAt: string;
   updatedAt: string;
 }

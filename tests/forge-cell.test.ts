@@ -583,6 +583,13 @@ describe('cells: backend commands', () => {
     // Anonymous write → still refused.
     const anonPost = await call(undefined, 'call', { cellId: cell.cellId, method: 'POST', path: '/x' });
     expect(anonPost.ok).toBe(false);
+    for (const path of ['/_tools/x', '/_public/../_tools/x']) {
+      expect((await call(undefined, 'call', { cellId: cell.cellId, method: 'POST', path })).ok).toBe(false);
+    }
+
+    // …except a POST to /_public/ (forms), which reaches the cell as 'anonymous'.
+    const anonForm = await call(undefined, 'call', { cellId: cell.cellId, method: 'POST', path: '/_public/join', body: 'email=a%40b.com' });
+    expect(anonForm.ok).toBe(true);
 
     // A *private* cell refuses anonymous GETs.
     await call('alice', 'create', { name: 'secret', code: cellCode });
@@ -590,6 +597,8 @@ describe('cells: backend commands', () => {
     await reg.setStatus(secret.cellId, 'ACTIVE');
     const anonSecret = await call(undefined, 'call', { cellId: secret.cellId, method: 'GET', path: '/' });
     expect(anonSecret.ok).toBe(false);
+    const anonSecretForm = await call(undefined, 'call', { cellId: secret.cellId, method: 'POST', path: '/_public/join' });
+    expect(anonSecretForm.ok).toBe(false);
   });
 
   it('describeCellTools advertises an active cell’s tools, namespaced by cellId', async () => {

@@ -367,6 +367,20 @@ describe('cell delivery and reply relay', () => {
     expect(raws).toHaveLength(1);
   });
 
+  it('still forwards (text only) when a stored body cannot be read back, as for released held mail', async () => {
+    const { deps, raws } = depsFor(store, raw('me@gmail.com'));
+    deps.callCell = async () => ({ forward: true });
+    deps.getObject = async () => {
+      throw new Error('AccessDenied');
+    };
+    const row = (await store.getAddress('tidy-otter-0000'))!;
+    const value = { from: { address: 'no-reply@ads-service.tiktok.com' }, to: 'x', subject: 'code', receivedAt: 't', text: 'code 123456', htmlRef: 'bodies/m1.html', attachments: [{ name: 'a.pdf', type: 'application/pdf', size: 10, ref: 'attachments/m1/1-a.pdf' }], sesMessageId: 'm1', verdicts: {}, sender: 'allowed' as const };
+    expect(await deliverMessage(row, 'm1', value, deps)).toEqual(['cell', 'forward']);
+    expect(raws).toHaveLength(1);
+    expect(raws[0].raw).toContain('123456');
+    expect(raws[0].raw).toContain('a.pdf');
+  });
+
   it('any other onMail reply forwards nothing', async () => {
     const { deps, raws } = depsFor(store, raw('me@gmail.com'));
     deps.callCell = async () => ({ ok: true, forward: 'yes' });

@@ -545,8 +545,11 @@ async function callCell(input: CallCellInput, ctx: ServiceContext): Promise<unkn
   // A public cell is web-facing: anonymous GETs (and HEADs) are allowed so a
   // browser can fetch its pages/assets through dispatch. Everything else
   // still requires an authenticated, owner-or-granted caller.
-  const anonymousOk = record.public && (method === 'GET' || method === 'HEAD');
+  // One anonymous write: a POST to `/_public/…` on a public cell (a waitlist
+  // or contact form). The cell sees caller 'anonymous' and must validate,
+  // rate-limit and keep what it stores to a minimum.
   const path = input.path ?? '/';
+  const anonymousOk = record.public && (method === 'GET' || method === 'HEAD' || (method === 'POST' && path.startsWith('/_public/') && !path.includes('..')));
   if (!anonymousOk) {
     const user = requireUser(ctx.identity);
     // A tool invocation names its tool in the path — per-tool grants apply.

@@ -324,16 +324,24 @@ export async function applyCallerWrites(
   return { applied, refused };
 }
 
+/** Paths under which a public cell accepts anonymous POSTs (see cells.call). */
+export const PUBLIC_POST_PREFIX = '/_public/';
+export const isPublicPostPath = (subPath: string): boolean => subPath.startsWith(PUBLIC_POST_PREFIX) && !subPath.includes('..');
+
 async function route(req: ServiceHttpRequest, ctx: ServiceContext): Promise<ServiceHttpResponse> {
   // Anonymous GET/HEAD flow through so *public* cells can serve pages and
   // assets to a plain browser; `cells.call` is the gate — it only honours
   // anonymous reads for cells marked public, and everything else still
   // requires an authenticated owner-or-granted caller.
+  // One anonymous write: a POST to a public cell's `/_public/…` path (a
+  // waitlist or contact form). cells.call again requires the cell be public;
+  // the cell sees caller 'anonymous' and validates the body itself.
   const anonymousRead = req.method === 'GET' || req.method === 'HEAD';
-  if (!ctx.identity.user && !anonymousRead) {
+  let parsed = parsePath(req.path);
+  const anonymousPublicPost = req.method === 'POST' && !!parsed && isPublicPostPath(parsed.subPath);
+  if (!ctx.identity.user && !anonymousRead && !anonymousPublicPost) {
     return { statusCode: 401, headers: JSON_HEADERS, body: { error: 'Authentication required' } };
   }
-  let parsed = parsePath(req.path);
   if (!parsed) {
     // Userland root (the home demotion): when DISPATCH_DEFAULT_CELL is set
     // ("owner/name"), unmatched paths route to that cell — the platform's

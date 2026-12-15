@@ -134,14 +134,34 @@ export async function deliverMessage(
   return done;
 }
 
+/**
+ * The forwarded copy's parts. A part that cannot be read back (a stored body
+ * or attachment gone or unreadable) is left out rather than losing the whole
+ * forward: the text body always goes, and a code in it must reach the owner.
+ */
 async function loadParts(value: EmailMessage, deps: DeliverDeps, parts: MessageParts): Promise<{ html?: string; attachments: RelayAttachment[]; omitted: string[] }> {
-  const html = parts.html ?? (value.htmlRef ? (await deps.getObject(value.htmlRef)).toString('utf8') : undefined);
+  let html = parts.html;
+  if (html === undefined && value.htmlRef) {
+    try {
+      html = (await deps.getObject(value.htmlRef)).toString('utf8');
+    } catch (err) {
+      deps.log({ msg: 'forward: html body unreadable, sending text only', ref: value.htmlRef, error: (err as Error).message });
+    }
+  }
   const total = value.attachments.reduce((n, a) => n + (a.size || 0), 0);
   if (total > FORWARD_ATTACHMENT_BYTES) return { html, attachments: [], omitted: value.attachments.map((a) => a.name) };
-  const attachments =
-    parts.attachments ??
-    (await Promise.all(value.attachments.map(async (a) => ({ filename: a.name, contentType: a.type, content: await deps.getObject(a.ref) }))));
-  return { html, attachments, omitted: [] };
+  if (parts.attachments) return { html, attachments: parts.attachments, omitted: [] };
+  const attachments: RelayAttachment[] = [];
+  const omitted: string[] = [];
+  for (const a of value.attachments) {
+    try {
+      attachments.push({ filename: a.name, contentType: a.type, content: await deps.getObject(a.ref) });
+    } catch (err) {
+      omitted.push(a.name);
+      deps.log({ msg: 'forward: attachment unreadable, left out', ref: a.ref, error: (err as Error).message });
+    }
+  }
+  return { html, attachments, omitted };
 }
 
 async function forwardToOwner(row: AddressRecord, value: EmailMessage, deps: DeliverDeps, parts: MessageParts): Promise<boolean> {
@@ -173,7 +193,7 @@ async function forwardToOwner(row: AddressRecord, value: EmailMessage, deps: Del
   const { html, attachments, omitted } = await loadParts(value, deps, parts);
   const fromLabel = value.from.name ? `${value.from.name} <${value.from.address}>` : value.from.address;
   const banner = forwardBanner(fromLabel, address);
-  const note = omitted.length ? `\n\n[parc.land] Attachments too large to forward: ${omitted.join(', ')}` : '';
+  const note = omitted.length ? `\n\n[parc.land] Attachments not forwarded (too large or unreadable): ${omitted.join(', ')}` : '';
   const raw = await composeRaw({
     from: { name: viaName(value.from), address },
     to: ownerEmail,
