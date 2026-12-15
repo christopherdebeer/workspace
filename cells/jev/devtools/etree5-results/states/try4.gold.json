@@ -1,0 +1,5 @@
+[
+ [{"op":"add_check","id":"firsthand","text":"If the question asks what actually happened, is record {rid} a definite report of the event itself (a log, confirmation, sighting or count made at or after the event) rather than a schedule, plan, announcement, reminder, forecast, guess or unconfirmed claim? If the question does not ask what actually happened, answer yes unless the record is only a guess or unconfirmed claim."}],
+ [{"op":"add_check","id":"not_guess","text":"Is record {rid} stated as definite fact, rather than marked as a guess, 'probably', 'might', 'thinks', unconfirmed, or hearsay?"}],
+ [{"op":"add_check","id":"evidence_of_event","text":"When the question asks where, when or how something actually happened: is record {rid} evidence recorded from the event itself, not an arrangement or intention set up in advance (even a revised one)? Answer yes for any record when the question is not about what actually happened."}]
+]

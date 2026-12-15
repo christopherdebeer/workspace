@@ -818,6 +818,115 @@ generation arm, on transfer:
 The arms are one run each, so the teacher comparison is descriptive, not a
 test.
 
+### Round 5 results: generated questions do not transfer either (2026-12-16)
+
+**Conduct.**
+- **Arms:** the three generation arms (gold, socratic, corrective), the menu
+  control and the single-prompt control each used their full budget.
+- **Outage:** TypeSafe credit ran out mid-run (HTTP 402), and the first runner
+  scored the failed items as silence, so for a while new questions were scored
+  as "no".
+  - Nothing bad was cached.
+  - Each arm's first affected try was re-scored (`replay`) and the later
+    affected tries refunded.
+  - The runner now stops on a failed item and retries rate limits.
+- **Results:** in `cells/jev/devtools/etree5-results/`: final programs, every
+  try, the menu log, both prompts, the full evaluation.
+- **Spend:** roughly $5 of Jev for the round.
+
+**Dev, then transfer** (accuracy / consistency; 48 dev bases, 40 transfer
+bases; transfer interval is 90% over bases):
+
+| | dev | transfer | transfer interval | transfer over / under |
+|---|---|---|---|---|
+| seed | 62% / 17% | 48% / 25% | 15–38% | 46% / 40% |
+| gold arm | 86% / 46% | 40% / 5% | 0–13% | 11% / 74% |
+| socratic arm | 85% / **63%** | 40% / 8% | 0–15% | 11% / 76% |
+| corrective arm | 88% / 50% | 43% / 3% | 0–8% | 34% / 60% |
+| menu (hand-written blocks) | 75% / 46% | 39% / 13% | 5–20% | 6% / 83% |
+| guided+ prompt (start) | 81% / 38% | 48% / 23% | 13–35% | 23% / 56% |
+| revised prompt (8 revisions) | 83% / 40% | **60% / 38%** | 25–50% | 40% / 38% |
+
+**Against the predictions and the decision rule.**
+1. **Teachers, in training (descriptive, one run each).** Socratic reached the
+   highest dev consistency (63%), then corrective (50%), then gold (46%).
+   Corrective was not the fastest: corrective and gold both took a
+   same-identity check on try 1. Socratic ≥ gold holds.
+2. **No program has a world question.** The gold arm proposed one (try 3), and
+   the menu offered mine at every step. Each time the acceptance rule rejected
+   it, because it raised underclaim on the lookup cases, which are three
+   quarters of the dev bases. The predicted rise in the menu's transfer
+   consistency to about 35% did not happen: it fell to 13%.
+3. **Ablation of a world question:** not applicable; there is none.
+
+**Decision rule.** Not met. Every learned program is *below* the seed on
+transfer consistency, and the bootstrap intervals barely overlap. The only
+condition that rose on transfer is the revised single prompt: +15 points over
+its own start, with overlapping intervals.
+
+**Why: the learned questions were general in wording, not in function.**
+- **What the validator could and couldn't enforce.** It kept every name and
+  domain noun out, and the questions read as domain-free ("Does record {rid}
+  itself state the value the question asks for…?"). What it could not enforce
+  is that a question does the same work elsewhere.
+- **Checks that worked in training over-filter on transfer.** The checks that
+  paid in training ("states the value", "reports the kind of fact sought",
+  "not just a link") remove the records the transfer cases need: changelog
+  entries that imply an answer only once joined with which version is live.
+  So the learned programs say "unresolved" for most transfer cases
+  (underclaim 60–83%).
+- **The ablations confirm it on transfer.** Removing the corrective arm's
+  `not_link` check raises its consistency from 3% to 18%. Removing the gold
+  arm's `evidence_of_event` check, or switching the socratic arm back to
+  commit, brings them back to or above the seed (25%, 35%).
+
+**And they didn't learn the training joins either.** On dev's join family, the
+three arms that adopted set or agree, and the menu, score 0–33% on established
+and single-candidate cases. They are right on "disagree" and "none" mostly by
+saying "unresolved".
+- **How they scored on dev anyway:** dev consistency rose on the lookup bases.
+  Joins are a quarter of the dev bases, and a program can ignore them and
+  still win. The acceptance rule rewarded the easy majority.
+- **The corrective arm's partial exception:** its checks reached 58–67% on
+  every join variant, but it took no structural repair either.
+- **Consequence:** round 5 did not test whether a generated world question
+  would transfer, because no arm produced one that survived selection.
+
+**What the round does show.**
+- **A proposer can grow good questions on its home domain.** Generated checks
+  beat my hand-written menu on dev (46–63% vs 46% consistency). Their wording
+  was general, and the pattern of accepted edits differed visibly between
+  teachers.
+- **Teachers.** The Socratic teacher's questions led its proposer to a
+  structural repair (set plus agree, with persons excluded) that the others
+  didn't find; the corrective teacher's led to filters. Neither transfer.
+- **Selection on a mixed dev set picks the majority.** A structural repair
+  the minority needs is rejected when it costs the majority. This applied
+  equally to my menu and to every arm.
+- **Agents writing prompts transferred better than agents writing programs.**
+  It's one run, but a revised prose instruction held up on the new domain;
+  every revised program got worse.
+
+**Verdict across rounds 4 and 5.** The claim at the centre of the programme is
+not supported: a tree of questions grown from failures, by selection or by
+generation, does not transfer to an independently written domain. In both
+rounds the gains were real on the home domain and negative abroad, and the
+ablations show why: the learned parts encode the training domain's
+assumptions. As a way to build an inspectable, ablatable workflow *within* a
+domain, the approach works. As a learner, it overfits faster than a
+prompt.
+
+**If the line were continued** (not recommended without a reason to expect a
+different outcome):
+- select per family (accept an edit only if it helps the family it targets
+  without hurting others), so a minority repair can survive;
+- train on two structurally different domains, so a question must earn its
+  place in both;
+- score a candidate's *transfer* to a held-out training domain, not just dev,
+  before accepting it.
+Each of these is a guard against the overfitting seen here, not evidence that
+it would be overcome.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement

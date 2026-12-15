@@ -1,0 +1,5 @@
+[
+ [{"op":"add_check","id":"prefer_actual","text":"Do the records include a definite first-hand report of what actually happened to the {ref}? If not, answer yes. If so, answer yes only if record {rid} is itself such a report, rather than a plan, arrangement, forecast, stated intention or an unconfirmed or probable guess."}],
+ [{"op":"set_combine","mode":"agree"}],
+ [{"op":"add_check","id":"prefer_actual","text":"Do the records include a definite first-hand report of what actually happened to the {ref}? If not, answer yes. If so, answer yes only if record {rid} is itself such a report, rather than a plan, arrangement, forecast, stated intention or an unconfirmed or probable guess."},{"op":"set_combine","mode":"agree"}]
+]

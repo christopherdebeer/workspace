@@ -1,0 +1,5 @@
+[
+ [{"op":"add_check","id":"same_item","text":"Does record {rid} refer to exactly the {ref} — matching it in every identifying detail (every number, name and label) — rather than to a similar or neighbouring item that differs in any detail?"}],
+ [{"op":"add_check","id":"definite","text":"Is record {rid} a definite report by a responsible source, rather than something marked as unconfirmed, a guess, 'probably', or hearsay?"}],
+ [{"op":"set_bears","text":"Under this interpretation: does the record report {sought} for exactly the {ref} — the same item in every identifying detail (every number, name and label), not a similar or neighbouring item — and is it that kind of record?"}]
+]

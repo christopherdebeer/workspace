@@ -1,0 +1,5 @@
+[
+ [{"op":"add_check","id":"states_value","text":"Does record {rid} itself state the value the question asks for (one of the listed answers, or a figure that decides it) for the {ref}, rather than only linking the {ref} to some other item or mentioning an answer in passing?"}],
+ [{"op":"set_bears","text":"Under this interpretation: does the record report {sought} for the {ref} itself? Be strict about the kind of record: a schedule, plan, booking or forecast reports what was planned or expected, not what actually happened; a log or confirmed report of the event reports what actually happened. Answer no if the record is a different kind from {sought}, or is about something else."}],
+ [{"op":"set_ref_form","form":"set"},{"op":"set_ref_member","text":"Is {m} the exact item the question is about — matching every identifying detail the question gives — or the item the records directly tie the question's subject to? Answer no for items that merely look similar or differ in any detail."}]
+]

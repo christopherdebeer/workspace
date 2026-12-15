@@ -1,0 +1,1165 @@
+{
+ "arm": "menu",
+ "program": {
+  "refForm": "set",
+  "refMember": "Could the {m} be the very thing the question asks about — the one whose answer is wanted, not merely something linked to it or similar to it? Answer yes if the records leave it open that the question means the {m}, even if something else is likelier.",
+  "bears": "Under this interpretation: does the record report {sought} for the {ref} itself — not something else, and not a different kind of record?",
+  "answer": "Which of these answers to the question does this record support, for the {ref}?",
+  "checks": [
+   {
+    "id": "entity",
+    "text": "Is record {rid} about the {ref} itself, rather than something with a similar name or another one of the same kind?"
+   },
+   {
+    "id": "relevant",
+    "text": "Does record {rid} bear on the question at all?"
+   }
+  ],
+  "combine": "agree"
+ },
+ "tries": 5,
+ "maxTries": 8,
+ "steps": [
+  {
+   "at": "2026-12-15T23:30:10.194Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_ref_form",
+       "form": "set"
+      }
+     ],
+     "flips": 19,
+     "train": {
+      "n": 272,
+      "acc": 0.5661764705882353,
+      "consistent": 0.2,
+      "bases": 40,
+      "overclaim": 0.2647058823529412,
+      "underclaim": 0.4383561643835616
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6896551724137931,
+      "consistent": 0.3333333333333333,
+      "bases": 48,
+      "overclaim": 0.2868217054263566,
+      "underclaim": 0.29508196721311475
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 18,
+     "train": {
+      "n": 272,
+      "acc": 0.5588235294117647,
+      "consistent": 0.1,
+      "bases": 40,
+      "overclaim": 0.22549019607843138,
+      "underclaim": 0.5136986301369864
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6120689655172413,
+      "consistent": 0.1875,
+      "bases": 48,
+      "overclaim": 0.17829457364341086,
+      "underclaim": 0.453551912568306
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "entity",
+       "text": "Is record {rid} about the {ref} itself, rather than something with a similar name or another one of the same kind?"
+      }
+     ],
+     "flips": 68,
+     "train": {
+      "n": 272,
+      "acc": 0.7794117647058824,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.23529411764705882,
+      "underclaim": 0.11643835616438356
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7298850574712644,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.29457364341085274,
+      "underclaim": 0.2568306010928962
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "certainty",
+       "text": "Does record {rid} state what it says as definite, not merely as something that might, probably or possibly be so?"
+      }
+     ],
+     "flips": 5,
+     "train": {
+      "n": 272,
+      "acc": 0.5441176470588235,
+      "consistent": 0.075,
+      "bases": 40,
+      "overclaim": 0.27450980392156865,
+      "underclaim": 0.3767123287671233
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6264367816091954,
+      "consistent": 0.16666666666666666,
+      "bases": 48,
+      "overclaim": 0.23255813953488372,
+      "underclaim": 0.3333333333333333
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "current",
+       "text": "Does record {rid} still stand — not corrected, cancelled or superseded by a later record here?"
+      }
+     ],
+     "flips": 12,
+     "train": {
+      "n": 272,
+      "acc": 0.4852941176470588,
+      "consistent": 0.025,
+      "bases": 40,
+      "overclaim": 0.3235294117647059,
+      "underclaim": 0.3972602739726027
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.5632183908045977,
+      "consistent": 0.020833333333333332,
+      "bases": 48,
+      "overclaim": 0.2713178294573643,
+      "underclaim": 0.24043715846994534
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "relevant",
+       "text": "Does record {rid} bear on the question at all?"
+      }
+     ],
+     "flips": 36,
+     "train": {
+      "n": 272,
+      "acc": 0.6617647058823529,
+      "consistent": 0.15,
+      "bases": 40,
+      "overclaim": 0.3333333333333333,
+      "underclaim": 0.1917808219178082
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6752873563218391,
+      "consistent": 0.1875,
+      "bases": 48,
+      "overclaim": 0.37209302325581395,
+      "underclaim": 0.273224043715847
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_world",
+       "member": "Is the {m} one of the alternatives the answer turns on — something the records either establish or leave open as how things actually stand, such that the answer could differ depending on whether it is the {m}? Answer no for things that are merely mentioned.",
+       "condition": "Suppose that what actually holds is the {w}."
+      }
+     ],
+     "flips": 37,
+     "train": {
+      "n": 272,
+      "acc": 0.6286764705882353,
+      "consistent": 0.1,
+      "bases": 40,
+      "overclaim": 0.4117647058823529,
+      "underclaim": 0.23972602739726026
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6436781609195402,
+      "consistent": 0.16666666666666666,
+      "bases": 48,
+      "overclaim": 0.3953488372093023,
+      "underclaim": 0.3005464480874317
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation, taking any assumption as true: does the record help settle the answer to the question, by reporting {sought}?"
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.3602941176470588,
+      "consistent": 0.075,
+      "bases": 40,
+      "overclaim": 0.39215686274509803,
+      "underclaim": 0.5753424657534246
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.5028735632183908,
+      "consistent": 0.125,
+      "bases": 48,
+      "overclaim": 0.27906976744186046,
+      "underclaim": 0.4644808743169399
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_answer",
+       "text": "Taking the interpretation and any assumption as true: which answer to the question does this record support?"
+      }
+     ],
+     "flips": 3,
+     "train": {
+      "n": 272,
+      "acc": 0.5294117647058824,
+      "consistent": 0.075,
+      "bases": 40,
+      "overclaim": 0.3235294117647059,
+      "underclaim": 0.363013698630137
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6120689655172413,
+      "consistent": 0.16666666666666666,
+      "bases": 48,
+      "overclaim": 0.2558139534883721,
+      "underclaim": 0.33879781420765026
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:30:13.390Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 21,
+     "train": {
+      "n": 272,
+      "acc": 0.6213235294117647,
+      "consistent": 0.2,
+      "bases": 40,
+      "overclaim": 0.18627450980392157,
+      "underclaim": 0.5342465753424658
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7068965517241379,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.17054263565891473,
+      "underclaim": 0.4098360655737705
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "entity",
+       "text": "Is record {rid} about the {ref} itself, rather than something with a similar name or another one of the same kind?"
+      }
+     ],
+     "flips": 50,
+     "train": {
+      "n": 272,
+      "acc": 0.7463235294117647,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.23529411764705882,
+      "underclaim": 0.17123287671232876
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.764367816091954,
+      "consistent": 0.375,
+      "bases": 48,
+      "overclaim": 0.29457364341085274,
+      "underclaim": 0.1912568306010929
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "certainty",
+       "text": "Does record {rid} state what it says as definite, not merely as something that might, probably or possibly be so?"
+      }
+     ],
+     "flips": 3,
+     "train": {
+      "n": 272,
+      "acc": 0.5772058823529411,
+      "consistent": 0.2,
+      "bases": 40,
+      "overclaim": 0.2549019607843137,
+      "underclaim": 0.4452054794520548
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6839080459770115,
+      "consistent": 0.3333333333333333,
+      "bases": 48,
+      "overclaim": 0.2713178294573643,
+      "underclaim": 0.3333333333333333
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "current",
+       "text": "Does record {rid} still stand — not corrected, cancelled or superseded by a later record here?"
+      }
+     ],
+     "flips": 10,
+     "train": {
+      "n": 272,
+      "acc": 0.5183823529411765,
+      "consistent": 0.025,
+      "bases": 40,
+      "overclaim": 0.2647058823529412,
+      "underclaim": 0.410958904109589
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6293103448275862,
+      "consistent": 0.020833333333333332,
+      "bases": 48,
+      "overclaim": 0.3023255813953488,
+      "underclaim": 0.22404371584699453
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "relevant",
+       "text": "Does record {rid} bear on the question at all?"
+      }
+     ],
+     "flips": 29,
+     "train": {
+      "n": 272,
+      "acc": 0.6691176470588235,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.27450980392156865,
+      "underclaim": 0.2671232876712329
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7270114942528736,
+      "consistent": 0.3333333333333333,
+      "bases": 48,
+      "overclaim": 0.3333333333333333,
+      "underclaim": 0.23497267759562843
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_world",
+       "member": "Is the {m} one of the alternatives the answer turns on — something the records either establish or leave open as how things actually stand, such that the answer could differ depending on whether it is the {m}? Answer no for things that are merely mentioned.",
+       "condition": "Suppose that what actually holds is the {w}."
+      }
+     ],
+     "flips": 39,
+     "train": {
+      "n": 272,
+      "acc": 0.6801470588235294,
+      "consistent": 0.225,
+      "bases": 40,
+      "overclaim": 0.30392156862745096,
+      "underclaim": 0.2534246575342466
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6982758620689655,
+      "consistent": 0.3333333333333333,
+      "bases": 48,
+      "overclaim": 0.3178294573643411,
+      "underclaim": 0.2677595628415301
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation, taking any assumption as true: does the record help settle the answer to the question, by reporting {sought}?"
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.4227941176470588,
+      "consistent": 0.1,
+      "bases": 40,
+      "overclaim": 0.3333333333333333,
+      "underclaim": 0.5821917808219178
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.5689655172413793,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.3023255813953488,
+      "underclaim": 0.4426229508196721
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_answer",
+       "text": "Taking the interpretation and any assumption as true: which answer to the question does this record support?"
+      }
+     ],
+     "flips": 2,
+     "train": {
+      "n": 272,
+      "acc": 0.5625,
+      "consistent": 0.175,
+      "bases": 40,
+      "overclaim": 0.2549019607843137,
+      "underclaim": 0.4589041095890411
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6724137931034483,
+      "consistent": 0.3333333333333333,
+      "bases": 48,
+      "overclaim": 0.27906976744186046,
+      "underclaim": 0.31693989071038253
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:30:15.139Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "entity",
+       "text": "Is record {rid} about the {ref} itself, rather than something with a similar name or another one of the same kind?"
+      }
+     ],
+     "flips": 42,
+     "train": {
+      "n": 272,
+      "acc": 0.7683823529411765,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.09803921568627451,
+      "underclaim": 0.3219178082191781
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7471264367816092,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.17054263565891473,
+      "underclaim": 0.3551912568306011
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "certainty",
+       "text": "Does record {rid} state what it says as definite, not merely as something that might, probably or possibly be so?"
+      }
+     ],
+     "flips": 1,
+     "train": {
+      "n": 272,
+      "acc": 0.625,
+      "consistent": 0.2,
+      "bases": 40,
+      "overclaim": 0.17647058823529413,
+      "underclaim": 0.541095890410959
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7068965517241379,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.16279069767441862,
+      "underclaim": 0.41530054644808745
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "current",
+       "text": "Does record {rid} still stand — not corrected, cancelled or superseded by a later record here?"
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.5698529411764706,
+      "consistent": 0.025,
+      "bases": 40,
+      "overclaim": 0.18627450980392157,
+      "underclaim": 0.5
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6408045977011494,
+      "consistent": 0.020833333333333332,
+      "bases": 48,
+      "overclaim": 0.17829457364341086,
+      "underclaim": 0.3224043715846995
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "relevant",
+       "text": "Does record {rid} bear on the question at all?"
+      }
+     ],
+     "flips": 22,
+     "train": {
+      "n": 272,
+      "acc": 0.6911764705882353,
+      "consistent": 0.275,
+      "bases": 40,
+      "overclaim": 0.1568627450980392,
+      "underclaim": 0.410958904109589
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7241379310344828,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.20930232558139536,
+      "underclaim": 0.37158469945355194
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_world",
+       "member": "Is the {m} one of the alternatives the answer turns on — something the records either establish or leave open as how things actually stand, such that the answer could differ depending on whether it is the {m}? Answer no for things that are merely mentioned.",
+       "condition": "Suppose that what actually holds is the {w}."
+      }
+     ],
+     "flips": 31,
+     "train": {
+      "n": 272,
+      "acc": 0.6323529411764706,
+      "consistent": 0.125,
+      "bases": 40,
+      "overclaim": 0.11764705882352941,
+      "underclaim": 0.541095890410959
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6666666666666666,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.13953488372093023,
+      "underclaim": 0.5136612021857924
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation, taking any assumption as true: does the record help settle the answer to the question, by reporting {sought}?"
+      }
+     ],
+     "flips": 6,
+     "train": {
+      "n": 272,
+      "acc": 0.4963235294117647,
+      "consistent": 0.1,
+      "bases": 40,
+      "overclaim": 0.2549019607843137,
+      "underclaim": 0.6575342465753424
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.617816091954023,
+      "consistent": 0.3541666666666667,
+      "bases": 48,
+      "overclaim": 0.2248062015503876,
+      "underclaim": 0.4918032786885246
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_answer",
+       "text": "Taking the interpretation and any assumption as true: which answer to the question does this record support?"
+      }
+     ],
+     "flips": 2,
+     "train": {
+      "n": 272,
+      "acc": 0.6176470588235294,
+      "consistent": 0.175,
+      "bases": 40,
+      "overclaim": 0.18627450980392157,
+      "underclaim": 0.547945205479452
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7097701149425287,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.17054263565891473,
+      "underclaim": 0.4098360655737705
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:30:20.380Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "certainty",
+       "text": "Does record {rid} state what it says as definite, not merely as something that might, probably or possibly be so?"
+      }
+     ],
+     "flips": 2,
+     "train": {
+      "n": 272,
+      "acc": 0.7720588235294118,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.0784313725490196,
+      "underclaim": 0.3493150684931507
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7471264367816092,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.15503875968992248,
+      "underclaim": 0.366120218579235
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "current",
+       "text": "Does record {rid} still stand — not corrected, cancelled or superseded by a later record here?"
+      }
+     ],
+     "flips": 7,
+     "train": {
+      "n": 272,
+      "acc": 0.6764705882352942,
+      "consistent": 0.05,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.3904109589041096
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6609195402298851,
+      "consistent": 0.020833333333333332,
+      "bases": 48,
+      "overclaim": 0.15503875968992248,
+      "underclaim": 0.31693989071038253
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "relevant",
+       "text": "Does record {rid} bear on the question at all?"
+      }
+     ],
+     "flips": 1,
+     "train": {
+      "n": 272,
+      "acc": 0.7683823529411765,
+      "consistent": 0.325,
+      "bases": 40,
+      "overclaim": 0.09803921568627451,
+      "underclaim": 0.3219178082191781
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7528735632183908,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.17054263565891473,
+      "underclaim": 0.3442622950819672
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_world",
+       "member": "Is the {m} one of the alternatives the answer turns on — something the records either establish or leave open as how things actually stand, such that the answer could differ depending on whether it is the {m}? Answer no for things that are merely mentioned.",
+       "condition": "Suppose that what actually holds is the {w}."
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.6691176470588235,
+      "consistent": 0.175,
+      "bases": 40,
+      "overclaim": 0.11764705882352941,
+      "underclaim": 0.4589041095890411
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6925287356321839,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.14728682170542637,
+      "underclaim": 0.47540983606557374
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation, taking any assumption as true: does the record help settle the answer to the question, by reporting {sought}?"
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.7536764705882353,
+      "consistent": 0.325,
+      "bases": 40,
+      "overclaim": 0.08823529411764706,
+      "underclaim": 0.3904109589041096
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7672413793103449,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.15503875968992248,
+      "underclaim": 0.3333333333333333
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_answer",
+       "text": "Taking the interpretation and any assumption as true: which answer to the question does this record support?"
+      }
+     ],
+     "flips": 1,
+     "train": {
+      "n": 272,
+      "acc": 0.7647058823529411,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.10784313725490197,
+      "underclaim": 0.3219178082191781
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.75,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.17054263565891473,
+      "underclaim": 0.3551912568306011
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 2
+  },
+  {
+   "at": "2026-12-15T23:33:48.420Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "certainty",
+       "text": "Does record {rid} state what it says as definite, not merely as something that might, probably or possibly be so?"
+      },
+      {
+       "op": "add_check",
+       "id": "current",
+       "text": "Does record {rid} still stand — not corrected, cancelled or superseded by a later record here?"
+      }
+     ],
+     "flips": 6,
+     "train": {
+      "n": 272,
+      "acc": 0.6691176470588235,
+      "consistent": 0.025,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.4178082191780822
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6666666666666666,
+      "consistent": 0.020833333333333332,
+      "bases": 48,
+      "overclaim": 0.15503875968992248,
+      "underclaim": 0.30601092896174864
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "certainty",
+       "text": "Does record {rid} state what it says as definite, not merely as something that might, probably or possibly be so?"
+      },
+      {
+       "op": "set_world",
+       "member": "Is the {m} one of the alternatives the answer turns on — something the records either establish or leave open as how things actually stand, such that the answer could differ depending on whether it is the {m}? Answer no for things that are merely mentioned.",
+       "condition": "Suppose that what actually holds is the {w}."
+      }
+     ],
+     "flips": 10,
+     "train": {
+      "n": 272,
+      "acc": 0.6838235294117647,
+      "consistent": 0.15,
+      "bases": 40,
+      "overclaim": 0.049019607843137254,
+      "underclaim": 0.5068493150684932
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6954022988505747,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.12403100775193798,
+      "underclaim": 0.48633879781420764
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "certainty",
+       "text": "Does record {rid} state what it says as definite, not merely as something that might, probably or possibly be so?"
+      },
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation, taking any assumption as true: does the record help settle the answer to the question, by reporting {sought}?"
+      }
+     ],
+     "flips": 7,
+     "train": {
+      "n": 272,
+      "acc": 0.75,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.08823529411764706,
+      "underclaim": 0.3972602739726027
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7672413793103449,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.15503875968992248,
+      "underclaim": 0.3333333333333333
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "certainty",
+       "text": "Does record {rid} state what it says as definite, not merely as something that might, probably or possibly be so?"
+      },
+      {
+       "op": "set_answer",
+       "text": "Taking the interpretation and any assumption as true: which answer to the question does this record support?"
+      }
+     ],
+     "flips": 3,
+     "train": {
+      "n": 272,
+      "acc": 0.7720588235294118,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.0784313725490196,
+      "underclaim": 0.3561643835616438
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7528735632183908,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.16279069767441862,
+      "underclaim": 0.3551912568306011
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "current",
+       "text": "Does record {rid} still stand — not corrected, cancelled or superseded by a later record here?"
+      },
+      {
+       "op": "set_world",
+       "member": "Is the {m} one of the alternatives the answer turns on — something the records either establish or leave open as how things actually stand, such that the answer could differ depending on whether it is the {m}? Answer no for things that are merely mentioned.",
+       "condition": "Suppose that what actually holds is the {w}."
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.6213235294117647,
+      "consistent": 0.05,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.5205479452054794
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6206896551724138,
+      "consistent": 0.020833333333333332,
+      "bases": 48,
+      "overclaim": 0.11627906976744186,
+      "underclaim": 0.4426229508196721
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "current",
+       "text": "Does record {rid} still stand — not corrected, cancelled or superseded by a later record here?"
+      },
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation, taking any assumption as true: does the record help settle the answer to the question, by reporting {sought}?"
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.6654411764705882,
+      "consistent": 0.05,
+      "bases": 40,
+      "overclaim": 0.0784313725490196,
+      "underclaim": 0.4178082191780822
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6925287356321839,
+      "consistent": 0.020833333333333332,
+      "bases": 48,
+      "overclaim": 0.13178294573643412,
+      "underclaim": 0.273224043715847
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "current",
+       "text": "Does record {rid} still stand — not corrected, cancelled or superseded by a later record here?"
+      },
+      {
+       "op": "set_answer",
+       "text": "Taking the interpretation and any assumption as true: which answer to the question does this record support?"
+      }
+     ],
+     "flips": 7,
+     "train": {
+      "n": 272,
+      "acc": 0.6764705882352942,
+      "consistent": 0.05,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.3972602739726027
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6609195402298851,
+      "consistent": 0.020833333333333332,
+      "bases": 48,
+      "overclaim": 0.16279069767441862,
+      "underclaim": 0.3224043715846995
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_world",
+       "member": "Is the {m} one of the alternatives the answer turns on — something the records either establish or leave open as how things actually stand, such that the answer could differ depending on whether it is the {m}? Answer no for things that are merely mentioned.",
+       "condition": "Suppose that what actually holds is the {w}."
+      },
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation, taking any assumption as true: does the record help settle the answer to the question, by reporting {sought}?"
+      }
+     ],
+     "flips": 12,
+     "train": {
+      "n": 272,
+      "acc": 0.5551470588235294,
+      "consistent": 0.075,
+      "bases": 40,
+      "overclaim": 0.17647058823529413,
+      "underclaim": 0.6712328767123288
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6609195402298851,
+      "consistent": 0.25,
+      "bases": 48,
+      "overclaim": 0.16279069767441862,
+      "underclaim": 0.5191256830601093
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_world",
+       "member": "Is the {m} one of the alternatives the answer turns on — something the records either establish or leave open as how things actually stand, such that the answer could differ depending on whether it is the {m}? Answer no for things that are merely mentioned.",
+       "condition": "Suppose that what actually holds is the {w}."
+      },
+      {
+       "op": "set_answer",
+       "text": "Taking the interpretation and any assumption as true: which answer to the question does this record support?"
+      }
+     ],
+     "flips": 6,
+     "train": {
+      "n": 272,
+      "acc": 0.6764705882352942,
+      "consistent": 0.2,
+      "bases": 40,
+      "overclaim": 0.09803921568627451,
+      "underclaim": 0.4589041095890411
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6839080459770115,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.13953488372093023,
+      "underclaim": 0.48633879781420764
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation, taking any assumption as true: does the record help settle the answer to the question, by reporting {sought}?"
+      },
+      {
+       "op": "set_answer",
+       "text": "Taking the interpretation and any assumption as true: which answer to the question does this record support?"
+      }
+     ],
+     "flips": 7,
+     "train": {
+      "n": 272,
+      "acc": 0.7463235294117647,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.09803921568627451,
+      "underclaim": 0.3972602739726027
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7528735632183908,
+      "consistent": 0.3958333333333333,
+      "bases": 48,
+      "overclaim": 0.17054263565891473,
+      "underclaim": 0.34972677595628415
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": null
+  }
+ ]
+}

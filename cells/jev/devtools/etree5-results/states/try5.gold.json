@@ -1,0 +1,5 @@
+[
+ [{"op":"set_bears","text":"Under this interpretation: does the record report, for the {ref} itself, either {sought} or what actually happened (a report of what actually happened outranks any plan or expectation)? Answer no if it is about something else or is a different kind of record."}],
+ [{"op":"add_check","id":"not_outranked","text":"If record {rid} only reports what was planned, scheduled or expected for the {ref}, is there NO other record reporting what actually happened to that same {ref}? Answer yes if record {rid} itself reports what actually happened."}],
+ [{"op":"set_bears","text":"Under this interpretation: does the record report, for the {ref} itself, either {sought} or what actually happened (a report of what actually happened outranks any plan or expectation)? Answer no if it is about something else or is a different kind of record."},{"op":"add_check","id":"not_outranked","text":"If record {rid} only reports what was planned, scheduled or expected for the {ref}, is there NO other record reporting what actually happened to that same {ref}? Answer yes if record {rid} itself reports what actually happened."}]
+]

@@ -1,0 +1,288 @@
+=== seedonly dev
+menu on dev: acc  62% · consistent  17% (48 bases) · overclaim  23% · underclaim  34%
+  90% over bases: acc [ 55%,  69%] · consistent [  8%,  27%]
+  join/agree                             n= 12  17%
+  join/disagree                          n= 12  25%
+  join/established                       n= 12  25%
+  join/none                              n= 12  75%
+  join/single                            n= 12  33%
+  lookup/ambiguous                       n= 24  42%
+  lookup/base                            n= 36  75%
+  lookup/change                          n= 36  69%
+  lookup/conflict                        n= 36 100%
+  lookup/distractor                      n= 36  67%
+  lookup/hedge                           n= 36  72%
+  lookup/relink                          n= 24  83%
+  lookup/remove                          n= 36  67%
+  lookup/unlinked                        n= 24   8%
+=== seedonly transfer
+menu on transfer (sha 0903638d0f6e): acc  48% · consistent  25% (40 bases) · overclaim  46% · underclaim  40%
+  90% over bases: acc [ 40%,  57%] · consistent [ 15%,  38%]
+  can-ship/both-tolerate                 n= 14  14%
+  can-ship/neither-tolerates             n= 14  64%
+  can-ship/none-established              n= 14  43%
+  can-ship/one-established               n= 14  29%
+  can-ship/one-tolerates                 n= 14  29%
+  correction/with-correction             n=  8  63%
+  correction/without-correction          n=  8  38%
+  mixed/canary-both-live                 n=  1 100%
+  mixed/decommissioned-consumer          n=  1   0%
+  mixed/nothing-bears                    n=  1   0%
+  mixed/plan-question-revised            n=  1 100%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1   0%
+  mixed/three-plausible-one-disagrees    n=  1   0%
+  mixed/two-consumers-one-corrected      n=  1 100%
+  three-questions/actual                 n= 10  60%
+  three-questions/expected               n= 10 100%
+  three-questions/planned                n= 10  80%
+=== socratic dev
+socratic on dev: acc  85% · consistent  63% (48 bases) · overclaim   8% · underclaim  20%
+  90% over bases: acc [ 80%,  91%] · consistent [ 52%,  75%]
+  join/agree                             n= 12  25%
+  join/disagree                          n= 12 100%
+  join/established                       n= 12   0%
+  join/none                              n= 12  75%
+  join/single                            n= 12   8%
+  lookup/ambiguous                       n= 24 100%
+  lookup/base                            n= 36  94%
+  lookup/change                          n= 36  92%
+  lookup/conflict                        n= 36  94%
+  lookup/distractor                      n= 36  97%
+  lookup/hedge                           n= 36  89%
+  lookup/relink                          n= 24  96%
+  lookup/remove                          n= 36  92%
+  lookup/unlinked                        n= 24 100%
+=== socratic transfer
+socratic on transfer (sha 0903638d0f6e): acc  40% · consistent   8% (40 bases) · overclaim  11% · underclaim  76%
+  90% over bases: acc [ 34%,  46%] · consistent [  0%,  15%]
+  can-ship/both-tolerate                 n= 14   0%
+  can-ship/neither-tolerates             n= 14  21%
+  can-ship/none-established              n= 14  93%
+  can-ship/one-established               n= 14   0%
+  can-ship/one-tolerates                 n= 14 100%
+  correction/with-correction             n=  8   0%
+  correction/without-correction          n=  8   0%
+  mixed/canary-both-live                 n=  1   0%
+  mixed/decommissioned-consumer          n=  1   0%
+  mixed/nothing-bears                    n=  1 100%
+  mixed/plan-question-revised            n=  1   0%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1   0%
+  mixed/three-plausible-one-disagrees    n=  1 100%
+  mixed/two-consumers-one-corrected      n=  1   0%
+  three-questions/actual                 n= 10  50%
+  three-questions/expected               n= 10  70%
+  three-questions/planned                n= 10  60%
+
+ablations:
+  ref → choice                 acc  48% · consistent  20% (40 bases) · overclaim  26% · underclaim  49%
+      vs learned: can-ship/both-tolerate +2 · can-ship/neither-tolerates +4 · can-ship/none-established -5 · can-ship/one-established +3 · can-ship/one-tolerates -7 · correction/with-correction +4 · correction/without-correction +1 · mixed/canary-both-live +1 · mixed/plan-question-revised +1 · mixed/three-plausible-one-disagrees -1 · three-questions/actual +3 · three-questions/expected +2 · three-questions/planned +1
+  ref member → seed text       acc  44% · consistent  10% (40 bases) · overclaim  11% · underclaim  73%
+      vs learned: can-ship/one-established +1 · correction/with-correction +1 · correction/without-correction +1 · mixed/two-consumers-one-corrected +1 · three-questions/actual +2 · three-questions/expected -2
+  bears → seed text            acc  40% · consistent  13% (40 bases) · overclaim   9% · underclaim  78%
+      vs learned: can-ship/neither-tolerates -2 · mixed/two-consumers-one-corrected +1 · three-questions/expected +1
+  − check same_item            acc  41% · consistent   8% (40 bases) · overclaim  14% · underclaim  74%
+      vs learned: can-ship/one-established +1 · can-ship/one-tolerates -1 · three-questions/actual +1
+  − check kind_or_premise      acc  31% · consistent   5% (40 bases) · overclaim   6% · underclaim  93%
+      vs learned: three-questions/actual -1 · three-questions/expected -6 · three-questions/planned -4
+  combine → commit             acc  52% · consistent  35% (40 bases) · overclaim  57% · underclaim  23%
+      vs learned: can-ship/both-tolerate +5 · can-ship/neither-tolerates +6 · can-ship/none-established -10 · can-ship/one-established +5 · can-ship/one-tolerates -12 · correction/with-correction +5 · correction/without-correction +4 · mixed/canary-both-live +1 · mixed/plan-question-revised +1 · mixed/three-plausible-all-agree +1 · mixed/two-consumers-one-corrected +1 · three-questions/actual +4 · three-questions/expected +2 · three-questions/planned +1
+  seed                         acc  48% · consistent  25% (40 bases) · overclaim  46% · underclaim  40%
+      vs learned: can-ship/both-tolerate +2 · can-ship/neither-tolerates +6 · can-ship/none-established -7 · can-ship/one-established +4 · can-ship/one-tolerates -10 · correction/with-correction +5 · correction/without-correction +3 · mixed/canary-both-live +1 · mixed/nothing-bears -1 · mixed/plan-question-revised +1 · mixed/three-plausible-one-disagrees -1 · mixed/two-consumers-one-corrected +1 · three-questions/actual +1 · three-questions/expected +3 · three-questions/planned +2
+=== corrective dev
+corrective on dev: acc  88% · consistent  50% (48 bases) · overclaim  14% · underclaim  10%
+  90% over bases: acc [ 84%,  92%] · consistent [ 40%,  63%]
+  join/agree                             n= 12  58%
+  join/disagree                          n= 12  33%
+  join/established                       n= 12  67%
+  join/none                              n= 12  67%
+  join/single                            n= 12  67%
+  lookup/ambiguous                       n= 24  71%
+  lookup/base                            n= 36  97%
+  lookup/change                          n= 36  89%
+  lookup/conflict                        n= 36  92%
+  lookup/distractor                      n= 36 100%
+  lookup/hedge                           n= 36 100%
+  lookup/relink                          n= 24 100%
+  lookup/remove                          n= 36  97%
+  lookup/unlinked                        n= 24 100%
+=== corrective transfer
+corrective on transfer (sha 0903638d0f6e): acc  43% · consistent   3% (40 bases) · overclaim  34% · underclaim  60%
+  90% over bases: acc [ 37%,  48%] · consistent [  0%,   8%]
+  can-ship/both-tolerate                 n= 14  21%
+  can-ship/neither-tolerates             n= 14  36%
+  can-ship/none-established              n= 14  71%
+  can-ship/one-established               n= 14  50%
+  can-ship/one-tolerates                 n= 14  57%
+  correction/with-correction             n=  8  13%
+  correction/without-correction          n=  8  25%
+  mixed/canary-both-live                 n=  1   0%
+  mixed/decommissioned-consumer          n=  1   0%
+  mixed/nothing-bears                    n=  1 100%
+  mixed/plan-question-revised            n=  1   0%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1   0%
+  mixed/three-plausible-one-disagrees    n=  1   0%
+  mixed/two-consumers-one-corrected      n=  1   0%
+  three-questions/actual                 n= 10  90%
+  three-questions/expected               n= 10  10%
+  three-questions/planned                n= 10  60%
+
+ablations:
+  bears → seed text            acc  40% · consistent   3% (40 bases) · overclaim  31% · underclaim  69%
+      vs learned: can-ship/both-tolerate -1 · can-ship/neither-tolerates -1 · can-ship/none-established +1 · can-ship/one-established -1 · can-ship/one-tolerates +1 · three-questions/actual -1 · three-questions/planned -1
+  − check same_item            acc  43% · consistent   3% (40 bases) · overclaim  34% · underclaim  60%
+  − check states_value         acc  42% · consistent   8% (40 bases) · overclaim  63% · underclaim  43%
+      vs learned: can-ship/both-tolerate +4 · can-ship/neither-tolerates +6 · can-ship/none-established -6 · can-ship/one-established -1 · can-ship/one-tolerates -6 · correction/with-correction +1 · mixed/canary-both-live +1 · mixed/two-consumers-one-corrected +1 · three-questions/actual -1
+  − check not_link             acc  52% · consistent  18% (40 bases) · overclaim  34% · underclaim  44%
+      vs learned: can-ship/one-established +1 · correction/with-correction +4 · mixed/plan-question-revised +1 · three-questions/expected +2 · three-questions/planned +4
+  − check definite             acc  45% · consistent   8% (40 bases) · overclaim  34% · underclaim  56%
+      vs learned: three-questions/expected +2 · three-questions/planned +1
+  seed                         acc  48% · consistent  25% (40 bases) · overclaim  46% · underclaim  40%
+      vs learned: can-ship/both-tolerate -1 · can-ship/neither-tolerates +4 · can-ship/none-established -4 · can-ship/one-established -3 · can-ship/one-tolerates -4 · correction/with-correction +4 · correction/without-correction +1 · mixed/canary-both-live +1 · mixed/nothing-bears -1 · mixed/plan-question-revised +1 · mixed/two-consumers-one-corrected +1 · three-questions/actual -3 · three-questions/expected +9 · three-questions/planned +2
+=== gold dev
+gold on dev: acc  86% · consistent  46% (48 bases) · overclaim   9% · underclaim  17%
+  90% over bases: acc [ 82%,  90%] · consistent [ 33%,  58%]
+  join/agree                             n= 12  25%
+  join/disagree                          n= 12  75%
+  join/established                       n= 12  25%
+  join/none                              n= 12 100%
+  join/single                            n= 12  33%
+  lookup/ambiguous                       n= 24  63%
+  lookup/base                            n= 36  97%
+  lookup/change                          n= 36  92%
+  lookup/conflict                        n= 36  92%
+  lookup/distractor                      n= 36  94%
+  lookup/hedge                           n= 36 100%
+  lookup/relink                          n= 24 100%
+  lookup/remove                          n= 36  94%
+  lookup/unlinked                        n= 24 100%
+=== gold transfer
+gold on transfer (sha 0903638d0f6e): acc  40% · consistent   5% (40 bases) · overclaim  11% · underclaim  74%
+  90% over bases: acc [ 36%,  45%] · consistent [  0%,  13%]
+  can-ship/both-tolerate                 n= 14   7%
+  can-ship/neither-tolerates             n= 14   7%
+  can-ship/none-established              n= 14  93%
+  can-ship/one-established               n= 14   0%
+  can-ship/one-tolerates                 n= 14  93%
+  correction/with-correction             n=  8  50%
+  correction/without-correction          n=  8  13%
+  mixed/canary-both-live                 n=  1   0%
+  mixed/decommissioned-consumer          n=  1   0%
+  mixed/nothing-bears                    n=  1 100%
+  mixed/plan-question-revised            n=  1   0%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1   0%
+  mixed/three-plausible-one-disagrees    n=  1   0%
+  mixed/two-consumers-one-corrected      n=  1   0%
+  three-questions/actual                 n= 10  90%
+  three-questions/expected               n= 10  40%
+  three-questions/planned                n= 10  30%
+
+ablations:
+  − check same_item            acc  40% · consistent   5% (40 bases) · overclaim  11% · underclaim  75%
+      vs learned: three-questions/actual -1
+  − check states_value         acc  37% · consistent   8% (40 bases) · overclaim  34% · underclaim  59%
+      vs learned: can-ship/neither-tolerates +3 · can-ship/none-established -4 · can-ship/one-established +1 · can-ship/one-tolerates -4 · mixed/canary-both-live +1 · three-questions/actual -1
+  − check evidence_of_event    acc  51% · consistent  25% (40 bases) · overclaim  46% · underclaim  43%
+      vs learned: can-ship/both-tolerate +2 · can-ship/neither-tolerates +4 · can-ship/none-established -4 · can-ship/one-established +5 · can-ship/one-tolerates -6 · correction/without-correction +1 · mixed/plan-question-revised +1 · mixed/three-plausible-all-agree +1 · three-questions/actual -1 · three-questions/expected +5 · three-questions/planned +5
+  − check right_subject        acc  41% · consistent   5% (40 bases) · overclaim  11% · underclaim  73%
+      vs learned: correction/with-correction +1
+  seed                         acc  48% · consistent  25% (40 bases) · overclaim  46% · underclaim  40%
+      vs learned: can-ship/both-tolerate +1 · can-ship/neither-tolerates +8 · can-ship/none-established -7 · can-ship/one-established +4 · can-ship/one-tolerates -9 · correction/with-correction +1 · correction/without-correction +2 · mixed/canary-both-live +1 · mixed/nothing-bears -1 · mixed/plan-question-revised +1 · mixed/two-consumers-one-corrected +1 · three-questions/actual -3 · three-questions/expected +6 · three-questions/planned +5
+=== menu dev
+menu on dev: acc  75% · consistent  46% (48 bases) · overclaim  17% · underclaim  34%
+  90% over bases: acc [ 68%,  82%] · consistent [ 33%,  58%]
+  join/agree                             n= 12  17%
+  join/disagree                          n= 12  83%
+  join/established                       n= 12   0%
+  join/none                              n= 12 100%
+  join/single                            n= 12   0%
+  lookup/ambiguous                       n= 24  79%
+  lookup/base                            n= 36  81%
+  lookup/change                          n= 36  78%
+  lookup/conflict                        n= 36 100%
+  lookup/distractor                      n= 36  75%
+  lookup/hedge                           n= 36  78%
+  lookup/relink                          n= 24  92%
+  lookup/remove                          n= 36  81%
+  lookup/unlinked                        n= 24  83%
+=== menu transfer
+menu on transfer (sha 0903638d0f6e): acc  39% · consistent  13% (40 bases) · overclaim   6% · underclaim  83%
+  90% over bases: acc [ 34%,  44%] · consistent [  5%,  20%]
+  can-ship/both-tolerate                 n= 14   0%
+  can-ship/neither-tolerates             n= 14   7%
+  can-ship/none-established              n= 14 100%
+  can-ship/one-established               n= 14   0%
+  can-ship/one-tolerates                 n= 14 100%
+  correction/with-correction             n=  8  13%
+  correction/without-correction          n=  8  13%
+  mixed/canary-both-live                 n=  1   0%
+  mixed/decommissioned-consumer          n=  1   0%
+  mixed/nothing-bears                    n=  1 100%
+  mixed/plan-question-revised            n=  1   0%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1   0%
+  mixed/three-plausible-one-disagrees    n=  1 100%
+  mixed/two-consumers-one-corrected      n=  1 100%
+  three-questions/actual                 n= 10  50%
+  three-questions/expected               n= 10  50%
+  three-questions/planned                n= 10  40%
+
+ablations:
+  ref → choice                 acc  49% · consistent  28% (40 bases) · overclaim  29% · underclaim  53%
+      vs learned: can-ship/both-tolerate +2 · can-ship/neither-tolerates +5 · can-ship/none-established -5 · can-ship/one-established +2 · can-ship/one-tolerates -6 · correction/with-correction +2 · mixed/canary-both-live +1 · mixed/plan-question-revised +1 · three-questions/actual +3 · three-questions/expected +5 · three-questions/planned +3
+  − check entity               acc  37% · consistent  10% (40 bases) · overclaim   9% · underclaim  84%
+      vs learned: can-ship/none-established -1 · mixed/two-consumers-one-corrected -1
+  − check relevant             acc  39% · consistent  13% (40 bases) · overclaim   6% · underclaim  83%
+  combine → commit             acc  43% · consistent  18% (40 bases) · overclaim  60% · underclaim  30%
+      vs learned: can-ship/both-tolerate +3 · can-ship/neither-tolerates +7 · can-ship/none-established -10 · can-ship/one-established +4 · can-ship/one-tolerates -10 · correction/with-correction +1 · correction/without-correction +3 · mixed/canary-both-live +1 · mixed/nothing-bears -1 · mixed/plan-question-revised +1 · mixed/three-plausible-one-disagrees -1 · three-questions/expected +3 · three-questions/planned +4
+  seed                         acc  48% · consistent  25% (40 bases) · overclaim  46% · underclaim  40%
+      vs learned: can-ship/both-tolerate +2 · can-ship/neither-tolerates +8 · can-ship/none-established -8 · can-ship/one-established +4 · can-ship/one-tolerates -10 · correction/with-correction +4 · correction/without-correction +2 · mixed/canary-both-live +1 · mixed/nothing-bears -1 · mixed/plan-question-revised +1 · mixed/three-plausible-one-disagrees -1 · three-questions/actual +1 · three-questions/expected +5 · three-questions/planned +4
+=== prompt start-scrubbed dev
+prompt on dev: acc  81% · consistent  38% (48 bases) · overclaim  19% · underclaim  16%
+=== prompt start-scrubbed transfer
+prompt on transfer: acc  48% · consistent  23% (40 bases) · overclaim  23% · underclaim  56%
+  can-ship/both-tolerate                 n= 14   7%
+  can-ship/neither-tolerates             n= 14  36%
+  can-ship/none-established              n= 14  86%
+  can-ship/one-established               n= 14  14%
+  can-ship/one-tolerates                 n= 14  71%
+  correction/with-correction             n=  8  63%
+  correction/without-correction          n=  8  75%
+  mixed/canary-both-live                 n=  1   0%
+  mixed/decommissioned-consumer          n=  1   0%
+  mixed/nothing-bears                    n=  1 100%
+  mixed/plan-question-revised            n=  1   0%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1   0%
+  mixed/three-plausible-one-disagrees    n=  1 100%
+  mixed/two-consumers-one-corrected      n=  1 100%
+  three-questions/actual                 n= 10 100%
+  three-questions/expected               n= 10  20%
+  three-questions/planned                n= 10  30%
+  90% over bases: acc [ 42%,  54%] · consistent [ 13%,  35%]
+=== prompt final dev
+prompt on dev: acc  83% · consistent  40% (48 bases) · overclaim  17% · underclaim  13%
+=== prompt final transfer
+prompt on transfer: acc  60% · consistent  38% (40 bases) · overclaim  40% · underclaim  38%
+  can-ship/both-tolerate                 n= 14   7%
+  can-ship/neither-tolerates             n= 14  79%
+  can-ship/none-established              n= 14  71%
+  can-ship/one-established               n= 14  50%
+  can-ship/one-tolerates                 n= 14  36%
+  correction/with-correction             n=  8  75%
+  correction/without-correction          n=  8  88%
+  mixed/canary-both-live                 n=  1   0%
+  mixed/decommissioned-consumer          n=  1   0%
+  mixed/nothing-bears                    n=  1 100%
+  mixed/plan-question-revised            n=  1 100%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1 100%
+  mixed/three-plausible-one-disagrees    n=  1 100%
+  mixed/two-consumers-one-corrected      n=  1 100%
+  three-questions/actual                 n= 10  90%
+  three-questions/expected               n= 10  50%
+  three-questions/planned                n= 10  80%
+  90% over bases: acc [ 53%,  67%] · consistent [ 25%,  50%]

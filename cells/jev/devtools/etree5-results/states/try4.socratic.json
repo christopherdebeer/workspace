@@ -1,0 +1,6 @@
+[
+ [{"op":"add_check","id":"states_kind","text":"In its own words, does record {rid} give a value for the question and report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected)? Answer no if the record gives no such value, or reports a different kind of fact."}],
+ [{"op":"set_ref_member","text":"Could {m} itself carry the value the question asks for (is it the kind of thing that has such a value), and is it either the item the question names or an item the records link to it? Answer no for anything that only points to such an item, such as a person, a code or a reference, and for items that merely resemble it."}],
+ [{"op":"add_check","id":"states_kind","text":"In its own words, does record {rid} give a value for the question and report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected)? Answer no if the record gives no such value, or reports a different kind of fact."},
+  {"op":"set_ref_member","text":"Could {m} itself carry the value the question asks for (is it the kind of thing that has such a value), and is it either the item the question names or an item the records link to it? Answer no for anything that only points to such an item, such as a person, a code or a reference, and for items that merely resemble it."}]
+]
