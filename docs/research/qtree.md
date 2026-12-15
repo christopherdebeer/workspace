@@ -927,6 +927,139 @@ different outcome):
 Each of these is a guard against the overfitting seen here, not evidence that
 it would be overcome.
 
+## Stepping back: what the core idea needs (2026-12-16)
+
+**The idea, restated.** Many generic questions, organised not as a stored tree
+but by their answers, so the system reaches the right few questions for a
+query and reads the answer off them.
+
+**What rounds 1–5 say about it.**
+1. **Organisation was never the bottleneck.**
+   - Flat Jev matched the grown routing tree (experiment 11).
+   - Selected (round 4) and generated (round 5) question programs improved at
+     home and fell below the seed abroad.
+   - A bigger library with a better router would have fixed neither failure.
+2. **The failures were about meaning and composition.**
+   - The transfer cases needed a question we didn't have: which states of the
+     world are still possible?
+   - The questions we learned were general in wording but domain-bound in
+     effect. "Does the record state the value?" sounds universal, yet it
+     encodes the training assumption that one record holds the answer.
+   - A question's meaning lived only in its wording, and its effect only in
+     where the pipeline used it.
+3. **We tried to learn before showing a solution could be written.** No round
+   checked that any program in its language could solve the transfer cases,
+   so rounds 4–5 may have searched a space with no good point in it.
+4. **The credit was wrong.** Acceptance on aggregate dev consistency let the
+   majority (lookups) veto the repair the minority (joins) needed. The right
+   credit is per case: did asking this question change the conclusion,
+   prevent an unsupported assertion, or save another question?
+
+**Astra's vocabulary proposal answers these.** Each term has a question, typed
+arguments, a typed answer, evidence, and *contrast cases* — pairs that differ
+only in the distinction the term exists to make.
+- **Testable meaning.** Contrast cases let a term's meaning be tested outside
+  any pipeline and across domains, separating meaning (does Jev make the
+  distinction reliably?) from use (does asking it help?). "General in
+  wording, not in function" becomes visible as a term failing its contrast
+  cases in a second domain.
+- **Explicit composition.** Typed answers make composition explicit, and code
+  can do the exact parts: checking that every alternative agrees, building
+  conditional answers.
+- **A routing rule.** `would_change` is the rule the core idea was missing.
+  The "tree" is not stored or learned as a structure. It is a trace built per
+  query:
+  1. what is still possible;
+  2. would the answer change between those possibilities;
+  3. only if so, what would settle it.
+
+  The shortcut comes from not asking questions whose answers could not change
+  the conclusion: Twenty Questions with a stopping rule.
+
+**Scepticism kept.** The revised single prompt transferred best in round 5,
+and an LLM carries this vocabulary implicitly. The explicit vocabulary's
+distinct value may be less accuracy than an *account*:
+- what is open, and what would settle it;
+- stopping when an open question doesn't matter;
+- doing it with cheap, separately calibrated judgments.
+
+So the tests should score the answer and the account, at a known cost.
+
+### Round 6: the representation check (designed before running)
+
+**Question.** Can a hand-written composition of a small typed vocabulary solve
+the frozen transfer set, where every learned program failed? No learning.
+
+**Vocabulary** (Jev judgments; composition in code), in
+`cells/jev/client/lib/etree6.ts`:
+
+| Term | Judgment Jev makes | Answer |
+|---|---|---|
+| `modality` | per record: is this claim a plan, an expectation, an observation, or none? | typed label |
+| `supersedes` | per record: which later record here corrects, replaces or retracts it, if any? | a record id or none (the evidence) |
+| `still_possible` | per mention: is it one of the competing alternatives the answer turns on, and do the records still leave it possible? | a set of alternatives |
+| `answer_if` | given one alternative as what holds, and the labelled, unsuperseded records: what is the answer? | an option, unresolved or conflicting |
+| `would_change` | code: do the conditional answers differ? | yes/no, with the differing pair |
+
+`refers_to` is folded into `still_possible`: a referent that could be either
+of two bookings is one more open alternative.
+
+**Composition:**
+1. Label every record's modality.
+2. Drop superseded records.
+3. Find the open alternatives.
+4. Answer under each one, or once with no assumption if there are none.
+5. If every answer is the same, that is the answer and nothing is open.
+   Otherwise answer "unresolved" and report the open question: the
+   alternatives and their conditional answers.
+
+**Term reliability.**
+- **Suites:** each Jev term is tested alone on contrast cases.
+  - **Mine:** training domains (rail, meetings, deliveries).
+  - **Independent:** two other domains, written by a separate agent that sees
+    neither the pipeline nor the transfer set.
+- **Reported:** per term and domain.
+
+**Comparisons on transfer:**
+- the seed (25% consistent);
+- the round-5 programs (3–13%);
+- the revised single prompt (60% / 38%).
+
+The single prompt is a Jev choice, which can't write an account, so the
+account is scored for the vocabulary alone:
+- on gold-unresolved cases: does it say unresolved *and* report two or more
+  alternatives whose conditional answers differ;
+- an independent judge checks those accounts against the case author's
+  rationales.
+
+**Ablations, with predictions:**
+- **− `still_possible`** (answer once, no assumption): can-ship
+  both-tolerate and one-tolerates fall, as do mixed three-plausible.
+- **− `supersedes`:** correction/with-correction falls.
+- **− `modality` labels:** three-questions planned and expected fall.
+- **− `would_change`** (commit to the likeliest alternative): overclaim rises
+  on gold-unresolved cases.
+
+**Predictions:**
+- On transfer: accuracy ≥ 60% and consistency ≥ 45%.
+- Every term ≥ 85% on its contrast cases in every domain; `still_possible`
+  the weakest.
+
+**Decision rule:**
+- **Adequate and better:** transfer consistency at least 10 points above the
+  revised prompt (≥ 48%), with the bootstrap lower bound above 38%. Learning
+  the vocabulary is then worth doing (Astra's two levels).
+- **Adequate, not better:** within 10 points of the prompt. The vocabulary is
+  justified only by its account, and only if the judge confirms the accounts
+  are right.
+- **Inadequate:** below the seed (25%). The idea fails at the representation,
+  before learning.
+
+**Caveat.** I wrote this program knowing the transfer set's families (I wrote
+the brief) and having seen one case. A positive result shows the
+representation *can* express a solution. It is a best case, not evidence that
+the solution can be learned.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
