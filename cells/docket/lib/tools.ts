@@ -5,8 +5,13 @@ import {
 import { keys, NS, put, get, list, newId, nowIso, supersede, listKeys } from './store';
 import {
   HYP_TX, EXP_TX, SEED_HYPOTHESES, PLAYBOOKS,
-  type Hypothesis, type Product, type Experiment, type Level,
+  type Hypothesis, type Product, type Experiment, type Level, type Money, type Sourcing,
 } from './model';
+import {
+  intake, fetchListing, listImages, getImage, saveImage, deleteImage, readBytes, publishable, imagePath, rightsProblem,
+  SOURCES, RIGHTS, STATUSES, type ImageSource, type ImageRights, type ImageStatus, type ProductImage,
+} from './images';
+import { deskKeys, type Supplier } from './desk';
 import { whitespaceScore, draftTargetingSpec, type Whitespace } from '../shared/whitespace';
 import { deskCall, DESK_TOOLS } from './desk';
 import { STORE_NAME, type Landing } from './landing';
@@ -61,6 +66,22 @@ function parseWhitespace(v: unknown): Whitespace | undefined {
 }
 
 const LEVELS: Level[] = ['L0', 'L1', 'L2', 'L3'];
+const PRODUCT_ID = /^(_inbox|[a-z0-9-]{1,60})$/;
+
+/** A quoted amount → Money, converted to USD at the day's ECB rate (or a given usdPerUnit). */
+async function moneyFrom(v: unknown): Promise<Money | undefined> {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Args;
+  const amount = numOpt(o.amount);
+  if (amount === undefined || amount < 0) throw new Error('amount must be a number ≥ 0');
+  const currency = (strOpt(o.currency) ?? 'USD').toUpperCase();
+  if (!validCurrency(currency)) throw new Error(`bad currency ${currency}`);
+  const given = numOpt(o.usdPerUnit);
+  const r = given ? { usdPerUnit: given, rateDate: nowIso().slice(0, 10) } : await usdPerUnit(currency);
+  return { amount, currency, usd: Math.round(amount * r.usdPerUnit * 100) / 100, usdPerUnit: r.usdPerUnit, rateDate: r.rateDate };
+}
+
+const imageView = (i: ProductImage) => ({ ...i, publishable: publishable(i), path: imagePath(i) });
 
 export async function toolCall(name: string, args: Args): Promise<Out> {
   switch (name) {
@@ -264,6 +285,168 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
       if (!id) return err(400, 'product required');
       const rows = await listSignups(id);
       return ok({ product: id, ...countSignups(rows, strOpt(args.since)), note: 'Counts only; emails stay in the cell table and are never returned by tools.' });
+    }
+
+    /* ── sourcing + images ────────────────────────────────────────── */
+    case 'set_sourcing': {
+      const id = str(args.id);
+      const p = id ? await get<Product>(keys.product(id)) : null;
+      if (!p) return err(404, `no product ${id}`);
+      const src = (typeof args.sourcing === 'object' && args.sourcing ? args.sourcing : {}) as Args;
+      const prev = p.sourcing;
+      let unitCost: Money | undefined;
+      let shipCost: Money | undefined;
+      try {
+        unitCost = src.unitCost !== undefined ? await moneyFrom(src.unitCost) : prev?.unitCost;
+        const ship = (typeof src.shipping === 'object' && src.shipping ? src.shipping : undefined) as Args | undefined;
+        shipCost = ship?.cost !== undefined ? await moneyFrom(ship.cost) : prev?.shipping?.cost;
+      } catch (e) {
+        return err(400, (e as Error).message);
+      }
+      const supplierId = src.supplierId !== undefined ? strOpt(src.supplierId) : prev?.supplierId;
+      let supplier: Supplier | null = null;
+      if (supplierId) {
+        supplier = await get<Supplier>(deskKeys.supplier(supplierId));
+        if (!supplier) return err(404, `no supplier ${supplierId}; add it with upsert_supplier first`);
+      }
+      const ship = (typeof src.shipping === 'object' && src.shipping ? src.shipping : {}) as Args;
+      const to = strOpt(ship.to)?.toUpperCase() ?? prev?.shipping?.to;
+      const next: Sourcing = {
+        ...prev,
+        supplierId,
+        listingUrl: src.listingUrl !== undefined ? strOpt(src.listingUrl) : prev?.listingUrl,
+        sku: src.sku !== undefined ? strOpt(src.sku) : prev?.sku,
+        variant: src.variant !== undefined ? strOpt(src.variant) : prev?.variant,
+        moq: src.moq !== undefined ? numOpt(src.moq) : prev?.moq,
+        unitCost,
+        shipping: (shipCost || ship.method || ship.daysMin || ship.daysMax || to || prev?.shipping) ? {
+          ...prev?.shipping,
+          cost: shipCost,
+          method: ship.method !== undefined ? strOpt(ship.method) : prev?.shipping?.method,
+          daysMin: ship.daysMin !== undefined ? numOpt(ship.daysMin) : prev?.shipping?.daysMin,
+          daysMax: ship.daysMax !== undefined ? numOpt(ship.daysMax) : prev?.shipping?.daysMax,
+          to,
+        } : undefined,
+        quoteRef: src.quoteRef !== undefined ? strOpt(src.quoteRef) : prev?.quoteRef,
+        quotedAt: strOpt(src.quotedAt) ?? (src.unitCost !== undefined || ship.cost !== undefined ? nowIso() : prev?.quotedAt),
+        notes: src.notes !== undefined ? strOpt(src.notes) : prev?.notes,
+        updatedAt: nowIso(),
+      };
+      if (next.shipping?.to && !/^[A-Z]{2}$/.test(next.shipping.to)) return err(400, 'shipping.to is an ISO country code, e.g. GB');
+      // Apply the quote to the economics (default): unit cost and shipping replace the estimate.
+      const apply = args.apply !== false;
+      const before = p.econ.contribution;
+      if (apply && (unitCost || shipCost)) {
+        next.estimateWas ??= { productCost: p.econInput.productCost, shippingCost: p.econInput.shippingCost };
+        if (unitCost) p.econInput.productCost = unitCost.usd;
+        if (shipCost) p.econInput.shippingCost = shipCost.usd;
+        p.econ = unitEconomics(p.econInput);
+        if (p.whitespace) p.whitespaceScore = whitespaceScore(p.whitespace, p.econ);
+      }
+      p.sourcing = next;
+      if (supplier) p.supplier = supplier.name;
+      if (next.listingUrl && !p.sourceUrl) p.sourceUrl = next.listingUrl;
+      p.updatedAt = nowIso();
+      await writeProduct(p);
+      if (supplier && !supplier.products.includes(p.id)) {
+        await put(deskKeys.supplier(supplier.id), { ...supplier, products: [...supplier.products, p.id], updatedAt: nowIso() }, 'docket-supplier', ['supplier', `status:${supplier.status}`], 'docket.supplier');
+      }
+      return ok({ ok: true, id: p.id, sourcing: next, applied: apply && !!(unitCost || shipCost),
+        contribution: { before, after: p.econ.contribution }, maxCPCAt1_5pct: Math.round(Math.max(p.econ.contribution, 0) * 0.015 * 1000) / 1000,
+        note: apply ? 'Experiment criteria are not re-derived automatically; re-plan any experiment still in planned if the break-even CPC moved.' : undefined });
+    }
+    case 'add_image': {
+      const product = str(args.product);
+      if (!PRODUCT_ID.test(product) || !(await get<Product>(keys.product(product)))) return err(404, `no product ${product}`);
+      const source = (strOpt(args.source) ?? 'supplier-listing') as ImageSource;
+      if (!SOURCES.includes(source)) return err(400, `source is one of ${SOURCES.join(', ')}`);
+      const rights = strOpt(args.rights) as ImageRights | undefined;
+      if (rights && !RIGHTS.includes(rights)) return err(400, `rights is one of ${RIGHTS.join(', ')}`);
+      const derivedFrom = strArr(args.derivedFrom);
+      const base = { product, source, supplierId: strOpt(args.supplierId), rights, rightsNote: strOpt(args.rightsNote), alt: strOpt(args.alt) };
+      try {
+        if (typeof args.content === 'string' && args.content) {
+          const b64 = args.content.replace(/^data:[^,]*,/, '');
+          const r = await intake(Buffer.from(b64, 'base64'), { ...base, provenance: { derivedFrom, tool: strOpt(args.tool), note: strOpt(args.note), url: strOpt(args.url) } });
+          return ok({ ok: true, duplicate: r.duplicate, image: imageView(r.image) });
+        }
+        const url = strOpt(args.url);
+        if (!url) return err(400, 'url (an image or a listing page) or content (base64) is required');
+        const f = await fetchListing(url);
+        if (f.kind === 'page') {
+          return ok({ ok: false, page: f.url, found: f.links,
+            next: f.links.length ? 'This is a page, not an image. Call add_image again with one of `found` as url and page set to this page.' : 'This page offers no image links Docket can read (it may need a browser). Download the image and pass content instead.' });
+        }
+        const r = await intake(f.bytes, { ...base, provenance: { url: f.url, page: strOpt(args.page), derivedFrom, tool: strOpt(args.tool), note: strOpt(args.note) } });
+        return ok({ ok: true, duplicate: r.duplicate, image: imageView(r.image) });
+      } catch (e) {
+        return err(400, (e as Error).message);
+      }
+    }
+    case 'list_images': {
+      const product = str(args.product);
+      if (!PRODUCT_ID.test(product)) return err(400, 'product required');
+      const all = await listImages(product);
+      const st = strOpt(args.status);
+      const rows = (st ? all.filter((i) => i.status === st) : all).map(imageView);
+      return ok({ product, images: rows, count: rows.length, publishable: rows.filter((i) => i.publishable).length,
+        rule: 'Shown on pages and offered for ads only when approved and rights are permitted or ours.' });
+    }
+    case 'set_image': {
+      const product = str(args.product);
+      const id = str(args.image);
+      const i = PRODUCT_ID.test(product) && id ? await getImage(product, id) : null;
+      if (!i) return err(404, `no image ${id} on ${product}`);
+      const status = strOpt(args.status) as ImageStatus | undefined;
+      if (status && !STATUSES.includes(status)) return err(400, `status is one of ${STATUSES.join(', ')}`);
+      const rights = strOpt(args.rights) as ImageRights | undefined;
+      if (rights && !RIGHTS.includes(rights)) return err(400, `rights is one of ${RIGHTS.join(', ')}`);
+      const next: ProductImage = {
+        ...i,
+        status: status ?? i.status,
+        rights: rights ?? i.rights,
+        rightsNote: args.rightsNote !== undefined ? strOpt(args.rightsNote) : i.rightsNote,
+        alt: args.alt !== undefined ? strOpt(args.alt) : i.alt,
+        primary: typeof args.primary === 'boolean' ? args.primary : i.primary,
+        updatedAt: nowIso(),
+      };
+      // Rights withdrawn (set back to unknown) with no explicit status: the image comes off pages.
+      // An explicit request to approve with unknown rights is refused below.
+      if (!status && rights === 'unknown' && next.status === 'approved') next.status = 'candidate';
+      const problem = rightsProblem(next);
+      if (problem) return err(400, problem);
+      if (next.primary && next.status !== 'approved') return err(400, 'only an approved image can be primary');
+      const move = strOpt(args.moveTo);
+      if (move) {
+        if (!PRODUCT_ID.test(move) || !(await get<Product>(keys.product(move)))) return err(404, `no product ${move}`);
+        if (await getImage(move, id)) return err(409, `${move} already has image ${id}`);
+        await saveImage({ ...next, product: move, primary: false });
+        await deleteImage(product, id, [move]);
+        return ok({ ok: true, moved: { from: product, to: move }, image: imageView({ ...next, product: move, primary: false }) });
+      }
+      if (next.primary && !i.primary) {
+        for (const o of await listImages(product)) if (o.primary && o.id !== id) await saveImage({ ...o, primary: false, updatedAt: nowIso() });
+      }
+      await saveImage(next);
+      return ok({ ok: true, image: imageView(next) });
+    }
+    case 'image_preview': {
+      const product = str(args.product);
+      const id = str(args.image);
+      const i = PRODUCT_ID.test(product) && id ? await getImage(product, id) : null;
+      if (!i) return err(404, `no image ${id} on ${product}`);
+      const bytes = await readBytes(i.id);
+      if (!bytes) return err(410, 'image bytes are missing');
+      return ok({ image: imageView(i), mime: i.mime, base64: bytes.toString('base64') });
+    }
+    case 'delete_image': {
+      const product = str(args.product);
+      const id = str(args.image);
+      const i = PRODUCT_ID.test(product) && id ? await getImage(product, id) : null;
+      if (!i) return err(404, `no image ${id} on ${product}`);
+      const others = (await list<Product>(`${NS}/product/`)).map((p) => p.id);
+      await deleteImage(product, id, [...others, '_inbox']);
+      return ok({ ok: true, deleted: id });
     }
 
     /* ── experiments ──────────────────────────────────────────────── */
@@ -515,6 +698,18 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, landing: { type: 'object', properties: { published: { type: 'boolean' }, headline: { type: 'string' }, sub: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, priceUsd: { type: 'number' }, priceGbp: { type: 'number' } } } }, required: ['id', 'landing'] } },
   { name: 'signups', kind: 'read', description: 'Waitlist signup counts for a product by variant and country (never emails). Feed into log_observation signups.',
     inputSchema: { type: 'object', properties: { product: { type: 'string' }, since: { type: 'string', description: 'ISO time; count only signups at or after it' } }, required: ['product'] } },
+  { name: 'set_sourcing', kind: 'act', description: "Record where a product would come from: supplierId (a desk supplier), listingUrl, sku, variant, moq, unitCost {amount, currency}, shipping {cost {amount, currency}, method, daysMin, daysMax, to}, quoteRef, notes. Merges. Quoted costs are converted to USD at the day's ECB rate and, unless apply is false, replace productCost/shippingCost in the economics (the estimate they replaced is kept).",
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, sourcing: { type: 'object' }, apply: { type: 'boolean' } }, required: ['id', 'sourcing'] } },
+  { name: 'add_image', kind: 'act', description: 'Take in a product image: url (an image, or a listing page, which returns the image links it offers) or content (base64). Bytes are checked (JPEG/PNG/WebP, short edge ≥ 300px, ≤ 3 MB), metadata (EXIF/XMP/text) stripped, and stored in Docket\'s own table as a candidate. Rights default to unknown (ours for sample-photo).',
+    inputSchema: { type: 'object', properties: { product: { type: 'string' }, url: { type: 'string' }, content: { type: 'string', description: 'base64 image bytes' }, page: { type: 'string', description: 'the listing page the image was found on' }, source: { type: 'string', enum: SOURCES }, supplierId: { type: 'string' }, rights: { type: 'string', enum: RIGHTS }, rightsNote: { type: 'string' }, alt: { type: 'string' }, derivedFrom: { type: 'array', items: { type: 'string' } }, tool: { type: 'string' }, note: { type: 'string' } }, required: ['product'] } },
+  { name: 'list_images', kind: 'read', description: "A product's images with provenance, rights, status and whether each is publishable (approved and rights permitted or ours). Product _inbox holds supplier-mail images not yet assigned.",
+    inputSchema: { type: 'object', properties: { product: { type: 'string' }, status: { type: 'string', enum: STATUSES } }, required: ['product'] } },
+  { name: 'set_image', kind: 'act', description: 'Review an image: status (candidate|approved|rejected), rights (unknown|permitted|ours; permitted needs rightsNote with the evidence), primary (the page image), alt, moveTo (assign to another product). Approval requires known rights.',
+    inputSchema: { type: 'object', properties: { product: { type: 'string' }, image: { type: 'string' }, status: { type: 'string', enum: STATUSES }, rights: { type: 'string', enum: RIGHTS }, rightsNote: { type: 'string' }, primary: { type: 'boolean' }, alt: { type: 'string' }, moveTo: { type: 'string' } }, required: ['product', 'image'] } },
+  { name: 'image_preview', kind: 'read', description: 'The stored (stripped) bytes of one image as base64, for review before approval.',
+    inputSchema: { type: 'object', properties: { product: { type: 'string' }, image: { type: 'string' } }, required: ['product', 'image'] } },
+  { name: 'delete_image', kind: 'act', description: 'Delete an image record (and its bytes when no other product uses them).',
+    inputSchema: { type: 'object', properties: { product: { type: 'string' }, image: { type: 'string' } }, required: ['product', 'image'] } },
   { name: 'create_experiment', kind: 'act', description: 'Plan an experiment against a hypothesis. Kill/success criteria default from the level\'s playbook, derived from the first product\'s economics.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, hypothesis: { type: 'string' }, products: { type: 'array', items: { type: 'string' } }, level: { type: 'string', enum: LEVELS }, channel: { type: 'string' }, design: { type: 'string' }, variants: { type: 'array', items: { type: 'string' } }, budgetCap: { type: 'number' }, assumedCvr: { type: 'number' }, kill: criteriaSchema, success: criteriaSchema }, required: ['title'] } },
   { name: 'set_experiment_status', kind: 'act', description: 'planned→running→(paused|done|killed). Record learnings when closing.',

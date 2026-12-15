@@ -32,6 +32,35 @@ export const FORWARD_CAPS = { perOwnerPerHour: 200, repliesPerOwnerPerHour: 100 
 /** Attachments beyond this total are left out of a forwarded copy (SES's raw limit is 10 MB after encoding). */
 export const FORWARD_ATTACHMENT_BYTES = 7 * 1024 * 1024;
 
+/**
+ * Image attachments passed INLINE to a cell's onMail (base64 `content` on the
+ * attachment entry), so a cell can keep a supplier's product photo without a
+ * read path into the mail bucket. Only these types, and only up to this many
+ * bytes in total (the cell call is a synchronous invoke, capped at 6 MB);
+ * larger or other attachments stay references.
+ */
+export const CELL_INLINE_IMAGE_TYPES = /^image\/(jpeg|pjpeg|png|webp)$/i;
+export const CELL_INLINE_IMAGE_BYTES = 3 * 1024 * 1024;
+
+/** The message as a cell receives it: small image attachments carry their bytes. */
+export async function withInlineImages(value: EmailMessage, deps: Pick<DeliverDeps, 'getObject' | 'log'>): Promise<EmailMessage & { attachments: Array<EmailMessage['attachments'][number] & { content?: string }> }> {
+  let budget = CELL_INLINE_IMAGE_BYTES;
+  const attachments: Array<EmailMessage['attachments'][number] & { content?: string }> = [];
+  for (const a of value.attachments) {
+    if (!CELL_INLINE_IMAGE_TYPES.test(a.type || '') || !a.ref || a.size > budget) { attachments.push(a); continue; }
+    try {
+      const bytes = await deps.getObject(a.ref);
+      if (bytes.length > budget) { attachments.push(a); continue; }
+      budget -= bytes.length;
+      attachments.push({ ...a, content: bytes.toString('base64') });
+    } catch (err) {
+      deps.log({ msg: 'cell: image attachment unreadable, passed as a reference', ref: a.ref, error: (err as Error).message });
+      attachments.push(a);
+    }
+  }
+  return { ...value, attachments };
+}
+
 /** What the message carries; matches the `email` fact value. */
 export interface EmailMessage {
   from: { address: string; name?: string };
@@ -105,7 +134,7 @@ export async function deliverMessage(
       // cell could not take is never lost: without a `fact` destination it is
       // written as a fact anyway, marked with the cell's error.
       try {
-        const reply = await deps.callCell(row.cellId!, row.owner!, { address, message: value });
+        const reply = await deps.callCell(row.cellId!, row.owner!, { address, message: await withInlineImages(value, deps) });
         done.push('cell');
         // Shape only (never values: a reply may echo mail content).
         const shape = reply && typeof reply === 'object' ? Object.keys(reply as object).slice(0, 12) : typeof reply;

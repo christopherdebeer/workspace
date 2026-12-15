@@ -15,7 +15,7 @@ read another service's database — they call its commands or react to its event
   - `ui.ts` - passkey authorize/device-approval HTML page
 - `mail/` - Mail (ADR-0101): routeless; `sendSystem` (platform mail from no-reply@, peers only) + `resolveAddress`; gateway tools `mint`/`addresses`/`retire`/`allow`/`intake`/`approve`/`deliver`/`claim`/`grantVanity`; `peekApproval`/`approveByToken` for auth's held-mail page; handles `auth.email.verified` (owner's default sender); subscribed to the `PlatformAlarms` SNS topic and mails each alarm to admins (`alarms.ts`)
   - `inbound.ts` - recipient resolution; `receive.ts` - parse (mailparser), reply relay, intake modes (owner/screen/open, hold queue)
-  - `deliver.ts` - destinations: forward (with reply threads), fact (`mail.received` → workspace), cell `onMail`; held notices; `relay.ts` - MIME composition (nodemailer)
+  - `deliver.ts` - destinations: forward (with reply threads), fact (`mail.received` → workspace), cell `onMail` (small JPEG/PNG/WebP attachments passed inline as base64, ≤ 3 MB total); held notices; `relay.ts` - MIME composition (nodemailer)
   - `address.ts` - readable random IDs (themed word list), vanity policy, reserved/system names
   - `templates.ts` - verify/recovery/signin/notice; `store.ts` - address rows + rate counters; `ses.ts` - lazy SES client (`__setSes`)
 - `domains/` - Storefront hosts (ADR-0096 A1): routeless; gateway tools `claim`/`verify`/`domains`/`release` attach a customer domain to a cell's `/w/*` + `/_public/*` as a tenant of the multi-tenant storefront distribution (CloudFront-managed cert, no deploy per domain)

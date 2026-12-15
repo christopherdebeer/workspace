@@ -23,7 +23,7 @@ That is why low-price-point dropshipping mostly fails. The lab bakes this check 
 |---|---|
 | Source | `cells/docket/` (`index.ts`, `lib/{store,model,tools}.ts`, `shared/econ.ts`, `client/main.tsx`) |
 | Page | https://parc.land/@c15r/docket/ with two tabs: **Calculator** (offline, runs `shared/econ`) and **Lab** (sign in) |
-| Tests | `tests/docket-*.test.ts` (econ, fx, landing, mail) |
+| Tests | `tests/docket-*.test.ts (images: docket-images.test.ts)` (econ, fx, landing, mail) |
 | Facts | `docket/hyp/<id>`, `docket/product/<id>`, `docket/exp/<id>`, `docket/obs/<exp>/<id>` (types `ds-*`, `types.json`) |
 | Writes | Organ path (asynchronous), with `@c15r/docket` provenance |
 
@@ -46,6 +46,48 @@ That is why low-price-point dropshipping mostly fails. The lab bakes this check 
   - `retire`: reversible supersede; an experiment cascades to its observations
   - `set_currency`: pins the ad account's currency and its USD rate at launch (see Currency below)
   - `set_landing`, `signups`: waitlist pages and their counts (emails stay in the cell's own table)
+  - `set_sourcing`: the supplier quote behind a product (see Sourcing below)
+  - `add_image`, `list_images`, `set_image`, `image_preview`, `delete_image`: product images with provenance and rights (see Images below)
+
+**Sourcing.** `set_sourcing {id, sourcing}` records where a product would
+actually come from: the desk supplier, listing URL, SKU and variant, MOQ, the
+quoted unit cost and shipping (cost, method, days, destination country), and
+where the quote came from. Quotes are kept in their own currency and converted
+to USD at that day's ECB rate. By default they replace `productCost` and
+`shippingCost` in the economics. The estimate they replaced is kept in
+`estimateWas`, for H4's modelled-versus-realised comparison. Experiment
+criteria are not re-derived automatically.
+
+**Images.** Bytes and metadata live in the cell's own table, never in the
+substrate. The rows are `image#<product>` and `imgdata#<id>`, chunked.
+
+- **Intake** (`add_image`):
+  - Input is a URL (an image, or a listing page, which returns the image links
+    it offers) or base64 content.
+  - The format is identified from the bytes: JPEG, PNG and WebP only.
+  - The short edge must be at least 300px, and the image at most 3 MB.
+  - EXIF, XMP, IPTC and text metadata are stripped; the pixels are unchanged.
+  - The id is a content hash, so the same picture is taken in once.
+- **Rights:**
+  - Every image starts as a `candidate`.
+  - Rights default to `unknown`. They default to `ours` for our own
+    sample photos and for generations not derived from someone else's image.
+  - An image is shown on a page, or offered for ads, only when it is `approved`
+    AND its rights are `permitted` (with a `rightsNote` giving the evidence) or
+    `ours`.
+  - Approval with unknown rights is refused.
+  - Rights are checked on every request. Setting rights back to `unknown`
+    takes the image down at once.
+- **Supplier email:**
+  - Image attachments on supplier-channel mail become candidates with
+    unknown rights. They land on the supplier's only product, or in the
+    `_inbox` product for assignment with `set_image {moveTo}`.
+  - This needs the mail service to pass small images inline (platform change
+    in `services/mail/deliver.ts`). Until that is deployed, the event lists
+    them as `notInline`.
+- **Serving:** published pages show the primary image plus up to three more.
+  Images are served at `/w/<product>/i/<id>.<ext>`, which works on storefront
+  hosts.
 
 **Currency.** Economics, criteria and write-ups are in **USD**, to match the
 literature. The Meta ad account bills in **GBP**, and an account's currency

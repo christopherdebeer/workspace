@@ -12,9 +12,12 @@
  * onMail is called by the mail service as the owner, once, with no retry.
  * It writes the event and touches the supplier/account, and replies
  * {forward: true} for mail a human must see that Docket must not keep.
- * Nothing here takes an action on a platform or with a supplier.
+ * Nothing here takes an action on a platform or with a supplier. Image
+ * attachments on supplier mail become CANDIDATE product images (rights
+ * unknown, never shown until reviewed with set_image).
  */
 import { put, get, list, newId, nowIso, NS } from './store';
+import { intake } from './images';
 import { triage, domainOf, domainMatches, platformOf, type MailIn, type Purpose, type Severity, type Triage } from '../shared/mail';
 
 type Args = Record<string, unknown>;
@@ -89,6 +92,8 @@ export interface DeskEvent extends Omit<Triage, 'forward'> {
   supplierId?: string;
   accountId?: string;
   forwarded: boolean;
+  /** Supplier-mail images: taken in as candidates, named but not passed inline, or refused. */
+  images?: { product: string; added: string[]; notInline: string[]; refused: Array<{ name: string; reason: string }> };
   status: 'open' | 'ack' | 'resolved';
   note?: string;
 }
@@ -151,6 +156,32 @@ export function plan(
   return { event, forward, supplier, account };
 }
 
+export const IMAGE_TYPES = /^image\/(jpeg|jpg|pjpeg|png|webp)$/i;
+/** Where a supplier's emailed image lands: its only product, else the _inbox for assignment. */
+export const imageProductFor = (supplier?: Supplier) => (supplier?.products.length === 1 ? supplier.products[0] : '_inbox');
+
+/** Take supplier-mail image attachments in as candidates; never throws (mail delivery is not retried). */
+export async function mailImages(msg: MailIn, event: DeskEvent, supplier: Supplier | undefined): Promise<DeskEvent['images']> {
+  const imgs = (msg.attachments ?? []).filter((a) => IMAGE_TYPES.test(a.type ?? ''));
+  if (event.purpose !== 'supplier' || !imgs.length) return undefined;
+  const product = imageProductFor(supplier);
+  const out = { product, added: [] as string[], notInline: [] as string[], refused: [] as Array<{ name: string; reason: string }> };
+  for (const a of imgs.slice(0, 10)) {
+    const name = (a.name || 'image').slice(0, 120);
+    if (!a.content) { out.notInline.push(name); continue; }
+    try {
+      const r = await intake(Buffer.from(a.content, 'base64'), {
+        product, source: 'supplier-email', supplierId: supplier?.id,
+        provenance: { mail: { from: event.from.address, subject: event.subject?.slice(0, 200), receivedAt: event.at, sesMessageId: msg.sesMessageId, name } },
+      });
+      out.added.push(r.image.id);
+    } catch (e) {
+      out.refused.push({ name, reason: (e as Error).message.slice(0, 200) });
+    }
+  }
+  return out;
+}
+
 export async function deskCall(name: string, args: Args): Promise<Out | null> {
   switch (name) {
     case 'onMail': {
@@ -163,10 +194,12 @@ export async function deskCall(name: string, args: Args): Promise<Out | null> {
       ]);
       const at = message.receivedAt || nowIso();
       const p = plan({ ...message, subject: message.subject ?? '', text: message.text ?? '' }, channel, local, suppliers, accounts, at);
+      const images = await mailImages(message, p.event, p.supplier);
+      if (images) p.event.images = images;
       await writeEvent(p.event);
       if (p.supplier) await writeSupplier(p.supplier);
       if (p.account) await writeAccount(p.account);
-      return ok({ ok: true, event: p.event.id, category: p.event.category, severity: p.event.severity, forward: p.forward });
+      return ok({ ok: true, event: p.event.id, category: p.event.category, severity: p.event.severity, forward: p.forward, images: images ? { product: images.product, added: images.added.length, notInline: images.notInline.length, refused: images.refused.length } : undefined });
     }
 
     case 'register_channel': {

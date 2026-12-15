@@ -53,7 +53,36 @@ export interface Product {
   whitespaceScore?: WhitespaceScore;
   /** Buyer-facing waitlist page copy (lib/landing); a page exists only when published. */
   landing?: Landing;
+  /** Where it would actually come from, at what quoted cost (replaces the econ estimate when applied). */
+  sourcing?: Sourcing;
   createdAt: string;
+  updatedAt: string;
+}
+
+/** An amount as quoted, with its USD value at the rate on the day it was recorded. */
+export interface Money {
+  amount: number;
+  currency: string;
+  usd: number;
+  usdPerUnit: number;
+  rateDate: string;
+}
+
+export interface Sourcing {
+  /** A desk supplier (docket/supplier/<id>). */
+  supplierId?: string;
+  listingUrl?: string;
+  sku?: string;
+  variant?: string;
+  moq?: number;
+  unitCost?: Money;
+  shipping?: { cost?: Money; method?: string; daysMin?: number; daysMax?: number; to?: string };
+  /** Where the quote came from (a desk event id, a mail subject, a chat). */
+  quoteRef?: string;
+  quotedAt?: string;
+  notes?: string;
+  /** The econ estimate this quote replaced, kept for H4 (modelled vs realised). */
+  estimateWas?: { productCost: number; shippingCost?: number };
   updatedAt: string;
 }
 
