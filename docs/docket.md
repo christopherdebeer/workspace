@@ -23,7 +23,7 @@ That is why low-price-point dropshipping mostly fails. The lab bakes this check 
 |---|---|
 | Source | `cells/docket/` (`index.ts`, `lib/{store,model,tools}.ts`, `shared/econ.ts`, `client/main.tsx`) |
 | Page | https://parc.land/@c15r/docket/ with two tabs: **Calculator** (offline, runs `shared/econ`) and **Lab** (sign in) |
-| Tests | `tests/docket-econ.test.ts` |
+| Tests | `tests/docket-*.test.ts` (econ, fx, landing, mail) |
 | Facts | `docket/hyp/<id>`, `docket/product/<id>`, `docket/exp/<id>`, `docket/obs/<exp>/<id>` (types `ds-*`, `types.json`) |
 | Writes | Organ path (asynchronous), with `@c15r/docket` provenance |
 
@@ -44,6 +44,28 @@ That is why low-price-point dropshipping mostly fails. The lab bakes this check 
   - `log_observation`: increments; batch via `observations[]`
   - `evaluate`: aggregates observations; Wilson 95% intervals on CTR and CVR; decision `kill | scale | continue | stop-budget`; per-variant breakdown; records the decision
   - `retire`: reversible supersede; an experiment cascades to its observations
+  - `set_currency`: pins the ad account's currency and its USD rate at launch (see Currency below)
+  - `set_landing`, `signups`: waitlist pages and their counts (emails stay in the cell's own table)
+
+**Currency.** Economics, criteria and write-ups are in **USD**, to match the
+literature. The Meta ad account bills in **GBP**, and an account's currency
+cannot be changed.
+
+- **The launch rate is pinned.** `set_currency {experiment, account: 'GBP'}`
+  pins an ECB reference rate (via frankfurter.dev) on the experiment while it is
+  planned. It returns the budget cap and the money thresholds in GBP, for
+  setting up the ad account.
+- **Spend is logged as charged.** Observations record GBP as billed, and each
+  is stamped with that day's rate (`currency`, `usdPerUnit`, `fxSource`).
+- **`evaluate` gives three views of the same data:**
+  - *Verdict:* judged in USD at the pinned rate, so a mid-test move in sterling
+    cannot flip it.
+  - *Research:* USD at each day's observed rate (`metricsAtObservedRates`).
+  - *Platform:* GBP as charged (`metricsAsCharged`).
+- **Nothing is converted 1:1.** Money with no usable rate is left out and
+  counted.
+- **`markets`** records the target countries. They decide which benchmarks a
+  result can be compared with; the billing currency does not.
 
 **Experiment ladder:**
 

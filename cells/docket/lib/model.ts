@@ -1,4 +1,5 @@
 import type { Landing } from './landing';
+import type { ExperimentCurrency } from '../shared/fx';
 /** Fact shapes + lifecycles + the seed programme for @c15r/docket. */
 import type { Criterion, EconInput, EconResult, Evaluation } from '../shared/econ';
 import type { Whitespace, WhitespaceScore } from '../shared/whitespace';
@@ -67,7 +68,12 @@ export interface Experiment {
   channel?: string;
   design?: string;
   variants?: string[];
+  /** In USD, like every criterion. */
   budgetCap?: number;
+  /** The ad account's currency and the rate pinned at launch (shared/fx). */
+  currency?: ExperimentCurrency;
+  /** Target countries (ISO 3166 alpha-2): which benchmarks the results compare with. */
+  markets?: string[];
   kill: Criterion[];
   success: Criterion[];
   status: string;

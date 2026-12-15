@@ -11,6 +11,8 @@ import { whitespaceScore, draftTargetingSpec, type Whitespace } from '../shared/
 import { deskCall, DESK_TOOLS } from './desk';
 import { STORE_NAME, type Landing } from './landing';
 import { listSignups, countSignups } from './signups';
+import { toBase, inCurrency, localPlan, validCurrency, BASE, type ExperimentCurrency } from '../shared/fx';
+import { usdPerUnit } from './fx';
 
 type Args = Record<string, unknown>;
 type Out = { statusCode: number; body: unknown };
@@ -306,6 +308,7 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
       if (!e) return err(404, `no experiment ${exp}`);
       const batch = Array.isArray(args.observations) ? (args.observations as Args[]) : [args];
       const written: string[] = [];
+      const fxWarnings: string[] = [];
       for (const a of batch) {
         const o: Observation = { at: strOpt(a.at) ?? nowIso() };
         for (const f of ['impressions', 'clicks', 'spend', 'sessions', 'addToCart', 'signups', 'orders', 'revenue'] as const) {
@@ -315,17 +318,39 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
         o.channel = strOpt(a.channel) ?? e.channel;
         o.variant = strOpt(a.variant);
         o.note = strOpt(a.note);
+        // Money is recorded as the platform charged it, with that day's rate.
+        const cur = (strOpt(a.currency) ?? e.currency?.account ?? BASE).toUpperCase();
+        if (!validCurrency(cur)) return err(400, `bad currency ${cur}`);
+        if (cur !== BASE && (o.spend !== undefined || o.revenue !== undefined)) {
+          o.currency = cur;
+          const given = numOpt(a.usdPerUnit);
+          if (given !== undefined && given > 0) {
+            o.usdPerUnit = given;
+            o.fxSource = 'given';
+          } else {
+            try {
+              const r = await usdPerUnit(cur, o.at.slice(0, 10));
+              o.usdPerUnit = r.usdPerUnit;
+              o.fxSource = `${r.source} ${r.rateDate}`;
+            } catch (x) {
+              fxWarnings.push(`no ${cur} rate for ${o.at.slice(0, 10)} (${(x as Error).message}); evaluation uses the pinned rate`);
+            }
+          }
+        }
         const id = newId();
         await put(keys.obs(e.id, id), o, 'docket-observation', ['observation', `exp:${e.id}`], 'docket.observe');
         written.push(keys.obs(e.id, id));
       }
-      return ok({ ok: true, written, note: 'Writes are applied asynchronously; evaluate a moment later.' });
+      return ok({ ok: true, written, ...(fxWarnings.length ? { fxWarnings } : {}), note: 'Writes are applied asynchronously; evaluate a moment later.' });
     }
     case 'evaluate': {
       const id = str(args.experiment);
       const e = id ? await get<Experiment>(keys.exp(id)) : null;
       if (!e) return err(404, `no experiment ${id}`);
-      const obs = await list<Observation>(`${NS}/obs/${e.id}/`);
+      const all = await list<Observation>(`${NS}/obs/${e.id}/`);
+      // Verdicts are judged in USD at the PINNED launch rate, so FX moves cannot flip them.
+      const pinned = toBase(all, 'pinned', e.currency);
+      const obs = pinned.observations;
       const variant = strOpt(args.variant);
       const scoped = variant ? obs.filter((o) => o.variant === variant) : obs;
       const product = e.products?.[0] ? await get<Product>(keys.product(e.products[0])) : null;
@@ -334,13 +359,55 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
       const variants = [...new Set(obs.map((o) => o.variant).filter((v): v is string => !!v))];
       const byVariant = variant ? undefined : Object.fromEntries(variants.map((v) => [v,
         evaluate(obs.filter((o) => o.variant === v), { contribution: product?.econ.contribution }).metrics]));
+      // Research view: USD at each day's observed rate; platform view: as charged.
+      const rawScoped = variant ? all.filter((o) => o.variant === variant) : all;
+      const observed = toBase(rawScoped, 'observed', e.currency);
+      const currency = e.currency || all.some((o) => (o.currency ?? BASE) !== BASE)
+        ? {
+            base: BASE,
+            verdictsAt: e.currency ? `pinned ${e.currency.account}→USD ${e.currency.usdPerUnit} (${e.currency.rateDate})` : 'no pinned rate',
+            metricsAtObservedRates: evaluate(observed.observations, { contribution: product?.econ.contribution }).metrics,
+            ...(e.currency ? { metricsAsCharged: { currency: e.currency.account, ...evaluate(inCurrency(rawScoped, e.currency.account), {}).metrics } } : {}),
+            warnings: [...new Set([...pinned.warnings, ...observed.warnings])],
+            unconverted: pinned.unconverted,
+          }
+        : undefined;
       if (!variant && args.record !== false) {
         e.lastEvaluation = { at: nowIso(), decision: ev.decision, reasons: ev.reasons, budgetUsed: ev.budgetUsed, metrics: ev.metrics };
         e.updatedAt = nowIso();
         await writeExp(e);
       }
-      return ok({ experiment: e.id, observations: scoped.length, ...ev, ...(byVariant ? { byVariant } : {}),
-        note: 'Decision is a recommendation; spend changes stay human-approved.' });
+      return ok({ experiment: e.id, observations: scoped.length, ...ev, ...(byVariant ? { byVariant } : {}), ...(currency ? { currency } : {}),
+        note: 'Metrics and decision are in USD. Decision is a recommendation; spend changes stay human-approved.' });
+    }
+    case 'set_currency': {
+      const id = str(args.experiment);
+      const e = id ? await get<Experiment>(keys.exp(id)) : null;
+      if (!e) return err(404, `no experiment ${id}`);
+      const account = str(args.account).toUpperCase();
+      if (!validCurrency(account)) return err(400, 'account must be an ISO 4217 code, e.g. GBP');
+      // Re-pinning mid-test would move the thresholds under a running test.
+      if (e.status !== 'planned' && args.force !== true) return err(409, `experiment is ${e.status}; the rate is pinned at launch (pass force:true to re-pin anyway)`);
+      let pin: ExperimentCurrency;
+      const given = numOpt(args.usdPerUnit);
+      if (given !== undefined) {
+        if (!(given > 0)) return err(400, 'usdPerUnit must be > 0');
+        pin = { account, usdPerUnit: given, rateDate: strOpt(args.date) ?? nowIso().slice(0, 10), source: 'given', pinnedAt: nowIso() };
+      } else {
+        try {
+          const r = await usdPerUnit(account, strOpt(args.date));
+          pin = { account, usdPerUnit: r.usdPerUnit, rateDate: r.rateDate, source: r.source, pinnedAt: nowIso() };
+        } catch (x) {
+          return err(502, `${(x as Error).message}; pass usdPerUnit to pin a rate by hand`);
+        }
+      }
+      e.currency = pin;
+      const markets = strArr(args.markets)?.map((m) => m.toUpperCase()).filter((m) => /^[A-Z]{2}$/.test(m));
+      if (markets?.length) e.markets = markets;
+      e.updatedAt = nowIso();
+      await writeExp(e);
+      return ok({ ok: true, experiment: e.id, currency: pin, markets: e.markets, local: localPlan(e, pin),
+        note: `Criteria stay in USD and are judged at this rate. Use the local figures to configure the ad account in ${account}. Log spend as charged (currency defaults to ${account}); each observation is stamped with its day's rate.` });
     }
     case 'list_experiments': {
       const status = strOpt(args.status);
@@ -356,7 +423,7 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
       const e = id ? await get<Experiment>(keys.exp(id)) : null;
       if (!e) return err(404, `no experiment ${id}`);
       const obs = await list<Observation>(`${NS}/obs/${e.id}/`);
-      return ok({ experiment: e, observations: obs.sort((a, b) => (a.at < b.at ? -1 : 1)) });
+      return ok({ experiment: e, ...(e.currency ? { local: localPlan(e, e.currency) } : {}), observations: obs.sort((a, b) => (a.at < b.at ? -1 : 1)) });
     }
     case 'overview': {
       const [hs, ps, es] = await Promise.all([
@@ -417,6 +484,8 @@ const obsProps = {
   at: { type: 'string' }, channel: { type: 'string' }, variant: { type: 'string' },
   impressions: { type: 'number' }, clicks: { type: 'number' }, spend: { type: 'number' }, sessions: { type: 'number' },
   addToCart: { type: 'number' }, signups: { type: 'number' }, orders: { type: 'number' }, revenue: { type: 'number' }, note: { type: 'string' },
+  currency: { type: 'string', description: "ISO 4217 currency of spend/revenue as charged (default: the experiment's account currency, else USD)" },
+  usdPerUnit: { type: 'number', description: "USD per 1 unit of currency; omitted → that day's ECB reference rate" },
 };
 
 export const TOOLS = [
@@ -450,7 +519,9 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, hypothesis: { type: 'string' }, products: { type: 'array', items: { type: 'string' } }, level: { type: 'string', enum: LEVELS }, channel: { type: 'string' }, design: { type: 'string' }, variants: { type: 'array', items: { type: 'string' } }, budgetCap: { type: 'number' }, assumedCvr: { type: 'number' }, kill: criteriaSchema, success: criteriaSchema }, required: ['title'] } },
   { name: 'set_experiment_status', kind: 'act', description: 'planned→running→(paused|done|killed). Record learnings when closing.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: Object.keys(EXP_TX) }, learnings: { type: 'string' } }, required: ['id', 'status'] } },
-  { name: 'log_observation', kind: 'act', description: 'Log metrics for an experiment (one, or a batch via observations[]). Counts are increments, not cumulative totals.',
+  { name: 'set_currency', kind: 'act', description: "Pin an experiment's ad-account currency and its USD rate at launch (ECB reference rate unless usdPerUnit is given). Criteria stay in USD and are judged at the pinned rate; returns the budget cap and thresholds in the account currency for setting up the ad account. Optional markets: target countries. Only while planned unless force.",
+    inputSchema: { type: 'object', properties: { experiment: { type: 'string' }, account: { type: 'string', description: 'e.g. GBP' }, usdPerUnit: { type: 'number' }, date: { type: 'string', description: 'YYYY-MM-DD rate date (default latest)' }, markets: { type: 'array', items: { type: 'string' } }, force: { type: 'boolean' } }, required: ['experiment', 'account'] } },
+  { name: 'log_observation', kind: 'act', description: 'Log metrics for an experiment (one, or a batch via observations[]). Counts are increments, not cumulative totals. Money is logged as charged, in the ad account currency (default: the pinned one); each observation is stamped with that day\u2019s USD rate.',
     inputSchema: { type: 'object', properties: { experiment: { type: 'string' }, ...obsProps, observations: { type: 'array', items: { type: 'object', properties: obsProps } } }, required: ['experiment'] } },
   { name: 'evaluate', kind: 'act', description: 'Aggregate observations, check kill/success criteria (with 95% intervals on CTR/CVR), recommend kill|scale|continue|stop-budget, break down by variant, and record the decision on the experiment.',
     inputSchema: { type: 'object', properties: { experiment: { type: 'string' }, variant: { type: 'string' }, record: { type: 'boolean' } }, required: ['experiment'] } },

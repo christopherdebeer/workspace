@@ -194,6 +194,11 @@ export interface Observation {
   orders?: number;
   revenue?: number;
   note?: string;
+  /** ISO 4217 currency of `spend`/`revenue` as reported by the platform (default USD). */
+  currency?: string;
+  /** USD per 1 unit of `currency` on the observation's day, with its source. */
+  usdPerUnit?: number;
+  fxSource?: string;
 }
 
 export type MetricName =
