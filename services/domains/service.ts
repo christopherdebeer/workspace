@@ -39,6 +39,7 @@ import {
   parseCellRef,
   pointsAt,
   dnsInstructions,
+  covers,
   type DomainRecord,
 } from './host';
 import { createDynamoDomainStore, createMemoryDomainStore, type DomainStore } from './store';
@@ -161,9 +162,22 @@ async function verify(input: { host?: unknown }, ctx: ServiceContext) {
     } else {
       r.certificate = cert?.status;
       const domainActive = t.domains.some((d) => d.domain === r.host && d.status === 'active');
-      if (cert?.status === 'issued' && domainActive) {
-        r.state = 'live';
-        r.detail = t.status && t.status !== 'Deployed' ? 'Live; edge locations are still picking up the change.' : undefined;
+      if (cert?.status === 'issued' && cert.arn && t.certificateArn !== cert.arn) {
+        // Issued is not attached: the tenant keeps presenting the distribution's
+        // certificate until it is told to use its own (measured on the first host).
+        await e.attachCertificate(r.tenantId, cert.arn);
+        r.state = 'provisioning';
+        r.detail = 'Certificate issued and now attached to the domain; the edge picks it up within minutes. Run domains.verify to check.';
+      } else if (cert?.status === 'issued' && domainActive) {
+        // Live means a real handshake on the host presents a certificate for it.
+        const names = await e.presentedNames(r.host);
+        if (covers(names, r.host)) {
+          r.state = 'live';
+          r.detail = undefined;
+        } else {
+          r.state = 'provisioning';
+          r.detail = `Certificate issued and attached; the edge still presents ${names.length ? names.join(', ') : 'no certificate'} for ${r.host}. Run domains.verify again shortly.`;
+        }
       } else if (cert && ['failed', 'validation-timed-out', 'revoked', 'expired'].includes(cert.status ?? '')) {
         r.state = 'failed';
         r.detail = `Certificate ${cert.status}. Check the DNS record still points at ${endpoint()}, then release and claim again.`;

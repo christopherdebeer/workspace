@@ -4,6 +4,7 @@
  * service logic is tested without either. The SDK loads lazily.
  */
 import { promises as dns } from 'node:dns';
+import * as tls from 'node:tls';
 import type { DnsAnswers } from './host';
 
 export interface TenantView {
@@ -13,9 +14,12 @@ export interface TenantView {
   /** CloudFront's own status for the tenant (e.g. InProgress, Deployed). */
   status?: string;
   domains: { domain: string; status?: string }[];
+  /** The certificate the tenant itself presents (Customizations.Certificate). */
+  certificateArn?: string;
 }
 
 export interface CertView {
+  arn?: string;
   status?: string;
   validation?: { domain?: string; redirectFrom?: string; redirectTo?: string }[];
 }
@@ -26,6 +30,10 @@ export interface Edge {
   getTenant(id: string): Promise<TenantView | undefined>;
   findTenantByDomain(host: string): Promise<TenantView | undefined>;
   certificate(id: string): Promise<CertView | undefined>;
+  /** Point the tenant at a certificate, keeping every other tenant setting. */
+  attachCertificate(id: string, arn: string): Promise<void>;
+  /** The DNS names on the certificate the edge actually presents for `host` (SNI). */
+  presentedNames(host: string): Promise<string[]>;
   disableTenant(id: string): Promise<void>;
   deleteTenant(id: string): Promise<void>;
 }
@@ -60,6 +68,7 @@ export function createAwsEdge(cfg: { distributionId: string; connectionGroupId: 
           enabled: Boolean(t.Enabled),
           status: t.Status,
           domains: (t.Domains ?? []).map((d) => ({ domain: d.Domain ?? '', status: d.Status })),
+          certificateArn: t.Customizations?.Certificate?.Arn,
         }
       : undefined;
   return {
@@ -114,6 +123,7 @@ export function createAwsEdge(cfg: { distributionId: string; connectionGroupId: 
         const d = r.ManagedCertificateDetails;
         return d
           ? {
+              arn: d.CertificateArn,
               status: d.CertificateStatus,
               validation: (d.ValidationTokenDetails ?? []).map((v) => ({ domain: v.Domain, redirectFrom: v.RedirectFrom, redirectTo: v.RedirectTo })),
             }
@@ -122,6 +132,36 @@ export function createAwsEdge(cfg: { distributionId: string; connectionGroupId: 
         if (errName(e) === 'EntityNotFound') return undefined;
         throw e;
       }
+    },
+    async attachCertificate(id, arn) {
+      const { mod, client } = cloudfront();
+      const cur = await client.send(new mod.GetDistributionTenantCommand({ Identifier: id }));
+      const t = cur.DistributionTenant;
+      if (!t) throw new EdgeError('tenant_missing', 'The tenant no longer exists.');
+      // Update replaces the tenant's settings, so send them all back unchanged.
+      await client.send(
+        new mod.UpdateDistributionTenantCommand({
+          Id: id,
+          IfMatch: cur.ETag,
+          DistributionId: t.DistributionId,
+          Domains: (t.Domains ?? []).map((d) => ({ Domain: d.Domain })),
+          Parameters: t.Parameters,
+          ConnectionGroupId: t.ConnectionGroupId,
+          Enabled: t.Enabled,
+          Customizations: { ...(t.Customizations ?? {}), Certificate: { Arn: arn } },
+        }),
+      );
+    },
+    presentedNames(host) {
+      return new Promise((resolve) => {
+        const sock = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: false, timeout: 8000 }, () => {
+          const alt = sock.getPeerCertificate()?.subjectaltname ?? '';
+          sock.end();
+          resolve(alt.split(',').map((x) => x.trim().replace(/^DNS:/, '')).filter(Boolean));
+        });
+        sock.on('error', () => resolve([]));
+        sock.on('timeout', () => (sock.destroy(), resolve([])));
+      });
     },
     async disableTenant(id) {
       const { mod, client } = cloudfront();

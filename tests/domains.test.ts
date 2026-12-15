@@ -11,7 +11,7 @@ process.env.SERVICE_REGISTRY = JSON.stringify({ cells: 'cells-fn' });
 import { App, Stack } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
-import { normaliseHost, isReserved, tenantName, cellLabel, parseCellRef, pointsAt, dnsInstructions } from '../services/domains/host';
+import { covers, normaliseHost, isReserved, tenantName, cellLabel, parseCellRef, pointsAt, dnsInstructions } from '../services/domains/host';
 import { createMemoryDomainStore } from '../services/domains/store';
 import { EdgeError, type Edge, type TenantView, type CertView } from '../services/domains/edge';
 import { handler, __setDomainStore, __setEdge } from '../services/domains/service';
@@ -45,6 +45,12 @@ describe('storefront host rules', () => {
     expect(pointsAt('d123.cloudfront.net', { cname: [], a: ['1.1.1.1', '2.2.2.2'], endpointA: ['2.2.2.2'] })).toBe('alias');
     expect(pointsAt('d123.cloudfront.net', { cname: ['other.net'], a: ['9.9.9.9'], endpointA: ['2.2.2.2'] })).toBeNull();
   });
+  it('checks certificate coverage like TLS does', () => {
+    expect(covers(['docketshop.parc.land'], 'docketshop.parc.land')).toBe(true);
+    expect(covers(['*.parc.land'], 'docketshop.parc.land')).toBe(true);
+    expect(covers(['*.on.parc.land'], 'docketshop.parc.land')).toBe(false);
+    expect(covers(['*.parc.land'], 'a.b.parc.land')).toBe(false);
+  });
   it('tells a bare domain to use ALIAS', () => {
     expect(dnsInstructions('docdeplume.com', 'd123.cloudfront.net').record).toBe('ALIAS');
     expect(dnsInstructions('shop.docdeplume.com', 'd123.cloudfront.net').record).toBe('CNAME');
@@ -56,6 +62,7 @@ describe('domains service', () => {
   let pointed = false;
   let tenant: TenantView | undefined;
   let cert: CertView | undefined;
+  let presented: string[] = ['*.on.parc.land'];
   const calls: string[] = [];
   const edge: Edge = {
     lookup: async () => (pointed ? { cname: ['d123.cloudfront.net'], a: [], endpointA: [] } : { cname: [], a: [], endpointA: [] }),
@@ -67,6 +74,11 @@ describe('domains service', () => {
     getTenant: async () => tenant,
     findTenantByDomain: async () => tenant,
     certificate: async () => cert,
+    attachCertificate: async (_id, arn) => {
+      calls.push(`attach ${arn}`);
+      if (tenant) tenant.certificateArn = arn;
+    },
+    presentedNames: async () => presented,
     disableTenant: async () => {
       calls.push('disable');
       if (tenant) tenant.enabled = false;
@@ -120,11 +132,17 @@ describe('domains service', () => {
     cert = { status: 'pending-validation' };
     expect((await call('verify', { host: 'shop.example.com' })).result).toMatchObject({ state: 'provisioning', certificate: 'pending-validation' });
 
-    cert = { status: 'issued' };
+    // Issued is not attached: verify attaches it, and is not live until the edge presents it.
+    cert = { status: 'issued', arn: 'arn:cert/1' };
     tenant!.domains[0].status = 'active';
     tenant!.status = 'Deployed';
+    expect((await call('verify', { host: 'shop.example.com' })).result).toMatchObject({ state: 'provisioning' });
+    expect(calls).toContain('attach arn:cert/1');
+    expect((await call('verify', { host: 'shop.example.com' })).result).toMatchObject({ state: 'provisioning', detail: expect.stringContaining('*.on.parc.land') });
+    presented = ['shop.example.com'];
     const live = await call('verify', { host: 'shop.example.com' });
     expect(live.result).toMatchObject({ state: 'live', url: 'https://shop.example.com/' });
+    expect(calls.filter((c) => c.startsWith('attach'))).toHaveLength(1);
 
     expect(((await call('domains', {})).result?.domains as unknown[]).length).toBe(1);
     expect((await call('verify', { host: 'shop.example.com' }, 'bob')).error).toMatch(/not_found/);

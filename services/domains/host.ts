@@ -100,3 +100,14 @@ export function dnsInstructions(host: string, endpoint: string) {
       }
     : { record: 'CNAME', name: host, value: endpoint, note: `Add a CNAME record for ${host} pointing to ${endpoint}.` };
 }
+
+/** Does a certificate name list cover `host` (exact, or a one-label wildcard)? */
+export function covers(names: string[], host: string): boolean {
+  return names.some((n) => {
+    const x = n.toLowerCase();
+    if (x === host) return true;
+    if (!x.startsWith('*.')) return false;
+    const rest = host.slice(host.indexOf('.') + 1);
+    return host.includes('.') && x.slice(2) === rest;
+  });
+}

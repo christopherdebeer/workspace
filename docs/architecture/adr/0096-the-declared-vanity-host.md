@@ -425,3 +425,16 @@ there. Docket's `rel(from, to)` helper shows the pattern.
 - **Still open from the decision above:** a vanity *origin* (the whole cell at
   its own name) remains deploy-gated and unbuilt. Storefront hosts are not a
   route to it.
+
+**Measured on the first live host (`docketshop.parc.land`): "issued" does not
+mean "attached".** The managed certificate reached `issued` and the domain
+reported `active`. A handshake on the host still presented the distribution's
+`*.on.parc.land` certificate, because CloudFront falls back to the
+distribution's certificate when the tenant has none of its own.
+
+`domains.verify` now handles this in two steps:
+1. Once the certificate is issued, it attaches it with `UpdateDistributionTenant`
+   (`Customizations.Certificate.Arn`). The update sends back every other tenant
+   setting unchanged.
+2. It marks a host `live` only when a real TLS handshake on that host presents a
+   certificate covering it.
