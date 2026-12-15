@@ -107,6 +107,9 @@ export async function deliverMessage(
       try {
         const reply = await deps.callCell(row.cellId!, row.owner!, { address, message: value });
         done.push('cell');
+        // Shape only (never values: a reply may echo mail content).
+        const shape = reply && typeof reply === 'object' ? Object.keys(reply as object).slice(0, 12) : typeof reply;
+        deps.log({ msg: 'onMail replied', cellId: row.cellId, shape, forward: typeof (reply as { forward?: unknown } | null)?.forward });
         // The cell decides: a reply of {forward: true} also sends this message
         // to the owner's verified email (mail a human must see that the cell
         // should not keep, e.g. a sign-in code on a cell-managed account).
