@@ -114,6 +114,8 @@ export const EXPERIMENTS: Experiment[] = [
       'Closed label spaces learn: assistant-request leaves reached 60–82% prequential accuracy (travel 32/39, money 64/105); held-out intents 46% at gate 0.3, 59% at gate 0.15, with every out-of-scope query abstaining correctly. ~1.7k tokens a query (≈ $0.00007).',
       'Open answers do not: TriviaQA held-out 0/29. Memoised answers are almost all unique, so a leaf holds the answer to last week’s question, not this one. Growth by memo only pays where the answer space is closed — open questions need the generator (the solve leaf) or a teacher-supplied vocabulary.',
       'Residue after the run: 203 escapes, 120 misroutes, 61 wrong picks — misroutes (target known, wrong branch) are the router descriptions the teacher should rewrite.',
+      'Teacher round (28 typed ops, mostly descriptions): full held-out 470 went from 48.3% to 65.5% (intents 62% → 88%, out-of-scope 84% → 80%, trivia 0% → 3%) for ~25% more tokens a query. Half the misroutes were at the root — "my routing number" sent to the trivia branch — and two rewritten descriptions fixed most of them. Closed vocabularies (countries, elements, presidents, monarchs) barely moved trivia.',
+      'Second training pass: code-only stayed at 47.9% with no new splits — growth from memo plus a fixed genome saturates after one epoch. The teacher tree held 65.5%. The live tree is now the teacher tree. Programme: docs/research/qtree.md.',
     ],
   },
   {
