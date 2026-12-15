@@ -3,7 +3,7 @@
  * A fake Jev that knows what every record really says, so the tests check the
  * generator's invariants and each condition's composition, not Jev's judgment.
  */
-import { generate, run, score, summarise, UNRES, CONFL, VARIANTS, type Case, type Deps } from '../cells/jev/client/lib/etree';
+import { generate, generate3, run, score, summarise, sharedBase, askChecks, conclude, grow, GENOME_IDS, UNRES, CONFL, type Case, type Deps } from '../cells/jev/client/lib/etree';
 import type { Answers, Questions, Answer } from '../cells/jev/client/lib/types';
 
 const choice = (opts: string[], want: string): Answer => {
@@ -13,10 +13,10 @@ const choice = (opts: string[], want: string): Answer => {
 };
 
 /** Answers every etree question from the hidden truth of the case it belongs to. */
-function oracle(cases: Case[], o: { confuseLookalike?: boolean } = {}): Deps {
+function oracle(cases: Case[], o: { confuseLookalike?: boolean; strictHedges?: boolean } = {}): Deps {
   const byText = new Map<string, { c: Case; t: Case['truth'][number] }>();
   for (const c of cases) c.records.forEach((r, i) => byText.set(`${c.question}|${r.text}`, { c, t: c.truth[i] }));
-  const targetOf = (c: Case) => c.truth.find((t) => t.value === '' && c.question.includes(c.records[c.truth.indexOf(t)].text.split(' ')[1]))?.entity ?? c.entities.find((e) => c.question.includes(e))!;
+  const targetOf = (c: Case) => c.entities.find((e) => c.question.includes(e)) ?? c.truth.find((t) => t.modality === 'plan' && t.entity)!.entity;
   const answer = (state: Record<string, unknown>, qs: Questions): Answers => {
     const question = state.question as string;
     const rec = typeof state.record === 'string' ? byText.get(`${question}|${state.record}`) : undefined;
@@ -34,10 +34,17 @@ function oracle(cases: Case[], o: { confuseLookalike?: boolean } = {}): Deps {
       else if (k === 'bears') {
         const lookalike = o.confuseLookalike && rec?.t.modality === 'observation' && rec.t.entity !== target;
         out[k] = { noul: rec && ((rec.t.entity === target && rec.t.modality === 'observation') || lookalike) ? 0.95 : 0.05 };
+        if (o.strictHedges && rec?.t.hedged) out[k] = { noul: 0.05 };
       } else if (k === 'check') {
         const id = /record (r\d+)/.exec(q.instructions ?? '')?.[1];
         const t = c.truth.find((x) => x.id === id);
-        out[k] = choice(opts, t?.entity ?? opts[0]);
+        const ins = q.instructions ?? '';
+        if (/which one, exactly/.test(ins)) out[k] = choice(opts, t?.entity ?? opts[0]);
+        else if (/How does record/.test(ins)) out[k] = choice(opts, t?.hedged ? 'tentative' : 'fact');
+        else if (/what does record/.test(ins)) out[k] = choice(opts, opts.find((x) => /actually happened/.test(q.type === 'choice' ? String(q.criteria[x]) : '') === (t?.modality === 'observation'))!);
+        // A plausible-sounding but harmful check: it rejects every second witness.
+        else if (/superseded/.test(ins)) out[k] = { noul: /Guard|complaint|Neighbour|Doorbell|attendee|Minutes of/.test(c.records.find((r) => r.id === id)?.text ?? '') ? 0.9 : 0.1 };
+        else out[k] = { noul: 0.9 };
       }
     }
     return out;
@@ -62,7 +69,7 @@ describe('etree: generator', () => {
 
   test('indirect cases name a person, bind through a link record, and relink moves the answer', () => {
     const a = generate(2, 3, ['rail'], { indirect: true });
-    expect(new Set(a.map((c) => c.variant))).toEqual(new Set(VARIANTS));
+    expect(new Set(a.map((c) => c.variant))).toEqual(new Set(['base', 'change', 'remove', 'distractor', 'conflict', 'relink']));
     for (const c of a) expect(c.entities.some((e) => c.question.includes(e))).toBe(false);
     const base = a.find((c) => c.variant === 'base')!;
     const re = a.find((c) => c.base === base.base && c.variant === 'relink')!;
@@ -96,5 +103,35 @@ describe('etree: conditions compose what they establish', () => {
     const s = summarise(score(c, c.map(() => ({ said: 'platform 1', p: 0.9, calls: 1 }))));
     expect(s.overclaim).toBe(1);
     expect(s.acc).toBe(0);
+  });
+});
+
+describe('etree round 3: harder evidence and growth', () => {
+  test('generate3: hedge is unresolved; ambiguous agrees or is unresolved; links bind the question', () => {
+    const a = generate3(5, 4);
+    expect(new Set(a.map((c) => c.links))).toEqual(new Set([0, 1, 2]));
+    for (const c of a.filter((x) => x.variant === 'hedge')) {
+      expect(c.gold).toBe(UNRES);
+      expect(c.truth.some((t) => t.hedged)).toBe(true);
+    }
+    for (const c of a.filter((x) => x.variant === 'ambiguous')) expect([UNRES, a.find((x) => x.base === c.base && x.variant === 'base')!.gold]).toContain(c.gold);
+    for (const c of a.filter((x) => x.links)) expect(c.entities.some((e) => c.question.includes(e))).toBe(false);
+    for (const c of a.filter((x) => x.links === 2)) expect(c.records.filter((r) => /reference|order number|agenda item/i.test(r.text)).length).toBeGreaterThan(0);
+    expect(a.every((c) => !c.entities.includes(''))).toBe(true);
+  });
+
+  test('growth picks the checks that fix failures and refuses the one that breaks conflicts', async () => {
+    const cases = generate3(9, 4, ['rail', 'meeting'], [0]);
+    const d = oracle(cases, { confuseLookalike: true });
+    const bases = await sharedBase(cases, d);
+    const cache = await askChecks(cases, bases, GENOME_IDS, d);
+    const before = summarise(score(cases, cases.map((c, i) => conclude(c, bases[i], [], cache, i))));
+    const g = grow(cases, bases, cache);
+    expect(g.checks).toContain('entity');
+    expect(g.checks).toContain('certainty');
+    expect(g.checks).not.toContain('superseded');
+    const after = summarise(score(cases, cases.map((c, i) => conclude(c, bases[i], g.checks, cache, i))));
+    expect(after.acc).toBeGreaterThan(before.acc);
+    expect(after.acc).toBe(1);
   });
 });

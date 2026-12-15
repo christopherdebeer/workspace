@@ -3,9 +3,12 @@
 //   npx esbuild cells/jev/devtools/etree-run.ts --bundle --platform=node --format=esm --outfile=/tmp/etree-run.mjs
 // Auth as scripts/cell-sync.mjs: PARC_TOKEN, or a token JSON at PARC_TOKEN_FILE (default /tmp/parc-token.json).
 //
-//   node etree-run.mjs [--indirect] [--bases 30] [--domains rail,meeting,delivery] [--conds direct,guided,independent,shared] [--out run.json]
+//   node etree-run.mjs [--indirect] [--bases 30]  (rounds 1-2)
+//   node etree-run.mjs --v3 [--bases 10]                          (round 3: harder evidence, links 0/1/2)
+//   node etree-run.mjs --grow [--bases 10] [--test-seed 777001]   (grow checks on rail+meeting, test everywhere)
+//   common: [--seed n] [--domains rail,meeting,delivery] [--conds direct,guided,independent,shared] [--out run.json]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { generate, run, score, summarise, CONDITIONS, type Condition, type DomainName, type Deps, type Scored } from '../client/lib/etree';
+import { generate, generate3, run, score, summarise, sharedBase, askChecks, conclude, grow, CONDITIONS, CONDITIONS3, GENOME_IDS, VARIANTS, type Case, type CheckId, type Condition, type DomainName, type Deps, type Scored, type Verdict } from '../client/lib/etree';
 import type { Answers, Questions } from '../client/lib/types';
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exit(n: number): never };
@@ -60,29 +63,84 @@ const deps: Deps = {
   },
 };
 
-async function main() {
-  const domains = flag('domains', 'rail,meeting,delivery').split(',') as DomainName[];
-  const conds = flag('conds', CONDITIONS.join(',')).split(',') as Condition[];
-  const cases = generate(Number(flag('seed', '20261215')), Number(flag('bases', '30')), domains, { indirect: args.includes('--indirect') });
-  const all: Record<string, { rows: Scored[]; tokens: number; calls: number; established?: string[][] }> = {};
+function table(title: string, cases: Case[], all: Record<string, { rows: Scored[]; tokens: number; calls: number }>) {
+  const pct = (x: number | undefined) => (x === undefined ? '    —' : `${Math.round(x * 100)}%`.padStart(5));
+  const vs = VARIANTS.filter((v) => cases.some((c) => c.variant === v));
+  const groups = [...new Set(cases.map((c) => c.domain))];
+  console.log(`\n${title}`);
+  console.log(`condition     domain     acc ${vs.map((v) => v.slice(0, 5).padStart(5)).join(' ')}  consist overclm undrclm  tok/case calls`);
+  for (const [c, r] of Object.entries(all))
+    for (const dn of [...groups, 'all']) {
+      const s = summarise(r.rows.filter((x) => dn === 'all' || x.domain === dn));
+      console.log(
+        `${c.padEnd(13).slice(0, 13)} ${dn.padEnd(9)} ${pct(s.acc)} ${vs.map((v) => pct(s.byVariant[v])).join(' ')}  ${pct(s.consistent).padStart(7)} ${pct(s.overclaim).padStart(7)} ${pct(s.underclaim).padStart(7)}  ${String(Math.round(r.tokens / cases.length)).padStart(8)} ${String(r.calls).padStart(5)}`,
+      );
+    }
+}
+
+async function conditions(cases: Case[], conds: Condition[], extra: Record<string, CheckId[]> = {}) {
+  const all: Record<string, { rows: Scored[]; tokens: number; calls: number; verdicts: Verdict[] }> = {};
   for (const c of conds) {
     const t0 = tokens;
     const vs = await run(c, cases, deps);
-    all[c] = { rows: score(cases, vs), tokens: tokens - t0, calls: vs[0]?.calls ?? 0, established: vs.map((v) => v.established ?? []) };
+    all[c] = { rows: score(cases, vs), tokens: tokens - t0, calls: vs[0]?.calls ?? 0, verdicts: vs };
     console.error(`${c}: ${all[c].tokens} tokens`);
   }
-  const pct = (x: number) => `${Math.round(x * 100)}%`.padStart(5);
-  console.log('condition    domain    acc  base change remove distr confl relnk  consistent overclaim underclaim  tok/case calls');
-  for (const c of conds)
-    for (const dn of [...domains, 'all'] as Array<DomainName | 'all'>) {
-      const rows = all[c].rows.filter((r) => dn === 'all' || r.domain === dn);
-      const s = summarise(rows);
-      const b = s.byVariant;
-      console.log(
-        `${c.padEnd(12).slice(0, 12)} ${dn.padEnd(8)} ${pct(s.acc)} ${pct(b.base)} ${pct(b.change)} ${pct(b.remove)} ${pct(b.distractor)} ${pct(b.conflict)} ${args.includes('--indirect') ? pct(b.relink) : '    —'}  ${pct(s.consistent).padStart(10)} ${pct(s.overclaim).padStart(9)} ${pct(s.underclaim).padStart(10)}  ${String(Math.round(all[c].tokens / cases.length)).padStart(8)} ${String(all[c].calls).padStart(5)}`,
-      );
+  if (Object.keys(extra).length) {
+    // Pipelines with chosen checks share one base and one check cache.
+    const t0 = tokens;
+    const bases = await sharedBase(cases, deps);
+    const tBase = tokens - t0;
+    const need = [...new Set(Object.values(extra).flat())];
+    const cache = await askChecks(cases, bases, need, deps);
+    const tChecks = tokens - t0 - tBase;
+    for (const [name, checks] of Object.entries(extra)) {
+      const vs = cases.map((c, i) => conclude(c, bases[i], checks, cache, i));
+      // Tokens: the base plus each chosen check's share of the check calls.
+      const share = need.length ? checks.length / need.length : 0;
+      all[name] = { rows: score(cases, vs), tokens: Math.round(tBase + tChecks * share), calls: vs[0]?.calls ?? 0, verdicts: vs };
     }
-  if (flag('out', '')) writeFileSync(flag('out', ''), JSON.stringify({ at: new Date().toISOString(), cases, results: all }));
+  }
+  return all;
+}
+
+async function main() {
+  const v3 = args.includes('--v3') || args.includes('--grow');
+  const domains = flag('domains', 'rail,meeting,delivery').split(',') as DomainName[];
+  const seed = Number(flag('seed', v3 ? '20261216' : '20261215'));
+  const bases = Number(flag('bases', v3 ? '10' : '30'));
+  const out = flag('out', '');
+
+  if (args.includes('--grow')) {
+    // Grow on the development domains (one seed), test on every domain at a fresh seed.
+    const testSeed = flag('test-seed', '777001');
+    const train = generate3(seed, bases, ['rail', 'meeting']);
+    const test = generate3(Number(testSeed), bases, domains);
+    console.error(`grow: ${train.length} training cases, ${test.length} test cases`);
+    const t0 = tokens;
+    const tb = await sharedBase(train, deps);
+    const cache = await askChecks(train, tb, GENOME_IDS, deps);
+    const g = grow(train, tb, cache, { minGain: Number(flag('min-gain', '2')) });
+    const r1 = (x: number) => Math.round(x * 1000) / 10;
+    console.log(`\ngrowth on ${train.length} training cases (${tokens - t0} tokens):`);
+    for (const [k, st] of g.steps.entries())
+      console.log(`  step ${k}: acc ${r1(st.acc)}% consistent ${r1(st.consistent)}% → ${st.chose ?? 'stop'}\n    ${st.tried.map((t) => `${t.id}: flips ${t.flips}, acc ${r1(t.acc)}%, cons ${r1(t.consistent)}%${t.accepted ? ' ✓' : ''}`).join('\n    ')}`);
+    console.log(`  grown checks: [${g.checks.join(', ')}]`);
+    const conds = flag('conds', 'direct,guided,guided+,independent').split(',').filter(Boolean) as Condition[];
+    const all = await conditions(test, conds, { shared: [], 'shared+entity': ['entity'], grown: g.checks });
+    table(`held-out test (seed ${testSeed}; delivery never seen in growth)`, test, all);
+    // Remaining failures of the grown pipeline, for a teacher.
+    const fails = all.grown.rows.map((r, i) => ({ r, v: all.grown.verdicts[i], c: test[i] })).filter((x) => !x.r.ok);
+    console.log(`\ngrown pipeline failures: ${fails.length}`);
+    for (const f of fails.slice(0, 10)) console.log(`  ${f.c.id}: gold ${f.c.gold}, said ${f.v.said} | ${(f.v.established ?? []).join(' · ')}`);
+    if (out) writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), growth: g, train: train.length, test, results: all }));
+  } else {
+    const conds = flag('conds', (v3 ? CONDITIONS3 : CONDITIONS).join(',')).split(',') as Condition[];
+    const cases = v3 ? generate3(seed, bases, domains) : generate(seed, bases, domains, { indirect: args.includes('--indirect') });
+    const all = await conditions(cases, conds);
+    table(`${cases.length} cases`, cases, all);
+    if (out) writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), cases, results: all }));
+  }
   console.error(`tokens this run: ${tokens} ($${(tokens * 0.042e-6).toFixed(4)})`);
 }
 main().catch((e) => {

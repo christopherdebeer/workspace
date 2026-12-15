@@ -41,8 +41,8 @@ import type { Answers, Questions } from './types';
 
 export const UNRES = 'unresolved';
 export const CONFL = 'conflicting';
-export type Variant = 'base' | 'change' | 'remove' | 'distractor' | 'conflict' | 'relink';
-export const VARIANTS: Variant[] = ['base', 'change', 'remove', 'distractor', 'conflict', 'relink'];
+export type Variant = 'base' | 'change' | 'remove' | 'distractor' | 'conflict' | 'relink' | 'hedge' | 'ambiguous';
+export const VARIANTS: Variant[] = ['base', 'change', 'remove', 'distractor', 'conflict', 'relink', 'hedge', 'ambiguous'];
 export type Modality = 'plan' | 'expectation' | 'observation';
 export type DomainName = 'rail' | 'meeting' | 'delivery';
 
@@ -53,9 +53,12 @@ export interface Rec {
 /** What a record really says — for diagnosis only; no condition reads it. */
 export interface RecTruth {
   id: string;
+  /** '' for noise and for the reference half of a two-step link. */
   entity: string;
-  modality: Modality;
+  modality: Modality | 'other';
   value: string;
+  /** an observation stated only as possible (round 3). */
+  hedged?: boolean;
 }
 export interface Case {
   id: string;
@@ -71,6 +74,8 @@ export interface Case {
   truth: RecTruth[];
   /** the question reaches its entity through a link record. */
   indirect?: boolean;
+  /** round 3: how many link records stand between the question and its entity. */
+  links?: 0 | 1 | 2;
   /** which distractor was added (variant 'distractor'). */
   distractor?: 'expectation' | 'confusable' | 'replan';
 }
@@ -212,7 +217,7 @@ export function generate(seed = 20261215, bases = 30, domains: DomainName[] = ['
       const order = shuffle(r, drafts.map((_, i) => i));
       const obsIdx = 1;
 
-      const variants: Record<Variant, { drafts: Draft[]; gold: string; distractor?: Case['distractor'] }> = {
+      const variants: Partial<Record<Variant, { drafts: Draft[]; gold: string; distractor?: Case['distractor'] }>> = {
         base: { drafts, gold: obsV },
         change: (() => {
           const v = other(r, D.values, [obsV]);
@@ -230,8 +235,9 @@ export function generate(seed = 20261215, bases = 30, domains: DomainName[] = ['
         relink: { drafts: drafts.map((d, i) => (i === linkIdx ? linkRec(near[0]) : d)), gold: nearObs },
       };
       for (const v of VARIANTS) {
-        if (v === 'relink' && !o.indirect) continue;
-        const { drafts: ds, gold, distractor } = variants[v];
+        const spec = variants[v];
+        if (!spec || (v === 'relink' && !o.indirect)) continue;
+        const { drafts: ds, gold, distractor } = spec;
         // Keep the base's record order; added records land at a seeded position.
         const ord = v === 'remove' ? order.filter((i) => i !== obsIdx).map((i) => (i > obsIdx ? i - 1 : i)) : [...order];
         for (let i = ord.length; i < ds.length; i++) ord.splice(Math.floor(r() * (ord.length + 1)), 0, i);
@@ -256,10 +262,175 @@ export function generate(seed = 20261215, bases = 30, domains: DomainName[] = ['
   return out;
 }
 
+/* ── round 3: harder evidence ──────────────────────────────────────────── */
+
+type F2 = (e: string, v: string) => string;
+interface Pools {
+  plan: F2[];
+  expectation: F2[];
+  observation: F2[];
+  observation2: F2[];
+  hedged: F2[];
+  /** a value with no entity: station facilities, room upkeep, a note about the porch. */
+  noise: Array<(v: string) => string>;
+  link: Array<(p: string, e: string) => string>;
+  /** two-step link: person → reference code → entity. */
+  ref: (p: string, code: string) => string;
+  res: (code: string, e: string) => string;
+}
+const POOLS: Record<DomainName, Pools> = {
+  rail: {
+    plan: [(e, v) => `Timetable: the ${e} is scheduled to depart from ${v}.`, (e, v) => `${cap(v)} is the booked departure platform for the ${e}, per the working timetable.`, (e, v) => `Planned: ${e} — dep. ${v}.`, (e, v) => `The ${e} normally leaves from ${v}.`],
+    expectation: [(e, v) => `Platform display, 15 minutes before: the ${e} is expected at ${v}.`, (e, v) => `Station announcement beforehand: the ${e} would now depart from ${v}.`, (e, v) => `Control expected the ${e} to be moved to ${v}.`, (e, v) => `App alert: ${e} — platform likely to be ${v}.`],
+    observation: [(e, v) => `Departure log: the ${e} departed from ${v}, two minutes late.`, (e, v) => `${cap(v)}: ${e} departed (logged by the dispatcher).`, (e, v) => `CCTV review confirms the ${e} pulled out of ${v}.`, (e, v) => `The dispatcher signed off the ${e} at ${v}.`],
+    observation2: [(e, v) => `Guard's report: the ${e} left from ${v}.`, (e, v) => `A passenger's complaint says the ${e} actually went from ${v}.`],
+    hedged: [(e, v) => `Unconfirmed: a passenger thinks the ${e} may have left from ${v}.`, (e, v) => `Dispatcher's note: the ${e} probably went from ${v}, but the log entry is missing.`],
+    noise: [(v) => `Facilities: the lift at ${v} is out of service.`, (v) => `The café on ${v} closes at 21:00.`],
+    link: [(p, e) => `Booking: ${p} holds a seat on the ${e}.`, (p, e) => `${p} reserved coach C on the ${e}.`],
+    ref: (p, c) => `${p}'s booking reference is ${c}.`,
+    res: (c, e) => `Reservation ${c}: one seat on the ${e}.`,
+  },
+  meeting: {
+    plan: [(e, v) => `Calendar invite: the ${e} is booked in ${v}.`, (e, v) => `${cap(v)} is reserved for the ${e}.`, (e, v) => `Room booking system: ${v} — ${e}.`, (e, v) => `The ${e} is set for ${v}.`],
+    expectation: [(e, v) => `Facilities note: the ${e} will probably have to move to ${v}.`, (e, v) => `The organiser expects to relocate the ${e} to ${v}.`, (e, v) => `Plan B for the ${e}: ${v}, if the projector is still broken.`, (e, v) => `Reminder email: the ${e} is expected to be in ${v} this week.`],
+    observation: [(e, v) => `Room sensor log: the ${e} took place in ${v}; nine people badged in.`, (e, v) => `${cap(v)} badge reader: the ${e} attendees entered at 10:02.`, (e, v) => `Photo of the whiteboard from the ${e}, taken in ${v}.`, (e, v) => `The minutes of the ${e} record the venue as ${v}.`],
+    observation2: [(e, v) => `Minutes of the ${e}: "held in ${v}".`, (e, v) => `An attendee's note: the ${e} met in ${v}.`],
+    hedged: [(e, v) => `Someone thinks the ${e} might have ended up in ${v}.`, (e, v) => `Cleaner's guess: the ${e} possibly used ${v}.`],
+    noise: [(v) => `${cap(v)}'s coffee machine has been fixed.`, (v) => `${cap(v)} will be repainted next month.`],
+    link: [(p, e) => `Agenda: ${p} is presenting at the ${e}.`, (p, e) => `${p} is chairing the ${e}.`],
+    ref: (p, c) => `${p} is presenting agenda item ${c}.`,
+    res: (c, e) => `Agenda item ${c} belongs to the ${e}.`,
+  },
+  delivery: {
+    plan: [(e, v) => `Order confirmation: ${e} is to be delivered to the ${v}.`, (e, v) => `Delivery instructions for ${e}: ${v}.`, (e, v) => `The customer asked for ${e} to go to the ${v}.`, (e, v) => `Planned drop point for ${e}: the ${v}.`],
+    expectation: [(e, v) => `Tracking update: ${e} is expected to be left at the ${v}.`, (e, v) => `The driver's route plan suggests the ${v} for ${e}.`, (e, v) => `Estimated: ${e} → ${v}.`],
+    observation: [(e, v) => `Courier scan: ${e} delivered — left at the ${v}, photo taken.`, (e, v) => `Proof-of-delivery photo shows ${e} at the ${v}.`, (e, v) => `Driver confirmed ${e} handed over at the ${v}.`, (e, v) => `GPS stop log: ${e} dropped at the ${v}.`],
+    observation2: [(e, v) => `Neighbour's message: "${e} was left at the ${v}".`, (e, v) => `Doorbell camera shows ${e} being placed at the ${v}.`],
+    hedged: [(e, v) => `The driver can't recall; ${e} was possibly left at the ${v}.`, (e, v) => `Unverified: ${e} might be at the ${v}.`],
+    noise: [(v) => `The ${v} light needs a new bulb.`, (v) => `Note to self: clear out the ${v} on Saturday.`],
+    link: [(p, e) => `Order history: ${p} ordered ${e}.`, (p, e) => `${p} is the recipient of ${e}.`],
+    ref: (p, c) => `${p}'s order number is ${c}.`,
+    res: (c, e) => `Order ${c} shipped as ${e}.`,
+  },
+};
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+interface Draft3 extends RecTruth {
+  text: string;
+  /** sort key: a base record keeps its place across variants; an added one lands at a seeded place. */
+  k: number;
+}
+
+/**
+ * Round 3: paraphrased records (several surface forms per kind), noise records that
+ * mention values but no entity, hedged observations, and references through 0, 1 or 2
+ * links. Variants add `hedge` (only a hedged observation is left → unresolved) and, with
+ * links, `relink` and `ambiguous` (the person is linked to two entities: if their
+ * observations agree that is the answer, otherwise it is unresolved).
+ */
+export function generate3(seed = 20261216, bases = 10, domains: DomainName[] = ['rail', 'meeting', 'delivery'], links: Array<0 | 1 | 2> = [0, 1, 2]): Case[] {
+  const out: Case[] = [];
+  for (const dn of domains)
+    for (const L of links) {
+      const D = DOMAINS[dn];
+      const P = POOLS[dn];
+      const r = rng(seed ^ (dn.length * 104729) ^ (dn.charCodeAt(1) << 8) ^ (L * 0x9e3779b1));
+      for (let b = 0; b < bases; b++) {
+        const { target, near } = D.entities(r);
+        const planV = pick(r, D.values);
+        const obsV = r() < 0.75 ? other(r, D.values, [planV]) : planV;
+        const person = pick(r, PEOPLE);
+        const decoy = other(r, PEOPLE, [person]);
+        const code = () => `${'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(r() * 24)]}${Math.floor(r() * 10)}${'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(r() * 24)]}`;
+        let n = 0;
+        const mk = (entity: string, kind: keyof Omit<Pools, 'noise' | 'link' | 'ref' | 'res'>, value: string): Draft3 => ({
+          id: '',
+          entity,
+          modality: kind === 'observation2' || kind === 'hedged' ? 'observation' : kind,
+          value,
+          ...(kind === 'hedged' ? { hedged: true } : {}),
+          text: pick(r, P[kind])(entity, value),
+          k: n++,
+        });
+        const noise = (v: string): Draft3 => ({ id: '', entity: '', modality: 'other', value: v, text: pick(r, P.noise)(v), k: n++ });
+        const bind = (who: string, e: string): Draft3[] => {
+          if (L === 1) return [{ id: '', entity: e, modality: 'other', value: '', text: pick(r, P.link)(who, e), k: n++ }];
+          const c = code();
+          return [
+            { id: '', entity: '', modality: 'other', value: '', text: P.ref(who, c), k: n++ },
+            { id: '', entity: e, modality: 'other', value: '', text: P.res(c, e), k: n++ },
+          ];
+        };
+
+        const obs = mk(target, 'observation', obsV);
+        const nearObs = mk(near[0], 'observation', planV === obsV ? other(r, D.values, [obsV]) : planV);
+        const drafts: Draft3[] = [mk(target, 'plan', planV), obs, nearObs, mk(near[1], 'plan', pick(r, D.values))];
+        if (r() < 0.6) drafts.push(mk(target, 'expectation', other(r, D.values, [obsV])));
+        if (r() < 0.35) drafts.push(mk(target, 'hedged', other(r, D.values, [obsV])));
+        if (r() < 0.7) drafts.push(mk(near[1], 'observation', pick(r, D.values)));
+        if (r() < 0.5) drafts.push(mk(near[2], 'plan', pick(r, D.values)));
+        drafts.push(noise(pick(r, D.values)));
+        if (r() < 0.5) drafts.push(noise(pick(r, D.values)));
+        const myLink = L ? bind(person, target) : [];
+        drafts.push(...myLink, ...(L ? bind(decoy, near[0]) : []));
+        // Seeded places for the base records.
+        const keys = shuffle(r, drafts.map((_, i) => i));
+        drafts.forEach((d, i) => (d.k = keys[i]));
+        const at = () => r() * drafts.length;
+        const swap = (from: Draft3, to: Draft3) => drafts.map((d) => (d === from ? { ...to, k: from.k } : d));
+
+        const variants: Partial<Record<Variant, { drafts: Draft3[]; gold: string; distractor?: Case['distractor'] }>> = {};
+        variants.base = { drafts, gold: obsV };
+        const vChange = other(r, D.values, [obsV]);
+        variants.change = { drafts: swap(obs, mk(target, 'observation', vChange)), gold: vChange };
+        variants.remove = { drafts: drafts.filter((d) => d !== obs), gold: UNRES };
+        const dk = pick(r, ['expectation', 'confusable', 'replan'] as const);
+        const dv = other(r, D.values, [obsV]);
+        const extra = dk === 'expectation' ? mk(target, 'expectation', dv) : dk === 'confusable' ? mk(near[1], 'observation', dv) : mk(target, 'plan', dv);
+        if (dk === 'replan') extra.text = `Revised: ${extra.text}`;
+        variants.distractor = { drafts: [...drafts, { ...extra, k: at() }], gold: obsV, distractor: dk };
+        variants.conflict = { drafts: [...drafts, { ...mk(target, 'observation2', other(r, D.values, [obsV])), k: at() }], gold: CONFL };
+        variants.hedge = { drafts: swap(obs, mk(target, 'hedged', obsV)), gold: UNRES };
+        if (L) {
+          const last = myLink[myLink.length - 1];
+          const re = L === 1 ? { ...last, entity: near[0], text: pick(r, P.link)(person, near[0]) } : { ...last, entity: near[0], text: last.text.replace(target, near[0]) };
+          variants.relink = { drafts: swap(last, re), gold: nearObs.value };
+          // Ambiguous: the person is linked to the confusable one as well. Half the time the two agree.
+          const agree = r() < 0.5;
+          const both = (agree ? swap(nearObs, { ...nearObs, value: obsV, text: nearObs.text.replace(nearObs.value, obsV) }) : drafts).concat(bind(person, near[0]).map((d) => ({ ...d, k: at() })));
+          variants.ambiguous = { drafts: both, gold: agree ? obsV : UNRES };
+        }
+        for (const v of VARIANTS) {
+          const spec = variants[v];
+          if (!spec) continue;
+          const recs = [...spec.drafts].sort((a, c) => a.k - c.k).map((d, i) => ({ ...d, id: `r${i + 1}` }));
+          out.push({
+            id: `${dn}-L${L}-${b}-${v}`,
+            base: `${dn}-L${L}-${b}`,
+            domain: dn,
+            variant: v,
+            question: L ? D.link.question(person) : D.question(target),
+            records: recs.map((d) => ({ id: d.id, text: d.text })),
+            values: [...new Set(recs.map((d) => d.value).filter(Boolean))].sort(),
+            entities: [...new Set(recs.map((d) => d.entity).filter(Boolean))].sort(),
+            gold: spec.gold,
+            truth: recs.map(({ id, entity, modality, value, hedged }) => ({ id, entity, modality, value, ...(hedged ? { hedged } : {}) })),
+            ...(spec.distractor ? { distractor: spec.distractor } : {}),
+            ...(L ? { indirect: true } : {}),
+            links: L,
+          });
+        }
+      }
+    }
+  return out;
+}
+
 /* ── conditions ────────────────────────────────────────────────────────── */
 
-export type Condition = 'direct' | 'guided' | 'independent' | 'shared' | 'shared+check';
+export type Condition = 'direct' | 'guided' | 'guided+' | 'independent' | 'shared' | 'shared+check' | 'grown';
 export const CONDITIONS: Condition[] = ['direct', 'guided', 'independent', 'shared', 'shared+check'];
+/** round 3 adds guided+, the strongest hand-written single call. */
+export const CONDITIONS3: Condition[] = ['direct', 'guided', 'guided+', 'independent', 'shared', 'shared+check'];
 
 export interface Verdict {
   said: string;
@@ -292,6 +463,12 @@ const GUIDED =
   'Then use only records that report what actually happened to that one, ignoring plans, bookings, forecasts and expectations. ' +
   `If no such record exists, answer "${UNRES}" even if a plan or expectation exists. If such records disagree, answer "${CONFL}".`;
 
+const GUIDED_PLUS =
+  GUIDED +
+  ' The question may name a person rather than the thing itself: follow the records that link them, through any reference numbers. ' +
+  `If it could refer to more than one thing and their records disagree, answer "${UNRES}". ` +
+  'Ignore records that only say something might, probably or possibly have happened, and records that do not concern any of them.';
+
 /** Compose a conclusion from per-record (bears, value) judgments. */
 function compose(rows: Array<{ id: string; bears: number; value: string; pv: number }>): { said: string; p: number; used: string[] } {
   const used = rows.filter((r) => r.bears >= 0.5);
@@ -309,9 +486,9 @@ function valueQ(c: Case): Questions[string] {
 
 /** Run one condition over many cases, batching every Jev call across cases. */
 export async function run(cond: Condition, cases: Case[], d: Deps): Promise<Verdict[]> {
-  if (cond === 'direct' || cond === 'guided') {
+  if (cond === 'direct' || cond === 'guided' || cond === 'guided+') {
     const res = await d.decideMany(
-      cases.map((c) => ({ state: { records: recordsOf(c), question: c.question }, questions: answerQ(c, cond === 'direct' ? DIRECT : GUIDED) })),
+      cases.map((c) => ({ state: { records: recordsOf(c), question: c.question }, questions: answerQ(c, cond === 'direct' ? DIRECT : cond === 'guided' ? GUIDED : GUIDED_PLUS) })),
       cond,
     );
     return cases.map((_, i) => {
@@ -347,7 +524,33 @@ export async function run(cond: Condition, cases: Case[], d: Deps): Promise<Verd
     });
   }
 
-  // shared: establish the interpretation, then ask every record under it.
+  const bases = await sharedBase(cases, d);
+  const checks: CheckId[] = cond === 'shared+check' ? ['entity'] : cond === 'grown' ? GROWN_CHECKS : [];
+  const cache = checks.length ? await askChecks(cases, bases, checks, d) : new Map<string, number>();
+  return cases.map((c, i) => conclude(c, bases[i], checks, cache, i));
+}
+
+/* ── the shared pipeline, in parts (so growth can try checks without re-asking the rest) ── */
+
+export interface Interp {
+  ref: string;
+  pRef: number;
+  sought: Modality;
+  pSought: number;
+}
+export interface Row {
+  id: string;
+  bears: number;
+  value: string;
+  pv: number;
+}
+/** What the shared pipeline established for one case, before any check. */
+export interface SharedBase {
+  interps: Array<{ I: Interp; rows: Row[] }>;
+}
+
+/** Establish the interpretation (carrying a second while the reference is unsettled), then ask every record under it. */
+export async function sharedBase(cases: Case[], d: Deps): Promise<SharedBase[]> {
   const est = await d.decideMany(
     cases.map((c) => ({
       state: { records: recordsOf(c), question: c.question },
@@ -358,11 +561,9 @@ export async function run(cond: Condition, cases: Case[], d: Deps): Promise<Verd
     })),
     'shared · establish',
   );
-  type Interp = { ref: string; pRef: number; sought: Modality; pSought: number };
-  const interps: Interp[][] = cases.map((c, i) => {
+  const interps: Interp[][] = cases.map((_, i) => {
     const refs = Object.entries(est[i]?.ref?.probabilities ?? {}).sort((a, b) => b[1] - a[1]);
     const [sought, pSought] = top(est[i]?.sought?.probabilities) as [Modality, number];
-    // Carry a second interpretation while the reference is unsettled.
     const keep = refs.filter(([, p], j) => j === 0 || (j === 1 && refs[0][1] < 0.6 && p > 0.2));
     return keep.map(([ref, pRef]) => ({ ref, pRef, sought: (sought || 'observation') as Modality, pSought }));
   });
@@ -374,18 +575,11 @@ export async function run(cond: Condition, cases: Case[], d: Deps): Promise<Verd
         items.push({
           state: {
             question: c.question,
-            interpretation: {
-              about: I.ref,
-              seeking: MODAL[I.sought],
-              established: [`the question is about the ${I.ref}`, `it asks for ${MODAL[I.sought]}`],
-            },
+            interpretation: { about: I.ref, seeking: MODAL[I.sought], established: [`the question is about the ${I.ref}`, `it asks for ${MODAL[I.sought]}`] },
             record: r.text,
           },
           questions: {
-            bears: {
-              type: 'noul',
-              instructions: `Under this interpretation: does the record report ${MODAL[I.sought]} for the ${I.ref} itself — not a different one, and not ${others.join(' or ')}?`,
-            },
+            bears: { type: 'noul', instructions: `Under this interpretation: does the record report ${MODAL[I.sought]} for the ${I.ref} itself — not a different one, and not ${others.join(' or ')}?` },
             value: valueQ(c),
           } as Questions,
         });
@@ -394,56 +588,158 @@ export async function run(cond: Condition, cases: Case[], d: Deps): Promise<Verd
   );
   const res = await d.decideMany(items, 'shared · per record');
   let k = 0;
-  const bests = cases.map((c, i) => {
-    const concl = interps[i].map((I) => {
-      const rows = c.records.map((r) => {
+  return cases.map((c, i) => ({
+    interps: interps[i].map((I) => ({
+      I,
+      rows: c.records.map((r) => {
         const a = res[k++];
         const [value, pv] = top(a?.value?.probabilities);
         return { id: r.id, bears: a?.bears?.noul ?? 0, value, pv };
-      });
-      const cc = compose(rows);
-      return { ...cc, I, rows, p: cc.p * I.pRef * I.pSought };
-    });
-    const best = concl.sort((a, b) => b.p - a.p)[0];
-    const established = [
-      `about: ${best.I.ref} (${best.I.pRef.toFixed(2)})`,
-      `seeking: ${best.I.sought} (${best.I.pSought.toFixed(2)})`,
-      ...(concl.length > 1 ? [`also carried: ${concl[1].I.ref} → ${concl[1].said}`] : []),
-    ];
-    return { best, established };
-  });
-  if (cond === 'shared') return bests.map(({ best, established }) => ({ said: best.said, p: best.p, used: best.used, established, calls: 2 }));
+      }),
+    })),
+  }));
+}
 
-  // Check: re-ask each record the conclusion rests on, by contrast with all the others.
-  const checks: Array<{ ci: number; id: string; state: unknown; questions: Questions }> = [];
-  bests.forEach(({ best }, ci) => {
-    const c = cases[ci];
-    for (const id of best.used)
-      checks.push({
-        ci,
-        id,
-        state: { question: c.question, interpretation: { about: best.I.ref, seeking: MODAL[best.I.sought] }, records: recordsOf(c) },
-        questions: {
-          check: {
-            type: 'choice',
-            instructions: `Looking at all the records together: which one, exactly, is record ${id} about?`,
-            criteria: Object.fromEntries(c.entities.map((e) => [e, null])),
-          },
-        },
-      });
-  });
-  const cres = checks.length ? await d.decideMany(checks.map(({ state, questions }) => ({ state, questions })), 'shared · check') : [];
-  return bests.map(({ best, established }, ci) => {
-    const mine = checks.map((x, j) => ({ ...x, a: cres[j] })).filter((x) => x.ci === ci);
-    if (!mine.length) return { said: best.said, p: best.p, used: best.used, established, calls: 2 };
-    const rows = best.rows.map((r) => {
-      const ch = mine.find((x) => x.id === r.id);
-      return ch ? { ...r, bears: Math.min(r.bears, ch.a?.check?.probabilities?.[best.I.ref] ?? 0) } : r;
+/**
+ * The genome of check questions: each is asked of a record a conclusion rests on, with
+ * every record in view, and says how far that record survives. Growth chooses among them.
+ */
+export type CheckId = 'entity' | 'certainty' | 'modality' | 'firsthand' | 'superseded' | 'relevant';
+export const GENOME: Record<CheckId, { describe: string; ask(c: Case, I: Interp, id: string): Questions[string]; pass(a: Answers[string], I: Interp): number }> = {
+  entity: {
+    describe: 'which one, exactly, is record rN about?',
+    ask: (c, _I, id) => ({ type: 'choice', instructions: `Looking at all the records together: which one, exactly, is record ${id} about?`, criteria: Object.fromEntries(c.entities.map((e) => [e, null])) }),
+    pass: (a, I) => a?.probabilities?.[I.ref] ?? 0,
+  },
+  certainty: {
+    describe: 'does record rN state it as fact, or only as possible?',
+    ask: (_c, _I, id) => ({ type: 'choice', instructions: `How does record ${id} state what it says?`, criteria: { fact: 'as a definite fact', tentative: 'only as something that might, probably or possibly be so' } }),
+    pass: (a) => a?.probabilities?.fact ?? 0,
+  },
+  modality: {
+    describe: 'what does record rN report — plan, expectation or what happened?',
+    ask: (_c, _I, id) => ({ type: 'choice', instructions: `Looking at all the records together: what does record ${id} report?`, criteria: { ...MODAL } }),
+    pass: (a, I) => a?.probabilities?.[I.sought] ?? 0,
+  },
+  firsthand: {
+    describe: 'is record rN a first-hand record of the event?',
+    ask: (_c, _I, id) => ({ type: 'noul', instructions: `Is record ${id} a first-hand record of the event itself?` }),
+    pass: (a) => a?.noul ?? 0,
+  },
+  superseded: {
+    describe: 'is record rN contradicted or superseded by a more reliable record?',
+    ask: (_c, _I, id) => ({ type: 'noul', instructions: `Is record ${id} contradicted or superseded by another, more reliable record here?` }),
+    pass: (a) => 1 - (a?.noul ?? 0),
+  },
+  relevant: {
+    describe: 'does record rN bear on the question at all?',
+    ask: (_c, _I, id) => ({ type: 'noul', instructions: `Does record ${id} bear on the question at all?` }),
+    pass: (a) => a?.noul ?? 0,
+  },
+};
+export const GENOME_IDS = Object.keys(GENOME) as CheckId[];
+/** What growth chose on round-3 rail + meetings (seed 20261216, 440 cases) — see docs/research/qtree.md. */
+export const GROWN_CHECKS: CheckId[] = ['entity', 'relevant'];
+/** cache key → how far the record survives the check (0–1). */
+export type CheckCache = Map<string, number>;
+const ckey = (ci: number, ii: number, id: string, g: CheckId) => `${ci}|${ii}|${id}|${g}`;
+
+/** Ask the given checks of every record any carried interpretation rests on (checks only ever remove records). */
+export async function askChecks(cases: Case[], bases: SharedBase[], ids: CheckId[], d: Deps, cache: CheckCache = new Map()): Promise<CheckCache> {
+  const jobs: Array<{ key: string; g: CheckId; I: Interp; state: unknown; questions: Questions }> = [];
+  bases.forEach((b, ci) =>
+    b.interps.forEach(({ I, rows }, ii) => {
+      for (const r of rows.filter((x) => x.bears >= 0.5))
+        for (const g of ids) {
+          const key = ckey(ci, ii, r.id, g);
+          if (cache.has(key)) continue;
+          jobs.push({ key, g, I, state: { question: cases[ci].question, interpretation: { about: I.ref, seeking: MODAL[I.sought] }, records: recordsOf(cases[ci]) }, questions: { check: GENOME[g].ask(cases[ci], I, r.id) } });
+        }
+    }),
+  );
+  if (jobs.length) {
+    const res = await d.decideMany(jobs.map(({ state, questions }) => ({ state, questions })), `checks · ${ids.join(',')}`);
+    jobs.forEach((j, i) => cache.set(j.key, GENOME[j.g].pass(res[i]?.check, j.I)));
+  }
+  return cache;
+}
+
+/**
+ * Pure: conclude from a shared base under the active checks. Interpretations are carried
+ * until a question tells them apart; if two plausible ones still disagree, the honest
+ * answer is "unresolved".
+ */
+export function conclude(c: Case, b: SharedBase, checks: CheckId[], cache: CheckCache, ci = -1): Verdict {
+  const idx = ci >= 0 ? ci : 0;
+  const concl = b.interps.map(({ I, rows }, ii) => {
+    const dropped: string[] = [];
+    const rs = rows.map((r) => {
+      if (r.bears < 0.5 || !checks.length) return r;
+      let bears = r.bears;
+      for (const g of checks) {
+        const pass = cache.get(ckey(idx, ii, r.id, g));
+        if (pass !== undefined) bears = Math.min(bears, pass);
+        if (pass !== undefined && pass < 0.5) dropped.push(`${r.id}✗${g}`);
+      }
+      return { ...r, bears };
     });
-    const cc = compose(rows);
-    const dropped = mine.filter((x) => (x.a?.check?.probabilities?.[best.I.ref] ?? 0) < 0.5).map((x) => `${x.id}→${top(x.a?.check?.probabilities)[0]}`);
-    return { said: cc.said, p: cc.p * best.I.pRef * best.I.pSought, used: cc.used, established: [...established, ...(dropped.length ? [`check dropped ${dropped.join(', ')}`] : [])], calls: 3 };
+    const cc = compose(rs);
+    return { ...cc, I, dropped, p: cc.p * I.pRef * I.pSought };
   });
+  concl.sort((a, b) => b.p - a.p);
+  let best = concl[0];
+  const second = concl[1];
+  const ambiguous = !!second && second.I.pRef >= 0.25 && second.said !== best.said;
+  const established = [
+    `about: ${best.I.ref} (${best.I.pRef.toFixed(2)})`,
+    `seeking: ${best.I.sought} (${best.I.pSought.toFixed(2)})`,
+    ...(second ? [`also carried: ${second.I.ref} (${second.I.pRef.toFixed(2)}) → ${second.said}`] : []),
+    ...(best.dropped.length ? [`checks dropped ${best.dropped.join(', ')}`] : []),
+    ...(ambiguous ? ['two readings disagree → unresolved'] : []),
+  ];
+  if (ambiguous) best = { ...best, said: UNRES };
+  return { said: best.said, p: best.p, used: best.used, established, calls: 2 + (checks.length ? 1 : 0) };
+}
+
+/* ── growth: choose checks from failures, accept on measured improvement ── */
+
+export interface GrowStep {
+  tried: Array<{ id: CheckId; flips: number; acc: number; consistent: number; accepted?: boolean }>;
+  chose?: CheckId;
+  acc: number;
+  consistent: number;
+}
+/**
+ * Greedy growth over the genome. A candidate is considered only if it changes the outcome
+ * of at least one current failure (it distinguishes a case the pipeline gets wrong); it is
+ * accepted only if accuracy rises by at least `minGain` cases with no loss of consistency.
+ */
+export function grow(cases: Case[], bases: SharedBase[], cache: CheckCache, o: { candidates?: CheckId[]; minGain?: number } = {}): { checks: CheckId[]; steps: GrowStep[] } {
+  const evalWith = (checks: CheckId[]) => {
+    const vs = cases.map((c, i) => conclude(c, bases[i], checks, cache, i));
+    const rows = score(cases, vs);
+    return { rows, s: summarise(rows) };
+  };
+  const checks: CheckId[] = [];
+  const steps: GrowStep[] = [];
+  let cur = evalWith(checks);
+  for (;;) {
+    const failing = new Set(cur.rows.filter((r) => !r.ok).map((r) => r.case));
+    const tried: GrowStep['tried'] = [];
+    for (const g of (o.candidates ?? GENOME_IDS).filter((x) => !checks.includes(x))) {
+      const next = evalWith([...checks, g]);
+      const flips = next.rows.filter((r, i) => failing.has(r.case) && r.said !== cur.rows[i].said).length;
+      tried.push({ id: g, flips, acc: next.s.acc, consistent: next.s.consistent });
+    }
+    const minGain = (o.minGain ?? 2) / Math.max(1, cases.length);
+    const ok = tried.filter((t) => t.flips > 0 && t.acc - cur.s.acc >= minGain - 1e-9 && t.consistent >= cur.s.consistent).sort((a, b) => b.acc - a.acc);
+    if (ok[0]) ok[0].accepted = true;
+    steps.push({ tried, chose: ok[0]?.id, acc: cur.s.acc, consistent: cur.s.consistent });
+    if (!ok[0]) break;
+    checks.push(ok[0].id);
+    cur = evalWith(checks);
+  }
+  return { checks, steps };
 }
 
 /* ── scoring ───────────────────────────────────────────────────────────── */
@@ -464,7 +760,8 @@ export const score = (cases: Case[], vs: Verdict[]): Scored[] =>
 export interface Summary {
   n: number;
   acc: number;
-  byVariant: Record<Variant, number>;
+  /** only the variants present in the rows. */
+  byVariant: Partial<Record<Variant, number>>;
   /** bases where every variant is right — the conclusion tracks the evidence. */
   consistent: number;
   /** on 'remove': asserted a value instead of "unresolved". */
@@ -473,10 +770,11 @@ export interface Summary {
   underclaim: number;
 }
 export function summarise(rows: Scored[]): Summary {
-  const byVariant = Object.fromEntries(VARIANTS.map((v) => {
+  const byVariant: Summary['byVariant'] = {};
+  for (const v of VARIANTS) {
     const r = rows.filter((x) => x.variant === v);
-    return [v, r.length ? r.filter((x) => x.ok).length / r.length : 0];
-  })) as Record<Variant, number>;
+    if (r.length) byVariant[v] = r.filter((x) => x.ok).length / r.length;
+  }
   const bases = [...new Set(rows.map((r) => r.base))];
   const consistent = bases.filter((b) => rows.filter((r) => r.base === b).every((r) => r.ok)).length / Math.max(1, bases.length);
   const rem = rows.filter((r) => r.variant === 'remove');
