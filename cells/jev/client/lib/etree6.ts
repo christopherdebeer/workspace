@@ -56,6 +56,8 @@ export interface Options6 {
   still_possible: boolean;
   /** false: commit to the likeliest alternative instead of checking whether the answer would change. */
   would_change: boolean;
+  /** post-hoc diagnostic: ask supersedes and still_possible one judgment per item, as the term suites do. */
+  separate?: boolean;
 }
 export const FULL: Options6 = { modality: true, supersedes: true, still_possible: true, would_change: true };
 
@@ -70,7 +72,9 @@ export interface Account {
 }
 
 export async function run6(cases: Case4[], A: Asker, o: Options6 = FULL, label = 'r6'): Promise<Account[]> {
-  // 1–3: modality, supersedes, still_possible — three items per case, independent of each other.
+  // 1–3: modality, supersedes, still_possible — three items per case, independent of each other
+  // (or, with `separate`, one item per record / per mention for the latter two).
+  if (o.separate) return run6sep(cases, A, o, label);
   const [mod, sup, poss] = await Promise.all([
     o.modality
       ? A.ask(
@@ -143,6 +147,36 @@ export async function run6(cases: Case4[], A: Asker, o: Options6 = FULL, label =
     const said = !o.would_change ? mine[0].a : open ? UNRES : answers[0];
     return { said, alternatives, open, dropped: prep[ci].dropped, kinds: prep[ci].kinds };
   });
+}
+
+async function run6sep(cases: Case4[], A: Asker, o: Options6, label: string): Promise<Account[]> {
+  const supJobs = cases.flatMap((c, ci) => c.records.map((r) => ({ ci, rid: r.id })));
+  const possJobs = cases.flatMap((c, ci) => c.mentions.map((m, k) => ({ ci, k })));
+  const [supA, possA] = await Promise.all([
+    A.ask(
+      supJobs.map(({ ci, rid }) => ({
+        state: { records: recs(cases[ci].records) },
+        questions: { j: { type: 'choice', instructions: TERM.supersedes(rid), criteria: { none: null, ...Object.fromEntries(cases[ci].records.filter((x) => x.id !== rid).map((x) => [x.id, null])) } } } as Questions,
+      })),
+      `${label} · supersedes (separate)`,
+    ),
+    A.ask(
+      possJobs.map(({ ci, k }) => ({ state: { question: cases[ci].question, records: recs(cases[ci].records) }, questions: { j: { type: 'noul', instructions: TERM.still_possible(cases[ci].mentions[k]) } } as Questions })),
+      `${label} · still_possible (separate)`,
+    ),
+  ]);
+  // Re-express as the batched shapes and reuse the composition.
+  const sup = cases.map((_, ci) => Object.fromEntries(supJobs.map((j, i) => [j, i] as const).filter(([j]) => j.ci === ci).map(([j, i]) => [`s_${j.rid}`, supA[i]?.j])));
+  const poss = cases.map((_, ci) => Object.fromEntries(possJobs.map((j, i) => [j, i] as const).filter(([j]) => j.ci === ci).map(([j, i]) => [`p${j.k}`, possA[i]?.j])));
+  const stub: Asker = {
+    ask: async (items: Array<{ state: unknown; questions: Questions }>, l: string) => {
+      const q = Object.keys(items[0]?.questions ?? {})[0] ?? '';
+      if (q.startsWith('s_')) return sup as never;
+      if (q.startsWith('p')) return poss as never;
+      return A.ask(items, l);
+    },
+  } as unknown as Asker;
+  return run6(cases, stub, { ...o, separate: false }, label);
 }
 
 export function accountText(a: Account): string {

@@ -1060,6 +1060,98 @@ the brief) and having seen one case. A positive result shows the
 representation *can* express a solution. It is a best case, not evidence that
 the solution can be learned.
 
+### Round 6 results: the terms hold, discovering what is open does not (2026-12-16)
+
+**Term reliability: met.** Each term was judged alone on contrast pairs
+(% right; pairs with both halves right):
+
+| term | rail (mine) | meetings (mine) | clinic (indep.) | warehouse (indep.) |
+|---|---|---|---|---|
+| modality | 100%, 4/4 | 75%, 3/4 | 94%, 7/8 | 100%, 8/8 |
+| supersedes | 100%, 4/4 | 100%, 4/4 | 100%, 8/8 | 100%, 8/8 |
+| still_possible | 88%, 3/4 | 88%, 3/4 | 94%, 7/8 | 94%, 7/8 |
+| answer_if | 100%, 4/4 | 100%, 4/4 | 94%, 7/8 | 100%, 8/8 |
+
+- **Prediction.** Every term ≥ 85% in every domain held, except modality in
+  meetings: two of my own labels are arguable. `still_possible` was the
+  weakest, as predicted.
+- **The new domains.** The independent clinic and warehouse cases were
+  written without sight of the pipeline. On them, the terms' meanings held
+  across domains, including supersedes direction when the order of records is
+  swapped.
+
+**Composition on transfer: inadequate.** The full vocabulary scored 55%
+accuracy and **18% consistent** (90% interval 8–28%), below the seed (25%).
+- By the pre-registered rule, the idea fails at the representation as built.
+- Accuracy beats every round-5 program (39–43%) but not the revised prompt
+  (60% / 38%).
+- **The account:** of 35 gold-unresolved cases, it said unresolved *and*
+  named alternatives with differing answers in 10. I did not convene the
+  judge: there were too few accounts to judge.
+
+**Ablations against their predictions:**
+
+| | consistent | as predicted? |
+|---|---|---|
+| − still_possible | 28% | Partly. can-ship one-tolerates and none-established fall (−3, −4), but overall it is *higher*, because the junk alternatives it removes cost more than the real ones gain. |
+| − supersedes | 23% | No. With-correction *rises* (+2): the term misfires in dossiers (below). |
+| − modality labels | 18% | No. Three-questions unchanged; answer_if handles plan vs actual without labels. |
+| − would_change (commit) | 23% | Yes. Overclaim rises from 37% to 57%, and unresolved cases fall. |
+
+**Where it broke.** These are diagnostics on the transfer outputs, after the
+run.
+1. **`still_possible` found no alternatives in 84 of 124 cases**, including
+   most both-tolerate cases. There the two consumer versions were never
+   listed. `answer_if` then behaved correctly, saying "unresolved" because the
+   live version was unknown. When it did list alternatives, it mixed in "prod",
+   people, ticket ids.
+2. **`supersedes` inverted direction in dossiers**: r3←r5 *and* r5←r3, so
+   both the correction and the corrected record were dropped. On the contrast
+   pairs it was 100%, including with swapped order.
+3. **`would_change` over junk alternatives** turned plain disagreements
+   ("conflicting") into "unresolved".
+
+**Post-hoc check: not a batching problem.** Asking `still_possible` and
+`supersedes` one judgment per item, as the suites do, changed nothing (54% /
+15%; no alternatives in 83 cases).
+
+**The diagnosis.** In every contrast case, the open dimension is explicit:
+"two lots could be in bin C2." In Astra's trace it is an *argument*:
+`still_possible(live version of ledger-sync in prod)`. My composition had to
+*discover* it from the question and 7–24 mentions: that the answer depends on
+which consumer version is live, a fact the question never states. That is a
+generative step, naming the dimension. Jev is a judge over given options and
+cannot take it. The meanings were right. The missing piece is a proposer of
+*what is open*.
+
+**What this means for the core idea.**
+- **A vocabulary of distinctions that Jev judges reliably exists.** The
+  terms' meanings transfer across domains, written by someone who never saw
+  the pipeline. That part of the idea stands.
+- **The terms are not enough to answer.** Composing them needs arguments: the
+  open dimension, the scope of a supersession. Producing those arguments is
+  generation, not judgment.
+- Rounds 4–6 all failed at that boundary:
+  - the learned questions never found the latent dimension;
+  - the prompt's prose half-did, in words;
+  - the vocabulary judges it well once it is named.
+- **A system shaped like the core idea needs two parts:**
+  - a cheap reliable judge (Jev) over typed terms;
+  - a proposer that names what is open and what would settle it: an LLM, or a
+    typed schema per domain.
+
+  The tree is the trace of their alternation, Hintikka's interrogative model
+  almost literally.
+
+**A next step, if wanted.** Give the composition a proposer: one LLM call per
+case that names the open dimension and its candidate values, as a typed
+argument. Then let Jev's terms judge and code compose, as here.
+- Test on the frozen transfer set against the revised prompt, scoring the
+  answer and the account.
+- If that beats the prompt, the division of labour is the finding:
+  generation names, Jev judges, code composes.
+- If it doesn't, the vocabulary's value is the account alone.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement

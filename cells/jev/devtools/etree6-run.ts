@@ -154,7 +154,7 @@ async function main() {
       }
       return { acc, S };
     };
-    const F = await show(`full on ${on}${X ? ` (${X.sha})` : ''}`, FULL);
+    const F = await show(`full${has('separate') ? ' (separate)' : ''} on ${on}${X ? ` (${X.sha})` : ''}`, { ...FULL, separate: has('separate') });
     const bs = bootstrap5(cases, F.S.ok);
     console.log(`  90% over bases: acc [${pct(bs.acc[0])}, ${pct(bs.acc[1])}] · consistent [${pct(bs.consistent[0])}, ${pct(bs.consistent[1])}]`);
     for (const g of [...new Set(cases.map(fam))].sort()) {
