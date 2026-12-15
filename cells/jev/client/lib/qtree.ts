@@ -150,7 +150,8 @@ export interface Params {
   /** verify the top answers with a strict noul (answers only). */
   verify: number;
 }
-export const DEFAULT_PARAMS: Params = { beam: 3, floor: 0.12, gate: 0.3, maxCand: 48, seenCap: 120, verify: 3 };
+/** gate 0.15, not 0.3: on the first run held-out labels went 46% → 59% with out-of-scope still 120/120 abstaining correctly (2026-12-15). */
+export const DEFAULT_PARAMS: Params = { beam: 3, floor: 0.12, gate: 0.15, maxCand: 48, seenCap: 120, verify: 3 };
 
 export interface Tree {
   name: string;

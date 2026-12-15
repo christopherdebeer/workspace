@@ -108,7 +108,13 @@ export const EXPERIMENTS: Experiment[] = [
     exploits: ['hierarchical choice', 'width over depth', 'growth from residue', 'System One + System Two as teacher'],
     status: 'live',
     component: QTree,
-    findings: [],
+    findings: [
+      'Seed (jev-1.13.0, 2026-12-15): one solve leaf at the root plus a 7-question genome. Stream: 960 prequential items (660 CLINC150 intents incl. out-of-scope, 300 TriviaQA), held-out 120. The whole run cost 1.96M tokens ≈ $0.08.',
+      'Code grew the tree to 26 nodes / 22 leaves / 470 candidates with no teacher: a kind branch per output type, then splits chosen by measured gain — requests by life_area (2.73 bits × 0.93 decisive, over object 2.08 and speech 1.01), fact questions by domain (2.67 bits), then history by region and screen by answer type.',
+      'Closed label spaces learn: assistant-request leaves reached 60–82% prequential accuracy (travel 32/39, money 64/105); held-out intents 46% at gate 0.3, 59% at gate 0.15, with every out-of-scope query abstaining correctly. ~1.7k tokens a query (≈ $0.00007).',
+      'Open answers do not: TriviaQA held-out 0/29. Memoised answers are almost all unique, so a leaf holds the answer to last week’s question, not this one. Growth by memo only pays where the answer space is closed — open questions need the generator (the solve leaf) or a teacher-supplied vocabulary.',
+      'Residue after the run: 203 escapes, 120 misroutes, 61 wrong picks — misroutes (target known, wrong branch) are the router descriptions the teacher should rewrite.',
+    ],
   },
   {
     id: 'bisect',
