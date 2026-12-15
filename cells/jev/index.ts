@@ -714,7 +714,7 @@ TOOLS.push(
   {
     name: 'qtree_get',
     kind: 'read',
-    description: 'jev · lab experiment 05: read a question-tree model (gzipped JSON in this cell\'s table) plus the teacher ops still pending. headOnly skips the tree body.',
+    description: 'jev · lab experiment 05: read a question-tree model (gzipped JSON in this cell\'s table) plus the teacher ops still pending. headOnly skips the tree body. A grown tree is several hundred KB: readers over /mcp pass whole: true (the 60 KB read budget).',
     inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'tree name (default main)' }, headOnly: { type: 'boolean' } } },
   },
   {

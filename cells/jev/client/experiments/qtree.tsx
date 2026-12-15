@@ -290,7 +290,7 @@ export default function QTree() {
     setError(null);
     try {
       if (!(await signIn())) throw new JevError('sign in to run experiments', 401);
-      const [s, got] = await Promise.all([loadStream(), cellCall<{ exists: boolean; version?: string; tree?: Tree; inbox: Inbox[] }>('read', 'qtree_get', { name: 'main' })]);
+      const [s, got] = await Promise.all([loadStream(), cellCall<{ exists: boolean; version?: string; tree?: Tree; inbox: Inbox[] }>('read', 'qtree_get', { name: 'main', whole: true })]);
       setStream(s);
       let t: Tree;
       if (got.exists && got.tree) {

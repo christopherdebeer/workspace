@@ -73,7 +73,7 @@ const deps: Deps = {
 let version: string | undefined;
 async function load(): Promise<Tree> {
   if (store.startsWith('cell:')) {
-    const r = await call<{ exists: boolean; tree?: Tree; version?: string }>('qtree_get', { name: store.slice(5) }, 'read');
+    const r = await call<{ exists: boolean; tree?: Tree; version?: string }>('qtree_get', { name: store.slice(5), whole: true }, 'read');
     version = r.version;
     return r.exists && r.tree ? r.tree : seedTree(store.slice(5));
   }
