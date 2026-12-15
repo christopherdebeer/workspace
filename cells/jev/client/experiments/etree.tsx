@@ -16,6 +16,7 @@ const LABEL: Record<Condition, string> = {
   shared: 'shared',
   'shared+check': 'shared + check',
   grown: 'grown',
+  'grown+set': 'grown + ref set',
 };
 const HINT: Record<Condition, string> = {
   direct: 'one choice over the values in evidence + unresolved + conflicting',
@@ -24,6 +25,7 @@ const HINT: Record<Condition, string> = {
   independent: 'per record: about the one asked? which modality? which value? — each alone; code composes',
   shared: 'establish which one is meant and what is sought, then ask every record under that interpretation',
   'shared+check': 'shared, then "which one is record rN about?" for each record the answer rests on, by contrast with the rest',
+  'grown+set': 'the reference set (the teacher\u2019s question: which ones do the records tie the question to?), every member carried as a reading, then the entity check',
   grown: `shared, with the checks code chose from failures on rail + meetings: ${GROWN_CHECKS.map((g) => GENOME[g].describe).join(' · ')}`,
 };
 type Evidence = 'r2' | 'r2-indirect' | 'r3-L0' | 'r3-L1' | 'r3-L2';
@@ -54,7 +56,7 @@ export default function ETree() {
   );
   const baseIds = useMemo(() => [...new Set(all.map((c) => c.base))], [all]);
   const cases = all.filter((c) => c.base === baseIds[base]);
-  const conds: Condition[] = r3 ? [...CONDITIONS3, 'grown'] : CONDITIONS;
+  const conds: Condition[] = r3 ? [...CONDITIONS3, 'grown', 'grown+set'] : CONDITIONS;
 
   async function go(target: Case[], conds: Condition[]) {
     if (!(await signIn())) throw new JevError('sign in to run experiments', 401);

@@ -3,7 +3,7 @@
  * A fake Jev that knows what every record really says, so the tests check the
  * generator's invariants and each condition's composition, not Jev's judgment.
  */
-import { generate, generate3, run, score, summarise, sharedBase, askChecks, conclude, grow, GENOME_IDS, UNRES, CONFL, type Case, type Deps } from '../cells/jev/client/lib/etree';
+import { generate, generate3, run, score, summarise, sharedBase, askChecks, conclude, grow, GENOME_IDS, UNRES, CONFL, type Case, type Deps, type SharedBase } from '../cells/jev/client/lib/etree';
 import type { Answers, Questions, Answer } from '../cells/jev/client/lib/types';
 
 const choice = (opts: string[], want: string): Answer => {
@@ -145,5 +145,33 @@ describe('etree round 3: the text says what the truth says', () => {
         if (t.entity) expect(r.text).toContain(t.entity);
       });
     }
+  });
+});
+
+describe('etree: zero, one and many readings', () => {
+  const c = generate3(13, 1, ['rail'], [1])[0];
+  const reading = (ref: string, pRef: number, value: string, bears = [0.95]): SharedBase['interps'][number] => ({
+    I: { ref, pRef, sought: 'observation', pSought: 1 },
+    rows: bears.map((b, i) => ({ id: `r${i + 1}`, bears: b, value: i === 0 ? value : 'platform 9', pv: 0.9 })),
+  });
+  const said = (interps: SharedBase['interps']) => conclude(c, { interps }, [], new Map()).said;
+
+  test('no reading: the records establish no referent → unresolved', () => {
+    expect(said([])).toBe(UNRES);
+  });
+  test('one reading answers', () => {
+    expect(said([reading('a', 0.9, 'platform 2')])).toBe('platform 2');
+  });
+  test('many readings that agree: the answer holds without knowing which', () => {
+    expect(said([reading('a', 0.5, 'platform 5'), reading('b', 0.45, 'platform 5'), reading('c', 0.4, 'platform 5')])).toBe('platform 5');
+  });
+  test('three readings, only the third disagrees → unresolved (not just the top two)', () => {
+    expect(said([reading('a', 0.9, 'platform 2'), reading('b', 0.8, 'platform 2'), reading('c', 0.6, 'platform 5')])).toBe(UNRES);
+  });
+  test('an implausible reading does not block the answer', () => {
+    expect(said([reading('a', 0.9, 'platform 2'), reading('b', 0.1, 'platform 5')])).toBe('platform 2');
+  });
+  test('two witnesses about one thing disagree → conflicting, not unresolved', () => {
+    expect(said([reading('a', 0.9, 'platform 2', [0.95, 0.95])])).toBe(CONFL);
   });
 });

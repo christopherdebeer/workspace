@@ -413,15 +413,129 @@ never flipped a failure: hedges weren't what was failing.
    record's text names its own value and entity. The table above is from the
    corrected cases.
 
-**Round 4 (next):**
-- **Make consistency the acceptance criterion.** Let growth propose
-  *establish-phase* questions (such as the reference set) as well as checks.
-- **Teacher invention as a routine step.** Hand the teacher the contrastive
-  failures that remain after growth, as the residue brief does in qtree. Test
-  each question it proposes on training data, and keep it only if it passes.
-- **Meetings are the weak domain** (relink 60%, ambiguous 55%). Find out
-  whether that's the "agenda item" phrasing or the entity names.
-- **Real records**, once the synthetic rounds stop separating the conditions.
+### Audit of round 3, and what was fixed (2026-12-15)
+
+An outside review (Astra) checked round 3 against the deployed code.
+
+1. **The generator is now too easy to prove anything.** A deterministic parser
+   that knows the templates scored 660/660 on the published test seed and on a
+   second seed. It read only the question, the record text and the supplied
+   spans: no gold, truth or variant names. Every question also asks what
+   *actually happened*, so the shared interpretation's "sought" step never had
+   to pick a plan or an expectation. The round-3 suite stays, but only as a
+   regression suite. Claims now need evidence written independently of the
+   generator.
+2. **`conclude` compared only the top two readings.** With three readings,
+   where two said platform 2 and the third platform 5, it answered platform 2
+   at 0.90. Fixed: a definite answer must now hold under *every* plausible
+   reading (pRef ≥ `PLAUSIBLE`, 0.25). The trace says either "N readings agree
+   → the answer holds without knowing which" or "N readings disagree →
+   unresolved".
+3. **The reference set couldn't say "no referent".** It kept the top choice even
+   when every membership judgment was below threshold. Fixed: with `refSet`,
+   the members are the readings, and the choice only orders them. An empty set
+   concludes "unresolved: the records tie the question to nothing".
+4. **The lab page's grown condition didn't use the reference set** behind the
+   85% ambiguity result. It now has a `grown + ref set` condition.
+
+Six regression tests cover zero, one and many readings:
+- no referent,
+- one reading,
+- three readings that agree,
+- three where only the third disagrees,
+- an implausible reading that must not block the answer,
+- two witnesses disagreeing inside one reading ("conflicting", which is not
+  "unresolved").
+
+Round-3 numbers with the reference set were measured before fixes 2 and 3, and
+need re-measuring.
+
+### Round 4: the decisive transfer test
+
+**The claim under test.** A failure can show the system that it needs a
+different *kind* of answer to one of its own intermediate questions. A
+choice ("which one?") can only commit. A set ("which ones?") can stay
+uncertain while still answering the user, because an unresolved distinction
+only needs investigating when resolving it could change the conclusion.
+
+Round 3 showed the distinction is valuable: a teacher's reference set took
+ambiguous cases from 58% to 85%. It did not show the system can learn it, since
+a person supplied the change of form. Round 4 asks whether the system can find
+the change itself, and whether it then uses it on a problem written by someone
+else, in a domain it has never seen.
+
+**Not the novelty.** The ingredients have precedents:
+- Tree Prompting learns trees of model calls.
+- GEPA revises prompts from execution feedback.
+- DreamCoder learns reusable abstractions across tasks.
+
+Growing a tree, editing language and reusing a learned operation are not new
+on their own. The question is their intersection: learning the *answer form*
+of an intermediate question from a failure, and showing that it transfers.
+
+**The learner's building blocks.** These are generic operations on its own
+pipeline. None of them is a diagnosis.
+
+| Operation | What it does to any intermediate question |
+|---|---|
+| keep as choice | "which one?", answered with a distribution |
+| make it a set | one membership noul per option, carrying every member |
+| ask for evidence | "which records establish it?", a set of record references |
+| ask what's missing | "what would settle it?", a choice over the kinds of record present elsewhere |
+| combine: commit | conclude from the most likely reading |
+| combine: require agreement | conclude only what every plausible reading implies |
+
+The learner searches over these per intermediate question (reference, sought,
+per-record checks). It sees the failing cases and their gold. It never sees a
+note that ambiguity is the issue. Selection is on a separate development set,
+**consistency first**, with overclaim and tokens reported alongside.
+
+**Training.** The round-3 suite plus the zero/one/many cases. The two-booking
+failures are among them, unlabelled as such.
+
+**The transfer test.** "Can this producer change ship?", written by someone who
+has not seen the generator or the pipeline. The records leave two consumer
+versions plausible:
+- in one case **both** accept the change, so the answer is yes, without knowing
+  which version is live;
+- in another **only one** does, so it can't be told until you know which is
+  live.
+
+Nothing in the wording mentions trains, bookings or platforms. The question is
+yes/no, not a value lookup. The test set is frozen before the learner runs and
+includes:
+- **three questions over identical records**: what was scheduled, what was
+  expected, and what happened, so that "sought" has to do real work;
+- **paraphrases** written without seeing the templates;
+- a **correction** that explicitly supersedes an earlier report;
+- **zero, one and many referents**.
+
+**Controls:**
+- **Single-prompt baseline with equal budget.** The same failures, the same
+  number of revision rounds, the same teacher budget, revising guided+ only.
+  Frozen, then tested on the same transfer set.
+- **Ablation.** Remove the learned form (set → choice) and the agreement rule,
+  separately, and predict in advance which variants lose:
+  - set → choice: ambiguous-agree and "both accept" fail; the rest hold.
+  - agreement → commit: ambiguous-disagree and "only one accepts" overclaim.
+
+  Then restore each and check the predicted gains return.
+- **Sample efficiency.** Continue growing on the transfer domain from the frozen
+  learner, and from the seed, and count examples to a fixed consistency.
+- **Uncertainty.** Variants of a base case share most of their evidence, so
+  intervals come from a bootstrap over base cases, not variants.
+
+**What would decide it:**
+- **Pursue as a research programme** if the learned form transfers, removing
+  and restoring it has the predicted effects, and it saves examples on the
+  next task.
+- **Keep it as a technique for building inspectable workflows** if the revised
+  single prompt does as well at lower cost.
+
+**Still to settle:** who writes the independent cases. The best source is real
+producer/consumer records from the contracts work. The fallback is an author
+briefed only with the domain and the answer forms, never shown the generator
+or the pipeline.
 
 ## Programme
 

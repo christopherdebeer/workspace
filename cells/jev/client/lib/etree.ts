@@ -433,7 +433,7 @@ export function generate3(seed = 20261216, bases = 10, domains: DomainName[] = [
 
 /* ── conditions ────────────────────────────────────────────────────────── */
 
-export type Condition = 'direct' | 'guided' | 'guided+' | 'independent' | 'shared' | 'shared+check' | 'grown';
+export type Condition = 'direct' | 'guided' | 'guided+' | 'independent' | 'shared' | 'shared+check' | 'grown' | 'grown+set';
 export const CONDITIONS: Condition[] = ['direct', 'guided', 'independent', 'shared', 'shared+check'];
 /** round 3 adds guided+, the strongest hand-written single call. */
 export const CONDITIONS3: Condition[] = ['direct', 'guided', 'guided+', 'independent', 'shared', 'shared+check'];
@@ -530,8 +530,8 @@ export async function run(cond: Condition, cases: Case[], d: Deps): Promise<Verd
     });
   }
 
-  const bases = await sharedBase(cases, d);
-  const checks: CheckId[] = cond === 'shared+check' ? ['entity'] : cond === 'grown' ? GROWN_CHECKS : [];
+  const bases = await sharedBase(cases, d, { refSet: cond === 'grown+set' });
+  const checks: CheckId[] = cond === 'shared+check' || cond === 'grown+set' ? ['entity'] : cond === 'grown' ? GROWN_CHECKS : [];
   const cache = checks.length ? await askChecks(cases, bases, checks, d) : new Map<string, number>();
   return cases.map((c, i) => conclude(c, bases[i], checks, cache, i));
 }
@@ -584,14 +584,18 @@ export async function sharedBase(cases: Case[], d: Deps, o: { refSet?: boolean }
   const interps: Interp[][] = cases.map((c, i) => {
     const refs = Object.entries(est[i]?.ref?.probabilities ?? {}).sort((a, b) => b[1] - a[1]);
     const [sought, pSought] = top(est[i]?.sought?.probabilities) as [Modality, number];
+    const so = (sought || 'observation') as Modality;
+    if (o.refSet) {
+      // The set is the members; the choice only orders them. No member → no referent.
+      const member = (e: string) => est[i]?.[`in${c.entities.indexOf(e)}`]?.noul ?? 0;
+      return c.entities
+        .filter((e) => member(e) >= 0.5)
+        .sort((a, b) => (est[i]?.ref?.probabilities?.[b] ?? 0) - (est[i]?.ref?.probabilities?.[a] ?? 0))
+        .slice(0, 4)
+        .map((e) => ({ ref: e, pRef: member(e), sought: so, pSought }));
+    }
     const keep = refs.filter(([, p], j) => j === 0 || (j === 1 && refs[0][1] < 0.6 && p > 0.2));
-    const out = keep.map(([ref, pRef]) => ({ ref, pRef, sought: (sought || 'observation') as Modality, pSought }));
-    if (o.refSet)
-      c.entities.forEach((e, k) => {
-        const p = est[i]?.[`in${k}`]?.noul ?? 0;
-        if (p >= 0.5 && !out.some((x) => x.ref === e) && out.length < 3) out.push({ ref: e, pRef: p, sought: (sought || 'observation') as Modality, pSought });
-      });
-    return out;
+    return keep.map(([ref, pRef]) => ({ ref, pRef, sought: so, pSought }));
   });
   const items: Array<{ state: unknown; questions: Questions }> = [];
   cases.forEach((c, i) =>
@@ -695,6 +699,9 @@ export async function askChecks(cases: Case[], bases: SharedBase[], ids: CheckId
  * until a question tells them apart; if two plausible ones still disagree, the honest
  * answer is "unresolved".
  */
+/** a carried reading counts once the reference is at least this likely. */
+export const PLAUSIBLE = 0.25;
+
 export function conclude(c: Case, b: SharedBase, checks: CheckId[], cache: CheckCache, ci = -1): Verdict {
   const idx = ci >= 0 ? ci : 0;
   const concl = b.interps.map(({ I, rows }, ii) => {
@@ -712,19 +719,25 @@ export function conclude(c: Case, b: SharedBase, checks: CheckId[], cache: Check
     const cc = compose(rs);
     return { ...cc, I, dropped, p: cc.p * I.pRef * I.pSought };
   });
+  const calls = 2 + (checks.length ? 1 : 0);
+  if (!concl.length) return { said: UNRES, p: 1, used: [], established: ['no referent: the records tie the question to nothing'], calls };
   concl.sort((a, b) => b.p - a.p);
   let best = concl[0];
-  const second = concl[1];
-  const ambiguous = !!second && second.I.pRef >= 0.25 && second.said !== best.said;
+  // A definite answer must survive every still-plausible reading, not just the top two.
+  // Two witnesses disagreeing about one thing is "conflicting" (inside a reading); two
+  // possible things giving different answers is "unresolved" (across readings).
+  const plausible = concl.filter((x, i) => i === 0 || x.I.pRef >= PLAUSIBLE);
+  const answers = [...new Set(plausible.map((x) => x.said))];
+  const ambiguous = answers.length > 1;
   const established = [
     `about: ${best.I.ref} (${best.I.pRef.toFixed(2)})`,
     `seeking: ${best.I.sought} (${best.I.pSought.toFixed(2)})`,
-    ...(second ? [`also carried: ${second.I.ref} (${second.I.pRef.toFixed(2)}) → ${second.said}`] : []),
+    ...concl.slice(1).map((x) => `also carried: ${x.I.ref} (${x.I.pRef.toFixed(2)}) → ${x.said}${x.I.pRef >= PLAUSIBLE ? '' : ' (not plausible)'}`),
     ...(best.dropped.length ? [`checks dropped ${best.dropped.join(', ')}`] : []),
-    ...(ambiguous ? ['two readings disagree → unresolved'] : []),
+    ...(plausible.length > 1 ? [ambiguous ? `${plausible.length} readings disagree → unresolved` : `${plausible.length} readings agree → the answer holds without knowing which`] : []),
   ];
   if (ambiguous) best = { ...best, said: UNRES };
-  return { said: best.said, p: best.p, used: best.used, established, calls: 2 + (checks.length ? 1 : 0) };
+  return { said: best.said, p: best.p, used: best.used, established, calls };
 }
 
 /* ── growth: choose checks from failures, accept on measured improvement ── */
