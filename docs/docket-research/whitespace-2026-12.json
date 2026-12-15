@@ -1,0 +1,1635 @@
+[
+ {
+  "id": "ws-goat-milker",
+  "batch": "2026-12 trade+smallholding",
+  "cluster": "smallholding",
+  "name": "Portable rechargeable goat/sheep milking machine",
+  "cost": 58,
+  "retail": [
+   149,
+   229
+  ],
+  "weight": "heavy",
+  "battery": true,
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-goat-milking-machine.html",
+  "why": "Home-dairy kit sold via old-line catalogues (Hoegger Supply est. 1935, Caprine Supply), farm merchants (Premier1, Jeffers) and press-led inventor brand Henry Milker; generics listed passively on Walmart/VEVOR.",
+  "sellers": [
+   {
+    "name": "Hoegger Supply",
+    "type": "catalogue"
+   },
+   {
+    "name": "Premier1 (Udderly EZ)",
+    "type": "specialist",
+    "url": "https://www.premier1supplies.com/p/udderly-ez-milker"
+   },
+   {
+    "name": "Henry Milker",
+    "type": "DTC brand",
+    "notes": "earned media, not paid"
+   },
+   {
+    "name": "Walmart/VEVOR generics",
+    "type": "marketplace",
+    "url": "https://www.walmart.com/ip/730904055"
+   }
+  ],
+  "adEvidence": "SERPs = marketplaces + catalogues; only Henry Milker does content (earned). Proxy, not ad-library.",
+  "who": "Homestead dairy-goat keepers (1–6 does), goat-milk soap makers",
+  "age": [
+   28,
+   60
+  ],
+  "gender": "~70–75% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/goats, r/homestead, Backyard Herds, FB Nigerian Dwarf Dairy Goats, Goat Journal, Countryside",
+  "interests": [
+   "Homesteading",
+   "Goat",
+   "Dairy goat",
+   "Self-sufficiency",
+   "Mother Earth News",
+   "Soap making"
+  ],
+  "flags": [
+   "Electrical safety UKCA/CE/FCC",
+   "Lithium battery transport UN38.3",
+   "Food-contact materials",
+   "No raw-milk health claims",
+   "Not Meta-restricted"
+  ],
+  "angle": "Morning milking in 4 minutes not 20, no hand cramps — split-screen hand vs machine.",
+  "ratings": {
+   "demand": 4,
+   "supply": 4,
+   "adWhitespace": 3,
+   "targetability": 5,
+   "economics": 4,
+   "risk": 2
+  },
+  "sources": [
+   "https://www.farmshow.com/a_article.php?aid=23437",
+   "https://permies.com/t/38296/questions-machine-milking-goats"
+  ]
+ },
+ {
+  "id": "ws-cordless-shears",
+  "batch": "2026-12 trade+smallholding",
+  "cluster": "smallholding",
+  "name": "Cordless sheep/goat/alpaca shears (brushless, 2 batteries)",
+  "cost": 55,
+  "retail": [
+   149,
+   229
+  ],
+  "weight": "medium",
+  "battery": true,
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-cordless-sheep-shears.html",
+  "why": "Sold through agricultural merchants and shearing specialists (Wynnstay, Tanner Trading, George Mudge PDF catalogue); Lister/Heiniger priced £220–460 for pros; nobody speaks to 3–20 animal hobby flocks.",
+  "sellers": [
+   {
+    "name": "Wynnstay",
+    "type": "trade",
+    "url": "https://www.wynnstay.co.uk/animal-health-hygiene/shearing-showing/sheep-shearing-machines-handpieces"
+   },
+   {
+    "name": "George Mudge (GEM catalogue)",
+    "type": "catalogue"
+   },
+   {
+    "name": "Moleavon",
+    "type": "trade"
+   },
+   {
+    "name": "ManoMano/Wowcher generics",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "UK SERPs = ag merchants + catalogue PDFs; US = Walmart/eBay generics; no DTC brand. Generic price pressure on Wowcher. Proxy.",
+  "who": "Hobby flock and fibre keepers (Shetland, Babydoll sheep, alpacas), hand spinners with own animals",
+  "age": [
+   35,
+   65
+  ],
+  "gender": "~60–65% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/sheep, r/alpacas, r/Spinning, Ravelry, wool festivals, Sheep! magazine",
+  "interests": [
+   "Sheep",
+   "Alpaca",
+   "Spinning (textiles)",
+   "Wool",
+   "Hobby farm",
+   "Smallholding"
+  ],
+  "flags": [
+   "UKCA/CE, FCC electrical",
+   "Lithium battery transport",
+   "Animal-welfare imagery",
+   "Not Meta-restricted"
+  ],
+  "angle": "Stop paying $15–25/head and waiting for the shearer — shear your 6 sheep on your schedule, no cord across the barn.",
+  "ratings": {
+   "demand": 3,
+   "supply": 4,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 3,
+   "risk": 2
+  },
+  "sources": [
+   "https://cdn.shopify.com/s/files/1/1723/4787/files/GEM-2024-Catalogue.pdf",
+   "https://www.tannertrading.co.uk/handheld-shearing-machines/strike-cordless-shearer/"
+  ]
+ },
+ {
+  "id": "ws-upholstery-kit",
+  "batch": "2026-12 trade+smallholding",
+  "cluster": "trade tools",
+  "name": "Traditional upholstery tool kit for furniture flippers (webbing stretcher, magnetic tack hammer, regulator, staple lifter, curved needles)",
+  "cost": 32,
+  "retail": [
+   79,
+   129
+  ],
+  "weight": "medium",
+  "riskyReturns": false,
+  "supplier": "AliExpress components / 1688 kitting",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-webbing-stretcher-upholstery.html",
+  "why": "C.S. Osborne tools via trade wholesalers (Trivantage login-for-price), Sailrite, dated UK trade counters; the booming flipping hobby is sold staple guns, not traditional tools.",
+  "sellers": [
+   {
+    "name": "Sailrite",
+    "type": "specialist",
+    "url": "https://sailrite.com/Upholstery-Pro-Kit"
+   },
+   {
+    "name": "Trivantage (Osborne)",
+    "type": "trade"
+   },
+   {
+    "name": "The Upholstery Shop UK",
+    "type": "trade",
+    "notes": "dated site"
+   },
+   {
+    "name": "Lee Valley",
+    "type": "catalogue"
+   }
+  ],
+  "adEvidence": "Trade SERPs; no pre-made kit on AliExpress; flip content promotes staple guns/fabric/paint. Proxy.",
+  "who": "Furniture flippers, vintage-chair rescuers, upholstery-course attendees",
+  "age": [
+   25,
+   55
+  ],
+  "gender": "~70% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/Upholstery, r/furniturerestoration, r/Flipping, FB Furniture Flipping, TikTok #furnitureflip",
+  "interests": [
+   "Furniture restoration",
+   "Upcycling",
+   "Do it yourself (DIY)",
+   "Interior design",
+   "Mid-century modern"
+  ],
+  "flags": [
+   "Needs kitting (3PL) — not single-SKU dropship",
+   "UK bladed-article age verification if knife included — exclude knife",
+   "Lead creative with stretcher/hammer not blades"
+  ],
+  "angle": "The tools real upholsterers use that TikTok never shows you — drum-tight seats a staple gun can't do. $20 thrift chair before/after.",
+  "ratings": {
+   "demand": 4,
+   "supply": 3,
+   "adWhitespace": 4,
+   "targetability": 5,
+   "economics": 3,
+   "risk": 2
+  },
+  "sources": [
+   "https://www.upholsteryshop.co.uk/?p=9373",
+   "https://www.aliexpress.com/w/wholesale-upholstery-tools-kit.html"
+  ]
+ },
+ {
+  "id": "ws-signwriting-kit",
+  "batch": "2026-12 trade+smallholding",
+  "cluster": "trade tools",
+  "name": "Signwriting starter kit (quills, chisel writers, telescopic mahl stick, dippers, practice guide — no paint)",
+  "cost": 30,
+  "retail": [
+   79,
+   149
+  ],
+  "weight": "medium",
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-mahl-stick.html",
+  "why": "Heritage trade sold by small UK specialists (Handover, Stonehouses, Gold Leaf Supplies, Joby Carter £140 kit) and US pinstriping suppliers (TCP Global).",
+  "sellers": [
+   {
+    "name": "Joby Carter",
+    "type": "specialist",
+    "url": "https://jobycarter.com/product/signwriting-starter-kit"
+   },
+   {
+    "name": "Handover",
+    "type": "trade",
+    "notes": "dated site"
+   },
+   {
+    "name": "Stonehouses",
+    "type": "specialist"
+   },
+   {
+    "name": "TCP Global",
+    "type": "trade"
+   }
+  ],
+  "adEvidence": "Every SERP is a heritage supplier; brush-pen lettering kits are heavily marketed but a different cheaper category. Proxy.",
+  "who": "Hand-lettering/calligraphy hobbyists levelling up, chalkboard/café sign makers, van and narrowboat owners, pinstripers",
+  "age": [
+   22,
+   50
+  ],
+  "gender": "~55–60% female (lettering)",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/SignPainting, r/Handlettering, Instagram #signwriting, Better Letters workshops",
+  "interests": [
+   "Hand lettering",
+   "Calligraphy",
+   "Typography",
+   "Sign painting",
+   "Pinstriping",
+   "Etsy"
+  ],
+  "flags": [
+   "Exclude enamel paint (hazmat)",
+   "Prefer synthetic brush hair",
+   "Not Meta-restricted"
+  ],
+  "angle": "The dying craft behind every hand-painted shopfront — paint your first gold-shadowed letter this weekend. One-stroke time-lapse.",
+  "ratings": {
+   "demand": 3,
+   "supply": 3,
+   "adWhitespace": 5,
+   "targetability": 4,
+   "economics": 4,
+   "risk": 1
+  },
+  "sources": [
+   "https://stonehouses.co.uk/products/signwriters-kit",
+   "https://www.handover.co.uk/?p=23752"
+  ]
+ },
+ {
+  "id": "ws-hoof-trim-kit",
+  "batch": "2026-12 trade+smallholding",
+  "cluster": "trade tools + smallholding",
+  "name": "Hoof trimming kit for horse owners and goat/sheep keepers (nippers, rasp, knives)",
+  "cost": 45,
+  "retail": [
+   89,
+   149
+  ],
+  "weight": "medium",
+  "riskyReturns": true,
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-hoof-nipper-rasp-knife-set.html",
+  "why": "Farrier supply houses, saddlery catalogues (Chick's) and TSC house brand Tough-1 (reviews: dull nippers); barefoot/DIY-trim owners served by trade-grade lines only.",
+  "sellers": [
+   {
+    "name": "Tractor Supply (Tough-1)",
+    "type": "trade"
+   },
+   {
+    "name": "Chick's Saddlery",
+    "type": "catalogue"
+   },
+   {
+    "name": "eBay farrier stores",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "House brands + catalogues; quality complaints = positioning opening. Proxy.",
+  "who": "Barefoot-horse owners doing maintenance trims; goat/sheep/alpaca keepers",
+  "age": [
+   25,
+   60
+  ],
+  "gender": "~80% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/Equestrian, r/BarefootHorses, FB Barefoot Hoof Care, Horse & Hound forum",
+  "interests": [
+   "Equestrianism",
+   "Horse care",
+   "Natural horsemanship",
+   "Goat",
+   "Horse & Hound"
+  ],
+  "flags": [
+   "UK bladed-article age verification",
+   "Knife imagery may trip Meta review",
+   "Frame as maintenance between farrier visits — lameness liability",
+   "Quality varies — sample sharpness"
+  ],
+  "angle": "Keep your horse comfortable between farrier visits — with a kit that's actually sharp (unlike the 1-star farm-store sets).",
+  "ratings": {
+   "demand": 3,
+   "supply": 4,
+   "adWhitespace": 4,
+   "targetability": 5,
+   "economics": 3,
+   "risk": 3
+  },
+  "sources": [
+   "https://www.tractorsupply.com/tsc/product/tough-1-4-piece-hoof-trim-kit",
+   "https://www.chicksaddlery.com/deluxe-5-piece-hoof-trim-kit"
+  ]
+ },
+ {
+  "id": "ws-piano-tuning",
+  "batch": "2026-12 trade+smallholding",
+  "cluster": "trade tools",
+  "name": "Piano touch-up tuning kit (star lever, mutes, temperament strip) + guide",
+  "cost": 12,
+  "retail": [
+   49,
+   89
+  ],
+  "weight": "light",
+  "riskyReturns": true,
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-piano-tuning-hammer-kit.html",
+  "why": "Tools sold to technicians (Pianotek, Schaff) and as $8–40 commodity kits; the trade discourages DIY, so nobody markets to home piano owners facing $100–200 tunings.",
+  "sellers": [
+   {
+    "name": "Thomann",
+    "type": "specialist"
+   },
+   {
+    "name": "Reverb sellers",
+    "type": "marketplace"
+   },
+   {
+    "name": "Walmart generics",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "Affiliate listicles but no DTC brand; commodity anchor $8–18 — education must justify price. Proxy.",
+  "who": "Adult piano owners/returning learners, homeschool families, rural owners far from technicians",
+  "age": [
+   30,
+   65
+  ],
+  "gender": "~55% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/piano, r/pianolearning, r/PianoTuning, Piano World forum",
+  "interests": [
+   "Piano",
+   "Classical music",
+   "Music lessons",
+   "Homeschooling"
+  ],
+  "flags": [
+   "Expectation/damage risk: touch-up not pitch-raise disclaimer",
+   "Commodity price anchor",
+   "Not Meta-restricted"
+  ],
+  "angle": "The tuner charges $150 to fix 3 sour notes — fix unisons yourself in 20 minutes. Before/after audio hook.",
+  "ratings": {
+   "demand": 3,
+   "supply": 5,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 3,
+   "risk": 3
+  },
+  "sources": [
+   "https://www.rollingstone.com/product-recommendations/lifestyle/best-piano-tuning-kits-1015217"
+  ]
+ },
+ {
+  "id": "ws-honey-extractor",
+  "batch": "2026-12 trade+smallholding",
+  "cluster": "smallholding",
+  "name": "2-frame stainless manual honey extractor",
+  "cost": 69,
+  "retail": [
+   159,
+   249
+  ],
+  "weight": "bulky",
+  "riskyReturns": true,
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-honey-extractor-2-frame.html",
+  "why": "Beekeeping catalogues (Mann Lake, Dadant, Thornes, Maisemore) and associations that lend extractors; Flow Hive markets hives, not conventional extraction.",
+  "sellers": [
+   {
+    "name": "Simon the Beekeeper",
+    "type": "specialist"
+   },
+   {
+    "name": "Bees-Online",
+    "type": "specialist"
+   },
+   {
+    "name": "The Range / B&Q / VEVOR",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "No DTC extractor brand, but generics already on UK/US marketplaces — price exposed. Proxy.",
+  "who": "First/second-year hobby beekeepers approaching first harvest",
+  "age": [
+   30,
+   65
+  ],
+  "gender": "~55% male",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/Beekeeping, BBKA/local associations, Beesource, Bee Culture",
+  "interests": [
+   "Beekeeping",
+   "Honey bee",
+   "Flow Hive",
+   "Homesteading",
+   "Gardening"
+  ],
+  "flags": [
+   "Food-contact materials",
+   "Bulky ~9kg — freight and dent returns",
+   "No honey health claims",
+   "Not Meta-restricted"
+  ],
+  "angle": "Stop crushing your comb — spin your first harvest and give frames back for a faster second flow.",
+  "ratings": {
+   "demand": 3,
+   "supply": 4,
+   "adWhitespace": 3,
+   "targetability": 5,
+   "economics": 2,
+   "risk": 3
+  },
+  "sources": [
+   "https://simonthebeekeeper.co.uk/products/2-frame-manual-honey-extractor"
+  ]
+ },
+ {
+  "id": "ws-grafting-bundle",
+  "batch": "2026-12 trade+smallholding",
+  "cluster": "orchard",
+  "name": "Fruit-tree grafting bundle (omega tool, parafilm, ties, wax, illustrated guide)",
+  "cost": 12,
+  "retail": [
+   39,
+   59
+  ],
+  "weight": "light",
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-grafting-tool-kit.html",
+  "why": "Nursery/seed catalogues (Fedco), orchard specialists and commodity marketplace kits; scion exchanges run on newsletters and forums.",
+  "sellers": [
+   {
+    "name": "Fedco Seeds",
+    "type": "catalogue"
+   },
+   {
+    "name": "Kings County Tools via Lowe's",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "Heavy commodity marketplace presence; gap is 'backyard orchard project' positioning not the tool. Proxy.",
+  "who": "Backyard orchardists, permaculture gardeners, heritage-apple enthusiasts",
+  "age": [
+   30,
+   65
+  ],
+  "gender": "~60% male",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/fruittrees, r/Permaculture, growingfruit.org, scion exchanges, Apple Day",
+  "interests": [
+   "Fruit tree",
+   "Orchard",
+   "Permaculture",
+   "Gardening",
+   "Heirloom plants"
+  ],
+  "flags": [
+   "Omega tool avoids blade age-verification; omit knife",
+   "No scion wood/plants (phytosanitary)",
+   "Not Meta-restricted"
+  ],
+  "angle": "Grow 5 apples on one tree — graft grandma's heirloom variety from a single twig this February.",
+  "ratings": {
+   "demand": 3,
+   "supply": 5,
+   "adWhitespace": 3,
+   "targetability": 4,
+   "economics": 3,
+   "risk": 1
+  },
+  "sources": [
+   "https://fedcoseeds.com/ogs/bench-grafting-kit-8971",
+   "https://growingfruit.org/t/grafting-tool-kit/50427"
+  ]
+ },
+ {
+  "id": "ws-pulley-airer",
+  "batch": "2026-12 catalogue+parts",
+  "cluster": "catalogue household",
+  "name": "Victorian ceiling pulley clothes airer (cast-iron ends, wooden laths)",
+  "market": "GB",
+  "duty": 0,
+  "cost": 30,
+  "retail": [
+   55,
+   165
+  ],
+  "weight": "bulky",
+  "riskyReturns": true,
+  "supplier": "UK importer trade account (Monster Group/Eurotrade) — estimate",
+  "sourceUrl": "https://www.therange.co.uk/household/laundry/clothes-airers-and-washing-lines/indoor-airers/edwardian-clothes-airer-4-lath-cast-iron-ceiling-pulley-rack-dryer",
+  "why": "Decades of Lakeland/catalogue and period-home specialists (Sheila Maid); online now faceless importer listings; Lakeland discontinued the traditional SKU. No brand tells the energy-bill story.",
+  "sellers": [
+   {
+    "name": "Sheila Maid",
+    "type": "specialist"
+   },
+   {
+    "name": "The Range / Tesco Marketplace",
+    "type": "marketplace"
+   },
+   {
+    "name": "Lakeland",
+    "type": "catalogue",
+    "notes": "traditional SKU discontinued"
+   }
+  ],
+  "adEvidence": "All marketplace/specialist; heated airers are marketed, pulley airers not observed. Proxy.",
+  "who": "UK homeowners in Victorian/Edwardian terraces cutting tumble-dryer costs",
+  "age": [
+   35,
+   70
+  ],
+  "gender": "~70% female",
+  "countries": [
+   "GB"
+  ],
+  "gather": "MoneySavingExpert, r/UKPersonalFinance, Period Living, period-home FB groups",
+  "interests": [
+   "Period Living",
+   "Country Living",
+   "Home improvement",
+   "Energy conservation",
+   "Victorian architecture"
+  ],
+  "flags": [
+   "Ceiling fixing safety — include proper fixings",
+   "Avoid 'Sheila Maid' trademark",
+   "Oversize parcel and damage returns",
+   "Supply is UK wholesale, unit cost an estimate"
+  ],
+  "angle": "Dry a full wash for £0 — the Victorian airer that beats the tumble dryer on your energy bill.",
+  "ratings": {
+   "demand": 4,
+   "supply": 2,
+   "adWhitespace": 4,
+   "targetability": 3,
+   "economics": 3,
+   "risk": 3
+  },
+  "sources": [
+   "https://www.tesco.com/groceries/en-GB/products/326108072",
+   "https://www.lakeland.co.uk/8849/traditional-wooden-ceiling-pulley-indoor-clothes-airer-7m"
+  ]
+ },
+ {
+  "id": "ws-embroidery-stand",
+  "batch": "2026-12 catalogue+parts",
+  "cluster": "craft catalogue",
+  "name": "Hands-free embroidery / cross-stitch floor stand (adjustable)",
+  "cost": 17,
+  "retail": [
+   45,
+   75
+  ],
+  "weight": "medium",
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-embroidery-floor-stand.html",
+  "why": "Category leader Elbesee is a decades-old UK trade brand via LoveCrafts/John Lewis/needlecraft shops, often out of stock; needlecraft sold through magazines and haberdashery catalogues.",
+  "sellers": [
+   {
+    "name": "LoveCrafts (Elbesee)",
+    "type": "specialist"
+   },
+   {
+    "name": "John Lewis",
+    "type": "catalogue"
+   },
+   {
+    "name": "eBay",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "Legacy trade brand only; cross-stitch is huge on TikTok (Flosstube) but stands not marketed. Proxy.",
+  "who": "Cross-stitchers, needlepointers, tapestry hobbyists with hand/neck strain",
+  "age": [
+   45,
+   75
+  ],
+  "gender": "~90% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/CrossStitch, r/Embroidery, Flosstube, Cross Stitcher magazine",
+  "interests": [
+   "Cross-stitch",
+   "Embroidery",
+   "Needlepoint",
+   "Quilting",
+   "Needlework"
+  ],
+  "flags": [
+   "State hoop size range",
+   "Avoid 'Elbesee'",
+   "Not Meta-restricted"
+  ],
+  "angle": "Stitch for hours without aching hands — both hands free, flip to check the back.",
+  "ratings": {
+   "demand": 4,
+   "supply": 4,
+   "adWhitespace": 4,
+   "targetability": 5,
+   "economics": 4,
+   "risk": 1
+  },
+  "sources": [
+   "https://www.johnlewis.com/elbesee-floor-needlework-frame-91cm/p110717576",
+   "https://www.lovecrafts.com/en-gb/p/elbesee-8in-seat-frame"
+  ]
+ },
+ {
+  "id": "ws-magnifier-lamp",
+  "batch": "2026-12 catalogue+parts",
+  "cluster": "catalogue gadget",
+  "name": "LED magnifier floor lamp for needlework / model-making",
+  "cost": 25,
+  "retail": [
+   59,
+   120
+  ],
+  "weight": "heavy",
+  "riskyReturns": true,
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-floor-magnifying-lamp.html",
+  "why": "Sold via RNIB shop, Hobbycraft, Hammacher Schlemmer, Daylight Company; generics unbranded on VEVOR/Target.",
+  "sellers": [
+   {
+    "name": "Daylight (RNIB shop / Next)",
+    "type": "specialist"
+   },
+   {
+    "name": "Hobbycraft",
+    "type": "specialist"
+   },
+   {
+    "name": "Hammacher Schlemmer",
+    "type": "catalogue"
+   },
+   {
+    "name": "VEVOR/Target generics",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "Catalogue/craft listings + commodity generics; Daylight may advertise lightly. Medium whitespace.",
+  "who": "Cross-stitchers, miniature painters, jewellery makers, jigsaw fans with presbyopia",
+  "age": [
+   55,
+   80
+  ],
+  "gender": "~65% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/CrossStitch, r/minipainting, r/Jigsawpuzzles, model railway forums",
+  "interests": [
+   "Cross-stitch",
+   "Jigsaw puzzle",
+   "Miniature wargaming",
+   "Model railroad",
+   "Jewelry making"
+  ],
+  "flags": [
+   "Electrical certs UKCA/UL — many listings 220V only",
+   "Keep copy craft-focused; avoid low-vision claims (Meta health policy)",
+   "Fragile glass"
+  ],
+  "angle": "See every stitch again — daylight LED and a big lens over your chair.",
+  "ratings": {
+   "demand": 4,
+   "supply": 3,
+   "adWhitespace": 3,
+   "targetability": 4,
+   "economics": 3,
+   "risk": 3
+  },
+  "sources": [
+   "https://hammacher.com/product/best-floor-standing-magnifier",
+   "https://hobbycraft.co.uk/purelite-4-in-1-crafters-magnifying-lamp/5915221000.html"
+  ]
+ },
+ {
+  "id": "ws-hand-wringer",
+  "batch": "2026-12 catalogue+parts",
+  "cluster": "catalogue off-grid",
+  "name": "Non-electric hand-crank laundry wringer / hand spin dryer",
+  "cost": 25,
+  "retail": [
+   69,
+   129
+  ],
+  "weight": "heavy",
+  "riskyReturns": true,
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-hand-crank-clothes-wringer.html",
+  "why": "Reference seller is Lehman's (Amish-country catalogue, $149.99 spinner with 0 reviews, made in China); otherwise anonymous Walmart listings. No off-grid/RV brand story.",
+  "sellers": [
+   {
+    "name": "Lehman's",
+    "type": "catalogue",
+    "url": "https://www.lehmans.com/products/lehmans-hand-powered-laundry-spinner-6-6-gal"
+   },
+   {
+    "name": "Target (Chef Master)",
+    "type": "marketplace"
+   },
+   {
+    "name": "Walmart generics",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "Catalogue + anonymous listings; occasional vanlife content but no DTC brand. Proxy.",
+  "who": "Homesteaders, off-grid cabin owners, RV/vanlifers, apartment renters without hookups",
+  "age": [
+   30,
+   70
+  ],
+  "gender": "mixed, slight female",
+  "countries": [
+   "US"
+  ],
+  "gather": "r/homestead, r/OffGrid, r/vandwellers, Mother Earth News",
+  "interests": [
+   "Homesteading",
+   "Off-the-grid",
+   "RV living",
+   "Van life",
+   "Self-sufficiency"
+  ],
+  "flags": [
+   "Light-duty breakage complaints — test quality",
+   "Avoid prepper fear tone",
+   "Not Meta-restricted"
+  ],
+  "angle": "Spin a load nearly dry in 2 minutes, no power, no machine — for cabins, RVs and power cuts.",
+  "ratings": {
+   "demand": 3,
+   "supply": 4,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 4,
+   "risk": 2
+  },
+  "sources": [
+   "https://www.lehmans.com/product/lehmans-best-hand-wringer/",
+   "https://www.target.com/p/chef-master-hand-powered-spinning-clothes-wringer/-/A-93785924"
+  ]
+ },
+ {
+  "id": "ws-sewing-crank",
+  "batch": "2026-12 catalogue+parts",
+  "cluster": "legacy parts",
+  "name": "Hand-crank conversion kit for vintage sewing machines",
+  "cost": 24,
+  "retail": [
+   39,
+   69
+  ],
+  "weight": "medium",
+  "riskyReturns": true,
+  "supplier": "AliExpress (crank) + handwheel separately — kit cost estimate",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-sewing-machine-hand-crank.html",
+  "why": "Tiny enthusiast parts sites, eBay sellers and restorer blogs; found by model number not ads; huge installed base of 1930s–60s machines.",
+  "sellers": [
+   {
+    "name": "singersewinginfo.co.uk",
+    "type": "specialist",
+    "notes": "dated hobbyist page"
+   },
+   {
+    "name": "eBay UK sellers",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "All eBay/Gumtree/hobbyist; no brand presence. Classic legacy-parts whitespace. Proxy.",
+  "who": "Owners of inherited/charity-shop vintage machines, restorers, quilters",
+  "age": [
+   35,
+   75
+  ],
+  "gender": "~75% female",
+  "countries": [
+   "GB",
+   "US"
+  ],
+  "gather": "r/vintagesewing, FB Vintage Singer Sewing Machines, ISMACS, quilting guilds",
+  "interests": [
+   "Sewing",
+   "Quilting",
+   "Vintage",
+   "Antiques",
+   "Upcycling"
+  ],
+  "flags": [
+   "HIGH fitment/refund risk — needs model checker",
+   "Trademark: 'Singer' — use 'fits 99/66/201-type' carefully",
+   "Reproduction casting quality varies"
+  ],
+  "angle": "Grandma's machine still works — no motor needed. Silent hand-crank conversion in 10 minutes.",
+  "ratings": {
+   "demand": 3,
+   "supply": 3,
+   "adWhitespace": 5,
+   "targetability": 4,
+   "economics": 3,
+   "risk": 4
+  },
+  "sources": [
+   "https://mermaids-den.squarespace.com/blog/2016/06/23/vintage-singer-99k-sewing-machine-converting-to-a-hand-crank"
+  ]
+ },
+ {
+  "id": "ws-stove-fan",
+  "batch": "2026-12 catalogue+parts",
+  "cluster": "legacy accessory",
+  "name": "Heat-powered log-burner stove fan + magnetic thermometer bundle",
+  "market": "GB",
+  "cost": 22,
+  "retail": [
+   45,
+   75
+  ],
+  "weight": "medium",
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-wood-stove-fan.html",
+  "why": "Premium via stove-shop channels (Ecofan £143–195 at dealers); generics unbranded; stove owners buy from installers/hearth shops.",
+  "sellers": [
+   {
+    "name": "Celtic Sustainables (Ecofan)",
+    "type": "specialist"
+   },
+   {
+    "name": "Topstak",
+    "type": "specialist"
+   },
+   {
+    "name": "The Range / Home Depot generics",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "Mixed — generics cheap and widespread and a known past dropship ad product. Lower whitespace; opportunity is seasonal premium bundle. Proxy.",
+  "who": "UK wood/multi-fuel stove owners, rural homeowners, holiday-cottage owners",
+  "age": [
+   45,
+   75
+  ],
+  "gender": "~60% male",
+  "countries": [
+   "GB"
+  ],
+  "gather": "r/woodstoving, hearth.com, Country Living",
+  "interests": [
+   "Wood-burning stove",
+   "Fireplace",
+   "Firewood",
+   "Country Living",
+   "Log cabin"
+  ],
+  "flags": [
+   "No unsubstantiated fuel-saving claims (ASA)",
+   "Avoid 'Ecofan' trademark",
+   "Seasonal Oct–Feb",
+   "Not Meta-restricted"
+  ],
+  "angle": "Your stove heats the ceiling — this pushes the heat to your sofa using only the stove's own heat. Thermal-camera split.",
+  "ratings": {
+   "demand": 4,
+   "supply": 5,
+   "adWhitespace": 2,
+   "targetability": 4,
+   "economics": 4,
+   "risk": 2
+  },
+  "sources": [
+   "https://celticsustainables.co.uk/ecofan-8202"
+  ]
+ },
+ {
+  "id": "ws-barometer",
+  "batch": "2026-12 catalogue+parts",
+  "cluster": "catalogue gift",
+  "name": "Traditional wooden aneroid barometer (retirement gift)",
+  "market": "GB",
+  "cost": 50,
+  "retail": [
+   99,
+   179
+  ],
+  "weight": "medium",
+  "riskyReturns": true,
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-wooden-barometer.html",
+  "why": "Classic retirement/catalogue gift via dated specialist sites (Weathershop), jewellers, Woodford/Comitti trade brands; SEO and gift guides, not social.",
+  "sellers": [
+   {
+    "name": "Weathershop",
+    "type": "specialist"
+   },
+   {
+    "name": "T.H. Baker",
+    "type": "specialist"
+   },
+   {
+    "name": "Wayfair",
+    "type": "marketplace"
+   }
+  ],
+  "adEvidence": "Specialists/jewellers/antiques; storm glasses get TikTok gift attention, barometers not. Proxy.",
+  "who": "Gift buyers (35–65, female-leaning) for retiring/older men; sailors, gardeners",
+  "age": [
+   35,
+   65
+  ],
+  "gender": "buyers female-leaning",
+  "countries": [
+   "GB",
+   "US"
+  ],
+  "gather": "r/sailing, Yachting Monthly, RHS groups, gift guides",
+  "interests": [
+   "Sailing",
+   "Gardening",
+   "Meteorology",
+   "Antiques",
+   "Retirement",
+   "Father's Day"
+  ],
+  "flags": [
+   "Tight margin unless ≥$120",
+   "No precision claims",
+   "Fragile glass",
+   "Not Meta-restricted"
+  ],
+  "angle": "The gift Dad will tap every morning for 20 years — the retirement-gift alternative to another watch.",
+  "ratings": {
+   "demand": 3,
+   "supply": 3,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 3,
+   "risk": 2
+  },
+  "sources": [
+   "https://weathershop.co.uk/collections/traditional-wooden-barometers"
+  ]
+ },
+ {
+  "id": "ws-hobby-weathervane",
+  "batch": "2026-12 catalogue+parts",
+  "cluster": "catalogue garden",
+  "name": "Hobby-themed metal silhouette weathervane (plane, tractor, dog breed, horse)",
+  "cost": 20,
+  "retail": [
+   59,
+   99
+  ],
+  "weight": "medium",
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-weathervane-roof.html",
+  "why": "Owned by catalogues and heritage US makers (Whitehall since 1941, Good Directions copper) via big-box DIY; hobby-themed vanes map to Meta interests and nobody targets them.",
+  "sellers": [
+   {
+    "name": "Good Directions (Lowe's/Walmart)",
+    "type": "marketplace"
+   },
+   {
+    "name": "Whitehall (Home Depot/Houzz)",
+    "type": "marketplace"
+   },
+   {
+    "name": "MyPilotStore",
+    "type": "specialist"
+   }
+  ],
+  "adEvidence": "Big-box + heritage + hobby speciality; no DTC social creative. Proxy.",
+  "who": "Homeowners with gardens/barns/sheds who identify with a hobby (pilots, tractor collectors, horse/dog owners)",
+  "age": [
+   50,
+   75
+  ],
+  "gender": "theme-dependent",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "EAA/pilot forums, tractor collector groups, equestrian FB groups, r/gardening",
+  "interests": [
+   "Experimental Aircraft Association",
+   "Antique tractors",
+   "Equestrianism",
+   "Gardening",
+   "Country Living"
+  ],
+  "flags": [
+   "IP: generic silhouettes only, no brand shapes/names",
+   "Sell as garden-stake/shed mount (roof liability)",
+   "Quality gap vs heritage brands"
+  ],
+  "angle": "Put your passion on the roof — a weathervane in the shape of your plane, tractor or dog breed. Interest-matched carousel.",
+  "ratings": {
+   "demand": 3,
+   "supply": 4,
+   "adWhitespace": 4,
+   "targetability": 5,
+   "economics": 4,
+   "risk": 3
+  },
+  "sources": [
+   "https://www.lowes.com/pd/Good-Directions-Polished-Copper-Roof-mount-Traditional-Weathervane/50343406"
+  ]
+ },
+ {
+  "id": "ws-formulation-bench",
+  "cluster": "institutional (lab) crossover",
+  "name": "Home cosmetic-formulation bench (lab homogenizer, hotplate stirrer, borosilicate glassware, 0.01g scale)",
+  "cost": 150,
+  "retail": [
+   299,
+   449
+  ],
+  "weight": "heavy",
+  "riskyReturns": true,
+  "supplier": "AliExpress (JOANLAB homogenizer + stirrer + glassware)",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-lab-homogenizer.html",
+  "why": "Lab homogenizers/stirrers sold via scientific catalogues and industrial listings pitched at QC labs; indie formulators cobble kit together from forums and stick blenders.",
+  "sellers": [
+   {
+    "name": "VEVOR lab homogenizers (Walmart/eBay)",
+    "type": "marketplace"
+   },
+   {
+    "name": "Formula Botanica (publishes kit lists, sells none)",
+    "type": "specialist"
+   },
+   {
+    "name": "Chemist's Corner forum",
+    "type": "specialist"
+   }
+  ],
+  "adEvidence": "Lab listings, education blogs and forums; no DTC 'home formulation lab'. Proxy.",
+  "who": "Indie skincare/soap/candle formulators, Etsy beauty sellers, formulation-course students",
+  "age": [
+   25,
+   45
+  ],
+  "gender": "~80% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/DIYBeauty, r/soapmaking, Chemist's Corner, Formula Botanica alumni groups",
+  "interests": [
+   "Cosmetic chemistry",
+   "Natural skin care",
+   "Soap making",
+   "Etsy",
+   "Handmade cosmetics"
+  ],
+  "flags": [
+   "No skin-health claims — sell equipment not outcomes (Meta health policy)",
+   "Electrical certs UL/ETL, UKCA + UK plug",
+   "Fragile glass",
+   "Don't imply buyers' products are compliant (MoCRA/UK Cosmetics Reg)"
+  ],
+  "angle": "Your stick blender is why your emulsions split — microscope shots stick-blended vs 15,000rpm homogenized.",
+  "ratings": {
+   "demand": 3,
+   "supply": 3,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 4,
+   "risk": 3
+  },
+  "sources": [
+   "https://chemistscorner.com/cosmeticsciencetalk/discussion/homogenizer-or-stirrer/",
+   "https://formulabotanica.com/lab-equipment/"
+  ],
+  "batch": "2026-12 institutional+crafts"
+ },
+ {
+  "id": "ws-kakigori-shaver",
+  "cluster": "institutional (catering) crossover",
+  "name": "Cast-iron hand-crank block-ice shaver (kakigori/bingsu, café-grade)",
+  "cost": 146,
+  "retail": [
+   349,
+   499
+  ],
+  "weight": "freight",
+  "riskyReturns": true,
+  "supplier": "AliExpress heavy-duty iron shavers",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-kakigori-ice-shaver.html",
+  "why": "True block-ice shavers (Hatsuyuki, Swan) are restaurant equipment via Webstaurant ($879) and Japanese dealers; consumers only see toys or Snowie's cube-ice machines.",
+  "sellers": [
+   {
+    "name": "WebstaurantStore (Hatsuyuki HA-110S)",
+    "type": "B2B distributor",
+    "url": "https://www.webstaurantstore.com/hatsuyuki-ha110s-manual-block-ice-shaver/983HBM110S.html"
+   },
+   {
+    "name": "eBay Japan resellers",
+    "type": "marketplace"
+   },
+   {
+    "name": "Snowie",
+    "type": "DTC brand",
+    "notes": "adjacent: cube-ice electric, likely advertises"
+   }
+  ],
+  "adEvidence": "B2B + resellers; adjacent DTC Snowie likely on Meta — differentiate on block-ice theatre. Proxy.",
+  "who": "Dessert foodies, Japan travellers, home entertainers who own Ooni/espresso-tier kit",
+  "age": [
+   22,
+   45
+  ],
+  "gender": "slight female",
+  "countries": [
+   "US"
+  ],
+  "gather": "Instagram/TikTok kakigori accounts, r/JapaneseFood, Japan travel groups",
+  "interests": [
+   "Japanese cuisine",
+   "Shaved ice",
+   "Desserts",
+   "Japan (travel)"
+  ],
+  "flags": [
+   "Food-contact + lead/paint on cast iron (Prop 65)",
+   "Sharp blade guarding",
+   "Target by cuisine/travel interests only, never ethnicity",
+   "12–20kg freight"
+  ],
+  "angle": "ASMR: clear ice block under a cast-iron wheel turning to snow — 'Tokyo cafés pay $879 for this'.",
+  "ratings": {
+   "demand": 3,
+   "supply": 3,
+   "adWhitespace": 3,
+   "targetability": 3,
+   "economics": 3,
+   "risk": 3
+  },
+  "sources": [
+   "https://www.ebay.com/p/1373300239"
+  ],
+  "batch": "2026-12 institutional+crafts"
+ },
+ {
+  "id": "ws-stained-glass-kit",
+  "cluster": "heritage craft",
+  "name": "Stained-glass starter studio kit (grinder, cutter, pliers, foil, iron — no flux/solder)",
+  "cost": 100,
+  "retail": [
+   229,
+   299
+  ],
+  "weight": "heavy",
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-stained-glass-grinder.html",
+  "why": "Kits sold by long-standing glass suppliers (Delphi $430–580, Anything in Stained Glass $270) with dated catalogue UX; Gryphon/Inland heritage pricing.",
+  "sellers": [
+   {
+    "name": "Delphi Glass",
+    "type": "specialist",
+    "url": "https://www.delphiglass.com/tools-supplies/tool-kits/premium-stained-glass-start-up-kit"
+   },
+   {
+    "name": "Anything in Stained Glass",
+    "type": "specialist",
+    "notes": "dated site"
+   },
+   {
+    "name": "Walmart unbranded kits",
+    "type": "marketplace",
+    "notes": "$250–310 — supply already leaking"
+   }
+  ],
+  "adEvidence": "Heritage specialists + unbranded marketplace kits; strong organic TikTok hobby content; paid DTC unverified. Proxy.",
+  "who": "Craft adults moving up from classes/YouTube; cottagecore and home-decor makers",
+  "age": [
+   28,
+   65
+  ],
+  "gender": "~70% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/StainedGlass, FB Stained Glass Beginners, local studio classes",
+  "interests": [
+   "Stained glass",
+   "Glass art",
+   "Tiffany lamps",
+   "Mosaic",
+   "Arts and crafts"
+  ],
+  "flags": [
+   "Electrical certs UL/ETL, UKCA; 110V for US",
+   "Exclude lead solder and liquid flux (hazmat/Prop 65)",
+   "Eye-protection warnings"
+  ],
+  "angle": "You don't need a $430 kit to start — first suncatcher in one evening, the grinder does the scary part.",
+  "ratings": {
+   "demand": 4,
+   "supply": 4,
+   "adWhitespace": 3,
+   "targetability": 4,
+   "economics": 3,
+   "risk": 2
+  },
+  "sources": [
+   "https://www.anythinginstainedglass.com/kits/beginnerkits.html"
+  ],
+  "batch": "2026-12 institutional+crafts"
+ },
+ {
+  "id": "ws-spinning-wheel",
+  "cluster": "heritage craft",
+  "name": "Traditional wooden treadle spinning wheel (beginner)",
+  "cost": 150,
+  "retail": [
+   329,
+   449
+  ],
+  "weight": "bulky",
+  "riskyReturns": true,
+  "supplier": "AliExpress (black walnut treadle wheel)",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-spinning-wheel-wool.html",
+  "why": "Heritage makers (Ashford, Kromski, Louet) via small fibre shops and dealer networks at $450–950; channels are fibre festivals and Ravelry word of mouth.",
+  "sellers": [
+   {
+    "name": "The Woolery",
+    "type": "specialist"
+   },
+   {
+    "name": "Mielke's Fiber Arts",
+    "type": "specialist",
+    "notes": "dated store"
+   },
+   {
+    "name": "Paradise Fibers",
+    "type": "specialist"
+   }
+  ],
+  "adEvidence": "Fibre specialists and review blogs; Electric Eel Wheel advertises e-spinners — stay traditional. Proxy.",
+  "who": "Knitters/crocheters ready to make their own yarn; smallholders with fibre animals",
+  "age": [
+   30,
+   70
+  ],
+  "gender": "~90% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "Ravelry, r/Handspinning, Spin Off, Rhinebeck/Woolfest",
+  "interests": [
+   "Spinning (textiles)",
+   "Knitting",
+   "Ravelry",
+   "Wool",
+   "Fiber art",
+   "Crochet"
+  ],
+  "flags": [
+   "Expert audience will scrutinise balance/ratios — quality and returns risk",
+   "Sample before launch",
+   "ISPM-15 for wooden packaging"
+  ],
+  "angle": "The Kiwi everyone recommends is $629 — start spinning for half. Sheep-to-sweater story.",
+  "ratings": {
+   "demand": 3,
+   "supply": 2,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 4,
+   "risk": 4
+  },
+  "sources": [
+   "https://www.mielkesfiberarts.com/wheels/",
+   "https://woolery.com/spinning/spinning-wheels.html"
+  ],
+  "batch": "2026-12 institutional+crafts"
+ },
+ {
+  "id": "ws-bonbon-moulds",
+  "cluster": "institutional (pastry) crossover",
+  "name": "Pro bonbon mould kit (trade polycarbonate/Tritan moulds, transfer sheets, scrapers, thermometer)",
+  "cost": 30,
+  "retail": [
+   99,
+   129
+  ],
+  "weight": "light",
+  "supplier": "AliExpress PC moulds",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-polycarbonate-chocolate-mold.html",
+  "why": "Polycarbonate moulds/temperers come from pastry-trade catalogues (BakeDeco, JB Prince, Chef Rubber, Webstaurant ChocoVision $729); home bonbon makers assemble it themselves.",
+  "sellers": [
+   {
+    "name": "BakeDeco",
+    "type": "B2B distributor",
+    "notes": "dated ASP site, $54.95 per mould"
+   },
+   {
+    "name": "NY Cake",
+    "type": "specialist"
+   },
+   {
+    "name": "restaurantsupply.com (JB Prince)",
+    "type": "B2B distributor"
+   }
+  ],
+  "adEvidence": "Pastry-trade distributors + roundup blogs; strong organic Instagram bonbon content; no DTC 'bonbon studio'. Proxy.",
+  "who": "Advanced home bakers, cottage-food side-hustlers, Bake Off fans",
+  "age": [
+   25,
+   55
+  ],
+  "gender": "~75% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/Baking, r/chocolate, FB chocolatier groups, Instagram #bonbons",
+  "interests": [
+   "Chocolatier",
+   "Pastry",
+   "Cake decorating",
+   "The Great British Bake Off",
+   "Chocolate",
+   "Baking"
+  ],
+  "flags": [
+   "BPA in polycarbonate: EU food-contact BPA ban phasing in ~2026 — prefer Tritan/PETG or verify",
+   "No health/diet claims",
+   "Moulds-only entry SKU (no mains melter)"
+  ],
+  "angle": "Chocolatier shine isn't talent, it's polycarbonate — the trade moulds craft stores don't sell. Macro mirror-shine pop.",
+  "ratings": {
+   "demand": 3,
+   "supply": 4,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 4,
+   "risk": 2
+  },
+  "sources": [
+   "https://www.bakedeco.com/detail.asp?ID=4219",
+   "https://nycake.com/blogs/news/how-to-use-polycarbonate-chocolate-molds-step-by-step-guide"
+  ],
+  "batch": "2026-12 institutional+crafts"
+ },
+ {
+  "id": "ws-etching-press",
+  "cluster": "heritage craft / school supply",
+  "name": "Tabletop etching/relief press (A4, hand-crank)",
+  "cost": 250,
+  "retail": [
+   299,
+   649
+  ],
+  "weight": "freight",
+  "riskyReturns": true,
+  "supplier": "AliExpress portable press",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-etching-press.html",
+  "why": "Heritage foundries (Conrad $1,379, Takach, Fome £538) via art-supply and education catalogues (Nasco, Blick, Jackson's), priced for schools.",
+  "sellers": [
+   {
+    "name": "Conrad Machine Co.",
+    "type": "specialist"
+   },
+   {
+    "name": "Nasco Education (RGM)",
+    "type": "catalogue"
+   },
+   {
+    "name": "Jackson's (Fome)",
+    "type": "specialist"
+   }
+  ],
+  "adEvidence": "Manufacturers, art/school catalogues, Etsy makers; VEVOR out of stock. Proxy.",
+  "who": "Linocut/etching hobbyists, art graduates without studio access, Etsy print sellers",
+  "age": [
+   25,
+   55
+  ],
+  "gender": "~60% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/printmaking, Instagram #linocut, community print studios",
+  "interests": [
+   "Printmaking",
+   "Linocut",
+   "Woodcut",
+   "Etching",
+   "Illustration"
+  ],
+  "flags": [
+   "Crush/pinch warnings",
+   "15–30kg freight; costly returns"
+  ],
+  "angle": "Lost access to the uni print room? Studio pressure on the kitchen table — peel-reveal of a crisp linocut.",
+  "ratings": {
+   "demand": 3,
+   "supply": 3,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 2,
+   "risk": 3
+  },
+  "sources": [
+   "https://store.conradmachine.com/conrad-e-9-tabletop-etching-press/",
+   "https://www.nascoeducation.com/rgm-etching-press-9742335.html"
+  ],
+  "batch": "2026-12 institutional+crafts"
+ },
+ {
+  "id": "ws-bookbinding-studio",
+  "cluster": "heritage craft",
+  "name": "Bookbinder's studio set (steel A4 nipping press, sewing frame, punching cradle, tools)",
+  "cost": 130,
+  "retail": [
+   249,
+   329
+  ],
+  "weight": "freight",
+  "supplier": "AliExpress steel press + frame",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-book-press-bookbinding.html",
+  "why": "Proper presses and frames come from conservation suppliers (Talas nipping press $1,990+, frames $235–399) and antiques; mass market only offers flimsy bamboo kits.",
+  "sellers": [
+   {
+    "name": "Talas",
+    "type": "specialist",
+    "url": "https://www.talasonline.com/Nipping-Press"
+   },
+   {
+    "name": "iBookbinding",
+    "type": "specialist"
+   },
+   {
+    "name": "Amazon JUPEAN/HEJIN kits",
+    "type": "marketplace",
+    "notes": "saturated $30–50 beginner tier"
+   }
+  ],
+  "adEvidence": "Beginner tier saturated; 'serious hobbyist' tier shows only conservation suppliers — position above bamboo kits. Proxy.",
+  "who": "BookTok fan-binders/rebinders, journal makers, Etsy sellers outgrowing starter kits",
+  "age": [
+   18,
+   40
+  ],
+  "gender": "~80% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/bookbinding, TikTok #bookbinding #fanbinding, bindery Discords",
+  "interests": [
+   "Bookbinding",
+   "BookTok",
+   "Journaling",
+   "Book collecting",
+   "Paper crafts"
+  ],
+  "flags": [
+   "8–12kg shipping",
+   "No fandom IP in creative",
+   "Not Meta-restricted"
+  ],
+  "angle": "Your bamboo press is why your spines warp — conservator gear without the $2,000 price.",
+  "ratings": {
+   "demand": 4,
+   "supply": 3,
+   "adWhitespace": 3,
+   "targetability": 4,
+   "economics": 3,
+   "risk": 2
+  },
+  "sources": [
+   "https://www.talasonline.com/Sewing-Frames"
+  ],
+  "batch": "2026-12 institutional+crafts"
+ },
+ {
+  "id": "ws-rigid-heddle-loom",
+  "cluster": "heritage craft",
+  "name": "Rigid heddle loom (40–50cm)",
+  "cost": 156,
+  "retail": [
+   229,
+   299
+  ],
+  "weight": "heavy",
+  "supplier": "AliExpress",
+  "sourceUrl": "https://www.aliexpress.com/w/wholesale-rigid-heddle-loom.html",
+  "why": "Ashford/Schacht via yarn and fibre shops and dealer networks; the step-up happens through guild/shop recommendation.",
+  "sellers": [
+   {
+    "name": "Paradise Fibers",
+    "type": "specialist"
+   },
+   {
+    "name": "Weftblown (UK)",
+    "type": "specialist"
+   },
+   {
+    "name": "The Woolery",
+    "type": "specialist"
+   }
+  ],
+  "adEvidence": "Fibre specialists, eBay, Etsy; no DTC loom brand. Proxy.",
+  "who": "Knitters and frame-loom weavers stepping up",
+  "age": [
+   30,
+   65
+  ],
+  "gender": "~90% female",
+  "countries": [
+   "US",
+   "GB"
+  ],
+  "gather": "r/weaving, Ravelry weaving groups, HGA, local guilds",
+  "interests": [
+   "Weaving",
+   "Loom",
+   "Knitting",
+   "Ravelry",
+   "Fiber art"
+  ],
+  "flags": [
+   "Weak margin (~1:2 source to retail) — viable only bundled or via 1688",
+   "Not Meta-restricted"
+  ],
+  "angle": "Weave a scarf this weekend — warping demystified in 60 seconds.",
+  "ratings": {
+   "demand": 3,
+   "supply": 3,
+   "adWhitespace": 4,
+   "targetability": 4,
+   "economics": 1,
+   "risk": 3
+  },
+  "sources": [
+   "https://weftblown.com/collections/rigid-heddle-looms"
+  ],
+  "batch": "2026-12 institutional+crafts"
+ }
+]

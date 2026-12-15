@@ -504,9 +504,8 @@ function deliverDeps(emit: DeliverDeps['emit'], registry: Record<string, string>
     sendRaw: (source, to, raw) => sendRaw(source, to, raw, getOptional('MAIL_RELAY_CONFIGURATION_SET')),
     sendSystemMail: (to, mail) => sendMail({ from: systemFrom(), to, ...mail, configurationSet: getOptional('MAIL_CONFIGURATION_SET') }),
     getObject: async (key) => (await getS3().getObject({ Bucket: bucket(), Key: key }).promise()).Body as Buffer,
-    callCell: async (cellId, owner, args) => {
-      await createServiceClient({ registry, user: owner })('cells').command('callCellTool', { cellId, tool: 'onMail', args });
-    },
+    callCell: (cellId, owner, args) =>
+      createServiceClient({ registry, user: owner })('cells').command('callCellTool', { cellId, tool: 'onMail', args }),
     log: logJson,
   };
 }

@@ -3,9 +3,13 @@
  * release from the hold queue:
  *
  *   cell-bound address → the cell's `onMail` gets the parsed message and
- *                        decides what (if anything) to keep. Nothing is
- *                        written for it.
- *   otherwise, per the address's destinations (combinable):
+ *                        decides what (if anything) to keep, plus any
+ *                        destinations the address lists beside it (none by
+ *                        default). If onMail replies {forward: true} the
+ *                        message is also forwarded to the owner. If onMail
+ *                        fails and there is no fact destination, the message
+ *                        is written as a fact anyway, marked `cellError`.
+ *   destinations (combinable):
  *     forward → a rebuilt copy to the owner's verified email, From
  *               "<sender> via parc.land" <local@domain>, Reply-To a one-off
  *               `<local>+r-<token>@domain`. The owner's reply to that address
@@ -65,8 +69,8 @@ export interface DeliverDeps {
   sendRaw: (source: string, to: string[], raw: Buffer) => Promise<string>;
   sendSystemMail: (to: string, mail: RenderedMail) => Promise<string>;
   getObject: (key: string) => Promise<Buffer>;
-  /** Calls the cell's onMail tool as the owner. */
-  callCell: (cellId: string, owner: string, args: Record<string, unknown>) => Promise<void>;
+  /** Calls the cell's onMail tool as the owner; resolves to the tool's reply body. */
+  callCell: (cellId: string, owner: string, args: Record<string, unknown>) => Promise<unknown>;
   log: (record: Record<string, unknown>) => void;
   now?: () => Date;
 }
@@ -101,8 +105,14 @@ export async function deliverMessage(
       // cell could not take is never lost: without a `fact` destination it is
       // written as a fact anyway, marked with the cell's error.
       try {
-        await deps.callCell(row.cellId!, row.owner!, { address, message: value });
+        const reply = await deps.callCell(row.cellId!, row.owner!, { address, message: value });
         done.push('cell');
+        // The cell decides: a reply of {forward: true} also sends this message
+        // to the owner's verified email (mail a human must see that the cell
+        // should not keep, e.g. a sign-in code on a cell-managed account).
+        if ((reply as { forward?: unknown } | null)?.forward === true && !dests.includes('forward')) {
+          if (await forwardToOwner(row, value, deps, parts)) done.push('forward');
+        }
       } catch (err) {
         const error = (err as Error).message;
         deps.log({ msg: 'onMail delivery failed', cellId: row.cellId, error });

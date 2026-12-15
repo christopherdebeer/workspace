@@ -349,6 +349,32 @@ describe('cell delivery and reply relay', () => {
     expect(raws).toEqual([]);
   });
 
+  it('a cell that replies {forward: true} also gets the message forwarded to the owner', async () => {
+    const { deps, emitted, raws } = depsFor(store, raw('me@gmail.com', 'your code is 123456'));
+    deps.callCell = async () => ({ ok: true, forward: true });
+    const [r] = await receive(sesEvent('tidy-otter-0000', { dmarc: 'PASS' }), deps);
+    expect(r).toMatchObject({ disposition: 'deliver', delivered: ['cell', 'forward'] });
+    expect(raws).toHaveLength(1);
+    expect(emitted).toEqual([]);
+  });
+
+  it('a {forward: true} reply on an address that already forwards sends one copy', async () => {
+    await store.updateAddress('tidy-otter-0000', { deliver: ['forward'] });
+    const { deps, raws } = depsFor(store, raw('me@gmail.com'));
+    deps.callCell = async () => ({ ok: true, forward: true });
+    const [r] = await receive(sesEvent('tidy-otter-0000', { dmarc: 'PASS' }), deps);
+    expect(r).toMatchObject({ delivered: ['cell', 'forward'] });
+    expect(raws).toHaveLength(1);
+  });
+
+  it('any other onMail reply forwards nothing', async () => {
+    const { deps, raws } = depsFor(store, raw('me@gmail.com'));
+    deps.callCell = async () => ({ ok: true, forward: 'yes' });
+    const [r] = await receive(sesEvent('tidy-otter-0000', { dmarc: 'PASS' }), deps);
+    expect(r).toMatchObject({ delivered: ['cell'] });
+    expect(raws).toEqual([]);
+  });
+
   const msg: EmailMessage = { from: { address: 'me@gmail.com' }, to: 'x', subject: 's', receivedAt: 't', text: '', attachments: [], sesMessageId: 'm1', verdicts: {}, sender: 'owner' };
 
   it("a failing onMail never loses the message: it's written as a fact marked with the cell's error", async () => {
