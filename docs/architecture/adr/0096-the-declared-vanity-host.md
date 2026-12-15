@@ -412,8 +412,14 @@ there. Docket's `rel(from, to)` helper shows the pattern.
 - **Not yet verified live.** Three behaviours are inferred from the API
   reference and have not been observed:
   - a whole-label `{{cell}}` parameter in an origin domain;
-  - a multi-tenant distribution with no viewer certificate of its own;
   - the IAM actions that managed certificates need.
+
+  One assumption was tested and was wrong. A multi-tenant distribution with no
+  viewer certificate of its own fails to create: "configured for SNI and the
+  minimum SSL protocol version is specified as SSLv3". The distribution now
+  carries the cell wildcard certificate with `sni-only` and `TLSv1.2_2021`, as
+  AWS's own wildcard-certificate example does. Tenant domains still present
+  their own managed certificates.
 
   The first real `claim → verify` is the test, and it is cheap to repeat.
 - **Still open from the decision above:** a vanity *origin* (the whole cell at

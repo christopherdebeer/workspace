@@ -1,5 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import type * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import { Construct } from 'constructs';
 
 /**
@@ -23,6 +24,15 @@ import { Construct } from 'constructs';
 export interface StorefrontProps {
   /** The cell namespace, e.g. "on.parc.land". */
   cellDomain: string;
+  /**
+   * A certificate for the distribution itself (us-east-1). Tenants present their
+   * own managed certificates; this one only satisfies CloudFront, which rejects a
+   * tenant-only distribution with no viewer certificate ("configured for SNI and
+   * the minimum SSL protocol version is specified as SSLv3" — measured on the
+   * first deploy). The cell wildcard is reused: it is never served for a tenant
+   * domain, it just sets SNI + TLS 1.2 as the floor.
+   */
+  certificate: acm.ICertificate;
 }
 
 /** Paths that reach the cell unchanged. Order matters only for readability. */
@@ -68,6 +78,11 @@ export class StorefrontDistribution extends Construct {
         comment: 'Storefront hosts: customer domains onto cell storefront paths (tenants)',
         connectionMode: 'tenant-only',
         httpVersion: 'http2and3',
+        viewerCertificate: {
+          acmCertificateArn: props.certificate.certificateArn,
+          sslSupportMethod: 'sni-only',
+          minimumProtocolVersion: 'TLSv1.2_2021',
+        },
         tenantConfig: {
           parameterDefinitions: [
             { name: 'cell', definition: { stringSchema: { required: true, comment: 'Cell host label <owner>-<name>' } } },

@@ -10,6 +10,7 @@ process.env.SERVICE_REGISTRY = JSON.stringify({ cells: 'cells-fn' });
 
 import { App, Stack } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import { normaliseHost, isReserved, tenantName, cellLabel, parseCellRef, pointsAt, dnsInstructions } from '../services/domains/host';
 import { createMemoryDomainStore } from '../services/domains/store';
 import { EdgeError, type Edge, type TenantView, type CertView } from '../services/domains/edge';
@@ -169,7 +170,10 @@ describe('domains service', () => {
 
 describe('storefront distribution', () => {
   const stack = new Stack(new App(), 'S', { env: { account: '111111111111', region: 'us-east-1' } });
-  new StorefrontDistribution(stack, 'Storefront', { cellDomain: 'on.parc.land' });
+  new StorefrontDistribution(stack, 'Storefront', {
+    cellDomain: 'on.parc.land',
+    certificate: acm.Certificate.fromCertificateArn(stack, 'C', 'arn:aws:acm:us-east-1:111111111111:certificate/x'),
+  });
   const t = Template.fromStack(stack);
 
   it('is a tenant-only distribution parameterised by the cell label', () => {
@@ -184,6 +188,10 @@ describe('storefront distribution', () => {
       }),
     });
     t.resourceCountIs('AWS::CloudFront::ConnectionGroup', 1);
+    // CloudFront rejects a tenant-only distribution without one (SSLv3 default).
+    t.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({ ViewerCertificate: { AcmCertificateArn: Match.anyValue(), SslSupportMethod: 'sni-only', MinimumProtocolVersion: 'TLSv1.2_2021' } }),
+    });
   });
 
   it('opens only the storefront paths; everything else goes to the closed origin', () => {

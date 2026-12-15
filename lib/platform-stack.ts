@@ -733,8 +733,8 @@ export class PlatformStack extends cdk.Stack {
     // cell's /w/* and /_public/* paths as tenants of one multi-tenant
     // distribution, each with a CloudFront-managed certificate. The `domains`
     // service creates tenants at runtime; no deploy per domain.
-    if (props?.cellDomain) {
-      const storefront = new StorefrontDistribution(this, 'Storefront', { cellDomain: props.cellDomain });
+    if (props?.cellDomain && cellCertificate) {
+      const storefront = new StorefrontDistribution(this, 'Storefront', { cellDomain: props.cellDomain, certificate: cellCertificate });
       const domainsSvc = new HttpServiceCell(this, 'DomainsService', {
         name: 'domains',
         entry: serviceEntry('domains'),
