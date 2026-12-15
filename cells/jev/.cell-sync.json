@@ -1,15 +1,15 @@
 {
   "cell": "c15r/jev",
   "cellId": "jev-30e878c9",
-  "treeVersion": "tree:968f72fa526b4318b3f18b3ea78934a2bbcdfe57d50f59f811c882f0d99e5bd6",
-  "syncedAt": "2026-12-15T16:57:35.442Z",
+  "treeVersion": "tree:3a2de101fecb556bbe7e9f648872e150bfb0334c76f7333ee6f027681f183822",
+  "syncedAt": "2026-12-15T17:08:34.634Z",
   "files": {
     "client/experiments/freetext.tsx": "sha256:2181dfddc928d52c4b28b2e04c32ab82b59c21e6bfb2c714bf604c9e3f897702",
     "client/experiments/image-cs.tsx": "sha256:458f97259c14f96030f47cb2c7bd3bab7c0da9c2ad531d418401dbf6b428bf35",
     "client/experiments/index.ts": "sha256:a51300bd608f840375e56a4a0eaa21b09d9162b2b63e296fc1b451f62257f787",
     "client/experiments/playtest.tsx": "sha256:bf380274eb0a330bb39487cf2e1f96df72aa51db40fbe852cd081055be376a1c",
     "client/experiments/program.tsx": "sha256:eb90feab36095bf45513562eda0c709dbb334f4a15c1bb3848ceff48df6bd7da",
-    "client/experiments/qtree.tsx": "sha256:453236d02242f5cc66996d02db77bc0e1e10c783d182d0a68de00375442ce3ec",
+    "client/experiments/qtree.tsx": "sha256:2243533bd8fdc5688e934ec370c6f23365d336a0c8b3b594245ba5078e3ba056",
     "client/imports.json": "sha256:9104aec9cec3507cbba8e04cb8b9c40aad9b4d2f0961b5562717d88f0aebf35e",
     "client/lib/answer.ts": "sha256:c378cec4346ed8fa57415aad6701ea91691018adf18b49b8c9ae21a0860451ff",
     "client/lib/auth.ts": "sha256:68d68df45fcdf66ac36c7bb464960f300158407e9e086dec0fda7fe62bfd9f7e",
@@ -221,9 +221,9 @@
     "devtools/browser-smoke.ts": "sha256:ae11d2a28377d05ec0ca645824fd72cf10decd2c4ebbe2f16f859020e8981cff",
     "devtools/engine-smoke.ts": "sha256:83647ba2e416c9f11a0a11d28ace26435bd4fa347e7ed0c5c9a0ac752f53e0b0",
     "devtools/playtest-run.ts": "sha256:99fede608bf40f1be17697f5900a432317b1f501fd250dc3164ef8f15f599a0c",
-    "devtools/qtree-run.ts": "sha256:2b0c50bec85b45efbaa13c30bcfe50bf23f93bb3d3184c14e3cdb5b36183316f",
+    "devtools/qtree-run.ts": "sha256:dacd3b6bfa6d4e75d94c4313c386eccd97a818b155561a0e65262a35fdb1f848",
     "devtools/validate-purity.ts": "sha256:db1246e30bc20d8b697ef9ac92efe9a13138c6143c1d57c8b513d008a47f7576",
-    "index.ts": "sha256:b17b18c476539f691bd9e941c1cef048d637f4c692967f2ccd5f4ea701607d78",
+    "index.ts": "sha256:65afbc44259362a164829d77372e4f195438e2bfce31df7265d5401c1c4ebb68",
     "static/index.html": "sha256:8e624c63cecd5d5f65467e0a64286715119528ea3b31fcab6312a3d33cdb59d8",
     "static/qtree-stream.json": "sha256:70f8c40cabbe752bbc32ab309788d588f4d2fae79e8d6528b2364d9fed7db18c"
   }
