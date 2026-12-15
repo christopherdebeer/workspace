@@ -552,6 +552,111 @@ This is the first instance of the problem the next section is about: a set of
 possibilities is only useful if it holds the possibilities that would change
 the conclusion.
 
+### Round 4 results: the learned form does not transfer (2026-12-15)
+
+**Setup.**
+- **Train:** 384 generated cases (rail and meetings, 0/1/2 links, with unlinked
+  no-referent cases).
+- **Dev:** 576 cases, fresh seed, deliveries included.
+- **Transfer:** 124 cases written by a separate agent that never saw the
+  generator, pipeline, docs or tests. Families: can-ship (70),
+  scheduled/expected/actual over identical records (30), correction (16),
+  mixed zero/one/many (8). Frozen before the learner ran, commit 001ea71, sha
+  0903638d0f6e.
+- **Single-prompt control:** a separate agent revised guided+ 8 times, seeing
+  only training failures and dev scores, never the transfer set or the
+  learner. Prompts and log are in `cells/jev/devtools/etree4-results/`.
+- **Spend:** about $1.20 of Jev in all.
+
+**On dev, round 4b learned the form.** It took entity → relevant → set + agree
+(a pair edit; neither half alone helped). Dev rose to 85% / 51% consistent;
+ambiguous cases went from about 50% to 71%. Ablations on dev behaved as
+predicted:
+- removing the set: 80% / 40%, underclaim up;
+- removing agree: 83% / 43%, overclaim up from 17% to 23%.
+
+The revised single prompt matched it: 88% / 44–50% (noise between runs is
+about ±4 points). It also arrived at the same idea in words: every linked item
+is a candidate; answer only if they agree.
+
+**On transfer, every claim failed.** Accuracy / consistency, 40 bases:
+
+| | 4 (pre-registered) | 4b |
+|---|---|---|
+| seed (choice, commit) | 49% / 23% | 48% / 25% |
+| learned | 44% / 20% | **29% / 5%**, underclaim 99% |
+| learned − set | = learned | 40% / 15% |
+| learned − agree | = learned | 40% / 13% |
+| direct, one call | 61% / 45%, overclaim 86% | 62% / 40%, overclaim 89% |
+| guided+ | 48% / 23% | 48% / 23% |
+| revised prompt | 52% / 25% | 54% / 25% |
+
+90% intervals over bases: 4b learned, consistency 0–13%; seed 13–38%.
+
+**Against the decision rule:**
+- **Transfers?** No. The learned 4b configuration is the worst condition, and
+  it says "unresolved" for almost everything.
+- **Removing and restoring has the predicted effect?** No. Removing either
+  half *improves* transfer, the opposite of the prediction.
+- **Saves examples on the next task?** No. Re-growing on transfer examples
+  from the frozen learner stays below re-growing from the seed at
+  k = 0, 2, 4, 8 (5–19% vs 22–25%).
+
+**Why it failed.** The sample decisions show why. In can-ship the uncertainty
+is not *which thing the question names*: the question names the change, which
+is clear. The uncertainty is a latent fact of the world, *which consumer
+version is live*. The learned set asked "could X be the very thing the
+question asks about?" over every mention. It said yes to the topic, the
+environment ("prod"), the message type and a version: 4.6 readings a case,
+which disagree because most of them can't answer the question. Agree then
+withholds everything. The form learned — a set over the question's referent —
+was the right repair for the training domain's ambiguity (two bookings, one
+person) and the wrong one for this domain's.
+
+**A second failure, shared by every structured condition.** All of them stay
+under 50% on transfer, the seed included. The per-record step asks "which
+answer does this record support?". That works when the answer can be read off
+one record (a platform, a time). "Can this change ship?" needs a join: which
+version is live (one record) × whether that version tolerates the change
+(another). No single record supports "yes", so the composition has nothing to
+compose. This is a limit of the pipeline's shape, not of the learner. The
+round-4 building blocks could not express a join, so the test could only have
+been passed by luck.
+
+**What the single prompt shows.** The revised prompt was no better on transfer
+(54% / 25%) than the seed pipeline. Direct single calls had the best
+consistency (40–45%) only because they always commit, overclaiming on 86–89% of
+unresolved cases. So nothing tested here handles the transfer domain well. The
+control does not win; there is no winner.
+
+**Verdict.** Do not pursue "learning the answer form transfers" as a claim:
+on this evidence it is false for the forms available. What survives:
+- on its own domain, the learner finds a non-trivial structural repair (a
+  pair edit, without a diagnosis), and its ablations behave as predicted;
+- an equal-budget prompt reviser finds the same idea in words, at a tenth of
+  the cost per case. Within a domain, the tree is a way to make a workflow
+  inspectable and ablatable, not a better learner.
+
+**What the failure points to.** The missing intermediate question in can-ship
+is about the world, not the question: "which version is live?" and, if that
+can't be settled, "would the answer change if it were the other one?". That is
+Astra's round 5 almost exactly: separate only the possibilities that change
+the conclusion, and know where the answer could come from (a deploy log, an
+image tag). Round 5 should give the learner two building blocks round 4
+lacked: a **latent-variable question** (a set over world states named in the
+records, not over the question's referent) and a **join** (answer per state =
+combine the records that bear on that state). Without them the test above
+cannot be passed, so it should be re-run, unchanged and still frozen, as round
+5's transfer test.
+
+**Caveats.**
+- The transfer cases were labelled by one agent. It flagged a few labels as
+  judgement calls (t06-b, t09-b, the equal-standing pairs in correction).
+  These touch at most about 10 cases and cannot explain a 99% underclaim rate.
+- The transfer domain differs from training in two ways at once: latent vs
+  referent ambiguity, and a join vs a lookup. The result does not separate
+  them.
+
 ### Round 5 (proposed): Twenty Questions with a price on evidence
 
 **Ancestry.** The closest ancestor is ANIMAL, the old BASIC guessing game.
@@ -640,10 +745,11 @@ could come from?
   are per finger state, not continuous kinematics, so "small movement" means
   "change one finger".
 
-**Precondition.** Round 5 starts only after round 4(b) reports. If the
-learner cannot find the set form with a well-posed membership question, it
-will not find priced inquiry either, and the honest next step is the
-corrective teacher alone.
+**Precondition, now met (see round 4 results).** Round 4 failed for a reason
+round 5 addresses directly: the needed distinction is a latent world state
+("which version is live?") joined across records, not the question's
+referent. Round 5 adds those two building blocks and reuses the frozen round-4
+transfer set unchanged.
 
 ## Programme
 
