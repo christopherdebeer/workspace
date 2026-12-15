@@ -295,3 +295,127 @@ name — plus a `curl -I` on a navigation to confirm which host is canonical.
    are three ways to name one cell, and it is worth deciding whether the apex path
    should eventually 301 rather than 302 — i.e. whether it is a legacy address or
    a supported one.
+
+---
+
+## Amendment A1 — Storefront hosts: a customer domain onto a cell's storefront paths (2026-12-15)
+
+- **Status:** Accepted and built (`platform/infra/storefront.ts`, `services/domains/`).
+- **Leaves the decision above in place.** A1 does not give a cell a vanity
+  *origin*. It adds a second, narrower thing: a **storefront host**, which is a
+  domain the owner controls that serves only a cell's public storefront paths.
+- **First consumer:** the Docket cell's waitlist pages (`/w/<product>`, posting
+  to `/_public/w/<product>/join`). Buyers there see the shop's own name, so
+  `c15r-docket.on.parc.land` costs trust and `docket.parc.land` would show
+  buyers the tool's name.
+
+### What changed since the decision
+
+The decision above makes a vanity host deploy-gated for one reason: "adding an
+alternate domain name to a distribution requires a certificate that covers it,
+and re-issuing an ACM certificate is a stack change with a manual DNS validation
+record behind it." CloudFront now has **multi-tenant distributions** (SaaS
+Manager). Each tenant carries its own domains and can request a
+**CloudFront-managed, HTTP-validated certificate** through an API call. The
+static gate is gone for any name that is not on the shared certificate, so for
+those names a runtime mapping is no longer behind a deploy.
+
+That does not reopen the decision for vanity *origins* under `parc.land`. Those
+still need the nine host-parsing sites changed, and A1 avoids every one of them.
+
+### Decision
+
+**A storefront host is a distribution tenant whose origin is the cell's own
+canonical host, and which serves only `/w/*` and `/_public/*`.**
+
+1. **One multi-tenant distribution** (`connectionMode: tenant-only`) and one
+   **connection group**. The connection group provides the routing endpoint
+   that customers point DNS at. Both are created once by the stack.
+2. **One tenant parameter, `cell` = `<owner>-<name>`.** Both origins are
+   `{{cell}}.<cellDomain>`, so a storefront request goes to the cell's existing
+   host on the cell distribution. That distribution already:
+   - rewrites the request to `/@owner/name`;
+   - signs request bodies for the Function URL;
+   - presents the `*.on.parc.land` certificate.
+
+   As a result the storefront distribution carries **no edge code**: no
+   Lambda@Edge, no CloudFront Function, no key-value store. The documentation
+   for multi-tenant distributions does not settle whether those are supported,
+   and this design does not need to find out.
+3. **Path-limited by origins, not code.** The two open paths go to the `cell`
+   origin unchanged. The default behaviour goes to the same host under
+   `/_storefront-closed`, which no cell serves, so it answers 404. The owner's
+   app, `/_tools/*` and every OAuth surface are unreachable on a storefront
+   host, which is why none of the nine host-parsing sites above is touched. The
+   browser never runs the kernel client there, never mints a token there, and
+   never calls `/mcp` there.
+4. **The cell's origin does not move.** The cell keeps `<owner>-<name>.on.parc.land`
+   as its one origin, for its app and its stored state. The storefront host is
+   a second address for a handful of server-rendered, stateless, cookie-less
+   pages. §3's rule of "exactly one origin per cell" exists to stop storage
+   partitions from diverging, and pages with no client state have none to
+   diverge.
+5. **Self-service, through the `domains` service** (gateway tools):
+   - `claim {host, cell}` reserves the host for one of the caller's cells and
+     returns the DNS record to add: a CNAME, or an ALIAS for a bare domain.
+   - `verify {host}` creates the tenant (with its managed certificate) once DNS
+     resolves to the routing endpoint, then reports progress until the host is
+     live.
+   - `release {host}` disables the tenant, deletes it, and frees the name.
+   - `domains {}` lists the caller's storefront hosts.
+
+   There is no deploy for each new domain.
+6. **Proof of control is the DNS record**, twice over. The tenant is created
+   only once the host already points at the routing endpoint. The managed
+   certificate is issued only if CloudFront can answer its HTTP challenge on
+   that host.
+
+   A claim also requires:
+   - that the cell exists and belongs to the caller (`cells.resolveCell`);
+   - a hostname that is not under a platform-reserved suffix (`parc.land`,
+     `cloudfront.net`, `amazonaws.com`, `on.aws`), except for admins;
+   - at most five storefront hosts per owner.
+
+### Cell contract for storefront paths
+
+A cell that wants a storefront serves its buyer pages under `/w/*` and takes
+anonymous form posts under `/_public/*`. Anonymous POST is allowed only for
+public cells and only under `/_public/` (dispatch and `cells.call`; see
+`isPublicPostPath`).
+
+**Links on those pages must be relative.** The same page is reached at three
+addresses:
+- `/@owner/name/w/…` on the apex;
+- `/w/…` on the cell host;
+- `/w/…` on the storefront host.
+
+A root-absolute `/@owner/name/…` link escapes the storefront paths and 404s
+there. Docket's `rel(from, to)` helper shows the pattern.
+
+### Sharp edges
+
+- **The hop is CloudFront → CloudFront.** A storefront request passes through
+  two distributions. Caching is disabled on both, and the request carries all
+  viewer headers except Host to the cell host. The extra hop costs some
+  latency, not correctness.
+- **Bare domains cannot hold a CNAME.** `verify` accepts an ALIAS/ANAME whose A
+  records overlap the routing endpoint's. That test is a heuristic, because
+  CloudFront answers vary by resolver, so a miss reads as "not yet" and never
+  as a refusal. Where the DNS provider has no ALIAS record, use `www.` and
+  redirect the bare domain at the registrar.
+- **A host can be attached to only one CloudFront distribution in the world.**
+  `CNAMEAlreadyExists` surfaces as `host_in_use_elsewhere`. To move a name, the
+  owner first releases it wherever it is attached.
+- **Releasing takes two steps at CloudFront:** disable, then delete once the
+  disable has deployed. If the delete comes too early, the record stays as
+  `releasing` and `release` is run again.
+- **Not yet verified live.** Three behaviours are inferred from the API
+  reference and have not been observed:
+  - a whole-label `{{cell}}` parameter in an origin domain;
+  - a multi-tenant distribution with no viewer certificate of its own;
+  - the IAM actions that managed certificates need.
+
+  The first real `claim → verify` is the test, and it is cheap to repeat.
+- **Still open from the decision above:** a vanity *origin* (the whole cell at
+  its own name) remains deploy-gated and unbuilt. Storefront hosts are not a
+  route to it.

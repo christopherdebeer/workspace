@@ -20,6 +20,7 @@ import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import {
   HttpServiceCell,
   ServiceRouter,
+  StorefrontDistribution,
   PlatformEventBus,
   DynamicCellControlPlane,
   SubstrateTable,
@@ -726,6 +727,58 @@ export class PlatformStack extends cdk.Stack {
       gateway.fn.addEnvironment('MCP_CORS_ORIGIN_SUFFIX', `.${props.cellDomain}`);
       // Cap tokens minted for a cell-host redirect to the cell ceiling (model A).
       auth.fn.addEnvironment('CELL_DOMAIN_SUFFIX', `.${props.cellDomain}`);
+    }
+
+    // Storefront hosts (ADR-0096 amendment A1): customer domains attached to a
+    // cell's /w/* and /_public/* paths as tenants of one multi-tenant
+    // distribution, each with a CloudFront-managed certificate. The `domains`
+    // service creates tenants at runtime; no deploy per domain.
+    if (props?.cellDomain) {
+      const storefront = new StorefrontDistribution(this, 'Storefront', { cellDomain: props.cellDomain });
+      const domainsSvc = new HttpServiceCell(this, 'DomainsService', {
+        name: 'domains',
+        entry: serviceEntry('domains'),
+        routes: [],
+        persistence: { dynamo: true, retain: true },
+        commands: ['claim', 'verify', 'domains', 'release', 'describeTools'],
+        environment: {
+          CELL_DOMAIN: props.cellDomain,
+          STOREFRONT_DISTRIBUTION_ID: storefront.distribution.attrId,
+          STOREFRONT_CONNECTION_GROUP_ID: storefront.connectionGroup.attrId,
+          STOREFRONT_ROUTING_ENDPOINT: storefront.connectionGroup.attrRoutingEndpoint,
+          DOMAINS_ADMIN_USERNAMES: 'c15r',
+        },
+      });
+      const distributionArn = `arn:aws:cloudfront::${this.account}:distribution/${storefront.distribution.attrId}`;
+      const tenantArns = `arn:aws:cloudfront::${this.account}:distribution-tenant/*`;
+      domainsSvc.fn.addToRolePolicy(
+        new iam.PolicyStatement({
+          sid: 'ManageStorefrontTenants',
+          actions: [
+            'cloudfront:CreateDistributionTenant',
+            'cloudfront:GetDistributionTenant',
+            'cloudfront:GetDistributionTenantByDomain',
+            'cloudfront:UpdateDistributionTenant',
+            'cloudfront:DeleteDistributionTenant',
+            'cloudfront:GetManagedCertificateDetails',
+            'cloudfront:CreateConnectionGroup',
+            'cloudfront:GetConnectionGroup',
+          ],
+          resources: [distributionArn, tenantArns, storefront.connectionGroup.attrArn],
+        }),
+      );
+      // CloudFront requests and attaches the managed certificate on the caller's behalf.
+      domainsSvc.fn.addToRolePolicy(
+        new iam.PolicyStatement({
+          sid: 'ManagedStorefrontCertificates',
+          actions: ['acm:RequestCertificate', 'acm:DescribeCertificate', 'acm:ListCertificates'],
+          resources: ['*'],
+        }),
+      );
+      // Storefront tools via the gateway; ownership checks via cells.resolveCell.
+      gateway.allow(domainsSvc);
+      domainsSvc.allow(cells);
+      errorWatched.push({ id: 'Domains', fn: domainsSvc.fn, threshold: 3, what: 'the domains service (storefront hosts)' });
     }
 
     // platform.logs (admin diagnostics, gated platform:admin at the gateway): let the
