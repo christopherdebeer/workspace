@@ -1,10 +1,10 @@
 {
   "cell": "c15r/jev",
   "cellId": "jev-30e878c9",
-  "treeVersion": "tree:8273420d1be06ad98d6153fc1a4ca8af81853330579571231a89f2e2c850ac6f",
-  "syncedAt": "2026-12-15T18:32:05.236Z",
+  "treeVersion": "tree:f6b1907c403837801d4740652705b945c0cbcda5ce1521a93c259ffb0cac7072",
+  "syncedAt": "2026-12-15T22:48:19.398Z",
   "files": {
-    "client/experiments/etree.tsx": "sha256:0d59e1711ccd0844379165a19db6323ef47c00a89e709b2a1b03ebcbcfec599f",
+    "client/experiments/etree.tsx": "sha256:3cb8e26491f295d522747f7fa1765b40772091c169b63395a559bd4a46962089",
     "client/experiments/freetext.tsx": "sha256:2181dfddc928d52c4b28b2e04c32ab82b59c21e6bfb2c714bf604c9e3f897702",
     "client/experiments/image-cs.tsx": "sha256:458f97259c14f96030f47cb2c7bd3bab7c0da9c2ad531d418401dbf6b428bf35",
     "client/experiments/index.ts": "sha256:885003a8988ad4bab3b0e79220f251ffe64ecbeedc5bbf81ac0d668b9c098d02",
@@ -15,7 +15,7 @@
     "client/lib/answer.ts": "sha256:c378cec4346ed8fa57415aad6701ea91691018adf18b49b8c9ae21a0860451ff",
     "client/lib/auth.ts": "sha256:68d68df45fcdf66ac36c7bb464960f300158407e9e086dec0fda7fe62bfd9f7e",
     "client/lib/decode.ts": "sha256:4ed8cb007ad40345b11dad0b129a77b7aa4a77d7f44c2758f6fd369d63f39528",
-    "client/lib/etree.ts": "sha256:d46c6085636df883219648fa6731b1a42c2a298326868603c62f45fbb4eee6e0",
+    "client/lib/etree.ts": "sha256:1206788b3f6fced1f01461a4ce8e5f999763c52ad705db17b98fad545768b7ee",
     "client/lib/evalset.ts": "sha256:823d35d573dea5d1e050e6faef28813422fda2c16c7730eb9c8e7dfcfd97e050",
     "client/lib/image.ts": "sha256:07a85d7ea38455733da51b2da2ce52fdd9f88901a447cc2475fe2186e598da2e",
     "client/lib/jev.ts": "sha256:5abd6813d487fcc13153d3f8632356197f7f152cd7b8cf30e8fcd3140880c141",
