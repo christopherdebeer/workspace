@@ -69,8 +69,12 @@ const deps: Deps = {
     for (let g = 0; g < groups.length; g += 6)
       await Promise.all(
         groups.slice(g, g + 6).map(async (grp) => {
-          const r = await call<{ results: Array<{ id: number; answers?: Answers }> }>('decide_many', { items: grp.map((i) => ({ id: i, ...items[i] })), concurrency: 24 });
-          for (const x of r.results ?? []) if (x.answers) out[x.id] = x.answers;
+          const r = await call<{ results: Array<{ id: number; answers?: Answers; error?: string }> }>('decide_many', { items: grp.map((i) => ({ id: i, ...items[i] })), concurrency: 24 });
+          // A per-item error (e.g. Jev: HTTP 402, out of credit) must stop the run: scored as silence it
+          // reads as "no" to every question, which is how round 5's first run lost tries.
+          const bad = (r.results ?? []).find((x) => x.error || !x.answers);
+          if (bad) throw new Error(`Jev item failed: ${bad.error ?? 'no answers'}`);
+          for (const x of r.results ?? []) out[x.id] = x.answers!;
         }),
       );
     return out;

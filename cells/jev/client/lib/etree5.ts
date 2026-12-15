@@ -429,10 +429,9 @@ export class Asker {
       const res = await this.d.decideMany(miss.map((k) => items[first.get(k)!]), label);
       miss.forEach((k, i) => {
         const a = res[i];
-        if (a) {
-          this.cache.set(k, a);
-          this.onNew?.(k, a);
-        }
+        if (!a) throw new Error(`${label}: Jev returned no answer for an item`);
+        this.cache.set(k, a);
+        this.onNew?.(k, a);
       });
     }
     return keys.map((k) => this.cache.get(k) ?? {});
