@@ -46,6 +46,7 @@ import {
   presignPut,
   updateFunctionCode,
   listObjectsMeta,
+  headObjectMeta,
   putObjectIf,
   PreconditionFailedError,
 } from './provisioner';
@@ -67,11 +68,13 @@ import {
   mapLimit,
 } from './source-text';
 import type { SearchMatch } from './source-text';
-import { TreeStore, TreeConflictError, isTreeVersion, treeVersionOf, LOCK_TTL_MS } from './source-tree';
+import { TreeStore, TreeConflictError, isTreeVersion, treeVersionOf, LOCK_TTL_MS, blobKey } from './source-tree';
 import type { Tree, Journal } from './source-tree';
 import { planPatch, planReplace, touchedPaths } from './source-patch';
 import type { PatchChange, BaseFile } from './source-patch';
 import { diffText } from './source-diff';
+import { PUBLISH_FILE, PUBLISHED_MANIFEST, publishDecl, isPublished, publishSources, publishedManifest } from './publish';
+import type { PublishSource, PublishResult } from './publish';
 
 /** Parse a relative window like "15m", "2h", "1d" into milliseconds. */
 function sinceToMs(since: string | undefined): number {
@@ -2068,10 +2071,12 @@ async function loadDeploySource(
   record: CellRecord,
   env: ForgeEnv,
   treeVersion: string | undefined,
-): Promise<{ files: Record<string, string>; blobs: Record<string, Buffer> }> {
+): Promise<{ files: Record<string, string>; blobs: Record<string, Buffer>; published: PublishSource[] }> {
   const files: Record<string, string> = {};
   /** Bytes, kept out of `files` so nothing can hand them to a bundler. */
   const blobs: Record<string, Buffer> = {};
+  /** Files `publish.json` sends to the public namespace: never read here, copied server-side by the deploy. */
+  const published: PublishSource[] = [];
   // THE CONTENT TYPE DECIDES, not the extension and not the caller. Anything
   // written as bytes (writeFile with encoding:'base64') comes back as bytes
   // and never touches a UTF-8 decode; everything else is source and is text.
@@ -2086,30 +2091,43 @@ async function loadDeploySource(
     const store = new TreeStore(env.codeBucket, record.cellId);
     const snap = await store.loadSnapshot(treeVersion);
     if (!snap) throw new Error(`snapshot ${treeVersion} not found — cells.snapshot first`);
+    const decl = snap.files.find((f) => f.path === PUBLISH_FILE);
+    const declared = publishDecl(decl ? (await store.readBlob(decl.version))?.toString('utf-8') : null);
     await mapLimit(snap.files, 16, async (f) => {
+      if (isPublished(f.path, declared)) {
+        published.push({ path: f.path, version: f.version, fromKey: blobKey(record.cellId, f.version), contentType: f.contentType });
+        return;
+      }
       const body = await store.readBlob(f.version);
       if (!body) throw new Error(`snapshot ${treeVersion} is missing the blob for ${f.path} (${f.version})`);
       place(f.path, body, f.contentType);
     });
-    return { files, blobs };
+    return { files, blobs, published };
   }
   const prefix = srcPrefix(record.cellId);
-  const keys = await listObjects(env.codeBucket, prefix);
-  for (const k of keys) {
-    const rel = k.slice(prefix.length);
+  const listed = await listObjectsMeta(env.codeBucket, prefix);
+  const declared = publishDecl((await getObjectRaw(env.codeBucket, srcKey(record.cellId, PUBLISH_FILE)))?.body.toString('utf-8'));
+  for (const o of listed) {
+    const rel = o.key.slice(prefix.length);
     if (!rel) continue;
-    const raw = await getObjectRaw(env.codeBucket, k);
+    if (isPublished(rel, declared)) {
+      const head = await headObjectMeta(env.codeBucket, o.key);
+      if (!head) continue;
+      published.push({ path: rel, version: `etag:${(o.etag ?? '').replace(/"/g, '')}`, fromKey: o.key, contentType: head.contentType ?? 'application/octet-stream' });
+      continue;
+    }
+    const raw = await getObjectRaw(env.codeBucket, o.key);
     if (raw === null) continue;
     place(rel, raw.body, raw.contentType);
   }
-  return { files, blobs };
+  return { files, blobs, published };
 }
 
 /** Thrown when a newer deploy was requested while this one was bundling — it must not land. */
 class DeploySupersededError extends Error {}
 
 async function deployCell(record: CellRecord, env: ForgeEnv, ctx: ServiceContext, pin: DeployPin = {}): Promise<unknown> {
-  const { files, blobs } = await loadDeploySource(record, env, pin.treeVersion);
+  const { files, blobs, published } = await loadDeploySource(record, env, pin.treeVersion);
   if (Object.keys(files).length === 0) throw new Error('no source files to deploy (write to src/ first)');
   const entry = files['index.ts'] !== undefined ? 'index.ts' : files['index.js'] !== undefined ? 'index.js' : Object.keys(files)[0];
 
@@ -2155,6 +2173,17 @@ async function deployCell(record: CellRecord, env: ForgeEnv, ctx: ServiceContext
   for (const f of staticText) pkg.push({ name: f, content: files[f] });
   for (const f of staticBlobs) pkg.push({ name: f, content: blobs[f] });
   const staticFiles = [...staticText, ...staticBlobs];
+
+  // `publish.json`: files served from the public namespace rather than the package (publish.ts). Published before
+  // the Lambda is repointed, so the code that names them never goes live ahead of them.
+  let publishedResult: PublishResult | undefined;
+  if (published.length) {
+    if (!record.publicNamespace) {
+      throw new Error(`${PUBLISH_FILE} names ${published.length} file(s) to publish, but this cell has no public namespace — cells.configure { publicNamespace: true } first`);
+    }
+    publishedResult = await publishSources(env.codeBucket, `public/@${record.owner}/${slugify(record.name)}/~`, published);
+    pkg.push({ name: PUBLISHED_MANIFEST, content: publishedManifest(published) });
+  }
 
   // Vocabulary as data (docs/type-vocabulary.md): a cell declares the fact
   // types it manages in a `types.json` at its src root. They are stored on the
@@ -2231,6 +2260,7 @@ async function deployCell(record: CellRecord, env: ForgeEnv, ctx: ServiceContext
     client: clientEntry ?? null,
     static: staticFiles.length,
     types: declaredTypes?.length ?? 0,
+    ...(publishedResult ? { published: publishedResult } : {}),
   });
   // ADR-0099: the file-level change against the tree that was live before —
   // best-effort (a legacy unpinned deploy has no prior snapshot to diff).
@@ -2271,6 +2301,7 @@ async function deployCell(record: CellRecord, env: ForgeEnv, ctx: ServiceContext
     clientEntry: clientEntry ?? null,
     staticFiles,
     files: Object.keys(files),
+    ...(publishedResult ? { published: publishedResult } : {}),
   };
 }
 
@@ -3594,7 +3625,7 @@ const TOOLS: Record<string, ToolSpec> = {
     handler: readFiles as RegisteredCommand,
   },
   deploy: {
-    description: "Bundle a cell's source (resolving relative imports) and point its Lambda at the new build — no cdk deploy. SOURCE-PINNED: the deploy builds an immutable snapshot — `treeVersion` if given (from cells.status / cells.snapshot / applyPatchSet), else a snapshot of the tree taken now — never whatever src/ holds when the worker runs. Runs ASYNCHRONOUSLY: returns immediately with `deploy.phase: DEPLOYING` and the pinned `treeVersion`; poll `get` until `deploy.phase` is DEPLOYED (or FAILED, with `deploy.error`). A newer deploy supersedes an older one still bundling. Each landed deploy becomes a durable `cells/<id>/deploy/<version>` fact (who, why, source, files changed) linked to the cell and the deploy before it (ADR-0099) — pass `description` to say why.",
+    description: "Bundle a cell's source (resolving relative imports) and point its Lambda at the new build — no cdk deploy. SOURCE-PINNED: the deploy builds an immutable snapshot — `treeVersion` if given (from cells.status / cells.snapshot / applyPatchSet), else a snapshot of the tree taken now — never whatever src/ holds when the worker runs. Runs ASYNCHRONOUSLY: returns immediately with `deploy.phase: DEPLOYING` and the pinned `treeVersion`; poll `get` until `deploy.phase` is DEPLOYED (or FAILED, with `deploy.error`). A newer deploy supersedes an older one still bundling. Each landed deploy becomes a durable `cells/<id>/deploy/<version>` fact (who, why, source, files changed) linked to the cell and the deploy before it (ADR-0099) — pass `description` to say why. WHAT SHIPS: the server bundle, a client/ entry's app.js and static/ verbatim, in one package capped at 250 MiB unzipped. For large media, list folders in `publish.json` at the source root — `{\"paths\": [\"static/media/\"], \"except\"?: [\"static/media/index.json\"]}` — and those files are copied to the cell's public namespace (served by the CDN at `/~/<their source path>`; needs publicNamespace) instead of packaged; `except` keeps files the server reads from disk. They stay ordinary source files for these tools; the package gets `published.json` listing them.",
     scope: CREATE_SCOPE,
     kind: 'act',
     inputSchema: {

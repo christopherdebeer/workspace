@@ -59,6 +59,33 @@ touches S3) and needs **no permission-boundary / cell-template change**.
 > grant to that cell's own prefix. The `data/` prefix above is unchanged and
 > still forge-mediated.
 
+## Publishing large files: `publish.json`
+
+A deploy ships `static/` inside the Lambda package, and the package has a hard ceiling: **250 MiB unzipped**. A cell
+with a public namespace can send folders of large media there instead. Declare them in `publish.json` at the source
+root:
+
+```json
+{ "paths": ["static/dialogue/"], "except": ["static/dialogue/views.json"] }
+```
+
+At deploy (`services/cells/publish.ts`), every source file under `paths` is
+
+- **left out of the package**, and
+- **copied server-side** from its immutable blob to `public/@<owner>/<cell>/~/<its source path>`, so the CDN serves
+  it at `/~/<its source path>` on the cell's host with no compute in the path. A copy is skipped when the object
+  already carries the same `source-version` metadata, so a redeploy costs one HEAD per file.
+
+`except` lists files (or folders ending `/`) under a published path that stay in the package: what the cell's own
+server reads from disk. The package gets `published.json` (`{ base, cacheControl, files: { path: version } }`), so
+the cell knows what it publishes. Published objects carry `cache-control: public, max-age=300`: a changed file is
+seen within minutes under the same name. A file deleted from the source is not deleted from the namespace (old pages
+may still name it). A cell that declares paths but has no public namespace fails its deploy, saying so.
+
+The files stay **ordinary source files**: listed, read, written, diffed, snapshotted by the file tools below, and
+pulled and pushed by `scripts/cell-sync.mjs`, exactly as before. Only where they are served from changes. An agent
+working through MCP alone adds media with `writeFile` (`encoding: "base64"`) under a published folder and deploys.
+
 ## The file vocabulary (on `read`/`act`)
 
 ```

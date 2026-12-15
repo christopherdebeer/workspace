@@ -53,9 +53,11 @@ function memoryDocClient(): Record<string, unknown> {
  * the raw `If-Match` header set in a `build` listener, both answered with a
  * 412 like S3), and the size/mtime a list returns.
  */
-function memoryS3(): { store: Map<string, string | Buffer>; etags: Map<string, string> } & Record<string, unknown> {
+function memoryS3(): { store: Map<string, string | Buffer>; etags: Map<string, string>; types: Map<string, string>; heads: Map<string, { CacheControl?: string; Metadata: Record<string, string> }>; copies: string[] } & Record<string, unknown> {
   const store = new Map<string, string | Buffer>();
   const types = new Map<string, string>();
+  const heads = new Map<string, { CacheControl?: string; Metadata: Record<string, string> }>();
+  const copies: string[] = [];
   const etags = new Map<string, string>();
   let generation = 0;
   const preconditionFailed = (): Error => {
@@ -67,6 +69,9 @@ function memoryS3(): { store: Map<string, string | Buffer>; etags: Map<string, s
   return {
     store,
     etags,
+    types,
+    heads,
+    copies,
     putObject: ({ Bucket, Key, Body, ContentType, IfNoneMatch }: { Bucket: string; Key: string; Body: string | Buffer; ContentType?: string; IfNoneMatch?: string }) => {
       const httpRequest = { headers: {} as Record<string, string> };
       const listeners: Array<() => void> = [];
@@ -106,17 +111,27 @@ function memoryS3(): { store: Map<string, string | Buffer>; etags: Map<string, s
       promise: async () => { store.delete(`${Bucket}/${Key}`); etags.delete(`${Bucket}/${Key}`); return {}; },
     }),
     // Server-side copy with S3's CopySourceIfMatch: a 412 if the source moved.
-    copyObject: ({ Bucket, Key, CopySource, CopySourceIfMatch }: { Bucket: string; Key: string; CopySource: string; CopySourceIfMatch?: string }) => ({
+    copyObject: ({ Bucket, Key, CopySource, CopySourceIfMatch, MetadataDirective, ContentType, CacheControl, Metadata }: { Bucket: string; Key: string; CopySource: string; CopySourceIfMatch?: string; MetadataDirective?: string; ContentType?: string; CacheControl?: string; Metadata?: Record<string, string> }) => ({
       promise: async () => {
         const from = decodeURI(CopySource);
         if (!store.has(from)) { const e = new Error('NoSuchKey') as Error & { code: string }; e.code = 'NoSuchKey'; throw e; }
         if (CopySourceIfMatch !== undefined && etags.get(from) !== CopySourceIfMatch) throw preconditionFailed();
         const k = `${Bucket}/${Key}`;
         store.set(k, store.get(from) as string | Buffer);
-        const t = types.get(from);
+        const t = MetadataDirective === 'REPLACE' ? ContentType : types.get(from);
         if (t) types.set(k, t);
+        if (MetadataDirective === 'REPLACE') heads.set(k, { CacheControl, Metadata: Metadata ?? {} });
+        else heads.delete(k);
         etags.set(k, `"g${++generation}"`);
+        copies.push(k);
         return {};
+      },
+    }),
+    headObject: ({ Bucket, Key }: { Bucket: string; Key: string }) => ({
+      promise: async () => {
+        const k = `${Bucket}/${Key}`;
+        if (!store.has(k)) { const e = new Error('NotFound') as Error & { code: string; statusCode: number }; e.code = 'NotFound'; e.statusCode = 404; throw e; }
+        return { ContentType: types.get(k), ETag: etags.get(k), ...(heads.get(k) ?? { Metadata: {} }) };
       },
     }),
   };
@@ -1065,5 +1080,89 @@ describe('forge: cell common layer (S3 files + data)', () => {
     expect((await call('alice', 'readFile', { cellId, path: 'index.ts' }, readWrite)).ok).toBe(true);
     expect((await call('alice', 'writeFile', { cellId, path: 'a.ts', content: 'x' }, ['platform:cells:create'])).ok).toBe(true);
     expect((await call('alice', 'writeFile', { cellId, path: 'b.ts', content: 'x' }, ['platform:*'])).ok).toBe(true);
+  });
+
+  /**
+   * A CELL OUTGREW ITS PACKAGE.
+   *
+   * `static/` ships inside the Lambda zip, and the zip has a 250 MiB ceiling: the lab cell reached it with one
+   * experiment's film takes (81 MB) and could no longer deploy anything. `publish.json` sends a folder to the cell's
+   * public namespace instead, while it stays an ordinary source file for the tools and for cell-sync.
+   */
+  describe('publish.json', () => {
+    const media = Buffer.from([0x00, 0x89, 0xff, 0x10, 0x42, 0xc4]);
+    async function mediaCell(publicNamespace = true): Promise<string> {
+      const res = await call<{ cellId: string }>('alice', 'create', { name: 'tools', code: cellCode, publicNamespace });
+      expect(res.ok).toBe(true);
+      const cellId = res.result!.cellId;
+      expect((await call('alice', 'writeFile', { cellId, path: 'static/media/clip.mp4', content: media.toString('base64'), encoding: 'base64' })).ok).toBe(true);
+      await call('alice', 'writeFile', { cellId, path: 'static/media/notes.md', content: '# takes' });
+      await call('alice', 'writeFile', { cellId, path: 'static/kept.css', content: 'body{margin:0}' });
+      await call('alice', 'writeFile', { cellId, path: 'static/media/views.json', content: '[]' });
+      await call('alice', 'writeFile', { cellId, path: 'publish.json', content: JSON.stringify({ paths: ['static/media'], except: ['static/media/views.json'] }) });
+      return cellId;
+    }
+    const zipOf = (cellId: string, version: string): string => (s3mem.store.get(`code-bucket/cells/${cellId}/build/${version}.zip`) as Buffer).toString('latin1');
+    /** The names of a stored zip's entries (its local file headers). */
+    const entriesOf = (cellId: string, version: string): string[] => {
+      const z = Buffer.from(s3mem.store.get(`code-bucket/cells/${cellId}/build/${version}.zip`) as Buffer), names: string[] = [];
+      for (let i = 0; i + 30 <= z.length; ) {
+        if (z.readUInt32LE(i) !== 0x04034b50) break;
+        const size = z.readUInt32LE(i + 18), n = z.readUInt16LE(i + 26), extra = z.readUInt16LE(i + 28);
+        names.push(z.toString('utf8', i + 30, i + 30 + n)); i += 30 + n + extra + size;
+      }
+      return names;
+    };
+    const NS = 'code-bucket/public/@alice/tools/~/';
+
+    it('serves the declared folder from the public namespace, not the package', async () => {
+      const cellId = await mediaCell();
+      const deploy = await deployAndRun('alice', cellId);
+      expect(deploy.phase).toBe('DEPLOYED');
+      // out of the package; the rest of static/ still in it, and a manifest of what was published
+      // (`except` keeps a file the cell's own server reads in the package)
+      expect(entriesOf(cellId, deploy.version).sort()).toEqual(['index.js', 'published.json', 'static/kept.css', 'static/media/views.json']);
+      expect(s3mem.store.has(`${NS}static/media/views.json`)).toBe(false);
+      expect(zipOf(cellId, deploy.version)).toContain('"static/media/clip.mp4":"sha256:');
+      // in the namespace, byte for byte, with its type, a revalidating cache-control and its source version
+      const clip = s3mem.store.get(`${NS}static/media/clip.mp4`) as Buffer;
+      expect(Buffer.compare(Buffer.from(clip), media)).toBe(0);
+      expect(s3mem.types.get(`${NS}static/media/clip.mp4`)).toBe('video/mp4');
+      expect(s3mem.heads.get(`${NS}static/media/clip.mp4`)!.CacheControl).toBe('public, max-age=300');
+      expect(s3mem.heads.get(`${NS}static/media/clip.mp4`)!.Metadata['source-version']).toMatch(/^sha256:/);
+      expect(s3mem.store.get(`${NS}static/media/notes.md`)?.toString()).toBe('# takes');
+      expect(s3mem.store.has(`${NS}static/kept.css`)).toBe(false);
+      // and still an ordinary source file
+      const read = await call<{ content: string }>('alice', 'readFile', { cellId, path: 'static/media/clip.mp4', encoding: 'base64' });
+      expect(read.ok).toBe(true);
+    });
+
+    it('a redeploy copies only what changed', async () => {
+      const cellId = await mediaCell();
+      expect((await deployAndRun('alice', cellId)).phase).toBe('DEPLOYED');
+      const first = s3mem.copies.filter((k) => k.startsWith(NS)).length;
+      expect(first).toBe(2);
+      await call('alice', 'writeFile', { cellId, path: 'static/media/notes.md', content: '# takes, revised' });
+      expect((await deployAndRun('alice', cellId)).phase).toBe('DEPLOYED');
+      const again = s3mem.copies.filter((k) => k.startsWith(NS)).slice(first);
+      expect(again).toEqual([`${NS}static/media/notes.md`]);
+      expect(s3mem.store.get(`${NS}static/media/notes.md`)?.toString()).toBe('# takes, revised');
+    });
+
+    it('fails the deploy, saying why, for a cell with no public namespace', async () => {
+      const cellId = await mediaCell(false);
+      const deploy = await deployAndRun('alice', cellId);
+      expect(deploy.phase).toBe('FAILED');
+      expect(deploy.error).toMatch(/no public namespace/);
+      expect([...s3mem.store.keys()].some((k) => k.startsWith('code-bucket/public/'))).toBe(false);
+    });
+
+    it('fails the deploy for a malformed publish.json, or a path outside the cell', async () => {
+      const cellId = await mediaCell();
+      await call('alice', 'writeFile', { cellId, path: 'publish.json', content: '{"paths":"static/media"}' });
+      expect((await deployAndRun('alice', cellId)).error).toMatch(/publish\.json must be/);
+      await call('alice', 'writeFile', { cellId, path: 'publish.json', content: '{"paths":["../other/"]}' });
+      expect((await deployAndRun('alice', cellId)).error).toMatch(/not a folder inside the cell/);
+    });
   });
 });
