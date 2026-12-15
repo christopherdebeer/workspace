@@ -2867,14 +2867,15 @@ interface PlatformLogsInput {
 /** service → its HttpServiceCell construct id; the CFN log group is
  *  `/aws/lambda/<stack>-<ConstructId>Function…` (resolved by prefix at runtime, so
  *  no per-function CDK reference is needed — avoids a gateway↔cells dependency cycle). */
+/** service → its log group's name after `/aws/lambda/<stack>-` (CDK construct path, up to the hash). */
 const PLATFORM_SERVICE_LABELS: Record<string, string> = {
   // (tier-1 `home` retired — the platform face is the tier-2 @c15r/home cell, use cells.logs)
-  auth: 'AuthService',
-  workspace: 'WorkspaceService',
-  gateway: 'GatewayService',
-  dispatch: 'DispatchService',
-  cells: 'CellsService',
-  mail: 'MailService',
+  auth: 'AuthServiceFunction',
+  workspace: 'WorkspaceServiceFunction',
+  gateway: 'GatewayServiceFunction',
+  dispatch: 'DispatchServiceFunction',
+  cells: 'CellsServiceFunction',
+  mail: 'MailServiceFunction',
   // The substrate's background functions (their errors are alarmed too).
   vectorIndexer: 'VectorIndexer',
   archiver: 'SubstrateArchiver',
@@ -2898,7 +2899,7 @@ async function platformLogs(input: PlatformLogsInput, ctx: ServiceContext): Prom
   if (!label) throw new Error(`Unknown platform service "${service}". Known: ${known.join(', ')}`);
   const stack = process.env.PLATFORM_STACK_NAME;
   if (!stack) throw new Error('platform.logs unavailable: PLATFORM_STACK_NAME not configured');
-  const prefix = `/aws/lambda/${stack}-${label}Function`;
+  const prefix = `/aws/lambda/${stack}-${label}`;
   const logGroupName = await findLogGroup(prefix);
   if (!logGroupName) return { service, count: 0, events: [], note: `no log group matching "${prefix}"` };
   const events = await getLogsByGroupName(logGroupName, {
