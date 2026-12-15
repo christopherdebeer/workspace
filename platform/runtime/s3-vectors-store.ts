@@ -181,6 +181,9 @@ function isNotFound(err: unknown): boolean {
  * Text Embeddings v2. Drop-in for `HashingEmbedder` once Titan model access is enabled
  * on the account. SDK dynamically imported (lazy convention).
  */
+/** Concurrent Titan calls per embed() batch. */
+const EMBED_CONCURRENCY = 8;
+
 export class BedrockEmbedder implements Embedder {
   readonly dimension: number;
   private modelId: string;
@@ -205,19 +208,26 @@ export class BedrockEmbedder implements Embedder {
   async embed(texts: string[]): Promise<Vector[]> {
     const { InvokeModelCommand } = await import('@aws-sdk/client-bedrock-runtime');
     const client = await this.client();
-    const out: Vector[] = [];
-    for (const text of texts) {
-      const res = await client.send(
-        new InvokeModelCommand({
-          modelId: this.modelId,
-          contentType: 'application/json',
-          accept: 'application/json',
-          body: JSON.stringify({ inputText: text.slice(0, 8000), dimensions: this.dimension, normalize: true }),
-        }) as unknown,
-      );
-      const parsed = JSON.parse(new TextDecoder().decode(res.body)) as { embedding: number[] };
-      out.push(parsed.embedding);
-    }
+    // Titan embeds one text per call, so a batch was N sequential round trips
+    // (~100 texts ≈ the indexer's whole 60s budget). A small pool keeps order
+    // and stays well inside the on-demand request rate.
+    const out: Vector[] = new Array(texts.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < texts.length) {
+        const i = next++;
+        const res = await client.send(
+          new InvokeModelCommand({
+            modelId: this.modelId,
+            contentType: 'application/json',
+            accept: 'application/json',
+            body: JSON.stringify({ inputText: texts[i].slice(0, 8000), dimensions: this.dimension, normalize: true }),
+          }) as unknown,
+        );
+        out[i] = (JSON.parse(new TextDecoder().decode(res.body)) as { embedding: number[] }).embedding;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(EMBED_CONCURRENCY, texts.length) }, worker));
     return out;
   }
 }

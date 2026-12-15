@@ -37,6 +37,7 @@ import {
   type PublicLayout,
 } from '../../platform/runtime';
 import { vectorsFromEnv } from '../../platform/runtime/s3-vectors-store';
+import { bucketOf, createDynamoMapQueue, createSchedulerRefresh, mergeBatches, type MapQueue, type ScheduleRefresh } from './map-queue';
 import { createDynamoStateStoreV3 as createDynamoStateStore } from '../../platform/runtime/dynamo-state-store-v3';
 
 const unmarshall = DynamoDB.Converter.unmarshall;
@@ -144,9 +145,78 @@ export function publicShareChanges(event: StreamEvent): Set<string> {
   return scopes;
 }
 
-export async function handler(event: StreamEvent): Promise<void> {
+const pubScopesCount = (event: StreamEvent): number => publicShareChanges(event).size;
+
+/** Time kept back from the Lambda deadline for the work that must finish. */
+const RESERVE_MS = 12_000;
+
+/** Deferred map upkeep wiring: env-built in Lambda, injectable in tests. */
+interface MapDeps {
+  queue: MapQueue;
+  schedule: ScheduleRefresh;
+  now: () => number;
+}
+let mapDepsOverride: MapDeps | null | undefined;
+export function __setMapDeps(d: MapDeps | null | undefined): void {
+  mapDepsOverride = d;
+}
+function mapDeps(selfArn: string | undefined): MapDeps | null {
+  if (mapDepsOverride !== undefined) return mapDepsOverride;
+  const table = process.env.MAP_QUEUE_TABLE;
+  const role = process.env.MAP_REFRESH_ROLE_ARN;
+  if (!table || !role || !selfArn) return null; // not configured → patch inline (the old path)
+  return { queue: createDynamoMapQueue(table), schedule: createSchedulerRefresh(selfArn, role), now: Date.now };
+}
+
+interface LambdaContext {
+  getRemainingTimeInMillis?: () => number;
+  invokedFunctionArn?: string;
+}
+
+/** The scheduled half of map upkeep: apply every queued change for the scope
+ *  from windows that have ended — one patch per touched shard, then one public
+ *  patch, or one public rebuild when a share changed. */
+export async function applyMapQueue(scope: string, store: StateStore, deps: MapDeps): Promise<Record<string, unknown>> {
+  const started = Date.now();
+  const batches = await deps.queue.pending(scope, bucketOf(deps.now()));
+  if (!batches.length) return { msg: 'map refresh', scope, batches: 0 };
+  const { puts, removes, publicRebuild } = mergeBatches(batches);
+  if (puts.length || removes.length) await patchProjection(store, scope, puts, removes);
+  if (publicRebuild) await rebuildPublicProjection(store, scope);
+  else if (puts.length || removes.length) await patchPublicProjection(store, scope, puts, removes);
+  // Only after the writes landed: a failure leaves the queue for the retry or the next window.
+  await deps.queue.remove(scope, batches.map((b) => b.sk));
+  return { msg: 'map refresh', scope, batches: batches.length, puts: puts.length, removes: removes.length, publicRebuild, ms: Date.now() - started };
+}
+
+export async function handler(event: StreamEvent | { mapRefresh: { scope: string } }, context?: LambdaContext): Promise<void> {
+  if ('mapRefresh' in event) {
+    const table = process.env.SUBSTRATE_TABLE;
+    const deps = mapDeps(context?.invokedFunctionArn);
+    if (!table || !deps || typeof event.mapRefresh?.scope !== 'string') return;
+    console.log(JSON.stringify(await applyMapQueue(event.mapRefresh.scope, createDynamoStateStore(table), deps)));
+    return;
+  }
   const vectors = vectorsFromEnv();
   if (!vectors) return; // backend not configured → no-op (safe)
+  // Time budget (2026-12-15: batches of up to 100 changed facts timed out at
+  // 60s, every retry re-ran the whole batch, and exhausted batches were
+  // dropped unindexed). Embedding and the vector writes are the indexer's
+  // job and always run; the edge pass and the projection patches are
+  // best-effort and stop when the budget runs low (the next write to a key,
+  // or the next batch `project()`, catches them up).
+  const started = Date.now();
+  const deadline = context?.getRemainingTimeInMillis ? started + context.getRemainingTimeInMillis() : Infinity;
+  const timeLeft = () => deadline - Date.now();
+  const stats = { records: event.Records?.length ?? 0, indexes: 0, puts: 0, removes: 0, embedMs: 0, edgeMs: 0, patchMs: 0, pubPatchMs: 0, rebuildMs: 0, queued: 0, pubScopes: pubScopesCount(event), edgesSkipped: 0, patchesSkipped: 0 };
+  const deferred = mapDeps(context?.invokedFunctionArn);
+  // Per scope: the map changes this batch queues for the scheduled refresh.
+  const queued = new Map<string, { puts: Array<{ key: string; vector: number[] }>; removes: string[]; publicRebuild: boolean }>();
+  const queueFor = (scope: string) => {
+    let q = queued.get(scope);
+    if (!q) queued.set(scope, (q = { puts: [], removes: [], publicRebuild: false }));
+    return q;
+  };
 
   // The embedder is the ONE dimension source — index name and written vectors
   // derive from the same value, so they cannot skew.
@@ -165,10 +235,15 @@ export async function handler(event: StreamEvent): Promise<void> {
   const edgeStore: StateStore | null = sim.enabled ? stateStore : null;
 
   for (const [index, { scope, puts, removes }] of plans) {
+    stats.indexes++;
+    stats.puts += puts.length;
+    stats.removes += removes.size;
     await vectors.store.ensureIndex(index, { dimension: dim });
     let putVecs: number[][] = [];
     if (puts.length) {
+      const t0 = Date.now();
       putVecs = await vectors.embedder.embed(puts.map((p) => p.text));
+      stats.embedMs += Date.now() - t0;
       const records: VectorRecord[] = puts.map((p, i) => ({ key: p.key, vector: putVecs[i], metadata: p.meta }));
       await vectors.store.put(index, records);
     }
@@ -177,6 +252,7 @@ export async function handler(event: StreamEvent): Promise<void> {
     // Reconcile inferred similarTo edges for this scope (best-effort: a failure must
     // not poison the stream batch — the vectors are already committed).
     if (edgeStore && (puts.length || removes.size)) {
+      const t0 = Date.now();
       try {
         const now = new Date().toISOString();
         // PER-KEY edge reads (2026-08-01 cost review): the whole-scope
@@ -198,6 +274,10 @@ export async function handler(event: StreamEvent): Promise<void> {
           });
         };
         for (let i = 0; i < puts.length; i++) {
+          if (timeLeft() < RESERVE_MS) {
+            stats.edgesSkipped += puts.length - i;
+            break;
+          }
           const existing = await edgesTouching(puts[i].key);
           // One wider k-NN serves both directions: `selectNeighbors` still slices to
           // `sim.k` for the outbound set, while the tail gives `reconcileInbound` an
@@ -209,10 +289,17 @@ export async function handler(event: StreamEvent): Promise<void> {
           // exactly when every inbound `similarTo` claim about it became unverified.
           await reconcileInbound(edgeStore, scope, puts[i].key, matches, sim.strength, existing);
         }
-        for (const key of removes) await dropSimilarEdges(edgeStore, scope, key, await edgesTouching(key));
+        for (const key of removes) {
+          if (timeLeft() < RESERVE_MS) {
+            stats.edgesSkipped++;
+            continue;
+          }
+          await dropSimilarEdges(edgeStore, scope, key, await edgesTouching(key));
+        }
       } catch (err) {
         console.warn('vector-indexer similarTo edge pass failed (vectors indexed)', { scope, error: (err as Error).message });
       }
+      stats.edgeMs += Date.now() - t0;
     }
 
     // Keep the semantic-layout fact (`_home/embed2d`) fresh incrementally (ADR-0047
@@ -223,12 +310,21 @@ export async function handler(event: StreamEvent): Promise<void> {
     // next write, or the next full `project()`, catches it up); a missing/basis-
     // less fact (project() never run yet) is silently skipped — there is no map
     // to place a point on until the first batch run creates one.
-    if (stateStore && (puts.length || removes.size)) {
+    if (deferred && (puts.length || removes.size)) {
+      const q = queueFor(scope);
+      q.puts.push(...puts.map((p, i) => ({ key: p.key, vector: putVecs[i] })));
+      q.removes.push(...removes);
+    } else if (stateStore && (puts.length || removes.size) && timeLeft() < RESERVE_MS) {
+      stats.patchesSkipped++;
+    } else if (stateStore && (puts.length || removes.size)) {
+      const tp = Date.now();
       try {
         await patchProjection(stateStore, scope, puts.map((p, i) => ({ key: p.key, vector: putVecs[i] })), [...removes]);
       } catch (err) {
         console.warn('vector-indexer projection patch failed (vectors indexed)', { scope, error: (err as Error).message });
       }
+      stats.patchMs += Date.now() - tp;
+      const tq = Date.now();
       // ADR-0092 Inc 2: keep the audience-safe public projection fresh too — a
       // covered fact's coord patches in beside the main atlas; an uncovered one
       // never enters. Best-effort, same as the main patch.
@@ -237,6 +333,7 @@ export async function handler(event: StreamEvent): Promise<void> {
       } catch (err) {
         console.warn('vector-indexer public projection patch failed (vectors indexed)', { scope, error: (err as Error).message });
       }
+      stats.pubPatchMs += Date.now() - tq;
     }
   }
 
@@ -246,15 +343,36 @@ export async function handler(event: StreamEvent): Promise<void> {
   // state (no delta), so a lost race self-heals on the next rebuild. This is
   // also where an unshared key's name leaves `.pub` (the bounded staleness
   // window the ADR states honestly).
-  if (stateStore) {
+  if (deferred) {
+    for (const scope of pubScopes) queueFor(scope).publicRebuild = true;
+    const bucket = bucketOf(deferred.now());
+    for (const [scope, q] of queued) {
+      try {
+        await deferred.queue.enqueue(scope, bucket, q);
+        await deferred.schedule(scope, bucket);
+        stats.queued += q.puts.length + q.removes.length + (q.publicRebuild ? 1 : 0);
+      } catch (err) {
+        console.warn('vector-indexer map queue failed (map catches up on the next project())', { scope, error: (err as Error).message });
+      }
+    }
+  } else if (stateStore) {
     for (const scope of pubScopes) {
+      if (timeLeft() < RESERVE_MS) {
+        stats.patchesSkipped++;
+        continue;
+      }
+      const tr = Date.now();
       try {
         await rebuildPublicProjection(stateStore, scope);
       } catch (err) {
         console.warn('vector-indexer public projection rebuild failed', { scope, error: (err as Error).message });
       }
+      stats.rebuildMs += Date.now() - tr;
     }
   }
+  const summary = { msg: 'vector-indexer batch', ...stats, ms: Date.now() - started };
+  if (stats.edgesSkipped || stats.patchesSkipped) console.warn(JSON.stringify(summary));
+  else console.log(JSON.stringify(summary));
 }
 
 /** Read-patch-write `_home/embed2d`'s coords for the keys this batch touched,
