@@ -1,240 +1,321 @@
-# Growing questions — a model that is only a tree of questions
+# Growing questions — from a routing tree to an epistemic tree
 
 > Research programme for jev·lab experiment 11 ("Growing questions",
 > `cells/jev/client/lib/qtree.ts`). This is an experiment, not a substrate
-> change. Status: first two rounds run, 2026-12-15.
+> change.
+>
+> Revised 2026-12-15, after an outside critique and a discussion with Astra on
+> what Jeveration suggests for the experiment. The first version of this
+> programme is in git history. What changed: a flat-choice control shows that
+> the hierarchy, as built, buys nothing on the current benchmark. The programme
+> now aims at a tree whose answers **establish** things, not one that narrows a
+> list.
 
-## The idea in one paragraph
+## The idea
 
-What if a "model" was nothing but a loop over a growing set of hierarchical
-questions? Each question is a calibrated Jev decision (noul / choice / score).
-Answering a query means walking a tree: every internal node asks "which of
-these describes the query?", and every leaf either picks a typed output from a
-closed list, hands off to an open-answer engine, or abstains. The model starts
-almost empty, one leaf at the root. "Training" never touches weights. It
-**grows the tree**: it remembers answers, adds branches, splits leaves by the
-question that separates their examples best, and rewrites descriptions when
-queries go the wrong way. The research question is how far a minimally seeded
-system of this kind can grow toward handling arbitrary queries, and what it
-costs to get there.
+What if a "model" was nothing but a loop over a growing set of questions? Each
+question is a calibrated Jev decision: a yes/no noul, a choice of up to 255
+options, or an ordered score. The model starts almost empty and "trains" by
+growing its questions, not its weights. Every node is a sentence a person can
+read, and every change is a typed edit with an author, so the model is
+legible, can be edited by hand, and can be replayed.
 
-## Why this is worth trying
+The first version (v1, below) treated the tree as a **router**: each answer
+narrows which leaf gets to pick from a closed list. Its results, and the
+control that should have been run first, show that routing is the wrong thing
+to grow. The revised idea (v2) is an **epistemic tree**, from *epistemic*:
+about what is known and how. Each answer establishes something that later
+questions can use: which entity is meant, whether something was planned or
+observed, which record bears on it, what value that record supplies, and
+whether the evidence settles the question. A traversal can then reach a
+conclusion the tree has never stored, because it has learned where to look
+rather than what to say.
 
-- **Jev is cheap and calibrated, but narrow.** At $0.042 per million input
-  tokens with free output, one decision costs a fraction of a cent, and it
-  returns a probability rather than prose. It can't generate open text. A tree
-  of decisions is the obvious way to compose many narrow judgments into a broad
-  one.
-- **The model is legible.** Every node is a sentence a person can read, edit or
-  delete. A wrong answer points at one node on one path. There is no hidden
-  state.
-- **Learning is an edit log.** Every change to the tree is a typed op with an
-  author (code or teacher), so you can replay, revert or compare how the model
-  grew.
-- **It mirrors the substrate.** `@c15r/system1` already does this by hand: fixed
-  question stems, reversibility classes and learned thresholds over Jev
-  (ADR-0097, ADR-0098). The experiment asks whether the question set itself can
-  be grown rather than authored, before anything like that goes near the
-  substrate.
+## v1: the routing tree, and what it showed
 
-## The model
+### The model
 
-```
-query ──► root (router: "which describes this?")
-            ├── fact question ──► domain? ──► region? ──► pick leaf (answer)
-            ├── assistant request ──► life area? ──► pick leaf (intent label)
-            └── (none) ──► abstain / solve
-```
-
-**Inference** (`infer`):
-
-- Beam routing, width 3. Each level is one `decide_many` call: a choice over the
-  children's descriptions plus a `(none)` option.
-- Leaves come in three types:
-  - **pick**: a choice over at most 254 typed candidates (an answer, a label or
-    an action), with optional per-leaf instructions.
+- **Routing**: beam search, width 3, one `decide_many` per level. Each level is
+  a choice over the children's descriptions plus `(none)`.
+- **Leaves**:
+  - **pick**: a choice over at most 254 typed candidates (answers, labels or
+    actions).
   - **solve**: hands off to experiment 01's open-answer engine.
   - **abstain**.
-- Answers are checked with a strict verify noul, and the combined confidence is
-  `p = sqrt(p_pick · p_verify)`.
-- Below the gate (0.15), the model abstains. An abstention counts as correct
-  only for out-of-scope queries.
+- **Confidence**: top factual answers are checked with a verify noul and
+  blended as `p = sqrt(p·v)`. Below the gate of 0.15, the model abstains.
+- **Code grows the tree**:
+  - **Memo**: store the right answer in the leaf the query reached.
+  - **Kind**: add a branch per output type at the root.
+  - **Split**: an overfull leaf is split by whichever of 7 seed "genome"
+    questions has the highest soft information gain.
+- **The teacher grows the rest**: what code can't settle is logged as residue,
+  and the teacher reads it and returns typed ops.
 
-**Parameters**: beam 3, floor 0.12, gate 0.15, at most 48 candidates shown, 120
-remembered examples per node, verify on the top 3.
+### Data
 
-## How it grows
+- 960 training items:
+  - 600 in-scope CLINC150 intent utterances
+  - 60 out-of-scope utterances
+  - 300 TriviaQA no-context questions
+- 470 held-out items: 300 intents, 50 out-of-scope, 120 trivia.
+- Licences: CLINC150 is CC BY 3.0 and TriviaQA is Apache-2.0.
 
-Learning is **prequential**: for each item, answer it, score it, then learn from
-it. Training accuracy therefore always measures a tree that hadn't yet seen that
-item.
+### Results, with the control
 
-1. **Code grower** (cheap and automatic):
-   - **Memo**: put the right answer into the leaf the query actually reached.
-   - **Kind**: create the "fact question" or "assistant request" branch at the
-     root the first time each kind appears.
-   - **Split**: once a leaf remembers 12 or more examples, try every question in
-     the seed *genome* (`ans_type`, `domain`, `era`, `region`, `life_area`,
-     `speech`, `object`). Score each by soft information gain over Jev's answers
-     to it. Split on the best one if it clears 0.3 bits with at least 0.5
-     decisive. Candidates are copied to every child that holds 0.2 or more of
-     their mass.
-   - **Residue**: anything code can't settle is logged by kind: escape,
-     misroute, wrong-kind, wrong-pick, new, or split-failed.
-2. **Teacher** (when code stalls): a stronger model, or a person, reads a brief
-   (`teacherBrief`): the tree, the residue and sample failures. It replies with
-   typed ops:
-   - `add_child`, `set_describe`, `set_router`, `set_instructions`
-   - `add_candidates`, `remove_candidates`, `set_leaf`
-   - `add_genome`, `split`, `move`, `remove`
-   - `set_params`, `clear_residue`
+Held-out 470. "Flat" means a single Jev choice over all 151 intent labels plus
+`(none)`, with the same gate and no tree.
 
-   Ops are validated and applied atomically, and every one lands in the edit
-   log.
+| System | Intents (300) | Out of scope (50) | Trivia (120) | Tokens/query | Sequential calls |
+|---|---:|---:|---:|---:|---:|
+| Code-grown tree | 61% | 82% | 0% | ~1,680 | 3–4 |
+| Teacher-edited tree (28 ops) | 88–89% | 82% | 3% | ~2,110 | 3–4 |
+| **Flat, bare label names** | **89%** | **88%** | — | **1,457** | **1** |
+| Flat, with the teacher's label descriptions | 91% | 20% | — | 2,056 | 1 |
+| Character n-gram nearest neighbour (no Jev) | 51% | — | — | 0 | — |
 
-The hybrid is the point. Code does the volume work at Jev prices, and the
-teacher is paid only for structural insight code can't reach.
+Paired over the 300 intents:
 
-## Setup
+| Comparison | Tree right, flat wrong | Flat right, tree wrong |
+|---|---:|---:|
+| Teacher tree vs flat bare names | 13 | 13 |
+| Code-grown tree vs flat bare names | 11 | 94 |
 
-- **Stream** (`cells/jev/static/qtree-stream.json`, seed 20261215):
-  - Training: 960 items. These are 660 CLINC150 "plus" intents at 4 per intent,
-    60 out-of-scope requests, and 300 TriviaQA no-context questions.
-  - Held-out: 470 items. These are 300 intents at 2 per intent, 50
-    out-of-scope, and 120 TriviaQA.
-  - Licences: CLINC150 is CC BY 3.0 and TriviaQA is Apache-2.0.
-- **Store**: the `@c15r/jev` cell keeps the tree as gzip parts with a
-  compare-and-swap head. Teacher ops can be queued in an inbox.
-- **Bench**: `cells/jev/devtools/qtree-run.ts` runs `train`, `eval`, `ask`,
-  `brief`, `ops` and `reset` against a cell or a local file. The lab page runs
-  the same loop in the browser.
+The teacher tree's two reruns gave 65.5% and 66.4% overall. Tokens count Jev
+input; output is free.
 
-## Results so far
+### What v1 actually established
 
-Held-out accuracy on 470 items:
+1. **On this benchmark, the hierarchy buys nothing.** All 150 intents fit in one
+   choice. Jev with bare label names matches the teacher-edited tree, abstains
+   better on out-of-scope, and uses one call and 30% fewer tokens. The
+   teacher's 28 ops mostly repaired damage the routing itself had done: half
+   the misroutes were at the root.
+2. **Descriptions are a double-edged tool.** Rich label descriptions raise
+   in-scope accuracy (91%) and wreck abstention (20% on out-of-scope): every
+   message finds a description it half-matches. The tree's abstention came
+   from `(none)` options along the path, not from its descriptions.
+3. **Code growth stalls for a mechanical reason, not a conceptual one.** A split
+   is only scheduled when a leaf passes `maxCand` (`learn`, `split`). A leaf
+   that keeps misrouting or mis-picking known targets builds up residue but is
+   never reconsidered. That explains why the second pass changed nothing.
+4. **Information gain is a weak test of a split.** 300 training trivia items
+   have 292 distinct answers. Almost any decisive, balanced partition
+   "separates answers" and earns bits. "Domain at 2.67 bits" is readable but
+   doesn't show the split helps on the next question.
+5. **The closed-list ceiling for trivia is 5.8%.** Only 7 of the 120 held-out
+   questions have an accepted alias anywhere in the fact leaves (the tree got 4
+   of them). No routing fix can recover the other 113.
+6. **The benchmark has a shortcut.** "Ends in `?`" identifies the source dataset
+   for 454 of 470 items: it catches 104/120 trivia and fires on 0/350 intents.
+   Worse, CLINC scores "how many items are in a baker's dozen" as
+   out-of-scope, so a better fact solver would *lower* the score.
 
-| Run | Overall | Intents | Out of scope | Trivia | Tokens/query | Nodes |
-|---|---:|---:|---:|---:|---:|---:|
-| Code-only, 1 pass | 48.3% | 62% | 84% | 0% | 1,679 | 26 |
-| Code-only, 2 passes | 47.9% | 61% | 82% | 0% | 1,676 | 26 |
-| Teacher round (28 ops), before retraining | 65.5% | 88% | 80% | 3% | 2,112 | 27 |
-| Teacher round, then 1 more pass | 65.5% | 88% | 82% | 3% | 2,123 | 27 |
+I reproduced every number above from the stream and the saved trees. The
+critique's n-gram baseline was 54%; mine, with different features, is 51%.
 
-Training-stream accuracy in the second pass was 72.5% for code-only and 90.3%
-for the teacher tree. Both are inflated by memo: the second pass replays items
-the tree has already seen.
+### Defects to fix before any further measurement
 
-What this says:
+- **Split trigger.** Persistent errors on known targets should trigger a split
+  or description trial, not only crowding. Proposals should be accepted on
+  *fresh* examples against the unsplit parent (downstream accuracy and
+  tokens), with information gain used only to choose what to try.
+- **Misroute diagnosis.** `homeOf` takes the first leaf that holds the target,
+  and 24 labels live in several leaves. Record whether any reached leaf held
+  the gold candidate before calling a failure "routing".
+- **Calibration.** Only top factual answers get the verify blend, and an
+  unverified answer can win after reranking. `evaluate` saves aggregates only.
+  Keep per-item component scores, output type and abstention, and plot error
+  against coverage. The bench's `eval --items` now dumps per-item outcomes.
+- **One evaluation path.** The lab disables solve, the bench has no solver, and
+  a solve return skips the final gate. Lab and bench numbers must come from the
+  same path.
+- **Replayability.** `applyOps` continues after a failed op, and
+  `add_candidates` checks the 254 limit *after* inserting, so a failed op
+  leaves the leaf over the limit. The edit log keeps summaries only. Make each
+  op atomic, and store the input snapshot plus the exact ops for each teacher
+  round.
+- **Benchmark.** Standardise casing and punctuation, decide in advance how an
+  answerable general-knowledge question arriving through the assistant is
+  scored, build a fresh test set, and demote the current 470 to development
+  data now that they have shaped the programme.
 
-1. **Code grows structure that makes sense.** Unprompted, it split the request
-   branch by life area (2.73 bits) and the fact branch by domain (2.67 bits),
-   then by region and by answer type.
-2. **Code stalls fast.** A second pass over the same data added no splits and
-   didn't change held-out accuracy. Growing from memo plus a fixed genome
-   saturates after one epoch.
-3. **The teacher is where the gain is, and it's cheap.** 28 ops moved held-out
-   accuracy from 48% to 66% and intents from 62% to 88%, and the gain held
-   through retraining. Half of all misroutes were at the root: personal-account
-   requests ("what's my routing number") were being sent to the trivia branch.
-   Two better descriptions fixed most of that.
-4. **Closed lists don't answer open questions.** Even with country, element,
-   planet, president and monarch vocabularies, trivia went from 0 to 3%. Open
-   answers need a solve leaf, not a longer candidate list.
-5. **Cost.** A full train-and-eval round costs about 2M Jev tokens, roughly
-   $0.08. Inference costs about 1,700–2,100 tokens per query, about $0.00008.
+## What Jeveration contributes
 
-## Research programme
+Jeveration (arXiv 2611.24738, NUS) generates an image as one joint choice over
+128 discrete codes. The difficulty it addresses is that many codes can each be
+locally plausible and still belong to no coherent image. Its answer is to
+condition every decision on a **shared random state**. A first model learns
+how codes depend on each other by predicting masked ones; a second, one-pass
+generator is then taught which combinations fit together. In the authors'
+ablation, the masked model used directly in one pass scores 0.32 on GenEval,
+against 0.70–0.73 for the trained generator. Learning how decisions depend on
+each other is most of the gain.
 
-Each phase poses one question, and each has a measurement that decides it.
+The trained model isn't reachable through the hosted Jev API, but the lesson
+carries over:
 
-### Phase 1: can code grow more on its own?
+- **v1's decisions were independent.** Each node saw only the query, never what
+  earlier answers had established. That is the incoherence Jeveration fixes.
+- **The shared state becomes an explicit, provisional interpretation.** In
+  images, sampling two different coherent results is fine. In inquiry, two
+  coherent interpretations can imply different answers, and the evidence may
+  support only one. So the tree carries competing interpretations until a
+  question tells them apart. Every Jev call sees the original evidence, the
+  interpretation under test, and which earlier answers are **established** and
+  which are **assumed**.
+- **Coherence is a learned dependency between questions.** Which answers
+  constrain which later questions is what the tree should learn, in the same
+  way the masked model learned how codes depend on each other.
 
-The genome is fixed, so code runs out of questions to split on. The phase asks
-whether code can also **propose** questions.
+## v2: the epistemic tree
 
-- Generate candidate genome questions from residue clusters (Jev choice over
-  templates, or n-gram contrasts between confused labels). Keep a question only
-  if it beats the best existing one on information gain.
-- Let code also rewrite descriptions, by choosing the misroute's true sibling
-  and appending a contrast clause, and check the result on a probe set before
-  accepting it.
-- **Measure**: held-out accuracy after N passes with no teacher, compared with
-  the 48% plateau. **Success**: code alone closes half the teacher gap.
+### Question types
 
-### Phase 2: how much teacher is enough?
+Questions were never limited to yes/no, and v2 uses every type Jev has. What
+matters is what an answer *establishes*:
 
-- Vary the teacher budget: 0, 5, 10, 25 and 50 ops, plus repeated rounds at 10
-  ops each.
-- Compare teachers: a frontier model, a small model, and a person reading the
-  brief in the lab.
-- **Measure**: held-out gain per op and per teacher dollar. Find where each
-  extra op stops paying for itself.
+| Question type | Jev form | Establishes |
+|---|---|---|
+| Reference | choice over references found in the evidence | which entity or event is meant |
+| Modality | multiway choice | plan, prediction or observation |
+| Relevance | set, built from one membership noul per record | which records bear on it, and in what capacity |
+| Value | choice pointing at a field or passage | what that record supplies |
+| Support | choice: supported, contradicted, conflicting, unresolved | whether the evidence settles it |
+| Compute | code over established references | counts, differences, comparisons |
 
-### Phase 3: open answers
+Because a value answer points *into* the evidence, the tree can return a
+platform, name or date it has never seen. That is the open-answer problem v1
+couldn't solve with lists.
 
-Pick leaves can only answer from a closed list, which is why trivia sits at 0–3%.
+**Worked example.** "Which platform did the 17:10 actually leave from?"
+- The timetable says platform 2.
+- A departure log records the 17:10 leaving from platform 5.
+- Another log entry records the 17:15 leaving from platform 2.
 
-- Route fact questions to **solve** leaves (experiment 01's engine) and give
-  those leaves teachable instructions.
-- Try *generated* candidates: a cheap generator proposes K answers and Jev picks
-  and verifies one. This tests whether the tree's value is routing and
-  verification rather than knowledge.
-- **Measure**: trivia accuracy and tokens per query, and whether verify-noul
-  calibration holds (abstain when unsure).
+Every train, time and platform is plausible on its own. The tree answers by
+establishing, in turn:
+1. **Reference**: the 17:10 service.
+2. **Modality**: an observed departure, not the plan.
+3. **Relevance**: the 17:10 departure entry.
+4. **Value**: platform 5.
+5. **Support**: supported.
 
-### Phase 4: open-world arrival
+Remove the departure entry and the support question should answer
+"unresolved": we know where the train was *meant* to leave from, but nothing
+establishes where it actually left from.
 
-So far the stream is two benchmarks with known label sets.
+**Precedent.** In Andrzej Wiśniewski's erotetic logic, the logic of questions,
+a principal question is decomposed into auxiliary questions whose answers
+together suffice to resolve it. "General purpose" then has a practical meaning:
+"was this planned or observed?" resolves a train departure, a meeting location
+and a parcel delivery alike. A question's value is the distinction it makes
+across domains.
 
-- Feed new intents or domains in mid-stream (hold out 30 intents and release
-  them in step 600) and measure how many items it takes until the tree handles
-  each one.
-- Add live workspace queries (`@c15r/system1` perceive inputs, user asks from
-  the lab) with feedback from the Ask panel.
-- **Measure**: time-to-competence per new concept, and forgetting on old
-  concepts.
+### How it grows
 
-### Phase 5: compactness and maintenance
+The growth rule changes from "this leaf is crowded" to **"these cases produce
+the same intermediate answers, yet the evidence warrants different
+conclusions."**
+- Find such pairs in the residue.
+- Ask the teacher, or later code, for the *smallest* question that tells them
+  apart.
+- Accept the question only if it improves decisions on fresh cases, including
+  a domain it was not proposed from.
 
-- Pruning: merge siblings Jev can't tell apart, and drop dead leaves and stale
-  candidates.
-- **Measure**: accuracy against node count and tokens per query. The target is a
-  tree that grows sub-linearly with the concepts it covers.
+The tree then learns both what to ask and when an answer is worth asking for.
 
-### Phase 6: toward the substrate, only if the earlier phases earn it
+## Programme
 
-- Re-express System One's fixed stems as a seed tree and let it grow on
-  perceive traffic in shadow mode, never acting.
-- Compare against the hand-authored stems on the substrate's own labels
-  (reversibility class, salience).
-- This would need an ADR before anything goes live.
+The phases run in this order, and each phase is decided by the measurement
+named in it.
+
+### Phase 0: hygiene
+
+Fix the defects listed above. Build the fresh test set. Every later comparison
+includes the **flat control** at matched tokens, with paired wins and losses,
+tokens and latency.
+
+### Phase 1: where can hierarchy earn its keep in classification?
+
+Test hierarchy only where flat can't simply win:
+- label spaces over 254,
+- composite outputs such as an intent plus its slots,
+- labels arriving mid-stream.
+
+Then:
+- Run error-triggered split trials using the existing 7 genome questions, then
+  code-proposed questions.
+- Release a held-back group of intents and measure examples-to-competence and
+  regressions on old intents.
+
+**Decided by**: whether a question learned yesterday helps with tomorrow's
+concept, compared against flat.
+
+### Phase 2: open answering, compared on its own terms
+
+Run the same solver three ways:
+- directly,
+- behind an oracle fact route,
+- behind the learned tree.
+
+Record candidate coverage, final correctness and solver calls avoided.
+
+**Decided by**: whether the tree earns credit for knowing when an expensive
+solve is worthwhile.
+
+### Phase 3: the epistemic tree (the main bet)
+
+**Tasks**: synthetic, evidence-grounded records. Train on timetables and
+meeting records, then test on deliveries, a domain never seen in training.
+
+**Conditions**, all at matched token budgets:
+- **Direct**: one Jev decision over the evidence.
+- **Independent**: the same component questions, each answered on its own.
+- **Shared interpretation**: the component questions answered against one
+  shared interpretation, with evidence references.
+
+**Perturbations**, applied to each test case:
+- **change** the decisive record (the conclusion should change),
+- **remove** it (the answer should become *unresolved*),
+- **add** a plausible distractor (the conclusion should survive).
+
+**Decided by**: perturbation-consistency, and above all correct "unresolved".
+A system can tell a consistent story from a timetable alone. An epistemic tree
+should be able to say exactly which question the timetable leaves open.
+
+### Phase 4: growth by contrastive pairs
+
+Apply the v2 growth rule: teacher first, then code. Measure:
+- transfer of learned questions to an unseen domain,
+- questions added per point of accuracy,
+- what a typical teacher op buys, now measurable because rounds are replayable.
+
+### Phase 5: toward the substrate, only if Phase 3 earns it
+
+System One's perception is already a fixed set of auxiliary questions over
+evidence (ADR-0097, ADR-0098). Re-express it as a seed epistemic tree, grow
+it in shadow mode on perceive traffic without acting, and compare against
+the hand-authored stems. This needs an ADR before anything goes live.
 
 ## Measurements kept throughout
 
-- Held-out accuracy by kind (label, out of scope, answer), on a frozen tree.
-- Prequential curve, tokens per query, escape rate, node count. All of these
-  are already charted on the lab page.
-- Calibration: reliability of `p` against correctness, and abstention precision.
-- Edit log by author (code or teacher), so each gain can be attributed to who
-  made it.
-- Cost per round, in Jev tokens and teacher tokens.
+- Per-item outcomes, kept and comparable across runs; never aggregates only.
+- Paired comparison against flat or direct at matched tokens.
+- Calibration: error against coverage, and abstention precision.
+- Perturbation-consistency (Phase 3 onward).
+- Edit log by author, with snapshot plus exact ops for each teacher round.
+- Cost: Jev tokens, teacher tokens, sequential calls.
 
-## Risks and open questions
+## Risks
 
-- **Description drift.** The model's meaning lives in English descriptions that
-  Jev reads. A new model version (the pin is `jev-1.13.0`) could reroute
-  everything. Re-run the held-out evaluation whenever the pin changes.
-- **Beam width against cost.** Wider beams help recall but multiply calls.
-  Calls per query grow with depth times beam.
-- **Candidate ceiling.** At most 254 options per choice forces deep trees for
-  large label spaces. That may be a feature (forced hierarchy) or a tax.
-- **Benchmark bias.** CLINC150 labels are tidy, and real queries aren't. Phase 4
-  is the honest test.
-- **Overlap with Jeveration.** The Jeveration paper (arXiv 2611.24738) makes
-  generation coherent with a trained model and a shared random state. That isn't
-  available through the hosted API. It explains why open generation by repeated
-  Jev choices is noisy, which supports keeping open answers in solve leaves
-  rather than spelling them out one choice at a time.
+- **Model drift.** Meaning lives in English descriptions Jev reads, and a new
+  model version (the pin is `jev-1.13.0`) could change every route. Re-run
+  held-out evaluations whenever the pin moves.
+- **Synthetic tasks flatter structure.** The deliveries transfer test and later
+  live records are the guard against this.
+- **Cost of carrying several interpretations.** Each one multiplies calls.
+  Matched-token budgets keep the comparison honest.
 
 ## Where things are
 
@@ -244,5 +325,5 @@ So far the stream is two benchmarks with known label sets.
 | Lab page | `cells/jev/client/experiments/qtree.tsx` (experiment 11) |
 | Store and teacher inbox | `cells/jev/index.ts` (`qtree_get/put/teach/inbox/reset`) |
 | Data stream | `cells/jev/static/qtree-stream.json` |
-| Bench runner | `cells/jev/devtools/qtree-run.ts` |
+| Bench (incl. `flat` control, `eval --items`) | `cells/jev/devtools/qtree-run.ts` |
 | Tests | `tests/qtree.test.ts` |

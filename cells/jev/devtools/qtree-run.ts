@@ -9,11 +9,14 @@
 //   node qtree-run.mjs <store> brief                                  the teacher's brief (JSON)
 //   node qtree-run.mjs <store> ops <file.json> [--by teacher]         apply typed edit ops
 //   node qtree-run.mjs <store> reset
+//   node qtree-run.mjs <store> flat [--bare] [--out items.json]       baseline: ONE choice over every label leaf's
+//                                                                     candidates + (none), same gate, held-out intents
+//   eval also takes --items <file> to dump per-item outcomes (for paired comparisons)
 //
 // <store> is `cell:<name>` (the jev cell's qtree_* tools — the copy the lab page shows)
 // or a local JSON path (before the cell has the tools, or for a throwaway branch).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { seedTree, train, evaluate, infer, applyOps, teacherBrief, size, type Tree, type Deps, type Seen, type Op, type Origin } from '../client/lib/qtree';
+import { seedTree, train, evaluate, infer, applyOps, teacherBrief, size, norm, leaves, type Tree, type Deps, type Seen, type Op, type Origin } from '../client/lib/qtree';
 import type { Answers, Questions } from '../client/lib/types';
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exit(n: number): never };
@@ -132,12 +135,45 @@ async function main() {
   } else if (cmd === 'eval') {
     const stream = JSON.parse(readFileSync(streamFile, 'utf8')) as { test: StreamItem[] };
     const n = Number(rest[0] ?? 120);
+    const per: Array<{ q: string; y: string[]; ok: boolean; out: string; said?: string; p: number; why?: string }> = [];
     const run = await evaluate(t, stream.test.slice(0, n).map(toSeen), deps, {
       tokens: () => tokens,
-      onItem: (ex, inf, ok) => process.env.VERBOSE && console.error(`${ok ? '✓' : '✗'} ${ex.q.slice(0, 60)} → ${inf.out}:${inf.said} ${ok ? '' : `≠ ${ex.y[0]}`} (${inf.why ?? ''})`),
+      onItem: (ex, inf, ok) => (per.push({ q: ex.q, y: ex.y, ok, out: inf.out, said: inf.said, p: inf.p, why: inf.why }), process.env.VERBOSE) && console.error(`${ok ? '✓' : '✗'} ${ex.q.slice(0, 60)} → ${inf.out}:${inf.said} ${ok ? '' : `≠ ${ex.y[0]}`} (${inf.why ?? ''})`),
     });
+    if (flag('items', '')) writeFileSync(flag('items', ''), JSON.stringify(per));
     await save(t, `eval @ step ${t.step}`);
     console.log(JSON.stringify(run, null, 1));
+  } else if (cmd === 'flat') {
+    // The control for "does the hierarchy buy anything?": the tree's own label vocabulary and
+    // descriptions (or bare names with --bare) as a single flat choice, no routing.
+    const stream = JSON.parse(readFileSync(streamFile, 'utf8')) as { test: StreamItem[] };
+    const crit: Record<string, string | null> = {};
+    for (const l of leaves(t)) {
+      if (l.leaf?.kind !== 'pick' || l.leaf.out !== 'label') continue;
+      for (const [c, d] of Object.entries(l.leaf.candidates)) crit[c] = rest.includes('--bare') ? null : (crit[c] ?? d ?? null);
+    }
+    const NONE = '(none)';
+    crit[NONE] = 'none of these';
+    const labels = Object.keys(crit).length - 1;
+    if (labels > 254) throw new Error(`${labels} labels — over one choice's limit`);
+    const items = stream.test.filter((x) => x.task === 'intent');
+    const question: Questions = { pick: { type: 'choice', instructions: 'Which of these intents does the message express? Choose "(none)" if none fits.', criteria: crit } as Questions[string] };
+    const tok0 = tokens;
+    const t0 = Date.now();
+    const res = await deps.decideMany(items.map((x) => ({ state: { query: x.q }, questions: question })), 'flat');
+    const gate = t.params.gate;
+    const per = items.map((x, i) => {
+      const probs = (res[i]?.pick?.probabilities ?? {}) as Record<string, number>;
+      const [top, p] = Object.entries(probs).filter(([c]) => c !== NONE).sort((a, b) => b[1] - a[1])[0] ?? [NONE, 0];
+      const abstain = (probs[NONE] ?? 0) >= p || p < gate;
+      const oos = x.y[0] === 'oos';
+      const ok = oos ? abstain : !abstain && x.y.some((y) => norm(y) === norm(top));
+      return { q: x.q, y: x.y, ok, out: abstain ? 'abstain' : 'label', said: abstain ? undefined : top, p };
+    });
+    const by = (f: (r: (typeof per)[number]) => boolean) => { const r = per.filter(f); return { n: r.length, acc: r.filter((x) => x.ok).length / r.length }; };
+    if (flag('out', '')) writeFileSync(flag('out', ''), JSON.stringify(per));
+    console.log(JSON.stringify({ labels, bare: rest.includes('--bare'), label: by((r) => r.y[0] !== 'oos'), oos: by((r) => r.y[0] === 'oos'), tokensPerQ: Math.round((tokens - tok0) / items.length), ms: Date.now() - t0 }, null, 1));
+    return;
   } else if (cmd === 'ask') {
     console.log(JSON.stringify(await infer(t, rest.join(' '), deps), null, 1));
   } else if (cmd === 'brief') {
