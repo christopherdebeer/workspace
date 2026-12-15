@@ -234,7 +234,9 @@ export class PlatformStack extends cdk.Stack {
       // + all shards in one invocation on top of the embed/edge pass — 512 left
       // no headroom (and doubles CPU, so batches clear faster).
       memorySize: 1024,
-      timeout: cdk.Duration.seconds(60),
+      // 120s with a time budget in the handler: at 60s, large batches timed out
+      // on every retry and were dropped unindexed (2026-12-14).
+      timeout: cdk.Duration.seconds(120),
       logRetention: logs.RetentionDays.ONE_WEEK,
       // Plus SUBSTRATE_TABLE so the indexer can write inferred similarTo edges (ADR-0031).
       environment: { ...vectorEnv, SUBSTRATE_TABLE: substrate.table.tableName },
@@ -249,7 +251,9 @@ export class PlatformStack extends cdk.Stack {
     vectorIndexer.addEventSource(
       new DynamoEventSource(substrate.table, {
         startingPosition: lambda.StartingPosition.LATEST, // index from now forward; `reindex` backfills history
-        batchSize: 100,
+        // 25, not 100: the edge pass is a k-NN query plus edge reads/writes
+        // per changed fact, sequentially, so batch size sets the run time.
+        batchSize: 25,
         maxBatchingWindow: cdk.Duration.seconds(10),
         retryAttempts: 3,
         bisectBatchOnError: true,

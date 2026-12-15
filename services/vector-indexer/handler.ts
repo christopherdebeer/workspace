@@ -144,9 +144,22 @@ export function publicShareChanges(event: StreamEvent): Set<string> {
   return scopes;
 }
 
-export async function handler(event: StreamEvent): Promise<void> {
+/** Time kept back from the Lambda deadline for the work that must finish. */
+const RESERVE_MS = 12_000;
+
+export async function handler(event: StreamEvent, context?: { getRemainingTimeInMillis?: () => number }): Promise<void> {
   const vectors = vectorsFromEnv();
   if (!vectors) return; // backend not configured → no-op (safe)
+  // Time budget (2026-12-15: batches of up to 100 changed facts timed out at
+  // 60s, every retry re-ran the whole batch, and exhausted batches were
+  // dropped unindexed). Embedding and the vector writes are the indexer's
+  // job and always run; the edge pass and the projection patches are
+  // best-effort and stop when the budget runs low (the next write to a key,
+  // or the next batch `project()`, catches them up).
+  const started = Date.now();
+  const deadline = context?.getRemainingTimeInMillis ? started + context.getRemainingTimeInMillis() : Infinity;
+  const timeLeft = () => deadline - Date.now();
+  const stats = { records: event.Records?.length ?? 0, indexes: 0, puts: 0, removes: 0, embedMs: 0, edgeMs: 0, edgesSkipped: 0, patchesSkipped: 0 };
 
   // The embedder is the ONE dimension source — index name and written vectors
   // derive from the same value, so they cannot skew.
@@ -165,10 +178,15 @@ export async function handler(event: StreamEvent): Promise<void> {
   const edgeStore: StateStore | null = sim.enabled ? stateStore : null;
 
   for (const [index, { scope, puts, removes }] of plans) {
+    stats.indexes++;
+    stats.puts += puts.length;
+    stats.removes += removes.size;
     await vectors.store.ensureIndex(index, { dimension: dim });
     let putVecs: number[][] = [];
     if (puts.length) {
+      const t0 = Date.now();
       putVecs = await vectors.embedder.embed(puts.map((p) => p.text));
+      stats.embedMs += Date.now() - t0;
       const records: VectorRecord[] = puts.map((p, i) => ({ key: p.key, vector: putVecs[i], metadata: p.meta }));
       await vectors.store.put(index, records);
     }
@@ -177,6 +195,7 @@ export async function handler(event: StreamEvent): Promise<void> {
     // Reconcile inferred similarTo edges for this scope (best-effort: a failure must
     // not poison the stream batch — the vectors are already committed).
     if (edgeStore && (puts.length || removes.size)) {
+      const t0 = Date.now();
       try {
         const now = new Date().toISOString();
         // PER-KEY edge reads (2026-08-01 cost review): the whole-scope
@@ -198,6 +217,10 @@ export async function handler(event: StreamEvent): Promise<void> {
           });
         };
         for (let i = 0; i < puts.length; i++) {
+          if (timeLeft() < RESERVE_MS) {
+            stats.edgesSkipped += puts.length - i;
+            break;
+          }
           const existing = await edgesTouching(puts[i].key);
           // One wider k-NN serves both directions: `selectNeighbors` still slices to
           // `sim.k` for the outbound set, while the tail gives `reconcileInbound` an
@@ -209,10 +232,17 @@ export async function handler(event: StreamEvent): Promise<void> {
           // exactly when every inbound `similarTo` claim about it became unverified.
           await reconcileInbound(edgeStore, scope, puts[i].key, matches, sim.strength, existing);
         }
-        for (const key of removes) await dropSimilarEdges(edgeStore, scope, key, await edgesTouching(key));
+        for (const key of removes) {
+          if (timeLeft() < RESERVE_MS) {
+            stats.edgesSkipped++;
+            continue;
+          }
+          await dropSimilarEdges(edgeStore, scope, key, await edgesTouching(key));
+        }
       } catch (err) {
         console.warn('vector-indexer similarTo edge pass failed (vectors indexed)', { scope, error: (err as Error).message });
       }
+      stats.edgeMs += Date.now() - t0;
     }
 
     // Keep the semantic-layout fact (`_home/embed2d`) fresh incrementally (ADR-0047
@@ -223,7 +253,9 @@ export async function handler(event: StreamEvent): Promise<void> {
     // next write, or the next full `project()`, catches it up); a missing/basis-
     // less fact (project() never run yet) is silently skipped — there is no map
     // to place a point on until the first batch run creates one.
-    if (stateStore && (puts.length || removes.size)) {
+    if (stateStore && (puts.length || removes.size) && timeLeft() < RESERVE_MS) {
+      stats.patchesSkipped++;
+    } else if (stateStore && (puts.length || removes.size)) {
       try {
         await patchProjection(stateStore, scope, puts.map((p, i) => ({ key: p.key, vector: putVecs[i] })), [...removes]);
       } catch (err) {
@@ -248,6 +280,10 @@ export async function handler(event: StreamEvent): Promise<void> {
   // window the ADR states honestly).
   if (stateStore) {
     for (const scope of pubScopes) {
+      if (timeLeft() < RESERVE_MS) {
+        stats.patchesSkipped++;
+        continue;
+      }
       try {
         await rebuildPublicProjection(stateStore, scope);
       } catch (err) {
@@ -255,6 +291,9 @@ export async function handler(event: StreamEvent): Promise<void> {
       }
     }
   }
+  const summary = { msg: 'vector-indexer batch', ...stats, ms: Date.now() - started };
+  if (stats.edgesSkipped || stats.patchesSkipped) console.warn(JSON.stringify(summary));
+  else console.log(JSON.stringify(summary));
 }
 
 /** Read-patch-write `_home/embed2d`'s coords for the keys this batch touched,
