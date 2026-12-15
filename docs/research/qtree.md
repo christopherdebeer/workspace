@@ -335,16 +335,93 @@ Rounds 1 and 2 cost about 21M Jev tokens, roughly $0.90.
   designed after seeing them. The fresh seed is the clean confirmation, but it
   uses the same templates.
 
-**Round 3 (next):**
-- **Harder evidence**: paraphrased, non-templated records written by a model,
-  chains of two links, genuinely ambiguous references where two
-  interpretations must be carried, and noisy or partial records.
-- **Automate the growth rule**:
-  - find pairs of cases with the same intermediate answers but different gold,
-  - have a teacher, then code, propose the smallest distinguishing question,
-  - accept it only if it improves fresh cases in an unseen domain.
-- **Real records**: once the synthetic rounds stop separating the conditions,
-  move to real records (the substrate's own facts, with provenance).
+### Phase 3, round 3, and Phase 4 begun: harder evidence, automated growth
+
+**Harder evidence** (`generate3`):
+- Several phrasings per kind of record.
+- Noise records that name values but no entity.
+- Hedged observations ("probably went from platform 9").
+- References through 0, 1 or 2 links: person → booking reference → service.
+- Two new variants:
+  - **hedge**: only a hedged observation is left, so the answer is unresolved.
+  - **ambiguous**: the person is linked to two entities. If their
+    observations agree, that is the answer; if they differ, it is unresolved.
+
+Training used rail and meetings (440 cases, seed 20261216). Testing used 660
+fresh cases (seed 777001) across all three domains, so deliveries were never
+seen in growth.
+
+**The pipeline in parts.** `sharedBase` establishes the interpretation once,
+`askChecks` builds a cache of check answers, and `conclude` is pure. So growth
+can try any set of checks without paying for the base again. `conclude`
+carries every reading and answers "unresolved" when two plausible readings
+disagree.
+
+**Automated growth** (`grow`) works over a genome of six check questions:
+entity, certainty, modality, first-hand, superseded and relevant.
+- A candidate is considered only if it flips a current failure.
+- It is accepted if accuracy rises by at least 2 cases with no loss of
+  consistency.
+
+| Training step | Accuracy | Consistent | Chose |
+|---|---:|---:|---|
+| 0 (no checks) | 75.9% | 55% | entity: "which one is record rN about?" (93.9%) |
+| 1 | 93.9% | 68.3% | relevant (94.5%) |
+| 2 | 94.5% | 68.3% | stop |
+
+What growth rejected:
+- **"Is it first-hand?"**: consistency fell to 35%.
+- **"Is it superseded?"**: consistency fell to 2%.
+
+Both sound reasonable, and both drop genuine second witnesses. **Certainty**
+never flipped a failure: hedges weren't what was failing.
+
+**Held out** (660 fresh cases):
+
+| Condition | Acc | Consistent | Ambiguous | Deliveries | Tokens/case |
+|---|---:|---:|---:|---:|---:|
+| direct | 64% | 9% | 47% | — | ~630 |
+| guided+ (best single call: links, ambiguity and hedges in the instructions) | 85% | 41% | 57% | ~90% | ~770 |
+| independent | 41% | 24% | 30% | — | ~4,750 |
+| grown (entity + relevant) | **93%** | 62% | 58% | 97% | ~7,350 |
+| grown + teacher's reference set | 92% | **76%** | **85%** | **100%** | ~7,500 |
+
+**What round 3 says:**
+1. **Code can grow the question set**, for selection at least. It rediscovered
+   the check a teacher (me) had found by hand. It added one more small check.
+   It rejected two harmful checks that sound sensible. It never chose the
+   check whose target failure didn't occur.
+2. **It can't invent a question its genome lacks.** Ambiguity needs a question
+   *before* any check: whether the question could refer to more than one
+   thing. "Which one, exactly?" is a choice, and a choice can only commit. The
+   teacher's question is a **reference set**: one membership noul per entity,
+   "do the records tie the question to X?", with every member carried as a
+   reading. It took ambiguous cases from 58% to 85%, consistency from 62% to
+   76%, and deliveries to 100% on every variant of every case. It cost one
+   point of accuracy, because spurious readings make the pipeline say
+   "unresolved" on some plain cases.
+3. **The acceptance rule was wrong.** On training data the reference set moved
+   accuracy −0.9 and consistency +3.4, so "accuracy must rise" would have
+   rejected it. The programme's target is consistency, and the rule should
+   be too.
+4. **The gap to a single call is now consistency, not accuracy.** guided+ gets
+   85% of cases right but only 41% of base cases fully consistent. The grown
+   pipeline gets 76%, at about 10 times the tokens (about $0.0003 a case).
+5. **The bench caught its own bug.** A text replacement in the ambiguous-agree
+   variant missed capitalised phrasings, so some records said one platform and
+   were scored as another. It's fixed, and a test now checks that every
+   record's text names its own value and entity. The table above is from the
+   corrected cases.
+
+**Round 4 (next):**
+- **Make consistency the acceptance criterion.** Let growth propose
+  *establish-phase* questions (such as the reference set) as well as checks.
+- **Teacher invention as a routine step.** Hand the teacher the contrastive
+  failures that remain after growth, as the residue brief does in qtree. Test
+  each question it proposes on training data, and keep it only if it passes.
+- **Meetings are the weak domain** (relink 60%, ambiguous 55%). Find out
+  whether that's the "agenda item" phrasing or the entity names.
+- **Real records**, once the synthetic rounds stop separating the conditions.
 
 ## Programme
 
