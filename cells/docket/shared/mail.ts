@@ -68,7 +68,7 @@ export interface Triage {
 }
 
 export const PLATFORM_DOMAINS: Record<string, string> = {
-  'facebookmail.com': 'meta', 'meta.com': 'meta', 'fb.com': 'meta', 'facebook.com': 'meta', 'instagram.com': 'meta',
+  'facebookmail.com': 'meta', 'meta.com': 'meta', 'fb.com': 'meta', 'facebook.com': 'meta', 'instagram.com': 'instagram',
   'tiktok.com': 'tiktok', 'tiktokglobalshop.com': 'tiktok', 'bytedance.com': 'tiktok',
   'google.com': 'google', 'accounts.google.com': 'google',
   'shopify.com': 'shopify', 'stripe.com': 'stripe', 'paypal.com': 'paypal', 'paypal.co.uk': 'paypal',

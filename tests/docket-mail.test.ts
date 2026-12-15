@@ -68,6 +68,11 @@ describe('docket mail plan', () => {
     expect(p.account?.status).toBe('active');
     expect(p.event.status).toBe('ack');
   });
+  it('picks the account on the sender\'s platform when accounts share an address', () => {
+    const ig: Account = { ...account, id: 'instagram', platform: 'instagram', status: 'active' };
+    expect(plan(m('no-reply@mail.instagram.com', 'Your post was removed'), platformCh, 'calm-otter-1a2b', [], [account, ig], at).event.accountId).toBe('instagram');
+    expect(plan(m('x@facebookmail.com', 'Your receipt'), platformCh, 'calm-otter-1a2b', [], [account, ig], at).event.accountId).toBe('meta-ads');
+  });
   it('a restriction puts the account in attention; a security code does not', () => {
     expect(plan(m('x@facebookmail.com', 'Ad account disabled'), platformCh, 'calm-otter-1a2b', [], [{ ...account, status: 'active' }], at).account?.status).toBe('attention');
     const sec = plan(m('x@facebookmail.com', '123456 is your code'), platformCh, 'calm-otter-1a2b', [], [{ ...account, status: 'active' }], at);

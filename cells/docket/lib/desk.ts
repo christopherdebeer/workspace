@@ -126,7 +126,10 @@ export function plan(
       if ((t.category === 'stock' || t.category === 'delayed' || drift) && t.severity !== 'normal' && supplier.status === 'active') supplier.status = 'attention';
     }
   } else {
-    const a = accounts.find((x) => x.channel === local) ?? accounts.find((x) => x.platform === t.platform && !x.channel);
+    // Several accounts can share one address: prefer the one on the sender's platform.
+    const a = accounts.find((x) => x.channel === local && x.platform === t.platform)
+      ?? accounts.find((x) => x.channel === local)
+      ?? accounts.find((x) => x.platform === t.platform && !x.channel);
     if (a) {
       account = { ...a, lastEventAt: at, lastSeverity: t.severity, updatedAt: at };
       if (RANK[t.severity] >= RANK.high && !t.security && (a.status === 'active' || a.status === 'planned')) account.status = 'attention';
