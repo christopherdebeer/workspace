@@ -8,6 +8,7 @@
 export { HttpServiceCell } from './http-service-cell';
 export type { HttpServiceCellProps, CellPersistence } from './http-service-cell';
 export { ServiceRouter } from './service-router';
+export { StorefrontDistribution, STOREFRONT_OPEN_PATHS, STOREFRONT_CLOSED_PREFIX } from './storefront';
 export type { ServiceRouterProps } from './service-router';
 export { PlatformEventBus } from './event-bus';
 export type { PlatformEventBusProps } from './event-bus';

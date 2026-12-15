@@ -10,6 +10,7 @@ new service needs minimal boilerplate. See `docs/serverless-platform.md`.
 - `infra/` - CDK constructs ("Infrastructure Layer")
   - `http-service-cell.ts` - `HttpServiceCell`: Lambda + Function URL + IAM + logs + optional DynamoDB table + manifest
   - `service-router.ts` - `ServiceRouter`: one CloudFront distribution, behaviours generated from manifests
+  - `storefront.ts` - `StorefrontDistribution`: multi-tenant CloudFront distribution + connection group for storefront hosts (ADR-0096 A1); origin `{{cell}}.<cellDomain>`, only `/w/*` and `/_public/*` open
   - `event-bus.ts` - `PlatformEventBus`: shared EventBridge bus
   - `table-factory.ts` - `TableFactory`: standardised DynamoDB tables (pk/sk, on-demand)
   - `substrate-table.ts` - `SubstrateTable`: the shared observed-state store (the "blackboard") — scope-partitioned, GSI'd for inbound edges + typed reads, Streams on; see `docs/substrate-storage.md`

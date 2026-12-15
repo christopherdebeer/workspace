@@ -18,6 +18,8 @@ read another service's database — they call its commands or react to its event
   - `deliver.ts` - destinations: forward (with reply threads), fact (`mail.received` → workspace), cell `onMail`; held notices; `relay.ts` - MIME composition (nodemailer)
   - `address.ts` - readable random IDs (themed word list), vanity policy, reserved/system names
   - `templates.ts` - verify/recovery/signin/notice; `store.ts` - address rows + rate counters; `ses.ts` - lazy SES client (`__setSes`)
+- `domains/` - Storefront hosts (ADR-0096 A1): routeless; gateway tools `claim`/`verify`/`domains`/`release` attach a customer domain to a cell's `/w/*` + `/_public/*` as a tenant of the multi-tenant storefront distribution (CloudFront-managed cert, no deploy per domain)
+  - `host.ts` - pure host rules (normalise, reserved names, DNS check, instructions); `store.ts` - claim rows; `edge.ts` - CloudFront tenants + DNS behind an injectable `Edge` (`__setEdge`)
 - `documents/` - Example cell with DynamoDB persistence; calls `render` and emits `document.created`
   - `service.ts` - `defineService({ name, commands, events })` entry (exports `handler`)
   - `handlers.ts` - Command implementations

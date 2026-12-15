@@ -54,8 +54,9 @@ const NO_STORE = { 'cache-control': 'no-store' };
 // revoke) — the OAuth plumbing stays on its own HTTP routes.
 // mail (ADR-0101) contributes its inbox-address tools where it is deployed —
 // optional, since a stack without a mail domain has no mail service.
+// domains (ADR-0096 A1) contributes storefront-host tools where a cell domain is set.
 const CORE_PROVIDERS = ['workspace', 'cells', 'auth'] as const;
-const OPTIONAL_PROVIDERS = ['mail'] as const;
+const OPTIONAL_PROVIDERS = ['mail', 'domains'] as const;
 const providers = (ctx: ServiceContext): readonly string[] => [
   ...CORE_PROVIDERS,
   ...OPTIONAL_PROVIDERS.filter((p) => Boolean(ctx.config.registry?.[p])),
