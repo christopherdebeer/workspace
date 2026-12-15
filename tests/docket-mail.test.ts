@@ -19,6 +19,13 @@ describe('docket mail triage', () => {
     expect(triage(m('noreply@shopify.com', 'Reset your password'), 'platform').security).toBe(true);
     expect(triage(m('ops@supplier.cn', 'New login to your portal'), 'supplier').security).toBe(true);
   });
+  it('treats TikTok for Business code mail as security', () => {
+    const t = triage(m('no-reply@ads-service.tiktok.com', 'TikTok for Business Verification help', 'Dear customer, Here is the code you requested to access your TikTok for Business Account. Enter the code 482913.'), 'platform');
+    expect(t).toMatchObject({ security: true, forward: true });
+  });
+  it('masks stray digit codes in ordinary excerpts', () => {
+    expect(triage(m('x@acme.com', 'Hello', 'ref 482913 thanks'), 'supplier').excerpt).toBe('ref •••••• thanks');
+  });
   it('ranks a restricted ad account critical and forwards it', () => {
     const t = triage(m('advertise-noreply@support.facebook.com', 'Your ad account has been restricted', 'We restricted your ad account because...'), 'platform');
     expect(t).toMatchObject({ category: 'account-restricted', severity: 'critical', forward: true, platform: 'meta' });
