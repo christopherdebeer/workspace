@@ -9,6 +9,8 @@ import {
 } from './model';
 import { whitespaceScore, draftTargetingSpec, type Whitespace } from '../shared/whitespace';
 import { deskCall, DESK_TOOLS } from './desk';
+import { STORE_NAME, type Landing } from './landing';
+import { listSignups, countSignups } from './signups';
 
 type Args = Record<string, unknown>;
 type Out = { statusCode: number; body: unknown };
@@ -241,6 +243,27 @@ export async function toolCall(name: string, args: Args): Promise<Out> {
       return p ? ok({ product: p }) : err(404, `no product ${id}`);
     }
 
+    case 'set_landing': {
+      const id = str(args.id);
+      const p = id ? await get<Product>(keys.product(id)) : null;
+      if (!p) return err(404, `no product ${id}`);
+      const l = (typeof args.landing === 'object' && args.landing ? args.landing : {}) as Partial<Landing>;
+      const next: Landing = { ...(p.landing ?? { published: false, headline: p.name }), ...l };
+      if (!str(next.headline)) return err(400, 'headline required');
+      if (/!/.test([next.headline, next.sub ?? '', ...(next.points ?? [])].join(' '))) return err(400, 'buyer copy takes no exclamation marks');
+      p.landing = next;
+      p.updatedAt = nowIso();
+      await writeProduct(p);
+      const url = `https://parc.land/@c15r/docket/w/${p.id}`;
+      return ok({ ok: true, landing: next, store: STORE_NAME, url: next.published ? url : undefined, adUrls: next.published ? { A: `${url}?v=A`, B: `${url}?v=B` } : undefined });
+    }
+    case 'signups': {
+      const id = str(args.product);
+      if (!id) return err(400, 'product required');
+      const rows = await listSignups(id);
+      return ok({ product: id, ...countSignups(rows, strOpt(args.since)), note: 'Counts only; emails stay in the cell table and are never returned by tools.' });
+    }
+
     /* ── experiments ──────────────────────────────────────────────── */
     case 'create_experiment': {
       const title = str(args.title);
@@ -419,6 +442,10 @@ export const TOOLS = [
   { name: 'targeting_spec', kind: 'read', description: 'Draft a Meta targeting spec from a product\'s modelled audience (resolved interest ids if stored, else names to resolve).',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'get_product', kind: 'read', description: 'One product with full economics.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+  { name: 'set_landing', kind: 'act', description: 'Set the buyer-facing waitlist page for a product (merge). Published pages are served at /w/<id>; ?v=A|B tags the ad variant, ?c=GB shows the GBP price.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, landing: { type: 'object', properties: { published: { type: 'boolean' }, headline: { type: 'string' }, sub: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, priceUsd: { type: 'number' }, priceGbp: { type: 'number' } } } }, required: ['id', 'landing'] } },
+  { name: 'signups', kind: 'read', description: 'Waitlist signup counts for a product by variant and country (never emails). Feed into log_observation signups.',
+    inputSchema: { type: 'object', properties: { product: { type: 'string' }, since: { type: 'string', description: 'ISO time; count only signups at or after it' } }, required: ['product'] } },
   { name: 'create_experiment', kind: 'act', description: 'Plan an experiment against a hypothesis. Kill/success criteria default from the level\'s playbook, derived from the first product\'s economics.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, hypothesis: { type: 'string' }, products: { type: 'array', items: { type: 'string' } }, level: { type: 'string', enum: LEVELS }, channel: { type: 'string' }, design: { type: 'string' }, variants: { type: 'array', items: { type: 'string' } }, budgetCap: { type: 'number' }, assumedCvr: { type: 'number' }, kill: criteriaSchema, success: criteriaSchema }, required: ['title'] } },
   { name: 'set_experiment_status', kind: 'act', description: 'planned→running→(paused|done|killed). Record learnings when closing.',

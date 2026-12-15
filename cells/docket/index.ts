@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TOOLS, toolCall } from './lib/tools';
 import { OWNER } from './lib/store';
+import { landingRoute } from './lib/landing';
 
 const read = (rel: string): string => readFileSync(join(__dirname, rel), 'utf8');
 const json = (statusCode: number, body: unknown) => ({
@@ -35,6 +36,7 @@ const PUBLIC_TOOLS = new Set(['unit_economics', 'playbooks']);
 
 export const handler = async (event: {
   rawPath?: string;
+  rawQueryString?: string;
   requestContext?: { http?: { method?: string } };
   headers?: Record<string, string | undefined>;
   body?: string;
@@ -42,6 +44,16 @@ export const handler = async (event: {
   const method = event.requestContext?.http?.method ?? 'GET';
   const path = event.rawPath ?? '/';
   const caller = event.headers?.['x-cell-caller'] ?? 'anonymous';
+
+  // Waitlist pages: public reads at /w/*, anonymous form posts at /_public/w/*.
+  if (path.startsWith('/w/') || path.startsWith('/_public/')) {
+    try {
+      const r = await landingRoute(method, path, event.rawQueryString ?? '', event.body);
+      if (r) return r;
+    } catch (err) {
+      return json(500, { error: (err as Error).message });
+    }
+  }
 
   if (method === 'GET' && path === '/_tools') return json(200, { tools: TOOLS });
 
