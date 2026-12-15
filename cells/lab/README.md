@@ -44,6 +44,16 @@ static/<id>.md    its README (static/: the only files a deploy ships verbatim)
 devtools/         the headless harness and tests (not synced to the cell)
 ```
 
+## Published media (`publish.json`)
+
+The package (bundles plus `static/`) must stay under 250 MiB unzipped. Folders listed in `publish.json` are not packaged:
+the deploy copies them into the lab's public namespace and the CDN serves them at `/~/static/<id>/…`. An experiment
+whose folder is published gets that as its `{{assets}}` root (index.ts reads `published.json`, which the deploy writes),
+so its page code is unchanged. The files are still ordinary source files: edit, sync and pull them as before, at the
+same paths. `except` keeps files the Lambda itself reads (dialogue's `views.json`, for its README gallery). Today:
+`static/dialogue/` (81 MB). A new large folder goes in `publish.json` too, unless the Lambda reads it from disk (the
+rushes queue: `rushes-control.ts` reads `static/rushes/queue.json`).
+
 ## A new experiment
 
 1. Put its source in `client/<id>/`, and its README as `static/<id>.md`.

@@ -2,9 +2,25 @@ import {NAMES, bits,label,rig,sensors,defaults,observe,features,templates,infer,
 import {startBench} from './bench.mjs';
 import {startContinuous} from './continuous-ui.mjs';
 import {startSingle} from './single-ui.mjs';
-if(!new URLSearchParams(location.search).has('preview')){ startSingle(document.getElementById('singlebody')); startContinuous(document.getElementById('contbody')); }
-else { document.getElementById('cont').hidden=true; document.getElementById('single').hidden=true; }
+import {startSingleStage} from './single-stage.mjs';
+
+// The page is a stage (one full-screen hand under a glass sheet) for the views that have moved to it, and the
+// classic notebook layout, kept whole in a <template>, for the ones that have not yet: `?view=array|bench|replay`
+// (each scrolled to its part) or `?view=classic`.
+const CLASSIC={classic:null, single:'single', array:'cont', bench:'v2', replay:'capture'};
+const view=new URLSearchParams(location.search).get('view')??'';
+if(view in CLASSIC) startClassic(CLASSIC[view]);
+else startSingleStage();
+
+function startClassic(anchor){
+document.body.className='classic';
+document.body.replaceChildren(document.getElementById('classic').content.cloneNode(true));
+startSingle(document.getElementById('singlebody')); startContinuous(document.getElementById('contbody'));
 startBench();
+const legacy = document.getElementById("legacy");
+legacy.addEventListener("toggle", function initialize(){ if(legacy.open){startLegacy();legacy.removeEventListener("toggle",initialize)} });
+if(anchor) requestAnimationFrame(()=>document.getElementById(anchor)?.scrollIntoView());
+}
 function startLegacy(){
 const $=id=>document.getElementById(id);
 const c={...defaults}, mode=$('mode');let mask=0, result;
@@ -37,5 +53,3 @@ function run(){result=benchmark(c);$('results').innerHTML=result.map(r=>'<tr><td
  const r=result.find(r=>r.mode===mode.value)||result[0],g=$('confusion').getContext('2d');g.clearRect(0,0,320,320);for(let a=0;a<32;a++)for(let b=0;b<32;b++){let n=r.confusion[a][b];g.fillStyle=n?(a===b?'rgba(110,210,170,'+(.16+.84*n/24)+')':'rgba(245,160,100,'+(.16+.84*n/24)+')'):'#243135';g.fillRect(b*10,a*10,9,9)}$('confcaption').textContent='Confusion: '+mode.options[mode.selectedIndex].text+' · truth rows / predictions columns';
 }
 mode.addEventListener('change',run);selfTest();draw();run();}
-const legacy = document.getElementById("legacy");
-legacy.addEventListener("toggle", function initialize(){ if(legacy.open){startLegacy();legacy.removeEventListener("toggle",initialize)} });

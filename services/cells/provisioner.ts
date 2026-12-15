@@ -426,6 +426,45 @@ export async function copyObjectIf(bucket: string, fromKey: string, toKey: strin
   }
 }
 
+/** An object's content type and user metadata without its body, or `null` if it is absent. */
+export async function headObjectMeta(
+  bucket: string,
+  key: string,
+): Promise<{ contentType?: string; cacheControl?: string; metadata: Record<string, string> } | null> {
+  try {
+    const res = await s3().headObject({ Bucket: bucket, Key: key }).promise();
+    return { contentType: res.ContentType, cacheControl: res.CacheControl, metadata: (res.Metadata ?? {}) as Record<string, string> };
+  } catch (err) {
+    const e = err as { code?: string; statusCode?: number };
+    if (e.code === 'NoSuchKey' || e.code === 'NotFound' || e.statusCode === 404) return null;
+    throw err;
+  }
+}
+
+/**
+ * Server-side copy that sets the destination's own headers (`MetadataDirective:
+ * REPLACE`): the content type, a cache-control and user metadata. No bytes pass
+ * through the Lambda. Used to publish source files into a public namespace.
+ */
+export async function copyObjectAs(
+  bucket: string,
+  fromKey: string,
+  toKey: string,
+  headers: { contentType: string; cacheControl: string; metadata: Record<string, string> },
+): Promise<void> {
+  await s3()
+    .copyObject({
+      Bucket: bucket,
+      Key: toKey,
+      CopySource: encodeURI(`${bucket}/${fromKey}`),
+      MetadataDirective: 'REPLACE',
+      ContentType: headers.contentType,
+      CacheControl: headers.cacheControl,
+      Metadata: headers.metadata,
+    })
+    .promise();
+}
+
 /** Presigned PUT URL — the browser uploads bytes straight to S3. */
 export function presignPut(bucket: string, key: string, contentType: string, expiresSec = 300): string {
   return s3().getSignedUrl('putObject', {

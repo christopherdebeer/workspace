@@ -226,11 +226,15 @@ function copyStatic(dst,key,make){
   if(!mesh){const tmp={data:new Float32Array(220000),offset:0};make(tmp);if(tmp.offset>tmp.data.length)throw Error('Static mesh capacity exceeded');mesh=tmp.data.slice(0,tmp.offset);if(staticMeshes.size>=12)staticMeshes.delete(staticMeshes.keys().next().value);staticMeshes.set(key,mesh);}
   dst.data.set(mesh,dst.offset);dst.offset+=mesh.length;
 }
-export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1}={}){
+// `ranges`, if given, gets where each part landed in the result (floats; 10 to a vertex): palm, finger 0…4, hardware.
+export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null}={}){
   const out={data:buffer||new Float32Array(600000),offset:0},col=solved?estimate:skin;
   copyStatic(out,solved?'palm-est':'palm-truth',d=>palmSurface(d,col));
-  palmWebs(out,plant.fingers,col);plant.fingers.forEach((f,i)=>finger(out,f,i,col,hardware,detail));
+  palmWebs(out,plant.fingers,col);if(ranges)ranges.palm=[0,out.offset];
+  plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail);if(ranges)ranges[i]=[a,out.offset];});
+  if(ranges)ranges.hardware=[out.offset,out.offset];
   if(hardware){const sites=plant.sites||[];copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,sites]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0]);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});}
+  if(ranges)ranges.hardware[1]=out.offset;
   if(out.offset>out.data.length)throw Error('Hand mesh capacity exceeded');return out.data.subarray(0,out.offset);
 }
 const VS='attribute vec3 p,n,c; attribute float mat; uniform vec3 right,up,center; uniform mediump vec3 eye; uniform vec2 extent; varying mediump vec3 N,C,P; varying mediump float M; void main(){vec3 v=p-center;gl_Position=vec4(dot(v,right)/extent.x,dot(v,up)/extent.y,-dot(v,eye)/.16,1.);N=n;C=c;P=p;M=mat;}';

@@ -1,0 +1,4 @@
+{
+  "paths": ["static/dialogue/"],
+  "except": ["static/dialogue/views.json"]
+}
