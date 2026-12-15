@@ -80,6 +80,10 @@ describe('docket mail plan', () => {
     expect(plan(m('no-reply@mail.instagram.com', 'Your post was removed'), platformCh, 'calm-otter-1a2b', [], [account, ig], at).event.accountId).toBe('instagram');
     expect(plan(m('x@facebookmail.com', 'Your receipt'), platformCh, 'calm-otter-1a2b', [], [account, ig], at).event.accountId).toBe('meta-ads');
   });
+  it('leaves mail from a platform with no account unassigned', () => {
+    const ig: Account = { ...account, id: 'instagram', platform: 'instagram', status: 'active' };
+    expect(plan(m('no-reply@ads-service.tiktok.com', 'Your code'), platformCh, 'calm-otter-1a2b', [], [ig], at).event.accountId).toBeUndefined();
+  });
   it('a restriction puts the account in attention; a security code does not', () => {
     expect(plan(m('x@facebookmail.com', 'Ad account disabled'), platformCh, 'calm-otter-1a2b', [], [{ ...account, status: 'active' }], at).account?.status).toBe('attention');
     const sec = plan(m('x@facebookmail.com', '123456 is your code'), platformCh, 'calm-otter-1a2b', [], [{ ...account, status: 'active' }], at);
