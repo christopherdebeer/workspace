@@ -29,7 +29,7 @@ jest.mock('../cells/docket/lib/store', () => ({
   get: jest.fn(async (key: string) => products[key] ?? null),
 }));
 
-import { landingRoute } from '../cells/docket/lib/landing';
+import { landingRoute, rel } from '../cells/docket/lib/landing';
 import { listSignups, countSignups, signupId } from '../cells/docket/lib/signups';
 
 const form = (o: Record<string, string>) => new URLSearchParams(o).toString();
@@ -47,7 +47,7 @@ describe('docket waitlist pages', () => {
     expect(r.body).toContain('Not available yet');
     expect(r.body).toContain('£30');
     expect(r.body).toContain('value="A-modelled"');
-    expect(r.body).toContain('action="/@c15r/docket/_public/w/bonbon/join"');
+    expect(r.body).toContain('action="../_public/w/bonbon/join"');
     expect(r.body).not.toMatch(/card|checkout|pay now/i);
     expect(r.headers['x-robots-tag']).toBe('noindex');
   });
@@ -93,6 +93,13 @@ describe('docket waitlist pages', () => {
   it('counts by variant and country without emails', () => {
     const c = countSignups([{ variant: 'A', country: 'GB', at: '2' }, { variant: 'B', at: '3' }, { variant: 'A', at: '1' }], '2');
     expect(c).toEqual({ total: 2, byVariant: { A: 1, B: 1 }, byCountry: { GB: 1, unknown: 1 } });
+  });
+  it('links relatively, so pages work on the cell host, the apex path and a storefront host', () => {
+    const resolve = (page: string, from: string, to: string) => new URL(rel(from, to), `https://h${page}`).pathname;
+    expect(resolve('/w/bonbon', '/w/bonbon', '/_public/w/bonbon/join')).toBe('/_public/w/bonbon/join');
+    expect(resolve('/@c15r/docket/w/bonbon', '/w/bonbon', '/_public/w/bonbon/join')).toBe('/@c15r/docket/_public/w/bonbon/join');
+    expect(resolve('/_public/w/bonbon/join', '/_public/w/bonbon/join', '/w/bonbon/forget')).toBe('/w/bonbon/forget');
+    expect(resolve('/@c15r/docket/w/bonbon/forget', '/w/bonbon/forget', '/_public/w/bonbon/forget')).toBe('/@c15r/docket/_public/w/bonbon/forget');
   });
   it('ignores non-landing paths', async () => {
     expect(await landingRoute('POST', '/_public/other', '', '')).toBeNull();
