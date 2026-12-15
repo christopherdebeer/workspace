@@ -9,6 +9,7 @@ import Program from './program';
 import ImageCS from './image-cs';
 import Playtest from './playtest';
 import QTree from './qtree';
+import ETree from './etree';
 
 export interface Experiment {
   id: string;
@@ -118,6 +119,22 @@ export const EXPERIMENTS: Experiment[] = [
       'Second training pass: code-only stayed at 47.9% with no new splits — growth from memo plus a fixed genome saturates after one epoch. The teacher tree held 65.5%. The live tree is now the teacher tree. Programme: docs/research/qtree.md.',
       'Control (the run that should have come first): ONE flat Jev choice over all 151 bare intent names + (none) scores 89% on held-out intents and 88% on out-of-scope — the teacher tree\u2019s 89% / 82% — in a single call at 1,457 tokens vs ~2,110. Paired, each wins 13 intents the other loses; the code-grown tree loses 94 to flat for 11. With 150 labels the hierarchy buys nothing: the teacher\u2019s ops repaired routing damage. Rich label descriptions push flat to 91% but out-of-scope to 20%.',
       'Benchmark audit: only 7/120 held-out trivia answers exist anywhere in the fact leaves (closed-list ceiling 5.8%); "ends in ?" alone identifies the source dataset on 454/470. Next: an epistemic tree — questions that establish reference, modality, relevant evidence, value and support against a shared interpretation (the Jeveration lesson), tested by changing, removing and adding records. See docs/research/qtree.md.',
+    ],
+  },
+  {
+    id: 'etree',
+    n: '12',
+    title: 'Establishing questions',
+    blurb: 'The epistemic tree: answer an evidence question by establishing, in turn, which one is meant, what is sought (plan, expectation or what actually happened), which records bear on it and what they say — every question conditioned on one shared interpretation. Tested by changing, removing, contradicting and padding the evidence: the answer should move exactly when the evidence does.',
+    exploits: ['shared interpretation', 'erotetic decomposition', 'value by reference into evidence', 'abstention'],
+    status: 'live',
+    component: ETree,
+    findings: [
+      'Setup (jev-1.13.0, 2026-12-15): generated cases in rail, meetings and deliveries (held out), 30 base cases per domain × 5 variants (base, change, remove, distractor, conflict) = 450; with indirect reference ("Ana Ruiz\u2019s train", bound through a booking record, plus a relink variant) 540. Every condition sees the same records and candidate spans.',
+      'Direct (one choice) invents an answer when the deciding record is removed: overclaim 28% on direct references, 39% on indirect — it reads the plan as fact. Writing the decomposition into the instructions ("guided", same one call, ~640 tokens) cuts that to 3% and reaches 97–98%, but gets every variant of a case right only 83–93% of the time.',
+      'Independent component questions (each record judged alone) score 98% when the question names the entity, and collapse to 18% when the reference is indirect: a departure log about “the 06:15 to Hull” cannot be recognised as Ana Ruiz\u2019s train without the binding. Decisions that do not share what is established do not cohere — the Jeveration failure, in miniature.',
+      'Shared interpretation (establish reference + sought modality, then ask each record under it) recovers to 96% on indirect cases, 92% fully consistent. Its failures are lookalikes (“Wednesday budget review” taken for “Wednesday retro”). Re-asking the whole judgment as a check fixed those but dropped genuine second witnesses (conflict 66%); the smallest distinguishing question — “which one is record rN about?”, all records in view — fixed the lookalikes and kept the conflicts.',
+      'Shared + check: 100% on all 990 cases (every variant, every domain), and again 100% on 990 fresh-seed cases nobody had looked at (guided: 98% / 97%, consistent 93% / 81%). Cost ~4,100–5,250 tokens a case over 3 calls (≈ $0.0002) vs ~640 for guided. Caveats: templated synthetic records, one link of indirection, a hand-authored question set — the check question was grown by hand from a contrastive failure, which is the growth rule the next round has to automate.',
     ],
   },
   {

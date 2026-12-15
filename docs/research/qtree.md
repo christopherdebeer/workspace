@@ -225,6 +225,127 @@ conclusions."**
 
 The tree then learns both what to ask and when an answer is worth asking for.
 
+## Progress (2026-12-15)
+
+### Phase 0 — partly done
+
+Done in `qtree.ts`:
+- **Misroute diagnosis.** A failure is called a routing error only if no
+  reached leaf held the gold. `Inference.reached` lists the leaves the beam
+  reached.
+- **Split trigger.** 6 wrong outcomes at one leaf re-open it for a split
+  (`ERR_SPLIT`), so crowding is no longer the only trigger.
+- **Confidence.**
+  - An answer outside the verified top few can no longer outrank a verified
+    one.
+  - `Inference.parts` keeps the path, pick and verify components.
+  - The answer engine goes through the gate (`why: 'solve-low'`).
+- **Per-item records.** `EvalRun.items` keeps per-item outcomes as
+  `[ok, said-type, p, group]`, so runs can be compared pairwise and plotted as
+  error against coverage.
+- **Replayable ops.** Each op in `applyOps` is atomic: a failed op is rolled
+  back whole. Every round is stored exactly in `Tree.rounds`, with its ops,
+  results, step and rev.
+
+**Still to do:**
+- the fresh, normalised intent test set and the scoring rule for answerable
+  questions,
+- wiring a solver into the bench so lab and bench share one evaluation path,
+- accepting splits on fresh examples.
+
+Phase 1 needs these; Phase 3 doesn't.
+
+### Phase 3 — rounds 1 and 2 (`cells/jev/client/lib/etree.ts`, lab experiment 12)
+
+**Cases.** Generated (seeded) records in three domains: rail and meetings, with
+deliveries held out. Every base case has a plan, an expectation and an
+observation about its entity, among records about lookalike entities. Each
+base case comes in five variants:
+- **base**,
+- **change**: the deciding observation's value changes,
+- **remove**: the observation is removed, so the answer is unresolved,
+- **distractor**: an extra expectation, lookalike or revised plan is added,
+- **conflict**: a second observation disagrees.
+
+**Indirect cases** name a person, not the entity. A booking, agenda or order
+record links the person to the entity, a decoy links someone else to a
+lookalike, and a **relink** variant moves the person's link to the lookalike.
+Every condition gets the same candidate spans (values and entities).
+
+**Conditions:**
+- **direct**: one choice over the values in evidence, plus unresolved and
+  conflicting.
+- **guided**: the same single call, with the decomposition written into the
+  instructions.
+- **independent**: per record, "about the one asked?", modality and value, each
+  judged alone; code composes the answer.
+- **shared**: first establish the reference and the sought modality, then ask
+  each record under that interpretation.
+- **shared+check**: shared, then "which one is record rN about?" for every
+  record the answer rests on, with all records visible.
+
+**Results** (consistent = every variant of a base case right; overclaim =
+asserting a value on remove):
+
+| Condition | Direct refs: acc | consistent | overclaim | Indirect refs: acc | consistent | overclaim | Tokens/case | Calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| direct | 87% | 48% | 28% | 84% | 30% | 39% | ~570 | 1 |
+| guided | 98% | 91% | 3% | 97% | 83% | 3% | ~640 | 1 |
+| independent | 98% | 98% | 2% | **18%** | 0% | 23% | ~2,800–3,600 | 1 |
+| shared | 97% | 96% | 3% | 96% | 92% | 8% | ~3,600–4,500 | 2 |
+| shared+check | **100%** | **100%** | **0%** | **100%** | **100%** | **0%** | ~4,100–5,150 | 3 |
+
+On a **fresh seed** (777), 990 new cases that nobody had looked at:
+
+| Condition | Acc, direct / indirect | Consistent, direct / indirect |
+|---|---:|---:|
+| shared+check | 100% / 100% | 100% / 100% |
+| guided | 98% / 97% | 93% / 81% |
+
+Rounds 1 and 2 cost about 21M Jev tokens, roughly $0.90.
+
+**What it says:**
+1. **Asked directly, Jev reads the plan as fact.** When the deciding record is
+   gone, it asserts the timetable's platform 28–39% of the time. Asking
+   "unresolved" well is the first thing decomposition buys.
+2. **Most of that can be bought in one call.** Writing the decomposition into
+   the instructions ("guided") gets 97–98%. What it doesn't buy is
+   **consistency**: only 81–93% of base cases get every variant right.
+3. **Unshared decisions don't cohere.** The Jeveration result reproduced in
+   miniature: judged alone, records can't be bound to "Ana Ruiz's train"
+   (18%). Establish the reference once and share it, and the same per-record
+   questions score 96%.
+4. **The smallest distinguishing question is the right repair.** Shared failed
+   on lookalikes ("Wednesday budget review" taken for "Wednesday retro").
+   - Re-asking the *whole* judgment fixed those but also dropped genuine
+     second witnesses: conflict fell to 66%.
+   - Asking only what tells the two readings apart, "which one is record rN
+     about?", fixed the lookalikes and kept the conflicts.
+
+   This is the v2 growth rule, applied by hand: a contrastive failure produced
+   a new question, accepted because it improved fresh cases.
+5. **Cost.** Shared+check costs 6–8 times the tokens of guided, about $0.0002 a
+   case, over 3 sequential calls.
+
+**Caveats:**
+- The records are templated and synthetic.
+- There is only one link of indirection, and the generator is ours.
+- The question set is hand-authored, not grown.
+- Deliveries stopped being a clean held-out domain once the check question was
+  designed after seeing them. The fresh seed is the clean confirmation, but it
+  uses the same templates.
+
+**Round 3 (next):**
+- **Harder evidence**: paraphrased, non-templated records written by a model,
+  chains of two links, genuinely ambiguous references where two
+  interpretations must be carried, and noisy or partial records.
+- **Automate the growth rule**:
+  - find pairs of cases with the same intermediate answers but different gold,
+  - have a teacher, then code, propose the smallest distinguishing question,
+  - accept it only if it improves fresh cases in an unseen domain.
+- **Real records**: once the synthetic rounds stop separating the conditions,
+  move to real records (the substrate's own facts, with provenance).
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement

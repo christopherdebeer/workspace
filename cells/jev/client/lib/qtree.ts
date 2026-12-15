@@ -73,7 +73,8 @@ export interface QNode {
   out?: OutType;
   /** the examples that ended here: the memory splits are measured on. */
   seen: Seen[];
-  stats: { n: number; ok: number; escapes: number };
+  /** errs: wrong outcomes ending here since the last split attempt (persistent errors re-open a leaf). */
+  stats: { n: number; ok: number; escapes: number; errs?: number };
   origin: Origin;
   at: string;
 }
@@ -128,6 +129,18 @@ export interface EvalRun {
   escapes: number;
   nodes: number;
   at: string;
+  /** per-item outcomes, compact: [ok, said-type, p, group] — for paired comparisons and risk–coverage. */
+  items?: Array<[0 | 1, OutType | 'abstain', number, string]>;
+}
+
+/** One teacher/owner round, kept exactly: the ops as sent, their results, and the step/rev they applied to. */
+export interface Round {
+  at: string;
+  by: Origin;
+  step: number;
+  rev: number;
+  ops: Op[];
+  results: OpResult[];
 }
 
 export interface Edit {
@@ -167,6 +180,8 @@ export interface Tree {
   curve: CurvePoint[];
   evals: EvalRun[];
   edits: Edit[];
+  /** teacher/owner rounds, exactly as applied (replayable from the tree at that step). */
+  rounds?: Round[];
   /** pending splits (node ids) — run at batch boundaries. */
   pendingSplits: string[];
   /** teacher ops already applied (inbox ids). */
@@ -436,8 +451,12 @@ export interface Inference {
   path: Hop[];
   escaped: boolean;
   /** why it escaped, when it did. */
-  why?: 'router-none' | 'pick-none' | 'low' | 'solve' | 'empty';
+  why?: 'router-none' | 'pick-none' | 'low' | 'solve' | 'solve-low' | 'empty';
   alternatives: Array<{ said: string; p: number; at: string }>;
+  /** every pick leaf the beam reached (a failure with the gold in one of these is a pick error, not a routing error). */
+  reached: string[];
+  /** the winner's components: path probability, pick probability, verification (answers only). */
+  parts?: { path: number; pick: number; verify?: number };
   calls: number;
   ms: number;
 }
@@ -512,7 +531,7 @@ export async function infer(t: Tree, q: string, d: Deps): Promise<Inference> {
 
   // Leaves: every pick leaf in the beam answered in one decide_many.
   const picks = stops.filter((s) => t.nodes[s.node].leaf?.kind === 'pick');
-  const scored: Array<{ said: string; p: number; at: string; out: OutType }> = [];
+  const scored: Array<{ said: string; p: number; at: string; out: OutType; path: number; pick: number; verify?: number }> = [];
   if (picks.length) {
     const res = await d.decideMany(
       picks.map((s) => ({ state: stateOf(q), questions: { pick: pickQ(t.nodes[s.node].leaf as PickLeaf) } })),
@@ -524,7 +543,7 @@ export async function infer(t: Tree, q: string, d: Deps): Promise<Inference> {
       const probs = res[i]?.pick?.probabilities ?? {};
       for (const [k, p] of Object.entries(probs)) {
         if (k === NONE || p < 0.05) continue;
-        scored.push({ said: k, p: s.p * p, at: s.node, out: leaf.out });
+        scored.push({ said: k, p: s.p * p, at: s.node, out: leaf.out, path: s.p, pick: p });
       }
     });
   }
@@ -542,12 +561,18 @@ export async function infer(t: Tree, q: string, d: Deps): Promise<Inference> {
     toVerify.forEach((s, i) => {
       const v = a[`v${i}`]?.noul ?? 0;
       s.p = Math.sqrt(s.p * v); // geometric blend: a routed guess must also verify
+      s.verify = v;
     });
+    // An answer below the verified few never verified: it may not outrank one that did.
+    const unverified = new Set(scored.filter((s) => s.out === 'answer').slice(P.verify));
+    for (let i = scored.length - 1; i >= 0; i--) if (unverified.has(scored[i])) scored.splice(i, 1);
     scored.sort((a, b) => b.p - a.p);
   }
 
   const best = scored[0];
-  const base = { q, path: best ? pathOf(t, best.at).slice(1).map((n) => ({ node: n.id, key: n.key, p: 0 })) : [], alternatives: scored.slice(1, 5).map(({ said, p, at }) => ({ said, p, at })), calls };
+  const reached = picks.map((s) => s.node);
+  const parts = best ? { path: best.path, pick: best.pick, ...(best.verify !== undefined ? { verify: best.verify } : {}) } : undefined;
+  const base = { q, reached, parts, path: best ? pathOf(t, best.at).slice(1).map((n) => ({ node: n.id, key: n.key, p: 0 })) : [], alternatives: scored.slice(1, 5).map(({ said, p, at }) => ({ said, p, at })), calls };
   // Fill hop probabilities from the beam that produced the winner.
   const winBeam = best ? picks.find((s) => s.node === best.at) : undefined;
   if (winBeam) base.path = winBeam.path;
@@ -563,8 +588,10 @@ export async function infer(t: Tree, q: string, d: Deps): Promise<Inference> {
   const at = best?.at ?? (routerNone as { at: string } | null)?.at ?? solveStop?.node ?? t.root;
   if (solveStop && d.solve) {
     const s = await d.solve(q);
-    calls++;
-    return { ...base, out: 'answer', said: s.text, p: s.p * solveStop.p, at: solveStop.node, escaped: true, why: 'solve', ms: Date.now() - t0, calls: base.calls + 1 };
+    const p = s.p * solveStop.p;
+    // The open engine answers through the same gate as everything else.
+    if (p >= P.gate) return { ...base, out: 'answer', said: s.text, p, at: solveStop.node, escaped: true, why: 'solve', ms: Date.now() - t0, calls: base.calls + 1 };
+    return { ...base, out: 'abstain', said: s.text, p, at: solveStop.node, escaped: true, why: 'solve-low', ms: Date.now() - t0, calls: base.calls + 1 };
   }
   return { ...base, out: 'abstain', said: best?.said ?? '', p: best?.p ?? 0, at, escaped: true, why, ms: Date.now() - t0 };
 }
@@ -603,6 +630,9 @@ export interface Learned {
  * Learn from one labelled example after `inf` answered it. Code acts where it
  * can; everything it cannot settle becomes residue for the teacher.
  */
+/** wrong outcomes at one leaf that re-open it for a split. */
+const ERR_SPLIT = 6;
+
 export async function learn(t: Tree, ex: Seen, inf: Inference, d: Deps): Promise<Learned> {
   t.step++;
   const did: string[] = [];
@@ -616,13 +646,24 @@ export async function learn(t: Tree, ex: Seen, inf: Inference, d: Deps): Promise
     if (ended.leaf?.kind === 'pick') remember(t, ended, ex);
     return { correct, did };
   }
+  // Persistent errors re-open a leaf: crowding is not the only reason to ask a new question.
+  if (ended.leaf?.kind === 'pick' && !ended.children.length) {
+    ended.stats.errs = (ended.stats.errs ?? 0) + 1;
+    if (ended.stats.errs >= ERR_SPLIT && ended.seen.length >= 12 && !t.pendingSplits.includes(ended.id)) {
+      t.pendingSplits.push(ended.id);
+      ended.stats.errs = 0;
+      did.push('reopen');
+    }
+  }
 
   // Abstention targets (CLINC oos) are labels like any other: a leaf learns "oos".
-  const home = homeOf(t, ex.y, ex.out);
+  // A leaf the beam reached that holds the gold is the home: the pick failed, not the route.
+  const reachedHome = (inf.reached ?? []).map((id) => t.nodes[id]).find((n) => n && n.out === ex.out && holds(n, ex.y));
+  const home = reachedHome ?? homeOf(t, ex.y, ex.out);
   if (home) {
     // The tree already knows the target: routing or picking went wrong.
     remember(t, home, ex);
-    const kind: ResidueKind = home.id === inf.at ? 'wrong-pick' : inf.out !== 'abstain' && inf.out !== ex.out ? 'wrong-kind' : 'misroute';
+    const kind: ResidueKind = reachedHome ? 'wrong-pick' : inf.out !== 'abstain' && inf.out !== ex.out ? 'wrong-kind' : 'misroute';
     addResidue(t, { kind, q: ex.q, y: ex.y, out: ex.out, at: inf.at, said: inf.said, p: inf.p, home: home.id });
     did.push(kind);
     return { correct, did };
@@ -818,7 +859,10 @@ const need = (t: Tree, id: string) => {
 /** Apply teacher/owner ops in order. `split` needs Jev; the rest are pure. */
 export async function applyOps(t: Tree, ops: Op[], d: Deps, by: Origin = 'teacher'): Promise<OpResult[]> {
   const out: OpResult[] = [];
+  const before = { step: t.step, rev: t.rev };
   for (const o of ops) {
+    // Each op is atomic: a failed op leaves the tree exactly as it found it.
+    const snap = JSON.stringify(t);
     try {
       let detail = '';
       switch (o.op) {
@@ -926,9 +970,13 @@ export async function applyOps(t: Tree, ops: Op[], d: Deps, by: Origin = 'teache
       if (o.op !== 'split' && o.op !== 'clear_residue') edit(t, by, `${o.op} ${detail}`);
       out.push({ op: o.op, ok: true, detail });
     } catch (err) {
+      const back = JSON.parse(snap) as Tree;
+      for (const k of Object.keys(t) as Array<keyof Tree>) if (!(k in back)) delete t[k];
+      Object.assign(t, back);
       out.push({ op: o.op, ok: false, detail: (err as Error).message });
     }
   }
+  t.rounds = [...(t.rounds ?? []), { at: now(), by, ...before, ops: JSON.parse(JSON.stringify(ops)) as Op[], results: out }].slice(-50);
   return out;
 }
 
@@ -1021,24 +1069,22 @@ export async function evaluate(
   o: { concurrency?: number; tokens?(): number; onItem?(ex: Seen, inf: Inference, ok: boolean): void; signal?: AbortSignal } = {},
 ): Promise<EvalRun> {
   const tok0 = o.tokens?.() ?? 0;
-  const res: Array<{ ex: Seen; ok: boolean; escaped: boolean }> = [];
+  const res: Array<{ ex: Seen; ok: boolean; escaped: boolean; inf: Inference }> = [];
   let next = 0;
   const worker = async () => {
     while (next < test.length && !o.signal?.aborted) {
       const ex = test[next++];
       const inf = await infer(t, ex.q, d);
       const ok = isCorrect(inf, ex);
-      res.push({ ex, ok, escaped: inf.escaped });
+      res.push({ ex, ok, escaped: inf.escaped, inf });
       o.onItem?.(ex, inf, ok);
     }
   };
   await Promise.all(Array.from({ length: Math.min(o.concurrency ?? 6, test.length) }, worker));
   const accBy: EvalRun['accBy'] = {};
   const groups: Record<string, typeof res> = {};
-  for (const r of res) {
-    const g = r.ex.y.some((y) => norm(y) === 'oos') ? 'oos' : r.ex.out;
-    (groups[g] ??= []).push(r);
-  }
+  const groupOf = (r: (typeof res)[number]) => (r.ex.y.some((y) => norm(y) === 'oos') ? 'oos' : r.ex.out);
+  for (const r of res) (groups[groupOf(r)] ??= []).push(r);
   for (const [g, rs] of Object.entries(groups)) accBy[g as OutType] = { n: rs.length, acc: rs.filter((r) => r.ok).length / rs.length };
   const run: EvalRun = {
     step: t.step,
@@ -1049,8 +1095,10 @@ export async function evaluate(
     escapes: res.filter((r) => r.escaped).length,
     nodes: size(t).nodes,
     at: now(),
+    items: res.map((r) => [r.ok ? 1 : 0, r.inf.out, Math.round(r.inf.p * 1000) / 1000, groupOf(r)]),
   };
-  t.evals = [...t.evals, run].slice(-100);
+  // Keep per-item outcomes on the last few runs only; older runs keep their aggregates.
+  t.evals = [...t.evals.map((e, i, a) => (i < a.length - 4 ? { ...e, items: undefined } : e)), run].slice(-100);
   return run;
 }
 

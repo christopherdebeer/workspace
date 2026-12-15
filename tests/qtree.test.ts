@@ -208,6 +208,28 @@ describe('qtree: the teacher', () => {
     expect(t.rev).toBe(rev + 1);
   });
 
+  test('a failing op is rolled back whole, and the round is kept exactly', async () => {
+    const { t, d } = await grown();
+    const leaf = Object.values(t.nodes).find((n) => n.leaf?.kind === 'pick')!;
+    const before = Object.keys((leaf.leaf as PickLeaf).candidates).length;
+    const many = Array.from({ length: 300 }, (_, i) => `c${i}`);
+    const res = await applyOps(t, [{ op: 'add_candidates', node: leaf.id, candidates: many }], d);
+    expect(res[0].ok).toBe(false);
+    expect(Object.keys((t.nodes[leaf.id].leaf as PickLeaf).candidates).length).toBe(before);
+    expect(t.rounds?.at(-1)?.ops).toEqual([{ op: 'add_candidates', node: leaf.id, candidates: many }]);
+    expect(t.rounds?.at(-1)?.results[0].ok).toBe(false);
+  });
+
+  test('a solve answer goes through the gate, and evaluation keeps per-item outcomes', async () => {
+    const t = seedTree();
+    const d = { ...fakeJev(new Map()), solve: async () => ({ text: 'maybe', p: 0.05 }) };
+    const inf = await infer(t, 'who wrote it', d);
+    expect(inf.out).toBe('abstain');
+    expect(inf.why).toBe('solve-low');
+    const run = await evaluate(t, [{ q: 'who wrote it', y: ['someone'], out: 'answer' }], d);
+    expect(run.items).toEqual([[0, 'abstain', 0.05, 'answer']]);
+  });
+
   test('the brief carries shape and residue but no memories', async () => {
     const { t } = await grown();
     const b = teacherBrief(t);
