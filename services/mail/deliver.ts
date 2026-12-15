@@ -3,10 +3,13 @@
  * release from the hold queue:
  *
  *   cell-bound address → the cell's `onMail` gets the parsed message and
- *                        decides what (if anything) to keep. Nothing is
- *                        written for it. If onMail replies {forward: true}
- *                        the message is also forwarded to the owner.
- *   otherwise, per the address's destinations (combinable):
+ *                        decides what (if anything) to keep, plus any
+ *                        destinations the address lists beside it (none by
+ *                        default). If onMail replies {forward: true} the
+ *                        message is also forwarded to the owner. If onMail
+ *                        fails and there is no fact destination, the message
+ *                        is written as a fact anyway, marked `cellError`.
+ *   destinations (combinable):
  *     forward → a rebuilt copy to the owner's verified email, From
  *               "<sender> via parc.land" <local@domain>, Reply-To a one-off
  *               `<local>+r-<token>@domain`. The owner's reply to that address
@@ -19,7 +22,7 @@
  * sign-in before approving the sender (auth's /auth/mail/approve).
  */
 import { createHash, randomBytes } from 'crypto';
-import { deliverOf, type AddressRecord } from './address';
+import { destinationsOf, type AddressRecord } from './address';
 import type { MailStore, ThreadRecord } from './store';
 import { composeRaw, viaName, forwardBanner, type RelayAttachment } from './relay';
 import { renderTemplate, type RenderedMail } from './templates';
@@ -46,6 +49,8 @@ export interface EmailMessage {
   sesMessageId: string;
   verdicts: Record<string, string | undefined>;
   sender: 'owner' | 'allowed' | 'stranger';
+  /** Set on the fact written because the address's cell could not take the message. */
+  cellError?: string;
 }
 
 /** Parsed parts already in memory at receipt (saves re-reading S3). */
@@ -92,26 +97,34 @@ export async function deliverMessage(
   parts: MessageParts = {},
 ): Promise<string[]> {
   const address = `${row.local}@${deps.domain}`;
-  if (row.cellId) {
-    // Best-effort: a missing or failing onMail is logged, not retried (a retry
-    // would re-run every destination of the message).
-    let reply: unknown;
-    try {
-      reply = await deps.callCell(row.cellId, row.owner!, { address, message: value });
-    } catch (err) {
-      deps.log({ msg: 'onMail delivery failed', cellId: row.cellId, error: (err as Error).message });
-      return [];
-    }
-    // The cell decides: a reply of {forward: true} also sends this message to
-    // the owner's verified email (for mail a human must see that the cell
-    // should not keep, e.g. a sign-in code on a cell-managed account).
-    const done = ['cell'];
-    if ((reply as { forward?: unknown } | null)?.forward === true && (await forwardToOwner(row, value, deps, parts))) done.push('forward');
-    return done;
-  }
+  const dests = destinationsOf(row);
   const done: string[] = [];
-  for (const dest of deliverOf(row)) {
-    if (dest === 'fact') {
+  for (const dest of dests) {
+    if (dest === 'cell') {
+      // Not retried (a retry would re-run every destination). A message the
+      // cell could not take is never lost: without a `fact` destination it is
+      // written as a fact anyway, marked with the cell's error.
+      try {
+        const reply = await deps.callCell(row.cellId!, row.owner!, { address, message: value });
+        done.push('cell');
+        // Shape only (never values: a reply may echo mail content).
+        const shape = reply && typeof reply === 'object' ? Object.keys(reply as object).slice(0, 12) : typeof reply;
+        deps.log({ msg: 'onMail replied', cellId: row.cellId, shape, forward: typeof (reply as { forward?: unknown } | null)?.forward });
+        // The cell decides: a reply of {forward: true} also sends this message
+        // to the owner's verified email (mail a human must see that the cell
+        // should not keep, e.g. a sign-in code on a cell-managed account).
+        if ((reply as { forward?: unknown } | null)?.forward === true && !dests.includes('forward')) {
+          if (await forwardToOwner(row, value, deps, parts)) done.push('forward');
+        }
+      } catch (err) {
+        const error = (err as Error).message;
+        deps.log({ msg: 'onMail delivery failed', cellId: row.cellId, error });
+        if (!dests.includes('fact')) {
+          await deps.emit('mail.received', factDetail(row, id, { ...value, cellError: error.slice(0, 500) }));
+          done.push('fact');
+        }
+      }
+    } else if (dest === 'fact') {
       await deps.emit('mail.received', factDetail(row, id, value));
       done.push('fact');
     } else if (dest === 'forward') {

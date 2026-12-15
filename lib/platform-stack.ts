@@ -8,6 +8,10 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as snsSubs from 'aws-cdk-lib/aws-sns-subscriptions';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as ses from 'aws-cdk-lib/aws-ses';
 import * as sesActions from 'aws-cdk-lib/aws-ses-actions';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
@@ -53,6 +57,13 @@ export interface PlatformStackProps extends cdk.StackProps {
    * registrar are emitted as stack outputs. Unset ⇒ nothing changes.
    */
   mailDomain?: string;
+  /**
+   * Out-of-band address subscribed straight to the alarm topic (SNS email; the
+   * recipient confirms once). Alarms also reach the platform owner through the
+   * mail service, but an alarm about mail or SES itself may not get through
+   * that way, so set this to an inbox that doesn't depend on parc.land.
+   */
+  alarmEmail?: string;
 }
 
 /**
@@ -78,6 +89,20 @@ export class PlatformStack extends cdk.Stack {
     // The bus name must be unique per account/region, so suffix non-prod envs.
     const busName = envName === 'production' ? 'platform-bus' : `platform-bus-${envName}`;
     const eventBus = new PlatformEventBus(this, 'EventBus', { busName });
+
+    // Platform alarms. Every CloudWatch alarm below notifies this topic; the
+    // mail service (when mail is on) mails each state change to the admins'
+    // verified emails, and `alarmEmail` gets it straight from SNS.
+    const alarmTopic = new sns.Topic(this, 'PlatformAlarms', { displayName: 'parc.land alarms' });
+    if (props?.alarmEmail) alarmTopic.addSubscription(new snsSubs.EmailSubscription(props.alarmEmail));
+    const alarmAction = new cwActions.SnsAction(alarmTopic);
+    const notify = (alarm: cloudwatch.Alarm) => {
+      alarm.addAlarmAction(alarmAction);
+      alarm.addOkAction(alarmAction);
+      return alarm;
+    };
+    // Functions whose errors page the owner, with the error count (per 5 min) that does.
+    const errorWatched: Array<{ id: string; fn: lambda.IFunction; threshold: number; what: string }> = [];
 
     // The substrate table — the platform's shared observed-state store (the
     // blackboard), a stack-level primitive with the same status as the event
@@ -545,6 +570,9 @@ export class PlatformStack extends cdk.Stack {
           MAIL_SYSTEM_FROM: `parc.land <no-reply@${mailDomain}>`,
           MAIL_BUCKET: mailBucket.bucketName,
           MAIL_ADMIN_USERNAMES: 'c15r',
+          MAIL_CONFIGURATION_SET: `parc-system-${envName}`,
+          MAIL_RELAY_CONFIGURATION_SET: `parc-relay-${envName}`,
+          ALARM_TOPIC_ARN: alarmTopic.topicArn,
           ...(props.publicBaseUrl ? { MAIL_LINK_ORIGIN: props.publicBaseUrl } : {}),
         },
       });
@@ -557,11 +585,20 @@ export class PlatformStack extends cdk.Stack {
         identity: ses.Identity.domain(mailDomain),
         mailFromDomain,
       });
+      // Two configuration sets, so the platform's own mail (verify, recovery,
+      // sign-in, alarms) and relayed mail (forwards, replies) are measured
+      // apart. SES still suspends per account, not per set (ADR-0101 follow-ups).
+      const systemSet = new ses.ConfigurationSet(this, 'MailSystemSet', { configurationSetName: `parc-system-${envName}`, reputationMetrics: true, sendingEnabled: true });
+      const relaySet = new ses.ConfigurationSet(this, 'MailRelaySet', { configurationSetName: `parc-relay-${envName}`, reputationMetrics: true, sendingEnabled: true });
       // Send only as the platform's own domain.
       mail.fn.addToRolePolicy(
         new iam.PolicyStatement({
           actions: ['ses:SendEmail', 'ses:SendRawEmail'],
-          resources: [`arn:aws:ses:${this.region}:${this.account}:identity/*`],
+          resources: [
+            `arn:aws:ses:${this.region}:${this.account}:identity/*`,
+            `arn:aws:ses:${this.region}:${this.account}:configuration-set/${systemSet.configurationSetName}`,
+            `arn:aws:ses:${this.region}:${this.account}:configuration-set/${relaySet.configurationSetName}`,
+          ],
           conditions: { StringLike: { 'ses:FromAddress': `*@${mailDomain}` } },
         }),
       );
@@ -592,6 +629,27 @@ export class PlatformStack extends cdk.Stack {
       // not invokes: no allow-cycle (workspace already reaches auth).
       eventBus.routeTo('AuthEmailToMailRoute', mail.fn, ['auth.email.verified'], 'auth');
       eventBus.routeTo('MailReceivedRoute', workspace.fn, ['mail.received', 'mail.held.released'], 'mail');
+
+      // Alarms → the owner's inbox, through the mail service.
+      alarmTopic.addSubscription(new snsSubs.LambdaSubscription(mail.fn));
+      // Mail carries account recovery, so a single error is worth hearing about.
+      errorWatched.push({ id: 'Mail', fn: mail.fn, threshold: 1, what: 'the mail service (inbound, forwards, recovery mail)' });
+      // Account-level reputation, alarmed below the levels where AWS reviews
+      // the account (bounces 5%, complaints 0.1%): a review would stop
+      // recovery mail too.
+      const reputation = (metricName: string, threshold: number, id: string, label: string) =>
+        notify(
+          new cloudwatch.Alarm(this, id, {
+            alarmDescription: `SES ${label} for the account is above ${threshold * 100}%. AWS reviews the account (and may pause all sending, recovery mail included) past ${metricName.endsWith('BounceRate') ? '5%' : '0.1%'}.`,
+            metric: new cloudwatch.Metric({ namespace: 'AWS/SES', metricName, statistic: 'Maximum', period: cdk.Duration.hours(1) }),
+            threshold,
+            evaluationPeriods: 1,
+            comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+            treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+          }),
+        );
+      reputation('Reputation.BounceRate', 0.03, 'SesBounceRateAlarm', 'bounce rate');
+      reputation('Reputation.ComplaintRate', 0.0005, 'SesComplaintRateAlarm', 'complaint rate');
 
       // DNS to add at the registrar (Namecheap), as outputs.
       identity.dkimRecords.forEach((r, i) => {
@@ -660,6 +718,31 @@ export class PlatformStack extends cdk.Stack {
         resources: [`arn:aws:logs:${this.region}:${this.account}:log-group:*`],
       }),
     );
+
+    // Errors in the tier-1 services and the substrate's background functions.
+    errorWatched.push(
+      { id: 'Auth', fn: auth.fn, threshold: 5, what: 'auth (passkeys, OAuth, tokens)' },
+      { id: 'Workspace', fn: workspace.fn, threshold: 5, what: 'the workspace service' },
+      { id: 'Gateway', fn: gateway.fn, threshold: 5, what: 'the MCP gateway' },
+      { id: 'Cells', fn: cells.fn, threshold: 5, what: 'the cells service' },
+      { id: 'Dispatch', fn: dispatch.fn, threshold: 5, what: 'dispatch (the public site and cell pages)' },
+      { id: 'VectorIndexer', fn: vectorIndexer, threshold: 5, what: 'the vector indexer' },
+      { id: 'SubstrateArchiver', fn: archiver, threshold: 5, what: 'the substrate archiver' },
+      { id: 'FactFanout', fn: factFanout, threshold: 5, what: 'fact fan-out (reactions, subscriptions)' },
+    );
+    for (const w of errorWatched) {
+      notify(
+        new cloudwatch.Alarm(this, `${w.id}ErrorsAlarm`, {
+          alarmDescription: `${w.threshold === 1 ? 'An error' : `${w.threshold}+ errors`} in 5 minutes in ${w.what}. Read them with platform.logs.`,
+          metric: w.fn.metricErrors({ period: cdk.Duration.minutes(5), statistic: 'Sum' }),
+          threshold: w.threshold,
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        }),
+      );
+    }
+    new cdk.CfnOutput(this, 'PlatformAlarmTopic', { value: alarmTopic.topicArn });
 
     const router = new ServiceRouter(this, 'Router', {
       // forge is a routeless backend, so it is not fronted by CloudFront.

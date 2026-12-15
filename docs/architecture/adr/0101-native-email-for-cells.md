@@ -1,8 +1,8 @@
 # ADR-0101 — Native email for cells: readable addresses at parc.land
 
-- **Status:** Accepted 2026-12-14. Phases 1 and 1b built (`services/mail`,
+- **Status:** Accepted 2026-12-14. Phases 1, 1b, 2 and 3 built (`services/mail`,
   `services/auth/email.ts`, `lib/platform-stack.ts` behind `PLATFORM_MAIL_DOMAIN`);
-  phases 2–5 not started.
+  phases 4–5 not started. Phase 5 is gated on the follow-ups below.
 - **Depends on:** the cell contract (`docs/cell-contract.md`: slot 2 writes,
   slot 5 tools), reactions (§3.4.x of `docs/architecture.md`), granular consent
   (`docs/capability-consent.md`), the cell permission boundary
@@ -30,10 +30,9 @@ Four facts constrain the design:
    be a **platform service** that cells reach through the two audited routes
    that already exist: gateway tools and source-attested bus events.
 2. **DNS is on Namecheap**, not Route 53. Records are added by hand, once.
-3. **The apex MX belongs to Namecheap email forwarding** today
-   (`eforward1–5.registrar-servers.com`, SPF `include:spf.efwd.registrar-servers.com`).
-   A domain has one MX set, so `@parc.land` addresses mean SES takes over the
-   apex MX, and the mail service must carry on any forwarding that's in use.
+3. **A domain has one MX set**, so `@parc.land` addresses mean SES takes over
+   the apex MX. (Namecheap's forwarding records looked like they owned it; on
+   checking, no forwarding was in use, so nothing had to be carried over: §6.)
 4. **`*.on.parc.land` is a wildcard CNAME to CloudFront**, which also captures
    MX lookups, so per-cell mail domains under it are impossible. (This no
    longer matters given decision 1, but it rules out the alternative.)
@@ -291,8 +290,8 @@ grants, caps and suppression list are what protect reputation.
 ### 5. Verified owner addresses
 
 Owners register their own addresses with `mail.verify`, which sends a
-confirmation link through SES. Those addresses do three things: they are
-senders allowed to every address the owner holds, they are recipients that
+confirmation link through SES. Those addresses do two things: they are
+senders allowed to every address the owner holds, and they are recipients that
 need no grant.
 
 ### 6. DNS, and taking over the apex MX
@@ -405,6 +404,35 @@ production in us-east-1, so `sendSystem` reaches any recipient.
 - Reputation is shared: one cell's abusive sending hurts every parc.land
   address. Grants, caps, the suppression list and the owner-only default are
   the controls for that.
+
+## Follow-ups (from the Docket review, 2026-12-14)
+
+- **SES suspends the account, not the domain.** Bounces past ~5% or complaints
+  past ~0.1% put the whole AWS account under review, which would stop
+  `no-reply@` and with it account recovery. *Built:* two configuration sets
+  with reputation metrics (`parc-system-*` for the platform's own mail,
+  `parc-relay-*` for forwards and replies) and account-level alarms at 3%
+  bounces and 0.05% complaints. *Still before phase 5:* third-party sending
+  from a separate account. Commerce mail to buyers is out of scope:
+  storefronts send from their own domains through their own provider.
+- **Cell delivery can lose mail.** A failing `onMail` is logged, not retried.
+  *Built:* a cell-bound address can add destinations beside the cell
+  (`mail.deliver {to: ['fact']}` keeps a durable copy), and when the call
+  fails and there is no fact destination, the message is written as a fact
+  anyway, marked `cellError`.
+- **Alarms reach the platform owner.** *Built:* every platform alarm (errors
+  in each tier-1 service and the substrate's background functions, SES
+  reputation) notifies the `PlatformAlarms` topic. The mail service mails each
+  state change to the admins' (`MAIL_ADMIN_USERNAMES`) verified emails. An
+  alarm about mail or SES itself may not get through that way, so
+  `PLATFORM_ALARM_EMAIL` subscribes an out-of-band inbox to the topic.
+- **Personal data in mail.** Facts written from mail are indexed and linked
+  like any other knowledge. Mail carrying customer data needs a class that is
+  kept out of the search index, has a delete timer and a retention policy.
+  This is a platform fact class, not a mail feature.
+- **Mail-triggered actions.** `untrusted` marks the content; any action an
+  agent takes because of mail (refunds, reroutes, spend) stays behind owner
+  approval.
 
 ## Open questions
 

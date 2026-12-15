@@ -150,6 +150,9 @@ jobs:
           # Mail (ADR-0101): e.g. "parc.land". Provisions the mail service + SES
           # identity; DNS records to add are printed as stack outputs. Empty = off.
           PLATFORM_MAIL_DOMAIN: ${{ vars.PLATFORM_MAIL_DOMAIN }}
+          # Out-of-band alarm inbox, subscribed straight to the alarm topic (SNS
+          # email; confirm once). Alarms also reach admins via the mail service.
+          PLATFORM_ALARM_EMAIL: ${{ vars.PLATFORM_ALARM_EMAIL }}
         run: npm run deploy
 
       # ADR-0045: the repo's docs are a substrate corpus (file/docs/* facts,

@@ -46,6 +46,13 @@ export type Destination = 'forward' | 'fact';
 export const DESTINATIONS: readonly Destination[] = ['forward', 'fact'];
 export const defaultDeliver = (kind: AddressKind): Destination[] => (kind === 'vanity' ? ['forward'] : ['fact']);
 export const deliverOf = (r: AddressRecord): Destination[] => (r.deliver?.length ? r.deliver : defaultDeliver(r.kind));
+/**
+ * Every destination of an address. A cell-bound address always goes to its
+ * cell, plus whatever it lists (none by default): `fact` keeps a durable copy
+ * beside the cell's own handling, `forward` sends it on to the owner.
+ */
+export const destinationsOf = (r: AddressRecord): Array<Destination | 'cell'> =>
+  r.cellId ? ['cell', ...(r.deliver ?? [])] : deliverOf(r);
 
 export interface AddressRecord {
   local: string;
@@ -69,7 +76,7 @@ export interface AddressRecord {
   allowSenders?: string[];
   /** Absent ⇒ `defaultIntake(kind)`. */
   intake?: IntakeMode;
-  /** Absent or empty ⇒ `defaultDeliver(kind)`. Ignored when `cellId` is set. */
+  /** Absent or empty ⇒ `defaultDeliver(kind)`. On a cell-bound address: extra destinations beside the cell (default none). */
   deliver?: Destination[];
 }
 
