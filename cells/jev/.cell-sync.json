@@ -1,14 +1,15 @@
 {
   "cell": "c15r/jev",
   "cellId": "jev-30e878c9",
-  "treeVersion": "tree:e31436895bb659bd84fd9c6cf816d4c6b5faa6ad3672634c267b144453a4e8fb",
-  "syncedAt": "2026-09-29T23:31:15.369Z",
+  "treeVersion": "tree:17c3033f5ea4c52f91cb33b2240262c08b346a68dd89bad4c3fa2383f5934e50",
+  "syncedAt": "2026-12-15T16:49:49.224Z",
   "files": {
     "client/experiments/freetext.tsx": "sha256:2181dfddc928d52c4b28b2e04c32ab82b59c21e6bfb2c714bf604c9e3f897702",
     "client/experiments/image-cs.tsx": "sha256:458f97259c14f96030f47cb2c7bd3bab7c0da9c2ad531d418401dbf6b428bf35",
-    "client/experiments/index.ts": "sha256:bd6a0e7a90a3bf504d3db824d91602db54751a9020f982ac67b0b298cc2cb219",
+    "client/experiments/index.ts": "sha256:0cfc8372b830c960a7fe14186591b6d2df4e6b188de01a92cdb39affb0b3f4ee",
     "client/experiments/playtest.tsx": "sha256:bf380274eb0a330bb39487cf2e1f96df72aa51db40fbe852cd081055be376a1c",
     "client/experiments/program.tsx": "sha256:eb90feab36095bf45513562eda0c709dbb334f4a15c1bb3848ceff48df6bd7da",
+    "client/experiments/qtree.tsx": "sha256:453236d02242f5cc66996d02db77bc0e1e10c783d182d0a68de00375442ce3ec",
     "client/imports.json": "sha256:9104aec9cec3507cbba8e04cb8b9c40aad9b4d2f0961b5562717d88f0aebf35e",
     "client/lib/answer.ts": "sha256:c378cec4346ed8fa57415aad6701ea91691018adf18b49b8c9ae21a0860451ff",
     "client/lib/auth.ts": "sha256:68d68df45fcdf66ac36c7bb464960f300158407e9e086dec0fda7fe62bfd9f7e",
@@ -17,6 +18,7 @@
     "client/lib/image.ts": "sha256:07a85d7ea38455733da51b2da2ce52fdd9f88901a447cc2475fe2186e598da2e",
     "client/lib/jev.ts": "sha256:5abd6813d487fcc13153d3f8632356197f7f152cd7b8cf30e8fcd3140880c141",
     "client/lib/program.ts": "sha256:0759e3335b21bde499e789421d46cbcef0d55f83f76c7d18ff5520323143b827",
+    "client/lib/qtree.ts": "sha256:321f496628aa76cc271dc2e2d6e8004e5b812511dada43f217ab19fdfe121739",
     "client/lib/types.ts": "sha256:a9fac54440519bc733c06946ba9e1a090708c3dc05ad67f9e8ec62d9b63eaa8e",
     "client/main.tsx": "sha256:0d448c1c5d8c96b6bce0c0ddcbc780e345c33bcb15a9fe7fb1ef356a21038f93",
     "client/playtest/engine/VENDOR.json": "sha256:b6130d0254d5ab77fd3205393daeda50842a2d5a3b6ce0e82c9153977e49f668",
@@ -215,7 +217,14 @@
     "client/playtest/engine/vendor-info.ts": "sha256:eeaadfb93fcec2e4acfbfffb01bee4a12d5bc5f2f2641dbe0cccd764556c487a",
     "client/playtest/runner.ts": "sha256:83989082cb49816d13ef344fb1595570fcc0eac3b35c3c10f904bdc42abe54b2",
     "client/ui.tsx": "sha256:34de28177d34da52fd1059a53347698cf997dcb1c44d120de7d743e147159f61",
-    "index.ts": "sha256:7b0ae1bd71419b36e8f3ab8e0500ad5781e36dda6a507b81a12dca226fa7c68e",
-    "static/index.html": "sha256:8e624c63cecd5d5f65467e0a64286715119528ea3b31fcab6312a3d33cdb59d8"
+    "devtools/README.md": "sha256:a4f2d1d3070299445748e25c5944bb4eac8c39d97cfcecb43c164309b1e03c49",
+    "devtools/browser-smoke.ts": "sha256:ae11d2a28377d05ec0ca645824fd72cf10decd2c4ebbe2f16f859020e8981cff",
+    "devtools/engine-smoke.ts": "sha256:83647ba2e416c9f11a0a11d28ace26435bd4fa347e7ed0c5c9a0ac752f53e0b0",
+    "devtools/playtest-run.ts": "sha256:99fede608bf40f1be17697f5900a432317b1f501fd250dc3164ef8f15f599a0c",
+    "devtools/qtree-run.ts": "sha256:2b0c50bec85b45efbaa13c30bcfe50bf23f93bb3d3184c14e3cdb5b36183316f",
+    "devtools/validate-purity.ts": "sha256:db1246e30bc20d8b697ef9ac92efe9a13138c6143c1d57c8b513d008a47f7576",
+    "index.ts": "sha256:b17b18c476539f691bd9e941c1cef048d637f4c692967f2ccd5f4ea701607d78",
+    "static/index.html": "sha256:8e624c63cecd5d5f65467e0a64286715119528ea3b31fcab6312a3d33cdb59d8",
+    "static/qtree-stream.json": "sha256:70f8c40cabbe752bbc32ab309788d588f4d2fae79e8d6528b2364d9fed7db18c"
   }
 }
