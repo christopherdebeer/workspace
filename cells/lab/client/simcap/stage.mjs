@@ -3,7 +3,7 @@
 // ghost overlay, side by side, or either alone. The estimate can be tinted finger by finger by its error.
 // The view is framed in the part of the screen the glass leaves clear (`setInsets`), at a fixed size: no autoscale
 // that could hide an error.
-import {handMesh, inspectFit} from './hand-render.mjs';
+import {handMesh, handCapsules, inspectFit} from './hand-render.mjs';
 
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -16,28 +16,112 @@ export const VIEWS = { palm: { yaw: Math.PI, pitch: 0 }, back: { yaw: 0, pitch: 
 
 const HAND_VS = `attribute vec3 p,n,c; attribute float mat; uniform mat4 vp; varying vec3 N,C,P; varying float M;
 void main(){ gl_Position=vp*vec4(p,1.); N=n; C=c; P=p; M=mat; }`;
-// (hand-render's lighting, with the eye per fragment for a perspective camera; plus tint and the ghost's rim)
-const HAND_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+// The skin and hardware shading. Linear light, a filmic curve at the end. Studio lights that follow the camera: a warm
+// key (with soft shadows), a cool fill, a rim from behind that the thin fingers let through as red. Skin scatters
+// (wrapped, red-shifted diffuse; a red terminator), with two specular lobes and pores at close range. The hand's own
+// capsules (hand-render's handCapsules) give the occlusion in folds and between fingers, and the contact shadows.
+const handFS = (MAXC) => `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec3 N,C,P; varying float M; uniform vec3 cam; uniform vec4 tint; uniform float ghost;
-void main(){ vec3 n=normalize(N); vec3 eye=normalize(cam-P); if(dot(n,eye)<0.) n=-n;
- vec3 l=normalize(vec3(-.65,.7,.8)); vec3 fill=normalize(vec3(.8,-.2,-.7));
- float d=max(0.,dot(n,l)); float f=max(0.,dot(n,fill)); float wrap=clamp((dot(n,l)+.42)/1.42,0.,1.);
- float rim=pow(max(0.,1.-abs(dot(n,eye))),2.); float sp=pow(max(0.,dot(n,normalize(l+eye))),M>1.5?38.:M>.5?28.:12.);
- float grain=fract(sin(dot(mod(floor(P*12000.),64.),vec3(.129898,.78233,.4171)))*127.1)-.5;
- vec3 col=C*(.48+.34*wrap+.24*d+.13*f)+vec3(.10,.055,.035)*rim+sp*.10;
- if(M>1.5&&M<2.5){vec3 r=reflect(-eye,n);float strip=pow(abs(dot(r,normalize(vec3(-.6,.3,.8)))),14.);float stripe=pow(abs(dot(r,normalize(vec3(.7,.1,-.5)))),26.);col=C*(.30+.40*max(0.,r.y)+.31*abs(r.z))+vec3(.65)*strip+vec3(.44)*stripe+sp*.40;}
- else if(M>2.5&&M<3.5){float a=sin((P.x+.32*P.y)*24000.);float b=sin((P.y-.32*P.x+P.z*.55)*21000.);col=C*(.55+.40*wrap+.12*d)+.032*a*b+.014*(a+b);}
- else if(M>4.5){float pal=smoothstep(.15,.65,n.z);float c1=exp(-pow(abs((P.x-(-.018-.018*sin((P.y+.002)*44.)))/.00065),2.))*smoothstep(-.017,-.004,P.y)*(1.-smoothstep(.035,.050,P.y));float c2=exp(-pow(abs((P.y-(.039-.12*P.x-4.*P.x*P.x))/.00060),2.))*smoothstep(-.032,-.016,P.x)*(1.-smoothstep(.024,.036,P.x));float c3=exp(-pow(abs((P.y-(-.009+.09*P.x))/.00072),2.));col*=1.-pal*(.12*c1+.11*c2+.065*c3);}
- else if(M>3.5){col=C*(.55+.36*wrap+.16*d+.10*f)+sp*.12;}
- col+=grain*(M<.5||M>4.5?.025:.006);
- col=mix(col,tint.rgb*(.55+.5*wrap),tint.a);
- float a=1.;
- if(ghost>0.){ float facing=abs(dot(n,eye)); a=ghost*(.18+.82*pow(1.-facing,1.6)); col+=tint.rgb*.25*(1.-facing); }
- gl_FragColor=vec4(clamp(col,0.,1.),a); }`;
+varying vec3 N,C,P; varying float M;
+uniform vec3 cam, kL, fL, rL; uniform vec4 tint; uniform float ghost, pix, lite, fade; uniform vec2 res, focus, aspect;
+uniform vec4 caps[${2 * MAXC}]; uniform int ncap;
+#define MAXC ${MAXC}
+const vec3 KEY=vec3(1.,.9,.78)*3.1, FILL=vec3(.52,.66,.86)*.75, RIM=vec3(1.,.93,.86)*2.4;
+const vec3 SKY=vec3(.30,.38,.44), GROUND=vec3(.16,.12,.10);
+float hash(vec3 p){ p=fract(p*.3183099+vec3(.1,.2,.3)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+// (bump a normal by a noise field's gradient at frequency f, faded out once a cycle is smaller than ~3 pixels)
+vec3 bump(vec3 n, vec3 p, float f, float amp){
+  float k=amp*(1.-smoothstep(.33,1.,pix*f)); if(k<=0.) return n;
+  vec3 q=p*f; float e=.35, v=vnoise(q);
+  vec3 g=vec3(vnoise(q+vec3(e,0,0))-v, vnoise(q+vec3(0,e,0))-v, vnoise(q+vec3(0,0,e))-v)/e;
+  return normalize(n-k*(g-dot(g,n)*n)); }
+float occlusion(vec3 p, vec3 n){ float ao=1.;
+  for(int i=0;i<MAXC;i++){ if(i>=ncap) break;
+    vec4 A=caps[2*i]; vec3 ba=caps[2*i+1].xyz-A.xyz; float h=clamp(dot(p-A.xyz,ba)/max(dot(ba,ba),1e-10),0.,1.);
+    vec3 d=A.xyz+h*ba-p; float l=max(length(d),1e-5);
+    ao*=1.-clamp(dot(n,d/l)*A.w*A.w/(l*l),0.,1.)*.85; }
+  return ao; }
+float shadow(vec3 ro, vec3 rd){ float s=1.;
+  for(int i=0;i<MAXC;i++){ if(i>=ncap) break;
+    vec4 A=caps[2*i]; vec3 ba=caps[2*i+1].xyz-A.xyz, oa=ro-A.xyz;
+    float baba=dot(ba,ba), bard=dot(ba,rd), den=baba-bard*bard;
+    float h=den>1e-12?clamp((dot(ba,oa)-bard*dot(rd,oa))/den,0.,1.):0.;
+    vec3 oc=ro-(A.xyz+h*ba); float b=dot(oc,rd);
+    if(b<0.){ float dd=sqrt(max(dot(oc,oc)-b*b,0.)); s*=smoothstep(A.w*.55,A.w+(-b)*.11,dd); } }
+  return s; }
+float ggx(vec3 n, vec3 v, vec3 l, float rough, float f0){
+  vec3 h=normalize(v+l); float nl=max(dot(n,l),0.), nv=max(dot(n,v),1e-3), nh=max(dot(n,h),0.), a=rough*rough, a2=a*a;
+  float d=nh*nh*(a2-1.)+1., k=a*.5;
+  float G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.);
+  return a2/(3.14159*d*d)*G*(f0+(1.-f0)*pow(1.-max(dot(v,h),0.),5.))*nl; }
+// (a studio around the hand: two softboxes and a strip, over a dim sky-to-floor gradient; directions in world space)
+vec3 env(vec3 r, float sharp){
+  vec3 c=mix(GROUND,SKY*1.6,smoothstep(-.5,.7,r.y))*1.1;
+  c+=KEY*1.5*pow(max(dot(r,kL),0.),20.*sharp)+RIM*1.1*pow(max(dot(r,rL),0.),30.*sharp)+FILL*1.6*pow(max(dot(r,fL),0.),10.*sharp)
+    +vec3(1.)*.9*pow(max(r.y,0.),6.*sharp);
+  return c; }
+vec3 backdrop(vec2 uv){ float r=length((uv-focus)*aspect); return mix(vec3(.135,.19,.205),vec3(.045,.065,.075),smoothstep(.0,1.25,r)); }
+vec3 toLinear(vec3 c){ return pow(max(c,0.),vec3(2.2)); }
+vec3 tonemap(vec3 x){ x*=.62; return pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2)); }
+void main(){
+  vec3 v=normalize(cam-P), n=normalize(N); if(dot(n,v)<0.) n=-n;
+  vec3 alb=toLinear(C), col;
+  float skin=(M<.5||M>4.5)?1.:0., nail=(M>.5&&M<1.5)?1.:0., metal=(M>1.5&&M<2.5)?1.:0., cloth=(M>2.5&&M<3.5)?1.:0.;
+  float ao=1., sh=1.;
+  if(lite<.5){
+    vec3 nb=n;
+    if(skin>.5){ n=bump(n,P,2300.,.05); n=bump(n,P*vec3(1.,.35,1.),700.,.04); }
+    if(cloth>.5) n=bump(n,P*vec3(1.,3.,1.),1800.,.25);
+    ao=occlusion(P,nb); sh=shadow(P+nb*.0012,kL);
+  }
+  float nk=dot(n,kL), nf=dot(n,fL), nr=dot(n,rL), nv=max(dot(n,v),0.);
+  vec3 hemi=mix(GROUND,SKY,n.y*.5+.5)*ao;
+  if(skin>.5){
+    // (scattering: light wraps further round in red than in blue; the shadow's edge goes red too)
+    vec3 w=vec3(.50,.26,.18), dk=clamp((vec3(nk)+w)/(1.+w),0.,1.);
+    vec3 shc=mix(vec3(sh),pow(vec3(sh),vec3(.55,1.15,1.6)),.8);
+    vec3 diff=KEY*dk*dk*shc+FILL*clamp((nf+.3)/1.3,0.,1.)*ao+hemi*.55;
+    // (the rim light through the thin parts: fingers glow, the palm barely)
+    float thin=M<.5?1.:.3, t=pow(clamp(dot(v,-normalize(rL+n*.45)),0.,1.),3.5)*thin*(.35+.65*ao);
+    vec3 trans=RIM*vec3(1.,.28,.12)*t*.7;
+    col=alb*(diff+trans*1.6);
+    float spec=.65*ggx(n,v,kL,.42,.028)+.35*ggx(n,v,kL,.7,.028);
+    col+=KEY*spec*sh+RIM*.8*ggx(n,v,rL,.5,.028)*ao;
+    col+=env(reflect(-v,n),.3)*(.028+.972*pow(1.-nv,5.))*.35*ao;
+  } else if(nail>.5){
+    vec3 diff=KEY*max(nk,0.)*sh+FILL*max(nf,0.)+hemi*.6;
+    col=alb*diff*.9+KEY*ggx(n,v,kL,.22,.04)*sh+env(reflect(-v,n),.8)*(.04+.96*pow(1.-nv,5.))*.7*ao;
+  } else if(metal>.5){
+    vec3 r=reflect(-v,n); vec3 f0=alb*vec3(1.,.98,.96);
+    vec3 F=f0+(1.-f0)*pow(1.-nv,5.);
+    col=env(r,.9)*F*1.3*(.45+.55*ao)+KEY*F*ggx(n,v,kL,.22,1.)*sh*.8;
+  } else {
+    // (plastic, fabric, magnet faces, ink: diffuse with a clear coat on the hard ones)
+    float wrapd=clamp((nk+.25)/1.25,0.,1.);
+    col=alb*.82*(KEY*wrapd*sh*.75+FILL*clamp((nf+.2)/1.2,0.,1.)+hemi*.6);
+    if(cloth<.5) col+=KEY*ggx(n,v,kL,.3,.04)*sh+env(reflect(-v,n),.7)*(.04+.96*pow(1.-nv,5.))*.6*ao;
+    else col*=.92+.16*vnoise(P*vec3(9000.,2600.,9000.));
+  }
+  // (palm creases, drawn on the palmar skin only)
+  if(M>4.5){ float pal=smoothstep(.15,.65,n.z);
+    float c1=exp(-pow(abs((P.x-(-.018-.018*sin((P.y+.002)*44.)))/.00065),2.))*smoothstep(-.017,-.004,P.y)*(1.-smoothstep(.035,.050,P.y));
+    float c2=exp(-pow(abs((P.y-(.039-.12*P.x-4.*P.x*P.x))/.00060),2.))*smoothstep(-.032,-.016,P.x)*(1.-smoothstep(.024,.036,P.x));
+    float c3=exp(-pow(abs((P.y-(-.009+.09*P.x))/.00072),2.));
+    col*=1.-pal*(.22*c1+.20*c2+.12*c3); }
+  vec3 tl=toLinear(tint.rgb);
+  col=mix(col,tl*(KEY*clamp((nk+.4)/1.4,0.,1.)*.45+hemi*.6),tint.a);
+  float a=1.;
+  if(ghost>0.){ float facing=abs(dot(n,v)); a=ghost*(.3+.7*pow(1.-facing,1.4)); col=mix(col,tl*2.6,.6)+tl*2.4*(1.-facing); }
+  vec3 outc=tonemap(col);
+  // (the forearm fades into the backdrop behind it: the same glow, so no blending is needed)
+  if(fade>0.){ float f=smoothstep(-.042,-.08,P.y); if(f>0.) outc=mix(outc,backdrop(gl_FragCoord.xy/res*2.-1.),f); }
+  gl_FragColor=vec4(outc,a); }`;
 // (the backdrop: a dark radial glow centred on the framed hand)
 const BACK_VS = `attribute vec2 q; varying vec2 uv; void main(){ uv=q; gl_Position=vec4(q,.999,1.); }`;
 const BACK_FS = `precision mediump float; varying vec2 uv; uniform vec2 focus, aspect;
@@ -64,13 +148,15 @@ export function errorTint(e) {
 export function createStage(canvas, overlay, { preview = false } = {}) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
-  const hand = program(gl, HAND_VS, HAND_FS), back = program(gl, BACK_VS, BACK_FS);
+    // (20 capsules need about 55 uniform vectors; a device that offers fewer shades without them)
+  const MAXC = gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) >= 64 ? 20 : 1;
+  const hand = program(gl, HAND_VS, handFS(MAXC)), back = program(gl, BACK_VS, BACK_FS);
   const U = (p, ks) => Object.fromEntries(ks.map((k) => [k, gl.getUniformLocation(p, k)]));
-  const hu = U(hand, ['vp', 'cam', 'tint', 'ghost']), bu = U(back, ['focus', 'aspect']);
+  const hu = U(hand, ['vp', 'cam', 'tint', 'ghost', 'kL', 'fL', 'rL', 'pix', 'lite', 'fade', 'caps', 'ncap', 'res', 'focus', 'aspect']), bu = U(back, ['focus', 'aspect']);
   const tri = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const attrs = [['p', 3, 0], ['n', 3, 12], ['c', 3, 24], ['mat', 1, 36]].map(([k, n, o]) => [gl.getAttribLocation(hand, k), n, o]);
   const qLoc = gl.getAttribLocation(back, 'q');
-  const slot = () => ({ buffer: gl.createBuffer(), data: new Float32Array(600000), count: 0, ranges: {}, plant: null });
+  const slot = () => ({ buffer: gl.createBuffer(), data: new Float32Array(1400000), count: 0, ranges: {}, plant: null, caps: new Float32Array(0) });
   const truth = slot(), est = slot();
 
   const st = {
@@ -82,7 +168,8 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   function upload(s, plant, solved) {
     s.plant = plant;
     if (!plant) { s.count = 0; return; }
-    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, hardware: st.hardware && !solved, detail: 1, ranges });
+    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, ranges });   // (a ghost needs less: about half the time)
+    s.caps = handCapsules(plant, { forearm: true }).subarray(0, MAXC > 1 ? 8 * MAXC : 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
     s.count = mesh.length / 10; s.ranges = ranges;
   }
@@ -107,7 +194,9 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     const proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, -ox, -oy, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
     const vp = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + r] * view[c * 4 + k]; vp[c * 4 + r] = s; }
-    return { vp, pos };
+    // (the lights, set in the camera's frame and turned into the world's: key upper left, fill right, rim behind)
+    const toWorld = (x, y, z) => unit([right[0] * x + up[0] * y - fwd[0] * z, right[1] * x + up[1] * y - fwd[1] * z, right[2] * x + up[2] * y - fwd[2] * z]);
+    return { vp, pos, kL: toWorld(-.55, .62, .56), fL: toWorld(.8, -.15, .45), rL: toWorld(.45, .5, -.75), pix: dist * 2 * Math.tan(FOV / 2) / H };
   }
 
   function draw(s, cam, { ghost = 0, tints = null } = {}) {
@@ -116,6 +205,10 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer);
     for (const [loc, n, o] of attrs) if (loc >= 0) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 40, o); }
     gl.uniformMatrix4fv(hu.vp, false, cam.vp); gl.uniform3fv(hu.cam, cam.pos); gl.uniform1f(hu.ghost, ghost);
+    gl.uniform3fv(hu.kL, cam.kL); gl.uniform3fv(hu.fL, cam.fL); gl.uniform3fv(hu.rL, cam.rL); gl.uniform1f(hu.pix, cam.pix);
+    gl.uniform1f(hu.lite, ghost ? 1 : 0); gl.uniform1f(hu.fade, 1);
+    gl.uniform2f(hu.res, st.W, st.H); gl.uniform2fv(hu.focus, st.focus); gl.uniform2fv(hu.aspect, st.aspect);
+    if (s.caps.length) gl.uniform4fv(hu.caps, s.caps); gl.uniform1i(hu.ncap, s.caps.length / 8);
     const amber = [.94, .66, .38, ghost ? .5 : 0];
     if (!tints) { gl.uniform4fv(hu.tint, amber); gl.drawArrays(gl.TRIANGLES, 0, s.count); return; }
     // (finger by finger, each with its error's tint; palm and hardware plain)
@@ -137,13 +230,18 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     for (const [loc] of attrs) if (loc >= 0) gl.disableVertexAttribArray(loc);
     gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.enableVertexAttribArray(qLoc); gl.vertexAttribPointer(qLoc, 2, gl.FLOAT, false, 0, 0);
     const i = st.insets, cx = (i.left + (W - i.right - i.left) / 2) / W * 2 - 1, cy = 1 - (i.top + (H - i.top - i.bottom) / 2) / H * 2;
-    gl.uniform2f(bu.focus, cx, cy); gl.uniform2f(bu.aspect, Math.max(1, W / H), Math.max(1, H / W)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    st.focus = [cx, cy]; st.aspect = [Math.max(1, W / H), Math.max(1, H / W)];
+    gl.uniform2fv(bu.focus, st.focus); gl.uniform2fv(bu.aspect, st.aspect); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disableVertexAttribArray(qLoc);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     const mode = st.compare, camA = camera(fr[0]), camB = camera(fr[1]);
+    // (each frame of a split keeps to its own half: the forearm runs out of its frame)
+    const clip = (f) => { if (mode === 'split') { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(f.x), Math.round(H - f.y - f.h), Math.round(f.w), Math.round(f.h)); } };
+    clip(fr[0]);
     if (mode === 'estimate') draw(est, camA, { tints: st.tints });
     else draw(truth, camA);
-    if (mode === 'split') draw(est, camB, { tints: st.tints });
+    if (mode === 'split') { clip(fr[1]); draw(est, camB, { tints: st.tints }); }
+    gl.disable(gl.SCISSOR_TEST);
     if (mode === 'ghost' && est.count) {
       // (the ghost over everything: its own depth, nearest surface only, then blended by its rim)
       gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, false, false); draw(est, camA, { ghost: 1 });
@@ -234,7 +332,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
       if (tints) st.tints = tints;
       st.dirty = true;
     },
-    compare(mode) { st.compare = mode; st.dirty = true; },
+    compare(mode) { const was = st.compare; st.compare = mode; if ((was === 'ghost') !== (mode === 'ghost')) upload(est, est.plant, true); st.dirty = true; },
     xray(on) { st.xray = on; st.dirty = true; },
     hardware(on) { st.hardware = on; const t = truth.plant, e = est.plant; upload(truth, t, false); upload(est, e, true); st.dirty = true; },
     insets(i) { const s = st.dpr; st.insets = { top: i.top * s, right: i.right * s, bottom: i.bottom * s, left: i.left * s }; st.dirty = true; },
