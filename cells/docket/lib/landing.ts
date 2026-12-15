@@ -26,7 +26,16 @@ export interface Landing {
 
 /** The storefront name buyers see; matches the Meta Page the ads run under. */
 export const STORE_NAME = 'Doc de Plume';
-const BASE = '/@c15r/docket';
+/**
+ * Links are RELATIVE to the page that renders them, so one page works on every
+ * address a cell is reached by: its own host (c15r-docket.on.parc.land/w/…),
+ * the apex path (parc.land/@c15r/docket/w/…) and a storefront host
+ * (shop.example.com/w/…, ADR-0096 A1), where only /w/* and /_public/* exist.
+ */
+export const rel = (from: string, to: string): string => {
+  const depth = Math.max(from.split('/').length - 2, 0);
+  return (depth ? '../'.repeat(depth) : './') + to.replace(/^\//, '');
+};
 
 type Res = { statusCode: number; headers: Record<string, string>; body: string };
 const html = (statusCode: number, body: string): Res => ({
@@ -78,14 +87,14 @@ const priceLine = (l: Landing, country?: string) => {
   return '';
 };
 
-function formPage(id: string, l: Landing, variant: string, country: string | undefined, error?: string): string {
+function formPage(from: string, id: string, l: Landing, variant: string, country: string | undefined, error?: string): string {
   const price = priceLine(l, country);
   return page(l.headline, `
 <h1>${esc(l.headline)}</h1>
 ${l.sub ? `<p class="sub">${esc(l.sub)}</p>` : ''}
 ${l.points?.length ? `<ul>${l.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
 <div class="status"><strong>Not available yet.</strong> We are measuring interest before stocking it.${price ? `<div class="price">${esc(price)}</div>` : ''}</div>
-<form method="post" action="${BASE}/_public/w/${esc(id)}/join">
+<form method="post" action="${esc(rel(from, `/_public/w/${id}/join`))}">
 <label for="email">Email</label>
 <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
 <input type="hidden" name="v" value="${esc(variant)}">${country ? `<input type="hidden" name="c" value="${esc(country)}">` : ''}
@@ -112,7 +121,7 @@ export async function landingRoute(method: string, path: string, query: string, 
     if (!lp) return html(404, page('Not found', '<h1>Not found</h1><p>This page does not exist.</p>'));
     const v = VARIANTS[q.get('v') ?? ''] ?? 'direct';
     const c = (q.get('c') ?? '').toUpperCase();
-    return html(200, formPage(m[1], lp.landing, v, COUNTRY.test(c) ? c : undefined));
+    return html(200, formPage(path, m[1], lp.landing, v, COUNTRY.test(c) ? c : undefined));
   }
 
   m = path.match(/^\/_public\/w\/([^/]+)\/join$/);
@@ -125,13 +134,13 @@ export async function landingRoute(method: string, path: string, query: string, 
     // A filled honeypot is a bot: answer as if it worked, store nothing.
     if (f.website) return html(200, page('Thank you', '<h1>You are on the list.</h1>'));
     const email = (f.email ?? '').trim();
-    if (!validEmail(email)) return html(400, formPage(m[1], lp.landing, variant, country, 'Please enter a valid email address.'));
-    if (f.consent !== 'yes') return html(400, formPage(m[1], lp.landing, variant, country, 'Please tick the box to confirm what we may email you about.'));
+    if (!validEmail(email)) return html(400, formPage(path, m[1], lp.landing, variant, country, 'Please enter a valid email address.'));
+    if (f.consent !== 'yes') return html(400, formPage(path, m[1], lp.landing, variant, country, 'Please tick the box to confirm what we may email you about.'));
     const { id, token } = await addSignup(m[1], email, variant, country);
-    const forget = `${BASE}/w/${encodeURIComponent(m[1])}/forget?s=${id}&t=${encodeURIComponent(token)}`;
+    const forget = rel(path, `/w/${encodeURIComponent(m[1])}/forget?s=${id}&t=${encodeURIComponent(token)}`);
     return html(200, page('Thank you', `<h1>You are on the list.</h1>
 <p>We will send one email to ${esc(email)} when ${esc(lp.name)} is available, or to say it will not be stocked.</p>
-<p style="font-size:14px">Changed your mind? <a href="${forget}">Remove my email</a>. Keep this link; it is the only way to remove it without contacting us.</p>`));
+<p style="font-size:14px">Changed your mind? <a href="${esc(forget)}">Remove my email</a>. Keep this link; it is the only way to remove it without contacting us.</p>`));
   }
 
   m = path.match(/^\/w\/([^/]+)\/forget$/);
@@ -140,7 +149,7 @@ export async function landingRoute(method: string, path: string, query: string, 
     const t = q.get('t') ?? '';
     // A confirm step, so a link preview or prefetch can never erase.
     return html(200, page('Remove my email', `<h1>Remove your email</h1><p>This deletes your email from this waitlist. It cannot be undone.</p>
-<form method="post" action="${BASE}/_public/w/${esc(m[1])}/forget"><input type="hidden" name="s" value="${esc(s)}"><input type="hidden" name="t" value="${esc(t)}"><button type="submit">Delete my email</button></form>`));
+<form method="post" action="${esc(rel(path, `/_public/w/${m[1]}/forget`))}"><input type="hidden" name="s" value="${esc(s)}"><input type="hidden" name="t" value="${esc(t)}"><button type="submit">Delete my email</button></form>`));
   }
 
   m = path.match(/^\/_public\/w\/([^/]+)\/forget$/);
