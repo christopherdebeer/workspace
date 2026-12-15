@@ -54,13 +54,13 @@ export const viewSection = `<section><h3>View</h3><div class="row">
   <button type="button" class="toggle" data-toggle="xray" aria-pressed="false">X-ray</button><button type="button" class="toggle" data-toggle="bare" aria-pressed="false">Bare hand</button></div>
   <p class="hint">Drag the hand to orbit, pinch or scroll to zoom, double-tap to reset.</p></section>`;
 
-/** wires the scenario selects (`onScenario` after one changes), compare, camera and toggles */
+/** wires the scenario selects (`onScenario` after one changes; none wired without it), compare, camera and toggles */
 export function wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario}) {
   const paintCompare = () => {
     for (const b of doc.querySelectorAll('[data-compare]')) b.setAttribute('aria-pressed', String(b.dataset.compare === opt.compare));
     legend.innerHTML = LEGEND[opt.compare];
   };
-  for (const sel of sheetEl.querySelectorAll('select[data-k]')) sel.onchange = () => { opt[sel.dataset.k] = sel.value; sync(); onScenario(); };
+  if (onScenario) for (const sel of sheetEl.querySelectorAll('select[data-k]')) sel.onchange = () => { opt[sel.dataset.k] = sel.value; sync(); onScenario(); };
   for (const b of doc.querySelectorAll('[data-compare]')) b.onclick = () => { opt.compare = b.dataset.compare; stage.compare(opt.compare); paintCompare(); sync(); };
   for (const b of sheetEl.querySelectorAll('[data-view]')) b.onclick = () => stage.view(b.dataset.view);
   for (const b of sheetEl.querySelectorAll('[data-toggle]')) b.onclick = () => {
@@ -109,4 +109,31 @@ export function drawTrace(canvas, rows, k, span) {
       g.stroke();
     }
   });
+}
+
+/** a labelled slider: `<input data-r=key>` with its value shown in the label's <output> */
+export const rangeField = (key, title, min, max, step, value) => `<label class="field range"><span>${esc(title)}<output>${value}</output></span><input type="range" data-r="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+/** wires every `[data-r]` slider under `root`: `onInput(key, value, ended)` as it moves (ended once it is let go) */
+export function wireRanges(root, onInput) {
+  for (const s of root.querySelectorAll('input[data-r]')) {
+    const out = s.parentElement.querySelector('output');
+    s.oninput = () => { out.value = s.value; onInput(s.dataset.r, +s.value, false); };
+    s.onchange = () => onInput(s.dataset.r, +s.value, true);
+  }
+}
+/** sets `[data-r]` sliders (and their outputs) from `values` without firing them */
+export function setRanges(root, values) {
+  for (const s of root.querySelectorAll('input[data-r]')) if (s.dataset.r in values) { s.value = values[s.dataset.r]; s.parentElement.querySelector('output').value = s.value; }
+}
+/** a 32 × 32 chord confusion grid: truth rows, decoded columns */
+export function drawConfusion(canvas, confusion, n = 16) {
+  const r = canvas.getBoundingClientRect(); if (!r.width) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * dpr);
+  if (canvas.width !== W || canvas.height !== W) { canvas.width = W; canvas.height = W; }
+  const g = canvas.getContext('2d'), c = W / 32; g.clearRect(0, 0, W, W);
+  for (let a = 0; a < 32; a++) for (let b = 0; b < 32; b++) {
+    const v = confusion[a][b] / n;
+    g.fillStyle = v ? (a === b ? `rgba(143,221,176,${.18 + .82 * v})` : `rgba(245,160,100,${.25 + .75 * v})`) : 'rgba(255,255,255,.04)';
+    g.fillRect(b * c + .5, a * c + .5, c - 1, c - 1);
+  }
 }

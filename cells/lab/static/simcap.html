@@ -72,6 +72,17 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 .stage .row .seg{flex:1 1 220px}
 .stage .toggle{border:1px solid var(--edge);background:rgba(0,0,0,.25);border-radius:10px;padding:7px 10px;cursor:pointer;color:var(--dim);font-size:13px}
 .stage .toggle[aria-pressed=true]{color:var(--ink);background:rgba(122,232,228,.14);border-color:rgba(122,232,228,.45)}
+.stage .range span{display:flex;justify-content:space-between;gap:6px}
+.stage .range output{font:12px ui-monospace,monospace;color:var(--amber)}
+.stage input[type=range]{width:100%;accent-color:var(--amber);margin:0}
+.stage input[type=number]{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;color:var(--ink);font:14px ui-monospace,monospace}
+.stage .grid2 .range{align-content:start}
+.stage button.chip{border:1px solid transparent;cursor:pointer;font:inherit;font-size:11px}
+.stage button.chip[aria-pressed=true]{border-color:rgba(234,183,119,.5)}
+.stage .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.stage .confusion{display:block;width:min(100%,240px);aspect-ratio:1;margin:8px 0 0;border-radius:8px;background:rgba(0,0,0,.22)}
+.stage .signal{display:block;width:100%;height:54px;margin:8px 0 0;border-radius:8px;background:rgba(0,0,0,.22);touch-action:none;cursor:pointer}
+.stage .readout{font-size:12px;color:#c3d1cd;margin:8px 0 0;min-height:3em}
 .stage .hint{margin:8px 0 0;font-size:12px;color:var(--dim)}
 .stage .trace{display:block;width:100%;height:150px;border-radius:10px;background:rgba(0,0,0,.22)}
 .stage table{width:100%;border-collapse:collapse;font-size:12px;font-family:ui-monospace,monospace}
@@ -88,11 +99,11 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 .stage.preview #topbar,.stage.preview #sheet,.stage.preview #legend{display:none}
 @media(prefers-reduced-motion:reduce){.stage #sheet{transition:none}}
 </style>
-</head><body class="stage"><script>if(new URLSearchParams(location.search).has('preview'))document.body.classList.add('preview')</script>
+</head><body class="stage" data-assets="{{assets}}"><script>if(new URLSearchParams(location.search).has('preview'))document.body.classList.add('preview')</script>
 <canvas id="gl" aria-label="The simulated hand: truth, and the estimate from one palm sensor. Drag to orbit."></canvas><canvas id="xr" aria-hidden="true"></canvas>
 <p id="nogl" hidden>This view needs WebGL. <a href="?view=classic">Open the classic page</a>.</p>
 <header id="topbar" class="glass"><a class="brand" href="/simcap/readme">SIMCAP <small>· magnetic observatory</small></a>
-<nav class="views" aria-label="Views"><a href="/simcap" data-view="single" aria-current="page">One sensor</a><a href="/simcap?view=array" data-view="array">Array</a><a href="?view=bench" title="Classic layout, until it moves to the stage">Bench</a><a href="?view=replay" title="Classic layout, until it moves to the stage">Replay</a></nav></header>
+<nav class="views" aria-label="Views"><a href="/simcap" data-view="single" aria-current="page">One sensor</a><a href="/simcap?view=array" data-view="array">Array</a><a href="/simcap?view=bench" data-view="bench">Bench</a><a href="/simcap?view=replay" data-view="replay">Replay</a></nav></header>
 <div id="legend" class="glass" aria-hidden="true"></div>
 <section id="sheet" class="glass" data-state="peek" aria-label="Controls"><button class="grip" type="button" aria-expanded="false" aria-label="Open controls"></button><div class="peek"></div><div class="body"></div></section>
 <template id="classic"><style>

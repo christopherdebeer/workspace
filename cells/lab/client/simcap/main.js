@@ -4,22 +4,22 @@ import {startContinuous} from './continuous-ui.mjs';
 import {startSingle} from './single-ui.mjs';
 import {startSingleStage} from './single-stage.mjs';
 import {startArrayStage} from './array-stage.mjs';
+import {startBenchStage} from './bench-stage.mjs';
+import {startReplayStage} from './replay-stage.mjs';
 
 // The page is a stage (one full-screen hand under a glass sheet) for the views that have moved to it, and the
-// classic notebook layout, kept whole in a <template>, for the ones that have not yet: `?view=bench|replay` (each
-// scrolled to its part) or `?view=classic`. The stage's views: one sensor (the default) and `?view=array`.
-const CLASSIC={classic:null, bench:'v2', replay:'capture'};
+// classic notebook layout, kept whole in a <template>, at `?view=classic` (the original v0.1 observatory included).
+// The stage's views: one sensor (the default), `?view=array`, `?view=bench` and `?view=replay`.
+const STAGE={array:startArrayStage, bench:startBenchStage, replay:startReplayStage};
 const view=new URLSearchParams(location.search).get('view')??'';
-if(view in CLASSIC) startClassic(CLASSIC[view]);
-else if(view==='array') startArrayStage();
-else startSingleStage();
+if(view==='classic') startClassic(null);
+else (STAGE[view]??startSingleStage)();
 
 function startClassic(anchor){
 document.body.className='classic';
 document.body.replaceChildren(document.getElementById('classic').content.cloneNode(true));
 startSingle(document.getElementById('singlebody'));
-// (the array solves live here, a sixth of a second a frame on this thread: only on the full classic page, now that it has its stage view)
-if(anchor) document.getElementById('cont')?.remove(); else startContinuous(document.getElementById('contbody'));
+startContinuous(document.getElementById('contbody'));
 startBench();
 const legacy = document.getElementById("legacy");
 legacy.addEventListener("toggle", function initialize(){ if(legacy.open){startLegacy();legacy.removeEventListener("toggle",initialize)} });
