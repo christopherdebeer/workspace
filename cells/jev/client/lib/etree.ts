@@ -41,8 +41,8 @@ import type { Answers, Questions } from './types';
 
 export const UNRES = 'unresolved';
 export const CONFL = 'conflicting';
-export type Variant = 'base' | 'change' | 'remove' | 'distractor' | 'conflict' | 'relink' | 'hedge' | 'ambiguous';
-export const VARIANTS: Variant[] = ['base', 'change', 'remove', 'distractor', 'conflict', 'relink', 'hedge', 'ambiguous'];
+export type Variant = 'base' | 'change' | 'remove' | 'distractor' | 'conflict' | 'relink' | 'hedge' | 'ambiguous' | 'unlinked';
+export const VARIANTS: Variant[] = ['base', 'change', 'remove', 'distractor', 'conflict', 'relink', 'hedge', 'ambiguous', 'unlinked'];
 export type Modality = 'plan' | 'expectation' | 'observation';
 export type DomainName = 'rail' | 'meeting' | 'delivery';
 
@@ -117,7 +117,7 @@ interface Domain {
   question(e: string): string;
   link: { say(person: string, e: string): string; question(person: string): string };
 }
-const PEOPLE = ['Ana Ruiz', 'Tom Okafor', 'Mei Lin', 'Sam Patel', 'Ines Duarte', 'Jon Berg', 'Lola Haddad', 'Raj Iyer', 'Kim Novak', 'Eli Moss'];
+export const PEOPLE = ['Ana Ruiz', 'Tom Okafor', 'Mei Lin', 'Sam Patel', 'Ines Duarte', 'Jon Berg', 'Lola Haddad', 'Raj Iyer', 'Kim Novak', 'Eli Moss'];
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const DESTS = ['Leeds', 'York', 'Hull', 'Derby', 'Leicester', 'Lincoln', 'Durham', 'Preston', 'Chester', 'Carlisle'];
@@ -330,7 +330,7 @@ interface Draft3 extends RecTruth {
  * links, `relink` and `ambiguous` (the person is linked to two entities: if their
  * observations agree that is the answer, otherwise it is unresolved).
  */
-export function generate3(seed = 20261216, bases = 10, domains: DomainName[] = ['rail', 'meeting', 'delivery'], links: Array<0 | 1 | 2> = [0, 1, 2]): Case[] {
+export function generate3(seed = 20261216, bases = 10, domains: DomainName[] = ['rail', 'meeting', 'delivery'], links: Array<0 | 1 | 2> = [0, 1, 2], o: { unlinked?: boolean } = {}): Case[] {
   const out: Case[] = [];
   for (const dn of domains)
     for (const L of links) {
@@ -405,6 +405,9 @@ export function generate3(seed = 20261216, bases = 10, domains: DomainName[] = [
           const agree = r() < 0.5;
           const both = (agree ? swap(nearObs, { ...nearObs, value: obsV, text: nearObs.render!(near[0], obsV) }) : drafts).concat(bind(person, near[0]).map((d) => ({ ...d, k: at() })));
           variants.ambiguous = { drafts: both, gold: agree ? obsV : UNRES };
+          // Round 4, opt-in (draws nothing, so other cases are unchanged): the person's own link is gone,
+          // only the decoy's remains — the records tie the question to nothing.
+          if (o.unlinked) variants.unlinked = { drafts: drafts.filter((d) => !myLink.includes(d)), gold: UNRES };
         }
         for (const v of VARIANTS) {
           const spec = variants[v];
