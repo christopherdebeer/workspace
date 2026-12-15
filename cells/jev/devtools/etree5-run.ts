@@ -66,15 +66,26 @@ const deps: Deps = {
     const out: Array<Answers | null> = new Array(items.length).fill(null);
     const groups: number[][] = [];
     for (let i = 0; i < items.length; i += 40) groups.push(items.slice(i, i + 40).map((_, k) => i + k));
-    for (let g = 0; g < groups.length; g += 6)
+    for (let g = 0; g < groups.length; g += 4)
       await Promise.all(
-        groups.slice(g, g + 6).map(async (grp) => {
-          const r = await call<{ results: Array<{ id: number; answers?: Answers; error?: string }> }>('decide_many', { items: grp.map((i) => ({ id: i, ...items[i] })), concurrency: 24 });
-          // A per-item error (e.g. Jev: HTTP 402, out of credit) must stop the run: scored as silence it
-          // reads as "no" to every question, which is how round 5's first run lost tries.
-          const bad = (r.results ?? []).find((x) => x.error || !x.answers);
-          if (bad) throw new Error(`Jev item failed: ${bad.error ?? 'no answers'}`);
-          for (const x of r.results ?? []) out[x.id] = x.answers!;
+        groups.slice(g, g + 4).map(async (grp) => {
+          // Per-item errors: rate limits and server errors are retried with backoff; anything else
+          // (e.g. HTTP 402, out of credit) stops the run — scored as silence it reads as "no" to
+          // every question, which is how round 5's first run lost tries.
+          let todo = grp;
+          for (let attempt = 0; todo.length; attempt++) {
+            const r = await call<{ results: Array<{ id: number; answers?: Answers; error?: string }> }>('decide_many', { items: todo.map((i) => ({ id: i, ...items[i] })), concurrency: 12 });
+            const failed: number[] = [];
+            for (const x of r.results ?? []) {
+              if (x.answers && !x.error) out[x.id] = x.answers;
+              else if (attempt < 6 && /429|HTTP 5\d\d|timeout|ECONN/i.test(x.error ?? '')) failed.push(x.id);
+              else throw new Error(`Jev item failed: ${x.error ?? 'no answers'}`);
+            }
+            const missing = todo.filter((i) => !out[i] && !failed.includes(i));
+            if (missing.length) throw new Error('Jev item failed: no result returned');
+            todo = failed;
+            if (todo.length) await new Promise((res) => setTimeout(res, 4000 * 2 ** attempt + Math.random() * 2000));
+          }
         }),
       );
     return out;
