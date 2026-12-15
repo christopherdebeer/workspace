@@ -89,7 +89,7 @@ async function conditions(cases: Case[], conds: Condition[], extra: Record<strin
   if (Object.keys(extra).length) {
     // Pipelines with chosen checks share one base and one check cache.
     const t0 = tokens;
-    const bases = await sharedBase(cases, deps);
+    const bases = await sharedBase(cases, deps, { refSet: args.includes('--refset') });
     const tBase = tokens - t0;
     const need = [...new Set(Object.values(extra).flat())];
     const cache = await askChecks(cases, bases, need, deps);
@@ -118,7 +118,8 @@ async function main() {
     const test = generate3(Number(testSeed), bases, domains);
     console.error(`grow: ${train.length} training cases, ${test.length} test cases`);
     const t0 = tokens;
-    const tb = await sharedBase(train, deps);
+    const refSet = args.includes('--refset');
+    const tb = await sharedBase(train, deps, { refSet });
     const cache = await askChecks(train, tb, GENOME_IDS, deps);
     const g = grow(train, tb, cache, { minGain: Number(flag('min-gain', '2')) });
     const r1 = (x: number) => Math.round(x * 1000) / 10;

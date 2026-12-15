@@ -317,6 +317,8 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 interface Draft3 extends RecTruth {
   text: string;
+  /** the phrasing this record was drawn with, so a variant can re-render it with another value. */
+  render?: (e: string, v: string) => string;
   /** sort key: a base record keeps its place across variants; an added one lands at a seeded place. */
   k: number;
 }
@@ -343,15 +345,19 @@ export function generate3(seed = 20261216, bases = 10, domains: DomainName[] = [
         const decoy = other(r, PEOPLE, [person]);
         const code = () => `${'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(r() * 24)]}${Math.floor(r() * 10)}${'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(r() * 24)]}`;
         let n = 0;
-        const mk = (entity: string, kind: keyof Omit<Pools, 'noise' | 'link' | 'ref' | 'res'>, value: string): Draft3 => ({
-          id: '',
-          entity,
-          modality: kind === 'observation2' || kind === 'hedged' ? 'observation' : kind,
-          value,
-          ...(kind === 'hedged' ? { hedged: true } : {}),
-          text: pick(r, P[kind])(entity, value),
-          k: n++,
-        });
+        const mk = (entity: string, kind: keyof Omit<Pools, 'noise' | 'link' | 'ref' | 'res'>, value: string): Draft3 => {
+          const render = pick(r, P[kind]);
+          return {
+            id: '',
+            entity,
+            modality: kind === 'observation2' || kind === 'hedged' ? 'observation' : kind,
+            value,
+            ...(kind === 'hedged' ? { hedged: true } : {}),
+            text: render(entity, value),
+            render,
+            k: n++,
+          };
+        };
         const noise = (v: string): Draft3 => ({ id: '', entity: '', modality: 'other', value: v, text: pick(r, P.noise)(v), k: n++ });
         const bind = (who: string, e: string): Draft3[] => {
           if (L === 1) return [{ id: '', entity: e, modality: 'other', value: '', text: pick(r, P.link)(who, e), k: n++ }];
@@ -397,7 +403,7 @@ export function generate3(seed = 20261216, bases = 10, domains: DomainName[] = [
           variants.relink = { drafts: swap(last, re), gold: nearObs.value };
           // Ambiguous: the person is linked to the confusable one as well. Half the time the two agree.
           const agree = r() < 0.5;
-          const both = (agree ? swap(nearObs, { ...nearObs, value: obsV, text: nearObs.text.replace(nearObs.value, obsV) }) : drafts).concat(bind(person, near[0]).map((d) => ({ ...d, k: at() })));
+          const both = (agree ? swap(nearObs, { ...nearObs, value: obsV, text: nearObs.render!(near[0], obsV) }) : drafts).concat(bind(person, near[0]).map((d) => ({ ...d, k: at() })));
           variants.ambiguous = { drafts: both, gold: agree ? obsV : UNRES };
         }
         for (const v of VARIANTS) {
@@ -549,23 +555,43 @@ export interface SharedBase {
   interps: Array<{ I: Interp; rows: Row[] }>;
 }
 
-/** Establish the interpretation (carrying a second while the reference is unsettled), then ask every record under it. */
-export async function sharedBase(cases: Case[], d: Deps): Promise<SharedBase[]> {
+/**
+ * Establish the interpretation, then ask every record under it. A second reading is carried
+ * while the reference is unsettled. With `refSet` (the teacher's question, round 3), the
+ * pipeline also asks of every entity whether the records tie the question to it — a set,
+ * built from membership nouls — and carries every member as a reading: a choice of "which
+ * one, exactly?" can only commit, so it cannot say that the answer is two of them.
+ */
+export async function sharedBase(cases: Case[], d: Deps, o: { refSet?: boolean } = {}): Promise<SharedBase[]> {
   const est = await d.decideMany(
     cases.map((c) => ({
       state: { records: recordsOf(c), question: c.question },
       questions: {
         ref: { type: 'choice', instructions: 'Which one, exactly, is the question about?', criteria: Object.fromEntries(c.entities.map((e) => [e, null])) },
         sought: { type: 'choice', instructions: 'What is the question asking for?', criteria: { ...MODAL } },
+        ...(o.refSet
+          ? Object.fromEntries(
+              c.entities.map((e, k) => [
+                `in${k}`,
+                { type: 'noul', instructions: `Do the records tie the question to the ${e} — could it be what the question is about? Answer yes even if the records also tie the question to something else.` },
+              ]),
+            )
+          : {}),
       } as Questions,
     })),
     'shared · establish',
   );
-  const interps: Interp[][] = cases.map((_, i) => {
+  const interps: Interp[][] = cases.map((c, i) => {
     const refs = Object.entries(est[i]?.ref?.probabilities ?? {}).sort((a, b) => b[1] - a[1]);
     const [sought, pSought] = top(est[i]?.sought?.probabilities) as [Modality, number];
     const keep = refs.filter(([, p], j) => j === 0 || (j === 1 && refs[0][1] < 0.6 && p > 0.2));
-    return keep.map(([ref, pRef]) => ({ ref, pRef, sought: (sought || 'observation') as Modality, pSought }));
+    const out = keep.map(([ref, pRef]) => ({ ref, pRef, sought: (sought || 'observation') as Modality, pSought }));
+    if (o.refSet)
+      c.entities.forEach((e, k) => {
+        const p = est[i]?.[`in${k}`]?.noul ?? 0;
+        if (p >= 0.5 && !out.some((x) => x.ref === e) && out.length < 3) out.push({ ref: e, pRef: p, sought: (sought || 'observation') as Modality, pSought });
+      });
+    return out;
   });
   const items: Array<{ state: unknown; questions: Questions }> = [];
   cases.forEach((c, i) =>

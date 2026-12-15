@@ -135,3 +135,15 @@ describe('etree round 3: harder evidence and growth', () => {
     expect(after.acc).toBe(1);
   });
 });
+
+describe('etree round 3: the text says what the truth says', () => {
+  test('every record names its own value and entity, in every variant', () => {
+    for (const c of generate3(11, 6)) {
+      c.records.forEach((r, i) => {
+        const t = c.truth[i];
+        if (t.value) expect(r.text.toLowerCase()).toContain(t.value.toLowerCase());
+        if (t.entity) expect(r.text).toContain(t.entity);
+      });
+    }
+  });
+});
