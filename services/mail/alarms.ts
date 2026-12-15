@@ -27,8 +27,12 @@ interface CloudWatchAlarmMessage {
   Trigger?: { MetricName?: string; Namespace?: string };
 }
 
-/** Subject and body of the notice for one SNS record (alarm or plain message). */
-export function renderAlarm(subject: string | null | undefined, message: string): { subject: string; body: string } {
+/**
+ * Subject and body of the notice for one SNS record (alarm or plain message),
+ * or null when there's nothing to tell: an alarm settling into OK from
+ * INSUFFICIENT_DATA (every new alarm does this once) is not a recovery.
+ */
+export function renderAlarm(subject: string | null | undefined, message: string): { subject: string; body: string } | null {
   let m: CloudWatchAlarmMessage | undefined;
   try {
     const parsed = JSON.parse(message) as unknown;
@@ -38,6 +42,7 @@ export function renderAlarm(subject: string | null | undefined, message: string)
   }
   if (!m) return { subject: `[parc.land] ${(subject || 'Platform notice').slice(0, 150)}`, body: message.slice(0, 8000) };
   const state = m.NewStateValue ?? 'UNKNOWN';
+  if (state === 'OK' && m.OldStateValue !== 'ALARM') return null;
   const head = state === 'ALARM' ? 'ALARM' : state === 'OK' ? 'Resolved' : state;
   const lines = [
     `${m.AlarmName} is ${state}${m.OldStateValue ? ` (was ${m.OldStateValue})` : ''}.`,

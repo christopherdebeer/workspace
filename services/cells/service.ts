@@ -2875,6 +2875,10 @@ const PLATFORM_SERVICE_LABELS: Record<string, string> = {
   dispatch: 'DispatchService',
   cells: 'CellsService',
   mail: 'MailService',
+  // The substrate's background functions (their errors are alarmed too).
+  vectorIndexer: 'VectorIndexer',
+  archiver: 'SubstrateArchiver',
+  factFanout: 'FactFanout',
 };
 
 /**

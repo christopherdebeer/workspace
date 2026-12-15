@@ -33,11 +33,13 @@ const snsEvent = (message: string, topic = process.env.ALARM_TOPIC_ARN!): SnsEve
 
 describe('alarm rendering', () => {
   it('turns an alarm state change into a readable notice', () => {
-    const n = renderAlarm('ALARM', JSON.stringify(alarm));
+    const n = renderAlarm('ALARM', JSON.stringify(alarm))!;
     expect(n.subject).toBe('[parc.land] ALARM: PlatformStack-MailErrorsAlarm');
     expect(n.body).toContain('is ALARM (was OK)');
     expect(n.body).toContain('platform.logs');
-    expect(renderAlarm('OK', JSON.stringify({ ...alarm, NewStateValue: 'OK', OldStateValue: 'ALARM' })).subject).toBe('[parc.land] Resolved: PlatformStack-MailErrorsAlarm');
+    expect(renderAlarm('OK', JSON.stringify({ ...alarm, NewStateValue: 'OK', OldStateValue: 'ALARM' }))?.subject).toBe('[parc.land] Resolved: PlatformStack-MailErrorsAlarm');
+    // A new alarm settling from INSUFFICIENT_DATA into OK is not news.
+    expect(renderAlarm('OK', JSON.stringify({ ...alarm, NewStateValue: 'OK', OldStateValue: 'INSUFFICIENT_DATA' }))).toBeNull();
   });
   it('passes a plain message through', () => {
     expect(renderAlarm('Hello', 'plain text')).toEqual({ subject: '[parc.land] Hello', body: 'plain text' });

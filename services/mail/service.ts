@@ -535,6 +535,7 @@ export async function onAlarm(event: SnsEvent): Promise<number> {
       continue;
     }
     const notice = renderAlarm(r.Sns.Subject, r.Sns.Message);
+    if (!notice) continue;
     if (!to.length) logJson({ level: 'error', msg: 'alarm not mailed: no admin has a verified email', subject: notice.subject });
     for (const addr of to) {
       const rendered = renderTemplate('notice', notice, linkOrigin());
