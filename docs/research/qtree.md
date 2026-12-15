@@ -537,6 +537,114 @@ producer/consumer records from the contracts work. The fallback is an author
 briefed only with the domain and the answer forms, never shown the generator
 or the pipeline.
 
+**Round 4, first result (pre-registered wording; transfer set not yet
+written).** The learner did not find "which ones?". It added the entity check
+(dev 67% → 85%, consistency 18% → 51%) and stopped; set + agree would have
+dropped dev to 47%. The cause was the membership question, not the search.
+"Does the answer depend on X?" said yes to everything in the reference chain:
+the person (Mei Lin 0.94) and near-miss services (the 12:50 to Hull, 0.7).
+Each became a reading, and under agree the plain cases turned unresolved
+(base 89% → 25%, relink 0%). Round 4b changes only that wording ("could X be
+the very thing the question asks about?") and is tested on the same frozen
+transfer set, which did not exist when the change was made.
+
+This is the first instance of the problem the next section is about: a set of
+possibilities is only useful if it holds the possibilities that would change
+the conclusion.
+
+### Round 5 (proposed): Twenty Questions with a price on evidence
+
+**Ancestry.** The closest ancestor is ANIMAL, the old BASIC guessing game.
+When it guessed wrong, it asked the player for a question distinguishing their
+animal from its guess. The human supplied the missing distinction and a way
+to observe it, both at once. Round 3's teacher played exactly that role, so
+ANIMAL is the baseline teacher to beat.
+
+**1. A stopping rule.** In classical Twenty Questions the goal is to identify
+the hidden object, and the optimal yes/no strategy is a Huffman code. Here the
+goal is to settle the user's question, and many worlds share an answer: the
+decision-theoretic problem is *equivalence-class determination*. A question
+earns its cost only by separating possibilities that would change the
+conclusion. "Is the consumer version odd or even?" halves the worlds and
+settles nothing. "Does any still-plausible consumer require the removed
+field?" can settle it at once.
+
+The `agree` combine is already the stopping half of this: if every plausible
+reading gives the same answer, stop. What is missing is the asking half —
+when they disagree, which question to ask next and from whom.
+
+**2. A Socratic teacher.** In the elenchus the interlocutor is led to a
+contradiction that shows *that* a commitment is wrong without saying *which*,
+or how to repair it. The teacher would ask, for example:
+
+> System: Ana left from platform 5.
+> Teacher: Which bookings do you accept as hers? — Both A and B.
+> Teacher: What platform follows from B? — Platform 2.
+> Teacher: What licensed you to discard B?
+
+That points at an unsupported intermediate commitment and leaves the repair
+open: make the choice a set, look for a missing record, or withdraw the
+answer. Three teachers, same failures:
+
+| Teacher | Gives the learner |
+|---|---|
+| gold only (round 4) | the right final answer |
+| Socratic | the intermediate commitment that was unsupported |
+| corrective (ANIMAL / round 3) | the edit |
+
+The measure is how much help each learner needs when the same mistake
+appears in a new domain. If the Socratic learner needs less than the
+corrective one, "Socratic" is an experimental difference, not a metaphor.
+
+**3. Who can answer the question.** In Hintikka's interrogative model, an
+inquirer alternates between deducing from what it has and asking a source for
+what it lacks. Three moves look alike in Jev but are different:
+- re-reading a record can surface an implication already there;
+- opening a second record can add a fact not there;
+- asking Jev the same thing five ways measures instability, but five
+  agreements are still one source.
+
+The per-record checks so far are all of the first kind: every round has had a
+fixed dossier. Round 5 adds the second.
+
+**Design.** Each case has an initial dossier, a small set of possible
+conclusions and a priced menu of further evidence: records not yet shown, or
+observations from a simulator. Cases are of three kinds, fixed in advance:
+- already settled by the dossier: the right move is to answer and stop;
+- settled by one well-chosen observation, among cheaper ones that don't
+  distinguish the readings that matter;
+- genuinely unresolved, even with every observation bought.
+
+After a mistake the teacher supplies a counterexample (Socratic or
+corrective, per arm) and the learner proposes a reusable question: what to
+distinguish, and where the answer could come from. Scored per case:
+- correct conclusion;
+- unsupported assertion (overclaim);
+- cost spent to settle it, against the cheapest sufficient cost.
+
+The research question becomes: can a system learn when it already knows
+enough, what it still needs to distinguish, and where the answer to that
+could come from?
+
+**Two domains, so the second is a transfer test.**
+- **Contracts.** Dossier: a producer change and partial deployment records.
+  Purchasable: each consumer's version, each version's schema. Conclusion:
+  can it ship (yes / no / unresolved).
+- **SIMCAP.** The repository already has forward models from finger state to
+  magnetometer reading (`ml/training/train_physics_synthetic.py`: additive
+  and interaction generators over the 32 binary finger states). Pick readings
+  that two or more states explain within noise. Purchasable: "flex finger *k*
+  and read again", priced by effort, answered by the generator. The learner
+  must find the movement whose predicted next readings differ between the
+  candidate states — Peirce's propose, derive, test. Caveat: these generators
+  are per finger state, not continuous kinematics, so "small movement" means
+  "change one finger".
+
+**Precondition.** Round 5 starts only after round 4(b) reports. If the
+learner cannot find the set form with a well-posed membership question, it
+will not find priced inquiry either, and the honest next step is the
+corrective teacher alone.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
