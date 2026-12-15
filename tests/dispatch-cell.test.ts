@@ -95,6 +95,21 @@ describe('dispatch cell (/@owner/cell)', () => {
     expect(lastCallCell).toBeUndefined();
   });
 
+  it("lets an anonymous POST to a cell's /_public/ path through (cells.call still requires the cell be public)", async () => {
+    const res = (await dispatch(event('POST', '/@alice/notes/_public/join', {}, { email: 'a@b.com' }))) as FunctionUrlResponse;
+    expect(res.statusCode).toBe(200);
+    expect(lastCallCell).toMatchObject({ owner: 'alice', name: 'notes', method: 'POST', path: '/_public/join' });
+  });
+
+  it('401s an anonymous POST anywhere else, including a /_public lookalike', async () => {
+    for (const p of ['/@alice/notes/_tools/x', '/@alice/notes/_publicx', '/@alice/notes/_public/../_tools/x']) {
+      lastCallCell = undefined;
+      const res = (await dispatch(event('POST', p, {}, { v: 1 }))) as FunctionUrlResponse;
+      expect(res.statusCode).toBe(401);
+      expect(lastCallCell).toBeUndefined();
+    }
+  });
+
   it('lets an anonymous GET through to cells.call (public-cell gate lives there)', async () => {
     const res = (await dispatch(event('GET', '/@alice/notes', {}))) as FunctionUrlResponse;
     expect(res.statusCode).toBe(200);
