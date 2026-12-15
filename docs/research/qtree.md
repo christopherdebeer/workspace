@@ -751,6 +751,73 @@ round 5 addresses directly: the needed distinction is a latent world state
 referent. Round 5 adds those two building blocks and reuses the frozen round-4
 transfer set unchanged.
 
+### Round 5, generation version: design and predictions (written before any arm ran)
+
+**What changed from round 4.** The learner no longer picks from a menu. A
+model is a *program* of natural-language questions in typed slots
+(`cells/jev/client/lib/etree5.ts`):
+- reference: a choice, or a set with the program's own membership question;
+- world: an optional set of open possibilities, each turned into an
+  assumption that the per-record questions are asked under (the join);
+- per-record "bears" and "answer" questions;
+- up to five keep/drop checks;
+- commit or agree.
+
+A proposer (a Claude agent) writes new question text or changes a form. Code
+accepts an edit only if it flips a training failure and raises dev
+consistency, ties broken by accuracy. A validator rejects any text that names
+something from the cases (people, places, codes) or uses the training
+domains' own nouns (train, room, van, booking and so on). Every arm gets 8
+tries, each of up to 3 candidates of 1–2 edits. All start from round 4's seed
+(train 53% / 8% consistent, dev 62% / 17%).
+
+**Data.**
+- **Train:** round 3's lookups at half size, plus a new join family in rail
+  and meetings (272 cases). Joins: will the person arrive by a deadline, will
+  the meeting's room seat everyone. Each comes in five variants: two open
+  states agree; two disagree; one is established; only one is tied; none is
+  tied.
+- **Dev:** 348 cases, adding deliveries (held out of training).
+- **Transfer:** the frozen round-4 set, unchanged (sha 0903638d0f6e).
+
+I wrote the join generator after seeing one transfer case (c01-b, while
+checking the schema) and round 4's traces. It follows the abstract structure
+in this document, not that surface. The proposers never see transfer cases.
+
+**Arms**, identical except for the teacher's words on each failure:
+- **gold:** the right answer only;
+- **socratic:** questions that point at the unsupported commitment ("which
+  possibilities do the records leave open… what licensed you to set the others
+  aside?"), never the repair;
+- **corrective:** the repair for this case in plain words, as ANIMAL's
+  player gives it.
+
+**Controls:**
+- **menu:** round 4's selection-only learner with the missing blocks added,
+  hand-written by me (world question, general bears/answer, four checks);
+- **single prompt:** a fresh reviser agent with the same training cases and
+  the same budget of 8 revisions, under the same no-names rule.
+
+**Predictions:**
+1. In training, the corrective arm reaches its best dev consistency in the
+   fewest tries; socratic is no worse than gold.
+2. Every generation arm and the menu add a world-like question. The menu's
+   transfer consistency rises from 25% to about 35%.
+3. If generation works, the best arm's world question is worded generally
+   enough that, on transfer, removing it costs most of its gain on can-ship
+   one-tolerates and both-tolerate.
+
+**Decision rule.** Generation earns the programme's main claim if the best
+generation arm, on transfer:
+- (a) beats both the seed (25%) and the revised single prompt on consistency,
+  by at least 10 points, with the bootstrap lower bound above the seed's point
+  estimate;
+- (b) loses at least half of that gain when its generated world question is
+  removed.
+
+The arms are one run each, so the teacher comparison is descriptive, not a
+test.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
