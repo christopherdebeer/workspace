@@ -144,6 +144,8 @@ export function publicShareChanges(event: StreamEvent): Set<string> {
   return scopes;
 }
 
+const pubScopesCount = (event: StreamEvent): number => publicShareChanges(event).size;
+
 /** Time kept back from the Lambda deadline for the work that must finish. */
 const RESERVE_MS = 12_000;
 
@@ -159,7 +161,7 @@ export async function handler(event: StreamEvent, context?: { getRemainingTimeIn
   const started = Date.now();
   const deadline = context?.getRemainingTimeInMillis ? started + context.getRemainingTimeInMillis() : Infinity;
   const timeLeft = () => deadline - Date.now();
-  const stats = { records: event.Records?.length ?? 0, indexes: 0, puts: 0, removes: 0, embedMs: 0, edgeMs: 0, edgesSkipped: 0, patchesSkipped: 0 };
+  const stats = { records: event.Records?.length ?? 0, indexes: 0, puts: 0, removes: 0, embedMs: 0, edgeMs: 0, patchMs: 0, pubPatchMs: 0, rebuildMs: 0, pubScopes: pubScopesCount(event), edgesSkipped: 0, patchesSkipped: 0 };
 
   // The embedder is the ONE dimension source — index name and written vectors
   // derive from the same value, so they cannot skew.
@@ -256,11 +258,14 @@ export async function handler(event: StreamEvent, context?: { getRemainingTimeIn
     if (stateStore && (puts.length || removes.size) && timeLeft() < RESERVE_MS) {
       stats.patchesSkipped++;
     } else if (stateStore && (puts.length || removes.size)) {
+      const tp = Date.now();
       try {
         await patchProjection(stateStore, scope, puts.map((p, i) => ({ key: p.key, vector: putVecs[i] })), [...removes]);
       } catch (err) {
         console.warn('vector-indexer projection patch failed (vectors indexed)', { scope, error: (err as Error).message });
       }
+      stats.patchMs += Date.now() - tp;
+      const tq = Date.now();
       // ADR-0092 Inc 2: keep the audience-safe public projection fresh too — a
       // covered fact's coord patches in beside the main atlas; an uncovered one
       // never enters. Best-effort, same as the main patch.
@@ -269,6 +274,7 @@ export async function handler(event: StreamEvent, context?: { getRemainingTimeIn
       } catch (err) {
         console.warn('vector-indexer public projection patch failed (vectors indexed)', { scope, error: (err as Error).message });
       }
+      stats.pubPatchMs += Date.now() - tq;
     }
   }
 
@@ -284,11 +290,13 @@ export async function handler(event: StreamEvent, context?: { getRemainingTimeIn
         stats.patchesSkipped++;
         continue;
       }
+      const tr = Date.now();
       try {
         await rebuildPublicProjection(stateStore, scope);
       } catch (err) {
         console.warn('vector-indexer public projection rebuild failed', { scope, error: (err as Error).message });
       }
+      stats.rebuildMs += Date.now() - tr;
     }
   }
   const summary = { msg: 'vector-indexer batch', ...stats, ms: Date.now() - started };
