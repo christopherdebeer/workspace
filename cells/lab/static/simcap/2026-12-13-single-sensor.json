@@ -1,0 +1,863 @@
+{
+ "date": "2026-12-13",
+ "units": "flexion 0 open … 1 closed (coordinate error, median/p90 pooled over thumb, index, grasp)",
+ "sessions": 4,
+ "seconds": 20,
+ "hz": 50,
+ "coupling": {
+  "exact": {
+   "finger": 0,
+   "joint": 0,
+   "abd": 0
+  },
+  "tight": {
+   "finger": 0.05,
+   "joint": 3,
+   "abd": 2
+  },
+  "natural": {
+   "finger": 0.15,
+   "joint": 8,
+   "abd": 5
+  },
+  "independent": {
+   "finger": null,
+   "joint": 10,
+   "abd": 8
+  }
+ },
+ "rows": [
+  {
+   "side": "palmar",
+   "coupling": "exact",
+   "filter": {
+    "exact": {
+     "median": [
+      0.014,
+      0.02,
+      0.009
+     ],
+     "p90": [
+      0.076,
+      0.117,
+      0.041
+     ],
+     "pooledMedian": 0.013,
+     "pooledP90": 0.078
+    },
+    "calibrated": {
+     "median": [
+      0.112,
+      0.175,
+      0.112
+     ],
+     "p90": [
+      0.345,
+      0.567,
+      0.469
+     ],
+     "pooledMedian": 0.126,
+     "pooledP90": 0.496
+    },
+    "nominal": {
+     "median": [
+      0.125,
+      0.257,
+      0.104
+     ],
+     "p90": [
+      0.643,
+      0.615,
+      0.385
+     ],
+     "pooledMedian": 0.147,
+     "pooledP90": 0.563
+    }
+   },
+   "learnedReference": {
+    "rigKnown": {
+     "median": [
+      0.01,
+      0.01,
+      0.006
+     ],
+     "p90": [
+      0.047,
+      0.074,
+      0.025
+     ],
+     "pooledMedian": 0.008,
+     "pooledP90": 0.046
+    },
+    "rigUnknown": {
+     "median": [
+      0.086,
+      0.108,
+      0.114
+     ],
+     "p90": [
+      0.205,
+      0.341,
+      0.271
+     ],
+     "pooledMedian": 0.102,
+     "pooledP90": 0.275
+    }
+   },
+   "earthPredictionError_uT": {
+    "median": 1.16,
+    "p90": 2.114
+   },
+   "calibration": [
+    {
+     "seed": 101,
+     "rms_uT": 2.19,
+     "headingError": -1.62
+    },
+    {
+     "seed": 102,
+     "rms_uT": 2.32,
+     "headingError": -0.1
+    },
+    {
+     "seed": 103,
+     "rms_uT": 4.5,
+     "headingError": 0.33
+    },
+    {
+     "seed": 104,
+     "rms_uT": 3.88,
+     "headingError": 3.09
+    }
+   ]
+  },
+  {
+   "side": "palmar",
+   "coupling": "tight",
+   "filter": {
+    "exact": {
+     "median": [
+      0.052,
+      0.082,
+      0.07
+     ],
+     "p90": [
+      0.35,
+      0.428,
+      0.399
+     ],
+     "pooledMedian": 0.068,
+     "pooledP90": 0.378
+    },
+    "calibrated": {
+     "median": [
+      0.121,
+      0.186,
+      0.153
+     ],
+     "p90": [
+      0.37,
+      0.56,
+      0.483
+     ],
+     "pooledMedian": 0.15,
+     "pooledP90": 0.484
+    },
+    "nominal": {
+     "median": [
+      0.155,
+      0.251,
+      0.134
+     ],
+     "p90": [
+      0.596,
+      0.654,
+      0.416
+     ],
+     "pooledMedian": 0.168,
+     "pooledP90": 0.593
+    }
+   },
+   "learnedReference": {
+    "rigKnown": {
+     "median": [
+      0.05,
+      0.048,
+      0.053
+     ],
+     "p90": [
+      0.164,
+      0.21,
+      0.128
+     ],
+     "pooledMedian": 0.05,
+     "pooledP90": 0.17
+    },
+    "rigUnknown": {
+     "median": [
+      0.092,
+      0.116,
+      0.124
+     ],
+     "p90": [
+      0.237,
+      0.319,
+      0.31
+     ],
+     "pooledMedian": 0.11,
+     "pooledP90": 0.289
+    }
+   },
+   "earthPredictionError_uT": {
+    "median": 1.425,
+    "p90": 2.548
+   },
+   "calibration": [
+    {
+     "seed": 101,
+     "rms_uT": 2.55,
+     "headingError": -0.17
+    },
+    {
+     "seed": 102,
+     "rms_uT": 0.15,
+     "headingError": -0.09
+    },
+    {
+     "seed": 103,
+     "rms_uT": 2.84,
+     "headingError": -1.04
+    },
+    {
+     "seed": 104,
+     "rms_uT": 2.91,
+     "headingError": 3.25
+    }
+   ]
+  },
+  {
+   "side": "palmar",
+   "coupling": "natural",
+   "filter": {
+    "exact": {
+     "median": [
+      0.113,
+      0.172,
+      0.116
+     ],
+     "p90": [
+      0.448,
+      0.528,
+      0.584
+     ],
+     "pooledMedian": 0.131,
+     "pooledP90": 0.49
+    },
+    "calibrated": {
+     "median": [
+      0.17,
+      0.291,
+      0.207
+     ],
+     "p90": [
+      0.695,
+      0.82,
+      0.715
+     ],
+     "pooledMedian": 0.224,
+     "pooledP90": 0.763
+    },
+    "nominal": {
+     "median": [
+      0.172,
+      0.256,
+      0.213
+     ],
+     "p90": [
+      0.619,
+      0.642,
+      0.643
+     ],
+     "pooledMedian": 0.204,
+     "pooledP90": 0.63
+    }
+   },
+   "learnedReference": {
+    "rigKnown": {
+     "median": [
+      0.108,
+      0.104,
+      0.107
+     ],
+     "p90": [
+      0.272,
+      0.329,
+      0.279
+     ],
+     "pooledMedian": 0.106,
+     "pooledP90": 0.298
+    },
+    "rigUnknown": {
+     "median": [
+      0.126,
+      0.143,
+      0.152
+     ],
+     "p90": [
+      0.335,
+      0.376,
+      0.356
+     ],
+     "pooledMedian": 0.14,
+     "pooledP90": 0.353
+    }
+   },
+   "earthPredictionError_uT": {
+    "median": 2.269,
+    "p90": 8.269
+   },
+   "calibration": [
+    {
+     "seed": 101,
+     "rms_uT": 1.76,
+     "headingError": -0.14
+    },
+    {
+     "seed": 102,
+     "rms_uT": 0.18,
+     "headingError": -0.13
+    },
+    {
+     "seed": 103,
+     "rms_uT": 1.24,
+     "headingError": 0.05
+    },
+    {
+     "seed": 104,
+     "rms_uT": 0.39,
+     "headingError": 0.27
+    }
+   ]
+  },
+  {
+   "side": "palmar",
+   "coupling": "independent",
+   "filter": {
+    "exact": {
+     "median": [
+      0.185,
+      0.162,
+      0.275
+     ],
+     "p90": [
+      0.532,
+      0.562,
+      0.574
+     ],
+     "pooledMedian": 0.205,
+     "pooledP90": 0.56
+    },
+    "calibrated": {
+     "median": [
+      0.225,
+      0.243,
+      0.302
+     ],
+     "p90": [
+      0.666,
+      0.587,
+      0.599
+     ],
+     "pooledMedian": 0.255,
+     "pooledP90": 0.615
+    },
+    "nominal": {
+     "median": [
+      0.218,
+      0.231,
+      0.292
+     ],
+     "p90": [
+      0.673,
+      0.601,
+      0.589
+     ],
+     "pooledMedian": 0.239,
+     "pooledP90": 0.613
+    }
+   },
+   "learnedReference": {
+    "rigKnown": {
+     "median": [
+      0.117,
+      0.152,
+      0.101
+     ],
+     "p90": [
+      0.36,
+      0.355,
+      0.243
+     ],
+     "pooledMedian": 0.122,
+     "pooledP90": 0.326
+    },
+    "rigUnknown": {
+     "median": [
+      0.152,
+      0.18,
+      0.1
+     ],
+     "p90": [
+      0.363,
+      0.425,
+      0.266
+     ],
+     "pooledMedian": 0.137,
+     "pooledP90": 0.352
+    }
+   },
+   "earthPredictionError_uT": {
+    "median": 6.175,
+    "p90": 15.276
+   },
+   "calibration": [
+    {
+     "seed": 101,
+     "rms_uT": 13.67,
+     "headingError": 0.12
+    },
+    {
+     "seed": 102,
+     "rms_uT": 0.15,
+     "headingError": 359.91
+    },
+    {
+     "seed": 103,
+     "rms_uT": 5.76,
+     "headingError": 0.01
+    },
+    {
+     "seed": 104,
+     "rms_uT": 0.82,
+     "headingError": 0.78
+    }
+   ]
+  },
+  {
+   "side": "dorsal",
+   "coupling": "exact",
+   "filter": {
+    "exact": {
+     "median": [
+      0.015,
+      0.025,
+      0.023
+     ],
+     "p90": [
+      0.065,
+      0.085,
+      0.09
+     ],
+     "pooledMedian": 0.021,
+     "pooledP90": 0.08
+    },
+    "calibrated": {
+     "median": [
+      0.085,
+      0.102,
+      0.083
+     ],
+     "p90": [
+      0.217,
+      0.239,
+      0.207
+     ],
+     "pooledMedian": 0.091,
+     "pooledP90": 0.222
+    },
+    "nominal": {
+     "median": [
+      0.143,
+      0.182,
+      0.183
+     ],
+     "p90": [
+      0.374,
+      0.453,
+      0.487
+     ],
+     "pooledMedian": 0.171,
+     "pooledP90": 0.446
+    }
+   },
+   "learnedReference": {
+    "rigKnown": {
+     "median": [
+      0.007,
+      0.008,
+      0.012
+     ],
+     "p90": [
+      0.02,
+      0.026,
+      0.041
+     ],
+     "pooledMedian": 0.009,
+     "pooledP90": 0.029
+    },
+    "rigUnknown": {
+     "median": [
+      0.092,
+      0.083,
+      0.141
+     ],
+     "p90": [
+      0.205,
+      0.254,
+      0.345
+     ],
+     "pooledMedian": 0.104,
+     "pooledP90": 0.273
+    }
+   },
+   "earthPredictionError_uT": {
+    "median": 1.168,
+    "p90": 2.177
+   },
+   "calibration": [
+    {
+     "seed": 101,
+     "rms_uT": 0.16,
+     "headingError": -0.12
+    },
+    {
+     "seed": 102,
+     "rms_uT": 0.16,
+     "headingError": -0.13
+    },
+    {
+     "seed": 103,
+     "rms_uT": 2.02,
+     "headingError": -0.92
+    },
+    {
+     "seed": 104,
+     "rms_uT": 0.18,
+     "headingError": 0.21
+    }
+   ]
+  },
+  {
+   "side": "dorsal",
+   "coupling": "tight",
+   "filter": {
+    "exact": {
+     "median": [
+      0.046,
+      0.068,
+      0.068
+     ],
+     "p90": [
+      0.135,
+      0.195,
+      0.244
+     ],
+     "pooledMedian": 0.06,
+     "pooledP90": 0.181
+    },
+    "calibrated": {
+     "median": [
+      0.106,
+      0.106,
+      0.119
+     ],
+     "p90": [
+      0.214,
+      0.338,
+      0.269
+     ],
+     "pooledMedian": 0.11,
+     "pooledP90": 0.272
+    },
+    "nominal": {
+     "median": [
+      0.166,
+      0.19,
+      0.211
+     ],
+     "p90": [
+      0.388,
+      0.513,
+      0.548
+     ],
+     "pooledMedian": 0.188,
+     "pooledP90": 0.487
+    }
+   },
+   "learnedReference": {
+    "rigKnown": {
+     "median": [
+      0.038,
+      0.037,
+      0.07
+     ],
+     "p90": [
+      0.112,
+      0.13,
+      0.167
+     ],
+     "pooledMedian": 0.046,
+     "pooledP90": 0.14
+    },
+    "rigUnknown": {
+     "median": [
+      0.098,
+      0.09,
+      0.146
+     ],
+     "p90": [
+      0.224,
+      0.258,
+      0.358
+     ],
+     "pooledMedian": 0.109,
+     "pooledP90": 0.292
+    }
+   },
+   "earthPredictionError_uT": {
+    "median": 1.386,
+    "p90": 3.619
+   },
+   "calibration": [
+    {
+     "seed": 101,
+     "rms_uT": 0.87,
+     "headingError": -0.84
+    },
+    {
+     "seed": 102,
+     "rms_uT": 0.16,
+     "headingError": -0.08
+    },
+    {
+     "seed": 103,
+     "rms_uT": 3.35,
+     "headingError": -1.87
+    },
+    {
+     "seed": 104,
+     "rms_uT": 0.29,
+     "headingError": 0.21
+    }
+   ]
+  },
+  {
+   "side": "dorsal",
+   "coupling": "natural",
+   "filter": {
+    "exact": {
+     "median": [
+      0.091,
+      0.135,
+      0.135
+     ],
+     "p90": [
+      0.235,
+      0.346,
+      0.59
+     ],
+     "pooledMedian": 0.122,
+     "pooledP90": 0.368
+    },
+    "calibrated": {
+     "median": [
+      0.124,
+      0.186,
+      0.238
+     ],
+     "p90": [
+      0.335,
+      0.464,
+      0.569
+     ],
+     "pooledMedian": 0.172,
+     "pooledP90": 0.458
+    },
+    "nominal": {
+     "median": [
+      0.192,
+      0.243,
+      0.246
+     ],
+     "p90": [
+      0.424,
+      0.555,
+      0.642
+     ],
+     "pooledMedian": 0.226,
+     "pooledP90": 0.548
+    }
+   },
+   "learnedReference": {
+    "rigKnown": {
+     "median": [
+      0.092,
+      0.088,
+      0.133
+     ],
+     "p90": [
+      0.221,
+      0.258,
+      0.302
+     ],
+     "pooledMedian": 0.102,
+     "pooledP90": 0.262
+    },
+    "rigUnknown": {
+     "median": [
+      0.121,
+      0.12,
+      0.17
+     ],
+     "p90": [
+      0.303,
+      0.31,
+      0.404
+     ],
+     "pooledMedian": 0.133,
+     "pooledP90": 0.343
+    }
+   },
+   "earthPredictionError_uT": {
+    "median": 1.751,
+    "p90": 6.937
+   },
+   "calibration": [
+    {
+     "seed": 101,
+     "rms_uT": 0.27,
+     "headingError": -0.18
+    },
+    {
+     "seed": 102,
+     "rms_uT": 0.64,
+     "headingError": 0.38
+    },
+    {
+     "seed": 103,
+     "rms_uT": 1.45,
+     "headingError": -0.4
+    },
+    {
+     "seed": 104,
+     "rms_uT": 0.19,
+     "headingError": 0.22
+    }
+   ]
+  },
+  {
+   "side": "dorsal",
+   "coupling": "independent",
+   "filter": {
+    "exact": {
+     "median": [
+      0.158,
+      0.164,
+      0.298
+     ],
+     "p90": [
+      0.399,
+      0.485,
+      0.583
+     ],
+     "pooledMedian": 0.193,
+     "pooledP90": 0.503
+    },
+    "calibrated": {
+     "median": [
+      0.179,
+      0.166,
+      0.244
+     ],
+     "p90": [
+      0.396,
+      0.499,
+      0.482
+     ],
+     "pooledMedian": 0.195,
+     "pooledP90": 0.464
+    },
+    "nominal": {
+     "median": [
+      0.197,
+      0.22,
+      0.322
+     ],
+     "p90": [
+      0.458,
+      0.563,
+      0.585
+     ],
+     "pooledMedian": 0.237,
+     "pooledP90": 0.544
+    }
+   },
+   "learnedReference": {
+    "rigKnown": {
+     "median": [
+      0.107,
+      0.129,
+      0.112
+     ],
+     "p90": [
+      0.281,
+      0.332,
+      0.251
+     ],
+     "pooledMedian": 0.115,
+     "pooledP90": 0.29
+    },
+    "rigUnknown": {
+     "median": [
+      0.142,
+      0.162,
+      0.107
+     ],
+     "p90": [
+      0.321,
+      0.385,
+      0.268
+     ],
+     "pooledMedian": 0.133,
+     "pooledP90": 0.321
+    }
+   },
+   "earthPredictionError_uT": {
+    "median": 3.261,
+    "p90": 8.136
+   },
+   "calibration": [
+    {
+     "seed": 101,
+     "rms_uT": 0.33,
+     "headingError": -0.11
+    },
+    {
+     "seed": 102,
+     "rms_uT": 0.97,
+     "headingError": -0.02
+    },
+    {
+     "seed": 103,
+     "rms_uT": 0.67,
+     "headingError": 0.06
+    },
+    {
+     "seed": 104,
+     "rms_uT": 0.23,
+     "headingError": 0.22
+    }
+   ]
+  }
+ ]
+}

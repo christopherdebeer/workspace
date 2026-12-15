@@ -1,0 +1,128 @@
+# SIMCAP research programme
+Created: 2026-12-12. Last updated: 2026-12-13.
+Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
+
+## North star
+Establish what hand state is observable with minimal active sensing and passive markers, design sensing geometry and estimation jointly, and reduce time from hypothesis to reproducible evidence. Preserve uncertainty and failure cases. Build a scientific instrument, not a demo that only works under its own assumptions.
+
+## Research tracks
+| ID | Status | Question / deliverable | Acceptance / evidence gate |
+|---|---|---|---|
+| R00 | DONE (synthetic only) | v0.1 forward field and inverse baseline | Units/norm/ideal self-tests; 768 trials per strategy, nuisance sweep; archived result and exact source |
+| R01 | COMPARISON ONLY (virtual-first) | Ground the simulator in existing real GAMBIT captures; verify sensor model, units, ranges, marker sizes/locations and orientation convention | Inventory real sessions and metadata; explicit measured vs assumed parameters; hold out sessions before fitting; report real-vs-sim residuals without tuning on holdout |
+| R02 | IN PROGRESS (continuous hand, per-ring mounts, finite disc) | Continuous anatomically plausible hand, individual ring geometry, finite magnet model, configurable sensor positions and three-axis orientation | Unit and symmetry tests; compare dipole vs finite model over working distances; document geometry provenance and invalid poses |
+| R03 | IN PROGRESS (held-pose bundle calibration, synthetic) | Calibration and nuisance model: hard/soft iron, independent offsets, gradients, saturation, drift, IMU timing and bias | Ablations with independently seeded cases; separate error sources; quantify what calibration erases/retains; compare 6-axis vs 9-axis with magnetic disturbances |
+| R04 | IN PROGRESS (Jacobian rank and CRLB per layout) | Observability and topology optimization | Evaluate single, jointly observed dual, differential, array geometries; robust pairwise separability and Jacobian rank/conditioning; cost/noise/saturation penalties; evaluate candidates against locked held-out nuisance seeds and real sessions |
+| R05 | IN PROGRESS (LM tracker and learned continuous-pose estimators) | Competing inference strategies (relative, probabilistic, physics inverse, temporal, ML) | Compare exact pose/per-finger, error/abstention and confidence calibration; report held-out session/orientation/participant separately; no synthetic-to-real claim without real data |
+| R06 | IN PROGRESS (deterministic sessions, continuous truth export) | Virtual instrument and reproducible scenario runner | Save/replay raw observations and ground truth separately, seed, timestamps, model revision, truth/inferred views and benchmark output; browser/headless parity; mobile without WebBLE |
+| R07 | DEFERRED | Physical prototype and deployable native/WASM inference | Only after virtual and real-capture evidence justifies hardware changes; measure latency, memory, power, iteration loop and calibration burden; no specialized browser for normal operation |
+
+R01 and R02 may proceed in parallel; R03 depends on R01/R02 for credible parameters. R04 can begin with synthetic screening but promotion requires robust validation. R05 should not substitute complexity for poor observability. R06 supports all tracks. R07 is deliberately deferred; do not conflate browser WASM with embedded WASM.
+
+## Evaluation protocol
+- Maintain immutable raw capture, truth labels and provenance; treat calibration and preprocessing as versioned candidate transformations, not changes to original observations.
+- Fit normalization, geometry and models only on training partition; grouped splits by recording, person and relevant orientation/environment; avoid overlap leakage. Freeze validation/test seeds and data before optimizing, then check held-out real sessions.
+- Include ordinary movement/negative examples when testing intent. Exact pose, per-finger metrics, confusion, residuals (µT), abstention, uncertainty, time-to-evidence, calibration burden. For continuous pose add angular/position errors, ambiguity, stability and latency. Report denominator and conditions.
+- Optimize hardware for robust inferability rather than only ideal template separation. Keep track of added hardware cost, energy, size and observability. Compare joint measurements before discarding dimensions through differential subtraction.
+- Distinguish OBSERVED_REAL, REPORTED_HISTORICAL, SYNTHETIC_EXECUTED, PROPOSED, UNKNOWN. No promotion by attractive visualization or speculative metrics.
+
+## Lab notes contract (applies to every subsequent chat/agent)
+Before work, read research-index.md, this programme, and relevant dated notes from cell source (static/simcap/). Update this programme and the index after every material investigation or implementation, including negative results and blocked tracks. Write append-only dated raw Markdown files YYYY-MM-DD-<slug>.md; if same day/slug use a revision suffix, never overwrite prior experimental evidence. If a correction is needed add a dated correction linking the superseded claim. For reproducible runs archive raw result JSON (including seeds, configs, counts, arrays and units), source hash/commit or tree, exact commands, baseline/candidate differences, measurement method, limitations, next hypothesis and decision. Link note and raw results from index. Where possible include browser/headless check evidence. Record deployment status separately from execution or verification. Distinguish source-tree state from live deployment. Do not delete historical notes. This index/programme can evolve; dated evidence files remain intact.
+
+## Review follow-up · 12 December 2026
+The [v0.1 review](/simcap/a/2026-12-12-observatory-review.md) proposes testing whether six magnetic reference poses can predict untrained chords within real repeatability, followed by a frozen-calibration cross-session replay. R01 remains open. Record coverage, residuals and calibration time. The desktop page was exercised; the archive publication failed the deployment size limit.
+
+## 12 December 2026 · v0.2
+R01 now has a verified board-frame magnetic replay and a negative held-out compound test on one labelled session. R02 has a finite-disc field, local ring frames and explicit mount alternatives. R03/R06 now support frozen calibration, open re-zero and replay on identical synthetic observations. The geometry search still substantially underpredicts the little-finger signal. Field scale, rail censoring and independent mounting evidence remain open. [Run and source provenance](/simcap/a/2026-12-12-physical-bench.md).
+
+Archive packaging: the full original v0.1 results and v0.2 sample trace are in `research/simcap/` under their existing filenames. Lossless gzip copies are packaged for the lab. The index hashes and serves the original JSON bytes at the same asset routes. All dated Markdown remains in `static/simcap/`. Capture-fit B reaches a calibration rail; the bench marks differential and joint methods unavailable while A remains evaluable. Desktop and 390 px mobile interaction checks passed locally.
+
+[Matched replay controls](/simcap/a/2026-12-12-replay-controls.md): removing signed rail values did not rescue composition; the 71 low-motion frames across four compound holds had no full set of tilt-matched anchors. R01 needs independent matched holds. To publish under the shared package limit, the previously frozen Dialogue G2 plate manifest is also shipped as gzip; exact original source at `research/dialogue/plates-169-g2.json`, same public route and SHA-256 `7da93b2e7de377630429c066f9e2e1eefd7b465800500515464a0b4270d1198c`.
+
+## Critique follow-up · 12 December 2026
+The [critique](/simcap/a/2026-12-12-critique.md) proposes, as the next discriminating test on the existing capture, a least-squares anchor fit with neighbour-coupling terms (leave one compound out), to decide whether the six-pose calibration fails from tendon coupling of the single-flex anchors. It also proposes fitting the clipped little-finger anchor as censored, and widening the geometry search's closure range before interpreting it.
+
+13 December 2026 · [20-remount comparison](/simcap/a/2026-12-13-remount-study.md). Open-hand re-zero improves reuse. Relative sensor mismatch and spatial gradients remain the next falsification test for differential sensing. Adjacent-pair interaction fit lacks held-out identifiability on the ten measured chords.
+
+[Post-calibration sensor mismatch test](/simcap/a/2026-12-13-sensor-mismatch.md) completed. A session-fixed gain/offset shift reveals a 41/96 worst remount under the strong bounds. Spatial gradients, within-hold kinematics and real transfer remain open.
+
+## Virtual-first direction · 13 December 2026
+Owner direction: independently explore the virtual plant, sensors and estimators. Use previous real recordings only for comparison or to inform observed scales. Keep execution independent of wall time. The [virtual clock study](/simcap/a/2026-12-13-virtual-clock.md) adds seekable deterministic scenarios, headless batch evaluation and matched sampling rates. Next focus: independently sweep sensor integration, gradients and within-hold variation.
+
+[Training corpus v1](/simcap/a/2026-12-13-training-corpus.md): exposure convergence, 44 isolated rigs, trained deployable decoders. R05 now has a frozen synthetic baseline. Worst-mount diagnostics identify thumb ring tilt on seed 3107. Next virtual search should separate ring-tilt tolerance from other nuisances on fresh held-out seeds.
+
+[Direction review](/simcap/a/2026-12-13-direction-review.md) (Claude): proposes reproducing the real compound-chord failure in the plant before further virtual screening, starting R04 observability with nuisances as signal ratios, evaluating calibration policy and decoder together on locked held-out rigs, and updating the status table. tinyNeDO's self-supervised residual training may transfer to R05; its architecture does not.
+
+[Independent mounts and wear](/simcap/a/2026-12-13-wear-layout.md): use designed geometry plus persistent wear state per digit. R04 now has a held-out polarity and placement screen, and R06 can export training bursts at reproducible wear checkpoints. Local layout improvement transfers partially to a moving wrist. Contact constraints, repeated activity-dependent slips, individualized tolerances and wear-diverse decoder training remain open.
+
+
+## Continuous-pose direction · 13 December 2026
+[Independent observability review](/simcap/a/2026-12-13-continuous-observability-review.md): R04 has an exploratory continuous 6×5 Jacobian baseline and explicit single-sensor ambiguities. The binary wear-selected layout has lower median minimum singular value than neutral. Prioritise native Jacobian, collision and nuisance-aware sensor topology experiments, exact continuous truth exports (R06), then continuous inverses (R05). R01 remains comparison-only in the virtual-first programme. No deployment changed.
+
+[Continuous hand pose](/simcap/a/2026-12-13-continuous-pose.md) (Claude): a 19-joint continuous hand, with physics.mjs's binary hand as one curve through it.
+- **R04:** a native-JS Jacobian and Cramér–Rao study per sensor layout. Continuous flexion needs two sensors, two joints per finger need four, and abduction needs six; palmar rings are 3–4× tighter than dorsal.
+- **R05:** a bounded Levenberg–Marquardt solver and a temporal tracker. 14 angles track at sub-degree median error with six palm sensors facing palmar rings.
+- **R03:** a 16-pose calibration solves ring mounts, sensor offsets and gains together. It is staged, held through wrist turns, ignores railed axes, and gates on its own residual.
+- **R06:** `devtools/simcap-continuous-data.mjs` exports exact continuous truth, split by session.
+
+All synthetic. Next: a high-signal geometry family, layout optimisation on the bound, and models trained against the solver baseline on held-out sessions and mounts.
+
+[One sensor + IMU](/simcap/a/2026-12-13-single-sensor.md) (Claude, owner direction: a single palm sensor is the practical device). One magnetometer cannot recover five fingers, but it can recover three synergy coordinates: thumb, index and grasp.
+- **IMU model:** gyro bias and drift, accelerometer with linear acceleration, and a complementary filter. Heading comes from the gyro alone, and the estimator recovers it itself.
+- **On an exact synergy:** about 1° with the rig known.
+- **On a natural hand:** model error (7–44 µT from small departures) sets the floor near 0.1 flexion units median and 0.3 p90 for every estimator. A learned nearest-neighbour reference beats the physics filter by 1.2–2× on p90.
+- **Calibration:** single-sensor mount calibration is underdetermined. Training across rigs matches calibrating.
+
+`devtools/simcap-single-data.mjs` writes sessions with raw gyro, accelerometer and magnetometer inputs and full truth. Next: train models on held-out rigs, search single-sensor placement and magnet design for the model-error floor, and choose coordinates from hand-motion data.
+
+[Rings and models](/simcap/a/2026-12-13-rings-and-models.md) (Claude). Seven ring designs and MLPs trained on 300 generated sessions, tested on held-out rigs.
+- **Rings:** extra magnets do not move the natural-hand floor. An axially magnetised ring ignores ring rotation and gives 6× the signal.
+- **Models:** every learned model beats the filter with a nominal rig. Five reference poses held once at the start of a session (context) make the best deployable estimator: 0.119 median on tight hands, against 0.159 for the nominal filter and 0.054 for the filter with the rig known exactly.
+- **Limit:** per-session rig variation, not heading.
+
+[The thumb, corrected](/simcap/a/2026-12-13-thumb-anatomy.md) (Claude; the owner noticed it in Sol's render). The plant's thumb had no metacarpal and flexed like a finger. v2 adds the metacarpal, CMC opposition (palmar abduction plus pronation), flexion about the turned axis, the ring on the proximal phalanx, and continuous contact with the fingers and palm. `anatomy:'legacy'` keeps the physics.mjs thumb.
+- **Signal:** the thumb's signal per unit falls 15–26%. In 60% of poses it rests on the fingers.
+- **Separability:** the three coordinates are less separable (weakest direction 36 → 20 µT per unit).
+- **Estimators:** the local physics filter loses most; learned estimators lose 0.01–0.03. Deployable models now beat the rig-known filter on natural hands.
+- **Rings:** axial rings are the best design across rigs.
+- **Status:** all legacy-thumb numbers are superseded for the corrected hand.
+
+[Real hands](/simcap/a/2026-12-13-hand-data.md) (Claude; owner question on anatomy and range of motion). Literature constants and 565 000 real joint-angle samples (KIN-MUS UJI, 22 people, 26 daily activities).
+- **Geometry:** the plant's phalanx proportions match Melzner 2022 within ±9%. MCP extension is too short (real −25°, plant −10°).
+- **Coupling:** real M, R and L spread half as much as `natural` assumed; MCP–PIP disagreement is 1.5× larger. A fitted `measured` coupling is added. Index plus grasp is near-optimal (96.2% vs 96.8% for the best two components).
+- **Prior:** training on real people beats training on the authored hand on held-out people (.079 vs .132 dorsal, rig known). The fitted coupling closes about a third of the gap; the rest is mostly the thumb prior.
+- **Next:** a versioned v3 hand (ranges, measured coupling, real-pose prior), Ninapro DB9 for DIP and thumb.
+
+[BSL handshapes](/simcap/a/2026-12-13-bsl-handshapes.md) (Claude; owner question). 28 BSL SignBank handshapes (91% of dictionary entries) authored as joint angles, classified from one held palm reading. Fingerspelling is two-handed and out of scope.
+- **Accuracy:** about 50% over 28 handshapes, 72% for numbers 1–9 (ceiling); five enrolment examples per handshape come close to the ceiling.
+- **Limit:** how consistently a handshape is made, not sensor noise; at a quarter of the assumed variation numbers reach 98% and the inventory 80%. Thumb-only and spread-only pairs are the confusions.
+- **Next:** measured templates and variation from BSLDict clips; a sign-level eval with IMU orientation and movement.
+
+[Training on real poses](/simcap/a/2026-12-13-real-prior.md) (Claude). Session targets from KIN-MUS poses (coupling `real`, dev tools); tested on six held-out people.
+- **Models:** the context model trained on real poses scores .115/.328 on held-out people, against .170/.435 trained on synthetic hands; it beats the filter even with the rig known (.179). No gap between training people and new people.
+- **Filter:** unchanged by the prior (it has none).
+- **Ninapro DB9:** index DIP slope 0.49 confirms the literature; other DIP and thumb glove angles are unusable.
+- **Next:** mixed real + synthetic corpus; real timing from contiguous segments; thumb calibration.
+
+[BSL numbers as signs](/simcap/a/2026-12-13-bsl-signs.md) (Claude). Numbers 1–10 with the palm reading plus IMU orientation (gravity) and movement (gyro).
+- **Accuracy:** 64% → 78% with orientation → 88% with movement (ceiling); 81–82% enrolled or generic; 93–97% for a consistent signer. Orientation fixes thumb pairs (1/7, 2/8, 3/9), movement fixes 5/10; 6/8 remains.
+- **Reading:** a small sign vocabulary looks practical with one hand; body location is the missing parameter for a larger one.
+
+[Real, synthetic or mixed training](/simcap/a/2026-12-13-mixed-corpus.md) (Claude). Context model trained three ways, tested on held-out people and synthetic stress hands.
+- **Trade:** real-only is best on people (.118 vs .158) but worst on unusual hands (p90 +.05–.07); half-and-half keeps 58% of the gain at a cost of under .01 median.
+- **Recommendation:** mixed corpus by default, weighted toward real poses; stress sessions in every test set.
+
+[Context re-run](/simcap/a/2026-12-13-context-rerun.md) (Claude; answers the context audit). Raw, device-estimated and oracle calibration contexts, three seeds.
+- **Privileged calibration:** no effect; the routine finds heading to ~0.2° and gain to ~0.2%, so estimated equals oracle. Raw readings cost ~0.01.
+- **Context vs hybrid:** the context model no longer beats the hybrid (real poses: .120 vs .119 on held-out people; worse on stress hands). Hybrid is the default deployable model; the .115 headline was ~0.005 optimistic.
+- **Status:** corrects the context claims in real-poses, mixed-corpus and rings-and-models; the real-pose gain stands (.158 → .119, hybrid).
+
+
+## Evening review · 13 December 2026
+[Review and next gates](/simcap/a/2026-12-13-evening-review.md): prioritise a unified replay contract, sensor-package slip and ring mechanics, nuisance-aware single-sensor geometry, real timing/mixed corpus with fresh outer test, and gesture-level tests with IMU-only/negative controls. 1–2 mm virtual sensor displacements can be comparable to a 0.1 thumb coordinate change. [Raw screen](/simcap/a/2026-12-13-sensor-translation-screen.json). Keep six-sensor studies as upper bound and physical capture deferred. Anatomy v3 display-only. R05 now includes trained context/window/hybrid models and BSL exploratory results; the status table's 'ML not started' is stale.
+
+13 December 2026 · [Continuous target and calibration-context audit](/simcap/a/2026-12-13-target-context-audit.md). Verify achieved labels and remove privileged heading/gain from deployable context before further model selection.
+
+13 December 2026 · [Continuous fingertip recovery and ring placement](/simcap/a/2026-12-13-achieved-target-benchmark.md). Achieved labels, three calibration controls, paired wear and a distal placement tested on 36 new virtual rigs. Little-tip mean error improved by 2.18 mm (95% paired interval 1.62–2.73).
+
+13 December 2026 · [Four placements, in-motion slips and matched hand paths](/simcap/a/2026-12-13-ring-slip-review.md). On 48 new rigs the little-only distal layout had the lowest five-tip mean, 23.31 mm. Three-second histories can give identical one-palm readings with ring tips 37.14 mm apart. [Placement results](/simcap/a/2026-12-13-ring-slip.json) · [Matched paths](/simcap/a/2026-12-13-matched-paths.json).

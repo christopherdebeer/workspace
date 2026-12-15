@@ -1,0 +1,46 @@
+# SIMCAP — research archive
+Created: 2026-12-12. Last updated: 2026-12-13.
+This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. Every dated note remains available; the index and active programme are maintained.
+
+| Date (UTC) | Record | Evidence type |
+|---|---|---|
+| 2026-12-12 | [Research history, Muse/Tactile/Mochi context, owner direction](/simcap/a/2026-12-12-research-history.md) | Retrospective, reported historical, source inspection |
+| 2026-12-12 | [Magnetic Observatory v0.1: method, results, limitations](/simcap/a/2026-12-12-observatory-v0.1.md) | Executed synthetic |
+| 2026-12-12 | [Full v0.1 raw result JSON](/simcap/a/2026-12-12-observatory-v0.1-results.json) | Configs, counts, confusion matrices |
+| 2026-12-12 | [Active research programme and note protocol](/simcap/a/research-programme.md) | Living plan |
+| 2026-12-12 | [Observatory review, per-finger results and six-pose calibration hypothesis](/simcap/a/2026-12-12-observatory-review.md) · [calculations](/simcap/a/2026-12-12-observatory-review.json) | Deployed desktop UI observed; synthetic checks executed |
+| 2026-12-12 | [Physical bench v0.2, GAMBIT replay and geometry search](/simcap/a/2026-12-12-physical-bench.md) | Recorded within-session holdout, executed synthetic checks |
+| 2026-12-12 | [Rail and matched-wrist sensitivity checks](/simcap/a/2026-12-12-replay-controls.md) | Recorded; zero fully matched compound frames |
+| 2026-12-12 | [Critique of v0.1 and v0.2: signal scale, nuisance design, anchor coupling](/simcap/a/2026-12-12-critique.md) | Source inspection, executed synthetic (v0.1) |
+| 2026-12-13 | [20-remount calibration comparison](/simcap/a/2026-12-13-remount-study.md) | Executed synthetic and real design-rank check |
+| 2026-12-13 | [Post-calibration sensor mismatch](/simcap/a/2026-12-13-sensor-mismatch.md) | Paired synthetic stress test |
+| 2026-12-13 | [Virtual clock and multirate sampling](/simcap/a/2026-12-13-virtual-clock.md) | Executed synthetic |
+| 2026-12-13 | [Synthetic training corpus, decoder and exposure refinement](/simcap/a/2026-12-13-training-corpus.md) | Executed simulation and held-out synthetic rigs |
+| 2026-12-13 | [Progress and direction review; tinyNeDO applicability](/simcap/a/2026-12-13-direction-review.md) | Archive and source review, no new runs |
+| 2026-12-13 | [Independent magnet layout and wear search](/simcap/a/2026-12-13-wear-layout.md) | Executed synthetic screen and moving-wrist transfer |
+| 2026-12-13 | [Continuous observability review](/simcap/a/2026-12-13-continuous-observability-review.md) | Source review and independent numerical diagnostic |
+| 2026-12-13 | [Continuous hand pose: observability, solver, tracking, calibration, training-data generator](/simcap/a/2026-12-13-continuous-pose.md) · [observability](/simcap/a/2026-12-13-continuous-observability.json) · [solve](/simcap/a/2026-12-13-continuous-solve.json) · [tracking](/simcap/a/2026-12-13-continuous-tracking.json) · [calibration](/simcap/a/2026-12-13-continuous-calibration.json) | Executed synthetic |
+| 2026-12-13 | [One sensor + IMU: synergy hand, IMU model, filter, training-data generator](/simcap/a/2026-12-13-single-sensor.md) · [study](/simcap/a/2026-12-13-single-sensor.json) | Executed synthetic |
+| 2026-12-13 | [Ring magnet designs and trained single-sensor models](/simcap/a/2026-12-13-rings-and-models.md) · [rings](/simcap/a/2026-12-13-ring-magnets.json) · [models](/simcap/a/2026-12-13-single-models.json) | Executed synthetic, held-out sessions |
+| 2026-12-13 | [The thumb, corrected: anatomy v2 and reruns](/simcap/a/2026-12-13-thumb-anatomy.md) · [results](/simcap/a/2026-12-13-thumb-anatomy.json) | Executed synthetic; supersedes legacy-thumb numbers |
+| 2026-12-13 | [Real hands: anatomy literature and a glove dataset](/simcap/a/2026-12-13-hand-data.md) · [data](/simcap/a/2026-12-13-hand-data.json) | Literature constants; executed synthetic with real joint angles (KIN-MUS UJI) |
+| 2026-12-13 | [BSL handshapes from one hand](/simcap/a/2026-12-13-bsl-handshapes.md) · [results](/simcap/a/2026-12-13-bsl-handshapes.json) | Executed synthetic; authored handshapes (BSL SignBank inventory) |
+| 2026-12-13 | [Training on real poses](/simcap/a/2026-12-13-real-prior.md) · [results](/simcap/a/2026-12-13-real-prior.json) | Executed synthetic with real joint angles; held-out people |
+| 2026-12-13 | [BSL numbers as signs: what the IMU adds](/simcap/a/2026-12-13-bsl-signs.md) · [results](/simcap/a/2026-12-13-bsl-signs.json) | Executed synthetic; authored sign forms |
+| 2026-12-13 | [Real, synthetic or mixed training](/simcap/a/2026-12-13-mixed-corpus.md) · [results](/simcap/a/2026-12-13-mixed-corpus.json) | Executed synthetic with real joint angles; held-out people + stress hands |
+| 2026-12-13 | [The context model, re-run without privileged calibration](/simcap/a/2026-12-13-context-rerun.md) · [results](/simcap/a/2026-12-13-context-rerun.json) | Executed synthetic, three seeds; corrects context claims in real-poses, mixed-corpus, rings-and-models |
+
+Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy coordinates, R05 learned models on generated sessions, R04 single-sensor placement; R02 physical fidelity; R01 historical comparison only. Deployed desktop UI and default numerical results verified. Within-session real-data checks are available. Independent remount validation remains outstanding. [Experiment](/simcap) · [Method](/simcap/readme).
+
+- 2026-12-13 · [Anatomical display v1](/simcap/a/2026-12-13-anatomical-render.md) — display-only mesh and geometry checks.
+
+- 2026-12-13 · [Prototype photo reference and rendering v2](/simcap/a/2026-12-13-prototype-render.md) — owner photographs; display-only interpretation and dimensional caveats.
+
+- 2026-12-13 · [Anatomical render v3](/simcap/a/2026-12-13-anatomical-render-v3.md) — display-only geometry/fit checks.
+- 2026-12-13 · [Evening research review and next gates](/simcap/a/2026-12-13-evening-review.md) · [sensor translation screen](/simcap/a/2026-12-13-sensor-translation-screen.json) — archive critique and executed virtual sensitivity screen.
+
+13 December 2026 · [Continuous target and calibration-context audit](/simcap/a/2026-12-13-target-context-audit.md). Verify achieved labels and remove privileged heading/gain from deployable context before further model selection.
+
+13 December 2026 · [Continuous fingertip recovery and ring placement](/simcap/a/2026-12-13-achieved-target-benchmark.md). Achieved labels, three calibration controls, paired wear and a distal placement tested on 36 new virtual rigs. Little-tip mean error improved by 2.18 mm (95% paired interval 1.62–2.73).
+
+13 December 2026 · [Four placements, in-motion slips and matched hand paths](/simcap/a/2026-12-13-ring-slip-review.md). On 48 new rigs the little-only distal layout had the lowest five-tip mean, 23.31 mm. Three-second histories can give identical one-palm readings with ring tips 37.14 mm apart. [Placement results](/simcap/a/2026-12-13-ring-slip.json) · [Matched paths](/simcap/a/2026-12-13-matched-paths.json).

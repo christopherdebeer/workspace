@@ -5,6 +5,7 @@
 <style>
 :root{--bg:#121314;--card:rgba(24,25,27,.88);--ink:#ecebe6;--muted:#9a9c98;--edge:#3a3c40;--accent:#f2a65a;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);color-scheme:dark}
 *{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);overscroll-behavior:none;-webkit-text-size-adjust:100%;overflow:hidden}
+#captureUI[inert]{visibility:hidden}#captureUI [hidden]{display:none!important}
 button,select,input{font:inherit;color:inherit}
 button,select,.file{border:1px solid var(--edge);background:transparent;border-radius:16px;min-height:32px;padding:0 12px;font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;white-space:nowrap}
 select{background:var(--bg);max-width:100%}
@@ -29,18 +30,21 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 #pip.hidden{opacity:0}
 #pip video,#pip canvas{width:100%;display:block;background:#000;border:1px solid var(--edge)}
 #hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted);font-size:13px;text-align:center;pointer-events:none;max-width:80vw}
-.preview #panel,.preview header,.preview #pip,.preview #hint{display:none}
+.preview #panel,.preview header,.preview #hint,.preview #view,.preview #depthview{display:none}
+.preview #pip{display:block;position:fixed;inset:0;width:100%;opacity:1}
+.preview #pip video{width:100%;height:100%;object-fit:cover;border:0}
 </style>
 </head>
 <body>
+<div id="captureUI">
 <canvas id="view"></canvas>
-<header><strong>Depth Splats</strong><span id="status">starting…</span></header>
+<header><strong>Depth Splats / Capture</strong><span id="status">starting…</span></header>
 <div id="hint"></div>
 <div id="pip" class="hidden"><video id="video" playsinline muted loop crossorigin="anonymous"></video><canvas id="depthview"></canvas></div>
 <div id="panel">
  <div class="row">
   <select id="source" aria-label="Video source"><option value="">Loading takes…</option></select>
-  <label class="file">File…<input type="file" id="file" accept="video/*"></label>
+  <label class="file">File…<input type="file" id="file" accept="video/*,.json" multiple title="Choose a video and optionally its Record motion log"></label>
   <button id="camera">Camera</button>
   <button id="rec" hidden aria-pressed="false" title="Record the camera, with the phone's motion, to bake and keep">Record</button>
   <button id="save" hidden title="Save the recording and its motion log">Save take</button>
@@ -48,16 +52,18 @@ input[type=range]{width:100%;accent-color:var(--accent)}
  </div>
  <div class="row">
   <button id="play">Play</button>
-  <button id="back" class="step" aria-label="Previous frame">‹</button>
+  <button id="back" class="more step" aria-label="Previous frame">‹</button>
   <input type="range" id="time" min="0" max="1" step="0.0001" value="0" aria-label="Time">
-  <button id="fwd" class="step" aria-label="Next frame">›</button>
-  <button id="live" aria-pressed="true">Live</button>
+  <button id="fwd" class="more step" aria-label="Next frame">›</button>
+  <button id="live" class="more" aria-pressed="true">Live</button>
   <button id="bake">Bake</button>
-  <button id="setbtn" title="A persistent set built offline from many frames of two Goldberg surveys">Set</button>
+  <button hidden id="accumulate">Accumulate</button>
+  <button hidden id="setbtn">Set</button>
+  <button id="studioBtn">Return to scene</button>
  </div>
- <div class="row">
+ <div class="row more">
   <button id="edges">Edges: clean</button>
-  <button id="cover" aria-pressed="false">Coverage</button>
+  <button id="cover" aria-pressed="false">Splat opacity</button>
   <button id="drift" aria-pressed="true">Drift</button>
   <button id="facing" aria-pressed="false">Face you</button>
   <button id="pipbtn" aria-pressed="false">Source</button>
@@ -76,6 +82,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <label class="s">Bake fps<input type="range" id="fps" min="4" max="30" step="1"><output></output></label>
  </div>
 </div>
+</div>
 <script>
 // Depth Splats: a video, unfolded. Each frame goes through a monocular depth model (Depth Anything V2, small) in the
 // browser; every cell of a grid over the frame becomes a Gaussian disc at its depth, facing the camera that shot it,
@@ -85,18 +92,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 const Q = new URLSearchParams(location.search), PREVIEW = Q.has('preview');
 if (PREVIEW) document.documentElement.classList.add('preview');
 const ASSETS = '{{assets}}'.startsWith('{{') ? 'depth-splats/' : '{{assets}}';
-// Set mode: a separate viewer for the offline-built Goldberg set (depth-splats/set.js), over this page
-let setOpen = false;
-async function openSetMode() {
-  if (setOpen) return; setOpen = true;
-  const wasPlaying = typeof video !== 'undefined' && !video.paused; if (wasPlaying) video.pause();
-  const { openSet } = await import(new URL(ASSETS + 'set.js', location.href).href);
-  openSet(new URL(ASSETS, location.href).href, { set: Q.get('set') || undefined, view: Q.get('view') || undefined, frame: Q.get('frame') ?? undefined, scale: Q.get('disc') || undefined, onClose: () => { setOpen = false; } });
-}
 const MODEL = 'onnx-community/depth-anything-v2-small';
-const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1';
+const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 const HLSJS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js';
 const $ = (id) => document.getElementById(id);
+const captureRequested = Q.has('capture') || (!Q.has('studio') && ['still','edges','face','cover','grid','drift','hold'].some(k => Q.has(k)));
+$('captureUI').inert = !PREVIEW && (!captureRequested || Q.has('set'));
 const P = { grid: 320, size: 1.25, range: 6, tear: 0.1, fov: 50, detail: 392, fps: 12, drift: 3 };
 for (const k in P) if (Q.has(k) && Q.get(k) !== '' && isFinite(+Q.get(k))) P[k] = +Q.get(k);
 if (Q.has('still')) P.drift = 0;
@@ -169,10 +170,108 @@ async function run(m) {
   else d = d.slice();
   return { d, w: dims[dims.length - 1], h: dims[dims.length - 2] };
 }
+// Segmentation runs here too, so a page holds one ONNX runtime and its WebAssembly memory, not two. On a phone the
+// second runtime's memory can fail to allocate ("no available backend found ... Out of memory").
+const SEG = 'Xenova/segformer-b0-finetuned-ade-512-512';
+let segP = null;
+async function segment(m) {
+  segP ??= Promise.all([T.AutoProcessor.from_pretrained(SEG), T.AutoModelForSemanticSegmentation.from_pretrained(SEG, { dtype: 'q8', device: 'wasm' })]).catch((e) => { segP = null; throw e; });
+  const [proc, net] = await segP;
+  // On square tiles, not the whole frame squashed into the model's square: squashed, a wide frame's people come out
+  // half as wide and are missed or taken for statues. Tiles overlap; where they disagree, one that sees a moving
+  // thing wins, since a missed person costs the tracker more than a masked wall.
+  const names = net.config.id2label, moving = new Set(Object.entries(names).filter(([, s]) => /^(person|car|bus|truck|boat|motorcycle|bicycle|animal|airplane|van|ship)$/i.test(s)).map(([k]) => +k));
+  const W = m.w, H = m.h, side = Math.min(W, H), n = Math.max(1, Math.ceil((Math.max(W, H) / side - 1) * 1.5) + 1);
+  const G = 256, gh = Math.round(G * H / side), gw = Math.round(G * W / side), ids = new Uint8Array(gw * gh), seen = new Uint8Array(gw * gh);
+  const src = new OffscreenCanvas(W, H); src.getContext('2d').putImageData(new ImageData(m.px, W, H), 0, 0);
+  const tile = new OffscreenCanvas(side, side), tx = tile.getContext('2d', { willReadFrequently: true });
+  for (let k = 0; k < n; k++) {
+    const o = n === 1 ? 0 : Math.round((k * (Math.max(W, H) - side)) / (n - 1)), x0 = W >= H ? o : 0, y0 = W >= H ? 0 : o;
+    tx.drawImage(src, x0, y0, side, side, 0, 0, side, side);
+    const { logits } = await net(await proc(new T.RawImage(tx.getImageData(0, 0, side, side).data, side, side, 4)));
+    const [, C, th, tw] = logits.dims, L = logits.data, N = tw * th, t = new Uint8Array(N);
+    for (let j = 1; j < C; j++) for (let i = 0; i < N; i++) if (L[j * N + i] > L[t[i] * N + i]) t[i] = j;
+    logits.dispose?.();
+    const gx0 = Math.round((x0 / side) * G), gy0 = Math.round((y0 / side) * G);
+    for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
+      const gx = gx0 + x, gy = gy0 + y; if (gx >= gw || gy >= gh) continue;
+      const g = gy * gw + gx, v = t[Math.min(th - 1, Math.floor(((y + 0.5) * th) / G)) * tw + Math.min(tw - 1, Math.floor(((x + 0.5) * tw) / G))];
+      if (!seen[g] || (moving.has(v) && !moving.has(ids[g]))) ids[g] = v;
+      seen[g] = 1;
+    }
+  }
+  let found = null;
+  try { found = await objects(m.px, W, H, ids, gw, gh, names); } catch (e) { postMessage({ type: 'warning', message: 'Object masks unavailable: ' + ((e && e.message) || e) }); }
+  return { w: gw, h: gh, ids, names, inst: found ? found.inst : null, objects: found ? found.classes : [] };
+}
+// ─── objects: SAM2 cuts each thing SegFormer found (one box per connected region of a thing class) along its real
+// outline. The masks give the frame its objects (inst: 0 none, k the k-th, of class objects[k - 1]) and sharpen
+// the class map inside them, which is what separates people from the set.
+const SAM = 'onnx-community/sam2.1-hiera-tiny-ONNX';
+const STUFF = /^(wall|floor|ceiling|sky|road|grass|sidewalk|earth|mountain|water|sea|field|sand|path|stairs|stairway|runway|building|house|fence|railing|rug|carpet)/i;
+let samP = null, small = false, warnedSmall = false;
+async function objects(px, W, H, ids, gw, gh, names) {
+  const comp = new Int32Array(gw * gh).fill(-1), boxes = [];
+  for (let s = 0; s < gw * gh; s++) {
+    if (comp[s] >= 0 || STUFF.test(names[ids[s]] || '')) continue;
+    const k = boxes.length, q = [s];
+    let x0 = gw, y0 = gh, x1 = 0, y1 = 0, area = 0;
+    comp[s] = k;
+    while (q.length) {
+      const i = q.pop(), X = i % gw, Y = (i / gw) | 0;
+      area++; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
+      for (const j of [X > 0 ? i - 1 : -1, X < gw - 1 ? i + 1 : -1, i - gw, i + gw])
+        if (j >= 0 && j < gw * gh && comp[j] < 0 && ids[j] === ids[s]) { comp[j] = k; q.push(j); }
+    }
+    boxes.push({ box: [x0, y0, x1 + 1, y1 + 1], area, cls: ids[s] });
+  }
+  const keep = boxes.filter((b) => b.area >= 0.0015 * gw * gh).sort((a, b) => b.area - a.area).slice(0, 80);
+  const inst = new Uint8Array(gw * gh);
+  if (!keep.length) return { inst, classes: [] };
+  if (small) {
+    if (!warnedSmall) postMessage({ type: 'warning', message: 'Object masks (SAM2) skipped on this device to save memory; open with ?objects=1 to force them' });
+    warnedSmall = true;
+    return null;
+  }
+  samP ??= Promise.all([
+    T.AutoProcessor.from_pretrained(SAM),
+    T.Sam2Model.from_pretrained(SAM, backend === 'webgpu'
+      ? { device: 'webgpu', dtype: { vision_encoder: dtype === 'fp16' ? 'fp16' : 'fp32', prompt_encoder_mask_decoder: 'fp32' } }
+      : { device: 'wasm', dtype: { vision_encoder: 'q8', prompt_encoder_mask_decoder: 'q8' } }),
+  ]).catch((e) => { samP = null; throw e; });
+  const [proc, net] = await samP;
+  const sx = W / gw, sy = H / gh;
+  const inputs = await proc(new T.RawImage(px, W, H, 4).rgb(), { input_boxes: [keep.map((b) => [b.box[0] * sx, b.box[1] * sy, b.box[2] * sx, b.box[3] * sy])] });
+  const emb = await net.get_image_embeddings(inputs), IB = inputs.input_boxes.data, [rh, rw] = inputs.reshaped_input_sizes[0];
+  // (largest first, so a smaller thing in front of a larger one keeps its pixels)
+  const classes = [];
+  for (let k = 0; k < keep.length; k++) {
+    const box = new T.Tensor('float32', Float32Array.from(IB.slice(4 * k, 4 * k + 4)), [1, 1, 4]);
+    const out = await net({ ...emb, input_boxes: box });
+    const [, , M, mh, mw] = out.pred_masks.dims, iou = out.iou_scores.data;
+    let best = 0;
+    for (let j = 1; j < M; j++) if (iou[j] > iou[best]) best = j;
+    const free = () => { box.dispose?.(); for (const t of Object.values(out)) t?.dispose?.(); };
+    if (iou[best] < 0.5) { free(); continue; }
+    const mask = out.pred_masks.data, base = best * mh * mw, id = classes.length + 1, cls = keep[k].cls;
+    for (let g = 0; g < gw * gh; g++) {
+      // (the mask covers the model's 1024² input, the picture resized into its top-left rw × rh)
+      const u = Math.min(mw - 1, Math.floor((((g % gw) + 0.5) / gw) * (rw / 1024) * mw)), v = Math.min(mh - 1, Math.floor(((((g / gw) | 0) + 0.5) / gh) * (rh / 1024) * mh));
+      if (mask[base + v * mw + u] > 0) { inst[g] = id; ids[g] = cls; }
+    }
+    free();
+    classes.push(cls);
+    if (classes.length >= 255) break;
+  }
+  for (const t of Object.values(emb)) t?.dispose?.();
+  for (const t of Object.values(inputs)) t?.dispose?.();
+  return { inst, classes };
+}
 self.onmessage = async (e) => {
   const m = e.data;
   try {
-    if (m.type === 'load') { await load(m.device, m.dtype); postMessage({ type: 'ready', backend, dtype }); }
+    if (m.type === 'load') { small = !!m.small; await load(m.device, m.dtype); postMessage({ type: 'ready', backend, dtype }); }
+    else if (m.type === 'segment') { const r = await segment(m); postMessage({ type: 'seg', id: m.id, ...r }, r.inst ? [r.ids.buffer, r.inst.buffer] : [r.ids.buffer]); }
     else { const r = await run(m); postMessage({ type: 'depth', id: m.id, ...r }, [r.d.buffer]); }
   } catch (err) { postMessage({ type: 'error', id: m.id, message: String((err && err.message) || err) }); }
 };`;
@@ -184,17 +283,21 @@ function loadModel() {
       if (m.type === 'progress') status(`downloading depth model · ${Math.round(m.progress)}% of ${(m.total / 1e6).toFixed(0)} MB`);
       else if (m.type === 'loading') { backend = m.backend; dtype = m.dtype; status(`loading depth model (${backend}, ${dtype})…`); }
       else if (m.type === 'ready') { backend = m.backend; dtype = m.dtype; model = true; status(`depth model ready (${backend})`); res(); }
-      else if (m.type === 'depth') { jobs.get(m.id)?.res(m); jobs.delete(m.id); }
+      else if (m.type === 'depth' || m.type === 'seg') { jobs.get(m.id)?.res(m); jobs.delete(m.id); }
+      else if (m.type === 'warning') console.warn(m.message);
       else if (m.type === 'error') { if (m.id != null && jobs.has(m.id)) { jobs.get(m.id).rej(Error(m.message)); jobs.delete(m.id); } else { modelPromise = null; rej(Error(m.message)); } }
     };
     worker.onerror = (e) => { modelPromise = null; rej(Error(e.message || 'the depth worker failed to start')); };
-    worker.postMessage({ type: 'load', device: Q.get('device'), dtype: Q.get('dtype') });
+    // (a phone or tablet can't hold SAM2 beside the depth and class models: the tab is killed, not an error;
+    // ?objects=1 or 0 overrides)
+    const small = Q.has('objects') ? Q.get('objects') === '0' : (navigator.deviceMemory || 8) <= 4 || navigator.maxTouchPoints > 1 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    worker.postMessage({ type: 'load', device: Q.get('device'), dtype: Q.get('dtype'), small });
   });
 }
 /** the depth of a captured picture: { d: disparity Float32Array, w, h } */
-async function depthOf(snap) {
+async function depthOf(snap, ratio = aspect) {
   await loadModel();
-  const mw = Math.max(98, Math.round(P.detail / 14) * 14), mh = Math.max(98, Math.round(P.detail / aspect / 14) * 14);
+  const mw = Math.max(98, Math.round(P.detail / 14) * 14), mh = Math.max(98, Math.round(P.detail / ratio / 14) * 14);
   const c = depthOf.c ??= canvasOf(1, 1);
   c.width = mw; c.height = mh;
   const x = c.getContext('2d', { willReadFrequently: true });
@@ -204,6 +307,12 @@ async function depthOf(snap) {
   for (let i = 0; i < N; i++) for (let ch = 0; ch < 3; ch++) f[ch * N + i] = (px[i * 4 + ch] / 255 - M[ch]) / SD[ch];
   const id = ++jobId;
   return new Promise((res, rej) => { jobs.set(id, { res, rej }); worker.postMessage({ type: 'run', id, f, w: mw, h: mh }, [f.buffer]); });
+}
+/** the semantic classes of a picture (ImageData), from the same worker: { w, h, ids, names } */
+async function segmentOf(image) {
+  await loadModel();
+  const px = new Uint8ClampedArray(image.data), id = ++jobId;
+  return new Promise((res, rej) => { jobs.set(id, { res, rej }); worker.postMessage({ type: 'segment', id, px, w: image.width, h: image.height }, [px.buffer]); });
 }
 
 // ─── splats from a frame ───
@@ -272,7 +381,7 @@ function build() {
 // ─── WebGL2 ───
 const canvas = $('view');
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
-if (!gl) hint('This needs WebGL2.');
+if (!gl) { $('captureUI').inert = false; hint('This needs WebGL2.'); }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; }
 function program(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); return p; }
 // each splat: a disc facing the source camera (or you), painted with the photograph across its footprint
@@ -415,6 +524,7 @@ function sourceRect(w, h) {
 }
 function frameLoop(now) {
   requestAnimationFrame(frameLoop);
+  if (studioOpen || PREVIEW) return;
   if (baked) {
     // the depth for the video's moment (by the stored times), the colour from the video itself
     const i = nearest(baked.frames, video.currentTime);
@@ -492,7 +602,7 @@ function showStats() {
   if (backend) parts.push(backend === 'webgpu' ? 'WebGPU' : 'WebAssembly');
   if (baked) parts.push(`baked ${baked.frames.length} frames`); else if (depthMs) parts.push(`depth ${depthMs | 0} ms`);
   parts.push(`${count.toLocaleString()} splats`, `${fpsShown | 0} fps`);
-  if (S.cover && coverage != null) parts.push(`weak coverage ${(coverage * 100).toFixed(1)}%`);
+  if (S.cover && coverage != null) parts.push(`low splat opacity ${(coverage * 100).toFixed(1)}%`);
   status(parts.join(' · '));
 }
 requestAnimationFrame(frameLoop);
@@ -541,9 +651,15 @@ function seek(t) {
 }
 
 // ─── sources: a take from Rushes (its own HLS stream, same origin), a file, the camera ───
-let hls = null, stream = null;
+let hls = null, stream = null, fileMotion = null, sourceLabel = '', sourceKind = '';
+let sourceInfo = null, verifySource = null;
 async function useScript(src) { if (window.Hls) return; await new Promise((r, j) => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = j; document.head.append(s); }); }
-async function setSource(kind, url) {
+async function setSource(kind, url, motion = null, label = '') {
+  sourceKind = kind;
+  sourceInfo = null;
+  verifySource = null;
+  fileMotion = motion;
+  sourceLabel = label;
   hls?.destroy(); hls = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
   baked = null; frame = null; count = 0; norm.init = false; shownIndex = -1; geometryNew = true;
   video.removeAttribute('src'); video.srcObject = null;
@@ -560,7 +676,7 @@ async function setSource(kind, url) {
   } else video.src = url;
   if (kind === 'take') $('save').hidden = false;
   setLive(true);
-  video.play().catch(() => { $('play').textContent = 'Play'; });
+  if (!studioOpen) video.play().catch(() => { $('play').textContent = 'Play'; });
   hint(model ? '' : 'Loading the depth model the first time takes a moment.');
 }
 video.addEventListener('loadedmetadata', () => {
@@ -586,18 +702,6 @@ async function rushesTakes() {
   return Object.entries(man.items).map(([url, it]) => ({ key: it.key, label: `${titles[url] ?? 'Take'} · ${it.key} · ${Math.round(it.d)} s`, url: `${base}hls-${it.key}.m3u8` }));
 }
 
-// a frame made earlier (sample.bin: its colours and depth), so there's something to look at before the model arrives
-async function sampleFrame() {
-  const res = await fetch(ASSETS + 'sample.bin'); if (!res.ok) throw Error('no sample');
-  const b = new Uint8Array(await res.arrayBuffer()), dv = new DataView(b.buffer);
-  const gw = dv.getUint16(0, true), gh = dv.getUint16(2, true), N = gw * gh;
-  if (!gw || !gh || b.length !== 4 + N * 4) throw Error('bad sample');
-  const c = canvasOf(gw, gh), x = c.getContext('2d'), im = x.createImageData(gw, gh), n = new Float32Array(N);
-  for (let i = 0; i < N; i++) { im.data[i * 4] = b[4 + i * 3]; im.data[i * 4 + 1] = b[5 + i * 3]; im.data[i * 4 + 2] = b[6 + i * 3]; im.data[i * 4 + 3] = 255; n[i] = b[4 + N * 3 + i] / 255; }
-  x.putImageData(im, 0, 0);
-  aspect = gw / gh; resetView(); setPicture(c);
-  return { gw, gh, n, t: 0 };
-}
 window.exportFrame = () => {
   // (devtool: the current frame as sample.bin, base64)
   const { gw, gh, n } = frame, N = gw * gh, c = gridColour(gw, gh), b = new Uint8Array(4 + N * 4), dv = new DataView(b.buffer);
@@ -745,8 +849,92 @@ $('fwd').onclick = () => stepFrame(1);
 $('time').oninput = (e) => { if (video.duration) video.currentTime = e.target.value * video.duration; };
 $('live').onclick = () => setLive(!S.live || !!baked);
 $('bake').onclick = bake;
-$('setbtn').onclick = openSetMode;
-if (Q.has('set')) openSetMode();
+let studioOpen = false, videoStarted = false;
+async function openGoldbergA() {
+  const response = await fetch(ASSETS + 'set.json');
+  if (!response.ok) throw Error('Could not load the Goldberg survey');
+  const { videos } = await response.json();
+  $('source').value = '';
+  const source = videos.A;
+  await setSource('file', source.url, null, 'Goldberg A');
+  sourceInfo = source;
+  // Playback streams immediately. Only a build that uses external observation layers needs the fingerprint.
+  if (source.layers?.length) verifySource = async () => {
+    const { matchesVideo } = await import(new URL(ASSETS + 'pipeline.js',location.href).href);
+    const response = await fetch(source.url);
+    return response.ok && await matchesVideo(await response.blob(),source.sha256);
+  };
+}
+async function registeredSource() {
+  const source = sourceInfo;
+  if (!verifySource) return source;
+  const verified = await verifySource().catch(() => false);
+  if (source !== sourceInfo) return null;
+  verifySource = null;
+  sourceInfo = verified ? source : null;
+  return sourceInfo;
+}
+async function studio(stage = 'set', preset,follow=false) {
+  if(typeof recorder!=='undefined'&&recorder?.state==='recording'){status('Finish recording before building a set');return;}
+  if(bakeState){status('Finish the bake first');return;}
+  studioOpen = true;
+  $('captureUI').inert = true;
+  video.pause();
+  try {
+    const {openStudio} = await import(new URL(ASSETS + 'studio.js', location.href).href);
+    const assetBase = new URL(ASSETS, location.href);
+    const depth = im => depthOf({c: im}, im.width / im.height);
+    await openStudio({
+      video, sources: $('source'), openVideoFiles, camera: openCamera,
+      seekableFile: () => (sourceKind === 'file' || sourceKind === 'take') && Number.isFinite(video.duration),
+      segment: segmentOf,
+      openSample: openGoldbergA,
+      sourceInfo: registeredSource,
+      loadSources: () => { if (!videoStarted) startVideo(false); },
+      choose: url => setSource('hls',url), stage, preset, follow, requestedFrame: Q.get('frame'), requestedView: Q.get('view'), depth,
+      build: async (preset, status,options={}) => {
+        const {buildVideoSet} = await import(new URL('pipeline.js', assetBase));
+        if (!preset && video.readyState < 2) throw Error('Choose a video in Capture first');
+        const motion = video.src === take?.url ? take.log : fileMotion;
+        const maps=new Map(),start=video.currentTime;
+        const cachedDepth=(im,t)=>{
+          if(!options.follow&&!preset&&baked?.frames.length&&Number.isFinite(t)){
+            const b=baked.frames[nearest(baked.frames,t)];
+            if(Math.abs(b.t-t)<.001)return {w:baked.gw,h:baked.gh,d:Float32Array.from(b.n,x=>x/65535),origin:'Bake'};
+          }
+          return depth(im);
+        };
+        // Seek the colour to the actual baked timestamp. Never attach a nearby
+        // depth map to a different decoded picture during free playback.
+        const sampleTime=t=>{
+          if(!baked?.frames.length)return t;
+          const b=baked.frames[nearest(baked.frames,t)];
+          return Math.abs(t-b.t)<=.51/baked.fps?b.t:t;
+        };
+        const solve=(supplied,report)=>buildVideoSet({video,preset,base:assetBase,log:preset?null:motion,fov:P.fov,status:report,depth:cachedDepth,segment:segmentOf,supplied,maps,sampleTime,startTime:options.startTime,requiredTimes:options.requiredTimes,layerKeys:options.layerKeys,prepareSeg:options.prepareSeg,sampled:options.sampled,fixed:options.fixed,progress:options.progress,stopped:options.follow?undefined:options.stopped});
+        if(options.follow){
+          const {followVideo}=await import(new URL('performance.js',assetBase));
+          return followVideo(video,async(frames,report)=>{const r=await solve(frames,report);await options.progress(r.views);return r},options.stopped,status,options.preview);
+        }
+        try{return await solve(null,status)}finally{if(!preset&&Number.isFinite(video.duration))video.currentTime=start}
+
+      },
+      capture: () => {
+        if (video.readyState < 2) return null;
+        const {c, t} = capture();
+        return {
+          im: c,
+          name: `${sourceLabel || 'Video'} · ${t.toFixed(3)} s`,
+          source: {time: t, take: sourceLabel ? null : Q.get('take'), label: sourceLabel || $('source').selectedOptions[0]?.textContent},
+        };
+      },
+      close: () => { studioOpen = false; $('captureUI').inert = false; $('studioBtn').focus(); if (!videoStarted) startVideo(); }
+    });
+  } catch(e) {studioOpen=false; $('captureUI').inert=false; status('Studio · '+e.message); console.error(e);}
+}
+$('studioBtn').onclick=()=>studio('view');
+$('accumulate').onclick=()=>studio('set',null,true);
+$('setbtn').onclick=()=>studio('set');
 $('reset').onclick = sourceCamera;
 $('more').onclick = (e) => { const o = $('panel').classList.toggle('closed'); e.target.setAttribute('aria-pressed', String(!o)); };
 $('edges').onclick = (e) => { S.edges = EDGES[(EDGES.indexOf(S.edges) + 1) % EDGES.length]; e.target.textContent = 'Edges: ' + S.edges; dirty = true; };
@@ -759,12 +947,32 @@ $('facing').onclick = (e) => { S.face = !S.face; e.target.setAttribute('aria-pre
 $('facing').setAttribute('aria-pressed', String(S.face));
 $('pipbtn').onclick = (e) => { const h = $('pip').classList.toggle('hidden'); e.target.setAttribute('aria-pressed', String(!h)); drawDepth(); };
 $('sound').onclick = (e) => { video.muted = !video.muted; e.target.setAttribute('aria-pressed', String(!video.muted)); };
-$('camera').onclick = () => { motionPermission(); setSource('camera').catch((e) => status('no camera: ' + e.message)); };
+function openCamera() { motionPermission(); return setSource('camera'); }
+$('camera').onclick = () => openCamera().catch((e) => status('no camera: ' + e.message));
 $('rec').onclick = () => (recorder ? stopRecording() : startRecording());
 $('save').onclick = saveTake;
 $('hold').onclick = () => setHold(!S.hold);
 if (Q.has('hold')) setHold(true);
-$('file').onchange = (e) => { const f = e.target.files[0]; if (f) { $('source').value = ''; setSource('file', URL.createObjectURL(f)); } };
+async function openVideoFiles(files) {
+  const logs = files.filter(f => f.name.toLowerCase().endsWith('.json'));
+  const clips = files.filter(f => !logs.includes(f));
+  if (clips.length !== 1 || logs.length > 1) throw Error('Choose one video and optionally its .motion.json');
+  const motion = logs.length ? JSON.parse(await logs[0].text()) : null;
+  if (motion && (!Array.isArray(motion.frames) || !Array.isArray(motion.motion) || !Array.isArray(motion.orientation))) throw Error('Choose a Record motion log');
+  $('source').value = '';
+  await setSource('file', URL.createObjectURL(clips[0]), motion);
+  const src = video.src;
+  try {
+    const { videos } = await (await fetch(ASSETS + 'set.json')).json();
+    const candidates = Object.values(videos).filter(v => v.layers && v.bytes === clips[0].size);
+    if (candidates.length) {
+      const digest = await crypto.subtle.digest('SHA-256', await clips[0].arrayBuffer());
+      const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+      if (video.src === src) sourceInfo = candidates.find(v => v.sha256 === hash) || null;
+    }
+  } catch { /* A local video can always be used without a channel catalogue. */ }
+}
+$('file').onchange = (e) => openVideoFiles([...e.target.files]).catch((e) => status(e.message));
 $('source').onchange = (e) => { const o = e.target.selectedOptions[0]; if (o?.value) setSource(o.dataset.kind, o.value); };
 const LABELS = { grid: (v) => v, size: (v) => (+v).toFixed(2), range: (v) => v + '×', tear: (v) => Math.round(v * 100) + '%', fov: (v) => v + '°', detail: (v) => v, drift: (v) => (+v ? '±' + v + '°' : 'off'), fps: (v) => v };
 for (const k of Object.keys(LABELS)) {
@@ -781,21 +989,35 @@ for (const k of Object.keys(LABELS)) {
 }
 $('panel').classList.add('closed');
 
-// ─── start: the sample frame now, the takes list, then the chosen take (and the model) ───
+// The gallery plays the source clip. Scene geometry is built on demand.
 (async () => {
-  try { frame = await sampleFrame(); dirty = true; status('a frame made earlier · choose a take to unfold'); } catch { status('choose a video'); }
-  if (PREVIEW) return;
+  if (PREVIEW) {
+    video.poster = ASSETS + 'goldberg-a.jpg';
+    if (!Q.has('still')) {
+      try { await openGoldbergA(); } catch (e) { status(e.message); }
+    }
+    return;
+  }
+  if (Q.has('set')) await studio('set', ['A','B','AB'].includes(Q.get('set')) ? Q.get('set') : 'A');
+  else if (captureRequested) await startVideo();
+  else {
+    if (Q.has('src') || Q.has('take')) startVideo(false);
+    await studio('legacy');
+  }
+})();
+async function startVideo(defaultTake = true) {
+  videoStarted=true;
   try {
+    if (Q.get('src') && !video.srcObject && !video.getAttribute('src')) await setSource('file', Q.get('src'));
     // (just after a deploy the cell can be slow to answer its first asks: try once more)
     const takes = await rushesTakes().catch(() => new Promise((r) => setTimeout(r, 2500)).then(rushesTakes)), sel = $('source');
     sel.innerHTML = '<option value="">Rushes take…</option>' + takes.map((t) => `<option data-kind="hls" value="${t.url}">${t.label.replace(/</g, '&lt;')}</option>`).join('');
-    const want = Q.get('take') ?? (Q.has('src') ? null : '17179ca1'), t = takes.find((x) => x.key === want);
-    if (Q.get('src')) setSource('file', Q.get('src'));
-    else if (t) { sel.value = t.url; setSource('hls', t.url); }
+    if(video.srcObject || video.getAttribute('src'))return;
+    const want = Q.get('take') ?? (defaultTake && !Q.has('src') ? '17179ca1' : null), t = takes.find((x) => x.key === want);
+    if (t) { sel.value = t.url; await setSource('hls', t.url); }
   } catch (e) {
     console.warn(e); $('source').innerHTML = '<option value="">No Rushes takes found</option>';
-    if (Q.get('src')) setSource('file', Q.get('src'));
   }
-})();
+}
 </script>
 </body></html>

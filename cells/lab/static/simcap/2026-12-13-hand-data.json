@@ -1,0 +1,637 @@
+{
+ "date": "2026-12-13",
+ "literature": {
+  "boneLength_pctHandLength_Melzner2022": {
+   "n": 71,
+   "thumb": [
+    23.38,
+    15.76,
+    11.52
+   ],
+   "index": [
+    34.82,
+    20.27,
+    11.75,
+    8.82
+   ],
+   "middle": [
+    33.41,
+    22.54,
+    14.31,
+    9.3
+   ],
+   "ring": [
+    29.48,
+    21.05,
+    13.62,
+    9.54
+   ],
+   "little": [
+    27.81,
+    16.72,
+    9.56,
+    8.43
+   ],
+   "note": "metacarpal first for the fingers; thumb MC, PP, DP"
+  },
+  "handLength_mm_ANSURII": {
+   "men": [
+    193.3,
+    9.9
+   ],
+   "women": [
+    181.1,
+    10.1
+   ]
+  },
+  "handBreadth_mm_ANSURII": {
+   "men": [
+    88.3,
+    4.4
+   ],
+   "women": [
+    78.2,
+    3.8
+   ]
+  },
+  "activeROM_deg_MohamedIbrahim2024": {
+   "n": 195,
+   "MCP_flex": [
+    85,
+    87
+   ],
+   "MCP_ext": [
+    22,
+    26
+   ],
+   "PIP_flex": [
+    92,
+    97
+   ],
+   "DIP_flex": [
+    82,
+    85
+   ]
+  },
+  "thumbROM_deg_Jenkins1998": {
+   "MP_flex": 59,
+   "IP_flex": 67
+  },
+  "functionalROM_deg_Bain2015": {
+   "MCP": [
+    19,
+    71
+   ],
+   "PIP": [
+    23,
+    87
+   ],
+   "DIP": [
+    10,
+    64
+   ]
+  },
+  "DIPperPIP_slope_RodaSales2022": {
+   "freeMotion": [
+    0.52,
+    0.75,
+    0.52,
+    0.8
+   ],
+   "ADL_R2": [
+    0.48,
+    0.69
+   ]
+  },
+  "individuationIndex_HagerRossSchieber2000": {
+   "thumb": 0.983,
+   "index": 0.982,
+   "middle": 0.937,
+   "ring": 0.907,
+   "little": 0.943
+  },
+  "thumbCMC_axes_Crisco2015": {
+   "angleBetween_deg": [
+    124,
+    19
+   ],
+   "offset_mm": [
+    9.2,
+    2.5
+   ]
+  },
+  "synergies": {
+   "Santello1998": "2 PCs ~84%, 3 PCs ~90% (imagined grasps)",
+   "JarqueBou2019": "3 synergies > 50% (ADL)"
+  }
+ },
+ "model": {
+  "segment_vs_Melzner_mm": {
+   "impliedHandLength": 195.2,
+   "thumb": [
+    [
+     44,
+     45.6
+    ],
+    [
+     33,
+     30.8
+    ],
+    [
+     24,
+     22.5
+    ]
+   ],
+   "index": [
+    [
+     40,
+     39.6
+    ],
+    [
+     24,
+     22.9
+    ],
+    [
+     17,
+     17.2
+    ]
+   ],
+   "middle": [
+    [
+     44,
+     44
+    ],
+    [
+     28,
+     27.9
+    ],
+    [
+     19,
+     18.2
+    ]
+   ],
+   "ring": [
+    [
+     41,
+     41.1
+    ],
+    [
+     25,
+     26.6
+    ],
+    [
+     18,
+     18.6
+    ]
+   ],
+   "little": [
+    [
+     32,
+     32.6
+    ],
+    [
+     20,
+     18.7
+    ],
+    [
+     15,
+     16.5
+    ]
+   ],
+   "note": "[model, Melzner scaled so the middle proximal phalanx matches]; phalanges only for fingers"
+  },
+  "COUPLING": {
+   "tight": {
+    "finger": 0.05,
+    "joint": 3,
+    "abd": 2
+   },
+   "natural": {
+    "finger": 0.15,
+    "joint": 8,
+    "abd": 5
+   },
+   "measured": {
+    "finger": 0.076,
+    "joint": 12.5,
+    "abd": 5
+   }
+  }
+ },
+ "kinmusStats": {
+  "fingerFlexion_p5_p50_p95": {
+   "index": [
+    0.03,
+    0.38,
+    0.74
+   ],
+   "middle": [
+    0.02,
+    0.52,
+    0.85
+   ],
+   "ring": [
+    -0.02,
+    0.49,
+    0.91
+   ],
+   "little": [
+    -0.05,
+    0.41,
+    0.91
+   ]
+  },
+  "graspResidual_sd": [
+   0.082,
+   0.041,
+   0.081
+  ],
+  "graspResidual_sd_pooled": 0.076,
+  "indexMinusGrasp_sd": 0.183,
+  "mcpPipDisagreement_sd_deg": [
+   13.0,
+   13.0,
+   11.8,
+   11.6
+  ],
+  "mcpPipDisagreement_mean_deg": [
+   -6.5,
+   -2.8,
+   -10.3,
+   -5.9
+  ],
+  "relativeAbduction_sd_deg": [
+   8.7,
+   6.2,
+   5.7
+  ],
+  "fingerFlexion_betweenSubjectMean_sd": [
+   0.038,
+   0.032,
+   0.035,
+   0.042
+  ],
+  "fingerFlexion_withinSubject_sd": [
+   0.22,
+   0.244,
+   0.277,
+   0.295
+  ],
+  "fingerPCA_varianceExplained": [
+   0.878,
+   0.968,
+   0.992,
+   1.0
+  ],
+  "fingerPCA_loadings": [
+   [
+    -0.36,
+    -0.48,
+    -0.56,
+    -0.57
+   ],
+   [
+    -0.81,
+    -0.22,
+    0.2,
+    0.5
+   ],
+   [
+    -0.44,
+    0.64,
+    0.3,
+    -0.55
+   ],
+   [
+    -0.12,
+    0.56,
+    -0.75,
+    0.34
+   ]
+  ],
+  "fingers_varianceCaptured_byIndexAndGrasp": 0.962,
+  "fingers_varianceCaptured_byBest2PCs": 0.968,
+  "hand16_PCA_varianceExplained_first5": [
+   0.483,
+   0.633,
+   0.722,
+   0.789,
+   0.851
+  ],
+  "thumb_CMC1_A_p5_p50_p95": [
+   4.3,
+   13.8,
+   22.4
+  ],
+  "thumb_CMC1_F_p5_p50_p95": [
+   -35.0,
+   1.8,
+   27.0
+  ],
+  "thumb_MCP1_F_p5_p50_p95": [
+   -20.1,
+   -2.8,
+   13.3
+  ],
+  "thumb_IP1_F_p5_p50_p95": [
+   -29.3,
+   1.8,
+   33.5
+  ],
+  "thumb_corr_with_grasp": {
+   "CMC1_A": 0.3,
+   "CMC1_F": 0.02,
+   "MCP1_F": 0.05,
+   "IP1_F": 0.08
+  },
+  "index_corr_with_grasp": 0.74,
+  "n": 564894,
+  "subjects": 22
+ },
+ "replay": {
+  "date": "2026-12-13",
+  "source": "KIN-MUS UJI (Jarque-Bou et al. 2019, Sci Data 6:270, CC BY 4.0), every 10th sample",
+  "train": "20 000 static readings",
+  "test": "1 500 poses of subjects 17\u201322",
+  "coverage": {
+   "outsideRange": {
+    "thumb.cmc": 0.028,
+    "thumb.opp": 0.044,
+    "thumb.ip": 0.044,
+    "index.mcp": 0.046,
+    "index.pip": 0.015,
+    "index.dip": 0,
+    "index.abd": 0.09,
+    "middle.mcp": 0.028,
+    "middle.pip": 0.004,
+    "middle.dip": 0,
+    "middle.abd": 0,
+    "ring.mcp": 0.041,
+    "ring.pip": 0.01,
+    "ring.dip": 0,
+    "ring.abd": 0.023,
+    "little.mcp": 0.037,
+    "little.pip": 0.018,
+    "little.dip": 0.002,
+    "little.abd": 0.086
+   },
+   "thumbInContact": 0.138
+  },
+  "rows": [
+   {
+    "side": "dorsal",
+    "train": "real",
+    "test": "held-out people (subjects 17\u201322)",
+    "rigKnown": {
+     "median": [
+      0.098,
+      0.097,
+      0.059
+     ],
+     "p90": [
+      0.354,
+      0.268,
+      0.156
+     ],
+     "pooledMedian": 0.079,
+     "pooledP90": 0.266
+    },
+    "rigUnknown": {
+     "median": [
+      0.147,
+      0.12,
+      0.088
+     ],
+     "p90": [
+      0.417,
+      0.287,
+      0.228
+     ],
+     "pooledMedian": 0.114,
+     "pooledP90": 0.315
+    }
+   },
+   {
+    "side": "dorsal",
+    "train": "natural",
+    "test": "held-out people (subjects 17\u201322)",
+    "rigKnown": {
+     "median": [
+      0.21,
+      0.148,
+      0.084
+     ],
+     "p90": [
+      0.506,
+      0.357,
+      0.233
+     ],
+     "pooledMedian": 0.132,
+     "pooledP90": 0.384
+    },
+    "rigUnknown": {
+     "median": [
+      0.222,
+      0.166,
+      0.111
+     ],
+     "p90": [
+      0.544,
+      0.407,
+      0.265
+     ],
+     "pooledMedian": 0.153,
+     "pooledP90": 0.426
+    },
+    "selfTestRigKnown": {
+     "median": [
+      0.14,
+      0.145,
+      0.121
+     ],
+     "p90": [
+      0.389,
+      0.358,
+      0.303
+     ],
+     "pooledMedian": 0.133,
+     "pooledP90": 0.35
+    }
+   },
+   {
+    "side": "dorsal",
+    "train": "measured",
+    "test": "held-out people (subjects 17\u201322)",
+    "rigKnown": {
+     "median": [
+      0.159,
+      0.137,
+      0.08
+     ],
+     "p90": [
+      0.487,
+      0.326,
+      0.214
+     ],
+     "pooledMedian": 0.115,
+     "pooledP90": 0.365
+    },
+    "rigUnknown": {
+     "median": [
+      0.184,
+      0.161,
+      0.104
+     ],
+     "p90": [
+      0.526,
+      0.421,
+      0.262
+     ],
+     "pooledMedian": 0.141,
+     "pooledP90": 0.416
+    },
+    "selfTestRigKnown": {
+     "median": [
+      0.139,
+      0.135,
+      0.093
+     ],
+     "p90": [
+      0.43,
+      0.343,
+      0.247
+     ],
+     "pooledMedian": 0.119,
+     "pooledP90": 0.348
+    }
+   },
+   {
+    "side": "palmar",
+    "train": "real",
+    "test": "held-out people (subjects 17\u201322)",
+    "rigKnown": {
+     "median": [
+      0.101,
+      0.098,
+      0.059
+     ],
+     "p90": [
+      0.358,
+      0.263,
+      0.165
+     ],
+     "pooledMedian": 0.08,
+     "pooledP90": 0.263
+    },
+    "rigUnknown": {
+     "median": [
+      0.132,
+      0.118,
+      0.088
+     ],
+     "p90": [
+      0.407,
+      0.285,
+      0.228
+     ],
+     "pooledMedian": 0.111,
+     "pooledP90": 0.311
+    }
+   },
+   {
+    "side": "palmar",
+    "train": "natural",
+    "test": "held-out people (subjects 17\u201322)",
+    "rigKnown": {
+     "median": [
+      0.155,
+      0.114,
+      0.088
+     ],
+     "p90": [
+      0.498,
+      0.311,
+      0.235
+     ],
+     "pooledMedian": 0.109,
+     "pooledP90": 0.367
+    },
+    "rigUnknown": {
+     "median": [
+      0.162,
+      0.164,
+      0.123
+     ],
+     "p90": [
+      0.503,
+      0.39,
+      0.305
+     ],
+     "pooledMedian": 0.147,
+     "pooledP90": 0.4
+    },
+    "selfTestRigKnown": {
+     "median": [
+      0.156,
+      0.14,
+      0.109
+     ],
+     "p90": [
+      0.415,
+      0.365,
+      0.269
+     ],
+     "pooledMedian": 0.13,
+     "pooledP90": 0.356
+    }
+   },
+   {
+    "side": "palmar",
+    "train": "measured",
+    "test": "held-out people (subjects 17\u201322)",
+    "rigKnown": {
+     "median": [
+      0.13,
+      0.114,
+      0.077
+     ],
+     "p90": [
+      0.471,
+      0.307,
+      0.222
+     ],
+     "pooledMedian": 0.101,
+     "pooledP90": 0.337
+    },
+    "rigUnknown": {
+     "median": [
+      0.148,
+      0.155,
+      0.117
+     ],
+     "p90": [
+      0.5,
+      0.382,
+      0.288
+     ],
+     "pooledMedian": 0.137,
+     "pooledP90": 0.389
+    },
+    "selfTestRigKnown": {
+     "median": [
+      0.137,
+      0.129,
+      0.085
+     ],
+     "p90": [
+      0.427,
+      0.343,
+      0.214
+     ],
+     "pooledMedian": 0.109,
+     "pooledP90": 0.344
+    }
+   }
+  ]
+ }
+}

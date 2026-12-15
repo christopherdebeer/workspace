@@ -1,0 +1,147 @@
+{
+  "grid": {
+    "side": [
+      "dorsal",
+      "palmar"
+    ],
+    "sensorY": [
+      15,
+      25,
+      35,
+      45,
+      55
+    ],
+    "sensorZ": [
+      4,
+      9,
+      14,
+      19,
+      24
+    ],
+    "closure": [
+      0.8,
+      0.9,
+      1,
+      1.1,
+      1.2
+    ]
+  },
+  "target": [
+    443.94544944643593,
+    1163.5856184118854,
+    1158.9400748081443,
+    827.1483611159757,
+    3294.9955888698382
+  ],
+  "valid": 248,
+  "invalid": 2,
+  "baseline": {
+    "config": {
+      "side": "dorsal",
+      "polarity": "mixed",
+      "coupling": 0,
+      "remount": 0,
+      "tilt": 0,
+      "handRoll": 0,
+      "handPitch": 0,
+      "handYaw": 0,
+      "baseline": 28,
+      "sensorY": 33,
+      "sensorZ": 10,
+      "closure": 1,
+      "selected": 3,
+      "noise": 0.5,
+      "field": "cylinder",
+      "seed": 17
+    },
+    "predictions": [
+      105.77696635821728,
+      82.47144580131335,
+      80.51417738786871,
+      94.44342762427226,
+      117.64144313992392
+    ],
+    "loss": 2.5294067598351253
+  },
+  "best": {
+    "config": {
+      "side": "palmar",
+      "polarity": "mixed",
+      "coupling": 0,
+      "remount": 0,
+      "tilt": 0,
+      "handRoll": 0,
+      "handPitch": 0,
+      "handYaw": 0,
+      "baseline": 28,
+      "sensorY": 45,
+      "sensorZ": 14,
+      "closure": 1.2,
+      "selected": 3,
+      "noise": 0.5,
+      "field": "cylinder",
+      "seed": 17
+    },
+    "predictions": [
+      174.48725367816158,
+      493.1455301331003,
+      1006.4144766236662,
+      1123.089759465049,
+      493.9517663931753
+    ],
+    "loss": 1.03187538589665
+  },
+  "baselineCompounds": [
+    {
+      "mask": 31,
+      "recordedDelta": 885.9873426299648,
+      "simulatedDelta": 174.8142732761357,
+      "absoluteMagnitudeError": 711.1730693538291
+    },
+    {
+      "mask": 3,
+      "recordedDelta": 750.2461649317792,
+      "simulatedDelta": 127.45583896493501,
+      "absoluteMagnitudeError": 622.7903259668442
+    },
+    {
+      "mask": 24,
+      "recordedDelta": 502.5496587366341,
+      "simulatedDelta": 72.68478139039,
+      "absoluteMagnitudeError": 429.8648773462441
+    },
+    {
+      "mask": 28,
+      "recordedDelta": 1721.8378211852116,
+      "simulatedDelta": 75.37503473693992,
+      "absoluteMagnitudeError": 1646.4627864482718
+    }
+  ],
+  "candidateCompounds": [
+    {
+      "mask": 31,
+      "recordedDelta": 885.9873426299648,
+      "simulatedDelta": 384.8455703114329,
+      "absoluteMagnitudeError": 501.14177231853193
+    },
+    {
+      "mask": 3,
+      "recordedDelta": 750.2461649317792,
+      "simulatedDelta": 322.5554362478596,
+      "absoluteMagnitudeError": 427.6907286839196
+    },
+    {
+      "mask": 24,
+      "recordedDelta": 502.5496587366341,
+      "simulatedDelta": 1114.2801652288936,
+      "absoluteMagnitudeError": 611.7305064922595
+    },
+    {
+      "mask": 28,
+      "recordedDelta": 1721.8378211852116,
+      "simulatedDelta": 675.0195700605163,
+      "absoluteMagnitudeError": 1046.8182511246953
+    }
+  ],
+  "criterion": "Equal-weight RMS log ratio of five single-finger field-change magnitudes in µT. Open baseline subtracted. No compound samples in fitting. Magnitudes discard board-to-hand rotation. Repeated analysis of one known recording; no independent validation."
+}

@@ -1,0 +1,188 @@
+{
+  "fit": "Empty depth fit · 173 static check landmarks · median error 13.4% · 90th percentile 36.8%",
+  "calibration": "axial distance · inverse depth slope 0.9668, shift 0.0369 · 463 fit landmarks",
+  "rows": [
+    {
+      "angle": -6,
+      "present": true,
+      "combined": {
+        "source": 386967,
+        "observations": 54893,
+        "prediction": 29371,
+        "unknown": 52033
+      },
+      "openingOnly": {
+        "source": 386967,
+        "observations": 0,
+        "prediction": 62980,
+        "unknown": 73317
+      }
+    },
+    {
+      "angle": -6,
+      "present": false,
+      "combined": {
+        "source": 371383,
+        "observations": 59657,
+        "prediction": 38201,
+        "unknown": 54023
+      },
+      "openingOnly": {
+        "source": 371383,
+        "observations": 0,
+        "prediction": 75048,
+        "unknown": 76833
+      }
+    },
+    {
+      "angle": -3,
+      "present": true,
+      "combined": {
+        "source": 436320,
+        "observations": 35535,
+        "prediction": 21383,
+        "unknown": 30026
+      },
+      "openingOnly": {
+        "source": 436320,
+        "observations": 0,
+        "prediction": 44471,
+        "unknown": 42473
+      }
+    },
+    {
+      "angle": -3,
+      "present": false,
+      "combined": {
+        "source": 404330,
+        "observations": 49046,
+        "prediction": 38978,
+        "unknown": 30910
+      },
+      "openingOnly": {
+        "source": 404330,
+        "observations": 0,
+        "prediction": 74646,
+        "unknown": 44288
+      }
+    },
+    {
+      "angle": 0,
+      "present": true,
+      "combined": {
+        "source": 523264,
+        "observations": 0,
+        "prediction": 0,
+        "unknown": 0
+      },
+      "openingOnly": {
+        "source": 523264,
+        "observations": 0,
+        "prediction": 0,
+        "unknown": 0
+      }
+    },
+    {
+      "angle": 0,
+      "present": false,
+      "combined": {
+        "source": 469284,
+        "observations": 31117,
+        "prediction": 22750,
+        "unknown": 113
+      },
+      "openingOnly": {
+        "source": 469284,
+        "observations": 0,
+        "prediction": 53826,
+        "unknown": 154
+      }
+    },
+    {
+      "angle": 3,
+      "present": true,
+      "combined": {
+        "source": 433960,
+        "observations": 48867,
+        "prediction": 28787,
+        "unknown": 11650
+      },
+      "openingOnly": {
+        "source": 433960,
+        "observations": 0,
+        "prediction": 59079,
+        "unknown": 30225
+      }
+    },
+    {
+      "angle": 3,
+      "present": false,
+      "combined": {
+        "source": 399458,
+        "observations": 68911,
+        "prediction": 43081,
+        "unknown": 11814
+      },
+      "openingOnly": {
+        "source": 399458,
+        "observations": 0,
+        "prediction": 88940,
+        "unknown": 34866
+      }
+    },
+    {
+      "angle": 6,
+      "present": true,
+      "combined": {
+        "source": 381045,
+        "observations": 78528,
+        "prediction": 44145,
+        "unknown": 19546
+      },
+      "openingOnly": {
+        "source": 381045,
+        "observations": 0,
+        "prediction": 92142,
+        "unknown": 50077
+      }
+    },
+    {
+      "angle": 6,
+      "present": false,
+      "combined": {
+        "source": 354229,
+        "observations": 95614,
+        "prediction": 53504,
+        "unknown": 19917
+      },
+      "openingOnly": {
+        "source": 354229,
+        "observations": 0,
+        "prediction": 106705,
+        "unknown": 62330
+      }
+    }
+  ],
+  "masks": [
+    53980,
+    53846,
+    15533,
+    13111,
+    10719
+  ],
+  "observed": {
+    "source": 469284,
+    "observations": 31117,
+    "prediction": 0,
+    "unknown": 22863
+  },
+  "predicted": {
+    "source": 0,
+    "observations": 0,
+    "prediction": 518240,
+    "unknown": 5024
+  },
+  "width": 1024,
+  "height": 511,
+  "glError": 0
+}

@@ -26,6 +26,7 @@ export interface Experiment {
 }
 
 export const EXPERIMENTS: Experiment[] = [
+  { id: 'simcap', title: 'SIMCAP · magnetic observatory', group: 'Perception', tags: ['hci'], blurb: 'Five passive finger magnets, one palm sensor: a virtual observation and inverse-inference bench. Compare fixed-reference, attitude-corrected and differential measurements over seeded held-out orientations; vary noise, offsets, magnet displacement and sensor clipping. Synthetic research, not a calibrated device.', page: 'static/simcap.html', preview: 'preview', readme: 'static/simcap.md', presets: [{label:'observatory',query:''}] },
   {
     id: 'lit-avatar', title: 'lit · Avatar Lab', group: 'Contemplation', tags: ['hci'],
     blurb: 'A small 3D flame by lit. One body carries its face through every turn, blink and hop. A workshop for developing an avatar without changing the chat profile.',
@@ -80,9 +81,9 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: 'depth-splats', title: 'Depth Splats', group: 'Perception',
-    blurb: 'A video unfolded into 3D in the browser, a frame at a time. Each frame goes through a monocular depth model (Depth Anything V2, on WebGPU where there is one), every cell of a grid over it becomes a Gaussian disc at its depth, facing the camera that shot it and painted with the photograph across its footprint, and the discs are sorted and drawn. From the source camera it is the video; step away and it comes apart: nothing behind anything, edges torn, discs edge-on. A Rushes take, your own file or the camera; live, or baked to play smoothly. Set mode shows the other way round: a persistent set built offline from many frames of two surveys of the Goldberg café, in the solved cameras, tested against frames it never saw.',
+    blurb: 'Preview video as depth splats, then track the camera and assemble keyframes into a persistent set in the browser. Orbit the set, inspect coverage and confidence, and round-trip a four-tile PNG through an image editor. Goldberg presets compare reconstructed views with withheld frames from the original café surveys.',
     page: 'static/depth-splats.html', preview: 'preview', readme: 'static/depth-splats.md',
-    presets: [{ label: 'a Rushes take', query: '' }, { label: 'still', query: 'still' }, { label: 'coverage', query: 'cover&drift=8' }, { label: 'torn', query: 'edges=torn&drift=8' }, { label: 'facing you', query: 'face=you' }, { label: 'sparse, big discs', query: 'grid=128&size=2.2' }, { label: 'the close-up', query: 'take=ef85b0c5' }, { label: 'Goldberg set: held-out reveal', query: 'set=A&frame=94&view=wipe' }, { label: 'Goldberg set: error', query: 'set=A&frame=94&view=error' }, { label: 'Goldberg set: A + B', query: 'set=AB&frame=150' }],
+    presets: [{ label: 'Images and sheets', query: 'studio' }, { label: 'a Rushes take', query: 'capture' }, { label: 'still', query: 'still' }, { label: 'splat opacity', query: 'cover&drift=8' }, { label: 'torn', query: 'edges=torn&drift=8' }, { label: 'facing you', query: 'face=you' }, { label: 'sparse, big discs', query: 'grid=128&size=2.2' }, { label: 'the close-up', query: 'take=ef85b0c5' }, { label: 'Goldberg set: held-out reveal', query: 'set=A&frame=94&view=wipe' }, { label: 'Goldberg set: error', query: 'set=A&frame=94&view=error' }, { label: 'Goldberg set: A + B', query: 'set=AB&frame=156' }],
   },
   {
     id: 'volley', title: 'Volley', group: 'Play', tags: ['hci'],
@@ -269,6 +270,25 @@ export const EXPERIMENTS: Experiment[] = [
       { label: 'pendulums', query: 'demo=swing' },
       { label: 'a marble run', query: 'demo=marble' },
       { label: 'watch it run', query: 'auto&demo=marble' },
+    ],
+  },
+  {
+    id: 'mote',
+    title: 'Mote',
+    group: 'Play',
+    blurb: 'A living drop on a bed of wet grit. Move in close to see amber and olive inclusions through its skin. Drag its side to draw out a clear lobe, hold to press, or let it crawl among the grains and feed. The drop starts on the classical solver. Both the drop and the spined jelly can run on tinyNeDO or NeDO with WebGPU.',
+    page: 'static/mote.html',
+    preview: 'preview',
+    readme: 'static/mote.md',
+    presets: [
+      { label: 'seed 7', query: 'seed=7' },
+      { label: 'another world', query: 'seed=23' },
+      { label: 'a finer body', query: 'q=high' },
+      { label: 'inside the membrane', query: 'play&dist=0.058' },
+      { label: 'previous rendering', query: 'play&study=5' },
+      { label: 'NeDO itself', query: 'jelly&solver=nedo' },
+      { label: 'the classical solver', query: 'solver=classic' },
+      { label: 'beside the food', query: 'near' },
     ],
   },
   {

@@ -1,0 +1,62 @@
+{
+  "source_sha256": "f956b198a25754c068a058fd8b97f1c28599e0d33fe0277904ec823d14b27bed",
+  "controls": {
+    "offrail": {
+      "31": {
+        "eligible": 187,
+        "supported": 187,
+        "median_vector_and_open_error_uT": [
+          4704.685210420931,
+          890.5486104228631
+        ]
+      },
+      "3": {
+        "eligible": 224,
+        "supported": 224,
+        "median_vector_and_open_error_uT": [
+          857.6385307740268,
+          755.991065409004
+        ]
+      },
+      "24": {
+        "eligible": 162,
+        "supported": 162,
+        "median_vector_and_open_error_uT": [
+          2868.5956772162435,
+          503.4701164756966
+        ]
+      },
+      "28": {
+        "eligible": 233,
+        "supported": 233,
+        "median_vector_and_open_error_uT": [
+          3248.249900285286,
+          1730.7676139033338
+        ]
+      }
+    },
+    "tilt_and_rate": {
+      "31": {
+        "eligible": 10,
+        "supported": 0,
+        "median_vector_and_open_error_uT": null
+      },
+      "3": {
+        "eligible": 25,
+        "supported": 0,
+        "median_vector_and_open_error_uT": null
+      },
+      "24": {
+        "eligible": 14,
+        "supported": 0,
+        "median_vector_and_open_error_uT": null
+      },
+      "28": {
+        "eligible": 22,
+        "supported": 0,
+        "median_vector_and_open_error_uT": null
+      }
+    }
+  },
+  "units": "\u00b5T, g, deg/s; tilt 15 deg, gravity norm 0.9\u20131.1 g, rate <=15 deg/s; yaw unconstrained"
+}

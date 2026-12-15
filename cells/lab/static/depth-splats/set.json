@@ -22,6 +22,8 @@
   "A": {
    "url": "https://d8j0ntlcm91z4.cloudfront.net/user_3MdZWivnO8sdhbpXnMZTW4jd831/hf_20261205_002031_189411bc-291d-4868-8f89-ca5092ecb382.mp4",
    "sha256": "601f72472e40fe0961c8215b6eac19bff29fdf5a640f254f1606d2ec9c4ab141",
+   "layers": ["goldberg-opening.json"],
+   "bytes": 17245179,
    "title": "Towards the counter"
   },
   "B": {

@@ -78,7 +78,7 @@ export async function withWood(fn, { width = 390, height = 844 } = {}) {
   const base = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({
     executablePath: existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined,
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : [])],
   });
   const wood = {
     base,

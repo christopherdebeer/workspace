@@ -141,7 +141,7 @@ export class Bout {
     const moving = this.phase === 'fence' || this.phase === 'halt' || this.phase === 'warmup';
     for (const f of this.fencers) {
       // (before "allez", nobody moves their feet)
-      if (!moving) { f.intent.step = null; f.intent.lunge = false; if (f.intent.commitment !== undefined) f.intent.commitment = 0; }
+      if (!moving) { f.intent.step = null; f.intent.lunge = false; }
       f.step(h);
     }
     this.keepApart();

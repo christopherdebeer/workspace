@@ -1,0 +1,125 @@
+{
+ "note": "Key frames from two generated reference videos (Higgsfield arena generations), cropped to the picture (1080x600 from y=236), the sharpest of three frames 0.5 s apart near each moment.",
+ "frames": [
+  {
+   "file": "gen1-01.5s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 1.5,
+   "shows": "very close and low: thick rounded body, gold granules, green nucleus, a small spine, rim light on the membrane"
+  },
+  {
+   "file": "gen1-02.5s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 2.5,
+   "shows": "resting among stones: smooth envelope, flattened base, nucleus seen through the body"
+  },
+  {
+   "file": "gen1-04.0s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 4.0,
+   "shows": "stretched and tapering beside a translucent green crystal"
+  },
+  {
+   "file": "gen1-08.5s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 8.5,
+   "shows": "radial, ciliated individual in open water (another species)"
+  },
+  {
+   "file": "gen1-12.5s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 12.5,
+   "shows": "leaning on a silt ridge, drifting motes about it"
+  },
+  {
+   "file": "gen1-13.0s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 13.0,
+   "shows": "rounded and upright on silt among drifting motes"
+  },
+  {
+   "file": "gen1-14.5s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 14.5,
+   "shows": "pulled thin to a strand between dark rocks"
+  },
+  {
+   "file": "gen1-21.5s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 21.5,
+   "shows": "very close: membrane thickness, a captured bubble, nucleus, specular glints"
+  },
+  {
+   "file": "gen1-22.5s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 22.5,
+   "shows": "inside the body: green nucleus, gold granules, fibrous strands, shallow depth of field"
+  },
+  {
+   "file": "gen1-27.0s.png",
+   "source": "arena-generation-1.mp4",
+   "t": 27.0,
+   "shows": "ciliated individual with motes and filaments around (another species)"
+  },
+  {
+   "file": "gen2-02.0s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 2.0,
+   "shows": "macro inside the body: amber and green inclusions, shallow depth of field"
+  },
+  {
+   "file": "gen2-04.0s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 4.0,
+   "shows": "resting on grit: smooth envelope, amber nucleus, contact shading, wet grains about it"
+  },
+  {
+   "file": "gen2-05.5s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 5.5,
+   "shows": "a bulge starting at one side"
+  },
+  {
+   "file": "gen2-07.0s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 7.0,
+   "shows": "resting, inclusions settled"
+  },
+  {
+   "file": "gen2-08.5s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 8.5,
+   "shows": "a long tapered protrusion reaching from the smooth body"
+  },
+  {
+   "file": "gen2-14.0s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 14.0,
+   "shows": "front view, larger in frame (caption overlay)"
+  },
+  {
+   "file": "gen2-15.5s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 15.5,
+   "shows": "small on dark soil among grains (caption overlay)"
+  },
+  {
+   "file": "gen2-16.5s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 16.5,
+   "shows": "wide habitat: leaf litter, grass, other species"
+  },
+  {
+   "file": "gen2-18.5s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 18.5,
+   "shows": "beside a grass blade, back light (caption overlay)"
+  },
+  {
+   "file": "gen2-21.5s.png",
+   "source": "arena-generation-2.mp4",
+   "t": 21.5,
+   "shows": "small, low camera on soil, shallow depth of field"
+  }
+ ]
+}

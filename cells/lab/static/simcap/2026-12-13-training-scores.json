@@ -1,0 +1,650 @@
+{
+  "A": {
+    "candidates": [
+      {
+        "profile": "ideal",
+        "k": 1,
+        "shrink": 0.1,
+        "validation": 0.6524063010620914
+      },
+      {
+        "profile": "ideal",
+        "k": 1,
+        "shrink": 0.5,
+        "validation": 0.653012025122549
+      },
+      {
+        "profile": "ideal",
+        "k": 2,
+        "shrink": 0.1,
+        "validation": 0.6314491421568628
+      },
+      {
+        "profile": "ideal",
+        "k": 2,
+        "shrink": 0.5,
+        "validation": 0.6299444061478758
+      },
+      {
+        "profile": "ideal",
+        "k": 4,
+        "shrink": 0.1,
+        "validation": 0.6148351332720587
+      },
+      {
+        "profile": "ideal",
+        "k": 4,
+        "shrink": 0.5,
+        "validation": 0.6112477022058823
+      },
+      {
+        "profile": "rich",
+        "k": 1,
+        "shrink": 0.1,
+        "validation": 0.6552073759191177
+      },
+      {
+        "profile": "rich",
+        "k": 1,
+        "shrink": 0.5,
+        "validation": 0.6575370838439543
+      },
+      {
+        "profile": "rich",
+        "k": 2,
+        "shrink": 0.1,
+        "validation": 0.6563948886846405
+      },
+      {
+        "profile": "rich",
+        "k": 2,
+        "shrink": 0.5,
+        "validation": 0.6464850132761437
+      },
+      {
+        "profile": "rich",
+        "k": 4,
+        "shrink": 0.1,
+        "validation": 0.6009219898897059
+      },
+      {
+        "profile": "rich",
+        "k": 4,
+        "shrink": 0.5,
+        "validation": 0.6018510008169935
+      }
+    ],
+    "winner": {
+      "profile": "rich",
+      "k": 1,
+      "shrink": 0.5,
+      "validation": 0.6575370838439543
+    },
+    "test": {
+      "correct": 3693,
+      "n": 6400,
+      "rigMean": 0.5777282049972766,
+      "perRig": [
+        {
+          "seed": 3101,
+          "correct": 359,
+          "n": 544
+        },
+        {
+          "seed": 3102,
+          "correct": 328,
+          "n": 512
+        },
+        {
+          "seed": 3103,
+          "correct": 298,
+          "n": 512
+        },
+        {
+          "seed": 3104,
+          "correct": 381,
+          "n": 544
+        },
+        {
+          "seed": 3105,
+          "correct": 261,
+          "n": 544
+        },
+        {
+          "seed": 3106,
+          "correct": 327,
+          "n": 512
+        },
+        {
+          "seed": 3107,
+          "correct": 175,
+          "n": 512
+        },
+        {
+          "seed": 3108,
+          "correct": 331,
+          "n": 512
+        },
+        {
+          "seed": 3109,
+          "correct": 355,
+          "n": 544
+        },
+        {
+          "seed": 3110,
+          "correct": 391,
+          "n": 544
+        },
+        {
+          "seed": 3111,
+          "correct": 257,
+          "n": 544
+        },
+        {
+          "seed": 3112,
+          "correct": 230,
+          "n": 576
+        }
+      ]
+    },
+    "baselineTest": {
+      "correct": 3469,
+      "n": 6400,
+      "rigMean": 0.5432176776960785,
+      "perRig": [
+        {
+          "seed": 3101,
+          "correct": 289,
+          "n": 544
+        },
+        {
+          "seed": 3102,
+          "correct": 271,
+          "n": 512
+        },
+        {
+          "seed": 3103,
+          "correct": 277,
+          "n": 512
+        },
+        {
+          "seed": 3104,
+          "correct": 367,
+          "n": 544
+        },
+        {
+          "seed": 3105,
+          "correct": 213,
+          "n": 544
+        },
+        {
+          "seed": 3106,
+          "correct": 324,
+          "n": 512
+        },
+        {
+          "seed": 3107,
+          "correct": 165,
+          "n": 512
+        },
+        {
+          "seed": 3108,
+          "correct": 349,
+          "n": 512
+        },
+        {
+          "seed": 3109,
+          "correct": 333,
+          "n": 544
+        },
+        {
+          "seed": 3110,
+          "correct": 417,
+          "n": 544
+        },
+        {
+          "seed": 3111,
+          "correct": 293,
+          "n": 544
+        },
+        {
+          "seed": 3112,
+          "correct": 171,
+          "n": 576
+        }
+      ]
+    }
+  },
+  "diff": {
+    "candidates": [
+      {
+        "profile": "ideal",
+        "k": 1,
+        "shrink": 0.1,
+        "validation": 0.783517476000817
+      },
+      {
+        "profile": "ideal",
+        "k": 1,
+        "shrink": 0.5,
+        "validation": 0.7651146982230392
+      },
+      {
+        "profile": "ideal",
+        "k": 2,
+        "shrink": 0.1,
+        "validation": 0.7627910539215685
+      },
+      {
+        "profile": "ideal",
+        "k": 2,
+        "shrink": 0.5,
+        "validation": 0.7719126582924837
+      },
+      {
+        "profile": "ideal",
+        "k": 4,
+        "shrink": 0.1,
+        "validation": 0.7336582158905229
+      },
+      {
+        "profile": "ideal",
+        "k": 4,
+        "shrink": 0.5,
+        "validation": 0.74724711499183
+      },
+      {
+        "profile": "rich",
+        "k": 1,
+        "shrink": 0.1,
+        "validation": 0.7412677440767974
+      },
+      {
+        "profile": "rich",
+        "k": 1,
+        "shrink": 0.5,
+        "validation": 0.7405656403186274
+      },
+      {
+        "profile": "rich",
+        "k": 2,
+        "shrink": 0.1,
+        "validation": 0.7568780637254902
+      },
+      {
+        "profile": "rich",
+        "k": 2,
+        "shrink": 0.5,
+        "validation": 0.7520897160947713
+      },
+      {
+        "profile": "rich",
+        "k": 4,
+        "shrink": 0.1,
+        "validation": 0.6637487872753267
+      },
+      {
+        "profile": "rich",
+        "k": 4,
+        "shrink": 0.5,
+        "validation": 0.686312806372549
+      }
+    ],
+    "winner": {
+      "profile": "ideal",
+      "k": 1,
+      "shrink": 0.1,
+      "validation": 0.783517476000817
+    },
+    "test": {
+      "correct": 4761,
+      "n": 6400,
+      "rigMean": 0.7420662275326797,
+      "perRig": [
+        {
+          "seed": 3101,
+          "correct": 470,
+          "n": 544
+        },
+        {
+          "seed": 3102,
+          "correct": 398,
+          "n": 512
+        },
+        {
+          "seed": 3103,
+          "correct": 314,
+          "n": 512
+        },
+        {
+          "seed": 3104,
+          "correct": 490,
+          "n": 544
+        },
+        {
+          "seed": 3105,
+          "correct": 394,
+          "n": 544
+        },
+        {
+          "seed": 3106,
+          "correct": 401,
+          "n": 512
+        },
+        {
+          "seed": 3107,
+          "correct": 153,
+          "n": 512
+        },
+        {
+          "seed": 3108,
+          "correct": 388,
+          "n": 512
+        },
+        {
+          "seed": 3109,
+          "correct": 494,
+          "n": 544
+        },
+        {
+          "seed": 3110,
+          "correct": 446,
+          "n": 544
+        },
+        {
+          "seed": 3111,
+          "correct": 450,
+          "n": 544
+        },
+        {
+          "seed": 3112,
+          "correct": 363,
+          "n": 576
+        }
+      ]
+    },
+    "baselineTest": {
+      "correct": 4761,
+      "n": 6400,
+      "rigMean": 0.7420662275326797,
+      "perRig": [
+        {
+          "seed": 3101,
+          "correct": 470,
+          "n": 544
+        },
+        {
+          "seed": 3102,
+          "correct": 398,
+          "n": 512
+        },
+        {
+          "seed": 3103,
+          "correct": 314,
+          "n": 512
+        },
+        {
+          "seed": 3104,
+          "correct": 490,
+          "n": 544
+        },
+        {
+          "seed": 3105,
+          "correct": 394,
+          "n": 544
+        },
+        {
+          "seed": 3106,
+          "correct": 401,
+          "n": 512
+        },
+        {
+          "seed": 3107,
+          "correct": 153,
+          "n": 512
+        },
+        {
+          "seed": 3108,
+          "correct": 388,
+          "n": 512
+        },
+        {
+          "seed": 3109,
+          "correct": 494,
+          "n": 544
+        },
+        {
+          "seed": 3110,
+          "correct": 446,
+          "n": 544
+        },
+        {
+          "seed": 3111,
+          "correct": 450,
+          "n": 544
+        },
+        {
+          "seed": 3112,
+          "correct": 363,
+          "n": 576
+        }
+      ]
+    }
+  },
+  "joint": {
+    "candidates": [
+      {
+        "profile": "ideal",
+        "k": 1,
+        "shrink": 0.1,
+        "validation": 0.8847244561887254
+      },
+      {
+        "profile": "ideal",
+        "k": 1,
+        "shrink": 0.5,
+        "validation": 0.8693579580269608
+      },
+      {
+        "profile": "ideal",
+        "k": 2,
+        "shrink": 0.1,
+        "validation": 0.8797695184844772
+      },
+      {
+        "profile": "ideal",
+        "k": 2,
+        "shrink": 0.5,
+        "validation": 0.8862492978962417
+      },
+      {
+        "profile": "ideal",
+        "k": 4,
+        "shrink": 0.1,
+        "validation": 0.8524953405841503
+      },
+      {
+        "profile": "ideal",
+        "k": 4,
+        "shrink": 0.5,
+        "validation": 0.8495796951593138
+      },
+      {
+        "profile": "rich",
+        "k": 1,
+        "shrink": 0.1,
+        "validation": 0.8700252757352942
+      },
+      {
+        "profile": "rich",
+        "k": 1,
+        "shrink": 0.5,
+        "validation": 0.8767045164419935
+      },
+      {
+        "profile": "rich",
+        "k": 2,
+        "shrink": 0.1,
+        "validation": 0.8472487106821895
+      },
+      {
+        "profile": "rich",
+        "k": 2,
+        "shrink": 0.5,
+        "validation": 0.8767472809436274
+      },
+      {
+        "profile": "rich",
+        "k": 4,
+        "shrink": 0.1,
+        "validation": 0.7911206214256536
+      },
+      {
+        "profile": "rich",
+        "k": 4,
+        "shrink": 0.5,
+        "validation": 0.8189963745915032
+      }
+    ],
+    "winner": {
+      "profile": "ideal",
+      "k": 2,
+      "shrink": 0.5,
+      "validation": 0.8862492978962417
+    },
+    "test": {
+      "correct": 5545,
+      "n": 6400,
+      "rigMean": 0.8645652488425926,
+      "perRig": [
+        {
+          "seed": 3101,
+          "correct": 527,
+          "n": 544
+        },
+        {
+          "seed": 3102,
+          "correct": 455,
+          "n": 512
+        },
+        {
+          "seed": 3103,
+          "correct": 412,
+          "n": 512
+        },
+        {
+          "seed": 3104,
+          "correct": 502,
+          "n": 544
+        },
+        {
+          "seed": 3105,
+          "correct": 447,
+          "n": 544
+        },
+        {
+          "seed": 3106,
+          "correct": 483,
+          "n": 512
+        },
+        {
+          "seed": 3107,
+          "correct": 171,
+          "n": 512
+        },
+        {
+          "seed": 3108,
+          "correct": 494,
+          "n": 512
+        },
+        {
+          "seed": 3109,
+          "correct": 511,
+          "n": 544
+        },
+        {
+          "seed": 3110,
+          "correct": 529,
+          "n": 544
+        },
+        {
+          "seed": 3111,
+          "correct": 527,
+          "n": 544
+        },
+        {
+          "seed": 3112,
+          "correct": 487,
+          "n": 576
+        }
+      ]
+    },
+    "baselineTest": {
+      "correct": 5547,
+      "n": 6400,
+      "rigMean": 0.865230119825708,
+      "perRig": [
+        {
+          "seed": 3101,
+          "correct": 503,
+          "n": 544
+        },
+        {
+          "seed": 3102,
+          "correct": 467,
+          "n": 512
+        },
+        {
+          "seed": 3103,
+          "correct": 388,
+          "n": 512
+        },
+        {
+          "seed": 3104,
+          "correct": 511,
+          "n": 544
+        },
+        {
+          "seed": 3105,
+          "correct": 480,
+          "n": 544
+        },
+        {
+          "seed": 3106,
+          "correct": 504,
+          "n": 512
+        },
+        {
+          "seed": 3107,
+          "correct": 203,
+          "n": 512
+        },
+        {
+          "seed": 3108,
+          "correct": 510,
+          "n": 512
+        },
+        {
+          "seed": 3109,
+          "correct": 492,
+          "n": 544
+        },
+        {
+          "seed": 3110,
+          "correct": 521,
+          "n": 544
+        },
+        {
+          "seed": 3111,
+          "correct": 459,
+          "n": 544
+        },
+        {
+          "seed": 3112,
+          "correct": 509,
+          "n": 576
+        }
+      ]
+    }
+  }
+}

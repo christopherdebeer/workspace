@@ -1,0 +1,60 @@
+{
+ "date": "2026-12-13",
+ "set": "F14",
+ "hz": 50,
+ "seconds": 8,
+ "sessions": 3,
+ "seeds": [
+  101,
+  102,
+  103
+ ],
+ "layout": "hex",
+ "side": "palmar",
+ "rows": [
+  {
+   "condition": "calibrated",
+   "mode": "per-frame",
+   "frames": 1168,
+   "medianErrDeg": 0.76,
+   "p90ErrDeg": 6.81,
+   "p99ErrDeg": 17.91,
+   "framesWithAJointOver15deg": 0.207,
+   "fallbacks": 0,
+   "msPerFrame": 313.6
+  },
+  {
+   "condition": "calibrated",
+   "mode": "tracking",
+   "frames": 1168,
+   "medianErrDeg": 0.58,
+   "p90ErrDeg": 4.67,
+   "p99ErrDeg": 14.23,
+   "framesWithAJointOver15deg": 0.094,
+   "fallbacks": 0,
+   "msPerFrame": 18.3
+  },
+  {
+   "condition": "sensors only",
+   "mode": "tracking",
+   "frames": 1168,
+   "medianErrDeg": 11.8,
+   "p90ErrDeg": 46.13,
+   "p99ErrDeg": 77.57,
+   "framesWithAJointOver15deg": 1,
+   "fallbacks": 1165,
+   "msPerFrame": 613.2
+  },
+  {
+   "condition": "none",
+   "mode": "tracking",
+   "frames": 1168,
+   "medianErrDeg": 11.7,
+   "p90ErrDeg": 45.57,
+   "p99ErrDeg": 77.38,
+   "framesWithAJointOver15deg": 1,
+   "fallbacks": 1165,
+   "msPerFrame": 575
+  }
+ ]
+}
