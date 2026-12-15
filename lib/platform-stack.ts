@@ -8,6 +8,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as sns from 'aws-cdk-lib/aws-sns';
 import * as snsSubs from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
@@ -243,6 +244,31 @@ export class PlatformStack extends cdk.Stack {
       bundling: { externalModules: [] }, // bundle the SDKs (not in the Node 20 image)
     });
     vectorIndexer.addToRolePolicy(new iam.PolicyStatement({ actions: ['s3vectors:*'], resources: ['*'] }));
+    // Deferred, coalesced map upkeep (2026-12-15): stream batches queue map
+    // changes here instead of rewriting the large map items in the busiest
+    // substrate partition; a one-shot schedule per scope per minute (only
+    // while changes arrive) applies them. Small, transient rows; TTL'd.
+    const mapQueue = new dynamodb.Table(this, 'VectorMapQueue', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+    mapQueue.grantReadWriteData(vectorIndexer);
+    const mapRefreshRole = new iam.Role(this, 'VectorMapRefreshSchedulerRole', {
+      assumedBy: new iam.ServicePrincipal('scheduler.amazonaws.com'),
+    });
+    vectorIndexer.grantInvoke(mapRefreshRole);
+    vectorIndexer.addEnvironment('MAP_QUEUE_TABLE', mapQueue.tableName);
+    vectorIndexer.addEnvironment('MAP_REFRESH_ROLE_ARN', mapRefreshRole.roleArn);
+    vectorIndexer.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['scheduler:CreateSchedule'],
+        resources: [`arn:aws:scheduler:${this.region}:${this.account}:schedule/default/map-*`],
+      }),
+    );
+    vectorIndexer.addToRolePolicy(new iam.PolicyStatement({ actions: ['iam:PassRole'], resources: [mapRefreshRole.roleArn] }));
     vectorIndexer.addToRolePolicy(new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [titanModelArn] }));
     // Inferred similarTo edges (ADR-0031): the indexer reconciles edges in each fact's
     // own scope partition directly. Read+write on the substrate table; the stream
