@@ -1,13 +1,13 @@
 {
   "cell": "c15r/docket",
   "cellId": "docket-cb48dfe5",
-  "treeVersion": "tree:ba39983e80737010fce4ad0985a32bd38cdb9ad8eeba772b51059574e530d762",
-  "syncedAt": "2026-12-15T01:07:00.289Z",
+  "treeVersion": "tree:c46553a9161716ba315a5b6f7368b9f1c6705b4f444c8be6e58ae1e0e80a57bd",
+  "syncedAt": "2026-12-15T01:09:16.229Z",
   "files": {
     "client/imports.json": "sha256:499f09e7aa1710a36e17a5ec52db0646b52db699354a3957d07233899799f14f",
     "client/main.tsx": "sha256:cc97f2eab42b6c5e19480c75120358dfdf7b42f39b37c39de0bea81f75bce337",
     "index.ts": "sha256:9d2936593f058989d346f8783fdd362aacdbdf7d1baba446eebfe625a28bef17",
-    "lib/desk.ts": "sha256:c397cde90c6ebaaf775ee9254cc826d9ac399364b264de141a5c3ca323a7a280",
+    "lib/desk.ts": "sha256:94a46cbe4a09f3c5724a6045365a8c81eff79f300ac8d2ee76833baebf15f1f9",
     "lib/model.ts": "sha256:ec269df71846a154e1c7ae9c14fcbbdcb75c16cfc658d172a9b7dd92986dbcd9",
     "lib/store.ts": "sha256:9d43561d7fbd8efcebce99747b4ad4069de6b14d1874950001eed34953848f24",
     "lib/tools.ts": "sha256:afafc6c4e5136b765406400c06026f3c91b8a85d4243337777d04a30739b7203",
