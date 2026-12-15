@@ -1,0 +1,187 @@
+// Node driver for experiment 12, round 6 (client/lib/etree6.ts): the representation check.
+// Bundle: npx esbuild cells/jev/devtools/etree6-run.ts --bundle --platform=node --format=esm --outfile=/tmp/etree6-run.mjs
+//   terms <suite.json>...                      each term alone on contrast cases, by term and domain
+//   run --on train|dev|transfer [--ablate] [--accounts file] [--out file]
+//                                              (transfer needs ETREE5_ALLOW_TRANSFER=1 and ETREE_TRANSFER)
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, appendFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { UNRES, CONFL, type Deps } from '../client/lib/etree';
+import type { Case4 } from '../client/lib/etree4';
+import { sets5, score5, bootstrap5, Asker } from '../client/lib/etree5';
+import { run6, judgeTerms, accountText, FULL, type Options6, type TermCase, type Account } from '../client/lib/etree6';
+import type { Answers, Questions } from '../client/lib/types';
+
+declare const process: { argv: string[]; env: Record<string, string | undefined>; pid: number; exit(n: number): never };
+const args = process.argv.slice(2);
+const flag = (name: string, dflt: string) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : dflt;
+};
+const has = (name: string) => args.includes(`--${name}`);
+const token = process.env.PARC_TOKEN ?? JSON.parse(readFileSync(process.env.PARC_TOKEN_FILE ?? '/tmp/parc-token.json', 'utf8')).access_token;
+
+let tokens = 0;
+async function call<T>(tool: string, input: Record<string, unknown>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    let text = '';
+    try {
+      const res = await fetch('https://parc.land/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name: 'act', arguments: { target: `@c15r/jev.${tool}`, input } } }),
+      });
+      const rpc = (await res.json()) as { result?: { content?: Array<{ text?: string }>; isError?: boolean } };
+      text = rpc.result?.content?.[0]?.text ?? '';
+      let body: T & { error?: string; usage?: { input_tokens?: number } };
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = { error: text } as T & { error: string };
+      }
+      if (rpc.result?.isError || body.error) throw new Error(text);
+      tokens += body.usage?.input_tokens ?? 0;
+      return body;
+    } catch (e) {
+      const msg = String((e as Error).message ?? e);
+      if (attempt < 5 && /HTTP 5\d\d|timeout|ECONN|429|fetch failed|socket|JSON/i.test(msg)) {
+        await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+        continue;
+      }
+      throw new Error(`${tool}: ${msg.slice(0, 300)}`);
+    }
+  }
+}
+const deps: Deps = {
+  async decideMany(items: Array<{ state: unknown; questions: Questions }>) {
+    const out: Array<Answers | null> = new Array(items.length).fill(null);
+    const groups: number[][] = [];
+    for (let i = 0; i < items.length; i += 40) groups.push(items.slice(i, i + 40).map((_, k) => i + k));
+    for (let g = 0; g < groups.length; g += 4)
+      await Promise.all(
+        groups.slice(g, g + 4).map(async (grp) => {
+          // Per-item errors: rate limits and server errors are retried with backoff; anything else
+          // (e.g. HTTP 402, out of credit) stops the run — scored as silence it reads as "no" to
+          // every question, which is how round 5's first run lost tries.
+          let todo = grp;
+          for (let attempt = 0; todo.length; attempt++) {
+            const r = await call<{ results: Array<{ id: number; answers?: Answers; error?: string }> }>('decide_many', { items: todo.map((i) => ({ id: i, ...items[i] })), concurrency: 12 });
+            const failed: number[] = [];
+            for (const x of r.results ?? []) {
+              if (x.answers && !x.error) out[x.id] = x.answers;
+              else if (attempt < 6 && /429|HTTP 5\d\d|timeout|ECONN/i.test(x.error ?? '')) failed.push(x.id);
+              else throw new Error(`Jev item failed: ${x.error ?? 'no answers'}`);
+            }
+            const missing = todo.filter((i) => !out[i] && !failed.includes(i));
+            if (missing.length) throw new Error('Jev item failed: no result returned');
+            todo = failed;
+            if (todo.length) await new Promise((res) => setTimeout(res, 4000 * 2 ** attempt + Math.random() * 2000));
+          }
+        }),
+      );
+    return out;
+  },
+};
+
+// Item cache shared across processes.
+const cacheDir = flag('cache', '/tmp/etree5-cache');
+mkdirSync(cacheDir, { recursive: true });
+const cache = new Map<string, Answers>();
+for (const f of readdirSync(cacheDir).filter((f) => f.endsWith('.jsonl')))
+  for (const line of readFileSync(`${cacheDir}/${f}`, 'utf8').split('\n'))
+    if (line) {
+      try {
+        const [k, a] = JSON.parse(line);
+        cache.set(k, a);
+      } catch {
+        /* torn line from a concurrent writer */
+      }
+    }
+const mine = `${cacheDir}/${process.pid}-${Date.now()}.jsonl`;
+const A = new Asker(deps, cache, (k, a) => appendFileSync(mine, JSON.stringify([k, a]) + '\n'));
+
+const { train, dev } = sets5();
+function transfer(): { cases: Case4[]; sha: string } {
+  if (process.env.ETREE5_ALLOW_TRANSFER !== '1') throw new Error('the transfer set is not available to this run');
+  const raw = readFileSync(process.env.ETREE_TRANSFER ?? '', 'utf8');
+  const tj = JSON.parse(raw) as { cases: Array<Omit<Case4, 'domain'>> };
+  return { cases: tj.cases.map((c) => ({ ...c, domain: 'contracts' })), sha: createHash('sha256').update(raw).digest('hex').slice(0, 12) };
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`.padStart(4);
+const line = (s: ReturnType<typeof score5>) => `acc ${pct(s.acc)} · consistent ${pct(s.consistent)} (${s.bases} bases) · overclaim ${pct(s.overclaim)} · underclaim ${pct(s.underclaim)}`;
+const fam = (c: Case4) => `${c.family ?? 'lookup'}/${c.variant}`;
+
+async function main() {
+  const cmd = args[0];
+  if (cmd === 'terms') {
+    const cs: TermCase[] = args.slice(1).filter((a) => a.endsWith('.json')).flatMap((f) => (JSON.parse(readFileSync(f, 'utf8')) as { cases: TermCase[] }).cases);
+    const r = await judgeTerms(cs, A);
+    const keys = [...new Set(cs.map((c) => `${c.term}|${c.domain}`))].sort();
+    console.log('term            domain        n    ok   pairs both right');
+    for (const k of keys) {
+      const ix = cs.map((c, i) => [c, i] as const).filter(([c]) => `${c.term}|${c.domain}` === k);
+      const pairs = new Map<string, boolean[]>();
+      for (const [c, i] of ix) {
+        const p = c.id.replace(/[ab]$/, '');
+        pairs.set(p, [...(pairs.get(p) ?? []), r[i].ok]);
+      }
+      const both = [...pairs.values()].filter((v) => v.length === 2 && v.every(Boolean)).length;
+      const [t, d] = k.split('|');
+      console.log(`${t.padEnd(15)} ${d.padEnd(12)} ${String(ix.length).padStart(3)} ${pct(ix.filter(([, i]) => r[i].ok).length / ix.length)}   ${both}/${pairs.size}`);
+    }
+    if (has('misses')) for (const [i, c] of cs.entries()) if (!r[i].ok) console.log(`  miss ${c.id} expected ${String(c.expected)} said ${r[i].said}`);
+    console.error(`tokens: ${tokens}`);
+    return;
+  }
+  if (cmd === 'run') {
+    const on = flag('on', 'dev');
+    const X = on === 'transfer' ? transfer() : null;
+    const cases = on === 'train' ? train : on === 'dev' ? dev : X!.cases;
+    const show = async (name: string, o: Options6, base?: boolean[]) => {
+      const acc = await run6(cases, A, o, `r6 ${on}`);
+      const S = score5(cases, acc.map((a) => a.said));
+      console.log(`${name.padEnd(22)} ${line(S)}`);
+      if (base) {
+        const groups = [...new Set(cases.map(fam))].sort();
+        const d = groups
+          .map((g) => {
+            const ix = cases.map((c, i) => [c, i] as const).filter(([c]) => fam(c) === g);
+            const n = ix.filter(([, i]) => S.ok[i]).length - ix.filter(([, i]) => base[i]).length;
+            return n ? `${g} ${n > 0 ? '+' : ''}${n}` : '';
+          })
+          .filter(Boolean);
+        if (d.length) console.log(`      vs full: ${d.join(' · ')}`);
+      }
+      return { acc, S };
+    };
+    const F = await show(`full on ${on}${X ? ` (${X.sha})` : ''}`, FULL);
+    const bs = bootstrap5(cases, F.S.ok);
+    console.log(`  90% over bases: acc [${pct(bs.acc[0])}, ${pct(bs.acc[1])}] · consistent [${pct(bs.consistent[0])}, ${pct(bs.consistent[1])}]`);
+    for (const g of [...new Set(cases.map(fam))].sort()) {
+      const ix = cases.map((c, i) => [c, i] as const).filter(([c]) => fam(c) === g);
+      console.log(`  ${g.padEnd(38)} n=${String(ix.length).padStart(3)} ${pct(ix.filter(([, i]) => F.S.ok[i]).length / ix.length)}`);
+    }
+    const gu = cases.map((c, i) => [c, i] as const).filter(([c]) => c.gold === UNRES);
+    const named = gu.filter(([, i]) => F.acc[i].said === UNRES && F.acc[i].open && F.acc[i].alternatives.length >= 2).length;
+    console.log(`  account: of ${gu.length} gold-unresolved cases, ${named} said unresolved and named ≥2 alternatives whose answers differ`);
+    if (has('ablate')) {
+      console.log('\nablations:');
+      for (const [n, o] of [
+        ['− still_possible', { ...FULL, still_possible: false }],
+        ['− supersedes', { ...FULL, supersedes: false }],
+        ['− modality labels', { ...FULL, modality: false }],
+        ['− would_change (commit)', { ...FULL, would_change: false }],
+      ] as Array<[string, Options6]>)
+        await show(n, o, F.S.ok);
+    }
+    if (flag('accounts', '')) writeFileSync(flag('accounts', ''), cases.map((c, i) => JSON.stringify({ id: c.id, question: c.question, gold: c.gold, said: F.acc[i].said, account: accountText(F.acc[i]), alternatives: F.acc[i].alternatives, dropped: F.acc[i].dropped })).join('\n') + '\n');
+    if (has('samples')) for (const [i, c] of cases.entries()) if (!F.S.ok[i]) console.log(`  ${c.id} gold ${c.gold} | ${accountText(F.acc[i])}`);
+    console.error(`tokens: ${tokens}`);
+    return;
+  }
+  throw new Error(`unknown command ${cmd}`);
+}
+main().catch((e) => {
+  console.error(String(e?.stack ?? e));
+  process.exit(1);
+});
