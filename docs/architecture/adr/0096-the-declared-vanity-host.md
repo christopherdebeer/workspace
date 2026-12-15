@@ -438,3 +438,21 @@ distribution's certificate when the tenant has none of its own.
    setting unchanged.
 2. It marks a host `live` only when a real TLS handshake on that host presents a
    certificate covering it.
+
+**Verified live on `docketshop.parc.land` (2026-12-15), the first storefront host:**
+
+- The whole-label `{{cell}}` origin parameter works: requests reach
+  `c15r-docket.on.parc.land`, including query strings and anonymous form
+  posts.
+- The IAM grants were sufficient for every step: creating the tenant, the
+  managed certificate going from `pending-validation` to `issued` in about 13
+  minutes, and attaching the certificate.
+- The edge presented the host's own certificate about 40 seconds after
+  attachment.
+- `/w/*` and `/_public/*` answer as the cell does. A browser signup, then the
+  confirmed erasure, worked end to end on the host.
+- `/`, `/app.js`, `/_tools` (GET) and `/@c15r/docket/` answer 404 from the
+  closed prefix.
+- POST to `/_tools/*` answers 401. Dispatch refuses the anonymous POST before
+  routing, so it never reaches the cell.
+- `http://` redirects to `https://`.
