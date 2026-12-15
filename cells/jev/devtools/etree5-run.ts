@@ -224,6 +224,27 @@ async function main() {
     console.error(`tokens: ${tokens}`);
     return;
   }
+  if (cmd === 'replay') {
+    // Recovery after a Jev outage: drop steps from --from k on, re-evaluate step k's recorded
+    // candidates (they were proposed from valid results), refund the rest. --charge n keeps n
+    // tries spent that the proposer wasted on its own account.
+    const st = load(args[1]);
+    const k = Number(flag('from', '0'));
+    if (!(k >= 1 && k <= st.steps.length)) throw new Error('--from k: a step number');
+    const lost = st.steps.slice(k - 1);
+    if (lost.some((s) => s.accepted !== null)) throw new Error('a step to replay was accepted; re-run that arm from the start instead');
+    st.steps = st.steps.slice(0, k - 1);
+    st.tries = st.steps.length;
+    const cands = lost[0].candidates.map((c) => c.edits);
+    st.tries++;
+    const step = await tryCandidates(st, cands);
+    st.steps.push(step);
+    st.tries += Number(flag('charge', '0'));
+    save(args[1], st);
+    console.log(`\nreplayed step ${k}; refunded ${lost.length - 1 - Number(flag('charge', '0'))} tries; tries used ${st.tries}/${st.maxTries}${step.accepted !== null ? '\n\nprogram now:\n' + describe5(st.program) : ''}`);
+    console.error(`tokens: ${tokens}`);
+    return;
+  }
   if (cmd === 'menu') {
     const st = load(args[1]);
     if (st.arm !== 'menu') throw new Error('not a menu state');
