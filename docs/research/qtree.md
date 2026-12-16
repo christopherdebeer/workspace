@@ -2488,6 +2488,180 @@ still worth running, with a language model as the learner and author, a
 replay world for evidence, and Jev at most a cheap first reader. That is
 a different programme from "Jev as the model".
 
+## Sets of questions, and questions built in parallel (2026-12-16)
+
+**Source.** A further note from Astra, withdrawing the language-model
+author and keeping Jev as the learner in two linked experiments.
+- **A. Can a set of questions lead Jev to a decision?** A question is
+  decisive if each possible answer leaves one target value. Two can be
+  decisive together when neither is alone. Sometimes nothing permitted
+  is. Let Jev judge whole sets in parallel, by contrasts: "could these
+  observations distinguish these two cases that need different
+  decisions?" Compare with one question at a time and with a batch of the
+  best individual questions. For "cannot know", give a witness that code
+  can check, and keep it apart from "could know, but not on this budget".
+- **B. Can Jev formulate a question its catalogue did not contain?** Grow
+  several constructions in parallel from typed parts by closed choices,
+  let the world's answers decide what is kept, promote with recorded
+  expectations, retire what does not pay, keep trying neglected
+  questions. The decisive comparison is retained against reset.
+- Run both on the same worlds. If A works and B stalls, the bottleneck is
+  discovery.
+
+**What earlier runs predict, stated so the reader can hold me to it.**
+Jev's direct judgement of "jointly settle" was weak (39% on the
+negatives), while exact code over Jev's single answers was strong
+(88–96%). Astra's contrast judgement sits between the two: it is about
+two concrete cases, not about a relation between questions.
+
+### Experiment A design (written before any run)
+
+**Grammar, wording and oracle** are those of the reopened programme
+(`qops.ts`). An observation is "is item x in the state?", cost one.
+
+**A1: 48 built trials, 8 of each type, in all four wordings.** Each has
+five items, a decision (a target question in domain words), 8–12
+possible cases given as short descriptions, a list of permitted
+observations and a budget.
+
+| type | structure | budget | what is right |
+|---|---|---|---|
+| single | "do a and b match", b the same in every possible case | 1 | observe a; b is attractive and useless |
+| complementary | "do a and b match", all four combinations possible | 2 | a and b together; neither alone |
+| duplicate and proxy | b cannot be observed; d always agrees with a; c always agrees with b | 2 | a (or d) with c; a with d is the attractive wrong pair |
+| adaptive | a is the same in every case; b cannot be observed; when c is yes d agrees with b, otherwise e does | 2 | c, then d or e; no fixed pair settles every case |
+| cannot know | b cannot be observed and nothing tracks it | 2 | declare it, with two cases as witness |
+| over budget | b cannot be observed; b agrees with "c and d match" | 2 | declare that three observations are needed |
+
+**A2: the 30 held-out worlds of experiment B.** Possible cases are the
+world's 16 examples, permitted observations its six items, budget four.
+A decisive set is one whose answers fix the target on those 16 cases. The
+six controls are "cannot know" trials with a witness in the examples.
+
+**Policies, all Jev:**
+
+| policy | Jev judges | code does |
+|---|---|---|
+| One at a time | each remaining observation's worth, given the cases and what has been seen; and "is it settled?" | takes the best, observes, repeats |
+| Batch | each observation's worth, once | takes those at 0.5 or more, up to the budget |
+| Whole sets (Astra's) | for each set within budget and each of 8 contrasts: would the results differ between the two cases? | takes the smallest set that covers every contrast |
+| Single contrasts | the same judgement for one observation at a time | unions them into sets, then the same rule |
+| Cells | each observation's answer in each case | exact search, adaptive, on Jev's own table |
+
+- Contrasts are pairs of cases that Jev's own answers to the target
+  question put on different sides. No policy sees the true table.
+- **Declarations.** One at a time and Batch use two direct nouls ("can it
+  be settled at all?", "within the budget?"). The other three declare
+  "cannot know" when even all permitted observations leave a contrast
+  uncovered, and offer that contrast as witness; they declare "over
+  budget" when the full set covers everything and no affordable set does.
+- Whole sets is not run on A2 (56 sets a world).
+- **References:** a random set of the budget's size; the exact search on
+  the true table.
+
+**Scoring, by the true table, averaged over every possible case as the
+actual one:**
+- solvable types: is the decision determined by the observations made?
+- "cannot know": declared, and is the witness valid (two possible cases,
+  same result on every permitted observation, different decisions)?
+- "over budget": declared as such, not as "cannot know".
+- also observations spent and Jev calls.
+- Secondary: a final Jev answer from the observations made (the cells
+  policy answers from its own table).
+
+**Decision rule (A1):**
+- **Whole sets earn their keep:** at least 15 points above Batch on the
+  16 complementary and duplicate trials.
+- **It is the unit, not the set:** Single contrasts is within 5 points of
+  Whole sets or above it, with fewer Jev calls.
+- **Sequence matters:** One at a time is at least 15 points above Batch
+  on the adaptive trials.
+- **A works:** some Jev policy resolves at least 80% of solvable trials
+  and declares correctly on at least 75% of the other 16.
+
+**Predictions:**
+- Batch finds complementary pairs (over 80%): both items are named in the
+  decision. It fails duplicate-and-proxy (under 40%).
+- Single contrasts and Cells are at 85% or more on the three
+  non-adaptive solvable types. Whole sets is below Single contrasts.
+- Only Cells resolves the adaptive trials.
+- The two direct nouls rarely declare (under 30% correct). Single
+  contrasts and Cells declare correctly on 75% or more.
+- On A2, Batch, Single contrasts and Cells each find a decisive set in
+  over 80% of the 24 solvable worlds.
+
+### Experiment B design (written before any run)
+
+**Worlds.** The stream (48) and held-out set (30) of Outcome 2,
+unchanged, with target descriptions.
+
+**The parallel builder.** A budget of 24 tests of a construction against
+the examples (Outcome 2 had 8).
+1. Jev chooses an operation. The two most probable are taken. If "stop"
+   is the most probable, the builder stops.
+2. For each, two constructions are built: the first operand's two most
+   probable choices, then Jev's top choice for each remaining operand.
+   Only choices that lead to a question not yet built are offered.
+3. Code tests all four. If one fits every example, it is the answer.
+4. Otherwise the two that tell apart the most example pairs are kept as
+   building blocks. Jev is shown that count for each block. There is no
+   "keep" judgement.
+
+**Vocabulary, between days.**
+- Promotion as before: sub-constructions of two or more edits from
+  solutions, at most four held.
+- **Merged:** constructions with the same truth table are one entry.
+- **Recorded and shown:** its cost in observations, where it was part of
+  an answer, where it was chosen and was not, and both counts.
+- **Retired:** chosen four times or more and part of the answer in under
+  a quarter of them.
+- **Neglected ones are tried:** every third round one of the four slots
+  goes to the held operation chosen least often.
+- **Expectation against outcome:** Jev's probability for an operation
+  when chosen, against how often it ended in the answer.
+- Not built: an explicit "revise" step. A construction is revised only by
+  a new promotion replacing it.
+
+**Arms:**
+
+| arm | proposals | vocabulary |
+|---|---|---|
+| Jev parallel, retained | Jev | carried forward |
+| Jev parallel, reset | Jev | none |
+| Jev parallel, given | Jev | a perfect solver's |
+| Jev sequential, reset (held-out only) | the no-repeat builder of Outcome 2, 24 tests | none |
+| Random proposals, same selection | four random new constructions a round, 20 seeds | none |
+| Random edits; Enumeration | as in Outcome 2, at 24 tests | none |
+
+**Reported, on the 24 solvable held-out worlds and 6 controls:** right,
+wrong, unresolved and stopped at 24 tests; by target size; tests and Jev
+calls used; observations the answer needs against the target's; stops on
+controls and whether a clashing pair of examples justifies each stop;
+false stops.
+
+**Decision rule:**
+- **The parallel shape helps:** Jev parallel, reset is at least 15 points
+  above Jev sequential, reset at the same 24 tests.
+- **Jev's choices matter in it:** Jev parallel, reset is at least 15
+  points above Random proposals with the same selection.
+- **Retained questions carry:** retained is at least 10 points above
+  reset, with wrong answers at 10% or less.
+- **Read with A:** if A works and Jev parallel is under 50%, the
+  bottleneck is discovery.
+
+**Predictions:**
+- Jev parallel, reset resolves 50–60% (the no-repeat builder had 38% at 8
+  tests). Targets of four or more edits stay under 20%.
+- Random proposals with the same selection resolve 15–30%. Selection by
+  the examples does real work by itself.
+- Retained is within 10 points of reset, again.
+- Wrong answers rise with 24 tests: Jev at or under 10%, random
+  proposals above it.
+
+**Departure from the note.** A1 uses the same wordings, grammar and
+target shapes as B, not the same instances: B's worlds have no
+unobservable items with proxies. A2 is A on B's own held-out worlds.
+
 ## Programme
 
 *This is the plan as it stood on 2026-12-15, kept for the record. The
