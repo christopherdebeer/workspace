@@ -1645,7 +1645,7 @@ about 28%, under the 40% bar.
 **What a cascade would buy on this mix.** Jev keeps about a quarter of
 cases at language-model accuracy, and the language model takes the rest.
 That saves roughly a quarter of the language-model calls with no loss of
-accuracy. It is a small prize here, because the set is three-fifths
+accuracy. It is a small prize here, because the set is over half
 joins. On a mix of mostly lookups the kept share would be far higher:
 on the home-domain lookups in rounds 3–5, Jev alone scored 85–93%.
 
