@@ -179,6 +179,26 @@ async function main() {
     console.error(`tokens: ${tokens}`);
     return;
   }
+  if (cmd === 'meta') {
+    // The meta-question: one Jev choice over kind × mention candidates (built by the caller).
+    const C = JSON.parse(readFileSync(args[1], 'utf8')) as Array<{ id: string; question: string; records: Array<{ id: string; text: string }>; candidates: Array<{ id: string; text: string }> }>;
+    const res = await A.ask(
+      C.map((c) => ({
+        state: { question: c.question, records: Object.fromEntries(c.records.map((r) => [r.id, r.text])) },
+        questions: {
+          meta: {
+            type: 'choice',
+            instructions: 'Which of these questions, if answered from the records, would do most to settle the answer to the question?',
+            criteria: Object.fromEntries(c.candidates.map((x) => [x.id, x.text])),
+          },
+        } as Questions,
+      })),
+      'meta',
+    );
+    writeFileSync(flag('out', 'meta-picks.json'), JSON.stringify(C.map((c, i) => ({ id: c.id, ranked: Object.entries((res[i]?.meta?.probabilities ?? {}) as Record<string, number>).sort((a, b) => b[1] - a[1]).slice(0, 10) }))));
+    console.error(`tokens: ${tokens}`);
+    return;
+  }
   throw new Error(`unknown command ${cmd}`);
 }
 main().catch((e) => {
