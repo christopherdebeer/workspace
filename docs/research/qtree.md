@@ -1152,6 +1152,55 @@ argument. Then let Jev's terms judge and code compose, as here.
   generation names, Jev judges, code composes.
 - If it doesn't, the vocabulary's value is the account alone.
 
+### Aside, tested: can Jev choose the decisive question? (designed before running)
+
+**The model this tests.**
+- A growing library of general question *kinds*.
+- At each step a meta-question picks the candidate that would do most to
+  settle the answer. Candidates are kinds with their slots filled from the
+  case, so the meta-question is a choice, not generation.
+- Online learning would later tune that choice.
+
+**The crux, tested before any learning.** On the frozen transfer cases, does
+Jev's top pick name the decisive question that the case author's rationale
+identifies?
+
+**Library** (six kinds, written now, before any run; `{m}` is a tagged
+mention):
+
+| kind | question |
+|---|---|
+| current | Which version or state of the {m} actually holds now? |
+| completed | Did the {m} actually take place or complete, rather than only being planned, started or expected? |
+| corrected | Has what the records say about the {m} been corrected, replaced or withdrawn by a later record? |
+| property | What does the {m} do with, or require of, the thing the question is about? |
+| applies | Does the {m} apply to the case the question asks about (the right place, environment, time or item)? |
+| agree | Do first-hand records about the {m} agree with each other? |
+
+**Candidates and the meta-question.**
+- Candidates are kind × mention: 42–144 per case.
+- Meta-question, a single Jev choice over the candidates, seeing the
+  question and the records: "Which of these questions, if answered from the
+  records, would do most to settle the answer to the question?"
+
+**Gold.** An independent agent marks every acceptable decisive candidate per
+case, from the case, its rationale and the candidate list. It never sees
+Jev's picks.
+
+**Measures:**
+- top-1 and top-3 hit rate;
+- against chance (the acceptable share of candidates);
+- against a heuristic: the `current` kind on the mention named in the most
+  records.
+
+**Decision rule:**
+- **Viable without a generator:** top-1 ≥ 60% and at least 3× the
+  heuristic.
+- **Not viable:** top-1 < 30%. The meta-level needs a proposer, as round 6
+  concluded.
+- **Between:** promising only with learning. Report top-3, which is what an
+  online learner would refine.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
