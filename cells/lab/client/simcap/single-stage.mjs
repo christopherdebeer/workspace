@@ -107,8 +107,12 @@ export function startSingleStage(doc = document) {
   wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask});
   // (the gate only changes the drawing: no new session)
   const gateSel = sheetEl.querySelector('select[data-k="gate"]'); if (gateSel) gateSel.onchange = () => { opt.gate = gateSel.value; sync(); show(true); };
-  wireGpuProbe(sheetEl, doc.body.dataset.assets ?? '');
   const playback = player({doc, sheetEl, onScrub: (v) => { if (fr) { i = v; show(true); } }});
+
+  // (the probe has the GPU to itself while it runs: playback pauses, and resumes if it was playing)
+  let wasPlaying = false;
+  wireGpuProbe(sheetEl, doc.body.dataset.assets ?? '', {onStart: () => { wasPlaying = playback.playing; playback.set(false); },
+    onEnd: () => { if (wasPlaying) playback.set(true); }});
 
   // ─── a frame: the stage's hands, the meters, the readouts ───
   const meters = [...sheetEl.querySelectorAll('.meter')], coordsBody = sheetEl.querySelector('.coords'), stats = sheetEl.querySelector('.stats');

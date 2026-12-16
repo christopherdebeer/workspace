@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:a3cf2f892154bdc3aa5c7c4bfcb5385672ffac7d6b7548b965fa62059abf7dd4",
-  "syncedAt": "2026-12-16T23:06:47.463Z",
+  "treeVersion": "tree:c9d0d96c5cb6d3f3dd625757094ecdff4f612ce2cddff9fe3864a499d0a64188",
+  "syncedAt": "2026-12-16T23:22:13.185Z",
   "files": {
     "README.md": "sha256:22a43152e89d985b95848883e3d5ee0b0b1f52db9a5c8a1d546510201e84c8b2",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -428,7 +428,7 @@
     "client/simcap/corpus.mjs": "sha256:35c816ceb36646fbc3c9b740028f56737b12c867e672f9e54dfb57a6452acf4e",
     "client/simcap/decoder.mjs": "sha256:2af94fc4bb7ae7af03fda2cf33c4c36d80061c40e79d1950c968d4adb17cdb02",
     "client/simcap/estimate.mjs": "sha256:980df78e8a367c8aa033343c9d71ce5ada57e4df3f3f11d3b1c1596bfca39dfe",
-    "client/simcap/gpu-probe.mjs": "sha256:3636de010eba11f76b7c11e1ab6e91e34c9b339e5dfc060a59c82c64995c58da",
+    "client/simcap/gpu-probe.mjs": "sha256:a8e0b23d364de2e20b45052b392768580b2e2f07b0b675daaee207ba5293b4cc",
     "client/simcap/hand-render.mjs": "sha256:c63079dfaf5b6e503dcdffe9d42b656f115363efd408de7cc60c418b06184c05",
     "client/simcap/imu.mjs": "sha256:8f938dd2763b61b1f09180e906c11aa521bf683f84699ece2dad63c3544a79cc",
     "client/simcap/main.js": "sha256:1f95af71f3affc97b752cc439c8d57eb791b846b453eb1b0afb94d890a9104e2",
@@ -440,7 +440,7 @@
     "client/simcap/seqmodel.mjs": "sha256:828987b815a6e78e79cc93af1ff2f83adc0f85b9703d6e159e016f3a805a95c3",
     "client/simcap/sheet.mjs": "sha256:d148f24f2486615b0b735f7d384513e8762199643812d6fe2dba4ba96e9fd580",
     "client/simcap/shell.mjs": "sha256:6c88478b45e7a629f9058389f2da90f7adafca50bbd73a5ff3ffe523af8b12ce",
-    "client/simcap/single-stage.mjs": "sha256:88bb0c3f497cfb25457c6203e7bd9beac42dbcb48a41e9a37458f0ef35915dd8",
+    "client/simcap/single-stage.mjs": "sha256:95efde6598104b5821fd9999e9281c02ed59211084eec491bab056e73061c0e2",
     "client/simcap/single-ui.mjs": "sha256:3c540a724cd652ec2d20090ad62c4d9578ca98af141b7f827f3c7d4cad3960ee",
     "client/simcap/single-worker.mjs": "sha256:0cc50b2a64f0320ce87993827857642b8b38beb698fa381bdb46d70036d5d9b6",
     "client/simcap/single.mjs": "sha256:32de46e468a4f7ef2636a81bfc6f10fd35df8de9157beab411b53866ee64c21e",
