@@ -1,0 +1,1008 @@
+{
+ "banks": [
+  {
+   "id": "bakery",
+   "setting": "A small bakery makes sourdough country loaves in a deck oven. A run is one batch of loaves, from mixing the dough to baking it.",
+   "good": "the loaves rose tall with an open, even crumb and a crisp, blistered crust",
+   "bad": "the loaves baked up flat and dense with a gummy crumb and a pale crust",
+   "order": [
+    {
+     "label": "the order of adding the salt and the starter",
+     "run1": "the starter was mixed into the flour and water before the salt went in",
+     "run2": "the salt was mixed in before the starter went in",
+     "live": [
+      "Salt pulls water out of microbial cells, so starter left sitting in a salty paste ferments more slowly than starter mixed into plain dough.",
+      "Dough that already contains dissolved salt tightens its gluten early, which can make it harder to spread a fresh starter evenly through the mass."
+     ],
+     "inert": [
+      "A ripe starter holds billions of yeast and bacteria, and a couple of percent salt by flour weight barely dents that population over a few minutes.",
+      "Ten minutes in the spiral mixer spreads every ingredient evenly through the dough, whatever sequence they went into the bowl."
+     ],
+     "defeat": [
+      "In both runs the salt and the starter landed in the bowl less than thirty seconds apart, and the mixer then ran for the same ten minutes.",
+      "Both runs dissolved the salt in the dough water first, so it was already spread thin before any starter touched it."
+     ]
+    },
+    {
+     "label": "the order of the last stretch-and-fold and the move into the walk-in cooler",
+     "run1": "the last stretch-and-fold was given before the dough went into the walk-in cooler",
+     "run2": "the dough went into the walk-in cooler first and got its last fold a few minutes later",
+     "live": [
+      "Folds build gluten strength, and dough folded while it is still warm gains structure faster than dough folded after it has started to chill.",
+      "Chilled dough is stiff and tears when stretched, so a fold given in the cold can degas the dough unevenly."
+     ],
+     "inert": [
+      "Across a twelve-hour cold ferment, gluten keeps developing through hydration alone, so strength differences from one fold shrink to almost nothing by morning.",
+      "This high-hydration dough settles into the same slack, relaxed state by the next day however it was handled the evening before."
+     ],
+     "defeat": [
+      "In both runs the fold and the cooler transfer happened within five minutes of each other, so the dough barely changed temperature between them.",
+      "Both runs gave four sets of folds in total, and the dough sat at 25 C when the first set began."
+     ]
+    },
+    {
+     "label": "the order of scoring the loaves and the short freezer chill",
+     "run1": "the loaves were chilled in the freezer for a few minutes and scored afterward",
+     "run2": "the loaves were scored first and chilled in the freezer afterward",
+     "live": [
+      "Cold, firm dough takes a clean, deep score, while soft proofed dough drags under the blade and the cut can seal itself shut.",
+      "A score cut before chilling can slump open while the skin stiffens, which changes where the loaf bursts in the oven."
+     ],
+     "inert": [
+      "A razor-sharp lame opens well-proofed dough reliably whether the surface is cold or at room temperature.",
+      "Oven spring comes mostly from trapped gas expanding in the heat, and a score only directs that expansion without producing it."
+     ],
+     "defeat": [
+      "In both runs the freezer chill lasted barely two minutes, too short to change the temperature of the dough beneath its skin.",
+      "Both runs used the same single long cut at the same angle, made by the same baker."
+     ]
+    },
+    {
+     "label": "the order of loading the loaves and flooding the steam tray",
+     "run1": "the steam tray was flooded after the loaves went into the oven",
+     "run2": "the steam tray was flooded before the loaves went into the oven",
+     "live": [
+      "Steam made before loading partly escapes when the oven door opens, leaving less moisture around the loaves during their first minutes.",
+      "Surface moisture keeps the crust flexible so the loaf can expand fully, whereas a loaf in drier air sets its skin sooner and rises less."
+     ],
+     "inert": [
+      "The loaves bake for forty minutes, and nearly all of the final crust color develops in the last fifteen.",
+      "Heavy cast-iron steam trays hold their heat for an hour, so they keep producing steam long after the water is poured on."
+     ],
+     "defeat": [
+      "In both runs the steam tray and the oven door were handled within a single ten-second window, so the oven lost almost no steam either way.",
+      "Both runs flooded the tray with the same liter of boiling water from the same kettle."
+     ]
+    }
+   ],
+   "start": [
+    {
+     "label": "the age of the starter at mixing",
+     "run1": "the starter had been fed eight hours before mixing and was at its peak",
+     "run2": "the starter had been fed twenty hours before mixing and had already collapsed",
+     "live": [
+      "A starter peaks some hours after feeding and then declines as it exhausts its flour, so its leavening power depends on the time since its last feeding.",
+      "An old, collapsed starter carries more acid and fewer active yeast cells, which weakens gluten and slows the rise."
+     ],
+     "inert": [
+      "The recipe uses a high starter ratio of twenty percent of flour weight, enough to leaven the dough even from a tired culture.",
+      "Bulk fermentation here ends when the dough has grown by half, and the baker extends the time to reach that point."
+     ]
+    },
+    {
+     "label": "the temperature of the flour at mixing",
+     "run1": "the flour had sat at room temperature overnight",
+     "run2": "the flour came straight from the cold storeroom",
+     "live": [
+      "Dough temperature after mixing depends heavily on the flour temperature, and a cold start slows fermentation through the whole bulk.",
+      "Cold flour absorbs water more slowly, which changes how far the dough hydrates in the first minutes."
+     ],
+     "inert": [
+      "The baker adjusts the water temperature at every mixing so the dough lands at 25 C however cold the flour started.",
+      "Flour is a dry powder with little thermal mass, so it warms to the temperature of the dough within seconds of mixing."
+     ]
+    },
+    {
+     "label": "whether the bannetons were dusted with rice flour the night before",
+     "run1": "the bannetons had been dusted with rice flour the evening before",
+     "run2": "the bannetons were bare and undusted when shaping began",
+     "live": [
+      "Rice flour dried into the cane weave overnight forms a dry barrier that keeps wet dough from sticking to the basket.",
+      "A dry, dusted basket draws a thin layer of moisture from the dough's skin, which helps the surface stay taut for scoring."
+     ],
+     "inert": [
+      "Bannetons are only shaping molds, and the loaves spend about an hour in them before being turned out onto a peel.",
+      "Any flour left on a loaf is brushed off before it goes into the oven, so very little reaches the bake."
+     ]
+    },
+    {
+     "label": "whether the oven was already heating when mixing began",
+     "run1": "the oven had been switched on and was heating when mixing began",
+     "run2": "the oven was still cold and switched off when mixing began",
+     "live": [
+      "A baking stone that has heated for longer stores more energy, and a fully soaked deck gives the loaf base more push for oven spring.",
+      "An oven switched on late may read full temperature on its display while the stone beneath the loaves is still cooler than the air."
+     ],
+     "inert": [
+      "The oven reaches 250 C within forty minutes of being switched on, which is shorter than the dough's final proof.",
+      "Loaves are loaded only once the display reads full temperature, however long that took to arrive."
+     ]
+    }
+   ],
+   "item": [
+    {
+     "label": "the sack of bread flour",
+     "run1": "the dough was mixed from sack A of the usual bread flour",
+     "run2": "the dough was mixed from sack B, the same brand and grade",
+     "live": [
+      "Protein content and milling date vary from sack to sack even within one brand, which changes how much water the flour absorbs and how strong its gluten gets.",
+      "Flour from a fresher lot carries different enzyme activity than older flour, so it ferments and browns at a different pace."
+     ],
+     "inert": [
+      "The mill holds this grade to within a narrow protein tolerance around 12.5 percent, so sacks of it behave almost identically.",
+      "Each ten-kilogram sack is blended from many wheat lots before bagging, which smooths out variation between one sack and the next."
+     ]
+    },
+    {
+     "label": "the bulk fermentation tub",
+     "run1": "the dough fermented in tub 3 of the twelve-liter polycarbonate tubs",
+     "run2": "the dough fermented in tub 7 of the same twelve-liter polycarbonate tubs",
+     "live": [
+      "Heavily used tubs pick up residues from earlier batches, so a worn tub can carry leftover culture and sugars into new dough.",
+      "A tub that has warped slightly leaves gaps against its lid, letting the dough surface dry out and skin over."
+     ],
+     "inert": [
+      "Every tub goes through the dish machine and a sanitizer rinse at the end of each day, so nothing carries over between batches.",
+      "Dough touches only the smooth inner wall of a tub, which is plastic and does not react with flour or acid."
+     ]
+    },
+    {
+     "label": "the set of bannetons used for proofing",
+     "run1": "the loaves proofed in the older, well-seasoned oval rattan baskets",
+     "run2": "the loaves proofed in oval rattan baskets of the same model from a newly bought set",
+     "live": [
+      "New rattan is rough and thirsty and grips wet dough, while a seasoned basket with a layer of dried flour releases loaves cleanly.",
+      "Fresh baskets are drier and draw more moisture from the loaf's surface, which firms the skin before baking."
+     ],
+     "inert": [
+      "The baskets never enter the oven, so nothing about them reaches the bake once the loaves are turned out onto the peel.",
+      "Proofing lasts only about an hour in a cool room, which gives a basket little time to exchange moisture with the dough."
+     ]
+    },
+    {
+     "label": "the baking stone in the deck oven",
+     "run1": "the loaves baked on the stone that had been in the oven for years",
+     "run2": "the loaves baked on a replacement stone of the same model fitted last week",
+     "live": [
+      "A new cordierite stone is porous and slow to heat through, whereas a seasoned stone holds heat steadily when cold dough lands on it.",
+      "Hairline cracks and trapped moisture in a stone slow the conduction of heat into the base of the loaf."
+     ],
+     "inert": [
+      "Cordierite stones are made to a rated thermal conductivity, so at a half inch thick every unit of this model heats and holds heat to a very similar degree.",
+      "Most of the loaf's rise comes from radiant and convective heat in the chamber, and the stone mainly affects the bottom crust."
+     ]
+    }
+   ],
+   "joint": {
+    "order_start": [
+     [
+      "Only a starter that is already tired and acidic is badly hurt by sitting in salted dough before it is dispersed.",
+      "A fresh, vigorous starter tolerates salt contact in either order, and a tired one works fine in dough that has no salt yet."
+     ],
+     [
+      "A late fold harms the dough only when it is already chilled by that point, which happens only if cold flour went into the mix.",
+      "With warm flour the dough stays pliable for hours, so folding before or after the cooler transfer gives the same structure."
+     ],
+     [
+      "A sticky skin from an undusted basket is a problem for scoring only if the loaf is scored warm, because chilling firms the surface.",
+      "When the basket was dusted the night before, the skin is dry and a score cuts cleanly at any temperature."
+     ],
+     [
+      "Pouring steam before loading wastes steam only if the oven is fully heat-soaked, since a hot deck flashes water to steam at once.",
+      "A barely heated oven makes weak steam whenever the water goes in, and a well-heated oven keeps enough steam even when the tray is flooded after loading."
+     ]
+    ],
+    "order_item": [
+     [
+      "Ash-rich flour buffers the dough, so salt contacting the starter first has little effect on it.",
+      "A low-ash flour leaves the starter exposed to the salt, and then the order of mixing in the two decides how much leavening survives."
+     ],
+     [
+      "A tub with a loose lid lets walk-in air dry the dough surface, so a fold given after chilling tears the skin.",
+      "A well-sealed tub keeps the dough supple in the cooler, so the last fold works equally well on either side of the transfer."
+     ],
+     [
+      "A grippy new basket leaves the loaf's skin ragged, and a ragged skin tears when it is scored after a freezer chill.",
+      "A seasoned basket leaves the skin smooth, so a score cuts cleanly whether the loaf was chilled before or after cutting."
+     ],
+     [
+      "A cracked or porous stone loses heat quickly, so steam made after loading condenses on it instead of rising around the loaves.",
+      "A sound stone stays hot enough that steam rises past the loaves in either order of loading and flooding."
+     ]
+    ],
+    "start_item": [
+     [
+      "A strong young starter can lift the weaker gluten of a low-protein flour sack, while a tired starter cannot.",
+      "A high-protein sack holds gas well enough that even a collapsed starter still produces a decent rise."
+     ],
+     [
+      "A thick-walled tub insulates the dough, so cold flour slows the ferment only slightly inside it.",
+      "A thin or warped tub passes heat freely, so dough started from cold flour falls well behind schedule."
+     ],
+     [
+      "A new rattan basket grips wet dough unless it was dusted with rice flour the night before.",
+      "A seasoned basket releases the loaf cleanly whether or not it was freshly dusted."
+     ],
+     [
+      "A new stone needs far longer than a seasoned one to heat through, so an oven switched on late leaves it cold in the middle.",
+      "An oven that started heating early brings either stone fully up to temperature well before loading."
+     ]
+    ]
+   },
+   "unrecorded": [
+    "Loaf weight and the shaping tension applied by the baker vary slightly from batch to batch, and both change how the loaves spring in the oven.",
+    "The bakery room temperature drifts through the day with the weather and the back door opening, which changes how fast the dough ferments.",
+    "Mineral content and chlorine in the municipal water shift from week to week and affect how the starter and the gluten behave."
+   ]
+  },
+  {
+   "id": "greenhouse",
+   "setting": "A greenhouse raises tomato seedlings in 72-cell trays, one seed per cell, under glass until they reach transplant size at about four true leaves. A run is one tray from sowing to transplant size.",
+   "good": "came out well, with nearly every cell holding a sturdy, uniform, dark-green seedling ready to transplant",
+   "bad": "came out badly, with patchy germination and many leggy or collapsed seedlings, leaving under half the tray fit to transplant",
+   "order": [
+    {
+     "label": "the order of watering the mix and sowing the seeds",
+     "run1": "the mix was watered and left to drain before the seeds were sown",
+     "run2": "the seeds were sown into dry mix and the tray was watered afterwards",
+     "live": [
+      "Water poured onto freshly sown dry mix can wash seeds sideways and down, leaving them at uneven depths across the tray.",
+      "Dry peat-based mix repels water at first, so a tray watered after sowing often keeps dry pockets right beside some of the seeds."
+     ],
+     "inert": [
+      "Tomato seeds spend their first half day simply soaking up moisture, and by then the mix in every cell is evenly damp.",
+      "A fine, loosely packed sowing mix passes water through a small cell in seconds, so moisture spreads fully before the seed has started to swell."
+     ],
+     "defeat": [
+      "In both runs the tray sat on a capillary mat, so water entered each cell slowly from below and never disturbed the seeds.",
+      "In both runs a thin layer of vermiculite was spread over the seeds, which held them at the same depth throughout."
+     ]
+    },
+    {
+     "label": "the order of lifting the humidity dome and switching on the grow lights at first emergence",
+     "run1": "the dome came off first and the lights were switched on a moment later",
+     "run2": "the lights were switched on first and the dome came off afterwards",
+     "live": [
+      "Lights switched on over a closed dome can drive the air under the plastic above 30 C within an hour.",
+      "Seedlings that push up under a closed dome with no light overhead stretch their stems quickly as they search for brightness."
+     ],
+     "inert": [
+      "Modern LED panels give off very little radiant heat, and the dome's vents let any warmth escape within minutes.",
+      "Emerging seedlings already carry enough stored energy in their seed leaves to tolerate a short spell of dim light without any change in form."
+     ],
+     "defeat": [
+      "In both runs the dome's vents were fully open and the lights were dimmed to ten percent for the first day, so little heat could build up.",
+      "In both runs the two steps were carried out within five minutes of each other, so the seedlings spent almost no time in the gap."
+     ]
+    },
+    {
+     "label": "the order of giving the first liquid feed and watering the tray with plain water",
+     "run1": "the tray got plain water first and the dilute feed afterwards",
+     "run2": "the dilute feed went onto the dry mix first and plain water followed",
+     "live": [
+      "Liquid fertiliser poured onto dry mix puts its salts directly against fine roots, whereas wetting the mix first dilutes the feed as it moves down.",
+      "Dry peat-based mix repels liquid at first, so a feed applied to it runs through channels and leaves strong pockets elsewhere in the cell."
+     ],
+     "inert": [
+      "Seedlings at this stage draw only lightly on nutrients, and the salts in a weak feed disperse through the whole cell within an hour.",
+      "Root hairs on young tomato plants sit well below the surface layer that a quick feed wets first, so brief contact there seldom reaches them."
+     ],
+     "defeat": [
+      "In both runs the feed was mixed at one-eighth of the label strength, far weaker than the level that would burn tomato roots.",
+      "In both runs the mix carried a wetting agent, so even dry cells absorbed liquid evenly within seconds."
+     ]
+    },
+    {
+     "label": "the order of thinning to one seedling per cell and watering the tray",
+     "run1": "the cells were watered first and thinned afterwards",
+     "run2": "the cells were thinned first and watered afterwards",
+     "live": [
+      "Pulling surplus seedlings from dry mix tends to drag the neighbour's fine roots out with them, while moist mix releases roots cleanly.",
+      "Watering straight after thinning splashes mix onto freshly torn stem tissue, which damping-off fungi enter easily."
+     ],
+     "inert": [
+      "Tomato seedlings recover quickly from small injuries, and a torn stem seals over within a day under normal greenhouse humidity.",
+      "Most cells in a tray hold a single seedling anyway, so only a handful of cells need any thinning at all."
+     ],
+     "defeat": [
+      "In both runs the surplus seedlings were snipped off at the surface with scissors rather than pulled out of the mix.",
+      "In both runs the tray was watered from below by standing it in a shallow tray of water, so no water touched the stems."
+     ]
+    }
+   ],
+   "start": [
+    {
+     "label": "the temperature of the sowing mix at the start",
+     "run1": "the mix had sat in the greenhouse overnight and was about 21 C at sowing",
+     "run2": "the mix came straight from an unheated shed at about 8 C",
+     "live": [
+      "Tomato seed germinates slowly and unevenly below about 15 C, and a bag of cold mix can take most of a day to warm even on a heated mat.",
+      "Cold, wet mix favours Pythium, which attacks seeds before they have emerged."
+     ],
+     "inert": [
+      "A heat mat lifts the mix to 25 C within a few hours, long before the seed has finished soaking up water.",
+      "Germination of tomato is counted in days, so a lag of a few hours at the start is lost within the natural spread among seeds."
+     ]
+    },
+    {
+     "label": "how the seed had been stored beforehand",
+     "run1": "the seed packet had been kept in a household fridge",
+     "run2": "the seed packet had been kept in a hot shed through the summer",
+     "live": [
+      "Tomato seed loses vigour quickly when held warm for months, giving slow, weak germination and seedlings with thin stems.",
+      "Aged seed leaks sugars when it is soaked, which feeds fungi on the seed surface."
+     ],
+     "inert": [
+      "Tomato seed stays viable for years in a sealed foil packet, and a single summer barely dents the germination rate.",
+      "Differences between stored seed lots show up mostly in field sowings under stress, rarely in a warm, well-watered tray."
+     ]
+    },
+    {
+     "label": "the state of the irrigation water at the start",
+     "run1": "the water had stood in an open butt overnight and was at room temperature",
+     "run2": "the water was drawn straight from the cold mains tap",
+     "live": [
+      "Mains water drawn in winter can be 8 C colder than the mix, and chilled roots of young tomato take up water and nutrients sluggishly.",
+      "Chlorine in tap water gases off over a night of standing, and unaged water can burn the fine root tips of seedlings in small cells."
+     ],
+     "inert": [
+      "A cell holds only about thirty millilitres of mix, and water at either temperature settles to the mix temperature within minutes of application.",
+      "Municipal chlorine is dosed well below the level that harms plant roots, and the amount reaching one cell is tiny."
+     ]
+    },
+    {
+     "label": "the state of the bench surface at the start",
+     "run1": "the bench had been scrubbed with disinfectant and dried before the tray went on",
+     "run2": "the bench still carried damp debris from the previous crop when the tray went on",
+     "live": [
+      "Damp plant debris from an earlier crop harbours damping-off organisms such as Pythium and Rhizoctonia.",
+      "Splash and wicking carry bench-borne spores into the base of cells within days of a tray being set down."
+     ],
+     "inert": [
+      "Cell trays stand on perforated plastic racking that lifts them clear of the bench, so no mix or water touches its surface.",
+      "Damping-off fungi need standing water and damp mix to spread, and a bench that dries each afternoon gives them neither."
+     ]
+    }
+   ],
+   "item": [
+    {
+     "label": "the heat mat under the tray",
+     "run1": "one heat mat unit",
+     "run2": "a second heat mat unit of the same model",
+     "live": [
+      "Thermostat probes on mats of one model differ in calibration, so the real mix temperature can sit several degrees from the setting.",
+      "As a heating element ages it warms unevenly, leaving cold spots under part of the tray."
+     ],
+     "inert": [
+      "A separate probe pushed into the mix feeds the greenhouse controller that switches the mat, so the mat's own thermostat is bypassed.",
+      "Tomato germinates well anywhere between 22 and 28 C, a range wider than the gap between two mats of one model."
+     ]
+    },
+    {
+     "label": "the grow light panel over the tray",
+     "run1": "the panel from the east bench",
+     "run2": "another panel of the same model from the west bench",
+     "live": [
+      "Panels of one model age at different rates, and a tired driver delivers less light at the leaf, which leaves seedlings pale and stretched.",
+      "Failed diodes in a panel leave dim bands, so cells beneath them get less light than the rest of the tray."
+     ],
+     "inert": [
+      "Spring daylight through the glass already supplies far more light than the panel does, which only tops up on dull afternoons.",
+      "Both panels hang at the same fixed height and run on one timer, and either gives a spread of light that is far wider than the tray."
+     ]
+    },
+    {
+     "label": "the bag of sowing mix",
+     "run1": "a bag from one lot of the branded seed-starting mix",
+     "run2": "a bag from another lot of the same brand and product",
+     "live": [
+      "Lots of peat-based mix vary in starter fertiliser charge and pH, and a generous charge raises the salts around young roots.",
+      "The share of coarse bark and perlite shifts between lots, and that changes how fast the cells drain and how long they stay wet."
+     ],
+     "inert": [
+      "The product is sieved and pH-adjusted to a narrow specification at the plant, so lots differ by much less than seedlings tolerate.",
+      "Seedlings live off the seed's own reserves for roughly the first ten days, and take little from the mix itself in that time."
+     ]
+    },
+    {
+     "label": "the cell tray",
+     "run1": "a tray from one stack of 72-cell trays",
+     "run2": "a tray from another stack with the same catalogue number",
+     "live": [
+      "Trays of one model can come from different moulding batches, and burrs in the drain holes change how long water lingers in each cell.",
+      "A tray kept in a damp stack picks up algae and Pythium spores in the cell corners."
+     ],
+     "inert": [
+      "Trays under this catalogue number are injection-moulded from the same polypropylene with set cell volume and hole size, so they behave alike.",
+      "Every tray goes through a hot wash before it is stacked, which kills fungal spores on its surface."
+     ]
+    }
+   ],
+   "joint": {
+    "order_start": [
+     [
+      "Watering after sowing soaks the seed zone in a single pulse, which chills it sharply if the mix started out cold.",
+      "Pre-wetted mix that has drained keeps seeds at one depth and one temperature, whatever the temperature of the bag it came from."
+     ],
+     [
+      "Seed that has aged emerges late and over several days, so the order in which the dome comes off and the lights go on decides how long the stragglers sit in stuffy air.",
+      "Vigorous seed emerges almost all at once, and its exposure is brief whichever way round those two steps are done."
+     ],
+     [
+      "Dry mix that is fed before it is watered holds the fertiliser salts against the roots for longer if the water that follows is cold and chilled roots take it up slowly.",
+      "Water at room temperature carries the salts down and away from the roots quickly, whatever the sequence of feed and water."
+     ],
+     [
+      "Watering after thinning splashes mix onto fresh stem wounds, and the splash carries any pathogens the bench has shed into the cells.",
+      "A clean bench sheds nothing, so splash onto wounds does little harm however the thinning and watering are ordered."
+     ]
+    ],
+    "order_item": [
+     [
+      "A mat that overshoots its setting dries the top centimetre of mix quickly, leaving uneven moisture around seeds that were sown dry and watered afterwards.",
+      "Pre-wetted mix holds its moisture more evenly, so a mat that runs warm leaves it much the same."
+     ],
+     [
+      "A weak panel adds almost no warmth under the dome, while a strong one switched on over a closed dome heats the air quickly.",
+      "Which of the two steps comes first only changes the temperature around the seedlings if the panel is bright enough to warm the enclosed air."
+     ],
+     [
+      "A mix lot with a heavy starter charge already holds a lot of dissolved salt, so a feed given onto dry mix pushes the root zone beyond what tomato seedlings tolerate.",
+      "A low-charge lot leaves plenty of room, and the same feed on dry mix does no harm."
+     ],
+     [
+      "Cell trays with burred drain holes keep water standing, so the surface is still wet when thinning is done and freshly torn stems sit in damp mix.",
+      "Free-draining cells dry back quickly, which leaves wounds little time in damp conditions whichever step comes first."
+     ]
+    ],
+    "start_item": [
+     [
+      "Cold mix takes hours to reach germination temperature, and the mat's probe in the mix decides when the heating stops.",
+      "A probe that reads high shuts the mat off early and leaves cold mix hanging below the temperature tomato seed needs."
+     ],
+     [
+      "Weak seed gives thin stems and small seed leaves that depend heavily on light to build up, so a dim panel hurts them far more than it hurts seedlings from vigorous seed.",
+      "Under a bright panel even poor seed gets enough light to catch up."
+     ],
+     [
+      "Cold water slows drainage and root uptake in a fine-textured mix, which holds the salts of a generous starter charge near the roots.",
+      "In a coarse, free-draining lot the same cold water passes through and carries those salts away."
+     ],
+     [
+      "Pathogens from a dirty bench reach the cells mostly through the base of the tray, and large drain holes draw them in by wicking.",
+      "Trays with small drain holes keep most of that bench water out of the cells."
+     ]
+    ]
+   },
+   "unrecorded": [
+    "Overnight greenhouse air temperature swings with the weather outside, and a cold night changes how fast the trays cool and how long the mix stays chilled.",
+    "Hand watering delivers a slightly different amount to each cell on every pass, and the resulting moisture in the root zone affects both germination and stem strength.",
+    "Fungal spore and fungus gnat loads in the greenhouse air shift from week to week with ventilation and neighbouring crops, and they affect how many seedlings damp off."
+   ]
+  },
+  {
+   "id": "darkroom",
+   "setting": "A home darkroom where black-and-white 35mm film is developed by hand in a daylight tank, then stopped, fixed, washed and dried. A run is one roll from loading the tank to the dried negatives.",
+   "good": "the negatives came out clean, even and with full tonal range",
+   "bad": "the negatives came out blotchy and dull, with uneven density and visible marks",
+   "order": [
+    {
+     "label": "the order of the stop bath and the fixer",
+     "run1": "the stop bath went in before the fixer",
+     "run2": "the fixer went in before the stop bath",
+     "live": [
+      "Developer soaked into the emulsion keeps reducing silver halide until an acid bath neutralises it, so any delay lets density keep building in the highlights.",
+      "Alkaline developer carried straight into acidic fixer can leave dichroic fog or streaky residues on the film base."
+     ],
+     "inert": [
+      "Modern rapid fixers are acidic enough that they halt development within a second or two of touching the film.",
+      "Fixer removes only undeveloped silver halide, so it leaves the already formed negative image density unchanged whichever bath comes first."
+     ],
+     "defeat": [
+      "Both runs poured the developer out and had the next solution in the tank within three seconds, leaving no gap for extra development.",
+      "Both runs gave the film a thorough water rinse after the developer, so almost no alkaline carryover reached the fixer in either order."
+     ]
+    },
+    {
+     "label": "the order of the wetting agent rinse and the final wash",
+     "run1": "the final wash came first and the wetting agent rinse came last",
+     "run2": "the wetting agent rinse came first and the final wash followed it",
+     "live": [
+      "Wetting agent lowers the surface tension of water so it sheets off the film, but it only works if it is still on the emulsion as the film dries.",
+      "A running wash dilutes and carries away surface chemicals, so anything applied before it is largely removed again."
+     ],
+     "inert": [
+      "Negatives dried in clean air after a distilled water rinse usually dry without marks whether or not any wetting agent is present.",
+      "Wetting agent never touches the silver image, which is fixed and washed before it is applied, so density and contrast are unaffected."
+     ],
+     "defeat": [
+      "Both runs used a wetting agent formulated to cling to gelatin, which a following wash only partly removes.",
+      "In both runs the final wash lasted under a minute, too short to strip much off the emulsion surface."
+     ]
+    },
+    {
+     "label": "the order of starting the timer and pouring in the developer",
+     "run1": "the timer was started just before the developer went in",
+     "run2": "the developer went in before the timer was started",
+     "live": [
+      "Development begins the moment developer touches the emulsion, so seconds spent filling the tank before timing starts add to the true developing time.",
+      "With short developing times near six minutes, an extra fifteen or twenty seconds shifts density and contrast measurably."
+     ],
+     "inert": [
+      "At the long times used with dilute developers, a few seconds of fill time is a tiny fraction of the total.",
+      "Black-and-white negatives have enough latitude that a development time off by under five percent prints at the same paper grade."
+     ],
+     "defeat": [
+      "In both runs the developer went through a wide funnel and filled the tank in under three seconds.",
+      "Both runs drained the developer at exactly the same moment by a separate wall clock, so total contact time matched either way."
+     ]
+    },
+    {
+     "label": "the order of squeegeeing the film and hanging it up to dry",
+     "run1": "the film was hung from the clip first and squeegeed afterwards",
+     "run2": "the film was squeegeed first and then hung from the clip",
+     "live": [
+      "Water droplets left on the emulsion dry into hard spots, so removing them before the gelatin starts to dry keeps the surface clear.",
+      "Wet gelatin is soft and easily scratched, and squeegee pressure is better controlled when a weight clip holds the strip taut."
+     ],
+     "inert": [
+      "Distilled water leaves no mineral deposit when it evaporates, so drops left on the film dry without marks.",
+      "Wiping film with a clean squeegee removes surface water but never alters the image already formed in the silver."
+     ],
+     "defeat": [
+      "In both runs the two steps were finished within thirty seconds of each other, long before any droplet began to dry.",
+      "Both runs kept the same clip weight on the strip throughout the pass, so it was equally taut and supported either way."
+     ]
+    }
+   ],
+   "start": [
+    {
+     "label": "the temperature of the developer at the start",
+     "run1": "the developer began at 20 degrees Celsius",
+     "run2": "the developer began at 24 degrees Celsius",
+     "live": [
+      "Developer activity roughly doubles with every ten degrees of warmth, so a warmer start speeds up development of the whole image.",
+      "Warm developer also softens and swells gelatin and coarsens grain, pushing density and contrast away from the published times."
+     ],
+     "inert": [
+      "A tank pre-soaked with room temperature water pulls the developer toward room temperature within seconds, so its starting temperature barely survives the pour.",
+      "Black-and-white film tolerates modest development errors, and a small swing in developer temperature is usually absorbed when printing."
+     ]
+    },
+    {
+     "label": "the water used to make up the baths",
+     "run1": "the baths were made up with distilled water",
+     "run2": "the baths were made up with hard tap water",
+     "live": [
+      "Dissolved calcium and magnesium in hard water can react with chemical residues and leave scum on the film.",
+      "Minerals left on the emulsion after the last rinse dry into chalky spots and streaks along the negative."
+     ],
+     "inert": [
+      "Developer and fixer are mixed at strengths where the small mineral content of most tap water barely touches their chemistry.",
+      "Time and temperature, rather than water chemistry, govern how dark and contrasty a negative becomes."
+     ]
+    },
+    {
+     "label": "whether the developer had been used before",
+     "run1": "the developer was a freshly mixed one-shot solution",
+     "run2": "the developer was a working solution already used on a previous roll",
+     "live": [
+      "Developer loses reducing power as it develops film, so a solution used on an earlier roll gives thinner negatives at the same time and temperature.",
+      "Used developer carries dissolved bromide and by-products that restrain development, leaving shadows underdeveloped and uneven."
+     ],
+     "inert": [
+      "A replenished developer is topped up so its activity stays steady, whichever roll it is poured over.",
+      "A single roll uses only a small fraction of a developer's capacity, so the solution is nearly as active afterwards as before."
+     ]
+    },
+    {
+     "label": "the dust level in the drying cupboard",
+     "run1": "the drying cupboard had been dusted and left to settle",
+     "run2": "the drying cupboard had been left dusty",
+     "live": [
+      "Dust and lint in the drying space settle on wet emulsion and become locked in as the gelatin hardens, showing as white specks on prints.",
+      "Door movements and warm air in a dusty cupboard keep stirring particles up, so the film collects debris throughout drying."
+     ],
+     "inert": [
+      "Film dried inside a sealed hanging bag is cut off from room air, so the dust level outside it hardly matters.",
+      "Once the gelatin has hardened, dust that lands on it brushes off without damage."
+     ]
+    }
+   ],
+   "item": [
+    {
+     "label": "the thermometer used to check the developer",
+     "run1": "one dial thermometer of the usual model",
+     "run2": "another dial thermometer of the same model",
+     "live": [
+      "Inexpensive dial thermometers drift out of calibration and can read several degrees off, so one unit may not match the true developer temperature.",
+      "A thermometer that reads low leaves the user content with developer that is actually warm, so development runs faster than intended."
+     ],
+     "inert": [
+      "Developer temperature is held by a thermostatted water bath, so the film sees the same temperature whatever the thermometer displays.",
+      "Unit-to-unit differences within one model of thermometer are usually under half a degree, smaller than the margin the process allows."
+     ]
+    },
+    {
+     "label": "the bottle of wetting agent",
+     "run1": "one bottle of the usual wetting agent",
+     "run2": "a different bottle of the same wetting agent",
+     "live": [
+      "Wetting agent in an older opened bottle can be diluted or contaminated, weakening its effect on the surface tension of water.",
+      "Mould and bacteria can grow in wetting agent left standing, leaving residues that dry onto the film."
+     ],
+     "inert": [
+      "Wetting agent is dosed in drops per litre, a generous margin, so bottles of the same product vary far less than needed to matter.",
+      "Wetting agent acts only on how water behaves on the surface and never touches the silver image, so density is unaffected by which bottle supplies it."
+     ]
+    },
+    {
+     "label": "the developing tank",
+     "run1": "one daylight tank of the usual model",
+     "run2": "a second daylight tank of the same model",
+     "live": [
+      "A tank with a worn funnel seal or warped lid can leak or admit stray light, fogging the edges of the film.",
+      "Tanks of one model can differ in how freely solution flows through the funnel, changing fill and drain times."
+     ],
+     "inert": [
+      "Plastic tanks of one model come off the same mould and hold the same volume, so the film sits in the same amount of developer.",
+      "A tank is only a container, and it changes nothing in the chemistry of the bath as long as the lid seals."
+     ]
+    },
+    {
+     "label": "the squeegee used to wipe the film",
+     "run1": "one squeegee with the usual soft blades",
+     "run2": "another squeegee of the same model",
+     "live": [
+      "A blade with a nick or trapped grit drags along the wet emulsion and leaves fine scratches down the length of the film.",
+      "Rubber blades harden and warp with age, so a worn pair presses unevenly and leaves streaks of water on the emulsion."
+     ],
+     "inert": [
+      "Many photographers skip squeegees and use clean wet fingers, and their negatives dry just as well when the film was rinsed in clean water.",
+      "A blade only touches the surface water on the film and never alters the image already fixed in the silver."
+     ]
+    }
+   ],
+   "joint": {
+    "order_start": [
+     [
+      "Delaying the acid stop lets extra density build only when the developer is hot enough to act aggressively, while a few seconds of lag in cool developer changes almost nothing.",
+      "Hot developer by itself is harmless when the acid stop comes first, so the order of the stop bath and the fixer shows up only in the warm case."
+     ],
+     [
+      "Putting the wetting agent rinse ahead of the final wash lets the following water re-deposit minerals the wetting agent no longer protects against, if that water is hard.",
+      "With distilled water in the final wash, the order of the wetting agent rinse and the wash makes little difference, since nothing is left to spot."
+     ],
+     [
+      "A reused developer deviates only slightly from its chart time, and a correctly started timer absorbs that, but a timer started late stacks an extra delay on top and pushes it out of tolerance.",
+      "Starting the timer after the pour adds only a few seconds, too little to notice unless the developer is already running at an unusual activity, as reused developer does."
+     ],
+     [
+      "The order of hanging and squeegeeing sets how long wet gelatin sits among drifting dust, and that only shows if the cupboard was dusty to begin with.",
+      "In a dusted cupboard the airborne particle count is so low that hanging the film before or after the squeegee pass leaves the emulsion clean."
+     ]
+    ],
+    "order_item": [
+     [
+      "A thermometer that reads a few degrees low leaves the developer warmer than the user thinks, which makes any delay in neutralising it with the stop bath matter more.",
+      "A correctly reading thermometer keeps the developer near its target, and then even a fixer poured before the stop bath adds too little development to see."
+     ],
+     [
+      "A full-strength wetting agent leaves enough clinging residue that a following wash cannot strip it, so putting the wetting rinse ahead of the final wash costs little.",
+      "A weakened bottle of wetting agent still suffices as the last bath, but not if the final wash comes afterwards and dilutes it further."
+     ],
+     [
+      "A tank with a narrow funnel takes many seconds to fill, so starting the timer after the pour adds a long lag to the developing time, whereas a wide funnel makes that lag trivial.",
+      "With a quick-filling tank the order of timing and pouring is lost in the noise, whereas a slow-filling one turns it into a visible change in developing time."
+     ],
+     [
+      "A damaged squeegee blade scratches more when dragged along a freely hanging strip than when the strip is wiped before it is hung, so hanging order matters only with a worn blade.",
+      "A sound squeegee does no harm whether the film is wiped before hanging or after it."
+     ]
+    ],
+    "start_item": [
+     [
+      "A developer that starts several degrees warmer than the target only goes wrong if the thermometer misreads it, because a reliable one lets the user wait or cool the bath first.",
+      "A misreading thermometer causes no harm when the developer already starts at its target temperature, since the true and displayed values nearly coincide."
+     ],
+     [
+      "Hard tap water leaves chalky spots only when the wetting agent is too weak to make the water sheet off, whereas a potent bottle copes with it.",
+      "Distilled water dries clean even with a weakened bottle of wetting agent, because no minerals remain to be left behind."
+     ],
+     [
+      "A tank that holds slightly less developer leaves the film short of reducing agent only if that developer was already depleted by an earlier roll.",
+      "With a freshly mixed developer, even a tank on the small side holds more than enough active chemistry to develop the whole roll."
+     ],
+     [
+      "Dust that lands on the film before the squeegee pass is dragged into scratches by a nicked blade, whereas a smooth blade wipes the same dust cleanly away.",
+      "A nicked blade leaves only faint water streaks on film from a clean cupboard, and a dusty cupboard is harmless when the blade is smooth."
+     ]
+    ]
+   },
+   "unrecorded": [
+    "The number of seconds spent inverting the tank during agitation varies from roll to roll and noticeably shifts contrast and evenness.",
+    "Tap water temperature drifts with the season and the time of day, changing how far the gelatin swells and how quickly it washes.",
+    "Tiny air bubbles that cling to the film as the developer is poured form at random and leave small pale spots."
+   ]
+  },
+  {
+   "id": "kiln",
+   "setting": "A studio potter glaze-fires cone 5 stoneware mugs and bowls in a front-loading electric kiln with a programmable controller. A run is one firing, from glazing the bisque-fired pots to unloading the cooled kiln.",
+   "good": "the glazes came out smooth, glossy and evenly coloured on every pot",
+   "bad": "several pots came out flawed, with pinholes, crawled bare patches, rough spots or cracks",
+   "order": [
+    {
+     "label": "the order of waxing the foot rings and dipping the pots in glaze",
+     "run1": "the foot rings were waxed before the pots were dipped",
+     "run2": "the pots were dipped first and the foot rings were waxed afterwards",
+     "live": [
+      "Wax resist applied to bare bisque soaks in and sheds glaze cleanly, while wax painted over a dried glaze coat sits on a powdery layer and leaves a ragged edge.",
+      "Pots dipped with unwaxed feet pick up glaze on the base, and wiping that glaze off with a sponge can leave a thin, uneven residue."
+     ],
+     "inert": [
+      "The studio's glaze goes on as a thin, fast-drying coat that wipes from a foot ring in seconds with a damp sponge, leaving a clean edge.",
+      "Wax resist burns away below 700 degrees Fahrenheit, well before any glaze starts to melt, and leaves no residue on the clay."
+     ],
+     "defeat": [
+      "Both runs ended with every foot ring wiped bare on a damp sponge wheel before the pots were loaded.",
+      "In both runs the glaze was brushed on only down to a line above the foot, so the foot rings never met any glaze."
+     ]
+    },
+    {
+     "label": "the order of glazing the mug liners and dipping the mug exteriors",
+     "run1": "the liner glaze went on the insides before the exteriors were dipped",
+     "run2": "the exteriors were dipped first and the liners were glazed afterwards",
+     "live": [
+      "Where two glaze coats overlap at a rim the layer is double thick, and a coat applied over an already coated surface adheres and dries differently from one on bare bisque.",
+      "Pouring liner glaze into a mug can splash drips onto the outside wall, and whether those drips are later dipped over decides if they fire as heavy runs near the foot."
+     ],
+     "inert": [
+      "Bisque porosity limits each dip to a thin, self-regulating coat that stops building once the pores fill, whatever was applied earlier.",
+      "Liner and exterior glazes in this studio are the same glossy base glaze, so overlapping coats melt together into one uniform layer."
+     ],
+     "defeat": [
+      "In both runs the rim of every mug was wiped clean with a sponge after glazing, so no overlap band reached the kiln.",
+      "Both runs poured the liner glaze through a funnel into each mug, so no drips ever touched the outside wall."
+     ]
+    },
+    {
+     "label": "the order of switching on the vent fan and starting the firing program",
+     "run1": "the vent fan was switched on before the program was started",
+     "run2": "the program was started first and the vent fan was switched on about an hour later",
+     "live": [
+      "Early in a firing, organic binders in the glaze and traces of moisture burn off, and fresh air drawn through the kiln carries those gases away from the ware.",
+      "Sulphur and carbon compounds released during the first hours of heating linger in a stagnant kiln and can leave pinholes or dull patches where they meet a melting glaze."
+     ],
+     "inert": [
+      "The program's first segment is a slow warm-up below 200 degrees Fahrenheit, a range in which glazed pots give off little besides water vapor.",
+      "Electric kiln elements need no air to burn, so the fan only moves air and has no effect on how quickly the chamber heats."
+     ],
+     "defeat": [
+      "In both runs the lid was propped open with a brick for the first two hours of the firing, so gases escaped freely.",
+      "Both firings included a two-hour hold at 1,000 degrees Fahrenheit with the peepholes open, which cleared any such fumes before the glazes began to melt."
+     ]
+    },
+    {
+     "label": "the order of unplugging the peepholes and cracking the lid during cooling",
+     "run1": "the peepholes were unplugged first and the lid was cracked afterwards",
+     "run2": "the lid was cracked first and the peepholes were unplugged afterwards",
+     "live": [
+      "Cold room air entering while the pots are still above 500 degrees Fahrenheit cools the glaze surface faster than the clay body, which stresses and can crack the glaze or the pot.",
+      "A cooling stoneware body contracts sharply at the quartz inversion near 1,063 degrees Fahrenheit and again at the cristobalite inversion near 440, and a draft at either point can crack ware."
+     ],
+     "inert": [
+      "A kiln's thick firebrick walls hold so much heat that opening any vent or gap for a few minutes shifts the chamber temperature by only a few degrees.",
+      "Stoneware kilns cool mainly by conduction through their walls over a day or more, at a pace that no single opening changes much."
+     ],
+     "defeat": [
+      "In both runs the kiln had already cooled below 200 degrees Fahrenheit before either the lid or the peepholes were touched.",
+      "Both runs left the kiln sealed and unopened for a full twenty-four hours, long past both inversion points."
+     ]
+    }
+   ],
+   "start": [
+    {
+     "label": "the moisture content of the bisque-fired pots at the start",
+     "run1": "the bisqueware had been stored on a dry shelf in the heated studio",
+     "run2": "the bisqueware had sat overnight in a damp garage",
+     "live": [
+      "Bisque-fired clay is porous and absorbs moisture from humid air, and a damp pot draws less glaze into its surface when dipped.",
+      "Water trapped in a bisque body turns to steam during early heating and can push through the glaze layer, leaving pinholes and blisters."
+     ],
+     "inert": [
+      "Ordinary storage humidity adds well under one percent to the weight of bisque fired to cone 04, a negligible amount of water.",
+      "Any moisture a pot picked up from room air leaves it as vapor below the boiling point of water, long before glaze softens."
+     ]
+    },
+    {
+     "label": "the condition of the kiln wash on the shelves",
+     "run1": "the shelves had been freshly coated with kiln wash",
+     "run2": "the shelves carried an old, flaking coat of kiln wash",
+     "live": [
+      "Kiln wash is a refractory coating that stops dripped glaze from bonding to a shelf, and where it has flaked away, molten glaze can seep straight into the cordierite.",
+      "Flakes of old kiln wash can drop onto pots below and embed in the glaze, creating rough spots and pinholes at those points."
+     ],
+     "inert": [
+      "Cone 5 glazes are stiff when molten and rarely run more than a couple of millimetres, so little glaze reaches a shelf surface in the first place.",
+      "Kiln wash is a dry, inert mix of alumina and kaolin that gives off no gas or vapor during a firing."
+     ]
+    },
+    {
+     "label": "the kiln's interior temperature at the start",
+     "run1": "the kiln began fully cold at room temperature",
+     "run2": "the kiln was still warm, at about 150 degrees Fahrenheit, from a bisque firing unloaded the day before",
+     "live": [
+      "A kiln that begins warm reaches each early temperature mark sooner, which gives the ware less time to drive off moisture and binder before the glaze starts to seal.",
+      "Pots set into a still-warm, humid kiln can collect condensation on their cold glaze surface, which loosens the dry coat."
+     ],
+     "inert": [
+      "A digital controller ramps the kiln at a set number of degrees per hour from whatever temperature it reads at the start, so the heating curve is the same from any starting point.",
+      "The first segment of a cone 5 glaze firing climbs only about 100 degrees Fahrenheit per hour, so a 150 degree head start saves barely an hour in a firing that lasts over twelve."
+     ]
+    },
+    {
+     "label": "the studio's air temperature when the firing began",
+     "run1": "the studio was heated to a mild 65 degrees Fahrenheit",
+     "run2": "the studio was unheated and sat at about 35 degrees Fahrenheit",
+     "live": [
+      "A kiln in a cold room loses heat through its walls faster, and the air that enters when it is opened is far colder than the pots, which sharpens thermal shock.",
+      "Glaze coats dry more slowly in a cold room, and pots loaded with a damp coat can blister or crawl as they heat."
+     ],
+     "inert": [
+      "Firebrick walls insulate the chamber so well at 2,200 degrees Fahrenheit that the air temperature of the surrounding room barely changes how the interior heats and cools.",
+      "A glaze coat on bisque is thin enough to dry in minutes in any room that is above freezing."
+     ]
+    }
+   ],
+   "item": [
+    {
+     "label": "the bucket of celadon glaze used for dipping",
+     "run1": "the glaze came from a freshly mixed bucket of celadon",
+     "run2": "the glaze came from an older bucket of celadon of the same recipe that had stood for months",
+     "live": [
+      "Glaze that has stood for months settles into a hard layer, and without thorough re-mixing its specific gravity drifts, so dipped coats come out thicker or thinner than intended.",
+      "Old glaze buckets can grow bacteria and lose organic binder, which changes how the coat dries and how well it sticks to the pot."
+     ],
+     "inert": [
+      "Each bucket of celadon is weighed from one master recipe, sieved through 80-mesh, and checked with a hydrometer to the same specific gravity before dipping begins.",
+      "The celadon recipe contains no organic gums, and its dry materials do not degrade while standing as a slurry."
+     ]
+    },
+    {
+     "label": "the cordierite shelf holding the mugs",
+     "run1": "the mugs sat on the studio's original 14-inch cordierite shelf",
+     "run2": "the mugs sat on a replacement 14-inch cordierite shelf of the same model",
+     "live": [
+      "Cordierite shelves warp and sag with age, and a slightly bowed shelf tilts the pots on it so that melted glaze flows toward the low side.",
+      "A thicker or denser shelf heats and cools more slowly than a thin one, so the bases of pots sitting on it lag behind the temperature of the chamber."
+     ],
+     "inert": [
+      "Cordierite is rated well above cone 5, so a shelf of this grade stays flat and keeps its heat behaviour throughout a firing at this temperature.",
+      "Heat in an electric kiln reaches pots mainly by radiation from the walls and elements, so the shelf beneath them has little effect on how the glaze heats."
+     ]
+    },
+    {
+     "label": "the type K thermocouple in the kiln",
+     "run1": "the kiln's original type K thermocouple was in place",
+     "run2": "a replacement type K thermocouple of the same model had been fitted",
+     "live": [
+      "Type K thermocouples drift as their metal wires oxidise, and an aged probe can read tens of degrees off, so the kiln fires hotter or cooler than the controller displays.",
+      "A probe seated deeper or shallower in the chamber reads a different temperature from the one the pots experience, because the walls and the open air heat unevenly."
+     ],
+     "inert": [
+      "Type K thermocouples are made to a standard calibration table, so any probe of this model sends the controller the same millivolt signal at a given temperature.",
+      "Probes in kilns like this one are rated for thousands of hours and are replaced on a schedule long before they drift noticeably."
+     ]
+    },
+    {
+     "label": "the lot of stoneware clay the mugs were thrown from",
+     "run1": "the mugs were made from one lot of the studio's cone 5 stoneware",
+     "run2": "the mugs were made from a different lot of the same cone 5 stoneware",
+     "live": [
+      "Different lots of the same stoneware body can vary in silica and feldspar content, which changes how well a glaze fits the clay and whether it crazes or shivers.",
+      "Clay lots differ in iron and organic content, and extra iron specks or carbon in the body can bleed through a glaze as pinholes or dark spots."
+     ],
+     "inert": [
+      "Commercial stoneware bodies are mixed to a fixed recipe and tested at the factory for shrinkage and absorption, with lots varying by under one percent.",
+      "Stoneware from this supplier has been fired with these glazes for years without crazing, whichever lot happened to be in the studio."
+     ]
+    }
+   ],
+   "joint": {
+    "order_start": [
+     [
+      "Wax resist soaks into dry bisque and seals it, but on damp bisque it beads up and leaves gaps that glaze can creep through.",
+      "Gaps in the wax matter only when the pot is dipped afterwards, since a foot waxed after dipping merely has to hide a glaze edge rather than repel liquid glaze."
+     ],
+     [
+      "Glaze dipped over and left to build a heavy bead at the base is most likely to drip onto the shelf during firing.",
+      "Intact kiln wash catches such drips harmlessly, but flaking wash lets them bond to the shelf and tear chunks from the foot."
+     ],
+     [
+      "A warm kiln gives off its early moisture and binder fumes quickly, and a vent fan already running carries them out through the roof.",
+      "Starting the fan late costs little in a cold kiln because the first hour releases almost nothing, but in a warm one that hour is when most fumes escape."
+     ],
+     [
+      "In a cold studio the air drawn into a hot kiln is far colder than the pots, and a gap at the lid lets in much more of it than a peephole.",
+      "The first opening made therefore sets the size of the thermal shock, and cracking the lid first in a cold room hits the glaze while it is still in a vulnerable range."
+     ]
+    ],
+    "order_item": [
+     [
+      "Thick, settled glaze clings to the foot ring and drips off slowly, so a pot dipped before it was waxed leaves a heavy glaze bead at the base.",
+      "A thin glaze drains fast and wipes off easily, whereas a thickened one needs wax on the foot beforehand to keep the ring clean."
+     ],
+     [
+      "Glaze running down the outside of a mug during firing pools around the foot, and an exterior dipped last carries the heaviest coat there.",
+      "On a slightly bowed shelf that pooled glaze runs to one side and bonds the foot to the shelf, whereas on a flat shelf it stays under the pot."
+     ],
+     [
+      "Thermocouple junctions sit near the vent's airflow, so a running fan cools the probe tip a few degrees below the surrounding air.",
+      "A probe with a worn sheath shifts its reading more under that draught than a new one does, but only while the fan is moving air across it."
+     ],
+     [
+      "Some lots of stoneware have a higher free silica content, which makes the body contract sharply at the cristobalite inversion near 440 degrees Fahrenheit.",
+      "Such a body cracks if a lid gap lets a draft across it early in cooling, whereas it survives a gradual draw of air through the peepholes."
+     ]
+    ],
+    "start_item": [
+     [
+      "A thickened, settled glaze goes onto damp bisque in an uneven layer, because the pot's pores are already part-filled with water and cannot pull the coat in evenly.",
+      "Dry bisque takes a heavy glaze evenly and a damp pot handles thin glaze fine, but a damp pot dipped in heavy glaze crawls as the thick coat dries and cracks."
+     ],
+     [
+      "Old kiln wash flakes badly where a bowed shelf flexes with each heating cycle, because the rigid coating cannot follow the movement.",
+      "Fresh kiln wash holds on a warped shelf and an old coat holds on a flat one, but an old coat on a warped shelf lets glaze reach the cordierite."
+     ],
+     [
+      "A thermocouple that has drifted reads accurately near room temperature and diverges as heat rises, so its error shows up only in the later part of a firing.",
+      "A warm start carries heat already stored in the brick, so the kiln overshoots its setpoint slightly, and a probe reading low turns a small overshoot into overfiring."
+     ],
+     [
+      "Mugs thrown from a lot with a higher shrinkage rate hold more internal stress after cooling, and that stress is harmless in a mild room.",
+      "In a cold room the outer walls of such mugs cool faster than the thick bases, adding to the stress until fine cracks open in the glaze."
+     ]
+    ]
+   },
+   "unrecorded": [
+    "Glaze thickness on each pot varies with how long the potter holds it in the bucket and how thoroughly the slurry was stirred, and thickness strongly affects whether glaze runs, crawls or pinholes.",
+    "Loading density and the gaps left between pots change how evenly hot air circulates, so the position of each pot in the chamber affects how much heat it receives.",
+    "The line voltage supplied to the building drifts through the day, and an electric kiln's elements deliver less heat when the voltage sags, subtly shifting how fast the firing proceeds."
+   ]
+  }
+ ],
+ "seeds": {
+  "order": {
+   "question": "Does it matter which of these two steps was done first?",
+   "prompted": "Monday's latte was lukewarm and Tuesday's was hot. Same machine, beans and cup. Monday the barista steamed the milk, then pulled the shot. Tuesday she pulled the shot first, then steamed the milk.",
+   "how": "Replay Monday with only the order swapped: shot first, milk second, same timings, same cup. Compare the drink temperature to Monday's original and Tuesday's.",
+   "changed": "The replayed drink came out hot, so the order was the cause. We stopped blaming the boiler and wrote the rule: steam the milk last, because it cools while the shot pulls.",
+   "waste": "Grinding beans and warming the cups are done in either order in both runs. They share no cup, timing or output, and neither waits on the other. Nothing links them, so swapping them cannot explain a difference."
+  },
+  "start": {
+   "question": "What does this run assume had already happened, or how things stood, before it began?",
+   "prompted": "The first shot of Tuesday tasted sour, while the later shots that morning were fine. The recipe never mentions warming up, yet the machine had been switched on only ten minutes before that first shot.",
+   "how": "Replay the first shot with the starting condition put back as in the good runs: flush the group head with hot water for thirty seconds, then pull the shot. Everything else stays unchanged.",
+   "changed": "The sourness went away. We added a warm-up flush as an explicit first step and noted that the recipe assumed a hot group head.",
+   "waste": "A shot pulled at 10:30 after a dozen shots that hour. The machine was plainly hot in both runs, and the logged group temperature matched. The starting condition did not differ, so putting it back changes nothing."
+  },
+  "item": {
+   "question": "What are we treating as the same here that may not be the same?",
+   "prompted": "Monday's espresso was smooth and Tuesday's was bitter. Both came from a bag labelled 'House Blend 1 kg', but the bags were opened a week apart. Grinder, dose and cup were treated as identical.",
+   "how": "Replay Tuesday with Monday's bag put back in, same grinder settings and dose. Then check the roast dates printed on both bags.",
+   "changed": "The bitterness vanished with Monday's bag. The bags came from different roast batches. We now log roast date for each bag instead of trusting the label.",
+   "waste": "Two paper filters from the same sleeve, or two cups from one box. They share a batch code and an opened pack, and look the same. Nothing marks them as different, so swapping them spends an observation for no information."
+  }
+ },
+ "teacher_domain": "espresso bar making lattes"
+}
