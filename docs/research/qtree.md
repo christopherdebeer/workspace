@@ -21,6 +21,11 @@
 > Result: Jev's answers compose into those relations under exact code;
 > Jev's choices steer one or two steps; a learned vocabulary does not
 > carry.
+>
+> **Then a seeded-inquiry run** on two further notes from Astra: a
+> teacher's seed neither helped nor capped a learner whose reader is Jev;
+> experience, not the seed, narrowed it. See "Seeded inquiry" near the
+> end.
 
 ## Closing summary (2026-12-16)
 
@@ -2345,6 +2350,144 @@ strongest hope, a descendant question better than the teacher's, needs a
 generative author. That would be a language-model learner, with Jev at
 most a cheap screen.
 
+**Set before any Jev call, not in the text above.** A candidate's share of
+the prior is floored at 0.01, so one candidate can reach the 0.9 stopping
+level. Wording: four domains (bakery, greenhouse, darkroom; kiln held
+out) and a teacher's seed set in an espresso bar, each by a separate
+agent.
+
+### Seeded inquiry results: the seed neither helps nor caps; what narrows the learner is experience
+
+**Run.** 136 cases, seven readings each, three learners, reset and
+learning: about 4.3 million Jev tokens, about $0.18. One held-out case is
+2 points.
+
+**Held-out, 48 cases, two replays:**
+
+| reader | right | wrong | unresolved | reading alone ranks the cause first | right: single / earned pair / withheld pair / none |
+|---|---|---|---|---|---|
+| Unaided, reset | 75% | 25% | 0% | 52% | 63 / 100 / 88 / 75% |
+| Catalogue, reset | 75% | 25% | 0% | 52% | 63 / 100 / 88 / 75% |
+| Worked, reset | 79% | 21% | 0% | 48% | 67 / 100 / 100 / 75% |
+| Unaided, learning | 75% | 15% | 10% | 29% | 96 / 63 / 75 / 25% |
+| Catalogue, learning | 75% | 19% | 6% | 29% | 96 / 63 / 75 / 25% |
+| Worked, learning | 73% | 17% | 10% | 29% | 92 / 50 / 75 / 38% |
+| Uniform, no reading | 17% | 0% | 83% | | 33 / 0 / 0 / 0% |
+| Base rates, no reading | 67% | 33% | 0% | | 100 / 100 / 0 / 0% |
+| Language-model reader | 69% | 13% | 19% | 48% | 88 / 38 / 50 / 63% |
+
+- With three replays the search with no reading is right every time, and
+  the Jev readers 96–100%. Reading can save one observation in three.
+- **Post hoc baseline:** no reading, then a fair guess among the
+  candidates two replays leave: 58% right, 42% wrong.
+
+**Against the decision rule:**
+- **Reading earns its place:** not met. The best Jev learner (79%) is 62
+  points above Uniform but 12 above Base rates; the rule needed 15 above
+  both. It is 21 above fair guessing.
+- **The seed helps:** not met. Learning: 75%, 75% and 73%.
+- **Experience carries:** not met. Learning minus reset: 0, 0 and −6.
+- **The seed caps:** not met. True pair ranked first, reset: Unaided 69%,
+  Catalogue 75%, Worked 56%. Worked is 13 points lower; the rule needed
+  20.
+- **The withheld kind is assembled:** met at the threshold by one
+  learner. Withheld pair ranked first: 38%, 50% and 38%. With two replays
+  it was resolved in 88–100% of cases, by every learner, with no
+  experience of it.
+
+**What experience did (decomposition, post hoc).**
+
+| | reset | filed cases only | calibration only | both |
+|---|---|---|---|---|
+| Held-out right, Unaided | 75% | 83% | 73% | 75% |
+| Held-out right, Catalogue | 75% | 79% | 79% | 75% |
+| Held-out right, Worked | 79% | 81% | 77% | 73% |
+| All pairs ranked first, Unaided | 69% | 50% | 0% | 0% |
+| Stream right, Unaided | 72% | 71% | 79% | 75% |
+
+- **Filed cases shown to Jev** moved its readings a little: separation of
+  true from false candidates 0.79 to 0.81; 2 to 8 points on held-out;
+  −1 to +4 on the stream.
+- **Calibration** learned the stream's mix of causes. It raised single
+  causes from 63–67% to 92–100% and stopped any pair being ranked first.
+  It helped on the stream, where the mix is the same (67–72% to 79%), and
+  cost on the held-out set, which over-samples the rare kinds by design.
+- On "none" it lowered right answers from 75% to 25–38%.
+
+**What Jev read** (mean noul for a single-difference candidate, reset,
+all 136 cases; the language model on its 64; every Jev noul is low):
+
+| the difference carried | Jev | language model |
+|---|---|---|
+| an inert fact | 0.13 | 0.05 |
+| no fact | 0.20–0.22 | 0.19–0.24 |
+| a live fact, and was the cause | 0.31 | 0.50 |
+| a live fact, was not the cause | 0.25 | 0.40 |
+| a live fact plus a defeating note | 0.26 | 0.05 |
+
+- Jev lowers a candidate on an inert fact and raises it a little on a
+  live one. It does not read the defeating note: 0.26 against 0.25
+  without one. The language model does: 0.05.
+- Jev leans towards pairs. In reset, 10 or 11 of each learner's 10–12
+  wrong answers named a pair where the cause was single or none.
+
+**The trap did not bite.** Jev's belief in the order candidate started at
+0.19–0.23 and it never answered "order": the first replay rules it out.
+Belief fell to 0.13–0.15 in the last eight cases with and without
+learning, so no suspension was learned or needed. Refitting calibration
+after the trap cost one of eight held-out order cases.
+
+**The language-model reader** was right in 69% (two agents, one pass, 32
+cases each; held-out and trap cases only). With no replay at all it was
+already right in 40% of cases, against 2% for Jev in reset. It was wrong
+less often (13%) and weak on pairs (38% and 50%).
+
+**Predictions:**
+- Single cause ranked first in over 60% of single cases: **failed**
+  (38–50%). Beats Uniform by more than 15: **held**.
+- Three seeds within 10 points: **held** (4 points).
+- Learning within 10 of reset: **held**. Calibration helps mostly on
+  "none": **failed**; it hurt there.
+- Pairs ranked first in under half, withheld under a third: **failed**
+  (56–75% and 38–50%). Jev rates pairs higher than I expected.
+- Jev does not read the defeating fact, the language model does:
+  **held**. Calibration lowers order within eight cases: **not shown**.
+- Language-model reader over 85%: **failed** (69%).
+
+### Reading of the seeded-inquiry run
+
+1. **With Jev as the reader, a teacher's seed has no authority to
+   retain.** The question, the worked example and the wasted case sat in
+   the record and Jev's readings did not move: the three learners are
+   within two cases of each other, with and without learning. Jev judges from the case text. The seed
+   neither helped nor crowded anything out.
+2. **Experience is what narrowed the learner.** Learning how often each
+   kind had been the cause made the common kinds near-certain and the rare
+   kinds invisible. Astra's worry, that something "silently becomes the
+   definition of what the learner is capable of asking", is real here. Its
+   source was the history, not the teacher.
+3. **The withheld inquiry was found because it could be expressed.**
+   Composed candidates were in the space from day one, and the search
+   resolved a kind nobody had seen in 88–100% of cases. This is Astra's
+   distinction between saving search and expanding what can be said, and
+   it was the second that mattered.
+4. **Jev's reading is a weak, real prior.** It separates true from false
+   candidates at 0.79–0.81, about the level the coverage check found. It
+   is worth 21 points over guessing and 12 over base rates at two replays,
+   and nothing at three.
+5. **The world is small.** Seven candidates and three replays to
+   certainty leave reading one observation to save. A larger space would
+   raise the stakes for the same reader; it would not change what the
+   reader can do.
+
+**What this leaves of the proposal.** The comparison Astra describes
+needs a learner whose behaviour changes with what it is shown. Jev's does
+not, across four runs now: learned answer forms, generated questions,
+promoted operations, and seeded records. The three-learner experiment is
+still worth running, with a language model as the learner and author, a
+replay world for evidence, and Jev at most a cheap first reader. That is
+a different programme from "Jev as the model".
+
 ## Programme
 
 *This is the plan as it stood on 2026-12-15, kept for the record. The
@@ -2463,3 +2606,7 @@ the hand-authored stems. This needs an ADR before anything goes live.
 | Domain wordings for it | `cells/jev/static/qops-skins.json` |
 | Its results (both outcomes, and the no-repeat rerun) | `cells/jev/devtools/qops-results/` |
 | Its tests | `tests/qops.test.ts` |
+| Seeded inquiry: world, search, records | `cells/jev/client/lib/inquiry.ts`; runner `cells/jev/devtools/inquiry-run.ts` |
+| Its wording banks and teacher's seed | `cells/jev/static/inquiry-bank.json` |
+| Its results | `cells/jev/devtools/inquiry-results/` |
+| Its tests | `tests/inquiry.test.ts` |

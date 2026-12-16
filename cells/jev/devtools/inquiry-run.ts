@@ -232,8 +232,31 @@ function report() {
     const m = (g: string, y: number) => { const v = xs.filter((x) => (g === 'single' ? !['pair', 'none'].includes(x.g) : x.g === g) && x.y === y); return v.length ? (v.reduce((a, x) => a + x.p, 0) / v.length).toFixed(2) : '–'; };
     line(`${arm} · ${mode}`, [`AUROC ${auroc(xs).toFixed(2)}`, `single ${m('single', 1)}/${m('single', 0)}`, `pair ${m('pair', 1)}/${m('pair', 0)}`, `none ${m('none', 1)}/${m('none', 0)}`]);
   }
+  console.log('\nRAW NOUL for a single-difference candidate, by the cue its difference carried (all 136 cases, reset): mean · n');
+  for (const arm of ARMS) {
+    const by: Record<string, number[]> = {};
+    for (const c of ALL) for (const d of c.diffs) (by[`${d.cue}${parts(c.cause).includes(d.kind) ? (parts(c.cause).length === 2 ? ' (part of a pair)' : ' (cause)') : ''}`] ??= []).push(store[arm].reset[c.id][d.kind as Hyp]);
+    line(arm, Object.entries(by).sort().map(([k, v]) => `${k} ${(v.reduce((x, y) => x + y, 0) / v.length).toFixed(2)}·${v.length}`));
+  }
+  console.log('\nNO READING, GUESSING: uniform prior, then a fair guess among the candidates two replays leave (expected right on held-out)');
+  {
+    let e = 0;
+    for (const c of H) {
+      const d = diagnose(uniform(), c.cause, { stopAt: 1.01 });
+      const left = HYPS.filter((h) => d.post[h] > 0).length;
+      e += 1 / left;
+    }
+    console.log(`expected right ${Math.round((100 * e) / H.length)}% · expected wrong ${Math.round(100 - (100 * e) / H.length)}%`);
+  }
+  console.log('\nWHAT THE WRONG ANSWERS WERE (held-out, two replays): true kind → answered kind');
+  for (const [name, rd] of readers.filter(([n]) => / reset| learning/.test(n))) {
+    const s = score(H, rd);
+    const m: Record<string, number> = {};
+    for (const x of s.ds) if (x.d.result === 'wrong') m[`${group(x.c.cause)}→${group(x.d.answer!)}`] = (m[`${group(x.c.cause)}→${group(x.d.answer!)}`] ?? 0) + 1;
+    line(name, [Object.entries(m).map(([k, v]) => `${k} ${v}`).join(', ')]);
+  }
   console.log('\nSTREAM, right at two replays, by day (12 cases a day)');
-  for (const [name, rd] of readers) line(name, [1, 2, 3, 4, 5, 6].map((d) => { const x = score(S.filter((c) => c.day === d), rd); return pct(x.right, x.n); }).concat([(() => { const x = score(S, rd); return `all ${pct(x.right, x.n)} · wrong ${pct(x.wrong, x.n)}`; })()]));
+  for (const [name, rd] of readers.filter(([n]) => !/Language/.test(n))) line(name, [1, 2, 3, 4, 5, 6].map((d) => { const x = score(S.filter((c) => c.day === d), rd); return pct(x.right, x.n); }).concat([(() => { const x = score(S, rd); return `all ${pct(x.right, x.n)} · wrong ${pct(x.wrong, x.n)}`; })()]));
   console.log('\nTRAP (16 cases; the order difference looks live and a note defeats it), first 8 then last 8');
   line('reader', ['right', 'wrong', 'answered order', 'order read first', 'mean belief in order', 'replays']);
   for (const [name, rd] of readers) {
