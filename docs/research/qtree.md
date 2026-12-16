@@ -2662,6 +2662,11 @@ false stops.
 target shapes as B, not the same instances: B's worlds have no
 unobservable items with proxies. A2 is A on B's own held-out worlds.
 
+**Deviation, made before any Jev call.** Sixteen contrasts a trial, not
+eight. With eight sampled contrasts a perfect reader settles only 84% of
+the complementary trials; with sixteen, all of them. A reference row
+reports the contrast rule with a perfect reader on the same contrasts.
+
 ## Programme
 
 *This is the plan as it stood on 2026-12-15, kept for the record. The
