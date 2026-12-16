@@ -1,0 +1,117 @@
+// SIMCAP sequence benchmark v1: one palm magnetometer + 6-axis IMU, raw device streams against full ground truth.
+// Writes float32 arrays for devtools/simcap-seqbench-train.py. One session = 60 s at 25 Hz, dorsal rings, every rig
+// (ring mounts, sensor offset and gain, wrist motion, IMU bias and noise) new per session; splits use disjoint seeds.
+// Motion families:
+//   random      targets drawn at random: synergy couplings tight/natural/independent, or real KIN-MUS poses
+//   sparse      one or two fingers move at a time, within-finger variation redrawn only for moving fingers
+//   structured  a task grammar: a fixed vocabulary of hand shapes with fixed Markov transitions, varied per use
+// node devtools/simcap-seqbench-gen.mjs <split: train|val|test|null> <first> <count> <out-dir> [seconds=60]
+// Inputs per step (10): magnetometer µT (quantised, rail-clipped), gyro °/s, accelerometer m/s², rail flag.
+// Targets per step (39): 5 finger flexions (0 open … 1 closed), 19 joint angles (°), 5 fingertips xyz (mm, palm frame).
+// Test sessions also carry the physics filter (trackSingle, 3 coordinates → 5 fingers), rig nominal and exact.
+import {writeFileSync, readFileSync, mkdirSync} from 'node:fs';
+import {rng} from '../client/simcap/model.js';
+import {measure} from '../client/simcap/physics.mjs';
+import {JOINTS, LAYOUTS, synergy, fieldAt, clearance} from '../client/simcap/pose.mjs';
+import {COUPLING, setHandPrior, randomPose, fingerFlexion, singleSession, trackSingle, nominalRig, toFingers} from '../client/simcap/single.mjs';
+import {imuTrack, attitudeFilter, earthFrom, rotation} from '../client/simcap/imu.mjs';
+
+export const HZ=25, NIN=10, NOUT=39, FAMILIES=['random','sparse','structured'];
+export const SEEDS={train:200000, val:210000, test:220000, null:230000};
+const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
+const all=JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url),'utf8')).poses;
+// KIN-MUS poses: even samples for train/val, odd for test (the same subjects; the poses themselves are disjoint)
+setHandPrior(all.filter((_,i)=>i%2===(SPLIT==='test'?1:0)));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ease=t=>t*t*t*(10-15*t+6*t*t);
+const OPEN5=[.05,.05,.05,.05,.05];
+
+// the task grammar's vocabulary (five flexions) and transitions: fixed for the benchmark, not per session
+const VOCAB={open:[.05,.05,.05,.05,.05], fist:[.8,.95,.95,.95,.95], point:[.7,.05,.9,.9,.9], pinch:[.6,.55,.1,.1,.1],
+  peace:[.8,.05,.05,.9,.9], thumbsUp:[.05,.95,.95,.95,.95], grasp:[.45,.5,.5,.5,.5], hook:[.1,.7,.7,.7,.7],
+  three:[.05,.05,.05,.9,.9], tripod:[.55,.5,.5,.1,.1], callMe:[.05,.95,.95,.95,.05], rest:[.25,.3,.35,.4,.45]};
+const VN=Object.keys(VOCAB);
+const TRANS=(()=>{ const r=rng(4242); return VN.map((a,i)=>{ const w=VN.map((b,j)=>i===j?0:(r()<.35?1+4*r():.05)); const z=w.reduce((s,v)=>s+v,0); return w.map(v=>v/z); }); })();
+
+/** a session's true poses: per-family target sequence, minimum-jerk transitions, holds; starts with 1 s open */
+function poses(s, family, seconds){
+  const r=rng(s.seed*7919+11), g=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
+  const coupling=['tight','natural','independent','real'][Math.floor(4*r())], nat=COUPLING.natural;
+  const jit={d:[0,0,0,0,0], e:[0,0,0,0,0]};
+  const shape=(f,cp,moving=[0,1,2,3,4])=>{ for(const i of moving){ jit.d[i]=cp.joint*(i?1:.5)*g(); jit.e[i]=(i?cp.abd:cp.joint*.5)*g(); }
+    const p=synergy(f); for(let k=0;k<4;k++){ const o=3+4*k; p[o]+=jit.d[k+1]; p[o+1]-=jit.d[k+1]; p[o+3]=jit.e[k+1]; } p[0]+=jit.d[0]; p[1]+=jit.e[0];
+    return p.map((v,i)=>clamp(v,JOINTS[i].min,JOINTS[i].max)); };
+  let flex=[...OPEN5], word=0;
+  const target=()=>{
+    if(family==='random') return randomPose(COUPLING[coupling], r, g);
+    if(family==='sparse'){ const k=r()<.7?1:2, pick=[]; while(pick.length<k){ const i=Math.floor(5*r()); if(!pick.includes(i)) pick.push(i); }
+      pick.forEach(i=>{ let v; do v=r(); while(Math.abs(v-flex[i])<.25); flex[i]=v; }); return shape(flex,nat,pick); }
+    let u=r(), j=0; while(j<VN.length-1 && (u-=TRANS[word][j])>0) j++; word=j;
+    return shape(VOCAB[VN[j]].map(v=>clamp(v+.05*g(),0,1)), nat);
+  };
+  const dur=()=>family==='structured'?.3+.5*r():.4+.8*r(), hold=()=>family==='structured'?.2+1.3*r():(r()<.3?.3+.5*r():.15);
+  const open=synergy(OPEN5), N=Math.round(seconds*HZ), out=[];
+  let t0=1, from=open, to=target(), d=dur(), h=hold();
+  for(let k=0;k<N;k++){ const t=k/HZ; if(t<1){ out.push(open); continue; }
+    while(t>t0+d+h){ t0+=d+h; from=to; to=target(); d=dur(); h=hold(); }
+    const a=ease(Math.min(1,(t-t0)/d)); out.push(from.map((v,i)=>v+(to[i]-v)*a)); }
+  return {poses:out, coupling: family==='random'?coupling:null};
+}
+
+/** device streams and truth for given poses */
+function render(s, P, {noiseSeed=s.seed*104729+13}={}){
+  const c={...s.rig, mounts:s.mounts}, nr=rng(noiseSeed), N=P.length;
+  const att=Array.from({length:N},(_,k)=>s.wrist.map(w=>w.bias+w.amp*Math.sin(2*Math.PI*w.f*k/HZ+w.phase)));
+  const ins=imuTrack(att, HZ, s.seed*31+5), r=rng(s.seed*7919+17), h0=360*r()-180;
+  const Rest=attitudeFilter(ins, HZ, [att[0][0]+h0, att[0][1], att[0][2]]);
+  const X=new Float32Array(N*NIN), Y=new Float32Array(N*NOUT), valid=new Uint8Array(N), frames=[];
+  P.forEach((pose,k)=>{
+    const sample=fieldAt(pose,[LAYOUTS.A[0]],c,earthFrom(rotation(...att[k])));
+    const field=sample.field[0].map((v,j)=>v*s.sensors[0].gain[j]+s.sensors[0].offset[j]), m=measure([field],s.rig.noise,nr)[0];
+    X.set([...m.uT, ...ins[k].gyro, ...ins[k].accel, m.rail?1:0], k*NIN);
+    const tips=sample.fingers.flatMap(f=>f.pts.at(-1).map(v=>v*1000));
+    Y.set([...fingerFlexion(pose), ...pose, ...tips], k*NOUT);
+    valid[k]=!m.rail && clearance(pose,[LAYOUTS.A[0]],c)>=.006 ? 1 : 0;
+    frames.push({t:k/HZ, R:Rest[k], reading:m.uT, rail:m.rail});
+  });
+  return {X, Y, valid, frames, c};
+}
+
+const b3=(frames, s, exact)=>{ const [c,o,g]=exact?[{...s.rig,mounts:s.mounts},s.sensors[0].offset,s.sensors[0].gain]:[nominalRig(s),[0,0,0],[1,1,1]];
+  return trackSingle(frames, c, {offset:o, gain:g, hz:HZ, qStep:.07, openFrames:12}).map(e=>toFingers(e.q)); };
+
+mkdirSync(OUT,{recursive:true});
+const first=+FIRSTs, count=+COUNTs, SEC=+SECs, meta=[], Xs=[], Ys=[], Vs=[], Bn=[], Be=[];
+const flat=a=>Float32Array.from(a.flat());
+const t0=Date.now();
+if(SPLIT==='null'){
+  // Null paths: branch A holds a pose; branch B moves the ring finger 0.35 while the other fingers keep the palm
+  // reading fixed (synergy hand, same wrist motion and noise draws). Any estimator must give the two the same output.
+  for(let i=first;i<first+count;i++){
+    const s=singleSession(SEEDS.null+i,{side:'dorsal'}), c={...s.rig,mounts:s.mounts,field:'point'};
+    const B=f=>fieldAt(synergy(f),[LAYOUTS.A[0]],c,[0,0,0]).magnets[0];
+    const f0=[.3,.5,.45,.35,.5], T=Math.round(8*HZ), A=[];
+    for(let k=0;k<T;k++){ const t=k/HZ; A.push(t<1?OPEN5:t<2.5?OPEN5.map((v,j)=>v+(f0[j]-v)*ease((t-1)/1.5)):f0); }
+    const Bp=A.map(p=>p.slice()); let f=f0.slice(); const target=B(f0);
+    for(let k=4*HZ;k<T;k++){ if(k<7*HZ){ f[3]=clamp(f[3]+.35/(3*HZ),0,1);
+      for(let it=0;it<10;it++){ const y=B(f), res=target.map((v,j)=>v-y[j]); if(Math.hypot(...res)<1e-6) break;
+        const J=[0,1,2,4].map(q=>{ const f2=f.slice(); f2[q]+=1e-4; return B(f2).map((v,j)=>(v-y[j])/1e-4); });
+        const G=[0,1,2].map(a=>[0,1,2].map(b=>J.reduce((acc,col)=>acc+col[a]*col[b],a===b?1e-6:0))), u=solve3(G,res);
+        [0,1,2,4].forEach((q,n)=>f[q]=clamp(f[q]+J[n].reduce((acc,v,j)=>acc+v*u[j],0),0,1)); } }
+      Bp[k]=f.slice(); }
+    for(const [branch,path] of [['A',A],['B',Bp]]){ const R=render(s, path.map(q=>synergy(q))); Xs.push(R.X); Ys.push(R.Y); Vs.push(R.valid); meta.push({seed:s.seed, branch, T}); }
+  }
+} else {
+  for(let i=first;i<first+count;i++){
+    const family=FAMILIES[i%3], s=singleSession(SEEDS[SPLIT]+i,{side:'dorsal'}), {poses:P, coupling}=poses(s, family, SEC), R=render(s,P);
+    Xs.push(R.X); Ys.push(R.Y); Vs.push(R.valid); meta.push({seed:s.seed, family, coupling, T:P.length});
+    if(SPLIT==='test'){ Bn.push(flat(b3(R.frames,s,false))); Be.push(flat(b3(R.frames,s,true))); }
+  }
+}
+function solve3(A,b){ const [a,bb,c]=A[0],[d,e,f]=A[1],[g,h,i]=A[2], C0=e*i-f*h, C1=-(d*i-f*g), C2=d*h-e*g, det=a*C0+bb*C1+c*C2;
+  const inv=[[C0,-(bb*i-c*h),bb*f-c*e],[C1,a*i-c*g,-(a*f-c*d)],[C2,-(a*h-bb*g),a*e-bb*d]]; return inv.map(r=>r.reduce((s,v,j)=>s+v*b[j],0)/det); }
+const cat=(arrs,T)=>{ const n=arrs.reduce((s,a)=>s+a.length,0), o=new (arrs[0].constructor)(n); let p=0; for(const a of arrs){ o.set(a,p); p+=a.length; } return Buffer.from(o.buffer); };
+const tag=`${SPLIT}-${String(first).padStart(4,'0')}`;
+writeFileSync(`${OUT}/${tag}.X.f32`, cat(Xs)); writeFileSync(`${OUT}/${tag}.Y.f32`, cat(Ys)); writeFileSync(`${OUT}/${tag}.valid.u8`, cat(Vs));
+if(Bn.length){ writeFileSync(`${OUT}/${tag}.b3nominal.f32`, cat(Bn)); writeFileSync(`${OUT}/${tag}.b3exact.f32`, cat(Be)); }
+writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
+console.log(tag, count, 'sessions', ((Date.now()-t0)/1000).toFixed(1)+'s');
