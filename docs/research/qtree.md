@@ -1378,6 +1378,35 @@ the round-5 gap was wording.
 `followup.out` are in `cells/jev/devtools/meta-results/`. The runner is
 `etree6-run.ts followup`.
 
+### Aside, part 3: findings plus would_change (designed before running)
+
+**Pipeline.** Part 2's findings are reused, from the meta-top3 and
+oracle-3 arms. For each case:
+
+1. **Trigger.** A chosen `current:X` question came back "not
+   established".
+2. **Name the alternatives.** For every mention `m`, one noul asks:
+   "Could the {m} be the version or state of the {X} that actually holds
+   now, given the records?" Unlike round 6's `still_possible`, this names
+   the open dimension, X. Alternatives are the mentions scoring ≥ 0.5,
+   top 4. Branch only with two or more.
+3. **Answer under each.** For each alternative, one `answer_if` with the
+   assumption "the {m} is the version or state of the {X} that holds
+   now". It sees the records and the other findings.
+4. **Combine, in code (`would_change`).** If the answers differ, say
+   unresolved; otherwise give the shared answer. Cases that do not
+   trigger or branch keep part 2's answer.
+
+**Predictions:**
+- can-ship/one-tolerates rises from 0–1/14 to at least 7/14;
+- both-tolerate and neither-tolerates fall by at most 2 each;
+- overclaim falls by at least 15 points.
+
+**Decision rule, per arm, on consistency against that arm's part-2
+score (38%):**
+- **would_change with findings works:** at least 48%.
+- **It does not:** 43% or below.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
