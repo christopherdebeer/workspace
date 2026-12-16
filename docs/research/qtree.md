@@ -1407,6 +1407,70 @@ score (38%):**
 - **would_change with findings works:** at least 48%.
 - **It does not:** 43% or below.
 
+### Aside, part 3 results: the trigger never fires; branching trades one case for another
+
+**As pre-registered: it does not work.**
+- meta-top3 + would_change scored 56% accurate and 30% consistent.
+- oracle-3 + would_change scored 66% and 38%.
+- Both are at or below 43%, the "does not work" bar.
+
+**Why the trigger never fired.** It fired on 7 and 3 cases. The
+"which version holds now" question is a *choice*, and a choice commits.
+On all 14 one-tolerates cases Jev named a version; it never answered "not
+established". The doubt showed up on the deploy question instead
+("did dp-7781 complete?" → not established). This is round 3's lesson
+again: "which one, exactly?" asked as a choice can only commit.
+
+**Three post-hoc variants** (labelled as such). Each changes one thing:
+
+| variant | values of X from | meta-top3 acc / cons | oracle-3 acc / cons | one-tolerates (oracle) | one-established (oracle) | overclaim (oracle) |
+|---|---|---|---|---|---|---|
+| part 2, no branching | — | 58 / 38 | 66 / 38 | 0/14 | 11/14 | 69% |
+| always branch, Jev names values | noul per mention | 58 / 33 | 69 / 38 | 4/14 | 9/14 | 54% |
+| always branch, code names values | version-like mentions of X | 57 / 30 | 65 / 35 | **9/14** | **2/14** | 40% |
+| code names, Jev prunes | code, then noul "still possible?" | **64 / 38** | 68 / 35 | 5/14 | 8/14 | 54% |
+
+What each variant showed:
+- **Jev names values.** Its picks are not typed: it gave "prod",
+  "Ledger team" and "deploy-bot" as values of the ledger-sync version,
+  and usually missed the older version.
+- **Code names values.** This fixed the target case, 9/14, meeting the
+  part-3 prediction of 7 or more. But it broke one-established, where a
+  later record settles the live version: the code branches over versions
+  the records already rule out.
+- **Jev prunes.** Pruning splits the difference. On meta-top3 it is the
+  best arm so far by accuracy (64%, +9 / −2 against part 2), but
+  consistency does not move.
+
+**What the four parts show together.**
+- The pieces work:
+  - the meta-question ranks the right question kinds (part 1);
+  - answered findings raise accuracy (part 2);
+  - with the open dimension named and its values listed, `would_change`
+    in code produces honest "unresolved" answers (9/14).
+- Consistency stays at 33–38% in every arm, because the same judgment
+  decides both sides of the trade. One-tolerates and one-established
+  differ in a single fact: whether a deploy logged STARTED, or a later
+  record, settles which version is live.
+  - Branch on that, and one-established fails.
+  - Don't branch, and one-tolerates fails.
+  - Prune, and the judgment errs both ways.
+  - Variants do not fix this, because a better variant needs a better
+    judgment of that one fact.
+- The bottleneck is now precise: one judgment, "do the records still
+  leave version v possible?", over named values. It is a contrastive term
+  in round 6's sense, so the next step would be a contrast suite for it
+  (STARTED with no outcome vs SUCCEEDED vs rolled back, and later vs
+  earlier records). Measure it alone before composing again.
+- This also bears on the user's online-learning model. The library of
+  question kinds and the meta-ranking are not where consistency is lost.
+  It is lost in one per-term judgment, and that judgment is the part that
+  online learning, or a contrast-trained term, should target.
+
+**Cost:** under $0.05 for part 3 and all its variants. Outputs:
+`followup-wc*.json` and `wc*.out` in `cells/jev/devtools/meta-results/`.
+Runner flags: `followup --wc [--wc-always] [--values code] [--prune]`.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement

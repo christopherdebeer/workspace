@@ -268,6 +268,83 @@ async function main() {
       const fams = [...new Set(cases.map((c) => c.family ?? 'lookup'))].sort();
       console.log('           ' + fams.map((f) => { const ix = cases.map((c, i) => [c, i] as const).filter(([c]) => (c.family ?? 'lookup') === f); return `${f} ${pct(ix.filter(([, i]) => S.ok[i]).length / ix.length)}`; }).join(' · '));
       out[name] = { said, ok: S.ok };
+      if (has('wc') && (name === 'meta-top3' || name === 'oracle-3')) {
+        // Part 3: an open `current:X` finding names the dimension; Jev names its values; answer_if
+        // under each; would_change in code.
+        // --wc-always (post-hoc): branch on the first chosen current:X whatever its finding said.
+        const trig = cases.map((c) => pick(c).find((q) => q.startsWith('current:') && (has('wc-always') || finding.get(`${c.id}|${q}`) === NE)));
+        const ti = cases.map((_, i) => i).filter((i) => trig[i]);
+        const possR = await A.ask(
+          ti.map((i) => {
+            const c = cases[i], X = trig[i]!.slice('current:'.length);
+            return {
+              state: { question: c.question, records: recs(c.records) },
+              questions: Object.fromEntries(c.mentions.filter((m) => m !== X).map((m, k) => [`p${k}`, { type: 'noul', instructions: `Could the ${m} be the version or state of the ${X} that actually holds now, given the records?` }])) as Questions,
+            };
+          }),
+          `wc ${name} · values`,
+        );
+        // --values code (post-hoc): the values of X are version-like mentions (a digit), bare or prefixed by X's
+        // base name; no Jev judgment. Base name = X up to its first space or colon.
+        const codeVals = (i: number) => {
+          const X = trig[i]!.slice(8), base = X.split(/[ :]/)[0];
+          const vs = cases[i].mentions.filter((m) => m !== X && /\d/.test(m) && (m.startsWith(base + ' ') || /^v?\d[\w.-]*$/.test(m)));
+          // bare "4.2" and "svc 4.2" are one value
+          return vs.filter((m) => !vs.some((o) => o !== m && o.endsWith(' ' + m))).slice(0, 4);
+        };
+        const alts = new Map(ti.map((i, k) => {
+          if (flag('values', '') === 'code') return [i, codeVals(i)];
+          const ms = cases[i].mentions.filter((m) => m !== trig[i]!.slice(8));
+          return [i, ms.map((m, j) => [m, possR[k]?.[`p${j}`]?.noul ?? 0] as [string, number]).filter(([, p]) => p >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([m]) => m)];
+        }));
+        if (has('prune')) {
+          // --prune (post-hoc): Jev judges, per named value, whether the records still leave it possible.
+          const pj = [...alts].flatMap(([i, vs]) => (vs.length >= 2 ? vs.map((v) => ({ i, v })) : []));
+          const pr = await A.ask(
+            pj.map(({ i, v }) => ({
+              state: { question: cases[i].question, records: recs(cases[i].records) },
+              questions: { j: { type: 'noul', instructions: `Do the records still leave it possible that ${v} is the version or state of the ${trig[i]!.slice(8)} that actually holds now? Answer no only if the records rule it out, for example because a later change to another version completed, or a change to this one failed or was rolled back.` } } as Questions,
+            })),
+            `wc ${name} · prune`,
+          );
+          for (const i of new Set(pj.map((x) => x.i))) alts.set(i, pj.map((x, k) => ({ ...x, p: pr[k]?.j?.noul ?? 0 })).filter((x) => x.i === i && x.p >= 0.5).map((x) => x.v));
+        }
+        const jobs = ti.filter((i) => alts.get(i)!.length >= 2).flatMap((i) => alts.get(i)!.map((m) => ({ i, m })));
+        const ansR = await A.ask(
+          jobs.map(({ i, m }) => {
+            const c = cases[i], X = trig[i]!.slice(8);
+            const fs = pick(c).filter((q) => q !== trig[i] && !(has('wc-always') && q.startsWith('current:'))).map((q) => `${C.get(c.id)!.candidates.find((x) => x.id === q)!.text} → ${finding.get(`${c.id}|${q}`)}`);
+            return {
+              state: { question: c.question, records: recs(c.records), assumption: `the ${m} is the version or state of the ${X} that actually holds now`, ...(fs.length ? { findings: fs } : {}) },
+              questions: {
+                a: {
+                  type: 'choice',
+                  instructions: `Suppose that the ${m} is the version or state of the ${X} that actually holds now. ` + TERM.answer_if(undefined, false) + (fs.length ? ' The findings were each answered from these same records; use them where they bear on the question.' : ''),
+                  criteria: { ...Object.fromEntries(c.options.map((o) => [o, null])), [UNRES]: 'the records do not establish it', [CONFL]: 'first-hand records disagree about it' },
+                },
+              } as Questions,
+            };
+          }),
+          `wc ${name} · answer_if`,
+        );
+        const said2 = [...said];
+        const acct: Record<string, unknown> = {};
+        for (const i of new Set(jobs.map((j) => j.i))) {
+          const as = jobs.map((j, k) => ({ j, a: topOf(ansR[k]?.a?.probabilities as Record<string, number>) })).filter((x) => x.j.i === i);
+          const set = [...new Set(as.map((x) => x.a))];
+          said2[i] = set.length > 1 ? UNRES : set[0];
+          acct[cases[i].id] = { X: trig[i], under: as.map((x) => [x.j.m, x.a]) };
+        }
+        const S2 = score5(cases, said2);
+        const bs2 = bootstrap5(cases, S2.ok);
+        console.log(`${(name + '+wc').padEnd(10)} ${line(S2)}  [consistent 90%: ${pct(bs2.consistent[0])}–${pct(bs2.consistent[1])}]`);
+        console.log(`           triggered ${ti.length} · branched ${new Set(jobs.map((j) => j.i)).size} · changed ${said2.filter((s, i) => s !== said[i]).length} · wins ${S2.ok.filter((x, i) => x && !S.ok[i]).length} · losses ${S2.ok.filter((x, i) => !x && S.ok[i]).length}`);
+        for (const g of [...new Set(cases.map((c) => `${c.family}/${c.variant}`))].sort()) {
+          const ix = cases.map((c, i) => [c, i] as const).filter(([c]) => `${c.family}/${c.variant}` === g);
+          if (ix.length > 2) console.log(`           ${g.padEnd(34)} ${ix.filter(([, i]) => S.ok[i]).length} → ${ix.filter(([, i]) => S2.ok[i]).length} / ${ix.length}`);
+        }
+        out[name + '+wc'] = { said: said2, ok: S2.ok, accounts: acct, alts: Object.fromEntries([...alts].map(([i, a]) => [cases[i].id, a])) };
+      }
     }
     const base = (out.plain as { ok: boolean[] }).ok;
     for (const n of Object.keys(arms).filter((n) => n !== 'plain')) {
