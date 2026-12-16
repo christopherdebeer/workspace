@@ -18,6 +18,9 @@
 > questions, but relations between questions and whether Jev's choices can
 > steer the growth of a question vocabulary. See "Reopened: operations on
 > questions" near the end.
+> Result: Jev's answers compose into those relations under exact code;
+> Jev's choices steer one or two steps; a learned vocabulary does not
+> carry.
 
 ## Closing summary (2026-12-16)
 
@@ -1956,6 +1959,249 @@ example by chance (1.6 per world on average). With 16 it is 8 worlds
 (0.26 per world). Ten would have made "resolved wrongly" mostly a measure
 of sparse examples.
 
+### Outcome 1 results: Jev cannot judge relations between questions, but its answers compose into them
+
+**Run.** 1,399 items over 18 instances (three skins; two- and three-item
+worlds; full and reduced world sets). Jev direct and Jev compose ran on
+all of them: about 1.4 million Jev tokens, about $0.06.
+
+| relation | items | Jev direct | Jev compose | Lexical |
+|---|---|---|---|---|
+| equivalent | 412 | 77% | 91% | 56% |
+| settles | 486 | 66% | 87% | 56% |
+| jointly settle | 234 | 75% | 88% | 69% |
+| next question | 267 | 56% | 85% | 40% |
+| counterexample pairs, both right | 66 | 9% | 71% | 0% |
+| false refinements, of 342 negatives | | 128 | 15 | 72 |
+
+**Jev direct** recognises wording and little else.
+- Paraphrases 99%, swapped answer labels 100%.
+- Near-miss negatives 63%, "not even jointly" 39%, "none of these can
+  settle it" 6%.
+- It leans towards yes: 128 of 342 false refinements accepted.
+- Counterexample pairs: 9% both right. It does not track which worlds are
+  possible.
+
+**Jev compose** is a different instrument.
+- Jev answered 4,596 single questions about single situations and got
+  4,348 right (95%).
+- Every question form scored 95–100% except the conditional one
+  (`restrict`), at 62%. Jev answered yes or no where the convention is
+  "not applicable".
+- Code then computed the relations from those answers.
+
+**Post hoc: without conditional questions** (890 items; not in the
+pre-registered report):
+
+| relation | Jev direct | Jev compose |
+|---|---|---|
+| equivalent | 76% | 95% |
+| settles | 71% | 97% |
+| jointly settle | 76% | 96% |
+| next question | 49% | 95% |
+| counterexample pairs, both right | 14% | 88% |
+| false refinements, of 220 | 79 | 0 |
+
+**The language model.**
+- **Deviation:** it ran on a stratified sample of 420 items (28 per
+  category, 14 counterexample pairs), not on all direct items. Shards of
+  350 items were too large for one agent. 419 were answered.
+- On that sample: Jev direct 70%, Jev compose 90%, language model 94%.
+- Without conditional questions (300 items): 74%, 95% and 95%. False
+  refinements 26, 0 and 1. Counterexample pairs both right: 8%, 100% and
+  92%.
+- Caveat: the six agents did not all read conditional questions, or
+  "could still change the conclusion", the same way. Treat the 94% as
+  approximate.
+
+**Predictions:**
+- Direct high on paraphrases and near chance on joint settling and
+  counterexample pairs: **held** (99%; 39% on the joint negatives; 9% of
+  pairs).
+- Compose beats direct on every relation except paraphrase equivalence:
+  **held**.
+- Language model at or above 90%: **held** (94%).
+
+**Reading.** Jev does not perceive relations between questions. It does
+answer a single typed question about a single described situation at
+95–100%, and exact code turns a table of such answers into the relations,
+at language-model accuracy when conditionals are left out. This is the
+round 6 finding again, on cleaner ground: Jev supplies cells; structure
+has to be computed, not judged. The cost is one Jev call per question per
+situation, so it needs the situations listed.
+
+### Outcome 2 results: Jev steers the first step or two; the vocabulary does not carry
+
+**Run.** 48 stream worlds and 30 held-out worlds, eight Jev arms, about
+3.7 million Jev tokens, about $0.16. A world is one of 24 solvable or 6
+controls on the held-out set; one world is 4 points.
+
+**Held-out set, 24 solvable worlds and 6 controls, 8 edits:**
+
+| arm | right | wrong | unresolved | stopped | seen / parts / new | controls stopped |
+|---|---|---|---|---|---|---|
+| Jev learning, described | 29% | 0% | 71% | 0% | 38 / 0 / 50% | 83% |
+| Jev reset, described | 29% | 0% | 67% | 4% | 38 / 0 / 50% | 50% |
+| Jev given, described | 33% | 0% | 54% | 13% | 50 / 0 / 50% | 67% |
+| Jev learning, examples only | 0% | 0% | 58% | 42% | 0 / 0 / 0% | 83% |
+| Jev reset, examples only | 0% | 0% | 75% | 25% | 0 / 0 / 0% | 67% |
+| Jev given, examples only | 0% | 0% | 42% | 58% | 0 / 0 / 0% | 50% |
+| Random, 8 edits | 0% | 3% | 97% | | 1 / 0 / 0% | 0% |
+| Enumeration, 8 tests | 1% | 5% | 94% | | 3 / 0 / 0% | 0% |
+| Enumeration, 80 tests | 6% | 15% | 79% | | | |
+| Enumeration, 4,000 tests | 21% | 42% | 38% | | 25 / 0 / 38% | |
+| Greedy, 705 tests a world | 8% | 29% | 63% | | 25 / 0 / 0% | 0% |
+| Language model, described | 96% | 4% | 0% | 0% | 100 / 88 / 100% | 100% |
+| Language model, examples only | 4% | 4% | 0% | 92% | 13 / 0 / 0% | 100% |
+
+**Stream, right by day (7 solvable worlds a day):**
+
+| arm | day 1 | 2 | 3 | 4 | 5 | 6 | all | wrong |
+|---|---|---|---|---|---|---|---|---|
+| Jev learning | 71% | 43% | 43% | 43% | 29% | 29% | 43% | 0% |
+| Jev reset | 71% | 43% | 43% | 43% | 14% | 14% | 38% | 0% |
+| Greedy | 71% | 43% | 0% | 43% | 14% | 14% | 31% | 24% |
+| Random | 10% | 2% | 1% | 4% | 0% | 0% | 3% | 1% |
+
+**By target size** (stream and held-out solvable worlds together):
+
+| edits in the target | worlds | Jev learning | Jev reset |
+|---|---|---|---|
+| 1 | 5 | 100% | 100% |
+| 2 | 14 | 79% | 86% |
+| 3 | 23 | 39% | 26% |
+| 4 to 6 | 24 | 0% | 0% |
+
+**Against the decision rule:**
+- Jev learning beats Random and Enumeration at the same budget by 28
+  points or more. First condition met.
+- Jev learning is 0 points above Jev reset. Second condition not met.
+- Wrong resolutions are 0%.
+- **Verdict: Jev steers, but the vocabulary does not carry.**
+- Jev given is one world (4 points) above Jev reset. So the fault is
+  mostly in using a vocabulary, not in building one: even a perfect
+  solver's operations barely helped.
+
+**Predictions:**
+- Most one-edit targets resolved, under 30% of three-or-more: **held**
+  (100%; 9 of 47 with learning, 19%).
+- Few promotions, learning within 10 points of reset: **held** (three
+  operations promoted; 0 points apart).
+- Given beats reset on the seen-parts shapes: **failed** (0% for both).
+- Language model at least 85%: **held** with descriptions (96%).
+
+**What the code baselines add.** Enumeration with 4,000 tests resolves 21%
+and gets 42% wrong: with 16 examples, a long search finds questions that
+fit by chance. Jev's wrong rate is 0% because it tests few questions, and
+the description picks them. On controls Jev stops 50–83% of the time;
+no code baseline can.
+
+**Examples only.** Jev resolves nothing without the target description.
+The one-shot language model resolves 1 of 24. Neither can induce the
+question from 16 cases; Jev's steering is reading the description.
+
+**The promoted operations, inspected by hand.**
+- Jev promoted three: "all of two", "a third matches all of two", and
+  "two match, asked only where a third is yes".
+- **One that transferred.** Held-out world, unseen ferry wording: "are
+  these both true or both false: the Holm ferry is running; the Greyport
+  and Ardmore ferries are both running". Jev learning chose "a third
+  matches all of two", bound the three ferries correctly, and it fitted in
+  one edit. Jev reset built `same(Greyport, Holm)`, then nested it, and
+  did not resolve it.
+- **One that failed.** "Is the Longness ferry running exactly when the
+  Tarn Bay ferry or the Wick Sound ferry (or both) is?" Jev chose the same
+  promoted operation. It is the wrong sibling ("all", where the target
+  says "or"), and the operands went in the order the description names
+  them, not by role. Jev given, holding the right operation, made the same
+  operand mistake.
+
+**A flaw in my builder, found after the run.** When Jev built a question
+it already had, or dropped one, the builder showed it the same state
+again. Jev is deterministic, so it made the same choice until the budget
+ran out. 44–75% of edits per arm were such repeats. The 8-edit budget was
+in effect two or three.
+
+#### Post hoc: the builder without repeats
+
+**Change.** The builder offers only choices that lead to a question not
+yet built or set aside, and shows the set-aside list. Nothing else
+changed. About 7 million Jev tokens, about $0.30. Code and language-model
+rows are unchanged.
+
+| arm, held-out, described | right | wrong | unresolved | stopped | seen / parts / new | controls stopped |
+|---|---|---|---|---|---|---|
+| Jev learning | 33% | 0% | 63% | 4% | 50 / 0 / 50% | 83% |
+| Jev reset | 38% | 4% | 54% | 4% | 50 / 0 / 63% | 67% |
+| Jev given | 42% | 0% | 46% | 13% | 63 / 0 / 63% | 83% |
+
+- Each arm gained one or two worlds. The verdict is the same: learning is
+  one world below reset; given is one world above it.
+- Examples only: 1 of 24 for learning and for reset, 0 for given.
+- Stream: learning 43%, reset 38%, as before. Targets of four or more
+  edits: still 0 of 24.
+
+**Why eight real edits did not help.** The traces show it.
+- With descriptions, Jev applies the same operation as the step before
+  69–89% of the time, nesting it deeper: `same(same(same(a, b), a), a)`.
+- It says "keep" to 90–100% of what it builds, so that decision carries
+  no information.
+- On "does the intake valve match most of these three", it built the
+  count, then the "at least two" grouping, which is the right part. The
+  missing step was one comparison with the intake valve. It chose "group"
+  six more times.
+- Of 20 held-out targets of three or more edits, a third to a half of
+  the unsolved ones had a correct part built and went no further.
+
+Each choice follows the description's strongest cue. None takes account
+of what has been built and what is still missing.
+
+### Reading of the reopened programme
+
+**What holds.**
+1. Jev's single answers are reliable enough to compute with: 95–100% on
+   typed questions about one described situation. Exact code over those
+   answers recovers equivalence, settling, joint settling and the next
+   useful question at language-model accuracy.
+2. Jev's choices beat blind search by a wide margin at the same budget,
+   never resolved wrongly in the pre-registered run, and mostly stopped on
+   controls. That is real steering, from the description.
+3. A promoted operation can turn a three-edit target into one edit, in
+   wording Jev never saw.
+
+**What does not.**
+1. Jev does not judge relations between questions directly, and it accepts
+   false refinements.
+2. Steering runs out after one or two edits. Jev picks the operation the
+   description suggests and does not track the state of a construction.
+3. Vocabulary does not accumulate into capability. A perfect vocabulary
+   adds one world in 24. Choosing between sibling operations and binding
+   operands to roles are the failures, and both are again relations Jev
+   would have to judge.
+4. A small language model writes the whole construction in one go at 96%.
+
+**The same line as the closed programme, drawn more sharply.** Jev is a
+reader of one thing at a time: one question, one situation, one
+description. Anything that needs a relation, a role or a sequence has to
+come from code or from a language model. Astra's corrected design was
+the right test, and it places the boundary one level lower than I had it:
+it is not "joins" that Jev lacks but any judgement over structure, even
+with every decision closed.
+
+**What I would and would not do next.**
+- **Not:** another builder variant. The repeat fix was the obvious one and
+  moved one or two worlds.
+- **Worth one more step, if the idea is to live:** move sequencing into
+  code and keep Jev for cells. Compose already shows the shape: Jev
+  answers each question on each case, code computes which built question
+  separates the examples best, and exact search does the construction.
+  The test is whether Jev's answers on *described* cases (not a given
+  table) let that search resolve targets the Greedy baseline gets wrong.
+  That is a system where the language model is replaced by search plus a
+  reader, which is the only version of the original idea the evidence
+  still allows.
+- The language-model comparison stays the bar: 96% in one call.
+
 ## Programme
 
 *This is the plan as it stood on 2026-12-15, kept for the record. The
@@ -2070,3 +2316,7 @@ the hand-authored stems. This needs an ADR before anything goes live.
 | Language-model ceiling | `cells/jev/devtools/ceiling-results/` |
 | Coverage check | `cells/jev/devtools/coverage-results/` |
 | Tests (round 5 library) | `tests/etree5.test.ts` |
+| Operations on questions: grammar, oracle, builder | `cells/jev/client/lib/qops.ts`; runner `cells/jev/devtools/qops-run.ts` |
+| Domain wordings for it | `cells/jev/static/qops-skins.json` |
+| Its results (both outcomes, and the no-repeat rerun) | `cells/jev/devtools/qops-results/` |
+| Its tests | `tests/qops.test.ts` |

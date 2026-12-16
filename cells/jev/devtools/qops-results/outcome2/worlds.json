@@ -1,0 +1,1739 @@
+{
+ "s1-0": {
+  "day": 1,
+  "kind": "control",
+  "shape": "eq(a,b)",
+  "skin": "lights",
+  "desc": "Walking past the garage light and the landing light, would you see either two lit lights or two dark ones?",
+  "target": "eq(garage,landing)",
+  "size": 1,
+  "subs": [
+   "eq(garage,landing)"
+  ],
+  "items": [
+   "study",
+   "cellar",
+   "attic",
+   "garage",
+   "porch",
+   "kitchen"
+  ]
+ },
+ "s1-1": {
+  "day": 1,
+  "kind": "seen",
+  "shape": "any(a,b)",
+  "skin": "valves",
+  "desc": "Is either the steam valve or the bypass valve open, possibly both?",
+  "target": "group(count(bypass,steam)|1,2)",
+  "size": 2,
+  "subs": [
+   "count(bypass,steam)",
+   "group(count(bypass,steam)|1,2)"
+  ],
+  "items": [
+   "coolant",
+   "relief",
+   "drain",
+   "steam",
+   "feed",
+   "bypass"
+  ]
+ },
+ "s1-2": {
+  "day": 1,
+  "kind": "seen",
+  "shape": "eq(a,b)",
+  "skin": "shift",
+  "desc": "Are Chidi and Dalia either both at work on this shift or both away from it?",
+  "target": "eq(chidi,dalia)",
+  "size": 1,
+  "subs": [
+   "eq(chidi,dalia)"
+  ],
+  "items": [
+   "amara",
+   "goran",
+   "dalia",
+   "hana",
+   "chidi",
+   "emil"
+  ]
+ },
+ "s1-3": {
+  "day": 1,
+  "kind": "seen",
+  "shape": "all(a,b,c)",
+  "skin": "lights",
+  "desc": "Are the landing light, the porch light and the study light all lit at the same time?",
+  "target": "group(count(landing,porch,study)|3)",
+  "size": 2,
+  "subs": [
+   "count(landing,porch,study)",
+   "group(count(landing,porch,study)|3)"
+  ],
+  "items": [
+   "porch",
+   "hall",
+   "study",
+   "attic",
+   "garage",
+   "landing"
+  ]
+ },
+ "s1-4": {
+  "day": 1,
+  "kind": "seen",
+  "shape": "eq(all(a,b),c)",
+  "skin": "valves",
+  "desc": "Does the position of the intake valve mirror the pair the drain valve and the feed valve, open when both of them are open and shut when either of them is shut?",
+  "target": "eq(group(count(drain,feed)|2),intake)",
+  "size": 3,
+  "subs": [
+   "count(drain,feed)",
+   "group(count(drain,feed)|2)",
+   "eq(group(count(drain,feed)|2),intake)"
+  ],
+  "items": [
+   "bypass",
+   "coolant",
+   "drain",
+   "feed",
+   "purge",
+   "intake"
+  ]
+ },
+ "s1-5": {
+  "day": 1,
+  "kind": "seen",
+  "shape": "any(a,b)",
+  "skin": "shift",
+  "desc": "Could you find at least one of the two, Bruno or Chidi, on duty right now?",
+  "target": "group(count(bruno,chidi)|1,2)",
+  "size": 2,
+  "subs": [
+   "count(bruno,chidi)",
+   "group(count(bruno,chidi)|1,2)"
+  ],
+  "items": [
+   "farah",
+   "amara",
+   "chidi",
+   "hana",
+   "emil",
+   "bruno"
+  ]
+ },
+ "s1-6": {
+  "day": 1,
+  "kind": "seen",
+  "shape": "eq(a,b)",
+  "skin": "lights",
+  "desc": "Is the porch light lit exactly when the landing light is?",
+  "target": "eq(landing,porch)",
+  "size": 1,
+  "subs": [
+   "eq(landing,porch)"
+  ],
+  "items": [
+   "study",
+   "kitchen",
+   "landing",
+   "hall",
+   "attic",
+   "porch"
+  ]
+ },
+ "s1-7": {
+  "day": 1,
+  "kind": "seen",
+  "shape": "eq(any(a,b),c)",
+  "skin": "valves",
+  "desc": "Is it the case that either the bypass valve is open together with one or both of the drain valve and the steam valve, or else all three valves are shut?",
+  "target": "eq(bypass,group(count(drain,steam)|1,2))",
+  "size": 3,
+  "subs": [
+   "count(drain,steam)",
+   "group(count(drain,steam)|1,2)",
+   "eq(bypass,group(count(drain,steam)|1,2))"
+  ],
+  "items": [
+   "steam",
+   "drain",
+   "coolant",
+   "feed",
+   "bypass",
+   "purge"
+  ]
+ },
+ "s2-0": {
+  "day": 2,
+  "kind": "seen",
+  "shape": "any(a,b)",
+  "skin": "shift",
+  "desc": "Is Chidi or Farah working this shift, or are both?",
+  "target": "group(count(chidi,farah)|1,2)",
+  "size": 2,
+  "subs": [
+   "count(chidi,farah)",
+   "group(count(chidi,farah)|1,2)"
+  ],
+  "items": [
+   "emil",
+   "bruno",
+   "farah",
+   "chidi",
+   "amara",
+   "dalia"
+  ]
+ },
+ "s2-1": {
+  "day": 2,
+  "kind": "seen",
+  "shape": "restrict(eq(a,b)|c)",
+  "skin": "lights",
+  "desc": "Seeing that the kitchen light is lit, would you also find the landing light and the study light matching each other, both lit or both dark?",
+  "target": "restrict(eq(landing,study)|kitchen)",
+  "size": 2,
+  "subs": [
+   "eq(landing,study)",
+   "restrict(eq(landing,study)|kitchen)"
+  ],
+  "items": [
+   "study",
+   "cellar",
+   "kitchen",
+   "landing",
+   "hall",
+   "garage"
+  ]
+ },
+ "s2-2": {
+  "day": 2,
+  "kind": "seen",
+  "shape": "eq(any(a,b),c)",
+  "skin": "valves",
+  "desc": "Is it the case that either the coolant valve is open together with one or both of the bypass valve and the intake valve, or else all three valves are shut?",
+  "target": "eq(coolant,group(count(bypass,intake)|1,2))",
+  "size": 3,
+  "subs": [
+   "count(bypass,intake)",
+   "group(count(bypass,intake)|1,2)",
+   "eq(coolant,group(count(bypass,intake)|1,2))"
+  ],
+  "items": [
+   "purge",
+   "coolant",
+   "steam",
+   "intake",
+   "bypass",
+   "drain"
+  ]
+ },
+ "s2-3": {
+  "day": 2,
+  "kind": "seen",
+  "shape": "eq(a,b)",
+  "skin": "shift",
+  "desc": "Are Dalia and Farah either both at work on this shift or both away from it?",
+  "target": "eq(dalia,farah)",
+  "size": 1,
+  "subs": [
+   "eq(dalia,farah)"
+  ],
+  "items": [
+   "farah",
+   "hana",
+   "emil",
+   "goran",
+   "dalia",
+   "bruno"
+  ]
+ },
+ "s2-4": {
+  "day": 2,
+  "kind": "seen",
+  "shape": "eq(all(a,b),c)",
+  "skin": "lights",
+  "desc": "Is the kitchen light lit exactly when the study light and the attic light are both lit?",
+  "target": "eq(group(count(attic,study)|2),kitchen)",
+  "size": 3,
+  "subs": [
+   "count(attic,study)",
+   "group(count(attic,study)|2)",
+   "eq(group(count(attic,study)|2),kitchen)"
+  ],
+  "items": [
+   "porch",
+   "attic",
+   "landing",
+   "kitchen",
+   "garage",
+   "study"
+  ]
+ },
+ "s2-5": {
+  "day": 2,
+  "kind": "seen",
+  "shape": "all(a,b,c)",
+  "skin": "valves",
+  "desc": "Are the drain valve, the relief valve and the feed valve open, all three at once?",
+  "target": "group(count(drain,feed,relief)|3)",
+  "size": 2,
+  "subs": [
+   "count(drain,feed,relief)",
+   "group(count(drain,feed,relief)|3)"
+  ],
+  "items": [
+   "relief",
+   "feed",
+   "steam",
+   "drain",
+   "purge",
+   "intake"
+  ]
+ },
+ "s2-6": {
+  "day": 2,
+  "kind": "control",
+  "shape": "eq(any(a,b),c)",
+  "skin": "shift",
+  "desc": "Is it the case that either Dalia is working alongside at least one of Hana and Amara, or else none of the three is working?",
+  "target": "eq(dalia,group(count(amara,hana)|1,2))",
+  "size": 3,
+  "subs": [
+   "count(amara,hana)",
+   "group(count(amara,hana)|1,2)",
+   "eq(dalia,group(count(amara,hana)|1,2))"
+  ],
+  "items": [
+   "emil",
+   "chidi",
+   "hana",
+   "bruno",
+   "goran",
+   "amara"
+  ]
+ },
+ "s2-7": {
+  "day": 2,
+  "kind": "seen",
+  "shape": "eq(any(a,b),c)",
+  "skin": "lights",
+  "desc": "Is the kitchen light lit exactly when there is some light from the garage light or the cellar light?",
+  "target": "eq(group(count(cellar,garage)|1,2),kitchen)",
+  "size": 3,
+  "subs": [
+   "count(cellar,garage)",
+   "group(count(cellar,garage)|1,2)",
+   "eq(group(count(cellar,garage)|1,2),kitchen)"
+  ],
+  "items": [
+   "garage",
+   "attic",
+   "kitchen",
+   "porch",
+   "landing",
+   "cellar"
+  ]
+ },
+ "s3-0": {
+  "day": 3,
+  "kind": "seen",
+  "shape": "eq(all(a,b),c)",
+  "skin": "valves",
+  "desc": "Is the feed valve open if and only if the steam valve and the relief valve are both open?",
+  "target": "eq(feed,group(count(relief,steam)|2))",
+  "size": 3,
+  "subs": [
+   "count(relief,steam)",
+   "group(count(relief,steam)|2)",
+   "eq(feed,group(count(relief,steam)|2))"
+  ],
+  "items": [
+   "coolant",
+   "bypass",
+   "feed",
+   "relief",
+   "steam",
+   "intake"
+  ]
+ },
+ "s3-1": {
+  "day": 3,
+  "kind": "seen",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "shift",
+  "desc": "Is somebody from the pair Hana and Farah on shift precisely when somebody from the pair Emil and Goran is on shift?",
+  "target": "eq(group(count(emil,goran)|1,2),group(count(farah,hana)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(farah,hana)",
+   "group(count(farah,hana)|1,2)",
+   "count(emil,goran)",
+   "group(count(emil,goran)|1,2)",
+   "eq(group(count(emil,goran)|1,2),group(count(farah,hana)|1,2))"
+  ],
+  "items": [
+   "goran",
+   "emil",
+   "hana",
+   "dalia",
+   "farah",
+   "bruno"
+  ]
+ },
+ "s3-2": {
+  "day": 3,
+  "kind": "control",
+  "shape": "eq(all(a,b),c)",
+  "skin": "lights",
+  "desc": "Is the garage light lit exactly when the porch light and the study light are both lit?",
+  "target": "eq(garage,group(count(porch,study)|2))",
+  "size": 3,
+  "subs": [
+   "count(porch,study)",
+   "group(count(porch,study)|2)",
+   "eq(garage,group(count(porch,study)|2))"
+  ],
+  "items": [
+   "landing",
+   "hall",
+   "porch",
+   "study",
+   "cellar",
+   "kitchen"
+  ]
+ },
+ "s3-3": {
+  "day": 3,
+  "kind": "seen",
+  "shape": "restrict(eq(a,b)|c)",
+  "skin": "valves",
+  "desc": "With the feed valve standing open, are the coolant valve and the drain valve set alike, both open or both shut?",
+  "target": "restrict(eq(coolant,drain)|feed)",
+  "size": 2,
+  "subs": [
+   "eq(coolant,drain)",
+   "restrict(eq(coolant,drain)|feed)"
+  ],
+  "items": [
+   "coolant",
+   "drain",
+   "intake",
+   "feed",
+   "bypass",
+   "steam"
+  ]
+ },
+ "s3-4": {
+  "day": 3,
+  "kind": "seen",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "shift",
+  "desc": "Of the two pairings Farah with Goran and Chidi with Bruno, does at least one consist of two people with the same shift status?",
+  "target": "group(count(eq(bruno,chidi),eq(farah,goran))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(farah,goran)",
+   "eq(bruno,chidi)",
+   "count(eq(bruno,chidi),eq(farah,goran))",
+   "group(count(eq(bruno,chidi),eq(farah,goran))|1,2)"
+  ],
+  "items": [
+   "goran",
+   "hana",
+   "farah",
+   "bruno",
+   "chidi",
+   "amara"
+  ]
+ },
+ "s3-5": {
+  "day": 3,
+  "kind": "seen",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "lights",
+  "desc": "Call two lights matched when both are on or both are off: is the kitchen light matched with the hall light, or the attic light matched with the porch light, or both?",
+  "target": "group(count(eq(attic,porch),eq(hall,kitchen))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(hall,kitchen)",
+   "eq(attic,porch)",
+   "count(eq(attic,porch),eq(hall,kitchen))",
+   "group(count(eq(attic,porch),eq(hall,kitchen))|1,2)"
+  ],
+  "items": [
+   "garage",
+   "hall",
+   "porch",
+   "attic",
+   "kitchen",
+   "cellar"
+  ]
+ },
+ "s3-6": {
+  "day": 3,
+  "kind": "seen",
+  "shape": "eq(any(a,b),c)",
+  "skin": "valves",
+  "desc": "Is the bypass valve open if and only if the relief valve or the coolant valve (or both) is open?",
+  "target": "eq(bypass,group(count(coolant,relief)|1,2))",
+  "size": 3,
+  "subs": [
+   "count(coolant,relief)",
+   "group(count(coolant,relief)|1,2)",
+   "eq(bypass,group(count(coolant,relief)|1,2))"
+  ],
+  "items": [
+   "bypass",
+   "coolant",
+   "purge",
+   "drain",
+   "feed",
+   "relief"
+  ]
+ },
+ "s3-7": {
+  "day": 3,
+  "kind": "seen",
+  "shape": "all(a,b,c)",
+  "skin": "shift",
+  "desc": "Is the whole trio of Chidi, Dalia and Farah on duty right now, with not one of them off?",
+  "target": "group(count(chidi,dalia,farah)|3)",
+  "size": 2,
+  "subs": [
+   "count(chidi,dalia,farah)",
+   "group(count(chidi,dalia,farah)|3)"
+  ],
+  "items": [
+   "hana",
+   "farah",
+   "amara",
+   "emil",
+   "chidi",
+   "dalia"
+  ]
+ },
+ "s4-0": {
+  "day": 4,
+  "kind": "seen",
+  "shape": "eq(any(a,b),c)",
+  "skin": "lights",
+  "desc": "Is the study light lit exactly when there is some light from the attic light or the cellar light?",
+  "target": "eq(group(count(attic,cellar)|1,2),study)",
+  "size": 3,
+  "subs": [
+   "count(attic,cellar)",
+   "group(count(attic,cellar)|1,2)",
+   "eq(group(count(attic,cellar)|1,2),study)"
+  ],
+  "items": [
+   "cellar",
+   "kitchen",
+   "porch",
+   "attic",
+   "hall",
+   "study"
+  ]
+ },
+ "s4-1": {
+  "day": 4,
+  "kind": "seen",
+  "shape": "eq(all(a,b),c)",
+  "skin": "valves",
+  "desc": "Does the position of the bypass valve mirror the pair the purge valve and the feed valve, open when both of them are open and shut when either of them is shut?",
+  "target": "eq(bypass,group(count(feed,purge)|2))",
+  "size": 3,
+  "subs": [
+   "count(feed,purge)",
+   "group(count(feed,purge)|2)",
+   "eq(bypass,group(count(feed,purge)|2))"
+  ],
+  "items": [
+   "purge",
+   "coolant",
+   "feed",
+   "bypass",
+   "steam",
+   "intake"
+  ]
+ },
+ "s4-2": {
+  "day": 4,
+  "kind": "seen",
+  "shape": "eq(a,b)",
+  "skin": "shift",
+  "desc": "Are Goran and Chidi either both at work on this shift or both away from it?",
+  "target": "eq(chidi,goran)",
+  "size": 1,
+  "subs": [
+   "eq(chidi,goran)"
+  ],
+  "items": [
+   "amara",
+   "goran",
+   "dalia",
+   "emil",
+   "hana",
+   "chidi"
+  ]
+ },
+ "s4-3": {
+  "day": 4,
+  "kind": "seen",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "lights",
+  "desc": "Take the pair the attic light and the hall light and the pair the garage light and the study light: is it the case that either each pair has at least one light on, or both pairs are completely dark?",
+  "target": "eq(group(count(attic,hall)|1,2),group(count(garage,study)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(attic,hall)",
+   "group(count(attic,hall)|1,2)",
+   "count(garage,study)",
+   "group(count(garage,study)|1,2)",
+   "eq(group(count(attic,hall)|1,2),group(count(garage,study)|1,2))"
+  ],
+  "items": [
+   "attic",
+   "landing",
+   "hall",
+   "garage",
+   "study",
+   "cellar"
+  ]
+ },
+ "s4-4": {
+  "day": 4,
+  "kind": "control",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "valves",
+  "desc": "Of the two pairings the coolant valve with the steam valve and the bypass valve with the purge valve, does at least one consist of two valves set alike (two open or two shut)?",
+  "target": "group(count(eq(bypass,purge),eq(coolant,steam))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(coolant,steam)",
+   "eq(bypass,purge)",
+   "count(eq(bypass,purge),eq(coolant,steam))",
+   "group(count(eq(bypass,purge),eq(coolant,steam))|1,2)"
+  ],
+  "items": [
+   "drain",
+   "intake",
+   "steam",
+   "coolant",
+   "bypass",
+   "relief"
+  ]
+ },
+ "s4-5": {
+  "day": 4,
+  "kind": "seen",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "shift",
+  "desc": "Take the pair Amara and Hana and the pair Chidi and Farah: is it the case that either each pair has at least one person working, or both pairs are entirely off?",
+  "target": "eq(group(count(amara,hana)|1,2),group(count(chidi,farah)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(amara,hana)",
+   "group(count(amara,hana)|1,2)",
+   "count(chidi,farah)",
+   "group(count(chidi,farah)|1,2)",
+   "eq(group(count(amara,hana)|1,2),group(count(chidi,farah)|1,2))"
+  ],
+  "items": [
+   "farah",
+   "hana",
+   "dalia",
+   "bruno",
+   "amara",
+   "chidi"
+  ]
+ },
+ "s4-6": {
+  "day": 4,
+  "kind": "seen",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "lights",
+  "desc": "Comparing the garage light against the kitchen light and the study light against the porch light, does at least one of the two comparisons show two lights in the same condition?",
+  "target": "group(count(eq(garage,kitchen),eq(porch,study))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(garage,kitchen)",
+   "eq(porch,study)",
+   "count(eq(garage,kitchen),eq(porch,study))",
+   "group(count(eq(garage,kitchen),eq(porch,study))|1,2)"
+  ],
+  "items": [
+   "porch",
+   "garage",
+   "kitchen",
+   "study",
+   "cellar",
+   "attic"
+  ]
+ },
+ "s4-7": {
+  "day": 4,
+  "kind": "seen",
+  "shape": "restrict(eq(a,b)|c)",
+  "skin": "valves",
+  "desc": "With the steam valve standing open, are the feed valve and the relief valve set alike, both open or both shut?",
+  "target": "restrict(eq(feed,relief)|steam)",
+  "size": 2,
+  "subs": [
+   "eq(feed,relief)",
+   "restrict(eq(feed,relief)|steam)"
+  ],
+  "items": [
+   "feed",
+   "drain",
+   "relief",
+   "bypass",
+   "steam",
+   "purge"
+  ]
+ },
+ "s5-0": {
+  "day": 5,
+  "kind": "control",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "shift",
+  "desc": "Take the pair Amara and Chidi and the pair Bruno and Emil: is it the case that either each pair has at least one person working, or both pairs are entirely off?",
+  "target": "eq(group(count(amara,chidi)|1,2),group(count(bruno,emil)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(amara,chidi)",
+   "group(count(amara,chidi)|1,2)",
+   "count(bruno,emil)",
+   "group(count(bruno,emil)|1,2)",
+   "eq(group(count(amara,chidi)|1,2),group(count(bruno,emil)|1,2))"
+  ],
+  "items": [
+   "goran",
+   "farah",
+   "dalia",
+   "chidi",
+   "amara",
+   "bruno"
+  ]
+ },
+ "s5-1": {
+  "day": 5,
+  "kind": "seen",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "lights",
+  "desc": "Take the pair the kitchen light and the porch light and the pair the cellar light and the study light: is it the case that either each pair has at least one light on, or both pairs are completely dark?",
+  "target": "eq(group(count(cellar,study)|1,2),group(count(kitchen,porch)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(kitchen,porch)",
+   "group(count(kitchen,porch)|1,2)",
+   "count(cellar,study)",
+   "group(count(cellar,study)|1,2)",
+   "eq(group(count(cellar,study)|1,2),group(count(kitchen,porch)|1,2))"
+  ],
+  "items": [
+   "kitchen",
+   "cellar",
+   "porch",
+   "study",
+   "garage",
+   "attic"
+  ]
+ },
+ "s5-2": {
+  "day": 5,
+  "kind": "seen",
+  "shape": "any(a,b)",
+  "skin": "valves",
+  "desc": "Has the bypass valve, or the coolant valve, or the pair of them, been left open?",
+  "target": "group(count(bypass,coolant)|1,2)",
+  "size": 2,
+  "subs": [
+   "count(bypass,coolant)",
+   "group(count(bypass,coolant)|1,2)"
+  ],
+  "items": [
+   "steam",
+   "feed",
+   "relief",
+   "bypass",
+   "coolant",
+   "drain"
+  ]
+ },
+ "s5-3": {
+  "day": 5,
+  "kind": "seen",
+  "shape": "eq(all(a,b),c)",
+  "skin": "shift",
+  "desc": "Is Amara on shift precisely when Bruno and Dalia are both on shift?",
+  "target": "eq(amara,group(count(bruno,dalia)|2))",
+  "size": 3,
+  "subs": [
+   "count(bruno,dalia)",
+   "group(count(bruno,dalia)|2)",
+   "eq(amara,group(count(bruno,dalia)|2))"
+  ],
+  "items": [
+   "chidi",
+   "goran",
+   "hana",
+   "dalia",
+   "bruno",
+   "amara"
+  ]
+ },
+ "s5-4": {
+  "day": 5,
+  "kind": "seen",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "lights",
+  "desc": "Call two lights matched when both are on or both are off: is the attic light matched with the landing light, or the kitchen light matched with the porch light, or both?",
+  "target": "group(count(eq(attic,landing),eq(kitchen,porch))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(attic,landing)",
+   "eq(kitchen,porch)",
+   "count(eq(attic,landing),eq(kitchen,porch))",
+   "group(count(eq(attic,landing),eq(kitchen,porch))|1,2)"
+  ],
+  "items": [
+   "attic",
+   "cellar",
+   "kitchen",
+   "landing",
+   "hall",
+   "porch"
+  ]
+ },
+ "s5-5": {
+  "day": 5,
+  "kind": "seen",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "valves",
+  "desc": "Is something open among the bypass valve and the steam valve if and only if something is open among the drain valve and the relief valve?",
+  "target": "eq(group(count(bypass,steam)|1,2),group(count(drain,relief)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(bypass,steam)",
+   "group(count(bypass,steam)|1,2)",
+   "count(drain,relief)",
+   "group(count(drain,relief)|1,2)",
+   "eq(group(count(bypass,steam)|1,2),group(count(drain,relief)|1,2))"
+  ],
+  "items": [
+   "coolant",
+   "steam",
+   "feed",
+   "drain",
+   "relief",
+   "bypass"
+  ]
+ },
+ "s5-6": {
+  "day": 5,
+  "kind": "seen",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "shift",
+  "desc": "Call two people in step when both are on shift or both are off: is Dalia in step with Emil, or Amara in step with Chidi, or both?",
+  "target": "group(count(eq(amara,chidi),eq(dalia,emil))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(dalia,emil)",
+   "eq(amara,chidi)",
+   "count(eq(amara,chidi),eq(dalia,emil))",
+   "group(count(eq(amara,chidi),eq(dalia,emil))|1,2)"
+  ],
+  "items": [
+   "bruno",
+   "amara",
+   "emil",
+   "chidi",
+   "farah",
+   "dalia"
+  ]
+ },
+ "s5-7": {
+  "day": 5,
+  "kind": "seen",
+  "shape": "eq(any(a,b),c)",
+  "skin": "lights",
+  "desc": "Is it the case that either the hall light is on along with one or both of the attic light and the porch light, or else all three are dark?",
+  "target": "eq(group(count(attic,porch)|1,2),hall)",
+  "size": 3,
+  "subs": [
+   "count(attic,porch)",
+   "group(count(attic,porch)|1,2)",
+   "eq(group(count(attic,porch)|1,2),hall)"
+  ],
+  "items": [
+   "hall",
+   "study",
+   "kitchen",
+   "porch",
+   "garage",
+   "attic"
+  ]
+ },
+ "s6-0": {
+  "day": 6,
+  "kind": "seen",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "valves",
+  "desc": "Of the two pairings the relief valve with the bypass valve and the feed valve with the steam valve, does at least one consist of two valves set alike (two open or two shut)?",
+  "target": "group(count(eq(bypass,relief),eq(feed,steam))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(bypass,relief)",
+   "eq(feed,steam)",
+   "count(eq(bypass,relief),eq(feed,steam))",
+   "group(count(eq(bypass,relief),eq(feed,steam))|1,2)"
+  ],
+  "items": [
+   "drain",
+   "feed",
+   "steam",
+   "bypass",
+   "relief",
+   "intake"
+  ]
+ },
+ "s6-1": {
+  "day": 6,
+  "kind": "seen",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "shift",
+  "desc": "Call two people in step when both are on shift or both are off: is Bruno in step with Dalia, or Emil in step with Chidi, or both?",
+  "target": "group(count(eq(bruno,dalia),eq(chidi,emil))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(bruno,dalia)",
+   "eq(chidi,emil)",
+   "count(eq(bruno,dalia),eq(chidi,emil))",
+   "group(count(eq(bruno,dalia),eq(chidi,emil))|1,2)"
+  ],
+  "items": [
+   "bruno",
+   "dalia",
+   "hana",
+   "chidi",
+   "goran",
+   "emil"
+  ]
+ },
+ "s6-2": {
+  "day": 6,
+  "kind": "seen",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "lights",
+  "desc": "Is there some light from the study light or the porch light exactly when there is some light from the cellar light or the garage light?",
+  "target": "eq(group(count(cellar,garage)|1,2),group(count(porch,study)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(porch,study)",
+   "group(count(porch,study)|1,2)",
+   "count(cellar,garage)",
+   "group(count(cellar,garage)|1,2)",
+   "eq(group(count(cellar,garage)|1,2),group(count(porch,study)|1,2))"
+  ],
+  "items": [
+   "garage",
+   "cellar",
+   "hall",
+   "porch",
+   "attic",
+   "study"
+  ]
+ },
+ "s6-3": {
+  "day": 6,
+  "kind": "seen",
+  "shape": "restrict(eq(a,b)|c)",
+  "skin": "valves",
+  "desc": "With the drain valve standing open, are the steam valve and the relief valve set alike, both open or both shut?",
+  "target": "restrict(eq(relief,steam)|drain)",
+  "size": 2,
+  "subs": [
+   "eq(relief,steam)",
+   "restrict(eq(relief,steam)|drain)"
+  ],
+  "items": [
+   "purge",
+   "intake",
+   "drain",
+   "bypass",
+   "steam",
+   "relief"
+  ]
+ },
+ "s6-4": {
+  "day": 6,
+  "kind": "seen",
+  "shape": "eq(all(a,b),c)",
+  "skin": "shift",
+  "desc": "Is Bruno on shift precisely when Amara and Chidi are both on shift?",
+  "target": "eq(bruno,group(count(amara,chidi)|2))",
+  "size": 3,
+  "subs": [
+   "count(amara,chidi)",
+   "group(count(amara,chidi)|2)",
+   "eq(bruno,group(count(amara,chidi)|2))"
+  ],
+  "items": [
+   "amara",
+   "emil",
+   "farah",
+   "hana",
+   "bruno",
+   "chidi"
+  ]
+ },
+ "s6-5": {
+  "day": 6,
+  "kind": "seen",
+  "shape": "eq(any(a,b),c)",
+  "skin": "lights",
+  "desc": "Is the cellar light lit exactly when there is some light from the kitchen light or the porch light?",
+  "target": "eq(cellar,group(count(kitchen,porch)|1,2))",
+  "size": 3,
+  "subs": [
+   "count(kitchen,porch)",
+   "group(count(kitchen,porch)|1,2)",
+   "eq(cellar,group(count(kitchen,porch)|1,2))"
+  ],
+  "items": [
+   "porch",
+   "kitchen",
+   "cellar",
+   "garage",
+   "landing",
+   "study"
+  ]
+ },
+ "s6-6": {
+  "day": 6,
+  "kind": "control",
+  "shape": "all(a,b,c)",
+  "skin": "valves",
+  "desc": "Are the purge valve, the drain valve and the steam valve open, all three at once?",
+  "target": "group(count(drain,purge,steam)|3)",
+  "size": 2,
+  "subs": [
+   "count(drain,purge,steam)",
+   "group(count(drain,purge,steam)|3)"
+  ],
+  "items": [
+   "drain",
+   "purge",
+   "coolant",
+   "bypass",
+   "intake",
+   "relief"
+  ]
+ },
+ "s6-7": {
+  "day": 6,
+  "kind": "seen",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "shift",
+  "desc": "Is somebody from the pair Dalia and Chidi on shift precisely when somebody from the pair Bruno and Goran is on shift?",
+  "target": "eq(group(count(bruno,goran)|1,2),group(count(chidi,dalia)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(chidi,dalia)",
+   "group(count(chidi,dalia)|1,2)",
+   "count(bruno,goran)",
+   "group(count(bruno,goran)|1,2)",
+   "eq(group(count(bruno,goran)|1,2),group(count(chidi,dalia)|1,2))"
+  ],
+  "items": [
+   "hana",
+   "chidi",
+   "dalia",
+   "bruno",
+   "goran",
+   "emil"
+  ]
+ },
+ "h-seen-0": {
+  "day": 0,
+  "kind": "seen",
+  "shape": "eq(a,b)",
+  "skin": "ferries",
+  "desc": "Today, are the Tarn Bay ferry and the Longness ferry either both sailing or both cancelled?",
+  "target": "eq(longness,tarnbay)",
+  "size": 1,
+  "subs": [
+   "eq(longness,tarnbay)"
+  ],
+  "items": [
+   "longness",
+   "tarnbay",
+   "wicksound",
+   "holm",
+   "skerry",
+   "ardmore"
+  ]
+ },
+ "h-seen-1": {
+  "day": 0,
+  "kind": "seen",
+  "shape": "any(a,b)",
+  "skin": "ferries",
+  "desc": "Is the Skerry ferry or the Greyport ferry running today, or are both?",
+  "target": "group(count(greyport,skerry)|1,2)",
+  "size": 2,
+  "subs": [
+   "count(greyport,skerry)",
+   "group(count(greyport,skerry)|1,2)"
+  ],
+  "items": [
+   "ardmore",
+   "holm",
+   "greyport",
+   "skerry",
+   "tarnbay",
+   "wicksound"
+  ]
+ },
+ "h-seen-2": {
+  "day": 0,
+  "kind": "seen",
+  "shape": "all(a,b,c)",
+  "skin": "ferries",
+  "desc": "Are the Greyport ferry, the Wick Sound ferry and the Ardmore ferry all in service today?",
+  "target": "group(count(ardmore,greyport,wicksound)|3)",
+  "size": 2,
+  "subs": [
+   "count(ardmore,greyport,wicksound)",
+   "group(count(ardmore,greyport,wicksound)|3)"
+  ],
+  "items": [
+   "holm",
+   "ardmore",
+   "skerry",
+   "greyport",
+   "wicksound",
+   "longness"
+  ]
+ },
+ "h-seen-3": {
+  "day": 0,
+  "kind": "seen",
+  "shape": "eq(any(a,b),c)",
+  "skin": "ferries",
+  "desc": "Is the Longness ferry running today exactly when the Tarn Bay ferry or the Wick Sound ferry (or both) is running today?",
+  "target": "eq(group(count(tarnbay,wicksound)|1,2),longness)",
+  "size": 3,
+  "subs": [
+   "count(tarnbay,wicksound)",
+   "group(count(tarnbay,wicksound)|1,2)",
+   "eq(group(count(tarnbay,wicksound)|1,2),longness)"
+  ],
+  "items": [
+   "skerry",
+   "longness",
+   "wicksound",
+   "holm",
+   "kelby",
+   "tarnbay"
+  ]
+ },
+ "h-seen-4": {
+  "day": 0,
+  "kind": "seen",
+  "shape": "eq(all(a,b),c)",
+  "skin": "ferries",
+  "desc": "Are these two statements either both true or both false: 'the Holm ferry is running today' and 'the Greyport ferry and the Ardmore ferry are both running today'?",
+  "target": "eq(group(count(ardmore,greyport)|2),holm)",
+  "size": 3,
+  "subs": [
+   "count(ardmore,greyport)",
+   "group(count(ardmore,greyport)|2)",
+   "eq(group(count(ardmore,greyport)|2),holm)"
+  ],
+  "items": [
+   "wicksound",
+   "ardmore",
+   "tarnbay",
+   "longness",
+   "greyport",
+   "holm"
+  ]
+ },
+ "h-seen-5": {
+  "day": 0,
+  "kind": "seen",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "ferries",
+  "desc": "Today, does the Wick Sound ferry have the same status (running or not running) as the Longness ferry, or the Greyport ferry the same status as the Tarn Bay ferry, or both?",
+  "target": "group(count(eq(greyport,tarnbay),eq(longness,wicksound))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(longness,wicksound)",
+   "eq(greyport,tarnbay)",
+   "count(eq(greyport,tarnbay),eq(longness,wicksound))",
+   "group(count(eq(greyport,tarnbay),eq(longness,wicksound))|1,2)"
+  ],
+  "items": [
+   "greyport",
+   "holm",
+   "wicksound",
+   "kelby",
+   "longness",
+   "tarnbay"
+  ]
+ },
+ "h-seen-6": {
+  "day": 0,
+  "kind": "seen",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "ferries",
+  "desc": "Is at least one of the Ardmore ferry and the Skerry ferry running today exactly when at least one of the Greyport ferry and the Kelby ferry is running today?",
+  "target": "eq(group(count(ardmore,skerry)|1,2),group(count(greyport,kelby)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(ardmore,skerry)",
+   "group(count(ardmore,skerry)|1,2)",
+   "count(greyport,kelby)",
+   "group(count(greyport,kelby)|1,2)",
+   "eq(group(count(ardmore,skerry)|1,2),group(count(greyport,kelby)|1,2))"
+  ],
+  "items": [
+   "longness",
+   "kelby",
+   "ardmore",
+   "greyport",
+   "tarnbay",
+   "skerry"
+  ]
+ },
+ "h-seen-7": {
+  "day": 0,
+  "kind": "seen",
+  "shape": "restrict(eq(a,b)|c)",
+  "skin": "ferries",
+  "desc": "Today, with the Wick Sound ferry running, are the Holm ferry and the Longness ferry either both running or both not running?",
+  "target": "restrict(eq(holm,longness)|wicksound)",
+  "size": 2,
+  "subs": [
+   "eq(holm,longness)",
+   "restrict(eq(holm,longness)|wicksound)"
+  ],
+  "items": [
+   "longness",
+   "tarnbay",
+   "skerry",
+   "kelby",
+   "wicksound",
+   "holm"
+  ]
+ },
+ "h-parts-0": {
+  "day": 0,
+  "kind": "parts",
+  "shape": "eq(all(a,b),any(c,d))",
+  "skin": "lights",
+  "desc": "Are the hall light and the attic light both lit exactly when at least one of the porch light and the kitchen light is lit?",
+  "target": "eq(group(count(attic,hall)|2),group(count(kitchen,porch)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(attic,hall)",
+   "group(count(attic,hall)|2)",
+   "count(kitchen,porch)",
+   "group(count(kitchen,porch)|1,2)",
+   "eq(group(count(attic,hall)|2),group(count(kitchen,porch)|1,2))"
+  ],
+  "items": [
+   "landing",
+   "hall",
+   "kitchen",
+   "cellar",
+   "attic",
+   "porch"
+  ]
+ },
+ "h-parts-1": {
+  "day": 0,
+  "kind": "parts",
+  "shape": "all(any(a,b),any(c,d))",
+  "skin": "valves",
+  "desc": "Does each of the two pairs, the steam valve with the purge valve and the feed valve with the relief valve, include an open valve?",
+  "target": "group(count(group(count(feed,relief)|1,2),group(count(purge,steam)|1,2))|2)",
+  "size": 6,
+  "subs": [
+   "count(purge,steam)",
+   "group(count(purge,steam)|1,2)",
+   "count(feed,relief)",
+   "group(count(feed,relief)|1,2)",
+   "count(group(count(feed,relief)|1,2),group(count(purge,steam)|1,2))",
+   "group(count(group(count(feed,relief)|1,2),group(count(purge,steam)|1,2))|2)"
+  ],
+  "items": [
+   "purge",
+   "relief",
+   "feed",
+   "bypass",
+   "coolant",
+   "steam"
+  ]
+ },
+ "h-parts-2": {
+  "day": 0,
+  "kind": "parts",
+  "shape": "any(all(a,b),all(c,d))",
+  "skin": "shift",
+  "desc": "Are Emil and Bruno both working, or, if not, are Chidi and Goran both working?",
+  "target": "group(count(group(count(bruno,emil)|2),group(count(chidi,goran)|2))|1,2)",
+  "size": 6,
+  "subs": [
+   "count(bruno,emil)",
+   "group(count(bruno,emil)|2)",
+   "count(chidi,goran)",
+   "group(count(chidi,goran)|2)",
+   "count(group(count(bruno,emil)|2),group(count(chidi,goran)|2))",
+   "group(count(group(count(bruno,emil)|2),group(count(chidi,goran)|2))|1,2)"
+  ],
+  "items": [
+   "emil",
+   "farah",
+   "goran",
+   "hana",
+   "chidi",
+   "bruno"
+  ]
+ },
+ "h-parts-3": {
+  "day": 0,
+  "kind": "parts",
+  "shape": "eq(all(a,b),any(c,d))",
+  "skin": "lights",
+  "desc": "Do these two checks give the same answer: whether the cellar light and the kitchen light are both lit, and whether there is any light from the hall light or the study light?",
+  "target": "eq(group(count(cellar,kitchen)|2),group(count(hall,study)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(cellar,kitchen)",
+   "group(count(cellar,kitchen)|2)",
+   "count(hall,study)",
+   "group(count(hall,study)|1,2)",
+   "eq(group(count(cellar,kitchen)|2),group(count(hall,study)|1,2))"
+  ],
+  "items": [
+   "kitchen",
+   "hall",
+   "landing",
+   "garage",
+   "cellar",
+   "study"
+  ]
+ },
+ "h-parts-4": {
+  "day": 0,
+  "kind": "parts",
+  "shape": "all(any(a,b),any(c,d))",
+  "skin": "ferries",
+  "desc": "Today, is at least one of the Longness ferry and the Wick Sound ferry running, and at least one of the Holm ferry and the Greyport ferry running as well?",
+  "target": "group(count(group(count(greyport,holm)|1,2),group(count(longness,wicksound)|1,2))|2)",
+  "size": 6,
+  "subs": [
+   "count(longness,wicksound)",
+   "group(count(longness,wicksound)|1,2)",
+   "count(greyport,holm)",
+   "group(count(greyport,holm)|1,2)",
+   "count(group(count(greyport,holm)|1,2),group(count(longness,wicksound)|1,2))",
+   "group(count(group(count(greyport,holm)|1,2),group(count(longness,wicksound)|1,2))|2)"
+  ],
+  "items": [
+   "longness",
+   "greyport",
+   "holm",
+   "tarnbay",
+   "kelby",
+   "wicksound"
+  ]
+ },
+ "h-parts-5": {
+  "day": 0,
+  "kind": "parts",
+  "shape": "any(all(a,b),all(c,d))",
+  "skin": "ferries",
+  "desc": "Are the Ardmore ferry and the Greyport ferry both running today, or, if not, are the Wick Sound ferry and the Tarn Bay ferry both running today?",
+  "target": "group(count(group(count(ardmore,greyport)|2),group(count(tarnbay,wicksound)|2))|1,2)",
+  "size": 6,
+  "subs": [
+   "count(ardmore,greyport)",
+   "group(count(ardmore,greyport)|2)",
+   "count(tarnbay,wicksound)",
+   "group(count(tarnbay,wicksound)|2)",
+   "count(group(count(ardmore,greyport)|2),group(count(tarnbay,wicksound)|2))",
+   "group(count(group(count(ardmore,greyport)|2),group(count(tarnbay,wicksound)|2))|1,2)"
+  ],
+  "items": [
+   "longness",
+   "ardmore",
+   "wicksound",
+   "skerry",
+   "greyport",
+   "tarnbay"
+  ]
+ },
+ "h-parts-6": {
+  "day": 0,
+  "kind": "parts",
+  "shape": "eq(all(a,b),any(c,d))",
+  "skin": "ferries",
+  "desc": "Are these two statements either both true or both false: 'the Skerry ferry and the Longness ferry are both running today' and 'the Greyport ferry or the Tarn Bay ferry (or both) is running today'?",
+  "target": "eq(group(count(greyport,tarnbay)|1,2),group(count(longness,skerry)|2))",
+  "size": 5,
+  "subs": [
+   "count(longness,skerry)",
+   "group(count(longness,skerry)|2)",
+   "count(greyport,tarnbay)",
+   "group(count(greyport,tarnbay)|1,2)",
+   "eq(group(count(greyport,tarnbay)|1,2),group(count(longness,skerry)|2))"
+  ],
+  "items": [
+   "ardmore",
+   "skerry",
+   "greyport",
+   "wicksound",
+   "longness",
+   "tarnbay"
+  ]
+ },
+ "h-parts-7": {
+  "day": 0,
+  "kind": "parts",
+  "shape": "all(any(a,b),any(c,d))",
+  "skin": "ferries",
+  "desc": "Does each of the two pairs, the Kelby ferry with the Skerry ferry and the Longness ferry with the Holm ferry, have a ferry in service today?",
+  "target": "group(count(group(count(holm,longness)|1,2),group(count(kelby,skerry)|1,2))|2)",
+  "size": 6,
+  "subs": [
+   "count(kelby,skerry)",
+   "group(count(kelby,skerry)|1,2)",
+   "count(holm,longness)",
+   "group(count(holm,longness)|1,2)",
+   "count(group(count(holm,longness)|1,2),group(count(kelby,skerry)|1,2))",
+   "group(count(group(count(holm,longness)|1,2),group(count(kelby,skerry)|1,2))|2)"
+  ],
+  "items": [
+   "holm",
+   "longness",
+   "skerry",
+   "ardmore",
+   "greyport",
+   "kelby"
+  ]
+ },
+ "h-new-0": {
+  "day": 0,
+  "kind": "new",
+  "shape": "eq(exactly1(a,b,c),d)",
+  "skin": "lights",
+  "desc": "Is the garage light lit exactly when one, and only one, of the landing light, the study light and the porch light is lit?",
+  "target": "eq(garage,group(count(landing,porch,study)|1))",
+  "size": 3,
+  "subs": [
+   "count(landing,porch,study)",
+   "group(count(landing,porch,study)|1)",
+   "eq(garage,group(count(landing,porch,study)|1))"
+  ],
+  "items": [
+   "landing",
+   "attic",
+   "garage",
+   "porch",
+   "study",
+   "kitchen"
+  ]
+ },
+ "h-new-1": {
+  "day": 0,
+  "kind": "new",
+  "shape": "eq(majority(a,b,c),d)",
+  "skin": "valves",
+  "desc": "Is the intake valve in the same position as most of the coolant valve, the drain valve and the purge valve, open if at least two of those three are open and shut if at least two of them are shut?",
+  "target": "eq(group(count(coolant,drain,purge)|2,3),intake)",
+  "size": 3,
+  "subs": [
+   "count(coolant,drain,purge)",
+   "group(count(coolant,drain,purge)|2,3)",
+   "eq(group(count(coolant,drain,purge)|2,3),intake)"
+  ],
+  "items": [
+   "drain",
+   "feed",
+   "steam",
+   "coolant",
+   "purge",
+   "intake"
+  ]
+ },
+ "h-new-2": {
+  "day": 0,
+  "kind": "new",
+  "shape": "eq(exactly1(a,b,c),d)",
+  "skin": "shift",
+  "desc": "Is Amara on shift precisely when exactly one of Dalia, Hana and Chidi is on shift?",
+  "target": "eq(amara,group(count(chidi,dalia,hana)|1))",
+  "size": 3,
+  "subs": [
+   "count(chidi,dalia,hana)",
+   "group(count(chidi,dalia,hana)|1)",
+   "eq(amara,group(count(chidi,dalia,hana)|1))"
+  ],
+  "items": [
+   "dalia",
+   "hana",
+   "emil",
+   "goran",
+   "chidi",
+   "amara"
+  ]
+ },
+ "h-new-3": {
+  "day": 0,
+  "kind": "new",
+  "shape": "eq(majority(a,b,c),d)",
+  "skin": "lights",
+  "desc": "Is the attic light lit exactly when at least two of the cellar light, the hall light and the garage light are lit?",
+  "target": "eq(attic,group(count(cellar,garage,hall)|2,3))",
+  "size": 3,
+  "subs": [
+   "count(cellar,garage,hall)",
+   "group(count(cellar,garage,hall)|2,3)",
+   "eq(attic,group(count(cellar,garage,hall)|2,3))"
+  ],
+  "items": [
+   "cellar",
+   "kitchen",
+   "garage",
+   "hall",
+   "porch",
+   "attic"
+  ]
+ },
+ "h-new-4": {
+  "day": 0,
+  "kind": "new",
+  "shape": "eq(exactly1(a,b,c),d)",
+  "skin": "ferries",
+  "desc": "Is the Skerry ferry running today exactly when one, and only one, of the Kelby ferry, the Holm ferry and the Longness ferry is running today?",
+  "target": "eq(group(count(holm,kelby,longness)|1),skerry)",
+  "size": 3,
+  "subs": [
+   "count(holm,kelby,longness)",
+   "group(count(holm,kelby,longness)|1)",
+   "eq(group(count(holm,kelby,longness)|1),skerry)"
+  ],
+  "items": [
+   "kelby",
+   "skerry",
+   "holm",
+   "tarnbay",
+   "wicksound",
+   "longness"
+  ]
+ },
+ "h-new-5": {
+  "day": 0,
+  "kind": "new",
+  "shape": "eq(majority(a,b,c),d)",
+  "skin": "ferries",
+  "desc": "Is the Longness ferry in the same situation today as most of the Tarn Bay ferry, the Kelby ferry and the Holm ferry, running if two or more of those three are running and not running if two or more of them are not?",
+  "target": "eq(group(count(holm,kelby,tarnbay)|2,3),longness)",
+  "size": 3,
+  "subs": [
+   "count(holm,kelby,tarnbay)",
+   "group(count(holm,kelby,tarnbay)|2,3)",
+   "eq(group(count(holm,kelby,tarnbay)|2,3),longness)"
+  ],
+  "items": [
+   "holm",
+   "longness",
+   "kelby",
+   "wicksound",
+   "tarnbay",
+   "ardmore"
+  ]
+ },
+ "h-new-6": {
+  "day": 0,
+  "kind": "new",
+  "shape": "eq(exactly1(a,b,c),d)",
+  "skin": "ferries",
+  "desc": "Is the Greyport ferry running today exactly when one, and only one, of the Skerry ferry, the Wick Sound ferry and the Tarn Bay ferry is running today?",
+  "target": "eq(greyport,group(count(skerry,tarnbay,wicksound)|1))",
+  "size": 3,
+  "subs": [
+   "count(skerry,tarnbay,wicksound)",
+   "group(count(skerry,tarnbay,wicksound)|1)",
+   "eq(greyport,group(count(skerry,tarnbay,wicksound)|1))"
+  ],
+  "items": [
+   "greyport",
+   "tarnbay",
+   "skerry",
+   "wicksound",
+   "holm",
+   "longness"
+  ]
+ },
+ "h-new-7": {
+  "day": 0,
+  "kind": "new",
+  "shape": "eq(majority(a,b,c),d)",
+  "skin": "ferries",
+  "desc": "Is the Skerry ferry in the same situation today as most of the Greyport ferry, the Kelby ferry and the Holm ferry, running if two or more of those three are running and not running if two or more of them are not?",
+  "target": "eq(group(count(greyport,holm,kelby)|2,3),skerry)",
+  "size": 3,
+  "subs": [
+   "count(greyport,holm,kelby)",
+   "group(count(greyport,holm,kelby)|2,3)",
+   "eq(group(count(greyport,holm,kelby)|2,3),skerry)"
+  ],
+  "items": [
+   "skerry",
+   "greyport",
+   "ardmore",
+   "holm",
+   "kelby",
+   "tarnbay"
+  ]
+ },
+ "h-ctl-0": {
+  "day": 0,
+  "kind": "control",
+  "shape": "eq(a,b)",
+  "skin": "lights",
+  "desc": "Walking past the cellar light and the hall light, would you see either two lit lights or two dark ones?",
+  "target": "eq(cellar,hall)",
+  "size": 1,
+  "subs": [
+   "eq(cellar,hall)"
+  ],
+  "items": [
+   "cellar",
+   "garage",
+   "kitchen",
+   "attic",
+   "study",
+   "porch"
+  ]
+ },
+ "h-ctl-1": {
+  "day": 0,
+  "kind": "control",
+  "shape": "eq(any(a,b),c)",
+  "skin": "valves",
+  "desc": "Is it the case that either the intake valve is open together with one or both of the purge valve and the relief valve, or else all three valves are shut?",
+  "target": "eq(group(count(purge,relief)|1,2),intake)",
+  "size": 3,
+  "subs": [
+   "count(purge,relief)",
+   "group(count(purge,relief)|1,2)",
+   "eq(group(count(purge,relief)|1,2),intake)"
+  ],
+  "items": [
+   "bypass",
+   "steam",
+   "feed",
+   "purge",
+   "drain",
+   "relief"
+  ]
+ },
+ "h-ctl-2": {
+  "day": 0,
+  "kind": "control",
+  "shape": "eq(all(a,b),c)",
+  "skin": "shift",
+  "desc": "Is Dalia on shift precisely when Chidi and Bruno are both on shift?",
+  "target": "eq(dalia,group(count(bruno,chidi)|2))",
+  "size": 3,
+  "subs": [
+   "count(bruno,chidi)",
+   "group(count(bruno,chidi)|2)",
+   "eq(dalia,group(count(bruno,chidi)|2))"
+  ],
+  "items": [
+   "farah",
+   "hana",
+   "emil",
+   "amara",
+   "chidi",
+   "bruno"
+  ]
+ },
+ "h-ctl-3": {
+  "day": 0,
+  "kind": "control",
+  "shape": "any(eq(a,b),eq(c,d))",
+  "skin": "ferries",
+  "desc": "Of the two pairings the Greyport ferry with the Kelby ferry and the Ardmore ferry with the Wick Sound ferry, is there at least one whose two ferries are either both running today or both not running today?",
+  "target": "group(count(eq(ardmore,wicksound),eq(greyport,kelby))|1,2)",
+  "size": 4,
+  "subs": [
+   "eq(greyport,kelby)",
+   "eq(ardmore,wicksound)",
+   "count(eq(ardmore,wicksound),eq(greyport,kelby))",
+   "group(count(eq(ardmore,wicksound),eq(greyport,kelby))|1,2)"
+  ],
+  "items": [
+   "ardmore",
+   "skerry",
+   "greyport",
+   "holm",
+   "kelby",
+   "longness"
+  ]
+ },
+ "h-ctl-4": {
+  "day": 0,
+  "kind": "control",
+  "shape": "eq(any(a,b),any(c,d))",
+  "skin": "ferries",
+  "desc": "Is at least one of the Wick Sound ferry and the Tarn Bay ferry running today exactly when at least one of the Ardmore ferry and the Kelby ferry is running today?",
+  "target": "eq(group(count(ardmore,kelby)|1,2),group(count(tarnbay,wicksound)|1,2))",
+  "size": 5,
+  "subs": [
+   "count(tarnbay,wicksound)",
+   "group(count(tarnbay,wicksound)|1,2)",
+   "count(ardmore,kelby)",
+   "group(count(ardmore,kelby)|1,2)",
+   "eq(group(count(ardmore,kelby)|1,2),group(count(tarnbay,wicksound)|1,2))"
+  ],
+  "items": [
+   "longness",
+   "ardmore",
+   "greyport",
+   "tarnbay",
+   "wicksound",
+   "skerry"
+  ]
+ },
+ "h-ctl-5": {
+  "day": 0,
+  "kind": "control",
+  "shape": "all(a,b,c)",
+  "skin": "ferries",
+  "desc": "Today, is it true that not one of the Longness ferry, the Greyport ferry and the Wick Sound ferry has been cancelled?",
+  "target": "group(count(greyport,longness,wicksound)|3)",
+  "size": 2,
+  "subs": [
+   "count(greyport,longness,wicksound)",
+   "group(count(greyport,longness,wicksound)|3)"
+  ],
+  "items": [
+   "holm",
+   "longness",
+   "tarnbay",
+   "kelby",
+   "ardmore",
+   "greyport"
+  ]
+ }
+}

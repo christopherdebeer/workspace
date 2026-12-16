@@ -705,8 +705,33 @@ export interface JevRun extends Outcome {
   calls: number;
   trace: string[];
 }
-export async function runJev(w: World2, sk: Skin, promos: Promo[], ask: Ask1, o: { described: boolean; budget?: number }): Promise<JevRun> {
+export async function runJev(w: World2, sk: Skin, promos: Promo[], ask: Ask1, o: { described: boolean; budget?: number; norepeat?: boolean }): Promise<JevRun> {
   const budget = o.budget ?? 8;
+  /* norepeat (builder v2, post-hoc): the builder remembers what it has built or set aside and
+     offers only choices that lead to a new question. Without it a duplicate or a dropped
+     question leaves the state unchanged, so a deterministic chooser repeats itself. */
+  const nr = !!o.norepeat;
+  const aside: Expr[] = [];
+  type Comp = { xs: Expr[]; g?: string[]; e: Expr };
+  const tuples = (xs: Expr[], k: number): Expr[][] => {
+    let t: number[][] = [[]];
+    for (let i = 0; i < k; i++) t = t.flatMap((a) => xs.map((_, j) => j).filter((j) => !a.includes(j)).map((j) => [...a, j]));
+    return t.map((a) => a.map((j) => xs[j]));
+  };
+  const comps = (op: string): Comp[] => {
+    const Y = V.filter(yn);
+    let c: Comp[] = [];
+    if (op === 'compare') c = tuples(V, 2).filter(([x, y]) => space(x) === space(y)).map((xs) => ({ xs, e: eq(xs[0], xs[1]) }));
+    else if (op === 'count') c = [...tuples(Y, 2), ...tuples(Y, 3)].map((xs) => ({ xs, e: count(...xs) }));
+    else if (op === 'group') c = V.filter((v) => answers(v).length >= 3).flatMap((x) => groupings(x).map((g) => ({ xs: [x], g, e: group(x, g) })));
+    else if (op === 'restrict') c = tuples(V, 2).filter(([x, y]) => x.op !== 'restrict' && yn(y)).map((xs) => ({ xs, e: restrict(xs[0], xs[1]) }));
+    else {
+      const p = promos.find((q) => q.id === op);
+      if (p && Y.length >= p.k) c = tuples(Y, p.k).map((xs) => ({ xs, e: applyPromo(p, xs) }));
+    }
+    const seen = new Set([...V, ...aside].map(key));
+    return c.filter((x) => !seen.has(key(x.e)));
+  };
   const V = w.items.map(obs);
   const ids = () => V.map((_, i) => (i < w.items.length ? `o${i + 1}` : `b${i - w.items.length + 1}`));
   const trace: string[] = [];
@@ -718,6 +743,7 @@ export async function runJev(w: World2, sk: Skin, promos: Promo[], ask: Ask1, o:
     observations: Object.fromEntries(w.items.map((it, i) => [`o${i + 1}`, text(obs(it), sk)])),
     built_so_far: Object.fromEntries(V.slice(w.items.length).map((e, i) => [`b${i + 1}`, { question: text(e, sk), answers_in_the_examples: exOf(e).join(' ') }])),
     examples: w.examples.map((x, i) => ({ case: i + 1, ...Object.fromEntries(w.items.map((it, k) => [`o${k + 1}`, x.w[it] ? 'yes' : 'no'])), target: x.t })),
+    ...(nr && aside.length ? { tried_and_set_aside: aside.map((e) => text(e, sk)) } : {}),
   });
   const label = (e: Expr) => text(e, sk);
   const pickOne = async (cands: Expr[], opText: string, chosen: Expr[], n: number, extra: Record<string, string> = {}): Promise<Expr | string> => {
@@ -728,6 +754,57 @@ export async function runJev(w: World2, sk: Skin, promos: Promo[], ask: Ask1, o:
     if (t in extra) return t;
     return V[id.indexOf(t)] ?? cands[0];
   };
+  for (let step = 1; nr && step <= budget; step++) {
+    const C: Record<string, Comp[]> = {};
+    for (const op of [...(Object.keys(OPS) as string[]), ...promos.map((p) => p.id)]) {
+      const c = comps(op);
+      if (c.length) C[op] = c;
+    }
+    const crit: Record<string, string> = {};
+    for (const op of Object.keys(C)) crit[op] = OPS[op as OpName] ?? promoText(promos.find((p) => p.id === op)!);
+    if (!Object.keys(crit).length) {
+      trace.push(`${step}: nothing new left to build`);
+      return { result: 'unresolved', edits: step - 1, tests: step - 1, calls, trace };
+    }
+    crit.stop = 'stop: no question built from these observations can settle the target';
+    const op = topOf(await A(base(), { type: 'choice', instructions: `${GOAL} Which operation should be applied next?`, criteria: crit }, 'operation'));
+    if (op === 'stop' || !(op in C)) {
+      trace.push(`${step}: stop`);
+      return { result: 'stopped', edits: step - 1, tests: step - 1, calls, trace };
+    }
+    const opText = crit[op];
+    let pool = C[op];
+    const xs: Expr[] = [];
+    for (let n = 1; ; n++) {
+      const ext = pool.filter((c) => c.xs.length >= n);
+      if (!ext.length) break;
+      const canEnd = pool.some((c) => c.xs.length === n - 1);
+      const cands = [...new Map(ext.map((c) => [key(c.xs[n - 1]), c.xs[n - 1]])).values()];
+      const got = cands.length === 1 && !canEnd ? cands[0] : await pickOne(cands, opText, xs, n, canEnd ? { done: 'no further operand: use just these' } : {});
+      if (typeof got === 'string') break;
+      xs.push(got);
+      const gk = key(got);
+      pool = ext.filter((c) => key(c.xs[n - 1]) === gk);
+    }
+    pool = pool.filter((c) => c.xs.length === xs.length);
+    if (op === 'group' && pool.length > 1) {
+      const x = xs[0];
+      const rest = (g: string[]) => answers(x).filter((v) => !g.includes(v));
+      const a = await A({ ...base(), operation: OPS.group, question_to_group: label(x) }, { type: 'choice', instructions: `${GOAL} Which grouping of this question's answers should the new yes/no question use?`, criteria: Object.fromEntries(pool.map((c, i) => [`g${i + 1}`, `yes when the answer is ${c.g!.join(' or ')}; no when it is ${rest(c.g!).join(' or ')}`])) }, 'grouping');
+      pool = [pool[Number(topOf(a).slice(1)) - 1] ?? pool[0]];
+    }
+    const e = pool[0].e;
+    const m = fit(e, w.examples);
+    if (m) {
+      trace.push(`${step}: ${op} → ${key(e)} fits`);
+      return { ...finish(w, e, m, step, step), calls, trace };
+    }
+    const keep = (await A({ ...base(), new_question: { question: label(e), answers_in_the_examples: exOf(e).join(' ') } }, { type: 'noul', instructions: `${GOAL} The new question does not settle the target by itself. Is it worth keeping as a building block for a later step?` }, 'keep')).noul ?? 0;
+    trace.push(`${step}: ${op} → ${key(e)} ${keep >= 0.5 ? 'kept' : 'set aside'}`);
+    if (keep >= 0.5) V.push(e);
+    else aside.push(e);
+  }
+  if (nr) return { result: 'unresolved', edits: budget, tests: budget, calls, trace };
   for (let step = 1; step <= budget; step++) {
     const L = legal(V);
     const Y = V.filter(yn);

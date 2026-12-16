@@ -13,7 +13,7 @@ import {
   type Skin, type Instance, type DiagItem, type World2, type Promo, type Expr, type Outcome, type Ask1, type JevRun,
   instances, diagItems, DIAG_PROMPT, text, answers, NA, settlesS, equivalentS, informativeS, constant,
   stream, heldout, held, promote, givenPromos, promoText, runJev, runRandom, runEnum, runGreedy, rng,
-  obs, fit, correct, key, size, legal, evalE,
+  obs, fit, correct, key, size, legal, evalE, form, leaves,
 } from '../client/lib/qops';
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; pid: number; exit(n: number): never };
@@ -191,7 +191,17 @@ async function main() {
       table.set(j.k, t);
     });
     let cells = 0, right = 0;
-    for (const [k, v] of need) table.get(k)!.forEach((a, w) => (cells++, (right += a === lab(v.X.cat[v.i].s[w]) ? 1 : 0)));
+    const byForm: Record<string, [number, number]> = {};
+    for (const [k, v] of need)
+      table.get(k)!.forEach((a, w) => {
+        const okc = a === lab(v.X.cat[v.i].s[w]);
+        cells++;
+        right += okc ? 1 : 0;
+        const f = `${form(v.X.cat[v.i].e)?.t} over ${v.X.items.length >= 3 && leaves(v.X.cat[v.i].e).length === 3 ? 3 : leaves(v.X.cat[v.i].e).length}`;
+        (byForm[f] ??= [0, 0])[1]++;
+        byForm[f][0] += okc ? 1 : 0;
+      });
+    for (const [f, [a, b]] of Object.entries(byForm).sort()) console.log(`  ${f.padEnd(22)} ${a}/${b} ${pct(a, b)}`);
     const S = (it: DiagItem, r: { i: number; p: number }) => table.get(`${it.inst}|${r.i}|${r.p}`)!;
     W('jev-compose.json', {
       cells, right,
@@ -270,6 +280,7 @@ async function main() {
     examples: w.examples.map((x) => ({ ...Object.fromEntries(w.items.map((it, k) => [`o${k + 1}`, x.w[it] ? 'yes' : 'no'])), target: x.t })),
   });
   if (cmd === 'o2') {
+    const norepeat = args.includes('--norepeat');
     const ask: Ask1 = async (state, q, label) => ((await A.ask([{ state, questions: { d: q } as Questions }], label))[0].d ?? {}) as never;
     const pool = async <T,>(xs: T[], n: number, f: (x: T) => Promise<unknown>) => {
       for (let i = 0; i < xs.length; i += n) await Promise.all(xs.slice(i, i + n).map(f));
@@ -285,7 +296,7 @@ async function main() {
       log.push(`day ${d}: holds ${P.length ? P.map((p) => `${p.id} [${key(p.tpl)}] uses ${p.uses}`).join('; ') : 'nothing'}`);
       const day = S.filter((w) => w.day === d);
       const res = new Map<string, JevRun>();
-      await pool(day, 8, async (w) => void res.set(w.id, await runJev(w, skinOf(w), P, ask, { described: true })));
+      await pool(day, 8, async (w) => void res.set(w.id, await runJev(w, skinOf(w), P, ask, { described: true, norepeat })));
       for (const w of day) {
         const r = res.get(w.id)!;
         put('jev-learn stream', w, r);
@@ -297,12 +308,12 @@ async function main() {
     log.push(`after day 6: holds ${learned.map((p) => `${p.id} [${key(p.tpl)}] uses ${p.uses}`).join('; ') || 'nothing'}`);
     const given = givenPromos(S);
     log.push(`given: ${given.map((p) => `${p.id} [${key(p.tpl)}] uses ${p.uses}`).join('; ')}`);
-    await pool(S, 8, async (w) => put('jev-reset stream', w, await runJev(w, skinOf(w), [], ask, { described: true })));
+    await pool(S, 8, async (w) => put('jev-reset stream', w, await runJev(w, skinOf(w), [], ask, { described: true, norepeat })));
     console.error(`jev-reset stream done · tokens ${tokens}`);
     for (const described of [true, false]) {
       const tag = described ? 'described' : 'examples only';
       for (const [arm, P] of [['jev-learn', learned], ['jev-reset', []], ['jev-given', given]] as Array<[string, Promo[]]>) {
-        await pool(H, 8, async (w) => put(`${arm} · ${tag}`, w, await runJev(w, skinOf(w), P, ask, { described })));
+        await pool(H, 8, async (w) => put(`${arm} · ${tag}`, w, await runJev(w, skinOf(w), P, ask, { described, norepeat })));
         console.error(`${arm} · ${tag} done · tokens ${tokens}`);
       }
     }

@@ -1,0 +1,49 @@
+sample 420 answered by LM 419
+
+ALL SAMPLED ITEMS 420
+EQUIVALENT             112 Jev direct:  81% Jev compose:  89% Language model:  89%
+  coincide              28 Jev direct:  71% Jev compose:  89% Language model:  89%
+  near miss             28 Jev direct:  57% Jev compose:  96% Language model:  93%
+  paraphrase            28 Jev direct:  96% Jev compose:  86% Language model: 100%
+  relabel               28 Jev direct: 100% Jev compose:  86% Language model:  75%
+SETTLES                140 Jev direct:  72% Jev compose:  94% Language model:  98%
+  counterexample        28 Jev direct:  54% Jev compose: 100% Language model:  96%
+  equivalent            28 Jev direct:  82% Jev compose:  89% Language model: 100%
+  incomparable          28 Jev direct:  89% Jev compose:  96% Language model:  96%
+  strict forward        28 Jev direct:  79% Jev compose:  86% Language model: 100%
+  strict reverse        28 Jev direct:  57% Jev compose:  96% Language model:  96%
+JOINT                   84 Jev direct:  71% Jev compose:  88% Language model:  98%
+  not even jointly      28 Jev direct:  32% Jev compose: 100% Language model:  96%
+  one suffices          28 Jev direct:  93% Jev compose:  79% Language model:  96%
+  only jointly          28 Jev direct:  89% Jev compose:  86% Language model: 100%
+NEXT                    84 Jev direct:  49% Jev compose:  85% Language model:  90%
+  already settled       28 Jev direct:  75% Jev compose:  86% Language model: 100%
+  none can              28 Jev direct:  11% Jev compose:  82% Language model:  96%
+  one could             28 Jev direct:  61% Jev compose:  86% Language model:  75%
+pairs both right        14 Jev direct:   7% Jev compose: 100% Language model:  93%
+false refinements       98 Jev direct: 38 Jev compose: 2 Language model: 3
+overall                420 Jev direct:  70% Jev compose:  90% Language model:  94%
+
+WITHOUT CONDITIONAL QUESTIONS 300
+EQUIVALENT              96 Jev direct:  82% Jev compose:  93% Language model:  90%
+  coincide              25 Jev direct:  80% Jev compose:  96% Language model:  92%
+  near miss             18 Jev direct:  39% Jev compose:  94% Language model:  94%
+  paraphrase            25 Jev direct:  96% Jev compose:  96% Language model: 100%
+  relabel               28 Jev direct: 100% Jev compose:  86% Language model:  75%
+SETTLES                119 Jev direct:  74% Jev compose:  98% Language model:  98%
+  counterexample        26 Jev direct:  54% Jev compose: 100% Language model:  96%
+  equivalent            27 Jev direct:  85% Jev compose:  93% Language model: 100%
+  incomparable          24 Jev direct:  88% Jev compose: 100% Language model: 100%
+  strict forward        24 Jev direct:  83% Jev compose: 100% Language model: 100%
+  strict reverse        18 Jev direct:  56% Jev compose: 100% Language model:  94%
+JOINT                   49 Jev direct:  76% Jev compose:  96% Language model: 100%
+  not even jointly      18 Jev direct:  39% Jev compose: 100% Language model: 100%
+  one suffices          17 Jev direct: 100% Jev compose:  94% Language model: 100%
+  only jointly          14 Jev direct:  93% Jev compose:  93% Language model: 100%
+NEXT                    36 Jev direct:  47% Jev compose:  92% Language model:  94%
+  already settled       12 Jev direct:  83% Jev compose:  83% Language model: 100%
+  none can              17 Jev direct:   6% Jev compose:  94% Language model: 100%
+  one could              7 Jev direct:  86% Jev compose: 100% Language model:  71%
+pairs both right        13 Jev direct:   8% Jev compose: 100% Language model:  92%
+false refinements       73 Jev direct: 26 Jev compose: 0 Language model: 1
+overall                300 Jev direct:  74% Jev compose:  95% Language model:  95%
