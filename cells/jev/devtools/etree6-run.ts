@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { UNRES, CONFL, type Deps } from '../client/lib/etree';
 import type { Case4 } from '../client/lib/etree4';
 import { sets5, score5, bootstrap5, Asker } from '../client/lib/etree5';
-import { run6, judgeTerms, accountText, FULL, type Options6, type TermCase, type Account } from '../client/lib/etree6';
+import { run6, judgeTerms, accountText, FULL, TERM, type Options6, type TermCase, type Account } from '../client/lib/etree6';
 import type { Answers, Questions } from '../client/lib/types';
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; pid: number; exit(n: number): never };
@@ -199,8 +199,90 @@ async function main() {
     console.error(`tokens: ${tokens}`);
     return;
   }
+  if (cmd === 'followup') {
+    // Part 2 of the meta check: ask the chosen candidates, then compose one final answer.
+    //   followup --cands candidates.json --picks meta-picks.json --gold gold.json [--out f]
+    const X = transfer();
+    const cases = X.cases;
+    const C = new Map((JSON.parse(readFileSync(flag('cands', ''), 'utf8')) as Array<{ id: string; candidates: Array<{ id: string; text: string }> }>).map((c) => [c.id, c]));
+    const P = new Map((JSON.parse(readFileSync(flag('picks', ''), 'utf8')) as Array<{ id: string; ranked: Array<[string, number]> }>).map((p) => [p.id, p.ranked.map((r) => r[0])]));
+    const G = new Map((JSON.parse(readFileSync(flag('gold', ''), 'utf8')) as Array<{ id: string; decisive: string[] }>).map((g) => [g.id, g.decisive]));
+    const NE = 'not established by the records';
+    const OPTS: Record<string, (c: Case4) => string[]> = {
+      current: (c) => [...c.mentions, NE],
+      completed: () => ['yes', 'no (it failed, was cancelled, rolled back, or was only planned)', NE],
+      corrected: () => ['yes', 'no'],
+      property: () => ['it accepts, permits or tolerates it', 'it rejects, forbids or breaks on it', 'it is unrelated to it', NE],
+      applies: () => ['yes', 'no', NE],
+      agree: () => ['they agree', 'they disagree', 'fewer than two first-hand records about it'],
+    };
+    const arms: Record<string, (c: Case4) => string[]> = {
+      plain: () => [],
+      'meta-top1': (c) => P.get(c.id)!.slice(0, 1),
+      'meta-top3': (c) => P.get(c.id)!.slice(0, 3),
+      'oracle-3': (c) => {
+        const d = G.get(c.id) ?? [];
+        if (!d.length) return P.get(c.id)!.slice(0, 3);
+        const ranked = P.get(c.id)!.filter((x) => d.includes(x));
+        return [...ranked, ...d.filter((x) => !ranked.includes(x))].slice(0, 3);
+      },
+    };
+    // Every distinct (case, candidate) is asked once and shared across arms.
+    const need = [...new Set(cases.flatMap((c) => Object.values(arms).flatMap((f) => f(c).map((q) => `${c.id}|${q}`))))];
+    const byId = new Map(cases.map((c) => [c.id, c]));
+    const sub = await A.ask(
+      need.map((k) => {
+        const [cid, q] = k.split('|');
+        const c = byId.get(cid)!;
+        const text = C.get(cid)!.candidates.find((x) => x.id === q)!.text;
+        return {
+          state: { question: c.question, records: recs(c.records) },
+          questions: { f: { type: 'choice', instructions: `Answer from these records only: ${text}`, criteria: Object.fromEntries(OPTS[q.split(':')[0]](c).map((o) => [o, null])) } } as Questions,
+        };
+      }),
+      'followup · ask',
+    );
+    const finding = new Map(need.map((k, i) => [k, topOf(sub[i]?.f?.probabilities as Record<string, number>)]));
+    const out: Record<string, unknown> = {};
+    for (const [name, pick] of Object.entries(arms)) {
+      const res = await A.ask(
+        cases.map((c) => {
+          const fs = pick(c).map((q) => `${C.get(c.id)!.candidates.find((x) => x.id === q)!.text} → ${finding.get(`${c.id}|${q}`)}`);
+          return {
+            state: { question: c.question, records: recs(c.records), ...(fs.length ? { findings: fs } : {}) },
+            questions: {
+              a: {
+                type: 'choice',
+                instructions: TERM.answer_if(undefined, false) + (fs.length ? ' The findings were each answered from these same records; use them where they bear on the question.' : ''),
+                criteria: { ...Object.fromEntries(c.options.map((o) => [o, null])), [UNRES]: 'the records do not establish it', [CONFL]: 'first-hand records disagree about it' },
+              },
+            } as Questions,
+          };
+        }),
+        `followup · ${name}`,
+      );
+      const said = res.map((r) => topOf(r?.a?.probabilities as Record<string, number>));
+      const S = score5(cases, said);
+      const bs = bootstrap5(cases, S.ok);
+      console.log(`${name.padEnd(10)} ${line(S)}  [consistent 90%: ${pct(bs.consistent[0])}–${pct(bs.consistent[1])}]`);
+      const fams = [...new Set(cases.map((c) => c.family ?? 'lookup'))].sort();
+      console.log('           ' + fams.map((f) => { const ix = cases.map((c, i) => [c, i] as const).filter(([c]) => (c.family ?? 'lookup') === f); return `${f} ${pct(ix.filter(([, i]) => S.ok[i]).length / ix.length)}`; }).join(' · '));
+      out[name] = { said, ok: S.ok };
+    }
+    const base = (out.plain as { ok: boolean[] }).ok;
+    for (const n of Object.keys(arms).filter((n) => n !== 'plain')) {
+      const ok = (out[n] as { ok: boolean[] }).ok;
+      console.log(`${n} vs plain: wins ${ok.filter((x, i) => x && !base[i]).length} · losses ${ok.filter((x, i) => !x && base[i]).length}`);
+    }
+    out.findings = Object.fromEntries(finding);
+    writeFileSync(flag('out', 'followup.json'), JSON.stringify(out));
+    console.error(`tokens: ${tokens} · sha ${X.sha}`);
+    return;
+  }
   throw new Error(`unknown command ${cmd}`);
 }
+const recs = (rs: Array<{ id: string; text: string }>) => Object.fromEntries(rs.map((r) => [r.id, r.text]));
+const topOf = (p: Record<string, number> | undefined) => Object.entries(p ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
 main().catch((e) => {
   console.error(String(e?.stack ?? e));
   process.exit(1);

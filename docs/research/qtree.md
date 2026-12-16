@@ -1265,6 +1265,8 @@ choice. The figures below cover the other 107 cases.
   beats the seed end to end.
 
 **Cost:** about 475k Jev tokens (one choice call per case), about $0.02.
+**Files:** candidates, gold, picks, score script and output are in
+`cells/jev/devtools/meta-results/`.
 
 ### Aside, part 2: does asking the top-3 beat the seed end to end? (designed before running)
 
@@ -1315,8 +1317,66 @@ choice. The figures below cover the other 107 cases.
 - **Asking does not help:** oracle-3 is no more than 5 points above
   plain. Even the right questions, answered, do not improve composition,
   and the bottleneck is the final judgment.
-**Files:** candidates, gold, picks, score script and output are in
-`cells/jev/devtools/meta-results/`.
+
+### Aside, part 2 results: asking helps answers, not consistency
+
+**Results** (124 transfer cases, 40 bases; about 800k Jev tokens, about
+$0.04):
+
+| arm | accurate | consistent (90% CI) | overclaim | underclaim | paired vs plain |
+|---|---|---|---|---|---|
+| plain | 56% | 38% (25–50) | 71% | 18% | — |
+| meta-top1 | 60% | 33% (23–45) | 71% | 14% | +12 / −7 |
+| meta-top3 | 58% | 38% (25–50) | 80% | 14% | +14 / −12 |
+| oracle-3 | **66%** | 38% (25–50) | 69% | **6%** | **+20 / −8** |
+| seed (round 5) | 48% | 25% | 46% | 40% | |
+| revised prompt (round 5) | 60% | 38% | | | |
+
+**Verdict under the pre-registered rule: asking does not help
+consistency.**
+- oracle-3 is 0 points above plain, inside the "no more than 5" band.
+  Even the right questions, answered, leave consistency where it was.
+- meta-top3 is 13 points above the seed but level with plain, so it does
+  not meet "the loop earns its keep".
+- oracle-3 is not 10 points above meta-top3, so choosing is not the
+  bottleneck on this measure.
+
+**Surprise: the plain control matches the best prompt.** Round 6's
+general `answer_if` wording, as a single call, scores 56% / 38%. That
+equals round 5's revised prompt and is 13 points above the seed. Most of
+the round-5 gap was wording.
+
+**Post-hoc diagnostics** (not pre-registered):
+- **Accuracy and underclaim.** With the right questions asked, accuracy
+  rises 10 points and underclaim falls from 18% to 6%. Most of the gain
+  is in can-ship: both-tolerate 2 → 9/14, none-established 4 → 8/14.
+  Findings help when the answer is settled.
+- **The wall is overclaim.** All arms overclaim (69–80%) when the answer
+  is unresolved. The clearest case is can-ship/one-tolerates (the answer
+  depends on which version is live): 2, 1 and 0 of 14. Even with the
+  findings "live version: not established" and "v4.2 rejects it" in hand,
+  the final call answers "no", not "unresolved".
+- **Overall pattern.** On the 35 gold-unresolved cases, plain says "no"
+  19 times; oracle-3 says it 16 times. The final judgment reads a
+  possible failure as a failure.
+
+**What this means for the loop:**
+- Choosing and asking questions works.
+- Folding the answers into one final judgment is the step that fails.
+  That step is `would_change`: whether the answer differs across what is
+  still open. Round 6 put it in code, and it needed alternatives that
+  Jev could not name.
+- The two halves now fit. The meta-question plus `current:` findings name
+  the open dimension (round 6's gap), and `would_change` in code turns
+  "not established + answers differ" into "unresolved".
+- **Next run, if pursued:** keep the oracle-3 / meta-top3 findings. When
+  a `current` finding is "not established", ask `answer_if` under each
+  candidate value and apply `would_change` in code. Prediction: it fixes
+  one-tolerates without losing both-tolerate.
+
+**Files:** `followup.json` (answers per arm and every finding) and
+`followup.out` are in `cells/jev/devtools/meta-results/`. The runner is
+`etree6-run.ts followup`.
 
 ## Programme
 
