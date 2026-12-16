@@ -7,7 +7,7 @@ import type { Deps } from '../client/lib/etree';
 import { Asker } from '../client/lib/etree5';
 import type { Answers, Questions } from '../client/lib/types';
 import { type Skin, heldout } from '../client/lib/qops';
-import { type Trial, type Policy, type Q, type A as Ans, type AskMany, type Score, type TrialType, trialsA1, trialsA2, PLANNERS, run, oraclePlan, perfectContrastPlan, randomSetCredit, truth, SOLVABLE } from '../client/lib/qsets';
+import { type Trial, type Policy, type Q, type A as Ans, type AskMany, type Score, type TrialType, trialsA1, trialsA2, PLANNERS, POSTHOC, run, oraclePlan, perfectContrastPlan, randomSetCredit, truth, SOLVABLE } from '../client/lib/qsets';
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; pid: number; exit(n: number): never };
 const args = process.argv.slice(2);
@@ -114,11 +114,11 @@ interface Row extends Score {
 }
 type Results = Record<string, Record<string, Row>>; // trial → policy → row
 
-async function runAll() {
+async function runAll(file = 'results.json', planners: Record<string, (t: Trial, sk: Skin, ask: AskMany) => Promise<import('../client/lib/qsets').Plan>> = PLANNERS) {
   mkdirSync(dir, { recursive: true });
-  const res: Results = existsSync(`${dir}/results.json`) ? J('results.json') : {};
-  const todo: Array<[Trial, Policy]> = [];
-  for (const t of [...A1, ...A2]) for (const p of POL) if (!(t.id.startsWith('a2-') && p === 'whole sets') && !res[t.id]?.[p]) todo.push([t, p]);
+  const res: Results = existsSync(`${dir}/${file}`) ? J(file) : {};
+  const todo: Array<[Trial, string]> = [];
+  for (const t of [...A1, ...A2]) for (const p of Object.keys(planners)) if (!(t.id.startsWith('a2-') && p === 'whole sets') && !res[t.id]?.[p]) todo.push([t, p]);
   let done = 0;
   for (let i = 0; i < todo.length; i += 6) {
     await Promise.all(
@@ -129,13 +129,13 @@ async function runAll() {
           const a = await A.ask(qs.map((q) => ({ state: q.state, questions: { d: { type: q.type, instructions: q.instructions, ...(q.criteria ? { criteria: q.criteria } : {}) } } as unknown as Questions })), `${p}:${label}`);
           return a.map((x) => ((x as { d?: Ans }).d ?? {}) as Ans);
         };
-        const plan = await PLANNERS[p](t, skinOf(t), ask);
+        const plan = await planners[p](t, skinOf(t), ask);
         const s = await run(t, skinOf(t), plan, ask);
         (res[t.id] ??= {})[p] = { ...s, calls, witness: plan.witness, notes: plan.notes };
       }),
     );
     done += Math.min(6, todo.length - i);
-    W('results.json', res);
+    W(file, res);
     console.error(`${done}/${todo.length} · tokens ${tokens}`);
   }
   W('trials.json', [...A1, ...A2]);
@@ -180,12 +180,25 @@ async function report() {
   table('A2: experiment B’s held-out worlds (24 solvable, 6 with no answer), budget four', A2, ['b-world', 'b-control'], POL.filter((p) => p !== 'whole sets'));
   console.log('\nA2 by policy: worlds where the observations chosen settle every case');
   for (const p of POL.filter((x) => x !== 'whole sets')) line(p, [`${A2.filter((t) => t.type === 'b-world' && res[t.id]?.[p]?.credit === 1).length}/24 fully settled`, `mean observations ${mean(A2.filter((t) => t.type === 'b-world').map((t) => res[t.id]?.[p]?.spent ?? 0)).toFixed(2)}`]);
+  if (existsSync(`${dir}/posthoc.json`)) {
+    const ph: Results = J('posthoc.json');
+    for (const t of [...A1, ...A2]) {
+      Object.assign((res[t.id] ??= {}), ph[t.id] ?? {});
+      ref[t.id]['contrast rule, perfect reader'] = await run(t, skinOf(t), perfectContrastPlan(t, 7, 1e9), null);
+    }
+    const PH = Object.keys(POSTHOC) as Policy[];
+    console.log('\n\nPOST HOC (not pre-registered). The "contrast rule, perfect reader" rows below use every contrast.');
+    table('A1 post hoc', A1, ['single', 'complementary', 'duplicate', 'adaptive', 'cannot', 'over'], PH);
+    table('A2 post hoc', A2, ['b-world', 'b-control'], PH);
+    for (const p of PH) line(p, [`${A2.filter((t) => t.type === 'b-world' && res[t.id]?.[p]?.credit === 1).length}/24 fully settled on A2`]);
+  }
   console.log('\nA1 what was chosen on complementary and duplicate trials');
   for (const p of ['batch', 'whole sets', 'single contrasts'] as Policy[]) for (const ty of ['complementary', 'duplicate'] as TrialType[]) line(`${p} · ${ty}`, [A1.filter((t) => t.type === ty).map((t) => { const r = res[t.id]?.[p]; return r?.declared ? `(${r.declared})` : `${((r?.notes?.chosen as string[]) ?? []).length}obs:${pct(r?.credit ?? 0).trim()}`; }).join(' ')]);
 }
 
 (async () => {
   if (args[0] === 'run') await runAll();
+  else if (args[0] === 'posthoc') await runAll('posthoc.json', POSTHOC);
   else if (args[0] === 'report') await report();
   else console.error('commands: run | report');
 })().catch((e) => {

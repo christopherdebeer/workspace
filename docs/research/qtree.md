@@ -26,6 +26,15 @@
 > teacher's seed neither helped nor capped a learner whose reader is Jev;
 > experience, not the seed, narrowed it. See "Seeded inquiry" near the
 > end.
+>
+> **Then two linked experiments**, again from Astra, with Jev as the only
+> learner. Given the candidate observations, Jev can be led to a decision
+> by a set of them (91% of solvable trials, every "cannot know" declared
+> with a valid witness), provided Jev only reads single facts and code
+> does the combining. Asked to build the question from parts, Jev stalls
+> at three steps (25–38%), and a retained vocabulary saved nothing. The
+> bottleneck is discovery. See "Sets of questions, and questions built in
+> parallel" near the end.
 
 ## Closing summary (2026-12-16)
 
@@ -2667,6 +2676,265 @@ eight. With eight sampled contrasts a perfect reader settles only 84% of
 the complementary trials; with sixteen, all of them. A reference row
 reports the contrast rule with a perfect reader on the same contrasts.
 
+### Experiment A results: sets lead Jev to a decision when code does the set arithmetic
+
+78 trials, five policies, about 12 million tokens (about $0.50); the
+post-hoc rows below cost about 5 million more ($0.22).
+Credit is the share of possible cases the chosen observations settle, or
+a correct declaration.
+
+**A1, the 48 built trials:**
+
+| policy | single | complementary | duplicate and proxy | adaptive | all solvable | cannot know | over budget | Jev calls a trial |
+|---|---|---|---|---|---|---|---|---|
+| One at a time | 0% | 91% | 13% | 0% | 26% | 63% | 0% | 6 |
+| Batch | 13% | 75% | 0% | 0% | 22% | 50% | 0% | 4 |
+| Whole sets | 88% | 75% | 50% | 6% | 55% | 75% | 100% | 170 |
+| Single contrasts | 75% | 100% | 100% | 0% | 69% | 100% | 100% | 76 |
+| Cells | 88% | 100% | 88% | 88% | 91% | 100% | 100% | 52 |
+| *Contrast rule, perfect reader* | 100% | 100% | 100% | 0% | 75% | 100% | 100% | |
+| *Exact search, true table* | 100% | 100% | 100% | 100% | 100% | 100% | 100% | |
+| *Random set of the budget's size* | 26% | 28% | 33% | 25% | 28% | | | |
+
+**Against the decision rule:**
+
+| rule | result |
+|---|---|
+| Whole sets earn their keep (15 points above Batch on the 16 complementary and duplicate trials) | **Met.** 63% against 38%. |
+| It is the unit, not the set (Single contrasts within 5 points of Whole sets or above, with fewer calls) | **Met.** 100% against 63% on those 16 trials, with 76 calls against 170. |
+| Sequence matters (One at a time 15 points above Batch on adaptive trials) | **Not met.** Both 0%. Sequence does matter, but only Cells delivers it (88%). |
+| A works (some Jev policy at 80% of solvable trials and 75% of declarations) | **Met, by Cells:** 91% and 100%. |
+
+**What each policy did:**
+
+- **The two direct judgements answer from the surface of the decision.**
+  - "Could it be settled at all?" said no on 24 of the 32 trials where a
+    named item could not be observed, whether or not something else
+    tracked it.
+  - "Within the budget?" said no on 6 of the 8 single trials, where one
+    observation is enough.
+  - In all, 21 false declarations on the 32 solvable trials (Batch 20),
+    and no witness.
+- **Jev's ranking of single observations finds the items the decision
+  names, and nothing else.** Post hoc, with the declaration step removed:
+
+  | policy | single | complementary | duplicate and proxy | adaptive | all solvable |
+  |---|---|---|---|---|---|
+  | One at a time, no declaration | 75% | 91% | 38% | 3% | 52% |
+  | Batch, no declaration | 63% | 63% | 13% | 0% | 34% |
+
+- **The contrast judgement about two concrete cases is sound.** Every set
+  Single contrasts chose settled every case (22 of 22). Its only errors
+  were two false "over budget" declarations on single trials. On adaptive
+  trials no fixed pair exists, so "over budget" is what a fixed-set rule
+  should say; a perfect reader says it too.
+- **Judging a whole set in one go is worse than joining judgements of its
+  members.** On the non-adaptive types Whole sets was also right whenever
+  it chose, but it declared
+  "over budget" falsely on 7 non-adaptive solvable trials (Single
+  contrasts: 2), and it costs more than twice the calls.
+- **Cells is the best policy, and the only adaptive one.** Jev answers
+  each observation in each case; exact code searches that table. Three
+  errors in 32 solvable trials, each a false declaration from a wrong
+  cell.
+- **"Cannot know" and "over budget" were told apart.** Cells and Single
+  contrasts declared correctly on all 16 such trials, and all 8 "cannot
+  know" witnesses were valid: two possible cases, the same result on
+  every permitted observation, different decisions.
+
+**Against the predictions:**
+
+| prediction | result |
+|---|---|
+| Batch finds complementary pairs (over 80%) and fails duplicate-and-proxy (under 40%) | 75% (6 of 8), so a near miss; 0%, as predicted |
+| Single contrasts and Cells at 85% or more on the three non-adaptive types; Whole sets below Single contrasts | 92% each, pooled (Single contrasts 75% on the single type); Whole sets 71% |
+| Only Cells resolves the adaptive trials | Held: 88% against 0–6% |
+| The direct nouls rarely declare correctly (under 30%); the other two at 75% or more | 31% and 25%; 100% and 100%. The reason was wrong: the direct nouls declare often, and falsely |
+| On A2, Batch, Single contrasts and Cells each find a decisive set in over 80% of worlds | **Missed:** 19, 5 and 16 of 24 |
+
+**A2, experiment B's 30 held-out worlds (budget four of six items):**
+
+| policy | cases settled, 24 solvable worlds | worlds fully settled | 6 controls declared | final answer right / wrong |
+|---|---|---|---|---|
+| One at a time | 55% | 5 | 1 | 69% / 22% |
+| Batch | 84% | 19 | 1 | 70% / 20% |
+| Single contrasts (16 contrasts) | 54% | 5 | 2 | 42% / 13% |
+| Cells | 86% | 16 | 5 | 88% / 13% |
+| Single contrasts, every pair (post hoc) | 82% | 15 | 4 | 63% / 17% |
+| *Random four of the six* | 77% | | | |
+
+- A2 is a weak test: a random set of four settles 77% of cases.
+- Sixteen sampled contrasts are too few for 16 cases. A perfect reader
+  with the same sample settles 68%; with every pair, 100%.
+- Cells declared 5 of the 6 controls with a valid witness. It never
+  abstains from a final answer, and is wrong in 13% of cases.
+
+**Two cautions:**
+
+- **Cells is reading, then code.** Each case description states every
+  item, so Jev's part is to read one item from one case. The set
+  reasoning, the sequence and the witness are exact code on Jev's table.
+  It does not use the world's table, which was Astra's condition, but it
+  is the Outcome 1 result again: Jev's atomic answers compose under code.
+- **Jev's answers jitter.** Identical calls made twice differed by 0.03
+  on average, and 28 of about 1,700 repeated nouls crossed 0.5. One Batch
+  trial flipped between the main run and the post-hoc rerun. Differences
+  of one trial in eight are noise.
+
+### Experiment B results: more tests and a parallel shape do not get Jev past three steps
+
+78 worlds, four Jev arms, about 18 million tokens (about $0.77).
+
+**Held-out: 24 solvable worlds and 6 controls, 24 tests each:**
+
+| arm | right | wrong | unresolved | stopped | controls stopped | tests used | Jev calls a world |
+|---|---|---|---|---|---|---|---|
+| Jev parallel, retained | 25% (6) | 4% (1) | 71% | 0% | 4 of 6 | 18.4 | 47 |
+| Jev parallel, reset | 25% (6) | 13% (3) | 54% | 8% (2) | 5 of 6 | 17.7 | 37 |
+| Jev parallel, given | 38% (9) | 4% (1) | 58% | 0% | 5 of 6 | 17.9 | 40 |
+| Jev sequential, reset | 38% (9) | 8% (2) | 50% | 4% (1) | 4 of 6 | 13.9 | 55 |
+| *Random proposals, same selection* | 3% | 7% | 91% | | 0 | 23.0 | |
+| *Random edits* | 1% | 4% | 95% | | 0 | 23.3 | |
+| *Enumeration, 24 tests* | 3% | 8% | 89% | | 0 | 22.5 | |
+| *Enumeration, 80 tests* | 6% | 15% | 79% | | 0 | 68.8 | |
+
+**Against the decision rule:**
+
+| rule | result |
+|---|---|
+| The parallel shape helps (parallel reset 15 points above sequential reset) | **Not met, and reversed:** 25% against 38%. |
+| Jev's choices matter in it (15 points above Random proposals with the same selection) | **Met:** 25% against 3%. |
+| Retained questions carry (10 points above reset, wrong at 10% or less) | **Not met:** 25% against 25%, the same six worlds. |
+| Read with A: if A works and Jev parallel is under 50%, the bottleneck is discovery | **That is the case.** |
+
+**By target size, held-out (right of worlds):**
+
+| arm | 1–2 edits | 3 edits | 4 or more |
+|---|---|---|---|
+| Jev parallel, retained | 3 of 4 | 2 of 10 | 1 of 10 |
+| Jev parallel, reset | 3 of 4 | 2 of 10 | 1 of 10 |
+| Jev parallel, given | 3 of 4 | 4 of 10 | 2 of 10 |
+| Jev sequential, reset | 4 of 4 | 5 of 10 | 0 of 10 |
+
+- The sequential builder had 38% at 8 tests in Outcome 2 and has 38% at
+  24. Three times the budget bought nothing.
+
+**Where the parallel builder loses a world** (post hoc, no Jev: the 48
+solvable worlds it did not solve, stream and held-out, by the target's
+own decomposition):
+
+| what happened | worlds |
+|---|---|
+| Some parts of the target were built, not all | 21 |
+| No part of the target was ever built | 10 |
+| It fitted the examples with the wrong question | 7 |
+| Every part was built; one was not kept | 6 |
+| Jev stopped | 4 |
+
+- In 31 of 48 the needed part was never proposed. That is discovery.
+- In 6 a needed part was built and dropped. The builder keeps the two
+  constructions that tell apart the most example pairs, one at a time.
+  That is Batch from experiment A: a part that is weak alone and decisive
+  in a join is thrown away.
+
+**The stream (42 solvable worlds, by day):**
+
+| arm | day 1 | 2 | 3 | 4 | 5 | 6 | all | wrong |
+|---|---|---|---|---|---|---|---|---|
+| Jev parallel, retained | 71% | 43% | 14% | 14% | 29% | 29% | 33% | 7% |
+| Jev parallel, reset | 71% | 43% | 14% | 14% | 14% | 14% | 29% | 10% |
+| *Random proposals, same selection* | 16% | 11% | 2% | 6% | 1% | 1% | 6% | 4% |
+| *Enumeration, 24 tests* | 26% | 9% | 2% | 6% | 2% | 0% | 8% | 4% |
+
+**The vocabulary:**
+
+- **Nothing was held until day 5.** A construction "fits" when its
+  answers map onto the target, so most answers found are a single count
+  or comparison, and those have no sub-construction of two edits to
+  promote.
+- **Four constructions were ever promoted.** Two were retired by the
+  rule (chosen 6 and 5 times, never part of an answer). Two are held at
+  the end.
+- **One paid.** "How many of these two pairs match?" was chosen twice and
+  was part of the answer both times. Retained solved 14 stream worlds to
+  reset's 12, the difference on days 5 and 6. That is two worlds, within
+  the jitter noted under A.
+- **The neglected slot never paid:** 117 proposals, none part of an
+  answer.
+- **Expectation against outcome: Jev's confidence is informative, and
+  rare.** Its probability for the operation, against how often what was
+  built ended up in the answer (2,717 proposals, all parallel arms):
+
+  | Jev's probability | proposals | part of the answer |
+  |---|---|---|
+  | under 0.2 | 474 | 1% |
+  | 0.2–0.4 | 1,408 | 3% |
+  | 0.4–0.6 | 663 | 4% |
+  | 0.6–0.8 | 99 | 11% |
+  | 0.8 and over | 73 | 41% |
+
+  Nine proposals in ten sit under 0.6, where almost none pay.
+
+**Stops:**
+
+- Controls stopped: 10 of 12 (retained) and 11 of 12 (reset), stream and
+  held-out together. False stops on solvable worlds: 0 of 66 and 4 of 66.
+- Every control does contain two examples with the same observations and
+  different target values, so each stop is justified. Jev does not point
+  to them. Each control's description names an item that is not among the
+  observations, and that is the likelier cue: the same surface reading
+  made the direct "cannot" judgement in A wrong whenever a proxy existed.
+
+**Against the predictions:**
+
+| prediction | result |
+|---|---|
+| Jev parallel, reset resolves 50–60%; targets of four or more edits stay under 20% | **Missed:** 25%. Held: 1 of 10. |
+| Random proposals with the same selection resolve 15–30% | **Missed:** 3%. Selection by the examples does nothing without Jev's proposals. |
+| Retained is within 10 points of reset | Held: equal. |
+| Wrong answers: Jev at or under 10%, random proposals above it | Mixed: reset 13% (3 worlds), retained 4%; random proposals 7%. |
+
+**A correction to a baseline, made after the run.** The enumeration
+baseline tests every one-edit question before it looks at its cap, so
+"24 tests" first ran to about 69. The table counts an answer only if it
+came within the budget. No Jev arm is affected.
+
+### Reading of A and B together
+
+- **A works, B stalls: by the rule agreed beforehand, the bottleneck is
+  discovery.**
+  - Given the candidate observations, a Jev policy settles 91% of
+    solvable trials and declares the rest correctly with witnesses. On
+    B's own worlds it settles 86% of cases and declares 5 of 6 controls.
+  - Asked to construct the question from parts, Jev resolves 25–38% of
+    the same worlds. Without a vocabulary handed to it, it resolves
+    nothing of five edits or more.
+- **What works in A is narrower than "Jev judges sets".**
+  - Jev reads one fact from one described case, or says whether one
+    observation differs between two cases. Exact code does the sets, the
+    sequence and the witness.
+  - Asked directly for an observation's worth, or whether a decision can
+    be settled, Jev answers from the items the decision names.
+- **B fails on the same judgement.** Choosing the next operation and its
+  operands is a judgement of worth. Jev is confident for the first step
+  or two, where the description names the construction (69% of its
+  proposals at 0.6 or over come in the first round), and its most
+  confident proposals pay (41%). After that it is unsure of nearly
+  everything it proposes, and rightly: 1–4% pay.
+- **Retained questions did not save work on unfamiliar cases.** The
+  bookkeeping Astra asked for ran as designed: merging, recorded
+  outcomes, retirement, trials of neglected entries. It had almost
+  nothing to keep, because solved cases are solved by one small
+  construction.
+- **The two experiments point at the same repair, and it is not a Jev
+  one.** In A the gain came from moving the combining into code and
+  leaving Jev the atomic reading. In B the combining is the search over
+  constructions, and code that does it exactly is the oracle again. What
+  is left for Jev in B is to connect a description to a construction, and
+  the earlier control put a language model at 96% there. Jev has
+  been at 25–42% across both runs.
+- **Cost of the two experiments:** about 36 million tokens, about $1.50.
+
 ## Programme
 
 *This is the plan as it stood on 2026-12-15, kept for the record. The
@@ -2789,3 +3057,8 @@ the hand-authored stems. This needs an ADR before anything goes live.
 | Its wording banks and teacher's seed | `cells/jev/static/inquiry-bank.json` |
 | Its results | `cells/jev/devtools/inquiry-results/` |
 | Its tests | `tests/inquiry.test.ts` |
+| Sets of questions (experiment A): trials, policies, scoring | `cells/jev/client/lib/qsets.ts`; runner `cells/jev/devtools/qsets-run.ts` |
+| Its results (main run and post-hoc rows) | `cells/jev/devtools/qsets-results/` |
+| Its tests | `tests/qsets.test.ts` |
+| Parallel construction (experiment B): builder, vocabulary bookkeeping | `cells/jev/client/lib/qops.ts` (`runJevParallel`, `promote2`); commands `b`, `b-report`, `b-diag` in `cells/jev/devtools/qops-run.ts` |
+| Its results | `cells/jev/devtools/qops-results/parallel/` |

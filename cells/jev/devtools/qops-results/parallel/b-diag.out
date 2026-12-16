@@ -1,0 +1,18 @@
+parallel reset: 48 solvable worlds not solved (stream and held-out)
+    21  some parts built, not all
+    10  no part of the target ever built
+     7  fitted the examples with the wrong question
+     6  every part built; one was not kept
+     4  stopped by Jev
+parallel retained: 46 solvable worlds not solved (stream and held-out)
+    21  some parts built, not all
+    11  no part of the target ever built
+     8  every part built; one was not kept
+     4  fitted the examples with the wrong question
+     2  every part built and kept; the last join never proposed
+parallel given: 15 solvable worlds not solved (stream and held-out)
+     5  every part built; one was not kept
+     5  some parts built, not all
+     3  no part of the target ever built
+     1  fitted the examples with the wrong question
+     1  every part built and kept; the last join never proposed

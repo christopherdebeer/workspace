@@ -403,23 +403,61 @@ async function main() {
     console.log(log.join('\n'));
     return;
   }
+  if (cmd === 'b-diag') {
+    // Post hoc, no Jev: where does the parallel builder lose a solvable world? By the target's own decomposition.
+    const R = J('b-results.json') as { jev: Record<string, Record<string, { result: string; proposals?: Array<{ e: string }>; trace?: string[] }>> };
+    const split = (t: string, ch: string) => { const out: string[] = []; let d = 0, cur = ''; for (const c of t) { if (c === '(') d++; if (c === ')') d--; if (c === ch && d === 0) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; };
+    const parse = (t: string): Expr => {
+      const i = t.indexOf('(');
+      if (i < 0) return obs(t);
+      const op = t.slice(0, i), inner = t.slice(i + 1, -1);
+      if (op === 'eq') { const [a, b] = split(inner, ',').map(parse); return { op: 'eq', a, b }; }
+      if (op === 'count') return { op: 'count', xs: split(inner, ',').map(parse) };
+      const [x, y] = split(inner, '|');
+      return op === 'group' ? { op: 'group', x: parse(x), set: y.split(',') } : { op: 'restrict', x: parse(x), c: parse(y) };
+    };
+    const all = (items: string[]) => Array.from({ length: 1 << items.length }, (_, m) => Object.fromEntries(items.map((it, k) => [it, !!((m >> k) & 1)])));
+    const part = (e: Expr, Wd: Array<Record<string, boolean>>) => { const m = new Map<string, number>(); return Wd.map((w) => { const v = evalE(e, w); if (!m.has(v)) m.set(v, m.size); return m.get(v); }).join(''); };
+    for (const arm of ['parallel reset', 'parallel retained', 'parallel given']) {
+      const tally: Record<string, number> = {};
+      let n = 0;
+      for (const w of [...S, ...H]) {
+        if (w.kind === 'control' || (arm === 'parallel given' && w.day)) continue;
+        const o = R.jev[`${arm} ${w.day ? 'stream' : 'held'}`]?.[w.id];
+        if (!o || o.result === 'right') continue;
+        n++;
+        const Wd = all(w.items);
+        const need = subs(w.target).filter((e) => key(e) !== key(w.target)).map((e) => part(e, Wd));
+        const built = new Set((o.proposals ?? []).map((p) => part(parse(p.e), Wd)));
+        const kept = new Set((o.trace ?? []).flatMap((t) => [...t.matchAll(/→(\S+) \[\d+ kept\]/g)].map((m) => part(parse(m[1]), Wd))));
+        const whole = built.has(part(w.target, Wd));
+        const k = o.result === 'stopped' ? 'stopped by Jev' : o.result === 'wrong' ? 'fitted the examples with the wrong question' : whole ? 'built the target (should not happen)' : !need.length ? 'one-step target never proposed' : need.every((x) => kept.has(x)) ? 'every part built and kept; the last join never proposed' : need.every((x) => built.has(x)) ? 'every part built; one was not kept' : need.some((x) => built.has(x)) ? 'some parts built, not all' : 'no part of the target ever built';
+        tally[k] = (tally[k] ?? 0) + 1;
+      }
+      console.log(`${arm}: ${n} solvable worlds not solved (stream and held-out)`);
+      for (const [k, v] of Object.entries(tally).sort((a, b) => b[1] - a[1])) console.log(`   ${String(v).padStart(3)}  ${k}`);
+    }
+    return;
+  }
   if (cmd === 'b-report') {
     const R = J('b-results.json') as { jev: Record<string, Record<string, Outcome & { calls?: number; built?: string; leaves?: number; proposals?: Array<{ op: string; p: number; e: string; explore?: boolean }>; trace?: string[] }>>; base: Record<string, Record<string, Array<Outcome & { leaves?: number }>>>; log: string[]; promos: { learned: Array<Record<string, unknown>> } };
     const solv = H.filter((w) => w.kind !== 'control'), ctl = H.filter((w) => w.kind === 'control');
     type F = (w: World2) => Array<{ result: string; tests?: number; leaves?: number }>;
     const rate = (ws: World2[], f: F, res: string) => { let a = 0, b = 0; for (const w of ws) for (const o of f(w)) (b++, (a += o.result === res ? 1 : 0)); return pct(a, b); };
     const meanOf = (ws: World2[], f: F, g: (o: { result: string; tests?: number; leaves?: number }, w: World2) => number | null) => { const v: number[] = []; for (const w of ws) for (const o of f(w)) { const x = g(o, w); if (x !== null) v.push(x); } return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : '–'; };
+    // runEnum tests every one-edit question before it looks at the cap; an answer found after the budget does not count.
+    const cut = (xs: Array<Outcome & { leaves?: number }>, b: number) => xs.map((o) => (o.tests > b ? { result: 'unresolved', tests: b } : o));
     const rows: Array<[string, F]> = [
       ['Jev parallel, retained', (w) => [R.jev['parallel retained held'][w.id]]], ['Jev parallel, reset', (w) => [R.jev['parallel reset held'][w.id]]], ['Jev parallel, given', (w) => [R.jev['parallel given held'][w.id]]],
       ['Jev sequential, reset', (w) => [R.jev['sequential reset held'][w.id]]],
-      ['Random proposals, same selection', (w) => R.base.randomParallel[w.id]], ['Random edits, 24', (w) => R.base.random24[w.id]], ['Enumeration, 24 tests', (w) => R.base.enum24[w.id]], ['Enumeration, 80 tests', (w) => R.base.enum80[w.id]],
+      ['Random proposals, same selection', (w) => R.base.randomParallel[w.id]], ['Random edits, 24', (w) => R.base.random24[w.id]], ['Enumeration, 24 tests', (w) => cut(R.base.enum24[w.id], 24)], ['Enumeration, 80 tests', (w) => cut(R.base.enum80[w.id], 80)],
     ];
     console.log(`HELD-OUT, ${solv.length} solvable worlds and ${ctl.length} controls, 24 tests`);
     console.log(`${'arm'.padEnd(34)} right wrong unres  stop | seen parts  new | controls stopped | tests used · extra observations in right answers`);
     for (const [name, f] of rows)
       console.log(`${name.padEnd(34)} ${rate(solv, f, 'right')}  ${rate(solv, f, 'wrong')}  ${rate(solv, f, 'unresolved')}  ${rate(solv, f, 'stopped')} | ${['seen', 'parts', 'new'].map((k) => rate(solv.filter((w) => w.kind === k), f, 'right')).join('  ')} | ${rate(ctl, f, 'stopped')}             | ${meanOf(solv, f, (o) => o.tests ?? null)} · ${meanOf(solv, f, (o, w) => (o.result === 'right' && o.leaves !== undefined ? o.leaves - leaves(w.target).length : null))}`);
     console.log(`\nSTREAM, right by day (7 solvable worlds a day)`);
-    const sr: Array<[string, F]> = [['Jev parallel, retained', (w) => [R.jev['parallel retained stream'][w.id]]], ['Jev parallel, reset', (w) => [R.jev['parallel reset stream'][w.id]]], ['Random proposals, same selection', (w) => R.base.randomParallel[w.id]], ['Enumeration, 24 tests', (w) => R.base.enum24[w.id]]];
+    const sr: Array<[string, F]> = [['Jev parallel, retained', (w) => [R.jev['parallel retained stream'][w.id]]], ['Jev parallel, reset', (w) => [R.jev['parallel reset stream'][w.id]]], ['Random proposals, same selection', (w) => R.base.randomParallel[w.id]], ['Enumeration, 24 tests', (w) => cut(R.base.enum24[w.id], 24)]];
     for (const [name, f] of sr) console.log(`${name.padEnd(34)} ${[1, 2, 3, 4, 5, 6].map((d) => rate(S.filter((w) => w.day === d && w.kind !== 'control'), f, 'right')).join(' ')}   all ${rate(S.filter((w) => w.kind !== 'control'), f, 'right')} · wrong ${rate(S.filter((w) => w.kind !== 'control'), f, 'wrong')} · controls stopped ${rate(S.filter((w) => w.kind === 'control'), f, 'stopped')}`);
     console.log(`\nBY TARGET SIZE (edits in the target), right — stream and held-out solvable together`);
     const allS = [...S, ...H].filter((w) => w.kind !== 'control');

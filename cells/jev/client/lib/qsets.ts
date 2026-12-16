@@ -196,15 +196,15 @@ async function worth(t: Trial, sk: Skin, ask: AskMany, seen: Seen): Promise<Arra
   const a = await ask(left.map((it) => ({ state: { ...base, observation: obsText(t, sk, it) }, type: 'noul' as const, instructions: WORTH })), 'worth');
   return left.map((it, i) => ({ it, p: a[i].noul ?? 0 })).sort((x, y) => y.p - x.p);
 }
-export async function planBatch(t: Trial, sk: Skin, ask: AskMany): Promise<Plan> {
-  const d = await declare(t, sk, ask);
+export async function planBatch(t: Trial, sk: Skin, ask: AskMany, o: { declare?: boolean } = {}): Promise<Plan> {
+  const d = o.declare === false ? null : await declare(t, sk, ask);
   if (d) return { declare: d };
   const w = await worth(t, sk, ask, []);
   const chosen = (w.filter((x) => x.p >= 0.5).length ? w.filter((x) => x.p >= 0.5) : w.slice(0, 1)).slice(0, t.budget).map((x) => x.it);
   return { next: async (seen) => chosen[seen.length] ?? null, notes: { chosen } };
 }
-export async function planOneAtATime(t: Trial, sk: Skin, ask: AskMany): Promise<Plan> {
-  const d = await declare(t, sk, ask);
+export async function planOneAtATime(t: Trial, sk: Skin, ask: AskMany, o: { declare?: boolean } = {}): Promise<Plan> {
+  const d = o.declare === false ? null : await declare(t, sk, ask);
   if (d) return { declare: d };
   return {
     next: async (seen) => {
@@ -259,8 +259,8 @@ export async function planWholeSets(t: Trial, sk: Skin, ask: AskMany, seed = 7):
   const by = new Map(sets.map((S, k) => [S.join('|'), C.map((_, c) => a[k * C.length + c].noul ?? 0)]));
   return fromCover(t, C, (S) => by.get(S.join('|'))!);
 }
-export async function planSingleContrasts(t: Trial, sk: Skin, ask: AskMany, seed = 7): Promise<Plan> {
-  const C = contrasts(await targetCells(t, ask), rng(seed));
+export async function planSingleContrasts(t: Trial, sk: Skin, ask: AskMany, seed = 7, m = 16): Promise<Plan> {
+  const C = contrasts(await targetCells(t, ask), rng(seed), m);
   const qs = t.permitted.flatMap((it) => C.map(([i, j]) => ({ state: { case_one: t.caseText[i], case_two: t.caseText[j], observations: [obsText(t, sk, it)] }, type: 'noul' as const, instructions: CONTRAST })));
   const a = await ask(qs, 'unit contrast');
   const by = new Map(t.permitted.map((it, k) => [it, C.map((_, c) => a[k * C.length + c].noul ?? 0)]));
@@ -349,9 +349,15 @@ export async function run(t: Trial, sk: Skin, plan: Plan, ask: AskMany | null): 
   return { declared: null, resolved: resolved / n, credit: tr.kind === 'ask' ? resolved / n : 0, witnessValid: null, spent: spent / n, final: { right: final.right / n, wrong: final.wrong / n, abstain: final.abstain / n } };
 }
 /** reference: the contrast rule with a perfect reader, on the same number of sampled contrasts. */
-export function perfectContrastPlan(t: Trial, seed = 7): Plan {
+/** post hoc variants, not in the pre-registered set: no up-front declaration; every contrast, not a sample of sixteen. */
+export const POSTHOC: Record<string, (t: Trial, sk: Skin, ask: AskMany) => Promise<Plan>> = {
+  'one at a time, no declaration': (t, sk, ask) => planOneAtATime(t, sk, ask, { declare: false }),
+  'batch, no declaration': (t, sk, ask) => planBatch(t, sk, ask, { declare: false }),
+  'single contrasts, every pair': (t, sk, ask) => planSingleContrasts(t, sk, ask, 7, 1e9),
+};
+export function perfectContrastPlan(t: Trial, seed = 7, m = 16): Plan {
   const T = trueTable(t);
-  const C = contrasts(T.target, rng(seed));
+  const C = contrasts(T.target, rng(seed), m);
   return fromCover(t, C, (S) => C.map(([i, j]) => (S.some((it) => T.cells[it][i] !== T.cells[it][j]) ? 1 : 0)));
 }
 /** references: the exact search on the true table, and a random fixed set of the budget's size. */
