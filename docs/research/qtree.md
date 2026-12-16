@@ -13,6 +13,11 @@
 >
 > **Closed 2026-12-16.** The outcome is in the closing summary below; the rest
 > of the document is the record, in the order the work was done.
+>
+> **Reopened the same day on a different question:** not answering evidence
+> questions, but relations between questions and whether Jev's choices can
+> steer the growth of a question vocabulary. See "Reopened: operations on
+> questions" near the end.
 
 ## Closing summary (2026-12-16)
 
@@ -1778,6 +1783,171 @@ on the home-domain lookups in rounds 3–5, Jev alone scored 85–93%.
   lookups, hand over the joins) it needs no library, only the top
   probability.
 
+
+## Reopened: operations on questions (2026-12-16)
+
+**Source.** Two notes from Astra after the closing summary. The first
+proposed starting one level earlier, with operations that make one
+question from another, tested in a four-possibility world with an exact
+oracle. The second corrected my first design and added a construction
+arm.
+
+**The correction, which is right.** I proposed testing "does answering A
+settle B?" in both directions on yes/no questions. For two non-constant
+yes/no questions that test is empty: if A settles B, B splits the worlds
+exactly as A does, so B settles A too. Direction needs questions with
+more than two answers. Astra's example over the worlds 00, 01, 10, 11:
+
+| question | answers | relation |
+|---|---|---|
+| A. first symbol | 0, 1 | |
+| B. how many ones | 0, 1, 2 | settles C; C settles B only when the symbols differ |
+| C. are they equal | yes, no | |
+| D. second symbol | 0, 1 | A and D together settle B; neither does alone |
+
+After B answers "one", A settles D. After "zero" or "two", asking A is
+redundant.
+
+### Design (written before any run)
+
+**Worlds and wording.**
+- A world is an assignment of yes/no states to named items (for example,
+  which lights are on). The full table is private and used for scoring.
+- Four domain wordings ("skins") are written by an independent agent:
+  item names, sentences stating an item's state, question templates with
+  three paraphrases each, and target descriptions. Three skins are used
+  for learning and one is held out.
+
+**Question grammar** (typed; code builds and evaluates every question):
+
+| operation | builds | answers |
+|---|---|---|
+| observe | "does item a have the property?" | yes, no |
+| compare | do two questions have the same answer? | yes, no |
+| count | how many of 2–3 questions answer yes? | 0…n |
+| group | is a question's answer in a chosen set? | yes, no |
+| restrict | a question, asked only where another answers yes | its answers, or not applicable |
+
+#### Outcome 1, the diagnostic: can Jev recognise question structure?
+
+**Items.** For 2- and 3-item worlds, full or with worlds removed, in
+three skins, code builds a catalogue (observe, same-state, differ, count,
+at-least-one, none, all, exactly-one, majority, restrict) and computes
+every relation exactly. Each relation is sampled with balanced labels and
+reported separately:
+
+| relation | item | includes |
+|---|---|---|
+| equivalent | pair | paraphrases; swapped answer labels ("same?" / "differ?"); different constructions that coincide in this world set; near-miss negatives |
+| settles | ordered pair | strict refinement forward (true), its reverse (false), incomparable (false), equivalent (true) |
+| jointly settle | two questions and a third | settled only jointly (true), not even jointly (false), one alone suffices (true) |
+| next question | target, answers so far, remaining questions | which remaining question could still change the conclusion; or "already settled"; or "none of these can settle it" |
+| counterexample pair | two world sets differing by one world | a refinement that holds in one and fails in the other; both must be right |
+
+**Arms:**
+- **Jev direct.** One judgment per item, seeing every possible situation
+  as a short description, and the questions.
+- **Jev compose.** Jev answers each catalogue question on each situation
+  alone; code computes the relations from those answers.
+- **Language model.** A small model on the direct items.
+- **Lexical.** Word overlap for equivalence, at its best threshold;
+  majority class elsewhere.
+
+**Reported, with no single gate:** accuracy per relation and arm, and
+separately the count of false refinements (saying A settles B when it does
+not), since one of those can end an inquiry too soon.
+
+**Predictions:**
+- Jev direct is high on paraphrase equivalence and near chance on
+  jointly-settle and counterexample pairs.
+- Jev compose beats Jev direct on every relation except paraphrase
+  equivalence.
+- The language model is at or above 90% throughout.
+
+#### Outcome 2, the programme decision: does yesterday's vocabulary make tomorrow's inquiry cheaper?
+
+**Task.** Each world has six observable items, a hidden yes/no target
+that depends on two to four of them, a description of the target in
+domain words, and ten example cases (observations and target value). The
+system builds a question from the observations, one legal edit at a time.
+- It stops when a built question is consistent with every example: the
+  target's value follows from the question's answer, for every answer
+  seen.
+- **Resolved correctly** means that question also gives the right target
+  value on every world in the private table.
+- **Resolved wrongly** means it fits the examples and fails on the table.
+- The budget is 8 edits per world. Each edit is tested once against the
+  examples.
+
+**Every Jev call is a closed decision:**
+1. which operation to apply next (the grammar's operations, any promoted
+   operations, or "stop: nothing built from these observations can settle
+   it");
+2. its operands, picked one at a time from the questions built so far;
+3. whether to keep the result as a building block.
+
+No finished multi-step question is ever on a menu.
+
+**Promotion.** When a world is resolved, every sub-construction of two or
+more edits in the solution becomes a candidate operation, with the target
+descriptions it helped on. At most four are held; the least used is
+dropped. Vocabulary changes only between days.
+
+**Stream.** Six days of eight worlds (seven solvable, one control), in
+three skins. Target shapes recur and deepen: same-state; at-least-one;
+all; "c matches at-least-one of a, b"; "c matches all of a, b";
+"at-least-one of two pairs matches"; "at-least-one of a, b matches
+at-least-one of c, d"; a restricted same-state.
+
+**Held-out set** (30 worlds, vocabulary frozen):
+- 8 seen shapes in the unseen skin;
+- 8 unseen shapes built from seen parts (for example "all of a, b matches
+  at-least-one of c, d");
+- 8 unseen shapes with a part never promoted (exactly-one, majority);
+- 6 controls.
+
+**Controls with no answer.** The target also depends on an item that
+cannot be observed, and two examples agree on every observation but
+differ in the target. The correct result is the explicit stop.
+
+**Arms:**
+
+| arm | chooser | vocabulary |
+|---|---|---|
+| Jev, learning | Jev | promoted operations carried forward |
+| Jev, reset | Jev | no promoted operations |
+| Jev, given | Jev | the operations a perfect solver would have promoted on the stream |
+| Random | uniform legal edits, 20 seeds | same promotion rule |
+| Enumeration | shortest constructions first, 20 orders | none; reported at the same budget and as tests needed |
+| Greedy | tests every legal edit each step and takes the one that best separates the examples | none; reported with its true test count |
+| Language model | writes the whole construction in one go | none |
+
+**Information levels.** The held-out set is run twice: with the target
+description, and with examples only.
+
+**Reported:** targets resolved correctly, resolved wrongly and unresolved,
+per arm; the same by day on the stream; edits and Jev calls used;
+stop decisions on controls and false stops elsewhere; one promoted
+operation that transfers and one that fails, inspected by hand.
+
+**Decision rule, on the 24 solvable held-out worlds, with descriptions,
+at 8 edits:**
+- **There is something there:** Jev, learning resolves at least 15 points
+  more than both Random and Enumeration; it resolves at least 10 points
+  more than Jev, reset; and it resolves wrongly on no more than 10%.
+- **Jev steers, but the vocabulary does not carry:** the first condition
+  holds and the second does not. "Jev, given" then says whether the fault
+  is in building the vocabulary or in using it.
+- **Nothing there:** Jev, learning is within 5 points of the better of
+  Random and Enumeration.
+
+**Predictions:**
+- Jev resolves most one-edit targets and under 30% of targets needing
+  three or more edits.
+- So few operations are promoted, and Jev, learning is within 10 points
+  of Jev, reset.
+- Jev, given beats Jev, reset on the seen-parts shapes.
+- The language model resolves at least 85%.
 
 ## Programme
 
