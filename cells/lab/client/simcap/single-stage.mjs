@@ -18,11 +18,16 @@ const OPTIONS = {
   rings: [['dorsal', 'back of finger'], ['palmar', 'palm side']],
   rig: [['learned', 'learned model'], ['calibrated', 'filter · 12-pose routine'], ['nominal', 'filter · nominal rig'], ['exact', 'filter · rig known (oracle)']],
   seed: [101, 102, 103, 104].map((s) => [String(s), `session ${s}`]),
+  gate: [['fade', 'fade uncertain fingers'], ['off', 'draw every finger alike']],
   compare: COMPARE,
 };
-const DEFAULTS = {hand: 'natural', rings: 'dorsal', rig: 'learned', seed: '101', compare: 'ghost'};
+const DEFAULTS = {hand: 'natural', rings: 'dorsal', rig: 'learned', seed: '101', gate: 'fade', compare: 'ghost'};
 const RIG_NOTE = {learned: 'learned model', calibrated: 'filter, calibrated rig', nominal: 'filter, nominal rig', exact: 'filter, oracle rig'};
 const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
+// Confidence gate (2026-12-16 layout-behaviour note): on benchmark v1 the most confident half of finger-frames has
+// σ < .19 and the most confident 80 % σ < .24; past that the error tail grows. A finger is drawn at full strength up to
+// σ .19 and fades to a quarter by σ .30, so an uncertain finger reads as "not known" rather than as a confident move.
+const SIGMA_SURE = .19, SIGMA_UNSURE = .30, presenceOf = (sd) => 1 - .75 * Math.min(1, Math.max(0, (sd - SIGMA_SURE) / (SIGMA_UNSURE - SIGMA_SURE)));
 export function startSingleStage(doc = document) {
   const q = new URLSearchParams(location.search), preview = q.has('preview');
   const $ = (s) => doc.querySelector(s);
@@ -46,14 +51,14 @@ export function startSingleStage(doc = document) {
     <div class="meters">${COORDS.map((n, j) => `<div class="meter" data-j="${j}"><span class="name">${n}</span><span class="bar"><i class="t"></i><i class="e"></i></span><span class="err">—</span></div>`).join('')}</div>
     <input class="scrub" type="range" min="0" max="${SECONDS * HZ - 1}" value="0" step="1" aria-label="Session time">`;
   sheetEl.querySelector('.body').innerHTML = `
-    <section><h3>Scenario</h3><div class="grid2">${select('hand', 'Hand')}${select('rings', 'Rings')}${select('rig', 'Estimator')}${select('seed', 'Session')}</div></section>
+    <section><h3>Scenario</h3><div class="grid2">${select('hand', 'Hand')}${select('rings', 'Rings')}${select('rig', 'Estimator')}${select('seed', 'Session')}${select('gate', 'Uncertain fingers')}</div></section>
     ${compareSection}
     ${viewSection}
     <section><h3>Last 10 s</h3><canvas class="trace" aria-label="Thumb, index and grasp over the last ten seconds, true and estimated"></canvas>
       <p class="hint"><i class="sw truth"></i>truth <i class="sw est"></i>estimate · 0 open, 1 closed</p></section>
     <section><h3>Readout</h3><table><thead><tr><th class="rowname">coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody class="coords"></tbody></table><p class="stats"></p></section>
     <section class="about"><h3>What this is</h3>
-      <p>The default estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions with unseen rigs. It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. It was trained with rings on the back of the fingers only. <a href="/simcap/a/2026-12-16-sequence-benchmark.md">Benchmark</a>.</p>
+      <p>The default estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions with unseen rigs. It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. Fingers it is unsure of (σ above about .2) are drawn faint, fading to a quarter by σ .3; set “Uncertain fingers” to draw every finger alike. It was trained with rings on the back of the fingers only. <a href="/simcap/a/2026-12-16-sequence-benchmark.md">Benchmark</a>.</p>
       <p>The filter: one magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error, tinted on the estimated fingers.</p>
       <p>The default rig is what a wearer would have: ring mounts, sensor offset and gain solved from a 12-pose routine. "Known exactly" is the oracle: the simulator's own rig, which no wearer has. Synthetic throughout: authored mounts, couplings and IMU noise; no hardware performance is claimed.</p>
       <p class="links"><a href="/simcap/a/2026-12-13-single-sensor.md">Method and results</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
@@ -97,6 +102,8 @@ export function startSingleStage(doc = document) {
   // ─── controls ───
   const sync = preview ? () => {} : urlSync(opt, DEFAULTS);
   wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask});
+  // (the gate only changes the drawing: no new session)
+  const gateSel = sheetEl.querySelector('select[data-k="gate"]'); if (gateSel) gateSel.onchange = () => { opt.gate = gateSel.value; sync(); show(true); };
   const playback = player({doc, sheetEl, onScrub: (v) => { if (fr) { i = v; show(true); } }});
 
   // ─── a frame: the stage's hands, the meters, the readouts ───
@@ -120,7 +127,8 @@ export function startSingleStage(doc = document) {
     const ferrs = e ? fingersOf(e).map((v, j) => Math.abs(v - f.fingers[j])) : null;
     // the learned model predicts the joints themselves; the filter's three coordinates go through the synergy
     const estimate = e ? {fingers: handPose(e.joints ?? synergy(toFingers(e.q)), estRig || truthRig), sites: LAYOUTS.A} : null;
-    stage.set({truth, estimate, tints: ferrs ? ferrs.map(errorTint) : [null, null, null, null, null]});
+    stage.set({truth, estimate, tints: ferrs ? ferrs.map(errorTint) : [null, null, null, null, null],
+      presence: e?.sd && opt.gate === 'fade' ? e.sd.map(presenceOf) : [1, 1, 1, 1, 1]});
     if (preview) { window.__simcap = {view: 'single', preview: true, frame: k, frames: fr.length}; return; }
     scrub.value = String(k);
     meters.forEach((m, j) => {
@@ -143,7 +151,7 @@ export function startSingleStage(doc = document) {
         + (eErr != null ? `Earth field predicted to ${eErr.toFixed(1)} µT. ` : '') + `Frame ${k + 1} of ${fr.length} (${(k / HZ).toFixed(1)} s).`;
       if (force || traceDirty || k !== lastTrace) { drawTraceAt(k); traceDirty = false; lastTrace = k; }
     }
-    window.__simcap = {view: 'single', frame: k, frames: fr.length, estimate: !!est, phase, compare: opt.compare, rig: opt.rig, sheet: sheet?.state, errors: errs, fingerErrors: ferrs, sd: e?.sd ?? null, window: w};
+    window.__simcap = {view: 'single', frame: k, frames: fr.length, estimate: !!est, phase, compare: opt.compare, rig: opt.rig, sheet: sheet?.state, errors: errs, fingerErrors: ferrs, sd: e?.sd ?? null, presence: stage.state.presence, gate: opt.gate, window: w};
   }
   const trace = sheetEl.querySelector('.trace');
   const drawTraceAt = (k) => drawTrace(trace, COORDS.map((name, j) => ({name, truth: (a) => fr[a].coords[j], est: (a) => est ? est[a].q[j] : null})), k, 10 * HZ);

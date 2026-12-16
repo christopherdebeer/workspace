@@ -11,6 +11,7 @@ five fingertip positions (squared error). Variants:
   short       the same network with 1 s of history (state reset; scored with a sliding 1 s window)
   imuonly     long, with the magnetometer and rail inputs zeroed (what the IMU alone carries)
   randomonly  long, trained on the random-motion family only (does a learned motion prior transfer?)
+  still       long, plus a loss on the change of flexion, joints and tips over 0.2 s and 1 s (SIMCAP_STILL_WEIGHT, 1)
 Scores (test rigs; valid frames after the first second): flexion error median/p90 pooled and per finger, R² per finger
 against the family's own variance, middle/ring/little spread error, 2σ coverage, fingertip error (mm), and the null
 paths (identical inputs, different hands).
@@ -22,6 +23,7 @@ DATA, OUT = sys.argv[1], sys.argv[2]
 VARIANTS = (sys.argv[3] if len(sys.argv) > 3 else 'long,short,imuonly,randomonly').split(',')
 EPOCHS = int(sys.argv[4]) if len(sys.argv) > 4 else 12
 SEED = int(os.environ.get('SIMCAP_TRAIN_SEED', '1'))
+STILL_WEIGHT = float(os.environ.get('SIMCAP_STILL_WEIGHT', '1'))   # variant 'still': weight of the temporal-change loss
 torch.manual_seed(SEED); np.random.seed(SEED); torch.set_num_threads(int(os.environ.get('THREADS', '4')))
 NIN, NOUT, HZ = 10, 39, 25
 FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
@@ -54,7 +56,7 @@ class Net(nn.Module):
         return o[..., :5], o[..., 5:10].clamp(-9, 3), o[..., 10:29], o[..., 29:44], h
 
 def train_variant(name, tr, va, stats):
-    imu = name == 'imuonly'; short = name == 'short'
+    imu = name == 'imuonly'; short = name == 'short'; still = name == 'still'
     idx = np.arange(len(tr['sess'])) if name != 'randomonly' else np.array([i for i, s in enumerate(tr['sess']) if s['family'] == 'random'])
     Xtr = torch.tensor(norm_in(tr['X'][idx], imu)); Ytr = torch.tensor(tr['Y'][idx]); Vtr = torch.tensor(tr['V'][idx]).float()
     Xva = torch.tensor(norm_in(va['X'], imu)); Yva = torch.tensor(va['Y']); Vva = torch.tensor(va['V']).float()
@@ -66,7 +68,18 @@ def train_variant(name, tr, va, stats):
         mu, lv, jo, ti, _ = net(x)
         nll = (.5 * (lv + (y[..., :5] - mu) ** 2 / lv.exp())).sum(-1)
         mse = ((jo - (y[..., 5:24] - jm) / js) ** 2).mean(-1) + ((ti - (y[..., 24:39] - tm) / ts) ** 2).mean(-1)
-        return ((nll + .5 * mse) * v).sum() / v.sum().clamp(min=1)
+        base = ((nll + .5 * mse) * v).sum() / v.sum().clamp(min=1)
+        if not still: return base
+        # still: also match how the hand changes, over 0.2 s and 1 s: the predicted change of flexion, joints and tips
+        # (standardised) against the true change, so a finger that is not moving is not drawn moving
+        pj, pt = jo, ti; yj, yt = (y[..., 5:24] - jm) / js, (y[..., 24:39] - tm) / ts; yf = y[..., :5]
+        tl = 0
+        for d in (5, 25):
+            w = v[:, d:] * v[:, :-d]
+            e = (((mu[:, d:] - mu[:, :-d]) - (yf[:, d:] - yf[:, :-d])) ** 2).mean(-1) / .01 \
+                + (((pj[:, d:] - pj[:, :-d]) - (yj[:, d:] - yj[:, :-d])) ** 2).mean(-1) + (((pt[:, d:] - pt[:, :-d]) - (yt[:, d:] - yt[:, :-d])) ** 2).mean(-1)
+            tl = tl + (e * w).sum() / w.sum().clamp(min=1)
+        return base + STILL_WEIGHT * tl
     best, best_state, log = 1e9, None, []
     for ep in range(EPOCHS):
         net.train(); t0 = time.time(); tot = 0

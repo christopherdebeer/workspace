@@ -1,6 +1,7 @@
 // SIMCAP stage: one full-screen WebGL canvas, one context, a perspective camera orbiting the hand.
 // Draws a truth hand and an estimated hand from hand-render's meshes (display only: it never changes a plant), as a
-// ghost overlay, side by side, or either alone. The estimate can be tinted finger by finger by its error.
+// ghost overlay, side by side, or either alone. The estimate can be tinted finger by finger by its error, and each of
+// its fingers drawn fainter by a presence (0 … 1), for estimators that state their own uncertainty.
 // The view is framed in the part of the screen the glass leaves clear (`setInsets`), at a fixed size: no autoscale
 // that could hide an error.
 import {handMesh, handCapsules, inspectFit} from './hand-render.mjs';
@@ -161,7 +162,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
 
   const st = {
     yaw: VIEWS.home.yaw, pitch: VIEWS.home.pitch, zoom: 1, compare: 'ghost', xray: false, hardware: true,
-    insets: { top: 0, right: 0, bottom: 0, left: 0 }, tints: [null, null, null, null, null], dirty: true, W: 1, H: 1, dpr: 1, lost: false,
+    insets: { top: 0, right: 0, bottom: 0, left: 0 }, tints: [null, null, null, null, null], presence: [1, 1, 1, 1, 1], dirty: true, W: 1, H: 1, dpr: 1, lost: false,
   };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); st.lost = true; });
 
@@ -214,8 +215,10 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     // (finger by finger, each with its error's tint; palm and hardware plain)
     for (const k of ['palm', 0, 1, 2, 3, 4, 'hardware']) {
       const r = s.ranges[k]; if (!r || r[1] <= r[0]) continue;
-      const t = typeof k === 'number' && tints[k] ? tints[k] : null;
-      gl.uniform4fv(hu.tint, t ? (ghost ? [t[0], t[1], t[2], Math.max(.5, t[3] + .3)] : t) : amber);
+      const t = typeof k === 'number' && tints[k] ? tints[k] : null, p = typeof k === 'number' ? st.presence[k] ?? 1 : 1;
+      // (an uncertain finger is drawn faint: a fainter ghost, or greyed when the estimate is drawn solid)
+      if (ghost) gl.uniform1f(hu.ghost, ghost * p);
+      gl.uniform4fv(hu.tint, t ? (ghost ? [t[0], t[1], t[2], Math.max(.5, t[3] + .3)] : t) : !ghost && p < 1 ? [.56, .6, .62, .7 * (1 - p)] : amber);
       gl.drawArrays(gl.TRIANGLES, r[0] / 10, (r[1] - r[0]) / 10);
     }
   }
@@ -326,10 +329,11 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   const api = {
     state: st,
     /** new hands to show (plants as hand-render takes them); null hides one */
-    set({ truth: t, estimate: e, tints } = {}) {
+    set({ truth: t, estimate: e, tints, presence } = {}) {
       if (t !== undefined && t !== truth.plant) upload(truth, t, false);
       if (e !== undefined && e !== est.plant) upload(est, e, true);
       if (tints) st.tints = tints;
+      if (presence) st.presence = presence;
       st.dirty = true;
     },
     compare(mode) { const was = st.compare; st.compare = mode; if ((was === 'ghost') !== (mode === 'ghost')) upload(est, est.plant, true); st.dirty = true; },
