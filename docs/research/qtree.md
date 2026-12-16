@@ -1265,6 +1265,56 @@ choice. The figures below cover the other 107 cases.
   beats the seed end to end.
 
 **Cost:** about 475k Jev tokens (one choice call per case), about $0.02.
+
+### Aside, part 2: does asking the top-3 beat the seed end to end? (designed before running)
+
+**Pipeline, all Jev and code, no generator:**
+
+1. **Rank.** The meta-question ranks the kind × mention candidates (part 1's
+   picks, reused).
+2. **Ask.** Each chosen candidate is put to Jev as a choice with fixed,
+   general answer options per kind:
+
+   | kind | options |
+   |---|---|
+   | current | the case's mentions, or "not established" |
+   | completed | yes / no (failed, cancelled, rolled back or only planned) / not established |
+   | corrected | yes / no |
+   | property | accepts or tolerates it / rejects or breaks on it / unrelated / not established |
+   | applies | yes / no / not established |
+   | agree | agree / disagree / fewer than two first-hand records |
+
+3. **Compose.** One final Jev choice, using round 6's general `answer_if`
+   wording with no assumption. It sees the records plus the findings
+   ("question → top answer"), and chooses among the options, unresolved
+   and conflicting.
+
+**Arms, on the frozen 124-case transfer set:**
+
+| arm | what it asks |
+|---|---|
+| plain | the final call with no findings: the matched control |
+| meta-top1 | Jev's top pick only |
+| meta-top3 | Jev's top three picks |
+| oracle-3 | up to three of the labeller's decisive candidates, in Jev's rank order. This is an upper bound on choosing; the 17 cases with none decisive use meta-top3. |
+
+**References (from round 5, same set):**
+- seed: 48% accurate / 25% consistent;
+- revised single prompt: 60% / 38%.
+
+**Predictions:**
+- meta-top3 beats plain and the seed on consistency;
+- oracle-3 ≥ meta-top3;
+- meta-top3 ≥ meta-top1.
+
+**Decision rule (consistency, over the 40 bases):**
+- **The loop earns its keep:** meta-top3 is at least 10 points above both
+  plain and the seed.
+- **Choosing is the bottleneck:** oracle-3 is at least 10 points above
+  meta-top3. Learning the ranking is then worth doing.
+- **Asking does not help:** oracle-3 is no more than 5 points above
+  plain. Even the right questions, answered, do not improve composition,
+  and the bottleneck is the final judgment.
 **Files:** candidates, gold, picks, score script and output are in
 `cells/jev/devtools/meta-results/`.
 
