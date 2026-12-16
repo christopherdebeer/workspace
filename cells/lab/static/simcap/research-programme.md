@@ -151,3 +151,11 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 - Layouts trade fingers rather than one winning: a distal ring annulus helps the ring and still-finger stability but costs the other fingers; dorsal ranks confidence better.
 
 Decision: keep the learned reference and the dorsal control; no layout change. Next: more training seeds per layout, wear loads, a held-finger estimator objective, a per-finger confidence gate in the view, and real motion for the held-out split.
+
+16 December 2026 · R05/R06 · [Seeds, wear and the still model](/simcap/a/2026-12-16-still-model-wear-seeds.md). Follow-up to the layout-behaviour note.
+- **Training seeds:** its layout findings hold across three training seeds. Layouts trade fingers: a distal ring annulus gains about 10 mm on the ring and costs 1–6 mm on each other finger; dorsal ranks confidence best; the hybrids hold still fingers better.
+- **Wear:** under strap wear loads the hybrids gain about 1 mm overall. That is not decisive, so the layout decision is unchanged.
+- **Still objective:** training on how the hand changes as well as where it is gives the best single-sensor estimator so far, which now runs in the One sensor view.
+- **Confidence gate:** the view fades fingers whose σ is above the model's median. Its thresholds were recalibrated to the new model.
+
+Still-finger drift remains the open problem, only about 12 % better. Next: an explicit stillness state, scoring the gate on held-finger runs, and real motion for the held-out split.

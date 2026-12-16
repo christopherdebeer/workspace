@@ -5,7 +5,7 @@
 import {singleSession, singleFrames, trackSingle, singleCalibrationFrames, calibrateSingle, nominalRig} from './single.mjs';
 import {loadSeqModel} from './seqmodel.mjs';
 
-export const HZ = 50, SECONDS = 40, MODEL_ASSET = '2026-12-16-seqbench-gru.json';
+export const HZ = 50, SECONDS = 40, MODEL_ASSET = '2026-12-16-seqbench-gru-still.json';   // the 'still' model (2026-12-16 layout-behaviour note)
 let model = null;
 /** the learned estimator, loaded once per thread from the cell's assets */
 export async function ensureModel(assets) {

@@ -24,10 +24,11 @@ const OPTIONS = {
 const DEFAULTS = {hand: 'natural', rings: 'dorsal', rig: 'learned', seed: '101', gate: 'fade', compare: 'ghost'};
 const RIG_NOTE = {learned: 'learned model', calibrated: 'filter, calibrated rig', nominal: 'filter, nominal rig', exact: 'filter, oracle rig'};
 const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
-// Confidence gate (2026-12-16 layout-behaviour note): on benchmark v1 the most confident half of finger-frames has
-// σ < .19 and the most confident 80 % σ < .24; past that the error tail grows. A finger is drawn at full strength up to
-// σ .19 and fades to a quarter by σ .30, so an uncertain finger reads as "not known" rather than as a confident move.
-const SIGMA_SURE = .19, SIGMA_UNSURE = .30, presenceOf = (sd) => 1 - .75 * Math.min(1, Math.max(0, (sd - SIGMA_SURE) / (SIGMA_UNSURE - SIGMA_SURE)));
+// Confidence gate (2026-12-16 layout-behaviour note): for the 'still' model on benchmark v1 the most confident half of
+// finger-frames has σ < .164 and the most confident 80 % σ < .214; past that the error tail grows. A finger is drawn at
+// full strength up to σ .165 and fades to a quarter by σ .275, so an uncertain finger reads as "not known" rather than
+// as a confident move.
+const SIGMA_SURE = .165, SIGMA_UNSURE = .275, presenceOf = (sd) => 1 - .75 * Math.min(1, Math.max(0, (sd - SIGMA_SURE) / (SIGMA_UNSURE - SIGMA_SURE)));
 export function startSingleStage(doc = document) {
   const q = new URLSearchParams(location.search), preview = q.has('preview');
   const $ = (s) => doc.querySelector(s);
@@ -58,7 +59,7 @@ export function startSingleStage(doc = document) {
       <p class="hint"><i class="sw truth"></i>truth <i class="sw est"></i>estimate · 0 open, 1 closed</p></section>
     <section><h3>Readout</h3><table><thead><tr><th class="rowname">coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody class="coords"></tbody></table><p class="stats"></p></section>
     <section class="about"><h3>What this is</h3>
-      <p>The default estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions with unseen rigs. It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. Fingers it is unsure of (σ above about .2) are drawn faint, fading to a quarter by σ .3; set “Uncertain fingers” to draw every finger alike. It was trained with rings on the back of the fingers only. <a href="/simcap/a/2026-12-16-sequence-benchmark.md">Benchmark</a>.</p>
+      <p>The default estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions with unseen rigs, with a loss on how the hand changes as well as where it is. It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. Fingers it is unsure of (σ above about .17) are drawn faint, fading to a quarter by σ .28; set “Uncertain fingers” to draw every finger alike. It was trained with rings on the back of the fingers only. <a href="/simcap/a/2026-12-16-sequence-benchmark.md">Benchmark</a>.</p>
       <p>The filter: one magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error, tinted on the estimated fingers.</p>
       <p>The default rig is what a wearer would have: ring mounts, sensor offset and gain solved from a 12-pose routine. "Known exactly" is the oracle: the simulator's own rig, which no wearer has. Synthetic throughout: authored mounts, couplings and IMU noise; no hardware performance is claimed.</p>
       <p class="links"><a href="/simcap/a/2026-12-13-single-sensor.md">Method and results</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
