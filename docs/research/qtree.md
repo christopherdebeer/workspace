@@ -1949,6 +1949,13 @@ at 8 edits:**
 - Jev, given beats Jev, reset on the seen-parts shapes.
 - The language model resolves at least 85%.
 
+**Deviation, made before any Jev call.** Each world has 16 example cases,
+not ten. A code-only check showed why: with ten examples, 31 of 66
+solvable worlds had at least one wrong one-edit question that fitted every
+example by chance (1.6 per world on average). With 16 it is 8 worlds
+(0.26 per world). Ten would have made "resolved wrongly" mostly a measure
+of sparse examples.
+
 ## Programme
 
 *This is the plan as it stood on 2026-12-15, kept for the record. The
