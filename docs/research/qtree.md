@@ -1471,6 +1471,41 @@ What each variant showed:
 `followup-wc*.json` and `wc*.out` in `cells/jev/devtools/meta-results/`.
 Runner flags: `followup --wc [--wc-always] [--values code] [--prune]`.
 
+### Ceiling check: what does a language model score on the transfer set? (designed before running)
+
+**Why.** Every result since round 4 rests on the 124 frozen transfer
+cases, and we never measured what they support. A language-model score
+tells us two things: whether the set is sound, and how big the gap is
+that Jev plus structure has to close.
+
+**Method:**
+- Two models, one small (Haiku class) and one mid (Sonnet class), each
+  answering every case once.
+- Each sees exactly what Jev's plain call sees: the question, the records,
+  the options plus "unresolved" and "conflicting", and round 6's
+  `answer_if` instruction, word for word. No gold, no rationale.
+- Cases are split into five shards, at most one variant of a base case in
+  each, so a model never sees two variants side by side. Each shard is
+  answered by a fresh agent with no other files.
+- Scoring is the same as for Jev: accuracy, consistency over the 40 bases,
+  overclaim, underclaim.
+
+**Then a gold review.** Every case where both models give the same answer
+and it differs from gold is read against the author's rationale and
+marked: gold right, gold arguable, or gold wrong.
+
+**Predictions:** the small model is at least 80% accurate and 60%
+consistent; the mid model is higher.
+
+**Decision rule:**
+- **Set sound, gap large:** mid-model consistency ≥ 70% and fewer than 5%
+  of gold answers arguable or wrong. Jev's 38% is then a real 30-point
+  gap.
+- **Set suspect:** mid-model consistency < 50%, or 10% or more of gold
+  answers arguable or wrong. Earlier transfer results then need
+  re-reading before any new work.
+- **Between:** report both and correct the gold where it is wrong.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
