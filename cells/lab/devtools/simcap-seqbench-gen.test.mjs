@@ -5,7 +5,7 @@ import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 const gen = new URL('./simcap-seqbench-gen.mjs', import.meta.url).pathname;
 const run = (dir, split, first, count, seconds = '60') => execFileSync('node', [gen, split, first, count, dir, seconds], {stdio: 'pipe'});
-const f32 = (p) => new Float32Array(readFileSync(p).buffer.slice(0));
+const f32 = (p) => { const b = readFileSync(p); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const a = mkdtempSync(tmpdir() + '/sb-'), b = mkdtempSync(tmpdir() + '/sb-');
 try {
   run(a, 'train', '0', '3', '10'); run(b, 'train', '0', '3', '10'); run(a, 'null', '0', '1');

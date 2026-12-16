@@ -2,25 +2,27 @@
 // and the IMU heading, followed by the filter in single.mjs. The hand fills the screen; the controls are in the
 // glass sheet. The session, calibration and filter run in a worker (single-worker.mjs); the session starts playing
 // as soon as it exists, and the estimate joins it when the filter is done.
-// Defaults to the practical rig (the 12-pose routine); the exactly known rig is offered, labelled as the oracle.
+// Defaults to the learned estimator (2026-12-16 sequence benchmark: a GRU on the raw streams, five fingers with an
+// uncertainty each, no rig needed); the filter is offered with the practical 12-pose routine, nominal, or the oracle rig.
 import {COORDS, toFingers} from './single.mjs';
 import {handPose, synergy, LAYOUTS} from './pose.mjs';
 import {earthFrom} from './imu.mjs';
 import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
-import {run, HZ, SECONDS} from './single-worker.mjs';
+import {run, ensureModel, HZ, SECONDS} from './single-worker.mjs';
 import {readOptions, urlSync, spawnWorker, markNav, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
 
 const PLAY = 25;
 const OPTIONS = {
   hand: [['exact', 'exact synergy'], ['tight', 'tight'], ['natural', 'natural'], ['independent', 'independent fingers'], ['measured', 'measured (daily activities)']],
   rings: [['dorsal', 'back of finger'], ['palmar', 'palm side']],
-  rig: [['calibrated', '12-pose routine'], ['nominal', 'nominal, uncalibrated'], ['exact', 'known exactly (oracle)']],
+  rig: [['learned', 'learned model'], ['calibrated', 'filter · 12-pose routine'], ['nominal', 'filter · nominal rig'], ['exact', 'filter · rig known (oracle)']],
   seed: [101, 102, 103, 104].map((s) => [String(s), `session ${s}`]),
   compare: COMPARE,
 };
-const DEFAULTS = {hand: 'natural', rings: 'dorsal', rig: 'calibrated', seed: '101', compare: 'ghost'};
-const RIG_NOTE = {calibrated: 'calibrated rig', nominal: 'nominal rig', exact: 'oracle rig'};
+const DEFAULTS = {hand: 'natural', rings: 'dorsal', rig: 'learned', seed: '101', compare: 'ghost'};
+const RIG_NOTE = {learned: 'learned model', calibrated: 'filter, calibrated rig', nominal: 'filter, nominal rig', exact: 'filter, oracle rig'};
+const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
 export function startSingleStage(doc = document) {
   const q = new URLSearchParams(location.search), preview = q.has('preview');
   const $ = (s) => doc.querySelector(s);
@@ -44,14 +46,15 @@ export function startSingleStage(doc = document) {
     <div class="meters">${COORDS.map((n, j) => `<div class="meter" data-j="${j}"><span class="name">${n}</span><span class="bar"><i class="t"></i><i class="e"></i></span><span class="err">—</span></div>`).join('')}</div>
     <input class="scrub" type="range" min="0" max="${SECONDS * HZ - 1}" value="0" step="1" aria-label="Session time">`;
   sheetEl.querySelector('.body').innerHTML = `
-    <section><h3>Scenario</h3><div class="grid2">${select('hand', 'Hand')}${select('rings', 'Rings')}${select('rig', 'Rig')}${select('seed', 'Session')}</div></section>
+    <section><h3>Scenario</h3><div class="grid2">${select('hand', 'Hand')}${select('rings', 'Rings')}${select('rig', 'Estimator')}${select('seed', 'Session')}</div></section>
     ${compareSection}
     ${viewSection}
     <section><h3>Last 10 s</h3><canvas class="trace" aria-label="Thumb, index and grasp over the last ten seconds, true and estimated"></canvas>
       <p class="hint"><i class="sw truth"></i>truth <i class="sw est"></i>estimate · 0 open, 1 closed</p></section>
-    <section><h3>Readout</h3><table><thead><tr><th>coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody class="coords"></tbody></table><p class="stats"></p></section>
+    <section><h3>Readout</h3><table><thead><tr><th class="rowname">coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody class="coords"></tbody></table><p class="stats"></p></section>
     <section class="about"><h3>What this is</h3>
-      <p>One magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error, tinted on the estimated fingers.</p>
+      <p>The default estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions with unseen rigs. It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. It was trained with rings on the back of the fingers only. <a href="/simcap/a/2026-12-16-sequence-benchmark.md">Benchmark</a>.</p>
+      <p>The filter: one magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error, tinted on the estimated fingers.</p>
       <p>The default rig is what a wearer would have: ring mounts, sensor offset and gain solved from a 12-pose routine. "Known exactly" is the oracle: the simulator's own rig, which no wearer has. Synthetic throughout: authored mounts, couplings and IMU noise; no hardware performance is claimed.</p>
       <p class="links"><a href="/simcap/a/2026-12-13-single-sensor.md">Method and results</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
 
@@ -70,23 +73,23 @@ export function startSingleStage(doc = document) {
   worker = makeWorker();
   function landed(d) {
     if (d.id !== job) return;
-    if (d.stage === 'frames') { s = d.s; fr = d.fr; truthRig = {...s.rig, mounts: s.mounts}; i = Math.min(i, fr.length - 1); phase = opt.rig === 'calibrated' ? 'calibrating' : 'filtering'; }
+    if (d.stage === 'frames') { s = d.s; fr = d.fr; truthRig = {...s.rig, mounts: s.mounts}; i = Math.min(i, fr.length - 1); phase = opt.rig === 'calibrated' ? 'calibrating' : opt.rig === 'learned' ? 'estimating' : 'filtering'; }
     else if (d.stage === 'calibrating') phase = 'calibrating';
-    else if (d.stage === 'tracking') { phase = 'filtering'; calibration = d.calibration; }
+    else if (d.stage === 'tracking') { phase = opt.rig === 'learned' ? 'estimating' : 'filtering'; calibration = d.calibration; }
     else if (d.stage === 'done') { est = d.est ?? null; estRig = d.estimatedRig ?? null; calibration = d.calibration ?? null; phase = ''; busy = false; }
     else if (d.stage === 'error') { phase = `failed: ${d.message}`; busy = false; }
     show(true);
   }
   function ask() {
     const id = ++job; s = fr = est = estRig = calibration = null; phase = 'generating'; i = 0;
-    const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, rig: opt.rig, truthOnly: preview};
+    const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, rig: opt.rig, truthOnly: preview, assets: doc.body.dataset.assets ?? ''};
     if (worker) {
       if (busy) { worker.terminate(); worker = makeWorker(); }
       if (worker) { busy = true; worker.postMessage({id, ...a}); show(true); return; }
     }
     show(true);
-    setTimeout(() => {
-      try { const out = run(a, (stage, data) => landed({id, stage, ...data})); landed({id, stage: 'done', ...out}); }
+    setTimeout(async () => {
+      try { if (a.rig === 'learned' && !a.truthOnly) await ensureModel(a.assets); const out = run(a, (stage, data) => landed({id, stage, ...data})); landed({id, stage: 'done', ...out}); }
       catch (e) { landed({id, stage: 'error', message: e.message}); }
     }, 40);
   }
@@ -100,10 +103,12 @@ export function startSingleStage(doc = document) {
   const meters = [...sheetEl.querySelectorAll('.meter')], coordsBody = sheetEl.querySelector('.coords'), stats = sheetEl.querySelector('.stats');
   function windowErrors(k) {
     const lo = Math.max(50, k - 10 * HZ), win = [];
-    for (let a = lo; a <= k; a++) if (fr[a].clearance >= .006 && !fr[a].rail) win.push(...est[a].q.map((v, j) => Math.abs(v - fr[a].coords[j])));
+    // per-finger error for every estimator, so the filter and the learned model compare on the same terms
+    for (let a = lo; a <= k; a++) if (fr[a].clearance >= .006 && !fr[a].rail) win.push(...fingersOf(est[a]).map((v, j) => Math.abs(v - fr[a].fingers[j])));
     win.sort((a, b) => a - b);
     return win.length ? {median: win[win.length >> 1], p90: win[Math.floor(.9 * win.length)]} : null;
   }
+  const fingersOf = (e) => e.f ?? toFingers(e.q);
   function show(force = false) {
     if (!fr) {
       status.textContent = phase === 'generating' ? 'generating a 40 s session…' : phase;
@@ -112,8 +117,10 @@ export function startSingleStage(doc = document) {
     const k = Math.floor(i) % fr.length, f = fr[k], e = est?.[k];
     const truth = {fingers: handPose(f.pose, truthRig), sites: LAYOUTS.A};
     const errs = e ? e.q.map((v, j) => Math.abs(v - f.coords[j])) : null;
-    const estimate = e ? {fingers: handPose(synergy(toFingers(e.q)), estRig || truthRig), sites: LAYOUTS.A} : null;
-    stage.set({truth, estimate, tints: errs ? toFingers(errs).map(errorTint) : [null, null, null, null, null]});
+    const ferrs = e ? fingersOf(e).map((v, j) => Math.abs(v - f.fingers[j])) : null;
+    // the learned model predicts the joints themselves; the filter's three coordinates go through the synergy
+    const estimate = e ? {fingers: handPose(e.joints ?? synergy(toFingers(e.q)), estRig || truthRig), sites: LAYOUTS.A} : null;
+    stage.set({truth, estimate, tints: ferrs ? ferrs.map(errorTint) : [null, null, null, null, null]});
     if (preview) { window.__simcap = {view: 'single', preview: true, frame: k, frames: fr.length}; return; }
     scrub.value = String(k);
     meters.forEach((m, j) => {
@@ -122,18 +129,21 @@ export function startSingleStage(doc = document) {
       const er = m.querySelector('.err'); er.textContent = errs ? errs[j].toFixed(2) : '—'; er.className = `err ${errs ? (errs[j] < .1 ? 'good' : 'warn') : ''}`;
     });
     const w = e ? windowErrors(k) : null;
-    const base = RIG_NOTE[opt.rig];
-    status.textContent = phase ? `${base} · ${phase === 'calibrating' ? 'calibrating 12 poses…' : phase === 'filtering' ? 'filtering…' : phase}`
+    const base = RIG_NOTE[opt.rig] + (opt.rig === 'learned' && opt.rings === 'palmar' ? ' (trained on back-of-finger rings only)' : '');
+    status.textContent = phase ? `${base} · ${phase === 'calibrating' ? 'calibrating 12 poses…' : phase === 'filtering' ? 'filtering…' : phase === 'estimating' ? 'estimating…' : phase}`
       : `${base} · median ${w ? w.median.toFixed(2) : '—'} · p90 ${w ? w.p90.toFixed(2) : '—'}`;
     if (sheet && sheet.state !== 'peek') {
-      coordsBody.innerHTML = COORDS.map((n, j) => `<tr><td>${n}</td><td>${f.coords[j].toFixed(2)}</td><td>${e ? e.q[j].toFixed(2) : '—'}</td><td class="${errs ? (errs[j] < .1 ? 'good' : 'warn') : ''}">${errs ? errs[j].toFixed(2) : '—'}</td></tr>`).join('');
-      const eE = e ? earthFrom(f.R, e.heading) : null, eErr = eE ? Math.hypot(...eE.map((v, j) => v - f.ambient[j])) : null;
+      coordsBody.innerHTML = e?.f
+        ? FINGER_NAMES.map((n, j) => `<tr><td>${n}</td><td>${f.fingers[j].toFixed(2)}</td><td>${e.f[j].toFixed(2)} <span class="hint">±${e.sd[j].toFixed(2)}</span></td><td class="${ferrs[j] < .1 ? 'good' : 'warn'}">${ferrs[j].toFixed(2)}</td></tr>`).join('')
+        : COORDS.map((n, j) => `<tr><td>${n}</td><td>${f.coords[j].toFixed(2)}</td><td>${e ? e.q[j].toFixed(2) : '—'}</td><td class="${errs ? (errs[j] < .1 ? 'good' : 'warn') : ''}">${errs ? errs[j].toFixed(2) : '—'}</td></tr>`).join('');
+      sheetEl.querySelector('th.rowname').textContent = e?.f ? 'finger' : 'coordinate';
+      const eE = e && e.heading != null ? earthFrom(f.R, e.heading) : null, eErr = eE ? Math.hypot(...eE.map((v, j) => v - f.ambient[j])) : null;
       stats.textContent = (calibration ? `Routine solved in ${calibration.seconds.toFixed(1)} s, fit ${calibration.rms.toFixed(2)} µT. ` : '')
-        + (w ? `Last 10 s: coordinate error median ${w.median.toFixed(2)}, 90th percentile ${w.p90.toFixed(2)}. ` : '')
+        + (w ? `Last 10 s: finger error median ${w.median.toFixed(2)}, 90th percentile ${w.p90.toFixed(2)}. ` : '')
         + (eErr != null ? `Earth field predicted to ${eErr.toFixed(1)} µT. ` : '') + `Frame ${k + 1} of ${fr.length} (${(k / HZ).toFixed(1)} s).`;
       if (force || traceDirty || k !== lastTrace) { drawTraceAt(k); traceDirty = false; lastTrace = k; }
     }
-    window.__simcap = {view: 'single', frame: k, frames: fr.length, estimate: !!est, phase, compare: opt.compare, rig: opt.rig, sheet: sheet?.state, errors: errs, window: w};
+    window.__simcap = {view: 'single', frame: k, frames: fr.length, estimate: !!est, phase, compare: opt.compare, rig: opt.rig, sheet: sheet?.state, errors: errs, fingerErrors: ferrs, sd: e?.sd ?? null, window: w};
   }
   const trace = sheetEl.querySelector('.trace');
   const drawTraceAt = (k) => drawTrace(trace, COORDS.map((name, j) => ({name, truth: (a) => fr[a].coords[j], est: (a) => est ? est[a].q[j] : null})), k, 10 * HZ);
