@@ -1,13 +1,13 @@
 {
   "cell": "c15r/jev",
   "cellId": "jev-30e878c9",
-  "treeVersion": "tree:de42abdc4bf9921a515c66b49002775d0f94970a986b558e1567c0c0085728bd",
-  "syncedAt": "2026-12-16T00:32:41.085Z",
+  "treeVersion": "tree:250a783db8248f1a38eb19c91e90aefb05aa23d6fa3fc0ff5dea4272e3a28340",
+  "syncedAt": "2026-12-16T00:35:48.355Z",
   "files": {
     "client/experiments/etree.tsx": "sha256:3cb8e26491f295d522747f7fa1765b40772091c169b63395a559bd4a46962089",
     "client/experiments/freetext.tsx": "sha256:2181dfddc928d52c4b28b2e04c32ab82b59c21e6bfb2c714bf604c9e3f897702",
     "client/experiments/image-cs.tsx": "sha256:458f97259c14f96030f47cb2c7bd3bab7c0da9c2ad531d418401dbf6b428bf35",
-    "client/experiments/index.ts": "sha256:96ded183fb270488ca42a3dbed8b6a0a001cb2e68a4766e83d3133a9cf1756c3",
+    "client/experiments/index.ts": "sha256:f638837f165258eb7f4e8cd43423264998a7869189ee4814699a2c1fdd299c44",
     "client/experiments/playtest.tsx": "sha256:bf380274eb0a330bb39487cf2e1f96df72aa51db40fbe852cd081055be376a1c",
     "client/experiments/program.tsx": "sha256:eb90feab36095bf45513562eda0c709dbb334f4a15c1bb3848ceff48df6bd7da",
     "client/experiments/qtree.tsx": "sha256:2243533bd8fdc5688e934ec370c6f23365d336a0c8b3b594245ba5078e3ba056",
