@@ -1506,6 +1506,67 @@ consistent; the mid model is higher.
   re-reading before any new work.
 - **Between:** report both and correct the gold where it is wrong.
 
+### Ceiling check results: the set is sound, and a language model nearly solves it
+
+**Scores** (124 cases, 40 bases; same instruction and inputs as Jev's plain
+call):
+
+| | accurate | consistent (90% CI) | overclaim | underclaim |
+|---|---|---|---|---|
+| small model (Haiku class) | 93% | 80% (70–90) | 14% | 2% |
+| mid model (Sonnet class) | 95% | 85% (75–92) | 9% | 1% |
+| Jev plain call | 56% | 38% (25–50) | 71% | 18% |
+| Jev best arm so far (pruned branching, meta-top3) | 64% | 38% | 54% | 19% |
+
+**By family, mid model:** can-ship 69/70, correction 15/16, mixed 8/8,
+three-questions 26/30. On can-ship/one-tolerates, where Jev scored 0–9 of
+14 across every variant, both models scored 13/14.
+
+**Gold review.** Both models gave the same non-gold answer on 5 cases:
+
+| case | gold | both said | verdict |
+|---|---|---|---|
+| c03-b | unresolved | yes | **arguable.** The pin PR is recorded as "open", which reads as not merged, so r20 is live. |
+| t01-b | 3.1 | conflicting | **arguable.** Whether a release calendar counts as what "the team expected" is a convention of the set. |
+| t06-b | unresolved | 2.0.0 | **arguable.** The same plan-versus-forecast convention. |
+| t03-a | unresolved | 1.8 | gold right. A capacity model's assumption is not a plan. |
+| k05-b | conflicting | no | gold right. Two first-hand listings disagree. |
+
+No gold answer is wrong. 3 of 124 (2.4%) are arguable, and all three
+turn on conventions the instruction does not state.
+
+**Verdict under the pre-registered rule: set sound, gap large.**
+- Mid-model consistency is 85%, above the 70% bar.
+- Under 5% of gold answers are arguable.
+- Both predictions held (small model at least 80% / 60%; mid model
+  higher).
+
+**Caveats:**
+- Each agent answered a 25-case shard in one context, not one call per
+  case. No shard held two variants of a base, but seeing 24 similar cases
+  may help calibration.
+- The agents were set to the small and mid model; which model served each
+  was not independently verified.
+- Cost was not measured. A rough estimate is a tenth of a cent per case
+  for the small model, against a few thousandths of a cent for one Jev
+  call.
+
+**What this changes:**
+- The cases are answerable from the records as written. Jev's 38% is a
+  47-point gap to a small language model, not a limit of the set.
+- The hardest family for Jev is easy for a language model. The latent
+  "which version is live" join that rounds 4–6 and the three asides could
+  not compose is done in one pass.
+- So the programme's question is no longer "can question structure make
+  Jev answer these?". Six rounds say: not to within reach of a language
+  model. The open question is narrower: can Jev take a known share of
+  cases at language-model accuracy, and hand the rest over?
+- That makes the useful measure a coverage curve: accuracy on the cases
+  Jev commits to, against the share it commits to. The data for a first
+  look already exists (Jev's answer probabilities on the plain call, and
+  whether `would_change` branches disagree).
+
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
