@@ -10,6 +10,125 @@
 > the hierarchy, as built, buys nothing on the current benchmark. The programme
 > now aims at a tree whose answers **establish** things, not one that narrows a
 > list.
+>
+> **Closed 2026-12-16.** The outcome is in the closing summary below; the rest
+> of the document is the record, in the order the work was done.
+
+## Closing summary (2026-12-16)
+
+**The question.** Can a "model" that is only a growing set of readable
+questions, each answered by Jev, learn to answer evidence questions, and
+carry what it learned to a new domain?
+
+**The answer.** No, not with Jev as the only judge.
+- In its home domain, with questions written by hand or by a teacher, the
+  structure works and beats a single call.
+- Nothing learned or composed carried to independently written cases. A
+  plain, well-worded single Jev call tied every structured method there.
+- A small language model answered those same cases in one call at 93%.
+- What Jev can do there is keep the cases it is sure of: about a quarter,
+  the direct lookups, at language-model accuracy.
+
+### The numbers
+
+**Home domain** (generated cases; the structure's best ground):
+
+| stage | structured | single call |
+|---|---|---|
+| v1 routing tree, 300 intents | 88–89% (teacher-edited tree) | 89% (flat choice, bare labels) |
+| Rounds 1–2, 990 cases, also a fresh seed | 100% (shared interpretation plus a check) | 97–98% (guided) |
+| Round 3, harder evidence, held out | 93%, 62% consistent (grown), ~7,300 tokens | 85%, 41% consistent (guided+), ~770 tokens |
+
+**Transfer set** (124 independently written cases, 40 bases, frozen before
+round 4; accurate / consistent):
+
+| approach | accurate | consistent |
+|---|---|---|
+| Seed program | 48% | 25% |
+| Round 4, learned answer forms | 29% | 5% |
+| Round 5, questions generated under three teachers | 40–43% | 3–8% |
+| Round 5, hand-written menu | 39% | 13% |
+| Round 6, typed vocabulary composed in code | 55% | 18% |
+| Single prompt, revised on home data | 60% | 38% |
+| Plain general call, no revision | 56% | 38% |
+| Best structured arm (rank, ask, branch, prune) | 64% | 38% |
+| Small language model, one pass | 93% | 80% |
+| Mid language model, one pass | 95% | 85% |
+
+### What holds
+
+1. **A flat choice ties a routing hierarchy.** If the options fit in one
+   call, a tree of narrowing questions buys nothing (v1).
+2. **Shared interpretation helps in domain.** Establishing which thing is
+   meant and what is sought, then judging each record under that, beat
+   independent judgments (96% against 18% on indirect references) and,
+   with a check question, the guided single call (rounds 1–3).
+3. **Jev judges well-defined terms across domains.** Each term of the
+   typed vocabulary scored 94–100% on contrast pairs, including two
+   domains written independently (round 6).
+4. **Jev ranks; it does not name.** It put the decisive question in its
+   top three in 71% of cases, about 16 times chance. It could not name
+   what was open (no alternatives found in 84 of 124 cases), nor the
+   possible values of a named dimension.
+5. **A choice commits.** Asked "which one?", Jev picks one. An honest
+   "unresolved" came only from code comparing answers across
+   alternatives, never from a Jev judgment (round 3, round 6, part 3).
+6. **Learned structure overfits its home domain.** Learned answer forms
+   and generated questions both fell below the unlearned seed on transfer
+   (rounds 4–5). Selection on a mostly-lookup dev set also rejected every
+   question aimed at joins.
+7. **Wording carries most of a single call's gain.** The plain general
+   instruction scored 13 points of consistency above the seed (38%
+   against 25%) with no learning.
+8. **Jev knows its lookups.** At a top probability of 0.9 or more it was
+   93% accurate on 30 cases, 6 of them joins. Below 0.9 it is badly
+   overconfident.
+9. **The joins are a language-model task.** "It depends which version is
+   live" defeated every Jev arrangement (0–9 of 14) and was routine for
+   both language models (13 of 14).
+
+### What was not tested
+
+- The growing-library idea with a language model as the asker. This set
+  leaves no room for it: one call already scores 95%.
+- Online learning over a stream of cases, with the ranking updated from
+  outcomes.
+- More than one transfer domain, or real traffic.
+- A one-call-per-case language-model baseline with measured cost. The
+  ceiling check used 25-case shards and estimated cost.
+
+### What the method taught
+
+- **Run the cheap control first.** Three times a control that cost cents
+  reframed the work after the expensive runs: the flat choice (v1), the
+  plain call (part 2) and the language-model ceiling. The ceiling check
+  belonged before round 4.
+- **A conjunction metric hides progress.** Consistency needs every
+  variant of a base right. The largest family contributed no consistent
+  base in almost any arm, so the headline number could not move.
+- **A frozen set wears out.** After a dozen runs and variants designed
+  from its breakdowns, the transfer set stopped being held out.
+- **Writing predictions down first kept the verdicts honest.** Most
+  predictions from round 4 onward failed, and the record shows it.
+- **Fail loudly on service errors.** An out-of-credit response once
+  scored silently as "no" answers and cost a partial rerun.
+
+### Recommendation
+
+- **Use Jev where it measured well:** direct lookups, classification and
+  routing, with a 0.9 cut-off on its top probability, handing everything
+  else to a language model. The next useful number is the share it keeps
+  on real System One traffic.
+- **Keep question programs as inspectable workflows** where a readable
+  account of the answer matters and the domain is fixed. Do not expect
+  them to learn across domains.
+- **Reopen the library idea only with three changes:** a task where one
+  language-model call scores well under 80%; a fresh multi-domain set
+  scored by paired contrasts; and a language model, not Jev, asking the
+  questions.
+
+**Cost.** Round 5 used about $5 of Jev credit. Round 6 and everything
+after it used under $0.50 together.
 
 ## The idea
 
@@ -1662,6 +1781,9 @@ on the home-domain lookups in rounds 3–5, Jev alone scored 85–93%.
 
 ## Programme
 
+*This is the plan as it stood on 2026-12-15, kept for the record. The
+outcome is in the closing summary at the top.*
+
 The phases run in this order, and each phase is decided by the measurement
 named in it.
 
@@ -1762,3 +1884,12 @@ the hand-authored stems. This needs an ADR before anything goes live.
 | Data stream | `cells/jev/static/qtree-stream.json` |
 | Bench (incl. `flat` control, `eval --items`) | `cells/jev/devtools/qtree-run.ts` |
 | Tests | `tests/qtree.test.ts` |
+| Epistemic tree, rounds 1–3 | `cells/jev/client/lib/etree.ts`, lab experiment 12 |
+| Rounds 4, 5, 6 | `cells/jev/client/lib/etree4.ts`, `etree5.ts`, `etree6.ts`; runners in `cells/jev/devtools/etree{4,5,6}-run.ts` |
+| Frozen transfer set | `cells/jev/static/etree-transfer.json` |
+| Contrast suites (round 6) | `cells/jev/static/etree6-contrast-{mine,indep}.json` |
+| Round results | `cells/jev/devtools/etree{4,5,6}-results/` |
+| Meta-question, ask and branch runs | `cells/jev/devtools/meta-results/` |
+| Language-model ceiling | `cells/jev/devtools/ceiling-results/` |
+| Coverage check | `cells/jev/devtools/coverage-results/` |
+| Tests (round 5 library) | `tests/etree5.test.ts` |
