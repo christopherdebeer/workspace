@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:c9d0d96c5cb6d3f3dd625757094ecdff4f612ce2cddff9fe3864a499d0a64188",
-  "syncedAt": "2026-12-16T23:22:13.185Z",
+  "treeVersion": "tree:05c6431d94aeda6f2bbd0e93c4727002fa89dcf01df5c54511bda7546f8dd765",
+  "syncedAt": "2026-12-16T23:30:21.748Z",
   "files": {
     "README.md": "sha256:22a43152e89d985b95848883e3d5ee0b0b1f52db9a5c8a1d546510201e84c8b2",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -428,7 +428,7 @@
     "client/simcap/corpus.mjs": "sha256:35c816ceb36646fbc3c9b740028f56737b12c867e672f9e54dfb57a6452acf4e",
     "client/simcap/decoder.mjs": "sha256:2af94fc4bb7ae7af03fda2cf33c4c36d80061c40e79d1950c968d4adb17cdb02",
     "client/simcap/estimate.mjs": "sha256:980df78e8a367c8aa033343c9d71ce5ada57e4df3f3f11d3b1c1596bfca39dfe",
-    "client/simcap/gpu-probe.mjs": "sha256:a8e0b23d364de2e20b45052b392768580b2e2f07b0b675daaee207ba5293b4cc",
+    "client/simcap/gpu-probe.mjs": "sha256:9b7831fa70276b188380c7a8730d264a67fcef6f5d03006e69679fc5a6dd7fc9",
     "client/simcap/hand-render.mjs": "sha256:c63079dfaf5b6e503dcdffe9d42b656f115363efd408de7cc60c418b06184c05",
     "client/simcap/imu.mjs": "sha256:8f938dd2763b61b1f09180e906c11aa521bf683f84699ece2dad63c3544a79cc",
     "client/simcap/main.js": "sha256:1f95af71f3affc97b752cc439c8d57eb791b846b453eb1b0afb94d890a9104e2",

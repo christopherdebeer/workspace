@@ -5,7 +5,8 @@
 //   2. the cost of one small dependent operation at the model's real shape (24×192 by 192×576, chained): what a
 //      timestep-by-timestep recurrent network pays per step
 //   3. training steps of the benchmark model's shape (dense 10→128→128, GRU 192 ×2, dense → 44; Adam, MSE) at batch 24
-//      (as trained) and 256, on 150-step crops, projected to one epoch of benchmark v1 sizing (1.35 M sample-timesteps)
+//      (as trained) and 256, on crops of 10–100 steps, projected (a line through step time against crop length) to
+//      750-step crops and one epoch of benchmark v1 sizing (1.35 M sample-timesteps)
 // The reference is PyTorch on one CPU core in the research container: 87 s per epoch for the same model and data.
 // Each stage syncs with the GPU often and frees its memory; the view's own rendering pauses while the probe runs.
 // Batch 256 is skipped when a batch-24 step already takes over 10 s (a software or very slow GPU). `?probe=quick` runs
@@ -110,7 +111,7 @@ export function wireGpuProbe(sheetEl, assets = '', hooks = {}) {
   run.onclick = async () => {
     run.disabled = true; copy.disabled = true; lines = []; hooks.onStart?.();
     const quick = new URLSearchParams(location.search).get('probe') === 'quick', t00 = now(), skip = skips();
-    res = {probe: 'simcap-gpu-probe-2', quick, date: new Date().toISOString(), userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency ?? null, cpuEpochS: CPU_EPOCH_S, skipped: skip, memory: {}};
+    res = {probe: 'simcap-gpu-probe-3', quick, date: new Date().toISOString(), userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency ?? null, cpuEpochS: CPU_EPOCH_S, skipped: skip, memory: {}};
     let tf = null;
     const stageRun = async (name, fn) => {
       if (skip.includes(name)) { say(`${name}: skipped (it stopped an earlier run)`); return; }
@@ -143,14 +144,28 @@ export function wireGpuProbe(sheetEl, assets = '', hooks = {}) {
         res.chained = await chainedSmall(tf, reps, (k) => { stage = `smallop ${k}/${reps}`; save(); });
         stage = 'smallop'; say(`small dependent op (24×192·192×576): ${f(res.chained.microsecondsPerOp, 0)} µs each`);
       });
+      // training: crops of growing length, each its own saved stage (a 150-step crop ended the tab on iOS), stopping
+      // when a step passes 8 s; a step costs about a + b·L, so a line through the crops that ran gives its cost at the
+      // benchmark's 750 steps without running one
       res.train = [];
-      for (const [B, L] of quick ? [[4, 8], [8, 8]] : [[24, 150], [256, 150]]) {
-        if (B > 24 && res.train[0]?.stepS > 10) { say(`batch ${B}: skipped (batch 24 already takes ${f(res.train[0].stepS, 0)} s a step)`); res.train.push({batch: B, skipped: 'slow'}); continue; }
-        await stageRun(`train${B}`, async () => {
-          say(`training batch ${B}, ${L}-step crops…`);
-          const r = await trainStep(tf, B, L); res.train.push(r);
-          say(`  ${f(r.stepS, 2)} s/step (first ${f(r.firstStepS, 1)} s) → one epoch ≈ ${f(r.epochS, 0)} s, ${f(r.vsCpu, 1)}× the CPU's 87 s`);
-        });
+      for (const B of quick ? [4, 8] : [24, 256]) {
+        if (B > 24 && !res.train.some((r) => r.batch === 24 && r.stepS)) { say(`batch ${B}: skipped (no batch-24 result)`); continue; }
+        for (const L of quick ? [4, 8] : [10, 25, 50, 100]) {
+          const last = res.train.filter((r) => r.batch === B && r.stepS).at(-1);
+          if (last && last.stepS > 8) { say(`batch ${B}, ${L} steps: skipped (the last crop took ${f(last.stepS, 1)} s a step)`); break; }
+          await stageRun(`train${B}x${L}`, async () => {
+            const r = await trainStep(tf, B, L); res.train.push(r);
+            say(`training batch ${B}, ${L}-step crops: ${f(r.stepS, 3)} s/step (first ${f(r.firstStepS, 1)} s)`);
+          });
+        }
+        const pts = res.train.filter((r) => r.batch === B && r.stepS);
+        if (pts.length >= 2) {
+          const n = pts.length, mx = pts.reduce((a, r) => a + r.crop, 0) / n, my = pts.reduce((a, r) => a + r.stepS, 0) / n;
+          const b = pts.reduce((a, r) => a + (r.crop - mx) * (r.stepS - my), 0) / pts.reduce((a, r) => a + (r.crop - mx) ** 2, 0), a0 = my - b * mx;
+          const step750 = a0 + 750 * b, epoch = step750 * EPOCH_SAMPLE_STEPS / (B * 750);
+          (res.projection ??= {})[B] = {fixedS: a0, perTimestepMs: b * 1000, step750S: step750, epochS: epoch, vsCpu: CPU_EPOCH_S / epoch, crops: pts.map((r) => r.crop)};
+          say(`  batch ${B}: ${f(b * 1000, 2)} ms per timestep + ${f(a0, 2)} s per step → 750-step step ≈ ${f(step750, 1)} s → one epoch ≈ ${f(epoch, 0)} s, ${f(CPU_EPOCH_S / epoch, 1)}× the CPU's 87 s`);
+        }
       }
       res.seconds = (now() - t00) / 1000; say(`done in ${f(res.seconds, 0)} s.`);
     } catch (e) { res.error = String(e?.message ?? e); res.errorIn = stage; say(`error in ${stage || 'setup'}: ${res.error}`); }
