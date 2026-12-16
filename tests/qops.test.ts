@@ -4,6 +4,7 @@ import {
   legal, fit, correct, size, key, template, applyPromo, promote, held, givenPromos, text, form,
   instances, diagItems, stream, heldout, runRandom, runEnum, runGreedy, runJev, rng, evalE, SHAPES,
   type Skin, type Promo, type Ask1,
+  runJevParallel, runRandomParallel, semKey, promote2, held2, retired, recordUse, promoText2, pairsToSplit, subst, type Promo2,
 } from '../cells/jev/client/lib/qops';
 
 const skins = (JSON.parse(readFileSync('cells/jev/static/qops-skins.json', 'utf8')) as { skins: Skin[] }).skins;
@@ -148,5 +149,67 @@ describe('building worlds', () => {
     expect(r.result).toBe('right');
     expect(r.edits).toBe(1);
     expect(r.calls).toBe(3);
+  });
+});
+
+describe('experiment B: parallel construction', () => {
+  const S2 = stream(skins);
+  const skinFor = (id: string) => skins.find((s) => s.id === id)!;
+  test('a scripted chooser solves a one-edit target in the first round, with no keep judgement', async () => {
+    const w = S2.find((x) => x.shape === 'eq(a,b)' && x.kind !== 'control')!;
+    const t = w.target as { a: { item: string }; b: { item: string } };
+    const want = [t.a.item, t.b.item].map((it) => `o${w.items.indexOf(it) + 1}`);
+    const labels: string[] = [];
+    const ask: Ask1 = async (s, q, label) => {
+      labels.push(label);
+      const chosen = ((s as { operands_chosen?: string[] }).operands_chosen ?? []).length;
+      if (label === 'operation') return { probabilities: { compare: 0.7, count: 0.2, stop: 0.1 } };
+      const opts = Object.keys(q.criteria ?? {});
+      return { probabilities: Object.fromEntries(opts.map((k) => [k, k === want[chosen] ? 0.8 : k === want[1 - chosen] ? 0.15 : 0.01])) };
+    };
+    const r = await runJevParallel(w, skinFor(w.skin), [], ask);
+    expect(r.result).toBe('right');
+    expect(r.tests).toBeLessThanOrEqual(4);
+    expect(labels).not.toContain('keep');
+    expect(r.proposals.length).toBe(r.tests);
+    expect(new Set(r.proposals.map((x) => x.e)).size).toBe(r.proposals.length);
+  });
+  test('it stops when stop is the most probable operation, and never tests more than its budget', async () => {
+    const w = S2.find((x) => x.kind !== 'control' && x.shape === 'eq(any(a,b),any(c,d))')!;
+    const stop: Ask1 = async () => ({ probabilities: { stop: 0.9, compare: 0.1 } });
+    expect((await runJevParallel(w, skinFor(w.skin), [], stop)).result).toBe('stopped');
+    const flat: Ask1 = async (_s, q) => ({ probabilities: Object.fromEntries(Object.keys(q.criteria ?? {}).map((k, i) => [k, k === 'stop' ? 0 : 1 / (i + 2)])) });
+    const r = await runJevParallel(w, skinFor(w.skin), [], flat, { tests: 12 });
+    expect(r.tests).toBeLessThanOrEqual(12);
+    expect(['right', 'wrong', 'unresolved']).toContain(r.result);
+    expect(pairsToSplit(w.examples)).toBeGreaterThan(0);
+  });
+  test('random proposals with the same selection stay within budget', () => {
+    for (const w of S2.slice(0, 12)) {
+      const o = runRandomParallel(w, rng(3));
+      expect(o.tests).toBeLessThanOrEqual(24);
+      expect(['right', 'wrong', 'unresolved']).toContain(o.result);
+    }
+  });
+  test('constructions with the same meaning merge; ones that do not pay are retired', () => {
+    const h = (i: number) => obs(`#${i}`);
+    expect(semKey(any(h(0), h(1)), 2)).toBe(semKey(any(h(1), h(0)), 2));
+    expect(semKey(any(h(0), h(1)), 2)).not.toBe(semKey(all(h(0), h(1)), 2));
+    expect(semKey(eq(h(2), any(h(0), h(1))), 3)).toBe(semKey(eq(any(h(1), h(2)), h(0)), 3));
+    const store = new Map<string, Promo2>();
+    promote2(store, eq(any(obs('p'), obs('q')), obs('r')), 'first', 0);
+    promote2(store, eq(obs('x'), any(obs('z'), obs('y'))), 'second', 1);
+    expect(store.size).toBe(2); // at-least-one, and a third matches at-least-one
+    const H0 = held2(store);
+    expect(H0[0].uses).toBe(2);
+    expect(promoText2(H0[0])).toMatch(/It needs \d observations\./);
+    const p = H0[0];
+    const run = { result: 'unresolved', edits: 0, tests: 4, calls: 0, trace: [], proposals: [{ op: p.id, p: 0.5, e: 'x' }] };
+    for (let i = 0; i < 4; i++) recordUse(store, H0, run, `case ${i}`);
+    expect(store.get(p.sem)!.tried).toBe(4);
+    expect(retired(store.get(p.sem)!)).toBe(true);
+    expect(held2(store).some((x) => x.sem === p.sem)).toBe(false);
+    expect(store.get(p.sem)!.notOn.length).toBe(3);
+    expect(key(subst(p.tpl, { '#0': obs('a'), '#1': obs('b'), '#2': obs('c') }))).toContain('a');
   });
 });

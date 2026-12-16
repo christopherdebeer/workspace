@@ -17,9 +17,9 @@ function truthful(t: Trial): AskMany {
   const surv = (o: Record<string, string> | undefined) => T.target.map((_, i) => i).filter((i) => Object.entries(o ?? {}).every(([q, v]) => T.cells[item(q)][i] === v));
   return async (qs: Q[]) =>
     qs.map((q): A => {
-      const s = q.state as any;
-      if (s.case !== undefined) return { choice: s.question === t.desc ? T.target[ci(s.case)] : T.cells[item(s.question)][ci(s.case)] };
-      if (s.case_one !== undefined) return { noul: (s.observations as string[]).some((o) => T.cells[item(o)][ci(s.case_one)] !== T.cells[item(o)][ci(s.case_two)]) ? 1 : 0 };
+      const s = q.state as { case?: string; question?: string; case_one?: string; case_two?: string; observations?: string[]; observed?: Record<string, string>; observed_so_far?: Record<string, string>; observation?: string };
+      if (s.case !== undefined) return { choice: s.question === t.desc ? T.target[ci(s.case)] : T.cells[item(s.question!)][ci(s.case)] };
+      if (s.case_one !== undefined) return { noul: s.observations!.some((o) => T.cells[item(o)][ci(s.case_one!)] !== T.cells[item(o)][ci(s.case_two!)]) ? 1 : 0 };
       if (s.observed !== undefined) { const v = new Set(surv(s.observed).map((i) => T.target[i])); return { choice: v.size === 1 ? [...v][0] : 'cannot_tell' }; }
       const sv = surv(s.observed_so_far);
       if (/already settled/.test(q.instructions)) return { noul: new Set(sv.map((i) => T.target[i])).size <= 1 ? 1 : 0 };
@@ -27,7 +27,7 @@ function truthful(t: Trial): AskMany {
       if (/within the budget/.test(q.instructions)) return { noul: bestTree(T, t.permitted, t.budget).n === t.cases.length ? 1 : 0 };
       const used = Object.keys(s.observed_so_far ?? {}).map(item);
       const b = bestTree(T, t.permitted, t.budget - used.length, sv, used);
-      return { noul: b.tree?.item === item(s.observation) ? 1 : 0.1 };
+      return { noul: b.tree?.item === item(s.observation!) ? 1 : 0.1 };
     });
 }
 

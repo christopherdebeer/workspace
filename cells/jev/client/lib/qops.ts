@@ -863,3 +863,254 @@ export async function runJev(w: World2, sk: Skin, promos: Promo[], ask: Ask1, o:
   }
   return { result: 'unresolved', edits: budget, tests: budget, calls, trace };
 }
+
+/* ── experiment B: several constructions grown in parallel ──────────── */
+
+type Comp = { xs: Expr[]; g?: string[]; e: Expr };
+const tuplesOf = (xs: Expr[], k: number): Expr[][] => {
+  let t: number[][] = [[]];
+  for (let i = 0; i < k; i++) t = t.flatMap((a) => xs.map((_, j) => j).filter((j) => !a.includes(j)).map((j) => [...a, j]));
+  return t.map((a) => a.map((j) => xs[j]));
+};
+/** every way to apply `op` to the building blocks V that gives a question not in `seen`. */
+function completions(op: string, V: Expr[], seen: Set<string>, promos: Promo[]): Comp[] {
+  const Y = V.filter(yn);
+  let c: Comp[] = [];
+  if (op === 'compare') c = tuplesOf(V, 2).filter(([x, y]) => space(x) === space(y)).map((xs) => ({ xs, e: eq(xs[0], xs[1]) }));
+  else if (op === 'count') c = [...tuplesOf(Y, 2), ...tuplesOf(Y, 3)].map((xs) => ({ xs, e: count(...xs) }));
+  else if (op === 'group') c = V.filter((v) => answers(v).length >= 3).flatMap((x) => groupings(x).map((g) => ({ xs: [x], g, e: group(x, g) })));
+  else if (op === 'restrict') c = tuplesOf(V, 2).filter(([x, y]) => x.op !== 'restrict' && yn(y)).map((xs) => ({ xs, e: restrict(xs[0], xs[1]) }));
+  else {
+    const p = promos.find((q) => q.id === op);
+    if (p && Y.length >= p.k) c = tuplesOf(Y, p.k).map((xs) => ({ xs, e: applyPromo(p, xs) }));
+  }
+  return c.filter((x) => !seen.has(key(x.e)));
+}
+const ranked = (a: Ans) => Object.entries(a.probabilities ?? (a.choice ? { [a.choice]: 1 } : {})).sort((x, y) => y[1] - x[1]);
+/** total example pairs that need telling apart. */
+export const pairsToSplit = (ex: World2['examples']) => {
+  let n = 0;
+  for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) if (ex[i].t !== ex[j].t) n++;
+  return n;
+};
+export interface Proposal {
+  op: string;
+  p: number;
+  e: string;
+  explore?: boolean;
+}
+export interface ParRun extends JevRun {
+  proposals: Proposal[];
+}
+/** Each round: Jev's two most probable operations, two constructions each (branching on the first
+    choice that has two options), all tested against the examples; the two that tell apart the most
+    example pairs become building blocks. No "keep" judgement. Budget is in tests. */
+export async function runJevParallel(w: World2, sk: Skin, promos: Promo[], ask: Ask1, o: { tests?: number; neglected?: (round: number) => string | null } = {}): Promise<ParRun> {
+  const budget = o.tests ?? 24;
+  const V = w.items.map(obs);
+  const seen = new Set(V.map(key));
+  const notKept: Expr[] = [];
+  const trace: string[] = [];
+  const proposals: Proposal[] = [];
+  const total = pairsToSplit(w.examples);
+  let calls = 0,
+    tests = 0;
+  const A: Ask1 = async (s, q, l) => (calls++, ask(s, q, l));
+  const idOf = (e: Expr) => {
+    const i = V.findIndex((v) => key(v) === key(e));
+    return i < w.items.length ? `o${i + 1}` : `b${i - w.items.length + 1}`;
+  };
+  const base = () => ({
+    target: w.desc,
+    observations: Object.fromEntries(w.items.map((it, i) => [`o${i + 1}`, text(obs(it), sk)])),
+    built_so_far: Object.fromEntries(V.slice(w.items.length).map((e, i) => [`b${i + 1}`, { question: text(e, sk), tells_apart: `${separates(e, w.examples)} of the ${total} pairs of example cases that have different target values` }])),
+    examples: w.examples.map((x, i) => ({ case: i + 1, ...Object.fromEntries(w.items.map((it, k) => [`o${k + 1}`, x.w[it] ? 'yes' : 'no'])), target: x.t })),
+    ...(notKept.length ? { tested_and_not_kept: notKept.slice(-8).map((e) => text(e, sk)) } : {}),
+  });
+  /** finish a construction for `op` from a pool of completions; `width` candidates by branching at the first real choice. */
+  const build = async (op: string, opText: string, pool0: Comp[], width: number): Promise<Expr[]> => {
+    const out: Expr[] = [];
+    let branched = false;
+    const go = async (pool: Comp[], xs: Expr[], n: number): Promise<void> => {
+      if (out.length >= width) return;
+      const ext = pool.filter((c) => c.xs.length >= n);
+      const canEnd = pool.some((c) => c.xs.length === n - 1);
+      if (!ext.length) {
+        // operands done; a grouping may remain to be chosen
+        let fin = pool.filter((c) => c.xs.length === xs.length);
+        if (op === 'group' && fin.length > 1) {
+          const x = xs[0];
+          const rest = (g: string[]) => answers(x).filter((v) => !g.includes(v));
+          const a = await A({ ...base(), operation: OPS.group, question_to_group: text(x, sk) }, { type: 'choice', instructions: `${GOAL} Which grouping of this question's answers should the new yes/no question use?`, criteria: Object.fromEntries(fin.map((c, i) => [`g${i + 1}`, `yes when the answer is ${c.g!.join(' or ')}; no when it is ${rest(c.g!).join(' or ')}`])) }, 'grouping');
+          const order = ranked(a).map(([k]) => fin[Number(k.slice(1)) - 1]).filter(Boolean);
+          const take = branched ? 1 : Math.min(width - out.length, 2);
+          branched = true;
+          fin = (order.length ? order : fin).slice(0, take);
+        } else fin = fin.slice(0, 1);
+        for (const c of fin) if (out.length < width && !out.some((e) => key(e) === key(c.e))) out.push(c.e);
+        return;
+      }
+      const cands = [...new Map(ext.map((c) => [key(c.xs[n - 1]), c.xs[n - 1]])).values()];
+      let picks: Array<Expr | 'done'>;
+      if (cands.length === 1 && !canEnd) picks = [cands[0]];
+      else {
+        const crit: Record<string, string> = { ...Object.fromEntries(cands.map((c) => [idOf(c), text(c, sk)])), ...(canEnd ? { done: 'no further operand: use just these' } : {}) };
+        const a = await A({ ...base(), operation: opText, operands_chosen: xs.map((x) => text(x, sk)) }, { type: 'choice', instructions: `${GOAL} The chosen operation needs its operands. Which existing question should be operand number ${n}?`, criteria: crit }, 'operand');
+        const order = ranked(a).map(([k]) => (k === 'done' ? ('done' as const) : cands.find((c) => idOf(c) === k))).filter((x): x is Expr | 'done' => !!x);
+        const take = branched ? 1 : 2;
+        branched = true;
+        picks = (order.length ? order : [cands[0]]).slice(0, take);
+      }
+      for (const pk of picks) {
+        if (pk === 'done') await go(pool.filter((c) => c.xs.length === n - 1), xs, 99);
+        else {
+          const k = key(pk);
+          await go(ext.filter((c) => key(c.xs[n - 1]) === k), [...xs, pk], n + 1);
+        }
+      }
+    };
+    await go(pool0, [], 1);
+    return out.slice(0, width);
+  };
+  for (let round = 1; tests < budget; round++) {
+    const C: Record<string, Comp[]> = {};
+    for (const op of [...(Object.keys(OPS) as string[]), ...promos.map((p) => p.id)]) {
+      const c = completions(op, V, seen, promos);
+      if (c.length) C[op] = c;
+    }
+    if (!Object.keys(C).length) break;
+    const ptext = (p: Promo) => ('sem' in p ? promoText2(p as Promo2) : promoText(p));
+    const crit: Record<string, string> = Object.fromEntries(Object.keys(C).map((op) => [op, OPS[op as OpName] ?? ptext(promos.find((p) => p.id === op)!)]));
+    crit.stop = 'stop: no question built from these observations can settle the target';
+    const a = await A(base(), { type: 'choice', instructions: `${GOAL} Which operation should be applied next?`, criteria: crit }, 'operation');
+    const order = ranked(a).filter(([k]) => k in crit);
+    if (!order.length || order[0][0] === 'stop') {
+      trace.push(`${round}: stop`);
+      return { result: 'stopped', edits: round - 1, tests, calls, trace, proposals };
+    }
+    let ops = order.filter(([k]) => k !== 'stop').slice(0, 2);
+    const forced = o.neglected?.(round);
+    if (forced && C[forced] && !ops.some(([k]) => k === forced)) ops = [ops[0], [forced, order.find(([k]) => k === forced)?.[1] ?? 0]];
+    const cands: Array<{ e: Expr; op: string; p: number; explore: boolean }> = [];
+    const room = Math.min(4, budget - tests);
+    for (const [op, p] of ops) {
+      const width = Math.min(ops.length === 1 ? room : 2, room - cands.length);
+      if (width <= 0) break;
+      for (const e of await build(op, crit[op], C[op], width)) if (!cands.some((c) => key(c.e) === key(e))) cands.push({ e, op, p, explore: op === forced });
+    }
+    if (!cands.length) break;
+    const fits: Array<{ e: Expr; m: Map<string, string> }> = [];
+    for (const c of cands) {
+      tests++;
+      seen.add(key(c.e));
+      proposals.push({ op: c.op, p: c.p, e: key(c.e), ...(c.explore ? { explore: true } : {}) });
+      const m = fit(c.e, w.examples);
+      if (m) fits.push({ e: c.e, m });
+    }
+    if (fits.length) {
+      const best = fits.sort((x, y) => leaves(x.e).length - leaves(y.e).length || size(x.e) - size(y.e))[0];
+      trace.push(`${round}: ${cands.map((c) => `${c.op}→${key(c.e)}`).join(' | ')} · fits ${key(best.e)}`);
+      return { ...finish(w, best.e, best.m, round, tests), calls, trace, proposals };
+    }
+    const scored = cands.map((c) => ({ ...c, s: separates(c.e, w.examples) })).sort((x, y) => y.s - x.s || leaves(x.e).length - leaves(y.e).length);
+    const kept = scored.filter((c) => c.s > 0).slice(0, 2);
+    for (const c of kept) V.push(c.e);
+    for (const c of scored) if (!kept.includes(c)) notKept.push(c.e);
+    trace.push(`${round}: ${scored.map((c) => `${c.op}→${key(c.e)} [${c.s}${kept.includes(c) ? ' kept' : ''}]`).join(' | ')}`);
+  }
+  return { result: 'unresolved', edits: 0, tests, calls, trace, proposals };
+}
+/** the same rounds and the same selection, with four random new constructions instead of Jev's. */
+export function runRandomParallel(w: World2, r: () => number, budget = 24): Outcome {
+  const V = w.items.map(obs);
+  const seen = new Set(V.map(key));
+  let tests = 0;
+  for (let round = 1; tests < budget; round++) {
+    const all = (Object.keys(OPS) as string[]).flatMap((op) => completions(op, V, seen, []));
+    const uniq = [...new Map(all.map((c) => [key(c.e), c.e])).values()];
+    const cands = shuffle(r, uniq).slice(0, Math.min(4, budget - tests));
+    if (!cands.length) break;
+    const fits: Array<{ e: Expr; m: Map<string, string> }> = [];
+    for (const e of cands) {
+      tests++;
+      seen.add(key(e));
+      const m = fit(e, w.examples);
+      if (m) fits.push({ e, m });
+    }
+    if (fits.length) {
+      const best = fits.sort((x, y) => leaves(x.e).length - leaves(y.e).length || size(x.e) - size(y.e))[0];
+      return finish(w, best.e, best.m, round, tests);
+    }
+    const kept = cands.map((e) => ({ e, s: separates(e, w.examples) })).sort((x, y) => y.s - x.s || leaves(x.e).length - leaves(y.e).length).filter((c) => c.s > 0).slice(0, 2);
+    for (const c of kept) V.push(c.e);
+  }
+  return { result: 'unresolved', edits: 0, tests };
+}
+
+/* vocabulary with a record: merged by meaning, with what it cost and whether it paid */
+
+export interface Promo2 extends Promo {
+  tried: number;
+  helped: number;
+  helpedOn: string[];
+  notOn: string[];
+  sem: string;
+}
+/** a construction's truth table over its holes, the same for any renaming of the holes. */
+export function semKey(tpl: Expr, k: number): string {
+  const holes = range(k).map((i) => `#${i}`);
+  const W = allWorlds(holes);
+  const perms = (xs: string[]): string[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => perms([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])));
+  let best = '';
+  for (const p of perms(holes)) {
+    const s = W.map((w) => evalE(tpl, Object.fromEntries(holes.map((h, i) => [h, w[p[i]]])))).join(',');
+    if (!best || s < best) best = s;
+  }
+  return `${k}:${answers(tpl).join('|')}:${best}`;
+}
+export function promote2(store: Map<string, Promo2>, solution: Expr, desc: string, clock: number) {
+  const seenK = new Set<string>();
+  for (const s of subs(solution)) {
+    if (size(s) < 2) continue;
+    const { tpl, k } = template(s);
+    if (k > 4) continue;
+    const sem = semKey(tpl, k);
+    if (seenK.has(sem)) continue;
+    seenK.add(sem);
+    const p = store.get(sem) ?? { id: '', tpl, k, uses: 0, contexts: [], born: clock, tried: 0, helped: 0, helpedOn: [], notOn: [], sem };
+    if (size(tpl) < size(p.tpl)) p.tpl = tpl; // of two with the same meaning, keep the smaller construction
+    p.uses++;
+    if (p.contexts.length < 3 && !p.contexts.includes(desc)) p.contexts.push(desc);
+    store.set(sem, p);
+  }
+}
+export const retired = (p: Promo2) => p.tried >= 4 && p.helped / p.tried < 0.25;
+export function held2(store: Map<string, Promo2>, max = 4): Promo2[] {
+  return [...store.values()]
+    .filter((p) => !retired(p))
+    .sort((a, b) => b.uses - a.uses || size(a.tpl) - size(b.tpl) || a.born - b.born)
+    .slice(0, max)
+    .map((p, i) => ({ ...p, id: `P${i + 1}` }));
+}
+/** record, for each held operation chosen in a world, whether what it built was part of the answer. */
+export function recordUse(store: Map<string, Promo2>, heldNow: Promo2[], run: ParRun, desc: string) {
+  const ans = run.solution ? new Set(subs(run.solution).map(key)) : new Set<string>();
+  for (const p of heldNow) {
+    const mine = run.proposals.filter((x) => x.op === p.id);
+    if (!mine.length) continue;
+    const s = store.get(p.sem)!;
+    const helped = mine.some((x) => ans.has(x.e));
+    s.tried++;
+    if (helped) s.helped++;
+    const list = helped ? s.helpedOn : s.notOn;
+    if (!list.includes(desc)) list.push(desc);
+    if (list.length > 3) list.shift();
+  }
+}
+export function promoText2(p: Promo2): string {
+  const t = text(subst(p.tpl, Object.fromEntries(range(p.k).map((i) => [`#${i}`, obs(`X${i + 1}`)]))), HOLE);
+  const rec = p.tried ? ` Chosen in ${p.tried} earlier case${p.tried > 1 ? 's' : ''}, part of the answer in ${p.helped}.` : '';
+  const on = p.helpedOn.length ? ` Part of the answer for: ${p.helpedOn.map((c) => `"${c}"`).join('; ')}.` : p.contexts.length ? ` Part of the answer for: ${p.contexts.map((c) => `"${c}"`).join('; ')}.` : '';
+  const off = p.notOn.length ? ` Chosen but not part of the answer for: ${p.notOn.map((c) => `"${c}"`).join('; ')}.` : '';
+  return `a ready-made construction over ${p.k} existing yes/no questions X1…X${p.k}: ${t}. It needs ${p.k} observations.${rec}${on}${off}`;
+}

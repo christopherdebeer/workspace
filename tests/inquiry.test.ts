@@ -141,13 +141,14 @@ describe('records', () => {
     expect(episodeText(c, 'order')).toMatch(/order thing/);
   });
   test('only the inquiry record differs between learners, and only for what the teacher named', () => {
-    const u = reading(c, 'order', 'unaided', seeds, null) as any, k = reading(c, 'order', 'catalogue', seeds, null) as any, w = reading(c, 'order', 'worked', seeds, null) as any;
+    type Rec = { case: string; inquiry: { test: string; teachers_question?: string; teachers_worked_example?: { waste: string }; composed_from_teachers_examples?: unknown[] } };
+    const u = reading(c, 'order', 'unaided', seeds, null) as unknown as Rec, k = reading(c, 'order', 'catalogue', seeds, null) as unknown as Rec, w = reading(c, 'order', 'worked', seeds, null) as unknown as Rec;
     expect(u.case).toBe(k.case);
     expect(Object.keys(u.inquiry)).toEqual(['test']);
     expect(k.inquiry.teachers_question).toBe('q order');
-    expect(w.inquiry.teachers_worked_example.waste).toBe('w');
+    expect(w.inquiry.teachers_worked_example!.waste).toBe('w');
     for (const h of ['none', 'order+start'] as Hyp[]) expect(reading(c, h, 'catalogue', seeds, null)).toEqual(reading(c, h, 'unaided', seeds, null));
-    expect((reading(c, 'order+start', 'worked', seeds, null) as any).inquiry.composed_from_teachers_examples.length).toBe(2);
-    expect((reading(c, 'none', 'worked', seeds, null) as any).inquiry).toEqual(u.inquiry.test ? { test: procedure(c, 'none') } : {});
+    expect((reading(c, 'order+start', 'worked', seeds, null) as unknown as Rec).inquiry.composed_from_teachers_examples!.length).toBe(2);
+    expect((reading(c, 'none', 'worked', seeds, null) as unknown as Rec).inquiry).toEqual({ test: procedure(c, 'none') });
   });
 });

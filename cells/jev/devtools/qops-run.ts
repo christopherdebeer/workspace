@@ -14,6 +14,7 @@ import {
   instances, diagItems, DIAG_PROMPT, text, answers, NA, settlesS, equivalentS, informativeS, constant,
   stream, heldout, held, promote, givenPromos, promoText, runJev, runRandom, runEnum, runGreedy, rng,
   obs, fit, correct, key, size, legal, evalE, form, leaves,
+  type Promo2, type ParRun, runJevParallel, runRandomParallel, promote2, held2, recordUse, promoText2, retired, subs,
 } from '../client/lib/qops';
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; pid: number; exit(n: number): never };
@@ -348,6 +349,111 @@ async function main() {
     return report(S, H);
   }
   if (cmd === 'o2-report') return report(S, H);
+  /* ── experiment B: parallel construction ─────────────────────────── */
+  if (cmd === 'b') {
+    const ask: Ask1 = async (state, q, label) => ((await A.ask([{ state, questions: { d: q } as Questions }], label))[0].d ?? {}) as never;
+    const pool = async <T,>(xs: T[], n: number, f: (x: T) => Promise<unknown>) => {
+      for (let i = 0; i < xs.length; i += n) await Promise.all(xs.slice(i, i + n).map(f));
+    };
+    const out: Record<string, Record<string, unknown>> = existsSync(`${dir}/b-results.json`) ? J('b-results.json').jev : {};
+    const slim = (r: Outcome & Partial<ParRun>) => ({ ...r, solution: undefined, ...(r.solution ? { built: key(r.solution), leaves: leaves(r.solution).length } : {}) });
+    const put = (arm: string, w: World2, r: Outcome) => ((out[arm] ??= {})[w.id] = slim(r));
+    const log: string[] = [];
+    const store = new Map<string, Promo2>();
+    let clock = 0;
+    const show = (P: Promo2[]) => P.map((p) => `${p.id} [${key(p.tpl)}] uses ${p.uses} tried ${p.tried} helped ${p.helped}`).join('; ') || 'nothing';
+    const neglect = (P: Promo2[]) => (round: number) => (round % 3 === 0 && P.length ? [...P].sort((x, y) => (store.get(x.sem)?.tried ?? 0) - (store.get(y.sem)?.tried ?? 0) || x.id.localeCompare(y.id))[0].id : null);
+    for (let d = 1; d <= 6; d++) {
+      const P = held2(store);
+      log.push(`day ${d}: holds ${show(P)}`);
+      const day = S.filter((w) => w.day === d);
+      const res = new Map<string, ParRun>();
+      await pool(day, 8, async (w) => void res.set(w.id, await runJevParallel(w, skinOf(w), P, ask, { neglected: neglect(P) })));
+      for (const w of day) {
+        const r = res.get(w.id)!;
+        put('parallel retained stream', w, r);
+        recordUse(store, P, r, w.desc);
+        if (r.solution) promote2(store, r.solution, w.desc, clock++);
+      }
+      console.error(`retained day ${d} done · tokens ${tokens}`);
+    }
+    const learned = held2(store);
+    log.push(`after day 6: holds ${show(learned)}`);
+    log.push(`retired: ${[...store.values()].filter(retired).map((p) => `[${key(p.tpl)}] tried ${p.tried} helped ${p.helped}`).join('; ') || 'none'}`);
+    const given = givenPromos(S);
+    await pool(S, 8, async (w) => put('parallel reset stream', w, await runJevParallel(w, skinOf(w), [], ask)));
+    console.error(`reset stream done · tokens ${tokens}`);
+    for (const [arm, P, ng] of [['parallel retained', learned, neglect(learned)], ['parallel reset', [], undefined], ['parallel given', given, undefined]] as Array<[string, Promo[], ((r: number) => string | null) | undefined]>) {
+      await pool(H, 8, async (w) => put(`${arm} held`, w, await runJevParallel(w, skinOf(w), P, ask, { neglected: ng })));
+      console.error(`${arm} held done · tokens ${tokens}`);
+      W('b-results.json', { jev: out });
+    }
+    await pool(H, 8, async (w) => put('sequential reset held', w, await runJev(w, skinOf(w), [], ask, { described: true, budget: 24, norepeat: true })));
+    console.error(`sequential held done · tokens ${tokens}`);
+    const seeds = 20;
+    const base: Record<string, Record<string, unknown[]>> = { randomParallel: {}, random24: {}, enum24: {}, enum80: {} };
+    for (let sd = 0; sd < seeds; sd++)
+      for (const w of [...S, ...H]) {
+        (base.randomParallel[w.id] ??= []).push(slim(runRandomParallel(w, rng(900 + sd * 131 + w.id.length))));
+        (base.random24[w.id] ??= []).push(slim(runRandom(w, [], rng(300 + sd), 24)));
+        (base.enum24[w.id] ??= []).push(slim(runEnum(w, rng(500 + sd), 24)));
+        (base.enum80[w.id] ??= []).push(slim(runEnum(w, rng(500 + sd), 80)));
+      }
+    W('b-results.json', { jev: out, base, log, tokens, promos: { learned: learned.map((p) => ({ id: p.id, tpl: key(p.tpl), k: p.k, uses: p.uses, tried: p.tried, helped: p.helped, text: promoText2(p) })), given: given.map((p) => ({ id: p.id, tpl: key(p.tpl), uses: p.uses })) } });
+    console.log(log.join('\n'));
+    return;
+  }
+  if (cmd === 'b-report') {
+    const R = J('b-results.json') as { jev: Record<string, Record<string, Outcome & { calls?: number; built?: string; leaves?: number; proposals?: Array<{ op: string; p: number; e: string; explore?: boolean }>; trace?: string[] }>>; base: Record<string, Record<string, Array<Outcome & { leaves?: number }>>>; log: string[]; promos: { learned: Array<Record<string, unknown>> } };
+    const solv = H.filter((w) => w.kind !== 'control'), ctl = H.filter((w) => w.kind === 'control');
+    type F = (w: World2) => Array<{ result: string; tests?: number; leaves?: number }>;
+    const rate = (ws: World2[], f: F, res: string) => { let a = 0, b = 0; for (const w of ws) for (const o of f(w)) (b++, (a += o.result === res ? 1 : 0)); return pct(a, b); };
+    const meanOf = (ws: World2[], f: F, g: (o: { result: string; tests?: number; leaves?: number }, w: World2) => number | null) => { const v: number[] = []; for (const w of ws) for (const o of f(w)) { const x = g(o, w); if (x !== null) v.push(x); } return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : '–'; };
+    const rows: Array<[string, F]> = [
+      ['Jev parallel, retained', (w) => [R.jev['parallel retained held'][w.id]]], ['Jev parallel, reset', (w) => [R.jev['parallel reset held'][w.id]]], ['Jev parallel, given', (w) => [R.jev['parallel given held'][w.id]]],
+      ['Jev sequential, reset', (w) => [R.jev['sequential reset held'][w.id]]],
+      ['Random proposals, same selection', (w) => R.base.randomParallel[w.id]], ['Random edits, 24', (w) => R.base.random24[w.id]], ['Enumeration, 24 tests', (w) => R.base.enum24[w.id]], ['Enumeration, 80 tests', (w) => R.base.enum80[w.id]],
+    ];
+    console.log(`HELD-OUT, ${solv.length} solvable worlds and ${ctl.length} controls, 24 tests`);
+    console.log(`${'arm'.padEnd(34)} right wrong unres  stop | seen parts  new | controls stopped | tests used · extra observations in right answers`);
+    for (const [name, f] of rows)
+      console.log(`${name.padEnd(34)} ${rate(solv, f, 'right')}  ${rate(solv, f, 'wrong')}  ${rate(solv, f, 'unresolved')}  ${rate(solv, f, 'stopped')} | ${['seen', 'parts', 'new'].map((k) => rate(solv.filter((w) => w.kind === k), f, 'right')).join('  ')} | ${rate(ctl, f, 'stopped')}             | ${meanOf(solv, f, (o) => o.tests ?? null)} · ${meanOf(solv, f, (o, w) => (o.result === 'right' && o.leaves !== undefined ? o.leaves - leaves(w.target).length : null))}`);
+    console.log(`\nSTREAM, right by day (7 solvable worlds a day)`);
+    const sr: Array<[string, F]> = [['Jev parallel, retained', (w) => [R.jev['parallel retained stream'][w.id]]], ['Jev parallel, reset', (w) => [R.jev['parallel reset stream'][w.id]]], ['Random proposals, same selection', (w) => R.base.randomParallel[w.id]], ['Enumeration, 24 tests', (w) => R.base.enum24[w.id]]];
+    for (const [name, f] of sr) console.log(`${name.padEnd(34)} ${[1, 2, 3, 4, 5, 6].map((d) => rate(S.filter((w) => w.day === d && w.kind !== 'control'), f, 'right')).join(' ')}   all ${rate(S.filter((w) => w.kind !== 'control'), f, 'right')} · wrong ${rate(S.filter((w) => w.kind !== 'control'), f, 'wrong')} · controls stopped ${rate(S.filter((w) => w.kind === 'control'), f, 'stopped')}`);
+    console.log(`\nBY TARGET SIZE (edits in the target), right — stream and held-out solvable together`);
+    const allS = [...S, ...H].filter((w) => w.kind !== 'control');
+    const sizes = [...new Set(allS.map((w) => size(w.target)))].sort();
+    const jr = (arm: string): F => (w) => [R.jev[`${arm} ${w.day ? 'stream' : 'held'}`][w.id]];
+    for (const [name, f] of [['Jev parallel, retained', jr('parallel retained')], ['Jev parallel, reset', jr('parallel reset')], ['Random proposals, same selection', (w: World2) => R.base.randomParallel[w.id]]] as Array<[string, F]>)
+      console.log(`${name.padEnd(34)} ${sizes.map((z) => `${z}: ${rate(allS.filter((w) => size(w.target) === z), f, 'right')} (n=${allS.filter((w) => size(w.target) === z).length})`).join(' · ')}`);
+    console.log(`\nSTOPS: on controls (justified: two examples clash) and on solvable worlds (false stops), stream and held-out together`);
+    for (const arm of ['parallel retained', 'parallel reset']) {
+      const all = [...S, ...H];
+      const st = (ws: World2[]) => ws.filter((w) => R.jev[`${arm} ${w.day ? 'stream' : 'held'}`][w.id].result === 'stopped').length;
+      console.log(`${arm.padEnd(34)} controls stopped ${st(all.filter((w) => w.kind === 'control'))}/${all.filter((w) => w.kind === 'control').length} · false stops ${st(all.filter((w) => w.kind !== 'control'))}/${all.filter((w) => w.kind !== 'control').length}`);
+    }
+    console.log(`\nEXPECTATION AGAINST OUTCOME: Jev's probability for an operation when it was proposed, and how often what it built was part of the answer (all parallel arms)`);
+    const agg: Record<string, { n: number; p: number; hit: number }> = {};
+    for (const [arm, ws] of Object.entries(R.jev)) {
+      if (!arm.startsWith('parallel')) continue;
+      for (const o of Object.values(ws)) {
+        const ans = new Set<string>();
+        if (o.built) { const stack = [o.built]; ans.add(o.built); void stack; }
+        for (const pr of o.proposals ?? []) {
+          const k = /^P\d/.test(pr.op) ? (arm.includes('given') ? 'given operation' : pr.explore ? 'held operation (neglected slot)' : 'held operation') : pr.op;
+          const a = (agg[k] ??= { n: 0, p: 0, hit: 0 });
+          a.n++; a.p += pr.p; a.hit += o.built && (o.built === pr.e || o.built.includes(pr.e)) ? 1 : 0;
+        }
+      }
+    }
+    for (const [k, a] of Object.entries(agg)) console.log(`${k.padEnd(34)} proposed ${String(a.n).padStart(4)} · mean probability ${(a.p / a.n).toFixed(2)} · part of the answer ${pct(a.hit, a.n)}`);
+    const calls = (arm: string) => Object.values(R.jev[arm]).reduce((a, o) => a + (o.calls ?? 0), 0);
+    console.log(`\nJev calls: ${Object.keys(R.jev).map((a) => `${a} ${calls(a)} (${Math.round(calls(a) / Object.keys(R.jev[a]).length)} a world)`).join(' · ')}`);
+    console.log(`\nVOCABULARY\n${R.log.join('\n')}`);
+    return;
+  }
+
   throw new Error(`unknown command ${cmd}`);
 
   function parseLLM(x: unknown, w: World2): Expr | 'stop' | null {
