@@ -10,6 +10,7 @@ import {earthFrom} from './imu.mjs';
 import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
 import {run, ensureModel, HZ, SECONDS} from './single-worker.mjs';
+import {gpuProbeSection, wireGpuProbe} from './gpu-probe.mjs';
 import {readOptions, urlSync, spawnWorker, markNav, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
 
 const PLAY = 25;
@@ -58,6 +59,7 @@ export function startSingleStage(doc = document) {
     <section><h3>Last 10 s</h3><canvas class="trace" aria-label="Thumb, index and grasp over the last ten seconds, true and estimated"></canvas>
       <p class="hint"><i class="sw truth"></i>truth <i class="sw est"></i>estimate · 0 open, 1 closed</p></section>
     <section><h3>Readout</h3><table><thead><tr><th class="rowname">coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody class="coords"></tbody></table><p class="stats"></p></section>
+    ${gpuProbeSection}
     <section class="about"><h3>What this is</h3>
       <p>The default estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions with unseen rigs, with a loss on how the hand changes as well as where it is. It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. Fingers it is unsure of (σ above about .17) are drawn faint, fading to a quarter by σ .28; set “Uncertain fingers” to draw every finger alike. It was trained with rings on the back of the fingers only. <a href="/simcap/a/2026-12-16-sequence-benchmark.md">Benchmark</a>.</p>
       <p>The filter: one magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error, tinted on the estimated fingers.</p>
@@ -105,6 +107,7 @@ export function startSingleStage(doc = document) {
   wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask});
   // (the gate only changes the drawing: no new session)
   const gateSel = sheetEl.querySelector('select[data-k="gate"]'); if (gateSel) gateSel.onchange = () => { opt.gate = gateSel.value; sync(); show(true); };
+  wireGpuProbe(sheetEl, doc.body.dataset.assets ?? '');
   const playback = player({doc, sheetEl, onScrub: (v) => { if (fr) { i = v; show(true); } }});
 
   // ─── a frame: the stage's hands, the meters, the readouts ───
