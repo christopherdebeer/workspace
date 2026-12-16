@@ -1201,6 +1201,73 @@ Jev's picks.
 - **Between:** promising only with learning. Report top-3, which is what an
   online learner would refine.
 
+### Aside, results: Jev can rank the decisive question, not yet pick it
+
+**Labelling.** The labeller found 17 of 124 cases (all of them "what was
+planned or forecast" questions) where no kind in the library is decisive.
+What those cases need is the kind of claim each record makes (plan,
+forecast or observation), which is round 6's `modality`. The library
+was missing a kind. That counts against the library, not against Jev's
+choice. The figures below cover the other 107 cases.
+
+**Summary, 107 cases:**
+
+| family | n | top-1 | top-3 | heuristic | chance |
+|---|---|---|---|---|---|
+| all | 107 | **41%** (90% CI 34–49) | **71%** | 36% | 4.5% |
+| can-ship | 70 | 36% | 59% | 36% | 3.8% |
+| three-questions | 13 | 77% | 100% | 62% | 6.5% |
+| correction | 16 | 31% | 88% | 0% | 4.4% |
+| mixed | 8 | 50% | 100% | 62% | 7.1% |
+
+**Can-ship variants, top-1:**
+
+| variant | top-1 |
+|---|---|
+| a, both versions tolerate | 5/14 |
+| b, depends which is live | 8/14 |
+| c, neither tolerates | 5/14 |
+| d, later record settles | 7/14 |
+| e, consumer may not read it | **0/14** |
+
+**Verdict under the pre-registered rule: between.**
+- Top-1 of 41% is above the 30% bar but well short of 60%, and close to
+  the one-line heuristic (36%).
+- Jev does not pick the decisive question reliably on its first try.
+
+**Where it is strong:**
+- Top-3 of 71% is about 16× chance.
+- The first decisive candidate is ranked 0 in 44 cases and 1 in 20, and
+  within the top 10 in all but 13 cases.
+- On the correction family, top-3 is 88% where the heuristic scores 0%,
+  so Jev recognises a question kind when the case calls for one.
+
+**Where it misses:**
+- Variant e, where the consumer may not read the message: Jev never
+  ranks `applies` first, and instead asks which version is live.
+- It over-picks `current` and `property`. Of its top-1 picks, 42 are
+  `current` and 27 `property`. It picks `agree` twice, against 16
+  decisive `agree` labels.
+
+**What this means for the user's model:**
+- The meta-question works as a ranker, not a picker. That is the
+  shape online learning fits.
+- Keep a top-k frontier and ask the top few candidates, with
+  `would_change` deciding whether to go on. A per-kind prior (for
+  example, more weight on `applies` and `agree`) should then be learned
+  from which picks actually settled cases.
+- The library must grow: the 17 plan/forecast cases need a `modality`
+  kind.
+- The library worked with no generator. Naming kind × mention
+  candidates in code covered the open dimension in 107 of 124 cases,
+  the very thing round 6's `still_possible` could not name.
+- Not yet tested: whether asking the top-3 and composing their answers
+  beats the seed end to end.
+
+**Cost:** about 475k Jev tokens (one choice call per case), about $0.02.
+**Files:** candidates, gold, picks, score script and output are in
+`cells/jev/devtools/meta-results/`.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
