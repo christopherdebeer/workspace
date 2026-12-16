@@ -1,0 +1,21 @@
+A top prob         base acc 56% AUROC 0.77 | sel acc @25/50/75%: 90% 74% 68% | held-out coverage at 90% target: median 28% [13%-45%], held-out acc of kept 87%
+B margin           base acc 56% AUROC 0.75 | sel acc @25/50/75%: 94% 76% 66% | held-out coverage at 90% target: median 26% [14%-40%], held-out acc of kept 88%
+C agreement        base acc 56% AUROC 0.79 | sel acc @25/50/75%: 90% 81% 66% | held-out coverage at 90% target: median 28% [11%-47%], held-out acc of kept 89%
+    agree=4: n=74 acc 74% | gold-unresolved 9, overclaimed 8 | families {'can-ship': 35, 'three-questions': 22, 'correction': 12, 'mixed': 5}
+    agree=3: n=17 acc 29% | gold-unresolved 9, overclaimed 7 | families {'can-ship': 12, 'three-questions': 3, 'correction': 1, 'mixed': 1}
+    agree=2: n=11 acc 36% | gold-unresolved 5, overclaimed 3 | families {'can-ship': 7, 'three-questions': 2, 'correction': 2}
+    agree=1: n=22 acc 27% | gold-unresolved 12, overclaimed 7 | families {'can-ship': 16, 'three-questions': 3, 'correction': 1, 'mixed': 2}
+E agree/best arm   base acc 64% AUROC 0.70 | sel acc @25/50/75%: 90% 81% 69% | held-out coverage at 90% target: median 27% [11%-46%], held-out acc of kept 89%
+    agree=4: n=74 acc 74% | gold-unresolved 9, overclaimed 8 | families {'can-ship': 35, 'three-questions': 22, 'correction': 12, 'mixed': 5}
+    agree=3: n=25 acc 40% | gold-unresolved 14, overclaimed 9 | families {'can-ship': 17, 'three-questions': 6, 'mixed': 2}
+    agree=2: n=14 acc 50% | gold-unresolved 5, overclaimed 2 | families {'can-ship': 9, 'three-questions': 2, 'correction': 2, 'mixed': 1}
+    agree=1: n=11 acc 64% | gold-unresolved 7, overclaimed 0 | families {'can-ship': 9, 'correction': 2}
+  plain p_top 0-0.5: n=15 acc 33%
+  plain p_top 0.5-0.7: n=49 acc 41%
+  plain p_top 0.7-0.9: n=30 acc 57%
+  plain p_top 0.9-1.01: n=30 acc 93%
+p_top>=0.9: n 30 right 28
+ variants {'can-ship/neither-tolerates': 6, 'three-questions/planned': 4, 'three-questions/actual': 7, 'three-questions/expected': 6, 'correction/without-correction': 4, 'correction/with-correction': 1, 'mixed': 2}
+ said {'answer': 24, 'conflicting': 5, 'unresolved': 1}
+ wrong: [('t03-a', 'unresolved', '1.8'), ('t06-b', 'unresolved', '2.0.0')]
+ share of each family kept {'can-ship': '6/70', 'three-questions': '17/30', 'correction': '5/16', 'mixed': '2/8'}

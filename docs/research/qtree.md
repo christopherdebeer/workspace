@@ -1603,6 +1603,63 @@ labeller's picks are excluded, since they are not available in use.
   90% accuracy.
 - **Between:** report the curve; a cascade then needs a better signal.
 
+### Coverage check results: Jev knows its lookups, not its joins
+
+**Verdict under the pre-registered rule: between.** The signals rank well
+enough (AUROC at or above 0.75), but held-out coverage at 90% accuracy is
+about 28%, under the 40% bar.
+
+| signal | base accuracy | AUROC | selective accuracy at 25 / 50 / 75% coverage | held-out coverage at 90% target (median, 10th–90th) | accuracy of kept, held out |
+|---|---|---|---|---|---|
+| A, top probability | 56% | 0.77 | 90 / 74 / 68% | 28% (13–45) | 87% |
+| B, margin | 56% | 0.75 | 94 / 76 / 66% | 26% (14–40) | 88% |
+| C, agreement of four arms | 56% | **0.79** | 90 / 81 / 66% | 28% (11–47) | 89% |
+| E, agreement on the best arm | 64% | 0.70 | 90 / 81 / 69% | 27% (11–46) | 89% |
+
+**Jev's top probability, plain call:**
+
+| top probability | cases | accurate |
+|---|---|---|
+| ≥ 0.9 | 30 | **93%** |
+| 0.7–0.9 | 30 | 57% |
+| 0.5–0.7 | 49 | 41% |
+| < 0.5 | 15 | 33% |
+
+**What the confident quarter is** (post-hoc description):
+- 28 of 30 right. That is the small language model's accuracy.
+- The two misses are t03-a and t06-b. Both language models made the same
+  two "errors", and one of them is an arguable gold answer.
+- By family: three-questions 17 of 30, correction 5 of 16, mixed 2 of 8,
+  can-ship **6 of 70**. All six can-ship cases are "neither version
+  tolerates it".
+- So the cases Jev can keep are the direct lookups. It is not confident
+  on the joins, and that is the correct signal: it gets them wrong.
+
+**Other observations:**
+- Agreement across arms adds little over the plain probability. When all
+  four arms agree (74 cases) accuracy is 74%, with 8 of 9 unresolved
+  cases overclaimed. Arms that share one judge share its errors.
+- Below 0.9 the probability is badly overconfident (0.7–0.9 is right 57%
+  of the time). Only the top band is safe to use.
+
+**What a cascade would buy on this mix.** Jev keeps about a quarter of
+cases at language-model accuracy, and the language model takes the rest.
+That saves roughly a quarter of the language-model calls with no loss of
+accuracy. It is a small prize here, because the set is three-fifths
+joins. On a mix of mostly lookups the kept share would be far higher:
+on the home-domain lookups in rounds 3–5, Jev alone scored 85–93%.
+
+**Where this leaves the programme:**
+- Jev is a calibrated judge for direct, single-record questions, and its
+  top probability says when it is on that ground.
+- Six rounds of question structure did not move it onto joins over an
+  unstated state. A language model does those in one pass.
+- The growing-library idea, as a way to make Jev answer what it cannot,
+  is answered for this kind of task: no. As a way to route (keep the
+  lookups, hand over the joins) it needs no library, only the top
+  probability.
+
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
