@@ -18,7 +18,7 @@ mod = {}; exec(compile(src, 'simcap-seqbench-train.py', 'exec'), mod)
 tr, te = mod['load']('train'), mod['load']('test')
 Ytr = tr['Y'].reshape(-1, mod['NOUT'])[tr['V'].ravel() > 0]
 stats = [Ytr[:, 5:24].mean(0), Ytr[:, 5:24].std(0) + 1e-3, Ytr[:, 24:39].mean(0), Ytr[:, 24:39].std(0) + 1e-3]
-net = mod['Net'](); state = torch.load(PT); net.load_state_dict(state); net.eval()
+net = mod['Net'](); ck = torch.load(PT); state = ck.get('state', ck); net.load_state_dict(state); net.eval()
 enc = lambda a: base64.b64encode(np.ascontiguousarray(a, dtype='<f4').tobytes()).decode()
 tensors = {k: dict(shape=list(v.shape), data=enc(v.numpy())) for k, v in state.items()}
 raw = b''.join(np.ascontiguousarray(v.numpy(), dtype='<f4').tobytes() for v in state.values())

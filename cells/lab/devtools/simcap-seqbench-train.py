@@ -133,10 +133,13 @@ stats = [Ytr[:, 5:24].mean(0), Ytr[:, 5:24].std(0) + 1e-3, Ytr[:, 24:39].mean(0)
 fams = [s['family'] for s in te['sess']]
 results = {'prior': score(np.broadcast_to(Ytr[:, :5].mean(0), te['Y'][..., :5].shape), np.broadcast_to(Ytr[:, :5].std(0), te['Y'][..., :5].shape), te, fams,
                           tips=np.zeros(te['Y'][..., 24:39].shape, np.float32), stats=stats),
-           'b3_nominal': score(te['b3nominal'], None, te, fams), 'b3_exact_rig': score(te['b3exact'], None, te, fams)}
+           **({'b3_nominal': score(te['b3nominal'], None, te, fams), 'b3_exact_rig': score(te['b3exact'], None, te, fams)} if 'b3nominal' in te else {})}
 logs, nulls = {}, {}
 for name in VARIANTS:
-    net, logs[name] = train_variant(name, tr, va, stats)
+    if os.environ.get('SIMCAP_LOAD'):            # score an existing checkpoint instead of training (same data, same stats)
+        net = Net(); ck = torch.load(os.environ['SIMCAP_LOAD']); net.load_state_dict(ck.get('state', ck)); net.eval(); logs[name] = [dict(loaded=os.environ['SIMCAP_LOAD'])]
+    else:
+        net, logs[name] = train_variant(name, tr, va, stats)
     Xte = torch.tensor(norm_in(te['X'], name == 'imuonly')); short = name == 'short'
     mu, sd = predict(net, Xte, short)
     results[name] = score(mu, sd, te, fams, tips=None if short else predict_tips(net, Xte), stats=stats)
@@ -148,7 +151,12 @@ for name in VARIANTS:
                              truthGap=np.round(yb - ya, 3).tolist(), estimateGap=np.round(mn[i + 1, k] - mn[i, k], 4).tolist(),
                              errB=np.round(mn[i + 1, k] - yb, 3).tolist(), sdB=np.round(sn[i + 1, k], 3).tolist()))
         nulls[name] = rows
-    torch.save(net.state_dict(), OUT.replace('.json', f'-{name}.pt'))
+    if not os.environ.get('SIMCAP_LOAD'): torch.save(dict(state=net.state_dict(), stats=[np.asarray(v).tolist() for v in stats]), OUT.replace('.json', f'-{name}.pt'))
+    if not short:                                # test predictions for devtools/simcap-seqbench-score.mjs: [S,T,44] flexion mean, sd, joints (°), tips (mm)
+        with torch.no_grad(): o = [net(Xte[i:i + 16]) for i in range(0, len(Xte), 16)]
+        mu_ = np.concatenate([a[0].numpy() for a in o]); sd_ = np.concatenate([(a[1] / 2).exp().numpy() for a in o])
+        jo_ = np.concatenate([a[2].numpy() for a in o]) * stats[1] + stats[0]; ti_ = np.concatenate([a[3].numpy() for a in o]) * stats[3] + stats[2]
+        np.concatenate([mu_, sd_, jo_, ti_], -1).astype('<f4').tofile(OUT.replace('.json', f'-{name}.pred.f32'))
     a = results[name]['all']; print('==', name, a, flush=True)
     json.dump(dict(date='2026-12-16', data=DATA, variants=VARIANTS, epochs=EPOCHS, seed=SEED, model='input MLP 10-128-128, GRU 2×192, head 192 → flexion mean+log-variance (Gaussian NLL), 19 joints and 15 tip coordinates (MSE, standardised); AdamW 2e-3 one-cycle, grad clip 1',
                    counts=dict(train=len(tr['sess']), val=len(va['sess']), test=len(te['sess'])), results=results, nullPaths=nulls, trainingLogs=logs,
