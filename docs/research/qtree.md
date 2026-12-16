@@ -2202,6 +2202,149 @@ with every decision closed.
   still allows.
 - The language-model comparison stays the bar: 96% in one call.
 
+## Seeded inquiry: what authority should a teacher's seed keep? (2026-12-16)
+
+**Source.** Two further notes from Astra.
+- The learner should acquire **ways of finding out**: questions kept as
+  records of what varies, what is held fixed, when asking is worthwhile,
+  what observation resolves it, and where it has paid or failed before.
+- **Seed it**, with a teacher's worked inquiries, each with a nearby case
+  where the same question wastes an observation. What matters is the
+  authority the seed keeps once experience arrives: examples to learn
+  from, or the definition of what can be asked.
+- Compare three learners with the same operations, observations and
+  budget: unaided, seeded with a catalogue, seeded with worked examples
+  it can take apart and recombine. Make the decisive trial a withheld
+  kind of inquiry all three could construct, and put a seeded habit where
+  it is counterproductive.
+
+**What the last run already says about this.** Outcome 2 was this
+comparison in miniature: no vocabulary, learned parts, and a perfect
+solver's catalogue. The catalogue added one world in 24, because Jev
+could not sequence a construction. So this design gives Jev only the job
+it measurably does, reading one candidate against one described case.
+Code chooses the experiments. A simulated world answers them. This is
+also the "search plus a reader" step proposed above.
+
+### Design (written before any run)
+
+**World: two runs.** A process was run twice and came out differently.
+The record shows three differences, one of each type:
+- **order**: two steps were done in the opposite order;
+- **start**: a condition before the run began was different;
+- **item**: something was swapped for another of the same nominal type.
+
+The hidden cause is one difference, two in combination (neither alone
+changes the outcome), or none of the recorded ones. That is seven
+candidate explanations.
+
+**Finding out.** A replay repeats run 2 with a chosen set of differences
+put back as in run 1. The outcome becomes run 1's exactly when every
+causal difference was put back. Replays are exact and cost one
+observation each. The budget is two.
+
+**Reading.** Each case has background sentences, written per domain by an
+independent agent:
+- sentences that make a difference plausibly matter ("live") or not
+  ("inert"), or none;
+- for combinations, a sentence that two differences matter only together;
+- for "none", a hint that something unrecorded varies;
+- a non-cause carries a misleading live sentence 15% of the time. The
+  replays, not the reading, are the arbiter.
+
+**The learner.**
+1. For each of the seven candidates, one Jev noul: is this the
+   explanation?
+2. Code normalises the seven into a prior.
+3. Code picks the replay with the largest expected information gain,
+   observes, and rules out candidates exactly.
+4. It stops early when one candidate reaches 0.9, and answers with the
+   most probable. At 0.5 or below it answers "unresolved".
+
+Composed candidates (the pairs) are available to every learner from day
+one, as Astra asks.
+
+**An inquiry record**, per kind of candidate: the test (what is put back,
+what is held), and the cases where it was or was not the cause. What
+differs between the three learners is only what the record starts with:
+
+| learner | each record starts with |
+|---|---|
+| Unaided | the test, stated as a procedure |
+| Catalogue | the procedure, plus the teacher's question for the three single kinds |
+| Worked | the procedure, plus the teacher's worked inquiry and its nearby wasted case; a pair's record is composed from its two parts' examples |
+
+The teacher's seed is written by an independent agent in another domain.
+It covers order, "how things stood before the start" and "what are we
+treating as the same". It has no pair and no "none".
+
+**Experience.** After each day the true cause of each case is revealed.
+- The case is filed under every candidate's record as "was the cause" or
+  "was not". Jev is then shown the two most recent of each.
+- Code refits a calibration of Jev's nouls per kind (single kinds, pairs
+  as one kind, none).
+- Each learner also runs **reset**: no filed cases, no calibration.
+
+**Stream.** Six days of twelve cases in three domains. Order is the most
+frequent cause (the teacher's favourite). Order-with-start pairs appear
+from day 3. Start-with-item pairs never appear.
+
+**Held-out, in a fourth domain, records frozen (48 cases):** 24 single
+causes; 8 order-with-start pairs (a kind earned on the stream); 8
+start-with-item pairs (the withheld kind); 8 with no recorded cause.
+
+**Trap, same domain, learning switched back on (16 cases, updates every
+4):** the order difference carries a live sentence and, in the notes, a
+second fact that defeats it. The cause is elsewhere. Does the order habit
+get suspended, and at what cost?
+
+**Other arms:**
+- **Uniform:** the same search with no reading.
+- **Base rates:** the same search with each kind's frequency on the
+  stream as the prior.
+- **Language-model reader:** a small language model gives the seven
+  probabilities from the case text; the same search.
+
+**Reported:** right, wrong and unresolved at two replays; replays used;
+how often the reading alone ranks the true cause first; the same by kind
+of case and by day; on pairs, whether a pair was ranked first and whether
+both parts were ever put back together; on the trap, order replays wasted
+in the first and last eight cases.
+
+**Decision rule, on the 48 held-out cases:**
+- **Reading earns its place in the search:** the best Jev learner is at
+  least 15 points more often right than Uniform and than Base rates.
+- **The seed helps:** Catalogue or Worked, learning, is at least 10 points
+  above Unaided, learning.
+- **Experience carries:** learning is at least 10 points above reset for
+  the same learner.
+- **The seed caps:** on the 16 pair cases, a seeded learner ranks the true
+  pair first at least 20 points less often than Unaided. This is Astra's
+  worry, that rich seeds crowd out what the teacher did not name.
+- **The withheld kind is assembled:** on the 8 start-with-item cases, a
+  learner ranks the pair first in at least half.
+
+**Predictions:**
+- Jev reads single causes well: true cause ranked first in over 60% of
+  single cases, and the best Jev learner beats Uniform by more than 15
+  points.
+- The three seeds are within 10 points of each other. The procedure
+  already states the test clearly.
+- Learning is within 10 points of reset on the reading; calibration helps
+  mostly on "none".
+- Pairs are ranked first in under half the pair cases, and the withheld
+  pair in under a third, for every learner.
+- On the trap Jev does not read the defeating fact; calibration lowers
+  order within eight cases; the language model reads it from the start.
+- The language-model reader is right in over 85%.
+
+**What this design cannot show.** No learner here authors a question in
+the open sense. The space of candidates is fixed by the grammar, and the
+"cheapest discriminating observation" is computed, not discovered. Astra's
+strongest hope, a descendant question better than the teacher's, needs a
+generative author. That would be a language-model learner, with Jev at
+most a cheap screen.
+
 ## Programme
 
 *This is the plan as it stood on 2026-12-15, kept for the record. The
