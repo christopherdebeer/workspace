@@ -267,7 +267,7 @@ async function main() {
       console.log(`${name.padEnd(10)} ${line(S)}  [consistent 90%: ${pct(bs.consistent[0])}–${pct(bs.consistent[1])}]`);
       const fams = [...new Set(cases.map((c) => c.family ?? 'lookup'))].sort();
       console.log('           ' + fams.map((f) => { const ix = cases.map((c, i) => [c, i] as const).filter(([c]) => (c.family ?? 'lookup') === f); return `${f} ${pct(ix.filter(([, i]) => S.ok[i]).length / ix.length)}`; }).join(' · '));
-      out[name] = { said, ok: S.ok };
+      out[name] = { said, ok: S.ok, probs: res.map((r) => Object.entries((r?.a?.probabilities ?? {}) as Record<string, number>).sort((a, b) => b[1] - a[1]).slice(0, 3)) };
       if (has('wc') && (name === 'meta-top3' || name === 'oracle-3')) {
         // Part 3: an open `current:X` finding names the dimension; Jev names its values; answer_if
         // under each; would_change in code.

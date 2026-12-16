@@ -1567,6 +1567,42 @@ turn on conventions the instruction does not state.
   whether `would_change` branches disagree).
 
 
+### Coverage check: does Jev know which cases it gets right? (designed before running)
+
+**Why.** A language model scores 93–95% on the transfer set and Jev 56–64%.
+Jev is only useful here if it can keep the cases it gets right and hand
+over the rest. That needs a confidence signal that separates its right
+answers from its wrong ones.
+
+**Data.** No new Jev judgments are needed: the answers and probabilities
+come from the runs above (re-read from the cache). Arms that used the
+labeller's picks are excluded, since they are not available in use.
+
+**Signals:**
+
+| signal | answer kept | confidence |
+|---|---|---|
+| A, top probability | plain call | probability of its top answer |
+| B, margin | plain call | top probability minus the second |
+| C, agreement | plain call | how many of four arms give the same answer (plain, meta-top1, meta-top3, pruned branching), ties broken by A |
+| E, agreement on the best arm | pruned branching | how many of the four agree with it, ties broken by A |
+
+**Measures:**
+- How well each signal ranks right above wrong: the chance a right answer
+  outscores a wrong one (AUROC; 0.5 is no information).
+- Selective accuracy at 25%, 50% and 75% coverage.
+- Coverage at 90% accuracy, with the threshold chosen on half the base
+  cases and applied to the other half (200 random splits, median). A
+  threshold picked on the same cases it is scored on would flatter Jev.
+- Among kept cases: overclaim, and the mix of families.
+
+**Decision rule, on the best signal:**
+- **A cascade is usable:** AUROC ≥ 0.75, and at least 40% coverage at 90%
+  accuracy on the held-out halves.
+- **Not usable:** every signal has AUROC < 0.65, or under 20% coverage at
+  90% accuracy.
+- **Between:** report the curve; a cascade then needs a better signal.
+
 ## Programme
 
 The phases run in this order, and each phase is decided by the measurement
