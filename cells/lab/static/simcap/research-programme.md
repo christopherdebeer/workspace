@@ -188,3 +188,10 @@ Decision: keep the GRU in the demo; defer a second recurrent calibration state; 
 - **Gyro plus heading anchor:** drifts with gyro bias (8.5° median at 59 s); detection .76, falling through the session; pose nearly as good as exact (.157).
 
 Decision: a reference magnetometer about 40 mm back on the package is the candidate hardware change; no live change. Next: the worn case (slip moves both sensors against the rings), hybrid layouts with a reference, a physics estimator on analytic gradients with the reference, then the multi-hypothesis estimator.
+
+17 December 2026 · R05/R06 · [Worn sessions and hybrid layouts](/simcap/a/2026-12-17-wear-and-hybrid.md). Follows the heading-sources note.
+- **Strap wear:** the package slips 6° median (p90 16°) within any 3 s window, driven by sway, wrist rotation and tugs rather than the episodes. The earlier "slip is correlated with the neighbour" hypothesis was wrong. Heading alone lifts detection only .52 → .61; heading plus the true slip gives .77.
+- **Saddle mount:** halves slip; reference 40 mm .667, with slip known .794 (unworn reference .825).
+- **Hybrid ring+little-distal:** the reference picks up more ring field and helps little (.611 unworn, .554 worn).
+
+Decision: the reference magnetometer remains a candidate only together with a firmer mount; slip must be measured, prevented or estimated. No live change. Next: a physics estimator on analytic gradients that fits package placement jointly with finger pose, using the reference; then the multi-hypothesis estimator.

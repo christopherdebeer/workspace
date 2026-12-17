@@ -33,13 +33,19 @@ import numpy as np, torch, torch.nn as nn
 HZ, NOUT, LAG, THR_LABEL = 25, 39, 10, .005
 torch.manual_seed(1); np.random.seed(1); torch.set_num_threads(int(os.environ.get('THREADS', '1')))
 
+SEAT_SCALE = np.array([20, 20, 20, 3, 3, 3], np.float32)   # .seat (mm, °) → after the shared /100: mm/5, °/33
+def extra(b, x, S, T):
+    """one per-frame input file; SIMCAP_EARTH may list several, comma-separated (e.g. .earthpkg,.seat)"""
+    v = np.fromfile(b + x + '.f32', np.float32).reshape(S, T, -1)
+    return v * SEAT_SCALE if x == '.seat' else v
+
 def load(d, prefix):
     X, Y, V, sess, R, E = [], [], [], [], [], []
     for m in sorted(glob.glob(f'{d}/{prefix}-*.json')):
         j = json.load(open(m)); b = m[:-5]; S = len(j['sessions']); T = j['sessions'][0]['T']
         X.append(np.fromfile(b + '.X.f32', np.float32).reshape(S, T, 10)); Y.append(np.fromfile(b + '.Y.f32', np.float32).reshape(S, T, NOUT))
         V.append(np.fromfile(b + '.valid.u8', np.uint8).reshape(S, T)); sess += j['sessions']
-        if RIG: R.append(np.fromfile(b + '.rig.f32', np.float32).reshape(S, -1)); E.append(np.fromfile(b + os.environ.get('SIMCAP_EARTH', '.earth') + '.f32', np.float32).reshape(S, T, 3))
+        if RIG: R.append(np.fromfile(b + '.rig.f32', np.float32).reshape(S, -1)); E.append(np.concatenate([extra(b, x, S, T) for x in os.environ.get('SIMCAP_EARTH', '.earth').split(',')], -1))
     out = dict(X=np.concatenate(X), Y=np.concatenate(Y), V=np.concatenate(V), sess=sess)
     if RIG: out['R'], out['E'] = np.concatenate(R), np.concatenate(E)
     return out
