@@ -202,3 +202,9 @@ Decision: the reference magnetometer remains a candidate only together with a fi
 - **Middle finger:** the physics separates it; the learned detector's failure is its own.
 
 Decision: slip must be prevented (indexed or saddle mount) or measured by something that sees slip and not the fingers; the reference magnetometer is secondary. Next: simulate a skin fiducial magnet as a slip sensor; the learned detector's middle-finger failure; the multi-hypothesis estimator.
+
+17 December 2026 · R05/R06 · Direction · [Real hand motion (KIN-MUS)](/simcap/a/2026-12-17-kinmus-real-motion.md). Follows the review of the day's work (simulation-on-simulation, a narrow probe, no real data).
+- **The probe's case is rare in real everyday motion** (< 2 % of neighbour events); real fingers move together and are rarely still.
+- **Synthetic-to-real gap:** live estimator .100 → .135 median flexion error, R² .6 → about .3, index untracked; confidence over-trusting; the strap costs +5 mm on real motion.
+
+Decision: the probe becomes a diagnostic; the primary criterion becomes real-motion error on unseen subjects (KIN-MUS 17–22), unworn and worn, with intervals. No live change. Next: train with real motion (KIN-MUS 1–16 rendered on many rigs), recalibrate the confidence gate, bench slip check (owner), status summary with intervals.
