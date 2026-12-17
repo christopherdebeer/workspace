@@ -2003,7 +2003,7 @@ function reviewView(){
           "Queue",
           "Review",
           "History",
-        ].filter(t=>!goldberg||!["Compare","Queue","Sheets","Cast"].includes(t))
+        ].filter(t=>!goldberg||!["Compare","Queue"].includes(t))
           .map(
             (t) =>
               '<button class="' +
@@ -2019,7 +2019,9 @@ function reviewView(){
           (!latest()
             ? '<p>Viewing an earlier production state. <button onclick="visit(states.length-1)">Return to latest</button></p>'
             : "") +
-          (tab === "Cut"
+          (goldberg && (tab === 'Sheets' || tab === 'Cast')
+            ? '<section id="goldRefs" style="max-width:64rem;margin:auto"><p role="status">Loading references…</p></section>'
+            : tab === "Cut"
             ? timeline()
             : tab === "Compare" ? compareView() : tab === "Queue" ? '<section id="queue" style="max-width:46rem;margin:auto;overflow-wrap:anywhere">Loading shared queue…</section>' : tab === "Review"
               ? (goldberg ? goldReview() : reviewView())
@@ -2051,6 +2053,7 @@ function reviewView(){
                     "</h1><div class=grid>" +
                     cards((m) => m.kind === tab) +
                     "</div>");
+        if (goldberg && document.getElementById('goldRefs')) showGoldRefs(document.getElementById('goldRefs'),tab);
         rememberPassage();
         detailHls?.destroy();
         detailHls = null;
@@ -2094,6 +2097,56 @@ function reviewView(){
           loadShot(pos, Math.min(offset, length(shots()[pos]) - 0.01));
         }
       }
+      const goldSheets = new Map();
+      let goldReferenceIndex;
+      async function goldReference(part) {
+        const k = await parcKernel;
+        const response = await fetch('/rushes/goldberg/'+part, {cache:'no-store',headers:{Authorization:'Bearer '+k.accessToken()}});
+        if (!response.ok) throw Error('Reference unavailable');
+        return response;
+      }
+      async function showGoldRefs(panel, section) {
+        try {
+          goldReferenceIndex ||= await (await goldReference('reference-index')).json();
+          const cast = section === 'Cast';
+          const elements = goldReferenceIndex.elements.filter(e => (e.category === 'character') === cast);
+          panel.innerHTML = '<h1>'+(cast?'Cast references':'Café reference sheet')+'</h1>';
+          for (const element of elements) {
+            const key = 'sheet-'+element.handle.split('goldberg-')[1];
+            const card = document.createElement('article');
+            const title = document.createElement('h2');
+            title.textContent = element.title+' · '+element.media.length+' images';
+            card.append(title);
+            if (element.description) {
+              const note = document.createElement('p');
+              note.textContent = element.description;
+              card.append(note);
+            }
+            panel.append(card);
+            if (!goldSheets.has(key)) goldSheets.set(key,URL.createObjectURL(await (await goldReference(key)).blob()));
+            const link = document.createElement('a');
+            link.href = goldSheets.get(key);
+            link.target = '_blank';
+            link.rel = 'noopener';
+            const img = new Image();
+            img.alt = element.title+' contact sheet, in Higgsfield reference order';
+            img.style.cssText = 'width:100%;height:auto;display:block';
+            img.src = link.href;
+            link.append(img);
+            card.append(link);
+            if (!panel.isConnected) return;
+          }
+          const download = document.createElement('a');
+          download.href = URL.createObjectURL(new Blob([JSON.stringify(goldReferenceIndex,null,2)],{type:'application/json'}));
+          download.download = 'Goldberg-reference-manifest.json';
+          download.textContent = 'Download reference and clip input manifest';
+          panel.append(download);
+        } catch {
+          const error = document.createElement('p');
+          error.textContent = 'Could not load the references. Open this tab again to retry.';
+          panel.append(error);
+        }
+      }
       function goldReview() {
         return '<h1>Goldberg · rehearsal v1</h1><p>14 motion shots and an end card. The dog captions are a separate track. Dot’s last line is a temporary read.</p><p><a href="https://chatgpt.com/space/page_6b14270a8a488191bef0db4b38b9390d">Goldberg Production</a> has the full script, cast and café references, generation log, original screening and separate audio and WebVTT files.</p>';
       }
@@ -2131,7 +2184,7 @@ function reviewView(){
           states=pack.history;
           if(saved) { try { const imported=JSON.parse(saved);if(valid(imported)&&imported.length) states=imported } catch {} }
           at=states.length-1; asset=0; cut=0;
-          tab=query.get('view')==='review'?'Review':'Cut';
+          tab=({review:'Review',cast:'Cast',sheets:'Sheets'})[query.get('view')] || 'Cut';
           applyAnchor();
           document.querySelectorAll('header select#history,header button[onclick="file.click()"],header button[onclick="archive()"]').forEach(x=>x.disabled=false);
           render();
