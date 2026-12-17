@@ -4,6 +4,7 @@
 // its fingers drawn fainter by a presence (0 … 1), for estimators that state their own uncertainty.
 // The view is framed in the part of the screen the glass leaves clear (`setInsets`), at a fixed size: no autoscale
 // that could hide an error.
+import {skinRelief} from './skin-relief.mjs';
 import {handMesh, handCapsules, inspectFit} from './hand-render.mjs';
 
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -15,8 +16,8 @@ const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / 
 const CENTER = [0, .052, .012], HALF_H = .112, HALF_W = .085, FOV = 30 * Math.PI / 180, MARGIN = .9;
 export const VIEWS = { palm: { yaw: Math.PI, pitch: 0 }, back: { yaw: 0, pitch: 0 }, side: { yaw: Math.PI / 2, pitch: .1 }, home: { yaw: 2.87, pitch: .17 } };
 
-const HAND_VS = `attribute vec3 p,n,c; attribute float mat; uniform mat4 vp; varying vec3 N,C,P; varying float M;
-void main(){ gl_Position=vp*vec4(p,1.); N=n; C=c; P=p; M=mat; }`;
+const HAND_VS = `attribute vec3 p,n,c; attribute float mat; attribute vec4 surface; varying mediump vec4 S; uniform mat4 vp; varying vec3 N,C,P; varying float M;
+void main(){ gl_Position=vp*vec4(p,1.); S=surface; N=n; C=c; P=p; M=mat; }`;
 // The skin and hardware shading. Linear light, a filmic curve at the end. Studio lights that follow the camera: a warm
 // key (with soft shadows), a cool fill, a rim from behind that the thin fingers let through as red. Skin scatters
 // (wrapped, red-shifted diffuse; a red terminator), with two specular lobes and pores at close range. The hand's own
@@ -27,6 +28,12 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec3 N,C,P; varying float M;
+varying mediump vec4 S;
+uniform sampler2D relief;
+float skinPatch(vec2 uv,vec2 tile){
+  return texture2D(relief,(tile*64.+1.5+61.*clamp(uv,0.,1.))/128.).r-.502;
+}
+vec2 mirrorTile(vec2 uv){return 1.-abs(mod(uv,2.)-1.);}
 uniform vec3 cam, kL, fL, rL; uniform vec4 tint; uniform float ghost, pix, lite, fade; uniform vec2 res, focus, aspect;
 uniform vec4 caps[${2 * MAXC}]; uniform int ncap;
 #define MAXC ${MAXC}
@@ -67,7 +74,7 @@ vec3 env(vec3 r, float sharp){
   c+=KEY*1.5*pow(max(dot(r,kL),0.),20.*sharp)+RIM*1.1*pow(max(dot(r,rL),0.),30.*sharp)+FILL*1.6*pow(max(dot(r,fL),0.),10.*sharp)
     +vec3(1.)*.9*pow(max(r.y,0.),6.*sharp);
   return c; }
-vec3 backdrop(vec2 uv){ float r=length((uv-focus)*aspect); return mix(vec3(.135,.19,.205),vec3(.045,.065,.075),smoothstep(.0,1.25,r)); }
+vec3 backdrop(vec2 uv){ float r=length((uv-focus)*aspect); return mix(vec3(.097,.106,.113),vec3(.033,.042,.049),smoothstep(.0,1.25,r)); }
 vec3 toLinear(vec3 c){ return pow(max(c,0.),vec3(2.2)); }
 vec3 tonemap(vec3 x){ x*=.62; return pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2)); }
 void main(){
@@ -98,6 +105,14 @@ void main(){
     float spec=.72*ggx(n,v,kL,rough,.029)+.28*ggx(n,v,kL,.73,.025);
     col+=KEY*spec*sh+RIM*.8*ggx(n,v,rL,.5,.028)*ao;
     col+=env(reflect(-v,n),.3)*(.028+.972*pow(1.-nv,5.))*.35*ao;
+    if(M<.5 && lite<.5){
+      float back=smoothstep(.07,.84,-S.w);
+      vec2 uv=vec2(.5+S.x/15.,.49+(S.z+.025*S.x*S.x)/17.);
+      vec2 border=smoothstep(vec2(0.),vec2(.18),uv)*(1.-smoothstep(vec2(.82),vec2(1.),uv));
+      float crease=mix(skinPatch(uv,vec2(0.)),skinPatch(vec2(1.-uv.x,uv.y),vec2(1.,0.)),smoothstep(24.,40.,S.y));
+      float grain=skinPatch(mirrorTile(S.xy*vec2(.14,.09)),vec2(0.,1.));
+      col*=1.+(.28*grain+.88*back*border.x*border.y*crease)*smoothstep(.05,.45,abs(S.w));
+    }
   } else if(nail>.5){
     vec3 diff=KEY*max(nk,0.)*sh+FILL*max(nf,0.)+hemi*.6;
     col=alb*diff*.9+KEY*ggx(n,v,kL,.22,.04)*sh+env(reflect(-v,n),.8)*(.04+.96*pow(1.-nv,5.))*.7*ao;
@@ -110,7 +125,11 @@ void main(){
     float wrapd=clamp((nk+.25)/1.25,0.,1.);
     col=alb*.82*(KEY*wrapd*sh*.75+FILL*clamp((nf+.2)/1.2,0.,1.)+hemi*.6);
     if(cloth<.5) col+=KEY*ggx(n,v,kL,.3,.04)*sh+env(reflect(-v,n),.7)*(.04+.96*pow(1.-nv,5.))*.6*ao;
-    else col*=.92+.16*vnoise(P*vec3(9000.,2600.,9000.));
+    else {
+      float across=(P.y+.32*P.x)*1000., yarn=(P.x+.6*P.z)*1000.;
+      float weave=.18*cos(across*7.8+.55*sin(yarn*8.1))+.085*cos(yarn*8.1+.85*sin(across*7.8));
+      col*=.88+weave*(1.-smoothstep(.23,.67,pix*1000.));
+    }
   }
   // Subdermal colour stays registered to the static palm mesh during articulation.
   if(M>4.5){
@@ -122,6 +141,7 @@ void main(){
     vec2 distanceMm=vec2(mm.x-path,mm.x-branch);
     vec2 vein=exp(-distanceMm*distanceMm/vec2(3.8,2.1));
     float blood=max(vein.x,vein.y*smoothstep(-4.,6.,mm.y))*region*dorsal;
+    col*=1.+.53*skinPatch(mirrorTile(mm*vec2(.077,.061)+vec2(.11,.34)),vec2(step(0.,N.z),1.));
     float mottle=vnoise(P*135.)-.5;
     col*=vec3(1.)+mottle*vec3(.11,.065,.035)-blood*vec3(.145,.051,.022);
   }
@@ -143,11 +163,11 @@ void main(){
 const BACK_VS = `attribute vec2 q; varying vec2 uv; void main(){ uv=q; gl_Position=vec4(q,.999,1.); }`;
 const BACK_FS = `precision mediump float; varying vec2 uv; uniform vec2 focus, aspect;
 void main(){ vec2 d=(uv-focus)*aspect; float r=length(d);
- vec3 inner=vec3(.135,.19,.205), outer=vec3(.045,.065,.075);
+ vec3 inner=vec3(.097,.106,.113), outer=vec3(.033,.042,.049);
  vec3 col=mix(inner,outer,smoothstep(.0,1.25,r));
- float ring=smoothstep(.006,.0,abs(fract(r*3.2)-.5)-.494)*.018*(1.-smoothstep(.2,1.3,r));
+ 
  float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)/255.;
- gl_FragColor=vec4(col+ring+n,1.); }`;
+ gl_FragColor=vec4(col+n,1.); }`;
 
 function program(gl, vs, fs) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
@@ -168,12 +188,19 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     // (20 capsules need about 55 uniform vectors; a device that offers fewer shades without them)
   const MAXC = gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) >= 64 ? 20 : 1;
   const hand = program(gl, HAND_VS, handFS(MAXC)), back = program(gl, BACK_VS, BACK_FS);
+  const reliefTexture=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,reliefTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,128,128,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,Uint8Array.from(atob(skinRelief),c=>c.charCodeAt(0)));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.useProgram(hand); gl.uniform1i(gl.getUniformLocation(hand,'relief'),0);
+  const surfaceLoc=gl.getAttribLocation(hand,'surface');
   const U = (p, ks) => Object.fromEntries(ks.map((k) => [k, gl.getUniformLocation(p, k)]));
   const hu = U(hand, ['vp', 'cam', 'tint', 'ghost', 'kL', 'fL', 'rL', 'pix', 'lite', 'fade', 'caps', 'ncap', 'res', 'focus', 'aspect']), bu = U(back, ['focus', 'aspect']);
   const tri = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const attrs = [['p', 3, 0], ['n', 3, 12], ['c', 3, 24], ['mat', 1, 36]].map(([k, n, o]) => [gl.getAttribLocation(hand, k), n, o]);
   const qLoc = gl.getAttribLocation(back, 'q');
-  const slot = () => ({ buffer: gl.createBuffer(), data: new Float32Array(1400000), count: 0, ranges: {}, plant: null, caps: new Float32Array(0) });
+  const slot = () => ({ buffer: gl.createBuffer(), surfaceBuffer:gl.createBuffer(), surface:new Float32Array(560000), data: new Float32Array(1400000), count: 0, ranges: {}, plant: null, caps: new Float32Array(0) });
   const truth = slot(), est = slot();
 
   const st = {
@@ -185,9 +212,11 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   function upload(s, plant, solved) {
     s.plant = plant;
     if (!plant) { s.count = 0; return; }
-    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, ranges });   // (a ghost needs less: about half the time)
+    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, surface:s.surface, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, ranges });   // (a ghost needs less: about half the time)
     s.caps = handCapsules(plant, { forearm: true }).subarray(0, MAXC > 1 ? 8 * MAXC : 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,s.surfaceBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER,s.surface.subarray(0,mesh.length/10*4),gl.DYNAMIC_DRAW);
     s.count = mesh.length / 10; s.ranges = ranges;
   }
 
@@ -223,8 +252,10 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     for (const [loc, n, o] of attrs) if (loc >= 0) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 40, o); }
     gl.uniformMatrix4fv(hu.vp, false, cam.vp); gl.uniform3fv(hu.cam, cam.pos); gl.uniform1f(hu.ghost, ghost);
     gl.uniform3fv(hu.kL, cam.kL); gl.uniform3fv(hu.fL, cam.fL); gl.uniform3fv(hu.rL, cam.rL); gl.uniform1f(hu.pix, cam.pix);
-    gl.uniform1f(hu.lite, ghost ? 1 : 0); gl.uniform1f(hu.fade, 1);
+    gl.uniform1f(hu.lite, ghost ? 1 : 0); gl.uniform1f(hu.fade, 0);
     gl.uniform2f(hu.res, st.W, st.H); gl.uniform2fv(hu.focus, st.focus); gl.uniform2fv(hu.aspect, st.aspect);
+    gl.bindBuffer(gl.ARRAY_BUFFER,s.surfaceBuffer);gl.enableVertexAttribArray(surfaceLoc);
+    gl.vertexAttribPointer(surfaceLoc,4,gl.FLOAT,false,16,0);
     if (s.caps.length) gl.uniform4fv(hu.caps, s.caps); gl.uniform1i(hu.ncap, s.caps.length / 8);
     const amber = [.94, .66, .38, ghost ? .5 : 0];
     if (!tints) { gl.uniform4fv(hu.tint, amber); gl.drawArrays(gl.TRIANGLES, 0, s.count); return; }
@@ -246,6 +277,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     const fr = frames();
     // backdrop, focused on the first frame
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(back);
+    gl.disableVertexAttribArray(surfaceLoc);
     for (const [loc] of attrs) if (loc >= 0) gl.disableVertexAttribArray(loc);
     gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.enableVertexAttribArray(qLoc); gl.vertexAttribPointer(qLoc, 2, gl.FLOAT, false, 0, 0);
     const i = st.insets, cx = (i.left + (W - i.right - i.left) / 2) / W * 2 - 1, cy = 1 - (i.top + (H - i.top - i.bottom) / 2) / H * 2;
@@ -368,4 +400,5 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   };
   return api;
 }
+
 
