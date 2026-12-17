@@ -30,7 +30,7 @@ varying vec3 N,C,P; varying float M;
 uniform vec3 cam, kL, fL, rL; uniform vec4 tint; uniform float ghost, pix, lite, fade; uniform vec2 res, focus, aspect;
 uniform vec4 caps[${2 * MAXC}]; uniform int ncap;
 #define MAXC ${MAXC}
-const vec3 KEY=vec3(1.,.9,.78)*3.1, FILL=vec3(.52,.66,.86)*.75, RIM=vec3(1.,.93,.86)*2.4;
+const vec3 KEY=vec3(1.,.95,.90)*2.8, FILL=vec3(.69,.77,.90)*.85, RIM=vec3(1.,.93,.86)*2.4;
 const vec3 SKY=vec3(.30,.38,.44), GROUND=vec3(.16,.12,.10);
 float hash(vec3 p){ p=fract(p*.3183099+vec3(.1,.2,.3)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
@@ -86,13 +86,16 @@ void main(){
   if(skin>.5){
     // (scattering: light wraps further round in red than in blue; the shadow's edge goes red too)
     vec3 w=vec3(.50,.26,.18), dk=clamp((vec3(nk)+w)/(1.+w),0.,1.);
-    vec3 shc=mix(vec3(sh),pow(vec3(sh),vec3(.55,1.15,1.6)),.8);
+    vec3 shc=vec3(.10,.054,.037)+(1.-vec3(.10,.054,.037))*pow(vec3(sh),vec3(.64,.94,1.1));
     vec3 diff=KEY*dk*dk*shc+FILL*clamp((nf+.3)/1.3,0.,1.)*ao+hemi*.55;
     // (the rim light through the thin parts: fingers glow, the palm barely)
     float thin=M<.5?1.:.3, t=pow(clamp(dot(v,-normalize(rL+n*.45)),0.,1.),3.5)*thin*(.35+.65*ao);
     vec3 trans=RIM*vec3(1.,.28,.12)*t*.7;
-    col=alb*(diff+trans*1.6);
-    float spec=.65*ggx(n,v,kL,.42,.028)+.35*ggx(n,v,kL,.7,.028);
+    col=alb*(diff+trans*.72);
+    // The palm has thick, matte stratum corneum. Dorsal skin carries a narrower oil highlight.
+    float palm=M>4.5?smoothstep(-.2,.7,N.z):.38;
+    float rough=mix(.41,.59,palm);
+    float spec=.72*ggx(n,v,kL,rough,.029)+.28*ggx(n,v,kL,.73,.025);
     col+=KEY*spec*sh+RIM*.8*ggx(n,v,rL,.5,.028)*ao;
     col+=env(reflect(-v,n),.3)*(.028+.972*pow(1.-nv,5.))*.35*ao;
   } else if(nail>.5){
@@ -109,6 +112,19 @@ void main(){
     if(cloth<.5) col+=KEY*ggx(n,v,kL,.3,.04)*sh+env(reflect(-v,n),.7)*(.04+.96*pow(1.-nv,5.))*.6*ao;
     else col*=.92+.16*vnoise(P*vec3(9000.,2600.,9000.));
   }
+  // Subdermal colour stays registered to the static palm mesh during articulation.
+  if(M>4.5){
+    vec2 mm=P.xy*1000.;
+    float dorsal=smoothstep(.25,.85,-normalize(N).z);
+    float region=smoothstep(-38.,-19.,mm.y)*(1.-smoothstep(36.,54.,mm.y));
+    float path=-8.+.20*mm.y+3.*sin(mm.y*.089);
+    float branch=path+max(0.,mm.y+4.)*.47;
+    vec2 distanceMm=vec2(mm.x-path,mm.x-branch);
+    vec2 vein=exp(-distanceMm*distanceMm/vec2(3.8,2.1));
+    float blood=max(vein.x,vein.y*smoothstep(-4.,6.,mm.y))*region*dorsal;
+    float mottle=vnoise(P*135.)-.5;
+    col*=vec3(1.)+mottle*vec3(.11,.065,.035)-blood*vec3(.145,.051,.022);
+  }
   // (palm creases, drawn on the palmar skin only)
   if(M>4.5){ float pal=smoothstep(.15,.65,n.z);
     float c1=exp(-pow(abs((P.x-(-.018-.018*sin((P.y+.002)*44.)))/.00065),2.))*smoothstep(-.017,-.004,P.y)*(1.-smoothstep(.035,.050,P.y));
@@ -121,7 +137,7 @@ void main(){
   if(ghost>0.){ float facing=abs(dot(n,v)); a=ghost*(.3+.7*pow(1.-facing,1.4)); col=mix(col,tl*2.6,.6)+tl*2.4*(1.-facing); }
   vec3 outc=tonemap(col);
   // (the forearm fades into the backdrop behind it: the same glow, so no blending is needed)
-  if(fade>0.){ float f=smoothstep(-.042,-.08,P.y); if(f>0.) outc=mix(outc,backdrop(gl_FragCoord.xy/res*2.-1.),f); }
+  if(fade>0.){ float f=(1.-smoothstep(-.08,-.042,P.y)); if(f>0.) outc=mix(outc,backdrop(gl_FragCoord.xy/res*2.-1.),f); }
   gl_FragColor=vec4(outc,a); }`;
 // (the backdrop: a dark radial glow centred on the framed hand)
 const BACK_VS = `attribute vec2 q; varying vec2 uv; void main(){ uv=q; gl_Position=vec4(q,.999,1.); }`;
@@ -352,3 +368,4 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   };
   return api;
 }
+
