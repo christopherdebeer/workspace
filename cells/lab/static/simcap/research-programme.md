@@ -214,3 +214,10 @@ Decision: the probe becomes a diagnostic; the primary criterion becomes real-mot
 - **Real motion alone does not transfer back to scripted motion** (.182); the mix does.
 
 Decision: the One sensor view runs the mixed model (weights f2fc4533…, gate .136 / .258). Criterion from now on: real-motion error on unseen people with intervals; probe and synthetic sets secondary. Next: activity-held-out split, a data-volume control and seeds, mixed training with strap wear; owner: bench slip, product goal.
+
+17 December 2026 · R05/R06 · Live change · [Real-motion controls](/simcap/a/2026-12-17-real-motion-controls.md).
+- **Activity novelty costs about half the real-motion gain** (unseen activities .095 vs .074 when seen; scripted-only .117), and confidence is too narrow there (coverage .78). Expected real-use error is nearer .09–.10 than .077.
+- **The gain is real motion, not data volume** (scripted ×2: .126); seeds agree within .001.
+- **Strap-wear training** removes most of the simulated strap loss (.095 → .083) at no unworn cost.
+
+Decision: the One sensor view runs the strap-trained mixed model (weights ee736e4c…, gate .141 / .258). Report activity-held-out error alongside unseen-person error. Next: more varied real motion (other datasets or cross-activity augmentation, judged on held-out activities); calibration for unfamiliar motion; owner: bench slip, product goal.
