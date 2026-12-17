@@ -3,7 +3,15 @@
 // devtools/simcap-seqbench-score.mjs). Sequence benchmark v1 (simcap-seqbench-gen.mjs) stays frozen; this differs:
 //   - field plant: devtools/simcap-seat-plant.mjs (finite axial annuli, hand size and finger-length scaling); the package
 //     sits at its neutral placement, or with SIMCAP_WEAR=strap moves on the seat plant's elastic strap under the
-//     seat-replay study's load model (grip, a slow drive, wrist rate, tugs every ~8 s), one package path per session
+//     seat-replay study's load model (grip, a slow drive, wrist rate, tugs every ~8 s), one package path per session.
+//     SIMCAP_WEAR_IMU: 'rotate' (default; the 2026-12-16 wear study) only turns the wrist's IMU readings into the moved
+//     package's frame; 'full' (2026-12-17) also gives the IMU the package's own motion on the strap: the gyro reads the
+//     package's attitude rate (wrist rate plus its rotation relative to the hand) and the accelerometer adds the
+//     package's translational acceleration on the hand (second difference of its displacement)
+//   - SPLIT=probe (2026-12-17): paired sessions, seeds 330000 + i/2, test prior and test hand sizes. Even i 'probe-hold',
+//     odd i 'probe-move', identical except one finger: in each episode (every 6 s) a finger's neighbour bends ≥ 0.4
+//     flexion in 0.5–0.9 s; the target finger holds, or (move) makes a slow independent change of 0.08–0.2 flexion over
+//     1.0–1.6 s starting −0.3…+0.5 s from the neighbour's onset, then returns 1 s later. Episodes go in the meta.
 //     shared by every layout; its tilt turns the magnetometer and the co-mounted IMU alike
 //   - layouts: 'dorsal'   five dorsal discs on the proximal segments (signs + + − + −)
 //              'hybridL'  radial thumb disc + four axial annuli (+ + − − −), little annulus on the distal segment
@@ -23,10 +31,11 @@ import {boardField, placement, newSeat, advanceSeat, tips, cross, clamp, gauss} 
 
 export const HZ = 25, NIN = 10, NOUT = 39, FAMILIES = ['random', 'sparse', 'structured'];
 export const LAYOUTS3 = {dorsal: {family: 'dorsal', distal: []}, hybridL: {family: 'hybrid', distal: [4]}, hybridRL: {family: 'hybrid', distal: [3, 4]}};
-export const SEEDS = {train: 300000, val: 310000, test: 320000};
+export const SEEDS = {train: 300000, val: 310000, test: 320000, probe: 330000};
 const [SPLIT = 'train', FIRSTs = '0', COUNTs = '3', OUT = '/tmp/layoutbench', SECs = '60'] = process.argv.slice(2);
 const all = JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url), 'utf8')).poses;
-setHandPrior(all.filter((_, i) => i % 2 === (SPLIT === 'test' ? 1 : 0)));
+const TESTLIKE = SPLIT === 'test' || SPLIT === 'probe';
+setHandPrior(all.filter((_, i) => i % 2 === (TESTLIKE ? 1 : 0)));
 const ease = (t) => t * t * t * (10 - 15 * t + 6 * t * t), unit = (v) => mul(v, 1 / norm(v)), rad = Math.PI / 180;
 const OPEN5 = [.05, .05, .05, .05, .05];
 
@@ -38,7 +47,7 @@ const HELD = {rock: [.7, .05, .9, .9, .05], pinkyUp: [.8, .9, .9, .9, .05], ring
 const grammar = (shapes, seed) => { const names = Object.keys(shapes), r = rng(seed);
   return {names, shapes, T: names.map((a, i) => { const w = names.map((b, j) => (i === j ? 0 : r() < .35 ? 1 + 4 * r() : .05)); const z = w.reduce((s, v) => s + v, 0); return w.map((v) => v / z); })}; };
 const testShapes = Object.fromEntries([...Object.entries(VOCAB).filter(([n]) => !['three', 'tripod', 'callMe', 'hook'].includes(n)), ...Object.entries(HELD)]);
-const GRAMMAR = SPLIT === 'test' ? grammar(testShapes, 9191) : grammar(VOCAB, 4242);
+const GRAMMAR = TESTLIKE ? grammar(testShapes, 9191) : grammar(VOCAB, 4242);
 
 function poses(s, family, seconds) {
   const r = rng(s.seed * 7919 + 11), g = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r());
@@ -82,7 +91,52 @@ function handFor(q, rig, family, distal) {
   });
 }
 
-const WEAR = process.env.SIMCAP_WEAR || 'none';
+/** paired probe episodes: everything drawn the same for hold and move; only the target finger's path differs */
+function probePoses(s, seconds, mode) {
+  const r = rng(s.seed * 7919 + 17), g = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r()), nat = COUPLING.natural;
+  const jd = [0, 1, 2, 3, 4].map((i) => nat.joint * (i ? 1 : .5) * g()), je = [0, 1, 2, 3, 4].map((i) => (i ? nat.abd : nat.joint * .5) * g());
+  const shapeF = (f) => { const p = synergy(f); for (let k = 0; k < 4; k++) { const o = 3 + 4 * k; p[o] += jd[k + 1]; p[o + 1] -= jd[k + 1]; p[o + 3] = je[k + 1]; }
+    p[0] += jd[0]; p[1] += je[0]; return p.map((v, i) => clamp(v, JOINTS[i].min, JOINTS[i].max)); };
+  const base = [0, 1, 2, 3, 4].map(() => .15 + .6 * r()), flex0 = base.slice(), N = Math.round(seconds * HZ), episodes = [], tracks = [];
+  const seg = (a, b, t0, d) => (t) => a + (b - a) * ease(clamp((t - t0) / d, 0, 1));
+  for (let t = 1.5; t + 5.5 < seconds; t += 6) {
+    const target = Math.floor(5 * r()), neighbour = target === 0 ? 1 : target === 4 ? 3 : target + (r() < .5 ? -1 : 1);
+    const from = base[neighbour]; let to; do to = .05 + .9 * r(); while (Math.abs(to - from) < .4);
+    const nbDur = .5 + .4 * r(), moveOn = t - .3 + .8 * r(), moveDur = 1 + .6 * r(), size = .08 + .12 * r();
+    const delta = (base[target] + size > .95 || (base[target] - size >= .05 && r() < .5)) ? -size : size, back = moveOn + moveDur + 1;
+    episodes.push({target, neighbour, nbOn: t, nbDur: +nbDur.toFixed(3), nbFrom: +from.toFixed(3), nbTo: +to.toFixed(3), moveOn: +moveOn.toFixed(3), moveDur: +moveDur.toFixed(3), delta: +delta.toFixed(3)});
+    const nb = seg(from, to, t, nbDur); tracks.push([neighbour, t, (u) => nb(u)]);
+    if (mode === 'move') { const up = seg(base[target], base[target] + delta, moveOn, moveDur), down = seg(base[target] + delta, base[target], back, 1.2);
+      tracks.push([target, moveOn, (u) => (u < back ? up(u) : down(u))]); }
+    base[neighbour] = to;
+  }
+  const out = [];
+  for (let k = 0; k < N; k++) { const t = k / HZ, f = flex0.slice();
+    for (const [i, t0, fn] of tracks) if (t >= t0) f[i] = fn(t);   // later tracks of a finger start after earlier ones end
+    out.push(shapeF(f)); }
+  return {poses: out, coupling: null, randomStart: true, episodes};
+}
+
+const WEAR = process.env.SIMCAP_WEAR || 'none', WEAR_IMU = process.env.SIMCAP_WEAR_IMU || 'rotate';
+const mm3 = (A, B) => A.map((row) => [0, 1, 2].map((j) => row[0] * B[0][j] + row[1] * B[1][j] + row[2] * B[2][j]));
+/** attitude rate (°/s, body frame) between two body-from-world rotations, as imu.mjs's imuTrack computes it */
+function rateOf(R0, R1) {
+  const D = mm3(R1, R0.map((_, i) => [R0[0][i], R0[1][i], R0[2][i]])), dt = 1 / HZ;
+  const th = Math.acos(clamp((D[0][0] + D[1][1] + D[2][2] - 1) / 2, -1, 1)), f = th < 1e-9 ? 1 / (2 * dt) : th / (2 * Math.sin(th) * dt);
+  return [(D[1][2] - D[2][1]) * f, (D[2][0] - D[0][2]) * f, (D[0][1] - D[1][0]) * f].map((v) => v * 180 / Math.PI);
+}
+/** the IMU as the worn package reads it (see SIMCAP_WEAR_IMU above); seat.relative is package-from-hand */
+function wornImu(att, ins, at) {
+  if (WEAR === 'none') return ins;
+  if (WEAR_IMU === 'rotate') return ins.map((m, k) => ({gyro: apply3(at[k].relative, m.gyro), accel: apply3(at[k].relative, m.accel)}));
+  if (WEAR_IMU !== 'full') throw Error('SIMCAP_WEAR_IMU: rotate | full');
+  const N = ins.length, Rp = att.map((a, k) => mm3(at[k].relative, rotation(...a)));
+  return ins.map((m, k) => {
+    const w = rateOf(Rp[k === 0 ? 0 : k - 1], Rp[k === 0 ? 1 : k]), c = clamp(k, 1, N - 2);
+    const acc = [0, 1, 2].map((i) => (at[c + 1].d[i] - 2 * at[c].d[i] + at[c - 1].d[i]) * HZ * HZ * .001);   // mm → m/s²
+    return {gyro: w.map((v, i) => v + m.gyro[i] - m.rate[i]), accel: add(apply3(at[k].relative, m.accel), apply3(at[k].relative, acc))};
+  });
+}
 const apply3 = (M, v) => M.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
 /** the package's placement frame by frame: neutral, or worn on the elastic strap (seat-replay load model, primary panel) */
 function packagePath(s, rig, P, ins) {
@@ -109,11 +163,11 @@ function packagePath(s, rig, P, ins) {
 
 function render(s, rig, P, layout, path) {
   const {family, distal} = LAYOUTS3[layout], nr = rng(s.seed * 104729 + 13), N = P.length;
-  const {att, ins} = path;
+  const {att, imu: IMU} = path;
   const X = new Float32Array(N * NIN), Y = new Float32Array(N * NOUT), valid = new Uint8Array(N); let last = null, clash = 0;
   P.forEach((pose, k) => {
     const f = handFor(pose, rig, family, distal); let B;
-    const seat = path.at[k], imu = WEAR === 'none' ? ins[k] : {gyro: apply3(seat.relative, ins[k].gyro), accel: apply3(seat.relative, ins[k].accel)};
+    const seat = path.at[k], imu = IMU[k];
     try { B = boardField(f, family, seat, earthFrom(rotation(...att[k])), s.sensors[0]); } catch { B = null; clash++; }
     const m = B ? measure([B], s.rig.noise, nr)[0] : null;
     const reading = m ? m.uT : last ?? [0, 0, 0]; last = reading;
@@ -126,20 +180,21 @@ function render(s, rig, P, layout, path) {
 
 const first = +FIRSTs, count = +COUNTs, SEC = +SECs, t0 = Date.now(), acc = Object.fromEntries(Object.keys(LAYOUTS3).map((l) => [l, {X: [], Y: [], V: [], meta: []}]));
 for (let i = first; i < first + count; i++) {
-  const family = FAMILIES[i % 3], s = singleSession(SEEDS[SPLIT] + i, {side: 'dorsal'}), r = rng(s.seed + 27031);
+  const probe = SPLIT === 'probe', family = probe ? (i % 2 ? 'probe-move' : 'probe-hold') : FAMILIES[i % 3];
+  const s = singleSession(SEEDS[SPLIT] + (probe ? Math.floor(i / 2) : i), {side: 'dorsal'}), r = rng(s.seed + 27031);
   const rig = {config: s.rig, size: .88 + .24 * r(), length: Array.from({length: 5}, () => .94 + .12 * r()), mounts: s.mounts};
-  const {poses: P, coupling, randomStart} = poses(s, family, SEC);
+  const {poses: P, coupling, randomStart, episodes} = probe ? probePoses(s, SEC, family.slice(6)) : poses(s, family, SEC);
   const att = Array.from({length: P.length}, (_, k) => s.wrist.map((w) => w.bias + w.amp * Math.sin(2 * Math.PI * w.f * k / HZ + w.phase)));
-  const ins = imuTrack(att, HZ, s.seed * 31 + 5), {at, stats: wear} = packagePath(s, rig, P, ins);
+  const ins = imuTrack(att, HZ, s.seed * 31 + 5), {at, stats: wear} = packagePath(s, rig, P, ins), imu = wornImu(att, ins, at);
   for (const layout of Object.keys(LAYOUTS3)) {
-    const R = render(s, rig, P, layout, {att, ins, at}), A = acc[layout];
-    A.X.push(R.X); A.Y.push(R.Y); A.V.push(R.valid); A.meta.push({seed: s.seed, family, coupling, randomStart, T: P.length, size: rig.size, length: rig.length, clash: R.clash, ...(wear ? {wear} : {})});
+    const R = render(s, rig, P, layout, {att, imu, at}), A = acc[layout];
+    A.X.push(R.X); A.Y.push(R.Y); A.V.push(R.valid); A.meta.push({seed: s.seed, family, coupling, randomStart, T: P.length, size: rig.size, length: rig.length, clash: R.clash, ...(wear ? {wear} : {}), ...(episodes ? {episodes} : {})});
   }
 }
 const cat = (arrs) => { const n = arrs.reduce((s, a) => s + a.length, 0), o = new (arrs[0].constructor)(n); let p = 0; for (const a of arrs) { o.set(a, p); p += a.length; } return Buffer.from(o.buffer); };
 for (const [layout, A] of Object.entries(acc)) {
   const dir = `${OUT}/${layout}`, tag = `${SPLIT}-${String(first).padStart(4, '0')}`; mkdirSync(dir, {recursive: true});
   writeFileSync(`${dir}/${tag}.X.f32`, cat(A.X)); writeFileSync(`${dir}/${tag}.Y.f32`, cat(A.Y)); writeFileSync(`${dir}/${tag}.valid.u8`, cat(A.V));
-  writeFileSync(`${dir}/${tag}.json`, JSON.stringify({split: SPLIT, layout, ...LAYOUTS3[layout], first, count, hz: HZ, nin: NIN, nout: NOUT, seconds: SEC, wear: WEAR, grammar: GRAMMAR.names, sessions: A.meta}));
+  writeFileSync(`${dir}/${tag}.json`, JSON.stringify({split: SPLIT, layout, ...LAYOUTS3[layout], first, count, hz: HZ, nin: NIN, nout: NOUT, seconds: SEC, wear: WEAR, ...(WEAR !== 'none' ? {wearImu: WEAR_IMU} : {}), grammar: GRAMMAR.names, sessions: A.meta}));
 }
 console.log(SPLIT, first, count, 'sessions × 3 layouts', ((Date.now() - t0) / 1000).toFixed(1) + 's');

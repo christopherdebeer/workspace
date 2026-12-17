@@ -166,3 +166,12 @@ Still-finger drift remains the open problem, only about 12 % better. Next: an ex
 - **The better design:** a short window plus a slow session channel matches full history with ten fixed statistics. Knowing the constants outright is worth about .03 median, more than any history length.
 
 Decision: develop a short pose window with an explicit slow calibration channel, and compare estimators on held-out behaviour rather than benchmark v1. Next: a learned slow channel, a short calibration routine, drifting session constants, and a windowed model cheap enough for the live view. Browser training on iOS: TensorFlow.js is limited by tab crashes on long crops; short windows bring it within reach, and fused WebGPU kernels remain the route with real headroom.
+
+17 December 2026 · R05/R06 · Correction and probe · [Hold or move](/simcap/a/2026-12-17-hold-or-move.md). Astra's review challenged the still-model note.
+- **Corrections:** the gate's σ .275 is the 98.6 % point, not about 80 %, so the fade is gentler than stated. The long model's null-path gap was 0.0014, not 0.0007.
+- **Null paths:** the still weights pass; matched readings give matched outputs and σ covers the error.
+- **Still weight 3 on held-out behaviour:** −0.7 to −1.0 mm, less than weight 1 (−1.3).
+- **Strap IMU with the package's own motion:** the wear penalty falls from 2.8 to 2.4 mm; wear still costs dorsal.
+- **Paired hold/move probe:** detection of a small slow movement during a neighbour's bend is at chance (AUC .51) for every model and layout tried. The still state does not suppress movement, because the movement is not seen. The σ gate fades the wrong fingers for this failure.
+
+Decision: live model unchanged, gate kept but described as general uncertainty only, future wear runs use the full IMU, and held-finger drift is treated as an observability problem: next, a relative-movement target, a neighbour-activity gate, and detection AUC as a layout and sensor criterion. KIN-MUS real motion is still pending (its host refused downloads here).
