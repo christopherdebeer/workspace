@@ -195,3 +195,10 @@ Decision: a reference magnetometer about 40 mm back on the package is the candid
 - **Hybrid ring+little-distal:** the reference picks up more ring field and helps little (.611 unworn, .554 worn).
 
 Decision: the reference magnetometer remains a candidate only together with a firmer mount; slip must be measured, prevented or estimated. No live change. Next: a physics estimator on analytic gradients that fits package placement jointly with finger pose, using the reference; then the multi-hypothesis estimator.
+
+17 December 2026 · R05/R06 · [Worn physics observer](/simcap/a/2026-12-17-worn-physics.md). The analytic-gradient physics estimator, tested first on whether slip can be fitted.
+- **Slip known:** .944 strap, .981 saddle; the worn data contain the movement.
+- **Slip fitted:** worse than ignoring it, on both mounts, with or without the reference or a gyro-tracked heading (best .644 saddle). An information limit, not a solver limit; no optimiser, learned or classical, gets around it.
+- **Middle finger:** the physics separates it; the learned detector's failure is its own.
+
+Decision: slip must be prevented (indexed or saddle mount) or measured by something that sees slip and not the fingers; the reference magnetometer is secondary. Next: simulate a skin fiducial magnet as a slip sensor; the learned detector's middle-finger failure; the multi-hypothesis estimator.
