@@ -16,6 +16,15 @@
 //     for detectors trained on hold/move labels. SIMCAP_LAYOUTS=dorsal,… renders only those layouts.
 //     SIMCAP_FIXED_RIG=<seed> puts every session on that seed's rig (ring mounts, sensor gain/offset, hand size and
 //     lengths, noise) while motion, wrist and episodes stay per session: a learner's "known geometry" condition.
+//   - heading sources (2026-12-17), written beside each shard; neither changes X, Y or valid:
+//     SIMCAP_REFMAG=20,40,60  a reference magnetometer on the package, that many mm proximal of the palm sensor
+//       (toward the wrist, rigid with it, same orientation): Earth field plus the rings' field there, its own
+//       residual offset (σ 1 µT, as after a rotation calibration) and gain (σ 1 %), 0.5 µT noise and the same
+//       quantisation as the palm sensor → <shard>.ref<D>.f32 [S,T,3] (µT, sensor frame)
+//     SIMCAP_GYRO_ANCHOR=2,5  the Earth field in the sensor frame as the IMU's attitude filter (imu.mjs
+//       attitudeFilter, gyro integration with accelerometer tilt correction) computes it, started from a heading
+//       anchor with that σ error (pitch and roll a fifth): heading then drifts with the gyro bias
+//       → <shard>.earthgyro<σ>.f32 [S,T,3]; per session heading error at 10, 30 and 59 s in the meta. Unworn only.
 //     shared by every layout; its tilt turns the magnetometer and the co-mounted IMU alike
 //   - layouts: 'dorsal'   five dorsal discs on the proximal segments (signs + + − + −)
 //              'hybridL'  radial thumb disc + four axial annuli (+ + − − −), little annulus on the distal segment
@@ -30,7 +39,7 @@ import {rng, add, sub, mul, norm, dot} from '../client/simcap/model.js';
 import {measure} from '../client/simcap/physics.mjs';
 import {JOINTS, synergy, handPose} from '../client/simcap/pose.mjs';
 import {COUPLING, setHandPrior, randomPose, fingerFlexion, singleSession} from '../client/simcap/single.mjs';
-import {imuTrack, earthFrom, rotation} from '../client/simcap/imu.mjs';
+import {imuTrack, earthFrom, rotation, attitudeFilter, attitudeError} from '../client/simcap/imu.mjs';
 import {boardField, placement, newSeat, advanceSeat, tips, cross, clamp, gauss} from './simcap-seat-plant.mjs';
 
 export const HZ = 25, NIN = 10, NOUT = 39, FAMILIES = ['random', 'sparse', 'structured'];
@@ -169,19 +178,26 @@ function render(s, rig, P, layout, path) {
   const {family, distal} = LAYOUTS3[layout], nr = rng(s.seed * 104729 + 13), N = P.length;
   const {att, imu: IMU} = path;
   const X = new Float32Array(N * NIN), Y = new Float32Array(N * NOUT), valid = new Uint8Array(N); let last = null, clash = 0;
+  const rr = rng(s.seed * 7333 + 29), rg = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rr()))) * Math.cos(2 * Math.PI * rr());
+  const refSensor = {offset: [0, 1, 2].map(() => rg()), gain: [0, 1, 2].map(() => 1 + .01 * rg())}, REF = REFS.map(() => new Float32Array(N * 3)), refLast = REFS.map(() => [0, 0, 0]);
   P.forEach((pose, k) => {
     const f = handFor(pose, rig, family, distal); let B;
     const seat = path.at[k], imu = IMU[k];
     try { B = boardField(f, family, seat, earthFrom(rotation(...att[k])), s.sensors[0]); } catch { B = null; clash++; }
     const m = B ? measure([B], s.rig.noise, nr)[0] : null;
+    REFS.forEach((D, j) => { const R = seat.relative, off = [0, -D / 1000, 0], back = [0, 1, 2].map((a) => R[0][a] * off[0] + R[1][a] * off[1] + R[2][a] * off[2]);
+      let v = refLast[j]; try { v = measure([boardField(f, family, {...seat, site: add(seat.site, back)}, earthFrom(rotation(...att[k])), refSensor)], .5, rr)[0].uT; } catch {}
+      refLast[j] = v; REF[j].set(v, k * 3); });
     const reading = m ? m.uT : last ?? [0, 0, 0]; last = reading;
     X.set([...reading, ...imu.gyro, ...imu.accel, m?.rail ? 1 : 0], k * NIN);
     Y.set([...fingerFlexion(pose), ...pose, ...tips(f)], k * NOUT);
     valid[k] = m && !m.rail ? 1 : 0;
   });
-  return {X, Y, valid, clash};
+  return {X, Y, valid, clash, REF};
 }
 
+const REFS = process.env.SIMCAP_REFMAG ? process.env.SIMCAP_REFMAG.split(',').map(Number) : [];
+const ANCHORS = process.env.SIMCAP_GYRO_ANCHOR ? process.env.SIMCAP_GYRO_ANCHOR.split(',').map(Number) : [];
 const FIXED = +(process.env.SIMCAP_FIXED_RIG || 0);   // every session on this seed's rig (mounts, sensor, hand), own motion
 const ONLY = process.env.SIMCAP_LAYOUTS ? process.env.SIMCAP_LAYOUTS.split(',') : Object.keys(LAYOUTS3);
 const first = +FIRSTs, count = +COUNTs, SEC = +SECs, t0 = Date.now(), acc = Object.fromEntries(ONLY.map((l) => [l, {X: [], Y: [], V: [], meta: []}]));
@@ -194,14 +210,19 @@ for (let i = first; i < first + count; i++) {
   const {poses: P, coupling, randomStart, episodes} = probe ? probePoses(s, SEC, family.slice(6)) : poses(s, family, SEC);
   const att = Array.from({length: P.length}, (_, k) => s.wrist.map((w) => w.bias + w.amp * Math.sin(2 * Math.PI * w.f * k / HZ + w.phase)));
   const ins = imuTrack(att, HZ, s.seed * 31 + 5), {at, stats: wear} = packagePath(s, rig, P, ins), imu = wornImu(att, ins, at);
+  if (ANCHORS.length && WEAR !== 'none') throw Error('SIMCAP_GYRO_ANCHOR: unworn only');
+  const ra = rng(s.seed * 4111 + 7), ga = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, ra()))) * Math.cos(2 * Math.PI * ra()), headErr = {};
+  const GY = ANCHORS.map((sd) => { const start = att[0].map((v, a) => v + (a ? sd / 5 : sd) * ga()), est = attitudeFilter(ins, HZ, start), o = new Float32Array(P.length * 3);
+    est.forEach((R, k) => o.set(earthFrom(R), k * 3)); headErr[sd] = [10, 30, 59].map((t) => +Math.abs(attitudeError(est[t * HZ], att[t * HZ]).heading).toFixed(2)); return o; });
   for (const layout of ONLY) {
     const R = render(s, rig, P, layout, {att, imu, at}), A = acc[layout];
-    A.X.push(R.X); A.Y.push(R.Y); A.V.push(R.valid); A.meta.push({seed: s.seed, family, coupling, randomStart, T: P.length, size: rig.size, length: rig.length, clash: R.clash, ...(FIXED ? {fixedRig: FIXED} : {}), ...(wear ? {wear} : {}), ...(episodes ? {episodes} : {})});
+    A.X.push(R.X); A.Y.push(R.Y); A.V.push(R.valid); (A.REF ||= REFS.map(() => [])).forEach((a, j) => a.push(R.REF[j])); (A.GY ||= ANCHORS.map(() => [])).forEach((a, j) => a.push(GY[j])); A.meta.push({seed: s.seed, family, coupling, randomStart, T: P.length, size: rig.size, length: rig.length, clash: R.clash, ...(ANCHORS.length ? {gyroHeadingErrDeg: headErr} : {}), ...(FIXED ? {fixedRig: FIXED} : {}), ...(wear ? {wear} : {}), ...(episodes ? {episodes} : {})});
   }
 }
 const cat = (arrs) => { const n = arrs.reduce((s, a) => s + a.length, 0), o = new (arrs[0].constructor)(n); let p = 0; for (const a of arrs) { o.set(a, p); p += a.length; } return Buffer.from(o.buffer); };
 for (const [layout, A] of Object.entries(acc)) {
   const dir = `${OUT}/${layout}`, tag = `${SPLIT}-${String(first).padStart(4, '0')}`; mkdirSync(dir, {recursive: true});
+  REFS.forEach((D, j) => writeFileSync(`${dir}/${tag}.ref${D}.f32`, cat(A.REF[j]))); ANCHORS.forEach((sd, j) => writeFileSync(`${dir}/${tag}.earthgyro${sd}.f32`, cat(A.GY[j])));
   writeFileSync(`${dir}/${tag}.X.f32`, cat(A.X)); writeFileSync(`${dir}/${tag}.Y.f32`, cat(A.Y)); writeFileSync(`${dir}/${tag}.valid.u8`, cat(A.V));
   writeFileSync(`${dir}/${tag}.json`, JSON.stringify({split: SPLIT, layout, ...LAYOUTS3[layout], first, count, hz: HZ, nin: NIN, nout: NOUT, seconds: SEC, wear: WEAR, ...(WEAR !== 'none' ? {wearImu: WEAR_IMU} : {}), grammar: GRAMMAR.names, sessions: A.meta}));
 }

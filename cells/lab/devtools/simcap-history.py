@@ -11,6 +11,8 @@ python3 -I devtools/simcap-history.py DATA_DIR OUT.json VARIANT [epochs=20]
               each frame's Earth field in the sensor frame: everything in the reading but the fingers' own fields
     +rigc     (2026-12-17) the session's constants only, no Earth field
     +earth    (2026-12-17) each frame's Earth field in the sensor frame only, no constants
+              SIMCAP_EARTH=.ref40 / .earthgyro2 … reads another 3-vector in its place (a reference magnetometer,
+              a gyro-anchored Earth estimate: devtools/simcap-layoutbench-gen.mjs SIMCAP_REFMAG / SIMCAP_GYRO_ANCHOR)
     +sum      also given a slow, causal session summary: running mean and spread of the magnetometer and mean of
               the accelerometer since the session began, and the time since then (offsets and orientation, not pose)
 Every variant has the same budget: 20 epochs, each 75 steps of 18 000 sample-timesteps (batch × crop), AdamW 2e-3
@@ -38,7 +40,7 @@ def load(split):
         j = json.load(open(m)); b = m[:-5]; T = j['sessions'][0]['T']; S = len(j['sessions'])
         X.append(np.fromfile(b + '.X.f32', np.float32).reshape(S, T, 10)); Y.append(np.fromfile(b + '.Y.f32', np.float32).reshape(S, T, NOUT))
         V.append(np.fromfile(b + '.valid.u8', np.uint8).reshape(S, T)); sess += j['sessions']
-        if RIG: R.append(np.fromfile(b + '.rig.f32', np.float32).reshape(S, -1)); E.append(np.fromfile(b + '.earth.f32', np.float32).reshape(S, T, 3))
+        if RIG: R.append(np.fromfile(b + '.rig.f32', np.float32).reshape(S, -1)); E.append(np.fromfile(b + os.environ.get('SIMCAP_EARTH', '.earth') + '.f32', np.float32).reshape(S, T, 3))
     out = dict(X=np.concatenate(X), Y=np.concatenate(Y), V=np.concatenate(V), sess=sess)
     if RIG: out['R'] = np.concatenate(R); out['E'] = np.concatenate(E)
     return out

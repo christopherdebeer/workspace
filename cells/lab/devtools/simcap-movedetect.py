@@ -25,7 +25,7 @@ Score:  python3 -I devtools/simcap-movedetect.py score DATA_DIR TEST_DIR OUT.jso
   target finger from the episode's start to 0.8 s after the move would end, identical windows for the hold and move
   twins. The threshold is set at a 5 % false-alarm rate on the validation split's holds (new rigs) and applied to
   the test split: detection rate of moves, test false-alarm rate, AUC, onset delay (first frame over threshold
-  minus the true move onset), by finger and by movement size.
+  minus the true move onset), by finger, by movement size and by time into the session (0–20, 20–40, 40–60 s).
 """
 import sys, os, json, glob, math
 import numpy as np, torch, torch.nn as nn
@@ -145,10 +145,11 @@ def score(DATA, TEST, OUT, specs):
         thr = float(np.percentile([r['hold'] for r in rv], 95))
         out = dict(kind=kind, threshold=round(thr, 4), val=summarise(rv, thr), test=summarise(rt, thr))
         out['byFinger'] = {n: summarise([r for r in rt if r['f'] == f], thr) for f, n in enumerate(['thumb', 'index', 'middle', 'ring', 'little']) if f}
+        out['byTime'] = {f'{lo}-{hi}s': summarise([r for r in rt if lo <= r['on'] < hi], thr) for lo, hi in ((0, 20), (20, 40), (40, 61))}
         out['bySize'] = {f'{lo:.2f}-{hi:.2f}': summarise([r for r in rt if lo <= r['size'] < hi], thr) for lo, hi in ((.08, .12), (.12, .16), (.16, .201))}
         res[name] = out; t = out['test']
         print(f"{name:16s} AUC {t['auc']} | at val 5% FA: test FA {t['falseAlarm']} detected {t['detected']} delay {t['onsetDelayS']['median']} |",
-              ' '.join(f"{k} {v['detected']}/{v['auc']}" for k, v in out['byFinger'].items()), '| size', ' '.join(f"{v['detected']}" for v in out['bySize'].values()), flush=True)
+              ' '.join(f"{k} {v['detected']}/{v['auc']}" for k, v in out['byFinger'].items()), '| size', ' '.join(f"{v['detected']}" for v in out['bySize'].values()), '| time', ' '.join(f"{v['detected']}/{v['auc']}" for v in out['byTime'].values()), flush=True)
     json.dump(dict(date='2026-12-17', results=res), open(OUT, 'w'), indent=1)
 
 if __name__ == '__main__':

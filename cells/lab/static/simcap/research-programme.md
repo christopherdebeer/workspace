@@ -182,3 +182,9 @@ Decision: live model unchanged, gate kept but described as general uncertainty o
 - **History split:** of the "known rig" gain (.034), .020 is the Earth field; constants alone add nothing.
 
 Decision: keep the GRU in the demo; defer a second recurrent calibration state; the estimator's missing input is heading. Next: simulate a reference magnetometer and a gyro-plus-anchor heading estimate, train with their errors, repeat on worn sessions and hybrid layouts, then the multi-hypothesis estimator.
+
+17 December 2026 · R05/R06 · [Heading sources](/simcap/a/2026-12-17-heading-sources.md). Follows the movement-decision note.
+- **Reference magnetometer** 40–60 mm proximal of the palm sensor: detection AUC .83–.84 (exact heading .885), no drift; closer than 40 mm the rings leak in for detection but help pose (3 s pose median .144 at 20 mm, .146 at 40 mm, against .154 with exact heading).
+- **Gyro plus heading anchor:** drifts with gyro bias (8.5° median at 59 s); detection .76, falling through the session; pose nearly as good as exact (.157).
+
+Decision: a reference magnetometer about 40 mm back on the package is the candidate hardware change; no live change. Next: the worn case (slip moves both sensors against the rings), hybrid layouts with a reference, a physics estimator on analytic gradients with the reference, then the multi-hypothesis estimator.
