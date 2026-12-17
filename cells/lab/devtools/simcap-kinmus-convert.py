@@ -22,6 +22,8 @@ All angles are then clamped to the model's joint limits. Subjects 1–16 supplie
 training; subjects 17–22 are unseen by every model. 100 Hz is averaged over 4 samples to 25 Hz. Each subject's 26
 recordings (phases joined; they are contiguous) are concatenated in activity order with a 1 s quintic blend between the
 end of one and the start of the next, then cut into sessions of `seconds` (the remainder is dropped).
+SIMCAP_KM_ADLS=1,4,7,… keeps only those activities (for activity-held-out splits); the statistics and joint mapping
+still use the whole database's percentiles.
 Writes OUT_DIR/kinmus.poses.f32 [S,T,19], OUT_DIR/kinmus.src.i16 [S,T,3] (subject, activity, phase; phase 0 = blend),
 OUT_DIR/kinmus.json (sessions: subject, activities covered), and OUT_DIR/kinmus-stats.json (real-motion statistics, see
 motion_stats).
@@ -94,6 +96,8 @@ if __name__ == '__main__':
         rec.setdefault((int(x.Subject), int(x.ADL)), []).append((int(x.Phase), K))
     allK = np.concatenate([K for v in rec.values() for _, K in v])
     REF.update(p5=np.percentile(allK, 5, 0), p95=np.percentile(allK, 95, 0), med=np.median(allK, 0))
+    if os.environ.get('SIMCAP_KM_ADLS'):
+        keep = {int(a) for a in os.environ['SIMCAP_KM_ADLS'].split(',')}; rec = {k: v for k, v in rec.items() if k[1] in keep}
     subjects = sorted({s for s, _ in rec}); seqs, srcs, sess = [], [], []
     for subj in subjects:
         parts, tags = [], []
