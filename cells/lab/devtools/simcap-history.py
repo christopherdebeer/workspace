@@ -9,6 +9,8 @@ python3 -I devtools/simcap-history.py DATA_DIR OUT.json VARIANT [epochs=20]
               exactly the last W seconds before each scored frame (a sliding window)
     +rig      also given the session's constants (ring mounts, sensor offset and gain, hand size, finger lengths) and
               each frame's Earth field in the sensor frame: everything in the reading but the fingers' own fields
+    +rigc     (2026-12-17) the session's constants only, no Earth field
+    +earth    (2026-12-17) each frame's Earth field in the sensor frame only, no constants
     +sum      also given a slow, causal session summary: running mean and spread of the magnetometer and mean of
               the accelerometer since the session began, and the time since then (offsets and orientation, not pose)
 Every variant has the same budget: 20 epochs, each 75 steps of 18 000 sample-timesteps (batch × crop), AdamW 2e-3
@@ -25,7 +27,8 @@ EPOCHS = int(sys.argv[4]) if len(sys.argv) > 4 else 20
 SEED = int(os.environ.get('SIMCAP_TRAIN_SEED', '1')); STRIDE = int(os.environ.get('SIMCAP_STRIDE', '10'))
 torch.manual_seed(SEED); np.random.seed(SEED); torch.set_num_threads(int(os.environ.get('THREADS', '1')))
 NOUT, HZ, BUDGET = 39, 25, 18000
-base, *flags = VARIANT.split('+'); RIG, SUM = 'rig' in flags, 'sum' in flags
+base, *flags = VARIANT.split('+'); SUM = 'sum' in flags
+RIGC, EARTH = 'rig' in flags or 'rigc' in flags, 'rig' in flags or 'earth' in flags; RIG = RIGC or EARTH
 WIN = None if base == 'long' else int(base[3:]) * HZ
 assert base == 'long' or base.startswith('win'), VARIANT
 
@@ -44,7 +47,8 @@ def inputs(d, rstats=None):
     X = d['X']; Z = [X[..., 0:3] / 100, X[..., 3:6] / 100, X[..., 6:9] / 9.81, X[..., 9:10]]
     if RIG:
         rm, rs = rstats; S, T = X.shape[:2]
-        Z += [np.broadcast_to(((d['R'] - rm) / rs)[:, None, :], (S, T, d['R'].shape[1])), d['E'] / 100]
+        if RIGC: Z.append(np.broadcast_to(((d['R'] - rm) / rs)[:, None, :], (S, T, d['R'].shape[1])))
+        if EARTH: Z.append(d['E'] / 100)
     if SUM:   # causal running statistics from the session start
         n = np.arange(1, X.shape[1] + 1, dtype=np.float64)[None, :, None]; m = X[..., 0:3] / 100.
         mean = np.cumsum(m, 1) / n; var = np.maximum(np.cumsum(m * m, 1) / n - mean ** 2, 0)

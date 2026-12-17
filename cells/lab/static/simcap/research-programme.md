@@ -175,3 +175,10 @@ Decision: develop a short pose window with an explicit slow calibration channel,
 - **Paired hold/move probe:** detection of a small slow movement during a neighbour's bend is at chance (AUC .51) for every model and layout tried. The still state does not suppress movement, because the movement is not seen. The σ gate fades the wrong fingers for this failure.
 
 Decision: live model unchanged, gate kept but described as general uncertainty only, future wear runs use the full IMU, and held-finger drift is treated as an observability problem: next, a relative-movement target, a neighbour-activity gate, and detection AUC as a layout and sensor criterion. KIN-MUS real motion is still pending (its host refused downloads here).
+
+17 December 2026 · R05/R06 · Correction · [Movement decision](/simcap/a/2026-12-17-movement-decision.md). An owner-pasted review asked whether the sensor or the GRU limits the hold-or-move result.
+- **Correction:** the hold-or-move note's "observability limit" was wrong for known geometry. The raw history separates holds from small moves (AUC .99), and still does well with moderate mount or heading error (.85–.95).
+- **Learned detectors:** without heading they stay near chance (.51–.58, with or without a fixed rig). Given the Earth field in the sensor frame, a short-window convolution detects 61 % of small moves at 4 % false alarms on fresh rigs.
+- **History split:** of the "known rig" gain (.034), .020 is the Earth field; constants alone add nothing.
+
+Decision: keep the GRU in the demo; defer a second recurrent calibration state; the estimator's missing input is heading. Next: simulate a reference magnetometer and a gyro-plus-anchor heading estimate, train with their errors, repeat on worn sessions and hybrid layouts, then the multi-hypothesis estimator.

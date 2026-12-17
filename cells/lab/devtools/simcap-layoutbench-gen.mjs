@@ -12,6 +12,10 @@
 //     odd i 'probe-move', identical except one finger: in each episode (every 6 s) a finger's neighbour bends ≥ 0.4
 //     flexion in 0.5–0.9 s; the target finger holds, or (move) makes a slow independent change of 0.08–0.2 flexion over
 //     1.0–1.6 s starting −0.3…+0.5 s from the neighbour's onset, then returns 1 s later. Episodes go in the meta.
+//     SPLIT=probetrain / probeval: the same episodes on new rigs (seeds 340000 / 350000) with the training pose prior,
+//     for detectors trained on hold/move labels. SIMCAP_LAYOUTS=dorsal,… renders only those layouts.
+//     SIMCAP_FIXED_RIG=<seed> puts every session on that seed's rig (ring mounts, sensor gain/offset, hand size and
+//     lengths, noise) while motion, wrist and episodes stay per session: a learner's "known geometry" condition.
 //     shared by every layout; its tilt turns the magnetometer and the co-mounted IMU alike
 //   - layouts: 'dorsal'   five dorsal discs on the proximal segments (signs + + − + −)
 //              'hybridL'  radial thumb disc + four axial annuli (+ + − − −), little annulus on the distal segment
@@ -31,7 +35,7 @@ import {boardField, placement, newSeat, advanceSeat, tips, cross, clamp, gauss} 
 
 export const HZ = 25, NIN = 10, NOUT = 39, FAMILIES = ['random', 'sparse', 'structured'];
 export const LAYOUTS3 = {dorsal: {family: 'dorsal', distal: []}, hybridL: {family: 'hybrid', distal: [4]}, hybridRL: {family: 'hybrid', distal: [3, 4]}};
-export const SEEDS = {train: 300000, val: 310000, test: 320000, probe: 330000};
+export const SEEDS = {train: 300000, val: 310000, test: 320000, probe: 330000, probetrain: 340000, probeval: 350000};
 const [SPLIT = 'train', FIRSTs = '0', COUNTs = '3', OUT = '/tmp/layoutbench', SECs = '60'] = process.argv.slice(2);
 const all = JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url), 'utf8')).poses;
 const TESTLIKE = SPLIT === 'test' || SPLIT === 'probe';
@@ -178,17 +182,21 @@ function render(s, rig, P, layout, path) {
   return {X, Y, valid, clash};
 }
 
-const first = +FIRSTs, count = +COUNTs, SEC = +SECs, t0 = Date.now(), acc = Object.fromEntries(Object.keys(LAYOUTS3).map((l) => [l, {X: [], Y: [], V: [], meta: []}]));
+const FIXED = +(process.env.SIMCAP_FIXED_RIG || 0);   // every session on this seed's rig (mounts, sensor, hand), own motion
+const ONLY = process.env.SIMCAP_LAYOUTS ? process.env.SIMCAP_LAYOUTS.split(',') : Object.keys(LAYOUTS3);
+const first = +FIRSTs, count = +COUNTs, SEC = +SECs, t0 = Date.now(), acc = Object.fromEntries(ONLY.map((l) => [l, {X: [], Y: [], V: [], meta: []}]));
 for (let i = first; i < first + count; i++) {
-  const probe = SPLIT === 'probe', family = probe ? (i % 2 ? 'probe-move' : 'probe-hold') : FAMILIES[i % 3];
-  const s = singleSession(SEEDS[SPLIT] + (probe ? Math.floor(i / 2) : i), {side: 'dorsal'}), r = rng(s.seed + 27031);
+  const probe = SPLIT.startsWith('probe'), family = probe ? (i % 2 ? 'probe-move' : 'probe-hold') : FAMILIES[i % 3];
+  const s = singleSession(SEEDS[SPLIT] + (probe ? Math.floor(i / 2) : i), {side: 'dorsal'});
+  if (FIXED) { const fx = singleSession(FIXED, {side: 'dorsal'}); s.rig = fx.rig; s.mounts = fx.mounts; s.sensors = fx.sensors; }   // one rig, own motion
+  const r = rng((FIXED || s.seed) + 27031);
   const rig = {config: s.rig, size: .88 + .24 * r(), length: Array.from({length: 5}, () => .94 + .12 * r()), mounts: s.mounts};
   const {poses: P, coupling, randomStart, episodes} = probe ? probePoses(s, SEC, family.slice(6)) : poses(s, family, SEC);
   const att = Array.from({length: P.length}, (_, k) => s.wrist.map((w) => w.bias + w.amp * Math.sin(2 * Math.PI * w.f * k / HZ + w.phase)));
   const ins = imuTrack(att, HZ, s.seed * 31 + 5), {at, stats: wear} = packagePath(s, rig, P, ins), imu = wornImu(att, ins, at);
-  for (const layout of Object.keys(LAYOUTS3)) {
+  for (const layout of ONLY) {
     const R = render(s, rig, P, layout, {att, imu, at}), A = acc[layout];
-    A.X.push(R.X); A.Y.push(R.Y); A.V.push(R.valid); A.meta.push({seed: s.seed, family, coupling, randomStart, T: P.length, size: rig.size, length: rig.length, clash: R.clash, ...(wear ? {wear} : {}), ...(episodes ? {episodes} : {})});
+    A.X.push(R.X); A.Y.push(R.Y); A.V.push(R.valid); A.meta.push({seed: s.seed, family, coupling, randomStart, T: P.length, size: rig.size, length: rig.length, clash: R.clash, ...(FIXED ? {fixedRig: FIXED} : {}), ...(wear ? {wear} : {}), ...(episodes ? {episodes} : {})});
   }
 }
 const cat = (arrs) => { const n = arrs.reduce((s, a) => s + a.length, 0), o = new (arrs[0].constructor)(n); let p = 0; for (const a of arrs) { o.set(a, p); p += a.length; } return Buffer.from(o.buffer); };
