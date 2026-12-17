@@ -36,7 +36,8 @@ export interface MailIn {
   receivedAt?: string;
   sesMessageId?: string;
   messageId?: string;
-  attachments?: Array<{ name: string; type: string; size: number; ref?: string }>;
+  /** content: base64 bytes, present only for image attachments the mail service passes inline. */
+  attachments?: Array<{ name: string; type: string; size: number; ref?: string; content?: string }>;
   verdicts?: Record<string, string | undefined>;
   sender?: 'owner' | 'allowed' | 'stranger';
 }
