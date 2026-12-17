@@ -208,3 +208,9 @@ Decision: slip must be prevented (indexed or saddle mount) or measured by someth
 - **Synthetic-to-real gap:** live estimator .100 → .135 median flexion error, R² .6 → about .3, index untracked; confidence over-trusting; the strap costs +5 mm on real motion.
 
 Decision: the probe becomes a diagnostic; the primary criterion becomes real-motion error on unseen subjects (KIN-MUS 17–22), unworn and worn, with intervals. No live change. Next: train with real motion (KIN-MUS 1–16 rendered on many rigs), recalibrate the confidence gate, bench slip check (owner), status summary with intervals.
+
+17 December 2026 · R05/R06 · Live change · [Real-motion training](/simcap/a/2026-12-17-real-motion-training.md) and [status](/simcap/a/2026-12-17-status.md).
+- **Mixed scripted + real-motion training** (KIN-MUS 1–14) removes most of the synthetic-to-real gap on unseen people (.133 → .077 median flexion; tip p90 46.8 → 29.1 mm), and is better on scripted motion and on the strap.
+- **Real motion alone does not transfer back to scripted motion** (.182); the mix does.
+
+Decision: the One sensor view runs the mixed model (weights f2fc4533…, gate .136 / .258). Criterion from now on: real-motion error on unseen people with intervals; probe and synthetic sets secondary. Next: activity-held-out split, a data-volume control and seeds, mixed training with strap wear; owner: bench slip, product goal.

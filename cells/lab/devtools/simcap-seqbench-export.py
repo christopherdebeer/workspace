@@ -32,7 +32,7 @@ out = dict(schema='simcap-seqbench-gru-1', name=NAME, note='/simcap/a/2026-12-16
            architecture=dict(nin=10, input=[[10, 128], [128, 128]], activation='gelu-erf', gru=dict(layers=2, hidden=192), head=[[192, 192], [192, 44]],
                              outputs='flexion mean 0:5, flexion log-variance 5:10 (clamped −9…3), joints standardised 10:29, tips standardised 29:44'),
            inputScale=dict(mag=100, gyro=100, accel=9.81, order='mag xyz µT, gyro xyz °/s, accel xyz m/s², rail flag'),
-           hz=25, training=dict(data='sequence benchmark v1, train split 1 200 sessions, dorsal rings', seed=1),
+           hz=25, training=dict(data=os.environ.get('SIMCAP_EXPORT_DATA', 'sequence benchmark v1, train split 1 200 sessions, dorsal rings'), seed=1),   # SIMCAP_EXPORT_DATA: describe other training data
            outputScale=dict(jointMean=stats[0].tolist(), jointStd=stats[1].tolist(), tipMean=stats[2].tolist(), tipStd=stats[3].tolist()),
            tensorOrder=list(state.keys()), tensors=tensors, parity=parity, sha256=hashlib.sha256(raw).hexdigest())
 with (gzip.open(OUT, "wt") if OUT.endswith(".gz") else open(OUT, "w")) as f: json.dump(out, f)

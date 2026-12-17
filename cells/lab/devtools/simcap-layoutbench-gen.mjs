@@ -50,13 +50,14 @@ import {boardField, placement, newSeat, advanceSeat, tips, cross, clamp, gauss} 
 
 export const HZ = 25, NIN = 10, NOUT = 39, FAMILIES = ['random', 'sparse', 'structured'];
 export const LAYOUTS3 = {dorsal: {family: 'dorsal', distal: []}, hybridL: {family: 'hybrid', distal: [4]}, hybridRL: {family: 'hybrid', distal: [3, 4]}};
-export const SEEDS = {train: 300000, val: 310000, test: 320000, probe: 330000, probetrain: 340000, probeval: 350000, kinmus: 360000};
+export const SEEDS = {train: 300000, val: 310000, test: 320000, probe: 330000, probetrain: 340000, probeval: 350000, kinmus: 360000, kmtrain: 370000, kmval: 380000};
 const [SPLIT = 'train', FIRSTs = '0', COUNTs = '3', OUT = '/tmp/layoutbench', SECs = '60'] = process.argv.slice(2);
 const all = JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url), 'utf8')).poses;
 const TESTLIKE = SPLIT === 'test' || SPLIT === 'probe' || SPLIT === 'kinmus';
-// SPLIT=kinmus (2026-12-17): real hand motion. SIMCAP_POSES=<file> [S,T,19] float32 joint paths at 25 Hz (devtools/simcap-kinmus-convert.py);
-// session i plays row i on a fresh rig (seed 360000 + i); attitude, IMU and wear stay synthetic.
-const KM = SPLIT === 'kinmus' ? (() => { const b = readFileSync(process.env.SIMCAP_POSES); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); })() : null;
+// SPLIT=kinmus|kmtrain|kmval (2026-12-17): real hand motion. SIMCAP_POSES=<file> [R,T,19] float32 joint paths at 25 Hz
+// (devtools/simcap-kinmus-convert.py); session i plays row i mod R on its own rig (seed SEEDS[SPLIT] + i), so indices
+// beyond R replay the same motion on further rigs; attitude, IMU and wear stay synthetic.
+const KM = ['kinmus', 'kmtrain', 'kmval'].includes(SPLIT) ? (() => { const b = readFileSync(process.env.SIMCAP_POSES); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); })() : null;
 setHandPrior(all.filter((_, i) => i % 2 === (TESTLIKE ? 1 : 0)));
 const ease = (t) => t * t * t * (10 - 15 * t + 6 * t * t), unit = (v) => mul(v, 1 / norm(v)), rad = Math.PI / 180;
 const OPEN5 = [.05, .05, .05, .05, .05];
@@ -219,7 +220,7 @@ for (let i = first; i < first + count; i++) {
   if (FIXED) { const fx = singleSession(FIXED, {side: 'dorsal'}); s.rig = fx.rig; s.mounts = fx.mounts; s.sensors = fx.sensors; }   // one rig, own motion
   const r = rng((FIXED || s.seed) + 27031);
   const rig = {config: s.rig, size: .88 + .24 * r(), length: Array.from({length: 5}, () => .94 + .12 * r()), mounts: s.mounts};
-  const {poses: P, coupling, randomStart, episodes} = KM ? {poses: Array.from({length: SEC * HZ}, (_, k) => Array.from(KM.subarray((i * SEC * HZ + k) * 19, (i * SEC * HZ + k + 1) * 19))), coupling: null, randomStart: null}
+  const {poses: P, coupling, randomStart, episodes} = KM ? {poses: Array.from({length: SEC * HZ}, (_, k) => { const row = i % (KM.length / (SEC * HZ * 19)); return Array.from(KM.subarray((row * SEC * HZ + k) * 19, (row * SEC * HZ + k + 1) * 19)); }), coupling: null, randomStart: null}
     : probe ? probePoses(s, SEC, family.slice(6)) : poses(s, family, SEC);
   const att = Array.from({length: P.length}, (_, k) => s.wrist.map((w) => w.bias + w.amp * Math.sin(2 * Math.PI * w.f * k / HZ + w.phase)));
   const ins = imuTrack(att, HZ, s.seed * 31 + 5), {at, stats: wear} = packagePath(s, rig, P, ins), imu = wornImu(att, ins, at);
