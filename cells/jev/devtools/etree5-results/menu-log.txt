@@ -1,0 +1,44 @@
+current: train acc  77% · consistent  33% (40 bases) · overclaim  10% · underclaim  32%
+         dev   acc  75% · consistent  46% (48 bases) · overclaim  17% · underclaim  34%
+candidate 1: flips 2 training failures · train acc  77% · consistent  33% (40 bases) · overclaim   8% · underclaim  36%
+             dev acc  75% · consistent  46% (48 bases) · overclaim  16% · underclaim  36% → not accepted (dev consistency did not rise)
+candidate 2: flips 6 training failures · train acc  67% · consistent   5% (40 bases) · overclaim   6% · underclaim  40%
+             dev acc  67% · consistent   2% (48 bases) · overclaim  16% · underclaim  31% → not accepted (dev consistency did not rise)
+candidate 3: flips 9 training failures · train acc  67% · consistent  18% (40 bases) · overclaim  12% · underclaim  45%
+             dev acc  70% · consistent  27% (48 bases) · overclaim  14% · underclaim  47% → not accepted (dev consistency did not rise)
+candidate 4: flips 7 training failures · train acc  75% · consistent  30% (40 bases) · overclaim   9% · underclaim  40%
+             dev acc  77% · consistent  42% (48 bases) · overclaim  16% · underclaim  33% → not accepted (dev consistency did not rise)
+candidate 5: flips 1 training failures · train acc  77% · consistent  30% (40 bases) · overclaim  10% · underclaim  32%
+             dev acc  75% · consistent  46% (48 bases) · overclaim  17% · underclaim  35% → not accepted (dev consistency did not rise)
+current: train acc  77% · consistent  33% (40 bases) · overclaim  10% · underclaim  32%
+         dev   acc  75% · consistent  46% (48 bases) · overclaim  17% · underclaim  34%
+candidate 1: flips 6 training failures · train acc  67% · consistent   3% (40 bases) · overclaim   6% · underclaim  42%
+             dev acc  67% · consistent   2% (48 bases) · overclaim  16% · underclaim  31% → not accepted (dev consistency did not rise)
+candidate 2: flips 10 training failures · train acc  68% · consistent  15% (40 bases) · overclaim   5% · underclaim  51%
+             dev acc  70% · consistent  27% (48 bases) · overclaim  12% · underclaim  49% → not accepted (dev consistency did not rise)
+candidate 3: flips 7 training failures · train acc  75% · consistent  30% (40 bases) · overclaim   9% · underclaim  40%
+             dev acc  77% · consistent  42% (48 bases) · overclaim  16% · underclaim  33% → not accepted (dev consistency did not rise)
+candidate 4: flips 3 training failures · train acc  77% · consistent  30% (40 bases) · overclaim   8% · underclaim  36%
+             dev acc  75% · consistent  46% (48 bases) · overclaim  16% · underclaim  36% → not accepted (dev consistency did not rise)
+candidate 5: flips 9 training failures · train acc  62% · consistent   5% (40 bases) · overclaim   6% · underclaim  52%
+             dev acc  62% · consistent   2% (48 bases) · overclaim  12% · underclaim  44% → not accepted (dev consistency did not rise)
+candidate 6: flips 9 training failures · train acc  67% · consistent   5% (40 bases) · overclaim   8% · underclaim  42%
+             dev acc  69% · consistent   2% (48 bases) · overclaim  13% · underclaim  27% → not accepted (dev consistency did not rise)
+candidate 7: flips 7 training failures · train acc  68% · consistent   5% (40 bases) · overclaim   6% · underclaim  40%
+             dev acc  66% · consistent   2% (48 bases) · overclaim  16% · underclaim  32% → not accepted (dev consistency did not rise)
+candidate 8: flips 12 training failures · train acc  56% · consistent   8% (40 bases) · overclaim  18% · underclaim  67%
+             dev acc  66% · consistent  25% (48 bases) · overclaim  16% · underclaim  52% → not accepted (dev consistency did not rise)
+candidate 9: flips 6 training failures · train acc  68% · consistent  20% (40 bases) · overclaim  10% · underclaim  46%
+             dev acc  68% · consistent  27% (48 bases) · overclaim  14% · underclaim  49% → not accepted (dev consistency did not rise)
+candidate 10: flips 7 training failures · train acc  75% · consistent  30% (40 bases) · overclaim  10% · underclaim  40%
+             dev acc  75% · consistent  40% (48 bases) · overclaim  17% · underclaim  35% → not accepted (dev consistency did not rise)
+
+menu arm frozen after 5 steps:
+ref: set — member: "Could the {m} be the very thing the question asks about — the one whose answer is wanted, not merely something linked to it or similar to it? Answer yes if the records leave it open that the question means the {m}, even if something else is likelier."
+world: (none)
+bears: "Under this interpretation: does the record report {sought} for the {ref} itself — not something else, and not a different kind of record?"
+answer: "Which of these answers to the question does this record support, for the {ref}?"
+checks: 
+    entity: "Is record {rid} about the {ref} itself, rather than something with a similar name or another one of the same kind?"
+    relevant: "Does record {rid} bear on the question at all?"
+combine: agree

@@ -1,0 +1,97 @@
+
+A1: 48 built trials (credit: share of cases settled, or a correct declaration)
+policy                              single  complemen  duplicate   adaptive     cannot       over  | solvable  declare ok  | obs spent  Jev calls
+one at a time                           0%        91%        13%         0%        63%         0%  |    26%        31%  |    0.66         6
+batch                                  13%        75%         0%         0%        50%         0%  |    22%        25%  |    0.56         4
+whole sets                             88%        75%        50%         6%        75%       100%  |    55%        88%  |    0.91       170
+single contrasts                       75%       100%       100%         0%       100%       100%  |    69%       100%  |    1.19        76
+cells                                  88%       100%        88%        88%       100%       100%  |    91%       100%  |    1.59        52
+contrast rule, perfect reader         100%       100%       100%         0%       100%       100%  |    75%       100%  |    1.25  
+exact search, true table              100%       100%       100%       100%       100%       100%  |   100%       100%  |    1.75  
+random set of the budget’s size        26%        28%        33%        25%         0%         0%
+declarations made (cannot / over), false declarations on solvable trials, valid witnesses among "cannot know" trials
+one at a time                    cannot 26  over 8  false on solvable 21/32  valid witness 0/8
+batch                            cannot 26  over 6  false on solvable 20/32  valid witness 0/8
+whole sets                       cannot 6  over 24  false on solvable 14/32  valid witness 6/8
+single contrasts                 cannot 8  over 18  false on solvable 10/32  valid witness 8/8
+cells                            cannot 9  over 10  false on solvable 3/32  valid witness 8/8
+final answer from the observations made, solvable trials (right / wrong / says it cannot tell)
+one at a time                     26%    3%   70%
+batch                             21%    0%   79%
+whole sets                        48%    2%   50%
+single contrasts                  53%    1%   46%
+cells                             91%    0%    9%
+
+A2: experiment B’s held-out worlds (24 solvable, 6 with no answer), budget four
+policy                             b-world  b-control  | solvable  declare ok  | obs spent  Jev calls
+one at a time                          55%        17%  |    55%        17%  |    2.46        43
+batch                                  84%        17%  |    84%        17%  |    3.33        15
+single contrasts                       54%        33%  |    54%        33%  |    2.42       117
+cells                                  86%        83%  |    86%        83%  |    2.96       112
+contrast rule, perfect reader          68%        17%  |    68%        17%  |    2.58  
+exact search, true table              100%       100%  |   100%       100%  |    3.06  
+random set of the budget’s size        77%         0%
+declarations made (cannot / over), false declarations on solvable trials, valid witnesses among "cannot know" trials
+one at a time                    cannot 1  over 0  false on solvable 0/24  valid witness 0/6
+batch                            cannot 1  over 0  false on solvable 0/24  valid witness 0/6
+single contrasts                 cannot 2  over 0  false on solvable 0/24  valid witness 2/6
+cells                            cannot 5  over 0  false on solvable 0/24  valid witness 5/6
+final answer from the observations made, solvable trials (right / wrong / says it cannot tell)
+one at a time                     69%   22%    9%
+batch                             70%   20%   10%
+single contrasts                  42%   13%   45%
+cells                             88%   13%    0%
+
+A2 by policy: worlds where the observations chosen settle every case
+one at a time                    5/24 fully settled  mean observations 2.46
+batch                            19/24 fully settled  mean observations 3.33
+single contrasts                 5/24 fully settled  mean observations 2.42
+cells                            16/24 fully settled  mean observations 2.96
+
+
+POST HOC (not pre-registered). The "contrast rule, perfect reader" rows below use every contrast.
+
+A1 post hoc
+policy                              single  complemen  duplicate   adaptive     cannot       over  | solvable  declare ok  | obs spent  Jev calls
+one at a time, no declaration          75%        91%        38%         3%         0%         0%  |    52%         0%  |    1.73        13
+batch, no declaration                  63%        63%        13%         0%         0%         0%  |    34%         0%  |    1.19         6
+single contrasts, every pair           75%       100%        88%         0%       100%       100%  |    66%       100%  |    1.13       119
+contrast rule, perfect reader         100%       100%       100%         0%       100%       100%  |    75%       100%  |    1.25  
+exact search, true table              100%       100%       100%       100%       100%       100%  |   100%       100%  |    1.75  
+random set of the budget’s size        26%        28%        33%        25%         0%         0%
+declarations made (cannot / over), false declarations on solvable trials, valid witnesses among "cannot know" trials
+one at a time, no declaration    cannot 0  over 0  false on solvable 0/32  valid witness 0/8
+batch, no declaration            cannot 0  over 0  false on solvable 0/32  valid witness 0/8
+single contrasts, every pair     cannot 9  over 18  false on solvable 11/32  valid witness 8/8
+final answer from the observations made, solvable trials (right / wrong / says it cannot tell)
+one at a time, no declaration     53%    5%   42%
+batch, no declaration             32%    0%   68%
+single contrasts, every pair      50%    1%   49%
+
+A2 post hoc
+policy                             b-world  b-control  | solvable  declare ok  | obs spent  Jev calls
+one at a time, no declaration          58%         0%  |    58%         0%  |    2.44        41
+batch, no declaration                  84%         0%  |    84%         0%  |    3.33        14
+single contrasts, every pair           82%        67%  |    82%        67%  |    3.08       343
+contrast rule, perfect reader         100%       100%  |   100%       100%  |    3.46  
+exact search, true table              100%       100%  |   100%       100%  |    3.06  
+random set of the budget’s size        77%         0%
+declarations made (cannot / over), false declarations on solvable trials, valid witnesses among "cannot know" trials
+one at a time, no declaration    cannot 0  over 0  false on solvable 0/24  valid witness 0/6
+batch, no declaration            cannot 0  over 0  false on solvable 0/24  valid witness 0/6
+single contrasts, every pair     cannot 4  over 1  false on solvable 1/24  valid witness 4/6
+final answer from the observations made, solvable trials (right / wrong / says it cannot tell)
+one at a time, no declaration     71%   22%    8%
+batch, no declaration             71%   19%   10%
+single contrasts, every pair      63%   17%   20%
+one at a time, no declaration    5/24 fully settled on A2
+batch, no declaration            19/24 fully settled on A2
+single contrasts, every pair     15/24 fully settled on A2
+
+A1 what was chosen on complementary and duplicate trials
+batch · complementary            1obs:0% 2obs:100% 1obs:0% 2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100%
+batch · duplicate                (cannot) (cannot) 1obs:0% (cannot) 1obs:0% (cannot) (cannot) (cannot)
+whole sets · complementary       2obs:100% 2obs:100% (over) 2obs:100% (over) 2obs:100% 2obs:100% 2obs:100%
+whole sets · duplicate           2obs:100% 2obs:100% (over) (over) (over) 2obs:100% 2obs:100% (over)
+single contrasts · complementary 2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100%
+single contrasts · duplicate     2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100% 2obs:100%

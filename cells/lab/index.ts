@@ -64,6 +64,17 @@ function assetBytes(id: string, name: string): Buffer {
   if (name.endsWith('.json') && !existsSync(file)) return gunzipSync(readFileSync(file + '.gz'));
   return readFileSync(file);
 }
+/** What this deploy publishes rather than packages (publish.json → the platform copies those source files into the
+ * public namespace, and lists them here): an experiment whose folder is published is served from `/~/static/<id>/`,
+ * by the CDN straight from S3, and none of its files is in this package. */
+let publishedFiles: Record<string, string> | null = null;
+function published(): Record<string, string> {
+  if (!publishedFiles) {
+    const f = here('published.json');
+    publishedFiles = existsSync(f) ? ((JSON.parse(readFileSync(f, 'utf8')) as { files?: Record<string, string> }).files ?? {}) : {};
+  }
+  return publishedFiles;
+}
 const entries = new Map<string, Entry>();
 const byId = new Map(EXPERIMENTS.map((e) => [e.id, e]));
 
@@ -76,8 +87,14 @@ function entry(id: string): Entry | null {
   // through it a file at a time: the same hash as the files joined, so addresses already stored stay the same)
   let assets = '';
   const files = new Set<string>();
-  const dir = here(`static/${e.id}`);
-  if (existsSync(dir)) {
+  const dir = here(`static/${e.id}`), prefix = `static/${e.id}/`;
+  const pub = Object.keys(published()).filter((f) => f.startsWith(prefix)).map((f) => f.slice(prefix.length));
+  if (pub.length) {
+    // (published: not hashed by this deploy; the platform names each copy by its source version and the CDN
+    // revalidates within minutes, so a changed file is seen under the same name)
+    for (const f of pub) files.add(f);
+    assets = `/~/${prefix}`;
+  } else if (existsSync(dir)) {
     const names = [...new Set(readdirSync(dir).map(f => f.endsWith('.json.gz') ? f.slice(0, -3) : f).filter(f => typeOf(f)))].sort();
     const h = createHash('sha256');
     for (const f of names) { h.update(assetBytes(id, f)); files.add(f); }

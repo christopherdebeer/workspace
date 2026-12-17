@@ -1,0 +1,11 @@
+plain      acc  56% · consistent  38% (40 bases) · overclaim  71% · underclaim  18%  [consistent 90%:  25%– 50%]
+           can-ship  41% · correction  75% · mixed  88% · three-questions  73%
+meta-top1  acc  60% · consistent  33% (40 bases) · overclaim  71% · underclaim  14%  [consistent 90%:  23%– 45%]
+           can-ship  50% · correction  69% · mixed  63% · three-questions  80%
+meta-top3  acc  58% · consistent  38% (40 bases) · overclaim  80% · underclaim  14%  [consistent 90%:  25%– 50%]
+           can-ship  46% · correction  81% · mixed  88% · three-questions  67%
+oracle-3   acc  66% · consistent  38% (40 bases) · overclaim  69% · underclaim   6%  [consistent 90%:  25%– 50%]
+           can-ship  60% · correction  94% · mixed  63% · three-questions  67%
+meta-top1 vs plain: wins 12 · losses 7
+meta-top3 vs plain: wins 14 · losses 12
+oracle-3 vs plain: wins 20 · losses 8

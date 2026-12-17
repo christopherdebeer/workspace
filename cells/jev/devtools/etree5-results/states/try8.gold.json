@@ -1,0 +1,5 @@
+[
+ [{"op":"add_check","id":"right_subject","text":"Is the {ref} really what the question asks about — either named in the question with exactly the same identifying details (every number, name and label), or tied by the records to the person or thing the question names — rather than a similar item that differs in some detail? (Record {rid} is kept only if so.)"}],
+ [{"op":"add_check","id":"right_subject","text":"Does the question itself name the {ref} with exactly the same identifying details — or, if the question names a person or thing only indirectly, do the records tie the {ref} to it? Answer no if the {ref} merely resembles what the question names. (This decides whether record {rid} can be used.)"}],
+ [{"op":"add_check","id":"right_subject","text":"Comparing the {ref} with what the question asks about: do they match in every identifying detail, or is the {ref} the specific item the records assign to what the question names? Answer no if any number, name or label differs. (Applies to record {rid}.)"}]
+]

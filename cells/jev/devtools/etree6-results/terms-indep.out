@@ -1,0 +1,13 @@
+term            domain        n    ok   pairs both right
+answer_if       clinic        16  94%   7/8
+answer_if       warehouse     16 100%   8/8
+modality        clinic        16  94%   7/8
+modality        warehouse     16 100%   8/8
+still_possible  clinic        16  94%   7/8
+still_possible  warehouse     16  94%   7/8
+supersedes      clinic        16 100%   8/8
+supersedes      warehouse     16 100%   8/8
+  miss clinic-mod-08b expected none said observation
+  miss clinic-sp-05a expected true said false
+  miss warehouse-sp-01a expected true said false
+  miss clinic-ai-08a expected yes said no

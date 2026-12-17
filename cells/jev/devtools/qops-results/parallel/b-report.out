@@ -1,0 +1,46 @@
+HELD-OUT, 24 solvable worlds and 6 controls, 24 tests
+arm                                right wrong unres  stop | seen parts  new | controls stopped | tests used · extra observations in right answers
+Jev parallel, retained              25%    4%   71%    0% |  50%    0%   25% |  67%             | 18.4 · 0.0
+Jev parallel, reset                 25%   13%   54%    8% |  50%    0%   25% |  83%             | 17.7 · 0.0
+Jev parallel, given                 38%    4%   58%    0% |  88%    0%   25% |  83%             | 17.9 · 0.0
+Jev sequential, reset               38%    8%   50%    4% |  50%    0%   63% |  67%             | 13.9 · 0.0
+Random proposals, same selection     3%    7%   91%    0% |   8%    0%    0% |   0%             | 23.0 · 0.1
+Random edits, 24                     1%    4%   95%    0% |   4%    0%    0% |   0%             | 23.3 · 0.1
+Enumeration, 24 tests                3%    8%   89%    0% |   9%    0%    0% |   0%             | 22.5 · 0.0
+Enumeration, 80 tests                6%   15%   79%    0% |  19%    0%    0% |   0%             | 68.8 · 0.0
+
+STREAM, right by day (7 solvable worlds a day)
+Jev parallel, retained              71%  43%  14%  14%  29%  29%   all  33% · wrong   7% · controls stopped 100%
+Jev parallel, reset                 71%  43%  14%  14%  14%  14%   all  29% · wrong  10% · controls stopped 100%
+Random proposals, same selection    16%  11%   2%   6%   1%   1%   all   6% · wrong   4% · controls stopped   0%
+Enumeration, 24 tests               26%   9%   2%   6%   2%   0%   all   8% · wrong   4% · controls stopped   0%
+
+BY TARGET SIZE (edits in the target), right — stream and held-out solvable together
+Jev parallel, retained             1: 100% (n=5) · 2:  64% (n=14) · 3:   9% (n=23) · 4:  50% (n=8) · 5:   0% (n=11) · 6:   0% (n=5)
+Jev parallel, reset                1: 100% (n=5) · 2:  71% (n=14) · 3:   9% (n=23) · 4:  13% (n=8) · 5:   0% (n=11) · 6:   0% (n=5)
+Random proposals, same selection   1:  35% (n=5) · 2:  11% (n=14) · 3:   0% (n=23) · 4:   0% (n=8) · 5:   0% (n=11) · 6:   0% (n=5)
+
+STOPS: on controls (justified: two examples clash) and on solvable worlds (false stops), stream and held-out together
+parallel retained                  controls stopped 10/12 · false stops 0/66
+parallel reset                     controls stopped 11/12 · false stops 4/66
+
+EXPECTATION AGAINST OUTCOME: Jev's probability for an operation when it was proposed, and how often what it built was part of the answer (all parallel arms)
+compare                            proposed  927 · mean probability 0.33 · part of the answer   4%
+count                              proposed  973 · mean probability 0.35 · part of the answer   5%
+group                              proposed  333 · mean probability 0.30 · part of the answer   4%
+restrict                           proposed  149 · mean probability 0.40 · part of the answer   2%
+held operation                     proposed  111 · mean probability 0.38 · part of the answer   4%
+held operation (neglected slot)    proposed  117 · mean probability 0.09 · part of the answer   0%
+given operation                    proposed  224 · mean probability 0.27 · part of the answer   4%
+
+Jev calls: parallel retained stream 1634 (34 a world) · parallel reset stream 1685 (35 a world) · parallel retained held 1400 (47 a world) · parallel reset held 1120 (37 a world) · parallel given held 1204 (40 a world) · sequential reset held 1661 (55 a world)
+
+VOCABULARY
+day 1: holds nothing
+day 2: holds nothing
+day 3: holds nothing
+day 4: holds nothing
+day 5: holds P1 [count(#2,eq(#0,#1))] uses 1 tried 0 helped 0
+day 6: holds P1 [group(count(#0,#1,#2)|2,3)] uses 1 tried 0 helped 0; P2 [count(eq(#0,#1),eq(#2,#3))] uses 1 tried 0 helped 0; P3 [count(#0,group(count(#0,#1,#2)|2,3))] uses 1 tried 0 helped 0
+after day 6: holds P1 [count(eq(#0,#1),eq(#2,#3))] uses 3 tried 2 helped 2; P2 [count(#0,group(count(#0,#1,#2)|2,3))] uses 1 tried 0 helped 0
+retired: [count(#2,eq(#0,#1))] tried 6 helped 0; [group(count(#0,#1,#2)|2,3)] tried 5 helped 0

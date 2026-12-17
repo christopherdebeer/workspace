@@ -1,7 +1,99 @@
 <!doctype html>
-<html lang="en" data-exp="simcap"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SIMCAP · magnetic observatory</title><style>
+<html lang="en" data-exp="simcap"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c1214"><title>SIMCAP · magnetic observatory</title>
+<style>
+body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0a77a;--glass:rgba(16,26,29,.58);--edge:rgba(255,255,255,.09);--hi:rgba(255,255,255,.06);
+ margin:0;height:100dvh;overflow:hidden;background:#0c1214;color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+.stage *{box-sizing:border-box}
+.stage #gl,.stage #xr{position:fixed;inset:0;width:100%;height:100%;display:block}
+.stage #xr{pointer-events:none}
+.stage .glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);border:1px solid var(--edge);box-shadow:0 10px 40px rgba(0,0,0,.35),inset 0 1px 0 var(--hi)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.stage .glass{background:rgba(16,26,29,.92)}}
+.stage a{color:#a7dcd3}
+.stage button,.stage select{font:inherit;color:inherit}
+.stage :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.stage .num,.stage table,.stage .err,.stage .status{font-variant-numeric:tabular-nums}
+
+/* top bar: name and the views */
+.stage #topbar{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:8px;display:flex;align-items:center;gap:10px;padding:5px 5px 5px 14px;border-radius:16px;z-index:3}
+.stage .brand{font:600 13px/1 ui-monospace,monospace;letter-spacing:.06em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.stage .brand small{display:none;color:var(--dim);font-weight:400;letter-spacing:0}
+.stage .views{margin-left:auto;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:2px;border-radius:12px;background:rgba(0,0,0,.22)}
+.stage .views a{flex:none;padding:7px 10px;border-radius:10px;color:var(--dim);text-decoration:none;font-size:13px;white-space:nowrap}
+.stage .views a[aria-current=page]{background:rgba(234,183,119,.18);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(234,183,119,.35)}
+.stage .views a:hover{color:var(--ink)}
+@media(min-width:560px){.stage .brand small{display:inline}}
+@media(min-width:900px){.stage #topbar{left:16px;right:auto;top:16px}}
+
+/* legend chip */
+.stage #legend{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 62px);padding:6px 10px;border-radius:999px;font-size:12px;color:var(--dim);z-index:2;display:flex;gap:6px;align-items:center;pointer-events:none}
+@media(min-width:900px){.stage #legend{left:16px;top:72px}}
+.stage .sw{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin:0 2px 0 4px}
+.stage .sw.truth{background:#c99a83}.stage .sw.ghost{background:rgba(234,183,119,.25);box-shadow:inset 0 0 0 1.5px var(--amber)}.stage .sw.est{background:var(--amber)}
+
+/* the sheet */
+.stage #sheet{position:fixed;left:0;right:0;bottom:0;border-radius:20px 20px 0 0;border-bottom:0;z-index:4;display:flex;flex-direction:column;transition:transform .32s cubic-bezier(.2,.8,.2,1);will-change:transform;padding-bottom:env(safe-area-inset-bottom)}
+@media(min-width:900px){.stage #sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:20px;border-bottom:1px solid var(--edge)}}
+.stage .grip{all:unset;display:block;align-self:stretch;height:22px;cursor:grab;touch-action:none;position:relative;border-radius:20px 20px 0 0}
+.stage .grip::after{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:rgba(255,255,255,.28)}
+.stage .grip:focus-visible::after{background:var(--amber)}
+.stage .peek{padding:0 14px 10px;touch-action:none;cursor:grab}
+.stage .peekrow{display:flex;align-items:center;gap:10px}
+.stage .round{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--edge);background:rgba(234,183,119,.16);display:grid;place-items:center;cursor:pointer}
+.stage .round svg{width:16px;height:16px;fill:var(--amber)}
+.stage .round .i-play,.stage .round.paused .i-pause{display:none}.stage .round.paused .i-play{display:inline}
+.stage .title{min-width:0;flex:1;display:flex;flex-direction:column}
+.stage .title strong{font-size:15px;font-weight:600}
+.stage .status{font-size:12px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.stage .meters{display:grid;gap:5px;margin:10px 0 4px}
+.stage .meter{display:grid;grid-template-columns:48px 1fr 38px;align-items:center;gap:8px;font-size:12px}
+.stage .meter .name{color:var(--dim)}
+.stage .bar{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.08)}
+.stage .bar .t{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:rgba(214,228,220,.45)}
+.stage .bar .e{position:absolute;top:-3px;width:3px;height:14px;margin-left:-1.5px;border-radius:2px;background:var(--amber);box-shadow:0 0 6px rgba(234,183,119,.7)}
+.stage .err{text-align:right;font-family:ui-monospace,monospace;font-size:12px;color:var(--dim)}
+.stage .good{color:var(--good)}.stage .warn{color:var(--warn)}
+.stage .scrub{width:100%;margin:6px 0 0;accent-color:var(--amber);height:22px}
+.stage .body{overflow-y:auto;overscroll-behavior:contain;padding:2px 14px 18px;-webkit-overflow-scrolling:touch}
+.stage .body section{padding:12px 0;border-top:1px solid var(--edge)}
+.stage h3{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.stage .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stage .field{display:grid;gap:4px;font-size:12px;color:var(--dim);min-width:0}
+.stage select{width:100%;appearance:none;-webkit-appearance:none;background:rgba(0,0,0,.25) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239fb2ae'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid var(--edge);border-radius:10px;padding:9px 26px 9px 10px;color:var(--ink);font-size:14px}
+.stage .seg{display:flex;gap:2px;padding:2px;border-radius:11px;background:rgba(0,0,0,.25);border:1px solid var(--edge)}
+.stage .seg button{flex:1;border:0;background:none;padding:7px 8px;border-radius:9px;color:var(--dim);cursor:pointer;font-size:13px;white-space:nowrap}
+.stage .seg button[aria-pressed=true]{background:rgba(234,183,119,.2);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(234,183,119,.4)}
+.stage .seg.mini{flex:none}.stage .seg.mini button{padding:6px 9px;font-size:12px}
+.stage .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stage .row .seg{flex:1 1 220px}
+.stage .toggle{border:1px solid var(--edge);background:rgba(0,0,0,.25);border-radius:10px;padding:7px 10px;cursor:pointer;color:var(--dim);font-size:13px}
+.stage .toggle[aria-pressed=true]{color:var(--ink);background:rgba(122,232,228,.14);border-color:rgba(122,232,228,.45)}
+.stage .hint{margin:8px 0 0;font-size:12px;color:var(--dim)}
+.stage .trace{display:block;width:100%;height:150px;border-radius:10px;background:rgba(0,0,0,.22)}
+.stage table{width:100%;border-collapse:collapse;font-size:12px;font-family:ui-monospace,monospace}
+.stage th,.stage td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--edge)}
+.stage th:first-child,.stage td:first-child{text-align:left}
+.stage th{color:var(--dim);font-weight:500}
+.stage .stats{font-size:12px;color:var(--dim);margin:8px 0 0}
+.stage .about p{margin:0 0 8px;color:#c3d1cd;font-size:13px;line-height:1.5}
+.stage #nogl{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--dim)}
+.stage #nogl[hidden]{display:none}
+.stage #sheet[data-state=peek] .body{visibility:hidden;padding-block:0}
+
+/* the index's preview card: the hand alone */
+.stage.preview #topbar,.stage.preview #sheet,.stage.preview #legend{display:none}
+@media(prefers-reduced-motion:reduce){.stage #sheet{transition:none}}
+</style>
+</head><body class="stage"><script>if(new URLSearchParams(location.search).has('preview'))document.body.classList.add('preview')</script>
+<canvas id="gl" aria-label="The simulated hand: truth, and the estimate from one palm sensor. Drag to orbit."></canvas><canvas id="xr" aria-hidden="true"></canvas>
+<p id="nogl" hidden>This view needs WebGL. <a href="?view=classic">Open the classic page</a>.</p>
+<header id="topbar" class="glass"><a class="brand" href="/simcap/readme">SIMCAP <small>· magnetic observatory</small></a>
+<nav class="views" aria-label="Views"><a href="/simcap" aria-current="page">One sensor</a><a href="?view=array" title="Classic layout, until it moves to the stage">Array</a><a href="?view=bench" title="Classic layout, until it moves to the stage">Bench</a><a href="?view=replay" title="Classic layout, until it moves to the stage">Replay</a></nav></header>
+<div id="legend" class="glass" aria-hidden="true"></div>
+<section id="sheet" class="glass" data-state="peek" aria-label="Controls"><button class="grip" type="button" aria-expanded="false" aria-label="Open controls"></button><div class="peek"></div><div class="body"></div></section>
+<template id="classic"><style>
 *{box-sizing:border-box}body{margin:0;background:#172125;color:#d9e2dc;font:13px/1.5 ui-monospace,monospace;padding:16px;max-width:1050px;margin-inline:auto}a{color:#9bcfc6}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #52666b}h1{font-size:18px;margin:0 0 8px}h2{font-size:14px;margin:0 0 8px}p{color:#9eb0ad;margin:8px 0}main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.panel{border:1px solid #52666b;padding:12px;min-width:0}canvas{width:100%;height:auto;display:block;background:#19292c}button,select{font:inherit;color:inherit;background:#233338;border:1px solid #677e7d;padding:7px;cursor:pointer}button.on{background:#eab777;color:#172125}button:focus-visible,select:focus-visible{outline:2px solid #eab777}#fingers,.buttons{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}#controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}label{min-width:0}label span{display:flex;justify-content:space-between;gap:4px;font-size:11px}input{width:100%;accent-color:#eab777}output{color:#eab777}dl{display:grid;grid-template-columns:auto 1fr;gap:5px;margin:8px 0}dt{color:#a0b0ad}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;font-size:11px}th,td{text-align:left;border-bottom:1px solid #425457;padding:6px 4px}.good{color:#8fddb0}.warn{color:#eab777}.wide{grid-column:1/-1}.benchgrid{display:grid;grid-template-columns:1fr 230px;gap:15px;align-items:start}#confusion{max-width:230px}small{color:#a7b5b3}@media(max-width:660px){main,.benchgrid{grid-template-columns:1fr}.wide{grid-column:auto}body{padding:10px}.panel{padding:10px}}@media(max-width:350px){#controls{grid-template-columns:1fr}}
 
 #v2,#cont,#single{padding-block:18px}:is(#cont,#single) h2{font-size:19px}:is(#cont,#single) h3{margin:0 0 8px;font-size:14px}:is(#cont,#single) .layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1fr);gap:12px}:is(#cont,#single) .panel{margin:0 0 10px}:is(#cont,#single) canvas{max-height:300px;object-fit:contain}:is(#cont,#single) table td{font-variant-numeric:tabular-nums}@media(max-width:690px){:is(#cont,#single) .layout{display:block}}#v2{padding-block:18px}#v2 h2{font-size:19px}#v2 h3{margin:0 0 8px;font-size:14px}#v2 .layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1fr);gap:12px}.vcontrols{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.vcontrols label{display:grid;align-content:start}.vcontrols select{width:100%}#v2 canvas{max-height:320px;object-fit:contain}#v2 .panel{margin:0 0 10px}#v2 button{margin:2px}#v2 .current{background:#eab777;color:#172125}#v2 table td{font-variant-numeric:tabular-nums}#v2 output{display:block}#legacy>summary{cursor:pointer;padding:12px;background:#233338}#v2 [hidden],body.preview #legacy,body.preview .full{display:none!important}.readout{min-height:3em}#sample{width:100%}@media(max-width:690px){#v2 .layout{display:block}#v2 canvas{max-height:245px}}
-</style></head><body><header><h1>SIMCAP / magnetic observatory</h1><nav><a href="/simcap/a/research-index.md">research log</a> · <a href="{{readme}}">method</a></nav></header><section id="single" class="v2like"><h2>One sensor + IMU · thumb, index and grasp as continuous values</h2><p class="full"><a href="/simcap/a/2026-12-13-single-sensor.md">Single-sensor observability, filter and training-data generator</a></p><div id="singlebody"></div></section><section id="cont" class="v2like"><h2>Six palm sensors · every joint from the readings (upper bound, not a wearable design)</h2><p class="full"><a href="/simcap/a/2026-12-13-continuous-pose.md">Observability, solver and training-data generator</a></p><div id="contbody"></div></section><section id="v2" data-assets="{{assets}}"><h2>Mount &amp; calibration bench</h2>
-<p class="full"><a href="/simcap/a/2026-12-13-remount-study.md">20-remount calibration study</a></p><div id="v2body"></div></section><details id="legacy"><summary>Original observatory · v0.1 baseline</summary><p>One palm sensor. Five passive magnets. What can the measurements actually tell us?</p><main><section class="panel"><h2>01 / Virtual hand · sensor frame</h2><canvas id="hand" width="400" height="340" aria-label="Schematic articulated hand with five magnets and two virtual sensors"></canvas><div id="fingers"></div><div class="buttons"><button id="open">Open</button><button id="fist">Fist</button><button id="random">Next pose</button></div><small>Gold: ring dipoles · A: palm sensor · B: candidate second sensor. E = extended, F = flexed.</small></section><section class="panel"><h2>02 / Observation model</h2><div id="controls"></div><p>All fields in µT, X / Y / Z.</p><dl><dt>Finger field A</dt><dd id="field"></dd><dt>Earth, hand frame</dt><dd id="earth"></dd><dt>Sensor A</dt><dd id="rawa"></dd><dt>Sensor B</dt><dd id="rawb"></dd></dl><small id="sat"></small></section><section class="panel wide"><h2>03 / Inverse problem</h2><select id="mode" aria-label="Inference method"><option value="fixed">Fixed reference</option><option value="attitude">Pose correction</option><option value="differential">Two-sensor differential</option></select><dl><dt>Ground truth</dt><dd id="actual"></dd><dt>Predicted</dt><dd id="inferred"></dd><dt>Nearest-template margin</dt><dd id="margin"></dd><dt>Second candidate</dt><dd id="nearest"></dd></dl><small>Margin is separation in feature space, not calibrated confidence. Templates are generated at a clean reference pose.</small></section><section class="panel wide"><h2>04 / Held-out orientation sweep</h2><div class="benchgrid"><div><table><thead><tr><th>Method</th><th>Exact</th><th>Per finger</th><th>Min separation</th></tr></thead><tbody id="results"></tbody></table><p id="summary"></p><button id="bench">Repeat sweep</button> <button id="reset">Reset conditions</button><p>Synthetic only. The two-sensor method is a counterfactual hardware configuration, not the original device.</p></div><div><canvas id="confusion" width="320" height="320" aria-label="32 by 32 confusion matrix"></canvas><small id="confcaption"></small></div></div></section></main></details><script src="{{app}}" type="module"></script><script>if(new URLSearchParams(location.search).has('preview')){document.querySelectorAll('main > section:not(:first-child)').forEach(e=>e.hidden=true);document.querySelector('main').style.display='block';document.querySelector('#fingers').style.display='none';document.querySelector('.buttons').style.display='none';}</script></body></html>
+</style><header><h1>SIMCAP / magnetic observatory</h1><nav><a href="/simcap">← stage</a> · <a href="/simcap/a/research-index.md">research log</a> · <a href="/simcap/readme">method</a></nav></header><section id="single" class="v2like"><h2>One sensor + IMU · thumb, index and grasp as continuous values</h2><p class="full"><a href="/simcap/a/2026-12-13-single-sensor.md">Single-sensor observability, filter and training-data generator</a></p><div id="singlebody"></div></section><section id="cont" class="v2like"><h2>Six palm sensors · every joint from the readings (upper bound, not a wearable design)</h2><p class="full"><a href="/simcap/a/2026-12-13-continuous-pose.md">Observability, solver and training-data generator</a></p><div id="contbody"></div></section><section id="v2" data-assets="{{assets}}"><h2>Mount &amp; calibration bench</h2>
+<p class="full"><a href="/simcap/a/2026-12-13-remount-study.md">20-remount calibration study</a></p><div id="v2body"></div></section><details id="legacy"><summary>Original observatory · v0.1 baseline</summary><p>One palm sensor. Five passive magnets. What can the measurements actually tell us?</p><main><section class="panel"><h2>01 / Virtual hand · sensor frame</h2><canvas id="hand" width="400" height="340" aria-label="Schematic articulated hand with five magnets and two virtual sensors"></canvas><div id="fingers"></div><div class="buttons"><button id="open">Open</button><button id="fist">Fist</button><button id="random">Next pose</button></div><small>Gold: ring dipoles · A: palm sensor · B: candidate second sensor. E = extended, F = flexed.</small></section><section class="panel"><h2>02 / Observation model</h2><div id="controls"></div><p>All fields in µT, X / Y / Z.</p><dl><dt>Finger field A</dt><dd id="field"></dd><dt>Earth, hand frame</dt><dd id="earth"></dd><dt>Sensor A</dt><dd id="rawa"></dd><dt>Sensor B</dt><dd id="rawb"></dd></dl><small id="sat"></small></section><section class="panel wide"><h2>03 / Inverse problem</h2><select id="mode" aria-label="Inference method"><option value="fixed">Fixed reference</option><option value="attitude">Pose correction</option><option value="differential">Two-sensor differential</option></select><dl><dt>Ground truth</dt><dd id="actual"></dd><dt>Predicted</dt><dd id="inferred"></dd><dt>Nearest-template margin</dt><dd id="margin"></dd><dt>Second candidate</dt><dd id="nearest"></dd></dl><small>Margin is separation in feature space, not calibrated confidence. Templates are generated at a clean reference pose.</small></section><section class="panel wide"><h2>04 / Held-out orientation sweep</h2><div class="benchgrid"><div><table><thead><tr><th>Method</th><th>Exact</th><th>Per finger</th><th>Min separation</th></tr></thead><tbody id="results"></tbody></table><p id="summary"></p><button id="bench">Repeat sweep</button> <button id="reset">Reset conditions</button><p>Synthetic only. The two-sensor method is a counterfactual hardware configuration, not the original device.</p></div><div><canvas id="confusion" width="320" height="320" aria-label="32 by 32 confusion matrix"></canvas><small id="confcaption"></small></div></div></section></main></details></template>
+<script src="{{app}}" type="module"></script></body></html>

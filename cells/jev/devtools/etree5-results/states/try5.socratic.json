@@ -1,0 +1,29 @@
+[
+ [
+  {
+   "op": "drop_check",
+   "id": "states_kind"
+  },
+  {
+   "op": "add_check",
+   "id": "right_kind",
+   "text": "Does record {rid} report the kind of fact this interpretation seeks? Answer no only if it reports a different kind (for example a plan, schedule or expectation when the interpretation seeks what actually happened, or the reverse), or is a guess or unconfirmed note. A record that supplies one fact needed to work out the answer counts as yes."
+  }
+ ],
+ [
+  {
+   "op": "set_ref_member",
+   "text": "Is {m} an item whose value the question asks about: either the item the question names directly, or an item that a record explicitly ties to what the question names (if records tie several such items, each counts)? Answer no if {m} is a person or party, an entity that only points to such an item, or an item that merely resembles the named one in name, number or time without a record tying them."
+  }
+ ],
+ [
+  {
+   "op": "drop_check",
+   "id": "states_kind"
+  },
+  {
+   "op": "set_ref_member",
+   "text": "Is {m} an item whose value the question asks about: either the item the question names directly, or an item that a record explicitly ties to what the question names (if records tie several such items, each counts)? Answer no if {m} is a person or party, an entity that only points to such an item, or an item that merely resembles the named one in name, number or time without a record tying them."
+  }
+ ]
+]

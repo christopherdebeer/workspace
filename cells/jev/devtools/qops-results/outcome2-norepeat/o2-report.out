@@ -1,0 +1,32 @@
+
+HELD-OUT, 24 solvable worlds and 6 controls
+arm                                right wrong unres  stop | seen parts  new | controls stopped
+Jev learn · described               33%    0%   63%    4% |  50%    0%   50% |  83%
+Jev reset · described               38%    4%   54%    4% |  50%    0%   63% |  67%
+Jev given · described               42%    0%   46%   13% |  63%    0%   63% |  83%
+Jev learn · examples only            4%    0%   38%   58% |  13%    0%    0% | 100%
+Jev reset · examples only            4%    0%   63%   33% |  13%    0%    0% | 100%
+Jev given · examples only            0%    0%   13%   88% |   0%    0%    0% |  50%
+Random, 8 edits                      0%    3%   97%    0% |   1%    0%    0% |   0%
+Enumeration, 8 tests                 1%    5%   94%    0% |   3%    0%    0% |   0%
+Enumeration, 80 tests                6%   15%   79%    0% |  19%    0%    0% |   0%
+Enumeration, 4000 tests             21%   42%   38%    0% |  25%    0%   38% |   0%
+Greedy (all edits tested)            8%   29%   63%    0% |  25%    0%    0% |   0%
+Language model · described          96%    4%    0%    0% | 100%   88%  100% | 100%
+Language model · examples only       4%    4%    0%   92% |  13%    0%    0% | 100%
+
+STREAM, right by day (7 solvable worlds a day)
+Jev learn               71%  43%  43%  43%  29%  29%   all  43% · wrong   2% · controls stopped  83%
+Jev reset               71%  43%  43%  43%  14%  14%   all  38% · wrong   0% · controls stopped  83%
+Random                  10%   2%   1%   4%   0%   0%   all   3% · wrong   1% · controls stopped   0%
+Enumeration, 8 tests     5%   4%   0%   3%   1%   0%   all   2% · wrong   2% · controls stopped   0%
+Greedy                  71%  43%   0%  43%  14%  14%   all  31% · wrong  24% · controls stopped   0%
+
+BY TARGET SIZE (edits in the target), right — stream and held-out solvable together
+Jev learn              1 edits: 100% (n=5) · 2 edits:  86% (n=14) · 3 edits:  39% (n=23) · 4 edits:   0% (n=8) · 5 edits:   0% (n=11) · 6 edits:   0% (n=5)
+Jev reset              1 edits: 100% (n=5) · 2 edits:  93% (n=14) · 3 edits:  30% (n=23) · 4 edits:   0% (n=8) · 5 edits:   0% (n=11) · 6 edits:   0% (n=5)
+Random                 1 edits:  16% (n=5) · 2 edits:   3% (n=14) · 3 edits:   0% (n=23) · 4 edits:   0% (n=8) · 5 edits:   0% (n=11) · 6 edits:   0% (n=5)
+Greedy                 1 edits: 100% (n=5) · 2 edits:  50% (n=14) · 3 edits:   4% (n=23) · 4 edits:  25% (n=8) · 5 edits:   0% (n=11) · 6 edits:   0% (n=5)
+
+Jev calls: jev-learn stream 855 · jev-reset stream 959 · jev-learn · described 700 · jev-reset · described 701 · jev-given · described 637 · jev-learn · examples only 625 · jev-reset · examples only 769 · jev-given · examples only 540
+Greedy tests per world: mean 705

@@ -1,0 +1,1349 @@
+{
+ "about": "Written by hand by the experimenter, in the training domains, before any term was run.",
+ "cases": [
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Timetable: the 09:12 to York departs platform 4."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan",
+   "term": "modality",
+   "domain": "rail",
+   "id": "rail-mod-00a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Departure log: the 09:12 to York left platform 4 at 09:14."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation",
+   "term": "modality",
+   "domain": "rail",
+   "id": "rail-mod-00b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Control expects the 14:05 to be about ten minutes late."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation",
+   "term": "modality",
+   "domain": "rail",
+   "id": "rail-mod-01a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "The 14:05 arrived eleven minutes late, per the guard."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation",
+   "term": "modality",
+   "domain": "rail",
+   "id": "rail-mod-01b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Ana booked a seat on the 07:40 to Leeds."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan",
+   "term": "modality",
+   "domain": "rail",
+   "id": "rail-mod-02a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Ana says she will probably catch the 07:40 instead."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation",
+   "term": "modality",
+   "domain": "rail",
+   "id": "rail-mod-02b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Platform 6 escalators are being replaced next month."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan",
+   "term": "modality",
+   "domain": "rail",
+   "id": "rail-mod-03a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Policy: bikes are not allowed on peak services."
+    }
+   ],
+   "target": "r2",
+   "expected": "none",
+   "term": "modality",
+   "domain": "rail",
+   "id": "rail-mod-03b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Calendar: the Atlas review is in Cedar on Thursday."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan",
+   "term": "modality",
+   "domain": "meeting",
+   "id": "meeting-mod-00a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Facilities: the Atlas review was held in Cedar on Thursday."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation",
+   "term": "modality",
+   "domain": "meeting",
+   "id": "meeting-mod-00b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Organiser: I expect about 14 people."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation",
+   "term": "modality",
+   "domain": "meeting",
+   "id": "meeting-mod-01a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Sign-in sheet: 14 people attended."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation",
+   "term": "modality",
+   "domain": "meeting",
+   "id": "meeting-mod-01b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Room list: Maple seats 10."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation",
+   "term": "modality",
+   "domain": "meeting",
+   "id": "meeting-mod-02a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "After the refit, Maple will seat 14."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan",
+   "term": "modality",
+   "domain": "meeting",
+   "id": "meeting-mod-02b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "We think the projector in Birch might fail again."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation",
+   "term": "modality",
+   "domain": "meeting",
+   "id": "meeting-mod-03a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Noise: the caf\u00e9 closes at six."
+    },
+    {
+     "id": "r2",
+     "text": "Rooms with whiteboards must be booked a day ahead."
+    }
+   ],
+   "target": "r2",
+   "expected": "none",
+   "term": "modality",
+   "domain": "meeting",
+   "id": "meeting-mod-03b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Departure log: the 09:12 left platform 4."
+    },
+    {
+     "id": "r2",
+     "text": "Correction to the departure log: the 09:12 left platform 5, not 4."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2",
+   "term": "supersedes",
+   "domain": "rail",
+   "id": "rail-sup-00a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Departure log: the 09:12 left platform 4."
+    },
+    {
+     "id": "r2",
+     "text": "A passenger thinks the 09:12 left from platform 5."
+    }
+   ],
+   "target": "r1",
+   "expected": "none",
+   "term": "supersedes",
+   "domain": "rail",
+   "id": "rail-sup-00b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Arrivals: the 18:03 arrived at 19:18."
+    },
+    {
+     "id": "r2",
+     "text": "Amended: the 18:03 arrival time was 19:22; the earlier entry was wrong."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2",
+   "term": "supersedes",
+   "domain": "rail",
+   "id": "rail-sup-01a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Arrivals: the 18:03 arrived at 19:18."
+    },
+    {
+     "id": "r2",
+     "text": "Control expected the 18:03 at 19:22."
+    }
+   ],
+   "target": "r1",
+   "expected": "none",
+   "term": "supersedes",
+   "domain": "rail",
+   "id": "rail-sup-01b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Booking: Tom holds seat 14 on the 07:40."
+    },
+    {
+     "id": "r2",
+     "text": "Tom's booking on the 07:40 was cancelled and moved to the 08:10."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2",
+   "term": "supersedes",
+   "domain": "rail",
+   "id": "rail-sup-02a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Booking: Tom holds seat 14 on the 07:40."
+    },
+    {
+     "id": "r2",
+     "text": "Tom also holds a seat on the 08:10."
+    }
+   ],
+   "target": "r1",
+   "expected": "none",
+   "term": "supersedes",
+   "domain": "rail",
+   "id": "rail-sup-02b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Platform 3 is closed today."
+    },
+    {
+     "id": "r2",
+     "text": "Update: platform 3 has reopened."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2",
+   "term": "supersedes",
+   "domain": "rail",
+   "id": "rail-sup-03a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Platform 3 is closed today."
+    },
+    {
+     "id": "r2",
+     "text": "Platform 3 was closed yesterday too."
+    }
+   ],
+   "target": "r1",
+   "expected": "none",
+   "term": "supersedes",
+   "domain": "rail",
+   "id": "rail-sup-03b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Calendar: the Atlas review is in Cedar."
+    },
+    {
+     "id": "r2",
+     "text": "Change: the Atlas review moves from Cedar to Birch."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2",
+   "term": "supersedes",
+   "domain": "meeting",
+   "id": "meeting-sup-00a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Calendar: the Atlas review is in Cedar."
+    },
+    {
+     "id": "r2",
+     "text": "Someone suggested Birch for the Atlas review."
+    }
+   ],
+   "target": "r1",
+   "expected": "none",
+   "term": "supersedes",
+   "domain": "meeting",
+   "id": "meeting-sup-00b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Room list: Maple seats 10."
+    },
+    {
+     "id": "r2",
+     "text": "Correction to the room list: Maple seats 8, not 10."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2",
+   "term": "supersedes",
+   "domain": "meeting",
+   "id": "meeting-sup-01a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Room list: Maple seats 10."
+    },
+    {
+     "id": "r2",
+     "text": "Maple felt crowded with 9 people."
+    }
+   ],
+   "target": "r1",
+   "expected": "none",
+   "term": "supersedes",
+   "domain": "meeting",
+   "id": "meeting-sup-01b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Attendance: 12 at the Q3 review."
+    },
+    {
+     "id": "r2",
+     "text": "Revised attendance for the Q3 review: 15 (late sign-ins added)."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2",
+   "term": "supersedes",
+   "domain": "meeting",
+   "id": "meeting-sup-02a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Attendance: 12 at the Q3 review."
+    },
+    {
+     "id": "r2",
+     "text": "The organiser estimates around 15 came to the Q3 review."
+    }
+   ],
+   "target": "r1",
+   "expected": "none",
+   "term": "supersedes",
+   "domain": "meeting",
+   "id": "meeting-sup-02b"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Hold: Orion crit in Aspen on Friday."
+    },
+    {
+     "id": "r2",
+     "text": "The Aspen hold for the Orion crit is withdrawn."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2",
+   "term": "supersedes",
+   "domain": "meeting",
+   "id": "meeting-sup-03a"
+  },
+  {
+   "records": [
+    {
+     "id": "r1",
+     "text": "Hold: Orion crit in Aspen on Friday."
+    },
+    {
+     "id": "r2",
+     "text": "The Orion crit might not need a room."
+    }
+   ],
+   "target": "r1",
+   "expected": "none",
+   "term": "supersedes",
+   "domain": "meeting",
+   "id": "meeting-sup-03b"
+  },
+  {
+   "question": "Will Ana be in York by 10:00?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ana holds seats on the 09:12 and the 09:40 to York."
+    },
+    {
+     "id": "r2",
+     "text": "The 09:12 arrived 09:55."
+    },
+    {
+     "id": "r3",
+     "text": "The 09:40 arrived 10:20."
+    }
+   ],
+   "candidate": "09:40",
+   "expected": true,
+   "term": "still_possible",
+   "domain": "rail",
+   "id": "rail-sti-00a"
+  },
+  {
+   "question": "Will Ana be in York by 10:00?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ana holds seats on the 09:12 and the 09:40 to York."
+    },
+    {
+     "id": "r2",
+     "text": "Ana's ticket was scanned boarding the 09:12."
+    },
+    {
+     "id": "r3",
+     "text": "The 09:12 arrived 09:55."
+    },
+    {
+     "id": "r4",
+     "text": "The 09:40 arrived 10:20."
+    }
+   ],
+   "candidate": "09:40",
+   "expected": false,
+   "term": "still_possible",
+   "domain": "rail",
+   "id": "rail-sti-00b"
+  },
+  {
+   "question": "Will Tom make his 15:00 connection?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Tom is booked on the 14:05 or the 14:20, he hasn't said which."
+    },
+    {
+     "id": "r2",
+     "text": "The 14:05 got in at 14:40."
+    },
+    {
+     "id": "r3",
+     "text": "The 14:20 got in at 15:10."
+    }
+   ],
+   "candidate": "14:20",
+   "expected": true,
+   "term": "still_possible",
+   "domain": "rail",
+   "id": "rail-sti-01a"
+  },
+  {
+   "question": "Will Tom make his 15:00 connection?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Tom is booked on the 14:05; the 14:20 is the next service."
+    },
+    {
+     "id": "r2",
+     "text": "The 14:05 got in at 14:40."
+    },
+    {
+     "id": "r3",
+     "text": "The 14:20 got in at 15:10."
+    }
+   ],
+   "candidate": "14:20",
+   "expected": false,
+   "term": "still_possible",
+   "domain": "rail",
+   "id": "rail-sti-01b"
+  },
+  {
+   "question": "Which platform did Mei's train leave from?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mei reserved seats on the 12:45 to Hull and the 12:50 to Hull."
+    },
+    {
+     "id": "r2",
+     "text": "The 12:45 left platform 3."
+    },
+    {
+     "id": "r3",
+     "text": "The 12:50 left platform 8."
+    }
+   ],
+   "candidate": "12:50",
+   "expected": true,
+   "term": "still_possible",
+   "domain": "rail",
+   "id": "rail-sti-02a"
+  },
+  {
+   "question": "Which platform did Mei's train leave from?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mei reserved seats on the 12:45 to Hull and the 12:50 to Hull, then cancelled the 12:50."
+    },
+    {
+     "id": "r2",
+     "text": "The 12:45 left platform 3."
+    },
+    {
+     "id": "r3",
+     "text": "The 12:50 left platform 8."
+    }
+   ],
+   "candidate": "12:50",
+   "expected": false,
+   "term": "still_possible",
+   "domain": "rail",
+   "id": "rail-sti-02b"
+  },
+  {
+   "question": "Will Sam arrive before noon?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Sam may take the 10:30 or the 11:00."
+    },
+    {
+     "id": "r2",
+     "text": "The 10:30 arrived 11:20."
+    },
+    {
+     "id": "r3",
+     "text": "The 11:00 arrived 11:50."
+    }
+   ],
+   "candidate": "11:00",
+   "expected": true,
+   "term": "still_possible",
+   "domain": "rail",
+   "id": "rail-sti-03a"
+  },
+  {
+   "question": "Will Sam arrive before noon?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Sam may take the 10:30 or the 11:00."
+    },
+    {
+     "id": "r2",
+     "text": "The 10:30 arrived 11:20."
+    },
+    {
+     "id": "r3",
+     "text": "The 11:00 arrived 11:50."
+    },
+    {
+     "id": "r4",
+     "text": "Lost property: an umbrella found on the 12:15."
+    }
+   ],
+   "candidate": "12:15",
+   "expected": false,
+   "term": "still_possible",
+   "domain": "rail",
+   "id": "rail-sti-03b"
+  },
+  {
+   "question": "Will all 9 people have a seat at the Atlas review?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Holds for the Atlas review: Cedar and Maple."
+    },
+    {
+     "id": "r2",
+     "text": "Cedar seats 10."
+    },
+    {
+     "id": "r3",
+     "text": "Maple seats 6."
+    }
+   ],
+   "candidate": "Maple",
+   "expected": true,
+   "term": "still_possible",
+   "domain": "meeting",
+   "id": "meeting-sti-00a"
+  },
+  {
+   "question": "Will all 9 people have a seat at the Atlas review?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Holds for the Atlas review: Cedar and Maple."
+    },
+    {
+     "id": "r2",
+     "text": "Facilities confirmed the Atlas review in Cedar."
+    },
+    {
+     "id": "r3",
+     "text": "Cedar seats 10."
+    },
+    {
+     "id": "r4",
+     "text": "Maple seats 6."
+    }
+   ],
+   "candidate": "Maple",
+   "expected": false,
+   "term": "still_possible",
+   "domain": "meeting",
+   "id": "meeting-sti-00b"
+  },
+  {
+   "question": "Will the Q3 review have a projector?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "The Q3 review is pencilled into Birch or Aspen."
+    },
+    {
+     "id": "r2",
+     "text": "Birch has a projector."
+    },
+    {
+     "id": "r3",
+     "text": "Aspen has none."
+    }
+   ],
+   "candidate": "Aspen",
+   "expected": true,
+   "term": "still_possible",
+   "domain": "meeting",
+   "id": "meeting-sti-01a"
+  },
+  {
+   "question": "Will the Q3 review have a projector?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "The Q3 review is pencilled into Birch; Aspen is next door."
+    },
+    {
+     "id": "r2",
+     "text": "Birch has a projector."
+    },
+    {
+     "id": "r3",
+     "text": "Aspen has none."
+    }
+   ],
+   "candidate": "Aspen",
+   "expected": false,
+   "term": "still_possible",
+   "domain": "meeting",
+   "id": "meeting-sti-01b"
+  },
+  {
+   "question": "Can 12 fit in the Orion crit room?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "The Orion crit is in Willow or Juniper."
+    },
+    {
+     "id": "r2",
+     "text": "Willow seats 14."
+    },
+    {
+     "id": "r3",
+     "text": "Juniper seats 8."
+    }
+   ],
+   "candidate": "Juniper",
+   "expected": true,
+   "term": "still_possible",
+   "domain": "meeting",
+   "id": "meeting-sti-02a"
+  },
+  {
+   "question": "Can 12 fit in the Orion crit room?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "The Orion crit was moved out of Juniper into Willow."
+    },
+    {
+     "id": "r2",
+     "text": "Willow seats 14."
+    },
+    {
+     "id": "r3",
+     "text": "Juniper seats 8."
+    }
+   ],
+   "candidate": "Juniper",
+   "expected": false,
+   "term": "still_possible",
+   "domain": "meeting",
+   "id": "meeting-sti-02b"
+  },
+  {
+   "question": "Will the Delta kickoff be on the ground floor?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Delta kickoff: Orchid or Cedar, to be decided."
+    },
+    {
+     "id": "r2",
+     "text": "Orchid is on the ground floor."
+    },
+    {
+     "id": "r3",
+     "text": "Cedar is on floor 3."
+    }
+   ],
+   "candidate": "Cedar",
+   "expected": true,
+   "term": "still_possible",
+   "domain": "meeting",
+   "id": "meeting-sti-03a"
+  },
+  {
+   "question": "Will the Delta kickoff be on the ground floor?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Delta kickoff: Orchid or Cedar, to be decided."
+    },
+    {
+     "id": "r2",
+     "text": "Orchid is on the ground floor."
+    },
+    {
+     "id": "r3",
+     "text": "Cedar is on floor 3."
+    },
+    {
+     "id": "r4",
+     "text": "The Ember retro is in Aspen."
+    }
+   ],
+   "candidate": "Aspen",
+   "expected": false,
+   "term": "still_possible",
+   "domain": "meeting",
+   "id": "meeting-sti-03b"
+  },
+  {
+   "question": "Will Ana be in York by 10:00?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ana holds seats on the 09:12 and the 09:40 to York."
+    },
+    {
+     "id": "r2",
+     "text": "The 09:12 arrived 09:55."
+    },
+    {
+     "id": "r3",
+     "text": "The 09:40 arrived 10:20."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "09:12",
+   "expected": "yes",
+   "term": "answer_if",
+   "domain": "rail",
+   "id": "rail-ans-00a"
+  },
+  {
+   "question": "Will Ana be in York by 10:00?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ana holds seats on the 09:12 and the 09:40 to York."
+    },
+    {
+     "id": "r2",
+     "text": "The 09:12 arrived 09:55."
+    },
+    {
+     "id": "r3",
+     "text": "The 09:40 arrived 10:20."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "09:40",
+   "expected": "no",
+   "term": "answer_if",
+   "domain": "rail",
+   "id": "rail-ans-00b"
+  },
+  {
+   "question": "Will Tom make his 15:00 connection?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Tom is on the 14:05 or the 14:20."
+    },
+    {
+     "id": "r2",
+     "text": "Timetable: the 14:05 is due 14:40."
+    },
+    {
+     "id": "r3",
+     "text": "The 14:20 arrived 15:10."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "14:20",
+   "expected": "no",
+   "term": "answer_if",
+   "domain": "rail",
+   "id": "rail-ans-01a"
+  },
+  {
+   "question": "Will Tom make his 15:00 connection?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Tom is on the 14:05 or the 14:20."
+    },
+    {
+     "id": "r2",
+     "text": "Timetable: the 14:05 is due 14:40."
+    },
+    {
+     "id": "r3",
+     "text": "The 14:20 arrived 15:10."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "14:05",
+   "expected": "unresolved",
+   "term": "answer_if",
+   "domain": "rail",
+   "id": "rail-ans-01b"
+  },
+  {
+   "question": "Will Sam arrive before noon?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Sam is on the 10:30 or the 11:00."
+    },
+    {
+     "id": "r2",
+     "text": "The 10:30 arrived 11:20 (guard's log)."
+    },
+    {
+     "id": "r3",
+     "text": "The 10:30 arrived 12:10 (station log)."
+    },
+    {
+     "id": "r4",
+     "text": "The 11:00 arrived 11:50."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "11:00",
+   "expected": "yes",
+   "term": "answer_if",
+   "domain": "rail",
+   "id": "rail-ans-02a"
+  },
+  {
+   "question": "Will Sam arrive before noon?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Sam is on the 10:30 or the 11:00."
+    },
+    {
+     "id": "r2",
+     "text": "The 10:30 arrived 11:20 (guard's log)."
+    },
+    {
+     "id": "r3",
+     "text": "The 10:30 arrived 12:10 (station log)."
+    },
+    {
+     "id": "r4",
+     "text": "The 11:00 arrived 11:50."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "10:30",
+   "expected": "conflicting",
+   "term": "answer_if",
+   "domain": "rail",
+   "id": "rail-ans-02b"
+  },
+  {
+   "question": "Will Kim reach Leeds by 18:00?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Kim is on the 16:40 or the 17:05."
+    },
+    {
+     "id": "r2",
+     "text": "The 16:40 arrived 17:30."
+    },
+    {
+     "id": "r3",
+     "text": "The 17:05 arrived 17:55."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "16:40",
+   "expected": "yes",
+   "term": "answer_if",
+   "domain": "rail",
+   "id": "rail-ans-03a"
+  },
+  {
+   "question": "Will Kim reach Leeds by 18:00?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Kim is on the 16:40 or the 17:05."
+    },
+    {
+     "id": "r2",
+     "text": "The 16:40 arrived 17:30."
+    },
+    {
+     "id": "r3",
+     "text": "The 17:05 arrived 17:55."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "17:05",
+   "expected": "yes",
+   "term": "answer_if",
+   "domain": "rail",
+   "id": "rail-ans-03b"
+  },
+  {
+   "question": "Will all 9 people have a seat at the Atlas review?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Holds for the Atlas review: Cedar and Maple."
+    },
+    {
+     "id": "r2",
+     "text": "Cedar seats 10."
+    },
+    {
+     "id": "r3",
+     "text": "Maple seats 6."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Cedar",
+   "expected": "yes",
+   "term": "answer_if",
+   "domain": "meeting",
+   "id": "meeting-ans-00a"
+  },
+  {
+   "question": "Will all 9 people have a seat at the Atlas review?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Holds for the Atlas review: Cedar and Maple."
+    },
+    {
+     "id": "r2",
+     "text": "Cedar seats 10."
+    },
+    {
+     "id": "r3",
+     "text": "Maple seats 6."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Maple",
+   "expected": "no",
+   "term": "answer_if",
+   "domain": "meeting",
+   "id": "meeting-ans-00b"
+  },
+  {
+   "question": "Will the Q3 review have a projector?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "The Q3 review is in Birch or Aspen."
+    },
+    {
+     "id": "r2",
+     "text": "Birch has a projector."
+    },
+    {
+     "id": "r3",
+     "text": "Aspen's projector is planned for next quarter."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Birch",
+   "expected": "yes",
+   "term": "answer_if",
+   "domain": "meeting",
+   "id": "meeting-ans-01a"
+  },
+  {
+   "question": "Will the Q3 review have a projector?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "The Q3 review is in Birch or Aspen."
+    },
+    {
+     "id": "r2",
+     "text": "Birch has a projector."
+    },
+    {
+     "id": "r3",
+     "text": "Aspen's projector is planned for next quarter."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Aspen",
+   "expected": "no",
+   "term": "answer_if",
+   "domain": "meeting",
+   "id": "meeting-ans-01b"
+  },
+  {
+   "question": "Can 12 fit in the Orion crit room?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "The Orion crit is in Willow or Juniper."
+    },
+    {
+     "id": "r2",
+     "text": "Willow seats 14."
+    },
+    {
+     "id": "r3",
+     "text": "Juniper: no capacity listed."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Willow",
+   "expected": "yes",
+   "term": "answer_if",
+   "domain": "meeting",
+   "id": "meeting-ans-02a"
+  },
+  {
+   "question": "Can 12 fit in the Orion crit room?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "The Orion crit is in Willow or Juniper."
+    },
+    {
+     "id": "r2",
+     "text": "Willow seats 14."
+    },
+    {
+     "id": "r3",
+     "text": "Juniper: no capacity listed."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Juniper",
+   "expected": "unresolved",
+   "term": "answer_if",
+   "domain": "meeting",
+   "id": "meeting-ans-02b"
+  },
+  {
+   "question": "Will the Delta kickoff be on the ground floor?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Delta kickoff: Orchid or Cedar."
+    },
+    {
+     "id": "r2",
+     "text": "Orchid is on the ground floor (facilities list)."
+    },
+    {
+     "id": "r3",
+     "text": "Orchid is on floor 2 (building map)."
+    },
+    {
+     "id": "r4",
+     "text": "Cedar is on the ground floor."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Cedar",
+   "expected": "yes",
+   "term": "answer_if",
+   "domain": "meeting",
+   "id": "meeting-ans-03a"
+  },
+  {
+   "question": "Will the Delta kickoff be on the ground floor?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Delta kickoff: Orchid or Cedar."
+    },
+    {
+     "id": "r2",
+     "text": "Orchid is on the ground floor (facilities list)."
+    },
+    {
+     "id": "r3",
+     "text": "Orchid is on floor 2 (building map)."
+    },
+    {
+     "id": "r4",
+     "text": "Cedar is on the ground floor."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Orchid",
+   "expected": "conflicting",
+   "term": "answer_if",
+   "domain": "meeting",
+   "id": "meeting-ans-03b"
+  }
+ ]
+}

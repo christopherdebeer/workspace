@@ -1,0 +1,5 @@
+[
+ [{"op":"set_bears","text":"Under this interpretation: does the record give information about the {ref} itself that bears on answering the question — not about something else that merely resembles it?"},{"op":"set_combine","mode":"agree"}],
+ [{"op":"set_bears","text":"Under this interpretation: does the record give information about the {ref} itself that bears on answering the question — not about something else that merely resembles it?"},{"op":"add_check","id":"not_guess","text":"Is record {rid} stated as definite fact, rather than marked as a guess, 'probably', 'might', 'thinks', unconfirmed, or hearsay?"}],
+ [{"op":"set_bears","text":"Under this interpretation: does the record state, about the {ref} itself, a definite fact that bears on answering the question — not a guess or unconfirmed claim, and not about something else that merely resembles it?"}]
+]

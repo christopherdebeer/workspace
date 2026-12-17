@@ -1,0 +1,2975 @@
+{
+ "about": "Written by a single Claude subagent from a short brief only, without access to the project's code, docs, existing tests or vocabulary implementation. Cases were authored by hand as minimal contrast pairs in two fresh domains (clinic, warehouse) and checked by a validation script for structure, pairing and verbatim candidates.",
+ "cases": [
+  {
+   "term": "modality",
+   "id": "clinic-mod-01a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ward 6 handover: bed 4 (Mr Halloran) comfortable overnight, no PRN needed."
+    },
+    {
+     "id": "r2",
+     "text": "Physio assessment for Mr Halloran booked for 14:00 today."
+    },
+    {
+     "id": "r3",
+     "text": "Dietitian asked to review menu options for bay B."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-01b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ward 6 handover: bed 4 (Mr Halloran) comfortable overnight, no PRN needed."
+    },
+    {
+     "id": "r2",
+     "text": "Physio assessed Mr Halloran at 14:00 today; mobilised to chair."
+    },
+    {
+     "id": "r3",
+     "text": "Dietitian asked to review menu options for bay B."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-02a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lab reception: HbA1c sample for J. Patel logged 08:40."
+    },
+    {
+     "id": "r2",
+     "text": "Biochem says the HbA1c for J. Patel should be back by Friday."
+    },
+    {
+     "id": "r3",
+     "text": "Reception: J. Patel asked about parking permits."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-02b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lab reception: HbA1c sample for J. Patel logged 08:40."
+    },
+    {
+     "id": "r2",
+     "text": "Biochem reported the HbA1c for J. Patel on Friday: 64 mmol/mol."
+    },
+    {
+     "id": "r3",
+     "text": "Reception: J. Patel asked about parking permits."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-03a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Dr Ames: please refer Mrs Lund to dermatology re: changing mole."
+    },
+    {
+     "id": "r2",
+     "text": "Referral letter for Mrs Lund to dermatology to be sent Monday by the secretaries."
+    },
+    {
+     "id": "r3",
+     "text": "Mrs Lund's daughter will drive her to appointments."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-03b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Dr Ames: please refer Mrs Lund to dermatology re: changing mole."
+    },
+    {
+     "id": "r2",
+     "text": "Referral letters to dermatology are sent on Mondays by the secretaries (practice rule)."
+    },
+    {
+     "id": "r3",
+     "text": "Mrs Lund's daughter will drive her to appointments."
+    }
+   ],
+   "target": "r2",
+   "expected": "none"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-04a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ward 3 drug round 08:00 complete."
+    },
+    {
+     "id": "r2",
+     "text": "Pharmacy expects ward 3's amoxicillin stock to run short by the weekend."
+    },
+    {
+     "id": "r3",
+     "text": "Ward 3 sister on annual leave from Thursday."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-04b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ward 3 drug round 08:00 complete."
+    },
+    {
+     "id": "r2",
+     "text": "Pharmacy can top up ward 3's amoxicillin at weekends via the on-call pharmacist."
+    },
+    {
+     "id": "r3",
+     "text": "Ward 3 sister on annual leave from Thursday."
+    }
+   ],
+   "target": "r2",
+   "expected": "none"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-05a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mr Doyle INR 4.1 on Monday; warfarin held one night."
+    },
+    {
+     "id": "r2",
+     "text": "Dr Ruiz has scheduled a repeat INR for Mr Doyle on 12 March."
+    },
+    {
+     "id": "r3",
+     "text": "Anticoag nurse phoned Mr Doyle to explain."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-05b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mr Doyle INR 4.1 on Monday; warfarin held one night."
+    },
+    {
+     "id": "r2",
+     "text": "Dr Ruiz expects Mr Doyle's INR to be back in range by 12 March."
+    },
+    {
+     "id": "r3",
+     "text": "Anticoag nurse phoned Mr Doyle to explain."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-06a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ward 9 night staff: 2 RNs, 1 HCA."
+    },
+    {
+     "id": "r2",
+     "text": "Night note: Mrs Grant temp 38.4 at 02:00, paracetamol 1g given."
+    },
+    {
+     "id": "r3",
+     "text": "Mrs Grant's son to visit tomorrow afternoon."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-06b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ward 9 night staff: 2 RNs, 1 HCA."
+    },
+    {
+     "id": "r2",
+     "text": "Ward 9 guideline: night temps above 38.0 are treated with paracetamol 1g."
+    },
+    {
+     "id": "r3",
+     "text": "Mrs Grant's son to visit tomorrow afternoon."
+    }
+   ],
+   "target": "r2",
+   "expected": "none"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-07a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Echo for Ms Varga done 2 May: mild LV impairment."
+    },
+    {
+     "id": "r2",
+     "text": "Outpatients: Ms Varga's cardiology follow-up is booked for 3 June."
+    },
+    {
+     "id": "r3",
+     "text": "Ms Varga prefers morning slots."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-07b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Echo for Ms Varga done 2 May: mild LV impairment."
+    },
+    {
+     "id": "r2",
+     "text": "Cardiology anticipates Ms Varga will need follow-up around 3 June."
+    },
+    {
+     "id": "r3",
+     "text": "Ms Varga prefers morning slots."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-08a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Dr Shah prescribed sertraline 50mg daily for K. Byrne."
+    },
+    {
+     "id": "r2",
+     "text": "Pharmacy log 10:15: 28 tablets sertraline 50mg dispensed to K. Byrne."
+    },
+    {
+     "id": "r3",
+     "text": "K. Byrne due for review in 4 weeks."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation"
+  },
+  {
+   "term": "modality",
+   "id": "clinic-mod-08b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Dr Shah prescribed sertraline 50mg daily for K. Byrne."
+    },
+    {
+     "id": "r2",
+     "text": "Pharmacy note: sertraline 50mg is stocked as 28-tablet packs."
+    },
+    {
+     "id": "r3",
+     "text": "K. Byrne due for review in 4 weeks."
+    }
+   ],
+   "target": "r2",
+   "expected": "none"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-01a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Dock 2 forklift charger fault reported."
+    },
+    {
+     "id": "r2",
+     "text": "Inbound shipment from Kestrel Supplies (PO 4471, 40 cartons) scheduled for Tuesday at dock 2."
+    },
+    {
+     "id": "r3",
+     "text": "Kestrel invoice terms: 30 days."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-01b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Dock 2 forklift charger fault reported."
+    },
+    {
+     "id": "r2",
+     "text": "Inbound shipment from Kestrel Supplies (PO 4471): 40 cartons received Tuesday at dock 2."
+    },
+    {
+     "id": "r3",
+     "text": "Kestrel invoice terms: 30 days."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-02a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Six pallets of SKU 12-880 rejected for crush damage."
+    },
+    {
+     "id": "r2",
+     "text": "Supplier says the replacement pallets should arrive Thursday."
+    },
+    {
+     "id": "r3",
+     "text": "Claim ref DMG-1192 opened."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-02b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Six pallets of SKU 12-880 rejected for crush damage."
+    },
+    {
+     "id": "r2",
+     "text": "Goods-in: replacement pallets arrived Thursday, 6 pallets, no damage."
+    },
+    {
+     "id": "r3",
+     "text": "Claim ref DMG-1192 opened."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-03a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Aisle 7 variance last month: -3%."
+    },
+    {
+     "id": "r2",
+     "text": "Cycle count of aisle 7 set for this Saturday's night shift."
+    },
+    {
+     "id": "r3",
+     "text": "Night shift lead: T. Morrow."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-03b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Aisle 7 variance last month: -3%."
+    },
+    {
+     "id": "r2",
+     "text": "Site rule: aisle 7 is cycle-counted on Saturday night shifts."
+    },
+    {
+     "id": "r3",
+     "text": "Night shift lead: T. Morrow."
+    }
+   ],
+   "target": "r2",
+   "expected": "none"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-04a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SKU 30-118 on hand: 260."
+    },
+    {
+     "id": "r2",
+     "text": "Demand planning forecasts SKU 30-118 will fall below its reorder point next week."
+    },
+    {
+     "id": "r3",
+     "text": "Promo on SKU 30-118 starts Monday."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-04b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SKU 30-118 on hand: 260."
+    },
+    {
+     "id": "r2",
+     "text": "Reorder point for SKU 30-118 is 200 units."
+    },
+    {
+     "id": "r3",
+     "text": "Promo on SKU 30-118 starts Monday."
+    }
+   ],
+   "target": "r2",
+   "expected": "none"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-05a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Buyer approved Norland as second source for SKU 22-040."
+    },
+    {
+     "id": "r2",
+     "text": "PO 8812 raised with Norland: 500 units SKU 22-040, agreed ship date 14 Feb."
+    },
+    {
+     "id": "r3",
+     "text": "Norland's rep is new this quarter."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-05b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Buyer approved Norland as second source for SKU 22-040."
+    },
+    {
+     "id": "r2",
+     "text": "Norland thinks PO 8812 will probably ship around 14 Feb."
+    },
+    {
+     "id": "r3",
+     "text": "Norland's rep is new this quarter."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-06a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bin D14 relabelled last week."
+    },
+    {
+     "id": "r2",
+     "text": "Scan 11:02: bin D14 holds 36 units of SKU 41-007."
+    },
+    {
+     "id": "r3",
+     "text": "Picker asked for a step ladder at row D."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-06b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bin D14 relabelled last week."
+    },
+    {
+     "id": "r2",
+     "text": "Bin D14 capacity: up to 36 units of SKU 41-007."
+    },
+    {
+     "id": "r3",
+     "text": "Picker asked for a step ladder at row D."
+    }
+   ],
+   "target": "r2",
+   "expected": "none"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-07a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "QA flagged lot 5520 for a seal defect."
+    },
+    {
+     "id": "r2",
+     "text": "Recall pick for lot 5520 scheduled for Wednesday morning shift."
+    },
+    {
+     "id": "r3",
+     "text": "Morning shift short two pickers."
+    }
+   ],
+   "target": "r2",
+   "expected": "plan"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-07b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "QA flagged lot 5520 for a seal defect."
+    },
+    {
+     "id": "r2",
+     "text": "QA expects the manufacturer to issue a recall for lot 5520 by Wednesday."
+    },
+    {
+     "id": "r3",
+     "text": "Morning shift short two pickers."
+    }
+   ],
+   "target": "r2",
+   "expected": "expectation"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-08a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bin B09 cleared for overflow."
+    },
+    {
+     "id": "r2",
+     "text": "FL-3 moved 2 pallets of SKU 10-221 from B02 to B09 at 16:40."
+    },
+    {
+     "id": "r3",
+     "text": "FL-3 due for service next month."
+    }
+   ],
+   "target": "r2",
+   "expected": "observation"
+  },
+  {
+   "term": "modality",
+   "id": "warehouse-mod-08b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bin B09 cleared for overflow."
+    },
+    {
+     "id": "r2",
+     "text": "FL-3 is rated to lift 2 pallets of SKU 10-221 at once."
+    },
+    {
+     "id": "r3",
+     "text": "FL-3 due for service next month."
+    }
+   ],
+   "target": "r2",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-01a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lab 09:12: potassium for Mr Ibe 6.1 mmol/L."
+    },
+    {
+     "id": "r2",
+     "text": "Ward 2: repeat U&E for Mr Ibe requested."
+    },
+    {
+     "id": "r3",
+     "text": "Lab 10:05 correction: Mr Ibe's 09:12 potassium is 4.1 mmol/L; 6.1 was a transcription error."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-01b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lab 09:12: potassium for Mr Ibe 6.1 mmol/L."
+    },
+    {
+     "id": "r2",
+     "text": "Ward 2: repeat U&E for Mr Ibe requested."
+    },
+    {
+     "id": "r3",
+     "text": "Ward nurse 10:05: I suspect Mr Ibe's potassium is really nearer 4.1, the sample looked haemolysed."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-02a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ms Cole's colposcopy booked 9 April 10:30."
+    },
+    {
+     "id": "r2",
+     "text": "Ms Cole phoned to ask whether she needs to fast."
+    },
+    {
+     "id": "r3",
+     "text": "Appointment for Ms Cole on 9 April cancelled and rebooked for 16 April 10:30."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-02b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ms Cole's colposcopy booked 9 April 10:30."
+    },
+    {
+     "id": "r2",
+     "text": "Ms Cole phoned to ask whether she needs to fast."
+    },
+    {
+     "id": "r3",
+     "text": "Ms Cole mentioned she might not be able to make 9 April."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-03a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Rx: Mr Tan - ramipril 5mg once daily."
+    },
+    {
+     "id": "r2",
+     "text": "Clinic BP Mr Tan 150/95."
+    },
+    {
+     "id": "r3",
+     "text": "Rx: Mr Tan - amlodipine 5mg once daily added."
+    },
+    {
+     "id": "r4",
+     "text": "Rx amended: Mr Tan's ramipril now 10mg once daily, replacing the 5mg order."
+    }
+   ],
+   "target": "r1",
+   "expected": "r4"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-03b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Rx: Mr Tan - ramipril 5mg once daily."
+    },
+    {
+     "id": "r2",
+     "text": "Clinic BP Mr Tan 150/95."
+    },
+    {
+     "id": "r3",
+     "text": "Rx: Mr Tan - amlodipine 5mg once daily added."
+    },
+    {
+     "id": "r4",
+     "text": "Pharmacist: Mr Tan's ramipril may need going up to 10mg at next review."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-04a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Obs 08:00: Mrs Ito weight 61 kg."
+    },
+    {
+     "id": "r2",
+     "text": "Obs 12:00: Mrs Ito weight 64 kg."
+    },
+    {
+     "id": "r3",
+     "text": "Entry error - the 08:00 weight for Mrs Ito should read 67 kg."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-04b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Obs 08:00: Mrs Ito weight 61 kg."
+    },
+    {
+     "id": "r2",
+     "text": "Obs 12:00: Mrs Ito weight 64 kg."
+    },
+    {
+     "id": "r3",
+     "text": "Entry error - the 12:00 weight for Mrs Ito should read 67 kg."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-05a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Referral sent: Mr Abbas to orthopaedics, routine, knee pain."
+    },
+    {
+     "id": "r2",
+     "text": "Referral for Mr Abbas to orthopaedics withdrawn (wrong specialty); re-referred to rheumatology."
+    },
+    {
+     "id": "r3",
+     "text": "GP: Mr Abbas reports knee pain worse at night."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-05b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Referral sent: Mr Abbas to orthopaedics, routine, knee pain."
+    },
+    {
+     "id": "r2",
+     "text": "Orthopaedics acknowledged Mr Abbas's referral; waiting list about 12 weeks."
+    },
+    {
+     "id": "r3",
+     "text": "GP: Mr Abbas reports knee pain worse at night."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-06a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Discharge summary: Ms Ruiz to continue warfarin 3mg daily."
+    },
+    {
+     "id": "r2",
+     "text": "Addendum to discharge summary: Ms Ruiz's warfarin dose is 2mg, not 3mg."
+    },
+    {
+     "id": "r3",
+     "text": "Addendum to discharge summary: INR check in 1 week, not 2."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-06b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Discharge summary: Ms Ruiz to continue warfarin 3mg daily."
+    },
+    {
+     "id": "r2",
+     "text": "Addendum to discharge summary: INR check in 1 week, not 2."
+    },
+    {
+     "id": "r3",
+     "text": "Addendum to discharge summary: Ms Ruiz's warfarin dose is 2mg, not 3mg."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-07a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Micro: blood culture bed 12 positive for Staph aureus."
+    },
+    {
+     "id": "r2",
+     "text": "Micro: the earlier bed 12 blood culture report is retracted - sample mislabelled."
+    },
+    {
+     "id": "r3",
+     "text": "Bed 12 started on flucloxacillin."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-07b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Micro: blood culture bed 12 positive for Staph aureus."
+    },
+    {
+     "id": "r2",
+     "text": "Micro: repeat blood culture from bed 12 - no growth at 48h."
+    },
+    {
+     "id": "r3",
+     "text": "Bed 12 started on flucloxacillin."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-08a",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ward round: Mr Lowe for discharge tomorrow."
+    },
+    {
+     "id": "r2",
+     "text": "OT: needs home assessment before going."
+    },
+    {
+     "id": "r3",
+     "text": "Consultant: tomorrow's discharge for Mr Lowe is cancelled; now planned for Friday."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "clinic-sup-08b",
+   "domain": "clinic",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ward round: Mr Lowe for discharge tomorrow."
+    },
+    {
+     "id": "r2",
+     "text": "OT: needs home assessment before going."
+    },
+    {
+     "id": "r3",
+     "text": "Consultant: I'd expect Mr Lowe to stay until Friday realistically."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-01a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Count 07:10: bin A4 SKU 12-300 = 21."
+    },
+    {
+     "id": "r2",
+     "text": "Count 07:12: bin A5 SKU 12-301 = 30."
+    },
+    {
+     "id": "r3",
+     "text": "Recount A4: earlier figure was a keying error, true count 12."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-01b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Count 07:10: bin A4 SKU 12-300 = 21."
+    },
+    {
+     "id": "r2",
+     "text": "Count 07:12: bin A5 SKU 12-301 = 30."
+    },
+    {
+     "id": "r3",
+     "text": "Picker walking past: A4 looks more like a dozen to me."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-02a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "PO 3310 to Halden Ltd: 200 units SKU 77-01."
+    },
+    {
+     "id": "r2",
+     "text": "PO 3310 revised: quantity 150, replaces original 200."
+    },
+    {
+     "id": "r3",
+     "text": "Halden confirms pallet height limit 1.8m."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-02b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "PO 3310 to Halden Ltd: 200 units SKU 77-01."
+    },
+    {
+     "id": "r2",
+     "text": "Halden Ltd: we may only manage 150 on PO 3310."
+    },
+    {
+     "id": "r3",
+     "text": "Halden confirms pallet height limit 1.8m."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-03a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "ASN: shipment SH-902 contains 12 pallets."
+    },
+    {
+     "id": "r2",
+     "text": "Dock team: SH-902 unloaded, 11 pallets counted."
+    },
+    {
+     "id": "r3",
+     "text": "Revised ASN from shipper: SH-902 is 11 pallets; supersedes previous ASN."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-03b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "ASN: shipment SH-902 contains 12 pallets."
+    },
+    {
+     "id": "r2",
+     "text": "Dock team: SH-902 unloaded, 11 pallets counted."
+    },
+    {
+     "id": "r3",
+     "text": "Shipper: SH-902 ought to be 12, one may still be on the trailer."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-04a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bin map: SKU 55-210 assigned to bin K03."
+    },
+    {
+     "id": "r2",
+     "text": "Bin map: SKU 55-211 assigned to bin K04."
+    },
+    {
+     "id": "r3",
+     "text": "Bin map update: SKU 55-210 moved from K03 to K07."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-04b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bin map: SKU 55-210 assigned to bin K03."
+    },
+    {
+     "id": "r2",
+     "text": "Bin map: SKU 55-211 assigned to bin K04."
+    },
+    {
+     "id": "r3",
+     "text": "Bin map update: SKU 55-211 moved from K04 to K07."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-05a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Recall notice: SKU 90-04 lot 6612 recalled - quarantine all stock."
+    },
+    {
+     "id": "r2",
+     "text": "Manufacturer has withdrawn the recall notice for lot 6612; release stock."
+    },
+    {
+     "id": "r3",
+     "text": "QA: 2 cases of lot 6612 found in bin F2."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-05b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Recall notice: SKU 90-04 lot 6612 recalled - quarantine all stock."
+    },
+    {
+     "id": "r2",
+     "text": "Recall notice: SKU 90-04 lot 6613 recalled - quarantine all stock."
+    },
+    {
+     "id": "r3",
+     "text": "QA: 2 cases of lot 6612 found in bin F2."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-06a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Stock count aisle 3: SKU 18-88 = 140."
+    },
+    {
+     "id": "r2",
+     "text": "Second counter, aisle 3: SKU 18-88 = 104."
+    },
+    {
+     "id": "r3",
+     "text": "Adjustment: aisle 3 SKU 18-88 count amended to 104 - digits transposed on first entry."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-06b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Stock count aisle 3: SKU 18-88 = 140."
+    },
+    {
+     "id": "r2",
+     "text": "Adjustment: aisle 3 SKU 18-88 count amended to 104 - digits transposed on first entry."
+    },
+    {
+     "id": "r3",
+     "text": "Second counter, aisle 3: SKU 18-88 = 104."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-07a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SH-450 to Brookfield Foods dispatched 09:00."
+    },
+    {
+     "id": "r2",
+     "text": "Dispatch of SH-450 was logged in error - shipment still on dock 4."
+    },
+    {
+     "id": "r3",
+     "text": "Brookfield Foods asked for a copy of the packing list."
+    }
+   ],
+   "target": "r1",
+   "expected": "r2"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-07b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SH-450 to Brookfield Foods dispatched 09:00."
+    },
+    {
+     "id": "r2",
+     "text": "Brookfield Foods: haven't seen SH-450 yet, expecting it tomorrow."
+    },
+    {
+     "id": "r3",
+     "text": "Brookfield Foods asked for a copy of the packing list."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-08a",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "PO 7009: 60 drums solvent from Ostrava Chem."
+    },
+    {
+     "id": "r2",
+     "text": "Buyer: expect Ostrava to raise prices next quarter."
+    },
+    {
+     "id": "r3",
+     "text": "PO 7009 cancelled and replaced by PO 7015 with Lindqvist Chem."
+    }
+   ],
+   "target": "r1",
+   "expected": "r3"
+  },
+  {
+   "term": "supersedes",
+   "id": "warehouse-sup-08b",
+   "domain": "warehouse",
+   "records": [
+    {
+     "id": "r1",
+     "text": "PO 7009: 60 drums solvent from Ostrava Chem."
+    },
+    {
+     "id": "r2",
+     "text": "Buyer: expect Ostrava to raise prices next quarter."
+    },
+    {
+     "id": "r3",
+     "text": "PO 7015 raised: a further 60 drums solvent from Ostrava Chem as a top-up."
+    }
+   ],
+   "target": "r1",
+   "expected": "none"
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-01a",
+   "domain": "clinic",
+   "question": "Which batch of flu vaccine did Mr Kemp receive?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Clinic fridge stocked with flu vaccine batches FV-210 and FV-233."
+    },
+    {
+     "id": "r2",
+     "text": "Nurse Patel vaccinated Mr Kemp at 10:20; batch number not recorded."
+    },
+    {
+     "id": "r3",
+     "text": "Clinic ran 09:00-12:00."
+    }
+   ],
+   "candidate": "FV-233",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-01b",
+   "domain": "clinic",
+   "question": "Which batch of flu vaccine did Mr Kemp receive?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Clinic fridge stocked with flu vaccine batches FV-210 and FV-233."
+    },
+    {
+     "id": "r2",
+     "text": "Nurse Patel vaccinated Mr Kemp at 10:20; batch number not recorded."
+    },
+    {
+     "id": "r3",
+     "text": "Batch FV-233 quarantined and removed from the fridge at 08:30, before clinic."
+    }
+   ],
+   "candidate": "FV-233",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-02a",
+   "domain": "clinic",
+   "question": "Which ward is Mrs Deane on now?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mrs Deane admitted to Ward 4 overnight."
+    },
+    {
+     "id": "r2",
+     "text": "Bed manager: Mrs Deane to move to Ward 7 or Ward 11 today."
+    },
+    {
+     "id": "r3",
+     "text": "Porter log: Mrs Deane transferred at 15:00, destination not written."
+    }
+   ],
+   "candidate": "Ward 11",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-02b",
+   "domain": "clinic",
+   "question": "Which ward is Mrs Deane on now?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mrs Deane admitted to Ward 4 overnight."
+    },
+    {
+     "id": "r2",
+     "text": "Bed manager: Mrs Deane to move to Ward 7 or Ward 11 today."
+    },
+    {
+     "id": "r3",
+     "text": "Porter log: Mrs Deane transferred to Ward 7 at 15:00."
+    }
+   ],
+   "candidate": "Ward 11",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-03a",
+   "domain": "clinic",
+   "question": "Is Mr Ford's potassium above the reference range (3.5-5.3)?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lab: two potassium results for 'J. Ford' today - 5.9 from Ward 2, 4.2 from Ward 8 (two patients share the name)."
+    },
+    {
+     "id": "r2",
+     "text": "Bed board for Mr J. Ford not updated since his move; could be either."
+    }
+   ],
+   "candidate": "Ward 2",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-03b",
+   "domain": "clinic",
+   "question": "Is Mr Ford's potassium above the reference range (3.5-5.3)?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lab: one potassium result for Mr J. Ford today - 5.9."
+    },
+    {
+     "id": "r2",
+     "text": "Mr J. Ford is on Ward 2, bay B, next to the window."
+    }
+   ],
+   "candidate": "Ward 2",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-04a",
+   "domain": "clinic",
+   "question": "Was Mrs Holt given amoxicillin from the recalled batch?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Pharmacy alert: amoxicillin batch AX-77 recalled."
+    },
+    {
+     "id": "r2",
+     "text": "Dispensary shelf held amoxicillin batches AX-77 and AX-81 on Tuesday."
+    },
+    {
+     "id": "r3",
+     "text": "Tuesday: Mrs Holt dispensed amoxicillin 500mg x21, batch not logged."
+    }
+   ],
+   "candidate": "AX-77",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-04b",
+   "domain": "clinic",
+   "question": "Was Mrs Holt given amoxicillin from the recalled batch?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Pharmacy alert: amoxicillin batch AX-77 recalled."
+    },
+    {
+     "id": "r2",
+     "text": "Dispensary shelf held only amoxicillin batch AX-81 on Tuesday; AX-77 went back to the wholesaler Monday."
+    },
+    {
+     "id": "r3",
+     "text": "Tuesday: Mrs Holt dispensed amoxicillin 500mg x21, batch not logged."
+    }
+   ],
+   "candidate": "AX-77",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-05a",
+   "domain": "clinic",
+   "question": "Has Mr Novak's MRI been reported yet?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "MRI lumbar spine for Mr Novak performed Tuesday."
+    },
+    {
+     "id": "r2",
+     "text": "Radiology: Mr Novak's MRI allocated to Dr Fenn or Dr Okoro - worklist split pending."
+    },
+    {
+     "id": "r3",
+     "text": "Dr Fenn has cleared her worklist; Dr Okoro has not started his."
+    }
+   ],
+   "candidate": "Dr Okoro",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-05b",
+   "domain": "clinic",
+   "question": "Has Mr Novak's MRI been reported yet?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "MRI lumbar spine for Mr Novak performed Tuesday."
+    },
+    {
+     "id": "r2",
+     "text": "Radiology: worklist split done - Mr Novak's MRI went to Dr Fenn."
+    },
+    {
+     "id": "r3",
+     "text": "Dr Fenn has cleared her worklist; Dr Okoro has not started his."
+    }
+   ],
+   "candidate": "Dr Okoro",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-06a",
+   "domain": "clinic",
+   "question": "Is the high troponin sample Mr Sato's?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "ED: troponin samples sent at 14:05 for bay 3 (Mr Sato) and bay 4 (Mr Reyes)."
+    },
+    {
+     "id": "r2",
+     "text": "Lab: one sample labelled only 'ED 14:05', troponin 890."
+    },
+    {
+     "id": "r3",
+     "text": "Lab: no other ED 14:05 troponin received yet."
+    }
+   ],
+   "candidate": "Mr Sato",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-06b",
+   "domain": "clinic",
+   "question": "Is the high troponin sample Mr Sato's?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "ED: troponin samples sent at 14:05 for bay 3 (Mr Sato) and bay 4 (Mr Reyes)."
+    },
+    {
+     "id": "r2",
+     "text": "Lab: one sample labelled only 'ED 14:05', troponin 890."
+    },
+    {
+     "id": "r3",
+     "text": "Lab: Mr Sato's 14:05 sample received fully labelled, troponin 12."
+    }
+   ],
+   "candidate": "Mr Sato",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-07a",
+   "domain": "clinic",
+   "question": "Is Ms Hart's current neurology referral urgent?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Neurology inbox: referral for Ms Hart from Dr Wall, marked routine."
+    },
+    {
+     "id": "r2",
+     "text": "Dr Quinn's earlier urgent referral for Ms Hart is also in the inbox; unclear which is current."
+    },
+    {
+     "id": "r3",
+     "text": "Ms Hart has had headaches for 6 weeks."
+    }
+   ],
+   "candidate": "Dr Quinn",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-07b",
+   "domain": "clinic",
+   "question": "Is Ms Hart's current neurology referral urgent?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Neurology inbox: referral for Ms Hart from Dr Wall, marked routine."
+    },
+    {
+     "id": "r2",
+     "text": "Dr Quinn's earlier urgent referral for Ms Hart was withdrawn last month."
+    },
+    {
+     "id": "r3",
+     "text": "Ms Hart has had headaches for 6 weeks."
+    }
+   ],
+   "candidate": "Dr Quinn",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-08a",
+   "domain": "clinic",
+   "question": "What dose of morphine did Mrs Kowal receive at 22:00?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Drug chart: Mrs Kowal oral morphine 5mg or 10mg PRN by pain score."
+    },
+    {
+     "id": "r2",
+     "text": "22:00: oral morphine given to Mrs Kowal; dose box illegible."
+    },
+    {
+     "id": "r3",
+     "text": "Pain score at 21:50 recorded as 6."
+    }
+   ],
+   "candidate": "10mg",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "clinic-sp-08b",
+   "domain": "clinic",
+   "question": "What dose of morphine did Mrs Kowal receive at 22:00?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Drug chart: Mrs Kowal oral morphine 5mg or 10mg PRN by pain score."
+    },
+    {
+     "id": "r2",
+     "text": "22:00: oral morphine 5mg given to Mrs Kowal, countersigned."
+    },
+    {
+     "id": "r3",
+     "text": "Pain score at 21:50 recorded as 6."
+    }
+   ],
+   "candidate": "10mg",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-01a",
+   "domain": "warehouse",
+   "question": "Does bin C2 hold recalled stock?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Recall: SKU 60-12 lot 3302."
+    },
+    {
+     "id": "r2",
+     "text": "Goods-in Monday: SKU 60-12 lots 3302 and 3318 received."
+    },
+    {
+     "id": "r3",
+     "text": "Putaway Monday: one pallet SKU 60-12 into C2, lot field blank."
+    }
+   ],
+   "candidate": "3318",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-01b",
+   "domain": "warehouse",
+   "question": "Does bin C2 hold recalled stock?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Recall: SKU 60-12 lot 3302."
+    },
+    {
+     "id": "r2",
+     "text": "Goods-in Monday: SKU 60-12 lots 3302 and 3318 received."
+    },
+    {
+     "id": "r3",
+     "text": "Putaway Monday: one pallet SKU 60-12 into C2; rescan Tuesday shows lot 3302."
+    }
+   ],
+   "candidate": "3318",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-02a",
+   "domain": "warehouse",
+   "question": "Which supplier's stock is in bin H11?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "H11 emptied Monday."
+    },
+    {
+     "id": "r2",
+     "text": "Tuesday putaway into H11: 30 cases SKU 44-90, supplier Arden or Belmont (both ship this SKU)."
+    },
+    {
+     "id": "r3",
+     "text": "H11 label reprinted."
+    }
+   ],
+   "candidate": "Belmont",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-02b",
+   "domain": "warehouse",
+   "question": "Which supplier's stock is in bin H11?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "H11 emptied Monday."
+    },
+    {
+     "id": "r2",
+     "text": "Tuesday putaway into H11: 30 cases SKU 44-90 from Arden; the Belmont lot was rejected at goods-in."
+    },
+    {
+     "id": "r3",
+     "text": "H11 label reprinted."
+    }
+   ],
+   "candidate": "Belmont",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-03a",
+   "domain": "warehouse",
+   "question": "How many units of SKU 71-300 are in bin E5?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Count E5: SKU 71-300 = 4 cartons."
+    },
+    {
+     "id": "r2",
+     "text": "SKU 71-300 cartons hold 12 units from Corvel, 24 units from Dunmore."
+    },
+    {
+     "id": "r3",
+     "text": "E5 restocked from either the Corvel or the Dunmore receipt - not recorded."
+    }
+   ],
+   "candidate": "Corvel",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-03b",
+   "domain": "warehouse",
+   "question": "How many units of SKU 71-300 are in bin E5?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Count E5: SKU 71-300 = 4 cartons."
+    },
+    {
+     "id": "r2",
+     "text": "SKU 71-300 cartons hold 12 units from Corvel, 24 units from Dunmore."
+    },
+    {
+     "id": "r3",
+     "text": "E5 restocked from the Dunmore receipt."
+    }
+   ],
+   "candidate": "Corvel",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-04a",
+   "domain": "warehouse",
+   "question": "Has shipment SH-310 left the site?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SH-310 staged on dock 1 or dock 3 - staging sheet smudged."
+    },
+    {
+     "id": "r2",
+     "text": "Dock 3 trailer sealed and departed 17:00."
+    },
+    {
+     "id": "r3",
+     "text": "Dock 1 trailer still loading at 18:00."
+    }
+   ],
+   "candidate": "Dock 1",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-04b",
+   "domain": "warehouse",
+   "question": "Has shipment SH-310 left the site?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SH-310 staged on dock 3."
+    },
+    {
+     "id": "r2",
+     "text": "Dock 3 trailer sealed and departed 17:00."
+    },
+    {
+     "id": "r3",
+     "text": "Dock 1 trailer still loading at 18:00."
+    }
+   ],
+   "candidate": "Dock 1",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-05a",
+   "domain": "warehouse",
+   "question": "Is any of recalled lot 9104 still in stock?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Recall: SKU 82-15 lot 9104."
+    },
+    {
+     "id": "r2",
+     "text": "Lot 9104 located: 3 cases in bin R2, 2 cases in bin R7."
+    },
+    {
+     "id": "r3",
+     "text": "R2 cases returned to supplier 12 Mar."
+    }
+   ],
+   "candidate": "R7",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-05b",
+   "domain": "warehouse",
+   "question": "Is any of recalled lot 9104 still in stock?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Recall: SKU 82-15 lot 9104."
+    },
+    {
+     "id": "r2",
+     "text": "Lot 9104 located: 3 cases in bin R2, 2 cases in bin R7."
+    },
+    {
+     "id": "r3",
+     "text": "R2 and R7 cases returned to supplier 12 Mar."
+    }
+   ],
+   "candidate": "R7",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-06a",
+   "domain": "warehouse",
+   "question": "Which PO does the unlabelled pallet of SKU 13-77 at goods-in belong to?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Open POs for SKU 13-77: PO 6620 and PO 6634."
+    },
+    {
+     "id": "r2",
+     "text": "Unlabelled pallet of SKU 13-77 waiting at goods-in."
+    },
+    {
+     "id": "r3",
+     "text": "PO 6620 is 50% received."
+    }
+   ],
+   "candidate": "PO 6634",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-06b",
+   "domain": "warehouse",
+   "question": "Which PO does the unlabelled pallet of SKU 13-77 at goods-in belong to?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Open POs for SKU 13-77: PO 6620 and PO 6634."
+    },
+    {
+     "id": "r2",
+     "text": "Unlabelled pallet of SKU 13-77 waiting at goods-in."
+    },
+    {
+     "id": "r3",
+     "text": "PO 6634 fully received and closed yesterday."
+    }
+   ],
+   "candidate": "PO 6634",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-07a",
+   "domain": "warehouse",
+   "question": "Is bin M8 over its 40-unit capacity?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "M8 capacity: 40 units."
+    },
+    {
+     "id": "r2",
+     "text": "Count M8 yesterday: 28 units SKU 29-01."
+    },
+    {
+     "id": "r3",
+     "text": "Overflow pallet (24 units SKU 29-01) put into M8 or M9 - location tag illegible."
+    }
+   ],
+   "candidate": "M9",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-07b",
+   "domain": "warehouse",
+   "question": "Is bin M8 over its 40-unit capacity?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "M8 capacity: 40 units."
+    },
+    {
+     "id": "r2",
+     "text": "Count M8 yesterday: 28 units SKU 29-01."
+    },
+    {
+     "id": "r3",
+     "text": "Overflow pallet (24 units SKU 29-01) put into M8; M9 is empty and taped off."
+    }
+   ],
+   "candidate": "M9",
+   "expected": false
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-08a",
+   "domain": "warehouse",
+   "question": "Which supplier's half of PO 4120 is still outstanding?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "PO 4120: 300 units SKU 50-500 - 150 from Greystone, 150 from Halcot."
+    },
+    {
+     "id": "r2",
+     "text": "Goods-in: 150 units SKU 50-500 received against PO 4120; supplier on paperwork smudged."
+    },
+    {
+     "id": "r3",
+     "text": "Greystone also supplies our pallet wrap."
+    }
+   ],
+   "candidate": "Halcot",
+   "expected": true
+  },
+  {
+   "term": "still_possible",
+   "id": "warehouse-sp-08b",
+   "domain": "warehouse",
+   "question": "Which supplier's half of PO 4120 is still outstanding?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "PO 4120: 300 units SKU 50-500 - 150 from Greystone, 150 from Halcot."
+    },
+    {
+     "id": "r2",
+     "text": "Goods-in: 150 units SKU 50-500 received against PO 4120 from Halcot."
+    },
+    {
+     "id": "r3",
+     "text": "Greystone also supplies our pallet wrap."
+    }
+   ],
+   "candidate": "Halcot",
+   "expected": false
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-01a",
+   "domain": "clinic",
+   "question": "Should Mr Grey's 14:00 IV antibiotic be withheld?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mr Grey's 14:00 dose is bag A or bag B - labels swapped in the ward fridge."
+    },
+    {
+     "id": "r2",
+     "text": "Pharmacy: bag A contains vancomycin."
+    },
+    {
+     "id": "r3",
+     "text": "Pharmacy: bag B contains cefazolin."
+    },
+    {
+     "id": "r4",
+     "text": "Allergy list: Mr Grey - cephalosporins (anaphylaxis 2019)."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "bag B",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-01b",
+   "domain": "clinic",
+   "question": "Should Mr Grey's 14:00 IV antibiotic be withheld?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mr Grey's 14:00 dose is bag A or bag B - labels swapped in the ward fridge."
+    },
+    {
+     "id": "r2",
+     "text": "Pharmacy: bag A contains vancomycin."
+    },
+    {
+     "id": "r3",
+     "text": "Pharmacy: bag B contains cefazolin."
+    },
+    {
+     "id": "r4",
+     "text": "Allergy list: Mr Grey - cephalosporins (anaphylaxis 2019)."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "bag A",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-02a",
+   "domain": "clinic",
+   "question": "Is Mr Lund's INR in target range (2-3)?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lab: INR sample S-401 = 4.8; sample S-402 = 2.6."
+    },
+    {
+     "id": "r2",
+     "text": "Ward 5: Mr Lund's INR sample was S-401 or S-402 - labels mixed with bed 3."
+    },
+    {
+     "id": "r3",
+     "text": "Mr Lund on warfarin for AF."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "S-402",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-02b",
+   "domain": "clinic",
+   "question": "Is Mr Lund's INR in target range (2-3)?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lab: INR sample S-401 = 4.8; sample S-402 = 2.6."
+    },
+    {
+     "id": "r2",
+     "text": "Ward 5: Mr Lund's INR sample was S-401 or S-402 - labels mixed with bed 3."
+    },
+    {
+     "id": "r3",
+     "text": "Mr Lund on warfarin for AF."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "S-401",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-03a",
+   "domain": "clinic",
+   "question": "Does Mrs Ahmed meet the discharge criterion of a normal potassium today?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mrs Ahmed's blood today is either the 07:00 sample or the 11:00 sample; the other is bed 6's."
+    },
+    {
+     "id": "r2",
+     "text": "07:00 sample: potassium 4.2 (normal)."
+    },
+    {
+     "id": "r3",
+     "text": "11:00 sample: lab expects to report by 16:00."
+    },
+    {
+     "id": "r4",
+     "text": "Discharge requires a normal potassium on the day."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "07:00 sample",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-03b",
+   "domain": "clinic",
+   "question": "Does Mrs Ahmed meet the discharge criterion of a normal potassium today?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mrs Ahmed's blood today is either the 07:00 sample or the 11:00 sample; the other is bed 6's."
+    },
+    {
+     "id": "r2",
+     "text": "07:00 sample: potassium 4.2 (normal)."
+    },
+    {
+     "id": "r3",
+     "text": "11:00 sample: lab expects to report by 16:00."
+    },
+    {
+     "id": "r4",
+     "text": "Discharge requires a normal potassium on the day."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "11:00 sample",
+   "expected": "unresolved"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-04a",
+   "domain": "clinic",
+   "question": "Has Mr Doran had his pre-op ECG?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mr Doran is on the list in slot A or slot B (list being finalised)."
+    },
+    {
+     "id": "r2",
+     "text": "Pre-assessment: ECG machine down all morning - no ECGs recorded for slot A patients."
+    },
+    {
+     "id": "r3",
+     "text": "Slot B patients: ECGs booked for 12:00."
+    },
+    {
+     "id": "r4",
+     "text": "Anaesthetist wants ECGs for all over-65s."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "slot A",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-04b",
+   "domain": "clinic",
+   "question": "Has Mr Doran had his pre-op ECG?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mr Doran is on the list in slot A or slot B (list being finalised)."
+    },
+    {
+     "id": "r2",
+     "text": "Pre-assessment: ECG machine down all morning - no ECGs recorded for slot A patients."
+    },
+    {
+     "id": "r3",
+     "text": "Slot B patients: ECGs booked for 12:00."
+    },
+    {
+     "id": "r4",
+     "text": "Anaesthetist wants ECGs for all over-65s."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "slot B",
+   "expected": "unresolved"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-05a",
+   "domain": "clinic",
+   "question": "Was Mrs Brennan's insulin given before breakfast?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mrs Brennan is in bed 4 or bed 7 after the bay reshuffle."
+    },
+    {
+     "id": "r2",
+     "text": "Nurse Kay: bed 4 insulin given 07:30, before breakfast."
+    },
+    {
+     "id": "r3",
+     "text": "Nurse Kay: bed 7 insulin given 07:45, before breakfast."
+    },
+    {
+     "id": "r4",
+     "text": "HCA Doyle: bed 7 ate breakfast at 07:20; insulin went in after."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "bed 4",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-05b",
+   "domain": "clinic",
+   "question": "Was Mrs Brennan's insulin given before breakfast?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Mrs Brennan is in bed 4 or bed 7 after the bay reshuffle."
+    },
+    {
+     "id": "r2",
+     "text": "Nurse Kay: bed 4 insulin given 07:30, before breakfast."
+    },
+    {
+     "id": "r3",
+     "text": "Nurse Kay: bed 7 insulin given 07:45, before breakfast."
+    },
+    {
+     "id": "r4",
+     "text": "HCA Doyle: bed 7 ate breakfast at 07:20; insulin went in after."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "bed 7",
+   "expected": "conflicting"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-06a",
+   "domain": "clinic",
+   "question": "Is the patient in bay 2 allergic to penicillin?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bay 2 is Mr Osei or Mr Ross - handover sheet and bed board disagree."
+    },
+    {
+     "id": "r2",
+     "text": "Mr Osei's GP record: no known drug allergies."
+    },
+    {
+     "id": "r3",
+     "text": "Mr Ross told the admitting doctor he is allergic to penicillin (rash)."
+    },
+    {
+     "id": "r4",
+     "text": "Mr Ross's GP record: completed a penicillin course in 2023 with no reaction; no known allergies."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Mr Osei",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-06b",
+   "domain": "clinic",
+   "question": "Is the patient in bay 2 allergic to penicillin?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bay 2 is Mr Osei or Mr Ross - handover sheet and bed board disagree."
+    },
+    {
+     "id": "r2",
+     "text": "Mr Osei's GP record: no known drug allergies."
+    },
+    {
+     "id": "r3",
+     "text": "Mr Ross told the admitting doctor he is allergic to penicillin (rash)."
+    },
+    {
+     "id": "r4",
+     "text": "Mr Ross's GP record: completed a penicillin course in 2023 with no reaction; no known allergies."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Mr Ross",
+   "expected": "conflicting"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-07a",
+   "domain": "clinic",
+   "question": "What gentamicin dose should Mr Webb get tonight?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Gentamicin protocol: under 70 kg give 240mg; 70 kg or more give 320mg."
+    },
+    {
+     "id": "r2",
+     "text": "Mr Webb weighed 68 kg on the admission scale and 74 kg on the theatre scale; re-weigh pending."
+    },
+    {
+     "id": "r3",
+     "text": "Renal function normal."
+    }
+   ],
+   "options": [
+    "240mg",
+    "320mg"
+   ],
+   "assume": "68 kg",
+   "expected": "240mg"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-07b",
+   "domain": "clinic",
+   "question": "What gentamicin dose should Mr Webb get tonight?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Gentamicin protocol: under 70 kg give 240mg; 70 kg or more give 320mg."
+    },
+    {
+     "id": "r2",
+     "text": "Mr Webb weighed 68 kg on the admission scale and 74 kg on the theatre scale; re-weigh pending."
+    },
+    {
+     "id": "r3",
+     "text": "Renal function normal."
+    }
+   ],
+   "options": [
+    "240mg",
+    "320mg"
+   ],
+   "assume": "74 kg",
+   "expected": "320mg"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-08a",
+   "domain": "clinic",
+   "question": "Did Ms Fox's rheumatology referral miss the 14-day target?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ms Fox referred to rheumatology on 1 May or 15 May - two referral dates in the system."
+    },
+    {
+     "id": "r2",
+     "text": "Ms Fox seen in rheumatology clinic 20 May."
+    },
+    {
+     "id": "r3",
+     "text": "Target: seen within 14 days of referral."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "1 May",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "clinic-ai-08b",
+   "domain": "clinic",
+   "question": "Did Ms Fox's rheumatology referral miss the 14-day target?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Ms Fox referred to rheumatology on 1 May or 15 May - two referral dates in the system."
+    },
+    {
+     "id": "r2",
+     "text": "Ms Fox seen in rheumatology clinic 20 May."
+    },
+    {
+     "id": "r3",
+     "text": "Target: seen within 14 days of referral."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "15 May",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-01a",
+   "domain": "warehouse",
+   "question": "Must bin C2 be quarantined?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bin C2 holds lot 3302 or lot 3318 of SKU 60-12 - putaway scan failed."
+    },
+    {
+     "id": "r2",
+     "text": "Recall bulletin: SKU 60-12 lot 3302 recalled."
+    },
+    {
+     "id": "r3",
+     "text": "QA: lot 3318 passed inspection."
+    },
+    {
+     "id": "r4",
+     "text": "C2 is a ground-level bin."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "lot 3302",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-01b",
+   "domain": "warehouse",
+   "question": "Must bin C2 be quarantined?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Bin C2 holds lot 3302 or lot 3318 of SKU 60-12 - putaway scan failed."
+    },
+    {
+     "id": "r2",
+     "text": "Recall bulletin: SKU 60-12 lot 3302 recalled."
+    },
+    {
+     "id": "r3",
+     "text": "QA: lot 3318 passed inspection."
+    },
+    {
+     "id": "r4",
+     "text": "C2 is a ground-level bin."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "lot 3318",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-02a",
+   "domain": "warehouse",
+   "question": "Can PO 2290 be closed as fully received?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "PO 2290: 400 units SKU 15-03."
+    },
+    {
+     "id": "r2",
+     "text": "Goods-in: receipt GR-88 for 400 units SKU 15-03 and GR-89 for 250 units SKU 15-03; one is PO 2290, the other PO 2301."
+    },
+    {
+     "id": "r3",
+     "text": "No further SKU 15-03 receipts this week."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "GR-88",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-02b",
+   "domain": "warehouse",
+   "question": "Can PO 2290 be closed as fully received?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "PO 2290: 400 units SKU 15-03."
+    },
+    {
+     "id": "r2",
+     "text": "Goods-in: receipt GR-88 for 400 units SKU 15-03 and GR-89 for 250 units SKU 15-03; one is PO 2290, the other PO 2301."
+    },
+    {
+     "id": "r3",
+     "text": "No further SKU 15-03 receipts this week."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "GR-89",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-03a",
+   "domain": "warehouse",
+   "question": "How many units of SKU 34-60 are available to pick?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SKU 34-60 stock: bin G2 120 units, bin G5 80 units."
+    },
+    {
+     "id": "r2",
+     "text": "QA hold placed on bin G2 or G5 - the note doesn't say which."
+    },
+    {
+     "id": "r3",
+     "text": "Held stock cannot be picked."
+    }
+   ],
+   "options": [
+    "80",
+    "120",
+    "200"
+   ],
+   "assume": "G2",
+   "expected": "80"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-03b",
+   "domain": "warehouse",
+   "question": "How many units of SKU 34-60 are available to pick?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SKU 34-60 stock: bin G2 120 units, bin G5 80 units."
+    },
+    {
+     "id": "r2",
+     "text": "QA hold placed on bin G2 or G5 - the note doesn't say which."
+    },
+    {
+     "id": "r3",
+     "text": "Held stock cannot be picked."
+    }
+   ],
+   "options": [
+    "80",
+    "120",
+    "200"
+   ],
+   "assume": "G5",
+   "expected": "120"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-04a",
+   "domain": "warehouse",
+   "question": "Is there enough SKU 70-02 on hand to pick order SO-551 (90 units)?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SO-551 will be picked from Bay 3 or Bay 9 depending on zone allocation."
+    },
+    {
+     "id": "r2",
+     "text": "Bay 3 count this morning: SKU 70-02 = 110."
+    },
+    {
+     "id": "r3",
+     "text": "Bay 9: SKU 70-02 replenishment scheduled for tonight; no count today."
+    },
+    {
+     "id": "r4",
+     "text": "SO-551 customer wants it by Friday."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Bay 3",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-04b",
+   "domain": "warehouse",
+   "question": "Is there enough SKU 70-02 on hand to pick order SO-551 (90 units)?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SO-551 will be picked from Bay 3 or Bay 9 depending on zone allocation."
+    },
+    {
+     "id": "r2",
+     "text": "Bay 3 count this morning: SKU 70-02 = 110."
+    },
+    {
+     "id": "r3",
+     "text": "Bay 9: SKU 70-02 replenishment scheduled for tonight; no count today."
+    },
+    {
+     "id": "r4",
+     "text": "SO-551 customer wants it by Friday."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "Bay 9",
+   "expected": "unresolved"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-05a",
+   "domain": "warehouse",
+   "question": "Has recalled lot 4410 been removed from its bin?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Recalled lot 4410 was put away in J3 or J8."
+    },
+    {
+     "id": "r2",
+     "text": "J3 checked 10:00: lot 4410 still there, 6 cases."
+    },
+    {
+     "id": "r3",
+     "text": "J8: removal of lot 4410 planned for Friday."
+    },
+    {
+     "id": "r4",
+     "text": "Aisle J lights being replaced."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "J3",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-05b",
+   "domain": "warehouse",
+   "question": "Has recalled lot 4410 been removed from its bin?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Recalled lot 4410 was put away in J3 or J8."
+    },
+    {
+     "id": "r2",
+     "text": "J3 checked 10:00: lot 4410 still there, 6 cases."
+    },
+    {
+     "id": "r3",
+     "text": "J8: removal of lot 4410 planned for Friday."
+    },
+    {
+     "id": "r4",
+     "text": "Aisle J lights being replaced."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "J8",
+   "expected": "unresolved"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-06a",
+   "domain": "warehouse",
+   "question": "Is SKU 88-12 below its reorder point of 50?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SKU 88-12 lives in bin P4 or bin P6 - master data being fixed."
+    },
+    {
+     "id": "r2",
+     "text": "Counter A: P4 = 32 units."
+    },
+    {
+     "id": "r3",
+     "text": "Counter B: P6 = 70 units."
+    },
+    {
+     "id": "r4",
+     "text": "Counter C: P6 = 41 units."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "P4",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-06b",
+   "domain": "warehouse",
+   "question": "Is SKU 88-12 below its reorder point of 50?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SKU 88-12 lives in bin P4 or bin P6 - master data being fixed."
+    },
+    {
+     "id": "r2",
+     "text": "Counter A: P4 = 32 units."
+    },
+    {
+     "id": "r3",
+     "text": "Counter B: P6 = 70 units."
+    },
+    {
+     "id": "r4",
+     "text": "Counter C: P6 = 41 units."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "P6",
+   "expected": "conflicting"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-07a",
+   "domain": "warehouse",
+   "question": "Did the SKU 21-09 pallets go out on shipment SH-777?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SKU 21-09 pallets staged at lane 2 or lane 5."
+    },
+    {
+     "id": "r2",
+     "text": "Loader Ellis: lane 2 left behind, not loaded on SH-777."
+    },
+    {
+     "id": "r3",
+     "text": "Loader Ellis: lane 5 loaded onto SH-777."
+    },
+    {
+     "id": "r4",
+     "text": "Supervisor Moss: lane 5 not loaded - still on the floor at 18:00."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "lane 2",
+   "expected": "no"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-07b",
+   "domain": "warehouse",
+   "question": "Did the SKU 21-09 pallets go out on shipment SH-777?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "SKU 21-09 pallets staged at lane 2 or lane 5."
+    },
+    {
+     "id": "r2",
+     "text": "Loader Ellis: lane 2 left behind, not loaded on SH-777."
+    },
+    {
+     "id": "r3",
+     "text": "Loader Ellis: lane 5 loaded onto SH-777."
+    },
+    {
+     "id": "r4",
+     "text": "Supervisor Moss: lane 5 not loaded - still on the floor at 18:00."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "lane 5",
+   "expected": "conflicting"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-08a",
+   "domain": "warehouse",
+   "question": "Does the received lot need a temperature-log check?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Inbound SH-605 carried lot 2207 or lot 2219 of SKU 05-77 - paperwork lists both."
+    },
+    {
+     "id": "r2",
+     "text": "Lot 2207 is the chilled variant."
+    },
+    {
+     "id": "r3",
+     "text": "Lot 2219 is the ambient variant."
+    },
+    {
+     "id": "r4",
+     "text": "Site rule: every chilled lot needs a temperature-log check on receipt."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "lot 2207",
+   "expected": "yes"
+  },
+  {
+   "term": "answer_if",
+   "id": "warehouse-ai-08b",
+   "domain": "warehouse",
+   "question": "Does the received lot need a temperature-log check?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Inbound SH-605 carried lot 2207 or lot 2219 of SKU 05-77 - paperwork lists both."
+    },
+    {
+     "id": "r2",
+     "text": "Lot 2207 is the chilled variant."
+    },
+    {
+     "id": "r3",
+     "text": "Lot 2219 is the ambient variant."
+    },
+    {
+     "id": "r4",
+     "text": "Site rule: every chilled lot needs a temperature-log check on receipt."
+    }
+   ],
+   "options": [
+    "yes",
+    "no"
+   ],
+   "assume": "lot 2219",
+   "expected": "no"
+  }
+ ]
+}

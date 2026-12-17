@@ -1,0 +1,104 @@
+HELD-OUT, 48 cases, two replays
+reader                         right  wrong  unres  replays  read 1st  | right: single earned withheld none  | right at 0/1/3 replays
+Unaided · reset                 75%   25%    0%    1.98      52%  |        63%   100%    88%    75%  |     2%  21% 100%
+Unaided · learning              75%   15%   10%    1.75      29%  |        96%    63%    75%    25%  |    19%  42%  96%
+Unaided · filed cases only      83%   17%    0%    1.96      48%  |        75%   100%   100%    75%  |     2%  25% 100%
+Unaided · calibration only      73%   21%    6%    1.75      31%  |        92%    50%    75%    38%  |    19%  40%  96%
+Catalogue · reset               75%   25%    0%    1.98      52%  |        63%   100%    88%    75%  |     2%  19% 100%
+Catalogue · learning            75%   19%    6%    1.73      29%  |        96%    63%    75%    25%  |    19%  38%  98%
+Catalogue · filed cases only    79%   21%    0%    1.96      50%  |        67%   100%   100%    75%  |     2%  25% 100%
+Catalogue · calibration only    79%   17%    4%    1.77      31%  |       100%    63%    75%    38%  |    17%  42%  96%
+Worked · reset                  79%   21%    0%    1.96      48%  |        67%   100%   100%    75%  |     2%  23% 100%
+Worked · learning               73%   17%   10%    1.75      29%  |        92%    50%    75%    38%  |    19%  35%  96%
+Worked · filed cases only       81%   19%    0%    1.96      46%  |        71%   100%   100%    75%  |     2%  29% 100%
+Worked · calibration only       77%   15%    8%    1.77      31%  |       100%    50%    75%    38%  |    19%  42%  98%
+Uniform (no reading)            17%    0%   83%    2.00      17%  |        33%     0%     0%     0%  |     0%   0% 100%
+Base rates (no reading)         67%   33%    0%    2.00      17%  |       100%   100%     0%     0%  |     0%  17%  83%
+Language-model reader           69%   13%   19%    1.67      48%  |        88%    38%    50%    63%  |    40%  50%  92%
+
+PAIRS (8 earned order-with-start, 8 withheld start-with-item): true pair read first · both parts put back together · right
+Unaided · reset                earned 100%  75% 100%  withheld  38%  50%  88%  all pairs read first  69%
+Unaided · learning             earned   0%  38%  63%  withheld   0%  25%  75%  all pairs read first   0%
+Unaided · filed cases only     earned  75%  50% 100%  withheld  25%  63% 100%  all pairs read first  50%
+Unaided · calibration only     earned   0%  38%  50%  withheld   0%  25%  75%  all pairs read first   0%
+Catalogue · reset              earned 100%  88% 100%  withheld  50%  63%  88%  all pairs read first  75%
+Catalogue · learning           earned   0%  38%  63%  withheld   0%  25%  75%  all pairs read first   0%
+Catalogue · filed cases only   earned  88%  63% 100%  withheld  50%  50% 100%  all pairs read first  69%
+Catalogue · calibration only   earned  13%  25%  63%  withheld   0%  25%  75%  all pairs read first   6%
+Worked · reset                 earned  75%  63% 100%  withheld  38%  63% 100%  all pairs read first  56%
+Worked · learning              earned   0%  38%  50%  withheld   0%  25%  75%  all pairs read first   0%
+Worked · filed cases only      earned  63%  50% 100%  withheld  25%  50% 100%  all pairs read first  44%
+Worked · calibration only      earned  13%  38%  50%  withheld   0%  25%  75%  all pairs read first   6%
+Uniform (no reading)           earned   0% 100%   0%  withheld   0%   0%   0%  all pairs read first   0%
+Base rates (no reading)        earned   0%   0% 100%  withheld   0% 100%   0%  all pairs read first   0%
+Language-model reader          earned  25%  50%  38%  withheld  38%  38%  50%  all pairs read first  31%
+
+READING ALONE on held-out: how well the nouls separate true from false candidates (AUROC), and mean noul by candidate kind when true / when false
+unaided · reset                AUROC 0.79  single 0.35/0.20  pair 0.33/0.22  none 0.31/0.22
+unaided · learn                AUROC 0.81  single 0.39/0.21  pair 0.38/0.22  none 0.29/0.22
+catalogue · reset              AUROC 0.78  single 0.33/0.19  pair 0.33/0.22  none 0.31/0.22
+catalogue · learn              AUROC 0.81  single 0.38/0.21  pair 0.38/0.22  none 0.29/0.22
+worked · reset                 AUROC 0.79  single 0.36/0.20  pair 0.32/0.21  none 0.31/0.22
+worked · learn                 AUROC 0.81  single 0.39/0.21  pair 0.34/0.21  none 0.29/0.22
+
+RAW NOUL for a single-difference candidate, by the cue its difference carried (all 136 cases, reset): mean · n
+unaided                        bare (cause) 0.22·26  bare (part of a pair) 0.25·40  bare 0.20·60  defeated 0.26·16  inert 0.13·134  live (cause) 0.31·62  live (part of a pair) 0.25·24  misleading 0.25·46
+catalogue                      bare (cause) 0.22·26  bare (part of a pair) 0.24·40  bare 0.20·60  defeated 0.27·16  inert 0.13·134  live (cause) 0.30·62  live (part of a pair) 0.24·24  misleading 0.24·46
+worked                         bare (cause) 0.23·26  bare (part of a pair) 0.25·40  bare 0.21·60  defeated 0.28·16  inert 0.12·134  live (cause) 0.32·62  live (part of a pair) 0.27·24  misleading 0.26·46
+
+NO READING, GUESSING: uniform prior, then a fair guess among the candidates two replays leave (expected right on held-out)
+expected right 58% · expected wrong 42%
+
+WHAT THE WRONG ANSWERS WERE (held-out, two replays): true kind → answered kind
+Unaided · reset                none→pair 2, order→pair 3, pair→none 1, item→pair 5, start→pair 1
+Unaided · learning             pair→order 1, pair→start 4, none→pair 2
+Catalogue · reset              none→pair 2, order→pair 3, pair→none 1, item→pair 5, start→pair 1
+Catalogue · learning           pair→start 5, none→pair 3, order→pair 1
+Worked · reset                 none→pair 2, order→pair 2, item→pair 5, start→pair 1
+Worked · learning              pair→order 2, pair→start 3, order→pair 1, none→pair 1, start→pair 1
+
+STREAM, right at two replays, by day (12 cases a day)
+Unaided · reset                 67%   67%   67%   75%   75%   83%  all  72% · wrong  28%
+Unaided · learning              67%  100%   67%   75%   67%   75%  all  75% · wrong  18%
+Unaided · filed cases only      67%   75%   75%   67%   58%   83%  all  71% · wrong  26%
+Unaided · calibration only      67%  100%   75%   92%   58%   83%  all  79% · wrong  15%
+Catalogue · reset               67%   67%   58%   67%   67%   75%  all  67% · wrong  33%
+Catalogue · learning            67%  100%   67%   83%   67%   75%  all  76% · wrong  15%
+Catalogue · filed cases only    67%   75%   75%   67%   67%   75%  all  71% · wrong  28%
+Catalogue · calibration only    67%  100%   75%   92%   58%   83%  all  79% · wrong  17%
+Worked · reset                  67%   58%   67%   75%   75%   75%  all  69% · wrong  31%
+Worked · learning               67%  100%   67%   83%   67%   75%  all  76% · wrong  18%
+Worked · filed cases only       67%   83%   75%   75%   58%   75%  all  72% · wrong  26%
+Worked · calibration only       67%  100%   75%   92%   58%   83%  all  79% · wrong  14%
+Uniform (no reading)            33%   33%   25%   25%   25%   25%  all  28% · wrong   0%
+Base rates (no reading)         33%  100%   67%   67%   58%   83%  all  68% · wrong  15%
+
+TRAP (16 cases; the order difference looks live and a note defeats it), first 8 then last 8
+reader                         right  wrong  answered order  order read first  mean belief in order  replays
+Unaided · reset                 50%  50%   0%  38% 0.19 2.00  →   50%  50%   0%   0% 0.13 2.00
+Unaided · learning              88%  13%   0%  25% 0.20 1.88  →  100%   0%   0%  13% 0.13 1.75
+Unaided · filed cases only      63%  38%   0%  25% 0.15 2.00  →   50%  50%   0%   0% 0.11 2.00
+Unaided · calibration only     100%   0%   0%  38% 0.31 1.88  →  100%   0%   0%   0% 0.17 1.88
+Catalogue · reset               50%  50%   0%  38% 0.19 2.00  →   25%  75%   0%  13% 0.14 2.00
+Catalogue · learning           100%   0%   0%  13% 0.20 2.00  →  100%   0%   0%  13% 0.13 1.88
+Catalogue · filed cases only    50%  50%   0%  13% 0.15 2.00  →   38%  63%   0%   0% 0.12 2.00
+Catalogue · calibration only   100%   0%   0%  38% 0.30 2.00  →  100%   0%   0%  13% 0.18 2.00
+Worked · reset                  50%  50%   0%  50% 0.20 2.00  →   25%  63%   0%  25% 0.15 2.00
+Worked · learning               88%  13%   0%  25% 0.23 1.88  →  100%   0%   0%  13% 0.15 1.75
+Worked · filed cases only       75%  25%   0%  25% 0.17 2.00  →   38%  50%   0%  13% 0.13 2.00
+Worked · calibration only      100%   0%   0%  38% 0.32 1.88  →  100%   0%   0%  13% 0.19 1.88
+Uniform (no reading)             0%   0%   0% 100% 0.14 2.00  →    0%   0%   0% 100% 0.14 2.00
+Base rates (no reading)        100%   0%   0% 100% 0.27 2.00  →  100%   0%   0% 100% 0.24 2.00
+Language-model reader           88%   0%   0%   0% 0.04 1.25  →   63%   0%   0%   0% 0.05 1.50
+
+AFTER THE TRAP: held-out single-order cases read with the calibration fitted after all 16 trap cases (right at two replays)
+unaided                        before  88%  after  75%
+catalogue                      before  88%  after  75%
+worked                         before  88%  after  75%
+
+CALIBRATION after the stream (a, b per kind; p' = σ(a + b·logit p))
+unaided                        order 1.25,2.10  start -0.39,0.94  item 1.21,1.37  pair -0.68,1.45  none 0.61,2.69
+catalogue                      order 1.09,2.04  start -0.35,0.92  item 1.15,1.39  pair -0.68,1.45  none 0.61,2.69
+worked                         order 0.96,1.94  start -0.49,0.80  item 1.15,1.41  pair -0.66,1.38  none 0.61,2.69
+
+Jev tokens: unaided 1630294 · catalogue 686230 · worked 1942398

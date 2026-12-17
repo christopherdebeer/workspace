@@ -1,5 +1,5 @@
 # SIMCAP — research archive
-Created: 2026-12-12. Last updated: 2026-12-13.
+Created: 2026-12-12. Last updated: 2026-12-15.
 This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. Every dated note remains available; the index and active programme are maintained.
 
 | Date (UTC) | Record | Evidence type |
@@ -44,3 +44,9 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 13 December 2026 · [Continuous fingertip recovery and ring placement](/simcap/a/2026-12-13-achieved-target-benchmark.md). Achieved labels, three calibration controls, paired wear and a distal placement tested on 36 new virtual rigs. Little-tip mean error improved by 2.18 mm (95% paired interval 1.62–2.73).
 
 13 December 2026 · [Four placements, in-motion slips and matched hand paths](/simcap/a/2026-12-13-ring-slip-review.md). On 48 new rigs the little-only distal layout had the lowest five-tip mean, 23.31 mm. Three-second histories can give identical one-palm readings with ring tips 37.14 mm apart. [Placement results](/simcap/a/2026-12-13-ring-slip.json) · [Matched paths](/simcap/a/2026-12-13-matched-paths.json).
+
+14 December 2026 · [Package and ring robustness screen](/simcap/a/2026-12-14-package-robustness.md) · [results](/simcap/a/2026-12-14-package-robustness.json). Paired oracle-local three-coordinate diagnostic across four ring configurations, six single sites and joint/difference two-site readings; package motion dominates selected stress bounds, joint observations improve tails, no layout promoted.
+
+15 December 2026 · [Minimal architecture co-design](/simcap/a/2026-12-15-minimal-codesign.md) · [equal-volume corrected results](/simcap/a/2026-12-15-minimal-codesign-v2.json) · [polarity search](/simcap/a/2026-12-15-minimal-polarity.json). Owner constraint: one magnetometer + co-mounted IMU, five passive rings. Axial symmetry removes clock sensitivity but not mismatch; package registration strongest lever in local screen; hybrid ++--- candidate, no promotion.
+
+15 December 2026 · [Mount repeatability, fit-check results and next design](/simcap/a/2026-12-15-fit-check-review.md) · [freehand results](/simcap/a/2026-12-15-fit-check-free.json) · [tighter-reference results](/simcap/a/2026-12-15-fit-check-indexed.json). Executed paired synthetic detector tests on two disjoint groups of 512 held-out rigs. A 2 mm shift is hard to detect with imprecise freehand repeats. A tightly constrained virtual reference merits a contact-mechanics test.

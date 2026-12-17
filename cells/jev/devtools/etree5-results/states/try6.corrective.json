@@ -1,0 +1,5 @@
+[
+ [{"op":"add_check","id":"best_kind","text":"Is record {rid} either a definite report of what actually happened to the {ref}, or else the best kind of record available, because no record in the set definitely reports what actually happened to the {ref}?"}],
+ [{"op":"set_world","member":"Do the records explicitly link {m} to the person or thing named in the question, so that {m} is a candidate for what the question is really about?","condition":"assuming the question is about {w}"}],
+ [{"op":"set_world","member":"Do the records explicitly link {m} to the person or thing named in the question, so that {m} is a candidate for what the question is really about?","condition":"assuming the question is about {w}"},{"op":"set_combine","mode":"agree"}]
+]

@@ -1,0 +1,7 @@
+[
+ [{"op":"add_check","id":"same_thing","text":"Is record {rid} about exactly {ref} itself (or about something the other records tie to {ref} without ambiguity)? Answer no if any identifying detail in the record (a number, time, code or name) differs from {ref}, even slightly, or if the records tie {ref} to more than one candidate."}],
+ [{"op":"add_check","id":"same_thing","text":"Is record {rid} about exactly {ref} itself (or about something the other records tie to {ref} without ambiguity)? Answer no if any identifying detail in the record (a number, time, code or name) differs from {ref}, even slightly, or if the records tie {ref} to more than one candidate."},
+  {"op":"add_check","id":"definite","text":"Does record {rid} state its content definitely, from a source in a position to know — not hedged, guessed, unconfirmed, or later superseded by a revision?"}],
+ [{"op":"add_check","id":"same_thing","text":"Is record {rid} about exactly {ref} itself (or about something the other records tie to {ref} without ambiguity)? Answer no if any identifying detail in the record (a number, time, code or name) differs from {ref}, even slightly, or if the records tie {ref} to more than one candidate."},
+  {"op":"set_combine","mode":"agree"}]
+]

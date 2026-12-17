@@ -1,0 +1,8 @@
+                   n   top1  top3  heuristic  chance  right-kind@1
+all                107   41%   71%      36%    4.5%      52%
+can-ship            70   36%   59%      36%    3.8%      50%
+three-questions     13   77%  100%      62%    6.5%      77%
+correction          16   31%   88%       0%    4.4%      38%
+mixed                8   50%  100%      62%    7.1%      62%
+Jev top-1 kinds: {'completed': 23, 'current': 42, 'property': 27, 'applies': 18, 'agree': 2, 'corrected': 12}
+gold kinds: {'property': 121, 'current': 123, 'completed': 62, 'corrected': 40, 'applies': 39, 'agree': 16}

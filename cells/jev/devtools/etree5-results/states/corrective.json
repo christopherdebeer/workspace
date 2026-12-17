@@ -1,0 +1,599 @@
+{
+ "arm": "corrective",
+ "program": {
+  "refForm": "choice",
+  "refMember": "Could the {m} be the very thing the question asks about — the one whose answer is wanted, not merely something linked to it or similar to it? Answer yes if the records leave it open that the question means the {m}, even if something else is likelier.",
+  "bears": "Under this interpretation: does the record report {sought} for the {ref} itself — not something else? A definite report of what actually happened or actually is the case for the {ref} also counts. But when seeking an observation, plans, intentions and expectations do not count.",
+  "answer": "Which of these answers to the question does this record support, for the {ref}?",
+  "checks": [
+   {
+    "id": "same_item",
+    "text": "Is record {rid} about exactly the same item as {ref} — with every identifying detail in the record (name, number, code, time, label) matching, rather than a similar or neighbouring item that differs in any one detail? If the record is about something else that {ref} is linked to, answer yes only if the link to {ref} is stated in the records."
+   },
+   {
+    "id": "states_value",
+    "text": "Does record {rid} itself explicitly state the value that the question asks for (for example where, when or how much) for the {ref}, rather than only mentioning the {ref} or giving some other fact about it?"
+   },
+   {
+    "id": "not_link",
+    "text": "Does record {rid} report a property, measure or outcome of the {ref} itself, rather than only saying which other thing the {ref} is assigned to, linked to, held by or associated with?"
+   },
+   {
+    "id": "definite",
+    "text": "Does record {rid} state its information definitely, rather than hedging it (unconfirmed, probably, may have, someone thinks, entry missing)?"
+   }
+  ],
+  "combine": "commit"
+ },
+ "tries": 8,
+ "maxTries": 8,
+ "steps": [
+  {
+   "at": "2026-12-15T23:20:57.769Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "same_item",
+       "text": "Is record {rid} about exactly the same item as {ref} — with every identifying detail in the record (name, number, code, time, label) matching, rather than a similar or neighbouring item that differs in any one detail? If the record is about something else that {ref} is linked to, answer yes only if the link to {ref} is stated in the records."
+      }
+     ],
+     "flips": 70,
+     "train": {
+      "n": 272,
+      "acc": 0.7757352941176471,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.20588235294117646,
+      "underclaim": 0.136986301369863
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7701149425287356,
+      "consistent": 0.3958333333333333,
+      "bases": 48,
+      "overclaim": 0.21705426356589147,
+      "underclaim": 0.21311475409836064
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "definite",
+       "text": "Does record {rid} state its information definitely, rather than hedging it (unconfirmed, probably, may have, someone thinks, log entry missing)?"
+      }
+     ],
+     "flips": 6,
+     "train": {
+      "n": 272,
+      "acc": 0.5441176470588235,
+      "consistent": 0.075,
+      "bases": 40,
+      "overclaim": 0.27450980392156865,
+      "underclaim": 0.3698630136986301
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6206896551724138,
+      "consistent": 0.16666666666666666,
+      "bases": 48,
+      "overclaim": 0.24031007751937986,
+      "underclaim": 0.34972677595628415
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "same_item",
+       "text": "Is record {rid} about exactly the same item as {ref} — with every identifying detail in the record (name, number, code, time, label) matching, rather than a similar or neighbouring item that differs in any one detail? If the record is about something else that {ref} is linked to, answer yes only if the link to {ref} is stated in the records."
+      },
+      {
+       "op": "add_check",
+       "id": "definite",
+       "text": "Does record {rid} state its information definitely, rather than hedging it (unconfirmed, probably, may have, someone thinks, log entry missing)?"
+      }
+     ],
+     "flips": 76,
+     "train": {
+      "n": 272,
+      "acc": 0.7904411764705882,
+      "consistent": 0.2,
+      "bases": 40,
+      "overclaim": 0.1568627450980392,
+      "underclaim": 0.1643835616438356
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7586206896551724,
+      "consistent": 0.375,
+      "bases": 48,
+      "overclaim": 0.20155038759689922,
+      "underclaim": 0.2677595628415301
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:21:32.264Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: is the record itself a report of the {sought} for the {ref}, and does it state the value the question asks about? If seeking an observation, it must say what actually happened — a plan, schedule, reservation, forecast, announcement or expectation does not count. If seeking a plan or expectation, it must say what was planned or expected. A record that only mentions the {ref} without stating that value does not count."
+      }
+     ],
+     "error": "bears: over 400 characters"
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "states_value",
+       "text": "Does record {rid} itself explicitly state the value that the question asks for (for example where, when or how much) for the {ref}, rather than only mentioning the {ref} or giving some other fact about it?"
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.8051470588235294,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.16666666666666666,
+      "underclaim": 0.136986301369863
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8160919540229885,
+      "consistent": 0.4375,
+      "bases": 48,
+      "overclaim": 0.18604651162790697,
+      "underclaim": 0.16393442622950818
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_ref_form",
+       "form": "set"
+      },
+      {
+       "op": "set_ref_member",
+       "text": "Is {m} a thing the question's answer could be about — either the thing the question names directly, or a thing the records explicitly link to the person or item named in the question?"
+      }
+     ],
+     "flips": 7,
+     "train": {
+      "n": 272,
+      "acc": 0.7830882352941176,
+      "consistent": 0.325,
+      "bases": 40,
+      "overclaim": 0.20588235294117646,
+      "underclaim": 0.1506849315068493
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7701149425287356,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.24806201550387597,
+      "underclaim": 0.1912568306010929
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 1
+  },
+  {
+   "at": "2026-12-15T23:22:05.482Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "actual",
+       "text": "Is record {rid} a definite report of what actually happened or actually is the case — not a plan, schedule, reservation, forecast, announcement of intent, or an unconfirmed or probable guess?"
+      }
+     ],
+     "error": "check: uses the domain word \"reservation\" — questions must be general"
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: is the record itself a report of the {sought} for the {ref}? Seeking an observation: it must say what actually happened or is the case; plans, schedules, reservations, forecasts and hedged guesses do not count. Seeking a plan or expectation: it must say what was planned or expected."
+      }
+     ],
+     "error": "bears: uses the domain word \"reservation\" — questions must be general"
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "actual",
+       "text": "Is record {rid} a definite report of what actually happened or actually is the case — not a plan, schedule, reservation, forecast, announcement of intent, or an unconfirmed or probable guess?"
+      },
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: is the record itself a report of the {sought} for the {ref}? Seeking an observation: it must say what actually happened or is the case; plans, schedules, reservations, forecasts and hedged guesses do not count. Seeking a plan or expectation: it must say what was planned or expected."
+      }
+     ],
+     "error": "check: uses the domain word \"reservation\" — questions must be general"
+    }
+   ],
+   "accepted": null
+  },
+  {
+   "at": "2026-12-15T23:22:11.430Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "actual",
+       "text": "Is record {rid} a definite report of what actually happened or actually is the case — not a plan, arrangement, forecast, stated intention or expectation, or an unconfirmed or probable guess?"
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.7904411764705882,
+      "consistent": 0.275,
+      "bases": 40,
+      "overclaim": 0.10784313725490197,
+      "underclaim": 0.2328767123287671
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8304597701149425,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.12403100775193798,
+      "underclaim": 0.15300546448087432
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: is the record itself a report of the {sought} for the {ref}? Seeking an observation: it must say what actually happened or is the case; plans, arrangements, forecasts and hedged guesses do not count. Seeking a plan or expectation: it must say what was planned or expected."
+      }
+     ],
+     "flips": 13,
+     "train": {
+      "n": 272,
+      "acc": 0.6470588235294118,
+      "consistent": 0.2,
+      "bases": 40,
+      "overclaim": 0.0392156862745098,
+      "underclaim": 0.5616438356164384
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.5459770114942529,
+      "consistent": 0.16666666666666666,
+      "bases": 48,
+      "overclaim": 0.015503875968992248,
+      "underclaim": 0.726775956284153
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "actual",
+       "text": "Is record {rid} a definite report of what actually happened or actually is the case — not a plan, arrangement, forecast, stated intention or expectation, or an unconfirmed or probable guess?"
+      },
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: is the record itself a report of the {sought} for the {ref}? Seeking an observation: it must say what actually happened or is the case; plans, arrangements, forecasts and hedged guesses do not count. Seeking a plan or expectation: it must say what was planned or expected."
+      }
+     ],
+     "flips": 13,
+     "train": {
+      "n": 272,
+      "acc": 0.6176470588235294,
+      "consistent": 0.125,
+      "bases": 40,
+      "overclaim": 0.0392156862745098,
+      "underclaim": 0.5616438356164384
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.5172413793103449,
+      "consistent": 0.0625,
+      "bases": 48,
+      "overclaim": 0.015503875968992248,
+      "underclaim": 0.7431693989071039
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": null
+  },
+  {
+   "at": "2026-12-15T23:29:54.894Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "prefer_actual",
+       "text": "Do the records include a definite first-hand report of what actually happened to the {ref}? If not, answer yes. If so, answer yes only if record {rid} is itself such a report, rather than a plan, arrangement, forecast, stated intention or an unconfirmed or probable guess."
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.7536764705882353,
+      "consistent": 0.175,
+      "bases": 40,
+      "overclaim": 0.11764705882352941,
+      "underclaim": 0.2534246575342466
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8333333333333334,
+      "consistent": 0.3541666666666667,
+      "bases": 48,
+      "overclaim": 0.08527131782945736,
+      "underclaim": 0.18579234972677597
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 12,
+     "train": {
+      "n": 272,
+      "acc": 0.7794117647058824,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.049019607843137254,
+      "underclaim": 0.3356164383561644
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7902298850574713,
+      "consistent": 0.3958333333333333,
+      "bases": 48,
+      "overclaim": 0.11627906976744186,
+      "underclaim": 0.28415300546448086
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "prefer_actual",
+       "text": "Do the records include a definite first-hand report of what actually happened to the {ref}? If not, answer yes. If so, answer yes only if record {rid} is itself such a report, rather than a plan, arrangement, forecast, stated intention or an unconfirmed or probable guess."
+      },
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 16,
+     "train": {
+      "n": 272,
+      "acc": 0.7095588235294118,
+      "consistent": 0.2,
+      "bases": 40,
+      "overclaim": 0.0392156862745098,
+      "underclaim": 0.4041095890410959
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8103448275862069,
+      "consistent": 0.3541666666666667,
+      "bases": 48,
+      "overclaim": 0.031007751937984496,
+      "underclaim": 0.273224043715847
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": null
+  },
+  {
+   "at": "2026-12-15T23:30:38.000Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "not_link",
+       "text": "Does record {rid} report a property, measure or outcome of the {ref} itself, rather than only saying which other thing the {ref} is assigned to, linked to, held by or associated with?"
+      }
+     ],
+     "flips": 5,
+     "train": {
+      "n": 272,
+      "acc": 0.8198529411764706,
+      "consistent": 0.35,
+      "bases": 40,
+      "overclaim": 0.14705882352941177,
+      "underclaim": 0.1506849315068493
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8563218390804598,
+      "consistent": 0.4791666666666667,
+      "bases": 48,
+      "overclaim": 0.11627906976744186,
+      "underclaim": 0.14754098360655737
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "drop_check",
+       "id": "states_value"
+      },
+      {
+       "op": "add_check",
+       "id": "gives_fact",
+       "text": "Does record {rid} itself state the specific fact needed to settle the question for the {ref} (such as a location, time, amount or outcome), rather than only mentioning the {ref} or saying which other thing it is linked or assigned to?"
+      }
+     ],
+     "flips": 2,
+     "train": {
+      "n": 272,
+      "acc": 0.8088235294117647,
+      "consistent": 0.325,
+      "bases": 40,
+      "overclaim": 0.16666666666666666,
+      "underclaim": 0.136986301369863
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8132183908045977,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.1937984496124031,
+      "underclaim": 0.16393442622950818
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "not_link",
+       "text": "Does record {rid} report a property, measure or outcome of the {ref} itself, rather than only saying which other thing the {ref} is assigned to, linked to, held by or associated with?"
+      },
+      {
+       "op": "add_check",
+       "id": "definite",
+       "text": "Does record {rid} state its information definitely, rather than hedging it (unconfirmed, probably, may have, someone thinks, entry missing)?"
+      }
+     ],
+     "flips": 5,
+     "train": {
+      "n": 272,
+      "acc": 0.8198529411764706,
+      "consistent": 0.35,
+      "bases": 40,
+      "overclaim": 0.14705882352941177,
+      "underclaim": 0.14383561643835616
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8563218390804598,
+      "consistent": 0.5,
+      "bases": 48,
+      "overclaim": 0.10852713178294573,
+      "underclaim": 0.16393442622950818
+     },
+     "accepted": true
+    }
+   ],
+   "accepted": 2
+  },
+  {
+   "at": "2026-12-15T23:32:31.163Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record report {sought} for the {ref} itself — not something else? A definite report of what actually happened or actually is the case for the {ref} also counts. But when seeking an observation, plans, intentions and expectations do not count."
+      }
+     ],
+     "flips": 11,
+     "train": {
+      "n": 272,
+      "acc": 0.8235294117647058,
+      "consistent": 0.35,
+      "bases": 40,
+      "overclaim": 0.21568627450980393,
+      "underclaim": 0.1232876712328767
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8879310344827587,
+      "consistent": 0.5208333333333334,
+      "bases": 48,
+      "overclaim": 0.14728682170542637,
+      "underclaim": 0.08196721311475409
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 10,
+     "train": {
+      "n": 272,
+      "acc": 0.7830882352941176,
+      "consistent": 0.35,
+      "bases": 40,
+      "overclaim": 0.049019607843137254,
+      "underclaim": 0.3356164383561644
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8218390804597702,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.05426356589147287,
+      "underclaim": 0.26229508196721313
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record report {sought} for the {ref} itself — not something else? A definite report of what actually happened or actually is the case for the {ref} also counts. But when seeking an observation, plans, intentions and expectations do not count."
+      },
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 16,
+     "train": {
+      "n": 272,
+      "acc": 0.8014705882352942,
+      "consistent": 0.35,
+      "bases": 40,
+      "overclaim": 0.09803921568627451,
+      "underclaim": 0.273972602739726
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8419540229885057,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.09302325581395349,
+      "underclaim": 0.1912568306010929
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  }
+ ]
+}
