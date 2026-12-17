@@ -159,3 +159,10 @@ Decision: keep the learned reference and the dorsal control; no layout change. N
 - **Confidence gate:** the view fades fingers whose σ is above the model's median. Its thresholds were recalibrated to the new model.
 
 Still-finger drift remains the open problem, only about 12 % better. Next: an explicit stillness state, scoring the gate on held-finger runs, and real motion for the held-out split.
+
+17 December 2026 · R05/R06 · [History length](/simcap/a/2026-12-17-history-length.md). The owner doubted that 30 s of history should help estimate current pose; the experiment agrees.
+- **Pose history:** on held-out behaviour, benefit stops after about 10 s, and 3 s is close to full history.
+- **What long history bought:** implicit calibration of session constants, plus, on v1 only, the shared grammar and the start anchor.
+- **The better design:** a short window plus a slow session channel matches full history with ten fixed statistics. Knowing the constants outright is worth about .03 median, more than any history length.
+
+Decision: develop a short pose window with an explicit slow calibration channel, and compare estimators on held-out behaviour rather than benchmark v1. Next: a learned slow channel, a short calibration routine, drifting session constants, and a windowed model cheap enough for the live view. Browser training on iOS: TensorFlow.js is limited by tab crashes on long crops; short windows bring it within reach, and fused WebGPU kernels remain the route with real headroom.
