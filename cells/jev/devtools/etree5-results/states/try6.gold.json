@@ -1,0 +1,5 @@
+[
+ [{"op":"set_bears","text":"Under this interpretation: does the record give information about the {ref} itself that bears on answering the question — not about something else that merely resembles it?"}],
+ [{"op":"drop_check","id":"evidence_of_event"},{"op":"add_check","id":"event_evidence","text":"Only if the question explicitly asks what actually happened: is record {rid} evidence recorded from the event itself, rather than an arrangement or intention set up in advance (even a revised one)? For every other question, answer yes."}],
+ [{"op":"set_ref_form","form":"set"},{"op":"set_ref_member","text":"Is {m} the item the question's answer depends on — either named in the question with exactly the same identifying details, or tied by the records to the person or thing the question names? Answer no for items that merely resemble these."}]
+]

@@ -1,0 +1,35 @@
+plain      acc  56% · consistent  38% (40 bases) · overclaim  71% · underclaim  18%  [consistent 90%:  25%– 50%]
+           can-ship  41% · correction  75% · mixed  88% · three-questions  73%
+meta-top1  acc  60% · consistent  33% (40 bases) · overclaim  71% · underclaim  14%  [consistent 90%:  23%– 45%]
+           can-ship  50% · correction  69% · mixed  63% · three-questions  80%
+meta-top3  acc  58% · consistent  38% (40 bases) · overclaim  80% · underclaim  14%  [consistent 90%:  25%– 50%]
+           can-ship  46% · correction  81% · mixed  88% · three-questions  67%
+meta-top3+wc acc  64% · consistent  38% (40 bases) · overclaim  54% · underclaim  19%  [consistent 90%:  25%– 50%]
+           triggered 69 · branched 25 · changed 15 · wins 9 · losses 2
+           can-ship/both-tolerate             4 → 4 / 14
+           can-ship/neither-tolerates         13 → 13 / 14
+           can-ship/none-established          4 → 8 / 14
+           can-ship/one-established           10 → 9 / 14
+           can-ship/one-tolerates             1 → 4 / 14
+           correction/with-correction         8 → 8 / 8
+           correction/without-correction      5 → 4 / 8
+           three-questions/actual             8 → 10 / 10
+           three-questions/expected           6 → 6 / 10
+           three-questions/planned            6 → 6 / 10
+oracle-3   acc  66% · consistent  38% (40 bases) · overclaim  69% · underclaim   6%  [consistent 90%:  25%– 50%]
+           can-ship  60% · correction  94% · mixed  63% · three-questions  67%
+oracle-3+wc acc  68% · consistent  35% (40 bases) · overclaim  54% · underclaim  13%  [consistent 90%:  23%– 48%]
+           triggered 46 · branched 15 · changed 11 · wins 6 · losses 4
+           can-ship/both-tolerate             9 → 9 / 14
+           can-ship/neither-tolerates         14 → 14 / 14
+           can-ship/none-established          8 → 8 / 14
+           can-ship/one-established           11 → 8 / 14
+           can-ship/one-tolerates             0 → 5 / 14
+           correction/with-correction         8 → 8 / 8
+           correction/without-correction      7 → 7 / 8
+           three-questions/actual             8 → 9 / 10
+           three-questions/expected           6 → 6 / 10
+           three-questions/planned            6 → 6 / 10
+meta-top1 vs plain: wins 12 · losses 7
+meta-top3 vs plain: wins 14 · losses 12
+oracle-3 vs plain: wins 20 · losses 8

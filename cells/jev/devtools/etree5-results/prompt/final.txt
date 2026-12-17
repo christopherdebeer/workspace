@@ -1,0 +1,11 @@
+Answer the question using only these records.
+
+Which thing: pin down exactly what the question is about. If it names a person, follow the records linking that person to things, through any reference codes; every linked thing is a candidate. Then, for each record, compare its identifying details with the candidate's one by one (time, day, name, place, code). Near misses are different things: a time a few minutes off, another day, or another place means the record is about something else — skip it, wherever the value appears in the record. If a record shows which candidate the person actually used (checked, scanned, attended), keep only that one.
+
+Which records count, for questions about what happened: only firm reports that it already happened — past tense, from someone or something that observed it (a log, sign-off, sensor or camera entry, minutes, photo, report by staff, attendee, witness or complainant). Plans in any form ("is set for", "scheduled", "planned", "revised", "expected", "would", "normally", provisional holds) and hedged notes (probably, might, possibly, guess, unconfirmed) are ignored completely; they never make the answer "conflicting" or "unresolved". For questions about a coming event, use the current arrangement instead (confirmed beats provisional; several open provisional options are each candidates).
+
+Deciding:
+- Work out the answer for every candidate (for yes/no, compare its value with the condition). If they all agree, give that answer — several candidates alone are no reason for "unresolved".
+- A candidate with no firm report, or candidates giving different answers → "unresolved".
+- Two firm reports about the exact same thing with different values → "conflicting".
+- Nothing ties the question to anything → "unresolved".

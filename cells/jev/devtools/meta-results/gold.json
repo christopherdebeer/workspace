@@ -1,0 +1,1130 @@
+[
+ {
+  "id": "c01-a",
+  "decisive": [
+   "property:ledger-sync",
+   "property:v4.1",
+   "property:v4.2"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c01-b",
+  "decisive": [
+   "current:ledger-sync",
+   "current:ledger-sync-prod",
+   "current:v4.1",
+   "current:v4.2",
+   "completed:dp-7781",
+   "completed:v4.2"
+  ],
+  "note": "versions disagree, so it turns on live ledger-sync version (dp-7781 v4.2 blue-green outcome)"
+ },
+ {
+  "id": "c01-c",
+  "decisive": [
+   "property:ledger-sync",
+   "property:v4.1",
+   "property:v4.2"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c01-d",
+  "decisive": [
+   "current:ledger-sync",
+   "current:ledger-sync-prod",
+   "current:v4.2",
+   "current:dp-7781",
+   "completed:dp-7781",
+   "completed:v4.2",
+   "corrected:dp-7781"
+  ],
+  "note": "a later record settles live ledger-sync version (dp-7781 v4.2 blue-green outcome)"
+ },
+ {
+  "id": "c01-e",
+  "decisive": [
+   "applies:ledger-sync",
+   "applies:billing.invoice.v1"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c02-a",
+  "decisive": [
+   "property:search-indexer",
+   "property:search-indexer 2.7.0",
+   "property:search-indexer 2.8.0",
+   "property:2.7.0"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c02-b",
+  "decisive": [
+   "current:search-indexer",
+   "current:search-indexer 2.7.0",
+   "current:search-indexer 2.8.0",
+   "completed:INC-6040",
+   "completed:search-indexer 2.7.0"
+  ],
+  "note": "versions disagree, so it turns on live search-indexer version (was the INC-6040 rollback to 2.7.0 executed)"
+ },
+ {
+  "id": "c02-c",
+  "decisive": [
+   "property:search-indexer",
+   "property:search-indexer 2.7.0",
+   "property:search-indexer 2.8.0",
+   "property:2.7.0"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c02-d",
+  "decisive": [
+   "current:search-indexer",
+   "current:search-indexer 2.8.0",
+   "corrected:INC-6040",
+   "completed:INC-6040"
+  ],
+  "note": "a later record settles live search-indexer version (was the INC-6040 rollback to 2.7.0 executed)"
+ },
+ {
+  "id": "c02-e",
+  "decisive": [
+   "applies:search-indexer"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c03-a",
+  "decisive": [
+   "property:route-optimizer",
+   "property:route-optimizer r19",
+   "property:route-optimizer r20",
+   "property:r19",
+   "property:r20"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c03-b",
+  "decisive": [
+   "current:route-optimizer",
+   "current:route-optimizer r19",
+   "current:route-optimizer r20",
+   "completed:infra-deploy#4410"
+  ],
+  "note": "versions disagree, so it turns on live route-optimizer build in prod (r20 via stable channel vs r19 pin PR)"
+ },
+ {
+  "id": "c03-c",
+  "decisive": [
+   "property:route-optimizer",
+   "property:route-optimizer r19",
+   "property:route-optimizer r20",
+   "property:r19",
+   "property:r20"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c03-d",
+  "decisive": [
+   "current:route-optimizer",
+   "current:route-optimizer r20",
+   "current:registry.int/route-optimizer:r20"
+  ],
+  "note": "a later record settles live route-optimizer build in prod (r20 via stable channel vs r19 pin PR)"
+ },
+ {
+  "id": "c03-e",
+  "decisive": [
+   "applies:route-optimizer",
+   "applies:vehicle-ping-prod",
+   "applies:VehiclePing"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c04-a",
+  "decisive": [
+   "property:crm-bridge 1.14",
+   "property:crm-bridge 1.15",
+   "property:1.15"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c04-b",
+  "decisive": [
+   "current:crm-bridge 1.14",
+   "current:crm-bridge 1.15",
+   "completed:crm-bridge 1.15"
+  ],
+  "note": "versions disagree, so it turns on live crm-bridge version (did Bogdan's 1.15 blue->green flip land)"
+ },
+ {
+  "id": "c04-c",
+  "decisive": [
+   "property:crm-bridge 1.14",
+   "property:crm-bridge 1.15",
+   "property:1.15"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c04-d",
+  "decisive": [
+   "current:crm-bridge 1.14",
+   "completed:crm-bridge 1.15",
+   "corrected:1.15"
+  ],
+  "note": "a later record settles live crm-bridge version (did Bogdan's 1.15 blue->green flip land)"
+ },
+ {
+  "id": "c04-e",
+  "decisive": [
+   "applies:crm-bridge",
+   "applies:users"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c05-a",
+  "decisive": [
+   "property:quote-builder",
+   "property:quote-builder v7",
+   "property:quote-builder v8",
+   "property:v8"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c05-b",
+  "decisive": [
+   "current:quote-builder",
+   "current:quote-builder v7",
+   "current:quote-builder v8",
+   "completed:REL-902",
+   "completed:quote-builder v8"
+  ],
+  "note": "versions disagree, so it turns on live quote-builder version (v7 per registry vs unverified v8 promotion)"
+ },
+ {
+  "id": "c05-c",
+  "decisive": [
+   "property:quote-builder",
+   "property:quote-builder v7",
+   "property:quote-builder v8",
+   "property:v8"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c05-d",
+  "decisive": [
+   "current:quote-builder",
+   "current:quote-builder v7",
+   "current:quote-builder:7.4.2"
+  ],
+  "note": "a later record settles live quote-builder version (v7 per registry vs unverified v8 promotion)"
+ },
+ {
+  "id": "c05-e",
+  "decisive": [
+   "applies:quote-builder",
+   "applies:price-changes"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c06-a",
+  "decisive": [
+   "property:analytics-loader",
+   "property:analytics-loader 3.0.2",
+   "property:analytics-loader 3.1.0",
+   "property:3.0.2",
+   "property:3.1.0"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c06-b",
+  "decisive": [
+   "current:analytics-loader",
+   "current:analytics-loader 3.0.2",
+   "current:analytics-loader 3.1.0",
+   "completed:Argo CD",
+   "completed:analytics-loader 3.1.0"
+  ],
+  "note": "versions disagree, so it turns on live analytics-loader version (did the Argo CD 3.0.2->3.1.0 sync finish)"
+ },
+ {
+  "id": "c06-c",
+  "decisive": [
+   "property:analytics-loader",
+   "property:analytics-loader 3.0.2",
+   "property:analytics-loader 3.1.0",
+   "property:3.0.2",
+   "property:3.1.0"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c06-d",
+  "decisive": [
+   "current:analytics-loader",
+   "current:analytics-loader 3.1.0",
+   "current:Argo CD",
+   "completed:Argo CD",
+   "completed:3.1.0"
+  ],
+  "note": "a later record settles live analytics-loader version (did the Argo CD 3.0.2->3.1.0 sync finish)"
+ },
+ {
+  "id": "c06-e",
+  "decisive": [
+   "applies:analytics-loader",
+   "applies:notif.delivery"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c07-a",
+  "decisive": [
+   "property:replenishment-planner",
+   "property:replenishment-planner 5.4",
+   "property:replenishment-planner 5.5"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c07-b",
+  "decisive": [
+   "current:replenishment-planner",
+   "current:replenishment-planner-us",
+   "current:replenishment-planner 5.4",
+   "current:replenishment-planner 5.5",
+   "completed:CHG-7731",
+   "completed:replenishment-planner 5.5"
+  ],
+  "note": "versions disagree, so it turns on live replenishment-planner version in prod-us (did queued CHG-7731 5.5 run)"
+ },
+ {
+  "id": "c07-c",
+  "decisive": [
+   "property:replenishment-planner",
+   "property:replenishment-planner 5.4",
+   "property:replenishment-planner 5.5"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c07-d",
+  "decisive": [
+   "current:replenishment-planner",
+   "current:replenishment-planner 5.4",
+   "current:CHG-7731",
+   "completed:CHG-7731",
+   "corrected:CHG-7731"
+  ],
+  "note": "a later record settles live replenishment-planner version in prod-us (did queued CHG-7731 5.5 run)"
+ },
+ {
+  "id": "c07-e",
+  "decisive": [
+   "applies:replenishment-planner",
+   "applies:Kinesis",
+   "applies:prod-us"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c08-a",
+  "decisive": [
+   "property:loyalty-points",
+   "property:loyalty-points 2026.11.2",
+   "property:loyalty-points 2026.12.0",
+   "property:2026.12.0"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c08-b",
+  "decisive": [
+   "current:loyalty-points",
+   "current:loyalty-points 2026.11.2",
+   "current:loyalty-points 2026.12.0",
+   "completed:December",
+   "completed:loyalty-points 2026.12.0"
+  ],
+  "note": "versions disagree, so it turns on live loyalty-points version (did the December train with 2026.12.0 reach prod)"
+ },
+ {
+  "id": "c08-c",
+  "decisive": [
+   "property:loyalty-points",
+   "property:loyalty-points 2026.11.2",
+   "property:loyalty-points 2026.12.0",
+   "property:2026.12.0"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c08-d",
+  "decisive": [
+   "current:loyalty-points",
+   "current:loyalty-points 2026.12.0",
+   "current:loyalty-points-prod #882",
+   "completed:loyalty-points-prod #882",
+   "completed:loyalty-points 2026.12.0"
+  ],
+  "note": "a later record settles live loyalty-points version (did the December train with 2026.12.0 reach prod)"
+ },
+ {
+  "id": "c08-e",
+  "decisive": [
+   "applies:loyalty-points",
+   "applies:orders.placed",
+   "applies:orders.v2.placed"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c09-a",
+  "decisive": [
+   "property:case-manager",
+   "property:case-manager v10.3",
+   "property:case-manager v10.4",
+   "property:v10.3",
+   "property:v10.4"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c09-b",
+  "decisive": [
+   "current:case-manager",
+   "current:case-manager:live",
+   "current:case-manager v10.3",
+   "current:case-manager v10.4",
+   "completed:case-manager v10.4"
+  ],
+  "note": "versions disagree, so it turns on which version the case-manager:live alias points at (did Kenji repoint to 42/v10.4)"
+ },
+ {
+  "id": "c09-c",
+  "decisive": [
+   "property:case-manager",
+   "property:case-manager v10.3",
+   "property:case-manager v10.4",
+   "property:v10.3",
+   "property:v10.4"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c09-d",
+  "decisive": [
+   "current:case-manager",
+   "current:case-manager:live",
+   "current:case-manager v10.3",
+   "completed:v10.4"
+  ],
+  "note": "a later record settles which version the case-manager:live alias points at (did Kenji repoint to 42/v10.4)"
+ },
+ {
+  "id": "c09-e",
+  "decisive": [
+   "applies:case-manager",
+   "applies:IdentityChecked"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c10-a",
+  "decisive": [
+   "property:courier-dispatch",
+   "property:courier-dispatch 6.2",
+   "property:courier-dispatch 6.3"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c10-b",
+  "decisive": [
+   "current:courier-dispatch",
+   "current:courier-dispatch 6.2",
+   "current:courier-dispatch 6.3",
+   "completed:INC-6102",
+   "completed:courier-dispatch 6.2"
+  ],
+  "note": "versions disagree, so it turns on live courier-dispatch version (was the INC-6102 rollback to 6.2 done)"
+ },
+ {
+  "id": "c10-c",
+  "decisive": [
+   "property:courier-dispatch",
+   "property:courier-dispatch 6.2",
+   "property:courier-dispatch 6.3"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c10-d",
+  "decisive": [
+   "current:courier-dispatch",
+   "current:courier-dispatch 6.2",
+   "completed:INC-6102"
+  ],
+  "note": "a later record settles live courier-dispatch version (was the INC-6102 rollback to 6.2 done)"
+ },
+ {
+  "id": "c10-e",
+  "decisive": [
+   "applies:ZoneUpdated",
+   "applies:courier-dispatch 6.2",
+   "applies:courier-dispatch 6.3"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c11-a",
+  "decisive": [
+   "property:cdn-purger",
+   "property:cdn-purger 3.9",
+   "property:cdn-purger 4.0",
+   "property:3.9",
+   "property:4.0"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c11-b",
+  "decisive": [
+   "current:cdn-purger",
+   "current:cdn-purger-7d9f8",
+   "current:cdn-purger 3.9",
+   "current:cdn-purger 4.0",
+   "completed:cdn-purger-7d9f8"
+  ],
+  "note": "versions disagree, so it turns on which image the running cdn-purger pod has (restarted after :latest moved to 4.0?)"
+ },
+ {
+  "id": "c11-c",
+  "decisive": [
+   "property:cdn-purger",
+   "property:cdn-purger 3.9",
+   "property:cdn-purger 4.0",
+   "property:3.9",
+   "property:4.0"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c11-d",
+  "decisive": [
+   "current:cdn-purger",
+   "current:cdn-purger-5c4b1",
+   "current:cdn-purger 4.0"
+  ],
+  "note": "a later record settles which image the running cdn-purger pod has (restarted after :latest moved to 4.0?)"
+ },
+ {
+  "id": "c11-e",
+  "decisive": [
+   "applies:cdn-purger",
+   "applies:media-events"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c12-a",
+  "decisive": [
+   "property:payroll-export",
+   "property:payroll-export 2.1",
+   "property:payroll-export 2.2",
+   "property:2.1",
+   "property:2.2"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c12-b",
+  "decisive": [
+   "current:payroll-export",
+   "current:payroll-export-prod",
+   "current:payroll-export 2.1",
+   "current:payroll-export 2.2",
+   "completed:payroll-export 2.2"
+  ],
+  "note": "versions disagree, so it turns on live payroll-export version (did approved 2.2 auto-deploy)"
+ },
+ {
+  "id": "c12-c",
+  "decisive": [
+   "property:payroll-export",
+   "property:payroll-export 2.1",
+   "property:payroll-export 2.2",
+   "property:2.1",
+   "property:2.2"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c12-d",
+  "decisive": [
+   "current:payroll-export",
+   "current:payroll-export 2.1",
+   "completed:payroll-export 2.2"
+  ],
+  "note": "a later record settles live payroll-export version (did approved 2.2 auto-deploy)"
+ },
+ {
+  "id": "c12-e",
+  "decisive": [
+   "applies:payroll-export",
+   "applies:hr.employee-updated"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c13-a",
+  "decisive": [
+   "property:driver-app-bff",
+   "property:driver-app-bff build 88",
+   "property:driver-app-bff build 89"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c13-b",
+  "decisive": [
+   "current:driver-app-bff",
+   "current:bff-surge",
+   "current:driver-app-bff build 88",
+   "current:driver-app-bff build 89",
+   "completed:driver-app-bff build 89",
+   "completed:release-bot"
+  ],
+  "note": "versions disagree, so it turns on live driver-app-bff build (did the build 89 run succeed or fail)"
+ },
+ {
+  "id": "c13-c",
+  "decisive": [
+   "property:driver-app-bff",
+   "property:driver-app-bff build 88",
+   "property:driver-app-bff build 89"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c13-d",
+  "decisive": [
+   "current:driver-app-bff",
+   "current:driver-app-bff build 89",
+   "current:bff-prod",
+   "completed:driver-app-bff build 89",
+   "completed:bff-prod"
+  ],
+  "note": "a later record settles live driver-app-bff build (did the build 89 run succeed or fail)"
+ },
+ {
+  "id": "c13-e",
+  "decisive": [
+   "applies:driver-app-bff",
+   "applies:surge:updates",
+   "current:SURGE_STREAM_ENABLED"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "c14-a",
+  "decisive": [
+   "property:pager-router",
+   "property:pager-router 2.0",
+   "property:pager-router 2.1",
+   "property:2.0",
+   "property:2.1"
+  ],
+  "note": "both candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c14-b",
+  "decisive": [
+   "current:pager-router",
+   "current:hooks.corp",
+   "current:pager-router 2.0",
+   "current:pager-router 2.1",
+   "completed:hooks.corp",
+   "completed:k8s-blue"
+  ],
+  "note": "versions disagree, so it turns on which pager-router cluster hooks.corp resolves to (did the DNS cutover happen)"
+ },
+ {
+  "id": "c14-c",
+  "decisive": [
+   "property:pager-router",
+   "property:pager-router 2.0",
+   "property:pager-router 2.1",
+   "property:2.0",
+   "property:2.1"
+  ],
+  "note": "neither candidate versions tolerate the change, so the open live version does not matter: what each version does with the field"
+ },
+ {
+  "id": "c14-d",
+  "decisive": [
+   "current:hooks.corp",
+   "current:pager-router",
+   "current:pager-router 2.1",
+   "current:k8s-blue",
+   "completed:hooks.corp"
+  ],
+  "note": "a later record settles which pager-router cluster hooks.corp resolves to (did the DNS cutover happen)"
+ },
+ {
+  "id": "c14-e",
+  "decisive": [
+   "applies:pager-router",
+   "applies:hooks.corp"
+  ],
+  "note": "whether the consumer reads this topic/message in prod at all"
+ },
+ {
+  "id": "t01-a",
+  "decisive": [],
+  "note": "reading the plan record (calendar) as plan; no candidate asks about modality"
+ },
+ {
+  "id": "t01-b",
+  "decisive": [],
+  "note": "reading Hannah's forecast as the expectation; no candidate asks about modality"
+ },
+ {
+  "id": "t01-c",
+  "decisive": [
+   "current:invoice-renderer 3.2",
+   "completed:invoice-renderer 3.2",
+   "completed:pipeline #5521",
+   "current:prod"
+  ],
+  "note": "did the 3.2 prod deploy actually succeed (3.3-rc1 is staging)"
+ },
+ {
+  "id": "t02-a",
+  "decisive": [],
+  "note": "reading the roadmap as the plan; no modality candidate"
+ },
+ {
+  "id": "t02-b",
+  "decisive": [],
+  "note": "reading Ravi's forecast; no modality candidate"
+ },
+ {
+  "id": "t02-c",
+  "decisive": [
+   "current:prod",
+   "current:chargeback-sync 6.9",
+   "completed:chargeback-sync 7.0",
+   "completed:7.0"
+  ],
+  "note": "no prod evidence after 12/01; did 7.0 actually reach prod (deploy shown is staging)"
+ },
+ {
+  "id": "t03-a",
+  "decisive": [],
+  "note": "only plan is a draft with TBD version; no modality candidate"
+ },
+ {
+  "id": "t03-b",
+  "decisive": [],
+  "note": "reading the Ops Analytics forecast; no modality candidate"
+ },
+ {
+  "id": "t03-c",
+  "decisive": [
+   "current:label-printer-agent",
+   "current:warehouse-prod",
+   "current:label-printer-agent 1.7",
+   "completed:label-printer-agent 1.8"
+  ],
+  "note": "observed warehouse-prod dashboard shows 1.7 (1.8 only in staging/forecast)"
+ },
+ {
+  "id": "t04-a",
+  "decisive": [],
+  "note": "reading the approved change CHG-8120 as plan; no modality candidate"
+ },
+ {
+  "id": "t04-b",
+  "decisive": [],
+  "note": "reading the team lead's expectation; no modality candidate"
+ },
+ {
+  "id": "t04-c",
+  "decisive": [
+   "completed:claims-intake v12",
+   "completed:v12",
+   "completed:CHG-8120",
+   "current:claims-intake v11",
+   "current:v11",
+   "current:prod"
+  ],
+  "note": "v12 deploy failed and rolled back; v11 is what runs"
+ },
+ {
+  "id": "t05-a",
+  "decisive": [
+   "corrected:settlement-consumer 4.4",
+   "corrected:4.4",
+   "corrected:settlement-consumer"
+  ],
+  "note": "plan v2 supersedes plan v1 (4.4 -> 4.5)"
+ },
+ {
+  "id": "t05-b",
+  "decisive": [],
+  "note": "reading the forecast dashboard (not superseded by the plan); no modality candidate"
+ },
+ {
+  "id": "t05-c",
+  "decisive": [
+   "completed:CHG-8810",
+   "completed:settlement-consumer 4.5",
+   "completed:4.5",
+   "current:settlement-consumer",
+   "current:prod"
+  ],
+  "note": "whether scheduled CHG-8810 (4.5 to prod) actually happened; nothing records it"
+ },
+ {
+  "id": "t06-a",
+  "decisive": [],
+  "note": "reading the migration plan; no modality candidate"
+ },
+ {
+  "id": "t06-b",
+  "decisive": [
+   "applies:prod-emea",
+   "applies:Platform"
+  ],
+  "note": "the only forecast is about prod-emea, not prod-apac"
+ },
+ {
+  "id": "t06-c",
+  "decisive": [
+   "current:prod-apac",
+   "current:geo-enricher 2.0.0",
+   "completed:geo-enricher 2.0.0"
+  ],
+  "note": "prod-apac deploy of 2.0.0 succeeded and passed health check"
+ },
+ {
+  "id": "t07-a",
+  "decisive": [],
+  "note": "reading the roadmap as plan; no modality candidate"
+ },
+ {
+  "id": "t07-b",
+  "decisive": [],
+  "note": "reading the capacity model's assumption; no modality candidate"
+ },
+ {
+  "id": "t07-c",
+  "decisive": [
+   "current:ad-attribution",
+   "current:ad-attribution-5.0.3",
+   "current:prod",
+   "completed:ad-attribution 5.1",
+   "completed:5.1"
+  ],
+  "note": "prod consumer heartbeat shows a 5.0 build; 5.1 never reached prod"
+ },
+ {
+  "id": "t08-a",
+  "decisive": [],
+  "note": "reading the release plan; no modality candidate"
+ },
+ {
+  "id": "t08-b",
+  "decisive": [],
+  "note": "reading the eng manager's forecast; no modality candidate"
+ },
+ {
+  "id": "t08-c",
+  "decisive": [
+   "corrected:menu-sync r311",
+   "corrected:r311",
+   "current:menu-sync",
+   "current:r309",
+   "completed:INC-6150",
+   "current:prod"
+  ],
+  "note": "r311 deploy was superseded by the INC-6150 rollback to r309"
+ },
+ {
+  "id": "t09-a",
+  "decisive": [],
+  "note": "reading MW-55 as the schedule; no modality candidate"
+ },
+ {
+  "id": "t09-b",
+  "decisive": [
+   "agree:MW-55"
+  ],
+  "note": "two equal-standing forecasts about MW-55 disagree (9.3 vs 9.4)"
+ },
+ {
+  "id": "t09-c",
+  "decisive": [
+   "completed:MW-55",
+   "current:prod",
+   "current:sensor-gateway 9.4",
+   "current:sensor-gateway 9.3"
+  ],
+  "note": "no record of whether MW-55 actually completed"
+ },
+ {
+  "id": "t10-a",
+  "decisive": [],
+  "note": "reading the release calendar; no modality candidate"
+ },
+ {
+  "id": "t10-b",
+  "decisive": [],
+  "note": "reading the POS team forecast; no modality candidate"
+ },
+ {
+  "id": "t10-c",
+  "decisive": [
+   "corrected:kitchen-display-sync 3.3",
+   "current:kitchen-display-sync 3.4",
+   "completed:kitchen-display-sync 3.4",
+   "current:prod"
+  ],
+  "note": "a later prod hotfix 3.4 replaced 3.3"
+ },
+ {
+  "id": "k01-a",
+  "decisive": [
+   "corrected:refunds-worker",
+   "corrected:refunds-worker 2.3",
+   "corrected:2.3"
+  ],
+  "note": "Elif corrects her handover: 2.3 reverted, prod on 2.2"
+ },
+ {
+  "id": "k01-b",
+  "decisive": [
+   "agree:refunds-worker",
+   "agree:prod"
+  ],
+  "note": "two uncorrected handovers disagree (2.3 vs 2.2)"
+ },
+ {
+  "id": "k02-a",
+  "decisive": [
+   "corrected:fraud-scorer",
+   "corrected:fraud-scorer 5.0",
+   "corrected:5.0"
+  ],
+  "note": "registry admin corrects stale 5.0 entry; prod is 5.1"
+ },
+ {
+  "id": "k02-b",
+  "decisive": [
+   "agree:fraud-scorer"
+  ],
+  "note": "registry (5.0) and CMDB (5.1) disagree on fraud-scorer version"
+ },
+ {
+  "id": "k03-a",
+  "decisive": [
+   "corrected:1.9",
+   "corrected:shipment-tracker"
+  ],
+  "note": "erratum moves lenient parsing from 1.9 to 2.0"
+ },
+ {
+  "id": "k03-b",
+  "decisive": [
+   "agree:shipment-tracker 1.9",
+   "agree:1.9",
+   "agree:shipment-tracker"
+  ],
+  "note": "changelog and 1.9 README disagree on unknown-field handling"
+ },
+ {
+  "id": "k04-a",
+  "decisive": [
+   "corrected:INC-6088",
+   "corrected:4.0.7",
+   "corrected:geo-cache"
+  ],
+  "note": "postmortem corrects rollback target 4.0.7 -> 4.0.6"
+ },
+ {
+  "id": "k04-b",
+  "decisive": [
+   "agree:INC-6088",
+   "agree:geo-cache"
+  ],
+  "note": "two simultaneous incident write-ups disagree on rollback target"
+ },
+ {
+  "id": "k05-a",
+  "decisive": [
+   "corrected:audit-archiver",
+   "applies:audit-archiver",
+   "corrected:audit.events"
+  ],
+  "note": "Kafka team says dashboard row is stale: audit-archiver no longer reads audit.events"
+ },
+ {
+  "id": "k05-b",
+  "decisive": [
+   "agree:audit-archiver",
+   "agree:audit.events"
+  ],
+  "note": "dashboard and consumer-group listing disagree on whether audit-archiver reads"
+ },
+ {
+  "id": "k06-a",
+  "decisive": [
+   "corrected:rec-engine-ingest",
+   "corrected:8.8",
+   "corrected:prod-apac",
+   "corrected:Sven"
+  ],
+  "note": "Sven retracts his 8.8 claim: prod-apac is on 8.6"
+ },
+ {
+  "id": "k06-b",
+  "decisive": [
+   "agree:rec-engine-ingest",
+   "agree:prod-apac"
+  ],
+  "note": "Sven (8.8) and Mei (8.6) conflict without correction"
+ },
+ {
+  "id": "k07-a",
+  "decisive": [
+   "corrected:job 4471",
+   "corrected:deploy-log",
+   "corrected:ledger-reconciler 9.1",
+   "corrected:ledger-reconciler"
+  ],
+  "note": "deploy-log correction: job 4471 deployed 9.2 not 9.1"
+ },
+ {
+  "id": "k07-b",
+  "decisive": [
+   "agree:job 4471",
+   "agree:ledger-reconciler"
+  ],
+  "note": "deploy-log (9.1) and artifact registry (9.2) disagree on job 4471"
+ },
+ {
+  "id": "k08-a",
+  "decisive": [
+   "corrected:tickets-sync#640",
+   "corrected:0.31"
+  ],
+  "note": "Ola corrects herself: 0.31 predates the merge, first release is 0.32"
+ },
+ {
+  "id": "k08-b",
+  "decisive": [
+   "agree:tickets-sync#640"
+  ],
+  "note": "two maintainers disagree on first release (0.31 vs 0.32)"
+ },
+ {
+  "id": "m01",
+  "decisive": [
+   "current:stock-forecaster",
+   "current:prod",
+   "completed:stock-forecaster 1.5",
+   "completed:1.5",
+   "completed:stock-forecaster 1.6",
+   "completed:1.6"
+  ],
+  "note": "live stock-forecaster is 1.4/1.5/1.6 (1.5 and 1.6 deploys have no outcome); 1.5 rejects"
+ },
+ {
+  "id": "m02",
+  "decisive": [
+   "property:tariff-loader",
+   "property:tariff-loader 0.7",
+   "property:tariff-loader 0.8",
+   "property:0.9",
+   "property:0.8"
+  ],
+  "note": "all possible versions (0.7/0.8/0.9) ignore unknown keys, so live version does not matter"
+ },
+ {
+  "id": "m03",
+  "decisive": [
+   "current:invoice-mailer",
+   "current:Argo Rollouts",
+   "current:2.1",
+   "property:invoice-mailer 2.1",
+   "property:2.1"
+  ],
+  "note": "paused canary keeps 2.1 live at 25%, and 2.1 requires plan_code"
+ },
+ {
+  "id": "m04",
+  "decisive": [
+   "current:session-analytics",
+   "current:session-analytics 5.8",
+   "current:prod",
+   "completed:session-analytics 6.0"
+  ],
+  "note": "prod established on 5.8; 6.0 only staging/planned"
+ },
+ {
+  "id": "m05",
+  "decisive": [
+   "corrected:picks.completed",
+   "corrected:pick-auditor",
+   "completed:DEC-311",
+   "applies:pick-auditor"
+  ],
+  "note": "DEC-311 supersedes the 11/01 audit: pick-auditor no longer reads"
+ },
+ {
+  "id": "m06",
+  "decisive": [
+   "applies:quota-enforcer",
+   "applies:quota-enforcer 3.1",
+   "applies:quota-enforcer 3.2",
+   "applies:usage.metered",
+   "current:quota-enforcer"
+  ],
+  "note": "all quota-enforcer evidence is dev/staging/plan; nothing applies to prod"
+ },
+ {
+  "id": "m07",
+  "decisive": [
+   "corrected:doc-vault",
+   "corrected:2.6",
+   "corrected:doc-vault 2.6",
+   "current:doc-vault",
+   "completed:doc-vault 2.6"
+  ],
+  "note": "doc-vault status page corrects 2.6 -> 2.5 (rollout cancelled); 2.5 rejects"
+ },
+ {
+  "id": "m08",
+  "decisive": [
+   "corrected:address-normalizer 2.4",
+   "corrected:2.4"
+  ],
+  "note": "plan rev B replaces rev A (2.4 -> 2.5)"
+ }
+]

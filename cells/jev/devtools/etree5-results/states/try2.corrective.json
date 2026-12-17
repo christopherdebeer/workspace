@@ -1,0 +1,5 @@
+[
+ [{"op":"set_bears","text":"Under this interpretation: is the record itself a report of the {sought} for the {ref}, and does it state the value the question asks about? If seeking an observation, it must say what actually happened — a plan, schedule, reservation, forecast, announcement or expectation does not count. If seeking a plan or expectation, it must say what was planned or expected. A record that only mentions the {ref} without stating that value does not count."}],
+ [{"op":"add_check","id":"states_value","text":"Does record {rid} itself explicitly state the value that the question asks for (for example where, when or how much) for the {ref}, rather than only mentioning the {ref} or giving some other fact about it?"}],
+ [{"op":"set_ref_form","form":"set"},{"op":"set_ref_member","text":"Is {m} a thing the question's answer could be about — either the thing the question names directly, or a thing the records explicitly link to the person or item named in the question?"}]
+]
