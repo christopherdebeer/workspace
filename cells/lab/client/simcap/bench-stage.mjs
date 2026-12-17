@@ -11,7 +11,7 @@ import {decode} from './decoder.mjs';
 import {neutral, wearSession, worn} from './wear.mjs';
 import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
-import {esc, readOptions, urlSync, markNav, selectField, playButton, compareSection, viewSection, wireControls, player, rangeField, wireRanges, setRanges, drawConfusion, COMPARE} from './shell.mjs';
+import {esc, readOptions, urlSync, markNav, bootDone, selectField, playButton, compareSection, viewSection, wireControls, player, rangeField, wireRanges, setRanges, drawConfusion, COMPARE} from './shell.mjs';
 
 const OPTIONS = {
   mode: [['A', 'Palm A'], ['diff', 'A−B differential'], ['AB', 'Joint A+B · six axes']],
@@ -45,7 +45,7 @@ export function startBenchStage(doc = document) {
   $('#gl')?.setAttribute('aria-label', 'The simulated hand: the commanded chord, and the chord the readout decodes. Drag to orbit.');
 
   const stage = createStage($('#gl'), $('#xr'), {preview});
-  if (!stage) { $('#nogl').hidden = false; return; }
+  if (!stage) { $('#nogl').hidden = false; bootDone(doc); return; }
   stage.compare(opt.compare);
 
   // ─── state ───
@@ -220,12 +220,13 @@ export function startBenchStage(doc = document) {
   function show() {
     let k;
     try { k = current(); }
-    catch (e) { status.textContent = `outside the evaluated domain: ${e.message}`; stage.set({truth: null, estimate: null}); return; }
+    catch (e) { status.textContent = `outside the evaluated domain: ${e.message}`; stage.set({truth: null, estimate: null}); bootDone(doc); return; }
     const {flex, p, rig, best, moving, target, obs} = k, guess = best?.[0].mask;
     const decoded = guess == null ? null : bits(guess);
     const estimate = decoded ? plant(decoded, rig) : null;
     const wrong = decoded ? decoded.map((b, i) => Math.abs(b - flex[i])) : null;
     stage.set({truth: p, estimate, tints: wrong ? wrong.map(errorTint) : [null, null, null, null, null]});
+    bootDone(doc);
     if (preview) { window.__simcap = {view: 'bench', preview: true}; return; }
     if (source === 'timeline' && !moving && guess != null) { tally.n++; tally.ok += guess === target; }
     scrub.value = String(tick);

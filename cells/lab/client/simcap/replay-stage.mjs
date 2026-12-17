@@ -7,7 +7,7 @@ import {NAMES, bits} from './model.js';
 import {rigDefaults, plant, closest} from './physics.mjs';
 import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
-import {esc, readOptions, urlSync, markNav, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, COMPARE, LEGEND} from './shell.mjs';
+import {esc, readOptions, urlSync, markNav, bootStep, bootDone, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, COMPARE, LEGEND} from './shell.mjs';
 
 const OPTIONS = {
   mount: [['dorsal', 'dorsal (attachment guide)'], ['palmar', 'palmar (ML design)']],
@@ -29,7 +29,7 @@ export function startReplayStage(doc = document) {
   $('#gl')?.setAttribute('aria-label', 'The labelled hold from the GAMBIT recording, and the chord its nearest template names. Drag to orbit.');
 
   const stage = createStage($('#gl'), $('#xr'), {preview});
-  if (!stage) { $('#nogl').hidden = false; return; }
+  if (!stage) { $('#nogl').hidden = false; bootDone(doc); return; }
   stage.compare(opt.compare);
 
   const sheetEl = $('#sheet');
@@ -70,6 +70,7 @@ export function startReplayStage(doc = document) {
   const blockAt = (k) => report.blocks.find((b) => b.start <= k && k <= b.end);
 
   async function load() {
+    bootStep(doc, 'loading the recording…');
     const get = async (name) => { const r = await fetch(assets + name); if (!r.ok) throw Error(`${name}: HTTP ${r.status}`); return r.json(); };
     [report, trace] = await Promise.all([get('2026-12-12-gambit-replay.json'), get('2026-12-12-gambit-trace.json')]);
     if (report.sha256 !== trace.sha256 || report.frames !== trace.counts.length) throw Error('the capture and its analysis differ');
@@ -121,6 +122,7 @@ export function startReplayStage(doc = document) {
     const wrong = b ? bits(guess).map((x, j) => Math.abs(x - bits(b.mask)[j])) : null;
     stage.compare(b ? opt.compare : 'estimate');
     stage.set({truth, estimate: est, tints: wrong ? wrong.map(errorTint) : [null, null, null, null, null]});
+    bootDone(doc);
     legend.innerHTML = b ? LEGEND[opt.compare] : '<i class="sw est"></i>unlabelled · nearest template';
     if (preview) { window.__simcap = {view: 'replay', preview: true, sample: k}; return; }
     scrub.value = String(k); paintSignal();
@@ -137,7 +139,7 @@ export function startReplayStage(doc = document) {
     window.__simcap = {view: 'replay', sample: k, samples: uT.length, hold: b?.mask ?? null, guess, compare: opt.compare, sheet: sheet?.state};
   }
 
-  load().catch((e) => { status.textContent = `recording unavailable: ${e.message}`; });
+  load().catch((e) => { status.textContent = `recording unavailable: ${e.message}`; bootDone(doc); });
   let last = 0;
   const loop = (t) => {
     if (playback.playing && uT && t - last > 1000 / RATE) { last = t; i = (Math.floor(i) + 1) % uT.length; show(); }

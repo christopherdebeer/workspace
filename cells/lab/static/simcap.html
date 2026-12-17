@@ -98,8 +98,31 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 /* the index's preview card: the hand alone */
 .stage.preview #topbar,.stage.preview #sheet,.stage.preview #legend{display:none}
 @media(prefers-reduced-motion:reduce){.stage #sheet{transition:none}}
+/* boot: from the first paint until the view's first hand is drawn (shell.mjs bootStep / bootDone) */
+.stage #boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;z-index:5;pointer-events:none;padding-bottom:12vh;transition:opacity .6s ease,visibility 0s .6s}
+.stage #boot svg{width:132px;height:88px;overflow:visible}
+.stage #boot .fl{fill:none;stroke:rgba(167,220,211,.38);stroke-width:1.1;stroke-dasharray:3 7;animation:flow 1.6s linear infinite}
+.stage #boot .fl.o{stroke:rgba(167,220,211,.2);animation-duration:2.4s}
+.stage #boot .mag{fill:none;stroke:var(--amber);stroke-width:2}
+.stage #boot .core{fill:var(--amber);animation:breathe 2.4s ease-in-out infinite;transform-origin:66px 39px}
+.stage #boot .word{font:600 13px/1 ui-monospace,monospace;letter-spacing:.32em;margin-right:-.32em;color:var(--ink)}
+.stage #boot .step{min-height:1.4em;font-size:13px;color:var(--dim);transition:opacity .25s}
+.stage #boot .step.swap{opacity:0}
+@keyframes flow{to{stroke-dashoffset:-20}}
+@keyframes breathe{50%{opacity:.45}}
+.stage:not(.booting) #boot{opacity:0;visibility:hidden}
+.stage #gl{transition:opacity .9s ease .1s}
+.stage.booting #gl{opacity:0}
+.stage #legend,.stage #sheet{transition:opacity .5s ease .25s,translate .5s cubic-bezier(.2,.8,.2,1) .25s}
+.stage.booting #legend{opacity:0}
+.stage.booting #sheet{opacity:0;translate:0 28px;pointer-events:none}
+.stage.preview #boot .word,.stage.preview #boot .step{display:none}
+@media(prefers-reduced-motion:reduce){.stage #boot .fl,.stage #boot .core{animation:none}.stage #boot,.stage #gl,.stage #legend,.stage #sheet{transition:none}}
 </style>
-</head><body class="stage" data-assets="{{assets}}"><script>if(new URLSearchParams(location.search).has('preview'))document.body.classList.add('preview')</script>
+</head><body class="stage booting" data-assets="{{assets}}"><script>if(new URLSearchParams(location.search).has('preview'))document.body.classList.add('preview')</script>
+<div id="boot" role="status" aria-live="polite"><svg viewBox="0 0 132 88" aria-hidden="true"><path class="fl" d="M66 33C77.7 12 92.0 18 92.0 44S77.7 76 66 55"/><path class="fl" d="M66 33C54.3 12 40.0 18 40.0 44S54.3 76 66 55"/><path class="fl o" d="M66 33C89.4 12 118.0 18 118.0 44S89.4 76 66 55"/><path class="fl o" d="M66 33C42.6 12 14.0 18 14.0 44S42.6 76 66 55"/><rect class="mag" x="61" y="31" width="10" height="26" rx="5"/><rect class="core" x="63.5" y="33.5" width="5" height="10.5" rx="2.5"/></svg>
+<div class="word">SIMCAP</div><div class="step">loading the observatory…</div></div>
+<script>setTimeout(()=>{const s=document.querySelector('#boot .step');if(s&&!s.dataset.js&&document.body.classList.contains('booting'))s.textContent='still loading: a slow connection, or scripts are blocked'},15000)</script>
 <canvas id="gl" aria-label="The simulated hand: truth, and the estimate from one palm sensor. Drag to orbit."></canvas><canvas id="xr" aria-hidden="true"></canvas>
 <p id="nogl" hidden>This view needs WebGL. <a href="?view=classic">Open the classic page</a>.</p>
 <header id="topbar" class="glass"><a class="brand" href="/simcap/readme">SIMCAP <small>· magnetic observatory</small></a>

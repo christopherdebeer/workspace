@@ -37,6 +37,19 @@ export function spawnWorker(doc, name, onmessage, onfail) {
     return w;
   } catch { return null; }
 }
+/** the boot layer (simcap.html #boot): what is happening until the view's first hand is drawn. Steps cross-fade;
+ *  bootDone fades the layer out and the stage, legend and sheet in. Both are no-ops once booted. */
+export function bootStep(doc, text) {
+  const el = doc.querySelector('#boot .step');
+  if (!el || !doc.body.classList.contains('booting') || el.textContent === text) return;
+  el.dataset.js = '1'; el.classList.add('swap');
+  setTimeout(() => { el.textContent = text; el.classList.remove('swap'); }, 160);
+}
+export function bootDone(doc) {
+  if (!doc.body.classList.contains('booting')) return;
+  // (one frame later, so the stage has drawn the hand before it fades in)
+  requestAnimationFrame(() => requestAnimationFrame(() => doc.body.classList.remove('booting')));
+}
 /** marks the top bar's link for this view */
 export function markNav(doc, view) {
   for (const a of doc.querySelectorAll('#topbar .views a')) {

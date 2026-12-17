@@ -8,7 +8,7 @@ import {handPose} from './pose.mjs';
 import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
 import {steps, HZ, SECONDS, SET} from './array-worker.mjs';
-import {readOptions, urlSync, spawnWorker, markNav, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
+import {readOptions, urlSync, spawnWorker, markNav, bootStep, bootDone, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
 
 const OPTIONS = {
   layout: [['hex', 'six palm sensors'], ['quad', 'four palm sensors'], ['AB', 'two (A + B)']],
@@ -36,7 +36,7 @@ export function startArrayStage(doc = document) {
   $('#gl')?.setAttribute('aria-label', 'The simulated hand: truth, and the joints solved from the palm sensors. Drag to orbit.');
 
   const stage = createStage($('#gl'), $('#xr'), {preview});
-  if (!stage) { $('#nogl').hidden = false; return; }
+  if (!stage) { $('#nogl').hidden = false; bootDone(doc); return; }
   stage.compare(opt.compare);
 
   // ─── the sheet's contents ───
@@ -83,11 +83,13 @@ export function startArrayStage(doc = document) {
     else if (d.stage === 'solved') { d.theta.forEach((t, k) => { theta[d.from + k] = t; rms[d.from + k] = d.rms[k]; }); solved = d.from + d.theta.length; }
     else if (d.stage === 'done') { phase = ''; busy = false; }
     else if (d.stage === 'error') { phase = `failed: ${d.message}`; busy = false; }
+    if (fr || d.stage === 'error') bootDone(doc);
     if (d.stage !== 'solved') show(true);
   }
   function ask() {
     sheetEl.querySelector('.title strong').textContent = TITLE[opt.layout];
     const id = ++job; s = fr = estRig = calibration = null; theta = []; rms = []; solved = 0; phase = 'generating'; i = 0;
+    bootStep(doc, 'simulating a 40-second session…');
     const a = {seed: +opt.seed, layout: opt.layout, side: opt.rings, cal: opt.cal, truthOnly: preview};
     if (worker) {
       if (busy) { worker.terminate(); worker = makeWorker(); }

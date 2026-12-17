@@ -11,7 +11,7 @@ import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
 import {run, ensureModel, HZ, SECONDS} from './single-worker.mjs';
 import {gpuProbeSection, wireGpuProbe} from './gpu-probe.mjs';
-import {readOptions, urlSync, spawnWorker, markNav, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
+import {readOptions, urlSync, spawnWorker, markNav, bootStep, bootDone, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
 
 const PLAY = 25;
 const OPTIONS = {
@@ -24,6 +24,7 @@ const OPTIONS = {
 };
 const DEFAULTS = {hand: 'natural', rings: 'dorsal', rig: 'learned', seed: '101', gate: 'fade', compare: 'ghost'};
 const RIG_NOTE = {learned: 'learned model', calibrated: 'filter, calibrated rig', nominal: 'filter, nominal rig', exact: 'filter, oracle rig'};
+const RIG_SHORT = {learned: 'learned', calibrated: 'calibrated filter', nominal: 'nominal filter', exact: 'oracle filter'};   // (beside the error numbers, on one line)
 const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
 // Confidence gate. Set for the 'still' model (2026-12-16 layout-behaviour note) at its median σ on benchmark v1 (.165)
 // fading to a quarter by its 98.6 % point (.275; 2026-12-17 correction: not ~80 % as first stated). For the real-motion
@@ -39,7 +40,7 @@ export function startSingleStage(doc = document) {
   markNav(doc, 'single');
 
   const stage = createStage($('#gl'), $('#xr'), {preview});
-  if (!stage) { $('#nogl').hidden = false; return; }
+  if (!stage) { $('#nogl').hidden = false; bootDone(doc); return; }
   stage.compare(opt.compare);
 
   // ─── the sheet's contents ───
@@ -83,14 +84,17 @@ export function startSingleStage(doc = document) {
   function landed(d) {
     if (d.id !== job) return;
     if (d.stage === 'frames') { s = d.s; fr = d.fr; truthRig = {...s.rig, mounts: s.mounts}; i = Math.min(i, fr.length - 1); phase = opt.rig === 'calibrated' ? 'calibrating' : opt.rig === 'learned' ? 'estimating' : 'filtering'; }
+    else if (d.stage === 'model') phase = 'model';
     else if (d.stage === 'calibrating') phase = 'calibrating';
     else if (d.stage === 'tracking') { phase = opt.rig === 'learned' ? 'estimating' : 'filtering'; calibration = d.calibration; }
     else if (d.stage === 'done') { est = d.est ?? null; estRig = d.estimatedRig ?? null; calibration = d.calibration ?? null; phase = ''; busy = false; }
     else if (d.stage === 'error') { phase = `failed: ${d.message}`; busy = false; }
+    if (fr || d.stage === 'error') bootDone(doc);
     show(true);
   }
   function ask() {
     const id = ++job; s = fr = est = estRig = calibration = null; phase = 'generating'; i = 0;
+    bootStep(doc, 'simulating a 40-second session…');
     const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, rig: opt.rig, truthOnly: preview, assets: doc.body.dataset.assets ?? ''};
     if (worker) {
       if (busy) { worker.terminate(); worker = makeWorker(); }
@@ -98,7 +102,11 @@ export function startSingleStage(doc = document) {
     }
     show(true);
     setTimeout(async () => {
-      try { if (a.rig === 'learned' && !a.truthOnly) await ensureModel(a.assets); const out = run(a, (stage, data) => landed({id, stage, ...data})); landed({id, stage: 'done', ...out}); }
+      try {
+        const weights = a.rig === 'learned' && !a.truthOnly ? ensureModel(a.assets) : null; weights?.catch(() => {});
+        const out = run({...a, awaitModel: !!weights}, (stage, data) => landed({id, stage, ...data}));
+        if (out.pending) { landed({id, stage: 'model'}); await weights; landed({id, stage: 'done', ...out.pending()}); } else landed({id, stage: 'done', ...out});
+      }
       catch (e) { landed({id, stage: 'error', message: e.message}); }
     }, 40);
   }
@@ -125,6 +133,7 @@ export function startSingleStage(doc = document) {
     return win.length ? {median: win[win.length >> 1], p90: win[Math.floor(.9 * win.length)]} : null;
   }
   const fingersOf = (e) => e.f ?? toFingers(e.q);
+  const short = (v) => v.toFixed(2).replace(/^0\./, '.');   // (.04, not 0.04: the peek's status stays on one line)
   function show(force = false) {
     if (!fr) {
       status.textContent = phase === 'generating' ? 'generating a 40 s session…' : phase;
@@ -147,8 +156,8 @@ export function startSingleStage(doc = document) {
     });
     const w = e ? windowErrors(k) : null;
     const base = RIG_NOTE[opt.rig] + (opt.rig === 'learned' && opt.rings === 'palmar' ? ' (trained on back-of-finger rings only)' : '');
-    status.textContent = phase ? `${base} · ${phase === 'calibrating' ? 'calibrating 12 poses…' : phase === 'filtering' ? 'filtering…' : phase === 'estimating' ? 'estimating…' : phase}`
-      : `${base} · median ${w ? w.median.toFixed(2) : '—'} · p90 ${w ? w.p90.toFixed(2) : '—'}`;
+    status.textContent = phase ? `${base} · ${phase === 'calibrating' ? 'calibrating 12 poses…' : phase === 'filtering' ? 'filtering…' : phase === 'estimating' ? 'estimating…' : phase === 'model' ? 'loading the model…' : phase}`
+      : w ? `${base.replace(RIG_NOTE[opt.rig], RIG_SHORT[opt.rig])} · median ${short(w.median)} · p90 ${short(w.p90)}` : base;
     if (sheet && sheet.state !== 'peek') {
       coordsBody.innerHTML = e?.f
         ? FINGER_NAMES.map((n, j) => `<tr><td>${n}</td><td>${f.fingers[j].toFixed(2)}</td><td>${e.f[j].toFixed(2)} <span class="hint">±${e.sd[j].toFixed(2)}</span></td><td class="${ferrs[j] < .1 ? 'good' : 'warn'}">${ferrs[j].toFixed(2)}</td></tr>`).join('')
