@@ -1,5 +1,5 @@
 # SIMCAP research programme
-Created: 2026-12-12. Last updated: 2026-12-15.
+Created: 2026-12-12. Last updated: 2026-12-18.
 Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
 
 ## North star
@@ -221,3 +221,11 @@ Decision: the One sensor view runs the mixed model (weights f2fc4533…, gate .1
 - **Strap-wear training** removes most of the simulated strap loss (.095 → .083) at no unworn cost.
 
 Decision: the One sensor view runs the strap-trained mixed model (weights ee736e4c…, gate .141 / .258). Report activity-held-out error alongside unseen-person error. Next: more varied real motion (other datasets or cross-activity augmentation, judged on held-out activities); calibration for unfamiliar motion; owner: bench slip, product goal.
+
+## 18 December 2026 · R02/R04/R05/R06 · Independent finger response
+
+[Independent finger response with the wear-trained GRU](/simcap/a/2026-12-18-independent-fingers-r2.md) · [results](/simcap/a/2026-12-18-independent-fingers.json) · [raw arrays](/simcap/a/2026-12-18-independent-fingers-raw.json) · [replay source](/simcap/a/2026-12-18-independent-fingers-replay.json).
+
+- **SYNTHETIC_EXECUTED** · Model ee736e4c… reproduced the ring movement at median gain +0.75 during a coordinated motion and −0.12 in isolation on the same 48 fixed rigs. Reversal occurred on 42/48 fixed and 41/48 strap trials. With 48 new rigs and a changed movement, isolated median gain was −0.034 [−0.120, +0.114]. Weak response replicated. The sign depended on the challenge.
+- **Scope correction** · The 0.095 unfamiliar-activity result belongs to mix-A. The wear model on unfamiliar activities with strap slip remains untested. Fit the conversion statistics and pose prior inside each training fold. Site A is palmar in this benchmark. Dorsal describes the finger magnets.
+- **Decision** · Retain the existing model as baseline. No change to the demo or hardware. **PROPOSED** · Report independent response and off-target motion alongside natural-motion error. Remove rig, heading and starting-pose knowledge one at a time from the successful template control to measure calibration requirements. The control had privileged information and a finite set of candidate movements.
