@@ -37,18 +37,31 @@ EXTRA = [e for e in os.environ.get('SIMCAP_EXTRA', '').split(',') if e]
 # SIMCAP_EXTRA=rig (2026-12-18): the session's rig descriptor (devtools/simcap-rig-descriptor.mjs, <shard>.rig.f32 [S,32],
 # already scaled) repeated on every frame: the rig-knowledge ladder's "exact rig" condition. Combines with refs.
 WIDTH = {'rig': 32}; NIN, NOUT, HZ = 10 + sum(WIDTH.get(e, 3) for e in EXTRA), 39, 25
+# Rig-aware training (2026-12-18, Mac study), both opt-in:
+# SIMCAP_RIG_AUX=w   an auxiliary head predicts the 32-number rig descriptor on every frame (MSE, weight w), from the
+#                    streams alone: "explicit rig reconstruction". Test estimates → OUT-<variant>.rigpred.f32 [S,T,32].
+# SIMCAP_RIG_DROP=pe,pn  with SIMCAP_EXTRA=rig: per training crop the rig input is exact (pe), exact + N(0,
+#                    SIMCAP_RIG_NOISE=.5) (pn) or withheld (zeros), with a known/unknown flag appended to the inputs.
+# SIMCAP_RIG_TEST=exact|blind|<file [S,T,32] f32>  rig input at test (default exact); validation uses SIMCAP_RIG_VAL
+#                    (default blind when SIMCAP_RIG_DROP is set, else exact). A file feeds e.g. a causal estimate.
+RIG_AUX = float(os.environ.get('SIMCAP_RIG_AUX', '0'))
+RIG_DROP = [float(v) for v in os.environ['SIMCAP_RIG_DROP'].split(',')] if os.environ.get('SIMCAP_RIG_DROP') else None
+RIG_NOISE = float(os.environ.get('SIMCAP_RIG_NOISE', '.5'))
+if RIG_DROP: assert 'rig' in EXTRA, 'SIMCAP_RIG_DROP needs SIMCAP_EXTRA=rig'; NIN += 1
 FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
 
 def load(split):
-    metas = sorted(glob.glob(f'{DATA}/{split}-*.json')); X, Y, V, B3n, B3e, sess = [], [], [], [], [], []
+    metas = sorted(glob.glob(f'{DATA}/{split}-*.json')); X, Y, V, B3n, B3e, sess, R = [], [], [], [], [], [], []
     for m in metas:
         j = json.load(open(m)); base = m[:-5]; T = j['sessions'][0]['T']; S = len(j['sessions'])
         X.append(np.concatenate([np.fromfile(base + '.X.f32', np.float32).reshape(S, T, 10)] + [np.repeat(np.fromfile(f'{base}.{e}.f32', np.float32).reshape(S, 1, WIDTH[e]), T, 1) if e in WIDTH else np.fromfile(f'{base}.{e}.f32', np.float32).reshape(S, T, 3) for e in EXTRA], -1)); Y.append(np.fromfile(base + '.Y.f32', np.float32).reshape(S, T, NOUT))
         V.append(np.fromfile(base + '.valid.u8', np.uint8).reshape(S, T)); sess += j['sessions']
+        if RIG_AUX: R.append(np.fromfile(base + '.rig.f32', np.float32).reshape(S, 32))
         if os.path.exists(base + '.b3nominal.f32'):
             B3n.append(np.fromfile(base + '.b3nominal.f32', np.float32).reshape(S, T, 5)); B3e.append(np.fromfile(base + '.b3exact.f32', np.float32).reshape(S, T, 5))
     out = dict(X=np.concatenate(X), Y=np.concatenate(Y), V=np.concatenate(V), sess=sess)
     if B3n: out['b3nominal'] = np.concatenate(B3n); out['b3exact'] = np.concatenate(B3e)
+    if R: out['R'] = np.concatenate(R)
     return out
 
 EXTRA_SPANS = [(e, 10 + sum(WIDTH.get(x, 3) for x in EXTRA[:i]), WIDTH.get(e, 3)) for i, e in enumerate(EXTRA)]
@@ -56,6 +69,17 @@ EXTRA_SPANS = [(e, 10 + sum(WIDTH.get(x, 3) for x in EXTRA[:i]), WIDTH.get(e, 3)
 def norm_in(X, imuonly=False):
     Z = np.concatenate([X[..., 0:3] / 100, X[..., 3:6] / 100, X[..., 6:9] / 9.81, X[..., 9:10], *[X[..., o:o + w] / (1 if e in WIDTH else 100) for e, o, w in EXTRA_SPANS]], -1).astype(np.float32)
     if imuonly: Z[..., 0:3] = 0; Z[..., 9] = 0
+    if RIG_DROP: Z = np.concatenate([Z, np.ones_like(Z[..., :1])], -1)
+    return Z
+
+RIG_SPAN = next(((o, w) for e, o, w in EXTRA_SPANS if e == 'rig'), None)
+def rig_mode(Z, mode):
+    """set the rig input of normalised inputs Z [S,T,NIN] to exact (unchanged), blind (zeros, flag 0) or a file's estimate"""
+    if RIG_SPAN is None or mode == 'exact': return Z
+    Z = Z.copy(); o, w = RIG_SPAN
+    if mode == 'blind': Z[..., o:o + w] = 0; flag = 0
+    else: Z[..., o:o + w] = np.fromfile(mode, '<f4').reshape(*Z.shape[:2], w); flag = 1
+    if RIG_DROP: Z[..., -1] = flag
     return Z
 
 class Net(nn.Module):
@@ -63,9 +87,9 @@ class Net(nn.Module):
         super().__init__()
         s.inp = nn.Sequential(nn.Linear(NIN, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU())
         s.gru = nn.GRU(128, hidden, num_layers=2, batch_first=True)
-        s.head = nn.Sequential(nn.Linear(hidden, 192), nn.GELU(), nn.Linear(192, 5 + 5 + 19 + 15))
+        s.head = nn.Sequential(nn.Linear(hidden, 192), nn.GELU(), nn.Linear(192, 5 + 5 + 19 + 15 + (32 if RIG_AUX else 0)))
     def forward(s, x, h=None):
-        y, h = s.gru(s.inp(x), h); o = s.head(y)
+        y, h = s.gru(s.inp(x), h); o = s.head(y); s.rig = o[..., 44:]
         return o[..., :5], o[..., 5:10].clamp(-9, 3), o[..., 10:29], o[..., 29:44], h
 
 def train_variant(name, tr, va, stats):
@@ -73,15 +97,17 @@ def train_variant(name, tr, va, stats):
     idx = np.arange(len(tr['sess'])) if name != 'randomonly' else np.array([i for i, s in enumerate(tr['sess']) if s['family'] == 'random'])
     Xtr = torch.tensor(norm_in(tr['X'][idx], imu)); Ytr = torch.tensor(tr['Y'][idx]); Vtr = torch.tensor(tr['V'][idx]).float()
     if DEV.type != 'cpu': Xtr, Ytr, Vtr = Xtr.to(DEV), Ytr.to(DEV), Vtr.to(DEV)
-    Xva = torch.tensor(norm_in(va['X'], imu)); Yva = torch.tensor(va['Y']); Vva = torch.tensor(va['V']).float()
+    Rtr = torch.tensor(tr['R'][idx]).to(Xtr.device) if RIG_AUX else None
+    Xva = torch.tensor(rig_mode(norm_in(va['X'], imu), os.environ.get('SIMCAP_RIG_VAL', 'blind' if RIG_DROP else 'exact'))); Yva = torch.tensor(va['Y']); Vva = torch.tensor(va['V']).float()
     jm, js, tm, ts = [torch.tensor(v).to(DEV) for v in stats]
     net = Net().to(DEV); opt = torch.optim.AdamW(net.parameters(), LR, weight_decay=1e-4)
     S, T = Xtr.shape[:2]; L = 25 if short else 750; B = 256 if short else int(os.environ.get('SIMCAP_BATCH', '24'))
     steps_per_epoch = max(1, (S * T) // (B * L)); sched = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=EPOCHS * steps_per_epoch)
-    def loss_fn(x, y, v):
+    def loss_fn(x, y, v, r=None):
         mu, lv, jo, ti, _ = net(x)
         nll = (.5 * (lv + (y[..., :5] - mu) ** 2 / lv.exp())).sum(-1)
         mse = ((jo - (y[..., 5:24] - jm) / js) ** 2).mean(-1) + ((ti - (y[..., 24:39] - tm) / ts) ** 2).mean(-1)
+        if RIG_AUX: mse = mse + 2 * RIG_AUX * ((net.rig - r[:, None]) ** 2).mean(-1)
         base = ((nll + .5 * mse) * v).sum() / v.sum().clamp(min=1)
         if not still: return base
         # still: also match how the hand changes, over 0.2 s and 1 s: the predicted change of flexion, joints and tips
@@ -106,7 +132,11 @@ def train_variant(name, tr, va, stats):
             ar = (st[:, None] + torch.arange(L)[None]).to(Xtr.device)
             x = Xtr[si[:, None], ar].to(DEV); y = Ytr[si[:, None], ar].to(DEV); v = Vtr[si[:, None], ar].to(DEV)
             if short: v = v * (torch.arange(L, device=DEV) >= 5).float()[None]
-            l = loss_fn(x, y, v); opt.zero_grad(); l.backward(); nn.utils.clip_grad_norm_(net.parameters(), 1.0); opt.step(); sched.step(); tot += l.item()
+            if RIG_DROP:                         # per crop: exact, noisy or withheld rig input, and its flag
+                o, w = RIG_SPAN; u = torch.rand(B, 1, 1, device=DEV); keep = (u < RIG_DROP[0] + RIG_DROP[1]).float()
+                noisy = ((u >= RIG_DROP[0]) & (u < RIG_DROP[0] + RIG_DROP[1])).float()
+                x = x.clone(); x[..., o:o + w] = (x[..., o:o + w] + noisy * RIG_NOISE * torch.randn(B, 1, w, device=DEV)) * keep; x[..., -1:] = keep.expand(B, L, 1)
+            l = loss_fn(x, y, v, Rtr[si].to(DEV) if RIG_AUX else None); opt.zero_grad(); l.backward(); nn.utils.clip_grad_norm_(net.parameters(), 1.0); opt.step(); sched.step(); tot += l.item()
         net.eval()
         with torch.no_grad():
             mu, sd = predict(net, Xva, short)
@@ -167,7 +197,7 @@ for name in VARIANTS:
         net = Net().to(DEV); ck = torch.load(os.environ['SIMCAP_LOAD'], map_location=DEV); net.load_state_dict(ck.get('state', ck)); net.eval(); logs[name] = [dict(loaded=os.environ['SIMCAP_LOAD'])]
     else:
         net, logs[name] = train_variant(name, tr, va, stats)
-    Xte = torch.tensor(norm_in(te['X'], name == 'imuonly')); short = name == 'short'
+    Xte = torch.tensor(rig_mode(norm_in(te['X'], name == 'imuonly'), os.environ.get('SIMCAP_RIG_TEST', 'exact'))); short = name == 'short'
     mu, sd = predict(net, Xte, short)
     results[name] = score(mu, sd, te, fams, tips=None if short else predict_tips(net, Xte), stats=stats)
     if nu is not None and name in ('long', 'randomonly'):
@@ -184,6 +214,9 @@ for name in VARIANTS:
         mu_ = np.concatenate([a[0].numpy() for a in o]); sd_ = np.concatenate([(a[1] / 2).exp().numpy() for a in o])
         jo_ = np.concatenate([a[2].numpy() for a in o]) * stats[1] + stats[0]; ti_ = np.concatenate([a[3].numpy() for a in o]) * stats[3] + stats[2]
         np.concatenate([mu_, sd_, jo_, ti_], -1).astype('<f4').tofile(OUT.replace('.json', f'-{name}.pred.f32'))
+        if RIG_AUX:
+            with torch.no_grad(): rp = [(net(Xte[i:i + 16].to(DEV)), net.rig.cpu().numpy())[1] for i in range(0, len(Xte), 16)]
+            np.concatenate(rp).astype('<f4').tofile(OUT.replace('.json', f'-{name}.rigpred.f32'))
     a = results[name]['all']; print('==', name, a, flush=True)
     json.dump(dict(date='2026-12-16', data=DATA, variants=VARIANTS, epochs=EPOCHS, seed=SEED, model='input MLP 10-128-128, GRU 2×192, head 192 → flexion mean+log-variance (Gaussian NLL), 19 joints and 15 tip coordinates (MSE, standardised); AdamW 2e-3 one-cycle, grad clip 1',
                    counts=dict(train=len(tr['sess']), val=len(va['sess']), test=len(te['sess'])), results=results, nullPaths=nulls, trainingLogs=logs,
