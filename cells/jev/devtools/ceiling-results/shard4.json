@@ -1,0 +1,1101 @@
+{
+ "instruction": "Using only these records answer the question. Count plans and expectations as evidence only if the question asks what was planned or expected; otherwise only reports of what actually happened or is actually the case settle it. Combine records where the answer needs more than one. Answer \"unresolved\" if the records do not establish the answer, and \"conflicting\" if first-hand records disagree about the same thing.",
+ "cases": [
+  {
+   "id": "s4-00",
+   "question": "support-desk plans to stop sending the X-Sig-V1 header on TicketEscalated webhooks (v2 signature only). Can that ship to prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "pager-router 2.1: verification is still v1-only (v2 support slipped to 2.2); a missing X-Sig-V1 gets 401."
+    },
+    {
+     "id": "r2",
+     "text": "#netops 12/14 08:55 Yusuf Demir: about to do the hooks.corp change"
+    },
+    {
+     "id": "r3",
+     "text": "Status page 12/11: mail-ingest delays resolved."
+    },
+    {
+     "id": "r4",
+     "text": "Migration plan: DNS for hooks.corp -> k8s-blue ingress, Mon 12/14 09:00."
+    },
+    {
+     "id": "r5",
+     "text": "support-desk webhook config (prod): TicketEscalated -> https://hooks.corp/escalation (owner: pager-router team)."
+    },
+    {
+     "id": "r6",
+     "text": "pager-router staging (new cluster) runs 2.1; signature v2 tested end-to-end 12/09 by Yusuf Demir."
+    },
+    {
+     "id": "r7",
+     "text": "support-desk 14.3 release notes: macros editor, SLA timers."
+    },
+    {
+     "id": "r8",
+     "text": "pager-router hosting: old cluster k8s-legacy runs 2.0; new cluster k8s-blue runs 2.1. Each serves hooks.corp/escalation behind its own ingress."
+    },
+    {
+     "id": "r9",
+     "text": "pager-router 2.0 verifies X-Sig-V1 only; requests without it get 401."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-01",
+   "question": "hr-sync is registering a new EmployeeUpdated schema version that adds pronouns (default null). Can it be rolled out to prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "payroll-export 2.2 adds an allow-list of writer schema ids (up to v5); messages written with newer schema ids are dead-lettered."
+    },
+    {
+     "id": "r2",
+     "text": "payroll-export 2.1 resolves the writer schema from the registry and applies Avro schema resolution, so new fields with defaults are skipped."
+    },
+    {
+     "id": "r3",
+     "text": "benefits-portal 9.0 -> prod scheduled 12/18."
+    },
+    {
+     "id": "r4",
+     "text": "#people-eng 12/14 11:20 Dana Whitfield: approved payroll-export 2.2."
+    },
+    {
+     "id": "r5",
+     "text": "Schema registry (prod): subject hr.employee-updated-value, compatibility=BACKWARD; proposed v6 adds pronouns (nullable, default null) and passes the compatibility check."
+    },
+    {
+     "id": "r6",
+     "text": "Pipeline payroll-export -> prod: 2.1 deployed 2026-11-03 (SUCCEEDED)."
+    },
+    {
+     "id": "r7",
+     "text": "#people-eng 12/13 (Grace Liu): reminder, payroll freeze for year-end close starts 12/20."
+    },
+    {
+     "id": "r8",
+     "text": "Pipeline payroll-export -> prod: 2.2 awaiting approval (approver: Dana Whitfield). Deploy runs automatically on approval if the deploy window is open."
+    },
+    {
+     "id": "r9",
+     "text": "Deploy window calendar for the week of 12/14: not published yet."
+    },
+    {
+     "id": "r10",
+     "text": "Kafka prod consumer groups on hr.employee-updated: list unavailable (ACL). payroll-export docs name both hr.employee-updated and the nightly SFTP drop as possible sources."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-02",
+   "question": "geo-service wants to drop the deprecated centroid field from ZoneUpdated webhooks. Can that go out to prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "courier-dispatch 6.3 -> prod deployed 2026-12-13 14:00, verified (Noor Haddad)."
+    },
+    {
+     "id": "r2",
+     "text": "courier-dispatch 6.3 changelog: no longer reads centroid; uses the polygon bounding box."
+    },
+    {
+     "id": "r3",
+     "text": "Prod webhook targets (geo-service admin): ZoneUpdated -> courier-dispatch (https://dispatch.prod/zones/hook)."
+    },
+    {
+     "id": "r4",
+     "text": "INC-6102 doc (12/13): 14:30 error spike in dispatch assignment. 14:45 considering rollback to courier-dispatch 6.2. 14:50 IC handoff to Omar."
+    },
+    {
+     "id": "r5",
+     "text": "Staging webhook targets: ZoneUpdated -> courier-dispatch-staging, pricing-zones-staging."
+    },
+    {
+     "id": "r6",
+     "text": "Pager: map-tiles-cdn cache hit ratio dipped to 71% on 12/14 03:10, auto-resolved."
+    },
+    {
+     "id": "r7",
+     "text": "geo-service deprecation notice (sent 2026-09-01): centroid will be removed no earlier than 2027-01-01."
+    },
+    {
+     "id": "r8",
+     "text": "courier-dispatch 6.2: the ZoneUpdated handler reads body['centroid']['lat'] unguarded - 500 when absent; geo-service retries, then disables the hook."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-03",
+   "question": "catalog-svc wants to stop sending legacy_sku in ProductUpdated webhooks in prod. Safe to ship?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "search-indexer 2.9.0-beta.2 tagged in GitLab by Hiro Tanaka - not scheduled for any environment yet."
+    },
+    {
+     "id": "r2",
+     "text": "INC-6040 update 12:05 (IC Ines Calderon): rollback NOT executed - lag traced to an Elasticsearch shard relocation. search-indexer stays on 2.8.0 in prod. Incident resolved."
+    },
+    {
+     "id": "r3",
+     "text": "search-indexer 2.8.0 release notes: legacy_sku is no longer read; documents are keyed by product_id."
+    },
+    {
+     "id": "r4",
+     "text": "Grafana \"Catalog / Webhooks\" snapshot 12/14: delivery success 99.97%, retries 112/h, p99 840 ms."
+    },
+    {
+     "id": "r5",
+     "text": "Deploy log 2026-12-07 (Mon) 10:14 - search-indexer 2.8.0 -> prod, health checks green, verified by Ines Calderon."
+    },
+    {
+     "id": "r6",
+     "text": "Runbook RB-112 (recommendations-api): if the webhook queue backs up, scale recs-webhook-workers to 12."
+    },
+    {
+     "id": "r7",
+     "text": "search-indexer 2.7.0 handler: `sku = payload['legacy_sku']` with no fallback - a missing key raises KeyError and the webhook returns 500."
+    },
+    {
+     "id": "r8",
+     "text": "INC-6040 timeline (Tue 12/08): 11:02 indexing lag alert. 11:20 suspect search-indexer 2.8.0 batch-size change. 11:31 Proposal (Hiro): roll back search-indexer to 2.7.0. Awaiting IC decision."
+    },
+    {
+     "id": "r9",
+     "text": "Webhook subscriptions (catalog-svc admin, prod): ProductUpdated -> https://search-indexer.prod.internal/hooks/product [active]; ProductDeleted -> same host [active]."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-04",
+   "question": "notifications-hub: switching DeliveryStatus.timestamp from epoch millis to ISO-8601 strings on notif.delivery. Green light for prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "analytics-loader 3.0.2: DeliveryStatus.timestamp read with getLong(); a string value throws and the batch is retried until skipped."
+    },
+    {
+     "id": "r2",
+     "text": "Kafka ACLs (prod) for notif.delivery: export pending, ticket SEC-2207 open. analytics-loader's 2025 config referenced notif.delivery; its current config isn't checked in."
+    },
+    {
+     "id": "r3",
+     "text": "Argo CD (prod) 12/14 21:10: analytics-loader 3.0.2 -> 3.1.0 sync started; health: Progressing."
+    },
+    {
+     "id": "r4",
+     "text": "#data-platform 12/12 (Wen Li): BigQuery slot reservation raised to 2,000 for the year-end reporting crunch."
+    },
+    {
+     "id": "r5",
+     "text": "Argo CD (staging): analytics-loader Synced/Healthy 3.1.0 since 12/09."
+    },
+    {
+     "id": "r6",
+     "text": "analytics-loader 3.1.0 changelog: timestamp fields accept either epoch ms or ISO-8601."
+    },
+    {
+     "id": "r7",
+     "text": "analytics-loader Helm values (prod): strategy.type=Recreate, replicas=4."
+    },
+    {
+     "id": "r8",
+     "text": "notifications-hub PR #918, review comment (Arjun Mehta): consider sending both `timestamp` and `timestamp_iso` for one release."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-05",
+   "question": "ride-pricing would like to send multiplier as a string (\"1.25\") on surge:updates. OK for prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Redis prod-cache-3: memory 71%, eviction policy allkeys-lru."
+    },
+    {
+     "id": "r2",
+     "text": "Redis prod stream surge:updates - consumer groups: bff-surge (driver-app-bff), pricing-audit."
+    },
+    {
+     "id": "r3",
+     "text": "release-bot README: \"run finished\" is posted for successful and failed runs alike; check the pipeline page for status."
+    },
+    {
+     "id": "r4",
+     "text": "driver-app-bff build 88: zod schema `multiplier: z.number()`; string values fail validation and the entry is skipped."
+    },
+    {
+     "id": "r5",
+     "text": "ADR-19 (Mateus Silva, ride-pricing): strings avoid float rounding in downstream JS clients."
+    },
+    {
+     "id": "r6",
+     "text": "driver-app iOS 6.14 rollout at 20% (phased release)."
+    },
+    {
+     "id": "r7",
+     "text": "Deploy record (prod) 2026-12-01: driver-app-bff build 88. Verified by Mateus Silva."
+    },
+    {
+     "id": "r8",
+     "text": "#bff-releases 12/14 02:13 release-bot: driver-app-bff build 89 -> prod: run finished"
+    },
+    {
+     "id": "r9",
+     "text": "driver-app-bff build 89: multiplier validated with z.number() after the coercion helper was removed; strings fail validation."
+    },
+    {
+     "id": "r10",
+     "text": "pricing-audit appends raw stream entries to S3 and does no parsing."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-06",
+   "question": "Which settlement-consumer version is actually in prod as of the morning of Dec 15?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Release plan v1 (11/20): settlement-consumer 4.4 -> prod 12/14."
+    },
+    {
+     "id": "r2",
+     "text": "Release plan v2 (12/03), supersedes v1: prod target for 12/14 is now 4.5 - 4.4 skipped because of the FX rounding bug."
+    },
+    {
+     "id": "r3",
+     "text": "Release-health forecast dashboard (auto-generated 12/10): predicted settlement-consumer prod version on 12/14: 4.4 (based on last-known pipeline state)."
+    },
+    {
+     "id": "r4",
+     "text": "Deploy log 12/12 staging settlement-consumer 4.5 SUCCEEDED."
+    },
+    {
+     "id": "r5",
+     "text": "CHG-8810 settlement-consumer 4.5 -> prod: status Scheduled (12/14 22:00)."
+    },
+    {
+     "id": "r6",
+     "text": "treasury-ui 2.2 hotfix shipped 12/13."
+    }
+   ],
+   "options": [
+    "4.4",
+    "4.5",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-07",
+   "question": "Which refunds-worker version was running in prod at the Dec 10 morning handover?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Deploy log 12/08 staging refunds-worker 2.3 SUCCEEDED, verified."
+    },
+    {
+     "id": "r2",
+     "text": "payout-batcher 7.7 -> prod 12/09 SUCCEEDED."
+    },
+    {
+     "id": "r3",
+     "text": "On-call handover (primary), Wed 12/09 -> Thu 12/10, Elif Kaya: refunds-worker prod on 2.3 since this afternoon; keep an eye on the DLQ."
+    },
+    {
+     "id": "r4",
+     "text": "#payments 12/09: holiday on-call rota posted, swap requests by Friday."
+    },
+    {
+     "id": "r5",
+     "text": "On-call handover (secondary), Wed 12/09 -> Thu 12/10, Jonas Pohl: refunds-worker prod on 2.2; DLQ quiet."
+    }
+   ],
+   "options": [
+    "2.2",
+    "2.3",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-08",
+   "question": "access-gateway wants to add session_id to audit.events messages. Safe to ship to prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "search-feed 2.4 (prod, verified 12/01): ignores unknown fields."
+    },
+    {
+     "id": "r2",
+     "text": "audit-archiver v3 (prod) validates events against a closed JSON schema; extra fields are rejected."
+    },
+    {
+     "id": "r3",
+     "text": "access-gateway 3.0 roadmap: SSO session correlation."
+    },
+    {
+     "id": "r4",
+     "text": "Subscriptions dashboard (prod, 12/14): audit.events -> search-feed, audit-archiver."
+    },
+    {
+     "id": "r5",
+     "text": "#security: quarterly access review starts Monday."
+    },
+    {
+     "id": "r6",
+     "text": "Kafka team note 12/14 (Lukas Brandt): the subscriptions dashboard caches for 90 days - audit-archiver unsubscribed from audit.events on 10/02 (consumer group deleted). Ignore that row."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-09",
+   "question": "Can media-transcoder switch rendition_url in RenditionReady to a relative path in prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "cdn-purger 3.9 requires rendition_url to start with https://; anything else is deleted from the queue with an error log."
+    },
+    {
+     "id": "r2",
+     "text": "RFC-77 (Chloe Martin, media-transcoder): relative paths so we can move buckets without reprocessing."
+    },
+    {
+     "id": "r3",
+     "text": "kubectl describe pod cdn-purger-5c4b1 (prod, 12/15): Image ID: ecr.internal/cdn-purger@sha256:9f1c3a"
+    },
+    {
+     "id": "r4",
+     "text": "GKE node pool upgrade, prod, 12/12: rolling; workloads rescheduled as nodes drained (no per-workload list kept)."
+    },
+    {
+     "id": "r5",
+     "text": "thumb-gen reads only asset_id from RenditionReady and ignores every other field."
+    },
+    {
+     "id": "r6",
+     "text": "SNS media-events (prod) subscriptions: sqs:thumbnails-q (thumb-gen), sqs:cdn-purge-q (cdn-purger)."
+    },
+    {
+     "id": "r7",
+     "text": "cdn-purger 4.0 changelog: relative rendition_url accepted, resolved against CDN_BASE."
+    },
+    {
+     "id": "r8",
+     "text": "Pod list (prod, captured 12/09): cdn-purger-7d9f8 started 2026-12-02."
+    },
+    {
+     "id": "r9",
+     "text": "cdn-purger deployment (prod): image cdn-purger:latest, imagePullPolicy: Always. Pods are not restarted when the tag moves."
+    },
+    {
+     "id": "r10",
+     "text": "ECR: cdn-purger:latest retagged on 2026-12-10 -> 4.0 (digest sha256:9f1c3a); previously 3.9 (digest sha256:2b7e55)."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-10",
+   "question": "What version of rec-engine-ingest is running in prod-apac?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "rec-engine-ingest release list: 8.6 (11/20), 8.7 (withdrawn), 8.8 (12/10)."
+    },
+    {
+     "id": "r2",
+     "text": "#recs 12/14 09:50 Mei Tan: who broke the feature-store dashboard colours?"
+    },
+    {
+     "id": "r3",
+     "text": "#recs 12/14 10:02 Sven: rec-engine-ingest is on 8.8 in prod-apac."
+    },
+    {
+     "id": "r4",
+     "text": "feature-store 1.12 maintenance in prod-emea, 12/16 01:00-02:00."
+    },
+    {
+     "id": "r5",
+     "text": "#recs 12/14 10:15 Priyanka: lunch order closes at 11."
+    },
+    {
+     "id": "r6",
+     "text": "#recs 12/14 10:09 Mei Tan: rec-engine-ingest in prod-apac is on 8.6."
+    }
+   ],
+   "options": [
+    "8.6",
+    "8.7",
+    "8.8",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-11",
+   "question": "We want to add SSO as a signup_method value on UserCreated. Can identity-service ship that to production now?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "#identity standup notes 12/14 (Zofia): SSO launch copy approved by Marketing; legal review of the SAML metadata page still pending."
+    },
+    {
+     "id": "r2",
+     "text": "#crm-eng Thu 12/10 15:09 Zofia: unrelated, but does anyone know who owns the CRM sandbox creds?"
+    },
+    {
+     "id": "r3",
+     "text": "RabbitMQ prod: exchange `audit` bound to queue `audit-archiver.q` (consumer audit-archiver 0.8)."
+    },
+    {
+     "id": "r4",
+     "text": "crm-bridge 1.14 enum mapping: unknown signup_method values map to OTHER."
+    },
+    {
+     "id": "r5",
+     "text": "Deploy record 2026-11-19: crm-bridge 1.14 -> prod (blue). Verified."
+    },
+    {
+     "id": "r6",
+     "text": "Release calendar Q4: crm-bridge 1.15 -> prod Thu 12/10; crm-bridge 1.16 -> prod 01/12."
+    },
+    {
+     "id": "r7",
+     "text": "#crm-eng Thu 12/10 15:03 Bogdan: kicking off the 1.15 prod flip via traffic manager now - blue->green is all-or-nothing"
+    },
+    {
+     "id": "r8",
+     "text": "RabbitMQ prod bindings: exchange `users` -> queue `crm-bridge.user-events` (routing key user.created)."
+    },
+    {
+     "id": "r9",
+     "text": "crm-bridge 1.15 notes: signup_method strictly validated against {EMAIL, GOOGLE, APPLE}; anything else is dead-lettered."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-12",
+   "question": "Can checkout-api send discount: null (instead of 0) in OrderPlaced on orders.placed in prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "On-call handover 12/10 (Felix): loyalty-points train may have gone out yesterday, didn't check. Nothing paging."
+    },
+    {
+     "id": "r2",
+     "text": "Release train calendar: train \"December\" departs Wed 12/09 and carries loyalty-points 2026.12.0."
+    },
+    {
+     "id": "r3",
+     "text": "Spinnaker pipeline loyalty-points-staging #880 SUCCEEDED - artifact 2026.12.0."
+    },
+    {
+     "id": "r4",
+     "text": "checkout-api 41.2.0 release notes draft (Amara Osei): null discount semantics, feature-flagged per market."
+    },
+    {
+     "id": "r5",
+     "text": "NATS prod: subject orders.cancelled -> consumers refunds-worker, loyalty-points."
+    },
+    {
+     "id": "r6",
+     "text": "loyalty-points 2026.11.2: OrderPlaced.discount mapped with @JsonSetter(nulls = Nulls.AS_EMPTY), so null becomes 0."
+    },
+    {
+     "id": "r7",
+     "text": "Deploy history (prod): loyalty-points 2026.11.2 via loyalty-points-prod #861, 2026-11-18, SUCCEEDED."
+    },
+    {
+     "id": "r8",
+     "text": "loyalty-points 2026.12.0: data class OrderPlaced(val discount: Long); the relaxed parser was removed, so null now fails deserialization."
+    },
+    {
+     "id": "r9",
+     "text": "NATS prod JetStream: durable consumer `loyalty-points-orders` on subject orders.placed (ack wait 30s)."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-13",
+   "question": "What version was kitchen-display-sync expected to be on in prod on Dec 13?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Release calendar: kitchen-display-sync 3.3 -> prod 12/10."
+    },
+    {
+     "id": "r2",
+     "text": "Weekly forecast (POS team): expect kitchen-display-sync 3.3 in prod through 12/14."
+    },
+    {
+     "id": "r3",
+     "text": "Deploy log 12/10 prod kitchen-display-sync 3.3 SUCCEEDED."
+    },
+    {
+     "id": "r4",
+     "text": "Deploy log 12/12 03:40 prod HOTFIX kitchen-display-sync 3.4 SUCCEEDED (INC-6177, ticket printer duplicate orders)."
+    },
+    {
+     "id": "r5",
+     "text": "receipt-renderer 1.2 staging deploy 12/11."
+    },
+    {
+     "id": "r6",
+     "text": "#pos 12/12 Kemal: thanks for the 3am save, Lisa."
+    }
+   ],
+   "options": [
+    "3.3",
+    "3.4",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-14",
+   "question": "pricing-engine change PE-311 drops `currency` from price-changes messages when it matches the account default. Can it go to prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Pub/Sub prod: topic price-changes has 2 subscriptions; one is price-changes-bq-sink, the other's name is redacted in the export Tomasz pulled."
+    },
+    {
+     "id": "r2",
+     "text": "Ticket REL-902: Promote quote-builder v8 to prod. Status: Awaiting approval (CAB)."
+    },
+    {
+     "id": "r3",
+     "text": "quote-builder v8: currency optional; resolved from account settings when absent."
+    },
+    {
+     "id": "r4",
+     "text": "Service registry (prod), last updated 2026-12-02: quote-builder v7."
+    },
+    {
+     "id": "r5",
+     "text": "Handover note 12/14 (Tomasz): I think quote-builder got promoted to v8 yesterday - saw something go by in #releases, didn't verify."
+    },
+    {
+     "id": "r6",
+     "text": "quote-builder v7: PriceChange proto declares `required string currency` (proto2) - parsing fails when the field is absent."
+    },
+    {
+     "id": "r7",
+     "text": "Pub/Sub prod: subscription `price-changes-bq-sink` (BigQuery export; schema-less, writes each message as raw JSON)."
+    },
+    {
+     "id": "r8",
+     "text": "quote-builder v8 deployed to prod-shadow 2026-12-12 (shadow traffic only, no subscriptions)."
+    },
+    {
+     "id": "r9",
+     "text": "Sprint review: pricing team targets PE-311 for Dec 16."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-15",
+   "question": "Which sensor-gateway version was actually running in prod after MW-55?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Maintenance window MW-55 (12/13 02:00-04:00 UTC): sensor-gateway 9.3 -> 9.4 in prod."
+    },
+    {
+     "id": "r2",
+     "text": "On-call forecast (Beatriz, 12/12): MW-55 won't make it, the DB migration blocks it. Expect 9.3 still running on 12/13."
+    },
+    {
+     "id": "r3",
+     "text": "Release manager forecast (Ken Ito, 12/12): MW-55 will complete. Expect 9.4 on 12/13."
+    },
+    {
+     "id": "r4",
+     "text": "sensor-gateway 9.4 passed soak in staging (72h)."
+    },
+    {
+     "id": "r5",
+     "text": "Firmware fleet: 31% of devices on fw 2.8."
+    },
+    {
+     "id": "r6",
+     "text": "#iot 12/13 05:10 Ken Ito: heading to the airport, offline till Monday."
+    }
+   ],
+   "options": [
+    "9.3",
+    "9.4",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-16",
+   "question": "Can billing-events start including tax_breakdown in InvoiceFinalized messages on billing.invoice.v1 in prod today?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "#payments-oncall 12/13 Priya Raman: payments-gateway p95 back under 300ms after the connection pool bump, closing INC-5521."
+    },
+    {
+     "id": "r2",
+     "text": "ledger-sync CHANGELOG, v4.2: InvoiceFinalized is now validated against invoice-finalized.schema.json (additionalProperties: false) before processing."
+    },
+    {
+     "id": "r3",
+     "text": "Topic catalog entry: billing.invoice.v1 | producer: billing-events | consumer groups: ledger-sync-prod (owner: Ledger team) | last audited 2026-12-01"
+    },
+    {
+     "id": "r4",
+     "text": "Service registry | tax-rates-api | owner: Finance Platform | prod: 1.18.0 | publishes: tax.rates.changed | consumes: -"
+    },
+    {
+     "id": "r5",
+     "text": "[deploy-bot] 2026-11-28 13:15Z env=prod svc=ledger-sync version=v4.1 status=SUCCEEDED"
+    },
+    {
+     "id": "r6",
+     "text": "Ledger team runbook, section 3.2: blue-green cutovers move 100% of consumer traffic in one step; the previous colour is scaled to zero once the cutover lands, or left serving if it is aborted."
+    },
+    {
+     "id": "r7",
+     "text": "[deploy-bot] 2026-12-11 09:02Z env=staging svc=ledger-sync version=v4.3-rc1 status=SUCCEEDED"
+    },
+    {
+     "id": "r8",
+     "text": "[deploy-bot] 2026-12-14 17:55Z env=prod svc=ledger-sync deploy=dp-7781 version=v4.2 strategy=blue-green status=STARTED"
+    },
+    {
+     "id": "r9",
+     "text": "ledger-sync CHANGELOG, v4.1: InvoiceFinalized decoder now ignores unrecognised properties (previously failed the message)."
+    },
+    {
+     "id": "r10",
+     "text": "[deploy-bot] 2026-12-14 18:21Z env=prod svc=ledger-sync deploy=dp-7781 version=v4.2 status=SUCCEEDED cutover=green 100%"
+    },
+    {
+     "id": "r11",
+     "text": "PR billing-events#2291 (Marco Ventura): adds tax_breakdown: [{jurisdiction, rate, amount}] to InvoiceFinalized. Producer side only; there is no schema registry in front of this topic, so nothing will block the publish."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-17",
+   "question": "What version does the current release plan put address-normalizer at in prod for Dec 18?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Release plan (rev A, 11/30): address-normalizer 2.4 -> prod 12/18."
+    },
+    {
+     "id": "r2",
+     "text": "Release plan (rev B, 12/09), replaces rev A: address-normalizer 2.5 -> prod 12/18 (2.4 dropped after the postcode bug)."
+    },
+    {
+     "id": "r3",
+     "text": "Deploy log 12/11 prod address-normalizer 2.3.2 hotfix SUCCEEDED."
+    },
+    {
+     "id": "r4",
+     "text": "Forecast in #geo (Lior): honestly I'd bet 2.4 is what ends up shipping on the 18th."
+    },
+    {
+     "id": "r5",
+     "text": "staging: address-normalizer 2.5 since 12/12."
+    },
+    {
+     "id": "r6",
+     "text": "checkout-web 88 performance budget breached on mobile."
+    }
+   ],
+   "options": [
+    "2.3.2",
+    "2.4",
+    "2.5",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-18",
+   "question": "inventory-core will start emitting 12-character warehouse_ids (new DCs) on inv-adjustments in prod-us. Can it ship?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "replenishment-planner 5.5 migration V55__widen_wh_id: warehouse_id -> VARCHAR(16)."
+    },
+    {
+     "id": "r2",
+     "text": "replenishment-planner 5.4 schema: warehouse_id CHAR(8); longer values fail the insert and the shard iterator stalls."
+    },
+    {
+     "id": "r3",
+     "text": "#release 12/12 17:00: change freeze lifted. Queued changes auto-run overnight unless their owner cancels."
+    },
+    {
+     "id": "r4",
+     "text": "replenishment-planner 5.5 -> prod-eu: deployed 2026-12-09, verified (Sigrun)."
+    },
+    {
+     "id": "r5",
+     "text": "Deploy record 2026-10-30: replenishment-planner 5.4 -> prod-us. Verified."
+    },
+    {
+     "id": "r6",
+     "text": "Facilities update: new DCs DAL-NORTH-01 and PHX-SOUTH-02 go live Jan 5."
+    },
+    {
+     "id": "r7",
+     "text": "Change ticket CHG-7731: replenishment-planner 5.5 -> prod-us, queued behind the change freeze (12/08-12/12)."
+    },
+    {
+     "id": "r8",
+     "text": "Kinesis prod-eu stream inv-adjustments-eu: 2 shards, consumer replenishment-planner."
+    },
+    {
+     "id": "r9",
+     "text": "replenishment-planner README: input is \"either the Kinesis stream or the nightly Redshift snapshot, per environment\". Which mode prod-us uses is not written down; the prod-us fan-out consumer list was not exported."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-19",
+   "question": "Can kyc-verifier add a risk_signals object to IdentityChecked events on the compliance bus (prod account)?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Lambda versions, case-manager (prod): 40 = v10.2, 41 = v10.3, 42 = v10.4."
+    },
+    {
+     "id": "r2",
+     "text": "case-manager v10.4: schema validation relaxed; unknown keys are logged and ignored."
+    },
+    {
+     "id": "r3",
+     "text": "12/15 08:50 (prod) `aws lambda get-alias --function-name case-manager --name live` -> {\"FunctionVersion\": \"41\", \"RoutingConfig\": {}}"
+    },
+    {
+     "id": "r4",
+     "text": "Change log 2026-11-25: case-manager alias live -> 41 (prod). Confirmed by Rosa Jimenez."
+    },
+    {
+     "id": "r5",
+     "text": "case-manager v10.3 validates IdentityChecked against a JSON Schema with additionalProperties: false; failures go to the DLQ."
+    },
+    {
+     "id": "r6",
+     "text": "EventBridge rule (staging): IdentityChecked -> case-manager-staging alias live -> version 44 (v10.5-rc)."
+    },
+    {
+     "id": "r7",
+     "text": "#case-mgmt 12/14 18:30 Kenji: heading out, more tomorrow"
+    },
+    {
+     "id": "r8",
+     "text": "Compliance weekly (Rosa Jimenez): SOC2 evidence collection due Dec 20; no action for kyc-verifier."
+    },
+    {
+     "id": "r9",
+     "text": "EventBridge rule prod `kyc-to-cases`: source kyc-verifier, detail-type IdentityChecked -> target case-manager:live."
+    },
+    {
+     "id": "r10",
+     "text": "#case-mgmt 12/14 18:02 Kenji: running `aws lambda update-alias --function-name case-manager --name live --function-version 42` in prod now"
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-20",
+   "question": "Is it OK for fleet-telemetry to start sending speed as a decimal (e.g. 42.5) in VehiclePing messages on the prod queue?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "route-optimizer r19: `Speed int `json:\"speed\"`` - Go's decoder errors on 42.5 and the message goes to the DLQ."
+    },
+    {
+     "id": "r2",
+     "text": "route-optimizer service.yaml (prod):\n  inputs:\n    - sqs: vehicle-ping-prod\n      message: VehiclePing"
+    },
+    {
+     "id": "r3",
+     "text": "route-optimizer r20 changelog: VehiclePing.speed is now float64 (decimals supported)."
+    },
+    {
+     "id": "r4",
+     "text": "fleet-telemetry staging canary sent decimal speeds for 2h on 12/10; staging route-optimizer was on r21-dev; no errors."
+    },
+    {
+     "id": "r5",
+     "text": "On-call handover (Lena -> Okafor), Dec 13: nothing open for fleet; geofence-svc had one OOM restart, auto-recovered."
+    },
+    {
+     "id": "r6",
+     "text": "PR infra-deploy#4410 (Lena): pin route-optimizer prod to r19 until the map-matching regression is understood. Status: open, 1 approval, mergeable."
+    },
+    {
+     "id": "r7",
+     "text": "Release channel `stable`: r19 (published 2026-11-20), r20 (published 2026-12-11)."
+    },
+    {
+     "id": "r8",
+     "text": "SQS console prod-eu-west-1: queue vehicle-ping-prod - ApproximateNumberOfMessagesVisible 14, oldest message age 3 s."
+    },
+    {
+     "id": "r9",
+     "text": "route-optimizer ops notes: prod pods follow the `stable` channel and pick up the newest stable build at the 03:00 UTC restart, unless the deployment is pinned via `pinBuild`."
+    },
+    {
+     "id": "r10",
+     "text": "Grafana: route-optimizer prod pods last restarted 2026-12-14 03:00Z (scheduled)."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-21",
+   "question": "What menu-sync revision was planned for prod on Dec 11?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Release plan: menu-sync r311 -> prod 12/11 10:00."
+    },
+    {
+     "id": "r2",
+     "text": "Weekly (Ade Okon, eng manager): confident r311 will be live in prod by the 11th."
+    },
+    {
+     "id": "r3",
+     "text": "Deploy 12/11 10:00 prod menu-sync r311 SUCCEEDED."
+    },
+    {
+     "id": "r4",
+     "text": "INC-6150 12/11 13:20: menus missing modifiers; rolled back menu-sync to r309 (r310 skipped - known bad). Confirmed via /version."
+    },
+    {
+     "id": "r5",
+     "text": "Status 12/12 09:00: menu-sync remains on r309 in prod pending a fix."
+    },
+    {
+     "id": "r6",
+     "text": "courier-tips 1.4 A/B test ended; results in the growth doc."
+    }
+   ],
+   "options": [
+    "r309",
+    "r310",
+    "r311",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-22",
+   "question": "Which label-printer-agent version was warehouse-prod actually running on Dec 12?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Release plan doc \"label-printer-agent rollout\" - status: Draft; target version: TBD; target date: TBD."
+    },
+    {
+     "id": "r2",
+     "text": "Capacity forecast (Ops Analytics, 12/01): model assumes label-printer-agent 1.8 fleet-wide in warehouse-prod by Dec 12."
+    },
+    {
+     "id": "r3",
+     "text": "label-printer-agent 1.9 built; internal QA only."
+    },
+    {
+     "id": "r4",
+     "text": "warehouse-staging fleet dashboard 12/12: label-printer-agent 1.8 on 6/6 hosts."
+    },
+    {
+     "id": "r5",
+     "text": "Printer firmware ZT-4.2 rollout paused pending vendor fix."
+    },
+    {
+     "id": "r6",
+     "text": "Fleet dashboard 12/12 23:59 (warehouse-prod): label-printer-agent 1.7 on 212/212 hosts."
+    },
+    {
+     "id": "r7",
+     "text": "Shift lead note 12/12 (Oskar Lind): all printers in DC-3 reprinting fine after the paper jam purge."
+    }
+   ],
+   "options": [
+    "1.7",
+    "1.8",
+    "1.9",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-23",
+   "question": "What did the team lead expect claims-intake to be running in prod after Dec 10?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "CAB-approved change CHG-8120: claims-intake v12 -> prod, 2026-12-10 20:00."
+    },
+    {
+     "id": "r2",
+     "text": "Team lead weekly note (Abebe Girma, 12/07): honestly I expect v12 to slip - plan on v11 still being what's running in prod after the 10th."
+    },
+    {
+     "id": "r3",
+     "text": "staging: claims-intake v12 running since 12/03."
+    },
+    {
+     "id": "r4",
+     "text": "Deploy log 12/10 20:14 prod claims-intake v12 FAILED (health check timeout); automatic rollback to v11 completed 20:19."
+    },
+    {
+     "id": "r5",
+     "text": "Registry heartbeat 12/15 07:00 prod: claims-intake v11 (4 instances)."
+    },
+    {
+     "id": "r6",
+     "text": "ocr-service quota increase approved by Finance."
+    }
+   ],
+   "options": [
+    "v11",
+    "v12",
+    "unresolved",
+    "conflicting"
+   ]
+  },
+  {
+   "id": "s4-24",
+   "question": "Can billing-notifier stop sending the deprecated `plan_code` field on SubscriptionRenewed in prod?",
+   "records": [
+    {
+     "id": "r1",
+     "text": "Topic subscriptions.renewed (prod) consumers: invoice-mailer."
+    },
+    {
+     "id": "r2",
+     "text": "Argo Rollouts (prod) 12/14 16:00: invoice-mailer canary 2.1 at 25% traffic, stable 2.0 at 75%. Status: Paused (manual promotion)."
+    },
+    {
+     "id": "r3",
+     "text": "Argo Rollouts (prod) 12/15 09:00: invoice-mailer still Paused, canary 25% / stable 75%."
+    },
+    {
+     "id": "r4",
+     "text": "invoice-mailer 2.0: email template uses plan_name; plan_code not read."
+    },
+    {
+     "id": "r5",
+     "text": "invoice-mailer 2.1: plan_code required for the new plan-badge component; missing -> render error, message retried then dropped."
+    },
+    {
+     "id": "r6",
+     "text": "Release plan: promote invoice-mailer 2.1 to 100% on 12/17."
+    },
+    {
+     "id": "r7",
+     "text": "dunning-service 4.0 staging soak in progress."
+    }
+   ],
+   "options": [
+    "yes",
+    "no",
+    "unresolved",
+    "conflicting"
+   ]
+  }
+ ]
+}

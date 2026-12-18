@@ -1,0 +1,128 @@
+train 384 · dev 576 · transfer 124 (sha 0903638d0f6e)
+gather tokens: train 2926084 · dev 4317663 · transfer 3517722
+
+learning (an edit is proposed only if it flips a training failure; accepted only if dev consistency rises):
+  step 0: ref: choice · sought: choice · combine: commit · checks: [] — train   65% /   17% · dev   65% /   13%
+        ref: choice ↔ set          flips  33 → dev   72% /   32%
+        combine: commit ↔ agree    flips   4 → dev   64% /   15%
+      ✓ add entity                 flips 100 → dev   84% /   44%
+        add certainty              flips   1 → dev   65% /   13%
+        add superseded             flips  14 → dev   56% /    3%
+        add relevant               flips  55 → dev   70% /   15%
+  step 1: ref: choice · sought: choice · combine: commit · checks: [entity] — train   91% /   52% · dev   84% /   44%
+        ref: choice ↔ set          flips   7 → dev   83% /   40%
+        combine: commit ↔ agree    flips   4 → dev   80% /   39%
+        add certainty              flips   1 → dev   84% /   44%
+        add superseded             flips   6 → dev   72% /    6%
+      ✓ add relevant               flips   3 → dev   84% /   46%
+        drop entity                flips   1 → dev   65% /   13%
+  step 2: ref: choice · sought: choice · combine: commit · checks: [entity, relevant] — train   89% /   46% · dev   84% /   46%
+        ref: choice ↔ set          flips   5 → dev   83% /   43%
+        combine: commit ↔ agree    flips   3 → dev   80% /   40%
+        add superseded             flips   6 → dev   72% /    6%
+        drop entity                flips   5 → dev   70% /   15%
+        drop relevant              flips   8 → dev   84% /   44%
+        ref: choice ↔ set + sought: choice ↔ set flips   5 → dev   83% /   43%
+      ✓ ref: choice ↔ set + combine: commit ↔ agree flips   6 → dev   85% /   51%
+        ref: choice ↔ set + add certainty flips   5 → dev   83% /   43%
+        ref: choice ↔ set + add superseded flips  10 → dev   72% /    7%
+        ref: choice ↔ set + drop entity flips   4 → dev   76% /   36%
+        ref: choice ↔ set + drop relevant flips  14 → dev   83% /   40%
+        sought: choice ↔ set + combine: commit ↔ agree flips   3 → dev   80% /   40%
+        sought: choice ↔ set + add superseded flips   6 → dev   72% /    6%
+        sought: choice ↔ set + drop entity flips   5 → dev   70% /   15%
+        sought: choice ↔ set + drop relevant flips   8 → dev   84% /   44%
+        combine: commit ↔ agree + add certainty flips   3 → dev   80% /   40%
+        combine: commit ↔ agree + add superseded flips   7 → dev   69% /    6%
+        combine: commit ↔ agree + drop entity flips   8 → dev   71% /   18%
+        combine: commit ↔ agree + drop relevant flips  11 → dev   80% /   39%
+        add certainty + add superseded flips   6 → dev   72% /    6%
+        add certainty + drop entity flips   5 → dev   70% /   15%
+        add certainty + drop relevant flips   7 → dev   84% /   44%
+        add superseded + drop entity flips  10 → dev   62% /    3%
+        add superseded + drop relevant flips  13 → dev   72% /    6%
+        drop entity + drop relevant flips   9 → dev   65% /   13%
+  step 3: ref: set · sought: choice · combine: agree · checks: [entity, relevant] — train   89% /   50% · dev   85% /   51%
+        ref: choice ↔ set          flips   6 → dev   80% /   40%
+        combine: commit ↔ agree    flips   3 → dev   83% /   43%
+        add superseded             flips   6 → dev   73% /    7%
+        drop entity                flips   1 → dev   77% /   43%
+        drop relevant              flips  11 → dev   84% /   49%
+        ref: choice ↔ set + sought: choice ↔ set flips   5 → dev   80% /   40%
+        ref: choice ↔ set + combine: commit ↔ agree flips   6 → dev   84% /   46%
+        ref: choice ↔ set + add certainty flips   6 → dev   80% /   40%
+        ref: choice ↔ set + add superseded flips  10 → dev   69% /    6%
+        ref: choice ↔ set + drop entity flips   5 → dev   71% /   18%
+        ref: choice ↔ set + drop relevant flips  14 → dev   80% /   39%
+        sought: choice ↔ set + combine: commit ↔ agree flips   3 → dev   83% /   43%
+        sought: choice ↔ set + add superseded flips   6 → dev   73% /    7%
+        sought: choice ↔ set + drop entity flips   1 → dev   78% /   43%
+        sought: choice ↔ set + drop relevant flips   8 → dev   84% /   49%
+        combine: commit ↔ agree + add certainty flips   3 → dev   83% /   43%
+        combine: commit ↔ agree + add superseded flips   9 → dev   72% /    7%
+        combine: commit ↔ agree + drop entity flips   3 → dev   76% /   36%
+        combine: commit ↔ agree + drop relevant flips  12 → dev   83% /   40%
+        add certainty + add superseded flips   6 → dev   73% /    7%
+        add certainty + drop entity flips   1 → dev   77% /   43%
+        add certainty + drop relevant flips  10 → dev   84% /   49%
+        add superseded + drop entity flips   7 → dev   68% /    6%
+        add superseded + drop relevant flips  16 → dev   73% /    7%
+        drop entity + drop relevant flips  11 → dev   74% /   39%
+  frozen: ref: set · sought: choice · combine: agree · checks: [entity, relevant]
+
+dev (generated, fresh seed):                 acc consist          over under
+  seed (choice, commit)                65%   13% (72 bases)   25%   31%  readings 1.1
+  learned                              85%   51% (72 bases)   17%   16%  readings 1.0
+  learned − set (ref → choice)         80%   40% (72 bases)   15%   24%  readings 1.1
+  learned − agree (→ commit)           83%   43% (72 bases)   23%   15%  readings 1.0
+  learned − both                       84%   46% (72 bases)   17%   17%  readings 1.1
+  learned − checks                     74%   39% (72 bases)   22%   30%  readings 1.0
+  direct                               67%    8% (72 bases)   35%   17%  1 call
+  prompt 1 (guidedplus.txt)            86%   44% (72 bases)   14%   11%  1 call
+  prompt 2 (final.txt)                 88%   44% (72 bases)   11%    8%  1 call
+
+transfer (independent, 0903638d0f6e):                 acc consist          over under
+  seed (choice, commit)                48%   25% (40 bases)   46%   40%  readings 1.8
+  learned                              29%    5% (40 bases)    0%   99%  readings 4.6
+  learned − set (ref → choice)         40%   15% (40 bases)   31%   68%  readings 1.8
+  learned − agree (→ commit)           40%   13% (40 bases)    9%   76%  readings 4.6
+  learned − both                       45%   20% (40 bases)   54%   46%  readings 1.8
+  learned − checks                     37%   13% (40 bases)    9%   84%  readings 4.6
+  direct                               62%   40% (40 bases)   89%    4%  1 call
+  prompt 1 (guidedplus.txt)            48%   23% (40 bases)   23%   56%  1 call
+  prompt 2 (final.txt)                 54%   25% (40 bases)   37%   44%  1 call
+
+transfer by family/variant (learned vs seed vs learned−set vs learned−agree):
+  can-ship/both-tolerate               n= 14     0%   14%   21%   14%
+  can-ship/neither-tolerates           n= 14     0%   64%   36%    0%
+  can-ship/none-established            n= 14   100%   43%   57%   93%
+  can-ship/one-established             n= 14     0%   29%   36%    0%
+  can-ship/one-tolerates               n= 14   100%   21%   71%   93%
+  correction/with-correction           n=  8     0%   63%    0%   13%
+  correction/without-correction        n=  8     0%   38%   13%   25%
+  mixed/canary-both-live               n=  1     0%  100%  100%    0%
+  mixed/decommissioned-consumer        n=  1     0%    0%    0%    0%
+  mixed/nothing-bears                  n=  1   100%    0%  100%  100%
+  mixed/plan-question-revised          n=  1     0%  100%  100%  100%
+  mixed/staging-trap                   n=  1     0%    0%    0%    0%
+  mixed/three-plausible-all-agree      n=  1     0%    0%    0%    0%
+  mixed/three-plausible-one-disagrees  n=  1   100%  100%  100%  100%
+  mixed/two-consumers-one-corrected    n=  1     0%  100%  100%    0%
+  three-questions/actual               n= 10    30%   60%   80%   80%
+  three-questions/expected             n= 10    10%  100%   20%   30%
+  three-questions/planned              n= 10    20%   80%   30%   50%
+
+90% intervals over transfer bases — learned: acc [  25%,  34%] consistent [   0%,  13%] · seed: acc [  40%,  57%] consistent [  13%,  38%]
+
+sample efficiency on transfer (mean over 6 draws; consistency on held-out bases):
+  k=0: from seed   25% · from frozen    5%
+  k=2: from seed   23% · from frozen    8%
+  k=4: from seed   24% · from frozen   11%
+  k=8: from seed   22% · from frozen   19%
+
+sample transfer decisions (learned):
+  c01-a gold yes said unresolved | billing-events#2291→yes; billing-events→unresolved; prod→unresolved; InvoiceFinalized→unresolved; billing-events#2291→unresolved; billing-events→unresolved; prod→unresolved; InvoiceFinalized→unresolved (8 readings disagree)
+  c01-b gold unresolved said unresolved | billing-events#2291→yes; prod→unresolved; InvoiceFinalized→unresolved; billing-events#2291→unresolved; v4.2→no; prod→unresolved; InvoiceFinalized→unresolved; v4.2→unresolved (8 readings disagree)
+  c01-c gold no said unresolved | billing-events#2291→yes; prod→unresolved; InvoiceFinalized→unresolved; billing.invoice.v1→unresolved; billing-events#2291→unresolved; prod→unresolved; InvoiceFinalized→unresolved; billing.invoice.v1→unresolved (8 readings disagree)
+  c01-d gold no said unresolved | billing-events#2291→yes; InvoiceFinalized→unresolved; billing.invoice.v1→unresolved; v4.2→unresolved; billing-events#2291→unresolved; InvoiceFinalized→unresolved; billing.invoice.v1→unresolved; v4.2→unresolved (8 readings disagree)
+  c01-e gold unresolved said unresolved | billing.invoice.v1→unresolved; billing-events#2291→yes; InvoiceFinalized→unresolved; prod→unresolved; billing.invoice.v1→unresolved; billing-events#2291→unresolved; InvoiceFinalized→unresolved; prod→unresolved (8 readings disagree)

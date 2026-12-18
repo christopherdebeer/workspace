@@ -1,0 +1,4744 @@
+{
+ "worlds": [
+  {
+   "id": "h-new-7|d",
+   "target": "Is the Skerry ferry in the same situation today as most of the Greyport ferry, the Kelby ferry and the Holm ferry, running if two or more of those three are running and not running if two or more of them are not?",
+   "observations": {
+    "o1": "Is the Skerry ferry running today?",
+    "o2": "Is the Greyport ferry running today?",
+    "o3": "Is the Ardmore ferry running today?",
+    "o4": "Is the Holm ferry running today?",
+    "o5": "Is the Kelby ferry running today?",
+    "o6": "Is the Tarn Bay ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-new-4|d",
+   "target": "Is the Skerry ferry running today exactly when one, and only one, of the Kelby ferry, the Holm ferry and the Longness ferry is running today?",
+   "observations": {
+    "o1": "Is the Kelby ferry running today?",
+    "o2": "Is the Skerry ferry running today?",
+    "o3": "Is the Holm ferry running today?",
+    "o4": "Is the Tarn Bay ferry running today?",
+    "o5": "Is the Wick Sound ferry running today?",
+    "o6": "Is the Longness ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-parts-2|d",
+   "target": "Are Emil and Bruno both working, or, if not, are Chidi and Goran both working?",
+   "observations": {
+    "o1": "Is Emil on shift?",
+    "o2": "Is Farah on shift?",
+    "o3": "Is Goran on shift?",
+    "o4": "Is Hana on shift?",
+    "o5": "Is Chidi on shift?",
+    "o6": "Is Bruno on shift?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-ctl-1|d",
+   "target": "Is it the case that either the intake valve is open together with one or both of the purge valve and the relief valve, or else all three valves are shut?",
+   "observations": {
+    "o1": "Is the bypass valve open?",
+    "o2": "Is the steam valve open?",
+    "o3": "Is the feed valve open?",
+    "o4": "Is the purge valve open?",
+    "o5": "Is the drain valve open?",
+    "o6": "Is the relief valve open?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-ctl-2|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is Farah on shift?",
+    "o2": "Is Hana on shift?",
+    "o3": "Is Emil on shift?",
+    "o4": "Is Amara on shift?",
+    "o5": "Is Chidi on shift?",
+    "o6": "Is Bruno on shift?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-new-2|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is Dalia on shift?",
+    "o2": "Is Hana on shift?",
+    "o3": "Is Emil on shift?",
+    "o4": "Is Goran on shift?",
+    "o5": "Is Chidi on shift?",
+    "o6": "Is Amara on shift?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-parts-6|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Ardmore ferry running today?",
+    "o2": "Is the Skerry ferry running today?",
+    "o3": "Is the Greyport ferry running today?",
+    "o4": "Is the Wick Sound ferry running today?",
+    "o5": "Is the Longness ferry running today?",
+    "o6": "Is the Tarn Bay ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-parts-0|d",
+   "target": "Are the hall light and the attic light both lit exactly when at least one of the porch light and the kitchen light is lit?",
+   "observations": {
+    "o1": "Is the landing light on?",
+    "o2": "Is the hall light on?",
+    "o3": "Is the kitchen light on?",
+    "o4": "Is the cellar light on?",
+    "o5": "Is the attic light on?",
+    "o6": "Is the porch light on?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-seen-0|d",
+   "target": "Today, are the Tarn Bay ferry and the Longness ferry either both sailing or both cancelled?",
+   "observations": {
+    "o1": "Is the Longness ferry running today?",
+    "o2": "Is the Tarn Bay ferry running today?",
+    "o3": "Is the Wick Sound ferry running today?",
+    "o4": "Is the Holm ferry running today?",
+    "o5": "Is the Skerry ferry running today?",
+    "o6": "Is the Ardmore ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-seen-1|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Ardmore ferry running today?",
+    "o2": "Is the Holm ferry running today?",
+    "o3": "Is the Greyport ferry running today?",
+    "o4": "Is the Skerry ferry running today?",
+    "o5": "Is the Tarn Bay ferry running today?",
+    "o6": "Is the Wick Sound ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-new-1|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the drain valve open?",
+    "o2": "Is the feed valve open?",
+    "o3": "Is the steam valve open?",
+    "o4": "Is the coolant valve open?",
+    "o5": "Is the purge valve open?",
+    "o6": "Is the intake valve open?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-parts-1|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the purge valve open?",
+    "o2": "Is the relief valve open?",
+    "o3": "Is the feed valve open?",
+    "o4": "Is the bypass valve open?",
+    "o5": "Is the coolant valve open?",
+    "o6": "Is the steam valve open?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-ctl-4|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Longness ferry running today?",
+    "o2": "Is the Ardmore ferry running today?",
+    "o3": "Is the Greyport ferry running today?",
+    "o4": "Is the Tarn Bay ferry running today?",
+    "o5": "Is the Wick Sound ferry running today?",
+    "o6": "Is the Skerry ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-parts-3|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the kitchen light on?",
+    "o2": "Is the hall light on?",
+    "o3": "Is the landing light on?",
+    "o4": "Is the garage light on?",
+    "o5": "Is the cellar light on?",
+    "o6": "Is the study light on?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-seen-2|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Holm ferry running today?",
+    "o2": "Is the Ardmore ferry running today?",
+    "o3": "Is the Skerry ferry running today?",
+    "o4": "Is the Greyport ferry running today?",
+    "o5": "Is the Wick Sound ferry running today?",
+    "o6": "Is the Longness ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-ctl-3|d",
+   "target": "Of the two pairings the Greyport ferry with the Kelby ferry and the Ardmore ferry with the Wick Sound ferry, is there at least one whose two ferries are either both running today or both not running today?",
+   "observations": {
+    "o1": "Is the Ardmore ferry running today?",
+    "o2": "Is the Skerry ferry running today?",
+    "o3": "Is the Greyport ferry running today?",
+    "o4": "Is the Holm ferry running today?",
+    "o5": "Is the Kelby ferry running today?",
+    "o6": "Is the Longness ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-new-5|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Holm ferry running today?",
+    "o2": "Is the Longness ferry running today?",
+    "o3": "Is the Kelby ferry running today?",
+    "o4": "Is the Wick Sound ferry running today?",
+    "o5": "Is the Tarn Bay ferry running today?",
+    "o6": "Is the Ardmore ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-seen-3|d",
+   "target": "Is the Longness ferry running today exactly when the Tarn Bay ferry or the Wick Sound ferry (or both) is running today?",
+   "observations": {
+    "o1": "Is the Skerry ferry running today?",
+    "o2": "Is the Longness ferry running today?",
+    "o3": "Is the Wick Sound ferry running today?",
+    "o4": "Is the Holm ferry running today?",
+    "o5": "Is the Kelby ferry running today?",
+    "o6": "Is the Tarn Bay ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-seen-5|d",
+   "target": "Today, does the Wick Sound ferry have the same status (running or not running) as the Longness ferry, or the Greyport ferry the same status as the Tarn Bay ferry, or both?",
+   "observations": {
+    "o1": "Is the Greyport ferry running today?",
+    "o2": "Is the Holm ferry running today?",
+    "o3": "Is the Wick Sound ferry running today?",
+    "o4": "Is the Kelby ferry running today?",
+    "o5": "Is the Longness ferry running today?",
+    "o6": "Is the Tarn Bay ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-seen-7|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Longness ferry running today?",
+    "o2": "Is the Tarn Bay ferry running today?",
+    "o3": "Is the Skerry ferry running today?",
+    "o4": "Is the Kelby ferry running today?",
+    "o5": "Is the Wick Sound ferry running today?",
+    "o6": "Is the Holm ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "n/a"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "n/a"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "n/a"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "n/a"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "n/a"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "n/a"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "n/a"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "n/a"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "n/a"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "n/a"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-new-0|d",
+   "target": "Is the garage light lit exactly when one, and only one, of the landing light, the study light and the porch light is lit?",
+   "observations": {
+    "o1": "Is the landing light on?",
+    "o2": "Is the attic light on?",
+    "o3": "Is the garage light on?",
+    "o4": "Is the porch light on?",
+    "o5": "Is the study light on?",
+    "o6": "Is the kitchen light on?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-seen-4|d",
+   "target": "Are these two statements either both true or both false: 'the Holm ferry is running today' and 'the Greyport ferry and the Ardmore ferry are both running today'?",
+   "observations": {
+    "o1": "Is the Wick Sound ferry running today?",
+    "o2": "Is the Ardmore ferry running today?",
+    "o3": "Is the Tarn Bay ferry running today?",
+    "o4": "Is the Longness ferry running today?",
+    "o5": "Is the Greyport ferry running today?",
+    "o6": "Is the Holm ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-new-6|d",
+   "target": "Is the Greyport ferry running today exactly when one, and only one, of the Skerry ferry, the Wick Sound ferry and the Tarn Bay ferry is running today?",
+   "observations": {
+    "o1": "Is the Greyport ferry running today?",
+    "o2": "Is the Tarn Bay ferry running today?",
+    "o3": "Is the Skerry ferry running today?",
+    "o4": "Is the Wick Sound ferry running today?",
+    "o5": "Is the Holm ferry running today?",
+    "o6": "Is the Longness ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-parts-7|d",
+   "target": "Does each of the two pairs, the Kelby ferry with the Skerry ferry and the Longness ferry with the Holm ferry, have a ferry in service today?",
+   "observations": {
+    "o1": "Is the Holm ferry running today?",
+    "o2": "Is the Longness ferry running today?",
+    "o3": "Is the Skerry ferry running today?",
+    "o4": "Is the Ardmore ferry running today?",
+    "o5": "Is the Greyport ferry running today?",
+    "o6": "Is the Kelby ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-ctl-0|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the cellar light on?",
+    "o2": "Is the garage light on?",
+    "o3": "Is the kitchen light on?",
+    "o4": "Is the attic light on?",
+    "o5": "Is the study light on?",
+    "o6": "Is the porch light on?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    }
+   ]
+  },
+  {
+   "id": "h-parts-4|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Longness ferry running today?",
+    "o2": "Is the Greyport ferry running today?",
+    "o3": "Is the Holm ferry running today?",
+    "o4": "Is the Tarn Bay ferry running today?",
+    "o5": "Is the Kelby ferry running today?",
+    "o6": "Is the Wick Sound ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-ctl-5|d",
+   "target": "Today, is it true that not one of the Longness ferry, the Greyport ferry and the Wick Sound ferry has been cancelled?",
+   "observations": {
+    "o1": "Is the Holm ferry running today?",
+    "o2": "Is the Longness ferry running today?",
+    "o3": "Is the Tarn Bay ferry running today?",
+    "o4": "Is the Kelby ferry running today?",
+    "o5": "Is the Ardmore ferry running today?",
+    "o6": "Is the Greyport ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-new-3|d",
+   "target": "Is the attic light lit exactly when at least two of the cellar light, the hall light and the garage light are lit?",
+   "observations": {
+    "o1": "Is the cellar light on?",
+    "o2": "Is the kitchen light on?",
+    "o3": "Is the garage light on?",
+    "o4": "Is the hall light on?",
+    "o5": "Is the porch light on?",
+    "o6": "Is the attic light on?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-parts-5|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Longness ferry running today?",
+    "o2": "Is the Ardmore ferry running today?",
+    "o3": "Is the Wick Sound ferry running today?",
+    "o4": "Is the Skerry ferry running today?",
+    "o5": "Is the Greyport ferry running today?",
+    "o6": "Is the Tarn Bay ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    }
+   ]
+  },
+  {
+   "id": "h-seen-6|x",
+   "target": "(not described: only its value in the example cases is known)",
+   "observations": {
+    "o1": "Is the Longness ferry running today?",
+    "o2": "Is the Kelby ferry running today?",
+    "o3": "Is the Ardmore ferry running today?",
+    "o4": "Is the Greyport ferry running today?",
+    "o5": "Is the Tarn Bay ferry running today?",
+    "o6": "Is the Skerry ferry running today?"
+   },
+   "examples": [
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "yes",
+     "target": "yes"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "no",
+     "o4": "no",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "no",
+     "o3": "no",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "no"
+    },
+    {
+     "o1": "yes",
+     "o2": "yes",
+     "o3": "yes",
+     "o4": "yes",
+     "o5": "no",
+     "o6": "no",
+     "target": "yes"
+    },
+    {
+     "o1": "no",
+     "o2": "no",
+     "o3": "yes",
+     "o4": "no",
+     "o5": "yes",
+     "o6": "yes",
+     "target": "no"
+    }
+   ]
+  }
+ ]
+}

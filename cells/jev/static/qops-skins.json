@@ -1,0 +1,568 @@
+{
+ "skins": [
+  {
+   "id": "lights",
+   "property": "on",
+   "items": [
+    {"id": "porch", "name": "the porch light"},
+    {"id": "hall", "name": "the hall light"},
+    {"id": "attic", "name": "the attic light"},
+    {"id": "kitchen", "name": "the kitchen light"},
+    {"id": "garage", "name": "the garage light"},
+    {"id": "cellar", "name": "the cellar light"},
+    {"id": "study", "name": "the study light"},
+    {"id": "landing", "name": "the landing light"}
+   ],
+   "state": {
+    "yes": [
+     "{A} is on.",
+     "{A} is switched on.",
+     "{A} is lit."
+    ],
+    "no": [
+     "{A} is off.",
+     "{A} is switched off.",
+     "{A} is not on."
+    ]
+   },
+   "distractors": [
+    "The house was built in the 1930s.",
+    "The fuse box is under the stairs.",
+    "The electrician is due to visit next month.",
+    "The switches downstairs are made of brass.",
+    "The wiring was last inspected two years ago.",
+    "The family has lived in the house for a decade.",
+    "A spare box of bulbs is kept in the pantry.",
+    "The front door was repainted green in the spring."
+   ],
+   "prim": [
+    "Is {a} on?",
+    "Is {a} currently switched on?"
+   ],
+   "templates": {
+    "eq": [
+     "Are {a} and {b} in the same state, either both on or both off?",
+     "Comparing {a} with {b}, is it true that the two match (on together or off together)?",
+     "If you checked {a} and then {b}, would you find the second in the same condition as the first?"
+    ],
+    "differ": [
+     "Are {a} and {b} in different states, one on and the other off?",
+     "Comparing {a} with {b}, is it true that the two mismatch (one on while the other is off)?",
+     "If you checked {a} and then {b}, would you find the second in the opposite condition to the first?"
+    ],
+    "count": [
+     "How many of {items} are on?",
+     "Out of {items}, what is the number that are on?",
+     "Counting only those that are on, what total do you get for {items}?"
+    ],
+    "any": [
+     "Is at least one of {items} on?",
+     "Out of {items}, is the number that are on one or more?",
+     "Looking at {items}, would you find that any of them at all is on?"
+    ],
+    "none": [
+     "Are {items} all off?",
+     "Out of {items}, is the number that are on zero?",
+     "Looking at {items}, would you find that not a single one of them is on?"
+    ],
+    "all": [
+     "Are {items} all on?",
+     "Out of {items}, is the number that are off zero?",
+     "Looking at {items}, would you find that every single one of them is on?"
+    ],
+    "exactly1": [
+     "Is exactly one of {items} on?",
+     "Out of {items}, is the number that are on one, no more and no fewer?",
+     "Looking at {items}, would you find that one of them, and only one, is on?"
+    ],
+    "majority": [
+     "Are more than half of {items} on?",
+     "Out of {items}, is the number that are on greater than the number that are off?",
+     "Looking at {items}, would you find that those that are on outnumber those that are off?"
+    ],
+    "restrict": [
+     "Given that {c} is on, is {a} on?",
+     "Supposing {c} is on, is {a} on too?",
+     "In the case where {c} is on, is {a} also on?"
+    ]
+   },
+   "targets": {
+    "eq(a,b)": [
+     "Is {b} lit exactly when {a} is?",
+     "Walking past {a} and {b}, would you see either two lit lights or two dark ones?"
+    ],
+    "any(a,b)": [
+     "Is there any light coming from {a} or {b}?",
+     "Is {a} or {b} switched on, or perhaps both?"
+    ],
+    "all(a,b,c)": [
+     "Are {a}, {b} and {c} all lit at the same time?",
+     "Is the whole trio of {a}, {b} and {c} switched on, with none of the three left dark?"
+    ],
+    "eq(any(a,b),c)": [
+     "Is {c} lit exactly when there is some light from {a} or {b}?",
+     "Is it the case that either {c} is on along with one or both of {a} and {b}, or else all three are dark?"
+    ],
+    "eq(all(a,b),c)": [
+     "Is {c} lit exactly when {a} and {b} are both lit?",
+     "Does {c} follow the pair {a} and {b}, being on if both of them are on and off if either of them is off?"
+    ],
+    "any(eq(a,b),eq(c,d))": [
+     "Call two lights matched when both are on or both are off: is {a} matched with {b}, or {c} matched with {d}, or both?",
+     "Comparing {a} against {b} and {c} against {d}, does at least one of the two comparisons show two lights in the same condition?"
+    ],
+    "eq(any(a,b),any(c,d))": [
+     "Is there some light from {a} or {b} exactly when there is some light from {c} or {d}?",
+     "Take the pair {a} and {b} and the pair {c} and {d}: is it the case that either each pair has at least one light on, or both pairs are completely dark?"
+    ],
+    "restrict(eq(a,b)|c)": [
+     "Seeing that {c} is lit, would you also find {a} and {b} matching each other, both lit or both dark?",
+     "Take it that {c} is on: in that case, is {b} lit exactly when {a} is?"
+    ],
+    "eq(all(a,b),any(c,d))": [
+     "Are {a} and {b} both lit exactly when at least one of {c} and {d} is lit?",
+     "Do these two checks give the same answer: whether {a} and {b} are both lit, and whether there is any light from {c} or {d}?"
+    ],
+    "all(any(a,b),any(c,d))": [
+     "Is there some light from {a} or {b}, and also some light from {c} or {d}?",
+     "Does each of the two pairs, {a} with {b} and {c} with {d}, have at least one of its lights on?"
+    ],
+    "any(all(a,b),all(c,d))": [
+     "Is at least one of these two pairs fully lit: {a} with {b}, or {c} with {d}?",
+     "Are {a} and {b} both on, or, if not, are {c} and {d} both on?"
+    ],
+    "eq(exactly1(a,b,c),d)": [
+     "Is {d} lit exactly when one, and only one, of {a}, {b} and {c} is lit?",
+     "Do these two checks give the same answer: whether a single light out of {a}, {b} and {c} is lit (not none, not two, not all three), and whether {d} is lit?"
+    ],
+    "eq(majority(a,b,c),d)": [
+     "Is {d} lit exactly when at least two of {a}, {b} and {c} are lit?",
+     "Does {d} side with the majority of {a}, {b} and {c}, being lit if two or more of those three are lit and dark if two or more of them are dark?"
+    ]
+   }
+  },
+  {
+   "id": "valves",
+   "property": "open",
+   "items": [
+    {"id": "intake", "name": "the intake valve"},
+    {"id": "bypass", "name": "the bypass valve"},
+    {"id": "drain", "name": "the drain valve"},
+    {"id": "steam", "name": "the steam valve"},
+    {"id": "coolant", "name": "the coolant valve"},
+    {"id": "relief", "name": "the relief valve"},
+    {"id": "feed", "name": "the feed valve"},
+    {"id": "purge", "name": "the purge valve"}
+   ],
+   "state": {
+    "yes": [
+     "{A} is open.",
+     "{A} is in the open position.",
+     "{A} has been left open."
+    ],
+    "no": [
+     "{A} is closed.",
+     "{A} is shut.",
+     "{A} is in the closed position."
+    ]
+   },
+   "distractors": [
+    "The plant runs three shifts a day.",
+    "The control room is on the second floor.",
+    "The piping was repainted last summer.",
+    "Maintenance logs are kept in a blue binder.",
+    "The next safety inspection is scheduled for March.",
+    "Each valve carries a numbered brass tag.",
+    "Operators wear hearing protection on the plant floor.",
+    "The plant manager is away at a conference this week."
+   ],
+   "prim": [
+    "Is {a} open?",
+    "Is {a} currently in the open position?"
+   ],
+   "templates": {
+    "eq": [
+     "Do {a} and {b} have the same setting, both open or both closed?",
+     "Is the position of {a} identical to the position of {b}?",
+     "Would an operator reading off {a} and {b} log one shared position for the pair (open twice or closed twice)?"
+    ],
+    "differ": [
+     "Do {a} and {b} have opposite settings, one open and one closed?",
+     "Is the position of {a} the reverse of the position of {b}?",
+     "Would an operator reading off {a} and {b} log two unlike positions for the pair (open once and closed once)?"
+    ],
+    "count": [
+     "Among {items}, how many are open?",
+     "What is the count of open valves among {items}?",
+     "If an operator tallied {items}, how many would be marked open?"
+    ],
+    "any": [
+     "Among {items}, is at least one open?",
+     "Is there an open valve, one or more, among {items}?",
+     "If an operator tallied {items}, would one or more be marked open?"
+    ],
+    "none": [
+     "Among {items}, is every one closed?",
+     "Is there a complete absence of open valves among {items}?",
+     "If an operator tallied {items}, would zero be marked open?"
+    ],
+    "all": [
+     "Among {items}, is every one open?",
+     "Is there a complete absence of closed valves among {items}?",
+     "If an operator tallied {items}, would every one be marked open?"
+    ],
+    "exactly1": [
+     "Among {items}, is exactly one open?",
+     "Is there precisely one open valve, neither more nor fewer, among {items}?",
+     "If an operator tallied {items}, would one and only one be marked open?"
+    ],
+    "majority": [
+     "Among {items}, are more than half open?",
+     "Are there more open valves than closed valves among {items}?",
+     "If an operator tallied {items}, would over half be marked open?"
+    ],
+    "restrict": [
+     "Given that {c} is open, is {a} open?",
+     "Assuming {c} is open, is {a} open as well?",
+     "For the case in which {c} is open: is {a} open?"
+    ]
+   },
+   "targets": {
+    "eq(a,b)": [
+     "Is {b} open if and only if {a} is open?",
+     "Have {a} and {b} been left in matching positions, open-open or shut-shut?"
+    ],
+    "any(a,b)": [
+     "Is either {a} or {b} open, possibly both?",
+     "Has {a}, or {b}, or the pair of them, been left open?"
+    ],
+    "all(a,b,c)": [
+     "Are {a}, {b} and {c} open, all three at once?",
+     "Is it true that there is no shut valve among {a}, {b} and {c}?"
+    ],
+    "eq(any(a,b),c)": [
+     "Is {c} open if and only if {a} or {b} (or both) is open?",
+     "Is it the case that either {c} is open together with one or both of {a} and {b}, or else all three valves are shut?"
+    ],
+    "eq(all(a,b),c)": [
+     "Is {c} open if and only if {a} and {b} are both open?",
+     "Does the position of {c} mirror the pair {a} and {b}, open when both of them are open and shut when either of them is shut?"
+    ],
+    "any(eq(a,b),eq(c,d))": [
+     "Is {a} in the same position as {b}, or {c} in the same position as {d}, or both?",
+     "Of the two pairings {a} with {b} and {c} with {d}, does at least one consist of two valves set alike (two open or two shut)?"
+    ],
+    "eq(any(a,b),any(c,d))": [
+     "Is something open among {a} and {b} if and only if something is open among {c} and {d}?",
+     "Consider the pair {a} and {b} and the pair {c} and {d}: is it the case that either each pair contains at least one open valve, or both pairs are entirely shut?"
+    ],
+    "restrict(eq(a,b)|c)": [
+     "With {c} standing open, are {a} and {b} set alike, both open or both shut?",
+     "In a plant state where {c} is open, is {b} open if and only if {a} is open?"
+    ],
+    "eq(all(a,b),any(c,d))": [
+     "Are {a} and {b} both open if and only if at least one of {c} and {d} is open?",
+     "Do these two readings agree: whether {a} and {b} are open together, and whether either {c} or {d} (or both) is open?"
+    ],
+    "all(any(a,b),any(c,d))": [
+     "Is at least one of {a} and {b} open, and at least one of {c} and {d} open as well?",
+     "Does each of the two pairs, {a} with {b} and {c} with {d}, include an open valve?"
+    ],
+    "any(all(a,b),all(c,d))": [
+     "Is at least one of these two pairs fully open: {a} with {b}, or {c} with {d}?",
+     "Are {a} and {b} open together, or, failing that, are {c} and {d} open together?"
+    ],
+    "eq(exactly1(a,b,c),d)": [
+     "Is {d} open if and only if exactly one of {a}, {b} and {c} is open?",
+     "Do these two readings agree: whether a single valve out of {a}, {b} and {c} is open (not none, not two, not all three), and whether {d} is open?"
+    ],
+    "eq(majority(a,b,c),d)": [
+     "Is {d} open if and only if two or more of {a}, {b} and {c} are open?",
+     "Is {d} in the same position as most of {a}, {b} and {c}, open if at least two of those three are open and shut if at least two of them are shut?"
+    ]
+   }
+  },
+  {
+   "id": "shift",
+   "property": "on shift",
+   "items": [
+    {"id": "amara", "name": "Amara"},
+    {"id": "bruno", "name": "Bruno"},
+    {"id": "chidi", "name": "Chidi"},
+    {"id": "dalia", "name": "Dalia"},
+    {"id": "emil", "name": "Emil"},
+    {"id": "farah", "name": "Farah"},
+    {"id": "goran", "name": "Goran"},
+    {"id": "hana", "name": "Hana"}
+   ],
+   "state": {
+    "yes": [
+     "{A} is on shift.",
+     "{A} is working the current shift.",
+     "{A} is on duty right now."
+    ],
+    "no": [
+     "{A} is off shift.",
+     "{A} is not working the current shift.",
+     "{A} is off duty right now."
+    ]
+   },
+   "distractors": [
+    "The clinic moved to a new building last year.",
+    "The rota is pinned up beside the staff kitchen.",
+    "Uniforms are laundered on Thursdays.",
+    "The break room has a new coffee machine.",
+    "The team has a training day booked for next month.",
+    "Parking permits are renewed every January.",
+    "The reception desk faces the main entrance.",
+    "The manager's office is at the end of the corridor."
+   ],
+   "prim": [
+    "Is {a} on shift?",
+    "Is {a} working the current shift?"
+   ],
+   "templates": {
+    "eq": [
+     "Are {a} and {b} alike in shift status, both on shift or both off?",
+     "Is the shift status of {a} the same as that of {b}?",
+     "Would the rota show the same entry for {a} as for {b} right now (on shift for both, or off shift for both)?"
+    ],
+    "differ": [
+     "Are {a} and {b} unlike in shift status, one on shift and the other off?",
+     "Is the shift status of {a} the opposite of that of {b}?",
+     "Would the rota show a different entry for {a} than for {b} right now (on shift for one, off shift for the other)?"
+    ],
+    "count": [
+     "How many people out of {items} are on shift?",
+     "Counting {items}, how many are on shift?",
+     "Of {items}, what number would the rota show as on shift right now?"
+    ],
+    "any": [
+     "Is at least one person out of {items} on shift?",
+     "Counting {items}, is one person or more on shift?",
+     "Of {items}, would the rota show anybody at all as on shift right now?"
+    ],
+    "none": [
+     "Is nobody out of {items} on shift?",
+     "Counting {items}, are zero people on shift?",
+     "Of {items}, would the rota show nobody as on shift right now?"
+    ],
+    "all": [
+     "Is everybody out of {items} on shift?",
+     "Counting {items}, are zero people off shift?",
+     "Of {items}, would the rota show everybody as on shift right now?"
+    ],
+    "exactly1": [
+     "Is exactly one person out of {items} on shift?",
+     "Counting {items}, is just one person on shift, no more and no fewer?",
+     "Of {items}, would the rota show one, and only one, as on shift right now?"
+    ],
+    "majority": [
+     "Are more than half of {items} on shift?",
+     "Counting {items}, are more people on shift than off shift?",
+     "Of {items}, would the rota show over half as on shift right now?"
+    ],
+    "restrict": [
+     "Given that {c} is on shift, is {a} on shift?",
+     "Suppose {c} is on shift. In that case, is {a} on shift too?",
+     "On the understanding that {c} is on shift, is {a} on shift as well?"
+    ]
+   },
+   "targets": {
+    "eq(a,b)": [
+     "Is {a} on shift precisely when {b} is?",
+     "Are {a} and {b} either both at work on this shift or both away from it?"
+    ],
+    "any(a,b)": [
+     "Is {a} or {b} working this shift, or are both?",
+     "Could you find at least one of the two, {a} or {b}, on duty right now?"
+    ],
+    "all(a,b,c)": [
+     "Are {a}, {b} and {c} all working this shift together?",
+     "Is the whole trio of {a}, {b} and {c} on duty right now, with not one of them off?"
+    ],
+    "eq(any(a,b),c)": [
+     "Is {c} on shift precisely when {a} or {b} (or both) is on shift?",
+     "Is it the case that either {c} is working alongside at least one of {a} and {b}, or else none of the three is working?"
+    ],
+    "eq(all(a,b),c)": [
+     "Is {c} on shift precisely when {a} and {b} are both on shift?",
+     "Does {c} follow the pair {a} and {b}, working if both of them are working and off if either of them is off?"
+    ],
+    "any(eq(a,b),eq(c,d))": [
+     "Call two people in step when both are on shift or both are off: is {a} in step with {b}, or {c} in step with {d}, or both?",
+     "Of the two pairings {a} with {b} and {c} with {d}, does at least one consist of two people with the same shift status?"
+    ],
+    "eq(any(a,b),any(c,d))": [
+     "Is somebody from the pair {a} and {b} on shift precisely when somebody from the pair {c} and {d} is on shift?",
+     "Take the pair {a} and {b} and the pair {c} and {d}: is it the case that either each pair has at least one person working, or both pairs are entirely off?"
+    ],
+    "restrict(eq(a,b)|c)": [
+     "With {c} on duty right now, are {a} and {b} either both working or both off?",
+     "Accepting that {c} is on shift, is {a} on shift precisely when {b} is?"
+    ],
+    "eq(all(a,b),any(c,d))": [
+     "Are {a} and {b} both on shift precisely when at least one of {c} and {d} is on shift?",
+     "Do these two questions have the same answer: whether {a} and {b} are both working, and whether {c} or {d} (or both) is working?"
+    ],
+    "all(any(a,b),any(c,d))": [
+     "Is at least one of {a} and {b} working, and at least one of {c} and {d} working as well?",
+     "Does each of the two pairs, {a} with {b} and {c} with {d}, have somebody on shift?"
+    ],
+    "any(all(a,b),all(c,d))": [
+     "Is at least one of these two pairs fully on shift: {a} with {b}, or {c} with {d}?",
+     "Are {a} and {b} both working, or, if not, are {c} and {d} both working?"
+    ],
+    "eq(exactly1(a,b,c),d)": [
+     "Is {d} on shift precisely when exactly one of {a}, {b} and {c} is on shift?",
+     "Do these two questions have the same answer: whether just one person out of {a}, {b} and {c} is working (not nobody, not two, not all three), and whether {d} is working?"
+    ],
+    "eq(majority(a,b,c),d)": [
+     "Is {d} on shift precisely when at least two of {a}, {b} and {c} are on shift?",
+     "Is {d} doing what most of {a}, {b} and {c} are doing, working if two or more of those three are working and off if two or more of them are off?"
+    ]
+   }
+  },
+  {
+   "id": "ferries",
+   "property": "running today",
+   "items": [
+    {"id": "skerry", "name": "the Skerry ferry"},
+    {"id": "ardmore", "name": "the Ardmore ferry"},
+    {"id": "kelby", "name": "the Kelby ferry"},
+    {"id": "tarnbay", "name": "the Tarn Bay ferry"},
+    {"id": "holm", "name": "the Holm ferry"},
+    {"id": "wicksound", "name": "the Wick Sound ferry"},
+    {"id": "longness", "name": "the Longness ferry"},
+    {"id": "greyport", "name": "the Greyport ferry"}
+   ],
+   "state": {
+    "yes": [
+     "{A} is running today.",
+     "{A} is operating today.",
+     "{A} is in service today."
+    ],
+    "no": [
+     "{A} is not running today.",
+     "{A} is cancelled today.",
+     "{A} is out of service today."
+    ]
+   },
+   "distractors": [
+    "The ferry company was founded in 1962.",
+    "Tickets can be bought at the harbour office.",
+    "The timetable is printed on blue paper.",
+    "The harbour cafe opens at seven.",
+    "A new ticket machine was installed last month.",
+    "The harbour master's office overlooks the quay.",
+    "Season passes are renewed each spring.",
+    "The company's ferries are painted white and red."
+   ],
+   "prim": [
+    "Is {a} running today?",
+    "Is {a} in service today?"
+   ],
+   "templates": {
+    "eq": [
+     "Do {a} and {b} have the same status today, both running or both not running?",
+     "Is today's status of {a} the same as today's status of {b}?",
+     "On today's departure board, would {a} and {b} carry the same label (running for both, or not running for both)?"
+    ],
+    "differ": [
+     "Do {a} and {b} have different statuses today, one running and one not running?",
+     "Is today's status of {a} the opposite of today's status of {b}?",
+     "On today's departure board, would {a} and {b} carry different labels (running for one, not running for the other)?"
+    ],
+    "count": [
+     "How many of {items} are running today?",
+     "Taking {items} together, what is the number running today?",
+     "On today's departure board, how many of {items} would be listed as running?"
+    ],
+    "any": [
+     "Is at least one of {items} running today?",
+     "Taking {items} together, is it the case that one or more of them is running today?",
+     "On today's departure board, would any of {items} be listed as running?"
+    ],
+    "none": [
+     "Is none of {items} running today?",
+     "Taking {items} together, is it the case that not one of them is running today?",
+     "On today's departure board, would none of {items} be listed as running?"
+    ],
+    "all": [
+     "Is each of {items} running today?",
+     "Taking {items} together, is it the case that every one of them is running today?",
+     "On today's departure board, would all of {items} be listed as running?"
+    ],
+    "exactly1": [
+     "Is exactly one of {items} running today?",
+     "Taking {items} together, is it the case that one of them, and only one, is running today?",
+     "On today's departure board, would just one of {items}, no more and no fewer, be listed as running?"
+    ],
+    "majority": [
+     "Are more than half of {items} running today?",
+     "Taking {items} together, is it the case that the ones running today outnumber the ones not running today?",
+     "On today's departure board, would over half of {items} be listed as running?"
+    ],
+    "restrict": [
+     "Given that {c} is running today, is {a} running today?",
+     "Provided {c} is running today, is {a} also running today?",
+     "In a situation where {c} is running today, is {a} running today too?"
+    ]
+   },
+   "targets": {
+    "eq(a,b)": [
+     "Is {a} running today exactly when {b} is?",
+     "Today, are {a} and {b} either both sailing or both cancelled?"
+    ],
+    "any(a,b)": [
+     "Is {a} or {b} running today, or are both?",
+     "Today, is at least one of the two, {a} or {b}, in service?"
+    ],
+    "all(a,b,c)": [
+     "Are {a}, {b} and {c} all in service today?",
+     "Today, is it true that not one of {a}, {b} and {c} has been cancelled?"
+    ],
+    "eq(any(a,b),c)": [
+     "Is {c} running today exactly when {a} or {b} (or both) is running today?",
+     "Are these two statements either both true or both false: '{c} is running today' and 'at least one of {a} and {b} is running today'?"
+    ],
+    "eq(all(a,b),c)": [
+     "Is {c} running today exactly when {a} and {b} are both running today?",
+     "Are these two statements either both true or both false: '{c} is running today' and '{a} and {b} are both running today'?"
+    ],
+    "any(eq(a,b),eq(c,d))": [
+     "Today, does {a} have the same status (running or not running) as {b}, or {c} the same status as {d}, or both?",
+     "Of the two pairings {a} with {b} and {c} with {d}, is there at least one whose two ferries are either both running today or both not running today?"
+    ],
+    "eq(any(a,b),any(c,d))": [
+     "Is at least one of {a} and {b} running today exactly when at least one of {c} and {d} is running today?",
+     "Are these two statements either both true or both false: '{a} or {b} (or both) is running today' and '{c} or {d} (or both) is running today'?"
+    ],
+    "restrict(eq(a,b)|c)": [
+     "Today, with {c} running, are {a} and {b} either both running or both not running?",
+     "Knowing that {c} is in service today, is {a} running today exactly when {b} is?"
+    ],
+    "eq(all(a,b),any(c,d))": [
+     "Are {a} and {b} both running today exactly when at least one of {c} and {d} is running today?",
+     "Are these two statements either both true or both false: '{a} and {b} are both running today' and '{c} or {d} (or both) is running today'?"
+    ],
+    "all(any(a,b),any(c,d))": [
+     "Today, is at least one of {a} and {b} running, and at least one of {c} and {d} running as well?",
+     "Does each of the two pairs, {a} with {b} and {c} with {d}, have a ferry in service today?"
+    ],
+    "any(all(a,b),all(c,d))": [
+     "Is at least one of these two pairs fully in service today: {a} with {b}, or {c} with {d}?",
+     "Are {a} and {b} both running today, or, if not, are {c} and {d} both running today?"
+    ],
+    "eq(exactly1(a,b,c),d)": [
+     "Is {d} running today exactly when one, and only one, of {a}, {b} and {c} is running today?",
+     "Are these two statements either both true or both false: '{d} is running today' and 'a single ferry out of {a}, {b} and {c}, no more and no fewer, is running today'?"
+    ],
+    "eq(majority(a,b,c),d)": [
+     "Is {d} running today exactly when at least two of {a}, {b} and {c} are running today?",
+     "Is {d} in the same situation today as most of {a}, {b} and {c}, running if two or more of those three are running and not running if two or more of them are not?"
+    ]
+   }
+  }
+ ]
+}

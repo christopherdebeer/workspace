@@ -1,0 +1,30 @@
+[
+ [
+  {
+   "op": "drop_check",
+   "id": "kind_or_premise"
+  },
+  {
+   "op": "add_check",
+   "id": "kind_or_outcome",
+   "text": "Does record {rid} report the kind of fact this interpretation seeks, or what actually happened (an actual outcome supersedes plans and expectations), and either give a value that answers the question or supply a fact needed to work it out? Answer no if it is a plan or expectation when an actual outcome is sought, or contributes nothing to the answer."
+  }
+ ],
+ [
+  {
+   "op": "set_ref_member",
+   "text": "Is {m} an item whose value the question asks about: the item the question names, or an item a record explicitly ties to it (each such item counts)? Answer no for a person or party, an entity that only points to such an item, or an item that merely shares details (name, number, time, day, place) with the named one but is not tied to it by a record."
+  }
+ ],
+ [
+  {
+   "op": "drop_check",
+   "id": "kind_or_premise"
+  },
+  {
+   "op": "add_check",
+   "id": "kind_or_outcome",
+   "text": "Is record {rid} usable here: does it give a value for the question, or a fact needed to work it out, and is it either the kind of fact this interpretation seeks or a report of what actually happened? Answer no for a guess, for a plan or expectation when what actually happened is sought, or for a record that adds nothing."
+  }
+ ]
+]

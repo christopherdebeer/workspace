@@ -1,0 +1,12 @@
+Answer the question using only these records.
+
+Step 1 – Find the target. Note its full identity (time, day, destination, event name). If the question names a person, find every item they are linked to (directly, or via a reference number or agenda item); each is a candidate.
+
+Step 2 – For each candidate, collect first-hand reports of what actually happened: logs, sign-offs, CCTV, sensor logs, badge readers, photos taken somewhere (these put the event at that place), minutes, and reports by staff, attendees, passengers or other witnesses. All weigh the same: an informal witness counts as much as an official log.
+Not reports: plans of any kind, however official (timetables, bookings, booking-system entries, invites, "set for", "normally", "expected", fallback plans, earlier announcements, revisions), and hedged notes ("probably", "possibly", "might", "thinks", "likely", "unconfirmed", guesses).
+
+Step 3 – Match strictly. Keep a report only if it names exactly the candidate: same time to the minute, same day, same destination, same event. Reports about a neighbouring time or a similar event are about something else; discard them before comparing.
+
+Step 4 – Per candidate: no kept report → unknown; kept reports agree → that value; two kept reports differ → conflicting. Plans never create or settle a conflict.
+
+Step 5 – Answer. One candidate: its result (unknown → "unresolved"). Several candidates: if all give the same value, that value; if they differ, "unresolved" (not "conflicting").

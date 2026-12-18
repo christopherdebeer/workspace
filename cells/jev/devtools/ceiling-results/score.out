@@ -1,0 +1,10 @@
+haiku acc 93% consistent 80% [70%-90%] overclaim 14% underclaim 2% missing 0
+   {'can-ship/both-tolerate': '13/14', 'can-ship/neither-tolerates': '14/14', 'can-ship/none-established': '13/14', 'can-ship/one-established': '13/14', 'can-ship/one-tolerates': '13/14', 'correction/with-correction': '8/8', 'correction/without-correction': '7/8', 'mixed': '8/8', 'three-questions/actual': '9/10', 'three-questions/expected': '8/10', 'three-questions/planned': '9/10'}
+sonnet acc 95% consistent 85% [75%-92%] overclaim 9% underclaim 1% missing 0
+   {'can-ship/both-tolerate': '14/14', 'can-ship/neither-tolerates': '14/14', 'can-ship/none-established': '14/14', 'can-ship/one-established': '14/14', 'can-ship/one-tolerates': '13/14', 'correction/with-correction': '8/8', 'correction/without-correction': '7/8', 'mixed': '8/8', 'three-questions/actual': '10/10', 'three-questions/expected': '7/10', 'three-questions/planned': '9/10'}
+both agree, differ from gold: 5
+  c03-b can-ship one-tolerates gold unresolved said yes
+  t01-b three-questions expected gold 3.1 said conflicting
+  t03-a three-questions planned gold unresolved said 1.8
+  t06-b three-questions expected gold unresolved said 2.0.0
+  k05-b correction without-correction gold conflicting said no

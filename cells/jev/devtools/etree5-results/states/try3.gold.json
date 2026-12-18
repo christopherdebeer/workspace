@@ -1,0 +1,5 @@
+[
+ [{"op":"set_world","member":"Do the records tie the question's subject to {m} — as the specific item it is assigned to, holds, uses or belongs to — so that answering the question requires knowing about {m}? Answer no if {m} is the subject itself, merely resembles a tied item, or is not tied to the subject by any record.","condition":"the question's subject is tied to {w}, so the answer is whatever the records establish about {w}"}],
+ [{"op":"set_world","member":"Do the records tie the question's subject to {m} — as the specific item it is assigned to, holds, uses or belongs to — so that answering the question requires knowing about {m}? Answer no if {m} is the subject itself, merely resembles a tied item, or is not tied to the subject by any record.","condition":"the question's subject is tied to {w}, so the answer is whatever the records establish about {w}"},{"op":"set_combine","mode":"agree"}],
+ [{"op":"set_combine","mode":"agree"}]
+]

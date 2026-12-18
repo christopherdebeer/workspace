@@ -5,6 +5,7 @@
  *   POST /_public/w/<product>/join       the form (anonymous; see dispatch)
  *   GET  /w/<product>/forget?s=&t=       confirm erasure
  *   POST /_public/w/<product>/forget     erase
+ *   GET  /w/<product>/i/<image>.<ext>    a publishable image (approved, rights permitted|ours)
  *
  * Honest by construction: the page says the product is not available, takes
  * no payment, and asks for one thing (an email, for one message). Only
@@ -13,6 +14,8 @@
  */
 import { get, keys } from './store';
 import { addSignup, forgetSignup, validEmail, VARIANTS, RETENTION_DAYS } from './signups';
+import { listImages, getImage, readBytes, publishable, imagePath, type ProductImage } from './images';
+import { EXT } from '../shared/imagebytes';
 
 export interface Landing {
   published: boolean;
@@ -37,7 +40,7 @@ export const rel = (from: string, to: string): string => {
   return (depth ? '../'.repeat(depth) : './') + to.replace(/^\//, '');
 };
 
-type Res = { statusCode: number; headers: Record<string, string>; body: string };
+type Res = { statusCode: number; headers: Record<string, string>; body: string; isBase64Encoded?: boolean };
 const html = (statusCode: number, body: string): Res => ({
   statusCode,
   headers: {
@@ -45,7 +48,7 @@ const html = (statusCode: number, body: string): Res => ({
     'cache-control': 'no-store',
     'referrer-policy': 'no-referrer',
     'x-robots-tag': 'noindex',
-    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
+    'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
   },
   body,
 });
@@ -67,7 +70,9 @@ input[type=email]{width:100%;padding:12px;border:1px solid #C8B298;border-radius
 button{margin-top:16px;width:100%;padding:13px;border:0;border-radius:3px;background:#1C2632;color:#F4F1EA;font:600 15px inherit;cursor:pointer}
 .hp{position:absolute;left:-9999px}
 footer{margin-top:28px;border-top:1px solid #D9CDBB;padding-top:12px;font-size:12px;color:#5E6570}
-a{color:#1C2632}`;
+a{color:#1C2632}
+.hero{margin:20px 0 0;background:#fff;border:1px solid #D9CDBB;border-radius:3px;overflow:hidden}.hero img{display:block;width:100%;height:auto}
+.thumbs{display:flex;gap:8px;margin-top:8px}.thumbs img{width:72px;height:72px;object-fit:cover;border:1px solid #D9CDBB;border-radius:3px;background:#fff}`;
 
 const page = (title: string, inner: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head>
@@ -81,15 +86,26 @@ async function landingFor(id: string): Promise<{ name: string; landing: Landing 
   return p?.landing?.published ? { name: p.name, landing: p.landing } : null;
 }
 
+/** Images a page may show: publishable only, primary first, at most 4. */
+export const pageImages = (all: ProductImage[]) => all.filter(publishable).slice(0, 4);
+
+function gallery(from: string, name: string, imgs: ProductImage[]): string {
+  if (!imgs.length) return '';
+  const [hero, ...rest] = imgs;
+  const tag = (i: ProductImage, w?: number) =>
+    `<img src="${esc(rel(from, imagePath(i)))}" alt="${esc(i.alt ?? name)}"${w ? '' : ` width="${i.width}" height="${i.height}"`} loading="${w ? 'lazy' : 'eager'}">`;
+  return `<div class="hero">${tag(hero)}</div>${rest.length ? `<div class="thumbs">${rest.map((i) => tag(i, 72)).join('')}</div>` : ''}`;
+}
+
 const priceLine = (l: Landing, country?: string) => {
   if (country === 'GB' && l.priceGbp) return `Expected price: about £${Math.round(l.priceGbp)}`;
   if (l.priceUsd) return `Expected price: about $${Math.round(l.priceUsd)}`;
   return '';
 };
 
-function formPage(from: string, id: string, l: Landing, variant: string, country: string | undefined, error?: string): string {
+function formPage(from: string, id: string, l: Landing, variant: string, country: string | undefined, error?: string, imgs: ProductImage[] = []): string {
   const price = priceLine(l, country);
-  return page(l.headline, `
+  return page(l.headline, `${gallery(from, l.headline, imgs)}
 <h1>${esc(l.headline)}</h1>
 ${l.sub ? `<p class="sub">${esc(l.sub)}</p>` : ''}
 ${l.points?.length ? `<ul>${l.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -121,7 +137,31 @@ export async function landingRoute(method: string, path: string, query: string, 
     if (!lp) return html(404, page('Not found', '<h1>Not found</h1><p>This page does not exist.</p>'));
     const v = VARIANTS[q.get('v') ?? ''] ?? 'direct';
     const c = (q.get('c') ?? '').toUpperCase();
-    return html(200, formPage(path, m[1], lp.landing, v, COUNTRY.test(c) ? c : undefined));
+    return html(200, formPage(path, m[1], lp.landing, v, COUNTRY.test(c) ? c : undefined, undefined, pageImages(await listImages(m[1]))));
+  }
+
+  m = path.match(/^\/w\/([^/]+)\/i\/([a-f0-9]{20})\.(jpg|png|webp)$/);
+  if (m && (method === 'GET' || method === 'HEAD')) {
+    const notFound: Res = { statusCode: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' }, body: 'not found' };
+    if (!PRODUCT_ID.test(m[1])) return notFound;
+    const img = await getImage(m[1], m[2]);
+    // Rights are checked on every request: revoking approval takes an image down.
+    if (!img || !publishable(img) || EXT[img.format] !== m[3]) return notFound;
+    const bytes = await readBytes(img.id);
+    if (!bytes) return notFound;
+    return {
+      statusCode: 200,
+      headers: {
+        'content-type': img.mime,
+        // Short: the URL is content-addressed, but approval can be withdrawn.
+        'cache-control': 'public, max-age=300',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'",
+        'x-robots-tag': 'noindex',
+      },
+      body: method === 'HEAD' ? '' : bytes.toString('base64'),
+      isBase64Encoded: method !== 'HEAD',
+    };
   }
 
   m = path.match(/^\/_public\/w\/([^/]+)\/join$/);
@@ -134,8 +174,8 @@ export async function landingRoute(method: string, path: string, query: string, 
     // A filled honeypot is a bot: answer as if it worked, store nothing.
     if (f.website) return html(200, page('Thank you', '<h1>You are on the list.</h1>'));
     const email = (f.email ?? '').trim();
-    if (!validEmail(email)) return html(400, formPage(path, m[1], lp.landing, variant, country, 'Please enter a valid email address.'));
-    if (f.consent !== 'yes') return html(400, formPage(path, m[1], lp.landing, variant, country, 'Please tick the box to confirm what we may email you about.'));
+    if (!validEmail(email)) return html(400, formPage(path, m[1], lp.landing, variant, country, 'Please enter a valid email address.', pageImages(await listImages(m[1]))));
+    if (f.consent !== 'yes') return html(400, formPage(path, m[1], lp.landing, variant, country, 'Please tick the box to confirm what we may email you about.', pageImages(await listImages(m[1]))));
     const { id, token } = await addSignup(m[1], email, variant, country);
     const forget = rel(path, `/w/${encodeURIComponent(m[1])}/forget?s=${id}&t=${encodeURIComponent(token)}`);
     return html(200, page('Thank you', `<h1>You are on the list.</h1>

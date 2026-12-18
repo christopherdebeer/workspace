@@ -1,0 +1,742 @@
+{
+ "arm": "socratic",
+ "program": {
+  "refForm": "set",
+  "refMember": "Is {m} an item whose value the question asks about: either the item the question names directly, or an item that a record explicitly ties to what the question names (if records tie several such items, each counts)? Answer no if {m} is a person or party, an entity that only points to such an item, or an item that merely resembles the named one in name, number or time without a record tying them.",
+  "bears": "Under this interpretation: does the record report {sought} for the {ref} itself — not something else? A record of what actually happened to the {ref} also counts, since an actual outcome supersedes any plan or expectation.",
+  "answer": "Which of these answers to the question does this record support, for the {ref}?",
+  "checks": [
+   {
+    "id": "same_item",
+    "text": "Is record {rid} about {ref} itself, or about something the records clearly identify as belonging to {ref}? Answer no only if the record concerns a different item, one whose identifying details (a number, time, day, code or name) differ from those of {ref}."
+   },
+   {
+    "id": "kind_or_premise",
+    "text": "Does record {rid} report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected), and either give a value that answers the question or supply a fact needed to work the answer out? Answer no if it reports a different kind of fact, or contributes nothing to the answer."
+   }
+  ],
+  "combine": "agree"
+ },
+ "tries": 8,
+ "maxTries": 8,
+ "steps": [
+  {
+   "at": "2026-12-15T23:21:01.303Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "same_thing",
+       "text": "Is record {rid} about exactly {ref} itself (or about something the other records tie to {ref} without ambiguity)? Answer no if any identifying detail in the record (a number, time, code or name) differs from {ref}, even slightly, or if the records tie {ref} to more than one candidate."
+      }
+     ],
+     "flips": 62,
+     "train": {
+      "n": 272,
+      "acc": 0.6617647058823529,
+      "consistent": 0.075,
+      "bases": 40,
+      "overclaim": 0.17647058823529413,
+      "underclaim": 0.2602739726027397
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6752873563218391,
+      "consistent": 0.14583333333333334,
+      "bases": 48,
+      "overclaim": 0.20930232558139536,
+      "underclaim": 0.26229508196721313
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "same_thing",
+       "text": "Is record {rid} about exactly {ref} itself (or about something the other records tie to {ref} without ambiguity)? Answer no if any identifying detail in the record (a number, time, code or name) differs from {ref}, even slightly, or if the records tie {ref} to more than one candidate."
+      },
+      {
+       "op": "add_check",
+       "id": "definite",
+       "text": "Does record {rid} state its content definitely, from a source in a position to know — not hedged, guessed, unconfirmed, or later superseded by a revision?"
+      }
+     ],
+     "flips": 70,
+     "train": {
+      "n": 272,
+      "acc": 0.6727941176470589,
+      "consistent": 0.05,
+      "bases": 40,
+      "overclaim": 0.12745098039215685,
+      "underclaim": 0.2876712328767123
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6810344827586207,
+      "consistent": 0.10416666666666667,
+      "bases": 48,
+      "overclaim": 0.20930232558139536,
+      "underclaim": 0.2568306010928962
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "same_thing",
+       "text": "Is record {rid} about exactly {ref} itself (or about something the other records tie to {ref} without ambiguity)? Answer no if any identifying detail in the record (a number, time, code or name) differs from {ref}, even slightly, or if the records tie {ref} to more than one candidate."
+      },
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 67,
+     "train": {
+      "n": 272,
+      "acc": 0.6507352941176471,
+      "consistent": 0.075,
+      "bases": 40,
+      "overclaim": 0.06862745098039216,
+      "underclaim": 0.4383561643835616
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6666666666666666,
+      "consistent": 0.16666666666666666,
+      "bases": 48,
+      "overclaim": 0.15503875968992248,
+      "underclaim": 0.36065573770491804
+     },
+     "accepted": true
+    }
+   ],
+   "accepted": 2
+  },
+  {
+   "at": "2026-12-15T23:21:40.823Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "drop_check",
+       "id": "same_thing"
+      },
+      {
+       "op": "add_check",
+       "id": "same_item",
+       "text": "Is record {rid} about {ref} itself, or about something the records clearly identify as belonging to {ref}? Answer no only if the record concerns a different item, one whose identifying details (a number, time, day, code or name) differ from those of {ref}."
+      }
+     ],
+     "flips": 39,
+     "train": {
+      "n": 272,
+      "acc": 0.7647058823529411,
+      "consistent": 0.275,
+      "bases": 40,
+      "overclaim": 0.10784313725490197,
+      "underclaim": 0.3219178082191781
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7413793103448276,
+      "consistent": 0.3541666666666667,
+      "bases": 48,
+      "overclaim": 0.18604651162790697,
+      "underclaim": 0.3442622950819672
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "states_value",
+       "text": "Does record {rid} itself state a definite value that answers the question for {ref}, rather than only mentioning a related item, person or fact without that value?"
+      }
+     ],
+     "flips": 4,
+     "train": {
+      "n": 272,
+      "acc": 0.6507352941176471,
+      "consistent": 0.075,
+      "bases": 40,
+      "overclaim": 0.049019607843137254,
+      "underclaim": 0.4589041095890411
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7040229885057471,
+      "consistent": 0.16666666666666666,
+      "bases": 48,
+      "overclaim": 0.12403100775193798,
+      "underclaim": 0.31693989071038253
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "first_hand",
+       "text": "Is record {rid} a definite report from a source in a position to know, rather than a guess, rumour, unconfirmed note, or something a later record revises?"
+      }
+     ],
+     "flips": 5,
+     "train": {
+      "n": 272,
+      "acc": 0.6433823529411765,
+      "consistent": 0.05,
+      "bases": 40,
+      "overclaim": 0.0392156862745098,
+      "underclaim": 0.4794520547945205
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.6810344827586207,
+      "consistent": 0.0625,
+      "bases": 48,
+      "overclaim": 0.13178294573643412,
+      "underclaim": 0.3333333333333333
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:22:09.044Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "states_kind",
+       "text": "In its own words, does record {rid} give a value for the question and report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected)? Answer no if the record gives no such value, or reports a different kind of fact."
+      }
+     ],
+     "flips": 11,
+     "train": {
+      "n": 272,
+      "acc": 0.7647058823529411,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.3835616438356164
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8218390804597702,
+      "consistent": 0.3958333333333333,
+      "bases": 48,
+      "overclaim": 0.09302325581395349,
+      "underclaim": 0.23497267759562843
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_ref_form",
+       "form": "set"
+      },
+      {
+       "op": "set_ref_member",
+       "text": "Is {m} an item whose value the question asks about: either the item the question names directly, or an item the records link to what the question names (if the records link several such items, each counts)? Answer no for a person, code or other entity that only points to such an item, and for unrelated or merely similar items."
+      }
+     ],
+     "flips": 6,
+     "train": {
+      "n": 272,
+      "acc": 0.7205882352941176,
+      "consistent": 0.225,
+      "bases": 40,
+      "overclaim": 0.06862745098039216,
+      "underclaim": 0.4246575342465753
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7471264367816092,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.10852713178294573,
+      "underclaim": 0.3879781420765027
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_combine",
+       "mode": "commit"
+      }
+     ],
+     "flips": 18,
+     "train": {
+      "n": 272,
+      "acc": 0.7830882352941176,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.22549019607843138,
+      "underclaim": 0.11643835616438356
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.735632183908046,
+      "consistent": 0.3333333333333333,
+      "bases": 48,
+      "overclaim": 0.26356589147286824,
+      "underclaim": 0.2568306010928962
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 1
+  },
+  {
+   "at": "2026-12-15T23:29:46.165Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "states_kind",
+       "text": "In its own words, does record {rid} give a value for the question and report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected)? Answer no if the record gives no such value, or reports a different kind of fact."
+      }
+     ],
+     "flips": 11,
+     "train": {
+      "n": 272,
+      "acc": 0.7279411764705882,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.029411764705882353,
+      "underclaim": 0.4589041095890411
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8160919540229885,
+      "consistent": 0.5,
+      "bases": 48,
+      "overclaim": 0.03875968992248062,
+      "underclaim": 0.2786885245901639
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_ref_member",
+       "text": "Could {m} itself carry the value the question asks for (is it the kind of thing that has such a value), and is it either the item the question names or an item the records link to it? Answer no for anything that only points to such an item, such as a person, a code or a reference, and for items that merely resemble it."
+      }
+     ],
+     "flips": 11,
+     "train": {
+      "n": 272,
+      "acc": 0.41911764705882354,
+      "consistent": 0,
+      "bases": 40,
+      "overclaim": 0.0196078431372549,
+      "underclaim": 0.8972602739726028
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.46264367816091956,
+      "consistent": 0.041666666666666664,
+      "bases": 48,
+      "overclaim": 0.007751937984496124,
+      "underclaim": 0.8688524590163934
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "states_kind",
+       "text": "In its own words, does record {rid} give a value for the question and report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected)? Answer no if the record gives no such value, or reports a different kind of fact."
+      },
+      {
+       "op": "set_ref_member",
+       "text": "Could {m} itself carry the value the question asks for (is it the kind of thing that has such a value), and is it either the item the question names or an item the records link to it? Answer no for anything that only points to such an item, such as a person, a code or a reference, and for items that merely resemble it."
+      }
+     ],
+     "flips": 10,
+     "train": {
+      "n": 272,
+      "acc": 0.3897058823529412,
+      "consistent": 0,
+      "bases": 40,
+      "overclaim": 0,
+      "underclaim": 0.9794520547945206
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.46264367816091956,
+      "consistent": 0.08333333333333333,
+      "bases": 48,
+      "overclaim": 0.015503875968992248,
+      "underclaim": 0.8579234972677595
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:30:35.567Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "drop_check",
+       "id": "states_kind"
+      },
+      {
+       "op": "add_check",
+       "id": "right_kind",
+       "text": "Does record {rid} report the kind of fact this interpretation seeks? Answer no only if it reports a different kind (for example a plan, schedule or expectation when the interpretation seeks what actually happened, or the reverse), or is a guess or unconfirmed note. A record that supplies one fact needed to work out the answer counts as yes."
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.7352941176470589,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.3835616438356164
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7701149425287356,
+      "consistent": 0.4375,
+      "bases": 48,
+      "overclaim": 0.08527131782945736,
+      "underclaim": 0.32786885245901637
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_ref_member",
+       "text": "Is {m} an item whose value the question asks about: either the item the question names directly, or an item that a record explicitly ties to what the question names (if records tie several such items, each counts)? Answer no if {m} is a person or party, an entity that only points to such an item, or an item that merely resembles the named one in name, number or time without a record tying them."
+      }
+     ],
+     "flips": 10,
+     "train": {
+      "n": 272,
+      "acc": 0.75,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.049019607843137254,
+      "underclaim": 0.410958904109589
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8477011494252874,
+      "consistent": 0.5625,
+      "bases": 48,
+      "overclaim": 0.031007751937984496,
+      "underclaim": 0.23497267759562843
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "drop_check",
+       "id": "states_kind"
+      },
+      {
+       "op": "set_ref_member",
+       "text": "Is {m} an item whose value the question asks about: either the item the question names directly, or an item that a record explicitly ties to what the question names (if records tie several such items, each counts)? Answer no if {m} is a person or party, an entity that only points to such an item, or an item that merely resembles the named one in name, number or time without a record tying them."
+      }
+     ],
+     "flips": 19,
+     "train": {
+      "n": 272,
+      "acc": 0.75,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.08823529411764706,
+      "underclaim": 0.3767123287671233
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7672413793103449,
+      "consistent": 0.5416666666666666,
+      "bases": 48,
+      "overclaim": 0.12403100775193798,
+      "underclaim": 0.34972677595628415
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 1
+  },
+  {
+   "at": "2026-12-15T23:30:58.278Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "drop_check",
+       "id": "states_kind"
+      },
+      {
+       "op": "add_check",
+       "id": "kind_or_premise",
+       "text": "Does record {rid} report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected), and either give a value that answers the question or supply a fact needed to work the answer out? Answer no if it reports a different kind of fact, or contributes nothing to the answer."
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.7794117647058824,
+      "consistent": 0.375,
+      "bases": 40,
+      "overclaim": 0.0784313725490196,
+      "underclaim": 0.3356164383561644
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8477011494252874,
+      "consistent": 0.6041666666666666,
+      "bases": 48,
+      "overclaim": 0.06201550387596899,
+      "underclaim": 0.22950819672131148
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_ref_member",
+       "text": "Is {m} an item whose value the question asks about: either the item the question names directly, or an item that a record explicitly and specifically ties to what the question names (if records tie several such items, each counts)? Answer no if {m} is a person or party, an entity that only points to such an item, or an item that merely shares some details with the named one (a similar name, number, time, day or destination) without a record tying them."
+      }
+     ],
+     "error": "ref_member: over 400 characters"
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "kind_or_premise",
+       "text": "Does record {rid} report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected), and either give a value that answers the question or supply a fact needed to work the answer out? Answer no if it reports a different kind of fact, or contributes nothing to the answer."
+      }
+     ],
+     "flips": 0,
+     "train": {
+      "n": 272,
+      "acc": 0.7573529411764706,
+      "consistent": 0.275,
+      "bases": 40,
+      "overclaim": 0.049019607843137254,
+      "underclaim": 0.4041095890410959
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8505747126436781,
+      "consistent": 0.5625,
+      "bases": 48,
+      "overclaim": 0.031007751937984496,
+      "underclaim": 0.22950819672131148
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:31:21.788Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record report {sought} for the {ref} itself — not something else? A record of what actually happened to the {ref} also counts, since an actual outcome supersedes any plan or expectation."
+      },
+      {
+       "op": "drop_check",
+       "id": "kind_or_premise"
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.7536764705882353,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.11764705882352941,
+      "underclaim": 0.3698630136986301
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7701149425287356,
+      "consistent": 0.5,
+      "bases": 48,
+      "overclaim": 0.13178294573643412,
+      "underclaim": 0.33879781420765026
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record report {sought} for the {ref} itself — not something else? A record of what actually happened to the {ref} also counts, since an actual outcome supersedes any plan or expectation."
+      }
+     ],
+     "flips": 7,
+     "train": {
+      "n": 272,
+      "acc": 0.7904411764705882,
+      "consistent": 0.375,
+      "bases": 40,
+      "overclaim": 0.10784313725490197,
+      "underclaim": 0.3013698630136986
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8563218390804598,
+      "consistent": 0.625,
+      "bases": 48,
+      "overclaim": 0.06976744186046512,
+      "underclaim": 0.20218579234972678
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record bear on the question for the {ref} itself — either by reporting {sought} for it, or by reporting what actually happened to it, which supersedes any plan or expectation? Answer no for records about something else."
+      },
+      {
+       "op": "drop_check",
+       "id": "kind_or_premise"
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.7573529411764706,
+      "consistent": 0.275,
+      "bases": 40,
+      "overclaim": 0.13725490196078433,
+      "underclaim": 0.3561643835616438
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7614942528735632,
+      "consistent": 0.3125,
+      "bases": 48,
+      "overclaim": 0.17829457364341086,
+      "underclaim": 0.31693989071038253
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 1
+  },
+  {
+   "at": "2026-12-15T23:31:50.713Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "drop_check",
+       "id": "kind_or_premise"
+      },
+      {
+       "op": "add_check",
+       "id": "kind_or_outcome",
+       "text": "Does record {rid} report the kind of fact this interpretation seeks, or what actually happened (an actual outcome supersedes plans and expectations), and either give a value that answers the question or supply a fact needed to work it out? Answer no if it is a plan or expectation when an actual outcome is sought, or contributes nothing to the answer."
+      }
+     ],
+     "flips": 12,
+     "train": {
+      "n": 272,
+      "acc": 0.8235294117647058,
+      "consistent": 0.325,
+      "bases": 40,
+      "overclaim": 0.08823529411764706,
+      "underclaim": 0.2602739726027397
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8591954022988506,
+      "consistent": 0.6041666666666666,
+      "bases": 48,
+      "overclaim": 0.06976744186046512,
+      "underclaim": 0.20218579234972678
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_ref_member",
+       "text": "Is {m} an item whose value the question asks about: the item the question names, or an item a record explicitly ties to it (each such item counts)? Answer no for a person or party, an entity that only points to such an item, or an item that merely shares details (name, number, time, day, place) with the named one but is not tied to it by a record."
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.7977941176470589,
+      "consistent": 0.45,
+      "bases": 40,
+      "overclaim": 0.12745098039215685,
+      "underclaim": 0.2602739726027397
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8477011494252874,
+      "consistent": 0.5625,
+      "bases": 48,
+      "overclaim": 0.09302325581395349,
+      "underclaim": 0.20765027322404372
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "drop_check",
+       "id": "kind_or_premise"
+      },
+      {
+       "op": "add_check",
+       "id": "kind_or_outcome",
+       "text": "Is record {rid} usable here: does it give a value for the question, or a fact needed to work it out, and is it either the kind of fact this interpretation seeks or a report of what actually happened? Answer no for a guess, for a plan or expectation when what actually happened is sought, or for a record that adds nothing."
+      }
+     ],
+     "flips": 2,
+     "train": {
+      "n": 272,
+      "acc": 0.7830882352941176,
+      "consistent": 0.325,
+      "bases": 40,
+      "overclaim": 0.09803921568627451,
+      "underclaim": 0.3219178082191781
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8189655172413793,
+      "consistent": 0.5833333333333334,
+      "bases": 48,
+      "overclaim": 0.09302325581395349,
+      "underclaim": 0.25136612021857924
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": null
+  }
+ ]
+}

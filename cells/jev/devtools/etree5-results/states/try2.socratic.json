@@ -1,0 +1,6 @@
+[
+ [{"op":"drop_check","id":"same_thing"},
+  {"op":"add_check","id":"same_item","text":"Is record {rid} about {ref} itself, or about something the records clearly identify as belonging to {ref}? Answer no only if the record concerns a different item, one whose identifying details (a number, time, day, code or name) differ from those of {ref}."}],
+ [{"op":"add_check","id":"states_value","text":"Does record {rid} itself state a definite value that answers the question for {ref}, rather than only mentioning a related item, person or fact without that value?"}],
+ [{"op":"add_check","id":"first_hand","text":"Is record {rid} a definite report from a source in a position to know, rather than a guess, rumour, unconfirmed note, or something a later record revises?"}]
+]

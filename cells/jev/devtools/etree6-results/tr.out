@@ -1,0 +1,31 @@
+full on transfer (0903638d0f6e) acc  55% · consistent  18% (40 bases) · overclaim  37% · underclaim  29%
+  90% over bases: acc [ 48%,  61%] · consistent [  8%,  28%]
+  can-ship/both-tolerate                 n= 14  14%
+  can-ship/neither-tolerates             n= 14  79%
+  can-ship/none-established              n= 14  71%
+  can-ship/one-established               n= 14  43%
+  can-ship/one-tolerates                 n= 14  57%
+  correction/with-correction             n=  8  50%
+  correction/without-correction          n=  8  13%
+  mixed/canary-both-live                 n=  1   0%
+  mixed/decommissioned-consumer          n=  1 100%
+  mixed/nothing-bears                    n=  1 100%
+  mixed/plan-question-revised            n=  1   0%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1 100%
+  mixed/three-plausible-one-disagrees    n=  1   0%
+  mixed/two-consumers-one-corrected      n=  1 100%
+  three-questions/actual                 n= 10 100%
+  three-questions/expected               n= 10  60%
+  three-questions/planned                n= 10  60%
+  account: of 35 gold-unresolved cases, 10 said unresolved and named ≥2 alternatives whose answers differ
+
+ablations:
+− still_possible       acc  56% · consistent  28% (40 bases) · overclaim  57% · underclaim  24%
+      vs full: can-ship/both-tolerate +1 · can-ship/none-established -4 · can-ship/one-established +1 · can-ship/one-tolerates -3 · correction/without-correction +4 · mixed/plan-question-revised +1 · mixed/staging-trap +1 · three-questions/expected +1
+− supersedes           acc  56% · consistent  23% (40 bases) · overclaim  49% · underclaim  21%
+      vs full: can-ship/neither-tolerates +2 · can-ship/none-established -2 · can-ship/one-established +1 · can-ship/one-tolerates -3 · correction/with-correction +2 · mixed/three-plausible-one-disagrees +1
+− modality labels      acc  55% · consistent  18% (40 bases) · overclaim  40% · underclaim  28%
+      vs full: can-ship/neither-tolerates +1 · can-ship/none-established -1 · mixed/canary-both-live +1 · mixed/decommissioned-consumer -1
+− would_change (commit) acc  52% · consistent  23% (40 bases) · overclaim  57% · underclaim  21%
+      vs full: can-ship/none-established -4 · can-ship/one-tolerates -3 · mixed/plan-question-revised +1 · three-questions/expected +2

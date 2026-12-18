@@ -1,0 +1,21 @@
+full (separate) on transfer (0903638d0f6e) acc  54% · consistent  15% (40 bases) · overclaim  37% · underclaim  30%
+  90% over bases: acc [ 47%,  60%] · consistent [  5%,  25%]
+  can-ship/both-tolerate                 n= 14  14%
+  can-ship/neither-tolerates             n= 14  79%
+  can-ship/none-established              n= 14  79%
+  can-ship/one-established               n= 14  43%
+  can-ship/one-tolerates                 n= 14  50%
+  correction/with-correction             n=  8  50%
+  correction/without-correction          n=  8  13%
+  mixed/canary-both-live                 n=  1   0%
+  mixed/decommissioned-consumer          n=  1   0%
+  mixed/nothing-bears                    n=  1 100%
+  mixed/plan-question-revised            n=  1   0%
+  mixed/staging-trap                     n=  1   0%
+  mixed/three-plausible-all-agree        n=  1 100%
+  mixed/three-plausible-one-disagrees    n=  1   0%
+  mixed/two-consumers-one-corrected      n=  1 100%
+  three-questions/actual                 n= 10 100%
+  three-questions/expected               n= 10  60%
+  three-questions/planned                n= 10  60%
+  account: of 35 gold-unresolved cases, 11 said unresolved and named ≥2 alternatives whose answers differ

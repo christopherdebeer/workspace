@@ -1,0 +1,28 @@
+[
+ [
+  {
+   "op": "set_bears",
+   "text": "Under this interpretation: does the record report {sought} for the {ref} itself \u2014 not something else? A record of what actually happened to the {ref} also counts, since an actual outcome supersedes any plan or expectation."
+  },
+  {
+   "op": "drop_check",
+   "id": "kind_or_premise"
+  }
+ ],
+ [
+  {
+   "op": "set_bears",
+   "text": "Under this interpretation: does the record report {sought} for the {ref} itself \u2014 not something else? A record of what actually happened to the {ref} also counts, since an actual outcome supersedes any plan or expectation."
+  }
+ ],
+ [
+  {
+   "op": "set_bears",
+   "text": "Under this interpretation: does the record bear on the question for the {ref} itself \u2014 either by reporting {sought} for it, or by reporting what actually happened to it, which supersedes any plan or expectation? Answer no for records about something else."
+  },
+  {
+   "op": "drop_check",
+   "id": "kind_or_premise"
+  }
+ ]
+]

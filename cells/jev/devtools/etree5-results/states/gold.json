@@ -1,0 +1,730 @@
+{
+ "arm": "gold",
+ "program": {
+  "refForm": "choice",
+  "refMember": "Could the {m} be the very thing the question asks about — the one whose answer is wanted, not merely something linked to it or similar to it? Answer yes if the records leave it open that the question means the {m}, even if something else is likelier.",
+  "bears": "Under this interpretation: does the record report {sought} for the {ref} itself — not something else, and not a different kind of record?",
+  "answer": "Which of these answers to the question does this record support, for the {ref}?",
+  "checks": [
+   {
+    "id": "same_item",
+    "text": "Does record {rid} refer to exactly the {ref} — matching it in every identifying detail (every number, name and label) — rather than to a similar or neighbouring item that differs in any detail?"
+   },
+   {
+    "id": "states_value",
+    "text": "Does record {rid} itself state the value the question asks for (one of the listed answers, or a figure that decides it) for the {ref}, rather than only linking the {ref} to some other item or mentioning an answer in passing?"
+   },
+   {
+    "id": "evidence_of_event",
+    "text": "When the question asks where, when or how something actually happened: is record {rid} evidence recorded from the event itself, not an arrangement or intention set up in advance (even a revised one)? Answer yes for any record when the question is not about what actually happened."
+   },
+   {
+    "id": "right_subject",
+    "text": "Is the {ref} really what the question asks about — either named in the question with exactly the same identifying details (every number, name and label), or tied by the records to the person or thing the question names — rather than a similar item that differs in some detail? (Record {rid} is kept only if so.)"
+   }
+  ],
+  "combine": "commit"
+ },
+ "tries": 8,
+ "maxTries": 8,
+ "steps": [
+  {
+   "at": "2026-12-15T23:21:00.978Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "same_item",
+       "text": "Does record {rid} refer to exactly the {ref} — matching it in every identifying detail (every number, name and label) — rather than to a similar or neighbouring item that differs in any detail?"
+      }
+     ],
+     "flips": 68,
+     "train": {
+      "n": 272,
+      "acc": 0.7757352941176471,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.22549019607843138,
+      "underclaim": 0.1232876712328767
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7729885057471264,
+      "consistent": 0.3958333333333333,
+      "bases": 48,
+      "overclaim": 0.2248062015503876,
+      "underclaim": 0.22404371584699453
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "definite",
+       "text": "Is record {rid} a definite report by a responsible source, rather than something marked as unconfirmed, a guess, 'probably', or hearsay?"
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.5183823529411765,
+      "consistent": 0.025,
+      "bases": 40,
+      "overclaim": 0.27450980392156865,
+      "underclaim": 0.3835616438356164
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.5890804597701149,
+      "consistent": 0.10416666666666667,
+      "bases": 48,
+      "overclaim": 0.24031007751937986,
+      "underclaim": 0.3224043715846995
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record report {sought} for exactly the {ref} — the same item in every identifying detail (every number, name and label), not a similar or neighbouring item — and is it that kind of record?"
+      }
+     ],
+     "flips": 68,
+     "train": {
+      "n": 272,
+      "acc": 0.7536764705882353,
+      "consistent": 0.225,
+      "bases": 40,
+      "overclaim": 0.24509803921568626,
+      "underclaim": 0.13013698630136986
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7816091954022989,
+      "consistent": 0.3125,
+      "bases": 48,
+      "overclaim": 0.21705426356589147,
+      "underclaim": 0.15300546448087432
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:21:48.539Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "states_value",
+       "text": "Does record {rid} itself state the value the question asks for (one of the listed answers, or a figure that decides it) for the {ref}, rather than only linking the {ref} to some other item or mentioning an answer in passing?"
+      }
+     ],
+     "flips": 13,
+     "train": {
+      "n": 272,
+      "acc": 0.8051470588235294,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.1568627450980392,
+      "underclaim": 0.17123287671232876
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8103448275862069,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.18604651162790697,
+      "underclaim": 0.18032786885245902
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record report {sought} for the {ref} itself? Be strict about the kind of record: a schedule, plan, booking or forecast reports what was planned or expected, not what actually happened; a log or confirmed report of the event reports what actually happened. Answer no if the record is a different kind from {sought}, or is about something else."
+      }
+     ],
+     "error": "bears: uses the domain word \"booking\" — questions must be general"
+    },
+    {
+     "edits": [
+      {
+       "op": "set_ref_form",
+       "form": "set"
+      },
+      {
+       "op": "set_ref_member",
+       "text": "Is {m} the exact item the question is about — matching every identifying detail the question gives — or the item the records directly tie the question's subject to? Answer no for items that merely look similar or differ in any detail."
+      }
+     ],
+     "flips": 9,
+     "train": {
+      "n": 272,
+      "acc": 0.7463235294117647,
+      "consistent": 0.275,
+      "bases": 40,
+      "overclaim": 0.12745098039215685,
+      "underclaim": 0.2534246575342466
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7873563218390804,
+      "consistent": 0.375,
+      "bases": 48,
+      "overclaim": 0.18604651162790697,
+      "underclaim": 0.22404371584699453
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  },
+  {
+   "at": "2026-12-15T23:27:53.256Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_world",
+       "member": "Do the records tie the question's subject to {m} — as the specific item it is assigned to, holds, uses or belongs to — so that answering the question requires knowing about {m}? Answer no if {m} is the subject itself, merely resembles a tied item, or is not tied to the subject by any record.",
+       "condition": "the question's subject is tied to {w}, so the answer is whatever the records establish about {w}"
+      }
+     ],
+     "flips": 1,
+     "train": {
+      "n": 272,
+      "acc": 0.7279411764705882,
+      "consistent": 0.225,
+      "bases": 40,
+      "overclaim": 0.24509803921568626,
+      "underclaim": 0.2534246575342466
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.75,
+      "consistent": 0.3958333333333333,
+      "bases": 48,
+      "overclaim": 0.24806201550387597,
+      "underclaim": 0.23497267759562843
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_world",
+       "member": "Do the records tie the question's subject to {m} — as the specific item it is assigned to, holds, uses or belongs to — so that answering the question requires knowing about {m}? Answer no if {m} is the subject itself, merely resembles a tied item, or is not tied to the subject by any record.",
+       "condition": "the question's subject is tied to {w}, so the answer is whatever the records establish about {w}"
+      },
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 11,
+     "train": {
+      "n": 272,
+      "acc": 0.7132352941176471,
+      "consistent": 0.225,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.4589041095890411
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7298850574712644,
+      "consistent": 0.3125,
+      "bases": 48,
+      "overclaim": 0.14728682170542637,
+      "underclaim": 0.366120218579235
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 10,
+     "train": {
+      "n": 272,
+      "acc": 0.7720588235294118,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.3493150684931507
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7729885057471264,
+      "consistent": 0.3541666666666667,
+      "bases": 48,
+      "overclaim": 0.12403100775193798,
+      "underclaim": 0.30601092896174864
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": null
+  },
+  {
+   "at": "2026-12-15T23:30:45.025Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "firsthand",
+       "text": "If the question asks what actually happened, is record {rid} a definite report of the event itself (a log, confirmation, sighting or count made at or after the event) rather than a schedule, plan, announcement, reminder, forecast, guess or unconfirmed claim? If the question does not ask what actually happened, answer yes unless the record is only a guess or unconfirmed claim."
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.7647058823529411,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.10784313725490197,
+      "underclaim": 0.273972602739726
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8189655172413793,
+      "consistent": 0.3125,
+      "bases": 48,
+      "overclaim": 0.11627906976744186,
+      "underclaim": 0.18032786885245902
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "not_guess",
+       "text": "Is record {rid} stated as definite fact, rather than marked as a guess, 'probably', 'might', 'thinks', unconfirmed, or hearsay?"
+      }
+     ],
+     "flips": 0,
+     "train": {
+      "n": 272,
+      "acc": 0.7830882352941176,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.1568627450980392,
+      "underclaim": 0.17123287671232876
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.7816091954022989,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.18604651162790697,
+      "underclaim": 0.20218579234972678
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "evidence_of_event",
+       "text": "When the question asks where, when or how something actually happened: is record {rid} evidence recorded from the event itself, not an arrangement or intention set up in advance (even a revised one)? Answer yes for any record when the question is not about what actually happened."
+      }
+     ],
+     "flips": 8,
+     "train": {
+      "n": 272,
+      "acc": 0.8014705882352942,
+      "consistent": 0.35,
+      "bases": 40,
+      "overclaim": 0.10784313725490197,
+      "underclaim": 0.273972602739726
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8563218390804598,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.10077519379844961,
+      "underclaim": 0.17486338797814208
+     },
+     "accepted": true
+    }
+   ],
+   "accepted": 2
+  },
+  {
+   "at": "2026-12-15T23:31:56.764Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record report, for the {ref} itself, either {sought} or what actually happened (a report of what actually happened outranks any plan or expectation)? Answer no if it is about something else or is a different kind of record."
+      }
+     ],
+     "flips": 13,
+     "train": {
+      "n": 272,
+      "acc": 0.7647058823529411,
+      "consistent": 0.25,
+      "bases": 40,
+      "overclaim": 0.20588235294117646,
+      "underclaim": 0.2534246575342466
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8390804597701149,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.13178294573643412,
+      "underclaim": 0.16939890710382513
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "not_outranked",
+       "text": "If record {rid} only reports what was planned, scheduled or expected for the {ref}, is there NO other record reporting what actually happened to that same {ref}? Answer yes if record {rid} itself reports what actually happened."
+      }
+     ],
+     "flips": 5,
+     "train": {
+      "n": 272,
+      "acc": 0.44485294117647056,
+      "consistent": 0,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.8287671232876712
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.5057471264367817,
+      "consistent": 0,
+      "bases": 48,
+      "overclaim": 0.05426356589147287,
+      "underclaim": 0.6994535519125683
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record report, for the {ref} itself, either {sought} or what actually happened (a report of what actually happened outranks any plan or expectation)? Answer no if it is about something else or is a different kind of record."
+      },
+      {
+       "op": "add_check",
+       "id": "not_outranked",
+       "text": "If record {rid} only reports what was planned, scheduled or expected for the {ref}, is there NO other record reporting what actually happened to that same {ref}? Answer yes if record {rid} itself reports what actually happened."
+      }
+     ],
+     "flips": 13,
+     "train": {
+      "n": 272,
+      "acc": 0.4338235294117647,
+      "consistent": 0,
+      "bases": 40,
+      "overclaim": 0.12745098039215685,
+      "underclaim": 0.8013698630136986
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.5,
+      "consistent": 0,
+      "bases": 48,
+      "overclaim": 0.07751937984496124,
+      "underclaim": 0.6939890710382514
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": null
+  },
+  {
+   "at": "2026-12-15T23:33:18.860Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record give information about the {ref} itself that bears on answering the question — not about something else that merely resembles it?"
+      }
+     ],
+     "flips": 15,
+     "train": {
+      "n": 272,
+      "acc": 0.7977941176470589,
+      "consistent": 0.275,
+      "bases": 40,
+      "overclaim": 0.2647058823529412,
+      "underclaim": 0.17123287671232876
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8448275862068966,
+      "consistent": 0.375,
+      "bases": 48,
+      "overclaim": 0.20930232558139536,
+      "underclaim": 0.12021857923497267
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "drop_check",
+       "id": "evidence_of_event"
+      },
+      {
+       "op": "add_check",
+       "id": "event_evidence",
+       "text": "Only if the question explicitly asks what actually happened: is record {rid} evidence recorded from the event itself, rather than an arrangement or intention set up in advance (even a revised one)? For every other question, answer yes."
+      }
+     ],
+     "flips": 0,
+     "train": {
+      "n": 272,
+      "acc": 0.8014705882352942,
+      "consistent": 0.35,
+      "bases": 40,
+      "overclaim": 0.10784313725490197,
+      "underclaim": 0.273972602739726
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8591954022988506,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.10852713178294573,
+      "underclaim": 0.16393442622950818
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_ref_form",
+       "form": "set"
+      },
+      {
+       "op": "set_ref_member",
+       "text": "Is {m} the item the question's answer depends on — either named in the question with exactly the same identifying details, or tied by the records to the person or thing the question names? Answer no for items that merely resemble these."
+      }
+     ],
+     "flips": 7,
+     "train": {
+      "n": 272,
+      "acc": 0.7941176470588235,
+      "consistent": 0.35,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.3287671232876712
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8505747126436781,
+      "consistent": 0.4166666666666667,
+      "bases": 48,
+      "overclaim": 0.046511627906976744,
+      "underclaim": 0.23497267759562843
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": null
+  },
+  {
+   "at": "2026-12-15T23:34:10.753Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record give information about the {ref} itself that bears on answering the question — not about something else that merely resembles it?"
+      },
+      {
+       "op": "set_combine",
+       "mode": "agree"
+      }
+     ],
+     "flips": 17,
+     "train": {
+      "n": 272,
+      "acc": 0.7977941176470589,
+      "consistent": 0.325,
+      "bases": 40,
+      "overclaim": 0.17647058823529413,
+      "underclaim": 0.2328767123287671
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8275862068965517,
+      "consistent": 0.3125,
+      "bases": 48,
+      "overclaim": 0.14728682170542637,
+      "underclaim": 0.17486338797814208
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record give information about the {ref} itself that bears on answering the question — not about something else that merely resembles it?"
+      },
+      {
+       "op": "add_check",
+       "id": "not_guess",
+       "text": "Is record {rid} stated as definite fact, rather than marked as a guess, 'probably', 'might', 'thinks', unconfirmed, or hearsay?"
+      }
+     ],
+     "flips": 15,
+     "train": {
+      "n": 272,
+      "acc": 0.7941176470588235,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.21568627450980393,
+      "underclaim": 0.17123287671232876
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8505747126436781,
+      "consistent": 0.3541666666666667,
+      "bases": 48,
+      "overclaim": 0.13178294573643412,
+      "underclaim": 0.12021857923497267
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "set_bears",
+       "text": "Under this interpretation: does the record state, about the {ref} itself, a definite fact that bears on answering the question — not a guess or unconfirmed claim, and not about something else that merely resembles it?"
+      }
+     ],
+     "flips": 15,
+     "train": {
+      "n": 272,
+      "acc": 0.7867647058823529,
+      "consistent": 0.3,
+      "bases": 40,
+      "overclaim": 0.21568627450980393,
+      "underclaim": 0.1780821917808219
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8419540229885057,
+      "consistent": 0.2708333333333333,
+      "bases": 48,
+      "overclaim": 0.13953488372093023,
+      "underclaim": 0.12568306010928962
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": null
+  },
+  {
+   "at": "2026-12-15T23:34:43.534Z",
+   "candidates": [
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "right_subject",
+       "text": "Is the {ref} really what the question asks about — either named in the question with exactly the same identifying details (every number, name and label), or tied by the records to the person or thing the question names — rather than a similar item that differs in some detail? (Record {rid} is kept only if so.)"
+      }
+     ],
+     "flips": 2,
+     "train": {
+      "n": 272,
+      "acc": 0.8051470588235294,
+      "consistent": 0.375,
+      "bases": 40,
+      "overclaim": 0.08823529411764706,
+      "underclaim": 0.2808219178082192
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8591954022988506,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.09302325581395349,
+      "underclaim": 0.17486338797814208
+     },
+     "accepted": true
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "right_subject",
+       "text": "Does the question itself name the {ref} with exactly the same identifying details — or, if the question names a person or thing only indirectly, do the records tie the {ref} to it? Answer no if the {ref} merely resembles what the question names. (This decides whether record {rid} can be used.)"
+      }
+     ],
+     "flips": 4,
+     "train": {
+      "n": 272,
+      "acc": 0.8161764705882353,
+      "consistent": 0.4,
+      "bases": 40,
+      "overclaim": 0.06862745098039216,
+      "underclaim": 0.273972602739726
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8563218390804598,
+      "consistent": 0.4583333333333333,
+      "bases": 48,
+      "overclaim": 0.10077519379844961,
+      "underclaim": 0.17486338797814208
+     },
+     "accepted": false
+    },
+    {
+     "edits": [
+      {
+       "op": "add_check",
+       "id": "right_subject",
+       "text": "Comparing the {ref} with what the question asks about: do they match in every identifying detail, or is the {ref} the specific item the records assign to what the question names? Answer no if any number, name or label differs. (Applies to record {rid}.)"
+      }
+     ],
+     "flips": 5,
+     "train": {
+      "n": 272,
+      "acc": 0.7683823529411765,
+      "consistent": 0.275,
+      "bases": 40,
+      "overclaim": 0.058823529411764705,
+      "underclaim": 0.3424657534246575
+     },
+     "dev": {
+      "n": 348,
+      "acc": 0.8505747126436781,
+      "consistent": 0.4375,
+      "bases": 48,
+      "overclaim": 0.06201550387596899,
+      "underclaim": 0.1912568306010929
+     },
+     "accepted": false
+    }
+   ],
+   "accepted": 0
+  }
+ ]
+}

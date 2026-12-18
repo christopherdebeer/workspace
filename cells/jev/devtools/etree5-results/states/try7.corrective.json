@@ -1,0 +1,5 @@
+[
+ [{"op":"add_check","id":"not_link","text":"Does record {rid} report a property, measure or outcome of the {ref} itself, rather than only saying which other thing the {ref} is assigned to, linked to, held by or associated with?"}],
+ [{"op":"drop_check","id":"states_value"},{"op":"add_check","id":"gives_fact","text":"Does record {rid} itself state the specific fact needed to settle the question for the {ref} (such as a location, time, amount or outcome), rather than only mentioning the {ref} or saying which other thing it is linked or assigned to?"}],
+ [{"op":"add_check","id":"not_link","text":"Does record {rid} report a property, measure or outcome of the {ref} itself, rather than only saying which other thing the {ref} is assigned to, linked to, held by or associated with?"},{"op":"add_check","id":"definite","text":"Does record {rid} state its information definitely, rather than hedging it (unconfirmed, probably, may have, someone thinks, entry missing)?"}]
+]

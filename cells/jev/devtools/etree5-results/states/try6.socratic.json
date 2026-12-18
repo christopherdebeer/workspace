@@ -1,0 +1,26 @@
+[
+ [
+  {
+   "op": "drop_check",
+   "id": "states_kind"
+  },
+  {
+   "op": "add_check",
+   "id": "kind_or_premise",
+   "text": "Does record {rid} report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected), and either give a value that answers the question or supply a fact needed to work the answer out? Answer no if it reports a different kind of fact, or contributes nothing to the answer."
+  }
+ ],
+ [
+  {
+   "op": "set_ref_member",
+   "text": "Is {m} an item whose value the question asks about: either the item the question names directly, or an item that a record explicitly and specifically ties to what the question names (if records tie several such items, each counts)? Answer no if {m} is a person or party, an entity that only points to such an item, or an item that merely shares some details with the named one (a similar name, number, time, day or destination) without a record tying them."
+  }
+ ],
+ [
+  {
+   "op": "add_check",
+   "id": "kind_or_premise",
+   "text": "Does record {rid} report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected), and either give a value that answers the question or supply a fact needed to work the answer out? Answer no if it reports a different kind of fact, or contributes nothing to the answer."
+  }
+ ]
+]

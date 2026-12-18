@@ -1,0 +1,6 @@
+[
+ [{"op":"add_check","id":"states_kind","text":"In its own words, does record {rid} give a value for the question and report the kind of fact this interpretation seeks (what actually happened, versus what was planned, scheduled or expected)? Answer no if the record gives no such value, or reports a different kind of fact."}],
+ [{"op":"set_ref_form","form":"set"},
+  {"op":"set_ref_member","text":"Is {m} an item whose value the question asks about: either the item the question names directly, or an item the records link to what the question names (if the records link several such items, each counts)? Answer no for a person, code or other entity that only points to such an item, and for unrelated or merely similar items."}],
+ [{"op":"set_combine","mode":"commit"}]
+]

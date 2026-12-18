@@ -1,0 +1,5 @@
+[
+ [{"op":"add_check","id":"same_item","text":"Is record {rid} about exactly the same item as {ref} — with every identifying detail in the record (name, number, code, time, label) matching, rather than a similar or neighbouring item that differs in any one detail? If the record is about something else that {ref} is linked to, answer yes only if the link to {ref} is stated in the records."}],
+ [{"op":"add_check","id":"definite","text":"Does record {rid} state its information definitely, rather than hedging it (unconfirmed, probably, may have, someone thinks, log entry missing)?"}],
+ [{"op":"add_check","id":"same_item","text":"Is record {rid} about exactly the same item as {ref} — with every identifying detail in the record (name, number, code, time, label) matching, rather than a similar or neighbouring item that differs in any one detail? If the record is about something else that {ref} is linked to, answer yes only if the link to {ref} is stated in the records."},{"op":"add_check","id":"definite","text":"Does record {rid} state its information definitely, rather than hedging it (unconfirmed, probably, may have, someone thinks, log entry missing)?"}]
+]
