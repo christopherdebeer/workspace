@@ -25,14 +25,18 @@ EPOCHS = int(sys.argv[4]) if len(sys.argv) > 4 else 12
 SEED = int(os.environ.get('SIMCAP_TRAIN_SEED', '1'))
 STILL_WEIGHT = float(os.environ.get('SIMCAP_STILL_WEIGHT', '1'))   # variant 'still': weight of the temporal-change loss
 torch.manual_seed(SEED); np.random.seed(SEED); torch.set_num_threads(int(os.environ.get('THREADS', '4')))
-NIN, NOUT, HZ = 10, 39, 25
+# SIMCAP_EXTRA=ref20[,ref40] (2026-12-18): extra magnetometers on the package (layoutbench-gen SIMCAP_REFMAG), read
+# from <shard>.ref<D>.f32 [S,T,3] µT and appended to the 10 inputs (scaled like the palm sensor). For controls only:
+# the final hardware is one sensor.
+EXTRA = [e for e in os.environ.get('SIMCAP_EXTRA', '').split(',') if e]
+NIN, NOUT, HZ = 10 + 3 * len(EXTRA), 39, 25
 FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
 
 def load(split):
     metas = sorted(glob.glob(f'{DATA}/{split}-*.json')); X, Y, V, B3n, B3e, sess = [], [], [], [], [], []
     for m in metas:
         j = json.load(open(m)); base = m[:-5]; T = j['sessions'][0]['T']; S = len(j['sessions'])
-        X.append(np.fromfile(base + '.X.f32', np.float32).reshape(S, T, NIN)); Y.append(np.fromfile(base + '.Y.f32', np.float32).reshape(S, T, NOUT))
+        X.append(np.concatenate([np.fromfile(base + '.X.f32', np.float32).reshape(S, T, 10)] + [np.fromfile(f'{base}.{e}.f32', np.float32).reshape(S, T, 3) for e in EXTRA], -1)); Y.append(np.fromfile(base + '.Y.f32', np.float32).reshape(S, T, NOUT))
         V.append(np.fromfile(base + '.valid.u8', np.uint8).reshape(S, T)); sess += j['sessions']
         if os.path.exists(base + '.b3nominal.f32'):
             B3n.append(np.fromfile(base + '.b3nominal.f32', np.float32).reshape(S, T, 5)); B3e.append(np.fromfile(base + '.b3exact.f32', np.float32).reshape(S, T, 5))
@@ -41,7 +45,7 @@ def load(split):
     return out
 
 def norm_in(X, imuonly=False):
-    Z = np.concatenate([X[..., 0:3] / 100, X[..., 3:6] / 100, X[..., 6:9] / 9.81, X[..., 9:10]], -1).astype(np.float32)
+    Z = np.concatenate([X[..., 0:3] / 100, X[..., 3:6] / 100, X[..., 6:9] / 9.81, X[..., 9:10], X[..., 10:] / 100], -1).astype(np.float32)
     if imuonly: Z[..., 0:3] = 0; Z[..., 9] = 0
     return Z
 

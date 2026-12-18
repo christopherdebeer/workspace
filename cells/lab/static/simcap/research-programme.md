@@ -229,3 +229,11 @@ Decision: the One sensor view runs the strap-trained mixed model (weights ee736e
 - **SYNTHETIC_EXECUTED** · Model ee736e4c… reproduced the ring movement at median gain +0.75 during a coordinated motion and −0.12 in isolation on the same 48 fixed rigs. Reversal occurred on 42/48 fixed and 41/48 strap trials. With 48 new rigs and a changed movement, isolated median gain was −0.034 [−0.120, +0.114]. Weak response replicated. The sign depended on the challenge.
 - **Scope correction** · The 0.095 unfamiliar-activity result belongs to mix-A. The wear model on unfamiliar activities with strap slip remains untested. Fit the conversion statistics and pose prior inside each training fold. Site A is palmar in this benchmark. Dorsal describes the finger magnets.
 - **Decision** · Retain the existing model as baseline. No change to the demo or hardware. **PROPOSED** · Report independent response and off-target motion alongside natural-motion error. Remove rig, heading and starting-pose knowledge one at a time from the successful template control to measure calibration requirements. The control had privileged information and a finite set of candidate movements.
+
+## 18 December 2026 · Owner decisions; review corrections; motion context
+[Corrections note](/simcap/a/2026-12-18-review-corrections.md).
+- **Owner decisions.** Final hardware: one sensor package (more sensors allowed as experimental controls). Goal: five-finger pose accuracy.
+- **Accepted** all nine corrections from the independent-finger review after checking code: palm-side sensor; whole-database mapping constants (small thumb offset); static KIN-MUS poses in scripted data; event rate; strap confound; scope of .095; demo gaps; fade quantity; the last joint unobserved.
+- **New.** The live model's attribution depends on recent motion style. After single-finger motion, isolated ring +.28 but all-five .23; after whole-hand motion, ring −.05 and all-five .70–.79. One sensor cannot separate these; the prior decides.
+
+Decision: five-finger accuracy from one sensor is judged on two scorecards: natural motion on unseen people and activities, and matched movements against an ideal-observer ceiling. Next: two-sensor control and ideal-observer reference (running); then single-sensor levers (magnet layout and polarity; history; real-motion and strap demo mode).

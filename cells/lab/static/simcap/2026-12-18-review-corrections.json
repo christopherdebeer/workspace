@@ -1,0 +1,502 @@
+{
+ "date": "2026-12-18",
+ "note": "2026-12-18-review-corrections.md",
+ "historyContext": {
+  "method": "independent-fingers replay kit (devtools/probe.mjs, seeds 490000-490047, fixed package), with PRE seconds of earlier motion from the layout benchmark's poses() (family FAM) blended into the 1 s open-to-base ramp; response = (after - hold after)/true change; medians over 48 rigs, rig bootstrap 4000",
+  "runs": {
+   "none": {
+    "isolated": {
+     "thumb": [
+      0.629,
+      [
+       0.47,
+       0.756
+      ]
+     ],
+     "index": [
+      0.604,
+      [
+       0.524,
+       0.681
+      ]
+     ],
+     "middle": [
+      0.107,
+      [
+       0.088,
+       0.132
+      ]
+     ],
+     "ring": [
+      -0.122,
+      [
+       -0.167,
+       -0.093
+      ]
+     ],
+     "little": [
+      0.669,
+      [
+       0.526,
+       0.809
+      ]
+     ]
+    },
+    "together_median_over_fingers": 0.727,
+    "together_ci": [
+     0.514,
+     0.833
+    ],
+    "identified": [
+     0.792,
+     0.604,
+     0.521,
+     0.0,
+     0.979
+    ],
+    "matrix": [
+     [
+      0.629,
+      -0.179,
+      -0.178,
+      -0.097,
+      -0.054
+     ],
+     [
+      0.198,
+      0.604,
+      0.471,
+      0.473,
+      0.358
+     ],
+     [
+      -0.027,
+      -0.015,
+      0.107,
+      0.038,
+      0.089
+     ],
+     [
+      0.031,
+      -0.032,
+      -0.195,
+      -0.122,
+      -0.276
+     ],
+     [
+      0.048,
+      0.124,
+      0.339,
+      0.333,
+      0.669
+     ],
+     [
+      0.498,
+      0.608,
+      0.6,
+      0.747,
+      0.87
+     ]
+    ]
+   },
+   "structured10s": {
+    "isolated": {
+     "thumb": [
+      0.428,
+      [
+       0.338,
+       0.695
+      ]
+     ],
+     "index": [
+      0.505,
+      [
+       0.36,
+       0.633
+      ]
+     ],
+     "middle": [
+      0.09,
+      [
+       0.054,
+       0.119
+      ]
+     ],
+     "ring": [
+      -0.047,
+      [
+       -0.121,
+       -0.022
+      ]
+     ],
+     "little": [
+      0.606,
+      [
+       0.513,
+       0.693
+      ]
+     ]
+    },
+    "together_median_over_fingers": 0.786,
+    "together_ci": [
+     0.579,
+     1.038
+    ],
+    "identified": [
+     0.396,
+     0.312,
+     0.562,
+     0.021,
+     0.917
+    ],
+    "matrix": [
+     [
+      0.428,
+      -0.181,
+      -0.196,
+      0.316,
+      0.224
+     ],
+     [
+      0.143,
+      0.505,
+      0.211,
+      0.311,
+      0.249
+     ],
+     [
+      -0.011,
+      -0.025,
+      0.09,
+      -0.021,
+      0.042
+     ],
+     [
+      -0.023,
+      -0.008,
+      -0.146,
+      -0.047,
+      -0.158
+     ],
+     [
+      0.121,
+      0.126,
+      0.475,
+      0.458,
+      0.606
+     ],
+     [
+      0.502,
+      0.642,
+      0.821,
+      0.936,
+      0.962
+     ]
+    ]
+   },
+   "structured30s": {
+    "isolated": {
+     "thumb": [
+      0.538,
+      [
+       0.218,
+       0.632
+      ]
+     ],
+     "index": [
+      0.357,
+      [
+       0.316,
+       0.52
+      ]
+     ],
+     "middle": [
+      0.047,
+      [
+       0.027,
+       0.07
+      ]
+     ],
+     "ring": [
+      -0.048,
+      [
+       -0.088,
+       -0.027
+      ]
+     ],
+     "little": [
+      0.549,
+      [
+       0.37,
+       0.661
+      ]
+     ]
+    },
+    "together_median_over_fingers": 0.7,
+    "together_ci": [
+     0.554,
+     0.745
+    ],
+    "identified": [
+     0.417,
+     0.333,
+     0.417,
+     0.062,
+     0.958
+    ],
+    "matrix": [
+     [
+      0.538,
+      -0.288,
+      -0.434,
+      0.382,
+      0.265
+     ],
+     [
+      0.23,
+      0.357,
+      0.287,
+      0.146,
+      0.132
+     ],
+     [
+      -0.009,
+      -0.02,
+      0.047,
+      -0.034,
+      0.017
+     ],
+     [
+      -0.018,
+      -0.006,
+      -0.143,
+      -0.048,
+      -0.143
+     ],
+     [
+      0.093,
+      0.087,
+      0.429,
+      0.377,
+      0.549
+     ],
+     [
+      0.499,
+      0.48,
+      0.729,
+      0.796,
+      0.819
+     ]
+    ]
+   },
+   "sparse30s": {
+    "isolated": {
+     "thumb": [
+      0.664,
+      [
+       0.432,
+       0.749
+      ]
+     ],
+     "index": [
+      0.567,
+      [
+       0.456,
+       0.672
+      ]
+     ],
+     "middle": [
+      0.199,
+      [
+       0.163,
+       0.249
+      ]
+     ],
+     "ring": [
+      0.282,
+      [
+       0.232,
+       0.35
+      ]
+     ],
+     "little": [
+      0.518,
+      [
+       0.345,
+       0.773
+      ]
+     ]
+    },
+    "together_median_over_fingers": 0.228,
+    "together_ci": [
+     0.248,
+     0.34
+    ],
+    "identified": [
+     0.542,
+     0.667,
+     0.708,
+     0.75,
+     0.688
+    ],
+    "matrix": [
+     [
+      0.664,
+      -0.116,
+      -0.292,
+      0.102,
+      0.083
+     ],
+     [
+      0.052,
+      0.567,
+      -0.06,
+      0.068,
+      0.094
+     ],
+     [
+      0.029,
+      -0.079,
+      0.199,
+      -0.182,
+      0.004
+     ],
+     [
+      0.002,
+      0.012,
+      -0.177,
+      0.282,
+      -0.134
+     ],
+     [
+      -0.004,
+      0.095,
+      0.008,
+      -0.277,
+      0.518
+     ],
+     [
+      0.306,
+      0.434,
+      -0.044,
+      -0.087,
+      0.523
+     ]
+    ]
+   }
+  },
+  "patchToReplayKitProbe": "--- devtools/probe.mjs\n+++ devtools/probe-long.mjs\n@@ -177,16 +177,20 @@\n for(let i=0;i<48;i++){\n   const s=singleSession(490000+i,{side:'dorsal'});\n   const r=rng(s.seed+27031), rig={config:s.rig,size:.88+.24*r(),length:Array.from({length:5},()=>.94+.12*r()),mounts:s.mounts};\n-  const n=125,att=Array.from({length:n},(_,k)=>s.wrist.map(w=>w.bias+w.amp*Math.sin(2*Math.PI*w.f*k/HZ+w.phase)));\n+  const PRE=+(process.env.PRE||0)*HZ, pre=PRE?poses(s,process.env.FAM||'random',PRE/HZ+1).poses.slice(0,PRE):[];\n+  const n=125+PRE,att=Array.from({length:n},(_,k)=>s.wrist.map(w=>w.bias+w.amp*Math.sin(2*Math.PI*w.f*k/HZ+w.phase)));\n   const ins=imuTrack(att,HZ,s.seed*31+5);\n   const ramp=u=>{u=Math.min(1,Math.max(0,u));return u**3*(10-15*u+6*u*u)};\n   const base=Array.from({length:5},()=>.34+.12*r()), move=i%2?.30:-.30;\n   for(let j=-1;j<=5;j++){\n-    const P=att.map((_,k)=>synergy(base.map((b,f)=>.05+(b-.05)*ramp((k-25)/25)+(j===f||j===5?move:0)*ramp((k-75)/25))));\n+    const last=PRE?pre[PRE-1]:null;\n+    const P=att.map((_,k)=>{ if(k<PRE) return pre[k]; const kk=k-PRE;\n+      const tgt=synergy(base.map((b,f)=>.05+(b-.05)*ramp((kk-25)/25)+(j===f||j===5?move:0)*ramp((kk-75)/25)));\n+      if(!PRE) return tgt; const w=ramp(kk/25); return tgt.map((v,q)=>last[q]+(v-last[q])*w); });\n     const {at}=packagePath(s,rig,P,ins),imu=wornImu(att,ins,at), R=render(s,rig,P,'dorsal',{att,imu,at});\n     const out=mdl.run(P.map((_,k)=>R.X.subarray(k*10,k*10+10)));\n     const avg=(k0,field)=>base.map((_,f)=>out.slice(k0,k0+12).reduce((a,o)=>a+o[field][f]/12,0));\n-    results.push({i,j,base,move,before:avg(63,'flexion'),after:avg(113,'flexion'),sd:avg(113,'sd'),bad:R.valid.filter(x=>!x).length});\n+    results.push({i,j,base,move,before:avg(PRE+63,'flexion'),after:avg(PRE+113,'flexion'),sd:avg(PRE+113,'sd'),bad:R.valid.filter(x=>!x).length});\n   }\n }\n writeFileSync(process.env.OUT,JSON.stringify(results))\n",
+  "commands": [
+   "PRE=0 OUT=long-0.json node devtools/probe-long.mjs",
+   "PRE=10 FAM=structured OUT=long-structured-10.json node devtools/probe-long.mjs",
+   "PRE=30 FAM=structured OUT=long-structured-30.json node devtools/probe-long.mjs",
+   "PRE=30 FAM=sparse OUT=long-sparse-30.json node devtools/probe-long.mjs",
+   "(PRE=0 reproduces the archived standard.json scores exactly)"
+  ]
+ },
+ "eventRateCorrected": {
+  "realMotion": {
+   "perHour": 813.5,
+   "events": 1261,
+   "pairs": 1946,
+   "otherFingerTravel": {
+    "p25": 0.464,
+    "median": 0.577,
+    "p75": 0.718
+   },
+   "share": {
+    "heldUnder02": 0.0,
+    "heldUnder05": 0.001,
+    "small08to20": 0.017,
+    "over20": 0.98,
+    "over40": 0.842
+   }
+  },
+  "unseenSubjects": {
+   "perHour": 676.2,
+   "events": 293,
+   "pairs": 450,
+   "otherFingerTravel": {
+    "p25": 0.476,
+    "median": 0.596,
+    "p75": 0.746
+   },
+   "share": {
+    "heldUnder02": 0.0,
+    "heldUnder05": 0.0,
+    "small08to20": 0.02,
+    "over20": 0.978,
+    "over40": 0.851
+   }
+  },
+  "syntheticAll": {
+   "v1test": {
+    "perHour": 2996.4,
+    "events": 7591,
+    "pairs": 11441,
+    "otherFingerTravel": {
+     "p25": 0.362,
+     "median": 0.56,
+     "p75": 0.798
+    },
+    "share": {
+     "heldUnder02": 0.094,
+     "heldUnder05": 0.102,
+     "small08to20": 0.036,
+     "over20": 0.854,
+     "over40": 0.709
+    }
+   },
+   "heldOutBehaviourTest": {
+    "perHour": 2998.8,
+    "events": 7497,
+    "pairs": 11142,
+    "otherFingerTravel": {
+     "p25": 0.315,
+     "median": 0.521,
+     "p75": 0.756
+    },
+    "share": {
+     "heldUnder02": 0.1,
+     "heldUnder05": 0.116,
+     "small08to20": 0.056,
+     "over20": 0.811,
+     "over40": 0.667
+    }
+   },
+   "probe": {
+    "perHour": 485.2,
+    "events": 2426,
+    "pairs": 3766,
+    "otherFingerTravel": {
+     "p25": 0.0,
+     "median": 0.0,
+     "p75": 0.081
+    },
+    "share": {
+     "heldUnder02": 0.747,
+     "heldUnder05": 0.747,
+     "small08to20": 0.251,
+     "over20": 0.0,
+     "over40": 0.0
+    }
+   }
+  }
+ },
+ "mappingRefit": {
+  "env": "SIMCAP_KM_REF_SUBJECTS=1-14",
+  "testSubjectsThumbJointDiffDeg": {
+   "mean": [
+    1.6,
+    2.21,
+    2.03
+   ],
+   "p90": [
+    1.94,
+    2.48,
+    3.21
+   ]
+  },
+  "fingerJointsP99MaxDeg": 0.27
+ }
+}

@@ -61,7 +61,7 @@ def motion_stats(F, src=None, hz=HZ):
     out['speedAbs'] = {n: [round(float(np.percentile(np.abs(V[..., i]), q)), 3) for q in (50, 90, 99)] for i, n in enumerate(['thumb', 'index', 'middle', 'ring', 'little'])}
     out['movingShare'] = {n: round(float((np.abs(V[..., i]) > .25).mean()), 3) for i, n in enumerate(['thumb', 'index', 'middle', 'ring', 'little'])}
     out['adjacentVelocityCorr'] = {f'{a}-{b}': round(float(np.corrcoef(V[..., a].ravel(), V[..., b].ravel())[0, 1]), 3) for a, b in ((1, 2), (2, 3), (3, 4))}
-    W, L = int(.9 * hz), int(2 * hz); ev = []
+    W, L = int(.9 * hz), int(2 * hz); ev = []; nev = 0
     for s in range(F.shape[0]):
         for nb in range(1, 5):
             k, last = 0, -10 ** 9
@@ -69,6 +69,7 @@ def motion_stats(F, src=None, hz=HZ):
                 if src is not None and (src[s, k:k + W + L, 2] == 0).any(): k += 1; continue   # no events across a blend
                 d = F[s, k + W, nb] - F[s, k, nb]
                 if abs(d) >= .4 and k - last > L:
+                    nev += 1   # (2026-12-18: events counted once each; index and little have one neighbour, so pairs/2 undercounted)
                     for tg in (nb - 1, nb + 1):
                         if 1 <= tg <= 4:
                             tr = F[s, k:k + W + L, tg] - F[s, k, tg]
@@ -79,7 +80,7 @@ def motion_stats(F, src=None, hz=HZ):
     hrs = F.shape[0] * F.shape[1] / hz / 3600
     if len(ev):
         travel = ev[:, 3]
-        out['neighbourEvents'] = dict(perHour=round(len(ev) / 2 / hrs, 1), pairs=len(ev),
+        out['neighbourEvents'] = dict(perHour=round(nev / hrs, 1), events=nev, pairs=len(ev),
             otherFingerTravel=dict(p25=round(float(np.percentile(travel, 25)), 3), median=round(float(np.median(travel)), 3), p75=round(float(np.percentile(travel, 75)), 3)),
             share=dict(heldUnder02=round(float((travel < .02).mean()), 3), heldUnder05=round(float((travel < .05).mean()), 3),
                        small08to20=round(float(((travel >= .08) & (travel <= .2)).mean()), 3), over20=round(float((travel > .2).mean()), 3),
@@ -94,7 +95,10 @@ if __name__ == '__main__':
         K = np.atleast_2d(np.asarray(x.Kinematic_data, np.float64))
         if K.shape[1] != 18 or not np.isfinite(K).all(): continue
         rec.setdefault((int(x.Subject), int(x.ADL)), []).append((int(x.Phase), K))
-    allK = np.concatenate([K for v in rec.values() for _, K in v])
+    # SIMCAP_KM_REF_SUBJECTS=1-14 (2026-12-18): fit the mapping's percentiles and medians on those subjects only
+    # (default: the whole database, as every study before 18 December did)
+    rs = os.environ.get('SIMCAP_KM_REF_SUBJECTS'); lo, hi = map(int, rs.split('-')) if rs else (0, 10 ** 9)
+    allK = np.concatenate([K for (sj, _), v in rec.items() if lo <= sj <= hi for _, K in v])
     REF.update(p5=np.percentile(allK, 5, 0), p95=np.percentile(allK, 95, 0), med=np.median(allK, 0))
     if os.environ.get('SIMCAP_KM_ADLS'):
         keep = {int(a) for a in os.environ['SIMCAP_KM_ADLS'].split(',')}; rec = {k: v for k, v in rec.items() if k[1] in keep}
