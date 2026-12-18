@@ -255,3 +255,7 @@ Decision: five-finger accuracy from one sensor is judged on two scorecards: natu
 - **Aligned ring polarity is a large single-sensor lever**: natural motion −.012 (as much as a second sensor), isolated ring −.19 → +.30, history trade-off largely gone; index isolation weaker.
 
 Decision: PROPOSED bench candidate: aligned polarity (map physical markings first; check field headroom). No live change. Next: rig-knowledge ladder (exact rig → calibration → early wear → none) for both polarities; aligned polarity with strap, second seed and activity hold-out; bounded NeDO strap study (proposed).
+
+18 December 2026 · R06 · [Palmar skin and flexion folds](/simcap/a/2026-12-18-palmar-skin.md) · [proof](/simcap/a/2026-12-18-palmar-skin.jpg) · [checks](/simcap/a/2026-12-18-palmar-skin.json). Hand display only. Hardware vertices unchanged in 48 comparisons.
+
+18 December 2026 · R06 · [Thumb and little finger](/simcap/a/2026-12-18-thumb-pinky.md) · [proof](/simcap/a/2026-12-18-thumb-pinky.jpg) · [checks](/simcap/a/2026-12-18-thumb-pinky.json). Hand display only. Hardware unchanged in 48 comparisons.

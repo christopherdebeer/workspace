@@ -124,7 +124,10 @@ void main(){
     // (the rim light through the thin parts: fingers glow, the palm barely)
     float thin=M<.5?1.:.3, t=pow(clamp(dot(v,-normalize(rL+n*.45)),0.,1.),3.5)*thin*(.35+.65*ao);
     vec3 trans=RIM*vec3(1.,.28,.12)*t*.7;
-    col=alb*(diff+trans*.53)*(.42+.58*ao);
+    float volar=M<.5?smoothstep(-.08,.75,S.w):smoothstep(.04,.78,N.z);
+    // Softer light across thick palmar skin and the thumb web.
+    vec3 scatter=vec3(.34,.295,.26)*(.48+.52*ao);
+    col=alb*(mix(diff,diff*.73+scatter,volar)+trans*.53)*(.42+.58*ao);
     // The palm has thick, matte stratum corneum. Dorsal skin carries a narrower oil highlight.
     float palm=M>4.5?smoothstep(-.2,.7,N.z):.38;
     float rough=mix(.47,.58,palm);
@@ -148,6 +151,25 @@ void main(){
       col*=1.+(.48*grain+.72*back*border.x*border.y*crease)*face;
       col*=1.-face*fold*mix(.26,.09,back)*bell(x/6.);
       col*=vec3(1.)-joint*vec3(.048,.142,.13);
+      if(S.w>0.){
+        float pad=smoothstep(.06,.8,S.w);
+        float q=S.z+.013*x*x+.16*sin(.83*x+.15*S.y);
+        float creasePair=bell((q-.36)/.43)+.66*bell((q+1.66+.11*x)/.34);
+        float line=bell((q+.28)/.38);
+        col*=1.+pad*(.16*line-.34*creasePair)*bell(x/7.);
+        // Fingerprint loops run in local millimetres. Fade them below two pixels per period.
+        vec2 p=vec2(x+.65*sin(.24*S.y),S.z-9.);
+        p.x+=.26*p.y+.08*sin(.9*p.y);
+        float ridge=length(vec2(p.x,p.y-.78*min(0.,p.y)))+.12*p.x+.12*sin(.66*p.y+.34*p.x);
+        float detail=1.-smoothstep(.00010,.00023,pix);
+        float pulp=smoothstep(54.,64.,S.y)*smoothstep(1.,6.,S.z);
+        // The base fold travels with the moving loft. Values above 32 encode its length fraction.
+        if(S.z>32.){
+          float a=(S.z-34.55)*1.7-.012*x*x+.21*sin(.72*x);
+          col*=1.+pad*bell(x/7.)*(.095*bell((a+.63)/.44)-.21*bell(a/.52)-.16*bell((a-1.75)/.42));
+        }
+        col*=1.+pad*pulp*(.10+.093*detail*sin(12.6*ridge));
+      }
       if(equipped>.5){
         // The sweep centres the physical marker at 50 mm in rest coordinates.
         float band=abs(S.y-50.);
@@ -238,7 +260,18 @@ void main(){
     float bend=q.x+16.-.41*(q.y-8.)+.013*(q.y-8.)*(q.y-8.)+.31*sin(q.y*1.3);
     float life=bell(bend/.42)*bell((q.y-11.)/22.);
     float branch=bell((q.y-15.+.56*q.x-.005*q.x*q.x+.24*sin(.92*q.x))/.43)*bell((q.x-8.)/19.);
-    col*=1.-pal*(.12*c1+.18*c2+.12*c3+.37*life+.29*branch); }
+    // Branching transverse crease below the finger pads and a softer parallel fold.
+    float crossLine=q.y-53.+.33*q.x+.006*q.x*q.x+.35*sin(.66*q.x);
+    float crossFold=(.29*bell(crossLine/.45)+.14*bell((crossLine-2.+.08*q.x)/.36)
+        -.10*bell((crossLine+.64)/.47))*bell((q.x-3.)/19.);
+    float heel=bell((q.y+5.)/17.);
+    float trough=bell((q.y+19.+.15*q.x+.004*q.x*q.x)/2.1);
+    float flow=q.y+.017*(q.x-8.)*(q.x-8.)+.43*q.x+.2*sin(.57*q.x+.76*q.y);
+    float ridges=sin(11.9*flow)*(1.-smoothstep(.0001,.00024,pix));
+    float textureFlow=skinPatch(mirrorTile(vec2(.051*q.x+.023*q.y,.11*q.y+.001*q.x*q.x)),vec2(0.,1.));
+    col*=1.+pal*(.24*heel-.21*trough+.085*ridges+.62*textureFlow+.15*bell((q.y-54.)/12.)
+      -crossFold-.10*c1-.16*c2-.09*c3-.32*life-.27*branch);
+  }
   vec3 tl=toLinear(tint.rgb);
   col=mix(col,tl*(KEY*clamp((nk+.4)/1.4,0.,1.)*.45+hemi*.6),tint.a);
   float a=1.;
