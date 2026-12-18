@@ -5,25 +5,33 @@
 import {singleSession, singleFrames, trackSingle, singleCalibrationFrames, calibrateSingle, nominalRig} from './single.mjs';
 import {loadSeqModel} from './seqmodel.mjs';
 
-export const HZ = 50, SECONDS = 40, MODEL_ASSET = '2026-12-17-seqbench-gru-wear.json';   // scripted + real motion, half of it on the strap mount (2026-12-17 real-motion-controls note); before: 2026-12-17-seqbench-gru-real.json
-let model = null, loading = null;
-/** the learned estimator, loaded once per thread from the cell's assets (concurrent asks share one fetch) */
-export function ensureModel(assets) {
-  if (model) return Promise.resolve(model);
-  loading ??= (async () => { const r = await fetch(assets + MODEL_ASSET); if (!r.ok) throw Error(`${MODEL_ASSET}: HTTP ${r.status}`); return (model = loadSeqModel(await r.json())); })()
-    .catch((e) => { loading = null; throw e; });
-  return loading;
+export const HZ = 50, SECONDS = 40;
+// one learned estimator per ring polarity (each trained on its own polarity; the rings' pattern is fixed by the hardware)
+export const MODEL_ASSETS = {
+  current: '2026-12-17-seqbench-gru-wear.json',     // + + − + −: scripted + real motion, half of it on the strap mount (2026-12-17 real-motion-controls note)
+  aligned: '2026-12-18-seqbench-gru-aligned.json',  // + + + + +: the same recipe with every ring's north axis the same way (2026-12-18 aligned-polarity note)
+};
+export const MODEL_ASSET = MODEL_ASSETS.current;
+const models = {}, loading = {};
+/** the learned estimator for a polarity, loaded once per thread from the cell's assets (concurrent asks share one fetch) */
+export function ensureModel(assets, polarity = 'current') {
+  const name = MODEL_ASSETS[polarity] ?? MODEL_ASSET;
+  if (models[name]) return Promise.resolve(models[name]);
+  loading[name] ??= (async () => { const r = await fetch(assets + name); if (!r.ok) throw Error(`${name}: HTTP ${r.status}`); return (models[name] = loadSeqModel(await r.json())); })()
+    .catch((e) => { loading[name] = null; throw e; });
+  return loading[name];
 }
+const modelFor = (polarity = 'current') => models[MODEL_ASSETS[polarity] ?? MODEL_ASSET] ?? null;
 
 /** a session, then (unless `truthOnly`) the rig the estimator uses and the filter's estimate of every frame.
  *  `progress(stage, data)` is told as each part lands: 'frames' (the session plays from here), 'calibrating', 'tracking'. */
-export function run({seed, side, coupling, rig, truthOnly=false, awaitModel=false}, progress=()=>{}) {
-  const s = singleSession(seed, {side, coupling}), fr = singleFrames(s, {seconds: SECONDS, hz: HZ});
+export function run({seed, side, coupling, polarity='current', rig, truthOnly=false, awaitModel=false}, progress=()=>{}) {
+  const s = singleSession(seed, {side, coupling, polarity}), fr = singleFrames(s, {seconds: SECONDS, hz: HZ});
   progress('frames', {s, fr});
   if (truthOnly) return {};
   // (awaitModel: the weights are still on their way; the caller finishes with `pending()` once they land)
-  if (rig === 'learned' && awaitModel && !model) return {pending: () => learn(fr, progress)};
-  if (rig === 'learned') return learn(fr, progress);
+  if (rig === 'learned' && awaitModel && !modelFor(polarity)) return {pending: () => learn(fr, progress, polarity)};
+  if (rig === 'learned') return learn(fr, progress, polarity);
   let c = {...s.rig, mounts: s.mounts}, offset = s.sensors[0].offset, gain = s.sensors[0].gain, calibration = null;
   if (rig === 'calibrated') {
     progress('calibrating', {});
@@ -41,7 +49,7 @@ export function serve() {
     const {id, ...ask} = e.data;
     try {
       // the model's weights (2.6 MB) download while the session is simulated, and the session plays before they land
-      const learned = ask.rig === 'learned' && !ask.truthOnly, weights = learned && !model ? ensureModel(ask.assets) : null;
+      const learned = ask.rig === 'learned' && !ask.truthOnly, weights = learned && !modelFor(ask.polarity) ? ensureModel(ask.assets, ask.polarity) : null;
       weights?.catch(() => {});
       const out = run({...ask, awaitModel: !!weights}, (stage, data) => self.postMessage({id, stage, ...data}));
       if (out.pending) {
@@ -53,7 +61,8 @@ export function serve() {
   };
 }
 
-function learn(fr, progress) {
+function learn(fr, progress, polarity = 'current') {
+  const model = modelFor(polarity);
   if (!model) throw Error('learned estimator not loaded');
   progress('tracking', {calibration: null});
   const out = model.run(fr.map((f) => [...f.reading, ...f.gyro, ...f.accel, f.rail ? 1 : 0]), {every: Math.round(HZ / model.hz)});

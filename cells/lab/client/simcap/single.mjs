@@ -55,8 +55,8 @@ export function randomPose(cp, r, gauss){
 
 /** a session: base conditions (ring mounts, sensor offset and gain, wrist motion) from trajectory.session with the
  *  single sensor A, plus the hand's coupling and the IMU's seed */
-export function singleSession(seed, {side='palmar', coupling='natural'}={}){
-  return {...baseSession(seed,{layout:'A', side}), coupling};
+export function singleSession(seed, {side='palmar', coupling='natural', polarity='current'}={}){
+  return {...baseSession(seed,{layout:'A', side, polarity}), coupling, polarity};
 }
 
 const rotationOf=a=>rotation(...a);

@@ -17,12 +17,13 @@ const PLAY = 25;
 const OPTIONS = {
   hand: [['exact', 'exact synergy'], ['tight', 'tight'], ['natural', 'natural'], ['independent', 'independent fingers'], ['measured', 'measured (daily activities)']],
   rings: [['dorsal', 'back of finger'], ['palmar', 'palm side']],
+  polarity: [['current', 'mixed + + − + −'], ['aligned', 'aligned + + + + +']],
   rig: [['learned', 'learned model'], ['calibrated', 'filter · 12-pose routine'], ['nominal', 'filter · nominal rig'], ['exact', 'filter · rig known (oracle)']],
   seed: [101, 102, 103, 104].map((s) => [String(s), `session ${s}`]),
   gate: [['fade', 'fade uncertain fingers'], ['off', 'draw every finger alike']],
   compare: COMPARE,
 };
-const DEFAULTS = {hand: 'natural', rings: 'dorsal', rig: 'learned', seed: '101', gate: 'fade', compare: 'ghost'};
+const DEFAULTS = {hand: 'natural', rings: 'dorsal', polarity: 'current', rig: 'learned', seed: '101', gate: 'fade', compare: 'ghost'};
 const RIG_NOTE = {learned: 'learned model', calibrated: 'filter, calibrated rig', nominal: 'filter, nominal rig', exact: 'filter, oracle rig'};
 const RIG_SHORT = {learned: 'learned', calibrated: 'calibrated filter', nominal: 'nominal filter', exact: 'oracle filter'};   // (beside the error numbers, on one line)
 const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
@@ -55,7 +56,7 @@ export function startSingleStage(doc = document) {
     <div class="meters">${COORDS.map((n, j) => `<div class="meter" data-j="${j}"><span class="name">${n}</span><span class="bar"><i class="t"></i><i class="e"></i></span><span class="err">—</span></div>`).join('')}</div>
     <input class="scrub" type="range" min="0" max="${SECONDS * HZ - 1}" value="0" step="1" aria-label="Session time">`;
   sheetEl.querySelector('.body').innerHTML = `
-    <section><h3>Scenario</h3><div class="grid2">${select('hand', 'Hand')}${select('rings', 'Rings')}${select('rig', 'Estimator')}${select('seed', 'Session')}${select('gate', 'Uncertain fingers')}</div></section>
+    <section><h3>Scenario</h3><div class="grid2">${select('hand', 'Hand')}${select('rings', 'Rings')}${select('polarity', 'Ring polarity')}${select('rig', 'Estimator')}${select('seed', 'Session')}${select('gate', 'Uncertain fingers')}</div></section>
     ${compareSection}
     ${viewSection}
     <section><h3>Last 10 s</h3><canvas class="trace" aria-label="Thumb, index and grasp over the last ten seconds, true and estimated"></canvas>
@@ -64,6 +65,7 @@ export function startSingleStage(doc = document) {
     ${gpuProbeSection}
     <section class="about"><h3>What this is</h3>
       <p>The default estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions of scripted motion, 1 160 of real hand motion (KIN-MUS UJI daily activities, 14 people, replayed through the simulated sensor, half of them with the ring band slipping on a strap mount) and 600 more strap sessions, with unseen rigs, with a loss on how the hand changes as well as where it is (<a href="/simcap/a/2026-12-17-real-motion-training.md">real-motion training</a>, <a href="/simcap/a/2026-12-17-real-motion-controls.md">controls and wear</a>). It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. Fingers it is unsure of (σ above about .14) are drawn faint, fading to a quarter by σ .26; set “Uncertain fingers” to draw every finger alike. The fade tracks general uncertainty: it does not mark a still finger that is drifting because its neighbour moves, nor a small real movement the model missed (<a href="/simcap/a/2026-12-17-hold-or-move.md">probe</a>). It was trained with rings on the back of the fingers only. <a href="/simcap/a/2026-12-16-sequence-benchmark.md">Benchmark</a>.</p>
+      <p>Ring polarity is which way each ring's north face points. The mixed pattern (+ + − + −) was the original design; with every ring the same way round (+ + + + +) one sensor attributes movement to the right finger far more often, because the ring finger no longer reads as its neighbours moving the other way (<a href="/simcap/a/2026-12-18-polarity-and-second-sensor.md">polarity note</a>). Each polarity has its own learned model, trained on the same recipe. Each drawn magnet is marked + or − on its outward face (zoom in). Real rings would have to be built, or two of them flipped, to match.</p>
       <p>The filter: one magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error, tinted on the estimated fingers.</p>
       <p>The default rig is what a wearer would have: ring mounts, sensor offset and gain solved from a 12-pose routine. "Known exactly" is the oracle: the simulator's own rig, which no wearer has. Synthetic throughout: authored mounts, couplings and IMU noise; no hardware performance is claimed.</p>
       <p class="links"><a href="/simcap/a/2026-12-13-single-sensor.md">Method and results</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
@@ -95,7 +97,7 @@ export function startSingleStage(doc = document) {
   function ask() {
     const id = ++job; s = fr = est = estRig = calibration = null; phase = 'generating'; i = 0;
     bootStep(doc, 'simulating a 40-second session…');
-    const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, rig: opt.rig, truthOnly: preview, assets: doc.body.dataset.assets ?? ''};
+    const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, polarity: opt.polarity, rig: opt.rig, truthOnly: preview, assets: doc.body.dataset.assets ?? ''};
     if (worker) {
       if (busy) { worker.terminate(); worker = makeWorker(); }
       if (worker) { busy = true; worker.postMessage({id, ...a}); show(true); return; }
@@ -103,7 +105,7 @@ export function startSingleStage(doc = document) {
     show(true);
     setTimeout(async () => {
       try {
-        const weights = a.rig === 'learned' && !a.truthOnly ? ensureModel(a.assets) : null; weights?.catch(() => {});
+        const weights = a.rig === 'learned' && !a.truthOnly ? ensureModel(a.assets, a.polarity) : null; weights?.catch(() => {});
         const out = run({...a, awaitModel: !!weights}, (stage, data) => landed({id, stage, ...data}));
         if (out.pending) { landed({id, stage: 'model'}); await weights; landed({id, stage: 'done', ...out.pending()}); } else landed({id, stage: 'done', ...out});
       }

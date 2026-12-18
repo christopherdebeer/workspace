@@ -18,6 +18,8 @@ import {imuTrack, attitudeFilter, earthFrom, rotation} from '../client/simcap/im
 
 export const HZ=25, NIN=10, NOUT=39, FAMILIES=['random','sparse','structured'];
 export const SEEDS={train:200000, val:210000, test:220000, null:230000};
+// SIMCAP_POLARITY=aligned (2026-12-18): every ring's north axis the same way (trajectory.POLARITY; default 'current')
+const POL=process.env.SIMCAP_POLARITY||'current';
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
 const all=JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url),'utf8')).poses;
 // KIN-MUS poses: even samples for train/val, odd for test (the same subjects; the poses themselves are disjoint)
@@ -87,7 +89,7 @@ if(SPLIT==='null'){
   // Null paths: branch A holds a pose; branch B moves the ring finger 0.35 while the other fingers keep the palm
   // reading fixed (synergy hand, same wrist motion and noise draws). Any estimator must give the two the same output.
   for(let i=first;i<first+count;i++){
-    const s=singleSession(SEEDS.null+i,{side:'dorsal'}), c={...s.rig,mounts:s.mounts,field:'point'};
+    const s=singleSession(SEEDS.null+i,{side:'dorsal', polarity:POL}), c={...s.rig,mounts:s.mounts,field:'point'};
     const B=f=>fieldAt(synergy(f),[LAYOUTS.A[0]],c,[0,0,0]).magnets[0];
     const f0=[.3,.5,.45,.35,.5], T=Math.round(8*HZ), A=[];
     for(let k=0;k<T;k++){ const t=k/HZ; A.push(t<1?OPEN5:t<2.5?OPEN5.map((v,j)=>v+(f0[j]-v)*ease((t-1)/1.5)):f0); }
@@ -102,7 +104,7 @@ if(SPLIT==='null'){
   }
 } else {
   for(let i=first;i<first+count;i++){
-    const family=FAMILIES[i%3], s=singleSession(SEEDS[SPLIT]+i,{side:'dorsal'}), {poses:P, coupling}=poses(s, family, SEC), R=render(s,P);
+    const family=FAMILIES[i%3], s=singleSession(SEEDS[SPLIT]+i,{side:'dorsal', polarity:POL}), {poses:P, coupling}=poses(s, family, SEC), R=render(s,P);
     Xs.push(R.X); Ys.push(R.Y); Vs.push(R.valid); meta.push({seed:s.seed, family, coupling, T:P.length});
     if(SPLIT==='test'){ Bn.push(flat(b3(R.frames,s,false))); Be.push(flat(b3(R.frames,s,true))); }
   }
@@ -113,5 +115,5 @@ const cat=(arrs,T)=>{ const n=arrs.reduce((s,a)=>s+a.length,0), o=new (arrs[0].c
 const tag=`${SPLIT}-${String(first).padStart(4,'0')}`;
 writeFileSync(`${OUT}/${tag}.X.f32`, cat(Xs)); writeFileSync(`${OUT}/${tag}.Y.f32`, cat(Ys)); writeFileSync(`${OUT}/${tag}.valid.u8`, cat(Vs));
 if(Bn.length){ writeFileSync(`${OUT}/${tag}.b3nominal.f32`, cat(Bn)); writeFileSync(`${OUT}/${tag}.b3exact.f32`, cat(Be)); }
-writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
+writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
 console.log(tag, count, 'sessions', ((Date.now()-t0)/1000).toFixed(1)+'s');
