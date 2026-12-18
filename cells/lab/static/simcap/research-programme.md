@@ -259,3 +259,5 @@ Decision: PROPOSED bench candidate: aligned polarity (map physical markings firs
 18 December 2026 · R06 · [Palmar skin and flexion folds](/simcap/a/2026-12-18-palmar-skin.md) · [proof](/simcap/a/2026-12-18-palmar-skin.jpg) · [checks](/simcap/a/2026-12-18-palmar-skin.json). Hand display only. Hardware vertices unchanged in 48 comparisons.
 
 18 December 2026 · R06 · [Thumb and little finger](/simcap/a/2026-12-18-thumb-pinky.md) · [proof](/simcap/a/2026-12-18-thumb-pinky.jpg) · [checks](/simcap/a/2026-12-18-thumb-pinky.json). Hand display only. Hardware unchanged in 48 comparisons.
+
+18 December 2026 · R06 · [Ghost comparison](/simcap/a/2026-12-18-ghost.md) · [proof](/simcap/a/2026-12-18-ghost.jpg) · [checks](/simcap/a/2026-12-18-ghost.json). Estimated finger outlines, fill outside Truth only. Four phone-sized GLES comparisons. Display only.

@@ -275,7 +275,11 @@ void main(){
   vec3 tl=toLinear(tint.rgb);
   col=mix(col,tl*(KEY*clamp((nk+.4)/1.4,0.,1.)*.45+hemi*.6),tint.a);
   float a=1.;
-  if(ghost>0.){ float facing=abs(dot(n,v)); a=ghost*(.3+.7*pow(1.-facing,1.4)); col=mix(col,tl*2.6,.6)+tl*2.4*(1.-facing); }
+  if(ghost>0.){
+    float facing=abs(dot(n,v));
+    a=sqrt(ghost)*(1.-smoothstep(.08,.46,facing));
+    col=tl*3.2;
+  }
   vec3 outc=tonemap(col);
   // (the forearm fades into the backdrop behind it: the same glow, so no blending is needed)
   if(fade>0.){ float f=(1.-smoothstep(-.08,-.042,P.y)); if(f>0.) outc=mix(outc,backdrop(gl_FragCoord.xy/res*2.-1.),f); }
@@ -287,7 +291,7 @@ void main(){ vec2 d=(uv-focus)*aspect; float r=length(d);
  vec3 inner=vec3(.16,.17,.18), outer=vec3(.036,.047,.054);
  vec3 col=mix(inner,outer,smoothstep(.0,1.25,r));
  
- float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)/255.;
+ float n=fract(sin(dot(mod(gl_FragCoord.xy,256.),vec2(12.9898,78.233)))*43758.5453)/255.;
  gl_FragColor=vec4(col+n,1.); }`;
 
 function program(gl, vs, fs) {
@@ -295,6 +299,115 @@ function program(gl, vs, fs) {
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
   return p;
+}
+
+// Encode the nearest estimated digit, confidence and error. The palm occludes
+// folded fingers, but never paints over the truth hand or its equipment.
+const MASK_VS = `attribute vec3 p;
+attribute vec4 surface;
+uniform mat4 vp;
+varying mediump float weight;
+void main(){
+  // The loft starts at the palm seam. Fade there instead of outlining the cut.
+  weight=surface.z>=31.9?smoothstep(32.,39.,surface.z):1.;
+  gl_Position=vp*vec4(p,1.);
+}`;
+const MASK_FS = `precision mediump float; uniform vec4 tag;
+varying mediump float weight;
+void main(){ gl_FragColor=vec4(tag.r,tag.g*weight,tag.ba); }`;
+const FILL_FS = `precision highp float;
+uniform sampler2D mask;
+varying vec2 uv;
+vec3 ink(float e){ return mix(vec3(1.,.825,.43),vec3(1.,.37,.22),e); }
+void main(){
+  vec2 p=.5+.5*uv;
+  vec4 m=texture2D(mask,p);
+  gl_FragColor=vec4(ink(m.b),.28*sqrt(m.g));
+}`;
+const EDGE_FS = `precision highp float;
+uniform sampler2D mask;
+uniform vec2 pixel;
+uniform float radius;
+varying vec2 uv;
+vec3 ink(float e){return mix(vec3(1.,.865,.54),vec3(1.,.55,.39),e);}
+void main(){
+  vec2 p=.5+.5*uv;
+  vec4 m=texture2D(mask,p);
+  vec2 d=pixel*radius;
+  vec4 a=texture2D(mask,p+vec2(d.x,0.)), b=texture2D(mask,p-vec2(d.x,0.));
+  vec4 c=texture2D(mask,p+vec2(0.,d.y)), f=texture2D(mask,p-vec2(0.,d.y));
+  float lo=min(min(a.r,b.r),min(c.r,f.r)), hi=max(max(a.r,b.r),max(c.r,f.r));
+  float edge=smoothstep(.035,.145,max(m.r-lo,hi-m.r));
+  float nearDigit=max(max(a.g,b.g),max(c.g,f.g));
+  // Keep a faint outline readable even when the gate dims the fill.
+  float line=pow(m.g,.33)*edge;
+  float shadow=nearDigit*(1.-step(.001,m.g))*edge;
+  gl_FragColor=vec4(mix(vec3(.095,.045,.025),ink(m.b),smoothstep(.0,.22,line)),max(line,.80*sqrt(shadow)));
+}`;
+
+function ghostLayer(gl,tri){
+  const tagger=program(gl,MASK_VS,MASK_FS);
+  const coords=gl.getAttribLocation(tagger,'surface');
+  const pos=gl.getAttribLocation(tagger,'p'), matrix=gl.getUniformLocation(tagger,'vp'), tag=gl.getUniformLocation(tagger,'tag');
+  const passes=[FILL_FS,EDGE_FS].map(fs=>{
+    const prog=program(gl,BACK_VS,fs);
+    return {prog,q:gl.getAttribLocation(prog,'q'),pixel:gl.getUniformLocation(prog,'pixel'),radius:gl.getUniformLocation(prog,'radius')};
+  });
+  const fb=gl.createFramebuffer(), tex=gl.createTexture(), depth=gl.createRenderbuffer();
+  if(!fb||!tex||!depth) return null;
+  let w=0,h=0,ready=false;
+  return (est,cam,st)=>{
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    if(w!==st.W || h!==st.H){
+      w=st.W; h=st.H;
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+      gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+      ready=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    }
+    if(!ready){gl.bindFramebuffer(gl.FRAMEBUFFER,null);return false;}
+    gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(tagger);gl.uniformMatrix4fv(matrix,false,cam.vp);
+    gl.bindBuffer(gl.ARRAY_BUFFER,est.buffer);
+    gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos,3,gl.FLOAT,false,40,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,est.surfaceBuffer);
+    gl.enableVertexAttribArray(coords);gl.vertexAttribPointer(coords,4,gl.FLOAT,false,16,0);
+    for(const k of ['palm',0,1,2,3,4]){
+      const r=est.ranges[k], palm=k==='palm', strength=palm?0:clamp(st.presence[k]??1,0,1);
+      if(!r || r[1]<=r[0] || (!palm && !strength)) continue;
+      // errorTint stores the normalized error ramp in its alpha channel.
+      const error=palm?0:clamp((st.tints[k]?.[3]??0)/.55,0,1);
+      gl.uniform4f(tag,palm?0:(k+1)/5,strength,error,1);
+      gl.drawArrays(gl.TRIANGLES,r[0]/10,(r[1]-r[0])/10);
+    }
+    gl.disableVertexAttribArray(pos);gl.disableVertexAttribArray(coords);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.bindBuffer(gl.ARRAY_BUFFER,tri);
+    // A far-plane fill passes only on the background. Contours cross the
+    // truth silhouette, so even a finger behind the truth hand stays legible.
+    for(const pass of passes){
+      if(pass===passes[1])gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(pass.prog);
+      gl.enableVertexAttribArray(pass.q);gl.vertexAttribPointer(pass.q,2,gl.FLOAT,false,0,0);
+      if(pass.pixel!==null){
+        gl.uniform2f(pass.pixel,1/w,1/h);
+        gl.uniform1f(pass.radius,1.75*st.dpr);
+      }
+      gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(pass.q);
+    }
+    gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+    return true;
+  };
 }
 
 /** error (0 … 1 coordinate units) to a tint: none while small, amber, then coral */
@@ -323,6 +436,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   const qLoc = gl.getAttribLocation(back, 'q');
   const slot = () => ({ buffer: gl.createBuffer(), surfaceBuffer:gl.createBuffer(), surface:new Float32Array(560000), data: new Float32Array(1400000), count: 0, ranges: {}, plant: null, caps: new Float32Array(0) });
   const truth = slot(), est = slot();
+  let trace;
 
   const st = {
     yaw: VIEWS.home.yaw, pitch: VIEWS.home.pitch, zoom: 1, compare: 'ghost', xray: false, hardware: true,
@@ -387,6 +501,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
       const r = s.ranges[k]; if (!r || r[1] <= r[0]) continue;
       const t = typeof k === 'number' && tints[k] ? tints[k] : null, p = typeof k === 'number' ? st.presence[k] ?? 1 : 1;
       // (an uncertain finger is drawn faint: a fainter ghost, or greyed when the estimate is drawn solid)
+      if (ghost && (p<=0 || typeof k!=='number')) continue;
       if (ghost) gl.uniform1f(hu.ghost, ghost * p);
       gl.uniform4fv(hu.tint, t ? (ghost ? [t[0], t[1], t[2], Math.max(.5, t[3] + .3)] : t) : !ghost && p < 1 ? [.56, .6, .62, .7 * (1 - p)] : amber);
       gl.drawArrays(gl.TRIANGLES, r[0] / 10, (r[1] - r[0]) / 10);
@@ -417,10 +532,18 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     if (mode === 'split') { clip(fr[1]); draw(est, camB, { tints: st.tints }); }
     gl.disable(gl.SCISSOR_TEST);
     if (mode === 'ghost' && est.count) {
-      // (the ghost over everything: its own depth, nearest surface only, then blended by its rim)
-      gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, false, false); draw(est, camA, { ghost: 1 });
-      gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      draw(est, camA, { ghost: 1, tints: st.tints }); gl.disable(gl.BLEND);
+      if(trace===undefined){
+        try { trace=ghostLayer(gl,tri); }
+        catch(e){ console.warn('SIMCAP outline unavailable',e); trace=null; }
+      }
+      const drawn=trace?.(est,camA,st);
+      gl.bindTexture(gl.TEXTURE_2D,reliefTexture);
+      if(!drawn){
+        // Reduced-opacity rim for devices unable to allocate the mask.
+        gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false,false,false,false); draw(est,camA,{ghost:1});
+        gl.colorMask(true,true,true,true); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        draw(est,camA,{ghost:1,tints:st.tints}); gl.disable(gl.BLEND);
+      }
     }
     drawOverlay(fr, camA, camB);
   }
