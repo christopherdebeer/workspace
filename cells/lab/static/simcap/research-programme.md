@@ -247,3 +247,11 @@ Decision: five-finger accuracy from one sensor is judged on two scorecards: natu
 18 December 2026 · R06 · [Dorsal arch and web shadows](/simcap/a/2026-12-18-dorsal-arch.md) · [proof](/simcap/a/2026-12-18-dorsal-arch.jpg) · [checks](/simcap/a/2026-12-18-dorsal-arch.json). Five crop comparisons. Softer transitions below finger gaps. Display only.
 
 18 December 2026 · R06 · [Finger profiles and spacing](/simcap/a/2026-12-18-finger-profile.md) · [proof](/simcap/a/2026-12-18-finger-profile.jpg) · [checks](/simcap/a/2026-12-18-finger-profile.json). Taper, joints and fingertip changes. Outer gap still wider than reference. Display only.
+
+## 18 December 2026 · Polarity and second-sensor control
+[Note](/simcap/a/2026-12-18-polarity-and-second-sensor.md).
+- **One sensor's attribution limit is informational**: a known-rig Bayesian observer with the real-motion prior reverses the isolated ring as the live model does.
+- **A second magnetometer (control) helps natural motion (−.010) but not attribution**, because a rig-blind estimator spends it on rig uncertainty. Rig knowledge is the binding limit.
+- **Aligned ring polarity is a large single-sensor lever**: natural motion −.012 (as much as a second sensor), isolated ring −.19 → +.30, history trade-off largely gone; index isolation weaker.
+
+Decision: PROPOSED bench candidate: aligned polarity (map physical markings first; check field headroom). No live change. Next: rig-knowledge ladder (exact rig → calibration → early wear → none) for both polarities; aligned polarity with strap, second seed and activity hold-out; bounded NeDO strap study (proposed).
