@@ -68,7 +68,7 @@
   "file": "client/simcap/single-stage.mjs",
   "DEFAULTS.polarity": "aligned"
  },
- "pending": "isolated-finger attribution probe on an aligned replicate of the same recipe (cloud CPU, seeds 1 and 2)",
+ "pending": "isolated-finger attribution probe on the deployed aligned model (open)",
  "viewSessions": {
   "setup": "One sensor view sessions, seeds 101-108 x couplings natural/independent/measured, dorsal, learned estimator, frames after 1 s with clearance >= .006 and no rail; deployed assets in Node",
   "current": {
@@ -80,5 +80,6 @@
    "p90": 0.2692
   },
   "n": 234000
- }
+ },
+ "addendum": "cloud-CPU replicate stopped at epoch 13 of 20 at the owner's direction, unscored"
 }

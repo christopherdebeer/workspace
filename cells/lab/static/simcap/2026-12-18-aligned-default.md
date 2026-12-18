@@ -32,3 +32,6 @@ Paired against the previous live model (`2026-12-17-seqbench-gru-wear`), 26 real
 - The isolated-finger attribution probe has not yet been run on the deployed aligned model itself; the +.31 above is from the polarity and rig-knowledge studies' models. A replicate on the same recipe is training (cloud CPU) and will be reported in a later entry.
 - The null-path check does not apply to aligned rings (their readings differ from the mixed pattern's by design).
 - Real rings would have to be built, or the middle and little rings flipped, to match the default.
+
+## Addendum (later the same day)
+The cloud-CPU replicate mentioned under Limits was stopped at epoch 13 of 20, at the owner's direction, before it was scored; it will not be reported. The isolated-finger attribution probe on the deployed aligned model remains open.
