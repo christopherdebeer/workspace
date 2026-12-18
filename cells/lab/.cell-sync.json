@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:77e3513b31af34eb812bbd949b08fe211ad7a99a57e2bca41f7e4f682e558a90",
-  "syncedAt": "2026-12-18T00:01:27.225Z",
+  "treeVersion": "tree:ecfce134648b0d73ad77835cf9f8ce6e6ad16bdd7fa70555628cd02c72a9696b",
+  "syncedAt": "2026-12-18T00:05:42.556Z",
   "files": {
     "README.md": "sha256:22a43152e89d985b95848883e3d5ee0b0b1f52db9a5c8a1d546510201e84c8b2",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -440,7 +440,7 @@
     "client/simcap/seqmodel.mjs": "sha256:828987b815a6e78e79cc93af1ff2f83adc0f85b9703d6e159e016f3a805a95c3",
     "client/simcap/sheet.mjs": "sha256:d148f24f2486615b0b735f7d384513e8762199643812d6fe2dba4ba96e9fd580",
     "client/simcap/shell.mjs": "sha256:200368589d312fe97c5f4a014413e8d624e2029bb857e483a05e5e54995665bb",
-    "client/simcap/single-stage.mjs": "sha256:86d7fd4769c7e1bc794ce535fa160d5a82366b6bd85b670f20d4b48904e8dc12",
+    "client/simcap/single-stage.mjs": "sha256:34fb0550deedaba1737b576be8bc39c68458340b206f2fc33d31f075b24604b5",
     "client/simcap/single-ui.mjs": "sha256:3c540a724cd652ec2d20090ad62c4d9578ca98af141b7f827f3c7d4cad3960ee",
     "client/simcap/single-worker.mjs": "sha256:6e70a3122db9c17292604547f7974c70caaaa8a0a26e2fd5e9192806bc305b00",
     "client/simcap/single.mjs": "sha256:32de46e468a4f7ef2636a81bfc6f10fd35df8de9157beab411b53866ee64c21e",
