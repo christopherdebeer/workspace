@@ -81,7 +81,13 @@ vec3 backdrop(vec2 uv){ float r=length((uv-focus)*aspect); return mix(vec3(.16,.
 vec3 toLinear(vec3 c){ return pow(max(c,0.),vec3(2.2)); }
 vec3 tonemap(vec3 x){ x*=.62; return pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2)); }
 void main(){
-  vec3 v=normalize(cam-P), n=normalize(N); if(dot(n,v)<0.) n=-n;
+  vec3 v=normalize(cam-P), n=normalize(N);
+  // Avoid a discontinuous normal reversal at a smoothed skin silhouette.
+  float incidence=dot(n,v);
+  if(incidence<0.){
+    if(M<.5||M>4.5) n-=2.*incidence*v;
+    else n=-n;
+  }
   vec3 alb=toLinear(C), col;
   float skin=(M<.5||M>4.5)?1.:0., nail=(M>.5&&M<1.5)?1.:0., metal=(M>1.5&&M<2.5)?1.:0., cloth=(M>2.5&&M<3.5)?1.:0.;
   float ao=1., sh=1.;
@@ -123,8 +129,12 @@ void main(){
     float palm=M>4.5?smoothstep(-.2,.7,N.z):.38;
     float rough=mix(.47,.58,palm);
     float spec=.72*ggx(n,v,kL,rough,.029)+.28*ggx(n,v,kL,.73,.025);
-    col+=KEY*spec*sh+RIM*.8*ggx(n,v,rL,.5,.028)*ao;
-    col+=env(reflect(-v,n),.3)*(.028+.972*pow(1.-nv,5.))*.22*ao;
+    // Adjacent fingers screen the studio rim in the shallow web folds.
+    vec3 gap=(P.x-vec3(-.015,.003,.020))/.005;
+    vec3 height=(P.y-vec3(.075,.079,.070))/.012;
+    float screen=clamp(dot(exp(-gap*gap-height*height),vec3(1.)),0.,1.)*(1.-smoothstep(-.002,.004,P.z));
+    col+=KEY*spec*sh+RIM*.8*ggx(n,v,rL,.5,.028)*ao*(1.-.90*screen);
+    col+=env(reflect(-v,n),.3)*(.028+.972*pow(1.-nv,5.))*.22*ao*(1.-.84*screen);
     if(M<.5 && lite<.5){
       float x=S.x, j=S.z+.031*x*x+.22*sin(x*1.1+S.y*.2)+.12*sin(x*3.3);
       float back=smoothstep(.07,.84,-S.w);
@@ -135,8 +145,8 @@ void main(){
       float fold=bell(j/.28)+.64*bell((j+1.4+.08*x)/.21)+.55*bell((j-1.55+.04*x)/.25);
       float face=smoothstep(.05,.65,abs(S.w));
       float joint=bell(S.z/5.)*face;
-      col*=1.+(.48*grain+1.02*back*border.x*border.y*crease)*face;
-      col*=1.-face*fold*mix(.26,.116,back)*bell(x/6.);
+      col*=1.+(.48*grain+.72*back*border.x*border.y*crease)*face;
+      col*=1.-face*fold*mix(.26,.09,back)*bell(x/6.);
       col*=vec3(1.)-joint*vec3(.048,.142,.13);
       if(equipped>.5){
         // The sweep centres the physical marker at 50 mm in rest coordinates.
@@ -156,12 +166,14 @@ void main(){
   } else if(nail>.5){
     vec3 diff=KEY*max(nk,0.)*sh+FILL*max(nf,0.)+hemi*.6;
     float x=S.x,y=S.y;
-    float rim=smoothstep(.75,1.,abs(x))+.95*(1.-smoothstep(0.,.16,y));
+    float rim=smoothstep(.66,.97,abs(x))+.82*(1.-smoothstep(0.,.17,y));
+    float bed=bell((x-.22)/.64)*bell((y-.52)/.41);
+    alb*=vec3(1.)-vec3(.035,.18,.14)*bed;
     float freeEdge=smoothstep(.927,1.,y-.06*x*x);
     alb=mix(alb,vec3(.79,.66,.52),.38*freeEdge);
-    alb*=1.-.42*rim+.04*sin(61.*x+sin(x*7.));
+    alb*=1.-.51*rim+.06*sin(61.*x+sin(x*7.));
     col=alb*(diff*.80+.23)+KEY*ggx(n,v,kL,.32,.03)*sh+env(reflect(-v,n),.8)*(.045+.82*pow(1.-nv,5.))*.63*ao;
-    col+=vec3(.19,.155,.14)*bell((x+.37)/.18)*bell((y-.56)/.38);
+    col+=vec3(.22,.178,.15)*bell((x+.34)/.22)*bell((y-.56)/.38);
   } else if(metal>.5){
     vec3 r=reflect(-v,n); vec3 f0=alb*vec3(1.,.98,.96);
     vec3 F=f0+(1.-f0)*pow(1.-nv,5.);
@@ -212,8 +224,10 @@ void main(){
     vec4 pads=exp(-dx*dx/39.-dy*dy/45.);
     float mcp=dot(pads,vec4(1.))*dorsal;
     float r=mm.y+.033*dot(pads,dx*dx)+.25*sin(mm.x*1.9)+.6*vnoise(P*900.);
-    float creases=pow(.5+.5*cos(r*4.6),5.);
-    col*=vec3(1.)-vec3(.045,.26,.22)*mcp-.20*mcp*creases;
+    float grain=skinPatch(mirrorTile(mm*vec2(.085,.063)),vec2(0.,1.));
+    float creases=pow(.5+.5*cos(r*4.25+grain*8.+.85*sin(mm.x*.66+mm.y*.43)),5.);
+    col*=1.+mcp*grain*.90;
+    col*=vec3(1.)-vec3(.045,.26,.22)*mcp-.245*mcp*creases;
   }
   // (palm creases, drawn on the palmar skin only)
   if(M>4.5){ float pal=smoothstep(.15,.65,n.z);

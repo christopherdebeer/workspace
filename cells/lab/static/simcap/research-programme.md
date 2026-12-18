@@ -243,3 +243,7 @@ Decision: the One sensor view runs the strap-trained mixed model (weights ee736e
 - **New.** The live model's attribution depends on recent motion style. After single-finger motion, isolated ring +.28 but all-five .23; after whole-hand motion, ring −.05 and all-five .70–.79. One sensor cannot separate these; the prior decides.
 
 Decision: five-finger accuracy from one sensor is judged on two scorecards: natural motion on unseen people and activities, and matched movements against an ideal-observer ceiling. Next: two-sensor control and ideal-observer reference (running); then single-sensor levers (magnet layout and polarity; history; real-motion and strap demo mode).
+
+18 December 2026 · R06 · [Dorsal arch and web shadows](/simcap/a/2026-12-18-dorsal-arch.md) · [proof](/simcap/a/2026-12-18-dorsal-arch.jpg) · [checks](/simcap/a/2026-12-18-dorsal-arch.json). Five crop comparisons. Softer transitions below finger gaps. Display only.
+
+18 December 2026 · R06 · [Finger profiles and spacing](/simcap/a/2026-12-18-finger-profile.md) · [proof](/simcap/a/2026-12-18-finger-profile.jpg) · [checks](/simcap/a/2026-12-18-finger-profile.json). Taper, joints and fingertip changes. Outer gap still wider than reference. Display only.
