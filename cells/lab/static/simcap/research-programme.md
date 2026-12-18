@@ -9,7 +9,7 @@ Establish what hand state is observable with minimal active sensing and passive 
 | ID | Status | Question / deliverable | Acceptance / evidence gate |
 |---|---|---|---|
 | R00 | DONE (synthetic only) | v0.1 forward field and inverse baseline | Units/norm/ideal self-tests; 768 trials per strategy, nuisance sweep; archived result and exact source |
-| R01 | COMPARISON ONLY (virtual-first) | Ground the simulator in existing real GAMBIT captures; verify sensor model, units, ranges, marker sizes/locations and orientation convention | Inventory real sessions and metadata; explicit measured vs assumed parameters; hold out sessions before fitting; report real-vs-sim residuals without tuning on holdout |
+| R01 | IN PROGRESS (18 Dec: sensor comparable; geometry UNKNOWN, see real-recordings note) | Ground the simulator in existing real GAMBIT captures; verify sensor model, units, ranges, marker sizes/locations and orientation convention | Inventory real sessions and metadata; explicit measured vs assumed parameters; hold out sessions before fitting; report real-vs-sim residuals without tuning on holdout |
 | R02 | IN PROGRESS (continuous hand, per-ring mounts, finite disc) | Continuous anatomically plausible hand, individual ring geometry, finite magnet model, configurable sensor positions and three-axis orientation | Unit and symmetry tests; compare dipole vs finite model over working distances; document geometry provenance and invalid poses |
 | R03 | IN PROGRESS (held-pose bundle calibration, synthetic) | Calibration and nuisance model: hard/soft iron, independent offsets, gradients, saturation, drift, IMU timing and bias | Ablations with independently seeded cases; separate error sources; quantify what calibration erases/retains; compare 6-axis vs 9-axis with magnetic disturbances |
 | R04 | IN PROGRESS (Jacobian rank and CRLB per layout) | Observability and topology optimization | Evaluate single, jointly observed dual, differential, array geometries; robust pairwise separability and Jacobian rank/conditioning; cost/noise/saturation penalties; evaluate candidates against locked held-out nuisance seeds and real sessions |
@@ -293,3 +293,11 @@ Decision: aligned (+ + + + +) is the default in the One sensor view; it remains 
 - **The middle finger is unresolved under either polarity** (.19 / .14; aligned spreads a middle move over thumb, index, middle and ring).
 
 Decision: aligned stays the default. Next: the middle finger and the aligned index gap (train with isolated single-finger moves, or a larger model); ring-placement repeatability across wearings (owner).
+
+## 18 December 2026 · R01 · Real recordings against the simulator
+[Note](/simcap/a/2026-12-18-real-recordings.md).
+- **The sensor model holds:** noise, resolution and rail match. The gyro bias is a fixed device constant (−3.4 °/s on one axis). Timing (about 21 Hz with frequent ~100 ms gaps), the gyro rail and the ambient residual are not modelled.
+- **The geometry does not:** in the only labelled recording, field changes are 3–10× the simulator's (magnets within about 1.5–3 cm, little finger saturating). The directions fit neither + + − + − nor + + + + +.
+- **The recording's set-up was never recorded,** so a wrong simulated geometry cannot yet be told apart from a wrong field model.
+
+Decision: R01 status → IN PROGRESS (sensor comparable; geometry UNKNOWN). No earlier result is assumed to transfer to real recordings. Next: one documented recording by the owner (photo with ruler, polarity marks, still holds, single-finger sweeps); add device bias, irregular timing, gyro rail and per-axis noise to the simulator; rerun this comparison with the measured geometry.
