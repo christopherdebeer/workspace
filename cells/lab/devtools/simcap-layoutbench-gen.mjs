@@ -101,7 +101,7 @@ function poses(s, family, seconds) {
 /** seat-plant hand with a chosen set of distal annuli (simcap-seat-plant.mjs sampleHand always moves the little one) */
 function handFor(q, rig, family, distal) {
   const half = [0, 8.5, 9.5, 9, 7.5];
-  const mounts = rig.mounts.map((m, i) => { const sign = family === 'hybrid' ? [1, 1, -1, -1, -1][i] : [1, 1, -1, 1, -1][i];
+  const mounts = rig.mounts.map((m, i) => { const sign = SIGNS ? SIGNS[i] : family === 'hybrid' ? [1, 1, -1, -1, -1][i] : [1, 1, -1, 1, -1][i];
     if (!distal.includes(i)) return {...m, sign}; const hl = half[i] * rig.size * rig.length[i];
     return {...m, sign, segment: 2, slide: clamp(m.slide + 2, -hl + 3, hl - 3)}; });
   return handPose(q, {...rig.config, mounts}).map((f, i) => {
@@ -208,6 +208,8 @@ function render(s, rig, P, layout, path) {
   return {X, Y, valid, clash, REF, EP, SO};
 }
 
+// SIMCAP_SIGNS=1,1,1,1,1 (2026-12-18): ring polarities, thumb to little (default: the layout's own pattern)
+const SIGNS = process.env.SIMCAP_SIGNS ? process.env.SIMCAP_SIGNS.split(',').map(Number) : null;
 const REFS = process.env.SIMCAP_REFMAG ? process.env.SIMCAP_REFMAG.split(',').map(Number) : [];
 const EPKG = !!process.env.SIMCAP_EARTH_PKG, SEATOUT = !!process.env.SIMCAP_SEAT_OUT;
 const ANCHORS = process.env.SIMCAP_GYRO_ANCHOR ? process.env.SIMCAP_GYRO_ANCHOR.split(',').map(Number) : [];
