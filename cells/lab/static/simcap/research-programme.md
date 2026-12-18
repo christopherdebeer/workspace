@@ -278,3 +278,10 @@ Decision: `SIMCAP_WEAR=anatomic` added as an option (not used for any live model
 - **A generic calibration routine is not useful** (no gain after it, attribution unchanged).
 
 Decision: aligned polarity remains the PROPOSED bench candidate; no calibration routine in the protocol. Next: aligned with second seed, strap/anatomic wear and activity hold-out; a learned rig fit from the first minute for aligned rings (target −.009); the aligned index gap (ideal .63 vs learned .28).
+
+## 18 December 2026 · Aligned polarity is the One sensor default
+[Note](/simcap/a/2026-12-18-aligned-default.md).
+- **The agreed condition is met**: aligned beats the previous live model on the strap, paired, both seeds (−.0072 [−.013, −.002], −.0094 [−.014, −.005]), and unworn.
+- **Polarity, not training, is most of the gap**: the retrained mixed-polarity model gains only −.0027 on the strap (inside the noise).
+
+Decision: aligned (+ + + + +) is the default in the One sensor view; it remains the PROPOSED bench candidate (hardware is the owner's call); the mixed pattern stays selectable. Next: attribution probe on an aligned replicate of the deployed recipe; ring-placement repeatability across wearings (owner).
