@@ -25,6 +25,11 @@ EPOCHS = int(sys.argv[4]) if len(sys.argv) > 4 else 12
 SEED = int(os.environ.get('SIMCAP_TRAIN_SEED', '1'))
 STILL_WEIGHT = float(os.environ.get('SIMCAP_STILL_WEIGHT', '1'))   # variant 'still': weight of the temporal-change loss
 torch.manual_seed(SEED); np.random.seed(SEED); torch.set_num_threads(int(os.environ.get('THREADS', '4')))
+# SIMCAP_DEVICE=cpu|mps|cuda (2026-12-18): where the network runs; data stay in CPU memory and batches are copied over.
+# Default cpu, so every earlier command reproduces unchanged. SIMCAP_BATCH overrides the long-crop batch (24) and
+# SIMCAP_LR the peak one-cycle learning rate (2e-3). On a GPU the training split is held on the device.
+LR = float(os.environ.get('SIMCAP_LR', '2e-3'))
+DEV = torch.device(os.environ.get('SIMCAP_DEVICE', 'cpu'))
 # SIMCAP_EXTRA=ref20[,ref40] (2026-12-18): extra magnetometers on the package (layoutbench-gen SIMCAP_REFMAG), read
 # from <shard>.ref<D>.f32 [S,T,3] µT and appended to the 10 inputs (scaled like the palm sensor). For controls only:
 # the final hardware is one sensor.
@@ -50,7 +55,7 @@ def norm_in(X, imuonly=False):
     return Z
 
 class Net(nn.Module):
-    def __init__(s, hidden=192):
+    def __init__(s, hidden=int(os.environ.get('SIMCAP_HIDDEN', '192'))):   # SIMCAP_HIDDEN: GRU width (capacity arm)
         super().__init__()
         s.inp = nn.Sequential(nn.Linear(NIN, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU())
         s.gru = nn.GRU(128, hidden, num_layers=2, batch_first=True)
@@ -63,11 +68,12 @@ def train_variant(name, tr, va, stats):
     imu = name == 'imuonly'; short = name == 'short'; still = name == 'still'
     idx = np.arange(len(tr['sess'])) if name != 'randomonly' else np.array([i for i, s in enumerate(tr['sess']) if s['family'] == 'random'])
     Xtr = torch.tensor(norm_in(tr['X'][idx], imu)); Ytr = torch.tensor(tr['Y'][idx]); Vtr = torch.tensor(tr['V'][idx]).float()
+    if DEV.type != 'cpu': Xtr, Ytr, Vtr = Xtr.to(DEV), Ytr.to(DEV), Vtr.to(DEV)
     Xva = torch.tensor(norm_in(va['X'], imu)); Yva = torch.tensor(va['Y']); Vva = torch.tensor(va['V']).float()
-    jm, js, tm, ts = [torch.tensor(v) for v in stats]
-    net = Net(); opt = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-4)
-    S, T = Xtr.shape[:2]; L = 25 if short else 750; B = 256 if short else 24
-    steps_per_epoch = max(1, (S * T) // (B * L)); sched = torch.optim.lr_scheduler.OneCycleLR(opt, 2e-3, total_steps=EPOCHS * steps_per_epoch)
+    jm, js, tm, ts = [torch.tensor(v).to(DEV) for v in stats]
+    net = Net().to(DEV); opt = torch.optim.AdamW(net.parameters(), LR, weight_decay=1e-4)
+    S, T = Xtr.shape[:2]; L = 25 if short else 750; B = 256 if short else int(os.environ.get('SIMCAP_BATCH', '24'))
+    steps_per_epoch = max(1, (S * T) // (B * L)); sched = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=EPOCHS * steps_per_epoch)
     def loss_fn(x, y, v):
         mu, lv, jo, ti, _ = net(x)
         nll = (.5 * (lv + (y[..., :5] - mu) ** 2 / lv.exp())).sum(-1)
@@ -88,14 +94,14 @@ def train_variant(name, tr, va, stats):
     for ep in range(EPOCHS):
         net.train(); t0 = time.time(); tot = 0
         for _ in range(steps_per_epoch):
-            si = torch.randint(0, S, (B,))
+            si = torch.randint(0, S, (B,)).to(Xtr.device)
             # long: crops of 30 s, half of them from the session start (so the open-hand start is learnt) and half
             # mid-session (so the state does not rely on it); short: 1 s crops anywhere
             if short: st = torch.randint(0, T - L + 1, (B,))
             else: st = torch.where(torch.rand(B) < .5, torch.zeros(B, dtype=torch.long), torch.randint(0, T - L + 1, (B,)))
-            ar = st[:, None] + torch.arange(L)[None]
-            x = Xtr[si[:, None], ar]; y = Ytr[si[:, None], ar]; v = Vtr[si[:, None], ar]
-            if short: v = v * (torch.arange(L) >= 5).float()[None]
+            ar = (st[:, None] + torch.arange(L)[None]).to(Xtr.device)
+            x = Xtr[si[:, None], ar].to(DEV); y = Ytr[si[:, None], ar].to(DEV); v = Vtr[si[:, None], ar].to(DEV)
+            if short: v = v * (torch.arange(L, device=DEV) >= 5).float()[None]
             l = loss_fn(x, y, v); opt.zero_grad(); l.backward(); nn.utils.clip_grad_norm_(net.parameters(), 1.0); opt.step(); sched.step(); tot += l.item()
         net.eval()
         with torch.no_grad():
@@ -104,7 +110,7 @@ def train_variant(name, tr, va, stats):
             vmed = float(np.median(np.abs(e[m])))
         log.append(dict(epoch=ep, train_loss=round(tot / steps_per_epoch, 4), val_median=round(vmed, 4), seconds=round(time.time() - t0, 1)))
         print(name, log[-1], flush=True)
-        if vmed < best: best = vmed; best_state = {k: v.clone() for k, v in net.state_dict().items()}
+        if vmed < best: best = vmed; best_state = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
     net.load_state_dict(best_state)
     return net, log
 
@@ -113,16 +119,16 @@ def predict(net, X, short, chunk=16):
     mus, sds = [], []
     with torch.no_grad():
         for i in range(0, len(X), chunk):
-            x = X[i:i + chunk]
+            x = X[i:i + chunk].to(DEV)
             if not short:
-                mu, lv, *_ = net(x); mus.append(mu.numpy()); sds.append((lv / 2).exp().numpy()); continue
+                mu, lv, *_ = net(x); mus.append(mu.cpu().numpy()); sds.append((lv / 2).exp().cpu().numpy()); continue
             Sx, T, _ = x.shape; pad = torch.cat([x[:, :1].expand(Sx, 24, NIN), x], 1)
             w = pad.unfold(1, 25, 1).permute(0, 1, 3, 2).reshape(Sx * T, 25, NIN)
-            mu, lv, *_ = net(w); mus.append(mu[:, -1].reshape(Sx, T, 5).numpy()); sds.append((lv[:, -1] / 2).exp().reshape(Sx, T, 5).numpy())
+            mu, lv, *_ = net(w); mus.append(mu[:, -1].reshape(Sx, T, 5).cpu().numpy()); sds.append((lv[:, -1] / 2).exp().reshape(Sx, T, 5).cpu().numpy())
     return np.concatenate(mus), np.concatenate(sds)
 
 def predict_tips(net, X):
-    with torch.no_grad(): return np.concatenate([net(X[i:i + 16])[3].numpy() for i in range(0, len(X), 16)])
+    with torch.no_grad(): return np.concatenate([net(X[i:i + 16].to(DEV))[3].cpu().numpy() for i in range(0, len(X), 16)])
 
 def pct(a, p): return None if len(a) == 0 else round(float(np.percentile(a, p)), 4)
 
@@ -154,7 +160,7 @@ results = {'prior': score(np.broadcast_to(Ytr[:, :5].mean(0), te['Y'][..., :5].s
 logs, nulls = {}, {}
 for name in VARIANTS:
     if os.environ.get('SIMCAP_LOAD'):            # score an existing checkpoint instead of training (same data, same stats)
-        net = Net(); ck = torch.load(os.environ['SIMCAP_LOAD']); net.load_state_dict(ck.get('state', ck)); net.eval(); logs[name] = [dict(loaded=os.environ['SIMCAP_LOAD'])]
+        net = Net().to(DEV); ck = torch.load(os.environ['SIMCAP_LOAD'], map_location=DEV); net.load_state_dict(ck.get('state', ck)); net.eval(); logs[name] = [dict(loaded=os.environ['SIMCAP_LOAD'])]
     else:
         net, logs[name] = train_variant(name, tr, va, stats)
     Xte = torch.tensor(norm_in(te['X'], name == 'imuonly')); short = name == 'short'
@@ -168,14 +174,14 @@ for name in VARIANTS:
                              truthGap=np.round(yb - ya, 3).tolist(), estimateGap=np.round(mn[i + 1, k] - mn[i, k], 4).tolist(),
                              errB=np.round(mn[i + 1, k] - yb, 3).tolist(), sdB=np.round(sn[i + 1, k], 3).tolist()))
         nulls[name] = rows
-    if not os.environ.get('SIMCAP_LOAD'): torch.save(dict(state=net.state_dict(), stats=[np.asarray(v).tolist() for v in stats]), OUT.replace('.json', f'-{name}.pt'))
+    if not os.environ.get('SIMCAP_LOAD'): torch.save(dict(state={k: v.cpu() for k, v in net.state_dict().items()}, stats=[np.asarray(v).tolist() for v in stats]), OUT.replace('.json', f'-{name}.pt'))
     if not short:                                # test predictions for devtools/simcap-seqbench-score.mjs: [S,T,44] flexion mean, sd, joints (°), tips (mm)
-        with torch.no_grad(): o = [net(Xte[i:i + 16]) for i in range(0, len(Xte), 16)]
+        with torch.no_grad(): o = [[t.cpu() for t in net(Xte[i:i + 16].to(DEV))[:4]] for i in range(0, len(Xte), 16)]
         mu_ = np.concatenate([a[0].numpy() for a in o]); sd_ = np.concatenate([(a[1] / 2).exp().numpy() for a in o])
         jo_ = np.concatenate([a[2].numpy() for a in o]) * stats[1] + stats[0]; ti_ = np.concatenate([a[3].numpy() for a in o]) * stats[3] + stats[2]
         np.concatenate([mu_, sd_, jo_, ti_], -1).astype('<f4').tofile(OUT.replace('.json', f'-{name}.pred.f32'))
     a = results[name]['all']; print('==', name, a, flush=True)
     json.dump(dict(date='2026-12-16', data=DATA, variants=VARIANTS, epochs=EPOCHS, seed=SEED, model='input MLP 10-128-128, GRU 2×192, head 192 → flexion mean+log-variance (Gaussian NLL), 19 joints and 15 tip coordinates (MSE, standardised); AdamW 2e-3 one-cycle, grad clip 1',
                    counts=dict(train=len(tr['sess']), val=len(va['sess']), test=len(te['sess'])), results=results, nullPaths=nulls, trainingLogs=logs,
-                   seconds=round(time.time() - t0)), open(OUT, 'w'), indent=1)
+                   seconds=round(time.time() - t0), device=str(DEV), threads=torch.get_num_threads(), batch=int(os.environ.get('SIMCAP_BATCH', '24')), lr=LR), open(OUT, 'w'), indent=1)
 print('done', round(time.time() - t0), 's')
