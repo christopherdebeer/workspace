@@ -270,3 +270,11 @@ Decision: PROPOSED bench candidate: aligned polarity (map physical markings firs
 - **NeDO is not needed offline**: vertex block descent solves the same model; NeDO matters only for a live strap in the stage (GPU).
 
 Decision: `SIMCAP_WEAR=anatomic` added as an option (not used for any live model). Owner bench task: package tilt in grip and in thumb opposition with the back of the hand resting, and slip after a firm fist. Next: set the anatomic amplitudes and non-pose loads from that measurement, then train and score a wear model on it.
+
+## 18 December 2026 · Rig-knowledge ladder
+[Note](/simcap/a/2026-12-18-rig-knowledge.md).
+- **Rig knowledge is not the binding limit on attribution; polarity is**: an exact rig leaves the isolated ring reversed with ++−+− (−.21) and does not change it with +++++ (+.31).
+- **Current polarity: rig knowledge is a 30 s warm-up** that a blind model completes from ordinary motion. **Aligned: it keeps paying** (−.009 after 30 s).
+- **A generic calibration routine is not useful** (no gain after it, attribution unchanged).
+
+Decision: aligned polarity remains the PROPOSED bench candidate; no calibration routine in the protocol. Next: aligned with second seed, strap/anatomic wear and activity hold-out; a learned rig fit from the first minute for aligned rings (target −.009); the aligned index gap (ideal .63 vs learned .28).
