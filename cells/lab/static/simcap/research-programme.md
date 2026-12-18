@@ -230,6 +230,12 @@ Decision: the One sensor view runs the strap-trained mixed model (weights ee736e
 - **Scope correction** · The 0.095 unfamiliar-activity result belongs to mix-A. The wear model on unfamiliar activities with strap slip remains untested. Fit the conversion statistics and pose prior inside each training fold. Site A is palmar in this benchmark. Dorsal describes the finger magnets.
 - **Decision** · Retain the existing model as baseline. No change to the demo or hardware. **PROPOSED** · Report independent response and off-target motion alongside natural-motion error. Remove rig, heading and starting-pose knowledge one at a time from the successful template control to measure calibration requirements. The control had privileged information and a finite set of candidate movements.
 
+18 December 2026 · R06 · [Studio hand rendering](/simcap/a/2026-12-18-studio-render.md) · [headless proof](/simcap/a/2026-12-18-studio-render.jpg) · [checks and reproduction](/simcap/a/2026-12-18-studio-render.json). Display only. Mesh, lighting, material and framing changes. Marker alignment tests passed. Four headless GLES views and 35 phone-size projection pairs checked. Mobile performance unknown. No change to sensing or model selection.
+
+18 December 2026 · R06 · [Thumb web, knuckles and strap contact](/simcap/a/2026-12-18-thumb-web.md) · [proof](/simcap/a/2026-12-18-thumb-web.jpg) · [checks](/simcap/a/2026-12-18-thumb-web.json). Display correction after owner markup. Four GLES poses and 35 split pairs checked. No sensing changes. Dynamic contact remains approximate.
+
+18 December 2026 · R06 · [Knuckles and finger length](/simcap/a/2026-12-18-knuckles.md) · [proof](/simcap/a/2026-12-18-knuckles.jpg) · [checks](/simcap/a/2026-12-18-knuckles.json). Articulated webs reduced exposed middle finger length by 13–17% in the fixed dorsal view. Display only.
+
 ## 18 December 2026 · Owner decisions; review corrections; motion context
 [Corrections note](/simcap/a/2026-12-18-review-corrections.md).
 - **Owner decisions.** Final hardware: one sensor package (more sensors allowed as experimental controls). Goal: five-finger pose accuracy.

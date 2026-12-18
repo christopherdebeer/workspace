@@ -134,7 +134,7 @@ function joinedPalm(dst, col, forearm, res) {
     const digit=Math.min(3,Math.floor(k/half)),u=(k-digit*half)/half;
     const span=(1-Math.cos(Math.PI*u))/2;
     const topX=webs[digit]+(webs[digit+1]-webs[digit])*span;
-    const topY=heights[digit]+(heights[digit+1]-heights[digit])*span+.005*Math.sin(Math.PI*u);
+    const topY=heights[digit]+(heights[digit+1]-heights[digit])*span+.003*Math.sin(Math.PI*u);
     const y0=levels[j], blend=clamp((y0-.028)/.032,0,1);
     const y=y0+blend*(topY-.060), profile=palmProfile(Math.min(y0,.043),rows);
     const fraction=k/columns,angle=Math.PI*(1-fraction);
@@ -145,10 +145,10 @@ function joinedPalm(dst, col, forearm, res) {
     const tendon=Math.exp(-(((x+.004-.045*y)/.0035)**2))+.63*Math.exp(-(((x-.009+.06*y)/.0045)**2));
     const wrist=Math.exp(-(((y+.041)/.032)**2))*tendon*base[2]*.075;
     // Keep the transverse arch full until the last few mm of the webs.
-    const web=blend**3;
+    const web=blend**4;
     const crown=Math.exp(-(((y-topY+.006)/.009)**2));
-    const z=base[2]*(1-web)+side*.00835*kn*web+wrist*(1-web)+
-      side*kn*kn*crown*(1-web)*(side<0?.0028:.0021);
+    const z=base[2]*(1-web)+side*.0092*kn*web+wrist*(1-web)+
+      side*kn*kn*crown*(1-web)*.0021;
     return [x,y,z];
   };
   const top=levels.length-1,openings=[];
@@ -230,7 +230,7 @@ function finger(dst,f,i,col,hardware=true,detail=1,opening=null){
     const samples=detail>=2?9:detail===1?6:4, waist=detail>=2?.035:.065;
     for(let k=j===0?0:1;k<=samples;k++){
       // (at the stage's detail the root flares where it leaves the palm, as flesh does over the knuckle and into the web)
-      const u=(before+(len-before-after)*k/samples)/len,flare=detail>=2&&j===0&&i>0?1+.13*Math.exp(-((u*len/.0085)**2)):1,rr=size(j,u)*(1-waist*Math.sin(Math.PI*u));
+      const u=(before+(len-before-after)*k/samples)/len,flare=detail>=2&&j===0&&i>0?1+.115*clamp((1-u)*3,0,1):1,rr=size(j,u)*(1-waist*Math.sin(Math.PI*u));
       const belly = Math.sin(Math.PI*u);
       const pad = (j===N-1 ? .00165 : .0011)*belly*belly;
       append(mix(a,b,u),t,rr*flare,rr*.83*(1+(flare-1)*.5),0,pad,j===N-1&&detail>=2?.55*clamp((u-.35)/.65,0,1)**1.5:0);
@@ -308,7 +308,7 @@ function finger(dst,f,i,col,hardware=true,detail=1,opening=null){
   const resolution=detail>=2?28:detail===1?16:12;
   if(opening){
     const boundaryNormals=opening.normals;opening=opening.points;
-    const skip=v2?.85:.35;
+    const skip=v2?.85:.58;
     const start=sections.findIndex((sec,k)=>k>=8&&dot(sub(sec.p,pts[0]),t0)>=skip*norm(sub(pts[1],pts[0])));
     const kept=sections.slice(Math.max(8,start)), first=kept[0];
     // Match winding and seam by the least travel between the two boundaries.
@@ -351,9 +351,9 @@ function finger(dst,f,i,col,hardware=true,detail=1,opening=null){
       return point;
     }));
     // Relax the interior, leaving both anatomical boundaries pinned.
-    if(v2){
+    {
       const n=phases.length, scratch=layers.map(row=>row.map(()=>[0,0,0]));
-      for(let pass=0;pass<6;pass++){
+      for(let pass=0;pass<(v2?6:3);pass++){
         for(let j=1;j<steps;j++)for(let k=0;k<n;k++){
           const row=layers[j],out=scratch[j][k];
           for(let axis=0;axis<3;axis++){
@@ -372,10 +372,10 @@ function finger(dst,f,i,col,hardware=true,detail=1,opening=null){
       const pal=Math.max(0,Math.sin(TAU*q));
       const dorsal=Math.max(0,-Math.sin(TAU*q));
       const swell=dorsal*dorsal*Math.sin(t*Math.PI)**2;
-      if(!v2) p=add(p,mul(n1,.0016*swell));
+      if(!v2) p=add(p,mul(n1,.0003*swell));
       const c=mix(mix(col,PALMAR,.6*pal*pal*t),FLUSH,.17*swell);
       c.push(1000*first.rx*Math.cos(TAU*q),first.along-(1-t)*12,32,Math.sin(TAU*q));
-      let normal=unit(add(mix(n0,n1,t*t*(3-2*t)),mul(t0,v2?0:-.30*dorsal*dorsal*Math.sin(TAU*t))));
+      let normal=unit(add(mix(n0,n1,t*t*(3-2*t)),mul(t0,v2?0:-.06*dorsal*dorsal*Math.sin(TAU*t))));
       if(v2 && j>0 && j<steps){
         const m=phases.length;
         const actual=unit(cross(sub(points[(k+1)%m],points[(k+m-1)%m]),sub(layers[j+1][k],layers[j-1][k])));
@@ -383,10 +383,12 @@ function finger(dst,f,i,col,hardware=true,detail=1,opening=null){
       }
       return [p,normal,c];
     }));
+    const begin=dst.offset;
     for(let j=0;j<steps;j++)for(let k=0;k<phases.length;k++){
       const l=(k+1)%phases.length;
       for(const v of [rings[j][k],rings[j][l],rings[j+1][l],rings[j][k],rings[j+1][l],rings[j+1][k]])vertex(dst,v[0],v[1],v[2],0);
     }
+    if(!v2)sculptMcp(dst.data,begin,dst.offset);
     sweep(dst,kept,col,0,resolution);
   }else sweep(dst,sections,col,0,resolution);
   if(!hardware)return;
@@ -494,6 +496,48 @@ function copyStatic(dst,key,make){
   dst.data.set(mesh,dst.offset);dst.offset+=mesh.length;
 }
 // `ranges`, if given, gets where each part landed in the result (floats; 10 to a vertex): palm, finger 0…4, hardware.
+// Move each web with both adjacent proximal bones. The cached palm is always
+// in rest coordinates. Warp only the copy and its matching attachment loops.
+function articulateWebs(out,openings,fingers){
+  const dirs=fingers.slice(1).map(f=>unit(sub(f.pts[1],f.pts[0])));
+  const seams=[[-.015,.060,.017],[.003,.064,.017],[.020,.058,.014]].map(([x,y,h],i)=>{
+    const a=dirs[i],b=dirs[i+1],axis=mul(add(a,b),.5);
+    return [x,y,mul(axis,h*(.45+.55*Math.max(0,dot(a,b))))];
+  });
+  function warp(v,k){
+    const x=v[k],y=v[k+1],z=v[k+2];
+    if(y<.038)return;
+    for(const [cx,cy,d] of seams){
+      const dx=(x-cx)/.0115;
+      if(Math.abs(dx)>=1)continue;
+      const f=clamp((y-cy+.020)/.020,0,1);
+      const w=f*f*(3-2*f)*(1-dx*dx)**2*Math.exp(-((z/.009)**2));
+      for(let a=0;a<3;a++)v[k+a]+=w*d[a];
+    }
+  }
+  for(let i=0;i<out.offset;i+=10)warp(out.data,i);
+  return openings.map((o,i)=>i===0?o:{...o,points:o.points.map(p=>{const v=p.slice();warp(v,0);return v})});
+}
+// Shape the same continuous dorsal cap on both sides of each loft seam.
+const caps=[[-25,56],[-6,60],[12,57],[27,50]];
+function sculptMcp(a,start,end){
+  for(let i=start;i<end;i+=10){
+    if(a[i+1]<.036||a[i+1]>.080||a[i+2]>-.002)continue;
+    const x=a[i]*1000,y=a[i+1]*1000;
+    const f=clamp((-a[i+2]-.002)/.006,0,1);
+    let h=0,gx=0,gy=0;
+    for(const [cx,cy] of caps){
+      const dx=x-cx,dy=y-cy;
+      if(Math.abs(dx)>16||Math.abs(dy)>20)continue;
+      const w=2.25*Math.exp(-dx*dx/46-dy*dy/61)*f*f*(3-2*f);
+      h+=w;gx+=w*dx/23;gy+=w*dy/30.5;
+    }
+    a[i+2]-=h*.001;
+    const nx=a[i+3]*(1-.22*h)-gx*a[i+5],ny=a[i+4]*(1-.17*h)-gy*a[i+5],nz=a[i+5];
+    const inv=1/Math.max(1e-8,Math.sqrt(nx*nx+ny*ny+nz*nz));
+    a[i+3]=nx*inv;a[i+4]=ny*inv;a[i+5]=nz*inv;
+  }
+}
 export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null,forearm=false,surface=null}={}){
   const out={surface,data:buffer||new Float32Array(1400000),offset:0},col=solved?estimate:skin;
   const joined=forearm&&plant.fingers.length===5;
@@ -501,9 +545,10 @@ export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototype
   if(joined){
     const key='joined-palm-'+solved+'-'+detail;
     copyStatic(out,key,d=>openingCache.set(key,joinedPalm(d,col,forearm,detail>=2?28:detail===1?16:12)));
-    openings=openingCache.get(key);
+    openings=articulateWebs(out,openingCache.get(key),plant.fingers);
   }
   else copyStatic(out,(solved?'palm-est':'palm-truth')+(forearm?'-arm':'')+detail,d=>palmSurface(d,col,forearm,detail>=2?56:40));
+  if(joined)sculptMcp(out.data,0,out.offset);
   if(!joined)palmWebs(out,plant.fingers,col);if(ranges)ranges.palm=[0,out.offset];
   plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(ranges)ranges[i]=[a,out.offset];});
   if(ranges)ranges.hardware=[out.offset,out.offset];

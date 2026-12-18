@@ -197,15 +197,23 @@ void main(){
     col*=1.+.34*wrinkle;
     float wrist=mm.y+16.+.095*mm.x+1.4*sin(mm.x*.16)+wrinkle;
     col*=1.-smoothstep(.2,.85,n.z)*(.21*bell(wrist/.45)+.12*bell((wrist-3.)/.32));
-    float mcp=bell((mm.y-55.)/8.)*dorsal;
-    float web=sin((mm.x+15.)*.1745);
-    col*=1.+.18*mcp*(web*web-.5);
     float tendon=bell((mm.x+3.-mm.y*.1)/2.7)+.65*bell((mm.x-8.+mm.y*.12)/2.);
     col*=1.+.085*tendon*bell((mm.y+22.)/23.);
     col*=1.-.10*bell((mm.y+19.)/5.)*dorsal;
-    col*=vec3(1.)-vec3(.085,.254,.195)*mcp;
+
     float mottle=vnoise(P*135.)-.5;
     col*=vec3(1.)+mottle*vec3(.19,.15,.12)-blood*vec3(.145,.051,.022);
+  }
+  if((M>4.5||M<.5)&&P.y>.032&&P.y<.080&&P.z<-.002){
+    vec2 mm=P.xy*1000.;
+    float dorsal=smoothstep(.1,.8,-normalize(N).z)*smoothstep(.002,.007,-P.z);
+    vec4 dx=mm.x-vec4(-25.,-6.,12.,27.);
+    vec4 dy=mm.y-vec4(56.,60.,57.,50.);
+    vec4 pads=exp(-dx*dx/39.-dy*dy/45.);
+    float mcp=dot(pads,vec4(1.))*dorsal;
+    float r=mm.y+.033*dot(pads,dx*dx)+.25*sin(mm.x*1.9)+.6*vnoise(P*900.);
+    float creases=pow(.5+.5*cos(r*4.6),5.);
+    col*=vec3(1.)-vec3(.045,.26,.22)*mcp-.20*mcp*creases;
   }
   // (palm creases, drawn on the palmar skin only)
   if(M>4.5){ float pal=smoothstep(.15,.65,n.z);
