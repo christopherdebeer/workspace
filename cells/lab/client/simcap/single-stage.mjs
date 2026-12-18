@@ -156,7 +156,7 @@ export function startSingleStage(doc = document) {
     });
     const w = e ? windowErrors(k) : null;
     const base = RIG_NOTE[opt.rig] + (opt.rig === 'learned' && opt.rings === 'palmar' ? ' (trained on back-of-finger rings only)' : '');
-    status.textContent = phase ? `${base} · ${phase === 'calibrating' ? 'calibrating 12 poses…' : phase === 'filtering' ? 'filtering…' : phase === 'estimating' ? 'estimating…' : phase === 'model' ? 'loading the model…' : phase}`
+    status.textContent = phase ? `${base} · ${phase === 'calibrating' ? 'calibrating 12 poses…' : phase === 'filtering' ? 'filtering…' : phase === 'estimating' ? 'estimating…' : phase === 'model' ? 'fetching its weights…' : phase}`
       : w ? `${base.replace(RIG_NOTE[opt.rig], RIG_SHORT[opt.rig])} · median ${short(w.median)} · p90 ${short(w.p90)}` : base;
     if (sheet && sheet.state !== 'peek') {
       coordsBody.innerHTML = e?.f
