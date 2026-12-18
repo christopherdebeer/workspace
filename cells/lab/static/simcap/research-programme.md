@@ -285,3 +285,11 @@ Decision: aligned polarity remains the PROPOSED bench candidate; no calibration 
 - **Polarity, not training, is most of the gap**: the retrained mixed-polarity model gains only −.0027 on the strap (inside the noise).
 
 Decision: aligned (+ + + + +) is the default in the One sensor view; it remains the PROPOSED bench candidate (hardware is the owner's call); the mixed pattern stays selectable. Next: attribution probe on an aligned replicate of the deployed recipe; ring-placement repeatability across wearings (owner).
+
+## 18 December 2026 · Deployed models on the isolated-finger probe
+[Note](/simcap/a/2026-12-18-aligned-attribution.md).
+- **The ring-finger result holds for the deployed models**: −.10 [−.14, −.00] with + + − + −, +.27 [+.21, +.37] with + + + + +.
+- **Aligned lowers cross-talk by about a third** (.138 → .093) but **gives smaller index and little responses** (.67 → .44, .78 → .56).
+- **The middle finger is unresolved under either polarity** (.19 / .14; aligned spreads a middle move over thumb, index, middle and ring).
+
+Decision: aligned stays the default. Next: the middle finger and the aligned index gap (train with isolated single-finger moves, or a larger model); ring-placement repeatability across wearings (owner).
