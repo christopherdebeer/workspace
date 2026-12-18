@@ -8,8 +8,8 @@ import {loadSeqModel} from './seqmodel.mjs';
 export const HZ = 50, SECONDS = 40;
 // one learned estimator per ring polarity (each trained on its own polarity; the rings' pattern is fixed by the hardware)
 export const MODEL_ASSETS = {
-  current: '2026-12-17-seqbench-gru-wear.json',     // + + − + −: scripted + real motion, half of it on the strap mount (2026-12-17 real-motion-controls note)
-  aligned: '2026-12-18-seqbench-gru-aligned.json',  // + + + + +: the same recipe with every ring's north axis the same way (2026-12-18 aligned-polarity note)
+  current: '2026-12-18-seqbench-gru-wear-mac.json', // + + − + −: the 2026-12-17 strap recipe (scripted + real motion, half on the strap), trained longer with σ calibrated (2026-12-18 Mac training note)
+  aligned: '2026-12-18-seqbench-gru-aligned.json',  // + + + + +: the same recipe and training with every ring's north axis the same way
 };
 export const MODEL_ASSET = MODEL_ASSETS.current;
 const models = {}, loading = {};

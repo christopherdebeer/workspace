@@ -1,12 +1,12 @@
 // client/simcap/seqmodel.mjs reproduces the PyTorch models it was exported from (parity set in each asset): the first
 // learned estimator, the 'still' model that replaced it (2026-12-16 layout-behaviour note), and the real-motion model
-// that replaced that (2026-12-17 real-motion-training note).
+// that replaced that (2026-12-17 real-motion-training note), and the 2026-12-18 Mac-trained models for both ring polarities.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {loadSeqModel} from '../client/simcap/seqmodel.mjs';
 
 const f32 = (s) => { const b = Buffer.from(s, 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-for (const file of ['2026-12-16-seqbench-gru.json', '2026-12-16-seqbench-gru-still.json', '2026-12-17-seqbench-gru-real.json', '2026-12-17-seqbench-gru-wear.json']) {
+for (const file of ['2026-12-16-seqbench-gru.json', '2026-12-16-seqbench-gru-still.json', '2026-12-17-seqbench-gru-real.json', '2026-12-17-seqbench-gru-wear.json', '2026-12-18-seqbench-gru-wear-mac.json', '2026-12-18-seqbench-gru-aligned.json']) {
 const asset = JSON.parse(readFileSync(new URL(`../static/simcap/${file}`, import.meta.url), 'utf8'));
 const m = loadSeqModel(asset);
 let worst = 0;

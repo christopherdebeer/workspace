@@ -79,3 +79,30 @@ Until now every model was trained on one CPU core of a cloud container, and ever
 - Unworn, current polarity, simulated sensor.
 - Wall times include six-way CPU contention.
 - No learning-rate warm-up or batch sweep beyond those listed.
+
+## Deployment (later the same day): new learned models in the One sensor view
+**Recipe.** The live strap recipe of the [controls note](/simcap/a/2026-12-17-real-motion-controls.md), per ring polarity: scripted v1 1 200, KIN-MUS subjects 1–14 on 1 160 rigs (half on the strap), 600 layout-benchmark strap sessions; validation v1 120 + KIN-MUS 15–16 on the strap. Mac GPU, batch 192, lr 6e-3, 80 epochs, two seeds. Seed 1 was chosen in advance; seed 2 is a check. A per-finger σ scale (1.8–2.6) fitted on the validation people is folded into the log-variance bias.
+
+**Check of the harness.** The regenerated test sets reproduce the live model's recorded scores exactly: .0760 / .0834 / .0859.
+
+| Model (paired vs live, 95 % over 26 motions) | real motion, unworn | real motion, strap | scripted v1 | 2σ coverage unworn / strap / v1 |
+|---|---|---|---|---|
+| live `2026-12-17-seqbench-gru-wear` | .0760 | .0834 | .0859 | .896 / .881 / .935 |
+| **current polarity, seed 1 (now live)** | .0746, −.0017 [−.004, +.0005] | .0812, −.0027 [−.006, +.0005] | **.0756** | .962 / .959 / .987 |
+| current, seed 2 | .0749, −.0014 [−.005, +.002] | .0800, −.0044 [−.008, −.001] | .0769 | .967 / .967 |
+| **aligned polarity, seed 1 (now live for aligned)** | .0711, −.0052 [−.009, −.002] | .0767, −.0072 [−.013, −.002] | .0615 | .934 / .940 / .994 |
+| aligned, seed 2 | .0686, −.0078 [−.012, −.004] | .0750, −.0094 [−.014, −.005] | .0613 | .941 / .943 |
+
+- **Current polarity.** On real motion the gain is small: inside the interval for seed 1, significant on the strap for seed 2. Scripted motion, which the demo plays, improves by .010, and σ is now calibrated rather than overconfident.
+- **Aligned polarity.** The UI's aligned option pointed at an asset that was never committed. This fills it.
+- **Checks.**
+  - JavaScript matches PyTorch to 6.7e-6 (current) and 4.6e-6 (aligned).
+  - The current model's null-path gap is .0019 (live .0014).
+  - The null construction gives identical readings only under the current polarity (aligned inputs differ by 21 µT), so it does not apply to the aligned model.
+- **The fade keeps its rule:** full strength to the model's median σ on v1, a quarter by its 98.6 % point.
+  - Current: σ .213 / .445. Aligned: .201 / .468. Now set per polarity.
+  - The thresholds are higher than before because σ is now calibrated.
+- **Assets:**
+  - `2026-12-18-seqbench-gru-wear-mac.json`, SHA-256 `501b5870…`;
+  - `2026-12-18-seqbench-gru-aligned.json`, SHA-256 `cc7cfbfb…`.
+- **Limits.** The real-motion gain for the current polarity is within noise. σ is calibrated on two validation people. The strap is still the unvalidated simulated slip. The browser view itself was not exercised after the swap; parity was checked in Node.
