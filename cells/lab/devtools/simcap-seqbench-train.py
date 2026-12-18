@@ -34,14 +34,16 @@ DEV = torch.device(os.environ.get('SIMCAP_DEVICE', 'cpu'))
 # from <shard>.ref<D>.f32 [S,T,3] µT and appended to the 10 inputs (scaled like the palm sensor). For controls only:
 # the final hardware is one sensor.
 EXTRA = [e for e in os.environ.get('SIMCAP_EXTRA', '').split(',') if e]
-NIN, NOUT, HZ = 10 + 3 * len(EXTRA), 39, 25
+# SIMCAP_EXTRA=rig (2026-12-18): the session's rig descriptor (devtools/simcap-rig-descriptor.mjs, <shard>.rig.f32 [S,32],
+# already scaled) repeated on every frame: the rig-knowledge ladder's "exact rig" condition. Combines with refs.
+WIDTH = {'rig': 32}; NIN, NOUT, HZ = 10 + sum(WIDTH.get(e, 3) for e in EXTRA), 39, 25
 FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
 
 def load(split):
     metas = sorted(glob.glob(f'{DATA}/{split}-*.json')); X, Y, V, B3n, B3e, sess = [], [], [], [], [], []
     for m in metas:
         j = json.load(open(m)); base = m[:-5]; T = j['sessions'][0]['T']; S = len(j['sessions'])
-        X.append(np.concatenate([np.fromfile(base + '.X.f32', np.float32).reshape(S, T, 10)] + [np.fromfile(f'{base}.{e}.f32', np.float32).reshape(S, T, 3) for e in EXTRA], -1)); Y.append(np.fromfile(base + '.Y.f32', np.float32).reshape(S, T, NOUT))
+        X.append(np.concatenate([np.fromfile(base + '.X.f32', np.float32).reshape(S, T, 10)] + [np.repeat(np.fromfile(f'{base}.{e}.f32', np.float32).reshape(S, 1, WIDTH[e]), T, 1) if e in WIDTH else np.fromfile(f'{base}.{e}.f32', np.float32).reshape(S, T, 3) for e in EXTRA], -1)); Y.append(np.fromfile(base + '.Y.f32', np.float32).reshape(S, T, NOUT))
         V.append(np.fromfile(base + '.valid.u8', np.uint8).reshape(S, T)); sess += j['sessions']
         if os.path.exists(base + '.b3nominal.f32'):
             B3n.append(np.fromfile(base + '.b3nominal.f32', np.float32).reshape(S, T, 5)); B3e.append(np.fromfile(base + '.b3exact.f32', np.float32).reshape(S, T, 5))
@@ -49,8 +51,10 @@ def load(split):
     if B3n: out['b3nominal'] = np.concatenate(B3n); out['b3exact'] = np.concatenate(B3e)
     return out
 
+EXTRA_SPANS = [(e, 10 + sum(WIDTH.get(x, 3) for x in EXTRA[:i]), WIDTH.get(e, 3)) for i, e in enumerate(EXTRA)]
+
 def norm_in(X, imuonly=False):
-    Z = np.concatenate([X[..., 0:3] / 100, X[..., 3:6] / 100, X[..., 6:9] / 9.81, X[..., 9:10], X[..., 10:] / 100], -1).astype(np.float32)
+    Z = np.concatenate([X[..., 0:3] / 100, X[..., 3:6] / 100, X[..., 6:9] / 9.81, X[..., 9:10], *[X[..., o:o + w] / (1 if e in WIDTH else 100) for e, o, w in EXTRA_SPANS]], -1).astype(np.float32)
     if imuonly: Z[..., 0:3] = 0; Z[..., 9] = 0
     return Z
 

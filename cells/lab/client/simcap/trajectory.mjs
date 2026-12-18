@@ -7,9 +7,11 @@ import {JOINTS, LAYOUTS, randomPose, fieldAt, clearance} from './pose.mjs';
 /** a session's fixed conditions: ring mounts (each ring's clock, tilt, slide, radius about its phalanx), per-sensor
  *  residual offset (µT) and gain left after calibration, and the wrist motion's frequencies and phases. `spread`
  *  scales every nuisance (0: the nominal rig exactly). Ranges are authored, not measured. */
-export function session(seed, {layout='hex', side='palmar', spread=1}={}){
+/** ring polarities, thumb to little: 'current' (+ + − + −) or 'aligned' (+ + + + +; 2026-12-18 polarity note) */
+export const POLARITY={current:[1,1,-1,1,-1], aligned:[1,1,1,1,1]};
+export function session(seed, {layout='hex', side='palmar', spread=1, polarity:pol='current'}={}){
   const r=rng(seed), u=(a)=>(r()*2-1)*a*spread, sites=LAYOUTS[layout];
-  const polarity=[1,1,-1,1,-1];
+  const polarity=POLARITY[pol]; if(!polarity) throw new Error(`polarity: ${Object.keys(POLARITY).join(' | ')}`);
   const home=side==='palmar'?180:0;
   const mounts=[0,1,2,3,4].map(i=>({clock:home+u(15), tilt:u(12), slide:u(3), radius:7+u(1), sign:polarity[i]*(side==='dorsal'?1:-1)}));
   const sensors=sites.map(()=>({offset:[u(8),u(8),u(8)], gain:[1+u(.02),1+u(.02),1+u(.02)]}));

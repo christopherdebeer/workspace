@@ -255,3 +255,26 @@ Decision: five-finger accuracy from one sensor is judged on two scorecards: natu
 - **Aligned ring polarity is a large single-sensor lever**: natural motion −.012 (as much as a second sensor), isolated ring −.19 → +.30, history trade-off largely gone; index isolation weaker.
 
 Decision: PROPOSED bench candidate: aligned polarity (map physical markings first; check field headroom). No live change. Next: rig-knowledge ladder (exact rig → calibration → early wear → none) for both polarities; aligned polarity with strap, second seed and activity hold-out; bounded NeDO strap study (proposed).
+
+18 December 2026 · R06 · [Palmar skin and flexion folds](/simcap/a/2026-12-18-palmar-skin.md) · [proof](/simcap/a/2026-12-18-palmar-skin.jpg) · [checks](/simcap/a/2026-12-18-palmar-skin.json). Hand display only. Hardware vertices unchanged in 48 comparisons.
+
+18 December 2026 · R06 · [Thumb and little finger](/simcap/a/2026-12-18-thumb-pinky.md) · [proof](/simcap/a/2026-12-18-thumb-pinky.jpg) · [checks](/simcap/a/2026-12-18-thumb-pinky.json). Hand display only. Hardware unchanged in 48 comparisons.
+
+18 December 2026 · R06 · [Ghost comparison](/simcap/a/2026-12-18-ghost.md) · [proof](/simcap/a/2026-12-18-ghost.jpg) · [checks](/simcap/a/2026-12-18-ghost.json). Estimated finger outlines, fill outside Truth only. Four phone-sized GLES comparisons. Display only.
+
+
+## 18 December 2026 · Strap and palm tissue (bounded NeDO question)
+[Note](/simcap/a/2026-12-18-strap-fem.md).
+- **Pose-driven package motion is anisotropic and shared**: lift and radial–ulnar tilt, set by the metacarpal arch (fingers) against the thenar (thumb), one map for everyone (held-out R² 0.97 / 0.96). The seat plant's per-session random grip direction is the wrong shape; its non-pose loads look 2–4× too large for plausible grasp forces.
+- **Nothing in the hand model touches a palm puck**; grasped objects do, moving it about as much as pose does.
+- **NeDO is not needed offline**: vertex block descent solves the same model; NeDO matters only for a live strap in the stage (GPU).
+
+Decision: `SIMCAP_WEAR=anatomic` added as an option (not used for any live model). Owner bench task: package tilt in grip and in thumb opposition with the back of the hand resting, and slip after a firm fist. Next: set the anatomic amplitudes and non-pose loads from that measurement, then train and score a wear model on it.
+
+## 18 December 2026 · Rig-knowledge ladder
+[Note](/simcap/a/2026-12-18-rig-knowledge.md).
+- **Rig knowledge is not the binding limit on attribution; polarity is**: an exact rig leaves the isolated ring reversed with ++−+− (−.21) and does not change it with +++++ (+.31).
+- **Current polarity: rig knowledge is a 30 s warm-up** that a blind model completes from ordinary motion. **Aligned: it keeps paying** (−.009 after 30 s).
+- **A generic calibration routine is not useful** (no gain after it, attribution unchanged).
+
+Decision: aligned polarity remains the PROPOSED bench candidate; no calibration routine in the protocol. Next: aligned with second seed, strap/anatomic wear and activity hold-out; a learned rig fit from the first minute for aligned rings (target −.009); the aligned index gap (ideal .63 vs learned .28).
