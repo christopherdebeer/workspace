@@ -6,11 +6,12 @@ import {startSingleStage} from './single-stage.mjs';
 import {startArrayStage} from './array-stage.mjs';
 import {startBenchStage} from './bench-stage.mjs';
 import {startReplayStage} from './replay-stage.mjs';
+import {startDeviceStage} from './device-stage.mjs';
 
 // The page is a stage (one full-screen hand under a glass sheet) for the views that have moved to it, and the
 // classic notebook layout, kept whole in a <template>, at `?view=classic` (the original v0.1 observatory included).
-// The stage's views: one sensor (the default), `?view=array`, `?view=bench` and `?view=replay`.
-const STAGE={array:startArrayStage, bench:startBenchStage, replay:startReplayStage};
+// The stage's views: one sensor (the default), `?view=array`, `?view=bench`, `?view=replay` and `?view=device` (the prototype).
+const STAGE={array:startArrayStage, bench:startBenchStage, replay:startReplayStage, device:startDeviceStage};
 const view=new URLSearchParams(location.search).get('view')??'';
 if(view==='classic') startClassic(null);
 else (STAGE[view]??startSingleStage)();

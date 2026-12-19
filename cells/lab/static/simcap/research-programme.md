@@ -309,3 +309,11 @@ Decision: R01 status → IN PROGRESS (sensor comparable; geometry UNKNOWN). No e
 - **Polarity and finger assignment on 31 December 2025 are unknown** (owner).
 
 Decision: PROPOSED (owner direction): a camera-plus-device bridge in the lab cell. The camera's hand-pose landmarks give approximate finger truth; the prototype streams over Web Bluetooth (the simcap GAMBIT client already parses it). Uses: paired real recordings; fitting puck position, ring positions and polarity to the field, which also checks which ring is on which finger; and a live sim-against-real residual in the view. Next: owner choice of first platform (Web Bluetooth needs Chrome on desktop or Android, not iOS Safari); a simulator configuration for the built device.
+
+## 19 December 2026 · R01 · The Device view (camera + prototype bridge)
+[Note](/simcap/a/2026-12-19-device-bridge.md).
+- **Built:** `/simcap?view=device` connects the puck over Web Bluetooth, turns camera hand landmarks into the simulator's joints (with an open-hand zero), and saves paired recordings (`simcap-bridge` v1).
+- **Verified:** unit tests (packet decoding, landmarks → joints, zero) and headless Chromium with a fake camera. **Not verified:** the real puck, the iPhone Web Bluetooth app's camera.
+- **Correction:** the 12 December physical-bench note had already measured the real fields' size (444–3 295 µT against 82–118 µT simulated) and found a palmar best fit. The 18 December note's "never run" was wrong; its new content is the sensor-level comparison across 41 sessions.
+
+Decision: IMPLEMENTED (owner direction). Next: the owner tries the view on the iPhone; one paired recording with ring order and marks noted; then fit the device geometry to it, scored on a held-out segment.
