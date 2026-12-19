@@ -147,8 +147,8 @@ export function startDeviceStage(doc = document) {
         facing, delegate: sheetEl.querySelector('.delegate').value,
         onStatus: (t) => say(t, t === 'tracking' ? 1500 : 60000),
         onHand: (h) => {
-          hand = h && {...h, rawJoints: h.joints, rawQ: h.q, ...applyZero(h, zero)}; showHand(); dotsDraw(h);
-          if (rec && h) rec.frames.push({hostT: r3(h.hostT - rec.t0), q: hand.q.map(r3), joints: hand.joints.map((v) => Math.round(v * 10) / 10), rawJoints: h.joints.map((v) => Math.round(v * 10) / 10),
+          hand = h && {...h, rawJoints: h.measured || h.joints, rawQ: h.q, ...applyZero(h, zero)}; showHand(); dotsDraw(h);
+          if (rec && h) rec.frames.push({hostT: r3(h.hostT - rec.t0), q: hand.q.map(r3), joints: hand.joints.map((v) => Math.round(v * 10) / 10), rawJoints: (h.measured || h.joints).map((v) => Math.round(v * 10) / 10),
             world: h.world.map((p) => [p.x, p.y, p.z].map((v) => Math.round(v * 1e4) / 1e4)), image: h.image.map((p) => [p.x, p.y].map(r3)), handedness: h.handedness, score: h.score == null ? null : r3(h.score)});
         },
       });
@@ -163,7 +163,7 @@ export function startDeviceStage(doc = document) {
     g.fillStyle = '#edb779'; for (const p of h.image) { g.beginPath(); g.arc(p.x * W, p.y * H, 3, 0, 7); g.fill(); }
   }
 
-  btn('zero').onclick = () => { if (!hand) return; zero = {joints: [...hand.rawJoints], q: [...hand.rawQ]}; if (rec) rec.zero = zero; say('zeroed on this pose', 2500); panel(); };
+  btn('zero').onclick = () => { if (!hand) return; zero = {joints: [...hand.rawJoints], measured: [...hand.rawJoints], q: [...hand.rawQ]}; if (rec) rec.zero = zero; say('zeroed on this pose', 2500); panel(); };
   btn('unzero').onclick = () => { zero = null; say('zero cleared', 2500); panel(); };
 
   btn('record').onclick = () => {
@@ -173,7 +173,7 @@ export function startDeviceStage(doc = document) {
     } else {
       const r = rec; rec = null;
       saved = {format: 'simcap-bridge', version: 1, started: r.started, durationMs: r3(performance.now() - r.t0), device: st.name,
-        units: {raw: 'counts: ax ay az gx gy gz mx my mz', mag: 'µT = (raw my, −raw mx, raw mz) × 100/1024', accel: 'g = raw / 8192', gyro: '°/s = raw × 0.00875', hostT: 'ms from start, this page', t: 'device ms', world: 'm, MediaPipe world landmarks', joints: 'degrees, simulator order (pose.mjs JOINTS), after the open-hand zero', rawJoints: 'degrees, before the zero'},
+        units: {raw: 'counts: ax ay az gx gy gz mx my mz', mag: 'µT = (raw my, −raw mx, raw mz) × 100/1024', accel: 'g = raw / 8192', gyro: '°/s = raw × 0.00875', hostT: 'ms from start, this page', t: 'device ms', world: 'm, MediaPipe world landmarks', joints: 'degrees, simulator order (pose.mjs JOINTS), after the open-hand zero', rawJoints: 'degrees, before the zero and unclamped (may exceed the simulator\'s joint limits)'},
         zero: r.zero ? {joints: r.zero.joints.map((v) => Math.round(v * 10) / 10), q: r.zero.q.map(r3)} : null,
         rings: 'palmar (assumed; record any change in notes)', notes: '', samples: r.samples, frames: r.frames};
       recP.textContent = `recorded ${(saved.durationMs / 1000).toFixed(0)} s · ${saved.samples.length} device samples · ${saved.frames.length} camera frames`;

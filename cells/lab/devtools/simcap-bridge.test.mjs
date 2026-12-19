@@ -61,6 +61,7 @@ near(bent.joints[15], 70); near(bent.joints[16], 100); near(bent.joints[17], 70)
 near(bent.q[1], (60 + 80 + 40 - 14) / 189, .01); near(bent.q[2], 0, .01);
 const over = jointsFromLandmarks(hand([0, [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 130, 0]]));
 near(over.joints[16], JOINTS[16].max);                                           // little pip 130° clamps to its range
+near(over.measured[16], 130);                                                    // …while measured keeps the reading
 
 // round trip through the simulator's own hand: landmarks placed where handPose puts the joints (v2 thumb, a wrist on
 // the middle finger's line; the thumb without the simulator's contact push) give back the pose, thumb and spread included
@@ -97,5 +98,11 @@ console.log('simcap bridge ok: packet decoding (collector convention, split and 
   const b = applyZero({joints: bent, q: [0.6, 0, 0, 0, 0]}, z);
   assert.ok(Math.abs(b.joints[4] - (rest[4] + 60)) < 1e-9 && Math.abs(b.q[1] - 60 / 189) < 1e-9, `index ${b.joints[4]} q ${b.q[1]}`);
   assert.deepEqual(applyZero({joints: bent, q: [1, 2]}, null).q, [1, 2]);
+  // a resting spread past the ±15° limit (little finger at +27°): zeroing the unclamped reading frees the joint
+  const wide = [...rest]; wide[18] = 27; const clipped = [...rest]; clipped[18] = 15;
+  const zw = {joints: clipped, measured: wide, q: z.q};
+  const spread = [...wide]; spread[18] = 22;                   // little finger drawn in 5° from its rest
+  near(applyZero({joints: clipped, measured: spread, q: z.q}, zw).joints[18], -5);
+  near(applyZero({joints: clipped, measured: wide, q: z.q}, zw).joints[18], 0);
   console.log('ok open-hand zero');
 }

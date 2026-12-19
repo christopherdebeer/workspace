@@ -44,27 +44,31 @@ export function qFromJoints(j) {
  *  metacarpal's swing across the palm (averaged with the MCP bend it drives), thumb.opp from the metacarpal's lift out
  *  of the palm plane, thumb.ip as the IP bend. */
 export function jointsFromLandmarks(L) {
-  const F = palmFrame(L), joints = new Array(JOINTS.length).fill(0);
+  const F = palmFrame(L), measured = new Array(JOINTS.length).fill(0);
   const m = unit(F(sub(L[2], L[1])));
   const swing = Math.atan2(-m[0], m[1]) * DEG, lift = Math.asin(Math.min(1, Math.abs(m[2]))) * DEG;
-  joints[0] = clampJ(0, ((40 - swing) / 0.55 + bend(L[1], L[2], L[3]) / 0.8) / 2);
-  joints[1] = clampJ(1, (lift - 8) / 0.6);
-  joints[2] = clampJ(2, bend(L[2], L[3], L[4]));
+  measured[0] = ((40 - swing) / 0.55 + bend(L[1], L[2], L[3]) / 0.8) / 2;
+  measured[1] = (lift - 8) / 0.6;
+  measured[2] = bend(L[2], L[3], L[4]);
   [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]].forEach(([k, p, d, t], f) => {
     const o = 3 + 4 * f, u = F(sub(L[p], L[k])), plane = Math.hypot(u[0], u[1]), w = clamp01((plane / Math.hypot(...u) - 0.2) / 0.3);
-    joints[o] = clampJ(o, Math.atan2(Math.abs(u[2]), plane) * DEG);
-    joints[o + 1] = clampJ(o + 1, bend(L[k], L[p], L[d]));
-    joints[o + 2] = clampJ(o + 2, bend(L[p], L[d], L[t]));
-    joints[o + 3] = clampJ(o + 3, w * (Math.atan2(u[0], Math.abs(u[1])) * DEG - SPREAD[f]));
+    measured[o] = Math.atan2(Math.abs(u[2]), plane) * DEG;
+    measured[o + 1] = bend(L[k], L[p], L[d]);
+    measured[o + 2] = bend(L[p], L[d], L[t]);
+    measured[o + 3] = w * (Math.atan2(u[0], Math.abs(u[1])) * DEG - SPREAD[f]);
   });
-  return {joints, q: qFromJoints(joints)};
+  const joints = measured.map((v, i) => clampJ(i, v));
+  return {joints, q: qFromJoints(joints), measured};
 }
 
-/** an open-hand zero: `zero` is a {joints} taken with the hand held flat. Every joint is then read from its zero, with
- *  the simulator's rest pose added back, and q recomputed. */
-export function applyZero({joints, q}, zero) {
+/** an open-hand zero: `zero` is a {joints} (preferably the unclamped `measured` angles) taken with the hand held flat.
+ *  Every joint is then read from its zero, with the simulator's rest pose added back, clamped, and q recomputed. Working
+ *  on unclamped angles matters: a real resting spread can sit past the simulator's ±15° abduction limit (the first
+ *  camera recording read the little finger at about +27°), and zeroing a clamped value would leave it pinned there. */
+export function applyZero({joints, q, measured}, zero) {
   if (!zero) return {joints, q};
-  const out = joints.map((v, i) => clampJ(i, v - zero.joints[i] + REST[i]));
+  const base = measured || joints, ref = zero.measured || zero.joints;
+  const out = base.map((v, i) => clampJ(i, v - ref[i] + REST[i]));
   return {joints: out, q: qFromJoints(out)};
 }
 
@@ -89,8 +93,8 @@ export async function startHandCam(video, {facing = 'user', delegate = iOS ? 'CP
       last = video.currentTime; frames++;
       const now = performance.now(), r = landmarker.detectForVideo(video, now);
       if (r.worldLandmarks?.length) {
-        const world = r.worldLandmarks[0], {joints, q} = jointsFromLandmarks(world);
-        onHand({hostT: now, joints, q, world, image: r.landmarks[0], handedness: r.handedness?.[0]?.[0]?.categoryName ?? null, score: r.handedness?.[0]?.[0]?.score ?? null});
+        const world = r.worldLandmarks[0], {joints, q, measured} = jointsFromLandmarks(world);
+        onHand({hostT: now, joints, q, measured, world, image: r.landmarks[0], handedness: r.handedness?.[0]?.[0]?.categoryName ?? null, score: r.handedness?.[0]?.[0]?.score ?? null});
       } else onHand(null);
     }
     video.requestVideoFrameCallback ? video.requestVideoFrameCallback(loop) : requestAnimationFrame(loop);

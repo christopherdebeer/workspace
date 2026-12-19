@@ -83,3 +83,14 @@ Open `/simcap?view=device`. Three buttons in the sheet's peek:
 - **Collapsible sections in every view's sheet.** Each heading folds its section. Compare, View and What this is start folded; choices are remembered per view in the browser. Starting the camera unfolds the Camera section.
 - **WebBLE hand-off,** as the GAMBIT collector does it. On an iPhone browser without Web Bluetooth, "This browser" offers *Open this page in WebBLE* (`webble://` + the page address) and the App Store link. Connect asks to reopen the page there.
 - **The back camera is the default.** Only the front camera's preview is mirrored.
+
+## Addendum, 19 December 2026 · first camera-only recording
+
+The owner opened the Device view in WebBLE on an iPhone, ran the back camera without the puck, and recorded 27 s of one hand. **The camera works inside WebBLE**, which was the main unknown. No Zero was taken (`zero: null`).
+
+- **Tracking.** 595 frames in 27.1 s: about 22 fps (median 44 ms between frames), on the CPU delegate. There was one 0.57 s dropout, at 9.8 s. Handedness flipped to "Right" in two short spells, both at scores near 0.6. 20 frames scored below 0.8; the median score was 0.95.
+- **Noise floor.** During a still hold from 11 to 17.5 s, the frame-to-frame standard deviation was 2–4° per bend joint and 0.01–0.035 in q.
+- **Saturation.** The finger fan reads about twice as wide as the simulator's resting spread. In the palm frame, the median directions were index −5°, middle +12°, ring +19° and little +41°; the simulator's are −8°, −2°, +6° and +14°. So abduction sat on its ±15° limit much of the time: little finger 90% of frames, ring 44%, middle 36%, index (at −15°) 27%. Thumb lift sat at 0 for 28% of frames.
+- **The world landmarks are not metric.** Wrist to middle knuckle measured about 60 mm before the dropout and about 97 mm after it, and the wrist's depth swung by ±65 mm. Bone lengths varied several-fold. Joint angles do not depend on scale, but depth errors tilt the palm frame. Spread and thumb readings also shifted between tracking runs: the index spread read −26° before the dropout and +11° in the later hold.
+- **Fix.** The mapping now also returns the unclamped angles (`measured`), and Zero works on those. Before, a resting spread past the limit was zeroed as 15°, and the joint stayed pinned. Recordings now store the unclamped angles as `rawJoints`. Recomputing the recording's frames from its world landmarks matches the stored joints within 2°, which is landmark rounding.
+- **What this means for the paired recording.** Take Zero at the start of each continuous tracking run, and take it again after any dropout. Treat finger spread as the least trustworthy channel: the bends and the thumb tip are steadier.
