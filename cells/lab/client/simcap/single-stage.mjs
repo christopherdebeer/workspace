@@ -6,7 +6,8 @@
 // uncertainty each, no rig needed); the filter is offered with the practical 12-pose routine, nominal, or the oracle rig.
 import {COORDS, toFingers} from './single.mjs';
 import {handPose, synergy, LAYOUTS} from './pose.mjs';
-import {earthFrom} from './imu.mjs';
+import {earthFrom, rotation} from './imu.mjs';
+import {headingCorrected} from './attitude.mjs';
 import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
 import {run, ensureModel, HZ, SECONDS} from './single-worker.mjs';
@@ -118,7 +119,7 @@ export function startSingleStage(doc = document) {
 
   // ─── controls ───
   const sync = preview ? () => {} : urlSync(opt, DEFAULTS);
-  wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask});
+  wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask, attitude: true});
   // (the gate only changes the drawing: no new session)
   const gateSel = sheetEl.querySelector('select[data-k="gate"]'); if (gateSel) gateSel.onchange = () => { opt.gate = gateSel.value; sync(); show(true); };
   const playback = player({doc, sheetEl, onScrub: (v) => { if (fr) { i = v; show(true); } }});
@@ -150,6 +151,11 @@ export function startSingleStage(doc = document) {
     const ferrs = e ? fingersOf(e).map((v, j) => Math.abs(v - f.fingers[j])) : null;
     // the learned model predicts the joints themselves; the filter's three coordinates go through the synergy
     const estimate = e ? {fingers: handPose(e.joints ?? synergy(toFingers(e.q)), estRig || truthRig), sites: LAYOUTS.A} : null;
+    // the wrist: the true attitude, and the estimate's. The filter solves a heading correction on top of the IMU's
+    // attitude; the learned model estimates no attitude, so its hand carries the IMU's own (gyro heading, which drifts
+    // from a start that is off by up to 180°: the fingers do not need it)
+    stage.attitude({truth: rotation(...f.attitude), estimate: e ? (e.heading != null ? headingCorrected(f.R, e.heading) : f.R) : null,
+      label: e ? (e.heading != null ? 'est.: IMU + filter heading' : 'est.: IMU only (model has no heading)') : ''});
     stage.set({truth, estimate, tints: ferrs ? ferrs.map(errorTint) : [null, null, null, null, null],
       presence: e?.sd && opt.gate === 'fade' ? e.sd.map(presenceOf(opt.polarity)) : [1, 1, 1, 1, 1]});
     if (preview) { window.__simcap = {view: 'single', preview: true, frame: k, frames: fr.length}; return; }

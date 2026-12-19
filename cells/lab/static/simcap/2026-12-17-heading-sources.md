@@ -87,3 +87,14 @@ Gemini argued that NeDO (a graph-network learned optimiser for stiff, contact-he
 
 ## Reproduce
 Commands and every score are in the [JSON](/simcap/a/2026-12-17-heading-sources.json).
+
+## Addendum, 19 December 2026 · attitude on the stage
+Owner direction: the views had drawn every hand in its own frame, so wrist attitude and heading error never showed. IMPLEMENTED (display only; no estimator changed).
+- **A compass gizmo, always on** in One sensor, Array and Bench: a north-up compass with the fingers' heading (truth, and the estimate where there is one), an attitude ball with both horizons, and the heading and tilt gaps in degrees.
+- **A World toggle** in the scene bar draws each hand at its own wrist attitude, the true one and the estimated one, with the camera orbiting the world (up stays up, magnetic north marked on a ring under the hand). Heading error shows as the two hands turned apart.
+- **What each view's estimate is:**
+  - One sensor, filter: the IMU's attitude with the filter's solved heading correction applied. Heading gaps of a few degrees.
+  - One sensor, learned model: the model estimates no attitude. Its hand carries the IMU's own attitude, whose heading comes from the gyro alone and starts off by up to 180° in these simulated sessions, so the gizmo can read 90° or more. The fingers do not need it; the display says so rather than hiding it.
+  - Array: the solver is given the true attitude (through the Earth field it subtracts), so there is no estimate to compare.
+  - Bench: the decoder estimates no attitude; its references were captured at one.
+- **Not yet:** Replay (the real capture keeps gravity per hold, no gyro track) and Device (the puck's IMU axes are not yet related to the hand; that needs a Zero that also records the puck's attitude).

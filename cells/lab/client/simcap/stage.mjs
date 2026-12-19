@@ -6,6 +6,7 @@
 // that could hide an error.
 import {skinRelief} from './skin-relief.mjs';
 import {handMesh, handCapsules, inspectFit} from './hand-render.mjs';
+import {displayFromHand, drawCompass} from './attitude.mjs';
 
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -15,6 +16,8 @@ const unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / 
 // (the hand's frame, metres: what the camera orbits and the extent it keeps in view)
 const CENTER = [0, .052, .012], HALF_H = .102, HALF_W = .076, FOV = 30 * Math.PI / 180, MARGIN = .9;
 export const VIEWS = { palm: { yaw: Math.PI, pitch: 0 }, back: { yaw: 0, pitch: 0 }, side: { yaw: Math.PI / 2, pitch: .1 }, home: { yaw: 2.87, pitch: .17 } };
+// (the world frame's home: from the south, looking down at the hand a little)
+const WORLD_HOME = { yaw: Math.PI, pitch: .55, zoom: 1.3 };
 
 const HAND_VS = `attribute vec3 p,n,c; attribute float mat; attribute vec4 surface; varying mediump vec4 S; uniform mat4 vp; varying vec3 N,C,P; varying float M;
 void main(){ gl_Position=vp*vec4(p,1.); S=surface; N=n; C=c; P=p; M=mat; }`;
@@ -440,6 +443,8 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
 
   const st = {
     yaw: VIEWS.home.yaw, pitch: VIEWS.home.pitch, zoom: 1, compare: 'ghost', xray: false, hardware: true,
+    // (wrist attitudes, hand-from-world: the gizmo compares them, and the world frame draws each hand at its own)
+    world: false, att: { truth: null, estimate: null, label: '', note: '' },
     insets: { top: 0, right: 0, bottom: 0, left: 0 }, tints: [null, null, null, null, null], presence: [1, 1, 1, 1, 1], dirty: true, W: 1, H: 1, dpr: 1, lost: false,
   };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); st.lost = true; });
@@ -463,7 +468,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     return w >= h ? [{ x: x0, y: y0, w: w / 2, h }, { x: x0 + w / 2, y: y0, w: w / 2, h }]
       : [{ x: x0, y: y0, w, h: h / 2 }, { x: x0, y: y0 + h / 2, w, h: h / 2 }];
   }
-  function camera(fr) {
+  function camera(fr, R = null) {
     const { W, H } = st, f = 1 / Math.tan(FOV / 2), aspect = W / H;
     const dist = st.zoom * f * H / MARGIN * Math.max(HALF_H / fr.h, HALF_W / fr.w);
     const e = [Math.sin(st.yaw) * Math.cos(st.pitch), Math.sin(st.pitch), -Math.cos(st.yaw) * Math.cos(st.pitch)];
@@ -477,7 +482,18 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + r] * view[c * 4 + k]; vp[c * 4 + r] = s; }
     // (the lights, set in the camera's frame and turned into the world's: key upper left, fill right, rim behind)
     const toWorld = (x, y, z) => unit([right[0] * x + up[0] * y - fwd[0] * z, right[1] * x + up[1] * y - fwd[1] * z, right[2] * x + up[2] * y - fwd[2] * z]);
-    return { vp, pos, kL: toWorld(-.72, .58, .69), fL: toWorld(.8, -.15, .45), rL: toWorld(.45, .5, -.75), pix: dist * 2 * Math.tan(FOV / 2) / H };
+    const cam = { vp, pos, kL: toWorld(-.72, .58, .69), fL: toWorld(.8, -.15, .45), rL: toWorld(.45, .5, -.75), pix: dist * 2 * Math.tan(FOV / 2) / H, fwd };
+    return st.world && R ? placed(cam, displayFromHand(R)) : cam;
+  }
+  // (the world frame: a hand turned by M about CENTER. Folded into the camera: vp·M, and the eye and lights taken into
+  // the hand's frame, so the shading, the capsule shadows and the X-ray all stay in the hand's own coordinates)
+  function placed(cam, M) {
+    const t = [0, 1, 2].map((i) => CENTER[i] - dot(M[i], CENTER)), m4 = [M[0][0], M[1][0], M[2][0], 0, M[0][1], M[1][1], M[2][1], 0, M[0][2], M[1][2], M[2][2], 0, t[0], t[1], t[2], 1];
+    const vp = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += cam.vp[k * 4 + r] * m4[c * 4 + k]; vp[c * 4 + r] = s; }
+    const back = (v) => [0, 1, 2].map((j) => M[0][j] * v[0] + M[1][j] * v[1] + M[2][j] * v[2]);   // Mᵀv
+    const pos = back(sub(cam.pos, CENTER)).map((v, i) => v + CENTER[i]);
+    return { ...cam, vp, pos, kL: back(cam.kL), fL: back(cam.fL), rL: back(cam.rL) };
   }
 
   function draw(s, cam, { ghost = 0, tints = null } = {}) {
@@ -523,12 +539,13 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     gl.uniform2fv(bu.focus, st.focus); gl.uniform2fv(bu.aspect, st.aspect); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disableVertexAttribArray(qLoc);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
-    const mode = st.compare, camA = camera(fr[0]), camB = camera(fr[1]);
+    const mode = st.compare, Rt = st.att.truth, Re = st.att.estimate ?? Rt;
+    const camT = camera(fr[0], Rt), camA = camera(fr[0], Re), camB = camera(fr[1], Re);
     // (each frame of a split keeps to its own half: the forearm runs out of its frame)
     const clip = (f) => { if (mode === 'split') { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(f.x), Math.round(H - f.y - f.h), Math.round(f.w), Math.round(f.h)); } };
     clip(fr[0]);
     if (mode === 'estimate') draw(est, camA, { tints: st.tints });
-    else draw(truth, camA);
+    else draw(truth, camT);
     if (mode === 'split') { clip(fr[1]); draw(est, camB, { tints: st.tints }); }
     gl.disable(gl.SCISSOR_TEST);
     if (mode === 'ghost' && est.count) {
@@ -545,17 +562,17 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
         draw(est,camA,{ghost:1,tints:st.tints}); gl.disable(gl.BLEND);
       }
     }
-    drawOverlay(fr, camA, camB);
+    drawOverlay(fr, camA, camB, camT);
   }
 
   // ─── X-ray: the plant's own points, projected with the same cameras, on a 2D canvas above ───
-  function drawOverlay(fr, camA, camB) {
+  function drawOverlay(fr, camA, camB, camT) {
     if (!overlay) return;
     const g = overlay.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, overlay.width, overlay.height);
-    const mode = st.compare;
-    if (!st.xray && mode !== 'bones') return;
-    const W = canvas.width, H = canvas.height;
+    const mode = st.compare, W = canvas.width, H = canvas.height;
     const P = (cam) => (p) => { const m = cam.vp, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [(x / w + 1) / 2 * W, (1 - y / w) / 2 * H]; };
+    if (st.att.truth && !preview) attitudeLayer(g, fr[0], P);
+    if (!st.xray && mode !== 'bones') return;
     // (in bones mode the estimate's skeleton is the comparison: drawn heavier, a finger tinted where it is wrong)
     const tinted = (i, col) => { const t = st.tints?.[i]; return t ? `rgb(${t.slice(0, 3).map((v) => Math.round(v * 255)).join(',')})` : col; };
     const plot = (plant, cam, col, dashed, heavy = false) => {
@@ -567,12 +584,32 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
       for (const f of plant.fingers) { const m = f.marker; if (!m) continue; const a = pr(m.centre), b = pr(m.centre.map((v, k) => v + m.axis[k] * .012)); g.strokeStyle = '#f3c575'; g.beginPath(); g.arc(...a, 4.5 * s, 0, TAU); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
       (plant.sites || []).forEach((p, k) => { const q = pr(p); g.strokeStyle = '#7ae8e4'; g.beginPath(); g.arc(...q, 6 * s, 0, TAU); g.stroke(); g.fillStyle = '#a5ffff'; g.font = `${11 * s}px ui-monospace,monospace`; g.fillText(String.fromCharCode(65 + k), q[0] + 8 * s, q[1] + 4 * s); });
     };
-    if (mode !== 'estimate' && st.xray) plot(truth.plant, camA, '#d6e4dc', true);
+    if (mode !== 'estimate' && st.xray) plot(truth.plant, camT, '#d6e4dc', true);
     if (mode === 'ghost' || mode === 'estimate') plot(est.plant, camA, '#eab777', false);
     if (mode === 'bones') plot(est.plant, camA, '#eab777', false, true);
     if (mode === 'split') plot(est.plant, camB, '#eab777', false);
     const flags = truth.plant && mode !== 'estimate' && st.xray ? inspectFit(truth.plant) : [];
     if (flags.length) { g.fillStyle = '#ffc28c'; g.font = `${11 * st.dpr}px ui-monospace,monospace`; g.fillText(`visual proxy fit: ${flags.length} possible overlap${flags.length > 1 ? 's' : ''}`, fr[0].x + 12 * st.dpr, fr[0].y + fr[0].h - 12 * st.dpr); }
+  }
+
+  // ─── attitude: the compass gizmo (always, when the view gives an attitude) and, in the world frame, a north ring
+  // on the ground under the hand ───
+  function attitudeLayer(g, f, P) {
+    const s = st.dpr, cam = camera(f);
+    if (st.world) {
+      const pr = P(cam), y = CENTER[1] - .09, R0 = .075, ring = [];
+      for (let k = 0; k <= 48; k++) { const a = k / 48 * TAU; ring.push(pr([CENTER[0] + Math.sin(a) * R0, y, CENTER[2] - Math.cos(a) * R0])); }
+      g.strokeStyle = 'rgba(165,255,255,.22)'; g.lineWidth = 1.2 * s; g.beginPath(); ring.forEach((p, k) => k ? g.lineTo(...p) : g.moveTo(...p)); g.stroke();
+      // (display −z is north: a tick and an N on the ring)
+      const a = pr([CENTER[0], y, CENTER[2] - R0]), b = pr([CENTER[0], y, CENTER[2] - R0 - .018]);
+      g.strokeStyle = 'rgba(243,197,117,.8)'; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
+      g.fillStyle = 'rgba(243,197,117,.9)'; g.font = `600 ${11 * s}px ui-monospace,monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', ...pr([CENTER[0], y, CENTER[2] - R0 - .03]));
+    }
+    const r = (Math.min(f.w, f.h) < 520 * s ? 38 : 46) * s, cx = f.x + f.w - r - 14 * s, cy = f.y + r + 14 * s;
+    // (the camera's facing, display to world: east +x, south +z)
+    const viewHeading = st.world ? ((Math.atan2(cam.fwd[0], -cam.fwd[2]) * 180 / Math.PI) + 360) % 360 : null;
+    drawCompass(g, { cx, cy, r, s, truth: st.att.truth, estimate: st.att.estimate, label: st.att.label, note: st.att.note, viewHeading });
+    g.textAlign = 'start'; g.textBaseline = 'alphabetic';
   }
 
   // ─── input: drag to orbit, pinch or wheel to zoom, double tap to reset ───
@@ -635,13 +672,18 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     },
     compare(mode) { const was = st.compare; st.compare = mode; if ((was === 'ghost') !== (mode === 'ghost')) upload(est, est.plant, true); st.dirty = true; },
     xray(on) { st.xray = on; st.dirty = true; },
+    /** wrist attitudes (hand-from-world 3×3, or null): the gizmo shows them; `label` says what the estimate is,
+     *  `note` why there is none. The estimate's hand is drawn at the truth's attitude when it has none of its own. */
+    attitude({ truth: t = null, estimate: e = null, label = '', note = '' } = {}) { st.att = { truth: t, estimate: e, label, note }; st.dirty = true; },
+    /** the world frame: each hand at its own attitude, the camera orbiting the world (up stays up) */
+    world(on) { st.world = on; api.view('home'); st.dirty = true; },
     hardware(on) { st.hardware = on; const t = truth.plant, e = est.plant; upload(truth, t, false); upload(est, e, true); st.dirty = true; },
     insets(i) { const s = st.dpr; st.insets = { top: i.top * s, right: i.right * s, bottom: i.bottom * s, left: i.left * s }; st.dirty = true; },
     view(name) {
-      const v = VIEWS[name]; if (!v) return;
+      const v = name === 'home' && st.world ? WORLD_HOME : VIEWS[name]; if (!v) return;
       // (the short way round)
       let yaw = v.yaw; while (yaw - st.yaw > Math.PI) yaw -= TAU; while (st.yaw - yaw > Math.PI) yaw += TAU;
-      tween = { t0: performance.now(), a: { yaw: st.yaw, pitch: st.pitch, zoom: st.zoom }, b: { yaw, pitch: v.pitch, zoom: 1 } };
+      tween = { t0: performance.now(), a: { yaw: st.yaw, pitch: st.pitch, zoom: st.zoom }, b: { yaw, pitch: v.pitch, zoom: v.zoom ?? 1 } };
       api.onCamera?.();
     },
     onCamera: null,

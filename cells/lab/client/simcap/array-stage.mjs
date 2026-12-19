@@ -6,6 +6,7 @@
 import {SETS, project, expand} from './estimate.mjs';
 import {handPose} from './pose.mjs';
 import {createStage, errorTint} from './stage.mjs';
+import {rotation} from './imu.mjs';
 import {createSheet} from './sheet.mjs';
 import {steps, HZ, SECONDS, SET} from './array-worker.mjs';
 import {readOptions, urlSync, spawnWorker, markNav, bootStep, bootDone, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
@@ -108,7 +109,7 @@ export function startArrayStage(doc = document) {
 
   // ─── controls ───
   const sync = preview ? () => {} : urlSync(opt, DEFAULTS);
-  wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask});
+  wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask, attitude: true});
   const playback = player({doc, sheetEl, onScrub: (v) => { if (fr) { i = v; follow = v < solved; show(true); } }});
 
   // ─── a frame ───
@@ -130,6 +131,8 @@ export function startArrayStage(doc = document) {
     const errs = th ? errorsAt(k) : null, perFinger = errs ? ofFinger.map((js) => js.reduce((a, j) => a + errs[j], 0) / js.length) : null;
     const estimate = th ? {fingers: handPose(expand(SET, th), estRig), sites: s.sites} : null;
     const tints = perFinger ? perFinger.map((e) => errorTint(e / DEG)) : [null, null, null, null, null];
+    // (the solver is given the true attitude, through the Earth field it subtracts: no estimate of its own)
+    stage.attitude({truth: rotation(...f.attitude), note: 'attitude given to the solver'});
     stage.set({truth, estimate, tints});
     if (preview) { window.__simcap = {view: 'array', preview: true, frame: k, frames: fr.length}; return; }
     scrub.value = String(k);

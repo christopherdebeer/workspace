@@ -11,6 +11,7 @@ import {sessionRows, header} from './corpus.mjs';
 import {decode} from './decoder.mjs';
 import {neutral, wearSession, worn} from './wear.mjs';
 import {createStage, errorTint} from './stage.mjs';
+import {rotation} from './imu.mjs';
 import {createSheet} from './sheet.mjs';
 import {esc, readOptions, urlSync, markNav, bootDone, selectField, playButton, compareSection, viewSection, wireControls, player, rangeField, wireRanges, setRanges, drawConfusion, COMPARE} from './shell.mjs';
 
@@ -110,7 +111,7 @@ export function startBenchStage(doc = document) {
   // ─── controls ───
   const sync = preview ? () => {} : urlSync(opt, DEFAULTS);
   const syncAll = () => { sync(); if (preview) return; const u = new URL(location.href); if (seed === 301) u.searchParams.delete('seed'); else u.searchParams.set('seed', seed); history.replaceState(history.state, '', u); };
-  wireControls({doc, sheetEl, stage, opt, legend, sync});   // (compare, camera, toggles: the selects are wired here)
+  wireControls({doc, sheetEl, stage, opt, legend, sync, attitude: true});   // (compare, camera, toggles: the selects are wired here)
   const playback = player({doc, sheetEl, onScrub: (v) => { setSource('timeline'); tick = v; show(); }});
   const setSource = (v) => {
     source = v; if (v !== 'timeline') playback.set(false);
@@ -229,6 +230,8 @@ export function startBenchStage(doc = document) {
     const drawn = (cmd, pl, r) => ({...pl, fingers: handPose(chordPose(cmd, r), r)});
     const estimate = decoded ? drawn(decoded, plant(decoded, rig), rig) : null;
     const wrong = decoded ? decoded.map((b, i) => Math.abs(b - flex[i])) : null;
+    // (the decoder estimates no attitude: its references were captured at one, and the A−B differential is what copes)
+    stage.attitude({truth: rotation(rig.handYaw, rig.handPitch, rig.handRoll), note: 'decoder: no attitude'});
     stage.set({truth: drawn(flex, p, k.mounts ? {...rig, mounts: k.mounts} : rig), estimate, tints: wrong ? wrong.map(errorTint) : [null, null, null, null, null]});
     bootDone(doc);
     if (preview) { window.__simcap = {view: 'bench', preview: true}; return; }

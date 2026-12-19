@@ -67,14 +67,14 @@ export const miniCompare = '';
 export const compareSection = '';
 export const viewSection = '';
 const VIEW_BUTTONS = [['palm', 'Palm'], ['back', 'Back'], ['side', 'Side'], ['home', 'Reset']];
-const sceneBarHTML = (withCompare) => `${withCompare ? `<div class="seg v" role="group" aria-label="Compare">${COMPARE.map(([v, t]) => `<button type="button" data-compare="${v}">${t === 'Estimate' ? 'Est.' : t}</button>`).join('')}</div>` : ''}
+const sceneBarHTML = (withCompare, withWorld) => `${withCompare ? `<div class="seg v" role="group" aria-label="Compare">${COMPARE.map(([v, t]) => `<button type="button" data-compare="${v}">${t === 'Estimate' ? 'Est.' : t}</button>`).join('')}</div>` : ''}
   <div class="seg v" role="group" aria-label="Camera">${VIEW_BUTTONS.map(([v, t]) => `<button type="button" data-view="${v}">${t}</button>`).join('')}</div>
-  <div class="seg v" role="group" aria-label="Layers"><button type="button" class="toggle" data-toggle="xray" aria-pressed="false" title="Draw the skeletons, ring magnets and sensors">X-ray</button><button type="button" class="toggle" data-toggle="bare" aria-pressed="false" title="Hide the strap, rings and sensor">Bare</button></div>`;
+  <div class="seg v" role="group" aria-label="Layers"><button type="button" class="toggle" data-toggle="xray" aria-pressed="false" title="Draw the skeletons, ring magnets and sensors">X-ray</button><button type="button" class="toggle" data-toggle="bare" aria-pressed="false" title="Hide the strap, rings and sensor">Bare</button>${withWorld ? '<button type="button" class="toggle" data-toggle="world" aria-pressed="false" title="Draw each hand at its own wrist attitude, true and estimated, and orbit the world (up stays up, north is marked)">World</button>' : ''}</div>`;
 
 /** wires the scenario selects (`onScenario` after one changes; none wired without it), compare, camera and toggles */
-export function wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario, compare = true, legends = LEGEND}) {
+export function wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario, compare = true, legends = LEGEND, attitude = false}) {
   const bar = doc.getElementById('scenebar');
-  if (bar) { bar.innerHTML = sceneBarHTML(compare); bar.hidden = false; bar.title = 'Drag the hand to orbit, pinch or scroll to zoom, double-tap to reset'; }
+  if (bar) { bar.innerHTML = sceneBarHTML(compare, attitude); bar.hidden = false; bar.title = 'Drag the hand to orbit, pinch or scroll to zoom, double-tap to reset'; }
   const paintCompare = () => {
     for (const b of doc.querySelectorAll('[data-compare]')) b.setAttribute('aria-pressed', String(b.dataset.compare === opt.compare));
     legend.innerHTML = legends[opt.compare] ?? LEGEND[opt.compare];
@@ -84,7 +84,7 @@ export function wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario
   for (const b of doc.querySelectorAll('#scenebar [data-view]')) b.onclick = () => stage.view(b.dataset.view);
   for (const b of doc.querySelectorAll('#scenebar [data-toggle]')) b.onclick = () => {
     const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on));
-    if (b.dataset.toggle === 'xray') stage.xray(on); else stage.hardware(!on);
+    if (b.dataset.toggle === 'xray') stage.xray(on); else if (b.dataset.toggle === 'world') stage.world(on); else stage.hardware(!on);
   };
   paintCompare();
 }

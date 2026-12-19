@@ -308,6 +308,7 @@ Decision: R01 status → IN PROGRESS (sensor comparable; geometry UNKNOWN). No e
 - **The built device differs from the simulated one:** palmar magnets, not dorsal; a protruding puck; fingers wrap it. At these distances, millimetres of puck position change a finger's field 2–4×.
 - **Polarity and finger assignment on 31 December 2025 are unknown** (owner).
 - **Addendum (photos re-read):** the thumb's ring is on its tip bone, the rings turn on the fingers (magnets sideways when curled) and the magnets stand on cups. Replay now draws this placement by default; Bench and Replay draw the anatomical thumb (Bench's field still uses the archived thumb).
+- **Addendum (attitude on the stage):** a compass gizmo (true and estimated heading and tilt) in One sensor, Array and Bench, and a World toggle that draws each hand at its own attitude. The learned model estimates no attitude, so its hand carries the IMU's drifting gyro heading ([note](/simcap/a/2026-12-17-heading-sources.md)).
 
 Decision: PROPOSED (owner direction): a camera-plus-device bridge in the lab cell. The camera's hand-pose landmarks give approximate finger truth; the prototype streams over Web Bluetooth (the simcap GAMBIT client already parses it). Uses: paired real recordings; fitting puck position, ring positions and polarity to the field, which also checks which ring is on which finger; and a live sim-against-real residual in the view. Next: owner choice of first platform (Web Bluetooth needs Chrome on desktop or Android, not iOS Safari); a simulator configuration for the built device.
 
