@@ -23,6 +23,17 @@ export const JOINTS = [
 export const index = Object.fromEntries(JOINTS.map((j,i)=>[j.name,i]));
 
 /** one flexion number per finger (0 open … 1 closed) as joint angles: physics.mjs's mapping */
+/** the pose physics.hand draws for its five flexion commands (closure and neighbour coupling applied), as a joint
+ *  vector: the archived chord rigs (bench, replay) drawn with the current hand. At closure 1 and coupling 0 it is
+ *  synergy(commands). */
+export function chordPose(commands, c=rigDefaults){
+  const q=commands.map((command,i)=>{
+    const nb=i===0?[]:[i-1,i+1].filter(j=>j>=1&&j<=4), adj=nb.length?nb.reduce((s,j)=>s+commands[j],0)/nb.length:0;
+    return (c.closure??1)*(command+(c.coupling||0)*(1-command)*adj);
+  });
+  return synergy(q);
+}
+
 export function synergy(q){
   const p = new Array(JOINTS.length).fill(0);
   p[0]=12+45*q[0]; p[1]=35*q[0]; p[2]=5+58*q[0];
@@ -70,14 +81,17 @@ export function thumbV2(pose, c, k=0, T=THUMB){
   const n=add(mul(n0,Math.cos(pron)),mul(toward,Math.sin(pron))), axis=cross(m,n);
   const pts=[T.cmc, add(T.cmc,mul(m,T.lengths[0]))];
   const mcp=T.mcp[0]*pose[0]+T.mcp[1]*pose[2], flex=[rad(mcp*reach), rad((mcp+pose[2])*reach)];
+  // the ring on the proximal phalanx (0, the default) or the distal one (1: c.thumbRing 'distal', or mounts[0].segment)
+  const seg=c.mounts?.[0]?.segment ?? (c.thumbRing==='distal'?1:0);
+  if(seg!==0&&seg!==1) throw new RangeError("Invalid thumb ring segment");
   let marker;
   flex.forEach((a,j)=>{
     const tangent=add(mul(m,Math.cos(a)),mul(n,Math.sin(a))), normal=sub(mul(n,Math.cos(a)),mul(m,Math.sin(a)));
     const start=pts[j+1], len=T.lengths[j+1];
     pts.push(add(start,mul(tangent,len)));
-    if(j===0) marker=ring(0,start,tangent,len,normal,axis,c);
+    if(j===seg) marker=ring(0,start,tangent,len,normal,axis,c);
   });
-  return {pts, marker, ringSegment:1, contact:k,
+  return {pts, marker, ringSegment:1+seg, contact:k,
     anglesDeg:[swing, abd, pron, flex[0], flex[1]-flex[0]].map(v=>v*180/Math.PI)};
 }
 /** closest distance between segments ab and cd (m) */

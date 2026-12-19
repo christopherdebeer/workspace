@@ -1,0 +1,475 @@
+{
+ "date": "2026-12-18",
+ "executedUTC": "2026-12-17",
+ "author": "Codex",
+ "cell": "@c15r/lab",
+ "track": [
+  "R02",
+  "R04",
+  "R05",
+  "R06"
+ ],
+ "evidence": "SYNTHETIC_EXECUTED",
+ "note": "2026-12-18-independent-fingers.md",
+ "model": "2026-12-17-seqbench-gru-wear.json",
+ "weightsSHA256": "ee736e4c24dada548d3d52ea97df4f180334dada0538d7b1859316666ec226d5",
+ "fingerOrder": [
+  "thumb",
+  "index",
+  "middle",
+  "ring",
+  "little"
+ ],
+ "layout": "A, palmar sensor, dorsal finger magnets, synergies within fingers",
+ "hz": 25,
+ "branches": "j=-1 hold, 0..4 individual, 5 all. Paired within rig. Seed = firstSeed + i. Alternating sign, even i negative.",
+ "response": "(mean prediction over final 12 samples minus mean matched hold) / signed imposed movement",
+ "units": {
+  "base": "flexion",
+  "before": "flexion",
+  "after": "flexion",
+  "move": "flexion",
+  "sd": "mean predicted standard deviation in flexion",
+  "bad": "invalid frames",
+  "oracle": "winning branch index ignoring direction",
+  "delta": "final field difference norm versus hold in µT",
+  "p_r": "noiseless sensor vectors with zero ambient field, µT, rig then j",
+  "tips": "per-rig paired rendered fingertip p90, mm, rows [seed,A,B]"
+ },
+ "runtime": {
+  "node": "24.24.0",
+  "python": "3.12.16",
+  "numpy": "2.3.5"
+ },
+ "commands": [
+  "#!/bin/sh",
+  "set -eu",
+  "cd \"$(dirname \"$0\")\"",
+  "unset SIMCAP_WEAR SIMCAP_WEAR_IMU SIMCAP_REFMAG SIMCAP_EARTH_PKG SIMCAP_SEAT_OUT SIMCAP_GYRO_ANCHOR",
+  "node devtools/parity.mjs",
+  "node devtools/dip.mjs",
+  "OUT=p.json node devtools/direction-probe.mjs",
+  "OUT=r.json node devtools/direction-repeat.mjs",
+  "OUT=standard.json node devtools/probe.mjs",
+  "OUT=strap.json SIMCAP_WEAR=strap SIMCAP_WEAR_IMU=full node devtools/probe.mjs",
+  "OUT=repeat.json node devtools/repeat.mjs",
+  "python3 check.py",
+  "python3 score.py standard.json strap.json repeat.json",
+  "python3 directions.py",
+  "python3 groups.py"
+ ],
+ "results": {
+  "standard": {
+   "firstSeed": 490000,
+   "rigs": 48,
+   "seconds": 5,
+   "absoluteStep": 0.3,
+   "rampFrames": 25,
+   "wear": "none",
+   "replays": 336,
+   "invalidFrames": 0,
+   "medianResponseRowsIndividualThenAll": [
+    [
+     0.629164402683576,
+     -0.17882113655408224,
+     -0.17783273011446,
+     -0.09699350015984637,
+     -0.054208222362730304
+    ],
+    [
+     0.19779795573817371,
+     0.6043022291527855,
+     0.4709906462166046,
+     0.4729311250978046,
+     0.35760654964380784
+    ],
+    [
+     -0.027042995724413193,
+     -0.01467943605449477,
+     0.10745728181468128,
+     0.038258483012517386,
+     0.08880852411190687
+    ],
+    [
+     0.03149748262431908,
+     -0.03177245044045966,
+     -0.19522059708833706,
+     -0.12159792499409786,
+     -0.2761430790026983
+    ],
+    [
+     0.04784281882974843,
+     0.12423021925820252,
+     0.3386658554275832,
+     0.33319906228118457,
+     0.668561164703634
+    ],
+    [
+     0.4982577781710358,
+     0.6082383750213516,
+     0.5995651810533471,
+     0.7471049307949014,
+     0.8702352932757803
+    ]
+   ],
+   "largestAbsoluteCorrect": [
+    38,
+    29,
+    25,
+    0,
+    47
+   ],
+   "wrongSign": [
+    1,
+    0,
+    0,
+    42,
+    0
+   ],
+   "ringMedianCI95": [
+    -0.16748630338244958,
+    -0.09314283728599512
+   ],
+   "pooledMedian": 0.10875104709062719,
+   "movingMedian": 0.17779878400421395,
+   "movingMedians": [
+    0.1817157986449698,
+    0.11828234257952616,
+    0.2072713541705161,
+    0.3675236271647736,
+    0.13303549792617556
+   ]
+  },
+  "strap": {
+   "firstSeed": 490000,
+   "rigs": 48,
+   "seconds": 5,
+   "absoluteStep": 0.3,
+   "rampFrames": 25,
+   "wear": "strap with full IMU",
+   "replays": 336,
+   "invalidFrames": 0,
+   "medianResponseRowsIndividualThenAll": [
+    [
+     0.5831580691867407,
+     -0.12784619712167322,
+     -0.18703173432085266,
+     -0.06214469671249409,
+     0.0377312944167188
+    ],
+    [
+     0.17996344301435707,
+     0.5999969194332759,
+     0.24384672029150864,
+     0.27896482083532553,
+     0.25751736015081417
+    ],
+    [
+     -0.028150565922260194,
+     -0.02088046322266261,
+     0.11485186715920785,
+     0.02049582286013522,
+     0.07947168416447103
+    ],
+    [
+     0.03033811433447729,
+     -0.019012470212247667,
+     -0.17162308924727976,
+     -0.11867687933974756,
+     -0.25041567782560986
+    ],
+    [
+     0.04252216882175863,
+     0.11359502871831267,
+     0.28841491374704575,
+     0.2978356513712138,
+     0.5927347433235908
+    ],
+    [
+     0.4119107623895013,
+     0.5190024193790224,
+     0.5023261159658431,
+     0.6215956538087792,
+     0.806709114048216
+    ]
+   ],
+   "largestAbsoluteCorrect": [
+    32,
+    26,
+    22,
+    3,
+    46
+   ],
+   "wrongSign": [
+    0,
+    1,
+    2,
+    41,
+    0
+   ],
+   "ringMedianCI95": [
+    -0.15280383328596733,
+    -0.10670987682210087
+   ],
+   "pooledMedian": 0.10915888215415179,
+   "movingMedian": 0.17351070461639514,
+   "movingMedians": [
+    0.19919699217348047,
+    0.12543076766810074,
+    0.18981558145023886,
+    0.3328686492626245,
+    0.15521198820943638
+   ]
+  },
+  "repeat": {
+   "firstSeed": 591000,
+   "rigs": 48,
+   "seconds": 6,
+   "absoluteStep": 0.2,
+   "rampFrames": 18,
+   "wear": "none",
+   "replays": 336,
+   "invalidFrames": 0,
+   "medianResponseRowsIndividualThenAll": [
+    [
+     0.34740391497810663,
+     -0.07882668326298359,
+     -0.09462070961793273,
+     -0.08160224805275562,
+     -0.054696792115768306
+    ],
+    [
+     0.08501538385947471,
+     0.4547377179066339,
+     -0.0394980112711589,
+     0.06958539908130973,
+     0.06143455704053197
+    ],
+    [
+     -0.048699465890725546,
+     -0.07914838691552462,
+     0.18959801644086824,
+     0.014191679656505307,
+     0.11202897876501056
+    ],
+    [
+     0.02845640604694666,
+     0.007530674338340482,
+     -0.21769878144065558,
+     -0.0339040656884515,
+     -0.25109479824701936
+    ],
+    [
+     0.005798861384391785,
+     0.11230754355589526,
+     0.26405072460571943,
+     0.08405074477195726,
+     0.7633244867126148
+    ],
+    [
+     0.28015601759155656,
+     0.4229847341775895,
+     0.2770206518471238,
+     0.32492880399028434,
+     0.7454331032931807
+    ]
+   ],
+   "largestAbsoluteCorrect": [
+    23,
+    24,
+    24,
+    10,
+    43
+   ],
+   "wrongSign": [
+    3,
+    4,
+    3,
+    25,
+    1
+   ],
+   "ringMedianCI95": [
+    -0.1204452415307361,
+    0.11365141548837036
+   ],
+   "pooledMedian": 0.11180111717743185,
+   "movingMedian": 0.1362560984368126,
+   "movingMedians": [
+    0.12472038755659015,
+    0.08844687917735428,
+    0.1799662937681812,
+    0.19892845266731454,
+    0.09800089880979307
+   ],
+   "oracleCorrectByBranch": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    48,
+    48
+   ],
+   "medianFieldChangeUT": [
+    0.0,
+    15.535194713166165,
+    17.519674389735336,
+    12.857779887060317,
+    12.383748858237375,
+    20.81454821140204,
+    24.651312180476836
+   ]
+  }
+ },
+ "dip": {
+  "degrees": [
+   5,
+   55
+  ],
+  "sites": 6,
+  "contact": [
+   0,
+   0
+  ],
+  "fieldDifferenceNormUT": 0,
+  "tipDifferenceMm": 14.369020899183782
+ },
+ "motionBootstrap": {
+  "tips-actH": {
+   "modelA": "mix",
+   "modelB": "mixA",
+   "unit": "mm",
+   "BminusA": [
+    4.218,
+    9.201333333333332,
+    4.309333333333333,
+    7.541333333333333,
+    7.489000000000001,
+    5.2975,
+    9.086666666666666,
+    2.7645000000000013,
+    7.658833333333334
+   ],
+   "mean": 6.396277777777778,
+   "CI95": [
+    4.929698611111111,
+    7.80709398148148
+   ],
+   "worse": 9
+  },
+  "tips-wear-strap": {
+   "modelA": "mix",
+   "modelB": "wear",
+   "unit": "mm",
+   "BminusA": [
+    -11.598999999999998,
+    0.06533333333333384,
+    -8.033666666666667,
+    2.4683333333333324,
+    -15.548999999999998,
+    -0.8520000000000015,
+    0.5026666666666664,
+    -3.8139999999999987,
+    -13.786000000000001,
+    -1.3483333333333327,
+    -2.821999999999998,
+    -2.255999999999999,
+    -8.931666666666667,
+    -5.461333333333331,
+    0.9473333333333329,
+    1.6760000000000008,
+    -0.11266666666666462,
+    -3.1733333333333333,
+    -3.8903333333333343,
+    -4.884000000000003,
+    0.2826666666666687,
+    -3.049666666666669,
+    1.0683333333333327,
+    3.8856666666666655,
+    1.398666666666666,
+    -2.795999999999998
+   ],
+   "mean": -3.079384615384615,
+   "CI95": [
+    -5.059052564102564,
+    -1.337575320512821
+   ],
+   "worse": 9
+  },
+  "tips-wear-unworn": {
+   "modelA": "mix",
+   "modelB": "wear",
+   "unit": "mm",
+   "BminusA": [
+    -0.13299999999999912,
+    0.1493333333333323,
+    -4.237666666666666,
+    3.053333333333331,
+    0.4973333333333336,
+    -0.6320000000000002,
+    2.1980000000000004,
+    0.8126666666666651,
+    -2.8103333333333325,
+    1.3510000000000002,
+    -1.840666666666665,
+    1.3403333333333325,
+    -0.1923333333333339,
+    -5.105333333333334,
+    2.0793333333333357,
+    -2.3859999999999992,
+    -1.3329999999999984,
+    -0.3116666666666674,
+    -2.437000000000001,
+    2.881333333333334,
+    2.8799999999999977,
+    1.602333333333334,
+    2.3033333333333346,
+    0.22866666666666546,
+    2.0420000000000003,
+    0.03433333333333385
+   ],
+   "mean": 0.07824358974358986,
+   "CI95": [
+    -0.7708314102564101,
+    0.9097448717948705
+   ],
+   "worse": 15
+  }
+ },
+ "hashesSHA256": {
+  "check.py": "179e887535074b9b83bc86bb1d00250e14ed7068f2b0f082e759c48dd75aa946",
+  "client/simcap/estimate.mjs": "91935a3459d41fea67fccd94712928d6b1c21df1f55ae10bdadb2f36fd14726e",
+  "client/simcap/imu.mjs": "15156ea26b5d55487f745d3fb3c10d51d081ad09cc289c601cae50662024fe53",
+  "client/simcap/model.js": "c875fae40b1ca7f95adde5866af19931aa64e989574879676791983912c3cdf0",
+  "client/simcap/physics.mjs": "fd939480eebe6b87209e824f83f267cf2c31fda2d0289e04060dbc0db413dced",
+  "client/simcap/pose.mjs": "4a700ad3cdf170c37fd400177258b691236a6f0ff08c2d9c4daf029d550b37a3",
+  "client/simcap/seqmodel.mjs": "13e9c579b2be6b50d72e666d8b5890aa2b4d2c9317be23cea69e5b82a0c2c506",
+  "client/simcap/single.mjs": "038fb8bb352a98ff7cdfbea6790d2e8b397d5ecda36fcd9d03381a8ea5d14248",
+  "client/simcap/trajectory.mjs": "c063d792d9a640d7f3e531adb30db0a3e4f41388ed119c1edc5aabe05812c9cb",
+  "devtools/dip.mjs": "89bdc23f45cd8889b78f2c110fe3999ea56de61b72c3cee180ea28a043bf31c2",
+  "devtools/direction-probe.mjs": "ded0b2dddecbd23d96b810019d77ff366b04cd0a0c28cbc9a2cf8c7d15e3c793",
+  "devtools/direction-repeat.mjs": "f458b4dba2f1d1f55deda1370dd8df317e4f899363d68903ba0c0812ee40401d",
+  "devtools/parity.mjs": "582228dfe843b63a3d72c3cc91723e99b95de748293f6f4df8b29857985a6e3e",
+  "devtools/probe.mjs": "4c3139290666df745459e01f25ae6688a70195aae77a7c6d4e664c88c92fbb3a",
+  "devtools/repeat.mjs": "8d1828a491c151b4430fc810f371e988ded0f879d3be5f71061e7a79c69cebdc",
+  "devtools/simcap-seat-plant.mjs": "a238b8c49b0ac2e8de8c874d593c395bed3291694b3286ad72a426e3c8c5de71",
+  "directions.py": "dda54ccc7c4a9c1265386bac54e86fc953fe2daaabd05cf3047bf1a7a604e0e5",
+  "groups.py": "2ca84a55d1bd0788264a25b2bcfa93a091d3f572d1122a37d5a6acd2216f0aa6",
+  "p.json": "02ce77e907f9fd0557023e8e30fd07f5bcb1bdbfc7e7841fc883d65bcb3fea9f",
+  "r.json": "a960540740c4a11187c198192ee4d28c4886c7544c1d035f178dce52fc5387b4",
+  "repeat.json": "3768966336457a143a3bb7c9d33e269bf755a790da70703987b062e775b692ec",
+  "run.sh": "1f5c6ecf17e9be7565d46f111bd2115f1d466c79df815f28f8cf0106e264eb1f",
+  "score.py": "23b2fd8cbe3f5bbe7a384622427e52912119403fc1bd60047748b1961d5b3ad8",
+  "standard.json": "3662ec86d1aca4fb4fdc664448a163a84f13e29fe97e8bf263674097ca55d3f9",
+  "strap.json": "078331e1db89df3d62c30bc22fab6c1ed583118618103eed65a60c31dd356be0",
+  "tips.json": "944722082651d053ab2684228bdad6b5d5418fcbf8b658da41f4a150c9ef4987",
+  "verification.txt": "abf5846f75af8d35014419e4f16b07a861b09bff0a3ff0dabab662ad8223dd39",
+  "wear.json": "71ea792cbd60ba9d842896c067b41b866ae1635b9be2ced794bf8fa17883247c"
+ },
+ "raw": "2026-12-18-independent-fingers.json.gz",
+ "replay": "2026-12-18-independent-fingers-replay.json",
+ "artifactsSHA256": {
+  "2026-12-18-independent-fingers.json.gz": "8b1b1bd89260c0d97a33e7865afc863a63ac0836dc298ede40953184f2981019",
+  "2026-12-18-independent-fingers-replay.json": "63e850ec55a991aecd6f637004a1d481a8c7f1e3cf8e0b0f8b62a37ef5b426e2"
+ }
+}

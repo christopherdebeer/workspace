@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-18",
+  "author": "Codex",
+  "track": "R06",
+  "status": "SYNTHETIC_EXECUTED",
+  "base": "tree:06ad60abbe11f4885d9c307397d85b06ef131c5804b99dde0ea83859553859ea",
+  "seed": 101,
+  "sha256": "b8755254974856ae24caa58581d5b0ff8f2a1de7b07aa0ebed898c093ff36a4f  client/simcap/hand-render.mjs\n9fdee0d2390228d35667f4dae19af9b7f70c4bc578a389c3f4586b184466435a  SIMCAP-edge-digits.jpg\n",
+  "commands": [
+    "node devtools/simcap-hand-render.test.mjs",
+    "node verifyPalm.mjs",
+    "node palm.mjs",
+    "python palm.py e9",
+    "node naked.mjs",
+    "python naked.py ne9",
+    "node render.mjs",
+    "python palm.py de9"
+  ],
+  "harness": "/simcap/a/2026-12-18-palmar-skin.json",
+  "posesPerMode": 4,
+  "verticesPerPalmarHardwarePose": 97902,
+  "hardwareVertexChecks": 889200,
+  "split": {
+    "css": [
+      393,
+      790
+    ],
+    "pairsPerMount": 35,
+    "palmar": "979020\n979020\n979020\n979020\n{\n  bounds: [\n    0.08375915773272502,\n    0.08791883351285704,\n    0.7904544971387577,\n    0.7147916280258311\n  ],\n  counts: [ 1003636, 786866 ],\n  clips: [ 0, 0 ]\n}\n",
+    "dorsal": "978960\n978960\n978960\n978960\n{\n  bounds: [\n    0.08142305447044909,\n    0.08791883351285704,\n    0.7831964377488813,\n    0.7147486554573553\n  ],\n  counts: [ 1003566, 787364 ],\n  clips: [ 0, 0 ]\n}\n",
+    "finite": true,
+    "plantUnchanged": true
+  },
+  "crop": {
+    "thumb": [
+      0,
+      408,
+      300,
+      486
+    ],
+    "little": [
+      520,
+      302,
+      300,
+      470
+    ]
+  }
+}

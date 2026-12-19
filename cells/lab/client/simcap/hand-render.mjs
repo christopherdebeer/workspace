@@ -4,73 +4,212 @@ const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm=a=>Math.hypot(...a), unit=a=>mul(a,1/Math.max(1e-12,norm(a))), mix=(a,b,t)=>add(mul(a,1-t),mul(b,t));
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), TAU=Math.PI*2;
-const skin=[.70,.49,.39], estimate=[.70,.56,.37], nail=[.79,.57,.48], metal=[.77,.78,.79], north=[.84,.83,.79], south=[.76,.77,.78], sensor=[.15,.56,.59], ink=[.15,.24,.48], fabric=[.79,.79,.75], plastic=[.91,.91,.88];
-const perFinger=[.0105,.0085,.0090,.0083,.0068];
-function vertex(dst,p,n,c,m){const a=dst.data,i=dst.offset;a[i]=p[0];a[i+1]=p[1];a[i+2]=p[2];a[i+3]=n[0];a[i+4]=n[1];a[i+5]=n[2];a[i+6]=c[0];a[i+7]=c[1];a[i+8]=c[2];a[i+9]=m;dst.offset=i+10;}
+const skin=[.61,.436,.372], estimate=[.65,.469,.38], nail=[.76,.52,.46], metal=[.77,.78,.79], north=[.84,.83,.79], south=[.76,.77,.78], sensor=[.15,.56,.59], ink=[.15,.24,.48], fabric=[.79,.79,.75], plastic=[.91,.91,.88];
+const PALMAR=[.76,.552,.49], FLUSH=[.67,.385,.34];
+const perFinger=[.0106,.0095,.0098,.00915,.00765];
+function vertex(dst,p,n,c,m){const a=dst.data,i=dst.offset;a[i]=p[0];a[i+1]=p[1];a[i+2]=p[2];a[i+3]=n[0];a[i+4]=n[1];a[i+5]=n[2];a[i+6]=c[0];a[i+7]=c[1];a[i+8]=c[2];a[i+9]=m;
+  if(dst.surface){
+    const j=i/10*4;
+    dst.surface[j]=c[3]??0; dst.surface[j+1]=c[4]??0;
+    dst.surface[j+2]=c[5]??32; dst.surface[j+3]=c[6]??0;
+  }
+  dst.offset=i+10;}
 function quad(dst,a,b,c,d,na,nb,nc,nd,col,mat){
   vertex(dst,a,na,col,mat);vertex(dst,b,nb,col,mat);vertex(dst,c,nc,col,mat);
   vertex(dst,a,na,col,mat);vertex(dst,c,nc,col,mat);vertex(dst,d,nd,col,mat);
 }
 // A ring of elliptical cross-sections; axes may change at every section.
-function sweep(dst,sections,col,mat=0,res=16){
-  const rings=sections.map(({p,u,v,rx,rz,fold=0,pad=0})=>Array.from({length:res},(_,i)=>{
+function sweep(dst,sections,col,mat=0,res=16,roundTip=false){
+  const rings=sections.map(({p,u,v,rx,rz,fold=0,pad=0,flush=0,crease=0,along=0,joint=32})=>Array.from({length:res},(_,i)=>{
     const a=TAU*i/res,x=Math.cos(a),z=Math.sin(a);
     // Flesh compresses on the inside of a bent joint; the dorsal knuckle stretches.
     const pal=Math.max(0,z),dors=Math.max(0,-z),s=1-fold*.075*pal*pal;
-    const pos=add(p,add(mul(u,rx*x*(1+fold*.045)),mul(v,rz*z*s+pad*pal*pal)));
+    // (and over a bent joint the knuckle shows on the back)
+    // Broad pulp and a flatter nail bed give the distal section different dorsal and volar silhouettes.
+    const broad = x * (1 + .18*z*z);
+    const crown = z * (1 + .22*x*x);
+    const press=pal>0&&Math.abs(joint)<5?pal*pal*Math.exp(-((joint/1.75)**2)):0;
+    const pos=add(p,add(mul(u,rx*broad*(1+fold*.055)),mul(v,rz*crown*s+pad*pal*pal-.00042*press-rz*(fold*.10-crease*.08)*dors*dors*dors)));
     const radial=unit(add(mul(u,x/Math.max(rx,1e-5)),mul(v,z/Math.max(rz,1e-5))));
-    const tone=1-fold*(.15*pal*pal+.035*dors);
-    return [pos,radial,mul(col,tone)];
+    const tone=1-fold*(.15*pal*pal+.035*dors)-crease*.115*dors*dors;
+    // (skin is paler and pinker on the palmar side, flushed at the tips and over the knuckles)
+    const c=mix(mix(col,mix(col,PALMAR,.6),pal*pal),FLUSH,clamp(flush*(.55+.45*pal)+fold*.25*dors,0,.7));
+    const tip=roundTip?clamp(rx/.004,0,1):1;
+    const pigment=mul(mix(col,c,tip),tone); pigment.push(1000*rx*x,along,joint,z*tip);
+    return [pos,radial,pigment];
   }));
   // Use surface derivatives, not purely radial normals, for the taper, cap and joint curves.
   for(let j=0;j<rings.length;j++)for(let k=0;k<res;k++){
     const r=rings[j][k],da=sub(rings[j][(k+1)%res][0],rings[j][(k+res-1)%res][0]);
     const ds=sub(rings[Math.min(j+1,rings.length-1)][k][0],rings[Math.max(j-1,0)][k][0]);
-    const n=unit(cross(ds,da));if(norm(n)>.5)r[1]=dot(n,r[1])<0?mul(n,-1):n;
+    const n=unit(cross(ds,da));
+    if(norm(n)>.5){
+      if(roundTip && j>=rings.length-4){
+        const axis=unit(cross(sections[j].v,sections[j].u));
+        r[1]=unit(mix(dot(n,axis)<0?mul(n,-1):n,axis,clamp(1-sections[j].rx/.003,0,1)));
+        continue;
+      }
+      const edge=j===0?0:j===1?.45:1;
+      r[1]=unit(mix(r[1],dot(n,r[1])<0?mul(n,-1):n,edge));
+    }
   }
   for(let j=0;j<rings.length-1;j++)for(let k=0;k<res;k++){
     const l=(k+1)%res,[a,na,ca]=rings[j][k],[b,nb,cb]=rings[j][l],[c,nc,cc]=rings[j+1][l],[d,nd,cd]=rings[j+1][k];
-    vertex(dst,a,na,ca,mat);vertex(dst,b,nb,cb,mat);vertex(dst,c,nc,cc,mat);
-    vertex(dst,a,na,ca,mat);vertex(dst,c,nc,cc,mat);vertex(dst,d,nd,cd,mat);
+    // Do not interpolate through a fictitious joint where the nearest crease changes.
+    let topC=cc,topD=cd;
+    if(ca[5]>0 && cc[5]<0){
+      topC=cc.slice();topD=cd.slice();
+      topC[5]=topD[5]=ca[5]+cc[4]-ca[4];
+    }
+    vertex(dst,a,na,ca,mat);vertex(dst,b,nb,cb,mat);vertex(dst,c,nc,topC,mat);
+    vertex(dst,a,na,ca,mat);vertex(dst,c,nc,topC,mat);vertex(dst,d,nd,topD,mat);
   }
 }
 function ellipsoid(dst,p,u,v,w,rx,ry,rz,col,mat=0,res=16,rows=10){
   const at=(j,k)=>{
     const t=Math.PI*j/rows,a=TAU*k/res,x=Math.sin(t)*Math.cos(a),y=Math.cos(t),z=Math.sin(t)*Math.sin(a);
-    return [add(p,add(mul(u,rx*x),add(mul(v,ry*y),mul(w,rz*z)))),unit(add(mul(u,x/rx),add(mul(v,y/ry),mul(w,z/rz))))];
+    return [add(p,add(mul(u,rx*x),add(mul(v,ry*y),mul(w,rz*z)))),unit(add(mul(u,x/rx),add(mul(v,y/ry),mul(w,z/rz)))),typeof col==='function'?col(x,y,z):col];
   };
   for(let j=0;j<rows;j++)for(let k=0;k<res;k++){
-    const [a,na]=at(j,k),[b,nb]=at(j,k+1),[c,nc]=at(j+1,k+1),[d,nd]=at(j+1,k);quad(dst,a,b,c,d,na,nb,nc,nd,col,mat);
+    const [a,na,ca]=at(j,k),[b,nb,cb]=at(j,k+1),[c,nc,cc]=at(j+1,k+1),[d,nd,cd]=at(j+1,k);
+    vertex(dst,a,na,ca,mat);vertex(dst,b,nb,cb,mat);vertex(dst,c,nc,cc,mat);vertex(dst,a,na,ca,mat);vertex(dst,c,nc,cc,mat);vertex(dst,d,nd,cd,mat);
   }
 }
 // One continuous cross-sectional palm surface, including broad thenar/hypothenar pads.
 // All dimensions are visual estimates; joint centres and physical plant remain unchanged.
 const palmRows=[[-.047,-.003,.0001,.0001],[-.046,-.003,.024,.014],[-.035,-.003,.026,.014],[-.024,-.003,.025,.0125],[-.012,-.002,.029,.013],[.002,-.002,.034,.013],[.018,-.003,.039,.0135],[.034,-.001,.039,.0125],[.046,.001,.037,.0110],[.054,.001,.035,.0100],[.060,-.001,.030,.0082],[.065,-.004,.021,.0062],[.070,-.005,.0001,.0001]];
-function palmProfile(y){
-  let j=0;while(j<palmRows.length-2&&y>palmRows[j+1][0])j++;
-  const a=palmRows[j],b=palmRows[j+1],u=clamp((y-a[0])/(b[0]-a[0]),0,1);
+// With a forearm (the stage): the palm's heel runs on into the wrist and forearm instead of closing.
+const armRows=[[-.205,-.004,.0001,.0001],[-.20,-.004,.034,.0215],[-.16,-.004,.032,.0205],[-.12,-.0042,.0295,.019],[-.09,-.0043,.0272,.0172],[-.07,-.004,.0258,.016],[-.056,-.0035,.0248,.0152],...palmRows.slice(2)];
+function palmProfile(y,rows=palmRows){
+  let j=0;while(j<rows.length-2&&y>rows[j+1][0])j++;
+  const a=rows[j],b=rows[j+1],u=clamp((y-a[0])/(b[0]-a[0]),0,1);
   return [a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,a[3]+(b[3]-a[3])*u];
 }
-function palmPoint(y,a){
-  const [cx,rx,rz]=palmProfile(y),x=cx+rx*Math.cos(a),v=Math.sin(a);
+// (the metacarpal heads under the back of the hand, and the extensor tendons that run from them to the wrist)
+const knuckles=[[-.024,.058],[-.006,.064],[.012,.061],[.028,.052]];
+function dorsum(x,y){
+  let k=0;
+  for(const [kx,ky] of knuckles){
+    k+=.0024*Math.exp(-(((x-kx)/.0068)**2+((y-ky)/.0085)**2));
+    const ax=-.004,ay=-.04,dx=kx-ax,dy=ky-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1),d=Math.hypot(x-ax-t*dx,y-ay-t*dy);
+    k+=.00115*Math.exp(-((d/.0022)**2))*clamp((y+.04)/.03,0,1)*(1-clamp((y-.045)/.012,0,1));
+  }
+  return k;
+}
+function palmPoint(y,a,rows=palmRows){
+  const [cx,rx,rz]=palmProfile(y,rows),x=cx+rx*Math.cos(a),v=Math.sin(a);
   // Flesh pads are smooth changes to the cross-section instead of intersecting ellipsoids.
   const bump=(xc,yc,sx,sy)=>Math.exp(-(((x-xc)/sx)**2+((y-yc)/sy)**2));
   const pad=v>0?(.0070*bump(-.021,.014,.017,.026)+.0045*bump(.024,.017,.014,.027)):0;
-  const z=rz*v+pad*v*v;
+  // Four metacarpal fat pads merge into the distal transverse arch.
+  let relief=pad;
+  if(v>0){
+    for(const [kx,ky] of knuckles) relief+=.0028*bump(kx,ky-.009,.008,.010);
+    relief-=.0022*bump(.002,.020,.015,.022);
+  }
+  const z=rz*v+relief*v*v-(v<0?dorsum(x,y)*v*v:0);
   return [x,y,z];
 }
-function palmNormal(y,a){
-  const eps=.0002,da=.006;
-  const dy=sub(palmPoint(Math.min(.06999,y+eps),a),palmPoint(Math.max(-.04699,y-eps),a)),dtheta=sub(palmPoint(y,a+da),palmPoint(y,a-da));
+function palmNormal(y,a,rows=palmRows){
+  const eps=.0002,da=.006,lo=rows[0][0]+.00001,hi=rows[rows.length-1][0]-.00001;
+  const dy=sub(palmPoint(Math.min(hi,y+eps),a,rows),palmPoint(Math.max(lo,y-eps),a,rows)),dtheta=sub(palmPoint(y,a+da,rows),palmPoint(y,a-da,rows));
   return unit(cross(dy,dtheta));
 }
-function palmSurface(dst,col){
+function palmSurface(dst,col,forearm=false,around=40){
+  const table=forearm?armRows:palmRows,lo=table[0][0]+.0001,hi=table[table.length-1][0]-.0001;
   // Closely-spaced rows retain a smooth silhouette across the hand.
-  const rows=palmRows.flatMap((r,i)=>i===palmRows.length-1?[r[0]]:[r[0],(2*r[0]+palmRows[i+1][0])/3,(r[0]+2*palmRows[i+1][0])/3]);
-  const surface=(y,k)=>{const a=k*TAU/40;return [palmPoint(y,a),palmNormal(clamp(y,-.0469,.0699),a)];};
-  for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
-    const [a,na]=surface(rows[j],k),[b,nb]=surface(rows[j],k+1),[c,nc]=surface(rows[j+1],k+1),[d,nd]=surface(rows[j+1],k);quad(dst,a,b,c,d,na,nb,nc,nd,col,5);
+  const rows=table.flatMap((r,i)=>i===table.length-1?[r[0]]:[r[0],(2*r[0]+table[i+1][0])/3,(r[0]+2*table[i+1][0])/3]);
+  // (palmar skin paler and pinker, the thenar and hypothenar pads flushed, the knuckles a little red)
+  const colour=(p,a)=>{
+    const v=Math.sin(a),pal=Math.max(0,v),pads=Math.exp(-(((p[0]+.021)/.017)**2+((p[1]-.014)/.026)**2))+Math.exp(-(((p[0]-.024)/.014)**2+((p[1]-.017)/.027)**2));
+    const kn=v<0?dorsum(p[0],p[1])/.0024:0;
+    return mix(mix(col,mix(col,PALMAR,.6),pal*pal),FLUSH,clamp(.35*pads*pal+.3*kn,0,.6));
+  };
+  const surface=(y,k)=>{const a=k*TAU/around,p=palmPoint(y,a,table);return [p,palmNormal(clamp(y,lo,hi),a,table),colour(p,a)];};
+  for(let j=0;j<rows.length-1;j++)for(let k=0;k<around;k++){
+    const [a,na,ca]=surface(rows[j],k),[b,nb,cb]=surface(rows[j],k+1),[c,nc,cc]=surface(rows[j+1],k+1),[d,nd,cd]=surface(rows[j+1],k);
+    vertex(dst,a,na,ca,5);vertex(dst,b,nb,cb,5);vertex(dst,c,nc,cc,5);vertex(dst,a,na,ca,5);vertex(dst,c,nc,cc,5);vertex(dst,d,nd,cd,5);
   }
+}
+// A shared boundary at the four finger webs and a radial opening for the thumb.
+// Each opening is lofted onto a section of its own moving digit.
+function joinedPalm(dst, col, forearm, res) {
+  const half=res/2, columns=4*half, rows=forearm?armRows:palmRows;
+  const webs=[-.035,-.015,.003,.020,.035], heights=[.050,.060,.064,.058,.046];
+  const levels=[...rows.filter(r=>r[0]<-.012).map(r=>r[0]),-.012,-.004,.004,.012,.020,.028,.036,.042,.048,.054,.060];
+  // Resolve the dorsal tendons and the wrist without changing the attachment edges.
+  if(res>=20) for(let j=levels.length-1;j>0;j--){
+    const a=levels[j-1],b=levels[j];
+    if(a>=-.09 && (a>=.036 || b<=-.004))levels.splice(j,0,(a+b)/2);
+  }
+  const thumbLow=levels.indexOf(-.012),thumbHigh=levels.indexOf(.036),cut=Math.round(half*1.30),dorsalCut=Math.round(half*.5);
+  const surface=(j,k,side)=>{
+    const digit=Math.min(3,Math.floor(k/half)),u=(k-digit*half)/half;
+    const span=(1-Math.cos(Math.PI*u))/2;
+    const topX=webs[digit]+(webs[digit+1]-webs[digit])*span;
+    const topY=heights[digit]+(heights[digit+1]-heights[digit])*span+.003*Math.sin(Math.PI*u);
+    const y0=levels[j], blend=clamp((y0-.028)/.032,0,1);
+    const y=y0+blend*(topY-.060), profile=palmProfile(Math.min(y0,.043),rows);
+    const fraction=k/columns,angle=Math.PI*(1-fraction);
+    // Fill the little-finger side of the palm up to the outer attachment.
+    const border=clamp((topX-.021)/.014,0,1);
+    const outer=.0027*border*border*clamp((y0-.034)/.020,0,1);
+    const x=(profile[0]+profile[1]*Math.cos(angle))*(1-blend)+topX*blend+outer;
+    const a=side>0?angle:-angle;
+    const base=palmPoint(Math.min(y0,.043),a,rows);
+    const kn=Math.sin(Math.PI*u);
+    const tendon=Math.exp(-(((x+.004-.045*y)/.0035)**2))+.63*Math.exp(-(((x-.009+.06*y)/.0045)**2));
+    const wrist=Math.exp(-(((y+.041)/.032)**2))*tendon*base[2]*.075;
+    // Keep the transverse arch full until the last few mm of the webs.
+    const inner=clamp((.034-Math.abs(topX))/.008,0,1);
+    const arch=side<0?inner:.96*inner;
+    const web=blend**(4+4*arch);
+    const contour=kn**(1-.28*arch);
+    const crown=Math.exp(-(((y-topY+.006)/.009)**2));
+    const z=base[2]*(1-web)+side*.0092*contour*web+wrist*(1-web)+
+      side*kn*kn*crown*(1-web)*.0021*(1-arch);
+    if(side>0 && y<.022 && y>-.04){
+      // Two rounded heel pads with a shallow central hollow. Fade at the wrist.
+      const bump=(cx,cy,w,h)=>Math.exp(-(((x-cx)/w)**2+((y-cy)/h)**2));
+      const heel=.0048*bump(-.018,-.003,.015,.020)+.0042*bump(.019,-.006,.013,.021)
+                 -.0018*bump(.001,.003,.011,.015)-.0014*bump(.004,-.020,.029,.004);
+      const fade=clamp((.022-y)/.014,0,1)*clamp((y+.040)/.014,0,1);
+      return [x,y,z+heel*fade*Math.sin(angle)**2];
+    }
+    return [x,y,z];
+  };
+  const top=levels.length-1,openings=[];
+  for(let digit=0;digit<4;digit++){
+    const loop=[];
+    for(let k=0;k<half;k++)loop.push(surface(top,digit*half+k,1));
+    for(let k=half;k>0;k--)loop.push(surface(top,digit*half+k,-1));
+    openings.push(loop);
+  }
+  const thumb=[];
+  for(let k=cut;k>0;k--)thumb.push(surface(thumbLow,k,1));
+  for(let k=0;k<dorsalCut;k++)thumb.push(surface(thumbLow,k,-1));
+  for(let j=thumbLow;j<thumbHigh;j++)thumb.push(surface(j,dorsalCut,-1));
+  for(let k=dorsalCut;k>0;k--)thumb.push(surface(thumbHigh,k,-1));
+  for(let k=0;k<cut;k++)thumb.push(surface(thumbHigh,k,1));
+  for(let j=thumbHigh;j>thumbLow;j--)thumb.push(surface(j,cut,1));
+  const normals=new Map();
+  for(const side of [-1,1]){
+    const grid=levels.map((_,j)=>Array.from({length:columns+1},(_,k)=>{
+      const p=surface(j,k,side);
+      const dx=sub(surface(j,Math.min(columns,k+1),side),surface(j,Math.max(0,k-1),side));
+      const dy=sub(surface(Math.min(top,j+1),k,side),surface(Math.max(0,j-1),k,side));
+      const n=unit(mul(cross(dx,dy),side));
+      if(k===0||k===columns){n[0]=k===0?-1:1;n[1]=0;n[2]=0;}
+      if(j===top||k<=cut&&j>=thumbLow&&j<=thumbHigh)normals.set(p.map(v=>Math.round(v*1e7)).join(),n);
+      return [p,n];
+    }));
+    for(let j=0;j<top;j++)for(let k=0;k<columns;k++){
+      if(k<(side>0?cut:dorsalCut)&&j>=thumbLow&&j<thumbHigh)continue;
+      const a=grid[j][k],b=grid[j][k+1],c=grid[j+1][k+1],d=grid[j+1][k];
+      for(const v of [a,b,c,a,c,d])vertex(dst,v[0],v[1],col,5);
+    }
+  }
+  return [thumb,...openings].map(points=>({points,normals:points.map(p=>normals.get(p.map(v=>Math.round(v*1e7)).join()))}));
 }
 function palmWebs(dst,fingers,col){
   // Narrow soft tissue at the finger webs; keep these inside the main silhouette.
@@ -80,7 +219,7 @@ function palmWebs(dst,fingers,col){
   }
 }
 
-function finger(dst,f,i,col,hardware=true,detail=1){
+function finger(dst,f,i,col,hardware=true,detail=1,opening=null){
   const pts=f.pts.map(p=>p.slice()), r=perFinger[i]||.007;
   const t0=unit(sub(pts[1],pts[0]));
   // Thumb pronation: recover its actual flexion plane from the corrected bone chain.
@@ -92,46 +231,277 @@ function finger(dst,f,i,col,hardware=true,detail=1){
   const flat=norm([t0[1],-t0[0],0])>.001?unit([t0[1],-t0[0],0]):[1,0,0];
   const lat=v2&&norm(thumbAxis)>.005?unit(thumbAxis):flat;
   const sections=[], N=pts.length-1;
+  // Roll the thumb pulp towards the index. The nail follows the same skin
+  // frame, leaving the marker and its original lateral basis untouched.
+  const roll=(u,v,w)=>v2?sub(mul(u,Math.cos(w)),mul(v,Math.sin(w))):u;
+  const thumbRoll=.405;
+  const thumbAxisDistal=v2?unit(sub(pts[3],pts[2])):null;
+  const invThumbLength=v2?1/Math.max(1e-6,norm(sub(pts[3],pts[2]))):0;
   // A v2 thumb carries its metacarpal (four points); it is drawn thicker, as the thenar mass around it.
-  const radii=i===0?(pts.length===4?[1.22,1.05,.86,.72]:[1,.83,.71]):[1,.88,.79,.65];
+  const radii=i===0?(pts.length===4?[1.22,1.05,.86,.72]:[1,.83,.71]):[1,.94,.812,.707];
+  // Skin width is independent of the segment lengths and the authored magnet frame.
+  // Keep pulp at the tips while relieving the shafts below the first joints.
+  const shaftScale=[1,.995,.946,.973,.914][i]??1;
+  if(i>0){radii[2]=.807;radii[3]=.778;}
+  const proximalWidth=u=>shaftScale+.04*(1-u)-(i===2?.028:.012)*clamp((.80-u)/.22,0,1);
   // Rounded joint transition: a quadratic fillet inside the 2 mm visual envelope.
-  const append=(p,t,rx,rz,fold=0,pad=0)=>{const u=unit(sub(lat,mul(t,dot(lat,t)))),v=unit(cross(u,t)); sections.push({p,u,v,rx,rz,fold,pad});};
+  let bone=0;
+  const append=(p,t,rx,rz,fold=0,pad=0,flush=0,crease=0)=>{const base=unit(sub(lat,mul(t,dot(lat,t))));
+    const twist=v2?clamp((dot(sub(p,pts[2]),thumbAxisDistal)*invThumbLength+.14)*2.3,0,1):0;
+    const u=v2?roll(base,cross(base,t),thumbRoll*twist*twist*(3-2*twist)):base,v=unit(cross(u,t));
+    if(i===4 && bone>=1){
+      const d=clamp(dot(sub(p,pts[2]),unit(sub(pts[3],pts[2])))/norm(sub(pts[3],pts[2])),0,1);
+      const fullness=1+.063*Math.sin(Math.PI*d)**2;
+      rx*=fullness;
+      rz*=fullness;
+    }
+    if(v2 && bone===2){
+      const d=clamp(dot(sub(p,pts[2]),t)*invThumbLength,0,1);
+      p=sub(p,mul(v,.0027*d*d));
+      rx*=1-.08*d;
+      rz*=1-.12*d;
+    }
+    sections.push({p,u,v,rx,rz,fold,pad,flush,crease,bone});};
   const size=(j,u)=>r*(radii[j]*(1-u)+radii[j+1]*u);
-  const start=add(pts[0],mul(t0,-.004));
-  append(start,t0,r*(v2?1.18:.97),r*(v2?1.0:.79));
+  // Bury each root along its metacarpal. Surface normals turn gradually out of the palm.
+  const heel=v2?[-.011,-.014,-.003]:[pts[0][0]*.72,pts[0][1]-.024,0];
+  const rootAxis=unit(sub(pts[0],heel));
+  for(let k=0;k<8;k++){
+    const u=k/8,centre=mix(heel,pts[0],u);
+    const axis=unit(mix(rootAxis,t0,u*u));
+    const fullness=Math.sin(Math.PI*u);
+    const width=v2?r*(.16+1.05*u+.12*fullness):r*(.35+.65*u+.16*fullness);
+    append(centre,axis,width,width*(v2?.84:.82));
+  }
+
+  
   for(let j=0;j<N;j++){
+    bone=j;
     const a=pts[j],b=pts[j+1],v=sub(b,a),len=norm(v),t=unit(v);
-    const before=j===0?0:Math.min(.0025,len*.18);
-    const after=j===N-1?Math.min(.004,len*.25):Math.min(.0025,len*.18);
-    const samples=detail===1?6:4;
-    for(let k=0;k<=samples;k++){
-      const u=(before+(len-before-after)*k/samples)/len,rr=size(j,u)*(1-.065*Math.sin(Math.PI*u));
-      const pad=j===N-1?.0010*Math.sin(Math.PI*u):0;
-      append(mix(a,b,u),t,rr,rr*.83,0,pad);
+    const before=j===0?0:Math.min(.007,len*.24);
+    const capLength=v2?Math.min(.011,len*.47):i===4?Math.min(.0075,len*.47):i===0?Math.min(.0088,len*.39):Math.min(.0076,len*.41);
+    const after=j===N-1?capLength:Math.min(.007,len*.24);
+    const samples=detail>=2?9:detail===1?6:4, waist=detail>=2?.035:.065;
+    for(let k=j===0?0:1;k<=samples;k++){
+      // A shallow taper leaves room between adjacent shafts above the web.
+      const u=(before+(len-before-after)*k/samples)/len;
+      const flare=j===0&&i>0?proximalWidth(u):1;
+      const rr=size(j,u)*(1-waist*Math.sin(Math.PI*u));
+      const belly = Math.sin(Math.PI*u);
+      const pad = (j===N-1 ? (i===0?.00255:.00185) : .0011)*belly*belly;
+      append(mix(a,b,u),t,rr*flare,rr*.83*(1+(flare-1)*.5),0,pad,j===N-1&&detail>=2?.55*clamp((u-.35)/.65,0,1)**1.5:0);
     }
     if(j<N-1){
-      const nt=unit(sub(pts[j+2],b)),cut=Math.min(.0025,norm(sub(pts[j+2],b))*.18);
+      const nt=unit(sub(pts[j+2],b)),cut=Math.min(.007,norm(sub(pts[j+2],b))*.24);
       const p0=add(b,mul(t,-after)),p2=add(b,mul(nt,cut));
       const bend=Math.acos(clamp(dot(t,nt),-1,1)), compression=clamp(bend/(Math.PI*.65),0,1);
-      const samples=detail===1?8:5;
+      const samples=detail>=2?10:detail===1?8:5;
+      const prevU=1-after/len, nextU=cut/norm(sub(pts[j+2],b));
+      const startRadius=size(j,prevU)*(1-waist*Math.sin(Math.PI*prevU));
+      const endRadius=size(j+1,nextU)*(1-waist*Math.sin(Math.PI*nextU));
       for(let k=1;k<=samples;k++){
         const u=k/samples,p=add(add(mul(p0,(1-u)**2),mul(b,2*u*(1-u))),mul(p2,u*u));
         const tangent=unit(add(mul(sub(b,p0),1-u),mul(sub(p2,b),u)));
-        const rr=r*radii[j+1]*(1+.08*Math.sin(Math.PI*u));
+        const ease=u*u*(3-2*u);
+        const bulge=Math.sin(Math.PI*u)**2;
+        const rr=i===0&&!v2?r*radii[j+1]*(1+(detail>=2?.078:.08)*Math.sin(Math.PI*u)):
+          startRadius*(1-ease)+endRadius*ease+r*(v2?(j===0?.052:.027):i===4?(j===0?.023:.006):j===0?.053:.016)*bulge;
+        const width=i>0&&j===0?1+(proximalWidth(prevU)-1)*(1-ease):1;
+        const pulp=i===0&&!v2?0:(1-ease)*.0011*Math.sin(Math.PI*prevU)**2+
+          ease*(j+1===N-1?(v2?.00255:.00165):.0011)*Math.sin(Math.PI*nextU)**2;
         // Narrow compressed fold at the centre, with two adjacent softer folds.
-        const fold=compression*(.78*Math.exp(-((u-.5)*(u-.5))/.013)+.22*Math.sin(Math.PI*u)**8);
-        append(p,tangent,rr,rr*.85,fold);
+        const fold=compression*Math.sin(Math.PI*u)**2;
+        // Transverse dorsal skin folds soften as the joint flexes and stretches the skin.
+        const crease=(i===0?.17:i===4?.09:.114)*(1-.72*compression)*Math.sin(Math.PI*u)**4;
+        append(p,tangent,rr*width,rr*(i===0?.85:.83+.02*bulge),fold,pulp*(1-bulge),0,crease);
       }
     }else{
-      const cap=size(j,(len-after)/len)*(1-.065*Math.sin(Math.PI*(len-after)/len));
-      for(let k=1;k<=8;k++){const u=k/8,rr=cap*Math.cos(u*Math.PI/2);append(add(b,mul(t,-after*(1-Math.sin(u*Math.PI/2)))),t,Math.max(.00001,rr),Math.max(.00001,rr*.83),0,.00065*Math.sin(Math.PI*u));}
+      const waist=detail>=2?.035:.065,cap=size(j,(len-after)/len)*(1-waist*Math.sin(Math.PI*(len-after)/len)),steps=detail>=2?12:8;
+      for(let k=1;k<=steps;k++){const u=k/steps,rr=cap*Math.cos(u*Math.PI/2);append(add(b,mul(t,-after*(1-Math.sin(u*Math.PI/2)))),t,Math.max(.00001,rr),Math.max(.00001,rr*.83),0,(i===0?.00255:.00185)*Math.sin(Math.PI*after/len)**2*Math.cos(u*Math.PI/2),detail>=2?.55:0);}
       // Rounded nail plate on the dorsal side, oriented by the distal phalanx.
-      const lateral=unit(sub(lat,mul(t,dot(lat,t)))),dorsal=mul(unit(cross(lateral,t)),-1);
-      const p=add(add(b,mul(t,-Math.min(.0075,len*.42))),mul(dorsal,r*.56));
-      ellipsoid(dst,p,lateral,t,dorsal,r*.56,Math.min(.0075,len*.42),.0010,mix(col,nail,.48),1,16,8);
+      const raw=unit(sub(lat,mul(t,dot(lat,t)))),lateral=roll(raw,cross(raw,t),thumbRoll),dorsal=mul(unit(cross(lateral,t)),-1);
+      // Follow the changing depth of the fingertip with a curved keratin shell.
+      const nailLength=Math.min(i===0?.014:.01325,len*(i===0?.73:.76));
+      const halfWidth=r*(v2?.538:i===0?.60:.535), rows=14, cols=16;
+      const nailAt=(row,column)=>{
+        const v=row/rows, x=2*column/cols-1;
+        const back=(i===0?.00265:.00355)+(1-v)*(nailLength-.001)+(i===0?.00135:.00125)*x*x*(2*v-1);
+        const axial=clamp(1-back/len,0,1);
+        const shaft=size(j,axial)*(1-waist*Math.sin(Math.PI*axial));
+        const width=halfWidth*(i===0?.72+.28*Math.sin(Math.PI*v)**.39:.64+.36*Math.sin(Math.PI*v)**.38);
+        const lateralOffset=x*width;
+        const tipRound=back<after?Math.sqrt(Math.max(.01,1-(1-back/after)**2)):1;
+        const shellWidth=(back<after?cap*tipRound:shaft)*(v2?1-.08*axial:i===4?1+.063*Math.sin(Math.PI*axial)**2:1);
+        const ratio=clamp(lateralOffset/shellWidth,-.96,.96);
+        let cosine=ratio;
+        for(let k=0;k<3;k++)cosine=ratio/(1+.18*(1-cosine*cosine));
+        const arch=Math.sqrt(1-cosine*cosine);
+        const height=shellWidth*.83*arch*(1+.22*cosine*cosine)*(v2?(1-.12*axial)/(1-.08*axial):1)+(v2?.0027*axial*axial:0)+.00016+.00022*(1-x*x);
+        const point=add(add(b,mul(t,-back)),add(mul(lateral,lateralOffset),mul(dorsal,height)));
+        const normal=unit(add(dorsal,add(mul(lateral,.68*lateralOffset/(shellWidth*arch)),mul(t,back<after?.75*(1-back/after):-.06))));
+        const moon=clamp((.21-.14*x*x-v)*10,0,1);
+        const edge=clamp((v-.925-.05*x*x)*12,0,1);
+        const tone=mix(mix(mix(col,[.765,.49,.45],.62),[.87,.72,.66],moon*.68),[.91,.84,.74],edge*.9);
+        const colour=mix(tone,col,.73*clamp(1-v/.12,0,1));colour.push(x,v,0,0);
+        return [point,normal,colour];
+      };
+      const grid=Array.from({length:rows+1},(_,j)=>Array.from({length:cols+1},(_,k)=>nailAt(j,k)));
+      for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
+        const A=grid[j][k],B=grid[j][k+1],C=grid[j+1][k+1],D=grid[j+1][k];
+        for(const v of [A,B,C,A,C,D])vertex(dst,...v,1);
+      }
     }
   }
-  sweep(dst,sections,col,0,detail===1?16:12);
+  // Round the ulnar border from the palm to the little finger. The distal thumb
+  // pad tapers towards its nail. All widths are local to the moving phalanx.
+  if(v2||i===4){
+    for(const sec of sections){
+      const j=sec.bone,axis=sub(pts[j+1],pts[j]);
+      const u=clamp(dot(sub(sec.p,pts[j]),axis)/dot(axis,axis),0,1);
+      if(v2 && j===1){
+        sec.rx*=1+.08*(1-u)**2;
+        sec.rz*=1+.055*(1-u)**2;
+      }
+      if(v2 && j===2){
+        sec.pad+=.00055*Math.sin(Math.PI*u)**2;
+      }
+      if(i===4 && j===2){
+        sec.pad+=.00046*Math.sin(Math.PI*u)**2;
+      }
+      if(i===4 && j===0){
+        sec.rx*=1+.16*(1-u);
+        sec.rz*=1+.06*(1-u);
+      }
+    }
+  }
+  // Rest-length coordinates keep the relief attached through articulation.
+  const arc=[0];
+  for(let j=1;j<pts.length;j++)arc.push(arc[j-1]+1000*norm(sub(pts[j],pts[j-1])));
+  for(const sec of sections){
+    const j=sec.bone,axis=sub(pts[j+1],pts[j]);
+    sec.along=arc[j]+(arc[j+1]-arc[j])*dot(sub(sec.p,pts[j]),axis)/Math.max(1e-12,dot(axis,axis));
+    sec.joint=32;
+    for(let k=1;k<arc.length-1;k++){
+      const d=sec.along-arc[k];
+      if(Math.abs(d)<Math.abs(sec.joint))sec.joint=d;
+    }
+  }
+  // Keep the narrow band contact shadow attached to the physical marker during flexion.
+  if(f.marker){
+    const seg=f.ringSegment??(i===0?0:1);
+    const station=arc[seg]+1000*dot(sub(f.marker.centre,pts[seg]),unit(sub(pts[seg+1],pts[seg])));
+    for(const sec of sections){
+      sec.along+=50-station;
+      // Palmar pulp yields under a worn ring. Only deform the visible skin.
+      if(hardware && dot(sub(f.marker.centre,pts[seg]),sec.v)>0)
+        sec.pad*=1-.94*Math.exp(-(((sec.along-50)/4.6)**4));
+    }
+  }
+  const resolution=detail>=2?28:detail===1?16:12;
+  if(opening){
+    const boundaryNormals=opening.normals;opening=opening.points;
+    const skip=v2?.85:.58;
+    const start=sections.findIndex((sec,k)=>k>=8&&dot(sub(sec.p,pts[0]),t0)>=skip*norm(sub(pts[1],pts[0])));
+    const kept=sections.slice(Math.max(8,start)), first=kept[0];
+    // Match winding and seam by the least travel between the two boundaries.
+    const rim=Array.from({length:resolution},(_,k)=>{
+      const a=TAU*k/resolution,x=Math.cos(a),z=Math.sin(a);
+      return add(first.p,add(mul(first.u,first.rx*x*(1+.18*z*z)),mul(first.v,first.rz*z*(1+.22*x*x)+first.pad*Math.max(0,z)**2)));
+    });
+    const at=(k,shift,dir,values=opening)=>{
+      const q=((shift+dir*k/resolution*opening.length)%opening.length+opening.length)%opening.length;
+      return mix(values[Math.floor(q)],values[(Math.floor(q)+1)%values.length],q%1);
+    };
+    let best=Infinity,shift=0,dir=1;
+    for(const d of [-1,1])for(let h=0;h<opening.length;h++){
+      let cost=0;
+      for(let k=0;k<resolution&&cost<best;k++){
+        const q=(h+d*k*opening.length/resolution+opening.length)%opening.length;
+        const a=opening[Math.floor(q)],b=opening[(Math.floor(q)+1)%opening.length],fraction=q%1;
+        for(let axis=0;axis<3;axis++){
+          const distance=rim[k][axis]-(a[axis]+fraction*(b[axis]-a[axis]));
+          cost+=distance*distance;
+        }
+      }
+      if(cost<best){best=cost;shift=h;dir=d;}
+    }
+    // Stitch the actual boundary vertices too, including all corners on the thumb cutout.
+    const phases=[...new Set([...rim.map((_,k)=>k/resolution),...opening.map((_,k)=>k/opening.length)])].sort((a,b)=>a-b);
+    const steps=v2?12:7;
+    const layers=Array.from({length:steps+1},(_,j)=>phases.map(q=>{
+      const k=q*resolution, r=mix(rim[Math.floor(k)%resolution],rim[(Math.floor(k)+1)%resolution],k%1);
+      const start=at(k,shift,dir), t=j/steps;
+      const endNormal=unit(add(mul(first.u,Math.cos(TAU*q)/first.rx),mul(first.v,Math.sin(TAU*q)/first.rz)));
+      const startNormal=unit(at(k,shift,dir,boundaryNormals));
+      const delta=sub(r,start);
+      const point=sub(mix(start,r,t),add(mul(startNormal,t*(1-t)*(1-t)*dot(delta,startNormal)),mul(endNormal,-t*t*(1-t)*dot(delta,endNormal))));
+      // Ease the side walls into each web without moving either attachment loop.
+      if(i>0){
+        const lateral=Math.cos(TAU*q);
+        const relief=(i===2?.00061:i===1?.00052:.00016)*Math.sin(Math.PI*t)**2*lateral**3;
+        for(let axis=0;axis<3;axis++)point[axis]-=first.u[axis]*relief;
+      }
+      if(i===4){
+        const belly=Math.sin(Math.PI*t)**2;
+        point[0]+=belly*(.0015*Math.max(0,Math.cos(TAU*q))-.00195*Math.max(0,-Math.cos(TAU*q)));
+        point[2]+=.0007*belly*Math.max(0,Math.sin(TAU*q));
+      }
+      if(v2){
+        const tPad=Math.sin(Math.PI*t)**2;
+        point[2]+=.006*tPad*Math.max(0,startNormal[2]);
+        // Carry the thumb mound into the heel, below the thumb's first joint.
+        point[1]-=.0045*tPad*Math.max(0,startNormal[2]);
+        point[0]-=.007*tPad*Math.max(0,-startNormal[0]);
+        point[1]-=.0025*tPad*Math.max(0,-startNormal[0]);
+        point[2]+=.002*tPad*Math.max(0,startNormal[2]);
+        const saddle=Math.exp(-(((start[1]-.036)/.009)**2+((start[0]+.034)/.013)**2));
+        point[0]+=.004*tPad*saddle;
+        point[1]+=.005*tPad*saddle;
+        point[2]+=.003*tPad*saddle*Math.max(0,startNormal[2]);
+      }
+      return point;
+    }));
+    // Relax the interior, leaving both anatomical boundaries pinned.
+    {
+      const n=phases.length, scratch=layers.map(row=>row.map(()=>[0,0,0]));
+      for(let pass=0;pass<(v2?6:i===4?7:3);pass++){
+        for(let j=1;j<steps;j++)for(let k=0;k<n;k++){
+          const row=layers[j],out=scratch[j][k];
+          for(let axis=0;axis<3;axis++){
+            const across=(row[(k+1)%n][axis]+row[(k+n-1)%n][axis])*.5;
+            const along=(layers[j-1][k][axis]+layers[j+1][k][axis])*.5;
+            out[axis]=row[k][axis]*.30+.70*(across*.55+along*.45);
+          }
+        }
+        for(let j=1;j<steps;j++) [layers[j],scratch[j]]=[scratch[j],layers[j]];
+      }
+    }
+    const rings=layers.map((points,j)=>points.map((p,k)=>{
+      const q=phases[k], t=j/steps;
+      const n0=unit(at(q*resolution,shift,dir,boundaryNormals));
+      const n1=unit(add(mul(first.u,Math.cos(TAU*q)/first.rx),mul(first.v,Math.sin(TAU*q)/first.rz)));
+      const pal=Math.max(0,Math.sin(TAU*q));
+      const dorsal=Math.max(0,-Math.sin(TAU*q));
+      const swell=dorsal*dorsal*Math.sin(t*Math.PI)**2;
+      if(!v2) p=add(p,mul(n1,.0003*swell));
+      const c=mix(mix(col,PALMAR,.6*pal*pal*t),FLUSH,.17*swell);
+      c.push(1000*first.rx*Math.cos(TAU*q),first.along-(1-t)*12,v2?32:32+10*t,Math.sin(TAU*q)*(i===4?clamp(t*3,0,1):1));
+      let normal=unit(add(mix(n0,n1,t*t*(3-2*t)),mul(t0,v2?0:-.06*dorsal*dorsal*Math.sin(TAU*t))));
+      if((v2||i===4) && j>0 && j<steps){
+        const m=phases.length;
+        const actual=unit(cross(sub(points[(k+1)%m],points[(k+m-1)%m]),sub(layers[j+1][k],layers[j-1][k])));
+        normal=unit(mix(normal,dot(actual,normal)<0?mul(actual,-1):actual,.59*Math.sin(t*Math.PI)));
+      }
+      return [p,normal,c];
+    }));
+    const begin=dst.offset;
+    for(let j=0;j<steps;j++)for(let k=0;k<phases.length;k++){
+      const l=(k+1)%phases.length;
+      for(const v of [rings[j][k],rings[j][l],rings[j+1][l],rings[j][k],rings[j+1][l],rings[j+1][k]])vertex(dst,v[0],v[1],v[2],0);
+    }
+    if(!v2)sculptMcp(dst.data,begin,dst.offset);
+    sweep(dst,kept,col,0,resolution,v2||i===4);
+  }else sweep(dst,sections,col,0,resolution,v2||i===4);
   if(!hardware)return;
   // Position and axis of the physical 6 × 3 mm magnet are authoritative.
   const m=f.marker;if(!m)return;
@@ -143,13 +513,13 @@ function finger(dst,f,i,col,hardware=true,detail=1){
   // It follows authored ring radius; it is not fitted to the display skin by moving the magnet.
   const ringLat=unit(sub(lat,mul(t,dot(lat,t)))),ringNormal=unit(cross(ringLat,t));
   const axial=clamp(dot(sub(on,pts[j]),t)/norm(sub(pts[j+1],pts[j])),0,1);
-  const skinR=size(j,axial)*(1-.065*Math.sin(Math.PI*axial));
+  const skinR=size(j,axial)*(1-.035*Math.sin(Math.PI*axial));
   const ringAt=(k,h)=>{
     const a=TAU*k/24,b=TAU*h/8,n=add(mul(u,Math.cos(a)),mul(v,Math.sin(a)));
     // Only the illustrative band fits the drawn skin. The disc and cup remain exactly at the plant's marker.
     const envelope=1/Math.sqrt((dot(n,ringLat)/skinR)**2+(dot(n,ringNormal)/(skinR*.83))**2);
-    const bandR=Math.max(ringR,envelope+.00085);
-    return [add(on,add(mul(n,bandR-thick*.5+thick*.5*Math.cos(b)),mul(t,width*.5*Math.sin(b)))),unit(add(mul(n,Math.cos(b)),mul(t,Math.sin(b))))];
+    const bandR=Math.max(envelope*1.06+.00095,ringR*Math.max(0,dot(n,u))**4);
+    return [add(on,add(mul(n,bandR-thick*.5+thick*.5*Math.cos(b)),mul(t,width*.5*Math.sin(b)))),unit(add(mul(n,Math.cos(b)),mul(t,.32*Math.sin(b))))];
   };
   for(let k=0;k<24;k++)for(let h=0;h<8;h++){
     const [a,na]=ringAt(k,h),[b,nb]=ringAt(k+1,h),[cc,nc]=ringAt(k+1,h+1),[d,nd]=ringAt(k,h+1);quad(dst,a,b,cc,d,na,nb,nc,nd,metal,2);
@@ -157,7 +527,7 @@ function finger(dst,f,i,col,hardware=true,detail=1){
   const axis=unit(m.axis),a0=unit(sub(m.lateral,mul(axis,dot(m.lateral,axis)))),b0=unit(cross(axis,a0));
   const outward=dot(axis,radial)>=0?1:-1, nout=mul(axis,outward);
   // The reference uses a small circular retaining cup. Its rim surrounds, not replaces, the actual magnet.
-  const cupRows=[[-.0024,.00315],[-.0018,.0038],[-.0005,.00405],[.00075,.00395],[.00105,.00330]];
+  const cupRows=[[-.0024,.00315],[-.0018,.0038],[-.00155,.0041],[-.00132,.0041],[-.00122,.00398],[.00092,.00398],[.00128,.00378],[.00132,.00325],[.00114,.00301]];
   for(let j=0;j<cupRows.length-1;j++)for(let k=0;k<24;k++){
     const angle=TAU*k/24,next=TAU*(k+1)/24,na=add(mul(a0,Math.cos(angle)),mul(b0,Math.sin(angle))),nb=add(mul(a0,Math.cos(next)),mul(b0,Math.sin(next)));
     const at=(n,row)=>add(add(m.centre,mul(n,row[1])),mul(nout,row[0]));
@@ -190,26 +560,36 @@ function cube(dst,p,size,col,mat=2){
 export function prototypeEnvelope(site){const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015)],radius:.017,height:.01035};}
 function prototype(dst,site){
   const centerY=site[1],xs=[1,0,0],ys=[0,1,0],zs=[0,0,1];
-  const slope=-.32, across=unit([1,slope,0]),along=unit([-slope,1,0]),center=[-.001,centerY,0];
+  const along=unit([.32,1,0]);
   // Strap wrapped around an elliptical palm section; slightly raised edges for textile thickness.
   const strapAt=(a,w,offset)=>{
-    let y=centerY+w;
-    // Intersect the diagonal strap with the actual display surface, rather than an independent ellipse.
-    for(let i=0;i<5;i++){const x=palmPoint(y,a)[0];y=clamp(centerY+slope*x+w/Math.sqrt(1+slope*slope),-.041,.061);}
-    const p=palmPoint(y,a),n=palmNormal(y,a);
-    return [add(p,mul(n,.0007+offset)),n];
+    // Route the webbing through the index/thumb saddle. The radial return is
+    // rounded and narrower at the web, with a smooth transition to the long runs.
+    const x=Math.cos(a), z=Math.sin(a), radial=clamp((-x-.38)/.62,0,1);
+    const bend=radial*radial*(3-2*radial);
+    const y=centerY-.012*x-.001*bend+w*(.95-.07*bend);
+    const px=-.001+.039*x+.0033*bend;
+    const thenar=Math.exp(-(((px+.021)/.012)**2+((y-.032)/.017)**2));
+    const p=[px,y,(z>0?.0165+.004*thenar:.0138)*z-.001*bend];
+    const edgeLift=clamp((Math.abs(w)-.009)/.0025,0,1);
+    p[0]-=x*.0011*edgeLift*edgeLift;
+    const n=unit([x*.43,.12*edgeLift*Math.sign(w),z]);
+    return [add(p,mul(n,.001+offset)),n];
   };
-  const widths=[-.0115,-.0108,-.006,0,.006,.0108,.0115];
+  const widths=[-.0115,-.0111,-.0106,-.0102,-.0097,-.006,0,.006,.0097,.0102,.0106,.0111,.0115];
+  const binding=w=>.0008+.0004*Math.exp(-((Math.abs(w)-.0108)**2)/.00000019);
   for(let k=0;k<40;k++)for(let j=0;j<widths.length-1;j++){
     const a=TAU*k/40,b=TAU*(k+1)/40,w0=widths[j],w1=widths[j+1];
-    const [p,np]=strapAt(a,w0,.0008),[q,nq]=strapAt(b,w0,.0008),[r,nr]=strapAt(b,w1,.0008),[s,ns]=strapAt(a,w1,.0008);quad(dst,p,q,r,s,np,nq,nr,ns,fabric,3);
+    const [p,np]=strapAt(a,w0,binding(w0)),[q,nq]=strapAt(b,w0,binding(w0)),[r,nr]=strapAt(b,w1,binding(w1)),[s,ns]=strapAt(a,w1,binding(w1));const edge=Math.abs((w0+w1)*.5);
+    const thread=edge>.0106?[.75,.74,.70]:edge>.0097?[.65,.64,.60]:fabric;
+    quad(dst,p,q,r,s,np,nq,nr,ns,thread,3);
   }
   for(const w of [-.0115,.0115])for(let k=0;k<40;k++){
     const a=TAU*k/40,b=TAU*(k+1)/40,[p]=strapAt(a,w,0),[q]=strapAt(b,w,0),[r]=strapAt(b,w,.0008),[s]=strapAt(a,w,.0008),n=mul(along,Math.sign(w));quad(dst,p,q,r,s,n,n,n,n,fabric,3);
   }
   // Softly rounded white enclosure is offset from the active sensing point, rather than moving it.
   const p=prototypeEnvelope(site).center;
-  const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0092,.0161],[.0100,.0145],[.01025,.009],[.01035,0]];
+  const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0079,.0169],[.0100,.01445],[.01015,.01405],[.01040,.009],[.01055,0]];
   for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
     const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0];
     const at=(n,row)=>add(add(p,mul(n,row[1])),mul(zs,row[0]));
@@ -220,18 +600,92 @@ function prototype(dst,site){
   for(let k=0;k<40;k++){const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0],at=(n,z)=>add(add(p,mul(n,.01665)),mul(zs,z));quad(dst,at(na,.0016),at(nb,.0016),at(nb,.0018),at(na,.0018),na,nb,nb,na,[.70,.71,.69],4);}
 }
 
-const staticMeshes=new Map();
+const staticMeshes=new Map(), openingCache=new Map();
 function copyStatic(dst,key,make){
   let mesh=staticMeshes.get(key);
-  if(!mesh){const tmp={data:new Float32Array(220000),offset:0};make(tmp);if(tmp.offset>tmp.data.length)throw Error('Static mesh capacity exceeded');mesh=tmp.data.slice(0,tmp.offset);if(staticMeshes.size>=12)staticMeshes.delete(staticMeshes.keys().next().value);staticMeshes.set(key,mesh);}
+  if(!mesh){const tmp={data:new Float32Array(400000),offset:0};make(tmp);if(tmp.offset>tmp.data.length)throw Error('Static mesh capacity exceeded');mesh=tmp.data.slice(0,tmp.offset);if(staticMeshes.size>=12)staticMeshes.delete(staticMeshes.keys().next().value);staticMeshes.set(key,mesh);}
   dst.data.set(mesh,dst.offset);dst.offset+=mesh.length;
 }
 // `ranges`, if given, gets where each part landed in the result (floats; 10 to a vertex): palm, finger 0…4, hardware.
-export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null}={}){
-  const out={data:buffer||new Float32Array(600000),offset:0},col=solved?estimate:skin;
-  copyStatic(out,solved?'palm-est':'palm-truth',d=>palmSurface(d,col));
-  palmWebs(out,plant.fingers,col);if(ranges)ranges.palm=[0,out.offset];
-  plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail);if(ranges)ranges[i]=[a,out.offset];});
+// Move each web with both adjacent proximal bones. The cached palm is always
+// in rest coordinates. Warp only the copy and its matching attachment loops.
+function articulateWebs(out,openings,fingers){
+  const dirs=fingers.slice(1).map(f=>unit(sub(f.pts[1],f.pts[0])));
+  const seams=[[-.015,.060,.017],[.003,.064,.017],[.020,.058,.014]].map(([x,y,h],i)=>{
+    const a=dirs[i],b=dirs[i+1],axis=mul(add(a,b),.5);
+    return [x,y,mul(axis,h*(.45+.55*Math.max(0,dot(a,b))))];
+  });
+  function warp(v,k){
+    const x=v[k],y=v[k+1],z=v[k+2];
+    if(y<.038)return;
+    for(const [cx,cy,d] of seams){
+      const dx=(x-cx)/.0115;
+      if(Math.abs(dx)>=1)continue;
+      const f=clamp((y-cy+.020)/.020,0,1);
+      const w=f*f*(3-2*f)*(1-dx*dx)**2*Math.exp(-((z/.009)**2));
+      for(let a=0;a<3;a++)v[k+a]+=w*d[a];
+    }
+  }
+  for(let i=0;i<out.offset;i+=10)warp(out.data,i);
+  return openings.map((o,i)=>i===0?o:{...o,points:o.points.map(p=>{const v=p.slice();warp(v,0);return v})});
+}
+// Shape the same continuous dorsal cap on both sides of each loft seam.
+const caps=[[-25,56],[-6,60],[12,57],[27,50]];
+function sculptMcp(a,start,end){
+  for(let i=start;i<end;i+=10){
+    if(a[i+1]<.036||a[i+1]>.080)continue;
+    if(a[i+2]>.002){
+      // Transverse palm pad. Fade before the web tips so the gap stays sharp.
+      const x=a[i]*1000,y=a[i+1]*1000,z=a[i+2]*1000;
+      const edge=66-.012*(x+4)**2;
+      const web=clamp((6-Math.abs(x-20))/5,0,1)*clamp((74-y)/9,0,1)*clamp((y-49)/7,0,1);
+      const u=clamp((edge+10-y)/13,0,1);
+      const w=Math.max(.96*web, u*u*(3-2*u)*clamp((y-37)/12,0,1)*clamp((34-Math.abs(x)+2*clamp((x-20)/6,0,1))/7,0,1)*clamp((z-2)/4,0,1));
+      const d=(y-edge+7)/7;
+      const h=1.35*w*Math.exp(-d*d);
+      a[i+2]+=h*.001;
+      const nx=a[i+3]*(1-w)+.011*x*w,ny=a[i+4]*(1-w)+.19*w+2*d*h/7,nz=a[i+5]*(1-w)+w;
+      const inv=1/Math.max(1e-7,Math.sqrt(nx*nx+ny*ny+nz*nz));
+      a[i+3]=nx*inv;a[i+4]=ny*inv;a[i+5]=nz*inv;
+      continue;
+    }
+    if(a[i+2]>-.002)continue;
+    const x=a[i]*1000,y=a[i+1]*1000;
+    const f=clamp((-a[i+2]-.002)/.006,0,1);
+    let h=0,gx=0,gy=0;
+    for(const [cx,cy] of caps){
+      const dx=x-cx,dy=y-cy;
+      if(Math.abs(dx)>16||Math.abs(dy)>20)continue;
+      const w=2.05*Math.exp(-dx*dx/46-dy*dy/61)*f*f*(3-2*f);
+      h+=w;gx+=w*dx/23;gy+=w*dy/30.5;
+    }
+    a[i+2]-=h*.001;
+    // Round the dorsal arch between the metacarpals before adding the four caps.
+    const roof=x<3?64+.22*(x-3):64-.35*(x-3);
+    const u=clamp((roof+16-y)/15,0,1);
+    const v=clamp((34-Math.abs(x))/7,0,1)*clamp((y-36)/12,0,1);
+    const t=u*u*(3-2*u)*v*(.80+.20*clamp((x-6)/10,0,1))*clamp((-a[i+2]-.001)/.003,0,1);
+    a[i+3]+=(x*.008-a[i+3])*t;
+    a[i+4]+=(.08-a[i+4])*t;
+    a[i+5]+=(-1-a[i+5])*t;
+    const nx=a[i+3]*(1-.22*h)-gx*a[i+5],ny=a[i+4]*(1-.17*h)-gy*a[i+5],nz=a[i+5];
+    const inv=1/Math.max(1e-8,Math.sqrt(nx*nx+ny*ny+nz*nz));
+    a[i+3]=nx*inv;a[i+4]=ny*inv;a[i+5]=nz*inv;
+  }
+}
+export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null,forearm=false,surface=null}={}){
+  const out={surface,data:buffer||new Float32Array(1400000),offset:0},col=solved?estimate:skin;
+  const joined=forearm&&plant.fingers.length===5;
+  let openings;
+  if(joined){
+    const key='joined-palm-'+solved+'-'+detail;
+    copyStatic(out,key,d=>openingCache.set(key,joinedPalm(d,col,forearm,detail>=2?28:detail===1?16:12)));
+    openings=articulateWebs(out,openingCache.get(key),plant.fingers);
+  }
+  else copyStatic(out,(solved?'palm-est':'palm-truth')+(forearm?'-arm':'')+detail,d=>palmSurface(d,col,forearm,detail>=2?56:40));
+  if(joined)sculptMcp(out.data,0,out.offset);
+  if(!joined)palmWebs(out,plant.fingers,col);if(ranges)ranges.palm=[0,out.offset];
+  plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(ranges)ranges[i]=[a,out.offset];});
   if(ranges)ranges.hardware=[out.offset,out.offset];
   if(hardware){const sites=plant.sites||[];copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,sites]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0]);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});}
   if(ranges)ranges.hardware[1]=out.offset;
@@ -338,3 +792,29 @@ export function renderHand(canvas,plant,options={}){
     return true;
   }catch(e){console.warn('SIMCAP anatomical view unavailable',e);cache.set(canvas,false);return false;}
 }
+
+/** The hand as a few capsules ([a, b, radius], metres), each inside the drawn flesh: the stage's shader shades the skin
+ *  by them (contact shadows, occlusion in folds and between fingers). Display only. Packed as two vec4 per capsule:
+ *  (a, r), (b, 0). */
+export function handCapsules(plant,{forearm=false}={}){
+  const out=[];
+  plant.fingers.forEach((f,i)=>{
+    const r=perFinger[i]||.007,radii=i===0?(f.pts.length===4?[1.22,1.05,.86,.72]:[1,.83,.71]):[1,.94,.812,.707];
+    for(let j=0;j<f.pts.length-1;j++){
+      const a=f.pts[j],b=f.pts[j+1];
+      const radius=r*Math.min(radii[j],radii[j+1])*.78;
+      // The end hemisphere of the shadow proxy must terminate inside the pad.
+      const rounded=(i===0||i===4)&&j===f.pts.length-2;
+      const end=rounded?sub(b,mul(unit(sub(b,a)),radius*1.12)):b;
+      out.push([a,end,radius]);
+    }
+  });
+  for(const y of [-.024,.002,.022,.042]){const [cx,rx,rz]=palmProfile(y),rr=Math.min(rz*.78,rx*.5);out.push([[cx-rx+rr*1.3,y,-.001],[cx+rx-rr*1.3,y,-.001],rr]);}
+  if(forearm)out.push([[-.003,-.05,-.001],[-.004,-.2,-.001],.0155]);
+  const a=new Float32Array(out.length*8);
+  out.forEach(([p,q,r],k)=>{a.set([p[0],p[1],p[2],r,q[0],q[1],q[2],0],k*8);});
+  return a;
+}
+
+
+

@@ -1,0 +1,85 @@
+{
+ "date": "2026-12-18",
+ "title": "One sensor view: aligned ring polarity is now the default",
+ "kind": "decision",
+ "condition": "aligned model must beat the previous live model on the strap mount, paired over 26 KIN-MUS test motions, 95% interval excluding zero",
+ "source": "2026-12-18-mac-training.md, deployment section (paired session-median bootstrap vs 2026-12-17-seqbench-gru-wear)",
+ "results": {
+  "previousLive": {
+   "unworn": 0.076,
+   "strap": 0.0834
+  },
+  "currentSeed1": {
+   "unworn": 0.0746,
+   "dUnworn": [
+    -0.0017,
+    -0.004,
+    0.0005
+   ],
+   "strap": 0.0812,
+   "dStrap": [
+    -0.0027,
+    -0.006,
+    0.0005
+   ]
+  },
+  "alignedSeed1": {
+   "unworn": 0.0711,
+   "dUnworn": [
+    -0.0052,
+    -0.009,
+    -0.002
+   ],
+   "strap": 0.0767,
+   "dStrap": [
+    -0.0072,
+    -0.013,
+    -0.002
+   ],
+   "deployed": true
+  },
+  "alignedSeed2": {
+   "unworn": 0.0686,
+   "dUnworn": [
+    -0.0078,
+    -0.012,
+    -0.004
+   ],
+   "strap": 0.075,
+   "dStrap": [
+    -0.0094,
+    -0.014,
+    -0.005
+   ]
+  }
+ },
+ "attributionPrior": {
+  "isolatedRingResponse": {
+   "current": -0.21,
+   "aligned": 0.31
+  },
+  "source": "2026-12-18-rig-knowledge.md (exact rig)"
+ },
+ "assets": {
+  "aligned": "2026-12-18-seqbench-gru-aligned.json",
+  "current": "2026-12-18-seqbench-gru-wear-mac.json"
+ },
+ "uiChange": {
+  "file": "client/simcap/single-stage.mjs",
+  "DEFAULTS.polarity": "aligned"
+ },
+ "pending": "isolated-finger attribution probe on the deployed aligned model (open)",
+ "viewSessions": {
+  "setup": "One sensor view sessions, seeds 101-108 x couplings natural/independent/measured, dorsal, learned estimator, frames after 1 s with clearance >= .006 and no rail; deployed assets in Node",
+  "current": {
+   "median": 0.1114,
+   "p90": 0.3118
+  },
+  "aligned": {
+   "median": 0.0911,
+   "p90": 0.2692
+  },
+  "n": 234000
+ },
+ "addendum": "cloud-CPU replicate stopped at epoch 13 of 20 at the owner's direction, unscored"
+}

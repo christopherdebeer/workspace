@@ -1,5 +1,5 @@
 # SIMCAP research programme
-Created: 2026-12-12. Last updated: 2026-12-15.
+Created: 2026-12-12. Last updated: 2026-12-18.
 Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
 
 ## North star
@@ -9,7 +9,7 @@ Establish what hand state is observable with minimal active sensing and passive 
 | ID | Status | Question / deliverable | Acceptance / evidence gate |
 |---|---|---|---|
 | R00 | DONE (synthetic only) | v0.1 forward field and inverse baseline | Units/norm/ideal self-tests; 768 trials per strategy, nuisance sweep; archived result and exact source |
-| R01 | COMPARISON ONLY (virtual-first) | Ground the simulator in existing real GAMBIT captures; verify sensor model, units, ranges, marker sizes/locations and orientation convention | Inventory real sessions and metadata; explicit measured vs assumed parameters; hold out sessions before fitting; report real-vs-sim residuals without tuning on holdout |
+| R01 | IN PROGRESS (18 Dec: sensor comparable; geometry UNKNOWN, see real-recordings note) | Ground the simulator in existing real GAMBIT captures; verify sensor model, units, ranges, marker sizes/locations and orientation convention | Inventory real sessions and metadata; explicit measured vs assumed parameters; hold out sessions before fitting; report real-vs-sim residuals without tuning on holdout |
 | R02 | IN PROGRESS (continuous hand, per-ring mounts, finite disc) | Continuous anatomically plausible hand, individual ring geometry, finite magnet model, configurable sensor positions and three-axis orientation | Unit and symmetry tests; compare dipole vs finite model over working distances; document geometry provenance and invalid poses |
 | R03 | IN PROGRESS (held-pose bundle calibration, synthetic) | Calibration and nuisance model: hard/soft iron, independent offsets, gradients, saturation, drift, IMU timing and bias | Ablations with independently seeded cases; separate error sources; quantify what calibration erases/retains; compare 6-axis vs 9-axis with magnetic disturbances |
 | R04 | IN PROGRESS (Jacobian rank and CRLB per layout) | Observability and topology optimization | Evaluate single, jointly observed dual, differential, array geometries; robust pairwise separability and Jacobian rank/conditioning; cost/noise/saturation penalties; evaluate candidates against locked held-out nuisance seeds and real sessions |
@@ -134,3 +134,191 @@ All synthetic. Next: a high-signal geometry family, layout optimisation on the b
 15 December 2026 · Owner direction: explore minimal single-package architecture through mechanical/magnetic co-design before adding active sensors. [Equal-volume ring and polarity experiment](/simcap/a/2026-12-15-minimal-codesign.md): retain dorsal little-distal control and radial-thumb/axial-other ++--- candidate. Package registration dominates tested nuisance bounds; ring clock invariance alone does not improve inverse errors. Next implement lower-order pose-driven package/ring contact and settling, then continuous causal achieved-tip replay with no-motion/prior controls and fresh rigs. No production change.
 
 15 December 2026 · [Mount repeatability, fit-check results and next design](/simcap/a/2026-12-15-fit-check-review.md). R02/R03/R05 decision: compare an elastic mount with a registered saddle, model the repeatability a passive reference form actually delivers, and test whether reseating improves subsequent achieved-tip tracking. Keep the dorsal little-distal control and equal-volume hybrid challenger. Report nuisance alarms, false finger motion, tail error and per-finger uncertainty against matched histories on fresh outer rigs. Current paired studies measured shift detection only. [First run](/simcap/a/2026-12-15-fit-check-free.json) · [Independent tighter-reference run](/simcap/a/2026-12-15-fit-check-indexed.json).
+
+15 December 2026 · [Package mechanics and achieved fingertip tracking](/simcap/a/2026-12-15-seat-tracking.md). Current R02/R04/R05 evidence supports the equal-volume radial-thumb/axial-four hybrid ++--- as the virtual challenger to carry forward, and the saddle as a high-load control. Do not promote automatic reseating. Next compare one additional distal annulus at a time within the hybrid on independent DIP trajectories, full-hand tail error, uncertainty and matched histories. The live One sensor view and these research estimates use different solvers.
+
+15 December 2026 · [Hybrid distal-ring detection screen](/simcap/a/2026-12-15-hybrid-distal-screen.md) · [per-rig results](/simcap/a/2026-12-15-hybrid-distal-detection.json). On 128 new test rigs, moving the ring annulus distally raised detection of a 15° isolated ring DIP movement from 4.0% to 86.8%, with 4.4% quiet alarms under the tested shift. Ring + little is the next hybrid tracking candidate; full-hand accuracy remains untested for this placement.
+
+16 December 2026 · R05 · [Five fingers from one sensor over time](/simcap/a/2026-12-16-five-finger-tracking.md). One sample leaves a 2-D set of fitting poses. The IMU only removes Earth's field and heading, and history alone cannot resolve the set. Motion priors can, but the gain depends on the prior holding: about 5× in the ideal one-finger-at-a-time case with cued open-hand resets, roughly halved with realistic within-finger variation, none without anchors, and negative on coupled (natural, KIN-MUS) hands. A reading-only open anchor fires falsely often; a wearer cue is reliable. Every five-finger tracker is overconfident. Decision: keep three coordinates as the single-sensor estimator. Treat "sparse moves + reset cue" as a candidate interaction mode. Next: a hybrid with a model-selection penalty, multi-hypothesis tracking with abstention scored on the null path, learned sequence priors from real motion, and a comparison against a second observation site.
+
+16 December 2026 · R05/R06 · [Sequence benchmark v1](/simcap/a/2026-12-16-sequence-benchmark.md). Owner challenge: were the estimators limiting the upper bound? Yes. Every physics estimator explained readings with a simpler hand than the simulator generates, and the learned models used short hand-chosen windows. A causal GRU on raw device streams, rig unknown, halves the physics filter's p90 and explains 43–77% of each finger's variance, with calibrated uncertainty. Decision: a learned sequence estimator becomes the single-sensor reference, and this benchmark (generator, splits, metrics, null paths) is the shared yardstick for estimators and layouts. Caveat: the long-history gain is a learned motion prior, which did not transfer between motion families, so real motion data is now the priority over model size. Next: real motion sequences, a Bayes-optimal particle-filter ceiling, the GAMBIT sim-to-real check, layout search on this objective, and benchmark v2 nuisances (slip, soft iron, disturbances, hand size).
+
+16 December 2026 · Correction · [Learned estimator live](/simcap/a/2026-12-16-learned-estimator-live.md). The sequence-benchmark entry above recorded the learned estimator as the reference before its weights were saved or any view used it. That is now done: the weights are stored with a parity set, inference runs in JavaScript (matching PyTorch to 3.3e-6), and the One sensor view defaults to it. Remaining: the Bench and Replay views still use their own decoders, and no real recording has been through the model.
+
+16 December 2026 · R05/R06 · [Rendered tips, held fingers and three layouts under held-out behaviour](/simcap/a/2026-12-16-layout-behaviour.md). An owner-supplied review asked three things: score the ghost hand as drawn, hold out behaviour rather than only rigs, and test whether confident output is accurate. Benchmark v1 stays frozen. A new scorer adds rendered-tip, held-fingertip and selective metrics. A new paired layout generator adds held-out shapes and transitions, random start poses and hand-size variation. Findings:
+- The live ghost's main flaw is still fingers that move (42 mm p90).
+- Most of v1's structured-motion advantage was the model learning the grammar.
+- Layouts trade fingers rather than one winning: a distal ring annulus helps the ring and still-finger stability but costs the other fingers; dorsal ranks confidence better.
+
+Decision: keep the learned reference and the dorsal control; no layout change. Next: more training seeds per layout, wear loads, a held-finger estimator objective, a per-finger confidence gate in the view, and real motion for the held-out split.
+
+16 December 2026 · R05/R06 · [Seeds, wear and the still model](/simcap/a/2026-12-16-still-model-wear-seeds.md). Follow-up to the layout-behaviour note.
+- **Training seeds:** its layout findings hold across three training seeds. Layouts trade fingers: a distal ring annulus gains about 10 mm on the ring and costs 1–6 mm on each other finger; dorsal ranks confidence best; the hybrids hold still fingers better.
+- **Wear:** under strap wear loads the hybrids gain about 1 mm overall. That is not decisive, so the layout decision is unchanged.
+- **Still objective:** training on how the hand changes as well as where it is gives the best single-sensor estimator so far, which now runs in the One sensor view.
+- **Confidence gate:** the view fades fingers whose σ is above the model's median. Its thresholds were recalibrated to the new model.
+
+Still-finger drift remains the open problem, only about 12 % better. Next: an explicit stillness state, scoring the gate on held-finger runs, and real motion for the held-out split.
+
+17 December 2026 · R05/R06 · [History length](/simcap/a/2026-12-17-history-length.md). The owner doubted that 30 s of history should help estimate current pose; the experiment agrees.
+- **Pose history:** on held-out behaviour, benefit stops after about 10 s, and 3 s is close to full history.
+- **What long history bought:** implicit calibration of session constants, plus, on v1 only, the shared grammar and the start anchor.
+- **The better design:** a short window plus a slow session channel matches full history with ten fixed statistics. Knowing the constants outright is worth about .03 median, more than any history length.
+
+Decision: develop a short pose window with an explicit slow calibration channel, and compare estimators on held-out behaviour rather than benchmark v1. Next: a learned slow channel, a short calibration routine, drifting session constants, and a windowed model cheap enough for the live view. Browser training on iOS: TensorFlow.js is limited by tab crashes on long crops; short windows bring it within reach, and fused WebGPU kernels remain the route with real headroom.
+
+17 December 2026 · R05/R06 · Correction and probe · [Hold or move](/simcap/a/2026-12-17-hold-or-move.md). Astra's review challenged the still-model note.
+- **Corrections:** the gate's σ .275 is the 98.6 % point, not about 80 %, so the fade is gentler than stated. The long model's null-path gap was 0.0014, not 0.0007.
+- **Null paths:** the still weights pass; matched readings give matched outputs and σ covers the error.
+- **Still weight 3 on held-out behaviour:** −0.7 to −1.0 mm, less than weight 1 (−1.3).
+- **Strap IMU with the package's own motion:** the wear penalty falls from 2.8 to 2.4 mm; wear still costs dorsal.
+- **Paired hold/move probe:** detection of a small slow movement during a neighbour's bend is at chance (AUC .51) for every model and layout tried. The still state does not suppress movement, because the movement is not seen. The σ gate fades the wrong fingers for this failure.
+
+Decision: live model unchanged, gate kept but described as general uncertainty only, future wear runs use the full IMU, and held-finger drift is treated as an observability problem: next, a relative-movement target, a neighbour-activity gate, and detection AUC as a layout and sensor criterion. KIN-MUS real motion is still pending (its host refused downloads here).
+
+17 December 2026 · R05/R06 · Correction · [Movement decision](/simcap/a/2026-12-17-movement-decision.md). An owner-pasted review asked whether the sensor or the GRU limits the hold-or-move result.
+- **Correction:** the hold-or-move note's "observability limit" was wrong for known geometry. The raw history separates holds from small moves (AUC .99), and still does well with moderate mount or heading error (.85–.95).
+- **Learned detectors:** without heading they stay near chance (.51–.58, with or without a fixed rig). Given the Earth field in the sensor frame, a short-window convolution detects 61 % of small moves at 4 % false alarms on fresh rigs.
+- **History split:** of the "known rig" gain (.034), .020 is the Earth field; constants alone add nothing.
+
+Decision: keep the GRU in the demo; defer a second recurrent calibration state; the estimator's missing input is heading. Next: simulate a reference magnetometer and a gyro-plus-anchor heading estimate, train with their errors, repeat on worn sessions and hybrid layouts, then the multi-hypothesis estimator.
+
+17 December 2026 · R05/R06 · [Heading sources](/simcap/a/2026-12-17-heading-sources.md). Follows the movement-decision note.
+- **Reference magnetometer** 40–60 mm proximal of the palm sensor: detection AUC .83–.84 (exact heading .885), no drift; closer than 40 mm the rings leak in for detection but help pose (3 s pose median .144 at 20 mm, .146 at 40 mm, against .154 with exact heading).
+- **Gyro plus heading anchor:** drifts with gyro bias (8.5° median at 59 s); detection .76, falling through the session; pose nearly as good as exact (.157).
+
+Decision: a reference magnetometer about 40 mm back on the package is the candidate hardware change; no live change. Next: the worn case (slip moves both sensors against the rings), hybrid layouts with a reference, a physics estimator on analytic gradients with the reference, then the multi-hypothesis estimator.
+
+17 December 2026 · R05/R06 · [Worn sessions and hybrid layouts](/simcap/a/2026-12-17-wear-and-hybrid.md). Follows the heading-sources note.
+- **Strap wear:** the package slips 6° median (p90 16°) within any 3 s window, driven by sway, wrist rotation and tugs rather than the episodes. The earlier "slip is correlated with the neighbour" hypothesis was wrong. Heading alone lifts detection only .52 → .61; heading plus the true slip gives .77.
+- **Saddle mount:** halves slip; reference 40 mm .667, with slip known .794 (unworn reference .825).
+- **Hybrid ring+little-distal:** the reference picks up more ring field and helps little (.611 unworn, .554 worn).
+
+Decision: the reference magnetometer remains a candidate only together with a firmer mount; slip must be measured, prevented or estimated. No live change. Next: a physics estimator on analytic gradients that fits package placement jointly with finger pose, using the reference; then the multi-hypothesis estimator.
+
+17 December 2026 · R05/R06 · [Worn physics observer](/simcap/a/2026-12-17-worn-physics.md). The analytic-gradient physics estimator, tested first on whether slip can be fitted.
+- **Slip known:** .944 strap, .981 saddle; the worn data contain the movement.
+- **Slip fitted:** worse than ignoring it, on both mounts, with or without the reference or a gyro-tracked heading (best .644 saddle). An information limit, not a solver limit; no optimiser, learned or classical, gets around it.
+- **Middle finger:** the physics separates it; the learned detector's failure is its own.
+
+Decision: slip must be prevented (indexed or saddle mount) or measured by something that sees slip and not the fingers; the reference magnetometer is secondary. Next: simulate a skin fiducial magnet as a slip sensor; the learned detector's middle-finger failure; the multi-hypothesis estimator.
+
+17 December 2026 · R05/R06 · Direction · [Real hand motion (KIN-MUS)](/simcap/a/2026-12-17-kinmus-real-motion.md). Follows the review of the day's work (simulation-on-simulation, a narrow probe, no real data).
+- **The probe's case is rare in real everyday motion** (< 2 % of neighbour events); real fingers move together and are rarely still.
+- **Synthetic-to-real gap:** live estimator .100 → .135 median flexion error, R² .6 → about .3, index untracked; confidence over-trusting; the strap costs +5 mm on real motion.
+
+Decision: the probe becomes a diagnostic; the primary criterion becomes real-motion error on unseen subjects (KIN-MUS 17–22), unworn and worn, with intervals. No live change. Next: train with real motion (KIN-MUS 1–16 rendered on many rigs), recalibrate the confidence gate, bench slip check (owner), status summary with intervals.
+
+17 December 2026 · R05/R06 · Live change · [Real-motion training](/simcap/a/2026-12-17-real-motion-training.md) and [status](/simcap/a/2026-12-17-status.md).
+- **Mixed scripted + real-motion training** (KIN-MUS 1–14) removes most of the synthetic-to-real gap on unseen people (.133 → .077 median flexion; tip p90 46.8 → 29.1 mm), and is better on scripted motion and on the strap.
+- **Real motion alone does not transfer back to scripted motion** (.182); the mix does.
+
+Decision: the One sensor view runs the mixed model (weights f2fc4533…, gate .136 / .258). Criterion from now on: real-motion error on unseen people with intervals; probe and synthetic sets secondary. Next: activity-held-out split, a data-volume control and seeds, mixed training with strap wear; owner: bench slip, product goal.
+
+17 December 2026 · R05/R06 · Live change · [Real-motion controls](/simcap/a/2026-12-17-real-motion-controls.md).
+- **Activity novelty costs about half the real-motion gain** (unseen activities .095 vs .074 when seen; scripted-only .117), and confidence is too narrow there (coverage .78). Expected real-use error is nearer .09–.10 than .077.
+- **The gain is real motion, not data volume** (scripted ×2: .126); seeds agree within .001.
+- **Strap-wear training** removes most of the simulated strap loss (.095 → .083) at no unworn cost.
+
+Decision: the One sensor view runs the strap-trained mixed model (weights ee736e4c…, gate .141 / .258). Report activity-held-out error alongside unseen-person error. Next: more varied real motion (other datasets or cross-activity augmentation, judged on held-out activities); calibration for unfamiliar motion; owner: bench slip, product goal.
+
+## 18 December 2026 · R02/R04/R05/R06 · Independent finger response
+
+[Independent finger response with the wear-trained GRU](/simcap/a/2026-12-18-independent-fingers-r2.md) · [results](/simcap/a/2026-12-18-independent-fingers.json) · [raw arrays](/simcap/a/2026-12-18-independent-fingers-raw.json) · [replay source](/simcap/a/2026-12-18-independent-fingers-replay.json).
+
+- **SYNTHETIC_EXECUTED** · Model ee736e4c… reproduced the ring movement at median gain +0.75 during a coordinated motion and −0.12 in isolation on the same 48 fixed rigs. Reversal occurred on 42/48 fixed and 41/48 strap trials. With 48 new rigs and a changed movement, isolated median gain was −0.034 [−0.120, +0.114]. Weak response replicated. The sign depended on the challenge.
+- **Scope correction** · The 0.095 unfamiliar-activity result belongs to mix-A. The wear model on unfamiliar activities with strap slip remains untested. Fit the conversion statistics and pose prior inside each training fold. Site A is palmar in this benchmark. Dorsal describes the finger magnets.
+- **Decision** · Retain the existing model as baseline. No change to the demo or hardware. **PROPOSED** · Report independent response and off-target motion alongside natural-motion error. Remove rig, heading and starting-pose knowledge one at a time from the successful template control to measure calibration requirements. The control had privileged information and a finite set of candidate movements.
+
+18 December 2026 · R06 · [Studio hand rendering](/simcap/a/2026-12-18-studio-render.md) · [headless proof](/simcap/a/2026-12-18-studio-render.jpg) · [checks and reproduction](/simcap/a/2026-12-18-studio-render.json). Display only. Mesh, lighting, material and framing changes. Marker alignment tests passed. Four headless GLES views and 35 phone-size projection pairs checked. Mobile performance unknown. No change to sensing or model selection.
+
+18 December 2026 · R06 · [Thumb web, knuckles and strap contact](/simcap/a/2026-12-18-thumb-web.md) · [proof](/simcap/a/2026-12-18-thumb-web.jpg) · [checks](/simcap/a/2026-12-18-thumb-web.json). Display correction after owner markup. Four GLES poses and 35 split pairs checked. No sensing changes. Dynamic contact remains approximate.
+
+18 December 2026 · R06 · [Knuckles and finger length](/simcap/a/2026-12-18-knuckles.md) · [proof](/simcap/a/2026-12-18-knuckles.jpg) · [checks](/simcap/a/2026-12-18-knuckles.json). Articulated webs reduced exposed middle finger length by 13–17% in the fixed dorsal view. Display only.
+
+## 18 December 2026 · Owner decisions; review corrections; motion context
+[Corrections note](/simcap/a/2026-12-18-review-corrections.md).
+- **Owner decisions.** Final hardware: one sensor package (more sensors allowed as experimental controls). Goal: five-finger pose accuracy.
+- **Accepted** all nine corrections from the independent-finger review after checking code: palm-side sensor; whole-database mapping constants (small thumb offset); static KIN-MUS poses in scripted data; event rate; strap confound; scope of .095; demo gaps; fade quantity; the last joint unobserved.
+- **New.** The live model's attribution depends on recent motion style. After single-finger motion, isolated ring +.28 but all-five .23; after whole-hand motion, ring −.05 and all-five .70–.79. One sensor cannot separate these; the prior decides.
+
+Decision: five-finger accuracy from one sensor is judged on two scorecards: natural motion on unseen people and activities, and matched movements against an ideal-observer ceiling. Next: two-sensor control and ideal-observer reference (running); then single-sensor levers (magnet layout and polarity; history; real-motion and strap demo mode).
+
+18 December 2026 · R06 · [Dorsal arch and web shadows](/simcap/a/2026-12-18-dorsal-arch.md) · [proof](/simcap/a/2026-12-18-dorsal-arch.jpg) · [checks](/simcap/a/2026-12-18-dorsal-arch.json). Five crop comparisons. Softer transitions below finger gaps. Display only.
+
+18 December 2026 · R06 · [Finger profiles and spacing](/simcap/a/2026-12-18-finger-profile.md) · [proof](/simcap/a/2026-12-18-finger-profile.jpg) · [checks](/simcap/a/2026-12-18-finger-profile.json). Taper, joints and fingertip changes. Outer gap still wider than reference. Display only.
+
+## 18 December 2026 · Polarity and second-sensor control
+[Note](/simcap/a/2026-12-18-polarity-and-second-sensor.md).
+- **One sensor's attribution limit is informational**: a known-rig Bayesian observer with the real-motion prior reverses the isolated ring as the live model does.
+- **A second magnetometer (control) helps natural motion (−.010) but not attribution**, because a rig-blind estimator spends it on rig uncertainty. Rig knowledge is the binding limit.
+- **Aligned ring polarity is a large single-sensor lever**: natural motion −.012 (as much as a second sensor), isolated ring −.19 → +.30, history trade-off largely gone; index isolation weaker.
+
+Decision: PROPOSED bench candidate: aligned polarity (map physical markings first; check field headroom). No live change. Next: rig-knowledge ladder (exact rig → calibration → early wear → none) for both polarities; aligned polarity with strap, second seed and activity hold-out; bounded NeDO strap study (proposed).
+
+18 December 2026 · R06 · [Palmar skin and flexion folds](/simcap/a/2026-12-18-palmar-skin.md) · [proof](/simcap/a/2026-12-18-palmar-skin.jpg) · [checks](/simcap/a/2026-12-18-palmar-skin.json). Hand display only. Hardware vertices unchanged in 48 comparisons.
+
+18 December 2026 · R06 · [Thumb and little finger](/simcap/a/2026-12-18-thumb-pinky.md) · [proof](/simcap/a/2026-12-18-thumb-pinky.jpg) · [checks](/simcap/a/2026-12-18-thumb-pinky.json). Hand display only. Hardware unchanged in 48 comparisons.
+
+18 December 2026 · R06 · [Ghost comparison](/simcap/a/2026-12-18-ghost.md) · [proof](/simcap/a/2026-12-18-ghost.jpg) · [checks](/simcap/a/2026-12-18-ghost.json). Estimated finger outlines, fill outside Truth only. Four phone-sized GLES comparisons. Display only.
+
+
+## 18 December 2026 · Strap and palm tissue (bounded NeDO question)
+[Note](/simcap/a/2026-12-18-strap-fem.md).
+- **Pose-driven package motion is anisotropic and shared**: lift and radial–ulnar tilt, set by the metacarpal arch (fingers) against the thenar (thumb), one map for everyone (held-out R² 0.97 / 0.96). The seat plant's per-session random grip direction is the wrong shape; its non-pose loads look 2–4× too large for plausible grasp forces.
+- **Nothing in the hand model touches a palm puck**; grasped objects do, moving it about as much as pose does.
+- **NeDO is not needed offline**: vertex block descent solves the same model; NeDO matters only for a live strap in the stage (GPU).
+
+Decision: `SIMCAP_WEAR=anatomic` added as an option (not used for any live model). Owner bench task: package tilt in grip and in thumb opposition with the back of the hand resting, and slip after a firm fist. Next: set the anatomic amplitudes and non-pose loads from that measurement, then train and score a wear model on it.
+
+## 18 December 2026 · Rig-knowledge ladder
+[Note](/simcap/a/2026-12-18-rig-knowledge.md).
+- **Rig knowledge is not the binding limit on attribution; polarity is**: an exact rig leaves the isolated ring reversed with ++−+− (−.21) and does not change it with +++++ (+.31).
+- **Current polarity: rig knowledge is a 30 s warm-up** that a blind model completes from ordinary motion. **Aligned: it keeps paying** (−.009 after 30 s).
+- **A generic calibration routine is not useful** (no gain after it, attribution unchanged).
+
+Decision: aligned polarity remains the PROPOSED bench candidate; no calibration routine in the protocol. Next: aligned with second seed, strap/anatomic wear and activity hold-out; a learned rig fit from the first minute for aligned rings (target −.009); the aligned index gap (ideal .63 vs learned .28).
+
+## 18 December 2026 · Aligned polarity is the One sensor default
+[Note](/simcap/a/2026-12-18-aligned-default.md).
+- **The agreed condition is met**: aligned beats the previous live model on the strap, paired, both seeds (−.0072 [−.013, −.002], −.0094 [−.014, −.005]), and unworn.
+- **Polarity, not training, is most of the gap**: the retrained mixed-polarity model gains only −.0027 on the strap (inside the noise).
+
+Decision: aligned (+ + + + +) is the default in the One sensor view; it remains the PROPOSED bench candidate (hardware is the owner's call); the mixed pattern stays selectable. Next: attribution probe on an aligned replicate of the deployed recipe; ring-placement repeatability across wearings (owner).
+
+## 18 December 2026 · Deployed models on the isolated-finger probe
+[Note](/simcap/a/2026-12-18-aligned-attribution.md).
+- **The ring-finger result holds for the deployed models**: −.10 [−.14, −.00] with + + − + −, +.27 [+.21, +.37] with + + + + +.
+- **Aligned lowers cross-talk by about a third** (.138 → .093) but **gives smaller index and little responses** (.67 → .44, .78 → .56).
+- **The middle finger is unresolved under either polarity** (.19 / .14; aligned spreads a middle move over thumb, index, middle and ring).
+
+Decision: aligned stays the default. Next: the middle finger and the aligned index gap (train with isolated single-finger moves, or a larger model); ring-placement repeatability across wearings (owner).
+
+## 18 December 2026 · R01 · Real recordings against the simulator
+[Note](/simcap/a/2026-12-18-real-recordings.md).
+- **The sensor model holds:** noise, resolution and rail match. The gyro bias is a fixed device constant (−3.4 °/s on one axis). Timing (about 21 Hz with frequent ~100 ms gaps), the gyro rail and the ambient residual are not modelled.
+- **The geometry does not:** in the only labelled recording, field changes are 3–10× the simulator's (magnets within about 1.5–3 cm, little finger saturating). The directions fit neither + + − + − nor + + + + +.
+- **The recording's set-up was never recorded,** so a wrong simulated geometry cannot yet be told apart from a wrong field model.
+
+Decision: R01 status → IN PROGRESS (sensor comparable; geometry UNKNOWN). No earlier result is assumed to transfer to real recordings. Next: one documented recording by the owner (photo with ruler, polarity marks, still holds, single-finger sweeps); add device bias, irregular timing, gyro rail and per-axis noise to the simulator; rerun this comparison with the measured geometry.
+
+## 19 December 2026 · R01 · The built device's geometry
+[Note](/simcap/a/2026-12-19-real-setup.md).
+- **Geometry explains the real field sizes:** palmar rings and a raised puck (sensor 2–3 cm out from the bone line) bring the simulator to the real 500–3 000 µT without changing the field model.
+- **The built device differs from the simulated one:** palmar magnets, not dorsal; a protruding puck; fingers wrap it. At these distances, millimetres of puck position change a finger's field 2–4×.
+- **Polarity and finger assignment on 31 December 2025 are unknown** (owner).
+- **Addendum (photos re-read):** the thumb's ring is on its tip bone, the rings turn on the fingers (magnets sideways when curled) and the magnets stand on cups. Replay now draws this placement by default; Bench and Replay draw the anatomical thumb (Bench's field still uses the archived thumb).
+- **Addendum (attitude on the stage):** a compass gizmo (true and estimated heading and tilt) in One sensor, Array and Bench, and a World toggle that draws each hand at its own attitude. The learned model estimates no attitude, so its hand carries the IMU's drifting gyro heading ([note](/simcap/a/2026-12-17-heading-sources.md)).
+
+Decision: PROPOSED (owner direction): a camera-plus-device bridge in the lab cell. The camera's hand-pose landmarks give approximate finger truth; the prototype streams over Web Bluetooth (the simcap GAMBIT client already parses it). Uses: paired real recordings; fitting puck position, ring positions and polarity to the field, which also checks which ring is on which finger; and a live sim-against-real residual in the view. Next: owner choice of first platform (Web Bluetooth needs Chrome on desktop or Android, not iOS Safari); a simulator configuration for the built device.
+
+## 19 December 2026 · R01 · The Device view (camera + prototype bridge)
+[Note](/simcap/a/2026-12-19-device-bridge.md).
+- **Built:** `/simcap?view=device` connects the puck over Web Bluetooth, turns camera hand landmarks into the simulator's joints (with an open-hand zero), and saves paired recordings (`simcap-bridge` v1).
+- **Verified:** unit tests (packet decoding, landmarks → joints, zero) and headless Chromium with a fake camera. **Not verified:** the real puck, the iPhone Web Bluetooth app's camera.
+- **Correction:** the 12 December physical-bench note had already measured the real fields' size (444–3 295 µT against 82–118 µT simulated) and found a palmar best fit. The 18 December note's "never run" was wrong; its new content is the sensor-level comparison across 41 sessions.
+
+- **Addendum (owner feedback):** all 19 joints now read from the landmarks in the palm's frame, thumb's three coordinates and finger spread included (round trip on the simulated hand exact); collapsible sheet sections in every view; WebBLE hand-off on iPhone; back camera by default.
+- **Addendum (first camera-only recording):** the camera works in WebBLE on iPhone (about 22 fps). The finger spread reads about twice the simulator's, so abduction often saturates. Zero now works on unclamped angles. Re-zero after any tracking dropout.
+
+Decision: IMPLEMENTED (owner direction). Next: the owner tries the view on the iPhone; one paired recording with ring order and marks noted; then fit the device geometry to it, scored on a held-out segment.
