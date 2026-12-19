@@ -1,6 +1,6 @@
 // SIMCAP · the camera as an approximate finger truth: MediaPipe's hand landmarker (21 points per frame, in metres about
-// the hand) turned into the simulator's 19 joint angles. Fingers: the bend at MCP, PIP and DIP straight from the
-// points; abduction left at 0. Thumb: its MCP and IP bend mapped onto the simulator's one thumb coordinate. The library
+// the hand) turned into the simulator's 19 joint angles: every finger's flexion and spread and the thumb's three
+// coordinates, measured in the palm's own frame. The library
 // (pinned) and its model are fetched on first use, about 22 MB, then cached by the browser. Camera pose estimates are
 // approximate, worst when fingers curl out of view; treat them as a reference to compare against, not ground truth.
 import {JOINTS, synergy} from './pose.mjs';
@@ -10,43 +10,62 @@ const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/h
 export const iOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
 const sub = (a, b) => [a.x - b.x, a.y - b.y, a.z - b.z];
+const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+const unit = (u) => { const n = Math.hypot(...u) || 1; return u.map((v) => v / n); };
+const DEG = 180 / Math.PI, clamp01 = (v) => Math.max(0, Math.min(1, v));
 const bend = (a, b, c) => {            // the angle between segment a→b and segment b→c, degrees (0 = straight)
-  const u = sub(b, a), v = sub(c, b), d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
-  return Math.acos(Math.max(-1, Math.min(1, d / (Math.hypot(...u) * Math.hypot(...v) || 1)))) * 180 / Math.PI;
+  const u = sub(b, a), v = sub(c, b);
+  return Math.acos(Math.max(-1, Math.min(1, dot(u, v) / (Math.hypot(...u) * Math.hypot(...v) || 1)))) * DEG;
 };
 const clampJ = (i, v) => Math.max(JOINTS[i].min, Math.min(JOINTS[i].max, v));
+const SPREAD = [-8, -2, 6, 14];          // the simulator's resting finger directions in the palm (pose.mjs), degrees
+const REST = synergy([0, 0, 0, 0, 0]);
 
-/** 21 landmarks ({x,y,z}, world or image) → {joints (19, the simulator's order), q (5 flexions, 0 open … 1 closed)} */
-export function jointsFromLandmarks(L) {
-  const thumbBend = bend(L[1], L[2], L[3]) + bend(L[2], L[3], L[4]);
-  const qThumb = Math.max(0, Math.min(1, (thumbBend - 10) / 100));
-  const joints = synergy([qThumb, 0, 0, 0, 0]), q = [qThumb];
-  [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]].forEach(([m, p, d, t], f) => {
-    const o = 3 + 4 * f;
-    joints[o] = clampJ(o, bend(L[0], L[m], L[p]));
-    joints[o + 1] = clampJ(o + 1, bend(L[m], L[p], L[d]));
-    joints[o + 2] = clampJ(o + 2, bend(L[p], L[d], L[t]));
-    joints[o + 3] = 0;
-    q.push(Math.max(0, Math.min(1, (joints[o] + joints[o + 1] + joints[o + 2] - 14) / 189)));   // synergy's range: 14° … 203°
-  });
-  return {joints, q};
+/** the palm's frame from the landmarks: y wrist → middle-finger knuckle, x across the knuckles toward the little
+ *  finger, z normal to the palm. z's sign depends on which hand and how the tracker mirrors it, so only |z| is used. */
+function palmFrame(L) {
+  const y = unit(sub(L[9], L[0])), a = sub(L[17], L[5]), x = unit(a.map((v, i) => v - dot(a, y) * y[i]));
+  const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+  return (u) => [dot(u, x), dot(u, y), dot(u, z)];
 }
 
-/** an open-hand zero: `zero` is a {joints, q} taken with the hand held flat. Each finger joint is measured from its
- *  zero (the simulator's rest bend added back), the thumb's coordinate rescaled from its zero; q recomputed. */
+/** 19 joint angles → q (5 flexions, 0 open … 1 closed), inverting synergy: fingers by their summed bend, the thumb by
+ *  the mean of its three coordinates' fractions */
+export function qFromJoints(j) {
+  const q = [clamp01(((j[0] - 12) / 45 + j[1] / 35 + (j[2] - 5) / 58) / 3)];
+  for (let f = 0; f < 4; f++) { const o = 3 + 4 * f; q.push(clamp01((j[o] + j[o + 1] + j[o + 2] - 14) / 189)); }
+  return q;
+}
+
+/** 21 landmarks ({x,y,z}, metres: MediaPipe's world landmarks) → {joints (19, the simulator's order), q}.
+ *  Fingers: MCP flexion as the proximal phalanx's angle out of the palm plane, PIP and DIP as the bends between
+ *  segments, abduction as its direction in the palm plane less the simulator's resting spread (faded out as the finger
+ *  flexes past about 70°, where that direction is ill-defined). Thumb (the simulator's v2 thumb): thumb.cmc from the
+ *  metacarpal's swing across the palm (averaged with the MCP bend it drives), thumb.opp from the metacarpal's lift out
+ *  of the palm plane, thumb.ip as the IP bend. */
+export function jointsFromLandmarks(L) {
+  const F = palmFrame(L), joints = new Array(JOINTS.length).fill(0);
+  const m = unit(F(sub(L[2], L[1])));
+  const swing = Math.atan2(-m[0], m[1]) * DEG, lift = Math.asin(Math.min(1, Math.abs(m[2]))) * DEG;
+  joints[0] = clampJ(0, ((40 - swing) / 0.55 + bend(L[1], L[2], L[3]) / 0.8) / 2);
+  joints[1] = clampJ(1, (lift - 8) / 0.6);
+  joints[2] = clampJ(2, bend(L[2], L[3], L[4]));
+  [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]].forEach(([k, p, d, t], f) => {
+    const o = 3 + 4 * f, u = F(sub(L[p], L[k])), plane = Math.hypot(u[0], u[1]), w = clamp01((plane / Math.hypot(...u) - 0.2) / 0.3);
+    joints[o] = clampJ(o, Math.atan2(Math.abs(u[2]), plane) * DEG);
+    joints[o + 1] = clampJ(o + 1, bend(L[k], L[p], L[d]));
+    joints[o + 2] = clampJ(o + 2, bend(L[p], L[d], L[t]));
+    joints[o + 3] = clampJ(o + 3, w * (Math.atan2(u[0], Math.abs(u[1])) * DEG - SPREAD[f]));
+  });
+  return {joints, q: qFromJoints(joints)};
+}
+
+/** an open-hand zero: `zero` is a {joints} taken with the hand held flat. Every joint is then read from its zero, with
+ *  the simulator's rest pose added back, and q recomputed. */
 export function applyZero({joints, q}, zero) {
   if (!zero) return {joints, q};
-  const rest = synergy([0, 0, 0, 0, 0]), out = synergy([0, 0, 0, 0, 0]);
-  const qT = zero.q[0] < 0.9 ? Math.max(0, Math.min(1, (q[0] - zero.q[0]) / (1 - zero.q[0]))) : q[0];
-  const th = synergy([qT, 0, 0, 0, 0]); for (let i = 0; i < 3; i++) out[i] = th[i];
-  const qs = [qT];
-  for (let f = 0; f < 4; f++) {
-    const o = 3 + 4 * f;
-    for (let k = 0; k < 3; k++) out[o + k] = clampJ(o + k, joints[o + k] - zero.joints[o + k] + rest[o + k]);
-    out[o + 3] = 0;
-    qs.push(Math.max(0, Math.min(1, (out[o] + out[o + 1] + out[o + 2] - 14) / 189)));
-  }
-  return {joints: out, q: qs};
+  const out = joints.map((v, i) => clampJ(i, v - zero.joints[i] + REST[i]));
+  return {joints: out, q: qFromJoints(out)};
 }
 
 /** starts the camera into `video` and runs the landmarker on every new frame: onHand({hostT, joints, q, world, image,

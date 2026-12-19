@@ -59,10 +59,30 @@ near(bent.joints[7], 0); near(bent.joints[8], 0);                               
 near(bent.joints[11], 30); near(bent.joints[12], 90); near(bent.joints[13], 60); // ring
 near(bent.joints[15], 70); near(bent.joints[16], 100); near(bent.joints[17], 70); // little
 near(bent.q[1], (60 + 80 + 40 - 14) / 189, .01); near(bent.q[2], 0, .01);
-assert.ok(bent.q[0] > .6, `thumb q ${bent.q[0]}`);
 const over = jointsFromLandmarks(hand([0, [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 130, 0]]));
 near(over.joints[16], JOINTS[16].max);                                           // little pip 130° clamps to its range
-console.log('simcap bridge ok: packet decoding (collector convention, split and corrupt streams), landmarks → joints');
+
+// round trip through the simulator's own hand: landmarks placed where handPose puts the joints (v2 thumb, a wrist on
+// the middle finger's line; the thumb without the simulator's contact push) give back the pose, thumb and spread included
+{
+  const {handPose, thumbV2} = await import('../client/simcap/pose.mjs');
+  const {rigDefaults} = await import('../client/simcap/physics.mjs');
+  const P = (v) => ({x: v[0], y: v[1], z: v[2]});
+  const marks = (pose) => { const h = handPose(pose, rigDefaults); return [P([-.006, -.01, 0]), ...thumbV2(pose, rigDefaults, 0).pts.map(P), ...h.slice(1).flatMap((f) => f.pts.map(P))]; };
+  const poses = [
+    [20, 10, 30, 30, 40, 20, -5, 10, 20, 10, 0, 50, 60, 30, 8, 60, 70, 40, 12],
+    [12, 0, 5, 4, 5, 5, 0, 4, 5, 5, 0, 4, 5, 5, 0, 4, 5, 5, 0],
+    [40, 30, 50, 60, 90, 50, 10, 70, 100, 60, -10, 20, 30, 20, 0, 0, 10, 0, 15],
+  ];
+  for (const pose of poses) {
+    const {joints, q} = jointsFromLandmarks(marks(pose));
+    joints.forEach((v, i) => { if (i > 2 && (i - 3) % 4 === 3 && pose[i - 3] > 60) return; near(v, pose[i], .1); });   // spread fades past ~60° flexion
+    assert.equal(q.length, 5);
+  }
+  const rest = jointsFromLandmarks(marks(poses[1]));
+  assert.ok(rest.q.every((v) => v < .03), `rest q ${rest.q}`);
+}
+console.log('simcap bridge ok: packet decoding (collector convention, split and corrupt streams), landmarks → joints, round trip through the simulated hand');
 
 // open-hand zero: an offset hand zeroed on itself reads rest; a bend added on top survives
 {
@@ -76,7 +96,6 @@ console.log('simcap bridge ok: packet decoding (collector convention, split and 
   const bent = [...open]; bent[4] += 60;                       // index pip +60
   const b = applyZero({joints: bent, q: [0.6, 0, 0, 0, 0]}, z);
   assert.ok(Math.abs(b.joints[4] - (rest[4] + 60)) < 1e-9 && Math.abs(b.q[1] - 60 / 189) < 1e-9, `index ${b.joints[4]} q ${b.q[1]}`);
-  assert.ok(Math.abs(b.q[0] - 0.5) < 1e-9, `thumb rescaled ${b.q[0]}`);
   assert.deepEqual(applyZero({joints: bent, q: [1, 2]}, null).q, [1, 2]);
   console.log('ok open-hand zero');
 }

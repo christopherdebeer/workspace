@@ -65,3 +65,21 @@ Open `/simcap?view=device`. Three buttons in the sheet's peek:
 1. **Owner:** open the view in the iPhone Web Bluetooth app; report the chips; try Connect, Camera, Record, Save.
 2. **Then:** one paired recording. Open hand and zero; each finger alone, slowly, several times; then free movement. Ring order and marks go in notes, plus a photo with a ruler.
 3. **Lab:** fit puck position and height, ring positions, polarity and finger assignment to the paired recording, held-out segment scored. Add the device's gyro bias, irregular timing and rail to the simulator.
+
+## Addendum, 19 December 2026 · owner feedback
+- **All 19 joints from the landmarks.** The 21 landmarks are positions; the simulator's 19 values are joint angles. The first version used only finger bends and collapsed the thumb to one coordinate. Now everything is read in the palm's own frame (wrist → middle knuckle, across the knuckles):
+  - **Finger knuckle (MCP):** the proximal phalanx's angle out of the palm plane. Before, it was measured from the wrist → knuckle line, which put a few degrees of offset on an open hand.
+  - **Finger spread:** direction in the palm plane, less the simulator's resting spread. It fades out past about 60–70° of knuckle flexion.
+  - **Thumb (the simulator's three coordinates):**
+    - `thumb.cmc` from the metacarpal's swing across the palm, averaged with the MCP bend it drives;
+    - `thumb.opp` from the metacarpal's lift out of the palm plane;
+    - `thumb.ip` from the tip bend.
+
+  **Round trip:** landmarks placed on the simulator's own hand return the pose to 0.0°. Spread past 60° of knuckle flexion is faded by design. The thumb is compared without the simulator's contact push, which moves a thumb pressed against the fingers.
+
+  Only |palm normal| is used, so neither which hand it is nor the tracker's mirroring matters. Thumb dorsal extension and knuckle hyperextension read as 0.
+
+  On the owner's open-hand photo the knuckles now read 0–6°. The tracker still puts up to 47° on the PIP joints, so Zero is still needed.
+- **Collapsible sections in every view's sheet.** Each heading folds its section. Compare, View and What this is start folded; choices are remembered per view in the browser. Starting the camera unfolds the Camera section.
+- **WebBLE hand-off,** as the GAMBIT collector does it. On an iPhone browser without Web Bluetooth, "This browser" offers *Open this page in WebBLE* (`webble://` + the page address) and the App Store link. Connect asks to reopen the page there.
+- **The back camera is the default.** Only the front camera's preview is mirrored.

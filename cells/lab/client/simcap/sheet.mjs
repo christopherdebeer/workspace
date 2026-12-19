@@ -68,5 +68,27 @@ export function createSheet(el, {onInsets = () => {}, onState = () => {}, topbar
   window.addEventListener('resize', again); wide.addEventListener?.('change', again);
   new ResizeObserver(again).observe(peek);
   set(state, false);
-  return {set, get state() { return state; }, refresh: again};
+  foldSections(body);
+  return {set, get state() { return state; }, refresh: again, unfold: (section) => fold(section, false)};
+}
+
+// ─── collapsible sections: each body section's heading becomes a toggle. Secondary sections (Compare, View, What this
+// is) start folded; whatever the reader opens or closes is remembered per view in this browser. ───
+const FOLDED = new Set(['compare', 'view', 'what this is']);
+const foldKey = (section) => `simcap.fold.${new URLSearchParams(location.search).get('view') || 'single'}.${section.dataset.fold}`;
+function fold(section, folded, remember = true) {
+  section.classList.toggle('folded', folded);
+  section.querySelector(':scope > h3 > .fold')?.setAttribute('aria-expanded', String(!folded));
+  if (remember) try { localStorage.setItem(foldKey(section), folded ? '1' : '0'); } catch {}
+}
+export function foldSections(body) {
+  for (const section of body.querySelectorAll(':scope > section')) {
+    const h = section.querySelector(':scope > h3'); if (!h || h.querySelector('.fold')) continue;
+    const title = h.textContent.trim();
+    section.dataset.fold = title.toLowerCase();
+    h.innerHTML = `<button type="button" class="fold" aria-expanded="true">${h.innerHTML}</button>`;
+    h.firstChild.addEventListener('click', () => fold(section, !section.classList.contains('folded')));
+    let saved = null; try { saved = localStorage.getItem(foldKey(section)); } catch {}
+    fold(section, saved == null ? FOLDED.has(section.dataset.fold) : saved === '1', false);
+  }
 }

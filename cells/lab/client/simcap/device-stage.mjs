@@ -16,6 +16,10 @@ const AXES = ['#edb779', '#82cec4', '#a4a9ee'];
 const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'];
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
+// WebBLE (iOS) opens pages given as webble://host/path; the collector's firmware advertises the same scheme over NFC
+const WEBBLE_STORE = 'https://apps.apple.com/app/webble/id1193531073';
+const webbleURL = () => location.href.replace(/^https?:\/\//, 'webble://');
+
 export function startDeviceStage(doc = document) {
   const $ = (s) => doc.querySelector(s), preview = new URLSearchParams(location.search).has('preview');
   markNav(doc, 'device');
@@ -39,14 +43,14 @@ export function startDeviceStage(doc = document) {
     <canvas class="signal" aria-label="Field X, Y and Z and its size over the last ten seconds"></canvas>`;
   sheetEl.querySelector('.body').innerHTML = `
     <section><h3>This browser</h3><p class="caps">${Object.entries(caps).map(([k, v]) => `<span class="chip">${v ? '✓' : '✗'} ${esc(k)}</span>`).join(' ')}</p>
-      <p class="hint">${caps['Web Bluetooth'] ? '' : 'No Web Bluetooth here: on iPhone use a Web Bluetooth browser app; on a computer or Android, Chrome. '}${caps.Camera ? '' : 'This browser gives pages no camera, so the camera pose is unavailable here; the device can still be recorded. '}</p></section>
+      <p class="hint">${caps['Web Bluetooth'] ? '' : iOS ? `No Web Bluetooth in this browser. <a href="${esc(webbleURL())}">Open this page in WebBLE</a> (the app the GAMBIT collector uses) · <a href="${WEBBLE_STORE}" target="_blank" rel="noopener">get WebBLE</a>. ` : 'No Web Bluetooth here: on a computer or Android use Chrome or Edge; on iPhone, a Web Bluetooth browser app such as WebBLE. '}${caps.Camera ? '' : 'This browser gives pages no camera, so the camera pose is unavailable here; the device can still be recorded. '}</p></section>
     <section><h3>Device</h3><table><tbody class="dev"></tbody></table>
       <p class="hint">Looks for names starting ${NAME_PREFIXES.map(esc).join(', ')}. Field in the recorded board convention, µT; the sensor rails at 3 200 µT.</p></section>
-    <section><h3>Camera</h3><div class="cam" hidden style="position:relative;max-width:320px"><video class="vid" playsinline muted style="width:100%;border-radius:10px;transform:scaleX(-1)"></video><canvas class="dots" style="position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)"></canvas></div>
-      <div class="grid2"><label class="field"><span>Camera</span><select class="facing"><option value="user">front</option><option value="environment">back</option></select></label><label class="field"><span>Tracker runs on</span><select class="delegate"><option value="CPU"${iOS ? ' selected' : ''}>CPU</option><option value="GPU"${iOS ? '' : ' selected'}>GPU</option></select></label></div>
+    <section><h3>Camera</h3><div class="cam" hidden style="position:relative;max-width:320px"><video class="vid" playsinline muted style="width:100%;border-radius:10px"></video><canvas class="dots" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+      <div class="grid2"><label class="field"><span>Camera</span><select class="facing"><option value="environment" selected>back</option><option value="user">front</option></select></label><label class="field"><span>Tracker runs on</span><select class="delegate"><option value="CPU"${iOS ? ' selected' : ''}>CPU</option><option value="GPU"${iOS ? '' : ' selected'}>GPU</option></select></label></div>
       <table><tbody class="fing"></tbody></table>
       <div class="seg" role="group" aria-label="Open-hand zero"><button type="button" data-act="zero" disabled>Zero (open hand)</button><button type="button" data-act="unzero" disabled>Clear zero</button></div>
-      <p class="hint">Hold the hand flat, fingers straight and together, facing the camera, then press Zero: each joint is then read from that pose, which removes most of the tracker's open-hand offset (otherwise an open hand reads about 0.15–0.2). The pose comes from MediaPipe's hand landmarker: fingers' bend at each joint, thumb as one coordinate. It is approximate, worst for fingers curled out of view. Loads about 22 MB the first time.</p></section>
+      <p class="hint">Hold the hand flat, fingers straight and together, facing the camera, then press Zero: each joint is then read from that pose, which removes most of the tracker's open-hand offset (otherwise an open hand reads about 0.15–0.2). The pose comes from MediaPipe's hand landmarker, measured in the palm's own frame: each finger's bend at every joint and its spread, and the thumb's swing across the palm, lift out of it and tip bend. It is approximate, worst for fingers curled out of view. Loads about 22 MB the first time.</p></section>
     <section><h3>Recording</h3><p class="rec">nothing recorded</p>
       <div class="seg" role="group" aria-label="Recording"><button type="button" data-act="save" disabled>Save file</button><button type="button" data-act="copy" disabled>Copy JSON</button></div>
       <p class="hint">Device samples and camera frames, each stamped with this page's clock (ms) and the device's own. Saved as one JSON file for the lab's geometry fit.</p></section>
@@ -112,6 +116,11 @@ export function startDeviceStage(doc = document) {
 
   btn('connect').onclick = async () => {
     if (dev) { dev.disconnect(); return; }
+    if (!navigator.bluetooth) {          // as the GAMBIT collector does: offer to reopen this page in the WebBLE app
+      if (iOS && window.confirm('Web Bluetooth on iPhone needs the WebBLE app.\nOK reopens this page in WebBLE. Cancel stays here.')) location.href = webbleURL();
+      else say('no Web Bluetooth in this browser', 6000);
+      return;
+    }
     try {
       dev = await connectGambit({
         onStatus: (t) => say(t),
@@ -130,10 +139,12 @@ export function startDeviceStage(doc = document) {
 
   btn('camera').onclick = async () => {
     if (cam) { cam.stop(); cam = null; hand = null; camBox.hidden = true; btn('camera').setAttribute('aria-pressed', 'false'); showHand(); panel(); return; }
-    camBox.hidden = false; sheet?.set?.('half');
+    const facing = sheetEl.querySelector('.facing').value;
+    for (const el of [video, dots]) el.style.transform = facing === 'user' ? 'scaleX(-1)' : '';   // a mirror only for the front camera
+    camBox.hidden = false; sheet?.set?.('half'); sheet?.unfold(camBox.closest('section'));
     try {
       cam = await startHandCam(video, {
-        facing: sheetEl.querySelector('.facing').value, delegate: sheetEl.querySelector('.delegate').value,
+        facing, delegate: sheetEl.querySelector('.delegate').value,
         onStatus: (t) => say(t, t === 'tracking' ? 1500 : 60000),
         onHand: (h) => {
           hand = h && {...h, rawJoints: h.joints, rawQ: h.q, ...applyZero(h, zero)}; showHand(); dotsDraw(h);

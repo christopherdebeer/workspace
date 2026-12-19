@@ -316,4 +316,6 @@ Decision: PROPOSED (owner direction): a camera-plus-device bridge in the lab cel
 - **Verified:** unit tests (packet decoding, landmarks → joints, zero) and headless Chromium with a fake camera. **Not verified:** the real puck, the iPhone Web Bluetooth app's camera.
 - **Correction:** the 12 December physical-bench note had already measured the real fields' size (444–3 295 µT against 82–118 µT simulated) and found a palmar best fit. The 18 December note's "never run" was wrong; its new content is the sensor-level comparison across 41 sessions.
 
+- **Addendum (owner feedback):** all 19 joints now read from the landmarks in the palm's frame, thumb's three coordinates and finger spread included (round trip on the simulated hand exact); collapsible sheet sections in every view; WebBLE hand-off on iPhone; back camera by default.
+
 Decision: IMPLEMENTED (owner direction). Next: the owner tries the view on the iPhone; one paired recording with ring order and marks noted; then fit the device geometry to it, scored on a held-out segment.
