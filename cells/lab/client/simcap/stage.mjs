@@ -552,23 +552,26 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   function drawOverlay(fr, camA, camB) {
     if (!overlay) return;
     const g = overlay.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, overlay.width, overlay.height);
-    if (!st.xray) return;
+    const mode = st.compare;
+    if (!st.xray && mode !== 'bones') return;
     const W = canvas.width, H = canvas.height;
     const P = (cam) => (p) => { const m = cam.vp, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [(x / w + 1) / 2 * W, (1 - y / w) / 2 * H]; };
-    const plot = (plant, cam, col, dashed) => {
+    // (in bones mode the estimate's skeleton is the comparison: drawn heavier, a finger tinted where it is wrong)
+    const tinted = (i, col) => { const t = st.tints?.[i]; return t ? `rgb(${t.slice(0, 3).map((v) => Math.round(v * 255)).join(',')})` : col; };
+    const plot = (plant, cam, col, dashed, heavy = false) => {
       if (!plant) return; const pr = P(cam), s = st.dpr;
-      g.lineWidth = 1.4 * s; g.setLineDash(dashed ? [4 * s, 3 * s] : []); g.strokeStyle = col;
-      for (const f of plant.fingers) { g.beginPath(); f.pts.forEach((p, k) => k ? g.lineTo(...pr(p)) : g.moveTo(...pr(p))); g.stroke(); }
-      g.setLineDash([]);
-      for (const f of plant.fingers) for (const p of f.pts) { g.beginPath(); g.arc(...pr(p), 2.2 * s, 0, TAU); g.fillStyle = col; g.fill(); }
+      g.lineWidth = (heavy ? 3 : 1.4) * s; g.setLineDash(dashed ? [4 * s, 3 * s] : []);
+      plant.fingers.forEach((f, i) => { g.strokeStyle = heavy ? tinted(i, col) : col; g.beginPath(); f.pts.forEach((p, k) => k ? g.lineTo(...pr(p)) : g.moveTo(...pr(p))); g.stroke(); });
+      g.setLineDash([]); g.lineWidth = 1.4 * s;
+      plant.fingers.forEach((f, i) => { for (const p of f.pts) { g.beginPath(); g.arc(...pr(p), (heavy ? 3.2 : 2.2) * s, 0, TAU); g.fillStyle = heavy ? tinted(i, col) : col; g.fill(); } });
       for (const f of plant.fingers) { const m = f.marker; if (!m) continue; const a = pr(m.centre), b = pr(m.centre.map((v, k) => v + m.axis[k] * .012)); g.strokeStyle = '#f3c575'; g.beginPath(); g.arc(...a, 4.5 * s, 0, TAU); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
       (plant.sites || []).forEach((p, k) => { const q = pr(p); g.strokeStyle = '#7ae8e4'; g.beginPath(); g.arc(...q, 6 * s, 0, TAU); g.stroke(); g.fillStyle = '#a5ffff'; g.font = `${11 * s}px ui-monospace,monospace`; g.fillText(String.fromCharCode(65 + k), q[0] + 8 * s, q[1] + 4 * s); });
     };
-    const mode = st.compare;
-    if (mode !== 'estimate') plot(truth.plant, camA, '#d6e4dc', true);
+    if (mode !== 'estimate' && st.xray) plot(truth.plant, camA, '#d6e4dc', true);
     if (mode === 'ghost' || mode === 'estimate') plot(est.plant, camA, '#eab777', false);
+    if (mode === 'bones') plot(est.plant, camA, '#eab777', false, true);
     if (mode === 'split') plot(est.plant, camB, '#eab777', false);
-    const flags = truth.plant && mode !== 'estimate' ? inspectFit(truth.plant) : [];
+    const flags = truth.plant && mode !== 'estimate' && st.xray ? inspectFit(truth.plant) : [];
     if (flags.length) { g.fillStyle = '#ffc28c'; g.font = `${11 * st.dpr}px ui-monospace,monospace`; g.fillText(`visual proxy fit: ${flags.length} possible overlap${flags.length > 1 ? 's' : ''}`, fr[0].x + 12 * st.dpr, fr[0].y + fr[0].h - 12 * st.dpr); }
   }
 

@@ -5,15 +5,16 @@
 // analysis are the lab's static files; nothing is solved here beyond the nearest template.
 import {NAMES, bits} from './model.js';
 import {rigDefaults, plant, closest} from './physics.mjs';
+import {handPose, chordPose} from './pose.mjs';
 import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
 import {esc, readOptions, urlSync, markNav, bootStep, bootDone, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, COMPARE, LEGEND} from './shell.mjs';
 
 const OPTIONS = {
-  mount: [['dorsal', 'dorsal (attachment guide)'], ['palmar', 'palmar (ML design)']],
+  mount: [['photos', "palmar, thumb ring on the tip bone (owner's photos)"], ['palmar', 'palmar (ML design)'], ['dorsal', 'dorsal (attachment guide)']],
   compare: COMPARE,
 };
-const DEFAULTS = {mount: 'dorsal', compare: 'ghost'};
+const DEFAULTS = {mount: 'photos', compare: 'ghost'};
 const RATE = 26;                                       // samples a second on playback (the capture's own rate is not recorded)
 const pretty = (m) => m === 0 ? 'Open' : m === 31 ? 'Fist' : NAMES.filter((_, i) => m & (1 << i)).join(' + ');
 const v3 = (v) => v.map((x) => x.toFixed(0)).join(' / ');
@@ -50,7 +51,7 @@ export function startReplayStage(doc = document) {
     ${viewSection}
     <section class="about"><h3>What this is</h3>
       <p>A real capture, 31 December 2025: 3,807 samples from one palm magnetometer, with explicit five-finger labels for 2,187 of them, every board-frame field sample in acquisition order. Open and each single flex fix six anchors; summed, they predict all 32 chords. The four compound holds never enter the fit, so they test it, and the nearest of the 32 predictions named none of their medians and 2 of 806 frames. The ghost hand is that nearest prediction.</p>
-      <p>Wrist pose and movement vary through the capture, so this tests the end-to-end baseline, not the cause of its errors. Ring polarity, sites and side were not measured; the hand is drawn with either mount. Playback is ${RATE} samples a second: the capture's own rate is not part of the record.</p>
+      <p>Wrist pose and movement vary through the capture, so this tests the end-to-end baseline, not the cause of its errors. Ring polarity and sites were not recorded for this capture. Photos from a session of the same period show the magnets on the palm side of the middle bones, the thumb's on its tip bone, and the rings free to turn; the hand is drawn that way by default, or with either guide mount. Playback is ${RATE} samples a second: the capture's own rate is not part of the record.</p>
       <p class="links"><a href="/simcap/a/2026-12-12-physical-bench.md">Physical bench and replay</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
 
   const status = sheetEl.querySelector('.status'), scrub = sheetEl.querySelector('.scrub'), legend = $('#legend');
@@ -64,7 +65,11 @@ export function startReplayStage(doc = document) {
   const playback = player({doc, sheetEl, onScrub: (v) => { i = v; show(); }});
 
   const hand = (mask) => {
-    if (!hands.has(mask)) hands.set(mask, plant(bits(mask), {...rigDefaults, side: opt.mount}));
+    // drawn with the current hand (the v2 thumb); the archived plant supplies only the sensor sites
+    if (!hands.has(mask)) {
+      const rig = {...rigDefaults, side: opt.mount === 'dorsal' ? 'dorsal' : 'palmar', thumbRing: opt.mount === 'photos' ? 'distal' : 'proximal'};
+      hands.set(mask, {...plant(bits(mask), rig), fingers: handPose(chordPose(bits(mask), rig), rig)});
+    }
     return hands.get(mask);
   };
   const blockAt = (k) => report.blocks.find((b) => b.start <= k && k <= b.end);

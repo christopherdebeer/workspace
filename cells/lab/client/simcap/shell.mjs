@@ -3,9 +3,10 @@
 // owns its session, its readouts and its sheet's words.
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
-export const COMPARE = [['ghost', 'Ghost'], ['split', 'Split'], ['truth', 'Truth'], ['estimate', 'Estimate']];
+export const COMPARE = [['ghost', 'Ghost'], ['bones', 'Bones'], ['split', 'Split'], ['truth', 'Truth'], ['estimate', 'Estimate']];
 export const LEGEND = {
   ghost: '<i class="sw truth"></i>simulated truth <i class="sw ghost"></i>estimate',
+  bones: '<i class="sw truth"></i>simulated truth <i class="sw est"></i>estimate skeleton',
   split: '<i class="sw truth"></i>truth · <i class="sw est"></i>estimate',
   truth: '<i class="sw truth"></i>simulated truth',
   estimate: '<i class="sw est"></i>estimate',
@@ -60,23 +61,28 @@ export function markNav(doc, view) {
 // ─── markup ───
 export const selectField = (options, opt, k, label) => `<label class="field"><span>${label}</span><select data-k="${k}">${options[k].map(([v, t]) => `<option value="${v}"${String(v) === opt[k] ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
 export const playButton = `<button class="play round" type="button" aria-label="Pause"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M4 2.5l9.5 5.5L4 13.5z"/></svg></button>`;
-export const miniCompare = `<div class="seg mini" role="group" aria-label="Compare">${COMPARE.slice(0, 2).map(([v, t]) => `<button type="button" data-compare="${v}">${t}</button>`).join('')}</div>`;
-export const compareSection = `<section><h3>Compare</h3><div class="seg" role="group" aria-label="Compare">${COMPARE.map(([v, t]) => `<button type="button" data-compare="${v}">${t}</button>`).join('')}</div></section>`;
-export const viewSection = `<section><h3>View</h3><div class="row">
-  <div class="seg" role="group" aria-label="Camera">${[['palm', 'Palm'], ['back', 'Back'], ['side', 'Side'], ['home', 'Reset']].map(([v, t]) => `<button type="button" data-view="${v}">${t}</button>`).join('')}</div>
-  <button type="button" class="toggle" data-toggle="xray" aria-pressed="false">X-ray</button><button type="button" class="toggle" data-toggle="bare" aria-pressed="false">Bare hand</button></div>
-  <p class="hint">Drag the hand to orbit, pinch or scroll to zoom, double-tap to reset.</p></section>`;
+// Compare and the camera live on the scene (#scenebar, beside the canvas), not in the sheet: the sections below are
+// kept as exports so the stages' templates need no change, and render nothing.
+export const miniCompare = '';
+export const compareSection = '';
+export const viewSection = '';
+const VIEW_BUTTONS = [['palm', 'Palm'], ['back', 'Back'], ['side', 'Side'], ['home', 'Reset']];
+const sceneBarHTML = (withCompare) => `${withCompare ? `<div class="seg v" role="group" aria-label="Compare">${COMPARE.map(([v, t]) => `<button type="button" data-compare="${v}">${t === 'Estimate' ? 'Est.' : t}</button>`).join('')}</div>` : ''}
+  <div class="seg v" role="group" aria-label="Camera">${VIEW_BUTTONS.map(([v, t]) => `<button type="button" data-view="${v}">${t}</button>`).join('')}</div>
+  <div class="seg v" role="group" aria-label="Layers"><button type="button" class="toggle" data-toggle="xray" aria-pressed="false" title="Draw the skeletons, ring magnets and sensors">X-ray</button><button type="button" class="toggle" data-toggle="bare" aria-pressed="false" title="Hide the strap, rings and sensor">Bare</button></div>`;
 
 /** wires the scenario selects (`onScenario` after one changes; none wired without it), compare, camera and toggles */
-export function wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario}) {
+export function wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario, compare = true, legends = LEGEND}) {
+  const bar = doc.getElementById('scenebar');
+  if (bar) { bar.innerHTML = sceneBarHTML(compare); bar.hidden = false; bar.title = 'Drag the hand to orbit, pinch or scroll to zoom, double-tap to reset'; }
   const paintCompare = () => {
     for (const b of doc.querySelectorAll('[data-compare]')) b.setAttribute('aria-pressed', String(b.dataset.compare === opt.compare));
-    legend.innerHTML = LEGEND[opt.compare];
+    legend.innerHTML = legends[opt.compare] ?? LEGEND[opt.compare];
   };
   if (onScenario) for (const sel of sheetEl.querySelectorAll('select[data-k]')) sel.onchange = () => { opt[sel.dataset.k] = sel.value; sync(); onScenario(); };
   for (const b of doc.querySelectorAll('[data-compare]')) b.onclick = () => { opt.compare = b.dataset.compare; stage.compare(opt.compare); paintCompare(); sync(); };
-  for (const b of sheetEl.querySelectorAll('[data-view]')) b.onclick = () => stage.view(b.dataset.view);
-  for (const b of sheetEl.querySelectorAll('[data-toggle]')) b.onclick = () => {
+  for (const b of doc.querySelectorAll('#scenebar [data-view]')) b.onclick = () => stage.view(b.dataset.view);
+  for (const b of doc.querySelectorAll('#scenebar [data-toggle]')) b.onclick = () => {
     const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on));
     if (b.dataset.toggle === 'xray') stage.xray(on); else stage.hardware(!on);
   };

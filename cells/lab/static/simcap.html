@@ -24,6 +24,14 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 @media(min-width:560px){.stage .brand small{display:inline}}
 @media(min-width:900px){.stage #topbar{left:16px;right:auto;top:16px}}
 
+/* scene controls: compare, camera and layers, on the scene's left edge */
+.stage #scenebar{position:fixed;left:10px;top:50%;translate:0 -50%;z-index:3;display:flex;flex-direction:column;gap:6px;padding:5px;border-radius:14px;max-height:calc(100dvh - 200px);overflow:auto;scrollbar-width:none}
+.stage #scenebar[hidden]{display:none}
+.stage #scenebar .seg.v{flex-direction:column;gap:1px;padding:2px;border-radius:10px}
+.stage #scenebar .seg.v button{padding:6px 9px;font-size:12px;border-radius:8px;text-align:left}
+.stage #scenebar .toggle{border:0;background:none}
+.stage #scenebar .toggle[aria-pressed=true]{background:rgba(122,232,228,.14);box-shadow:inset 0 0 0 1px rgba(122,232,228,.45);color:var(--ink)}
+@media(min-width:900px){.stage #scenebar{left:16px}}
 /* legend chip */
 .stage #legend{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 62px);padding:6px 10px;border-radius:999px;font-size:12px;color:var(--dim);z-index:2;display:flex;gap:6px;align-items:center;pointer-events:none}
 @media(min-width:900px){.stage #legend{left:16px;top:72px}}
@@ -101,7 +109,7 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 .stage #sheet[data-state=peek] .body{visibility:hidden;padding-block:0}
 
 /* the index's preview card: the hand alone */
-.stage.preview #topbar,.stage.preview #sheet,.stage.preview #legend{display:none}
+.stage.preview #topbar,.stage.preview #sheet,.stage.preview #legend,.stage.preview #scenebar{display:none}
 @media(prefers-reduced-motion:reduce){.stage #sheet{transition:none}}
 /* boot: from the first paint until the view's first hand is drawn (shell.mjs bootStep / bootDone) */
 .stage #boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;z-index:5;pointer-events:none;padding-bottom:12vh;transition:opacity .6s ease,visibility 0s .6s}
@@ -118,8 +126,8 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 .stage:not(.booting) #boot{opacity:0;visibility:hidden}
 .stage #gl{transition:opacity .9s ease .1s}
 .stage.booting #gl{opacity:0}
-.stage #legend,.stage #sheet{transition:opacity .5s ease .25s,translate .5s cubic-bezier(.2,.8,.2,1) .25s}
-.stage.booting #legend{opacity:0}
+.stage #legend,.stage #scenebar,.stage #sheet{transition:opacity .5s ease .25s,translate .5s cubic-bezier(.2,.8,.2,1) .25s}
+.stage.booting #legend,.stage.booting #scenebar{opacity:0}
 .stage.booting #sheet{opacity:0;translate:0 28px;pointer-events:none}
 .stage.preview #boot .word,.stage.preview #boot .step{display:none}
 @media(prefers-reduced-motion:reduce){.stage #boot .fl,.stage #boot .core{animation:none}.stage #boot,.stage #gl,.stage #legend,.stage #sheet{transition:none}}
@@ -133,6 +141,7 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 <header id="topbar" class="glass"><a class="brand" href="/simcap/readme">SIMCAP <small>· magnetic observatory</small></a>
 <nav class="views" aria-label="Views"><a href="/simcap" data-view="single" aria-current="page">One sensor</a><a href="/simcap?view=array" data-view="array">Array</a><a href="/simcap?view=bench" data-view="bench">Bench</a><a href="/simcap?view=replay" data-view="replay">Replay</a><a href="/simcap?view=device" data-view="device">Device</a></nav></header>
 <div id="legend" class="glass" aria-hidden="true"></div>
+<nav id="scenebar" class="glass" aria-label="Scene" hidden></nav>
 <section id="sheet" class="glass" data-state="peek" aria-label="Controls"><button class="grip" type="button" aria-expanded="false" aria-label="Open controls"></button><div class="peek"></div><div class="body"></div></section>
 <template id="classic"><style>
 *{box-sizing:border-box}body{margin:0;background:#172125;color:#d9e2dc;font:13px/1.5 ui-monospace,monospace;padding:16px;max-width:1050px;margin-inline:auto}a{color:#9bcfc6}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #52666b}h1{font-size:18px;margin:0 0 8px}h2{font-size:14px;margin:0 0 8px}p{color:#9eb0ad;margin:8px 0}main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.panel{border:1px solid #52666b;padding:12px;min-width:0}canvas{width:100%;height:auto;display:block;background:#19292c}button,select{font:inherit;color:inherit;background:#233338;border:1px solid #677e7d;padding:7px;cursor:pointer}button.on{background:#eab777;color:#172125}button:focus-visible,select:focus-visible{outline:2px solid #eab777}#fingers,.buttons{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}#controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}label{min-width:0}label span{display:flex;justify-content:space-between;gap:4px;font-size:11px}input{width:100%;accent-color:#eab777}output{color:#eab777}dl{display:grid;grid-template-columns:auto 1fr;gap:5px;margin:8px 0}dt{color:#a0b0ad}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;font-size:11px}th,td{text-align:left;border-bottom:1px solid #425457;padding:6px 4px}.good{color:#8fddb0}.warn{color:#eab777}.wide{grid-column:1/-1}.benchgrid{display:grid;grid-template-columns:1fr 230px;gap:15px;align-items:start}#confusion{max-width:230px}small{color:#a7b5b3}@media(max-width:660px){main,.benchgrid{grid-template-columns:1fr}.wide{grid-column:auto}body{padding:10px}.panel{padding:10px}}@media(max-width:350px){#controls{grid-template-columns:1fr}}

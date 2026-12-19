@@ -4,6 +4,7 @@
 // Three sources drive the hand: the virtual timeline (32 chords at 120 Hz, the wrist moving; it plays), a pose
 // set by hand, and ring wear over time. All of it is cheap (a frame is well under a millisecond), so it runs here.
 import {NAMES, rng, bits} from './model.js';
+import {handPose, chordPose} from './pose.mjs';
 import {rigDefaults, plant, measure, encode, closest, calibrate, openReference, rezero, sweep} from './physics.mjs';
 import {scenario, stateAt, durationTicks, clockHz} from './timeline.mjs';
 import {sessionRows, header} from './corpus.mjs';
@@ -97,7 +98,7 @@ export function startBenchStage(doc = document) {
     ${viewSection}
     <section class="about"><h3>What this is</h3>
       <p>One palm sensor (A), an optional second (B), five ring magnets, and a decoder that names the nearest of 32 open/flexed chords against references captured once, at one wrist attitude. The ghost is that decoded chord; a tinted finger is one it gets wrong. Turn the wrist and the Earth's field moves under a frozen calibration: the A−B differential cancels it, a single sensor does not.</p>
-      <p>Synthetic: authored geometry, magnet model and noise. The capture-fit candidate is the mount the 2026-12-12 geometry search fitted to the GAMBIT recording. No hardware performance is claimed.</p>
+      <p>Synthetic: authored geometry, magnet model and noise. The capture-fit candidate is the mount the 2026-12-12 geometry search fitted to the GAMBIT recording. No hardware performance is claimed. The hand is drawn with the current thumb; the bench's field still comes from the archived physics and its legacy thumb.</p>
       <p class="links"><a href="/simcap/a/2026-12-13-remount-study.md">Remount study</a> · <a href="/simcap/a/2026-12-12-physical-bench.md">Physical bench</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
 
   const status = sheetEl.querySelector('.status'), scrub = sheetEl.querySelector('.scrub'), legend = $('#legend');
@@ -223,9 +224,12 @@ export function startBenchStage(doc = document) {
     catch (e) { status.textContent = `outside the evaluated domain: ${e.message}`; stage.set({truth: null, estimate: null}); bootDone(doc); return; }
     const {flex, p, rig, best, moving, target, obs} = k, guess = best?.[0].mask;
     const decoded = guess == null ? null : bits(guess);
-    const estimate = decoded ? plant(decoded, rig) : null;
+    // drawn with the current hand (the v2 thumb). The bench's field is still the archived physics, whose thumb is the
+    // legacy two-segment one, so the drawn thumb ring is not exactly where the field's thumb magnet is.
+    const drawn = (cmd, pl, r) => ({...pl, fingers: handPose(chordPose(cmd, r), r)});
+    const estimate = decoded ? drawn(decoded, plant(decoded, rig), rig) : null;
     const wrong = decoded ? decoded.map((b, i) => Math.abs(b - flex[i])) : null;
-    stage.set({truth: p, estimate, tints: wrong ? wrong.map(errorTint) : [null, null, null, null, null]});
+    stage.set({truth: drawn(flex, p, k.mounts ? {...rig, mounts: k.mounts} : rig), estimate, tints: wrong ? wrong.map(errorTint) : [null, null, null, null, null]});
     bootDone(doc);
     if (preview) { window.__simcap = {view: 'bench', preview: true}; return; }
     if (source === 'timeline' && !moving && guess != null) { tally.n++; tally.ok += guess === target; }

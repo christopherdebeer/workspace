@@ -49,3 +49,17 @@ No live change. The prototype geometry becomes a simulator configuration to buil
 - No scale in shot. The puck dimensions are estimated from its appearance.
 - Polarity and finger assignment for that day are unknown.
 - The sweep uses one nominal rig and a 12 mm stopping rule, not a model of the finger touching the puck.
+
+## Addendum, 19 December 2026 · the photos read again, and the Bench and Replay hands
+Owner feedback: the thumb looked wrong in Bench and Replay, and the ring placement in the photos should be used. OBSERVED_REAL (photos, re-read) and IMPLEMENTED (views).
+
+- **Details in the photos not used above:**
+  - **The thumb's ring is on its tip bone,** just past the IP joint. The simulator put it on the bone before the IP joint. A tip-bone ring moves with the IP joint as well, so it travels further as the thumb bends.
+  - **The rings turn on the fingers.** In the curled-finger photos, the ring and little fingers' magnets have rotated sideways, beside the puck rather than facing it. The thumb's magnet faces the index side. A magnet's clock position is not fixed, so its field direction is not either.
+  - **The magnets stand on cups,** further from the bone than the simulator's 7 mm mount.
+- **Why the thumb looked wrong in Bench and Replay:** both still drew the archived physics hand, whose two-segment thumb predates the [thumb anatomy](/simcap/a/2026-12-13-thumb-anatomy.md) used by the other views.
+  - Both now draw the same anatomical thumb as the One sensor view, for truth and estimate.
+  - **Replay** draws the photos' placement by default (palmar magnets on the middle bones, the thumb's on its tip bone). The earlier palmar and dorsal placements remain options.
+  - **Bench** draws the new thumb, but its field and calibration figures still come from the archived physics with the old thumb. Moving its field to the new thumb would change the archived bench numbers, so that is left for the owner to decide.
+- **Not changed:** the sweep above and every trained model still use the earlier thumb ring and fixed ring rotation. The real 444–3 295 µT field sizes remain the main fact any device configuration has to reproduce. Ring rotation adds a source of variation between repeats that the sweep did not model; it may explain part of the 3× spread between repeated holds.
+- **Simulator configuration for the built device, updated:** palmar rings on raised cups, the thumb's on its tip bone, rings free to turn, a raised puck as an obstacle.

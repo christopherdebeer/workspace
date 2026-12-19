@@ -66,7 +66,7 @@ export function startDeviceStage(doc = document) {
   const btn = (k) => sheetEl.querySelector(`[data-act="${k}"]`);
   const sheet = preview ? null : createSheet(sheetEl, {topbar: $('#topbar'), onInsets: (v) => stage.insets(v), onState: () => queueMicrotask(draw)});
   if (preview) stage.insets({top: 0, right: 0, bottom: 0, left: 0});
-  wireControls({doc, sheetEl, stage, opt, legend: $('#legend'), sync: () => {}, onScenario: () => {}});
+  wireControls({doc, sheetEl, stage, opt, legend: $('#legend'), sync: () => {}, onScenario: () => {}, compare: false, legends: {truth: '<i class="sw truth"></i>camera pose'}});
 
   const rig = {...rigDefaults, side: 'palmar'};
   let dev = null, cam = null, hand = null, zero = null, rec = null, saved = null, note = null, noteUntil = 0;
