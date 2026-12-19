@@ -301,3 +301,11 @@ Decision: aligned stays the default. Next: the middle finger and the aligned ind
 - **The recording's set-up was never recorded,** so a wrong simulated geometry cannot yet be told apart from a wrong field model.
 
 Decision: R01 status → IN PROGRESS (sensor comparable; geometry UNKNOWN). No earlier result is assumed to transfer to real recordings. Next: one documented recording by the owner (photo with ruler, polarity marks, still holds, single-finger sweeps); add device bias, irregular timing, gyro rail and per-axis noise to the simulator; rerun this comparison with the measured geometry.
+
+## 19 December 2026 · R01 · The built device's geometry
+[Note](/simcap/a/2026-12-19-real-setup.md).
+- **Geometry explains the real field sizes:** palmar rings and a raised puck (sensor 2–3 cm out from the bone line) bring the simulator to the real 500–3 000 µT without changing the field model.
+- **The built device differs from the simulated one:** palmar magnets, not dorsal; a protruding puck; fingers wrap it. At these distances, millimetres of puck position change a finger's field 2–4×.
+- **Polarity and finger assignment on 31 December 2025 are unknown** (owner).
+
+Decision: PROPOSED (owner direction): a camera-plus-device bridge in the lab cell. The camera's hand-pose landmarks give approximate finger truth; the prototype streams over Web Bluetooth (the simcap GAMBIT client already parses it). Uses: paired real recordings; fitting puck position, ring positions and polarity to the field, which also checks which ring is on which finger; and a live sim-against-real residual in the view. Next: owner choice of first platform (Web Bluetooth needs Chrome on desktop or Android, not iOS Safari); a simulator configuration for the built device.
