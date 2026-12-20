@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-exp="meadow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#060805">
+  <title>Meadow</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #060805; overflow: hidden; touch-action: none; }
+    body { color: #e9efe3; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #labnav { position: fixed; left: 12px; top: max(8px, env(safe-area-inset-top)); z-index: 5; font-size: 13px; color: #e9efe3; text-decoration: none; opacity: .6; letter-spacing: .04em; text-shadow: 0 0 6px #000; }
+    #title { position: fixed; right: 14px; top: max(9px, env(safe-area-inset-top)); font-size: 14px; letter-spacing: .14em; opacity: .55; pointer-events: none; text-shadow: 0 0 6px #000; }
+    #hint { position: fixed; left: 0; right: 0; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 10px); text-align: center; font-size: 15px; font-style: italic; opacity: .75; transition: opacity 1.6s; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+    #hint.gone { opacity: 0; }
+    #nogl { position: fixed; inset: 0; display: grid; place-items: center; font-style: italic; opacity: .8; }
+    body.preview #labnav, body.preview #hint, body.preview #title { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <a id="labnav" href="./">‹ lab</a>
+  <div id="title">meadow</div>
+  <div id="hint">touch the flowers</div>
+  <div id="nogl" hidden></div>
+  <script>if (/[?&](preview|still)\b/.test(location.search)) document.body.classList.add('preview');</script>
+  <script type="module" src="{{app}}"></script>
+</body>
+</html>

@@ -1,0 +1,306 @@
+/**
+ * The meadow's shaders (WebGL2). One shared head: the wind, the sway, and the light.
+ *
+ * The wind is one field over the ground: a steady push along its direction, with gusts that travel with it (value
+ * noise moving downwind) and a little cross-wind, plus the touch (a push away from a finger). A plant bends as one:
+ * what is at height z is moved by the wind at the plant's own root, scaled by (z / 0.5 m)² over its stiffness, and it
+ * rocks about that push at its own rate. So a head stays on its stem, a leaflet on its sprig, and the ground stays put.
+ *
+ * Light: a high sun (shadow-mapped), a hemisphere of sky, and the canopy: the deeper in the meadow, the less light
+ * reaches it (the dark between the plants). Tone: a filmic curve, then sRGB.
+ */
+
+export const HEAD = `#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+uniform mat4 uVP;
+uniform float uTime, uWind, uShadowPass, uPixK, uCamH;
+uniform vec2 uWindDir;
+uniform vec4 uTouch;     // xy where, z how hard, w how far
+float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
+}
+vec2 windAt(vec2 p) {
+  vec2 d = uWindDir, q = p * 1.3 - d * uTime * .75;
+  float g = smoothstep(.18, .95, vnoise(q) * .6 + vnoise(q * 2.7 + 7.3) * .4);
+  vec2 c = vec2(-d.y, d.x) * (vnoise(q * 1.1 + 19.) - .5) * .8;
+  vec2 w = (d + c) * (.2 + 1.25 * g) * uWind;
+  vec2 r = p - uTouch.xy; float l = length(r);
+  return w + r / (l + .001) * uTouch.z * exp(-l * l / (uTouch.w * uTouch.w));
+}
+vec3 sway(vec4 pl, float z) {
+  float h = clamp(z / .5, 0., 1.6), k = h * h / pl.w;
+  vec2 w = windAt(pl.xy);
+  float f = 1.5 / sqrt(pl.w) + .7, o = sin(uTime * f + pl.z);
+  vec2 d = (w * (.72 + .28 * o) + vec2(-w.y, w.x) * .16 * sin(uTime * f * 1.63 + pl.z * 2.1)) * k * .055
+         + vec2(sin(uTime * f * .71 + pl.z), cos(uTime * f * .93 + pl.z * 1.3)) * k * .0035;
+  return vec3(d, -dot(d, d) / (2. * max(z, .02)));
+}
+vec2 swayTilt(vec4 pl, float z) { return (sway(pl, z + .01).xy - sway(pl, z).xy) / .01; }
+// world metres per pixel at height z (the camera looks straight down)
+float pixAt(float z) { return uPixK * max(uCamH - z, .05); }
+`;
+
+export const LIGHT = `
+uniform vec3 uSun, uEye;
+uniform sampler2DShadow uShadow;
+uniform mat4 uLightVP;
+uniform float uExposure, uShadowTexel;
+float shadowAt(vec3 wp, vec3 n) {
+  vec4 s = uLightVP * vec4(wp + n * .0012 + uSun * .0015, 1.);
+  vec3 c = s.xyz / s.w * .5 + .5;
+  if (any(lessThan(c, vec3(0))) || any(greaterThan(c, vec3(1)))) return 1.;
+  float t = uShadowTexel, z = c.z - .0006, sh = 0.;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += texture(uShadow, vec3(c.xy + vec2(i, j) * t * 1.3, z));
+  return sh / 9.;
+}
+// the light the canopy lets down to height z
+float canopy(float z) { float k = smoothstep(.0, .5, z); return mix(.085, 1., k * k * (1.6 - .6 * k)); }
+vec3 tonemap(vec3 c) {
+  c *= uExposure;
+  c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
+  return pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+}
+// gloss: a waxy sheen; trans: light through a thin leaf or petal
+vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans) {
+  vec3 V = normalize(uEye - wp);
+  if (dot(n, V) < 0.) n = -n;
+  float sh = shadowAt(wp, n), ao = canopy(wp.z), nl = dot(n, uSun);
+  vec3 sun = vec3(1., .95, .86) * 2.7, sky = vec3(.5, .62, .8) * .5;
+  vec3 H = normalize(uSun + V);
+  float spec = pow(max(dot(n, H), 0.), 36.) * gloss, fres = pow(1. - max(dot(n, V), 0.), 4.) * .15;
+  vec3 lit = alb * (sky * (.55 + .45 * n.z) * ao + sun * (max(nl, 0.) + max(-nl, 0.) * trans * .5) * sh * mix(.3, 1., ao));
+  return lit + sun * spec * sh * ao * .22 + sky * fres * ao;
+}
+`;
+
+/** blades: grass, needles, stems. a quadratic curve, a strip of 7 segments */
+export const BLADE_VS = HEAD + `
+in vec2 aV;      // x: along (0 … 1), y: across (-1 … 1)
+in vec4 aR, aM, aT, aC, aP;
+out vec3 vW, vN, vCol; out float vS, vSide, vSeed, vAlpha; flat out float vKind;
+void main() {
+  float s = aV.x, kind = aM.w;
+  vec3 R = aR.xyz, M = aM.xyz, T = aT.xyz;
+  vec3 P = (1. - s) * (1. - s) * R + 2. * s * (1. - s) * M + s * s * T;
+  vec3 tg = 2. * (1. - s) * (M - R) + 2. * s * (T - M);
+  P += sway(aP, P.z);
+  tg = normalize(tg + vec3(swayTilt(aP, P.z), 0.) * tg.z + 1e-6);
+  vec3 side = cross(tg, vec3(0, 0, 1));
+  side = length(side) < 1e-3 ? vec3(1, 0, 0) : normalize(side);
+  float taper = kind < .5 ? 1. - pow(s, 1.6) * .96 : kind < 1.5 ? 1. - .35 * s : 1. - s * s * .9;
+  float w = aR.w * taper, px = pixAt(P.z) * .8;
+  // (a blade thinner than a pixel is drawn a pixel wide and that much fainter: its coverage)
+  vAlpha = clamp(w / px, .15, 1.);
+  P += side * aV.y * max(w, px) * .5;
+  vec3 n = normalize(cross(side, tg));
+  if (n.z < 0.) n = -n;
+  if (kind > .5 && kind < 1.5) n = normalize(n * sqrt(1. - aV.y * aV.y * .85) + side * aV.y * .9);
+  vW = P; vN = n; vCol = aC.rgb; vS = s; vSide = aV.y; vSeed = aT.w; vKind = kind;
+  gl_Position = uVP * vec4(P, 1.);
+}`;
+
+export const BLADE_FS = HEAD + LIGHT + `
+in vec3 vW, vN, vCol; in float vS, vSide, vSeed, vAlpha; flat in float vKind;
+out vec4 o;
+void main() {
+  if (uShadowPass > .5) { if (vAlpha < .45) discard; o = vec4(1); return; }
+  vec3 alb = vCol;
+  if (vKind < .5) {
+    alb *= mix(.82, 1.12, 1. - abs(vSide));                                    // midrib
+    alb = mix(alb, vec3(.32, .27, .1), smoothstep(.8, 1., vS) * step(.6, vSeed) * .6);   // a dry tip
+    alb *= mix(.5, 1., smoothstep(0., .4, vS));
+  } else if (vKind > 1.5) alb *= mix(.8, 1.15, vS);
+  vec3 c = shade(alb, normalize(vN), vW, vKind > .5 && vKind < 1.5 ? .2 : .55, .6);
+  o = vec4(tonemap(c), vAlpha);
+}`;
+
+/** leaves: a bent card, 4 × 3 cells, its outline and veins drawn here */
+export const LEAF_VS = HEAD + `
+in vec2 aV;      // x: along (0 … 1), y: across (-.5 … .5)
+in vec4 aA, aB, aC, aP;
+out vec3 vW, vN, vCol; out vec2 vUV; flat out float vKind; out float vSeed;
+void main() {
+  float kind = floor(aC.w), az = aA.w, el = aB.x, len = aB.y, curl = aB.z, fold = aB.w;
+  vec3 f = vec3(cos(az) * cos(el), sin(az) * cos(el), sin(el));
+  vec3 rt = normalize(cross(f, vec3(0, 0, 1))), up = cross(rt, f);
+  float u = kind > .5 && kind < 1.5 ? aV.x - .5 : aV.x, v = aV.y * (kind > 1.5 ? .4 : 1.);
+  float a = u * len, c = v * len, rr = kind > .5 && kind < 1.5 ? length(vec2(u, v)) : u;
+  float off = (-curl * rr * rr + fold * abs(v)) * len;
+  vec3 P = aA.xyz + f * a + rt * c + up * off;
+  float dA = kind > .5 && kind < 1.5 ? -2. * curl * u : -2. * curl * u, dC = fold * sign(v) - (kind > .5 && kind < 1.5 ? 2. * curl * v : 0.);
+  vec3 n = normalize(up - f * dA - rt * dC);
+  vec2 t = swayTilt(aP, P.z);
+  P += sway(aP, P.z);
+  n = normalize(n + vec3(t * .5, 0.));
+  vW = P; vN = n; vCol = aC.rgb; vUV = vec2(u, v / (kind > 1.5 ? .4 : 1.)); vKind = kind; vSeed = fract(aC.w);
+  gl_Position = uVP * vec4(P, 1.);
+}`;
+
+export const LEAF_FS = HEAD + LIGHT + `
+in vec3 vW, vN, vCol; in vec2 vUV; flat in float vKind; in float vSeed;
+out vec4 o;
+float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+void main() {
+  vec2 p = vUV; float d, vein = 0., mark = 0.;
+  if (vKind < .5) {          // clover leaflet: obcordate, notched at the tip, a pale chevron
+    float lobes = smin(length(p - vec2(.6, .19)) - .3, length(p - vec2(.6, -.19)) - .3, .04);
+    d = max(lobes, abs(p.y) - p.x * .95);
+    vein = 1. - smoothstep(0., .018, abs(p.y));
+    mark = (1. - smoothstep(.015, .05, abs(p.x - .38 - abs(p.y) * .9))) * step(.35, vSeed);
+  } else if (vKind < 1.5) {  // lobed: seven shallow lobes, a notch where the stalk meets it, toothed
+    float r = length(p), a = atan(p.y, p.x);
+    float R = .47 * (.8 + .2 * pow(abs(cos(a * 3.5)), .7)) + .006 * sin(a * 70.);
+    R *= .72 + .28 * smoothstep(.05, .55, abs(abs(a) - 3.14159));
+    d = r - R;
+    vein = (1. - smoothstep(0., .01 + .02 * r, abs(sin(a * 3.5)) * r)) * smoothstep(.02, .08, r);
+  } else {                   // lance: pointed, a midrib and side veins
+    float w = .5 * pow(max(sin(3.14159 * clamp(p.x, 0., 1.)), 0.), .8) * (1. - .35 * p.x);
+    d = max(abs(p.y) - w, max(-p.x, p.x - 1.));
+    vein = max(1. - smoothstep(0., .03, abs(p.y)), (1. - smoothstep(0., .05, abs(fract((p.x - abs(p.y) * .8) * 7.) - .5))) * .5);
+  }
+  float aa = max(fwidth(d), 1e-4), alpha = clamp(.5 - d / aa, 0., 1.);
+  if (uShadowPass > .5) { if (alpha < .5) discard; o = vec4(1); return; }
+  if (alpha < .02) discard;
+  vec3 alb = vCol * mix(1., 1.3, vein * .7) * (.8 + .3 * vSeed) * (vKind > .5 && vKind < 1.5 ? .75 + .25 * smoothstep(.0, .5, length(p)) : 1.);
+  alb = mix(alb, vec3(.42, .55, .32), mark * .55);
+  vec3 c = shade(alb, normalize(vN), vW, .7, .7);
+  o = vec4(tonemap(c), alpha);
+}`;
+
+/** flowers: a disc (a 5 × 5 grid, cupped), drawn petal by petal */
+export const FLOWER_VS = HEAD + `
+in vec2 aV;      // -1 … 1
+in vec4 aA, aB, aC, aD, aP;
+out vec3 vW, vN, vT1, vT2, vCol, vCol2; out vec2 vUV; flat out float vSpecies; out float vSeed;
+void main() {
+  float sp = aC.w, size = aA.w;
+  float cup = sp < .5 ? .18 : sp < 1.5 ? .25 : sp < 2.5 ? .05 : sp > 5.5 ? -.08 : .15;
+  vec2 t = swayTilt(aP, aA.z);
+  vec3 n = normalize(aB.xyz + vec3(t * .9, 0.));
+  vec3 t1 = normalize(cross(n, abs(n.y) < .9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), t2 = cross(n, t1);
+  float c = cos(aB.w), s = sin(aB.w);
+  vec3 e1 = t1 * c + t2 * s, e2 = cross(n, e1);
+  float r2 = dot(aV, aV);
+  vec3 P = aA.xyz + sway(aP, aA.z) + (e1 * aV.x + e2 * aV.y) * size + n * r2 * cup * size;
+  vW = P; vN = n; vT1 = e1; vT2 = e2; vUV = aV; vCol = aC.rgb; vCol2 = aD.rgb; vSpecies = sp; vSeed = aD.w;
+  gl_Position = uVP * vec4(P, 1.);
+}`;
+
+export const FLOWER_FS = HEAD + LIGHT + `
+in vec3 vW, vN, vT1, vT2, vCol, vCol2; in vec2 vUV; flat in float vSpecies; in float vSeed;
+out vec4 o;
+// petal shapes: 0 obovate with a toothed tip, 1 round, 2 strap, 3 pointed
+float petalD(float along, float across, float L, float W, float shape) {
+  float t = clamp(along / L, 0., 1.), d;
+  if (shape < .5) {
+    // a wedge from a narrow base, widest near the tip, the tip cut in three teeth
+    float w = W * pow(t, .85) * sqrt(max(1. - pow(t, 9.), 0.)) + .015;
+    d = max(abs(across) - w, along - (L - .075 * (.5 - .5 * cos(across / W * 9.4))));
+  } else if (shape < 1.5) d = length(vec2(along - .56 * L, across)) - W;
+  else if (shape < 2.5) {
+    float w = W * smoothstep(-.02, .3, t) * sqrt(max(1. - pow(t, 10.), 0.));
+    d = max(abs(across) - w, along - (L - .05 * (.5 - .5 * cos(across / W * 9.4))));
+  } else {
+    float w = W * pow(max(sin(3.14159 * t), 0.), .65) * (1. - .25 * t);
+    d = max(abs(across) - w, along - L);
+  }
+  return max(d, -along + .02);
+}
+void main() {
+  vec2 p = vUV; float r = length(p), a = atan(p.y, p.x), sp = vSpecies;
+  // species: petals, shape, half-width, disc radius, layers
+  float n = 8., shape = 0., W = .37, D = .19, layers = 1.;
+  if (sp > .5 && sp < 1.5) { n = 6.; shape = 1.; W = .36; D = .2; }
+  else if (sp > 1.5 && sp < 2.5) { n = 15.; shape = 2.; W = .16; D = .3; layers = 2.; }
+  else if (sp > 2.5 && sp < 3.5) { n = 5.; shape = 1.; W = .38; D = .2; }
+  else if (sp > 3.5 && sp < 4.5) { n = 5.; shape = 1.; W = .36; D = .22; }
+  else if (sp > 4.5 && sp < 5.5) { n = 5.; shape = 3.; W = .34; D = .13; }
+  else if (sp > 5.5) { n = 13.; shape = 2.; W = .12; D = .34; }
+  // (each petal has an order: where petals overlap, the higher lies on top and shades the one under it)
+  float sector = 6.2831853 / n, best = 1e9, bt = 0., bc = 0., bk = 0., top = -1.;
+  float dist[6], ord[6], ts[6], cs[6], ids[6]; int m = 0;
+  for (float l = 0.; l < 2.; l++) {
+    if (l >= layers) break;
+    float rot = l * sector * .5, sc = 1. - l * .12;
+    float k0 = floor((a + rot) / sector + .5);
+    for (float j = -1.; j <= 1.; j++) {
+      float k = k0 + j, id = mod(k, n) + l * 31. + vSeed * 97.;
+      float jit = (hash11(id) - .5) * .2 * sector, L = (1. - .14 * hash11(id * 1.7 + 3.)) * sc;
+      float da = a + rot - k * sector - jit, along = r * cos(da), across = r * sin(da);
+      float d = petalD(along, across, L, W * (.9 + .2 * hash11(id * 2.3)), shape);
+      dist[m] = d; ord[m] = hash11(id * 3.7) + (layers > 1.5 ? (1. - l) : 0.); ts[m] = along / L; cs[m] = across / W; ids[m] = id; m++;
+      best = min(best, d);
+    }
+  }
+  int pick = 0; float po = -1e9, pd = 1e9;
+  for (int i = 0; i < 6; i++) { if (i >= m) break;
+    if (dist[i] < 0. ? ord[i] > po || pd > 0. : pd > 0. && dist[i] < pd) { if (dist[i] < 0. || pd > 0.) { pick = i; po = dist[i] < 0. ? ord[i] : -1e9; pd = dist[i]; } } }
+  bt = ts[pick]; bc = cs[pick]; bk = ids[pick];
+  float contact = 1.;
+  for (int i = 0; i < 6; i++) { if (i >= m || i == pick) continue; if (ord[i] > ord[pick] && dist[i] > 0.) contact = min(contact, smoothstep(0., .07, dist[i])); }
+  float discD = r - D, d = min(best, discD);
+  float aa = max(fwidth(d), 1e-4), alpha = clamp(.5 - d / aa, 0., 1.);
+  if (uShadowPass > .5) { if (alpha < .5) discard; o = vec4(1); return; }
+  if (alpha < .02) discard;
+  vec3 nl, alb; float gloss = .35, trans = .8;
+  if (discD < 0.) {
+    // the disc: domed, packed with florets in spirals
+    float q = r / D;
+    nl = normalize(vec3(p / D * .7 * q, 1.));
+    float sp1 = sin(a * 13. + q * 30.), sp2 = sin(a * -21. + q * 30.), fl = smoothstep(-.1, .8, sp1 * sp2);
+    alb = vCol2 * (.5 + .7 * fl);
+    nl = normalize(nl + vec3(cos(a) * sp1, sin(a) * sp2, 0.) * .25);
+    if (sp < .5) alb = mix(alb, vec3(.9, .45, .05), smoothstep(.55, .9, q) * .5);              // cosmos: orange anthers at the rim
+    if (sp > .5 && sp < 1.5) alb = mix(alb, vec3(.85, .75, .2), smoothstep(.7, .95, q) * fl);  // scarlet: pollen on the dark eye
+    if (sp > 2.5 && sp < 3.5) alb = mix(vec3(.95, .95, .9), alb, smoothstep(.75, .55, q));      // forget-me-not: a white ring
+    alb *= mix(.55, 1., smoothstep(0., .6, 1. - q * q * .3)) ;
+    alb *= mix(.75, 1., smoothstep(.0, .35, q)) * (1. - .3 * smoothstep(.8, 1., q));
+    gloss = .1; trans = 0.;
+  } else {
+    // a petal: cupped toward its tip, edges curling, streaked; deeper at its base
+    vec2 rad = p / max(r, 1e-4), perp = vec2(-rad.y, rad.x);
+    float tilt = hash11(bk * 7.3) - .5;
+    nl = normalize(vec3(rad * (.5 * (bt - .3) + tilt * .25) + perp * (bc * -.3 + tilt * .3), 1.));
+    float streak = .9 + .06 * sin(bc * 36. + sin(bt * 5.) * 2.) + .04 * sin(bc * 11.);
+    alb = vCol * streak * (.86 + .26 * hash11(bk * 5.1)) * mix(.45, 1., contact);
+    alb *= 1. - .18 * smoothstep(.75, 1., abs(bc)) * (1. - bt * .5);   // thinner, darker edges
+    if (sp < .5) alb = mix(alb * alb * 1.4, alb, smoothstep(.0, .35, bt));                        // cosmos: a deeper eye (white stays white)
+    if (sp > 1.5 && sp < 2.5) alb = mix(alb * vec3(1., .6, .35), alb, smoothstep(.0, .45, bt)); // golden: orange to the base
+    if (sp > 4.5 && sp < 5.5) alb = mix(vec3(.85, .8, .95), alb, smoothstep(.0, .3, bt));      // purple: pale throat
+    alb *= mix(.62, 1., smoothstep(D, D + .2, r));   // in the disc's shade
+  }
+  vec3 N = normalize(vN), wn = normalize(vT1 * nl.x + vT2 * nl.y + N * nl.z);
+  vec3 c = shade(alb, wn, vW, gloss, trans);
+  o = vec4(tonemap(c), alpha);
+}`;
+
+/** the ground under it all: dark soil, crumbs of litter */
+export const GROUND_VS = HEAD + `
+in vec2 aV;
+uniform vec4 uBounds;
+out vec3 vW;
+void main() { vW = vec3(mix(uBounds.xy, uBounds.zw, aV * .5 + .5), 0.); gl_Position = uVP * vec4(vW, 1.); }`;
+export const GROUND_FS = HEAD + LIGHT + `
+in vec3 vW; out vec4 o;
+void main() {
+  if (uShadowPass > .5) { o = vec4(1); return; }
+  vec2 p = vW.xy;
+  float n = vnoise(p * 30.) * .5 + vnoise(p * 90.) * .3 + vnoise(p * 300.) * .2;
+  vec3 alb = mix(vec3(.035, .028, .02), vec3(.09, .075, .045), n);
+  alb = mix(alb, vec3(.06, .1, .03), smoothstep(.55, .8, vnoise(p * 14. + 5.)));   // moss
+  vec3 c = shade(alb, vec3(0, 0, 1), vW, .05, 0.);
+  o = vec4(tonemap(c), 1.);
+}`;
+
+/** a soft vignette, multiplied over the frame */
+export const VIGNETTE_VS = `#version 300 es
+in vec2 aV; out vec2 vP;
+void main() { vP = aV; gl_Position = vec4(aV, 0., 1.); }`;
+export const VIGNETTE_FS = `#version 300 es
+precision mediump float;
+in vec2 vP; uniform vec2 uAspect; out vec4 o;
+void main() { vec2 q = vP * uAspect; float v = 1. - .32 * smoothstep(.55, 1.45, length(q)); o = vec4(v, v, v, 1.); }`;

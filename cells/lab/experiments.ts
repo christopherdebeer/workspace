@@ -200,6 +200,12 @@ export const EXPERIMENTS: Experiment[] = [
     presets: [{ label: 'climb', query: '' }, { label: 'a hillside', query: 'seed=7' }, { label: 'another', query: 'seed=peach-ford-3' }],
   },
   {
+    id: 'meadow', title: 'Meadow', group: 'Woods',
+    blurb: 'A patch of wild meadow seen from straight above, swaying in a breeze. Cosmos, golden daisies, scarlet rounds, purple stars and chamomile stand over drifts of forget-me-nots and white sprays, clover, grass and bright needle tufts, the deep places in it dark. Every plant bends as one with the wind, by its height, in gusts that travel across the meadow. Touch it and the flowers lean away from your finger.',
+    page: 'static/meadow.html', preview: 'preview&still&t=6', readme: 'static/meadow.md',
+    presets: [{ label: 'meadow', query: '' }, { label: 'closer', query: 'cam=0.8' }, { label: 'still air', query: 'wind=0' }, { label: 'a strong breeze', query: 'wind=2.5' }, { label: 'another meadow', query: 'seed=7' }],
+  },
+  {
     id: 'field', title: 'Field Journal', group: 'Woods',
     blurb: 'The lab in one walk: the Mistwood wood, with the Seals engraving drawn over it, and in it crystals and fungi to find. Come close and open one: its card holds the real Crystals specimen or Hat-thrower, grown from the find, and the journal keeps it.',
     page: 'static/field.html', preview: 'preview&hour=11', readme: 'static/field.md',

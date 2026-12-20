@@ -1,0 +1,48 @@
+[
+ {
+  "group": "The meadow",
+  "views": [
+   {
+    "name": "phone",
+    "title": "From above",
+    "caption": "a patch of wild meadow from about head height, looking down: cosmos, golden daisies, scarlet rounds, purple stars, chamomile, forget-me-nots and white sprays over clover, grass and needle tufts",
+    "file": "v-phone.jpg"
+   },
+   {
+    "name": "close",
+    "title": "Closer",
+    "caption": "the camera at 0.8 m: the petals’ toothed tips and streaks, the florets of a disc, a petal’s shadow on the one under it",
+    "file": "v-close.jpg"
+   },
+   {
+    "name": "wide",
+    "title": "On a bigger screen",
+    "caption": "the same meadow in landscape: the patch grows with the screen, the flowers stay their size",
+    "file": "v-wide.jpg"
+   }
+  ]
+ },
+ {
+  "group": "The wind",
+  "views": [
+   {
+    "name": "calm",
+    "title": "Still air",
+    "caption": "no wind (`wind=0`): only each plant’s own small rocking",
+    "file": "v-calm.jpg"
+   },
+   {
+    "name": "gusty",
+    "title": "A strong breeze",
+    "caption": "`wind=2.5`: the tall cosmos lean furthest, their stems showing, the ground cover hardly moves",
+    "file": "v-gusty.jpg"
+   },
+   {
+    "name": "seed7",
+    "title": "Another meadow",
+    "caption": "`seed=7`: other drifts of each kind",
+    "file": "v-seed7.jpg"
+   }
+  ]
+ }
+]
