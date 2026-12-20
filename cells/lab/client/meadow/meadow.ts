@@ -72,10 +72,12 @@ class Out {
 
 /**
  * A meadow over [x0, x1] × [y0, y1] (metres). `density` scales every count (1 for a phone's patch in full detail).
+ * `tile` ([i, j]) seeds the plants of one tile of an endless meadow: its own plants, rooted in its own square, while
+ * the drifts (where each kind is thickest) are the whole meadow's, so they run on across the tiles' edges.
  */
-export function growMeadow(seed: number, bounds: [number, number, number, number], density = 1): Meadow {
+export function growMeadow(seed: number, bounds: [number, number, number, number], density = 1, tile: [number, number] | null = null): Meadow {
   const [x0, y0, x1, y1] = bounds, area = (x1 - x0) * (y1 - y0);
-  const r = seeded(hash(seed, 0x6d656164));
+  const r = seeded(tile ? hash(seed, 0x6d656164, tile[0], tile[1]) : hash(seed, 0x6d656164));
   const blades = new Out(BLADE), leaves = new Out(LEAF), heads = new Out(HEAD);
   const census: Record<string, number> = Object.fromEntries(SPECIES_NAMES.map((n) => [n, 0]));
   const where = () => [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)] as const;
@@ -85,7 +87,8 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   const drift = (k: number, scale: number) => field(hash(seed, k), scale);
   const dClover = drift(1, .22), dGrass = drift(2, .3), dNeedle = drift(3, .35), dBlue = drift(4, .28), dWhite = drift(5, .3);
   const dPink = drift(6, .4), dGold = drift(7, .35), dRed = drift(8, .3), dPurple = drift(9, .3), dSprig = drift(10, .25);
-  const count = (perM2: number) => Math.round(perM2 * area * density);
+  // (a fraction of a plant left over is grown or not by chance: a small tile keeps the meadow's mean)
+  const count = (perM2: number) => { const n = perM2 * area * density; return Math.floor(n) + (r() < n - Math.floor(n) ? 1 : 0); };
   /** places n plants by rejection against a drift (dense where it is high) */
   const scatter = (n: number, d: (x: number, y: number) => number, bias: number, each: (x: number, y: number) => void) => {
     for (let k = 0, tries = 0; k < n && tries < n * 12; tries++) {

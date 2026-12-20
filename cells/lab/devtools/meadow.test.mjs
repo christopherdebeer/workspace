@@ -25,4 +25,14 @@ for (let i = 0; i < a.nHeads; i++) {
 for (let i = 0; i < a.nBlades; i++) for (const k of [2, 6, 10]) assert.ok(a.blades[i * BLADE + k] >= -1e-9, 'no blade below the ground');
 const big = growMeadow(1, [-.8, -.7, .8, .7]), ratio = big.nHeads / a.nHeads;
 assert.ok(ratio > 1.6 && ratio < 2.4, `twice the area, about twice the flowers (${ratio.toFixed(2)})`);
+// tiles (the endless meadow): a tile grows the same whenever it is grown, its neighbour differently, its plants on it;
+// and sixteen 25 cm tiles hold about the flowers of the metre square they make
+const T = .25, tile = (i, j) => growMeadow(1, [i * T, j * T, (i + 1) * T, (j + 1) * T], 1, [i, j]);
+const t1 = tile(3, -2), t2 = tile(3, -2), t3 = tile(3, -1);
+assert.deepEqual([...t1.blades], [...t2.blades], 'a tile grows the same each time');
+assert.notDeepEqual([...t1.blades.slice(0, 40)], [...t3.blades.slice(0, 40)], 'its neighbour grows differently');
+for (let i = 0; i < t1.nHeads; i++) { const x = t1.heads[i * HEAD + 16], y = t1.heads[i * HEAD + 17]; assert.ok(x >= .75 && x <= 1 && y >= -.5 && y <= -.25, 'a tile\'s flower stands on it'); }
+let tiled = 0; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) tiled += tile(i, j).nHeads;
+const whole = growMeadow(1, [0, 0, 1, 1]).nHeads;
+assert.ok(Math.abs(tiled / whole - 1) < .15, `tiles hold about the flowers of the whole (${tiled} / ${whole})`);
 console.log(`meadow ok: ${a.nBlades} blades, ${a.nLeaves} leaves, ${a.nHeads} heads; ${SPECIES_NAMES.map((s) => `${s} ${a.census[s]}`).join(', ')}`);

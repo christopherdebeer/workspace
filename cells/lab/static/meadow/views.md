@@ -5,7 +5,7 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ## The meadow
 
 ![From above: a patch of wild meadow from about head height, looking down: cosmos, golden daisies, scarlet rounds, purple stars, chamomile, forget-me-nots and white sprays over clover, grass and needle tufts](v-phone.jpg)
-![Closer: the camera at 0.8 m: the petals’ toothed tips and streaks, the florets of a disc, a petal’s shadow on the one under it](v-close.jpg)
+![Closer: the camera at 1 m, as close as it comes: the petals’ toothed tips and streaks, the florets of a disc, a petal’s shadow on the one under it](v-close.jpg)
 ![On a bigger screen: the same meadow in landscape: the patch grows with the screen, the flowers stay their size](v-wide.jpg)
 
 ## The wind

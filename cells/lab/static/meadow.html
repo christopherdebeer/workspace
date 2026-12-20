@@ -13,7 +13,8 @@
     #title { position: fixed; right: 14px; top: max(9px, env(safe-area-inset-top)); font-size: 14px; letter-spacing: .14em; opacity: .55; pointer-events: none; text-shadow: 0 0 6px #000; }
     #hint { position: fixed; left: 0; right: 0; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 10px); text-align: center; font-size: 15px; font-style: italic; opacity: .75; transition: opacity 1.6s; pointer-events: none; text-shadow: 0 0 8px #000, 0 0 3px #000; }
     #hint.gone { opacity: 0; }
-    #nogl { position: fixed; inset: 0; display: grid; place-items: center; font-style: italic; opacity: .8; }
+    #nogl { position: fixed; inset: 0; display: grid; place-items: center; font-style: italic; opacity: .8; pointer-events: none; }
+    #nogl[hidden] { display: none; }
     body.preview #labnav, body.preview #hint, body.preview #title { display: none; }
   </style>
 </head>
@@ -21,7 +22,7 @@
   <canvas id="view"></canvas>
   <a id="labnav" href="./">‹ lab</a>
   <div id="title">meadow</div>
-  <div id="hint">touch the flowers</div>
+  <div id="hint">drag to wander · pinch to come closer</div>
   <div id="nogl" hidden></div>
   <script>if (/[?&](preview|still)\b/.test(location.search)) document.body.classList.add('preview');</script>
   <script type="module" src="{{app}}"></script>

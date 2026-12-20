@@ -1,5 +1,5 @@
 /**
- * The meadow's renderer (WebGL2): the ground, then the leaves, the blades and the flowers, each one instanced draw,
+ * The meadow's renderer (WebGL2): the ground, then the leaves, the blades and the flowers, tile by tile, each one instanced draw,
  * into an antialiased frame with alpha-to-coverage (so a leaf's or a petal's outline is smooth and a hair-thin needle
  * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map.
  */
@@ -45,8 +45,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   };
   const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), ground: compile(GROUND_VS, GROUND_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS) };
 
-  // ── base meshes: a blade strip, a leaf grid, a flower grid, a quad ──
-  const strip: number[] = []; for (let i = 0; i <= 7; i++) strip.push(i / 7, -1, i / 7, 1);
+  // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
+  // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
+  const strip = (n: number) => { const v: number[] = []; for (let i = 0; i <= n; i++) v.push(i / n, -1, i / n, 1); return v; };
   const grid = (nx: number, ny: number, x0: number, x1: number, y0: number, y1: number) => {
     const v: number[] = [];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -55,24 +56,34 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     }
     return v;
   };
-  const leafGrid = grid(4, 3, 0, 1, -.5, .5), flowerGrid = grid(5, 5, -1, 1, -1, 1), quad = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
-
-  type Layer = { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; verts: number; mode: number; prog: WebGLProgram };
-  const layer = (prog: WebGLProgram, base: number[], mode: number, names: string[]): Layer => {
-    const vao = gl.createVertexArray()!; gl.bindVertexArray(vao);
-    const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(base), gl.STATIC_DRAW);
-    const lv = gl.getAttribLocation(prog, 'aV'); gl.enableVertexAttribArray(lv); gl.vertexAttribPointer(lv, 2, gl.FLOAT, false, 0, 0);
-    const inst = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, inst);
-    names.forEach((n, i) => {
-      const l = gl.getAttribLocation(prog, n); if (l < 0) return;
-      gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, names.length * 16, i * 16); gl.vertexAttribDivisor(l, 1);
-    });
-    gl.bindVertexArray(null);
-    return { vao, inst, count: 0, verts: base.length / 2, mode, prog };
+  const quad = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
+  const baseBuf = (v: number[]) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); return { b, verts: v.length / 2 }; };
+  type Kind = { prog: WebGLProgram; mode: number; names: string[]; stride: number; fine: { b: WebGLBuffer; verts: number }; coarse: { b: WebGLBuffer; verts: number } };
+  const KINDS: Record<'leaves' | 'blades' | 'flowers', Kind> = {
+    leaves: { prog: programs.leaf, mode: gl.TRIANGLES, names: ['aA', 'aB', 'aC', 'aP'], stride: LEAF, fine: baseBuf(grid(4, 3, 0, 1, -.5, .5)), coarse: baseBuf(grid(2, 1, 0, 1, -.5, .5)) },
+    blades: { prog: programs.blade, mode: gl.TRIANGLE_STRIP, names: ['aR', 'aM', 'aT', 'aC', 'aP'], stride: BLADE, fine: baseBuf(strip(7)), coarse: baseBuf(strip(3)) },
+    flowers: { prog: programs.flower, mode: gl.TRIANGLES, names: ['aA', 'aB', 'aC', 'aD', 'aP'], stride: HEAD, fine: baseBuf(grid(5, 5, -1, 1, -1, 1)), coarse: baseBuf(grid(2, 2, -1, 1, -1, 1)) },
   };
-  const blades = layer(programs.blade, strip, gl.TRIANGLE_STRIP, ['aR', 'aM', 'aT', 'aC', 'aP']);
-  const leaves = layer(programs.leaf, leafGrid, gl.TRIANGLES, ['aA', 'aB', 'aC', 'aP']);
-  const flowers = layer(programs.flower, flowerGrid, gl.TRIANGLES, ['aA', 'aB', 'aC', 'aD', 'aP']);
+  /** one tile's plants of one kind, on the GPU: its instances, a VAO for each mesh */
+  type Part = { inst: WebGLBuffer; count: number; vao: { fine: WebGLVertexArrayObject; coarse: WebGLVertexArrayObject } };
+  const part = (k: Kind, data: Float32Array, count: number): Part => {
+    if (data.length !== count * k.stride) throw Error('meadow: instance data size');
+    const inst = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const vao = (base: { b: WebGLBuffer }) => {
+      const v = gl.createVertexArray()!; gl.bindVertexArray(v);
+      gl.bindBuffer(gl.ARRAY_BUFFER, base.b);
+      const lv = gl.getAttribLocation(k.prog, 'aV'); gl.enableVertexAttribArray(lv); gl.vertexAttribPointer(lv, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+      k.names.forEach((n, i) => {
+        const l = gl.getAttribLocation(k.prog, n); if (l < 0) return;
+        gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, k.names.length * 16, i * 16); gl.vertexAttribDivisor(l, 1);
+      });
+      gl.bindVertexArray(null);
+      return v;
+    };
+    return { inst, count, vao: { fine: vao(k.fine), coarse: vao(k.coarse) } };
+  };
+  const tiles = new Map<string, Record<'leaves' | 'blades' | 'flowers', Part>>();
   const groundVao = gl.createVertexArray()!; gl.bindVertexArray(groundVao);
   const qb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quad), gl.STATIC_DRAW);
   for (const p of [programs.ground, programs.vignette]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
@@ -92,24 +103,27 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
   const uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   const u = (p: WebGLProgram, name: string) => { let m = uniforms.get(p); if (!m) uniforms.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name)!; };
-  let bounds: [number, number, number, number] = [-1, -1, 1, 1];
-
   return {
     gl,
-    /** new plants (a new seed, or a new patch on a resize) */
-    load(m: Meadow) {
-      bounds = m.bounds;
-      for (const [L, data, n, stride] of [[blades, m.blades, m.nBlades, BLADE], [leaves, m.leaves, m.nLeaves, LEAF], [flowers, m.heads, m.nHeads, HEAD]] as const) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, L.inst); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); L.count = n;
-        if (data.length !== n * stride) throw Error('meadow: instance data size');
-      }
+    /** a tile's plants, put on the GPU (replacing any under the same key) */
+    addTile(key: string, m: Meadow) {
+      this.dropTile(key);
+      tiles.set(key, { leaves: part(KINDS.leaves, m.leaves, m.nLeaves), blades: part(KINDS.blades, m.blades, m.nBlades), flowers: part(KINDS.flowers, m.heads, m.nHeads) });
     },
-    draw(view: View, f: Frame) {
+    dropTile(key: string) {
+      const t = tiles.get(key); if (!t) return;
+      for (const p of Object.values(t)) { gl.deleteBuffer(p.inst); gl.deleteVertexArray(p.vao.fine); gl.deleteVertexArray(p.vao.coarse); }
+      tiles.delete(key);
+    },
+    hasTile: (key: string) => tiles.has(key),
+    tileKeys: () => [...tiles.keys()],
+    /** draws the tiles named (those in view), the ground under `rect` ([x0, y0, x1, y1], the ground in view) */
+    draw(view: View, f: Frame, keys: string[], rect: [number, number, number, number]) {
       const { width: W, height: H, centre, camH, fovy } = view, aspect = W / H;
-      const eye = [centre[0], centre[1], camH];
-      const VP = mul(perspective(fovy, aspect, .3, camH + .5), lookAt(eye, [centre[0], centre[1], 0], [0, 1, 0]));
-      // the sun's view: an ortho box round the patch, up to the tallest plant
-      const [x0, y0, x1, y1] = bounds, mid = [(x0 + x1) / 2, (y0 + y1) / 2, .3];
+      const eye = [centre[0], centre[1], camH], coarse = camH > 1.9;
+      const VP = mul(perspective(fovy, aspect, .05, camH + .5), lookAt(eye, [centre[0], centre[1], 0], [0, 1, 0]));
+      // the sun's view: an ortho box round the ground in view, up to the tallest plant
+      const [x0, y0, x1, y1] = [rect[0] - .15, rect[1] - .15, rect[2] + .15, rect[3] + .15], mid = [(x0 + x1) / 2, (y0 + y1) / 2, .3];
       const LV = lookAt([mid[0] + SUN[0] * 2, mid[1] + SUN[1] * 2, mid[2] + SUN[2] * 2], mid, [0, 1, 0]);
       let lx0 = 1e9, lx1 = -1e9, ly0 = 1e9, ly1 = -1e9, lz0 = 1e9, lz1 = -1e9;
       for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [0, .8]) {
@@ -129,11 +143,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), 1.05); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), [x0 - .3, y0 - .3, x1 + .3, y1 + .3]);
       };
+      const shown = keys.map((k) => tiles.get(k)).filter((t) => !!t);
       const pass = (vp: M4, shadow: boolean) => {
         common(programs.ground, vp, shadow); gl.bindVertexArray(groundVao); if (!shadow) gl.drawArrays(gl.TRIANGLES, 0, 6);
-        for (const L of [leaves, blades, flowers]) {
-          if (!L.count) continue;
-          common(L.prog, vp, shadow); gl.bindVertexArray(L.vao); gl.drawArraysInstanced(L.mode, 0, L.verts, L.count);
+        for (const name of ['leaves', 'blades', 'flowers'] as const) {
+          const k = KINDS[name], mesh = coarse ? k.coarse : k.fine;
+          common(k.prog, vp, shadow);
+          for (const t of shown) { const p = t[name]; if (!p.count) continue; gl.bindVertexArray(coarse ? p.vao.coarse : p.vao.fine); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); }
         }
       };
       // the sun's pass: depth only
