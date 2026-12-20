@@ -203,7 +203,7 @@ export const EXPERIMENTS: Experiment[] = [
     id: 'meadow', title: 'Meadow', group: 'Woods',
     blurb: 'A wild meadow seen from straight above, swaying in a breeze; drag to wander over it (it goes on as far as you go) and pinch to come closer or stand back. Cosmos, golden daisies, scarlet rounds, purple stars and chamomile stand over drifts of forget-me-nots and white sprays, clover, grass and bright needle tufts, the deep places in it dark. Every plant bends as one with the wind, by its height, in gusts that travel across the meadow. Touch it and the flowers lean away from your finger.',
     page: 'static/meadow.html', preview: 'preview&still&t=6', readme: 'static/meadow.md',
-    presets: [{ label: 'meadow', query: '' }, { label: 'closer', query: 'cam=1' }, { label: 'standing back', query: 'cam=3' }, { label: 'still air', query: 'wind=0' }, { label: 'a strong breeze', query: 'wind=2.5' }, { label: 'another meadow', query: 'seed=7' }],
+    presets: [{ label: 'meadow', query: '' }, { label: 'closest', query: 'cam=0.74&x=-0.03&y=0.33' }, { label: 'standing back', query: 'cam=3' }, { label: 'still air', query: 'wind=0' }, { label: 'a strong breeze', query: 'wind=2.5' }, { label: 'another meadow', query: 'seed=7' }],
   },
   {
     id: 'field', title: 'Field Journal', group: 'Woods',

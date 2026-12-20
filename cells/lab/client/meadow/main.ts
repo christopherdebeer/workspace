@@ -27,13 +27,14 @@ const status = (text: string) => { const el = document.getElementById('nogl'); i
 declare global { interface Window { __meadow?: Record<string, unknown> } }
 
 /** the tile size (metres; small, so few are drawn beyond the screen's edge), the plane a drag holds under the finger (mid-height of the plants), the nearest the camera
- *  comes (the tallest cosmos stand about 0.65 m) */
-const TILE = .25, GRIP_Z = .25, MIN_H = .95, FOVY = 38 * Math.PI / 180;
+ *  comes (no head stands above 0.66 m; the near plane is 5 cm out) */
+const TILE = .25, GRIP_Z = .25, MIN_H = .74, FOVY = 38 * Math.PI / 180;
 
 if (!R) status('This needs WebGL 2.');
 else {
   // (the device pixel ratio, lowered if the frames come slowly)
-  let scale = Math.min(window.devicePixelRatio || 1, preview ? 1.25 : 2);
+  const topScale = Math.min(window.devicePixelRatio || 1, preview ? 1.25 : 2);
+  let scale = topScale, fast = 0, changed = 0;
   const cam = { x: num('x', 0), y: num('y', 0), h: num('cam', 1.6) };
   let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY }, css = { w: 1, h: 1 };
   /** the highest the camera goes: about 3 m² of ground in view, whatever the screen's shape (a cost bound) */
@@ -163,9 +164,14 @@ else {
     const { rect, keys } = tilesNow();
     try { R!.draw(view, { time, wind: wind * (.85 + .15 * Math.sin(time * .2)), windDir: dirAt(time), touch }, keys, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
-    // (frames slower than about 40 a second for a while: fewer pixels)
+    // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
+    // closer and fewer plants are in view: more, back up to the screen's own)
     frames++;
-    if (!still && frames > 30) { slow = slow * .95 + (dt > 1 / 38 ? 1 : 0) * .05; if (slow > .6 && scale > 1) { scale = Math.max(1, scale * .8); slow = 0; resize(); } }
+    if (!still && frames > 30) {
+      slow = slow * .95 + (dt > 1 / 38 ? 1 : 0) * .05; fast = fast * .98 + (dt < 1 / 52 ? 1 : 0) * .02;
+      if (slow > .6 && scale > 1) { scale = Math.max(1, scale * .8); slow = 0; fast = 0; changed = now; resize(); }
+      else if (fast > .97 && scale < topScale && now - changed > 4000) { scale = Math.min(topScale, scale * 1.15); fast = 0; changed = now; resize(); }
+    }
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
       ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length,

@@ -101,8 +101,8 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
     blades.push(R[0], R[1], R[2], width, M[0], M[1], M[2], kind, T[0], T[1], T[2], r(), col[0], col[1], col[2], 0, pl[0], pl[1], pl[2], pl[3]);
   const leaf = (P: V3, az: number, elev: number, len: number, curl: number, fold: number, kind: number, col: V3, pl: number[]) =>
     leaves.push(P[0], P[1], P[2], az, elev, len, curl, fold, col[0], col[1], col[2], kind + r() * .98, pl[0], pl[1], pl[2], pl[3]);
-  const head = (C: V3, n: V3, size: number, species: number, pl: number[]) => {
-    const cols = PETALS[species], col = vary(cols[Math.floor(r() * cols.length)], r, .18), c2 = vary(CENTRES[species], r, .15);
+  const head = (C: V3, n: V3, size: number, species: number, pl: number[], base?: V3) => {
+    const cols = PETALS[species], col = vary(base ?? cols[Math.floor(r() * cols.length)], r, base ? .06 : .18), c2 = vary(CENTRES[species], r, .15);
     heads.push(C[0], C[1], C[2], size, n[0], n[1], n[2], r() * Math.PI * 2, col[0], col[1], col[2], species, c2[0], c2[1], c2[2], r(), pl[0], pl[1], pl[2], pl[3]);
     census[SPECIES_NAMES[species]]++;
   };
@@ -171,18 +171,33 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
 
   // ── flowers ──
   /** one flower plant: a stem to each head, a few leaves on it */
+  /** the flower heads grown so far on this tile (x, y, z, radius): a head finds its own room among them */
+  const placed: number[][] = [];
+  const crowded = (C: V3, rad: number) => placed.some((o) => Math.hypot(o[0] - C[0], o[1] - C[1]) < (o[3] + rad) * .92 && Math.abs(o[2] - C[2]) < .045);
   const flowerPlant = (x: number, y: number, species: number, h: number, size: number, heads_: number, leafKind: number | 'needles') => {
-    const pl = plant(x, y, 1);
+    const pl = plant(x, y, 1), cols = PETALS[species], hue = cols[Math.floor(r() * cols.length)];
     const R: V3 = [x, y, 0], fork: V3 = [x + (r() - .5) * .03, y + (r() - .5) * .03, h * (.45 + .2 * r())];
     if (heads_ > 1) stem(R, fork, .0035, pl, .08);
     for (let k = 0; k < heads_; k++) {
-      const a = r() * Math.PI * 2, spread = heads_ > 1 ? .04 + .07 * r() : .03 * r(), hh = h * (heads_ > 1 ? .8 + .3 * r() : 1);
-      const C: V3 = [x + Math.cos(a) * spread, y + Math.sin(a) * spread, hh], from = heads_ > 1 ? fork : R;
+      // (a head crowding one already there, at about its height, leans its stem another way; failing that it stands
+      // clear above or below it, as flowers jostling for the light do)
+      const hs = size * (.85 + .3 * r());
+      let a = 0, C: V3 = [x, y, h];
+      for (let tries = 0; tries < 6; tries++) {
+        a = r() * Math.PI * 2;
+        const spread = (heads_ > 1 ? .04 + .07 * r() : .03 * r()) * (1 + tries * .3), hh = h * (heads_ > 1 ? .8 + .3 * r() : 1);
+        C = [x + Math.cos(a) * spread, y + Math.sin(a) * spread, hh];
+        if (!crowded(C, hs)) break;
+      }
+      for (let lift = 0; lift < 8 && crowded(C, hs); lift++) C[2] += lift % 2 ? -.05 * lift : .05 * lift;
+      C[2] = Math.min(.66, Math.max(.08, C[2]));
+      placed.push([C[0], C[1], C[2], hs]);
+      const hh = C[2], from = heads_ > 1 ? fork : R;
       // (the head faces up, leaning a little the way its stem leans, and toward the light)
       const n = up(.12 + .3 * r(), a + (r() - .5));
       const base: V3 = [C[0] - n[0] * .004, C[1] - n[1] * .004, C[2] - n[2] * .004];
       stem(from, base, .0028, pl);
-      head(C, n, size * (.85 + .3 * r()), species, pl);
+      head(C, n, hs, species, pl, hue);
       if (species === COSMOS && r() < .5) {   // (a bud beside it)
         const b: V3 = [C[0] + (r() - .5) * .08, C[1] + (r() - .5) * .08, hh * (.85 + .1 * r())];
         stem(from, b, .002, pl); blade(b, [b[0], b[1], b[2] + .006], [b[0] + .001, b[1], b[2] + .012], .007, GRASS, lin(0x6b7f2a), pl);

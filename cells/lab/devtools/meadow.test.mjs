@@ -35,4 +35,11 @@ for (let i = 0; i < t1.nHeads; i++) { const x = t1.heads[i * HEAD + 16], y = t1.
 let tiled = 0; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) tiled += tile(i, j).nHeads;
 const whole = growMeadow(1, [0, 0, 1, 1]).nHeads;
 assert.ok(Math.abs(tiled / whole - 1) < .15, `tiles hold about the flowers of the whole (${tiled} / ${whole})`);
+// no two flower heads of a tile overlap at about the same height (they would cut through each other)
+for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+  const m = tile(i, j), hs = [];
+  for (let k = 0; k < m.nHeads; k++) { const h = m.heads.slice(k * HEAD, k * HEAD + HEAD); if (h[11] !== 3 && h[11] !== 4) hs.push(h); }
+  for (let a = 0; a < hs.length; a++) for (let b = a + 1; b < hs.length; b++)
+    assert.ok(!(Math.hypot(hs[a][0] - hs[b][0], hs[a][1] - hs[b][1]) < (hs[a][3] + hs[b][3]) * .9 && Math.abs(hs[a][2] - hs[b][2]) < .03), 'two heads clash');
+}
 console.log(`meadow ok: ${a.nBlades} blades, ${a.nLeaves} leaves, ${a.nHeads} heads; ${SPECIES_NAMES.map((s) => `${s} ${a.census[s]}`).join(', ')}`);
