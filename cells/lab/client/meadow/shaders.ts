@@ -17,6 +17,9 @@ uniform mat4 uVP;
 uniform float uTime, uWind, uShadowPass, uPixK, uCamH;
 uniform vec2 uWindDir;
 uniform vec4 uTouch;     // xy where, z how hard, w how far
+uniform vec4 uTileR, uCov; // the tile drawn: its ground, and how much the plants cover it at its corners
+// how much the plants cover the ground here (1 dense … toward 0 bare earth), between the tile's corners
+float coverAt(vec2 p) { vec2 t = clamp((p - uTileR.xy) / max(uTileR.zw - uTileR.xy, vec2(1e-4)), 0., 1.); return mix(mix(uCov.x, uCov.y, t.x), mix(uCov.z, uCov.w, t.x), t.y); }
 float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vnoise(vec2 p) {
@@ -57,8 +60,8 @@ float shadowAt(vec3 wp, vec3 n) {
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += texture(uShadow, vec3(c.xy + vec2(i, j) * t * 1.3, z));
   return sh / 9.;
 }
-// the light the canopy lets down to height z
-float canopy(float z) { float k = smoothstep(.0, .5, z); return mix(.085, 1., k * k * (1.6 - .6 * k)); }
+// the light the canopy lets down to height z (where the plants are thin, nearly all of it)
+float canopy(vec3 wp) { float k = smoothstep(.0, .5, wp.z); return mix(1., mix(.085, 1., k * k * (1.6 - .6 * k)), coverAt(wp.xy)); }
 vec3 tonemap(vec3 c) {
   c *= uExposure;
   c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
@@ -68,7 +71,7 @@ vec3 tonemap(vec3 c) {
 vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans) {
   vec3 V = normalize(uEye - wp);
   if (dot(n, V) < 0.) n = -n;
-  float sh = shadowAt(wp, n), ao = canopy(wp.z), nl = dot(n, uSun);
+  float sh = shadowAt(wp, n), ao = canopy(wp), nl = dot(n, uSun);
   vec3 sun = vec3(1., .95, .86) * 2.7, sky = vec3(.5, .62, .8) * .5;
   vec3 H = normalize(uSun + V);
   float spec = pow(max(dot(n, H), 0.), 36.) * gloss, fres = pow(1. - max(dot(n, V), 0.), 4.) * .15;
@@ -122,7 +125,7 @@ void main() {
 export const LEAF_VS = HEAD + `
 in vec2 aV;      // x: along (0 … 1), y: across (-.5 … .5)
 in vec4 aA, aB, aC, aP;
-out vec3 vW, vN, vCol; out vec2 vUV; flat out float vKind; out float vSeed;
+out vec3 vW, vN, vCol; out vec2 vUV; flat out float vKind; flat out float vSeed;
 void main() {
   float kind = floor(aC.w), az = aA.w, el = aB.x, len = aB.y, curl = aB.z, fold = aB.w;
   vec3 f = vec3(cos(az) * cos(el), sin(az) * cos(el), sin(el));
@@ -141,7 +144,7 @@ void main() {
 }`;
 
 export const LEAF_FS = HEAD + LIGHT + `
-in vec3 vW, vN, vCol; in vec2 vUV; flat in float vKind; in float vSeed;
+in vec3 vW, vN, vCol; in vec2 vUV; flat in float vKind; flat in float vSeed;
 out vec4 o;
 float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
 void main() {
@@ -175,7 +178,7 @@ void main() {
 export const FLOWER_VS = HEAD + `
 in vec2 aV;      // -1 … 1
 in vec4 aA, aB, aC, aD, aP;
-out vec3 vW, vN, vT1, vT2, vCol, vCol2; out vec2 vUV; flat out float vSpecies; out float vSeed; flat out float vDepth;
+out vec3 vW, vN, vT1, vT2, vCol, vCol2; out vec2 vUV; flat out float vSpecies; flat out float vSeed; flat out float vDepth;
 void main() {
   float sp = aC.w, size = aA.w;
   float cup = sp < .5 ? .18 : sp < 1.5 ? .25 : sp < 2.5 ? .05 : sp > 5.5 ? -.08 : .15;
@@ -195,7 +198,7 @@ void main() {
 }`;
 
 export const FLOWER_FS = HEAD + LIGHT + `
-in vec3 vW, vN, vT1, vT2, vCol, vCol2; in vec2 vUV; flat in float vSpecies; in float vSeed; flat in float vDepth;
+in vec3 vW, vN, vT1, vT2, vCol, vCol2; in vec2 vUV; flat in float vSpecies; flat in float vSeed; flat in float vDepth;
 out vec4 o;
 // a fine line at each whole value of v (veins), fading out as the lines close up to under a pixel apart
 float lines(float v, float w) {
@@ -321,17 +324,16 @@ void main() {
   if (alpha < .02) discard;
   gl_FragDepth = vDepth;
   float wDisc = clamp(.5 - discD / aa, 0., 1.);
-  vec3 nl = vec3(0, 0, 1), alb = vec3(0); float gloss = .2, trans = .8;
-  if (wDisc < 1.) {
-    vec3 n1, a1; petalLook(p, r, ts[pick], cs[pick], ids[pick], contactOf(pick, dist, ord, m), sp, shape, D, n1, a1);
-    float wTop = under >= 0 ? clamp(.5 - dist[pick] / aa, 0., 1.) : 1.;
-    if (wTop < 1.) { vec3 n2, a2; petalLook(p, r, ts[under], cs[under], ids[under], contactOf(under, dist, ord, m), sp, shape, D, n2, a2); n1 = mix(n2, n1, wTop); a1 = mix(a2, a1, wTop); }
-    nl = n1; alb = a1;
-  }
-  if (wDisc > 0.) {
-    vec3 n3, a3; discLook(p, r, a, sp, D, n3, a3);
-    nl = mix(nl, n3, wDisc); alb = mix(alb, a3, wDisc); gloss = mix(gloss, .1, wDisc); trans = mix(trans, 0., wDisc);
-  }
+  // (all three looks are worked out everywhere, then blended: they take derivatives (fwidth), which mean nothing in a
+  // branch some neighbouring pixels skip)
+  int und = under >= 0 ? under : pick;
+  float wTop = under >= 0 ? clamp(.5 - dist[pick] / aa, 0., 1.) : 1.;
+  vec3 n1, a1, n2, a2, n3, a3;
+  petalLook(p, r, ts[pick], cs[pick], ids[pick], contactOf(pick, dist, ord, m), sp, shape, D, n1, a1);
+  petalLook(p, r, ts[und], cs[und], ids[und], contactOf(und, dist, ord, m), sp, shape, D, n2, a2);
+  discLook(p, r, a, sp, D, n3, a3);
+  vec3 nl = mix(mix(n2, n1, wTop), n3, wDisc), alb = mix(mix(a2, a1, wTop), a3, wDisc);
+  float gloss = mix(.2, .1, wDisc), trans = mix(.8, 0., wDisc);
   nl = normalize(nl);
   vec3 N = normalize(vN), wn = normalize(vT1 * nl.x + vT2 * nl.y + N * nl.z);
   vec3 c = shade(alb, wn, vW, gloss, trans);
@@ -352,6 +354,15 @@ void main() {
   float n = vnoise(p * 30.) * .5 + vnoise(p * 90.) * .3 + vnoise(p * 300.) * .2;
   vec3 alb = mix(vec3(.035, .028, .02), vec3(.09, .075, .045), n);
   alb = mix(alb, vec3(.06, .1, .03), smoothstep(.55, .8, vnoise(p * 14. + 5.)));   // moss
+  // bare earth, where the plants are thin: dry, paler, crumbed, with grit and the odd pebble, dead stalks
+  float bare = 1. - smoothstep(.15, .75, coverAt(p));
+  vec3 dry = mix(vec3(.085, .066, .046), vec3(.16, .125, .085), n) * (.85 + .3 * vnoise(p * 600.));
+  vec2 g = p * 70.; vec2 gi = floor(g), gf = fract(g) - .5 + (vec2(hash12(gi), hash12(gi + 7.)) - .5) * .5;
+  float peb = step(.86, hash12(gi + 3.)) * smoothstep(.32, .22, length(gf));
+  dry = mix(dry, vec3(.26, .24, .21) * (.7 + .5 * hash12(gi + 9.)), peb);
+  float stalk = smoothstep(.04, .0, abs(fract(dot(p, vec2(.8, .6)) * 23. + vnoise(p * 9.) * 3.) - .5)) * step(.7, vnoise(p * 11. + 2.));
+  dry = mix(dry, vec3(.24, .19, .1), stalk * .6);
+  alb = mix(alb, dry, bare);
   vec3 c = shade(alb, vec3(0, 0, 1), vW, .05, 0.);
   o = vec4(tonemap(c), 1.);
 }`;

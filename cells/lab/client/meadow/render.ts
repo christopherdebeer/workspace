@@ -23,6 +23,9 @@ const ortho = (l: number, r: number, b: number, t: number, n: number, f: number)
   new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (f - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(f + n) / (f - n), 1]);
 
 export interface View { width: number; height: number; centre: [number, number]; camH: number; fovy: number }
+/** a tile in view: its key, its ground [x0, y0, x1, y1], how much its plants cover the ground at its corners
+ *  (x0y0, x1y0, x0y1, x1y1) */
+export interface TileView { key: string; rect: [number, number, number, number]; cover: [number, number, number, number] }
 export interface Frame { time: number; wind: number; windDir: [number, number]; touch: [number, number, number, number] }
 
 /** the sun: high, from the upper left of the frame */
@@ -117,8 +120,10 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     },
     hasTile: (key: string) => tiles.has(key),
     tileKeys: () => [...tiles.keys()],
-    /** draws the tiles named (those in view), the ground under `rect` ([x0, y0, x1, y1], the ground in view) */
-    draw(view: View, f: Frame, keys: string[], rect: [number, number, number, number]) {
+    /** draws the tiles in view (each with its ground and how much the plants cover it at its corners), those named in
+     *  `casters` too in the sun's view (tiles beyond the screen whose shadows reach into it), the ground in view being
+     *  `rect` ([x0, y0, x1, y1]) */
+    draw(view: View, f: Frame, shownTiles: TileView[], casters: string[], rect: [number, number, number, number]) {
       const { width: W, height: H, centre, camH, fovy } = view, aspect = W / H;
       const eye = [centre[0], centre[1], camH], coarse = camH > 1.9;
       const VP = mul(perspective(fovy, aspect, .05, camH + .5), lookAt(eye, [centre[0], centre[1], 0], [0, 1, 0]));
@@ -143,13 +148,22 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), 1.05); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), [x0 - .3, y0 - .3, x1 + .3, y1 + .3]);
       };
-      const shown = keys.map((k) => tiles.get(k)).filter((t) => !!t);
+      const tileAt = (p: WebGLProgram, t: TileView) => { gl.uniform4fv(u(p, 'uTileR'), t.rect); gl.uniform4fv(u(p, 'uCov'), t.cover); };
       const pass = (vp: M4, shadow: boolean) => {
-        common(programs.ground, vp, shadow); gl.bindVertexArray(groundVao); if (!shadow) gl.drawArrays(gl.TRIANGLES, 0, 6);
+        // (the ground, tile by tile, whether its plants are grown yet or not)
+        if (!shadow) { common(programs.ground, vp, false); gl.bindVertexArray(groundVao); for (const t of shownTiles) { tileAt(programs.ground, t); gl.uniform4fv(u(programs.ground, 'uBounds'), t.rect); gl.drawArrays(gl.TRIANGLES, 0, 6); } }
+        // (the sun's view needs no fine meshes for leaves and blades: the shapes are cut in the fragment shader the same.
+        // A flower's cup must be the same in both, or it shades itself in speckles where the plainer one stands proud)
+        const lodOf = (name: string) => coarse || (shadow && name !== 'flowers') ? 'coarse' : 'fine';
+        const list: [string, TileView | null][] = shadow ? casters.map((k) => [k, null]) : shownTiles.map((t) => [t.key, t]);
         for (const name of ['leaves', 'blades', 'flowers'] as const) {
-          const k = KINDS[name], mesh = coarse ? k.coarse : k.fine;
+          const k = KINDS[name], lod = lodOf(name), mesh = k[lod];
           common(k.prog, vp, shadow);
-          for (const t of shown) { const p = t[name]; if (!p.count) continue; gl.bindVertexArray(coarse ? p.vao.coarse : p.vao.fine); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); }
+          for (const [key, tv] of list) {
+            const t = tiles.get(key), p = t?.[name]; if (!p || !p.count) continue;
+            if (tv) tileAt(k.prog, tv);
+            gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count);
+          }
         }
       };
       // the sun's pass: depth only

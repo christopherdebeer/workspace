@@ -201,9 +201,9 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: 'meadow', title: 'Meadow', group: 'Woods',
-    blurb: 'A wild meadow seen from straight above, swaying in a breeze; drag to wander over it (it goes on as far as you go) and pinch to come closer or stand back. Cosmos, golden daisies, scarlet rounds, purple stars and chamomile stand over drifts of forget-me-nots and white sprays, clover, grass and bright needle tufts, the deep places in it dark. Every plant bends as one with the wind, by its height, in gusts that travel across the meadow. Touch it and the flowers lean away from your finger.',
+    blurb: 'A wild meadow seen from straight above, swaying in a breeze; drag to wander over it (it goes on as far as you go) and pinch to come closer or stand back. It is not one pattern but places: long grass, a clover lawn starred with chamomile, a damp hollow blue with forget-me-nots, clearings of bare earth, and here and there a bed of tall wildflowers, cosmos crowding over golden daisies and scarlet rounds. Every plant bends as one with the wind, by its height, in gusts that travel across it. Touch it and the flowers lean away from your finger.',
     page: 'static/meadow.html', preview: 'preview&still&t=6', readme: 'static/meadow.md',
-    presets: [{ label: 'meadow', query: '' }, { label: 'closest', query: 'cam=0.74&x=-0.03&y=0.33' }, { label: 'standing back', query: 'cam=3' }, { label: 'still air', query: 'wind=0' }, { label: 'a strong breeze', query: 'wind=2.5' }, { label: 'another meadow', query: 'seed=7' }],
+    presets: [{ label: 'meadow', query: '' }, { label: 'closest', query: 'cam=0.74&x=6.55&y=-0.29' }, { label: 'a clearing', query: 'x=-2.46&y=-7.61&cam=2.2' }, { label: 'standing back', query: 'cam=3' }, { label: 'still air', query: 'wind=0' }, { label: 'a strong breeze', query: 'wind=2.5' }, { label: 'another meadow', query: 'seed=7' }],
   },
   {
     id: 'field', title: 'Field Journal', group: 'Woods',

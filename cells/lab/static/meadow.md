@@ -27,14 +27,37 @@ A wild meadow seen from straight above, as if standing in it and looking down at
   - **needle tufts:** fans of fine bright needles on a short stem, like a pine seedling or fennel, which catch the light;
   - **feathery sprigs:** an arching rib with pairs of leaflets.
 - **Room:** a flower head that would grow into another at about its height leans its stem another way, or failing that stands clear above or below it, as flowers jostling for the light do.
-- **Drifts:** each kind grows thickest in its own drifts (seeded noise), so the blues gather in one place and the whites in another, as they do.
+
+## Places
+
+The meadow is not one pattern repeated: walk across it and you pass through places.
+
+- **The lie of the land** (tens of metres): how damp the ground is, and how open (thin soil, trodden). Damp ground favours the hollows, dry ground the wildflowers, open ground the clearings.
+- **Communities** (a few metres): five, each a noise (warped, so its edges wander), nudged by the land. The strongest wins, with a soft edge, so one runs into the next.
+  - **grassland:** a sward of long, upright grass, needle tufts and sprigs, a few flowers scattered through it;
+  - **a clover lawn:** clover, chamomile and forget-me-nots;
+  - **a bed of wildflowers:** cosmos crowding, golden daisies and scarlet rounds under them, purple stars: the rarest place, and the richest;
+  - **a damp hollow:** forget-me-nots running together into a blue carpet, purple stars, lobed leaves and sprigs;
+  - **a clearing:** bare earth in the sun, with grit, pebbles and dead stalks, and a few plants holding on.
+- **Colonies** (tens of centimetres): within its community each kind grows thickest in its own drifts, so the blues gather in one place and the whites in another.
+- **How many:** each kind's abundance at a point is its communities' mix there times its colony, and the number grown follows it. So a kind can be missing from a place, or crowd it.
+  - Over 5 m × 5 m, about one half-metre patch in five holds all seven flowers. (Before the communities, every patch held all seven.)
+  - A grassland is about a third of the meadow, a clover lawn and a wildflower bed about a fifth each, a hollow a sixth, clearings about a tenth.
+- **Where you start:** unless asked (`x`, `y`), at the nearest edge of a bed of wildflowers.
+
+![A bed of wildflowers](meadow/v-wildflowers.jpg)
+![Grassland](meadow/v-grassland.jpg)
+![A damp hollow](meadow/v-hollow.jpg)
+![A clearing](meadow/v-clearing.jpg)
+
 
 ![Closer](meadow/v-close.jpg)
 
 ## The light
 
 - A high sun from the upper left, with real shadows (a shadow map): a cosmos shades the clover under it, and a petal shades the one under it.
-- The deeper into the meadow, the less light reaches: the gaps between the plants go dark, so the flowers stand out against them.
+- The deeper into the meadow, the less light reaches: the gaps between the plants go dark, so the flowers stand out against them. Where the plants are thin (a clearing), the light reaches the ground.
+- **Shadows from beyond the screen:** the plants up-sun of the screen are drawn into the shadow map too (as far as the tallest throws a shadow, about 45 cm), so the shadows at the edge are whole.
 - Petals:
   - each petal is tilted a little its own way and catches the light differently;
   - petals are cupped toward their tips and curl at the edges;
@@ -55,7 +78,7 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 
 ## How it's drawn
 
-- **WebGL 2**, three instanced draws over the ground, first from the sun into the shadow map and then into the frame:
+- **WebGL 2**, three instanced draws for each tile, over its ground, first from the sun into the shadow map and then into the frame (so at the default height on a phone, about 150 draws a frame):
   - **blades:** a curve with a width, for grass, needles, stems and leaflets;
   - **leaves:** a bent card with its outline and veins drawn in the fragment shader;
   - **flowers:** a cupped disc drawn petal by petal in the fragment shader, with overlapping petals in an order, the higher shading the lower.
@@ -68,7 +91,8 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 - **In view:** a phone at the default height sees about 1.1 m by 0.5 m: some 16,000 blades, 11,000 leaves and 1,700 flowers drawn.
   - Standing back is capped at about 3 m² of ground in view, whatever the screen's shape.
   - From above 1.9 m, plainer meshes (fewer segments to a blade, a leaf and a flower) are drawn.
-- **The sun's view:** the shadow map is fitted to the ground in view each frame, so it is as sharp standing back as close.
+- **The sun's view:** the shadow map is fitted to the ground in view each frame, so it is as sharp standing back as close. Leaves and blades are drawn into it with the plainer meshes (their outlines are cut in the fragment shader the same); flowers with their own, or a cup would shade itself.
+- **The ground** is drawn tile by tile, with how much the plants cover it at the tile's corners (the ecology, between them by their share): it sets how much light reaches the ground and the plants low down, and where the bare earth shows.
 - **Frame rate:** if frames come slower than about 38 a second, fewer pixels are drawn; when they are quick again for a few seconds (as when you come closer and fewer plants are in view), more, back up to the screen's own.
 
 ![On a bigger screen](meadow/v-wide.jpg)
@@ -80,7 +104,7 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 | `seed` | the meadow (default 1) |
 | `wind` | how hard it blows, 0 … 3 (default 1) |
 | `cam` | the camera's height in metres, 0.74 … 3 (default 1.6; less on a wide screen) |
-| `x`, `y` | where it looks, in metres (default 0, 0) |
+| `x`, `y` | where it looks, in metres (default: the nearest edge of a bed of wildflowers) |
 | `t` | seconds: the moment to start from, or to hold |
 | `still` | time held (for pictures) |
 | `preview` | the lab index's quiet card |

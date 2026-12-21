@@ -4,12 +4,19 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 
 ## The meadow
 
-![From above: a patch of wild meadow from about head height, looking down: cosmos, golden daisies, scarlet rounds, purple stars, chamomile, forget-me-nots and white sprays over clover, grass and needle tufts](v-phone.jpg)
-![Closer: the camera as close as it comes, over a cosmos: its ruffled, toothed petals with their veins, the florets of its disc in spirals, a scarlet round lying under it](v-close.jpg)
-![On a bigger screen: the same meadow in landscape: the patch grows with the screen, the flowers stay their size](v-wide.jpg)
+![From above: where it starts: the edge of a bed of wildflowers, from about head height, looking down: cosmos, golden daisies and scarlet rounds giving way to a clover lawn with chamomile and white sprays](v-phone.jpg)
+![Closer: the camera as close as it comes, over cosmos in the wildflower bed: ruffled, toothed petals with their veins, the florets of a disc in spirals, the flowers below lying under them](v-close.jpg)
+![On a bigger screen: the same place in landscape: more of the meadow, the flowers their size](v-wide.jpg)
+
+## Places
+
+![A bed of wildflowers: cosmos crowding, with golden daisies and scarlet rounds under them: the rarest place, and the richest](v-wildflowers.jpg)
+![Grassland: a sward of long upright grass with needle tufts and sprigs, a few flowers scattered through it](v-grassland.jpg)
+![A damp hollow: forget-me-nots running together into a blue carpet, purple stars, lobed leaves](v-hollow.jpg)
+![A clearing: bare earth in the sun: grit, pebbles and dead stalks, a few plants holding on, their shadows sharp on the ground](v-clearing.jpg)
 
 ## The wind
 
 ![Still air: no wind (`wind=0`): only each plant’s own small rocking](v-calm.jpg)
 ![A strong breeze: `wind=2.5`: the tall cosmos lean furthest, their stems showing, the ground cover hardly moves](v-gusty.jpg)
-![Another meadow: `seed=7`: other drifts of each kind](v-seed7.jpg)
+![Another meadow: `seed=7`: another meadow, other places](v-seed7.jpg)

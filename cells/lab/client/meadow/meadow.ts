@@ -27,6 +27,8 @@ export interface Meadow {
   blades: Float32Array; nBlades: number;
   leaves: Float32Array; nLeaves: number;
   heads: Float32Array; nHeads: number;
+  /** how much the plants cover the ground at its middle (1 dense … toward 0 bare earth) */
+  cover: number;
   /** how many of each flower (for the README and the tests) */
   census: Record<string, number>;
 }
@@ -63,6 +65,73 @@ function field(seed: number, scale: number) {
   };
 }
 
+/**
+ * The meadow's ecology, at three scales over the plants' own:
+ *  - **the lie of the land** (tens of metres): how damp the ground is, and how open (thin soil, trodden);
+ *  - **communities** (a few metres): grassland, a clover lawn, a bed of tall wildflowers, a damp hollow of
+ *    forget-me-nots, and clearings of bare earth. Each is a noise, warped, nudged by the land, the strongest winning
+ *    with a soft edge (a soft-max), so one walks from one into the next;
+ *  - **colonies** (tens of centimetres): each kind's own drifts (below), within its community.
+ * Every kind's abundance is the mix of its communities' (AFFINITY) times its colony; the numbers grown follow them,
+ * so a kind can be absent from a place, or crowd it.
+ */
+export const COMMUNITIES = ['grassland', 'clover lawn', 'wildflowers', 'damp hollow', 'clearing'] as const;
+/** the kinds whose abundance an ecology gives */
+export type Kind = 'clover' | 'lobed' | 'grass' | 'needle' | 'sprig' | 'cosmos' | 'golden' | 'scarlet' | 'purple' | 'chamomile' | 'forget' | 'floret';
+/** each community's abundance of each kind (1: the meadow's old mean), and how much it covers the ground */
+const AFFINITY: Record<Kind | 'cover', number[]> = {
+  //           grass  clover  wild   damp  clear
+  clover:    [ .22,   2.1,    .8,    1.1,   .12],
+  lobed:     [ .45,   .9,     .8,    1.9,   .15],
+  grass:     [ 2.4,   .45,    .85,   .7,    .2 ],
+  needle:    [ 1.5,   .3,     1.1,   .6,    .25],
+  sprig:     [ 1.4,   .5,     .9,    1.6,   .15],
+  cosmos:    [ .05,   .02,    4.2,   .05,   .02],
+  golden:    [ .5,    .15,    2.8,   .05,   .15],
+  scarlet:   [ .45,   .1,     2.8,   .1,    .3 ],
+  purple:    [ .5,    .3,     1.1,   2.2,   .05],
+  chamomile: [ .3,    2.6,    .4,    .1,    .8 ],
+  forget:    [ .05,   .7,     .3,    5.0,   .02],
+  floret:    [ 1.3,   .4,     1.2,   1.1,   .1 ],
+  cover:     [ 1,     1,      1,     1,     .12],
+};
+export interface Ecology {
+  /** the communities' weights at a point (summing to 1) */
+  weights(x: number, y: number): number[];
+  /** a kind's abundance at a point (1: the meadow's old mean) */
+  abundance(kind: Kind, x: number, y: number): number;
+  /** how much the plants cover the ground at a point: 1 dense (the ground in deep shade), toward 0 bare earth */
+  cover(x: number, y: number): number;
+}
+export function ecology(seed: number): Ecology {
+  const damp = field(hash(seed, 101), 14), open = field(hash(seed, 102), 9);
+  const warpX = field(hash(seed, 103), 3.7), warpY = field(hash(seed, 104), 3.7);
+  const comm = COMMUNITIES.map((_, k) => field(hash(seed, 110 + k), 2.6));
+  const weights = (x: number, y: number) => {
+    const wx = x + (warpX(x, y) - .5) * 1.6, wy = y + (warpY(x, y) - .5) * 1.6, m = damp(x, y), o = open(x, y);
+    const bias = [.06, .08 * m, .22 * (1 - m) - .04, .55 * (m - .58), .6 * (o - .62) - .03];
+    const sc = comm.map((f, k) => (f(wx, wy) + bias[k]) * 11), top = Math.max(...sc), e = sc.map((v) => Math.exp(v - top)), t = e.reduce((a, b) => a + b, 0);
+    return e.map((v) => v / t);
+  };
+  const mixOf = (row: number[], w: number[]) => row.reduce((a, v, k) => a + v * w[k], 0);
+  return {
+    weights,
+    abundance: (kind, x, y) => mixOf(AFFINITY[kind], weights(x, y)),
+    cover: (x, y) => mixOf(AFFINITY.cover, weights(x, y)),
+  };
+}
+/** the mean chance a colony accepts a plant, for each bias (so the numbers tried keep the abundance asked) */
+const acceptMean = new Map<number, number>();
+function meanAccept(bias: number) {
+  let m = acceptMean.get(bias);
+  if (m === undefined) {
+    const f = field(0x5eed, 1); let s = 0;
+    for (let i = 0; i < 4000; i++) s += Math.min(1, Math.pow(f(i * .37 + .13, i * .71 % 97), bias) * 1.6);
+    acceptMean.set(bias, m = s / 4000);
+  }
+  return m;
+}
+
 class Out {
   data: number[] = []; n = 0;
   constructor(readonly stride: number) {}
@@ -87,13 +156,29 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   const drift = (k: number, scale: number) => field(hash(seed, k), scale);
   const dClover = drift(1, .22), dGrass = drift(2, .3), dNeedle = drift(3, .35), dBlue = drift(4, .28), dWhite = drift(5, .3);
   const dPink = drift(6, .4), dGold = drift(7, .35), dRed = drift(8, .3), dPurple = drift(9, .3), dSprig = drift(10, .25);
-  // (a fraction of a plant left over is grown or not by chance: a small tile keeps the meadow's mean)
+  const eco = ecology(seed), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  /** the communities here: from the ground's corners, between them by their share (so a tile's edge is its
+   *  neighbour's, and nothing steps there); a bigger patch asks the ecology at each plant */
+  const small = area < .1, corner = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => eco.weights(x, y));
+  const weightsAt = (x: number, y: number) => {
+    if (!small) return eco.weights(x, y);
+    const u = (x - x0) / (x1 - x0), v = (y - y0) / (y1 - y0);
+    return corner[0].map((_, k) => (corner[0][k] * (1 - u) + corner[1][k] * u) * (1 - v) + (corner[2][k] * (1 - u) + corner[3][k] * u) * v);
+  };
+  const abundAt = (kind: Kind, x: number, y: number) => AFFINITY[kind].reduce((a, v, k) => a + v * weightsAt(x, y)[k], 0);
+  /** the most of a kind anywhere here (at a corner, for a tile; a bound for a bigger patch) */
+  const peak = (kind: Kind) => small ? Math.max(...corner.map((c) => AFFINITY[kind].reduce((a, v, k) => a + v * c[k], 0))) : Math.max(...AFFINITY[kind]);
+  // (a fraction of a plant left over is tried or not by chance: a small tile keeps the meadow's mean)
   const count = (perM2: number) => { const n = perM2 * area * density; return Math.floor(n) + (r() < n - Math.floor(n) ? 1 : 0); };
-  /** places n plants by rejection against a drift (dense where it is high) */
-  const scatter = (n: number, d: (x: number, y: number) => number, bias: number, each: (x: number, y: number) => void) => {
-    for (let k = 0, tries = 0; k < n && tries < n * 12; tries++) {
-      const [x, y] = where(), p = d(x, y);
-      if (r() < Math.pow(p, bias) * 1.6) { each(x, y); k++; }
+  /** tries as many plants as the kind's most abundance here asks, each kept by its abundance where it falls and its
+   *  colony (dense where its drift is high): so the numbers follow the communities and the drifts, and a kind can be
+   *  missing from a place, or crowd it */
+  const scatter = (kind: Kind, perM2: number, d: (x: number, y: number) => number, bias: number, each: (x: number, y: number) => void) => {
+    const top = peak(kind); if (top <= 0) return;
+    const n = count(perM2 * top / meanAccept(bias));
+    for (let k = 0; k < n; k++) {
+      const [x, y] = where();
+      if (r() < Math.pow(d(x, y), bias) * 1.6 && r() * top < abundAt(kind, x, y)) each(x, y);
     }
   };
 
@@ -127,26 +212,28 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   };
 
   // ── the ground cover: clover, lobed leaves, grass ──
-  scatter(count(2400), dClover, .9, (x, y) => {
+  scatter('clover', 2400, dClover, .9, (x, y) => {
     const pl = plant(x, y, 2.5), h = .015 + .06 * r(), lean = .5 * r(), a = r() * Math.PI * 2;
     const T: V3 = [x + Math.cos(a) * h * lean, y + Math.sin(a) * h * lean, h];
     blade([x, y, 0], along([x, y, 0], T, .5), T, .0012, STEM, vary(GREENS.stem, r, .3), pl);
     const rot = r() * Math.PI * 2, len = .012 + .012 * r(), col = vary(mix3(GREENS.clover, GREENS.blue, .4 * r()), r, .35);
     for (let k = 0; k < 3; k++) leaf(T, rot + k * Math.PI * 2 / 3 + (r() - .5) * .3, .15 + .25 * r(), len, .25 * r(), .25 + .2 * r(), CLOVER, col, pl);
   });
-  scatter(count(260), dClover, .6, (x, y) => {
+  scatter('lobed', 260, dClover, .6, (x, y) => {
     const pl = plant(x, y, 2), h = .02 + .09 * r(), T: V3 = [x + (r() - .5) * .03, y + (r() - .5) * .03, h];
     blade([x, y, 0], along([x, y, 0], T, .5), T, .0018, STEM, vary(GREENS.stem, r, .3), pl);
     leaf(T, r() * Math.PI * 2, (r() - .5) * .4, .025 + .025 * r(), .1 + .25 * r(), .1, LOBED, vary(mix3(GREENS.deep, GREENS.clover, .7 * r()), r, .3), pl);
   });
-  scatter(count(1300), dGrass, 1.1, (x, y) => {
-    const pl = plant(x, y, 1.2), L = .05 + .14 * r(), lean = (.3 + .7 * r()), az = r() * Math.PI * 2, d = up(lean, az);
+  scatter('grass', 1300, dGrass, 1.1, (x, y) => {
+    // (where grass rules, it grows long and stands up: a sward; among the others it is short and lies down)
+    const rule = Math.min(1, Math.max(0, (abundAt('grass', x, y) - 1) / 1.2));
+    const pl = plant(x, y, 1.2 - .3 * rule), L = (.05 + .14 * r()) * (1 + .9 * rule), lean = (.3 + .7 * r()) * (1 - .45 * rule), az = r() * Math.PI * 2, d = up(lean, az);
     const T: V3 = [x + d[0] * L * 1.1, y + d[1] * L * 1.1, Math.max(.01, d[2] * L - .2 * L)];
-    blade([x, y, 0], [x + d[0] * L * .35, y + d[1] * L * .35, d[2] * L * .7], T, .003 + .003 * r(), GRASS, vary(mix3(GREENS.grass, GREENS.deep, .3 + r() * .6), r, .35), pl);
+    blade([x, y, 0], [x + d[0] * L * .35, y + d[1] * L * .35, d[2] * L * .7], T, .003 + .003 * r(), GRASS, vary(mix3(mix3(GREENS.grass, GREENS.bright, .35 * rule), GREENS.deep, (.3 + r() * .6) * (1 - .5 * rule)), r, .35), pl);
   });
 
   // ── needle bursts (seedling pines and fennel-like tufts: the fine bright green that catches the light) ──
-  scatter(count(28), dNeedle, 1.5, (x, y) => {
+  scatter('needle', 28, dNeedle, 1.5, (x, y) => {
     const pl = plant(x, y, 1.6), h = .04 + .2 * r(), T: V3 = [x + (r() - .5) * .04, y + (r() - .5) * .04, h];
     stem([x, y, 0], T, .003, pl, .05);
     const col = mix3(GREENS.needle, GREENS.bright, r() * .7), len = .05 + .05 * r();
@@ -154,7 +241,7 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
     if (h > .1) burst(along([x, y, 0], T, .55), 20 + Math.floor(20 * r()), len * 1.1, mix3(col, GREENS.deep, .3), pl, .2);
   });
   // ── feathery sprigs: an arching midrib with pairs of small leaflets ──
-  scatter(count(70), dSprig, 1, (x, y) => {
+  scatter('sprig', 70, dSprig, 1, (x, y) => {
     const pl = plant(x, y, 1.4), az = r() * Math.PI * 2, L = .12 + .14 * r(), col = vary(mix3(GREENS.clover, GREENS.bright, .35 * r()), r, .25);
     const R: V3 = [x, y, 0], T: V3 = [x + Math.cos(az) * L, y + Math.sin(az) * L, .04 + .12 * r()];
     const M: V3 = [x + Math.cos(az) * L * .3, y + Math.sin(az) * L * .3, T[2] * 1.4];
@@ -208,11 +295,11 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
     if (leafKind === 'needles') for (let s = .25; s < .9; s += .2) burst(along(R, top, s), 6 + Math.floor(6 * r()), .05 + .04 * r(), vary(GREENS.needle, r, .3), pl, .25, .0009);
     else for (let k = 0; k < 2 + Math.floor(3 * r()); k++) leaf(along(R, top, .1 + .5 * r()), r() * Math.PI * 2, .1 + .4 * r(), .022 + .028 * r(), .3 * r(), .3, leafKind, vary(mix3(GREENS.stem, GREENS.deep, .5), r, .3), pl);
   };
-  scatter(count(14), dPink, 1.3, (x, y) => flowerPlant(x, y, COSMOS, .34 + .3 * r(), .036, 1 + Math.floor(r() * 2.4), 'needles'));
-  scatter(count(16), dGold, 1.3, (x, y) => flowerPlant(x, y, GOLDEN, .22 + .25 * r(), .022, 1 + Math.floor(r() * 2), LANCE));
-  scatter(count(22), dRed, 1.3, (x, y) => flowerPlant(x, y, SCARLET, .18 + .22 * r(), .016, 1 + Math.floor(r() * 3), LANCE));
-  scatter(count(14), dPurple, 1.4, (x, y) => flowerPlant(x, y, PURPLE, .14 + .2 * r(), .014, 1 + Math.floor(r() * 3), LANCE));
-  scatter(count(12), dWhite, 1.2, (x, y) => flowerPlant(x, y, CHAMOMILE, .2 + .2 * r(), .011, 2 + Math.floor(r() * 4), 'needles'));
+  scatter('cosmos', 14, dPink, 2.2, (x, y) => flowerPlant(x, y, COSMOS, .34 + .3 * r(), .036, 1 + Math.floor(r() * 2.4), 'needles'));
+  scatter('golden', 16, dGold, 2, (x, y) => flowerPlant(x, y, GOLDEN, .22 + .25 * r(), .022, 1 + Math.floor(r() * 2), LANCE));
+  scatter('scarlet', 22, dRed, 2, (x, y) => flowerPlant(x, y, SCARLET, .18 + .22 * r(), .016, 1 + Math.floor(r() * 3), LANCE));
+  scatter('purple', 14, dPurple, 2, (x, y) => flowerPlant(x, y, PURPLE, .14 + .2 * r(), .014, 1 + Math.floor(r() * 3), LANCE));
+  scatter('chamomile', 12, dWhite, 1.8, (x, y) => flowerPlant(x, y, CHAMOMILE, .2 + .2 * r(), .011, 2 + Math.floor(r() * 4), 'needles'));
   // clusters: forget-me-nots (a domed head of small blue flowers) and white sprays (loose branching florets)
   const cluster = (x: number, y: number, species: number, h: number, n: number, radius: number, size: number, branches: number) => {
     const pl = plant(x, y, 1.1), R: V3 = [x, y, 0];
@@ -228,8 +315,9 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
       leaf(along(R, C, .3 + .3 * r()), r() * Math.PI * 2, .3, .03 + .02 * r(), .2, .3, LANCE, vary(GREENS.blue, r, .3), pl);
     }
   };
-  scatter(count(26), dBlue, 1.6, (x, y) => cluster(x, y, FORGET, .1 + .15 * r(), 6 + Math.floor(9 * r()), .022, .0048, 1 + Math.floor(r() * 2)));
-  scatter(count(22), dWhite, 1.5, (x, y) => cluster(x, y, FLORET, .2 + .25 * r(), 5 + Math.floor(6 * r()), .028, .0034, 3 + Math.floor(r() * 3)));
+  // (in a damp hollow forget-me-nots run together into a carpet: more heads to a spray, wider)
+  scatter('forget', 26, dBlue, 2.2, (x, y) => { const k = Math.min(1, abundAt('forget', x, y) / 4); cluster(x, y, FORGET, .1 + .15 * r(), 6 + Math.floor((9 + 14 * k) * r()), .022 + .02 * k, .0048 * (1 + .25 * k), 1 + Math.floor(r() * (2 + 2 * k))); });
+  scatter('floret', 22, dWhite, 1.8, (x, y) => cluster(x, y, FLORET, .2 + .25 * r(), 5 + Math.floor(6 * r()), .028, .0034, 3 + Math.floor(r() * 3)));
 
-  return { bounds, blades: blades.done(), nBlades: blades.n, leaves: leaves.done(), nLeaves: leaves.n, heads: heads.done(), nHeads: heads.n, census };
+  return { bounds, cover: eco.cover(cx, cy), blades: blades.done(), nBlades: blades.n, leaves: leaves.done(), nLeaves: leaves.n, heads: heads.done(), nHeads: heads.n, census };
 }

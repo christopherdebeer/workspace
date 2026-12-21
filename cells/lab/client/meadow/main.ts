@@ -10,8 +10,8 @@
  * x, y (where it looks, metres), still (time held, for pictures), t (seconds, the moment held or started from),
  * preview (the lab index's quiet card).
  */
-import { growMeadow, SPECIES_NAMES } from './meadow';
-import { createRenderer, type View } from './render';
+import { ecology, growMeadow, SPECIES_NAMES } from './meadow';
+import { createRenderer, type TileView, type View } from './render';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
@@ -35,7 +35,16 @@ else {
   // (the device pixel ratio, lowered if the frames come slowly)
   const topScale = Math.min(window.devicePixelRatio || 1, preview ? 1.25 : 2);
   let scale = topScale, fast = 0, changed = 0;
-  const cam = { x: num('x', 0), y: num('y', 0), h: num('cam', 1.6) };
+  // (where to start, unless asked: the nearest edge of a bed of wildflowers, where it meets something else)
+  const home = (() => {
+    const e = ecology(seed);
+    for (let rr = 0; rr < 30; rr += .25) for (let a = 0; a < 6.28; a += .3) {
+      const x = rr * Math.cos(a), y = rr * Math.sin(a), w = e.weights(x, y);
+      if (w[2] > .35 && w[2] < .65) return [x, y];
+    }
+    return [0, 0];
+  })();
+  const cam = { x: num('x', home[0]), y: num('y', home[1]), h: num('cam', 1.6) };
   let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY }, css = { w: 1, h: 1 };
   /** the highest the camera goes: about 3 m² of ground in view, whatever the screen's shape (a cost bound) */
   const maxH = () => Math.min(3, Math.sqrt(3 / (css.w / css.h)) / (2 * Math.tan(FOVY / 2)));
@@ -52,6 +61,20 @@ else {
   // ── the tiles: grown as they come into view, dropped when far behind ──
   const counts = new Map<string, { blades: number; leaves: number; heads: number; census: Record<string, number> }>();
   const keyOf = (i: number, j: number) => `${i},${j}`;
+  /** how much the plants cover the ground at a tile's corners (for the light under them, and bare earth) */
+  const eco = ecology(seed), views = new Map<string, TileView>();
+  const tileView = (i: number, j: number): TileView => {
+    const key = keyOf(i, j); let v = views.get(key);
+    if (!v) {
+      const x0 = i * TILE, y0 = j * TILE, x1 = x0 + TILE, y1 = y0 + TILE;
+      views.set(key, v = { key, rect: [x0, y0, x1, y1], cover: [eco.cover(x0, y0), eco.cover(x1, y0), eco.cover(x0, y1), eco.cover(x1, y1)] });
+      if (views.size > 2000) views.delete(views.keys().next().value!);
+    }
+    return v;
+  };
+  /** where the plants whose shadows fall in view stand: up-sun of it, as far as the tallest (0.66 m) throws a shadow
+   *  (the sun is up and to the left: render.ts SUN) */
+  const casterRect = (rect: [number, number, number, number]): [number, number, number, number] => [rect[0] - .3, rect[1], rect[2], rect[3] + .35];
   /** the ground in view (at z = 0, the widest) */
   const groundRect = (): [number, number, number, number] => {
     const hy = Math.tan(FOVY / 2) * cam.h, hx = hy * css.w / css.h;
@@ -74,15 +97,17 @@ else {
    *  rises; so the margin is only for what the wind and the leaves reach.) */
   function tilesNow() {
     const rect = groundRect(), want = tilesFor(rect, .08), missing = want.filter((t) => !R!.hasTile(t.key));
+    const casters = tilesFor(casterRect(rect), .08), missingC = casters.filter((t) => !R!.hasTile(t.key));
     const budget = still || missing.length === want.length ? missing.length : 2;
     missing.slice(0, budget).forEach((t) => grow(t.i, t.j));
-    // a ring further out, grown ahead of a drag when there is time
-    if (!missing.length) { const ahead = tilesFor(rect, .6).find((t) => !R!.hasTile(t.key)); if (ahead) grow(ahead.i, ahead.j); }
+    if (still) missingC.forEach((t) => grow(t.i, t.j));
+    // then those casting shadows into view, then a ring further out, ahead of a drag, when there is time
+    else if (!missing.length) { const next = missingC[0] ?? tilesFor(rect, .6).find((t) => !R!.hasTile(t.key)); if (next) grow(next.i, next.j); }
     if (counts.size > 360) {
       const keep = new Set(tilesFor(rect, 1.2).map((t) => t.key));
       for (const k of R!.tileKeys()) if (!keep.has(k)) { R!.dropTile(k); counts.delete(k); }
     }
-    return { rect, keys: want.map((t) => t.key) };
+    return { rect, keys: want.map((t) => t.key), shown: want.map((t) => tileView(t.i, t.j)), casters: casters.map((t) => t.key) };
   }
 
   // ── gestures: drag to pan (the ground under the finger stays under it, and glides on when let go), pinch or scroll
@@ -161,8 +186,8 @@ else {
       if (Math.hypot(glide.x, glide.y) < .01) glide = { x: 0, y: 0 };
     }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h };
-    const { rect, keys } = tilesNow();
-    try { R!.draw(view, { time, wind: wind * (.85 + .15 * Math.sin(time * .2)), windDir: dirAt(time), touch }, keys, rect); }
+    const { rect, keys, shown, casters } = tilesNow();
+    try { R!.draw(view, { time, wind: wind * (.85 + .15 * Math.sin(time * .2)), windDir: dirAt(time), touch }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
     // closer and fewer plants are in view: more, back up to the screen's own)
