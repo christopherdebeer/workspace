@@ -101,6 +101,27 @@ The meadow remembers being touched: a field over the ground (160 × 160 cells of
 ![Brushed through](meadow/v-brushed.jpg)
 ![The same, untouched](meadow/v-unbrushed.jpg)
 
+## Life
+
+Insects work the flowers, and seeds drift over on the wind.
+
+- **Who:**
+  - **honeybees:** amber, banded, working almost any flower;
+  - **bumblebees:** fat, black and yellow with a white tail, fondest of the purple stars;
+  - **hoverflies:** slender, wasp-banded, with big red-brown eyes. They hang still in the air, turn on the spot and dart; they like the open daisies;
+  - **butterflies:** a white (cream, dark tips), a blue (violet blue, white fringe) and a copper (orange spotted black). They flap in bursts and glide on a wandering path, and settle on the big heads to bask, their wings slowly opening and closing;
+  - **seeds:** a seed under its down, carried by the same wind that bends the plants, rising in a gust and sinking in a lull.
+- **How many:** as many as the flowers in view will feed. A bed of wildflowers hums; a grassland has a bee or none; over flowers there is always at least one. Newcomers fly in from beyond the edge, and when there are too many some fly off. The seeds come with the wind, more the harder it blows, none in still air.
+- **At a flower:** each kind goes to flowers it likes, near by and in view, and never to a head still opening or past its best. A bee lands, crawls round the disc for a few seconds, and flies on to another.
+- **Riding the flower:** a bee on a flower is given the flower's plant, and the GPU moves it with the same sway and touch as the head, so it rides the flower exactly. Arriving and leaving, it is blended between its own path and the swaying head.
+- **A finger** brushing near puts them up: they scatter away from it, and come back to the flowers after. It stirs the seeds as it passes.
+- **Drawn:** one card each, with the body, wings, eyes and down drawn in the fragment shader, all in one draw (and one more into the shadow map, so they cast shadows). A bee's wings are a faint blur while flying, folded over its back when it sits. A butterfly's wings narrow as they rise, and catch the light differently as they tilt. A seed's fine rays fade to their average when they are closer together than a pixel.
+- **Time held** (`still`): they are let live five seconds first, so a picture finds them about their business.
+- `life=0` leaves them out.
+
+![A bee at work](meadow/v-bee.jpg)
+![Insects at their own size](meadow/v-insects.jpg)
+
 ## How it's drawn
 
 - **WebGL 2**, three instanced draws (blades, leaves, flowers) for each block of 2 × 2 tiles, first from the sun into the shadow map and then into the frame, over one draw of the ground. That comes to about 100 draws a frame on a phone at the default height, and 140 standing right back. A block's four tiles are merged into one buffer once all four are grown; until then, and if one of them is let go, each tile is drawn on its own.
@@ -133,8 +154,9 @@ The meadow remembers being touched: a field over the ground (160 × 160 cells of
 | `t` | seconds: the moment to start from, or to hold |
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
+| `life` | `0`: no insects or seeds |
 | `preview` | the lab index's quiet card |
 
 ![Another meadow](meadow/v-seed7.jpg)
 
-Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.
+Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.

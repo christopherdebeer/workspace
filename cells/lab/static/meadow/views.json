@@ -69,6 +69,23 @@
   ]
  },
  {
+  "group": "Life",
+  "views": [
+   {
+    "name": "bee",
+    "title": "A bee at work",
+    "caption": "close over the wildflowers: a honeybee working a scarlet round (top middle); an old cosmos browning, top right",
+    "file": "v-bee.jpg"
+   },
+   {
+    "name": "insects",
+    "title": "Insects at their own size",
+    "caption": "a wildflower bed in landscape, the insects at their own size: a white basking on a white cosmos (left), bees on the golden daisies",
+    "file": "v-insects.jpg"
+   }
+  ]
+ },
+ {
   "group": "The wind",
   "views": [
    {

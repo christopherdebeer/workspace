@@ -453,3 +453,129 @@ export const VIGNETTE_FS = `#version 300 es
 precision mediump float;
 in vec2 vP; uniform vec2 uAspect; out vec4 o;
 void main() { vec2 q = vP * uAspect; float v = 1. - .32 * smoothstep(.55, 1.45, length(q)); o = vec4(v, v, v, 1.); }`;
+
+/** life (life.ts): an insect or a seed, a card lying flat, its body, wings and down drawn here. Forward is +x. On a
+ *  flower it rides the flower's sway; its depth is its middle's, so it lies wholly on the flower it sits on */
+export const LIFE_VS = HEAD + `
+in vec2 aV;
+in vec4 aA, aB, aC, aP;
+out vec3 vW; out vec2 vUV; flat out float vKind, vWing, vSeed, vDepth; flat out vec2 vF;
+void main() {
+  vec3 c = mix(aA.xyz, aC.xyz + sway(aP, aC.z), aB.z);
+  vec2 f = vec2(cos(aA.w), sin(aA.w)), l = vec2(-f.y, f.x);
+  vec3 P = c + vec3((f * aV.x + l * aV.y) * aB.w, 0.);
+  vec4 cc = uVP * vec4(c + vec3(0, 0, .003), 1.);
+  vDepth = cc.z / cc.w * .5 + .5;
+  vW = P; vUV = aV; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f;
+  gl_Position = uVP * vec4(P, 1.);
+}`;
+
+export const LIFE_FS = HEAD + LIGHT + `
+in vec3 vW; in vec2 vUV; flat in float vKind, vWing, vSeed, vDepth; flat in vec2 vF;
+out vec4 o;
+// an ellipse's distance (roughly, in its own radii) and the dome over it
+float ell(vec2 q, vec2 c, vec2 r) { return length((q - c) / r) - 1.; }
+vec3 dome(vec2 q, vec2 c, vec2 r) { vec2 d = (q - c) / r; return normalize(vec3(d * .9 / r * min(r.x, r.y), sqrt(max(1. - dot(d, d), .05)))); }
+float cover(float d) { return clamp(.5 - d / max(fwidth(d), 1e-4), 0., 1.); }
+vec2 rot(vec2 q, float a) { float c = cos(a), s = sin(a); return vec2(c * q.x - s * q.y, s * q.x + c * q.y); }
+// over: lays a layer (its colour, normal, alpha) on what is under it
+void over(inout vec3 col, inout vec3 nl, inout float a, vec3 c2, vec3 n2, float a2) { col = mix(col, c2, a2); nl = normalize(mix(nl, n2, a2)); a = a2 + a * (1. - a2); }
+void main() {
+  vec2 q = vUV; float k = vKind;
+  vec3 col = vec3(0), nl = vec3(0, 0, 1); float a = 0., gloss = .3, trans = 0.;
+  float grain = vnoise(q * 38. + vSeed * 50.);
+  if (k < 2.5) {
+    // ── bees and hoverflies: wings (a blur flying; folded over the back, or held out, sitting), then the body ──
+    bool hover = k > 1.5, bumble = k > .5 && k < 1.5, flying = vWing > .5;
+    vec2 m = vec2(q.x, abs(q.y));
+    float dw;
+    if (flying) dw = ell(m, vec2(.08, .44), vec2(.3, .4));
+    else if (hover) dw = ell(rot(m - vec2(-.08, .3), -.55), vec2(0), vec2(.42, .14));
+    else dw = ell(rot(m - vec2(-.2, .1), -.18), vec2(0), vec2(.42, .12));
+    float aw = cover(dw) * (flying ? .22 * (1. - .6 * length((m - vec2(.08, .44)) / vec2(.3, .4))) : .42);
+    float vein = flying ? 0. : smoothstep(.03, 0., abs(fract((m.x + m.y * .4) * 6.) - .5) * .17);
+    col = vec3(.6, .63, .65) * (1. - .3 * vein); a = aw; gloss = .9; trans = .7;
+    vec2 ra = bumble ? vec2(.42, .3) : hover ? vec2(.46, .17) : vec2(.4, .21), rt = bumble ? vec2(.22, .25) : vec2(.2, .19);
+    vec2 ca = vec2(-.3, 0), ct = vec2(.17, 0), ch = vec2(.5, 0), rh = hover ? vec2(.13, .19) : vec2(.13, .15);
+    float fuzz = (grain - .5) * (bumble ? .16 : .08);
+    float da = ell(q, ca, ra) + fuzz, dt = ell(q, ct, rt) + fuzz, dh = ell(q, ch, rh);
+    vec3 cab, cth, chd = vec3(.035, .028, .02);
+    float band = fract((q.x - ca.x + ra.x) / (2. * ra.x) * (bumble ? 3. : hover ? 4. : 5.));
+    if (bumble) {
+      cab = q.x < -.58 ? vec3(.75, .72, .62) : band > .45 && band < .8 && q.x > -.3 ? vec3(.7, .52, .12) : vec3(.022, .02, .018);
+      cth = q.x > .25 ? vec3(.68, .5, .11) : vec3(.022, .02, .018);
+    } else if (hover) {
+      cab = (band > .2 && band < .45 && abs(q.y) > .03) ? vec3(.75, .55, .08) : vec3(.025, .02, .012);
+      cth = vec3(.07, .06, .03); chd = vec3(.03, .025, .015);
+    } else {
+      cab = band > .55 ? vec3(.035, .022, .01) : vec3(.42, .24, .06);
+      cth = vec3(.16, .11, .05);
+    }
+    cab *= .85 + .3 * grain; cth *= .85 + .3 * grain;
+    over(col, nl, a, cab, dome(q, ca, ra), cover(da));
+    over(col, nl, a, cth, dome(q, ct, rt), cover(dt));
+    // (eyes: a bee's at the sides of its head; a hoverfly's huge, red-brown, meeting on top)
+    vec3 eye = hover ? vec3(.22, .06, .025) : vec3(.02, .017, .014);
+    float de = hover ? ell(vec2(q.x, abs(q.y)), vec2(.5, .08), vec2(.12, .12)) : ell(vec2(q.x, abs(q.y)), vec2(.52, .09), vec2(.08, .06));
+    over(col, nl, a, mix(chd, eye, cover(de)), dome(q, ch, rh), cover(dh));
+    // (folded wings lie over the back)
+    if (!flying) { float wv = cover(dw) * .22; col = mix(col, vec3(.7, .73, .76), wv) * (1. - .35 * vein * cover(dw)); }
+    else col = mix(col, vec3(.85, .88, .9), aw * step(0., -min(min(da, dt), dh)) * .5);
+    gloss = mix(gloss, bumble ? .15 : .35, step(-.01, -min(min(da, dt), dh)));
+    trans = mix(trans, 0., step(-.01, -min(min(da, dt), dh)));
+  } else if (k < 5.5) {
+    // ── a butterfly: two wings a side, raised by the wing angle (seen from above, narrower as they rise), then the
+    // body and antennae ──
+    float ang = vWing, cy = max(cos(ang), .05), side = sign(q.y);
+    vec2 w = vec2(q.x, abs(q.y) / cy);
+    vec2 u1 = normalize(vec2(.5, 1.)), u2 = normalize(vec2(-.55, 1.));
+    vec2 p1 = w - vec2(.16, .5), p2 = w - vec2(-.2, .36);
+    float d1 = length(vec2(dot(p1, u1), dot(p1, vec2(-u1.y, u1.x))) / vec2(.56, .3)) - 1.;
+    float d2 = length(vec2(dot(p2, u2), dot(p2, vec2(-u2.y, u2.x))) / vec2(.42, .31)) - 1.;
+    d1 = max(d1, -w.y + .02); d2 = max(d2, -w.y + .02);
+    float wd = min(d1, d2), fore = step(d1, d2);
+    vec3 wc;
+    if (k < 3.5) {        // a white: cream, the forewing's tip dark, a spot or two
+      wc = vec3(.95, .94, .86) * mix(.92, 1., smoothstep(.0, .4, w.y));
+      wc = mix(wc, vec3(.2, .2, .2), fore * smoothstep(.22, .34, dot(p1, u1)) * .9);
+      wc = mix(wc, vec3(.18), fore * smoothstep(.07, .05, length(w - vec2(.2, .58))));
+      wc = mix(wc, vec3(.9, .9, .7), (1. - fore) * smoothstep(.3, .0, w.y) * .4);
+    } else if (k < 4.5) { // a blue: violet blue, dusky toward the body, a dark edge and a white fringe
+      wc = mix(vec3(.25, .28, .5), vec3(.45, .58, .98), smoothstep(.0, .5, w.y));
+      wc = mix(wc, vec3(.12, .12, .16), smoothstep(-.18, -.06, wd));
+      wc = mix(wc, vec3(.92), smoothstep(-.05, -.01, wd));
+    } else {              // a copper: the forewings orange spotted black, edged brown; the hindwings brown, an orange band
+      vec2 g = w * 7.; vec2 gi = floor(g);
+      float spot = step(.62, hash12(gi + 3.)) * smoothstep(.35, .2, length(fract(g) - .5));
+      wc = fore > .5 ? mix(mix(vec3(.95, .5, .1), vec3(.06, .04, .03), spot * step(-.75, -abs(d1))), vec3(.25, .14, .07), smoothstep(-.2, -.1, d1))
+                     : mix(vec3(.22, .13, .07), vec3(.95, .48, .1), smoothstep(-.22, -.16, d2) * smoothstep(-.03, -.08, d2));
+    }
+    wc *= .9 + .2 * grain;
+    float aw = cover(wd / max(cy, .3));
+    vec3 wn = normalize(vec3(0., -side * sin(ang), cos(ang)));
+    col = wc; nl = wn; a = aw; gloss = .15; trans = .6;
+    float db = ell(q, vec2(0, 0), vec2(.44, .065)), dh = ell(q, vec2(.47, 0), vec2(.08, .08));
+    vec2 ant = vec2(q.x - .5, abs(q.y)), dir = normalize(vec2(1., .45));
+    float along = dot(ant, dir), da = abs(dot(ant, vec2(-dir.y, dir.x)));
+    float antd = along > 0. && along < .45 ? da - .012 : 1., club = length(ant - dir * .45) - .03;
+    over(col, nl, a, vec3(.09, .08, .07) * (.8 + .4 * grain), dome(q, vec2(0), vec2(.44, .065)), cover(min(db, dh)));
+    over(col, nl, a, vec3(.08), vec3(0, 0, 1), cover(min(antd, club)) * .9);
+  } else {
+    // ── a seed under its down: fine rays from the middle, a fringe of fluff, the seed's stalk a dot ──
+    float r = length(q), ang = atan(q.y, q.x) + vSeed * 6.283, N = 28.;
+    float s = ang * N / 6.2831853, f = fwidth(s);
+    float ray = (1. - smoothstep(.0, .06 + f, abs(fract(s) - .5))) ;
+    ray = mix(.3, ray, clamp(1.5 - f * 2.5, 0., 1.));   // (rays closer than pixels: their average)
+    float disc = smoothstep(.95, .75, r) * smoothstep(.06, .14, r);
+    a = ray * disc * mix(.55, .9, smoothstep(.5, .9, r)) + smoothstep(.1, .05, r) * .9;
+    col = mix(vec3(.96, .95, .92), vec3(.35, .3, .22), smoothstep(.12, .05, r));
+    gloss = .1; trans = .9;
+  }
+  if (uShadowPass > .5) { if (a < .5 || k > 5.5) discard; gl_FragDepth = gl_FragCoord.z; o = vec4(1); return; }
+  if (a < .02) discard;
+  gl_FragDepth = vDepth;
+  vec2 l = vec2(-vF.y, vF.x);
+  vec3 wn = normalize(vec3(vF * nl.x + l * nl.y, nl.z));
+  vec3 c = shade(col, wn, vW, gloss, trans);
+  o = vec4(tonemap(c), a);
+}`;

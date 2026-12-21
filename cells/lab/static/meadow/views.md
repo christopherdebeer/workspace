@@ -20,6 +20,11 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![Brushed through: a finger has just brushed left to right through the middle (`stroke=…`): the plants pushed aside to either side of its path, a channel through the white sprays, the stems curving away](v-brushed.jpg)
 ![The same, untouched: the same moment with no finger, to compare](v-unbrushed.jpg)
 
+## Life
+
+![A bee at work: close over the wildflowers: a honeybee working a scarlet round (top middle); an old cosmos browning, top right](v-bee.jpg)
+![Insects at their own size: a wildflower bed in landscape, the insects at their own size: a white basking on a white cosmos (left), bees on the golden daisies](v-insects.jpg)
+
 ## The wind
 
 ![Still air: no wind (`wind=0`): only each plant’s own small rocking](v-calm.jpg)

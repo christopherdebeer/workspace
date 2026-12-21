@@ -1,0 +1,317 @@
+/**
+ * Life in the meadow: honeybees and bumblebees working the flowers, hoverflies hanging in the air and darting, a
+ * butterfly or two, and seeds drifting over on the wind.
+ *
+ * The insects are a small simulation, here on the CPU; they are drawn by the GPU (shaders.ts: LIFE), one instance
+ * each. An insect on a flower is given the flower's plant, and the vertex shader moves it with the same sway and touch
+ * as the head it sits on, so it rides the flower exactly; arriving and leaving, it is blended between its own path and
+ * the swaying head.
+ *
+ * - They go to the flowers they like (a bumblebee to the purple stars, a hoverfly to open daisies, a butterfly to the
+ *   big heads), and not to a head still opening or past its best (shaders.ts: headState).
+ * - How many: as many as the flowers in view will feed, so a bed of wildflowers hums and a grassland has a bee or
+ *   none. Newcomers fly in from beyond the edge; when there are too many, some fly off.
+ * - A bee forages a few seconds, crawling round the disc, then flies to another flower near by. A hoverfly hangs still
+ *   in the air, turns on the spot, darts. A butterfly flaps and glides on a wandering path, and settles to bask, its
+ *   wings opening and closing.
+ * - A finger brushing near puts them up: they scatter away from it, and come back to the flowers after.
+ * - Seeds ride the wind (the same field that bends the plants), rising and sinking a little; a finger's passing
+ *   stirs them.
+ */
+import { seeded, type Rand } from '../kit/rng';
+import { HEAD, type Meadow } from './meadow';
+
+/** floats per instance: (x, y, z, heading), (kind, wings, on a flower 0 … 1, size), (the perch x, y, z, seed),
+ *  (the perch's plant: x, y, phase, stiffness) */
+export const LIFE = 16;
+export const BEE = 0, BUMBLE = 1, HOVER = 2, WHITE = 3, BLUE = 4, COPPER = 5, SEED = 6;
+export const LIFE_NAMES = ['bee', 'bumblebee', 'hoverfly', 'white', 'blue', 'copper', 'seed'];
+
+type V3 = [number, number, number];
+interface Head { x: number; y: number; z: number; size: number; n: V3; sp: number; pl: [number, number, number, number]; like: number[] }
+interface Bug {
+  kind: number; p: V3; v: V3; heading: number; size: number; seed: number;
+  state: 'fly' | 'perch' | 'hover' | 'leave' | 'flee';
+  target: Head | null; perch: Head | null; attach: number; timer: number;
+  /** where on the disc it sits (angle, radius), its wings (butterfly: how far raised; others: 1 flying) */
+  ca: number; cr: number; wing: number; phase: number; glide: number; goal: V3;
+  /** the flower it has just left, where on it, and how much it is still with it (1 … 0, leaving) */
+  left: Head | null; leftP: V3; leaveK: number;
+}
+
+// (the GPU's hash, for a head's age: shaders.ts hash11 and headState, in single precision)
+const f32 = Math.fround, fract = (x: number) => x - Math.floor(x);
+function hash11(p: number) { p = f32(fract(f32(p * .1031))); p = f32(p * f32(p + 33.33)); p = f32(p * f32(p + p)); return fract(p); }
+/** whether a head is open and in its prime (1), still opening or past its best (little) */
+const prime = (seed: number) => { const s = hash11(f32(f32(seed * 53.1) + 1.7)); return s < .13 ? .15 : s > .85 ? .25 : 1; };
+// (the GPU's wind, for the seeds: shaders.ts windAt)
+function hash12(x: number, y: number) {
+  let a = fract(x * .1031), b = fract(y * .1031), c = fract(x * .1031);
+  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d;
+  return fract((a + b) * c);
+}
+function vnoise(x: number, y: number) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash12(i, j), b = hash12(i + 1, j), c = hash12(i, j + 1), d = hash12(i + 1, j + 1);
+  return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy;
+}
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function windAt(x: number, y: number, time: number, dir: [number, number], wind: number): [number, number] {
+  const qx = x * 1.3 - dir[0] * time * .75, qy = y * 1.3 - dir[1] * time * .75;
+  const g = smooth(.18, .95, vnoise(qx, qy) * .6 + vnoise(qx * 2.7 + 7.3, qy * 2.7 + 7.3) * .4);
+  const c = (vnoise(qx * 1.1 + 19, qy * 1.1 + 19) - .5) * .8, k = (.2 + 1.25 * g) * wind;
+  return [(dir[0] - dir[1] * c) * k, (dir[1] + dir[0] * c) * k];
+}
+
+/** each kind: its size (half its length, metres), its speed (m/s), how high above the disc it sits, and how much it
+ *  likes each flower (cosmos, scarlet, golden, forget-me-not, floret, purple, chamomile) */
+const KINDS: Record<number, { size: number; speed: number; lift: number; like: number[] }> = {
+  [BEE]: { size: .0075, speed: .3, lift: .006, like: [1, .7, 1, .35, .45, 1, .8] },
+  [BUMBLE]: { size: .0095, speed: .26, lift: .009, like: [.9, .6, .8, .15, .1, 1.4, .5] },
+  [HOVER]: { size: .0065, speed: .45, lift: .005, like: [.6, .3, 1, .2, .8, .3, 1.1] },
+  [WHITE]: { size: .021, speed: .32, lift: .005, like: [1.2, .8, .8, 0, 0, 1, .3] },
+  [BLUE]: { size: .016, speed: .3, lift: .004, like: [.6, .6, .9, 0, 0, 1.3, .5] },
+  [COPPER]: { size: .016, speed: .3, lift: .004, like: [.8, .7, 1.3, 0, 0, .8, .6] },
+  [SEED]: { size: .0075, speed: 0, lift: 0, like: [] },
+};
+const butterfly = (k: number) => k >= WHITE && k <= COPPER;
+
+export interface LifeFrame {
+  time: number; dt: number;
+  /** the ground in view [x0, y0, x1, y1], the camera's height */
+  rect: [number, number, number, number]; camH: number;
+  /** a finger brushing now (x, y, reach, how hard; 0: none) */
+  finger: [number, number, number, number];
+  wind: number; windDir: [number, number];
+  /** how far the plants are leant by touch at a point (brush.ts) */
+  lean: (x: number, y: number) => [number, number];
+}
+
+export function createLife(seed: number) {
+  const r: Rand = seeded(seed * 7919 + 17);
+  const tiles = new Map<string, Head[]>();
+  const bugs: Bug[] = [];
+  let since = 0, spawnWait = 0, lastFinger: [number, number] | null = null, wantedAt = -1, want: ReturnType<typeof wanted> | null = null;
+  const out = new Float32Array(64 * LIFE);
+
+  const headsOf = (m: Meadow): Head[] => {
+    const hs: Head[] = [];
+    for (let i = 0; i < m.nHeads; i++) {
+      const h = m.heads.subarray(i * HEAD, (i + 1) * HEAD), sp = h[11], open = prime(h[15]);
+      if (h[3] < .004) continue;
+      hs.push({ x: h[0], y: h[1], z: h[2], size: h[3], n: [h[4], h[5], h[6]], sp, pl: [h[16], h[17], h[18], h[19]], like: [BEE, BUMBLE, HOVER, WHITE, BLUE, COPPER].map((k) => KINDS[k].like[sp] * open) });
+    }
+    return hs;
+  };
+  /** the heads seen within `rect` (the ground's, at z = 0): looking straight down, higher up less of it is seen */
+  let camH = 1.6;
+  const headsIn = (rect: number[]) => {
+    const o: Head[] = [], cx = (rect[0] + rect[2]) / 2, cy = (rect[1] + rect[3]) / 2, hx = (rect[2] - rect[0]) / 2, hy = (rect[3] - rect[1]) / 2;
+    for (const hs of tiles.values()) for (const h of hs) { const k = (camH - h.z) / camH; if (Math.abs(h.x - cx) < hx * k && Math.abs(h.y - cy) < hy * k) o.push(h); }
+    return o;
+  };
+  /** a flower for this kind to go to: liked, near, in view (not the one it is on) */
+  const pick = (b: Bug, rect: number[], near: number, avoid?: [number, number]): Head | null => {
+    const ki = Math.min(b.kind, COPPER);
+    let best: Head | null = null, bw = 0;
+    for (const h of headsIn(rect)) {
+      if (h === b.perch) continue;
+      const d = Math.hypot(h.x - b.p[0], h.y - b.p[1]);
+      let w = h.like[ki] * Math.exp(-d / near) * Math.sqrt(h.size / .02) * (.4 + r());
+      if (avoid && Math.hypot(h.x - avoid[0], h.y - avoid[1]) < .15) w *= .02;
+      if (bugs.some((o) => o !== b && (o.perch === h || o.target === h))) w *= .05;
+      if (w > bw) { bw = w; best = h; }
+    }
+    return bw > .02 ? best : null;
+  };
+  /** where on its flower it sits now (before the flower's sway: the GPU adds that) */
+  const perchAt = (b: Bug, h: Head): V3 => {
+    const n = h.n, a: V3 = Math.abs(n[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
+    let t1: V3 = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]];
+    const l = Math.hypot(...t1); t1 = [t1[0] / l, t1[1] / l, t1[2] / l];
+    const t2: V3 = [n[1] * t1[2] - n[2] * t1[1], n[2] * t1[0] - n[0] * t1[2], n[0] * t1[1] - n[1] * t1[0]];
+    const c = Math.cos(b.ca) * b.cr * h.size, s = Math.sin(b.ca) * b.cr * h.size, lift = KINDS[b.kind].lift;
+    return [h.x + n[0] * lift + t1[0] * c + t2[0] * s, h.y + n[1] * lift + t1[1] * c + t2[1] * s, h.z + n[2] * lift + t1[2] * c + t2[2] * s];
+  };
+  const make = (kind: number, p: V3): Bug => ({
+    kind, p, v: [0, 0, 0], heading: r() * 6.283, size: KINDS[kind].size * (.9 + .2 * r()), seed: r(),
+    state: 'fly', target: null, perch: null, attach: 0, timer: 0, ca: r() * 6.283, cr: .3 * r(), wing: 1, phase: r() * 6.283, glide: 0, goal: [...p],
+    left: null, leftP: [...p], leaveK: 0,
+  });
+  const land = (b: Bug, h: Head) => { b.perch = h; b.target = null; b.state = 'perch'; b.timer = butterfly(b.kind) ? 4 + 8 * r() : b.kind === HOVER ? 1.5 + 3 * r() : 2 + 5 * r(); b.cr = butterfly(b.kind) ? .1 * r() : .04 + .14 * r(); };   // (a bee on the disc)
+  const leaveFlower = (b: Bug, away?: [number, number]) => {
+    if (b.perch) { b.p = perchAt(b, b.perch); b.left = b.perch; b.leftP = [...b.p]; b.leaveK = b.attach; }
+    b.perch = null; b.state = 'fly'; b.attach = 0;
+    const a = away ? Math.atan2(b.p[1] - away[1], b.p[0] - away[0]) + (r() - .5) : r() * 6.283, s = away ? .7 : .15;
+    b.v = [Math.cos(a) * s, Math.sin(a) * s, .12];
+  };
+
+  /** the kinds and how many the flowers in view will feed (the insects); the seeds by the wind */
+  const wanted = (f: LifeFrame) => {
+    const hs = headsIn(f.rect), area = (f.rect[2] - f.rect[0]) * (f.rect[3] - f.rect[1]);
+    const feed = (k: number) => hs.reduce((s, h) => s + h.like[k], 0);
+    const bees = feed(BEE), bumbles = feed(BUMBLE), hovers = feed(HOVER), flutter = feed(WHITE) + feed(BLUE) + feed(COPPER);
+    return {
+      [BEE]: Math.min(7, Math.max(bees > 6 ? 1 : 0, Math.floor(bees / 22 + .5))), [BUMBLE]: Math.min(3, Math.floor(bumbles / 45 + .3)), [HOVER]: Math.min(3, Math.floor(hovers / 38 + .4)),
+      butterflies: Math.min(2, Math.floor(flutter / 90 + .35)),
+      [SEED]: f.wind < .15 ? 0 : Math.min(16, Math.round(area * 7 * Math.min(f.wind, 2))),
+    };
+  };
+
+  return {
+    addTile(key: string, m: Meadow) { tiles.set(key, headsOf(m)); },
+    dropTile(key: string) {
+      const hs = tiles.get(key); if (!hs) return;
+      tiles.delete(key);
+      for (const b of bugs) { if (b.perch && hs.includes(b.perch)) leaveFlower(b); if (b.target && hs.includes(b.target)) b.target = null; }
+    },
+    /** moves it all on by dt; gives the instances to draw and how many */
+    step(f: LifeFrame): { data: Float32Array; count: number } {
+      const { dt, rect, finger } = f, top = Math.min(.72, f.camH - .07);   // (above the tallest heads, 0.66 m)
+      since += dt; spawnWait -= dt; camH = f.camH;
+      const inView = [rect[0] + .02, rect[1] + .02, rect[2] - .02, rect[3] - .02];
+      const fingerV: [number, number] = finger[3] > 0 && lastFinger && dt > 0 ? [(finger[0] - lastFinger[0]) / dt, (finger[1] - lastFinger[1]) / dt] : [0, 0];
+      lastFinger = finger[3] > 0 ? [finger[0], finger[1]] : null;
+
+      // ── how many: newcomers, leavers ──
+      if (!want || since - wantedAt > .5) { want = wanted(f); wantedAt = since; }
+      const have: Record<number, number> = {};
+      for (const b of bugs) if (b.state !== 'leave') { const k = butterfly(b.kind) ? -1 : b.kind; have[k] = (have[k] ?? 0) + 1; }
+      const need: [number, number][] = [[BEE, want[BEE]], [BUMBLE, want[BUMBLE]], [HOVER, want[HOVER]], [-1, want.butterflies], [SEED, want[SEED]]];
+      for (const [k, n] of need) {
+        const h = have[k] ?? 0;
+        if (h > n) { const b = bugs.find((x) => (butterfly(x.kind) ? -1 : x.kind) === k && x.state !== 'leave' && x.state !== 'perch'); if (b) { b.state = 'leave'; b.target = null; b.perch = null; } }
+        if (h >= n || (spawnWait > 0 && k !== SEED && since > 1.5)) continue;
+        const kind = k === -1 ? [WHITE, BLUE, COPPER][Math.floor(r() * 3)] : k;
+        // (at the start, already here, on the flowers or in the air; after, coming in from beyond the edge: the
+        // seeds from upwind)
+        const early = since < 1.5;
+        if (kind === SEED) {
+          const [x0, y0, x1, y1] = rect, d = f.windDir;
+          const p: V3 = early ? [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0), .3 + .25 * r()]
+            : Math.abs(d[0]) > Math.abs(d[1]) ? [d[0] > 0 ? x0 - .1 : x1 + .1, y0 + r() * (y1 - y0), .3 + .25 * r()] : [x0 + r() * (x1 - x0), d[1] > 0 ? y0 - .1 : y1 + .1, .3 + .25 * r()];
+          bugs.push(make(SEED, p));
+        } else if (early) {
+          const b = make(kind, [rect[0] + r() * (rect[2] - rect[0]), rect[1] + r() * (rect[3] - rect[1]), .3]);
+          const h = pick(b, rect, 1); if (!h) continue;
+          bugs.push(b);
+          if (r() < .7) { land(b, h); b.attach = 1; b.timer *= r(); } else { b.target = h; b.p = [h.x + (r() - .5) * .2, h.y + (r() - .5) * .2, Math.min(top, h.z + .05)]; }
+        } else {
+          const e = r() * 4, x0 = rect[0] - .12, x1 = rect[2] + .12, y0 = rect[1] - .12, y1 = rect[3] + .12;
+          const p: V3 = e < 1 ? [x0, y0 + r() * (y1 - y0), .3] : e < 2 ? [x1, y0 + r() * (y1 - y0), .3] : e < 3 ? [x0 + r() * (x1 - x0), y0, .3] : [x0 + r() * (x1 - x0), y1, .3];
+          const b = make(kind, p); b.target = pick(b, rect, .6);
+          if (!b.target) continue;
+          bugs.push(b); spawnWait = .6 + r();
+        }
+      }
+
+      // ── each moves on ──
+      const disturbed = (x: number, y: number) => {
+        if (finger[3] > 0 && Math.hypot(x - finger[0], y - finger[1]) < finger[2] * 2.2) return true;
+        const l = f.lean(x, y); return Math.hypot(l[0], l[1]) > .3;
+      };
+      for (const b of bugs) {
+        const K = KINDS[b.kind];
+        if (b.kind === SEED) {
+          // (the wind, a little turbulence, buoyant: sinking slowly, lifted in a gust; stirred by a finger)
+          const w = windAt(b.p[0], b.p[1], f.time, f.windDir, f.wind), g = Math.hypot(w[0], w[1]);
+          const tx = w[0] * .32 + (vnoise(b.seed * 50 + f.time * .7, 3) - .5) * .06, ty = w[1] * .32 + (vnoise(7, b.seed * 50 + f.time * .7) - .5) * .06;
+          const k = 1 - Math.exp(-dt * 2.5);
+          b.v[0] += (tx - b.v[0]) * k; b.v[1] += (ty - b.v[1]) * k;
+          b.v[2] += ((g - .6) * .08 - .004 + (vnoise(b.seed * 90, f.time * .5) - .5) * .08 - b.v[2]) * k;
+          if (finger[3] > 0) { const d = Math.hypot(b.p[0] - finger[0], b.p[1] - finger[1]), s = Math.max(0, 1 - d / .14) * finger[3]; b.v[0] += fingerV[0] * s * dt * 6; b.v[1] += fingerV[1] * s * dt * 6; b.v[2] += s * dt * 1.5; }
+          for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * dt;
+          if (b.p[2] < .3) b.v[2] += (.3 - b.p[2]) * dt * 8;   // (over the plants, mostly)
+          b.p[2] = Math.min(b.p[2], top);
+          b.heading += dt * (b.seed - .5) * .8;
+          continue;
+        }
+        b.phase += dt;
+        if (b.state === 'perch' && b.perch) {
+          b.attach = Math.min(1, b.attach + dt * 5);
+          b.timer -= dt;
+          // (a bee crawls round the disc, turning; a butterfly basks, opening and closing its wings)
+          if (!butterfly(b.kind)) { b.ca += dt * (vnoise(b.seed * 40, b.phase * .8) - .5) * 3; b.heading += dt * (vnoise(b.seed * 70, b.phase * .6) - .5) * 4; }
+          else b.wing = .25 + .9 * smooth(.3, .9, Math.sin(b.phase * .7 + b.seed * 6) * .5 + .5) * (b.attach);
+          if (disturbed(b.perch.x, b.perch.y)) { leaveFlower(b, [finger[0], finger[1]]); b.state = 'flee'; b.timer = .6 + .8 * r(); continue; }
+          if (b.timer <= 0) { const h = pick(b, inView, b.kind === BUMBLE ? .15 : .25); leaveFlower(b); b.target = h; if (!h) b.state = b.kind === HOVER ? 'hover' : 'leave'; b.timer = 1 + 2 * r(); b.goal = [b.p[0], b.p[1], Math.min(top, b.p[2] + .04)]; }
+          continue;
+        }
+        b.leaveK = Math.max(0, b.leaveK - dt * 4); b.attach = 0;
+        if (b.state === 'flee') {
+          b.timer -= dt;
+          if (b.timer <= 0) { b.state = 'fly'; b.target = pick(b, inView, .4, finger[3] > 0 ? [finger[0], finger[1]] : undefined); if (!b.target) b.state = 'leave'; }
+        }
+        // where it is going
+        let goal: V3, speed = K.speed, accel = 3.5;
+        if (b.state === 'leave') {
+          const cx = (rect[0] + rect[2]) / 2, cy = (rect[1] + rect[3]) / 2, a = Math.atan2(b.p[1] - cy, b.p[0] - cx);
+          goal = [b.p[0] + Math.cos(a), b.p[1] + Math.sin(a), Math.min(top, .45)];
+        } else if (b.state === 'hover') {
+          // (a hoverfly hangs in the air, turning now and then; then darts somewhere else, or to a flower)
+          b.timer -= dt; goal = b.goal; speed = .25; accel = 9;
+          if (b.timer <= 0) {
+            if (r() < .45) { b.target = pick(b, inView, .2); if (b.target) b.state = 'fly'; }
+            if (b.state === 'hover') { const a = r() * 6.283, d = .05 + .12 * r(); b.goal = [b.p[0] + Math.cos(a) * d, b.p[1] + Math.sin(a) * d, Math.min(top, .2 + .3 * r())]; b.timer = .8 + 2 * r(); b.heading += (r() - .5) * 2; }
+          }
+        } else if (b.state === 'flee') goal = [b.p[0] + b.v[0], b.p[1] + b.v[1], Math.min(top, b.p[2] + .1)], speed = K.speed * 2;
+        else if (b.target) { const t = perchAt(b, b.target); goal = t; }
+        else { b.target = pick(b, inView, .4); if (!b.target) b.state = b.kind === HOVER ? 'hover' : 'leave'; goal = b.goal; }
+        const dx = goal[0] - b.p[0], dy = goal[1] - b.p[1], dz = goal[2] - b.p[2], d = Math.hypot(dx, dy, dz);
+        if (b.state === 'fly' && b.target) {
+          // (cruising a little above the flowers, down to the one it is making for; slowing to land)
+          const cruise = Math.min(top, goal[2] + Math.min(.08, d * .4));
+          if (b.kind === HOVER && d < .06 && d > .02 && r() < dt * 2) { b.state = 'hover'; b.goal = [b.p[0], b.p[1], b.p[2]]; b.timer = .5 + 1.2 * r(); }
+          speed *= Math.min(1, .25 + d / .06);
+          if (d < .004 + (butterfly(b.kind) ? .004 : 0)) { land(b, b.target); continue; }
+          const vz = (d < .05 ? dz : cruise - b.p[2]) * 4;
+          let ux = dx / (d + 1e-6), uy = dy / (d + 1e-6);
+          // (a bee's flight zigzags; a butterfly's wanders and loops)
+          const wob = butterfly(b.kind) ? 1.6 * Math.sin(b.phase * 1.3 + b.seed * 9) + 1.2 * (vnoise(b.seed * 30, b.phase * .9) - .5) : .5 * Math.sin(b.phase * 6 + b.seed * 9);
+          const wa = wob * Math.min(1, d / .08), c = Math.cos(wa), s = Math.sin(wa); [ux, uy] = [ux * c - uy * s, ux * s + uy * c];
+          const k = 1 - Math.exp(-dt * accel);
+          b.v[0] += (ux * speed - b.v[0]) * k; b.v[1] += (uy * speed - b.v[1]) * k; b.v[2] += (vz - b.v[2]) * k;
+          b.attach = Math.max(0, 1 - d / .035);
+        } else {
+          const k = 1 - Math.exp(-dt * accel), sp = Math.min(speed, d * 6);
+          const jit = b.state === 'hover' ? [(vnoise(b.seed * 13, b.phase * 3) - .5) * .02, (vnoise(b.phase * 3, b.seed * 17) - .5) * .02] : [0, 0];
+          b.v[0] += (dx / (d + 1e-6) * sp + jit[0] - b.v[0]) * k; b.v[1] += (dy / (d + 1e-6) * sp + jit[1] - b.v[1]) * k; b.v[2] += (dz / (d + 1e-6) * sp - b.v[2]) * k;
+        }
+        for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * dt;
+        b.p[2] = Math.min(top, Math.max(.05, b.p[2]));
+        if (b.state === 'hover' && Math.hypot(b.v[0], b.v[1]) < .08) { /* (hanging: keeps its heading) */ }
+        else { const h = Math.atan2(b.v[1], b.v[0]), dh = Math.atan2(Math.sin(h - b.heading), Math.cos(h - b.heading)); b.heading += dh * Math.min(1, dt * (butterfly(b.kind) ? 4 : 10)); }
+        // (a butterfly flaps in bursts and glides between; the others' wings are a blur)
+        if (butterfly(b.kind)) {
+          b.glide -= dt; if (b.glide < -.5 - r() * .6) b.glide = .2 + .5 * r();
+          b.wing = b.glide > 0 ? .35 + .1 * Math.sin(b.phase * 3) : .8 + .75 * Math.sin(b.phase * 55 + b.seed * 6);
+          b.p[2] += Math.sin(b.phase * 55) * .0006;
+        } else b.wing = 1;
+      }
+      // ── gone beyond the edge, or too many ──
+      const far = [rect[0] - .35, rect[1] - .35, rect[2] + .35, rect[3] + .35];
+      for (let i = bugs.length - 1; i >= 0; i--) { const p = bugs[i].p; if (p[0] < far[0] || p[0] > far[2] || p[1] < far[1] || p[1] > far[3]) bugs.splice(i, 1); }
+      while (bugs.length > 64) bugs.shift();
+
+      let n = 0;
+      for (const b of bugs) {
+        // (on a flower, or arriving at one, or still leaving one: blended toward that flower as it sways)
+        const leaving = !b.perch && b.left && b.leaveK > b.attach;
+        const h = b.perch ?? (leaving ? b.left : b.target), k = b.perch ? b.attach : leaving ? b.leaveK : b.target ? b.attach : 0;
+        const o = n * LIFE, pp = b.perch ? perchAt(b, b.perch) : leaving ? b.leftP : b.target ? perchAt(b, b.target) : b.p;
+        out.set([b.p[0], b.p[1], b.p[2], b.heading, b.kind, b.perch || butterfly(b.kind) ? b.wing : 1, k, b.size, pp[0], pp[1], pp[2], b.seed], o);
+        if (b.perch && !butterfly(b.kind)) out[o + 5] = 0;
+        out.set(h ? h.pl : [b.p[0], b.p[1], 0, 1e3], o + 12);
+        n++;
+      }
+      return { data: out, count: n };
+    },
+    /** how many of each, and how many on a flower */
+    census() {
+      const c: Record<string, number> = Object.fromEntries(LIFE_NAMES.map((k) => [k, 0]));
+      for (const b of bugs) c[LIFE_NAMES[b.kind]]++;
+      return { ...c, perched: bugs.filter((b) => b.perch).length, at: bugs.map((b) => { const p = b.perch ? perchAt(b, b.perch) : b.p; return [LIFE_NAMES[b.kind], +p[0].toFixed(3), +p[1].toFixed(3), +p[2].toFixed(3), b.state]; }) };
+    },
+  };
+}
+export type Life = ReturnType<typeof createLife>;

@@ -3,7 +3,8 @@
  * into an antialiased frame with alpha-to-coverage (so a leaf's or a petal's outline is smooth and a hair-thin needle
  * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map.
  */
-import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, VIGNETTE_FS, VIGNETTE_VS } from './shaders';
+import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, VIGNETTE_FS, VIGNETTE_VS } from './shaders';
+import { LIFE } from './life';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
 
 type M4 = Float32Array;
@@ -47,7 +48,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(`meadow program: ${gl.getProgramInfoLog(p)}`);
     return p;
   };
-  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), ground: compile(GROUND_VS, GROUND_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS) };
+  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS) };
 
   // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
   // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
@@ -102,6 +103,16 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const groundVao = gl.createVertexArray()!; gl.bindVertexArray(groundVao);
   const qb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quad), gl.STATIC_DRAW);
   for (const p of [programs.ground, programs.vignette]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
+  gl.bindVertexArray(null);
+
+  // ── life (life.ts): a card for each insect and seed, its instances rewritten each frame ──
+  const lifeVao = gl.createVertexArray()!, lifeInst = gl.createBuffer()!;
+  let lifeCount = 0;
+  gl.bindVertexArray(lifeVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+  { const l = gl.getAttribLocation(programs.life, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst); gl.bufferData(gl.ARRAY_BUFFER, 64 * LIFE * 4, gl.DYNAMIC_DRAW);
+  ['aA', 'aB', 'aC', 'aP'].forEach((n, i) => { const l = gl.getAttribLocation(programs.life, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, LIFE * 4, i * 16); gl.vertexAttribDivisor(l, 1); });
   gl.bindVertexArray(null);
 
   // ── the shadow map ──
@@ -159,6 +170,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, n, gl.RGBA, gl.FLOAT, texels);
       gl.activeTexture(gl.TEXTURE0);
       fieldAt = [corner[0], corner[1], size];
+    },
+    /** this frame's insects and seeds (life.ts) */
+    setLife(data: Float32Array, count: number) {
+      lifeCount = Math.min(count, 64);
+      if (lifeCount) { gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, lifeCount * LIFE); }
     },
     /** a tile's plants, put on the GPU (replacing any under the same key) */
     addTile(key: string, m: Meadow) {
@@ -233,6 +249,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
             gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); draws++;
           }
         }
+        if (lifeCount) { common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
       };
       // the sun's pass: depth only
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFb); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);

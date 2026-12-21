@@ -4,17 +4,20 @@
  * (brush.ts). Two fingers wander over it (it goes on as far as you go) and pinch to come closer or stand back; brushing
  * near the edge of the screen wanders that way too.
  *
- * The meadow is grown in tiles of half a metre as they come into view (meadow.ts, each tile seeded by where it is, the
+ * The meadow is grown in tiles of 25 cm as they come into view (meadow.ts, each tile seeded by where it is, the
  * drifts running on across them), a couple a frame, ahead of the edge of the screen.
+ *
+ * Bees, hoverflies and butterflies work the flowers, and seeds drift over on the wind (life.ts).
  *
  * Query: seed (the meadow), wind (0 … 3, how hard it blows, default 1), cam (the camera's height, metres, default 1.6),
  * x, y (where it looks, metres), still (time held, for pictures), t (seconds, the moment held or started from),
  * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
- * lab index's quiet card).
+ * lab index's quiet card), life (0: no insects or seeds).
  */
 import { ecology, growMeadow, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView, type View } from './render';
 import { createField, FIELD_N } from './brush';
+import { createLife } from './life';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
@@ -23,6 +26,7 @@ const wind = Math.max(0, Math.min(3, num('wind', 1)));
 const still = params.has('still');
 const preview = params.has('preview');
 const t0 = num('t', 0);
+const lively = num('life', 1) !== 0;
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const R = createRenderer(canvas);
@@ -93,7 +97,7 @@ else {
   }
   function grow(i: number, j: number) {
     const m = growMeadow(seed, [i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE], preview ? .6 : 1, [i, j]);
-    R!.addTile(keyOf(i, j), m);
+    R!.addTile(keyOf(i, j), m); life.addTile(keyOf(i, j), m);
     counts.set(keyOf(i, j), { blades: m.nBlades, leaves: m.nLeaves, heads: m.nHeads, census: m.census });
   }
   /** this frame's tiles: the missing nearest grown (all of them when nothing is drawn yet, or time is held). (Looking
@@ -109,7 +113,7 @@ else {
     else if (!missing.length) { const next = missingC[0] ?? tilesFor(rect, .6).find((t) => !R!.hasTile(t.key)); if (next) grow(next.i, next.j); }
     if (counts.size > 360) {
       const keep = new Set(tilesFor(rect, 1.2).map((t) => t.key));
-      for (const k of R!.tileKeys()) if (!keep.has(k)) { R!.dropTile(k); counts.delete(k); }
+      for (const k of R!.tileKeys()) if (!keep.has(k)) { R!.dropTile(k); life.dropTile(k); counts.delete(k); }
     }
     return { rect, keys: want.map((t) => t.key), shown: want.map((t) => tileView(t.i, t.j)), casters: casters.map((t) => t.key) };
   }
@@ -119,6 +123,7 @@ else {
   // near the edge of the screen wanders that way. A mouse: right button (or shift) wanders, the wheel zooms (a
   // trackpad's two-finger scroll wanders, its pinch zooms), passing over stirs the plants a little. ──
   const field = createField();
+  const life = createLife(seed);
   const pointers = new Map<number, { x: number; y: number }>();
   /** what the pointers are doing: brushing, wandering (until all are lifted), or nothing */
   let mode: 'none' | 'brush' | 'wander' = 'none', brushAt: [number, number] | null = null, brushId = -1;
@@ -246,7 +251,15 @@ else {
     }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h };
     const { rect, keys, shown, casters } = tilesNow();
-    try { draws = R!.draw(view, { time, wind: wind * (.85 + .15 * Math.sin(time * .2)), windDir: dirAt(time), finger }, shown, casters, rect); }
+    // (the insects and the seeds; time held, they are let live five seconds first, so they are about their business)
+    const gust = wind * (.85 + .15 * Math.sin(time * .2));
+    if (lively && !preview) {
+      const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect, camH: cam.h, finger, wind: gust, windDir: dirAt(t), lean: field.leanAt });
+      let got = lifeAt(time, still ? 0 : dt);
+      if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
+      R!.setLife(got.data, got.count);
+    }
+    try { draws = R!.draw(view, { time, wind: gust, windDir: dirAt(time), finger }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
     // closer and fewer plants are in view: more, back up to the screen's own)
@@ -260,6 +273,7 @@ else {
     window.__meadow = {
       ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length, draws, mode, touched: field.energy,
       parts: { blades: drawn.reduce((s, c) => s + c.blades, 0), leaves: drawn.reduce((s, c) => s + c.leaves, 0), heads: drawn.reduce((s, c) => s + c.heads, 0) },
+      life: life.census(),
       census: Object.fromEntries(SPECIES_NAMES.map((n) => [n, drawn.reduce((s, c) => s + c.census[n], 0)])),
     };
     if (!still || frames < 4) requestAnimationFrame(frame);
