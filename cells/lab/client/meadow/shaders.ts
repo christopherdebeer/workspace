@@ -714,7 +714,7 @@ void main() {
   vec2 f = vec2(cos(aA.w), sin(aA.w)), l = vec2(-f.y, f.x);
   float S = aB.x > 2.5 && aB.x < 5.5 ? 1.2 : 1.;     // (a butterfly's wings reach past its card)
   vec3 P = c + vec3((f * aV.x + l * aV.y) * aB.w * S, 0.);
-  vec4 cc = uVP * vec4(c + vec3(0, 0, .003), 1.);
+  vec4 cc = uVP * vec4(c + vec3(0, 0, .003 + aB.w * aB.z), 1.);   // (on a flower: above all of its disc, domed and tilted)
   vDepth = cc.z / cc.w * .5 + .5;
   vW = P; vUV = aV * S; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f;
   gl_Position = uVP * vec4(P, 1.);
@@ -733,6 +733,39 @@ void over(inout vec3 col, inout vec3 nl, inout float a, vec3 c2, vec3 n2, float 
 // (colours given as seen, sRGB: the light here is linear)
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
 float smax(float a, float b, float k) { float h = clamp(.5 + .5 * (a - b) / k, 0., 1.); return mix(b, a, h) + k * h * (1. - h); }
+float segD(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+// fur over an ellipse at c, radii r: hairs len long out from its middle, dens of them round it. Gives its cover (a
+// hairy edge) and the strands' light (0 … 1)
+vec2 furOf(vec2 q, vec2 c, vec2 r, float len, float dens, float seed) {
+  vec2 d = (q - c) / r; float th = atan(d.y, d.x), rr = length(d);
+  float f = vnoise(vec2(th * dens, rr * 7.) + seed), f2 = vnoise(vec2(th * dens * .2, rr * 2.) + seed * 3.);
+  float e = (rr - 1.) * min(r.x, r.y) - len * (.65 * f2 + .35 * f);
+  // (on top, the hairs lie back along it, out a little at its sides)
+  vec2 lie = vec2(d.y * (1. + .3 * abs(d.x)) * dens * .4, d.x * 3.);
+  float fl = vnoise(lie + seed), fw = fwidth(lie.x);
+  return vec2(cover(e), mix(mix(fl, f, smoothstep(.75, 1., rr)), .5, clamp(fw - .5, 0., 1.)));
+}
+// a bee's or fly's wing from root, pointing along ang, length L, width W: its edge distance (card units), how far
+// along it (0 root … 1 tip) and across (-1 its back edge … 1 its front)
+vec3 beeWing(vec2 p, vec2 root, float ang, float L, float W) {
+  vec2 d = rot(p - root, -ang), e = vec2(d.x / L * 2. - 1., -d.y / W);
+  return vec3((length(e) - 1.) * W, d.x / L, e.y);
+}
+// its veins: P along (card units) and across (-1 … 1); a few cells near the front, the dark stigma
+float beeVeins(vec2 P, float L, bool fore) {
+  float v = 0., W = fore ? .18 : .13, px = fwidth(P.x) + fwidth(P.y) * W;
+  for (int i = 0; i < 13; i++) {
+    vec4 s = fore ? vec4[13](vec4(0, .82, .62, .8), vec4(0, .45, .45, .45), vec4(.45, .45, .62, .8), vec4(.62, .8, .88, .5), vec4(.45, .45, .88, .5),
+                             vec4(0, .05, .42, .1), vec4(.42, .1, .45, .45), vec4(.42, .1, .72, .05), vec4(.56, .47, .6, .08), vec4(.68, .48, .72, .06),
+                             vec4(0, -.4, .5, -.35), vec4(.42, .1, .5, -.35), vec4(.5, -.35, .7, .05))[i]
+                  : vec4[13](vec4(0, .6, .55, .55), vec4(0, 0, .4, 0), vec4(.4, 0, .55, .55), vec4(0, -.45, .45, -.4), vec4(-9), vec4(-9), vec4(-9), vec4(-9),
+                             vec4(-9), vec4(-9), vec4(-9), vec4(-9), vec4(-9))[i];
+    vec2 A = s.xy * vec2(L, W), B = s.zw * vec2(L, W);
+    v = max(v, (1. - smoothstep(.0045, .0045 + px, segD(vec2(P.x, P.y * W), A, B))) * clamp(.0045 / px + .3, .3, 1.));
+  }
+  if (fore) v = max(v, smoothstep(.02, .0, length((vec2(P.x, P.y * W) - vec2(.6 * L, .78 * W)) / vec2(2.5, 1.)) - .012));   // (the stigma)
+  return v;
+}
 // a butterfly's wing, its root at the origin: w = its outer corners (the front one, then the back: a forewing's apex
 // and tornus), its outer edge an arc between them bowed out by h, its front edge bowed by bow, its corners rounded by
 // k. Gives its edge distance (card units); st: across it (0 front … 1 back) and out (0 root … 1 its edge); e: the
@@ -780,44 +813,88 @@ void main() {
   vec3 col = vec3(0), nl = vec3(0, 0, 1); float a = 0., gloss = .3, trans = 0.;
   float grain = vnoise(q * 38. + vSeed * 50.);
   if (k < 2.5) {
-    // ── bees and hoverflies: wings (a blur flying; folded over the back, or held out, sitting), then the body ──
-    bool hover = k > 1.5, bumble = k > .5 && k < 1.5, flying = vWing > .5;
+    // ── bees and hoverflies: the legs under it all, then the abdomen in its bands, the thorax and head in fur, the
+    // eyes, the antennae; over them the wings, clear with their veins (folded over the back, or held out, sitting;
+    // a blur, flying) ──
+    bool hover = k > 1.5, bumble = k > .5 && k < 1.5, honey = k < .5, flying = vWing > .5;
     vec2 m = vec2(q.x, abs(q.y));
-    float dw;
-    if (flying) dw = ell(m, vec2(.08, .44), vec2(.3, .4));
-    else if (hover) dw = ell(rot(m - vec2(-.08, .3), -.55), vec2(0), vec2(.42, .14));
-    else dw = ell(rot(m - vec2(-.2, .1), -.18), vec2(0), vec2(.42, .12));
-    float aw = cover(dw) * (flying ? .22 * (1. - .6 * length((m - vec2(.08, .44)) / vec2(.3, .4))) : .42);
-    float vein = flying ? 0. : smoothstep(.03, 0., abs(fract((m.x + m.y * .4) * 6.) - .5) * .17);
-    col = vec3(.6, .63, .65) * (1. - .3 * vein); a = aw; gloss = .9; trans = .7;
-    vec2 ra = bumble ? vec2(.42, .3) : hover ? vec2(.46, .17) : vec2(.4, .21), rt = bumble ? vec2(.22, .25) : vec2(.2, .19);
-    vec2 ca = vec2(-.3, 0), ct = vec2(.17, 0), ch = vec2(.5, 0), rh = hover ? vec2(.13, .19) : vec2(.13, .15);
-    float fuzz = (grain - .5) * (bumble ? .16 : .08);
-    float da = ell(q, ca, ra) + fuzz, dt = ell(q, ct, rt) + fuzz, dh = ell(q, ch, rh);
-    vec3 cab, cth, chd = vec3(.035, .028, .02);
-    float band = fract((q.x - ca.x + ra.x) / (2. * ra.x) * (bumble ? 3. : hover ? 4. : 5.));
-    if (bumble) {
-      cab = q.x < -.58 ? vec3(.75, .72, .62) : band > .45 && band < .8 && q.x > -.3 ? vec3(.7, .52, .12) : vec3(.022, .02, .018);
-      cth = q.x > .25 ? vec3(.68, .5, .11) : vec3(.022, .02, .018);
-    } else if (hover) {
-      cab = (band > .2 && band < .45 && abs(q.y) > .03) ? vec3(.75, .55, .08) : vec3(.025, .02, .012);
-      cth = vec3(.07, .06, .03); chd = vec3(.03, .025, .015);
-    } else {
-      cab = band > .55 ? vec3(.035, .022, .01) : vec3(.42, .24, .06);
-      cth = vec3(.16, .11, .05);
+    vec3 dark = srgb(bumble ? vec3(.05, .045, .04) : hover ? vec3(.06, .05, .03) : vec3(.1, .07, .04));
+    if (!flying) {
+      float dl = min(min(segD(m, vec2(.32, .1), vec2(.4, .27)), segD(m, vec2(.4, .27), vec2(.52, .33))),
+                 min(min(segD(m, vec2(.22, .14), vec2(.24, .38)), segD(m, vec2(.24, .38), vec2(.1, .52))),
+                     min(segD(m, vec2(.1, .14), vec2(-.1, .38)), segD(m, vec2(-.1, .38), vec2(-.42, .46)))));
+      float hl = vnoise(m * 160.);
+      over(col, nl, a, dark * (1.6 + 1.2 * hl), vec3(0, 0, 1), cover(dl - (hover ? .012 : bumble ? .02 : .015) - .006 * hl));
+      if (!hover) {   // (pollen packed on the hind legs)
+        float dp = ell(m, vec2(-.2, .41), vec2(.09, .06)) - .03 * hl;
+        over(col, nl, a, srgb(vec3(.85, .6, .15)) * (.8 + .4 * hl), dome(m, vec2(-.2, .41), vec2(.09, .06)), cover(dp) * (honey ? 1. : .7) * step(.4, hash11(vSeed * 91.)));
+      }
     }
-    cab *= .85 + .3 * grain; cth *= .85 + .3 * grain;
-    over(col, nl, a, cab, dome(q, ca, ra), cover(da));
-    over(col, nl, a, cth, dome(q, ct, rt), cover(dt));
-    // (eyes: a bee's at the sides of its head; a hoverfly's huge, red-brown, meeting on top)
-    vec3 eye = hover ? vec3(.22, .06, .025) : vec3(.02, .017, .014);
-    float de = hover ? ell(vec2(q.x, abs(q.y)), vec2(.5, .08), vec2(.12, .12)) : ell(vec2(q.x, abs(q.y)), vec2(.52, .09), vec2(.08, .06));
-    over(col, nl, a, mix(chd, eye, cover(de)), dome(q, ch, rh), cover(dh));
-    // (folded wings lie over the back)
-    if (!flying) { float wv = cover(dw) * .22; col = mix(col, vec3(.7, .73, .76), wv) * (1. - .35 * vein * cover(dw)); }
-    else col = mix(col, vec3(.85, .88, .9), aw * step(0., -min(min(da, dt), dh)) * .5);
-    gloss = mix(gloss, bumble ? .15 : .35, step(-.01, -min(min(da, dt), dh)));
-    trans = mix(trans, 0., step(-.01, -min(min(da, dt), dh)));
+    // (abdomen: its segments, each its own colour, a band of hair at its front)
+    vec2 ca = vec2(-.3, 0), ra = bumble ? vec2(.44, .31) : hover ? vec2(.46, .2) : vec2(.42, .22);
+    vec2 fa = furOf(q, ca, ra, bumble ? .09 : hover ? .012 : .04, bumble ? 90. : 140., vSeed * 7.);
+    // (along it, its bands curving round its sides, their edges ragged with the hair)
+    float yy = q.y / ra.y, t = clamp((ca.x + ra.x - q.x) / (2. * ra.x) - .06 * yy * yy + (fa.y - .5) * (bumble ? .06 : .02), 0., 1.);
+    float sg = t * (hover ? 4. : 5.5), si = floor(sg), sf = fract(sg);
+    vec3 cab;
+    if (bumble) cab = t < .2 ? vec3(.05) : t < .4 ? vec3(.86, .66, .18) : t < .66 ? vec3(.05) : vec3(.9, .88, .8);
+    else if (hover) {
+      cab = (si < .5 || sf > .75 || (si > .5 && sf > .3 && sf < .4) || t > .9) ? vec3(.06, .045, .02) : vec3(.92, .62, .1);
+      if (si < .5 && m.y > .09) cab = vec3(.8, .55, .12);
+    } else {
+      cab = mix(vec3(.64, .42, .14), vec3(.24, .15, .07), smoothstep(1.5, 3.5, si));
+      cab = mix(cab, vec3(.12, .08, .04), smoothstep(.72, .9, sf));
+      cab = mix(cab, vec3(.72, .6, .42), smoothstep(.3, .1, sf) * step(.5, si) * .45 * (.5 + fa.y));
+    }
+    cab = srgb(cab) * mix(.7, 1.25, fa.y);
+    over(col, nl, a, cab, dome(q, ca, ra), fa.x);
+    // (thorax)
+    vec2 ct = vec2(.17, 0), rt = bumble ? vec2(.22, .25) : hover ? vec2(.2, .19) : vec2(.2, .2);
+    vec2 ft = furOf(q, ct, rt, bumble ? .08 : hover ? .01 : .05, bumble ? 90. : 120., vSeed * 11.);
+    vec3 cth = bumble ? (q.x > .25 + .06 * pow(q.y / rt.y, 2.) + (ft.y - .5) * .05 ? vec3(.86, .66, .18) : vec3(.05)) : hover ? mix(vec3(.2, .16, .07), vec3(.5, .42, .2), smoothstep(.1, .17, m.y) + .5 * smoothstep(.03, .0, abs(m.y - .05))) : vec3(.58, .45, .27);
+    over(col, nl, a, srgb(cth) * mix(.7, 1.25, ft.y), dome(q, ct, rt), ft.x);
+    // (head: a bee's eyes long at its sides, a hoverfly's huge, red-brown, meeting on top)
+    vec2 ch = vec2(.47, 0), rh = hover ? vec2(.14, .2) : vec2(.13, .17);
+    vec2 fh = furOf(q, ch, rh, hover ? .005 : .025, 120., vSeed * 5.);
+    over(col, nl, a, srgb(hover ? vec3(.5, .4, .2) : bumble ? vec3(.06) : vec3(.3, .22, .12)) * mix(.7, 1.2, fh.y), dome(q, ch, rh), fh.x);
+    vec2 ec = hover ? vec2(.47, .1) : vec2(.47, .12), re = hover ? vec2(.13, .11) : vec2(.1, .055);
+    float de = ell(m, ec, re);
+    vec2 fc = m * 420.; float facet = smoothstep(.15, .45, length(fract(fc + vec2(.5 * floor(fc.y), 0.)) - .5));
+    facet = mix(facet, .5, clamp(fwidth(fc.x) - .4, 0., 1.));
+    vec3 eye = (hover ? vec3(.42, .13, .05) : vec3(.07, .06, .05)) * (.8 + .35 * facet);
+    over(col, nl, a, srgb(eye), dome(m, ec, re), cover(de));
+    float eyes = cover(de);
+    // (antennae: a bee's bent at the elbow; a hoverfly's short)
+    float dan = hover ? segD(m, vec2(.6, .02), vec2(.68, .05)) - .012
+                      : min(segD(m, vec2(.58, .035), vec2(.7, .07)), segD(m, vec2(.7, .07), vec2(.8, .2))) - .012;
+    over(col, nl, a, dark * 1.4, vec3(0, 0, 1), cover(dan));
+    float body = a;
+    // (the wings)
+    if (flying) {
+      float dw = ell(m, vec2(.08, .44), vec2(.3, .4));
+      float aw = cover(dw) * .2 * (1. - .6 * length((m - vec2(.08, .44)) / vec2(.3, .4)));
+      over(col, nl, a, vec3(.6, .63, .65), vec3(0, 0, 1), aw);
+    } else {
+      float sp = hover ? .62 : bumble ? .42 : .2;
+      vec3 tint = srgb(bumble ? vec3(.42, .34, .26) : hover ? vec3(.82, .83, .85) : vec3(.74, .71, .66));
+      float mem = bumble ? .26 : hover ? .08 : .12;
+      for (int i = 0; i < 2; i++) {
+        bool fore = i == 1;
+        vec3 w = fore ? beeWing(m, vec2(.22, .1), 3.1416 - sp, hover ? .82 : .8, hover ? .2 : .18)
+                      : beeWing(m, vec2(.14, .1), 3.1416 - sp - .12, .56, .13);
+        float inw = cover(w.x);
+        vec2 P = vec2(w.y * (fore ? .8 : .56), w.z);
+        float vn = beeVeins(P, fore ? .8 : .56, fore) * inw;
+        float irid = vnoise(P * vec2(9., 3.) + vSeed * 9.);
+        vec3 wc = mix(tint, tint * vec3(1.1 + .2 * sin(irid * 9.), 1., 1.1 + .2 * cos(irid * 9.)), .5);
+        wc = mix(wc, srgb(vec3(.22, .16, .1)), vn);
+        float aw = max(inw * mem, vn * (hover ? .35 : .6)) + smoothstep(.0, -.004, w.x) * smoothstep(-.012, -.004, w.x) * .12 * inw;
+        over(col, nl, a, wc, vec3(0, 0, 1), aw);
+      }
+    }
+    gloss = mix(mix(.6, .12, body), .9, step(body, a - .001)) ;
+    gloss = max(gloss, eyes * .8) + (hover ? .3 : 0.) * body;
+    trans = mix(.7, 0., body);
   } else if (k < 5.5) {
     // ── a butterfly: each side a hindwing and the forewing over it, raised by the wing angle (seen from above,
     // narrower as they rise); veins, rows of scales, a fringe; then the furred body, the eyes, the ringed antennae ──
@@ -963,7 +1040,7 @@ void main() {
   vec2 l = vec2(-vF.y, vF.x);
   vec3 wn = normalize(vec3(vF * nl.x + l * nl.y, nl.z));
   vec3 c = shade(col, wn, vW, gloss, trans);
-  o = vec4(tonemap(c), a);
+  o = vec4(tonemap(c), min(1., a * 1.03));   // (so what is solid is wholly so: coverage from alpha leaves holes below 1)
 }`;
 
 /** rocks (rocks.ts): a sphere of points pushed out to the rock's shape (lumps, and a few faces with rounded edges),

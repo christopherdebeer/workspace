@@ -334,9 +334,10 @@ export function createLife(seed: number) {
     },
     /** follow this one (-1: none); where it is now, or null once it has gone */
     hold(id: number) { held = id; },
-    where(id: number): { kind: number; p: V3 } | null {
+    where(id: number): { kind: number; p: V3; depth: number } | null {
       const b = bugs.find((x) => x.id === id);
-      return b ? { kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]] } : null;
+      // (depth: the height it is drawn at, for its nearness: on a flower, above all of the disc (LIFE_VS))
+      return b ? { kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]], depth: .003 + (b.perch ? b.size * b.attach : 0) } : null;
     },
     /** how many of each, and how many on a flower */
     census() {

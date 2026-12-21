@@ -429,7 +429,7 @@ else {
       const r = Math.tan(cam.f / 2) * cam.h * .35, at = mode === 'brush' && brushAt ? brushAt : [cam.x, cam.y];
       focusWant = focusAt(at[0], at[1], r); focusLooked = time;
     }
-    { const w = follow >= 0 ? life.where(follow) : null; if (w) focusWant = w.p[2]; }   // (following: on it)
+    { const w = follow >= 0 ? life.where(follow) : null; if (w) focusWant = w.p[2] + w.depth; }   // (following: on it)
     focus = focus < 0 || still ? focusWant : focus + (focusWant - focus) * (1 - Math.exp(-dt * 3));
     // (the clouds, and the eye opening up under them over a couple of seconds, closing down again in the sun quicker)
     const cloud = cloudsAt(time);
