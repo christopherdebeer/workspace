@@ -18,21 +18,21 @@ const above = f.leanAt(.14, .015), below = f.leanAt(.14, -.015);
 assert.ok(above[1] > .2 && below[1] < -.2, `parted: above ${above[1].toFixed(2)}, below ${below[1].toFixed(2)}`);
 assert.ok(f.awake && f.energy > 0, 'moving');
 // the push spreads beyond the finger's reach (plants touching plants)
-run(f, .25);
+run(f, .6);
 const beyond = Math.hypot(...f.leanAt(.14, .07));
 assert.ok(beyond > .005, `spread beyond its reach (${beyond.toFixed(4)})`);
 // it all springs back, overshooting on the way, and goes to sleep
 let crossed = false; const y0 = f.leanAt(-.1, .015)[1];
 for (let t = 0; t < 1.5; t += dt) { f.step(dt); if (Math.sign(f.leanAt(-.1, .015)[1]) !== Math.sign(y0) && Math.abs(f.leanAt(-.1, .015)[1]) > .002) crossed = true; }
-run(f, 10);
+run(f, 20);
 assert.ok(!f.awake && f.energy === 0, `settled (${f.energy})`);
 assert.deepEqual(f.leanAt(-.05, .015), [0, 0], 'at rest');
 
 // brushed again and again, it stays flattened longer than brushed once
 // (measured once the swing has settled, along the stroke on both sides)
 const settled = (f) => { let s = 0, k = 0; for (let x = -.15; x <= .15; x += .01) for (const y of [-.015, .015]) { s += Math.hypot(...f.leanAt(x, y)); k++; } return s / k; };
-const once = createField(); once.follow(0, 0); stroke(once, -.2, 0, .2, 0); run(once, 1.5);
-const many = createField(); many.follow(0, 0); for (let k = 0; k < 6; k++) stroke(many, k % 2 ? .2 : -.2, 0, k % 2 ? -.2 : .2, 0); run(many, 1.5);
+const once = createField(); once.follow(0, 0); stroke(once, -.2, 0, .2, 0); run(once, 3.5);
+const many = createField(); many.follow(0, 0); for (let k = 0; k < 6; k++) stroke(many, k % 2 ? .2 : -.2, 0, k % 2 ? -.2 : .2, 0); run(many, 3.5);
 const l1 = settled(once), l6 = settled(many);
 assert.ok(l6 > l1 * 1.5, `flattened by brushing again and again (${l6.toFixed(3)} vs ${l1.toFixed(3)})`);
 
@@ -46,4 +46,4 @@ assert.deepEqual(g.leanAt(.1, .015), before, 'kept with its ground');
 // same strokes, same field
 const a = createField(), b = createField(); a.follow(0, 0); b.follow(0, 0); stroke(a, 0, -.1, .05, .1); stroke(b, 0, -.1, .05, .1);
 assert.deepEqual([...a.texels()], [...b.texels()], 'deterministic');
-console.log(`meadow brush ok: parted ±${above[1].toFixed(2)} rad, spread ${beyond.toFixed(3)}, overshoot ${crossed}, flattened ${l6.toFixed(3)} vs ${l1.toFixed(3)} rad 1.5 s after`);
+console.log(`meadow brush ok: parted ±${above[1].toFixed(2)} rad, spread ${beyond.toFixed(3)}, overshoot ${crossed}, flattened ${l6.toFixed(3)} vs ${l1.toFixed(3)} rad 3.5 s after`);

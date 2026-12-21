@@ -21,7 +21,9 @@ export const FIELD_N = 160, FIELD_CELL = .018;
 
 /** the spring of a patch of plants (rad/s), its damping (a fraction of critical), how strongly a patch pulls on its
  *  neighbours, how fast a flattened patch lifts (1/s), how fast brushing flattens it (1/s), the most a plant leans */
-const OMEGA = 2 * Math.PI * .75, ZETA = .4, COUPLE = (OMEGA * 1.45) ** 2, LIFT = 1 / 2.5, SET = 2.5, MAX_LEAN = 1.25;
+const OMEGA = 2 * Math.PI * .32, ZETA = .45, COUPLE = (OMEGA * .7) ** 2, LIFT = 1 / 4, SET = 2.5, MAX_LEAN = 1.25;
+/** how strongly a moving patch drags its neighbours along (1/s): motion spreads, but a gap at rest is not pulled shut */
+const DRAG = 5;
 
 export interface Stroke {
   /** where the finger was and is (metres, at the plants' mid-height) */
@@ -103,8 +105,9 @@ export function createField() {
         const c = j * N + i;
         const l = i > 0 ? c - 1 : c, r = i < N - 1 ? c + 1 : c, d = j > 0 ? c - N : c, u = j < N - 1 ? c + N : c;
         const lapx = (dx[l] + dx[r] + dx[d] + dx[u]) * .25 - dx[c], lapy = (dy[l] + dy[r] + dy[d] + dy[u]) * .25 - dy[c];
-        ax[c] = -OMEGA * OMEGA * (dx[c] - rx[c]) - 2 * ZETA * OMEGA * vx[c] + COUPLE * lapx;
-        ay[c] = -OMEGA * OMEGA * (dy[c] - ry[c]) - 2 * ZETA * OMEGA * vy[c] + COUPLE * lapy;
+        const lvx = (vx[l] + vx[r] + vx[d] + vx[u]) * .25 - vx[c], lvy = (vy[l] + vy[r] + vy[d] + vy[u]) * .25 - vy[c];
+        ax[c] = -OMEGA * OMEGA * (dx[c] - rx[c]) - 2 * ZETA * OMEGA * vx[c] + COUPLE * lapx + DRAG * lvx;
+        ay[c] = -OMEGA * OMEGA * (dy[c] - ry[c]) - 2 * ZETA * OMEGA * vy[c] + COUPLE * lapy + DRAG * lvy;
       }
       e = 0; let ni0 = N, ni1 = -1, nj0 = N, nj1 = -1;
       for (let j = bj0; j <= bj1; j++) for (let i = bi0; i <= bi1; i++) {

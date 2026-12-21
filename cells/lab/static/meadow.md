@@ -82,8 +82,8 @@ The meadow remembers being touched: a field over the ground (160 × 160 cells of
 - **A finger pushes** the plants within its reach (about 34 px on the screen) out to its rim, away from its path, and drags them a little after it.
   - Right under the finger, each plant is pushed from its own root, sharper than the grid.
   - A plant moves aside a few centimetres, however tall: a low leaf by its whole lean, a tall stem curving, its head carried only so far.
-- **Let go**, each patch springs back toward rest, a little underdamped, so it overshoots and settles in a second or two.
-- **Plants touch plants:** each patch pulls on its neighbours, so a disturbance spreads beyond the finger and a wake lingers behind it.
+- **Let go**, and each patch springs back slowly toward rest. The gap holds for about half a second, overshooting a little as the heads swing past, is half closed after a second and a quarter, and is closed after about three seconds.
+- **Plants touch plants:** each patch pulls on its neighbours and is dragged along by their motion, so a disturbance spreads beyond the finger and a wake lingers behind it. A gap at rest is not pulled shut by its neighbours: it closes at its own pace.
 - **Brushed again and again**, the plants stay flattened a while, the flatter the longer, then lift.
 - **Soft plants lag:** each plant leans by the field at its root, softer ones further, and the softest a little behind it, so a heavy head swings after the stem that carries it.
 - **Cost:** only the patch that is moving is stepped (well under a millisecond a frame), and nothing at all once it is still.

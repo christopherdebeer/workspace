@@ -42,7 +42,7 @@ vec4 fieldAt(vec2 p) { vec2 t = (p - uFieldO.xy) / uFieldO.z; return any(lessTha
 uniform vec4 uFinger;    // where a finger is brushing now (x, y), its reach, how hard (0: none)
 vec3 touched(vec4 pl, float z) {
   vec4 f = fieldAt(pl.xy);
-  vec2 b = f.xy - f.zw * (.05 / pl.w);
+  vec2 b = f.xy - f.zw * (.12 / pl.w);
   // (right under the finger, each plant pushed out from it to its rim, from its own root: the grid is coarser)
   vec2 r = pl.xy - uFinger.xy; float d = length(r), R = uFinger.z;
   if (uFinger.w > 0. && d < R * 1.4) {
