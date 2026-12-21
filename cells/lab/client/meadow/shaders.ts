@@ -250,11 +250,235 @@ void main() {
 }`;
 
 /** flowers: a disc (a 5 × 5 grid, cupped), drawn petal by petal */
-export const FLOWER_VS = HEAD + `
+/** the flower heads' petals, shared by the card that draws a small head and the petals that draw a near one */
+export const PETAL_GLSL = `
+// (a head near enough to be uPetalPx pixels across, of a kind big enough, is drawn with its own petals; uLodPx: the
+// main camera's metres per pixel a metre away, in both passes. Higher up it takes more pixels, so fewer are drawn so,
+// each head going over to its card at its own height as the camera rises: none all at once)
+uniform float uLodPx, uPetalPx;
+bool petalled(float sp, float size, float z) { return (sp < 2.5 || sp > 4.5) && 2. * size / (uLodPx * max(uCamH - z, .05)) >= uPetalPx; }
+// species: how many petals, their shape, half-width, the disc's radius, layers of petals (head radii)
+void speciesOf(float sp, out float n, out float shape, out float W, out float D, out float layers) {
+  n = 8.; shape = 0.; W = .37; D = .19; layers = 1.;
+  if (sp > .5 && sp < 1.5) { n = 6.; shape = 1.; W = .36; D = .2; }
+  else if (sp > 1.5 && sp < 2.5) { n = 15.; shape = 2.; W = .16; D = .3; layers = 2.; }
+  else if (sp > 2.5 && sp < 3.5) { n = 5.; shape = 1.; W = .38; D = .2; }
+  else if (sp > 3.5 && sp < 4.5) { n = 5.; shape = 1.; W = .36; D = .22; }
+  else if (sp > 4.5 && sp < 5.5) { n = 5.; shape = 3.; W = .34; D = .13; }
+  else if (sp > 5.5) { n = 13.; shape = 2.; W = .12; D = .34; }
+}
+// petal shapes: 0 obovate with a toothed tip, 1 round, 2 strap, 3 pointed
+float petalD(float along, float across, float L, float W, float shape, float tv) {
+  float t = clamp(along / L, 0., 1.), d;
+  if (shape < .5) {
+    // a wedge from a narrow base, widest near the tip, the tip cut in three teeth
+    float w = (W * pow(t, .85) * sqrt(max(1. - pow(t, 9.), 0.)) + .015) * (1. + .035 * sin(t * 19. + tv * 40.));
+    float x = across / W;
+    d = max(abs(across) - w, along - (L - (.05 + .05 * tv) * (.5 - .5 * cos(x * 9.4 + .3 * sin(tv * 17.))) - .012 * (.5 - .5 * cos(x * 18.8))));
+  } else if (shape < 1.5) d = length(vec2(along - .56 * L, across)) - W;
+  else if (shape < 2.5) {
+    float w = W * smoothstep(-.02, .3, t) * sqrt(max(1. - pow(t, 10.), 0.));
+    d = max(abs(across) - w, along - (L - .05 * (.5 - .5 * cos(across / W * 9.4))));
+  } else {
+    float w = W * pow(max(sin(3.14159 * t), 0.), .65) * (1. - .25 * t);
+    d = max(abs(across) - w, along - L);
+  }
+  return max(d, -along + .02);
+}
+// a bite out of the odd petal's edge, more as it ages
+float bite(float d, float along, float across, float L, float w, float id, vec2 age) {
+  float hb = hash11(id * 8.3);
+  if (hb < .07 + .3 * age.y) { float s = hb > (.035 + .15 * age.y) ? 1. : -1.; d = max(d, w * (.22 + .25 * hash11(id * 5.7)) - length(vec2(along - L * (.4 + .45 * hash11(id * 6.1)), across - s * w * .95))); }
+  return d;
+}
+// petal k of a head (0 … n × layers - 1): its id, the angle it points at, length, half-width, order (where petals
+// overlap the higher lies on top), layer; false if it has fallen. (No head is quite regular: one side's petals a little
+// longer than the other's)
+bool petalOf(float k, float sp, float seed, out float id, out float phi, out float L, out float w, out float ord, out float l) {
+  float n, shape, W, D, layers; speciesOf(sp, n, shape, W, D, layers);
+  l = floor(k / n);
+  float kk = k - l * n, sector = 6.2831853 / n, rot = l * sector * .5, sc = 1. - l * .12;
+  vec2 age = headState(seed);
+  float lop = hash11(seed * 31.) * 6.2831853, lopK = .05 + .1 * hash11(seed * 37.);
+  id = kk + l * 31. + seed * 97.;
+  float jit = (hash11(id) - .5) * .3 * sector;
+  L = (1. - .2 * hash11(id * 1.7 + 3.)) * sc * (1. + lopK * cos(kk * sector - lop)) * age.x * (1. - age.y * .3 * hash11(id * 2.9));
+  w = W * (.85 + .3 * hash11(id * 2.3));
+  phi = kk * sector + jit - rot;
+  ord = hash11(id * 3.7) + (layers > 1.5 ? (1. - l) : 0.);
+  return !(l >= layers || (hash11(id * 6.7) < age.y * .3 && n < 10.));
+}
+// the petals near head point p (radius r, angle a): for each, how far outside it p is (negative: inside), its order,
+// where p is along it (0 base … 1 tip) and across it (in half-widths of the kind), its id. How many
+int petalField(vec2 p, float r, float a, float sp, float seed, out float dist[6], out float ord[6], out float ts[6], out float cs[6], out float ids[6]) {
+  float n, shape, W, D, layers; speciesOf(sp, n, shape, W, D, layers);
+  vec2 age = headState(seed);
+  float sector = 6.2831853 / n; int m = 0;
+  for (float l = 0.; l < 2.; l++) {
+    if (l >= layers) break;
+    float k0 = floor((a + l * sector * .5) / sector + .5);
+    for (float j = -1.; j <= 1.; j++) {
+      float id, phi, L, w, o, ll;
+      bool here = petalOf(mod(k0 + j, n) + l * n, sp, seed, id, phi, L, w, o, ll);
+      float da = a - phi, along = r * cos(da), across = r * sin(da);
+      float d = here ? bite(petalD(along, across, L, w, shape, hash11(id * 4.9)), along, across, L, w, id, age) : 1.;
+      dist[m] = d; ord[m] = o; ts[m] = along / L; cs[m] = across / W; ids[m] = id; m++;
+    }
+  }
+  return m;
+}
+// a head's cup (how its petals rise, × r²: a head still opening rises round it), and how high its disc is domed
+float cupOf(float sp, float seed) {
+  float cup = sp < .5 ? .18 : sp < 1.5 ? .25 : sp < 2.5 ? .05 : sp > 5.5 ? -.08 : .15;
+  return cup + (1. - headState(seed).x) * .9;
+}
+// a near petal's own shape: how high its surface is over the head's plane at s along it, c across (head radii). A
+// shallow saucer of cosmos, their broad petals rippling; a scarlet's crumpled bowl; golden rays arching over at the
+// tips; chamomile's turned down; a purple star. Edges rolled up a little, each petal tilted its own way, stacked in
+// their order; drooping past their best
+float petalZ(float s, float c, float L, float w, float id, float ord, float sp, vec2 age, float cup) {
+  float t = s / L, x = c / w, r2 = s * s + c * c;
+  float tilt = hash11(id * 7.3) - .5, droop = age.y * (.4 + .9 * hash11(id * 2.9));
+  float curl = .05, over = -.03, wave = .01, z0 = 0.;
+  if (sp < .5) { curl = .06; over = .05; wave = .03; z0 = .03 * abs(x) * w * smoothstep(.05, .5, t); }   // (and a shallow crease down the middle)
+  else if (sp < 1.5) { curl = .1; over = -.04; wave = .02; }
+  else if (sp < 2.5) { curl = .04; over = .12; wave = 0.; }
+  else if (sp > 5.5) { curl = .02; over = .3; wave = 0.; }
+  float z = cup * r2 + ord * .016 + tilt * .12 * s;
+  z += curl * x * x * smoothstep(0., .6, t) * w * 2.;
+  z -= over * t * t * L;
+  z += wave * sin(x * 2.2 + t * 5. + id) * smoothstep(.2, 1., t);
+  z -= droop * .35 * t * t;
+  return z + z0;
+}
+// the disc: domed (chamomile's high), standing a little proud of the petals round it
+float discZ(float r, float sp, float D, float cup) {
+  float dome = sp < .5 ? .35 : sp < 1.5 ? .3 : sp < 2.5 ? .4 : sp > 5.5 ? .75 : .2, q = clamp(r / D, 0., 1.);
+  return cup * r * r + .05 + dome * D * pow(1. - q * q, sp > 5.5 ? .7 : 1.);
+}
+// the outline's half-width at s along a petal (head radii), from its shape (petalD's), and how far along it reaches
+float petalHalf(float s, float L, float W, float shape) {
+  float t = s / L;
+  if (shape < .5) return W * pow(clamp(t, 0., 1.), .85) * sqrt(max(1. - pow(clamp(t, 0., 1.), 9.), 0.)) + .015;
+  if (shape < 1.5) { float u = s - .56 * L; return u < 0. ? W : sqrt(max(W * W - u * u, 0.)); }   // (as wide as it gets, back to the base: the round outline turns too quickly there for a straight edge)
+  if (shape < 2.5) return W * smoothstep(-.02, .3, t) * sqrt(max(1. - pow(clamp(t, 0., 1.), 10.), 0.));
+  return W * pow(max(sin(3.14159 * clamp(t, 0., 1.)), 0.), .65) * (1. - .25 * t);
+}
+float petalReach(float L, float W, float shape) { return shape > .5 && shape < 1.5 ? .56 * L + W : L * 1.06; }
+`;
+
+/** how a petal and a disc look, at a point on them */
+export const LOOKS_GLSL = `
+// a fine line at each whole value of v (veins), fading out as the lines close up to under a pixel apart
+float lines(float v, float w) {
+  float f = fwidth(v), d = abs(fract(v + .5) - .5);
+  return (1. - smoothstep(w - f, w + f, d)) * clamp(1.4 - f * 2.2, 0., 1.);
+}
+// how much of a detail of period one in v can be seen (1 when it spans a few pixels, 0 under one)
+float seen(float v) { return clamp(1.6 - fwidth(v) * 3., 0., 1.); }
+// how far into the shade of the petals lying on it this one is
+float contactOf(int k, float dist[6], float ord[6], int m) {
+  float c = 1.;
+  for (int i = 0; i < 6; i++) { if (i >= m || i == k) continue; if (ord[i] > ord[k] && dist[i] > 0.) c = min(c, smoothstep(0., .07, dist[i])); }
+  return c;
+}
+// a petal's look at p: bt along it (0 at its base, 1 at its tip), bc across (-1 … 1), bk its id
+void petalLook(vec2 p, float r, float bt, float bc, float bk, float contact, float sp, float shape, float D, vec2 age, float geo, out vec3 nl, out vec3 alb) {
+    // a petal: cupped toward its tip, edges curling, streaked; deeper at its base. Opening, it rises toward the centre;
+    // past its best, it droops back (some more than others) and curls at the edges
+    // (geo: a petal with its own shape, its cup and curl and droop in its surface: here only what is finer, in its own
+    // frame, along it and across)
+    vec2 rad = mix(p / max(r, 1e-4), vec2(1, 0), geo), perp = vec2(-rad.y, rad.x);
+    float tilt = hash11(bk * 7.3) - .5, droop = age.y * (.4 + .9 * hash11(bk * 2.9));
+    nl = normalize(vec3((rad * (.5 * (bt - .3) + tilt * .25 - (1. - age.x) * 1.6 + droop * bt) + perp * (bc * -.3 * (1. + 2. * age.y) + tilt * .3)) * (1. - geo), 1.));
+    // veins running out from the base, fanning as the petal widens, in a shallow pleat each; a fine grain along them
+    float nv = shape < .5 ? 4.5 : shape < 1.5 ? 5. : shape < 2.5 ? 1.6 : 2.5;
+    float vv = bc * nv / mix(.4, 1., clamp(bt, 0., 1.)) + hash11(bk * 9.1);
+    vv += (vnoise(vec2(vv * .8 + bk, bt * 3.5)) - .5) * .45;   // (veins wander a little)
+    float vein = lines(vv, .07) * smoothstep(.0, .15, bt), sub = lines(vv * 2. + .5, .05) * .5 * smoothstep(.2, .5, bt);
+    float pleat = sin(vv * 6.2831853) * seen(vv) * (.5 + .5 * hash11(floor(vv) + bk));
+    nl = normalize(nl + vec3(perp * pleat * .07, 0.));
+    // (a broad petal is fluted, a ridge or two running out along each side of it; a cosmos's edges are ruffled toward
+    // the tip, rising and falling)
+    if (shape < 1.5) {
+      float fk = smoothstep(.08, .5, bt), flute = cos(bc * 4.7 + hash11(bk * 4.3) * 1.5) * fk;
+      nl = normalize(nl + vec3(perp * flute * .2, 0.));
+      if (sp < .5) {
+        float ruf = sin(bt * 19. + bk * 3.7 + bc * 2.) * smoothstep(.45, 1., abs(bc)) * smoothstep(.3, .85, bt) * seen(bt * 3.);
+        nl = normalize(nl + vec3(rad * ruf * .35, 0.));
+      }
+    }
+    float grain = mix(1., .96 + .08 * vnoise(vec2(vv * 3., bt * 14. + bk)), seen(vv * 3.) * seen(bt * 14.));
+    // (a scarlet's petals are crumpled like tissue, out of the bud: creases running out from the base, catching the
+    // light and losing it)
+    float crumple = 0.;
+    if (sp > .5 && sp < 1.5) {
+      vec2 cq = vec2(bt * 4.5 + bk * 3.1, bc * 2.6 + bk) * 1.6;
+      float c1 = vnoise(cq), c2 = vnoise(cq + vec2(5.2, 1.3)), c3 = vnoise(cq * 2.3 + 3.7), k = seen(cq.x) * smoothstep(.05, .3, bt);
+      nl = normalize(nl + vec3((rad * (c1 - .5) * .8 + perp * ((c2 - .5) * 1.1 + (c3 - .5) * .5)) * k, 0.));
+      crumple = (c2 - .5) * k;
+    }
+    float streak = (.96 + .03 * pleat) * grain * (1. - .16 * vein - .08 * sub) * (.93 + .14 * vnoise(vec2(vv * .9, bt * 2. + bk)));
+    alb = vCol * streak * (.86 + .26 * hash11(bk * 5.1)) * mix(.45, 1., contact);
+    alb *= 1. - .18 * smoothstep(.75, 1., abs(bc)) * (1. - bt * .5);   // thinner, darker edges
+    // (the veins a deeper shade of the petal's colour; a white petal's barely)
+    alb = mix(alb, alb * alb * 1.6, (vein * .45 + sub * .2) * (1. - smoothstep(.6, .85, min(alb.r, min(alb.g, alb.b)))));
+    alb *= 1. + crumple * .25;
+    // (a white petal is not paper-white: it is thin, and lets much of the light through)
+    alb *= mix(1., .8, smoothstep(.55, .9, min(alb.r, min(alb.g, alb.b))));
+    if (sp < .5) alb = mix(alb * alb * 1.4, alb, smoothstep(.0, .35, bt));                        // cosmos: a deeper eye (white stays white)
+    if (sp > 1.5 && sp < 2.5) alb = mix(alb * vec3(1., .6, .35), alb, smoothstep(.0, .45, bt)); // golden: orange to the base
+    if (sp > 4.5 && sp < 5.5) alb = mix(vec3(.85, .8, .95), alb, smoothstep(.0, .3, bt));      // purple: pale throat
+    alb *= mix(.62, 1., smoothstep(D, D + .2, r));   // in the disc's shade
+    // (past its best: paler, papery, browning from the tips and edges; opening, a deeper colour)
+    float lum = dot(alb, vec3(.3, .59, .11));
+    alb = mix(alb, vec3(lum) * vec3(1.05, .97, .82), age.y * .45);
+    alb = mix(alb, vec3(.3, .2, .09) * (.8 + .4 * hash11(bk * 3.3)), age.y * smoothstep(.55, 1., max(abs(bc), bt * .9)) * .75);
+    alb *= mix(.82, 1., age.x);
+}
+// the disc's look at p
+void discLook(vec2 p, float r, float a, float sp, float D, float geo, out vec3 nl, out vec3 alb) {
+    // the disc: domed, packed with florets on the sunflower's lattice: 13 spirals one way and 21 the other, on equal-area
+    // coordinates (angle, radius²), so each floret has the same room. The outer florets are open, five-lobed stars with
+    // a dark tube of anthers; the inner ones are closed buds. (Fading to their average as they shrink under a pixel.)
+    float q = r / D, s2 = q * q, th = a / 6.2831853;
+    float A = sp < .5 || (sp > .5 && sp < 1.5) ? 4. : sp > 1.5 && sp < 2.5 ? 5. : sp > 5.5 ? 6. : 3., N = 13. * A + 21. * A;
+    vec2 uv = vec2(13. * th + A * s2, 21. * th - A * s2), cell = floor(uv + .5), f = uv - cell;
+    // (the floret's own offset, back in the disc's plane, in floret radii)
+    float dth = (A * f.x + A * f.y) / N, ds = (21. * f.x - 13. * f.y) / N, fr = sqrt(1. / N);
+    vec2 rad = p / max(r, 1e-4), perp = vec2(-rad.y, rad.x);
+    vec2 lp = (rad * ds / (2. * max(q, .08)) + perp * 6.2831853 * q * dth) / fr;
+    float h = hash12(cell + vSeed * 13.);
+    // (each floret a little off its place in the lattice, and of its own size: a mound of them, not a pattern)
+    lp += (vec2(hash12(cell + 1.3), hash12(cell + 5.9)) - .5) * .45;
+    float fl = length(lp) / (.85 + .3 * hash12(cell + 9.2)), det = seen(uv.x) * smoothstep(.1, .25, q);
+    float open = smoothstep(.45, .8, q + (h - .5) * .2);
+    float star = .64 + .08 * cos(5. * atan(lp.y, lp.x) + h * 6.28) * open;
+    float bump = sqrt(max(1. - fl * fl / (star * star * 1.3), 0.));
+    nl = normalize(vec3(p / D * .7 * q * (1. - geo), 1.));
+    nl = normalize(nl + vec3(lp / max(fl, 1e-3) * (1. - bump) * 1.3, 0.) * det);
+    // (no two florets stand quite alike: each leans a little its own way)
+    nl = normalize(nl + vec3(vec2(hash12(cell + 3.1) - .5, hash12(cell + 7.7) - .5) * .5 * det, 0.));
+    vec3 avg = vCol2 * .85;
+    vec3 flo = vCol2 * mix(1.05, .78, open * smoothstep(.0, .35, 1. - fl)) * (.88 + .24 * h);
+    if (sp < .5) flo = mix(flo, mix(vec3(.45, .25, .04), vec3(.05, .035, .02), step(.4, h)), open * smoothstep(.32, .08, fl)); // cosmos: the anther tube, black-tipped in many
+    if (sp > .5 && sp < 1.5) flo = mix(flo, vec3(.9, .78, .25), step(.82, h) * smoothstep(.6, .2, fl) * smoothstep(.5, .8, q)); // scarlet: pollen
+    if (sp > 1.5 && sp < 2.5) flo = mix(flo, vec3(.35, .15, .04), open * smoothstep(.3, .0, fl));                          // golden: dark tubes
+    if (sp > 5.5 || (sp > 1.5 && sp < 2.5) || sp < .5) flo = mix(flo, flo * vec3(.85, 1., .55), smoothstep(.3, .0, q) * .5); // buds greener at the heart
+    flo *= mix(.35, 1., smoothstep(1.1, .5, fl / star)) * mix(.78, 1.08, bump);   // the dark between florets; each a little rounded
+    alb = mix(avg, flo, det);
+    if (sp > .5 && sp < 1.5) alb = mix(alb, vec3(.85, .75, .2), smoothstep(.75, .95, q) * .35);
+    if (sp > 2.5 && sp < 3.5) alb = mix(vec3(.95, .95, .9), alb, smoothstep(.75, .55, q));      // forget-me-not: a white ring
+    alb *= mix(.75, 1., smoothstep(.0, .35, q)) * (1. - .3 * smoothstep(.8, 1., q));
+}
+`;
+
+export const FLOWER_VS = HEAD + PETAL_GLSL + `
 in vec2 aV;      // -1 … 1
 in vec4 aA, aB, aC, aD, aP;
 out vec3 vW, vN, vT1, vT2, vCol, vCol2; out vec2 vUV; flat out float vSpecies; flat out float vSeed; flat out float vDepth;
 void main() {
+  if (petalled(aC.w, aA.w, aA.z)) { gl_Position = vec4(2, 2, 2, 1); return; }   // (drawn with its own petals)
   float sp = aC.w, size = aA.w;
   float cup = sp < .5 ? .18 : sp < 1.5 ? .25 : sp < 2.5 ? .05 : sp > 5.5 ? -.08 : .15;
   cup += (1. - headState(aD.w).x) * .9;   // (a head still opening: its petals rise round it)
@@ -283,129 +507,15 @@ void main() {
 export const FLOWER_FS = HEAD + LIGHT + `
 in vec3 vW, vN, vT1, vT2, vCol, vCol2; in vec2 vUV; flat in float vSpecies; flat in float vSeed; flat in float vDepth;
 out vec4 o;
-// a fine line at each whole value of v (veins), fading out as the lines close up to under a pixel apart
-float lines(float v, float w) {
-  float f = fwidth(v), d = abs(fract(v + .5) - .5);
-  return (1. - smoothstep(w - f, w + f, d)) * clamp(1.4 - f * 2.2, 0., 1.);
-}
-// how much of a detail of period one in v can be seen (1 when it spans a few pixels, 0 under one)
-float seen(float v) { return clamp(1.6 - fwidth(v) * 3., 0., 1.); }
-// petal shapes: 0 obovate with a toothed tip, 1 round, 2 strap, 3 pointed
-float petalD(float along, float across, float L, float W, float shape, float tv) {
-  float t = clamp(along / L, 0., 1.), d;
-  if (shape < .5) {
-    // a wedge from a narrow base, widest near the tip, the tip cut in three teeth
-    float w = (W * pow(t, .85) * sqrt(max(1. - pow(t, 9.), 0.)) + .015) * (1. + .035 * sin(t * 19. + tv * 40.));
-    float x = across / W;
-    d = max(abs(across) - w, along - (L - (.05 + .05 * tv) * (.5 - .5 * cos(x * 9.4 + .3 * sin(tv * 17.))) - .012 * (.5 - .5 * cos(x * 18.8))));
-  } else if (shape < 1.5) d = length(vec2(along - .56 * L, across)) - W;
-  else if (shape < 2.5) {
-    float w = W * smoothstep(-.02, .3, t) * sqrt(max(1. - pow(t, 10.), 0.));
-    d = max(abs(across) - w, along - (L - .05 * (.5 - .5 * cos(across / W * 9.4))));
-  } else {
-    float w = W * pow(max(sin(3.14159 * t), 0.), .65) * (1. - .25 * t);
-    d = max(abs(across) - w, along - L);
-  }
-  return max(d, -along + .02);
-}
-// how far into the shade of the petals lying on it this one is
-float contactOf(int k, float dist[6], float ord[6], int m) {
-  float c = 1.;
-  for (int i = 0; i < 6; i++) { if (i >= m || i == k) continue; if (ord[i] > ord[k] && dist[i] > 0.) c = min(c, smoothstep(0., .07, dist[i])); }
-  return c;
-}
-// a petal's look at p: bt along it (0 at its base, 1 at its tip), bc across (-1 … 1), bk its id
-void petalLook(vec2 p, float r, float bt, float bc, float bk, float contact, float sp, float shape, float D, vec2 age, out vec3 nl, out vec3 alb) {
-    // a petal: cupped toward its tip, edges curling, streaked; deeper at its base. Opening, it rises toward the centre;
-    // past its best, it droops back (some more than others) and curls at the edges
-    vec2 rad = p / max(r, 1e-4), perp = vec2(-rad.y, rad.x);
-    float tilt = hash11(bk * 7.3) - .5, droop = age.y * (.4 + .9 * hash11(bk * 2.9));
-    nl = normalize(vec3(rad * (.5 * (bt - .3) + tilt * .25 - (1. - age.x) * 1.6 + droop * bt) + perp * (bc * -.3 * (1. + 2. * age.y) + tilt * .3), 1.));
-    // veins running out from the base, fanning as the petal widens, in a shallow pleat each; a fine grain along them
-    float nv = shape < .5 ? 4.5 : shape < 1.5 ? 5. : shape < 2.5 ? 1.6 : 2.5;
-    float vv = bc * nv / mix(.4, 1., clamp(bt, 0., 1.)) + hash11(bk * 9.1);
-    vv += (vnoise(vec2(vv * .8 + bk, bt * 3.5)) - .5) * .45;   // (veins wander a little)
-    float vein = lines(vv, .07) * smoothstep(.0, .15, bt), sub = lines(vv * 2. + .5, .05) * .5 * smoothstep(.2, .5, bt);
-    float pleat = sin(vv * 6.2831853) * seen(vv) * (.5 + .5 * hash11(floor(vv) + bk));
-    nl = normalize(nl + vec3(perp * pleat * .07, 0.));
-    float grain = mix(1., .96 + .08 * vnoise(vec2(vv * 3., bt * 14. + bk)), seen(vv * 3.) * seen(bt * 14.));
-    float streak = (.96 + .03 * pleat) * grain * (1. - .1 * vein - .05 * sub);
-    alb = vCol * streak * (.86 + .26 * hash11(bk * 5.1)) * mix(.45, 1., contact);
-    alb *= 1. - .18 * smoothstep(.75, 1., abs(bc)) * (1. - bt * .5);   // thinner, darker edges
-    if (sp < .5) alb = mix(alb * alb * 1.4, alb, smoothstep(.0, .35, bt));                        // cosmos: a deeper eye (white stays white)
-    if (sp > 1.5 && sp < 2.5) alb = mix(alb * vec3(1., .6, .35), alb, smoothstep(.0, .45, bt)); // golden: orange to the base
-    if (sp > 4.5 && sp < 5.5) alb = mix(vec3(.85, .8, .95), alb, smoothstep(.0, .3, bt));      // purple: pale throat
-    alb *= mix(.62, 1., smoothstep(D, D + .2, r));   // in the disc's shade
-    // (past its best: paler, papery, browning from the tips and edges; opening, a deeper colour)
-    float lum = dot(alb, vec3(.3, .59, .11));
-    alb = mix(alb, vec3(lum) * vec3(1.05, .97, .82), age.y * .45);
-    alb = mix(alb, vec3(.3, .2, .09) * (.8 + .4 * hash11(bk * 3.3)), age.y * smoothstep(.55, 1., max(abs(bc), bt * .9)) * .75);
-    alb *= mix(.82, 1., age.x);
-}
-// the disc's look at p
-void discLook(vec2 p, float r, float a, float sp, float D, out vec3 nl, out vec3 alb) {
-    // the disc: domed, packed with florets on the sunflower's lattice: 13 spirals one way and 21 the other, on equal-area
-    // coordinates (angle, radius²), so each floret has the same room. The outer florets are open, five-lobed stars with
-    // a dark tube of anthers; the inner ones are closed buds. (Fading to their average as they shrink under a pixel.)
-    float q = r / D, s2 = q * q, th = a / 6.2831853;
-    float A = sp < .5 || (sp > .5 && sp < 1.5) ? 4. : sp > 1.5 && sp < 2.5 ? 5. : sp > 5.5 ? 6. : 3., N = 13. * A + 21. * A;
-    vec2 uv = vec2(13. * th + A * s2, 21. * th - A * s2), cell = floor(uv + .5), f = uv - cell;
-    // (the floret's own offset, back in the disc's plane, in floret radii)
-    float dth = (A * f.x + A * f.y) / N, ds = (21. * f.x - 13. * f.y) / N, fr = sqrt(1. / N);
-    vec2 rad = p / max(r, 1e-4), perp = vec2(-rad.y, rad.x);
-    vec2 lp = (rad * ds / (2. * max(q, .08)) + perp * 6.2831853 * q * dth) / fr;
-    float fl = length(lp), det = seen(uv.x) * smoothstep(.1, .25, q), h = hash12(cell + vSeed * 13.);
-    float open = smoothstep(.45, .8, q + (h - .5) * .2);
-    float star = .62 + .2 * cos(5. * atan(lp.y, lp.x) + h * 6.28) * open;
-    float bump = sqrt(max(1. - fl * fl / (star * star * 1.3), 0.));
-    nl = normalize(vec3(p / D * .7 * q, 1.));
-    nl = normalize(nl + vec3(lp / max(fl, 1e-3) * (1. - bump) * .9, 0.) * det);
-    vec3 avg = vCol2 * .85;
-    vec3 flo = vCol2 * mix(1.05, .78, open * smoothstep(.0, .35, 1. - fl)) * (.88 + .24 * h);
-    if (sp < .5) flo = mix(flo, mix(vec3(.75, .4, .05), vec3(.35, .18, .03), smoothstep(.3, .0, fl)), open * smoothstep(.32, .05, fl)); // cosmos: the anther tube
-    if (sp > .5 && sp < 1.5) flo = mix(flo, vec3(.9, .78, .25), step(.82, h) * smoothstep(.6, .2, fl) * smoothstep(.5, .8, q)); // scarlet: pollen
-    if (sp > 1.5 && sp < 2.5) flo = mix(flo, vec3(.35, .15, .04), open * smoothstep(.3, .0, fl));                          // golden: dark tubes
-    if (sp > 5.5 || (sp > 1.5 && sp < 2.5) || sp < .5) flo = mix(flo, flo * vec3(.85, 1., .55), smoothstep(.3, .0, q) * .5); // buds greener at the heart
-    flo *= mix(.35, 1., smoothstep(1.05, .55, fl / star));   // the dark between florets
-    alb = mix(avg, flo, det);
-    if (sp > .5 && sp < 1.5) alb = mix(alb, vec3(.85, .75, .2), smoothstep(.75, .95, q) * .35);
-    if (sp > 2.5 && sp < 3.5) alb = mix(vec3(.95, .95, .9), alb, smoothstep(.75, .55, q));      // forget-me-not: a white ring
-    alb *= mix(.75, 1., smoothstep(.0, .35, q)) * (1. - .3 * smoothstep(.8, 1., q));
-}
+` + PETAL_GLSL + LOOKS_GLSL + `
 void main() {
   vec2 p = vUV; float r = length(p), a = atan(p.y, p.x), sp = vSpecies;
-  // species: petals, shape, half-width, disc radius, layers
-  float n = 8., shape = 0., W = .37, D = .19, layers = 1.;
-  if (sp > .5 && sp < 1.5) { n = 6.; shape = 1.; W = .36; D = .2; }
-  else if (sp > 1.5 && sp < 2.5) { n = 15.; shape = 2.; W = .16; D = .3; layers = 2.; }
-  else if (sp > 2.5 && sp < 3.5) { n = 5.; shape = 1.; W = .38; D = .2; }
-  else if (sp > 3.5 && sp < 4.5) { n = 5.; shape = 1.; W = .36; D = .22; }
-  else if (sp > 4.5 && sp < 5.5) { n = 5.; shape = 3.; W = .34; D = .13; }
-  else if (sp > 5.5) { n = 13.; shape = 2.; W = .12; D = .34; }
-  // (each petal has an order: where petals overlap, the higher lies on top and shades the one under it)
+  float n, shape, W, D, layers; speciesOf(sp, n, shape, W, D, layers);
   vec2 age = headState(vSeed);
-  // (no head is quite regular: one side's petals a little longer than the other's)
-  float lop = hash11(vSeed * 31.) * 6.2831853, lopK = .05 + .1 * hash11(vSeed * 37.);
-  float sector = 6.2831853 / n, best = 1e9, bt = 0., bc = 0., bk = 0., top = -1.;
-  float dist[6], ord[6], ts[6], cs[6], ids[6]; int m = 0;
-  for (float l = 0.; l < 2.; l++) {
-    if (l >= layers) break;
-    float rot = l * sector * .5, sc = 1. - l * .12;
-    float k0 = floor((a + rot) / sector + .5);
-    for (float j = -1.; j <= 1.; j++) {
-      float k = k0 + j, id = mod(k, n) + l * 31. + vSeed * 97.;
-      float jit = (hash11(id) - .5) * .3 * sector, L = (1. - .2 * hash11(id * 1.7 + 3.)) * sc;
-      L *= (1. + lopK * cos(k * sector - lop)) * age.x * (1. - age.y * .3 * hash11(id * 2.9));
-      float da = a + rot - k * sector - jit, along = r * cos(da), across = r * sin(da), w = W * (.85 + .3 * hash11(id * 2.3));
-      float d = petalD(along, across, L, w, shape, hash11(id * 4.9));
-      // (a bite out of the odd petal's edge, more as it ages; past its best, one may have fallen)
-      float hb = hash11(id * 8.3);
-      if (hb < .07 + .3 * age.y) { float s = hb > (.035 + .15 * age.y) ? 1. : -1.; d = max(d, w * (.22 + .25 * hash11(id * 5.7)) - length(vec2(along - L * (.4 + .45 * hash11(id * 6.1)), across - s * w * .95))); }
-      if (hash11(id * 6.7) < age.y * .3 && n < 10.) d = 1.;
-      dist[m] = d; ord[m] = hash11(id * 3.7) + (layers > 1.5 ? (1. - l) : 0.); ts[m] = along / L; cs[m] = across / W; ids[m] = id; m++;
-      best = min(best, d);
-    }
-  }
+  // (each petal has an order: where petals overlap, the higher lies on top and shades the one under it)
+  float dist[6], ord[6], ts[6], cs[6], ids[6];
+  int m = petalField(p, r, a, sp, vSeed, dist, ord, ts, cs, ids);
+  float best = 1e9; for (int i = 0; i < 6; i++) { if (i >= m) break; best = min(best, dist[i]); }
   // (the petal on top here: the highest in the order of those that reach here, counting those reaching within half a
   // pixel, so where one petal lies on another its edge is smoothed into the one under it; and the one under it)
   float aa = max(fwidth(r), 1e-4);
@@ -426,15 +536,106 @@ void main() {
   int und = under >= 0 ? under : pick;
   float wTop = under >= 0 ? clamp(.5 - dist[pick] / aa, 0., 1.) : 1.;
   vec3 n1, a1, n2, a2, n3, a3;
-  petalLook(p, r, ts[pick], cs[pick], ids[pick], contactOf(pick, dist, ord, m), sp, shape, D, age, n1, a1);
-  petalLook(p, r, ts[und], cs[und], ids[und], contactOf(und, dist, ord, m), sp, shape, D, age, n2, a2);
-  discLook(p, r, a, sp, D, n3, a3);
+  petalLook(p, r, ts[pick], cs[pick], ids[pick], contactOf(pick, dist, ord, m), sp, shape, D, age, 0., n1, a1);
+  petalLook(p, r, ts[und], cs[und], ids[und], contactOf(und, dist, ord, m), sp, shape, D, age, 0., n2, a2);
+  discLook(p, r, a, sp, D, 0., n3, a3);
   a3 = mix(a3, a3 * vec3(.75, .58, .38), age.y * .6);   // (an old head's disc browning as its seeds set)
   vec3 nl = mix(mix(n2, n1, wTop), n3, wDisc), alb = mix(mix(a2, a1, wTop), a3, wDisc);
   float gloss = mix(.2, .1, wDisc), trans = mix(.8, 0., wDisc);
   nl = normalize(nl);
   vec3 N = normalize(vN), wn = normalize(vT1 * nl.x + vT2 * nl.y + N * nl.z);
   vec3 c = shade(alb, wn, vW, gloss, trans);
+  o = vec4(tonemap(c), alpha);
+}`;
+
+/** a near head's own petals: each petal a curved strip of 5 × 4 cells, shaped to its petal (its outline cut in the
+ *  fragment shader, the same as the card's), and the disc a domed fan. One mesh for every head: the disc's 65 vertices,
+ *  then 30 petals of 30 (a head with fewer draws fewer) */
+export const PETAL_VS = HEAD + PETAL_GLSL + `
+in vec2 aV;      // a petal's grid point (along 0 … 1, across -1 … 1); the disc's, a point in the unit disc
+in vec4 aA, aB, aC, aD, aP;
+out vec3 vW, vN, vT1, vT2; out vec2 vUV, vST;
+flat out vec3 vCol, vCol2; flat out vec4 vPet; flat out float vSpecies, vSeed;
+// (the head's own frame: where a point of it is, for (u, v) on the petal k, or on the disc if k < 0)
+vec3 headPoint(float k, vec2 uv, float sp, float seed, float cup, out vec2 hp, out vec2 st) {
+  float n, shape, W, D, layers; speciesOf(sp, n, shape, W, D, layers);
+  vec2 age = headState(seed);
+  if (k < 0.) { hp = uv * D * 1.05; st = vec2(0); return vec3(hp, discZ(length(hp), sp, D, cup)); }
+  float id, phi, L, w, ord, l;
+  petalOf(k, sp, seed, id, phi, L, w, ord, l);
+  float s0 = .02, s1 = petalReach(L, w, shape) + .02, s = mix(s0, s1, uv.x);
+  // (each row as wide as the outline gets between the rows either side: the strip's edge, straight between rows, then
+  // holds it)
+  float ds = (s1 - s0) / 5., hw = 0.;
+  for (float j = -1.; j <= 1.01; j += .5) hw = max(hw, petalHalf(clamp(s + j * ds, s0, s1), L, w, shape));
+  hw = hw * 1.05 + .03;
+  float c = uv.y * hw;
+  vec2 ax = vec2(cos(phi), sin(phi)), pe = vec2(-ax.y, ax.x);
+  hp = ax * s + pe * c; st = vec2(s, c);
+  return vec3(hp, petalZ(s, c, L, w, id, ord, sp, age, cup));
+}
+void main() {
+  float sp = aC.w, size = aA.w, seed = aD.w;
+  if (!petalled(sp, size, aA.z)) { gl_Position = vec4(2, 2, 2, 1); return; }   // (a card draws it)
+  float n, shape, W, D, layers; speciesOf(sp, n, shape, W, D, layers);
+  float vid = float(gl_VertexID), k = vid < 65. ? -1. : floor((vid - 65.) / 30.);
+  float id = -1., phi, L = 1., w = 1., ord = 0., l;
+  if (k >= 0. && (k >= n * layers || !petalOf(k, sp, seed, id, phi, L, w, ord, l))) { gl_Position = vec4(2, 2, 2, 1); return; }   // (none, or fallen)
+  float cup = cupOf(sp, seed);
+  vec2 hp, st, h2, s2;
+  vec3 q = headPoint(k, aV, sp, seed, cup, hp, st);
+  // (the surface's tangents, a small step along each of the grid's directions)
+  float e = .02;
+  vec3 du = headPoint(k, aV + vec2(e, 0), sp, seed, cup, h2, s2) - headPoint(k, aV - vec2(e, 0), sp, seed, cup, h2, s2);
+  vec3 dv = headPoint(k, aV + vec2(0, e), sp, seed, cup, h2, s2) - headPoint(k, aV - vec2(0, e), sp, seed, cup, h2, s2);
+  if (k < 0. && length(aV) < .01) { du = vec3(1, 0, 0); dv = vec3(0, 1, 0); }
+  // (the head's frame, leant with its stem as the card's)
+  vec2 t = swayTilt(aP, aA.z);
+  vec3 nh = normalize(aB.xyz + vec3(t * .9, 0.));
+  vec3 t1 = normalize(cross(nh, abs(nh.y) < .9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), t2 = cross(nh, t1);
+  float c = cos(aB.w), s = sin(aB.w);
+  vec3 e1 = t1 * c + t2 * s, e2 = cross(nh, e1);
+  mat3 F = mat3(e1, e2, nh);
+  vec3 P = aA.xyz + sway(aP, aA.z) + F * q * size;
+  vec3 T1 = normalize(F * du), T2 = normalize(F * dv), N = normalize(cross(T1, T2));
+  if (dot(N, nh) < 0.) N = -N;
+  vW = P; vN = N; vT1 = T1; vT2 = normalize(cross(N, T1)); vUV = hp; vST = st;
+  vCol = aC.rgb; vCol2 = aD.rgb; vSpecies = sp; vSeed = seed; vPet = vec4(id, L, w, ord);
+  gl_Position = uVP * vec4(P, 1.);
+}`;
+
+export const PETAL_FS = HEAD + LIGHT + `
+in vec3 vW, vN, vT1, vT2; in vec2 vUV, vST;
+flat in vec3 vCol, vCol2; flat in vec4 vPet; flat in float vSpecies, vSeed;
+out vec4 o;
+` + PETAL_GLSL + LOOKS_GLSL + `
+void main() {
+  float sp = vSpecies, n, shape, W, D, layers; speciesOf(sp, n, shape, W, D, layers);
+  vec2 age = headState(vSeed), p = vUV;
+  float r = length(p), a = atan(p.y, p.x);
+  bool disc = vPet.x < 0.;
+  float id = vPet.x, L = vPet.y, w = vPet.z, me = vPet.w;
+  // (its outline, as the card's)
+  float d = disc ? r - D : bite(petalD(vST.x, vST.y, L, w, shape, hash11(id * 4.9)), vST.x, vST.y, L, w, id, age);
+  float alpha = clamp(.5 - d / max(fwidth(d), 1e-5), 0., 1.);
+  if (uShadowPass > .5) { if (alpha < .5) discard; o = vec4(1); return; }
+  if (alpha < .02) discard;
+  // (the shade of the petals lying on this one, near their edges)
+  float dist[6], ord[6], ts[6], cs[6], ids[6];
+  int m = petalField(p, r, a, sp, vSeed, dist, ord, ts, cs, ids);
+  float contact = 1.;
+  for (int i = 0; i < 6; i++) { if (i >= m) break; if (abs(ids[i] - id) > .5 && ord[i] > me && dist[i] > 0.) contact = min(contact, smoothstep(0., .07, dist[i])); }
+  vec3 n1, a1, n3, a3;
+  petalLook(p, r, vST.x / L, vST.y / W, id, contact, sp, shape, D, age, 1., n1, a1);
+  discLook(p, r, a, sp, D, 1., n3, a3);
+  a3 = mix(a3, a3 * vec3(.75, .58, .38), age.y * .6);
+  vec3 nl = disc ? n3 : n1, alb = disc ? a3 : a1;
+  vec3 N = normalize(vN), T1 = normalize(vT1), T2 = normalize(vT2);
+  // (the disc's look is in the head's plane; its mesh's tangents are along x and y of it, so the same)
+  vec3 wn = normalize(T1 * nl.x + T2 * nl.y + N * nl.z);
+  // (a petal seen from beneath: paler, duller)
+  if (!disc && dot(N, uEye - vW) < 0.) alb *= .8;
+  vec3 c = shade(alb, wn, vW, disc ? .1 : .2, disc ? 0. : .8);
   o = vec4(tonemap(c), alpha);
 }`;
 

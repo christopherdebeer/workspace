@@ -4,7 +4,7 @@
  * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map. Close to the plants, the
  * frame is drawn off screen and then blurred by its depth (depth of field), focused on the flowers.
  */
-import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, VIGNETTE_FS, VIGNETTE_VS, DOF_FS } from './shaders';
+import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, VIGNETTE_FS, VIGNETTE_VS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { LIFE } from './life';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
@@ -61,7 +61,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(`meadow program: ${gl.getProgramInfoLog(p)}`);
     return p;
   };
-  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS), dof: compile(VIGNETTE_VS, DOF_FS) };
+  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), petal: compile(PETAL_VS, PETAL_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS), dof: compile(VIGNETTE_VS, DOF_FS) };
 
   // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
   // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
@@ -101,10 +101,56 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     };
     return { inst, count, vao: { fine: vao(k.fine), coarse: vao(k.coarse) } };
   };
-  type Parts = Record<'leaves' | 'blades' | 'flowers', Part>;
+  // ── a near head's own petals (shaders.ts PETAL_VS): one mesh, the disc's fan (65 vertices) then 30 petals of 6 × 5
+  // vertices, indexed. Heads of up to 8 petals (cosmos, scarlet, purple) draw the disc and 8 petals; those with more
+  // (golden, chamomile) all 30. The big heads of a tile, the few then the many, in a buffer of their own ──
+  const petalMesh = (() => {
+    const v: number[] = [0, 0], idx: number[] = [];
+    for (let ring = 1; ring <= 4; ring++) for (let j = 0; j < 16; j++) { const a = j / 16 * Math.PI * 2, r = ring / 4; v.push(Math.cos(a) * r, Math.sin(a) * r); }
+    const at = (ring: number, j: number) => ring === 0 ? 0 : 1 + (ring - 1) * 16 + (j % 16);
+    for (let ring = 0; ring < 4; ring++) for (let j = 0; j < 16; j++) {
+      if (ring === 0) idx.push(0, at(1, j), at(1, j + 1));
+      else idx.push(at(ring, j), at(ring + 1, j), at(ring + 1, j + 1), at(ring, j), at(ring + 1, j + 1), at(ring, j + 1));
+    }
+    const disc = idx.length;
+    for (let k = 0; k < 30; k++) {
+      const base = v.length / 2;
+      for (let i = 0; i <= 5; i++) for (let j = 0; j <= 4; j++) v.push(i / 5, j / 2 - 1);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const a = base + i * 5 + j, b = a + 5; idx.push(a, b, b + 1, a, b + 1, a + 1); }
+    }
+    const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    const e = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    return { b, e, few: disc + 8 * 120, many: disc + 30 * 120 };
+  })();
+  type Petals = { inst: WebGLBuffer; few: number; many: number; vao: { few: WebGLVertexArrayObject; many: WebGLVertexArrayObject } } | null;
+  const FEW = new Set([0, 1, 5]), MANY = new Set([2, 6]);
+  const petals = (heads: Float32Array, n: number): Petals => {
+    const few: number[] = [], many: number[] = [];
+    for (let i = 0; i < n; i++) { const sp = heads[i * HEAD + 11]; if (FEW.has(sp)) few.push(i); else if (MANY.has(sp)) many.push(i); }
+    if (!few.length && !many.length) return null;
+    const data = new Float32Array((few.length + many.length) * HEAD);
+    [...few, ...many].forEach((i, o) => data.set(heads.subarray(i * HEAD, (i + 1) * HEAD), o * HEAD));
+    const inst = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const prog = programs.petal, names = ['aA', 'aB', 'aC', 'aD', 'aP'];
+    const vao = (first: number) => {
+      const va = gl.createVertexArray()!; gl.bindVertexArray(va);
+      gl.bindBuffer(gl.ARRAY_BUFFER, petalMesh.b);
+      const lv = gl.getAttribLocation(prog, 'aV'); gl.enableVertexAttribArray(lv); gl.vertexAttribPointer(lv, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, petalMesh.e);
+      gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+      names.forEach((nm, i) => { const l = gl.getAttribLocation(prog, nm); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, HEAD * 4, first * HEAD * 4 + i * 16); gl.vertexAttribDivisor(l, 1); });
+      gl.bindVertexArray(null);
+      return va;
+    };
+    return { inst, few: few.length, many: many.length, vao: { few: vao(0), many: vao(few.length) } };
+  };
+  type Parts = Record<'leaves' | 'blades' | 'flowers', Part> & { petals: Petals };
   const upload = (m: Pick<Meadow, 'leaves' | 'nLeaves' | 'blades' | 'nBlades' | 'heads' | 'nHeads'>): Parts =>
-    ({ leaves: part(KINDS.leaves, m.leaves, m.nLeaves), blades: part(KINDS.blades, m.blades, m.nBlades), flowers: part(KINDS.flowers, m.heads, m.nHeads) });
-  const free = (t: Parts) => { for (const p of Object.values(t)) { gl.deleteBuffer(p.inst); gl.deleteVertexArray(p.vao.fine); gl.deleteVertexArray(p.vao.coarse); } };
+    ({ leaves: part(KINDS.leaves, m.leaves, m.nLeaves), blades: part(KINDS.blades, m.blades, m.nBlades), flowers: part(KINDS.flowers, m.heads, m.nHeads), petals: petals(m.heads, m.nHeads) });
+  const free = (t: Parts) => {
+    for (const p of [t.leaves, t.blades, t.flowers]) { gl.deleteBuffer(p.inst); gl.deleteVertexArray(p.vao.fine); gl.deleteVertexArray(p.vao.coarse); }
+    if (t.petals) { gl.deleteBuffer(t.petals.inst); gl.deleteVertexArray(t.petals.vao.few); gl.deleteVertexArray(t.petals.vao.many); }
+  };
   const cat = (a: Float32Array[]) => { const o = new Float32Array(a.reduce((s, x) => s + x.length, 0)); let at = 0; for (const x of a) { o.set(x, at); at += x.length; } return o; };
   // (tiles are drawn four at a time, a block of 2 × 2 merged into one buffer once all four are grown: a quarter of the
   // draws. A tile on its own until then, and again if one of its block is let go)
@@ -302,6 +348,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1f(u(p, 'uShadowPass'), shadow ? 1 : 0);
         gl.uniform4fv(u(p, 'uFinger'), f.finger); gl.uniform1i(u(p, 'uField'), 1); gl.uniform3f(u(p, 'uFieldO'), fieldAt[0], fieldAt[1], fieldAt[2]);
         gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / camH : pixK); gl.uniform1f(u(p, 'uCamH'), camH);
+        gl.uniform1f(u(p, 'uLodPx'), pixK); gl.uniform1f(u(p, 'uPetalPx'), 22 * Math.pow(Math.max(1, camH / 1.5), 1.5));
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), groundR);
@@ -329,6 +376,19 @@ export function createRenderer(canvas: HTMLCanvasElement) {
             if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); }
             const p = t?.[name]; if (!p || !p.count) continue;
             gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); draws++;
+          }
+        }
+        // (the near heads' own petals)
+        {
+          const p = programs.petal; common(p, vp, shadow); gl.uniform1f(u(p, 'uMorph'), 0);
+          const seen = new Set<string>();
+          for (const key of list) {
+            if (!grown.has(key)) continue;
+            let t = tiles.get(key);
+            if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); }
+            const pt = t?.petals; if (!pt) continue;
+            if (pt.few) { gl.bindVertexArray(pt.vao.few); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.few, gl.UNSIGNED_SHORT, 0, pt.few); draws++; }
+            if (pt.many) { gl.bindVertexArray(pt.vao.many); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.many, gl.UNSIGNED_SHORT, 0, pt.many); draws++; }
           }
         }
         if (lifeCount) { common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }

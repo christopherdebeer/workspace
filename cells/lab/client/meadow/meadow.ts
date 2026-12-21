@@ -51,7 +51,7 @@ const PETALS: Record<number, V3[]> = {
   [CHAMOMILE]: [lin(0xf8f8f2)],
 };
 const CENTRES: Record<number, V3> = {
-  [COSMOS]: lin(0xf4c20d), [SCARLET]: lin(0x221510), [GOLDEN]: lin(0xb4520a), [FORGET]: lin(0xf6d23a),
+  [COSMOS]: lin(0xdca514), [SCARLET]: lin(0x221510), [GOLDEN]: lin(0xb4520a), [FORGET]: lin(0xf6d23a),
   [FLORET]: lin(0xd8dc9a), [PURPLE]: lin(0xe9e0f0), [CHAMOMILE]: lin(0xf2c014),
 };
 export const SPECIES_NAMES = ['cosmos', 'scarlet', 'golden', 'forget-me-not', 'floret', 'purple', 'chamomile'];
