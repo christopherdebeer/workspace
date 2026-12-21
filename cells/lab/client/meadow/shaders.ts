@@ -712,10 +712,11 @@ out vec3 vW; out vec2 vUV; flat out float vKind, vWing, vSeed, vDepth; flat out 
 void main() {
   vec3 c = mix(aA.xyz, aC.xyz + sway(aP, aC.z), aB.z);
   vec2 f = vec2(cos(aA.w), sin(aA.w)), l = vec2(-f.y, f.x);
-  vec3 P = c + vec3((f * aV.x + l * aV.y) * aB.w, 0.);
+  float S = aB.x > 2.5 && aB.x < 5.5 ? 1.2 : 1.;     // (a butterfly's wings reach past its card)
+  vec3 P = c + vec3((f * aV.x + l * aV.y) * aB.w * S, 0.);
   vec4 cc = uVP * vec4(c + vec3(0, 0, .003), 1.);
   vDepth = cc.z / cc.w * .5 + .5;
-  vW = P; vUV = aV; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f;
+  vW = P; vUV = aV * S; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f;
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
@@ -729,6 +730,51 @@ float cover(float d) { return clamp(.5 - d / max(fwidth(d), 1e-4), 0., 1.); }
 vec2 rot(vec2 q, float a) { float c = cos(a), s = sin(a); return vec2(c * q.x - s * q.y, s * q.x + c * q.y); }
 // over: lays a layer (its colour, normal, alpha) on what is under it
 void over(inout vec3 col, inout vec3 nl, inout float a, vec3 c2, vec3 n2, float a2) { col = mix(col, c2, a2); nl = normalize(mix(nl, n2, a2)); a = a2 + a * (1. - a2); }
+// (colours given as seen, sRGB: the light here is linear)
+vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
+float smax(float a, float b, float k) { float h = clamp(.5 + .5 * (a - b) / k, 0., 1.); return mix(b, a, h) + k * h * (1. - h); }
+// a butterfly's wing, its root at the origin: w = its outer corners (the front one, then the back: a forewing's apex
+// and tornus), its outer edge an arc between them bowed out by h, its front edge bowed by bow, its corners rounded by
+// k. Gives its edge distance (card units); st: across it (0 front … 1 back) and out (0 root … 1 its edge); e: the
+// front, back and outer edges' distances
+float angOf(vec2 p) { float ph = atan(p.y, p.x); return ph < -1.5708 ? ph + 6.28319 : ph; }
+vec3 arcOf(vec4 w, float h) {
+  vec2 A = w.xy, T = w.zw, M = (A + T) * .5, n = normalize(vec2(A.y - T.y, T.x - A.x)); if (dot(n, M) < 0.) n = -n;
+  float c = length(T - A), Rc = (c * c * .25 + h * h) / (2. * h);
+  return vec3(M - n * (Rc - h), Rc);
+}
+float reachOf(vec3 C, float ph) { vec2 d = vec2(cos(ph), sin(ph)); float b = dot(d, C.xy); return b + sqrt(max(b * b - dot(C.xy, C.xy) + C.z * C.z, 0.)); }
+float wingD(vec2 p, vec4 w, float h, float bow, float k, out vec2 st, out vec3 e) {
+  vec3 C = arcOf(w, h);
+  float r = length(p), ph = angOf(p), p0 = angOf(w.xy), p1 = angOf(w.zw), L0 = length(w.xy);
+  vec2 c0 = w.xy / L0, c1 = normalize(w.zw);
+  e = vec3(c0.y * p.x - c0.x * p.y - bow * r * max(1. - r / L0, 0.), c1.x * p.y - c1.y * p.x, length(p - C.xy) - C.z);
+  st = vec2((ph - p0) / (p1 - p0), r / reachOf(C, ph));
+  return smax(smax(e.x, e.y, k * .5), e.z, k);
+}
+// a spot on a wing, at st (across, out), its radii out and across: soft-edged, as scales make it
+float spotAt(vec2 p, vec4 w, float h, vec2 st, vec2 rr, float n) {
+  float p0 = angOf(w.xy), ph = mix(p0, angOf(w.zw), st.x); vec2 dir = vec2(cos(ph), sin(ph));
+  vec2 d = p - dir * st.y * reachOf(arcOf(w, h), ph);
+  vec2 m = abs(vec2(dot(d, dir) / rr.x, (d.x * dir.y - d.y * dir.x) / rr.y));
+  float e = pow(pow(m.x, 3.) + pow(m.y, 3.), 1. / 3.) - 1. + (n - .5) * .25;   // (a little square)
+  return smoothstep(.1, -.1, e);
+}
+// a wing's veins: out from the root along the cell's sides and the edges, out from the cell's end beyond it, and the
+// vein across the cell's end. s, t: across and out; arc: how far across in card units; px: a pixel
+float veinsOf(float s, float t, float arc, float px, bool fore) {
+  float v = 0., w = .005 * (1.2 - .5 * t);
+  for (int i = 0; i < 9; i++) {
+    vec2 L = fore ? vec2[9](vec2(.06, .05), vec2(.17, .5), vec2(.27, .05), vec2(.38, .5), vec2(.48, .5), vec2(.58, .5), vec2(.66, .05), vec2(.77, .42), vec2(.9, .05))[i]
+                  : vec2[9](vec2(.12, .05), vec2(.26, .05), vec2(.4, .45), vec2(.52, .45), vec2(.64, .05), vec2(.76, .4), vec2(.9, .05), vec2(-9.), vec2(-9.))[i];
+    float dd = abs(s - L.x) * arc;
+    v = max(v, (1. - smoothstep(w - px * .5, w + px * .5, dd)) * smoothstep(L.y - .02, L.y + .02, t));
+  }
+  vec2 cell = fore ? vec2(.27, .66) : vec2(.26, .64); float tc = fore ? .5 : .45;
+  float dx = abs(t - tc - .04 * sin((s - cell.x) / (cell.y - cell.x) * 3.14)) * arc / max(s, .05) * .9;
+  v = max(v, (1. - smoothstep(w - px * .5, w + px * .5, dx)) * step(cell.x, s) * step(s, cell.y));
+  return v * clamp(w / px, .3, 1.);
+}
 void main() {
   vec2 q = vUV; float k = vKind;
   vec3 col = vec3(0), nl = vec3(0, 0, 1); float a = 0., gloss = .3, trans = 0.;
@@ -773,42 +819,133 @@ void main() {
     gloss = mix(gloss, bumble ? .15 : .35, step(-.01, -min(min(da, dt), dh)));
     trans = mix(trans, 0., step(-.01, -min(min(da, dt), dh)));
   } else if (k < 5.5) {
-    // ── a butterfly: two wings a side, raised by the wing angle (seen from above, narrower as they rise), then the
-    // body and antennae ──
+    // ── a butterfly: each side a hindwing and the forewing over it, raised by the wing angle (seen from above,
+    // narrower as they rise); veins, rows of scales, a fringe; then the furred body, the eyes, the ringed antennae ──
     float ang = vWing, cy = max(cos(ang), .05), side = sign(q.y);
     vec2 w = vec2(q.x, abs(q.y) / cy);
-    vec2 u1 = normalize(vec2(.5, 1.)), u2 = normalize(vec2(-.55, 1.));
-    vec2 p1 = w - vec2(.16, .5), p2 = w - vec2(-.2, .36);
-    float d1 = length(vec2(dot(p1, u1), dot(p1, vec2(-u1.y, u1.x))) / vec2(.56, .3)) - 1.;
-    float d2 = length(vec2(dot(p2, u2), dot(p2, vec2(-u2.y, u2.x))) / vec2(.42, .31)) - 1.;
-    d1 = max(d1, -w.y + .02); d2 = max(d2, -w.y + .02);
-    float wd = min(d1, d2), fore = step(d1, d2);
-    vec3 wc;
-    if (k < 3.5) {        // a white: cream, the forewing's tip dark, a spot or two
-      wc = vec3(.95, .94, .86) * mix(.92, 1., smoothstep(.0, .4, w.y));
-      wc = mix(wc, vec3(.2, .2, .2), fore * smoothstep(.22, .34, dot(p1, u1)) * .9);
-      wc = mix(wc, vec3(.18), fore * smoothstep(.07, .05, length(w - vec2(.2, .58))));
-      wc = mix(wc, vec3(.9, .9, .7), (1. - fore) * smoothstep(.3, .0, w.y) * .4);
-    } else if (k < 4.5) { // a blue: violet blue, dusky toward the body, a dark edge and a white fringe
-      wc = mix(vec3(.25, .28, .5), vec3(.45, .58, .98), smoothstep(.0, .5, w.y));
-      wc = mix(wc, vec3(.12, .12, .16), smoothstep(-.18, -.06, wd));
-      wc = mix(wc, vec3(.92), smoothstep(-.05, -.01, wd));
-    } else {              // a copper: the forewings orange spotted black, edged brown; the hindwings brown, an orange band
-      vec2 g = w * 7.; vec2 gi = floor(g);
-      float spot = step(.62, hash12(gi + 3.)) * smoothstep(.35, .2, length(fract(g) - .5));
-      wc = fore > .5 ? mix(mix(vec3(.95, .5, .1), vec3(.06, .04, .03), spot * step(-.75, -abs(d1))), vec3(.25, .14, .07), smoothstep(-.2, -.1, d1))
-                     : mix(vec3(.22, .13, .07), vec3(.95, .48, .1), smoothstep(-.22, -.16, d2) * smoothstep(-.03, -.08, d2));
-    }
-    wc *= .9 + .2 * grain;
-    float aw = cover(wd / max(cy, .3));
+    bool white = k < 3.5, blue = k > 3.5 && k < 4.5, copper = k > 4.5;
+    vec4 gF = white ? vec4(.62, .99, -.19, .76) : vec4(.6, .91, -.15, .73), gH = vec4(.25, .72, -.4, .1);
+    float bF = white ? .07 : blue ? .1 : .08, bH = blue ? .26 : .22;
+    vec2 oF = vec2(.22, -.07), oH = vec2(.06, -.06), pF = w - oF, pH = w - oH, sF, sH;
+    vec3 eF, eH;
+    float dF = wingD(pF, gF, bF, .05, .08, sF, eF), dH = wingD(pH, gH, bH, 0., .06, sH, eH);
+    float px = fwidth(w.x) + fwidth(w.y);
     vec3 wn = normalize(vec3(0., -side * sin(ang), cos(ang)));
-    col = wc; nl = wn; a = aw; gloss = .15; trans = .6;
-    float db = ell(q, vec2(0, 0), vec2(.44, .065)), dh = ell(q, vec2(.47, 0), vec2(.08, .08));
-    vec2 ant = vec2(q.x - .5, abs(q.y)), dir = normalize(vec2(1., .45));
-    float along = dot(ant, dir), da = abs(dot(ant, vec2(-dir.y, dir.x)));
-    float antd = along > 0. && along < .45 ? da - .012 : 1., club = length(ant - dir * .45) - .03;
-    over(col, nl, a, vec3(.09, .08, .07) * (.8 + .4 * grain), dome(q, vec2(0), vec2(.44, .065)), cover(min(db, dh)));
-    over(col, nl, a, vec3(.08), vec3(0, 0, 1), cover(min(antd, club)) * .9);
+    gloss = blue ? .5 : .2; trans = .6;
+    for (int i = 0; i < 2; i++) {
+      bool fore = i == 1;
+      vec2 p = fore ? pF : pH, st = fore ? sF : sH; vec3 e = fore ? eF : eH; vec4 g = fore ? gF : gH;
+      float d = fore ? dF : dH, bw = fore ? bF : bH, r = length(p), span = angOf(g.zw) - angOf(g.xy), s = st.x, t = st.y;
+      // (the colour and its pattern)
+      float n1 = vnoise(p * 22. + k * 7.), n2 = vnoise(p * 70. + k * 3.);
+      vec3 c, fr; float vk;
+      if (white) {
+        c = mix(vec3(.9, .89, .84), vec3(.92, .9, .8), fore ? 0. : .6);
+        c = mix(c, vec3(.42, .43, .42), smoothstep(.32, .02, t + (n2 - .5) * .12) * .75);            // (dusted grey at the root)
+        if (fore) {
+          float tip = smoothstep(.06, -.06, .8 + .6 * s - t + (n1 - .5) * .1);                        // (the tip dark)
+          c = mix(c, vec3(.24, .24, .23) * (.8 + .5 * n2), tip * (.75 + .25 * n1));
+          c = mix(c, vec3(.14), spotAt(p, g, bw, vec2(.52, .64), vec2(.06, .055), n2));
+          c = mix(c, vec3(.17), spotAt(p, g, bw, vec2(.86, .5), vec2(.05, .06), n2) * .9);
+        } else c = mix(c, vec3(.2), spotAt(p, g, bw, vec2(.06, .82), vec2(.045, .05), n2));
+        fr = fore ? mix(vec3(.93, .92, .88), vec3(.3), smoothstep(.45, .2, s)) : vec3(.93, .92, .88);
+        vk = .18 + .5 * smoothstep(.8, 1., t) * (fore ? smoothstep(.5, .1, s) : 0.);
+      } else if (blue) {
+        c = mix(vec3(.36, .4, .72), vec3(.5, .62, .98), smoothstep(.1, .55, t)) * (.94 + .12 * n1);
+        c = mix(c, vec3(.5, .56, .66), smoothstep(.22, .05, t) * .7);                                  // (blue-grey hairs at the root)
+        c = mix(c, vec3(.06, .06, .09), smoothstep(-.03, -.012, e.z) * smoothstep(-.06, -.02, max(e.x, e.y) - .02)); // (a black line at the edge)
+        fr = vec3(.95, .95, .96);
+        vk = .55 * smoothstep(.55, .95, t);
+      } else {
+        if (fore) {
+          c = vec3(.93, .46, .07) * (.93 + .14 * n1);
+          c = mix(c, vec3(.36, .25, .17), smoothstep(.2, .05, t) * .8);                                   // (dusky at the root)
+          c = mix(c, vec3(.32, .23, .17) * (.9 + .2 * n2), smoothstep(-.03, .03, t - .82 - .05 * sin(s * 30.) + (n1 - .5) * .08)); // (the broad brown edge)
+          float sp = 0.;
+          sp = max(sp, spotAt(p, g, bw, vec2(.4, .28), vec2(0.0338, 0.03), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.45, .45), vec2(0.0375, 0.0375), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.47, .6), vec2(0.0263, 0.0488), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.09, .76), vec2(0.0338, 0.03), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.2, .77), vec2(0.0338, 0.03), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.31, .76), vec2(0.0375, 0.03), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.44, .79), vec2(0.0263, 0.0225), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.57, .73), vec2(0.0375, 0.0315), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.71, .65), vec2(0.0413, 0.0338), n2));
+          sp = max(sp, spotAt(p, g, bw, vec2(.86, .52), vec2(0.045, 0.03), n2));
+          c = mix(c, vec3(.05, .035, .03), sp);
+        } else {
+          c = vec3(.3, .22, .16) * (.9 + .2 * n1);
+          float band = smoothstep(-.02, .02, t - .72 - .05 * abs(sin(s * 22.))) * smoothstep(.02, -.02, t - .9);
+          c = mix(c, vec3(.92, .45, .08), band);
+          float dots = 0.;
+          for (int j = 0; j < 5; j++) dots = max(dots, spotAt(p, g, bw, vec2(.3 + float(j) * .14, .76), vec2(.025, .03), n2));
+          c = mix(c, vec3(.06, .04, .03), dots);
+          c = mix(c, vec3(.55, .48, .42), smoothstep(.25, .05, t) * .5);                                  // (hairs at the root)
+        }
+        fr = vec3(.78, .74, .68);
+        vk = fore ? .18 : .15;
+      }
+      // (the scales: in rows across the wing, each catching the light a little differently; the veins over them)
+      vec2 sc = vec2(r * atan(p.y, p.x) / .0062, r / .0085); sc.x += .5 * floor(sc.y);
+      vec2 ci = floor(sc), cf = fract(sc);
+      float sv = (.92 + .16 * hash12(ci + k)) * mix(.93, 1.05, cf.y) * (1. - .1 * smoothstep(.36, .5, abs(cf.x - .5)));
+      sv = mix(sv, 1., clamp((fwidth(sc.y) - .35) * 2., 0., 1.));
+      c *= sv;
+      float vn = veinsOf(s, t, r * span, px * 1.2, fore);
+      c = mix(c, c * mix(vec3(.55, .5, .42), vec3(.2), vk), vn * min(vk * 2., 1.));
+      // (the fringe: fine hairs past the outer edge)
+      float frw = .022, onEdge = smoothstep(.0, -.03, max(e.x, e.y) - e.z);
+      float strand = vnoise(vec2(s * span * r * 170., e.z * 30.));
+      strand = mix(strand, .5, clamp(px * 170. - .5, 0., 1.));
+      float fa = onEdge * smoothstep(frw, 0., e.z) * step(0., d) * smoothstep(.2, .7, strand + .3 * (1. - e.z / frw));
+      float aw = max(cover(d), fa * .6);
+      if (fore) col *= 1. - .3 * smoothstep(.06, 0., d) * (1. - cover(d)) * a;   // (the forewing's shade on the hindwing)
+      vec3 cw = mix(fr, c, cover(d));
+      over(col, nl, a, srgb(cw), wn, aw);
+    }
+    // ── the body: thorax and abdomen in fur, the head and its eyes, the palps; the antennae ──
+    vec3 hair = white ? vec3(.62, .63, .6) : blue ? vec3(.5, .58, .72) : vec3(.55, .42, .28);
+    vec3 skin = white ? vec3(.08) : blue ? vec3(.1, .11, .14) : vec3(.12, .08, .05);
+    // (abdomen: segments, its hairs lying back)
+    float ry = .068 * (1. - .3 * smoothstep(-.02, -.42, q.x));
+    vec2 hb = vec2(q.y * 240., q.x * 30.);
+    float fb = vnoise(hb + vSeed * 20.), fb2 = vnoise(hb * .25 + 5.);
+    float dab = ell(q, vec2(-.12, 0), vec2(.3, ry)) - .09 * fb2 - .05 * fb;
+    float seg = smoothstep(.1, 0., abs(fract((q.x + .5) / .07) - .5) - .4);
+    vec3 cab = mix(skin, hair * (white ? .9 : .75), .45 + .45 * fb) * (1. - .18 * seg);
+    col *= 1. - .35 * smoothstep(.1, 0., ell(q, vec2(0, 0), vec2(.46, .11)));   // (the body's shade on the wings by it)
+    over(col, nl, a, srgb(cab), dome(q, vec2(-.12, 0), vec2(.3, ry * 1.3)), cover(dab));
+    // (thorax: long hairs out from its front)
+    vec2 tc = vec2(.24, 0), td = q - tc - vec2(.45, 0);
+    float th = atan(td.y, -td.x), tr = length(td);
+    float ft = vnoise(vec2(th * 160., tr * 18.) + vSeed * 30.), ft2 = vnoise(vec2(th * 30., tr * 5.));
+    float dth = ell(q, tc, vec2(.17, .12)) - .18 * ft2 - .06 * ft;
+    vec3 cth = mix(skin, hair, .35 + .55 * ft) * (.85 + .25 * smoothstep(.1, -.1, ell(q, tc, vec2(.17, .12))));
+    over(col, nl, a, srgb(cth), dome(q, tc, vec2(.19, .14)), cover(dth));
+    // (head, the eyes at its sides with their facets, the hairy palps in front)
+    vec2 hc = vec2(.44, 0);
+    float dhd = ell(q, hc, vec2(.07, .075)) - .05 * ft2;
+    over(col, nl, a, srgb(mix(skin, hair, .3 * ft)), dome(q, hc, vec2(.07, .075)), cover(dhd));
+    vec2 ec = vec2(.455, .055), em = vec2(q.x, abs(q.y));
+    float de = ell(em, ec, vec2(.045, .04));
+    vec2 fc = em * 260.; float facet = smoothstep(.2, .45, length(fract(fc + vec2(.5 * floor(fc.y), 0.)) - .5));
+    facet = mix(facet, .5, clamp(fwidth(fc.x) - .4, 0., 1.));
+    vec3 eye = (white ? vec3(.3, .33, .26) : blue ? vec3(.12, .11, .1) : vec3(.18, .12, .08)) * (.8 + .3 * facet);
+    if (white) eye *= mix(.4, 1., step(.35, vnoise(em * 90.)));
+    over(col, nl, a, srgb(eye), dome(em, ec, vec2(.045, .04)), cover(de));
+    float dpl = ell(em, vec2(.53, .02), vec2(.07, .022)) - .04 * ft;
+    over(col, nl, a, srgb(mix(skin, hair, .6 * fb)), vec3(0, 0, 1), cover(dpl) * .95);
+    // (antennae: a thin stalk ringed black and white, a club at its end)
+    vec2 an = vec2(q.x - .48, abs(q.y) - .025), dir = normalize(vec2(1., .5));
+    float along = dot(an, dir), across = abs(dot(an, vec2(-dir.y, dir.x))), L = .52;
+    float stalk = along > 0. && along < L ? across - .0055 : 1.;
+    float club = length(vec2((along - L) / 2.4, across)) - .016;
+    float ring = step(.5, fract(along * 36.));
+    ring = mix(ring, .5, clamp(fwidth(along * 36.) * 2. - .5, 0., 1.));
+    vec3 cant = club < 0. ? (copper ? vec3(.12, .07, .04) : vec3(.07)) * (along > L + .03 ? 1.6 : 1.) : mix(vec3(.06), vec3(.75), ring * (white || blue ? .9 : .5));
+    over(col, nl, a, srgb(cant), vec3(0, 0, 1), cover(min(stalk, club)) * .95);
+    gloss = mix(gloss, .55, cover(de));
+    trans = mix(trans, 0., cover(min(min(dab, dth), dhd)));
   } else {
     // ── a seed under its down: fine rays from the middle, a fringe of fluff, the seed's stalk a dot ──
     float r = length(q), ang = atan(q.y, q.x) + vSeed * 6.283, N = 28.;
