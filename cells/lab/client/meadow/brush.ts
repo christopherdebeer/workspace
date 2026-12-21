@@ -82,7 +82,7 @@ export function createField() {
       const f = 1 - d / R, c = j * N + i;
       // (away from the path, the more the nearer; a plant right on it is pushed the way the finger goes)
       const ox = d > 1e-5 ? qx / d : (L > 0 ? sx / L : 0), oy = d > 1e-5 ? qy / d : (L > 0 ? sy / L : 0);
-      const part = MAX_LEAN * .8 * Math.sqrt(f) * s.strength;
+      const part = MAX_LEAN * .7 * Math.sqrt(f) * s.strength;
       const tx = ox * part + (L > 0 ? sx / L : 0) * drag * f * s.strength, ty = oy * part + (L > 0 ? sy / L : 0) * drag * f * s.strength;
       // pull the lean toward the push, and its rate with it (so it lets go with the motion it had)
       const ex = (tx - dx[c]) * k * f, ey = (ty - dy[c]) * k * f;

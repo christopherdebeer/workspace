@@ -2,7 +2,7 @@
  * Meadow: a wild meadow seen from straight above, at about the height of your eyes looking down at your feet, the
  * flowers swaying in a breeze. Brush through it with a finger: the plants part, and spring back when you have passed
  * (brush.ts). Two fingers wander over it (it goes on as far as you go) and pinch to come closer or stand back; brushing
- * near the edge of the screen wanders that way too.
+ * away from the middle of the screen drifts gently that way too.
  *
  * The meadow is grown in tiles of 25 cm as they come into view (meadow.ts, each tile seeded by where it is, the
  * drifts running on across them), a couple a frame, ahead of the edge of the screen.
@@ -129,6 +129,8 @@ else {
   let mode: 'none' | 'brush' | 'wander' = 'none', brushAt: [number, number] | null = null, brushId = -1;
   let finger: [number, number, number, number] = [0, 0, 0, 0];
   let glide = { x: 0, y: 0 }, lastMove = 0, pinchD = 0;
+  /** how far a brushing finger has pressed in (0 as it touches … 1), and the camera's drift while brushing (m/s) */
+  let press = 0, drift = { x: 0, y: 0 };
   let hover: { x: number; y: number; at: [number, number] | null } | null = null;
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h }, p.x, p.y, css.w, css.h, z);
@@ -158,7 +160,7 @@ else {
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture?.(e.pointerId); pointers.set(e.pointerId, local(e)); glide = { x: 0, y: 0 }; gone();
       const wanders = e.pointerType === 'mouse' && (e.button !== 0 || e.shiftKey);
-      if (pointers.size === 1 && mode === 'none' && !wanders) { mode = 'brush'; brushId = e.pointerId; brushAt = at(local(e), BRUSH_Z); }
+      if (pointers.size === 1 && mode === 'none' && !wanders) { mode = 'brush'; brushId = e.pointerId; brushAt = at(local(e), BRUSH_Z); press = 0; }
       else { mode = 'wander'; brushAt = null; if (pointers.size === 2) pinchD = mid().d; }
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -201,19 +203,33 @@ else {
       else if (e.key === '-' || e.key === '_') zoomAbout({ x: css.w / 2, y: css.h / 2 }, 1 / .85);
     });
   }
-  /** this frame's touch: the brushing finger's stroke since the last frame (and the wandering, if it is near an edge),
+  /** this frame's touch: the brushing finger's stroke since the last frame (and the drift, the further out it is),
    *  a mouse passing over; then the field moves on */
   function touchNow(dt: number) {
     const p = mode === 'brush' ? pointers.get(brushId) : undefined;
     finger = [0, 0, 0, 0];
+    // (brushing away from the middle of the screen, the meadow drifts gently that way, the further out the faster:
+    // from nothing in the middle third to about a sixth of the view's height a second at the very edge. It eases in
+    // and out, so the finger keeps brushing as the meadow goes by)
+    let want = { x: 0, y: 0 };
     if (p) {
-      // (near an edge, wander that way, the faster the nearer: the finger keeps brushing as the meadow goes by)
-      const m = Math.max(44, .12 * Math.min(css.w, css.h)), depth = (v: number, w: number) => v < m ? -(1 - v / m) : v > w - m ? (v - (w - m)) / m : 0;
-      const ex = depth(p.x, css.w), ey = -depth(p.y, css.h), sp = .4 * cam.h;
-      cam.x += Math.sign(ex) * ex * ex * sp * dt; cam.y += Math.sign(ey) * ey * ey * sp * dt;
-      const now = at(p, BRUSH_Z);
-      field.brush({ from: brushAt ?? now, to: now, radius: reach(), strength: 1 }, dt);
-      brushAt = now; finger = [now[0], now[1], reach(), 1];
+      const nx = (p.x / css.w) * 2 - 1, ny = 1 - (p.y / css.h) * 2, r = Math.hypot(nx, ny);
+      const t = Math.min(1, Math.max(0, (Math.min(r, 1) - .3) / .7)), speed = t * t * (3 - 2 * t) * .17 * cam.h * 2 * Math.tan(FOVY / 2);
+      const dx = nx * css.w / css.h, dl = Math.max(Math.hypot(dx, ny), 1e-6);
+      want = { x: dx / dl * speed, y: ny / dl * speed };
+    }
+    const ease = 1 - Math.exp(-dt * 2.5);
+    drift = { x: drift.x + (want.x - drift.x) * ease, y: drift.y + (want.y - drift.y) * ease };
+    if (Math.hypot(drift.x, drift.y) < 2e-3 && !p) drift = { x: 0, y: 0 };   // (eased out: stop)
+    cam.x += drift.x * dt; cam.y += drift.y * dt;
+    if (p) {
+      const now = at(p, BRUSH_Z), from = brushAt ?? now;
+      // (a finger presses in: the plants give way over a moment, quicker as it moves, rather than all at once)
+      const moved = Math.hypot(now[0] - from[0], now[1] - from[1]) / Math.max(dt, 1e-3);
+      press = Math.min(1, press + dt * (1.4 + moved * 10));
+      const s = press * press * (3 - 2 * press);
+      field.brush({ from, to: now, radius: reach(), strength: s }, dt);
+      brushAt = now; finger = [now[0], now[1], reach(), s];
     }
     if (hover && mode === 'none') {
       const now = at(hover, BRUSH_Z);

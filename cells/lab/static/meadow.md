@@ -4,7 +4,7 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 
 - **Brush** through it with a finger (or drag with a mouse): the plants part around your fingertip, are dragged a little after it, and spring back once you have passed, the grass closing over the gap.
 - **Two fingers** wander over it (the ground under them stays under them, and a flick glides on) and **pinch** to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. It goes on as far as you go.
-- **Brushing near the edge** of the screen wanders that way, the faster the nearer, so you can brush your way across the meadow.
+- **Brushing away from the middle** of the screen drifts the meadow gently that way: not at all in the middle third, then smoothly faster the further out, up to about a sixth of the view a second at the very edge. It eases in and out, so you can brush your way across the meadow.
 - With a mouse: drag to brush, right-drag (or shift-drag) to wander, scroll to zoom (a trackpad's two-finger scroll wanders, its pinch zooms); passing over stirs the plants a little. Arrow keys walk, `+` and `−` zoom.
 
 ![From above](meadow/v-phone.jpg)
@@ -90,6 +90,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 The meadow remembers being touched: a field over the ground (160 × 160 cells of 1.8 cm, moving with the camera) of how far the plants there are leant, and how fast that is changing.
 
 - **A finger pushes** the plants within its reach (about 34 px on the screen) out to its rim, away from its path, and drags them a little after it.
+- **It presses in:** as a finger touches down the plants give way over a moment (about two thirds of a second held still, quicker as it moves) rather than all at once.
   - Right under the finger, each plant is pushed from its own root, sharper than the grid.
   - A plant moves aside a few centimetres, however tall: a low leaf by its whole lean, a tall stem curving, its head carried only so far.
 - **Let go**, and each patch springs back slowly toward rest. The gap holds for about half a second, overshooting a little as the heads swing past, is half closed after a second and a quarter, and is closed after about three seconds.

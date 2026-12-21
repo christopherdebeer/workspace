@@ -52,7 +52,7 @@ vec3 touched(vec4 pl, float z) {
   // (right under the finger, each plant pushed out from it to its rim, from its own root: the grid is coarser)
   vec2 r = pl.xy - uFinger.xy; float d = length(r), R = uFinger.z;
   if (uFinger.w > 0. && d < R * 1.4) {
-    vec2 push = r / max(d, 1e-4) * 1. * sqrt(max(1. - d / R, 0.)) * uFinger.w;
+    vec2 push = r / max(d, 1e-4) * .85 * sqrt(max(1. - d / R, 0.)) * uFinger.w;
     b = mix(b, push, smoothstep(R * 1.4, R * .7, d) * min(uFinger.w * 1.5, 1.));
   }
   b *= 1.15 / (.55 + .45 * pl.w);
