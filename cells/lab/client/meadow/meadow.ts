@@ -145,12 +145,18 @@ class Out {
  * A meadow over [x0, x1] × [y0, y1] (metres). `density` scales every count (1 for a phone's patch in full detail).
  * `tile` ([i, j]) seeds the plants of one tile of an endless meadow: its own plants, rooted in its own square, while
  * the drifts (where each kind is thickest) are the whole meadow's, so they run on across the tiles' edges.
+ * `rocks` (rocks.ts): `avoid`, ground where nothing roots (under a rock: a plant rooted there is still drawn from the
+ * seed, and dropped, so every other plant is as it would have been); `cushions`, where mossy saxifrage sits on a
+ * boulder ([x, y, z, size]: grown last, so again nothing else moves).
  */
-export function growMeadow(seed: number, bounds: [number, number, number, number], density = 1, tile: [number, number] | null = null): Meadow {
+export interface OnRocks { avoid?: (x: number, y: number) => boolean; cushions?: [number, number, number, number][] }
+export function growMeadow(seed: number, bounds: [number, number, number, number], density = 1, tile: [number, number] | null = null, rocks: OnRocks = {}): Meadow {
+  const avoid = rocks.avoid;
   const [x0, y0, x1, y1] = bounds, area = (x1 - x0) * (y1 - y0);
   const r = seeded(tile ? hash(seed, 0x6d656164, tile[0], tile[1]) : hash(seed, 0x6d656164));
   const blades = new Out(BLADE), leaves = new Out(LEAF), heads = new Out(HEAD);
   const census: Record<string, number> = Object.fromEntries(SPECIES_NAMES.map((n) => [n, 0]));
+  let muted = false;
   const where = () => [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)] as const;
   /** a plant's sway identity: where it stands, its phase, how stiff */
   const plant = (x: number, y: number, stiff: number) => [x, y, r() * Math.PI * 2, stiff * (.8 + .4 * r())];
@@ -180,18 +186,23 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
     const n = count(perM2 * top / meanAccept(bias));
     for (let k = 0; k < n; k++) {
       const [x, y] = where();
-      if (r() < Math.pow(d(x, y), bias) * 1.6 && r() * top < abundAt(kind, x, y)) each(x, y);
+      if (r() < Math.pow(d(x, y), bias) * 1.6 && r() * top < abundAt(kind, x, y)) { muted = !!avoid?.(x, y); each(x, y); muted = false; }
     }
   };
 
-  const blade = (R: V3, M: V3, T: V3, width: number, kind: number, col: V3, pl: number[]) =>
-    blades.push(R[0], R[1], R[2], width, M[0], M[1], M[2], kind, T[0], T[1], T[2], r(), col[0], col[1], col[2], 0, pl[0], pl[1], pl[2], pl[3]);
-  const leaf = (P: V3, az: number, elev: number, len: number, curl: number, fold: number, kind: number, col: V3, pl: number[]) =>
-    leaves.push(P[0], P[1], P[2], az, elev, len, curl, fold, col[0], col[1], col[2], kind + r() * .98, pl[0], pl[1], pl[2], pl[3]);
+  // (a plant rooted where nothing grows is drawn all the same, and not kept)
+  const blade = (R: V3, M: V3, T: V3, width: number, kind: number, col: V3, pl: number[]) => {
+    const v = [R[0], R[1], R[2], width, M[0], M[1], M[2], kind, T[0], T[1], T[2], r(), col[0], col[1], col[2], 0, pl[0], pl[1], pl[2], pl[3]];
+    if (!muted) blades.push(...v);
+  };
+  const leaf = (P: V3, az: number, elev: number, len: number, curl: number, fold: number, kind: number, col: V3, pl: number[]) => {
+    const v = [P[0], P[1], P[2], az, elev, len, curl, fold, col[0], col[1], col[2], kind + r() * .98, pl[0], pl[1], pl[2], pl[3]];
+    if (!muted) leaves.push(...v);
+  };
   const head = (C: V3, n: V3, size: number, species: number, pl: number[], base?: V3) => {
     const cols = PETALS[species], col = vary(base ?? cols[Math.floor(r() * cols.length)], r, base ? .06 : .18), c2 = vary(CENTRES[species], r, .15);
-    heads.push(C[0], C[1], C[2], size, n[0], n[1], n[2], r() * Math.PI * 2, col[0], col[1], col[2], species, c2[0], c2[1], c2[2], r(), pl[0], pl[1], pl[2], pl[3]);
-    census[SPECIES_NAMES[species]]++;
+    const v = [C[0], C[1], C[2], size, n[0], n[1], n[2], r() * Math.PI * 2, col[0], col[1], col[2], species, c2[0], c2[1], c2[2], r(), pl[0], pl[1], pl[2], pl[3]];
+    if (!muted) { heads.push(...v); census[SPECIES_NAMES[species]]++; }
   };
   const up = (lean: number, az: number): V3 => { const s = Math.sin(lean); return [Math.cos(az) * s, Math.sin(az) * s, Math.cos(lean)]; };
   /** a stem from R to T, bowed a little to one side */
@@ -324,6 +335,24 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   // (in a damp hollow forget-me-nots run together into a carpet: more heads to a spray, wider)
   scatter('forget', 26, dBlue, 2.2, (x, y) => { const k = Math.min(1, abundAt('forget', x, y) / 4); cluster(x, y, FORGET, .1 + .15 * r(), 6 + Math.floor((9 + 14 * k) * r()), .022 + .02 * k, .0048 * (1 + .25 * k), 1 + Math.floor(r() * (2 + 2 * k))); });
   scatter('floret', 22, dWhite, 1.8, (x, y) => cluster(x, y, FLORET, .2 + .25 * r(), 5 + Math.floor(6 * r()), .028, .0034, 3 + Math.floor(r() * 3)));
+
+  // ── mossy saxifrage on the boulders: a tight cushion of tiny bright leaves, white flowers on thin stalks over it ──
+  // (stiff, so it hardly sways, and not leant by a finger: it is rooted in the stone, not the ground)
+  for (const [x, y, z, size] of rocks.cushions ?? []) {
+    const pl = plant(x, y, 9), dome = size * .45, col = mix3(GREENS.needle, GREENS.clover, .35 + .3 * r());
+    // (packed rosettes of tiny leaves over a low dome, darker down its sides)
+    for (let k = Math.floor(size * size * 1.1e5); k > 0; k--) {
+      const t = r() * Math.PI * 2, d = size * Math.sqrt(r()), e = d / size, h = dome * Math.sqrt(Math.max(0, 1 - e * e));
+      const P: V3 = [x + Math.cos(t) * d, y + Math.sin(t) * d, z + h], rot = r() * Math.PI * 2, c = vary(mix3(col, GREENS.deep, (1 - h / dome) * .6), r, .25);
+      for (let l = 0; l < 6; l++) leaf(P, rot + l * Math.PI / 3, .35 + .5 * (1 - e), .005 + .003 * r(), .2, .2, LANCE, c, pl);
+    }
+    for (let k = 2 + Math.floor(r() * size * 160); k > 0; k--) {
+      const t = r() * Math.PI * 2, d = size * .8 * Math.sqrt(r()), R: V3 = [x + Math.cos(t) * d, y + Math.sin(t) * d, z + dome * .6];
+      const C: V3 = [R[0] + (r() - .5) * .01, R[1] + (r() - .5) * .01, z + dome + .025 + .04 * r()];
+      blade(R, along(R, C, .5), C, .0007, STEM, vary(GREENS.stem, r, .3), pl);
+      head(C, up(.15 + .35 * r(), r() * Math.PI * 2), .0045 * (.8 + .4 * r()), FLORET, pl);
+    }
+  }
 
   return { bounds, cover: eco.cover(cx, cy), blades: blades.done(), nBlades: blades.n, leaves: leaves.done(), nLeaves: leaves.n, heads: heads.done(), nHeads: heads.n, census };
 }

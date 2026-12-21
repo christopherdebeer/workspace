@@ -22,6 +22,7 @@ import { ecology, growMeadow, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView, type View } from './render';
 import { createField, FIELD_N } from './brush';
 import { createLife } from './life';
+import { createRocks, under } from './rocks';
 import { cloudsAt, frontWarp, sunlitAt, WEATHER } from './weather';
 
 const params = new URLSearchParams(location.search);
@@ -102,8 +103,12 @@ else {
         out.push({ key: keyOf(i, j), i, j, d: Math.hypot((i + .5) * TILE - cam.x, (j + .5) * TILE - cam.y) });
     return out.sort((a, b) => a.d - b.d);
   }
+  // (the rocks: those near the view are drawn, and keep the plants off)
+  const rocks = createRocks(seed);
+  let rocksShown = '';
   function grow(i: number, j: number) {
-    const m = growMeadow(seed, [i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE], preview ? .6 : 1, [i, j]);
+    const b: [number, number, number, number] = [i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE], stones = rocks.near(...b);
+    const m = growMeadow(seed, b, preview ? .6 : 1, [i, j], stones.length ? { avoid: (x, y) => stones.some((k) => under(k, x, y, .004)), cushions: rocks.cushions(...b) } : {});
     R!.addTile(keyOf(i, j), m); life.addTile(keyOf(i, j), m);
     counts.set(keyOf(i, j), { blades: m.nBlades, leaves: m.nLeaves, heads: m.nHeads, census: m.census });
   }
@@ -291,6 +296,8 @@ else {
     }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h };
     const { rect, keys, shown, casters } = tilesNow();
+    { const near = rocks.near(rect[0] - .5, rect[1] - .5, rect[2] + .5, rect[3] + .5), key = near.map((k) => k.seed).join();
+      if (key !== rocksShown) { R!.setRocks(rocks.pack(near), near.length); rocksShown = key; } }
     // (the insects and the seeds; time held, they are let live five seconds first, so they are about their business)
     const gusty = wind * (.85 + .15 * Math.sin(time * .2));
     // (a gust sent: its front sets off just upwind of the screen (its line, which wanders, held there across the

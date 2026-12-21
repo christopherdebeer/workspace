@@ -52,6 +52,7 @@ vec4 fieldAt(vec2 p) { vec2 t = (p - uFieldO.xy) / uFieldO.z; return any(lessTha
 // behind it (so a heavy head swings after the stem that carries it)
 uniform vec4 uFinger;    // where a finger is brushing now (x, y), its reach, how hard (0: none)
 vec3 touched(vec4 pl, float z) {
+  if (pl.w > 6.) return vec3(0);   // (rooted in a rock: not leant)
   vec4 f = fieldAt(pl.xy);
   vec2 b = f.xy - f.zw * (.12 / pl.w);
   // (right under the finger, each plant pushed out from it to its rim, from its own root: the grid is coarser)
@@ -91,6 +92,7 @@ uniform vec3 uSun, uEye;
 uniform sampler2DShadow uShadow;
 uniform mat4 uLightVP;
 uniform float uExposure, uShadowTexel;
+uniform float uOpen;     // how far out of the plants' shade a surface stands (a rock's: it holds them off)
 float shadowAt(vec3 wp, vec3 n) {
   vec4 s = uLightVP * vec4(wp + n * .0012 + uSun * .0015, 1.);
   vec3 c = s.xyz / s.w * .5 + .5;
@@ -100,7 +102,7 @@ float shadowAt(vec3 wp, vec3 n) {
   return sh / 9.;
 }
 // the light the canopy lets down to height z (where the plants are thin, nearly all of it)
-float canopy(vec3 wp) { float k = smoothstep(.0, .5, wp.z); return mix(1., mix(.1, 1., k * k * (1.6 - .6 * k)), coverAt(wp.xy)); }
+float canopy(vec3 wp) { float k = smoothstep(.0, .5, wp.z); return mix(1., mix(.1, 1., k * k * (1.6 - .6 * k)), coverAt(wp.xy) * (1. - uOpen)); }
 vec3 tonemap(vec3 c) {
   c *= uExposure;
   c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, .9);   // (a little less saturated than the paint: air, glare)
@@ -596,4 +598,105 @@ void main() {
   vec3 wn = normalize(vec3(vF * nl.x + l * nl.y, nl.z));
   vec3 c = shade(col, wn, vW, gloss, trans);
   o = vec4(tonemap(c), a);
+}`;
+
+/** rocks (rocks.ts): a sphere of points pushed out to the rock's shape (lumps, and a few faces with rounded edges),
+ *  stretched to its half-axes, turned, half sunk; lichen, moss, grain and cracks drawn here */
+const ROCK_SHAPE = `
+float hash13(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float vnoise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
+  return mix(mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), u.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), u.x), u.y),
+             mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), u.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+}
+`;
+export const ROCK_VS = HEAD + ROCK_SHAPE + `
+in vec3 aV;              // a point on the unit sphere
+in vec4 aA, aB, aC;      // (x, y, z of its middle, turn), (half-axes a, b, c, seed), (lichen, moss, tint, height)
+out vec3 vW, vN, vO; out float vHollow; flat out vec4 vC; flat out float vSeed;
+float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+// the rock's radius toward d (unit): lumps, cut by its faces (x), and how far that is above its lumps' mean (y)
+vec2 rockR(vec3 d, float s) {
+  vec3 o = vec3(s * 17.3, s * 31.7, s * 7.1);
+  float lump = (vnoise3(d * 1.5 + o) - .5) * .5 + (vnoise3(d * 3.7 + o * 1.3) - .5) * .16 + (vnoise3(d * 9. + o) - .5) * .04;
+  float r = 1. + lump;
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    vec3 n = normalize(vec3(hash11(s * 13.1 + fi * 1.7) - .5, hash11(s * 7.7 + fi * 3.1) - .5, hash11(s * 5.3 + fi * 2.3) - .3));
+    float c = dot(d, n);
+    if (c > .05) r = smin(r, (.66 + .22 * hash11(s * 3.9 + fi * 5.7)) / c, .035);
+  }
+  return vec2(r, lump);
+}
+void main() {
+  vec3 d = normalize(aV), t1 = normalize(cross(d, abs(d.z) < .9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), t2 = cross(d, t1);
+  float s = aB.w, e = .02;
+  vec2 rr = rockR(d, s);
+  vec3 S = d * rr.x, S1 = normalize(d + t1 * e), S2 = normalize(d + t2 * e);
+  S1 *= rockR(S1, s).x; S2 *= rockR(S2, s).x;
+  vec3 n = normalize(cross(S1 - S, S2 - S));
+  if (dot(n, d) < 0.) n = -n;
+  vec3 ax = aB.xyz, O = S * ax;
+  n = normalize(n / ax);
+  float cs = cos(aA.w), sn = sin(aA.w);
+  mat2 R = mat2(cs, sn, -sn, cs);
+  vec3 P = vec3(aA.xy + R * O.xy, aA.z + O.z);
+  vW = P; vN = vec3(R * n.xy, n.z); vO = O; vHollow = -rr.y; vC = aC; vSeed = s;
+  gl_Position = uVP * vec4(P, 1.);
+}`;
+export const ROCK_FS = HEAD + LIGHT + ROCK_SHAPE + `
+in vec3 vW, vN, vO; in float vHollow; flat in vec4 vC; flat in float vSeed;
+out vec4 o;
+float fbm(vec3 p) { return vnoise3(p) * .5 + vnoise3(p * 2.03 + 1.7) * .3 + vnoise3(p * 4.1 + 3.1) * .2; }
+void main() {
+  if (uShadowPass > .5) { o = vec4(1); return; }
+  vec3 q = vO + vSeed * 13.7, n = normalize(vN);
+  float px = pixAt(vW.z);
+  // (relief: a weathered, pitted face, the finer fading out when finer than a pixel)
+  float f1 = 1. - smoothstep(.004, .02, px), f2 = 1. - smoothstep(.001, .005, px);
+  const float E = .015;
+  float h0 = fbm(q * 30.), h1 = vnoise3(q * 140.);
+  vec3 g = (vec3(fbm(q * 30. + vec3(E, 0, 0)), fbm(q * 30. + vec3(0, E, 0)), fbm(q * 30. + vec3(0, 0, E))) - h0) / E * f1 * .09
+         + (vec3(vnoise3(q * 140. + vec3(E, 0, 0)), vnoise3(q * 140. + vec3(0, E, 0)), vnoise3(q * 140. + vec3(0, 0, E))) - h1) / E * f2 * .03;
+  n = normalize(n - (g - n * dot(g, n)));
+  // the stone: grey, a little warm or cool, blotched and streaked, with fine grains and the odd crack
+  float b1 = fbm(q * 6.), b2 = vnoise3(q * 23.);
+  vec3 alb = mix(vec3(.055, .052, .047), vec3(.13, .126, .116), b1 * .75 + b2 * .25) * mix(vec3(1.07, 1., .9), vec3(.93, .98, 1.06), vC.z);
+  float gr = vnoise3(q * 700.), f3 = 1. - smoothstep(.0007, .003, px);
+  alb *= 1. + ((smoothstep(.72, .8, gr) * .25 - smoothstep(.3, .22, gr) * .2)) * f3;
+  float crack = (1. - smoothstep(.0, .018 + px * 3., abs(vnoise3(q * 9.) - .5))) * smoothstep(.55, .75, vnoise3(q * 2.1 + 4.));
+  alb *= 1. - crack * .35;
+  // (darker in its hollows, the hollows where the moss starts)
+  float hol = smoothstep(-.02, .12, vHollow + (h0 - .5) * .1);
+  alb *= 1. - hol * .3;
+  // lichen: crusts in rounded patches, mostly on its top and sunny side: grey-green, some orange, black dots
+  float up = smoothstep(-.1, .7, n.z) * (.6 + .4 * smoothstep(-.3, .5, dot(n.xy, uSun.xy)));
+  // (each crust a rough disc, 1 to 5 cm, growing out from its middle: a paler rim, a darker, cracked middle; where
+  // they are thick they run into each other)
+  float lich = 0., ring = 0., which = 0.;
+  vec3 cq = q * 30., ci = floor(cq);
+  for (int k = 0; k < 8; k++) {
+    vec3 cc = ci + vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1) - .5 + vec3(hash13(ci + vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1)), hash13(ci + vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1) + 7.), hash13(ci + vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1) + 13.));
+    float rad = .25 + .55 * hash13(cc * 1.7), dd = length(cq - cc) / rad + (vnoise3(cq * 4.) - .5) * .35;
+    float here = step(.82 - vC.x * .3, hash13(cc * 2.3 + 5.)) * (1. - smoothstep(.92, 1., dd));
+    if (here > lich) { lich = here; ring = smoothstep(.55, .9, dd); which = hash13(cc * 3.1 + 2.); }
+  }
+  lich *= up * (1. - hol) * smoothstep(.4, .6, fbm(q * 4.) + vC.x * .2);
+  vec3 lc = which > .9 ? vec3(.26, .14, .02) : which > .45 ? vec3(.13, .145, .1) : vec3(.17, .17, .14);
+  lc *= (.7 + .6 * vnoise3(q * 220.)) * mix(.8, 1.15, ring);
+  alb = mix(alb, lc, lich * .7);
+  alb = mix(alb, vec3(.025, .024, .02), smoothstep(.8, .84, vnoise3(q * 55. + 7.)) * up * vC.x * .85);
+  // moss: in its hollows, round its foot, and on its shaded side; velvety, more where it is damp
+  float shadeSide = smoothstep(.1, -.6, dot(n.xy, uSun.xy)) * (1. - smoothstep(.5, .9, n.z));
+  float m = vC.y * (smoothstep(min(.06, vC.w * .3), .0, vW.z) * .9 + shadeSide * .5 + hol * .8) * smoothstep(.3, .6, fbm(q * 18. + 1.) + .2);
+  m = clamp(m, 0., 1.) * (1. - lich);
+  float mm = smoothstep(.25, .55, m);
+  // (moss: a pile of tiny shoots, their tips catching the light, the gaps between them dark)
+  float tuft = mix(.6, .35 + 1.3 * smoothstep(.35, .8, vnoise3(q * 600.)), f3) * (.6 + .8 * vnoise3(q * 160.));
+  alb = mix(alb, vec3(.024, .044, .011) * tuft, mm);
+  n = normalize(n + (vec3(vnoise3(q * 300.), vnoise3(q * 300. + 4.), 0.) - .5) * mm * f2 * 1.2);
+  // (soil splashed up its foot)
+  alb = mix(alb, vec3(.045, .036, .026), smoothstep(min(.025, vC.w * .2), .0, vW.z) * .75);
+  vec3 c = shade(alb, n, vW, .12 * (1. - mm) * (1. - lich), mm * .15);
+  o = vec4(tonemap(c), 1.);
 }`;

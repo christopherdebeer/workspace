@@ -1,9 +1,10 @@
 /**
- * The meadow's renderer (WebGL2): the ground (one quad), then the leaves, the blades and the flowers, block by block of 2 × 2 tiles, each one instanced draw,
+ * The meadow's renderer (WebGL2): the ground (one quad), the rocks (one instanced draw), then the leaves, the blades and the flowers, block by block of 2 × 2 tiles, each one instanced draw,
  * into an antialiased frame with alpha-to-coverage (so a leaf's or a petal's outline is smooth and a hair-thin needle
  * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map.
  */
-import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, VIGNETTE_FS, VIGNETTE_VS } from './shaders';
+import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, VIGNETTE_FS, VIGNETTE_VS } from './shaders';
+import { ROCK } from './rocks';
 import { LIFE } from './life';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
 
@@ -56,7 +57,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(`meadow program: ${gl.getProgramInfoLog(p)}`);
     return p;
   };
-  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS) };
+  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS) };
 
   // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
   // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
@@ -123,6 +124,32 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   ['aA', 'aB', 'aC', 'aP'].forEach((n, i) => { const l = gl.getAttribLocation(programs.life, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, LIFE * 4, i * 16); gl.vertexAttribDivisor(l, 1); });
   gl.bindVertexArray(null);
 
+  // ── rocks (rocks.ts): a sphere of 2562 points, its instances the rocks near the view ──
+  const sphere = (() => {
+    const t = (1 + Math.sqrt(5)) / 2;
+    let v: number[][] = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+    let f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    v = v.map(norm);
+    for (let k = 0; k < 4; k++) {
+      const mid = new Map<string, number>(), m = (a: number, b: number) => {
+        const key = a < b ? `${a},${b}` : `${b},${a}`; let i = mid.get(key);
+        if (i === undefined) { i = v.length; v.push(norm([0, 1, 2].map((c) => v[a][c] + v[b][c]))); mid.set(key, i); }
+        return i;
+      };
+      f = f.flatMap(([a, b, c]) => { const ab = m(a, b), bc = m(b, c), ca = m(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]; });
+    }
+    return { v: new Float32Array(v.flat()), i: new Uint16Array(f.flat()) };
+  })();
+  const rockVao = gl.createVertexArray()!, rockInst = gl.createBuffer()!;
+  let rockCount = 0, rockCap = 0;
+  gl.bindVertexArray(rockVao);
+  { const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, sphere.v, gl.STATIC_DRAW);
+    const l = gl.getAttribLocation(programs.rock, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0);
+    const ib = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sphere.i, gl.STATIC_DRAW); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, rockInst);
+  ['aA', 'aB', 'aC'].forEach((n, i) => { const l = gl.getAttribLocation(programs.rock, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, ROCK * 4, i * 16); gl.vertexAttribDivisor(l, 1); });
+  gl.bindVertexArray(null);
+
   // ── the shadow map ──
   const shadowTex = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, shadowTex);
@@ -184,6 +211,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       lifeCount = Math.min(count, 64);
       if (lifeCount) { gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, lifeCount * LIFE); }
     },
+    /** the rocks near the view (rocks.ts pack) */
+    setRocks(data: Float32Array, count: number) {
+      rockCount = count; if (!count) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, rockInst);
+      if (count > rockCap) { rockCap = Math.max(count, rockCap * 2, 16); gl.bufferData(gl.ARRAY_BUFFER, rockCap * ROCK * 4, gl.DYNAMIC_DRAW); }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count * ROCK);
+    },
     /** a tile's plants, put on the GPU (replacing any under the same key) */
     addTile(key: string, m: Meadow) {
       this.dropTile(key);
@@ -240,6 +274,10 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const pass = (vp: M4, shadow: boolean) => {
         // (the ground under all the tiles in view, whether their plants are grown yet or not: one quad)
         if (!shadow) { common(programs.ground, vp, false); gl.uniform1f(u(programs.ground, 'uMorph'), 0); gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++; }
+        if (rockCount) {
+          common(programs.rock, vp, shadow); gl.uniform1f(u(programs.rock, 'uMorph'), 0); gl.uniform1f(u(programs.rock, 'uOpen'), .8);
+          gl.bindVertexArray(rockVao); gl.drawElementsInstanced(gl.TRIANGLES, sphere.i.length, gl.UNSIGNED_SHORT, 0, rockCount); draws++;
+        }
         // (the sun's view needs no fine meshes for leaves and blades: the shapes are cut in the fragment shader the same.
         // A flower's cup must be the same in both, or it shades itself in speckles where the plainer one stands proud)
         const lodOf = (name: string) => coarse || (shadow && name !== 'flowers') ? 'coarse' : 'fine';
