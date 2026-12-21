@@ -111,12 +111,13 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 ## The wind
 
-- **One wind field over the meadow:** a steady push, with gusts that travel downwind across it and a little cross-wind. Its direction wanders slowly.
+- **One wind field over the meadow:** a steady push, with gusts that drift downwind across it at half a metre a second, swelling and easing gradually, and a little cross-wind. Its direction wanders slowly.
 - **Gust fronts:** now and then a front of stronger wind sweeps across the meadow downwind at 2 m/s, faster than the wind's own eddies, its line wandering.
-  - As a front reaches them the plants are pushed over all together, a wave running through them, with their paler sides and the light on them showing, the taller and the softer most.
+  - As a front reaches them the plants lean over together within a third of a second, a wave running through them, with their paler sides and the light on them showing, the taller and the softer most.
   - Behind it each plant rocks at its own pace, dying away, as the front's push eases off over a couple of seconds.
   - One may come every 7 seconds, but some don't, and each is patchy along its length. A strong one comes along every 15 seconds or so.
   - The seeds on the wind feel them too.
+- **The meadow keeps its own time:** its clock moves on with each frame drawn, by no more than a twentieth of a second at a time. A slow frame while brushing, or coming back to the page after a while away, picks up where it left off; the wind doesn't rush ahead to catch up.
 - **A plant bends as one:** whatever is at a given height moves with the wind at the plant's own root, scaled by the square of its height. So a flower stays on its stem, a leaflet on its sprig, and the clover hardly moves while the cosmos lean furthest. Each plant also rocks about the push at its own rate.
 
 ![Still air](meadow/v-calm.jpg)
