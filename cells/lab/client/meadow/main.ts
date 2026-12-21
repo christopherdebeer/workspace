@@ -232,7 +232,7 @@ else {
 
   // ── the loop ──
   const start = performance.now();
-  let prev = start, slow = 0, frames = 0;
+  let prev = start, slow = 0, frames = 0, draws = 0;
   const dirAt = (t: number): [number, number] => { const a = 2.2 + .35 * Math.sin(t * .031) + .15 * Math.sin(t * .11); return [Math.cos(a), Math.sin(a)]; };
   const frame = (now: number) => {
     const dt = Math.min(.1, (now - prev) / 1000); prev = now;
@@ -246,7 +246,7 @@ else {
     }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h };
     const { rect, keys, shown, casters } = tilesNow();
-    try { R!.draw(view, { time, wind: wind * (.85 + .15 * Math.sin(time * .2)), windDir: dirAt(time), finger }, shown, casters, rect); }
+    try { draws = R!.draw(view, { time, wind: wind * (.85 + .15 * Math.sin(time * .2)), windDir: dirAt(time), finger }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
     // closer and fewer plants are in view: more, back up to the screen's own)
@@ -258,7 +258,7 @@ else {
     }
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
-      ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length, mode, touched: field.energy,
+      ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length, draws, mode, touched: field.energy,
       parts: { blades: drawn.reduce((s, c) => s + c.blades, 0), leaves: drawn.reduce((s, c) => s + c.leaves, 0), heads: drawn.reduce((s, c) => s + c.heads, 0) },
       census: Object.fromEntries(SPECIES_NAMES.map((n) => [n, drawn.reduce((s, c) => s + c.census[n], 0)])),
     };

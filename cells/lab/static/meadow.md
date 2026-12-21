@@ -26,6 +26,11 @@ A wild meadow seen from straight above, as if standing in it and looking down at
   - grass;
   - **needle tufts:** fans of fine bright needles on a short stem, like a pine seedling or fennel, which catch the light;
   - **feathery sprigs:** an arching rib with pairs of leaflets.
+- **Which way they face:** about half the heads look up, leaning a little the way the stem leans or toward the sun. A third tilt well over, and a few nod far to one side, the heavy heads on long stems most often. From above, a tilted head is an oval.
+- **Their age:** no two heads are alike.
+  - Every head is a little irregular: one side's petals a little longer, each petal its own length, width and angle, and the odd one bitten at the edge.
+  - About one in eight is still opening: shorter petals rising round the disc, a deeper colour.
+  - About one in seven is past its best: paler and papery, browning from the tips and edges, some petals drooping back, curled, or fallen, and the disc browning as its seeds set.
 - **Room:** a flower head that would grow into another at about its height leans its stem another way, or failing that stands clear above or below it, as flowers jostling for the light do.
 
 ## Places
@@ -57,6 +62,11 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 - A high sun from the upper left, with real shadows (a shadow map): a cosmos shades the clover under it, and a petal shades the one under it.
 - The deeper into the meadow, the less light reaches: the gaps between the plants go dark, so the flowers stand out against them. Where the plants are thin (a clearing), the light reaches the ground.
+- **Light through leaves:** most of the light in a meadow has been through a leaf or off one.
+  - A shadow cast by a leaf is not black: it is lit green by the light coming through the leaf.
+  - Deep in the plants the light is green, bounced between them, so the gaps are dark but not black.
+  - A thin leaf or petal lit from behind glows in its own colour, and a thin thing is lit a little round its edge.
+- **Colour:** a little less saturated than the paint, as in air and glare.
 - **Shadows from beyond the screen:** the plants up-sun of the screen are drawn into the shadow map too (as far as the tallest throws a shadow, about 45 cm), so the shadows at the edge are whole.
 - Petals:
   - each petal is tilted a little its own way and catches the light differently;
@@ -93,7 +103,7 @@ The meadow remembers being touched: a field over the ground (160 × 160 cells of
 
 ## How it's drawn
 
-- **WebGL 2**, three instanced draws for each tile, over its ground, first from the sun into the shadow map and then into the frame (so at the default height on a phone, some 200 draws a frame):
+- **WebGL 2**, three instanced draws (blades, leaves, flowers) for each block of 2 × 2 tiles, first from the sun into the shadow map and then into the frame, over one draw of the ground. That comes to about 100 draws a frame on a phone at the default height, and 140 standing right back. A block's four tiles are merged into one buffer once all four are grown; until then, and if one of them is let go, each tile is drawn on its own.
   - **blades:** a curve with a width, for grass, needles, stems and leaflets;
   - **leaves:** a bent card with its outline and veins drawn in the fragment shader;
   - **flowers:** a cupped disc drawn petal by petal in the fragment shader, with overlapping petals in an order, the higher shading the lower.
@@ -105,9 +115,9 @@ The meadow remembers being touched: a field over the ground (160 × 160 cells of
   - Only the tiles in view are drawn, with a margin of 16 cm. Looking straight down, an upright stem rooted beyond the edge leans out of view as it rises; but grass and the arching sprigs reach sideways (up to about 25 cm), so the margin takes in most of that. A rare long sprig can still appear at the edge as its tile comes in.
 - **In view:** a phone at the default height sees about 1.1 m by 0.5 m: some 16,000 blades, 11,000 leaves and 1,700 flowers drawn.
   - Standing back is capped at about 3 m² of ground in view, whatever the screen's shape.
-  - From above 1.9 m, plainer meshes (fewer segments to a blade, a leaf and a flower) are drawn.
+  - From above 1.9 m, plainer meshes (fewer segments to a blade, a leaf and a flower) are drawn. They take over with nothing seen to change: from 1.55 m each fine vertex is moved, a little more the higher you are, toward where the plainer mesh has it, so by 1.9 m the fine mesh already lies as the plain one does. (At the switch, the pixels that change much fell from about 4% to 0.5%.)
 - **The sun's view:** the shadow map is fitted to the ground in view each frame, so it is as sharp standing back as close. Leaves and blades are drawn into it with the plainer meshes (their outlines are cut in the fragment shader the same); flowers with their own, or a cup would shade itself.
-- **The ground** is drawn tile by tile, with how much the plants cover it at the tile's corners (the ecology, between them by their share): it sets how much light reaches the ground and the plants low down, and where the bare earth shows.
+- **The ground** is one quad under the tiles in view. How much the plants cover it (the ecology) is a small texture, a texel at each tile corner, read between them: it sets how much light reaches the ground and the plants low down, and where the bare earth shows.
 - **Frame rate:** if frames come slower than about 38 a second, fewer pixels are drawn; when they are quick again for a few seconds (as when you come closer and fewer plants are in view), more, back up to the screen's own.
 
 ![On a bigger screen](meadow/v-wide.jpg)

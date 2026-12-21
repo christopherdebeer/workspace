@@ -19,6 +19,8 @@ export const GRASS = 0, STEM = 1, NEEDLE = 2;
 /** leaf kinds */
 export const CLOVER = 0, LOBED = 1, LANCE = 2;
 /** flower species (render.ts FLOWER) */
+/** the way the sun lies across the ground (render.ts: SUN), which the flowers turn toward */
+const SUN_AZ = Math.atan2(.5, -.42);
 export const COSMOS = 0, SCARLET = 1, GOLDEN = 2, FORGET = 3, FLORET = 4, PURPLE = 5, CHAMOMILE = 6;
 
 export interface Meadow {
@@ -280,8 +282,12 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
       C[2] = Math.min(.66, Math.max(.08, C[2]));
       placed.push([C[0], C[1], C[2], hs]);
       const hh = C[2], from = heads_ > 1 ? fork : R;
-      // (the head faces up, leaning a little the way its stem leans, and toward the light)
-      const n = up(.12 + .3 * r(), a + (r() - .5));
+      // (how the head faces: about half look up, leaning a little the way the stem leans or toward the sun; a third tilt
+      // well over; and a few, the heavy heads on long stems most, nod far over to one side)
+      // (from two draws, as the heads always took, so the meadow's layout stays as it was)
+      const q1 = r(), q2 = r(), q3 = (q1 * 9.73) % 1, q4 = (q2 * 13.1) % 1, heavy = species === COSMOS || species === GOLDEN || species === SCARLET;
+      const lean = q1 < .5 ? .06 + .26 * q3 : q1 < (heavy ? .86 : .94) ? .34 + .42 * q3 : .8 + .5 * q3;
+      const n = up(lean, q2 < .55 ? SUN_AZ + (q4 - .5) * 1.4 : a + (q4 - .5));
       const base: V3 = [C[0] - n[0] * .004, C[1] - n[1] * .004, C[2] - n[2] * .004];
       stem(from, base, .0028, pl);
       head(C, n, hs, species, pl, hue);

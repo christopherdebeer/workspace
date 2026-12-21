@@ -18,12 +18,18 @@ for (const [name, data, n, stride] of [['blades', a.blades, a.nBlades, BLADE], [
 // every flower grows somewhere over 6 m × 6 m (not everywhere: see below)
 const wide = growMeadow(1, [-3, -3, 3, 3], .1);
 for (const s of SPECIES_NAMES) assert.ok(wide.census[s] > 0, `${s} grows`);
+let tilted = 0, nodding = 0;
 for (let i = 0; i < a.nHeads; i++) {
   const h = a.heads.subarray(i * HEAD, (i + 1) * HEAD);
   assert.ok(h[2] > 0 && h[2] < .8, 'a head between the ground and 0.8 m');
-  assert.ok(h[6] > .5, 'a head faces up');
+  assert.ok(h[6] > .25, 'a head faces the sky, if only half');
+  if (h[6] < Math.cos(.5)) tilted++;
+  if (h[6] < Math.cos(.85)) nodding++;
   assert.ok(h[16] >= B[0] && h[16] <= B[2] && h[17] >= B[1] && h[17] <= B[3], 'its plant stands on the patch');
 }
+// (not all looking straight up: some tilted well over, a few nodding)
+assert.ok(tilted > a.nHeads * .08 && tilted < a.nHeads * .6, `some heads tilted over (${tilted} of ${a.nHeads})`);
+assert.ok(nodding > 0 && nodding < a.nHeads * .2, `a few nodding (${nodding})`);
 for (let i = 0; i < a.nBlades; i++) for (const k of [2, 6, 10]) assert.ok(a.blades[i * BLADE + k] >= -1e-9, 'no blade below the ground');
 // tiles (the endless meadow): a tile grows the same whenever it is grown, its neighbour differently, its plants on it;
 // and sixteen 25 cm tiles hold about the flowers of the metre square they make

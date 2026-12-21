@@ -1,5 +1,5 @@
 /**
- * The meadow's renderer (WebGL2): the ground, then the leaves, the blades and the flowers, tile by tile, each one instanced draw,
+ * The meadow's renderer (WebGL2): the ground (one quad), then the leaves, the blades and the flowers, block by block of 2 × 2 tiles, each one instanced draw,
  * into an antialiased frame with alpha-to-coverage (so a leaf's or a petal's outline is smooth and a hair-thin needle
  * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map.
  */
@@ -87,7 +87,18 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     };
     return { inst, count, vao: { fine: vao(k.fine), coarse: vao(k.coarse) } };
   };
-  const tiles = new Map<string, Record<'leaves' | 'blades' | 'flowers', Part>>();
+  type Parts = Record<'leaves' | 'blades' | 'flowers', Part>;
+  const upload = (m: Pick<Meadow, 'leaves' | 'nLeaves' | 'blades' | 'nBlades' | 'heads' | 'nHeads'>): Parts =>
+    ({ leaves: part(KINDS.leaves, m.leaves, m.nLeaves), blades: part(KINDS.blades, m.blades, m.nBlades), flowers: part(KINDS.flowers, m.heads, m.nHeads) });
+  const free = (t: Parts) => { for (const p of Object.values(t)) { gl.deleteBuffer(p.inst); gl.deleteVertexArray(p.vao.fine); gl.deleteVertexArray(p.vao.coarse); } };
+  const cat = (a: Float32Array[]) => { const o = new Float32Array(a.reduce((s, x) => s + x.length, 0)); let at = 0; for (const x of a) { o.set(x, at); at += x.length; } return o; };
+  // (tiles are drawn four at a time, a block of 2 × 2 merged into one buffer once all four are grown: a quarter of the
+  // draws. A tile on its own until then, and again if one of its block is let go)
+  const grown = new Map<string, Meadow>();          // each tile's plants, kept to merge and part again
+  const tiles = new Map<string, Parts | null>();    // a tile's own buffers (null: drawn in its block)
+  const blocks = new Map<string, Parts>();
+  const blockOf = (key: string) => { const [i, j] = key.split(',').map(Number); return `${Math.floor(i / 2)},${Math.floor(j / 2)}`; };
+  const members = (bk: string) => { const [bi, bj] = bk.split(',').map(Number); return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => `${bi * 2 + a},${bj * 2 + b}`); };
   const groundVao = gl.createVertexArray()!; gl.bindVertexArray(groundVao);
   const qb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quad), gl.STATIC_DRAW);
   for (const p of [programs.ground, programs.vignette]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
@@ -112,7 +123,30 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
+  // ── how much the plants cover the ground: a texel at each corner of the tiles in view ──
+  const coverTex = gl.createTexture()!;
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, coverTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.activeTexture(gl.TEXTURE0);
+  let coverKey = '', coverO: [number, number, number, number] = [0, 0, 1, 0], coverN: [number, number] = [1, 1], groundR: [number, number, number, number] = [0, 0, 0, 0];
+  /** the cover texture for these tiles (a whole rectangle of them), unless it is already so */
+  const setCover = (shown: TileView[]) => {
+    if (!shown.length) return;
+    const T = shown[0].rect[2] - shown[0].rect[0], at = (t: TileView) => [Math.round(t.rect[0] / T), Math.round(t.rect[1] / T)];
+    let i0 = 1e9, j0 = 1e9, i1 = -1e9, j1 = -1e9;
+    for (const t of shown) { const [i, j] = at(t); i0 = Math.min(i0, i); j0 = Math.min(j0, j); i1 = Math.max(i1, i); j1 = Math.max(j1, j); }
+    const key = `${i0},${j0},${i1},${j1},${T}`; if (key === coverKey) return;
+    const nx = i1 - i0 + 2, ny = j1 - j0 + 2, c = new Float32Array(nx * ny);
+    for (const t of shown) {
+      const [i, j] = at(t), x = i - i0, y = j - j0;
+      c[y * nx + x] = t.cover[0]; c[y * nx + x + 1] = t.cover[1]; c[(y + 1) * nx + x] = t.cover[2]; c[(y + 1) * nx + x + 1] = t.cover[3];
+    }
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, coverTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, nx, ny, 0, gl.RED, gl.FLOAT, c);
+    gl.activeTexture(gl.TEXTURE0);
+    coverKey = key; coverO = [i0 * T, j0 * T, T, 0]; coverN = [nx, ny]; groundR = [i0 * T, j0 * T, (i1 + 1) * T, (j1 + 1) * T];
+  };
 
   const uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   const u = (p: WebGLProgram, name: string) => { let m = uniforms.get(p); if (!m) uniforms.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name)!; };
@@ -129,21 +163,32 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     /** a tile's plants, put on the GPU (replacing any under the same key) */
     addTile(key: string, m: Meadow) {
       this.dropTile(key);
-      tiles.set(key, { leaves: part(KINDS.leaves, m.leaves, m.nLeaves), blades: part(KINDS.blades, m.blades, m.nBlades), flowers: part(KINDS.flowers, m.heads, m.nHeads) });
+      grown.set(key, m); tiles.set(key, upload(m));
+      const bk = blockOf(key), ms = members(bk).map((k) => grown.get(k));
+      if (ms.every((x) => x)) {
+        const all = ms as Meadow[];
+        blocks.set(bk, upload({ leaves: cat(all.map((x) => x.leaves)), nLeaves: all.reduce((s, x) => s + x.nLeaves, 0), blades: cat(all.map((x) => x.blades)), nBlades: all.reduce((s, x) => s + x.nBlades, 0), heads: cat(all.map((x) => x.heads)), nHeads: all.reduce((s, x) => s + x.nHeads, 0) }));
+        for (const k of members(bk)) { const t = tiles.get(k); if (t) free(t); tiles.set(k, null); }
+      }
     },
     dropTile(key: string) {
-      const t = tiles.get(key); if (!t) return;
-      for (const p of Object.values(t)) { gl.deleteBuffer(p.inst); gl.deleteVertexArray(p.vao.fine); gl.deleteVertexArray(p.vao.coarse); }
-      tiles.delete(key);
+      if (!grown.has(key)) return;
+      const bk = blockOf(key), b = blocks.get(bk);
+      if (b) { free(b); blocks.delete(bk); for (const k of members(bk)) if (k !== key && grown.has(k)) tiles.set(k, upload(grown.get(k)!)); }
+      const t = tiles.get(key); if (t) free(t);
+      tiles.delete(key); grown.delete(key);
     },
-    hasTile: (key: string) => tiles.has(key),
-    tileKeys: () => [...tiles.keys()],
+    hasTile: (key: string) => grown.has(key),
+    tileKeys: () => [...grown.keys()],
     /** draws the tiles in view (each with its ground and how much the plants cover it at its corners), those named in
      *  `casters` too in the sun's view (tiles beyond the screen whose shadows reach into it), the ground in view being
-     *  `rect` ([x0, y0, x1, y1]) */
-    draw(view: View, f: Frame, shownTiles: TileView[], casters: string[], rect: [number, number, number, number]) {
+     *  `rect` ([x0, y0, x1, y1]). Gives how many draw calls it took */
+    draw(view: View, f: Frame, shownTiles: TileView[], casters: string[], rect: [number, number, number, number]): number {
+      let draws = 0;
       const { width: W, height: H, centre, camH, fovy } = view, aspect = W / H;
-      const eye = [centre[0], centre[1], camH], coarse = camH > 1.9;
+      // (the plainer meshes above 1.9 m, the fine ones moved onto them from 1.55 m)
+      const eye = [centre[0], centre[1], camH], coarse = camH > 1.9, morph = Math.min(1, Math.max(0, (camH - 1.55) / .35));
+      setCover(shownTiles);
       const VP = mul(perspective(fovy, aspect, .05, camH + .5), lookAt(eye, [centre[0], centre[1], 0], [0, 1, 0]));
       // the sun's view: an ortho box round the ground in view, up to the tallest plant
       const [x0, y0, x1, y1] = [rect[0] - .15, rect[1] - .15, rect[2] + .15, rect[3] + .15], mid = [(x0 + x1) / 2, (y0 + y1) / 2, .3];
@@ -165,23 +210,27 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / camH : pixK); gl.uniform1f(u(p, 'uCamH'), camH);
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), 1.05); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
-        gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), [x0 - .3, y0 - .3, x1 + .3, y1 + .3]);
+        gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), groundR);
+        gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
       };
-      const tileAt = (p: WebGLProgram, t: TileView) => { gl.uniform4fv(u(p, 'uTileR'), t.rect); gl.uniform4fv(u(p, 'uCov'), t.cover); };
       const pass = (vp: M4, shadow: boolean) => {
-        // (the ground, tile by tile, whether its plants are grown yet or not)
-        if (!shadow) { common(programs.ground, vp, false); gl.bindVertexArray(groundVao); for (const t of shownTiles) { tileAt(programs.ground, t); gl.uniform4fv(u(programs.ground, 'uBounds'), t.rect); gl.drawArrays(gl.TRIANGLES, 0, 6); } }
+        // (the ground under all the tiles in view, whether their plants are grown yet or not: one quad)
+        if (!shadow) { common(programs.ground, vp, false); gl.uniform1f(u(programs.ground, 'uMorph'), 0); gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++; }
         // (the sun's view needs no fine meshes for leaves and blades: the shapes are cut in the fragment shader the same.
         // A flower's cup must be the same in both, or it shades itself in speckles where the plainer one stands proud)
         const lodOf = (name: string) => coarse || (shadow && name !== 'flowers') ? 'coarse' : 'fine';
-        const list: [string, TileView | null][] = shadow ? casters.map((k) => [k, null]) : shownTiles.map((t) => [t.key, t]);
+        const list = shadow ? casters : shownTiles.map((t) => t.key);
         for (const name of ['leaves', 'blades', 'flowers'] as const) {
           const k = KINDS[name], lod = lodOf(name), mesh = k[lod];
           common(k.prog, vp, shadow);
-          for (const [key, tv] of list) {
-            const t = tiles.get(key), p = t?.[name]; if (!p || !p.count) continue;
-            if (tv) tileAt(k.prog, tv);
-            gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count);
+          gl.uniform1f(u(k.prog, 'uMorph'), lod === 'fine' ? morph : 0);
+          const seen = new Set<string>();
+          for (const key of list) {
+            if (!grown.has(key)) continue;
+            let t = tiles.get(key);
+            if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); }
+            const p = t?.[name]; if (!p || !p.count) continue;
+            gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); draws++;
           }
         }
       };
@@ -203,6 +252,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.useProgram(programs.vignette); gl.uniform2f(u(programs.vignette, 'uAspect'), Math.max(1, aspect), Math.max(1, 1 / aspect));
       gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6);
       gl.disable(gl.BLEND); gl.bindVertexArray(null);
+      return draws + 1;
     },
     /** a screen point (CSS px from the top left) on the plane at height z */
     unproject(view: View, px: number, py: number, cssW: number, cssH: number, z = .3): [number, number] {

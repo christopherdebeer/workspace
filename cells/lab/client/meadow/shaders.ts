@@ -17,9 +17,15 @@ precision highp sampler2DShadow;
 uniform mat4 uVP;
 uniform float uTime, uWind, uShadowPass, uPixK, uCamH;
 uniform vec2 uWindDir;
-uniform vec4 uTileR, uCov; // the tile drawn: its ground, and how much the plants cover it at its corners
-// how much the plants cover the ground here (1 dense … toward 0 bare earth), between the tile's corners
-float coverAt(vec2 p) { vec2 t = clamp((p - uTileR.xy) / max(uTileR.zw - uTileR.xy, vec2(1e-4)), 0., 1.); return mix(mix(uCov.x, uCov.y, t.x), mix(uCov.z, uCov.w, t.x), t.y); }
+// how much the plants cover the ground here (1 dense … toward 0 bare earth): a texel at each corner of the tiles in
+// view, between them as between a tile's corners
+uniform sampler2D uCover;
+uniform vec4 uCoverO;    // the first tile's corner (x, y), a tile's size, and 0
+uniform vec2 uCoverN;    // corners across and up
+float coverAt(vec2 p) { return texture(uCover, ((p - uCoverO.xy) / uCoverO.z + .5) / uCoverN).r; }
+// (on the way to the plainer meshes, from a little before the camera is high enough for them: each fine vertex moved
+// toward where the plainer mesh has it, so they take over with nothing seen to change. 0 fine … 1 as the plain)
+uniform float uMorph;
 float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vnoise(vec2 p) {
@@ -66,6 +72,8 @@ vec3 sway(vec4 pl, float z) {
   return vec3(d, -dot(d, d) / (2. * max(z, .02))) + touched(pl, z);
 }
 vec2 swayTilt(vec4 pl, float z) { return (sway(pl, z + .01).xy - sway(pl, z).xy) / .01; }
+// a flower head's age, from its seed: x how open (a few still opening, .45 … .85), y how far past its best (a few: 0 … 1)
+vec2 headState(float seed) { float s = hash11(seed * 53.1 + 1.7); return vec2(s < .13 ? .45 + s * 3. : 1., smoothstep(.85, 1., s)); }
 // world metres per pixel at height z (the camera looks straight down)
 float pixAt(float z) { return uPixK * max(uCamH - z, .05); }
 `;
@@ -84,21 +92,31 @@ float shadowAt(vec3 wp, vec3 n) {
   return sh / 9.;
 }
 // the light the canopy lets down to height z (where the plants are thin, nearly all of it)
-float canopy(vec3 wp) { float k = smoothstep(.0, .5, wp.z); return mix(1., mix(.085, 1., k * k * (1.6 - .6 * k)), coverAt(wp.xy)); }
+float canopy(vec3 wp) { float k = smoothstep(.0, .5, wp.z); return mix(1., mix(.1, 1., k * k * (1.6 - .6 * k)), coverAt(wp.xy)); }
 vec3 tonemap(vec3 c) {
   c *= uExposure;
+  c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, .9);   // (a little less saturated than the paint: air, glare)
   c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
   return pow(clamp(c, 0., 1.), vec3(1. / 2.2));
 }
 // gloss: a waxy sheen; trans: light through a thin leaf or petal
+// The light in a meadow is mostly light that has been through or off leaves: a shadow cast by a leaf is lit green by
+// the light coming through it, and deep in the plants the light is green, bounced between them. A thin leaf or petal
+// lit from behind glows with its own colour.
 vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans) {
   vec3 V = normalize(uEye - wp);
   if (dot(n, V) < 0.) n = -n;
   float sh = shadowAt(wp, n), ao = canopy(wp), nl = dot(n, uSun);
-  vec3 sun = vec3(1., .95, .86) * 2.7, sky = vec3(.5, .62, .8) * .5;
+  vec3 sun = vec3(1., .95, .86) * 2.5, sky = vec3(.5, .62, .8) * .58, leafy = vec3(.2, .34, .08);
   vec3 H = normalize(uSun + V);
   float spec = pow(max(dot(n, H), 0.), 36.) * gloss, fres = pow(1. - max(dot(n, V), 0.), 4.) * .15;
-  vec3 lit = alb * (sky * (.55 + .45 * n.z) * ao + sun * (max(nl, 0.) + max(-nl, 0.) * trans * .5) * sh * mix(.3, 1., ao));
+  vec3 through = sun * leafy * .17;                       // (sunlight that has come through one leaf)
+  vec3 direct = sun * sh + through * (1. - sh);
+  float wrap = max(nl + .25, 0.) / 1.25;                  // (a thin, soft thing lit a little round its edge)
+  vec3 lit = alb * (sky * (.55 + .45 * n.z) * ao
+                  + direct * (mix(max(nl, 0.), wrap, trans * .5) * mix(.35, 1., ao))
+                  + leafy * .26 * (1. - ao) * mix(.6, 1., n.z * .5 + .5));   // (bounced between the plants)
+  lit += alb * alb * sun * max(-nl, 0.) * trans * 1.2 * sh * mix(.3, 1., ao);   // (lit from behind: its colour, deeper)
   return lit + sun * spec * sh * ao * .22 + sky * fres * ao;
 }
 `;
@@ -108,12 +126,14 @@ export const BLADE_VS = HEAD + `
 in vec2 aV;      // x: along (0 … 1), y: across (-1 … 1)
 in vec4 aR, aM, aT, aC, aP;
 out vec3 vW, vN, vCol; out float vS, vSide, vSeed, vAlpha; flat out float vKind;
+vec3 along(float s) { vec3 P = (1. - s) * (1. - s) * aR.xyz + 2. * s * (1. - s) * aM.xyz + s * s * aT.xyz; return P + sway(aP, P.z); }
 void main() {
   float s = aV.x, kind = aM.w;
   vec3 R = aR.xyz, M = aM.xyz, T = aT.xyz;
-  vec3 P = (1. - s) * (1. - s) * R + 2. * s * (1. - s) * M + s * s * T;
+  vec3 P = along(s);
   vec3 tg = 2. * (1. - s) * (M - R) + 2. * s * (T - M);
-  P += sway(aP, P.z);
+  // (the plain strip has 3 segments: between its knots it is straight)
+  if (uMorph > 0.) { float c = s * 3., c0 = min(floor(c + 1e-4), 2.); P = mix(P, mix(along(c0 / 3.), along((c0 + 1.) / 3.), c - c0), uMorph); }
   tg = normalize(tg + vec3(swayTilt(aP, P.z), 0.) * tg.z + 1e-6);
   vec3 side = cross(tg, vec3(0, 0, 1));
   side = length(side) < 1e-3 ? vec3(1, 0, 0) : normalize(side);
@@ -149,19 +169,31 @@ export const LEAF_VS = HEAD + `
 in vec2 aV;      // x: along (0 … 1), y: across (-.5 … .5)
 in vec4 aA, aB, aC, aP;
 out vec3 vW, vN, vCol; out vec2 vUV; flat out float vKind; flat out float vSeed;
+// the leaf's surface at mesh point q, before the wind
+vec3 leafAt(vec2 q, vec3 f, vec3 rt, vec3 up, float kind) {
+  float u = kind > .5 && kind < 1.5 ? q.x - .5 : q.x, v = q.y * (kind > 1.5 ? .4 : 1.);
+  float rr = kind > .5 && kind < 1.5 ? length(vec2(u, v)) : u;
+  return aA.xyz + (f * u + rt * v + up * (-aB.z * rr * rr + aB.w * abs(v))) * aB.y;
+}
+vec3 leafSway(vec3 P) { return P + sway(aP, P.z); }
 void main() {
   float kind = floor(aC.w), az = aA.w, el = aB.x, len = aB.y, curl = aB.z, fold = aB.w;
   vec3 f = vec3(cos(az) * cos(el), sin(az) * cos(el), sin(el));
   vec3 rt = normalize(cross(f, vec3(0, 0, 1))), up = cross(rt, f);
   float u = kind > .5 && kind < 1.5 ? aV.x - .5 : aV.x, v = aV.y * (kind > 1.5 ? .4 : 1.);
-  float a = u * len, c = v * len, rr = kind > .5 && kind < 1.5 ? length(vec2(u, v)) : u;
-  float off = (-curl * rr * rr + fold * abs(v)) * len;
-  vec3 P = aA.xyz + f * a + rt * c + up * off;
+  vec3 P = leafAt(aV, f, rt, up, kind);
   float dA = kind > .5 && kind < 1.5 ? -2. * curl * u : -2. * curl * u, dC = fold * sign(v) - (kind > .5 && kind < 1.5 ? 2. * curl * v : 0.);
   vec3 n = normalize(up - f * dA - rt * dC);
   vec2 t = swayTilt(aP, P.z);
-  P += sway(aP, P.z);
-  n = normalize(n + vec3(t * .5, 0.));
+  P = leafSway(P);
+  // (the plain card is 2 × 1 cells, each cut corner to corner: where it would have this point)
+  if (uMorph > 0.) {
+    float cu = aV.x * 2., ci = min(floor(cu + 1e-4), 1.), fu = cu - ci, fv = aV.y + .5, x0 = ci * .5;
+    vec3 A = leafSway(leafAt(vec2(x0, -.5), f, rt, up, kind)), C = leafSway(leafAt(vec2(x0 + .5, .5), f, rt, up, kind));
+    vec3 Pc = fu >= fv ? A * (1. - fu) + leafSway(leafAt(vec2(x0 + .5, -.5), f, rt, up, kind)) * (fu - fv) + C * fv
+                       : A * (1. - fv) + C * fu + leafSway(leafAt(vec2(x0, .5), f, rt, up, kind)) * (fv - fu);
+    P = mix(P, Pc, uMorph);
+  }
   vW = P; vN = n; vCol = aC.rgb; vUV = vec2(u, v / (kind > 1.5 ? .4 : 1.)); vKind = kind; vSeed = fract(aC.w);
   gl_Position = uVP * vec4(P, 1.);
 }`;
@@ -205,12 +237,20 @@ out vec3 vW, vN, vT1, vT2, vCol, vCol2; out vec2 vUV; flat out float vSpecies; f
 void main() {
   float sp = aC.w, size = aA.w;
   float cup = sp < .5 ? .18 : sp < 1.5 ? .25 : sp < 2.5 ? .05 : sp > 5.5 ? -.08 : .15;
+  cup += (1. - headState(aD.w).x) * .9;   // (a head still opening: its petals rise round it)
   vec2 t = swayTilt(aP, aA.z);
   vec3 n = normalize(aB.xyz + vec3(t * .9, 0.));
   vec3 t1 = normalize(cross(n, abs(n.y) < .9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), t2 = cross(n, t1);
   float c = cos(aB.w), s = sin(aB.w);
   vec3 e1 = t1 * c + t2 * s, e2 = cross(n, e1);
   float r2 = dot(aV, aV);
+  // (the plain disc is 2 × 2 cells, each cut corner to corner: its cup is straight between them)
+  if (uMorph > 0.) {
+    vec2 g = aV + 1., ci = min(floor(g + 1e-4), vec2(1)), fq = g - ci, o = ci - 1.;
+    float rc = fq.x >= fq.y ? dot(o, o) * (1. - fq.x) + dot(o + vec2(1, 0), o + vec2(1, 0)) * (fq.x - fq.y) + dot(o + 1., o + 1.) * fq.y
+                            : dot(o, o) * (1. - fq.y) + dot(o + 1., o + 1.) * fq.x + dot(o + vec2(0, 1), o + vec2(0, 1)) * (fq.y - fq.x);
+    r2 = mix(r2, rc, uMorph);
+  }
   vec3 P = aA.xyz + sway(aP, aA.z) + (e1 * aV.x + e2 * aV.y) * size + n * r2 * cup * size;
   vW = P; vN = n; vT1 = e1; vT2 = e2; vUV = aV; vCol = aC.rgb; vCol2 = aD.rgb; vSpecies = sp; vSeed = aD.w;
   // (one depth for the whole head, its centre's, a hair higher or lower by the head: where two heads overlap, one lies
@@ -255,11 +295,12 @@ float contactOf(int k, float dist[6], float ord[6], int m) {
   return c;
 }
 // a petal's look at p: bt along it (0 at its base, 1 at its tip), bc across (-1 … 1), bk its id
-void petalLook(vec2 p, float r, float bt, float bc, float bk, float contact, float sp, float shape, float D, out vec3 nl, out vec3 alb) {
-    // a petal: cupped toward its tip, edges curling, streaked; deeper at its base
+void petalLook(vec2 p, float r, float bt, float bc, float bk, float contact, float sp, float shape, float D, vec2 age, out vec3 nl, out vec3 alb) {
+    // a petal: cupped toward its tip, edges curling, streaked; deeper at its base. Opening, it rises toward the centre;
+    // past its best, it droops back (some more than others) and curls at the edges
     vec2 rad = p / max(r, 1e-4), perp = vec2(-rad.y, rad.x);
-    float tilt = hash11(bk * 7.3) - .5;
-    nl = normalize(vec3(rad * (.5 * (bt - .3) + tilt * .25) + perp * (bc * -.3 + tilt * .3), 1.));
+    float tilt = hash11(bk * 7.3) - .5, droop = age.y * (.4 + .9 * hash11(bk * 2.9));
+    nl = normalize(vec3(rad * (.5 * (bt - .3) + tilt * .25 - (1. - age.x) * 1.6 + droop * bt) + perp * (bc * -.3 * (1. + 2. * age.y) + tilt * .3), 1.));
     // veins running out from the base, fanning as the petal widens, in a shallow pleat each; a fine grain along them
     float nv = shape < .5 ? 4.5 : shape < 1.5 ? 5. : shape < 2.5 ? 1.6 : 2.5;
     float vv = bc * nv / mix(.4, 1., clamp(bt, 0., 1.)) + hash11(bk * 9.1);
@@ -275,6 +316,11 @@ void petalLook(vec2 p, float r, float bt, float bc, float bk, float contact, flo
     if (sp > 1.5 && sp < 2.5) alb = mix(alb * vec3(1., .6, .35), alb, smoothstep(.0, .45, bt)); // golden: orange to the base
     if (sp > 4.5 && sp < 5.5) alb = mix(vec3(.85, .8, .95), alb, smoothstep(.0, .3, bt));      // purple: pale throat
     alb *= mix(.62, 1., smoothstep(D, D + .2, r));   // in the disc's shade
+    // (past its best: paler, papery, browning from the tips and edges; opening, a deeper colour)
+    float lum = dot(alb, vec3(.3, .59, .11));
+    alb = mix(alb, vec3(lum) * vec3(1.05, .97, .82), age.y * .45);
+    alb = mix(alb, vec3(.3, .2, .09) * (.8 + .4 * hash11(bk * 3.3)), age.y * smoothstep(.55, 1., max(abs(bc), bt * .9)) * .75);
+    alb *= mix(.82, 1., age.x);
 }
 // the disc's look at p
 void discLook(vec2 p, float r, float a, float sp, float D, out vec3 nl, out vec3 alb) {
@@ -317,6 +363,9 @@ void main() {
   else if (sp > 4.5 && sp < 5.5) { n = 5.; shape = 3.; W = .34; D = .13; }
   else if (sp > 5.5) { n = 13.; shape = 2.; W = .12; D = .34; }
   // (each petal has an order: where petals overlap, the higher lies on top and shades the one under it)
+  vec2 age = headState(vSeed);
+  // (no head is quite regular: one side's petals a little longer than the other's)
+  float lop = hash11(vSeed * 31.) * 6.2831853, lopK = .05 + .1 * hash11(vSeed * 37.);
   float sector = 6.2831853 / n, best = 1e9, bt = 0., bc = 0., bk = 0., top = -1.;
   float dist[6], ord[6], ts[6], cs[6], ids[6]; int m = 0;
   for (float l = 0.; l < 2.; l++) {
@@ -325,9 +374,14 @@ void main() {
     float k0 = floor((a + rot) / sector + .5);
     for (float j = -1.; j <= 1.; j++) {
       float k = k0 + j, id = mod(k, n) + l * 31. + vSeed * 97.;
-      float jit = (hash11(id) - .5) * .2 * sector, L = (1. - .14 * hash11(id * 1.7 + 3.)) * sc;
-      float da = a + rot - k * sector - jit, along = r * cos(da), across = r * sin(da);
-      float d = petalD(along, across, L, W * (.9 + .2 * hash11(id * 2.3)), shape, hash11(id * 4.9));
+      float jit = (hash11(id) - .5) * .3 * sector, L = (1. - .2 * hash11(id * 1.7 + 3.)) * sc;
+      L *= (1. + lopK * cos(k * sector - lop)) * age.x * (1. - age.y * .3 * hash11(id * 2.9));
+      float da = a + rot - k * sector - jit, along = r * cos(da), across = r * sin(da), w = W * (.85 + .3 * hash11(id * 2.3));
+      float d = petalD(along, across, L, w, shape, hash11(id * 4.9));
+      // (a bite out of the odd petal's edge, more as it ages; past its best, one may have fallen)
+      float hb = hash11(id * 8.3);
+      if (hb < .07 + .3 * age.y) { float s = hb > (.035 + .15 * age.y) ? 1. : -1.; d = max(d, w * (.22 + .25 * hash11(id * 5.7)) - length(vec2(along - L * (.4 + .45 * hash11(id * 6.1)), across - s * w * .95))); }
+      if (hash11(id * 6.7) < age.y * .3 && n < 10.) d = 1.;
       dist[m] = d; ord[m] = hash11(id * 3.7) + (layers > 1.5 ? (1. - l) : 0.); ts[m] = along / L; cs[m] = across / W; ids[m] = id; m++;
       best = min(best, d);
     }
@@ -352,9 +406,10 @@ void main() {
   int und = under >= 0 ? under : pick;
   float wTop = under >= 0 ? clamp(.5 - dist[pick] / aa, 0., 1.) : 1.;
   vec3 n1, a1, n2, a2, n3, a3;
-  petalLook(p, r, ts[pick], cs[pick], ids[pick], contactOf(pick, dist, ord, m), sp, shape, D, n1, a1);
-  petalLook(p, r, ts[und], cs[und], ids[und], contactOf(und, dist, ord, m), sp, shape, D, n2, a2);
+  petalLook(p, r, ts[pick], cs[pick], ids[pick], contactOf(pick, dist, ord, m), sp, shape, D, age, n1, a1);
+  petalLook(p, r, ts[und], cs[und], ids[und], contactOf(und, dist, ord, m), sp, shape, D, age, n2, a2);
   discLook(p, r, a, sp, D, n3, a3);
+  a3 = mix(a3, a3 * vec3(.75, .58, .38), age.y * .6);   // (an old head's disc browning as its seeds set)
   vec3 nl = mix(mix(n2, n1, wTop), n3, wDisc), alb = mix(mix(a2, a1, wTop), a3, wDisc);
   float gloss = mix(.2, .1, wDisc), trans = mix(.8, 0., wDisc);
   nl = normalize(nl);
