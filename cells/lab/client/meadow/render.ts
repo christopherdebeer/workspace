@@ -26,7 +26,8 @@ export interface View { width: number; height: number; centre: [number, number];
 /** a tile in view: its key, its ground [x0, y0, x1, y1], how much its plants cover the ground at its corners
  *  (x0y0, x1y0, x0y1, x1y1) */
 export interface TileView { key: string; rect: [number, number, number, number]; cover: [number, number, number, number] }
-export interface Frame { time: number; wind: number; windDir: [number, number]; touch: [number, number, number, number] }
+/** a frame: the time, the wind, and a finger brushing now (x, y, reach, how hard; 0: none) */
+export interface Frame { time: number; wind: number; windDir: [number, number]; finger: [number, number, number, number] }
 
 /** the sun: high, from the upper left of the frame */
 export const SUN = norm([-.42, .5, 1]);
@@ -104,10 +105,27 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+  // ── the touch field (brush.ts): lean and its rate, a float texture over the ground round the camera ──
+  const fieldTex = gl.createTexture()!;
+  let fieldN = 0, fieldAt: [number, number, number] = [0, 0, 1];
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
+  gl.activeTexture(gl.TEXTURE0);
+
   const uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   const u = (p: WebGLProgram, name: string) => { let m = uniforms.get(p); if (!m) uniforms.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name)!; };
   return {
     gl,
+    /** the touch field: n × n texels (lean x, y, rate x, y) over the square of ground at corner (x, y), size wide */
+    setField(texels: Float32Array, n: number, corner: [number, number], size: number) {
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+      if (n !== fieldN) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, n, n, 0, gl.RGBA, gl.FLOAT, texels); fieldN = n; }
+      else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, n, gl.RGBA, gl.FLOAT, texels);
+      gl.activeTexture(gl.TEXTURE0);
+      fieldAt = [corner[0], corner[1], size];
+    },
     /** a tile's plants, put on the GPU (replacing any under the same key) */
     addTile(key: string, m: Meadow) {
       this.dropTile(key);
@@ -142,7 +160,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.useProgram(p);
         gl.uniformMatrix4fv(u(p, 'uVP'), false, vp);
         gl.uniform1f(u(p, 'uTime'), f.time); gl.uniform1f(u(p, 'uWind'), f.wind); gl.uniform2fv(u(p, 'uWindDir'), f.windDir);
-        gl.uniform4fv(u(p, 'uTouch'), f.touch); gl.uniform1f(u(p, 'uShadowPass'), shadow ? 1 : 0);
+        gl.uniform1f(u(p, 'uShadowPass'), shadow ? 1 : 0);
+        gl.uniform4fv(u(p, 'uFinger'), f.finger); gl.uniform1i(u(p, 'uField'), 1); gl.uniform3f(u(p, 'uFieldO'), fieldAt[0], fieldAt[1], fieldAt[2]);
         gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / camH : pixK); gl.uniform1f(u(p, 'uCamH'), camH);
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), 1.05); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);

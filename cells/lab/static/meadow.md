@@ -2,10 +2,10 @@
 
 A wild meadow seen from straight above, as if standing in it and looking down at your feet, swaying in a breeze.
 
-- **Drag** to wander over it: the ground under your finger stays under it, and a flick glides on. It goes on as far as you go.
-- **Pinch** (or scroll, or `+` and `−`) to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. The point between your fingers stays where it is.
-- **Touch it** and the flowers lean away from your finger.
-- Arrow keys walk.
+- **Brush** through it with a finger (or drag with a mouse): the plants part around your fingertip, are dragged a little after it, and spring back once you have passed, the grass closing over the gap.
+- **Two fingers** wander over it (the ground under them stays under them, and a flick glides on) and **pinch** to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. It goes on as far as you go.
+- **Brushing near the edge** of the screen wanders that way, the faster the nearer, so you can brush your way across the meadow.
+- With a mouse: drag to brush, right-drag (or shift-drag) to wander, scroll to zoom (a trackpad's two-finger scroll wanders, its pinch zooms); passing over stirs the plants a little. Arrow keys walk, `+` and `−` zoom.
 
 ![From above](meadow/v-phone.jpg)
 
@@ -71,10 +71,25 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 - **One wind field over the meadow:** a steady push, with gusts that travel downwind across it and a little cross-wind. Its direction wanders slowly.
 - **A plant bends as one:** whatever is at a given height moves with the wind at the plant's own root, scaled by the square of its height. So a flower stays on its stem, a leaflet on its sprig, and the clover hardly moves while the cosmos lean furthest. Each plant also rocks about the push at its own rate.
-- **Touch it** and the flowers lean away from your finger, harder the faster you move it. (A mouse stirs them as it passes over.)
 
 ![Still air](meadow/v-calm.jpg)
 ![A strong breeze](meadow/v-gusty.jpg)
+
+## The touch
+
+The meadow remembers being touched: a field over the ground (160 × 160 cells of 1.8 cm, moving with the camera) of how far the plants there are leant, and how fast that is changing.
+
+- **A finger pushes** the plants within its reach (about 34 px on the screen) out to its rim, away from its path, and drags them a little after it.
+  - Right under the finger, each plant is pushed from its own root, sharper than the grid.
+  - A plant moves aside a few centimetres, however tall: a low leaf by its whole lean, a tall stem curving, its head carried only so far.
+- **Let go**, each patch springs back toward rest, a little underdamped, so it overshoots and settles in a second or two.
+- **Plants touch plants:** each patch pulls on its neighbours, so a disturbance spreads beyond the finger and a wake lingers behind it.
+- **Brushed again and again**, the plants stay flattened a while, the flatter the longer, then lift.
+- **Soft plants lag:** each plant leans by the field at its root, softer ones further, and the softest a little behind it, so a heavy head swings after the stem that carries it.
+- **Cost:** only the patch that is moving is stepped (well under a millisecond a frame), and nothing at all once it is still.
+
+![Brushed through](meadow/v-brushed.jpg)
+![The same, untouched](meadow/v-unbrushed.jpg)
 
 ## How it's drawn
 
@@ -107,8 +122,9 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 | `x`, `y` | where it looks, in metres (default: the nearest edge of a bed of wildflowers) |
 | `t` | seconds: the moment to start from, or to hold |
 | `still` | time held (for pictures) |
+| `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
 | `preview` | the lab index's quiet card |
 
 ![Another meadow](meadow/v-seed7.jpg)
 
-Code: `client/meadow/` (`meadow.ts` grows it, `shaders.ts` and `render.ts` draw it). Test: `node cells/lab/devtools/meadow.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.
+Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.

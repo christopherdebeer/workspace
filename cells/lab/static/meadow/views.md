@@ -15,6 +15,11 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![A damp hollow: forget-me-nots running together into a blue carpet, purple stars, lobed leaves](v-hollow.jpg)
 ![A clearing: bare earth in the sun: grit, pebbles and dead stalks, a few plants holding on, their shadows sharp on the ground](v-clearing.jpg)
 
+## The touch
+
+![Brushed through: a finger has just brushed left to right through the middle (`stroke=…`): the plants pushed aside to either side of its path, a channel through the white sprays, the stems curving away](v-brushed.jpg)
+![The same, untouched: the same moment with no finger, to compare](v-unbrushed.jpg)
+
 ## The wind
 
 ![Still air: no wind (`wind=0`): only each plant’s own small rocking](v-calm.jpg)

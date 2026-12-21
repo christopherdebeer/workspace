@@ -52,6 +52,23 @@
   ]
  },
  {
+  "group": "The touch",
+  "views": [
+   {
+    "name": "brushed",
+    "title": "Brushed through",
+    "caption": "a finger has just brushed left to right through the middle (`stroke=…`): the plants pushed aside to either side of its path, a channel through the white sprays, the stems curving away",
+    "file": "v-brushed.jpg"
+   },
+   {
+    "name": "unbrushed",
+    "title": "The same, untouched",
+    "caption": "the same moment with no finger, to compare",
+    "file": "v-unbrushed.jpg"
+   }
+  ]
+ },
+ {
   "group": "The wind",
   "views": [
    {

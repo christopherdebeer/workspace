@@ -2,7 +2,8 @@
  * The meadow's shaders (WebGL2). One shared head: the wind, the sway, and the light.
  *
  * The wind is one field over the ground: a steady push along its direction, with gusts that travel with it (value
- * noise moving downwind) and a little cross-wind, plus the touch (a push away from a finger). A plant bends as one:
+ * noise moving downwind) and a little cross-wind. A touch is another (brush.ts): the plants' lean where a finger has
+ * been, springing back. A plant bends as one:
  * what is at height z is moved by the wind at the plant's own root, scaled by (z / 0.5 m)² over its stiffness, and it
  * rocks about that push at its own rate. So a head stays on its stem, a leaflet on its sprig, and the ground stays put.
  *
@@ -16,7 +17,6 @@ precision highp sampler2DShadow;
 uniform mat4 uVP;
 uniform float uTime, uWind, uShadowPass, uPixK, uCamH;
 uniform vec2 uWindDir;
-uniform vec4 uTouch;     // xy where, z how hard, w how far
 uniform vec4 uTileR, uCov; // the tile drawn: its ground, and how much the plants cover it at its corners
 // how much the plants cover the ground here (1 dense … toward 0 bare earth), between the tile's corners
 float coverAt(vec2 p) { vec2 t = clamp((p - uTileR.xy) / max(uTileR.zw - uTileR.xy, vec2(1e-4)), 0., 1.); return mix(mix(uCov.x, uCov.y, t.x), mix(uCov.z, uCov.w, t.x), t.y); }
@@ -31,8 +31,31 @@ vec2 windAt(vec2 p) {
   float g = smoothstep(.18, .95, vnoise(q) * .6 + vnoise(q * 2.7 + 7.3) * .4);
   vec2 c = vec2(-d.y, d.x) * (vnoise(q * 1.1 + 19.) - .5) * .8;
   vec2 w = (d + c) * (.2 + 1.25 * g) * uWind;
-  vec2 r = p - uTouch.xy; float l = length(r);
-  return w + r / (l + .001) * uTouch.z * exp(-l * l / (uTouch.w * uTouch.w));
+  return w;
+}
+// the meadow's memory of being touched (brush.ts): how far the plants are leant at a root (radians) and how fast
+uniform sampler2D uField;
+uniform vec3 uFieldO;    // the ground it covers: its corner (x, y) and its size
+vec4 fieldAt(vec2 p) { vec2 t = (p - uFieldO.xy) / uFieldO.z; return any(lessThan(t, vec2(0))) || any(greaterThan(t, vec2(1))) ? vec4(0) : texture(uField, t); }
+// a plant leant by a touch: about its root, by the field's lean there, softer plants further, the softest a little
+// behind it (so a heavy head swings after the stem that carries it)
+uniform vec4 uFinger;    // where a finger is brushing now (x, y), its reach, how hard (0: none)
+vec3 touched(vec4 pl, float z) {
+  vec4 f = fieldAt(pl.xy);
+  vec2 b = f.xy - f.zw * (.05 / pl.w);
+  // (right under the finger, each plant pushed out from it to its rim, from its own root: the grid is coarser)
+  vec2 r = pl.xy - uFinger.xy; float d = length(r), R = uFinger.z;
+  if (uFinger.w > 0. && d < R * 1.4) {
+    vec2 push = r / max(d, 1e-4) * 1. * sqrt(max(1. - d / R, 0.)) * uFinger.w;
+    b = mix(b, push, smoothstep(R * 1.4, R * .7, d) * min(uFinger.w * 1.5, 1.));
+  }
+  b *= 1.15 / (.55 + .45 * pl.w);
+  // (a finger moves a stem aside by a few centimetres, not over: the lean carries a low part by its angle, a high one
+  // only so far, its stem curving; each part keeps its distance from the root)
+  float th = min(length(b), 1.3), off = .075 * tanh(sin(th) * z / .075);
+  off = min(off, z * .95);
+  vec2 dir = b / max(length(b), 1e-5);
+  return vec3(dir * off, sqrt(max(z * z - off * off, 0.)) - z);
 }
 vec3 sway(vec4 pl, float z) {
   float h = clamp(z / .5, 0., 1.6), k = h * h / pl.w;
@@ -40,7 +63,7 @@ vec3 sway(vec4 pl, float z) {
   float f = 1.5 / sqrt(pl.w) + .7, o = sin(uTime * f + pl.z);
   vec2 d = (w * (.72 + .28 * o) + vec2(-w.y, w.x) * .16 * sin(uTime * f * 1.63 + pl.z * 2.1)) * k * .055
          + vec2(sin(uTime * f * .71 + pl.z), cos(uTime * f * .93 + pl.z * 1.3)) * k * .0035;
-  return vec3(d, -dot(d, d) / (2. * max(z, .02)));
+  return vec3(d, -dot(d, d) / (2. * max(z, .02))) + touched(pl, z);
 }
 vec2 swayTilt(vec4 pl, float z) { return (sway(pl, z + .01).xy - sway(pl, z).xy) / .01; }
 // world metres per pixel at height z (the camera looks straight down)

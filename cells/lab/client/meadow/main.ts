@@ -1,17 +1,20 @@
 /**
  * Meadow: a wild meadow seen from straight above, at about the height of your eyes looking down at your feet, the
- * flowers swaying in a breeze. Drag to wander over it (it goes on as far as you go), pinch or scroll to come closer or
- * stand back; the flowers lean away from your touch.
+ * flowers swaying in a breeze. Brush through it with a finger: the plants part, and spring back when you have passed
+ * (brush.ts). Two fingers wander over it (it goes on as far as you go) and pinch to come closer or stand back; brushing
+ * near the edge of the screen wanders that way too.
  *
  * The meadow is grown in tiles of half a metre as they come into view (meadow.ts, each tile seeded by where it is, the
  * drifts running on across them), a couple a frame, ahead of the edge of the screen.
  *
  * Query: seed (the meadow), wind (0 … 3, how hard it blows, default 1), cam (the camera's height, metres, default 1.6),
  * x, y (where it looks, metres), still (time held, for pictures), t (seconds, the moment held or started from),
- * preview (the lab index's quiet card).
+ * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
+ * lab index's quiet card).
  */
 import { ecology, growMeadow, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView, type View } from './render';
+import { createField, FIELD_N } from './brush';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
@@ -26,9 +29,10 @@ const R = createRenderer(canvas);
 const status = (text: string) => { const el = document.getElementById('nogl'); if (el) { el.textContent = text; el.hidden = false; } };
 declare global { interface Window { __meadow?: Record<string, unknown> } }
 
-/** the tile size (metres; small, so few are drawn beyond the screen's edge), the plane a drag holds under the finger (mid-height of the plants), the nearest the camera
- *  comes (no head stands above 0.66 m; the near plane is 5 cm out) */
-const TILE = .25, GRIP_Z = .25, MIN_H = .74, FOVY = 38 * Math.PI / 180;
+/** the tile size (metres; small, so few are drawn beyond the screen's edge), the plane two fingers hold under them
+ *  (mid-height of the plants), the plane a brushing finger works at (the roots under it: most of the meadow is low),
+ *  the nearest the camera comes (no head stands above 0.66 m; the near plane is 5 cm out) */
+const TILE = .25, GRIP_Z = .25, BRUSH_Z = .15, MIN_H = .74, FOVY = 38 * Math.PI / 180;
 
 if (!R) status('This needs WebGL 2.');
 else {
@@ -110,13 +114,22 @@ else {
     return { rect, keys: want.map((t) => t.key), shown: want.map((t) => tileView(t.i, t.j)), casters: casters.map((t) => t.key) };
   }
 
-  // ── gestures: drag to pan (the ground under the finger stays under it, and glides on when let go), pinch or scroll
-  // to zoom about the point between the fingers; the flowers lean away from a touch ──
+  // ── gestures. One finger (or a mouse's left button) brushes through the plants; two fingers wander, the ground
+  // under them staying under them (gliding on when let go), and pinch to zoom about the point between them; brushing
+  // near the edge of the screen wanders that way. A mouse: right button (or shift) wanders, the wheel zooms (a
+  // trackpad's two-finger scroll wanders, its pinch zooms), passing over stirs the plants a little. ──
+  const field = createField();
   const pointers = new Map<number, { x: number; y: number }>();
+  /** what the pointers are doing: brushing, wandering (until all are lifted), or nothing */
+  let mode: 'none' | 'brush' | 'wander' = 'none', brushAt: [number, number] | null = null, brushId = -1;
+  let finger: [number, number, number, number] = [0, 0, 0, 0];
   let glide = { x: 0, y: 0 }, lastMove = 0, pinchD = 0;
-  let touch: [number, number, number, number] = [0, 0, 0, .12], hover: [number, number, number] | null = null;
+  let hover: { x: number; y: number; at: [number, number] | null } | null = null;
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h }, p.x, p.y, css.w, css.h, z);
+  /** metres of ground per CSS pixel at the brushing plane, and a finger's reach there (about 30 px) */
+  const perPx = () => 2 * Math.tan(FOVY / 2) * (cam.h - BRUSH_Z) / css.h;
+  const reach = () => Math.max(.032, 34 * perPx());
   /** zoom by `k` (below 1 comes closer) keeping the point under the screen point `p` where it is */
   function zoomAbout(p: { x: number; y: number }, k: number) {
     const [wx, wy] = at(p), h0 = cam.h;
@@ -124,45 +137,57 @@ else {
     const f = (cam.h - GRIP_Z) / (h0 - GRIP_Z);
     cam.x = wx - (wx - cam.x) * f; cam.y = wy - (wy - cam.y) * f;
   }
+  /** moves the camera so the ground under screen point a comes under b */
+  function panBy(a: { x: number; y: number }, b: { x: number; y: number }, now: number) {
+    const [ax, ay] = at(a), [bx, by] = at(b), dx = ax - bx, dy = ay - by, dt = Math.max(8, now - lastMove) / 1000;
+    cam.x += dx; cam.y += dy;
+    glide = { x: glide.x * .6 + dx / dt * .4, y: glide.y * .6 + dy / dt * .4 }; lastMove = now;
+  }
   const mid = () => { const ps = [...pointers.values()]; return { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2, d: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) }; };
   const gone = () => document.getElementById('hint')?.classList.add('gone');
+  const fine = matchMedia('(pointer: fine)').matches;
+  const hint = document.getElementById('hint');
+  if (hint) hint.textContent = fine ? 'drag to brush through it · right-drag or the edges to wander · scroll to zoom' : 'brush with a finger · two fingers to wander and zoom';
   if (!preview) {
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
-      canvas.setPointerCapture?.(e.pointerId); pointers.set(e.pointerId, local(e)); glide = { x: 0, y: 0 };
-      if (pointers.size === 2) pinchD = mid().d;
-      const [x, y] = at(local(e), .3); touch = [x, y, Math.max(touch[2], 1.1), .12];
-      gone();
+      canvas.setPointerCapture?.(e.pointerId); pointers.set(e.pointerId, local(e)); glide = { x: 0, y: 0 }; gone();
+      const wanders = e.pointerType === 'mouse' && (e.button !== 0 || e.shiftKey);
+      if (pointers.size === 1 && mode === 'none' && !wanders) { mode = 'brush'; brushId = e.pointerId; brushAt = at(local(e), BRUSH_Z); }
+      else { mode = 'wander'; brushAt = null; if (pointers.size === 2) pinchD = mid().d; }
     });
     canvas.addEventListener('pointermove', (e) => {
       const now = performance.now(), p = local(e), was = pointers.get(e.pointerId);
-      if (!was) {   // (a mouse over the meadow, no button: it stirs as it passes, as fast as it moves)
-        if (e.pointerType !== 'mouse') return;
-        const [x, y] = at(p, .3);
-        if (hover) { const v = Math.hypot(x - hover[0], y - hover[1]) / Math.max(8, now - hover[2]) * 1000; touch = [x, y, Math.min(3.5, touch[2] * .5 + v * 4), .12]; }
-        hover = [x, y, now]; return;
+      if (!was) {   // (a mouse passing over, no button: it stirs the plants a little, in the frame loop)
+        if (e.pointerType === 'mouse') hover = { x: p.x, y: p.y, at: hover?.at ?? null };
+        return;
       }
-      if (pointers.size === 1) {
-        const [ax, ay] = at(was), [bx, by] = at(p), dx = ax - bx, dy = ay - by, dt = Math.max(8, now - lastMove) / 1000;
-        cam.x += dx; cam.y += dy;
-        glide = { x: glide.x * .6 + dx / dt * .4, y: glide.y * .6 + dy / dt * .4 }; lastMove = now;
-        const [x, y] = at(p, .3); touch = [x, y, Math.max(touch[2], .9), .12];
-        pointers.set(e.pointerId, p);
-      } else if (pointers.size === 2) {
+      if (mode === 'brush') { pointers.set(e.pointerId, p); return; }   // (the stroke is made in the frame loop)
+      if (pointers.size === 1) { panBy(was, p, now); pointers.set(e.pointerId, p); }
+      else if (pointers.size === 2) {
         const m0 = mid(); pointers.set(e.pointerId, p); const m1 = mid();
         zoomAbout(m1, pinchD / Math.max(10, m1.d)); pinchD = m1.d;
-        const [ax, ay] = at(m0), [bx, by] = at(m1); cam.x += ax - bx; cam.y += ay - by;
-        touch[2] *= .5;
+        panBy(m0, m1, now);
       }
     });
     const up = (e: PointerEvent) => {
       if (!pointers.delete(e.pointerId)) return;
       if (pointers.size === 1) pinchD = 0;
-      // (a glide only from a drag still moving when let go)
-      if (pointers.size || performance.now() - lastMove > 90) glide = { x: 0, y: 0 };
+      if (!pointers.size) {
+        // (a glide only from wandering still moving when let go)
+        if (mode !== 'wander' || performance.now() - lastMove > 90) glide = { x: 0, y: 0 };
+        mode = 'none'; brushAt = null;
+      }
     };
     for (const ev of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(ev, up);
     canvas.addEventListener('pointerleave', () => { hover = null; });
-    canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAbout(local(e), Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0015))); gone(); }, { passive: false });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault(); gone();
+      // (a trackpad's pinch comes as a wheel with ctrl; its two-finger scroll as small sideways-and-up deltas)
+      const trackpad = !e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY));
+      if (trackpad) { const k = perPx() * (cam.h - GRIP_Z) / (cam.h - BRUSH_Z); cam.x += e.deltaX * k; cam.y -= e.deltaY * k; }
+      else zoomAbout(local(e), Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0015)));
+    }, { passive: false });
     canvas.tabIndex = 0;
     window.addEventListener('keydown', (e) => {
       const s = cam.h * .15, d: Record<string, [number, number]> = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] };
@@ -170,6 +195,39 @@ else {
       else if (e.key === '+' || e.key === '=') zoomAbout({ x: css.w / 2, y: css.h / 2 }, .85);
       else if (e.key === '-' || e.key === '_') zoomAbout({ x: css.w / 2, y: css.h / 2 }, 1 / .85);
     });
+  }
+  /** this frame's touch: the brushing finger's stroke since the last frame (and the wandering, if it is near an edge),
+   *  a mouse passing over; then the field moves on */
+  function touchNow(dt: number) {
+    const p = mode === 'brush' ? pointers.get(brushId) : undefined;
+    finger = [0, 0, 0, 0];
+    if (p) {
+      // (near an edge, wander that way, the faster the nearer: the finger keeps brushing as the meadow goes by)
+      const m = Math.max(44, .12 * Math.min(css.w, css.h)), depth = (v: number, w: number) => v < m ? -(1 - v / m) : v > w - m ? (v - (w - m)) / m : 0;
+      const ex = depth(p.x, css.w), ey = -depth(p.y, css.h), sp = .4 * cam.h;
+      cam.x += Math.sign(ex) * ex * ex * sp * dt; cam.y += Math.sign(ey) * ey * ey * sp * dt;
+      const now = at(p, BRUSH_Z);
+      field.brush({ from: brushAt ?? now, to: now, radius: reach(), strength: 1 }, dt);
+      brushAt = now; finger = [now[0], now[1], reach(), 1];
+    }
+    if (hover && mode === 'none') {
+      const now = at(hover, BRUSH_Z);
+      if (hover.at && Math.hypot(now[0] - hover.at[0], now[1] - hover.at[1]) > 1e-4) { field.brush({ from: hover.at, to: now, radius: reach() * .8, strength: .35 }, dt); finger = [now[0], now[1], reach() * .8, .35]; }
+      hover.at = now;
+    }
+    field.follow(cam.x, cam.y);
+    if (field.step(dt) || p) R!.setField(field.texels(), FIELD_N, field.origin, field.size);
+  }
+  // (a stroke asked for in the query: brushed over 0.6 s, then 0.15 s to let go, before the first frame)
+  const strokeQ = (params.get('stroke') ?? '').split(',').map(Number);
+  let strokeDone = !(strokeQ.length === 4 && strokeQ.every(Number.isFinite));
+  function replayStroke() {
+    field.follow(cam.x, cam.y);
+    const [x0, y0, x1, y1] = strokeQ, n = 36;
+    for (let k = 1; k <= n; k++) field.brush({ from: [x0 + (x1 - x0) * (k - 1) / n, y0 + (y1 - y0) * (k - 1) / n], to: [x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n], radius: reach(), strength: 1 }, 1 / 60), field.step(1 / 60);
+    for (let k = 0; k < 9; k++) field.step(1 / 60);
+    R!.setField(field.texels(), FIELD_N, field.origin, field.size);
+    strokeDone = true;
   }
 
   // ── the loop ──
@@ -179,7 +237,8 @@ else {
   const frame = (now: number) => {
     const dt = Math.min(.1, (now - prev) / 1000); prev = now;
     const time = still ? t0 : t0 + (now - start) / 1000;
-    touch[2] *= Math.exp(-dt * 2.2);
+    if (!strokeDone) replayStroke();
+    else if (!still) touchNow(dt);
     if (!pointers.size && (glide.x || glide.y)) {
       cam.x += glide.x * dt; cam.y += glide.y * dt;
       const k = Math.exp(-dt * 3.2); glide = { x: glide.x * k, y: glide.y * k };
@@ -187,7 +246,7 @@ else {
     }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h };
     const { rect, keys, shown, casters } = tilesNow();
-    try { R!.draw(view, { time, wind: wind * (.85 + .15 * Math.sin(time * .2)), windDir: dirAt(time), touch }, shown, casters, rect); }
+    try { R!.draw(view, { time, wind: wind * (.85 + .15 * Math.sin(time * .2)), windDir: dirAt(time), finger }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
     // closer and fewer plants are in view: more, back up to the screen's own)
@@ -199,7 +258,7 @@ else {
     }
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
-      ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length,
+      ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length, mode, touched: field.energy,
       parts: { blades: drawn.reduce((s, c) => s + c.blades, 0), leaves: drawn.reduce((s, c) => s + c.leaves, 0), heads: drawn.reduce((s, c) => s + c.heads, 0) },
       census: Object.fromEntries(SPECIES_NAMES.map((n) => [n, drawn.reduce((s, c) => s + c.census[n], 0)])),
     };
