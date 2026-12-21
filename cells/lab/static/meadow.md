@@ -91,11 +91,12 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 - Petals:
   - each petal is tilted a little its own way and catches the light differently;
   - petals are cupped toward their tips and curl at the edges;
-  - fine streaks run along them, and their bases sit deeper in colour, in the disc's shade.
-- **Petals, close up:** veins run out from the base, fanning as the petal widens and wandering a little, each in a shallow pleat, with a fine grain along them.
-- **Discs** are domed and packed with florets on the sunflower's lattice: 13 spirals one way and 21 the other, laid out so that each floret has the same room. The outer florets are open five-lobed stars around a dark tube of anthers, the inner ones closed buds, greener at the heart.
-- **Depth of field:** close to the plants (nearer than about 1.4 m) the picture is focused on the flowers, the way an eye or a lens is, and what is far below or close above them is soft. The page focuses on the taller flowers (the top fifth) near the middle of the screen, or under a brushing finger, or on the ground cover where there are none. It looks four times a second, and the focus eases there over about a third of a second.
-  - The blur follows a lens about 5 mm across (`dof`). At the closest, the ground under the flowers is blurred by about 14 points.
+  - their bases sit deeper in colour, in the disc's shade.
+- **Petals, close up:** each kind's are sculpted: folds and creases, veins forking toward the tip, a grain of long cells, two or three notches in the tip of no one depth, the deeper hue running up from the base in tongues, a paler rim. A scarlet's is crumpled like tissue out of the bud, with a black blotch at its base.
+  - They lie as they were folded in the bud: each over its neighbour on one side and under the other's edge, all the way round, so none cuts through another; a golden's second row lies wholly under the first.
+- **Centres** are domed and built floret by floret on the sunflower's spiral: buds in the middle, greener at the heart; toward the rim, open five-lobed florets, each with its dark tube of anthers leaning out, its end thick with pollen. A scarlet has a poppy's pod, its cap rayed, in a ring of dark stamens; a purple star five stamens round a pale forked style; a forget-me-not its raised yellow eye.
+- **Depth of field:** close to the plants (nearer than about 1.4 m) the picture is focused on the flowers, the way an eye or a lens is, and what is far below or close above them is soft. The page focuses on the flower in the middle of the screen, or the taller ones (the top fifth) near it, or under a brushing finger, or on the ground cover where there are none. It looks four times a second, and the focus eases there over about a third of a second.
+  - The blur follows a lens about 5 mm across (`dof`), stopped down as it narrows for a close-up, so a flower and the bee on it are both sharp. At the closest, the ground under the flowers is blurred by about 14 points.
   - Each pixel gathers the frame on a disc round it, a sample counting only where its own blur would reach that pixel. A sample from behind counts only as far as the pixel's own blur, so a sharp flower keeps its edge against a soft ground, and a soft one in front spreads over a sharp one.
   - It is the light that is blurred, before the filmic curve (the frame is drawn off screen in 11-bit floats, where the GPU can), so a bright petal out of focus stays bright and glows into the dark round it.
   - The samples lie evenly outward from the middle, so an edge only a little soft gets enough of them to be smooth. It reads from the frame's mipmaps, so a wide blur stays smooth with few samples. Standing further back it is not drawn at all.
@@ -184,6 +185,14 @@ Reproducible close-ups, for working on the details: each the nearest of a kind, 
 ![Close up: bumblebee](meadow/v-macro-bumblebee.jpg)
 ![Close up: hoverfly](meadow/v-macro-hoverfly.jpg)
 
+And the flowers (`flower=`), each the best of its kind near the start:
+
+![Golden](meadow/v-flower-golden.jpg)
+![Scarlet](meadow/v-flower-scarlet.jpg)
+![Cosmos](meadow/v-flower-cosmos.jpg)
+![Purple star](meadow/v-flower-purple.jpg)
+![Chamomile](meadow/v-flower-chamomile.jpg)
+
 ## How it's drawn
 
 - **WebGL 2**, three instanced draws (blades, leaves, flowers) for each block of 2 × 2 tiles, and two more for the near flowers' own petals, first from the sun into the shadow map and then into the frame, over one draw of the ground and one of the rocks. That comes to about 190 draws a frame on a phone at the default height, and 280 standing right back. A block's four tiles are merged into one buffer once all four are grown; until then, and if one of them is let go, each tile is drawn on its own.
@@ -191,12 +200,13 @@ Reproducible close-ups, for working on the details: each the nearest of a kind, 
   - **leaves:** a bent card with its outline and veins drawn in the fragment shader;
   - **flowers:** a cupped disc drawn petal by petal in the fragment shader, with overlapping petals in an order, the higher shading the lower;
   - **near flowers' own petals:** see below.
-- **Near flowers have their own petals:** a head of the big kinds (cosmos, scarlet, golden, purple, chamomile) big enough on the screen (22 pixels across close to the ground, more the higher you are) is drawn with real petals instead of the card.
+- **Near flowers have their own petals:** a head of the big kinds (cosmos, scarlet, golden, purple, chamomile) big enough on the screen (90 pixels across close to the ground, more the higher you are) is drawn with real petals instead of the card.
   - **The mesh:** each petal is a curved strip, 5 cells along and 4 across, fitted to its outline; the disc is a domed fan. One mesh serves every head, indexed: heads of up to 8 petals draw 8 strips, golden and chamomile all 30. Two more draws a block.
   - **Shapes:** the petals are laid out exactly as the card's (the same number, lengths, widths, angles, order and bites, from the same hashes), so a head looks the same as it goes over from one to the other. Their outlines are still cut in the fragment shader, the same as the card's. A test checks every kind, from just opening to past its best, so the strip always holds its outline.
   - **Shaped surfaces:** a cosmos is a shallow saucer, its broad petals rippling and their edges rolled up a little; a scarlet a cupped bowl, its petals crumpled like tissue; golden rays arch over at the tips; chamomile's turn down from a high, rounded dome; a purple is a shallow star. Each petal is tilted its own way and they are stacked in their order, the higher really lying on the lower. Past their best they droop.
   - **So they are lit as they are:** each part of a petal faces the sun its own way. Petals cast shadows on the ones under them, on the disc and on the ground. The fine detail of veins, pleats and creases stays in the fragment shader, in the petal's own frame.
-  - **The finer detail** (in the fragment shader, on near heads and cards alike): a broad petal is fluted, a ridge or two running out along each side, and a cosmos's has a shallow crease down its middle and edges ruffled toward the tip. The veins are fine and many, a deeper shade of the petal's colour (a white petal's barely), with faint streaks along them.
+  - **The finer detail** is not worked out for each pixel but read from maps (`blooms.ts`), sculpted once on the GPU as the page opens: two petals of each kind (and their mirror images), 512 × 256, and each kind's centre, 512 × 512. A petal's holds its slopes, its outline as a distance, and its colouring (tone, how much of the deeper hue, how much paler, how thin); a centre's its slopes, cover, colour and how open to the sky it is.
+  - The card reads the same maps, and overlaps its petals the same way, so little changes when a head goes over from one to the other.
   - **The disc** is a mound of florets on the sunflower's lattice, each a little off its place and of its own size, leaning its own way, rounded, with dark between them. A cosmos's is a deeper gold, many of its open florets' anther tubes tipped black.
   - **White petals** are given a little less than paper-white, as a thin petal lets much of the light through: in full sun they no longer burn out flat.
 - **Smooth edges:** alpha-to-coverage on an antialiased frame. A needle thinner than a pixel is drawn a pixel wide and as faint as it is thin. Inside a flower, where a petal lies on another and where the petals meet the disc, the edge is blended across a pixel.
@@ -210,7 +220,7 @@ Reproducible close-ups, for working on the details: each the nearest of a kind, 
   - From above 1.9 m, plainer meshes (fewer segments to a blade, a leaf and a flower) are drawn. They take over with nothing seen to change: from 1.55 m each fine vertex is moved, a little more the higher you are, toward where the plainer mesh has it, so by 1.9 m the fine mesh already lies as the plain one does. (At the switch, the pixels that change much fell from about 4% to 0.5%.)
 - **The sun's view:** the shadow map is fitted to the ground in view each frame, so it is as sharp standing back as close. Leaves and blades are drawn into it with the plainer meshes (their outlines are cut in the fragment shader the same); flowers with their own, or a cup would shade itself.
 - **The ground** is one quad under the tiles in view. How much the plants cover it (the ecology) is a small texture, a texel at each tile corner, read between them: it sets how much light reaches the ground and the plants low down, and where the bare earth shows.
-- **Frame rate:** if frames come slower than about 38 a second, fewer pixels are drawn; when they are quick again for a few seconds (as when you come closer and fewer plants are in view), more, back up to the screen's own. A change of size (this, or the screen turning) is taken just before the next frame is drawn, never between frames, since resizing the canvas blanks it.
+- **Frame rate** (`pace.ts`): slower than about 39 a second, a fifth fewer pixels a side are drawn; quick again (as when you come closer and there is less in view), more within a second or so. A size it could not keep up with is not tried again for half a minute, unless the zoom changes. If fewer pixels made no difference, pixels are not what is slow (a phone saving power gives 30 frames a second whatever is drawn), and they are given back. `stats` shows the pace. A change of size (this, or the screen turning) is taken just before the next frame is drawn, never between frames, since resizing the canvas blanks it.
 
 ![On a bigger screen](meadow/v-wide.jpg)
 
@@ -226,6 +236,8 @@ Reproducible close-ups, for working on the details: each the nearest of a kind, 
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
 | `life` | `0`: no insects or seeds |
+| `flower` | `cosmos`, `scarlet`, `golden`, `forget-me-not`, `floret`, `purple` or `chamomile`: start over the best of that kind near by (facing up, in its prime, nothing over it) |
+| `stats` | shows the frames a second, the pixels drawn for each of the page's, and the zoom |
 | `follow` | `bee`, `bumblebee`, `hoverfly`, `white`, `blue`, `copper` or `seed`: follow the nearest of that kind (one on a flower first; time held, it is put on a flower it likes near by) |
 | `gust` | seconds: a gust was sent that long before (for pictures) |
 | `dof` | the lens's aperture in mm: how shallow the depth of field is (default 5; `0`: none) |
@@ -234,4 +246,4 @@ Reproducible close-ups, for working on the details: each the nearest of a kind, 
 
 ![Another meadow](meadow/v-seed7.jpg)
 
-Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds and gusts, `rocks.ts` its rocks, `wings.ts` maps the butterflies' wings, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-petals.test.mjs`, `node cells/lab/devtools/meadow-wings.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.
+Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds and gusts, `rocks.ts` its rocks, `wings.ts` maps the butterflies' wings, `blooms.ts` sculpts the petals and centres, `pace.ts` keeps the resolution, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-petals.test.mjs`, `node cells/lab/devtools/meadow-wings.test.mjs`, `node cells/lab/devtools/meadow-pace.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.

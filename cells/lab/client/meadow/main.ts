@@ -16,7 +16,8 @@
  * lab index's quiet card), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
  * much of the sky is covered, 0 … 1), gust (seconds: a gust was sent that long before; for pictures), dof (the lens's
  * aperture, mm: how shallow the depth of field, default 5; 0: none), follow (bee, bumblebee, hoverfly, white, blue,
- * copper or seed: follow the nearest of that kind; a tap on one follows it too).
+ * copper or seed: follow the nearest of that kind; a tap on one follows it too), flower (cosmos, scarlet, golden,
+ * forget-me-not, floret, purple, chamomile: start over the best of that kind near by), stats (the frames a second and the resolution, shown).
  *
  * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light; gust fronts sweep
  * through now and then, and a double tap (or g) sends one (weather.ts).
@@ -26,7 +27,8 @@ import { createRenderer, type TileView, type View } from './render';
 import { createField, FIELD_N } from './brush';
 import { createLife, LIFE_NAMES, lifeSize, SEED } from './life';
 import { createRocks, topAt, under } from './rocks';
-import { cloudsAt, frontWarp, smooth, sunlitAt, WEATHER } from './weather';
+import { createPace } from './pace';
+import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER } from './weather';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
@@ -54,7 +56,10 @@ if (!R) status('This needs WebGL 2.');
 else {
   // (the device pixel ratio, lowered if the frames come slowly)
   const topScale = Math.min(window.devicePixelRatio || 1, preview ? 1.25 : 2);
-  let scale = topScale, fast = 0, changed = 0;
+  const pace = createPace(topScale);
+  const statsEl = params.has('stats') ? document.body.appendChild(document.createElement('div')) : null; let rate = 1 / 60;
+  if (statsEl) statsEl.style.cssText = 'position:fixed;left:0;right:0;top:calc(max(12px, env(safe-area-inset-top)) + 34px);text-align:center;font:13px ui-monospace,monospace;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000;pointer-events:none';
+  let scale = topScale;
   // (where to start, unless asked: the nearest edge of a bed of wildflowers, where it meets something else)
   const home = (() => {
     const e = ecology(seed);
@@ -64,9 +69,25 @@ else {
     }
     return [0, 0];
   })();
+  // (or, asked for a flower, over the best of its kind near there: facing up, in its prime, nothing over it)
+  const flowerQ = SPECIES_NAMES.indexOf(params.get('flower') ?? '');
+  if (flowerQ >= 0) {
+    const [hx, hy] = [num('x', home[0]), num('y', home[1])]; let best = -1e9;
+    for (let n = 0; n < 400 && best < 0; n++) {
+      const rr = Math.sqrt(n) * TILE * 1.2, i = Math.floor((hx + rr * Math.cos(n * 2.4)) / TILE), j = Math.floor((hy + rr * Math.sin(n * 2.4)) / TILE);
+      const { heads, nHeads } = growMeadow(seed, [i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE], 1, [i, j]);
+      for (let a = 0; a < nHeads; a++) {
+        const o = a * HEAD, age = hash11(Math.fround(heads[o + 15] * 53.1 + 1.7));
+        if (heads[o + 11] !== flowerQ || heads[o + 6] < .93 || age < .15 || age > .8) continue;
+        let clear = 1;
+        for (let b = 0; b < nHeads; b++) if (b !== a && heads[b * HEAD + 2] > heads[o + 2] && Math.hypot(heads[b * HEAD] - heads[o], heads[b * HEAD + 1] - heads[o + 1]) < heads[o + 3] + heads[b * HEAD + 3]) clear -= 2;
+        if (clear > 0 && clear + heads[o + 3] > best) { best = clear + heads[o + 3]; home[0] = heads[o]; home[1] = heads[o + 1]; }
+      }
+    }
+  }
   /** the camera: where it looks, its height, and its lens (the field of view, radians: narrower only closer in than the
    *  lowest it goes) */
-  const cam = { x: num('x', home[0]), y: num('y', home[1]), h: 1.6, f: FOVY };
+  const cam = { x: flowerQ >= 0 ? home[0] : num('x', home[0]), y: flowerQ >= 0 ? home[1] : num('y', home[1]), h: 1.6, f: FOVY };
   let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY }, css = { w: 1, h: 1 };
   /** the highest the camera goes: about 3 m² of ground in view, whatever the screen's shape (a cost bound) */
   const maxH = () => Math.min(3, Math.sqrt(3 / (css.w / css.h)) / (2 * Math.tan(FOVY / 2)));
@@ -128,18 +149,23 @@ else {
   // (the rocks: those near the view are drawn, and keep the plants off)
   const rocks = createRocks(seed);
   let rocksShown = '';
-  // (where the eye focuses: on the taller flowers near the middle of the screen, or under a brushing finger; on a rock
+  // (where the eye focuses: on the flower in the middle of the screen, or the taller ones near it, or under a brushing finger; on a rock
   // if one is there; the ground cover where there is neither. Looked for a few times a second; the focus eases there)
   const headsOf = new Map<string, Float32Array>();
   let focus = -1, focusWant = .3, focusLooked = -1;
   function focusAt(x: number, y: number, r: number) {
     const stone = rocks.near(x - .01, y - .01, x + .01, y + .01).map((k) => topAt(k, x, y)).filter((z): z is number => z !== null);
     if (stone.length) return Math.max(...stone);
-    const zs: number[] = [];
-    for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++) for (let j = Math.floor((y - r) / TILE); j <= Math.floor((y + r) / TILE); j++) {
+    const zs: number[] = [], w = Math.max(r, .06); let on = -1;
+    for (let i = Math.floor((x - w) / TILE); i <= Math.floor((x + w) / TILE); i++) for (let j = Math.floor((y - w) / TILE); j <= Math.floor((y + w) / TILE); j++) {
       const h = headsOf.get(keyOf(i, j)); if (!h) continue;
-      for (let k = 0; k < h.length; k += HEAD) if (Math.hypot(h[k] - x, h[k + 1] - y) < r) zs.push(h[k + 2]);
+      for (let k = 0; k < h.length; k += HEAD) {
+        const d = Math.hypot(h[k] - x, h[k + 1] - y);
+        if (d < h[k + 3]) on = Math.max(on, h[k + 2]);
+        if (d < r) zs.push(h[k + 2]);
+      }
     }
+    if (on >= 0) return on + .002;   // (a flower right there: on it, its middle a little proud of it)
     if (zs.length < 3) return .06;
     zs.sort((a, b) => a - b);
     return zs[Math.floor(zs.length * .8)];
@@ -370,7 +396,7 @@ else {
   const start = performance.now();
   // (the meadow's own clock: it runs with the frames, at most a twentieth of a second a frame, so a slow frame, or
   // coming back to the page after a while away, goes on from where it was rather than jumping ahead to catch up)
-  let prev = start, clock = t0, slow = 0, frames = 0, draws = 0, exposure = 0, sunny = 1;
+  let prev = start, clock = t0, frames = 0, draws = 0, exposure = 0, sunny = 1;
   // (how much sun the eye sees: the ground in view, the middle counting most)
   const sunInView = (o: [number, number], r: number[]) => {
     let s = 0, w = 0;
@@ -440,16 +466,12 @@ else {
     sunny = sunInView(cloud, rect);
     const want = (.9 + .75 * (1 - sunny)) * (.76 + .24 * smooth(.4, 1.3, zoomOf()));   // (closer, more of what it sees is bright petals)
     exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
-    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure, focus, aperture }, shown, casters, rect); }
+    // (the lens stopped down as it narrows, as a macro lens is, or a flower's petals and the bee on it could not both be sharp)
+    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure, focus, aperture: aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .75) }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
-    // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
-    // closer and fewer plants are in view: more, back up to the screen's own)
     frames++;
-    if (!still && frames > 30) {
-      slow = slow * .95 + (raw > 1 / 38 ? 1 : 0) * .05; fast = fast * .98 + (raw < 1 / 52 ? 1 : 0) * .02;
-      if (slow > .6 && scale > 1) { scale = Math.max(1, scale * .8); slow = 0; fast = 0; changed = now; resize(); }
-      else if (fast > .97 && scale < topScale && now - changed > 4000) { scale = Math.min(topScale, scale * 1.15); fast = 0; changed = now; resize(); }
-    }
+    if (!still && frames > 30 && raw < .5) { const next = pace.frame(raw, now / 1000, zoomOf()); if (next !== scale) { scale = next; resize(); } }
+    if (statsEl) { rate += (Math.min(raw, 1) - rate) * .05; if (frames % 15 === 1) statsEl.textContent = `${Math.round(1 / rate)} frames/s · ${scale.toFixed(2)} of ${(window.devicePixelRatio || 1).toFixed(0)} px · zoom ${zoomOf().toFixed(2)}`; }
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
       ready: frames > 2, time, scale, cam: { ...cam }, zoom: +zoomOf().toFixed(3), fov: +(cam.f * 180 / Math.PI).toFixed(1), follow: follow >= 0 ? (() => { const w = life.where(follow); return w ? { kind: LIFE_NAMES[w.kind], x: +w.p[0].toFixed(3), y: +w.p[1].toFixed(3), z: +w.p[2].toFixed(3) } : null; })() : null, tiles: drawn.length, draws, mode, touched: field.energy,

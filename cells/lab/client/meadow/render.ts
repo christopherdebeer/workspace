@@ -4,6 +4,7 @@
  * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map. Close to the plants, the
  * frame is drawn off screen and then blurred by its depth (depth of field), focused on the flowers.
  */
+import { BAKE_FS, BAKE_VS, bakeBlooms } from './blooms';
 import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { LIFE } from './life';
@@ -123,7 +124,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     const e = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
     return { b, e, few: disc + 8 * 120, many: disc + 30 * 120 };
   })();
-  type Petals = { inst: WebGLBuffer; few: number; many: number; vao: { few: WebGLVertexArrayObject; many: WebGLVertexArrayObject } } | null;
+  type Petals = { inst: WebGLBuffer; few: number; many: number; top: { few: [number, number]; many: [number, number] }; vao: { few: WebGLVertexArrayObject; many: WebGLVertexArrayObject } } | null;
   const FEW = new Set([0, 1, 5]), MANY = new Set([2, 6]);
   const petals = (heads: Float32Array, n: number): Petals => {
     const few: number[] = [], many: number[] = [];
@@ -143,7 +144,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.bindVertexArray(null);
       return va;
     };
-    return { inst, few: few.length, many: many.length, vao: { few: vao(0), many: vao(few.length) } };
+    // (the biggest of them and the highest: where even those together are too small on the screen, none is drawn so)
+    const top = (l: number[]): [number, number] => [Math.max(0, ...l.map((i) => heads[i * HEAD + 3])), Math.max(0, ...l.map((i) => heads[i * HEAD + 2]))];
+    return { inst, few: few.length, many: many.length, top: { few: top(few), many: top(many) }, vao: { few: vao(0), many: vao(few.length) } };
   };
   type Parts = Record<'leaves' | 'blades' | 'flowers', Part> & { petals: Petals };
   const upload = (m: Pick<Meadow, 'leaves' | 'nLeaves' | 'blades' | 'nBlades' | 'heads' | 'nHeads'>): Parts =>
@@ -164,6 +167,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const qb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quad), gl.STATIC_DRAW);
   for (const p of [programs.ground, programs.dof]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
   gl.bindVertexArray(null);
+
+  // ── the flowers' petals and centres (blooms.ts): sculpted into maps now, read from units 6 to 9 ──
+  {
+    const maps = bakeBlooms(gl, compile(BAKE_VS, BAKE_FS), () => { gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); gl.bindVertexArray(null); });
+    maps.forEach((t, i) => { gl.activeTexture(gl.TEXTURE6 + i); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); });
+    gl.activeTexture(gl.TEXTURE0);
+    for (const p of [programs.flower, programs.petal]) { gl.useProgram(p); ['uPetalA', 'uPetalB', 'uDiscA', 'uDiscB'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(p, n), 6 + i)); }
+  }
 
   // ── the butterflies' wings (wings.ts): six maps of distances, baked with the first insects ──
   let wingTex: WebGLTexture | null = null;
@@ -356,6 +367,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       }
       const LVP = mul(ortho(lx0, lx1, ly0, ly1, lz0 - .05, lz1 + .05), LV);
       const pixK = 2 * Math.tan(fovy / 2) / H;
+      // (how many pixels across a head must be to be drawn with its own petals: shaders.ts petalled)
+      const petalPx = 90 * Math.pow(Math.max(1, camH / 1.5), 1.5), bigEnough = ([size, z]: [number, number]) => 2 * size / (pixK * Math.max(camH - z, .05)) >= petalPx;
 
       // is it to be blurred (the widest blur anywhere, between the ground and the tallest plants, at least about a pixel)?
       // Then it is drawn off screen
@@ -371,7 +384,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1f(u(p, 'uShadowPass'), shadow ? 1 : 0);
         gl.uniform4fv(u(p, 'uFinger'), f.finger); gl.uniform1i(u(p, 'uField'), 1); gl.uniform3f(u(p, 'uFieldO'), fieldAt[0], fieldAt[1], fieldAt[2]);
         gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / camH : pixK); gl.uniform1f(u(p, 'uCamH'), camH);
-        gl.uniform1f(u(p, 'uLodPx'), pixK); gl.uniform1f(u(p, 'uPetalPx'), 22 * Math.pow(Math.max(1, camH / 1.5), 1.5));
+        gl.uniform1f(u(p, 'uLodPx'), pixK); gl.uniform1f(u(p, 'uPetalPx'), petalPx);
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform1f(u(p, 'uLinear'), dof && hdr ? 1 : 0); gl.uniform4f(u(p, 'uLens'), 1 / W, 1 / H, Math.max(1, aspect), Math.max(1, 1 / aspect)); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), groundR);
@@ -410,8 +423,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
             let t = tiles.get(key);
             if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); }
             const pt = t?.petals; if (!pt) continue;
-            if (pt.few) { gl.bindVertexArray(pt.vao.few); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.few, gl.UNSIGNED_SHORT, 0, pt.few); draws++; }
-            if (pt.many) { gl.bindVertexArray(pt.vao.many); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.many, gl.UNSIGNED_SHORT, 0, pt.many); draws++; }
+            if (pt.few && bigEnough(pt.top.few)) { gl.bindVertexArray(pt.vao.few); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.few, gl.UNSIGNED_SHORT, 0, pt.few); draws++; }
+            if (pt.many && bigEnough(pt.top.many)) { gl.bindVertexArray(pt.vao.many); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.many, gl.UNSIGNED_SHORT, 0, pt.many); draws++; }
           }
         }
         if (lifeCount) { wingsReady(); common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
