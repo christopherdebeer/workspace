@@ -67,14 +67,19 @@ else {
   /** the highest the camera goes: about 3 m² of ground in view, whatever the screen's shape (a cost bound) */
   const maxH = () => Math.min(3, Math.sqrt(3 / (css.w / css.h)) / (2 * Math.tan(FOVY / 2)));
   const clampH = () => { cam.h = Math.max(MIN_H, Math.min(maxH(), cam.h)); };
-  function resize() {
+  // (a new size is taken at the start of the next frame, just before it is drawn: setting the canvas's size clears it,
+  // so done between frames (as when the frames' pace changes the pixels, or the screen turns) a blank frame would show)
+  let sizeDue = false, idle = false;
+  const resize = () => { sizeDue = true; if (idle) requestAnimationFrame(frame); };
+  function applySize() {
+    sizeDue = false;
     const r = canvas.getBoundingClientRect(), W = Math.max(1, Math.round(r.width * scale)), H = Math.max(1, Math.round(r.height * scale));
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     css = { w: Math.max(1, r.width), h: Math.max(1, r.height) };
     view = { ...view, width: W, height: H };
     clampH();
   }
-  new ResizeObserver(resize).observe(canvas); resize();
+  new ResizeObserver(resize).observe(canvas); applySize();
 
   // ── the tiles: grown as they come into view, dropped when far behind ──
   const counts = new Map<string, { blades: number; leaves: number; heads: number; census: Record<string, number> }>();
@@ -306,6 +311,8 @@ else {
   };
   const dirAt = (t: number): [number, number] => { const a = 2.2 + .35 * Math.sin(t * .031) + .15 * Math.sin(t * .11); return [Math.cos(a), Math.sin(a)]; };
   const frame = (now: number) => {
+    idle = false;
+    if (sizeDue) applySize();
     const raw = Math.max(0, (now - prev) / 1000), dt = Math.min(1 / 20, raw); prev = now;
     if (!still && frames) clock += dt;
     const time = still ? t0 : clock;
@@ -366,6 +373,7 @@ else {
       census: Object.fromEntries(SPECIES_NAMES.map((n) => [n, drawn.reduce((s, c) => s + c.census[n], 0)])),
     };
     if (!still || frames < 4) requestAnimationFrame(frame);
+    else idle = true;
   };
   requestAnimationFrame(frame);
   setTimeout(() => document.getElementById('hint')?.classList.add('gone'), 6000);

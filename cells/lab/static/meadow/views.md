@@ -32,7 +32,7 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 
 ## The weather
 
-![A cloud coming over: a cloud’s shadow drifting across (the default fair weather, a moment later than the others): on the right the meadow in its shade, softer and cooler, its shadows gone; on the left still in the sun](v-cloud.jpg)
+![A cloud coming over: a cloud’s shadow drifting across (the default fair weather, a minute and a half in): on the right the meadow in its shade, softer and cooler, its shadows gone; on the left still in the sun](v-cloud.jpg)
 ![Overcast: `weather=overcast`: no sun, the light even and soft from the whole sky, no shadows but the dark between the plants, the eye opened up to it](v-overcast.jpg)
 
 ## The wind

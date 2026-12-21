@@ -99,7 +99,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 ## The weather
 
-- **Clouds drift over** (from the upper left, a little under a metre a second), their shadows running across the meadow. They are one field over the ground (noise in three octaves, a few metres across), cut at a level that leaves as much of the ground in shade as the sky is covered: about a third on a fair day (the default).
+- **Clouds drift over** (from the upper left, slowly: about 15 cm a second, so a shadow's edge takes the best part of ten seconds to cross the screen), their shadows running across the meadow. They are one field over the ground (noise in three octaves, a few metres across), cut at a level that leaves as much of the ground in shade as the sky is covered: about a third on a fair day (the default).
 - **A cloud's shadow** has a soft edge, a hand or two across. In it about a seventh of the sun gets through, and the sky, lit by the cloud, is brighter and greyer: the light comes evenly from all over, the plants' shadows go, and the colours soften and cool. The light coming green through the leaves and bounced between them goes down with the sun.
 - **The eye adjusts:** the page works out the same clouds as the GPU (the same noise, in JavaScript) and how much of the ground in view is in sun, the middle counting most. Under a cloud the exposure opens up over a couple of seconds; back in the sun it closes down again quicker.
 - **A visit opens in the sun:** the clouds start where seed 1's first moments are sunny; the first shadow comes over after about 12 seconds.
@@ -178,7 +178,7 @@ Insects work the flowers, and seeds drift over on the wind.
   - From above 1.9 m, plainer meshes (fewer segments to a blade, a leaf and a flower) are drawn. They take over with nothing seen to change: from 1.55 m each fine vertex is moved, a little more the higher you are, toward where the plainer mesh has it, so by 1.9 m the fine mesh already lies as the plain one does. (At the switch, the pixels that change much fell from about 4% to 0.5%.)
 - **The sun's view:** the shadow map is fitted to the ground in view each frame, so it is as sharp standing back as close. Leaves and blades are drawn into it with the plainer meshes (their outlines are cut in the fragment shader the same); flowers with their own, or a cup would shade itself.
 - **The ground** is one quad under the tiles in view. How much the plants cover it (the ecology) is a small texture, a texel at each tile corner, read between them: it sets how much light reaches the ground and the plants low down, and where the bare earth shows.
-- **Frame rate:** if frames come slower than about 38 a second, fewer pixels are drawn; when they are quick again for a few seconds (as when you come closer and fewer plants are in view), more, back up to the screen's own.
+- **Frame rate:** if frames come slower than about 38 a second, fewer pixels are drawn; when they are quick again for a few seconds (as when you come closer and fewer plants are in view), more, back up to the screen's own. A change of size (this, or the screen turning) is taken just before the next frame is drawn, never between frames, since resizing the canvas blanks it.
 
 ![On a bigger screen](meadow/v-wide.jpg)
 

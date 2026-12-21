@@ -31,9 +31,10 @@ export const smooth = (a: number, b: number, x: number) => { const t = Math.min(
 
 /** how much of the sky is covered, by name */
 export const WEATHER: Record<string, number> = { clear: 0, fair: .32, cloudy: .55, overcast: 1 };
-/** the clouds' drift (noise units a second: about 0.9 m/s), from the upper left to the lower right of the screen, and
- *  where they start (a visit opens in the sun) */
-const DRIFT: [number, number] = [.11, -.066], START: [number, number] = [23.9, 13.3], SCALE = .14;
+/** the clouds' drift (noise units a second: about 0.15 m/s, so a shadow's edge takes the best part of ten seconds to
+ *  cross the screen), from the upper left to the lower right of the screen, and where they start (a visit opens in the
+ *  sun) */
+const DRIFT: [number, number] = [.0183, -.011], START: [number, number] = [23.9, 13.3], SCALE = .14;
 /** where the clouds are at time t: the offset of their noise */
 export const cloudsAt = (t: number): [number, number] => [START[0] - DRIFT[0] * t, START[1] - DRIFT[1] * t];
 /** how much sun reaches ground point (x, y) (1 full … about 0 under a cloud's middle), the clouds at offset o, the

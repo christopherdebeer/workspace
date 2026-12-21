@@ -25,7 +25,7 @@ assert.equal(shade(WEATHER.overcast), 1, 'overcast: all shade');
 const at = (t) => [0, 1, 2, 3, 4, 5].map((i) => sunlitAt(i * 1.3, i * .7, cloudsAt(t), .5));
 assert.notDeepEqual(at(0), at(20), 'the clouds drift on');
 const d = [cloudsAt(1)[0] - cloudsAt(0)[0], cloudsAt(1)[1] - cloudsAt(0)[1]], speed = Math.hypot(...d) / .14;
-assert.ok(speed > .3 && speed < 3, `at the pace of clouds' shadows over a meadow (${speed.toFixed(2)} m/s)`);
+assert.ok(speed > .08 && speed < .3, `slow across a view a metre or two wide (${speed.toFixed(2)} m/s)`);
 
 // a visit (seed 1's start) opens in the sun
 let sun = 0;
