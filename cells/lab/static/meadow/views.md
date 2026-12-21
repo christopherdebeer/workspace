@@ -31,6 +31,15 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![Following a bumblebee: `follow=bumblebee` (or tap one): the screen goes with it, a metre over the meadow, the focus on it and the flowers further down soft](v-follow.jpg)
 ![Insects at their own size: a wildflower bed in landscape, the insects at their own size: a white basking on a white cosmos (left), bees on the golden daisies](v-insects.jpg)
 
+## Close up
+
+![Close up: white: a cabbage white basking on a pale cosmos, through the narrowest lens (`cam=0.3`: 5°), held still and the wind stilled; `follow=white` puts it on a flower it likes. For working on the details](v-macro-white.jpg)
+![Close up: blue: a common blue on a purple star, through the narrowest lens (`cam=0.3`: 5°), held still and the wind stilled; `follow=blue` puts it on a flower it likes. For working on the details](v-macro-blue.jpg)
+![Close up: copper: a small copper, through the narrowest lens (`cam=0.3`: 5°), held still and the wind stilled; `follow=copper` puts it on a flower it likes. For working on the details](v-macro-copper.jpg)
+![Close up: bee: a honeybee on a cosmos’s disc, through the narrowest lens (`cam=0.3`: 5°), held still and the wind stilled; `follow=bee` puts it on a flower it likes. For working on the details](v-macro-bee.jpg)
+![Close up: bumblebee: a bumblebee on a purple star, through the narrowest lens (`cam=0.3`: 5°), held still and the wind stilled; `follow=bumblebee` puts it on a flower it likes. For working on the details](v-macro-bumblebee.jpg)
+![Close up: hoverfly: a hoverfly on a chamomile, through the narrowest lens (`cam=0.3`: 5°), held still and the wind stilled; `follow=hoverfly` puts it on a flower it likes. For working on the details](v-macro-hoverfly.jpg)
+
 ## The weather
 
 ![A cloud coming over: a cloud’s shadow drifting across (the default fair weather, a minute and a half in): on the right the meadow in its shade, softer and cooler, its shadows gone; on the left still in the sun](v-cloud.jpg)

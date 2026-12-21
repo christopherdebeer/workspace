@@ -3,7 +3,7 @@
 A wild meadow seen from straight above, as if standing in it and looking down at your feet, swaying in a breeze.
 
 - **Brush** through it with a finger (or drag with a mouse): the plants part around your fingertip, are dragged a little after it, and spring back once you have passed, the grass closing over the gap.
-- **Two fingers** wander over it (the ground under them stays under them, and a flick glides on) and **pinch** to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. It goes on as far as you go.
+- **Two fingers** wander over it (the ground under them stays under them, and a flick glides on) and **pinch** to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. Closer in than that, the camera stays where it is and the lens narrows instead, like a macro lens, down to 5° (as close as if it were a third of a metre over the ground): close enough to see a bee's bands. It goes on as far as you go.
 - **Double-tap** (or double-click, or press `g`) to send a gust: its front sets off just upwind of the screen and sweeps across it about half a second later.
 - **Tap an insect** (or a seed) to follow it: the screen goes after it, easing down to a metre over the meadow if higher, focused on it. Tap anywhere else to let it go; wandering with two fingers lets it go too.
 - **Brushing away from the middle** of the screen drifts the meadow gently that way: not at all in the middle third, then smoothly faster the further out, up to about a sixth of the view a second at the very edge. It eases in and out, so you can brush your way across the meadow.
@@ -164,6 +164,17 @@ Insects work the flowers, and seeds drift over on the wind.
 ![Insects at their own size](meadow/v-insects.jpg)
 ![Following a bumblebee](meadow/v-follow.jpg)
 
+### Close up
+
+Reproducible close-ups, for working on the details: each the nearest of a kind, put on a flower it likes (`follow=` with time held), through the narrowest lens, the wind stilled so it sits in the middle. Regenerate one with `node cells/lab/views.mjs meadow macro-white` (or `macro-blue`, `macro-copper`, `macro-bee`, `macro-bumblebee`, `macro-hoverfly`). The meadow round the lens is grown as if seen from 1.1 m, so the insects have somewhere to live.
+
+![Close up: white](meadow/v-macro-white.jpg)
+![Close up: blue](meadow/v-macro-blue.jpg)
+![Close up: copper](meadow/v-macro-copper.jpg)
+![Close up: bee](meadow/v-macro-bee.jpg)
+![Close up: bumblebee](meadow/v-macro-bumblebee.jpg)
+![Close up: hoverfly](meadow/v-macro-hoverfly.jpg)
+
 ## How it's drawn
 
 - **WebGL 2**, three instanced draws (blades, leaves, flowers) for each block of 2 × 2 tiles, and two more for the near flowers' own petals, first from the sun into the shadow map and then into the frame, over one draw of the ground and one of the rocks. That comes to about 190 draws a frame on a phone at the default height, and 280 standing right back. A block's four tiles are merged into one buffer once all four are grown; until then, and if one of them is let go, each tile is drawn on its own.
@@ -200,13 +211,13 @@ Insects work the flowers, and seeds drift over on the wind.
 |---|---|
 | `seed` | the meadow (default 1) |
 | `wind` | how hard it blows, 0 … 3 (default 1) |
-| `cam` | the camera's height in metres, 0.74 … 3 (default 1.6; less on a wide screen) |
+| `cam` | the camera's height in metres, 0.74 … 3 (default 1.6; less on a wide screen); below 0.74, down to 0.31, the lens narrows instead (macro) |
 | `x`, `y` | where it looks, in metres (default: the nearest edge of a bed of wildflowers) |
 | `t` | seconds: the moment to start from, or to hold |
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
 | `life` | `0`: no insects or seeds |
-| `follow` | `bee`, `bumblebee`, `hoverfly`, `white`, `blue`, `copper` or `seed`: follow the nearest of that kind |
+| `follow` | `bee`, `bumblebee`, `hoverfly`, `white`, `blue`, `copper` or `seed`: follow the nearest of that kind (one on a flower first; time held, it is put on a flower it likes near by) |
 | `gust` | seconds: a gust was sent that long before (for pictures) |
 | `dof` | the lens's aperture in mm: how shallow the depth of field is (default 5; `0`: none) |
 | `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |

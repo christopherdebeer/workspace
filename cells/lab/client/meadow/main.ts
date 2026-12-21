@@ -9,7 +9,8 @@
  *
  * Bees, hoverflies and butterflies work the flowers, and seeds drift over on the wind (life.ts).
  *
- * Query: seed (the meadow), wind (0 … 3, how hard it blows, default 1), cam (the camera's height, metres, default 1.6),
+ * Query: seed (the meadow), wind (0 … 3, how hard it blows, default 1), cam (the camera's height, metres, default 1.6;
+ * below 0.74 the lens narrows instead, a macro lens),
  * x, y (where it looks, metres), still (time held, for pictures), t (seconds, the moment held or started from),
  * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
  * lab index's quiet card), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
@@ -47,7 +48,7 @@ declare global { interface Window { __meadow?: Record<string, unknown> } }
 /** the tile size (metres; small, so few are drawn beyond the screen's edge), the plane two fingers hold under them
  *  (mid-height of the plants), the plane a brushing finger works at (the roots under it: most of the meadow is low),
  *  the nearest the camera comes (no head stands above 0.66 m; the near plane is 5 cm out) */
-const TILE = .25, GRIP_Z = .25, BRUSH_Z = .15, MIN_H = .74, FOVY = 38 * Math.PI / 180;
+const TILE = .25, GRIP_Z = .25, BRUSH_Z = .15, MIN_H = .74, FOVY = 38 * Math.PI / 180, MACRO = 5 * Math.PI / 180;
 
 if (!R) status('This needs WebGL 2.');
 else {
@@ -63,11 +64,24 @@ else {
     }
     return [0, 0];
   })();
-  const cam = { x: num('x', home[0]), y: num('y', home[1]), h: num('cam', 1.6) };
+  /** the camera: where it looks, its height, and its lens (the field of view, radians: narrower only closer in than the
+   *  lowest it goes) */
+  const cam = { x: num('x', home[0]), y: num('y', home[1]), h: 1.6, f: FOVY };
   let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY }, css = { w: 1, h: 1 };
   /** the highest the camera goes: about 3 m² of ground in view, whatever the screen's shape (a cost bound) */
   const maxH = () => Math.min(3, Math.sqrt(3 / (css.w / css.h)) / (2 * Math.tan(FOVY / 2)));
   const clampH = () => { cam.h = Math.max(MIN_H, Math.min(maxH(), cam.h)); };
+  /** how close it is: the camera's height, or, closer in than the lowest it goes (a hand's breadth over the tallest
+   *  flowers), the height it would be at to see as little, the lens narrowing instead, as a macro lens: down to 5°, as
+   *  if a third of a metre over the ground */
+  const zoomOf = () => GRIP_Z + (cam.h - GRIP_Z) * Math.tan(cam.f / 2) / Math.tan(FOVY / 2);
+  const ZOOM_MIN = GRIP_Z + (MIN_H - GRIP_Z) * Math.tan(MACRO / 2) / Math.tan(FOVY / 2);
+  function setZoom(z: number) {
+    z = Math.max(ZOOM_MIN, z);
+    if (z >= MIN_H) { cam.h = z; cam.f = FOVY; clampH(); }
+    else { cam.h = MIN_H; cam.f = 2 * Math.atan(Math.tan(FOVY / 2) * (z - GRIP_Z) / (MIN_H - GRIP_Z)); }
+  }
+  setZoom(num('cam', 1.6));
   // (a new size is taken at the start of the next frame, just before it is drawn: setting the canvas's size clears it,
   // so done between frames (as when the frames' pace changes the pixels, or the screen turns) a blank frame would show)
   let sizeDue = false, idle = false, followDone = false;
@@ -100,8 +114,8 @@ else {
    *  (the sun is up and to the left: render.ts SUN) */
   const casterRect = (rect: [number, number, number, number]): [number, number, number, number] => [rect[0] - .3, rect[1], rect[2], rect[3] + .35];
   /** the ground in view (at z = 0, the widest) */
-  const groundRect = (): [number, number, number, number] => {
-    const hy = Math.tan(FOVY / 2) * cam.h, hx = hy * css.w / css.h;
+  const groundRect = (f = cam.f, h = cam.h): [number, number, number, number] => {
+    const hy = Math.tan(f / 2) * h, hx = hy * css.w / css.h;
     return [cam.x - hx, cam.y - hy, cam.x + hx, cam.y + hy];
   };
   function tilesFor(rect: [number, number, number, number], margin: number) {
@@ -148,11 +162,19 @@ else {
     if (still) missingC.forEach((t) => grow(t.i, t.j));
     // then those casting shadows into view, then a ring further out, ahead of a drag, when there is time
     else if (!missing.length) { const next = missingC[0] ?? tilesFor(rect, .6).find((t) => !R!.hasTile(t.key)); if (next) grow(next.i, next.j); }
+    // (closer in than the lowest the camera goes, the lens narrowed: the meadow round it is grown too, as the plain lens
+    // would see it from a little higher, for the insects to live in; only what is in view is drawn)
+    const around = cam.f < FOVY ? groundRect(FOVY, 1.1) : rect;
+    if (around !== rect) {
+      const more = tilesFor(around, .16).filter((t) => !R!.hasTile(t.key));
+      if (still) more.forEach((t) => grow(t.i, t.j));
+      else if (!missing.length && more.length) grow(more[0].i, more[0].j);
+    }
     if (counts.size > 360) {
       const keep = new Set(tilesFor(rect, 1.2).map((t) => t.key));
       for (const k of R!.tileKeys()) if (!keep.has(k)) { R!.dropTile(k); life.dropTile(k); counts.delete(k); headsOf.delete(k); }
     }
-    return { rect, keys: want.map((t) => t.key), shown: want.map((t) => tileView(t.i, t.j)), casters: casters.map((t) => t.key) };
+    return { rect, around, keys: want.map((t) => t.key), shown: want.map((t) => tileView(t.i, t.j)), casters: casters.map((t) => t.key) };
   }
 
   // ── gestures. One finger (or a mouse's left button) brushes through the plants; two fingers wander, the ground
@@ -178,15 +200,15 @@ else {
   let follow = -1, downOn = -1, letGo = { id: -1, at: -1e9 };
   const followQ = params.get('follow');
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h }, p.x, p.y, css.w, css.h, z);
+  const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f }, p.x, p.y, css.w, css.h, z);
   /** metres of ground per CSS pixel at the brushing plane, and a finger's reach there (about 30 px) */
-  const perPx = () => 2 * Math.tan(FOVY / 2) * (cam.h - BRUSH_Z) / css.h;
+  const perPx = () => 2 * Math.tan(cam.f / 2) * (cam.h - BRUSH_Z) / css.h;
   const reach = () => Math.max(.032, 34 * perPx());
   /** zoom by `k` (below 1 comes closer) keeping the point under the screen point `p` where it is */
   function zoomAbout(p: { x: number; y: number }, k: number) {
-    const [wx, wy] = at(p), h0 = cam.h;
-    cam.h *= k; clampH();
-    const f = (cam.h - GRIP_Z) / (h0 - GRIP_Z);
+    const [wx, wy] = at(p), z0 = zoomOf();
+    setZoom(z0 * k);
+    const f = (zoomOf() - GRIP_Z) / (z0 - GRIP_Z);
     cam.x = wx - (wx - cam.x) * f; cam.y = wy - (wy - cam.y) * f;
   }
   /** moves the camera so the ground under screen point a comes under b */
@@ -208,7 +230,7 @@ else {
   const bugAt = (p: { x: number; y: number }) => {
     let best = -1, bestD = Infinity;
     for (const b of life.list()) {
-      const ty = Math.tan(FOVY / 2) * (cam.h - b.p[2]), tx = ty * css.w / css.h;
+      const ty = Math.tan(cam.f / 2) * (cam.h - b.p[2]), tx = ty * css.w / css.h;
       const sx = ((b.p[0] - cam.x) / tx + 1) * css.w / 2, sy = (1 - (b.p[1] - cam.y) / ty) * css.h / 2;
       const d = Math.hypot(sx - p.x, sy - p.y), px = css.h / 2 / ty;
       if (d < Math.max(36, lifeSize(b.kind) * px * 2.5) && d < bestD) { best = b.id; bestD = d; }
@@ -302,7 +324,7 @@ else {
     let want = { x: 0, y: 0 };
     if (p && follow < 0) {
       const nx = (p.x / css.w) * 2 - 1, ny = 1 - (p.y / css.h) * 2, r = Math.hypot(nx, ny);
-      const t = Math.min(1, Math.max(0, (Math.min(r, 1) - .3) / .7)), speed = t * t * (3 - 2 * t) * .17 * cam.h * 2 * Math.tan(FOVY / 2);
+      const t = Math.min(1, Math.max(0, (Math.min(r, 1) - .3) / .7)), speed = t * t * (3 - 2 * t) * .17 * cam.h * 2 * Math.tan(cam.f / 2);
       const dx = nx * css.w / css.h, dl = Math.max(Math.hypot(dx, ny), 1e-6);
       want = { x: dx / dl * speed, y: ny / dl * speed };
     }
@@ -372,8 +394,9 @@ else {
     if (followQ && frames > 0 && follow < 0 && !followDone) {
       followDone = true;
       const k = LIFE_NAMES.indexOf(followQ), all = life.list().filter((b) => k < 0 || b.kind === k);
-      all.sort((a, b) => Math.hypot(a.p[0] - cam.x, a.p[1] - cam.y) - Math.hypot(b.p[0] - cam.x, b.p[1] - cam.y));
-      if (all.length) { follow = all[0].id; life.hold(follow); }
+      // (one on a flower first, for pictures)
+      all.sort((a, b) => Math.hypot(a.p[0] - cam.x, a.p[1] - cam.y) + (a.on ? 0 : 10) - Math.hypot(b.p[0] - cam.x, b.p[1] - cam.y) - (b.on ? 0 : 10));
+      if (all.length) { follow = all[0].id; life.hold(follow); if (still) life.settle(follow); }   // (time held: on a flower, for the picture)
     }
     const followed = follow >= 0 ? life.where(follow) : null;
     if (follow >= 0 && !followed) { stopFollow(); tell('it has gone'); }
@@ -383,8 +406,8 @@ else {
       if (cam.h > 1) cam.h += (1 - cam.h) * kh;
       clampH(); glide = { x: 0, y: 0 };
     }
-    view = { ...view, centre: [cam.x, cam.y], camH: cam.h };
-    const { rect, keys, shown, casters } = tilesNow();
+    view = { ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f };
+    const { rect, around, keys, shown, casters } = tilesNow();
     { const near = rocks.near(rect[0] - .5, rect[1] - .5, rect[2] + .5, rect[3] + .5), key = near.map((k) => k.seed).join();
       if (key !== rocksShown) { R!.setRocks(rocks.pack(near), near.length); rocksShown = key; } }
     // (the insects and the seeds; time held, they are let live five seconds first, so they are about their business)
@@ -396,14 +419,14 @@ else {
       gust = [time - sendGust, cam.x * d[0] + cam.y * d[1] - r + frontWarp(-cam.x * d[1] + cam.y * d[0], time), 1.6]; sendGust = -1;
     }
     if (lively && !preview) {
-      const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect, camH: cam.h, finger, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
+      const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect: around, camH: cam.h, finger, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
       R!.setLife(got.data, got.count);
     }
     // (the focus: looked for four times a second, eased there over about a third of a second)
     if (time - focusLooked > .25 || time < focusLooked || still) {
-      const r = Math.tan(FOVY / 2) * cam.h * .35, at = mode === 'brush' && brushAt ? brushAt : [cam.x, cam.y];
+      const r = Math.tan(cam.f / 2) * cam.h * .35, at = mode === 'brush' && brushAt ? brushAt : [cam.x, cam.y];
       focusWant = focusAt(at[0], at[1], r); focusLooked = time;
     }
     { const w = follow >= 0 ? life.where(follow) : null; if (w) focusWant = w.p[2]; }   // (following: on it)
@@ -425,7 +448,7 @@ else {
     }
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
-      ready: frames > 2, time, scale, cam: { ...cam }, follow: follow >= 0 ? (() => { const w = life.where(follow); return w ? { kind: LIFE_NAMES[w.kind], x: +w.p[0].toFixed(3), y: +w.p[1].toFixed(3), z: +w.p[2].toFixed(3) } : null; })() : null, tiles: drawn.length, draws, mode, touched: field.energy,
+      ready: frames > 2, time, scale, cam: { ...cam }, zoom: +zoomOf().toFixed(3), fov: +(cam.f * 180 / Math.PI).toFixed(1), follow: follow >= 0 ? (() => { const w = life.where(follow); return w ? { kind: LIFE_NAMES[w.kind], x: +w.p[0].toFixed(3), y: +w.p[1].toFixed(3), z: +w.p[2].toFixed(3) } : null; })() : null, tiles: drawn.length, draws, mode, touched: field.energy,
       sky: { cover, sunny: +sunny.toFixed(3), exposure: +exposure.toFixed(3) },
       gust: gust[2] ? +gust[0].toFixed(2) : null,
       focus: +focus.toFixed(3), blur: +R!.blur().toFixed(1),

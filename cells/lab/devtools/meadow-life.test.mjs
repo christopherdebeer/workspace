@@ -79,4 +79,10 @@ let followed = '';
   assert.ok(landed >= 3, `followed, it goes from flower to flower (${landed})`);
   followed = `followed for 60 s: landed ${landed} times, ${went.toFixed(2)} m`;
 }
+// time held, one can be put on a flower for a picture
+{
+  const W2 = world(bed.x, bed.y); W2.step(3);
+  const up = W2.life.list().find((b) => !b.on && b.kind !== 6);
+  if (up) { assert.ok(W2.life.settle(up.id), 'put on a flower'); W2.step(0.001); const l = W2.life.list().find((b) => b.id === up.id); assert.ok(l && l.on, 'and on it'); }
+}
 console.log(`meadow life ok: a wildflower bed ${insects(cb)} insects (${cb.perched} on flowers), grassland ${insects(cg)}; seeds ${s0.length}; ${followed}`);

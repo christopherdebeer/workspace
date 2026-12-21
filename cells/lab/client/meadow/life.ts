@@ -29,7 +29,7 @@ export const BEE = 0, BUMBLE = 1, HOVER = 2, WHITE = 3, BLUE = 4, COPPER = 5, SE
 export const LIFE_NAMES = ['bee', 'bumblebee', 'hoverfly', 'white', 'blue', 'copper', 'seed'];
 
 type V3 = [number, number, number];
-interface Head { x: number; y: number; z: number; size: number; n: V3; sp: number; pl: [number, number, number, number]; like: number[] }
+interface Head { x: number; y: number; z: number; size: number; n: V3; sp: number; open: number; pl: [number, number, number, number]; like: number[] }
 interface Bug {
   /** which one (for following it) */
   id: number;
@@ -45,6 +45,15 @@ interface Bug {
 // (the GPU's hash, for a head's age: shaders.ts hash11 and headState, in single precision)
 const f32 = Math.fround;
 /** whether a head is open and in its prime (1), still opening or past its best (little) */
+/** how far open a head is (shaders.ts headState x: a few still opening) */
+const opening = (seed: number) => { const s = hash11(f32(f32(seed * 53.1) + 1.7)); return s < .13 ? .45 + s * 3 : 1; };
+// (the disc's dome, as a near head's own petals draw it (shaders.ts discZ, cupOf, speciesOf), in head radii, rr head
+// radii out from its middle: an insect on it sits on top of it)
+const DISC_D = [.19, .2, .3, .2, .22, .13, .34], DOME = [.35, .3, .4, .2, .2, .2, .75], CUP = [.18, .25, .05, .15, .15, .15, -.08];
+const discTop = (sp: number, open: number, rr: number) => {
+  const D = DISC_D[sp] ?? .2, q = Math.min(1, rr / D), cup = (CUP[sp] ?? .15) + (1 - open) * .9;
+  return cup * rr * rr + .05 + (DOME[sp] ?? .2) * D * Math.pow(1 - q * q, sp === 6 ? .7 : 1) + (q >= 1 ? .03 : 0);
+};
 const prime = (seed: number) => { const s = hash11(f32(f32(seed * 53.1) + 1.7)); return s < .13 ? .15 : s > .85 ? .25 : 1; };
 // (the GPU's wind, for the seeds: shaders.ts windAt)
 export function windAt(x: number, y: number, time: number, dir: [number, number], wind: number, gust: [number, number, number] = [0, 0, 0]): [number, number] {
@@ -89,7 +98,7 @@ export function createLife(seed: number) {
   const bugs: Bug[] = [];
   /** the one being followed (the camera with it): it isn't sent off when there are too many, and leaving it flies on
    *  across the meadow until it finds a flower */
-  let held = -1, nextId = 0;
+  let held = -1, nextId = 0, lastRect: number[] = [0, 0, 0, 0];
   let since = 0, spawnWait = 0, lastFinger: [number, number] | null = null, wantedAt = -1, want: ReturnType<typeof wanted> | null = null;
   const out = new Float32Array(64 * LIFE);
 
@@ -98,7 +107,7 @@ export function createLife(seed: number) {
     for (let i = 0; i < m.nHeads; i++) {
       const h = m.heads.subarray(i * HEAD, (i + 1) * HEAD), sp = h[11], open = prime(h[15]);
       if (h[3] < .004) continue;
-      hs.push({ x: h[0], y: h[1], z: h[2], size: h[3], n: [h[4], h[5], h[6]], sp, pl: [h[16], h[17], h[18], h[19]], like: [BEE, BUMBLE, HOVER, WHITE, BLUE, COPPER].map((k) => KINDS[k].like[sp] * open) });
+      hs.push({ x: h[0], y: h[1], z: h[2], size: h[3], n: [h[4], h[5], h[6]], sp, open: opening(h[15]), pl: [h[16], h[17], h[18], h[19]], like: [BEE, BUMBLE, HOVER, WHITE, BLUE, COPPER].map((k) => KINDS[k].like[sp] * open) });
     }
     return hs;
   };
@@ -129,7 +138,7 @@ export function createLife(seed: number) {
     let t1: V3 = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]];
     const l = Math.hypot(...t1); t1 = [t1[0] / l, t1[1] / l, t1[2] / l];
     const t2: V3 = [n[1] * t1[2] - n[2] * t1[1], n[2] * t1[0] - n[0] * t1[2], n[0] * t1[1] - n[1] * t1[0]];
-    const c = Math.cos(b.ca) * b.cr * h.size, s = Math.sin(b.ca) * b.cr * h.size, lift = KINDS[b.kind].lift;
+    const c = Math.cos(b.ca) * b.cr * h.size, s = Math.sin(b.ca) * b.cr * h.size, lift = KINDS[b.kind].lift + discTop(h.sp, h.open, b.cr) * h.size;
     return [h.x + n[0] * lift + t1[0] * c + t2[0] * s, h.y + n[1] * lift + t1[1] * c + t2[1] * s, h.z + n[2] * lift + t1[2] * c + t2[2] * s];
   };
   const make = (kind: number, p: V3): Bug => ({
@@ -167,7 +176,7 @@ export function createLife(seed: number) {
     /** moves it all on by dt; gives the instances to draw and how many */
     step(f: LifeFrame): { data: Float32Array; count: number } {
       const { dt, rect, finger } = f, top = Math.min(.72, f.camH - .07);   // (above the tallest heads, 0.66 m)
-      since += dt; spawnWait -= dt; camH = f.camH;
+      since += dt; spawnWait -= dt; camH = f.camH; lastRect = f.rect;
       const inView = [rect[0] + .02, rect[1] + .02, rect[2] - .02, rect[3] - .02];
       const fingerV: [number, number] = finger[3] > 0 && lastFinger && dt > 0 ? [(finger[0] - lastFinger[0]) / dt, (finger[1] - lastFinger[1]) / dt] : [0, 0];
       lastFinger = finger[3] > 0 ? [finger[0], finger[1]] : null;
@@ -311,8 +320,17 @@ export function createLife(seed: number) {
       return { data: out, count: n };
     },
     /** where each is drawn (on a flower: where it sits on it), for finding the one tapped */
-    list(): { id: number; kind: number; p: V3 }[] {
-      return bugs.map((b) => ({ id: b.id, kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]] as V3 }));
+    list(): { id: number; kind: number; p: V3; on: boolean }[] {
+      return bugs.map((b) => ({ id: b.id, kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]] as V3, on: !!b.perch }));
+    },
+    /** put this one on a flower it likes near by, settled there (for pictures: time held). Whether it could */
+    settle(id: number) {
+      const b = bugs.find((x) => x.id === id);
+      if (!b || b.kind === SEED) return false;
+      if (b.perch) return true;
+      const h = pick(b, lastRect, 2); if (!h) return false;
+      land(b, h); b.attach = 1; b.p = perchAt(b, h); b.v = [0, 0, 0];
+      return true;
     },
     /** follow this one (-1: none); where it is now, or null once it has gone */
     hold(id: number) { held = id; },
