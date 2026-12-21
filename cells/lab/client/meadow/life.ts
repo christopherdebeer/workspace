@@ -47,8 +47,8 @@ const prime = (seed: number) => { const s = hash11(f32(f32(seed * 53.1) + 1.7));
 // (the GPU's wind, for the seeds: shaders.ts windAt)
 export function windAt(x: number, y: number, time: number, dir: [number, number], wind: number, gust: [number, number, number] = [0, 0, 0]): [number, number] {
   const F = frontsAt(x, y, time, dir, wind, gust)[0] * 1.5;
-  const qx = x * 1.3 - dir[0] * time * .75, qy = y * 1.3 - dir[1] * time * .75;
-  const g = smooth(.18, .95, vnoise(qx, qy) * .6 + vnoise(qx * 2.7 + 7.3, qy * 2.7 + 7.3) * .4);
+  const qx = x * 1.3 - dir[0] * time * .5, qy = y * 1.3 - dir[1] * time * .5;
+  const g = smooth(.05, 1.1, vnoise(qx, qy) * .6 + vnoise(qx * 2.7 + 7.3, qy * 2.7 + 7.3) * .4);
   const c = (vnoise(qx * 1.1 + 19, qy * 1.1 + 19) - .5) * .8, k = (.2 + 1.25 * g) * wind;
   return [(dir[0] - dir[1] * c) * k + dir[0] * F, (dir[1] + dir[0] * c) * k + dir[1] * F];
 }

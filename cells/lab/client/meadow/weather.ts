@@ -65,7 +65,7 @@ export const FRONT_C = 2, FRONT_P = 7;
 /** how far a front's line is held back (m) at `c` metres across the wind, at time t: it wanders */
 export const frontWarp = (c: number, time: number) => 1.1 * Math.sin(c * .29 + time * .043) + .55 * Math.sin(c * .77 - time * .061 + 1.3);
 // (a crest as it arrives, then a push easing off)
-const frontPush = (t: number) => smooth(0, .15, t) * (.55 * Math.exp(-t * 2.5) + .45 * Math.exp(-t * .5));
+const frontPush = (t: number) => smooth(0, .3, t) * (.4 * Math.exp(-t * 1.6) + .6 * Math.exp(-t * .5));
 /** a gust front's wind at ground point (x, y): [how hard it pushes now (0 …), how hard the last front hit, how long
  *  ago (s)]. `gust`: one sent ([when, where its front set off along the wind (m), how strong]; strength 0: none) */
 export function frontsAt(x: number, y: number, time: number, d: [number, number], wind: number, gust: [number, number, number]): [number, number, number] {
@@ -83,7 +83,7 @@ export function frontsAt(x: number, y: number, time: number, d: [number, number]
 /** the GLSL of the same (needs HEAD's hash11, uTime, uWind, uWindDir) */
 export const FRONTS_GLSL = `
 uniform vec4 uGust;      // a gust sent: when (s), where its front set off (metres along the wind), how strong (0: none), 0
-float frontPush(float t) { return smoothstep(0., .15, t) * (.55 * exp(-t * 2.5) + .45 * exp(-t * .5)); }
+float frontPush(float t) { return smoothstep(0., .3, t) * (.4 * exp(-t * 1.6) + .6 * exp(-t * .5)); }
 vec3 frontsAt(vec2 p) {
   vec2 d = uWindDir; float s = dot(p, d), c = dot(p, vec2(-d.y, d.x));
   float warp = 1.1 * sin(c * .29 + uTime * .043) + .55 * sin(c * .77 - uTime * .061 + 1.3);

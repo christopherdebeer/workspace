@@ -1,9 +1,10 @@
 /**
  * The meadow's renderer (WebGL2): the ground (one quad), the rocks (one instanced draw), then the leaves, the blades and the flowers, block by block of 2 × 2 tiles, each one instanced draw,
  * into an antialiased frame with alpha-to-coverage (so a leaf's or a petal's outline is smooth and a hair-thin needle
- * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map.
+ * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map. Close to the plants, the
+ * frame is drawn off screen and then blurred by its depth (depth of field), focused on the flowers.
  */
-import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, VIGNETTE_FS, VIGNETTE_VS } from './shaders';
+import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, VIGNETTE_FS, VIGNETTE_VS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { LIFE } from './life';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
@@ -37,6 +38,8 @@ export interface Frame {
   exposure: number;
   /** a gust sent (weather.ts frontsAt): when, where its front set off along the wind, how strong (0: none) */
   gust: [number, number, number];
+  /** depth of field: the height it is focused at (m), and the lens's aperture (m across; 0: none) */
+  focus: number; aperture: number;
 }
 
 /** the sun: high, from the upper left of the frame */
@@ -53,11 +56,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(`meadow shader: ${gl.getShaderInfoLog(s)}`);
       gl.attachShader(p, s);
     }
+    gl.bindAttribLocation(p, 0, 'aV');
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(`meadow program: ${gl.getProgramInfoLog(p)}`);
     return p;
   };
-  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS) };
+  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS), dof: compile(VIGNETTE_VS, DOF_FS) };
 
   // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
   // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
@@ -162,6 +166,36 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+  // ── depth of field: the frame drawn into an antialiased framebuffer, resolved into a colour texture (with mipmaps)
+  // and a depth texture, then blurred onto the screen ──
+  const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+  const msFb = gl.createFramebuffer()!, rsFb = gl.createFramebuffer()!;
+  let msCol: WebGLRenderbuffer | null = null, msDep: WebGLRenderbuffer | null = null, colTex: WebGLTexture | null = null, depTex: WebGLTexture | null = null, tw = 0, th = 0;
+  const targets = (w: number, h: number) => {
+    if (w === tw && h === th) return;
+    for (const b of [msCol, msDep]) if (b) gl.deleteRenderbuffer(b);
+    for (const t of [colTex, depTex]) if (t) gl.deleteTexture(t);
+    msCol = gl.createRenderbuffer()!; gl.bindRenderbuffer(gl.RENDERBUFFER, msCol); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, w, h);
+    msDep = gl.createRenderbuffer()!; gl.bindRenderbuffer(gl.RENDERBUFFER, msDep); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, msFb);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, msCol); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, msDep);
+    gl.activeTexture(gl.TEXTURE3);
+    colTex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, colTex);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE4);
+    depTex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, depTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rsFb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colTex, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depTex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
+    tw = w; th = h;
+  };
+  let lastBlur = 0;
+
   // ── the touch field (brush.ts): lean and its rate, a float texture over the ground round the camera ──
   const fieldTex = gl.createTexture()!;
   let fieldN = 0, fieldAt: [number, number, number] = [0, 0, 1];
@@ -237,6 +271,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       tiles.delete(key); grown.delete(key);
     },
     hasTile: (key: string) => grown.has(key),
+    /** the widest blur in the last frame (px; 0: none) */
+    blur: () => lastBlur,
     tileKeys: () => [...grown.keys()],
     /** draws the tiles in view (each with its ground and how much the plants cover it at its corners), those named in
      *  `casters` too in the sun's view (tiles beyond the screen whose shadows reach into it), the ground in view being
@@ -303,15 +339,34 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       pass(LVP, true);
-      // the frame
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+      // the frame (off screen, if it is to be blurred: the widest blur anywhere, between the ground and the tallest
+      // plants, at least about a pixel)
+      const focusD = Math.max(.05, camH - f.focus), K = f.aperture * H / (2 * Math.tan(fovy / 2));
+      const blur = Math.min(H * .016, Math.max(K * Math.abs(1 / camH - 1 / focusD), K * Math.abs(1 / Math.max(.05, camH - .7) - 1 / focusD)));
+      const dof = f.aperture > 0 && blur / (H / Math.max(1, canvas.clientHeight || H)) >= 2.2;   // (over about two points on the screen: closer than about 1.4 m)
+      lastBlur = dof ? blur : 0;
+      if (dof) targets(W, H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dof ? msFb : null); gl.viewport(0, 0, W, H);
       gl.clearColor(.02, .025, .015, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.bindTexture(gl.TEXTURE_2D, shadowTex);
       gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       pass(VP, false);
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      gl.disable(gl.DEPTH_TEST);
+      if (dof) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msFb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, rsFb);
+        gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, colTex); gl.generateMipmap(gl.TEXTURE_2D);
+        gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, depTex); gl.activeTexture(gl.TEXTURE0);
+        const p = programs.dof; gl.useProgram(p);
+        gl.uniform1i(u(p, 'uCol'), 3); gl.uniform1i(u(p, 'uDep'), 4); gl.uniform2f(u(p, 'uPx'), 1 / W, 1 / H);
+        gl.uniform1f(u(p, 'uNear'), .05); gl.uniform1f(u(p, 'uFar'), camH + .5); gl.uniform1f(u(p, 'uFocus'), focusD);
+        gl.uniform1f(u(p, 'uK'), K); gl.uniform1f(u(p, 'uMax'), blur);
+        gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++;
+      }
       // the vignette, multiplied
-      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
       gl.useProgram(programs.vignette); gl.uniform2f(u(programs.vignette, 'uAspect'), Math.max(1, aspect), Math.max(1, 1 / aspect));
       gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6);
       gl.disable(gl.BLEND); gl.bindVertexArray(null);

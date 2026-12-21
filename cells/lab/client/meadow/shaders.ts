@@ -38,8 +38,8 @@ float vnoise(vec2 p) {
 ${FRONTS_GLSL}
 // the wind at ground point p, its gust fronts fr (frontsAt) with it
 vec2 windAt(vec2 p, vec3 fr) {
-  vec2 d = uWindDir, q = p * 1.3 - d * uTime * .75;
-  float g = smoothstep(.18, .95, vnoise(q) * .6 + vnoise(q * 2.7 + 7.3) * .4);
+  vec2 d = uWindDir, q = p * 1.3 - d * uTime * .5;
+  float g = smoothstep(.05, 1.1, vnoise(q) * .6 + vnoise(q * 2.7 + 7.3) * .4);
   vec2 c = vec2(-d.y, d.x) * (vnoise(q * 1.1 + 19.) - .5) * .8;
   vec2 w = (d + c) * (.2 + 1.25 * g) * uWind + d * fr.x * 1.5;
   return w;
@@ -75,7 +75,7 @@ vec3 sway(vec4 pl, float z) {
   vec2 w = windAt(pl.xy, fr);
   float f = 1.5 / sqrt(pl.w) + .7, o = sin(uTime * f + pl.z);
   // (behind a gust front each plant rocks at its own pace, dying away)
-  w += uWindDir * fr.y * smoothstep(0., .4, fr.z) * exp(-fr.z * .8) * sin(fr.z * f * 1.15) * .45;
+  w += uWindDir * fr.y * smoothstep(0., .5, fr.z) * exp(-fr.z * .8) * sin(fr.z * f * 1.15) * .28;
   vec2 d = (w * (.72 + .28 * o) + vec2(-w.y, w.x) * .16 * sin(uTime * f * 1.63 + pl.z * 2.1)) * k * .055
          + vec2(sin(uTime * f * .71 + pl.z), cos(uTime * f * .93 + pl.z * 1.3)) * k * .0035;
   return vec3(d, -dot(d, d) / (2. * max(z, .02))) + touched(pl, z);
@@ -473,6 +473,34 @@ export const VIGNETTE_FS = `#version 300 es
 precision mediump float;
 in vec2 vP; uniform vec2 uAspect; out vec4 o;
 void main() { vec2 q = vP * uAspect; float v = 1. - .42 * smoothstep(.45, 1.5, length(q)); o = vec4(v, v, v, 1.); }`;
+
+/** depth of field: each pixel gathers the frame round it on a disc (a golden-angle spiral, turned a little from pixel
+ *  to pixel), each sample counting if its own blur reaches this far; one behind this pixel only as far as this pixel's
+ *  own blur (so what is sharp in front keeps its edge). Read from the frame's mipmaps, coarser the wider the disc, so a
+ *  wide blur is smooth with few samples */
+export const DOF_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uCol, uDep;
+uniform vec2 uPx;                   // a pixel, in texture units
+uniform float uNear, uFar, uFocus;  // the camera's planes; how far it is focused (m)
+uniform float uK, uMax;             // blur (px) per dioptre out of focus; the widest anywhere (px)
+in vec2 vP; out vec4 o;
+float dist(vec2 uv) { float z = texture(uDep, uv).r * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+float coc(float d) { return min(uK * abs(1. / d - 1. / uFocus), uMax); }
+void main() {
+  vec2 uv = vP * .5 + .5;
+  float dc = dist(uv), cc = coc(dc);
+  vec3 sum = texture(uCol, uv).rgb; float ws = 1.;
+  float lod = log2(max(1., uMax * .32)), turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832;
+  for (int i = 0; i < 24; i++) {
+    float t = (float(i) + .5) / 24., r = sqrt(t) * uMax, a = float(i) * 2.39996 + turn;
+    vec2 su = uv + vec2(cos(a), sin(a)) * r * uPx;
+    float ds = dist(su), cs = coc(ds), c = ds > dc ? min(cs, cc) : cs;
+    float w = clamp(c - r + 1., 0., 1.);
+    sum += textureLod(uCol, su, min(lod, log2(max(1., c * .32)))).rgb * w; ws += w;
+  }
+  o = vec4(sum / ws, 1.);
+}`;
 
 /** life (life.ts): an insect or a seed, a card lying flat, its body, wings and down drawn here. Forward is +x. On a
  *  flower it rides the flower's sway; its depth is its middle's, so it lies wholly on the flower it sits on */

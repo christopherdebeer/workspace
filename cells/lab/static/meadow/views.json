@@ -11,7 +11,7 @@
    {
     "name": "close",
     "title": "Closer",
-    "caption": "the camera as close as it comes, over cosmos in the wildflower bed: ruffled, toothed petals with their veins, the florets of a disc in spirals, the flowers below lying under them",
+    "caption": "the camera as close as it comes, over cosmos in the wildflower bed: ruffled, toothed petals with their veins, the florets of a disc in spirals; focused on the scarlet rounds, the cosmos nearest the eye soft above them and the ground soft below",
     "file": "v-close.jpg"
    },
    {
@@ -48,6 +48,23 @@
     "title": "A clearing",
     "caption": "bare earth in the sun: grit, pebbles and dead stalks, a few plants holding on, their shadows sharp on the ground",
     "file": "v-clearing.jpg"
+   }
+  ]
+ },
+ {
+  "group": "Rocks",
+  "views": [
+   {
+    "name": "boulder",
+    "title": "A boulder",
+    "caption": "a boulder in the clover lawn: grey stone with lichen crusts (one orange), moss on its shaded side and round its foot, two cushions of mossy saxifrage flowering on its top, the clover and the chamomile right up to it",
+    "file": "v-boulder.jpg"
+   },
+   {
+    "name": "saxifrage",
+    "title": "Saxifrage on the stone",
+    "caption": "closer: a cushion of tiny rosettes on the stone with its white flowers, a bee working them, the moss beside it a pile of tiny shoots; the focus on the stone",
+    "file": "v-saxifrage.jpg"
    }
   ]
  },

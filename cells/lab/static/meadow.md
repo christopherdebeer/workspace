@@ -59,6 +59,21 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 ![Closer](meadow/v-close.jpg)
 
+## Rocks
+
+- **Boulders and stones** lie half sunk in the ground, most in the clearings, where the soil is thin; some in the grassland and among the wildflowers; few in the damp hollows. A boulder is 30 to 90 cm across, with a few stones broken from it lying about its foot; stones on their own are 6 to 30 cm.
+- **Where:** on a grid of 2 m cells, each seeded by where it is, so a rock is the same however it comes into view and one across a tile's edge is whole. About one boulder in 30 m², one rock of any size in 3 m².
+- **Its shape:** a lumpy, stretched sphere cut by a few planes, its faces, their edges rounded. Each is turned its own way and sunk between about a sixth and a half of its height.
+- **Its face:** grey stone, a little warm or cool, blotched, with fine grains and the odd crack, pitted where you come close.
+  - Lichen crusts: rough discs 1 to 5 cm across, with a paler rim and a darker middle, mostly grey-green and a few orange, with black dots. They grow on its top and its sunny side, more on some rocks than others.
+  - Moss in its hollows, round its foot and on its shaded side, more where the ground is damp: a pile of tiny shoots, their tips catching the light.
+  - Soil splashed up its foot.
+- **The plants come right up to it:** a plant whose root would be under a rock is not grown. It is still drawn from the seed and then dropped, so every other plant is just where it was without the rock. Grass leans over a rock's edge, plants cast shadows on it, and it casts its own.
+- **Mossy saxifrage** grows on some of the boulders' tops, in hollows and on ledges where the stone is not too steep. Each cushion is a low dome of packed rosettes of tiny leaves, 5 to 14 cm across, with white flowers on thin stalks over it, and bees visit them. To sit a cushion on the stone, the page works out the rock's surface the same way the GPU does. A cushion hardly sways, and a finger does not lean it: it is rooted in the stone.
+
+![A boulder](meadow/v-boulder.jpg)
+![Saxifrage on the stone](meadow/v-saxifrage.jpg)
+
 ## The light
 
 - A high sun from the upper left, with real shadows (a shadow map): a cosmos shades the clover under it, and a petal shades the one under it.
@@ -75,6 +90,10 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
   - fine streaks run along them, and their bases sit deeper in colour, in the disc's shade.
 - **Petals, close up:** veins run out from the base, fanning as the petal widens and wandering a little, each in a shallow pleat, with a fine grain along them.
 - **Discs** are domed and packed with florets on the sunflower's lattice: 13 spirals one way and 21 the other, laid out so that each floret has the same room. The outer florets are open five-lobed stars around a dark tube of anthers, the inner ones closed buds, greener at the heart.
+- **Depth of field:** close to the plants (nearer than about 1.4 m) the picture is focused on the flowers, the way an eye or a lens is, and what is far below or close above them is soft. The page focuses on the taller flowers (the top fifth) near the middle of the screen, or under a brushing finger, or on the ground cover where there are none. It looks four times a second, and the focus eases there over about a third of a second.
+  - The blur follows a lens about 5 mm across (`dof`). At the closest, the ground under the flowers is blurred by about 14 points.
+  - Each pixel gathers the frame on a disc round it, a sample counting only where its own blur would reach that pixel. A sample from behind counts only as far as the pixel's own blur, so a sharp flower keeps its edge against a soft ground, and a soft one in front spreads over a sharp one.
+  - It reads from the frame's mipmaps, so a wide blur stays smooth with few samples. Standing further back it is not drawn at all.
 - **Fine detail fades out** (to its average colour) as it shrinks to less than a pixel, so it shimmers neither close up nor standing back.
 - A filmic tone curve.
 
@@ -175,9 +194,10 @@ Insects work the flowers, and seeds drift over on the wind.
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
 | `life` | `0`: no insects or seeds |
 | `gust` | seconds: a gust was sent that long before (for pictures) |
+| `dof` | the lens's aperture in mm: how shallow the depth of field is (default 5; `0`: none) |
 | `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |
 | `preview` | the lab index's quiet card |
 
 ![Another meadow](meadow/v-seed7.jpg)
 
-Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.
+Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds and gusts, `rocks.ts` its rocks, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.

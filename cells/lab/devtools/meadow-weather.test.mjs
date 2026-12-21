@@ -52,10 +52,10 @@ assert.equal(frontsAt(0, 0, 7.3, up, 0, none)[0], 0, 'no wind: no fronts');
 // a gust sent from 1.5 m upwind of a point (its line held there) reaches it about 1.5 / C later, strongly, and is gone
 const g = [10, -1.5 + frontWarp(0, 10), 1.6], sent = (t) => frontsAt(0, 0, t, up, 0, g)[0];
 assert.ok(sent(10 + 1.5 / FRONT_C - .05) < .01, 'a gust sent: not there before its front');
-const peak = Math.max(...[0, 1, 2, 3, 4, 5].map((i) => sent(10 + 1.5 / FRONT_C + i * .03)));
+const peak = Math.max(...Array.from({ length: 16 }, (_, i) => sent(10 + 1.5 / FRONT_C + i * .03)));
 assert.ok(peak > 1, `then strong (${peak.toFixed(2)})`);
 assert.ok(sent(10 + 1.5 / FRONT_C + 8) < .05, 'and eased off after a few seconds');
-for (const k of [`/ ${FRONT_C.toFixed(1)}`, `/ ${FRONT_P.toFixed(1)}`, 'hash11(n * 7.31 + 2.)', 'smoothstep(.1, .5', '(.35 + .65 * smoothstep(-.5, .5', '.55 * exp(-t * 2.5) + .45 * exp(-t * .5)', 'sin(c * .29 + uTime * .043)'])
+for (const k of [`/ ${FRONT_C.toFixed(1)}`, `/ ${FRONT_P.toFixed(1)}`, 'hash11(n * 7.31 + 2.)', 'smoothstep(.1, .5', '(.35 + .65 * smoothstep(-.5, .5', '.4 * exp(-t * 1.6) + .6 * exp(-t * .5)', 'sin(c * .29 + uTime * .043)'])
   assert.ok(FRONTS_GLSL.includes(k), `the GPU's fronts have ${k}`);
 
 console.log(`weather ok (fronts: ${peaks} in 140 s, a sent gust ${peak.toFixed(2)}; fair ${shade(WEATHER.fair).toFixed(2)} in shade, cloudy ${shade(WEATHER.cloudy).toFixed(2)}, ${speed.toFixed(2)} m/s, opening sun ${sun.toFixed(2)})`);

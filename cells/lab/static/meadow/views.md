@@ -5,7 +5,7 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ## The meadow
 
 ![From above: where it starts: the edge of a bed of wildflowers, from about head height, looking down: cosmos, golden daisies and scarlet rounds giving way to a clover lawn with chamomile and white sprays](v-phone.jpg)
-![Closer: the camera as close as it comes, over cosmos in the wildflower bed: ruffled, toothed petals with their veins, the florets of a disc in spirals, the flowers below lying under them](v-close.jpg)
+![Closer: the camera as close as it comes, over cosmos in the wildflower bed: ruffled, toothed petals with their veins, the florets of a disc in spirals; focused on the scarlet rounds, the cosmos nearest the eye soft above them and the ground soft below](v-close.jpg)
 ![On a bigger screen: the same place in landscape: more of the meadow, the flowers their size](v-wide.jpg)
 
 ## Places
@@ -14,6 +14,11 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![Grassland: a sward of long upright grass with needle tufts and sprigs, a few flowers scattered through it](v-grassland.jpg)
 ![A damp hollow: forget-me-nots running together into a blue carpet, purple stars, lobed leaves](v-hollow.jpg)
 ![A clearing: bare earth in the sun: grit, pebbles and dead stalks, a few plants holding on, their shadows sharp on the ground](v-clearing.jpg)
+
+## Rocks
+
+![A boulder: a boulder in the clover lawn: grey stone with lichen crusts (one orange), moss on its shaded side and round its foot, two cushions of mossy saxifrage flowering on its top, the clover and the chamomile right up to it](v-boulder.jpg)
+![Saxifrage on the stone: closer: a cushion of tiny rosettes on the stone with its white flowers, a bee working them, the moss beside it a pile of tiny shoots; the focus on the stone](v-saxifrage.jpg)
 
 ## The touch
 

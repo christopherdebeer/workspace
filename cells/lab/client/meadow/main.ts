@@ -13,16 +13,17 @@
  * x, y (where it looks, metres), still (time held, for pictures), t (seconds, the moment held or started from),
  * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
  * lab index's quiet card), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
- * much of the sky is covered, 0 … 1), gust (seconds: a gust was sent that long before; for pictures).
+ * much of the sky is covered, 0 … 1), gust (seconds: a gust was sent that long before; for pictures), dof (the lens's
+ * aperture, mm: how shallow the depth of field, default 5; 0: none).
  *
  * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light; gust fronts sweep
  * through now and then, and a double tap (or g) sends one (weather.ts).
  */
-import { ecology, growMeadow, SPECIES_NAMES } from './meadow';
+import { ecology, growMeadow, HEAD, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView, type View } from './render';
 import { createField, FIELD_N } from './brush';
 import { createLife } from './life';
-import { createRocks, under } from './rocks';
+import { createRocks, topAt, under } from './rocks';
 import { cloudsAt, frontWarp, sunlitAt, WEATHER } from './weather';
 
 const params = new URLSearchParams(location.search);
@@ -33,6 +34,7 @@ const still = params.has('still');
 const preview = params.has('preview');
 const t0 = num('t', 0);
 const lively = num('life', 1) !== 0;
+const aperture = Math.max(0, Math.min(20, num('dof', 5))) / 1000;
 const sky = params.get('weather') ?? 'fair';
 const cover = sky in WEATHER ? WEATHER[sky] : Math.max(0, Math.min(1, num('weather', WEATHER.fair)));
 
@@ -106,11 +108,28 @@ else {
   // (the rocks: those near the view are drawn, and keep the plants off)
   const rocks = createRocks(seed);
   let rocksShown = '';
+  // (where the eye focuses: on the taller flowers near the middle of the screen, or under a brushing finger; on a rock
+  // if one is there; the ground cover where there is neither. Looked for a few times a second; the focus eases there)
+  const headsOf = new Map<string, Float32Array>();
+  let focus = -1, focusWant = .3, focusLooked = -1;
+  function focusAt(x: number, y: number, r: number) {
+    const stone = rocks.near(x - .01, y - .01, x + .01, y + .01).map((k) => topAt(k, x, y)).filter((z): z is number => z !== null);
+    if (stone.length) return Math.max(...stone);
+    const zs: number[] = [];
+    for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++) for (let j = Math.floor((y - r) / TILE); j <= Math.floor((y + r) / TILE); j++) {
+      const h = headsOf.get(keyOf(i, j)); if (!h) continue;
+      for (let k = 0; k < h.length; k += HEAD) if (Math.hypot(h[k] - x, h[k + 1] - y) < r) zs.push(h[k + 2]);
+    }
+    if (zs.length < 3) return .06;
+    zs.sort((a, b) => a - b);
+    return zs[Math.floor(zs.length * .8)];
+  }
   function grow(i: number, j: number) {
     const b: [number, number, number, number] = [i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE], stones = rocks.near(...b);
     const m = growMeadow(seed, b, preview ? .6 : 1, [i, j], stones.length ? { avoid: (x, y) => stones.some((k) => under(k, x, y, .004)), cushions: rocks.cushions(...b) } : {});
     R!.addTile(keyOf(i, j), m); life.addTile(keyOf(i, j), m);
     counts.set(keyOf(i, j), { blades: m.nBlades, leaves: m.nLeaves, heads: m.nHeads, census: m.census });
+    headsOf.set(keyOf(i, j), m.heads);
   }
   /** this frame's tiles: the missing nearest grown (all of them when nothing is drawn yet, or time is held). (Looking
    *  straight down, an upright stem rooted beyond the edge leans out of view as it rises; but grass and the arching
@@ -125,7 +144,7 @@ else {
     else if (!missing.length) { const next = missingC[0] ?? tilesFor(rect, .6).find((t) => !R!.hasTile(t.key)); if (next) grow(next.i, next.j); }
     if (counts.size > 360) {
       const keep = new Set(tilesFor(rect, 1.2).map((t) => t.key));
-      for (const k of R!.tileKeys()) if (!keep.has(k)) { R!.dropTile(k); life.dropTile(k); counts.delete(k); }
+      for (const k of R!.tileKeys()) if (!keep.has(k)) { R!.dropTile(k); life.dropTile(k); counts.delete(k); headsOf.delete(k); }
     }
     return { rect, keys: want.map((t) => t.key), shown: want.map((t) => tileView(t.i, t.j)), casters: casters.map((t) => t.key) };
   }
@@ -273,7 +292,9 @@ else {
 
   // ── the loop ──
   const start = performance.now();
-  let prev = start, slow = 0, frames = 0, draws = 0, exposure = 0, sunny = 1;
+  // (the meadow's own clock: it runs with the frames, at most a twentieth of a second a frame, so a slow frame, or
+  // coming back to the page after a while away, goes on from where it was rather than jumping ahead to catch up)
+  let prev = start, clock = t0, slow = 0, frames = 0, draws = 0, exposure = 0, sunny = 1;
   // (how much sun the eye sees: the ground in view, the middle counting most)
   const sunInView = (o: [number, number], r: number[]) => {
     let s = 0, w = 0;
@@ -285,8 +306,9 @@ else {
   };
   const dirAt = (t: number): [number, number] => { const a = 2.2 + .35 * Math.sin(t * .031) + .15 * Math.sin(t * .11); return [Math.cos(a), Math.sin(a)]; };
   const frame = (now: number) => {
-    const dt = Math.min(.1, (now - prev) / 1000); prev = now;
-    const time = still ? t0 : t0 + (now - start) / 1000;
+    const raw = Math.max(0, (now - prev) / 1000), dt = Math.min(1 / 20, raw); prev = now;
+    if (!still && frames) clock += dt;
+    const time = still ? t0 : clock;
     if (!strokeDone) replayStroke();
     else if (!still) touchNow(dt);
     if (!pointers.size && (glide.x || glide.y)) {
@@ -312,18 +334,24 @@ else {
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
       R!.setLife(got.data, got.count);
     }
+    // (the focus: looked for four times a second, eased there over about a third of a second)
+    if (time - focusLooked > .25 || time < focusLooked || still) {
+      const r = Math.tan(FOVY / 2) * cam.h * .35, at = mode === 'brush' && brushAt ? brushAt : [cam.x, cam.y];
+      focusWant = focusAt(at[0], at[1], r); focusLooked = time;
+    }
+    focus = focus < 0 || still ? focusWant : focus + (focusWant - focus) * (1 - Math.exp(-dt * 3));
     // (the clouds, and the eye opening up under them over a couple of seconds, closing down again in the sun quicker)
     const cloud = cloudsAt(time);
     sunny = sunInView(cloud, rect);
     const want = 1.05 + .6 * (1 - sunny);
     exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
-    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure }, shown, casters, rect); }
+    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure, focus, aperture }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
     // closer and fewer plants are in view: more, back up to the screen's own)
     frames++;
     if (!still && frames > 30) {
-      slow = slow * .95 + (dt > 1 / 38 ? 1 : 0) * .05; fast = fast * .98 + (dt < 1 / 52 ? 1 : 0) * .02;
+      slow = slow * .95 + (raw > 1 / 38 ? 1 : 0) * .05; fast = fast * .98 + (raw < 1 / 52 ? 1 : 0) * .02;
       if (slow > .6 && scale > 1) { scale = Math.max(1, scale * .8); slow = 0; fast = 0; changed = now; resize(); }
       else if (fast > .97 && scale < topScale && now - changed > 4000) { scale = Math.min(topScale, scale * 1.15); fast = 0; changed = now; resize(); }
     }
@@ -332,6 +360,7 @@ else {
       ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length, draws, mode, touched: field.energy,
       sky: { cover, sunny: +sunny.toFixed(3), exposure: +exposure.toFixed(3) },
       gust: gust[2] ? +gust[0].toFixed(2) : null,
+      focus: +focus.toFixed(3), blur: +R!.blur().toFixed(1),
       parts: { blades: drawn.reduce((s, c) => s + c.blades, 0), leaves: drawn.reduce((s, c) => s + c.leaves, 0), heads: drawn.reduce((s, c) => s + c.heads, 0) },
       life: life.census(),
       census: Object.fromEntries(SPECIES_NAMES.map((n) => [n, drawn.reduce((s, c) => s + c.census[n], 0)])),
