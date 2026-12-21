@@ -34,6 +34,8 @@ export interface Frame {
   cloud: [number, number, number];
   /** the eye's exposure: higher under a cloud */
   exposure: number;
+  /** a gust sent (weather.ts frontsAt): when, where its front set off along the wind, how strong (0: none) */
+  gust: [number, number, number];
 }
 
 /** the sun: high, from the upper left of the frame */
@@ -231,7 +233,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform4fv(u(p, 'uFinger'), f.finger); gl.uniform1i(u(p, 'uField'), 1); gl.uniform3f(u(p, 'uFieldO'), fieldAt[0], fieldAt[1], fieldAt[2]);
         gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / camH : pixK); gl.uniform1f(u(p, 'uCamH'), camH);
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
-        gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
+        gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), groundR);
         gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
       };

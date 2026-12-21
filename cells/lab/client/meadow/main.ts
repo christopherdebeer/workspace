@@ -13,15 +13,16 @@
  * x, y (where it looks, metres), still (time held, for pictures), t (seconds, the moment held or started from),
  * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
  * lab index's quiet card), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
- * much of the sky is covered, 0 … 1).
+ * much of the sky is covered, 0 … 1), gust (seconds: a gust was sent that long before; for pictures).
  *
- * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light (weather.ts).
+ * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light; gust fronts sweep
+ * through now and then, and a double tap (or g) sends one (weather.ts).
  */
 import { ecology, growMeadow, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView, type View } from './render';
 import { createField, FIELD_N } from './brush';
 import { createLife } from './life';
-import { cloudsAt, sunlitAt, WEATHER } from './weather';
+import { cloudsAt, frontWarp, sunlitAt, WEATHER } from './weather';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
@@ -137,6 +138,9 @@ else {
   let glide = { x: 0, y: 0 }, lastMove = 0, pinchD = 0;
   /** how far a brushing finger has pressed in (0 as it touches … 1), and the camera's drift while brushing (m/s) */
   let press = 0, drift = { x: 0, y: 0 };
+  /** a gust sent: when (the meadow's seconds), where its front set off along the wind (m), how strong; and the last tap
+   *  (a double tap sends one) */
+  let gust: [number, number, number] = [0, 0, 0], sendGust = params.has('gust') ? num('gust', 1) : -1, tap = { at: -1e9, x: 0, y: 0, up: -1e9 };
   let hover: { x: number; y: number; at: [number, number] | null } | null = null;
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h }, p.x, p.y, css.w, css.h, z);
@@ -160,11 +164,14 @@ else {
   const gone = () => document.getElementById('hint')?.classList.add('gone');
   const fine = matchMedia('(pointer: fine)').matches;
   const hint = document.getElementById('hint');
-  if (hint) hint.textContent = fine ? 'drag to brush through it · right-drag or the edges to wander · scroll to zoom' : 'brush with a finger · two fingers to wander and zoom';
+  if (hint) hint.textContent = fine ? 'drag to brush through it · right-drag or the edges to wander · scroll to zoom · double-click for a gust' : 'brush with a finger · two fingers to wander and zoom · double-tap for a gust';
   if (!preview) {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture?.(e.pointerId); pointers.set(e.pointerId, local(e)); glide = { x: 0, y: 0 }; gone();
+      const p0 = local(e), t = performance.now();
+      if (pointers.size === 1 && t - tap.up < 320 && t - tap.at < 600 && Math.hypot(p0.x - tap.x, p0.y - tap.y) < 40) { sendGust = 0; tap.at = -1e9; }
+      else if (pointers.size === 1) tap = { at: t, x: p0.x, y: p0.y, up: -1e9 };
       const wanders = e.pointerType === 'mouse' && (e.button !== 0 || e.shiftKey);
       if (pointers.size === 1 && mode === 'none' && !wanders) { mode = 'brush'; brushId = e.pointerId; brushAt = at(local(e), BRUSH_Z); press = 0; }
       else { mode = 'wander'; brushAt = null; if (pointers.size === 2) pinchD = mid().d; }
@@ -185,6 +192,7 @@ else {
     });
     const up = (e: PointerEvent) => {
       if (!pointers.delete(e.pointerId)) return;
+      { const p = local(e), t = performance.now(); if (t - tap.at < 250 && Math.hypot(p.x - tap.x, p.y - tap.y) < 20) tap.up = t; }
       if (pointers.size === 1) pinchD = 0;
       if (!pointers.size) {
         // (a glide only from wandering still moving when let go)
@@ -207,6 +215,7 @@ else {
       if (d[e.key]) { cam.x += d[e.key][0]; cam.y += d[e.key][1]; e.preventDefault(); }
       else if (e.key === '+' || e.key === '=') zoomAbout({ x: css.w / 2, y: css.h / 2 }, .85);
       else if (e.key === '-' || e.key === '_') zoomAbout({ x: css.w / 2, y: css.h / 2 }, 1 / .85);
+      else if (e.key === 'g') sendGust = 0;
     });
   }
   /** this frame's touch: the brushing finger's stroke since the last frame (and the drift, the further out it is),
@@ -283,9 +292,15 @@ else {
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h };
     const { rect, keys, shown, casters } = tilesNow();
     // (the insects and the seeds; time held, they are let live five seconds first, so they are about their business)
-    const gust = wind * (.85 + .15 * Math.sin(time * .2));
+    const gusty = wind * (.85 + .15 * Math.sin(time * .2));
+    // (a gust sent: its front sets off just upwind of the screen (its line, which wanders, held there across the
+    // middle), crossing the middle about half a second later)
+    if (sendGust >= 0) {
+      const d = dirAt(time), r = Math.hypot(rect[2] - rect[0], rect[3] - rect[1]) / 2 + .5;
+      gust = [time - sendGust, cam.x * d[0] + cam.y * d[1] - r + frontWarp(-cam.x * d[1] + cam.y * d[0], time), 1.6]; sendGust = -1;
+    }
     if (lively && !preview) {
-      const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect, camH: cam.h, finger, wind: gust, windDir: dirAt(t), lean: field.leanAt });
+      const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect, camH: cam.h, finger, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
       R!.setLife(got.data, got.count);
@@ -295,7 +310,7 @@ else {
     sunny = sunInView(cloud, rect);
     const want = 1.05 + .6 * (1 - sunny);
     exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
-    try { draws = R!.draw(view, { time, wind: gust, windDir: dirAt(time), finger, cloud: [cloud[0], cloud[1], cover], exposure }, shown, casters, rect); }
+    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
     // closer and fewer plants are in view: more, back up to the screen's own)

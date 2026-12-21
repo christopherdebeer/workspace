@@ -20,7 +20,7 @@
  */
 import { seeded, type Rand } from '../kit/rng';
 import { HEAD, type Meadow } from './meadow';
-import { smooth, vnoise } from './weather';
+import { frontsAt, hash11, smooth, vnoise } from './weather';
 
 /** floats per instance: (x, y, z, heading), (kind, wings, on a flower 0 … 1, size), (the perch x, y, z, seed),
  *  (the perch's plant: x, y, phase, stiffness) */
@@ -41,16 +41,16 @@ interface Bug {
 }
 
 // (the GPU's hash, for a head's age: shaders.ts hash11 and headState, in single precision)
-const f32 = Math.fround, fract = (x: number) => x - Math.floor(x);
-function hash11(p: number) { p = f32(fract(f32(p * .1031))); p = f32(p * f32(p + 33.33)); p = f32(p * f32(p + p)); return fract(p); }
+const f32 = Math.fround;
 /** whether a head is open and in its prime (1), still opening or past its best (little) */
 const prime = (seed: number) => { const s = hash11(f32(f32(seed * 53.1) + 1.7)); return s < .13 ? .15 : s > .85 ? .25 : 1; };
 // (the GPU's wind, for the seeds: shaders.ts windAt)
-export function windAt(x: number, y: number, time: number, dir: [number, number], wind: number): [number, number] {
+export function windAt(x: number, y: number, time: number, dir: [number, number], wind: number, gust: [number, number, number] = [0, 0, 0]): [number, number] {
+  const F = frontsAt(x, y, time, dir, wind, gust)[0] * 1.5;
   const qx = x * 1.3 - dir[0] * time * .75, qy = y * 1.3 - dir[1] * time * .75;
   const g = smooth(.18, .95, vnoise(qx, qy) * .6 + vnoise(qx * 2.7 + 7.3, qy * 2.7 + 7.3) * .4);
   const c = (vnoise(qx * 1.1 + 19, qy * 1.1 + 19) - .5) * .8, k = (.2 + 1.25 * g) * wind;
-  return [(dir[0] - dir[1] * c) * k, (dir[1] + dir[0] * c) * k];
+  return [(dir[0] - dir[1] * c) * k + dir[0] * F, (dir[1] + dir[0] * c) * k + dir[1] * F];
 }
 
 /** each kind: its size (half its length, metres), its speed (m/s), how high above the disc it sits, and how much it
@@ -73,6 +73,8 @@ export interface LifeFrame {
   /** a finger brushing now (x, y, reach, how hard; 0: none) */
   finger: [number, number, number, number];
   wind: number; windDir: [number, number];
+  /** a gust sent (weather.ts frontsAt) */
+  gust?: [number, number, number];
   /** how far the plants are leant by touch at a point (brush.ts) */
   lean: (x: number, y: number) => [number, number];
 }
@@ -204,7 +206,7 @@ export function createLife(seed: number) {
         const K = KINDS[b.kind];
         if (b.kind === SEED) {
           // (the wind, a little turbulence, buoyant: sinking slowly, lifted in a gust; stirred by a finger)
-          const w = windAt(b.p[0], b.p[1], f.time, f.windDir, f.wind), g = Math.hypot(w[0], w[1]);
+          const w = windAt(b.p[0], b.p[1], f.time, f.windDir, f.wind, f.gust), g = Math.hypot(w[0], w[1]);
           const tx = w[0] * .32 + (vnoise(b.seed * 50 + f.time * .7, 3) - .5) * .06, ty = w[1] * .32 + (vnoise(7, b.seed * 50 + f.time * .7) - .5) * .06;
           const k = 1 - Math.exp(-dt * 2.5);
           b.v[0] += (tx - b.v[0]) * k; b.v[1] += (ty - b.v[1]) * k;

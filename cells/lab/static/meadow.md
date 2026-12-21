@@ -4,6 +4,7 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 
 - **Brush** through it with a finger (or drag with a mouse): the plants part around your fingertip, are dragged a little after it, and spring back once you have passed, the grass closing over the gap.
 - **Two fingers** wander over it (the ground under them stays under them, and a flick glides on) and **pinch** to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. It goes on as far as you go.
+- **Double-tap** (or double-click, or press `g`) to send a gust: its front sets off just upwind of the screen and sweeps across it about half a second later.
 - **Brushing away from the middle** of the screen drifts the meadow gently that way: not at all in the middle third, then smoothly faster the further out, up to about a sixth of the view a second at the very edge. It eases in and out, so you can brush your way across the meadow.
 - With a mouse: drag to brush, right-drag (or shift-drag) to wander, scroll to zoom (a trackpad's two-finger scroll wanders, its pinch zooms); passing over stirs the plants a little. Arrow keys walk, `+` and `−` zoom.
 
@@ -92,6 +93,11 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 ## The wind
 
 - **One wind field over the meadow:** a steady push, with gusts that travel downwind across it and a little cross-wind. Its direction wanders slowly.
+- **Gust fronts:** now and then a front of stronger wind sweeps across the meadow downwind at 2 m/s, faster than the wind's own eddies, its line wandering.
+  - As a front reaches them the plants are pushed over all together, a wave running through them, with their paler sides and the light on them showing, the taller and the softer most.
+  - Behind it each plant rocks at its own pace, dying away, as the front's push eases off over a couple of seconds.
+  - One may come every 7 seconds, but some don't, and each is patchy along its length. A strong one comes along every 15 seconds or so.
+  - The seeds on the wind feel them too.
 - **A plant bends as one:** whatever is at a given height moves with the wind at the plant's own root, scaled by the square of its height. So a flower stays on its stem, a leaflet on its sprig, and the clover hardly moves while the cosmos lean furthest. Each plant also rocks about the push at its own rate.
 
 ![Still air](meadow/v-calm.jpg)
@@ -168,6 +174,7 @@ Insects work the flowers, and seeds drift over on the wind.
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
 | `life` | `0`: no insects or seeds |
+| `gust` | seconds: a gust was sent that long before (for pictures) |
 | `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |
 | `preview` | the lab index's quiet card |
 

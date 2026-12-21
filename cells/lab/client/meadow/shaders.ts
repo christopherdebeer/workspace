@@ -12,7 +12,7 @@
  * a greyer sky. Tone: a filmic curve, the blacks lifted a little and greenish, then sRGB.
  */
 
-import { CLOUDS_GLSL } from './weather';
+import { CLOUDS_GLSL, FRONTS_GLSL } from './weather';
 
 export const HEAD = `#version 300 es
 precision highp float;
@@ -35,11 +35,13 @@ float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
 }
-vec2 windAt(vec2 p) {
+${FRONTS_GLSL}
+// the wind at ground point p, its gust fronts fr (frontsAt) with it
+vec2 windAt(vec2 p, vec3 fr) {
   vec2 d = uWindDir, q = p * 1.3 - d * uTime * .75;
   float g = smoothstep(.18, .95, vnoise(q) * .6 + vnoise(q * 2.7 + 7.3) * .4);
   vec2 c = vec2(-d.y, d.x) * (vnoise(q * 1.1 + 19.) - .5) * .8;
-  vec2 w = (d + c) * (.2 + 1.25 * g) * uWind;
+  vec2 w = (d + c) * (.2 + 1.25 * g) * uWind + d * fr.x * 1.5;
   return w;
 }
 // the meadow's memory of being touched (brush.ts): how far the plants are leant at a root (radians) and how fast
@@ -68,8 +70,11 @@ vec3 touched(vec4 pl, float z) {
 }
 vec3 sway(vec4 pl, float z) {
   float h = clamp(z / .5, 0., 1.6), k = h * h / pl.w;
-  vec2 w = windAt(pl.xy);
+  vec3 fr = frontsAt(pl.xy);
+  vec2 w = windAt(pl.xy, fr);
   float f = 1.5 / sqrt(pl.w) + .7, o = sin(uTime * f + pl.z);
+  // (behind a gust front each plant rocks at its own pace, dying away)
+  w += uWindDir * fr.y * smoothstep(0., .4, fr.z) * exp(-fr.z * .8) * sin(fr.z * f * 1.15) * .45;
   vec2 d = (w * (.72 + .28 * o) + vec2(-w.y, w.x) * .16 * sin(uTime * f * 1.63 + pl.z * 2.1)) * k * .055
          + vec2(sin(uTime * f * .71 + pl.z), cos(uTime * f * .93 + pl.z * 1.3)) * k * .0035;
   return vec3(d, -dot(d, d) / (2. * max(z, .02))) + touched(pl, z);
@@ -133,7 +138,7 @@ vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans) {
 export const BLADE_VS = HEAD + `
 in vec2 aV;      // x: along (0 … 1), y: across (-1 … 1)
 in vec4 aR, aM, aT, aC, aP;
-out vec3 vW, vN, vCol; out float vS, vSide, vSeed, vAlpha; flat out float vKind;
+out vec3 vW, vN, vCol; out float vS, vSide, vSeed, vAlpha, vGust; flat out float vKind;
 vec3 along(float s) { vec3 P = (1. - s) * (1. - s) * aR.xyz + 2. * s * (1. - s) * aM.xyz + s * s * aT.xyz; return P + sway(aP, P.z); }
 void main() {
   float s = aV.x, kind = aM.w;
@@ -153,12 +158,14 @@ void main() {
   vec3 n = normalize(cross(side, tg));
   if (n.z < 0.) n = -n;
   if (kind > .5 && kind < 1.5) n = normalize(n * sqrt(1. - aV.y * aV.y * .85) + side * aV.y * .9);
+  // (a gust front bending it over: its paler side, and the light on it, show, more the higher up)
+  vGust = frontsAt(aP.xy).x * smoothstep(.0, .2, P.z) / sqrt(aP.w);
   vW = P; vN = n; vCol = aC.rgb; vS = s; vSide = aV.y; vSeed = aT.w; vKind = kind;
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
 export const BLADE_FS = HEAD + LIGHT + `
-in vec3 vW, vN, vCol; in float vS, vSide, vSeed, vAlpha; flat in float vKind;
+in vec3 vW, vN, vCol; in float vS, vSide, vSeed, vAlpha, vGust; flat in float vKind;
 out vec4 o;
 void main() {
   if (uShadowPass > .5) { if (vAlpha < .45) discard; o = vec4(1); return; }
@@ -168,6 +175,7 @@ void main() {
     alb = mix(alb, vec3(.32, .27, .1), smoothstep(.8, 1., vS) * step(.6, vSeed) * .6);   // a dry tip
     alb *= mix(.5, 1., smoothstep(0., .4, vS));
   } else if (vKind > 1.5) alb *= mix(.8, 1.15, vS);
+  alb = mix(alb, alb * 1.5 + vec3(.03, .04, .02), clamp(vGust, 0., 1.) * .6);
   vec3 c = shade(alb, normalize(vN), vW, vKind > .5 && vKind < 1.5 ? .2 : .55, .6);
   o = vec4(tonemap(c), vAlpha);
 }`;
@@ -176,7 +184,7 @@ void main() {
 export const LEAF_VS = HEAD + `
 in vec2 aV;      // x: along (0 … 1), y: across (-.5 … .5)
 in vec4 aA, aB, aC, aP;
-out vec3 vW, vN, vCol; out vec2 vUV; flat out float vKind; flat out float vSeed;
+out vec3 vW, vN, vCol; out vec2 vUV; out float vGust; flat out float vKind; flat out float vSeed;
 // the leaf's surface at mesh point q, before the wind
 vec3 leafAt(vec2 q, vec3 f, vec3 rt, vec3 up, float kind) {
   float u = kind > .5 && kind < 1.5 ? q.x - .5 : q.x, v = q.y * (kind > 1.5 ? .4 : 1.);
@@ -202,12 +210,13 @@ void main() {
                        : A * (1. - fv) + C * fu + leafSway(leafAt(vec2(x0, .5), f, rt, up, kind)) * (fv - fu);
     P = mix(P, Pc, uMorph);
   }
+  vGust = frontsAt(aP.xy).x * smoothstep(.0, .15, P.z) / sqrt(aP.w);
   vW = P; vN = n; vCol = aC.rgb; vUV = vec2(u, v / (kind > 1.5 ? .4 : 1.)); vKind = kind; vSeed = fract(aC.w);
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
 export const LEAF_FS = HEAD + LIGHT + `
-in vec3 vW, vN, vCol; in vec2 vUV; flat in float vKind; flat in float vSeed;
+in vec3 vW, vN, vCol; in vec2 vUV; in float vGust; flat in float vKind; flat in float vSeed;
 out vec4 o;
 float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
 void main() {
@@ -233,6 +242,7 @@ void main() {
   if (alpha < .02) discard;
   vec3 alb = vCol * mix(1., 1.3, vein * .7) * (.8 + .3 * vSeed) * (vKind > .5 && vKind < 1.5 ? .75 + .25 * smoothstep(.0, .5, length(p)) : 1.);
   alb = mix(alb, vec3(.42, .55, .32), mark * .55);
+  alb = mix(alb, alb * 1.4 + vec3(.035, .045, .03), clamp(vGust, 0., 1.) * .55);   // (turned over by a gust: the underside)
   vec3 c = shade(alb, normalize(vN), vW, .7, .7);
   o = vec4(tonemap(c), alpha);
 }`;
