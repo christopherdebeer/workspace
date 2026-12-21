@@ -70,9 +70,9 @@ const KINDS: Record<number, { size: number; speed: number; lift: number; like: n
   [BEE]: { size: .0075, speed: .3, lift: .006, like: [1, .7, 1, .35, .45, 1, .8] },
   [BUMBLE]: { size: .0095, speed: .26, lift: .009, like: [.9, .6, .8, .15, .1, 1.4, .5] },
   [HOVER]: { size: .0065, speed: .45, lift: .005, like: [.6, .3, 1, .2, .8, .3, 1.1] },
-  [WHITE]: { size: .021, speed: .32, lift: .005, like: [1.2, .8, .8, 0, 0, 1, .3] },
+  [WHITE]: { size: .019, speed: .32, lift: .005, like: [1.2, .8, .8, 0, 0, 1, .3] },
   [BLUE]: { size: .016, speed: .3, lift: .004, like: [.6, .6, .9, 0, 0, 1.3, .5] },
-  [COPPER]: { size: .016, speed: .3, lift: .004, like: [.8, .7, 1.3, 0, 0, .8, .6] },
+  [COPPER]: { size: .015, speed: .3, lift: .004, like: [.8, .7, 1.3, 0, 0, .8, .6] },
   [SEED]: { size: .0075, speed: 0, lift: 0, like: [] },
 };
 const butterfly = (k: number) => k >= WHITE && k <= COPPER;

@@ -7,6 +7,7 @@
 import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, VIGNETTE_FS, VIGNETTE_VS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { LIFE } from './life';
+import { bakeWings, WING_N } from './wings';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
 
 type M4 = Float32Array;
@@ -163,6 +164,18 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const qb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quad), gl.STATIC_DRAW);
   for (const p of [programs.ground, programs.vignette]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
   gl.bindVertexArray(null);
+
+  // ── the butterflies' wings (wings.ts): six maps of distances, baked with the first insects ──
+  let wingTex: WebGLTexture | null = null;
+  const wingsReady = () => {
+    if (wingTex) return;
+    const b = bakeWings(), p = programs.life;
+    wingTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, wingTex);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA16F, WING_N, WING_N, 6, 0, gl.RGBA, gl.FLOAT, b.data);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.useProgram(p); gl.uniform1i(u(p, 'uWings'), 5); gl.uniform4fv(u(p, 'uWingBox'), b.box); gl.uniform4fv(u(p, 'uWingMark'), b.marks);
+  };
 
   // ── life (life.ts): a card for each insect and seed, its instances rewritten each frame ──
   const lifeVao = gl.createVertexArray()!, lifeInst = gl.createBuffer()!;
@@ -391,7 +404,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
             if (pt.many) { gl.bindVertexArray(pt.vao.many); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.many, gl.UNSIGNED_SHORT, 0, pt.many); draws++; }
           }
         }
-        if (lifeCount) { common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
+        if (lifeCount) { wingsReady(); common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
       };
       // the sun's pass: depth only
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFb); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);

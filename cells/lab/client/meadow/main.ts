@@ -197,6 +197,7 @@ else {
   /** following an insect or a seed (its id, -1 none): tapped, the screen goes with it; the one under the finger as it
    *  came down (by the time it lifts, the insect may have taken fright and flown); the one just let go, in case the
    *  tap that let it go becomes a double tap (a gust) */
+  let pinch0 = { x: 0, y: 0, d: 0 };   // (where a two-finger touch began)
   let follow = -1, downOn = -1, letGo = { id: -1, at: -1e9 };
   const followQ = params.get('follow');
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -208,6 +209,7 @@ else {
   function zoomAbout(p: { x: number; y: number }, k: number) {
     const [wx, wy] = at(p), z0 = zoomOf();
     setZoom(z0 * k);
+    if (follow >= 0) return;   // (following: about the one followed, in the middle)
     const f = (zoomOf() - GRIP_Z) / (z0 - GRIP_Z);
     cam.x = wx - (wx - cam.x) * f; cam.y = wy - (wy - cam.y) * f;
   }
@@ -262,7 +264,7 @@ else {
       else if (pointers.size === 1) { tap = { at: t, x: p0.x, y: p0.y, up: -1e9 }; downOn = bugAt(p0); }
       const wanders = e.pointerType === 'mouse' && (e.button !== 0 || e.shiftKey);
       if (pointers.size === 1 && mode === 'none' && !wanders) { mode = 'brush'; brushId = e.pointerId; brushAt = at(local(e), BRUSH_Z); press = 0; }
-      else { mode = 'wander'; brushAt = null; downOn = -1; stopFollow(); if (pointers.size === 2) pinchD = mid().d; }
+      else { mode = 'wander'; brushAt = null; downOn = -1; if (pointers.size === 2) { const m = mid(); pinchD = m.d; pinch0 = m; } else if (wanders) stopFollow(); }
     });
     canvas.addEventListener('pointermove', (e) => {
       const now = performance.now(), p = local(e), was = pointers.get(e.pointerId);
@@ -271,11 +273,13 @@ else {
         return;
       }
       if (mode === 'brush') { pointers.set(e.pointerId, p); return; }   // (the stroke is made in the frame loop)
-      if (pointers.size === 1) { panBy(was, p, now); pointers.set(e.pointerId, p); }
+      if (pointers.size === 1) { if (follow < 0) panBy(was, p, now); pointers.set(e.pointerId, p); }
       else if (pointers.size === 2) {
         const m0 = mid(); pointers.set(e.pointerId, p); const m1 = mid();
         zoomAbout(m1, pinchD / Math.max(10, m1.d)); pinchD = m1.d;
-        panBy(m0, m1, now);
+        // (following, a pinch only zooms; two fingers sliding together a good way, not pinching, wander off from it)
+        if (follow >= 0 && Math.hypot(m1.x - pinch0.x, m1.y - pinch0.y) > 80 && Math.abs(Math.log(m1.d / Math.max(10, pinch0.d))) < .15) stopFollow();
+        if (follow < 0) panBy(m0, m1, now);
       }
     });
     const up = (e: PointerEvent) => {
@@ -298,9 +302,10 @@ else {
     canvas.addEventListener('pointerleave', () => { hover = null; });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault(); gone();
-      // (a trackpad's pinch comes as a wheel with ctrl; its two-finger scroll as small sideways-and-up deltas)
+      // (a trackpad's pinch comes as a wheel with ctrl; its two-finger scroll as small sideways-and-up deltas:
+      // it wanders, or, following, zooms like a wheel)
       const trackpad = !e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY));
-      if (trackpad) { stopFollow(); const k = perPx() * (cam.h - GRIP_Z) / (cam.h - BRUSH_Z); cam.x += e.deltaX * k; cam.y -= e.deltaY * k; }
+      if (trackpad && follow < 0) { const k = perPx() * (cam.h - GRIP_Z) / (cam.h - BRUSH_Z); cam.x += e.deltaX * k; cam.y -= e.deltaY * k; }
       else zoomAbout(local(e), Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0015)));
     }, { passive: false });
     canvas.tabIndex = 0;
@@ -389,7 +394,7 @@ else {
       const k = Math.exp(-dt * 3.2); glide = { x: glide.x * k, y: glide.y * k };
       if (Math.hypot(glide.x, glide.y) < .01) glide = { x: 0, y: 0 };
     }
-    // (following: the screen eases after it, and down to a metre over the meadow if higher, so it can be seen; asked
+    // (following: the screen eases after it, at whatever height it is, zoomed as you like meanwhile; asked
     // for in the query, the nearest of that kind is found once the insects are about)
     if (followQ && frames > 0 && follow < 0 && !followDone) {
       followDone = true;
@@ -401,10 +406,9 @@ else {
     const followed = follow >= 0 ? life.where(follow) : null;
     if (follow >= 0 && !followed) { stopFollow(); tell('it has gone'); }
     if (followed) {
-      const k = still ? 1 : 1 - Math.exp(-dt * 2.2), kh = still ? 1 : 1 - Math.exp(-dt * .7);
+      const k = still ? 1 : 1 - Math.exp(-dt * 2.2);
       cam.x += (followed.p[0] - cam.x) * k; cam.y += (followed.p[1] - cam.y) * k;
-      if (cam.h > 1) cam.h += (1 - cam.h) * kh;
-      clampH(); glide = { x: 0, y: 0 };
+      glide = { x: 0, y: 0 };
     }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f };
     const { rect, around, keys, shown, casters } = tilesNow();
