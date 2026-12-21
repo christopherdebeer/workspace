@@ -324,6 +324,7 @@ else {
     window.__meadow = {
       ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length, draws, mode, touched: field.energy,
       sky: { cover, sunny: +sunny.toFixed(3), exposure: +exposure.toFixed(3) },
+      gust: gust[2] ? +gust[0].toFixed(2) : null,
       parts: { blades: drawn.reduce((s, c) => s + c.blades, 0), leaves: drawn.reduce((s, c) => s + c.leaves, 0), heads: drawn.reduce((s, c) => s + c.heads, 0) },
       life: life.census(),
       census: Object.fromEntries(SPECIES_NAMES.map((n) => [n, drawn.reduce((s, c) => s + c.census[n], 0)])),

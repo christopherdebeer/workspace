@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:195362cece4c5cb8c729d9bfe315339b49f2be6663e1f0849241485bacd8aa96",
-  "syncedAt": "2026-12-21T13:19:06.849Z",
+  "treeVersion": "tree:028baad47dac68cb30e19df563de07924cd37cff4c91a84a2b23d2bf55b6b904",
+  "syncedAt": "2026-12-21T13:30:09.254Z",
   "files": {
     "README.md": "sha256:22a43152e89d985b95848883e3d5ee0b0b1f52db9a5c8a1d546510201e84c8b2",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -283,7 +283,7 @@
     "client/markovs/text.ts": "sha256:789b6d5accdba428249d7086f58b453dc6b0bc3b5f2946bdb94192d1af912eb1",
     "client/meadow/brush.ts": "sha256:e8c4d8f97046b267124b802b7270b3e972571fcbd12f2f6836f45f31f353d513",
     "client/meadow/life.ts": "sha256:0c2ce04fd501b3e8b5c458b41b9b9c5b8cbb4a4f75f129952e1bfc8c6bd624e1",
-    "client/meadow/main.ts": "sha256:dc2b99a7021fd273d11b2dfb6a573442ffa6046bfb89efe6c1a87f8e8dcee692",
+    "client/meadow/main.ts": "sha256:77900dd41c6cf67ab43cbb18f8468b60a04706c8cb3e2e1f143b34d87a76adcd",
     "client/meadow/meadow.ts": "sha256:47d4981d8e4d2624c3425f1f2d2b61e85baa768dcac9774570cc2f62f603f7ec",
     "client/meadow/render.ts": "sha256:f5a24f16a0e4ff7847050918092f103116117fbc00c0644647489a927d703922",
     "client/meadow/shaders.ts": "sha256:de3c0b501887c3a32afa5de17ebedc6326f5ed6b74536e4c6bf7bcf47c0da6f1",
