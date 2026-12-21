@@ -8,8 +8,11 @@
  * rocks about that push at its own rate. So a head stays on its stem, a leaflet on its sprig, and the ground stays put.
  *
  * Light: a high sun (shadow-mapped), a hemisphere of sky, and the canopy: the deeper in the meadow, the less light
- * reaches it (the dark between the plants). Tone: a filmic curve, then sRGB.
+ * reaches it (the dark between the plants). Clouds drift over (weather.ts): under one, little of the sun and more of
+ * a greyer sky. Tone: a filmic curve, the blacks lifted a little and greenish, then sRGB.
  */
+
+import { CLOUDS_GLSL } from './weather';
 
 export const HEAD = `#version 300 es
 precision highp float;
@@ -78,7 +81,7 @@ vec2 headState(float seed) { float s = hash11(seed * 53.1 + 1.7); return vec2(s 
 float pixAt(float z) { return uPixK * max(uCamH - z, .05); }
 `;
 
-export const LIGHT = `
+export const LIGHT = CLOUDS_GLSL + `
 uniform vec3 uSun, uEye;
 uniform sampler2DShadow uShadow;
 uniform mat4 uLightVP;
@@ -97,6 +100,7 @@ vec3 tonemap(vec3 c) {
   c *= uExposure;
   c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, .9);   // (a little less saturated than the paint: air, glare)
   c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
+  c = vec3(.0016, .0028, .0017) + c * .996;                  // (the blacks lifted a little, and greenish: a print)
   return pow(clamp(c, 0., 1.), vec3(1. / 2.2));
 }
 // gloss: a waxy sheen; trans: light through a thin leaf or petal
@@ -107,7 +111,11 @@ vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans) {
   vec3 V = normalize(uEye - wp);
   if (dot(n, V) < 0.) n = -n;
   float sh = shadowAt(wp, n), ao = canopy(wp), nl = dot(n, uSun);
-  vec3 sun = vec3(1., .95, .86) * 2.5, sky = vec3(.5, .62, .8) * .58, leafy = vec3(.2, .34, .08);
+  // (under a cloud, its shadow cast along the sun: a seventh of the sun gets through, and the sky, lit by the cloud,
+  // is brighter, greyer)
+  float sunny = sunlitAt(wp.xy - uSun.xy / uSun.z * wp.z);
+  vec3 sun = vec3(1., .95, .86) * 2.5 * mix(.14, 1., sunny), sky = mix(vec3(.6, .66, .74) * .95, vec3(.5, .62, .8) * .58, sunny);
+  vec3 leafy = vec3(.2, .34, .08) * mix(.45, 1., sunny);
   vec3 H = normalize(uSun + V);
   float spec = pow(max(dot(n, H), 0.), 36.) * gloss, fres = pow(1. - max(dot(n, V), 0.), 4.) * .15;
   vec3 through = sun * leafy * .17;                       // (sunlight that has come through one leaf)
@@ -452,7 +460,7 @@ void main() { vP = aV; gl_Position = vec4(aV, 0., 1.); }`;
 export const VIGNETTE_FS = `#version 300 es
 precision mediump float;
 in vec2 vP; uniform vec2 uAspect; out vec4 o;
-void main() { vec2 q = vP * uAspect; float v = 1. - .32 * smoothstep(.55, 1.45, length(q)); o = vec4(v, v, v, 1.); }`;
+void main() { vec2 q = vP * uAspect; float v = 1. - .42 * smoothstep(.45, 1.5, length(q)); o = vec4(v, v, v, 1.); }`;
 
 /** life (life.ts): an insect or a seed, a card lying flat, its body, wings and down drawn here. Forward is +x. On a
  *  flower it rides the flower's sway; its depth is its middle's, so it lies wholly on the flower it sits on */

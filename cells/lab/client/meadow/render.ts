@@ -28,7 +28,13 @@ export interface View { width: number; height: number; centre: [number, number];
  *  (x0y0, x1y0, x0y1, x1y1) */
 export interface TileView { key: string; rect: [number, number, number, number]; cover: [number, number, number, number] }
 /** a frame: the time, the wind, and a finger brushing now (x, y, reach, how hard; 0: none) */
-export interface Frame { time: number; wind: number; windDir: [number, number]; finger: [number, number, number, number] }
+export interface Frame {
+  time: number; wind: number; windDir: [number, number]; finger: [number, number, number, number];
+  /** the clouds (weather.ts): their offset (x, y) and how much of the sky they cover */
+  cloud: [number, number, number];
+  /** the eye's exposure: higher under a cloud */
+  exposure: number;
+}
 
 /** the sun: high, from the upper left of the frame */
 export const SUN = norm([-.42, .5, 1]);
@@ -225,7 +231,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform4fv(u(p, 'uFinger'), f.finger); gl.uniform1i(u(p, 'uField'), 1); gl.uniform3f(u(p, 'uFieldO'), fieldAt[0], fieldAt[1], fieldAt[2]);
         gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / camH : pixK); gl.uniform1f(u(p, 'uCamH'), camH);
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
-        gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), 1.05); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
+        gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), groundR);
         gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
       };

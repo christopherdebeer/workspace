@@ -66,7 +66,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
   - A shadow cast by a leaf is not black: it is lit green by the light coming through the leaf.
   - Deep in the plants the light is green, bounced between them, so the gaps are dark but not black.
   - A thin leaf or petal lit from behind glows in its own colour, and a thin thing is lit a little round its edge.
-- **Colour:** a little less saturated than the paint, as in air and glare.
+- **Colour:** a little less saturated than the paint, as in air and glare, then graded like a print: the blacks lifted a little and greenish, and a vignette darkening the corners.
 - **Shadows from beyond the screen:** the plants up-sun of the screen are drawn into the shadow map too (as far as the tallest throws a shadow, about 45 cm), so the shadows at the edge are whole.
 - Petals:
   - each petal is tilted a little its own way and catches the light differently;
@@ -76,6 +76,18 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 - **Discs** are domed and packed with florets on the sunflower's lattice: 13 spirals one way and 21 the other, laid out so that each floret has the same room. The outer florets are open five-lobed stars around a dark tube of anthers, the inner ones closed buds, greener at the heart.
 - **Fine detail fades out** (to its average colour) as it shrinks to less than a pixel, so it shimmers neither close up nor standing back.
 - A filmic tone curve.
+
+## The weather
+
+- **Clouds drift over** (from the upper left, a little under a metre a second), their shadows running across the meadow. They are one field over the ground (noise in three octaves, a few metres across), cut at a level that leaves as much of the ground in shade as the sky is covered: about a third on a fair day (the default).
+- **A cloud's shadow** has a soft edge, a hand or two across. In it about a seventh of the sun gets through, and the sky, lit by the cloud, is brighter and greyer: the light comes evenly from all over, the plants' shadows go, and the colours soften and cool. The light coming green through the leaves and bounced between them goes down with the sun.
+- **The eye adjusts:** the page works out the same clouds as the GPU (the same noise, in JavaScript) and how much of the ground in view is in sun, the middle counting most. Under a cloud the exposure opens up over a couple of seconds; back in the sun it closes down again quicker.
+- **A visit opens in the sun:** the clouds start where seed 1's first moments are sunny; the first shadow comes over after about 12 seconds.
+- `weather`: `clear` (no clouds), `fair` (the default, about a third), `cloudy` (about half), `overcast` (all), or how much of the sky is covered, 0 … 1.
+
+![A cloud coming over](meadow/v-cloud.jpg)
+
+![Overcast](meadow/v-overcast.jpg)
 
 ## The wind
 
@@ -156,8 +168,9 @@ Insects work the flowers, and seeds drift over on the wind.
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
 | `life` | `0`: no insects or seeds |
+| `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |
 | `preview` | the lab index's quiet card |
 
 ![Another meadow](meadow/v-seed7.jpg)
 
-Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.
+Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.

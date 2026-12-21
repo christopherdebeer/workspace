@@ -86,6 +86,23 @@
   ]
  },
  {
+  "group": "The weather",
+  "views": [
+   {
+    "name": "cloud",
+    "title": "A cloud coming over",
+    "caption": "a cloud’s shadow drifting across (the default fair weather, a moment later than the others): on the right the meadow in its shade, softer and cooler, its shadows gone; on the left still in the sun",
+    "file": "v-cloud.jpg"
+   },
+   {
+    "name": "overcast",
+    "title": "Overcast",
+    "caption": "`weather=overcast`: no sun, the light even and soft from the whole sky, no shadows but the dark between the plants, the eye opened up to it",
+    "file": "v-overcast.jpg"
+   }
+  ]
+ },
+ {
   "group": "The wind",
   "views": [
    {

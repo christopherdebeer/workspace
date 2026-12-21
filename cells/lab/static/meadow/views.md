@@ -25,6 +25,11 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![A bee at work: close over the wildflowers: a honeybee working a scarlet round (top middle); an old cosmos browning, top right](v-bee.jpg)
 ![Insects at their own size: a wildflower bed in landscape, the insects at their own size: a white basking on a white cosmos (left), bees on the golden daisies](v-insects.jpg)
 
+## The weather
+
+![A cloud coming over: a cloud’s shadow drifting across (the default fair weather, a moment later than the others): on the right the meadow in its shade, softer and cooler, its shadows gone; on the left still in the sun](v-cloud.jpg)
+![Overcast: `weather=overcast`: no sun, the light even and soft from the whole sky, no shadows but the dark between the plants, the eye opened up to it](v-overcast.jpg)
+
 ## The wind
 
 ![Still air: no wind (`wind=0`): only each plant’s own small rocking](v-calm.jpg)

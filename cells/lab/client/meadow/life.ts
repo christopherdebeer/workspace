@@ -20,6 +20,7 @@
  */
 import { seeded, type Rand } from '../kit/rng';
 import { HEAD, type Meadow } from './meadow';
+import { smooth, vnoise } from './weather';
 
 /** floats per instance: (x, y, z, heading), (kind, wings, on a flower 0 … 1, size), (the perch x, y, z, seed),
  *  (the perch's plant: x, y, phase, stiffness) */
@@ -45,17 +46,6 @@ function hash11(p: number) { p = f32(fract(f32(p * .1031))); p = f32(p * f32(p +
 /** whether a head is open and in its prime (1), still opening or past its best (little) */
 const prime = (seed: number) => { const s = hash11(f32(f32(seed * 53.1) + 1.7)); return s < .13 ? .15 : s > .85 ? .25 : 1; };
 // (the GPU's wind, for the seeds: shaders.ts windAt)
-function hash12(x: number, y: number) {
-  let a = fract(x * .1031), b = fract(y * .1031), c = fract(x * .1031);
-  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d;
-  return fract((a + b) * c);
-}
-function vnoise(x: number, y: number) {
-  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-  const a = hash12(i, j), b = hash12(i + 1, j), c = hash12(i, j + 1), d = hash12(i + 1, j + 1);
-  return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy;
-}
-const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function windAt(x: number, y: number, time: number, dir: [number, number], wind: number): [number, number] {
   const qx = x * 1.3 - dir[0] * time * .75, qy = y * 1.3 - dir[1] * time * .75;
   const g = smooth(.18, .95, vnoise(qx, qy) * .6 + vnoise(qx * 2.7 + 7.3, qy * 2.7 + 7.3) * .4);

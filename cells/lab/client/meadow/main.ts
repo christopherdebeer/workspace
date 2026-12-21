@@ -12,12 +12,16 @@
  * Query: seed (the meadow), wind (0 … 3, how hard it blows, default 1), cam (the camera's height, metres, default 1.6),
  * x, y (where it looks, metres), still (time held, for pictures), t (seconds, the moment held or started from),
  * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
- * lab index's quiet card), life (0: no insects or seeds).
+ * lab index's quiet card), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
+ * much of the sky is covered, 0 … 1).
+ *
+ * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light (weather.ts).
  */
 import { ecology, growMeadow, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView, type View } from './render';
 import { createField, FIELD_N } from './brush';
 import { createLife } from './life';
+import { cloudsAt, sunlitAt, WEATHER } from './weather';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
@@ -27,6 +31,8 @@ const still = params.has('still');
 const preview = params.has('preview');
 const t0 = num('t', 0);
 const lively = num('life', 1) !== 0;
+const sky = params.get('weather') ?? 'fair';
+const cover = sky in WEATHER ? WEATHER[sky] : Math.max(0, Math.min(1, num('weather', WEATHER.fair)));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const R = createRenderer(canvas);
@@ -253,7 +259,16 @@ else {
 
   // ── the loop ──
   const start = performance.now();
-  let prev = start, slow = 0, frames = 0, draws = 0;
+  let prev = start, slow = 0, frames = 0, draws = 0, exposure = 0, sunny = 1;
+  // (how much sun the eye sees: the ground in view, the middle counting most)
+  const sunInView = (o: [number, number], r: number[]) => {
+    let s = 0, w = 0;
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+      const u = (i + .5) / 5, v = (j + .5) / 5, k = 1.2 - Math.hypot(u - .5, v - .5);
+      s += sunlitAt(r[0] + (r[2] - r[0]) * u, r[1] + (r[3] - r[1]) * v, o, cover) * k; w += k;
+    }
+    return s / w;
+  };
   const dirAt = (t: number): [number, number] => { const a = 2.2 + .35 * Math.sin(t * .031) + .15 * Math.sin(t * .11); return [Math.cos(a), Math.sin(a)]; };
   const frame = (now: number) => {
     const dt = Math.min(.1, (now - prev) / 1000); prev = now;
@@ -275,7 +290,12 @@ else {
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
       R!.setLife(got.data, got.count);
     }
-    try { draws = R!.draw(view, { time, wind: gust, windDir: dirAt(time), finger }, shown, casters, rect); }
+    // (the clouds, and the eye opening up under them over a couple of seconds, closing down again in the sun quicker)
+    const cloud = cloudsAt(time);
+    sunny = sunInView(cloud, rect);
+    const want = 1.05 + .6 * (1 - sunny);
+    exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
+    try { draws = R!.draw(view, { time, wind: gust, windDir: dirAt(time), finger, cloud: [cloud[0], cloud[1], cover], exposure }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     // (frames slower than about 40 a second for a while: fewer pixels; quick again for a few seconds, as when coming
     // closer and fewer plants are in view: more, back up to the screen's own)
@@ -288,6 +308,7 @@ else {
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
       ready: frames > 2, time, scale, cam: { ...cam }, tiles: drawn.length, draws, mode, touched: field.energy,
+      sky: { cover, sunny: +sunny.toFixed(3), exposure: +exposure.toFixed(3) },
       parts: { blades: drawn.reduce((s, c) => s + c.blades, 0), leaves: drawn.reduce((s, c) => s + c.leaves, 0), heads: drawn.reduce((s, c) => s + c.heads, 0) },
       life: life.census(),
       census: Object.fromEntries(SPECIES_NAMES.map((n) => [n, drawn.reduce((s, c) => s + c.census[n], 0)])),
