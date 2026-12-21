@@ -87,7 +87,15 @@ vec2 headState(float seed) { float s = hash11(seed * 53.1 + 1.7); return vec2(s 
 float pixAt(float z) { return uPixK * max(uCamH - z, .05); }
 `;
 
-export const LIGHT = CLOUDS_GLSL + `
+/** the print: light to what the screen shows (a filmic curve, a lens's slight falling off toward the corners) */
+const GRADE = `
+vec3 grade(vec3 c) {
+  c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
+  c = vec3(.0016, .0028, .0017) + c * .996;                  // (the blacks lifted a little, and greenish: a print)
+  return pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+}
+`;
+export const LIGHT = CLOUDS_GLSL + GRADE + `
 uniform vec3 uSun, uEye;
 uniform sampler2DShadow uShadow;
 uniform mat4 uLightVP;
@@ -102,13 +110,16 @@ float shadowAt(vec3 wp, vec3 n) {
   return sh / 9.;
 }
 // the light the canopy lets down to height z (where the plants are thin, nearly all of it)
-float canopy(vec3 wp) { float k = smoothstep(.0, .5, wp.z); return mix(1., mix(.1, 1., k * k * (1.6 - .6 * k)), coverAt(wp.xy) * (1. - uOpen)); }
+float canopy(vec3 wp) { float k = smoothstep(.0, .5, wp.z); return mix(1., mix(.16, 1., k * (1.5 - .5 * k * k)), coverAt(wp.xy) * (1. - uOpen)); }
+uniform vec4 uLens;      // 1 / the frame's width and height (px), then its shape (the longer side over the shorter)
+uniform float uLinear;   // 1: give the light itself, to be blurred as light before it is graded (depth of field)
 vec3 tonemap(vec3 c) {
-  c *= uExposure;
-  c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, .9);   // (a little less saturated than the paint: air, glare)
-  c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
-  c = vec3(.0016, .0028, .0017) + c * .996;                  // (the blacks lifted a little, and greenish: a print)
-  return pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+  c *= uExposure * (1. - .22 * smoothstep(.55, 1.6, length((gl_FragCoord.xy * uLens.xy * 2. - 1.) * uLens.zw)));
+  // (a touch less saturated than the paint: air, glare. The brightest held back, whole, so a white petal in the sun
+  // keeps its veins and a pink one its pink; before its edges are smoothed, or the bright side would win them)
+  float l = dot(c, vec3(.2126, .7152, .0722));
+  c = mix(vec3(l), c, .97) / (1. + .55 * l);
+  return uLinear > .5 ? c : grade(c);
 }
 // gloss: a waxy sheen; trans: light through a thin leaf or petal
 // The light in a meadow is mostly light that has been through or off leaves: a shadow cast by a leaf is lit green by
@@ -118,19 +129,19 @@ vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans) {
   vec3 V = normalize(uEye - wp);
   if (dot(n, V) < 0.) n = -n;
   float sh = shadowAt(wp, n), ao = canopy(wp), nl = dot(n, uSun);
-  // (under a cloud, its shadow cast along the sun: a seventh of the sun gets through, and the sky, lit by the cloud,
+  // (under a cloud, its shadow cast along the sun: a tenth of the sun gets through, and the sky, lit by the cloud,
   // is brighter, greyer)
   float sunny = sunlitAt(wp.xy - uSun.xy / uSun.z * wp.z);
-  vec3 sun = vec3(1., .95, .86) * 2.5 * mix(.14, 1., sunny), sky = mix(vec3(.6, .66, .74) * .95, vec3(.5, .62, .8) * .58, sunny);
+  vec3 sun = vec3(1., .92, .77) * 3.3 * mix(.1, 1., sunny), sky = mix(vec3(.62, .67, .74) * 1.05, vec3(.44, .6, .86) * .62, sunny);
   vec3 leafy = vec3(.2, .34, .08) * mix(.45, 1., sunny);
   vec3 H = normalize(uSun + V);
   float spec = pow(max(dot(n, H), 0.), 36.) * gloss, fres = pow(1. - max(dot(n, V), 0.), 4.) * .15;
-  vec3 through = sun * leafy * .17;                       // (sunlight that has come through one leaf)
+  vec3 through = sun * leafy * .2;                        // (sunlight that has come through one leaf)
   vec3 direct = sun * sh + through * (1. - sh);
   float wrap = max(nl + .25, 0.) / 1.25;                  // (a thin, soft thing lit a little round its edge)
   vec3 lit = alb * (sky * (.55 + .45 * n.z) * ao
-                  + direct * (mix(max(nl, 0.), wrap, trans * .5) * mix(.35, 1., ao))
-                  + leafy * .26 * (1. - ao) * mix(.6, 1., n.z * .5 + .5));   // (bounced between the plants)
+                  + direct * (mix(max(nl, 0.), wrap, trans * .3) * mix(.35, 1., ao))
+                  + leafy * .42 * (1. - ao) * mix(.6, 1., n.z * .5 + .5));   // (bounced between the plants)
   lit += alb * alb * sun * max(-nl, 0.) * trans * 1.2 * sh * mix(.3, 1., ao);   // (lit from behind: its colour, deeper)
   return lit + sun * spec * sh * ao * .22 + sky * fres * ao;
 }
@@ -666,41 +677,43 @@ void main() {
   o = vec4(tonemap(c), 1.);
 }`;
 
-/** a soft vignette, multiplied over the frame */
-export const VIGNETTE_VS = `#version 300 es
+/** the whole frame */
+export const FRAME_VS = `#version 300 es
 in vec2 aV; out vec2 vP;
 void main() { vP = aV; gl_Position = vec4(aV, 0., 1.); }`;
-export const VIGNETTE_FS = `#version 300 es
-precision mediump float;
-in vec2 vP; uniform vec2 uAspect; out vec4 o;
-void main() { vec2 q = vP * uAspect; float v = 1. - .42 * smoothstep(.45, 1.5, length(q)); o = vec4(v, v, v, 1.); }`;
 
 /** depth of field: each pixel gathers the frame round it on a disc (a golden-angle spiral, turned a little from pixel
  *  to pixel), each sample counting if its own blur reaches this far; one behind this pixel only as far as this pixel's
  *  own blur (so what is sharp in front keeps its edge). Read from the frame's mipmaps, coarser the wider the disc, so a
- *  wide blur is smooth with few samples */
+ *  wide blur is smooth with few samples. It is the light that is blurred, and then graded, so a bright petal out of focus
+ *  stays bright */
 export const DOF_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uCol, uDep;
 uniform vec2 uPx;                   // a pixel, in texture units
 uniform float uNear, uFar, uFocus;  // the camera's planes; how far it is focused (m)
+uniform float uLinear;              // 1: what it reads is light, to be graded here
 uniform float uK, uMax;             // blur (px) per dioptre out of focus; the widest anywhere (px)
 in vec2 vP; out vec4 o;
+` + GRADE + `
 float dist(vec2 uv) { float z = texture(uDep, uv).r * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
 float coc(float d) { return min(uK * abs(1. / d - 1. / uFocus), uMax); }
 void main() {
   vec2 uv = vP * .5 + .5;
   float dc = dist(uv), cc = coc(dc);
-  vec3 sum = texture(uCol, uv).rgb; float ws = 1.;
+  vec3 sum = texture(uCol, uv).rgb * .03; float ws = .03;
+  // (the samples evenly out from the middle, each counting for the ring it stands for: enough of them near by that an
+  // edge only a little soft is smooth too)
   float lod = log2(max(1., uMax * .32)), turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832;
   for (int i = 0; i < 24; i++) {
-    float t = (float(i) + .5) / 24., r = sqrt(t) * uMax, a = float(i) * 2.39996 + turn;
+    float t = (float(i) + .5) / 24., r = t * uMax, a = float(i) * 2.39996 + turn;
     vec2 su = uv + vec2(cos(a), sin(a)) * r * uPx;
     float ds = dist(su), cs = coc(ds), c = ds > dc ? min(cs, cc) : cs;
-    float w = clamp(c - r + 1., 0., 1.);
+    float w = clamp(c - r + 1., 0., 1.) * t;
     sum += textureLod(uCol, su, min(lod, log2(max(1., c * .32)))).rgb * w; ws += w;
   }
-  o = vec4(sum / ws, 1.);
+  sum /= ws;
+  o = vec4(uLinear > .5 ? grade(sum) : sum, 1.);
 }`;
 
 /** life (life.ts): an insect or a seed, a card lying flat, its body, wings and down drawn here. Forward is +x. On a

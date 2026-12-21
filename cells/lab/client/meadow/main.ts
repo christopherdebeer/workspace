@@ -26,7 +26,7 @@ import { createRenderer, type TileView, type View } from './render';
 import { createField, FIELD_N } from './brush';
 import { createLife, LIFE_NAMES, lifeSize, SEED } from './life';
 import { createRocks, topAt, under } from './rocks';
-import { cloudsAt, frontWarp, sunlitAt, WEATHER } from './weather';
+import { cloudsAt, frontWarp, smooth, sunlitAt, WEATHER } from './weather';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
@@ -438,7 +438,7 @@ else {
     // (the clouds, and the eye opening up under them over a couple of seconds, closing down again in the sun quicker)
     const cloud = cloudsAt(time);
     sunny = sunInView(cloud, rect);
-    const want = 1.05 + .6 * (1 - sunny);
+    const want = (.9 + .75 * (1 - sunny)) * (.76 + .24 * smooth(.4, 1.3, zoomOf()));   // (closer, more of what it sees is bright petals)
     exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
     try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure, focus, aperture }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }

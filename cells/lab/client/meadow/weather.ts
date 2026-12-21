@@ -4,7 +4,7 @@
  *
  * - Clouds: a noise about 7 m across, drifting in the wind of the upper air (its own direction, not the meadow's),
  *   thresholded by how much of the sky is covered; a cloud's shadow has a soft edge, a hand or two across.
- * - Under a cloud the sun is mostly gone (about a seventh of it gets through), and the sky, lit by the cloud, is a
+ * - Under a cloud the sun is mostly gone (about a tenth of it gets through), and the sky, lit by the cloud, is a
  *   little brighter and cooler.
  * - The eye adjusts: the exposure rises under a cloud over a couple of seconds, and falls again in the sun.
  *

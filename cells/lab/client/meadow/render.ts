@@ -4,7 +4,7 @@
  * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map. Close to the plants, the
  * frame is drawn off screen and then blurred by its depth (depth of field), focused on the flowers.
  */
-import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, VIGNETTE_FS, VIGNETTE_VS, DOF_FS } from './shaders';
+import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { LIFE } from './life';
 import { bakeWings, WING_N } from './wings';
@@ -62,7 +62,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(`meadow program: ${gl.getProgramInfoLog(p)}`);
     return p;
   };
-  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), petal: compile(PETAL_VS, PETAL_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), vignette: compile(VIGNETTE_VS, VIGNETTE_FS), dof: compile(VIGNETTE_VS, DOF_FS) };
+  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), petal: compile(PETAL_VS, PETAL_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), dof: compile(FRAME_VS, DOF_FS) };
 
   // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
   // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
@@ -162,7 +162,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const members = (bk: string) => { const [bi, bj] = bk.split(',').map(Number); return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => `${bi * 2 + a},${bj * 2 + b}`); };
   const groundVao = gl.createVertexArray()!; gl.bindVertexArray(groundVao);
   const qb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quad), gl.STATIC_DRAW);
-  for (const p of [programs.ground, programs.vignette]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
+  for (const p of [programs.ground, programs.dof]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
   gl.bindVertexArray(null);
 
   // ── the butterflies' wings (wings.ts): six maps of distances, baked with the first insects ──
@@ -228,19 +228,22 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   // ── depth of field: the frame drawn into an antialiased framebuffer, resolved into a colour texture (with mipmaps)
   // and a depth texture, then blurred onto the screen ──
   const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+  // (in light, not in what the screen shows, where the GPU can draw to floats: 11 bits a channel, as big as the 8-bit
+  // one, or 16)
+  const colour = gl.getExtension('EXT_color_buffer_float') ? gl.R11F_G11F_B10F : gl.getExtension('EXT_color_buffer_half_float') ? gl.RGBA16F : gl.RGBA8, hdr = colour !== gl.RGBA8;
   const msFb = gl.createFramebuffer()!, rsFb = gl.createFramebuffer()!;
   let msCol: WebGLRenderbuffer | null = null, msDep: WebGLRenderbuffer | null = null, colTex: WebGLTexture | null = null, depTex: WebGLTexture | null = null, tw = 0, th = 0;
   const targets = (w: number, h: number) => {
     if (w === tw && h === th) return;
     for (const b of [msCol, msDep]) if (b) gl.deleteRenderbuffer(b);
     for (const t of [colTex, depTex]) if (t) gl.deleteTexture(t);
-    msCol = gl.createRenderbuffer()!; gl.bindRenderbuffer(gl.RENDERBUFFER, msCol); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, w, h);
+    msCol = gl.createRenderbuffer()!; gl.bindRenderbuffer(gl.RENDERBUFFER, msCol); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, colour, w, h);
     msDep = gl.createRenderbuffer()!; gl.bindRenderbuffer(gl.RENDERBUFFER, msDep); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, msFb);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, msCol); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, msDep);
     gl.activeTexture(gl.TEXTURE3);
     colTex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, colTex);
-    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, colour, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.activeTexture(gl.TEXTURE4);
@@ -354,6 +357,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const LVP = mul(ortho(lx0, lx1, ly0, ly1, lz0 - .05, lz1 + .05), LV);
       const pixK = 2 * Math.tan(fovy / 2) / H;
 
+      // is it to be blurred (the widest blur anywhere, between the ground and the tallest plants, at least about a pixel)?
+      // Then it is drawn off screen
+      const focusD = Math.max(.05, camH - f.focus), K = f.aperture * H / (2 * Math.tan(fovy / 2));
+      const blur = Math.min(H * .016, Math.max(K * Math.abs(1 / camH - 1 / focusD), K * Math.abs(1 / Math.max(.05, camH - .7) - 1 / focusD)));
+      const dof = f.aperture > 0 && blur / (H / Math.max(1, canvas.clientHeight || H)) >= 2.2;   // (over about two points on the screen: closer than about 1.4 m)
+      lastBlur = dof ? blur : 0;
+
       const common = (p: WebGLProgram, vp: M4, shadow: boolean) => {
         gl.useProgram(p);
         gl.uniformMatrix4fv(u(p, 'uVP'), false, vp);
@@ -363,7 +373,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / camH : pixK); gl.uniform1f(u(p, 'uCamH'), camH);
         gl.uniform1f(u(p, 'uLodPx'), pixK); gl.uniform1f(u(p, 'uPetalPx'), 22 * Math.pow(Math.max(1, camH / 1.5), 1.5));
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
-        gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
+        gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform1f(u(p, 'uLinear'), dof && hdr ? 1 : 0); gl.uniform4f(u(p, 'uLens'), 1 / W, 1 / H, Math.max(1, aspect), Math.max(1, 1 / aspect)); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), groundR);
         gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
       };
@@ -412,12 +422,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       pass(LVP, true);
-      // the frame (off screen, if it is to be blurred: the widest blur anywhere, between the ground and the tallest
-      // plants, at least about a pixel)
-      const focusD = Math.max(.05, camH - f.focus), K = f.aperture * H / (2 * Math.tan(fovy / 2));
-      const blur = Math.min(H * .016, Math.max(K * Math.abs(1 / camH - 1 / focusD), K * Math.abs(1 / Math.max(.05, camH - .7) - 1 / focusD)));
-      const dof = f.aperture > 0 && blur / (H / Math.max(1, canvas.clientHeight || H)) >= 2.2;   // (over about two points on the screen: closer than about 1.4 m)
-      lastBlur = dof ? blur : 0;
+      // the frame
       if (dof) targets(W, H);
       gl.bindFramebuffer(gl.FRAMEBUFFER, dof ? msFb : null); gl.viewport(0, 0, W, H);
       gl.clearColor(.02, .025, .015, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -433,17 +438,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, colTex); gl.generateMipmap(gl.TEXTURE_2D);
         gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, depTex); gl.activeTexture(gl.TEXTURE0);
         const p = programs.dof; gl.useProgram(p);
-        gl.uniform1i(u(p, 'uCol'), 3); gl.uniform1i(u(p, 'uDep'), 4); gl.uniform2f(u(p, 'uPx'), 1 / W, 1 / H);
+        gl.uniform1i(u(p, 'uCol'), 3); gl.uniform1f(u(p, 'uLinear'), hdr ? 1 : 0); gl.uniform1i(u(p, 'uDep'), 4); gl.uniform2f(u(p, 'uPx'), 1 / W, 1 / H);
         gl.uniform1f(u(p, 'uNear'), .05); gl.uniform1f(u(p, 'uFar'), camH + .5); gl.uniform1f(u(p, 'uFocus'), focusD);
         gl.uniform1f(u(p, 'uK'), K); gl.uniform1f(u(p, 'uMax'), blur);
         gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++;
       }
-      // the vignette, multiplied
-      gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
-      gl.useProgram(programs.vignette); gl.uniform2f(u(programs.vignette, 'uAspect'), Math.max(1, aspect), Math.max(1, 1 / aspect));
-      gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6);
-      gl.disable(gl.BLEND); gl.bindVertexArray(null);
-      return draws + 1;
+      gl.bindVertexArray(null);
+      return draws;
     },
     /** a screen point (CSS px from the top left) on the plane at height z */
     unproject(view: View, px: number, py: number, cssW: number, cssH: number, z = .3): [number, number] {

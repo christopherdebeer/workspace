@@ -77,13 +77,16 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 ## The light
 
-- A high sun from the upper left, with real shadows (a shadow map): a cosmos shades the clover under it, and a petal shades the one under it.
+- A high, warm sun from the upper left, over five times as strong as the blue sky filling its shadows, with real shadows (a shadow map): a cosmos shades the clover under it, and a petal shades the one under it.
 - The deeper into the meadow, the less light reaches: the gaps between the plants go dark, so the flowers stand out against them. Where the plants are thin (a clearing), the light reaches the ground.
 - **Light through leaves:** most of the light in a meadow has been through a leaf or off one.
   - A shadow cast by a leaf is not black: it is lit green by the light coming through the leaf.
   - Deep in the plants the light is green, bounced between them, so the gaps are dark but not black.
   - A thin leaf or petal lit from behind glows in its own colour, and a thin thing is lit a little round its edge.
-- **Colour:** a little less saturated than the paint, as in air and glare, then graded like a print: the blacks lifted a little and greenish, and a vignette darkening the corners.
+- **Exposure and colour:**
+  - The brightest light is held back by its brightness, not channel by channel, so a white petal in full sun keeps its veins and a pink one its pink. Then a filmic curve, a touch less saturation than the paint (air, glare), and the blacks lifted a little and greenish, like a print.
+  - The corners fall off by at most a fifth of the light, as in a lens.
+  - Close up, where bright petals fill more of the screen, the exposure closes down by up to a quarter.
 - **Shadows from beyond the screen:** the plants up-sun of the screen are drawn into the shadow map too (as far as the tallest throws a shadow, about 45 cm), so the shadows at the edge are whole.
 - Petals:
   - each petal is tilted a little its own way and catches the light differently;
@@ -94,15 +97,15 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 - **Depth of field:** close to the plants (nearer than about 1.4 m) the picture is focused on the flowers, the way an eye or a lens is, and what is far below or close above them is soft. The page focuses on the taller flowers (the top fifth) near the middle of the screen, or under a brushing finger, or on the ground cover where there are none. It looks four times a second, and the focus eases there over about a third of a second.
   - The blur follows a lens about 5 mm across (`dof`). At the closest, the ground under the flowers is blurred by about 14 points.
   - Each pixel gathers the frame on a disc round it, a sample counting only where its own blur would reach that pixel. A sample from behind counts only as far as the pixel's own blur, so a sharp flower keeps its edge against a soft ground, and a soft one in front spreads over a sharp one.
-  - It reads from the frame's mipmaps, so a wide blur stays smooth with few samples. Standing further back it is not drawn at all.
+  - It is the light that is blurred, before the filmic curve (the frame is drawn off screen in 11-bit floats, where the GPU can), so a bright petal out of focus stays bright and glows into the dark round it.
+  - The samples lie evenly outward from the middle, so an edge only a little soft gets enough of them to be smooth. It reads from the frame's mipmaps, so a wide blur stays smooth with few samples. Standing further back it is not drawn at all.
 - **Fine detail fades out** (to its average colour) as it shrinks to less than a pixel, so it shimmers neither close up nor standing back.
-- A filmic tone curve.
 
 ## The weather
 
 - **Clouds drift over** (from the upper left, slowly: about 15 cm a second, so a shadow's edge takes the best part of ten seconds to cross the screen), their shadows running across the meadow. They are one field over the ground (noise in three octaves, a few metres across), cut at a level that leaves as much of the ground in shade as the sky is covered: about a third on a fair day (the default).
-- **A cloud's shadow** has a soft edge, a hand or two across. In it about a seventh of the sun gets through, and the sky, lit by the cloud, is brighter and greyer: the light comes evenly from all over, the plants' shadows go, and the colours soften and cool. The light coming green through the leaves and bounced between them goes down with the sun.
-- **The eye adjusts:** the page works out the same clouds as the GPU (the same noise, in JavaScript) and how much of the ground in view is in sun, the middle counting most. Under a cloud the exposure opens up over a couple of seconds; back in the sun it closes down again quicker.
+- **A cloud's shadow** has a soft edge, a hand or two across. In it about a tenth of the sun gets through, and the sky, lit by the cloud, is brighter and greyer: the light comes evenly from all over, the plants' shadows go, and the colours soften and cool. The light coming green through the leaves and bounced between them goes down with the sun.
+- **The eye adjusts:** the page works out the same clouds as the GPU (the same noise, in JavaScript) and how much of the ground in view is in sun, the middle counting most. Under a cloud the exposure opens up by up to four fifths over a couple of seconds; back in the sun it closes down again quicker.
 - **A visit opens in the sun:** the clouds start where seed 1's first moments are sunny; the first shadow comes over after about 12 seconds.
 - `weather`: `clear` (no clouds), `fair` (the default, about a third), `cloudy` (about half), `overcast` (all), or how much of the sky is covered, 0 … 1.
 
