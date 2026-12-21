@@ -95,6 +95,12 @@
     "file": "v-bee.jpg"
    },
    {
+    "name": "follow",
+    "title": "Following a bumblebee",
+    "caption": "`follow=bumblebee` (or tap one): the screen goes with it, a metre over the meadow, the focus on it and the flowers further down soft",
+    "file": "v-follow.jpg"
+   },
+   {
     "name": "insects",
     "title": "Insects at their own size",
     "caption": "a wildflower bed in landscape, the insects at their own size: a white basking on a white cosmos (left), bees on the golden daisies",

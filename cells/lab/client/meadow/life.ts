@@ -31,6 +31,8 @@ export const LIFE_NAMES = ['bee', 'bumblebee', 'hoverfly', 'white', 'blue', 'cop
 type V3 = [number, number, number];
 interface Head { x: number; y: number; z: number; size: number; n: V3; sp: number; pl: [number, number, number, number]; like: number[] }
 interface Bug {
+  /** which one (for following it) */
+  id: number;
   kind: number; p: V3; v: V3; heading: number; size: number; seed: number;
   state: 'fly' | 'perch' | 'hover' | 'leave' | 'flee';
   target: Head | null; perch: Head | null; attach: number; timer: number;
@@ -65,6 +67,8 @@ const KINDS: Record<number, { size: number; speed: number; lift: number; like: n
   [SEED]: { size: .0075, speed: 0, lift: 0, like: [] },
 };
 const butterfly = (k: number) => k >= WHITE && k <= COPPER;
+/** how big each kind is (half its length, metres) */
+export const lifeSize = (k: number) => KINDS[k].size;
 
 export interface LifeFrame {
   time: number; dt: number;
@@ -83,6 +87,9 @@ export function createLife(seed: number) {
   const r: Rand = seeded(seed * 7919 + 17);
   const tiles = new Map<string, Head[]>();
   const bugs: Bug[] = [];
+  /** the one being followed (the camera with it): it isn't sent off when there are too many, and leaving it flies on
+   *  across the meadow until it finds a flower */
+  let held = -1, nextId = 0;
   let since = 0, spawnWait = 0, lastFinger: [number, number] | null = null, wantedAt = -1, want: ReturnType<typeof wanted> | null = null;
   const out = new Float32Array(64 * LIFE);
 
@@ -126,7 +133,7 @@ export function createLife(seed: number) {
     return [h.x + n[0] * lift + t1[0] * c + t2[0] * s, h.y + n[1] * lift + t1[1] * c + t2[1] * s, h.z + n[2] * lift + t1[2] * c + t2[2] * s];
   };
   const make = (kind: number, p: V3): Bug => ({
-    kind, p, v: [0, 0, 0], heading: r() * 6.283, size: KINDS[kind].size * (.9 + .2 * r()), seed: r(),
+    id: nextId++, kind, p, v: [0, 0, 0], heading: r() * 6.283, size: KINDS[kind].size * (.9 + .2 * r()), seed: r(),
     state: 'fly', target: null, perch: null, attach: 0, timer: 0, ca: r() * 6.283, cr: .3 * r(), wing: 1, phase: r() * 6.283, glide: 0, goal: [...p],
     left: null, leftP: [...p], leaveK: 0,
   });
@@ -172,7 +179,7 @@ export function createLife(seed: number) {
       const need: [number, number][] = [[BEE, want[BEE]], [BUMBLE, want[BUMBLE]], [HOVER, want[HOVER]], [-1, want.butterflies], [SEED, want[SEED]]];
       for (const [k, n] of need) {
         const h = have[k] ?? 0;
-        if (h > n) { const b = bugs.find((x) => (butterfly(x.kind) ? -1 : x.kind) === k && x.state !== 'leave' && x.state !== 'perch'); if (b) { b.state = 'leave'; b.target = null; b.perch = null; } }
+        if (h > n) { const b = bugs.find((x) => (butterfly(x.kind) ? -1 : x.kind) === k && x.state !== 'leave' && x.state !== 'perch' && x.id !== held); if (b) { b.state = 'leave'; b.target = null; b.perch = null; } }
         if (h >= n || (spawnWait > 0 && k !== SEED && since > 1.5)) continue;
         const kind = k === -1 ? [WHITE, BLUE, COPPER][Math.floor(r() * 3)] : k;
         // (at the start, already here, on the flowers or in the air; after, coming in from beyond the edge: the
@@ -236,7 +243,12 @@ export function createLife(seed: number) {
         }
         // where it is going
         let goal: V3, speed = K.speed, accel = 3.5;
-        if (b.state === 'leave') {
+        if (b.state === 'leave' && b.id === held) {
+          // (followed, the screen goes with it: it flies on the way it is heading, looking for a flower)
+          goal = [b.p[0] + Math.cos(b.heading), b.p[1] + Math.sin(b.heading), Math.min(top, .3)];
+          b.timer -= dt;
+          if (b.timer <= 0) { b.timer = .7; b.target = pick(b, inView, .5); if (b.target) b.state = 'fly'; }
+        } else if (b.state === 'leave') {
           const cx = (rect[0] + rect[2]) / 2, cy = (rect[1] + rect[3]) / 2, a = Math.atan2(b.p[1] - cy, b.p[0] - cx);
           goal = [b.p[0] + Math.cos(a), b.p[1] + Math.sin(a), Math.min(top, .45)];
         } else if (b.state === 'hover') {
@@ -283,7 +295,7 @@ export function createLife(seed: number) {
       // ── gone beyond the edge, or too many ──
       const far = [rect[0] - .35, rect[1] - .35, rect[2] + .35, rect[3] + .35];
       for (let i = bugs.length - 1; i >= 0; i--) { const p = bugs[i].p; if (p[0] < far[0] || p[0] > far[2] || p[1] < far[1] || p[1] > far[3]) bugs.splice(i, 1); }
-      while (bugs.length > 64) bugs.shift();
+      while (bugs.length > 64) bugs.splice(bugs[0].id === held ? 1 : 0, 1);
 
       let n = 0;
       for (const b of bugs) {
@@ -297,6 +309,16 @@ export function createLife(seed: number) {
         n++;
       }
       return { data: out, count: n };
+    },
+    /** where each is drawn (on a flower: where it sits on it), for finding the one tapped */
+    list(): { id: number; kind: number; p: V3 }[] {
+      return bugs.map((b) => ({ id: b.id, kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]] as V3 }));
+    },
+    /** follow this one (-1: none); where it is now, or null once it has gone */
+    hold(id: number) { held = id; },
+    where(id: number): { kind: number; p: V3 } | null {
+      const b = bugs.find((x) => x.id === id);
+      return b ? { kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]] } : null;
     },
     /** how many of each, and how many on a flower */
     census() {

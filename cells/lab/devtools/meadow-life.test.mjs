@@ -57,4 +57,26 @@ assert.ok(s0.length > 0 && moved.reduce((s, v) => s + v, 0) / Math.max(1, moved.
 // same meadow, same moves, same life
 const A1 = world(bed.x, bed.y), A2 = world(bed.x, bed.y);
 assert.deepEqual([...A1.step(3).data], [...A2.step(3).data], 'deterministic');
-console.log(`meadow life ok: a wildflower bed ${insects(cb)} insects (${cb.perched} on flowers), grassland ${insects(cg)}; seeds ${s0.length}`);
+// followed (the screen going with it): it stays, going from flower to flower
+let followed = '';
+{
+  const life = createLife(1), have = new Set(), cam = [bed.x, bed.y];
+  const grow = (rect) => { for (let i = Math.floor((rect[0] - .3) / T); i <= Math.floor((rect[2] + .3) / T); i++) for (let j = Math.floor((rect[1] - .3) / T); j <= Math.floor((rect[3] + .3) / T); j++) if (!have.has(`${i},${j}`)) { have.add(`${i},${j}`); life.addTile(`${i},${j}`, growMeadow(1, [i * T, j * T, (i + 1) * T, (j + 1) * T], 1, [i, j])); } };
+  let time = 0, rect = [cam[0] - .3, cam[1] - .55, cam[0] + .3, cam[1] + .55];
+  const go = (s) => { for (let t = 0; t < s; t += dt) { rect = [cam[0] - .3, cam[1] - .55, cam[0] + .3, cam[1] + .55]; grow(rect); life.step({ time, dt, rect, camH: 1, finger: [0, 0, 0, 0], wind: 1, windDir: [1, 0], lean: () => [0, 0] }); time += dt; if (id >= 0) { const w = life.where(id); if (w) { const k = 1 - Math.exp(-dt * 2.2); cam[0] += (w.p[0] - cam[0]) * k; cam[1] += (w.p[1] - cam[1]) * k; } } } };
+  let id = -1; go(3);
+  const bee = life.list().filter((b) => b.kind < 3).sort((a, b) => Math.hypot(a.p[0] - cam[0], a.p[1] - cam[1]) - Math.hypot(b.p[0] - cam[0], b.p[1] - cam[1]))[0];
+  id = bee.id; life.hold(id);
+  const from = [...cam]; let landed = 0, was = '';
+  for (let k = 0; k < 120; k++) {
+    go(.5);
+    const w = life.where(id); assert.ok(w, `still there after ${(k + 1) * .5} s`);
+    const st = life.census().at.find((a, i) => life.list()[i].id === id);
+    if (st[4] === 'perch' && was !== 'perch') landed++;
+    was = st[4];
+  }
+  const went = Math.hypot(cam[0] - from[0], cam[1] - from[1]);
+  assert.ok(landed >= 3, `followed, it goes from flower to flower (${landed})`);
+  followed = `followed for 60 s: landed ${landed} times, ${went.toFixed(2)} m`;
+}
+console.log(`meadow life ok: a wildflower bed ${insects(cb)} insects (${cb.perched} on flowers), grassland ${insects(cg)}; seeds ${s0.length}; ${followed}`);

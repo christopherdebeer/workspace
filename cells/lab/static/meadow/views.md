@@ -28,6 +28,7 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ## Life
 
 ![A bee at work: close over the wildflowers: a honeybee working a scarlet round (top middle); an old cosmos browning, top right](v-bee.jpg)
+![Following a bumblebee: `follow=bumblebee` (or tap one): the screen goes with it, a metre over the meadow, the focus on it and the flowers further down soft](v-follow.jpg)
 ![Insects at their own size: a wildflower bed in landscape, the insects at their own size: a white basking on a white cosmos (left), bees on the golden daisies](v-insects.jpg)
 
 ## The weather

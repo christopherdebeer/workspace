@@ -5,6 +5,7 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 - **Brush** through it with a finger (or drag with a mouse): the plants part around your fingertip, are dragged a little after it, and spring back once you have passed, the grass closing over the gap.
 - **Two fingers** wander over it (the ground under them stays under them, and a flick glides on) and **pinch** to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. It goes on as far as you go.
 - **Double-tap** (or double-click, or press `g`) to send a gust: its front sets off just upwind of the screen and sweeps across it about half a second later.
+- **Tap an insect** (or a seed) to follow it: the screen goes after it, easing down to a metre over the meadow if higher, focused on it. Tap anywhere else to let it go; wandering with two fingers lets it go too.
 - **Brushing away from the middle** of the screen drifts the meadow gently that way: not at all in the middle third, then smoothly faster the further out, up to about a sixth of the view a second at the very edge. It eases in and out, so you can brush your way across the meadow.
 - With a mouse: drag to brush, right-drag (or shift-drag) to wander, scroll to zoom (a trackpad's two-finger scroll wanders, its pinch zooms); passing over stirs the plants a little. Arrow keys walk, `+` and `−` zoom.
 
@@ -155,11 +156,13 @@ Insects work the flowers, and seeds drift over on the wind.
 - **Riding the flower:** a bee on a flower is given the flower's plant, and the GPU moves it with the same sway and touch as the head, so it rides the flower exactly. Arriving and leaving, it is blended between its own path and the swaying head.
 - **A finger** brushing near puts them up: they scatter away from it, and come back to the flowers after. It stirs the seeds as it passes.
 - **Drawn:** one card each, with the body, wings, eyes and down drawn in the fragment shader, all in one draw (and one more into the shadow map, so they cast shadows). A bee's wings are a faint blur while flying, folded over its back when it sits. A butterfly's wings narrow as they rise, and catch the light differently as they tilt. A seed's fine rays fade to their average when they are closer together than a pixel.
+- **Followed** (tapped): the screen eases after it (a third of a metre's lag at a bee's pace), the focus on it. It is never the one sent off when there are too many; when there is no flower for it in view it flies on the way it is heading and the screen goes with it, until it finds one. A tap off it lets it go (but a tap that turns out to be the first of a double tap, for a gust, doesn't). If it is lost all the same, the screen says so and stays. `follow=bee` (or another kind) follows the nearest of that kind from the start.
 - **Time held** (`still`): they are let live five seconds first, so a picture finds them about their business.
 - `life=0` leaves them out.
 
 ![A bee at work](meadow/v-bee.jpg)
 ![Insects at their own size](meadow/v-insects.jpg)
+![Following a bumblebee](meadow/v-follow.jpg)
 
 ## How it's drawn
 
@@ -194,6 +197,7 @@ Insects work the flowers, and seeds drift over on the wind.
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
 | `life` | `0`: no insects or seeds |
+| `follow` | `bee`, `bumblebee`, `hoverfly`, `white`, `blue`, `copper` or `seed`: follow the nearest of that kind |
 | `gust` | seconds: a gust was sent that long before (for pictures) |
 | `dof` | the lens's aperture in mm: how shallow the depth of field is (default 5; `0`: none) |
 | `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |
