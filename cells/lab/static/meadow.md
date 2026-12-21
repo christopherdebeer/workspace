@@ -78,7 +78,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 ## How it's drawn
 
-- **WebGL 2**, three instanced draws for each tile, over its ground, first from the sun into the shadow map and then into the frame (so at the default height on a phone, about 150 draws a frame):
+- **WebGL 2**, three instanced draws for each tile, over its ground, first from the sun into the shadow map and then into the frame (so at the default height on a phone, some 200 draws a frame):
   - **blades:** a curve with a width, for grass, needles, stems and leaflets;
   - **leaves:** a bent card with its outline and veins drawn in the fragment shader;
   - **flowers:** a cupped disc drawn petal by petal in the fragment shader, with overlapping petals in an order, the higher shading the lower.
@@ -87,7 +87,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 - **Tiles:** the meadow is grown in tiles of 25 cm as they come into view, a couple a frame, nearest first, then a ring further out ahead of a drag. Tiles far behind are let go.
   - Each tile is seeded by the meadow's seed and where it is, so it grows the same whenever you come back to it.
   - The drifts are one noise over the whole meadow, so they run on across the tiles without a seam.
-  - Only the tiles in view are drawn. Looking straight down, nothing rooted beyond the edge of the ground in view reaches into it (a stem leans outward as it rises), so the margin is only what the wind and the leaves reach.
+  - Only the tiles in view are drawn, with a margin of 16 cm. Looking straight down, an upright stem rooted beyond the edge leans out of view as it rises; but grass and the arching sprigs reach sideways (up to about 25 cm), so the margin takes in most of that. A rare long sprig can still appear at the edge as its tile comes in.
 - **In view:** a phone at the default height sees about 1.1 m by 0.5 m: some 16,000 blades, 11,000 leaves and 1,700 flowers drawn.
   - Standing back is capped at about 3 m² of ground in view, whatever the screen's shape.
   - From above 1.9 m, plainer meshes (fewer segments to a blade, a leaf and a flower) are drawn.

@@ -92,12 +92,12 @@ else {
     R!.addTile(keyOf(i, j), m);
     counts.set(keyOf(i, j), { blades: m.nBlades, leaves: m.nLeaves, heads: m.nHeads, census: m.census });
   }
-  /** this frame's tiles: the missing nearest grown (all of them when nothing is drawn yet, or time is held). (Nothing
-   *  rooted beyond the edge of the ground in view reaches into it, looking straight down: a stem leans outward as it
-   *  rises; so the margin is only for what the wind and the leaves reach.) */
+  /** this frame's tiles: the missing nearest grown (all of them when nothing is drawn yet, or time is held). (Looking
+   *  straight down, an upright stem rooted beyond the edge leans out of view as it rises; but grass and the arching
+   *  sprigs reach sideways, up to about 25 cm, so the margin takes in most of that.) */
   function tilesNow() {
-    const rect = groundRect(), want = tilesFor(rect, .08), missing = want.filter((t) => !R!.hasTile(t.key));
-    const casters = tilesFor(casterRect(rect), .08), missingC = casters.filter((t) => !R!.hasTile(t.key));
+    const rect = groundRect(), want = tilesFor(rect, .16), missing = want.filter((t) => !R!.hasTile(t.key));
+    const casters = tilesFor(casterRect(rect), .16), missingC = casters.filter((t) => !R!.hasTile(t.key));
     const budget = still || missing.length === want.length ? missing.length : 2;
     missing.slice(0, budget).forEach((t) => grow(t.i, t.j));
     if (still) missingC.forEach((t) => grow(t.i, t.j));
