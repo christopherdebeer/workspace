@@ -130,6 +130,37 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 ![Overcast](meadow/v-overcast.jpg)
 
+## The hour and the exposure
+
+It is always day unless asked. `time` moves it on: `golden`, `dusk`, or the hour, 12 to 22 (day until 15:00, golden hour at 19:30, dusk from 21:00, going over smoothly between; `light.ts`).
+
+- **Golden hour:** the sun down to about 33° from 57°, yellow, its shadows longer and softer at their edges.
+- **Dusk:** the sun is gone. What is left is the sky, and a soft glow from where it went down.
+- **The sun stays in its quarter of the sky** as it sinks, up and to the left, which the flowers are turned to. The longest shadows are let go beyond a metre.
+- **Exposure:** a second thing, beside how much light there is: what the picture is metered for.
+  - `exposure=eye`: it opens up in a dim light until the leaves can be seen. Day is so.
+  - `exposure=flowers`: the flowers are set right, and whatever is darker than a petal is let fall toward black. It goes by a colour's strongest part, not its brightness, or the blue flowers would go with the leaves. Dusk is mostly so.
+  - A number makes it that many stops brighter (or, below 0, darker) than the hour's own.
+
+![Golden hour](meadow/v-golden.jpg)
+![Dusk](meadow/v-dusk.jpg)
+![Dusk, as the eye has it](meadow/v-dusk-eye.jpg)
+
+## From the side
+
+The meadow is made to be seen from straight above. `tilt` (degrees, up to 80) is a way out of that, to explore: the camera swings down round what it is looking at, as far from it as it was, looking north across the flowers (`camera.ts`). At 0 every picture is what it was.
+
+- **It turns about** the insect followed, or the flower asked for, or mid-height in the plants, and focuses along the line of sight on whichever flower is nearest there.
+- **How far:** until the top of the screen meets the ground, or about 4 m² of ground is in view. Past that the meadow goes over into a soft drawn backdrop.
+- **What holds up:** the petals, stems and leaves, which were solid all along. **What doesn't:** the insects, flat drawings lifted a little above their flower. A butterfly with its wings spread passes; a bee is a cutout. Flat ground isn't noticed.
+- **What it costs:** in a software renderer a frame at 45° takes about a quarter longer, at 70° about twice as long.
+
+![Tilted](meadow/v-tilt-45.jpg)
+![Across the flowers at dusk](meadow/v-tilt-dusk.jpg)
+![A butterfly from the side](meadow/v-tilt-butterfly.jpg)
+
+`tune` puts three sliders on the screen, for the hour, the exposure and the tilt, and keeps the address in step with them.
+
 ## The wind
 
 - **One wind field over the meadow:** a steady push, with gusts that drift downwind across it at half a metre a second, swelling and easing gradually, and a little cross-wind. Its direction wanders slowly.
@@ -265,8 +296,12 @@ And the flowers (`flower=`), each the best of its kind near the start:
 | `gust` | seconds: a gust was sent that long before (for pictures) |
 | `dof` | the lens's aperture in mm: how shallow the depth of field is (default 2.5; `0`: none) |
 | `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |
+| `time` | `day` (default), `golden`, `dusk`, or the hour, 12 … 22 |
+| `exposure` | `eye`, `flowers`, or stops brighter or darker (−4 … 3; default: the hour's own) |
+| `tilt` | degrees from straight down, 0 (default) … 80 |
+| `tune` | sliders for those three |
 | `preview` | the lab index's quiet card |
 
 ![Another meadow](meadow/v-seed7.jpg)
 
-Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds and gusts, `rocks.ts` its rocks, `wings.ts` maps the butterflies' wings, `blooms.ts` sculpts the petals and centres, `leaves.ts` the leaves, `pace.ts` keeps the resolution, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-petals.test.mjs`, `node cells/lab/devtools/meadow-wings.test.mjs`, `node cells/lab/devtools/meadow-pace.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.
+Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds and gusts, `light.ts` the hour and the exposure, `camera.ts` where it is seen from, `rocks.ts` its rocks, `wings.ts` maps the butterflies' wings, `blooms.ts` sculpts the petals and centres, `leaves.ts` the leaves, `pace.ts` keeps the resolution, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-petals.test.mjs`, `node cells/lab/devtools/meadow-wings.test.mjs`, `node cells/lab/devtools/meadow-pace.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`, `node cells/lab/devtools/meadow-camera.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.

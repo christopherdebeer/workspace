@@ -6,11 +6,13 @@
  */
 import { BAKE_FS, BAKE_VS, bakeBlooms, bakePairs } from './blooms';
 import { LEAF_BAKE_FS, LEAF_KINDS, LEAF_MAP, LEAF_SORTS, LEAF_WIDTH } from './leaves';
-import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_HALF_FS, DOF_TILE_FS, DOF_GATHER_FS, DOF_FS } from './shaders';
+import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, BEYOND_FS, BEYOND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_HALF_FS, DOF_TILE_FS, DOF_GATHER_FS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { LIFE } from './life';
 import { bakeWings, WING_N } from './wings';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
+import { cameraOf, farOf, nearestOf, onPlane, runsOn, type View } from './camera';
+import type { Light } from './light';
 
 type M4 = Float32Array;
 const mul = (a: M4, b: M4): M4 => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
@@ -28,7 +30,6 @@ const perspective = (fovy: number, aspect: number, n: number, f: number): M4 => 
 const ortho = (l: number, r: number, b: number, t: number, n: number, f: number): M4 =>
   new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (f - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(f + n) / (f - n), 1]);
 
-export interface View { width: number; height: number; centre: [number, number]; camH: number; fovy: number }
 /** a tile in view: its key, its ground [x0, y0, x1, y1], how much its plants cover the ground at its corners
  *  (x0y0, x1y0, x0y1, x1y1) */
 export interface TileView { key: string; rect: [number, number, number, number]; cover: [number, number, number, number] }
@@ -37,16 +38,16 @@ export interface Frame {
   time: number; wind: number; windDir: [number, number]; finger: [number, number, number, number];
   /** the clouds (weather.ts): their offset (x, y) and how much of the sky they cover */
   cloud: [number, number, number];
-  /** the eye's exposure: higher under a cloud */
-  exposure: number;
+  /** the hour's light (light.ts) */
+  light: Light;
+  /** the eye's exposure: higher under a cloud; and what it is for (0 the eye … 1 the flowers) */
+  exposure: number; key: number;
   /** a gust sent (weather.ts frontsAt): when, where its front set off along the wind, how strong (0: none) */
   gust: [number, number, number];
-  /** depth of field: the height it is focused at (m), and the lens's aperture (m across; 0: none) */
+  /** depth of field: how deep in the view it is focused (m), and the lens's aperture (m across; 0: none) */
   focus: number; aperture: number;
 }
 
-/** the sun: high, from the upper left of the frame */
-export const SUN = norm([-.42, .5, 1]);
 export const SHADOW_SIZE = 2048;
 
 export function createRenderer(canvas: HTMLCanvasElement) {
@@ -64,7 +65,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(`meadow program: ${gl.getProgramInfoLog(p)}`);
     return p;
   };
-  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), petal: compile(PETAL_VS, PETAL_FS), ground: compile(GROUND_VS, GROUND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), dof: compile(FRAME_VS, DOF_FS), dofHalf: compile(FRAME_VS, DOF_HALF_FS), dofTile: compile(FRAME_VS, DOF_TILE_FS), dofGather: compile(FRAME_VS, DOF_GATHER_FS) };
+  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), petal: compile(PETAL_VS, PETAL_FS), ground: compile(GROUND_VS, GROUND_FS), beyond: compile(BEYOND_VS, BEYOND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), dof: compile(FRAME_VS, DOF_FS), dofHalf: compile(FRAME_VS, DOF_HALF_FS), dofTile: compile(FRAME_VS, DOF_TILE_FS), dofGather: compile(FRAME_VS, DOF_GATHER_FS) };
 
   // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
   // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
@@ -166,7 +167,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const members = (bk: string) => { const [bi, bj] = bk.split(',').map(Number); return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => `${bi * 2 + a},${bj * 2 + b}`); };
   const groundVao = gl.createVertexArray()!; gl.bindVertexArray(groundVao);
   const qb = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quad), gl.STATIC_DRAW);
-  for (const p of [programs.ground, programs.dof, programs.dofHalf, programs.dofTile, programs.dofGather]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
+  for (const p of [programs.ground, programs.beyond, programs.dof, programs.dofHalf, programs.dofTile, programs.dofGather]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
   gl.bindVertexArray(null);
 
   // ── the flowers' petals and centres (blooms.ts), read from units 6 to 9, and the leaves (leaves.ts), from 10 and 11:
@@ -372,14 +373,15 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     tileKeys: () => [...grown.keys()],
     /** draws the tiles in view (each with its ground and how much the plants cover it at its corners), those named in
      *  `casters` too in the sun's view (tiles beyond the screen whose shadows reach into it), the ground in view being
-     *  `rect` ([x0, y0, x1, y1]). Gives how many draw calls it took */
-    draw(view: View, f: Frame, shownTiles: TileView[], casters: string[], rect: [number, number, number, number]): number {
+     *  `rect` ([x0, y0, x1, y1]; tilted, the nearer of it, where shadows are cast). `ground`: a whole rectangle of tiles
+     *  taking those in. Gives how many draw calls it took */
+    draw(view: View, f: Frame, shownTiles: TileView[], casters: string[], rect: [number, number, number, number], ground: TileView[] = shownTiles): number {
       let draws = 0;
-      const { width: W, height: H, centre, camH, fovy } = view, aspect = W / H;
+      const { width: W, height: H, camH, fovy, tilt } = view, aspect = W / H, SUN = f.light.dir;
       // (the plainer meshes above 1.9 m, the fine ones moved onto them from 1.55 m)
-      const eye = [centre[0], centre[1], camH], coarse = camH > 1.9, morph = Math.min(1, Math.max(0, (camH - 1.55) / .35));
-      setCover(shownTiles);
-      const VP = mul(perspective(fovy, aspect, .05, camH + .5), lookAt(eye, [centre[0], centre[1], 0], [0, 1, 0]));
+      const cam = cameraOf(view), { eye, fwd } = cam, far = tilt ? farOf(view) : camH + .5, open = !!tilt && runsOn(view, far), near = tilt ? Math.max(.05, cam.dist * .3 * Math.sin(tilt)) : .05, coarse = camH > 1.9, morph = Math.min(1, Math.max(0, (camH - 1.55) / .35));
+      setCover(ground);
+      const VP = mul(perspective(fovy, aspect, near, far), lookAt(eye, [eye[0] + fwd[0], eye[1] + fwd[1], eye[2] + fwd[2]], cam.up));
       // the sun's view: an ortho box round the ground in view, up to the tallest plant
       const [x0, y0, x1, y1] = [rect[0] - .15, rect[1] - .15, rect[2] + .15, rect[3] + .15], mid = [(x0 + x1) / 2, (y0 + y1) / 2, .3];
       const LV = lookAt([mid[0] + SUN[0] * 2, mid[1] + SUN[1] * 2, mid[2] + SUN[2] * 2], mid, [0, 1, 0]);
@@ -388,15 +390,17 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         const q = [0, 1, 2].map((i) => LV[i] * x + LV[4 + i] * y + LV[8 + i] * z + LV[12 + i]);
         lx0 = Math.min(lx0, q[0]); lx1 = Math.max(lx1, q[0]); ly0 = Math.min(ly0, q[1]); ly1 = Math.max(ly1, q[1]); lz0 = Math.min(lz0, -q[2]); lz1 = Math.max(lz1, -q[2]);
       }
-      const LVP = mul(ortho(lx0, lx1, ly0, ly1, lz0 - .05, lz1 + .05), LV);
+      // (a low sun's shadows are cast from further off: the box reaches back up toward it)
+      const back = Math.max(0, .8 * (1 / SUN[2] - SUN[2]) - .29), deepL = lz1 - lz0 + .1;
+      const LVP = mul(ortho(lx0, lx1, ly0, ly1, lz0 - .05 - back, lz1 + .05), LV);
       const pixK = 2 * Math.tan(fovy / 2) / H;
       // (how many pixels across a head must be to be drawn with its own petals: shaders.ts petalled)
-      const petalPx = 48 * Math.pow(Math.max(1, camH / 1.5), 1.5), bigEnough = ([size, z]: [number, number]) => 2 * size / (pixK * Math.max(camH - z, .05)) >= petalPx;
+      const petalPx = 48 * Math.pow(Math.max(1, camH / 1.5), 1.5), bigEnough = ([size, z]: [number, number], nearest: number) => 2 * size / (pixK * Math.max(tilt ? nearest : camH - z, .05)) >= petalPx;
 
       // is it to be blurred (the widest blur anywhere, between the ground and the tallest plants, over about a point on
       // the screen)? Then it is drawn off screen. The blur comes in from nothing as the camera comes down, so there is no step
-      const focusD = Math.max(.05, camH - f.focus), K0 = f.aperture * H / (2 * Math.tan(fovy / 2));
-      const widest = K0 * Math.max(Math.abs(1 / camH - 1 / focusD), Math.abs(1 / Math.max(.05, camH - .7) - 1 / focusD));
+      const focusD = Math.max(.05, f.focus), K0 = f.aperture * H / (2 * Math.tan(fovy / 2));
+      const widest = K0 * Math.max(Math.abs(1 / (tilt ? far : camH) - 1 / focusD), Math.abs(1 / Math.max(.05, tilt ? near : camH - .7) - 1 / focusD));
       const ease = Math.max(0, Math.min(1, (widest / (H / Math.max(1, canvas.clientHeight || H)) - 1.2) / 1.8)), K = K0 * ease, blur = Math.min(H * .016, 32, widest * ease);
       const dof = f.aperture > 0 && blur > .5;
       lastBlur = dof ? blur : 0;
@@ -407,9 +411,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1f(u(p, 'uTime'), f.time); gl.uniform1f(u(p, 'uWind'), f.wind); gl.uniform2fv(u(p, 'uWindDir'), f.windDir);
         gl.uniform1f(u(p, 'uShadowPass'), shadow ? 1 : 0);
         gl.uniform4fv(u(p, 'uFinger'), f.finger); gl.uniform1i(u(p, 'uField'), 1); gl.uniform3f(u(p, 'uFieldO'), fieldAt[0], fieldAt[1], fieldAt[2]);
-        gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / camH : pixK); gl.uniform1f(u(p, 'uCamH'), camH);
+        gl.uniform1f(u(p, 'uPixK'), shadow ? (lx1 - lx0) / SHADOW_SIZE / (tilt ? cam.dist : camH) : pixK);
         gl.uniform1f(u(p, 'uLodPx'), pixK); gl.uniform1f(u(p, 'uPetalPx'), petalPx);
-        gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
+        gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye); gl.uniform3fv(u(p, 'uFwd'), fwd);
+        gl.uniform3fv(u(p, 'uSunC'), f.light.sun); gl.uniform3fv(u(p, 'uSkyC'), f.light.sky); gl.uniform3fv(u(p, 'uCloudC'), f.light.cloud); gl.uniform3fv(u(p, 'uLeafC'), f.light.leafy);
+        gl.uniform1f(u(p, 'uKey'), f.key); gl.uniform1f(u(p, 'uSoft'), f.light.soft); gl.uniform1f(u(p, 'uShadowBias'), .0006 * deepL / (deepL + back));
+        gl.uniform4f(u(p, 'uHaze'), open ? Math.max(cam.dist * 1.3, far * .55) : 0, open ? far * .97 : 0, tilt ? .75 : 1, 0);
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform1f(u(p, 'uLinear'), dof && hdr ? 1 : 0); gl.uniform4f(u(p, 'uLens'), 1 / W, 1 / H, Math.max(1, aspect), Math.max(1, 1 / aspect)); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform1i(u(p, 'uLoads'), loadN); if (loadN) gl.uniform4fv(u(p, 'uLoad'), loadAt); gl.uniform4fv(u(p, 'uBounds'), groundR);
         gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
@@ -417,26 +424,32 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       // (the sun's view needs no fine meshes for leaves and blades: the shapes are cut in the fragment shader the same.
       // A flower's cup must be the same in both, or it shades itself in speckles where the plainer one stands proud)
       const lodOf = (name: string, shadow: boolean) => coarse || (shadow && name !== 'flowers') ? 'coarse' : 'fine';
+      // (how near the eye a tile, or its block, comes)
+      const size = shownTiles.length ? shownTiles[0].rect[2] - shownTiles[0].rect[0] : 1;
+      const nearestBox = (key: string, block: number) => {
+        let [i, j] = key.split(',').map(Number); const n = 1 + block; i = Math.floor(i / n) * n; j = Math.floor(j / n) * n;
+        return nearestOf(cam, [i * size, j * size, (i + n) * size, (j + n) * size]);
+      };
       const pass = (vp: M4, shadow: boolean) => {
         const list = shadow ? casters : shownTiles.map((t) => t.key);
         /** each buffer of plants in view: a tile's own, or its block's, once */
-        const each = (draw: (t: Parts) => void) => {
+        const each = (draw: (t: Parts, nearest: number) => void) => {
           const seen = new Set<string>();
           for (const key of list) {
             if (!grown.has(key)) continue;
-            let t = tiles.get(key);
-            if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); }
-            if (t) draw(t);
+            let t = tiles.get(key), box = 0;
+            if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); box = 1; }
+            if (t) draw(t, tilt && t.petals ? nearestBox(key, box) : 0);
           }
         };
         // (from the top down, what stands highest first: whatever it hides is then thrown out by its depth, not lit)
         if (lifeCount) { wingsReady(); common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
         // (the near heads' own petals)
         common(programs.petal, vp, shadow); gl.uniform1f(u(programs.petal, 'uMorph'), 0);
-        each(({ petals: pt }) => {
+        each(({ petals: pt }, nearest) => {
           if (!pt) return;
-          if (pt.few && bigEnough(pt.top.few)) { gl.bindVertexArray(pt.vao.few); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.few, gl.UNSIGNED_SHORT, 0, pt.few); draws++; }
-          if (pt.many && bigEnough(pt.top.many)) { gl.bindVertexArray(pt.vao.many); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.many, gl.UNSIGNED_SHORT, 0, pt.many); draws++; }
+          if (pt.few && bigEnough(pt.top.few, nearest)) { gl.bindVertexArray(pt.vao.few); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.few, gl.UNSIGNED_SHORT, 0, pt.few); draws++; }
+          if (pt.many && bigEnough(pt.top.many, nearest)) { gl.bindVertexArray(pt.vao.many); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.many, gl.UNSIGNED_SHORT, 0, pt.many); draws++; }
         });
         for (const name of ['flowers', 'blades', 'leaves'] as const) {
           const k = KINDS[name], lod = lodOf(name, shadow), mesh = k[lod];
@@ -450,6 +463,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         }
         // (the ground under all the tiles in view, whether their plants are grown yet or not: one quad)
         if (!shadow) { common(programs.ground, vp, false); gl.uniform1f(u(programs.ground, 'uMorph'), 0); gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++; }
+        if (!shadow && open) {
+          const p = programs.beyond; common(p, vp, false); gl.uniform1f(u(p, 'uMorph'), 0);
+          gl.uniform3fv(u(p, 'uRight'), cam.right.map((x) => x * cam.hx)); gl.uniform3fv(u(p, 'uUp'), cam.up.map((x) => x * cam.hy));
+          gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++;
+        }
       };
       // the sun's pass: depth only
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFb); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
@@ -474,7 +492,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
           gl.useProgram(p); let unit = 3;
           for (const name in from) { bind(unit, from[name]); gl.uniform1i(u(p, name), unit++); }
           gl.uniform2f(u(p, 'uPx'), 1 / W, 1 / H); gl.uniform1f(u(p, 'uLinear'), hdr ? 1 : 0);
-          gl.uniform1f(u(p, 'uNear'), .05); gl.uniform1f(u(p, 'uFar'), camH + .5); gl.uniform1f(u(p, 'uFocus'), focusD);
+          gl.uniform1f(u(p, 'uNear'), near); gl.uniform1f(u(p, 'uFar'), far); gl.uniform1f(u(p, 'uFocus'), focusD);
           gl.uniform1f(u(p, 'uK'), K); gl.uniform1f(u(p, 'uMax'), blur);
           gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H);
           gl.drawArrays(gl.TRIANGLES, 0, 6); draws++;
@@ -491,9 +509,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       return draws;
     },
     /** a screen point (CSS px from the top left) on the plane at height z */
-    unproject(view: View, px: number, py: number, cssW: number, cssH: number, z = .3): [number, number] {
-      const ty = Math.tan(view.fovy / 2) * (view.camH - z), tx = ty * cssW / cssH;
-      return [view.centre[0] + (px / cssW * 2 - 1) * tx, view.centre[1] - (py / cssH * 2 - 1) * ty];
-    },
+    unproject: (view: View, px: number, py: number, cssW: number, cssH: number, z = .3): [number, number] =>
+      onPlane({ ...view, width: cssW, height: cssH }, px / cssW * 2 - 1, 1 - py / cssH * 2, z),
   };
 }

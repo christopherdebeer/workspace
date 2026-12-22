@@ -19,12 +19,18 @@
  * copper, seed or butterfly (any of the three): follow the nearest of that kind, or one brought if there is none; a tap on
  * one follows it too; none: nothing. Unless x, y, flower or stroke says where to look, it starts following a butterfly), flower (cosmos, scarlet, golden,
  * forget-me-not, floret, purple, chamomile: start over the best of that kind near by), stats (the frames a second and the resolution, shown).
+ * time (day (the default), golden, dusk, or the hour, 12 … 22: light.ts), exposure (eye: it opens up until the leaves are
+ * seen; flowers: the flowers set right and the leaves let go dark; or so many stops brighter, or darker below 0; unless
+ * asked, the hour's own), tilt (degrees from straight down, 0 (the default) … 80: to look across the flowers rather than down
+ * on them; camera.ts), tune (sliders for those three, to try them).
  *
  * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light; gust fronts sweep
  * through now and then, and a double tap (or g) sends one (weather.ts).
  */
 import { ecology, growMeadow, HEAD, SPECIES_NAMES } from './meadow';
-import { createRenderer, type TileView, type View } from './render';
+import { createRenderer, type TileView } from './render';
+import { boxSeen, cameraOf, dot3, farOf, groundBox, onScreen, type View } from './camera';
+import { exposureOf, hourOf, lightAt } from './light';
 import { createField, FIELD_N } from './brush';
 import { createLife, LIFE_NAMES, lifeSize, SEED } from './life';
 import { createRocks, topAt, under } from './rocks';
@@ -44,6 +50,10 @@ const sky = params.get('weather') ?? 'fair';
 /** opening on a butterfly, followed: unless the page is sent somewhere, or asked to follow something (or nothing) */
 const opens = !still && !preview && lively && !['x', 'y', 'flower', 'follow', 'stroke'].some((k) => params.has(k));
 const cover = sky in WEATHER ? WEATHER[sky] : Math.max(0, Math.min(1, num('weather', WEATHER.fair)));
+
+let hour = hourOf(params.get('time')), light = lightAt(hour), [keyFor, stops] = exposureOf(params.get('exposure'));
+const TILT_MAX = 80 * Math.PI / 180;
+let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', 0) * Math.PI / 180));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const R = createRenderer(canvas);
@@ -72,6 +82,7 @@ else {
     }
     return [0, 0];
   })();
+  let flowerZ = GRIP_Z;
   // (or, asked for a flower, over the best of its kind near there: facing up, in its prime, nothing over it)
   const flowerQ = SPECIES_NAMES.indexOf(params.get('flower') ?? '');
   if (flowerQ >= 0) {
@@ -84,14 +95,16 @@ else {
         if (heads[o + 11] !== flowerQ || heads[o + 6] < .93 || age < .15 || age > .8) continue;
         let clear = 1;
         for (let b = 0; b < nHeads; b++) if (b !== a && heads[b * HEAD + 2] > heads[o + 2] && Math.hypot(heads[b * HEAD] - heads[o], heads[b * HEAD + 1] - heads[o + 1]) < heads[o + 3] + heads[b * HEAD + 3]) clear -= 2;
-        if (clear > 0 && clear + heads[o + 3] > best) { best = clear + heads[o + 3]; home[0] = heads[o]; home[1] = heads[o + 1]; }
+        if (clear > 0 && clear + heads[o + 3] > best) { best = clear + heads[o + 3]; home[0] = heads[o]; home[1] = heads[o + 1]; flowerZ = heads[o + 2]; }
       }
     }
   }
   /** the camera: where it looks, its height, and its lens (the field of view, radians: narrower only closer in than the
    *  lowest it goes) */
   const cam = { x: flowerQ >= 0 ? home[0] : num('x', home[0]), y: flowerQ >= 0 ? home[1] : num('y', home[1]), h: 1.6, f: FOVY };
-  let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY }, css = { w: 1, h: 1 };
+  /** the height the camera turns about, tilted: of what it is looking at (straight down, it makes no difference) */
+  let pivot = flowerZ;
+  let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY, tilt, pivot }, css = { w: 1, h: 1 };
   /** the highest the camera goes: about 3 m² of ground in view, whatever the screen's shape (a cost bound) */
   const maxH = () => Math.min(3, Math.sqrt(3 / (css.w / css.h)) / (2 * Math.tan(FOVY / 2)));
   const clampH = () => { cam.h = Math.max(MIN_H, Math.min(maxH(), cam.h)); };
@@ -121,6 +134,7 @@ else {
   new ResizeObserver(resize).observe(canvas); applySize();
 
   // ── the tiles: grown as they come into view, dropped when far behind ──
+  type Rect = [number, number, number, number];
   const counts = new Map<string, { blades: number; leaves: number; heads: number; census: Record<string, number> }>();
   const keyOf = (i: number, j: number) => `${i},${j}`;
   /** how much the plants cover the ground at a tile's corners (for the light under them, and bare earth) */
@@ -134,15 +148,15 @@ else {
     }
     return v;
   };
-  /** where the plants whose shadows fall in view stand: up-sun of it, as far as the tallest (0.66 m) throws a shadow
-   *  (the sun is up and to the left: render.ts SUN) */
-  const casterRect = (rect: [number, number, number, number]): [number, number, number, number] => [rect[0] - .3, rect[1], rect[2], rect[3] + .35];
+  /** where the plants whose shadows fall in view stand: up-sun of it (up and to the left: light.ts), as far as the
+   *  tallest (0.66 m) throws a shadow, up to a metre (toward evening the few longer ones are let go) */
+  const casterRect = (rect: Rect): Rect => { const [x, y, z] = light.dir, k = Math.min(.71 / z, 1 / Math.hypot(x, y)); return [rect[0] + x * k, rect[1], rect[2], rect[3] + y * k]; };
   /** the ground in view (at z = 0, the widest) */
-  const groundRect = (f = cam.f, h = cam.h): [number, number, number, number] => {
+  const groundRect = (f = cam.f, h = cam.h): Rect => {
     const hy = Math.tan(f / 2) * h, hx = hy * css.w / css.h;
     return [cam.x - hx, cam.y - hy, cam.x + hx, cam.y + hy];
   };
-  function tilesFor(rect: [number, number, number, number], margin: number) {
+  function tilesFor(rect: Rect, margin: number) {
     const out: { key: string; i: number; j: number; d: number }[] = [];
     for (let i = Math.floor((rect[0] - margin) / TILE); i <= Math.floor((rect[2] + margin) / TILE); i++)
       for (let j = Math.floor((rect[1] - margin) / TILE); j <= Math.floor((rect[3] + margin) / TILE); j++)
@@ -155,7 +169,7 @@ else {
   // (where the eye focuses: on the flower in the middle of the screen, or the taller ones near it, or under a brushing finger; on a rock
   // if one is there; the ground cover where there is neither. Looked for a few times a second; the focus eases there)
   const headsOf = new Map<string, Float32Array>();
-  let focus = -1, focusWant = .3, focusLooked = -1;
+  let focus = -1, focusWant = .3, focusLooked = -1, depthWant = 1, depthLooked = -1, tilted = !!tilt;
   // (a flower is where the wind has it now, and seen along the line of sight: high up, nearer the eye's own middle)
   function focusAt(x: number, y: number, r: number, time: number, wind: number) {
     const stone = rocks.near(x - .01, y - .01, x + .01, y + .01).map((k) => topAt(k, x, y)).filter((z): z is number => z !== null);
@@ -175,6 +189,18 @@ else {
     zs.sort((a, b) => a - b);
     return zs[Math.floor(zs.length * .8)];
   }
+  /** tilted, how deep in the view it focuses: on the flower on the line of sight nearest what it turns about */
+  function depthAt(v: View): number {
+    const c = cameraOf(v), r = Math.max(.02, c.hy * c.dist * .12); let best = .35 * c.dist, got = c.dist;
+    for (const h of headsOf.values()) {
+      if (Math.abs(h[0] - v.centre[0]) > 1 || Math.abs(h[1] - v.centre[1]) > 1.5) continue;
+      for (let k = 0; k < h.length; k += HEAD) {
+        const q = [h[k] - c.eye[0], h[k + 1] - c.eye[1], h[k + 2] - c.eye[2]], d = dot3(q, c.fwd), off = Math.sqrt(Math.max(0, dot3(q, q) - d * d));
+        if (off < Math.max(h[k + 3], r) && Math.abs(d - c.dist) + off < best) { best = Math.abs(d - c.dist) + off; got = d; }
+      }
+    }
+    return got;
+  }
   function grow(i: number, j: number) {
     const b: [number, number, number, number] = [i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE], stones = rocks.near(...b);
     const m = growMeadow(seed, b, preview ? .6 : 1, [i, j], stones.length ? { avoid: (x, y) => stones.some((k) => under(k, x, y, .004)), cushions: rocks.cushions(...b) } : {});
@@ -186,26 +212,28 @@ else {
    *  straight down, an upright stem rooted beyond the edge leans out of view as it rises; but grass and the arching
    *  sprigs reach sideways, up to about 25 cm, so the margin takes in most of that.) */
   function tilesNow() {
-    const rect = groundRect(), want = tilesFor(rect, .16), missing = want.filter((t) => !R!.hasTile(t.key));
-    const casters = tilesFor(casterRect(rect), .16), missingC = casters.filter((t) => !R!.hasTile(t.key));
+    // (tilted: the ground out to as far as is drawn, those of its tiles that are in view; shadows are cast over the nearer of it)
+    const c = tilt ? cameraOf(view) : null, far = c ? farOf(view) : 0, rect = c ? groundBox(view, far) : groundRect(), near = c ? groundBox(view, Math.min(far, c.dist * 2 + .3)) : rect;
+    const all = tilesFor(rect, .16), want = c ? all.filter((t) => boxSeen(c, [t.i * TILE, t.j * TILE, (t.i + 1) * TILE, (t.j + 1) * TILE], far, .16)) : all, missing = want.filter((t) => !R!.hasTile(t.key));
+    const casters = tilesFor(casterRect(near), .16), missingC = casters.filter((t) => !R!.hasTile(t.key));
     const budget = still || missing.length === want.length ? missing.length : 2;
     missing.slice(0, budget).forEach((t) => grow(t.i, t.j));
     if (still) missingC.forEach((t) => grow(t.i, t.j));
     // then those casting shadows into view, then a ring further out, ahead of a drag, when there is time
-    else if (!missing.length) { const next = missingC[0] ?? tilesFor(rect, .6).find((t) => !R!.hasTile(t.key)); if (next) grow(next.i, next.j); }
+    else if (!missing.length) { const next = missingC[0] ?? (c ? all : tilesFor(rect, .6)).find((t) => !R!.hasTile(t.key)); if (next) grow(next.i, next.j); }
     // (closer in than the lowest the camera goes, the lens narrowed: the meadow round it is grown too, as the plain lens
     // would see it from a little higher, for the insects to live in; only what is in view is drawn)
-    const around = cam.f < FOVY ? groundRect(FOVY, 1.1) : rect;
+    const around = cam.f < FOVY ? groundRect(FOVY, 1.1) : c ? groundRect() : rect;
     if (around !== rect) {
       const more = tilesFor(around, .16).filter((t) => !R!.hasTile(t.key));
       if (still) more.forEach((t) => grow(t.i, t.j));
       else if (!missing.length && more.length) grow(more[0].i, more[0].j);
     }
-    if (counts.size > 360) {
+    if (counts.size > (c ? 700 : 360)) {
       const keep = new Set(tilesFor(rect, 1.2).map((t) => t.key));
       for (const k of R!.tileKeys()) if (!keep.has(k)) { R!.dropTile(k); life.dropTile(k); counts.delete(k); headsOf.delete(k); }
     }
-    return { rect, around, keys: want.map((t) => t.key), shown: want.map((t) => tileView(t.i, t.j)), casters: casters.map((t) => t.key) };
+    return { rect, near, ground: c ? all.map((t) => tileView(t.i, t.j)) : undefined, around, keys: want.map((t) => t.key), shown: want.map((t) => tileView(t.i, t.j)), casters: casters.map((t) => t.key) };
   }
 
   // ── gestures. One finger (or a mouse's left button) brushes through the plants; two fingers wander, the ground
@@ -233,17 +261,17 @@ else {
   let follow = -1, downOn = -1, letGo = { id: -1, at: -1e9 };
   const followQ = params.get('follow') ?? (opens ? 'butterfly' : '');
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f }, p.x, p.y, css.w, css.h, z);
+  const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f, tilt, pivot }, p.x, p.y, css.w, css.h, z);
   /** metres of ground per CSS pixel at the brushing plane, and a finger's reach there (about 30 px) */
   const perPx = () => 2 * Math.tan(cam.f / 2) * (cam.h - BRUSH_Z) / css.h;
   const reach = () => Math.max(.032, 34 * perPx());
   /** zoom by `k` (below 1 comes closer) keeping the point under the screen point `p` where it is */
   function zoomAbout(p: { x: number; y: number }, k: number) {
-    const [wx, wy] = at(p), z0 = zoomOf();
-    setZoom(z0 * k);
+    const [wx, wy] = at(p);
+    setZoom(zoomOf() * k);
     if (follow >= 0) return;   // (following: about the one followed, in the middle)
-    const f = (zoomOf() - GRIP_Z) / (z0 - GRIP_Z);
-    cam.x = wx - (wx - cam.x) * f; cam.y = wy - (wy - cam.y) * f;
+    const [nx, ny] = at(p);
+    cam.x += wx - nx; cam.y += wy - ny;
   }
   /** moves the camera so the ground under screen point a comes under b */
   function panBy(a: { x: number; y: number }, b: { x: number; y: number }, now: number) {
@@ -264,9 +292,8 @@ else {
   const bugAt = (p: { x: number; y: number }) => {
     let best = -1, bestD = Infinity;
     for (const b of life.list()) {
-      const ty = Math.tan(cam.f / 2) * (cam.h - b.p[2]), tx = ty * css.w / css.h;
-      const sx = ((b.p[0] - cam.x) / tx + 1) * css.w / 2, sy = (1 - (b.p[1] - cam.y) / ty) * css.h / 2;
-      const d = Math.hypot(sx - p.x, sy - p.y), px = css.h / 2 / ty;
+      const [x, y, deep] = onScreen(view, b.p); if (deep < .05) continue;
+      const d = Math.hypot((x + 1) * css.w / 2 - p.x, (1 - y) * css.h / 2 - p.y), px = css.h / 2 / (Math.tan(cam.f / 2) * deep);
       if (d < Math.max(36, lifeSize(b.kind) * px * 2.5) && d < bestD) { best = b.id; bestD = d; }
     }
     return best;
@@ -462,8 +489,9 @@ else {
       }
       glide = { x: 0, y: 0 };
     }
-    view = { ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f };
-    const { rect, around, keys, shown, casters } = tilesNow();
+    { const to = followed ? followed.p[2] : flowerZ; pivot = still || !tilt ? to : pivot + (to - pivot) * (1 - Math.exp(-dt * 3)); }
+    view = { ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f, tilt, pivot };
+    const { rect, near: lit, ground, around, keys, shown, casters } = tilesNow();
     { const near = rocks.near(rect[0] - .5, rect[1] - .5, rect[2] + .5, rect[3] + .5), key = near.map((k) => k.seed).join();
       if (key !== rocksShown) { R!.setRocks(rocks.pack(near), near.length); rocksShown = key; } }
     // (the insects and the seeds; time held, they are let live five seconds first, so they are about their business)
@@ -498,14 +526,17 @@ else {
       }
     }
     { const w = follow >= 0 ? life.where(follow) : null; if (w) focusWant = w.p[2] + w.depth; }   // (following: on it)
+    // (tilted, it is a depth along the line of sight; straight down, a height)
+    if (tilt) { const w = follow >= 0 ? life.where(follow) : null, c = cameraOf(view); if (w) focusWant = dot3([w.p[0] - c.eye[0], w.p[1] - c.eye[1], w.p[2] - c.eye[2]], c.fwd); else if (time - depthLooked > .25 || time < depthLooked || still) { depthWant = depthAt(view); depthLooked = time; } if (!w) focusWant = depthWant; }
+    if (!!tilt !== tilted) { tilted = !!tilt; focus = -1; }
     focus = focus < 0 || still ? focusWant : focus + (focusWant - focus) * (1 - Math.exp(-dt * 3));
     // (the clouds, and the eye opening up under them over a couple of seconds, closing down again in the sun quicker)
     const cloud = cloudsAt(time);
     sunny = sunInView(cloud, rect);
-    const want = (.9 + .75 * (1 - sunny)) * (.76 + .24 * smooth(.4, 1.3, zoomOf()));   // (closer, more of what it sees is bright petals)
+    const want = (.9 + .75 * (1 - sunny) * light.adapt) * light.open * 2 ** stops * (.76 + .24 * smooth(.4, 1.3, zoomOf()));   // (closer, more of what it sees is bright petals)
     exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
     // (the lens stopped down as it narrows, as a macro lens is, or a flower's petals and the bee on it could not both be sharp)
-    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure, focus, aperture: aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .45) }, shown, casters, rect); }
+    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], light, exposure, key: keyFor ?? light.key, focus: tilt ? focus : cam.h - focus, aperture: aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .45) }, shown, casters, lit, ground); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     frames++;
     if (!still && frames > 30 && raw < .5) { const next = pace.frame(raw, now / 1000, zoomOf()); if (next !== scale) { scale = next; resize(); } }
@@ -513,6 +544,7 @@ else {
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
       ready: frames > 2, time, scale, cam: { ...cam }, zoom: +zoomOf().toFixed(3), fov: +(cam.f * 180 / Math.PI).toFixed(1), follow: follow >= 0 ? (() => { const w = life.where(follow); return w ? { kind: LIFE_NAMES[w.kind], x: +w.p[0].toFixed(3), y: +w.p[1].toFixed(3), z: +w.p[2].toFixed(3) } : null; })() : null, tiles: drawn.length, draws, mode, touched: field.energy,
+      hour, tilt: +(tilt * 180 / Math.PI).toFixed(1),
       sky: { cover, sunny: +sunny.toFixed(3), exposure: +exposure.toFixed(3) },
       gust: gust[2] ? +gust[0].toFixed(2) : null,
       focus: +focus.toFixed(3), blur: +R!.blur().toFixed(1),
@@ -523,6 +555,25 @@ else {
     if (!still || frames < 4) requestAnimationFrame(frame);
     else idle = true;
   };
+  // (sliders, to try the hour, the exposure and the tilt; what they are set to is kept in the address, to share or go back to)
+  if (params.has('tune')) {
+    const box = document.body.appendChild(document.createElement('div'));
+    box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:420px;margin:auto;padding:10px 14px;border-radius:14px;background:rgba(12,16,10,.62);color:#eef2e6;font:13px/1.2 system-ui,sans-serif;display:grid;grid-template-columns:auto 1fr 62px;gap:4px 12px;align-items:center;z-index:5';
+    const slider = (name: string, min: number, max: number, step: number, value: number, say: (v: number) => string, set: (v: number) => void) => {
+      const label = document.createElement('label'), input = document.createElement('input'), out = document.createElement('output');
+      label.textContent = name; label.htmlFor = input.id = `tune-${name}`; out.htmlFor.add(input.id);
+      Object.assign(input, { type: 'range', min, max, step }); input.value = String(value); input.style.cssText = 'width:100%;height:36px;margin:0;accent-color:#dfe8c8'; out.textContent = say(value);
+      input.addEventListener('input', () => {
+        const v = Number(input.value); set(v); out.textContent = say(v);
+        const q = new URLSearchParams(location.search); q.set(name, String(v)); history.replaceState(null, '', `?${q}`);
+        if (idle) requestAnimationFrame(frame);
+      });
+      box.append(label, input, out);
+    };
+    slider('time', 12, 22, .1, hour, (v) => `${Math.floor(v)}:${String(Math.round(v % 1 * 60)).padStart(2, '0')}`, (v) => { hour = v; light = lightAt(v); exposure = 0; });
+    slider('exposure', -3, 2, .1, stops, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`, (v) => { stops = v; exposure = 0; });
+    slider('tilt', 0, 80, 1, Math.round(tilt * 180 / Math.PI), (v) => `${v}°`, (v) => { tilt = v * Math.PI / 180; });
+  }
   requestAnimationFrame(frame);
   setTimeout(() => document.getElementById('hint')?.classList.add('gone'), opens ? 9000 : 6000);
 }

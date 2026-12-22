@@ -18,7 +18,7 @@ export const BLADE = 20, LEAF = 16, HEAD = 20;
 /** blade kinds */
 export const GRASS = 0, STEM = 1, NEEDLE = 2;
 /** flower species (render.ts FLOWER) */
-/** the way the sun lies across the ground (render.ts: SUN), which the flowers turn toward */
+/** the way the sun lies across the ground (light.ts), which the flowers turn toward */
 const SUN_AZ = Math.atan2(.5, -.42);
 export const COSMOS = 0, SCARLET = 1, GOLDEN = 2, FORGET = 3, FLORET = 4, PURPLE = 5, CHAMOMILE = 6;
 

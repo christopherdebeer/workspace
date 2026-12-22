@@ -220,6 +220,52 @@
   ]
  },
  {
+  "group": "The hour",
+  "views": [
+   {
+    "name": "golden",
+    "title": "Golden hour",
+    "caption": "`time=golden`: the sun low and yellow, the shadows long, the greens gone olive",
+    "file": "v-golden.jpg"
+   },
+   {
+    "name": "dusk",
+    "title": "Dusk",
+    "caption": "`time=dusk`: the sun gone, the light the sky’s; exposed for the flowers, so they stand out and the leaves fall away to near black",
+    "file": "v-dusk.jpg"
+   },
+   {
+    "name": "dusk-eye",
+    "title": "Dusk, as the eye has it",
+    "caption": "the same moment with `exposure=eye`: opened up until the leaves can be seen",
+    "file": "v-dusk-eye.jpg"
+   }
+  ]
+ },
+ {
+  "group": "From the side",
+  "views": [
+   {
+    "name": "tilt-45",
+    "title": "Tilted",
+    "caption": "`tilt=45`: swung halfway down, looking across the flowers, their stems showing",
+    "file": "v-tilt-45.jpg"
+   },
+   {
+    "name": "tilt-dusk",
+    "title": "Across the flowers at dusk",
+    "caption": "`tilt=65&time=dusk`: near flowers soft in front, the far ones soft behind",
+    "file": "v-tilt-dusk.jpg"
+   },
+   {
+    "name": "tilt-butterfly",
+    "title": "A butterfly from the side",
+    "caption": "`tilt=75&follow=butterfly`, through a narrow lens. The insects are flat drawings made to be seen from above: a butterfly passes, a bee does not",
+    "file": "v-tilt-butterfly.jpg"
+   }
+  ]
+ },
+ {
   "group": "The wind",
   "views": [
    {

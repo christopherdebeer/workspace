@@ -56,6 +56,18 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![A cloud coming over: a cloud’s shadow drifting across (the default fair weather, a minute and a half in): on the right the meadow in its shade, softer and cooler, its shadows gone; on the left still in the sun](v-cloud.jpg)
 ![Overcast: `weather=overcast`: no sun, the light even and soft from the whole sky, no shadows but the dark between the plants, the eye opened up to it](v-overcast.jpg)
 
+## The hour
+
+![Golden hour: `time=golden`: the sun low and yellow, the shadows long, the greens gone olive](v-golden.jpg)
+![Dusk: `time=dusk`: the sun gone, the light the sky’s; exposed for the flowers, so they stand out and the leaves fall away to near black](v-dusk.jpg)
+![Dusk, as the eye has it: the same moment with `exposure=eye`: opened up until the leaves can be seen](v-dusk-eye.jpg)
+
+## From the side
+
+![Tilted: `tilt=45`: swung halfway down, looking across the flowers, their stems showing](v-tilt-45.jpg)
+![Across the flowers at dusk: `tilt=65&time=dusk`: near flowers soft in front, the far ones soft behind](v-tilt-dusk.jpg)
+![A butterfly from the side: `tilt=75&follow=butterfly`, through a narrow lens. The insects are flat drawings made to be seen from above: a butterfly passes, a bee does not](v-tilt-butterfly.jpg)
+
 ## The wind
 
 ![Still air: no wind (`wind=0`): only each plant’s own small rocking](v-calm.jpg)

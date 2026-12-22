@@ -20,7 +20,8 @@ export const HEAD = `#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 uniform mat4 uVP;
-uniform float uTime, uWind, uShadowPass, uPixK, uCamH;
+uniform float uTime, uWind, uShadowPass, uPixK;
+uniform vec3 uEye, uFwd;    // the camera: where it is, which way it looks (in the sun's pass too)
 uniform vec2 uWindDir;
 // how much the plants cover the ground here (1 dense … toward 0 bare earth): a texel at each corner of the tiles in
 // view, between them as between a tile's corners
@@ -90,8 +91,9 @@ vec3 sway(vec4 pl, float z) {
 vec2 swayTilt(vec4 pl, float z) { return (sway(pl, z + .01).xy - sway(pl, z).xy) / .01; }
 // a flower head's age, from its seed: x how open (a few still opening, .45 … .85), y how far past its best (a few: 0 … 1)
 vec2 headState(float seed) { float s = hash11(seed * 53.1 + 1.7); return vec2(s < .13 ? .45 + s * 3. : 1., smoothstep(.85, 1., s)); }
-// world metres per pixel at height z (the camera looks straight down)
-float pixAt(float z) { return uPixK * max(uCamH - z, .05); }
+// how deep in the view a point is (m), and the world metres per pixel there
+float deep(vec3 P) { return max(dot(P - uEye, uFwd), .05); }
+float pixAt(vec3 P) { return uPixK * deep(P); }
 `;
 
 /** the print: light to what the screen shows (a filmic curve, a lens's slight falling off toward the corners) */
@@ -103,16 +105,19 @@ vec3 grade(vec3 c) {
 }
 `;
 export const LIGHT = CLOUDS_GLSL + GRADE + `
-uniform vec3 uSun, uEye;
+uniform vec3 uSun;
+uniform vec3 uSunC, uSkyC, uCloudC, uLeafC;   // the hour's light (light.ts): the sun's, the sky's clear and clouded, the leaves'
+uniform float uKey, uSoft;    // what it is exposed for (0 the eye … 1 the flowers); how soft the shadows' edges are
+uniform vec4 uHaze;           // tilted: from how deep to how deep the meadow goes over into what is beyond it (0, 0: no), the shade beyond the sun's map
 uniform sampler2DShadow uShadow;
 uniform mat4 uLightVP;
-uniform float uExposure, uShadowTexel;
+uniform float uExposure, uShadowTexel, uShadowBias;
 uniform float uOpen;     // how far out of the plants' shade a surface stands (a rock's: it holds them off)
 float shadowAt(vec3 wp, vec3 n) {
   vec4 s = uLightVP * vec4(wp + n * .0012 + uSun * .0015, 1.);
   vec3 c = s.xyz / s.w * .5 + .5;
-  if (any(lessThan(c, vec3(0))) || any(greaterThan(c, vec3(1)))) return 1.;
-  float t = uShadowTexel, z = c.z - .0006, sh = 0.;
+  if (any(lessThan(c, vec3(0))) || any(greaterThan(c, vec3(1)))) return uHaze.z;
+  float t = uShadowTexel * uSoft, z = c.z - uShadowBias, sh = 0.;
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += texture(uShadow, vec3(c.xy + vec2(i, j) * t * 1.3, z));
   return sh / 9.;
 }
@@ -126,7 +131,25 @@ vec3 tonemap(vec3 c) {
   // keeps its veins and a pink one its pink; before its edges are smoothed, or the bright side would win them)
   float l = dot(c, vec3(.2126, .7152, .0722));
   c = mix(vec3(l), c, .97) / (1. + .55 * l);
+  // (metered for the flowers: what is darker than a petal in the light falls away toward black, a green first. By its
+  // strongest colour, not its brightness, or a blue flower would go with the leaves)
+  if (uKey > 0.) { float m = max(max(c.r, c.g * .8), c.b); c *= mix(1., pow(clamp(m / .42, .02, 1.), 1.25), uKey); }
   return uLinear > .5 ? c : grade(c);
+}
+// what is beyond the meadow, along rd, tilted: the far side of it, out of focus, up to the trees, with the sky through them
+vec3 beyond(vec3 rd) {
+  vec2 a = vec2(atan(rd.x, rd.y), rd.z);
+  float g = vnoise(a * vec2(5., 9.) + 3.) * .6 + vnoise(a * vec2(13., 21.) + 8.) * .4, up = smoothstep(-.12, .3, rd.z);
+  vec3 light = uSunC * .3 + uSkyC + uLeafC * .4, c = mix(vec3(.018, .042, .014), vec3(.105, .15, .032), smoothstep(.28, .74, g)) * light;
+  c = mix(c, vec3(.022, .045, .02) * light, up * .8 * smoothstep(.2, .6, g + up * .3));
+  // (the sky between the leaves: round soft discs, as a lens makes of points of light far out of focus)
+  for (int k = 0; k < 2; k++) {
+    vec2 q = a * (k == 0 ? 7. : 11.) + float(k) * 5.3, i = floor(q), d = fract(q) - .5; float h = hash12(i + 2.7);
+    d += (vec2(hash12(i + 9.1), hash12(i + 4.3)) - .5) * .3;
+    float R = .16 + .16 * hash12(i + 6.6);
+    c += (uSunC * .07 + uSkyC * .5) * step(.62, h) * smoothstep(R, R * .86, length(d)) * smoothstep(-.06, .12, rd.z) * (.3 + h * .5);
+  }
+  return c;
 }
 // gloss: a waxy sheen; trans: light through a thin leaf or petal
 // The light in a meadow is mostly light that has been through or off leaves: a shadow cast by a leaf is lit green by
@@ -141,8 +164,8 @@ vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans, float petal) {
   // (under a cloud, its shadow cast along the sun: a tenth of the sun gets through, and the sky, lit by the cloud,
   // is brighter, greyer)
   float sunny = sunlitAt(wp.xy - uSun.xy / uSun.z * wp.z);
-  vec3 sun = vec3(1., .92, .77) * 3.3 * mix(.1, 1., sunny), sky = mix(vec3(.62, .67, .74) * 1.05, vec3(.44, .6, .86) * .62, sunny);
-  vec3 leafy = vec3(.2, .34, .08) * mix(.45, 1., sunny);
+  vec3 sun = uSunC * mix(.1, 1., sunny), sky = mix(uCloudC, uSkyC, sunny);
+  vec3 leafy = uLeafC * mix(.45, 1., sunny);
   vec3 H = normalize(uSun + V);
   float spec = pow(max(dot(n, H), 0.), 36.) * gloss, fres = pow(1. - max(dot(n, V), 0.), 4.) * .15;
   vec3 through = sun * mix(leafy * .2, vec3(.14, .142, .148), petal);   // (sunlight that has come through one leaf, or petal)
@@ -153,7 +176,9 @@ vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans, float petal) {
                   + leafy * .42 * (1. - ao) * mix(.6, 1., n.z * .5 + .5));   // (bounced between the plants)
   lit += alb * alb * sun * max(-nl, 0.) * trans * 1.2 * sh * mix(.3, 1., ao);   // (lit from behind: its colour, deeper)
   lit += alb * (sky * .3 + leafy * .35) * petal * trans * ao;
-  return lit + sun * spec * sh * ao * .22 + sky * fres * ao;
+  lit += sun * spec * sh * ao * .22 + sky * fres * ao;
+  if (uHaze.y > 0.) lit = mix(lit, beyond(-V), smoothstep(uHaze.x, uHaze.y, deep(wp)));
+  return lit;
 }
 vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans) { return shade(alb, n, wp, gloss, trans, 0.); }
 `;
@@ -177,7 +202,7 @@ void main() {
   // (a blade of grass twists a little along its length, its own way)
   if (kind < .5) { float tw = (fract(aT.w * 7.3) - .5) * 2.6 * s; side = side * cos(tw) + cross(side, tg) * sin(tw); }
   float taper = kind < .5 ? 1. - pow(s, 1.6) * .96 : kind < 1.5 ? 1.3 - .75 * s + .12 * s * s : 1. - s * s * .9;
-  float w = aR.w * taper, px = pixAt(P.z) * .8;
+  float w = aR.w * taper, px = pixAt(P) * .8;
   // (a blade thinner than a pixel is drawn a pixel wide and that much fainter: its coverage)
   vAlpha = clamp(w / px, .15, 1.);
   P += side * aV.y * max(w, px) * .5;
@@ -311,7 +336,7 @@ export const PETAL_GLSL = `
 // main camera's metres per pixel a metre away, in both passes. Higher up it takes more pixels, so fewer are drawn so,
 // each head going over to its card at its own height as the camera rises: none all at once)
 uniform float uLodPx, uPetalPx;
-bool petalled(float sp, float size, float z) { return (sp < 2.5 || sp > 4.5) && 2. * size / (uLodPx * max(uCamH - z, .05)) >= uPetalPx; }
+bool petalled(float sp, float size, vec3 P) { return (sp < 2.5 || sp > 4.5) && 2. * size / (uLodPx * deep(P)) >= uPetalPx; }
 // species: how many petals, their shape, half-width, the disc's radius, layers of petals (head radii)
 void speciesOf(float sp, out float n, out float shape, out float W, out float D, out float layers) {
   n = 8.; shape = 0.; W = .33; D = .19; layers = 1.;
@@ -487,7 +512,7 @@ in vec2 aV;      // -1 … 1
 in vec4 aA, aB, aC, aD, aP;
 out vec3 vW, vN, vT1, vT2, vCol, vCol2; out vec2 vUV; flat out float vSpecies; flat out float vSeed; flat out float vDepth;
 void main() {
-  if (petalled(aC.w, aA.w, aA.z)) { gl_Position = vec4(2, 2, 2, 1); return; }   // (drawn with its own petals)
+  if (petalled(aC.w, aA.w, aA.xyz)) { gl_Position = vec4(2, 2, 2, 1); return; }   // (drawn with its own petals)
   float sp = aC.w, size = aA.w;
   float cup = cupOf(sp, aD.w);   // (a head still opening: its petals rise round it)
   vec2 t = swayTilt(aP, aA.z);
@@ -580,7 +605,7 @@ flat out vec3 vCol, vCol2; flat out vec4 vPet, vBy0, vBy1; flat out float vSpeci
 void main() {
   vBy0 = vBy1 = vec4(0);
   float sp = aC.w, size = aA.w, seed = aD.w;
-  if (!petalled(sp, size, aA.z)) { gl_Position = vec4(2, 2, 2, 1); return; }   // (a card draws it)
+  if (!petalled(sp, size, aA.xyz)) { gl_Position = vec4(2, 2, 2, 1); return; }   // (a card draws it)
   float n, shape, W, D, layers; speciesOf(sp, n, shape, W, D, layers);
   float vid = float(gl_VertexID), k = vid < 65. ? -1. : floor((vid - 65.) / 30.);
   float id = -1., phi, L = 1., w = 1., ord = 0., l;
@@ -695,6 +720,14 @@ void main() {
   vec3 c = shade(alb, vec3(0, 0, 1), vW, .05, 0.);
   o = vec4(tonemap(c), 1.);
 }`;
+
+/** what lies beyond the meadow, tilted: the whole frame, behind everything */
+export const BEYOND_VS = HEAD + `
+in vec2 aV; uniform vec3 uRight, uUp; out vec3 vR;   // (uRight, uUp: across and up the view, to its edge, a metre away)
+void main() { vR = uFwd + uRight * aV.x + uUp * aV.y; gl_Position = vec4(aV, 1., 1.); }`;
+export const BEYOND_FS = HEAD + LIGHT + `
+in vec3 vR; out vec4 o;
+void main() { o = vec4(tonemap(beyond(normalize(vR))), 1.); }`;
 
 /** the whole frame */
 export const FRAME_VS = `#version 300 es
@@ -822,7 +855,7 @@ void main() {
   f = normalize(f - n * dot(f, n)); vec3 l = cross(n, f);
   float S = aB.x > 2.5 && aB.x < 5.5 ? 1.25 : 1.;     // (a butterfly's wings reach past its card)
   vec3 P = c + (f * aV.x + l * aV.y) * aB.w * S;
-  vec4 cc = uVP * vec4(c + vec3(0, 0, .003 + aB.w * aB.z), 1.);   // (on a flower: above all of its disc, domed and tilted)
+  vec4 cc = uVP * vec4(c - uFwd * (.003 + aB.w * aB.z), 1.);   // (on a flower: above all of its disc, domed and tilted)
   vDepth = cc.z / cc.w * .5 + .5;
   vW = P; vUV = aV * S; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f; vL = l; vOn = aB.z; vDo = vec2(aC.z, aD.x);
   gl_Position = uVP * vec4(P, 1.);
@@ -1218,7 +1251,7 @@ float fbm(vec3 p) { return vnoise3(p) * .5 + vnoise3(p * 2.03 + 1.7) * .3 + vnoi
 void main() {
   if (uShadowPass > .5) { o = vec4(1); return; }
   vec3 q = vO + vSeed * 13.7, n = normalize(vN);
-  float px = pixAt(vW.z);
+  float px = pixAt(vW);
   // (relief: a weathered, pitted face, the finer fading out when finer than a pixel)
   float f1 = 1. - smoothstep(.004, .02, px), f2 = 1. - smoothstep(.001, .005, px);
   const float E = .015;
