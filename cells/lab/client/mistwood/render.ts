@@ -26,8 +26,6 @@ import { BONES, DEER_STRIDE, buildDeer } from './deermesh';
  */
 export const DEPTH_RANGE = 100;
 
-/** the wood's shared GLSL (noise, fog, mist, the camera's uniforms): for anything drawn into the wood */
-export const WOOD_GLSL = () => NOISE;
 const NOISE = `
 uniform uint uSeed;
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
@@ -123,13 +121,6 @@ uniform vec4 uCam; // x, z, eye, yaw
 uniform vec2 uSun; // the key light's azimuth, elevation (sun by day, moon by night)
 uniform vec3 uGlow; // its glow in the fog
 uniform vec3 uIllum; // what lights the wood
-// ─── anomalies: things set into the wood from outside (the Field Journal's), each changing the
-// ground and the trees about it. None by default (uAnomN 0).
-// where each is, how far its presence reaches (m), its kind (1 a crystal, 2 a fungus)
-uniform vec4 uAnom[4];
-uniform int uAnomN;
-// how much of an anomaly is at (x, z): all of it in its heart, none past its reach
-float anomAt(int i, vec2 xz) { float r = uAnom[i].z; return 1. - smoothstep(r * .35, r, length(xz - uAnom[i].xy)); }
 // the fog's colour looking in a (world) direction: lighter higher, brighter towards the light.
 // Everything fogged takes its fog from the direction it is seen in, so a far tree fades into
 // exactly the fog behind it
@@ -139,77 +130,6 @@ vec3 fogDir(vec3 d) {
   // (straight up or down has no bearing: atan(0, 0) is undefined, and some GPUs make it NaN)
   float da = mod((abs(d.x) + abs(d.z) < 1e-6 ? 0. : atan(d.x, d.z)) - uSun.x + 3.14159, 6.28318) - 3.14159;
   return c + exp(-da * da * 3. - (el - uSun.y) * (el - uSun.y) * 6.) * uGlow;
-}
-// the cracks of a cellular pattern: ~0 on a cell's border
-float cracks(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  float d1 = 9., d2 = 9.;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 g = vec2(x, y);
-    ivec2 c = ivec2(i + g);
-    float dd = length(g + vec2(h2(c), h2(c + ivec2(91, 37))) - f);
-    if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd;
-  }
-  return d2 - d1;
-}
-// threads: the crests of two turned layers of noise, fine and wandering (mycelium)
-float threads(vec2 p) {
-  float a = 1. - abs(vnoise(p) * 2. - 1.), b = 1. - abs(vnoise(mat2(.8, -.6, .6, .8) * p * 1.9 + 7.) * 2. - 1.);
-  return pow(max(a, 0.), 16.) + pow(max(b, 0.), 22.) * .7;
-}
-// the ground an anomaly has changed: a crystal's bleached to a pale crust and split by fissures; a
-// fungus's dark and rich, white with threads, a ring of lush green at its edge
-vec3 anomGround(vec3 p, vec3 g) {
-  for (int i = 0; i < 4; i++) {
-    if (i >= uAnomN) break;
-    float s = anomAt(i, p.xz);
-    if (s <= 0.) continue;
-    float dist = length(p.xz - uAnom[i].xy);
-    if (uAnom[i].w < 1.5) {
-      float crust = s * (.55 + .45 * smoothstep(.3, .7, vnoise(p.xz * .8)));
-      g = mix(g, vec3(.58, .58, .6) * (.75 + .35 * vnoise(p.xz * 9.)), crust * .8);
-      vec2 warp = vec2(vnoise(p.xz * .3), vnoise(p.xz * .3 + 9.)) * 1.5;
-      float fine = (1. - smoothstep(0., .07, cracks(p.xz * .75 + warp))) * smoothstep(.25, .7, s);
-      float big = (1. - smoothstep(0., .035, cracks(p.xz * .16 + warp * .3 + 3.1))) * s;
-      float line = max(fine * .7, big);
-      g = mix(g, vec3(.03), line * .7);
-    } else {
-      g = mix(g, vec3(.085, .06, .04) * (.8 + .4 * vnoise(p.xz * 5.)), s * .75);
-      float th = clamp((threads(p.xz * 5.5) + threads(p.xz * 1.6 + 4.) * .4) * smoothstep(.05, .45, s), 0., 1.);
-      g = mix(g, vec3(.78, .76, .7), th * .45);
-      // (squared by hand: pow of a negative is undefined, NaN on some GPUs)
-      float rx = (dist - uAnom[i].z * .8) / 2.4;
-      float ring = exp(-rx * rx);
-      g = mix(g, vec3(.09, .19, .05) * (.8 + .4 * vnoise(p.xz * 4.)), ring * .7);
-    }
-  }
-  return g;
-}
-// grass near an anomaly: a crystal's bleached and frosted; a fungus's dark and rank
-vec3 anomGrass(vec3 w, vec3 base) {
-  for (int i = 0; i < 4; i++) {
-    if (i >= uAnomN) break;
-    float s = anomAt(i, w.xz);
-    if (s <= 0.) continue;
-    base = uAnom[i].w < 1.5 ? mix(base, vec3(.42, .43, .45) * (.8 + .3 * vnoise(w.xz * 4.)), s * .5) : base * (1. - .45 * s);
-  }
-  return base;
-}
-// a tree near an anomaly: a crystal's turned pale and glassy, as if petrified; a fungus's dark,
-// crusted pale at its foot
-vec3 anomTree(vec3 w, vec3 base) {
-  for (int i = 0; i < 4; i++) {
-    if (i >= uAnomN) break;
-    float s = anomAt(i, w.xz);
-    if (s <= 0.) continue;
-    if (uAnom[i].w < 1.5) base = mix(base, vec3(.56, .57, .6) * (.8 + .35 * vnoise(vec2(w.x + w.z, w.y * 3.) * 2.)), s * .85);
-    else {
-      base *= 1. - .5 * s;
-      float foot = 1. - smoothstep(0., .6 + 1.4 * s, w.y - uBase);
-      base = mix(base, vec3(.7, .67, .58), foot * s * .6 * smoothstep(.4, .7, vnoise(vec2((w.x - w.z) * 9., w.y * 14.))));
-    }
-  }
-  return base;
 }
 vec3 fogToward(vec3 w) { return fogDir(normalize(w - vec3(uCam.x, uCam.z, uCam.y))); }
 // a step of the scene's 8-bit target, as noise (triangular, about ±1 step), added as a colour is
@@ -1151,8 +1071,6 @@ void main() {
         g = mix(g, rock, smoothstep(.01, .04, st));
       }
     }
-    // an anomaly's ground (the Field Journal's)
-    if (uAnomN > 0) g = anomGround(p, g);
     // shade: dark at each trunk's foot, a soft pool under each crown (the light is diffuse in fog)
     float ao = 0.;
     for (int i = 0; i < 40; i++) {
@@ -1307,15 +1225,6 @@ void main() {
   float flutter = vnoise(vec2(vWorld.x * 4. + uT * 1.7, vWorld.y * 4. - uT * .9)) - .5;
   // metres: a twig sways a few centimetres, trembles a little more
   float m = (sway * .035 * (.4 + .6 * gust) + flutter * .02) * uWind * flex * flex;
-  if (uKind > 1.5) {
-    // a picture stood in the wood (premultiplied): its own colours, in the wood's light, fogged
-    vec4 q = texture(uTex, vUV);
-    if (q.a < .01) discard;
-    vec3 col = q.rgb / q.a * mix(vec3(1.), uIllum * 1.6, .55);
-    float fogQ = 1. - (1. - fogAt(vDist, vWorld.y - uBase, uDensity)) * (1. - mistTo(vWorld));
-    o = vec4(mix(col, fogToward(vWorld), fogQ) * q.a, q.a) * uAlpha;
-    return;
-  }
   // near, out of focus: a blurrier level of the card (its texels are about the size of pixels)
   vec4 t = texture(uTex, vec2(vUV.x + m / abs(uRect.z) * uFlip, vUV.y), log2(1. + coc(vDist)));
   t *= smoothstep(.15, .6, vDist);
@@ -1334,7 +1243,6 @@ void main() {
   base = mix(base, uLeaf, leaf);
   // thin wood is lit through by the fog behind it
   base = mix(base, uFogLow / max(uIllum, vec3(.05)), (1. - cov) * .22);
-  if (uAnomN > 0) base = uKind < .5 ? anomTree(vWorld, base) : anomGrass(vWorld, base);
   // fog: by distance, and much thicker near the ground; banks of mist drift through
   // (the ground fog lies a few metres off: what is at your feet is clear)
   float fogD = fogAt(vDist, vWorld.y - uBase, uDensity);
@@ -1651,7 +1559,6 @@ void main() {
   vec3 base = mix(bark * lit, birch, vTL.x);
   base = mix(base, uLeaf, vTL.y);
   base = mix(base, uFogLow / max(uIllum, vec3(.05)), (1. - cov) * .22);
-  if (uAnomN > 0) base = anomTree(vWorld, base);
   float fogD = fogAt(vDist, vWorld.y - uBase, uDensity);
   float fog = 1. - (1. - fogD) * (1. - mistTo(vWorld));
   o = vec4((mix(base * uIllum, fogToward(vWorld), fog) + dither()) * cov, cov) * uAlpha;
@@ -1852,13 +1759,7 @@ export interface Look {
   focus: number;
   /** drawn in pencil (null: as film): darkness, stroke spacing, looseness, outlines, boil, tooth, how much is left unsaid */
   sketch: { pencil: number; hatch: number; loose: number; lines: number; boil: number; tooth: number; spare: number; haze: number } | null;
-  /** anomalies set into the wood from outside (main.ts `anomalies`; up to 4, nearest first) */
-  anom?: readonly Anomaly[];
 }
-/** something set into the wood that changes the ground and the trees about it: where, how far it
- *  reaches (m), what it is */
-export interface Anomaly { x: number; z: number; reach: number; kind: 'crystal' | 'fungus' }
-
 export interface CardDraw {
   live: false;
   card: Card;
@@ -1873,8 +1774,6 @@ export interface CardDraw {
   flip: boolean;
   phase: number;
   patch: boolean;
-  /** a coloured picture (main.ts sprites), not a baked tree: drawn as it is, fogged */
-  sprite?: boolean;
   alpha: number;
   bark: [number, number, number];
 }
@@ -1919,35 +1818,7 @@ export interface DeerDraw {
   alpha: number;
   d: number;
 }
-/** something another experiment draws into the wood itself (real geometry, its own shaders): it is
- *  called in its place among the cards, back to front, into the scene with its depth buffer —
- *  blending premultiplied, depth tested (LEQUAL), depth writes off; it may change programs,
- *  vertex arrays and textures (they are set again after), and must leave the rest as it found it */
-export interface WoodEnv {
-  gl: WebGL2RenderingContext;
-  view: View;
-  look: Look;
-  /** the camera's and the wood's uniforms, set on a program of the caller's (made with WOOD_GLSL) */
-  common: (p: WebGLProgram) => void;
-  W: number;
-  H: number;
-  /** the mist along the way to its foot and its top, as for a card */
-  mist: [number, number];
-  base: number;
-  top: number;
-}
-export interface CustomDraw {
-  live: false;
-  custom: (env: WoodEnv) => void;
-  x: number;
-  z: number;
-  base: number;
-  mist: [number, number];
-  top: number;
-  alpha: number;
-  bark: [number, number, number];
-}
-export type Draw = CardDraw | LiveDraw | DeerDraw | CustomDraw;
+export type Draw = CardDraw | LiveDraw | DeerDraw;
 
 /** The photograph's colours. */
 const PAL = {
@@ -2090,14 +1961,6 @@ export class Renderer {
     gl.uniform3fv(this.loc(p, 'uIllum'), look.atmos.illum);
     gl.uniform1f(this.loc(p, 'uDensity'), look.density);
     gl.uniform4fv(this.loc(p, 'uRelief'), look.relief);
-    const an = look.anom ?? [];
-    const n = Math.min(4, an.length);
-    gl.uniform1i(this.loc(p, 'uAnomN'), n);
-    if (n) {
-      const A = new Float32Array(16);
-      for (let i = 0; i < n; i++) A.set([an[i].x, an[i].z, an[i].reach, an[i].kind === 'crystal' ? 1 : 2], i * 4);
-      gl.uniform4fv(this.loc(p, 'uAnom'), A);
-    }
     gl.uniform1f(this.loc(p, 'uOpen'), look.openness);
     gl.uniform1f(this.loc(p, 'uBlur'), look.blur);
     gl.uniform1f(this.loc(p, 'uFocus'), look.focus);
@@ -2218,14 +2081,6 @@ export class Renderer {
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.count);
         continue;
       }
-      if ('custom' in c) {
-        c.custom({ gl, view: v, look, common: (prog) => this.common(prog, v, look), W, H, mist: c.mist, base: c.base, top: c.top });
-        // (its programs and arrays are its own: ours are set again for what follows)
-        current = null;
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindVertexArray(this.vao);
-        continue;
-      }
       if ('bones' in c) {
         const D = this.deerProg;
         if (current !== D) {
@@ -2255,7 +2110,7 @@ export class Renderer {
       gl.uniform1f(this.loc(p, 'uTopH'), c.top);
       gl.uniform4f(this.loc(p, 'uRect'), c.rect[0], c.rect[1], c.rect[2], c.rect[3]);
       gl.uniform1f(this.loc(p, 'uPhase'), c.phase);
-      gl.uniform1f(this.loc(p, 'uKind'), c.sprite ? 2 : c.patch ? 1 : 0);
+      gl.uniform1f(this.loc(p, 'uKind'), c.patch ? 1 : 0);
       gl.uniform1f(this.loc(p, 'uFlip'), c.flip ? -1 : 1);
       gl.uniform1f(this.loc(p, 'uAlpha'), c.alpha);
       gl.uniform3fv(this.loc(p, 'uBark'), c.bark);

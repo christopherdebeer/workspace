@@ -25,7 +25,6 @@ const experiments: Record<string, () => Promise<unknown>> = {
   crystals: () => import('./crystals/main'),
   changes: () => import('./changes/main'),
   seals: () => import('./seals/main'),
-  field: () => import('./field/main'),
   taohua: () => import('./taohua/main'),
   fab: () => import('./fab/main'),
   labyrinth: () => import('./labyrinth/main'),

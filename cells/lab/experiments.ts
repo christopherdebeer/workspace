@@ -279,13 +279,6 @@ export const EXPERIMENTS: Experiment[] = [
     presets: [{ label: 'meadow', query: '' }, { label: 'closest', query: 'cam=0.74&x=6.55&y=-0.29' }, { label: 'a clearing', query: 'x=-2.46&y=-7.61&cam=2.2' }, { label: 'standing back', query: 'cam=3' }, { label: 'a boulder', query: 'cam=1.4&x=0.6&y=3.5' }, { label: 'without life', query: 'life=0' }, { label: 'overcast', query: 'weather=overcast' }, { label: 'clear sky', query: 'weather=clear' }, { label: 'still air', query: 'wind=0' }, { label: 'a strong breeze', query: 'wind=2.5' }, { label: 'another meadow', query: 'seed=7' }],
   },
   {
-    id: 'field', title: 'Field Journal', group: 'Wander', tags: ['nature', 'walk', 'fog', 'collecting', 'crystals', 'fungi'],
-    line: 'Mistwood again, with crystals and fungi to find in it',
-    blurb: 'The lab in one walk: the Mistwood wood, with the Seals engraving drawn over it, and in it crystals and fungi to find. Come close and open one: its card holds the real Crystals specimen or Hat-thrower, grown from the find, and the journal keeps it.',
-    page: 'static/field.html', preview: 'preview&hour=11', readme: 'static/field.md',
-    presets: [{ label: 'walk', query: '' }, { label: 'a morning', query: 'hour=8' }, { label: 'another wood', query: 'seed=moss-ford-7' }],
-  },
-  {
     id: 'mistwood',
     title: 'Mistwood',
     group: 'Wander', tags: ['nature', 'trees', 'fog', 'walk', 'weather', 'endless', 'sound'],
