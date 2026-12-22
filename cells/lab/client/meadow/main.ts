@@ -15,7 +15,7 @@
  * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
  * lab index's quiet card, with no insects unless one is followed), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
  * much of the sky is covered, 0 … 1), gust (seconds: a gust was sent that long before; for pictures), dof (the lens's
- * aperture, mm: how shallow the depth of field, default 5; 0: none), follow (bee, bumblebee, hoverfly, white, blue,
+ * aperture, mm: how shallow the depth of field, default 2.5; 0: none), follow (bee, bumblebee, hoverfly, white, blue,
  * copper, seed or butterfly (any of the three): follow the nearest of that kind, or one brought if there is none; a tap on
  * one follows it too; none: nothing. Unless x, y, flower or stroke says where to look, it starts following a butterfly), flower (cosmos, scarlet, golden,
  * forget-me-not, floret, purple, chamomile: start over the best of that kind near by), stats (the frames a second and the resolution, shown).
@@ -39,7 +39,7 @@ const still = params.has('still');
 const preview = params.has('preview');
 const t0 = num('t', 0);
 const lively = num('life', 1) !== 0;
-const aperture = Math.max(0, Math.min(20, num('dof', 5))) / 1000;
+const aperture = Math.max(0, Math.min(20, num('dof', 2.5))) / 1000;
 const sky = params.get('weather') ?? 'fair';
 /** opening on a butterfly, followed: unless the page is sent somewhere, or asked to follow something (or nothing) */
 const opens = !still && !preview && lively && !['x', 'y', 'flower', 'follow', 'stroke'].some((k) => params.has(k));

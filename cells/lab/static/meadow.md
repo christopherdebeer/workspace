@@ -93,6 +93,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
   - A shadow cast by a leaf is not black: it is lit green by the light coming through the leaf.
   - Deep in the plants the light is green, bounced between them, so the gaps are dark but not black.
   - A thin leaf or petal lit from behind glows in its own colour, and a thin thing is lit a little round its edge.
+  - A petal is thinner than a leaf. What shades it is mostly another petal, so a part of the sun comes through, and some light comes up through it from the sunlit green below: a white cosmos in the shade is about a third as bright as one in the sun, not slate grey.
 - **Exposure and colour:**
   - The brightest light is held back by its brightness, not channel by channel, so a white petal in full sun keeps its veins and a pink one its pink. Then a filmic curve, a touch less saturation than the paint (air, glare), and the blacks lifted a little and greenish, like a print.
   - The corners fall off by at most a fifth of the light, as in a lens.
@@ -106,11 +107,12 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
   - They lie as they were folded in the bud: each over its neighbour on one side and under the other's edge, all the way round, so none cuts through another; a golden's second row lies wholly under the first.
 - **Leaves, close up,** are sculpted as the petals are, eight kinds of them: midribs and side veins with the leaf puffed up between, pleats, ribs, teeth. A blade of grass is folded along its middle, each half taking the light its own way, and ribbed.
 - **Centres** are domed and built floret by floret on the sunflower's spiral: buds in the middle, greener at the heart; toward the rim, open five-lobed florets, each with its dark tube of anthers leaning out, its end thick with pollen. A scarlet has a poppy's pod, its cap rayed, in a ring of dark stamens; a purple star five stamens round a pale forked style; a forget-me-not its raised yellow eye.
-- **Depth of field:** close to the plants (nearer than about 1.4 m) the picture is focused on the flowers, the way an eye or a lens is, and what is far below or close above them is soft. The page focuses on the flower in the middle of the screen, where the wind has it just then, or the taller ones (the top fifth) near it, or under a brushing finger, or on the ground cover where there are none. It looks four times a second, and the focus eases there over about a third of a second.
-  - The blur follows a lens about 5 mm across (`dof`), stopped down as it narrows for a close-up, so a flower and the bee on it are both sharp. At the closest, the ground under the flowers is blurred by about 14 points.
-  - Each pixel gathers the frame on a disc round it, a sample counting only where its own blur would reach that pixel. A sample from behind counts only as far as the pixel's own blur, so a sharp flower keeps its edge against a soft ground, and a soft one in front spreads over a sharp one.
-  - It is the light that is blurred, before the filmic curve (the frame is drawn off screen in 11-bit floats, where the GPU can), so a bright petal out of focus stays bright and glows into the dark round it.
-  - The samples lie evenly outward from the middle, so an edge only a little soft gets enough of them to be smooth. It reads from the frame's mipmaps, so a wide blur stays smooth with few samples. Standing further back it is not drawn at all.
+- **Depth of field:** close to the plants (nearer than about 1.3 m) the picture is focused on the flowers, the way an eye or a lens is, and what is far below or close above them is soft. It comes in gradually as you come down. The page focuses on the flower in the middle of the screen, where the wind has it just then, or the taller ones (the top fifth) near it, or under a brushing finger, or on the ground cover where there are none. It looks four times a second, and the focus eases there over about a third of a second.
+  - The blur follows a lens 2.5 mm across (`dof`), about an eye's pupil in the shade: from a metre up the ground cover is soft but its ferns, clover and stems can still be told apart. It is stopped down as the lens narrows for a close-up, so a flower and the bee on it are both sharp.
+  - What is behind the focus and what is in front of it are blurred apart, at half size. What is behind is gathered from its own depth and further, never from a sharp petal beside it, so a petal has no halo. What is in front is spread over whatever it covers, sharp or not. A blur of only a pixel or two is made at full size.
+  - Every pixel samples the same even pattern. (It was turned from pixel to pixel at first, which showed as a screen of dots.)
+  - A pixel on a petal's edge is part petal, part background, but has one depth: how much is petal is worked out from the colours either side, so the edge stays smooth.
+  - It is the light that is blurred, before the filmic curve (the frame is drawn off screen in 11-bit floats, where the GPU can), so a bright petal out of focus stays bright.
 - **Fine detail fades out** (to its average colour) as it shrinks to less than a pixel, so it shimmers neither close up nor standing back.
 
 ## The weather
@@ -253,7 +255,7 @@ And the flowers (`flower=`), each the best of its kind near the start:
 | `stats` | shows the frames a second, the pixels drawn for each of the page's, and the zoom |
 | `follow` | `bee`, `bumblebee`, `hoverfly`, `white`, `blue`, `copper`, `seed` or `butterfly` (any): follow the nearest of that kind (one on a flower first; one is brought if there is none; time held, it is put on a flower). `none`: nothing. Without it the page opens following a butterfly, unless `x`, `y`, `flower` or `stroke` says where to look |
 | `gust` | seconds: a gust was sent that long before (for pictures) |
-| `dof` | the lens's aperture in mm: how shallow the depth of field is (default 5; `0`: none) |
+| `dof` | the lens's aperture in mm: how shallow the depth of field is (default 2.5; `0`: none) |
 | `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |
 | `preview` | the lab index's quiet card |
 
