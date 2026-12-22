@@ -450,10 +450,11 @@ else {
       // (with a little weight: a spring just slack enough not to overshoot, so a butterfly's loops come through as a sway)
       if (still) {   // (in the middle, where the wind has its flower)
         const [sx, sy] = followed.pl ? swayAt(followed.pl, followed.p[2], time, dirAt(time), wind * (.85 + .15 * Math.sin(time * .2)), gust) : [0, 0];
-        cam.x = followed.p[0] + sx; cam.y = followed.p[1] + sy;
+        const [bx, by] = followed.pl ? life.bentAt(followed.pl, followed.p[2]) : [0, 0];
+        cam.x = followed.p[0] + sx + bx; cam.y = followed.p[1] + sy + by;
       }
       else {
-        const w = 4, k = Math.exp(-w * dt);
+        const w = 5.5, k = Math.exp(-w * dt);
         for (const [c, p] of [['x', followed.p[0]], ['y', followed.p[1]]] as const) {
           const off = cam[c] - p, v = (chase[c] + w * off) * dt;
           cam[c] = p + (off + v) * k; chase[c] = (chase[c] - w * v) * k;
@@ -477,7 +478,7 @@ else {
       const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect: around, camH: cam.h, finger, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
-      R!.setLife(got.data, got.count);
+      R!.setLife(got.data, got.count, got.loads, got.nLoads);
     }
     // (the focus: looked for four times a second, eased there over about a third of a second)
     if (time - focusLooked > .25 || time < focusLooked || still) {

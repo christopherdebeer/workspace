@@ -71,6 +71,9 @@ vec3 touched(vec4 pl, float z) {
   vec2 dir = b / max(length(b), 1e-5);
   return vec3(dir * off, sqrt(max(z * z - off * off, 0.)) - z);
 }
+// a flower bent by an insect's weight (life.ts loads): its plant's root (x, y), how far a head half a metre up goes
+uniform vec4 uLoad[12]; uniform highp int uLoads;
+vec2 loadHere = vec2(0); bool loadKnown = false;   // (looked up once a vertex: it is all of one plant)
 vec3 sway(vec4 pl, float z) {
   float h = clamp(z / .5, 0., 1.6), k = h * h / pl.w;
   vec3 fr = frontsAt(pl.xy);
@@ -80,6 +83,8 @@ vec3 sway(vec4 pl, float z) {
   w += uWindDir * fr.y * smoothstep(0., .5, fr.z) * exp(-fr.z * .8) * sin(fr.z * f * 1.15) * .28;
   vec2 d = (w * (.72 + .28 * o) + vec2(-w.y, w.x) * .16 * sin(uTime * f * 1.63 + pl.z * 2.1)) * k * .055
          + vec2(sin(uTime * f * .71 + pl.z), cos(uTime * f * .93 + pl.z * 1.3)) * k * .0035;
+  if (!loadKnown) { loadKnown = true; for (int i = 0; i < uLoads; i++) { vec2 r = abs(pl.xy - uLoad[i].xy); if (r.x + r.y < 1e-5) loadHere = uLoad[i].zw; } }
+  d += loadHere * h * h;
   return vec3(d, -dot(d, d) / (2. * max(z, .02))) + touched(pl, z);
 }
 vec2 swayTilt(vec4 pl, float z) { return (sway(pl, z + .01).xy - sway(pl, z).xy) / .01; }
@@ -807,21 +812,24 @@ void main() {
  *  flower it rides the flower's sway; its depth is its middle's, so it lies wholly on the flower it sits on */
 export const LIFE_VS = HEAD + `
 in vec2 aV;
-in vec4 aA, aB, aC, aP;
-out vec3 vW; out vec2 vUV; flat out float vKind, vWing, vSeed, vDepth; flat out vec2 vF;
+in vec4 aA, aB, aC, aP, aD;
+out vec3 vW; out vec2 vUV; flat out float vKind, vWing, vSeed, vDepth, vOn; flat out vec3 vF, vL; flat out vec2 vDo;
 void main() {
-  vec3 c = mix(aA.xyz, aC.xyz + sway(aP, aC.z), aB.z);
-  vec2 f = vec2(cos(aA.w), sin(aA.w)), l = vec2(-f.y, f.x);
+  vec3 c = aA.xyz + sway(aP, aA.z) * aB.z;
+  // (its own plane: as the flower's head lies, leaning with it, or as it leans in the air)
+  vec2 lean = aC.xy + swayTilt(aP, aA.z) * .9 * aB.z; lean *= min(1., .8 / max(length(lean), 1e-4));
+  vec3 n = vec3(lean, sqrt(1. - dot(lean, lean))), f = vec3(cos(aA.w), sin(aA.w), 0.);
+  f = normalize(f - n * dot(f, n)); vec3 l = cross(n, f);
   float S = aB.x > 2.5 && aB.x < 5.5 ? 1.25 : 1.;     // (a butterfly's wings reach past its card)
-  vec3 P = c + vec3((f * aV.x + l * aV.y) * aB.w * S, 0.);
+  vec3 P = c + (f * aV.x + l * aV.y) * aB.w * S;
   vec4 cc = uVP * vec4(c + vec3(0, 0, .003 + aB.w * aB.z), 1.);   // (on a flower: above all of its disc, domed and tilted)
   vDepth = cc.z / cc.w * .5 + .5;
-  vW = P; vUV = aV * S; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f;
+  vW = P; vUV = aV * S; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f; vL = l; vOn = aB.z; vDo = vec2(aC.z, aD.x);
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
 export const LIFE_FS = HEAD + LIGHT + `
-in vec3 vW; in vec2 vUV; flat in float vKind, vWing, vSeed, vDepth; flat in vec2 vF;
+in vec3 vW; in vec2 vUV; flat in float vKind, vWing, vSeed, vDepth, vOn; flat in vec3 vF, vL; flat in vec2 vDo;   // (vDo: its legs' place in their stride; how much it is feeding)
 out vec4 o;
 // an ellipse's distance (roughly, in its own radii) and the dome over it
 float ell(vec2 q, vec2 c, vec2 r) { return length((q - c) / r) - 1.; }
@@ -837,12 +845,24 @@ float segD(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(
 // hairy edge) and the strands' light (0 … 1)
 vec2 furOf(vec2 q, vec2 c, vec2 r, float len, float dens, float seed) {
   vec2 d = (q - c) / r; float th = atan(d.y, d.x), rr = length(d);
-  float f = vnoise(vec2(th * dens, rr * 7.) + seed), f2 = vnoise(vec2(th * dens * .2, rr * 2.) + seed * 3.);
-  float e = (rr - 1.) * min(r.x, r.y) - len * (.65 * f2 + .35 * f);
+  float f = vnoise(vec2(th * dens * 1.7, rr * 5.) + seed), f2 = vnoise(vec2(th * dens * .3, rr * 2.) + seed * 3.);
+  float e0 = (rr - 1.) * min(r.x, r.y), e = e0 - len * (.45 * f2 + .55 * f);
   // (on top, the hairs lie back along it, out a little at its sides)
   vec2 lie = vec2(d.y * (1. + .3 * abs(d.x)) * dens * .4, d.x * 3.);
   float fl = vnoise(lie + seed), fw = fwidth(lie.x);
-  return vec2(cover(e), mix(mix(fl, f, smoothstep(.75, 1., rr)), .5, clamp(fw - .5, 0., 1.)));
+  // (each hair thins away toward its tip)
+  return vec2(cover(e) * mix(1., .35, smoothstep(.1, 1., e0 / len)), mix(mix(fl, f, smoothstep(.75, 1., rr)), .5, clamp(fw - .5, 0., 1.)));
+}
+// a limb from a to b, thinning from wa to wb (its half-width)
+float limb(vec2 p, vec2 a, vec2 b, float wa, float wb) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0., 1.); return length(p - a - d * t) - mix(wa, wb, t); }
+// a leg, on one side: hip, knee, ankle, and the foot's tip beyond; w its thickness. Walking, the feet swing back and
+// forth in turn, three planted while three move (ph: where this one is in its stride); in the air they are drawn up
+// under it (tuck)
+float legAt(vec2 p, vec2 hip, vec2 knee, vec2 foot, float w, float ph, float tuck) {
+  vec2 sw = vec2(.075 * sin(ph), -.03 * max(cos(ph), 0.)) * (1. - tuck);
+  foot = mix(foot + sw, vec2(hip.x - .3 * (.55 - hip.x), hip.y + .1), tuck); knee = mix(knee + sw * .5, hip + vec2(-.02, .1), tuck);
+  vec2 d = normalize(foot - knee), toe = foot + (d + vec2(d.x > 0. ? .5 : -.5, 0.)) * .05;
+  return min(min(limb(p, hip, knee, w * 1.5, w * 1.15), limb(p, knee, foot, w * 1.05, w * .7)), limb(p, foot, toe, w * .55, w * .3));
 }
 // a bee's or fly's wing from root, pointing along ang, length L, width W: its edge distance (card units), how far
 // along it (0 root … 1 tip) and across (-1 its back edge … 1 its front)
@@ -886,25 +906,29 @@ void main() {
     bool hover = k > 1.5, bumble = k > .5 && k < 1.5, honey = k < .5, flying = vWing > .5;
     vec2 m = vec2(q.x, abs(q.y));
     vec3 dark = srgb(bumble ? vec3(.05, .045, .04) : hover ? vec3(.06, .05, .03) : vec3(.1, .07, .04));
-    if (!flying) {
-      float dl = min(min(segD(m, vec2(.32, .1), vec2(.4, .27)), segD(m, vec2(.4, .27), vec2(.52, .33))),
-                 min(min(segD(m, vec2(.22, .14), vec2(.24, .38)), segD(m, vec2(.24, .38), vec2(.1, .52))),
-                     min(segD(m, vec2(.1, .14), vec2(-.1, .38)), segD(m, vec2(-.1, .38), vec2(-.42, .46)))));
-      float hl = vnoise(m * 160.);
-      over(col, nl, a, dark * (1.6 + 1.2 * hl), vec3(0, 0, 1), cover(dl - (hover ? .012 : bumble ? .02 : .015) - .006 * hl));
+    {
+      // (each leg out of step with the one before it and the one across from it; let down again as it comes in to land)
+      float side = q.y < 0. ? 3.14159 : 0., tuck = flying ? 1. - vOn : 0., g = vDo.x + side, lw = hover ? .0085 : bumble ? .015 : .0115;
+      float hl = vnoise(m * vec2(190., 150.)), fr = vnoise(m * 40.);
+      float d1 = legAt(m, vec2(.3, .1), vec2(.43, .25), vec2(.55, .34), lw, g, tuck), d2 = legAt(m, vec2(.2, .13), vec2(.25, .33), vec2(.2, .54), lw, g + 3.14159, tuck),
+            d3 = legAt(m, vec2(.08, .13), vec2(-.08, .34), vec2(-.36, .47), lw * 1.15, g, tuck);
+      float dl = min(d1, min(d2, d3)) - (hover ? .001 : .005) * hl;
+      vec3 legC = honey ? srgb(vec3(.2, .12, .06)) : hover ? srgb(vec3(.42, .27, .1)) : dark;
+      over(col, nl, a, legC * (.8 + 1.1 * hl * fr + .5 * smoothstep(-.004, -.012, dl)), vec3(0, 0, 1), cover(dl));
       if (!hover) {   // (pollen packed on the hind legs)
-        float dp = ell(m, vec2(-.2, .41), vec2(.09, .06)) - .03 * hl;
-        over(col, nl, a, srgb(vec3(.85, .6, .15)) * (.8 + .4 * hl), dome(m, vec2(-.2, .41), vec2(.09, .06)), cover(dp) * (honey ? 1. : .7) * step(.4, hash11(vSeed * 91.)));
+        vec2 pc = mix(vec2(-.21, .41), vec2(-.03, .25), tuck);
+        float dp = ell(m, pc, vec2(.07, .042)) - .3 * vnoise(m * 60.);
+        over(col, nl, a, srgb(vec3(.72, .45, .13)) * (.55 + .5 * vnoise(m * 90.)), dome(m, pc, vec2(.1, .065)), cover(dp) * step(.4, hash11(vSeed * 91.)));
       }
     }
     // (abdomen: its segments, each its own colour, a band of hair at its front)
     vec2 ca = vec2(-.3, 0), ra = bumble ? vec2(.44, .31) : hover ? vec2(.46, .2) : vec2(.42, .22);
-    vec2 fa = furOf(q, ca, ra, bumble ? .09 : hover ? .012 : .04, bumble ? 90. : 140., vSeed * 7.);
+    vec2 fa = furOf(q, ca, ra, bumble ? .085 : hover ? .012 : .035, bumble ? 100. : 130., vSeed * 7.);
     // (along it, its bands curving round its sides, their edges ragged with the hair)
     float yy = q.y / ra.y, t = clamp((ca.x + ra.x - q.x) / (2. * ra.x) - .06 * yy * yy + (fa.y - .5) * (bumble ? .06 : .02), 0., 1.);
     float sg = t * (hover ? 4. : 5.5), si = floor(sg), sf = fract(sg);
     vec3 cab;
-    if (bumble) cab = t < .2 ? vec3(.05) : t < .4 ? vec3(.86, .66, .18) : t < .66 ? vec3(.05) : vec3(.9, .88, .8);
+    if (bumble) { float b = (fa.y - .5) * .1; cab = mix(vec3(.055, .05, .045), vec3(.74, .55, .2), smoothstep(.17, .23, t + b) * smoothstep(.44, .38, t - b)); cab = mix(cab, vec3(.82, .8, .73), smoothstep(.64, .71, t + b)); }
     else if (hover) {
       cab = (si < .5 || sf > .75 || (si > .5 && sf > .3 && sf < .4) || t > .9) ? vec3(.06, .045, .02) : vec3(.92, .62, .1);
       if (si < .5 && m.y > .09) cab = vec3(.8, .55, .12);
@@ -917,14 +941,17 @@ void main() {
     over(col, nl, a, cab, dome(q, ca, ra), fa.x);
     // (thorax)
     vec2 ct = vec2(.17, 0), rt = bumble ? vec2(.22, .25) : hover ? vec2(.2, .19) : vec2(.2, .2);
-    vec2 ft = furOf(q, ct, rt, bumble ? .08 : hover ? .01 : .05, bumble ? 90. : 120., vSeed * 11.);
-    vec3 cth = bumble ? (q.x > .25 + .06 * pow(q.y / rt.y, 2.) + (ft.y - .5) * .05 ? vec3(.86, .66, .18) : vec3(.05)) : hover ? mix(vec3(.2, .16, .07), vec3(.5, .42, .2), smoothstep(.1, .17, m.y) + .5 * smoothstep(.03, .0, abs(m.y - .05))) : vec3(.58, .45, .27);
+    vec2 ft = furOf(q, ct, rt, bumble ? .08 : hover ? .012 : .05, bumble ? 100. : 120., vSeed * 11.);
+    vec3 cth = bumble ? (q.x > .25 + .06 * pow(q.y / rt.y, 2.) + (ft.y - .5) * .09 ? vec3(.74, .55, .2) : vec3(.055, .05, .045)) : hover ? mix(vec3(.2, .16, .07), vec3(.5, .42, .2), smoothstep(.1, .17, m.y) + .5 * smoothstep(.03, .0, abs(m.y - .05))) : vec3(.58, .45, .27);
     over(col, nl, a, srgb(cth) * mix(.7, 1.25, ft.y), dome(q, ct, rt), ft.x);
+    // (feeding, its head nods to the florets, and its tongue goes down into them)
+    float nod = vDo.y * (.5 + .5 * sin(uTime * 5.3 + vSeed * 40.)) * .035;
+    if (vDo.y > .01) over(col, nl, a, srgb(hover ? vec3(.3, .2, .12) : vec3(.25, .12, .06)), vec3(0, 0, 1), cover(limb(q, vec2(.55, 0.), vec2(.62 + .1 * vDo.y - nod, .015), .016, .008)) * vDo.y);
     // (head: a bee's eyes long at its sides, a hoverfly's huge, red-brown, meeting on top)
-    vec2 ch = vec2(.47, 0), rh = hover ? vec2(.14, .2) : vec2(.13, .17);
+    vec2 ch = vec2(.47 - nod, 0), rh = hover ? vec2(.14, .2) : vec2(.13, .17);
     vec2 fh = furOf(q, ch, rh, hover ? .005 : .025, 120., vSeed * 5.);
     over(col, nl, a, srgb(hover ? vec3(.5, .4, .2) : bumble ? vec3(.06) : vec3(.3, .22, .12)) * mix(.7, 1.2, fh.y), dome(q, ch, rh), fh.x);
-    vec2 ec = hover ? vec2(.47, .1) : vec2(.47, .12), re = hover ? vec2(.13, .11) : vec2(.1, .055);
+    vec2 ec = hover ? vec2(.47 - nod, .1) : vec2(.47 - nod, .12), re = hover ? vec2(.13, .11) : vec2(.1, .055);
     float de = ell(m, ec, re);
     vec2 fc = m * 420.; float facet = smoothstep(.15, .45, length(fract(fc + vec2(.5 * floor(fc.y), 0.)) - .5));
     facet = mix(facet, .5, clamp(fwidth(fc.x) - .4, 0., 1.));
@@ -932,19 +959,24 @@ void main() {
     over(col, nl, a, srgb(eye), dome(m, ec, re), cover(de));
     float eyes = cover(de);
     // (antennae: a bee's bent at the elbow; a hoverfly's short)
-    float dan = hover ? segD(m, vec2(.6, .02), vec2(.68, .05)) - .012
-                      : min(segD(m, vec2(.58, .035), vec2(.7, .07)), segD(m, vec2(.7, .07), vec2(.8, .2))) - .012;
+    vec2 ma = m + vec2(nod, 0.); float fe = .03 * sin(uTime * 3.1 + vSeed * 60. + (q.y < 0. ? 1.9 : 0.));   // (each feeling about)
+    float dan = hover ? limb(ma, vec2(.6, .02), vec2(.67, .05), .011, .008)
+                      : min(limb(ma, vec2(.58, .035), vec2(.7, .075 + fe * .4), .009, .008), limb(ma, vec2(.7, .075 + fe * .4), vec2(.8 + fe, .2 + fe), .0105, .0085));
     over(col, nl, a, dark * 1.4, vec3(0, 0, 1), cover(dan));
     float body = a;
     // (the wings)
     if (flying) {
-      float dw = ell(m, vec2(.08, .44), vec2(.3, .4));
-      float aw = cover(dw) * .2 * (1. - .6 * length((m - vec2(.08, .44)) / vec2(.3, .4)));
-      over(col, nl, a, vec3(.6, .63, .65), vec3(0, 0, 1), aw);
+      // (beating too fast to see: a fan swept about its root, thickest where the wing turns at either end of its
+      // stroke, thin between, a glint across it; it shimmers as beats and frames fall in and out of step)
+      vec2 w = m - vec2(.2, .1); float R = length(w), th = atan(w.x, w.y), L = hover ? .82 : .8;
+      float sw = .85 + .08 * sin(uTime * 41. + vSeed * 30.), e = (th + .18) / sw, body_ = step(0., w.y);
+      float reach = L * (1. - .1 * e * e), in_ = smoothstep(reach + .02, reach - .06, R) * smoothstep(.02, .16, R) * smoothstep(1.04, .9, abs(e)) * body_;
+      float turnE = exp(-pow((abs(e) - .84) / .13, 2.)), glint = exp(-pow((e - .35 * sin(uTime * 23. + vSeed * 50.)) / .12, 2.));
+      over(col, nl, a, mix(srgb(bumble ? vec3(.5, .45, .4) : vec3(.78, .79, .8)), vec3(.8), glint * .5), vec3(0, 0, 1), in_ * (.1 + .17 * turnE + .12 * glint) * (.75 + .25 * smoothstep(.2, .8, R / L)));
     } else {
       float sp = hover ? .62 : bumble ? .42 : .2;
-      vec3 tint = srgb(bumble ? vec3(.42, .34, .26) : hover ? vec3(.82, .83, .85) : vec3(.74, .71, .66));
-      float mem = bumble ? .26 : hover ? .08 : .12;
+      vec3 tint = srgb(bumble ? vec3(.5, .42, .33) : hover ? vec3(.82, .83, .85) : vec3(.74, .71, .66));
+      float mem = bumble ? .17 : hover ? .08 : .12;
       for (int i = 0; i < 2; i++) {
         bool fore = i == 1;
         vec3 w = fore ? beeWing(m, vec2(.22, .1), 3.1416 - sp, hover ? .82 : .8, hover ? .2 : .18)
@@ -970,8 +1002,16 @@ void main() {
     vec2 w = vec2(q.x, abs(q.y) / cy);
     float px = max(fwidth(w.x), fwidth(q.y));
     gloss = blue ? .35 : .12; trans = white ? .5 : .3;
+    vec3 hair = white ? vec3(.7, .7, .66) : blue ? vec3(.6, .66, .76) : vec3(.6, .53, .42);
+    vec3 skin = white ? vec3(.16, .17, .17) : blue ? vec3(.15, .16, .2) : vec3(.15, .14, .12);
+    // (its front feet, holding on: under the wings)
+    {
+      vec2 m = vec2(q.x, abs(q.y)); float g = vDo.x + (q.y < 0. ? 3.14159 : 0.), tk = 1. - vOn;
+      float dl = min(legAt(m, vec2(.33, .05), vec2(.43, .13), vec2(.56, .15), .0065, g, tk), legAt(m, vec2(.27, .07), vec2(.38, .22), vec2(.46, .3), .0065, g + 3.14159, tk));
+      over(col, nl, a, srgb(mix(skin, hair, .12)), vec3(0, 0, 1), cover(dl) * vOn);
+    }
     int L0 = white ? 0 : blue ? 2 : 4;
-    vec2 sunC = vec2(dot(uSun.xy, vF), dot(uSun.xy, vec2(-vF.y, vF.x)) * side);   // (the sun, as this wing lies)
+    vec2 sunC = vec2(dot(uSun, vF), dot(uSun, vL) * side);   // (the sun, as this wing lies)
     for (int i = 0; i < 2; i++) {
       bool fore = i == 1;
       int L = L0 + (fore ? 0 : 1);
@@ -1062,28 +1102,28 @@ void main() {
       over(col, nl, a, srgb(cw), wn, aw);
     }
     // ── the body: thorax and abdomen in fur, the head and its eyes, the palps; the antennae ──
-    vec3 hair = white ? vec3(.68, .69, .64) : blue ? vec3(.5, .68, .85) : vec3(.6, .53, .42);
-    vec3 skin = white ? vec3(.16, .17, .17) : blue ? vec3(.12, .22, .34) : vec3(.15, .14, .12);
-    // (abdomen: segments, its hairs lying back)
-    float ry = (copper ? .078 : .066) * (1. - .35 * smoothstep(-.1, -.42, q.x));
-    vec2 hb = vec2(q.y * 240., q.x * 30.);
-    float fb = vnoise(hb + vSeed * 20.), fb2 = vnoise(hb * .25 + 5.);
-    float dab = ell(q, vec2(-.12, 0), vec2(.29, ry)) - .12 * fb2 - .1 * fb;
-    float seg = smoothstep(.1, 0., abs(fract((q.x + .5) / .07) - .5) - .4);
-    // (dark along its back, the hairs paler and longer at its sides)
-    float eb = smoothstep(copper ? -.25 : -.45, .08, dab);
-    vec3 cab = mix(skin, hair, clamp(.04 + .4 * fb * fb2 + .55 * eb * (.3 + fb), 0., 1.)); cab = mix(cab, hair * .8, seg * (copper ? .4 : .15));
-    col *= 1. - .35 * smoothstep(.1, 0., ell(q, vec2(0, 0), vec2(.46, .11)));   // (the body's shade on the wings by it)
-    over(col, nl, a, srgb(cab), dome(q, vec2(-.12, 0), vec2(.3, ry * 1.3)), cover(dab));
-    // (thorax: long hairs out from its front)
-    vec2 tc = vec2(.24, 0), td = q - tc - vec2(.45, 0);
-    float th = atan(td.y, -td.x), tr = length(td);
-    float ft = vnoise(vec2(th * 160., tr * 18.) + vSeed * 30.), ft2 = vnoise(vec2(th * 30., tr * 5.));
-    float dth = ell(q, tc, vec2(.155, .102)) - .18 * ft2 - .06 * ft;
-    float et = smoothstep(-.4, .08, dth);
-    vec3 cth = mix(skin, hair, clamp((blue ? .2 : .06) + .25 * ft + .6 * et * (.3 + ft), 0., 1.));
-    if (!blue) cth = mix(cth, vec3(.66, .6, .4), smoothstep(.3, .4, q.x) * .5 * (.5 + ft));   // (a yellowish collar)
-    over(col, nl, a, srgb(cth), dome(q, tc, vec2(.18, .125)), cover(dth));
+    // (feeding, its tongue is uncurled down to the florets, dabbing from one to the next)
+    if (vDo.y > .01) {
+      float dab = .035 * sin(uTime * 2.3 + vSeed * 30.) * vDo.y, L = .42 * vDo.y;
+      vec2 k = vec2(.5 + L * .55, dab * .3 + .03), e = vec2(.5 + L, dab);
+      over(col, nl, a, srgb(vec3(.12, .08, .06)), vec3(0, 0, 1), cover(min(limb(q, vec2(.48, 0.), k, .01, .008), limb(q, k, e, .008, .005))));
+    }
+    // (abdomen: slim, in segments, each with a paler hind edge, its short hairs lying back)
+    float ry = (copper ? .066 : .054) * (1. - .45 * smoothstep(-.1, -.42, q.x)) * (1. - .2 * smoothstep(-.02, .1, q.x));
+    vec2 ab = vec2(-.12, 0), abr = vec2(.29, ry);
+    vec2 fab = furOf(q, ab, abr, .012, 110., vSeed * 20.);
+    float sgm = fract((q.x + .5) / .062 + .25 * pow(q.y / ry, 2.)), edge = abs(q.y) / ry;
+    vec3 cab = mix(skin, hair, clamp(.1 + .28 * fab.y + .6 * smoothstep(.35, 1., edge), 0., 1.)) * mix(.75, 1.1, fab.y);
+    cab = mix(cab, hair * .9, smoothstep(.25, .02, sgm) * .35) * mix(.72, 1., smoothstep(0., .18, 1. - sgm));
+    col *= 1. - .35 * smoothstep(.1, 0., ell(q, vec2(0, 0), vec2(.46, .1)));   // (the body's shade on the wings by it)
+    over(col, nl, a, srgb(cab), dome(q, ab, vec2(.3, ry * 1.1)), fab.x);
+    // (thorax: long soft hairs lying back over it, longest at its sides; darker down the middle of its back)
+    vec2 tc = vec2(.23, 0), trr = vec2(.13, .08);
+    vec2 fth = furOf(q, tc, trr, .042, 90., vSeed * 30.);
+    float ft = fth.y, ft2 = vnoise(q * 30. + vSeed * 9.);
+    vec3 cth = mix(skin, hair, clamp(.12 + .5 * ft + .5 * smoothstep(.25, 1., abs(q.y) / trr.y) - .25 * smoothstep(.03, .0, abs(q.y)), 0., 1.)) * mix(.7, 1.12, ft);
+    if (!blue) cth = mix(cth, vec3(.66, .6, .4), smoothstep(.3, .36, q.x) * .4 * (.5 + ft));   // (a yellowish collar)
+    over(col, nl, a, srgb(cth), dome(q, tc, vec2(.17, .115)), fth.x);
     // (head, the eyes at its sides with their facets, the hairy palps in front)
     vec2 hc = vec2(.44, 0);
     float dhd = ell(q, hc, vec2(.062, .06)) - .05 * ft2;
@@ -1096,7 +1136,7 @@ void main() {
     if (white) eye *= mix(.65, 1., smoothstep(.25, .45, vnoise(em * 120.)));
     over(col, nl, a, srgb(eye), dome(em, ec, vec2(.036, .029)), cover(de));
     float dpl = ell(em, vec2(.515, .013), vec2(.045, .013)) - .1 * ft;
-    over(col, nl, a, srgb(mix(skin, hair, .6 * fb)), vec3(0, 0, 1), cover(dpl) * .95);
+    over(col, nl, a, srgb(mix(skin, hair, .6 * ft)), vec3(0, 0, 1), cover(dpl) * .95);
     // (antennae: a thin stalk ringed black and white, a club at its end)
     vec2 an = vec2(q.x - .48, abs(q.y) - .025), dir = normalize(vec2(1., .5));
     float along = dot(an, dir), across = abs(dot(an, vec2(-dir.y, dir.x))), L = .52;
@@ -1107,7 +1147,7 @@ void main() {
     vec3 cant = club < 0. ? (copper ? vec3(.12, .07, .04) : vec3(.07)) * (along > L + .03 ? 1.6 : 1.) : mix(vec3(.06), vec3(.75), ring * (white || blue ? .9 : .5));
     over(col, nl, a, srgb(cant), vec3(0, 0, 1), cover(min(stalk, club)) * .95);
     gloss = mix(gloss, .55, cover(de));
-    trans = mix(trans, 0., cover(min(min(dab, dth), dhd)));
+    trans = mix(trans, 0., max(max(fab.x, fth.x), cover(dhd))); gloss = mix(gloss, .03, max(fab.x, fth.x) * (1. - cover(de)));
   } else {
     // ── a seed under its down: fine rays from the middle, a fringe of fluff, the seed's stalk a dot ──
     float r = length(q), ang = atan(q.y, q.x) + vSeed * 6.283, N = 28.;
@@ -1122,8 +1162,7 @@ void main() {
   if (uShadowPass > .5) { if (a < .5 || k > 5.5) discard; gl_FragDepth = gl_FragCoord.z; o = vec4(1); return; }
   if (a < .02) discard;
   gl_FragDepth = vDepth;
-  vec2 l = vec2(-vF.y, vF.x);
-  vec3 wn = normalize(vec3(vF * nl.x + l * nl.y, nl.z));
+  vec3 wn = normalize(vF * nl.x + vL * nl.y + cross(vF, vL) * nl.z);
   vec3 c = shade(col, wn, vW, gloss, trans);
   o = vec4(tonemap(c), min(1., a * 1.03));   // (so what is solid is wholly so: coverage from alpha leaves holes below 1)
 }`;

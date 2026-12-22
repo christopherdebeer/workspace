@@ -29,12 +29,36 @@ const cb = B.life.census(), cg = G.life.census();
 assert.ok(insects(cb) >= 4, `a bed of wildflowers hums (${insects(cb)})`);
 assert.ok(insects(cg) < insects(cb), `grassland has fewer (${insects(cg)} vs ${insects(cb)})`);
 assert.ok(cb.perched >= 2, `they settle on flowers (${cb.perched} of ${insects(cb)})`);
-assert.ok(gotB.count === cb.at.length && gotB.data.length >= gotB.count * 16, 'one instance each');
+assert.ok(gotB.count === cb.at.length && gotB.data.length >= gotB.count * 20, 'one instance each');
 // (on a flower: blended fully to it; the perch's plant given, for its sway)
 for (let i = 0; i < gotB.count; i++) {
-  const o = i * 16, kind = gotB.data[o + 4], on = gotB.data[o + 6];
+  const o = i * 20, kind = gotB.data[o + 4], on = gotB.data[o + 6];
   assert.ok(on >= 0 && on <= 1, 'on a flower: 0 … 1');
   if (kind < 6 && on === 1) assert.ok(gotB.data[o + 15] < 100, 'riding a real plant');
+}
+
+// where they settle: none hidden under a higher flower (seen from above), its head toward the flower's middle; and the
+// flower gives under a bee and swings back once it has gone
+{
+  const W = world(bed.x, bed.y), hs = [], R = W.rect; let on = 0, hidden = 0, off = 0, bent = 0, seen = 0;
+  for (let i = Math.floor((R[0] - .3) / T); i <= Math.floor((R[2] + .3) / T); i++) for (let j = Math.floor((R[1] - .3) / T); j <= Math.floor((R[3] + .3) / T); j++) {
+    const m = growMeadow(1, [i * T, j * T, (i + 1) * T, (j + 1) * T], 1, [i, j]); for (let k = 0; k < m.nHeads; k++) hs.push(m.heads.slice(k * 20, k * 20 + 20));
+  }
+  W.step(2);
+  for (let k = 0; k < 40; k++) {
+    const g = W.step(.5);
+    for (let q = 0; q < g.nLoads; q++) bent = Math.max(bent, Math.hypot(g.loads[q * 4 + 2], g.loads[q * 4 + 3]));
+    for (let q = 0; q < g.count; q++) {
+      const d = g.data.subarray(q * 20, q * 20 + 20); if (d[4] > 5 || d[6] < 1) continue;
+      on++;
+      const h = hs.filter((o) => Math.abs(o[16] - d[12]) + Math.abs(o[17] - d[13]) < 1e-5).sort((a, b) => Math.hypot(a[0] - d[0], a[1] - d[1], a[2] - d[2]) - Math.hypot(b[0] - d[0], b[1] - d[1], b[2] - d[2]))[0];
+      if (hs.some((o) => o !== h && o[2] > d[2] + .006 && Math.hypot(o[0] - d[0], o[1] - d[1]) < o[3] * .9)) hidden++;
+      if (Math.hypot(h[0] - d[0], h[1] - d[1]) > .002) { seen++; if (Math.cos(Math.atan2(h[1] - d[1], h[0] - d[0]) - d[3]) < .5) off++; }
+    }
+  }
+  assert.ok(on > 60, `they are on flowers (${on})`); assert.equal(hidden, 0, `none hidden under another (${hidden} of ${on})`);
+  assert.ok(off < seen * .06, `heads to the disc (${off} of ${seen} away)`);
+  assert.ok(bent > .008 && bent < .08, `flowers give under them (${bent.toFixed(3)} m)`);
 }
 
 // a finger brushing through puts them up

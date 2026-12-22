@@ -195,12 +195,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
   // ── life (life.ts): a card for each insect and seed, its instances rewritten each frame ──
   const lifeVao = gl.createVertexArray()!, lifeInst = gl.createBuffer()!;
-  let lifeCount = 0;
+  let lifeCount = 0, loadN = 0, loadAt: Float32Array = new Float32Array(4);
   gl.bindVertexArray(lifeVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, qb);
   { const l = gl.getAttribLocation(programs.life, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
   gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst); gl.bufferData(gl.ARRAY_BUFFER, 64 * LIFE * 4, gl.DYNAMIC_DRAW);
-  ['aA', 'aB', 'aC', 'aP'].forEach((n, i) => { const l = gl.getAttribLocation(programs.life, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, LIFE * 4, i * 16); gl.vertexAttribDivisor(l, 1); });
+  ['aA', 'aB', 'aC', 'aP', 'aD'].forEach((n, i) => { const l = gl.getAttribLocation(programs.life, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, LIFE * 4, i * 16); gl.vertexAttribDivisor(l, 1); });
   gl.bindVertexArray(null);
 
   // ── rocks (rocks.ts): a sphere of 2562 points, its instances the rocks near the view ──
@@ -336,7 +336,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       fieldAt = [corner[0], corner[1], size];
     },
     /** this frame's insects and seeds (life.ts) */
-    setLife(data: Float32Array, count: number) {
+    setLife(data: Float32Array, count: number, loads: Float32Array, n: number) {
+      loadAt = loads; loadN = n;
       lifeCount = Math.min(count, 64);
       if (lifeCount) { gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, lifeCount * LIFE); }
     },
@@ -410,7 +411,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1f(u(p, 'uLodPx'), pixK); gl.uniform1f(u(p, 'uPetalPx'), petalPx);
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye);
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform1f(u(p, 'uLinear'), dof && hdr ? 1 : 0); gl.uniform4f(u(p, 'uLens'), 1 / W, 1 / H, Math.max(1, aspect), Math.max(1, 1 / aspect)); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
-        gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), groundR);
+        gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform1i(u(p, 'uLoads'), loadN); if (loadN) gl.uniform4fv(u(p, 'uLoad'), loadAt); gl.uniform4fv(u(p, 'uBounds'), groundR);
         gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
       };
       // (the sun's view needs no fine meshes for leaves and blades: the shapes are cut in the fragment shader the same.
