@@ -1,5 +1,6 @@
 import { KINDS, SHOWCASE, groups, EXPERIMENTS, type Experiment } from './experiments';
 import { HEAD, esc } from './look';
+import { shareTags } from './share';
 
 /**
  * The lab's front page: for finding an experiment, and for seeing it run before opening it. Made for a phone held in
@@ -26,7 +27,7 @@ const entry = (e: Experiment, readme: boolean, p?: Poster) => ({
   ways: e.presets.map((w) => [w.label, w.query]), readme: readme ? 1 : 0, poster: p ? `/~/p/${e.id}/${p.hash}.jpg` : '', colour: p?.colour ?? '',
 });
 
-export function frontPage(posters: Record<string, Poster>, hasReadme: (e: Experiment) => boolean): string {
+export function frontPage(posters: Record<string, Poster>, hasReadme: (e: Experiment) => boolean, card?: string): string {
   const data = Object.fromEntries(EXPERIMENTS.map((e) => [e.id, entry(e, hasReadme(e), posters[e.id])]));
   const tile = (e: Experiment) => {
     const d = data[e.id];
@@ -35,7 +36,7 @@ export function frontPage(posters: Record<string, Poster>, hasReadme: (e: Experi
   const kinds = groups();
   const cells = EXPERIMENTS.filter((e) => e.at).length;
   return `${HEAD('Lab')}
-<meta name="description" content="${EXPERIMENTS.length} experiments in 3D, drawing, play and interface, running in the page.">
+${shareTags({ path: '/', title: 'Lab', line: `${EXPERIMENTS.length} experiments in 3D, drawing, play and interface, running in the page.`, alt: 'Pictures of some of the experiments', card })}
 <style>${CSS}</style>
 </head>
 <body>

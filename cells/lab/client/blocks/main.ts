@@ -504,6 +504,8 @@ const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* none 
 const demo = params.get('demo');
 let script: Cell[] = [], scriptAt = 0, scriptNext = 0;
 if (preview) { script = DEMOS[demo ?? 'courtyard']?.() ?? DEMOS.courtyard(); cam.dist = 9; }
+// (`built`: already standing, and left so, for a picture of it)
+if (preview && params.has('built')) { world = new World(); for (const c of script) world.cells.add(key(...c)); scriptNext = Infinity; }
 else if (demo && DEMOS[demo]) { world = new World(); for (const c of DEMOS[demo]()) world.cells.add(key(...c)); }
 if (!preview) fitView();
 if (world.cells.size) rebuildAll();

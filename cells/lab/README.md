@@ -7,8 +7,8 @@
 It answers three things:
 
 - `/` is the front page (`front.ts`): every experiment, to be found and seen running (below).
-- `/<id>` is a redirect to that experiment's page as it is now, with the query kept, so a shared
-  `/mistwood?seed=…` opens where it was left. For one that is a cell of its own, it redirects there. `/<id>/readme` redirects to its README, and `/<id>/a/<file>` to one of its assets as deployed now.
+- `/<id>` is that experiment's page as it is now. A shared `/mistwood?seed=…` opens where it was
+  left. For one that is a cell of its own, it redirects there, query and all. `/<id>/readme` redirects to its README, and `/<id>/a/<file>` to one of its assets as deployed now.
 - `/~/…` is a miss in the public namespace (ADR-0095). The file is in this package, so the Lambda
   writes it to the namespace and returns it. That path is never asked of the Lambda again.
 
@@ -20,19 +20,32 @@ Everything under `/~/` is named by its content's hash:
 | `/~/e/<id>/<hash>/` | an experiment's page |
 | `/~/r/<id>/<hash>/` | its README, rendered |
 | `/~/p/<id>/<hash>.jpg` | its poster, for the front page |
+| `/~/c/<id>/<hash>.jpg` | its card, the picture a link to it is shown with |
 
 So it is all immutable. A deploy makes new names, old pages keep working, and nothing ever
-needs invalidating. Each page shows itself at its stable address (`/<id>?…`, rewritten as it
-loads), so a reload asks for the experiment as it is now rather than keeping one deploy's copy. Once a file has been asked for once, opening an experiment costs no compute
-at all: CloudFront and S3, never the Lambda.
+needs invalidating. Opening an experiment asks the Lambda once, for its page (a few KB, never
+cached, so it is always the experiment as it is now); everything the page then loads comes from
+CloudFront and S3.
+
+### Links, where they are posted
+
+Each page, and the front page, says how a link to it should look (`share.ts`): its title, its line,
+and its card, 1200 × 630. The tags are written into the page as it is sent, since what reads them runs
+no script. X has its own title: its large card shows the picture and one line over its foot, so there
+the title is the name and the line together. (Keep a card's subject off its edges and out of the
+bottom left corner.) The page is served at the address it says it is at (`og:url`), query and all, and not by a
+redirect: Facebook asks for that address again, and gives up on one that leads back to where it was.
+A cell of its own (Drive, Stillwater) says this for itself, on its own pages.
 
 ## Layout
 
 ```
-index.ts          the Lambda: the redirects, the namespace's misses
+index.ts          the Lambda: the pages, the redirects, the namespace's misses
 front.ts          the front page, its styles and its script; look.ts, what it shares with the README pages
 experiments.ts    the registry: id, title, kind, line, tags, blurb, page (or address), preview, poster, README, presets
+share.ts          what a link to a page is shown with: the tags
 posters.mjs       makes the front page's pictures: `node cells/lab/posters.mjs [id…]` → static/posters/
+                  and, with `--cards`, the pictures links are shown with → static/cards/
 md.ts             markdown to HTML (the READMEs: images, and a paragraph of only images is a gallery)
 views.mjs         makes an experiment's README pictures: `node cells/lab/views.mjs <id>` runs the views it
                   registers in client/<id>/views.mjs, writes static/<id>/v-<name>.jpg, rewrites the README's gallery
@@ -89,6 +102,8 @@ rushes queue: `rushes-control.ts` reads `static/rushes/queue.json`).
 5. It should take a `preview` query: small, quiet, no buttons, and moving, since the front page shows it running.
 6. Make its poster: `node cells/lab/posters.mjs <id>`. If the preview's first ten seconds don't show it well, give it a
    `poster`: another query, a longer wait, or one of its README's pictures.
+7. Make its card, the picture a link to it is shown with: `node cells/lab/posters.mjs --cards <id>`. If the poster's
+   moment isn't good wide, give it a `card`, the same way.
 
 The bundler keeps each `import()` lazy, so a page runs only its own experiment.
 

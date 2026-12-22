@@ -8,6 +8,7 @@ import { EXPERIMENTS, type Experiment } from './experiments';
 import { frontPage, type Poster } from './front';
 import { HEAD, esc } from './look';
 import { markdown } from './md';
+import { shareTags, urlTag, type Cards } from './share';
 import { probe } from './client/squishy-lab/probes';
 import { truthmineApi } from './truthmine-api';
 import { thingsApi } from './things-api';
@@ -19,8 +20,8 @@ import { observeApi } from './things-observe-api';
  * The Lambda answers three things and nothing else:
  *
  *   /            the front page (front.ts): every experiment, to be found and seen running
- *   /<id>        a redirect to that experiment's page as it is now, or to the cell it is (the query kept, so a shared
- *                `/mistwood?seed=…` opens where it was left); /<id>/readme, to its README
+ *   /<id>        that experiment's page as it is now, with what a link to it is shown with (share.ts), or a redirect to
+ *                the cell it is, the query kept; /<id>/readme, a redirect to its README
  *   /~/…         a miss in the public namespace (ADR-0095): the file is in this package, so it is
  *                written to the namespace and returned — and never asked of this Lambda again
  *
@@ -110,7 +111,8 @@ function entry(id: string): Entry | null {
       .replace('{{app}}', app().path)
       .replace(/\{\{assets\}\}/g, assets)
       .replace('{{readme}}', `/${e.id}/readme`)
-      .replace('<head>', `<head>\n${stable}`),
+      .replace('<head>', `<head>\n${stable}`)
+      .replace('</title>', () => `</title>\n${shareTags({ path: `/${e.id}`, title: e.title, line: e.line, about: e.blurb, card: cardOf(e.id) })}`),
   );
   const made: Entry = { e, assets, files, page: { path: `/~/e/${e.id}/${hash(body)}/`, body } };
   entries.set(id, made);
@@ -134,6 +136,9 @@ function object(path: string): Obj | null {
   // (a poster: the one its list has now)
   const p = /^\/~\/p\/([\w-]+)\/([0-9a-f]{16})\.jpg$/.exec(path);
   if (p) return posters()[p[1]]?.hash === p[2] ? { body: readFileSync(here(`static/posters/${p[1]}.jpg`)), type: 'image/jpeg' } : null;
+  // (the picture a link to it is shown with)
+  const c = /^\/~\/c\/([\w-]+)\/([0-9a-f]{16})\.jpg$/.exec(path);
+  if (c) return path === cardOf(c[1]) ? { body: readFileSync(here(`static/cards/${c[1]}.jpg`)), type: 'image/jpeg' } : null;
   const m = /^\/~\/([aer])\/([^/]+)\/([0-9a-f]{16})\/(.*)$/.exec(path);
   if (!m) return null;
   const n = entry(m[2]);
@@ -152,6 +157,13 @@ let posterList: Record<string, Poster> | null = null;
 function posters(): Record<string, Poster> {
   const f = here('static/posters/posters.json');
   return (posterList ??= existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Record<string, Poster>) : {});
+}
+let cardList: Cards | null = null;
+/** the address of the picture a link to this is shown with (`lab`: to the front page), if there is one */
+function cardOf(id: string): string | undefined {
+  const f = here('static/cards/cards.json');
+  cardList ??= existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Cards) : {};
+  return cardList[id] ? `/~/c/${id}/${cardList[id]}.jpg` : undefined;
 }
 /** its README is here, or (a cell of its own) nowhere */
 const hasReadme = (e: Experiment) => !!e.readme && existsSync(here(e.readme));
@@ -265,7 +277,7 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
     // (the lab's probes, one route for them all: client/squishy-lab/probes.ts)
     const pr = probe(path);
     if (pr) return text(pr.status, 'application/json; charset=utf-8', JSON.stringify(pr.body), 'no-store');
-    if (path === '/' || path === '/index.html') return text(200, 'text/html; charset=utf-8', indexHtml || (indexHtml = frontPage(posters(), hasReadme)), 'no-cache');
+    if (path === '/' || path === '/index.html') return text(200, 'text/html; charset=utf-8', indexHtml || (indexHtml = frontPage(posters(), hasReadme, cardOf('lab'))), 'no-cache');
     if (path.startsWith('/~/')) {
       const o = object(path);
       if (!o) return text(404, 'text/plain; charset=utf-8', 'not in this lab', 'no-store');
@@ -294,7 +306,10 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
     const rd = /^\/([^/]+)\/readme\/?$/.exec(path);
     if (rd) { const n = entry(rd[1]), r = n && readmeOf(n); if (r) return go(r.path); }
     const n = entry(path.replace(/^\/|\/$/g, ''));
-    if (n) return go(`${n.page.path}${event.rawQueryString ? `?${event.rawQueryString}` : ''}`);
+    if (n && !n.e.page) return go(`${n.page.path}${event.rawQueryString ? `?${event.rawQueryString}` : ''}`);
+    // (its page, here and not by a redirect: see urlTag. It says it is at the address asked for, so a link to one
+    // particular meadow is shown, and opens, as that one)
+    if (n) return text(200, 'text/html; charset=utf-8', n.page.body.toString('utf8').replace(urlTag(`/${n.e.id}`), () => urlTag(`/${n.e.id}`, event.rawQueryString)), 'no-cache');
   } catch (err) {
     return text(500, 'text/plain; charset=utf-8', `lab: ${(err as Error).message}`, 'no-store');
   }

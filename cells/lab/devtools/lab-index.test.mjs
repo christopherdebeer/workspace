@@ -32,7 +32,26 @@ const lab = await serveLab({ client: false });
 const get = (p) => fetch(lab.url + p, { redirect: 'manual' });
 const cells = EXPERIMENTS.filter((e) => e.at);
 for (const e of cells) { const r = await get(`/${e.id}?a=1&b=2`); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), `${e.at}/?a=1&b=2`, `${e.id} goes to its cell, query and all`); }
-assert.match((await get('/meadow?t=6')).headers.get('location'), /^\/~\/e\/meadow\/[0-9a-f]{16}\/\?t=6$/, 'one here to its page');
+// what a link to each is shown with where it is posted: read as the page is sent, with no script run
+const cards = JSON.parse(readFileSync(join(cell, 'static/cards/cards.json'), 'utf8')), HOME = 'https://c15r-lab.on.parc.land';
+const un = (s) => s.replace(/&(lt|gt|quot|amp);/g, (_, k) => ({ lt: '<', gt: '>', quot: '"', amp: '&' })[k]);
+const tagsOf = async (path) => {
+  const r = await get(path); assert.equal(r.status, 200, `${path}: a page there, not a redirect`); assert.match(r.headers.get('content-type'), /^text\/html/);
+  const head = (await r.text()).split('</head>')[0], t = {};
+  for (const m of head.matchAll(/<meta (?:name|property)="((?:og:|twitter:)[\w:]+|description)" content="([^"]*)">/g)) { assert.ok(!(m[1] in t), `${path}: ${m[1]} once`); t[m[1]] = un(m[2]); }
+  return t;
+};
+for (const [path, id, title, line] of [['/', 'lab', 'Lab'], ...EXPERIMENTS.filter((e) => e.page).map((e) => [`/${e.id}`, e.id, e.title, e.line])]) {
+  const t = await tagsOf(path); assert.equal(t['og:title'], title); if (line) assert.equal(t['og:description'], line); assert.ok(t.description.length > 20, `${id}: a description`);
+  assert.equal(t['og:url'], HOME + path); assert.equal(t['twitter:card'], 'summary_large_image', `${id}: a card (node cells/lab/posters.mjs --cards ${id})`);
+  assert.ok(t['twitter:title'].startsWith(`${title} · `) && t['twitter:title'].length > title.length + 15, `${id}: on X, its line is with its name`); assert.equal(t['twitter:image'], t['og:image']); assert.ok(t['twitter:image:alt'].length <= 420);
+  const f = readFileSync(join(cell, `static/cards/${id}.jpg`)); assert.ok(f.length < 300e3, `${id}: light enough for any of them to fetch (${f.length})`);
+  let i = 2; while (![0xc0, 0xc2].includes(f[i + 1])) i += 2 + f.readUInt16BE(i + 2); assert.deepEqual([f.readUInt16BE(i + 7), f.readUInt16BE(i + 5)], [1200, 630], `${id}: the size it says`);
+  assert.equal(cards[id], createHash('sha256').update(f).digest('hex').slice(0, 16), `${id}: its card is the one listed`);
+  assert.ok(t['og:image'].startsWith(`${HOME}/~/c/${id}/`)); const r = await get(t['og:image'].slice(HOME.length)); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg');
+}
+assert.equal((await tagsOf('/meadow?seed=7&t=6'))['og:url'], `${HOME}/meadow?seed=7&t=6`, 'one particular meadow is shared as that one');
+assert.ok(!(await (await get('/meadow?a="><script>alert(1)</script>')).text()).includes('<script>alert'), 'and nothing in the query gets out into the page');
 { const r = await get(`/~/p/meadow/${posters.meadow.hash}.jpg`); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.ok((await r.arrayBuffer()).byteLength > 5000); }
 assert.equal((await get(`/~/p/meadow/${'0'.repeat(16)}.jpg`)).status, 404, 'no poster by another hash'); assert.equal((await get('/nothing')).status, 404);
 

@@ -35,6 +35,8 @@ export interface Experiment {
   preview: string;
   /** the query its poster is taken at, if another moment shows it better than the preview does (posters.mjs) */
   poster?: string | { query?: string; /** seconds */ wait?: number; from?: string; at?: string };
+  /** the same for the wide picture a link to it is shown with (posters.mjs --cards), if its poster's moment isn't good wide */
+  card?: { query?: string; wait?: number; from?: string; at?: string; /** of the window it is taken in, if not 800 (a multiple of 40: 480) */ width?: number };
   readme?: string;
   presets: Preset[];
 }
@@ -186,7 +188,7 @@ export const EXPERIMENTS: Experiment[] = [
     id: 'blocks', title: 'Blocks', group: 'Build', tags: ['toy', 'architecture', 'stone', 'garden'],
     line: 'Set plain stones; courts, arches and gardens appear',
     blurb: 'Plain stone blocks on a lattice, set with a finger, and every form comes from how they are put together. Each cell, stone or empty, is read from the cells round it as a few plain quantities (how open each face is, how much rests on it, how far walls close round an empty cell along its level), and two programs fill it with small cubes from those. Ring some ground with walls and it becomes a paved court with a tiled pool, rose beds and cypresses, windows looking onto it and a porch with a tiled door; walls grow cornices, roofs parapets and domes, stacks fluted columns, spans arches. Nothing names any of them. Drawn as a diorama on a slab in the dark.',
-    page: 'static/blocks.html', preview: 'preview', readme: 'static/blocks.md',
+    page: 'static/blocks.html', preview: 'preview', card: { query: 'preview&built', wait: 12 }, readme: 'static/blocks.md',
     presets: [{ label: 'build', query: '' }, { label: 'a courtyard house', query: 'demo=courtyard' }, { label: 'a castle', query: 'demo=castle' }, { label: 'an arcade', query: 'demo=arcade' }, { label: 'an aqueduct', query: 'demo=aqueduct' }, { label: 'standing stones', query: 'demo=stones' }, { label: 'a house', query: 'demo=house' }, { label: 'a harbour', query: 'demo=harbour' }, { label: 'the stuffs', query: 'demo=courtyard&debug=3' }],
   },
   {
@@ -240,7 +242,7 @@ export const EXPERIMENTS: Experiment[] = [
     id: 'markovs', title: 'Markovs Chains', group: 'Play', tags: ['game', 'cards', 'probability', 'two player', 'board'],
     line: 'A race to a secret King, with a die and a pack of cards',
     blurb: 'A game of finite probabilities on a standard poker deck: build a table of junction cards, then race one counter to your secret King with a d6. Two to four at one phone, or against bots; print the deck and play it on a table.',
-    page: 'static/markovs.html', preview: 'preview&seed=1941', readme: 'static/markovs.md',
+    page: 'static/markovs.html', preview: 'preview&seed=1941', card: { width: 480 }, readme: 'static/markovs.md',
     presets: [{ label: 'you v three bots', query: 'seed=1941&players=4&bots=0111' }, { label: 'two at the table', query: 'seed=1941&players=2&bots=00' }, { label: 'four at the table', query: 'seed=1941&players=4&bots=0000' }, { label: 'the grid prototype', query: 'mode=physical' }, { label: 'the four-state chain', query: 'mode=challenge' }],
   },
   {
@@ -285,7 +287,7 @@ export const EXPERIMENTS: Experiment[] = [
     line: 'Walk through a wood in fog, with deer in it',
     blurb: 'A walk through a seeded wood in fog: trees grown branch by branch, deer, ponds, a creek, ruins. Touch the ground to walk, the sky to look.',
     page: 'static/mistwood.html',
-    preview: 'preview&hour=11',
+    preview: 'preview&hour=11', card: { query: 'preview&find=tower', wait: 14 },
     readme: 'static/mistwood.md',
     presets: [
       { label: 'walk', query: '' },
@@ -302,7 +304,7 @@ export const EXPERIMENTS: Experiment[] = [
     line: 'One plant, grown and drawn as an old engraving',
     blurb: 'One plant from a seed, grown before your eyes and drawn as an engraving you can turn in your hand and hand-coloured in watercolour: roots, stem, leaves hatched as they turn from the light, flowers opening.',
     page: 'static/plate.html',
-    preview: 'preview&seed=412', poster: { wait: 40 },
+    preview: 'preview&seed=412', poster: { wait: 40 }, card: { wait: 70 },
     readme: 'static/plate.md',
     presets: [
       { label: 'a specimen', query: '' },
@@ -319,7 +321,7 @@ export const EXPERIMENTS: Experiment[] = [
     line: 'Little studded bricks, offered one at a time',
     blurb: 'Lego, Tetris-fashion: bricks are offered one at a time — tap for another, drag it out to use it — and any placed brick can be picked up, moved, turned or recoloured. Nothing falls, nothing clears; you build.',
     page: 'static/bricks.html',
-    preview: 'preview&seed=21',
+    preview: 'preview&seed=21', card: { query: 'preview&town&seed=21', wait: 70 },
     readme: 'static/bricks.md',
     presets: [
       { label: 'build', query: '' },
