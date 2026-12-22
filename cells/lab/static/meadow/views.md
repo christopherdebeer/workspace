@@ -4,40 +4,46 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 
 ## The meadow
 
-![From above: where it starts: the edge of a bed of wildflowers, from about head height, looking down: cosmos, golden daisies and scarlet rounds giving way to a clover lawn with chamomile and white sprays](v-phone.jpg)
-![Closer: the camera as close as it comes, over cosmos in the wildflower bed: ruffled, toothed petals with their veins, the florets of a disc in spirals; focused on the scarlet rounds, the cosmos nearest the eye soft above them and the ground soft below](v-close.jpg)
+![Where it starts: with a butterfly, on a flower at the edge of a bed of wildflowers: in a couple of seconds it is off, and the screen goes with it](v-start.jpg)
+![From above: the edge of a bed of wildflowers, from about head height, looking down: cosmos, golden daisies and scarlet rounds giving way to a clover lawn with chamomile and white sprays](v-phone.jpg)
+![Closer: the camera as close as it comes, over cosmos in the wildflower bed: ruffled, toothed petals with their veins, the florets of a disc in spirals; focused on the flower in the middle, the leaves soft below](v-close.jpg)
 ![On a bigger screen: the same place in landscape: more of the meadow, the flowers their size](v-wide.jpg)
 
 ## Places
 
 ![A bed of wildflowers: cosmos crowding, with golden daisies and scarlet rounds under them: the rarest place, and the richest](v-wildflowers.jpg)
-![Grassland: a sward of long upright grass with needle tufts and sprigs, a few flowers scattered through it](v-grassland.jpg)
+![Grassland: a sward of long grass and tussocks, some in seed, with vetch and a few flowers scattered through it](v-grassland.jpg)
 ![A damp hollow: forget-me-nots running together into a blue carpet, purple stars, lobed leaves](v-hollow.jpg)
 ![A clearing: bare earth in the sun: grit, pebbles and dead stalks, a few plants holding on, their shadows sharp on the ground](v-clearing.jpg)
 
+## The greenery
+
+![In the clover: low over the clover lawn: clover with its pale arches, pleated lady’s mantle, a spray of vetch, strawberry leaves](v-clover.jpg)
+![In the grass: grassland from a metre up: tussocks arching over, grass in seed, white sprays, bleached stalks lying about](v-sward.jpg)
+
 ## Rocks
 
-![A boulder: a boulder in the clover lawn: grey stone with lichen crusts (one orange), moss on its shaded side and round its foot, two cushions of mossy saxifrage flowering on its top, the clover and the chamomile right up to it](v-boulder.jpg)
+![A boulder: a boulder in the clover lawn: grey stone with lichen crusts (one orange), moss on its shaded side and round its foot, two cushions of mossy saxifrage flowering on its top, the clover right up to it](v-boulder.jpg)
 ![Saxifrage on the stone: closer: a cushion of tiny rosettes on the stone with its white flowers, a bee working them, the moss beside it a pile of tiny shoots; the focus on the stone](v-saxifrage.jpg)
 
 ## The touch
 
-![Brushed through: a finger has just brushed left to right through the middle (`stroke=…`): the plants pushed aside to either side of its path, a channel through the white sprays, the stems curving away](v-brushed.jpg)
+![Brushed through: a finger has just brushed left to right through the middle (`stroke=…`): the plants pushed aside to either side of its path, a channel through them, the stems curving away](v-brushed.jpg)
 ![The same, untouched: the same moment with no finger, to compare](v-unbrushed.jpg)
 
 ## Life
 
-![A bee at work: close over the wildflowers: a honeybee working a scarlet round (top middle); an old cosmos browning, top right](v-bee.jpg)
+![A bee at work: close over the wildflowers: a bee working a cosmos](v-bee.jpg)
 ![Following a bumblebee: `follow=bumblebee` (or tap one): the screen goes with it, a metre over the meadow, the focus on it and the flowers further down soft](v-follow.jpg)
-![Insects at their own size: a wildflower bed in landscape, the insects at their own size: a white basking on a white cosmos (left), bees on the golden daisies](v-insects.jpg)
+![Insects at their own size: a wildflower bed in landscape, the insects at their own size: at work on the flowers](v-insects.jpg)
 
 ## Close up
 
-![Close up: white: a cabbage white basking on a pale cosmos, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=white` puts it on a flower it likes. For working on the details](v-macro-white.jpg)
-![Close up: blue: a common blue on a purple star, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=blue` puts it on a flower it likes. For working on the details](v-macro-blue.jpg)
+![Close up: white: a cabbage white basking on a cosmos, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=white` puts it on a flower it likes. For working on the details](v-macro-white.jpg)
+![Close up: blue: a common blue, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=blue` puts it on a flower it likes. For working on the details](v-macro-blue.jpg)
 ![Close up: copper: a small copper, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=copper` puts it on a flower it likes. For working on the details](v-macro-copper.jpg)
 ![Close up: bee: a honeybee on a cosmos’s disc, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=bee` puts it on a flower it likes. For working on the details](v-macro-bee.jpg)
-![Close up: bumblebee: a bumblebee on a purple star, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=bumblebee` puts it on a flower it likes. For working on the details](v-macro-bumblebee.jpg)
+![Close up: bumblebee: a bumblebee, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=bumblebee` puts it on a flower it likes. For working on the details](v-macro-bumblebee.jpg)
 ![Close up: hoverfly: a hoverfly on a chamomile, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=hoverfly` puts it on a flower it likes. For working on the details](v-macro-hoverfly.jpg)
 ![Golden: a golden daisy: folded, notched petals in two rows, its florets open round the rim, through a narrow lens; `flower=golden` finds it](v-flower-golden.jpg)
 ![Scarlet: a scarlet: petals crumpled like tissue, a rayed pod in a ring of stamens, through a narrow lens; `flower=scarlet` finds it](v-flower-scarlet.jpg)
