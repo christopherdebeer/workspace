@@ -1,5 +1,5 @@
 /**
- * The panel under the page's name: tap "meadow" for the hour, the exposure and the tilt, tap it again to put it away.
+ * The panel under the page's name: tap "meadow" for the hour, the exposure, the tilt and the sound, tap it again to put it away.
  * (`?tune` opens with it.) What is set is kept in the address, to share or go back to.
  */
 export interface Knob {
@@ -20,7 +20,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
 export function createTune(knobs: Knob[], opts: { open: boolean; below?: HTMLElement | null }) {
   const button = document.getElementById('title') as HTMLButtonElement | null;
   const panel = el('div', 'tune'), back = el('button', 'tune-back', 'as it was');
-  panel.id = 'tune'; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'Time, light and tilt');
+  panel.id = 'tune'; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'Time, light, tilt and sound');
   back.type = 'button';
   const keep = (edit: (q: URLSearchParams) => void) => {
     const q = new URLSearchParams(location.search); edit(q);

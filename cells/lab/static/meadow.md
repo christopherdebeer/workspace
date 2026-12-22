@@ -169,7 +169,7 @@ The meadow is made to be seen from straight above. `tilt` (degrees, up to 80) is
 ![Across the flowers at dusk](meadow/v-tilt-dusk.jpg)
 ![A butterfly from the side](meadow/v-tilt-butterfly.jpg)
 
-Tap **meadow**, top right, for the hour, the exposure and the tilt (`tune.ts`); tap it again to put them away. The address keeps in step with them, and "as it was" puts them back. `tune` opens the page with them out.
+Tap **meadow**, top right, for the hour, the exposure, the tilt and the sound (`tune.ts`); tap it again to put them away. The address keeps in step with them, and "as it was" puts them back. `tune` opens the page with them out.
 
 ## The wind
 
@@ -295,6 +295,20 @@ Solid meshes from any height (`fungi.ts`, `fungi-material.ts`): some in the open
 - **What they grow on** they are only given places on: a point and which way is out. The same three can go on a stump, a root or the soil.
 - **The limb is older for it:** its torn face has gone grey, and moss covers the cracks along its top. The black dots along the bark's cracks are gone (the relief there tipped right over where a crack was a pixel wide).
 
+## Sound
+
+Off until asked for: the **sound** slider under **meadow**, top right, or `?sound` in the address, which waits for the first touch (a page may not sound before one). All of it is made as it plays (`song.ts`, `sound.ts`); nothing is recorded, and no visit sounds the same as the last.
+
+- **Birds** of a British garden or hedge, round the meadow rather than in it: robin, blackbird, song thrush, great tit, wren, blue tit, dunnock, and short calls that are no one bird's. Each has its own kind of song, its own side, and is near or far; a far one is quieter, duller and more echoing.
+  - **By the hour:** about three songs a minute in the afternoon, fourteen or so toward sunset. Then they leave off one by one, blue tit, dunnock and great tit first, a blackbird and a robin last. The meadow's day starts at noon, so there is no dawn chorus.
+  - **By the weather:** fewer under cloud, and fewer in a wind.
+  - **By each other:** one tends to wait for another to finish, and is stirred to sing by one that has.
+- **The wind** is a low breath with the hiss of the grass over it. Each side is as loud as the wind is at that side of the screen, so a gust is heard to cross as it is seen to.
+- **Insects** hum while they fly: the three that look largest, from where they are on the screen, louder the closer you zoom. The bumblebee is lowest, then the honeybee, then the hoverfly, thinner. Butterflies are silent, and so is anything settled on a flower.
+- It fades out when the page is hidden, and back in when it returns.
+
+The birds' songs, and the way they take turns, are after [Sentinels](https://github.com/christopherdebeer/sentinels) (MIT), which took them from the literature. The levels have been measured; how like the real thing it sounds is for ears to judge.
+
 ## How it's drawn
 
 - **Drawn from the top down:** insects, flowers, then blades, leaves (the highest first), rocks and the ground, so what is hidden is thrown out by its depth and never lit.
@@ -358,7 +372,8 @@ Solid meshes from any height (`fungi.ts`, `fungi-material.ts`): some in the open
 | `exposure` | `eye`, `flowers`, or stops brighter or darker (−4 … 3; default: the hour's own) |
 | `tilt` | degrees from straight down, 0 (default) … 80 |
 | `fungi` | `waxcaps` or `ring`: start over the nearest to `x`, `y` (or to where it starts); `0`: none in the turf |
-| `tune` | the panel for those three, open from the start |
+| `sound` | how loud, 0 (default) … 1; on its own, quiet. It waits for a touch |
+| `tune` | the panel for those four, open from the start |
 | `preview` | the lab index's quiet card |
 
 ![Another meadow](meadow/v-seed7.jpg)

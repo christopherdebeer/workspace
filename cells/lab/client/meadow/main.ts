@@ -23,18 +23,20 @@
  * time (day (the default), golden, dusk, or the hour, 12 … 22: light.ts), exposure (eye: it opens up until the leaves are
  * seen; flowers: the flowers set right and the leaves let go dark; or so many stops brighter, or darker below 0; unless
  * asked, the hour's own), tilt (degrees from straight down, 0 (the default) … 80: to look across the flowers rather than down
- * on them; camera.ts), tune (opens with the panel of sliders for those three: it is under the page's name, tune.ts).
+ * on them; camera.ts), sound (0, the default … 1: how loud;
+ * it waits for a touch, as a page must: sound.ts), tune (opens with the panel of sliders for those four: it is under the page's name, tune.ts).
  *
  * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light; gust fronts sweep
  * through now and then, and a double tap (or g) sends one (weather.ts).
  */
 import { ecology, growMeadow, HEAD, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView } from './render';
-import { boxSeen, cameraOf, dot3, farOf, groundBox, maxCameraHeight, onScreen, type View } from './camera';
+import { boxSeen, cameraOf, dot3, farOf, groundBox, maxCameraHeight, onPlane, onScreen, type View } from './camera';
 import { exposureOf, hourOf, lightAt, TIMES } from './light';
 import { createTune } from './tune';
 import { createField, FIELD_N } from './brush';
-import { createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
+import { createLife, LIFE_NAMES, lifeSize, perchLift, SEED, windAt } from './life';
+import { createSound } from './sound';
 import { holdOf, SLACK } from './follow';
 import { headHeight, modelOf } from './insect-study/species';
 import { createGeology, createRocks, rockDepth, topAt, under, type Rock } from './rocks';
@@ -386,8 +388,11 @@ else {
     if (!quiet) document.getElementById('hint')?.classList.add('gone');
   };
   const fine = matchMedia('(pointer: fine)').matches;
+  /** the birds, the wind and the insects near by, off unless asked for (time held, there is nothing to hear) */
+  const sound = still || preview ? null : createSound(Math.floor(Math.random() * 2 ** 31)), loud = params.get('sound') === '' ? .4 : Math.max(0, Math.min(1, num('sound', 0)));
+  if (loud) sound?.set(loud, false);
   const hint = document.getElementById('hint');
-  if (hint) hint.textContent = (opens ? `following a butterfly: ${fine ? 'click' : 'tap'} anywhere to let it go · ` : '')
+  if (hint) hint.textContent = sound?.waiting ? `${fine ? 'click' : 'tap'} anywhere for sound` : (opens ? `following a butterfly: ${fine ? 'click' : 'tap'} anywhere to let it go · ` : '')
     + (fine ? 'drag to brush through the plants · right-drag or the edges to wander · scroll to zoom · double-click for a gust' : 'brush with a finger · two fingers to wander and zoom · double-tap for a gust')
     + (opens ? '' : fine ? ' · click an insect to follow it' : ' · tap an insect to follow it');
   if (!preview) {
@@ -598,6 +603,14 @@ else {
       if (still || frames > 3) R!.makeModels(still);   // (the near insects' solid shapes, a step a frame)
       R!.setLife(got.data, got.count, got.loads, got.nLoads, got.perches, got.followedRow);
     }
+    if (sound?.on) {
+      const d = dirAt(time), at = ([x, y]: [number, number]) => Math.hypot(...windAt(x, y, time, d, gusty, gust));
+      const hums = !lively ? [] : life.list().filter((b) => !b.on).flatMap((b) => {
+        const [x, y, depth] = onScreen(view, b.p);
+        return depth > .05 && Math.abs(y) < 1.3 ? [{ id: b.id, kind: b.kind, size: lifeSize(b.kind) / (Math.tan(cam.f / 2) * depth), pan: x }] : [];
+      });
+      sound.update({ hour, cover, wind: gusty, sides: [at(onPlane(view, -1, 0, .3)), at(onPlane(view, 1, 0, .3))], hums });
+    }
     // (the focus: looked for four times a second, eased there over about a third of a second)
     if (time - focusLooked > .25 || time < focusLooked || still) {
       const r = Math.tan(cam.f / 2) * cam.h * .35, at = mode === 'brush' && brushAt ? brushAt : [cam.x, cam.y];
@@ -648,6 +661,7 @@ else {
     if (statsEl) { rate += (Math.min(raw, 1) - rate) * .05; if (frames % 15 === 1) statsEl.textContent = `${Math.round(1 / rate)} frames/s · ${scale.toFixed(2)} of ${(window.devicePixelRatio || 1).toFixed(0)} px · zoom ${zoomOf().toFixed(2)}`; }
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
+      sound: sound?.on ?? null,
       ready: frames > 2, time, scale, cam: { ...cam }, zoom: +zoomOf().toFixed(3), fov: +(cam.f * 180 / Math.PI).toFixed(1), follow: follow >= 0 ? (() => { const w = life.where(follow); return w ? { kind: LIFE_NAMES[w.kind], x: +w.p[0].toFixed(3), y: +w.p[1].toFixed(3), z: +w.p[2].toFixed(3) } : null; })() : null, tiles: drawn.length, draws, mode, touched: field.energy,
       hour, models: R!.models(), tilt: +(tilt * 180 / Math.PI).toFixed(1),
       sky: { cover, sunny: +sunny.toFixed(3), exposure: +exposure.toFixed(3) },
@@ -680,7 +694,7 @@ else {
     };
     select('rock', rockChoice); select('traffic', traffic); select('view', viewChoice);
   }
-  // (under the page's name: the hour, the exposure and the tilt)
+  // (under the page's name: the hour, the exposure, the tilt and the sound)
   {
     const again = () => { if (idle) requestAnimationFrame(frame); };
     const degrees = (v: number) => Math.round(v * 180 / Math.PI);
@@ -691,6 +705,8 @@ else {
         say: (v) => Math.abs(v) < .05 ? 'even' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`, set: (v) => { stops = v; exposure = 0; again(); } },
       { key: 'tilt', label: 'tilt', min: 0, max: 80, step: 1, value: degrees(tilt), home: site?.tilt ?? 0,
         say: (v) => v ? `${v}°` : 'overhead', set: (v) => { tilt = v * Math.PI / 180; clampH(); again(); } },
+      ...(sound ? [{ key: 'sound', label: 'sound', min: 0, max: 1, step: .05, value: loud, home: 0, marks: [['off', 0], ['quiet', .4], ['full', 1]] as [string, number][],
+        say: (v: number) => v ? `${Math.round(v * 100)}%` : 'off', set: (v: number) => sound.set(v) }] : []),
     ], { open: params.has('tune'), below: document.getElementById('terrain-controls') });
   }
   requestAnimationFrame(frame);
