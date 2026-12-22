@@ -13,7 +13,7 @@
  * below 0.74 the lens narrows instead, a macro lens),
  * x, y (where it looks, metres), still (time held, for pictures), t (seconds, the moment held or started from),
  * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
- * lab index's quiet card), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
+ * lab index's quiet card, with no insects unless one is followed), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
  * much of the sky is covered, 0 … 1), gust (seconds: a gust was sent that long before; for pictures), dof (the lens's
  * aperture, mm: how shallow the depth of field, default 5; 0: none), follow (bee, bumblebee, hoverfly, white, blue,
  * copper, seed or butterfly (any of the three): follow the nearest of that kind, or one brought if there is none; a tap on
@@ -473,7 +473,7 @@ else {
       const d = dirAt(time), r = Math.hypot(rect[2] - rect[0], rect[3] - rect[1]) / 2 + .5;
       gust = [time - sendGust, cam.x * d[0] + cam.y * d[1] - r + frontWarp(-cam.x * d[1] + cam.y * d[0], time), 1.6]; sendGust = -1;
     }
-    if (lively && !preview) {
+    if (lively && (!preview || followQ)) {
       const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect: around, camH: cam.h, finger, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
