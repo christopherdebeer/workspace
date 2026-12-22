@@ -77,6 +77,12 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![Fungi on a fallen limb: `feature=deadwood&view=fungi`: turkey tail in tiers, a troop of sulphur tuft, moss](v-fungi.jpg)
 ![Fungi from overhead: `feature=deadwood&view=fungi&tilt=0`](v-fungi-over.jpg)
 
+## Fungi in the turf
+
+![Waxcaps by a footpath: `fungi=waxcaps&x=-8.5&y=-8.1&tilt=55`: a scarlet troop in its patch of cropped turf](v-waxcaps.jpg)
+![The same from overhead: `fungi=waxcaps&x=-8.5&y=-8.1`](v-waxcaps-over.jpg)
+![A fairy ring: `fungi=ring&cam=3.6`: tan caps on a worn line with gaps in it, the grass dark and rank inside](v-ring.jpg)
+
 ## The wind
 
 ![Still air: no wind (`wind=0`): only each plant’s own small rocking](v-calm.jpg)

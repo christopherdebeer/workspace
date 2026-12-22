@@ -57,7 +57,7 @@ export type Kind = keyof typeof KINDS;
 export const SHOWCASE = ['switchback', 'meadow', 'volley', 'stillwater', 'mote', 'rescue-coast', 'labyrinth', 'drive', 'fab', 'taohua', 'squishy', 'fungi'];
 
 export const EXPERIMENTS: Experiment[] = [
-  // cells of their own
+  // living outside the lab: cells of their own, and Sentinels, a site of its own (github.com/christopherdebeer/sentinels)
   {
     id: 'drive', title: 'Drive', group: 'Play', tags: ['game', 'car', 'real world', 'map', 'pixel', 'endless', 'exploring', 'cell'],
     line: 'Drive the real world, anywhere on Earth, in pixels',
@@ -71,6 +71,13 @@ export const EXPERIMENTS: Experiment[] = [
     blurb: 'A quiet numeracy journey down an endless lily river, for roughly ages four to eight: from seeing how many, through adding and equal groups, to the times tables. Dew gathers on the lily pads, the river asks for a number, and answering it carries the boat on; it remembers what you know, and asks a little more next time.',
     at: 'https://c15r-stillwater.on.parc.land', preview: 'seed=3', poster: { wait: 14 },
     presets: [{ label: 'the river', query: '' }],
+  },
+  {
+    id: 'sentinels', title: 'Sentinels', group: 'Think', tags: ['sound', 'birdsong', 'audio', 'calm', 'nature', 'wearable', 'hardware', 'research', 'science'],
+    line: 'Could quiet birdsong tell a city brain it is safe?',
+    blurb: 'A small, open exploration of one hypothesis: that birdsong, kept as low as quiet talk, tells an old part of the brain that nothing is hunting near by, and that something you wear could say so all day in a city. Listen to the chorus it proposes: a UK garden or a New Zealand bush, every call made on the spot from what is known of each species, and none of it recorded or looped. With the evidence, what the evidence does not say, a design for the device, and a plan for finding out whether it does anything.',
+    at: 'https://sentinels.parc.land', preview: '', poster: { wait: 6 },
+    presets: [{ label: 'the idea', query: '' }],
   },
   { id: 'simcap', title: 'SIMCAP · magnetic observatory', group: 'Bench', tags: ['hand', 'hardware', 'sensor', 'science', 'magnets', 'hci'],
     line: 'Finger magnets and one palm sensor: can it see your hand?', blurb: 'Five passive finger magnets, one palm sensor: a virtual observation and inverse-inference bench. Compare fixed-reference, attitude-corrected and differential measurements over seeded held-out orientations; vary noise, offsets, magnet displacement and sensor clipping. Synthetic research, not a calibrated device.', page: 'static/simcap.html', preview: 'preview', readme: 'static/simcap.md', presets: [{label:'observatory',query:''}] },
@@ -280,7 +287,7 @@ export const EXPERIMENTS: Experiment[] = [
     page: 'static/meadow.html', preview: 'preview&weather=clear&follow=butterfly', poster: { from: 'meadow/v-start.jpg', at: '50% 48%' }, readme: 'static/meadow.md',
     presets: [{ label: 'meadow', query: '' }, { label: 'insect study', query: 'study=insects' },
       { label: 'a honeybee, close', query: 'follow=bee&cam=.4&tilt=48&x=6.5&y=.6' },
-      { label: 'a common blue, close', query: 'follow=blue&cam=.4&tilt=48&x=6.5&y=.6' }, { label: 'closest', query: 'cam=0.74&x=6.55&y=-0.29' }, { label: 'a clearing', query: 'x=-2.46&y=-7.61&cam=2.2' }, { label: 'standing back', query: 'cam=6&follow=none' }, { label: 'wide zoom study', query: 'wide=1&cam=8&follow=none' }, { label: 'a boulder', query: 'cam=1.4&x=0.6&y=3.5' }, { label: 'fungi on a fallen limb', query: 'feature=deadwood&view=fungi' }, { label: 'a footpath', query: 'x=-9.86&y=20.87&cam=3.1' }, { label: 'rocks and paths', query: 'feature=terrain' }, { label: 'worn track', query: 'feature=deadwood' }, { label: 'fallen branch', query: 'feature=deadwood&view=side' }, { label: 'broken wood', query: 'feature=deadwood&view=detail' }, { label: 'without life', query: 'life=0' }, { label: 'golden hour', query: 'time=golden&weather=clear' }, { label: 'dusk', query: 'time=dusk' }, { label: 'from the side', query: 'tilt=65&cam=1.1&x=6.8&y=0.5' }, { label: 'light and tilt sliders', query: 'tune' }, { label: 'overcast', query: 'weather=overcast' }, { label: 'clear sky', query: 'weather=clear' }, { label: 'still air', query: 'wind=0' }, { label: 'a strong breeze', query: 'wind=2.5' }, { label: 'another meadow', query: 'seed=7' }],
+      { label: 'a common blue, close', query: 'follow=blue&cam=.4&tilt=48&x=6.5&y=.6' }, { label: 'closest', query: 'cam=0.74&x=6.55&y=-0.29' }, { label: 'a clearing', query: 'x=-2.46&y=-7.61&cam=2.2' }, { label: 'standing back', query: 'cam=6&follow=none' }, { label: 'wide zoom study', query: 'wide=1&cam=8&follow=none' }, { label: 'a boulder', query: 'cam=1.4&x=0.6&y=3.5' }, { label: 'waxcaps by a path', query: 'fungi=waxcaps&x=-8.5&y=-8.1&cam=.9&tilt=55' }, { label: 'a fairy ring', query: 'fungi=ring&cam=3.6' }, { label: 'fungi on a fallen limb', query: 'feature=deadwood&view=fungi' }, { label: 'a footpath', query: 'x=-9.86&y=20.87&cam=3.1' }, { label: 'rocks and paths', query: 'feature=terrain' }, { label: 'worn track', query: 'feature=deadwood' }, { label: 'fallen branch', query: 'feature=deadwood&view=side' }, { label: 'broken wood', query: 'feature=deadwood&view=detail' }, { label: 'without life', query: 'life=0' }, { label: 'golden hour', query: 'time=golden&weather=clear' }, { label: 'dusk', query: 'time=dusk' }, { label: 'from the side', query: 'tilt=65&cam=1.1&x=6.8&y=0.5' }, { label: 'light and tilt sliders', query: 'tune' }, { label: 'overcast', query: 'weather=overcast' }, { label: 'clear sky', query: 'weather=clear' }, { label: 'still air', query: 'wind=0' }, { label: 'a strong breeze', query: 'wind=2.5' }, { label: 'another meadow', query: 'seed=7' }],
   },
   {
     id: 'mistwood',

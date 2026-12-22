@@ -12,6 +12,8 @@ import { LIFE, perchLift, type PerchSurface } from './life';
 import { TRACK_RESOLUTION, type createTrackSurface } from './track';
 import type { WoodMesh } from './deadwood';
 import { WOOD_VS } from './deadwood-material';
+import { CAP_VS, FUNGI_FS } from './fungi-material';
+import { CAP, CAPS, capMeshes, type Cap, type TurfFungi } from './turf-fungi';
 import { coatShare, insectGeometry, type Program } from './insect-study/geometry';
 import { BEE_MODEL, modelOf, SOLID } from './insect-study/species';
 import { createFootContacts } from './insect-study/contact';
@@ -276,6 +278,25 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
   gl.vertexAttribDivisor(stoneAttr, 1);
   gl.bindVertexArray(null);
 
+  // ── the caps in the ground (turf-fungi.ts): each shape's mesh, and the ones of that shape near the view ──
+  type Caps = { vao: WebGLVertexArrayObject; inst: WebGLBuffer; n: number; count: number };
+  let capProg: WebGLProgram | null = null, caps: Caps[] = [];
+  function capsReady() {
+    if (capProg) return;
+    const prog = capProg = compile(CAP_VS, FUNGI_FS);
+    caps = capMeshes().map((m) => {
+      const vao = gl!.createVertexArray()!, inst = gl!.createBuffer()!;
+      gl!.bindVertexArray(vao);
+      gl!.bindBuffer(gl!.ARRAY_BUFFER, gl!.createBuffer()); gl!.bufferData(gl!.ARRAY_BUFFER, m.vertices, gl!.STATIC_DRAW);
+      ['aV', 'aNormal', 'aGrain'].forEach((name, i) => { const l = gl!.getAttribLocation(prog, name); if (l < 0) return; gl!.enableVertexAttribArray(l); gl!.vertexAttribPointer(l, 3, gl!.FLOAT, false, 36, i * 12); });
+      gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, gl!.createBuffer()); gl!.bufferData(gl!.ELEMENT_ARRAY_BUFFER, m.indices, gl!.STATIC_DRAW);
+      gl!.bindBuffer(gl!.ARRAY_BUFFER, inst);
+      ['aA', 'aB'].forEach((name, i) => { const l = gl!.getAttribLocation(prog, name); gl!.enableVertexAttribArray(l); gl!.vertexAttribPointer(l, 4, gl!.FLOAT, false, CAP * 4, i * 16); gl!.vertexAttribDivisor(l, 1); });
+      gl!.bindVertexArray(null);
+      return { vao, inst, n: m.indices.length, count: 0 };
+    });
+  }
+
   const trackTex = track ? gl.createTexture() : null;
   if (trackTex) {
     gl.activeTexture(gl.TEXTURE13);
@@ -439,6 +460,14 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
       if (count > rockCap) { rockCap = Math.max(count, rockCap * 2, 16); gl.bufferData(gl.ARRAY_BUFFER, rockCap * ROCK * 4, gl.DYNAMIC_DRAW); }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count * ROCK);
     },
+    /** the caps standing near the view */
+    setCaps(near: Cap[], fungi: TurfFungi) {
+      capsReady();   // (at the first frame, whether any is in view or not, so that meeting one doesn't stop the page)
+      for (let k = 0; k < Math.min(CAPS, caps.length); k++) {
+        const of = near.filter((c) => c.shape === k); caps[k].count = of.length;
+        if (of.length) { gl.bindBuffer(gl.ARRAY_BUFFER, caps[k].inst); gl.bufferData(gl.ARRAY_BUFFER, fungi.pack(of), gl.DYNAMIC_DRAW); }
+      }
+    },
     /** a tile's plants, put on the GPU (replacing any under the same key) */
     addTile(key: string, m: Meadow) {
       this.dropTile(key);
@@ -596,6 +625,10 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
           common(branch.prog, vp, shadow); gl.uniform1f(u(branch.prog, 'uOpen'), .7);
           gl.bindVertexArray(branch.vao);
           gl.drawElements(gl.TRIANGLES, branch.count, gl.UNSIGNED_SHORT, 0); draws++;
+        }
+        if (capProg && caps.some((c) => c.count)) {
+          common(capProg, vp, shadow); gl.uniform1f(u(capProg, 'uMorph'), 0);
+          for (const c of caps) if (c.count) { gl.bindVertexArray(c.vao); gl.drawElementsInstanced(gl.TRIANGLES, c.n, gl.UNSIGNED_SHORT, 0, c.count); draws++; }
         }
         if (rockCount) {
           common(programs.rock, vp, shadow); gl.uniform1f(u(programs.rock, 'uMorph'), 0); gl.uniform1f(u(programs.rock, 'uOpen'), .8);

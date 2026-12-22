@@ -14,12 +14,12 @@ import type { WoodMesh } from './deadwood';
 /** a place on a surface: `along` it (0 … 1) and `around` it (radians; a quarter turn is the top) */
 export type Bed = (along: number, around: number) => { p: Vec; n: Vec };
 /** what a vertex is of (the shader's materials) */
-export const FLESH = { zoned: 0, pores: 1, tuft: 2, gills: 3, stem: 4, bonnet: 5, pale: 6 } as const;
+export const FLESH = { zoned: 0, pores: 1, tuft: 2, gills: 3, stem: 4, bonnet: 5, pale: 6, waxcap: 7, waxgill: 8, waxstem: 9, champignon: 10, palegill: 11, palestem: 12 } as const;
 const UP: Vec = [0, 0, 1], TAU = Math.PI * 2;
 
-export function createFungi(seed: number) {
-  const r = seeded(seed), vertices: number[] = [], indices: number[] = [];
-  const caps: { p: Vec; r: number }[] = [];
+/** a mesh made of sheets (9 numbers to a vertex: where, its normal, and out, round and flesh for the material) */
+export function createMesh() {
+  const vertices: number[] = [], indices: number[] = [];
   /** a sheet of points, rows by columns, its normals from its own shape; `turn`: seen from the other side */
   function sheet(points: Vec[][], uv: (i: number, j: number) => [number, number], flesh: number, tone: number, turn: boolean, round: boolean) {
     const base = vertices.length / 9, rows = points.length, cols = points[0].length;
@@ -32,6 +32,12 @@ export function createFungi(seed: number) {
       if (i && j) { const a = base + (i - 1) * cols + j - 1, b = a + 1, c = a + cols, d = c + 1; indices.push(a, c, b, b, c, d); }
     }
   }
+  return { vertices, indices, sheet };
+}
+
+export function createFungi(seed: number) {
+  const r = seeded(seed), { vertices, indices, sheet } = createMesh();
+  const caps: { p: Vec; r: number }[] = [];
   /** one bracket: a fan out from the surface, level, a little dished, its edge waved */
   function bracket({ p, n }: { p: Vec; n: Vec }, size: number) {
     const flat = Math.hypot(n[0], n[1]); if (flat < .3) return;

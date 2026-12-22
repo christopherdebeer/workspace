@@ -62,7 +62,7 @@ ${shareTags({ path: '/', title: 'Lab', line: `${EXPERIMENTS.length} experiments 
   <p class="found" role="status" hidden></p>
   <section class="kind results" hidden><div class="grid"></div></section>
 ${kinds.map((g) => `  <section class="kind" data-kind="${g.name}"><h2 class="px">${g.name} <span class="muted">${KINDS[g.name]}</span></h2><div class="grid">${g.experiments.map(tile).join('')}</div></section>`).join('\n')}
-  <p class="muted foot">${cells} of these (↗) are cells of their own, outside the lab.</p>
+  <p class="muted foot">${cells} of these (↗) live outside the lab, at addresses of their own.</p>
 </main>
 </div>
 <script>const LAB = ${JSON.stringify(data).replace(/</g, '\\u003c')}, SHOWCASE = ${JSON.stringify(SHOWCASE)};</script>

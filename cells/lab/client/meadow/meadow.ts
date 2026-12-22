@@ -164,7 +164,8 @@ class Out {
  * seed, and dropped, so every other plant is as it would have been); `cushions`, where mossy saxifrage sits on a
  * boulder ([x, y, z, size]: grown last, so again nothing else moves).
  */
-export interface OnRocks { track?: SampleTrack; wear?: (x: number, y: number) => number; avoid?: (x: number, y: number) => boolean; cushions?: [number, number, number, number][] }
+/** (`thin`: how much is missing round the fungi, the grass left there being short, `lawn`: where it is cropped close, and `rank`: how rank the grass is over a fairy ring: turf-fungi.ts) */
+export interface OnRocks { thin?: (x: number, y: number) => number; rank?: (x: number, y: number) => number; lawn?: (x: number, y: number) => number; track?: SampleTrack; wear?: (x: number, y: number) => number; avoid?: (x: number, y: number) => boolean; cushions?: [number, number, number, number][] }
 export function growMeadow(seed: number, bounds: [number, number, number, number], density = 1, tile: [number, number] | null = null, rocks: OnRocks = {}): Meadow {
   const avoid = rocks.avoid;
   const [x0, y0, x1, y1] = bounds, area = (x1 - x0) * (y1 - y0);
@@ -216,7 +217,7 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
     for (let k = 0; k < n; k++) {
       const [x, y] = where();
       if (r() < Math.pow(d(x, y), bias) * 1.6 && r() * top < abundAt(kind, x, y)) {
-        muted = !!avoid?.(x, y) || (low && shaded(x, y));
+        muted = !!avoid?.(x, y) || (low && shaded(x, y)) || (!!rocks.thin && own([x, y, 0], grown + 57) < rocks.thin(x, y) * (kind === 'grass' ? .3 : kind === 'clover' ? .86 : 1));
         const track = rocks.track?.(x, y);
         const wear = track?.wear ?? rocks.wear?.(x, y) ?? 0;
         if (wear > 0) {
@@ -347,9 +348,10 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   scatter('grass', 1300, dGrass, 1.1, (x, y) => {
     // (where grass rules, it grows long and stands up: a sward; among the others it is short and lies down)
     const rule = Math.min(1, Math.max(0, (abundAt('grass', x, y) - 1) / 1.2));
-    const pl = plant(x, y, 1.2 - .3 * rule), L = (.05 + .14 * r()) * (1 + .9 * rule), lean = (.3 + .7 * r()) * (1 - .45 * rule), az = r() * Math.PI * 2, d = up(lean, az);
+    const rank = rocks.rank?.(x, y) ?? 0, dark = rank * .85, short = rocks.thin?.(x, y) ?? 0;
+    const pl = plant(x, y, 1.2 - .3 * rule), L = (.05 + .14 * r()) * (1 + .9 * rule) * (1 + .45 * rank) * (1 - .68 * short), lean = (.3 + .7 * r()) * (1 - .45 * rule), az = r() * Math.PI * 2, d = up(lean, az);
     const T: V3 = [x + d[0] * L * 1.1, y + d[1] * L * 1.1, Math.max(.01, d[2] * L - .2 * L)];
-    blade([x, y, 0], [x + d[0] * L * .35, y + d[1] * L * .35, d[2] * L * .7], T, .0025 + .004 * r() * r(), GRASS, vary(here(mix3(mix3(GREENS.grass, GREENS.bright, .35 * rule), GREENS.deep, (.3 + r() * .6) * (1 - .5 * rule)), x, y), r, .35), pl);
+    blade([x, y, 0], [x + d[0] * L * .35, y + d[1] * L * .35, d[2] * L * .7], T, .0025 + .004 * r() * r(), GRASS, vary(mix3(here(mix3(mix3(GREENS.grass, GREENS.bright, .35 * rule), GREENS.deep, (.3 + r() * .6) * (1 - .5 * rule)), x, y), GREENS.deep, dark), r, .35), pl);
   }, true);
   // (tussocks: fine blades from one root, up and arching over all round; in some, the grass in seed)
   scatter('tussock', 20, dNeedle, 1.4, (x, y) => {
@@ -465,6 +467,19 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   // (in a damp hollow forget-me-nots run together into a carpet: more heads to a spray, wider)
   scatter('forget', 26, dBlue, 2.2, (x, y) => { const k = Math.min(1, abundAt('forget', x, y) / 4); cluster(x, y, FORGET, .1 + .15 * r(), 6 + Math.floor((9 + 14 * k) * r()), .022 + .02 * k, .0048 * (1 + .25 * k), 1 + Math.floor(r() * (2 + 2 * k))); });
   scatter('floret', 22, dWhite, 1.8, (x, y) => cluster(x, y, FLORET, .2 + .25 * r(), 5 + Math.floor(6 * r()), .028, .0034, 3 + Math.floor(r() * 3)));
+
+  // ── the cropped turf fungi stand in: fine short grass, close together (last but the boulders', and drawn from its own
+  // stream, so nothing else moves) ──
+  if (rocks.lawn) {
+    r = stream(901);
+    for (let n = Math.round(27000 * area * density); n > 0; n--) {
+      const [x, y] = where(), keep = r() < rocks.lawn(x, y) * (.55 + .8 * warmer(x, y)) && !avoid?.(x, y);
+      const pl = plant(x, y, 3), L = .013 + .027 * r() * r(), az = r() * Math.PI * 2, d = up(.25 + .9 * r(), az), col = vary(here(mix3(GREENS.grass, mix3(GREENS.bright, GREENS.deep, r()), .55), x, y), r, .4);
+      muted = !keep;
+      blade([x, y, 0], [x + d[0] * L * .4, y + d[1] * L * .4, d[2] * L * .75], [x + d[0] * L * 1.1, y + d[1] * L * 1.1, Math.max(.004, d[2] * L * .85)], .0016 + .0016 * r(), GRASS, col, pl);
+    }
+    muted = false;
+  }
 
   // ── mossy saxifrage on the boulders: a tight cushion of tiny bright leaves, white flowers on thin stalks over it ──
   // (stiff, so it hardly sways, and not leant by a finger: it is rooted in the stone, not the ground)

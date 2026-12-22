@@ -18,7 +18,8 @@
  * aperture, mm: how shallow the depth of field, default 2.5; 0: none), insects (flat: none of them solid close to), follow (bee, bumblebee, hoverfly, white, blue,
  * copper, seed or butterfly (any of the three): follow the nearest of that kind, or one brought if there is none; a tap on
  * one follows it too; none: nothing. Unless x, y, flower or stroke says where to look, it starts following a butterfly), flower (cosmos, scarlet, golden,
- * forget-me-not, floret, purple, chamomile: start over the best of that kind near by), stats (the frames a second and the resolution, shown).
+ * forget-me-not, floret, purple, chamomile: start over the best of that kind near by), fungi (waxcaps, ring: start over
+ * the nearest; 0: none in the turf; turf-fungi.ts), stats (the frames a second and the resolution, shown).
  * time (day (the default), golden, dusk, or the hour, 12 … 22: light.ts), exposure (eye: it opens up until the leaves are
  * seen; flowers: the flowers set right and the leaves let go dark; or so many stops brighter, or darker below 0; unless
  * asked, the hour's own), tilt (degrees from straight down, 0 (the default) … 80: to look across the flowers rather than down
@@ -40,6 +41,7 @@ import { createGeology, createRocks, rockDepth, topAt, under, type Rock } from '
 import { createTrack, createTrackSurface, terrainViews, trackBoulder, type TrackQuery } from './track';
 import { createWorldTrails } from './trails';
 import { createDeadwood } from './deadwood';
+import { createTurfFungi, type Cap } from './turf-fungi';
 import { WOOD_FS } from './deadwood-material';
 import { FUNGI_FS } from './fungi-material';
 import { createPace } from './pace';
@@ -62,6 +64,8 @@ const worldTrails: TrackQuery | undefined = isDeadwood ? undefined : studyTrack
   ? (...bounds) => studyTrack.overlaps(...bounds) ? studyTrack.sample : undefined
   : createWorldTrails(seed, rocks, eco);
 const deadwood = isDeadwood ? createDeadwood(rocks) : null;
+/** what comes up in the turf (turf-fungi.ts): everywhere but in the studies of one place */
+const turf = deadwood || boulder || params.get('fungi') === '0' ? null : createTurfFungi(seed, eco, rocks, worldTrails);
 const site = viewChoice === 'fungi' ? deadwood?.views.fungi : (boulder ? terrainViews(boulder) : deadwood?.views)?.[viewChoice];
 const wind = Math.max(0, Math.min(3, num('wind', 1)));
 const still = params.has('still');
@@ -72,7 +76,7 @@ const lively = num('life', 1) !== 0;
 const aperture = Math.max(0, Math.min(20, num('dof', 2.5))) / 1000;
 const sky = params.get('weather') ?? (terrain ? 'clear' : 'fair');
 /** opening on a butterfly, followed: unless the page is sent somewhere, or asked to follow something (or nothing) */
-const opens = !site && !still && !preview && lively && !['x', 'y', 'flower', 'follow', 'stroke'].some((k) => params.has(k));
+const opens = !site && !still && !preview && lively && !['x', 'y', 'flower', 'fungi', 'follow', 'stroke'].some((k) => params.has(k));
 const cover = sky in WEATHER ? WEATHER[sky] : Math.max(0, Math.min(1, num('weather', WEATHER.fair)));
 
 let hour = hourOf(params.get('time')), light = lightAt(hour), [keyFor, stops] = exposureOf(params.get('exposure'));
@@ -129,7 +133,10 @@ else {
   }
   /** the camera: where it looks, its height, and its lens (the field of view, radians: narrower only closer in than the
    *  lowest it goes) */
-  const cam = { x: flowerQ >= 0 ? home[0] : num('x', home[0]), y: flowerQ >= 0 ? home[1] : num('y', home[1]), h: 1.6, f: FOVY };
+  // (or, asked for fungi, over the nearest troop of waxcaps, or fairy ring)
+  const fungiQ = params.get('fungi'), found = turf && (fungiQ === 'waxcaps' || fungiQ === 'ring') ? turf.nearest(fungiQ, num('x', home[0]), num('y', home[1])) : null;
+  if (found) { [home[0], home[1]] = [found.x, found.y]; flowerZ = .05; }
+  const cam = { x: flowerQ >= 0 || found ? home[0] : num('x', home[0]), y: flowerQ >= 0 || found ? home[1] : num('y', home[1]), h: 1.6, f: FOVY };
   /** the height the camera turns about, tilted: of what it is looking at (straight down, it makes no difference) */
   let pivot = flowerZ;
   let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY, tilt, pivot }, css = { w: 1, h: 1 };
@@ -203,6 +210,8 @@ else {
   }
   // (the rocks: those near the view are drawn, and keep the plants off)
   let rocksShown = '', visibleRocks: Rock[] = [];
+  // (and the caps in the turf)
+  let capsShown = '', visibleCaps: Cap[] = [];
   // (where the eye focuses: on the flower in the middle of the screen, or the taller ones near it, or under a brushing finger; on a rock
   // if one is there; the ground cover where there is neither. Looked for a few times a second; the focus eases there)
   const headsOf = new Map<string, Float32Array>();
@@ -212,6 +221,7 @@ else {
     const hit = deadwood && deadwood.depth([x, y, cam.h], [0, 0, -1]);
     const stone = rocks.near(x - .01, y - .01, x + .01, y + .01).map((k) => topAt(k, x, y)).filter((z): z is number => z !== null);
     if (hit !== null) stone.push(cam.h - hit);
+    { const cap = turf?.topAt(x, y); if (cap != null) stone.push(cap); }
     if (stone.length) return Math.max(...stone);
     const zs: number[] = [], w = Math.max(r, .06) + .14, d = dirAt(time); let on = -1;
     for (let i = Math.floor((x - w) / TILE); i <= Math.floor((x + w) / TILE); i++) for (let j = Math.floor((y - w) / TILE); j <= Math.floor((y + w) / TILE); j++) {
@@ -237,6 +247,10 @@ else {
       if (depth !== null) surface = Math.min(surface, depth);
     }
     if (surface > farOf(v)) surface = Infinity;
+    if (turf) for (const cap of visibleCaps) {
+      const p = turf.top(cap), q: [number, number, number] = [p[0] - c.eye[0], p[1] - c.eye[1], p[2] - c.eye[2]], d = dot3(q, c.fwd), off = Math.sqrt(Math.max(0, dot3(q, q) - d * d));
+      if (d > 0 && off < Math.max(cap.r * 1.4, r) && Math.abs(d - c.dist) + off < best) { best = Math.abs(d - c.dist) + off; got = d; }
+    }
     for (const h of headsOf.values()) {
       if (Math.abs(h[0] - v.centre[0]) > 1 || Math.abs(h[1] - v.centre[1]) > 1.5) continue;
       for (let k = 0; k < h.length; k += HEAD) {
@@ -254,6 +268,7 @@ else {
       cushions: stones.length ? rocks.cushions(...b) : undefined,
       wear: deadwood?.track.overlaps(...b) ? deadwood.wear : undefined,
       track: worldTrails?.(...b),
+      ...turf?.turf(...b),
     });
     R!.addTile(keyOf(i, j), m); life.addTile(keyOf(i, j), m);
     counts.set(keyOf(i, j), { blades: m.nBlades, leaves: m.nLeaves, heads: m.nHeads, census: m.census });
@@ -564,6 +579,10 @@ else {
     const { rect, near: lit, ground, around, keys, shown, casters } = tilesNow();
     { const near = rocks.near(rect[0] - .5, rect[1] - .5, rect[2] + .5, rect[3] + .5), key = near.map((k) => k.seed).join();
       if (key !== rocksShown) { visibleRocks = near; R!.setRocks(rocks.pack(near), near.length); rocksShown = key; } }
+    if (turf) {   // (looked for again every half a metre or so)
+      const b = [rect[0] - .6, rect[1] - .6, rect[2] + .6, rect[3] + .6].map((v) => Math.round(v * 2) / 2) as Rect, key = b.join();
+      if (key !== capsShown) { visibleCaps = turf.caps(...b); R!.setCaps(visibleCaps, turf); capsShown = key; }
+    }
     // (the insects and the seeds; time held, they are let live five seconds first, so they are about their business)
     const gusty = wind * (.85 + .15 * Math.sin(time * .2));
     // (a gust sent: its front sets off just upwind of the screen (its line, which wanders, held there across the
@@ -651,7 +670,7 @@ else {
         const url = new URL(location.href);
         url.searchParams.set(key, input.value);
         if (key === 'view') {
-          for (const k of ['x','y','cam','tilt','flower','follow']) url.searchParams.delete(k);
+          for (const k of ['x','y','cam','tilt','flower','fungi','follow']) url.searchParams.delete(k);
         } else {
           for (const [k,v] of Object.entries({ x: cam.x, y: cam.y, cam: zoomOf(), tilt: tilt*180/Math.PI }))
             url.searchParams.set(k, String(v));

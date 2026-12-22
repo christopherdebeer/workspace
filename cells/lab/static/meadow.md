@@ -268,7 +268,19 @@ Close to, a honeybee or a butterfly is a solid model (`insect-study/`; `study=in
 
 ### Fungi
 
-They start on the fallen limb of the dead wood study (`feature=deadwood&view=fungi`), and are solid meshes from any height (`fungi.ts`, `fungi-material.ts`).
+Solid meshes from any height (`fungi.ts`, `fungi-material.ts`): some in the open ground, where the meadow's seed puts them, and more on the fallen limb of the dead wood study.
+
+**In the turf** (`turf-fungi.ts`; `fungi=waxcaps` or `fungi=ring` opens over the nearest):
+
+![Waxcaps by a footpath](meadow/v-waxcaps.jpg)
+![The same troop from overhead](meadow/v-waxcaps-over.jpg)
+![A fairy ring](meadow/v-ring.jpg)
+
+- **Waxcaps**, about a troop to 10 m²: greasy and bright, a troop scarlet, orange, yellow or, now and then, ivory. They like short turf (the grassland and the clearings, and a footpath's edge best of all), so each troop stands in a patch of it, cropped close; without that the leaves near by closed over them.
+- **Fairy rings**, one to a couple of hundred square metres: the fairy ring champignon, tan, in a circle one to two metres across with gaps in it, on a worn line, and inside that a band where the grass grows longer and darker.
+- **How they are drawn:** six shapes (three ages of each kind), turned, sized and leant each its own way, one draw to a shape. They give under a finger like the plants. Nothing else in the meadow moved to make room: what would have stood in the way is left out.
+
+**On dead wood** (`feature=deadwood&view=fungi`):
 
 ![Turkey tail and sulphur tuft on a fallen limb](meadow/v-fungi.jpg)
 ![The same from overhead](meadow/v-fungi-over.jpg)
@@ -341,6 +353,7 @@ They start on the fallen limb of the dead wood study (`feature=deadwood&view=fun
 | `time` | `day` (default), `golden`, `dusk`, or the hour, 12 … 22 |
 | `exposure` | `eye`, `flowers`, or stops brighter or darker (−4 … 3; default: the hour's own) |
 | `tilt` | degrees from straight down, 0 (default) … 80 |
+| `fungi` | `waxcaps` or `ring`: start over the nearest to `x`, `y` (or to where it starts); `0`: none in the turf |
 | `tune` | the panel for those three, open from the start |
 | `preview` | the lab index's quiet card |
 
