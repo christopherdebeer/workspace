@@ -32,7 +32,7 @@ import { createRenderer, type TileView } from './render';
 import { boxSeen, cameraOf, dot3, farOf, groundBox, onScreen, type View } from './camera';
 import { exposureOf, hourOf, lightAt } from './light';
 import { createField, FIELD_N } from './brush';
-import { createLife, LIFE_NAMES, lifeSize, SEED } from './life';
+import { BEE, BLUE, createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
 import { createRocks, topAt, under } from './rocks';
 import { createPace } from './pace';
 import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER, swayAt } from './weather';
@@ -56,7 +56,8 @@ const TILT_MAX = 80 * Math.PI / 180;
 let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', 0) * Math.PI / 180));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-const R = createRenderer(canvas);
+const detailedInsects = params.get('insects') === '3d';
+const R = createRenderer(canvas, detailedInsects);
 const status = (text: string) => { const el = document.getElementById('nogl'); if (el) { el.textContent = text; el.hidden = false; } };
 declare global { interface Window { __meadow?: Record<string, unknown> } }
 
@@ -292,8 +293,12 @@ else {
   const bugAt = (p: { x: number; y: number }) => {
     let best = -1, bestD = Infinity;
     for (const b of life.list()) {
-      const [x, y, deep] = onScreen(view, b.p); if (deep < .05) continue;
-      const d = Math.hypot((x + 1) * css.w / 2 - p.x, (1 - y) * css.h / 2 - p.y), px = css.h / 2 / (Math.tan(cam.f / 2) * deep);
+      const w = detailedInsects && b.on ? life.where(b.id) : null;
+      const at = w ? perchPosition(w, still ? t0 : clock) : b.p;
+      const [nx, ny, depth] = onScreen(view, at);
+      if (depth <= .05) continue;
+      const sx = (nx + 1) * css.w / 2, sy = (1 - ny) * css.h / 2;
+      const d = Math.hypot(sx - p.x, sy - p.y), px = css.h / (2 * Math.tan(cam.f / 2) * depth);
       if (d < Math.max(36, lifeSize(b.kind) * px * 2.5) && d < bestD) { best = b.id; bestD = d; }
     }
     return best;
@@ -443,6 +448,13 @@ else {
     return s / w;
   };
   const dirAt = (t: number): [number, number] => { const a = 2.2 + .35 * Math.sin(t * .031) + .15 * Math.sin(t * .11); return [Math.cos(a), Math.sin(a)]; };
+  function perchPosition(w: NonNullable<ReturnType<typeof life.where>>, time: number) {
+    if (!w.pl) return w.p;
+    const strength = wind * (.85 + .15 * Math.sin(time * .2));
+    const [sx, sy] = swayAt(w.pl, w.p[2], time, dirAt(time), strength, gust);
+    const [bx, by] = life.bentAt(w.pl, w.p[2]);
+    return [w.p[0] + (sx + bx) * w.attach, w.p[1] + (sy + by) * w.attach, w.p[2]];
+  }
   const frame = (now: number) => {
     idle = false;
     if (sizeDue) applySize();
@@ -475,14 +487,13 @@ else {
     if (!followed) chase.x = chase.y = 0;
     if (followed) {
       // (with a little weight: a spring just slack enough not to overshoot, so a butterfly's loops come through as a sway)
-      if (still) {   // (in the middle, where the wind has its flower)
-        const [sx, sy] = followed.pl ? swayAt(followed.pl, followed.p[2], time, dirAt(time), wind * (.85 + .15 * Math.sin(time * .2)), gust) : [0, 0];
-        const [bx, by] = followed.pl ? life.bentAt(followed.pl, followed.p[2]) : [0, 0];
-        cam.x = followed.p[0] + sx + bx; cam.y = followed.p[1] + sy + by;
+      const at = still || detailedInsects ? perchPosition(followed, time) : followed.p;
+      if (still) {
+        cam.x = at[0]; cam.y = at[1];
       }
       else {
         const w = 5.5, k = Math.exp(-w * dt);
-        for (const [c, p] of [['x', followed.p[0]], ['y', followed.p[1]]] as const) {
+        for (const [c, p] of [['x', at[0]], ['y', at[1]]] as const) {
           const off = cam[c] - p, v = (chase[c] + w * off) * dt;
           cam[c] = p + (off + v) * k; chase[c] = (chase[c] - w * v) * k;
         }
@@ -506,7 +517,7 @@ else {
       const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect: around, camH: cam.h, finger, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
-      R!.setLife(got.data, got.count, got.loads, got.nLoads);
+      R!.setLife(got.data, got.count, got.loads, got.nLoads, got.perches, got.followedRow);
     }
     // (the focus: looked for four times a second, eased there over about a third of a second)
     if (time - focusLooked > .25 || time < focusLooked || still) {
@@ -525,9 +536,24 @@ else {
         }
       }
     }
-    { const w = follow >= 0 ? life.where(follow) : null; if (w) focusWant = w.p[2] + w.depth; }   // (following: on it)
-    // (tilted, it is a depth along the line of sight; straight down, a height)
-    if (tilt) { const w = follow >= 0 ? life.where(follow) : null, c = cameraOf(view); if (w) focusWant = dot3([w.p[0] - c.eye[0], w.p[1] - c.eye[1], w.p[2] - c.eye[2]], c.fwd); else if (time - depthLooked > .25 || time < depthLooked || still) { depthWant = depthAt(view); depthLooked = time; } if (!w) focusWant = depthWant; }
+    const subject = follow >= 0 ? life.where(follow) : null;
+    if (subject) {
+      let target = subject.p;
+      if (detailedInsects && (subject.kind === BEE || subject.kind === BLUE)) {
+        // The head's position gives its depth at every camera angle.
+        const [x, y, z] = perchPosition(subject, time);
+        const lift = subject.attach * perchLift(subject.kind) + (1 - subject.attach) * .22 * subject.size;
+        target = [x + .4 * subject.size * Math.cos(subject.heading), y + .4 * subject.size * Math.sin(subject.heading),
+          z - lift + (subject.kind === BEE ? .26 : .23) * subject.size];
+        focusWant = target[2];
+      } else {
+        focusWant = subject.p[2] + subject.depth;
+      }
+      if (tilt) focusWant = onScreen(view, target)[2];
+    } else if (tilt) {
+      if (time - depthLooked > .25 || time < depthLooked || still) { depthWant = depthAt(view); depthLooked = time; }
+      focusWant = depthWant;
+    }
     if (!!tilt !== tilted) { tilted = !!tilt; focus = -1; }
     focus = focus < 0 || still ? focusWant : focus + (focusWant - focus) * (1 - Math.exp(-dt * 3));
     // (the clouds, and the eye opening up under them over a couple of seconds, closing down again in the sun quicker)
@@ -544,7 +570,7 @@ else {
     const drawn = keys.map((k) => counts.get(k)).filter((c) => !!c);
     window.__meadow = {
       ready: frames > 2, time, scale, cam: { ...cam }, zoom: +zoomOf().toFixed(3), fov: +(cam.f * 180 / Math.PI).toFixed(1), follow: follow >= 0 ? (() => { const w = life.where(follow); return w ? { kind: LIFE_NAMES[w.kind], x: +w.p[0].toFixed(3), y: +w.p[1].toFixed(3), z: +w.p[2].toFixed(3) } : null; })() : null, tiles: drawn.length, draws, mode, touched: field.energy,
-      hour, tilt: +(tilt * 180 / Math.PI).toFixed(1),
+      hour, models: R!.models(), tilt: +(tilt * 180 / Math.PI).toFixed(1),
       sky: { cover, sunny: +sunny.toFixed(3), exposure: +exposure.toFixed(3) },
       gust: gust[2] ? +gust[0].toFixed(2) : null,
       focus: +focus.toFixed(3), blur: +R!.blur().toFixed(1),

@@ -1,0 +1,585 @@
+import { seeded } from '../../kit/rng';
+import type { Wings } from '../wings';
+
+export type Vec = [number, number, number];
+export const add = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const mul = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k];
+export const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+export const unit = (a: Vec): Vec => mul(a, 1 / (Math.hypot(...a) || 1));
+
+export interface Model {
+  solids: number[];
+  surfaces: number[];
+  membranes: number[];
+}
+type Vertex = { p: Vec; n: Vec; u: number; v: number };
+const TAU = 2 * Math.PI;
+
+export function restingToe(bee: boolean, index: number): [number, number] {
+  const i = index % 3,
+    side = index < 3 ? -1 : 1;
+  const hip = (bee ? 0.035 : 0.16) + (1 - i) * (bee ? 0.128 : 0.065);
+  return [
+    hip + 0.21 - i * (bee ? 0.23 : 0.14) + 0.102 - i * 0.101,
+    side * ((bee ? 0.24 : 0.15) + i * (bee ? 0.073 : 0.042) + 0.069),
+  ];
+}
+export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'margins'>, withFlower = true): Model {
+  const solids: number[] = [],
+    surfaces: number[] = [],
+    membranes: number[] = [];
+  const random = seeded(bee ? 547 : 319);
+  const axes: Vec[] = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ];
+  let leg = 0;
+  function ellipsoid(p: Vec, radii: Vec, material: number, pitch = 0) {
+    const c = Math.cos(pitch),
+      s = Math.sin(pitch);
+    solids.push(
+      ...p,
+      material,
+      c * radii[0],
+      0,
+      s * radii[0],
+      0,
+      0,
+      radii[1],
+      0,
+      leg,
+      -s * radii[2],
+      0,
+      c * radii[2],
+      0,
+    );
+  }
+  function limb(a: Vec, b: Vec, r: number, material: number) {
+    const axis = unit(sub(b, a)),
+      across = unit(cross(axis, Math.abs(axis[2]) > 0.94 ? axes[1] : axes[2])),
+      up = cross(axis, across);
+    const half = Math.hypot(...sub(b, a)) * 0.5;
+    solids.push(
+      ...mul(add(a, b), 0.5),
+      material,
+      ...mul(across, r),
+      half / r,
+      ...mul(up, r),
+      leg,
+      ...mul(axis, half + r),
+      0,
+    );
+  }
+  function chain(points: Vec[], radii: number[], material: number) {
+    for (let i = 0; i < points.length - 1; i++) limb(points[i], points[i + 1], radii[i], material);
+  }
+  function mesh(
+    nx: number,
+    ny: number,
+    sample: (u: number, v: number) => Vertex,
+    material: number,
+    side = 0,
+    variation = 0,
+    dest = surfaces,
+  ) {
+    const nodes: Vertex[] = [];
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) nodes.push(sample(i / nx, j / ny));
+    const emit = (k: number) => {
+      const a = nodes[k];
+      dest.push(...a.p, ...a.n, a.u, a.v, material, side, variation);
+    };
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const k = j * (nx + 1) + i;
+        [k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1].forEach(emit);
+      }
+  }
+  const flowerX = bee ? 0.4 : 0.35,
+    discR = bee ? 0.57 : 0.47;
+  function flowerTop(x: number, y: number) {
+    const r = Math.hypot(x - flowerX, y) / discR;
+    return 0.042 - 0.118 * Math.min(1, r * r) - 0.018 * Math.max(0, r - 1);
+  }
+  // Ray florets curl across their width, arch along their length, and meet the receptacle under the disc.
+  if (withFlower) {
+    const rows = bee ? 2 : 1,
+      rays = bee ? 22 : 8;
+    for (let row = 0; row < rows; row++)
+      for (let i = 0; i < rays; i++) {
+        const angle = ((i + 0.5 * row + 0.16 * (random() - 0.5)) * TAU) / rays,
+          len = (bee ? 1.03 : 1.12) * (0.9 + 0.2 * random()) * (1 - 0.14 * row);
+        const wide = (bee ? 0.109 : 0.45) * (0.86 + 0.32 * random()),
+          fall = 0.15 + 0.23 * random(),
+          sweep = (random() - 0.5) * 0.27,
+          tint = random();
+        const start = discR * (0.7 + 0.04 * random());
+        const position = (v: number, u: number): Vec => {
+          const width =
+            wide * (bee ? 0.11 + 0.89 * Math.sin(2.04 * u) ** 0.73 : 0.17 + 0.83 * Math.sin(1.77 * u) ** 0.83);
+          const tooth = (bee ? 0.027 : 0.055) * (0.5 + 0.5 * Math.cos(v * (bee ? 9 : 17) + tint)) * u ** 9;
+          const rad = start + len * u - tooth - (bee ? 0.095 : 0.14) * v * v * u ** 4,
+            a = angle + sweep * u;
+          const z =
+            -0.096 +
+            row * 0.031 +
+            0.105 * Math.sin(u * 2.85) -
+            fall * u * u +
+            0.07 * v * v * Math.sin(Math.PI * u) +
+            0.013 * Math.cos(v * 12 + tint) * u;
+          return [
+            flowerX + Math.cos(a) * rad - Math.sin(a) * width * v,
+            Math.sin(a) * rad + Math.cos(a) * width * v,
+            z,
+          ];
+        };
+        mesh(
+          10,
+          9,
+          (s, u) => {
+            const v = 2 * s - 1,
+              p = position(v, u),
+              n = unit(cross(sub(position(v, u + 0.001), p), sub(position(v + 0.001, u), p)));
+            return { p, n, u, v };
+          },
+          bee ? 1 : 0,
+          0,
+          tint,
+        );
+      }
+    // A capitulum with individual tubular disc florets, each with a five-lobed rim and a dark throat.
+    mesh(
+      50,
+      14,
+      (u, v) => {
+        const angle = u * TAU,
+          r = v * discR,
+          x = flowerX + r * Math.cos(angle),
+          y = r * Math.sin(angle);
+        return {
+          p: [x, y, flowerTop(x, y) - 0.018],
+          n: unit([0.25 * v * Math.cos(angle), 0.25 * v * Math.sin(angle), 1]),
+          u,
+          v,
+        };
+      },
+      12,
+    );
+    const florets = bee ? 560 : 375;
+    for (let i = 0; i < florets; i++) {
+      const f = Math.sqrt((i + 0.5) / florets),
+        phi = i * 2.399963 + 0.05 * random(),
+        x = flowerX + discR * f * Math.cos(phi),
+        y = discR * f * Math.sin(phi);
+      const base = flowerTop(x, y) - 0.035,
+        rad = (discR / Math.sqrt(florets)) * (0.99 + 0.22 * random()),
+        rotation = random() * TAU,
+        tint = random();
+      mesh(
+        10,
+        3,
+        (u, v) => {
+          const a = rotation + u * TAU,
+            ring = Math.round(v * 3),
+            crown = 0.5 + 0.5 * Math.cos(5 * TAU * u);
+          const r = rad * [0.62, 0.95, 1.07, 0.34][ring],
+            z = base + [0, 0.027, 0.041 + 0.014 * crown, 0.033][ring];
+          const n: Vec =
+            ring === 3 ? [0, 0, 1] : unit([Math.cos(a) * 0.54, Math.sin(a) * 0.54, 0.35 + ring * 0.21]);
+          return { p: [x + r * Math.cos(a), y + r * Math.sin(a), z], n, u: crown, v: ring / 3 };
+        },
+        2,
+        0,
+        tint,
+      );
+      if (random() < 0.52 * f + 0.1) {
+        const lean = (random() - 0.5) * 0.018;
+        for (const sign of [-1, 1])
+          mesh(
+            5,
+            3,
+            (u, v) => {
+              const a = TAU * u,
+                width = rad * 0.175 * (0.62 + 0.5 * Math.sin(2.3 * v));
+              return {
+                p: [
+                  x + lean * v + sign * rad * 0.39 * v * v + width * Math.cos(a),
+                  y + width * Math.sin(a),
+                  base + 0.034 + (0.019 + 0.013 * tint) * v,
+                ],
+                n: unit([Math.cos(a), Math.sin(a), v * 0.6]),
+                u,
+                v,
+              };
+            },
+            13,
+            0,
+            tint,
+          );
+      }
+    }
+    // Peduncle and the ring of green bracts, visible when the eye drops below the flower.
+    mesh(
+      18,
+      12,
+      (u, v) => {
+        const a = u * TAU,
+          r = 0.065 + 0.035 * v,
+          dx = 0.24 * (1 - v) ** 2;
+        return {
+          p: [flowerX + dx + r * Math.cos(a), r * Math.sin(a), -2.5 + 2.33 * v],
+          n: unit([Math.cos(a), Math.sin(a), 0.05]),
+          u,
+          v,
+        };
+      },
+      3,
+    );
+    mesh(
+      36,
+      10,
+      (u, v) => {
+        const a = u * TAU,
+          r = 0.08 + (discR - 0.04) * Math.sin(v * 1.54);
+        return {
+          p: [flowerX + r * Math.cos(a), r * Math.sin(a), -0.34 + 0.235 * v],
+          n: unit([Math.cos(a) * v, Math.sin(a) * v, -1 + v * 0.8]),
+          u,
+          v,
+        };
+      },
+      3,
+    );
+    for (let i = 0; i < 13; i++) {
+      const a = (i * TAU) / 13;
+      mesh(
+        4,
+        8,
+        (s, v) => {
+          const w = (2 * s - 1) * 0.085 * Math.sin(Math.PI * v),
+            r = 0.13 + discR * 0.99 * v;
+          return {
+            p: [
+              flowerX + r * Math.cos(a) - w * Math.sin(a),
+              r * Math.sin(a) + w * Math.cos(a),
+              -0.31 + 0.2 * v + 0.026 * (1 - (2 * s - 1) ** 2),
+            ],
+            n: unit([Math.cos(a) * 0.4, Math.sin(a) * 0.4, -1]),
+            u: s,
+            v,
+          };
+        },
+        4,
+        0,
+        random(),
+      );
+    }
+  }
+  // Cast down onto the flower mesh. Outside the disc the tarsus often lands on a raised petal.
+  function contactHeight(x: number, y: number) {
+    if (!withFlower) return 0;
+    let highest = -Infinity;
+    for (let i = 0; i < surfaces.length; i += 33) {
+      const ax = surfaces[i],
+        ay = surfaces[i + 1],
+        bx = surfaces[i + 11] - ax,
+        by = surfaces[i + 12] - ay,
+        cx = surfaces[i + 22] - ax,
+        cy = surfaces[i + 23] - ay;
+      const det = bx * cy - by * cx;
+      if (Math.abs(det) < 1e-9) continue;
+      const u = ((x - ax) * cy - (y - ay) * cx) / det,
+        v = (bx * (y - ay) - by * (x - ax)) / det;
+      if (u >= 0 && v >= 0 && u + v <= 1)
+        highest = Math.max(
+          highest,
+          surfaces[i + 2] + u * (surfaces[i + 13] - surfaces[i + 2]) + v * (surfaces[i + 24] - surfaces[i + 2]),
+        );
+    }
+    return Number.isFinite(highest) ? highest : flowerTop(x, y);
+  }
+  const body = bee
+    ? {
+        a: [-0.405, 0, 0.26] as Vec,
+        ar: [0.44, 0.203, 0.19] as Vec,
+        t: [0.035, 0, 0.292] as Vec,
+        tr: [0.258, 0.216, 0.213] as Vec,
+        h: [0.355, 0, 0.248] as Vec,
+        hr: [0.166, 0.178, 0.16] as Vec,
+      }
+    : {
+        a: [-0.165, 0, 0.184] as Vec,
+        ar: [0.29, 0.052, 0.06] as Vec,
+        t: [0.16, 0, 0.205] as Vec,
+        tr: [0.155, 0.081, 0.093] as Vec,
+        h: [0.357, 0, 0.214] as Vec,
+        hr: [0.092, 0.086, 0.084] as Vec,
+      };
+  ellipsoid(body.a, body.ar, bee ? 6 : 0);
+  ellipsoid(body.t, body.tr, bee ? 7 : 1);
+  ellipsoid(body.h, body.hr, bee ? 8 : 1);
+  if (bee) {
+    // The convex facial plate sits between the compound eyes, above the mandibles.
+    ellipsoid([0.481, 0, 0.227], [0.05, 0.087, 0.075], 15, -0.13);
+    for (const [x, y, z] of [
+      [0.405, 0, 0.401],
+      [0.377, -0.045, 0.402],
+      [0.377, 0.045, 0.402],
+    ])
+      ellipsoid([x, y, z], [0.014, 0.012, 0.01], 2);
+  }
+  for (const side of [-1, 1]) {
+    ellipsoid(
+      [body.h[0] + (bee ? 0.044 : 0.037), side * (bee ? 0.132 : 0.068), body.h[2] + 0.013],
+      bee ? [0.087, 0.055, 0.127] : [0.052, 0.041, 0.055],
+      2,
+      bee ? -0.23 : 0.04,
+    );
+    // Long pale palps frame the butterfly face, with a dark tip on each.
+    if (!bee) {
+      const base: Vec = [0.395, side * 0.046, 0.175],
+        top: Vec = [0.458, side * 0.043, 0.243];
+      limb(base, top, 0.015, 14);
+      limb(top, [0.472, side * 0.043, 0.261], 0.006, 3);
+    }
+    for (let i = 0; i < 3; i++) {
+      leg = 1 + i + (side > 0 ? 3 : 0);
+      const hip: Vec = [
+        body.t[0] + (1 - i) * (bee ? 0.128 : 0.065),
+        side * (bee ? 0.115 : 0.045),
+        bee ? 0.22 : 0.17,
+      ];
+      const knee: Vec = [hip[0] + (0.085 - i * 0.048), side * (bee ? 0.277 : 0.141), bee ? 0.195 : 0.14];
+      const footX = hip[0] + (0.21 - i * (bee ? 0.23 : 0.14)),
+        footY = side * ((bee ? 0.24 : 0.15) + i * (bee ? 0.073 : 0.042));
+      const ankle: Vec = [footX, footY, contactHeight(footX, footY) + (bee ? 0.043 : 0.023)];
+      const [toeX, toeY] = restingToe(bee, leg - 1);
+      const toe: Vec = [toeX, toeY, contactHeight(toeX, toeY) + 0.006],
+        instep: Vec = add(mul(ankle, 0.6), mul(toe, 0.4));
+      instep[2] += 0.008;
+      const r = bee ? (i === 2 ? 0.026 : 0.018) : 0.009;
+      chain([hip, knee, ankle, instep, toe], [r * 0.9, r * (i === 2 ? 1 : 0.72), r * 0.62, r * 0.38], bee ? 9 : 3);
+      if (bee) {
+        const tibia = mul(add(knee, ankle), 0.5);
+        ellipsoid(tibia, [i === 2 ? 0.046 : 0.024, 0.019, i === 2 ? 0.058 : 0.034], 9, -0.42);
+        for (let t = 1; t <= 8; t++) {
+          const q = add(mul(knee, 1 - t / 10), mul(ankle, t / 10));
+          limb(q, add(q, [-0.022, side * 0.018, -0.009]), 0.0028, 4);
+        }
+      }
+      if (bee && i === 2) {
+        const p = add(mul(knee, 0.52), mul(ankle, 0.48));
+        ellipsoid([p[0], p[1] + side * 0.018, p[2]], [0.038, 0.026, 0.074], 10, -0.59);
+        for (let grain = 0; grain < 42; grain++) {
+          const az = grain * 2.39996,
+            z = 1 - (2 * (grain + 0.5)) / 42,
+            ring = Math.sqrt(1 - z * z);
+          ellipsoid(
+            [
+              p[0] + 0.029 * Math.cos(az) * ring + 0.033 * z,
+              p[1] + side * (0.018 + 0.024 * Math.sin(az) * ring),
+              p[2] + z * 0.059 - 0.014 * Math.cos(az) * ring,
+            ],
+            [0.008, 0.006, 0.007],
+            10,
+          );
+        }
+      }
+    }
+    leg = 0;
+    const mandible: Vec = bee ? [0.47, side * 0.063, 0.201] : [0.421, side * 0.032, 0.184];
+    chain(
+      [
+        mandible,
+        [mandible[0] + 0.037, mandible[1], mandible[2] - 0.04],
+        [mandible[0] + 0.048, side * 0.02, mandible[2] - 0.052],
+      ],
+      [bee ? 0.015 : 0.009, bee ? 0.009 : 0.005],
+      5,
+    );
+    const root: Vec = [
+      body.h[0] + (bee ? 0.101 : 0.061),
+      side * (bee ? 0.05 : 0.028),
+      body.h[2] + (bee ? 0.075 : 0.041),
+    ];
+    const joint: Vec = [
+      root[0] + (bee ? 0.073 : 0.14),
+      side * (bee ? 0.103 : 0.087),
+      root[2] + (bee ? 0.134 : 0.128),
+    ];
+    const tip: Vec = [
+      joint[0] + (bee ? 0.126 : 0.175),
+      side * (bee ? 0.193 : 0.202),
+      joint[2] + (bee ? -0.044 : 0.086),
+    ];
+    const feeler = add(mul(joint, 0.45), mul(tip, 0.55));
+    feeler[2] += bee ? 0.014 : 0.022;
+    chain([root, joint, feeler, tip], bee ? [0.013, 0.011, 0.008] : [0.0065, 0.0054, 0.0044], 4);
+    if (!bee) ellipsoid(tip, [0.028, 0.009, 0.009], 11, 0.25);
+  }
+  chain(
+    bee
+      ? [
+          [0.47, 0, 0.194],
+          [0.53, 0, 0.111],
+          [0.56, 0.012, 0.048],
+        ]
+      : [
+          [0.415, 0, 0.165],
+          [0.467, 0.014, 0.106],
+          [0.499, 0.017, 0.049],
+        ],
+    bee ? [0.012, 0.007] : [0.006, 0.004],
+    5,
+  );
+
+  // Tapered, curved guard hairs grow from the 3D surface. Their ribbon width faces the eye in the shader.
+  function coat(c: Vec, r: Vec, count: number, length: number, kind: number) {
+    for (let k = 0; k < count; k++) {
+      const x = 2 * random() - 1,
+        t = random() * TAU,
+        s = Math.sqrt(1 - x * x),
+        q: Vec = [x, s * Math.cos(t), s * Math.sin(t)];
+      const p = add(c, [r[0] * q[0], r[1] * q[1], r[2] * q[2]]),
+        normal = unit([q[0] / r[0], q[1] / r[1], q[2] / r[2]]);
+      const down: Vec = [
+          -0.62 + 0.28 * Math.sin(q[1] * 4),
+          0.2 * Math.sin(q[0] * 6 + 2 * q[2]) + 0.16 * (random() - 0.5),
+          -0.26 * q[1] * q[1],
+        ],
+        tangent = sub(down, mul(normal, dot(down, normal)));
+      const dir = unit(add(mul(normal, 0.65 + 0.48 * random()), tangent)),
+        len = length * (0.32 + 0.75 * random()),
+        variation = random();
+      const color =
+        kind === 0
+          ? (q[0] > 0.13 ? 0.32 : 0.58) + variation * 0.35
+          : kind === 1
+            ? 0.34 + 0.65 * variation
+            : 0.13 + 0.42 * variation;
+      // The pale bands on the abdomen are trailing fringes of hair over overlapping tergites.
+      if (
+        kind === 1 &&
+        Math.abs(Math.sin(((1 - q[0]) * 0.5 * 5.85 + 0.105 * Math.cos(Math.atan2(q[2], q[1]))) * Math.PI)) >
+          0.58 &&
+        variation > 0.13
+      )
+        continue;
+      const hbase = sub(p, mul(normal, 0.001)),
+        mid = add(hbase, mul(dir, len * 0.52)),
+        end = add(add(hbase, mul(dir, len)), mul(tangent, 0.19 * len));
+      const width = (bee ? 0.00145 : 0.00125) * (0.6 + 0.6 * random());
+      for (const [j, side] of [
+        [0, -1],
+        [0, 1],
+        [1, -1],
+        [0, 1],
+        [1, 1],
+        [1, -1],
+        [1, -1],
+        [1, 1],
+        [2, 0],
+      ]) {
+        surfaces.push(
+          ...[hbase, mid, end][j],
+          ...dir,
+          side * width * (1 - j * 0.45),
+          j / 2,
+          9,
+          bee ? 1 : 0,
+          color + (bee ? (kind === 2 ? 2 : kind === 1 ? 4 : 0) : 0),
+        );
+      }
+    }
+  }
+  coat(body.t, body.tr, bee ? 6600 : 2400, bee ? 0.047 : 0.038, 0);
+  coat(body.h, body.hr, bee ? 600 : 300, bee ? 0.021 : 0.014, 2);
+  coat(body.a, body.ar, bee ? 10500 : 900, bee ? 0.027 : 0.018, 1);
+
+  for (const side of [-1, 1])
+    for (const fore of [false, true]) {
+      if (!bee) {
+        const layer = fore ? 2 : 3,
+          b = atlas.box.subarray(layer * 4, layer * 4 + 4);
+        mesh(
+          22,
+          22,
+          (s, t) => {
+            const x = b[0] + s * b[2],
+              y = b[1] + t * b[2];
+            return { p: [x, side * y, 0], n: [0, 0, 1], u: x, v: y };
+          },
+          fore ? 5 : 6,
+          side,
+        );
+        // The long scales at a blue's outer margin lift off the membrane and break its silhouette.
+        const edge = atlas.margins[layer],
+          root = atlas.marks.subarray(layer * 4 + 2, layer * 4 + 4);
+        for (let i = 1; i < edge.length; i++) {
+          const [x0, y0] = edge[i - 1],
+            dx = edge[i][0] - x0,
+            dy = edge[i][1] - y0;
+          const length = Math.hypot(dx, dy),
+            tx = dx / length,
+            ty = dy / length;
+          const exterior = Math.sign(ty * (x0 - root[0]) - tx * (y0 - root[1]));
+          const count = Math.max(1, Math.ceil(length / 0.0034));
+          for (let j = 0; j < count; j++) {
+            const t = (j + 0.15 + 0.7 * random()) / count,
+              x = x0 + dx * t,
+              y = y0 + dy * t;
+            const tip = 0.009 + 0.012 * random(),
+              lean = 0.006 * (random() - 0.3);
+            const curl = 0.003 + 0.005 * random(),
+              tint = random();
+            for (const [out, across, z] of [
+              [-0.007, -0.0026, 0.001],
+              [-0.007, 0.0026, 0.001],
+              [tip, lean, curl],
+            ]) {
+              surfaces.push(
+                x + exterior * ty * out + tx * across,
+                side * (y - exterior * tx * out + ty * across),
+                z,
+                0,
+                0,
+                1,
+                0,
+                0,
+                fore ? 16 : 17,
+                side,
+                tint,
+              );
+            }
+          }
+        }
+      } else {
+        // A pair of thin membranes per side. Parametric span increases toward the tip.
+        mesh(
+          30,
+          12,
+          (u, t) => {
+            const v = t * 2 - 1,
+              span = fore ? 0.91 : 0.68,
+              envelope = Math.pow(Math.max(0.0001, Math.sin(Math.PI * u)), 0.59) * (0.8 + 0.29 * u);
+            const x = (fore ? 0.135 : 0.055) - span * u,
+              width = (fore ? 0.144 : 0.108) * envelope;
+            const y = 0.124 + (fore ? 0.255 : 0.342) * u + width * v;
+            const z = 0.445 - (fore ? 0.103 : 0.14) * u + 0.036 * Math.sin(Math.PI * u) - 0.025 * v * v * envelope;
+            return { p: [x, side * y, z], n: unit([-0.12, side * 0.18 * v, 1]), u, v };
+          },
+          fore ? 7 : 8,
+          side,
+          0,
+          membranes,
+        );
+      }
+    }
+  return { solids, surfaces, membranes };
+}

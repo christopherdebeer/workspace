@@ -48,7 +48,8 @@ const experiments: Record<string, () => Promise<unknown>> = {
   penny: () => import('./penny/main'),
   piste: () => import('./piste/main'),
   dialogue: () => import('./dialogue/main'),
-  meadow: () => import('./meadow/main'),
+  meadow: () => new URLSearchParams(location.search).get('study') === 'insects'
+    ? import('./meadow/insect-study/main') : import('./meadow/main'),
 };
 
 // (loaded as a worker by an experiment that shapes off the page's thread: serve it)

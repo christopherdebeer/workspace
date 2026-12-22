@@ -110,6 +110,8 @@ export interface Wings {
   box: Float32Array;
   /** per map: the outer edge from and to (along the outline), and the root (x, y) */
   marks: Float32Array;
+  /** The outer margin in wing coordinates, used to attach the 3D fringe to the baked silhouette. */
+  margins: P[][];
 }
 
 /** through the points, smoothly (Catmull-Rom), `n` steps between each two; `at` keeps where each point landed */
@@ -128,6 +130,7 @@ function smooth(ps: P[], closed: boolean, n: number, at?: number[]): P[] {
 
 export function bakeWings(N = WING_N): Wings {
   const data = new Float32Array(6 * N * N * 4), box = new Float32Array(24), marks = new Float32Array(24);
+  const margins: P[][] = [];
   SHEETS.forEach((sh, si) => {
     const [hx, hy] = sh.head, L = Math.hypot(hx - sh.tail[0], hy - sh.tail[1]), k = (HEAD - TAIL) / L;
     const fx = (hx - sh.tail[0]) / L, fy = (hy - sh.tail[1]) / L;
@@ -136,6 +139,7 @@ export function bakeWings(N = WING_N): Wings {
     const to = ([x, y]: P): P => [HEAD + ((x - hx) * fx + (y - hy) * fy) * k, s0 * ((x - hx) * -fy + (y - hy) * fx) * k];
     [sh.fore, sh.hind].forEach((w, wi) => {
       const m = si * 2 + wi, at: number[] = [], o = smooth(w.outline.map(to), true, 4, at), n = o.length;
+      margins[m] = o.slice(at[w.outer[0]], at[w.outer[1]] + 1);
       const len = [0]; for (let i = 0; i < n; i++) { const a = o[i], b = o[(i + 1) % n]; len.push(len[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
       let x0 = 9, y0 = 9, x1 = -9, y1 = -9; for (const [x, y] of o) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
       const side = Math.max(x1 - x0, y1 - y0) + 2 * PAST, h = side / N; x0 -= PAST; y0 -= PAST;
@@ -185,5 +189,5 @@ export function bakeWings(N = WING_N): Wings {
       }
     });
   });
-  return { data, box, marks };
+  return { data, box, marks, margins };
 }

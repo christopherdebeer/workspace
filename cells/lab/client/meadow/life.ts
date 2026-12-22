@@ -36,7 +36,8 @@ export const BEE = 0, BUMBLE = 1, HOVER = 2, WHITE = 3, BLUE = 4, COPPER = 5, SE
 export const LIFE_NAMES = ['bee', 'bumblebee', 'hoverfly', 'white', 'blue', 'copper', 'seed'];
 
 type V3 = [number, number, number];
-interface Head { x: number; y: number; z: number; size: number; n: V3; sp: number; open: number; pl: [number, number, number, number]; like: number[]; /** when it was last emptied */ fed: number }
+export interface PerchSurface { x:number; y:number; z:number; size:number; n:V3; sp:number; seed:number; rotation:number }
+interface Head extends PerchSurface { open: number; pl: [number, number, number, number]; like: number[]; /** when it was last emptied */ fed: number }
 interface Bug {
   /** which one (for following it) */
   id: number;
@@ -93,6 +94,7 @@ const butterfly = (k: number) => k >= WHITE && k <= COPPER;
 const WEIGHT = [.011, .024, .004, .009, .007, .007];
 /** how big each kind is (half its length, metres) */
 export const lifeSize = (k: number) => KINDS[k].size;
+export const perchLift = (k: number) => KINDS[k].lift;
 
 export interface LifeFrame {
   time: number; dt: number;
@@ -116,6 +118,7 @@ export function createLife(seed: number) {
   let held = -1, nextId = 0, lastRect: number[] = [0, 0, 0, 0];
   let since = 0, spawnWait = 0, lastFinger: [number, number] | null = null, wantedAt = -1, want: ReturnType<typeof wanted> | null = null;
   const out = new Float32Array(64 * LIFE);
+  const perches: (PerchSurface | null)[] = [];
   /** the plants bent by an insect's weight, or still swinging after one has left: which way, how far, how fast */
   const loads: { x: number; y: number; stiff: number; dx: number; dy: number; o: number; v: number; want: number }[] = [];
   const loadOut = new Float32Array(LOADS * 4); let nLoads = 0;
@@ -125,7 +128,7 @@ export function createLife(seed: number) {
     for (let i = 0; i < m.nHeads; i++) {
       const h = m.heads.subarray(i * HEAD, (i + 1) * HEAD), sp = h[11], open = prime(h[15]);
       if (h[3] < .0025) continue;   // (the smallest florets: only for what they hide)
-      hs.push({ x: h[0], y: h[1], z: h[2], size: h[3], n: [h[4], h[5], h[6]], sp, open: opening(h[15]), pl: [h[16], h[17], h[18], h[19]], fed: -99, like: [BEE, BUMBLE, HOVER, WHITE, BLUE, COPPER].map((k) => h[3] < .004 ? 0 : KINDS[k].like[sp] * open) });
+      hs.push({ x: h[0], y: h[1], z: h[2], size: h[3], n: [h[4], h[5], h[6]], sp, seed:h[15], rotation:h[7], open: opening(h[15]), pl: [h[16], h[17], h[18], h[19]], fed: -99, like: [BEE, BUMBLE, HOVER, WHITE, BLUE, COPPER].map((k) => h[3] < .004 ? 0 : KINDS[k].like[sp] * open) });
     }
     return hs;
   };
@@ -220,7 +223,7 @@ export function createLife(seed: number) {
       for (const b of bugs) { if (b.perch && hs.includes(b.perch)) leaveFlower(b); if (b.target && hs.includes(b.target)) b.target = null; }
     },
     /** moves it all on by dt; gives the instances to draw and how many */
-    step(f: LifeFrame): { data: Float32Array; count: number; loads: Float32Array; nLoads: number } {
+    step(f: LifeFrame) {
       const { dt, rect, finger } = f, top = Math.min(.72, f.camH - .07);   // (above the tallest heads, 0.66 m)
       since += dt; spawnWait -= dt; camH = f.camH; lastRect = f.rect;
       const inView = [rect[0] + .02, rect[1] + .02, rect[2] - .02, rect[3] - .02];
@@ -417,7 +420,7 @@ export function createLife(seed: number) {
       nLoads = loads.length;
       loads.forEach((l, i) => loadOut.set([l.x, l.y, l.dx * l.o, l.dy * l.o], i * 4));
 
-      let n = 0;
+      let n = 0, followedRow = -1;
       for (const b of bugs) {
         // (on a flower, or arriving at one, or still leaving one: so much of that flower's sway)
         const leaving = !b.perch && b.left && b.leaveK > b.attach, h = b.perch ?? (leaving ? b.left : b.target);
@@ -425,9 +428,11 @@ export function createLife(seed: number) {
         out.set([b.p[0], b.p[1], b.p[2], b.heading, b.kind, butterfly(b.kind) ? b.wing : b.perch ? 0 : 1, k, b.size, b.tilt[0], b.tilt[1], b.gait, b.seed], n * LIFE);
         out.set(h && k > 0 ? h.pl : [b.p[0], b.p[1], 0, 1e3], n * LIFE + 12);
         out[n * LIFE + 16] = b.feed;
+        perches[n] = b.perch;
+        if (b.id === held) followedRow = n;
         n++;
       }
-      return { data: out, count: n, loads: loadOut, nLoads };
+      return { data: out, count: n, loads: loadOut, nLoads, perches, followedRow };
     },
     /** how far a plant is bent by the weight on it, at a height z (shaders.ts sway) */
     bentAt(pl: ArrayLike<number>, z: number): [number, number] {
@@ -456,10 +461,11 @@ export function createLife(seed: number) {
     },
     /** follow this one (-1: none); where it is now, or null once it has gone */
     hold(id: number) { held = id; },
-    where(id: number): { kind: number; p: V3; depth: number; /** the plant it is on */ pl: number[] | null } | null {
+    where(id: number) {
       const b = bugs.find((x) => x.id === id);
       // (depth: the height it is drawn at, for its nearness: on a flower, above all of the disc (LIFE_VS))
-      return b ? { kind: b.kind, p: [b.p[0], b.p[1], b.p[2]], depth: .003 + (b.perch ? b.size * b.attach : 0), pl: b.perch?.pl ?? null } : null;
+      return b ? { kind: b.kind, p: [...b.p] as V3, size: b.size, heading: b.heading, attach: b.attach,
+        depth: .003 + (b.perch ? b.size * b.attach : 0), pl: b.perch?.pl ?? null } : null;
     },
     /** how many of each, and how many on a flower */
     census() {

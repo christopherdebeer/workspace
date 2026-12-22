@@ -289,6 +289,8 @@ And the flowers (`flower=`), each the best of its kind near the start:
 | `t` | seconds: the moment to start from, or to hold |
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
+| `insects=3d` | Draw up to four nearby honeybees and common blues as 3D insects when their projected diameter reaches 44 CSS pixels. The simulation supplies their position, heading, wing pose and attachment to a flower. |
+| `study=insects` | Open the side-by-side specimen study. Drag either insect to orbit it. |
 | `life` | `0`: no insects or seeds |
 | `flower` | `cosmos`, `scarlet`, `golden`, `forget-me-not`, `floret`, `purple` or `chamomile`: start over the best of that kind near by (facing up, in its prime, nothing over it) |
 | `stats` | shows the frames a second, the pixels drawn for each of the page's, and the zoom |

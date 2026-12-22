@@ -8,7 +8,11 @@ import { BAKE_FS, BAKE_VS, bakeBlooms, bakePairs } from './blooms';
 import { LEAF_BAKE_FS, LEAF_KINDS, LEAF_MAP, LEAF_SORTS, LEAF_WIDTH } from './leaves';
 import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, BEYOND_FS, BEYOND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_HALF_FS, DOF_TILE_FS, DOF_GATHER_FS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
-import { LIFE } from './life';
+import { BEE, LIFE, perchLift, type PerchSurface } from './life';
+import { insectGeometry, type Program } from './insect-study/geometry';
+import { createFootContacts } from './insect-study/contact';
+import { selectInsects } from './insect-study/lod';
+import { HEAD as MEADOW_GLSL, LIGHT as MEADOW_LIGHT } from './shaders';
 import { bakeWings, WING_N } from './wings';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
 import { cameraOf, farOf, nearestOf, onPlane, runsOn, type View } from './camera';
@@ -50,7 +54,7 @@ export interface Frame {
 
 export const SHADOW_SIZE = 2048;
 
-export function createRenderer(canvas: HTMLCanvasElement) {
+export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = false) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const compile = (vs: string, fs: string) => {
@@ -184,9 +188,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
   // ── the butterflies' wings (wings.ts): six maps of distances, baked with the first insects ──
   let wingTex: WebGLTexture | null = null;
+  let atlas: Pick<ReturnType<typeof bakeWings>, 'box' | 'marks' | 'margins'>;
+  let updateFeet: ReturnType<typeof createFootContacts> | undefined;
+  let supports: (PerchSurface | null)[] = [];
+  let drawModel: ReturnType<typeof insectGeometry> | undefined;
   const wingsReady = () => {
     if (wingTex) return;
-    const b = bakeWings(), p = programs.life;
+    const b = bakeWings(), p = programs.life; atlas = { box: b.box, marks: b.marks, margins: b.margins };
     wingTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, wingTex);
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA16F, WING_N, WING_N, 6, 0, gl.RGBA, gl.FLOAT, b.data);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
@@ -196,6 +204,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
   // ── life (life.ts): a card for each insect and seed, its instances rewritten each frame ──
   const lifeVao = gl.createVertexArray()!, lifeInst = gl.createBuffer()!;
+  const cardRows = new Float32Array(64 * LIFE);
+  let allLife: Float32Array = new Float32Array(0), totalLife = 0, followedRow = -1, modelRows: number[] = [];
   let lifeCount = 0, loadN = 0, loadAt: Float32Array = new Float32Array(4);
   gl.bindVertexArray(lifeVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, qb);
@@ -336,10 +346,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.activeTexture(gl.TEXTURE0);
       fieldAt = [corner[0], corner[1], size];
     },
+    models: () => modelRows.map(row => allLife[row * LIFE + 4] === BEE ? 'bee' : 'blue'),
     /** this frame's insects and seeds (life.ts) */
-    setLife(data: Float32Array, count: number, loads: Float32Array, n: number) {
+    setLife(data: Float32Array, count: number, loads: Float32Array, n: number, perches: (PerchSurface | null)[] = [], followed = -1) {
       loadAt = loads; loadN = n;
-      lifeCount = Math.min(count, 64);
+      totalLife = Math.min(count, 64);
+      if (detailedInsects) { allLife = data; supports = perches; followedRow = followed; return; }
+      lifeCount = totalLife;
       if (lifeCount) { gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, lifeCount * LIFE); }
     },
     /** the rocks near the view (rocks.ts pack) */
@@ -394,6 +407,27 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const back = Math.max(0, .8 * (1 / SUN[2] - SUN[2]) - .29), deepL = lz1 - lz0 + .1;
       const LVP = mul(ortho(lx0, lx1, ly0, ly1, lz0 - .05 - back, lz1 + .05), LV);
       const pixK = 2 * Math.tan(fovy / 2) / H;
+      if (detailedInsects) {
+        modelRows = selectInsects(allLife, totalLife, VP, canvas.clientHeight || H, fovy, followedRow);
+        lifeCount = 0;
+        for (let row = 0; row < totalLife; row++) {
+          if (modelRows.includes(row)) continue;
+          cardRows.set(allLife.subarray(row * LIFE, (row + 1) * LIFE), lifeCount++ * LIFE);
+        }
+        if (lifeCount) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, cardRows, 0, lifeCount * LIFE);
+        }
+        if (modelRows.length) {
+          if (!drawModel) {
+            wingsReady();
+            drawModel = insectGeometry(gl, atlas, 5, { head: MEADOW_GLSL, light: MEADOW_LIGHT });
+            updateFeet = createFootContacts(gl);
+          }
+          draws += updateFeet!(modelRows, allLife, supports);
+        }
+      }
+
       // (how many pixels across a head must be to be drawn with its own petals: shaders.ts petalled)
       const petalPx = 48 * Math.pow(Math.max(1, camH / 1.5), 1.5), bigEnough = ([size, z]: [number, number], nearest: number) => 2 * size / (pixK * Math.max(tilt ? nearest : camH - z, .05)) >= petalPx;
 
@@ -431,6 +465,28 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         return nearestOf(cam, [i * size, j * size, (i + n) * size, (j + n) * size]);
       };
       const pass = (vp: M4, shadow: boolean) => {
+        const drawNear = (translucent: boolean) => {
+          if (!drawModel || !modelRows.length) return;
+          if (translucent) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+          for (const [index, row] of modelRows.entries()) {
+            const pose = allLife.subarray(row * LIFE, (row + 1) * LIFE), bee = pose[4] === BEE;
+            if (translucent && !bee) continue;
+            const prepare = (program: Program) => {
+              common(program.p, vp, shadow);
+              gl.uniform1f(program.u('uSpecies'), +bee);
+              gl.uniform4fv(program.u('uPose[0]'), pose);
+              gl.uniform1f(program.u('uLift'), perchLift(pose[4]));
+              gl.uniform1i(program.u('uFeet'), 12);
+              gl.uniform1i(program.u('uContactRow'), supports[row] ? index : -1);
+              gl.uniform3f(program.u('uDirection'), -SUN[0], -SUN[1], -SUN[2]);
+              gl.uniform3f(program.u('uRight'), 1, 0, 0);
+            };
+            const left = -(eye[0] - pose[0]) * Math.sin(pose[3]) + (eye[1] - pose[1]) * Math.cos(pose[3]);
+            draws += drawModel(+bee, prepare, translucent, left < 0);
+          }
+          if (translucent) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+        };
+
         const list = shadow ? casters : shownTiles.map((t) => t.key);
         /** each buffer of plants in view: a tile's own, or its block's, once */
         const each = (draw: (t: Parts, nearest: number) => void) => {
@@ -444,6 +500,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         };
         // (from the top down, what stands highest first: whatever it hides is then thrown out by its depth, not lit)
         if (lifeCount) { wingsReady(); common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
+        drawNear(false);
         // (the near heads' own petals)
         common(programs.petal, vp, shadow); gl.uniform1f(u(programs.petal, 'uMorph'), 0);
         each(({ petals: pt }, nearest) => {
@@ -468,6 +525,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
           gl.uniform3fv(u(p, 'uRight'), cam.right.map((x) => x * cam.hx)); gl.uniform3fv(u(p, 'uUp'), cam.up.map((x) => x * cam.hy));
           gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++;
         }
+        if (!shadow) drawNear(true);
       };
       // the sun's pass: depth only
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFb); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
