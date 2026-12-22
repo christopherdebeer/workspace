@@ -18,3 +18,8 @@ export function holdOf(b: { v: V3 }, at: V3, view: View): number {
   const off = Math.hypot(at[0] - view.centre[0], at[1] - view.centre[1]), tight = Math.max(SLACK, 2 * Math.max(PACE, Math.hypot(b.v[0], b.v[1])) / room);
   return SLACK + (tight - SLACK) * smooth(.3, 1, off / room);
 }
+
+/** How far (px) from an insect's middle a tap still means it: a fingertip, or out to its own edge if it is drawn larger
+ *  (`half`: half its length, px), but never more than a quarter of the screen's shorter side: however close it is
+ *  looked at, there is always somewhere else to tap. */
+export const tapReach = (half: number, side: number) => Math.max(36, Math.min(half * 1.2, side * .25));

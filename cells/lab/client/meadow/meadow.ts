@@ -166,7 +166,19 @@ class Out {
  */
 /** (`thin`: how much is missing round the fungi, the grass left there being short, `lawn`: where it is cropped close, and `rank`: how rank the grass is over a fairy ring: turf-fungi.ts) */
 export interface OnRocks { thin?: (x: number, y: number) => number; rank?: (x: number, y: number) => number; lawn?: (x: number, y: number) => number; track?: SampleTrack; wear?: (x: number, y: number) => number; avoid?: (x: number, y: number) => boolean; cushions?: [number, number, number, number][] }
-export function growMeadow(seed: number, bounds: [number, number, number, number], density = 1, tile: [number, number] | null = null, rocks: OnRocks = {}): Meadow {
+/** where a tile's big flower heads would stand by themselves ([x, y, z, radius]), kept: each tile asks for its neighbours' */
+const drafts = new Map<string, number[][]>();
+function draftOf(seed: number, [x0, y0, x1, y1]: [number, number, number, number], density: number, tile: [number, number]): number[][] {
+  const key = [seed, density, x0, y0, x1, ...tile].join(); let d = drafts.get(key);
+  if (!d) {
+    growMeadow(seed, [x0, y0, x1, y1], density, tile, {}, d = []); drafts.set(key, d);
+    if (drafts.size > 6000) drafts.delete(drafts.keys().next().value!);
+  }
+  return d;
+}
+const DRAFTED: Kind[] = ['cosmos', 'golden', 'scarlet', 'purple', 'chamomile'];
+/** (`draft`: only the big flowers are laid out, their heads put there) */
+export function growMeadow(seed: number, bounds: [number, number, number, number], density = 1, tile: [number, number] | null = null, rocks: OnRocks = {}, draft?: number[][]): Meadow {
   const avoid = rocks.avoid;
   const [x0, y0, x1, y1] = bounds, area = (x1 - x0) * (y1 - y0);
   // (each kind of plant is drawn from a stream of its own, so growing one differently leaves every other where it was)
@@ -212,6 +224,7 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   let grown = 0;
   const scatter = (kind: Kind, perM2: number, d: (x: number, y: number) => number, bias: number, each: (x: number, y: number) => void, low = false) => {
     r = stream(++grown);
+    if (draft && !DRAFTED.includes(kind)) return;
     const top = peak(kind); if (top <= 0) return;
     const n = count(perM2 * top / meanAccept(bias));
     for (let k = 0; k < n; k++) {
@@ -401,13 +414,23 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   // ── flowers ──
   /** one flower plant: a stem to each head, a few leaves on it */
   /** the flower heads grown so far on this tile (x, y, z, radius): a head finds its own room among them */
-  const placed: number[][] = [];
+  const placed: number[][] = draft ?? [];
+  /** those of the tiles round about, that reach this one's. Where two would cut through each other the smaller doesn't
+   *  grow: each tile sees the same, whichever is grown first, and nothing else moves */
+  const rivals: number[][] = [];
+  if (tile && !draft) {
+    const w = x1 - x0, h = y1 - y0, reach = .35;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i || j) for (const o of draftOf(seed, [x0 + i * w, y0 + j * h, x1 + i * w, y1 + j * h], density, [tile[0] + i, tile[1] + j]))
+      if (o[0] > x0 - reach && o[0] < x1 + reach && o[1] > y0 - reach && o[1] < y1 + reach) rivals.push(o);
+  }
+  const outdone = (C: V3, rad: number) => rivals.some((o) => (o[3] > rad || (o[3] === rad && o[0] > C[0])) && Math.hypot(o[0] - C[0], o[1] - C[1]) < (o[3] + rad) * .92 && Math.abs(o[2] - C[2]) < .045);
   const crowded = (C: V3, rad: number) => placed.some((o) => Math.hypot(o[0] - C[0], o[1] - C[1]) < (o[3] + rad) * .92 && Math.abs(o[2] - C[2]) < .045);
   const flowerPlant = (x: number, y: number, species: number, h: number, size: number, heads_: number, leafKind: number) => {
     const pl = plant(x, y, 1), cols = PETALS[species], hue = cols[Math.floor(r() * cols.length)];
     const R: V3 = [x, y, 0], fork: V3 = [x + (r() - .5) * .03, y + (r() - .5) * .03, h * (.45 + .2 * r())];
     // (its main stem's curve: the leaves grow on it)
     let main: Curve | null = heads_ > 1 ? stem(R, fork, .0036, pl, .3) : null;
+    const kept = muted;
     for (let k = 0; k < heads_; k++) {
       // (a head crowding one already there, at about its height, leans its stem another way; failing that it stands
       // clear above or below it, as flowers jostling for the light do)
@@ -422,6 +445,7 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
       for (let lift = 0; lift < 8 && crowded(C, hs); lift++) C[2] += lift % 2 ? -.05 * lift : .05 * lift;
       C[2] = Math.min(.66, Math.max(.08, C[2]));
       placed.push([C[0], C[1], C[2], hs]);
+      muted = kept || outdone(C, hs);
       const hh = C[2], from = heads_ > 1 ? fork : R;
       // (how the head faces: about half look up, leaning a little the way the stem leans or toward the sun; a third tilt
       // well over; and a few, the heavy heads on long stems most, nod far over to one side)
@@ -438,6 +462,7 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
         stem(from, b, .002, pl); blade(b, [b[0], b[1], b[2] + .006], [b[0] + .001, b[1], b[2] + .012], .007, GRASS, lin(0x6b7f2a), pl);
       }
     }
+    if (heads_ > 1) muted = kept;   // (a plant of one flower goes with it)
     // leaves on the stem
     if (leafKind === THREAD || leafKind === FEATHER) for (let s = .2; s < .92; s += .17) fronds(on(main!, .2 + (s - .2) * .8), 2 + Math.floor(2 * r()), (.06 + .045 * r()) * (1.15 - .5 * s), leafKind, here(mix3(GREENS.fresh, GREENS.grass, .3 + .5 * r()), x, y), pl, .45);
     else for (let k = 0; k < 2 + Math.floor(3 * r()); k++) leaf(on(main!, .1 + .5 * r()), r() * Math.PI * 2, .1 + .4 * r(), .022 + .028 * r(), .3 * r(), .3, leafKind, vary(mix3(GREENS.stem, GREENS.deep, .5), r, .3), pl);

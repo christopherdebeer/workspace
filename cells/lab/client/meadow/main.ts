@@ -37,7 +37,7 @@ import { createTune } from './tune';
 import { createField, FIELD_N } from './brush';
 import { createLife, LIFE_NAMES, lifeSize, perchLift, SEED, windAt } from './life';
 import { createSound } from './sound';
-import { holdOf, SLACK } from './follow';
+import { holdOf, SLACK, tapReach } from './follow';
 import { headHeight, modelOf } from './insect-study/species';
 import { createGeology, createRocks, rockDepth, topAt, under, type Rock } from './rocks';
 import { createTrack, createTrackSurface, terrainViews, trackBoulder, type TrackQuery } from './track';
@@ -362,7 +362,7 @@ else {
     el.textContent = text; el.classList.remove('gone'); clearTimeout(say);
     say = window.setTimeout(() => el.classList.add('gone'), 3200);
   };
-  /** the insect (or seed) drawn nearest screen point p, within a fingertip (about 36 px, more for a big one) */
+  /** the insect (or seed) drawn nearest screen point p, within a fingertip, or on it if it is large (follow.ts) */
   const bugAt = (p: { x: number; y: number }) => {
     let best = -1, bestD = Infinity;
     for (const b of life.list()) {
@@ -372,7 +372,7 @@ else {
       if (depth <= .05) continue;
       const sx = (nx + 1) * css.w / 2, sy = (1 - ny) * css.h / 2;
       const d = Math.hypot(sx - p.x, sy - p.y), px = css.h / (2 * Math.tan(cam.f / 2) * depth);
-      if (d < Math.max(36, lifeSize(b.kind) * px * 2.5) && d < bestD) { best = b.id; bestD = d; }
+      if (d < tapReach(lifeSize(b.kind) * px, Math.min(css.w, css.h)) && d < bestD) { best = b.id; bestD = d; }
     }
     return best;
   };
@@ -430,8 +430,8 @@ else {
       { const p = local(e), t = performance.now();
         if (t - tap.at < 250 && Math.hypot(p.x - tap.x, p.y - tap.y) < 20) {
           tap.up = t;
-          // (a tap: on an insect, follow it; anywhere else, let go of the one followed)
-          if (!pointers.size && mode === 'brush') { const on = downOn >= 0 && life.where(downOn) ? downOn : bugAt(p); if (on >= 0 && on !== follow) startFollow(on); else if (on < 0) stopFollow(); }
+          // (a tap: on another insect, follow it; anywhere else, the one followed too, let go)
+          if (!pointers.size && mode === 'brush') { const on = downOn >= 0 && life.where(downOn) ? downOn : bugAt(p); if (on >= 0 && on !== follow) startFollow(on); else stopFollow(); }
         }
         downOn = -1; }
       if (pointers.size === 1) pinchD = 0;

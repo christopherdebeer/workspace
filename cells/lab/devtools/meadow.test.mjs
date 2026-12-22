@@ -48,6 +48,15 @@ for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
   for (let a = 0; a < hs.length; a++) for (let b = a + 1; b < hs.length; b++)
     assert.ok(!(Math.hypot(hs[a][0] - hs[b][0], hs[a][1] - hs[b][1]) < (hs[a][3] + hs[b][3]) * .9 && Math.abs(hs[a][2] - hs[b][2]) < .03), 'two heads clash');
 }
+// nor two heads of different tiles; and a tile is the same whichever of its neighbours is grown before it
+{
+  const N = 16, hs = [], first = tile(3, 3);
+  for (let i = N - 1; i >= 0; i--) for (let j = 0; j < N; j++) { const m = tile(i, j); for (let k = 0; k < m.nHeads; k++) { const h = m.heads.slice(k * HEAD, k * HEAD + HEAD); if (h[11] !== 3 && h[11] !== 4) hs.push(h); } }
+  hs.sort((p, q) => p[0] - q[0]);
+  for (let a = 0; a < hs.length; a++) for (let b = a + 1; b < hs.length && hs[b][0] - hs[a][0] < .1; b++)
+    assert.ok(!(Math.hypot(hs[a][0] - hs[b][0], hs[a][1] - hs[b][1]) < (hs[a][3] + hs[b][3]) * .9 && Math.abs(hs[a][2] - hs[b][2]) < .03), 'two heads clash across a tile\'s edge');
+  assert.deepEqual(tile(3, 3), first);
+}
 // the meadow is not one pattern: over 5 m × 5 m in half-metre patches, many lack some flower; every community rules
 // somewhere in 40 m × 40 m
 let full = 0, patches = 0;

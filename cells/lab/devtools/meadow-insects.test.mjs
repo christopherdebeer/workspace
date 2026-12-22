@@ -3,10 +3,10 @@ import { build } from 'esbuild';
 
 const dir = new URL('../client/meadow/', import.meta.url).pathname;
 const out = await build({
-  stdin: { contents: "export * from './insect-study/lod'; export { specimen } from './insect-study/model'; export { bakeWings } from './wings'; export { holdOf } from './follow'; export { onScreen } from './camera'; export { BEE, BLUE, BUMBLE, COPPER, HOVER, WHITE, SEED, LIFE } from './life'; export { SOLID, modelOf, headHeight } from './insect-study/species'; export { restingToe } from './insect-study/model';", resolveDir: dir, loader: 'ts' },
+  stdin: { contents: "export * from './insect-study/lod'; export { specimen } from './insect-study/model'; export { bakeWings } from './wings'; export { holdOf, tapReach } from './follow'; export { onScreen } from './camera'; export { BEE, BLUE, BUMBLE, COPPER, HOVER, WHITE, SEED, LIFE } from './life'; export { SOLID, modelOf, headHeight } from './insect-study/species'; export { restingToe } from './insect-study/model';", resolveDir: dir, loader: 'ts' },
   bundle: true, write: false, format: 'esm',
 });
-const { selectInsects, createInsectLod, crossing, specimen, bakeWings, holdOf, onScreen, BEE, BLUE, BUMBLE, COPPER, HOVER, WHITE, SEED, LIFE, SOLID, modelOf, headHeight, restingToe } =
+const { selectInsects, createInsectLod, crossing, specimen, bakeWings, holdOf, tapReach, onScreen, BEE, BLUE, BUMBLE, COPPER, HOVER, WHITE, SEED, LIFE, SOLID, modelOf, headHeight, restingToe } =
   await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 // Projection with the camera at the origin facing -Z. Check the shared card/geometry budget.
@@ -77,3 +77,7 @@ for (const f of [.0873, .15, .3, .6632]) for (const speed of [.2, .42, .8]) for 
 }
 assert.ok(worst < .9, `followed, at most ${worst.toFixed(2)} of the way to the edge`);
 console.log(`meadow insects ok: followed, at most ${worst.toFixed(2)} of the way to the screen's edge`);
+
+// ── a tap means an insect within a fingertip of it, or on it; and there is always somewhere to tap that means none ──
+assert.equal(tapReach(3, 390), 36); assert.equal(tapReach(60, 390), 72);
+for (const half of [100, 400, 3000]) assert.ok(tapReach(half, 390) < 390 / 2 - 60, 'the sides of the screen are free');

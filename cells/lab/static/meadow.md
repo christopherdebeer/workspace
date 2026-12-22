@@ -6,7 +6,7 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 - **Brush** through it with a finger (or drag with a mouse): the plants part around your fingertip, are dragged a little after it, and spring back once you have passed, the grass closing over the gap.
 - **Two fingers** wander over it (the ground under them stays under them, and a flick glides on) and **pinch** to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. Closer in than that, the camera stays where it is and the lens narrows instead, like a macro lens, down to 5° (as close as if it were a third of a metre over the ground): close enough to see a bee's bands. It goes on as far as you go.
 - **Double-tap** (or double-click, or press `g`) to send a gust: its front sets off just upwind of the screen and sweeps across it about half a second later.
-- **Tap an insect** (or a seed) to follow it: the screen goes after it, focused on it, at the height you are. Pinch or scroll to zoom as you like while following. Tap anywhere else to let it go, or slide two fingers together to wander off.
+- **Tap an insect** (or a seed) to follow it: the screen goes after it, focused on it, at the height you are. Pinch or scroll to zoom as you like while following. Tap anywhere, itself included, to let it go (another insect, to follow that one instead), or slide two fingers together to wander off.
 - **Brushing away from the middle** of the screen drifts the meadow gently that way: not at all in the middle third, then smoothly faster the further out, up to about a sixth of the view a second at the very edge. It eases in and out, so you can brush your way across the meadow.
 - With a mouse: drag to brush, right-drag (or shift-drag) to wander, scroll to zoom (a trackpad's two-finger scroll wanders, its pinch zooms); passing over stirs the plants a little. Arrow keys walk, `+` and `−` zoom.
 
@@ -61,6 +61,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
   - **a damp hollow:** forget-me-nots running together into a blue carpet, purple stars, lady's mantle and vetch;
   - **a clearing:** bare earth in the sun, with grit, pebbles and dead stalks, and a few plants holding on, plantains and dandelions most of all.
 - **Colonies** (tens of centimetres): within its community each kind grows thickest in its own drifts, so the blues gather in one place and the whites in another.
+- **Room for each other:** a big flower crowding one already there leans another way, or stands clear above or below it. Across the edge of a tile, where neither could know of the other, the smaller of two that would cut through each other doesn't grow (about one in twenty-five).
 - **How many:** each kind's abundance at a point is its communities' mix there times its colony, and the number grown follows it. So a kind can be missing from a place, or crowd it.
   - Over 5 m × 5 m, about one half-metre patch in five holds all seven flowers. (Before the communities, every patch held all seven.)
   - A grassland is about a third of the meadow, a clover lawn and a wildflower bed about a fifth each, a hollow a sixth, clearings about a tenth.
@@ -328,7 +329,7 @@ The birds' songs, and the way they take turns, are after [Sentinels](https://git
   - **The disc** is a mound of florets on the sunflower's lattice, each a little off its place and of its own size, leaning its own way, rounded, with dark between them. A cosmos's is a deeper gold, many of its open florets' anther tubes tipped black.
   - **White petals** are given a little less than paper-white, as a thin petal lets much of the light through: in full sun they no longer burn out flat.
 - **Smooth edges:** alpha-to-coverage on an antialiased frame. A needle thinner than a pixel is drawn a pixel wide and as faint as it is thin. Inside a flower, where a petal lies on another and where the petals meet the disc, the edge is blended across a pixel.
-- **Overlapping heads:** each flower head drawn as a card is drawn at one depth, its centre's, so where two heads overlap (neighbours across the edge of a tile, or swaying into each other) one lies wholly on the other instead of their petals cutting through each other.
+- **Overlapping heads:** each flower head drawn as a card is drawn at one depth, its centre's, so where two heads overlap (swaying into each other) one lies wholly on the other instead of their petals cutting through each other.
 - **Tiles:** the meadow is grown in tiles of 25 cm as they come into view, a couple a frame, nearest first, then a ring further out ahead of a drag. Tiles far behind are let go.
   - Each tile is seeded by the meadow's seed and where it is, so it grows the same whenever you come back to it.
   - The drifts are one noise over the whole meadow, so they run on across the tiles without a seam.
