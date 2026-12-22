@@ -1,7 +1,8 @@
 // Six samples per close insect. The contact map reuses the actual disc and petal equations before the sun and camera draw.
 import { HEAD, PETAL_GLSL } from '../shaders';
 import { BEE, LIFE, perchLift, type PerchSurface } from '../life';
-import { compileProgram } from './geometry';
+import { beginProgram, type Program } from './geometry';
+import { DRAWN } from './lod';
 import { restingToe } from './model';
 
 const fragment =
@@ -58,12 +59,12 @@ const vertex = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
 
 export function createFootContacts(gl: WebGL2RenderingContext) {
-  const p = compileProgram(gl, vertex, fragment),
+  const started = beginProgram(gl, vertex, fragment),
     texture = gl.createTexture()!,
     fb = gl.createFramebuffer()!;
   gl.activeTexture(gl.TEXTURE12);
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 6, 4);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 6, DRAWN);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -73,7 +74,9 @@ export function createFootContacts(gl: WebGL2RenderingContext) {
   const toeData = [false, true].map(
     (bee) => new Float32Array(Array.from({ length: 6 }, (_, i) => restingToe(bee, i)).flat()),
   );
-  return (rows: number[], data: Float32Array, perches: (PerchSurface | null)[]) => {
+  let p: Program | undefined;
+  const update = (rows: number[], data: Float32Array, perches: (PerchSurface | null)[]) => {
+    p ??= started.finish();
     gl.activeTexture(gl.TEXTURE12);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -105,4 +108,5 @@ export function createFootContacts(gl: WebGL2RenderingContext) {
     gl.activeTexture(gl.TEXTURE0);
     return draws;
   };
+  return Object.assign(update, { compiled: started.done });
 }

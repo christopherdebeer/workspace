@@ -16,10 +16,15 @@ export const unit = (a: Vec): Vec => mul(a, 1 / (Math.hypot(...a) || 1));
 export interface Model {
   solids: number[];
   surfaces: number[];
+  /** 9 vertices a hair, the hairs in no order: any first part of them is an even coat */
+  hairs: Float32Array;
   membranes: number[];
 }
 type Vertex = { p: Vec; n: Vec; u: number; v: number };
 const TAU = 2 * Math.PI;
+/** A hair's three triangles: how far along each corner is (root, middle, tip), and on which side. */
+const RIB = [0, 0, 1, 0, 1, 1, 1, 1, 2],
+  SIDE = [-1, 1, -1, 1, 1, -1, -1, 1, 0];
 
 export function restingToe(bee: boolean, index: number): [number, number] {
   const i = index % 3,
@@ -30,7 +35,7 @@ export function restingToe(bee: boolean, index: number): [number, number] {
     side * ((bee ? 0.24 : 0.15) + i * (bee ? 0.073 : 0.042) + 0.069),
   ];
 }
-export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'margins'>, withFlower = true): Model {
+export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'margins'>, withFlower = true, coatOf = 1): Model {
   const solids: number[] = [],
     surfaces: number[] = [],
     membranes: number[] = [];
@@ -440,7 +445,11 @@ export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'mar
   );
 
   // Tapered, curved guard hairs grow from the 3D surface. Their ribbon width faces the eye in the shader.
+  const counts = bee ? [6600, 600, 10500] : [2400, 300, 900],
+    grown = new Float32Array(counts.reduce((a, b) => a + b) * 99);
+  let at = 0;
   function coat(c: Vec, r: Vec, count: number, length: number, kind: number) {
+    count = Math.round(count * coatOf);
     for (let k = 0; k < count; k++) {
       const x = 2 * random() - 1,
         t = random() * TAU,
@@ -475,32 +484,38 @@ export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'mar
         mid = add(hbase, mul(dir, len * 0.52)),
         end = add(add(hbase, mul(dir, len)), mul(tangent, 0.19 * len));
       const width = (bee ? 0.00145 : 0.00125) * (0.6 + 0.6 * random());
-      for (const [j, side] of [
-        [0, -1],
-        [0, 1],
-        [1, -1],
-        [0, 1],
-        [1, 1],
-        [1, -1],
-        [1, -1],
-        [1, 1],
-        [2, 0],
-      ]) {
-        surfaces.push(
-          ...[hbase, mid, end][j],
-          ...dir,
-          side * width * (1 - j * 0.45),
-          j / 2,
-          9,
-          bee ? 1 : 0,
-          color + (bee ? (kind === 2 ? 2 : kind === 1 ? 4 : 0) : 0),
-        );
+      const shade = color + (bee ? (kind === 2 ? 2 : kind === 1 ? 4 : 0) : 0);
+      for (let i = 0; i < 9; i++) {
+        const j = RIB[i],
+          q = j === 0 ? hbase : j === 1 ? mid : end;
+        grown[at++] = q[0];
+        grown[at++] = q[1];
+        grown[at++] = q[2];
+        grown[at++] = dir[0];
+        grown[at++] = dir[1];
+        grown[at++] = dir[2];
+        grown[at++] = SIDE[i] * width * (1 - j * 0.45);
+        grown[at++] = j / 2;
+        grown[at++] = 9;
+        grown[at++] = bee ? 1 : 0;
+        grown[at++] = shade;
       }
     }
   }
-  coat(body.t, body.tr, bee ? 6600 : 2400, bee ? 0.047 : 0.038, 0);
-  coat(body.h, body.hr, bee ? 600 : 300, bee ? 0.021 : 0.014, 2);
-  coat(body.a, body.ar, bee ? 10500 : 900, bee ? 0.027 : 0.018, 1);
+  coat(body.t, body.tr, counts[0], bee ? 0.047 : 0.038, 0);
+  coat(body.h, body.hr, counts[1], bee ? 0.021 : 0.014, 2);
+  coat(body.a, body.ar, counts[2], bee ? 0.027 : 0.018, 1);
+  const hairs = new Float32Array(at),
+    n = at / 99,
+    order = Uint32Array.from({ length: n }, (_, i) => i),
+    pick = seeded(bee ? 71 : 72);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(pick() * (i + 1)),
+      o = order[i];
+    order[i] = order[j];
+    order[j] = o;
+  }
+  order.forEach((from, i) => hairs.set(grown.subarray(from * 99, from * 99 + 99), i * 99));
 
   for (const side of [-1, 1])
     for (const fore of [false, true]) {
@@ -581,5 +596,5 @@ export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'mar
         );
       }
     }
-  return { solids, surfaces, membranes };
+  return { solids, surfaces, hairs, membranes };
 }

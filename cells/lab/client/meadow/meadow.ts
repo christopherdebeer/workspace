@@ -390,7 +390,8 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
       const q1 = r(), q2 = r(), q3 = (q1 * 9.73) % 1, q4 = (q2 * 13.1) % 1, heavy = species === COSMOS || species === GOLDEN || species === SCARLET;
       const lean = q1 < .5 ? .06 + .26 * q3 : q1 < (heavy ? .86 : .94) ? .34 + .42 * q3 : .8 + .5 * q3;
       const n = up(lean, q2 < .55 ? SUN_AZ + (q4 - .5) * 1.4 : a + (q4 - .5));
-      const base: V3 = [C[0] - n[0] * .004, C[1] - n[1] * .004, C[2] - n[2] * .004];
+      // (right up under the head: seen from the side, a gap shows)
+      const under = .02 * hs, base: V3 = [C[0] - n[0] * under, C[1] - n[1] * under, C[2] - n[2] * under];
       { const c = stem(from, base, .003, pl, .15, n); main ??= c; }
       head(C, n, hs, species, pl, hue);
       if (species === COSMOS && r() < .5) {   // (a bud beside it)

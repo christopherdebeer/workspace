@@ -258,9 +258,21 @@
     "file": "v-tilt-dusk.jpg"
    },
    {
+    "name": "tilt-bee",
+    "title": "A honeybee from the side",
+    "caption": "`tilt=35&follow=bee`: solid close to, its feet on the petals",
+    "file": "v-tilt-bee.jpg"
+   },
+   {
+    "name": "tilt-blue",
+    "title": "A common blue from the side",
+    "caption": "`tilt=60&follow=blue`: its body, legs and raised wings",
+    "file": "v-tilt-blue.jpg"
+   },
+   {
     "name": "tilt-butterfly",
     "title": "A butterfly from the side",
-    "caption": "`tilt=75&follow=butterfly`, through a narrow lens. The insects are flat drawings made to be seen from above: a butterfly passes, a bee does not",
+    "caption": "`tilt=75&follow=butterfly`, through a narrow lens. A common blue, solid: the pattern under its wings, its feet on the petals",
     "file": "v-tilt-butterfly.jpg"
    }
   ]

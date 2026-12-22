@@ -15,7 +15,7 @@
  * stroke (x0,y0,x1,y1: a finger brushed from one point to the other, metres, just before; for pictures), preview (the
  * lab index's quiet card, with no insects unless one is followed), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
  * much of the sky is covered, 0 … 1), gust (seconds: a gust was sent that long before; for pictures), dof (the lens's
- * aperture, mm: how shallow the depth of field, default 2.5; 0: none), follow (bee, bumblebee, hoverfly, white, blue,
+ * aperture, mm: how shallow the depth of field, default 2.5; 0: none), insects (flat: none of them solid close to), follow (bee, bumblebee, hoverfly, white, blue,
  * copper, seed or butterfly (any of the three): follow the nearest of that kind, or one brought if there is none; a tap on
  * one follows it too; none: nothing. Unless x, y, flower or stroke says where to look, it starts following a butterfly), flower (cosmos, scarlet, golden,
  * forget-me-not, floret, purple, chamomile: start over the best of that kind near by), stats (the frames a second and the resolution, shown).
@@ -33,6 +33,7 @@ import { boxSeen, cameraOf, dot3, farOf, groundBox, onScreen, type View } from '
 import { exposureOf, hourOf, lightAt } from './light';
 import { createField, FIELD_N } from './brush';
 import { BEE, BLUE, createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
+import { holdOf, SLACK } from './follow';
 import { createRocks, topAt, under } from './rocks';
 import { createPace } from './pace';
 import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER, swayAt } from './weather';
@@ -56,7 +57,8 @@ const TILT_MAX = 80 * Math.PI / 180;
 let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', 0) * Math.PI / 180));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-const detailedInsects = params.get('insects') === '3d';
+/** near bees and blues solid (insect-study/); `insects=flat`: all of them cards, as they are from farther off */
+const detailedInsects = params.get('insects') !== 'flat';
 const R = createRenderer(canvas, detailedInsects);
 const status = (text: string) => { const el = document.getElementById('nogl'); if (el) { el.textContent = text; el.hidden = false; } };
 declare global { interface Window { __meadow?: Record<string, unknown> } }
@@ -259,6 +261,7 @@ else {
    *  tap that let it go becomes a double tap (a gust) */
   let pinch0 = { x: 0, y: 0, d: 0 };   // (where a two-finger touch began)
   const chase = { x: 0, y: 0 };        // (how fast the screen is going after it)
+  let hold = SLACK;                    // (and how tightly it is held to it)
   let follow = -1, downOn = -1, letGo = { id: -1, at: -1e9 };
   const followQ = params.get('follow') ?? (opens ? 'butterfly' : '');
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -293,7 +296,7 @@ else {
   const bugAt = (p: { x: number; y: number }) => {
     let best = -1, bestD = Infinity;
     for (const b of life.list()) {
-      const w = detailedInsects && b.on ? life.where(b.id) : null;
+      const w = life.where(b.id);
       const at = w ? perchPosition(w, still ? t0 : clock) : b.p;
       const [nx, ny, depth] = onScreen(view, at);
       if (depth <= .05) continue;
@@ -448,8 +451,8 @@ else {
     return s / w;
   };
   const dirAt = (t: number): [number, number] => { const a = 2.2 + .35 * Math.sin(t * .031) + .15 * Math.sin(t * .11); return [Math.cos(a), Math.sin(a)]; };
-  function perchPosition(w: NonNullable<ReturnType<typeof life.where>>, time: number) {
-    if (!w.pl) return w.p;
+  function perchPosition(w: NonNullable<ReturnType<typeof life.where>>, time: number): [number, number, number] {
+    if (!w.pl) return [...w.p];
     const strength = wind * (.85 + .15 * Math.sin(time * .2));
     const [sx, sy] = swayAt(w.pl, w.p[2], time, dirAt(time), strength, gust);
     const [bx, by] = life.bentAt(w.pl, w.p[2]);
@@ -486,13 +489,16 @@ else {
     if (follow >= 0 && !followed) { stopFollow(); tell('it has gone'); }
     if (!followed) chase.x = chase.y = 0;
     if (followed) {
-      // (with a little weight: a spring just slack enough not to overshoot, so a butterfly's loops come through as a sway)
-      const at = still || detailedInsects ? perchPosition(followed, time) : followed.p;
+      // (where it will be when this frame is drawn: the insects move on after the view is set)
+      const at = perchPosition(followed, time); if (!still) for (const i of [0, 1, 2]) at[i] += followed.v[i] * dt;
       if (still) {
         cam.x = at[0]; cam.y = at[1];
       }
       else {
-        const w = 5.5, k = Math.exp(-w * dt);
+        // (with a little weight: a spring just slack enough not to overshoot, so a butterfly's loops come through as a
+        // sway; but the nearer it gets to leaving the screen, the tighter, so that in flight it is never lost, however
+        // close in)
+        hold = holdOf(followed, at, view); const w = hold, k = Math.exp(-w * dt);
         for (const [c, p] of [['x', at[0]], ['y', at[1]]] as const) {
           const off = cam[c] - p, v = (chase[c] + w * off) * dt;
           cam[c] = p + (off + v) * k; chase[c] = (chase[c] - w * v) * k;
@@ -500,7 +506,7 @@ else {
       }
       glide = { x: 0, y: 0 };
     }
-    { const to = followed ? followed.p[2] : flowerZ; pivot = still || !tilt ? to : pivot + (to - pivot) * (1 - Math.exp(-dt * 3)); }
+    { const to = followed ? followed.p[2] : flowerZ; pivot = still || !tilt ? to : pivot + (to - pivot) * (1 - Math.exp(-dt * (followed ? Math.max(3, hold) : 3))); }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f, tilt, pivot };
     const { rect, near: lit, ground, around, keys, shown, casters } = tilesNow();
     { const near = rocks.near(rect[0] - .5, rect[1] - .5, rect[2] + .5, rect[3] + .5), key = near.map((k) => k.seed).join();
@@ -517,6 +523,7 @@ else {
       const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect: around, camH: cam.h, finger, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
+      if (still || frames > 3) R!.makeModels(still);   // (the near insects' solid shapes, a step a frame)
       R!.setLife(got.data, got.count, got.loads, got.nLoads, got.perches, got.followedRow);
     }
     // (the focus: looked for four times a second, eased there over about a third of a second)

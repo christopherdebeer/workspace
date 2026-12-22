@@ -846,7 +846,7 @@ void main() {
 export const LIFE_VS = HEAD + `
 in vec2 aV;
 in vec4 aA, aB, aC, aP, aD;
-out vec3 vW; out vec2 vUV; flat out float vKind, vWing, vSeed, vDepth, vOn; flat out vec3 vF, vL; flat out vec2 vDo;
+out vec3 vW; out vec2 vUV; flat out float vKind, vWing, vSeed, vDepth, vOn, vGone; flat out vec3 vF, vL; flat out vec2 vDo;
 void main() {
   vec3 c = aA.xyz + sway(aP, aA.z) * aB.z;
   // (its own plane: as the flower's head lies, leaning with it, or as it leans in the air)
@@ -854,15 +854,16 @@ void main() {
   vec3 n = vec3(lean, sqrt(1. - dot(lean, lean))), f = vec3(cos(aA.w), sin(aA.w), 0.);
   f = normalize(f - n * dot(f, n)); vec3 l = cross(n, f);
   float S = aB.x > 2.5 && aB.x < 5.5 ? 1.25 : 1.;     // (a butterfly's wings reach past its card)
-  vec3 P = c + (f * aV.x + l * aV.y) * aB.w * S;
+  vec3 P = c - n * aD.z +   // (aD.z: coming to where its model stands, as it gives way to it)
+    (f * aV.x + l * aV.y) * aB.w * S;
   vec4 cc = uVP * vec4(c - uFwd * (.003 + aB.w * aB.z), 1.);   // (on a flower: above all of its disc, domed and tilted)
   vDepth = cc.z / cc.w * .5 + .5;
-  vW = P; vUV = aV * S; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f; vL = l; vOn = aB.z; vDo = vec2(aC.z, aD.x);
+  vW = P; vUV = aV * S; vKind = aB.x; vWing = aB.y; vSeed = aC.w; vF = f; vL = l; vOn = aB.z; vDo = vec2(aC.z, aD.x); vGone = aD.y;
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
 export const LIFE_FS = HEAD + LIGHT + `
-in vec3 vW; in vec2 vUV; flat in float vKind, vWing, vSeed, vDepth, vOn; flat in vec3 vF, vL; flat in vec2 vDo;   // (vDo: its legs' place in their stride; how much it is feeding)
+in vec3 vW; in vec2 vUV; flat in float vKind, vWing, vSeed, vDepth, vOn, vGone; flat in vec3 vF, vL; flat in vec2 vDo;   // (vDo: its legs' place in their stride; how much it is feeding; vGone: how far it has given way to its model, close to: insect-study/lod.ts)
 out vec4 o;
 // an ellipse's distance (roughly, in its own radii) and the dome over it
 float ell(vec2 q, vec2 c, vec2 r) { return length((q - c) / r) - 1.; }
@@ -966,7 +967,7 @@ void main() {
       cab = (si < .5 || sf > .75 || (si > .5 && sf > .3 && sf < .4) || t > .9) ? vec3(.06, .045, .02) : vec3(.92, .62, .1);
       if (si < .5 && m.y > .09) cab = vec3(.8, .55, .12);
     } else {
-      cab = mix(vec3(.64, .42, .14), vec3(.24, .15, .07), smoothstep(1.5, 3.5, si));
+      cab = mix(vec3(.66, .38, .14), vec3(.24, .15, .07), smoothstep(1.5, 3.5, si));
       cab = mix(cab, vec3(.12, .08, .04), smoothstep(.72, .9, sf));
       cab = mix(cab, vec3(.72, .6, .42), smoothstep(.3, .1, sf) * step(.5, si) * .45 * (.5 + fa.y));
     }
@@ -975,7 +976,7 @@ void main() {
     // (thorax)
     vec2 ct = vec2(.17, 0), rt = bumble ? vec2(.22, .25) : hover ? vec2(.2, .19) : vec2(.2, .2);
     vec2 ft = furOf(q, ct, rt, bumble ? .08 : hover ? .012 : .05, bumble ? 100. : 120., vSeed * 11.);
-    vec3 cth = bumble ? (q.x > .25 + .06 * pow(q.y / rt.y, 2.) + (ft.y - .5) * .09 ? vec3(.74, .55, .2) : vec3(.055, .05, .045)) : hover ? mix(vec3(.2, .16, .07), vec3(.5, .42, .2), smoothstep(.1, .17, m.y) + .5 * smoothstep(.03, .0, abs(m.y - .05))) : vec3(.58, .45, .27);
+    vec3 cth = bumble ? (q.x > .25 + .06 * pow(q.y / rt.y, 2.) + (ft.y - .5) * .09 ? vec3(.74, .55, .2) : vec3(.055, .05, .045)) : hover ? mix(vec3(.2, .16, .07), vec3(.5, .42, .2), smoothstep(.1, .17, m.y) + .5 * smoothstep(.03, .0, abs(m.y - .05))) : vec3(.52, .37, .19);
     over(col, nl, a, srgb(cth) * mix(.7, 1.25, ft.y), dome(q, ct, rt), ft.x);
     // (feeding, its head nods to the florets, and its tongue goes down into them)
     float nod = vDo.y * (.5 + .5 * sin(uTime * 5.3 + vSeed * 40.)) * .035;
@@ -983,7 +984,7 @@ void main() {
     // (head: a bee's eyes long at its sides, a hoverfly's huge, red-brown, meeting on top)
     vec2 ch = vec2(.47 - nod, 0), rh = hover ? vec2(.14, .2) : vec2(.13, .17);
     vec2 fh = furOf(q, ch, rh, hover ? .005 : .025, 120., vSeed * 5.);
-    over(col, nl, a, srgb(hover ? vec3(.5, .4, .2) : bumble ? vec3(.06) : vec3(.3, .22, .12)) * mix(.7, 1.2, fh.y), dome(q, ch, rh), fh.x);
+    over(col, nl, a, srgb(hover ? vec3(.5, .4, .2) : bumble ? vec3(.06) : vec3(.18, .13, .085)) * mix(.7, 1.2, fh.y), dome(q, ch, rh), fh.x);
     vec2 ec = hover ? vec2(.47 - nod, .1) : vec2(.47 - nod, .12), re = hover ? vec2(.13, .11) : vec2(.1, .055);
     float de = ell(m, ec, re);
     vec2 fc = m * 420.; float facet = smoothstep(.15, .45, length(fract(fc + vec2(.5 * floor(fc.y), 0.)) - .5));
@@ -1034,7 +1035,7 @@ void main() {
     bool white = k < 3.5, blue = k > 3.5 && k < 4.5, copper = k > 4.5;
     vec2 w = vec2(q.x, abs(q.y) / cy);
     float px = max(fwidth(w.x), fwidth(q.y));
-    gloss = blue ? .35 : .12; trans = white ? .5 : .3;
+    gloss = blue ? .16 : .12; trans = white ? .5 : .3;
     vec3 hair = white ? vec3(.7, .7, .66) : blue ? vec3(.6, .66, .76) : vec3(.6, .53, .42);
     vec3 skin = white ? vec3(.16, .17, .17) : blue ? vec3(.15, .16, .2) : vec3(.15, .14, .12);
     // (its front feet, holding on: under the wings)
@@ -1079,17 +1080,17 @@ void main() {
         c = mix(c, vec3(.74, .73, .64), vein * .75);
         fr = vec3(.93, .92, .87);
       } else if (blue) {
-        c = mix(vec3(.27, .5, .82), vec3(.47, .54, .92), smoothstep(.08, .5, r));
-        c = mix(c, vec3(.56, .6, .95), smoothstep(.45, .85, r) * .8);
+        c = mix(vec3(.27, .43, .74), vec3(.41, .45, .88), smoothstep(.08, .5, r));
+        c = mix(c, vec3(.46, .5, .92), smoothstep(.45, .85, r) * .8);
         // (mauve-grey between the veins, where the blue does not catch the light)
         c = mix(c, vec3(.5, .47, .6), smoothstep(.02, .07, vn) * smoothstep(.22, .6, n1 + .3 * (h2 - .5)) * smoothstep(.2, .45, r) * (fore ? .8 : .4));
-        c = mix(c, vec3(.66, .8, .98), smoothstep(.012, .001, vn) * (.6 * smoothstep(.75, .1, r) + .15));   // (pale, bright veins)
+        c = mix(c, vec3(.62, .69, .97), smoothstep(.012, .001, vn) * (.6 * smoothstep(.75, .1, r) + .15));   // (pale, bright veins)
         c = mix(c, vec3(.13, .2, .36), DUST(.75 * exp(-r * 7.) * (.3 + 1.2 * h2)) * .7);                    // (dark at the root)
         // (the hindwing's front, brown where the forewing lies over it; both brown at the edge, dark dots along it)
         if (!fore) c = mix(c, vec3(.42, .35, .36), DUST(smoothstep(.2, .1, deep + (n1 - .5) * .05) * front) * .85);
         c = mix(c, vec3(.16, .13, .2), DUST(smoothstep(.012, -.012, spot) * (fore ? .45 : .8)));
         float line = smoothstep(.026, .008, deep + (n2 - .5) * .012 - .01 * smoothstep(.03, 0., vn)) * mix(1., fore ? .35 : 1., front);
-        c = mix(c, vec3(.4, .31, .3), DUST(line));
+        c = mix(c, vec3(.24, .2, .23), DUST(line));
         fr = vec3(.99, .985, .97);
       } else {
         vec3 brown = mix(vec3(.3, .245, .22), vec3(.43, .36, .31), h1 * .6 + .4 * n1);
@@ -1192,12 +1193,12 @@ void main() {
     col = mix(vec3(.96, .95, .92), vec3(.35, .3, .22), smoothstep(.12, .05, r));
     gloss = .1; trans = .9;
   }
-  if (uShadowPass > .5) { if (a < .5 || k > 5.5) discard; gl_FragDepth = gl_FragCoord.z; o = vec4(1); return; }
+  if (uShadowPass > .5) { if (a < .5 || k > 5.5 || vGone > .01) discard; gl_FragDepth = gl_FragCoord.z; o = vec4(1); return; }
   if (a < .02) discard;
   gl_FragDepth = vDepth;
   vec3 wn = normalize(vF * nl.x + vL * nl.y + cross(vF, vL) * nl.z);
   vec3 c = shade(col, wn, vW, gloss, trans);
-  o = vec4(tonemap(c), min(1., a * 1.03));   // (so what is solid is wholly so: coverage from alpha leaves holes below 1)
+  o = vec4(tonemap(c), min(1., a * 1.03) * (1. - vGone));   // (so what is solid is wholly so: coverage from alpha leaves holes below 1)
 }`;
 
 /** rocks (rocks.ts): a sphere of points pushed out to the rock's shape (lumps, and a few faces with rounded edges),

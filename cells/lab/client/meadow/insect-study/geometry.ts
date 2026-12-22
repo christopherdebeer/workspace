@@ -2,8 +2,10 @@ import { type Wings } from '../wings';
 import { specimen, type Model } from './model';
 import { insectShaders } from './shaders';
 
-export function compileProgram(g: WebGL2RenderingContext, v: string, f: string) {
-  const p = g.createProgram()!;
+/** Starts a program compiling. Asking how it went makes the page wait for it, so that is left to `finish`. */
+export function beginProgram(g: WebGL2RenderingContext, v: string, f: string) {
+  const p = g.createProgram()!,
+    shaders: WebGLShader[] = [];
   for (const [type, src] of [
     [g.VERTEX_SHADER, v],
     [g.FRAGMENT_SHADER, f],
@@ -11,24 +13,36 @@ export function compileProgram(g: WebGL2RenderingContext, v: string, f: string) 
     const s = g.createShader(type)!;
     g.shaderSource(s, src);
     g.compileShader(s);
-    if (!g.getShaderParameter(s, g.COMPILE_STATUS))
-      throw Error(g.getShaderInfoLog(s) || 'Shader compilation failed.');
     g.attachShader(p, s);
-    g.deleteShader(s);
+    shaders.push(s);
   }
   g.linkProgram(p);
-  if (!g.getProgramParameter(p, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p) || 'Shader link failed.');
+  const parallel = g.getExtension('KHR_parallel_shader_compile');
   const locations = new Map<string, WebGLUniformLocation | null>();
   return {
-    p,
-    u: (name: string) => {
-      if (!locations.has(name)) locations.set(name, g.getUniformLocation(p, name));
-      return locations.get(name)!;
+    /** Compiled, as far as can be told without waiting. */
+    done: (): boolean => !parallel || g.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR),
+    finish() {
+      if (!g.getProgramParameter(p, g.LINK_STATUS))
+        throw Error(shaders.map((s) => g.getShaderInfoLog(s)).join('') || g.getProgramInfoLog(p) || 'Shader link failed.');
+      shaders.forEach((s) => g.deleteShader(s));
+      return {
+        p,
+        u: (name: string) => {
+          if (!locations.has(name)) locations.set(name, g.getUniformLocation(p, name));
+          return locations.get(name)!;
+        },
+      };
     },
   };
 }
+export const compileProgram = (g: WebGL2RenderingContext, v: string, f: string) => beginProgram(g, v, f).finish();
 
 export type Program = ReturnType<typeof compileProgram>;
+/** A flying bee's wings, too quick to see: drawn at these points of their stroke at once, closest where they turn. */
+const STROKE = [-1, -0.87, -0.5, 0, 0.5, 0.87, 1];
+/** How much of the coat to draw for an insect so many pixels long. Fewer hairs are drawn wider, to cover as much. */
+export const coatShare = (pixels: number) => Math.min(1, Math.max(0.12, pixels / 620));
 export function insectGeometry(
   g: WebGL2RenderingContext,
   atlas: Pick<Wings, 'box' | 'marks' | 'margins'>,
@@ -36,12 +50,23 @@ export function insectGeometry(
   environment?: { head: string; light: string },
 ) {
   const sources = insectShaders(environment);
-  const solid = compileProgram(g, sources.solidVertex, sources.solidFragment);
-  const surface = compileProgram(g, sources.surfaceVertex, sources.surfaceFragment);
-  function buffer(data: number[]) {
+  const started = [
+    beginProgram(g, sources.solidVertex, sources.solidFragment),
+    beginProgram(g, sources.surfaceVertex, sources.surfaceFragment),
+  ];
+  let solid: Program, surface: Program;
+  const programs = () => {
+    if (surface) return;
+    [solid, surface] = started.map((s) => s.finish());
+    g.useProgram(surface.p);
+    g.uniform4fv(surface.u('uBox[0]'), atlas.box.subarray(8, 16));
+    g.uniform4fv(surface.u('uMark[0]'), atlas.marks.subarray(8, 16));
+    g.uniform1i(surface.u('uWings'), wingTextureUnit);
+  };
+  function buffer(data: number[] | Float32Array) {
     const b = g.createBuffer()!;
     g.bindBuffer(g.ARRAY_BUFFER, b);
-    g.bufferData(g.ARRAY_BUFFER, new Float32Array(data), g.STATIC_DRAW);
+    g.bufferData(g.ARRAY_BUFFER, data instanceof Float32Array ? data : new Float32Array(data), g.STATIC_DRAW);
     return b;
   }
   function attribute(i: number, n: number, stride: number, offset: number, divisor = 0) {
@@ -62,7 +87,7 @@ export function insectGeometry(
       corners.push(id & 1 ? 1 : -1, id & 2 ? 1 : -1, id & 4 ? 1 : -1);
   }
   const cube = buffer(corners);
-  function mesh(data: number[]) {
+  function mesh(data: number[] | Float32Array) {
     const vao = g.createVertexArray()!;
     g.bindVertexArray(vao);
     buffer(data);
@@ -80,21 +105,31 @@ export function insectGeometry(
     buffer(model.solids);
     for (let k = 0; k < 4; k++) attribute(1 + k, 4, 16, k * 4, 1);
     const surfaces = mesh(model.surfaces),
+      hairs = mesh(model.hairs),
       membranes = mesh(model.membranes);
 
-    return { vao, count: model.solids.length / 16, surfaces, membranes };
+    return { vao, count: model.solids.length / 16, surfaces, hairs, membranes };
   }
-  g.useProgram(surface.p);
-  g.uniform4fv(surface.u('uBox[0]'), atlas.box.subarray(8, 16));
-  g.uniform4fv(surface.u('uMark[0]'), atlas.marks.subarray(8, 16));
-  g.uniform1i(surface.u('uWings'), wingTextureUnit);
   const models = new Map<number, ReturnType<typeof upload>>();
-  return function draw(index: number, setup: (p: Program) => void, translucent: boolean, fromLeft: boolean) {
+  function prepare(index: number) {
     let m = models.get(index);
     if (!m) {
-      m = upload(specimen(index === 1, atlas, !environment));
+      m = upload(specimen(index === 1, atlas, !environment, environment ? 0.6 : 1));
       models.set(index, m);
     }
+    return m;
+  }
+  /** `share`: how much of the coat (coatShare); `flying`: a bee's wings blurred over their stroke. */
+  function draw(
+    index: number,
+    setup: (p: Program) => void,
+    translucent: boolean,
+    fromLeft: boolean,
+    share = 1,
+    flying = false,
+  ) {
+    programs();
+    const m = prepare(index);
     if (!translucent) {
       setup(solid);
       g.enable(g.CULL_FACE);
@@ -104,8 +139,15 @@ export function insectGeometry(
       g.disable(g.CULL_FACE);
       setup(surface);
       g.bindVertexArray(m.surfaces.vao);
-      g.drawArrays(g.TRIANGLES, 0, m.surfaces.count);
-      return 2;
+      if (m.surfaces.count) g.drawArrays(g.TRIANGLES, 0, m.surfaces.count);
+      // (the hairs lie in no order, so the first of them are an even thinning of the whole coat)
+      const all = m.hairs.count / 9,
+        full = environment ? all / 0.6 : all,
+        hairs = Math.min(all, Math.ceil(full * share));
+      g.uniform1f(surface.u('uHairWidth'), Math.min(3.5, full / hairs));
+      g.bindVertexArray(m.hairs.vao);
+      g.drawArrays(g.TRIANGLES, 0, hairs * 9);
+      return 3;
     }
     if (!m.membranes.count) return 0;
     setup(surface);
@@ -115,10 +157,16 @@ export function insectGeometry(
     g.bindVertexArray(m.membranes.vao);
     const count = m.membranes.count / 2,
       far = fromLeft ? count : 0;
-    g.drawArrays(g.TRIANGLES, far, count);
-    g.drawArrays(g.TRIANGLES, count - far, count);
+    const stroke = flying ? STROKE : [0];
+    g.uniform1f(surface.u('uWingShare'), flying ? 0.34 : 1);
+    for (const start of [far, count - far])
+      for (const beat of stroke) {
+        g.uniform1f(surface.u('uBeat'), beat);
+        g.drawArrays(g.TRIANGLES, start, count);
+      }
     g.depthMask(true);
     g.disable(g.BLEND);
-    return 2;
-  };
+    return 2 * stroke.length;
+  }
+  return Object.assign(draw, { prepare, compiled: () => started.every((s) => s.done()) });
 }

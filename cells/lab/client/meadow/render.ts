@@ -9,9 +9,9 @@ import { LEAF_BAKE_FS, LEAF_KINDS, LEAF_MAP, LEAF_SORTS, LEAF_WIDTH } from './le
 import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, BEYOND_FS, BEYOND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_HALF_FS, DOF_TILE_FS, DOF_GATHER_FS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { BEE, LIFE, perchLift, type PerchSurface } from './life';
-import { insectGeometry, type Program } from './insect-study/geometry';
+import { coatShare, insectGeometry, type Program } from './insect-study/geometry';
 import { createFootContacts } from './insect-study/contact';
-import { selectInsects } from './insect-study/lod';
+import { createInsectLod, crossing, lengthOf, selectInsects } from './insect-study/lod';
 import { HEAD as MEADOW_GLSL, LIGHT as MEADOW_LIGHT } from './shaders';
 import { bakeWings, WING_N } from './wings';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
@@ -54,7 +54,7 @@ export interface Frame {
 
 export const SHADOW_SIZE = 2048;
 
-export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = false) {
+export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const compile = (vs: string, fs: string) => {
@@ -192,6 +192,18 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = fals
   let updateFeet: ReturnType<typeof createFootContacts> | undefined;
   let supports: (PerchSurface | null)[] = [];
   let drawModel: ReturnType<typeof insectGeometry> | undefined;
+  // (the solid insects are made ready ahead of the first that needs them, a step a frame, so none of it holds a frame up;
+  // until they are, every insect is a card)
+  let made = 0, lastTime = -1;
+  const lod = createInsectLod();
+  const makeModels = () => {
+    if (made === 0) wingsReady();
+    else if (made === 1) { drawModel = insectGeometry(gl, atlas, 5, { head: MEADOW_GLSL, light: MEADOW_LIGHT }); updateFeet = createFootContacts(gl); }
+    else if (made === 2) { if (!drawModel!.compiled() || !updateFeet!.compiled()) return; }
+    else drawModel!.prepare(made - 3);
+    gl.bindVertexArray(null); made++;
+  };
+  const MADE = 5;
   const wingsReady = () => {
     if (wingTex) return;
     const b = bakeWings(), p = programs.life; atlas = { box: b.box, marks: b.marks, margins: b.margins };
@@ -205,7 +217,7 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = fals
   // ── life (life.ts): a card for each insect and seed, its instances rewritten each frame ──
   const lifeVao = gl.createVertexArray()!, lifeInst = gl.createBuffer()!;
   const cardRows = new Float32Array(64 * LIFE);
-  let allLife: Float32Array = new Float32Array(0), totalLife = 0, followedRow = -1, modelRows: number[] = [];
+  let allLife: Float32Array = new Float32Array(0), totalLife = 0, followedRow = -1, modelRows: number[] = [], turns: number[] = [];
   let lifeCount = 0, loadN = 0, loadAt: Float32Array = new Float32Array(4);
   gl.bindVertexArray(lifeVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, qb);
@@ -347,6 +359,8 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = fals
       fieldAt = [corner[0], corner[1], size];
     },
     models: () => modelRows.map(row => allLife[row * LIFE + 4] === BEE ? 'bee' : 'blue'),
+    /** one step nearer to having the solid insects ready (`all`: ready now, however long it takes) */
+    makeModels(all: boolean) { if (detailedInsects) do { if (made < MADE) makeModels(); } while (all && made < MADE); },
     /** this frame's insects and seeds (life.ts) */
     setLife(data: Float32Array, count: number, loads: Float32Array, n: number, perches: (PerchSurface | null)[] = [], followed = -1) {
       loadAt = loads; loadN = n;
@@ -408,24 +422,22 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = fals
       const LVP = mul(ortho(lx0, lx1, ly0, ly1, lz0 - .05 - back, lz1 + .05), LV);
       const pixK = 2 * Math.tan(fovy / 2) / H;
       if (detailedInsects) {
-        modelRows = selectInsects(allLife, totalLife, VP, canvas.clientHeight || H, fovy, followedRow);
+        const passed = lastTime < 0 || f.time <= lastTime ? Infinity : f.time - lastTime; lastTime = f.time;
+        const shown = made < MADE ? [] : lod(passed, allLife, totalLife, (held) => selectInsects(allLife, totalLife, VP, canvas.clientHeight || H, fovy, followedRow, held));
+        modelRows = shown.map((m) => m.row); turns = shown.map((m) => m.turned);
         lifeCount = 0;
         for (let row = 0; row < totalLife; row++) {
-          if (modelRows.includes(row)) continue;
-          cardRows.set(allLife.subarray(row * LIFE, (row + 1) * LIFE), lifeCount++ * LIFE);
+          const i = modelRows.indexOf(row), gone = i < 0 ? 0 : 1 - crossing(turns[i]).card;
+          if (gone >= 1) continue;
+          cardRows.set(allLife.subarray(row * LIFE, (row + 1) * LIFE), lifeCount * LIFE);
+          cardRows[lifeCount++ * LIFE + 17] = i >= 0 && crossing(turns[i]).modelShades ? Math.max(gone, .02) : gone;
+          { const o = row * LIFE, k = allLife[o + 6]; if (i >= 0) cardRows[(lifeCount - 1) * LIFE + 18] = crossing(turns[i]).model * ((1 - k) * .22 * allLife[o + 7] + k * perchLift(allLife[o + 4])); }
         }
         if (lifeCount) {
           gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst);
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, cardRows, 0, lifeCount * LIFE);
         }
-        if (modelRows.length) {
-          if (!drawModel) {
-            wingsReady();
-            drawModel = insectGeometry(gl, atlas, 5, { head: MEADOW_GLSL, light: MEADOW_LIGHT });
-            updateFeet = createFootContacts(gl);
-          }
-          draws += updateFeet!(modelRows, allLife, supports);
-        }
+        if (modelRows.length) draws += updateFeet!(modelRows, allLife, supports);
       }
 
       // (how many pixels across a head must be to be drawn with its own petals: shaders.ts petalled)
@@ -470,10 +482,11 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = fals
           if (translucent) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
           for (const [index, row] of modelRows.entries()) {
             const pose = allLife.subarray(row * LIFE, (row + 1) * LIFE), bee = pose[4] === BEE;
-            if (translucent && !bee) continue;
+            const cross = crossing(turns[index]);
+            if (translucent && !bee || shadow && !cross.modelShades) continue;
             const prepare = (program: Program) => {
               common(program.p, vp, shadow);
-              gl.uniform1f(program.u('uSpecies'), +bee);
+              gl.uniform1f(program.u('uSpecies'), +bee); gl.uniform1f(program.u('uFade'), shadow ? 1 : cross.model);
               gl.uniform4fv(program.u('uPose[0]'), pose);
               gl.uniform1f(program.u('uLift'), perchLift(pose[4]));
               gl.uniform1i(program.u('uFeet'), 12);
@@ -482,7 +495,7 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = fals
               gl.uniform3f(program.u('uRight'), 1, 0, 0);
             };
             const left = -(eye[0] - pose[0]) * Math.sin(pose[3]) + (eye[1] - pose[1]) * Math.cos(pose[3]);
-            draws += drawModel(+bee, prepare, translucent, left < 0);
+            draws += drawModel(+bee, prepare, translucent, left < 0, shadow ? 0 : coatShare(lengthOf(allLife, row, VP, H, fovy)), pose[5] > .5);
           }
           if (translucent) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         };

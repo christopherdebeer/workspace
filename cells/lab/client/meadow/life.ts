@@ -189,6 +189,11 @@ export function createLife(seed: number) {
   const turn = (b: Bug, to: number, k: number) => { b.heading += Math.atan2(Math.sin(to - b.heading), Math.cos(to - b.heading)) * Math.min(1, k); };
   const aim = (b: Bug, h: Head | null) => { b.target = h; b.looked = false; b.look = b.lookT = 0; if (h) stand(b, h); };
   const land = (b: Bug, h: Head) => { b.perch = h; b.target = null; b.state = 'perch'; b.timer = butterfly(b.kind) ? 4 + 8 * r() : b.kind === HOVER ? 1.5 + 3 * r() : 2 + (b.kind === BUMBLE ? 3 : 4.5) * r(); b.act = .3; b.wingT = butterfly(b.kind) ? .8 + r() : 0; b.wingTo = 1.35; h.fed = since; };
+  /** the flower it is on, or arriving at, or still leaving, and how much of that flower's sway it takes */
+  const heldBy = (b: Bug) => {
+    const leaving = !b.perch && b.left && b.leaveK > b.attach, h = b.perch ?? (leaving ? b.left : b.target);
+    return { h, k: b.perch ? b.attach : leaving ? b.leaveK : b.target ? b.attach : 0 };
+  };
   const leaveFlower = (b: Bug, away?: [number, number]) => {
     if (b.perch) { b.left = b.perch; b.leaveK = b.attach; b.perch.fed = since; }
     b.perch = null; b.state = 'fly'; b.attach = 0; b.up = away ? 1 : 0; b.feed = 0;
@@ -422,9 +427,7 @@ export function createLife(seed: number) {
 
       let n = 0, followedRow = -1;
       for (const b of bugs) {
-        // (on a flower, or arriving at one, or still leaving one: so much of that flower's sway)
-        const leaving = !b.perch && b.left && b.leaveK > b.attach, h = b.perch ?? (leaving ? b.left : b.target);
-        const k = b.perch ? b.attach : leaving ? b.leaveK : b.target ? b.attach : 0;
+        const { h, k } = heldBy(b);
         out.set([b.p[0], b.p[1], b.p[2], b.heading, b.kind, butterfly(b.kind) ? b.wing : b.perch ? 0 : 1, k, b.size, b.tilt[0], b.tilt[1], b.gait, b.seed], n * LIFE);
         out.set(h && k > 0 ? h.pl : [b.p[0], b.p[1], 0, 1e3], n * LIFE + 12);
         out[n * LIFE + 16] = b.feed;
@@ -464,8 +467,10 @@ export function createLife(seed: number) {
     where(id: number) {
       const b = bugs.find((x) => x.id === id);
       // (depth: the height it is drawn at, for its nearness: on a flower, above all of the disc (LIFE_VS))
-      return b ? { kind: b.kind, p: [...b.p] as V3, size: b.size, heading: b.heading, attach: b.attach,
-        depth: .003 + (b.perch ? b.size * b.attach : 0), pl: b.perch?.pl ?? null } : null;
+      // (attach, pl: how far it moves with a flower, and which; v: how fast it flies)
+      const on = b && heldBy(b);
+      return b && on ? { kind: b.kind, p: [...b.p] as V3, v: (b.perch ? [0, 0, 0] : [...b.v]) as V3, size: b.size, heading: b.heading, attach: on.k,
+        depth: .003 + b.size * on.k, pl: on.h && on.k > 0 ? on.h.pl : null } : null;
     },
     /** how many of each, and how many on a flower */
     census() {

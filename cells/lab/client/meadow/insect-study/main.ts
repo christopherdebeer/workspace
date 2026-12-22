@@ -15,7 +15,7 @@ style.textContent = `
   h1 span{font:500 10px/1.4 -apple-system,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:#bcc6b5;padding-right:15px;vertical-align:middle}
   h1 a{color:inherit;text-decoration:none}h1 a:hover{text-decoration:underline}
   nav{display:flex;gap:4px;align-items:center} button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer}
-  nav button,footer button{min-height:34px;padding:6px 11px;border-radius:4px;font-size:12px}
+  nav button,footer button{min-height:44px;min-width:44px;padding:6px 11px;border-radius:4px;font-size:12px}
   nav button[aria-pressed=true]{background:#e6eadb;color:#1b241b} button:hover{background:#ffffff15}button:focus-visible,[tabindex]:focus-visible{outline:2px solid #f4db7d;outline-offset:-3px}
   .stage{position:relative;min-height:0;isolation:isolate;display:grid;grid-template-columns:1fr 1fr}
   canvas{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
@@ -27,9 +27,9 @@ style.textContent = `
     background:linear-gradient(transparent,rgba(16,24,14,.62));pointer-events:none}
   h2{font-size:clamp(26px,3vw,47px);line-height:1.05;letter-spacing:-.04em;text-shadow:0 1px 10px #28321f55}
   .latin{font-family:Georgia,serif;font-size:clamp(12px,1.15vw,16px);font-style:italic;margin-top:3px;color:#f1f0df}
-  .expand{pointer-events:auto;border:1px solid #edecdc66;border-radius:50%;width:36px;height:36px;color:white;font-size:19px;line-height:1}
+  .expand{pointer-events:auto;border:1px solid #edecdc66;border-radius:50%;width:44px;height:44px;color:white;font-size:19px;line-height:1}
   footer{min-height:47px;color:#d2d9c8;font-size:12px}footer div{display:flex;align-items:center;gap:4px}
-  footer button{border:1px solid #ffffff36;padding:3px 10px;min-height:30px}
+  footer button{border:1px solid #ffffff36;padding:3px 10px}
   #notice{position:absolute;inset:0;place-content:center;text-align:center;background:#1c251e;padding:16px}#notice:not([hidden]){display:grid}
   @media(max-width:650px) and (orientation:portrait){header{min-height:50px;padding:8px 11px;gap:5px}h1 span{display:block;padding:0;font-size:8px}nav{gap:1px}nav button{padding:5px 8px;font-size:11px}
     .stage{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.plate+.plate{border-left:0;border-top:1px solid #e2e8cf66}.caption{padding:22px 15px 12px}h2{font-size:26px}.latin{margin-top:2px}footer{padding:7px 12px;min-height:38px;font-size:11px}}

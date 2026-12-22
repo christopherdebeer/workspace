@@ -152,9 +152,11 @@ The meadow is made to be seen from straight above. `tilt` (degrees, up to 80) is
 
 - **It turns about** the insect followed, or the flower asked for, or mid-height in the plants, and focuses along the line of sight on whichever flower is nearest there.
 - **How far:** until the top of the screen meets the ground, or about 4 m² of ground is in view. Past that the meadow goes over into a soft drawn backdrop.
-- **What holds up:** the petals, stems and leaves, which were solid all along. **What doesn't:** the insects, flat drawings lifted a little above their flower. A butterfly with its wings spread passes; a bee is a cutout. Flat ground isn't noticed.
+- **What holds up:** the petals, stems and leaves, which were solid all along. Near honeybees and common blues too, solid since (below). **What doesn't:** the other insects, still flat drawings lifted a little above their flower: a butterfly with its wings spread passes; a bumblebee is a cutout. Flat ground isn't noticed.
 - **What it costs:** in a software renderer a frame at 45° takes about a quarter longer, at 70° about twice as long.
 
+![A honeybee from the side](meadow/v-tilt-bee.jpg)
+![A common blue from the side](meadow/v-tilt-blue.jpg)
 ![Tilted](meadow/v-tilt-45.jpg)
 ![Across the flowers at dusk](meadow/v-tilt-dusk.jpg)
 ![A butterfly from the side](meadow/v-tilt-butterfly.jpg)
@@ -245,6 +247,18 @@ And the flowers (`flower=`), each the best of its kind near the start:
 ![Purple star](meadow/v-flower-purple.jpg)
 ![Chamomile](meadow/v-flower-chamomile.jpg)
 
+## Solid insects
+
+Close to, a honeybee or a common blue is a solid model (`insect-study/`; `study=insects` shows the two on a stand): a body of rounded solids, its coat of hairs, legs whose feet are set on the flower's own petals and disc, wings it raises and folds. The simulation moves it as it did the drawing.
+
+- **From 44 pixels long, at most four at once.** It stays solid until 36, so one hovering about that size does not flicker between the two. The model comes in behind the drawing over 0.2 s, while the drawing moves to where the model stands; then the drawing goes. The drawings' colours were brought to the models', the blue's body to the drawing's grey.
+- **Made ready ahead:** the shaders and the two bodies are prepared one step a frame just after the page starts, before any insect is near enough. Until they are ready all are drawings.
+- **The coat thins with size:** its hairs lie in no order, so the first eighth of them, drawn wider, is a coat too. All of them are drawn only close in; the shadow has an eighth.
+- **A flying bee's wings** are drawn at seven points of their stroke at once, faint, closest where they turn: a blur. One sharp wing a frame would flicker.
+- **Following:** the closer in, the tighter the screen holds to an insect as it nears the edge (`follow.ts`), so it is not lost when it takes off. About the middle it is as loose as before.
+- **What it costs:** in a software renderer about a tenth more a frame with a bee close to; not timed on a phone.
+- **Not yet:** the bumblebee, hoverfly, white and copper.
+
 ## How it's drawn
 
 - **Drawn from the top down:** insects, flowers, then blades, leaves (the highest first), rocks and the ground, so what is hidden is thrown out by its depth and never lit.
@@ -289,7 +303,7 @@ And the flowers (`flower=`), each the best of its kind near the start:
 | `t` | seconds: the moment to start from, or to hold |
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
-| `insects=3d` | Draw up to four nearby honeybees and common blues as 3D insects when their projected diameter reaches 44 CSS pixels. The simulation supplies their position, heading, wing pose and attachment to a flower. |
+| `insects` | `flat`: no insect is solid, however close |
 | `study=insects` | Open the side-by-side specimen study. Drag either insect to orbit it. |
 | `life` | `0`: no insects or seeds |
 | `flower` | `cosmos`, `scarlet`, `golden`, `forget-me-not`, `floret`, `purple` or `chamomile`: start over the best of that kind near by (facing up, in its prime, nothing over it) |

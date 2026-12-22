@@ -17,6 +17,8 @@ uniform float uLift;
 #ifdef IN_MEADOW
 uniform sampler2D uFeet;uniform int uContactRow;
 #endif
+// (how solid it is drawn, fading in; a bee's wings: where in their stroke, and how much of them this draw is)
+uniform float uFade,uBeat,uWingShare,uHairWidth;
 void insectFrame(out mat3 basis,out vec3 origin){
 #ifdef IN_MEADOW
   vec4 a=uPose[0],b=uPose[1],c=uPose[2],pl=uPose[3];
@@ -140,7 +142,7 @@ void main(){
   float a=atan(p.z,p.y),t=(1.-p.x)*.5,grain=noise2(vec2(a*48.,p.x*95.)),gloss=.025;
   vec3 c=vec3(.16,.115,.082);
   if(material==0.){c=mix(vec3(.18,.19,.22),vec3(.38,.39,.4),smoothstep(.77,.96,fract(6.8*t+.08*cos(a))));}
-  if(material==1.){c=mix(vec3(.12,.18,.23),vec3(.35,.49,.56),grain*.77);}
+  if(material==1.){c=mix(vec3(.15,.17,.22),vec3(.40,.46,.55),grain*.77);}
   if(material==2.){
     vec2 st=vec2(atan(p.y,p.x)*14.,asin(clamp(p.z,-1.,1.))*15.);st.x+=mod(floor(st.y),2.)*.5;
     vec2 facetUV=fract(st)-.5;
@@ -172,6 +174,9 @@ void main(){
   if(material==10.) c=mix(vec3(.77,.41,.049),vec3(.98,.69,.135),noise2(vec2(a*33.,p.x*77.)));
   if(material==11.) c=mix(vec3(.17,.13,.10),vec3(.54,.39,.21),smoothstep(-.4,.8,p.x));
   color=vec4(lit(c,n,world,gloss,0.),1.);
+#ifdef IN_MEADOW
+  color.a=uFade;
+#endif
 }`;
 
 const surfaceVS = `
@@ -202,8 +207,7 @@ void main(){
   if(kind==7||kind==8){
     float lift=.026*(.5+.5*sin(2.4*uTime+side*.35))+.12*pow(max(0.,sin(.73*uTime+side*.35)),8.);
 #ifdef IN_MEADOW
-    float flight=uPose[1].y;float beat=sin(uTime*148.+uPose[2].w*113.);
-    float wingAngle=flight*(.12+.53*beat);
+    float flight=uPose[1].y;float wingAngle=flight*(.12+.53*uBeat);
     vec3 root=vec3(.105,side*.12,.43),w=world-root;float sweep=flight*.98;
     w.xy=mat2(cos(sweep),-side*sin(sweep),side*sin(sweep),cos(sweep))*w.xy;
     w.yz=mat2(cos(wingAngle),side*sin(wingAngle),-side*sin(wingAngle),cos(wingAngle))*w.yz;
@@ -216,7 +220,7 @@ void main(){
     if(variation>1.5&&variation<3.5){variation-=2.;mat3 pose=headPose();world=neck+pose*(world-neck);normal=pose*normal;}
     vec3 line=normalize(transpose(basis)*(uShadowPass>.5?-uDirection:normalize(uEye-origin-basis*world)));
     vec3 across=cross(normal,line);
-    world+=(length(across)<.001?uRight:normalize(across))*aUV.x;
+    world+=(length(across)<.001?uRight:normalize(across))*aUV.x*uHairWidth;
     normal=normalize(normal+.4*line);
   }
   world=origin+basis*world;normal=normalize(basis*normal);gl_Position=uVP*vec4(world,1);
@@ -301,9 +305,9 @@ void main(){
     float stigma=kind==7?1.-smoothstep(.75,1.,length((uv-vec2(.65,.79))/vec2(.083,.12))):0.;
     float fres=pow(1.-abs(dot(n,v)),2.);
     vec3 glass=mix(vec3(.76,.83,.73),vec3(.66,.76,.88),.5+.5*sin(uv.x*11.+uv.y*3.+dot(n,v)*7.));
-    float ink=max(max(vein,edgeVein),stigma);
+    float ink=max(max(vein,edgeVein),stigma)*mix(.45,1.,step(.99,uWingShare));
     float glint=pow(abs(dot(n,halfVector)),30.);
-    c=mix(glass,vec3(.24,.17,.10),ink);alpha=.075+.20*fres+.51*ink+.14*glint;gloss=.24;trans=.3;
+    c=mix(glass,vec3(.24,.17,.10),ink);alpha=.075+.20*fres+.51*ink+.14*glint;alpha*=uWingShare;gloss=.24;trans=.3;
   }else{
     if(uShadowPass>.5){color=vec4(1.);return;}
     if(kind==16||kind==17){c=mix(vec3(.72,.70,.66),vec3(.96,.955,.91),variation);trans=.48;}
@@ -323,11 +327,14 @@ void main(){
     if(kind==3||kind==4)c=mix(vec3(.21,.31,.119),vec3(.41,.48,.20),.25+.35*uv.y+.15*cos(uv.x*58.));
     if(kind==9){
       if(variation>3.5)c=mix(vec3(.40,.345,.27),vec3(.88,.81,.67),variation-4.);
-      else c=side>.5?mix(vec3(.28,.205,.115),vec3(.84,.70,.42),variation):mix(vec3(.24,.33,.42),vec3(.72,.82,.84),variation);
+      else c=side>.5?mix(vec3(.28,.205,.115),vec3(.84,.70,.42),variation):mix(vec3(.31,.34,.43),vec3(.77,.80,.87),variation);
       c*=.88+.12*uv.y;trans=.56;
     }
   }
   if(dot(n,v)<0.)n=-n;
+#ifdef IN_MEADOW
+  alpha*=uFade;
+#endif
   color=vec4(lit(c,n,world,gloss,trans),alpha);
 }`;
 

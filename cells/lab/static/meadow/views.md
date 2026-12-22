@@ -66,7 +66,9 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 
 ![Tilted: `tilt=45`: swung halfway down, looking across the flowers, their stems showing](v-tilt-45.jpg)
 ![Across the flowers at dusk: `tilt=65&time=dusk`: near flowers soft in front, the far ones soft behind](v-tilt-dusk.jpg)
-![A butterfly from the side: `tilt=75&follow=butterfly`, through a narrow lens. The insects are flat drawings made to be seen from above: a butterfly passes, a bee does not](v-tilt-butterfly.jpg)
+![A honeybee from the side: `tilt=35&follow=bee`: solid close to, its feet on the petals](v-tilt-bee.jpg)
+![A common blue from the side: `tilt=60&follow=blue`: its body, legs and raised wings](v-tilt-blue.jpg)
+![A butterfly from the side: `tilt=75&follow=butterfly`, through a narrow lens. A common blue, solid: the pattern under its wings, its feet on the petals](v-tilt-butterfly.jpg)
 
 ## The wind
 
