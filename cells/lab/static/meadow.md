@@ -93,7 +93,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
   - A shadow cast by a leaf is not black: it is lit green by the light coming through the leaf.
   - Deep in the plants the light is green, bounced between them, so the gaps are dark but not black.
   - A thin leaf or petal lit from behind glows in its own colour, and a thin thing is lit a little round its edge.
-  - A petal is thinner than a leaf. What shades it is mostly another petal, so a part of the sun comes through, and some light comes up through it from the sunlit green below: a white cosmos in the shade is about a third as bright as one in the sun, not slate grey.
+  - A petal is thinner than a leaf. What shades it is mostly another petal, so a part of the sun comes through, and some light comes up through it from the sunlit green below: a white cosmos in the shade is about two fifths as bright as one in the sun, not slate grey.
 - **Exposure and colour:**
   - The brightest light is held back by its brightness, not channel by channel, so a white petal in full sun keeps its veins and a pink one its pink. Then a filmic curve, a touch less saturation than the paint (air, glare), and the blacks lifted a little and greenish, like a print.
   - The corners fall off by at most a fifth of the light, as in a lens.
