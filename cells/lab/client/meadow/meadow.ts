@@ -36,6 +36,8 @@ export interface Meadow {
 
 // linear-light colours (the renderer tone-maps)
 const lin = (hex: number): V3 => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255].map((c) => Math.pow(c, 2.2)) as V3;
+/** root, middle (a control point), tip */
+type Curve = [V3, V3, V3];
 const mix3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const vary = (c: V3, r: Rand, k: number): V3 => { const f = 1 + (r() - .5) * k; return [c[0] * f, c[1] * f * (1 + (r() - .5) * k * .3), c[2] * f]; };
 
@@ -230,12 +232,25 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
     if (!muted) { heads.push(...v); census[SPECIES_NAMES[species]]++; }
   };
   const up = (lean: number, az: number): V3 => { const s = Math.sin(lean); return [Math.cos(az) * s, Math.sin(az) * s, Math.cos(lean)]; };
-  /** a stem from R to T, bowed a little to one side */
-  const stem = (R: V3, T: V3, width: number, pl: number[], bow = .15) => {
-    const a = r() * Math.PI * 2, L = Math.hypot(T[0] - R[0], T[1] - R[1], T[2] - R[2]) * bow * r();
-    const M: V3 = [(R[0] + T[0]) / 2 + Math.cos(a) * L, (R[1] + T[1]) / 2 + Math.sin(a) * L, (R[2] + T[2]) / 2];
+  /** a number of a place's own, 0 … 1 (k: which): for shaping a thing without disturbing the draws that lay the rest out */
+  const own = (P: V3, k: number) => { const s = Math.sin(P[0] * 127.1 + P[1] * 311.7 + P[2] * 74.7 + k * 19.19) * 43758.5453; return s - Math.floor(s); };
+  /** a stem from R to T, bowed to one side; coming into a head's back the way the head faces (n), if it bears one. It
+   *  gives back its curve, for what grows on it */
+  const stem = (R: V3, T: V3, width: number, pl: number[], bow = .15, n?: V3): Curve => {
+    const a = r() * Math.PI * 2, H = Math.hypot(T[0] - R[0], T[1] - R[1], T[2] - R[2]), L = H * bow * r();
+    let M: V3 = [(R[0] + T[0]) / 2 + Math.cos(a) * L, (R[1] + T[1]) / 2 + Math.sin(a) * L, (R[2] + T[2]) / 2];
+    if (n) {
+      const e = Math.max(n[2], .3), k = H * (.24 + .2 * e) / Math.hypot(n[0], n[1], e);
+      M = mix3(M, [T[0] - n[0] * k, T[1] - n[1] * k, T[2] - e * k], .8);
+    }
+    M[2] = Math.max(M[2], .003);
     blade(R, M, T, width, STEM, vary(GREENS.stem, r, .3), pl);
+    return [R, M, T];
   };
+  /** a point on a curve */
+  const on = ([R, M, T]: Curve, s: number) => [0, 1, 2].map((i) => (1 - s) * (1 - s) * R[i] + 2 * s * (1 - s) * M[i] + s * s * T[i]) as V3;
+  /** a leaf's stalk: up out of the ground, then over to where the leaf is */
+  const stalk = (R: V3, T: V3): V3 => { const b = (T[2] - R[2]) * .35, a = own(T, 1) * 6.283; return [R[0] + (T[0] - R[0]) * .3 + Math.cos(a) * b, R[1] + (T[1] - R[1]) * .3 + Math.sin(a) * b, R[2] + (T[2] - R[2]) * .68]; };
   /** a point along a stem's straight line (for leaves and branches off it) */
   const along = (R: V3, T: V3, s: number): V3 => [R[0] + (T[0] - R[0]) * s, R[1] + (T[1] - R[1]) * s, R[2] + (T[2] - R[2]) * s];
   /** a needle burst: thin blades fanned out from a point, up and outward, each drooping by its length */
@@ -271,18 +286,18 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   scatter('clover', 2400, dClover, .9, (x, y) => {
     const pl = plant(x, y, 2.5), h = .015 + .06 * r(), lean = .5 * r(), a = r() * Math.PI * 2;
     const T: V3 = [x + Math.cos(a) * h * lean, y + Math.sin(a) * h * lean, h];
-    blade([x, y, 0], along([x, y, 0], T, .5), T, .0012, STEM, vary(GREENS.stem, r, .3), pl);
+    blade([x, y, 0], stalk([x, y, 0], T), T, .0012, STEM, vary(GREENS.stem, r, .3), pl);
     const rot = r() * Math.PI * 2, len = .012 + .012 * r(), col = vary(here(mix3(GREENS.clover, GREENS.blue, .4 * r()), x, y), r, .4);
     for (let k = 0; k < 3; k++) leaf(T, rot + k * Math.PI * 2 / 3 + (r() - .5) * .3, .1 + .4 * r(), len * (.9 + .2 * r()), .5 * r(), .2 + .35 * r(), CLOVER, col, pl);
   }, true);
   scatter('lobed', 260, dClover, .6, (x, y) => {
     const pl = plant(x, y, 2), h = .02 + .09 * r(), T: V3 = [x + (r() - .5) * .03, y + (r() - .5) * .03, h];
-    blade([x, y, 0], along([x, y, 0], T, .5), T, .0018, STEM, vary(GREENS.stem, r, .3), pl);
+    blade([x, y, 0], stalk([x, y, 0], T), T, .0018, STEM, vary(GREENS.stem, r, .3), pl);
     leaf(T, r() * Math.PI * 2, (r() - .5) * .4, .03 + .03 * r(), -.15 + .5 * r(), .1, LOBED, vary(here(mix3(GREENS.blue, GREENS.sage, .7 * r()), x, y), r, .3), pl);
   }, true);
   scatter('toothed', 90, dToothed, 1.8, (x, y) => {
     const pl = plant(x, y, 2), h = .035 + .06 * r(), T: V3 = [x + (r() - .5) * .04, y + (r() - .5) * .04, h], rot = r() * Math.PI * 2, len = .014 + .012 * r();
-    blade([x, y, 0], along([x, y, 0], T, .5), T, .0015, STEM, vary(mix3(GREENS.stem, GREENS.seed, .5 * r()), r, .3), pl);
+    blade([x, y, 0], stalk([x, y, 0], T), T, .0015, STEM, vary(mix3(GREENS.stem, GREENS.seed, .5 * r()), r, .3), pl);
     const col = vary(here(mix3(GREENS.clover, GREENS.fresh, .1 + .4 * r()), x, y), r, .3);
     for (let k = 0; k < 3; k++) leaf(T, rot + (k - 1) * 1.75 + (r() - .5) * .25, .1 + .3 * r(), len * (k === 1 ? 1.1 : .95), .15 + .3 * r(), .2 + .3 * r(), TOOTHED, col, pl);
   }, true);
@@ -334,14 +349,14 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   scatter('sprig', 70, dSprig, 1, (x, y) => {
     const pl = plant(x, y, 1.4), az = r() * Math.PI * 2, L = .12 + .14 * r(), col = vary(here(mix3(GREENS.clover, GREENS.fresh, .6 * r()), x, y), r, .25);
     const R: V3 = [x, y, 0], T: V3 = [x + Math.cos(az) * L, y + Math.sin(az) * L, .04 + .12 * r()];
-    const M: V3 = [x + Math.cos(az) * L * .3, y + Math.sin(az) * L * .3, T[2] * 1.4];
+    // (the rib curving off to one side; the leaflets in pairs, or on some plants one by one, not quite evenly, a few still small)
+    const side_ = (own(T, 1) - .5) * .55 * L, step = own(T, 2) < .5 ? .031 : 0, M: V3 = [x + Math.cos(az) * L * .4 - Math.sin(az) * side_, y + Math.sin(az) * L * .4 + Math.cos(az) * side_, T[2] * 1.4];
     blade(R, M, T, .0016, STEM, vary(GREENS.stem, r, .3), pl);
-    const q = (s: number): V3 => [0, 1, 2].map((i) => (1 - s) * (1 - s) * R[i] + 2 * s * (1 - s) * M[i] + s * s * T[i]) as V3;
     for (let s = .16; s < .97; s += .062) {
-      const P = q(s), ll = .02 * (1.2 - s) + .007;
-      for (const side of [-1, 1]) leaf(P, az + side * (1.15 + .3 * r()), .2 + .3 * r(), ll * (.9 + .2 * r()), .3 * r(), .15 + .25 * r(), LANCE, col, pl);
+      const at = on([R, M, T], s), ll = .02 * (1.2 - s) + .007, way = Math.atan2((1 - s) * (M[1] - y) + s * (T[1] - M[1]), (1 - s) * (M[0] - x) + s * (T[0] - M[0]));
+      for (const side of [-1, 1]) leaf(on([R, M, T], Math.min(.99, s + (side > 0 ? step : 0) + (own(at, side) - .5) * .024)), way + side * (.95 + .5 * r()), .2 + .3 * r(), ll * (.9 + .2 * r()) * (own(at, side + 5) < .1 ? .5 : 1), .3 * r(), .15 + .25 * r(), LANCE, col, pl);
     }
-    leaf(T, az, .1, .013, .2, .2, LANCE, col, pl);
+    leaf(T, Math.atan2(T[1] - M[1], T[0] - M[0]), .1, .013, .2, .2, LANCE, col, pl);
   });
 
   // ── flowers ──
@@ -352,7 +367,8 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   const flowerPlant = (x: number, y: number, species: number, h: number, size: number, heads_: number, leafKind: number) => {
     const pl = plant(x, y, 1), cols = PETALS[species], hue = cols[Math.floor(r() * cols.length)];
     const R: V3 = [x, y, 0], fork: V3 = [x + (r() - .5) * .03, y + (r() - .5) * .03, h * (.45 + .2 * r())];
-    if (heads_ > 1) stem(R, fork, .0035, pl, .08);
+    // (its main stem's curve: the leaves grow on it)
+    let main: Curve | null = heads_ > 1 ? stem(R, fork, .0036, pl, .3) : null;
     for (let k = 0; k < heads_; k++) {
       // (a head crowding one already there, at about its height, leans its stem another way; failing that it stands
       // clear above or below it, as flowers jostling for the light do)
@@ -375,7 +391,7 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
       const lean = q1 < .5 ? .06 + .26 * q3 : q1 < (heavy ? .86 : .94) ? .34 + .42 * q3 : .8 + .5 * q3;
       const n = up(lean, q2 < .55 ? SUN_AZ + (q4 - .5) * 1.4 : a + (q4 - .5));
       const base: V3 = [C[0] - n[0] * .004, C[1] - n[1] * .004, C[2] - n[2] * .004];
-      stem(from, base, .0028, pl);
+      { const c = stem(from, base, .003, pl, .15, n); main ??= c; }
       head(C, n, hs, species, pl, hue);
       if (species === COSMOS && r() < .5) {   // (a bud beside it)
         const b: V3 = [C[0] + (r() - .5) * .08, C[1] + (r() - .5) * .08, hh * (.85 + .1 * r())];
@@ -383,9 +399,8 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
       }
     }
     // leaves on the stem
-    const top: V3 = heads_ > 1 ? fork : [x, y, h];
-    if (leafKind === THREAD || leafKind === FEATHER) for (let s = .2; s < .92; s += .17) fronds(along(R, top, s), 2 + Math.floor(2 * r()), (.06 + .045 * r()) * (1.15 - .5 * s), leafKind, here(mix3(GREENS.fresh, GREENS.grass, .3 + .5 * r()), x, y), pl, .45);
-    else for (let k = 0; k < 2 + Math.floor(3 * r()); k++) leaf(along(R, top, .1 + .5 * r()), r() * Math.PI * 2, .1 + .4 * r(), .022 + .028 * r(), .3 * r(), .3, leafKind, vary(mix3(GREENS.stem, GREENS.deep, .5), r, .3), pl);
+    if (leafKind === THREAD || leafKind === FEATHER) for (let s = .2; s < .92; s += .17) fronds(on(main!, .2 + (s - .2) * .8), 2 + Math.floor(2 * r()), (.06 + .045 * r()) * (1.15 - .5 * s), leafKind, here(mix3(GREENS.fresh, GREENS.grass, .3 + .5 * r()), x, y), pl, .45);
+    else for (let k = 0; k < 2 + Math.floor(3 * r()); k++) leaf(on(main!, .1 + .5 * r()), r() * Math.PI * 2, .1 + .4 * r(), .022 + .028 * r(), .3 * r(), .3, leafKind, vary(mix3(GREENS.stem, GREENS.deep, .5), r, .3), pl);
   };
   scatter('cosmos', 14, dPink, 2.2, (x, y) => flowerPlant(x, y, COSMOS, .34 + .3 * r(), .036, 1 + Math.floor(r() * 2.4), THREAD));
   scatter('golden', 16, dGold, 2, (x, y) => flowerPlant(x, y, GOLDEN, .22 + .25 * r(), .022, 1 + Math.floor(r() * 2), LANCE));
@@ -394,17 +409,19 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   scatter('chamomile', 12, dWhite, 1.8, (x, y) => flowerPlant(x, y, CHAMOMILE, .2 + .2 * r(), .011, 2 + Math.floor(r() * 4), FEATHER));
   // clusters: forget-me-nots (a domed head of small blue flowers) and white sprays (loose branching florets)
   const cluster = (x: number, y: number, species: number, h: number, n: number, radius: number, size: number, branches: number) => {
-    const pl = plant(x, y, 1.1), R: V3 = [x, y, 0];
+    const pl = plant(x, y, 1.1), R: V3 = [x, y, 0]; let trunk: Curve | null = null;
     for (let b = 0; b < branches; b++) {
       const a = r() * Math.PI * 2, off = branches > 1 ? radius * (.6 + 1.2 * r()) : 0;
       const C: V3 = [x + Math.cos(a) * off, y + Math.sin(a) * off, h * (.8 + .3 * r())];
-      stem(R, C, .0022, pl);
+      // (the first from the root, the others branching off it partway up; each opening into its spray from a little below)
+      const hub: V3 = [C[0], C[1], C[2] - radius * .7], c = stem(trunk ? on(trunk, .3 + .4 * own(C, 1)) : R, hub, trunk ? .0017 : .0024, pl, .3); trunk ??= c;
       for (let k = 0; k < n; k++) {
         const t = r() * Math.PI * 2, d = radius * Math.sqrt(r()), F: V3 = [C[0] + Math.cos(t) * d, C[1] + Math.sin(t) * d, C[2] + .012 * (1 - d / radius) - .004];
-        blade(C, along(C, F, .5), F, .0008, STEM, vary(GREENS.stem, r, .3), pl);
+        const w = (own(F, 1) - .5) * .5, A: V3 = [hub[0] + (F[0] - hub[0]) * .5 - (F[1] - hub[1]) * w, hub[1] + (F[1] - hub[1]) * .5 + (F[0] - hub[0]) * w, hub[2] + (F[2] - hub[2]) * .4];
+        blade(hub, A, F, .0008, STEM, vary(GREENS.stem, r, .3), pl);
         head(F, up(.25 * r() + .6 * d / radius, t), size * (.8 + .4 * r()), species, pl);
       }
-      leaf(along(R, C, .3 + .3 * r()), r() * Math.PI * 2, .3, .03 + .02 * r(), .2, .3, LANCE, vary(here(mix3(GREENS.clover, GREENS.blue, .5), x, y), r, .3), pl);
+      leaf(on(c, .3 + .3 * r()), r() * Math.PI * 2, .3, .03 + .02 * r(), .2, .3, LANCE, vary(here(mix3(GREENS.clover, GREENS.blue, .5), x, y), r, .3), pl);
     }
   };
   // (in a damp hollow forget-me-nots run together into a carpet: more heads to a spray, wider)

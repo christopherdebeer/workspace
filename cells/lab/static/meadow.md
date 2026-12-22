@@ -25,16 +25,18 @@ A wild meadow seen from straight above, as if standing in it and looking down at
   - **forget-me-nots:** domed heads of small sky-blue flowers, each with a yellow eye in a white ring;
   - **white sprays:** loose branching florets.
 - **Ground cover:**
-  - **clover**, a carpet of three-leaflet leaves, most with a pale arch across each leaflet: bold on some, faint on others;
+  - **clover**, a carpet of three-leaflet leaves. About half the plants have a pale arch across each leaflet: the same on every leaf of a plant and much alike through a patch, since a patch is mostly one plant creeping;
   - **lady's mantle:** round leaves pleated like a fan, scalloped;
   - **strawberries:** three toothed leaflets, quilted between their veins;
-  - **vetch:** an arching rib with pairs of leaflets;
-  - **yarrow:** feathers, cut and cut again;
+  - **vetch:** a rib that arches and curves off to one side, its leaflets in pairs or, on some plants, one by one;
+  - **yarrow:** feathers whose side leaflets differ in length and curve toward the tip, each cut again;
   - **rosettes** flat on the ground: plantain, ribbed from end to end, and dandelion, its teeth pointing back. Nothing low grows under them;
   - **grass**, single blades twisting a little along their length, and in **tussocks**, fine blades arching over all round, some with stalks of grass in seed;
   - **pine seedlings:** a few tufts of fine bright needles;
   - **last year's stalks**, bleached, lying about under it all.
-- **No one green:** whole stretches are yellower or bluer than others, with patches within them, and each plant and leaf differs a little. One leaf in fifteen or so is going yellow from its edge, one in ten is nibbled, and some blades of grass have dried.
+- **No one green:** whole stretches are yellower or bluer than others, with patches within them, and each plant and leaf differs a little. One leaf in ten is yellowing in blotches, from its tip or one side, its veins staying green longest, and browning where it began; about as many have been bitten into from the edge, and some blades of grass have dried.
+- **Stems** taper, darken toward the foot (some flushed red there) and are ribbed and downy close to. Each curves over into the back of its flower the way the flower faces, and the leaves grow on that curve. In the white sprays and forget-me-nots the side stems branch off the first partway up.
+- **No two leaves alike:** each is a little wider or narrower than its pattern, bent to one side and twisted.
 - **Which way they face:** about half the heads look up, leaning a little the way the stem leans or toward the sun. A third tilt well over, and a few nod far to one side, the heavy heads on long stems most often. From above, a tilted head is an oval.
 - **Their age:** no two heads are alike.
   - Every head is a little irregular: one side's petals a little longer, each petal its own length, width and angle, and the odd one bitten at the edge.

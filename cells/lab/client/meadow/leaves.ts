@@ -36,6 +36,8 @@ float vnoise(vec2 p) {
 float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .5; } return s; }
 float gauss(float x) { return exp(-x * x); }
 float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
+// (one that thins, from wa thick to wb)
+float twig(vec2 p, vec2 a, vec2 b, float wa, float wb) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0., 1.); return length(p - a - d * t) - mix(wa, wb, t); }
 float kind, sd;
 
 // how far outside the leaf (less than 0: inside), in its lengths
@@ -71,18 +73,33 @@ float outline(vec2 q) {
     return oval(vec2(q.x / .96, q.y), .52, .385, .62) - .03 * tooth * smoothstep(.22, .4, q.x) + wob * .015;
   }
   if (kind < 6.5) {
-    // (feather: side leaflets each cut again)
-    float s = along(q, .5) * 21. + sdy, f = (fract(s) - .5) / 21., L = .2 * pow(max(sin(3.14159 * pow(clamp(q.x, 0., 1.), .8)), 0.), .75) * (.82 + .3 * hash11(floor(s)));
-    float t = clamp(y / max(L, 1e-3), 0., 1.), g = (fract((y - abs(f) * .9) / .021 + hash11(floor(s) + 3.)) - .5) * .021;
-    float d = min(abs(f) - .0045 * (1.2 - t), max(abs(g) - .0045 * (1.1 - abs(f) * 22.), abs(f) - .021 * (1. - t * .7) * (.6 + .7 * hash11(floor((y - abs(f) * .9) / .021 + 9.) + floor(s) * 7.))));
-    return min(max(d, (y - L) * .7), max(y - .007 * (1.3 - q.x), max(-q.x, q.x - .97)));
+    // (feather: side leaflets, no two the same length or quite evenly set, curving on toward the tip, each cut again)
+    float d = max(y - .0052 * (1.35 - q.x), max(-q.x, q.x - .97)); vec2 p = vec2(q.x, y);
+    for (float i = 0.; i < 18.; i++) {
+      float h = hash11(i * 2.7 + sdy * 3.), g = hash11(i * 5.1 + sdy * 7. + 2.), x = .05 + .051 * i + .026 * (h - .5);
+      float L = .2 * pow(max(sin(3.14159 * pow(x, .8)), 0.), .7) * (.66 + .6 * g), a = mix(1.3, .7, x) + (h - .5) * .35;
+      vec2 b = vec2(x, 0), k = b + vec2(cos(a + .22), sin(a + .22)) * L * .5, e = k + vec2(cos(a - .22), sin(a - .22)) * L * .5;
+      if (length(p - k) > L * .85 + .02) continue;
+      d = min(d, min(twig(p, b, k, .0044, .0036), twig(p, k, e, .0036, .0014)));
+      for (float j = 0.; j < 5.; j++) {
+        float t = .22 + .17 * j + .06 * (hash11(j * 3.3 + i + sdy) - .5), l = L * .3 * (1.15 - t * .75) * (.6 + .7 * hash11(j + i * 7. + sdy * 2.)) + .006, u = a + (t < .5 ? .22 : -.22);
+        vec2 m = t < .5 ? mix(b, k, t * 2.) : mix(k, e, t * 2. - 1.);
+        d = min(d, min(twig(p, m, m + vec2(cos(u + .7), sin(u + .7)) * l, .0042, .0018), twig(p, m, m + vec2(cos(u - .75), sin(u - .75)) * l, .0042, .0018)));
+      }
+    }
+    return d;
   }
-  // (thread: a few branches, each forked)
-  float d = max(y - .0075 * (1.3 - q.x), max(-q.x, q.x - .93));
-  for (float i = 0.; i < 6.; i++) {
-    float h = hash11(i * 3.1 + sdy), a = .62 + .3 * h, L = (.36 - .038 * i) * (.8 + .4 * h); vec2 p = vec2(q.x, y), b = vec2(.2 + .125 * i + .05 * hash11(i + sdy * 2.), 0), e = b + vec2(cos(a), sin(a)) * L;
-    d = min(d, seg(p, b, e) - .0062);
-    for (float j = 0.; j < 2.; j++) { vec2 m = mix(b, e, .38 + .28 * j); float l = L * (.5 - .14 * j); d = min(d, min(seg(p, m, m + vec2(cos(a + .6), sin(a + .6)) * l), seg(p, m, m + vec2(cos(a - .5), sin(a - .5)) * l)) - .0055); }
+  // (thread: branches that curve as they go, unevenly set, each forked and some forked again)
+  float d = max(y - .0075 * (1.12 - q.x), max(-q.x, q.x - .9)); vec2 p = vec2(q.x, y);
+  for (float i = 0.; i < 7.; i++) {
+    float h = hash11(i * 3.1 + sdy), g = hash11(i + sdy * 2.), a = .5 + .5 * h, L = (.37 - .036 * i) * (.65 + .6 * g), way = (hash11(i * 7.7 + sdy) - .35) * .6;
+    vec2 b = vec2(.15 + .115 * i + .07 * g, 0), k = b + vec2(cos(a), sin(a)) * L * .5, e = k + vec2(cos(a - way), sin(a - way)) * L * .5;
+    d = min(d, min(twig(p, b, k, .0066, .0048), twig(p, k, e, .0048, .0014)));
+    for (float j = 0.; j < 3.; j++) {
+      float u = hash11(j * 2.3 + i * 5. + sdy), l = L * (.52 - .13 * j) * (.6 + .7 * u), t = (mod(i + j, 2.) < .5 ? .55 : -.5) * (.8 + .5 * u); vec2 m = j < 1. ? mix(b, k, .55 + .4 * u) : mix(k, e, .28 * j - .1 + .2 * u), f = m + vec2(cos(a + t), sin(a + t)) * l;
+      d = min(d, twig(p, m, f, .005, .0014));
+      if (u > .4) { vec2 c = mix(m, f, .5); d = min(d, twig(p, c, c + vec2(cos(a - t * .5), sin(a - t * .5)) * l * .5, .0038, .0012)); }
+    }
   }
   return d;
 }

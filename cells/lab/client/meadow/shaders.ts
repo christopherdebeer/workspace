@@ -171,7 +171,7 @@ void main() {
   side = length(side) < 1e-3 ? vec3(1, 0, 0) : normalize(side);
   // (a blade of grass twists a little along its length, its own way)
   if (kind < .5) { float tw = (fract(aT.w * 7.3) - .5) * 2.6 * s; side = side * cos(tw) + cross(side, tg) * sin(tw); }
-  float taper = kind < .5 ? 1. - pow(s, 1.6) * .96 : kind < 1.5 ? 1. - .35 * s : 1. - s * s * .9;
+  float taper = kind < .5 ? 1. - pow(s, 1.6) * .96 : kind < 1.5 ? 1.3 - .75 * s + .12 * s * s : 1. - s * s * .9;
   float w = aR.w * taper, px = pixAt(P.z) * .8;
   // (a blade thinner than a pixel is drawn a pixel wide and that much fainter: its coverage)
   vAlpha = clamp(w / px, .15, 1.);
@@ -201,6 +201,15 @@ void main() {
     alb = mix(alb, vec3(.36, .29, .11), max(dry * .85, smoothstep(.72, 1., vS) * step(.55, h) * .75));
     alb = mix(alb * mix(.55, 1., smoothstep(0., .4, vS)), vec3(.2, .22, .08), .35 * (1. - smoothstep(0., .22, vS)));
   } else if (vKind > 1.5) alb *= mix(.8, 1.15, vS);
+  else {
+    // (a stem: darker toward its foot, and on some plants flushed red there; paler and fresher at the top; ribbed and a
+    // little mottled, seen close, and downy at its edges, where the light catches)
+    float wide = 2. / max(fwidth(vSide), 1e-3), h = fract(vSeed * 13.7);
+    alb *= mix(.62, 1.22, smoothstep(0., .9, vS)) * (.86 + .28 * vnoise(vec2(vS * 23., vSeed * 91.)));
+    alb = mix(alb, vec3(.2, .06, .05), smoothstep(.5, 1., h) * .42 * (1. - smoothstep(.05, .75, vS)));
+    alb *= 1. + (.16 * sin(vSide * 11. + vSeed * 40.)) * smoothstep(5., 14., wide);
+    alb = mix(alb, alb * 1.3 + vec3(.05, .06, .035), pow(abs(vSide), 5.) * .7 * smoothstep(3., 9., wide));
+  }
   alb = mix(alb, alb * 1.5 + vec3(.03, .04, .02), clamp(vGust, 0., 1.) * .6);
   vec3 c = shade(alb, n, vW, vKind > .5 && vKind < 1.5 ? .2 : .6, .6);
   o = vec4(tonemap(c), vAlpha);
@@ -210,21 +219,25 @@ void main() {
 export const LEAF_VS = HEAD + LEAF_WIDTH_GLSL + `
 in vec2 aV;      // x: along (0 … 1), y: across (-.5 … .5)
 in vec4 aA, aB, aC, aP;
-out vec3 vW, vN, vT1, vT2, vCol; out vec2 vUV; out float vGust; flat out float vKind; flat out float vSeed;
+out vec3 vW, vN, vT1, vT2, vCol; out vec2 vUV; out float vGust; flat out float vKind; flat out float vSeed; flat out vec2 vPlant;
+// (no two from one map quite alike: how wide it is, how far it bends to one side, how much it twists)
+vec3 its;
 // the leaf's surface at mesh point q, before the wind
 vec3 leafAt(vec2 q, vec3 f, vec3 rt, vec3 up, float kind) {
-  float u = kind > .5 && kind < 1.5 ? q.x - .5 : q.x, v = q.y * leafWidth(kind);
+  float u = kind > .5 && kind < 1.5 ? q.x - .5 : q.x, v = q.y * leafWidth(kind) * its.x;
   float rr = kind > .5 && kind < 1.5 ? length(vec2(u, v)) : u;
-  return aA.xyz + (f * u + rt * v + up * (-aB.z * rr * rr + aB.w * abs(v))) * aB.y;
+  return aA.xyz + (f * u + rt * (v + its.y * u * u) + up * (-aB.z * rr * rr + aB.w * abs(v) + its.z * u * v)) * aB.y;
 }
 vec3 leafSway(vec3 P) { return P + sway(aP, P.z); }
 void main() {
   float kind = floor(aC.w), az = aA.w, el = aB.x, len = aB.y, curl = aB.z, fold = aB.w;
   vec3 f = vec3(cos(az) * cos(el), sin(az) * cos(el), sin(el));
   vec3 rt = normalize(cross(f, vec3(0, 0, 1))), up = cross(rt, f);
-  float u = kind > .5 && kind < 1.5 ? aV.x - .5 : aV.x, v = aV.y * leafWidth(kind);
+  float sd = fract(aC.w), round = kind < .5 || (kind > .5 && kind < 1.5) || (kind > 4.5 && kind < 5.5) ? 1. : 0.;
+  its = vec3(mix(.76, .86, round) + mix(.48, .28, round) * hash11(sd * 311. + kind), (hash11(sd * 127. + 3.) - .5) * mix(.62, .12, round), (hash11(sd * 211. + 6.) - .5) * mix(1.5, .5, round));
+  float u = kind > .5 && kind < 1.5 ? aV.x - .5 : aV.x, v = aV.y * leafWidth(kind) * its.x;
   vec3 P = leafAt(aV, f, rt, up, kind);
-  float dA = kind > .5 && kind < 1.5 ? -2. * curl * u : -2. * curl * u, dC = fold * sign(v) - (kind > .5 && kind < 1.5 ? 2. * curl * v : 0.);
+  float dA = -2. * curl * u + its.z * v, dC = fold * sign(v) + its.z * u - (kind > .5 && kind < 1.5 ? 2. * curl * v : 0.);
   vec3 n = normalize(up - f * dA - rt * dC);
   vec2 t = swayTilt(aP, P.z);
   P = leafSway(P);
@@ -237,13 +250,13 @@ void main() {
     P = mix(P, Pc, uMorph);
   }
   vGust = frontsAt(aP.xy).x * smoothstep(.0, .15, P.z) / sqrt(aP.w);
-  vW = P; vN = n; vT1 = normalize(f + up * dA); vT2 = cross(vT1, n); vCol = aC.rgb; vUV = aV; vKind = kind; vSeed = fract(aC.w);
+  vW = P; vN = n; vPlant = vec2(hash12(floor(aP.xy * 4096.)), vnoise(aP.xy * 2.3 + 40.)); vT1 = normalize(f + up * dA + rt * 2. * its.y * u); vT2 = cross(vT1, n); vCol = aC.rgb; vUV = aV; vKind = kind; vSeed = fract(aC.w);
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
 export const LEAF_FS = HEAD + LIGHT + `
 uniform mediump sampler2DArray uLeafA, uLeafB;   // (leaves.ts)
-in vec3 vW, vN, vT1, vT2, vCol; in vec2 vUV; in float vGust; flat in float vKind; flat in float vSeed;
+in vec3 vW, vN, vT1, vT2, vCol; in vec2 vUV; in float vGust; flat in float vKind; flat in float vSeed; flat in vec2 vPlant;   // (vPlant: the plant's own luck, and its patch's)
 out vec4 o;
 void main() {
   // (which leaf it is: one of its kind's two, or its mirror image; and its own luck)
@@ -254,7 +267,8 @@ void main() {
   vec2 px = fwidth(at.xy) * vec2(${LEAF_MAP[0]}., ${LEAF_MAP[1]}.); float far = smoothstep(1.2, 3., max(px.x, px.y));
   float a = A.a;
   if (h3 > .9 && vKind != 3. && vKind < 5.5) {   // (one in ten or so nibbled)
-    vec2 c = vec2(.35 + .55 * h1, flip * (.2 + .25 * h2)); a = min(a, .5 + (length(vec2(vUV.x - c.x, vUV.y - c.y) * vec2(1., .8)) - .07 - .1 * h2 + .012 * sin(atan(vUV.y - c.y, vUV.x - c.x) * 9.)) * 8.);
+    // (from its edge in: bites run together)
+    vec2 c = vec2(.3 + .5 * h2, flip * (.36 + .1 * hash11(vSeed * 31.))); a = min(a, .5 + (length((vUV - c) * vec2(1., .85)) - .06 - .12 * hash11(vSeed * 71.) + .07 * (vnoise(vUV * 17. + vSeed * 50.) - .5)) * 8.);
   }
   float alpha = mix(clamp((a - .5) / max(fwidth(a), 1e-3) + .5, 0., 1.), min(A.b, smoothstep(.2, .5, a) + step(5.5, vKind)), far);
   if (uShadowPass > .5) { if (alpha < .5) discard; o = vec4(1); return; }
@@ -262,13 +276,23 @@ void main() {
   vec4 B = texture(uLeafB, at); vec2 sl = (A.xy * 2. - 1.) * vec2(1., flip);
   vec3 alb = vCol * (.62 + .76 * B.b) * (.82 + .36 * h2);
   alb = mix(alb, alb * 1.25 + vec3(.03, .05, .012), B.r * .75);                  // (veins paler)
-  // (the clover's arch: bold on some, faint on others, none on a few; the dandelion's rib, flushed at its foot)
-  float bold = vKind < .5 ? smoothstep(.1, .6, h3) * .85 : .6;
-  alb = mix(alb, vKind > 3.5 && vKind < 4.5 ? mix(vec3(.3, .1, .07), vec3(.36, .42, .16), smoothstep(.05, .5, vUV.x)) : vec3(.27, .42, .19), B.g * bold);
-  // (growing old, from the margin in: yellow, then brown at the very edge)
-  float old = smoothstep(.93, 1., h1) * .9 + .06, rim = 1. - B.a;
-  alb = mix(alb, vec3(.42, .36, .05) * (.6 + .8 * B.b), old * smoothstep(.95 - old, 1.35 - old * .6, rim + (B.b - .5) * 1.7) * step(vKind, 5.5));
-  alb = mix(alb, vec3(.16, .085, .03), smoothstep(.55, .95, old) * smoothstep(.72, .95, rim + (B.b - .5) * .5) * .8 * step(vKind, 5.5));
+  // (the clover's arch, the same on every leaf of a plant and much alike through a patch, which is mostly one plant
+  // creeping: bold in a few, faint in more, none in about half, and high or low on the leaflet; the dandelion's rib,
+  // flushed at its foot)
+  float bold = .6, mk = B.g;
+  if (vKind < .5) {
+    vec2 g = vec2((vPlant.x - .5) * .26, 0.); mk = textureGrad(uLeafB, at + vec3(g, 0.), dFdx(at.xy), dFdy(at.xy)).g * smoothstep(0., .12, B.a);
+    bold = smoothstep(.45, .8, vPlant.y * .75 + vPlant.x * .35) * (.35 + .4 * vPlant.x);
+  }
+  alb = mix(alb, vKind > 3.5 && vKind < 4.5 ? mix(vec3(.3, .1, .07), vec3(.36, .42, .16), smoothstep(.05, .5, vUV.x)) : alb * .5 + vec3(.13, .22, .1), mk * bold);
+  // (growing old: from the tip, or from one side, in blotches between the veins, which keep their green longest; the
+  // furthest gone yellow right through, and browning where it began)
+  if (vKind < 5.5 && h1 > .9) {
+    float old = (h1 - .9) * 10., way = (h2 - .5) * 3.6; vec2 p = vec2(vUV.x - .5, vUV.y * flip);
+    float d = dot(p, vec2(cos(way), sin(way))) + (vnoise(p * 7. + vSeed * 60.) - .5) * .55 + (B.b - .5) * .7 + (1. - B.a) * .12 - B.r * .22, at_ = .62 - 1.25 * old;
+    alb = mix(alb, mix(vec3(.3, .31, .05), vec3(.36, .31, .07), h3) * (.55 + .8 * B.b), smoothstep(at_, at_ + .3, d) * .85);
+    alb = mix(alb, vec3(.15, .085, .035) * (.6 + .8 * B.b), smoothstep(at_ + .5, at_ + .72, d) * .85);
+  }
   alb = mix(alb, alb * 1.4 + vec3(.035, .045, .03), clamp(vGust, 0., 1.) * .55);   // (turned over by a gust: the underside)
   vec3 n = normalize(normalize(vN) - vT1 * sl.x * 1.15 - vT2 * sl.y * 1.15);
   vec3 c = shade(alb, n, vW, vKind > 2.5 && vKind < 3.5 ? 1.1 : (vKind > .5 && vKind < 1.5) || (vKind > 4.5 && vKind < 5.5) ? .3 : .7, .7);
