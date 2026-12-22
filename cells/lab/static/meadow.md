@@ -167,7 +167,7 @@ The meadow is made to be seen from straight above. `tilt` (degrees, up to 80) is
 ![Across the flowers at dusk](meadow/v-tilt-dusk.jpg)
 ![A butterfly from the side](meadow/v-tilt-butterfly.jpg)
 
-`tune` puts three sliders on the screen, for the hour, the exposure and the tilt, and keeps the address in step with them.
+Tap **meadow**, top right, for the hour, the exposure and the tilt (`tune.ts`); tap it again to put them away. The address keeps in step with them, and "as it was" puts them back. `tune` opens the page with them out.
 
 ## The wind
 
@@ -266,6 +266,19 @@ Close to, a honeybee or a butterfly is a solid model (`insect-study/`; `study=in
 - **What it costs:** in a software renderer about a tenth more a frame with a bee close to; not timed on a phone.
 - **Not yet:** the bumblebee and the hoverfly.
 
+### Fungi
+
+They start on the fallen limb of the dead wood study (`feature=deadwood&view=fungi`), and are solid meshes from any height (`fungi.ts`, `fungi-material.ts`).
+
+![Turkey tail and sulphur tuft on a fallen limb](meadow/v-fungi.jpg)
+![The same from overhead](meadow/v-fungi-over.jpg)
+
+- **Turkey tail** in tiers along the flank away from the sun: level fans, whatever the slope they stand on, zoned in brown, ochre and slate, with a pale growing edge and cream pores under.
+- **Sulphur tuft**, a troop from one place: the stems bend out from the bark and then up, tall in the middle and leaning out round the edge; tan in the middle of the cap, sulphur at the rim.
+- **Bonnets**, a few, small and grey-brown, lined where the gills show through.
+- **What they grow on** they are only given places on: a point and which way is out. The same three can go on a stump, a root or the soil.
+- **The limb is older for it:** its torn face has gone grey, and moss covers the cracks along its top. The black dots along the bark's cracks are gone (the relief there tipped right over where a crack was a pixel wide).
+
 ## How it's drawn
 
 - **Drawn from the top down:** insects, flowers, then blades, leaves (the highest first), rocks and the ground, so what is hidden is thrown out by its depth and never lit.
@@ -316,8 +329,8 @@ Close to, a honeybee or a butterfly is a solid model (`insect-study/`; `study=in
 | `study=insects` | Open the side-by-side specimen study. Drag either insect to orbit it. |
 | `feature=terrain` | Compare rocks and foot traffic at the same bend. The controls preserve the camera when switching rock or traffic. |
 | `rock`, `traffic` | In the terrain study, choose `local` (seeded geology), `granite` or `slate`, and `faint`, `worn` or `heavy` traffic. The initial view uses local stone and worn grass. |
-| `feature=deadwood` | A worn track bends past a boulder supporting a forked, fallen branch. Grass lies along the track and clover grows into its edges. |
-| `view` | In either study, open `overhead` (default), `side` or `detail` at the same landmark. Pan, tilt and zoom from any view. |
+| `feature=deadwood` | A worn track bends past a boulder supporting a forked, fallen branch. Grass lies along the track and clover grows into its edges. Moss has the top of the branch, and fungi grow on it (`view=fungi`). |
+| `view` | In either study, open `overhead` (default), `side` or `detail` at the same landmark; with the dead wood, `fungi` too. Pan, tilt and zoom from any view. |
 | `life` | `0`: no insects or seeds |
 | `flower` | `cosmos`, `scarlet`, `golden`, `forget-me-not`, `floret`, `purple` or `chamomile`: start over the best of that kind near by (facing up, in its prime, nothing over it) |
 | `stats` | shows the frames a second, the pixels drawn for each of the page's, and the zoom |
@@ -328,7 +341,7 @@ Close to, a honeybee or a butterfly is a solid model (`insect-study/`; `study=in
 | `time` | `day` (default), `golden`, `dusk`, or the hour, 12 … 22 |
 | `exposure` | `eye`, `flowers`, or stops brighter or darker (−4 … 3; default: the hour's own) |
 | `tilt` | degrees from straight down, 0 (default) … 80 |
-| `tune` | sliders for those three |
+| `tune` | the panel for those three, open from the start |
 | `preview` | the lab index's quiet card |
 
 ![Another meadow](meadow/v-seed7.jpg)

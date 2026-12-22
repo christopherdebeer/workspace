@@ -20,6 +20,10 @@ void main() {
   if (uShadowPass > .5) { o = vec4(1); return; }
   vec2 uv = vGrain.xy;
   vec3 n = normalize(vN), alb;
+  // (moss on the bark's upper side: where it has spread, and its tufts)
+  vec2 mp = vec2(uv.y, uv.x*.27) + vW.x*.5;
+  float up = smoothstep(-.05,.8,n.z), tuft = .6*grain(mp*430.) + .4*grain(mp*1100.), mound = vnoise(mp*95.);
+  float moss = smoothstep(.49,.57, vnoise(mp*15.+4.)*.6 + vnoise(mp*55.)*.24 + .14*tuft + .12*up - .07)*up*float(vGrain.z<.5);
   if (vGrain.z > .5 && vGrain.z < 1.5) {
     vec2 p = uv - vec2(.16,-.11);
     float radius = length(p * vec2(.98,1.08));
@@ -75,9 +79,14 @@ void main() {
     alb = mix(alb,mix(vec3(.155,.086,.044),vec3(.42,.295,.166),.25+.72*fibre),exposed);
     vec3 dx = dFdx(vW), dy = dFdy(vW);
     vec3 t = cross(dy,n), b = cross(n,dx);
-    float det = dot(dx,t), relief = -.00048*fissure+.00027*flake+.00015*fibre;
+    float det = dot(dx,t), relief = mix(-.00048*fissure+.00027*flake+.00015*fibre, .0011*tuft+.0022*mound, moss);
     vec3 grad = (dFdx(relief)*t + dFdy(relief)*b)*sign(det);
-    n = normalize(n - grad/max(abs(det),1e-10)*(1.-.8*exposed));
+    // (held to a slope of about one: a crack a pixel wide would tip the normal right over, and dot the bark with black)
+    vec3 slope = grad/max(abs(det),1e-10)*(1.-.8*exposed)*smoothstep(.04,.35,abs(dot(n,normalize(uEye-vW))));
+    n = normalize(n - slope/(1.+1.2*length(slope)));
   }
-  o = vec4(tonemap(shade(alb,n,vW,.07,0.)),1.);
+  // Long down: the torn face has gone grey, and moss has the top of it.
+  if (vGrain.z > .5 && vGrain.z < 2.5) alb = mix(alb, vec3(dot(alb,vec3(.3,.5,.2)))*vec3(.98,.93,.84), .62)*.72;
+  alb = mix(alb, mix(vec3(.018,.034,.008),vec3(.12,.17,.032),clamp(.1+.75*tuft*(.35+1.1*mound),0.,1.)), moss*.94);
+  o = vec4(tonemap(shade(alb,n,vW,.07*(1.-moss),.2*moss)),1.);
 }`;

@@ -290,6 +290,23 @@
   ]
  },
  {
+  "group": "Dead wood",
+  "views": [
+   {
+    "name": "fungi",
+    "title": "Fungi on a fallen limb",
+    "caption": "`feature=deadwood&view=fungi`: turkey tail in tiers, a troop of sulphur tuft, moss",
+    "file": "v-fungi.jpg"
+   },
+   {
+    "name": "fungi-over",
+    "title": "Fungi from overhead",
+    "caption": "`feature=deadwood&view=fungi&tilt=0`",
+    "file": "v-fungi-over.jpg"
+   }
+  ]
+ },
+ {
   "group": "The wind",
   "views": [
    {

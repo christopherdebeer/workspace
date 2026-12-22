@@ -72,6 +72,11 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![A small copper from the side: `tilt=75&follow=copper`: the paler orange under its forewing, its spots ringed; the hindwing drab, with a broken red line](v-tilt-copper.jpg)
 ![A butterfly from the side: `tilt=75&follow=butterfly`, through a narrow lens. A common blue, solid: the pattern under its wings, its feet on the petals](v-tilt-butterfly.jpg)
 
+## Dead wood
+
+![Fungi on a fallen limb: `feature=deadwood&view=fungi`: turkey tail in tiers, a troop of sulphur tuft, moss](v-fungi.jpg)
+![Fungi from overhead: `feature=deadwood&view=fungi&tilt=0`](v-fungi-over.jpg)
+
 ## The wind
 
 ![Still air: no wind (`wind=0`): only each plant’s own small rocking](v-calm.jpg)

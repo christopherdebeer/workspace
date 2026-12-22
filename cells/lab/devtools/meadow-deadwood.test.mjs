@@ -67,3 +67,31 @@ test('wear follows the seeded track and leaves distant tile data intact', () => 
   const far = [20, 20, 20.25, 20.25];
   assert.deepEqual(growMeadow(1, far, 1, [80, 80], { wear: site.wear }), growMeadow(1, far, 1, [80, 80]));
 });
+
+test('fungi are whole, seeded, rooted in the bark and few enough to draw', () => {
+  const site = createDeadwood(createRocks(1)),
+    again = createDeadwood(createRocks(1)),
+    { vertices: v, indices, bounds } = site.growth,
+    count = v.length / 9;
+  assert.deepEqual(v, again.growth.vertices);
+  assert.ok(v.every(Number.isFinite));
+  assert.ok(count > 5000 && count < 65536, `${count} vertices fit 16-bit indices`);
+  assert.ok(indices.every((i) => i < count));
+  const kinds = new Set();
+  for (let i = 0; i < v.length; i += 9) {
+    kinds.add(Math.floor(v[i + 8]));
+    assert.ok(Math.abs(Math.hypot(v[i + 3], v[i + 4], v[i + 5]) - 1) < 1e-3, 'unit normals');
+  }
+  assert.deepEqual([...kinds].sort(), [0, 1, 2, 3, 4, 5, 6]);
+  const [x0, y0, x1, y1] = site.mesh.bounds;
+  assert.ok(bounds[0] > x0 && bounds[1] > y0 - 0.04 && bounds[2] < x1 && bounds[3] < y1 + 0.04, 'all on the limb');
+  // (upper skins face up, pores and gills down)
+  let up = 0, down = 0;
+  for (let i = 0; i < v.length; i += 9) {
+    const kind = Math.floor(v[i + 8]);
+    if (kind === 0 || kind === 2 || kind === 5) up += Math.sign(v[i + 5]);
+    if (kind === 3) down += Math.sign(v[i + 5]);
+  }
+  assert.ok(up > 0 && down < 0, `${up} up, ${down} down`);
+  console.log(`fungi: ${count} vertices, ${indices.length / 3} triangles`);
+});

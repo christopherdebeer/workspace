@@ -11,7 +11,7 @@ import { ROCK } from './rocks';
 import { LIFE, perchLift, type PerchSurface } from './life';
 import { TRACK_RESOLUTION, type createTrackSurface } from './track';
 import type { WoodMesh } from './deadwood';
-import { WOOD_VS, WOOD_FS } from './deadwood-material';
+import { WOOD_VS } from './deadwood-material';
 import { coatShare, insectGeometry, type Program } from './insect-study/geometry';
 import { BEE_MODEL, modelOf, SOLID } from './insect-study/species';
 import { createFootContacts } from './insect-study/contact';
@@ -58,7 +58,7 @@ export interface Frame {
 
 export const SHADOW_SIZE = 2048;
 
-export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true, wood?: WoodMesh, track?: ReturnType<typeof createTrackSurface>) {
+export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true, solids: { mesh: WoodMesh; fs: string }[] = [], track?: ReturnType<typeof createTrackSurface>) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const compile = (vs: string, fs: string) => {
@@ -75,8 +75,9 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
   };
   const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), petal: compile(PETAL_VS, PETAL_FS), ground: compile(GROUND_VS, track ? GROUND_FS.replace('#version 300 es', '#version 300 es\n#define MEADOW_TRACK') : GROUND_FS), beyond: compile(BEYOND_VS, BEYOND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), dof: compile(FRAME_VS, DOF_FS), dofHalf: compile(FRAME_VS, DOF_HALF_FS), dofTile: compile(FRAME_VS, DOF_TILE_FS), dofGather: compile(FRAME_VS, DOF_GATHER_FS) };
 
-  const branch = wood && (() => {
-    const prog = compile(WOOD_VS, WOOD_FS), vao = gl.createVertexArray()!;
+  // (single things made for one place: a fallen limb, what grows on it)
+  const branches = solids.map(({ mesh: wood, fs }) => {
+    const prog = compile(WOOD_VS, fs), vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, wood.vertices, gl.STATIC_DRAW);
@@ -89,7 +90,7 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, wood.indices, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     return { prog, vao, count: wood.indices.length, bounds: wood.bounds };
-  })();
+  });
 
   // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
   // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
@@ -590,7 +591,7 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
           gl.uniform1f(u(k.prog, 'uMorph'), lod === 'fine' ? morph : 0);
           each((t) => { const p = t[name]; if (!p?.count) return; gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); draws++; });
         }
-        if (branch && branch.bounds[0] <= x1 + back && branch.bounds[2] >= x0 - back &&
+        for (const branch of branches) if (branch.bounds[0] <= x1 + back && branch.bounds[2] >= x0 - back &&
             branch.bounds[1] <= y1 + back && branch.bounds[3] >= y0 - back) {
           common(branch.prog, vp, shadow); gl.uniform1f(u(branch.prog, 'uOpen'), .7);
           gl.bindVertexArray(branch.vao);

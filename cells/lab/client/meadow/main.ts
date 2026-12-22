@@ -22,7 +22,7 @@
  * time (day (the default), golden, dusk, or the hour, 12 … 22: light.ts), exposure (eye: it opens up until the leaves are
  * seen; flowers: the flowers set right and the leaves let go dark; or so many stops brighter, or darker below 0; unless
  * asked, the hour's own), tilt (degrees from straight down, 0 (the default) … 80: to look across the flowers rather than down
- * on them; camera.ts), tune (sliders for those three, to try them).
+ * on them; camera.ts), tune (opens with the panel of sliders for those three: it is under the page's name, tune.ts).
  *
  * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light; gust fronts sweep
  * through now and then, and a double tap (or g) sends one (weather.ts).
@@ -30,7 +30,8 @@
 import { ecology, growMeadow, HEAD, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView } from './render';
 import { boxSeen, cameraOf, dot3, farOf, groundBox, maxCameraHeight, onScreen, type View } from './camera';
-import { exposureOf, hourOf, lightAt } from './light';
+import { exposureOf, hourOf, lightAt, TIMES } from './light';
+import { createTune } from './tune';
 import { createField, FIELD_N } from './brush';
 import { BEE, createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
 import { holdOf, SLACK } from './follow';
@@ -38,21 +39,22 @@ import { modelOf } from './insect-study/species';
 import { createGeology, createRocks, rockDepth, topAt, under, type Rock } from './rocks';
 import { createTrack, createTrackSurface, terrainViews, trackBoulder, type TrackQuery } from './track';
 import { createWorldTrails } from './trails';
-import { createDeadwood, woodDepth } from './deadwood';
+import { createDeadwood } from './deadwood';
+import { WOOD_FS } from './deadwood-material';
+import { FUNGI_FS } from './fungi-material';
 import { createPace } from './pace';
 import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER, swayAt } from './weather';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
 const seed = num('seed', 1) || 1;
-const terrain = params.get('feature') === 'terrain';
+const terrain = params.get('feature') === 'terrain', isDeadwood = params.get('feature') === 'deadwood';
 const rockQ = params.get('rock'), trafficQ = params.get('traffic'), viewQ = params.get('view');
 const rockChoice = rockQ === 'granite' || rockQ === 'slate' ? rockQ : 'local';
 const traffic = trafficQ === 'faint' || trafficQ === 'heavy' ? trafficQ : 'worn';
-const viewChoice = viewQ === 'side' || viewQ === 'detail' ? viewQ : 'overhead';
+const viewChoice = viewQ === 'side' || viewQ === 'detail' || (isDeadwood && viewQ === 'fungi') ? viewQ : 'overhead';
 const eco = ecology(seed);
 const geology = createGeology(seed, terrain && rockChoice !== 'local' ? rockChoice : undefined);
-const isDeadwood = params.get('feature') === 'deadwood';
 const rocks = createRocks(seed, isDeadwood ? null : geology);
 const boulder = terrain ? trackBoulder(rocks) : null;
 const studyTrack = boulder ? createTrack(boulder, traffic) : null;
@@ -60,7 +62,7 @@ const worldTrails: TrackQuery | undefined = isDeadwood ? undefined : studyTrack
   ? (...bounds) => studyTrack.overlaps(...bounds) ? studyTrack.sample : undefined
   : createWorldTrails(seed, rocks, eco);
 const deadwood = isDeadwood ? createDeadwood(rocks) : null;
-const site = (boulder ? terrainViews(boulder) : deadwood?.views)?.[viewChoice];
+const site = viewChoice === 'fungi' ? deadwood?.views.fungi : (boulder ? terrainViews(boulder) : deadwood?.views)?.[viewChoice];
 const wind = Math.max(0, Math.min(3, num('wind', 1)));
 const still = params.has('still');
 const preview = params.has('preview');
@@ -80,7 +82,7 @@ let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', site?.tilt ?? 0) * Math.PI
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 /** near honeybees and butterflies solid (insect-study/); `insects=flat`: all of them cards, as they are from farther off */
 const detailedInsects = params.get('insects') !== 'flat';
-const R = createRenderer(canvas, detailedInsects, deadwood?.mesh,
+const R = createRenderer(canvas, detailedInsects, deadwood ? [{ mesh: deadwood.mesh, fs: WOOD_FS }, { mesh: deadwood.growth, fs: FUNGI_FS }] : [],
   worldTrails ? createTrackSurface(worldTrails, geology, eco) : undefined);
 const status = (text: string) => { const el = document.getElementById('nogl'); if (el) { el.textContent = text; el.hidden = false; } };
 declare global { interface Window { __meadow?: Record<string, unknown> } }
@@ -207,7 +209,7 @@ else {
   let focus = -1, focusWant = .3, focusLooked = -1, depthWant = 1, depthLooked = -1, tilted = !!tilt;
   // (a flower is where the wind has it now, and seen along the line of sight: high up, nearer the eye's own middle)
   function focusAt(x: number, y: number, r: number, time: number, wind: number) {
-    const hit = deadwood && woodDepth(deadwood.mesh, [x, y, cam.h], [0, 0, -1]);
+    const hit = deadwood && deadwood.depth([x, y, cam.h], [0, 0, -1]);
     const stone = rocks.near(x - .01, y - .01, x + .01, y + .01).map((k) => topAt(k, x, y)).filter((z): z is number => z !== null);
     if (hit !== null) stone.push(cam.h - hit);
     if (stone.length) return Math.max(...stone);
@@ -229,7 +231,7 @@ else {
   /** tilted, how deep in the view it focuses: on the flower on the line of sight nearest what it turns about */
   function depthAt(v: View): number {
     const c = cameraOf(v), r = Math.max(.02, c.hy * c.dist * .12); let best = .35 * c.dist, got = c.dist;
-    let surface = deadwood ? woodDepth(deadwood.mesh, c.eye, c.fwd) ?? Infinity : Infinity;
+    let surface = deadwood ? deadwood.depth(c.eye, c.fwd) ?? Infinity : Infinity;
     for (const stone of visibleRocks) {
       const depth = rockDepth(stone, c.eye, c.fwd);
       if (depth !== null) surface = Math.min(surface, depth);
@@ -290,19 +292,22 @@ else {
   // ── gestures. One finger (or a mouse's left button) brushes through the plants; two fingers wander, the ground
   // under them staying under them (gliding on when let go), and pinch to zoom about the point between them; brushing
   // near the edge of the screen wanders that way. A mouse: right button (or shift) wanders, the wheel zooms (a
-  // trackpad's two-finger scroll wanders, its pinch zooms), passing over stirs the plants a little. ──
+  // trackpad's two-finger scroll wanders, its pinch zooms), passing over stirs the plants a little, and frightens nobody. ──
   const field = createField();
   const life = createLife(seed);
   const pointers = new Map<number, { x: number; y: number }>();
   /** what the pointers are doing: brushing, wandering (until all are lifted), or nothing */
   let mode: 'none' | 'brush' | 'wander' = 'none', brushAt: [number, number] | null = null, brushId = -1;
   let finger: [number, number, number, number] = [0, 0, 0, 0];
+  /** what the insects are told while a mouse only passes over: it stirs the plants, and they take no fright at it (so one can be clicked) */
+  const NOBODY: [number, number, number, number] = [0, 0, 0, 0];
   let glide = { x: 0, y: 0 }, lastMove = 0, pinchD = 0;
   /** how far a brushing finger has pressed in (0 as it touches … 1), and the camera's drift while brushing (m/s) */
   let press = 0, drift = { x: 0, y: 0 };
   /** a gust sent: when (the meadow's seconds), where its front set off along the wind (m), how strong; and the last tap
    *  (a double tap sends one) */
   let gust: [number, number, number] = [0, 0, 0], sendGust = params.has('gust') ? num('gust', 1) : -1, tap = { at: -1e9, x: 0, y: 0, up: -1e9 };
+  let pointed = 0;   // (when it last looked whether the mouse is over an insect)
   let hover: { x: number; y: number; at: [number, number] | null } | null = null;
   /** following an insect or a seed (its id, -1 none): tapped, the screen goes with it; the one under the finger as it
    *  came down (by the time it lifts, the insect may have taken fright and flown); the one just let go, in case the
@@ -469,6 +474,7 @@ else {
       const now = at(hover, BRUSH_Z);
       if (hover.at && Math.hypot(now[0] - hover.at[0], now[1] - hover.at[1]) > 1e-4) { field.brush({ from: hover.at, to: now, radius: reach() * .8, strength: .35 }, dt); finger = [now[0], now[1], reach() * .8, .35]; }
       hover.at = now;
+      if (performance.now() - pointed > 90) { pointed = performance.now(); canvas.style.cursor = bugAt(hover) >= 0 ? 'pointer' : ''; }
     }
     if (field.step(dt) || p) R!.setField(field.texels(), FIELD_N, field.origin, field.size);
   }
@@ -567,7 +573,7 @@ else {
       gust = [time - sendGust, cam.x * d[0] + cam.y * d[1] - r + frontWarp(-cam.x * d[1] + cam.y * d[0], time), 1.6]; sendGust = -1;
     }
     if (lively && (!preview || followQ)) {
-      const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect: around, camH: cam.h, finger, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
+      const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect: around, camH: cam.h, finger: mode === 'brush' ? finger : NOBODY, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
       if (still || frames > 3) R!.makeModels(still);   // (the near insects' solid shapes, a step a frame)
@@ -655,24 +661,18 @@ else {
     };
     select('rock', rockChoice); select('traffic', traffic); select('view', viewChoice);
   }
-  // (sliders, to try the hour, the exposure and the tilt; what they are set to is kept in the address, to share or go back to)
-  if (params.has('tune')) {
-    const box = document.body.appendChild(document.createElement('div'));
-    box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:420px;margin:auto;padding:10px 14px;border-radius:14px;background:rgba(12,16,10,.62);color:#eef2e6;font:13px/1.2 system-ui,sans-serif;display:grid;grid-template-columns:auto 1fr 62px;gap:4px 12px;align-items:center;z-index:5';
-    const slider = (name: string, min: number, max: number, step: number, value: number, say: (v: number) => string, set: (v: number) => void) => {
-      const label = document.createElement('label'), input = document.createElement('input'), out = document.createElement('output');
-      label.textContent = name; label.htmlFor = input.id = `tune-${name}`; out.htmlFor.add(input.id);
-      Object.assign(input, { type: 'range', min, max, step }); input.value = String(value); input.style.cssText = 'width:100%;height:36px;margin:0;accent-color:#dfe8c8'; out.textContent = say(value);
-      input.addEventListener('input', () => {
-        const v = Number(input.value); set(v); out.textContent = say(v);
-        const q = new URLSearchParams(location.search); q.set(name, String(v)); history.replaceState(null, '', `?${q}`);
-        if (idle) requestAnimationFrame(frame);
-      });
-      box.append(label, input, out);
-    };
-    slider('time', 12, 22, .1, hour, (v) => `${Math.floor(v)}:${String(Math.round(v % 1 * 60)).padStart(2, '0')}`, (v) => { hour = v; light = lightAt(v); exposure = 0; });
-    slider('exposure', -3, 2, .1, stops, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`, (v) => { stops = v; exposure = 0; });
-    slider('tilt', 0, 80, 1, Math.round(tilt * 180 / Math.PI), (v) => `${v}°`, (v) => { tilt = v * Math.PI / 180; clampH(); });
+  // (under the page's name: the hour, the exposure and the tilt)
+  {
+    const again = () => { if (idle) requestAnimationFrame(frame); };
+    const degrees = (v: number) => Math.round(v * 180 / Math.PI);
+    createTune([
+      { key: 'time', label: 'time', min: 12, max: 22, step: .1, value: hour, home: TIMES.day, marks: [['day', TIMES.day], ['golden', TIMES.golden], ['dusk', TIMES.dusk]],
+        say: (v) => { const m = Math.round(v * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }, set: (v) => { hour = v; light = lightAt(v); exposure = 0; again(); } },
+      { key: 'exposure', label: 'exposure', min: -3, max: 2, step: .1, value: stops, home: 0,
+        say: (v) => Math.abs(v) < .05 ? 'even' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`, set: (v) => { stops = v; exposure = 0; again(); } },
+      { key: 'tilt', label: 'tilt', min: 0, max: 80, step: 1, value: degrees(tilt), home: site?.tilt ?? 0,
+        say: (v) => v ? `${v}°` : 'overhead', set: (v) => { tilt = v * Math.PI / 180; clampH(); again(); } },
+    ], { open: params.has('tune'), below: document.getElementById('terrain-controls') });
   }
   requestAnimationFrame(frame);
   setTimeout(() => document.getElementById('hint')?.classList.add('gone'), opens ? 9000 : 6000);

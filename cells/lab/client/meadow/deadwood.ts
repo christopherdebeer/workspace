@@ -1,5 +1,6 @@
 import { lerp, seeded, smooth } from '../kit/rng';
 import { add, cross, dot, mul, sub, unit, type Vec } from './insect-study/model';
+import { createFungi, type Bed } from './fungi';
 import { topAt, type Rock, type Rocks } from './rocks';
 import { createTrack, trackBoulder } from './track';
 
@@ -58,6 +59,12 @@ function fallenLimb(rock: Rock) {
     return index;
   };
   const quad = (a: number, b: number, c: number, d: number) => indices.push(a, b, c, a, c, d);
+  const girth = (f: Frame, a: number) =>
+    f.radius *
+    (1 +
+      0.06 * Math.cos(3 * a + f.along * 4) +
+      0.033 * Math.sin(7 * a - f.along * 8) +
+      0.029 * Math.cos(14 * a + Math.sin(f.along * 13)));
   // Smooth the centreline through the knots. A local frame keeps grain running around bends.
   function limb(stations: Station[], torn = false): Frame[] {
     const sides = torn ? 64 : stations[0][3] >= 0.03 ? 32 : 20;
@@ -98,12 +105,7 @@ function fallenLimb(rock: Rock) {
       for (let j = 0; j <= sides; j++) {
         const a = ((j % sides) * TAU) / sides,
           normal = add(mul(f.side, Math.cos(a)), mul(f.up, Math.sin(a)));
-        const r =
-          f.radius *
-          (1 +
-            0.06 * Math.cos(3 * a + f.along * 4) +
-            0.033 * Math.sin(7 * a - f.along * 8) +
-            0.029 * Math.cos(14 * a + Math.sin(f.along * 13)));
+        const r = girth(f, a);
         // Ragged fibres along the grain and a slanted fracture at the heavy end.
         const split = torn && k < 4 ? (1 - k / 4) * fracture(Math.cos(a), Math.sin(a)) : 0;
         const p = add(add(f.centre, mul(normal, r)), mul(f.tangent, split));
@@ -237,23 +239,49 @@ function fallenLimb(rock: Rock) {
     bounds[2] = Math.max(bounds[2], vertices[i]);
     bounds[3] = Math.max(bounds[3], vertices[i + 1]);
   }
-  return { mesh: { vertices: new Float32Array(vertices), indices: new Uint16Array(indices), bounds }, breakAt: f.centre };
+  /** The bark of the main limb, for what grows on it. */
+  const bark: Bed = (along, around) => {
+    const k = Math.max(0, Math.min(0.9999, along)) * (main.length - 1), i = Math.floor(k), t = k - i;
+    const on = (f: Frame) => {
+      const n = add(mul(f.side, Math.cos(around)), mul(f.up, Math.sin(around)));
+      return { p: add(f.centre, mul(n, girth(f, around))), n };
+    };
+    const a = on(main[i]), b = on(main[i + 1]);
+    return { p: add(mul(a.p, 1 - t), mul(b.p, t)), n: unit(add(mul(a.n, 1 - t), mul(b.n, t))) };
+  };
+  return { mesh: { vertices: new Float32Array(vertices), indices: new Uint16Array(indices), bounds }, breakAt: f.centre, bark };
 }
 
 export function createDeadwood(rocks: Rocks) {
   const support = trackBoulder(rocks);
   if (!support) return null;
-  const { x, y } = support, { mesh, breakAt } = fallenLimb(support);
+  const { x, y } = support, { mesh, breakAt, bark } = fallenLimb(support);
+  // Turkey tail along the flank away from the sun, a troop of sulphur tuft, and bonnets out of the moss on top.
+  const fungi = createFungi(47);
+  fungi.brackets(bark, 0.27, 2.75, [0.14, 0.8], 46, 0.026);
+  fungi.brackets(bark, 0.52, 2.95, [0.09, 0.65], 22, 0.02);
+  fungi.brackets(bark, 0.7, 2.6, [0.06, 0.5], 12, 0.014);
+  fungi.tuft(bark, 0.41, 2.1, [0.03, 0.5], 22, 0.0122);
+  fungi.tuft(bark, 0.17, 1.5, [0.05, 0.6], 5, 0.0062, true);
+  fungi.tuft(bark, 0.6, 1.6, [0.05, 0.5], 6, 0.0055, true);
+  const growth = fungi.mesh();
   const track = createTrack(support);
   return {
     support,
     mesh,
+    growth,
+    /** how far along a ray the wood is, or what grows on it (null: neither) */
+    depth: (eye: Vec, dir: Vec): number | null => {
+      const d = Math.min(woodDepth(mesh, eye, dir) ?? Infinity, woodDepth(growth, eye, dir) ?? Infinity);
+      return d < Infinity ? d : null;
+    },
     track,
     wear: (x: number, y: number) => track.sample(x, y)?.wear ?? 0,
     views: {
       overhead: { at: [x + 0.32, y, 0.1] as Vec, cam: 3.25, tilt: 0, width: 1.75 },
       side: { at: [x + 0.49, y + 0.02, breakAt[2] * 0.6] as Vec, cam: 1.72, tilt: 57, width: 1.55 },
       detail: { at: add(breakAt, [0.026, 0.008, 0.012]), cam: 0.56, tilt: 49, width: 0.18 },
+      fungi: { at: add(bark(0.335, 2.4).p, [0, -0.008, 0.004]), cam: 0.78, tilt: 47, width: 0.3 },
     },
   };
 }
