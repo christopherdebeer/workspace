@@ -483,6 +483,18 @@ else {
     if (time - focusLooked > .25 || time < focusLooked || still) {
       const r = Math.tan(cam.f / 2) * cam.h * .35, at = mode === 'brush' && brushAt ? brushAt : [cam.x, cam.y];
       focusWant = focusAt(at[0], at[1], r, time, gusty); focusLooked = time;
+      // (close up, on an insect sitting in the middle, if there is one: it stands well clear of its flower there. In the
+      // middle: on the screen, at its own height, and within a flower's head of the centre)
+      if (cam.f < FOVY && lively && (!preview || followQ)) {
+        let best = Infinity;
+        for (const b of life.list()) {
+          if (!b.on || Math.hypot(b.p[0] - at[0], b.p[1] - at[1]) > .1) continue;
+          const w = life.where(b.id); if (!w) continue;
+          const [sx, sy] = w.pl ? swayAt(w.pl, w.p[2], time, dirAt(time), gusty, gust) : [0, 0];   // (where the wind has its flower)
+          const dx = Math.abs(w.p[0] + sx - at[0]), dy = Math.abs(w.p[1] + sy - at[1]), d = Math.hypot(dx, dy), half = Math.tan(cam.f / 2) * (cam.h - w.p[2]);
+          if (d < best && d < Math.max(half * .35, .012) && dy < half * .8 && dx < half * .8 * canvas.width / canvas.height) { best = d; focusWant = w.p[2] + w.depth; }
+        }
+      }
     }
     { const w = follow >= 0 ? life.where(follow) : null; if (w) focusWant = w.p[2] + w.depth; }   // (following: on it)
     focus = focus < 0 || still ? focusWant : focus + (focusWant - focus) * (1 - Math.exp(-dt * 3));
@@ -492,7 +504,7 @@ else {
     const want = (.9 + .75 * (1 - sunny)) * (.76 + .24 * smooth(.4, 1.3, zoomOf()));   // (closer, more of what it sees is bright petals)
     exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
     // (the lens stopped down as it narrows, as a macro lens is, or a flower's petals and the bee on it could not both be sharp)
-    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure, focus, aperture: aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .75) }, shown, casters, rect); }
+    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], exposure, focus, aperture: aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .45) }, shown, casters, rect); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     frames++;
     if (!still && frames > 30 && raw < .5) { const next = pace.frame(raw, now / 1000, zoomOf()); if (next !== scale) { scale = next; resize(); } }
