@@ -323,6 +323,13 @@ export function createLife(seed: number) {
     list(): { id: number; kind: number; p: V3; on: boolean }[] {
       return bugs.map((b) => ({ id: b.id, kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]] as V3, on: !!b.perch }));
     },
+    /** an insect of this kind (-1: a butterfly, any) at (x, y), or as near it as there is a flower for one: settled
+     *  there, about to be off again in a couple of seconds. Its id, or -1 (no flower for it) */
+    welcome(x: number, y: number, kind = -1) {
+      const b = make(kind < 0 ? [WHITE, BLUE, COPPER][Math.floor(r() * 3)] : kind, [x, y, .3]), h = pick(b, lastRect, .12); if (!h) return -1;
+      land(b, h); b.attach = 1; b.timer = 2.5 + r(); b.p = perchAt(b, h); bugs.push(b);
+      return b.id;
+    },
     /** put this one on a flower it likes near by, settled there (for pictures: time held). Whether it could */
     settle(id: number) {
       const b = bugs.find((x) => x.id === id);
@@ -334,10 +341,10 @@ export function createLife(seed: number) {
     },
     /** follow this one (-1: none); where it is now, or null once it has gone */
     hold(id: number) { held = id; },
-    where(id: number): { kind: number; p: V3; depth: number } | null {
+    where(id: number): { kind: number; p: V3; depth: number; /** the plant it is on */ pl: number[] | null } | null {
       const b = bugs.find((x) => x.id === id);
       // (depth: the height it is drawn at, for its nearness: on a flower, above all of the disc (LIFE_VS))
-      return b ? { kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]], depth: .003 + (b.perch ? b.size * b.attach : 0) } : null;
+      return b ? { kind: b.kind, p: b.perch ? perchAt(b, b.perch) : [b.p[0], b.p[1], b.p[2]], depth: .003 + (b.perch ? b.size * b.attach : 0), pl: b.perch?.pl ?? null } : null;
     },
     /** how many of each, and how many on a flower */
     census() {

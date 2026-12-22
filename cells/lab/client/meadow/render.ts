@@ -4,7 +4,8 @@
  * is drawn as faint as it is thin); first the same draws from the sun, into a shadow map. Close to the plants, the
  * frame is drawn off screen and then blurred by its depth (depth of field), focused on the flowers.
  */
-import { BAKE_FS, BAKE_VS, bakeBlooms } from './blooms';
+import { BAKE_FS, BAKE_VS, bakeBlooms, bakePairs } from './blooms';
+import { LEAF_BAKE_FS, LEAF_KINDS, LEAF_MAP, LEAF_SORTS, LEAF_WIDTH } from './leaves';
 import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { LIFE } from './life';
@@ -80,7 +81,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const baseBuf = (v: number[]) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); return { b, verts: v.length / 2 }; };
   type Kind = { prog: WebGLProgram; mode: number; names: string[]; stride: number; fine: { b: WebGLBuffer; verts: number }; coarse: { b: WebGLBuffer; verts: number } };
   const KINDS: Record<'leaves' | 'blades' | 'flowers', Kind> = {
-    leaves: { prog: programs.leaf, mode: gl.TRIANGLES, names: ['aA', 'aB', 'aC', 'aP'], stride: LEAF, fine: baseBuf(grid(4, 3, 0, 1, -.5, .5)), coarse: baseBuf(grid(2, 1, 0, 1, -.5, .5)) },
+    leaves: { prog: programs.leaf, mode: gl.TRIANGLES, names: ['aA', 'aB', 'aC', 'aP'], stride: LEAF, fine: baseBuf(grid(4, 2, 0, 1, -.5, .5)), coarse: baseBuf(grid(2, 1, 0, 1, -.5, .5)) },
     blades: { prog: programs.blade, mode: gl.TRIANGLE_STRIP, names: ['aR', 'aM', 'aT', 'aC', 'aP'], stride: BLADE, fine: baseBuf(strip(7)), coarse: baseBuf(strip(3)) },
     flowers: { prog: programs.flower, mode: gl.TRIANGLES, names: ['aA', 'aB', 'aC', 'aD', 'aP'], stride: HEAD, fine: baseBuf(grid(5, 5, -1, 1, -1, 1)), coarse: baseBuf(grid(2, 2, -1, 1, -1, 1)) },
   };
@@ -168,9 +169,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   for (const p of [programs.ground, programs.dof]) { const l = gl.getAttribLocation(p, 'aV'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
   gl.bindVertexArray(null);
 
-  // ── the flowers' petals and centres (blooms.ts): sculpted into maps now, read from units 6 to 9 ──
+  // ── the flowers' petals and centres (blooms.ts), read from units 6 to 9, and the leaves (leaves.ts), from 10 and 11:
+  // sculpted into maps now ──
   {
-    const maps = bakeBlooms(gl, compile(BAKE_VS, BAKE_FS), () => { gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); gl.bindVertexArray(null); });
+    const whole = () => { gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); gl.bindVertexArray(null); };
+    const maps = bakeBlooms(gl, compile(BAKE_VS, BAKE_FS), whole);
+    maps.push(...bakePairs(gl, compile(BAKE_VS, LEAF_BAKE_FS), whole, LEAF_MAP, Array.from({ length: LEAF_KINDS * LEAF_SORTS }, (_, k) => [Math.floor(k / LEAF_SORTS), k % LEAF_SORTS, LEAF_WIDTH[Math.floor(k / LEAF_SORTS)]] as [number, number, number])));
+    gl.useProgram(programs.leaf); gl.uniform1i(gl.getUniformLocation(programs.leaf, 'uLeafA'), 10); gl.uniform1i(gl.getUniformLocation(programs.leaf, 'uLeafB'), 11);
     maps.forEach((t, i) => { gl.activeTexture(gl.TEXTURE6 + i); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); });
     gl.activeTexture(gl.TEXTURE0);
     for (const p of [programs.flower, programs.petal]) { gl.useProgram(p); ['uPetalA', 'uPetalB', 'uDiscA', 'uDiscB'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(p, n), 6 + i)); }
@@ -390,44 +395,42 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform4fv(u(p, 'uBounds'), groundR);
         gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
       };
+      // (the sun's view needs no fine meshes for leaves and blades: the shapes are cut in the fragment shader the same.
+      // A flower's cup must be the same in both, or it shades itself in speckles where the plainer one stands proud)
+      const lodOf = (name: string, shadow: boolean) => coarse || (shadow && name !== 'flowers') ? 'coarse' : 'fine';
       const pass = (vp: M4, shadow: boolean) => {
-        // (the ground under all the tiles in view, whether their plants are grown yet or not: one quad)
-        if (!shadow) { common(programs.ground, vp, false); gl.uniform1f(u(programs.ground, 'uMorph'), 0); gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++; }
+        const list = shadow ? casters : shownTiles.map((t) => t.key);
+        /** each buffer of plants in view: a tile's own, or its block's, once */
+        const each = (draw: (t: Parts) => void) => {
+          const seen = new Set<string>();
+          for (const key of list) {
+            if (!grown.has(key)) continue;
+            let t = tiles.get(key);
+            if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); }
+            if (t) draw(t);
+          }
+        };
+        // (from the top down, what stands highest first: whatever it hides is then thrown out by its depth, not lit)
+        if (lifeCount) { wingsReady(); common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
+        // (the near heads' own petals)
+        common(programs.petal, vp, shadow); gl.uniform1f(u(programs.petal, 'uMorph'), 0);
+        each(({ petals: pt }) => {
+          if (!pt) return;
+          if (pt.few && bigEnough(pt.top.few)) { gl.bindVertexArray(pt.vao.few); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.few, gl.UNSIGNED_SHORT, 0, pt.few); draws++; }
+          if (pt.many && bigEnough(pt.top.many)) { gl.bindVertexArray(pt.vao.many); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.many, gl.UNSIGNED_SHORT, 0, pt.many); draws++; }
+        });
+        for (const name of ['flowers', 'blades', 'leaves'] as const) {
+          const k = KINDS[name], lod = lodOf(name, shadow), mesh = k[lod];
+          common(k.prog, vp, shadow);
+          gl.uniform1f(u(k.prog, 'uMorph'), lod === 'fine' ? morph : 0);
+          each((t) => { const p = t[name]; if (!p?.count) return; gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); draws++; });
+        }
         if (rockCount) {
           common(programs.rock, vp, shadow); gl.uniform1f(u(programs.rock, 'uMorph'), 0); gl.uniform1f(u(programs.rock, 'uOpen'), .8);
           gl.bindVertexArray(rockVao); gl.drawElementsInstanced(gl.TRIANGLES, sphere.i.length, gl.UNSIGNED_SHORT, 0, rockCount); draws++;
         }
-        // (the sun's view needs no fine meshes for leaves and blades: the shapes are cut in the fragment shader the same.
-        // A flower's cup must be the same in both, or it shades itself in speckles where the plainer one stands proud)
-        const lodOf = (name: string) => coarse || (shadow && name !== 'flowers') ? 'coarse' : 'fine';
-        const list = shadow ? casters : shownTiles.map((t) => t.key);
-        for (const name of ['leaves', 'blades', 'flowers'] as const) {
-          const k = KINDS[name], lod = lodOf(name), mesh = k[lod];
-          common(k.prog, vp, shadow);
-          gl.uniform1f(u(k.prog, 'uMorph'), lod === 'fine' ? morph : 0);
-          const seen = new Set<string>();
-          for (const key of list) {
-            if (!grown.has(key)) continue;
-            let t = tiles.get(key);
-            if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); }
-            const p = t?.[name]; if (!p || !p.count) continue;
-            gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); draws++;
-          }
-        }
-        // (the near heads' own petals)
-        {
-          const p = programs.petal; common(p, vp, shadow); gl.uniform1f(u(p, 'uMorph'), 0);
-          const seen = new Set<string>();
-          for (const key of list) {
-            if (!grown.has(key)) continue;
-            let t = tiles.get(key);
-            if (!t) { const bk = blockOf(key); if (seen.has(bk)) continue; seen.add(bk); t = blocks.get(bk); }
-            const pt = t?.petals; if (!pt) continue;
-            if (pt.few && bigEnough(pt.top.few)) { gl.bindVertexArray(pt.vao.few); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.few, gl.UNSIGNED_SHORT, 0, pt.few); draws++; }
-            if (pt.many && bigEnough(pt.top.many)) { gl.bindVertexArray(pt.vao.many); gl.drawElementsInstanced(gl.TRIANGLES, petalMesh.many, gl.UNSIGNED_SHORT, 0, pt.many); draws++; }
-          }
-        }
-        if (lifeCount) { wingsReady(); common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
+        // (the ground under all the tiles in view, whether their plants are grown yet or not: one quad)
+        if (!shadow) { common(programs.ground, vp, false); gl.uniform1f(u(programs.ground, 'uMorph'), 0); gl.bindVertexArray(groundVao); gl.drawArrays(gl.TRIANGLES, 0, 6); draws++; }
       };
       // the sun's pass: depth only
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFb); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);

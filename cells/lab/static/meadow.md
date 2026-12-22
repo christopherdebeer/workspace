@@ -2,6 +2,7 @@
 
 A wild meadow seen from straight above, as if standing in it and looking down at your feet, swaying in a breeze.
 
+- **It opens on a butterfly**, on a flower in the middle of the screen. In two or three seconds it is off, and the screen goes with it, from flower to flower, until you tap anywhere to let it go.
 - **Brush** through it with a finger (or drag with a mouse): the plants part around your fingertip, are dragged a little after it, and spring back once you have passed, the grass closing over the gap.
 - **Two fingers** wander over it (the ground under them stays under them, and a flick glides on) and **pinch** to come closer or stand back, from 0.74 m above the ground (a hand's breadth over the tallest cosmos) to 3 m. Closer in than that, the camera stays where it is and the lens narrows instead, like a macro lens, down to 5° (as close as if it were a third of a metre over the ground): close enough to see a bee's bands. It goes on as far as you go.
 - **Double-tap** (or double-click, or press `g`) to send a gust: its front sets off just upwind of the screen and sweeps across it about half a second later.
@@ -9,12 +10,13 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 - **Brushing away from the middle** of the screen drifts the meadow gently that way: not at all in the middle third, then smoothly faster the further out, up to about a sixth of the view a second at the very edge. It eases in and out, so you can brush your way across the meadow.
 - With a mouse: drag to brush, right-drag (or shift-drag) to wander, scroll to zoom (a trackpad's two-finger scroll wanders, its pinch zooms); passing over stirs the plants a little. Arrow keys walk, `+` and `−` zoom.
 
+![Where it starts](meadow/v-start.jpg)
 ![From above](meadow/v-phone.jpg)
 
 ## What grows
 
 - **Flowers:**
-  - **cosmos:** the tallest, up to about 65 cm, with eight wedge petals, ruffled and toothed at the tip, in magenta, pink, blush, white and crimson (one colour to a plant), and fine needle leaves;
+  - **cosmos:** the tallest, up to about 65 cm, with eight wedge petals, ruffled and toothed at the tip, in magenta, pink, blush, white and crimson (one colour to a plant), and leaves cut into threads;
   - **golden daisies:** two rings of strap petals, orange toward the base;
   - **scarlet rounds:** six round petals around a dark eye dusted with pollen;
   - **purple stars:** five pointed petals with a pale throat;
@@ -23,11 +25,16 @@ A wild meadow seen from straight above, as if standing in it and looking down at
   - **forget-me-nots:** domed heads of small sky-blue flowers, each with a yellow eye in a white ring;
   - **white sprays:** loose branching florets.
 - **Ground cover:**
-  - clover, a carpet of three-leaflet leaves, some with a pale chevron;
-  - lobed leaves with toothed edges and veins;
-  - grass;
-  - **needle tufts:** fans of fine bright needles on a short stem, like a pine seedling or fennel, which catch the light;
-  - **feathery sprigs:** an arching rib with pairs of leaflets.
+  - **clover**, a carpet of three-leaflet leaves, most with a pale arch across each leaflet: bold on some, faint on others;
+  - **lady's mantle:** round leaves pleated like a fan, scalloped;
+  - **strawberries:** three toothed leaflets, quilted between their veins;
+  - **vetch:** an arching rib with pairs of leaflets;
+  - **yarrow:** feathers, cut and cut again;
+  - **rosettes** flat on the ground: plantain, ribbed from end to end, and dandelion, its teeth pointing back. Nothing low grows under them;
+  - **grass**, single blades twisting a little along their length, and in **tussocks**, fine blades arching over all round, some with stalks of grass in seed;
+  - **pine seedlings:** a few tufts of fine bright needles;
+  - **last year's stalks**, bleached, lying about under it all.
+- **No one green:** whole stretches are yellower or bluer than others, with patches within them, and each plant and leaf differs a little. One leaf in fifteen or so is going yellow from its edge, one in ten is nibbled, and some blades of grass have dried.
 - **Which way they face:** about half the heads look up, leaning a little the way the stem leans or toward the sun. A third tilt well over, and a few nod far to one side, the heavy heads on long stems most often. From above, a tilted head is an oval.
 - **Their age:** no two heads are alike.
   - Every head is a little irregular: one side's petals a little longer, each petal its own length, width and angle, and the odd one bitten at the edge.
@@ -41,11 +48,11 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 - **The lie of the land** (tens of metres): how damp the ground is, and how open (thin soil, trodden). Damp ground favours the hollows, dry ground the wildflowers, open ground the clearings.
 - **Communities** (a few metres): five, each a noise (warped, so its edges wander), nudged by the land. The strongest wins, with a soft edge, so one runs into the next.
-  - **grassland:** a sward of long, upright grass, needle tufts and sprigs, a few flowers scattered through it;
+  - **grassland:** a sward of long grass and tussocks, some in seed, vetch and yarrow, a few flowers scattered through it;
   - **a clover lawn:** clover, chamomile and forget-me-nots;
   - **a bed of wildflowers:** cosmos crowding, golden daisies and scarlet rounds under them, purple stars: the rarest place, and the richest;
-  - **a damp hollow:** forget-me-nots running together into a blue carpet, purple stars, lobed leaves and sprigs;
-  - **a clearing:** bare earth in the sun, with grit, pebbles and dead stalks, and a few plants holding on.
+  - **a damp hollow:** forget-me-nots running together into a blue carpet, purple stars, lady's mantle and vetch;
+  - **a clearing:** bare earth in the sun, with grit, pebbles and dead stalks, and a few plants holding on, plantains and dandelions most of all.
 - **Colonies** (tens of centimetres): within its community each kind grows thickest in its own drifts, so the blues gather in one place and the whites in another.
 - **How many:** each kind's abundance at a point is its communities' mix there times its colony, and the number grown follows it. So a kind can be missing from a place, or crowd it.
   - Over 5 m × 5 m, about one half-metre patch in five holds all seven flowers. (Before the communities, every patch held all seven.)
@@ -56,6 +63,9 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 ![Grassland](meadow/v-grassland.jpg)
 ![A damp hollow](meadow/v-hollow.jpg)
 ![A clearing](meadow/v-clearing.jpg)
+
+![In the clover](meadow/v-clover.jpg)
+![In the grass](meadow/v-sward.jpg)
 
 
 ![Closer](meadow/v-close.jpg)
@@ -94,6 +104,7 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
   - their bases sit deeper in colour, in the disc's shade.
 - **Petals, close up:** each kind's are sculpted: folds and creases, veins forking toward the tip, a grain of long cells, two or three notches in the tip of no one depth, the deeper hue running up from the base in tongues, a paler rim. A scarlet's is crumpled like tissue out of the bud, with a black blotch at its base.
   - They lie as they were folded in the bud: each over its neighbour on one side and under the other's edge, all the way round, so none cuts through another; a golden's second row lies wholly under the first.
+- **Leaves, close up,** are sculpted as the petals are, eight kinds of them: midribs and side veins with the leaf puffed up between, pleats, ribs, teeth. A blade of grass is folded along its middle, each half taking the light its own way, and ribbed.
 - **Centres** are domed and built floret by floret on the sunflower's spiral: buds in the middle, greener at the heart; toward the rim, open five-lobed florets, each with its dark tube of anthers leaning out, its end thick with pollen. A scarlet has a poppy's pod, its cap rayed, in a ring of dark stamens; a purple star five stamens round a pale forked style; a forget-me-not its raised yellow eye.
 - **Depth of field:** close to the plants (nearer than about 1.4 m) the picture is focused on the flowers, the way an eye or a lens is, and what is far below or close above them is soft. The page focuses on the flower in the middle of the screen, where the wind has it just then, or the taller ones (the top fifth) near it, or under a brushing finger, or on the ground cover where there are none. It looks four times a second, and the focus eases there over about a third of a second.
   - The blur follows a lens about 5 mm across (`dof`), stopped down as it narrows for a close-up, so a flower and the bee on it are both sharp. At the closest, the ground under the flowers is blurred by about 14 points.
@@ -195,9 +206,11 @@ And the flowers (`flower=`), each the best of its kind near the start:
 
 ## How it's drawn
 
+- **Drawn from the top down:** insects, flowers, then blades, leaves (the highest first), rocks and the ground, so what is hidden is thrown out by its depth and never lit.
+- **A stream for each kind:** each kind of plant is drawn from random numbers of its own, so one can be grown differently and every other stays where it was.
 - **WebGL 2**, three instanced draws (blades, leaves, flowers) for each block of 2 × 2 tiles, and two more for the near flowers' own petals, first from the sun into the shadow map and then into the frame, over one draw of the ground and one of the rocks. That comes to about 190 draws a frame on a phone at the default height, and 280 standing right back. A block's four tiles are merged into one buffer once all four are grown; until then, and if one of them is let go, each tile is drawn on its own.
-  - **blades:** a curve with a width, for grass, needles, stems and leaflets;
-  - **leaves:** a bent card with its outline and veins drawn in the fragment shader;
+  - **blades:** a curve with a width, for grass, needles, stems and dry stalks;
+  - **leaves:** a bent card painted from its kind's map (`leaves.ts`): 512 × 256, two leaves of each of eight kinds and their mirror images, sculpted on the GPU as the page opens. A map holds the leaf's slopes, its outline as a distance, and, for when it is too far off to have an outline, how much of it is there; then its veins, markings, tone and margin;
   - **flowers:** a cupped disc drawn petal by petal in the fragment shader, with overlapping petals in an order, the higher shading the lower;
   - **near flowers' own petals:** see below.
 - **Near flowers have their own petals:** a head of the big kinds (cosmos, scarlet, golden, purple, chamomile) big enough on the screen (90 pixels across close to the ground, more the higher you are) is drawn with real petals instead of the card.
@@ -215,7 +228,7 @@ And the flowers (`flower=`), each the best of its kind near the start:
   - Each tile is seeded by the meadow's seed and where it is, so it grows the same whenever you come back to it.
   - The drifts are one noise over the whole meadow, so they run on across the tiles without a seam.
   - Only the tiles in view are drawn, with a margin of 16 cm. Looking straight down, an upright stem rooted beyond the edge leans out of view as it rises; but grass and the arching sprigs reach sideways (up to about 25 cm), so the margin takes in most of that. A rare long sprig can still appear at the edge as its tile comes in.
-- **In view:** a phone at the default height sees about 1.1 m by 0.5 m: some 16,000 blades, 11,000 leaves and 1,700 flowers drawn.
+- **In view:** a phone at the default height sees about 1.1 m by 0.5 m: some 9,000 blades, 14,000 leaves and 1,800 flowers drawn.
   - Standing back is capped at about 3 m² of ground in view, whatever the screen's shape.
   - From above 1.9 m, plainer meshes (fewer segments to a blade, a leaf and a flower) are drawn. They take over with nothing seen to change: from 1.55 m each fine vertex is moved, a little more the higher you are, toward where the plainer mesh has it, so by 1.9 m the fine mesh already lies as the plain one does. (At the switch, the pixels that change much fell from about 4% to 0.5%.)
 - **The sun's view:** the shadow map is fitted to the ground in view each frame, so it is as sharp standing back as close. Leaves and blades are drawn into it with the plainer meshes (their outlines are cut in the fragment shader the same); flowers with their own, or a cup would shade itself.
@@ -238,7 +251,7 @@ And the flowers (`flower=`), each the best of its kind near the start:
 | `life` | `0`: no insects or seeds |
 | `flower` | `cosmos`, `scarlet`, `golden`, `forget-me-not`, `floret`, `purple` or `chamomile`: start over the best of that kind near by (facing up, in its prime, nothing over it) |
 | `stats` | shows the frames a second, the pixels drawn for each of the page's, and the zoom |
-| `follow` | `bee`, `bumblebee`, `hoverfly`, `white`, `blue`, `copper` or `seed`: follow the nearest of that kind (one on a flower first; time held, it is put on a flower it likes near by) |
+| `follow` | `bee`, `bumblebee`, `hoverfly`, `white`, `blue`, `copper`, `seed` or `butterfly` (any): follow the nearest of that kind (one on a flower first; one is brought if there is none; time held, it is put on a flower). `none`: nothing. Without it the page opens following a butterfly, unless `x`, `y`, `flower` or `stroke` says where to look |
 | `gust` | seconds: a gust was sent that long before (for pictures) |
 | `dof` | the lens's aperture in mm: how shallow the depth of field is (default 5; `0`: none) |
 | `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |
@@ -246,4 +259,4 @@ And the flowers (`flower=`), each the best of its kind near the start:
 
 ![Another meadow](meadow/v-seed7.jpg)
 
-Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds and gusts, `rocks.ts` its rocks, `wings.ts` maps the butterflies' wings, `blooms.ts` sculpts the petals and centres, `pace.ts` keeps the resolution, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-petals.test.mjs`, `node cells/lab/devtools/meadow-wings.test.mjs`, `node cells/lab/devtools/meadow-pace.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.
+Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds and gusts, `rocks.ts` its rocks, `wings.ts` maps the butterflies' wings, `blooms.ts` sculpts the petals and centres, `leaves.ts` the leaves, `pace.ts` keeps the resolution, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-petals.test.mjs`, `node cells/lab/devtools/meadow-wings.test.mjs`, `node cells/lab/devtools/meadow-pace.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.

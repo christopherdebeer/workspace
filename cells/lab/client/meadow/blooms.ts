@@ -243,17 +243,20 @@ void main() {
   if (uMake.x < .5) petal(); else centre();
 }`;
 
+/** an empty stack of `n` maps, w × h, read with mipmaps */
+export function mapArray(gl: WebGL2RenderingContext, w: number, h: number, n: number) {
+  const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h, n);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
+  // (seen aslant, as petals mostly are, they would blur without it)
+  const an = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number));
+  return t;
+}
+
 /** makes the maps: [petals' A and B, centres' A and B] */
 export function bakeBlooms(gl: WebGL2RenderingContext, prog: WebGLProgram, quad: () => void): WebGLTexture[] {
-  const mk = (w: number, h: number, n: number) => {
-    const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h, n);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
-    // (seen aslant, as petals mostly are, they would blur without it)
-    const an = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number));
-    return t;
-  };
+  const mk = (w: number, h: number, n: number) => mapArray(gl, w, h, n);
   const [pw, ph] = PETAL_MAP, fb = gl.createFramebuffer()!;
   const pA = mk(pw, ph, KINDS_N * SORTS), pB = mk(pw, ph, KINDS_N * SORTS), dA = mk(DISC_MAP, DISC_MAP, KINDS_N), dB = mk(DISC_MAP, DISC_MAP, KINDS_N);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
@@ -270,4 +273,18 @@ export function bakeBlooms(gl: WebGL2RenderingContext, prog: WebGLProgram, quad:
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
   for (const t of [pA, pB, dA, dB]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
   return [pA, pB, dA, dB];
+}
+
+/** makes a stack of pairs of maps, one for each of `makes` (what the program is told of each) */
+export function bakePairs(gl: WebGL2RenderingContext, prog: WebGLProgram, quad: () => void, [w, h]: [number, number], makes: [number, number, number][]): [WebGLTexture, WebGLTexture] {
+  const a = mapArray(gl, w, h, makes.length), b = mapArray(gl, w, h, makes.length), fb = gl.createFramebuffer()!;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  gl.useProgram(prog); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.viewport(0, 0, w, h);
+  makes.forEach((m, k) => {
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, a, 0, k); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, b, 0, k);
+    gl.uniform3f(gl.getUniformLocation(prog, 'uMake'), ...m); quad();
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+  for (const t of [a, b]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+  return [a, b];
 }

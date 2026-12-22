@@ -16,7 +16,8 @@
  * lab index's quiet card), life (0: no insects or seeds), weather (clear, fair (the default), cloudy, overcast, or how
  * much of the sky is covered, 0 … 1), gust (seconds: a gust was sent that long before; for pictures), dof (the lens's
  * aperture, mm: how shallow the depth of field, default 5; 0: none), follow (bee, bumblebee, hoverfly, white, blue,
- * copper or seed: follow the nearest of that kind; a tap on one follows it too), flower (cosmos, scarlet, golden,
+ * copper, seed or butterfly (any of the three): follow the nearest of that kind, or one brought if there is none; a tap on
+ * one follows it too; none: nothing. Unless x, y, flower or stroke says where to look, it starts following a butterfly), flower (cosmos, scarlet, golden,
  * forget-me-not, floret, purple, chamomile: start over the best of that kind near by), stats (the frames a second and the resolution, shown).
  *
  * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light; gust fronts sweep
@@ -40,6 +41,8 @@ const t0 = num('t', 0);
 const lively = num('life', 1) !== 0;
 const aperture = Math.max(0, Math.min(20, num('dof', 5))) / 1000;
 const sky = params.get('weather') ?? 'fair';
+/** opening on a butterfly, followed: unless the page is sent somewhere, or asked to follow something (or nothing) */
+const opens = !still && !preview && lively && !['x', 'y', 'flower', 'follow', 'stroke'].some((k) => params.has(k));
 const cover = sky in WEATHER ? WEATHER[sky] : Math.max(0, Math.min(1, num('weather', WEATHER.fair)));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -102,7 +105,7 @@ else {
     if (z >= MIN_H) { cam.h = z; cam.f = FOVY; clampH(); }
     else { cam.h = MIN_H; cam.f = 2 * Math.atan(Math.tan(FOVY / 2) * (z - GRIP_Z) / (MIN_H - GRIP_Z)); }
   }
-  setZoom(num('cam', 1.6));
+  setZoom(num('cam', params.get('follow') === 'butterfly' || opens ? .92 : 1.6));
   // (a new size is taken at the start of the next frame, just before it is drawn: setting the canvas's size clears it,
   // so done between frames (as when the frames' pace changes the pixels, or the screen turns) a blank frame would show)
   let sizeDue = false, idle = false, followDone = false;
@@ -226,8 +229,9 @@ else {
    *  came down (by the time it lifts, the insect may have taken fright and flown); the one just let go, in case the
    *  tap that let it go becomes a double tap (a gust) */
   let pinch0 = { x: 0, y: 0, d: 0 };   // (where a two-finger touch began)
+  const chase = { x: 0, y: 0 };        // (how fast the screen is going after it)
   let follow = -1, downOn = -1, letGo = { id: -1, at: -1e9 };
-  const followQ = params.get('follow');
+  const followQ = params.get('follow') ?? (opens ? 'butterfly' : '');
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f }, p.x, p.y, css.w, css.h, z);
   /** metres of ground per CSS pixel at the brushing plane, and a finger's reach there (about 30 px) */
@@ -267,10 +271,11 @@ else {
     }
     return best;
   };
-  const startFollow = (id: number) => {
+  /** `first`: as the page opens, when the hint on the screen says more */
+  const startFollow = (id: number, first = false) => {
     const w = life.where(id); if (!w) return;
     follow = id; life.hold(id); glide = { x: 0, y: 0 };
-    tell(`following ${w.kind === SEED ? 'a seed' : /^[aeiou]/.test(NICE[w.kind]) ? 'an ' + NICE[w.kind] : 'a ' + NICE[w.kind]} · tap anywhere to let go`);
+    if (!first) tell(`following ${w.kind === SEED ? 'a seed' : /^[aeiou]/.test(NICE[w.kind]) ? 'an ' + NICE[w.kind] : 'a ' + NICE[w.kind]} · tap anywhere to let go`);
   };
   const stopFollow = (quiet = false) => {
     if (follow < 0) return;
@@ -279,7 +284,9 @@ else {
   };
   const fine = matchMedia('(pointer: fine)').matches;
   const hint = document.getElementById('hint');
-  if (hint) hint.textContent = fine ? 'drag to brush through it · right-drag or the edges to wander · scroll to zoom · double-click for a gust · click an insect to follow it' : 'brush with a finger · two fingers to wander and zoom · double-tap for a gust · tap an insect to follow it';
+  if (hint) hint.textContent = (opens ? `following a butterfly: ${fine ? 'click' : 'tap'} anywhere to let it go · ` : '')
+    + (fine ? 'drag to brush through the plants · right-drag or the edges to wander · scroll to zoom · double-click for a gust' : 'brush with a finger · two fingers to wander and zoom · double-tap for a gust')
+    + (opens ? '' : fine ? ' · click an insect to follow it' : ' · tap an insect to follow it');
   if (!preview) {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
@@ -426,16 +433,32 @@ else {
     // for in the query, the nearest of that kind is found once the insects are about)
     if (followQ && frames > 0 && follow < 0 && !followDone) {
       followDone = true;
-      const k = LIFE_NAMES.indexOf(followQ), all = life.list().filter((b) => k < 0 || b.kind === k);
-      // (one on a flower first, for pictures)
+      const k = LIFE_NAMES.indexOf(followQ), all = life.list().filter((b) => b.kind === k);
+      // (one on a flower first; if there is none of its kind about, one is brought; time held, it is put on a flower, for
+      // the picture; a butterfly, any, is always brought: right there, the page opening on it)
       all.sort((a, b) => Math.hypot(a.p[0] - cam.x, a.p[1] - cam.y) + (a.on ? 0 : 10) - Math.hypot(b.p[0] - cam.x, b.p[1] - cam.y) - (b.on ? 0 : 10));
-      if (all.length) { follow = all[0].id; life.hold(follow); if (still) life.settle(follow); }   // (time held: on a flower, for the picture)
+      const id = all.length ? all[0].id : k >= 0 && k !== SEED || followQ === 'butterfly' ? life.welcome(cam.x, cam.y, k) : -1, w = life.where(id);
+      if (w) {
+        startFollow(id, true); if (still) life.settle(id);
+        if (followQ === 'butterfly') { cam.x = w.p[0]; cam.y = w.p[1]; }
+      }
     }
     const followed = follow >= 0 ? life.where(follow) : null;
     if (follow >= 0 && !followed) { stopFollow(); tell('it has gone'); }
+    if (!followed) chase.x = chase.y = 0;
     if (followed) {
-      const k = still ? 1 : 1 - Math.exp(-dt * 2.2);
-      cam.x += (followed.p[0] - cam.x) * k; cam.y += (followed.p[1] - cam.y) * k;
+      // (with a little weight: a spring just slack enough not to overshoot, so a butterfly's loops come through as a sway)
+      if (still) {   // (in the middle, where the wind has its flower)
+        const [sx, sy] = followed.pl ? swayAt(followed.pl, followed.p[2], time, dirAt(time), wind * (.85 + .15 * Math.sin(time * .2)), gust) : [0, 0];
+        cam.x = followed.p[0] + sx; cam.y = followed.p[1] + sy;
+      }
+      else {
+        const w = 4, k = Math.exp(-w * dt);
+        for (const [c, p] of [['x', followed.p[0]], ['y', followed.p[1]]] as const) {
+          const off = cam[c] - p, v = (chase[c] + w * off) * dt;
+          cam[c] = p + (off + v) * k; chase[c] = (chase[c] - w * v) * k;
+        }
+      }
       glide = { x: 0, y: 0 };
     }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f };
@@ -488,5 +511,5 @@ else {
     else idle = true;
   };
   requestAnimationFrame(frame);
-  setTimeout(() => document.getElementById('hint')?.classList.add('gone'), 6000);
+  setTimeout(() => document.getElementById('hint')?.classList.add('gone'), opens ? 9000 : 6000);
 }

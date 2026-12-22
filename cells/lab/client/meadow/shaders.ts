@@ -12,6 +12,7 @@
  * a greyer sky. Tone: a filmic curve, the blacks lifted a little and greenish, then sRGB.
  */
 
+import { LEAF_MAP, LEAF_SORTS, LEAF_WIDTH_GLSL } from './leaves';
 import { BLOOMS_GLSL } from './blooms';
 import { CLOUDS_GLSL, FRONTS_GLSL } from './weather';
 
@@ -152,7 +153,7 @@ vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans) {
 export const BLADE_VS = HEAD + `
 in vec2 aV;      // x: along (0 … 1), y: across (-1 … 1)
 in vec4 aR, aM, aT, aC, aP;
-out vec3 vW, vN, vCol; out float vS, vSide, vSeed, vAlpha, vGust; flat out float vKind;
+out vec3 vW, vN, vT, vCol; out float vS, vSide, vSeed, vAlpha, vGust; flat out float vKind;
 vec3 along(float s) { vec3 P = (1. - s) * (1. - s) * aR.xyz + 2. * s * (1. - s) * aM.xyz + s * s * aT.xyz; return P + sway(aP, P.z); }
 void main() {
   float s = aV.x, kind = aM.w;
@@ -164,6 +165,8 @@ void main() {
   tg = normalize(tg + vec3(swayTilt(aP, P.z), 0.) * tg.z + 1e-6);
   vec3 side = cross(tg, vec3(0, 0, 1));
   side = length(side) < 1e-3 ? vec3(1, 0, 0) : normalize(side);
+  // (a blade of grass twists a little along its length, its own way)
+  if (kind < .5) { float tw = (fract(aT.w * 7.3) - .5) * 2.6 * s; side = side * cos(tw) + cross(side, tg) * sin(tw); }
   float taper = kind < .5 ? 1. - pow(s, 1.6) * .96 : kind < 1.5 ? 1. - .35 * s : 1. - s * s * .9;
   float w = aR.w * taper, px = pixAt(P.z) * .8;
   // (a blade thinner than a pixel is drawn a pixel wide and that much fainter: its coverage)
@@ -174,34 +177,39 @@ void main() {
   if (kind > .5 && kind < 1.5) n = normalize(n * sqrt(1. - aV.y * aV.y * .85) + side * aV.y * .9);
   // (a gust front bending it over: its paler side, and the light on it, show, more the higher up)
   vGust = frontsAt(aP.xy).x * smoothstep(.0, .2, P.z) / sqrt(aP.w);
-  vW = P; vN = n; vCol = aC.rgb; vS = s; vSide = aV.y; vSeed = aT.w; vKind = kind;
+  vW = P; vN = n; vT = side; vCol = aC.rgb; vS = s; vSide = aV.y; vSeed = aT.w; vKind = kind;
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
 export const BLADE_FS = HEAD + LIGHT + `
-in vec3 vW, vN, vCol; in float vS, vSide, vSeed, vAlpha, vGust; flat in float vKind;
+in vec3 vW, vN, vT, vCol; in float vS, vSide, vSeed, vAlpha, vGust; flat in float vKind;
 out vec4 o;
 void main() {
   if (uShadowPass > .5) { if (vAlpha < .45) discard; o = vec4(1); return; }
   vec3 alb = vCol;
+  vec3 n = normalize(vN);
   if (vKind < .5) {
-    alb *= mix(.82, 1.12, 1. - abs(vSide));                                    // midrib
-    alb = mix(alb, vec3(.32, .27, .1), smoothstep(.8, 1., vS) * step(.6, vSeed) * .6);   // a dry tip
-    alb *= mix(.5, 1., smoothstep(0., .4, vS));
+    // (folded along its middle, each half taking the light its own way; ribbed; paler at its foot, some dried from the
+    // tip, a few right through)
+    float wide = 2. / max(fwidth(vSide), 1e-3), near = smoothstep(3., 10., wide), h = fract(vSeed * 13.7), dry = h > .9 ? 1. : 0.;
+    n = normalize(n - vT * (clamp(vSide * 3., -1., 1.) * .42 - sin(vSide * 15.) * .16 * smoothstep(12., 30., wide)) * near);
+    alb *= mix(1., mix(1.3, .92, smoothstep(0., .16, abs(vSide))), near) * mix(1., .9 + .2 * smoothstep(-.6, .6, sin(vSide * 15.)), smoothstep(12., 30., wide));
+    alb = mix(alb, vec3(.36, .29, .11), max(dry * .85, smoothstep(.72, 1., vS) * step(.55, h) * .75));
+    alb = mix(alb * mix(.55, 1., smoothstep(0., .4, vS)), vec3(.2, .22, .08), .35 * (1. - smoothstep(0., .22, vS)));
   } else if (vKind > 1.5) alb *= mix(.8, 1.15, vS);
   alb = mix(alb, alb * 1.5 + vec3(.03, .04, .02), clamp(vGust, 0., 1.) * .6);
-  vec3 c = shade(alb, normalize(vN), vW, vKind > .5 && vKind < 1.5 ? .2 : .55, .6);
+  vec3 c = shade(alb, n, vW, vKind > .5 && vKind < 1.5 ? .2 : .6, .6);
   o = vec4(tonemap(c), vAlpha);
 }`;
 
 /** leaves: a bent card, 4 × 3 cells, its outline and veins drawn here */
-export const LEAF_VS = HEAD + `
+export const LEAF_VS = HEAD + LEAF_WIDTH_GLSL + `
 in vec2 aV;      // x: along (0 … 1), y: across (-.5 … .5)
 in vec4 aA, aB, aC, aP;
-out vec3 vW, vN, vCol; out vec2 vUV; out float vGust; flat out float vKind; flat out float vSeed;
+out vec3 vW, vN, vT1, vT2, vCol; out vec2 vUV; out float vGust; flat out float vKind; flat out float vSeed;
 // the leaf's surface at mesh point q, before the wind
 vec3 leafAt(vec2 q, vec3 f, vec3 rt, vec3 up, float kind) {
-  float u = kind > .5 && kind < 1.5 ? q.x - .5 : q.x, v = q.y * (kind > 1.5 ? .4 : 1.);
+  float u = kind > .5 && kind < 1.5 ? q.x - .5 : q.x, v = q.y * leafWidth(kind);
   float rr = kind > .5 && kind < 1.5 ? length(vec2(u, v)) : u;
   return aA.xyz + (f * u + rt * v + up * (-aB.z * rr * rr + aB.w * abs(v))) * aB.y;
 }
@@ -210,7 +218,7 @@ void main() {
   float kind = floor(aC.w), az = aA.w, el = aB.x, len = aB.y, curl = aB.z, fold = aB.w;
   vec3 f = vec3(cos(az) * cos(el), sin(az) * cos(el), sin(el));
   vec3 rt = normalize(cross(f, vec3(0, 0, 1))), up = cross(rt, f);
-  float u = kind > .5 && kind < 1.5 ? aV.x - .5 : aV.x, v = aV.y * (kind > 1.5 ? .4 : 1.);
+  float u = kind > .5 && kind < 1.5 ? aV.x - .5 : aV.x, v = aV.y * leafWidth(kind);
   vec3 P = leafAt(aV, f, rt, up, kind);
   float dA = kind > .5 && kind < 1.5 ? -2. * curl * u : -2. * curl * u, dC = fold * sign(v) - (kind > .5 && kind < 1.5 ? 2. * curl * v : 0.);
   vec3 n = normalize(up - f * dA - rt * dC);
@@ -225,39 +233,41 @@ void main() {
     P = mix(P, Pc, uMorph);
   }
   vGust = frontsAt(aP.xy).x * smoothstep(.0, .15, P.z) / sqrt(aP.w);
-  vW = P; vN = n; vCol = aC.rgb; vUV = vec2(u, v / (kind > 1.5 ? .4 : 1.)); vKind = kind; vSeed = fract(aC.w);
+  vW = P; vN = n; vT1 = normalize(f + up * dA); vT2 = cross(vT1, n); vCol = aC.rgb; vUV = aV; vKind = kind; vSeed = fract(aC.w);
   gl_Position = uVP * vec4(P, 1.);
 }`;
 
 export const LEAF_FS = HEAD + LIGHT + `
-in vec3 vW, vN, vCol; in vec2 vUV; in float vGust; flat in float vKind; flat in float vSeed;
+uniform mediump sampler2DArray uLeafA, uLeafB;   // (leaves.ts)
+in vec3 vW, vN, vT1, vT2, vCol; in vec2 vUV; in float vGust; flat in float vKind; flat in float vSeed;
 out vec4 o;
-float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
 void main() {
-  vec2 p = vUV; float d, vein = 0., mark = 0.;
-  if (vKind < .5) {          // clover leaflet: obcordate, notched at the tip, a pale chevron
-    float lobes = smin(length(p - vec2(.6, .19)) - .3, length(p - vec2(.6, -.19)) - .3, .04);
-    d = max(lobes, abs(p.y) - p.x * .95);
-    vein = 1. - smoothstep(0., .018, abs(p.y));
-    mark = (1. - smoothstep(.015, .05, abs(p.x - .38 - abs(p.y) * .9))) * step(.35, vSeed);
-  } else if (vKind < 1.5) {  // lobed: seven shallow lobes, a notch where the stalk meets it, toothed
-    float r = length(p), a = atan(p.y, p.x);
-    float R = .47 * (.8 + .2 * pow(abs(cos(a * 3.5)), .7)) + .006 * sin(a * 70.);
-    R *= .72 + .28 * smoothstep(.05, .55, abs(abs(a) - 3.14159));
-    d = r - R;
-    vein = (1. - smoothstep(0., .01 + .02 * r, abs(sin(a * 3.5)) * r)) * smoothstep(.02, .08, r);
-  } else {                   // lance: pointed, a midrib and side veins
-    float w = .5 * pow(max(sin(3.14159 * clamp(p.x, 0., 1.)), 0.), .8) * (1. - .35 * p.x);
-    d = max(abs(p.y) - w, max(-p.x, p.x - 1.));
-    vein = max(1. - smoothstep(0., .03, abs(p.y)), (1. - smoothstep(0., .05, abs(fract((p.x - abs(p.y) * .8) * 7.) - .5))) * .5);
+  // (which leaf it is: one of its kind's two, or its mirror image; and its own luck)
+  float h1 = hash11(vSeed * 91.7 + vKind), h2 = hash11(vSeed * 57.3 + 4.), h3 = hash11(vSeed * 173.1 + 9.), flip = h1 < .5 ? -1. : 1.;
+  vec3 at = vec3(vUV.x, vUV.y * flip + .5, vKind * ${LEAF_SORTS}. + floor(h2 * ${LEAF_SORTS}.));
+  vec4 A = texture(uLeafA, at);
+  // (its outline, close; too far off to have one, how much of it is there)
+  vec2 px = fwidth(at.xy) * vec2(${LEAF_MAP[0]}., ${LEAF_MAP[1]}.); float far = smoothstep(1.2, 3., max(px.x, px.y));
+  float a = A.a;
+  if (h3 > .9 && vKind != 3. && vKind < 5.5) {   // (one in ten or so nibbled)
+    vec2 c = vec2(.35 + .55 * h1, flip * (.2 + .25 * h2)); a = min(a, .5 + (length(vec2(vUV.x - c.x, vUV.y - c.y) * vec2(1., .8)) - .07 - .1 * h2 + .012 * sin(atan(vUV.y - c.y, vUV.x - c.x) * 9.)) * 8.);
   }
-  float aa = max(fwidth(d), 1e-4), alpha = clamp(.5 - d / aa, 0., 1.);
+  float alpha = mix(clamp((a - .5) / max(fwidth(a), 1e-3) + .5, 0., 1.), min(A.b, smoothstep(.2, .5, a) + step(5.5, vKind)), far);
   if (uShadowPass > .5) { if (alpha < .5) discard; o = vec4(1); return; }
   if (alpha < .02) discard;
-  vec3 alb = vCol * mix(1., 1.3, vein * .7) * (.8 + .3 * vSeed) * (vKind > .5 && vKind < 1.5 ? .75 + .25 * smoothstep(.0, .5, length(p)) : 1.);
-  alb = mix(alb, vec3(.42, .55, .32), mark * .55);
+  vec4 B = texture(uLeafB, at); vec2 sl = (A.xy * 2. - 1.) * vec2(1., flip);
+  vec3 alb = vCol * (.62 + .76 * B.b) * (.82 + .36 * h2);
+  alb = mix(alb, alb * 1.25 + vec3(.03, .05, .012), B.r * .75);                  // (veins paler)
+  // (the clover's arch: bold on some, faint on others, none on a few; the dandelion's rib, flushed at its foot)
+  float bold = vKind < .5 ? smoothstep(.1, .6, h3) * .85 : .6;
+  alb = mix(alb, vKind > 3.5 && vKind < 4.5 ? mix(vec3(.3, .1, .07), vec3(.36, .42, .16), smoothstep(.05, .5, vUV.x)) : vec3(.27, .42, .19), B.g * bold);
+  // (growing old, from the margin in: yellow, then brown at the very edge)
+  float old = smoothstep(.93, 1., h1) * .9 + .06, rim = 1. - B.a;
+  alb = mix(alb, vec3(.42, .36, .05) * (.6 + .8 * B.b), old * smoothstep(.95 - old, 1.35 - old * .6, rim + (B.b - .5) * 1.7) * step(vKind, 5.5));
+  alb = mix(alb, vec3(.16, .085, .03), smoothstep(.55, .95, old) * smoothstep(.72, .95, rim + (B.b - .5) * .5) * .8 * step(vKind, 5.5));
   alb = mix(alb, alb * 1.4 + vec3(.035, .045, .03), clamp(vGust, 0., 1.) * .55);   // (turned over by a gust: the underside)
-  vec3 c = shade(alb, normalize(vN), vW, .7, .7);
+  vec3 n = normalize(normalize(vN) - vT1 * sl.x * 1.15 - vT2 * sl.y * 1.15);
+  vec3 c = shade(alb, n, vW, vKind > 2.5 && vKind < 3.5 ? 1.1 : (vKind > .5 && vKind < 1.5) || (vKind > 4.5 && vKind < 5.5) ? .3 : .7, .7);
   o = vec4(tonemap(c), alpha);
 }`;
 

@@ -85,4 +85,14 @@ let followed = '';
   const up = W2.life.list().find((b) => !b.on && b.kind !== 6);
   if (up) { assert.ok(W2.life.settle(up.id), 'put on a flower'); W2.step(0.001); const l = W2.life.list().find((b) => b.id === up.id); assert.ok(l && l.on, 'and on it'); }
 }
+// one brought as the page opens: on a flower near the middle, off within a few seconds, and kept while followed
+{
+  const W3 = world(bed.x, bed.y); W3.step(3);
+  const id = W3.life.welcome(bed.x, bed.y), at = W3.life.where(id);
+  assert.ok(at && at.kind >= 3 && at.kind <= 5 && at.pl, 'a butterfly, on a flower');
+  assert.ok(Math.hypot(at.p[0] - bed.x, at.p[1] - bed.y) < .4, 'near the middle');
+  W3.life.hold(id); W3.step(4);
+  assert.ok(W3.life.where(id), 'still there'); assert.ok(!W3.life.list().find((b) => b.id === id).on, 'and in the air');
+  assert.equal(W3.life.where(W3.life.welcome(bed.x, bed.y, 1)).kind, 1, 'or the kind asked for');
+}
 console.log(`meadow life ok: a wildflower bed ${insects(cb)} insects (${cb.perched} on flowers), grassland ${insects(cg)}; seeds ${s0.length}; ${followed}`);
