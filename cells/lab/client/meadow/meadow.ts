@@ -9,7 +9,8 @@
  * Every part carries its plant (x, y, phase, stiffness): the wind bends a plant as one, by height, so a head stays on
  * its stem and a leaflet on its sprig (render.ts SWAY).
  */
-import { seeded, hash, type Rand } from '../kit/rng';
+import type { SampleTrack } from './track';
+import { seeded, hash, smooth, type Rand } from '../kit/rng';
 import { CLOVER, DANDELION, FEATHER, LANCE, LOBED, PLANTAIN, THREAD, TOOTHED } from './leaves';
 
 export type V3 = [number, number, number];
@@ -58,7 +59,7 @@ const CENTRES: Record<number, V3> = {
 export const SPECIES_NAMES = ['cosmos', 'scarlet', 'golden', 'forget-me-not', 'floret', 'purple', 'chamomile'];
 
 /** smooth value noise 0..1 on a seeded lattice (where each kind grows thickest) */
-function field(seed: number, scale: number) {
+export function field(seed: number, scale: number) {
   const at = (i: number, j: number) => hash(seed, i, j) / 4294967296;
   return (x: number, y: number) => {
     const u = x / scale, v = y / scale, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
@@ -105,6 +106,7 @@ const AFFINITY: Record<Kind | 'cover', number[]> = {
   cover:     [ 1,     1,      1,     1,     .12],
 };
 export interface Ecology {
+  damp(x: number, y: number): number;
   /** the communities' weights at a point (summing to 1) */
   weights(x: number, y: number): number[];
   /** a kind's abundance at a point (1: the meadow's old mean) */
@@ -124,7 +126,7 @@ export function ecology(seed: number): Ecology {
   };
   const mixOf = (row: number[], w: number[]) => row.reduce((a, v, k) => a + v * w[k], 0);
   return {
-    weights,
+    weights, damp,
     abundance: (kind, x, y) => mixOf(AFFINITY[kind], weights(x, y)),
     cover: (x, y) => mixOf(AFFINITY.cover, weights(x, y)),
   };
@@ -162,7 +164,7 @@ class Out {
  * seed, and dropped, so every other plant is as it would have been); `cushions`, where mossy saxifrage sits on a
  * boulder ([x, y, z, size]: grown last, so again nothing else moves).
  */
-export interface OnRocks { avoid?: (x: number, y: number) => boolean; cushions?: [number, number, number, number][] }
+export interface OnRocks { track?: SampleTrack; wear?: (x: number, y: number) => number; avoid?: (x: number, y: number) => boolean; cushions?: [number, number, number, number][] }
 export function growMeadow(seed: number, bounds: [number, number, number, number], density = 1, tile: [number, number] | null = null, rocks: OnRocks = {}): Meadow {
   const avoid = rocks.avoid;
   const [x0, y0, x1, y1] = bounds, area = (x1 - x0) * (y1 - y0);
@@ -171,7 +173,7 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
   let r = stream(0);
   const blades = new Out(BLADE), leaves = new Out(LEAF), heads = new Out(HEAD);
   const census: Record<string, number> = Object.fromEntries(SPECIES_NAMES.map((n) => [n, 0]));
-  let muted = false;
+  let muted = false, pressed = 0, leanX = 0, leanY = 1, laid = 0;
   const where = () => [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)] as const;
   /** a plant's sway identity: where it stands, its phase, how stiff */
   const plant = (x: number, y: number, stiff: number) => [x, y, r() * Math.PI * 2, stiff * (.8 + .4 * r())];
@@ -213,17 +215,52 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
     const n = count(perM2 * top / meanAccept(bias));
     for (let k = 0; k < n; k++) {
       const [x, y] = where();
-      if (r() < Math.pow(d(x, y), bias) * 1.6 && r() * top < abundAt(kind, x, y)) { muted = !!avoid?.(x, y) || (low && shaded(x, y)); each(x, y); muted = false; }
+      if (r() < Math.pow(d(x, y), bias) * 1.6 && r() * top < abundAt(kind, x, y)) {
+        muted = !!avoid?.(x, y) || (low && shaded(x, y));
+        const track = rocks.track?.(x, y);
+        const wear = track?.wear ?? rocks.wear?.(x, y) ?? 0;
+        if (wear > 0) {
+          const grass = kind === 'grass' || kind === 'tussock', creeping = kind === 'clover';
+          const retained = grass ? .21 : creeping ? .09 : kind === 'straw' ? .39 : 0;
+          const loss = track ? smooth(.14, .92, wear) : wear;
+          muted ||= own([x, y, 0], grown) < loss * (1 - retained);
+          const lowLeaves = track && (kind === 'lobed' || kind === 'toothed' || kind === 'plantain' || kind === 'dandelion');
+          pressed = grass || creeping || lowLeaves ? (track ? Math.min(1, 1.8 * wear) : wear) : 0;
+          laid = track ? pressed : 0;
+          leanX = track?.dx ?? 0; leanY = track?.dy ?? 1;
+        }
+        each(x, y);
+        muted = false; pressed = 0; laid = 0;
+      }
     }
   };
 
   // (a plant rooted where nothing grows is drawn all the same, and not kept)
+  const pressPoint = (v: number[], i: number, pl: number[]) => {
+    const lean = v[i + 2] * (.63 + .42 * laid) * pressed;
+    const across = ((v[i] - pl[0]) * leanY - (v[i + 1] - pl[1]) * leanX) * .64 * laid;
+    v[i] += lean * leanX - across * leanY;
+    v[i + 1] += lean * leanY + across * leanX;
+    v[i + 2] *= 1 - .89 * pressed;
+  };
   const blade = (R: V3, M: V3, T: V3, width: number, kind: number, col: V3, pl: number[]) => {
     const v = [R[0], R[1], R[2], width, M[0], M[1], M[2], kind, T[0], T[1], T[2], r(), col[0], col[1], col[2], 0, pl[0], pl[1], pl[2], pl[3]];
+    if (pressed) {
+      for (const i of [0, 4, 8]) pressPoint(v, i, pl);
+      v[12] *= 1 + .36 * pressed;
+      // Backlit and bruised blades expose some of the pale underside in the direction of travel.
+      v[12] += .096 * laid; v[13] += .064 * laid; v[14] += .024 * laid;
+    }
     if (!muted) blades.push(...v);
   };
   const leaf = (P: V3, az: number, elev: number, len: number, curl: number, fold: number, kind: number, col: V3, pl: number[]) => {
     const v = [P[0], P[1], P[2], az, elev, len, curl, fold, col[0], col[1], col[2], kind + r() * .98, pl[0], pl[1], pl[2], pl[3]];
+    if (pressed) {
+      pressPoint(v, 0, pl);
+      v[5] *= 1 - .25 * laid;
+      v[8] += .048 * laid; v[9] += .039 * laid; v[10] += .013 * laid;
+      v[4] *= 1 - .7 * pressed;
+    }
     if (!muted) leaves.push(...v);
   };
   const head = (C: V3, n: V3, size: number, species: number, pl: number[], base?: V3) => {
@@ -448,5 +485,25 @@ export function growMeadow(seed: number, bounds: [number, number, number, number
     }
   }
 
+  // A thin sward of low, traffic-tolerant grass survives along the tread. The locations are drawn
+  // independently of wear so the same tufts show through a faint route and persist along a worn shoulder.
+  if (rocks.track) {
+    const sites = stream(0x74757266), n = Math.floor(360 * area * density + sites());
+    for (let i = 0; i < n; i++) {
+      const x = x0 + sites()*(x1-x0), y = y0 + sites()*(y1-y0), chance = sites();
+      const track = rocks.track(x,y);
+      if (!track || chance >= smooth(.09,.35,track.wear)*(1-smooth(.53,.92,track.wear)) || avoid?.(x,y)) continue;
+      r = stream(0x74750000+i);
+      const pl = plant(x,y,2.4), length = .07+.075*r(), height = .021+.024*r();
+      const angle = Math.atan2(track.dy,track.dx) + (r()-.5)*.46;
+      const col = here(mix3(GREENS.sage, GREENS.straw, .16+.38*r()),x,y);
+      for (let bladeIndex = 0; bladeIndex < 5; bladeIndex++) {
+        const turn = angle + (r()-.5)*.76, len = length*(.52+.65*r());
+        const dx = len*Math.cos(turn), dy = len*Math.sin(turn);
+        blade([x,y,.002], [x+dx*.34,y+dy*.34,height], [x+dx,y+dy,.012+height*.5*r()],
+          .0025+.002*r(), GRASS, vary(col,r,.25), pl);
+      }
+    }
+  }
   return { bounds, cover: eco.cover(cx, cy), blades: blades.done((o, d) => Math.max(d[o + 2], d[o + 10])), nBlades: blades.n, leaves: leaves.done((o, d) => d[o + 2]), nLeaves: leaves.n, heads: heads.done(), nHeads: heads.n, census };
 }

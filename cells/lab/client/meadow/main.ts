@@ -29,37 +29,54 @@
  */
 import { ecology, growMeadow, HEAD, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView } from './render';
-import { boxSeen, cameraOf, dot3, farOf, groundBox, onScreen, type View } from './camera';
+import { boxSeen, cameraOf, dot3, farOf, groundBox, maxCameraHeight, onScreen, type View } from './camera';
 import { exposureOf, hourOf, lightAt } from './light';
 import { createField, FIELD_N } from './brush';
 import { BEE, BLUE, createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
 import { holdOf, SLACK } from './follow';
-import { createRocks, topAt, under } from './rocks';
+import { createGeology, createRocks, rockDepth, topAt, under, type Rock } from './rocks';
+import { createTrack, terrainViews, trackBoulder, trackTexture } from './track';
+import { createDeadwood, woodDepth } from './deadwood';
 import { createPace } from './pace';
 import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER, swayAt } from './weather';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
 const seed = num('seed', 1) || 1;
+const terrain = params.get('feature') === 'terrain';
+const rockQ = params.get('rock'), trafficQ = params.get('traffic'), viewQ = params.get('view');
+const rockChoice = rockQ === 'granite' || rockQ === 'slate' ? rockQ : 'local';
+const traffic = trafficQ === 'faint' || trafficQ === 'heavy' ? trafficQ : 'worn';
+const viewChoice = viewQ === 'side' || viewQ === 'detail' ? viewQ : 'overhead';
+const eco = ecology(seed);
+const geology = createGeology(seed, terrain && rockChoice !== 'local' ? rockChoice : undefined);
+const isDeadwood = params.get('feature') === 'deadwood';
+const rocks = createRocks(seed, isDeadwood ? null : geology);
+const boulder = terrain ? trackBoulder(rocks) : null;
+const path = boulder ? createTrack(boulder, traffic) : null;
+const deadwood = isDeadwood ? createDeadwood(rocks) : null;
+const site = (boulder ? terrainViews(boulder) : deadwood?.views)?.[viewChoice];
 const wind = Math.max(0, Math.min(3, num('wind', 1)));
 const still = params.has('still');
 const preview = params.has('preview');
+const wideStudy = params.get('wide') === '1';
 const t0 = num('t', 0);
 const lively = num('life', 1) !== 0;
 const aperture = Math.max(0, Math.min(20, num('dof', 2.5))) / 1000;
-const sky = params.get('weather') ?? 'fair';
+const sky = params.get('weather') ?? (terrain ? 'clear' : 'fair');
 /** opening on a butterfly, followed: unless the page is sent somewhere, or asked to follow something (or nothing) */
-const opens = !still && !preview && lively && !['x', 'y', 'flower', 'follow', 'stroke'].some((k) => params.has(k));
+const opens = !site && !still && !preview && lively && !['x', 'y', 'flower', 'follow', 'stroke'].some((k) => params.has(k));
 const cover = sky in WEATHER ? WEATHER[sky] : Math.max(0, Math.min(1, num('weather', WEATHER.fair)));
 
 let hour = hourOf(params.get('time')), light = lightAt(hour), [keyFor, stops] = exposureOf(params.get('exposure'));
 const TILT_MAX = 80 * Math.PI / 180;
-let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', 0) * Math.PI / 180));
+let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', site?.tilt ?? 0) * Math.PI / 180));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 /** near bees and blues solid (insect-study/); `insects=flat`: all of them cards, as they are from farther off */
 const detailedInsects = params.get('insects') !== 'flat';
-const R = createRenderer(canvas, detailedInsects);
+const R = createRenderer(canvas, detailedInsects, deadwood?.mesh,
+  path && boulder ? trackTexture(boulder, path.sample, geology, eco) : undefined);
 const status = (text: string) => { const el = document.getElementById('nogl'); if (el) { el.textContent = text; el.hidden = false; } };
 declare global { interface Window { __meadow?: Record<string, unknown> } }
 
@@ -78,6 +95,7 @@ else {
   let scale = topScale;
   // (where to start, unless asked: the nearest edge of a bed of wildflowers, where it meets something else)
   const home = (() => {
+    if (site) return site.at.slice(0, 2);
     const e = ecology(seed);
     for (let rr = 0; rr < 30; rr += .25) for (let a = 0; a < 6.28; a += .3) {
       const x = rr * Math.cos(a), y = rr * Math.sin(a), w = e.weights(x, y);
@@ -85,7 +103,7 @@ else {
     }
     return [0, 0];
   })();
-  let flowerZ = GRIP_Z;
+  let flowerZ = site?.at[2] ?? GRIP_Z;
   // (or, asked for a flower, over the best of its kind near there: facing up, in its prime, nothing over it)
   const flowerQ = SPECIES_NAMES.indexOf(params.get('flower') ?? '');
   if (flowerQ >= 0) {
@@ -108,9 +126,10 @@ else {
   /** the height the camera turns about, tilted: of what it is looking at (straight down, it makes no difference) */
   let pivot = flowerZ;
   let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY, tilt, pivot }, css = { w: 1, h: 1 };
-  /** the highest the camera goes: about 3 m² of ground in view, whatever the screen's shape (a cost bound) */
-  const maxH = () => Math.min(3, Math.sqrt(3 / (css.w / css.h)) / (2 * Math.tan(FOVY / 2)));
-  const clampH = () => { cam.h = Math.max(MIN_H, Math.min(maxH(), cam.h)); };
+  const clampH = () => {
+    const max = maxCameraHeight({ ...view, width: css.w, height: css.h, fovy: FOVY, tilt, pivot }, wideStudy);
+    cam.h = Math.max(MIN_H, Math.min(max, cam.h));
+  };
   /** how close it is: the camera's height, or, closer in than the lowest it goes (a hand's breadth over the tallest
    *  flowers), the height it would be at to see as little, the lens narrowing instead, as a macro lens: down to 5°, as
    *  if a third of a metre over the ground */
@@ -121,7 +140,6 @@ else {
     if (z >= MIN_H) { cam.h = z; cam.f = FOVY; clampH(); }
     else { cam.h = MIN_H; cam.f = 2 * Math.atan(Math.tan(FOVY / 2) * (z - GRIP_Z) / (MIN_H - GRIP_Z)); }
   }
-  setZoom(num('cam', params.get('follow') === 'butterfly' || opens ? .92 : 1.6));
   // (a new size is taken at the start of the next frame, just before it is drawn: setting the canvas's size clears it,
   // so done between frames (as when the frames' pace changes the pixels, or the screen turns) a blank frame would show)
   let sizeDue = false, idle = false, followDone = false;
@@ -135,18 +153,28 @@ else {
     clampH();
   }
   new ResizeObserver(resize).observe(canvas); applySize();
+  // Leave room for the same fork across a portrait screen. Below MIN_H the lens supplies the extra width.
+  function openingZoom() {
+    if (opens || params.get('follow') === 'butterfly') return .92;
+    if (!site) return 1.6;
+    const distance = site.width * css.h / (2 * Math.tan(FOVY / 2) * css.w);
+    const fit = distance + pivot >= MIN_H ? distance + pivot : GRIP_Z + distance * (MIN_H - GRIP_Z) / (MIN_H - pivot);
+    return Math.max(site.cam, fit);
+  }
+  setZoom(num('cam', openingZoom()));
 
   // ── the tiles: grown as they come into view, dropped when far behind ──
   type Rect = [number, number, number, number];
   const counts = new Map<string, { blades: number; leaves: number; heads: number; census: Record<string, number> }>();
   const keyOf = (i: number, j: number) => `${i},${j}`;
   /** how much the plants cover the ground at a tile's corners (for the light under them, and bare earth) */
-  const eco = ecology(seed), views = new Map<string, TileView>();
+  const groundCover = (x: number, y: number) => eco.cover(x, y) * (deadwood ? 1 - .86 * deadwood.wear(x, y) : 1);
+  const views = new Map<string, TileView>();
   const tileView = (i: number, j: number): TileView => {
     const key = keyOf(i, j); let v = views.get(key);
     if (!v) {
       const x0 = i * TILE, y0 = j * TILE, x1 = x0 + TILE, y1 = y0 + TILE;
-      views.set(key, v = { key, rect: [x0, y0, x1, y1], cover: [eco.cover(x0, y0), eco.cover(x1, y0), eco.cover(x0, y1), eco.cover(x1, y1)] });
+      views.set(key, v = { key, rect: [x0, y0, x1, y1], cover: [groundCover(x0, y0), groundCover(x1, y0), groundCover(x0, y1), groundCover(x1, y1)] });
       if (views.size > 2000) views.delete(views.keys().next().value!);
     }
     return v;
@@ -167,15 +195,16 @@ else {
     return out.sort((a, b) => a.d - b.d);
   }
   // (the rocks: those near the view are drawn, and keep the plants off)
-  const rocks = createRocks(seed);
-  let rocksShown = '';
+  let rocksShown = '', visibleRocks: Rock[] = [];
   // (where the eye focuses: on the flower in the middle of the screen, or the taller ones near it, or under a brushing finger; on a rock
   // if one is there; the ground cover where there is neither. Looked for a few times a second; the focus eases there)
   const headsOf = new Map<string, Float32Array>();
   let focus = -1, focusWant = .3, focusLooked = -1, depthWant = 1, depthLooked = -1, tilted = !!tilt;
   // (a flower is where the wind has it now, and seen along the line of sight: high up, nearer the eye's own middle)
   function focusAt(x: number, y: number, r: number, time: number, wind: number) {
+    const hit = deadwood && woodDepth(deadwood.mesh, [x, y, cam.h], [0, 0, -1]);
     const stone = rocks.near(x - .01, y - .01, x + .01, y + .01).map((k) => topAt(k, x, y)).filter((z): z is number => z !== null);
+    if (hit !== null) stone.push(cam.h - hit);
     if (stone.length) return Math.max(...stone);
     const zs: number[] = [], w = Math.max(r, .06) + .14, d = dirAt(time); let on = -1;
     for (let i = Math.floor((x - w) / TILE); i <= Math.floor((x + w) / TILE); i++) for (let j = Math.floor((y - w) / TILE); j <= Math.floor((y + w) / TILE); j++) {
@@ -195,18 +224,30 @@ else {
   /** tilted, how deep in the view it focuses: on the flower on the line of sight nearest what it turns about */
   function depthAt(v: View): number {
     const c = cameraOf(v), r = Math.max(.02, c.hy * c.dist * .12); let best = .35 * c.dist, got = c.dist;
+    let surface = deadwood ? woodDepth(deadwood.mesh, c.eye, c.fwd) ?? Infinity : Infinity;
+    for (const stone of visibleRocks) {
+      const depth = rockDepth(stone, c.eye, c.fwd);
+      if (depth !== null) surface = Math.min(surface, depth);
+    }
+    if (surface > farOf(v)) surface = Infinity;
     for (const h of headsOf.values()) {
       if (Math.abs(h[0] - v.centre[0]) > 1 || Math.abs(h[1] - v.centre[1]) > 1.5) continue;
       for (let k = 0; k < h.length; k += HEAD) {
         const q = [h[k] - c.eye[0], h[k + 1] - c.eye[1], h[k + 2] - c.eye[2]], d = dot3(q, c.fwd), off = Math.sqrt(Math.max(0, dot3(q, q) - d * d));
+        if (surface < Infinity && off < h[k + 3] && d > 0) surface = Math.min(surface, d);
         if (off < Math.max(h[k + 3], r) && Math.abs(d - c.dist) + off < best) { best = Math.abs(d - c.dist) + off; got = d; }
       }
     }
-    return got;
+    return Number.isFinite(surface) ? surface : got;
   }
   function grow(i: number, j: number) {
     const b: [number, number, number, number] = [i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE], stones = rocks.near(...b);
-    const m = growMeadow(seed, b, preview ? .6 : 1, [i, j], stones.length ? { avoid: (x, y) => stones.some((k) => under(k, x, y, .004)), cushions: rocks.cushions(...b) } : {});
+    const m = growMeadow(seed, b, preview ? .6 : 1, [i, j], {
+      avoid: stones.length ? (x, y) => stones.some((k) => under(k, x, y, .004)) : undefined,
+      cushions: stones.length ? rocks.cushions(...b) : undefined,
+      wear: deadwood?.track.overlaps(...b) ? deadwood.wear : undefined,
+      track: path?.overlaps(...b) ? path.sample : undefined,
+    });
     R!.addTile(keyOf(i, j), m); life.addTile(keyOf(i, j), m);
     counts.set(keyOf(i, j), { blades: m.nBlades, leaves: m.nLeaves, heads: m.nHeads, census: m.census });
     headsOf.set(keyOf(i, j), m.heads);
@@ -219,7 +260,9 @@ else {
     const c = tilt ? cameraOf(view) : null, far = c ? farOf(view) : 0, rect = c ? groundBox(view, far) : groundRect(), near = c ? groundBox(view, Math.min(far, c.dist * 2 + .3)) : rect;
     const all = tilesFor(rect, .16), want = c ? all.filter((t) => boxSeen(c, [t.i * TILE, t.j * TILE, (t.i + 1) * TILE, (t.j + 1) * TILE], far, .16)) : all, missing = want.filter((t) => !R!.hasTile(t.key));
     const casters = tilesFor(casterRect(near), .16), missingC = casters.filter((t) => !R!.hasTile(t.key));
-    const budget = still || missing.length === want.length ? missing.length : 2;
+    // A wider leading edge reveals more tiles per metre of travel.
+    const area = (rect[2] - rect[0]) * (rect[3] - rect[1]);
+    const budget = still || missing.length === want.length ? missing.length : Math.max(2, Math.ceil(2 * Math.sqrt(area / 3)));
     missing.slice(0, budget).forEach((t) => grow(t.i, t.j));
     if (still) missingC.forEach((t) => grow(t.i, t.j));
     // then those casting shadows into view, then a ring further out, ahead of a drag, when there is time
@@ -380,6 +423,7 @@ else {
     }, { passive: false });
     canvas.tabIndex = 0;
     window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
       const s = cam.h * .15, d: Record<string, [number, number]> = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] };
       if (d[e.key]) { stopFollow(); cam.x += d[e.key][0]; cam.y += d[e.key][1]; e.preventDefault(); }
       else if (e.key === '+' || e.key === '=') zoomAbout({ x: css.w / 2, y: css.h / 2 }, .85);
@@ -421,14 +465,12 @@ else {
       if (hover.at && Math.hypot(now[0] - hover.at[0], now[1] - hover.at[1]) > 1e-4) { field.brush({ from: hover.at, to: now, radius: reach() * .8, strength: .35 }, dt); finger = [now[0], now[1], reach() * .8, .35]; }
       hover.at = now;
     }
-    field.follow(cam.x, cam.y);
     if (field.step(dt) || p) R!.setField(field.texels(), FIELD_N, field.origin, field.size);
   }
   // (a stroke asked for in the query: brushed over 0.6 s, then 0.15 s to let go, before the first frame)
   const strokeQ = (params.get('stroke') ?? '').split(',').map(Number);
   let strokeDone = !(strokeQ.length === 4 && strokeQ.every(Number.isFinite));
   function replayStroke() {
-    field.follow(cam.x, cam.y);
     const [x0, y0, x1, y1] = strokeQ, n = 36;
     for (let k = 1; k <= n; k++) field.brush({ from: [x0 + (x1 - x0) * (k - 1) / n, y0 + (y1 - y0) * (k - 1) / n], to: [x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n], radius: reach(), strength: 1 }, 1 / 60), field.step(1 / 60);
     for (let k = 0; k < 9; k++) field.step(1 / 60);
@@ -510,7 +552,7 @@ else {
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f, tilt, pivot };
     const { rect, near: lit, ground, around, keys, shown, casters } = tilesNow();
     { const near = rocks.near(rect[0] - .5, rect[1] - .5, rect[2] + .5, rect[3] + .5), key = near.map((k) => k.seed).join();
-      if (key !== rocksShown) { R!.setRocks(rocks.pack(near), near.length); rocksShown = key; } }
+      if (key !== rocksShown) { visibleRocks = near; R!.setRocks(rocks.pack(near), near.length); rocksShown = key; } }
     // (the insects and the seeds; time held, they are let live five seconds first, so they are about their business)
     const gusty = wind * (.85 + .15 * Math.sin(time * .2));
     // (a gust sent: its front sets off just upwind of the screen (its line, which wanders, held there across the
@@ -588,6 +630,26 @@ else {
     if (!still || frames < 4) requestAnimationFrame(frame);
     else idle = true;
   };
+  if (boulder && !preview && !still) {
+    const form = document.getElementById('terrain-controls')!;
+    form.hidden = false;
+    const select = (key: string, value: string) => {
+      const input = form.querySelector<HTMLSelectElement>(`[name="${key}"]`)!;
+      input.value = value;
+      input.addEventListener('change', () => {
+        const url = new URL(location.href);
+        url.searchParams.set(key, input.value);
+        if (key === 'view') {
+          for (const k of ['x','y','cam','tilt','flower','follow']) url.searchParams.delete(k);
+        } else {
+          for (const [k,v] of Object.entries({ x: cam.x, y: cam.y, cam: zoomOf(), tilt: tilt*180/Math.PI }))
+            url.searchParams.set(k, String(v));
+        }
+        location.assign(url.href);
+      });
+    };
+    select('rock', rockChoice); select('traffic', traffic); select('view', viewChoice);
+  }
   // (sliders, to try the hour, the exposure and the tilt; what they are set to is kept in the address, to share or go back to)
   if (params.has('tune')) {
     const box = document.body.appendChild(document.createElement('div'));
@@ -605,7 +667,7 @@ else {
     };
     slider('time', 12, 22, .1, hour, (v) => `${Math.floor(v)}:${String(Math.round(v % 1 * 60)).padStart(2, '0')}`, (v) => { hour = v; light = lightAt(v); exposure = 0; });
     slider('exposure', -3, 2, .1, stops, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`, (v) => { stops = v; exposure = 0; });
-    slider('tilt', 0, 80, 1, Math.round(tilt * 180 / Math.PI), (v) => `${v}°`, (v) => { tilt = v * Math.PI / 180; });
+    slider('tilt', 0, 80, 1, Math.round(tilt * 180 / Math.PI), (v) => `${v}°`, (v) => { tilt = v * Math.PI / 180; clampH(); });
   }
   requestAnimationFrame(frame);
   setTimeout(() => document.getElementById('hint')?.classList.add('gone'), opens ? 9000 : 6000);

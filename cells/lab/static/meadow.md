@@ -13,6 +13,8 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 ![Where it starts](meadow/v-start.jpg)
 ![From above](meadow/v-phone.jpg)
 
+Local geology runs through the meadow. Granite boulders have rounded shoulders and pale mineral flecks. Slate lies in low slabs with exposed edges, and stones broken from a boulder share its rock type.
+
 ## What grows
 
 - **Flowers:**
@@ -179,7 +181,7 @@ The meadow is made to be seen from straight above. `tilt` (degrees, up to 80) is
 
 ## The touch
 
-The meadow remembers being touched: a field over the ground (160 × 160 cells of 1.8 cm, moving with the camera) of how far the plants there are leant, and how fast that is changing.
+The meadow remembers being touched: a field over the ground (160 × 160 cells of 1.8 cm, centred on the brush) of how far the plants there are leant, and how fast that is changing.
 
 - **A finger pushes** the plants within its reach (about 34 px on the screen) out to its rim, away from its path, and drags them a little after it.
 - **It presses in:** as a finger touches down the plants give way over a moment (about two thirds of a second held still, quicker as it moves) rather than all at once.
@@ -263,7 +265,7 @@ Close to, a honeybee or a common blue is a solid model (`insect-study/`; `study=
 
 - **Drawn from the top down:** insects, flowers, then blades, leaves (the highest first), rocks and the ground, so what is hidden is thrown out by its depth and never lit.
 - **A stream for each kind:** each kind of plant is drawn from random numbers of its own, so one can be grown differently and every other stays where it was.
-- **WebGL 2**, three instanced draws (blades, leaves, flowers) for each block of 2 × 2 tiles, and two more for the near flowers' own petals, first from the sun into the shadow map and then into the frame, over one draw of the ground and one of the rocks. That comes to about 190 draws a frame on a phone at the default height, and 280 standing right back. A block's four tiles are merged into one buffer once all four are grown; until then, and if one of them is let go, each tile is drawn on its own.
+- **WebGL 2**, three instanced draws (blades, leaves, flowers) for each block of 2 × 2 tiles, and two more for the near flowers' own petals, first from the sun into the shadow map and then into the frame, over one draw of the ground and one of the rocks. That comes to about 190 draws a frame on a phone at the default height, and about 280 at the former 3 m portrait limit. A block's four tiles are merged into one buffer once all four are grown; until then, and if one of them is let go, each tile is drawn on its own.
   - **blades:** a curve with a width, for grass, needles, stems and dry stalks;
   - **leaves:** a bent card painted from its kind's map (`leaves.ts`): 512 × 256, two leaves of each of eight kinds and their mirror images, sculpted on the GPU as the page opens. A map holds the leaf's slopes, its outline as a distance, and, for when it is too far off to have an outline, how much of it is there; then its veins, markings, tone and margin;
   - **flowers:** a cupped disc drawn petal by petal in the fragment shader, with overlapping petals in an order, the higher shading the lower;
@@ -284,7 +286,8 @@ Close to, a honeybee or a common blue is a solid model (`insect-study/`; `study=
   - The drifts are one noise over the whole meadow, so they run on across the tiles without a seam.
   - Only the tiles in view are drawn, with a margin of 16 cm. Looking straight down, an upright stem rooted beyond the edge leans out of view as it rises; but grass and the arching sprigs reach sideways (up to about 25 cm), so the margin takes in most of that. A rare long sprig can still appear at the edge as its tile comes in.
 - **In view:** a phone at the default height sees about 1.1 m by 0.5 m: some 9,000 blades, 14,000 leaves and 1,800 flowers drawn.
-  - Standing back is capped at about 3 m² of ground in view, whatever the screen's shape.
+  - Looking straight down, the normal zoom reaches 6 m high or 12 m² of ground, whichever comes first. The wide zoom study (`wide=1`) reaches 8 m or 48 m². Both draw the same seeded plants. Tilting caps the height sooner when the rectangle of ground tiles grows larger.
+  - Over the same flower bed on an M4 Pro in Chromium at 960 × 600 and one render pixel per CSS pixel, median frame intervals were 8.3 ms at 1.99 m, 16.7 ms at 3.98 m, 30.2 ms at 6 m and 47.2 ms at 7.95 m. Each measurement used 96 live frames after warm-up, with seed 1, clear weather, insects active and the camera fixed at (6.5, 0.6).
   - From above 1.9 m, plainer meshes (fewer segments to a blade, a leaf and a flower) are drawn. They take over with nothing seen to change: from 1.55 m each fine vertex is moved, a little more the higher you are, toward where the plainer mesh has it, so by 1.9 m the fine mesh already lies as the plain one does. (At the switch, the pixels that change much fell from about 4% to 0.5%.)
 - **The sun's view:** the shadow map is fitted to the ground in view each frame, so it is as sharp standing back as close. Leaves and blades are drawn into it with the plainer meshes (their outlines are cut in the fragment shader the same); flowers with their own, or a cup would shade itself.
 - **The ground** is one quad under the tiles in view. How much the plants cover it (the ecology) is a small texture, a texel at each tile corner, read between them: it sets how much light reaches the ground and the plants low down, and where the bare earth shows.
@@ -298,13 +301,18 @@ Close to, a honeybee or a common blue is a solid model (`insect-study/`; `study=
 |---|---|
 | `seed` | the meadow (default 1) |
 | `wind` | how hard it blows, 0 … 3 (default 1) |
-| `cam` | the camera's height in metres, 0.74 … 3 (default 1.6; less on a wide screen); below 0.74, down to 0.31, the lens narrows instead (macro) |
+| `cam` | the camera's height in metres, 0.74 … 6 (default 1.6, maximum depends on aspect and tilt); below 0.74, down to 0.31, the lens narrows instead (macro) |
+| `wide=1` | Explore a larger zoom range, up to 8 m or 48 m² overhead. Use `cam=8` to open at the limit. |
 | `x`, `y` | where it looks, in metres (default: the nearest edge of a bed of wildflowers) |
 | `t` | seconds: the moment to start from, or to hold |
 | `still` | time held (for pictures) |
 | `stroke` | `x0,y0,x1,y1`: a finger brushed from one point to the other (metres) just before (for pictures) |
 | `insects` | `flat`: no insect is solid, however close |
 | `study=insects` | Open the side-by-side specimen study. Drag either insect to orbit it. |
+| `feature=terrain` | Compare rocks and foot traffic at the same bend. The controls preserve the camera when switching rock or traffic. |
+| `rock`, `traffic` | In the terrain study, choose `local` (seeded geology), `granite` or `slate`, and `faint`, `worn` or `heavy` traffic. The initial view uses local stone and worn grass. |
+| `feature=deadwood` | A worn track bends past a boulder supporting a forked, fallen branch. Grass lies along the track and clover grows into its edges. |
+| `view` | In either study, open `overhead` (default), `side` or `detail` at the same landmark. Pan, tilt and zoom from any view. |
 | `life` | `0`: no insects or seeds |
 | `flower` | `cosmos`, `scarlet`, `golden`, `forget-me-not`, `floret`, `purple` or `chamomile`: start over the best of that kind near by (facing up, in its prime, nothing over it) |
 | `stats` | shows the frames a second, the pixels drawn for each of the page's, and the zoom |
