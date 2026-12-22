@@ -15,7 +15,7 @@ import { WOOD_VS } from './deadwood-material';
 import { CAP_VS, FUNGI_FS } from './fungi-material';
 import { CAP, CAPS, capMeshes, type Cap, type TurfFungi } from './turf-fungi';
 import { coatShare, insectGeometry, type Program } from './insect-study/geometry';
-import { BEE_MODEL, modelOf, SOLID } from './insect-study/species';
+import { modelOf, SOLID } from './insect-study/species';
 import { createFootContacts } from './insect-study/contact';
 import { createInsectLod, crossing, lengthOf, selectInsects } from './insect-study/lod';
 import { HEAD as MEADOW_GLSL, LIGHT as MEADOW_LIGHT } from './shaders';
@@ -574,9 +574,9 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
           if (!drawModel || !modelRows.length) return;
           if (translucent) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
           for (const [index, row] of modelRows.entries()) {
-            const pose = allLife.subarray(row * LIFE, (row + 1) * LIFE), which = modelOf(pose[4]), bee = which === BEE_MODEL;
+            const pose = allLife.subarray(row * LIFE, (row + 1) * LIFE), which = modelOf(pose[4]), clear = !!SOLID[which].plan;
             const cross = crossing(turns[index]);
-            if (translucent && !bee || shadow && !cross.modelShades) continue;
+            if (translucent && !clear || shadow && !cross.modelShades) continue;
             const prepare = (program: Program) => {
               common(program.p, vp, shadow);
               gl.uniform1f(program.u('uSpecies'), which); gl.uniform1f(program.u('uFade'), shadow ? 1 : cross.model);

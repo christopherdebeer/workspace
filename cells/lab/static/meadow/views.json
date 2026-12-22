@@ -270,6 +270,18 @@
     "file": "v-tilt-blue.jpg"
    },
    {
+    "name": "tilt-bumblebee",
+    "title": "A bumblebee from the side",
+    "caption": "`tilt=55&follow=bumblebee`: its pile stands out round it",
+    "file": "v-tilt-bumblebee.jpg"
+   },
+   {
+    "name": "tilt-hoverfly",
+    "title": "A hoverfly from the side",
+    "caption": "`tilt=35&follow=hoverfly`: flat-bellied, the wings half open",
+    "file": "v-tilt-hoverfly.jpg"
+   },
+   {
     "name": "tilt-white",
     "title": "A white from the side",
     "caption": "`tilt=75&follow=white`: yellow under its hindwings, dusted grey",

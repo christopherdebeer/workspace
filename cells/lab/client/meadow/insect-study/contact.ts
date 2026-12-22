@@ -1,9 +1,10 @@
 // Six samples per close insect. The contact map reuses the actual disc and petal equations before the sun and camera draw.
 import { HEAD, PETAL_GLSL } from '../shaders';
-import { BEE, LIFE, perchLift, type PerchSurface } from '../life';
+import { LIFE, perchLift, type PerchSurface } from '../life';
 import { beginProgram, type Program } from './geometry';
 import { DRAWN } from './lod';
 import { restingToe } from './model';
+import { modelOf, SOLID } from './species';
 
 const fragment =
   HEAD +
@@ -71,8 +72,8 @@ export function createFootContacts(gl: WebGL2RenderingContext) {
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
     throw Error('Meadow could not allocate the insect contact map');
-  const toeData = [false, true].map(
-    (bee) => new Float32Array(Array.from({ length: 6 }, (_, i) => restingToe(bee, i)).flat()),
+  const toeData = SOLID.map(
+    (_, species) => new Float32Array(Array.from({ length: 6 }, (_, i) => restingToe(species, i)).flat()),
   );
   let p: Program | undefined;
   const update = (rows: number[], data: Float32Array, perches: (PerchSurface | null)[]) => {
@@ -98,7 +99,7 @@ export function createFootContacts(gl: WebGL2RenderingContext) {
       gl.uniform1f(p.u('headSeed'), h.seed);
       gl.uniform1f(p.u('species'), h.sp);
       gl.uniform1f(p.u('stanceLift'), perchLift(data[o + 4]));
-      gl.uniform2fv(p.u('toes[0]'), toeData[data[o + 4] === BEE ? 1 : 0]);
+      gl.uniform2fv(p.u('toes[0]'), toeData[modelOf(data[o + 4])]);
       gl.uniform4f(p.u('anatomy'), data[o + 7], data[o + 10], 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       draws++;

@@ -34,9 +34,9 @@ import { boxSeen, cameraOf, dot3, farOf, groundBox, maxCameraHeight, onScreen, t
 import { exposureOf, hourOf, lightAt, TIMES } from './light';
 import { createTune } from './tune';
 import { createField, FIELD_N } from './brush';
-import { BEE, createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
+import { createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
 import { holdOf, SLACK } from './follow';
-import { modelOf } from './insect-study/species';
+import { headHeight, modelOf } from './insect-study/species';
 import { createGeology, createRocks, rockDepth, topAt, under, type Rock } from './rocks';
 import { createTrack, createTrackSurface, terrainViews, trackBoulder, type TrackQuery } from './track';
 import { createWorldTrails } from './trails';
@@ -623,7 +623,7 @@ else {
         const [x, y, z] = perchPosition(subject, time);
         const lift = subject.attach * perchLift(subject.kind) + (1 - subject.attach) * .22 * subject.size;
         target = [x + .4 * subject.size * Math.cos(subject.heading), y + .4 * subject.size * Math.sin(subject.heading),
-          z - lift + (subject.kind === BEE ? .26 : .23) * subject.size];
+          z - lift + headHeight(subject.kind) * subject.size];
         focusWant = target[2];
       } else {
         focusWant = subject.p[2] + subject.depth;

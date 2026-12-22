@@ -995,12 +995,15 @@ void main() {
     vec2 fa = furOf(q, ca, ra, bumble ? .085 : hover ? .012 : .035, bumble ? 100. : 130., vSeed * 7.);
     // (along it, its bands curving round its sides, their edges ragged with the hair)
     float yy = q.y / ra.y, t = clamp((ca.x + ra.x - q.x) / (2. * ra.x) - .06 * yy * yy + (fa.y - .5) * (bumble ? .06 : .02), 0., 1.);
-    float sg = t * (hover ? 4. : 5.5), si = floor(sg), sf = fract(sg);
+    float sg = t * (hover ? 4.6 : 5.5), si = floor(sg), sf = fract(sg);
     vec3 cab;
     if (bumble) { float b = (fa.y - .5) * .1; cab = mix(vec3(.055, .05, .045), vec3(.74, .55, .2), smoothstep(.17, .23, t + b) * smoothstep(.44, .38, t - b)); cab = mix(cab, vec3(.82, .8, .73), smoothstep(.64, .71, t + b)); }
     else if (hover) {
-      cab = (si < .5 || sf > .75 || (si > .5 && sf > .3 && sf < .4) || t > .9) ? vec3(.06, .045, .02) : vec3(.92, .62, .1);
-      if (si < .5 && m.y > .09) cab = vec3(.8, .55, .12);
+      // (as its solid model has it: two spots, then two bands, each plate's hind edge yellow)
+      float band = smoothstep(.16, .24, sf) * smoothstep(.64, .56, sf) * step(.5, si);
+      if (si < 1.5) band *= smoothstep(.015, .035, m.y);
+      if (si > 3.5) band *= smoothstep(.05, .09, m.y);
+      cab = mix(vec3(.09, .07, .045), vec3(.86, .61, .13), max(band, .6 * smoothstep(.9, .95, sf) * step(.5, si)));
     } else {
       cab = mix(vec3(.66, .38, .14), vec3(.24, .15, .07), smoothstep(1.5, 3.5, si));
       cab = mix(cab, vec3(.12, .08, .04), smoothstep(.72, .9, sf));
@@ -1024,7 +1027,7 @@ void main() {
     float de = ell(m, ec, re);
     vec2 fc = m * 420.; float facet = smoothstep(.15, .45, length(fract(fc + vec2(.5 * floor(fc.y), 0.)) - .5));
     facet = mix(facet, .5, clamp(fwidth(fc.x) - .4, 0., 1.));
-    vec3 eye = (hover ? vec3(.42, .13, .05) : vec3(.07, .06, .05)) * (.8 + .35 * facet);
+    vec3 eye = (hover ? vec3(.31, .12, .07) : vec3(.07, .06, .05)) * (.8 + .35 * facet);
     over(col, nl, a, srgb(eye), dome(m, ec, re), cover(de));
     float eyes = cover(de);
     // (antennae: a bee's bent at the elbow; a hoverfly's short)

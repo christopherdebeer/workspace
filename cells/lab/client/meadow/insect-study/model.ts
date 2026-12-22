@@ -1,6 +1,6 @@
 import { seeded } from '../../kit/rng';
 import type { Wings } from '../wings';
-import { BEE_MODEL, SOLID } from './species';
+import { SOLID, type Plan } from './species';
 
 export type Vec = [number, number, number];
 export const add = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -27,19 +27,27 @@ const TAU = 2 * Math.PI;
 const RIB = [0, 0, 1, 0, 1, 1, 1, 1, 2],
   SIDE = [-1, 1, -1, 1, 1, -1, -1, 1, 0];
 
-export function restingToe(bee: boolean, index: number): [number, number] {
+/** Where a foot rests, for the insect in this place in SOLID. */
+export function restingToe(species: number, index: number): [number, number] {
   const i = index % 3,
-    side = index < 3 ? -1 : 1;
-  const hip = (bee ? 0.035 : 0.16) + (1 - i) * (bee ? 0.128 : 0.065);
-  return [
-    hip + 0.21 - i * (bee ? 0.23 : 0.14) + 0.102 - i * 0.101,
-    side * ((bee ? 0.24 : 0.15) + i * (bee ? 0.073 : 0.042) + 0.069),
-  ];
+    side = index < 3 ? -1 : 1,
+    L = SOLID[species].legs;
+  const hip = L.x + (1 - i) * L.step;
+  return [hip + 0.21 - i * L.back + 0.102 - i * 0.101, side * (L.foot + i * L.splay + 0.069)];
 }
+/** Whose a hair is, for its colour (shaders.ts); 0 a butterfly's, 1 the honeybee's: the bumblebee's three, the hoverfly's. */
+const BLACK = 2,
+  YELLOW = 3,
+  PALE = 4,
+  GOLD = 5;
 /** `species`: its place in SOLID. */
 export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | 'margins'>, withFlower = true, coatOf = 1): Model {
-  const bee = species === BEE_MODEL,
-    { wings, abdomen, fringe } = SOLID[species];
+  // (`bee`: built as one, whether honeybee, bumblebee or hoverfly; the others are butterflies)
+  const { name, wings, abdomen, fringe, legs, plan } = SOLID[species],
+    bee = !!plan,
+    honey = name === 'bee',
+    bumble = name === 'bumblebee',
+    hover = name === 'hoverfly';
   const solids: number[] = [],
     surfaces: number[] = [],
     membranes: number[] = [];
@@ -313,16 +321,8 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
     }
     return Number.isFinite(highest) ? highest : flowerTop(x, y);
   }
-  const body = bee
-    ? {
-        a: [-0.405, 0, 0.26] as Vec,
-        ar: [0.44, 0.203, 0.19] as Vec,
-        t: [0.035, 0, 0.292] as Vec,
-        tr: [0.258, 0.216, 0.213] as Vec,
-        h: [0.355, 0, 0.248] as Vec,
-        hr: [0.166, 0.178, 0.16] as Vec,
-      }
-    : {
+  const body: Omit<Plan, 'coat' | 'wings' | 'sweep'> =
+    plan ?? {
         a: [-0.165, 0, 0.184] as Vec,
         ar: [0.29, 0.052 * abdomen, 0.06 * abdomen] as Vec,
         t: [0.16, 0, 0.205] as Vec,
@@ -333,7 +333,15 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
   ellipsoid(body.a, body.ar, bee ? 6 : 0);
   ellipsoid(body.t, body.tr, bee ? 7 : 1);
   ellipsoid(body.h, body.hr, bee ? 8 : 1);
-  if (bee) {
+  if (hover) {
+    // A fly's face: the yellow knob between the eyes, the dark dot of the ocelli behind where they meet, the scutellum.
+    ellipsoid([0.478, 0, 0.187], [0.04, 0.066, 0.088], 15, -0.1);
+    ellipsoid([0.505, 0, 0.185], [0.024, 0.026, 0.026], 15);
+    ellipsoid([0.375, 0, 0.372], [0.02, 0.018, 0.012], 16);
+    ellipsoid([-0.065, 0, 0.335], [0.05, 0.092, 0.034], 17, 0.12);
+  } else if (bumble) {
+    ellipsoid([body.h[0] + 0.1, 0, body.h[2] - 0.03], [0.045, 0.07, 0.08], 15, -0.13);
+  } else if (bee) {
     // The convex facial plate sits between the compound eyes, above the mandibles.
     ellipsoid([0.481, 0, 0.227], [0.05, 0.087, 0.075], 15, -0.13);
     for (const [x, y, z] of [
@@ -344,7 +352,16 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
       ellipsoid([x, y, z], [0.014, 0.012, 0.01], 2);
   }
   for (const side of [-1, 1]) {
-    ellipsoid(
+    if (hover) {
+      // (they fill the head and meet on top)
+      ellipsoid([0.424, side * 0.074, 0.247], [0.094, 0.103, 0.146], 2, -0.16);
+      // The halteres, where a bee has its hindwings: a stalk and a knob.
+      const stalk: Vec = [0.035, side * 0.135, 0.25],
+        knob: Vec = [-0.01, side * 0.185, 0.243];
+      limb(stalk, knob, 0.005, 17);
+      ellipsoid(knob, [0.021, 0.013, 0.014], 17);
+    } else if (bumble) ellipsoid([body.h[0] + 0.04, side * 0.112, body.h[2] + 0.008], [0.072, 0.044, 0.104], 2, -0.23);
+    else ellipsoid(
       [body.h[0] + (bee ? 0.044 : 0.037), side * (bee ? 0.132 : 0.068), body.h[2] + 0.013],
       bee ? [0.087, 0.055, 0.127] : [0.052, 0.041, 0.055],
       2,
@@ -360,21 +377,21 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
     for (let i = 0; i < 3; i++) {
       leg = 1 + i + (side > 0 ? 3 : 0);
       const hip: Vec = [
-        body.t[0] + (1 - i) * (bee ? 0.128 : 0.065),
-        side * (bee ? 0.115 : 0.045),
-        bee ? 0.22 : 0.17,
+        legs.x + (1 - i) * legs.step,
+        side * legs.hip[0],
+        legs.hip[1],
       ];
-      const knee: Vec = [hip[0] + (0.085 - i * 0.048), side * (bee ? 0.277 : 0.141), bee ? 0.195 : 0.14];
-      const footX = hip[0] + (0.21 - i * (bee ? 0.23 : 0.14)),
-        footY = side * ((bee ? 0.24 : 0.15) + i * (bee ? 0.073 : 0.042));
-      const ankle: Vec = [footX, footY, contactHeight(footX, footY) + (bee ? 0.043 : 0.023)];
-      const [toeX, toeY] = restingToe(bee, leg - 1);
+      const knee: Vec = [hip[0] + (0.085 - i * 0.048), side * legs.knee[0], legs.knee[1]];
+      const footX = hip[0] + (0.21 - i * legs.back),
+        footY = side * (legs.foot + i * legs.splay);
+      const ankle: Vec = [footX, footY, contactHeight(footX, footY) + legs.ankle];
+      const [toeX, toeY] = restingToe(species, leg - 1);
       const toe: Vec = [toeX, toeY, contactHeight(toeX, toeY) + 0.006],
         instep: Vec = add(mul(ankle, 0.6), mul(toe, 0.4));
       instep[2] += 0.008;
-      const r = bee ? (i === 2 ? 0.026 : 0.018) : 0.009;
+      const r = i === 2 ? legs.hind : legs.r;
       chain([hip, knee, ankle, instep, toe], [r * 0.9, r * (i === 2 ? 1 : 0.72), r * 0.62, r * 0.38], bee ? 9 : 3);
-      if (bee) {
+      if (bee && !hover) {
         const tibia = mul(add(knee, ankle), 0.5);
         ellipsoid(tibia, [i === 2 ? 0.046 : 0.024, 0.019, i === 2 ? 0.058 : 0.034], 9, -0.42);
         for (let t = 1; t <= 8; t++) {
@@ -382,7 +399,7 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
           limb(q, add(q, [-0.022, side * 0.018, -0.009]), 0.0028, 4);
         }
       }
-      if (bee && i === 2) {
+      if (bee && !hover && i === 2) {
         const p = add(mul(knee, 0.52), mul(ankle, 0.48));
         ellipsoid([p[0], p[1] + side * 0.018, p[2]], [0.038, 0.026, 0.074], 10, -0.59);
         for (let grain = 0; grain < 42; grain++) {
@@ -402,7 +419,18 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
       }
     }
     leg = 0;
-    const mandible: Vec = bee ? [0.47, side * 0.063, 0.201] : [0.421, side * 0.032, 0.184];
+    if (hover) {
+      // Short antennae: two small joints, a round last one, and the bristle on it.
+      const socket: Vec = [0.497, side * 0.018, 0.253],
+        last: Vec = [0.545, side * 0.034, 0.253];
+      limb(socket, last, 0.0095, 4);
+      ellipsoid(last, [0.026, 0.013, 0.018], 18, 0.35);
+      limb([0.55, side * 0.036, 0.268], [0.605, side * 0.062, 0.285], 0.0024, 4);
+      continue;
+    }
+    const mandible: Vec = bumble
+      ? [body.h[0] + 0.1, side * 0.05, body.h[2] - 0.075]
+      : bee ? [0.47, side * 0.063, 0.201] : [0.421, side * 0.032, 0.184];
     chain(
       [
         mandible,
@@ -433,7 +461,13 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
     if (!bee) ellipsoid(tip, [0.028, 0.009, 0.009], 11, 0.25);
   }
   chain(
-    bee
+    hover
+      ? [
+          [0.487, 0, 0.12],
+          [0.503, 0, 0.066],
+          [0.522, 0, 0.024],
+        ]
+      : bee
       ? [
           [0.47, 0, 0.194],
           [0.53, 0, 0.111],
@@ -444,12 +478,12 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
           [0.467, 0.014, 0.106],
           [0.499, 0.017, 0.049],
         ],
-    bee ? [0.012, 0.007] : [0.006, 0.004],
+    hover ? [0.014, 0.018] : bee ? [0.012, 0.007] : [0.006, 0.004],
     5,
   );
 
   // Tapered, curved guard hairs grow from the 3D surface. Their ribbon width faces the eye in the shader.
-  const counts = bee ? [6600, 600, 10500] : [2400, 300, 900],
+  const counts = plan?.coat.counts ?? [2400, 300, 900],
     grown = new Float32Array(counts.reduce((a, b) => a + b) * 99);
   let at = 0;
   function coat(c: Vec, r: Vec, count: number, length: number, kind: number) {
@@ -467,7 +501,7 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
           -0.26 * q[1] * q[1],
         ],
         tangent = sub(down, mul(normal, dot(down, normal)));
-      const dir = unit(add(mul(normal, 0.65 + 0.48 * random()), tangent)),
+      const dir = unit(add(mul(normal, (plan?.coat.stand ?? 0.65) + 0.48 * random()), mul(tangent, bumble ? 0.7 : 1))),
         len = length * (0.32 + 0.75 * random()),
         variation = random();
       const color =
@@ -476,9 +510,18 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
           : kind === 1
             ? 0.34 + 0.65 * variation
             : 0.13 + 0.42 * variation;
+      // (whose hair it is: the honeybee's 1; the bumblebee's bands, ragged where they meet; the hoverfly's gold)
+      const ragged = bumble ? (variation - 0.5) * 0.07 : 0,
+        back = (1 - q[0]) / 2 + ragged;
+      const coloured = hover ? GOLD
+        : !bumble ? Number(bee)
+        : kind === 0 ? (q[0] + ragged * 2 > 0.42 && q[2] > -0.45 ? YELLOW : BLACK)
+        : kind === 1 ? (back > 0.19 && back < 0.4 ? YELLOW : back > 0.7 ? PALE : BLACK)
+        : BLACK;
       // The pale bands on the abdomen are trailing fringes of hair over overlapping tergites.
       if (
         kind === 1 &&
+        !bumble && !hover &&
         Math.abs(Math.sin(((1 - q[0]) * 0.5 * 5.85 + 0.105 * Math.cos(Math.atan2(q[2], q[1]))) * Math.PI)) >
           0.58 &&
         variation > 0.13
@@ -487,7 +530,7 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
       const hbase = sub(p, mul(normal, 0.001)),
         mid = add(hbase, mul(dir, len * 0.52)),
         end = add(add(hbase, mul(dir, len)), mul(tangent, 0.19 * len));
-      const width = (bee ? 0.00145 : 0.00125) * (0.6 + 0.6 * random());
+      const width = (plan?.coat.width ?? 0.00125) * (0.6 + 0.6 * random());
       const shade = color + (bee ? (kind === 2 ? 2 : kind === 1 ? 4 : 0) : 0);
       for (let i = 0; i < 9; i++) {
         const j = RIB[i],
@@ -501,14 +544,14 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
         grown[at++] = SIDE[i] * width * (1 - j * 0.45);
         grown[at++] = j / 2;
         grown[at++] = 9;
-        grown[at++] = bee ? 1 : 0;
+        grown[at++] = coloured;
         grown[at++] = shade;
       }
     }
   }
-  coat(body.t, body.tr, counts[0], bee ? 0.047 : 0.038, 0);
-  coat(body.h, body.hr, counts[1], bee ? 0.021 : 0.014, 2);
-  coat(body.a, body.ar, counts[2], bee ? 0.027 : 0.018, 1);
+  coat(body.t, body.tr, counts[0], plan?.coat.lengths[0] ?? 0.038, 0);
+  coat(body.h, body.hr, counts[1], plan?.coat.lengths[1] ?? 0.014, 2);
+  coat(body.a, body.ar, counts[2], plan?.coat.lengths[2] ?? 0.018, 1);
   const hairs = new Float32Array(at),
     n = at / 99,
     order = Uint32Array.from({ length: n }, (_, i) => i),
@@ -578,19 +621,20 @@ export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | '
             }
           }
         }
-      } else {
-        // A pair of thin membranes per side. Parametric span increases toward the tip.
+      } else if (plan.wings[fore ? 0 : 1]) {
+        const w = plan.wings[fore ? 0 : 1],
+          far = Math.hypot(...w.reach);
+        // Thin membranes, a pair on each side (a fly has one). Parametric span increases toward the tip.
         mesh(
           30,
           12,
           (u, t) => {
             const v = t * 2 - 1,
-              span = fore ? 0.91 : 0.68,
               envelope = Math.pow(Math.max(0.0001, Math.sin(Math.PI * u)), 0.59) * (0.8 + 0.29 * u);
-            const x = (fore ? 0.135 : 0.055) - span * u,
-              width = (fore ? 0.144 : 0.108) * envelope;
-            const y = 0.124 + (fore ? 0.255 : 0.342) * u + width * v;
-            const z = 0.445 - (fore ? 0.103 : 0.14) * u + 0.036 * Math.sin(Math.PI * u) - 0.025 * v * v * envelope;
+            const width = w.width * envelope,
+              x = w.root[0] - w.reach[0] * u + (w.square * width * v * w.reach[1]) / far;
+            const y = w.root[1] + w.reach[1] * u + width * v * (1 - w.square + (w.square * w.reach[0]) / far);
+            const z = w.root[2] - w.drop * u + 0.036 * Math.sin(Math.PI * u) - 0.025 * v * v * envelope;
             return { p: [x, side * y, z], n: unit([-0.12, side * 0.18 * v, 1]), u, v };
           },
           fore ? 7 : 8,

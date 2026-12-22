@@ -121,14 +121,23 @@ export function insectGeometry(
   /** `share`: how much of the coat (coatShare); `flying`: a bee's wings blurred over their stroke. */
   function draw(
     index: number,
-    setup: (p: Program) => void,
+    pose: (p: Program) => void,
     translucent: boolean,
     fromLeft: boolean,
     share = 1,
     flying = false,
   ) {
     programs();
-    const m = prepare(index);
+    const m = prepare(index),
+      { wings, plan } = SOLID[index];
+    // (where its head and its wings are hinged)
+    const setup = (p: Program) => {
+      pose(p);
+      if (!plan) return;
+      const { t, tr, wings: [w] } = plan;
+      g.uniform3f(p.u('uNeck'), t[0] + tr[0] * 0.66, 0, plan.h[2] + 0.012);
+      g.uniform4f(p.u('uHinge'), w.root[0] - 0.03, w.root[1] - 0.004, w.root[2] - 0.015, plan.sweep);
+    };
     if (!translucent) {
       setup(solid);
       g.enable(g.CULL_FACE);
@@ -137,7 +146,6 @@ export function insectGeometry(
       g.drawArraysInstanced(g.TRIANGLES, 0, 36, m.count);
       g.disable(g.CULL_FACE);
       setup(surface);
-      const { wings } = SOLID[index];
       g.uniform4fv(surface.u('uBox[0]'), atlas.box.subarray(wings * 4, wings * 4 + 8));
       g.uniform4fv(surface.u('uMark[0]'), atlas.marks.subarray(wings * 4, wings * 4 + 8));
       g.uniform1i(surface.u('uSheet'), wings);

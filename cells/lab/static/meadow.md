@@ -156,10 +156,12 @@ The meadow is made to be seen from straight above. `tilt` (degrees, up to 80) is
 
 - **It turns about** the insect followed, or the flower asked for, or mid-height in the plants, and focuses along the line of sight on whichever flower is nearest there.
 - **How far:** until the top of the screen meets the ground, or about 4 m² of ground is in view. Past that the meadow goes over into a soft drawn backdrop.
-- **What holds up:** the petals, stems and leaves, which were solid all along. Near honeybees and butterflies too, solid since (below). **What doesn't:** bumblebees and hoverflies, still flat drawings lifted a little above their flower. Flat ground isn't noticed.
+- **What holds up:** the petals, stems and leaves, which were solid all along. Near insects too, solid since (below). Flat ground isn't noticed.
 - **What it costs:** in a software renderer a frame at 45° takes about a quarter longer, at 70° about twice as long.
 
 ![A honeybee from the side](meadow/v-tilt-bee.jpg)
+![A bumblebee from the side](meadow/v-tilt-bumblebee.jpg)
+![A hoverfly from the side](meadow/v-tilt-hoverfly.jpg)
 ![A common blue from the side](meadow/v-tilt-blue.jpg)
 ![A white from the side](meadow/v-tilt-white.jpg)
 ![A small copper from the side](meadow/v-tilt-copper.jpg)
@@ -255,16 +257,18 @@ And the flowers (`flower=`), each the best of its kind near the start:
 
 ## Solid insects
 
-Close to, a honeybee or a butterfly is a solid model (`insect-study/`; `study=insects` shows the bee and the blue on a stand): a body of rounded solids, its coat of hairs, legs whose feet are set on the flower's own petals and disc, wings it raises and folds. The simulation moves it as it did the drawing.
+Close to, every insect is a solid model (`insect-study/`; `study=insects` shows the bee and the blue on a stand): a body of rounded solids, its coat of hairs, legs whose feet are set on the flower's own petals and disc, wings it raises and folds. The simulation moves it as it did the drawing.
 
 - **From 44 pixels long, at most four at once.** It stays solid until 36, so one hovering about that size does not flicker between the two. The model comes in behind the drawing over 0.2 s, while the drawing moves to where the model stands; then the drawing goes. The drawings' colours were brought to the models', the blue's body to the drawing's grey.
 - **One butterfly, three species** (`species.ts`): the same body and legs, stouter for the copper, in each one's colours, with each one's wings, cut from the same maps as the drawings (`wings.ts`). Their upper sides are the drawings' own patterns; the undersides are new (`markings.ts`): the blue's ringed spots; the white's yellow hindwing, dusted grey; the copper's pale orange and drab, with a broken red line.
+- **Two bees and a fly**, each its own plan (`species.ts`: where its body, legs and wings are, and its coat):
+  - The bumblebee is round and deep, in an upright pile three times a honeybee's, its colours in the hairs, ragged where they meet, and in the skin under them. The wings are smoky.
+  - The hoverfly is flat-bellied and nearly bare: two yellow spots, then notched yellow bands on polished black, a bronze thorax with a yellow plate behind it, brick-red eyes that all but meet on top, a yellow face, short antennae with a bristle. One pair of clear wings, half open at rest, with a fly's own veins; where a bee has its hindwings, the two small knobs a fly balances by.
 - **Made ready ahead:** the shaders and the bodies are prepared one step a frame just after the page starts, before any insect is near enough. Until they are ready all are drawings.
 - **The coat thins with size:** its hairs lie in no order, so the first eighth of them, drawn wider, is a coat too. All of them are drawn only close in; the shadow has an eighth.
-- **A flying bee's wings** are drawn at seven points of their stroke at once, faint, closest where they turn: a blur. One sharp wing a frame would flicker.
+- **Wings in flight** (the bees' and the fly's) are drawn at seven points of their stroke at once, faint, closest where they turn: a blur. One sharp wing a frame would flicker.
 - **Following:** the closer in, the tighter the screen holds to an insect as it nears the edge (`follow.ts`), so it is not lost when it takes off. About the middle it is as loose as before.
 - **What it costs:** in a software renderer about a tenth more a frame with a bee close to; not timed on a phone.
-- **Not yet:** the bumblebee and the hoverfly.
 
 ### Fungi
 

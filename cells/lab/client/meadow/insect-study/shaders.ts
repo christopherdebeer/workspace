@@ -38,11 +38,15 @@ mat3 headPose(){
 #endif
   float c=cos(nod),s=sin(nod);return mat3(c,0,-s,0,1,0,s,0,c);
 }
-const vec3 neck=vec3(.205,0,.26);
-// (which it is, as in species.ts: 0 the blue, 1 the honeybee, 2 the white, 3 the copper)
-bool isBee(){return uSpecies>.5&&uSpecies<1.5;}
+// (where a bee's or a fly's head is hinged; where its wings are, and how far forward they swing to fly)
+uniform vec3 uNeck;uniform vec4 uHinge;
+// (which it is, as in species.ts: 0 the blue, 1 the honeybee, 2 the white, 3 the copper, 4 the bumblebee, 5 the hoverfly;
+// isBee: built as a bee, any of 1, 4 and 5)
+bool isBumble(){return uSpecies>3.5&&uSpecies<4.5;}
+bool isHover(){return uSpecies>4.5;}
+bool isBee(){return uSpecies>.5&&uSpecies<1.5||uSpecies>3.5;}
 bool isWhite(){return uSpecies>1.5&&uSpecies<2.5;}
-bool isCopper(){return uSpecies>2.5;}
+bool isCopper(){return uSpecies>2.5&&uSpecies<3.5;}
 `;
 const lighting = `
 #ifndef IN_MEADOW
@@ -83,8 +87,8 @@ flat out float material,shaft;
 out vec3 proxy;
 void main(){
   centre=aCentre.xyz;material=aCentre.w;shaft=aX.w;bx=aX.xyz;by=aY.xyz;bz=aZ.xyz;
-  if(isBee() && aY.w<.5 && (material==8.||material==2.||material==4.||material==5.||material==15.)){
-    mat3 pose=headPose();centre=neck+pose*(centre-neck);bx=pose*bx;by=pose*by;bz=pose*bz;
+  if(isBee() && aY.w<.5 && (material==8.||material==2.||material==4.||material==5.||material==15.||material==16.||material==18.)){
+    mat3 pose=headPose();centre=uNeck+pose*(centre-uNeck);bx=pose*bx;by=pose*by;bz=pose*bz;
   }
   mat3 basis;vec3 origin;insectFrame(basis,origin);
 #ifdef IN_MEADOW
@@ -120,10 +124,10 @@ float distanceAt(vec3 p){
   float d=length(p)-1.;
   if(material==6. || material==0.){
     float t=clamp((p.x+1.)*.5,0.,1.),gate=smoothstep(.02,.15,t)*(1.-smoothstep(.85,.99,t));
-    float ridge=pow(max(0.,cos((t*7.+.04)*6.28318)),6.);
-    d+=gate*(material==6.?.041:.026)*ridge+.075*(1.-smoothstep(.02,.55,t))*(1.-p.x*p.x);
+    float ridge=pow(max(0.,cos((t*(isHover()?4.6:7.)+.04)*6.28318)),isHover()?18.:6.);
+    d+=gate*(isBumble()?0.:isHover()?.03:material==6.?.041:.026)*ridge+.075*(1.-smoothstep(.02,.55,t))*(1.-p.x*p.x);
   }
-  if(material==2. && isBee())d+=.20*max(-p.z,0.)*(1.-p.z*p.z);
+  if(material==2. && isBee() && !isHover())d+=.20*max(-p.z,0.)*(1.-p.z*p.z);
   return d;
 }
 vec3 localGradient(vec3 p){float e=.0012;vec2 o=vec2(e,0);return vec3(distanceAt(p+o.xyy)-distanceAt(p-o.xyy),distanceAt(p+o.yxy)-distanceAt(p-o.yxy),distanceAt(p+o.yyx)-distanceAt(p-o.yyx));}
@@ -156,6 +160,10 @@ void main(){
       n=normalize(n+.055*detail*(normalize(meridian)*facetUV.x+cross(n,normalize(meridian))*facetUV.y));
     c=mix(vec3(.062,.047,.039),vec3(.129,.095,.071),facet);gloss=.19;
     if(isWhite())c=mix(vec3(.24,.26,.17),vec3(.45,.48,.35),facet)*(.55+.6*smoothstep(.25,.5,noise2(p.xz*9.)));
+    if(isHover()){
+      // (brick red, darker below; a line of light runs over them)
+      c=mix(vec3(.19,.075,.045),vec3(.38,.165,.09),facet)*(.72+.36*smoothstep(-.6,.7,p.z));gloss=.3;
+    }
     vec3 refl=reflect(normalize(world-uEye),n);
     float skyGlint=smoothstep(.16,.96,refl.z)*(.55+.45*noise2(refl.xy*3.));
     c+=vec3(.22,.245,.25)*skyGlint+vec3(.07,.08,.095)*pow(1.-abs(dot(n,normalize(uEye-world))),2.5);
@@ -171,11 +179,44 @@ void main(){
     float pile=1.-smoothstep(.08,.28,min(phase,1.-phase));
     c=mix(c,vec3(.70,.61,.45),pile*(.49+.28*grain));
     c*=.86+.17*grain+.10*max(0.,p.z);gloss=.135*(1.-pile*.7);
+    if(isBumble()){
+      // (what shows between its hairs: skin as dark, or as pale, as they are)
+      c=vec3(.085,.074,.066);
+      c=mix(c,vec3(.55,.40,.13),smoothstep(.17,.21,t)*smoothstep(.42,.38,t));
+      c=mix(c,vec3(.60,.57,.50),smoothstep(.68,.73,t));c*=.8+.3*grain;gloss=.03;
+    }
+    if(isHover()){
+      // (black, glossy: two yellow spots, then two yellow bands notched behind, each plate's hind edge yellow)
+      float across=p.y/max(.12,sqrt(max(0.,1.-p.x*p.x))),ay=abs(across),sg=t*4.6-.05*across*across,i=floor(sg),f=fract(sg);
+      float notch=.10*smoothstep(.45,.0,ay),soft=.035;
+      float band=smoothstep(.20-soft,.20+soft,f-.05*ay*ay)*(1.-smoothstep(.60-notch-soft,.60-notch+soft,f));
+      if(i<.5)band=0.;
+      if(i>.5&&i<1.5)band*=smoothstep(.09,.17,ay);
+      if(i>3.5)band*=smoothstep(.35,.5,ay);
+      float rim=i>.5?smoothstep(.93,.965,f)*.75:0.;
+      vec3 yellow=mix(vec3(.80,.53,.09),vec3(.93,.70,.17),grain);
+      c=mix(vec3(.082,.066,.050),yellow,max(band,rim));
+      c=mix(c,vec3(.72,.62,.36)*(.9+.2*grain),smoothstep(-.05,-.35,p.z)*.8);
+      gloss=.22;
+    }
   }
-  if(material==7.) c=mix(vec3(.26,.174,.091),vec3(.46,.33,.172),grain);
-  if(material==8.) c=mix(vec3(.145,.125,.084),vec3(.32,.272,.18),grain*.7);
-  if(material==15.){c=mix(vec3(.14,.112,.074),vec3(.32,.238,.138),grain*.75);gloss=.08;}
-  if(material==9.) {c=vec3(.295,.181,.09)*(.90+.12*grain+.09*smoothstep(.65,.98,abs(p.z)/(shaft+1.)));gloss=.062;}
+  if(material==7.){
+    c=mix(vec3(.26,.174,.091),vec3(.46,.33,.172),grain);
+    if(isBumble())c=mix(vec3(.082,.072,.064),vec3(.55,.40,.13),smoothstep(.38,.46,p.x)*step(-.45,p.z))*(.8+.3*grain);
+    if(isHover()){
+      // (bronze, polished, with dull stripes along it and dusty yellow sides)
+      float stripes=smoothstep(.10,.04,abs(abs(p.y)-.26))*smoothstep(-.85,-.2,p.x);
+      c=mix(vec3(.155,.135,.062),vec3(.235,.205,.095),grain);c=mix(c,vec3(.36,.335,.22),stripes*.45);
+      c=mix(c,vec3(.52,.45,.24)*(.8+.35*grain),smoothstep(.62,.88,abs(p.y))*smoothstep(-.7,.1,p.z+.35));gloss=.24;
+    }
+  }
+  if(material==8.) c=isHover()?mix(vec3(.40,.34,.16),vec3(.60,.52,.27),grain):isBumble()?vec3(.082,.072,.064)*(.8+.4*grain):mix(vec3(.145,.125,.084),vec3(.32,.272,.18),grain*.7);
+  if(material==15.){c=mix(vec3(.14,.112,.074),vec3(.32,.238,.138),grain*.75);gloss=.08;if(isBumble())c=vec3(.10,.086,.075);if(isHover()){c=mix(vec3(.76,.56,.17),vec3(.90,.73,.33),grain);gloss=.14;}}
+  if(material==16.){c=vec3(.10,.08,.06);gloss=.2;}
+  if(material==17.){c=mix(vec3(.74,.53,.12),vec3(.89,.70,.25),grain);gloss=.16;}
+  if(material==18.){c=mix(vec3(.36,.20,.09),vec3(.55,.33,.14),grain);gloss=.08;}
+  if(material==9.) {c=vec3(.295,.181,.09)*(.90+.12*grain+.09*smoothstep(.65,.98,abs(p.z)/(shaft+1.)));gloss=.062;
+    if(isBumble())c=vec3(.115,.090,.070)*(.9+.2*grain);if(isHover())c=vec3(.66,.44,.14)*(.86+.2*grain);}
   if(material==10.) c=mix(vec3(.77,.41,.049),vec3(.98,.69,.135),noise2(vec2(a*33.,p.x*77.)));
   if(material==11.) c=mix(vec3(.17,.13,.10),vec3(.54,.39,.21),smoothstep(-.4,.8,p.x));
   color=vec4(lit(c,n,world,gloss,0.),1.);
@@ -213,7 +254,7 @@ void main(){
     float lift=.026*(.5+.5*sin(2.4*uTime+side*.35))+.12*pow(max(0.,sin(.73*uTime+side*.35)),8.);
 #ifdef IN_MEADOW
     float flight=uPose[1].y;float wingAngle=flight*(.12+.53*uBeat);
-    vec3 root=vec3(.105,side*.12,.43),w=world-root;float sweep=flight*.98;
+    vec3 root=vec3(uHinge.x,side*uHinge.y,uHinge.z),w=world-root;float sweep=flight*uHinge.w;
     w.xy=mat2(cos(sweep),-side*sin(sweep),side*sin(sweep),cos(sweep))*w.xy;
     w.yz=mat2(cos(wingAngle),side*sin(wingAngle),-side*sin(wingAngle),cos(wingAngle))*w.yz;
     world=root+w;normal=normalize(vec3(-.1,-side*sin(wingAngle),cos(wingAngle)));
@@ -222,7 +263,7 @@ void main(){
   }
   mat3 basis;vec3 origin;insectFrame(basis,origin);
   if(kind==9){
-    if(variation>1.5&&variation<3.5){variation-=2.;mat3 pose=headPose();world=neck+pose*(world-neck);normal=pose*normal;}
+    if(variation>1.5&&variation<3.5){variation-=2.;mat3 pose=headPose();world=uNeck+pose*(world-uNeck);normal=pose*normal;}
     vec3 line=normalize(transpose(basis)*(uShadowPass>.5?-uDirection:normalize(uEye-origin-basis*world)));
     vec3 across=cross(normal,line);
     world+=(length(across)<.001?uRight:normalize(across))*aUV.x*uHairWidth;
@@ -252,6 +293,18 @@ float veinMesh(vec2 w){
   d=min(d,segment(w,vec2(.28,-.15),vec2(.48,-.74)));
   d=min(d,segment(w,vec2(.48,-.74),vec2(.70,-.36)));
   return 1.-smoothstep(.005,.012+fwidth(w.x),d);
+}
+// (a hoverfly's: long veins, the loose one crossing none, and the last ones turned back along the wing's edge)
+float flyVeins(vec2 w){
+  float d=segment(w,vec2(.02,.62),vec2(.66,.80));
+  d=min(d,segment(w,vec2(.04,.42),vec2(.52,.52)));d=min(d,segment(w,vec2(.52,.52),vec2(.84,.66)));
+  d=min(d,segment(w,vec2(.24,.44),vec2(.60,.26)));d=min(d,segment(w,vec2(.60,.26),vec2(.93,.36)));
+  d=min(d,segment(w,vec2(.04,.10),vec2(.44,.02)));d=min(d,segment(w,vec2(.44,.02),vec2(.80,-.04)));d=min(d,segment(w,vec2(.80,-.04),vec2(.85,.32)));
+  d=min(d,segment(w,vec2(.44,.02),vec2(.48,.30)));
+  d=min(d,segment(w,vec2(.04,-.02),vec2(.40,-.42)));d=min(d,segment(w,vec2(.40,-.42),vec2(.62,-.44)));d=min(d,segment(w,vec2(.62,-.44),vec2(.66,-.02)));
+  d=min(d,segment(w,vec2(.02,-.12),vec2(.34,-.66)));
+  float loose=segment(w,vec2(.22,.26),vec2(.68,.12));
+  return max(1.-smoothstep(.004,.010+fwidth(w.x),d),.55*(1.-smoothstep(.003,.010+fwidth(w.x),loose)));
 }
 void main(){
   vec3 n=normalize(normal),v=normalize(uEye-world),c=vec3(0);
@@ -310,13 +363,14 @@ void main(){
     n=dot(n,v)>0.?n:-n;trans=isWhite()?.5:.35;gloss=dorsal&&uSpecies<.5?.045:.012;
   }else if(kind==7||kind==8){
     if(uShadowPass>.5)discard;
-    float vein=veinMesh(uv),edgeVein=smoothstep(.89,.997,abs(uv.y));
-    float stigma=kind==7?1.-smoothstep(.75,1.,length((uv-vec2(.65,.79))/vec2(.083,.12))):0.;
+    float vein=isHover()?flyVeins(uv):veinMesh(uv),edgeVein=smoothstep(.89,.997,abs(uv.y));
+    float stigma=kind==7?1.-smoothstep(.75,1.,length((uv-vec2(isHover()?.55:.65,.79))/vec2(isHover()?.13:.083,.12))):0.;
     float fres=pow(1.-abs(dot(n,v)),2.);
     vec3 glass=mix(vec3(.76,.83,.73),vec3(.66,.76,.88),.5+.5*sin(uv.x*11.+uv.y*3.+dot(n,v)*7.));
     float ink=max(max(vein,edgeVein),stigma)*mix(.45,1.,step(.99,uWingShare));
     float glint=pow(abs(dot(n,halfVector)),30.);
-    c=mix(glass,vec3(.24,.17,.10),ink);alpha=.075+.20*fres+.51*ink+.14*glint;alpha*=uWingShare;gloss=.24;trans=.3;
+    if(isBumble())glass=mix(glass,vec3(.40,.32,.23),.55);
+    c=mix(glass,vec3(.24,.17,.10),ink);alpha=(isBumble()?.16:.075)+.20*fres+.51*ink+.14*glint;alpha*=uWingShare;gloss=.24;trans=.3;
   }else{
     if(uShadowPass>.5){color=vec4(1.);return;}
     if(kind==16||kind==17){c=isCopper()?mix(vec3(.45,.38,.33),vec3(.80,.75,.69),variation):mix(vec3(.72,.70,.66),vec3(.96,.955,.91),isWhite()?.5+.5*variation:variation);trans=.48;}
@@ -335,7 +389,9 @@ void main(){
     if(kind==13)c=mix(vec3(.83,.55,.13),vec3(.99,.835,.32),uv.y*.66+variation*.30);
     if(kind==3||kind==4)c=mix(vec3(.21,.31,.119),vec3(.41,.48,.20),.25+.35*uv.y+.15*cos(uv.x*58.));
     if(kind==9){
-      if(variation>3.5)c=mix(vec3(.40,.345,.27),vec3(.88,.81,.67),variation-4.);
+      float tint=variation>3.5?variation-4.:variation;
+      if(side>1.5)c=side<2.5?mix(vec3(.060,.052,.046),vec3(.185,.165,.15),tint):side<3.5?mix(vec3(.60,.41,.10),vec3(.93,.73,.27),tint):side<4.5?mix(vec3(.62,.58,.50),vec3(.97,.94,.87),tint):mix(vec3(.46,.36,.15),vec3(.80,.67,.36),tint);
+      else if(variation>3.5)c=mix(vec3(.40,.345,.27),vec3(.88,.81,.67),variation-4.);
       else c=side>.5?mix(vec3(.28,.205,.115),vec3(.84,.70,.42),variation):isCopper()?mix(vec3(.30,.26,.19),vec3(.72,.64,.50),variation):isWhite()?mix(vec3(.38,.38,.37),vec3(.88,.88,.84),variation):mix(vec3(.31,.34,.43),vec3(.77,.80,.87),variation);
       c*=.88+.12*uv.y;trans=.56;
     }
