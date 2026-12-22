@@ -1,0 +1,401 @@
+{
+ "date": "2026-12-17",
+ "title": "A physics observer for worn sessions: package slip fitted with the fingers",
+ "script": "devtools/simcap-probe-physics-worn.mjs",
+ "commands": {
+  "strap": "PAIR_FROM=0|20|40|60 node devtools/simcap-probe-physics-worn.mjs <worn strap probe dorsal dir> OUT.json oracle,earth-start,earth,earth-static,ref,ref-static 20  (and ref-gyro)",
+  "saddle": "SLIP_PRIOR=.8,.3 PAIR_FROM=\u2026 node devtools/simcap-probe-physics-worn.mjs <saddle probe dorsal dir> OUT.json \u2026 20",
+  "data": "probe sets of the 2026-12-17-wear-and-hybrid note (SIMCAP_EARTH_PKG=1, SIMCAP_SEAT_OUT=1, SIMCAP_REFMAG=40); first 80 pairs of 150"
+ },
+ "slipStats": {
+  "note": "generalised units (mm; rotation as mm at a 16 mm lever, 1 unit = 3.6\u00b0), probe test sets",
+  "strap": {
+   "absStd": [
+    2.28,
+    2.45,
+    1.68,
+    2.7,
+    2.83,
+    3.16
+   ],
+   "step075sStd": [
+    0.63,
+    0.61,
+    0.57,
+    0.69,
+    0.64,
+    0.67
+   ]
+  },
+  "saddle": {
+   "absStd": [
+    0.54,
+    0.71,
+    0.56,
+    1.17,
+    1.12,
+    0.68
+   ],
+   "step075sStd": [
+    0.23,
+    0.32,
+    0.2,
+    0.43,
+    0.42,
+    0.32
+   ]
+  }
+ },
+ "results": {
+  "strap": {
+   "pairs": 80,
+   "slipPrior": [
+    2.5,
+    0.6
+   ],
+   "oracle": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.944,
+     "detectedAtHold95": 0.876,
+     "byFinger": {
+      "index": 0.916,
+      "middle": 0.936,
+      "ring": 0.95,
+      "little": 0.971
+     }
+    },
+    "free": {
+     "auc": 0.956,
+     "detectedAtHold95": 0.732,
+     "byFinger": {
+      "index": 0.937,
+      "middle": 0.934,
+      "ring": 0.972,
+      "little": 0.972
+     }
+    },
+    "holdFitRmsUT": 0.525
+   },
+   "earth-start": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.542,
+     "detectedAtHold95": 0.124,
+     "byFinger": {
+      "index": 0.558,
+      "middle": 0.52,
+      "ring": 0.522,
+      "little": 0.564
+     }
+    },
+    "free": {
+     "auc": 0.633,
+     "detectedAtHold95": 0.053,
+     "byFinger": {
+      "index": 0.643,
+      "middle": 0.589,
+      "ring": 0.624,
+      "little": 0.674
+     }
+    },
+    "holdFitRmsUT": 0.526
+   },
+   "earth": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.525,
+     "detectedAtHold95": 0.12,
+     "byFinger": {
+      "index": 0.532,
+      "middle": 0.517,
+      "ring": 0.506,
+      "little": 0.544
+     }
+    },
+    "free": {
+     "auc": 0.591,
+     "detectedAtHold95": 0.053,
+     "byFinger": {
+      "index": 0.582,
+      "middle": 0.579,
+      "ring": 0.6,
+      "little": 0.603
+     }
+    },
+    "holdFitRmsUT": 0.525
+   },
+   "earth-static": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.617,
+     "detectedAtHold95": 0.115,
+     "byFinger": {
+      "index": 0.61,
+      "middle": 0.587,
+      "ring": 0.619,
+      "little": 0.649
+     }
+    },
+    "free": {
+     "auc": 0.61,
+     "detectedAtHold95": 0.097,
+     "byFinger": {
+      "index": 0.603,
+      "middle": 0.583,
+      "ring": 0.61,
+      "little": 0.647
+     }
+    },
+    "holdFitRmsUT": 3.088
+   },
+   "ref": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.507,
+     "detectedAtHold95": 0.064,
+     "byFinger": {
+      "index": 0.511,
+      "middle": 0.517,
+      "ring": 0.49,
+      "little": 0.507
+     }
+    },
+    "free": {
+     "auc": 0.568,
+     "detectedAtHold95": 0.046,
+     "byFinger": {
+      "index": 0.58,
+      "middle": 0.523,
+      "ring": 0.573,
+      "little": 0.595
+     }
+    },
+    "holdFitRmsUT": 0.651
+   },
+   "ref-static": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.602,
+     "detectedAtHold95": 0.108,
+     "byFinger": {
+      "index": 0.605,
+      "middle": 0.575,
+      "ring": 0.61,
+      "little": 0.616
+     }
+    },
+    "free": {
+     "auc": 0.599,
+     "detectedAtHold95": 0.092,
+     "byFinger": {
+      "index": 0.598,
+      "middle": 0.572,
+      "ring": 0.598,
+      "little": 0.629
+     }
+    },
+    "holdFitRmsUT": 3.023
+   },
+   "ref-gyro": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.559,
+     "detectedAtHold95": 0.197,
+     "byFinger": {
+      "index": 0.571,
+      "middle": 0.555,
+      "ring": 0.558,
+      "little": 0.557
+     }
+    },
+    "free": {
+     "auc": 0.65,
+     "detectedAtHold95": 0.086,
+     "byFinger": {
+      "index": 0.662,
+      "middle": 0.619,
+      "ring": 0.653,
+      "little": 0.66
+     }
+    },
+    "holdFitRmsUT": 0.543
+   }
+  },
+  "saddle": {
+   "pairs": 80,
+   "slipPrior": [
+    0.8,
+    0.3
+   ],
+   "oracle": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.981,
+     "detectedAtHold95": 0.98,
+     "byFinger": {
+      "index": 0.959,
+      "middle": 0.978,
+      "ring": 0.987,
+      "little": 1.0
+     }
+    },
+    "free": {
+     "auc": 0.986,
+     "detectedAtHold95": 0.958,
+     "byFinger": {
+      "index": 0.965,
+      "middle": 0.978,
+      "ring": 0.995,
+      "little": 1.0
+     }
+    },
+    "holdFitRmsUT": 0.492
+   },
+   "earth-start": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.622,
+     "detectedAtHold95": 0.271,
+     "byFinger": {
+      "index": 0.629,
+      "middle": 0.606,
+      "ring": 0.608,
+      "little": 0.651
+     }
+    },
+    "free": {
+     "auc": 0.697,
+     "detectedAtHold95": 0.086,
+     "byFinger": {
+      "index": 0.711,
+      "middle": 0.655,
+      "ring": 0.712,
+      "little": 0.71
+     }
+    },
+    "holdFitRmsUT": 0.518
+   },
+   "earth": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.561,
+     "detectedAtHold95": 0.183,
+     "byFinger": {
+      "index": 0.568,
+      "middle": 0.545,
+      "ring": 0.565,
+      "little": 0.567
+     }
+    },
+    "free": {
+     "auc": 0.66,
+     "detectedAtHold95": 0.066,
+     "byFinger": {
+      "index": 0.664,
+      "middle": 0.621,
+      "ring": 0.681,
+      "little": 0.677
+     }
+    },
+    "holdFitRmsUT": 0.514
+   },
+   "earth-static": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.764,
+     "detectedAtHold95": 0.353,
+     "byFinger": {
+      "index": 0.734,
+      "middle": 0.764,
+      "ring": 0.747,
+      "little": 0.819
+     }
+    },
+    "free": {
+     "auc": 0.764,
+     "detectedAtHold95": 0.276,
+     "byFinger": {
+      "index": 0.744,
+      "middle": 0.742,
+      "ring": 0.765,
+      "little": 0.811
+     }
+    },
+    "holdFitRmsUT": 1.526
+   },
+   "ref": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.57,
+     "detectedAtHold95": 0.169,
+     "byFinger": {
+      "index": 0.584,
+      "middle": 0.545,
+      "ring": 0.571,
+      "little": 0.578
+     }
+    },
+    "free": {
+     "auc": 0.637,
+     "detectedAtHold95": 0.069,
+     "byFinger": {
+      "index": 0.641,
+      "middle": 0.603,
+      "ring": 0.639,
+      "little": 0.672
+     }
+    },
+    "holdFitRmsUT": 0.642
+   },
+   "ref-static": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.745,
+     "detectedAtHold95": 0.295,
+     "byFinger": {
+      "index": 0.718,
+      "middle": 0.733,
+      "ring": 0.748,
+      "little": 0.788
+     }
+    },
+    "free": {
+     "auc": 0.74,
+     "detectedAtHold95": 0.263,
+     "byFinger": {
+      "index": 0.719,
+      "middle": 0.725,
+      "ring": 0.741,
+      "little": 0.778
+     }
+    },
+    "holdFitRmsUT": 1.488
+   },
+   "ref-gyro": {
+    "n": 590,
+    "ramp": {
+     "auc": 0.644,
+     "detectedAtHold95": 0.349,
+     "byFinger": {
+      "index": 0.651,
+      "middle": 0.607,
+      "ring": 0.646,
+      "little": 0.67
+     }
+    },
+    "free": {
+     "auc": 0.73,
+     "detectedAtHold95": 0.12,
+     "byFinger": {
+      "index": 0.747,
+      "middle": 0.677,
+      "ring": 0.743,
+      "little": 0.755
+     }
+    },
+    "holdFitRmsUT": 0.525
+   }
+  }
+ }
+}

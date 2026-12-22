@@ -182,7 +182,7 @@ from the ground.
   `arcade`, `aqueduct`, `stones`, `house`, `harbour` and `cliff`. The `cliff` demo says only where
 the stone goes: two quay arms and a back quay round a basin, rock in three terraces with a crag,
 and small masses on each terrace with gaps between. The village comes from the reads.
-- `?preview`: the courtyard, building itself a block at a time, turning. The lab's index uses it.
+- `?preview`: the courtyard, building itself a block at a time, turning. The lab's index uses it. With `built`, it is already standing, and left so: its picture for links is taken there.
 - `?debug=1`: no shadows. `?debug=2`: normals. `?debug=3`: each cube coloured plainly by its stuff.
 - `?noworkers`: all the shaping on the page's own thread.
 

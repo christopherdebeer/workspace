@@ -1,7 +1,7 @@
 /**
  * The Crystals renderer, on its own: a specimen grown from a seed, ray-traced into whatever it is
  * given — the Crystals page's canvas, or (`cut`) a cut-out of the specimen alone on transparency,
- * for drawing it into another scene (the Field Journal's wood).
+ * for drawing it into another scene.
  *
  * Two passes a frame: the caustic pass sends a sheet of the key light through the crystals
  * (one draw per wavelength, red, green, blue, each at its own index) and splats where each ray

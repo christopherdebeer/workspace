@@ -1,0 +1,102 @@
+{
+  "date": "2026-12-18",
+  "author": "Codex",
+  "track": "R06",
+  "status": "SYNTHETIC_EXECUTED",
+  "base": "tree:b5328411fabee2b58edbc7c770894ac3fa2a8c3f0b2ed17c2235d8491254d048",
+  "seed": 101,
+  "sha256": "98413a03921612d9a6897f79b48659a494d5ff5285b96ab9eeb42e1b5a2268c9  client/simcap/stage.mjs\n0d86ddbb3bb71882223080ab606bac9d4e8a2f557953083d95bef839801ad8b2  client/simcap/hand-render.mjs\nd0c1cb29736e610be336d349a111686e2f95df8988eca0ffd9053f7d6ab0f12f  SIMCAP-arch.jpg\n",
+  "commands": [
+    "node devtools/simcap-hand-render.test.mjs",
+    "node render.mjs",
+    "python egl.py d5"
+  ],
+  "harness": "/simcap/a/2026-12-18-studio-render.json",
+  "poses": 4,
+  "verticesPerHardwarePose": 97896,
+  "split": {
+    "css": [
+      393,
+      790
+    ],
+    "pairs": 35,
+    "sampledVertices": [
+      1005424,
+      788976
+    ],
+    "clips": [
+      0,
+      0
+    ],
+    "bounds": [
+      0.079042,
+      0.087468,
+      0.780689,
+      0.709561
+    ],
+    "finite": true,
+    "plantUnchanged": true
+  },
+  "comparison": {
+    "targetCrop": [
+      540,
+      310,
+      364,
+      273
+    ],
+    "renderCrop": [
+      516,
+      218,
+      280,
+      210
+    ],
+    "resize": [
+      364,
+      273
+    ],
+    "targetWebXY": [
+      [
+        94,
+        132
+      ],
+      [
+        165,
+        92
+      ],
+      [
+        249,
+        89
+      ]
+    ],
+    "renderWebXY": [
+      [
+        92,
+        126
+      ],
+      [
+        172,
+        85
+      ],
+      [
+        254,
+        100
+      ]
+    ],
+    "metric": "PIL L, resize before sampling. Population std across 39 column means over 10 rows beginning 50 pixels below each gap, left to right.",
+    "target": [
+      3.2,
+      14.1,
+      14.3
+    ],
+    "before": [
+      28.5,
+      30.8,
+      21.5
+    ],
+    "after": [
+      3.7,
+      11.6,
+      11.3
+    ]
+  }
+}

@@ -6,11 +6,9 @@
 
 It answers three things:
 
-- `/` is the index. Every experiment, grouped, runs live in its card (only those in view; each
-  opens with its `preview` query: small, pixelated, quiet), with its README and its
-  presets.
-- `/<id>` is a redirect to that experiment's page as it is now, with the query kept, so a shared
-  `/mistwood?seed=…` opens where it was left. `/<id>/readme` redirects to its README, and `/<id>/a/<file>` to one of its assets as deployed now.
+- `/` is the front page (`front.ts`): every experiment, to be found and seen running (below).
+- `/<id>` is that experiment's page as it is now. A shared `/mistwood?seed=…` opens where it was
+  left. For one that is a cell of its own, it redirects there, query and all. `/<id>/readme` redirects to its README, and `/<id>/a/<file>` to one of its assets as deployed now.
 - `/~/…` is a miss in the public namespace (ADR-0095). The file is in this package, so the Lambda
   writes it to the namespace and returns it. That path is never asked of the Lambda again.
 
@@ -21,17 +19,33 @@ Everything under `/~/` is named by its content's hash:
 | `/~/a/<hash>.js` | the bundle, every experiment in it |
 | `/~/e/<id>/<hash>/` | an experiment's page |
 | `/~/r/<id>/<hash>/` | its README, rendered |
+| `/~/p/<id>/<hash>.jpg` | its poster, for the front page |
+| `/~/c/<id>/<hash>.jpg` | its card, the picture a link to it is shown with |
 
 So it is all immutable. A deploy makes new names, old pages keep working, and nothing ever
-needs invalidating. Each page shows itself at its stable address (`/<id>?…`, rewritten as it
-loads), so a reload asks for the experiment as it is now rather than keeping one deploy's copy. Once a file has been asked for once, opening an experiment costs no compute
-at all: CloudFront and S3, never the Lambda.
+needs invalidating. Opening an experiment asks the Lambda once, for its page (a few KB, never
+cached, so it is always the experiment as it is now); everything the page then loads comes from
+CloudFront and S3.
+
+### Links, where they are posted
+
+Each page, and the front page, says how a link to it should look (`share.ts`): its title, its line,
+and its card, 1200 × 630. The tags are written into the page as it is sent, since what reads them runs
+no script. X has its own title: its large card shows the picture and one line over its foot, so there
+the title is the name and the line together. (Keep a card's subject off its edges and out of the
+bottom left corner.) The page is served at the address it says it is at (`og:url`), query and all, and not by a
+redirect: Facebook asks for that address again, and gives up on one that leads back to where it was.
+A cell of its own (Drive, Stillwater) says this for itself, on its own pages.
 
 ## Layout
 
 ```
-index.ts          the Lambda: the index, the redirects, the namespace's misses
-experiments.ts    the registry: id, title, group, blurb, page, preview query, README, presets
+index.ts          the Lambda: the pages, the redirects, the namespace's misses
+front.ts          the front page, its styles and its script; look.ts, what it shares with the README pages
+experiments.ts    the registry: id, title, kind, line, tags, blurb, page (or address), preview, poster, README, presets
+share.ts          what a link to a page is shown with: the tags
+posters.mjs       makes the front page's pictures: `node cells/lab/posters.mjs [id…]` → static/posters/
+                  and, with `--cards`, the pictures links are shown with → static/cards/
 md.ts             markdown to HTML (the READMEs: images, and a paragraph of only images is a gallery)
 views.mjs         makes an experiment's README pictures: `node cells/lab/views.mjs <id>` runs the views it
                   registers in client/<id>/views.mjs, writes static/<id>/v-<name>.jpg, rewrites the README's gallery
@@ -43,6 +57,31 @@ static/<id>.html  its page (`data-exp="<id>"`; its script `{{app}}`, filled with
 static/<id>.md    its README (static/: the only files a deploy ships verbatim)
 devtools/         the headless harness and tests (not synced to the cell)
 ```
+
+## The front page
+
+- **The finder** stays at the top: search, and seven kinds named for what you'd do there (Play, Wander, Build, Look, Think,
+  Film, Bench). Search reads the title, tags, line, presets and blurb, in that order of weight, and forgives a slip in
+  spelling when nothing matches as typed. **Recent** is what this device has opened (kept in its own storage).
+- **The stage** is one experiment running large. It goes round `SHOWCASE` until touched. On a phone a tile opens it over
+  the page, with its presets, blurb and tags, and a swipe goes to the next; on a wide screen it stays beside the tiles.
+- **The tiles** are pictures; once the page is still, two at a time run, taking turns among those in view. A frame costs a
+  GL context and the whole bundle, so never more than three run at once, and nothing runs unasked for someone who has
+  asked their device for less motion or less data.
+- Its place is in the address: `?q=`, `?kind=`, `?x=<id>`.
+
+`node cells/lab/devtools/lab-index.test.mjs` checks the registry, the posters and the page. `node
+cells/lab/devtools/lab-serve.mjs` serves the whole lab locally, by its own handler.
+
+## Cells of their own
+
+An experiment needn't live here. An entry with `at: 'https://…'` in place of `page` is a cell of its own, listed, found and
+shown running like the rest and marked ↗; `/<id>?…` goes to it, query and all. Today: Drive and Stillwater, which were
+never in the lab.
+
+It is also how one **leaves** the lab: once its own cell is up, change its entry's `page` to `at`, and take its source out.
+Every link to it, with its presets, still works. Its cell should take the same queries (`preview` above all: small, quiet,
+no buttons) and must allow being framed (no `frame-ancestors` or `X-Frame-Options` against it). `readme` can stay.
 
 ## Published media (`publish.json`)
 
@@ -59,8 +98,12 @@ rushes queue: `rushes-control.ts` reads `static/rushes/queue.json`).
 1. Put its source in `client/<id>/`, and its README as `static/<id>.md`.
 2. Add a line to `client/main.ts`: `<id>: () => import('./<id>/main')`.
 3. Add its page as `static/<id>.html`, with `<html data-exp="<id>">` and `<script type="module" src="{{app}}">`.
-4. Add its entry to `experiments.ts`.
-5. It should take a `preview` query: small, quiet, no buttons.
+4. Add its entry to `experiments.ts`: a kind, a line of up to 62 letters, tags.
+5. It should take a `preview` query: small, quiet, no buttons, and moving, since the front page shows it running.
+6. Make its poster: `node cells/lab/posters.mjs <id>`. If the preview's first ten seconds don't show it well, give it a
+   `poster`: another query, a longer wait, or one of its README's pictures.
+7. Make its card, the picture a link to it is shown with: `node cells/lab/posters.mjs --cards <id>`. If the poster's
+   moment isn't good wide, give it a `card`, the same way.
 
 The bundler keeps each `import()` lazy, so a page runs only its own experiment.
 

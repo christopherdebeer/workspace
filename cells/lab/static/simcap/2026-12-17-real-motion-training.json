@@ -1,0 +1,10742 @@
+{
+ "date": "2026-12-17",
+ "title": "Training the single-sensor estimator with real hand motion",
+ "splits": {
+  "kinmus": "KIN-MUS UJI subjects 1\u201314 train (58 sessions \u00d7 20 rigs = 1 160), 15\u201316 validation (9 \u00d7 10 = 90), 17\u201322 test (26 \u00d7 3 rigs = 78), unworn and strap",
+  "synthetic": "sequence benchmark v1 (train 1 200, val 120, test 152)"
+ },
+ "models": {
+  "live": "still weight 3 on benchmark v1 (the 2026-12-16 live model)",
+  "real": "still weight 3 on KIN-MUS 1\u201314 only",
+  "mix": "still weight 3 on benchmark v1 train + KIN-MUS 1\u201314 (now live)"
+ },
+ "commands": {
+  "generate": "SIMCAP_POSES=<subset>.poses.f32 SIMCAP_LAYOUTS=dorsal node devtools/simcap-layoutbench-gen.mjs kmtrain|kmval|kinmus FIRST COUNT DIR 60 (strap: SIMCAP_WEAR=strap SIMCAP_WEAR_IMU=full)",
+  "train": "SIMCAP_STILL_WEIGHT=3 python3 -I devtools/simcap-seqbench-train.py DIR OUT.json still 20 (DIR: train-*/val-* shards of v1 and/or kmtrain/kmval, kinmus test as test-0000)",
+  "score": "SIMCAP_LOAD=\u2026 python3 -I devtools/simcap-seqbench-train.py EVAL_DIR OUT.json long; node devtools/simcap-seqbench-score.mjs \u2026; paired session bootstrap grouped by motion (26 groups)",
+  "export": "python3 -I devtools/simcap-seqbench-export.py MIX_DIR mix-still.pt static/simcap/2026-12-17-seqbench-gru-real.json still"
+ },
+ "results": {
+  "live": {
+   "model": {
+    "median": 0.1325,
+    "p90": 0.3466,
+    "perFingerMedian": [
+     0.1456,
+     0.1305,
+     0.1118,
+     0.1568,
+     0.1215
+    ],
+    "r2": [
+     0.301,
+     0.081,
+     0.275,
+     0.247,
+     0.638
+    ],
+    "spreadMedian": 0.0543,
+    "coverage2sd": 0.919,
+    "tipMeanMm": 23.52,
+    "tipP90Mm": 43.9961
+   },
+   "trainMeanPrior": {
+    "median": 0.1989,
+    "p90": 0.455,
+    "perFingerMedian": [
+     0.1977,
+     0.1723,
+     0.1665,
+     0.2278,
+     0.2593
+    ],
+    "r2": [
+     -0.197,
+     -0.182,
+     -0.018,
+     -0.065,
+     -0.099
+    ],
+    "spreadMedian": 0.0442,
+    "coverage2sd": 0.986,
+    "tipMeanMm": 30.79,
+    "tipP90Mm": 53.7143
+   }
+  },
+  "live_strap": {
+   "model": {
+    "median": 0.1523,
+    "p90": 0.396,
+    "perFingerMedian": [
+     0.1599,
+     0.1459,
+     0.1244,
+     0.1878,
+     0.1509
+    ],
+    "r2": [
+     0.182,
+     -0.09,
+     0.099,
+     -0.009,
+     0.418
+    ],
+    "spreadMedian": 0.0716,
+    "coverage2sd": 0.888,
+    "tipMeanMm": 25.9,
+    "tipP90Mm": 48.7985
+   },
+   "trainMeanPrior": {
+    "median": 0.1989,
+    "p90": 0.455,
+    "perFingerMedian": [
+     0.1977,
+     0.1723,
+     0.1665,
+     0.2278,
+     0.2593
+    ],
+    "r2": [
+     -0.197,
+     -0.182,
+     -0.018,
+     -0.065,
+     -0.099
+    ],
+    "spreadMedian": 0.0442,
+    "coverage2sd": 0.986,
+    "tipMeanMm": 30.79,
+    "tipP90Mm": 53.7143
+   }
+  },
+  "real": {
+   "model": {
+    "median": 0.0807,
+    "p90": 0.222,
+    "perFingerMedian": [
+     0.1001,
+     0.086,
+     0.0704,
+     0.0728,
+     0.0794
+    ],
+    "r2": [
+     0.66,
+     0.594,
+     0.751,
+     0.768,
+     0.798
+    ],
+    "spreadMedian": 0.0308,
+    "coverage2sd": 0.907,
+    "tipMeanMm": 16.19,
+    "tipP90Mm": 28.8654
+   },
+   "trainMeanPrior": {
+    "median": 0.187,
+    "p90": 0.4373,
+    "perFingerMedian": [
+     0.1814,
+     0.1664,
+     0.1722,
+     0.2086,
+     0.2253
+    ],
+    "r2": [
+     -0.092,
+     -0.021,
+     -0.002,
+     -0.011,
+     -0.011
+    ],
+    "spreadMedian": 0.0341,
+    "coverage2sd": 0.959,
+    "tipMeanMm": 29.7,
+    "tipP90Mm": 51.3305
+   }
+  },
+  "real_strap": {
+   "model": {
+    "median": 0.0959,
+    "p90": 0.2662,
+    "perFingerMedian": [
+     0.1136,
+     0.093,
+     0.0869,
+     0.0884,
+     0.101
+    ],
+    "r2": [
+     0.565,
+     0.5,
+     0.628,
+     0.634,
+     0.627
+    ],
+    "spreadMedian": 0.0326,
+    "coverage2sd": 0.858,
+    "tipMeanMm": 18.41,
+    "tipP90Mm": 33.5979
+   },
+   "trainMeanPrior": {
+    "median": 0.187,
+    "p90": 0.4373,
+    "perFingerMedian": [
+     0.1814,
+     0.1664,
+     0.1722,
+     0.2086,
+     0.2253
+    ],
+    "r2": [
+     -0.092,
+     -0.021,
+     -0.002,
+     -0.011,
+     -0.011
+    ],
+    "spreadMedian": 0.0341,
+    "coverage2sd": 0.959,
+    "tipMeanMm": 29.7,
+    "tipP90Mm": 51.3305
+   }
+  },
+  "real_v1": {
+   "model": {
+    "median": 0.1817,
+    "p90": 0.5089,
+    "perFingerMedian": [
+     0.2064,
+     0.2377,
+     0.1825,
+     0.1926,
+     0.1178
+    ],
+    "r2": [
+     -0.088,
+     -0.14,
+     0.115,
+     -0.216,
+     0.592
+    ],
+    "spreadMedian": 0.0719,
+    "coverage2sd": 0.585,
+    "tipMeanMm": 29.14,
+    "tipP90Mm": 60.5321
+   },
+   "trainMeanPrior": {
+    "median": 0.2779,
+    "p90": 0.5031,
+    "perFingerMedian": [
+     0.2601,
+     0.2641,
+     0.2812,
+     0.2909,
+     0.2931
+    ],
+    "r2": [
+     -0.013,
+     -0.164,
+     -0.026,
+     -0.123,
+     -0.15
+    ],
+    "spreadMedian": 0.0702,
+    "coverage2sd": 0.922,
+    "tipMeanMm": 34.8,
+    "tipP90Mm": 58.7163
+   }
+  },
+  "real_magSwap": {
+   "model": {
+    "median": 0.2574,
+    "p90": 0.6334,
+    "perFingerMedian": [
+     0.2518,
+     0.2095,
+     0.2424,
+     0.2841,
+     0.3238
+    ],
+    "r2": [
+     -0.902,
+     -0.934,
+     -1.254,
+     -1.206,
+     -1.426
+    ],
+    "spreadMedian": 0.0445,
+    "coverage2sd": 0.449,
+    "tipMeanMm": 38.87,
+    "tipP90Mm": 75.5443
+   },
+   "trainMeanPrior": {
+    "median": 0.187,
+    "p90": 0.4373,
+    "perFingerMedian": [
+     0.1814,
+     0.1664,
+     0.1722,
+     0.2086,
+     0.2253
+    ],
+    "r2": [
+     -0.092,
+     -0.021,
+     -0.002,
+     -0.011,
+     -0.011
+    ],
+    "spreadMedian": 0.0341,
+    "coverage2sd": 0.959,
+    "tipMeanMm": 29.7,
+    "tipP90Mm": 51.3305
+   }
+  },
+  "mix": {
+   "model": {
+    "median": 0.0769,
+    "p90": 0.2096,
+    "perFingerMedian": [
+     0.0907,
+     0.077,
+     0.0681,
+     0.0745,
+     0.0776
+    ],
+    "r2": [
+     0.691,
+     0.629,
+     0.77,
+     0.785,
+     0.82
+    ],
+    "spreadMedian": 0.0319,
+    "coverage2sd": 0.885,
+    "tipMeanMm": 15.88,
+    "tipP90Mm": 28.3021
+   },
+   "trainMeanPrior": {
+    "median": 0.1931,
+    "p90": 0.4411,
+    "perFingerMedian": [
+     0.187,
+     0.1638,
+     0.1677,
+     0.2159,
+     0.242
+    ],
+    "r2": [
+     -0.139,
+     -0.021,
+     -0.002,
+     -0.006,
+     -0.012
+    ],
+    "spreadMedian": 0.0374,
+    "coverage2sd": 0.984,
+    "tipMeanMm": 29.93,
+    "tipP90Mm": 51.3716
+   }
+  },
+  "mix_strap": {
+   "model": {
+    "median": 0.0949,
+    "p90": 0.2646,
+    "perFingerMedian": [
+     0.1084,
+     0.0896,
+     0.0843,
+     0.0932,
+     0.1026
+    ],
+    "r2": [
+     0.591,
+     0.496,
+     0.618,
+     0.619,
+     0.636
+    ],
+    "spreadMedian": 0.0373,
+    "coverage2sd": 0.857,
+    "tipMeanMm": 18.52,
+    "tipP90Mm": 33.492
+   },
+   "trainMeanPrior": {
+    "median": 0.1931,
+    "p90": 0.4411,
+    "perFingerMedian": [
+     0.187,
+     0.1638,
+     0.1677,
+     0.2159,
+     0.242
+    ],
+    "r2": [
+     -0.139,
+     -0.021,
+     -0.002,
+     -0.006,
+     -0.012
+    ],
+    "spreadMedian": 0.0374,
+    "coverage2sd": 0.984,
+    "tipMeanMm": 29.93,
+    "tipP90Mm": 51.3716
+   }
+  },
+  "mix_v1": {
+   "model": {
+    "median": 0.0876,
+    "p90": 0.2847,
+    "perFingerMedian": [
+     0.1,
+     0.0908,
+     0.0956,
+     0.0906,
+     0.0666
+    ],
+    "r2": [
+     0.656,
+     0.667,
+     0.644,
+     0.651,
+     0.839
+    ],
+    "spreadMedian": 0.0464,
+    "coverage2sd": 0.926,
+    "tipMeanMm": 17.27,
+    "tipP90Mm": 36.2914
+   },
+   "trainMeanPrior": {
+    "median": 0.2774,
+    "p90": 0.472,
+    "perFingerMedian": [
+     0.2622,
+     0.2667,
+     0.2814,
+     0.2844,
+     0.2937
+    ],
+    "r2": [
+     -0.003,
+     -0.04,
+     -0.009,
+     -0.035,
+     -0.035
+    ],
+    "spreadMedian": 0.065,
+    "coverage2sd": 0.988,
+    "tipMeanMm": 33.85,
+    "tipP90Mm": 56.0081
+   }
+  },
+  "live_v1": {
+   "model": {
+    "median": 0.1003,
+    "p90": 0.3083,
+    "perFingerMedian": [
+     0.1112,
+     0.1054,
+     0.1089,
+     0.1041,
+     0.0766
+    ],
+    "r2": [
+     0.599,
+     0.608,
+     0.595,
+     0.606,
+     0.8
+    ],
+    "spreadMedian": 0.0502,
+    "coverage2sd": 0.942,
+    "tipMeanMm": 18.74,
+    "tipP90Mm": 38.9272
+   }
+  }
+ },
+ "paired": {
+  "mix_vs_live_flexSessionMedian": {
+   "kinmusUnworn": {
+    "diff": -0.0591,
+    "ci95": [
+     -0.0731,
+     -0.0476
+    ]
+   },
+   "kinmusStrap": {
+    "diff": -0.0591,
+    "ci95": [
+     -0.071,
+     -0.0488
+    ]
+   }
+  },
+  "real_vs_live_flexSessionMedian": {
+   "kinmusUnworn": {
+    "diff": -0.055,
+    "ci95": [
+     -0.069,
+     -0.0429
+    ]
+   },
+   "kinmusStrap": {
+    "diff": -0.0583,
+    "ci95": [
+     -0.0728,
+     -0.0465
+    ]
+   }
+  },
+  "renderedTipP90_mm": {
+   "mix_vs_live_kinmus": [
+    -17.05,
+    -19.59,
+    -14.7
+   ],
+   "mix_vs_live_strap": [
+    -16.37,
+    -18.75,
+    -14.1
+   ],
+   "mix_vs_live_v1": [
+    -3.06,
+    -3.57,
+    -2.56
+   ],
+   "mix_vs_real_kinmus": [
+    -1.15,
+    -1.75,
+    -0.57
+   ],
+   "note": "pooled difference, 95 % rig-bootstrap interval"
+  }
+ },
+ "renderedTips": {
+  "kinmus": {
+   "date": "2026-12-16",
+   "runs": [
+    {
+     "name": "live",
+     "data": "/tmp/claude-0/s/504368105622/scratchpad/kmtev/live-test",
+     "predictions": "/tmp/claude-0/s/504368105622/scratchpad/kmtres/live-test-long.pred.f32",
+     "sessions": 78,
+     "frames": 115050,
+     "flexion": {
+      "median": 0.133,
+      "p90": 0.347,
+      "mean": 0.164,
+      "perFinger": {
+       "thumb": [
+        0.146,
+        0.381
+       ],
+       "index": [
+        0.13,
+        0.345
+       ],
+       "middle": [
+        0.112,
+        0.309
+       ],
+       "ring": [
+        0.157,
+        0.391
+       ],
+       "little": [
+        0.121,
+        0.287
+       ]
+      }
+     },
+     "tipDirect": {
+      "median": 20.017,
+      "p90": 43.996,
+      "mean": 23.524,
+      "perFinger": {
+       "thumb": [
+        16.199,
+        29.082
+       ],
+       "index": [
+        21.972,
+        47.048
+       ],
+       "middle": [
+        24.665,
+        50.215
+       ],
+       "ring": [
+        24.353,
+        53.333
+       ],
+       "little": [
+        16.51,
+        35.201
+       ]
+      }
+     },
+     "tipRendered": {
+      "median": 20.573,
+      "p90": 46.795,
+      "mean": 24.588,
+      "perFinger": {
+       "thumb": [
+        17.514,
+        31.405
+       ],
+       "index": [
+        21.758,
+        50.76
+       ],
+       "middle": [
+        23.018,
+        52.834
+       ],
+       "ring": [
+        26.136,
+        57.78
+       ],
+       "little": [
+        17.405,
+        36.522
+       ]
+      }
+     },
+     "tipRenderedSized": {
+      "median": 19.029,
+      "p90": 46.447,
+      "mean": 23.352,
+      "perFinger": {
+       "thumb": [
+        15.389,
+        30.616
+       ],
+       "index": [
+        20.386,
+        50.926
+       ],
+       "middle": [
+        20.799,
+        51.489
+       ],
+       "ring": [
+        24.718,
+        57.578
+       ],
+       "little": [
+        16.705,
+        36.932
+       ]
+      }
+     },
+     "held": {
+      "runs": 1412,
+      "median": 9.215,
+      "p90": 23.99,
+      "mean": 11.748,
+      "perFinger": {
+       "thumb": [
+        7.345,
+        21.714
+       ],
+       "index": [
+        10.975,
+        24.605
+       ],
+       "middle": [
+        11.268,
+        27.892
+       ],
+       "ring": [
+        10.396,
+        25.519
+       ],
+       "little": [
+        9.215,
+        21.49
+       ]
+      }
+     },
+     "selective": {
+      "25%": {
+       "flexMedian": 0.102,
+       "flexP90": 0.253,
+       "tipP90": 34.227,
+       "sigmaBelow": 0.156
+      },
+      "50%": {
+       "flexMedian": 0.112,
+       "flexP90": 0.289,
+       "tipP90": 39.104,
+       "sigmaBelow": 0.181
+      },
+      "80%": {
+       "flexMedian": 0.125,
+       "flexP90": 0.327,
+       "tipP90": 43.748,
+       "sigmaBelow": 0.214
+      },
+      "100%": {
+       "flexMedian": 0.133,
+       "flexP90": 0.347,
+       "tipP90": 46.795,
+       "sigmaBelow": 0.354
+      }
+     },
+     "confident": {
+      "share": 0.031,
+      "flexWithin0_1": 0.649,
+      "tipWithin15mm": 0.817
+     },
+     "byFamily": {
+      "kinmus": {
+       "flexMedian": 0.133,
+       "flexP90": 0.347,
+       "tipRenderedMean": 24.588,
+       "tipRenderedP90": 46.795
+      }
+     }
+    },
+    {
+     "name": "real",
+     "data": "/tmp/claude-0/s/504368105622/scratchpad/kmtr/real",
+     "predictions": "/tmp/claude-0/s/504368105622/scratchpad/kmtres/real-still.pred.f32",
+     "sessions": 78,
+     "frames": 115050,
+     "flexion": {
+      "median": 0.081,
+      "p90": 0.222,
+      "mean": 0.104,
+      "perFinger": {
+       "thumb": [
+        0.1,
+        0.269
+       ],
+       "index": [
+        0.086,
+        0.224
+       ],
+       "middle": [
+        0.07,
+        0.186
+       ],
+       "ring": [
+        0.073,
+        0.211
+       ],
+       "little": [
+        0.079,
+        0.217
+       ]
+      }
+     },
+     "tipDirect": {
+      "median": 14.133,
+      "p90": 28.865,
+      "mean": 16.189,
+      "perFinger": {
+       "thumb": [
+        10.903,
+        19.064
+       ],
+       "index": [
+        16.9,
+        32.178
+       ],
+       "middle": [
+        16.783,
+        32.567
+       ],
+       "ring": [
+        14.948,
+        31.552
+       ],
+       "little": [
+        12.981,
+        26.692
+       ]
+      }
+     },
+     "tipRendered": {
+      "median": 15.039,
+      "p90": 30.127,
+      "mean": 17.087,
+      "perFinger": {
+       "thumb": [
+        13.251,
+        22.253
+       ],
+       "index": [
+        17.996,
+        33.76
+       ],
+       "middle": [
+        16.316,
+        33.316
+       ],
+       "ring": [
+        15.37,
+        32.832
+       ],
+       "little": [
+        13.407,
+        27.547
+       ]
+      }
+     },
+     "tipRenderedSized": {
+      "median": 12.6,
+      "p90": 28.441,
+      "mean": 15.106,
+      "perFinger": {
+       "thumb": [
+        9.488,
+        20.491
+       ],
+       "index": [
+        14.958,
+        32.367
+       ],
+       "middle": [
+        14.361,
+        31.418
+       ],
+       "ring": [
+        13.073,
+        30.805
+       ],
+       "little": [
+        12.008,
+        27.01
+       ]
+      }
+     },
+     "held": {
+      "runs": 1412,
+      "median": 7.147,
+      "p90": 17.594,
+      "mean": 8.889,
+      "perFinger": {
+       "thumb": [
+        4.786,
+        13.554
+       ],
+       "index": [
+        7.974,
+        19.328
+       ],
+       "middle": [
+        9.547,
+        23.124
+       ],
+       "ring": [
+        8.307,
+        19.321
+       ],
+       "little": [
+        7.811,
+        17.722
+       ]
+      }
+     },
+     "selective": {
+      "25%": {
+       "flexMedian": 0.056,
+       "flexP90": 0.149,
+       "tipP90": 24.581,
+       "sigmaBelow": 0.09
+      },
+      "50%": {
+       "flexMedian": 0.065,
+       "flexP90": 0.173,
+       "tipP90": 27.158,
+       "sigmaBelow": 0.111
+      },
+      "80%": {
+       "flexMedian": 0.073,
+       "flexP90": 0.195,
+       "tipP90": 29.047,
+       "sigmaBelow": 0.137
+      },
+      "100%": {
+       "flexMedian": 0.081,
+       "flexP90": 0.222,
+       "tipP90": 30.127,
+       "sigmaBelow": 0.366
+      }
+     },
+     "confident": {
+      "share": 0.369,
+      "flexWithin0_1": 0.723,
+      "tipWithin15mm": 0.581
+     },
+     "byFamily": {
+      "kinmus": {
+       "flexMedian": 0.081,
+       "flexP90": 0.222,
+       "tipRenderedMean": 17.087,
+       "tipRenderedP90": 30.127
+      }
+     }
+    },
+    {
+     "name": "mix",
+     "data": "/tmp/claude-0/s/504368105622/scratchpad/kmtr/mix",
+     "predictions": "/tmp/claude-0/s/504368105622/scratchpad/kmtres/mix-still.pred.f32",
+     "sessions": 78,
+     "frames": 115050,
+     "flexion": {
+      "median": 0.077,
+      "p90": 0.21,
+      "mean": 0.098,
+      "perFinger": {
+       "thumb": [
+        0.091,
+        0.258
+       ],
+       "index": [
+        0.077,
+        0.215
+       ],
+       "middle": [
+        0.068,
+        0.178
+       ],
+       "ring": [
+        0.074,
+        0.198
+       ],
+       "little": [
+        0.078,
+        0.203
+       ]
+      }
+     },
+     "tipDirect": {
+      "median": 13.937,
+      "p90": 28.302,
+      "mean": 15.881,
+      "perFinger": {
+       "thumb": [
+        10.89,
+        19.196
+       ],
+       "index": [
+        16.075,
+        32.082
+       ],
+       "middle": [
+        16.203,
+        31.697
+       ],
+       "ring": [
+        15.032,
+        30.348
+       ],
+       "little": [
+        13.019,
+        25.357
+       ]
+      }
+     },
+     "tipRendered": {
+      "median": 14.586,
+      "p90": 29.077,
+      "mean": 16.521,
+      "perFinger": {
+       "thumb": [
+        12.603,
+        22.271
+       ],
+       "index": [
+        16.659,
+        33.113
+       ],
+       "middle": [
+        15.785,
+        31.949
+       ],
+       "ring": [
+        15.288,
+        30.829
+       ],
+       "little": [
+        13.38,
+        25.843
+       ]
+      }
+     },
+     "tipRenderedSized": {
+      "median": 12.245,
+      "p90": 27.406,
+      "mean": 14.6,
+      "perFinger": {
+       "thumb": [
+        9.068,
+        20.333
+       ],
+       "index": [
+        13.684,
+        31.657
+       ],
+       "middle": [
+        13.871,
+        30.273
+       ],
+       "ring": [
+        13.271,
+        29.148
+       ],
+       "little": [
+        11.843,
+        25.473
+       ]
+      }
+     },
+     "held": {
+      "runs": 1412,
+      "median": 7.177,
+      "p90": 17.769,
+      "mean": 8.952,
+      "perFinger": {
+       "thumb": [
+        4.668,
+        13.375
+       ],
+       "index": [
+        8.635,
+        19.829
+       ],
+       "middle": [
+        9.472,
+        23.129
+       ],
+       "ring": [
+        9.405,
+        20.89
+       ],
+       "little": [
+        7.874,
+        14.98
+       ]
+      }
+     },
+     "selective": {
+      "25%": {
+       "flexMedian": 0.056,
+       "flexP90": 0.141,
+       "tipP90": 23.37,
+       "sigmaBelow": 0.077
+      },
+      "50%": {
+       "flexMedian": 0.063,
+       "flexP90": 0.161,
+       "tipP90": 25.697,
+       "sigmaBelow": 0.094
+      },
+      "80%": {
+       "flexMedian": 0.07,
+       "flexP90": 0.182,
+       "tipP90": 27.63,
+       "sigmaBelow": 0.123
+      },
+      "100%": {
+       "flexMedian": 0.077,
+       "flexP90": 0.21,
+       "tipP90": 29.077,
+       "sigmaBelow": 0.381
+      }
+     },
+     "confident": {
+      "share": 0.579,
+      "flexWithin0_1": 0.695,
+      "tipWithin15mm": 0.572
+     },
+     "byFamily": {
+      "kinmus": {
+       "flexMedian": 0.077,
+       "flexP90": 0.21,
+       "tipRenderedMean": 16.521,
+       "tipRenderedP90": 29.077
+      }
+     }
+    }
+   ],
+   "perRig": {
+    "live": [
+     {
+      "seed": 360000,
+      "family": "kinmus",
+      "tipP90": [
+       33.59,
+       45.703,
+       47.264,
+       57.093,
+       25.018
+      ],
+      "pooledTipP90": 45.086
+     },
+     {
+      "seed": 360001,
+      "family": "kinmus",
+      "tipP90": [
+       30.109,
+       47.252,
+       48.052,
+       42.763,
+       28.988
+      ],
+      "pooledTipP90": 41.018
+     },
+     {
+      "seed": 360002,
+      "family": "kinmus",
+      "tipP90": [
+       25.579,
+       24.394,
+       37.05,
+       26.803,
+       23.591
+      ],
+      "pooledTipP90": 28.003
+     },
+     {
+      "seed": 360003,
+      "family": "kinmus",
+      "tipP90": [
+       39.451,
+       48.342,
+       66.813,
+       68.494,
+       40.244
+      ],
+      "pooledTipP90": 53.76
+     },
+     {
+      "seed": 360004,
+      "family": "kinmus",
+      "tipP90": [
+       48.72,
+       61.78,
+       84.143,
+       66.497,
+       29.596
+      ],
+      "pooledTipP90": 64.894
+     },
+     {
+      "seed": 360005,
+      "family": "kinmus",
+      "tipP90": [
+       30.711,
+       45.664,
+       44.052,
+       37.222,
+       26.151
+      ],
+      "pooledTipP90": 38.05
+     },
+     {
+      "seed": 360006,
+      "family": "kinmus",
+      "tipP90": [
+       28.513,
+       39.993,
+       42.777,
+       34.102,
+       27.178
+      ],
+      "pooledTipP90": 35.511
+     },
+     {
+      "seed": 360007,
+      "family": "kinmus",
+      "tipP90": [
+       28.732,
+       58.465,
+       89.489,
+       69.165,
+       29.213
+      ],
+      "pooledTipP90": 59.01
+     },
+     {
+      "seed": 360008,
+      "family": "kinmus",
+      "tipP90": [
+       28.801,
+       55.024,
+       61.692,
+       52.088,
+       33.659
+      ],
+      "pooledTipP90": 48.808
+     },
+     {
+      "seed": 360009,
+      "family": "kinmus",
+      "tipP90": [
+       32.32,
+       49.399,
+       43.206,
+       42.123,
+       28.753
+      ],
+      "pooledTipP90": 40.789
+     },
+     {
+      "seed": 360010,
+      "family": "kinmus",
+      "tipP90": [
+       39.443,
+       48.36,
+       43.842,
+       50.631,
+       35.218
+      ],
+      "pooledTipP90": 44.386
+     },
+     {
+      "seed": 360011,
+      "family": "kinmus",
+      "tipP90": [
+       24.227,
+       31.976,
+       35.269,
+       32.694,
+       28.45
+      ],
+      "pooledTipP90": 31.554
+     },
+     {
+      "seed": 360012,
+      "family": "kinmus",
+      "tipP90": [
+       25.566,
+       50.98,
+       52.449,
+       63.348,
+       42.182
+      ],
+      "pooledTipP90": 53.275
+     },
+     {
+      "seed": 360013,
+      "family": "kinmus",
+      "tipP90": [
+       27.744,
+       34.618,
+       46.582,
+       47.516,
+       35.652
+      ],
+      "pooledTipP90": 40.865
+     },
+     {
+      "seed": 360014,
+      "family": "kinmus",
+      "tipP90": [
+       33.845,
+       48.917,
+       48.808,
+       41.768,
+       27.792
+      ],
+      "pooledTipP90": 41.84
+     },
+     {
+      "seed": 360015,
+      "family": "kinmus",
+      "tipP90": [
+       29.125,
+       37.317,
+       57.082,
+       50.892,
+       34.655
+      ],
+      "pooledTipP90": 43.166
+     },
+     {
+      "seed": 360016,
+      "family": "kinmus",
+      "tipP90": [
+       28.966,
+       65.68,
+       62.431,
+       49.975,
+       54.079
+      ],
+      "pooledTipP90": 55.837
+     },
+     {
+      "seed": 360017,
+      "family": "kinmus",
+      "tipP90": [
+       28.615,
+       38.571,
+       40.659,
+       47.202,
+       27.233
+      ],
+      "pooledTipP90": 36.822
+     },
+     {
+      "seed": 360018,
+      "family": "kinmus",
+      "tipP90": [
+       27.939,
+       50.058,
+       37.271,
+       38.354,
+       30.371
+      ],
+      "pooledTipP90": 36.034
+     },
+     {
+      "seed": 360019,
+      "family": "kinmus",
+      "tipP90": [
+       30.69,
+       29.09,
+       33.853,
+       30.64,
+       25.399
+      ],
+      "pooledTipP90": 30.513
+     },
+     {
+      "seed": 360020,
+      "family": "kinmus",
+      "tipP90": [
+       40.342,
+       42.081,
+       101.371,
+       91.813,
+       40.116
+      ],
+      "pooledTipP90": 76.322
+     },
+     {
+      "seed": 360021,
+      "family": "kinmus",
+      "tipP90": [
+       22.692,
+       39.576,
+       47.591,
+       41.447,
+       31.616
+      ],
+      "pooledTipP90": 38.33
+     },
+     {
+      "seed": 360022,
+      "family": "kinmus",
+      "tipP90": [
+       33.043,
+       46.187,
+       50.764,
+       42.272,
+       34.481
+      ],
+      "pooledTipP90": 38.498
+     },
+     {
+      "seed": 360023,
+      "family": "kinmus",
+      "tipP90": [
+       26.806,
+       49.182,
+       29.171,
+       39.985,
+       38.01
+      ],
+      "pooledTipP90": 43.645
+     },
+     {
+      "seed": 360024,
+      "family": "kinmus",
+      "tipP90": [
+       22.849,
+       35.418,
+       45.252,
+       37.065,
+       35.402
+      ],
+      "pooledTipP90": 36.495
+     },
+     {
+      "seed": 360025,
+      "family": "kinmus",
+      "tipP90": [
+       21.385,
+       54.866,
+       68.491,
+       60.568,
+       45.968
+      ],
+      "pooledTipP90": 55.494
+     },
+     {
+      "seed": 360026,
+      "family": "kinmus",
+      "tipP90": [
+       33.293,
+       54.598,
+       48.618,
+       40.936,
+       31.052
+      ],
+      "pooledTipP90": 46.085
+     },
+     {
+      "seed": 360027,
+      "family": "kinmus",
+      "tipP90": [
+       32.57,
+       57.487,
+       40.226,
+       57.663,
+       46.188
+      ],
+      "pooledTipP90": 49.167
+     },
+     {
+      "seed": 360028,
+      "family": "kinmus",
+      "tipP90": [
+       26.953,
+       39.175,
+       54.168,
+       61.808,
+       27.185
+      ],
+      "pooledTipP90": 49.767
+     },
+     {
+      "seed": 360029,
+      "family": "kinmus",
+      "tipP90": [
+       27.578,
+       37.935,
+       55.71,
+       52.811,
+       47.12
+      ],
+      "pooledTipP90": 45.236
+     },
+     {
+      "seed": 360030,
+      "family": "kinmus",
+      "tipP90": [
+       28.22,
+       71.569,
+       67.262,
+       61.771,
+       38.596
+      ],
+      "pooledTipP90": 66.397
+     },
+     {
+      "seed": 360031,
+      "family": "kinmus",
+      "tipP90": [
+       31.765,
+       59.123,
+       53.353,
+       43.29,
+       40.588
+      ],
+      "pooledTipP90": 45.358
+     },
+     {
+      "seed": 360032,
+      "family": "kinmus",
+      "tipP90": [
+       30.925,
+       37.111,
+       49.228,
+       39.359,
+       32.703
+      ],
+      "pooledTipP90": 39.512
+     },
+     {
+      "seed": 360033,
+      "family": "kinmus",
+      "tipP90": [
+       25.331,
+       52.361,
+       53.808,
+       48.967,
+       37.088
+      ],
+      "pooledTipP90": 46.221
+     },
+     {
+      "seed": 360034,
+      "family": "kinmus",
+      "tipP90": [
+       29.947,
+       52.334,
+       53.286,
+       46.713,
+       33.189
+      ],
+      "pooledTipP90": 45.186
+     },
+     {
+      "seed": 360035,
+      "family": "kinmus",
+      "tipP90": [
+       34.2,
+       49.501,
+       46.101,
+       45.594,
+       31.049
+      ],
+      "pooledTipP90": 42.592
+     },
+     {
+      "seed": 360036,
+      "family": "kinmus",
+      "tipP90": [
+       26.783,
+       58.667,
+       45.97,
+       58.839,
+       45.94
+      ],
+      "pooledTipP90": 51.289
+     },
+     {
+      "seed": 360037,
+      "family": "kinmus",
+      "tipP90": [
+       33.012,
+       31.883,
+       37.92,
+       32.213,
+       30.147
+      ],
+      "pooledTipP90": 32.886
+     },
+     {
+      "seed": 360038,
+      "family": "kinmus",
+      "tipP90": [
+       28.811,
+       65.386,
+       68.94,
+       80.57,
+       48.901
+      ],
+      "pooledTipP90": 67.746
+     },
+     {
+      "seed": 360039,
+      "family": "kinmus",
+      "tipP90": [
+       28.793,
+       45.901,
+       53.195,
+       48.278,
+       37.064
+      ],
+      "pooledTipP90": 45.882
+     },
+     {
+      "seed": 360040,
+      "family": "kinmus",
+      "tipP90": [
+       26.028,
+       41.093,
+       54.461,
+       45.204,
+       33.445
+      ],
+      "pooledTipP90": 41.089
+     },
+     {
+      "seed": 360041,
+      "family": "kinmus",
+      "tipP90": [
+       30.156,
+       38.077,
+       42.301,
+       37.08,
+       38.204
+      ],
+      "pooledTipP90": 36.819
+     },
+     {
+      "seed": 360042,
+      "family": "kinmus",
+      "tipP90": [
+       25.567,
+       53.742,
+       54.507,
+       50.401,
+       50.413
+      ],
+      "pooledTipP90": 51.092
+     },
+     {
+      "seed": 360043,
+      "family": "kinmus",
+      "tipP90": [
+       35.146,
+       38.221,
+       56.34,
+       63.23,
+       34.428
+      ],
+      "pooledTipP90": 46.779
+     },
+     {
+      "seed": 360044,
+      "family": "kinmus",
+      "tipP90": [
+       30.881,
+       35.851,
+       37.821,
+       37.421,
+       23.373
+      ],
+      "pooledTipP90": 33.298
+     },
+     {
+      "seed": 360045,
+      "family": "kinmus",
+      "tipP90": [
+       31.535,
+       26.845,
+       40.781,
+       35.084,
+       26.995
+      ],
+      "pooledTipP90": 33.525
+     },
+     {
+      "seed": 360046,
+      "family": "kinmus",
+      "tipP90": [
+       35.402,
+       42.066,
+       84.305,
+       87.305,
+       37.7
+      ],
+      "pooledTipP90": 65.428
+     },
+     {
+      "seed": 360047,
+      "family": "kinmus",
+      "tipP90": [
+       26.483,
+       43.2,
+       53.398,
+       37.33,
+       28.236
+      ],
+      "pooledTipP90": 36.675
+     },
+     {
+      "seed": 360048,
+      "family": "kinmus",
+      "tipP90": [
+       32.875,
+       41.512,
+       45.158,
+       41.323,
+       32.17
+      ],
+      "pooledTipP90": 38.561
+     },
+     {
+      "seed": 360049,
+      "family": "kinmus",
+      "tipP90": [
+       27.266,
+       52.829,
+       40.844,
+       55.368,
+       37.368
+      ],
+      "pooledTipP90": 45.196
+     },
+     {
+      "seed": 360050,
+      "family": "kinmus",
+      "tipP90": [
+       26.372,
+       36.858,
+       53.417,
+       49.126,
+       32.118
+      ],
+      "pooledTipP90": 38.594
+     },
+     {
+      "seed": 360051,
+      "family": "kinmus",
+      "tipP90": [
+       34.534,
+       67.797,
+       64.385,
+       67.662,
+       37.4
+      ],
+      "pooledTipP90": 61.293
+     },
+     {
+      "seed": 360052,
+      "family": "kinmus",
+      "tipP90": [
+       32.351,
+       50.307,
+       63.392,
+       61.57,
+       24.832
+      ],
+      "pooledTipP90": 53.287
+     },
+     {
+      "seed": 360053,
+      "family": "kinmus",
+      "tipP90": [
+       34.512,
+       38.241,
+       34.569,
+       68.393,
+       28.556
+      ],
+      "pooledTipP90": 42.086
+     },
+     {
+      "seed": 360054,
+      "family": "kinmus",
+      "tipP90": [
+       25.461,
+       33.466,
+       41.942,
+       48.587,
+       32.293
+      ],
+      "pooledTipP90": 39.341
+     },
+     {
+      "seed": 360055,
+      "family": "kinmus",
+      "tipP90": [
+       44.794,
+       55.662,
+       105.349,
+       80.958,
+       43.272
+      ],
+      "pooledTipP90": 70.747
+     },
+     {
+      "seed": 360056,
+      "family": "kinmus",
+      "tipP90": [
+       30.618,
+       65.254,
+       85.201,
+       73.375,
+       33.777
+      ],
+      "pooledTipP90": 67.818
+     },
+     {
+      "seed": 360057,
+      "family": "kinmus",
+      "tipP90": [
+       29.303,
+       47.021,
+       37.497,
+       35.698,
+       31.062
+      ],
+      "pooledTipP90": 35.013
+     },
+     {
+      "seed": 360058,
+      "family": "kinmus",
+      "tipP90": [
+       25.985,
+       36.013,
+       46.808,
+       38.496,
+       30.242
+      ],
+      "pooledTipP90": 35.415
+     },
+     {
+      "seed": 360059,
+      "family": "kinmus",
+      "tipP90": [
+       31.837,
+       61.006,
+       59.379,
+       70.727,
+       43.831
+      ],
+      "pooledTipP90": 54.195
+     },
+     {
+      "seed": 360060,
+      "family": "kinmus",
+      "tipP90": [
+       24.41,
+       59.828,
+       56.135,
+       45.75,
+       37.03
+      ],
+      "pooledTipP90": 49.429
+     },
+     {
+      "seed": 360061,
+      "family": "kinmus",
+      "tipP90": [
+       34.054,
+       49.447,
+       44.532,
+       48.655,
+       28.258
+      ],
+      "pooledTipP90": 43.134
+     },
+     {
+      "seed": 360062,
+      "family": "kinmus",
+      "tipP90": [
+       31.266,
+       48.006,
+       48.985,
+       59.056,
+       43.519
+      ],
+      "pooledTipP90": 45.445
+     },
+     {
+      "seed": 360063,
+      "family": "kinmus",
+      "tipP90": [
+       31.51,
+       35.4,
+       38.37,
+       48.27,
+       39.097
+      ],
+      "pooledTipP90": 38.963
+     },
+     {
+      "seed": 360064,
+      "family": "kinmus",
+      "tipP90": [
+       25.362,
+       58.01,
+       44.109,
+       51.443,
+       41.845
+      ],
+      "pooledTipP90": 48.604
+     },
+     {
+      "seed": 360065,
+      "family": "kinmus",
+      "tipP90": [
+       26.891,
+       42.607,
+       45.823,
+       45.309,
+       34.089
+      ],
+      "pooledTipP90": 40.74
+     },
+     {
+      "seed": 360066,
+      "family": "kinmus",
+      "tipP90": [
+       29.802,
+       43.909,
+       53.979,
+       45.269,
+       29.672
+      ],
+      "pooledTipP90": 41.852
+     },
+     {
+      "seed": 360067,
+      "family": "kinmus",
+      "tipP90": [
+       31.57,
+       37.357,
+       47.158,
+       41.861,
+       31.66
+      ],
+      "pooledTipP90": 38.701
+     },
+     {
+      "seed": 360068,
+      "family": "kinmus",
+      "tipP90": [
+       25.648,
+       61.494,
+       68.694,
+       73.738,
+       52.107
+      ],
+      "pooledTipP90": 62.226
+     },
+     {
+      "seed": 360069,
+      "family": "kinmus",
+      "tipP90": [
+       30.303,
+       56.765,
+       43.746,
+       63.496,
+       34.08
+      ],
+      "pooledTipP90": 47.805
+     },
+     {
+      "seed": 360070,
+      "family": "kinmus",
+      "tipP90": [
+       27.536,
+       49.47,
+       43.435,
+       49.461,
+       24.974
+      ],
+      "pooledTipP90": 39.236
+     },
+     {
+      "seed": 360071,
+      "family": "kinmus",
+      "tipP90": [
+       32.81,
+       31.788,
+       43.368,
+       32.622,
+       27.057
+      ],
+      "pooledTipP90": 33.754
+     },
+     {
+      "seed": 360072,
+      "family": "kinmus",
+      "tipP90": [
+       37.224,
+       49.062,
+       70.38,
+       77.742,
+       42.941
+      ],
+      "pooledTipP90": 63.529
+     },
+     {
+      "seed": 360073,
+      "family": "kinmus",
+      "tipP90": [
+       28.403,
+       49.017,
+       58.795,
+       43.301,
+       36.919
+      ],
+      "pooledTipP90": 41.559
+     },
+     {
+      "seed": 360074,
+      "family": "kinmus",
+      "tipP90": [
+       34.542,
+       49.901,
+       45.594,
+       38.513,
+       28.371
+      ],
+      "pooledTipP90": 38.618
+     },
+     {
+      "seed": 360075,
+      "family": "kinmus",
+      "tipP90": [
+       27.694,
+       52.329,
+       37.468,
+       44.969,
+       34.576
+      ],
+      "pooledTipP90": 41.814
+     },
+     {
+      "seed": 360076,
+      "family": "kinmus",
+      "tipP90": [
+       30.598,
+       34.511,
+       73.456,
+       64.082,
+       36.139
+      ],
+      "pooledTipP90": 47.568
+     },
+     {
+      "seed": 360077,
+      "family": "kinmus",
+      "tipP90": [
+       47.241,
+       61.765,
+       95.838,
+       74.023,
+       40.632
+      ],
+      "pooledTipP90": 61.945
+     }
+    ],
+    "real": [
+     {
+      "seed": 360000,
+      "family": "kinmus",
+      "tipP90": [
+       19.069,
+       36.315,
+       30.232,
+       22.973,
+       22.095
+      ],
+      "pooledTipP90": 26.03
+     },
+     {
+      "seed": 360001,
+      "family": "kinmus",
+      "tipP90": [
+       19.733,
+       26.075,
+       30.423,
+       21.666,
+       24.741
+      ],
+      "pooledTipP90": 25.699
+     },
+     {
+      "seed": 360002,
+      "family": "kinmus",
+      "tipP90": [
+       23.823,
+       32.76,
+       29.637,
+       20.509,
+       21.207
+      ],
+      "pooledTipP90": 27.926
+     },
+     {
+      "seed": 360003,
+      "family": "kinmus",
+      "tipP90": [
+       22.589,
+       37.204,
+       32.158,
+       34.677,
+       28.796
+      ],
+      "pooledTipP90": 31.211
+     },
+     {
+      "seed": 360004,
+      "family": "kinmus",
+      "tipP90": [
+       13.037,
+       23.933,
+       21.312,
+       16.187,
+       16.824
+      ],
+      "pooledTipP90": 19.373
+     },
+     {
+      "seed": 360005,
+      "family": "kinmus",
+      "tipP90": [
+       28.844,
+       35.767,
+       30.921,
+       32.91,
+       27.101
+      ],
+      "pooledTipP90": 31.248
+     },
+     {
+      "seed": 360006,
+      "family": "kinmus",
+      "tipP90": [
+       19.041,
+       31.914,
+       27.414,
+       23.05,
+       21.342
+      ],
+      "pooledTipP90": 26.508
+     },
+     {
+      "seed": 360007,
+      "family": "kinmus",
+      "tipP90": [
+       21.845,
+       44.076,
+       40.034,
+       28.481,
+       19.727
+      ],
+      "pooledTipP90": 33.816
+     },
+     {
+      "seed": 360008,
+      "family": "kinmus",
+      "tipP90": [
+       23.366,
+       36.91,
+       42.269,
+       27.952,
+       23.137
+      ],
+      "pooledTipP90": 28.748
+     },
+     {
+      "seed": 360009,
+      "family": "kinmus",
+      "tipP90": [
+       19.629,
+       33.383,
+       35.366,
+       39.504,
+       30.063
+      ],
+      "pooledTipP90": 33.077
+     },
+     {
+      "seed": 360010,
+      "family": "kinmus",
+      "tipP90": [
+       22.254,
+       30.538,
+       35.298,
+       42.385,
+       35.336
+      ],
+      "pooledTipP90": 33.19
+     },
+     {
+      "seed": 360011,
+      "family": "kinmus",
+      "tipP90": [
+       19.423,
+       29.703,
+       30.232,
+       26.43,
+       17.009
+      ],
+      "pooledTipP90": 25.916
+     },
+     {
+      "seed": 360012,
+      "family": "kinmus",
+      "tipP90": [
+       22.563,
+       28.762,
+       31.609,
+       41.284,
+       31.098
+      ],
+      "pooledTipP90": 31.2
+     },
+     {
+      "seed": 360013,
+      "family": "kinmus",
+      "tipP90": [
+       27.645,
+       35.384,
+       44.169,
+       49.85,
+       35.321
+      ],
+      "pooledTipP90": 38.374
+     },
+     {
+      "seed": 360014,
+      "family": "kinmus",
+      "tipP90": [
+       23.242,
+       50.503,
+       38.282,
+       27.207,
+       19.117
+      ],
+      "pooledTipP90": 34
+     },
+     {
+      "seed": 360015,
+      "family": "kinmus",
+      "tipP90": [
+       22.971,
+       37.323,
+       33.3,
+       41.596,
+       30.704
+      ],
+      "pooledTipP90": 34.187
+     },
+     {
+      "seed": 360016,
+      "family": "kinmus",
+      "tipP90": [
+       27.795,
+       30.1,
+       48.973,
+       46.906,
+       50.995
+      ],
+      "pooledTipP90": 44.888
+     },
+     {
+      "seed": 360017,
+      "family": "kinmus",
+      "tipP90": [
+       18.394,
+       26.368,
+       24.454,
+       28.905,
+       23.738
+      ],
+      "pooledTipP90": 24.772
+     },
+     {
+      "seed": 360018,
+      "family": "kinmus",
+      "tipP90": [
+       21.377,
+       26.528,
+       27.081,
+       32.098,
+       26.725
+      ],
+      "pooledTipP90": 27.118
+     },
+     {
+      "seed": 360019,
+      "family": "kinmus",
+      "tipP90": [
+       26.854,
+       30.69,
+       22.682,
+       19.997,
+       16.053
+      ],
+      "pooledTipP90": 23.549
+     },
+     {
+      "seed": 360020,
+      "family": "kinmus",
+      "tipP90": [
+       19.616,
+       37.272,
+       36.34,
+       40.198,
+       33.182
+      ],
+      "pooledTipP90": 35.506
+     },
+     {
+      "seed": 360021,
+      "family": "kinmus",
+      "tipP90": [
+       20.249,
+       31.42,
+       41.579,
+       31.307,
+       26.409
+      ],
+      "pooledTipP90": 30.126
+     },
+     {
+      "seed": 360022,
+      "family": "kinmus",
+      "tipP90": [
+       21.794,
+       32.471,
+       44.281,
+       29.565,
+       27.975
+      ],
+      "pooledTipP90": 30.708
+     },
+     {
+      "seed": 360023,
+      "family": "kinmus",
+      "tipP90": [
+       18.542,
+       30.695,
+       17.509,
+       26.124,
+       27.478
+      ],
+      "pooledTipP90": 27.2
+     },
+     {
+      "seed": 360024,
+      "family": "kinmus",
+      "tipP90": [
+       19.409,
+       33.343,
+       30.493,
+       25.89,
+       27.981
+      ],
+      "pooledTipP90": 27.603
+     },
+     {
+      "seed": 360025,
+      "family": "kinmus",
+      "tipP90": [
+       16.909,
+       27.434,
+       25.121,
+       27.069,
+       25.693
+      ],
+      "pooledTipP90": 25.86
+     },
+     {
+      "seed": 360026,
+      "family": "kinmus",
+      "tipP90": [
+       20.268,
+       35.14,
+       32.103,
+       24.626,
+       20.89
+      ],
+      "pooledTipP90": 26.762
+     },
+     {
+      "seed": 360027,
+      "family": "kinmus",
+      "tipP90": [
+       20.748,
+       30.222,
+       31.831,
+       35.837,
+       34.097
+      ],
+      "pooledTipP90": 31.424
+     },
+     {
+      "seed": 360028,
+      "family": "kinmus",
+      "tipP90": [
+       16.819,
+       32.931,
+       34.36,
+       24.55,
+       23.952
+      ],
+      "pooledTipP90": 28.736
+     },
+     {
+      "seed": 360029,
+      "family": "kinmus",
+      "tipP90": [
+       20.378,
+       38.364,
+       35.454,
+       30.405,
+       27.233
+      ],
+      "pooledTipP90": 29.445
+     },
+     {
+      "seed": 360030,
+      "family": "kinmus",
+      "tipP90": [
+       18.943,
+       24.695,
+       20.759,
+       16.544,
+       19.251
+      ],
+      "pooledTipP90": 20.787
+     },
+     {
+      "seed": 360031,
+      "family": "kinmus",
+      "tipP90": [
+       26.251,
+       39.556,
+       39.206,
+       38.954,
+       37.947
+      ],
+      "pooledTipP90": 37.14
+     },
+     {
+      "seed": 360032,
+      "family": "kinmus",
+      "tipP90": [
+       22.509,
+       31.114,
+       33.213,
+       29.782,
+       25.514
+      ],
+      "pooledTipP90": 28.179
+     },
+     {
+      "seed": 360033,
+      "family": "kinmus",
+      "tipP90": [
+       22.93,
+       38.272,
+       32.128,
+       32.889,
+       35.097
+      ],
+      "pooledTipP90": 32.534
+     },
+     {
+      "seed": 360034,
+      "family": "kinmus",
+      "tipP90": [
+       24.282,
+       32.309,
+       44.352,
+       36.013,
+       28.845
+      ],
+      "pooledTipP90": 33.33
+     },
+     {
+      "seed": 360035,
+      "family": "kinmus",
+      "tipP90": [
+       19.231,
+       27.078,
+       26.455,
+       31.351,
+       23.319
+      ],
+      "pooledTipP90": 26.414
+     },
+     {
+      "seed": 360036,
+      "family": "kinmus",
+      "tipP90": [
+       18.235,
+       34.42,
+       28.667,
+       50.028,
+       38.881
+      ],
+      "pooledTipP90": 35.123
+     },
+     {
+      "seed": 360037,
+      "family": "kinmus",
+      "tipP90": [
+       18.598,
+       27.784,
+       28.035,
+       27.466,
+       20.298
+      ],
+      "pooledTipP90": 24.603
+     },
+     {
+      "seed": 360038,
+      "family": "kinmus",
+      "tipP90": [
+       22.775,
+       28.431,
+       25.206,
+       37.729,
+       28.715
+      ],
+      "pooledTipP90": 28.19
+     },
+     {
+      "seed": 360039,
+      "family": "kinmus",
+      "tipP90": [
+       26.821,
+       40.148,
+       34.187,
+       37.889,
+       24.696
+      ],
+      "pooledTipP90": 32.576
+     },
+     {
+      "seed": 360040,
+      "family": "kinmus",
+      "tipP90": [
+       19.227,
+       41.36,
+       44.042,
+       38.874,
+       25.796
+      ],
+      "pooledTipP90": 38.381
+     },
+     {
+      "seed": 360041,
+      "family": "kinmus",
+      "tipP90": [
+       21.084,
+       33.33,
+       27.148,
+       23.838,
+       23.003
+      ],
+      "pooledTipP90": 29.395
+     },
+     {
+      "seed": 360042,
+      "family": "kinmus",
+      "tipP90": [
+       30.642,
+       30.37,
+       41.833,
+       43.42,
+       46.184
+      ],
+      "pooledTipP90": 41.282
+     },
+     {
+      "seed": 360043,
+      "family": "kinmus",
+      "tipP90": [
+       25.565,
+       36.364,
+       42.637,
+       45.565,
+       29.064
+      ],
+      "pooledTipP90": 37.544
+     },
+     {
+      "seed": 360044,
+      "family": "kinmus",
+      "tipP90": [
+       21.524,
+       35.809,
+       29.046,
+       28.796,
+       20.989
+      ],
+      "pooledTipP90": 27.586
+     },
+     {
+      "seed": 360045,
+      "family": "kinmus",
+      "tipP90": [
+       28.64,
+       26.283,
+       25.657,
+       22.923,
+       17.926
+      ],
+      "pooledTipP90": 24.72
+     },
+     {
+      "seed": 360046,
+      "family": "kinmus",
+      "tipP90": [
+       19.207,
+       34.258,
+       27.905,
+       31.525,
+       30.447
+      ],
+      "pooledTipP90": 29.756
+     },
+     {
+      "seed": 360047,
+      "family": "kinmus",
+      "tipP90": [
+       20.255,
+       39.831,
+       49.854,
+       31.008,
+       25.208
+      ],
+      "pooledTipP90": 34.237
+     },
+     {
+      "seed": 360048,
+      "family": "kinmus",
+      "tipP90": [
+       14.173,
+       27.821,
+       31.947,
+       26.014,
+       24.115
+      ],
+      "pooledTipP90": 25.413
+     },
+     {
+      "seed": 360049,
+      "family": "kinmus",
+      "tipP90": [
+       24.098,
+       30.504,
+       26.185,
+       30.737,
+       28.046
+      ],
+      "pooledTipP90": 27.551
+     },
+     {
+      "seed": 360050,
+      "family": "kinmus",
+      "tipP90": [
+       17.846,
+       36.354,
+       29.047,
+       26.759,
+       26.697
+      ],
+      "pooledTipP90": 28.482
+     },
+     {
+      "seed": 360051,
+      "family": "kinmus",
+      "tipP90": [
+       15.262,
+       36.31,
+       25.588,
+       24.346,
+       19.34
+      ],
+      "pooledTipP90": 26.36
+     },
+     {
+      "seed": 360052,
+      "family": "kinmus",
+      "tipP90": [
+       20.145,
+       35.172,
+       28.81,
+       22.194,
+       22.747
+      ],
+      "pooledTipP90": 26.283
+     },
+     {
+      "seed": 360053,
+      "family": "kinmus",
+      "tipP90": [
+       16.78,
+       24.434,
+       33.621,
+       31.883,
+       29.798
+      ],
+      "pooledTipP90": 27.141
+     },
+     {
+      "seed": 360054,
+      "family": "kinmus",
+      "tipP90": [
+       17.801,
+       29.391,
+       23.717,
+       18.698,
+       15.488
+      ],
+      "pooledTipP90": 23.049
+     },
+     {
+      "seed": 360055,
+      "family": "kinmus",
+      "tipP90": [
+       25.407,
+       36.87,
+       40.356,
+       47.631,
+       33.598
+      ],
+      "pooledTipP90": 38.463
+     },
+     {
+      "seed": 360056,
+      "family": "kinmus",
+      "tipP90": [
+       13.097,
+       27.312,
+       19.431,
+       16.162,
+       20.575
+      ],
+      "pooledTipP90": 19.628
+     },
+     {
+      "seed": 360057,
+      "family": "kinmus",
+      "tipP90": [
+       25.274,
+       36.005,
+       27.163,
+       25.458,
+       26.355
+      ],
+      "pooledTipP90": 26.917
+     },
+     {
+      "seed": 360058,
+      "family": "kinmus",
+      "tipP90": [
+       18.16,
+       35.225,
+       32.61,
+       24.873,
+       22.229
+      ],
+      "pooledTipP90": 28.407
+     },
+     {
+      "seed": 360059,
+      "family": "kinmus",
+      "tipP90": [
+       24.764,
+       38.553,
+       35.017,
+       34.445,
+       32.152
+      ],
+      "pooledTipP90": 33.474
+     },
+     {
+      "seed": 360060,
+      "family": "kinmus",
+      "tipP90": [
+       19.567,
+       30.372,
+       43.925,
+       30.766,
+       21.991
+      ],
+      "pooledTipP90": 29.556
+     },
+     {
+      "seed": 360061,
+      "family": "kinmus",
+      "tipP90": [
+       22.489,
+       25.049,
+       26.844,
+       28.051,
+       18.94
+      ],
+      "pooledTipP90": 24.524
+     },
+     {
+      "seed": 360062,
+      "family": "kinmus",
+      "tipP90": [
+       22.615,
+       23.637,
+       23.648,
+       41.074,
+       26.832
+      ],
+      "pooledTipP90": 26.164
+     },
+     {
+      "seed": 360063,
+      "family": "kinmus",
+      "tipP90": [
+       17.644,
+       28.953,
+       31.45,
+       26.33,
+       22.667
+      ],
+      "pooledTipP90": 25.237
+     },
+     {
+      "seed": 360064,
+      "family": "kinmus",
+      "tipP90": [
+       21.09,
+       30.564,
+       26.492,
+       40.179,
+       30.032
+      ],
+      "pooledTipP90": 29.904
+     },
+     {
+      "seed": 360065,
+      "family": "kinmus",
+      "tipP90": [
+       25.572,
+       45.105,
+       48.118,
+       55.276,
+       28.8
+      ],
+      "pooledTipP90": 41.657
+     },
+     {
+      "seed": 360066,
+      "family": "kinmus",
+      "tipP90": [
+       22.476,
+       46.223,
+       39.063,
+       40.711,
+       26.603
+      ],
+      "pooledTipP90": 36.468
+     },
+     {
+      "seed": 360067,
+      "family": "kinmus",
+      "tipP90": [
+       25.043,
+       41.317,
+       33.29,
+       36.001,
+       20.563
+      ],
+      "pooledTipP90": 33.885
+     },
+     {
+      "seed": 360068,
+      "family": "kinmus",
+      "tipP90": [
+       24.397,
+       28.527,
+       51.961,
+       52.59,
+       53.593
+      ],
+      "pooledTipP90": 47.531
+     },
+     {
+      "seed": 360069,
+      "family": "kinmus",
+      "tipP90": [
+       22.897,
+       40.293,
+       37.861,
+       37.173,
+       27.648
+      ],
+      "pooledTipP90": 33.424
+     },
+     {
+      "seed": 360070,
+      "family": "kinmus",
+      "tipP90": [
+       22.454,
+       25.045,
+       24.185,
+       23.044,
+       21.63
+      ],
+      "pooledTipP90": 23.335
+     },
+     {
+      "seed": 360071,
+      "family": "kinmus",
+      "tipP90": [
+       32.354,
+       35.241,
+       29.362,
+       24.19,
+       21.902
+      ],
+      "pooledTipP90": 29.55
+     },
+     {
+      "seed": 360072,
+      "family": "kinmus",
+      "tipP90": [
+       20.073,
+       33.099,
+       29.731,
+       33.924,
+       33.719
+      ],
+      "pooledTipP90": 31.517
+     },
+     {
+      "seed": 360073,
+      "family": "kinmus",
+      "tipP90": [
+       22.358,
+       41.099,
+       49.562,
+       40.154,
+       30.87
+      ],
+      "pooledTipP90": 38.376
+     },
+     {
+      "seed": 360074,
+      "family": "kinmus",
+      "tipP90": [
+       15.621,
+       26.229,
+       29.546,
+       32.04,
+       27.734
+      ],
+      "pooledTipP90": 27.686
+     },
+     {
+      "seed": 360075,
+      "family": "kinmus",
+      "tipP90": [
+       20.763,
+       23.566,
+       20.83,
+       23.341,
+       22.761
+      ],
+      "pooledTipP90": 22.428
+     },
+     {
+      "seed": 360076,
+      "family": "kinmus",
+      "tipP90": [
+       20.79,
+       31.569,
+       23.078,
+       20.749,
+       19.055
+      ],
+      "pooledTipP90": 23.595
+     },
+     {
+      "seed": 360077,
+      "family": "kinmus",
+      "tipP90": [
+       17.824,
+       38.679,
+       34.168,
+       25.373,
+       25.581
+      ],
+      "pooledTipP90": 30.265
+     }
+    ],
+    "mix": [
+     {
+      "seed": 360000,
+      "family": "kinmus",
+      "tipP90": [
+       20.505,
+       27.625,
+       28.532,
+       21.813,
+       21.978
+      ],
+      "pooledTipP90": 23.491
+     },
+     {
+      "seed": 360001,
+      "family": "kinmus",
+      "tipP90": [
+       17.79,
+       23.634,
+       30.048,
+       24.114,
+       24.279
+      ],
+      "pooledTipP90": 24.571
+     },
+     {
+      "seed": 360002,
+      "family": "kinmus",
+      "tipP90": [
+       25.687,
+       48.939,
+       32.446,
+       18.207,
+       15.926
+      ],
+      "pooledTipP90": 31.243
+     },
+     {
+      "seed": 360003,
+      "family": "kinmus",
+      "tipP90": [
+       23.196,
+       38.027,
+       32.354,
+       34.712,
+       27.338
+      ],
+      "pooledTipP90": 30.678
+     },
+     {
+      "seed": 360004,
+      "family": "kinmus",
+      "tipP90": [
+       16.321,
+       29.748,
+       19.659,
+       17.189,
+       12.579
+      ],
+      "pooledTipP90": 20.486
+     },
+     {
+      "seed": 360005,
+      "family": "kinmus",
+      "tipP90": [
+       28.383,
+       33.933,
+       29.493,
+       30.79,
+       25.653
+      ],
+      "pooledTipP90": 29.489
+     },
+     {
+      "seed": 360006,
+      "family": "kinmus",
+      "tipP90": [
+       17.942,
+       31.237,
+       29.106,
+       22.819,
+       18.403
+      ],
+      "pooledTipP90": 25.264
+     },
+     {
+      "seed": 360007,
+      "family": "kinmus",
+      "tipP90": [
+       24.226,
+       49.577,
+       39.136,
+       23.785,
+       15.856
+      ],
+      "pooledTipP90": 30.866
+     },
+     {
+      "seed": 360008,
+      "family": "kinmus",
+      "tipP90": [
+       16.607,
+       25.883,
+       36.514,
+       25.295,
+       17.881
+      ],
+      "pooledTipP90": 26.224
+     },
+     {
+      "seed": 360009,
+      "family": "kinmus",
+      "tipP90": [
+       18.173,
+       28.481,
+       32.99,
+       34.753,
+       26.444
+      ],
+      "pooledTipP90": 29.607
+     },
+     {
+      "seed": 360010,
+      "family": "kinmus",
+      "tipP90": [
+       22.458,
+       31.259,
+       35.402,
+       33.829,
+       28.509
+      ],
+      "pooledTipP90": 30.852
+     },
+     {
+      "seed": 360011,
+      "family": "kinmus",
+      "tipP90": [
+       20.674,
+       26.925,
+       27.824,
+       23.748,
+       17.735
+      ],
+      "pooledTipP90": 23.343
+     },
+     {
+      "seed": 360012,
+      "family": "kinmus",
+      "tipP90": [
+       19.528,
+       27.092,
+       31.932,
+       39.731,
+       23.529
+      ],
+      "pooledTipP90": 30.539
+     },
+     {
+      "seed": 360013,
+      "family": "kinmus",
+      "tipP90": [
+       26.982,
+       34.914,
+       44.57,
+       50.851,
+       36.046
+      ],
+      "pooledTipP90": 39.597
+     },
+     {
+      "seed": 360014,
+      "family": "kinmus",
+      "tipP90": [
+       22.279,
+       42.327,
+       36.241,
+       30.149,
+       20.418
+      ],
+      "pooledTipP90": 30.967
+     },
+     {
+      "seed": 360015,
+      "family": "kinmus",
+      "tipP90": [
+       22.651,
+       35.197,
+       36.422,
+       43.961,
+       30.348
+      ],
+      "pooledTipP90": 33.909
+     },
+     {
+      "seed": 360016,
+      "family": "kinmus",
+      "tipP90": [
+       32.057,
+       35.392,
+       47.966,
+       48.595,
+       55.562
+      ],
+      "pooledTipP90": 47.07
+     },
+     {
+      "seed": 360017,
+      "family": "kinmus",
+      "tipP90": [
+       19.756,
+       29.773,
+       26.218,
+       28.519,
+       19.241
+      ],
+      "pooledTipP90": 26.342
+     },
+     {
+      "seed": 360018,
+      "family": "kinmus",
+      "tipP90": [
+       21.201,
+       31.676,
+       30.314,
+       39.281,
+       30.017
+      ],
+      "pooledTipP90": 31.167
+     },
+     {
+      "seed": 360019,
+      "family": "kinmus",
+      "tipP90": [
+       26.963,
+       24.007,
+       23.765,
+       20.772,
+       17.436
+      ],
+      "pooledTipP90": 22.825
+     },
+     {
+      "seed": 360020,
+      "family": "kinmus",
+      "tipP90": [
+       19.328,
+       37.662,
+       25.224,
+       32.153,
+       28.338
+      ],
+      "pooledTipP90": 28.805
+     },
+     {
+      "seed": 360021,
+      "family": "kinmus",
+      "tipP90": [
+       20.042,
+       38.899,
+       39.923,
+       27.238,
+       23.021
+      ],
+      "pooledTipP90": 30.244
+     },
+     {
+      "seed": 360022,
+      "family": "kinmus",
+      "tipP90": [
+       20.555,
+       32.611,
+       36.108,
+       29.66,
+       25.286
+      ],
+      "pooledTipP90": 28.543
+     },
+     {
+      "seed": 360023,
+      "family": "kinmus",
+      "tipP90": [
+       19.729,
+       36.354,
+       19.817,
+       22.797,
+       27.104
+      ],
+      "pooledTipP90": 25.341
+     },
+     {
+      "seed": 360024,
+      "family": "kinmus",
+      "tipP90": [
+       13.983,
+       29.812,
+       26.386,
+       27.671,
+       21.436
+      ],
+      "pooledTipP90": 25.32
+     },
+     {
+      "seed": 360025,
+      "family": "kinmus",
+      "tipP90": [
+       19.233,
+       32.196,
+       24.009,
+       27.35,
+       26.952
+      ],
+      "pooledTipP90": 26.73
+     },
+     {
+      "seed": 360026,
+      "family": "kinmus",
+      "tipP90": [
+       23.654,
+       28.301,
+       25.148,
+       23.275,
+       19.847
+      ],
+      "pooledTipP90": 24.465
+     },
+     {
+      "seed": 360027,
+      "family": "kinmus",
+      "tipP90": [
+       29.56,
+       40.498,
+       35.062,
+       34.835,
+       32.416
+      ],
+      "pooledTipP90": 34.712
+     },
+     {
+      "seed": 360028,
+      "family": "kinmus",
+      "tipP90": [
+       22.842,
+       45.618,
+       42.394,
+       27.796,
+       23.139
+      ],
+      "pooledTipP90": 35.207
+     },
+     {
+      "seed": 360029,
+      "family": "kinmus",
+      "tipP90": [
+       22.606,
+       35.32,
+       34.75,
+       31.208,
+       28.363
+      ],
+      "pooledTipP90": 30.097
+     },
+     {
+      "seed": 360030,
+      "family": "kinmus",
+      "tipP90": [
+       18.232,
+       29.961,
+       20.812,
+       16.223,
+       18.272
+      ],
+      "pooledTipP90": 21.99
+     },
+     {
+      "seed": 360031,
+      "family": "kinmus",
+      "tipP90": [
+       25.224,
+       38.956,
+       33.118,
+       34.133,
+       35.675
+      ],
+      "pooledTipP90": 33.963
+     },
+     {
+      "seed": 360032,
+      "family": "kinmus",
+      "tipP90": [
+       19.348,
+       28.265,
+       26.832,
+       25.405,
+       22.405
+      ],
+      "pooledTipP90": 24.896
+     },
+     {
+      "seed": 360033,
+      "family": "kinmus",
+      "tipP90": [
+       21.333,
+       43.263,
+       37.55,
+       30.603,
+       25.868
+      ],
+      "pooledTipP90": 31.69
+     },
+     {
+      "seed": 360034,
+      "family": "kinmus",
+      "tipP90": [
+       22.048,
+       28.516,
+       42.301,
+       33.078,
+       25.184
+      ],
+      "pooledTipP90": 30.382
+     },
+     {
+      "seed": 360035,
+      "family": "kinmus",
+      "tipP90": [
+       20.955,
+       29.535,
+       29.262,
+       26.967,
+       20.502
+      ],
+      "pooledTipP90": 26.364
+     },
+     {
+      "seed": 360036,
+      "family": "kinmus",
+      "tipP90": [
+       18.332,
+       30.673,
+       25.673,
+       45.995,
+       35.349
+      ],
+      "pooledTipP90": 32.94
+     },
+     {
+      "seed": 360037,
+      "family": "kinmus",
+      "tipP90": [
+       22.509,
+       22.188,
+       28.095,
+       23.917,
+       20.297
+      ],
+      "pooledTipP90": 23.286
+     },
+     {
+      "seed": 360038,
+      "family": "kinmus",
+      "tipP90": [
+       19.146,
+       28.06,
+       25.453,
+       33.778,
+       29.797
+      ],
+      "pooledTipP90": 28.271
+     },
+     {
+      "seed": 360039,
+      "family": "kinmus",
+      "tipP90": [
+       24.281,
+       47.343,
+       54.175,
+       59.917,
+       29.71
+      ],
+      "pooledTipP90": 39.204
+     },
+     {
+      "seed": 360040,
+      "family": "kinmus",
+      "tipP90": [
+       20.58,
+       37.454,
+       40.09,
+       30.655,
+       25.32
+      ],
+      "pooledTipP90": 33.32
+     },
+     {
+      "seed": 360041,
+      "family": "kinmus",
+      "tipP90": [
+       21.466,
+       29.155,
+       26.066,
+       26.453,
+       19.243
+      ],
+      "pooledTipP90": 25.001
+     },
+     {
+      "seed": 360042,
+      "family": "kinmus",
+      "tipP90": [
+       23.814,
+       34.25,
+       44.2,
+       41.357,
+       46.557
+      ],
+      "pooledTipP90": 40.773
+     },
+     {
+      "seed": 360043,
+      "family": "kinmus",
+      "tipP90": [
+       25.991,
+       31.146,
+       45.581,
+       41.267,
+       28.215
+      ],
+      "pooledTipP90": 33.884
+     },
+     {
+      "seed": 360044,
+      "family": "kinmus",
+      "tipP90": [
+       22.067,
+       25.543,
+       28.117,
+       27.718,
+       17.494
+      ],
+      "pooledTipP90": 24.778
+     },
+     {
+      "seed": 360045,
+      "family": "kinmus",
+      "tipP90": [
+       26.471,
+       22.427,
+       26.045,
+       25.603,
+       21.278
+      ],
+      "pooledTipP90": 25.069
+     },
+     {
+      "seed": 360046,
+      "family": "kinmus",
+      "tipP90": [
+       16.882,
+       32.641,
+       22.221,
+       25.351,
+       30.176
+      ],
+      "pooledTipP90": 26.411
+     },
+     {
+      "seed": 360047,
+      "family": "kinmus",
+      "tipP90": [
+       19.332,
+       35.758,
+       38.343,
+       27.055,
+       21.84
+      ],
+      "pooledTipP90": 28.631
+     },
+     {
+      "seed": 360048,
+      "family": "kinmus",
+      "tipP90": [
+       14.551,
+       21.017,
+       25.791,
+       22.866,
+       22.954
+      ],
+      "pooledTipP90": 21.829
+     },
+     {
+      "seed": 360049,
+      "family": "kinmus",
+      "tipP90": [
+       25.502,
+       28.79,
+       26.76,
+       29.824,
+       27.977
+      ],
+      "pooledTipP90": 27.87
+     },
+     {
+      "seed": 360050,
+      "family": "kinmus",
+      "tipP90": [
+       17.101,
+       29.96,
+       28.422,
+       28.687,
+       21.276
+      ],
+      "pooledTipP90": 26.924
+     },
+     {
+      "seed": 360051,
+      "family": "kinmus",
+      "tipP90": [
+       16.432,
+       32.312,
+       22.366,
+       23.252,
+       20.543
+      ],
+      "pooledTipP90": 23.886
+     },
+     {
+      "seed": 360052,
+      "family": "kinmus",
+      "tipP90": [
+       21.058,
+       29.556,
+       30.733,
+       21.796,
+       21.75
+      ],
+      "pooledTipP90": 25.461
+     },
+     {
+      "seed": 360053,
+      "family": "kinmus",
+      "tipP90": [
+       18.78,
+       32.026,
+       27.172,
+       27.793,
+       27.471
+      ],
+      "pooledTipP90": 26.928
+     },
+     {
+      "seed": 360054,
+      "family": "kinmus",
+      "tipP90": [
+       20.62,
+       33.907,
+       25.392,
+       21.879,
+       15.461
+      ],
+      "pooledTipP90": 25.559
+     },
+     {
+      "seed": 360055,
+      "family": "kinmus",
+      "tipP90": [
+       28.31,
+       36.338,
+       34.855,
+       36.362,
+       27.758
+      ],
+      "pooledTipP90": 32.927
+     },
+     {
+      "seed": 360056,
+      "family": "kinmus",
+      "tipP90": [
+       11.224,
+       25.371,
+       18.274,
+       17.043,
+       17.277
+      ],
+      "pooledTipP90": 18.389
+     },
+     {
+      "seed": 360057,
+      "family": "kinmus",
+      "tipP90": [
+       24.168,
+       34.842,
+       25.919,
+       30.187,
+       26.468
+      ],
+      "pooledTipP90": 28.056
+     },
+     {
+      "seed": 360058,
+      "family": "kinmus",
+      "tipP90": [
+       16.706,
+       31.532,
+       29.246,
+       25.146,
+       22.257
+      ],
+      "pooledTipP90": 26.435
+     },
+     {
+      "seed": 360059,
+      "family": "kinmus",
+      "tipP90": [
+       23.34,
+       39.241,
+       36.029,
+       33.703,
+       32.42
+      ],
+      "pooledTipP90": 33.574
+     },
+     {
+      "seed": 360060,
+      "family": "kinmus",
+      "tipP90": [
+       16.394,
+       27.572,
+       44.587,
+       31.462,
+       22.484
+      ],
+      "pooledTipP90": 28.391
+     },
+     {
+      "seed": 360061,
+      "family": "kinmus",
+      "tipP90": [
+       18.303,
+       23.4,
+       23.424,
+       23.394,
+       15.581
+      ],
+      "pooledTipP90": 21.751
+     },
+     {
+      "seed": 360062,
+      "family": "kinmus",
+      "tipP90": [
+       21.727,
+       24.182,
+       26.909,
+       37.48,
+       26.729
+      ],
+      "pooledTipP90": 27.64
+     },
+     {
+      "seed": 360063,
+      "family": "kinmus",
+      "tipP90": [
+       19.183,
+       24.875,
+       27.503,
+       26.863,
+       22.79
+      ],
+      "pooledTipP90": 24.145
+     },
+     {
+      "seed": 360064,
+      "family": "kinmus",
+      "tipP90": [
+       18.144,
+       23.53,
+       31.384,
+       42.377,
+       31.96
+      ],
+      "pooledTipP90": 30.19
+     },
+     {
+      "seed": 360065,
+      "family": "kinmus",
+      "tipP90": [
+       23.664,
+       43.405,
+       43.9,
+       53.167,
+       31.51
+      ],
+      "pooledTipP90": 39.059
+     },
+     {
+      "seed": 360066,
+      "family": "kinmus",
+      "tipP90": [
+       20.416,
+       37.567,
+       39.91,
+       32.138,
+       21.305
+      ],
+      "pooledTipP90": 32.79
+     },
+     {
+      "seed": 360067,
+      "family": "kinmus",
+      "tipP90": [
+       26.218,
+       39.594,
+       33.983,
+       43.052,
+       26.658
+      ],
+      "pooledTipP90": 35.007
+     },
+     {
+      "seed": 360068,
+      "family": "kinmus",
+      "tipP90": [
+       27.892,
+       37.398,
+       41.072,
+       40.149,
+       41.349
+      ],
+      "pooledTipP90": 38.306
+     },
+     {
+      "seed": 360069,
+      "family": "kinmus",
+      "tipP90": [
+       25.121,
+       34.813,
+       31.766,
+       32.306,
+       24.994
+      ],
+      "pooledTipP90": 29.825
+     },
+     {
+      "seed": 360070,
+      "family": "kinmus",
+      "tipP90": [
+       22.618,
+       27.074,
+       26.201,
+       24.035,
+       19.244
+      ],
+      "pooledTipP90": 23.486
+     },
+     {
+      "seed": 360071,
+      "family": "kinmus",
+      "tipP90": [
+       30.782,
+       25.721,
+       28.424,
+       25.038,
+       22.19
+      ],
+      "pooledTipP90": 26.68
+     },
+     {
+      "seed": 360072,
+      "family": "kinmus",
+      "tipP90": [
+       20.387,
+       26.511,
+       29.669,
+       38.808,
+       34.168
+      ],
+      "pooledTipP90": 32.609
+     },
+     {
+      "seed": 360073,
+      "family": "kinmus",
+      "tipP90": [
+       21.201,
+       35.392,
+       39.081,
+       34.166,
+       28.602
+      ],
+      "pooledTipP90": 31.243
+     },
+     {
+      "seed": 360074,
+      "family": "kinmus",
+      "tipP90": [
+       16.87,
+       28.515,
+       30.236,
+       32.804,
+       25.671
+      ],
+      "pooledTipP90": 27.973
+     },
+     {
+      "seed": 360075,
+      "family": "kinmus",
+      "tipP90": [
+       24.593,
+       30.922,
+       22.3,
+       22.561,
+       21.933
+      ],
+      "pooledTipP90": 25.263
+     },
+     {
+      "seed": 360076,
+      "family": "kinmus",
+      "tipP90": [
+       16.934,
+       30.006,
+       28.277,
+       24.213,
+       20.359
+      ],
+      "pooledTipP90": 23.599
+     },
+     {
+      "seed": 360077,
+      "family": "kinmus",
+      "tipP90": [
+       16.242,
+       31.844,
+       34.061,
+       27.391,
+       21.91
+      ],
+      "pooledTipP90": 28.146
+     }
+    ]
+   },
+   "paired": [
+    {
+     "a": "live",
+     "b": "real",
+     "meaning": "mean over rigs of (b \u2212 a) per-rig rendered-tip p90, mm, with 95% bootstrap interval; negative favours b",
+     "pooled": [
+      -15.9,
+      -18.34,
+      -13.57
+     ],
+     "perFinger": {
+      "thumb": [
+       -9.08,
+       -10.64,
+       -7.7
+      ],
+      "index": [
+       -13.9,
+       -16.65,
+       -11.13
+      ],
+      "middle": [
+       -20.68,
+       -24.49,
+       -17.23
+      ],
+      "ring": [
+       -19.85,
+       -23.24,
+       -16.67
+      ],
+      "little": [
+       -8.07,
+       -9.26,
+       -6.81
+      ]
+     }
+    },
+    {
+     "a": "live",
+     "b": "mix",
+     "meaning": "mean over rigs of (b \u2212 a) per-rig rendered-tip p90, mm, with 95% bootstrap interval; negative favours b",
+     "pooled": [
+      -17.05,
+      -19.59,
+      -14.7
+     ],
+     "perFinger": {
+      "thumb": [
+       -9.16,
+       -10.71,
+       -7.81
+      ],
+      "index": [
+       -14.77,
+       -17.51,
+       -12.19
+      ],
+      "middle": [
+       -21.64,
+       -25.61,
+       -18
+      ],
+      "ring": [
+       -20.91,
+       -24.37,
+       -17.65
+      ],
+      "little": [
+       -9.63,
+       -10.85,
+       -8.42
+      ]
+     }
+    },
+    {
+     "a": "real",
+     "b": "mix",
+     "meaning": "mean over rigs of (b \u2212 a) per-rig rendered-tip p90, mm, with 95% bootstrap interval; negative favours b",
+     "pooled": [
+      -1.15,
+      -1.75,
+      -0.57
+     ],
+     "perFinger": {
+      "thumb": [
+       -0.08,
+       -0.66,
+       0.48
+      ],
+      "index": [
+       -0.87,
+       -2.08,
+       0.3
+      ],
+      "middle": [
+       -0.96,
+       -1.92,
+       0.11
+      ],
+      "ring": [
+       -1.06,
+       -1.99,
+       -0.04
+      ],
+      "little": [
+       -1.56,
+       -2.28,
+       -0.88
+      ]
+     }
+    }
+   ]
+  },
+  "strap": {
+   "date": "2026-12-16",
+   "runs": [
+    {
+     "name": "live",
+     "data": "/tmp/claude-0/s/504368105622/scratchpad/kmtev/live-teststrap",
+     "predictions": "/tmp/claude-0/s/504368105622/scratchpad/kmtres/live-teststrap-long.pred.f32",
+     "sessions": 78,
+     "frames": 115050,
+     "flexion": {
+      "median": 0.152,
+      "p90": 0.396,
+      "mean": 0.187,
+      "perFinger": {
+       "thumb": [
+        0.16,
+        0.42
+       ],
+       "index": [
+        0.146,
+        0.366
+       ],
+       "middle": [
+        0.124,
+        0.355
+       ],
+       "ring": [
+        0.188,
+        0.456
+       ],
+       "little": [
+        0.151,
+        0.362
+       ]
+      }
+     },
+     "tipDirect": {
+      "median": 21.987,
+      "p90": 48.799,
+      "mean": 25.899,
+      "perFinger": {
+       "thumb": [
+        17.34,
+        31.391
+       ],
+       "index": [
+        23.711,
+        49.252
+       ],
+       "middle": [
+        25.342,
+        55.719
+       ],
+       "ring": [
+        28.123,
+        60.971
+       ],
+       "little": [
+        19.173,
+        40.961
+       ]
+      }
+     },
+     "tipRendered": {
+      "median": 22.509,
+      "p90": 52.529,
+      "mean": 27.155,
+      "perFinger": {
+       "thumb": [
+        18.789,
+        33.965
+       ],
+       "index": [
+        23.567,
+        53.355
+       ],
+       "middle": [
+        23.816,
+        58.985
+       ],
+       "ring": [
+        30.178,
+        65.71
+       ],
+       "little": [
+        20.076,
+        42.902
+       ]
+      }
+     },
+     "tipRenderedSized": {
+      "median": 21.206,
+      "p90": 52.069,
+      "mean": 26.021,
+      "perFinger": {
+       "thumb": [
+        16.814,
+        33.139
+       ],
+       "index": [
+        22.63,
+        53.516
+       ],
+       "middle": [
+        22.029,
+        57.307
+       ],
+       "ring": [
+        29.279,
+        64.648
+       ],
+       "little": [
+        19.717,
+        43.511
+       ]
+      }
+     },
+     "held": {
+      "runs": 1412,
+      "median": 9.52,
+      "p90": 24.513,
+      "mean": 12.242,
+      "perFinger": {
+       "thumb": [
+        7.898,
+        23.105
+       ],
+       "index": [
+        11.199,
+        26.973
+       ],
+       "middle": [
+        12.657,
+        27.935
+       ],
+       "ring": [
+        11.057,
+        25.848
+       ],
+       "little": [
+        8.621,
+        20.609
+       ]
+      }
+     },
+     "selective": {
+      "25%": {
+       "flexMedian": 0.125,
+       "flexP90": 0.316,
+       "tipP90": 40.934,
+       "sigmaBelow": 0.164
+      },
+      "50%": {
+       "flexMedian": 0.135,
+       "flexP90": 0.356,
+       "tipP90": 45.934,
+       "sigmaBelow": 0.191
+      },
+      "80%": {
+       "flexMedian": 0.146,
+       "flexP90": 0.383,
+       "tipP90": 50.006,
+       "sigmaBelow": 0.223
+      },
+      "100%": {
+       "flexMedian": 0.152,
+       "flexP90": 0.396,
+       "tipP90": 52.529,
+       "sigmaBelow": 0.363
+      }
+     },
+     "confident": {
+      "share": 0.026,
+      "flexWithin0_1": 0.578,
+      "tipWithin15mm": 0.773
+     },
+     "byFamily": {
+      "kinmus": {
+       "flexMedian": 0.152,
+       "flexP90": 0.396,
+       "tipRenderedMean": 27.155,
+       "tipRenderedP90": 52.529
+      }
+     }
+    },
+    {
+     "name": "mix",
+     "data": "/tmp/claude-0/s/504368105622/scratchpad/kmtev/mix-teststrap",
+     "predictions": "/tmp/claude-0/s/504368105622/scratchpad/kmtres/mix-teststrap-long.pred.f32",
+     "sessions": 78,
+     "frames": 115050,
+     "flexion": {
+      "median": 0.095,
+      "p90": 0.265,
+      "mean": 0.123,
+      "perFinger": {
+       "thumb": [
+        0.108,
+        0.295
+       ],
+       "index": [
+        0.09,
+        0.249
+       ],
+       "middle": [
+        0.084,
+        0.228
+       ],
+       "ring": [
+        0.093,
+        0.27
+       ],
+       "little": [
+        0.103,
+        0.277
+       ]
+      }
+     },
+     "tipDirect": {
+      "median": 15.867,
+      "p90": 33.492,
+      "mean": 18.523,
+      "perFinger": {
+       "thumb": [
+        12.377,
+        21.981
+       ],
+       "index": [
+        17.606,
+        35.854
+       ],
+       "middle": [
+        18.545,
+        37.963
+       ],
+       "ring": [
+        17.503,
+        37.84
+       ],
+       "little": [
+        15.017,
+        32.182
+       ]
+      }
+     },
+     "tipRendered": {
+      "median": 16.269,
+      "p90": 34.792,
+      "mean": 19.165,
+      "perFinger": {
+       "thumb": [
+        13.746,
+        25.036
+       ],
+       "index": [
+        17.973,
+        37.426
+       ],
+       "middle": [
+        17.704,
+        39.042
+       ],
+       "ring": [
+        17.626,
+        39.449
+       ],
+       "little": [
+        15.378,
+        33.144
+       ]
+      }
+     },
+     "tipRenderedSized": {
+      "median": 14.124,
+      "p90": 33.94,
+      "mean": 17.441,
+      "perFinger": {
+       "thumb": [
+        10.403,
+        23.157
+       ],
+       "index": [
+        15.322,
+        36.273
+       ],
+       "middle": [
+        15.903,
+        37.919
+       ],
+       "ring": [
+        15.528,
+        38.456
+       ],
+       "little": [
+        14.167,
+        33.325
+       ]
+      }
+     },
+     "held": {
+      "runs": 1412,
+      "median": 8.168,
+      "p90": 20.655,
+      "mean": 10.077,
+      "perFinger": {
+       "thumb": [
+        5.389,
+        15.063
+       ],
+       "index": [
+        8.931,
+        22.384
+       ],
+       "middle": [
+        9.351,
+        25.343
+       ],
+       "ring": [
+        10.438,
+        24.344
+       ],
+       "little": [
+        8.941,
+        19.06
+       ]
+      }
+     },
+     "selective": {
+      "25%": {
+       "flexMedian": 0.068,
+       "flexP90": 0.172,
+       "tipP90": 26.143,
+       "sigmaBelow": 0.087
+      },
+      "50%": {
+       "flexMedian": 0.077,
+       "flexP90": 0.199,
+       "tipP90": 29.229,
+       "sigmaBelow": 0.108
+      },
+      "80%": {
+       "flexMedian": 0.087,
+       "flexP90": 0.232,
+       "tipP90": 32.243,
+       "sigmaBelow": 0.146
+      },
+      "100%": {
+       "flexMedian": 0.095,
+       "flexP90": 0.265,
+       "tipP90": 34.792,
+       "sigmaBelow": 0.402
+      }
+     },
+     "confident": {
+      "share": 0.407,
+      "flexWithin0_1": 0.636,
+      "tipWithin15mm": 0.532
+     },
+     "byFamily": {
+      "kinmus": {
+       "flexMedian": 0.095,
+       "flexP90": 0.265,
+       "tipRenderedMean": 19.165,
+       "tipRenderedP90": 34.792
+      }
+     }
+    }
+   ],
+   "perRig": {
+    "live": [
+     {
+      "seed": 360000,
+      "family": "kinmus",
+      "tipP90": [
+       37.773,
+       54.827,
+       41.301,
+       61.261,
+       41.627
+      ],
+      "pooledTipP90": 50.476
+     },
+     {
+      "seed": 360001,
+      "family": "kinmus",
+      "tipP90": [
+       31.545,
+       51.598,
+       47.152,
+       50.132,
+       39.404
+      ],
+      "pooledTipP90": 44.01
+     },
+     {
+      "seed": 360002,
+      "family": "kinmus",
+      "tipP90": [
+       23.841,
+       27.013,
+       49.245,
+       39.747,
+       42.577
+      ],
+      "pooledTipP90": 40.239
+     },
+     {
+      "seed": 360003,
+      "family": "kinmus",
+      "tipP90": [
+       39.721,
+       47.476,
+       72.341,
+       75.084,
+       39.14
+      ],
+      "pooledTipP90": 55.285
+     },
+     {
+      "seed": 360004,
+      "family": "kinmus",
+      "tipP90": [
+       36.603,
+       45.718,
+       83.487,
+       76.325,
+       52.092
+      ],
+      "pooledTipP90": 72.101
+     },
+     {
+      "seed": 360005,
+      "family": "kinmus",
+      "tipP90": [
+       31.283,
+       44.258,
+       43.447,
+       50.65,
+       23.85
+      ],
+      "pooledTipP90": 40.414
+     },
+     {
+      "seed": 360006,
+      "family": "kinmus",
+      "tipP90": [
+       31.175,
+       43.069,
+       44.584,
+       35.558,
+       27.517
+      ],
+      "pooledTipP90": 36.155
+     },
+     {
+      "seed": 360007,
+      "family": "kinmus",
+      "tipP90": [
+       30.569,
+       49.464,
+       93.116,
+       69.923,
+       35.889
+      ],
+      "pooledTipP90": 52.025
+     },
+     {
+      "seed": 360008,
+      "family": "kinmus",
+      "tipP90": [
+       33.222,
+       55.54,
+       85.031,
+       90.963,
+       38.781
+      ],
+      "pooledTipP90": 69.213
+     },
+     {
+      "seed": 360009,
+      "family": "kinmus",
+      "tipP90": [
+       33.711,
+       44.109,
+       54.954,
+       72.14,
+       42.699
+      ],
+      "pooledTipP90": 52.713
+     },
+     {
+      "seed": 360010,
+      "family": "kinmus",
+      "tipP90": [
+       39.138,
+       53.858,
+       46.115,
+       42.811,
+       32.24
+      ],
+      "pooledTipP90": 44.466
+     },
+     {
+      "seed": 360011,
+      "family": "kinmus",
+      "tipP90": [
+       29.387,
+       38.148,
+       34.309,
+       40.89,
+       40.053
+      ],
+      "pooledTipP90": 36.658
+     },
+     {
+      "seed": 360012,
+      "family": "kinmus",
+      "tipP90": [
+       26.424,
+       65.473,
+       72.619,
+       60.941,
+       48.055
+      ],
+      "pooledTipP90": 57.724
+     },
+     {
+      "seed": 360013,
+      "family": "kinmus",
+      "tipP90": [
+       30.205,
+       37.853,
+       51.275,
+       53.631,
+       40.073
+      ],
+      "pooledTipP90": 45.342
+     },
+     {
+      "seed": 360014,
+      "family": "kinmus",
+      "tipP90": [
+       31.843,
+       49.208,
+       48.577,
+       39.098,
+       31.98
+      ],
+      "pooledTipP90": 41.149
+     },
+     {
+      "seed": 360015,
+      "family": "kinmus",
+      "tipP90": [
+       29.09,
+       33.558,
+       70.266,
+       57.613,
+       28.352
+      ],
+      "pooledTipP90": 39.773
+     },
+     {
+      "seed": 360016,
+      "family": "kinmus",
+      "tipP90": [
+       34.687,
+       86.472,
+       64.918,
+       60.264,
+       57.834
+      ],
+      "pooledTipP90": 60.58
+     },
+     {
+      "seed": 360017,
+      "family": "kinmus",
+      "tipP90": [
+       27.178,
+       39.212,
+       41.354,
+       41.999,
+       27.054
+      ],
+      "pooledTipP90": 36.19
+     },
+     {
+      "seed": 360018,
+      "family": "kinmus",
+      "tipP90": [
+       29.426,
+       63.001,
+       37.761,
+       48.327,
+       30.676
+      ],
+      "pooledTipP90": 37.151
+     },
+     {
+      "seed": 360019,
+      "family": "kinmus",
+      "tipP90": [
+       34.515,
+       34.638,
+       44.175,
+       35.224,
+       30.887
+      ],
+      "pooledTipP90": 35.667
+     },
+     {
+      "seed": 360020,
+      "family": "kinmus",
+      "tipP90": [
+       50.787,
+       42.225,
+       96.51,
+       88.035,
+       39.994
+      ],
+      "pooledTipP90": 75.699
+     },
+     {
+      "seed": 360021,
+      "family": "kinmus",
+      "tipP90": [
+       26.333,
+       46.12,
+       57.608,
+       46.453,
+       34.2
+      ],
+      "pooledTipP90": 43.015
+     },
+     {
+      "seed": 360022,
+      "family": "kinmus",
+      "tipP90": [
+       32.406,
+       47.833,
+       49.457,
+       43.593,
+       31.722
+      ],
+      "pooledTipP90": 38.458
+     },
+     {
+      "seed": 360023,
+      "family": "kinmus",
+      "tipP90": [
+       26.818,
+       52.632,
+       32.685,
+       37.353,
+       38.123
+      ],
+      "pooledTipP90": 45.494
+     },
+     {
+      "seed": 360024,
+      "family": "kinmus",
+      "tipP90": [
+       23.121,
+       38.27,
+       51.157,
+       44.053,
+       44.16
+      ],
+      "pooledTipP90": 42.71
+     },
+     {
+      "seed": 360025,
+      "family": "kinmus",
+      "tipP90": [
+       21.803,
+       54.788,
+       68.695,
+       60.393,
+       44.908
+      ],
+      "pooledTipP90": 56.533
+     },
+     {
+      "seed": 360026,
+      "family": "kinmus",
+      "tipP90": [
+       44.298,
+       54.605,
+       41.097,
+       59.084,
+       49.668
+      ],
+      "pooledTipP90": 51.857
+     },
+     {
+      "seed": 360027,
+      "family": "kinmus",
+      "tipP90": [
+       36.879,
+       65.35,
+       45.072,
+       69.311,
+       44.892
+      ],
+      "pooledTipP90": 54.702
+     },
+     {
+      "seed": 360028,
+      "family": "kinmus",
+      "tipP90": [
+       30.692,
+       48.116,
+       51.191,
+       73.985,
+       28.525
+      ],
+      "pooledTipP90": 57.81
+     },
+     {
+      "seed": 360029,
+      "family": "kinmus",
+      "tipP90": [
+       30.808,
+       41.004,
+       65.406,
+       59.154,
+       48.674
+      ],
+      "pooledTipP90": 50.377
+     },
+     {
+      "seed": 360030,
+      "family": "kinmus",
+      "tipP90": [
+       39.608,
+       75.577,
+       74.409,
+       101.183,
+       41.104
+      ],
+      "pooledTipP90": 69.74
+     },
+     {
+      "seed": 360031,
+      "family": "kinmus",
+      "tipP90": [
+       31.468,
+       65.923,
+       39.1,
+       46.534,
+       46.122
+      ],
+      "pooledTipP90": 47.424
+     },
+     {
+      "seed": 360032,
+      "family": "kinmus",
+      "tipP90": [
+       33.828,
+       42.273,
+       38.769,
+       41.249,
+       35.042
+      ],
+      "pooledTipP90": 38.579
+     },
+     {
+      "seed": 360033,
+      "family": "kinmus",
+      "tipP90": [
+       29.307,
+       67.762,
+       81.961,
+       88.374,
+       82.455
+      ],
+      "pooledTipP90": 77.785
+     },
+     {
+      "seed": 360034,
+      "family": "kinmus",
+      "tipP90": [
+       28.41,
+       51.033,
+       55.828,
+       58.784,
+       33.457
+      ],
+      "pooledTipP90": 47.836
+     },
+     {
+      "seed": 360035,
+      "family": "kinmus",
+      "tipP90": [
+       35.775,
+       48.735,
+       36.124,
+       57.185,
+       27.158
+      ],
+      "pooledTipP90": 43.644
+     },
+     {
+      "seed": 360036,
+      "family": "kinmus",
+      "tipP90": [
+       28.909,
+       62.663,
+       42.487,
+       53.728,
+       51.246
+      ],
+      "pooledTipP90": 51.904
+     },
+     {
+      "seed": 360037,
+      "family": "kinmus",
+      "tipP90": [
+       37.677,
+       62.443,
+       42.752,
+       57.098,
+       57.338
+      ],
+      "pooledTipP90": 53.041
+     },
+     {
+      "seed": 360038,
+      "family": "kinmus",
+      "tipP90": [
+       54.46,
+       89.315,
+       74.176,
+       78.164,
+       56.87
+      ],
+      "pooledTipP90": 70.953
+     },
+     {
+      "seed": 360039,
+      "family": "kinmus",
+      "tipP90": [
+       30.358,
+       57.958,
+       61.57,
+       54.974,
+       52.009
+      ],
+      "pooledTipP90": 55.118
+     },
+     {
+      "seed": 360040,
+      "family": "kinmus",
+      "tipP90": [
+       26.092,
+       41.849,
+       55.564,
+       52.273,
+       42.243
+      ],
+      "pooledTipP90": 45.775
+     },
+     {
+      "seed": 360041,
+      "family": "kinmus",
+      "tipP90": [
+       27.007,
+       32.829,
+       63.733,
+       64.684,
+       37.123
+      ],
+      "pooledTipP90": 47.852
+     },
+     {
+      "seed": 360042,
+      "family": "kinmus",
+      "tipP90": [
+       23.668,
+       57.329,
+       59.255,
+       62.71,
+       46.821
+      ],
+      "pooledTipP90": 56.003
+     },
+     {
+      "seed": 360043,
+      "family": "kinmus",
+      "tipP90": [
+       36.904,
+       39.126,
+       71.185,
+       62.94,
+       33.472
+      ],
+      "pooledTipP90": 51.437
+     },
+     {
+      "seed": 360044,
+      "family": "kinmus",
+      "tipP90": [
+       33.219,
+       40.323,
+       47.85,
+       52.54,
+       36.189
+      ],
+      "pooledTipP90": 43.42
+     },
+     {
+      "seed": 360045,
+      "family": "kinmus",
+      "tipP90": [
+       35.226,
+       30.668,
+       50.635,
+       40.394,
+       34.538
+      ],
+      "pooledTipP90": 38.245
+     },
+     {
+      "seed": 360046,
+      "family": "kinmus",
+      "tipP90": [
+       37.017,
+       45.264,
+       87.305,
+       88.873,
+       49.534
+      ],
+      "pooledTipP90": 71.732
+     },
+     {
+      "seed": 360047,
+      "family": "kinmus",
+      "tipP90": [
+       25.223,
+       42.531,
+       51.95,
+       41.495,
+       32.726
+      ],
+      "pooledTipP90": 40.458
+     },
+     {
+      "seed": 360048,
+      "family": "kinmus",
+      "tipP90": [
+       28.936,
+       42.936,
+       43.898,
+       43.786,
+       30.91
+      ],
+      "pooledTipP90": 38.82
+     },
+     {
+      "seed": 360049,
+      "family": "kinmus",
+      "tipP90": [
+       29.124,
+       39.593,
+       43.023,
+       60.305,
+       35.81
+      ],
+      "pooledTipP90": 43.755
+     },
+     {
+      "seed": 360050,
+      "family": "kinmus",
+      "tipP90": [
+       27.337,
+       41.309,
+       60.831,
+       55.407,
+       35.921
+      ],
+      "pooledTipP90": 41.667
+     },
+     {
+      "seed": 360051,
+      "family": "kinmus",
+      "tipP90": [
+       35.856,
+       64.202,
+       75.005,
+       67.255,
+       43.376
+      ],
+      "pooledTipP90": 64.259
+     },
+     {
+      "seed": 360052,
+      "family": "kinmus",
+      "tipP90": [
+       37.614,
+       48.802,
+       74.13,
+       74.129,
+       69.747
+      ],
+      "pooledTipP90": 68.242
+     },
+     {
+      "seed": 360053,
+      "family": "kinmus",
+      "tipP90": [
+       40.905,
+       49.16,
+       30.81,
+       65.673,
+       29.123
+      ],
+      "pooledTipP90": 46.184
+     },
+     {
+      "seed": 360054,
+      "family": "kinmus",
+      "tipP90": [
+       26.279,
+       44.99,
+       47.187,
+       74.132,
+       46.334
+      ],
+      "pooledTipP90": 59.047
+     },
+     {
+      "seed": 360055,
+      "family": "kinmus",
+      "tipP90": [
+       43.046,
+       55.214,
+       107.189,
+       79.067,
+       53.784
+      ],
+      "pooledTipP90": 68.985
+     },
+     {
+      "seed": 360056,
+      "family": "kinmus",
+      "tipP90": [
+       31.858,
+       59.33,
+       91.897,
+       73.668,
+       33.721
+      ],
+      "pooledTipP90": 69.759
+     },
+     {
+      "seed": 360057,
+      "family": "kinmus",
+      "tipP90": [
+       32.474,
+       51.411,
+       37.55,
+       48.94,
+       25.24
+      ],
+      "pooledTipP90": 40.348
+     },
+     {
+      "seed": 360058,
+      "family": "kinmus",
+      "tipP90": [
+       29.89,
+       39.686,
+       42.277,
+       32.319,
+       22.543
+      ],
+      "pooledTipP90": 34.07
+     },
+     {
+      "seed": 360059,
+      "family": "kinmus",
+      "tipP90": [
+       27.806,
+       72.583,
+       70.966,
+       81.822,
+       32.334
+      ],
+      "pooledTipP90": 68.725
+     },
+     {
+      "seed": 360060,
+      "family": "kinmus",
+      "tipP90": [
+       34.016,
+       89.48,
+       98.804,
+       74.614,
+       61.107
+      ],
+      "pooledTipP90": 75.727
+     },
+     {
+      "seed": 360061,
+      "family": "kinmus",
+      "tipP90": [
+       39.458,
+       50.844,
+       46.257,
+       62.384,
+       28.75
+      ],
+      "pooledTipP90": 45.328
+     },
+     {
+      "seed": 360062,
+      "family": "kinmus",
+      "tipP90": [
+       29.572,
+       49.258,
+       65.795,
+       53.741,
+       45.218
+      ],
+      "pooledTipP90": 51.966
+     },
+     {
+      "seed": 360063,
+      "family": "kinmus",
+      "tipP90": [
+       38.052,
+       43.547,
+       53.467,
+       60.116,
+       41.324
+      ],
+      "pooledTipP90": 50.2
+     },
+     {
+      "seed": 360064,
+      "family": "kinmus",
+      "tipP90": [
+       27.409,
+       73.79,
+       47.266,
+       63.863,
+       47.606
+      ],
+      "pooledTipP90": 58.603
+     },
+     {
+      "seed": 360065,
+      "family": "kinmus",
+      "tipP90": [
+       28.078,
+       42.91,
+       43.946,
+       44.46,
+       30.89
+      ],
+      "pooledTipP90": 39.877
+     },
+     {
+      "seed": 360066,
+      "family": "kinmus",
+      "tipP90": [
+       34.107,
+       42.132,
+       48.203,
+       43.418,
+       31.022
+      ],
+      "pooledTipP90": 41.123
+     },
+     {
+      "seed": 360067,
+      "family": "kinmus",
+      "tipP90": [
+       32.283,
+       43.713,
+       58.171,
+       46.016,
+       31.573
+      ],
+      "pooledTipP90": 42.061
+     },
+     {
+      "seed": 360068,
+      "family": "kinmus",
+      "tipP90": [
+       26.146,
+       56.194,
+       65.538,
+       69.784,
+       50.235
+      ],
+      "pooledTipP90": 57.799
+     },
+     {
+      "seed": 360069,
+      "family": "kinmus",
+      "tipP90": [
+       41.16,
+       71.321,
+       54.852,
+       75.499,
+       54.198
+      ],
+      "pooledTipP90": 62.759
+     },
+     {
+      "seed": 360070,
+      "family": "kinmus",
+      "tipP90": [
+       26.447,
+       49.693,
+       55,
+       56.242,
+       27.613
+      ],
+      "pooledTipP90": 47.457
+     },
+     {
+      "seed": 360071,
+      "family": "kinmus",
+      "tipP90": [
+       37.822,
+       28.671,
+       62.708,
+       48.375,
+       46.457
+      ],
+      "pooledTipP90": 52.126
+     },
+     {
+      "seed": 360072,
+      "family": "kinmus",
+      "tipP90": [
+       65.192,
+       60.672,
+       80.373,
+       78.718,
+       41.421
+      ],
+      "pooledTipP90": 64.378
+     },
+     {
+      "seed": 360073,
+      "family": "kinmus",
+      "tipP90": [
+       26.743,
+       38.614,
+       64.81,
+       53.194,
+       51.867
+      ],
+      "pooledTipP90": 48.526
+     },
+     {
+      "seed": 360074,
+      "family": "kinmus",
+      "tipP90": [
+       34.389,
+       47.645,
+       44.835,
+       48.911,
+       29.931
+      ],
+      "pooledTipP90": 40.648
+     },
+     {
+      "seed": 360075,
+      "family": "kinmus",
+      "tipP90": [
+       27.473,
+       45.21,
+       37.575,
+       50.17,
+       43.266
+      ],
+      "pooledTipP90": 42.968
+     },
+     {
+      "seed": 360076,
+      "family": "kinmus",
+      "tipP90": [
+       30.453,
+       34.142,
+       74.073,
+       69.266,
+       37.059
+      ],
+      "pooledTipP90": 48.749
+     },
+     {
+      "seed": 360077,
+      "family": "kinmus",
+      "tipP90": [
+       49.548,
+       71,
+       101.908,
+       69.025,
+       44.357
+      ],
+      "pooledTipP90": 67.546
+     }
+    ],
+    "mix": [
+     {
+      "seed": 360000,
+      "family": "kinmus",
+      "tipP90": [
+       31.946,
+       52.542,
+       32.224,
+       51.813,
+       40.957
+      ],
+      "pooledTipP90": 40.603
+     },
+     {
+      "seed": 360001,
+      "family": "kinmus",
+      "tipP90": [
+       21.149,
+       29.092,
+       33.014,
+       28.507,
+       32.005
+      ],
+      "pooledTipP90": 29.755
+     },
+     {
+      "seed": 360002,
+      "family": "kinmus",
+      "tipP90": [
+       26.547,
+       51.701,
+       47.412,
+       31.043,
+       37.571
+      ],
+      "pooledTipP90": 42.085
+     },
+     {
+      "seed": 360003,
+      "family": "kinmus",
+      "tipP90": [
+       26.27,
+       39.604,
+       40.643,
+       44.506,
+       34.464
+      ],
+      "pooledTipP90": 36.779
+     },
+     {
+      "seed": 360004,
+      "family": "kinmus",
+      "tipP90": [
+       23.823,
+       35.748,
+       29.006,
+       33.69,
+       41.509
+      ],
+      "pooledTipP90": 31.92
+     },
+     {
+      "seed": 360005,
+      "family": "kinmus",
+      "tipP90": [
+       27.636,
+       35.088,
+       31.242,
+       38.995,
+       24.9
+      ],
+      "pooledTipP90": 31.143
+     },
+     {
+      "seed": 360006,
+      "family": "kinmus",
+      "tipP90": [
+       19.768,
+       32.055,
+       34.779,
+       25.635,
+       21.374
+      ],
+      "pooledTipP90": 27.289
+     },
+     {
+      "seed": 360007,
+      "family": "kinmus",
+      "tipP90": [
+       22.908,
+       42.367,
+       40.616,
+       25.355,
+       22.067
+      ],
+      "pooledTipP90": 31.988
+     },
+     {
+      "seed": 360008,
+      "family": "kinmus",
+      "tipP90": [
+       35.262,
+       35.292,
+       52.353,
+       45.282,
+       32.309
+      ],
+      "pooledTipP90": 40.195
+     },
+     {
+      "seed": 360009,
+      "family": "kinmus",
+      "tipP90": [
+       28.091,
+       36.971,
+       41.869,
+       46.816,
+       39.288
+      ],
+      "pooledTipP90": 40.045
+     },
+     {
+      "seed": 360010,
+      "family": "kinmus",
+      "tipP90": [
+       24.974,
+       38.698,
+       41.868,
+       34.822,
+       32.148
+      ],
+      "pooledTipP90": 35.29
+     },
+     {
+      "seed": 360011,
+      "family": "kinmus",
+      "tipP90": [
+       21.777,
+       21.787,
+       27.138,
+       25.119,
+       19.256
+      ],
+      "pooledTipP90": 22.851
+     },
+     {
+      "seed": 360012,
+      "family": "kinmus",
+      "tipP90": [
+       29.795,
+       52.612,
+       59.057,
+       48.192,
+       44.517
+      ],
+      "pooledTipP90": 49.406
+     },
+     {
+      "seed": 360013,
+      "family": "kinmus",
+      "tipP90": [
+       23.961,
+       33.768,
+       52.883,
+       52.466,
+       38.088
+      ],
+      "pooledTipP90": 40.701
+     },
+     {
+      "seed": 360014,
+      "family": "kinmus",
+      "tipP90": [
+       21.375,
+       46.93,
+       45.049,
+       32.982,
+       26.963
+      ],
+      "pooledTipP90": 33.836
+     },
+     {
+      "seed": 360015,
+      "family": "kinmus",
+      "tipP90": [
+       19.826,
+       28.978,
+       26.261,
+       31.367,
+       20.886
+      ],
+      "pooledTipP90": 26.766
+     },
+     {
+      "seed": 360016,
+      "family": "kinmus",
+      "tipP90": [
+       32.172,
+       50.857,
+       47.718,
+       49.151,
+       57.168
+      ],
+      "pooledTipP90": 49.875
+     },
+     {
+      "seed": 360017,
+      "family": "kinmus",
+      "tipP90": [
+       20.441,
+       31.396,
+       32.904,
+       32.942,
+       25.336
+      ],
+      "pooledTipP90": 29.187
+     },
+     {
+      "seed": 360018,
+      "family": "kinmus",
+      "tipP90": [
+       19.779,
+       29.107,
+       30.347,
+       34.74,
+       27.905
+      ],
+      "pooledTipP90": 28.719
+     },
+     {
+      "seed": 360019,
+      "family": "kinmus",
+      "tipP90": [
+       27.138,
+       26.527,
+       30.146,
+       28.014,
+       23.646
+      ],
+      "pooledTipP90": 27.138
+     },
+     {
+      "seed": 360020,
+      "family": "kinmus",
+      "tipP90": [
+       23.244,
+       37.453,
+       29.911,
+       32.819,
+       32.017
+      ],
+      "pooledTipP90": 31.115
+     },
+     {
+      "seed": 360021,
+      "family": "kinmus",
+      "tipP90": [
+       19.695,
+       40.593,
+       55.047,
+       50.553,
+       37.167
+      ],
+      "pooledTipP90": 40.801
+     },
+     {
+      "seed": 360022,
+      "family": "kinmus",
+      "tipP90": [
+       18.341,
+       30.401,
+       35.743,
+       31.053,
+       27.568
+      ],
+      "pooledTipP90": 28.712
+     },
+     {
+      "seed": 360023,
+      "family": "kinmus",
+      "tipP90": [
+       19.709,
+       36.977,
+       19.708,
+       20.125,
+       25.036
+      ],
+      "pooledTipP90": 24.237
+     },
+     {
+      "seed": 360024,
+      "family": "kinmus",
+      "tipP90": [
+       15.029,
+       29.753,
+       29.425,
+       26.631,
+       23.422
+      ],
+      "pooledTipP90": 25.526
+     },
+     {
+      "seed": 360025,
+      "family": "kinmus",
+      "tipP90": [
+       19.552,
+       38.331,
+       27.423,
+       27.112,
+       28.998
+      ],
+      "pooledTipP90": 29.113
+     },
+     {
+      "seed": 360026,
+      "family": "kinmus",
+      "tipP90": [
+       31.581,
+       30.161,
+       27.158,
+       34.329,
+       29.702
+      ],
+      "pooledTipP90": 30.973
+     },
+     {
+      "seed": 360027,
+      "family": "kinmus",
+      "tipP90": [
+       30.268,
+       42.541,
+       37.436,
+       39.684,
+       34.297
+      ],
+      "pooledTipP90": 36.888
+     },
+     {
+      "seed": 360028,
+      "family": "kinmus",
+      "tipP90": [
+       25.868,
+       45.233,
+       41.239,
+       28.729,
+       22.412
+      ],
+      "pooledTipP90": 34.843
+     },
+     {
+      "seed": 360029,
+      "family": "kinmus",
+      "tipP90": [
+       20.959,
+       37.915,
+       36.372,
+       32.823,
+       29
+      ],
+      "pooledTipP90": 30.724
+     },
+     {
+      "seed": 360030,
+      "family": "kinmus",
+      "tipP90": [
+       38.46,
+       68.792,
+       58.008,
+       86.313,
+       29.402
+      ],
+      "pooledTipP90": 64.109
+     },
+     {
+      "seed": 360031,
+      "family": "kinmus",
+      "tipP90": [
+       26.599,
+       46.476,
+       45.384,
+       39.074,
+       36.483
+      ],
+      "pooledTipP90": 39.13
+     },
+     {
+      "seed": 360032,
+      "family": "kinmus",
+      "tipP90": [
+       23.137,
+       29.865,
+       29.342,
+       27.148,
+       27.2
+      ],
+      "pooledTipP90": 27.637
+     },
+     {
+      "seed": 360033,
+      "family": "kinmus",
+      "tipP90": [
+       32.51,
+       75.414,
+       96.345,
+       86.322,
+       92.499
+      ],
+      "pooledTipP90": 84.002
+     },
+     {
+      "seed": 360034,
+      "family": "kinmus",
+      "tipP90": [
+       22.131,
+       29.547,
+       49.721,
+       36.716,
+       30.204
+      ],
+      "pooledTipP90": 34.072
+     },
+     {
+      "seed": 360035,
+      "family": "kinmus",
+      "tipP90": [
+       28.243,
+       37.96,
+       29.776,
+       35.96,
+       21.703
+      ],
+      "pooledTipP90": 30.201
+     },
+     {
+      "seed": 360036,
+      "family": "kinmus",
+      "tipP90": [
+       15.707,
+       34.508,
+       26.922,
+       39.332,
+       37.535
+      ],
+      "pooledTipP90": 34.583
+     },
+     {
+      "seed": 360037,
+      "family": "kinmus",
+      "tipP90": [
+       39.503,
+       26.654,
+       33.9,
+       40.226,
+       45.731
+      ],
+      "pooledTipP90": 36.989
+     },
+     {
+      "seed": 360038,
+      "family": "kinmus",
+      "tipP90": [
+       22.209,
+       53.536,
+       47.981,
+       58.999,
+       53.757
+      ],
+      "pooledTipP90": 52.342
+     },
+     {
+      "seed": 360039,
+      "family": "kinmus",
+      "tipP90": [
+       26.454,
+       55.336,
+       62.627,
+       65.494,
+       42.757
+      ],
+      "pooledTipP90": 50.782
+     },
+     {
+      "seed": 360040,
+      "family": "kinmus",
+      "tipP90": [
+       20.989,
+       33.923,
+       49.95,
+       55.326,
+       42.578
+      ],
+      "pooledTipP90": 39.778
+     },
+     {
+      "seed": 360041,
+      "family": "kinmus",
+      "tipP90": [
+       19.69,
+       31.625,
+       24.664,
+       26.645,
+       24.599
+      ],
+      "pooledTipP90": 26.189
+     },
+     {
+      "seed": 360042,
+      "family": "kinmus",
+      "tipP90": [
+       23.769,
+       34.869,
+       41.57,
+       37.303,
+       43.994
+      ],
+      "pooledTipP90": 38.162
+     },
+     {
+      "seed": 360043,
+      "family": "kinmus",
+      "tipP90": [
+       25.981,
+       32.28,
+       46.1,
+       45.691,
+       31.404
+      ],
+      "pooledTipP90": 34.551
+     },
+     {
+      "seed": 360044,
+      "family": "kinmus",
+      "tipP90": [
+       27.99,
+       34.67,
+       35.539,
+       29.125,
+       29.641
+      ],
+      "pooledTipP90": 32.036
+     },
+     {
+      "seed": 360045,
+      "family": "kinmus",
+      "tipP90": [
+       26.299,
+       27.904,
+       30.664,
+       27.757,
+       21.562
+      ],
+      "pooledTipP90": 27.791
+     },
+     {
+      "seed": 360046,
+      "family": "kinmus",
+      "tipP90": [
+       17.972,
+       32.493,
+       27.473,
+       39.384,
+       38.622
+      ],
+      "pooledTipP90": 31.641
+     },
+     {
+      "seed": 360047,
+      "family": "kinmus",
+      "tipP90": [
+       19.999,
+       39.356,
+       46.184,
+       33.478,
+       25.352
+      ],
+      "pooledTipP90": 33.737
+     },
+     {
+      "seed": 360048,
+      "family": "kinmus",
+      "tipP90": [
+       22.499,
+       27.132,
+       37.183,
+       31.193,
+       23.525
+      ],
+      "pooledTipP90": 28.25
+     },
+     {
+      "seed": 360049,
+      "family": "kinmus",
+      "tipP90": [
+       24.539,
+       30.927,
+       27.696,
+       31.252,
+       25.887
+      ],
+      "pooledTipP90": 28.428
+     },
+     {
+      "seed": 360050,
+      "family": "kinmus",
+      "tipP90": [
+       14.235,
+       29.785,
+       28.263,
+       29.526,
+       20.203
+      ],
+      "pooledTipP90": 26.397
+     },
+     {
+      "seed": 360051,
+      "family": "kinmus",
+      "tipP90": [
+       14.79,
+       39.355,
+       30.439,
+       30.068,
+       31.798
+      ],
+      "pooledTipP90": 31.051
+     },
+     {
+      "seed": 360052,
+      "family": "kinmus",
+      "tipP90": [
+       31.462,
+       55.696,
+       62.822,
+       55.841,
+       71.886
+      ],
+      "pooledTipP90": 57.678
+     },
+     {
+      "seed": 360053,
+      "family": "kinmus",
+      "tipP90": [
+       16.036,
+       27.34,
+       22.05,
+       31.956,
+       28.81
+      ],
+      "pooledTipP90": 25.844
+     },
+     {
+      "seed": 360054,
+      "family": "kinmus",
+      "tipP90": [
+       20.51,
+       27.379,
+       31.344,
+       60.894,
+       35.394
+      ],
+      "pooledTipP90": 38.293
+     },
+     {
+      "seed": 360055,
+      "family": "kinmus",
+      "tipP90": [
+       30.898,
+       40.127,
+       41.53,
+       37.428,
+       31.452
+      ],
+      "pooledTipP90": 36.083
+     },
+     {
+      "seed": 360056,
+      "family": "kinmus",
+      "tipP90": [
+       19.707,
+       32.877,
+       20.477,
+       23.724,
+       24.812
+      ],
+      "pooledTipP90": 24.179
+     },
+     {
+      "seed": 360057,
+      "family": "kinmus",
+      "tipP90": [
+       18.245,
+       30.352,
+       30.871,
+       32.64,
+       25.015
+      ],
+      "pooledTipP90": 27.848
+     },
+     {
+      "seed": 360058,
+      "family": "kinmus",
+      "tipP90": [
+       19.438,
+       31.128,
+       30.837,
+       24.155,
+       19.878
+      ],
+      "pooledTipP90": 25.602
+     },
+     {
+      "seed": 360059,
+      "family": "kinmus",
+      "tipP90": [
+       21.781,
+       43.348,
+       38.844,
+       33.37,
+       24.883
+      ],
+      "pooledTipP90": 34.25
+     },
+     {
+      "seed": 360060,
+      "family": "kinmus",
+      "tipP90": [
+       24.263,
+       54.714,
+       58.372,
+       50.393,
+       50.196
+      ],
+      "pooledTipP90": 50.868
+     },
+     {
+      "seed": 360061,
+      "family": "kinmus",
+      "tipP90": [
+       19.492,
+       22.402,
+       29.149,
+       26.376,
+       16.939
+      ],
+      "pooledTipP90": 24.738
+     },
+     {
+      "seed": 360062,
+      "family": "kinmus",
+      "tipP90": [
+       25.418,
+       26.285,
+       33.595,
+       50.022,
+       33.762
+      ],
+      "pooledTipP90": 33.348
+     },
+     {
+      "seed": 360063,
+      "family": "kinmus",
+      "tipP90": [
+       23.98,
+       25.627,
+       29.716,
+       29.128,
+       20.954
+      ],
+      "pooledTipP90": 26.1
+     },
+     {
+      "seed": 360064,
+      "family": "kinmus",
+      "tipP90": [
+       22.953,
+       31.479,
+       34.196,
+       55.095,
+       33.652
+      ],
+      "pooledTipP90": 36.601
+     },
+     {
+      "seed": 360065,
+      "family": "kinmus",
+      "tipP90": [
+       23.612,
+       39.668,
+       43.436,
+       43.183,
+       26.134
+      ],
+      "pooledTipP90": 35.781
+     },
+     {
+      "seed": 360066,
+      "family": "kinmus",
+      "tipP90": [
+       23.678,
+       41.323,
+       37.527,
+       33.792,
+       22.258
+      ],
+      "pooledTipP90": 33.435
+     },
+     {
+      "seed": 360067,
+      "family": "kinmus",
+      "tipP90": [
+       27.497,
+       43.689,
+       35.462,
+       41.237,
+       27.586
+      ],
+      "pooledTipP90": 37.729
+     },
+     {
+      "seed": 360068,
+      "family": "kinmus",
+      "tipP90": [
+       26.734,
+       28.185,
+       34.203,
+       34.076,
+       36.481
+      ],
+      "pooledTipP90": 32.833
+     },
+     {
+      "seed": 360069,
+      "family": "kinmus",
+      "tipP90": [
+       29.197,
+       35.882,
+       34.732,
+       32.202,
+       29.384
+      ],
+      "pooledTipP90": 32.269
+     },
+     {
+      "seed": 360070,
+      "family": "kinmus",
+      "tipP90": [
+       21.396,
+       32.597,
+       29.359,
+       28.665,
+       25.682
+      ],
+      "pooledTipP90": 27.616
+     },
+     {
+      "seed": 360071,
+      "family": "kinmus",
+      "tipP90": [
+       33.611,
+       32.954,
+       58.356,
+       50.813,
+       39.334
+      ],
+      "pooledTipP90": 47.84
+     },
+     {
+      "seed": 360072,
+      "family": "kinmus",
+      "tipP90": [
+       21.038,
+       26.962,
+       28.96,
+       38.437,
+       35.204
+      ],
+      "pooledTipP90": 33.053
+     },
+     {
+      "seed": 360073,
+      "family": "kinmus",
+      "tipP90": [
+       21.709,
+       37.577,
+       38.686,
+       38.813,
+       38.594
+      ],
+      "pooledTipP90": 37
+     },
+     {
+      "seed": 360074,
+      "family": "kinmus",
+      "tipP90": [
+       16.364,
+       30.806,
+       35.075,
+       34.287,
+       25.833
+      ],
+      "pooledTipP90": 29.12
+     },
+     {
+      "seed": 360075,
+      "family": "kinmus",
+      "tipP90": [
+       23.992,
+       24.193,
+       27.496,
+       45.085,
+       50.226
+      ],
+      "pooledTipP90": 31.992
+     },
+     {
+      "seed": 360076,
+      "family": "kinmus",
+      "tipP90": [
+       18.655,
+       33.274,
+       28.661,
+       26.334,
+       20.669
+      ],
+      "pooledTipP90": 25.666
+     },
+     {
+      "seed": 360077,
+      "family": "kinmus",
+      "tipP90": [
+       15.257,
+       36.839,
+       37.224,
+       31.041,
+       28.904
+      ],
+      "pooledTipP90": 33.361
+     }
+    ]
+   },
+   "paired": [
+    {
+     "a": "live",
+     "b": "mix",
+     "meaning": "mean over rigs of (b \u2212 a) per-rig rendered-tip p90, mm, with 95% bootstrap interval; negative favours b",
+     "pooled": [
+      -16.37,
+      -18.75,
+      -14.1
+     ],
+     "perFinger": {
+      "thumb": [
+       -9.22,
+       -11.13,
+       -7.51
+      ],
+      "index": [
+       -13.99,
+       -16.83,
+       -11.26
+      ],
+      "middle": [
+       -20.43,
+       -24.55,
+       -16.48
+      ],
+      "ring": [
+       -20.83,
+       -24.04,
+       -17.58
+      ],
+      "little": [
+       -7.97,
+       -9.46,
+       -6.44
+      ]
+     }
+    }
+   ]
+  },
+  "v1": {
+   "date": "2026-12-16",
+   "runs": [
+    {
+     "name": "live",
+     "data": "/tmp/claude-0/s/504368105622/scratchpad/seqbench",
+     "predictions": "/tmp/claude-0/s/504368105622/scratchpad/kmres/live-synth-long.pred.f32",
+     "sessions": 152,
+     "frames": 224200,
+     "flexion": {
+      "median": 0.1,
+      "p90": 0.308,
+      "mean": 0.137,
+      "perFinger": {
+       "thumb": [
+        0.111,
+        0.321
+       ],
+       "index": [
+        0.105,
+        0.318
+       ],
+       "middle": [
+        0.109,
+        0.33
+       ],
+       "ring": [
+        0.104,
+        0.331
+       ],
+       "little": [
+        0.077,
+        0.235
+       ]
+      }
+     },
+     "tipDirect": {
+      "median": 14.476,
+      "p90": 38.927,
+      "mean": 18.741,
+      "perFinger": {
+       "thumb": [
+        10.425,
+        23.18
+       ],
+       "index": [
+        17.068,
+        42.066
+       ],
+       "middle": [
+        19.766,
+        49.399
+       ],
+       "ring": [
+        17.3,
+        45.245
+       ],
+       "little": [
+        10.836,
+        27.87
+       ]
+      }
+     },
+     "tipRendered": {
+      "median": 13.652,
+      "p90": 41.295,
+      "mean": 18.81,
+      "perFinger": {
+       "thumb": [
+        10.539,
+        27.459
+       ],
+       "index": [
+        16.015,
+        44.971
+       ],
+       "middle": [
+        18.483,
+        52.837
+       ],
+       "ring": [
+        15.952,
+        48.357
+       ],
+       "little": [
+        10.07,
+        28.962
+       ]
+      }
+     },
+     "tipRenderedSized": null,
+     "held": {
+      "runs": 7181,
+      "median": 12.186,
+      "p90": 37.192,
+      "mean": 16.925,
+      "perFinger": {
+       "thumb": [
+        8.532,
+        23.474
+       ],
+       "index": [
+        15.994,
+        42.569
+       ],
+       "middle": [
+        20.193,
+        48.25
+       ],
+       "ring": [
+        14.982,
+        44.003
+       ],
+       "little": [
+        10.282,
+        30.123
+       ]
+      }
+     },
+     "selective": {
+      "25%": {
+       "flexMedian": 0.05,
+       "flexP90": 0.147,
+       "tipP90": 19.112,
+       "sigmaBelow": 0.12
+      },
+      "50%": {
+       "flexMedian": 0.068,
+       "flexP90": 0.207,
+       "tipP90": 27.352,
+       "sigmaBelow": 0.164
+      },
+      "80%": {
+       "flexMedian": 0.087,
+       "flexP90": 0.267,
+       "tipP90": 34.903,
+       "sigmaBelow": 0.214
+      },
+      "100%": {
+       "flexMedian": 0.1,
+       "flexP90": 0.308,
+       "tipP90": 41.295,
+       "sigmaBelow": 0.426
+      }
+     },
+     "confident": {
+      "share": 0.172,
+      "flexWithin0_1": 0.849,
+      "tipWithin15mm": 0.884
+     },
+     "byFamily": {
+      "random": {
+       "flexMedian": 0.11,
+       "flexP90": 0.3,
+       "tipRenderedMean": 19.407,
+       "tipRenderedP90": 40.219
+      },
+      "sparse": {
+       "flexMedian": 0.146,
+       "flexP90": 0.357,
+       "tipRenderedMean": 23.594,
+       "tipRenderedP90": 49.271
+      },
+      "structured": {
+       "flexMedian": 0.062,
+       "flexP90": 0.214,
+       "tipRenderedMean": 13.322,
+       "tipRenderedP90": 27.517
+      }
+     }
+    },
+    {
+     "name": "mix",
+     "data": "/tmp/claude-0/s/504368105622/scratchpad/kmtev/mix-v1",
+     "predictions": "/tmp/claude-0/s/504368105622/scratchpad/kmtres/mix-v1-long.pred.f32",
+     "sessions": 152,
+     "frames": 224200,
+     "flexion": {
+      "median": 0.088,
+      "p90": 0.285,
+      "mean": 0.124,
+      "perFinger": {
+       "thumb": [
+        0.1,
+        0.294
+       ],
+       "index": [
+        0.091,
+        0.291
+       ],
+       "middle": [
+        0.096,
+        0.311
+       ],
+       "ring": [
+        0.091,
+        0.311
+       ],
+       "little": [
+        0.067,
+        0.208
+       ]
+      }
+     },
+     "tipDirect": {
+      "median": 12.956,
+      "p90": 36.291,
+      "mean": 17.267,
+      "perFinger": {
+       "thumb": [
+        9.153,
+        21.671
+       ],
+       "index": [
+        15.307,
+        39.276
+       ],
+       "middle": [
+        17.591,
+        47.169
+       ],
+       "ring": [
+        15.802,
+        42.56
+       ],
+       "little": [
+        9.85,
+        24.97
+       ]
+      }
+     },
+     "tipRendered": {
+      "median": 12.072,
+      "p90": 38.22,
+      "mean": 17.215,
+      "perFinger": {
+       "thumb": [
+        9.179,
+        25.94
+       ],
+       "index": [
+        14.235,
+        41.27
+       ],
+       "middle": [
+        16.268,
+        49.992
+       ],
+       "ring": [
+        14.099,
+        44.988
+       ],
+       "little": [
+        8.948,
+        25.547
+       ]
+      }
+     },
+     "tipRenderedSized": null,
+     "held": {
+      "runs": 7181,
+      "median": 11.038,
+      "p90": 36.176,
+      "mean": 15.998,
+      "perFinger": {
+       "thumb": [
+        7.769,
+        22.512
+       ],
+       "index": [
+        14.916,
+        40.733
+       ],
+       "middle": [
+        19.282,
+        49.701
+       ],
+       "ring": [
+        13.725,
+        43.254
+       ],
+       "little": [
+        9.129,
+        25.661
+       ]
+      }
+     },
+     "selective": {
+      "25%": {
+       "flexMedian": 0.044,
+       "flexP90": 0.126,
+       "tipP90": 17.53,
+       "sigmaBelow": 0.092
+      },
+      "50%": {
+       "flexMedian": 0.058,
+       "flexP90": 0.176,
+       "tipP90": 23.428,
+       "sigmaBelow": 0.136
+      },
+      "80%": {
+       "flexMedian": 0.075,
+       "flexP90": 0.238,
+       "tipP90": 30.781,
+       "sigmaBelow": 0.195
+      },
+      "100%": {
+       "flexMedian": 0.088,
+       "flexP90": 0.285,
+       "tipP90": 38.22,
+       "sigmaBelow": 0.491
+      }
+     },
+     "confident": {
+      "share": 0.297,
+      "flexWithin0_1": 0.81,
+      "tipWithin15mm": 0.833
+     },
+     "byFamily": {
+      "random": {
+       "flexMedian": 0.098,
+       "flexP90": 0.279,
+       "tipRenderedMean": 17.688,
+       "tipRenderedP90": 37.224
+      },
+      "sparse": {
+       "flexMedian": 0.132,
+       "flexP90": 0.341,
+       "tipRenderedMean": 22.137,
+       "tipRenderedP90": 47.14
+      },
+      "structured": {
+       "flexMedian": 0.053,
+       "flexP90": 0.181,
+       "tipRenderedMean": 11.713,
+       "tipRenderedP90": 23.531
+      }
+     }
+    }
+   ],
+   "perRig": {
+    "live": [
+     {
+      "seed": 220000,
+      "family": "random",
+      "tipP90": [
+       31.826,
+       44.726,
+       74.226,
+       65.655,
+       29.865
+      ],
+      "pooledTipP90": 54.414
+     },
+     {
+      "seed": 220001,
+      "family": "sparse",
+      "tipP90": [
+       33.033,
+       54.92,
+       64.708,
+       73.825,
+       26.432
+      ],
+      "pooledTipP90": 56.438
+     },
+     {
+      "seed": 220002,
+      "family": "structured",
+      "tipP90": [
+       19.55,
+       36.176,
+       35.598,
+       27.222,
+       22.691
+      ],
+      "pooledTipP90": 28.01
+     },
+     {
+      "seed": 220003,
+      "family": "random",
+      "tipP90": [
+       27.484,
+       37.655,
+       40.391,
+       47.159,
+       26.85
+      ],
+      "pooledTipP90": 37.36
+     },
+     {
+      "seed": 220004,
+      "family": "sparse",
+      "tipP90": [
+       23.471,
+       54.135,
+       64.012,
+       62,
+       31.546
+      ],
+      "pooledTipP90": 52.288
+     },
+     {
+      "seed": 220005,
+      "family": "structured",
+      "tipP90": [
+       17.054,
+       28.426,
+       35.51,
+       23.684,
+       18.018
+      ],
+      "pooledTipP90": 23.247
+     },
+     {
+      "seed": 220006,
+      "family": "random",
+      "tipP90": [
+       33.191,
+       36.336,
+       63.931,
+       55.563,
+       29.566
+      ],
+      "pooledTipP90": 45.647
+     },
+     {
+      "seed": 220007,
+      "family": "sparse",
+      "tipP90": [
+       19.069,
+       61.037,
+       71.826,
+       52.334,
+       29.186
+      ],
+      "pooledTipP90": 51.777
+     },
+     {
+      "seed": 220008,
+      "family": "structured",
+      "tipP90": [
+       22.911,
+       37.362,
+       31.302,
+       33.741,
+       24.045
+      ],
+      "pooledTipP90": 29.293
+     },
+     {
+      "seed": 220009,
+      "family": "random",
+      "tipP90": [
+       24.739,
+       34.535,
+       43.023,
+       42.627,
+       31.712
+      ],
+      "pooledTipP90": 36.589
+     },
+     {
+      "seed": 220010,
+      "family": "sparse",
+      "tipP90": [
+       22.976,
+       50.621,
+       67.31,
+       38.905,
+       37.649
+      ],
+      "pooledTipP90": 50.816
+     },
+     {
+      "seed": 220011,
+      "family": "structured",
+      "tipP90": [
+       15.123,
+       34.988,
+       44.355,
+       30.533,
+       15.647
+      ],
+      "pooledTipP90": 28.356
+     },
+     {
+      "seed": 220012,
+      "family": "random",
+      "tipP90": [
+       31.892,
+       38.111,
+       35.124,
+       38.386,
+       28.378
+      ],
+      "pooledTipP90": 34.434
+     },
+     {
+      "seed": 220013,
+      "family": "sparse",
+      "tipP90": [
+       39.763,
+       69.783,
+       72.826,
+       62.17,
+       31.845
+      ],
+      "pooledTipP90": 59.929
+     },
+     {
+      "seed": 220014,
+      "family": "structured",
+      "tipP90": [
+       17.933,
+       52.3,
+       22.714,
+       13.913,
+       11.73
+      ],
+      "pooledTipP90": 18.431
+     },
+     {
+      "seed": 220015,
+      "family": "random",
+      "tipP90": [
+       24.268,
+       44.086,
+       37.787,
+       39.672,
+       30.505
+      ],
+      "pooledTipP90": 36.059
+     },
+     {
+      "seed": 220016,
+      "family": "sparse",
+      "tipP90": [
+       29.196,
+       42.32,
+       45.236,
+       56.238,
+       31.169
+      ],
+      "pooledTipP90": 42.106
+     },
+     {
+      "seed": 220017,
+      "family": "structured",
+      "tipP90": [
+       20.578,
+       24.957,
+       29.934,
+       23.225,
+       16.033
+      ],
+      "pooledTipP90": 22.937
+     },
+     {
+      "seed": 220018,
+      "family": "random",
+      "tipP90": [
+       23.942,
+       40.669,
+       39.703,
+       34.752,
+       30.481
+      ],
+      "pooledTipP90": 33.978
+     },
+     {
+      "seed": 220019,
+      "family": "sparse",
+      "tipP90": [
+       24.878,
+       51.449,
+       48.357,
+       62.63,
+       34.353
+      ],
+      "pooledTipP90": 51.828
+     },
+     {
+      "seed": 220020,
+      "family": "structured",
+      "tipP90": [
+       24.761,
+       42.164,
+       47.427,
+       23.968,
+       14.732
+      ],
+      "pooledTipP90": 30.267
+     },
+     {
+      "seed": 220021,
+      "family": "random",
+      "tipP90": [
+       24.981,
+       39.368,
+       48.757,
+       45.236,
+       31.597
+      ],
+      "pooledTipP90": 39.295
+     },
+     {
+      "seed": 220022,
+      "family": "sparse",
+      "tipP90": [
+       19.679,
+       43.201,
+       57.032,
+       42.789,
+       26.989
+      ],
+      "pooledTipP90": 43.827
+     },
+     {
+      "seed": 220023,
+      "family": "structured",
+      "tipP90": [
+       33.747,
+       37.622,
+       52.657,
+       45.184,
+       17.837
+      ],
+      "pooledTipP90": 37.362
+     },
+     {
+      "seed": 220024,
+      "family": "random",
+      "tipP90": [
+       22.993,
+       40.17,
+       38.247,
+       43.893,
+       33.065
+      ],
+      "pooledTipP90": 35.121
+     },
+     {
+      "seed": 220025,
+      "family": "sparse",
+      "tipP90": [
+       30.652,
+       57.438,
+       55.031,
+       52.34,
+       28.49
+      ],
+      "pooledTipP90": 47.961
+     },
+     {
+      "seed": 220026,
+      "family": "structured",
+      "tipP90": [
+       26.737,
+       39.668,
+       36.081,
+       22.933,
+       15.973
+      ],
+      "pooledTipP90": 28.225
+     },
+     {
+      "seed": 220027,
+      "family": "random",
+      "tipP90": [
+       25.9,
+       46.122,
+       38.876,
+       37.823,
+       26.118
+      ],
+      "pooledTipP90": 35.939
+     },
+     {
+      "seed": 220028,
+      "family": "sparse",
+      "tipP90": [
+       20.215,
+       39.868,
+       51.763,
+       44.701,
+       29.469
+      ],
+      "pooledTipP90": 38.425
+     },
+     {
+      "seed": 220029,
+      "family": "structured",
+      "tipP90": [
+       30.834,
+       53.276,
+       51.897,
+       22.42,
+       20.284
+      ],
+      "pooledTipP90": 32.434
+     },
+     {
+      "seed": 220030,
+      "family": "random",
+      "tipP90": [
+       19.553,
+       35.122,
+       39.004,
+       37.029,
+       29.796
+      ],
+      "pooledTipP90": 34.025
+     },
+     {
+      "seed": 220031,
+      "family": "sparse",
+      "tipP90": [
+       29.882,
+       76.701,
+       66.071,
+       64.677,
+       34.323
+      ],
+      "pooledTipP90": 63.053
+     },
+     {
+      "seed": 220032,
+      "family": "structured",
+      "tipP90": [
+       21.062,
+       36.854,
+       42.656,
+       19.235,
+       12.757
+      ],
+      "pooledTipP90": 27.917
+     },
+     {
+      "seed": 220033,
+      "family": "random",
+      "tipP90": [
+       25.398,
+       38.886,
+       42.019,
+       33.678,
+       29.025
+      ],
+      "pooledTipP90": 35.082
+     },
+     {
+      "seed": 220034,
+      "family": "sparse",
+      "tipP90": [
+       27.631,
+       40.853,
+       70.629,
+       49.327,
+       26.61
+      ],
+      "pooledTipP90": 46.805
+     },
+     {
+      "seed": 220035,
+      "family": "structured",
+      "tipP90": [
+       30.418,
+       37.459,
+       37.252,
+       22.16,
+       17.015
+      ],
+      "pooledTipP90": 29.391
+     },
+     {
+      "seed": 220036,
+      "family": "random",
+      "tipP90": [
+       22.037,
+       40.111,
+       39.696,
+       32.484,
+       28.546
+      ],
+      "pooledTipP90": 34.506
+     },
+     {
+      "seed": 220037,
+      "family": "sparse",
+      "tipP90": [
+       25.31,
+       51.88,
+       53.361,
+       60.22,
+       35.871
+      ],
+      "pooledTipP90": 51.533
+     },
+     {
+      "seed": 220038,
+      "family": "structured",
+      "tipP90": [
+       18.827,
+       25.617,
+       27.521,
+       22.005,
+       17.246
+      ],
+      "pooledTipP90": 22.8
+     },
+     {
+      "seed": 220039,
+      "family": "random",
+      "tipP90": [
+       29.906,
+       45.824,
+       52.868,
+       61.71,
+       37.98
+      ],
+      "pooledTipP90": 47.35
+     },
+     {
+      "seed": 220040,
+      "family": "sparse",
+      "tipP90": [
+       26.264,
+       45.256,
+       48.542,
+       49.818,
+       27.264
+      ],
+      "pooledTipP90": 45.533
+     },
+     {
+      "seed": 220041,
+      "family": "structured",
+      "tipP90": [
+       14.692,
+       24.81,
+       26.74,
+       22.745,
+       16.166
+      ],
+      "pooledTipP90": 20.875
+     },
+     {
+      "seed": 220042,
+      "family": "random",
+      "tipP90": [
+       25.657,
+       41.062,
+       46.143,
+       42.879,
+       28.875
+      ],
+      "pooledTipP90": 38.574
+     },
+     {
+      "seed": 220043,
+      "family": "sparse",
+      "tipP90": [
+       38.106,
+       53.856,
+       54.37,
+       66.621,
+       26.463
+      ],
+      "pooledTipP90": 52.472
+     },
+     {
+      "seed": 220044,
+      "family": "structured",
+      "tipP90": [
+       19.541,
+       44.598,
+       57.583,
+       27.732,
+       20.953
+      ],
+      "pooledTipP90": 30.106
+     },
+     {
+      "seed": 220045,
+      "family": "random",
+      "tipP90": [
+       24.399,
+       41.235,
+       51.494,
+       41.838,
+       31.938
+      ],
+      "pooledTipP90": 37.839
+     },
+     {
+      "seed": 220046,
+      "family": "sparse",
+      "tipP90": [
+       24.207,
+       46.685,
+       56.476,
+       53.299,
+       37.111
+      ],
+      "pooledTipP90": 48.934
+     },
+     {
+      "seed": 220047,
+      "family": "structured",
+      "tipP90": [
+       21.805,
+       38.788,
+       32.081,
+       26.555,
+       17.215
+      ],
+      "pooledTipP90": 26.522
+     },
+     {
+      "seed": 220048,
+      "family": "random",
+      "tipP90": [
+       18.974,
+       31.352,
+       30.704,
+       34.657,
+       27.571
+      ],
+      "pooledTipP90": 29.395
+     },
+     {
+      "seed": 220049,
+      "family": "sparse",
+      "tipP90": [
+       34.116,
+       38.693,
+       58.623,
+       55.55,
+       39.398
+      ],
+      "pooledTipP90": 45.056
+     },
+     {
+      "seed": 220050,
+      "family": "structured",
+      "tipP90": [
+       22.826,
+       54.962,
+       59.999,
+       33.925,
+       20.554
+      ],
+      "pooledTipP90": 32.382
+     },
+     {
+      "seed": 220051,
+      "family": "random",
+      "tipP90": [
+       29.304,
+       44.132,
+       57.328,
+       63.294,
+       33.937
+      ],
+      "pooledTipP90": 49.156
+     },
+     {
+      "seed": 220052,
+      "family": "sparse",
+      "tipP90": [
+       34.841,
+       31.518,
+       65.218,
+       53.62,
+       24.49
+      ],
+      "pooledTipP90": 44.314
+     },
+     {
+      "seed": 220053,
+      "family": "structured",
+      "tipP90": [
+       22.465,
+       22.181,
+       23.385,
+       17.432,
+       14.09
+      ],
+      "pooledTipP90": 19.221
+     },
+     {
+      "seed": 220054,
+      "family": "random",
+      "tipP90": [
+       24.108,
+       45.886,
+       35.719,
+       42.775,
+       26.777
+      ],
+      "pooledTipP90": 34.6
+     },
+     {
+      "seed": 220055,
+      "family": "sparse",
+      "tipP90": [
+       26.625,
+       48.356,
+       59.584,
+       58.534,
+       40.493
+      ],
+      "pooledTipP90": 51.219
+     },
+     {
+      "seed": 220056,
+      "family": "structured",
+      "tipP90": [
+       21.028,
+       41.871,
+       37.941,
+       24.067,
+       19.69
+      ],
+      "pooledTipP90": 28.528
+     },
+     {
+      "seed": 220057,
+      "family": "random",
+      "tipP90": [
+       24.945,
+       39.831,
+       46.077,
+       34.129,
+       33.433
+      ],
+      "pooledTipP90": 34.764
+     },
+     {
+      "seed": 220058,
+      "family": "sparse",
+      "tipP90": [
+       28.495,
+       43.063,
+       67.495,
+       60.064,
+       21.151
+      ],
+      "pooledTipP90": 49.045
+     },
+     {
+      "seed": 220059,
+      "family": "structured",
+      "tipP90": [
+       20.452,
+       38.579,
+       46.034,
+       18.964,
+       18.476
+      ],
+      "pooledTipP90": 26.88
+     },
+     {
+      "seed": 220060,
+      "family": "random",
+      "tipP90": [
+       20.834,
+       33.654,
+       31.728,
+       29.458,
+       24.695
+      ],
+      "pooledTipP90": 29.165
+     },
+     {
+      "seed": 220061,
+      "family": "sparse",
+      "tipP90": [
+       26.526,
+       30.866,
+       47.735,
+       48.34,
+       33.264
+      ],
+      "pooledTipP90": 40.469
+     },
+     {
+      "seed": 220062,
+      "family": "structured",
+      "tipP90": [
+       16.372,
+       33.055,
+       27.117,
+       23.545,
+       16.856
+      ],
+      "pooledTipP90": 22.651
+     },
+     {
+      "seed": 220063,
+      "family": "random",
+      "tipP90": [
+       27.221,
+       45.82,
+       42.681,
+       45.391,
+       37.72
+      ],
+      "pooledTipP90": 41.224
+     },
+     {
+      "seed": 220064,
+      "family": "sparse",
+      "tipP90": [
+       27.721,
+       42.151,
+       64.618,
+       67.057,
+       43.062
+      ],
+      "pooledTipP90": 48.706
+     },
+     {
+      "seed": 220065,
+      "family": "structured",
+      "tipP90": [
+       25.88,
+       24.723,
+       31.787,
+       19.427,
+       14.857
+      ],
+      "pooledTipP90": 23.788
+     },
+     {
+      "seed": 220066,
+      "family": "random",
+      "tipP90": [
+       31.506,
+       48.26,
+       58.206,
+       56.72,
+       36.616
+      ],
+      "pooledTipP90": 49.225
+     },
+     {
+      "seed": 220067,
+      "family": "sparse",
+      "tipP90": [
+       29.627,
+       53.237,
+       57.16,
+       57.894,
+       25.125
+      ],
+      "pooledTipP90": 48.99
+     },
+     {
+      "seed": 220068,
+      "family": "structured",
+      "tipP90": [
+       26.424,
+       31.649,
+       33.748,
+       21.573,
+       17.074
+      ],
+      "pooledTipP90": 26.035
+     },
+     {
+      "seed": 220069,
+      "family": "random",
+      "tipP90": [
+       22.457,
+       32.443,
+       40.438,
+       40.903,
+       25.573
+      ],
+      "pooledTipP90": 31.677
+     },
+     {
+      "seed": 220070,
+      "family": "sparse",
+      "tipP90": [
+       35.078,
+       39.296,
+       52.209,
+       46.763,
+       28.133
+      ],
+      "pooledTipP90": 41.761
+     },
+     {
+      "seed": 220071,
+      "family": "structured",
+      "tipP90": [
+       26.812,
+       37.045,
+       48.18,
+       33.753,
+       21.408
+      ],
+      "pooledTipP90": 31.5
+     },
+     {
+      "seed": 220072,
+      "family": "random",
+      "tipP90": [
+       23.715,
+       36.268,
+       42.622,
+       38.882,
+       31.151
+      ],
+      "pooledTipP90": 35.794
+     },
+     {
+      "seed": 220073,
+      "family": "sparse",
+      "tipP90": [
+       27.813,
+       38.414,
+       69.438,
+       55.963,
+       44.104
+      ],
+      "pooledTipP90": 50.531
+     },
+     {
+      "seed": 220074,
+      "family": "structured",
+      "tipP90": [
+       26.222,
+       33.68,
+       31.685,
+       31.064,
+       22.881
+      ],
+      "pooledTipP90": 29.467
+     },
+     {
+      "seed": 220075,
+      "family": "random",
+      "tipP90": [
+       23.755,
+       43.296,
+       37.116,
+       37.038,
+       27.971
+      ],
+      "pooledTipP90": 34.743
+     },
+     {
+      "seed": 220076,
+      "family": "sparse",
+      "tipP90": [
+       24.825,
+       41.098,
+       58.992,
+       57.785,
+       25.742
+      ],
+      "pooledTipP90": 46.592
+     },
+     {
+      "seed": 220077,
+      "family": "structured",
+      "tipP90": [
+       21.019,
+       28.539,
+       25.53,
+       27.181,
+       19.011
+      ],
+      "pooledTipP90": 23.7
+     },
+     {
+      "seed": 220078,
+      "family": "random",
+      "tipP90": [
+       25.635,
+       46.065,
+       56.89,
+       63.584,
+       27.765
+      ],
+      "pooledTipP90": 44.956
+     },
+     {
+      "seed": 220079,
+      "family": "sparse",
+      "tipP90": [
+       30.338,
+       40.717,
+       61.059,
+       55.725,
+       33.845
+      ],
+      "pooledTipP90": 47.705
+     },
+     {
+      "seed": 220080,
+      "family": "structured",
+      "tipP90": [
+       15.37,
+       25.312,
+       34.809,
+       32.496,
+       21.302
+      ],
+      "pooledTipP90": 27.457
+     },
+     {
+      "seed": 220081,
+      "family": "random",
+      "tipP90": [
+       28.068,
+       50.047,
+       60.252,
+       64.597,
+       35.591
+      ],
+      "pooledTipP90": 51.518
+     },
+     {
+      "seed": 220082,
+      "family": "sparse",
+      "tipP90": [
+       39.553,
+       53.138,
+       60.428,
+       44.466,
+       33.375
+      ],
+      "pooledTipP90": 47.479
+     },
+     {
+      "seed": 220083,
+      "family": "structured",
+      "tipP90": [
+       16.538,
+       38.633,
+       36.838,
+       25.528,
+       19.511
+      ],
+      "pooledTipP90": 28.102
+     },
+     {
+      "seed": 220084,
+      "family": "random",
+      "tipP90": [
+       30.219,
+       38.263,
+       45.179,
+       39.687,
+       27.537
+      ],
+      "pooledTipP90": 36.358
+     },
+     {
+      "seed": 220085,
+      "family": "sparse",
+      "tipP90": [
+       33.019,
+       46.573,
+       49.123,
+       60.265,
+       33.261
+      ],
+      "pooledTipP90": 45.157
+     },
+     {
+      "seed": 220086,
+      "family": "structured",
+      "tipP90": [
+       30.948,
+       44.454,
+       71.732,
+       27.941,
+       19.221
+      ],
+      "pooledTipP90": 36.686
+     },
+     {
+      "seed": 220087,
+      "family": "random",
+      "tipP90": [
+       27.953,
+       50.066,
+       48.547,
+       73.4,
+       39.614
+      ],
+      "pooledTipP90": 50.138
+     },
+     {
+      "seed": 220088,
+      "family": "sparse",
+      "tipP90": [
+       21.412,
+       36.282,
+       63.451,
+       47.2,
+       34.713
+      ],
+      "pooledTipP90": 46.51
+     },
+     {
+      "seed": 220089,
+      "family": "structured",
+      "tipP90": [
+       17.534,
+       25.193,
+       30.919,
+       19.213,
+       18.635
+      ],
+      "pooledTipP90": 22.637
+     },
+     {
+      "seed": 220090,
+      "family": "random",
+      "tipP90": [
+       21.867,
+       37.452,
+       43.667,
+       39.238,
+       30.242
+      ],
+      "pooledTipP90": 34.787
+     },
+     {
+      "seed": 220091,
+      "family": "sparse",
+      "tipP90": [
+       39.618,
+       47.084,
+       53.226,
+       44.675,
+       35.478
+      ],
+      "pooledTipP90": 44.076
+     },
+     {
+      "seed": 220092,
+      "family": "structured",
+      "tipP90": [
+       24.604,
+       50.897,
+       55.922,
+       32.153,
+       21.829
+      ],
+      "pooledTipP90": 34.996
+     },
+     {
+      "seed": 220093,
+      "family": "random",
+      "tipP90": [
+       32.083,
+       41.888,
+       58.183,
+       62.332,
+       33.866
+      ],
+      "pooledTipP90": 45.794
+     },
+     {
+      "seed": 220094,
+      "family": "sparse",
+      "tipP90": [
+       36.004,
+       51.847,
+       70.016,
+       44.542,
+       39.762
+      ],
+      "pooledTipP90": 47.79
+     },
+     {
+      "seed": 220095,
+      "family": "structured",
+      "tipP90": [
+       20.408,
+       37.011,
+       36.904,
+       23.64,
+       17.799
+      ],
+      "pooledTipP90": 27.723
+     },
+     {
+      "seed": 220096,
+      "family": "random",
+      "tipP90": [
+       21.884,
+       34.544,
+       40.632,
+       33.79,
+       29.617
+      ],
+      "pooledTipP90": 32.313
+     },
+     {
+      "seed": 220097,
+      "family": "sparse",
+      "tipP90": [
+       28.083,
+       58.904,
+       66.791,
+       46.769,
+       30.467
+      ],
+      "pooledTipP90": 47.106
+     },
+     {
+      "seed": 220098,
+      "family": "structured",
+      "tipP90": [
+       20.297,
+       31.38,
+       33.05,
+       27.626,
+       19.39
+      ],
+      "pooledTipP90": 26.777
+     },
+     {
+      "seed": 220099,
+      "family": "random",
+      "tipP90": [
+       24.555,
+       38.713,
+       37.699,
+       36.168,
+       23.977
+      ],
+      "pooledTipP90": 33.902
+     },
+     {
+      "seed": 220100,
+      "family": "sparse",
+      "tipP90": [
+       34.249,
+       47.159,
+       48.124,
+       54.026,
+       28.073
+      ],
+      "pooledTipP90": 44.186
+     },
+     {
+      "seed": 220101,
+      "family": "structured",
+      "tipP90": [
+       19.745,
+       32.158,
+       42.397,
+       21.921,
+       15.694
+      ],
+      "pooledTipP90": 25.027
+     },
+     {
+      "seed": 220102,
+      "family": "random",
+      "tipP90": [
+       21.734,
+       48.611,
+       40.452,
+       37.969,
+       25.52
+      ],
+      "pooledTipP90": 35.933
+     },
+     {
+      "seed": 220103,
+      "family": "sparse",
+      "tipP90": [
+       27.053,
+       32.055,
+       58.751,
+       58.771,
+       33.876
+      ],
+      "pooledTipP90": 44.283
+     },
+     {
+      "seed": 220104,
+      "family": "structured",
+      "tipP90": [
+       20.377,
+       25.73,
+       29.44,
+       25.324,
+       16.929
+      ],
+      "pooledTipP90": 23.919
+     },
+     {
+      "seed": 220105,
+      "family": "random",
+      "tipP90": [
+       36.11,
+       46.491,
+       65.069,
+       58.498,
+       34.598
+      ],
+      "pooledTipP90": 47.895
+     },
+     {
+      "seed": 220106,
+      "family": "sparse",
+      "tipP90": [
+       30.381,
+       58.864,
+       47.839,
+       48.771,
+       18.365
+      ],
+      "pooledTipP90": 45.586
+     },
+     {
+      "seed": 220107,
+      "family": "structured",
+      "tipP90": [
+       23.712,
+       40.737,
+       55.612,
+       21.427,
+       18.356
+      ],
+      "pooledTipP90": 31.46
+     },
+     {
+      "seed": 220108,
+      "family": "random",
+      "tipP90": [
+       21.549,
+       39.308,
+       43.846,
+       44.055,
+       35.996
+      ],
+      "pooledTipP90": 37.044
+     },
+     {
+      "seed": 220109,
+      "family": "sparse",
+      "tipP90": [
+       30.475,
+       48.35,
+       69.842,
+       56.354,
+       36.309
+      ],
+      "pooledTipP90": 51.898
+     },
+     {
+      "seed": 220110,
+      "family": "structured",
+      "tipP90": [
+       28.56,
+       40.109,
+       42.041,
+       25.282,
+       16.701
+      ],
+      "pooledTipP90": 32.239
+     },
+     {
+      "seed": 220111,
+      "family": "random",
+      "tipP90": [
+       22.089,
+       41.251,
+       42.556,
+       43.183,
+       26.066
+      ],
+      "pooledTipP90": 36.756
+     },
+     {
+      "seed": 220112,
+      "family": "sparse",
+      "tipP90": [
+       43.857,
+       55.24,
+       70.927,
+       53.75,
+       23.629
+      ],
+      "pooledTipP90": 55.897
+     },
+     {
+      "seed": 220113,
+      "family": "structured",
+      "tipP90": [
+       15.351,
+       30.571,
+       35.873,
+       21.114,
+       17.502
+      ],
+      "pooledTipP90": 24.131
+     },
+     {
+      "seed": 220114,
+      "family": "random",
+      "tipP90": [
+       27.649,
+       35.849,
+       54.606,
+       60.371,
+       31.065
+      ],
+      "pooledTipP90": 47.715
+     },
+     {
+      "seed": 220115,
+      "family": "sparse",
+      "tipP90": [
+       30.604,
+       59.227,
+       62.485,
+       42.339,
+       37.01
+      ],
+      "pooledTipP90": 47.025
+     },
+     {
+      "seed": 220116,
+      "family": "structured",
+      "tipP90": [
+       23.923,
+       41.978,
+       32.979,
+       31.099,
+       16.547
+      ],
+      "pooledTipP90": 29.414
+     },
+     {
+      "seed": 220117,
+      "family": "random",
+      "tipP90": [
+       40.294,
+       65.969,
+       56.113,
+       58.927,
+       33.74
+      ],
+      "pooledTipP90": 52.564
+     },
+     {
+      "seed": 220118,
+      "family": "sparse",
+      "tipP90": [
+       30.101,
+       47.605,
+       79.033,
+       59.718,
+       28.07
+      ],
+      "pooledTipP90": 59.362
+     },
+     {
+      "seed": 220119,
+      "family": "structured",
+      "tipP90": [
+       14.427,
+       25.01,
+       22.738,
+       18.731,
+       14.476
+      ],
+      "pooledTipP90": 19.832
+     },
+     {
+      "seed": 220120,
+      "family": "random",
+      "tipP90": [
+       31.509,
+       49.347,
+       63.261,
+       48.288,
+       26.97
+      ],
+      "pooledTipP90": 47.395
+     },
+     {
+      "seed": 220121,
+      "family": "sparse",
+      "tipP90": [
+       24.904,
+       51.277,
+       56.409,
+       50.063,
+       30.647
+      ],
+      "pooledTipP90": 48.167
+     },
+     {
+      "seed": 220122,
+      "family": "structured",
+      "tipP90": [
+       16.518,
+       35.488,
+       29.255,
+       22.052,
+       21.07
+      ],
+      "pooledTipP90": 23.533
+     },
+     {
+      "seed": 220123,
+      "family": "random",
+      "tipP90": [
+       28.097,
+       43.698,
+       43.283,
+       40.577,
+       24.626
+      ],
+      "pooledTipP90": 38.757
+     },
+     {
+      "seed": 220124,
+      "family": "sparse",
+      "tipP90": [
+       36.936,
+       51.128,
+       59.045,
+       70.333,
+       31.981
+      ],
+      "pooledTipP90": 51.495
+     },
+     {
+      "seed": 220125,
+      "family": "structured",
+      "tipP90": [
+       16.77,
+       31.709,
+       42.952,
+       20.872,
+       14.56
+      ],
+      "pooledTipP90": 25.157
+     },
+     {
+      "seed": 220126,
+      "family": "random",
+      "tipP90": [
+       23.358,
+       40.781,
+       42.372,
+       45.396,
+       35.865
+      ],
+      "pooledTipP90": 38.988
+     },
+     {
+      "seed": 220127,
+      "family": "sparse",
+      "tipP90": [
+       23.238,
+       64.174,
+       60.343,
+       74.558,
+       61.496
+      ],
+      "pooledTipP90": 61.023
+     },
+     {
+      "seed": 220128,
+      "family": "structured",
+      "tipP90": [
+       24.409,
+       27.367,
+       31.253,
+       38.445,
+       24.961
+      ],
+      "pooledTipP90": 28.991
+     },
+     {
+      "seed": 220129,
+      "family": "random",
+      "tipP90": [
+       24.795,
+       35.137,
+       33.817,
+       34.855,
+       34.987
+      ],
+      "pooledTipP90": 32.633
+     },
+     {
+      "seed": 220130,
+      "family": "sparse",
+      "tipP90": [
+       27.767,
+       60.396,
+       52.289,
+       50.033,
+       30.479
+      ],
+      "pooledTipP90": 49.301
+     },
+     {
+      "seed": 220131,
+      "family": "structured",
+      "tipP90": [
+       18.658,
+       46.599,
+       52.615,
+       27.403,
+       20.771
+      ],
+      "pooledTipP90": 29.786
+     },
+     {
+      "seed": 220132,
+      "family": "random",
+      "tipP90": [
+       29.78,
+       50.54,
+       63.137,
+       67.278,
+       37.251
+      ],
+      "pooledTipP90": 52.223
+     },
+     {
+      "seed": 220133,
+      "family": "sparse",
+      "tipP90": [
+       41.966,
+       57.716,
+       52.331,
+       55.593,
+       45.757
+      ],
+      "pooledTipP90": 50.177
+     },
+     {
+      "seed": 220134,
+      "family": "structured",
+      "tipP90": [
+       22.587,
+       50.881,
+       40.428,
+       26.29,
+       18.718
+      ],
+      "pooledTipP90": 32.59
+     },
+     {
+      "seed": 220135,
+      "family": "random",
+      "tipP90": [
+       23.948,
+       39.747,
+       54.369,
+       52.432,
+       29.376
+      ],
+      "pooledTipP90": 44.36
+     },
+     {
+      "seed": 220136,
+      "family": "sparse",
+      "tipP90": [
+       33.73,
+       57.034,
+       74.153,
+       67.124,
+       39.33
+      ],
+      "pooledTipP90": 58.46
+     },
+     {
+      "seed": 220137,
+      "family": "structured",
+      "tipP90": [
+       23.748,
+       53.541,
+       47.373,
+       33.913,
+       22.424
+      ],
+      "pooledTipP90": 30.805
+     },
+     {
+      "seed": 220138,
+      "family": "random",
+      "tipP90": [
+       23.289,
+       38.612,
+       39.725,
+       37.9,
+       24.329
+      ],
+      "pooledTipP90": 33.98
+     },
+     {
+      "seed": 220139,
+      "family": "sparse",
+      "tipP90": [
+       36.824,
+       45.461,
+       74.97,
+       57.733,
+       27.082
+      ],
+      "pooledTipP90": 50.311
+     },
+     {
+      "seed": 220140,
+      "family": "structured",
+      "tipP90": [
+       20.643,
+       50.781,
+       51.407,
+       23.202,
+       19.556
+      ],
+      "pooledTipP90": 30.649
+     },
+     {
+      "seed": 220141,
+      "family": "random",
+      "tipP90": [
+       33.574,
+       40.527,
+       56.52,
+       56.221,
+       30.14
+      ],
+      "pooledTipP90": 44.591
+     },
+     {
+      "seed": 220142,
+      "family": "sparse",
+      "tipP90": [
+       27.395,
+       43.93,
+       58.805,
+       44.336,
+       29.821
+      ],
+      "pooledTipP90": 44.944
+     },
+     {
+      "seed": 220143,
+      "family": "structured",
+      "tipP90": [
+       27.309,
+       36.783,
+       39.608,
+       27.038,
+       21.328
+      ],
+      "pooledTipP90": 28.979
+     },
+     {
+      "seed": 220144,
+      "family": "random",
+      "tipP90": [
+       25.591,
+       44.882,
+       41.116,
+       38.296,
+       27.174
+      ],
+      "pooledTipP90": 36.569
+     },
+     {
+      "seed": 220145,
+      "family": "sparse",
+      "tipP90": [
+       40.039,
+       56.052,
+       48.718,
+       37.676,
+       30.961
+      ],
+      "pooledTipP90": 44.968
+     },
+     {
+      "seed": 220146,
+      "family": "structured",
+      "tipP90": [
+       28.061,
+       55.293,
+       58.817,
+       24.597,
+       22.122
+      ],
+      "pooledTipP90": 35.109
+     },
+     {
+      "seed": 220147,
+      "family": "random",
+      "tipP90": [
+       23.904,
+       45.127,
+       48.176,
+       58.339,
+       30.648
+      ],
+      "pooledTipP90": 43.552
+     },
+     {
+      "seed": 220148,
+      "family": "sparse",
+      "tipP90": [
+       29.841,
+       36.173,
+       59.016,
+       55.477,
+       37.836
+      ],
+      "pooledTipP90": 42.417
+     },
+     {
+      "seed": 220149,
+      "family": "structured",
+      "tipP90": [
+       20.074,
+       26.572,
+       36.73,
+       24.741,
+       19.797
+      ],
+      "pooledTipP90": 25.231
+     },
+     {
+      "seed": 220150,
+      "family": "random",
+      "tipP90": [
+       31.05,
+       43.15,
+       59.045,
+       73.824,
+       36.973
+      ],
+      "pooledTipP90": 49.934
+     },
+     {
+      "seed": 220151,
+      "family": "sparse",
+      "tipP90": [
+       30.931,
+       41.68,
+       91.968,
+       58.532,
+       29.561
+      ],
+      "pooledTipP90": 51.286
+     }
+    ],
+    "mix": [
+     {
+      "seed": 220000,
+      "family": "random",
+      "tipP90": [
+       32.502,
+       43.196,
+       80.43,
+       79.989,
+       30.95
+      ],
+      "pooledTipP90": 57.369
+     },
+     {
+      "seed": 220001,
+      "family": "sparse",
+      "tipP90": [
+       28.021,
+       54.889,
+       54.375,
+       71.167,
+       20.962
+      ],
+      "pooledTipP90": 52.101
+     },
+     {
+      "seed": 220002,
+      "family": "structured",
+      "tipP90": [
+       19.446,
+       36.753,
+       40.547,
+       28.559,
+       21.656
+      ],
+      "pooledTipP90": 29.205
+     },
+     {
+      "seed": 220003,
+      "family": "random",
+      "tipP90": [
+       27.803,
+       40.548,
+       42.328,
+       39.376,
+       24.095
+      ],
+      "pooledTipP90": 33.053
+     },
+     {
+      "seed": 220004,
+      "family": "sparse",
+      "tipP90": [
+       23.717,
+       51.41,
+       73.564,
+       52.408,
+       29.965
+      ],
+      "pooledTipP90": 48.999
+     },
+     {
+      "seed": 220005,
+      "family": "structured",
+      "tipP90": [
+       14.019,
+       23.225,
+       34.842,
+       21.292,
+       13.891
+      ],
+      "pooledTipP90": 19.944
+     },
+     {
+      "seed": 220006,
+      "family": "random",
+      "tipP90": [
+       31.745,
+       38.874,
+       62.537,
+       59.749,
+       32.26
+      ],
+      "pooledTipP90": 46.108
+     },
+     {
+      "seed": 220007,
+      "family": "sparse",
+      "tipP90": [
+       22.545,
+       55.162,
+       65.842,
+       53.676,
+       31.154
+      ],
+      "pooledTipP90": 52.179
+     },
+     {
+      "seed": 220008,
+      "family": "structured",
+      "tipP90": [
+       27.718,
+       27.829,
+       27.399,
+       20.314,
+       20.853
+      ],
+      "pooledTipP90": 24.378
+     },
+     {
+      "seed": 220009,
+      "family": "random",
+      "tipP90": [
+       24.281,
+       33.264,
+       36.8,
+       32.408,
+       20.489
+      ],
+      "pooledTipP90": 30.069
+     },
+     {
+      "seed": 220010,
+      "family": "sparse",
+      "tipP90": [
+       21.313,
+       39.401,
+       74.295,
+       37.482,
+       25.275
+      ],
+      "pooledTipP90": 45.849
+     },
+     {
+      "seed": 220011,
+      "family": "structured",
+      "tipP90": [
+       19.958,
+       43.415,
+       59.787,
+       28.844,
+       20.702
+      ],
+      "pooledTipP90": 29.363
+     },
+     {
+      "seed": 220012,
+      "family": "random",
+      "tipP90": [
+       16.92,
+       37.228,
+       38.408,
+       34.865,
+       23.068
+      ],
+      "pooledTipP90": 29.744
+     },
+     {
+      "seed": 220013,
+      "family": "sparse",
+      "tipP90": [
+       39.677,
+       54.946,
+       63.293,
+       54.64,
+       32.594
+      ],
+      "pooledTipP90": 50.204
+     },
+     {
+      "seed": 220014,
+      "family": "structured",
+      "tipP90": [
+       17.755,
+       31.415,
+       23.827,
+       13.758,
+       9.974
+      ],
+      "pooledTipP90": 18.655
+     },
+     {
+      "seed": 220015,
+      "family": "random",
+      "tipP90": [
+       19.142,
+       33.815,
+       31.905,
+       29.618,
+       19.77
+      ],
+      "pooledTipP90": 26.971
+     },
+     {
+      "seed": 220016,
+      "family": "sparse",
+      "tipP90": [
+       20.306,
+       36.466,
+       43.853,
+       56.912,
+       31.552
+      ],
+      "pooledTipP90": 36.987
+     },
+     {
+      "seed": 220017,
+      "family": "structured",
+      "tipP90": [
+       18.145,
+       22.349,
+       27.869,
+       22.4,
+       14.414
+      ],
+      "pooledTipP90": 21.346
+     },
+     {
+      "seed": 220018,
+      "family": "random",
+      "tipP90": [
+       17.348,
+       29.148,
+       37.019,
+       33.358,
+       20.717
+      ],
+      "pooledTipP90": 28.704
+     },
+     {
+      "seed": 220019,
+      "family": "sparse",
+      "tipP90": [
+       25.57,
+       46.151,
+       47.931,
+       60.461,
+       24.3
+      ],
+      "pooledTipP90": 45.546
+     },
+     {
+      "seed": 220020,
+      "family": "structured",
+      "tipP90": [
+       17.147,
+       28.095,
+       33.389,
+       23.426,
+       14.711
+      ],
+      "pooledTipP90": 25.093
+     },
+     {
+      "seed": 220021,
+      "family": "random",
+      "tipP90": [
+       26.663,
+       46.356,
+       40.911,
+       36.206,
+       27.972
+      ],
+      "pooledTipP90": 36.679
+     },
+     {
+      "seed": 220022,
+      "family": "sparse",
+      "tipP90": [
+       20.109,
+       37.303,
+       53.667,
+       37.268,
+       27.438
+      ],
+      "pooledTipP90": 39.486
+     },
+     {
+      "seed": 220023,
+      "family": "structured",
+      "tipP90": [
+       20.667,
+       29.094,
+       30.404,
+       19.598,
+       16.404
+      ],
+      "pooledTipP90": 22.014
+     },
+     {
+      "seed": 220024,
+      "family": "random",
+      "tipP90": [
+       24.664,
+       38.368,
+       34.141,
+       27.708,
+       24.01
+      ],
+      "pooledTipP90": 29.717
+     },
+     {
+      "seed": 220025,
+      "family": "sparse",
+      "tipP90": [
+       19.469,
+       45.357,
+       62.437,
+       53.743,
+       25.318
+      ],
+      "pooledTipP90": 43.237
+     },
+     {
+      "seed": 220026,
+      "family": "structured",
+      "tipP90": [
+       24.648,
+       33.791,
+       33.839,
+       19.208,
+       10.493
+      ],
+      "pooledTipP90": 24.767
+     },
+     {
+      "seed": 220027,
+      "family": "random",
+      "tipP90": [
+       22.712,
+       38.163,
+       38.05,
+       34.135,
+       21.167
+      ],
+      "pooledTipP90": 31.913
+     },
+     {
+      "seed": 220028,
+      "family": "sparse",
+      "tipP90": [
+       17.907,
+       52.852,
+       55.029,
+       42.398,
+       26.124
+      ],
+      "pooledTipP90": 42.009
+     },
+     {
+      "seed": 220029,
+      "family": "structured",
+      "tipP90": [
+       32.215,
+       40.042,
+       42.164,
+       20.919,
+       15.777
+      ],
+      "pooledTipP90": 28.622
+     },
+     {
+      "seed": 220030,
+      "family": "random",
+      "tipP90": [
+       18.358,
+       29.081,
+       37.99,
+       38.413,
+       31.232
+      ],
+      "pooledTipP90": 33.081
+     },
+     {
+      "seed": 220031,
+      "family": "sparse",
+      "tipP90": [
+       33.047,
+       72.703,
+       58.414,
+       70.152,
+       32.575
+      ],
+      "pooledTipP90": 61.081
+     },
+     {
+      "seed": 220032,
+      "family": "structured",
+      "tipP90": [
+       16.711,
+       26.281,
+       38.543,
+       24.148,
+       15.571
+      ],
+      "pooledTipP90": 22.986
+     },
+     {
+      "seed": 220033,
+      "family": "random",
+      "tipP90": [
+       21.154,
+       36.769,
+       37.761,
+       26.614,
+       22.485
+      ],
+      "pooledTipP90": 29.587
+     },
+     {
+      "seed": 220034,
+      "family": "sparse",
+      "tipP90": [
+       29.402,
+       38.276,
+       55.025,
+       37.636,
+       21.739
+      ],
+      "pooledTipP90": 38.29
+     },
+     {
+      "seed": 220035,
+      "family": "structured",
+      "tipP90": [
+       16.089,
+       33.144,
+       34.688,
+       17.251,
+       14.346
+      ],
+      "pooledTipP90": 24.529
+     },
+     {
+      "seed": 220036,
+      "family": "random",
+      "tipP90": [
+       17.961,
+       33.201,
+       36.149,
+       32.343,
+       24.11
+      ],
+      "pooledTipP90": 28.654
+     },
+     {
+      "seed": 220037,
+      "family": "sparse",
+      "tipP90": [
+       26.677,
+       44.099,
+       59.508,
+       61.603,
+       24.547
+      ],
+      "pooledTipP90": 52.13
+     },
+     {
+      "seed": 220038,
+      "family": "structured",
+      "tipP90": [
+       22.444,
+       24.339,
+       21.885,
+       20.02,
+       13.702
+      ],
+      "pooledTipP90": 20.883
+     },
+     {
+      "seed": 220039,
+      "family": "random",
+      "tipP90": [
+       27.499,
+       50.411,
+       50.735,
+       55.59,
+       36.814
+      ],
+      "pooledTipP90": 46.075
+     },
+     {
+      "seed": 220040,
+      "family": "sparse",
+      "tipP90": [
+       28.548,
+       40.112,
+       47.111,
+       49.559,
+       20.581
+      ],
+      "pooledTipP90": 42.367
+     },
+     {
+      "seed": 220041,
+      "family": "structured",
+      "tipP90": [
+       14.474,
+       18.219,
+       26.757,
+       21.383,
+       14.988
+      ],
+      "pooledTipP90": 19.192
+     },
+     {
+      "seed": 220042,
+      "family": "random",
+      "tipP90": [
+       23.982,
+       40.497,
+       43.148,
+       39.682,
+       22.718
+      ],
+      "pooledTipP90": 35.442
+     },
+     {
+      "seed": 220043,
+      "family": "sparse",
+      "tipP90": [
+       26.964,
+       49.344,
+       53.288,
+       62.482,
+       33.88
+      ],
+      "pooledTipP90": 49.433
+     },
+     {
+      "seed": 220044,
+      "family": "structured",
+      "tipP90": [
+       16.814,
+       54.149,
+       53.564,
+       26.757,
+       15.664
+      ],
+      "pooledTipP90": 28.287
+     },
+     {
+      "seed": 220045,
+      "family": "random",
+      "tipP90": [
+       21.599,
+       40.739,
+       38.669,
+       40.066,
+       30.414
+      ],
+      "pooledTipP90": 35.281
+     },
+     {
+      "seed": 220046,
+      "family": "sparse",
+      "tipP90": [
+       27.285,
+       39.13,
+       60.326,
+       47.616,
+       36.986
+      ],
+      "pooledTipP90": 45.462
+     },
+     {
+      "seed": 220047,
+      "family": "structured",
+      "tipP90": [
+       18.429,
+       28.245,
+       27.121,
+       21.382,
+       13.743
+      ],
+      "pooledTipP90": 22.612
+     },
+     {
+      "seed": 220048,
+      "family": "random",
+      "tipP90": [
+       14.828,
+       29.498,
+       34.086,
+       31.045,
+       22.701
+      ],
+      "pooledTipP90": 27.922
+     },
+     {
+      "seed": 220049,
+      "family": "sparse",
+      "tipP90": [
+       29,
+       35.715,
+       56.723,
+       55.581,
+       38.396
+      ],
+      "pooledTipP90": 45.839
+     },
+     {
+      "seed": 220050,
+      "family": "structured",
+      "tipP90": [
+       27.754,
+       40.196,
+       40.829,
+       28.234,
+       20.121
+      ],
+      "pooledTipP90": 29.515
+     },
+     {
+      "seed": 220051,
+      "family": "random",
+      "tipP90": [
+       25.195,
+       44.518,
+       55.333,
+       56.344,
+       31.102
+      ],
+      "pooledTipP90": 45.382
+     },
+     {
+      "seed": 220052,
+      "family": "sparse",
+      "tipP90": [
+       33.533,
+       33.441,
+       66.269,
+       48.753,
+       22.308
+      ],
+      "pooledTipP90": 43.471
+     },
+     {
+      "seed": 220053,
+      "family": "structured",
+      "tipP90": [
+       13.347,
+       20.735,
+       24.485,
+       19.455,
+       12.453
+      ],
+      "pooledTipP90": 18.621
+     },
+     {
+      "seed": 220054,
+      "family": "random",
+      "tipP90": [
+       27.301,
+       36.77,
+       36.508,
+       39.613,
+       22.117
+      ],
+      "pooledTipP90": 32.348
+     },
+     {
+      "seed": 220055,
+      "family": "sparse",
+      "tipP90": [
+       26.522,
+       47.261,
+       54.759,
+       66.54,
+       46.453
+      ],
+      "pooledTipP90": 49.525
+     },
+     {
+      "seed": 220056,
+      "family": "structured",
+      "tipP90": [
+       16.068,
+       40.22,
+       34.31,
+       23.796,
+       18.672
+      ],
+      "pooledTipP90": 24.879
+     },
+     {
+      "seed": 220057,
+      "family": "random",
+      "tipP90": [
+       19.467,
+       31.956,
+       37.956,
+       32.788,
+       28.604
+      ],
+      "pooledTipP90": 30.821
+     },
+     {
+      "seed": 220058,
+      "family": "sparse",
+      "tipP90": [
+       29.668,
+       46.378,
+       64.959,
+       63.257,
+       19.551
+      ],
+      "pooledTipP90": 50.283
+     },
+     {
+      "seed": 220059,
+      "family": "structured",
+      "tipP90": [
+       15,
+       32.178,
+       36.184,
+       19.062,
+       18.637
+      ],
+      "pooledTipP90": 22.772
+     },
+     {
+      "seed": 220060,
+      "family": "random",
+      "tipP90": [
+       15.503,
+       29.449,
+       28.374,
+       24.196,
+       19.214
+      ],
+      "pooledTipP90": 25.015
+     },
+     {
+      "seed": 220061,
+      "family": "sparse",
+      "tipP90": [
+       23.462,
+       34.928,
+       50.722,
+       48.439,
+       32.428
+      ],
+      "pooledTipP90": 40.395
+     },
+     {
+      "seed": 220062,
+      "family": "structured",
+      "tipP90": [
+       16.602,
+       26.063,
+       25.404,
+       20.484,
+       19.58
+      ],
+      "pooledTipP90": 21.676
+     },
+     {
+      "seed": 220063,
+      "family": "random",
+      "tipP90": [
+       24.015,
+       41.213,
+       45.33,
+       49.039,
+       31.208
+      ],
+      "pooledTipP90": 40.364
+     },
+     {
+      "seed": 220064,
+      "family": "sparse",
+      "tipP90": [
+       29.709,
+       31.18,
+       52.502,
+       56.248,
+       35.022
+      ],
+      "pooledTipP90": 43.18
+     },
+     {
+      "seed": 220065,
+      "family": "structured",
+      "tipP90": [
+       21.782,
+       26.271,
+       38.649,
+       14.084,
+       12.124
+      ],
+      "pooledTipP90": 21.246
+     },
+     {
+      "seed": 220066,
+      "family": "random",
+      "tipP90": [
+       34.511,
+       50.988,
+       53.153,
+       53.917,
+       41.399
+      ],
+      "pooledTipP90": 48.936
+     },
+     {
+      "seed": 220067,
+      "family": "sparse",
+      "tipP90": [
+       29.865,
+       50.124,
+       50.09,
+       43.353,
+       18.094
+      ],
+      "pooledTipP90": 44.053
+     },
+     {
+      "seed": 220068,
+      "family": "structured",
+      "tipP90": [
+       18.108,
+       26.264,
+       31.815,
+       19.236,
+       15.11
+      ],
+      "pooledTipP90": 21.976
+     },
+     {
+      "seed": 220069,
+      "family": "random",
+      "tipP90": [
+       19.628,
+       32.336,
+       30.979,
+       32.886,
+       20.69
+      ],
+      "pooledTipP90": 29.178
+     },
+     {
+      "seed": 220070,
+      "family": "sparse",
+      "tipP90": [
+       32.729,
+       36.297,
+       53.751,
+       50.509,
+       27.02
+      ],
+      "pooledTipP90": 41.314
+     },
+     {
+      "seed": 220071,
+      "family": "structured",
+      "tipP90": [
+       16.388,
+       18.35,
+       31.02,
+       18.235,
+       13.59
+      ],
+      "pooledTipP90": 19.039
+     },
+     {
+      "seed": 220072,
+      "family": "random",
+      "tipP90": [
+       18.891,
+       30.277,
+       38.643,
+       35.361,
+       27.202
+      ],
+      "pooledTipP90": 30.251
+     },
+     {
+      "seed": 220073,
+      "family": "sparse",
+      "tipP90": [
+       25.584,
+       38.476,
+       70.422,
+       51.507,
+       39.985
+      ],
+      "pooledTipP90": 48.982
+     },
+     {
+      "seed": 220074,
+      "family": "structured",
+      "tipP90": [
+       20.52,
+       32.916,
+       32.465,
+       29.585,
+       19.513
+      ],
+      "pooledTipP90": 28.292
+     },
+     {
+      "seed": 220075,
+      "family": "random",
+      "tipP90": [
+       16.774,
+       40.838,
+       34.015,
+       29.77,
+       23.163
+      ],
+      "pooledTipP90": 30.884
+     },
+     {
+      "seed": 220076,
+      "family": "sparse",
+      "tipP90": [
+       26.976,
+       37.996,
+       51.038,
+       56.195,
+       22.437
+      ],
+      "pooledTipP90": 40.343
+     },
+     {
+      "seed": 220077,
+      "family": "structured",
+      "tipP90": [
+       20.445,
+       21.082,
+       19.044,
+       18.293,
+       11.684
+      ],
+      "pooledTipP90": 17.556
+     },
+     {
+      "seed": 220078,
+      "family": "random",
+      "tipP90": [
+       25.369,
+       41.264,
+       55.498,
+       55.142,
+       24.98
+      ],
+      "pooledTipP90": 42.445
+     },
+     {
+      "seed": 220079,
+      "family": "sparse",
+      "tipP90": [
+       25.1,
+       37.335,
+       60.05,
+       49.83,
+       30.144
+      ],
+      "pooledTipP90": 43.08
+     },
+     {
+      "seed": 220080,
+      "family": "structured",
+      "tipP90": [
+       15.047,
+       22.164,
+       29.91,
+       27.885,
+       16.836
+      ],
+      "pooledTipP90": 21.622
+     },
+     {
+      "seed": 220081,
+      "family": "random",
+      "tipP90": [
+       29.414,
+       48.514,
+       57.09,
+       58.597,
+       35.563
+      ],
+      "pooledTipP90": 49.277
+     },
+     {
+      "seed": 220082,
+      "family": "sparse",
+      "tipP90": [
+       35.851,
+       48.022,
+       53.524,
+       47.473,
+       29.999
+      ],
+      "pooledTipP90": 45.551
+     },
+     {
+      "seed": 220083,
+      "family": "structured",
+      "tipP90": [
+       18.033,
+       41.557,
+       38.545,
+       20.467,
+       18.109
+      ],
+      "pooledTipP90": 25.94
+     },
+     {
+      "seed": 220084,
+      "family": "random",
+      "tipP90": [
+       21.334,
+       30.46,
+       37.109,
+       34.195,
+       21.851
+      ],
+      "pooledTipP90": 28.729
+     },
+     {
+      "seed": 220085,
+      "family": "sparse",
+      "tipP90": [
+       37.222,
+       40.475,
+       45.584,
+       50.63,
+       29.98
+      ],
+      "pooledTipP90": 40.831
+     },
+     {
+      "seed": 220086,
+      "family": "structured",
+      "tipP90": [
+       21.163,
+       32.355,
+       35.665,
+       17.517,
+       11.322
+      ],
+      "pooledTipP90": 21.198
+     },
+     {
+      "seed": 220087,
+      "family": "random",
+      "tipP90": [
+       29.766,
+       47.655,
+       42.394,
+       68.896,
+       33.714
+      ],
+      "pooledTipP90": 43.106
+     },
+     {
+      "seed": 220088,
+      "family": "sparse",
+      "tipP90": [
+       26.595,
+       37.924,
+       65.677,
+       44.743,
+       30.576
+      ],
+      "pooledTipP90": 45.095
+     },
+     {
+      "seed": 220089,
+      "family": "structured",
+      "tipP90": [
+       15.715,
+       18.951,
+       25.104,
+       18.546,
+       18.954
+      ],
+      "pooledTipP90": 19.163
+     },
+     {
+      "seed": 220090,
+      "family": "random",
+      "tipP90": [
+       19.976,
+       36.504,
+       33.818,
+       31.819,
+       27.135
+      ],
+      "pooledTipP90": 30.136
+     },
+     {
+      "seed": 220091,
+      "family": "sparse",
+      "tipP90": [
+       45.434,
+       39.35,
+       54.652,
+       50.139,
+       37.53
+      ],
+      "pooledTipP90": 47.331
+     },
+     {
+      "seed": 220092,
+      "family": "structured",
+      "tipP90": [
+       21.317,
+       35.967,
+       36.498,
+       28.309,
+       14.765
+      ],
+      "pooledTipP90": 28.13
+     },
+     {
+      "seed": 220093,
+      "family": "random",
+      "tipP90": [
+       30.202,
+       39.106,
+       57.831,
+       54.349,
+       34.237
+      ],
+      "pooledTipP90": 44.417
+     },
+     {
+      "seed": 220094,
+      "family": "sparse",
+      "tipP90": [
+       38.02,
+       55.561,
+       66.616,
+       42.112,
+       35.711
+      ],
+      "pooledTipP90": 48.643
+     },
+     {
+      "seed": 220095,
+      "family": "structured",
+      "tipP90": [
+       15.945,
+       32.606,
+       33.781,
+       20.578,
+       14.464
+      ],
+      "pooledTipP90": 25.487
+     },
+     {
+      "seed": 220096,
+      "family": "random",
+      "tipP90": [
+       16.881,
+       31.127,
+       34.504,
+       29.883,
+       25.833
+      ],
+      "pooledTipP90": 27.66
+     },
+     {
+      "seed": 220097,
+      "family": "sparse",
+      "tipP90": [
+       26.023,
+       57.122,
+       64.407,
+       49.369,
+       33.801
+      ],
+      "pooledTipP90": 47.547
+     },
+     {
+      "seed": 220098,
+      "family": "structured",
+      "tipP90": [
+       20.437,
+       19.394,
+       23.405,
+       20.662,
+       11.535
+      ],
+      "pooledTipP90": 20.181
+     },
+     {
+      "seed": 220099,
+      "family": "random",
+      "tipP90": [
+       19.413,
+       35.745,
+       39.818,
+       35.364,
+       22.858
+      ],
+      "pooledTipP90": 31.538
+     },
+     {
+      "seed": 220100,
+      "family": "sparse",
+      "tipP90": [
+       35.781,
+       40.941,
+       48.605,
+       62.153,
+       25.395
+      ],
+      "pooledTipP90": 41.732
+     },
+     {
+      "seed": 220101,
+      "family": "structured",
+      "tipP90": [
+       17.776,
+       26.633,
+       34.105,
+       21.011,
+       12.048
+      ],
+      "pooledTipP90": 22.075
+     },
+     {
+      "seed": 220102,
+      "family": "random",
+      "tipP90": [
+       20.714,
+       45.927,
+       37.736,
+       35.601,
+       22.677
+      ],
+      "pooledTipP90": 32.666
+     },
+     {
+      "seed": 220103,
+      "family": "sparse",
+      "tipP90": [
+       25.902,
+       34.535,
+       53.804,
+       54.953,
+       37.106
+      ],
+      "pooledTipP90": 44.974
+     },
+     {
+      "seed": 220104,
+      "family": "structured",
+      "tipP90": [
+       23.406,
+       25.692,
+       33.068,
+       28.216,
+       17.244
+      ],
+      "pooledTipP90": 25.562
+     },
+     {
+      "seed": 220105,
+      "family": "random",
+      "tipP90": [
+       33.206,
+       55.323,
+       58.76,
+       60.575,
+       27.35
+      ],
+      "pooledTipP90": 51.845
+     },
+     {
+      "seed": 220106,
+      "family": "sparse",
+      "tipP90": [
+       32.086,
+       55.813,
+       46.947,
+       44.848,
+       18.298
+      ],
+      "pooledTipP90": 45.351
+     },
+     {
+      "seed": 220107,
+      "family": "structured",
+      "tipP90": [
+       22.572,
+       33.495,
+       47.274,
+       21.409,
+       15.952
+      ],
+      "pooledTipP90": 26.491
+     },
+     {
+      "seed": 220108,
+      "family": "random",
+      "tipP90": [
+       18.391,
+       27.413,
+       36.562,
+       36.725,
+       30.047
+      ],
+      "pooledTipP90": 29.69
+     },
+     {
+      "seed": 220109,
+      "family": "sparse",
+      "tipP90": [
+       28.507,
+       40.57,
+       68.718,
+       64.849,
+       35.109
+      ],
+      "pooledTipP90": 52.155
+     },
+     {
+      "seed": 220110,
+      "family": "structured",
+      "tipP90": [
+       23.38,
+       25.543,
+       33.811,
+       21.14,
+       14.532
+      ],
+      "pooledTipP90": 23.67
+     },
+     {
+      "seed": 220111,
+      "family": "random",
+      "tipP90": [
+       20.296,
+       33.331,
+       34.83,
+       30.504,
+       19.65
+      ],
+      "pooledTipP90": 29.211
+     },
+     {
+      "seed": 220112,
+      "family": "sparse",
+      "tipP90": [
+       43.488,
+       68.672,
+       75.062,
+       55.498,
+       26.013
+      ],
+      "pooledTipP90": 58.262
+     },
+     {
+      "seed": 220113,
+      "family": "structured",
+      "tipP90": [
+       16.258,
+       29.795,
+       29.423,
+       20.164,
+       13.183
+      ],
+      "pooledTipP90": 21.864
+     },
+     {
+      "seed": 220114,
+      "family": "random",
+      "tipP90": [
+       30.186,
+       32.566,
+       50.909,
+       67.638,
+       31.371
+      ],
+      "pooledTipP90": 45.687
+     },
+     {
+      "seed": 220115,
+      "family": "sparse",
+      "tipP90": [
+       26.709,
+       49.486,
+       57.844,
+       35.694,
+       34.087
+      ],
+      "pooledTipP90": 41.151
+     },
+     {
+      "seed": 220116,
+      "family": "structured",
+      "tipP90": [
+       19.916,
+       27.571,
+       26.888,
+       24.56,
+       17.638
+      ],
+      "pooledTipP90": 22.942
+     },
+     {
+      "seed": 220117,
+      "family": "random",
+      "tipP90": [
+       33.491,
+       59.826,
+       54.411,
+       60.532,
+       31.45
+      ],
+      "pooledTipP90": 51.361
+     },
+     {
+      "seed": 220118,
+      "family": "sparse",
+      "tipP90": [
+       34.977,
+       36.663,
+       83.39,
+       67.958,
+       27.842
+      ],
+      "pooledTipP90": 61.38
+     },
+     {
+      "seed": 220119,
+      "family": "structured",
+      "tipP90": [
+       14.054,
+       23.016,
+       21.446,
+       19.825,
+       14.042
+      ],
+      "pooledTipP90": 19.649
+     },
+     {
+      "seed": 220120,
+      "family": "random",
+      "tipP90": [
+       31.302,
+       49.48,
+       63.071,
+       46.562,
+       27.242
+      ],
+      "pooledTipP90": 46.126
+     },
+     {
+      "seed": 220121,
+      "family": "sparse",
+      "tipP90": [
+       29.609,
+       49.383,
+       57.092,
+       45.582,
+       32.566
+      ],
+      "pooledTipP90": 43.641
+     },
+     {
+      "seed": 220122,
+      "family": "structured",
+      "tipP90": [
+       15.591,
+       26.605,
+       27.548,
+       27.129,
+       21.083
+      ],
+      "pooledTipP90": 23.109
+     },
+     {
+      "seed": 220123,
+      "family": "random",
+      "tipP90": [
+       29.847,
+       39.762,
+       42.386,
+       41.831,
+       19.189
+      ],
+      "pooledTipP90": 36.808
+     },
+     {
+      "seed": 220124,
+      "family": "sparse",
+      "tipP90": [
+       30.6,
+       51.55,
+       59.959,
+       72.134,
+       26.199
+      ],
+      "pooledTipP90": 51.55
+     },
+     {
+      "seed": 220125,
+      "family": "structured",
+      "tipP90": [
+       12.998,
+       24.574,
+       28.022,
+       15.446,
+       11.451
+      ],
+      "pooledTipP90": 19.247
+     },
+     {
+      "seed": 220126,
+      "family": "random",
+      "tipP90": [
+       23.76,
+       40.155,
+       37.86,
+       38.97,
+       29.672
+      ],
+      "pooledTipP90": 36.246
+     },
+     {
+      "seed": 220127,
+      "family": "sparse",
+      "tipP90": [
+       26.059,
+       65.526,
+       55.623,
+       59.575,
+       60.155
+      ],
+      "pooledTipP90": 56.624
+     },
+     {
+      "seed": 220128,
+      "family": "structured",
+      "tipP90": [
+       28.898,
+       26.774,
+       28.56,
+       31.12,
+       22.063
+      ],
+      "pooledTipP90": 27.609
+     },
+     {
+      "seed": 220129,
+      "family": "random",
+      "tipP90": [
+       19.391,
+       28.291,
+       29.487,
+       32.583,
+       24.708
+      ],
+      "pooledTipP90": 26.982
+     },
+     {
+      "seed": 220130,
+      "family": "sparse",
+      "tipP90": [
+       27.687,
+       51.056,
+       45.891,
+       49.669,
+       25.95
+      ],
+      "pooledTipP90": 43.973
+     },
+     {
+      "seed": 220131,
+      "family": "structured",
+      "tipP90": [
+       14.68,
+       29.626,
+       36.058,
+       21.16,
+       17.436
+      ],
+      "pooledTipP90": 24.127
+     },
+     {
+      "seed": 220132,
+      "family": "random",
+      "tipP90": [
+       32.993,
+       47.526,
+       77.568,
+       68.43,
+       30.502
+      ],
+      "pooledTipP90": 53.124
+     },
+     {
+      "seed": 220133,
+      "family": "sparse",
+      "tipP90": [
+       40.983,
+       70.764,
+       57.204,
+       55.369,
+       39.126
+      ],
+      "pooledTipP90": 50.969
+     },
+     {
+      "seed": 220134,
+      "family": "structured",
+      "tipP90": [
+       15.892,
+       34.793,
+       32.552,
+       22.23,
+       16.666
+      ],
+      "pooledTipP90": 24.713
+     },
+     {
+      "seed": 220135,
+      "family": "random",
+      "tipP90": [
+       22.779,
+       35.191,
+       49.912,
+       58.611,
+       26.503
+      ],
+      "pooledTipP90": 42.995
+     },
+     {
+      "seed": 220136,
+      "family": "sparse",
+      "tipP90": [
+       33.775,
+       53.932,
+       70.964,
+       65.359,
+       31.064
+      ],
+      "pooledTipP90": 53.412
+     },
+     {
+      "seed": 220137,
+      "family": "structured",
+      "tipP90": [
+       18.16,
+       52.478,
+       40.509,
+       21.683,
+       16.387
+      ],
+      "pooledTipP90": 23.807
+     },
+     {
+      "seed": 220138,
+      "family": "random",
+      "tipP90": [
+       22.017,
+       39.697,
+       41.393,
+       37.378,
+       21.454
+      ],
+      "pooledTipP90": 34.029
+     },
+     {
+      "seed": 220139,
+      "family": "sparse",
+      "tipP90": [
+       27.728,
+       52.287,
+       66.069,
+       66.449,
+       26.382
+      ],
+      "pooledTipP90": 55.661
+     },
+     {
+      "seed": 220140,
+      "family": "structured",
+      "tipP90": [
+       21.257,
+       39.934,
+       40.13,
+       21.682,
+       17.672
+      ],
+      "pooledTipP90": 28.649
+     },
+     {
+      "seed": 220141,
+      "family": "random",
+      "tipP90": [
+       31.798,
+       40.334,
+       55.166,
+       58.055,
+       29.631
+      ],
+      "pooledTipP90": 44.462
+     },
+     {
+      "seed": 220142,
+      "family": "sparse",
+      "tipP90": [
+       24.945,
+       41.844,
+       52.584,
+       44.67,
+       23.516
+      ],
+      "pooledTipP90": 41.801
+     },
+     {
+      "seed": 220143,
+      "family": "structured",
+      "tipP90": [
+       22.784,
+       44.812,
+       39.128,
+       24.15,
+       15.201
+      ],
+      "pooledTipP90": 24.697
+     },
+     {
+      "seed": 220144,
+      "family": "random",
+      "tipP90": [
+       21.988,
+       40.469,
+       32.827,
+       32.395,
+       19.166
+      ],
+      "pooledTipP90": 31.63
+     },
+     {
+      "seed": 220145,
+      "family": "sparse",
+      "tipP90": [
+       43.717,
+       57.825,
+       56.559,
+       41.252,
+       26.795
+      ],
+      "pooledTipP90": 46.745
+     },
+     {
+      "seed": 220146,
+      "family": "structured",
+      "tipP90": [
+       29.003,
+       42.894,
+       48.432,
+       20.624,
+       16.068
+      ],
+      "pooledTipP90": 30.142
+     },
+     {
+      "seed": 220147,
+      "family": "random",
+      "tipP90": [
+       23.981,
+       36.617,
+       43.882,
+       51.83,
+       27.583
+      ],
+      "pooledTipP90": 39.008
+     },
+     {
+      "seed": 220148,
+      "family": "sparse",
+      "tipP90": [
+       35.8,
+       40.069,
+       60.658,
+       46.121,
+       32.147
+      ],
+      "pooledTipP90": 40.865
+     },
+     {
+      "seed": 220149,
+      "family": "structured",
+      "tipP90": [
+       13.712,
+       21.134,
+       31.419,
+       20.592,
+       16.325
+      ],
+      "pooledTipP90": 19.719
+     },
+     {
+      "seed": 220150,
+      "family": "random",
+      "tipP90": [
+       29.407,
+       47.632,
+       57.16,
+       53.034,
+       36.723
+      ],
+      "pooledTipP90": 47.253
+     },
+     {
+      "seed": 220151,
+      "family": "sparse",
+      "tipP90": [
+       30.675,
+       46.538,
+       89.308,
+       66.359,
+       27.001
+      ],
+      "pooledTipP90": 56.089
+     }
+    ]
+   },
+   "paired": [
+    {
+     "a": "live",
+     "b": "mix",
+     "meaning": "mean over rigs of (b \u2212 a) per-rig rendered-tip p90, mm, with 95% bootstrap interval; negative favours b",
+     "pooled": [
+      -3.06,
+      -3.57,
+      -2.56
+     ],
+     "perFinger": {
+      "thumb": [
+       -1.84,
+       -2.51,
+       -1.25
+      ],
+      "index": [
+       -3.87,
+       -4.87,
+       -2.91
+      ],
+      "middle": [
+       -3.47,
+       -4.5,
+       -2.48
+      ],
+      "ring": [
+       -2.91,
+       -3.83,
+       -1.98
+      ],
+      "little": [
+       -3.07,
+       -3.62,
+       -2.54
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "nullPaths": {
+  "long": [
+   {
+    "seed": 230000,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     -0.007000000216066837,
+     -0.11400000005960464,
+     0.1850000023841858,
+     0.3499999940395355,
+     0.15700000524520874
+    ],
+    "estimateGap": [
+     -0.00039999998989515007,
+     -0.0,
+     -9.999999747378752e-05,
+     0.0003000000142492354,
+     0.0
+    ],
+    "errB": [
+     0.09300000220537186,
+     0.0820000022649765,
+     0.0010000000474974513,
+     -0.07900000363588333,
+     -0.061000000685453415
+    ],
+    "sdB": [
+     0.16500000655651093,
+     0.17399999499320984,
+     0.12399999797344208,
+     0.12800000607967377,
+     0.13199999928474426
+    ]
+   },
+   {
+    "seed": 230001,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     -0.017999999225139618,
+     -0.12300000339746475,
+     0.2070000022649765,
+     0.3499999940395355,
+     0.15700000524520874
+    ],
+    "estimateGap": [
+     -0.00039999998989515007,
+     -0.0005000000237487257,
+     -0.00039999998989515007,
+     -0.00039999998989515007,
+     -0.0006000000284984708
+    ],
+    "errB": [
+     0.1469999998807907,
+     0.014000000432133675,
+     -0.006000000052154064,
+     0.03999999910593033,
+     0.032999999821186066
+    ],
+    "sdB": [
+     0.16599999368190765,
+     0.17800000309944153,
+     0.11100000143051147,
+     0.11100000143051147,
+     0.12300000339746475
+    ]
+   },
+   {
+    "seed": 230002,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     -0.028999999165534973,
+     -0.13099999725818634,
+     0.21299999952316284,
+     0.3499999940395355,
+     0.14900000393390656
+    ],
+    "estimateGap": [
+     -0.00039999998989515007,
+     -9.999999747378752e-05,
+     0.00019999999494757503,
+     0.0,
+     -0.0
+    ],
+    "errB": [
+     0.12399999797344208,
+     0.024000000208616257,
+     -0.03400000184774399,
+     -0.03799999877810478,
+     -0.05900000035762787
+    ],
+    "sdB": [
+     0.16599999368190765,
+     0.1720000058412552,
+     0.13199999928474426,
+     0.13300000131130219,
+     0.13699999451637268
+    ]
+   },
+   {
+    "seed": 230003,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     0.03500000014901161,
+     -0.09600000083446503,
+     0.16699999570846558,
+     0.3499999940395355,
+     0.164000004529953
+    ],
+    "estimateGap": [
+     -0.0003000000142492354,
+     0.0006000000284984708,
+     0.00039999998989515007,
+     0.0005000000237487257,
+     0.00039999998989515007
+    ],
+    "errB": [
+     0.08900000154972076,
+     0.032999999821186066,
+     0.04100000113248825,
+     0.006000000052154064,
+     0.004999999888241291
+    ],
+    "sdB": [
+     0.164000004529953,
+     0.16500000655651093,
+     0.10999999940395355,
+     0.11100000143051147,
+     0.12200000137090683
+    ]
+   },
+   {
+    "seed": 230004,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     -0.019999999552965164,
+     -0.09600000083446503,
+     0.1550000011920929,
+     0.3499999940395355,
+     0.15800000727176666
+    ],
+    "estimateGap": [
+     0.0003000000142492354,
+     -0.00019999999494757503,
+     0.0,
+     0.00019999999494757503,
+     0.0
+    ],
+    "errB": [
+     0.1850000023841858,
+     0.09300000220537186,
+     0.0860000029206276,
+     0.052000001072883606,
+     0.054999999701976776
+    ],
+    "sdB": [
+     0.17800000309944153,
+     0.1899999976158142,
+     0.125,
+     0.12300000339746475,
+     0.12700000405311584
+    ]
+   },
+   {
+    "seed": 230005,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     -0.009999999776482582,
+     -0.10999999940395355,
+     0.20900000631809235,
+     0.3499999940395355,
+     0.17499999701976776
+    ],
+    "estimateGap": [
+     0.0005000000237487257,
+     -0.0005000000237487257,
+     -0.00019999999494757503,
+     -0.0003000000142492354,
+     -9.999999747378752e-05
+    ],
+    "errB": [
+     0.14000000059604645,
+     -0.02800000086426735,
+     -0.1770000010728836,
+     -0.25600001215934753,
+     -0.31200000643730164
+    ],
+    "sdB": [
+     0.15299999713897705,
+     0.14000000059604645,
+     0.1340000033378601,
+     0.14399999380111694,
+     0.13899999856948853
+    ]
+   },
+   {
+    "seed": 230006,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     -0.010999999940395355,
+     -0.12099999934434891,
+     0.19499999284744263,
+     0.3499999940395355,
+     0.17100000381469727
+    ],
+    "estimateGap": [
+     0.0006000000284984708,
+     0.000699999975040555,
+     0.000699999975040555,
+     0.0005000000237487257,
+     0.00019999999494757503
+    ],
+    "errB": [
+     0.10199999809265137,
+     0.017999999225139618,
+     0.024000000208616257,
+     0.05900000035762787,
+     0.05400000140070915
+    ],
+    "sdB": [
+     0.1770000010728836,
+     0.1770000010728836,
+     0.1120000034570694,
+     0.11699999868869781,
+     0.12700000405311584
+    ]
+   },
+   {
+    "seed": 230007,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     0.020999999716877937,
+     -0.09700000286102295,
+     0.14499999582767487,
+     0.3499999940395355,
+     0.15000000596046448
+    ],
+    "estimateGap": [
+     -0.000699999975040555,
+     -0.0003000000142492354,
+     -0.00039999998989515007,
+     -0.0005000000237487257,
+     -9.999999747378752e-05
+    ],
+    "errB": [
+     0.050999999046325684,
+     0.028999999165534973,
+     0.06199999898672104,
+     0.003000000026077032,
+     0.004999999888241291
+    ],
+    "sdB": [
+     0.16099999845027924,
+     0.16200000047683716,
+     0.11800000071525574,
+     0.11999999731779099,
+     0.12300000339746475
+    ]
+   },
+   {
+    "seed": 230008,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     0.00800000037997961,
+     -0.09200000017881393,
+     0.1850000023841858,
+     0.3499999940395355,
+     0.13899999856948853
+    ],
+    "estimateGap": [
+     -0.00019999999494757503,
+     -0.00019999999494757503,
+     0.0,
+     9.999999747378752e-05,
+     -0.00019999999494757503
+    ],
+    "errB": [
+     0.14399999380111694,
+     0.09700000286102295,
+     0.052000001072883606,
+     0.0729999989271164,
+     0.125
+    ],
+    "sdB": [
+     0.17900000512599945,
+     0.20900000631809235,
+     0.14399999380111694,
+     0.13099999725818634,
+     0.11699999868869781
+    ]
+   },
+   {
+    "seed": 230009,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     0.007000000216066837,
+     -0.10599999874830246,
+     0.18000000715255737,
+     0.3499999940395355,
+     0.1340000033378601
+    ],
+    "estimateGap": [
+     -0.0012000000569969416,
+     -9.999999747378752e-05,
+     9.999999747378752e-05,
+     0.00019999999494757503,
+     -0.00039999998989515007
+    ],
+    "errB": [
+     0.017999999225139618,
+     0.02800000086426735,
+     0.04800000041723251,
+     0.06800000369548798,
+     0.05299999937415123
+    ],
+    "sdB": [
+     0.1599999964237213,
+     0.2070000022649765,
+     0.13099999725818634,
+     0.11599999666213989,
+     0.12200000137090683
+    ]
+   },
+   {
+    "seed": 230010,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     -0.013000000268220901,
+     -0.10999999940395355,
+     0.17000000178813934,
+     0.3499999940395355,
+     0.1809999942779541
+    ],
+    "estimateGap": [
+     0.00039999998989515007,
+     -0.00019999999494757503,
+     -9.999999747378752e-05,
+     -0.00019999999494757503,
+     -0.00019999999494757503
+    ],
+    "errB": [
+     0.05999999865889549,
+     -0.06700000166893005,
+     -0.08699999749660492,
+     -0.1340000033378601,
+     -0.1589999943971634
+    ],
+    "sdB": [
+     0.1599999964237213,
+     0.17499999701976776,
+     0.12700000405311584,
+     0.12800000607967377,
+     0.13300000131130219
+    ]
+   },
+   {
+    "seed": 230011,
+    "maxInputDiff": 0.098,
+    "truthGap": [
+     -0.05000000074505806,
+     -0.1340000033378601,
+     0.2070000022649765,
+     0.3499999940395355,
+     0.14900000393390656
+    ],
+    "estimateGap": [
+     -9.999999747378752e-05,
+     -0.00019999999494757503,
+     -0.0,
+     -9.999999747378752e-05,
+     -0.0
+    ],
+    "errB": [
+     0.09099999815225601,
+     -0.012000000104308128,
+     -0.15700000524520874,
+     -0.20999999344348907,
+     -0.16500000655651093
+    ],
+    "sdB": [
+     0.18700000643730164,
+     0.22200000286102295,
+     0.19599999487400055,
+     0.20100000500679016,
+     0.17399999499320984
+    ]
+   }
+  ]
+ },
+ "gate": {
+  "old": [
+   0.165,
+   0.275
+  ],
+  "new": [
+   0.136,
+   0.258
+  ],
+  "rule": "median and 98.6 % point of the model \u03c3 on benchmark v1 test",
+  "sigmaQuantiles": {
+   "live_v1": [
+    0.164,
+    0.214,
+    0.235,
+    0.276
+   ],
+   "mix_v1": [
+    0.136,
+    0.195,
+    0.218,
+    0.258
+   ],
+   "mix_kinmus": [
+    0.094,
+    0.123,
+    0.143,
+    0.191
+   ]
+  }
+ },
+ "weights": {
+  "asset": "2026-12-17-seqbench-gru-real.json",
+  "sha256": "f2fc45339c618f2c57b25d2a6abbf7c927ae41c98bf7bd1e377dd9c929aa730f",
+  "parityMaxDiff": 4.3e-06
+ }
+}

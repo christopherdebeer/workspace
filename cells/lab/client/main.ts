@@ -25,7 +25,6 @@ const experiments: Record<string, () => Promise<unknown>> = {
   crystals: () => import('./crystals/main'),
   changes: () => import('./changes/main'),
   seals: () => import('./seals/main'),
-  field: () => import('./field/main'),
   taohua: () => import('./taohua/main'),
   fab: () => import('./fab/main'),
   labyrinth: () => import('./labyrinth/main'),
@@ -49,6 +48,8 @@ const experiments: Record<string, () => Promise<unknown>> = {
   penny: () => import('./penny/main'),
   piste: () => import('./piste/main'),
   dialogue: () => import('./dialogue/main'),
+  meadow: () => new URLSearchParams(location.search).get('study') === 'insects'
+    ? import('./meadow/insect-study/main') : import('./meadow/main'),
 };
 
 // (loaded as a worker by an experiment that shapes off the page's thread: serve it)
@@ -57,6 +58,7 @@ const workers: Record<string, () => Promise<unknown>> = {
   labyrinth: () => import('./labyrinth/mesher').then((m) => m.serve()),
   splats: () => import('./splats/sort').then((m) => m.serve()),
   simcap: () => import('./simcap/single-worker.mjs').then((m) => m.serve()),
+  'simcap-array': () => import('./simcap/array-worker.mjs').then((m) => m.serve()),
 };
 
 if (typeof document === 'undefined') {

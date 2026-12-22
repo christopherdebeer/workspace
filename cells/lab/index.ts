@@ -4,8 +4,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { EXPERIMENTS, groups, type Experiment } from './experiments';
+import { EXPERIMENTS, type Experiment } from './experiments';
+import { frontPage, type Poster } from './front';
+import { HEAD, esc } from './look';
 import { markdown } from './md';
+import { shareTags, urlTag, type Cards } from './share';
 import { probe } from './client/squishy-lab/probes';
 import { truthmineApi } from './truthmine-api';
 import { thingsApi } from './things-api';
@@ -16,10 +19,9 @@ import { observeApi } from './things-observe-api';
  *
  * The Lambda answers three things and nothing else:
  *
- *   /            the index: every experiment, grouped, each running live in its card (only those
- *                in view), with its README and presets
- *   /<id>        a redirect to that experiment's page as it is now (the query kept, so a shared
- *                `/mistwood?seed=…` opens where it was left); /<id>/readme, to its README
+ *   /            the front page (front.ts): every experiment, to be found and seen running
+ *   /<id>        that experiment's page as it is now, with what a link to it is shown with (share.ts), or a redirect to
+ *                the cell it is, the query kept; /<id>/readme, a redirect to its README
  *   /~/…         a miss in the public namespace (ADR-0095): the file is in this package, so it is
  *                written to the namespace and returned — and never asked of this Lambda again
  *
@@ -37,7 +39,6 @@ type Obj = { body: Buffer; type: string };
 
 const here = (rel: string) => join(__dirname, rel);
 const hash = (b: Buffer | string) => createHash('sha256').update(b).digest('hex').slice(0, 16);
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', bin: 'application/octet-stream' };
 const typeOf = (f: string) => TYPES[f.split('.').pop() ?? ''];
@@ -83,6 +84,8 @@ function entry(id: string): Entry | null {
   if (known) return known;
   const e = byId.get(id);
   if (!e) return null;
+  // (a cell of its own: its page is wherever it is, and nothing of it is here but, perhaps, its README)
+  if (!e.page) { const out: Entry = { e, assets: '', files: new Set(), page: { path: `${e.at}/`, body: Buffer.alloc(0) } }; entries.set(id, out); return out; }
   // (the experiment's assets, if it has a folder of them: one hash for the set, the files in name order, streamed
   // through it a file at a time: the same hash as the files joined, so addresses already stored stay the same)
   let assets = '';
@@ -108,7 +111,8 @@ function entry(id: string): Entry | null {
       .replace('{{app}}', app().path)
       .replace(/\{\{assets\}\}/g, assets)
       .replace('{{readme}}', `/${e.id}/readme`)
-      .replace('<head>', `<head>\n${stable}`),
+      .replace('<head>', `<head>\n${stable}`)
+      .replace('</title>', () => `</title>\n${shareTags({ path: `/${e.id}`, title: e.title, line: e.line, about: e.blurb, card: cardOf(e.id) })}`),
   );
   const made: Entry = { e, assets, files, page: { path: `/~/e/${e.id}/${hash(body)}/`, body } };
   entries.set(id, made);
@@ -118,7 +122,7 @@ function entry(id: string): Entry | null {
 function readmeOf(n: Entry): { path: string; body: Buffer } | null {
   if (n.readme !== undefined) return n.readme;
   const e = n.e;
-  if (!existsSync(here(e.readme))) return (n.readme = null);
+  if (!e.readme || !hasReadme(e)) return (n.readme = null);
   // (its pictures, the whole set, if it registers views: static/<id>/views.json, written by views.mjs)
   const vj = here(`static/${e.id}/views.json`), views = existsSync(vj) ? (JSON.parse(readFileSync(vj, 'utf8')) as ViewGroup[]) : [];
   const body = Buffer.from(readmePage(e, readFileSync(here(e.readme), 'utf8'), n.page.path, n.assets, views));
@@ -129,6 +133,12 @@ function readmeOf(n: Entry): { path: string; body: Buffer } | null {
 function object(path: string): Obj | null {
   const a = app();
   if (path === a.path) return { body: a.body, type: 'application/javascript; charset=utf-8' };
+  // (a poster: the one its list has now)
+  const p = /^\/~\/p\/([\w-]+)\/([0-9a-f]{16})\.jpg$/.exec(path);
+  if (p) return posters()[p[1]]?.hash === p[2] ? { body: readFileSync(here(`static/posters/${p[1]}.jpg`)), type: 'image/jpeg' } : null;
+  // (the picture a link to it is shown with)
+  const c = /^\/~\/c\/([\w-]+)\/([0-9a-f]{16})\.jpg$/.exec(path);
+  if (c) return path === cardOf(c[1]) ? { body: readFileSync(here(`static/cards/${c[1]}.jpg`)), type: 'image/jpeg' } : null;
   const m = /^\/~\/([aer])\/([^/]+)\/([0-9a-f]{16})\/(.*)$/.exec(path);
   if (!m) return null;
   const n = entry(m[2]);
@@ -142,117 +152,21 @@ function object(path: string): Obj | null {
 
 let indexHtml = '';
 
-// ─── the look: raw, pixel, minimal — a monospace page, a pixel face for names, hairlines, no
-// rounding, no shadow; the experiments themselves the only images
-const HEAD = (title: string) => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(title)}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet">
-<style>
-  :root { --paper: #f1f0eb; --ink: #121211; --soft: #6e6d67; --rule: #121211; --faint: #d9d8d1; }
-  @media (prefers-color-scheme: dark) { :root { --paper: #0f0f0e; --ink: #e9e7e0; --soft: #8d8b84; --rule: #e9e7e0; --faint: #262624; } }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 13px/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-    padding: max(18px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
-  a { color: inherit; text-underline-offset: 3px; }
-  .px { font-family: "Silkscreen", ui-monospace, monospace; font-weight: normal; letter-spacing: .02em; }
-  .bar { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
-  .bar a { text-decoration: none; }
-  .bar a:hover { background: var(--ink); color: var(--paper); }
-  .muted { color: var(--soft); }
-</style>`;
-
-function card(e: Experiment): string {
-  // (the stable addresses, each a redirect to what this deploy has: the index hashes nothing, so it answers at once)
-  const page = `/${e.id}`;
-  const readme = existsSync(here(e.readme)) ? `/${e.id}/readme` : '';
-  // (each preset a toggle: it shows that configuration in the card's live preview; `open` goes to whichever is chosen,
-  // the experiment as it is when none is)
-  const presets = e.presets.map((s) => `<button type="button" class="preset" aria-pressed="false" data-preview="${esc(page)}?preview${s.query ? `&amp;${esc(s.query)}` : ''}" data-open="${esc(page)}${s.query ? `?${esc(s.query)}` : ''}">${esc(s.label)}</button>`).join('');
-  return `<article class="card" data-preview="${esc(page)}?${esc(e.preview)}" data-open="${esc(page)}">
-  <a class="live" href="${page}" aria-label="${esc(e.title)}"><iframe data-src="${page}?${esc(e.preview)}" title="${esc(e.title)} (preview)" tabindex="-1" aria-hidden="true"></iframe><span class="idle px">${esc(e.title)}</span></a>
-  <div class="meta">
-    <div class="name"><a class="px" href="${page}">${esc(e.title)}</a>${(e.tags ?? []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}${readme ? `<a href="${readme}">readme</a>` : ''}</div>
-    <p class="muted">${esc(e.blurb)}</p>
-    ${presets ? `<div class="presets" role="group" aria-label="${esc(e.title)} previews">${presets}</div>` : ''}
-    <a class="open" href="${page}">open <span class="chosen"></span>&rarr;</a>
-  </div>
-</article>`;
+/** the experiments' pictures (posters.mjs), each with its hash: so the index hashes nothing, and answers at once */
+let posterList: Record<string, Poster> | null = null;
+function posters(): Record<string, Poster> {
+  const f = here('static/posters/posters.json');
+  return (posterList ??= existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Record<string, Poster>) : {});
 }
-
-function indexPage(): string {
-  const body = groups()
-    .map((g) => `<section><h2 class="px">${esc(g.name)} <span class="muted">${g.experiments.length}</span></h2><div class="grid">${g.experiments.map((e) => card(e)).join('')}</div></section>`)
-    .join('');
-  return `${HEAD('Lab')}
-<style>
-  header, section { max-width: 1180px; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 0; }
-  section { margin-top: 26px; }
-  h2 { font-size: 13px; margin: 0 0 12px; text-transform: uppercase; }
-  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
-  .card { border: 1px solid var(--rule); display: flex; flex-direction: column; }
-  .live { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: var(--faint); border-bottom: 1px solid var(--rule); }
-  .live iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; image-rendering: pixelated; }
-  .live .idle { position: absolute; inset: 0; display: grid; place-items: center; color: var(--soft); font-size: 12px; }
-  .live.on .idle { display: none; }
-  .meta { padding: 10px 10px 12px; }
-  .name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .name .px { font-size: 15px; text-decoration: none; }
-  .meta p { margin: 4px 0 8px; }
-  .tag { font: 10px ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; border: 1px solid currentColor; border-radius: 8px; padding: 0 5px; margin-left: 6px; opacity: .6; }
-  .presets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-  .preset { font: inherit; font-size: 12px; color: var(--ink); background: none; border: 1px solid var(--rule); padding: 2px 6px; cursor: pointer; white-space: nowrap; }
-  .preset:hover { border-color: var(--ink); }
-  .preset[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-  .preset:focus-visible, .open:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-  .open { display: inline-block; text-decoration: none; border: 1px solid var(--ink); padding: 2px 8px; }
-  .open:hover, .name a:hover { background: var(--ink); color: var(--paper); }
-  .open .chosen:not(:empty)::after { content: ' '; }
-</style>
-</head>
-<body>
-<header class="bar"><h1 class="px">Lab</h1><span class="muted">3d / gl experiments · ${EXPERIMENTS.length}</span></header>
-${body}
-<script>
-  // each preview is the experiment itself, running — so only those in view run (a phone allows
-  // only a few GL contexts at once): started as one comes into view, stopped a little after it goes
-  const frames = [...document.querySelectorAll('.live iframe')];
-  const stop = new Map();
-  const io = new IntersectionObserver((seen) => {
-    for (const s of seen) {
-      const f = s.target;
-      clearTimeout(stop.get(f));
-      if (s.isIntersecting) {
-        if (!f.src) { f.src = f.dataset.src; f.parentElement.classList.add('on'); }
-      } else if (f.src) {
-        stop.set(f, setTimeout(() => { f.removeAttribute('src'); f.parentElement.classList.remove('on'); }, 3000));
-      }
-    }
-  }, { rootMargin: '120px' });
-  frames.forEach((f) => io.observe(f));
-  // (a preset shows its configuration in the card's preview, and is what open opens; chosen again, back to the card's own)
-  document.querySelectorAll('.card').forEach((card) => {
-    const frame = card.querySelector('.live iframe'), live = card.querySelector('.live'), open = card.querySelector('.open'), chosen = card.querySelector('.chosen');
-    const show = (b) => {
-      card.querySelectorAll('.preset').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      const src = b ? b.dataset.preview : card.dataset.preview, href = b ? b.dataset.open : card.dataset.open;
-      frame.dataset.src = src;
-      if (frame.getAttribute('src')) frame.src = src;
-      live.href = href; open.href = href; chosen.textContent = b ? b.textContent : '';
-    };
-    card.querySelectorAll('.preset').forEach((b) => b.addEventListener('click', () => show(b.getAttribute('aria-pressed') === 'true' ? null : b)));
-  });
-</script>
-</body>
-</html>`;
+let cardList: Cards | null = null;
+/** the address of the picture a link to this is shown with (`lab`: to the front page), if there is one */
+function cardOf(id: string): string | undefined {
+  const f = here('static/cards/cards.json');
+  cardList ??= existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Cards) : {};
+  return cardList[id] ? `/~/c/${id}/${cardList[id]}.jpg` : undefined;
 }
+/** its README is here, or (a cell of its own) nowhere */
+const hasReadme = (e: Experiment) => !!e.readme && existsSync(here(e.readme));
 
 interface ViewGroup { group: string; views: Array<{ name: string; title: string; caption: string; file: string }> }
 /** the whole set of an experiment's pictures, apart from its prose: an overlay, opened by a button (or `#pictures`) */
@@ -363,7 +277,7 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
     // (the lab's probes, one route for them all: client/squishy-lab/probes.ts)
     const pr = probe(path);
     if (pr) return text(pr.status, 'application/json; charset=utf-8', JSON.stringify(pr.body), 'no-store');
-    if (path === '/' || path === '/index.html') return text(200, 'text/html; charset=utf-8', indexHtml || (indexHtml = indexPage()), 'no-cache');
+    if (path === '/' || path === '/index.html') return text(200, 'text/html; charset=utf-8', indexHtml || (indexHtml = frontPage(posters(), hasReadme, cardOf('lab'))), 'no-cache');
     if (path.startsWith('/~/')) {
       const o = object(path);
       if (!o) return text(404, 'text/plain; charset=utf-8', 'not in this lab', 'no-store');
@@ -392,7 +306,10 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
     const rd = /^\/([^/]+)\/readme\/?$/.exec(path);
     if (rd) { const n = entry(rd[1]), r = n && readmeOf(n); if (r) return go(r.path); }
     const n = entry(path.replace(/^\/|\/$/g, ''));
-    if (n) return go(`${n.page.path}${event.rawQueryString ? `?${event.rawQueryString}` : ''}`);
+    if (n && !n.e.page) return go(`${n.page.path}${event.rawQueryString ? `?${event.rawQueryString}` : ''}`);
+    // (its page, here and not by a redirect: see urlTag. It says it is at the address asked for, so a link to one
+    // particular meadow is shown, and opens, as that one)
+    if (n) return text(200, 'text/html; charset=utf-8', n.page.body.toString('utf8').replace(urlTag(`/${n.e.id}`), () => urlTag(`/${n.e.id}`, event.rawQueryString)), 'no-cache');
   } catch (err) {
     return text(500, 'text/plain; charset=utf-8', `lab: ${(err as Error).message}`, 'no-store');
   }

@@ -1,0 +1,396 @@
+[
+ {
+  "group": "The meadow",
+  "views": [
+   {
+    "name": "start",
+    "title": "Where it starts",
+    "caption": "with a butterfly, on a flower at the edge of a bed of wildflowers: in a couple of seconds it is off, and the screen goes with it",
+    "file": "v-start.jpg"
+   },
+   {
+    "name": "phone",
+    "title": "From above",
+    "caption": "the edge of a bed of wildflowers, from about head height, looking down: cosmos, golden daisies and scarlet rounds giving way to a clover lawn with chamomile and white sprays",
+    "file": "v-phone.jpg"
+   },
+   {
+    "name": "close",
+    "title": "Closer",
+    "caption": "the camera as close as it comes, over cosmos in the wildflower bed: ruffled, toothed petals with their veins, the florets of a disc in spirals; focused on the flower in the middle, the leaves soft below",
+    "file": "v-close.jpg"
+   },
+   {
+    "name": "wide",
+    "title": "On a bigger screen",
+    "caption": "the same place in landscape: more of the meadow, the flowers their size",
+    "file": "v-wide.jpg"
+   }
+  ]
+ },
+ {
+  "group": "Places",
+  "views": [
+   {
+    "name": "wildflowers",
+    "title": "A bed of wildflowers",
+    "caption": "cosmos crowding, with golden daisies and scarlet rounds under them: the rarest place, and the richest",
+    "file": "v-wildflowers.jpg"
+   },
+   {
+    "name": "grassland",
+    "title": "Grassland",
+    "caption": "a sward of long grass and tussocks, some in seed, with vetch and a few flowers scattered through it",
+    "file": "v-grassland.jpg"
+   },
+   {
+    "name": "hollow",
+    "title": "A damp hollow",
+    "caption": "forget-me-nots running together into a blue carpet, purple stars, lobed leaves",
+    "file": "v-hollow.jpg"
+   },
+   {
+    "name": "clearing",
+    "title": "A clearing",
+    "caption": "bare earth in the sun: grit, pebbles and dead stalks, a few plants holding on, their shadows sharp on the ground",
+    "file": "v-clearing.jpg"
+   }
+  ]
+ },
+ {
+  "group": "The greenery",
+  "views": [
+   {
+    "name": "clover",
+    "title": "In the clover",
+    "caption": "low over the clover lawn: clover with its pale arches, pleated lady’s mantle, a spray of vetch, strawberry leaves",
+    "file": "v-clover.jpg"
+   },
+   {
+    "name": "sward",
+    "title": "In the grass",
+    "caption": "grassland from a metre up: tussocks arching over, grass in seed, white sprays, bleached stalks lying about",
+    "file": "v-sward.jpg"
+   }
+  ]
+ },
+ {
+  "group": "Rocks",
+  "views": [
+   {
+    "name": "boulder",
+    "title": "A boulder",
+    "caption": "a boulder in the clover lawn: grey stone with lichen crusts (one orange), moss on its shaded side and round its foot, two cushions of mossy saxifrage flowering on its top, the clover right up to it",
+    "file": "v-boulder.jpg"
+   },
+   {
+    "name": "saxifrage",
+    "title": "Saxifrage on the stone",
+    "caption": "closer: a cushion of tiny rosettes on the stone with its white flowers, a bee working them, the moss beside it a pile of tiny shoots; the focus on the stone",
+    "file": "v-saxifrage.jpg"
+   }
+  ]
+ },
+ {
+  "group": "The touch",
+  "views": [
+   {
+    "name": "brushed",
+    "title": "Brushed through",
+    "caption": "a finger has just brushed left to right through the middle (`stroke=…`): the plants pushed aside to either side of its path, a channel through them, the stems curving away",
+    "file": "v-brushed.jpg"
+   },
+   {
+    "name": "unbrushed",
+    "title": "The same, untouched",
+    "caption": "the same moment with no finger, to compare",
+    "file": "v-unbrushed.jpg"
+   }
+  ]
+ },
+ {
+  "group": "Life",
+  "views": [
+   {
+    "name": "bee",
+    "title": "A bee at work",
+    "caption": "close over the wildflowers: a bee working a cosmos",
+    "file": "v-bee.jpg"
+   },
+   {
+    "name": "follow",
+    "title": "Following a bumblebee",
+    "caption": "`follow=bumblebee` (or tap one): the screen goes with it, a metre over the meadow, the focus on it and the flowers further down soft",
+    "file": "v-follow.jpg"
+   },
+   {
+    "name": "insects",
+    "title": "Insects at their own size",
+    "caption": "a wildflower bed in landscape, the insects at their own size: at work on the flowers",
+    "file": "v-insects.jpg"
+   }
+  ]
+ },
+ {
+  "group": "Close up",
+  "views": [
+   {
+    "name": "macro-white",
+    "title": "Close up: white",
+    "caption": "a cabbage white basking on a cosmos, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=white` puts it on a flower it likes. For working on the details",
+    "file": "v-macro-white.jpg"
+   },
+   {
+    "name": "macro-blue",
+    "title": "Close up: blue",
+    "caption": "a common blue, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=blue` puts it on a flower it likes. For working on the details",
+    "file": "v-macro-blue.jpg"
+   },
+   {
+    "name": "macro-copper",
+    "title": "Close up: copper",
+    "caption": "a small copper, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=copper` puts it on a flower it likes. For working on the details",
+    "file": "v-macro-copper.jpg"
+   },
+   {
+    "name": "macro-bee",
+    "title": "Close up: bee",
+    "caption": "a honeybee on a cosmos’s disc, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=bee` puts it on a flower it likes. For working on the details",
+    "file": "v-macro-bee.jpg"
+   },
+   {
+    "name": "macro-bumblebee",
+    "title": "Close up: bumblebee",
+    "caption": "a bumblebee, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=bumblebee` puts it on a flower it likes. For working on the details",
+    "file": "v-macro-bumblebee.jpg"
+   },
+   {
+    "name": "macro-hoverfly",
+    "title": "Close up: hoverfly",
+    "caption": "a hoverfly on a chamomile, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=hoverfly` puts it on a flower it likes. For working on the details",
+    "file": "v-macro-hoverfly.jpg"
+   },
+   {
+    "name": "flower-golden",
+    "title": "Golden",
+    "caption": "a golden daisy: folded, notched petals in two rows, its florets open round the rim, through a narrow lens; `flower=golden` finds it",
+    "file": "v-flower-golden.jpg"
+   },
+   {
+    "name": "flower-scarlet",
+    "title": "Scarlet",
+    "caption": "a scarlet: petals crumpled like tissue, a rayed pod in a ring of stamens, through a narrow lens; `flower=scarlet` finds it",
+    "file": "v-flower-scarlet.jpg"
+   },
+   {
+    "name": "flower-cosmos",
+    "title": "Cosmos",
+    "caption": "a cosmos: broad pleated petals, buds in the middle of its disc and open florets round it, through a narrow lens; `flower=cosmos` finds it",
+    "file": "v-flower-cosmos.jpg"
+   },
+   {
+    "name": "flower-purple",
+    "title": "Purple star",
+    "caption": "a purple star: five veined petals, a pale throat, a forked style, through a narrow lens; `flower=purple` finds it",
+    "file": "v-flower-purple.jpg"
+   },
+   {
+    "name": "flower-chamomile",
+    "title": "Chamomile",
+    "caption": "a chamomile: a high dome of tiny florets, white rays turned down, through a narrow lens; `flower=chamomile` finds it",
+    "file": "v-flower-chamomile.jpg"
+   }
+  ]
+ },
+ {
+  "group": "The weather",
+  "views": [
+   {
+    "name": "cloud",
+    "title": "A cloud coming over",
+    "caption": "a cloud’s shadow drifting across (the default fair weather, a minute and a half in): on the right the meadow in its shade, softer and cooler, its shadows gone; on the left still in the sun",
+    "file": "v-cloud.jpg"
+   },
+   {
+    "name": "overcast",
+    "title": "Overcast",
+    "caption": "`weather=overcast`: no sun, the light even and soft from the whole sky, no shadows but the dark between the plants, the eye opened up to it",
+    "file": "v-overcast.jpg"
+   }
+  ]
+ },
+ {
+  "group": "The hour",
+  "views": [
+   {
+    "name": "dawn",
+    "title": "Day breaking",
+    "caption": "`time=dawn`: no sun yet, a rose glow in the sky; the golden, the scarlet and the chamomile still shut",
+    "file": "v-dawn.jpg"
+   },
+   {
+    "name": "sunrise",
+    "title": "The sun just up",
+    "caption": "`time=6.6`: low and pale gold from the right, the scarlet opening",
+    "file": "v-sunrise.jpg"
+   },
+   {
+    "name": "golden",
+    "title": "Golden hour",
+    "caption": "`time=golden`: the sun low and yellow, the shadows long, the greens gone olive",
+    "file": "v-golden.jpg"
+   },
+   {
+    "name": "dusk",
+    "title": "Dusk",
+    "caption": "`time=dusk`: the sun gone, the light the sky’s; exposed for the flowers, so they stand out and the leaves fall away to near black",
+    "file": "v-dusk.jpg"
+   },
+   {
+    "name": "dusk-eye",
+    "title": "Dusk, as the eye has it",
+    "caption": "the same moment with `exposure=eye`: opened up until the leaves can be seen",
+    "file": "v-dusk-eye.jpg"
+   }
+  ]
+ },
+ {
+  "group": "The day’s effect",
+  "views": [
+   {
+    "name": "shut",
+    "title": "Shut for the night",
+    "caption": "`time=dusk&flower=golden`: a golden flower folded up round its disc",
+    "file": "v-shut.jpg"
+   },
+   {
+    "name": "asleep",
+    "title": "Asleep",
+    "caption": "`time=20.8&follow=blue`: a common blue asleep on a chamomile, whose rays hang down for the night",
+    "file": "v-asleep.jpg"
+   }
+  ]
+ },
+ {
+  "group": "From the side",
+  "views": [
+   {
+    "name": "tilt-45",
+    "title": "Tilted",
+    "caption": "`tilt=45`: swung halfway down, looking across the flowers, their stems showing",
+    "file": "v-tilt-45.jpg"
+   },
+   {
+    "name": "tilt-dusk",
+    "title": "Across the flowers at dusk",
+    "caption": "`tilt=65&time=dusk`: near flowers soft in front, the far ones soft behind",
+    "file": "v-tilt-dusk.jpg"
+   },
+   {
+    "name": "tilt-bee",
+    "title": "A honeybee from the side",
+    "caption": "`tilt=35&follow=bee`: solid close to, its feet on the petals",
+    "file": "v-tilt-bee.jpg"
+   },
+   {
+    "name": "tilt-blue",
+    "title": "A common blue from the side",
+    "caption": "`tilt=60&follow=blue`: its body, legs and raised wings",
+    "file": "v-tilt-blue.jpg"
+   },
+   {
+    "name": "tilt-bumblebee",
+    "title": "A bumblebee from the side",
+    "caption": "`tilt=55&follow=bumblebee`: its pile stands out round it",
+    "file": "v-tilt-bumblebee.jpg"
+   },
+   {
+    "name": "tilt-hoverfly",
+    "title": "A hoverfly from the side",
+    "caption": "`tilt=35&follow=hoverfly`: flat-bellied, the wings half open",
+    "file": "v-tilt-hoverfly.jpg"
+   },
+   {
+    "name": "tilt-white",
+    "title": "A white from the side",
+    "caption": "`tilt=75&follow=white`: yellow under its hindwings, dusted grey",
+    "file": "v-tilt-white.jpg"
+   },
+   {
+    "name": "tilt-copper",
+    "title": "A small copper from the side",
+    "caption": "`tilt=75&follow=copper`: the paler orange under its forewing, its spots ringed; the hindwing drab, with a broken red line",
+    "file": "v-tilt-copper.jpg"
+   },
+   {
+    "name": "tilt-butterfly",
+    "title": "A butterfly from the side",
+    "caption": "`tilt=75&follow=butterfly`, through a narrow lens. A common blue, solid: the pattern under its wings, its feet on the petals",
+    "file": "v-tilt-butterfly.jpg"
+   }
+  ]
+ },
+ {
+  "group": "Dead wood",
+  "views": [
+   {
+    "name": "fungi",
+    "title": "Fungi on a fallen limb",
+    "caption": "`feature=deadwood&view=fungi`: turkey tail in tiers, a troop of sulphur tuft, moss",
+    "file": "v-fungi.jpg"
+   },
+   {
+    "name": "fungi-over",
+    "title": "Fungi from overhead",
+    "caption": "`feature=deadwood&view=fungi&tilt=0`",
+    "file": "v-fungi-over.jpg"
+   }
+  ]
+ },
+ {
+  "group": "Fungi in the turf",
+  "views": [
+   {
+    "name": "waxcaps",
+    "title": "Waxcaps by a footpath",
+    "caption": "`fungi=waxcaps&x=-8.5&y=-8.1&tilt=55`: a scarlet troop in its patch of cropped turf",
+    "file": "v-waxcaps.jpg"
+   },
+   {
+    "name": "waxcaps-over",
+    "title": "The same from overhead",
+    "caption": "`fungi=waxcaps&x=-8.5&y=-8.1`",
+    "file": "v-waxcaps-over.jpg"
+   },
+   {
+    "name": "ring",
+    "title": "A fairy ring",
+    "caption": "`fungi=ring&cam=3.6`: tan caps on a worn line with gaps in it, the grass dark and rank inside",
+    "file": "v-ring.jpg"
+   }
+  ]
+ },
+ {
+  "group": "The wind",
+  "views": [
+   {
+    "name": "calm",
+    "title": "Still air",
+    "caption": "no wind (`wind=0`): only each plant’s own small rocking",
+    "file": "v-calm.jpg"
+   },
+   {
+    "name": "gusty",
+    "title": "A strong breeze",
+    "caption": "`wind=2.5`: the tall cosmos lean furthest, their stems showing, the ground cover hardly moves",
+    "file": "v-gusty.jpg"
+   },
+   {
+    "name": "seed7",
+    "title": "Another meadow",
+    "caption": "`seed=7`: another meadow, other places",
+    "file": "v-seed7.jpg"
+   }
+  ]
+ }
+]

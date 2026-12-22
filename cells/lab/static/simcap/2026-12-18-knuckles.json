@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-18",
+  "author": "Codex",
+  "track": "R06",
+  "status": "SYNTHETIC_EXECUTED",
+  "base": "tree:27ca7c97057fc61818defd0fcd71cd4cf23559f88ef427e0a53856fbf37576dc",
+  "seed": 101,
+  "sha256": "0f10fc59f23ecdfed3acef0f1a2bba93528a5d33e42400c5686ed1809469639e  client/simcap/stage.mjs\ne68253218d481e721f8d4253b766e7a389859aaa5d18eeca65d9e4f3d800fafb  client/simcap/hand-render.mjs\n82d8d4df21837103de78fffa8ef33885019d67613a35703e3d42f9355f7a3d72  SIMCAP-knuckles.jpg\n",
+  "commands": [
+    "node devtools/simcap-hand-render.test.mjs",
+    "node render.mjs",
+    "python egl.py kn",
+    "convert kn.jpg -crop 1320x750+0+0 +repage -quality 96 SIMCAP-knuckles.jpg"
+  ],
+  "harness": "/simcap/a/2026-12-18-studio-render.json",
+  "poses": 4,
+  "verticesPerHardwarePose": 97896,
+  "split": {
+    "css": [
+      393,
+      790
+    ],
+    "pairs": 35,
+    "sampledVertices": [
+      1005424,
+      788976
+    ],
+    "clips": [
+      0,
+      0
+    ],
+    "bounds": [
+      0.079042,
+      0.087468,
+      0.780689,
+      0.709561
+    ],
+    "finite": true,
+    "plantUnchanged": true
+  },
+  "dorsal": {
+    "method": "Last row with red <=48 in each x interval [636,660), [700,724) over y [230,360). Tip first red >48 across x [675,696). JPEG pixel coordinates.",
+    "tipY": 67,
+    "priorWebY": [
+      327,
+      327
+    ],
+    "webY": [
+      283,
+      294
+    ]
+  },
+  "limitations": "Synthetic projection samples every third vertex above y=0. No mobile timing or tissue collision validation."
+}

@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-18",
+  "baseTree": "4cd1838d55244a971978a7d182f4aa21c6704629fec3c483425ed3f01a66f688",
+  "hashes": "bc7ce87e964eaa180f2004c179a6bc4f8c2f0a91186194bbea45114cd7265212  client/simcap/hand-render.mjs\n9e27f3a3e913a6b420f29417351228f6eb99ca92dd4e4327f42c326fd1f82bfb  client/simcap/stage.mjs\n",
+  "seed": 101,
+  "headlessProof": "2026-12-18-studio-render.json",
+  "commands": [
+    "node devtools/simcap-hand-render.test.mjs",
+    "node render.mjs",
+    "python3 egl.py webfinal"
+  ],
+  "glErrors": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "vertices": 99744,
+  "framesPerHand": 35,
+  "phoneCSS": [
+    393,
+    790
+  ],
+  "splitCounts": [
+    1026984,
+    810536
+  ],
+  "clips": [
+    0,
+    0
+  ],
+  "normalizedBounds": [
+    0.07904,
+    0.08747,
+    0.78069,
+    0.70956
+  ]
+}

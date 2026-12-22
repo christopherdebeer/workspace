@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-18",
+  "author": "Codex",
+  "track": "R06",
+  "status": "SYNTHETIC_EXECUTED",
+  "base": "tree:903efdf46ce9281009398f29fe2935cddb8911e9c81bc96b6709ea15c090a2d9",
+  "seed": 101,
+  "sha256": "140e63d25c72c3ec53db1037f00b9a8967caa2c2518029ea6b4893e3adab3b7e  client/simcap/stage.mjs\nc146d1eaaf291a14644e43645074b772c59053eda4ebb1ca9d8ebe722f492da3  client/simcap/hand-render.mjs\n028d19b383bdaa8e0dd7baf70e11187ed1314a64658f042510ccd698150f1eed  SIMCAP-fingers.jpg\n",
+  "commands": [
+    "node devtools/simcap-hand-render.test.mjs",
+    "node render.mjs",
+    "python egl.py f5"
+  ],
+  "harness": "/simcap/a/2026-12-18-studio-render.json",
+  "poses": 4,
+  "verticesPerHardwarePose": 97896,
+  "split": {
+    "css": [
+      393,
+      790
+    ],
+    "pairs": 35,
+    "sampledVertices": [
+      1005424,
+      788976
+    ],
+    "clips": [
+      0,
+      0
+    ],
+    "bounds": [
+      0.079042,
+      0.087919,
+      0.781742,
+      0.70956
+    ],
+    "finite": true,
+    "plantUnchanged": true
+  },
+  "comparison": {
+    "targetCrop": [
+      525,
+      75,
+      380,
+      440
+    ],
+    "renderCrop": [
+      505,
+      47,
+      292,
+      338
+    ],
+    "resize": [
+      380,
+      440
+    ],
+    "metric": "PIL RGB red >64. Four leftmost runs at row 295. Values alternate width and gap in pixels, from little to index finger.",
+    "target": [
+      56,
+      15,
+      69,
+      11,
+      71,
+      20,
+      78
+    ],
+    "before": [
+      63,
+      16,
+      78,
+      7,
+      79,
+      6,
+      81
+    ],
+    "after": [
+      61,
+      23,
+      70,
+      13,
+      70,
+      16,
+      74
+    ]
+  }
+}

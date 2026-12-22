@@ -1,0 +1,174 @@
+{
+ "drive": {
+  "hash": "c6ab90ef03c9f2b6",
+  "colour": "#2a323d"
+ },
+ "stillwater": {
+  "hash": "59574ae6c21f857e",
+  "colour": "#2d4224"
+ },
+ "sentinels": {
+  "hash": "cb77f673eb8fe474",
+  "colour": "#e3ded4"
+ },
+ "simcap": {
+  "hash": "ec7ad2a2f2b0c177",
+  "colour": "#503d37"
+ },
+ "lit-avatar": {
+  "hash": "c4cc2519be4780af",
+  "colour": "#f3c4a8"
+ },
+ "things": {
+  "hash": "6f5f645bb4dc1727",
+  "colour": "#edeee6"
+ },
+ "truthmine": {
+  "hash": "467a148ee4e5c2bf",
+  "colour": "#eeece3"
+ },
+ "penny": {
+  "hash": "99e29addb0294c81",
+  "colour": "#5a5a5a"
+ },
+ "piste": {
+  "hash": "e1dce00097e89190",
+  "colour": "#7c8484"
+ },
+ "rushes": {
+  "hash": "65c7c2ca98c9001a",
+  "colour": "#363636"
+ },
+ "dialogue": {
+  "hash": "f25cff9d5d01d5b9",
+  "colour": "#211e1c"
+ },
+ "roofjumps": {
+  "hash": "050b1cdcdf7c3d15",
+  "colour": "#969696"
+ },
+ "splats": {
+  "hash": "d6b9c106b09c8fa0",
+  "colour": "#e8e1d1"
+ },
+ "depth-splats": {
+  "hash": "2c2381a417c7344d",
+  "colour": "#3c3c3c"
+ },
+ "volley": {
+  "hash": "ded0fd024b62d9aa",
+  "colour": "#bd8d66"
+ },
+ "switchback": {
+  "hash": "1e7f54691493298f",
+  "colour": "#7c7e97"
+ },
+ "autograph": {
+  "hash": "eeb858b2c7e1c300",
+  "colour": "#e1ddd7"
+ },
+ "tactile": {
+  "hash": "c63571ff20a92e9a",
+  "colour": "#acafac"
+ },
+ "rsvp": {
+  "hash": "aa618cd97ee49f92",
+  "colour": "#efece5"
+ },
+ "cloudfold": {
+  "hash": "09533f22c1bb5d17",
+  "colour": "#a5b5c1"
+ },
+ "blocks": {
+  "hash": "2e8b29234ea66a13",
+  "colour": "#c0b69c"
+ },
+ "rescue": {
+  "hash": "8a56b4d7fe894bb4",
+  "colour": "#2c7abb"
+ },
+ "rescue-coast": {
+  "hash": "27278613c850aaaf",
+  "colour": "#6c9fa5"
+ },
+ "labyrinth": {
+  "hash": "a40194be8a0329ca",
+  "colour": "#d2c0ab"
+ },
+ "fab": {
+  "hash": "10e24faaeefba316",
+  "colour": "#d0c8bb"
+ },
+ "changes": {
+  "hash": "7ea175e70f583dad",
+  "colour": "#e6f0fb"
+ },
+ "markovs": {
+  "hash": "1c2ae8b650ef63d1",
+  "colour": "#e9ddc9"
+ },
+ "seals": {
+  "hash": "99b53249e6a1c7b1",
+  "colour": "#e3d9cc"
+ },
+ "crystals": {
+  "hash": "87f2972bad95329f",
+  "colour": "#434246"
+ },
+ "bamboo": {
+  "hash": "5fd27d6eabd98987",
+  "colour": "#c1b898"
+ },
+ "taohua": {
+  "hash": "0cbd82c4ae32118b",
+  "colour": "#cda899"
+ },
+ "meadow": {
+  "hash": "df6078bc30b200c7",
+  "colour": "#516c28"
+ },
+ "mistwood": {
+  "hash": "bbe02869f1b06e2d",
+  "colour": "#6b7961"
+ },
+ "plate": {
+  "hash": "c96411a7b92d96c9",
+  "colour": "#ede9e2"
+ },
+ "bricks": {
+  "hash": "253d14e10ed45a85",
+  "colour": "#89ab95"
+ },
+ "technic": {
+  "hash": "bb7f1dc0feacc6ec",
+  "colour": "#b7b5b0"
+ },
+ "mote": {
+  "hash": "1e7ef387c8e3c265",
+  "colour": "#38312a"
+ },
+ "squishy-lab": {
+  "hash": "962050c2f2d1c0e1",
+  "colour": "#e6e3d8"
+ },
+ "squishy": {
+  "hash": "2090707ed9c2920c",
+  "colour": "#b5a890"
+ },
+ "marbles": {
+  "hash": "b430ade87b8a0c5c",
+  "colour": "#b9aa8d"
+ },
+ "imperecept": {
+  "hash": "755b7a33fedc4f5f",
+  "colour": "#161a1b"
+ },
+ "fungi": {
+  "hash": "9ec65b99816e35c6",
+  "colour": "#524228"
+ },
+ "drawer": {
+  "hash": "29cdc5280cf1e680",
+  "colour": "#e0d9ca"
+ }
+}
