@@ -44,7 +44,7 @@ export const KINDS = {
   Play: 'games',
   Wander: 'places to be in',
   Build: 'toys to make things with',
-  Look: 'things to turn over and look at',
+  Look: 'things to see up close',
   Think: 'reading, chance, sound, ideas',
   Film: 'a short film, in the making',
   Bench: 'instruments and studies',

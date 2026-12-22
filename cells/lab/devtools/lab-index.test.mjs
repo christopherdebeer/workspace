@@ -107,6 +107,7 @@ const links = async () => {
   const p = await open('/?q=wood&x=mistwood', ...PHONE); await p.waitForTimeout(300); let s = await st(p); assert.ok(s.over && s.on === 'mistwood', 'a link to one opens it'); assert.equal(await p.inputValue('#q'), 'wood');
   await p.tap('.go'); await p.waitForTimeout(400); await p.goBack(); await p.waitForTimeout(500); s = await st(p); assert.ok(s.over && s.on === 'mistwood', 'and back from it comes back to it');
   await p.tap('.shut'); await p.tap('.found button'); await p.tap('.chip[data-kind=Recent]'); await p.waitForTimeout(100); assert.deepEqual(await shown(p), ['mistwood'], 'the one opened is among the recent');
+  { const k = await open('/?kind=Bench', ...PHONE); await k.waitForTimeout(200); assert.ok(await k.evaluate(() => document.querySelector('.chip[data-kind=Bench]').getBoundingClientRect().right <= innerWidth), 'a link to a kind has its tab in sight'); }
   // a script that never runs still leaves a page of links
   const q = await open('/', { width: 390, height: 844 }, { javaScriptEnabled: false }); assert.equal(await q.locator('.tile[href="/volley"]').count(), 1);
 };

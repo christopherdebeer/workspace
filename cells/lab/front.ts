@@ -159,6 +159,14 @@ const CSS = `
     #stage:not(.over) .blurb { display: -webkit-box; } #stage:not(.over) .notes { display: grid; } #stage .more { display: none; }
     .tile:hover .pic { outline: 3px solid var(--ink); }
   }
+  /* (a phone on its side: the picture beside the words) */
+  @media (max-width: 999px) and (max-height: 500px) and (orientation: landscape) {
+    #stage.over { flex-direction: row; }
+    #stage.over .screen { flex: 1 1 48%; height: 100%; }
+    #stage.over .about { flex: 1 1 52%; max-height: none; display: flex; flex-direction: column; padding-right: max(16px, env(safe-area-inset-right)); }
+    #stage.over .head, #stage.over .about .line { padding-right: 56px; } #stage.over .acts { margin-top: auto; } #stage.over .ways { flex: none; }
+    .screen { height: 72svh; }
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 `;
 
@@ -329,6 +337,7 @@ const SCRIPT = `
     home.forEach((h, t) => { if (!t.isConnected) h.append(t); });
     $$('section.kind[data-kind]').forEach((s) => { const g = $('.grid', s); [...g.children].sort((a, b) => place.get(a) - place.get(b)).forEach((t) => g.append(t)); s.hidden = !!list || !!kind && s.dataset.kind !== kind; });
     if (list) $('.grid', results).append(...list.map((i) => tiles.get(i)));
+    { const c = $('.chip[aria-pressed=true]'), k = $('.kinds'); k.scrollLeft = c.offsetLeft - k.offsetLeft + c.offsetWidth / 2 - k.clientWidth / 2; }
     results.hidden = !list; found.hidden = !q;
     if (q) {
       const more = kind ? search(q).length - list.length : 0;
@@ -344,7 +353,7 @@ const SCRIPT = `
   const up = () => { const y = $('.bar').offsetHeight; if (scrollY > y) scrollTo(0, y); };
   field.addEventListener('input', () => { find(); up(); });
   field.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; field.blur(); const l = field.value.trim() ? search(field.value) : []; if (l.length === 1) show(l[0]); });
-  $$('.chip').forEach((c) => c.addEventListener('click', () => { kind = kind === c.dataset.kind ? '' : c.dataset.kind; find(); up(); c.scrollIntoView({ inline: 'center', block: 'nearest' }); }));
+  $$('.chip').forEach((c) => c.addEventListener('click', () => { kind = kind === c.dataset.kind ? '' : c.dataset.kind; find(); up(); }));
 
   // ── the tiles ──
   const show = (id) => { if (wide.matches) { put(id); address({ x: id }); } else lift(id, true); };
