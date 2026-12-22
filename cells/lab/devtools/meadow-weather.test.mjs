@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 const dir = new URL('../client/meadow/', import.meta.url).pathname;
 const out = await build({ stdin: { contents: `export * from './weather';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { WEATHER, cloudsAt, sunlitAt, CLOUDS_GLSL, frontsAt, frontWarp, FRONT_C, FRONT_P, FRONTS_GLSL } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const { WEATHER, cloudsAt, sunlitAt, CLOUDS_GLSL, frontsAt, frontWarp, swayAt, FRONT_C, FRONT_P, FRONTS_GLSL } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 // how much of the ground is in shade, over a big stretch of it
 const shade = (cover, t = 0) => {
@@ -57,5 +57,14 @@ assert.ok(peak > 1, `then strong (${peak.toFixed(2)})`);
 assert.ok(sent(10 + 1.5 / FRONT_C + 8) < .05, 'and eased off after a few seconds');
 for (const k of [`/ ${FRONT_C.toFixed(1)}`, `/ ${FRONT_P.toFixed(1)}`, 'hash11(n * 7.31 + 2.)', 'smoothstep(.1, .5', '(.35 + .65 * smoothstep(-.5, .5', '.4 * exp(-t * 1.6) + .6 * exp(-t * .5)', 'sin(c * .29 + uTime * .043)'])
   assert.ok(FRONTS_GLSL.includes(k), `the GPU's fronts have ${k}`);
+
+// where the wind has a head (the lens focuses on it there): some centimetres downwind; calm, it hardly moves; its foot, not at all
+const pl = [6.5, -.3, 1.2, 1.1], wd = [Math.cos(2.3), Math.sin(2.3)], len = (v) => Math.hypot(...v);
+let far = 0, down = 0, calm = 0;
+for (let t = 0; t < 60; t += .5) { const s = swayAt(pl, .45, t, wd, 1, none); far = Math.max(far, len(s)); down += (s[0] * wd[0] + s[1] * wd[1]) / 120; calm = Math.max(calm, len(swayAt(pl, .45, t, wd, 0, none))); }
+assert.ok(far > .03 && far < .16, `a tall head moves some centimetres: ${far}`);
+assert.ok(down > .01, `downwind: ${down}`);
+assert.ok(calm < .006, `calm: ${calm}`);
+assert.equal(len(swayAt(pl, 0, 6, wd, 1, none)), 0);
 
 console.log(`weather ok (fronts: ${peaks} in 140 s, a sent gust ${peak.toFixed(2)}; fair ${shade(WEATHER.fair).toFixed(2)} in shade, cloudy ${shade(WEATHER.cloudy).toFixed(2)}, ${speed.toFixed(2)} m/s, opening sun ${sun.toFixed(2)})`);

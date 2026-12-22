@@ -28,7 +28,7 @@ import { createField, FIELD_N } from './brush';
 import { createLife, LIFE_NAMES, lifeSize, SEED } from './life';
 import { createRocks, topAt, under } from './rocks';
 import { createPace } from './pace';
-import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER } from './weather';
+import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER, swayAt } from './weather';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
@@ -153,16 +153,18 @@ else {
   // if one is there; the ground cover where there is neither. Looked for a few times a second; the focus eases there)
   const headsOf = new Map<string, Float32Array>();
   let focus = -1, focusWant = .3, focusLooked = -1;
-  function focusAt(x: number, y: number, r: number) {
+  // (a flower is where the wind has it now, and seen along the line of sight: high up, nearer the eye's own middle)
+  function focusAt(x: number, y: number, r: number, time: number, wind: number) {
     const stone = rocks.near(x - .01, y - .01, x + .01, y + .01).map((k) => topAt(k, x, y)).filter((z): z is number => z !== null);
     if (stone.length) return Math.max(...stone);
-    const zs: number[] = [], w = Math.max(r, .06); let on = -1;
+    const zs: number[] = [], w = Math.max(r, .06) + .14, d = dirAt(time); let on = -1;
     for (let i = Math.floor((x - w) / TILE); i <= Math.floor((x + w) / TILE); i++) for (let j = Math.floor((y - w) / TILE); j <= Math.floor((y + w) / TILE); j++) {
       const h = headsOf.get(keyOf(i, j)); if (!h) continue;
       for (let k = 0; k < h.length; k += HEAD) {
-        const d = Math.hypot(h[k] - x, h[k + 1] - y);
-        if (d < h[k + 3]) on = Math.max(on, h[k + 2]);
-        if (d < r) zs.push(h[k + 2]);
+        const z = h[k + 2], s = swayAt(h.subarray(k + 16, k + 20), z, time, d, wind, gust), up = z / cam.h;
+        const off = Math.hypot(h[k] + s[0] - x - (cam.x - x) * up, h[k + 1] + s[1] - y - (cam.y - y) * up);
+        if (off < h[k + 3]) on = Math.max(on, z);
+        if (off < r) zs.push(z);
       }
     }
     if (on >= 0) return on + .002;   // (a flower right there: on it, its middle a little proud of it)
@@ -457,7 +459,7 @@ else {
     // (the focus: looked for four times a second, eased there over about a third of a second)
     if (time - focusLooked > .25 || time < focusLooked || still) {
       const r = Math.tan(cam.f / 2) * cam.h * .35, at = mode === 'brush' && brushAt ? brushAt : [cam.x, cam.y];
-      focusWant = focusAt(at[0], at[1], r); focusLooked = time;
+      focusWant = focusAt(at[0], at[1], r, time, gusty); focusLooked = time;
     }
     { const w = follow >= 0 ? life.where(follow) : null; if (w) focusWant = w.p[2] + w.depth; }   // (following: on it)
     focus = focus < 0 || still ? focusWant : focus + (focusWant - focus) * (1 - Math.exp(-dt * 3));

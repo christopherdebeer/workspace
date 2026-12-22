@@ -146,6 +146,36 @@
     "title": "Close up: hoverfly",
     "caption": "a hoverfly on a chamomile, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=hoverfly` puts it on a flower it likes. For working on the details",
     "file": "v-macro-hoverfly.jpg"
+   },
+   {
+    "name": "flower-golden",
+    "title": "Golden",
+    "caption": "a golden daisy: folded, notched petals in two rows, its florets open round the rim, through a narrow lens; `flower=golden` finds it",
+    "file": "v-flower-golden.jpg"
+   },
+   {
+    "name": "flower-scarlet",
+    "title": "Scarlet",
+    "caption": "a scarlet: petals crumpled like tissue, a rayed pod in a ring of stamens, through a narrow lens; `flower=scarlet` finds it",
+    "file": "v-flower-scarlet.jpg"
+   },
+   {
+    "name": "flower-cosmos",
+    "title": "Cosmos",
+    "caption": "a cosmos: broad pleated petals, buds in the middle of its disc and open florets round it, through a narrow lens; `flower=cosmos` finds it",
+    "file": "v-flower-cosmos.jpg"
+   },
+   {
+    "name": "flower-purple",
+    "title": "Purple star",
+    "caption": "a purple star: five veined petals, a pale throat, a forked style, through a narrow lens; `flower=purple` finds it",
+    "file": "v-flower-purple.jpg"
+   },
+   {
+    "name": "flower-chamomile",
+    "title": "Chamomile",
+    "caption": "a chamomile: a high dome of tiny florets, white rays turned down, through a narrow lens; `flower=chamomile` finds it",
+    "file": "v-flower-chamomile.jpg"
    }
   ]
  },

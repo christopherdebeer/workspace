@@ -39,6 +39,11 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![Close up: bee: a honeybee on a cosmos’s disc, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=bee` puts it on a flower it likes. For working on the details](v-macro-bee.jpg)
 ![Close up: bumblebee: a bumblebee on a purple star, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=bumblebee` puts it on a flower it likes. For working on the details](v-macro-bumblebee.jpg)
 ![Close up: hoverfly: a hoverfly on a chamomile, through a narrow lens (`cam=0.33`), held still and the wind stilled; `follow=hoverfly` puts it on a flower it likes. For working on the details](v-macro-hoverfly.jpg)
+![Golden: a golden daisy: folded, notched petals in two rows, its florets open round the rim, through a narrow lens; `flower=golden` finds it](v-flower-golden.jpg)
+![Scarlet: a scarlet: petals crumpled like tissue, a rayed pod in a ring of stamens, through a narrow lens; `flower=scarlet` finds it](v-flower-scarlet.jpg)
+![Cosmos: a cosmos: broad pleated petals, buds in the middle of its disc and open florets round it, through a narrow lens; `flower=cosmos` finds it](v-flower-cosmos.jpg)
+![Purple star: a purple star: five veined petals, a pale throat, a forked style, through a narrow lens; `flower=purple` finds it](v-flower-purple.jpg)
+![Chamomile: a chamomile: a high dome of tiny florets, white rays turned down, through a narrow lens; `flower=chamomile` finds it](v-flower-chamomile.jpg)
 
 ## The weather
 

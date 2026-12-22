@@ -81,6 +81,18 @@ export function frontsAt(x: number, y: number, time: number, d: [number, number]
   }
   return r;
 }
+/** how far the wind has a plant's part at height z moved aside just now (m): shaders.ts sway's rule, less the touch.
+ *  `pl`: where it is rooted (x, y), its phase, how stiff */
+export function swayAt(pl: ArrayLike<number>, z: number, time: number, d: [number, number], wind: number, gust: [number, number, number]): [number, number] {
+  const [x, y, ph, stiff] = [pl[0], pl[1], pl[2], pl[3]], fr = frontsAt(x, y, time, d, wind, gust);
+  const qx = x * 1.3 - d[0] * time * .5, qy = y * 1.3 - d[1] * time * .5;
+  const g = smooth(.05, 1.1, vnoise(qx, qy) * .6 + vnoise(qx * 2.7 + 7.3, qy * 2.7 + 7.3) * .4), c = (vnoise(qx * 1.1 + 19, qy * 1.1 + 19) - .5) * .8;
+  const f = 1.5 / Math.sqrt(stiff) + .7, h = Math.min(1.6, Math.max(0, z / .5)), k = h * h / stiff;
+  const along = (.2 + 1.25 * g) * wind, push = fr[0] * 1.5 + fr[1] * smooth(0, .5, fr[2]) * Math.exp(-fr[2] * .8) * Math.sin(fr[2] * f * 1.15) * .28;
+  const wx = (d[0] - d[1] * c) * along + d[0] * push, wy = (d[1] + d[0] * c) * along + d[1] * push;
+  const o = .72 + .28 * Math.sin(time * f + ph), e = .16 * Math.sin(time * f * 1.63 + ph * 2.1);
+  return [(wx * o - wy * e) * k * .055 + Math.sin(time * f * .71 + ph) * k * .0035, (wy * o + wx * e) * k * .055 + Math.cos(time * f * .93 + ph * 1.3) * k * .0035];
+}
 /** the GLSL of the same (needs HEAD's hash11, uTime, uWind, uWindDir) */
 export const FRONTS_GLSL = `
 uniform vec4 uGust;      // a gust sent: when (s), where its front set off (metres along the wind), how strong (0: none), 0
