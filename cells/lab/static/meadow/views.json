@@ -223,6 +223,18 @@
   "group": "The hour",
   "views": [
    {
+    "name": "dawn",
+    "title": "Day breaking",
+    "caption": "`time=dawn`: no sun yet, a rose glow in the sky; the golden, the scarlet and the chamomile still shut",
+    "file": "v-dawn.jpg"
+   },
+   {
+    "name": "sunrise",
+    "title": "The sun just up",
+    "caption": "`time=6.6`: low and pale gold from the right, the scarlet opening",
+    "file": "v-sunrise.jpg"
+   },
+   {
     "name": "golden",
     "title": "Golden hour",
     "caption": "`time=golden`: the sun low and yellow, the shadows long, the greens gone olive",

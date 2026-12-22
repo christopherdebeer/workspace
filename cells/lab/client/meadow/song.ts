@@ -6,8 +6,10 @@
  * for a chorus too: a bird tends to wait for another to finish, is stirred to sing by one that has, and leaves gaps now
  * short, now long.
  *
- * Added here: the hour and the weather. In the afternoon a call now and then; toward sunset most of them sing; then they
- * leave off one by one, in the order they are known to (the other way about from dawn), a robin and a blackbird last.
+ * Added here: the hour and the weather. Before it is light a blackbird begins, then a robin, and the others join in one
+ * by one in the order they are known to, until all are singing at once as the sun comes up: the most there is all day.
+ * It thins out through the morning. In the afternoon a call now and then; toward sunset most of them sing again; then
+ * they leave off, the other way about, a robin and a blackbird last. At night, nothing.
  */
 import type { Rand } from '../kit/rng';
 import { smooth } from './weather';
@@ -25,7 +27,8 @@ interface Bird {
   stirred: number; polite: number;
   /** where: to the left or right, near or far, and how much that varies */
   pan: Range; far: Range;
-  /** the hour it leaves off for the night */
+  /** the hour it begins, before dawn, and the hour it leaves off for the night */
+  first: number;
   last: number;
   song: (b: Singer) => void;
 }
@@ -42,10 +45,10 @@ const warble = (long: Range, notes: Range, high: Range, dur: Range, gap: Range) 
   }
 };
 const BIRDS: Record<string, Bird> = {
-  robin: { share: .2, gap: [2, 6], amp: .16, partials: [1, .4, .2], stirred: .5, polite: .6, pan: [0, .4], far: [.35, .2], last: 22.6,
+  robin: { share: .2, gap: [2, 6], amp: .16, partials: [1, .4, .2], stirred: .5, polite: .6, pan: [0, .4], far: [.35, .2], first: 4.05, last: 22.6,
     song: warble([2, 2.8], [4, 10], [3200, 6500], [.08, .18], [.08, .16]) },
   // (a slow, fluting line, a breath, and a quick high scribble)
-  blackbird: { share: .18, gap: [3, 10], amp: .18, partials: [1, .3, .08], stirred: .5, polite: .7, pan: [.55, .25], far: [.3, .15], last: 22.2,
+  blackbird: { share: .18, gap: [3, 10], amp: .18, partials: [1, .3, .08], stirred: .5, polite: .7, pan: [.55, .25], far: [.3, .15], first: 3.9, last: 22.2,
     song: (b) => {
       const start = b.t, long = b.between([1.5, 2.5]), n = b.count([3, 5]);
       for (let i = 0; i < n; i++) { b.t = start + i / n * long; b.note(long / n * .65, [[0, b.between([1500, 3000])], [1, b.between([1500, 3000])]], 1.1, .04, .7); }
@@ -55,7 +58,7 @@ const BIRDS: Record<string, Bird> = {
       b.t = from + quick;
     } },
   // (a phrase sung two to four times over, just the same, then another)
-  thrush: { share: .1, gap: [4, 12], amp: .15, partials: [1, .4, .2], stirred: .3, polite: .4, pan: [-.4, .2], far: [.3, .15], last: 21.9,
+  thrush: { share: .1, gap: [4, 12], amp: .15, partials: [1, .4, .2], stirred: .3, polite: .4, pan: [-.4, .2], far: [.3, .15], first: 4.3, last: 21.9,
     song: (b) => {
       for (let p = b.count([3, 6]); p > 0; p--) {
         const long = b.between([.4, .9]), n = b.count([2, 4]), phrase = Array.from({ length: n }, () => { const f = b.between([1900, 5000]); return [f, Math.max(1500, Math.min(6000, f * b.between([.72, 1.35])))]; });
@@ -68,19 +71,19 @@ const BIRDS: Record<string, Bird> = {
       }
     } },
   // ("teacher, teacher")
-  greatTit: { share: .14, gap: [3, 6], amp: .13, partials: [1, .4, .2], stirred: .6, polite: .5, pan: [-.3, .3], far: [.45, .2], last: 20.6,
+  greatTit: { share: .14, gap: [3, 6], amp: .13, partials: [1, .4, .2], stirred: .6, polite: .5, pan: [-.3, .3], far: [.45, .2], first: 4.9, last: 20.6,
     song: (b) => {
       const high = b.between([4500, 5000]), low = b.between([3500, 4300]);
       for (let n = b.count([4, 8]); n > 0; n--) { const s = b.t; b.note(.18, [[0, high], [1, high * .95]]); b.t = s + .216; b.note(.18, [[0, low], [1, low]]); b.t = s + .5; }
     } },
   // (a few clicks, then a loud, rattling trill that rises and falls)
-  wren: { share: .1, gap: [5, 15], amp: .1, partials: [1, .4], stirred: .5, polite: .9, pan: [.75, .25], far: [.45, .2], last: 21,
+  wren: { share: .1, gap: [5, 15], amp: .1, partials: [1, .4], stirred: .5, polite: .9, pan: [.75, .25], far: [.45, .2], first: 4.6, last: 21,
     song: (b) => {
       for (let n = b.count([3, 5]); n > 0; n--) { const f = b.between([3500, 8500]); b.note(.04, [[0, f], [1, f * .9]], .9); b.t += b.between([.06, .1]); }
       const end = b.t + b.between([3, 4.6]), beat = 1 / b.between([12, 18]), d = b.between([.04, .055]);
       for (let i = 0; b.t < end; i++, b.t += beat) { const f = 6000 + (Math.sin(i * .4) + Math.sin(i * .13)) * 750; b.note(d, [[0, f - 200], [1, f + 200]]); }
     } },
-  blueTit: { share: .1, gap: [3, 8], amp: .09, partials: [1, .4], stirred: .4, polite: .5, pan: [.25, .35], far: [.5, .2], last: 20.3,
+  blueTit: { share: .1, gap: [3, 8], amp: .09, partials: [1, .4], stirred: .4, polite: .5, pan: [.25, .35], far: [.5, .2], first: 5.1, last: 20.3,
     song: (b) => {
       const high = b.between([.93, 1.05]);
       for (let n = b.count([2, 3]); n > 0; n--) { b.note(.15, [[0, 6500 * high], [1, 6175 * high]]); b.t += .21; }
@@ -88,10 +91,10 @@ const BIRDS: Record<string, Bird> = {
       const beat = 1 / b.between([10, 14]), n = b.count([6, 14]);
       for (let i = 0; i < n; i++, b.t += beat) { const f = (6000 - 1000 * i / n) * high; b.note(.06, [[0, f], [1, f * .95]]); }
     } },
-  dunnock: { share: .08, gap: [3, 8], amp: .1, partials: [1, .4], stirred: .3, polite: .4, pan: [-.8, .2], far: [.5, .2], last: 20.5,
+  dunnock: { share: .08, gap: [3, 8], amp: .1, partials: [1, .4], stirred: .3, polite: .4, pan: [-.8, .2], far: [.5, .2], first: 5.3, last: 20.5,
     song: warble([2, 3], [6, 12], [4000, 7000], [.06, .14], [.05, .1]) },
   // (no one bird: short calls from anywhere about)
-  calls: { share: .1, gap: [4, 12], amp: .09, partials: [1, .4], stirred: .2, polite: .3, pan: [0, .85], far: [.65, .25], last: 21.5,
+  calls: { share: .1, gap: [4, 12], amp: .09, partials: [1, .4], stirred: .2, polite: .3, pan: [0, .85], far: [.65, .25], first: 4.8, last: 21.5,
     song: (b) => {
       for (let n = b.r() < .5 ? 2 : 1; n > 0; n--) { const f = b.between([4000, 8000]), d = b.between([.05, .15]); b.note(d, [[0, f], [1, f * .92]]); b.t += d + .1; }
     } },
@@ -101,9 +104,9 @@ const TOP = Math.max(...Object.values(BIRDS).map((b) => b.share));
 
 /** How much singing there is (0 none … 1 all of them at once): the hour's, less under cloud and in a wind. */
 export const singing = (hour: number, cover = 0, wind = 0) =>
-  (.045 + .345 * smooth(16.5, 20, hour) + .22 * smooth(20.2, 21.4, hour)) * (1 - .35 * cover) * (1 - .55 * smooth(.9, 2.6, wind));
-/** Whether a bird is still singing at this hour (1), or has left off (0). */
-export const awake = (bird: string, hour: number) => 1 - smooth(BIRDS[bird].last - .6, BIRDS[bird].last, hour);
+  (.045 + .62 * smooth(3.8, 5.2, hour) * (1 - smooth(6, 8.6, hour)) + .1 * smooth(6, 8, hour) * (1 - smooth(9, 11.5, hour)) + .345 * smooth(16.5, 20, hour) + .22 * smooth(20.2, 21.4, hour)) * (1 - .35 * cover) * (1 - .55 * smooth(.9, 2.6, wind));
+/** Whether a bird is singing at this hour (1), or has not begun, or has left off (0). */
+export const awake = (bird: string, hour: number) => smooth(BIRDS[bird].first, BIRDS[bird].first + .4, hour) * (1 - smooth(BIRDS[bird].last - .6, BIRDS[bird].last, hour));
 
 export interface Weather { hour: number; cover: number; wind: number }
 export function createChorus(r: Rand) {

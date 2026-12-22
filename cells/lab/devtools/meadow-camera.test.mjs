@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 const dir = new URL('../client/meadow/', import.meta.url).pathname;
 const out = await build({ stdin: { contents: `export * from './camera'; export * from './light';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { maxCameraHeight, cameraOf, onPlane, onScreen, farOf, runsOn, groundBox, boxSeen, nearestOf, dot3, lightAt, hourOf, exposureOf, TIMES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const { maxCameraHeight, cameraOf, onPlane, onScreen, farOf, runsOn, groundBox, boxSeen, nearestOf, dot3, lightAt, hourOf, exposureOf, TIMES, later, DAWN, DARK } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 const D = Math.PI / 180, view = (tilt, o = {}) => ({ width: 390, height: 844, centre: [3, -2], camH: 1.6, fovy: 38 * D, tilt: tilt * D, pivot: .25, ...o });
 const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m} (${a} for ${b})`);
 
@@ -57,10 +57,16 @@ assert.ok(!runsOn(view(30), farOf(view(30))) && runsOn(view(75), farOf(view(75))
 assert.equal(hourOf(null), TIMES.day); assert.equal(hourOf('dusk'), 21); assert.equal(hourOf('18.5'), 18.5); assert.equal(hourOf('nonsense'), TIMES.day);
 assert.deepEqual(exposureOf(null), [null, 0]); assert.deepEqual(exposureOf('flowers'), [1, 0]); assert.deepEqual(exposureOf('eye'), [0, 0]); assert.deepEqual(exposureOf('-1.5'), [null, -1.5]);
 const day = lightAt(TIMES.day), golden = lightAt(TIMES.golden), dusk = lightAt(TIMES.dusk), high = (l) => Math.asin(l.dir[2]) / D, bright = (l) => l.sun[0] + l.sun[1] + l.sun[2];
-assert.deepEqual(lightAt(12), day); assert.equal(day.key, 0); near(high(day), 56.9, .5, 'the day’s sun is where it was');
+assert.deepEqual(lightAt(14.6), day); assert.equal(day.key, 0); near(high(day), 56.9, .5, 'the day’s sun is where it was');
 assert.ok(high(golden) < 35 && golden.sun[2] / golden.sun[0] < .3, 'golden hour: a low, yellow sun'); assert.ok(bright(dusk) < bright(day) * .15 && dusk.key > .5, 'dusk: hardly any, exposed for the flowers');
-for (let h = 12; h < 22; h += .05) {
-  const a = lightAt(h), b = lightAt(h + .05); near(dot3(a.dir, a.dir), 1, 1e-9, 'a direction');
+const dawn = lightAt(TIMES.dawn), up = lightAt(6.2), night = lightAt(1);
+assert.ok(up.dir[0] > .3 && golden.dir[0] < -.3 && high(lightAt(11.8)) > high(day) && high(up) < 40, 'the sun comes up on the right, goes over, and down on the left');
+assert.ok(bright(dawn) < bright(up) * .6 && bright(night) < bright(dusk), 'dawn before the sun, and the night darker than dusk');
+// a day by itself: ten minutes from first light to dark, the night a few seconds, slowest at the ends of the day
+{ const go = (from, to, m = 10) => { let h = from, t = 0; while (((to - h) % 24 + 24) % 24 > .1 && t < 9999) { h = later(h, 1 / 60, m); t += 1 / 60; } return t; };
+  near(go(DAWN, DARK), 600, 15, 'ten minutes'); near(go(DAWN, DARK, 4), 240, 8, 'or four'); assert.ok(go(DARK, DAWN) < 25 && go(5, 6) > 40 && go(12, 13) < 25); assert.equal(later(14, 1, 0), 14); }
+for (let h = 0; h < 24; h += .05) {
+  const a = lightAt(h), b = lightAt((h + .05) % 24); near(dot3(a.dir, a.dir), 1, 1e-9, 'a direction');
   for (const k of ['sun', 'sky', 'leafy']) for (let i = 0; i < 3; i++) near(a[k][i], b[k][i], .25, `no jump in ${k} at ${h.toFixed(2)}`);
 }
 console.log(`meadow camera and light ok: ${tiles} points in view, all in tiles drawn`);

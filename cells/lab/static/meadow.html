@@ -17,9 +17,10 @@
     #title:focus-visible, .tune button:focus-visible { outline: 1px solid #e9efe3; outline-offset: -4px; border-radius: 6px; }
     .tune { position: fixed; z-index: 6; right: 10px; top: max(42px, calc(env(safe-area-inset-top) + 33px)); width: min(256px, calc(100vw - 20px)); box-sizing: border-box; padding: 14px 18px 8px; border-radius: 12px; background: rgba(13,18,11,.74); box-shadow: 0 0 0 .5px rgba(233,239,227,.16), 0 12px 40px rgba(0,0,0,.3); opacity: 0; transform: translateY(-6px); visibility: hidden; transition: opacity .25s, transform .25s, visibility 0s .25s; }
     .tune.open { opacity: 1; transform: none; visibility: visible; transition: opacity .25s, transform .25s; }
-    .tune-row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; font-size: 15px; padding-bottom: 6px; }
+    .tune-row { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; font-size: 15px; padding-bottom: 6px; }
     .tune-row label { font-style: italic; opacity: .72; }
-    .tune-row output { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+    .tune-pass { justify-self: start; margin: -10px 0 -10px 2px; padding: 10px; opacity: .8; text-decoration: underline; text-decoration-color: rgba(233,239,227,.35); text-underline-offset: 3px; }
+    .tune-row output { grid-column: 3; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
     .tune-row input { grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 34px; margin: 0; background: none; cursor: pointer; touch-action: none; outline: none; }
     .tune-row input::-webkit-slider-runnable-track { height: 1px; background: linear-gradient(90deg, rgba(233,239,227,.85) var(--at), rgba(233,239,227,.26) var(--at)); }
     .tune-row input::-moz-range-track { height: 1px; background: linear-gradient(90deg, rgba(233,239,227,.85) var(--at), rgba(233,239,227,.26) var(--at)); }
@@ -29,7 +30,7 @@
     .tune-row input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(233,239,227,.3); }
     .tune button { border: 0; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
     .tune-marks { grid-column: 1 / -1; display: flex; justify-content: space-between; margin: -8px -10px 0; }
-    .tune-marks button { height: 36px; min-width: 60px; padding: 0 10px; opacity: .55; transition: opacity .2s; }
+    .tune-marks button { height: 36px; min-width: 54px; padding: 0 10px; opacity: .55; transition: opacity .2s; }
     .tune-marks button:first-child { text-align: left; }
     .tune-marks button:last-child { text-align: right; }
     .tune-marks button:hover, .tune-marks button.on { opacity: 1; }

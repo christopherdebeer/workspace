@@ -20,7 +20,8 @@
  * one follows it too; none: nothing. Unless x, y, flower or stroke says where to look, it starts following a butterfly), flower (cosmos, scarlet, golden,
  * forget-me-not, floret, purple, chamomile: start over the best of that kind near by), fungi (waxcaps, ring: start over
  * the nearest; 0: none in the turf; turf-fungi.ts), stats (the frames a second and the resolution, shown).
- * time (day (the default), golden, dusk, or the hour, 12 … 22: light.ts), exposure (eye: it opens up until the leaves are
+ * time (dawn, day, golden, dusk, or the hour, 4 … 22: held there; unless asked, it starts from day and goes by), day (how many minutes
+ * from dawn to dark, 10 unless asked; with time, it goes by from then; 0: it doesn't: light.ts), exposure (eye: it opens up until the leaves are
  * seen; flowers: the flowers set right and the leaves let go dark; or so many stops brighter, or darker below 0; unless
  * asked, the hour's own), tilt (degrees from straight down, 0 (the default) … 80: to look across the flowers rather than down
  * on them; camera.ts), sound (0, the default … 1: how loud;
@@ -32,7 +33,7 @@
 import { ecology, growMeadow, HEAD, SPECIES_NAMES } from './meadow';
 import { createRenderer, type TileView } from './render';
 import { boxSeen, cameraOf, dot3, farOf, groundBox, maxCameraHeight, onPlane, onScreen, type View } from './camera';
-import { exposureOf, hourOf, lightAt, TIMES } from './light';
+import { DARK, DAWN, exposureOf, hourOf, later, lightAt, TIMES } from './light';
 import { createTune } from './tune';
 import { createField, FIELD_N } from './brush';
 import { createLife, LIFE_NAMES, lifeSize, perchLift, SEED, windAt } from './life';
@@ -83,6 +84,9 @@ const cover = sky in WEATHER ? WEATHER[sky] : Math.max(0, Math.min(1, num('weath
 
 let hour = hourOf(params.get('time')), light = lightAt(hour), [keyFor, stops] = exposureOf(params.get('exposure'));
 const TILT_MAX = 80 * Math.PI / 180;
+/** the day goes by of itself, unless the page is asked for one time of it, or is a picture or a study; how long it takes (minutes) */
+const dayLong = Math.max(0, Math.min(1440, params.get('day') ? num('day', 10) : 10));
+let passing = dayLong > 0 && !still && !preview && !site && !terrain && !isDeadwood && (params.has('day') || !params.has('time'));
 let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', site?.tilt ?? 0) * Math.PI / 180));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -195,9 +199,9 @@ else {
     }
     return v;
   };
-  /** where the plants whose shadows fall in view stand: up-sun of it (up and to the left: light.ts), as far as the
+  /** where the plants whose shadows fall in view stand: up-sun of it (light.ts), as far as the
    *  tallest (0.66 m) throws a shadow, up to a metre (toward evening the few longer ones are let go) */
-  const casterRect = (rect: Rect): Rect => { const [x, y, z] = light.dir, k = Math.min(.71 / z, 1 / Math.hypot(x, y)); return [rect[0] + x * k, rect[1], rect[2], rect[3] + y * k]; };
+  const casterRect = (rect: Rect): Rect => { const [x, y, z] = light.dir, k = Math.min(.71 / z, 1 / Math.hypot(x, y)); return [rect[0] + Math.min(0, x * k), rect[1], rect[2] + Math.max(0, x * k), rect[3] + y * k]; };
   /** the ground in view (at z = 0, the widest) */
   const groundRect = (f = cam.f, h = cam.h): Rect => {
     const hy = Math.tan(f / 2) * h, hx = hy * css.w / css.h;
@@ -531,12 +535,14 @@ else {
     const [bx, by] = life.bentAt(w.pl, w.p[2]);
     return [w.p[0] + (sx + bx) * w.attach, w.p[1] + (sy + by) * w.attach, w.p[2]];
   }
+  let tune: ReturnType<typeof createTune> | null = null;
   const frame = (now: number) => {
     idle = false;
     if (sizeDue) applySize();
     const raw = Math.max(0, (now - prev) / 1000), dt = Math.min(1 / 20, raw); prev = now;
     if (!still && frames) clock += dt;
     const time = still ? t0 : clock;
+    if (passing) { hour = later(hour, dt, dayLong); light = lightAt(hour); if (frames % 12 === 0) tune?.at('time', hour); }
     if (!strokeDone) replayStroke();
     else if (!still) touchNow(dt);
     if (!pointers.size && (glide.x || glide.y)) {
@@ -698,8 +704,8 @@ else {
   {
     const again = () => { if (idle) requestAnimationFrame(frame); };
     const degrees = (v: number) => Math.round(v * 180 / Math.PI);
-    createTune([
-      { key: 'time', label: 'time', min: 12, max: 22, step: .1, value: hour, home: TIMES.day, marks: [['day', TIMES.day], ['golden', TIMES.golden], ['dusk', TIMES.dusk]],
+    tune = createTune([
+      { key: 'time', label: 'time', min: DAWN, max: DARK, step: .1, value: hour, home: TIMES.day, runs: dayLong > 0 ? { on: passing, set: (v) => { passing = v; again(); } } : undefined, marks: [['dawn', TIMES.dawn], ['day', TIMES.day], ['golden', TIMES.golden], ['dusk', TIMES.dusk]],
         say: (v) => { const m = Math.round(v * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }, set: (v) => { hour = v; light = lightAt(v); exposure = 0; again(); } },
       { key: 'exposure', label: 'exposure', min: -3, max: 2, step: .1, value: stops, home: 0,
         say: (v) => Math.abs(v) < .05 ? 'even' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`, set: (v) => { stops = v; exposure = 0; again(); } },

@@ -3,8 +3,8 @@
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 const dir = new URL('../client/meadow/', import.meta.url).pathname;
-const out = await build({ stdin: { contents: `export * from './life'; export * from './day'; export { growMeadow, ecology } from './meadow';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { createLife, growMeadow, ecology, shutOf, lateOf, about, DAY_GLSL } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const out = await build({ stdin: { contents: `export * from './life'; export * from './day'; export { later } from './light'; export { growMeadow, ecology } from './meadow';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const { createLife, growMeadow, ecology, shutOf, lateOf, about, later, DAY_GLSL } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 // ── the flowers ──
 const [COSMOS, SCARLET, GOLDEN, FORGET, , PURPLE, CHAMOMILE] = [0, 1, 2, 3, 4, 5, 6], heads = Array.from({ length: 200 }, (_, i) => lateOf(i / 200));
@@ -15,6 +15,10 @@ assert.ok(mean(COSMOS, 22) === 0 && mean(FORGET, 22) === 0 && mean(PURPLE, 22) >
 { const at = heads.map((l) => shutOf(GOLDEN, l, 19.2, 0)); assert.ok(Math.max(...at) - Math.min(...at) > .5, 'not all at once'); }
 assert.ok(mean(GOLDEN, 14, 1) > .2 && mean(GOLDEN, 14, .55) === 0, 'part shut under a sky all cloud');
 assert.equal((DAY_GLSL.match(/vec4\(/g) ?? []).length, 7);
+// (and open in the morning, the scarlet first, the golden last)
+for (const sp of [SCARLET, GOLDEN, CHAMOMILE]) { assert.ok(mean(sp, 4) > .99 && mean(sp, 0) > .99 && mean(sp, 9.6) === 0); for (let h = 3; h < 10; h += .1) assert.ok(mean(sp, h + .1) <= mean(sp, h)); }
+assert.ok(mean(SCARLET, 7) < mean(CHAMOMILE, 7) && mean(CHAMOMILE, 7) < mean(GOLDEN, 7), 'one kind after another');
+assert.ok([0, 1, 2, 3].every((k) => about(k, 3, 0, 1) === 0 && about(k, 10, 0, 1) === 1) && about(1, 6, 0, 1) > about(0, 6.9, 0, 1), 'a bumblebee is first out');
 // ── how many are about ──
 for (const k of [0, 1, 2, 3]) { assert.equal(about(k, 14, .32, 1), 1, 'an ordinary afternoon'); assert.equal(about(k, 22, 0, 1), 0); assert.ok(about(k, 14, 1, 1) < 1 && about(k, 14, 0, 3) < 1); }
 assert.ok(about(3, 19.2, 0, 1) < about(2, 19.2, 0, 1) && about(2, 19.2, 0, 1) < about(0, 19.2, 0, 1) && about(0, 20, 0, 1) < about(1, 20, 0, 1), 'butterflies, hoverflies, honeybees, bumblebees');
@@ -62,6 +66,16 @@ assert.ok(flights[0] / 120 > .2 && flights[1] / 48 < .15, `in the air ${(flights
   assert.ok(day >= 5 && eve < day && night.length <= 2 && night.every((a) => a[4] === 'perch'), `${day} by day, ${eve} toward sunset, ${night.length} at night`);
   const s = world(2, 4); s.step(25, { hour: 21.5 }); let still = 0; s.step(60, { hour: 21.5 }, (d) => { if (d[6] === 1 && d[5] > 1.2) still += dt; }); assert.ok(still > 59, `asleep (${still.toFixed(0)} s of 60)`);
   s.step(15); let up = 0; s.step(15, {}, (d) => { if (d[6] < 1) up += dt; }); assert.ok(up > 1, 'and awake by day');
+}
+// ── a whole day goes by (in four minutes), a butterfly followed all through it: about by day, asleep all night, and up again ──
+{
+  const w = world(2, 4), h = { v: 14 }, up = {}, all = {}, seen = {}; let t = 0;
+  while (t < 252) {
+    h.v = later(h.v, .1, 4); t += .1; const k = Math.floor(h.v / 2) * 2;
+    w.step(.1, { hour: h.v }, (d) => { all[k] = (all[k] ?? 0) + 1; if (d[6] < 1) up[k] = (up[k] ?? 0) + 1; }); seen[k] = Math.max(seen[k] ?? 0, insects(w));
+  }
+  const share = (k) => (up[k] ?? 0) / all[k]; assert.ok(share(14) > .1 && share(20) < .4 && (share(4) === 0) && (share(10) + share(12)) > .15, `in the air: ${JSON.stringify(Object.fromEntries(Object.keys(all).map((k) => [k, +share(k).toFixed(2)])))}`);
+  assert.ok(seen[4] <= 3 && seen[10] >= 5 && seen[14] >= 5, `insects through the day: ${JSON.stringify(seen)}`);
 }
 // ── a wind: those in the air are carried, and make for a flower; fewer about ──
 {

@@ -137,16 +137,21 @@ The meadow is not one pattern repeated: walk across it and you pass through plac
 
 ## The hour and the exposure
 
-It is always day unless asked. `time` moves it on: `golden`, `dusk`, or the hour, 12 to 22 (day until 15:00, golden hour at 19:30, dusk from 21:00, going over smoothly between; `light.ts`).
+The day goes by of itself: it opens at two in the afternoon, and from first light to dark takes ten minutes, slowest while the light is changing. The night goes by in some fifteen seconds. Under **meadow**, top right, *hold* stops it where it is, *let it pass* sets it going again, and moving the slider holds it where you put it. `time` in the address holds it at `dawn`, `day`, `golden`, `dusk` or an hour, 4 to 22; `day` is how many minutes it takes (`time=dawn&day=4`: four, starting from dawn). `light.ts` has all of it.
 
+- **First light**, from about four: blue and dim, a rose glow where the sun will come up.
+- **Sunrise**, about six: the sun low on the right, pale gold, its shadows long the other way. It climbs through the morning, goes over high at noon, and comes round to the upper left for the afternoon.
 - **Golden hour:** the sun down to about 33° from 57°, yellow, its shadows longer and softer at their edges.
 - **Dusk:** the sun is gone. What is left is the sky, and a soft glow from where it went down.
-- **The sun stays in its quarter of the sky** as it sinks, up and to the left, which the flowers are turned to. The longest shadows are let go beyond a metre.
+- **Night:** darker and bluer than dusk, for as long as it lasts.
+- **The flowers are turned** to the upper left, where the sun is all afternoon as it sinks. The longest shadows are let go beyond a metre.
 - **Exposure:** a second thing, beside how much light there is: what the picture is metered for.
   - `exposure=eye`: it opens up in a dim light until the leaves can be seen. Day is so.
   - `exposure=flowers`: the flowers are set right, and whatever is darker than a petal is let fall toward black. It goes by a colour's strongest part, not its brightness, or the blue flowers would go with the leaves. Dusk is mostly so.
   - A number makes it that many stops brighter (or, below 0, darker) than the hour's own.
 
+![Day breaking](meadow/v-dawn.jpg)
+![The sun just up](meadow/v-sunrise.jpg)
 ![Golden hour](meadow/v-golden.jpg)
 ![Dusk](meadow/v-dusk.jpg)
 ![Dusk, as the eye has it](meadow/v-dusk-eye.jpg)
@@ -250,6 +255,7 @@ The flowers and the insects take the day as it comes (`day.ts` says when, `life.
   - the chamomile lets its white rays hang down round its disc, which stays open;
   - the purple stars draw in a little;
   - cosmos, forget-me-nots and the white sprays stay open.
+- **Morning:** the flowers open again from about half past five, the scarlet first, then the purple and the chamomile, the golden once the sun is well up (about eight). A bumblebee is the first out, then honeybees and hoverflies. A butterfly wakes and sits, its wings shut, until the sun has some warmth in it (between seven and eight); then it basks, and is off. The rest come after.
 - **Nectar:** a visit takes most of what a flower has, and it fills again over a couple of minutes, in view or not. A bee looking over an empty one seldom lands, and nobody stays long on it, so they move on across a patch.
 
 The hours are a real evening's; the clouds, the waiting and the nectar are quicker than life, to be seen in a visit.
@@ -321,7 +327,7 @@ Solid meshes from any height (`fungi.ts`, `fungi-material.ts`): some in the open
 Off until asked for: the **sound** slider under **meadow**, top right, or `?sound` in the address, which waits for the first touch (a page may not sound before one). All of it is made as it plays (`song.ts`, `sound.ts`); nothing is recorded, and no visit sounds the same as the last.
 
 - **Birds** of a British garden or hedge, round the meadow rather than in it: robin, blackbird, song thrush, great tit, wren, blue tit, dunnock, and short calls that are no one bird's. Each has its own kind of song, its own side, and is near or far; a far one is quieter, duller and more echoing.
-  - **By the hour:** about three songs a minute in the afternoon, fourteen or so toward sunset. Then they leave off one by one, blue tit, dunnock and great tit first, a blackbird and a robin last. The meadow's day starts at noon, so there is no dawn chorus.
+  - **By the hour:** a blackbird begins while it is still dark, then a robin, a song thrush, a wren; by sunrise all of them are singing, twenty songs a minute, often two or three at once. That is the dawn chorus, the most there is all day. It thins out by mid-morning, to three songs a minute or so in the afternoon, and rises again to fourteen toward sunset. Then they leave off one by one, blue tit, dunnock and great tit first, a blackbird and a robin last. At night there is only the wind.
   - **By the weather:** fewer under cloud, and fewer in a wind.
   - **By each other:** one tends to wait for another to finish, and is stirred to sing by one that has.
 - **The wind** is a low breath with the hiss of the grass over it. Each side is as loud as the wind is at that side of the screen, so a gust is heard to cross as it is seen to.
@@ -389,7 +395,8 @@ The birds' songs, and the way they take turns, are after [Sentinels](https://git
 | `gust` | seconds: a gust was sent that long before (for pictures) |
 | `dof` | the lens's aperture in mm: how shallow the depth of field is (default 2.5; `0`: none) |
 | `weather` | `clear`, `fair` (default), `cloudy`, `overcast`, or how much of the sky is covered, 0 … 1 |
-| `time` | `day` (default), `golden`, `dusk`, or the hour, 12 … 22 |
+| `time` | hold it at `dawn`, `day`, `golden`, `dusk`, or the hour, 4 … 22. Unless asked, the day goes by, from `day` |
+| `day` | how many minutes from first light to dark, 10 (default); with `time`, it goes by from then. 0: it doesn't |
 | `exposure` | `eye`, `flowers`, or stops brighter or darker (−4 … 3; default: the hour's own) |
 | `tilt` | degrees from straight down, 0 (default) … 80 |
 | `fungi` | `waxcaps` or `ring`: start over the nearest to `x`, `y` (or to where it starts); `0`: none in the turf |

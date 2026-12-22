@@ -31,7 +31,7 @@
  */
 import { seeded, type Rand } from '../kit/rng';
 import { HEAD, type Meadow } from './meadow';
-import { about, bedtime, lateOf, shutOf, warmth } from './day';
+import { abed, about, lateOf, shutOf, warmth } from './day';
 import { frontsAt, hash11, smooth, vnoise } from './weather';
 
 /** floats per instance: (x, y, z, heading), (kind, wings, on a flower 0 … 1, size), (which way its back faces: x, y;
@@ -140,7 +140,7 @@ export function createLife(seed: number) {
   const sweet = (h: Head) => Math.min(1, h.nectar + (since - h.at) / 130);
   const sip = (h: Head, much: number) => { h.nectar = Math.max(0, sweet(h) - much); h.at = since; };
   /** whether it is asleep, once on a flower: a butterfly, now and then a bumblebee, and the one followed */
-  const sleeps = (b: Bug) => b.kind !== SEED && hour > bedtime(b.kind, b.seed) && (butterfly(b.kind) || b.id === held || (b.kind === BUMBLE && b.seed < .35));
+  const sleeps = (b: Bug) => b.kind !== SEED && abed(b.kind, b.seed, hour) && (butterfly(b.kind) || b.id === held || (b.kind === BUMBLE && b.seed < .35));
   const bugs: Bug[] = [];
   /** the one being followed (the camera with it): it isn't sent off when there are too many, and leaving it flies on
    *  across the meadow until it finds a flower */
@@ -249,8 +249,8 @@ export function createLife(seed: number) {
     const bees = feed(BEE), bumbles = feed(BUMBLE), hovers = feed(HOVER), flutter = feed(WHITE) + feed(BLUE) + feed(COPPER);
     return {
       [BEE]: here(BEE, Math.min(7, Math.max(bees > 6 ? 1 : 0, Math.floor(bees / 22 + .5)))), [BUMBLE]: here(BUMBLE, Math.min(3, Math.floor(bumbles / 45 + .3))), [HOVER]: here(HOVER, Math.min(3, Math.floor(hovers / 38 + .4))),
-      // (as the page opens on an evening, one may be there asleep)
-      butterflies: since < 1.5 && hour > 20 ? Math.min(1, Math.floor(flutter / 60 + .35)) : here(WHITE, Math.min(2, Math.floor(flutter / 90 + .35))),
+      // (as the page opens on an evening or a dawn, one may be there asleep)
+      butterflies: since < 1.5 && (hour > 20 || hour < 7.5) ? Math.min(1, Math.floor(flutter / 60 + .35)) : here(WHITE, Math.min(2, Math.floor(flutter / 90 + .35))),
       [SEED]: f.wind < .15 ? 0 : Math.min(16, Math.round(area * 7 * Math.min(f.wind, 2))),
     };
   };

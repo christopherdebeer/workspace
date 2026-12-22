@@ -24,8 +24,11 @@ assert.ok(cloudy < golden && blowing < golden, `under cloud ${cloudy}, in a wind
 assert.ok(new Set(listen(19.5).map((s) => s.bird)).size >= 7);
 assert.deepEqual([...new Set(listen(22, {}, 3, 20).map((s) => s.bird))].sort(), ['blackbird', 'robin']);
 const last = [...M.BIRD_NAMES].sort((a, b) => M.awake(a, 21.3) - M.awake(b, 21.3)); assert.equal(M.awake(last[0], 21.3), 0); assert.equal(M.awake('robin', 21.9), 1);
+// before it is light a blackbird, then a robin; all of them as the sun comes up, more than there ever are again; none by night
+assert.deepEqual(listen(23.5), []); assert.deepEqual(listen(2), []); assert.deepEqual(new Set(listen(4.25).map((s) => s.bird)), new Set(['blackbird', 'robin']));
+assert.equal(new Set(listen(6).map((s) => s.bird)).size, M.BIRD_NAMES.length); const dawn = rate(5.8); assert.ok(dawn > golden * 1.2 && rate(8) < dawn * .7 && rate(4.4) < dawn * .5, `the dawn chorus: ${dawn}`);
 // every note can be heard, and played; songs differ; nothing is repeated on a loop
-const all = [14, 19.5, 21, 22].flatMap((h) => listen(h));
+const all = [4.3, 5.8, 14, 19.5, 21, 22].flatMap((h) => listen(h));
 for (const s of all) {
   assert.ok(s.notes.length && Math.abs(s.pan) <= 1 && s.far >= 0 && s.far <= 1 && s.end - s.at < 30, `${s.bird}: ${(s.end - s.at).toFixed(1)} s`);
   for (const n of s.notes) {
@@ -59,13 +62,13 @@ try {
     return ears;
   }, { scene, seconds });
   const calm = { hour: 23.9, sides: [0, 0] };   // (no birds, no wind to speak of)
-  const [quiet, breezy, oneSide, bee, chorus] = await Promise.all([
+  const [quiet, breezy, oneSide, bee, chorus, early] = await Promise.all([
     played(calm, 6), played({ hour: 23.9, sides: [2.4, 2.4] }, 6), played({ hour: 23.9, sides: [2.4, .1] }, 6),
-    played({ ...calm, hums: [{ id: 5, kind: 0, size: .16, pan: -1 }] }, 6), played({ hour: 20 }, 30),
+    played({ ...calm, hums: [{ id: 5, kind: 0, size: .16, pan: -1 }] }, 6), played({ hour: 20 }, 30), played({ hour: 5.8 }, 30),
   ]);
-  for (const ears of [quiet, breezy, oneSide, bee, chorus]) for (const e of ears) { assert.equal(e.bad, 0); assert.ok(e.peak < -1, `never clips: ${e.peak} dB`); }
+  for (const ears of [quiet, breezy, oneSide, bee, chorus, early]) for (const e of ears) { assert.equal(e.bad, 0); assert.ok(e.peak < -1, `never clips: ${e.peak} dB`); }
   assert.ok(breezy[0].rms > quiet[0].rms + 8, `the wind: ${quiet[0].rms} → ${breezy[0].rms} dB`);
   assert.ok(oneSide[0].rms > oneSide[1].rms + 3, `a gust at the left: ${oneSide[0].rms}, ${oneSide[1].rms}`);
   assert.ok(bee[0].rms > bee[1].rms + 3 && bee[0].rms > quiet[0].rms + 2, `a bee at the left: ${bee[0].rms}, ${bee[1].rms}`);
-  console.log(`meadow sound ok: ${day.toFixed(1)}, ${golden.toFixed(1)}, ${dusk.toFixed(1)}, ${late.toFixed(1)} songs a minute (2 pm, golden, dusk, 10 pm); dB: still ${quiet[0].rms}, windy ${breezy[0].rms}, a bee close ${bee[0].rms}, evening ${chorus[0].rms} (peak ${chorus[0].peak})`);
+  console.log(`meadow sound ok: ${day.toFixed(1)}, ${golden.toFixed(1)}, ${dusk.toFixed(1)}, ${late.toFixed(1)} songs a minute (2 pm, golden, dusk, 10 pm); dB: still ${quiet[0].rms}, windy ${breezy[0].rms}, a bee close ${bee[0].rms}, evening ${chorus[0].rms} (peak ${chorus[0].peak}), dawn ${early[0].rms} (${early[0].peak})`);
 } finally { await browser.close(); }

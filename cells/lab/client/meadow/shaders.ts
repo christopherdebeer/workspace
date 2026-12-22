@@ -549,9 +549,9 @@ void main() {
                             : dot(o, o) * (1. - fq.y) + dot(o + 1., o + 1.) * fq.x + dot(o + vec2(0, 1), o + vec2(0, 1)) * (fq.y - fq.x);
     r2 = mix(r2, rc, uMorph);
   }
-  // (shut, it is drawn in and stands up; the chamomile's rays hang)
-  float shut = shutOf(sp, aD.w), in_ = 1. - (sp > 5.5 ? .35 : .62) * shut;
-  vec3 P = aA.xyz + sway(aP, aA.z) + ((e1 * aV.x + e2 * aV.y) * in_ + n * (r2 * (cup + shut * (sp > 5.5 ? -.55 : .75)))) * size;
+  // (shut, it is drawn in and stands up; the chamomile's rays hang: seen from over it, foreshortened, in the fragment shader)
+  float shut = shutOf(sp, aD.w), in_ = 1. - (sp > 5.5 ? 0. : .62) * shut;
+  vec3 P = aA.xyz + sway(aP, aA.z) + ((e1 * aV.x + e2 * aV.y) * in_ + n * (r2 * (cup + shut * (sp > 5.5 ? -.4 : .75)))) * size;
   vW = P; vN = n; vT1 = e1; vT2 = e2; vUV = aV; vCol = aC.rgb; vCol2 = aD.rgb; vSpecies = sp; vSeed = aD.w;
   // (one depth for the whole head, its centre's, a hair higher or lower by the head: where two heads overlap, one lies
   // wholly on the other, never cutting through it petal by petal)
@@ -576,6 +576,7 @@ void cardLook(vec2 p, float r, vec2 px, vec2 py, float bt, float bc, float phi, 
 void main() {
   vec2 p = vUV; float r = length(p), a = atan(p.y, p.x), sp = vSpecies;
   float n, shape, W, D, layers; speciesOf(sp, n, shape, W, D, layers);
+  if (sp > 5.5 && r > D) { p *= (D + (r - D) / (1. - .8 * shutOf(sp, vSeed))) / r; r = length(p); }   // (its rays hanging)
   vec2 age = headState(vSeed);
   // (each petal has an order: where petals overlap, the higher lies on top and shades the one under it)
   float dist[6], ord[6], ts[6], cs[6], ids[6], ph[6];

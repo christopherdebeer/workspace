@@ -58,6 +58,8 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 
 ## The hour
 
+![Day breaking: `time=dawn`: no sun yet, a rose glow in the sky; the golden, the scarlet and the chamomile still shut](v-dawn.jpg)
+![The sun just up: `time=6.6`: low and pale gold from the right, the scarlet opening](v-sunrise.jpg)
 ![Golden hour: `time=golden`: the sun low and yellow, the shadows long, the greens gone olive](v-golden.jpg)
 ![Dusk: `time=dusk`: the sun gone, the light the sky’s; exposed for the flowers, so they stand out and the leaves fall away to near black](v-dusk.jpg)
 ![Dusk, as the eye has it: the same moment with `exposure=eye`: opened up until the leaves can be seen](v-dusk-eye.jpg)
