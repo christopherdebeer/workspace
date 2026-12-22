@@ -36,7 +36,7 @@ export function frontPage(posters: Record<string, Poster>, hasReadme: (e: Experi
   const kinds = groups();
   const cells = EXPERIMENTS.filter((e) => e.at).length;
   return `${HEAD('Lab')}
-${shareTags({ path: '/', title: 'Lab', line: `${EXPERIMENTS.length} experiments in 3D, drawing, play and interface, running in the page.`, alt: 'Pictures of some of the experiments', card })}
+${shareTags({ path: '/', title: 'Lab', line: `${EXPERIMENTS.length} experiments in 3D, drawing, play and interface`, about: `${EXPERIMENTS.length} experiments in 3D, drawing, play and interface, running in the page.`, alt: 'Pictures of some of the experiments', card })}
 <style>${CSS}</style>
 </head>
 <body>

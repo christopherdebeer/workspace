@@ -44,7 +44,7 @@ const tagsOf = async (path) => {
 for (const [path, id, title, line] of [['/', 'lab', 'Lab'], ...EXPERIMENTS.filter((e) => e.page).map((e) => [`/${e.id}`, e.id, e.title, e.line])]) {
   const t = await tagsOf(path); assert.equal(t['og:title'], title); if (line) assert.equal(t['og:description'], line); assert.ok(t.description.length > 20, `${id}: a description`);
   assert.equal(t['og:url'], HOME + path); assert.equal(t['twitter:card'], 'summary_large_image', `${id}: a card (node cells/lab/posters.mjs --cards ${id})`);
-  assert.ok(t['twitter:title'].startsWith(`${title} · `) && t['twitter:title'].length > title.length + 15, `${id}: on X, its line is with its name`); assert.equal(t['twitter:image'], t['og:image']); assert.ok(t['twitter:image:alt'].length <= 420);
+  assert.ok(t['twitter:title'].startsWith(`${title.split(' · ')[0]} · `) && t['twitter:title'].endsWith(t['og:description']), `${id}: on X, its line is with its name`); assert.ok(t['twitter:title'].length <= 72, `${id}: and all of it shown (${t['twitter:title'].length})`); assert.equal(t['twitter:image'], t['og:image']); assert.ok(t['twitter:image:alt'].length <= 420);
   const f = readFileSync(join(cell, `static/cards/${id}.jpg`)); assert.ok(f.length < 300e3, `${id}: light enough for any of them to fetch (${f.length})`);
   let i = 2; while (![0xc0, 0xc2].includes(f[i + 1])) i += 2 + f.readUInt16BE(i + 2); assert.deepEqual([f.readUInt16BE(i + 7), f.readUInt16BE(i + 5)], [1200, 630], `${id}: the size it says`);
   assert.equal(cards[id], createHash('sha256').update(f).digest('hex').slice(0, 16), `${id}: its card is the one listed`);

@@ -20,6 +20,8 @@ export const urlTag = (path: string, query = '') => `<meta property="og:url" con
 export function shareTags(o: { path: string; title: string; line: string; about?: string; alt?: string; card?: string }): string {
   const meta = (k: 'name' | 'property', name: string, content: string) => `<meta ${k}="${name}" content="${esc(content)}">`;
   const alt = o.alt ?? `${o.title}: ${o.line}`;
+  // (some 72 letters are shown: a title with a second part to it makes way for the line)
+  const whole = `${o.title} · ${o.line}`, short = whole.length > 72 ? `${o.title.split(' · ')[0]} · ${o.line}` : whole;
   return [
     meta('name', 'description', o.about ?? o.line),
     meta('property', 'og:type', 'website'),
@@ -35,7 +37,7 @@ export function shareTags(o: { path: string; title: string; line: string; about?
       meta('property', 'og:image:alt', alt),
     ] : []),
     meta('name', 'twitter:card', o.card ? 'summary_large_image' : 'summary'),
-    meta('name', 'twitter:title', `${o.title} · ${o.line}`),
+    meta('name', 'twitter:title', short),
     meta('name', 'twitter:description', o.line),
     ...(o.card ? [meta('name', 'twitter:image', HOME + o.card), meta('name', 'twitter:image:alt', alt)] : []),
   ].join('\n');
