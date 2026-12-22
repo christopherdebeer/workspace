@@ -68,6 +68,8 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![Across the flowers at dusk: `tilt=65&time=dusk`: near flowers soft in front, the far ones soft behind](v-tilt-dusk.jpg)
 ![A honeybee from the side: `tilt=35&follow=bee`: solid close to, its feet on the petals](v-tilt-bee.jpg)
 ![A common blue from the side: `tilt=60&follow=blue`: its body, legs and raised wings](v-tilt-blue.jpg)
+![A white from the side: `tilt=75&follow=white`: yellow under its hindwings, dusted grey](v-tilt-white.jpg)
+![A small copper from the side: `tilt=75&follow=copper`: the paler orange under its forewing, its spots ringed; the hindwing drab, with a broken red line](v-tilt-copper.jpg)
 ![A butterfly from the side: `tilt=75&follow=butterfly`, through a narrow lens. A common blue, solid: the pattern under its wings, its feet on the petals](v-tilt-butterfly.jpg)
 
 ## The wind

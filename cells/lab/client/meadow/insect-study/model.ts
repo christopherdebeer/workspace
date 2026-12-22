@@ -1,5 +1,6 @@
 import { seeded } from '../../kit/rng';
 import type { Wings } from '../wings';
+import { BEE_MODEL, SOLID } from './species';
 
 export type Vec = [number, number, number];
 export const add = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -35,7 +36,10 @@ export function restingToe(bee: boolean, index: number): [number, number] {
     side * ((bee ? 0.24 : 0.15) + i * (bee ? 0.073 : 0.042) + 0.069),
   ];
 }
-export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'margins'>, withFlower = true, coatOf = 1): Model {
+/** `species`: its place in SOLID. */
+export function specimen(species: number, atlas: Pick<Wings, 'box' | 'marks' | 'margins'>, withFlower = true, coatOf = 1): Model {
+  const bee = species === BEE_MODEL,
+    { wings, abdomen, fringe } = SOLID[species];
   const solids: number[] = [],
     surfaces: number[] = [],
     membranes: number[] = [];
@@ -320,7 +324,7 @@ export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'mar
       }
     : {
         a: [-0.165, 0, 0.184] as Vec,
-        ar: [0.29, 0.052, 0.06] as Vec,
+        ar: [0.29, 0.052 * abdomen, 0.06 * abdomen] as Vec,
         t: [0.16, 0, 0.205] as Vec,
         tr: [0.155, 0.081, 0.093] as Vec,
         h: [0.357, 0, 0.214] as Vec,
@@ -520,7 +524,7 @@ export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'mar
   for (const side of [-1, 1])
     for (const fore of [false, true]) {
       if (!bee) {
-        const layer = fore ? 2 : 3,
+        const layer = wings + (fore ? 0 : 1),
           b = atlas.box.subarray(layer * 4, layer * 4 + 4);
         mesh(
           22,
@@ -549,7 +553,7 @@ export function specimen(bee: boolean, atlas: Pick<Wings, 'box' | 'marks' | 'mar
             const t = (j + 0.15 + 0.7 * random()) / count,
               x = x0 + dx * t,
               y = y0 + dy * t;
-            const tip = 0.009 + 0.012 * random(),
+            const tip = (0.009 + 0.012 * random()) * fringe,
               lean = 0.006 * (random() - 0.3);
             const curl = 0.003 + 0.005 * random(),
               tint = random();

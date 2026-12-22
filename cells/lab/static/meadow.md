@@ -152,11 +152,13 @@ The meadow is made to be seen from straight above. `tilt` (degrees, up to 80) is
 
 - **It turns about** the insect followed, or the flower asked for, or mid-height in the plants, and focuses along the line of sight on whichever flower is nearest there.
 - **How far:** until the top of the screen meets the ground, or about 4 m² of ground is in view. Past that the meadow goes over into a soft drawn backdrop.
-- **What holds up:** the petals, stems and leaves, which were solid all along. Near honeybees and common blues too, solid since (below). **What doesn't:** the other insects, still flat drawings lifted a little above their flower: a butterfly with its wings spread passes; a bumblebee is a cutout. Flat ground isn't noticed.
+- **What holds up:** the petals, stems and leaves, which were solid all along. Near honeybees and butterflies too, solid since (below). **What doesn't:** bumblebees and hoverflies, still flat drawings lifted a little above their flower. Flat ground isn't noticed.
 - **What it costs:** in a software renderer a frame at 45° takes about a quarter longer, at 70° about twice as long.
 
 ![A honeybee from the side](meadow/v-tilt-bee.jpg)
 ![A common blue from the side](meadow/v-tilt-blue.jpg)
+![A white from the side](meadow/v-tilt-white.jpg)
+![A small copper from the side](meadow/v-tilt-copper.jpg)
 ![Tilted](meadow/v-tilt-45.jpg)
 ![Across the flowers at dusk](meadow/v-tilt-dusk.jpg)
 ![A butterfly from the side](meadow/v-tilt-butterfly.jpg)
@@ -249,15 +251,16 @@ And the flowers (`flower=`), each the best of its kind near the start:
 
 ## Solid insects
 
-Close to, a honeybee or a common blue is a solid model (`insect-study/`; `study=insects` shows the two on a stand): a body of rounded solids, its coat of hairs, legs whose feet are set on the flower's own petals and disc, wings it raises and folds. The simulation moves it as it did the drawing.
+Close to, a honeybee or a butterfly is a solid model (`insect-study/`; `study=insects` shows the bee and the blue on a stand): a body of rounded solids, its coat of hairs, legs whose feet are set on the flower's own petals and disc, wings it raises and folds. The simulation moves it as it did the drawing.
 
 - **From 44 pixels long, at most four at once.** It stays solid until 36, so one hovering about that size does not flicker between the two. The model comes in behind the drawing over 0.2 s, while the drawing moves to where the model stands; then the drawing goes. The drawings' colours were brought to the models', the blue's body to the drawing's grey.
-- **Made ready ahead:** the shaders and the two bodies are prepared one step a frame just after the page starts, before any insect is near enough. Until they are ready all are drawings.
+- **One butterfly, three species** (`species.ts`): the same body and legs, stouter for the copper, in each one's colours, with each one's wings, cut from the same maps as the drawings (`wings.ts`). Their upper sides are the drawings' own patterns; the undersides are new (`markings.ts`): the blue's ringed spots; the white's yellow hindwing, dusted grey; the copper's pale orange and drab, with a broken red line.
+- **Made ready ahead:** the shaders and the bodies are prepared one step a frame just after the page starts, before any insect is near enough. Until they are ready all are drawings.
 - **The coat thins with size:** its hairs lie in no order, so the first eighth of them, drawn wider, is a coat too. All of them are drawn only close in; the shadow has an eighth.
 - **A flying bee's wings** are drawn at seven points of their stroke at once, faint, closest where they turn: a blur. One sharp wing a frame would flicker.
 - **Following:** the closer in, the tighter the screen holds to an insect as it nears the edge (`follow.ts`), so it is not lost when it takes off. About the middle it is as loose as before.
 - **What it costs:** in a software renderer about a tenth more a frame with a bee close to; not timed on a phone.
-- **Not yet:** the bumblebee, hoverfly, white and copper.
+- **Not yet:** the bumblebee and the hoverfly.
 
 ## How it's drawn
 

@@ -1,4 +1,5 @@
-import { BEE, BLUE, LIFE } from '../life';
+import { LIFE } from '../life';
+import { modelOf } from './species';
 
 /** An insect is drawn solid from so many CSS pixels long, and stays so until it is somewhat smaller. */
 const ENTER = 44,
@@ -23,9 +24,8 @@ export function selectInsects(
 ) {
   const candidates: { row: number; pixels: number; priority: number }[] = [];
   for (let row = 0; row < count; row++) {
-    const o = row * LIFE,
-      kind = data[o + 4];
-    if (kind !== BLUE && kind !== BEE) continue;
+    const o = row * LIFE;
+    if (modelOf(data[o + 4]) < 0) continue;
     const x = data[o],
       y = data[o + 1],
       z = data[o + 2],

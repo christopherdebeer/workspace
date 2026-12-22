@@ -270,6 +270,18 @@
     "file": "v-tilt-blue.jpg"
    },
    {
+    "name": "tilt-white",
+    "title": "A white from the side",
+    "caption": "`tilt=75&follow=white`: yellow under its hindwings, dusted grey",
+    "file": "v-tilt-white.jpg"
+   },
+   {
+    "name": "tilt-copper",
+    "title": "A small copper from the side",
+    "caption": "`tilt=75&follow=copper`: the paler orange under its forewing, its spots ringed; the hindwing drab, with a broken red line",
+    "file": "v-tilt-copper.jpg"
+   },
+   {
     "name": "tilt-butterfly",
     "title": "A butterfly from the side",
     "caption": "`tilt=75&follow=butterfly`, through a narrow lens. A common blue, solid: the pattern under its wings, its feet on the petals",

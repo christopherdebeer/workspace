@@ -1,6 +1,7 @@
 import { type Wings } from '../wings';
 import { specimen, type Model } from './model';
 import { insectShaders } from './shaders';
+import { SOLID } from './species';
 
 /** Starts a program compiling. Asking how it went makes the page wait for it, so that is left to `finish`. */
 export function beginProgram(g: WebGL2RenderingContext, v: string, f: string) {
@@ -59,8 +60,6 @@ export function insectGeometry(
     if (surface) return;
     [solid, surface] = started.map((s) => s.finish());
     g.useProgram(surface.p);
-    g.uniform4fv(surface.u('uBox[0]'), atlas.box.subarray(8, 16));
-    g.uniform4fv(surface.u('uMark[0]'), atlas.marks.subarray(8, 16));
     g.uniform1i(surface.u('uWings'), wingTextureUnit);
   };
   function buffer(data: number[] | Float32Array) {
@@ -114,7 +113,7 @@ export function insectGeometry(
   function prepare(index: number) {
     let m = models.get(index);
     if (!m) {
-      m = upload(specimen(index === 1, atlas, !environment, environment ? 0.6 : 1));
+      m = upload(specimen(index, atlas, !environment, environment ? 0.6 : 1));
       models.set(index, m);
     }
     return m;
@@ -138,6 +137,10 @@ export function insectGeometry(
       g.drawArraysInstanced(g.TRIANGLES, 0, 36, m.count);
       g.disable(g.CULL_FACE);
       setup(surface);
+      const { wings } = SOLID[index];
+      g.uniform4fv(surface.u('uBox[0]'), atlas.box.subarray(wings * 4, wings * 4 + 8));
+      g.uniform4fv(surface.u('uMark[0]'), atlas.marks.subarray(wings * 4, wings * 4 + 8));
+      g.uniform1i(surface.u('uSheet'), wings);
       g.bindVertexArray(m.surfaces.vao);
       if (m.surfaces.count) g.drawArrays(g.TRIANGLES, 0, m.surfaces.count);
       // (the hairs lie in no order, so the first of them are an even thinning of the whole coat)

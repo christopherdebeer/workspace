@@ -32,8 +32,9 @@ import { createRenderer, type TileView } from './render';
 import { boxSeen, cameraOf, dot3, farOf, groundBox, onScreen, type View } from './camera';
 import { exposureOf, hourOf, lightAt } from './light';
 import { createField, FIELD_N } from './brush';
-import { BEE, BLUE, createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
+import { BEE, createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
 import { holdOf, SLACK } from './follow';
+import { modelOf } from './insect-study/species';
 import { createRocks, topAt, under } from './rocks';
 import { createPace } from './pace';
 import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER, swayAt } from './weather';
@@ -57,7 +58,7 @@ const TILT_MAX = 80 * Math.PI / 180;
 let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', 0) * Math.PI / 180));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-/** near bees and blues solid (insect-study/); `insects=flat`: all of them cards, as they are from farther off */
+/** near honeybees and butterflies solid (insect-study/); `insects=flat`: all of them cards, as they are from farther off */
 const detailedInsects = params.get('insects') !== 'flat';
 const R = createRenderer(canvas, detailedInsects);
 const status = (text: string) => { const el = document.getElementById('nogl'); if (el) { el.textContent = text; el.hidden = false; } };
@@ -546,7 +547,7 @@ else {
     const subject = follow >= 0 ? life.where(follow) : null;
     if (subject) {
       let target = subject.p;
-      if (detailedInsects && (subject.kind === BEE || subject.kind === BLUE)) {
+      if (detailedInsects && modelOf(subject.kind) >= 0) {
         // The head's position gives its depth at every camera angle.
         const [x, y, z] = perchPosition(subject, time);
         const lift = subject.attach * perchLift(subject.kind) + (1 - subject.attach) * .22 * subject.size;

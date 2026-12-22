@@ -1,4 +1,4 @@
-import { blueOcelli } from './markings';
+import { blueOcelli, otherWings } from './markings';
 const header = `#version 300 es
 precision highp float;
 precision highp int;
@@ -39,6 +39,10 @@ mat3 headPose(){
   float c=cos(nod),s=sin(nod);return mat3(c,0,-s,0,1,0,s,0,c);
 }
 const vec3 neck=vec3(.205,0,.26);
+// (which it is, as in species.ts: 0 the blue, 1 the honeybee, 2 the white, 3 the copper)
+bool isBee(){return uSpecies>.5&&uSpecies<1.5;}
+bool isWhite(){return uSpecies>1.5&&uSpecies<2.5;}
+bool isCopper(){return uSpecies>2.5;}
 `;
 const lighting = `
 #ifndef IN_MEADOW
@@ -79,7 +83,7 @@ flat out float material,shaft;
 out vec3 proxy;
 void main(){
   centre=aCentre.xyz;material=aCentre.w;shaft=aX.w;bx=aX.xyz;by=aY.xyz;bz=aZ.xyz;
-  if(uSpecies>.5 && aY.w<.5 && (material==8.||material==2.||material==4.||material==5.||material==15.)){
+  if(isBee() && aY.w<.5 && (material==8.||material==2.||material==4.||material==5.||material==15.)){
     mat3 pose=headPose();centre=neck+pose*(centre-neck);bx=pose*bx;by=pose*by;bz=pose*bz;
   }
   mat3 basis;vec3 origin;insectFrame(basis,origin);
@@ -119,7 +123,7 @@ float distanceAt(vec3 p){
     float ridge=pow(max(0.,cos((t*7.+.04)*6.28318)),6.);
     d+=gate*(material==6.?.041:.026)*ridge+.075*(1.-smoothstep(.02,.55,t))*(1.-p.x*p.x);
   }
-  if(material==2. && uSpecies>.5)d+=.20*max(-p.z,0.)*(1.-p.z*p.z);
+  if(material==2. && isBee())d+=.20*max(-p.z,0.)*(1.-p.z*p.z);
   return d;
 }
 vec3 localGradient(vec3 p){float e=.0012;vec2 o=vec2(e,0);return vec3(distanceAt(p+o.xyy)-distanceAt(p-o.xyy),distanceAt(p+o.yxy)-distanceAt(p-o.yxy),distanceAt(p+o.yyx)-distanceAt(p-o.yyx));}
@@ -141,8 +145,8 @@ void main(){
   vec3 n=normalize(bx*g.x/dot(bx,bx)+by*g.y/dot(by,by)+bz*g.z/dot(bz,bz));
   float a=atan(p.z,p.y),t=(1.-p.x)*.5,grain=noise2(vec2(a*48.,p.x*95.)),gloss=.025;
   vec3 c=vec3(.16,.115,.082);
-  if(material==0.){c=mix(vec3(.18,.19,.22),vec3(.38,.39,.4),smoothstep(.77,.96,fract(6.8*t+.08*cos(a))));}
-  if(material==1.){c=mix(vec3(.15,.17,.22),vec3(.40,.46,.55),grain*.77);}
+  if(material==0.){c=mix(isCopper()?vec3(.20,.18,.15):isWhite()?vec3(.31,.31,.30):vec3(.18,.19,.22),isCopper()?vec3(.52,.46,.36):isWhite()?vec3(.66,.66,.62):vec3(.38,.39,.4),smoothstep(.77,.96,fract(6.8*t+.08*cos(a))));}
+  if(material==1.){c=isCopper()?mix(vec3(.18,.155,.12),vec3(.48,.42,.32),grain*.77):isWhite()?mix(vec3(.19,.19,.18),vec3(.56,.57,.55),grain*.77):mix(vec3(.15,.17,.22),vec3(.40,.46,.55),grain*.77);}
   if(material==2.){
     vec2 st=vec2(atan(p.y,p.x)*14.,asin(clamp(p.z,-1.,1.))*15.);st.x+=mod(floor(st.y),2.)*.5;
     vec2 facetUV=fract(st)-.5;
@@ -151,6 +155,7 @@ void main(){
     vec3 meridian=cross(n,normalize(bz));if(length(meridian)>.001)
       n=normalize(n+.055*detail*(normalize(meridian)*facetUV.x+cross(n,normalize(meridian))*facetUV.y));
     c=mix(vec3(.062,.047,.039),vec3(.129,.095,.071),facet);gloss=.19;
+    if(isWhite())c=mix(vec3(.24,.26,.17),vec3(.45,.48,.35),facet)*(.55+.6*smoothstep(.25,.5,noise2(p.xz*9.)));
     vec3 refl=reflect(normalize(world-uEye),n);
     float skyGlint=smoothstep(.16,.96,refl.z)*(.55+.45*noise2(refl.xy*3.));
     c+=vec3(.22,.245,.25)*skyGlint+vec3(.07,.08,.095)*pow(1.-abs(dot(n,normalize(uEye-world))),2.5);
@@ -227,10 +232,11 @@ void main(){
 }`;
 const surfaceFS = `
 uniform highp sampler2DArray uWings;
-uniform vec4 uBox[2],uMark[2];
+uniform vec4 uBox[2],uMark[2];uniform int uSheet;
 flat in int kind;flat in float side,variation;in vec3 world,normal;in vec2 uv;
 out vec4 color;
 ${blueOcelli}
+${otherWings}
 float edge(float a,float b,float x){return 1.-smoothstep(a,b,x);}
 float segment(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));}
 float veinMesh(vec2 w){
@@ -257,7 +263,7 @@ void main(){
   float gloss=.02,trans=0.,alpha=1.;
   if(kind==5||kind==6){
     int i=kind-5;vec2 st=(uv-uBox[i].xy)/uBox[i].z;
-    vec4 tex=texture(uWings,vec3(st,float(i+2)));
+    vec4 tex=texture(uWings,vec3(st,float(i+uSheet)));
     float dist=tex.x,aa=clamp(fwidth(dist),.0005,.02);
     if(dist>0.)discard;
     if(uShadowPass>.5){color=vec4(1);return;}
@@ -273,7 +279,10 @@ void main(){
     scaleUV.x+=.48*mod(floor(scaleUV.y),2.);
     float scaleNoise=hash(floor(scaleUV)),resolve=edge(.3,1.2,max(fwidth(scaleUV.x),fwidth(scaleUV.y)));
     float dust=(scaleNoise-.5)*resolve,root=edge(.05,.43,r);
-    if(dorsal){
+    if(uSpecies>1.5){
+      vec4 painted=isWhite()?whiteWing(tex,uv,w,polar,r,i,dorsal,scaleNoise,resolve):copperWing(tex,uv,w,polar,r,i,dorsal,scaleNoise,resolve);
+      c=painted.rgb*(.95+.11*dust);fringe*=isWhite()?edge(.004,.009,border):1.;
+    }else if(dorsal){
       float reflectance=clamp(.25+.49*pow(abs(dot(n,halfVector)),2.)+.31*radial+.12*stripe+.16*dust,0.,1.);
       c=mix(vec3(.21,.19,.47),vec3(.48,.52,.94),reflectance);
       c=mix(c,vec3(.39,.34,.69),.2*noise2(uv*7.));
@@ -296,9 +305,9 @@ void main(){
       c=mix(c,vec3(.16,.15,.13),edge(.6,1.,length(vec2((border-.047)/.014,sin(ph*3.14159)/.56)))*zone);
       c*=.95+.11*dust+.06*stripe-.035*vein;
     }
-    c=mix(c,mix(vec3(.63,.63,.62),vec3(.97,.965,.90),fiber),fringe);
+    c=mix(c,isCopper()?mix(vec3(.42,.36,.31),vec3(.80,.75,.69),fiber):mix(vec3(.63,.63,.62),vec3(.97,.965,.90),isWhite()?.5+.5*fiber:fiber),fringe);
     if(fringe>.55 && border<.0035*(1.-fiber))discard;
-    n=dot(n,v)>0.?n:-n;trans=.35;gloss=dorsal?.045:.012;
+    n=dot(n,v)>0.?n:-n;trans=isWhite()?.5:.35;gloss=dorsal&&uSpecies<.5?.045:.012;
   }else if(kind==7||kind==8){
     if(uShadowPass>.5)discard;
     float vein=veinMesh(uv),edgeVein=smoothstep(.89,.997,abs(uv.y));
@@ -310,7 +319,7 @@ void main(){
     c=mix(glass,vec3(.24,.17,.10),ink);alpha=.075+.20*fres+.51*ink+.14*glint;alpha*=uWingShare;gloss=.24;trans=.3;
   }else{
     if(uShadowPass>.5){color=vec4(1.);return;}
-    if(kind==16||kind==17){c=mix(vec3(.72,.70,.66),vec3(.96,.955,.91),variation);trans=.48;}
+    if(kind==16||kind==17){c=isCopper()?mix(vec3(.45,.38,.33),vec3(.80,.75,.69),variation):mix(vec3(.72,.70,.66),vec3(.96,.955,.91),isWhite()?.5+.5*variation:variation);trans=.48;}
     if(kind==0||kind==1){
       float ridges=.5+.5*cos(uv.y*(kind==0?54.:31.)+.65*sin(uv.x*8.+variation)),grain=noise2(uv*vec2(68.,90.));
       c=kind==0?mix(vec3(.58,.17,.36),vec3(.94,.54,.68),smoothstep(-.18,.87,uv.x)+.09*variation):
@@ -327,7 +336,7 @@ void main(){
     if(kind==3||kind==4)c=mix(vec3(.21,.31,.119),vec3(.41,.48,.20),.25+.35*uv.y+.15*cos(uv.x*58.));
     if(kind==9){
       if(variation>3.5)c=mix(vec3(.40,.345,.27),vec3(.88,.81,.67),variation-4.);
-      else c=side>.5?mix(vec3(.28,.205,.115),vec3(.84,.70,.42),variation):mix(vec3(.31,.34,.43),vec3(.77,.80,.87),variation);
+      else c=side>.5?mix(vec3(.28,.205,.115),vec3(.84,.70,.42),variation):isCopper()?mix(vec3(.30,.26,.19),vec3(.72,.64,.50),variation):isWhite()?mix(vec3(.38,.38,.37),vec3(.88,.88,.84),variation):mix(vec3(.31,.34,.43),vec3(.77,.80,.87),variation);
       c*=.88+.12*uv.y;trans=.56;
     }
   }
