@@ -30,9 +30,9 @@ function petalHalf(s, L, W, shape) {
 }
 const reach = (L, W, shape) => (shape > .5 && shape < 1.5 ? .56 * L + W : L * 1.06);
 // species: [name, shape, W]
-const KINDS = [['cosmos', 0, .37], ['scarlet', 1, .36], ['golden', 2, .16], ['purple', 3, .34], ['chamomile', 2, .12]];
+const KINDS = [['cosmos', 0, .33], ['scarlet', 1, .36], ['golden', 2, .135], ['purple', 3, .34], ['chamomile', 2, .12]];
 let worst = Infinity, n = 0;
-for (const [name, shape, W] of KINDS) for (const L of [.36, .6, .8, 1.1]) for (const wk of [.85, 1.15]) for (const tv of [0, .3, .7, 1]) {
+for (const [name, shape, W] of KINDS) for (const L of [.36, .6, .8, 1.1]) for (const wk of [.82, 1.18]) for (const tv of [0, .3, .7, 1]) {
   const w = W * wk, s0 = .02, s1 = reach(L, w, shape) + .02;
   // the mesh's edge across, between its 6 rows (the strip is straight between them)
   const ds = (s1 - s0) / 5, rows = [0, 1, 2, 3, 4, 5].map((i) => { const s = s0 + ds * i; return [s, Math.max(...[-1, -.5, 0, .5, 1].map((j) => petalHalf(clamp(s + j * ds, s0, s1), L, w, shape))) * 1.05 + .03]; });

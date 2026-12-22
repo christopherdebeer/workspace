@@ -390,7 +390,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const LVP = mul(ortho(lx0, lx1, ly0, ly1, lz0 - .05, lz1 + .05), LV);
       const pixK = 2 * Math.tan(fovy / 2) / H;
       // (how many pixels across a head must be to be drawn with its own petals: shaders.ts petalled)
-      const petalPx = 90 * Math.pow(Math.max(1, camH / 1.5), 1.5), bigEnough = ([size, z]: [number, number]) => 2 * size / (pixK * Math.max(camH - z, .05)) >= petalPx;
+      const petalPx = 48 * Math.pow(Math.max(1, camH / 1.5), 1.5), bigEnough = ([size, z]: [number, number]) => 2 * size / (pixK * Math.max(camH - z, .05)) >= petalPx;
 
       // is it to be blurred (the widest blur anywhere, between the ground and the tallest plants, over about a point on
       // the screen)? Then it is drawn off screen. The blur comes in from nothing as the camera comes down, so there is no step

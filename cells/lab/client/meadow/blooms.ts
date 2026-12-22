@@ -63,7 +63,7 @@ float spreadAt(float t) {
 }
 // (outside the petal: more than 0, about in petal lengths)
 float outlineAt(float t, float x) {
-  float W = sp < .5 ? .37 : sp < 1.5 ? .36 : sp < 2.5 ? .16 : sp < 3.5 ? .38 : sp < 4.5 ? .36 : sp < 5.5 ? .34 : .12;
+  float W = sp < .5 ? .33 : sp < 1.5 ? .36 : sp < 2.5 ? .135 : sp < 3.5 ? .38 : sp < 4.5 ? .36 : sp < 5.5 ? .34 : .12;
   float wob = (vnoise(vec2(t * 5. + sd * 7., sign(x) * 3. + sd)) - .5) * .09 + (vnoise(vec2(t * 17. + sd * 3., sign(x) * 5. + sd)) - .5) * .035;
   if (sp > .5 && sp < 1.5 || sp > 2.5 && sp < 4.5) {
     // round: a broad fan, its rim waved, a dip at the tip in some
@@ -129,7 +129,7 @@ float surface(float t, float x, out float fold, out float vein) {
 }
 void petal() {
   float t = (vP.x * .5 + .5) * 1.12 - .03, x = vP.y * 1.15;
-  float W = sp < .5 ? .37 : sp < 1.5 ? .36 : sp < 2.5 ? .16 : sp < 3.5 ? .38 : sp < 4.5 ? .36 : sp < 5.5 ? .34 : .12;
+  float W = sp < .5 ? .33 : sp < 1.5 ? .36 : sp < 2.5 ? .135 : sp < 3.5 ? .38 : sp < 4.5 ? .36 : sp < 5.5 ? .34 : .12;
   float f, v, f1, v1, e = .002, ex = .0075;   // (slopes over about a texel either way, or a crease comes out in steps)
   float h = surface(t, x, f, v);
   float ht = surface(t + e, x, f1, v1) - surface(t - e, x, f1, v1), hx = surface(t, x + ex, f1, v1) - surface(t, x - ex, f1, v1);
