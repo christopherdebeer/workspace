@@ -50,6 +50,8 @@ export interface Frame {
   cloud: [number, number, number];
   /** the hour's light (light.ts) */
   light: Light;
+  /** the hour: which flowers are shut (day.ts) */
+  hour: number;
   /** the eye's exposure: higher under a cloud; and what it is for (0 the eye … 1 the flowers) */
   exposure: number; key: number;
   /** a gust sent (weather.ts frontsAt): when, where its front set off along the wind, how strong (0: none) */
@@ -556,7 +558,7 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
         gl.uniform3fv(u(p, 'uSunC'), f.light.sun); gl.uniform3fv(u(p, 'uSkyC'), f.light.sky); gl.uniform3fv(u(p, 'uCloudC'), f.light.cloud); gl.uniform3fv(u(p, 'uLeafC'), f.light.leafy);
         gl.uniform1f(u(p, 'uKey'), f.key); gl.uniform1f(u(p, 'uSoft'), f.light.soft); gl.uniform1f(u(p, 'uShadowBias'), .0006 * deepL / (deepL + back));
         gl.uniform4f(u(p, 'uHaze'), open ? Math.max(cam.dist * 1.3, far * .55) : 0, open ? far * .97 : 0, tilt ? .75 : 1, 0);
-        gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform1f(u(p, 'uLinear'), dof && hdr ? 1 : 0); gl.uniform4f(u(p, 'uLens'), 1 / W, 1 / H, Math.max(1, aspect), Math.max(1, 1 / aspect)); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
+        gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform1f(u(p, 'uLinear'), dof && hdr ? 1 : 0); gl.uniform4f(u(p, 'uLens'), 1 / W, 1 / H, Math.max(1, aspect), Math.max(1, 1 / aspect)); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform2f(u(p, 'uDay'), f.hour, f.cloud[2]); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform1i(u(p, 'uLoads'), loadN); if (loadN) gl.uniform4fv(u(p, 'uLoad'), loadAt); gl.uniform4fv(u(p, 'uBounds'), groundR);
         gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
       };

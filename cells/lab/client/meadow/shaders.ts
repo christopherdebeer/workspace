@@ -14,6 +14,7 @@
 
 import { LEAF_MAP, LEAF_SORTS, LEAF_WIDTH_GLSL } from './leaves';
 import { BLOOMS_GLSL } from './blooms';
+import { DAY_GLSL } from './day';
 import { CLOUDS_GLSL, FRONTS_GLSL } from './weather';
 
 export const HEAD = `#version 300 es
@@ -102,6 +103,7 @@ vec3 sway(vec4 pl, float z) {
 vec2 swayTilt(vec4 pl, float z) { return (sway(pl, z + .01).xy - sway(pl, z).xy) / .01; }
 // a flower head's age, from its seed: x how open (a few still opening, .45 … .85), y how far past its best (a few: 0 … 1)
 vec2 headState(float seed) { float s = hash11(seed * 53.1 + 1.7); return vec2(s < .13 ? .45 + s * 3. : 1., smoothstep(.85, 1., s)); }
+${DAY_GLSL}
 // how deep in the view a point is (m), and the world metres per pixel there
 float deep(vec3 P) { return max(dot(P - uEye, uFwd), .05); }
 float pixAt(vec3 P) { return uPixK * deep(P); }
@@ -431,6 +433,14 @@ vec2 pitchOf(float id, float sp) {
   float k = sp < .5 ? .62 : sp < 1.5 ? .5 : sp < 2.5 ? .3 : sp > 5.5 ? .34 : .4;
   return vec2((hash11(id * 3.7) - .5) * k, (hash11(id * 7.3) - .5) * (sp < .5 ? .5 : .4));
 }
+// a near petal as its head shuts: folded up about its foot (the chamomile's, down), more toward its tip, and wrapped
+// round the ones within. p: along, across, up (head radii)
+vec3 folded(vec3 p, float sp, float D, float shut, float L, float id) {
+  if (shut <= 0.) return p;
+  float foot = D * .75, t = clamp((p.x - foot) / L, 0., 1.), k = hash11(id * 9.1) - .5;
+  float a = shut * (sp > 5.5 ? -(.95 + .4 * t + .3 * k) : 1.12 + .42 * t + .16 * k), c = cos(a), s = sin(a), u = p.x - foot, z = p.z * (1. - .6 * shut);
+  return vec3(foot + u * c - z * s - shut * p.y * p.y * (sp > 5.5 ? .3 : 1.3), p.y * (1. - .12 * shut), u * s + z * c);
+}
 // a near petal's own shape: how high its surface is over the head's plane at s along it, c across (head radii). A
 // shallow saucer of cosmos, their broad petals rippling; a scarlet's crumpled bowl; golden rays arching over at the
 // tips; chamomile's turned down; a purple star. Edges rolled up a little, each petal tilted its own way, stacked in
@@ -539,7 +549,9 @@ void main() {
                             : dot(o, o) * (1. - fq.y) + dot(o + 1., o + 1.) * fq.x + dot(o + vec2(0, 1), o + vec2(0, 1)) * (fq.y - fq.x);
     r2 = mix(r2, rc, uMorph);
   }
-  vec3 P = aA.xyz + sway(aP, aA.z) + (e1 * aV.x + e2 * aV.y) * size + n * r2 * cup * size;
+  // (shut, it is drawn in and stands up; the chamomile's rays hang)
+  float shut = shutOf(sp, aD.w), in_ = 1. - (sp > 5.5 ? .35 : .62) * shut;
+  vec3 P = aA.xyz + sway(aP, aA.z) + ((e1 * aV.x + e2 * aV.y) * in_ + n * (r2 * (cup + shut * (sp > 5.5 ? -.55 : .75)))) * size;
   vW = P; vN = n; vT1 = e1; vT2 = e2; vUV = aV; vCol = aC.rgb; vCol2 = aD.rgb; vSpecies = sp; vSeed = aD.w;
   // (one depth for the whole head, its centre's, a hair higher or lower by the head: where two heads overlap, one lies
   // wholly on the other, never cutting through it petal by petal)
@@ -633,6 +645,7 @@ void main() {
     q = vec3(hp, z);
     du = vec3(1, 0, (discZ(length(hp + vec2(e, 0)), sp, D, cup) - z) / e); dv = vec3(0, 1, (discZ(length(hp + vec2(0, e)), sp, D, cup) - z) / e);
     if (length(aV) < .01) { du = vec3(1, 0, 0); dv = vec3(0, 1, 0); }
+    if (sp < 5.5) q.xy *= 1. - .34 * shutOf(sp, seed);   // (drawn in within the shut petals)
   } else {
     vec2 age = headState(seed); float row = l > .5 ? -1. : 1.;
     float s0 = .02, s1 = petalReach(L, w, shape) + .02, s = mix(s0, s1, aV.x);
@@ -643,8 +656,10 @@ void main() {
     hw = hw * 1.05 + .03;
     float c = aV.y * hw, z = petalZ(s, c, L, w, id, row, sp, age, cup);
     vec2 ax = vec2(cos(phi), sin(phi)), pe = vec2(-ax.y, ax.x);
-    hp = ax * s + pe * c; st = vec2(s, c); q = vec3(hp, z);
-    du = vec3(ax, (petalZ(s + e, c, L, w, id, row, sp, age, cup) - z) / e); dv = vec3(pe, (petalZ(s, c + e, L, w, id, row, sp, age, cup) - z) / e);
+    hp = ax * s + pe * c; st = vec2(s, c);
+    float shut = shutOf(sp, seed);
+    vec3 f0 = folded(vec3(s, c, z), sp, D, shut, L, id), fs = (folded(vec3(s + e, c, petalZ(s + e, c, L, w, id, row, sp, age, cup)), sp, D, shut, L, id) - f0) / e, fc = (folded(vec3(s, c + e, petalZ(s, c + e, L, w, id, row, sp, age, cup)), sp, D, shut, L, id) - f0) / e;
+    q = vec3(ax * f0.x + pe * f0.y, f0.z); du = vec3(ax * fs.x + pe * fs.y, fs.z); dv = vec3(ax * fc.x + pe * fc.y, fc.z);
   }
   // (the head's frame, leant with its stem as the card's)
   vec2 t = swayTilt(aP, aA.z);
@@ -655,7 +670,7 @@ void main() {
   mat3 F = mat3(e1, e2, nh);
   vec3 P = aA.xyz + sway(aP, aA.z) + F * q * size;
   vec3 T1 = normalize(F * du), T2 = normalize(F * dv), N = normalize(cross(T1, T2));
-  if (dot(N, nh) < 0.) N = -N;
+  if (k < 0. && dot(N, nh) < 0.) N = -N;   // (a petal's upper side stays its upper side, folded over or not)
   vW = P; vN = N; vT1 = T1; vT2 = normalize(cross(N, T1)); vUV = hp; vST = st;
   vCol = aC.rgb; vCol2 = aD.rgb; vSpecies = sp; vSeed = seed; vPet = vec4(k < 0. ? -1. : id, L, w, l);
   gl_Position = uVP * vec4(P, 1.);

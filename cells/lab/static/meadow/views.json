@@ -243,6 +243,23 @@
   ]
  },
  {
+  "group": "The day’s effect",
+  "views": [
+   {
+    "name": "shut",
+    "title": "Shut for the night",
+    "caption": "`time=dusk&flower=golden`: a golden flower folded up round its disc",
+    "file": "v-shut.jpg"
+   },
+   {
+    "name": "asleep",
+    "title": "Asleep",
+    "caption": "`time=20.8&follow=blue`: a common blue asleep on a chamomile, whose rays hang down for the night",
+    "file": "v-asleep.jpg"
+   }
+  ]
+ },
+ {
   "group": "From the side",
   "views": [
    {

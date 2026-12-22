@@ -62,6 +62,11 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![Dusk: `time=dusk`: the sun gone, the light the sky’s; exposed for the flowers, so they stand out and the leaves fall away to near black](v-dusk.jpg)
 ![Dusk, as the eye has it: the same moment with `exposure=eye`: opened up until the leaves can be seen](v-dusk-eye.jpg)
 
+## The day’s effect
+
+![Shut for the night: `time=dusk&flower=golden`: a golden flower folded up round its disc](v-shut.jpg)
+![Asleep: `time=20.8&follow=blue`: a common blue asleep on a chamomile, whose rays hang down for the night](v-asleep.jpg)
+
 ## From the side
 
 ![Tilted: `tilt=45`: swung halfway down, looking across the flowers, their stems showing](v-tilt-45.jpg)

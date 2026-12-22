@@ -205,7 +205,7 @@ The meadow remembers being touched: a field over the ground (160 × 160 cells of
 
 ## Life
 
-Insects work the flowers, and seeds drift over on the wind.
+Insects work the flowers, and seeds drift over on the wind. What the sun, the wind and the hour do to them, and to the flowers, is under [The day's effect](#the-days-effect).
 
 - **Who:**
   - **honeybees:** amber, banded, working almost any flower;
@@ -216,7 +216,7 @@ Insects work the flowers, and seeds drift over on the wind.
 - **How many:** as many as the flowers in view will feed. A bed of wildflowers hums; a grassland has a bee or none; over flowers there is always at least one. Newcomers fly in from beyond the edge, and when there are too many some fly off. The seeds come with the wind, more the harder it blows, none in still air.
 - **Which flower:** each kind goes to flowers it likes, near by and in view (a butterfly further off than a bee), and never to a head still opening or past its best, one hidden under a higher flower, or, for half a minute or so, one just emptied by any of them. So they work their way across a patch.
 - **At a flower:**
-  - **Arriving:** a bee or a hoverfly slows a couple of centimetres short and hangs there, facing the flower and swaying a little, for a quarter to three quarters of a second. Then it comes in to land; about one time in six it goes to another instead.
+  - **Arriving:** a bee or a hoverfly slows a couple of centimetres short and hangs there, facing the flower and swaying a little, for a quarter to three quarters of a second. Then it comes in to land; finding little nectar there, or now and then on a whim, it goes to another instead.
   - **On it:** it stands on the side it came from with its head over the disc, its tongue down among the florets, nodding. Every second or so it steps round to another place, its legs moving in turn, three planted while three swing. A butterfly shifts less often. Its tongue is uncurled to the florets, and its wings close, half open or spread to the sun, a few seconds each.
   - **Leaving:** it lifts off backwards, turns, and goes.
 - **The flower feels them:** it dips under the weight as one lands, a bumblebee most, a hoverfly hardly, and swings back when it goes: each such plant is a spring, up to twelve at once.
@@ -230,12 +230,32 @@ Insects work the flowers, and seeds drift over on the wind.
   - **Bees and hoverflies:** jointed legs that walk, are drawn up in flight and let down to land, and on a bee's hind legs, sometimes a load of pollen. The abdomen is in bands that curve round its sides, ragged with hair: the honeybee's amber to brown, a band of hair at each front; the bumblebee's black, yellow and a white tail; the hoverfly's black and yellow. The thorax and head are furred, with faceted eyes, elbowed antennae on a bee and short ones on a hoverfly. Sitting, the wings are clear with brown veins (a few cells near the front, the dark spot on it), smoky on a bumblebee, held out on a hoverfly; flying, each is the fan its beat sweeps, thickest where it turns at either end of the stroke.
   - **Drawn above the flower they sit on:** above all of its domed and tilted disc, and the focus follows them there.
 - **Followed** (tapped): the screen eases after it (a third of a second behind), the focus on it, its height left alone. A zoom meanwhile is about the one followed, and keeps following. It is never the one sent off when there are too many; when there is no flower for it in view it flies on the way it is heading and the screen goes with it, until it finds one. A tap off it lets it go (but a tap that turns out to be the first of a double tap, for a gust, doesn't). If it is lost all the same, the screen says so and stays. `follow=bee` (or another kind) follows the nearest of that kind from the start.
-- **Time held** (`still`): they are let live five seconds first, so a picture finds them about their business.
+- **Time held** (`still`): they are let live five seconds first, so a picture finds them about their business (or asleep).
 - `life=0` leaves them out.
 
 ![A bee at work](meadow/v-bee.jpg)
 ![Insects at their own size](meadow/v-insects.jpg)
 ![Following a bumblebee](meadow/v-follow.jpg)
+
+### The day's effect
+
+The flowers and the insects take the day as it comes (`day.ts` says when, `life.ts` what they do about it).
+
+- **A cloud:** a butterfly is only as warm as the sun makes it. When a shadow reaches it, it makes for the nearest flower, shuts its wings over its back and waits. When the sun is back it spreads them to it for a few seconds, and then is off. If the cloud is long in passing (15 to 30 seconds), it flits to another flower and waits there.
+- **Overcast:** butterflies are few, hoverflies fewer than usual, bees nearly as many. The golden and the scarlet flowers fold up part way.
+- **Wind:** a gust carries those in the air aside, and they head up into it to hold their course, flying lower. Those on flowers cling on until it has passed. In a strong wind there are fewer of all of them, and no butterflies.
+- **Evening:** from about six the butterflies thin out, then the hoverflies, the honeybees, and last the bumblebees, which are gone by about half past nine. A butterfly (and now and then a bumblebee) goes to sleep on a flower, its wings shut.
+- **Flowers shut**, no two at quite the same moment, from about half past six:
+  - the golden and the scarlet fold their petals up round the disc;
+  - the chamomile lets its white rays hang down round its disc, which stays open;
+  - the purple stars draw in a little;
+  - cosmos, forget-me-nots and the white sprays stay open.
+- **Nectar:** a visit takes most of what a flower has, and it fills again over a couple of minutes, in view or not. A bee looking over an empty one seldom lands, and nobody stays long on it, so they move on across a patch.
+
+The hours are a real evening's; the clouds, the waiting and the nectar are quicker than life, to be seen in a visit.
+
+![Flowers shut at dusk](meadow/v-shut.jpg)
+![A blue asleep on a chamomile](meadow/v-asleep.jpg)
 
 ### Close up
 
@@ -379,4 +399,4 @@ The birds' songs, and the way they take turns, are after [Sentinels](https://git
 
 ![Another meadow](meadow/v-seed7.jpg)
 
-Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `weather.ts` its clouds and gusts, `light.ts` the hour and the exposure, `camera.ts` where it is seen from, `rocks.ts` its rocks, `wings.ts` maps the butterflies' wings, `blooms.ts` sculpts the petals and centres, `leaves.ts` the leaves, `pace.ts` keeps the resolution, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-petals.test.mjs`, `node cells/lab/devtools/meadow-wings.test.mjs`, `node cells/lab/devtools/meadow-pace.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`, `node cells/lab/devtools/meadow-camera.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.
+Code: `client/meadow/` (`meadow.ts` grows it, `brush.ts` remembers touches, `life.ts` keeps its insects and seeds, `day.ts` what the hour, the cloud and the wind do to them, `weather.ts` its clouds and gusts, `light.ts` the hour and the exposure, `camera.ts` where it is seen from, `rocks.ts` its rocks, `wings.ts` maps the butterflies' wings, `blooms.ts` sculpts the petals and centres, `leaves.ts` the leaves, `pace.ts` keeps the resolution, `shaders.ts` and `render.ts` draw it). Tests: `node cells/lab/devtools/meadow.test.mjs`, `node cells/lab/devtools/meadow-petals.test.mjs`, `node cells/lab/devtools/meadow-wings.test.mjs`, `node cells/lab/devtools/meadow-pace.test.mjs`, `node cells/lab/devtools/meadow-brush.test.mjs`, `node cells/lab/devtools/meadow-life.test.mjs`, `node cells/lab/devtools/meadow-weather.test.mjs`, `node cells/lab/devtools/meadow-rocks.test.mjs`, `node cells/lab/devtools/meadow-camera.test.mjs`. Pictures: `node cells/lab/views.mjs meadow`.

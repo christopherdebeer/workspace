@@ -597,7 +597,7 @@ else {
       gust = [time - sendGust, cam.x * d[0] + cam.y * d[1] - r + frontWarp(-cam.x * d[1] + cam.y * d[0], time), 1.6]; sendGust = -1;
     }
     if (lively && (!preview || followQ)) {
-      const lifeAt = (t: number, h: number) => life.step({ time: t, dt: h, rect: around, camH: cam.h, finger: mode === 'brush' ? finger : NOBODY, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt });
+      const lifeAt = (t: number, h: number) => { const o = cloudsAt(t); return life.step({ hour, cover, sun: (x, y) => sunlitAt(x, y, o, cover), time: t, dt: h, rect: around, camH: cam.h, finger: mode === 'brush' ? finger : NOBODY, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt }); };
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
       if (still || frames > 3) R!.makeModels(still);   // (the near insects' solid shapes, a step a frame)
@@ -654,7 +654,7 @@ else {
     const want = (.9 + .75 * (1 - sunny) * light.adapt) * light.open * 2 ** stops * (.76 + .24 * smooth(.4, 1.3, zoomOf()));   // (closer, more of what it sees is bright petals)
     exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
     // (the lens stopped down as it narrows, as a macro lens is, or a flower's petals and the bee on it could not both be sharp)
-    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], light, exposure, key: keyFor ?? light.key, focus: tilt ? focus : cam.h - focus, aperture: aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .45) }, shown, casters, lit, ground); }
+    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], light, hour, exposure, key: keyFor ?? light.key, focus: tilt ? focus : cam.h - focus, aperture: aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .45) }, shown, casters, lit, ground); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     frames++;
     if (!still && frames > 30 && raw < .5) { const next = pace.frame(raw, now / 1000, zoomOf()); if (next !== scale) { scale = next; resize(); } }
