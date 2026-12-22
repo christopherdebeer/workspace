@@ -28,7 +28,18 @@ uniform vec2 uWindDir;
 uniform sampler2D uCover;
 uniform vec4 uCoverO;    // the first tile's corner (x, y), a tile's size, and 0
 uniform vec2 uCoverN;    // corners across and up
-float coverAt(vec2 p) { return texture(uCover, ((p - uCoverO.xy) / uCoverO.z + .5) / uCoverN).r; }
+#ifdef MEADOW_TRACK
+uniform sampler2D uTrack;
+uniform vec4 uTrackRect;
+vec3 trackAt(vec2 p) { return texture(uTrack, (p-uTrackRect.xy)/uTrackRect.zw).rgb; }
+#endif
+float coverAt(vec2 p) {
+  float cover = texture(uCover, ((p - uCoverO.xy) / uCoverO.z + .5) / uCoverN).r;
+#ifdef MEADOW_TRACK
+  cover *= 1. - .88 * smoothstep(.49,.94,trackAt(p).r);
+#endif
+  return cover;
+}
 // (on the way to the plainer meshes, from a little before the camera is high enough for them: each fine vertex moved
 // toward where the plainer mesh has it, so they take over with nothing seen to change. 0 fine … 1 as the plain)
 uniform float uMorph;
@@ -717,6 +728,30 @@ void main() {
   float stalk = smoothstep(.04, .0, abs(fract(dot(p, vec2(.8, .6)) * 23. + vnoise(p * 9.) * 3.) - .5)) * step(.7, vnoise(p * 11. + 2.));
   dry = mix(dry, vec3(.24, .19, .1), stalk * .6);
   alb = mix(alb, dry, bare);
+#ifdef MEADOW_TRACK
+  vec3 path = trackAt(p);
+  if (path.r > .005) {
+    float exposed = smoothstep(.49,.94,path.r + .22*(vnoise(p*19.)-.5) + .10*(n-.5));
+    vec3 earth = mix(vec3(.154,.108,.064),vec3(.054,.042,.032),smoothstep(.28,.78,path.b));
+    earth *= .76 + .35*n + .19*vnoise(p*210.);
+    // Irregular, embedded chips. The dark downhill edge and light lip give each a face at close range.
+    vec2 q = p*51., tile = floor(q);
+    vec2 delta = fract(q)-.5-(vec2(hash12(tile+7.),hash12(tile+18.))-.5)*.37;
+    float turn = hash12(tile+4.)*6.283, cs = cos(turn), sn = sin(turn);
+    vec2 local = mat2(cs,sn,-sn,cs)*delta;
+    float scale = mix(.14,.40,hash12(tile+2.));
+    vec2 chip = local*vec2(1.,mix(1.12,2.35,path.g))/scale;
+    float outline = max(max(abs(chip.x)*.86+.36*abs(chip.y),abs(chip.y)),.70*chip.x-.81*chip.y);
+    float aa = max(.035,fwidth(outline));
+    float amount = smoothstep(.51,.83,hash12(tile+23.) + .19*(vnoise(p*7.)-.5));
+    float face = amount*(1.-smoothstep(.76-aa,.85+aa,outline));
+    float lip = .9 + .28*clamp(-chip.y,-1.,1.);
+    vec3 mineral = mix(vec3(.35,.302,.249),vec3(.098,.123,.141),path.g);
+    earth *= 1. - .27*amount*(1.-smoothstep(.90,1.25+aa,outline));
+    earth = mix(earth, mineral * lip * (.65+.54*hash12(tile-7.)),face);
+    alb = mix(alb,earth,exposed);
+  }
+#endif
   vec3 c = shade(alb, vec3(0, 0, 1), vW, .05, 0.);
   o = vec4(tonemap(c), 1.);
 }`;
@@ -1212,20 +1247,38 @@ float vnoise3(vec3 p) {
 }
 `;
 export const ROCK_VS = HEAD + ROCK_SHAPE + `
+in float aStone;
 in vec3 aV;              // a point on the unit sphere
 in vec4 aA, aB, aC;      // (x, y, z of its middle, turn), (half-axes a, b, c, seed), (lichen, moss, tint, height)
-out vec3 vW, vN, vO; out float vHollow; flat out vec4 vC; flat out float vSeed;
+out vec3 vW, vN, vO; out float vHollow, vBed; flat out vec4 vC; flat out float vSeed, vStone;
 float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
 // the rock's radius toward d (unit): lumps, cut by its faces (x), and how far that is above its lumps' mean (y)
 vec2 rockR(vec3 d, float s) {
   vec3 o = vec3(s * 17.3, s * 31.7, s * 7.1);
   float lump = (vnoise3(d * 1.5 + o) - .5) * .5 + (vnoise3(d * 3.7 + o * 1.3) - .5) * .16 + (vnoise3(d * 9. + o) - .5) * .04;
+  if (aStone > 1.5) {
+    float bed = max(.01,abs(d.z-.32*d.x+.11*d.y));
+    float edge = max(.01,abs(.21*d.x+d.y)), joint = max(.01,.83*d.x-.63*d.y);
+    float grain = .11*lump;
+    float outline = min(min((.87+grain)/max(.01,abs(d.x+.12*d.y)),
+      (.99+grain)/max(.01,abs(.65*d.x+.72*d.y))),(.85+.07*s+grain)/edge);
+    float foot = smin(outline,(.31+grain)/bed,.045);
+    float middle = smin(min(outline,(.84+grain)/joint),(.51+grain)/bed,.04);
+    float crown = smin(min(min(outline,(.69+grain)/joint),(.77+grain)/edge),(.72+grain)/bed,.04);
+    return vec2(max(foot,max(middle,crown)),lump);
+  }
   float r = 1. + lump;
   for (int i = 0; i < 9; i++) {
     float fi = float(i);
     vec3 n = normalize(vec3(hash11(s * 13.1 + fi * 1.7) - .5, hash11(s * 7.7 + fi * 3.1) - .5, hash11(s * 5.3 + fi * 2.3) - .3));
     float c = dot(d, n);
     if (c > .05) r = smin(r, (.66 + .22 * hash11(s * 3.9 + fi * 5.7)) / c, .035);
+  }
+  if (aStone > .5) {
+    if (aB.x < .15) {
+      float fracture = (.70 + .08*s) / max(.01, abs(.83*d.x - .38*d.y + .36*d.z));
+      r = smin(r, fracture, .022);
+    } else r = mix(r, 1.+lump, .35);
   }
   return vec2(r, lump);
 }
@@ -1242,11 +1295,12 @@ void main() {
   float cs = cos(aA.w), sn = sin(aA.w);
   mat2 R = mat2(cs, sn, -sn, cs);
   vec3 P = vec3(aA.xy + R * O.xy, aA.z + O.z);
-  vW = P; vN = vec3(R * n.xy, n.z); vO = O; vHollow = -rr.y; vC = aC; vSeed = s;
+  vW = P; vN = vec3(R * n.xy, n.z); vO = O; vHollow = -rr.y; vC = aC; vSeed = s; vStone = aStone;
+  vBed = ax.z * (S.z - .32*S.x + .11*S.y);
   gl_Position = uVP * vec4(P, 1.);
 }`;
 export const ROCK_FS = HEAD + LIGHT + ROCK_SHAPE + `
-in vec3 vW, vN, vO; in float vHollow; flat in vec4 vC; flat in float vSeed;
+in vec3 vW, vN, vO; in float vHollow, vBed; flat in vec4 vC; flat in float vSeed, vStone;
 out vec4 o;
 float fbm(vec3 p) { return vnoise3(p) * .5 + vnoise3(p * 2.03 + 1.7) * .3 + vnoise3(p * 4.1 + 3.1) * .2; }
 void main() {
@@ -1267,6 +1321,29 @@ void main() {
   alb *= 1. + ((smoothstep(.72, .8, gr) * .25 - smoothstep(.3, .22, gr) * .2)) * f3;
   float crack = (1. - smoothstep(.0, .018 + px * 3., abs(vnoise3(q * 9.) - .5))) * smoothstep(.55, .75, vnoise3(q * 2.1 + 4.));
   alb *= 1. - crack * .35;
+  if (vStone > 1.5) {
+    // Parallel cleavage surfaces weather pale above and run out in darker seams around a broken edge.
+    float layer = vBed * 129. + .27 * fbm(q * 19.) + .2 * vSeed;
+    float planes = abs(fract(layer + .5) - .5);
+    float seam = (1. - smoothstep(.035,.15+fwidth(layer),planes)) * (1.-smoothstep(.22,.75,fwidth(layer)));
+    float flake = fbm(vec3(q.xy*63.,vBed*260.));
+    vec3 slate = mix(vec3(.039,.052,.065),vec3(.125,.151,.158),smoothstep(.25,.76,b1*.5+flake*.5));
+    vec2 slateUV = vec2(q.x + .24*q.y,q.y - .3*q.x);
+    float joint = abs(vnoise(slateUV*vec2(16.,5.)+.32*vnoise(slateUV*45.))-.51);
+    slate *= 1.-.40*(1.-smoothstep(.004,.019+px*7.,joint))*smoothstep(.39,.68,b2);
+    alb = slate * (1. - seam*(.64-.36*max(n.z,0.))) * (.86+.24*b2);
+    alb += vec3(.045,.048,.05) * smoothstep(.58,.74,flake)*max(n.z,0.);
+  } else if (vStone > .5) {
+    // Feldspar, clear quartz and dark mica occur at different grain sizes; their average survives at distance.
+    float warp = vnoise3(q*42.);
+    float feldspar = vnoise3(q*138.+warp), quartz = vnoise3(q*215.-warp), mica = vnoise3(q*320.+warp);
+    float resolved = 1.-smoothstep(.0014,.007,px);
+    vec3 granite = mix(vec3(.143,.126,.107),vec3(.27,.248,.224),b1);
+    granite = mix(granite,vec3(.345,.261,.222),smoothstep(.50,.70,feldspar)*resolved);
+    granite = mix(granite,vec3(.45,.432,.38),smoothstep(.54,.76,quartz)*resolved);
+    granite = mix(granite,vec3(.031,.032,.029),smoothstep(.61,.79,mica)*resolved);
+    alb = granite * (1.-.46*crack) * (.80+.36*b2);
+  }
   // (darker in its hollows, the hollows where the moss starts)
   float hol = smoothstep(-.02, .12, vHollow + (h0 - .5) * .1);
   alb *= 1. - hol * .3;

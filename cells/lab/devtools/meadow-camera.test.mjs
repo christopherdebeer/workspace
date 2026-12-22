@@ -6,13 +6,28 @@ import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 const dir = new URL('../client/meadow/', import.meta.url).pathname;
 const out = await build({ stdin: { contents: `export * from './camera'; export * from './light';`, resolveDir: dir, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { cameraOf, onPlane, onScreen, farOf, runsOn, groundBox, boxSeen, nearestOf, dot3, lightAt, hourOf, exposureOf, TIMES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const { maxCameraHeight, cameraOf, onPlane, onScreen, farOf, runsOn, groundBox, boxSeen, nearestOf, dot3, lightAt, hourOf, exposureOf, TIMES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 const D = Math.PI / 180, view = (tilt, o = {}) => ({ width: 390, height: 844, centre: [3, -2], camH: 1.6, fovy: 38 * D, tilt: tilt * D, pivot: .25, ...o });
 const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m} (${a} for ${b})`);
 
 // straight down: over the centre at its height, whatever the pivot; the screen's edges where they always were
 { const c = cameraOf(view(0, { pivot: .5 })); assert.deepEqual(c.eye, [3, -2, 1.6]); assert.deepEqual(c.fwd.map((x) => x + 0), [0, 0, -1]);
   const t = Math.tan(19 * D) * (1.6 - .3), p = onPlane(view(0), 1, 1, .3); near(p[0], 3 + t * 390 / 844, 1e-9, 'the right edge'); near(p[1], -2 + t, 1e-9, 'the top edge'); }
+
+// At the widest setting, both the normal view and the study constrain the work across screen shapes and angles.
+for (const study of [false, true]) for (const width of [390, 960, 1800]) for (const tilt of [0, 15, 48, 80]) {
+  const v = view(tilt, { width, height: 844 }), budget = study ? 48 : 12, roof = study ? 8 : 6;
+  v.camH = maxCameraHeight(v, study);
+  assert.ok(v.camH > .74 && v.camH <= roof);
+  const overhead = (2 * Math.tan(v.fovy / 2) * v.camH) ** 2 * v.width / v.height;
+  if (!tilt) near(v.camH, Math.min(roof, Math.sqrt(budget / overhead) * v.camH), 1e-6, 'full overhead range');
+  else {
+    const b = groundBox(v, farOf(v));
+    assert.ok((b[2] - b[0]) * (b[3] - b[1]) <= budget + 1e-6);
+    const p = onPlane(v, 0, 0, v.pivot);
+    near(p[1], v.centre[1], 1e-9, 'a distant tilted pivot stays under the pointer');
+  }
+}
 
 let tiles = 0;
 for (const tilt of [0, 20, 45, 65, 80]) for (const o of [{}, { camH: .74, fovy: 9 * D, pivot: .5 }, { width: 1280, height: 800, camH: 1.1 }]) {

@@ -9,6 +9,9 @@ import { LEAF_BAKE_FS, LEAF_KINDS, LEAF_MAP, LEAF_SORTS, LEAF_WIDTH } from './le
 import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, BEYOND_FS, BEYOND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_HALF_FS, DOF_TILE_FS, DOF_GATHER_FS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
 import { LIFE, perchLift, type PerchSurface } from './life';
+import { TRACK_RESOLUTION, type createTrackSurface } from './track';
+import type { WoodMesh } from './deadwood';
+import { WOOD_VS, WOOD_FS } from './deadwood-material';
 import { coatShare, insectGeometry, type Program } from './insect-study/geometry';
 import { BEE_MODEL, modelOf, SOLID } from './insect-study/species';
 import { createFootContacts } from './insect-study/contact';
@@ -55,7 +58,7 @@ export interface Frame {
 
 export const SHADOW_SIZE = 2048;
 
-export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true) {
+export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true, wood?: WoodMesh, track?: ReturnType<typeof createTrackSurface>) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const compile = (vs: string, fs: string) => {
@@ -70,7 +73,23 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(`meadow program: ${gl.getProgramInfoLog(p)}`);
     return p;
   };
-  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), petal: compile(PETAL_VS, PETAL_FS), ground: compile(GROUND_VS, GROUND_FS), beyond: compile(BEYOND_VS, BEYOND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), dof: compile(FRAME_VS, DOF_FS), dofHalf: compile(FRAME_VS, DOF_HALF_FS), dofTile: compile(FRAME_VS, DOF_TILE_FS), dofGather: compile(FRAME_VS, DOF_GATHER_FS) };
+  const programs = { blade: compile(BLADE_VS, BLADE_FS), leaf: compile(LEAF_VS, LEAF_FS), flower: compile(FLOWER_VS, FLOWER_FS), petal: compile(PETAL_VS, PETAL_FS), ground: compile(GROUND_VS, track ? GROUND_FS.replace('#version 300 es', '#version 300 es\n#define MEADOW_TRACK') : GROUND_FS), beyond: compile(BEYOND_VS, BEYOND_FS), life: compile(LIFE_VS, LIFE_FS), rock: compile(ROCK_VS, ROCK_FS), dof: compile(FRAME_VS, DOF_FS), dofHalf: compile(FRAME_VS, DOF_HALF_FS), dofTile: compile(FRAME_VS, DOF_TILE_FS), dofGather: compile(FRAME_VS, DOF_GATHER_FS) };
+
+  const branch = wood && (() => {
+    const prog = compile(WOOD_VS, WOOD_FS), vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, wood.vertices, gl.STATIC_DRAW);
+    ['aV', 'aNormal', 'aGrain'].forEach((name, i) => {
+      const location = gl.getAttribLocation(prog, name);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 36, i * 12);
+    });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, wood.indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { prog, vao, count: wood.indices.length, bounds: wood.bounds };
+  })();
 
   // ── base meshes, fine and coarse (the coarse when the camera is high: a third of the vertices, the same outlines,
   // which the fragment shaders draw): a blade strip, a leaf grid, a flower grid, a quad ──
@@ -251,7 +270,49 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
     const ib = gl.createBuffer()!; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sphere.i, gl.STATIC_DRAW); }
   gl.bindBuffer(gl.ARRAY_BUFFER, rockInst);
   ['aA', 'aB', 'aC'].forEach((n, i) => { const l = gl.getAttribLocation(programs.rock, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, ROCK * 4, i * 16); gl.vertexAttribDivisor(l, 1); });
+  const stoneAttr = gl.getAttribLocation(programs.rock, 'aStone');
+  gl.enableVertexAttribArray(stoneAttr); gl.vertexAttribPointer(stoneAttr, 1, gl.FLOAT, false, ROCK * 4, 48);
+  gl.vertexAttribDivisor(stoneAttr, 1);
   gl.bindVertexArray(null);
+
+  const trackTex = track ? gl.createTexture() : null;
+  if (trackTex) {
+    gl.activeTexture(gl.TEXTURE13);
+    gl.bindTexture(gl.TEXTURE_2D, trackTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.useProgram(programs.ground);
+    gl.uniform1i(gl.getUniformLocation(programs.ground, 'uTrack'), 13);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  let trackKey = '', hadTrack = true;
+  // Assemble just the metre pages covered by the ground draw, including a texel for edge filtering.
+  const setTrack = (rect: number[]) => {
+    if (!track || !trackTex) return;
+    const n = TRACK_RESOLUTION, guard = 1/n;
+    const x0 = Math.floor(rect[0]-guard), x1 = Math.ceil(rect[2]+guard);
+    const y0 = Math.floor(rect[1]-guard), y1 = Math.ceil(rect[3]+guard);
+    const key = `${x0},${y0},${x1},${y1}`;
+    if (key === trackKey) return;
+    trackKey = key;
+    const pages: { i: number; j: number; data: Uint8Array }[] = [];
+    for (let i = x0; i < x1; i++) for (let j = y0; j < y1; j++) {
+      const data = track(i,j);
+      if (data) pages.push({ i, j, data });
+    }
+    if (!pages.length && !hadTrack) return;
+    hadTrack = pages.length > 0;
+    gl.activeTexture(gl.TEXTURE13);
+    gl.bindTexture(gl.TEXTURE_2D, trackTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, hadTrack ? (x1-x0)*n : 1, hadTrack ? (y1-y0)*n : 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const { i, j, data } of pages)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, (i-x0)*n, (j-y0)*n, n, n, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.useProgram(programs.ground);
+    gl.uniform4f(gl.getUniformLocation(programs.ground, 'uTrackRect'), x0, y0, x1-x0, y1-y0);
+    gl.activeTexture(gl.TEXTURE0);
+  };
 
   // ── the shadow map ──
   const shadowTex = gl.createTexture()!;
@@ -409,6 +470,7 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
       // (the plainer meshes above 1.9 m, the fine ones moved onto them from 1.55 m)
       const cam = cameraOf(view), { eye, fwd } = cam, far = tilt ? farOf(view) : camH + .5, open = !!tilt && runsOn(view, far), near = tilt ? Math.max(.05, cam.dist * .3 * Math.sin(tilt)) : .05, coarse = camH > 1.9, morph = Math.min(1, Math.max(0, (camH - 1.55) / .35));
       setCover(ground);
+      setTrack(groundR);
       const VP = mul(perspective(fovy, aspect, near, far), lookAt(eye, [eye[0] + fwd[0], eye[1] + fwd[1], eye[2] + fwd[2]], cam.up));
       // the sun's view: an ortho box round the ground in view, up to the tallest plant
       const [x0, y0, x1, y1] = [rect[0] - .15, rect[1] - .15, rect[2] + .15, rect[3] + .15], mid = [(x0 + x1) / 2, (y0 + y1) / 2, .3];
@@ -527,6 +589,12 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
           common(k.prog, vp, shadow);
           gl.uniform1f(u(k.prog, 'uMorph'), lod === 'fine' ? morph : 0);
           each((t) => { const p = t[name]; if (!p?.count) return; gl.bindVertexArray(p.vao[lod]); gl.drawArraysInstanced(k.mode, 0, mesh.verts, p.count); draws++; });
+        }
+        if (branch && branch.bounds[0] <= x1 + back && branch.bounds[2] >= x0 - back &&
+            branch.bounds[1] <= y1 + back && branch.bounds[3] >= y0 - back) {
+          common(branch.prog, vp, shadow); gl.uniform1f(u(branch.prog, 'uOpen'), .7);
+          gl.bindVertexArray(branch.vao);
+          gl.drawElements(gl.TRIANGLES, branch.count, gl.UNSIGNED_SHORT, 0); draws++;
         }
         if (rockCount) {
           common(programs.rock, vp, shadow); gl.uniform1f(u(programs.rock, 'uMorph'), 0); gl.uniform1f(u(programs.rock, 'uOpen'), .8);

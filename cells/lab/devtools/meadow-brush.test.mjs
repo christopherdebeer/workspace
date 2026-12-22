@@ -28,6 +28,11 @@ run(f, 20);
 assert.ok(!f.awake && f.energy === 0, `settled (${f.energy})`);
 assert.deepEqual(f.leanAt(-.05, .015), [0, 0], 'at rest');
 
+// A stroke at the far edge of a wide view still leaves a wake at its world position.
+const edge = createField();
+stroke(edge, 3.8, -2, 4.2, -2);
+assert.ok(edge.leanAt(4.14, -1.985)[1] > .2);
+
 // brushed again and again, it stays flattened longer than brushed once
 // (measured once the swing has settled, along the stroke on both sides)
 const settled = (f) => { let s = 0, k = 0; for (let x = -.15; x <= .15; x += .01) for (const y of [-.015, .015]) { s += Math.hypot(...f.leanAt(x, y)); k++; } return s / k; };

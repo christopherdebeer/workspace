@@ -6,7 +6,7 @@
  * Brushed again and again, they stay flattened a while (a slow memory of the lean, its rest), then lift, the flatter the
  * more slowly.
  *
- * A grid of cells over a square of ground around the camera; when the camera wanders, the grid moves with it by whole
+ * A grid of cells over a square of ground around the brush; when the stroke moves on, the grid follows by whole
  * cells (the plants' state goes with the ground). Pure (no DOM, no GL): main.ts steps it, render.ts uploads it.
  *
  * The plants read it in the shaders (shaders.ts touched): each plant at its root, leaning by it about its root, softer
@@ -14,7 +14,7 @@
  * shaders push each plant away from it themselves, from its own root (sharper than the grid).
  */
 
-/** cells across the grid, and the size of one (metres): 160 × 1.8 cm ≈ 2.9 m, more than the most ground in view. (Finer
+/** cells across the grid, and the size of one (metres): 160 × 1.8 cm ≈ 2.9 m around the stroke. (Finer
  *  than a finger, but not by much: the parting right under the finger is the shaders' own, plant by plant, from where
  *  the finger is; this keeps what it leaves behind.) */
 export const FIELD_N = 160, FIELD_CELL = .018;
@@ -68,6 +68,7 @@ export function createField() {
    *  point of its path), and dragged a little after it; held there, they settle a little flattened */
   function brush(s: Stroke, dt: number) {
     const [x0, y0] = s.from, [x1, y1] = s.to, R = s.radius;
+    follow(x1, y1);
     const sx = x1 - x0, sy = y1 - y0, L2 = sx * sx + sy * sy, L = Math.sqrt(L2);
     const speed = L / Math.max(dt, 1e-3), drag = Math.min(1.2, speed / .35) * .55;
     const i0 = Math.max(0, Math.floor((Math.min(x0, x1) - R) / C) - oi), i1 = Math.min(N - 1, Math.ceil((Math.max(x0, x1) + R) / C) - oi);

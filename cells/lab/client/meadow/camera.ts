@@ -23,7 +23,8 @@ const ray = (c: Camera, nx: number, ny: number): V3 => [0, 1, 2].map((i) => c.fw
 const FAR = 6;
 /** a point of the screen (-1 … 1 across and up) on the plane at height z */
 export function onPlane(v: View, nx: number, ny: number, z: number): [number, number] {
-  const c = cameraOf(v), d = ray(c, nx, ny), t = d[2] < -1e-4 ? Math.min((c.eye[2] - z) / -d[2], v.tilt ? FAR : Infinity) : FAR;
+  const c = cameraOf(v), d = ray(c, nx, ny), limit = v.tilt ? Math.max(FAR, farOf(v)) : Infinity;
+  const t = d[2] < -1e-4 ? Math.min((c.eye[2] - z) / -d[2], limit) : limit;
   return [c.eye[0] + d[0] * t, c.eye[1] + d[1] * t];
 }
 /** where a point is on the screen (-1 … 1 across and up), and how deep (m; behind the eye below 0) */
@@ -54,6 +55,24 @@ export function groundBox(v: View, far: number): [number, number, number, number
     for (const t of ts) { const z = c.eye[2] + d[2] * t; if (t >= 0 && t <= far + 1e-9 && z > -1e-6 && z < TOP + 1e-6) add(c.eye[0] + d[0] * t, c.eye[1] + d[1] * t); }
   }
   return o;
+}
+/** Wide views still load the same individual plants. Bound the rectangle of tiles needed at this tilt and aspect. */
+export function maxCameraHeight(v: View, wideStudy = false): number {
+  const area = wideStudy ? 48 : 12, height = wideStudy ? 8 : 6;
+  const overhead = Math.sqrt(area * v.height / v.width) / (2 * Math.tan(v.fovy / 2));
+  let high = Math.min(height, overhead);
+  if (!v.tilt) return high;
+  const fits = (camH: number) => {
+    const view = { ...v, camH }, b = groundBox(view, farOf(view));
+    return (b[2] - b[0]) * (b[3] - b[1]) <= area;
+  };
+  if (fits(high)) return high;
+  let low = Math.min(high, .74);
+  while (high - low > .005) {
+    const mid = (low + high) / 2;
+    if (fits(mid)) low = mid; else high = mid;
+  }
+  return low;
 }
 /** is any of a box (x0, y0 … x1, y1, from the ground to the tallest plants, with `pad` round it) in view? */
 export function boxSeen(c: Camera, b: ArrayLike<number>, far: number, pad: number): boolean {
