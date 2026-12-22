@@ -10,6 +10,8 @@ export interface TrackSample {
 }
 export type SampleTrack = (x: number, y: number) => TrackSample | null;
 
+export type TrackQuery = (x0: number, y0: number, x1: number, y1: number) => SampleTrack | undefined;
+
 export function trackBoulder(rocks: Rocks) {
   const distance = (r: Rock) => Math.hypot(r.x - 0.57, r.y - 3.54);
   for (const radius of [2, 5, 12, 28]) {
@@ -52,24 +54,30 @@ export function terrainViews({ x, y }: Rock) {
   };
 }
 
-/** One immutable texture for the bend. Samples are 2 cm apart, including across streamed tile borders. */
-export function trackTexture(rock: Rock, sample: SampleTrack, geology: Geology, eco: Ecology) {
-  const nx = 200,
-    ny = 270,
-    step = 0.02,
-    x0 = rock.x - 2,
-    y0 = rock.y - 2.7;
-  const data = new Uint8Array(nx * ny * 4);
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) {
-      const x = x0 + (i + 0.5) * step,
-        y = y0 + (j + 0.5) * step,
-        p = 4 * (j * nx + i);
-      const track = sample(x, y);
-      if (!track) continue;
-      data[p] = Math.round(255 * track.wear);
-      data[p + 1] = geology(x, y) === 'slate' ? 255 : 0;
-      data[p + 2] = Math.round(255 * eco.damp(x, y));
+/** One metre of terrain per page. Aligning texel centres to world coordinates keeps bilinear filtering
+ * continuous at page borders. Empty pages carry no pixel data. */
+export const TRACK_RESOLUTION = 50;
+export function createTrackSurface(query: TrackQuery, geology: Geology, eco: Ecology) {
+  const cache = new Map<string, Uint8Array | null>();
+  return (i: number, j: number) => {
+    const key = `${i},${j}`, cached = cache.get(key);
+    if (cached !== undefined) return cached;
+    const sample = query(i,j,i+1,j+1), n = TRACK_RESOLUTION;
+    let data: Uint8Array | null = null;
+    if (sample) {
+      for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) {
+        const x = i+(col+.5)/n, y = j+(row+.5)/n;
+        const weight = Math.round(255*(sample(x,y)?.wear ?? 0));
+        if (!weight) continue;
+        data ??= new Uint8Array(n*n*4);
+        const at = 4*(row*n+col);
+        data[at] = weight;
+        data[at+1] = geology(x,y) === 'slate' ? 255 : 0;
+        data[at+2] = Math.round(255*eco.damp(x,y));
+      }
     }
-  return { data, nx, ny, rect: [x0, y0, nx * step, ny * step] };
+    if (cache.size >= 192) cache.delete(cache.keys().next().value!);
+    cache.set(key,data);
+    return data;
+  };
 }

@@ -8,7 +8,7 @@ import { BAKE_FS, BAKE_VS, bakeBlooms, bakePairs } from './blooms';
 import { LEAF_BAKE_FS, LEAF_KINDS, LEAF_MAP, LEAF_SORTS, LEAF_WIDTH } from './leaves';
 import { BLADE_FS, BLADE_VS, FLOWER_FS, FLOWER_VS, PETAL_FS, PETAL_VS, GROUND_FS, GROUND_VS, BEYOND_FS, BEYOND_VS, LEAF_FS, LEAF_VS, LIFE_FS, LIFE_VS, ROCK_FS, ROCK_VS, FRAME_VS, DOF_HALF_FS, DOF_TILE_FS, DOF_GATHER_FS, DOF_FS } from './shaders';
 import { ROCK } from './rocks';
-import type { trackTexture } from './track';
+import { TRACK_RESOLUTION, type createTrackSurface } from './track';
 import type { WoodMesh } from './deadwood';
 import { WOOD_VS, WOOD_FS } from './deadwood-material';
 import { BEE, LIFE, perchLift, type PerchSurface } from './life';
@@ -57,7 +57,7 @@ export interface Frame {
 
 export const SHADOW_SIZE = 2048;
 
-export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true, wood?: WoodMesh, track?: ReturnType<typeof trackTexture>) {
+export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true, wood?: WoodMesh, track?: ReturnType<typeof createTrackSurface>) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const compile = (vs: string, fs: string) => {
@@ -274,19 +274,44 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
   gl.vertexAttribDivisor(stoneAttr, 1);
   gl.bindVertexArray(null);
 
-  if (track) {
+  const trackTex = track ? gl.createTexture() : null;
+  if (trackTex) {
     gl.activeTexture(gl.TEXTURE13);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.bindTexture(gl.TEXTURE_2D, trackTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, track.nx, track.ny, 0, gl.RGBA, gl.UNSIGNED_BYTE, track.data);
     gl.useProgram(programs.ground);
-    gl.uniform1i(gl.getUniformLocation(programs.ground,'uTrack'),13);
-    gl.uniform4fv(gl.getUniformLocation(programs.ground,'uTrackRect'),track.rect);
+    gl.uniform1i(gl.getUniformLocation(programs.ground, 'uTrack'), 13);
     gl.activeTexture(gl.TEXTURE0);
   }
+  let trackKey = '', hadTrack = true;
+  // Assemble just the metre pages covered by the ground draw, including a texel for edge filtering.
+  const setTrack = (rect: number[]) => {
+    if (!track || !trackTex) return;
+    const n = TRACK_RESOLUTION, guard = 1/n;
+    const x0 = Math.floor(rect[0]-guard), x1 = Math.ceil(rect[2]+guard);
+    const y0 = Math.floor(rect[1]-guard), y1 = Math.ceil(rect[3]+guard);
+    const key = `${x0},${y0},${x1},${y1}`;
+    if (key === trackKey) return;
+    trackKey = key;
+    const pages: { i: number; j: number; data: Uint8Array }[] = [];
+    for (let i = x0; i < x1; i++) for (let j = y0; j < y1; j++) {
+      const data = track(i,j);
+      if (data) pages.push({ i, j, data });
+    }
+    if (!pages.length && !hadTrack) return;
+    hadTrack = pages.length > 0;
+    gl.activeTexture(gl.TEXTURE13);
+    gl.bindTexture(gl.TEXTURE_2D, trackTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, hadTrack ? (x1-x0)*n : 1, hadTrack ? (y1-y0)*n : 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const { i, j, data } of pages)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, (i-x0)*n, (j-y0)*n, n, n, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.useProgram(programs.ground);
+    gl.uniform4f(gl.getUniformLocation(programs.ground, 'uTrackRect'), x0, y0, x1-x0, y1-y0);
+    gl.activeTexture(gl.TEXTURE0);
+  };
 
   // ── the shadow map ──
   const shadowTex = gl.createTexture()!;
@@ -444,6 +469,7 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
       // (the plainer meshes above 1.9 m, the fine ones moved onto them from 1.55 m)
       const cam = cameraOf(view), { eye, fwd } = cam, far = tilt ? farOf(view) : camH + .5, open = !!tilt && runsOn(view, far), near = tilt ? Math.max(.05, cam.dist * .3 * Math.sin(tilt)) : .05, coarse = camH > 1.9, morph = Math.min(1, Math.max(0, (camH - 1.55) / .35));
       setCover(ground);
+      setTrack(groundR);
       const VP = mul(perspective(fovy, aspect, near, far), lookAt(eye, [eye[0] + fwd[0], eye[1] + fwd[1], eye[2] + fwd[2]], cam.up));
       // the sun's view: an ortho box round the ground in view, up to the tallest plant
       const [x0, y0, x1, y1] = [rect[0] - .15, rect[1] - .15, rect[2] + .15, rect[3] + .15], mid = [(x0 + x1) / 2, (y0 + y1) / 2, .3];

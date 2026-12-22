@@ -168,6 +168,7 @@ export function createRocks(seed: number, geology: Geology | null = createGeolog
       const x = (i + r()) * CELL, y = (j + r()) * CELL, a = .03 + .12 * Math.pow(r(), 1.6);
       if (free(x, y, a)) out.push(rock(x, y, a, .15 + .3 * r()));
     }
+    if (cells.size >= 1024) cells.delete(cells.keys().next().value!);
     cells.set(key, out);
     return out;
   };

@@ -15,6 +15,8 @@ A wild meadow seen from straight above, as if standing in it and looking down at
 
 Local geology runs through the meadow. Granite boulders have rounded shoulders and pale mineral flecks. Slate lies in low slabs with exposed edges, and stones broken from a boulder share its rock type.
 
+Wandering can bring you to a footpath. Low grass lies along it, a bend passes a boulder or crosses a clearing, and heavier tread exposes soil and chips of local stone. Each trail fades out at its ends and grows back in the same place when you return.
+
 ## What grows
 
 - **Flowers:**

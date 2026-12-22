@@ -4,7 +4,8 @@ import test from 'node:test';
 const dir = new URL('../client/meadow/', import.meta.url).pathname;
 const bundle = await build({
   stdin: {
-    contents: "export * from './rocks'; export * from './track'; export {ecology, growMeadow} from './meadow';",
+    contents:
+      "export * from './rocks'; export * from './track'; export * from './trails'; export {ecology, growMeadow} from './meadow';",
     resolveDir: dir,
     loader: 'ts',
   },
@@ -13,8 +14,20 @@ const bundle = await build({
   platform: 'node',
   format: 'esm',
 });
-const { createGeology, createRocks, rockDepth, topAt, trackBoulder, createTrack, trackTexture, ecology, growMeadow, ROCK } =
-  await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const {
+  createGeology,
+  createRocks,
+  rockDepth,
+  topAt,
+  trackBoulder,
+  createTrack,
+  createWorldTrails,
+  createTrackSurface,
+  TRACK_RESOLUTION,
+  ecology,
+  growMeadow,
+  ROCK,
+} = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 test('geology changes rock profiles and their planted surfaces at fixed seeded positions', () => {
   const window = [-10, -10, 10, 10];
@@ -76,19 +89,62 @@ test('all treatments share a centreline, tangent and continuous fine ground samp
   }
   const eco = ecology(1),
     geology = createGeology(1, 'slate');
-  const tex = trackTexture(rock, paths[1].sample, geology, eco);
-  for (let j = 0; j < tex.ny; j += 3)
-    for (let i = 0; i < tex.nx; i += 3) {
-      const px = tex.rect[0] + ((i + 0.5) * tex.rect[2]) / tex.nx,
-        py = tex.rect[1] + ((j + 0.5) * tex.rect[3]) / tex.ny;
-      const p = paths[1].sample(px, py),
-        o = 4 * (j * tex.nx + i);
-      assert.ok(Math.abs(tex.data[o] / 255 - (p?.wear ?? 0)) <= 0.5 / 255 + 0.000001);
-      if (p) assert.equal(tex.data[o + 1], 255);
+  const surface = createTrackSurface((...b) => (paths[1].overlaps(...b) ? paths[1].sample : undefined), geology, eco);
+  const n = TRACK_RESOLUTION;
+  for (let ty = 2; ty <= 4; ty++)
+    for (let tx = 0; tx <= 1; tx++) {
+      const data = surface(tx, ty);
+      for (let j = 0; j < n; j += 3)
+        for (let i = 0; i < n; i += 3) {
+          const px = tx + (i + 0.5) / n,
+            py = ty + (j + 0.5) / n,
+            p = paths[1].sample(px, py);
+          const at = 4 * (j * n + i);
+          assert.ok(Math.abs((data?.[at] ?? 0) / 255 - (p?.wear ?? 0)) <= 0.5 / 255 + 0.000001);
+          if (data?.[at]) assert.equal(data[at + 1], 255);
+        }
     }
   const bounds = [line(0) - 0.075, y - 0.075, line(0) + 0.075, y + 0.075];
   const counts = paths.map((p) => growMeadow(1, bounds, 4, [3, 14], { track: p.sample }).nLeaves);
   assert.ok(counts[0] > counts[1] && counts[1] > counts[2]);
   const far = [20, 20, 20.25, 20.25];
   assert.deepEqual(growMeadow(1, far, 1, [80, 80], { track: paths[1].sample }), growMeadow(1, far, 1, [80, 80]));
+});
+
+test('world trails match across streamed tiles and reproduce the same walk after eviction', () => {
+  const eco = ecology(1),
+    rocks = createRocks(1),
+    geology = createGeology(1);
+  const trails = createWorldTrails(1, rocks, eco),
+    surface = createTrackSurface(trails, geology, eco);
+  const whole = trails(0, -16, 16, 0);
+  assert.ok(whole);
+  const firstPage = surface(3, -6);
+  assert.ok(firstPage);
+  const walk = [];
+  // Follow the same curve across planting (25 cm) and ground texture (1 m) boundaries.
+  for (let x = 2.5; x <= 11; x += 0.125) {
+    let centre = null;
+    for (let y = -9.5; y <= -5; y += 0.025) {
+      const hit = whole(x, y);
+      if (hit && hit.wear > (centre?.wear ?? 0)) centre = { x, y, ...hit };
+    }
+    assert.ok(centre);
+    const { y, wear, dx, dy } = centre,
+      tx = Math.floor(4 * x) / 4,
+      ty = Math.floor(4 * y) / 4;
+    assert.deepEqual(trails(tx, ty, tx + 0.25, ty + 0.25)(x, y), { wear, dx, dy });
+    assert.ok(Math.abs(Math.hypot(dx, dy) - 1) < 1e-9);
+    assert.ok(rocks.near(x - 0.7, y - 0.7, x + 0.7, y + 0.7).every((k) => k.a < 0.15 || Math.hypot(x - k.x, y - k.y) > k.a));
+    walk.push(centre);
+  }
+  assert.ok(Math.max(...walk.map((p) => p.wear)) > 0.95 && Math.min(...walk.map((p) => p.wear)) < 0.55);
+  // Push both independent caches beyond their limits. The ordinary opening region also contains untouched ground.
+  assert.equal(trails(0, 0, 16, 16), undefined);
+  for (let i = 1; i <= 205; i++) surface(i * 16, 16);
+  assert.deepEqual(surface(3, -6), firstPage);
+  for (const { x, y, wear, dx, dy } of walk.reverse()) {
+    const query = trails(x - 0.05, y - 0.05, x + 0.05, y + 0.05);
+    assert.deepEqual(query(x, y), { wear, dx, dy });
+  }
 });

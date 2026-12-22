@@ -35,7 +35,8 @@ import { createField, FIELD_N } from './brush';
 import { BEE, BLUE, createLife, LIFE_NAMES, lifeSize, perchLift, SEED } from './life';
 import { holdOf, SLACK } from './follow';
 import { createGeology, createRocks, rockDepth, topAt, under, type Rock } from './rocks';
-import { createTrack, terrainViews, trackBoulder, trackTexture } from './track';
+import { createTrack, createTrackSurface, terrainViews, trackBoulder, type TrackQuery } from './track';
+import { createWorldTrails } from './trails';
 import { createDeadwood, woodDepth } from './deadwood';
 import { createPace } from './pace';
 import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER, swayAt } from './weather';
@@ -53,7 +54,10 @@ const geology = createGeology(seed, terrain && rockChoice !== 'local' ? rockChoi
 const isDeadwood = params.get('feature') === 'deadwood';
 const rocks = createRocks(seed, isDeadwood ? null : geology);
 const boulder = terrain ? trackBoulder(rocks) : null;
-const path = boulder ? createTrack(boulder, traffic) : null;
+const studyTrack = boulder ? createTrack(boulder, traffic) : null;
+const worldTrails: TrackQuery | undefined = isDeadwood ? undefined : studyTrack
+  ? (...bounds) => studyTrack.overlaps(...bounds) ? studyTrack.sample : undefined
+  : createWorldTrails(seed, rocks, eco);
 const deadwood = isDeadwood ? createDeadwood(rocks) : null;
 const site = (boulder ? terrainViews(boulder) : deadwood?.views)?.[viewChoice];
 const wind = Math.max(0, Math.min(3, num('wind', 1)));
@@ -76,7 +80,7 @@ const canvas = document.getElementById('view') as HTMLCanvasElement;
 /** near bees and blues solid (insect-study/); `insects=flat`: all of them cards, as they are from farther off */
 const detailedInsects = params.get('insects') !== 'flat';
 const R = createRenderer(canvas, detailedInsects, deadwood?.mesh,
-  path && boulder ? trackTexture(boulder, path.sample, geology, eco) : undefined);
+  worldTrails ? createTrackSurface(worldTrails, geology, eco) : undefined);
 const status = (text: string) => { const el = document.getElementById('nogl'); if (el) { el.textContent = text; el.hidden = false; } };
 declare global { interface Window { __meadow?: Record<string, unknown> } }
 
@@ -246,7 +250,7 @@ else {
       avoid: stones.length ? (x, y) => stones.some((k) => under(k, x, y, .004)) : undefined,
       cushions: stones.length ? rocks.cushions(...b) : undefined,
       wear: deadwood?.track.overlaps(...b) ? deadwood.wear : undefined,
-      track: path?.overlaps(...b) ? path.sample : undefined,
+      track: worldTrails?.(...b),
     });
     R!.addTile(keyOf(i, j), m); life.addTile(keyOf(i, j), m);
     counts.set(keyOf(i, j), { blades: m.nBlades, leaves: m.nLeaves, heads: m.nHeads, census: m.census });
