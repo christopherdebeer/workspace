@@ -34,6 +34,7 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 import {handPose, synergy} from '../client/simcap/pose.mjs';
 import {singleSession} from '../client/simcap/single.mjs';
+import {PUCK_V21} from '../client/simcap/puck.mjs';
 
 const MODE = process.argv[2] || 'sweep';
 const env = (k, d) => (process.env[k] !== undefined ? +process.env[k] : d);
@@ -41,8 +42,14 @@ const SCALE = Object.fromEntries((process.env.SIMCAP_FEM_SCALE || '').split(',')
 const sc = (k) => SCALE[k] ?? 1;
 const MAT = {E: env('SIMCAP_FEM_E', 30e3), nu: .45};
 const STRAP = {T0: env('SIMCAP_FEM_T0', 3), k: env('SIMCAP_FEM_K', 400), width: .023, cords: 7, shear: env('SIMCAP_FEM_SHEAR', 3000)};
-const PUCK = {r: .017, h: .010, kc: 5000, kt: 2000, mu: .8};
-const SITE = [0, .033, .010];
+// SIMCAP_FEM_MOUNT=outside (2026-12-23): the puck on the outside of the strap, as the owner wears it: the webbing holds it by
+// its base, not over its top; the published case (36 × 12.5 mm) at the built rig's mean site, sensor at the chip's height.
+// Default 'under' (the strap over the puck), which is the owner's inverted experiment and what the 18 December note ran.
+const MOUNT = process.env.SIMCAP_FEM_MOUNT || 'under', OUTSIDE = MOUNT === 'outside';
+if (!OUTSIDE && MOUNT !== 'under') throw Error('SIMCAP_FEM_MOUNT: under | outside');
+const PUCK = {r: OUTSIDE ? PUCK_V21.radius : .017, h: OUTSIDE ? PUCK_V21.height : .010, kc: 5000, kt: 2000, mu: .8};
+const HOLD = OUTSIDE ? 0 : PUCK.h;   // where on the puck the strap pulls, above its base
+const SITE = OUTSIDE ? [0, .045, .0185 + PUCK_V21.chip.z] : [0, .033, .010];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 const bump = (x, y, xc, yc, sx, sy) => Math.exp(-(((x - xc) / sx) ** 2 + ((y - yc) / sy) ** 2));
 
@@ -196,7 +203,7 @@ function strapForces(S) {
     const pts = S.back[c].map((p) => [p[0], p[1], -1]);
     nodes.forEach((i) => pts.push([x[3 * i], x[3 * i + 2], i]));
     const dy = y - SITE[1], half = Math.sqrt(Math.max(0, PUCK.r ** 2 - dy * dy));
-    const corners = [-half, half].map((u) => add3(puck.c, apply(puck.R, [u, dy, PUCK.h])));
+    const corners = [-half, half].map((u) => add3(puck.c, apply(puck.R, [u, dy, HOLD])));
     corners.forEach((p, k) => pts.push([p[0], p[2], -2 - k]));
     const H = hull(pts.map((p) => [p[0], p[1]])).map((h) => pts[h[2]]);
     for (let k = 0; k < H.length; k++) {
@@ -255,7 +262,7 @@ export function solve(S, {tol = 1e-4, maxSweeps = 4000} = {}) {
     // the band across its width: the webbing is fixed to the puck along both edges and gripped by the skin under it
     // round the hand, so the puck's top corners are held along y (toward where they sat when the strap was fitted)
     if (S.cornerRest) S.cordY.forEach((y, c) => { const dy = y - SITE[1], half = Math.sqrt(Math.max(0, PUCK.r ** 2 - dy * dy)), k = STRAP.shear / (2 * STRAP.cords);
-      [-half, half].forEach((u, j) => { const p = add3(puck.c, apply(puck.R, [u, dy, PUCK.h])), r = sub3(p, puck.c); addF(p, [0, -k * (p[1] - S.cornerRest[2 * c + j]), 0]);
+      [-half, half].forEach((u, j) => { const p = add3(puck.c, apply(puck.R, [u, dy, HOLD])), r = sub3(p, puck.c); addF(p, [0, -k * (p[1] - S.cornerRest[2 * c + j]), 0]);
         const Jy = [0, 1, 0, -r[2], 0, r[0]]; for (let a = 0; a < 6; a++) for (let b2 = 0; b2 < 6; b2++) K[a][b2] += k * Jy[a] * Jy[b2]; }); });
     if (norm3(S.ext.f) > 0) addF(add3(puck.c, apply(puck.R, S.ext.at)), S.ext.f);
     for (let a = 0; a < 6; a++) K[a][a] += 1e-3 + (a < 3 ? 0 : 1e-6);
@@ -277,7 +284,7 @@ function placementOf(S) {
 }
 export function fit(S) {   // put the strap on the open hand at tension T0
   setPose(S, OPENQ); S.Lref = null; S.cornerRest = null; S.T = STRAP.T0; solve(S); S.Lref = S.L;
-  S.cornerRest = S.cordY.flatMap((y) => { const dy = y - SITE[1], half = Math.sqrt(Math.max(0, PUCK.r ** 2 - dy * dy)); return [-half, half].map((u) => add3(S.puck.c, apply(S.puck.R, [u, dy, PUCK.h]))[1]); });
+  S.cornerRest = S.cordY.flatMap((y) => { const dy = y - SITE[1], half = Math.sqrt(Math.max(0, PUCK.r ** 2 - dy * dy)); return [-half, half].map((u) => add3(S.puck.c, apply(S.puck.R, [u, dy, HOLD]))[1]); });
   solve(S);
   S.home = placementOf(S); return S.info;
 }
@@ -295,7 +302,7 @@ if (MODE === 'sweep') {
     for (const u of [0, .125, .25, .375, .5, .625, .75, .875, 1, .75, .5, .25, 0]) { setPose(S, fn(u)); const info = solve(S); rows.push({u, ...rel(S), T: +info.T.toFixed(3), contacts: info.contacts, sweeps: info.sweeps, residual: +info.residual.toExponential(2)}); }
     out.sweeps[name] = rows; console.log(name, JSON.stringify(rows[8]), 'back', JSON.stringify(rows.at(-1)));
   }
-  out.seconds = (Date.now() - t0) / 1000; out.params = {MAT, STRAP, PUCK, SCALE};
+  out.seconds = (Date.now() - t0) / 1000; out.params = {MAT, STRAP, PUCK, MOUNT, SCALE};
   writeFileSync(process.argv[3] || '/dev/stdout', JSON.stringify(out, null, 1));
 }
 if (MODE === 'load') {
@@ -308,7 +315,7 @@ if (MODE === 'load') {
     }
     console.log(pname, JSON.stringify(out[pname]));
   }
-  writeFileSync(process.argv[3] || '/dev/stdout', JSON.stringify({loads: out, params: {MAT, STRAP, PUCK, SCALE}}, null, 1));
+  writeFileSync(process.argv[3] || '/dev/stdout', JSON.stringify({loads: out, params: {MAT, STRAP, PUCK, MOUNT, SCALE}}, null, 1));
 }
 if (MODE === 'kinmus') {
   const b = readFileSync(process.argv[3]), K = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), every = +(process.argv[5] || 25), sessions = +(process.argv[6] || 26);
@@ -319,5 +326,5 @@ if (MODE === 'kinmus') {
       rows.push([r, k, ...p.d, ...p.angles, info.T, info.contacts, info.sweeps, info.residual, ...q]); }
     console.log('session', r, rows.length, ((Date.now() - t0) / 1000).toFixed(0) + 's');
   }
-  writeFileSync(process.argv[4], JSON.stringify({columns: ['row', 'frame', 'dx', 'dy', 'dz', 'ax', 'ay', 'az', 'T', 'contacts', 'sweeps', 'residual', ...Array.from({length: 19}, (_, i) => 'q' + i)], rows, params: {MAT, STRAP, PUCK, SCALE, every}}));
+  writeFileSync(process.argv[4], JSON.stringify({columns: ['row', 'frame', 'dx', 'dy', 'dz', 'ax', 'ay', 'az', 'T', 'contacts', 'sweeps', 'residual', ...Array.from({length: 19}, (_, i) => 'q' + i)], rows, params: {MAT, STRAP, PUCK, MOUNT, SCALE, every}}));
 }

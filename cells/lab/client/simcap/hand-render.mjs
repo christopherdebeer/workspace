@@ -578,35 +578,41 @@ function openPuck(dst,[px,py,pz]){
     if(kind==='chip')for(let k=0;k<4;k++)for(const s of [-1,1])box(x+s*(w/2+.12),y+(k-1.5)*d/4.6,.3,d/9,b.z1,b.z1+.0002,metal,2);
     if(kind==='module')for(let k=0;k<13;k++){for(const s of [-1,1])box(x-w/2+2.2+k*.82,y+s*(d/2-.25),.42,.7,top,top+.00006,gold,2);if(k<11)box(x-w/2+.3,y-d/2+1.2+k*.8,.7,.42,top,top+.00006,gold,2);}}
 }
+// The webbing as an elastic band pulled tight (2026-12-23): in each of its lengthwise cords it is the convex hull of the
+// flesh it goes round, so it spans hollows and rides over what bulges. Rebuilt for each pose: `flesh` is the drawn
+// skin [mesh, thumb's start, thumb's end, end]; the thumb's base swells under the band as the thumb crosses the palm. It leaves the palm through the web
+// between thumb and index, bunched up there. Drawing only: the simulated puck does not move with it.
+const BAND={half:.0115, over:.0008, bulge:.007, N:64, shift:.005, narrow:.3};
+const intoWeb=x=>{const u=clamp((-x-.004)/.026,0,1);return u*u*(3-2*u);};
+function tautStrap(dst,site,flesh=null){
+  const cords=[-1,-.92,-.6,-.2,.2,.6,.92,1], y0=site[1], yAt=(x,c)=>y0+BAND.shift*intoWeb(x)+c*BAND.half*(1-BAND.narrow*intoWeb(x));
+  const loose=cords.map(()=>[]);
+  if(flesh){const [m,from,to]=flesh;for(let i=0;i<m.length&&i<flesh[3];i+=10){const x=m[i],y=m[i+1],z=m[i+2];if(Math.abs(y-y0)>.02||(i>=from&&i<to&&(x<-.031||z<0)))continue;
+    const c=(y-y0-BAND.shift*intoWeb(x))/(BAND.half*(1-BAND.narrow*intoWeb(x)));if(Math.abs(c)>1.15)continue;
+    const [cx,rx]=palmProfile(y),u=clamp((x-cx)/rx,-1,1),skinZ=palmPoint(y,Math.acos(u)*(z<0?-1:1))[2];if(Math.abs(z)>Math.abs(skinZ)+BAND.bulge||Math.abs(x-cx)>rx+.004)continue;   // the free thumb passes in front of the band
+    cords.forEach((q,k)=>{if(Math.abs(q-c)<.25)loose[k].push([x,z]);});}}
+  const loops=cords.map((c,k)=>{
+    const pts=loose[k].slice();
+    for(let i=0;i<72;i++){const a=TAU*i/72;let x=.036*Math.cos(a);for(let n=0;n<4;n++)x=palmPoint(yAt(x,c),a)[0];pts.push([x,palmPoint(yAt(x,c),a)[2]]);}
+    pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const turn=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+    const half=list=>{const h=[];for(const q of list){while(h.length>1&&turn(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q);}return h.slice(0,-1);};
+    const H=[...half(pts),...half(pts.slice().reverse())];
+    // where a ray from the middle meets the hull
+    return Array.from({length:BAND.N},(_,i)=>{const a=TAU*i/BAND.N,d=[Math.cos(a),Math.sin(a)];let r=0;
+      for(let e=0;e<H.length;e++){const p=H[e],q=H[(e+1)%H.length],ex=q[0]-p[0],ez=q[1]-p[1],den=d[0]*ez-d[1]*ex;if(Math.abs(den)<1e-12)continue;
+        const t=(p[0]*ez-p[1]*ex)/den,u=(p[0]*d[1]-p[1]*d[0])/den;if(t>0&&u>=-1e-6&&u<=1+1e-6)r=Math.max(r,t);}
+      return [r*d[0],r*d[1]];});
+  });
+  const N=BAND.N,at=(k,i)=>{const [x,z]=loops[k][(i+N)%N];return [x,yAt(x,cords[k]),z];};
+  const normal=(k,i)=>{const n=unit(cross(sub(at(Math.min(k+1,cords.length-1),i),at(Math.max(k-1,0),i)),sub(at(k,i+1),at(k,i-1))));const p=at(k,i);return n[0]*p[0]+n[2]*p[2]<0?mul(n,-1):n;};
+  const P=[],Q=[];cords.forEach((c,k)=>{P.push([]);Q.push([]);for(let i=0;i<N;i++){const n=normal(k,i);Q[k].push(n);P[k].push(add(at(k,i),mul(n,BAND.over+.0010+(Math.abs(c)>.9?.0003:0))));}});
+  for(let k=0;k<cords.length-1;k++)for(let i=0;i<N;i++){const j=(i+1)%N,edge=k===0||k===cords.length-2;
+    quad(dst,P[k][i],P[k][j],P[k+1][j],P[k+1][i],Q[k][i],Q[k][j],Q[k+1][j],Q[k+1][i],edge?[.70,.69,.65]:fabric,3);}
+  for(const [k,s] of [[0,-1],[cords.length-1,1]])for(let i=0;i<N;i++){const j=(i+1)%N,n=[0,s,0],inn=(p,q)=>add(p,mul(q,-.0016));
+    quad(dst,P[k][i],P[k][j],inn(P[k][j],Q[k][j]),inn(P[k][i],Q[k][i]),n,n,n,n,fabric,3);}
+}
 function prototype(dst,site,open=false){
-  const centerY=site[1],xs=[1,0,0],ys=[0,1,0],zs=[0,0,1];
-  const along=unit([.32,1,0]);
-  // Strap wrapped around an elliptical palm section; slightly raised edges for textile thickness.
-  const strapAt=(a,w,offset)=>{
-    // Route the webbing through the index/thumb saddle. The radial return is
-    // rounded and narrower at the web, with a smooth transition to the long runs.
-    const x=Math.cos(a), z=Math.sin(a), radial=clamp((-x-.38)/.62,0,1);
-    const bend=radial*radial*(3-2*radial);
-    const y=centerY-.012*x-.001*bend+w*(.95-.07*bend);
-    const px=-.001+.039*x+.0033*bend;
-    const thenar=Math.exp(-(((px+.021)/.012)**2+((y-.032)/.017)**2));
-    const p=[px,y,(z>0?.0165+.004*thenar:.0138)*z-.001*bend];
-    const edgeLift=clamp((Math.abs(w)-.009)/.0025,0,1);
-    p[0]-=x*.0011*edgeLift*edgeLift;
-    const n=unit([x*.43,.12*edgeLift*Math.sign(w),z]);
-    return [add(p,mul(n,.001+offset)),n];
-  };
-  const widths=[-.0115,-.0111,-.0106,-.0102,-.0097,-.006,0,.006,.0097,.0102,.0106,.0111,.0115];
-  const binding=w=>.0008+.0004*Math.exp(-((Math.abs(w)-.0108)**2)/.00000019);
-  for(let k=0;k<40;k++)for(let j=0;j<widths.length-1;j++){
-    const a=TAU*k/40,b=TAU*(k+1)/40,w0=widths[j],w1=widths[j+1];
-    const [p,np]=strapAt(a,w0,binding(w0)),[q,nq]=strapAt(b,w0,binding(w0)),[r,nr]=strapAt(b,w1,binding(w1)),[s,ns]=strapAt(a,w1,binding(w1));const edge=Math.abs((w0+w1)*.5);
-    const thread=edge>.0106?[.75,.74,.70]:edge>.0097?[.65,.64,.60]:fabric;
-    quad(dst,p,q,r,s,np,nq,nr,ns,thread,3);
-  }
-  for(const w of [-.0115,.0115])for(let k=0;k<40;k++){
-    const a=TAU*k/40,b=TAU*(k+1)/40,[p]=strapAt(a,w,0),[q]=strapAt(b,w,0),[r]=strapAt(b,w,.0008),[s]=strapAt(a,w,.0008),n=mul(along,Math.sign(w));quad(dst,p,q,r,s,n,n,n,n,fabric,3);
-  }
+  const zs=[0,0,1];
   // Softly rounded white enclosure is offset from the active sensing point, rather than moving it.
   const p=prototypeEnvelope(site).center;
   if(open){openPuck(dst,p);return;}
@@ -707,8 +713,10 @@ export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototype
   else copyStatic(out,(solved?'palm-est':'palm-truth')+(forearm?'-arm':'')+detail,d=>palmSurface(d,col,forearm,detail>=2?56:40));
   if(joined)sculptMcp(out.data,0,out.offset);
   if(!joined)palmWebs(out,plant.fingers,col);if(ranges)ranges.palm=[0,out.offset];
-  plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(ranges)ranges[i]=[a,out.offset];});
+  let thumb=null;
+  plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(i===0)thumb=[out.data,a,out.offset];if(ranges)ranges[i]=[a,out.offset];});
   if(ranges)ranges.hardware=[out.offset,out.offset];
+  if(hardware&&prototypeHardware&&plant.sites?.length>0&&plant.sites.length<=2)tautStrap(out,plant.sites[0],thumb&&[...thumb,out.offset]);
   if(hardware){const sites=plant.sites||[];copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,sites,open]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0],open&&sites.length===1);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});}
   if(ranges)ranges.hardware[1]=out.offset;
   if(out.offset>out.data.length)throw Error('Hand mesh capacity exceeded');return out.data.subarray(0,out.offset);

@@ -41,6 +41,10 @@ try {
   for (const k of ['stalls', 'limit']) run(`${dir}/w-${k}`, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_WITHOUT: k});
   const W = f32(dir + '/w-stalls/train-0000.X.f32'); for (let k = 1; k < T; k++) assert.notEqual(row(W, k).join(), row(W, k - 1).join(), 'a stall left');
   assert.ok(f32(dir + '/w-limit/train-0000.X.f32').every((v, i) => i % 10 !== 9 || v === 0), 'an overload left');
+  // the puck nudged by the fingers: targets as before; as big when unrelated; and the gyro agrees with the turn it is given
+  for (const k of ['pose', 'unrelated']) run(`${dir}/n-${k}`, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_SEAT: k});
+  assert.throws(() => run(dir + '/x', {SIMCAP_POLARITY: 'aligned', SIMCAP_SEAT: 'pose'}));
+  for (const k of ['pose', 'unrelated']) { const A = f32(`${dir}/n-${k}/train-0000.X.f32`); assert.ok(A.every(Number.isFinite)); assert.notDeepEqual(A, Q); assert.deepEqual(f32(`${dir}/n-${k}/train-0000.Y.f32`), f32(dir + '/r/train-0000.Y.f32')); }
   process.argv.splice(2, 9, 'train', '0', '1', dir + '/none', '2');
   process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck} = await import('./simcap-seqbench-gen.mjs');
   const {synergy, handPose, clearance} = await import('../client/simcap/pose.mjs');
@@ -51,5 +55,9 @@ try {
     assert.ok(open.every(Number.isFinite)); assert.ok(clearance(fist, [p], c) > .010, 'a magnet inside the puck');
     handPose(fist, c).forEach((f, j) => { const m = f.marker.centre; assert.ok(!(m[2] < p[2] + .012 && Math.hypot(m[0] - p[0], m[1] - p[1]) < .0204), `finger ${j} in the puck, session ${i}`); });
   }
+  Object.assign(process.env, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_SEAT: 'pose'}); const {seatPath, builtSession: worn} = await import('./simcap-seqbench-gen.mjs?seat');
+  { const s = worn(900001), path = seatPath(Array.from({length: 26}, (_, k) => synergy([.05, .05, .05, k / 25, .05])), s, 'pose');
+    let sum = [0, 0, 0]; path.forEach((q) => q.rate.forEach((v, j) => (sum[j] += v / 25))); const R = path.at(-1).R, R0 = path[0].R, tiltY = Math.asin(-R[2][0]) + Math.asin(R0[2][0]);
+    assert.ok(Math.abs(sum[1] - tiltY * 180 / Math.PI) < .15 && Math.abs(tiltY) > .01, `gyro turn ${sum[1]} against ${tiltY * 180 / Math.PI}`); }
   console.log('simcap built gen ok: deterministic, polarity varies, rotations proper, fingers stop at the puck');
 } finally { rmSync(dir, {recursive: true}); }

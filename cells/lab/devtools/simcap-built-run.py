@@ -5,7 +5,7 @@ python3 devtools/simcap-built-run.py JOB.json OUT_DIR [workers]
 
 Job: {"name", "polarities": ["aligned","random"], "sensors": [1,2], "sessions": {"train","val","test"}, "seconds": 60,
       "epochs", "batch", "lr", "still_weight", "seeds": [1,2,3], "puck": "real" (optional: SIMCAP_PUCK),
-      "setup": "all" (optional: SIMCAP_SETUP), "without": "stalls" (optional: SIMCAP_WITHOUT)}. Every arm of a polarity trains and is tested on the same
+      "setup": "all" (optional: SIMCAP_SETUP), "without": "stalls" (optional: SIMCAP_WITHOUT), "seat": "pose" (optional: SIMCAP_SEAT)}. Every arm of a polarity trains and is tested on the same
 sessions; <arm>.sessions.json has each test session's median error, for paired comparisons.
 """
 import glob, hashlib, json, os, subprocess, sys, time
@@ -14,18 +14,18 @@ HERE = os.path.dirname(os.path.abspath(__file__)); GEN = f'{HERE}/simcap-seqbenc
 
 def data_key(job, pol):
     """changes whenever the generator, the simulator or the data settings change, so stale data is never reused"""
-    h = hashlib.sha256(json.dumps([pol, job['sessions'], job['seconds']] + ([job['puck']] if job.get('puck') else []) + (['setup', job['setup']] if job.get('setup') else []) + (['without', job['without']] if job.get('without') else []), sort_keys=True).encode()); d = f'{HERE}/../client/simcap'
-    for f in [GEN, f'{HERE}/data/hand-prior-kinmus.json'] + [f'{d}/{n}' for n in ('pose.mjs', 'physics.mjs', 'single.mjs', 'imu.mjs', 'trajectory.mjs', 'estimate.mjs', 'model.js', 'puck.mjs')]: h.update(open(f, 'rb').read())
+    h = hashlib.sha256(json.dumps([pol, job['sessions'], job['seconds']] + ([job['puck']] if job.get('puck') else []) + (['setup', job['setup']] if job.get('setup') else []) + (['without', job['without']] if job.get('without') else []) + (['seat', job['seat']] if job.get('seat') else []), sort_keys=True).encode()); d = f'{HERE}/../client/simcap'
+    for f in [GEN, f'{HERE}/data/hand-prior-kinmus.json'] + ([f'{HERE}/data/simcap-seat-maps.json'] if job.get('seat') else []) + [f'{d}/{n}' for n in ('pose.mjs', 'physics.mjs', 'single.mjs', 'imu.mjs', 'trajectory.mjs', 'estimate.mjs', 'model.js', 'puck.mjs')]: h.update(open(f, 'rb').read())
     return f'{pol}-{h.hexdigest()[:12]}'
 
 def shards(job, pol):
-    return [(pol, split, a, min(SHARD, n - a), job['seconds'], job.get('puck', ''), job.get('setup', ''), job.get('without', '')) for split, n in job['sessions'].items() for a in range(0, n, SHARD)]
+    return [(pol, split, a, min(SHARD, n - a), job['seconds'], job.get('puck', ''), job.get('setup', ''), job.get('without', ''), job.get('seat', '')) for split, n in job['sessions'].items() for a in range(0, n, SHARD)]
 
 def generate(shard, out):
-    pol, split, first, count, sec, puck, setup, without = shard
+    pol, split, first, count, sec, puck, setup, without, seat = shard
     if os.path.exists(f'{out}/{split}-{first:04d}.json'): return 0.       # the .json is written last: a finished shard
     t = time.time(); subprocess.run(['node', '--no-warnings', GEN, split, str(first), str(count), out, str(sec)], check=True, stdout=subprocess.DEVNULL,
-                                    env={**os.environ, 'SIMCAP_RIG': 'built', 'SIMCAP_POLARITY': pol, 'SIMCAP_PUCK': puck, 'SIMCAP_SETUP': setup, 'SIMCAP_WITHOUT': without}); return time.time() - t
+                                    env={**os.environ, 'SIMCAP_RIG': 'built', 'SIMCAP_POLARITY': pol, 'SIMCAP_PUCK': puck, 'SIMCAP_SETUP': setup, 'SIMCAP_WITHOUT': without, 'SIMCAP_SEAT': seat}); return time.time() - t
 
 def arms(job):
     return [(p, n, s) for p in job['polarities'] for s in job['seeds'] for n in job['sensors']]

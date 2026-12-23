@@ -28,6 +28,10 @@
 //     motion  60 % of the sessions: walking, with arm swing (.8–1.1 Hz, 5–30°), turning, and 1–3 m/s² of shaking
 //   SIMCAP_WITHOUT=<some of steel,limit,stalls,offset,calibration> (with SIMCAP_PUCK=real): that property of the puck removed: no
 //     distortion, no sensor limit, no stalls, the chip in the middle, a perfect correction. Same draws otherwise. For diagnosis.
+//   SIMCAP_SEAT=pose (2026-12-23, with SIMCAP_PUCK=real): the hand's soft tissue nudges the puck as the fingers move, by the linear
+//     maps of data/simcap-seat-maps.json (simcap-strap-fem.mjs; outside the strap, or under it when flipped), times .5–1.5 per
+//     session. Magnetometer, gyro and accelerometer all move with it. SIMCAP_SEAT=unrelated: the control, the same movement taken
+//     from the session's poses played backwards, so it tells nothing about the fingers now.
 import {writeFileSync, readFileSync, mkdirSync} from 'node:fs';
 import {rng} from '../client/simcap/model.js';
 import {measure} from '../client/simcap/physics.mjs';
@@ -47,6 +51,8 @@ const KINDS=['earth','metal','place','flip','motion'], SETUP=(e=>e==='all'?KINDS
 if(SETUP.length && (REAL!=='real' || SETUP.some(k=>!KINDS.includes(k)))) throw Error(`SIMCAP_SETUP: all, or some of ${KINDS}, with SIMCAP_PUCK=real`);
 const PARTS=['steel','limit','stalls','offset','calibration'], WITHOUT=(process.env.SIMCAP_WITHOUT||'').split(',').filter(Boolean), no=k=>WITHOUT.includes(k);
 if(WITHOUT.length && (REAL!=='real' || WITHOUT.some(k=>!PARTS.includes(k)))) throw Error(`SIMCAP_WITHOUT: some of ${PARTS}, with SIMCAP_PUCK=real`);
+const SEAT=process.env.SIMCAP_SEAT||''; if(SEAT && !(REAL==='real' && ['pose','unrelated'].includes(SEAT))) throw Error('SIMCAP_SEAT: pose or unrelated, with SIMCAP_PUCK=real');
+const SEATMAP=SEAT?JSON.parse(readFileSync(new URL('./data/simcap-seat-maps.json', import.meta.url),'utf8')):null;
 const CELL=no('steel')?[[1,0,0],[0,1,0],[0,0,1]]:STEEL;
 if(POL==='random' && !BUILT) throw Error('SIMCAP_POLARITY=random needs SIMCAP_RIG=built');
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
@@ -159,14 +165,28 @@ function render(s, P, {noiseSeed=s.seed*104729+13}={}){
   return {X, Y, valid, frames, c};
 }
 
+/** per frame, how the puck sits against its fitted place: shift (m), R (puck's turn, hand frame), rate (its own turning, °/s) */
+export function seatPath(P, s, mode=SEAT){
+  const {joints,open}=SEATMAP, {perDegree}=SEATMAP[s.built.setup.flip?'under':'outside'], amp=.5+rng(s.seed*141650963+11)(), Q=mode==='unrelated'?P.slice().reverse():P;
+  const mm=(A,B)=>A.map(a=>[0,1,2].map(j=>a[0]*B[0][j]+a[1]*B[1][j]+a[2]*B[2][j])), T=A=>[0,1,2].map(i=>A.map(a=>a[i]));
+  const out=Q.map(q=>{ const v=perDegree.map(w=>amp*w.reduce((t,c,j)=>t+c*(q[joints[j]]-open[j]),0)), [a,b,g]=v.slice(3).map(d=>d*Math.PI/180);
+    const X=[[1,0,0],[0,Math.cos(a),-Math.sin(a)],[0,Math.sin(a),Math.cos(a)]], Y=[[Math.cos(b),0,Math.sin(b)],[0,1,0],[-Math.sin(b),0,Math.cos(b)]], Z=[[Math.cos(g),-Math.sin(g),0],[Math.sin(g),Math.cos(g),0],[0,0,1]];
+    return {shift:v.slice(0,3).map(x=>x/1000), R:mm(Z,mm(Y,X)), rate:[0,0,0]}; });
+  for(let k=1;k<out.length;k++){ const M=mm(T(out[k].R),out[k-1].R), f=HZ/2*180/Math.PI; out[k].rate=[(M[1][2]-M[2][1])*f,(M[2][0]-M[0][2])*f,(M[0][1]-M[1][0])*f]; }   // imu.mjs's convention
+  return out;
+}
 function renderBuilt(s, P, c, att, ins, nr){
-  const N=P.length, X=new Float32Array(N*NIN), Y=new Float32Array(N*NOUT), valid=new Uint8Array(N), ref=new Float32Array(N*3), {D,sites}=s.built;
-  let last=sites.map(()=>[0,0,0]);
+  const N=P.length, X=new Float32Array(N*NIN), Y=new Float32Array(N*NOUT), valid=new Uint8Array(N), ref=new Float32Array(N*3), fixed=s.built, seat=SEAT?seatPath(P,s):null;
+  let last=fixed.sites.map(()=>[0,0,0]);
   const {earth,metal,flip}=s.built.setup, F=v=>flip?v.map((x,j)=>x*FLIP[j]):v;
   const w=rng(s.seed*67867967+1), g1=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,w())))*Math.cos(2*Math.PI*w()), hold=Math.exp(-1/(HZ*5)); let stray=[0,1,2].map(g1);
   const ambient=k=>{ const R=rotation(...att[k]), e=earth?earthFrom(R,0,earth):earthFrom(R); if(!metal) return e;
     if(k) stray=stray.map(v=>hold*v+Math.sqrt(1-hold*hold)*g1()); const m=apply(R,metal.fixed.map((v,j)=>v+metal.wander*stray[j])); return e.map((v,j)=>v+m[j]); };
   P.forEach((pose,k)=>{
+    const m0=seat?.[k];
+    const D=m0?fixed.D.map(row=>mv(m0.R,row)):fixed.D;                                        // device from hand: D·Rᵀ
+    const sites=m0?fixed.sites.map(p=>mv(m0.R,p.map((v,j)=>v-fixed.centre[j])).map((v,j)=>v+fixed.centre[j]+m0.shift[j])):fixed.sites;
+    const gyro=m0?mv(D,ins[k].gyro).map((v,j)=>v+mv(fixed.D,m0.rate)[j]):mv(D,ins[k].gyro);
     const gap=clearance(pose,sites,c), near=gap<.007;            // too close for the disc model: use the point field, frame not scored
     // under 6 mm no field model applies (seen once in some thousands of sessions): the last reading is held, also not scored
     const sample=gap<=.00601?{fingers:handPose(pose,c), field:last}:fieldAt(pose,sites,near?{...c,field:'point'}:c,ambient(k));
@@ -174,7 +194,7 @@ function renderBuilt(s, P, c, att, ins, nr){
     const sense=(B,noise,q)=>no('limit')?measure(B.map(()=>[0,0,0]),noise,q).map((e,i)=>({uT:e.uT.map((v,j)=>v+B[i][j]),rail:false})):measure(B,noise,q);
     const m=sense(sample.field.map((f,i)=>(REAL?mulMV(CELL,F(mv(D,f))):mv(D,f)).map((v,j)=>v*s.sensors[i].gain[j]+s.sensors[i].offset[j])),s.rig.noise,nr);
     if(REAL==='real') for(const x of m) x.uT=F(mulMV(s.built.fix,x.uT));
-    X.set([...m[0].uT, ...mv(D,ins[k].gyro), ...mv(D,ins[k].accel), m[0].rail?1:0], k*NIN); ref.set(m[1].uT, k*3);
+    X.set([...m[0].uT, ...gyro, ...mv(D,ins[k].accel), m[0].rail?1:0], k*NIN); ref.set(m[1].uT, k*3);
     Y.set([...fingerFlexion(pose), ...pose, ...sample.fingers.flatMap(f=>f.pts.at(-1).map(v=>v*1000))], k*NOUT);
     valid[k]=near?0:1;          // a railed axis is what the device sees when worn: kept, and flagged in the input
   });
@@ -222,5 +242,5 @@ const tag=`${SPLIT}-${String(first).padStart(4,'0')}`;
 writeFileSync(`${OUT}/${tag}.X.f32`, cat(Xs)); writeFileSync(`${OUT}/${tag}.Y.f32`, cat(Ys)); writeFileSync(`${OUT}/${tag}.valid.u8`, cat(Vs));
 if(Rf.length) writeFileSync(`${OUT}/${tag}.ref14.f32`, cat(Rf));
 if(Bn.length){ writeFileSync(`${OUT}/${tag}.b3nominal.f32`, cat(Bn)); writeFileSync(`${OUT}/${tag}.b3exact.f32`, cat(Be)); }
-writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), ...(REAL?{puck:REAL}:{}), ...(SETUP.length?{setup:SETUP}:{}), ...(WITHOUT.length?{without:WITHOUT}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
+writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), ...(REAL?{puck:REAL}:{}), ...(SETUP.length?{setup:SETUP}:{}), ...(WITHOUT.length?{without:WITHOUT}:{}), ...(SEAT?{seat:SEAT}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
 console.log(tag, count, 'sessions', ((Date.now()-t0)/1000).toFixed(1)+'s');
