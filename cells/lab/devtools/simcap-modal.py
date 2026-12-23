@@ -27,16 +27,18 @@ def generate(shard, key):
     vol.reload(); s = runner().generate(tuple(shard), f'/data/{key}'); vol.commit(); return s
 
 @app.function(image=code(base.pip_install('torch')), volumes={'/data': vol}, gpu=GPU, cpu=2.0, memory=16384, timeout=5400, max_containers=4)
-def train(job, pol, sensors, key):
-    vol.reload(); r = runner(); row = r.train(job, pol, sensors, f'/data/{key}', '/tmp/out', 'cuda')
-    return row, {p.name: p.read_bytes() for p in pathlib.Path('/tmp/out').iterdir() if p.suffix in ('.json', '.pt')}
+def train(job, pol, sensors, seed, key):
+    vol.reload(); r = runner(); o = f'/tmp/out/{pol}-{sensors}-{seed}'; row = r.train(job, pol, sensors, seed, f'/data/{key}', o, 'cuda')
+    return row, {p.name: p.read_bytes() for p in pathlib.Path(o).iterdir() if p.suffix in ('.json', '.pt')}
 
 @app.local_entrypoint()
 def main(job: str, out: str = 'simcap-out'):
     r = runner(); j = json.load(open(job)); keys = {p: r.data_key(j, p) for p in j['polarities']}; d = pathlib.Path(out) / j['name']; d.mkdir(parents=True, exist_ok=True)
     took = list(generate.starmap([(s, keys[p]) for p in j['polarities'] for s in r.shards(j, p)])); print(f'data: {len(took)} shards, {sum(took):.0f} CPU s', flush=True)
-    rows = []
-    for row, files in train.starmap([(j, p, n, keys[p]) for p in j['polarities'] for n in j['sensors']]):
-        rows.append(row); print(row, flush=True)
+    rows, failed = [], 0
+    for got in train.starmap([(j, p, n, s, keys[p]) for p, n, s in r.arms(j)], return_exceptions=True):
+        if isinstance(got, BaseException): failed += 1; print('ARM FAILED', repr(got)[:500], flush=True); continue
+        row, files = got; rows.append(row); print(row, flush=True)
         for n, b in files.items(): (d / n).write_bytes(b)
         (d / 'summary.json').write_text(json.dumps(dict(job=j, gpu=GPU, arms=rows), indent=1))
+    if failed: raise SystemExit(f'{failed} model(s) failed; the others are saved')

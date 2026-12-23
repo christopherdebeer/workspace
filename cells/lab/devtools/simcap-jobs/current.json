@@ -1,1 +1,1 @@
-{"name":"timing-l4-2","polarities":["aligned"],"sensors":[1],"sessions":{"train":400,"val":40,"test":40},"seconds":60,"epochs":5,"batch":192,"lr":0.006,"still_weight":3,"seed":1}
+{"name": "built-v1", "polarities": ["aligned", "random"], "sensors": [1, 2], "sessions": {"train": 1600, "val": 120, "test": 240}, "seconds": 60, "epochs": 80, "batch": 192, "lr": 0.006, "still_weight": 3, "seeds": [1, 2, 3]}

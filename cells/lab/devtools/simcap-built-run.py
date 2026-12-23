@@ -4,10 +4,12 @@ a Mac (SIMCAP_DEVICE=mps), any machine with a GPU (cuda), CPU, or Modal through 
 python3 devtools/simcap-built-run.py JOB.json OUT_DIR [workers]
 
 Job: {"name", "polarities": ["aligned","random"], "sensors": [1,2], "sessions": {"train","val","test"}, "seconds": 60,
-      "epochs", "batch", "lr", "still_weight", "seed"}. Both sensor counts train on the same sessions.
+      "epochs", "batch", "lr", "still_weight", "seeds": [1,2,3]}. Every arm of a polarity trains and is tested on the same
+sessions; <arm>.sessions.json has each test session's median error, for paired comparisons.
 """
-import hashlib, json, os, subprocess, sys, time
+import glob, hashlib, json, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
+import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); GEN = f'{HERE}/simcap-seqbench-gen.mjs'; SHARD = 20
 
 def data_key(job, pol):
@@ -25,13 +27,23 @@ def generate(shard, out):
     t = time.time(); subprocess.run(['node', '--no-warnings', GEN, split, str(first), str(count), out, str(sec)], check=True, stdout=subprocess.DEVNULL,
                                     env={**os.environ, 'SIMCAP_RIG': 'built', 'SIMCAP_POLARITY': pol}); return time.time() - t
 
-def train(job, pol, sensors, data, out, device):
-    os.makedirs(out, exist_ok=True); res = f'{out}/{pol}-{sensors}s.json'; assert sensors in (1, 2)
+def arms(job):
+    return [(p, n, s) for p in job['polarities'] for s in job['seeds'] for n in job['sensors']]
+
+def per_session(data, pred):
+    """median flexion error of each test session and finger, over the frames the trainer scores"""
+    metas = sorted(glob.glob(f'{data}/test-*.json')); T = json.load(open(metas[0]))['sessions'][0]['T']; r = lambda e, t, n: np.concatenate([np.fromfile(m[:-5] + e, t).reshape(-1, T, n) for m in metas])
+    Y, V = r('.Y.f32', '<f4', 39)[..., :5], r('.valid.u8', 'u1', 1)[..., 0] > 0; V[:, :25] = False; P = np.fromfile(pred, '<f4').reshape(len(Y), T, 44)[..., :5]
+    return [dict(all=round(float(np.median(e)), 4), fingers=np.round(np.median(e, 0), 4).tolist()) if len(e) else None for e in (np.abs(P[i] - Y[i])[V[i]] for i in range(len(Y)))]
+
+def train(job, pol, sensors, seed, data, out, device):
+    os.makedirs(out, exist_ok=True); res = f'{out}/{pol}-{sensors}s-seed{seed}.json'; assert sensors in (1, 2)
     env = {**os.environ, 'SIMCAP_DEVICE': device, 'SIMCAP_BATCH': str(job['batch']), 'SIMCAP_LR': str(job['lr']), 'SIMCAP_STILL_WEIGHT': str(job['still_weight']),
-           'SIMCAP_TRAIN_SEED': str(job['seed']), 'SIMCAP_EXTRA': 'ref14' if sensors == 2 else ''}
+           'SIMCAP_TRAIN_SEED': str(seed), 'SIMCAP_EXTRA': 'ref14' if sensors == 2 else ''}
     t = time.time(); subprocess.run([sys.executable, f'{HERE}/simcap-seqbench-train.py', data, res, 'still', str(job['epochs'])], check=True, env=env)
     j = json.load(open(res)); log = j['trainingLogs']['still']; a = j['results']['still']['all']
-    return dict(polarity=pol, sensors=sensors, device=device, seconds=round(time.time() - t), epoch_seconds=sorted(e['seconds'] for e in log)[len(log) // 2], epochs=len(log),
+    json.dump(per_session(data, res.replace('.json', '-still.pred.f32')), open(res.replace('.json', '.sessions.json'), 'w'))
+    return dict(polarity=pol, sensors=sensors, seed=seed, device=device, seconds=round(time.time() - t), epoch_seconds=sorted(e['seconds'] for e in log)[len(log) // 2], epochs=len(log),
                 median=a['median'], p90=a['p90'], perFinger=a['perFingerMedian'], coverage2sd=a['coverage2sd'], prior=j['results']['prior']['all']['median'])
 
 if __name__ == '__main__':
@@ -40,5 +52,6 @@ if __name__ == '__main__':
         d = f'{out}/data/{data_key(job, pol)}'; t = time.time()
         with ThreadPoolExecutor(w) as ex: list(ex.map(lambda s: generate(s, d), shards(job, pol)))
         print(pol, 'data', round(time.time() - t), 's', flush=True)
-        for n in job['sensors']: rows.append(train(job, pol, n, d, f"{out}/{job['name']}", dev)); print(rows[-1], flush=True)
+        for p, n, s in arms(job):
+            if p == pol: rows.append(train(job, pol, n, s, d, f"{out}/{job['name']}", dev)); print(rows[-1], flush=True)
     json.dump(dict(job=job, arms=rows), open(f"{out}/{job['name']}/summary.json", 'w'), indent=1)
