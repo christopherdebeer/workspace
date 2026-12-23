@@ -181,11 +181,22 @@ The owner passed on advice from Gemini, which had seen only the graph: more vari
 - **Still worth trying if bet 8's gap widens:** light dropout, or new simulated hands on every pass.
 - **It can only close the smaller gap.** Training and new hands are .015 apart. On deliberate poses, a look-up that knows the set-up is about .12 better than the model.
 
-## Draft for bet 9: smaller steps
+## Bet 9: smaller steps
+Approved by the owner 23 December. Written before the run. Job: `devtools/simcap-jobs/worn-broad-384-lr002-v1.json`.
 - **Run:** bet 8 again with the learning rate peaking at .002 instead of .006, and nothing else changed. Two seeds, about $0.50, total about $5.50 of $10.
-- **Marks:** the same as bet 8's, C .190 and D .130, against bet 7's .210 and .137. First check: the training loss must not rise.
-- **If it beats bet 7,** the same peak is tried on the smaller network, to tell size from step size.
-- Not started; it waits for the owner.
+- **First check:** the training loss must not rise for several passes, as it did in bet 8.
+
+| Test, rings as worn | Bet 7 | Bet 8 | Prediction | Pass mark |
+|---|---|---|---|---|
+| C: named poses | .210 | .234 | .190 to .210 | .190 |
+| D: ordinary movement, any speed | .137 | .159 | .125 to .138 | .130 |
+
+| Outcome | Then |
+|---|---|
+| The loss rises again | Step size was not the cause. Look at the training code before buying more |
+| Better than bet 7 on both, marks met or not | Try the same peak on the smaller network, to tell size from step size |
+| Trains smoothly, training hands much better than new ones (gap over .025) | It memorises. New hands on every pass, or dropout, next |
+| Trains smoothly, C stays near .21, no such gap | Probably not size. Give a model the exact set-up |
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
