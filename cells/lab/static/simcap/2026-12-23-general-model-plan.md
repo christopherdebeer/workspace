@@ -1,59 +1,56 @@
-# DRAFT plan: one model that adapts to the rig, the wearer and the place
+# DRAFT plan: three small bets towards a general model
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: DRAFT, revised after the [`built-v1` results](/simcap/a/2026-12-23-built-v1.md). Stage 0 is done; stages A to C have not run. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: DRAFT, nothing here has run. Replaces an earlier draft of this file (51 models, about $17), which varied everything and planned to analyse afterwards. How to run: `devtools/simcap-training.md`.
 
-## Question
-Can one model, told nothing about the set-up, work across Earth's fields, surroundings, magnet polarity, placement and everyday movement, and come close to a model trained for one set-up?
+## Rules
+- One question per bet, chosen because the answer changes what we build or train next.
+- The prediction and the pass mark are written before the run.
+- Two models per bet (two seeds). Seeds differed by about .003 in [`built-v1`](/simcap/a/2026-12-23-built-v1.md), and every pass mark is well over that.
+- One bet at a time. Read the result, then decide whether the next is still the right one.
+- **About $0.80 for all three; hard limit $3.** From the last run: $0.09 per model, $0.02 per 1 000 simulated sessions.
 
-**Stage 0 says not for polarity, so far:** a model not told the ring polarity is .045 worse, and does not catch up within a minute. The plan now gives the model the polarity, which is known when a device is built, and tests separately whether more data removes the need.
+## Settled, so not bought again
+- **Two sensors** beat one by .017.
+- **Aligned rings.** They won wherever polarity was tested, here and in the [critique](/simcap/a/2026-12-22-programme-critique.md). Making a model indifferent to polarity would spend training on patterns nobody should build. Ring direction is free to get right on the bench.
+- **More passes** on the same data do not help.
 
-The hope was that it would adapt by itself: every training session has a different hidden set-up, so the network has to work it out from the stream. Earlier models already do some of this. Not knowing the rig cost .018 in the first 10 s and about .002 after 30 s ([rig-aware note](/simcap/a/2026-12-18-rig-aware.md)).
+## Before any bet ($0)
+1. **Reality check.** Real little-finger readings reached about 3 400 µT; the simulator mostly gives under 400. Find which puck and ring positions reproduce it. If none do, stop: the simulator is wrong and no bet is worth running.
+2. **Timing gaps** of about 100 ms in all training data, as the real puck has.
+3. **Final test set** of people and activities set aside, unused until the end.
 
-## What varies per session
+## Bet 1: does the wrist work at all?
+**Why first:** it decides which device to build. The Waveshare would sit on the wrist strap; the puck sits on the palm.
+- **Run:** two sensors at the strap, wrist bend included and not told to the model, same hands and motion as `built-v1`. About $0.25.
+- **Prediction:** it fails, at about .20. One finger gives 10–15 µT there, and an unseen 10° of wrist bend gives 2–10 µT.
+- **Compare:** palm .100; guessing .271.
 
-| | now (`built`) | general |
-|---|---|---|
-| Polarity, puck rotation, ring fit | yes | yes |
-| Earth's field | one, 49 µT | 22–67 µT, any inclination |
-| Surroundings | constant offset, ±60 µT | also soft iron, and slow changes as the wearer moves past metal |
-| Placement | raised puck on the palm | palm, back of the hand, wrist strap with wrist bend |
-| Motion | scripted, with real poses mixed in | also KIN-MUS recordings, arm swing and walking |
-| Sensor faults | noise, rail | also 50–150 ms gaps, uneven timing, gyro bias |
+| Result | Then |
+|---|---|
+| .15 or less | The wrist is viable: it joins bet 2 |
+| .15 to .20 | Try stronger magnets in simulation before buying parts |
+| Over .20 | Drop the wrist for finger tracking; build for the palm |
 
-## Stages
+## Bet 2: can one model cover many set-ups?
+**Why:** this is the general-model idea itself, tested in one run instead of one variation at a time.
+- **Run:** aligned rings, two sensors, with everything else varied together: Earth's field 22–67 µT, nearby metal, puck position over the palm (and the wrist if bet 1 passes), walking and arm swing. About $0.25.
+- **Prediction:** .105 to .115 on the `built-v1` test, against .100 for the model trained only for it.
+- **Diagnosis is free:** the same two models are scored on test sets that each change one thing, so a failure points at its cause without training more.
 
-| Stage | Question | Models | GPU h | Cost |
-|---|---|---|---|---|
-| 0. `built-v1` (done) | One or two sensors; the price of unknown polarity | 12 | 1.0 | ~$1.1 |
-| A. One variation at a time | Does telling the model the polarity remove its cost? What does each other variation cost? Base, polarity told, + Earth and surroundings, + placement, + motion and faults, all; two sensors, and one sensor for base and all; 3 seeds | 24 | 2.2 | ~$2.4 |
-| B. Data and size | All variations, equal training steps: 1 600, 6 400, 25 600 sessions; a network twice as wide on the largest; and hidden polarity on the largest; 3 seeds | 15 | 8.6 | ~$10 |
-| C. Final and specialists | The best recipe trained twice as long (3 seeds), against a specialist for each of 4 set-ups (3 seeds) | 15 | 4.5 | ~$4.5 |
+| Result | Then |
+|---|---|
+| Within .010 of the specialist | General model works: go to the real recording |
+| Worse, and much better on its training sessions | Short of data: bet 3 |
+| Worse, and equally poor on its training sessions | Not a data problem: give the worst set-up its own model |
 
-**A to C: about $17; allow $25.** Within Modal's $30 of monthly credit together with stage 0. Training time about 4 h at four GPUs at once. From the timing run: 0.2 s per step on an L4 (batch 192, 30 s crops), 1.45 CPU s per session, plus 30 % for the added variations; L4 $.000206/s, listed CPU and memory rates. The A–C estimates have not been measured.
+## Bet 3: does four times the data close the gap?
+Only if bet 2 says so.
+- **Run:** bet 2's recipe on 6 400 sessions instead of 1 600, with the same number of training steps, so only variety changes. About $0.30.
+- **Prediction:** the error falls by about .010. In `built-v1` the best model scored .073 on training hands and .097 on new ones.
+- **Then:** a fall of .008 or more, and 16 times is worth pricing. Less, and simulated variety is used up; real motion recordings are the next step.
 
-Stage B holds the number of steps equal so that more data is not confused with more training, which earlier comparisons mixed.
+## The bet that matters most ($0, needs the owner)
+One paired puck-and-camera recording, with the rings' order and direction noted. No simulated result says how this works on a real hand. If the puck stays lost, a Waveshare with two magnetometers can make it.
 
-## Tracking
-Every pass of every model logs training loss, validation loss, validation error and training error. Validation covers each set-up, reported separately, so an average cannot hide one that fails. Each job produces: loss and error curves, results with intervals, error by finger, and error by time since the session started (how fast it adapts).
-
-## Tests it must pass
-1. **Specialist gap:** on each set-up, within .010 of that set-up's specialist after 30 s.
-2. **Outside the training range:** Earth fields above 60 µT, a puck position between the trained ones, and people not in training. All held out of training and of model selection.
-3. **It uses the magnets:** clearly better than the same model with the magnetometer blanked.
-4. **It knows when it is lost:** its stated uncertainty covers 95 % ± 3 % on every set-up.
-5. **Real recordings:** the labelled session as a sanity check only; it cannot rank models ([real-fit note](/simcap/a/2026-12-23-real-fit.md)).
-
-## Decision points
-- **After 0 (decided by the results):** two sensors are better by .017 to .018, so they stay. Unknown polarity costs .045, over the .010 limit, so polarity is fixed or told, not hidden.
-- **After A:** a variation that costs more than .020 gets its own model, or an input saying which set-up it is. The wrist is the likeliest: one finger gives 10–15 µT there.
-- **After B:** stop at the size where error stops falling.
-
-## Work needed first (no GPU cost)
-- Generator: the new variations, each drawn even when off so arms stay paired, with tests.
-- KIN-MUS recordings: the repository holds the converter and a pose sample, not the recordings, so they must be fetched again.
-- The simulated little finger gives mostly under 400 µT alone; the real one gave about 3 400. Widen the puck and ring ranges until the real readings fall inside.
-
-## Risks
-- Simulation only. A general model can still miss something no simulated set-up contains.
-- A model that covers everything may be average everywhere; test 1 is there to catch that.
-- Real motion is 58 minutes from 14 people. Simulated rigs do not add new motion.
+## What each run reports
+Training loss, validation loss, and training and validation error for every pass; error by finger, by time since start, and on isolated single-finger moves; how often the stated 95 % range is right; the same model with the magnetometer blanked. Plots are made automatically.

@@ -1,5 +1,5 @@
 # SIMCAP research programme
-Created: 2026-12-12. Last updated: 2026-12-18.
+Created: 2026-12-12. Last updated: 2026-12-23.
 Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
 
 ## North star
@@ -323,6 +323,14 @@ Decision: PROPOSED (owner direction): a camera-plus-device bridge in the lab cel
 
 Decision: IMPLEMENTED (owner direction). Next: the owner tries the view on the iPhone; one paired recording with ring order and marks noted; then fit the device geometry to it, scored on a held-out segment.
 
+## 22 December 2026 · R01/R04/R05 · Critique and the built geometry
+[Critique of the programme, and the live models on the built device's geometry](/simcap/a/2026-12-22-programme-critique.md).
+- **The live models fail on the built geometry in simulation:** .207–.226 median flexion error (aligned) against .169 for a constant guess, with 2σ coverage down to .73.
+- **The geometry is workable:** a small estimator retrained there reaches .070–.086, against .073 on the trained geometry. Aligned polarity still wins; turning rings cost about .02.
+- **Process:** the field-size gap was measured on 12 December and did not stop dependent work; the KIN-MUS test people have been reused for most decisions.
+
+Decision: no model or default change; the One sensor view's text is corrected and says the model does not fit the prototype. PROPOSED (owner to decide): pause model, polarity and rendering work on the back-of-finger geometry; one paired recording with a pass mark set first; the built device in the simulator, then retraining with aligned rings; a final test set kept unused; R01 as a gate on R04 and R05.
+
 ## 23 December 2026 · R01 · Fit to the labelled session, models on real data, wrist placement
 [Note](/simcap/a/2026-12-23-real-fit.md).
 - **Fit:** sizes match with palmar rings and a raised puck; finger labels and polarity are not recovered (shuffled labels fit as well).
@@ -335,4 +343,4 @@ Decision: PROPOSED. Next: one documented recording; add wrist bend to the simula
 ## 23 December 2026 · The device as built: sensors and polarity
 [Note](/simcap/a/2026-12-23-built-v1.md). Two sensors 14 mm apart: −.017 (aligned). Polarity hidden from the model: +.045, not recovered within a minute. Training is limited by data variety, not passes.
 
-Decision: PROPOSED. Two sensors, polarity fixed or told. Next: the [draft general-model plan](/simcap/a/2026-12-23-general-model-plan.md), stage A.
+Decision: PROPOSED. Two sensors, polarity fixed or told. Next: the [draft plan](/simcap/a/2026-12-23-general-model-plan.md), one bet at a time.
