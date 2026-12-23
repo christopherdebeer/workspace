@@ -1,6 +1,6 @@
 # DRAFT plan: one sensor, small bets
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: DRAFT, no bet has run. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 started 23 December (`devtools/simcap-jobs/variety-v1.json`); the rest is DRAFT. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
@@ -15,8 +15,8 @@
 
 ## Bet 1: can variety replace the second sensor?
 **Why first:** one sensor scores .117 and two score .100. If data closes that gap, the hardware stays simple. One sensor does better on hands it trained on (.091) than on new ones (.115), so there is room.
-- **Run:** one sensor, palm, aligned rings, 6 400 sessions instead of 1 600, the same number of training steps. The real case size, 100 ms timing gaps and a small leftover calibration error are included. About $0.30.
-- **Free control:** `built-v1`'s one- and two-sensor models, scored on the same new test sessions.
+- **Run:** one sensor, palm, aligned rings, 6 400 sessions instead of 1 600, about the same number of training steps (1 320 against 1 280). **Nothing else changes.** An earlier version of this plan also changed the puck; then a new score could not have been put down to the data. About $0.30.
+- **Control, already paid for:** `built-v1`'s one- and two-sensor models, on the same 240 test sessions.
 - **Prediction:** .105 to .110 on the `built-v1` test.
 
 | Result there | Then |
@@ -26,7 +26,7 @@
 | Over .112 | Variety is not the limit; one sensor costs about .017, and the owner chooses |
 
 ## Bet 2: can one model cover many set-ups?
-Only after bet 1, on its recipe. Earth's field 22–67 µT, nearby metal, puck position, inverted puck, walking and arm swing, all varied together. About $0.30. **Pass:** within .010 of bet 1. The same models are scored on tests that each change one thing, so a failure shows its cause without more training.
+Only after bet 1, on its recipe. The real puck (case, steel left over after calibration, 100 ms timing gaps), Earth's field 22–67 µT, nearby metal, puck position, inverted puck, walking and arm swing, all varied together. About $0.30. **Pass:** within .010 of bet 1. The same models are scored on tests that each change one thing, so a failure shows its cause without more training.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
