@@ -1,1 +1,1 @@
-{"name": "setups-v1", "polarities": ["aligned"], "sensors": [1], "sessions": {"train": 6400, "val": 120, "test": 240}, "seconds": 60, "epochs": 20, "batch": 192, "lr": 0.006, "still_weight": 3, "seeds": [1, 2], "puck": "real", "setup": "all"}
+{"name": "setups-nostalls-v1", "polarities": ["aligned"], "sensors": [1], "sessions": {"train": 6400, "val": 120, "test": 240}, "seconds": 60, "epochs": 20, "batch": 192, "lr": 0.006, "still_weight": 3, "seeds": [1, 2], "puck": "real", "setup": "all", "without": "stalls"}
