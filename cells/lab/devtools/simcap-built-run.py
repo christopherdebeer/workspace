@@ -9,7 +9,6 @@ sessions; <arm>.sessions.json has each test session's median error, for paired c
 """
 import glob, hashlib, json, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); GEN = f'{HERE}/simcap-seqbench-gen.mjs'; SHARD = 20
 
 def data_key(job, pol):
@@ -32,6 +31,7 @@ def arms(job):
 
 def per_session(data, pred):
     """median flexion error of each test session and finger, over the frames the trainer scores"""
+    import numpy as np                      # here, not at the top: the machine that launches a Modal run has no numpy
     metas = sorted(glob.glob(f'{data}/test-*.json')); T = json.load(open(metas[0]))['sessions'][0]['T']; r = lambda e, t, n: np.concatenate([np.fromfile(m[:-5] + e, t).reshape(-1, T, n) for m in metas])
     Y, V = r('.Y.f32', '<f4', 39)[..., :5], r('.valid.u8', 'u1', 1)[..., 0] > 0; V[:, :25] = False; P = np.fromfile(pred, '<f4').reshape(len(Y), T, 44)[..., :5]
     return [dict(all=round(float(np.median(e)), 4), fingers=np.round(np.median(e, 0), 4).tolist()) if len(e) else None for e in (np.abs(P[i] - Y[i])[V[i]] for i in range(len(Y)))]
