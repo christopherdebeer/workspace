@@ -11,3 +11,12 @@ python3 -I poses.py <raw>/GAMBIT/2025-12-31T14_06_18.270Z.json poses.json   # th
 node simposes.mjs simposes.json 300 current          # the simulator's field for the same poses, 300 rigs, 4 placements
 python3 -I compare.py poses.json simposes.json compare.json
 ```
+
+2026-12-23 real-fit note (numpy and scipy; run from a scratch directory, outputs land there):
+
+```
+python3 -I fit_run.py <raw>/GAMBIT/2025-12-31T14_06_18.270Z.json tight.json 30          # geometry fit, 30 shuffles
+python3 -I fit_run.py <raw>/GAMBIT/2025-12-31T14_06_18.270Z.json loose.json 16 loose    # puck and rings free to turn
+python3 -I streams.py <raw>/GAMBIT && python3 -I replay_models.py current && python3 -I replay_models.py aligned && python3 -I replay_score.py
+python3 -I wrist.py; python3 -I wristbend.py
+```

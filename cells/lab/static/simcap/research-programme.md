@@ -322,3 +322,12 @@ Decision: PROPOSED (owner direction): a camera-plus-device bridge in the lab cel
 - **Addendum (first camera-only recording):** the camera works in WebBLE on iPhone (about 22 fps). The finger spread reads about twice the simulator's, so abduction often saturates. Zero now works on unclamped angles. Re-zero after any tracking dropout.
 
 Decision: IMPLEMENTED (owner direction). Next: the owner tries the view on the iPhone; one paired recording with ring order and marks noted; then fit the device geometry to it, scored on a held-out segment.
+
+## 23 December 2026 · R01 · Fit to the labelled session, models on real data, wrist placement
+[Note](/simcap/a/2026-12-23-real-fit.md).
+- **Fit:** sizes match with palmar rings and a raised puck; finger labels and polarity are not recovered (shuffled labels fit as well).
+- **Models:** open against flexed only on the labelled session; the 31 unlabelled sessions have no comparable finger fields.
+- **Wrist:** one finger gives 10–15 µT with the current magnets, and 10° of wrist bend gives 2–10 µT.
+- **Correction:** the 1 469 µT thumb hold was misframed packets.
+
+Decision: PROPOSED. Next: one documented recording; add wrist bend to the simulator before choosing wrist hardware.

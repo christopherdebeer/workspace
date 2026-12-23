@@ -1,5 +1,5 @@
 # SIMCAP — research archive
-Created: 2026-12-12. Last updated: 2026-12-18.
+Created: 2026-12-12. Last updated: 2026-12-23.
 This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. Every dated note remains available; the index and active programme are maintained.
 
 | Date (UTC) | Record | Evidence type |
@@ -125,3 +125,5 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 19 December 2026 · [The real set-up: palmar rings and a raised puck explain the size of the real fields](/simcap/a/2026-12-19-real-setup.md). Owner's photos: magnets on the palm side, a puck standing out from the palm, curled fingers wrapping its rim. With palmar rings and a sensor 2–3 cm out from the bone line, the simulator reaches the real 500–3 000 µT; 8 mm of sensor position changes a finger's field 2–4×; the live models' dorsal geometry is not the built device's.
 
 19 December 2026 · [The Device view: the prototype over Web Bluetooth, the camera as approximate finger truth, paired recording](/simcap/a/2026-12-19-device-bridge.md). New view `/simcap?view=device`: connects the GAMBIT puck (Nordic UART, the collector's decoding), runs MediaPipe hand landmarks into the simulator's joints with an open-hand zero, and records both to one file. Unit-tested and checked headless; not yet run on the puck or the owner's iPhone. Includes a correction: the 12 December physical-bench note had already found the real fields' size and a palmar best fit; the 18 December note's "never run" was wrong.
+
+23 December 2026 · [Fitting the simulator to the labelled session, the models on real data, and a wrist placement](/simcap/a/2026-12-23-real-fit.md) · [results](/simcap/a/2026-12-23-real-fit.json). Field sizes can be matched with palmar rings and a raised puck, but shuffled finger labels fit as well, so polarity and geometry stay unknown. The deployed models tell open from flexed, not which finger. No unlabelled session has comparable finger fields. At the wrist one finger is 10–15 µT and wrist bend is as large. Corrects a false 1 469 µT thumb value (misframed packets).
