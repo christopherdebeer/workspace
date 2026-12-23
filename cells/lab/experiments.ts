@@ -178,6 +178,13 @@ export const EXPERIMENTS: Experiment[] = [
     presets: [{ label: 'hold it', query: '' }, { label: 'watch it used', query: 'auto' }, { label: 'v0.7.0 mount', query: 'mount=0' }, { label: 'walking', query: 'walk=1' }, { label: 'the phone is the pebble', query: 'mode=motion' }],
   },
   {
+    id: 'epaper', title: 'E-paper · round and slow', group: 'Bench', tags: ['hardware', 'device', 'firmware', 'e-paper', 'colour'],
+    line: 'A six-ink round screen, simulated with its own driver',
+    blurb: 'A simulation of the Waveshare 1.69 inch round e-paper board running the Muse Gadget SDK, before anything is flashed. The SDK\'s status screen and the port\'s panel driver, compiled unchanged from C to WebAssembly, send every command and pixel down simulated wires to the panel\'s two controllers, so a wrong split or order would show here as it would on the glass. Set it up with KEY as on the desk, wait out the eighteen-second refresh or hurry it, put your own picture through the firmware\'s six-ink dithering, unplug the panel, and see what the round glass cuts off.',
+    page: 'static/epaper.html', preview: 'preview', readme: 'static/epaper.md', poster: 'preview&still=picture', card: { query: 'preview&still=picture' },
+    presets: [{ label: 'set it up', query: '' }, { label: 'a picture in six inks', query: 'still=picture' }, { label: 'what the corners cut', query: 'still=BLE_ADVERTISING&square' }],
+  },
+  {
     id: 'rsvp', title: 'Afterword · RSVP', group: 'Think', tags: ['reading', 'text', 'rhythm', 'sound', 'hci'],
     line: 'Read one word at a time, on a beat',
     blurb: 'Fixed-recognition-point reading on a steady beat (set by the rhythm of your steps, easing in at each start), the context flowing through the word above and below, tactile regression and seeking, a player that folds away, optional clicks and bass on clause starts; at the end of the text it becomes a pen for the next word; a comprehension check on made passages at chosen speeds; light and dark. All text, position and settings in the URL fragment.',
