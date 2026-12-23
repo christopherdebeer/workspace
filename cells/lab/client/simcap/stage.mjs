@@ -5,7 +5,8 @@
 // The view is framed in the part of the screen the glass leaves clear (`setInsets`), at a fixed size: no autoscale
 // that could hide an error.
 import {skinRelief} from './skin-relief.mjs';
-import {handMesh, handCapsules, inspectFit} from './hand-render.mjs';
+import {handMesh, handCapsules, inspectFit, prototypeEnvelope} from './hand-render.mjs';
+import {PUCK_V21} from './puck.mjs';
 import {displayFromHand, drawCompass} from './attitude.mjs';
 
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -584,12 +585,33 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
       for (const f of plant.fingers) { const m = f.marker; if (!m) continue; const a = pr(m.centre), b = pr(m.centre.map((v, k) => v + m.axis[k] * .012)); g.strokeStyle = '#f3c575'; g.beginPath(); g.arc(...a, 4.5 * s, 0, TAU); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
       (plant.sites || []).forEach((p, k) => { const q = pr(p); g.strokeStyle = '#7ae8e4'; g.beginPath(); g.arc(...q, 6 * s, 0, TAU); g.stroke(); g.fillStyle = '#a5ffff'; g.font = `${11 * s}px ui-monospace,monospace`; g.fillText(String.fromCharCode(65 + k), q[0] + 8 * s, q[1] + 4 * s); });
     };
-    if (mode !== 'estimate' && st.xray) plot(truth.plant, camT, '#d6e4dc', true);
+    if (mode !== 'estimate' && st.xray) { if (st.hardware && truth.plant?.sites?.length === 1) puckInside(g, P(camT), truth.plant.sites[0]); plot(truth.plant, camT, '#d6e4dc', true); }
     if (mode === 'ghost' || mode === 'estimate') plot(est.plant, camA, '#eab777', false);
     if (mode === 'bones') plot(est.plant, camA, '#eab777', false, true);
     if (mode === 'split') plot(est.plant, camB, '#eab777', false);
     const flags = truth.plant && mode !== 'estimate' && st.xray ? inspectFit(truth.plant) : [];
     if (flags.length) { g.fillStyle = '#ffc28c'; g.font = `${11 * st.dpr}px ui-monospace,monospace`; g.fillText(`visual proxy fit: ${flags.length} possible overlap${flags.length > 1 ? 's' : ''}`, fr[0].x + 12 * st.dpr, fr[0].y + fr[0].h - 12 * st.dpr); }
+  }
+
+  // The puck's inside, base to top: steel cell, board, magnetometer (puck.mjs). The chip is drawn at its estimated height,
+  // with the area it may lie in dotted, and a thin line to A, where this view's simulation puts the sensor.
+  function puckInside(g, pr, site) {
+    const s = st.dpr, e = prototypeEnvelope(site), [x, y, z0] = e.center, K = PUCK_V21;
+    const loop = (R, h) => { g.beginPath(); for (let k = 0; k <= 48; k++) { const a = k / 48 * TAU, q = pr([x + R * Math.cos(a), y + R * Math.sin(a), z0 + h]); if (k) g.lineTo(...q); else g.moveTo(...q); } };
+    const disc = (R, a, b, fill, line) => { for (let k = 0; k <= 6; k++) { loop(R, a + (b - a) * k / 6); g.fillStyle = fill; g.fill(); } g.strokeStyle = line; g.lineWidth = 1.2 * s; g.setLineDash([]); for (const h of [a, b]) { loop(R, h); g.stroke(); } };
+    g.save(); g.setLineDash([]); g.lineWidth = 1 * s; g.strokeStyle = 'rgba(255,255,255,.45)'; for (const h of [.24, .74]) { loop(e.radius, h * e.height); g.stroke(); }
+    disc(K.cell.radius, K.cell.z0, K.cell.z1, 'rgba(50,60,72,.22)', '#2f3a46');
+    disc(K.board.radius, K.board.z0, K.board.z1, 'rgba(70,150,105,.08)', '#6fbf92');
+    loop(K.chip.offset, K.chip.z); g.setLineDash([2 * s, 3 * s]); g.strokeStyle = '#7ae8e4'; g.stroke(); g.setLineDash([]);
+    const c = pr([x, y, z0 + K.chip.z]), a = pr(site); g.strokeStyle = 'rgba(122,232,228,.6)'; g.beginPath(); g.moveTo(...c); g.lineTo(...a); g.stroke();
+    g.fillStyle = '#7ae8e4'; g.fillRect(c[0] - 3 * s, c[1] - 3 * s, 6 * s, 6 * s);
+    // labels in a column beside the case, in the order the parts are stacked
+    const edge = []; for (const h of [0, e.height]) for (let k = 0; k < 24; k++) edge.push(pr([x + e.radius * Math.cos(k / 24 * TAU), y + e.radius * Math.sin(k / 24 * TAU), z0 + h]));
+    const ex = edge.map((q) => q[0]), left = a[0] > Math.max(...ex), lx = left ? Math.min(...ex) - 12 * s : Math.max(...ex) + 12 * s, rows = [['magnetometer (est.)', '#7ae8e4', K.chip.z, 0], ['board', '#6fbf92', K.board.z1, K.board.radius], ['steel coin cell', '#c3ccd4', (K.cell.z0 + K.cell.z1) / 2, K.cell.radius]];
+    g.font = `${11 * s}px ui-monospace,monospace`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    rows.forEach(([t, col, h, R], i) => { const ly = c[1] + (i - 1) * 16 * s; let q = pr([x, y, z0 + h]); if (R) for (let k = 0; k < 24; k++) { const w = pr([x + R * Math.cos(k / 24 * TAU), y + R * Math.sin(k / 24 * TAU), z0 + h]); if (left ? w[0] < q[0] : w[0] > q[0]) q = w; }
+      g.strokeStyle = col; g.lineWidth = .8 * s; g.beginPath(); g.moveTo(...q); g.lineTo(lx, ly); g.stroke(); const w = g.measureText(t).width, tx = left ? lx - w - 5 * s : lx; g.fillStyle = 'rgba(12,18,20,.72)'; g.fillRect(tx, ly - 7.5 * s, w + 5 * s, 15 * s); g.fillStyle = col; g.fillText(t, tx + 2.5 * s, ly); });
+    g.restore();
   }
 
   // ─── attitude: the compass gizmo (always, when the view gives an attitude) and, in the world frame, a north ring

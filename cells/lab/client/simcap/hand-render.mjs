@@ -1,3 +1,4 @@
+import {PUCK_V21} from './puck.mjs';
 // SIMCAP display-only anatomical skin and hardware. All positions in metres.
 // Consumes the plant's actual pts, marker centre/axis/lateral and sites; never changes them.
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
@@ -555,9 +556,10 @@ function cube(dst,p,size,col,mat=2){
   }
 }
 
-// Photo-inspired package, not metrology. Nominal dimensions: 34 mm puck × 10 mm thick,
-// 23 mm textile band. The actual sensor stays at plant.sites[0] and is visible in X-ray.
-export function prototypeEnvelope(site){const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015)],radius:.017,height:.01035};}
+// The puck's published case, 36 × 12.5 mm (puck.mjs), on top of a 23 mm textile band, as the owner wears it. The
+// simulated sensor stays at plant.sites[0]; X-ray shows it, and the puck's own cell, board and estimated chip height.
+const STRAP_TOP=.0185;
+export function prototypeEnvelope(site){const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015,STRAP_TOP)],radius:PUCK_V21.radius,height:PUCK_V21.height};}
 function prototype(dst,site){
   const centerY=site[1],xs=[1,0,0],ys=[0,1,0],zs=[0,0,1];
   const along=unit([.32,1,0]);
@@ -589,7 +591,8 @@ function prototype(dst,site){
   }
   // Softly rounded white enclosure is offset from the active sensing point, rather than moving it.
   const p=prototypeEnvelope(site).center;
-  const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0079,.0169],[.0100,.01445],[.01015,.01405],[.01040,.009],[.01055,0]];
+  const kr=PUCK_V21.radius/.017,kz=PUCK_V21.height/.01055;
+  const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0079,.0169],[.0100,.01445],[.01015,.01405],[.01040,.009],[.01055,0]].map(([z,q])=>[z*kz,q*kr]);
   for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
     const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0];
     const at=(n,row)=>add(add(p,mul(n,row[1])),mul(zs,row[0]));
@@ -597,7 +600,7 @@ function prototype(dst,site){
     quad(dst,at(na,rows[j]),at(nb,rows[j]),at(nb,rows[j+1]),at(na,rows[j+1]),normal(na),normal(nb),normal(nb),normal(na),plastic,4);
   }
   // Fine housing seam at the lower bevel.
-  for(let k=0;k<40;k++){const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0],at=(n,z)=>add(add(p,mul(n,.01665)),mul(zs,z));quad(dst,at(na,.0016),at(nb,.0016),at(nb,.0018),at(na,.0018),na,nb,nb,na,[.70,.71,.69],4);}
+  for(let k=0;k<40;k++){const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0],at=(n,z)=>add(add(p,mul(n,.01665*kr)),mul(zs,z*kz));quad(dst,at(na,.0016),at(nb,.0016),at(nb,.0018),at(na,.0018),na,nb,nb,na,[.70,.71,.69],4);}
 }
 
 const staticMeshes=new Map(), openingCache=new Map();

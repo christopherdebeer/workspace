@@ -15,6 +15,15 @@ try {
   assert.ok(new Set(pol('a')).size > 1, 'random polarity varies'); assert.equal(new Set(pol('c')).size, 1);
   // same seeds, other polarity: the same hand, puck and IMU
   const C = f32(dir + '/c/train-0000.X.f32'); for (let k = 0; k < 3 * T; k++) for (let j = 3; j < 9; j++) assert.equal(X[k * 10 + j], C[k * 10 + j]);
+  // the real puck: same hand and rotation, other readings; stalls repeat a sample; the correction nearly undoes the steel
+  run(dir + '/r', {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real'}); run(dir + '/u', {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'uncorrected'});
+  const Q = f32(dir + '/r/train-0000.X.f32'), U = f32(dir + '/u/train-0000.X.f32'), row = (A, k) => [...A.subarray(k * 10, k * 10 + 10)];
+  assert.ok(Q.every(Number.isFinite)); let stalls = 0, same = 0;
+  for (let k = 1; k < T; k++) { if (row(Q, k).join() === row(Q, k - 1).join()) { stalls++; continue; } if (row(Q, k).slice(3, 9).join() === row(C, k).slice(3, 9).join()) same++; }
+  assert.ok(stalls > 5 && stalls < 80, `stalled frames ${stalls}`); assert.equal(same + stalls, T - 1, 'the IMU differs outside stalls');
+  const {STEEL, mulMV, inv3} = await import('../client/simcap/puck.mjs'), Mi = inv3(STEEL); let off = 0, big = 0;
+  for (let k = 0; k < T; k++) { const w = mulMV(Mi, row(U, k).slice(0, 3)), q = row(Q, k); off += Math.hypot(...w.map((v, j) => v - q[j])); big += Math.hypot(...w); }
+  assert.ok(off / big < .15 && off / big > .005, `calibration error ${off / big}`);
   process.argv.splice(2, 9, 'train', '0', '1', dir + '/none', '2');
   process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck} = await import('./simcap-seqbench-gen.mjs');
   const {synergy, handPose, clearance} = await import('../client/simcap/pose.mjs');
