@@ -1,1 +1,1 @@
-{"name":"timing","polarities":["aligned"],"sensors":[1],"sessions":{"train":400,"val":40,"test":40},"seconds":60,"epochs":5,"batch":192,"lr":0.006,"still_weight":3,"seed":1}
+{"name":"timing-l4","polarities":["aligned"],"sensors":[1],"sessions":{"train":400,"val":40,"test":40},"seconds":60,"epochs":5,"batch":192,"lr":0.006,"still_weight":3,"seed":1}
