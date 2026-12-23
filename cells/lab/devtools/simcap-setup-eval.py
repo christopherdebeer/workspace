@@ -5,7 +5,8 @@ python3 devtools/simcap-setup-eval.py DATA_DIR OUT.json LABEL=model.pt[,model.pt
 Tests, 240 sessions each, the same hands and intended motion: plain (built-v1's own test), puck (the real puck), puck plus one of earth, metal,
 place, flip, motion, and all of them; the real puck without one of its properties (no-*),
 and everything mixed without some of them (all-no-*); all-no-stalls with the fingers nudging the puck, or the same nudges at unrelated times (seat-*). wide: seat-pose with every other hand a
-deliberate one, scored apart by kind of motion.
+deliberate one, scored apart by kind of motion. worn: seat-pose with rings worn as the owner remembers and fingers at any speed;
+broad: that, with every other hand deliberate.
 TESTS=a,b in the environment runs only those. Data is made on first use. Median flexion error over the frames the trainer scores; per
 session it is averaged over a label's models, and intervals are bootstraps over sessions.
 """
@@ -18,6 +19,7 @@ TESTS = {'plain': {}, 'puck': {'puck': 'real'}, **{k: {'puck': 'real', 'setup': 
          **{f'all-no-{k}': {'puck': 'real', 'setup': 'all', 'without': k.replace('-', ',')} for k in ('stalls', 'stalls-offset', 'stalls-steel', 'stalls-limit')},
          **{f'seat-{k}': {'puck': 'real', 'setup': 'all', 'without': 'stalls', 'seat': k} for k in ('pose', 'unrelated')},
          'wide': {'puck': 'real', 'setup': 'all', 'without': 'stalls', 'seat': 'pose', 'poses': 'wide'}}
+WORN = {**TESTS['seat-pose'], 'fit': 'worn', 'pace': 'wide'}; TESTS.update({'worn': WORN, 'broad': {**WORN, 'poses': 'linked'}})
 if os.environ.get('TESTS'): TESTS = {k: TESTS[k] for k in os.environ['TESTS'].split(',')}
 
 def data(root, name, workers=4):
@@ -49,7 +51,7 @@ if __name__ == '__main__':
                 g = np.array([on(q['setup']) if 'setup' in q else False for q in ses])
                 if g.any(): r[name] = [round(float(np.nanmean(per[l][g])), 4), round(float(np.nanmean(per[l][~g])), 4)]     # [on, off], mean over sessions
             res[t]['models'][l] = r
-        if t == 'wide': res[t]['by_family'] = {f: {l: round(float(np.nanmean(per[l][[q['family'] == f for q in ses]])), 4) for l in per} for f in sorted({q['family'] for q in ses})}
+        if t in ('wide', 'broad'): res[t]['by_family'] = {f: {l: round(float(np.nanmean(per[l][[q['family'] == f for q in ses]])), 4) for l in per} for f in sorted({q['family'] for q in ses})}
         a = list(per)
         for l in a[1:]: d = per[l] - per[a[0]]; res[t][f'{l} minus {a[0]}'] = [round(float(np.nanmean(d)), 4), *np.nanpercentile(np.nanmean(d[ix], 1), [2.5, 97.5]).round(4).tolist()]
         print(t, json.dumps(res[t]), flush=True)

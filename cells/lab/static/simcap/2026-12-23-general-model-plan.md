@@ -119,7 +119,7 @@ Approved by the owner 23 December, who also raised the limit for all bets from $
 
 **Result: A .234, B .131, both short of the pass marks** ([note](/simcap/a/2026-12-23-wide-hands-v1.md)). Third row of the table. One sensor can tell these poses apart when the set-up is known (.094 with a look-up), so the model and the unknown fit are the limit, not the reading.
 
-## Draft for bet 7: broad on purpose
+## Why bet 7: broad on purpose
 Two points from the owner, 23 December: worn rings did not turn much, but shifted slightly along the finger; and synthetic motion could cover far more than likely hands, speeds included. A free check on bet 5's two models (16 sessions, one thing changed at a time, median error averaged over sessions):
 
 ```chart
@@ -131,9 +131,28 @@ Two points from the owner, 23 December: worn rings did not turn much, but shifte
 - **Draft change:** rings turned 15° at most, 8 mm either way along the finger with creep, finger movements from a tenth of a second to several seconds with long holds, and half the hands deliberate, as in bet 6.
 - **After bet 6, also train twice as long** (40 passes). Bet 6 did badly even on its training hands. About $1.25, total about $4.50 of $10.
 - **Test:** bets 5 and 6 are scored on the new fit and speeds first, so the gain from an easier fit is not credited to the training. Pass marks are written then, before the launch.
-- Not started; it waits for the owner.
 
 Repeat: `devtools/simcap-fit-speed-score.mjs`.
+
+## Bet 7: rings as worn, any speed, trained twice as long
+Approved by the owner 23 December. Written before the run. Job: `devtools/simcap-jobs/worn-broad-long-v1.json`.
+- **Run:** bet 6's hands, with rings turned 15° at most and up to 8 mm either way along the finger, creeping up to 2 mm a minute; finger movements from .1 to 4 s and holds up to 6 s; 40 passes, not 20. Two seeds, about $1.25, total about $4.50 of $10.
+- **Tip joints now follow the middle joints** in the deliberate hands. The owner asked whether bending the tip joint, which moves no magnet, was being held against the model. The score never counted it; the training loss did, for 1.7 % of the total. Tendons link the two joints, so the fix makes the hands more real and should change little.
+- **Two baselines, scored first on the new fit and speeds**, so an easier fit is not credited to training:
+
+| Test | Bet 5 | Bet 6 | Prediction | Pass mark |
+|---|---|---|---|---|
+| C: named poses, rings as worn | .264 | .218 | .17 to .20 | .18 |
+| D: ordinary movement, rings as worn, any speed | .165 | .167 | .125 to .140 | .135 |
+
+| Outcome | Then |
+|---|---|
+| Both pass | It becomes the scene's model. Next: a larger network, or the real puck if it is found |
+| D passes, C does not | It becomes the scene's model. Next lever is telling the model how it is worn: a short set-up routine at the start |
+| C passes, D does not | Too much weight on deliberate hands. Try a quarter, not half |
+| Neither | Longer training is spent. Test a larger network on a small run before anything else |
+
+Several things change at once, on purpose: the first three make the simulation more like the owner's device, and only the longer training is a bet. The result will not say how much each was worth.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.

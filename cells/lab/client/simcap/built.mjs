@@ -12,8 +12,10 @@ import {earthFrom, rotation, apply, imuTrack, attitudeFilter} from './imu.mjs';
 export const HZ=25, NIN=10, NOUT=39;
 export const SETUPS=['earth','metal','place','flip','motion'];
 /** options: polarity 'current'|'aligned'|'random'; puck ''|'real'|'uncorrected'; setup, without: lists; seat ''|'pose'|'unrelated'
- *  with seatMap, SEAT_MAPS of seat-maps.mjs */
-export function builtRig({polarity:POL='current', puck:REAL='', setup:SETUP=[], without:WITHOUT=[], seat:SEAT='', seatMap:SEATMAP=null}={}){
+ *  with seatMap, SEAT_MAPS of seat-maps.mjs; fit ''|'worn': rings turned 15° at most (not 45), up to 8 mm either way along the
+ *  finger (not 4), and creeping up to 2 mm more over a minute, as the owner remembers them (2026-12-23) */
+export function builtRig({polarity:POL='current', puck:REAL='', setup:SETUP=[], without:WITHOUT=[], seat:SEAT='', seatMap:SEATMAP=null, fit:FIT=''}={}){
+const WORN=FIT==='worn'; if(FIT && !WORN) throw Error('fit: worn');
 const no=k=>WITHOUT.includes(k), CELL=no('steel')?[[1,0,0],[0,1,0],[0,0,1]]:STEEL;
 // ---- the built device -------------------------------------------------------------------------------------------------
 const PUCK=REAL?{radius:PUCK_V21.radius, magnet:.003, top:PUCK_V21.height-PUCK_V21.chip.z}:{radius:.0175, magnet:.003, top:.009}, mv=(M,v)=>M.map(q=>q[0]*v[0]+q[1]*v[1]+q[2]*v[2]);
@@ -31,7 +33,7 @@ function setupOf(seed){
 /** a session worn as built. Ranges: the 19 Dec photos and the 23 Dec real-fit note; the spreads are assumptions. */
 function builtSession(seed){
   const s=singleSession(seed,{side:'palmar', polarity:POL==='random'?'current':POL}), r=rng(seed*15485863+7), u=a=>(2*r()-1)*a;
-  s.mounts=s.mounts.map(m=>({clock:180+u(45), tilt:u(15), slide:u(4), radius:9+u(2), sign:[m.sign,r()<.5?-1:1][+(POL==='random')]}));   // always drawn, so polarities share every other draw
+  s.mounts=s.mounts.map(m=>({clock:180+u(WORN?15:45), tilt:u(15), slide:u(WORN?8:4), radius:9+u(2), sign:[m.sign,r()<.5?-1:1][+(POL==='random')]}));   // always drawn, so polarities share every other draw
   s.rig={...s.rig, thumbRing:'distal'};
   const site=[u(.008), .045+u(.007), .030+u(.006)];
   const setup=setupOf(seed); site[0]+=setup.place[0]; site[1]+=setup.place[1];
@@ -51,6 +53,7 @@ function builtSession(seed){
   const far=REAL?(l=>[-PUCK_V21.chip.at[0]/l,-PUCK_V21.chip.at[1]/l])(Math.hypot(...PUCK_V21.chip.at)):[1,0];
   const sites=[site, site.map((v,j)=>v+.014*(far[1]?far[0]*D[0][j]+(setup.flip?-1:1)*far[1]*D[1][j]:D[0][j]))];
   const sensors=sites.map(()=>({offset:[u(60),u(60),u(60)], gain:[1+u(.02),1+u(.02),1+u(.02)]}));
+  if(WORN){ const q=rng(seed*179424673+3); s.creep=s.mounts.map(()=>2*(2*q()-1)); }   // mm a minute along the finger
   return {...s, built:{D, sites, spin:spin*180/Math.PI, tilt:til*180/Math.PI, setup, ...extra}, sensors};
 }
 /** fingers stop where their magnet first meets the puck on the way from open; returns the poses the hand can reach */
@@ -81,7 +84,9 @@ function renderBuilt(s, P, c, att, ins, nr){
   const w=rng(s.seed*67867967+1), g1=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,w())))*Math.cos(2*Math.PI*w()), hold=Math.exp(-1/(HZ*5)); let stray=[0,1,2].map(g1);
   const ambient=k=>{ const R=rotation(...att[k]), e=earth?earthFrom(R,0,earth):earthFrom(R); if(!metal) return e;
     if(k) stray=stray.map(v=>hold*v+Math.sqrt(1-hold*hold)*g1()); const m=apply(R,metal.fixed.map((v,j)=>v+metal.wander*stray[j])); return e.map((v,j)=>v+m[j]); };
+  const c0=c, creep=s.creep;
   P.forEach((pose,k)=>{
+    const c=creep?{...c0, mounts:c0.mounts.map((m,i)=>({...m, slide:m.slide+creep[i]*k/(60*HZ)}))}:c0;
     const m0=seat?.[k];
     const D=m0?fixed.D.map(row=>mv(m0.R,row)):fixed.D;                                        // device from hand: D·Rᵀ
     const sites=m0?fixed.sites.map(p=>mv(m0.R,p.map((v,j)=>v-fixed.centre[j])).map((v,j)=>v+fixed.centre[j]+m0.shift[j])):fixed.sites;
@@ -108,8 +113,8 @@ return {builtSession, stopAtPuck, seatPath, renderBuilt};
 /** a session as the lab shows it: the device as built, worn one way, no data stalls. `nudge`: the fingers
  *  move the puck. `script`: poses to visit (gestures.mjs) in place of random movement. Frames as singleFrames gives them, `per` of
  *  them for each 25 Hz sample the puck sends. */
-export function wornSession(seed, {coupling='natural', polarity='aligned', seconds=40, per=2, nudge=true, script=null}={}){
-  const rig=builtRig({polarity, puck:'real', without:['stalls'], ...(nudge?{seat:'pose', seatMap:SEAT_MAPS}:{})}), s=rig.builtSession(seed); s.coupling=coupling; s.script=script;
+export function wornSession(seed, {coupling='natural', polarity='aligned', seconds=40, per=2, nudge=true, script=null, fit=''}={}){
+  const rig=builtRig({polarity, puck:'real', without:['stalls'], fit, ...(nudge?{seat:'pose', seatMap:SEAT_MAPS}:{})}), s=rig.builtSession(seed); s.coupling=coupling; s.script=script;
   const {att, poses, r}=singleMotion(s, {seconds, hz:HZ}), P=rig.stopAtPuck(poses, s), ins=imuTrack(att, HZ, s.seed*31+5), c={...s.rig, mounts:s.mounts};
   const {X, valid}=rig.renderBuilt(s, P, c, att, ins, rng(s.seed*104729+13)), seat=nudge?rig.seatPath(P,s):null, R=attitudeFilter(ins, HZ, [att[0][0]+360*r()-180, att[0][1], att[0][2]]);
   const fr=P.flatMap((pose,k)=>{ const x=Array.from(X.subarray(k*NIN,(k+1)*NIN));

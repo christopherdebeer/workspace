@@ -49,6 +49,12 @@ try {
   run(`${dir}/wide`, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_POSES: 'wide'});
   { const m = JSON.parse(readFileSync(`${dir}/wide/train-0000.json`, 'utf8')); assert.ok(m.sessions.every((q, i) => (q.family === 'wide') === (i % 2 === 1))); assert.equal(m.poses, 'wide');
     const A = f32(`${dir}/wide/train-0000.X.f32`), n = A.length / m.sessions.length; assert.ok(A.every(Number.isFinite)); assert.deepEqual(A.slice(0, n), Q.slice(0, n)); assert.notDeepEqual(A.slice(n, 2 * n), Q.slice(n, 2 * n)); }
+  // rings as worn, any speed, tips that follow the middle joint
+  run(`${dir}/worn`, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_FIT: 'worn'}); run(`${dir}/pace`, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_FIT: 'worn', SIMCAP_PACE: 'wide', SIMCAP_POSES: 'linked'});
+  for (const k of ['worn', 'pace']) assert.ok(f32(`${dir}/${k}/train-0000.X.f32`).every(Number.isFinite));
+  { const Y = f32(dir + '/pace/train-0000.Y.f32'); for (let k = T; k < 2 * T; k++) for (const o of [9, 13, 17, 21]) assert.ok(Y[k * 39 + o + 1] - .64 * Y[k * 39 + o] < 25, 'a tip bent on its own'); }
+  { const {builtRig} = await import('../client/simcap/built.mjs'), w = builtRig({polarity: 'aligned', puck: 'real', fit: 'worn'}), o = builtRig({polarity: 'aligned', puck: 'real'});
+    for (let i = 0; i < 300; i++) { const a = w.builtSession(900000 + i), b = o.builtSession(900000 + i); a.mounts.forEach((m, j) => assert.ok(Math.abs(m.clock - 180) <= 15 && Math.abs(m.slide) <= 8 && m.tilt === b.mounts[j].tilt && Math.abs(a.creep[j]) <= 2)); assert.deepEqual(a.built.sites, b.built.sites); assert.equal(b.creep, undefined); } }
   process.argv.splice(2, 9, 'train', '0', '1', dir + '/none', '2');
   process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck, seedOf} = await import('./simcap-seqbench-gen.mjs');
   { const seen = new Set(); for (let i = 0; i < 50000; i++) seen.add(seedOf('train', i)); assert.equal(seen.size, 50000); for (const k of ['val', 'test', 'null']) for (let i = 0; i < 2000; i++) assert.ok(!seen.has(seedOf(k, i)), `${k} hand ${i} is also a training hand`); }

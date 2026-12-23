@@ -1,10 +1,10 @@
 // The scene's learned model on the named poses (client/simcap/gestures.mjs) and on random movement (2026-12-23 named-poses note).
-//   node --no-warnings devtools/simcap-gesture-score.mjs OUT.json FIRST_SEED END_SEED      (about 4 s a seed; run ranges side by side; MODEL=exported.json, ONLY=asDrawn,random)
+//   node --no-warnings devtools/simcap-gesture-score.mjs OUT.json FIRST_SEED END_SEED      (about 4 s a seed; run ranges side by side; MODEL=exported.json, ONLY=asDrawn,random, FIT=worn)
 // Rows: condition, pose, seed, sensor at its limit, five true flexions, five estimated. Last half of each pose's two seconds only.
 // asDrawn: all 19 joints. fiveNumbers: the same poses as five flexions 0–1. fourSoft: those squeezed to .1–.9.
 import {ensureModel} from '../client/simcap/single-worker.mjs';import {tour} from '../client/simcap/gestures.mjs';import {wornSession} from '../client/simcap/built.mjs';import {fingerFlexion} from '../client/simcap/single.mjs';import {synergy} from '../client/simcap/pose.mjs';import {loadSeqModel} from '../client/simcap/seqmodel.mjs';import {readFileSync,writeFileSync} from 'node:fs';
 const m=loadSeqModel(JSON.parse(readFileSync(process.env.MODEL||new URL('../static/simcap/2026-12-23-seqbench-gru-nudge.json',import.meta.url))));const [,,out,a,b]=process.argv,rows=[],c01=v=>Math.max(0,Math.min(1,v));
 for(let seed=+a;seed<+b;seed++){const T=tour(seed);for(const [name,o] of Object.entries({asDrawn:{script:T.map(g=>g[2])},puckStill:{script:T.map(g=>g[2]),nudge:false},random:{},fiveNumbers:{script:T.map(g=>synergy(fingerFlexion(g[2]).map(c01)))},fourSoft:{script:T.map(g=>synergy(fingerFlexion(g[2]).map(v=>.1+.8*c01(v))))},independent:{coupling:'independent'},measured:{coupling:'measured'}})){ if(process.env.ONLY&&!process.env.ONLY.split(',').includes(name))continue;
-const {fr}=wornSession(seed,o),est=m.run(fr.map(f=>[...f.reading,...f.gyro,...f.accel,+f.rail]),{every:2});
+const {fr}=wornSession(seed,{...o,fit:process.env.FIT||''}),est=m.run(fr.map(f=>[...f.reading,...f.gyro,...f.accel,+f.rail]),{every:2});
 for(let k=52;k<fr.length;k+=2){const f=fr[k],u=k/50-1,n=Math.floor(u/2);if(!f.clearance||(o.script&&(u%2<.9||n>=19)))continue;rows.push([name,o.script?T[n][0]:'',seed,+f.rail,...f.fingers.map(v=>+v.toFixed(3)),...est[k].flexion.map(v=>+v.toFixed(3))]);}}}
 writeFileSync(out,JSON.stringify(rows));
