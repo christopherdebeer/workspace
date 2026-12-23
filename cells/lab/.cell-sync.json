@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:b1581d7a20aed82fa79b0cc4c5d556a8998b7eb6390df09bee51c4d683b06fd5",
-  "syncedAt": "2026-12-23T18:14:10.389Z",
+  "treeVersion": "tree:f5d6f62f96f6efee8998d68a7bd9ca6f10be0ac5958a7abe871b41667b52d54c",
+  "syncedAt": "2026-12-23T18:17:29.244Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:8f718bcbd0687087f8b403fb3aecd35e8e14de66d6f0f5488f723a401e686d36",
@@ -4351,7 +4351,7 @@
     "static/simcap/2026-12-23-variety-v1.md": "sha256:042c76d38da30ecd9c27bb661409f73cef6e27c50606883bcbff49629f3b6b72",
     "static/simcap/2026-12-23-variety-v1.png": "sha256:fed78ed739cb9e1237085b0336dbd0035f32db953b8aba011e6572b8357f8382",
     "static/simcap/2026-12-23-wide-hands-v1.json": "sha256:4830e994e4bc65af4292393fd6d1f9f08fef4cbdd2ab4c10ed0981ce2b44272d",
-    "static/simcap/2026-12-23-wide-hands-v1.md": "sha256:782b94cdd5bea79c86f75d85ff702a46b50f9e3aea7ea8bf567d19b4b5da27bd",
+    "static/simcap/2026-12-23-wide-hands-v1.md": "sha256:301224f7c29d581b4dc0b73e01168a1ce0259e4d4f90073851639ee2d5e500be",
     "static/simcap/research-index.md": "sha256:f16e58774ca85033d591f204a2bcaf8e64399ca2c0db7e41e10747edce9b14e6",
     "static/simcap/research-programme.md": "sha256:cce96ffdd9763dc13b82c7c40192d390b05deaa804dfebac55a8ade8fa312ed4",
     "static/simcap/standing.md": "sha256:2e8ff49c459d1cba1c2d659c507e1ae541569008b870e638fdaaf1d9090fb8ed",
