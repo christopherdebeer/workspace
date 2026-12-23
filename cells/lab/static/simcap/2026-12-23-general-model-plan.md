@@ -172,6 +172,13 @@ Approved by the owner 23 December. Written before the run. Job: `devtools/simcap
 | C misses, and training hands improve much more than new ones (gap over .025, bet 7 had .015) | It memorises. New hands on every pass, or dropout, next |
 | C misses, and training hands do not improve either | Not size. Give a model the exact set-up, to see whether that is what is missing |
 
+### An outside reading of bet 7's curves
+The owner passed on advice from Gemini, which had seen only the graph: more varied sensor data, and stronger regularisation.
+- **Already in every bet:** a cosine learning-rate schedule that ends near zero, AdamW with weight decay 1e-4, random 30-second crops, per-session sensor gain and offset, and test hands that share no session with the training hands.
+- **Sensor noise is not what it memorised.** With fresh magnetometer noise on 48 of its own training sessions, bet 7's models score .1733 against .1735.
+- **Still worth trying if bet 8's gap widens:** light dropout, or new simulated hands on every pass.
+- **It can only close the smaller gap.** Training and new hands are .015 apart. On deliberate poses, a look-up that knows the set-up is about .12 better than the model.
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 
