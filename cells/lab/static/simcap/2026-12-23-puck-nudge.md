@@ -39,7 +39,7 @@ In four of seven recordings checked, the field and the puck's turning change tog
 A clean test on the real puck: forearm and back of the hand resting on a table, then thumb across the palm and little finger curled, ten times each. Any turning the gyro sees is then the puck moving on the hand.
 
 ## What changed
-- **The drawn strap** is now a tight band rebuilt for each pose, slanted from the thumb web to the little finger's edge as the owner drew it. The drawn puck does not move yet.
+- **The drawn strap** is now a tight band rebuilt for each pose, slanted from the thumb web to the little finger's edge as the owner drew it. The drawn puck now moves too.
 - `SIMCAP_FEM_MOUNT=outside` in `devtools/simcap-strap-fem.mjs`; `SIMCAP_SEAT=pose` or `unrelated` in the generator (job key `seat`). Off by default, and default data is byte-identical.
 
 ## Limits

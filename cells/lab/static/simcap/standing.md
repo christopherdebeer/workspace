@@ -3,13 +3,14 @@
 Magnets on the fingers, one magnetometer in the palm: can a model read the hand? Everything below is simulated unless it says recorded. Error is in finger flexion, 0 open to 1 closed; always guessing the average hand scores .27.
 
 ```chart
-{"type":"bars","title":"One palm, aligned rings","unit":"median flexion error, new hands","series":[""],"rows":[["one sensor, 1 600 sessions",0.117],["two sensors, 1 600 sessions",0.1],["bet 1: one sensor, 6 400",0.104],["bet 2: real puck, any set-up",0.142],["bet 3: the same, firmware fixed",0.132],["bet 4: the same, trained twice as long",0.117]]}
+{"type":"bars","title":"One palm, aligned rings","unit":"median flexion error, new hands","series":[""],"rows":[["one sensor, 1 600 sessions",0.117],["two sensors, 1 600 sessions",0.1],["bet 1: one sensor, 6 400",0.104],["bet 2: real puck, any set-up",0.142],["bet 3: the same, firmware fixed",0.132],["bet 4: the same, trained twice as long",0.117],["bet 5: twice the hands",0.114]]}
 ```
 
-The first three bars and the last three use different tests: the last three add the real puck, any Earth field, nearby metal, walking and an upside-down puck.
+The first three bars and the last four use different tests: the last four add the real puck, any Earth field, nearby metal, walking and an upside-down puck.
 
 - **One sensor is enough so far.** Four times the training hands closed most of the gap to two sensors ([bet 1](/simcap/a/2026-12-23-variety-v1.md)).
-- **One model can cover many set-ups, if it trains long enough.** Twice the training took .015 off ([bet 4](/simcap/a/2026-12-23-nostalls-long-v1.md)). It now fits its training hands better than new ones, so more hands come next.
+- **One model can cover many set-ups, if it trains long enough.** Twice the training took .015 off ([bet 4](/simcap/a/2026-12-23-nostalls-long-v1.md)). Twice the hands took off only another .003 ([bet 5](/simcap/a/2026-12-23-more-hands-v1.md)).
+- **Deliberate poses are the weak spot.** Pointing, counting on fingers or a thumb across the palm score .27 where random movement scores .12 ([named poses](/simcap/a/2026-12-23-named-poses.md)).
 - **Fingers probably nudge the puck.** Today's models barely notice, and whether one can use it is open ([note](/simcap/a/2026-12-23-puck-nudge.md)).
 - **Steady data from the puck is worth .010** ([bet 3](/simcap/a/2026-12-23-nostalls-v1.md)).
 - **The recordings hold a fifth of the field readings they should.** The firmware is why, and a fix is written but not run on a puck ([firmware review](/simcap/a/2026-12-23-firmware-review.md)).

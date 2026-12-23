@@ -5,13 +5,14 @@
 import {singleSession, singleFrames, trackSingle, singleCalibrationFrames, calibrateSingle, nominalRig} from './single.mjs';
 import {loadSeqModel} from './seqmodel.mjs';
 import {wornSession} from './built.mjs';
+import {tour} from './gestures.mjs';
 
 export const HZ = 50, SECONDS = 40;
 // one learned estimator per ring polarity (each trained on its own polarity; the rings' pattern is fixed by the hardware)
 export const MODEL_ASSETS = {
   current: '2026-12-18-seqbench-gru-wear-mac.json', // + + − + −: the 2026-12-17 strap recipe (scripted + real motion, half on the strap), trained longer with σ calibrated (2026-12-18 Mac training note)
   aligned: '2026-12-18-seqbench-gru-aligned.json',  // + + + + +: the same recipe and training with every ring's north axis the same way
-  worn: '2026-12-23-seqbench-gru-worn.json',        // the device as built (built.mjs), rings palm side, all aligned: bet 4, seed 2 (2026-12-23 nostalls-long note)
+  worn: '2026-12-23-seqbench-gru-nudge.json',        // the device as built (built.mjs), rings palm side, all aligned: bet 5, seed 2 (2026-12-23 more-hands note)
 };
 export const MODEL_ASSET = MODEL_ASSETS.current;
 const models = {}, loading = {};
@@ -29,9 +30,9 @@ const modelFor = (polarity = 'current') => models[MODEL_ASSETS[polarity] ?? MODE
 
 /** a session, then (unless `truthOnly`) the rig the estimator uses and the filter's estimate of every frame.
  *  `progress(stage, data)` is told as each part lands: 'frames' (the session plays from here), 'calibrating', 'tracking'. */
-export function run({seed, side, coupling, polarity='current', rig, truthOnly=false, awaitModel=false}, progress=()=>{}) {
+export function run({seed, side, coupling, polarity='current', motion='random', puck='nudged', rig, truthOnly=false, awaitModel=false}, progress=()=>{}) {
   // side 'worn': the device as built, which only the learned estimator can read (the filter needs a known mount)
-  const worn = side === 'worn', {s, fr} = worn ? wornSession(seed, {coupling, polarity, seconds: SECONDS, per: HZ / 25}) : (() => { const s = singleSession(seed, {side, coupling, polarity}); return {s, fr: singleFrames(s, {seconds: SECONDS, hz: HZ})}; })();
+  const script = motion === 'tour' ? tour(seed).map((g) => g[2]) : null, worn = side === 'worn', {s, fr} = worn ? wornSession(seed, {coupling, polarity, seconds: SECONDS, per: HZ / 25, nudge: puck === 'nudged', script}) : (() => { const s = {...singleSession(seed, {side, coupling, polarity}), script}; return {s, fr: singleFrames(s, {seconds: SECONDS, hz: HZ})}; })();
   const model = modelName(side, polarity); if (worn) rig = 'learned';
   progress('frames', {s, fr});
   if (truthOnly) return {};

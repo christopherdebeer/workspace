@@ -29,7 +29,7 @@
 //   SIMCAP_WITHOUT=<some of steel,limit,stalls,offset,calibration> (with SIMCAP_PUCK=real): that property of the puck removed: no
 //     distortion, no sensor limit, no stalls, the chip in the middle, a perfect correction. Same draws otherwise. For diagnosis.
 //   SIMCAP_SEAT=pose (2026-12-23, with SIMCAP_PUCK=real): the hand's soft tissue nudges the puck as the fingers move, by the linear
-//     maps of data/simcap-seat-maps.json (simcap-strap-fem.mjs; outside the strap, or under it when flipped), times .5–1.5 per
+//     maps of client/simcap/seat-maps.mjs (simcap-strap-fem.mjs; outside the strap, or under it when flipped), times .5–1.5 per
 //     session. Magnetometer, gyro and accelerometer all move with it. SIMCAP_SEAT=unrelated: the control, the same movement taken
 //     from the session's poses played backwards, so it tells nothing about the fingers now.
 import {writeFileSync, readFileSync, mkdirSync} from 'node:fs';
@@ -38,6 +38,7 @@ import {measure} from '../client/simcap/physics.mjs';
 import {JOINTS, LAYOUTS, synergy, fieldAt, clearance, handPose} from '../client/simcap/pose.mjs';
 import {COUPLING, setHandPrior, randomPose, fingerFlexion, singleSession, trackSingle, nominalRig, toFingers} from '../client/simcap/single.mjs';
 import {builtRig, SETUPS, HZ, NIN, NOUT} from '../client/simcap/built.mjs';
+import {SEAT_MAPS} from '../client/simcap/seat-maps.mjs';
 export {HZ, NIN, NOUT};
 import {imuTrack, attitudeFilter, earthFrom, rotation, apply} from '../client/simcap/imu.mjs';
 
@@ -55,7 +56,7 @@ if(SETUP.length && (REAL!=='real' || SETUP.some(k=>!KINDS.includes(k)))) throw E
 const PARTS=['steel','limit','stalls','offset','calibration'], WITHOUT=(process.env.SIMCAP_WITHOUT||'').split(',').filter(Boolean);
 if(WITHOUT.length && (REAL!=='real' || WITHOUT.some(k=>!PARTS.includes(k)))) throw Error(`SIMCAP_WITHOUT: some of ${PARTS}, with SIMCAP_PUCK=real`);
 const SEAT=process.env.SIMCAP_SEAT||''; if(SEAT && !(REAL==='real' && ['pose','unrelated'].includes(SEAT))) throw Error('SIMCAP_SEAT: pose or unrelated, with SIMCAP_PUCK=real');
-const SEATMAP=SEAT?JSON.parse(readFileSync(new URL('./data/simcap-seat-maps.json', import.meta.url),'utf8')):null;
+const SEATMAP=SEAT?SEAT_MAPS:null;
 if(POL==='random' && !BUILT) throw Error('SIMCAP_POLARITY=random needs SIMCAP_RIG=built');
 export const {builtSession, stopAtPuck, seatPath, renderBuilt}=builtRig({polarity:POL, puck:REAL, setup:SETUP, without:WITHOUT, seat:SEAT, seatMap:SEATMAP});   // client/simcap/built.mjs
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);

@@ -14,17 +14,24 @@ import {run, ensureModel, modelName, HZ, SECONDS} from './single-worker.mjs';
 import {gpuProbeSection, wireGpuProbe} from './gpu-probe.mjs';
 import {readOptions, urlSync, spawnWorker, markNav, bootStep, bootDone, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
 
+import {GESTURES, tour} from './gestures.mjs';
+import {VISIT} from './single.mjs';
+import {seated} from './hand-render.mjs';
+
 const PLAY = 25;
 const OPTIONS = {
   hand: [['exact', 'exact synergy'], ['tight', 'tight'], ['natural', 'natural'], ['independent', 'independent fingers'], ['measured', 'measured (daily activities)']],
   rings: [['worn', 'palm side, as worn'], ['palmar', 'palm side, old bench rig'], ['dorsal', 'back of finger, old bench rig']],
   polarity: [['aligned', 'aligned + + + + +'], ['current', 'mixed + + − + −']],
   rig: [['learned', 'learned model'], ['calibrated', 'filter · 12-pose routine'], ['nominal', 'filter · nominal rig'], ['exact', 'filter · rig known (oracle)']],
+  motion: [['random', 'random movement'], ['tour', 'the named poses in turn']],
+  pose: [['', '—'], ...GESTURES.map(([k, n]) => [k, n])],
+  puck: [['nudged', 'nudged by the fingers'], ['still', 'held still']],
   seed: [101, 102, 103, 104].map((s) => [String(s), `session ${s}`]),
   gate: [['fade', 'fade uncertain fingers'], ['off', 'draw every finger alike']],
   compare: COMPARE,
 };
-const DEFAULTS = {hand: 'natural', rings: 'worn', polarity: 'aligned', rig: 'learned', seed: '101', gate: 'fade', compare: 'bones'};
+const DEFAULTS = {motion: 'random', pose: '', puck: 'nudged', hand: 'natural', rings: 'worn', polarity: 'aligned', rig: 'learned', seed: '101', gate: 'fade', compare: 'bones'};
 const RIG_NOTE = {learned: 'learned model', calibrated: 'filter, calibrated rig', nominal: 'filter, nominal rig', exact: 'filter, oracle rig'};
 const RIG_SHORT = {learned: 'learned', calibrated: 'calibrated filter', nominal: 'nominal filter', exact: 'oracle filter'};   // (beside the error numbers, on one line)
 const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
@@ -35,8 +42,8 @@ const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
 // as a confident move.
 // The 2026-12-18 Mac-trained models have their σ calibrated on held-out people (2σ covers about 95 %, where the earlier
 // models were overconfident), so their σ is larger; the same two quantiles on v1 are, per polarity:
-// The worn model (bet 4, 2026-12-23): the same two quantiles on its own rig's test sessions.
-const GATE = {current: [.213, .445], aligned: [.201, .468], worn: [.188, .339]};
+// The worn model (bet 5, 2026-12-23): the same two quantiles on its own rig's test sessions.
+const GATE = {current: [.213, .445], aligned: [.201, .468], worn: [.190, .353]};
 const presenceOf = (polarity) => { const [sure, unsure] = GATE[polarity] ?? GATE.current; return (sd) => 1 - .75 * Math.min(1, Math.max(0, (sd - sure) / (unsure - sure))); };
 export function startSingleStage(doc = document) {
   const q = new URLSearchParams(location.search), preview = q.has('preview');
@@ -61,7 +68,7 @@ export function startSingleStage(doc = document) {
     <div class="meters">${COORDS.map((n, j) => `<div class="meter" data-j="${j}"><span class="name">${n}</span><span class="bar"><i class="t"></i><i class="e"></i></span><span class="err">—</span></div>`).join('')}</div>
     <input class="scrub" type="range" min="0" max="${SECONDS * HZ - 1}" value="0" step="1" aria-label="Session time">`;
   sheetEl.querySelector('.body').innerHTML = `
-    <section><h3>Scenario</h3><div class="grid2">${select('hand', 'Hand')}${select('rings', 'Rings')}${select('polarity', 'Ring polarity')}${select('rig', 'Estimator')}${select('seed', 'Session')}${select('gate', 'Uncertain fingers')}</div></section>
+    <section><h3>Scenario</h3><div class="grid2">${select('motion', 'Movement')}${select('pose', 'Go to pose')}${select('hand', 'Finger independence')}${select('rings', 'Rings')}${select('polarity', 'Ring polarity')}${select('rig', 'Estimator')}${select('puck', 'Puck')}${select('seed', 'Session')}${select('gate', 'Uncertain fingers')}</div></section>
     ${compareSection}
     ${viewSection}
     <section><h3>Last 10 s</h3><canvas class="trace" aria-label="Thumb, index and grasp over the last ten seconds, true and estimated"></canvas>
@@ -69,7 +76,8 @@ export function startSingleStage(doc = document) {
     <section><h3>Readout</h3><table><thead><tr><th class="rowname">coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody class="coords"></tbody></table><p class="stats"></p></section>
     ${gpuProbeSection}
     <section class="about"><h3>What this is</h3>
-      <p>The default scene is the device as built: magnets on the palm side of the fingers, all the same way round, and a Puck.js on a strap, with its steel cell, sensor limit and off-centre chip. The estimator is a recurrent network trained on 6 400 simulated sessions of that device in many set-ups (<a href="/simcap/notes/2026-12-23-nostalls-long-v1">bet 4</a>). It reads the raw streams and is told nothing about how the puck is turned or placed. Not in this scene yet: <a href="/simcap/notes/2026-12-23-puck-nudge">the fingers nudging the puck</a>.</p>
+      <p>The default scene is the device as built: magnets on the palm side of the fingers, all the same way round, and a Puck.js on a strap, with its steel cell, sensor limit and off-centre chip. The estimator is a recurrent network trained on 12 800 simulated sessions of that device in many set-ups (<a href="/simcap/notes/2026-12-23-more-hands-v1">bet 5</a>). It reads the raw streams and is told nothing about how the puck is turned or placed. The fingers nudge the puck as they move, by <a href="/simcap/notes/2026-12-23-puck-nudge">a tissue model's estimate</a>.</p>
+      <p>Go to pose: nineteen named poses, set by eye from an artist's reference sheet, each visited once in a session. All 19 joint angles are set, so spread, hooks and pinches show. The estimator reads <a href="/simcap/notes/2026-12-23-named-poses">several of them badly</a>.</p>
       <p>Bones: the truth is dashed, the estimate solid. What separates them is filled, yellow to red with distance, and a fingertip more than 12 mm off is labelled.</p>
       <p>The rest of this text is about the two old bench rigs, still offered under Rings.</p>
       <p>The bench rigs' estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions of scripted motion, 1 160 of real hand motion (KIN-MUS UJI daily activities, 14 people, replayed through the simulated sensor, half of them with the ring band slipping on a strap mount) and 600 more strap sessions, with unseen rigs, with a loss on how the hand changes as well as where it is (<a href="/simcap/notes/2026-12-17-real-motion-training">real-motion training</a>, <a href="/simcap/notes/2026-12-17-real-motion-controls">controls and wear</a>), trained longer on a Mac GPU and with its uncertainty calibrated on held-out people (<a href="/simcap/notes/2026-12-18-mac-training">Mac training</a>). It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. Fingers it is unsure of (σ above about .21) are drawn faint, fading to a quarter by σ .45 (about .20 and .47 for aligned rings); set “Uncertain fingers” to draw every finger alike. The fade tracks general uncertainty: it does not mark a still finger that is drifting because its neighbour moves, nor a small real movement the model missed (<a href="/simcap/notes/2026-12-17-hold-or-move">probe</a>). It was trained with rings on the back of the fingers and a sensor close to the palm. The built prototype has its magnets on the palm side and a raised puck; simulated on that geometry, this model does worse than a constant guess, so it does not work on the prototype until it is retrained (<a href="/simcap/notes/2026-12-22-programme-critique">critique, 22 December</a>). <a href="/simcap/notes/2026-12-16-sequence-benchmark">Benchmark</a>.</p>
@@ -85,7 +93,8 @@ export function startSingleStage(doc = document) {
   const status = sheetEl.querySelector('.status'), scrub = sheetEl.querySelector('.scrub'), legend = $('#legend');
   const sheet = preview ? null : createSheet(sheetEl, {
     topbar: $('#topbar'),
-    onInsets: (i) => stage.insets(i),
+    // (on a phone, the hand moves out from under the controls at the left, which covered the thumb)
+    onInsets: (i) => stage.insets(i.right ? i : {...i, left: 44}),
     onState: () => { traceDirty = true; },
   });
   if (preview) stage.insets({top: 0, right: 0, bottom: 0, left: 0});
@@ -104,10 +113,13 @@ export function startSingleStage(doc = document) {
     if (fr || d.stage === 'error') bootDone(doc);
     show(true);
   }
+  // the frame where the asked pose has been held for a second (the session opens with a second of open hand)
+  const order = () => tour(+opt.seed), poseFrame = () => Math.round((1 + VISIT * (order().findIndex((g) => g[0] === opt.pose) + .85)) * HZ);
+  const poseAt = (k) => opt.motion === 'tour' && k >= HZ ? order()[Math.floor((k / HZ - 1) / VISIT) % GESTURES.length] : null;
   function ask() {
-    const id = ++job; s = fr = est = estRig = calibration = null; phase = 'generating'; i = 0;
+    const id = ++job; s = fr = est = estRig = calibration = null; phase = 'generating'; i = 0; if (opt.pose && opt.motion === 'tour') i = poseFrame();
     bootStep(doc, 'simulating a 40-second session…');
-    const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, polarity: opt.polarity, rig: rigNow(), truthOnly: preview, assets: doc.body.dataset.assets ?? ''};
+    const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, polarity: opt.polarity, motion: opt.motion, puck: opt.puck, rig: rigNow(), truthOnly: preview, assets: doc.body.dataset.assets ?? ''};
     if (worker) {
       if (busy) { worker.terminate(); worker = makeWorker(); }
       if (worker) { busy = true; worker.postMessage({id, ...a}); show(true); return; }
@@ -126,10 +138,15 @@ export function startSingleStage(doc = document) {
   // ─── controls ───
   const sync = preview ? () => {} : urlSync(opt, DEFAULTS);
   wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask, attitude: true, xray: !preview});
+  // a pose asked for: the tour, stopped there; playing on, or random movement, lets go of it
+  const poseSel = sheetEl.querySelector('select[data-k="pose"]'), motionSel = sheetEl.querySelector('select[data-k="motion"]');
+  poseSel.onchange = () => { opt.pose = poseSel.value; if (!opt.pose) return sync(); playback.set(false); const was = opt.motion; opt.motion = motionSel.value = 'tour'; sync(); if (was === 'tour' && fr) { i = poseFrame(); show(true); } else ask(); };
+  motionSel.onchange = () => { opt.motion = motionSel.value; opt.pose = poseSel.value = ''; sync(); ask(); };
   // (the gate only changes the drawing: no new session)
   const gateSel = sheetEl.querySelector('select[data-k="gate"]'); if (gateSel) gateSel.onchange = () => { opt.gate = gateSel.value; sync(); show(true); };
   const playback = player({doc, sheetEl, onScrub: (v) => { if (fr) { i = v; show(true); } }});
 
+  if (opt.pose) { opt.motion = motionSel.value = 'tour'; playback.set(false); }
   // (the probe has the GPU to itself while it runs: playback pauses, and resumes if it was playing)
   let wasPlaying = false;
   wireGpuProbe(sheetEl, doc.body.dataset.assets ?? '', {onStart: () => { wasPlaying = playback.playing; playback.set(false); },
@@ -152,7 +169,7 @@ export function startSingleStage(doc = document) {
       stage.set({truth: null, estimate: null}); return;
     }
     const k = Math.floor(i) % fr.length, f = fr[k], e = est?.[k];
-    const device = s.worn ? {sites: [s.worn.site], puck: s.worn.puck} : {sites: LAYOUTS.A};
+    const device = s.worn ? (() => { const puck = {...s.worn.puck, ...f.seat}; return {sites: [seated(puck, s.worn.site)], puck}; })() : {sites: LAYOUTS.A};
     const truth = {fingers: handPose(f.pose, truthRig), ...device};
     const errs = e ? e.q.map((v, j) => Math.abs(v - f.coords[j])) : null;
     const ferrs = e ? fingersOf(e).map((v, j) => Math.abs(v - f.fingers[j])) : null;
@@ -174,8 +191,9 @@ export function startSingleStage(doc = document) {
     });
     const w = e ? windowErrors(k) : null;
     const kind = rigNow(), base = RIG_NOTE[kind] + (kind !== 'learned' ? '' : opt.rings === 'palmar' ? ' (trained on back-of-finger rings only)' : opt.rings === 'worn' && opt.polarity !== 'aligned' ? ' (trained on aligned rings only)' : '');
+    const at = poseAt(k), name = at ? `${at[1]} · ` : '';
     status.textContent = phase ? `${base} · ${phase === 'calibrating' ? 'calibrating 12 poses…' : phase === 'filtering' ? 'filtering…' : phase === 'estimating' ? 'estimating…' : phase === 'model' ? 'fetching its weights…' : phase}`
-      : w ? `${base.replace(RIG_NOTE[kind], RIG_SHORT[kind])} · median ${short(w.median)} · p90 ${short(w.p90)}` : base;
+      : w ? `${name}${base.replace(RIG_NOTE[kind], RIG_SHORT[kind])} · median ${short(w.median)} · p90 ${short(w.p90)}` : base;
     if (sheet && sheet.state !== 'peek') {
       coordsBody.innerHTML = e?.f
         ? FINGER_NAMES.map((n, j) => `<tr><td>${n}</td><td>${f.fingers[j].toFixed(2)}</td><td>${e.f[j].toFixed(2)} <span class="hint">±${e.sd[j].toFixed(2)}</span></td><td class="${ferrs[j] < .1 ? 'good' : 'warn'}">${ferrs[j].toFixed(2)}</td></tr>`).join('')
@@ -187,7 +205,7 @@ export function startSingleStage(doc = document) {
         + (eErr != null ? `Earth field predicted to ${eErr.toFixed(1)} µT. ` : '') + `Frame ${k + 1} of ${fr.length} (${(k / HZ).toFixed(1)} s).`;
       if (force || traceDirty || k !== lastTrace) { drawTraceAt(k); traceDirty = false; lastTrace = k; }
     }
-    window.__simcap = {view: 'single', frame: k, frames: fr.length, estimate: !!est, phase, compare: opt.compare, rig: kind, rings: opt.rings, sheet: sheet?.state, errors: errs, fingerErrors: ferrs, sd: e?.sd ?? null, presence: stage.state.presence, gate: opt.gate, window: w};
+    window.__simcap = {view: 'single', frame: k, frames: fr.length, estimate: !!est, pose: at?.[0] ?? null, nudge: f.seat ?? null, phase, compare: opt.compare, rig: kind, rings: opt.rings, sheet: sheet?.state, errors: errs, fingerErrors: ferrs, sd: e?.sd ?? null, presence: stage.state.presence, gate: opt.gate, window: w};
   }
   const trace = sheetEl.querySelector('.trace');
   const drawTraceAt = (k) => drawTrace(trace, COORDS.map((name, j) => ({name, truth: (a) => fr[a].coords[j], est: (a) => est ? est[a].q[j] : null})), k, 10 * HZ);

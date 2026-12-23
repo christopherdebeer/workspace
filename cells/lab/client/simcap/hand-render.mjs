@@ -564,6 +564,9 @@ const STRAP_TOP=.0165;
 /** `puck`, if given ({centre:[x,y], spin}), is where the case's middle is and how it is turned; the chip is off its middle. */
 export function prototypeEnvelope(site,puck=null){if(puck)return {center:[...puck.centre,STRAP_TOP],radius:PUCK_V21.radius,height:PUCK_V21.height};const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015,STRAP_TOP)],radius:PUCK_V21.radius,height:PUCK_V21.height};}
 // The puck with its cover off: base tray, coin cell, board and its parts, each where it sits in the closed case.
+const turned=(R,v)=>R.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]);
+/** a point of the puck once the fingers have nudged it (built.mjs seatPath): turned by R about its pivot, then shifted */
+export const seated=(puck,p)=>puck?.R?turned(puck.R,p.map((v,j)=>v-puck.pivot[j])).map((v,j)=>v+puck.pivot[j]+puck.shift[j]):p;
 function openPuck(dst,[px,py,pz]){
   const K=PUCK_V21,dark=[.10,.10,.11],white=[.90,.91,.89],gold=[.80,.62,.32],
     KIND={module:[[.05,.20,.30],4],shield:[[.72,.62,.42],2],aerial:[[.88,.87,.80],4],chip:[[.07,.07,.08],4],led:[[.86,.85,.70],4],cap:[[.55,.47,.38],4]};
@@ -720,8 +723,9 @@ export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototype
   let thumb=null;
   plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(i===0)thumb=[out.data,a,out.offset];if(ranges)ranges[i]=[a,out.offset];});
   if(ranges)ranges.hardware=[out.offset,out.offset];
-  if(hardware&&prototypeHardware&&plant.sites?.length>0&&plant.sites.length<=2)tautStrap(out,plant.puck?.centre||plant.sites[0],thumb&&[...thumb,out.offset]);
-  if(hardware){const sites=plant.sites||[];copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,sites,open,plant.puck]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0],open&&sites.length===1,plant.puck);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});}
+  if(hardware&&prototypeHardware&&plant.sites?.length>0&&plant.sites.length<=2)tautStrap(out,plant.puck?.shift?plant.puck.centre.map((v,j)=>v+plant.puck.shift[j]):plant.puck?.centre||plant.sites[0],thumb&&[...thumb,out.offset]);
+  if(hardware){const sites=plant.sites||[],from=out.offset;copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,plant.puck?[plant.puck.centre,plant.puck.spin]:sites,open]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0],open&&sites.length===1,plant.puck);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});
+    if(plant.puck?.R&&prototypeHardware)for(let i=from,a=out.data;i<out.offset;i+=10){const p=seated(plant.puck,[a[i],a[i+1],a[i+2]]),n=turned(plant.puck.R,[a[i+3],a[i+4],a[i+5]]);a.set(p,i);a.set(n,i+3);}}
   if(ranges)ranges.hardware[1]=out.offset;
   if(out.offset>out.data.length)throw Error('Hand mesh capacity exceeded');return out.data.subarray(0,out.offset);
 }

@@ -98,6 +98,8 @@ Approved by the owner 23 December, before any result was seen. Job: `devtools/si
 | .112 to .117 | Little left in hands at this length. Learning rate or a larger network |
 | Over .117 | The nudges or the shorter look at each hand cost more than the hands gain |
 
+**Result: .1136, little left in hands** ([note](/simcap/a/2026-12-23-more-hands-v1.md)). Inside the prediction, middle row of the table. But on [named poses](/simcap/a/2026-12-23-named-poses.md) the same model scores .27 against .12, so a wider range of training poses is now the leading candidate, ahead of the learning rate. Not started.
+
 **A leak fixed before the run.** Training hands were numbered into the validation hands' range past the 10 000th. The bets so far used at most 6 400, so none is affected.
 
 ## Not worth buying now

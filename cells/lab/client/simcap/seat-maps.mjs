@@ -1,4 +1,5 @@
-{
+// How the fingers nudge the puck: used by the training data (devtools/simcap-seqbench-gen.mjs, SIMCAP_SEAT) and the One sensor scene.
+export const SEAT_MAPS = {
  "note": "how the puck moves with ten joint angles: rows dx dy dz (mm), turn about x y z (deg), per degree; from simcap-strap-fem.mjs kinmus runs. under: strap over the puck, KIN-MUS motion (2026-12-18). outside: puck on the strap, as worn, the benchmark generator's motion (2026-12-23). Sizes rest on assumed anatomy.",
  "joints": [
   0,
@@ -196,4 +197,4 @@
    "az": 0.55
   }
  }
-}
+};

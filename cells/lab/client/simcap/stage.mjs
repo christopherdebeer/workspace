@@ -5,7 +5,7 @@
 // The view is framed in the part of the screen the glass leaves clear (`setInsets`), at a fixed size: no autoscale
 // that could hide an error.
 import {skinRelief} from './skin-relief.mjs';
-import {handMesh, handCapsules, inspectFit, prototypeEnvelope} from './hand-render.mjs';
+import {handMesh, handCapsules, inspectFit, prototypeEnvelope, seated} from './hand-render.mjs';
 import {PUCK_V21} from './puck.mjs';
 import {displayFromHand, drawCompass} from './attitude.mjs';
 
@@ -624,7 +624,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   // Names for the open puck's parts (the mesh is hand-render's openPuck), the case as an outline where the cover was,
   // and a thin line from the magnetometer to A, where this view's simulation puts the sensor.
   function puckInside(g, pr, site, puck = null) {
-    const s = st.dpr, e = prototypeEnvelope(site, puck), [x, y, z0] = e.center, K = PUCK_V21, C = Math.cos((puck?.spin ?? 0) * Math.PI / 180), Q = Math.sin((puck?.spin ?? 0) * Math.PI / 180), at = (p, h) => pr([x + C * p[0] - Q * p[1], y + Q * p[0] + C * p[1], z0 + h]);
+    const s = st.dpr, e = prototypeEnvelope(site, puck), [x, y, z0] = e.center, K = PUCK_V21, C = Math.cos((puck?.spin ?? 0) * Math.PI / 180), Q = Math.sin((puck?.spin ?? 0) * Math.PI / 180), at = (p, h) => pr(seated(puck, [x + C * p[0] - Q * p[1], y + Q * p[0] + C * p[1], z0 + h]));
     const rim = (R, h) => { const o = []; for (let k = 0; k <= 48; k++) o.push(at([R * Math.cos(k / 48 * TAU), R * Math.sin(k / 48 * TAU)], h)); return o; };
     const line = (o, col, w, dash = []) => { g.beginPath(); o.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = col; g.lineWidth = w * s; g.setLineDash(dash.map((v) => v * s)); g.stroke(); g.setLineDash([]); };
     g.save(); for (const h of [.24, .74]) line(rim(e.radius, h * e.height), 'rgba(255,255,255,.4)', 1);

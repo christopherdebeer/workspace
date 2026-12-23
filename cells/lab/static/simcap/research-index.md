@@ -140,6 +140,10 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+23 December 2026 · [Bet 5: twice the hands is worth .003, as predicted](/simcap/a/2026-12-23-more-hands-v1.md) · [results](/simcap/a/2026-12-23-more-hands-v1.json). .1136 on everything mixed without stalls, against .1166.
+
+23 December 2026 · [Deliberate hand poses are twice as hard as the test says](/simcap/a/2026-12-23-named-poses.md) · [results](/simcap/a/2026-12-23-named-poses.json). Nineteen named poses in the scene: .27 against .12 on random movement.
+
 23 December 2026 · [Fingers nudge the puck, but hand motion mostly hides it from the gyro](/simcap/a/2026-12-23-puck-nudge.md) · [results](/simcap/a/2026-12-23-puck-nudge.json). Tissue model with the puck outside the strap: thumb, ring and little finger tilt it 6–9°, the index not. Costs today's models .001. Whether training can use it is untested.
 
 23 December 2026 · [Bet 4: training twice as long is worth .015](/simcap/a/2026-12-23-nostalls-long-v1.md) · [results](/simcap/a/2026-12-23-nostalls-long-v1.json). .1166 on everything mixed without stalls, against .1320. New hands stop gaining over the last ten passes.

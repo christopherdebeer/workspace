@@ -374,3 +374,5 @@ Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/
 [Bet 4](/simcap/a/2026-12-23-nostalls-long-v1.md): .1166, passed; predicted .120 to .127. Under-trained was the answer. The gap between training and new hands grew to .017, so fresh hands and a learning-rate check are the candidates.
 
 [Puck movement](/simcap/a/2026-12-23-puck-nudge.md): a tissue model says thumb, ring and little finger tilt the puck 6–9°. Large in the magnetometer, small in the gyro. Training with it is untested.
+
+[Bet 5](/simcap/a/2026-12-23-more-hands-v1.md): .1136, inside the prediction; twice the hands is worth .003. [Named poses](/simcap/a/2026-12-23-named-poses.md): .27 against .12 on random movement. A wider range of training poses is the leading candidate.

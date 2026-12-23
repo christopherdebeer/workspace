@@ -6,12 +6,13 @@ import {measure} from './physics.mjs';
 import {fieldAt, clearance, handPose} from './pose.mjs';
 import {fingerFlexion, singleSession, singleMotion, coordsOf} from './single.mjs';
 import {PUCK_V21, STEEL, mulMV, inv3} from './puck.mjs';
+import {SEAT_MAPS} from './seat-maps.mjs';
 import {earthFrom, rotation, apply, imuTrack, attitudeFilter} from './imu.mjs';
 
 export const HZ=25, NIN=10, NOUT=39;
 export const SETUPS=['earth','metal','place','flip','motion'];
 /** options: polarity 'current'|'aligned'|'random'; puck ''|'real'|'uncorrected'; setup, without: lists; seat ''|'pose'|'unrelated'
- *  with seatMap, the contents of devtools/data/simcap-seat-maps.json */
+ *  with seatMap, SEAT_MAPS of seat-maps.mjs */
 export function builtRig({polarity:POL='current', puck:REAL='', setup:SETUP=[], without:WITHOUT=[], seat:SEAT='', seatMap:SEATMAP=null}={}){
 const no=k=>WITHOUT.includes(k), CELL=no('steel')?[[1,0,0],[0,1,0],[0,0,1]]:STEEL;
 // ---- the built device -------------------------------------------------------------------------------------------------
@@ -104,14 +105,15 @@ function renderBuilt(s, P, c, att, ins, nr){
 return {builtSession, stopAtPuck, seatPath, renderBuilt};
 }
 
-/** a session as the lab shows it: the device as built, worn one way, no data stalls. Frames as singleFrames gives them, `per` of
+/** a session as the lab shows it: the device as built, worn one way, no data stalls. `nudge`: the fingers
+ *  move the puck. `script`: poses to visit (gestures.mjs) in place of random movement. Frames as singleFrames gives them, `per` of
  *  them for each 25 Hz sample the puck sends. */
-export function wornSession(seed, {coupling='natural', polarity='aligned', seconds=40, per=2}={}){
-  const rig=builtRig({polarity, puck:'real', without:['stalls']}), s=rig.builtSession(seed); s.coupling=coupling;
+export function wornSession(seed, {coupling='natural', polarity='aligned', seconds=40, per=2, nudge=true, script=null}={}){
+  const rig=builtRig({polarity, puck:'real', without:['stalls'], ...(nudge?{seat:'pose', seatMap:SEAT_MAPS}:{})}), s=rig.builtSession(seed); s.coupling=coupling; s.script=script;
   const {att, poses, r}=singleMotion(s, {seconds, hz:HZ}), P=rig.stopAtPuck(poses, s), ins=imuTrack(att, HZ, s.seed*31+5), c={...s.rig, mounts:s.mounts};
-  const {X, valid}=rig.renderBuilt(s, P, c, att, ins, rng(s.seed*104729+13)), R=attitudeFilter(ins, HZ, [att[0][0]+360*r()-180, att[0][1], att[0][2]]);
+  const {X, valid}=rig.renderBuilt(s, P, c, att, ins, rng(s.seed*104729+13)), seat=nudge?rig.seatPath(P,s):null, R=attitudeFilter(ins, HZ, [att[0][0]+360*r()-180, att[0][1], att[0][2]]);
   const fr=P.flatMap((pose,k)=>{ const x=Array.from(X.subarray(k*NIN,(k+1)*NIN));
-    const f={pose, coords:coordsOf(pose), fingers:fingerFlexion(pose), attitude:att[k], R:R[k], ambient:earthFrom(rotation(...att[k])), reading:x.slice(0,3), gyro:x.slice(3,6), accel:x.slice(6,9), rail:!!x[9], clearance:valid[k]?1:0};
+    const f={pose, coords:coordsOf(pose), fingers:fingerFlexion(pose), attitude:att[k], R:R[k], ambient:earthFrom(rotation(...att[k])), reading:x.slice(0,3), gyro:x.slice(3,6), accel:x.slice(6,9), rail:!!x[9], clearance:valid[k]?1:0, ...(seat?{seat:{shift:seat[k].shift, R:seat[k].R}}:{})};
     return Array.from({length:per},(_,j)=>({...f, t:(k+j/per)/HZ})); });
-  return {s:{seed, rig:s.rig, mounts:s.mounts, sensors:s.sensors, wrist:s.wrist, coupling, worn:{site:s.built.sites[0], puck:{centre:s.built.centre.slice(0,2), spin:s.built.spin}}}, fr};
+  return {s:{seed, rig:s.rig, mounts:s.mounts, sensors:s.sensors, wrist:s.wrist, coupling, worn:{site:s.built.sites[0], puck:{centre:s.built.centre.slice(0,2), spin:s.built.spin, pivot:s.built.centre}}}, fr};
 }
