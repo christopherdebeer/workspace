@@ -1,0 +1,29 @@
+// SIMCAP_RIG=built: shapes, determinism, polarity draws, the puck's rotation applied alike to every sensor, fingers stopped at the puck.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+const gen = new URL('./simcap-seqbench-gen.mjs', import.meta.url).pathname, dir = mkdtempSync(tmpdir() + '/sbb-');
+const run = (out, env) => execFileSync('node', [gen, 'train', '0', '3', out, '10'], {stdio: 'pipe', env: {...process.env, SIMCAP_RIG: 'built', ...env}});
+const f32 = (p) => { const b = readFileSync(p); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+try {
+  run(dir + '/a', {SIMCAP_POLARITY: 'random'}); run(dir + '/b', {SIMCAP_POLARITY: 'random'}); run(dir + '/c', {SIMCAP_POLARITY: 'aligned'});
+  const X = f32(dir + '/a/train-0000.X.f32'), R = f32(dir + '/a/train-0000.ref14.f32'), T = 250;
+  assert.equal(X.length, 3 * T * 10); assert.equal(R.length, 3 * T * 3); assert.deepEqual(X, f32(dir + '/b/train-0000.X.f32'));
+  assert.ok(X.every(Number.isFinite) && R.every(Number.isFinite));
+  const pol = (d) => JSON.parse(readFileSync(`${dir}/${d}/train-0000.json`)).sessions.map((s) => s.polarity.join());
+  assert.ok(new Set(pol('a')).size > 1, 'random polarity varies'); assert.equal(new Set(pol('c')).size, 1);
+  // same seeds, other polarity: the same hand, puck and IMU
+  const C = f32(dir + '/c/train-0000.X.f32'); for (let k = 0; k < 3 * T; k++) for (let j = 3; j < 9; j++) assert.equal(X[k * 10 + j], C[k * 10 + j]);
+  process.argv.splice(2, 9, 'train', '0', '1', dir + '/none', '2');
+  process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck} = await import('./simcap-seqbench-gen.mjs');
+  const {synergy, handPose, clearance} = await import('../client/simcap/pose.mjs');
+  for (let i = 0; i < 40; i++) {
+    const s = builtSession(900000 + i), D = s.built.D, c = {...s.rig, mounts: s.mounts};
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) assert.ok(Math.abs(D[a].reduce((t, v, j) => t + v * D[b][j], 0) - (a === b)) < 1e-9, 'rotation');
+    const [open, fist] = stopAtPuck([synergy([0, 0, 0, 0, 0]), synergy([1, 1, 1, 1, 1])], s), p = s.built.sites[0];
+    assert.ok(open.every(Number.isFinite)); assert.ok(clearance(fist, [p], c) > .010, 'a magnet inside the puck');
+    handPose(fist, c).forEach((f, j) => { const m = f.marker.centre; assert.ok(!(m[2] < p[2] + .012 && Math.hypot(m[0] - p[0], m[1] - p[1]) < .0204), `finger ${j} in the puck, session ${i}`); });
+  }
+  console.log('simcap built gen ok: deterministic, polarity varies, rotations proper, fingers stop at the puck');
+} finally { rmSync(dir, {recursive: true}); }

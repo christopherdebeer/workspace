@@ -9,17 +9,24 @@
 // Inputs per step (10): magnetometer µT (quantised, rail-clipped), gyro °/s, accelerometer m/s², rail flag.
 // Targets per step (39): 5 finger flexions (0 open … 1 closed), 19 joint angles (°), 5 fingertips xyz (mm, palm frame).
 // Test sessions also carry the physics filter (trackSingle, 3 coordinates → 5 fingers), rig nominal and exact.
+// SIMCAP_RIG=built (2026-12-23): the device as built instead of the v1 rig: palmar magnets on raised cups, the thumb's
+//   ring on its tip bone, a puck standing out of the palm that stops the fingers, the puck fixed at any rotation, loose
+//   rings, and tens of µT of constant offset. Also writes <shard>.ref14.f32 [S,T,3]: a second magnetometer 14 mm away,
+//   the most that fits in the 35 mm puck, for the trainer's SIMCAP_EXTRA=ref14, so one and two sensors train on the same sessions.
+//   SIMCAP_POLARITY=random draws each ring's sign per session. No physics-filter baseline (it assumes a known mount).
 import {writeFileSync, readFileSync, mkdirSync} from 'node:fs';
 import {rng} from '../client/simcap/model.js';
 import {measure} from '../client/simcap/physics.mjs';
-import {JOINTS, LAYOUTS, synergy, fieldAt, clearance} from '../client/simcap/pose.mjs';
+import {JOINTS, LAYOUTS, synergy, fieldAt, clearance, handPose} from '../client/simcap/pose.mjs';
 import {COUPLING, setHandPrior, randomPose, fingerFlexion, singleSession, trackSingle, nominalRig, toFingers} from '../client/simcap/single.mjs';
 import {imuTrack, attitudeFilter, earthFrom, rotation} from '../client/simcap/imu.mjs';
 
 export const HZ=25, NIN=10, NOUT=39, FAMILIES=['random','sparse','structured'];
 export const SEEDS={train:200000, val:210000, test:220000, null:230000};
 // SIMCAP_POLARITY=aligned (2026-12-18): every ring's north axis the same way (trajectory.POLARITY; default 'current')
-const POL=process.env.SIMCAP_POLARITY||'current';
+const POL=process.env.SIMCAP_POLARITY||'current', BUILT=process.env.SIMCAP_RIG==='built';
+if(process.env.SIMCAP_RIG && !BUILT) throw Error('SIMCAP_RIG: built (or unset)');
+if(POL==='random' && !BUILT) throw Error('SIMCAP_POLARITY=random needs SIMCAP_RIG=built');
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
 const all=JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url),'utf8')).poses;
 // KIN-MUS poses: even samples for train/val, odd for test (the same subjects; the poses themselves are disjoint)
@@ -59,11 +66,39 @@ function poses(s, family, seconds){
   return {poses:out, coupling: family==='random'?coupling:null};
 }
 
+// ---- the built device -------------------------------------------------------------------------------------------------
+const PUCK={radius:.0175, magnet:.003, top:.009}, mv=(M,v)=>M.map(q=>q[0]*v[0]+q[1]*v[1]+q[2]*v[2]);
+/** a session worn as built. Ranges: the 19 Dec photos and the 23 Dec real-fit note; the spreads are assumptions. */
+export function builtSession(seed){
+  const s=singleSession(seed,{side:'palmar', polarity:POL==='random'?'current':POL}), r=rng(seed*15485863+7), u=a=>(2*r()-1)*a;
+  s.mounts=s.mounts.map(m=>({clock:180+u(45), tilt:u(15), slide:u(4), radius:9+u(2), sign:[m.sign,r()<.5?-1:1][+(POL==='random')]}));   // always drawn, so polarities share every other draw
+  s.rig={...s.rig, thumbRing:'distal'};
+  const site=[u(.008), .045+u(.007), .030+u(.006)];
+  // device-from-hand: any spin about the palm's normal, up to 20° of tilt
+  const spin=2*Math.PI*r(), az=2*Math.PI*r(), til=20*Math.PI/180*Math.sqrt(r()), c=Math.cos(til), q=Math.sin(til), x=Math.cos(az), y=Math.sin(az);
+  const T=[[c+x*x*(1-c),x*y*(1-c),y*q],[x*y*(1-c),c+y*y*(1-c),-x*q],[-y*q,x*q,c]], S=[[Math.cos(spin),Math.sin(spin),0],[-Math.sin(spin),Math.cos(spin),0],[0,0,1]];
+  const D=S.map(a=>[0,1,2].map(j=>a[0]*T[0][j]+a[1]*T[1][j]+a[2]*T[2][j]));
+  const sites=[site, site.map((v,j)=>v+.014*D[0][j])];       // the second sensor is 14 mm along the device's own x
+  const sensors=sites.map(()=>({offset:[u(60),u(60),u(60)], gain:[1+u(.02),1+u(.02),1+u(.02)]}));
+  return {...s, built:{D, sites, spin:spin*180/Math.PI, tilt:til*180/Math.PI}, sensors};
+}
+/** fingers stop where their magnet first meets the puck on the way from open; returns the poses the hand can reach */
+export function stopAtPuck(P, s){
+  const c={...s.rig, mounts:s.mounts}, p0=s.built.sites[0], R2=(PUCK.radius+PUCK.magnet)**2, zTop=p0[2]+PUCK.top+PUCK.magnet;
+  const hits=q=>handPose(q,c).map(f=>{ const m=f.marker.centre; return m[2]<zTop && (m[0]-p0[0])**2+(m[1]-p0[1])**2<R2; });
+  const at=(q,l)=>q.map((v,i)=>i<3?v*l[0]:(i-3)%4===3?v:v*l[1+((i-3)>>2)]), N=12;
+  return P.map(q=>{ const l=[1,1,1,1,1], done=[0,0,0,0,0];
+    for(let n=0;n<=N;n++){ const h=hits(at(q,[0,1,2,3,4].map(()=>n/N))); for(let i=0;i<5;i++) if(!done[i]&&h[i]){ done[i]=1; l[i]=Math.max(0,n-1)/N; } }
+    if(done.some(Boolean)) for(let d=.5/N;d>.004;d/=2){ const h=hits(at(q,l.map((v,i)=>done[i]?Math.min(1,v+d):v))); for(let i=0;i<5;i++) if(done[i]&&!h[i]) l[i]=Math.min(1,l[i]+d); }
+    return at(q,l); });
+}
+
 /** device streams and truth for given poses */
 function render(s, P, {noiseSeed=s.seed*104729+13}={}){
   const c={...s.rig, mounts:s.mounts}, nr=rng(noiseSeed), N=P.length;
   const att=Array.from({length:N},(_,k)=>s.wrist.map(w=>w.bias+w.amp*Math.sin(2*Math.PI*w.f*k/HZ+w.phase)));
   const ins=imuTrack(att, HZ, s.seed*31+5), r=rng(s.seed*7919+17), h0=360*r()-180;
+  if(BUILT) return renderBuilt(s, P, c, att, ins, nr);
   const Rest=attitudeFilter(ins, HZ, [att[0][0]+h0, att[0][1], att[0][2]]);
   const X=new Float32Array(N*NIN), Y=new Float32Array(N*NOUT), valid=new Uint8Array(N), frames=[];
   P.forEach((pose,k)=>{
@@ -78,13 +113,27 @@ function render(s, P, {noiseSeed=s.seed*104729+13}={}){
   return {X, Y, valid, frames, c};
 }
 
+function renderBuilt(s, P, c, att, ins, nr){
+  const N=P.length, X=new Float32Array(N*NIN), Y=new Float32Array(N*NOUT), valid=new Uint8Array(N), ref=new Float32Array(N*3), {D,sites}=s.built;
+  P.forEach((pose,k)=>{
+    const near=clearance(pose,sites,c)<.007;            // too close for the disc model: use the point field, frame not scored
+    const sample=fieldAt(pose,sites,near?{...c,field:'point'}:c,earthFrom(rotation(...att[k])));
+    const m=measure(sample.field.map((f,i)=>mv(D,f).map((v,j)=>v*s.sensors[i].gain[j]+s.sensors[i].offset[j])),s.rig.noise,nr);
+    X.set([...m[0].uT, ...mv(D,ins[k].gyro), ...mv(D,ins[k].accel), m[0].rail?1:0], k*NIN); ref.set(m[1].uT, k*3);
+    Y.set([...fingerFlexion(pose), ...pose, ...sample.fingers.flatMap(f=>f.pts.at(-1).map(v=>v*1000))], k*NOUT);
+    valid[k]=near?0:1;          // a railed axis is what the device sees when worn: kept, and flagged in the input
+  });
+  return {X, Y, valid, ref, frames:[], c};
+}
+
 const b3=(frames, s, exact)=>{ const [c,o,g]=exact?[{...s.rig,mounts:s.mounts},s.sensors[0].offset,s.sensors[0].gain]:[nominalRig(s),[0,0,0],[1,1,1]];
   return trackSingle(frames, c, {offset:o, gain:g, hz:HZ, qStep:.07, openFrames:12}).map(e=>toFingers(e.q)); };
 
 mkdirSync(OUT,{recursive:true});
-const first=+FIRSTs, count=+COUNTs, SEC=+SECs, meta=[], Xs=[], Ys=[], Vs=[], Bn=[], Be=[];
+const first=+FIRSTs, count=+COUNTs, SEC=+SECs, meta=[], Xs=[], Ys=[], Vs=[], Bn=[], Be=[], Rf=[];
 const flat=a=>Float32Array.from(a.flat());
 const t0=Date.now();
+if(SPLIT==='null' && BUILT) throw Error('null paths are defined for the v1 rig only');
 if(SPLIT==='null'){
   // Null paths: branch A holds a pose; branch B moves the ring finger 0.35 while the other fingers keep the palm
   // reading fixed (synergy hand, same wrist motion and noise draws). Any estimator must give the two the same output.
@@ -104,9 +153,9 @@ if(SPLIT==='null'){
   }
 } else {
   for(let i=first;i<first+count;i++){
-    const family=FAMILIES[i%3], s=singleSession(SEEDS[SPLIT]+i,{side:'dorsal', polarity:POL}), {poses:P, coupling}=poses(s, family, SEC), R=render(s,P);
-    Xs.push(R.X); Ys.push(R.Y); Vs.push(R.valid); meta.push({seed:s.seed, family, coupling, T:P.length});
-    if(SPLIT==='test'){ Bn.push(flat(b3(R.frames,s,false))); Be.push(flat(b3(R.frames,s,true))); }
+    const family=FAMILIES[i%3], s=BUILT?builtSession(SEEDS[SPLIT]+i):singleSession(SEEDS[SPLIT]+i,{side:'dorsal', polarity:POL}), {poses:P0, coupling}=poses(s, family, SEC), P=BUILT?stopAtPuck(P0,s):P0, R=render(s,P);
+    Xs.push(R.X); Ys.push(R.Y); Vs.push(R.valid); meta.push({seed:s.seed, family, coupling, T:P.length, ...(BUILT?{polarity:s.mounts.map(m=>m.sign), spin:+s.built.spin.toFixed(1), tilt:+s.built.tilt.toFixed(1)}:{})}); if(BUILT) Rf.push(R.ref);
+    if(SPLIT==='test' && !BUILT){ Bn.push(flat(b3(R.frames,s,false))); Be.push(flat(b3(R.frames,s,true))); }
   }
 }
 function solve3(A,b){ const [a,bb,c]=A[0],[d,e,f]=A[1],[g,h,i]=A[2], C0=e*i-f*h, C1=-(d*i-f*g), C2=d*h-e*g, det=a*C0+bb*C1+c*C2;
@@ -114,6 +163,7 @@ function solve3(A,b){ const [a,bb,c]=A[0],[d,e,f]=A[1],[g,h,i]=A[2], C0=e*i-f*h,
 const cat=(arrs,T)=>{ const n=arrs.reduce((s,a)=>s+a.length,0), o=new (arrs[0].constructor)(n); let p=0; for(const a of arrs){ o.set(a,p); p+=a.length; } return Buffer.from(o.buffer); };
 const tag=`${SPLIT}-${String(first).padStart(4,'0')}`;
 writeFileSync(`${OUT}/${tag}.X.f32`, cat(Xs)); writeFileSync(`${OUT}/${tag}.Y.f32`, cat(Ys)); writeFileSync(`${OUT}/${tag}.valid.u8`, cat(Vs));
+if(Rf.length) writeFileSync(`${OUT}/${tag}.ref14.f32`, cat(Rf));
 if(Bn.length){ writeFileSync(`${OUT}/${tag}.b3nominal.f32`, cat(Bn)); writeFileSync(`${OUT}/${tag}.b3exact.f32`, cat(Be)); }
-writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
+writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
 console.log(tag, count, 'sessions', ((Date.now()-t0)/1000).toFixed(1)+'s');
