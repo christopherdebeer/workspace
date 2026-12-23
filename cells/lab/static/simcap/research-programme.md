@@ -364,3 +364,9 @@ Decision: stay with one sensor. Bet 2 waits for the owner.
 [Note](/simcap/a/2026-12-23-setups-v1.md). .1419 against a mark of .1136: missed. Earth's field, metal, position, upside down and walking cost .001 together once trained on; the real puck is the cost. In real recordings the firmware freezes about 100 ms at each magnetometer reading.
 
 Decision: PROPOSED. Fix the firmware; bet 3 (no stalls) waits for the owner.
+
+### Bet 3 and the firmware, 23 December 2026
+[Bet 3](/simcap/a/2026-12-23-nostalls-v1.md): .1320 on everything mixed without stalls; predicted .125 to .135. Bet 1's models beat these on the real puck without having trained on it, so the limit is learning, not information. That corrects "nearly free" in the bet 2 note.
+[Firmware review](/simcap/a/2026-12-23-firmware-review.md): all 14 recordings were made in low-power mode, labelled normal, with about 5 field readings a second. Version 0.4.3 is written and has run on a mock puck only.
+
+Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/2026-12-23-general-model-plan.md) and waits for the owner.

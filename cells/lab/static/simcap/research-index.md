@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+23 December 2026 · [Bet 3: fixing the firmware is worth .010; the rest is unfinished learning](/simcap/a/2026-12-23-nostalls-v1.md) · [results](/simcap/a/2026-12-23-nostalls-v1.json). One sensor, everything mixed, no data stalls: .1320 against .1419 with them. Bet 1's models beat these on the real puck without having seen it, so the limit is learning, not information. Corrects "nearly free" in the bet 2 note. SYNTHETIC_EXECUTED.
+
 23 December 2026 · [The puck's firmware: five field readings a second where the models expect 25](/simcap/a/2026-12-23-firmware-review.md). First full review. Three faults explain the freezes and the slow magnetometer in all 14 recordings; one of them mislabelled low-power mode as normal. Version 0.4.3 fixes them on a mock puck only. OBSERVED_REAL and source reading.
 
 23 December 2026 · [Bet 2: missed, and the puck is to blame, not the variety](/simcap/a/2026-12-23-setups-v1.md) · [results](/simcap/a/2026-12-23-setups-v1.json) · [plot](/simcap/a/2026-12-23-setups-v1.png). One sensor, everything varied: .142 (mark .1136). Set-up changes add .001; the real puck costs the rest. The real firmware freezes ~100 ms at each magnetometer reading.
