@@ -5,16 +5,18 @@
 // far (`coupling`), and that departure is reported as error, not hidden. Units: µT, degrees, flexion 0 open … 1 closed.
 import {rng} from './model.js';
 import {measure} from './physics.mjs';
-import {JOINTS, LAYOUTS, synergy, fieldAt, clearance} from './pose.mjs';
+import {JOINTS, LAYOUTS, THUMB, synergy, fieldAt, clearance} from './pose.mjs';
 import {session as baseSession, nominalRig} from './trajectory.mjs';
 import {imuTrack, attitudeFilter, earthFrom, yawWorld, rotation} from './imu.mjs';
 import {solveLinear, mountsFrom} from './estimate.mjs';
 
 export const COORDS=['thumb','index','grasp'];
 export const toFingers=q=>[q[0],q[1],q[2],q[2],q[2]];
-/** each finger's flexion (0…1) read from a full pose: thumb from CMC, fingers from the mean of MCP and PIP */
+/** each finger's flexion (0…1) read from a full pose: thumb from CMC, fingers from the mean of MCP and PIP. A thumb laid across
+ *  curled fingers (thumb.opp past 50, pose.mjs) counts toward closed by how far it is laid, whatever its CMC. */
 export function fingerFlexion(p){
-  return [(p[0]-12)/45, ...[0,1,2,3].map(f=>((p[3+4*f]-4)/66+(p[4+4*f]-5)/76)/2)];
+  const t=(p[0]-12)/45, w=Math.max(0,p[1]-THUMB.wrap.from)/(THUMB.wrap.max-THUMB.wrap.from);
+  return [w?t+w*(1-t):t, ...[0,1,2,3].map(f=>((p[3+4*f]-4)/66+(p[4+4*f]-5)/76)/2)];
 }
 /** the three coordinates a full pose projects to: thumb, index, mean of the other three */
 export const coordsOf=p=>{ const f=fingerFlexion(p); return [f[0],f[1],(f[2]+f[3]+f[4])/3]; };

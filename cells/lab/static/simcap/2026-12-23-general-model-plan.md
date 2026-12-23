@@ -102,6 +102,21 @@ Approved by the owner 23 December, before any result was seen. Job: `devtools/si
 
 **A leak fixed before the run.** Training hands were numbered into the validation hands' range past the 10 000th. The bets so far used at most 6 400, so none is affected.
 
+## Bet 6: does a wider range of hands fix deliberate poses?
+Approved by the owner 23 December, who also raised the limit for all bets from $3 to $10. Written before the run. Job: `devtools/simcap-jobs/setups-wide-12800-v1.json`.
+- **Run:** bet 5's recipe with one change. Every other training hand is a deliberate one: each finger straight, fully curled or between, its joints free of each other, fingers spread or together, and the thumb away, over the palm or across curled fingers. Two seeds, about $0.70, total about $3.25.
+- **The thumb was fixed first.** It could not fold across a fist, because its middle joint only bent when its base swung over. It now can. Poses in the old range are unchanged, so earlier scores still compare. A folded thumb now counts as closed.
+- **Test A, the point of the bet:** the nineteen [named poses](/simcap/a/2026-12-23-named-poses.md), with the corrected thumb. They are never trained on, but the training range was widened with them in mind. Bet 5's two models score **.280** (.289, .272).
+- **Test B, the cost:** the old mixed test, puck fixed. Bet 5 scored .1136.
+- **Prediction:** A .17 to .21, B .115 to .121.
+
+| Named poses (A) | Then |
+|---|---|
+| .20 or less, and B .120 or less | Wide hands become the standard. Next: longer training on them |
+| .20 or less, but B over .120 | Worth it at a cost. A larger network or longer training next |
+| .20 to .25 | Half an answer. Look at which poses are left, and whether one sensor can tell them apart |
+| Over .25 | More training of this kind is not the way. The limit is the reading: a weaker thumb magnet, puck position, or a second sensor |
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 

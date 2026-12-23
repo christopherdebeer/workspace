@@ -57,6 +57,11 @@ const PARTS=['steel','limit','stalls','offset','calibration'], WITHOUT=(process.
 if(WITHOUT.length && (REAL!=='real' || WITHOUT.some(k=>!PARTS.includes(k)))) throw Error(`SIMCAP_WITHOUT: some of ${PARTS}, with SIMCAP_PUCK=real`);
 const SEAT=process.env.SIMCAP_SEAT||''; if(SEAT && !(REAL==='real' && ['pose','unrelated'].includes(SEAT))) throw Error('SIMCAP_SEAT: pose or unrelated, with SIMCAP_PUCK=real');
 const SEATMAP=SEAT?SEAT_MAPS:null;
+//   SIMCAP_POSES=wide (2026-12-23, built rig): every other session draws hands people make on purpose: each finger straight, fully
+//     curled or anything between, its joints free of one another, the fingers spread or together, and the thumb away, over the palm
+//     or across curled fingers. Not the scene's named poses (client/simcap/gestures.mjs): those are kept for testing.
+const POSES=process.env.SIMCAP_POSES||'';
+if(POSES && (POSES!=='wide' || !BUILT)) throw Error('SIMCAP_POSES: wide, with SIMCAP_RIG=built');
 if(POL==='random' && !BUILT) throw Error('SIMCAP_POLARITY=random needs SIMCAP_RIG=built');
 export const {builtSession, stopAtPuck, seatPath, renderBuilt}=builtRig({polarity:POL, puck:REAL, setup:SETUP, without:WITHOUT, seat:SEAT, seatMap:SEATMAP});   // client/simcap/built.mjs
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
@@ -73,6 +78,16 @@ const VOCAB={open:[.05,.05,.05,.05,.05], fist:[.8,.95,.95,.95,.95], point:[.7,.0
 const VN=Object.keys(VOCAB);
 const TRANS=(()=>{ const r=rng(4242); return VN.map((a,i)=>{ const w=VN.map((b,j)=>i===j?0:(r()<.35?1+4*r():.05)); const z=w.reduce((s,v)=>s+v,0); return w.map(v=>v/z); }); })();
 
+/** one deliberate hand: 19 joint angles (SIMCAP_POSES=wide) */
+export function widePose(r, g){
+  const u=(a,b)=>a+(b-a)*r(), p=new Array(19).fill(0), spread=u(-1,1); let state='';
+  for(let k=0;k<4;k++){ const o=3+4*k;
+    if(!k || r()>.4){ const x=r(); state=x<.36?'out':x<.70?'in':'free'; }                       // else as its neighbour
+    const j=state==='out'?[u(-6,12),u(0,12),u(0,8)]:state==='in'?[u(62,90),u(80,110),u(35,68)]:[u(-5,85),u(5,100),u(5,60)];
+    j.forEach((v,i)=>p[o+i]=v); p[o+3]=clamp((state==='in'?.2:1)*spread*[-9,-3,5,12][k]+3*g(),-15,15); }
+  const x=r(), t=x<.3?[u(0,18),u(0,22),u(0,18)]:x<.5?[u(32,60),u(25,50),u(15,80)]:x<.75?[u(0,34),u(55,90),u(10,75)]:[u(0,60),u(0,90),u(0,80)];
+  return [...t, ...p.slice(3)];
+}
 /** a session's true poses: per-family target sequence, minimum-jerk transitions, holds; starts with 1 s open */
 function poses(s, family, seconds){
   const r=rng(s.seed*7919+11), g=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
@@ -83,13 +98,14 @@ function poses(s, family, seconds){
     return p.map((v,i)=>clamp(v,JOINTS[i].min,JOINTS[i].max)); };
   let flex=[...OPEN5], word=0;
   const target=()=>{
+    if(family==='wide') return widePose(r, g);
     if(family==='random') return randomPose(COUPLING[coupling], r, g);
     if(family==='sparse'){ const k=r()<.7?1:2, pick=[]; while(pick.length<k){ const i=Math.floor(5*r()); if(!pick.includes(i)) pick.push(i); }
       pick.forEach(i=>{ let v; do v=r(); while(Math.abs(v-flex[i])<.25); flex[i]=v; }); return shape(flex,nat,pick); }
     let u=r(), j=0; while(j<VN.length-1 && (u-=TRANS[word][j])>0) j++; word=j;
     return shape(VOCAB[VN[j]].map(v=>clamp(v+.05*g(),0,1)), nat);
   };
-  const dur=()=>family==='structured'?.3+.5*r():.4+.8*r(), hold=()=>family==='structured'?.2+1.3*r():(r()<.3?.3+.5*r():.15);
+  const held=family==='structured'||family==='wide', dur=()=>held?.3+.5*r():.4+.8*r(), hold=()=>held?.2+1.3*r():(r()<.3?.3+.5*r():.15);
   const open=synergy(OPEN5), N=Math.round(seconds*HZ), out=[];
   let t0=1, from=open, to=target(), d=dur(), h=hold();
   for(let k=0;k<N;k++){ const t=k/HZ; if(t<1){ out.push(open); continue; }
@@ -147,7 +163,7 @@ if(SPLIT==='null'){
   }
 } else {
   for(let i=first;i<first+count;i++){
-    const family=FAMILIES[i%3], s=BUILT?builtSession(seedOf(SPLIT,i)):singleSession(seedOf(SPLIT,i),{side:'dorsal', polarity:POL}), {poses:P0, coupling}=poses(s, family, SEC), P=BUILT?stopAtPuck(P0,s):P0, R=render(s,P);
+    const family=POSES&&i%2?'wide':FAMILIES[i%3], s=BUILT?builtSession(seedOf(SPLIT,i)):singleSession(seedOf(SPLIT,i),{side:'dorsal', polarity:POL}), {poses:P0, coupling}=poses(s, family, SEC), P=BUILT?stopAtPuck(P0,s):P0, R=render(s,P);
     Xs.push(R.X); Ys.push(R.Y); Vs.push(R.valid); meta.push({seed:s.seed, family, coupling, T:P.length, ...(BUILT?{polarity:s.mounts.map(m=>m.sign), spin:+s.built.spin.toFixed(1), tilt:+s.built.tilt.toFixed(1), ...(SETUP.length?{setup:s.built.setup}:{})}:{})}); if(BUILT) Rf.push(R.ref);
     if(SPLIT==='test' && !BUILT){ Bn.push(flat(b3(R.frames,s,false))); Be.push(flat(b3(R.frames,s,true))); }
   }
@@ -159,5 +175,5 @@ const tag=`${SPLIT}-${String(first).padStart(4,'0')}`;
 writeFileSync(`${OUT}/${tag}.X.f32`, cat(Xs)); writeFileSync(`${OUT}/${tag}.Y.f32`, cat(Ys)); writeFileSync(`${OUT}/${tag}.valid.u8`, cat(Vs));
 if(Rf.length) writeFileSync(`${OUT}/${tag}.ref14.f32`, cat(Rf));
 if(Bn.length){ writeFileSync(`${OUT}/${tag}.b3nominal.f32`, cat(Bn)); writeFileSync(`${OUT}/${tag}.b3exact.f32`, cat(Be)); }
-writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), ...(REAL?{puck:REAL}:{}), ...(SETUP.length?{setup:SETUP}:{}), ...(WITHOUT.length?{without:WITHOUT}:{}), ...(SEAT?{seat:SEAT}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
+writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), ...(REAL?{puck:REAL}:{}), ...(SETUP.length?{setup:SETUP}:{}), ...(WITHOUT.length?{without:WITHOUT}:{}), ...(SEAT?{seat:SEAT}:{}), ...(POSES?{poses:POSES}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
 console.log(tag, count, 'sessions', ((Date.now()-t0)/1000).toFixed(1)+'s');

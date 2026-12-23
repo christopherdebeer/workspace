@@ -68,7 +68,7 @@ function stopAtPuck(P, s){
 function seatPath(P, s, mode=SEAT){
   const {joints,open}=SEATMAP, {perDegree}=SEATMAP[s.built.setup.flip?'under':'outside'], amp=.5+rng(s.seed*141650963+11)(), Q=mode==='unrelated'?P.slice().reverse():P;
   const mm=(A,B)=>A.map(a=>[0,1,2].map(j=>a[0]*B[0][j]+a[1]*B[1][j]+a[2]*B[2][j])), T=A=>[0,1,2].map(i=>A.map(a=>a[i]));
-  const out=Q.map(q=>{ const v=perDegree.map(w=>amp*w.reduce((t,c,j)=>t+c*(q[joints[j]]-open[j]),0)), [a,b,g]=v.slice(3).map(d=>d*Math.PI/180);
+  const out=Q.map(q=>{ const v=perDegree.map(w=>amp*w.reduce((t,c,j)=>t+c*((joints[j]===1?Math.min(50,q[1]):q[joints[j]])-open[j]),0)), [a,b,g]=v.slice(3).map(d=>d*Math.PI/180);
     const X=[[1,0,0],[0,Math.cos(a),-Math.sin(a)],[0,Math.sin(a),Math.cos(a)]], Y=[[Math.cos(b),0,Math.sin(b)],[0,1,0],[-Math.sin(b),0,Math.cos(b)]], Z=[[Math.cos(g),-Math.sin(g),0],[Math.sin(g),Math.cos(g),0],[0,0,1]];
     return {shift:v.slice(0,3).map(x=>x/1000), R:mm(Z,mm(Y,X)), rate:[0,0,0]}; });
   for(let k=1;k<out.length;k++){ const M=mm(T(out[k].R),out[k-1].R), f=HZ/2*180/Math.PI; out[k].rate=[(M[1][2]-M[2][1])*f,(M[2][0]-M[0][2])*f,(M[0][1]-M[1][0])*f]; }   // imu.mjs's convention

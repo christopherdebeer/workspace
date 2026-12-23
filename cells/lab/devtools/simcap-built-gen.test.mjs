@@ -45,9 +45,16 @@ try {
   for (const k of ['pose', 'unrelated']) run(`${dir}/n-${k}`, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_SEAT: k});
   assert.throws(() => run(dir + '/x', {SIMCAP_POLARITY: 'aligned', SIMCAP_SEAT: 'pose'}));
   for (const k of ['pose', 'unrelated']) { const A = f32(`${dir}/n-${k}/train-0000.X.f32`); assert.ok(A.every(Number.isFinite)); assert.notDeepEqual(A, Q); assert.deepEqual(f32(`${dir}/n-${k}/train-0000.Y.f32`), f32(dir + '/r/train-0000.Y.f32')); }
+  // wide poses: every other session is a deliberate hand, the rest as before, and none of the scene's test poses is among them
+  run(`${dir}/wide`, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_POSES: 'wide'});
+  { const m = JSON.parse(readFileSync(`${dir}/wide/train-0000.json`, 'utf8')); assert.ok(m.sessions.every((q, i) => (q.family === 'wide') === (i % 2 === 1))); assert.equal(m.poses, 'wide');
+    const A = f32(`${dir}/wide/train-0000.X.f32`), n = A.length / m.sessions.length; assert.ok(A.every(Number.isFinite)); assert.deepEqual(A.slice(0, n), Q.slice(0, n)); assert.notDeepEqual(A.slice(n, 2 * n), Q.slice(n, 2 * n)); }
   process.argv.splice(2, 9, 'train', '0', '1', dir + '/none', '2');
   process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck, seedOf} = await import('./simcap-seqbench-gen.mjs');
   { const seen = new Set(); for (let i = 0; i < 50000; i++) seen.add(seedOf('train', i)); assert.equal(seen.size, 50000); for (const k of ['val', 'test', 'null']) for (let i = 0; i < 2000; i++) assert.ok(!seen.has(seedOf(k, i)), `${k} hand ${i} is also a training hand`); }
+  { const {widePose} = await import('./simcap-seqbench-gen.mjs'), {GESTURES} = await import('../client/simcap/gestures.mjs'), {JOINTS, THUMB} = await import('../client/simcap/pose.mjs'), {rng} = await import('../client/simcap/model.js');
+    const r = rng(3), g = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r());
+    for (let i = 0; i < 20000; i++) { const p = widePose(r, g); p.forEach((v, j) => assert.ok(v >= JOINTS[j].min && v <= (j === 1 ? THUMB.wrap.max : JOINTS[j].max), JOINTS[j].name)); assert.ok(GESTURES.every((q) => q[2].some((v, j) => Math.abs(v - p[j]) > 1))); } }
   const {synergy, handPose, clearance} = await import('../client/simcap/pose.mjs');
   for (let i = 0; i < 40; i++) {
     const s = builtSession(900000 + i), D = s.built.D, c = {...s.rig, mounts: s.mounts};

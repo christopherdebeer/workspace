@@ -46,10 +46,12 @@ export function synergy(q){
  *  thumb.cmc swings the metacarpal across the palm, thumb.opp lifts it out of the palm plane (palmar abduction) and
  *  turns the pad to face the fingers (pronation), and thumb.ip flexes the MCP and IP joints about that turned axis, so
  *  a closing thumb curls across the palm toward the little finger instead of straight into it. Authored from
- *  textbook proportions, not measured on the wearer. The ring sits on the proximal phalanx. */
+ *  textbook proportions, not measured on the wearer. The ring sits on the proximal phalanx.
+ *  Past 50° (its range in JOINTS, up to `wrap.max`) thumb.opp also bends the MCP joint by itself, which is what lays a thumb
+ *  across curled fingers (2026-12-23). Poses within the JOINTS range are unchanged by it. */
 export const ANATOMY = 'v2';
 export const THUMB = {cmc:[-.020,.010,.006], lengths:[.044,.033,.024],
-  swing:[40,-.55], abduction:[8,.6], pronation:[42,.6,.5], mcp:[.8,0],
+  swing:[40,-.55], abduction:[8,.6], pronation:[42,.6,.5], mcp:[.8,0], wrap:{from:50, max:90, mcp:1.5, abduction:1},
   // contact: the thumb's axis keeps `fingerGap` from the other fingers' axes and `palmGap` above the palm's bone plane
   // over the palm. Where the commanded pose would pass through them it rests against them instead: it moves along a
   // contact path that ends `swing` degrees further radial, `lift` degrees more palmar and with `reach` of its flexion.
@@ -73,14 +75,14 @@ function ring(i, start, tangent, len, normal, lateral, c){
 /** the v2 thumb: metacarpal direction and pad normal from thumb.cmc and thumb.opp, then two phalanges. `k` (0 … 1)
  *  moves it along the contact path: back toward the radial side, lifted palmward, flexion relaxed */
 export function thumbV2(pose, c, k=0, T=THUMB){
-  const C=T.contact, reach=1-k*(1-C.reach), lift=k*C.lift;
-  const swing=rad(T.swing[0]+T.swing[1]*pose[0]+k*C.swing), abd=rad(T.abduction[0]+T.abduction[1]*pose[1]+lift);
-  const pron=rad(T.pronation[0]+T.pronation[1]*pose[1]+T.pronation[2]*pose[0]);
+  const C=T.contact, reach=1-k*(1-C.reach), lift=k*C.lift, W=T.wrap, w=W?Math.max(0,pose[1]-W.from):0, opp=pose[1]-w;
+  const swing=rad(T.swing[0]+T.swing[1]*pose[0]+k*C.swing), abd=rad(T.abduction[0]+T.abduction[1]*opp+(w?W.abduction*w:0)+lift);
+  const pron=rad(T.pronation[0]+T.pronation[1]*opp+T.pronation[2]*pose[0]);
   const m=[-Math.sin(swing)*Math.cos(abd), Math.cos(swing)*Math.cos(abd), Math.sin(abd)];
   const n0=unit(sub([0,0,1],mul(m,m[2]))), toward=unit(cross(n0,m)).map((v,_,a)=>a[0]<0?-v:v);
   const n=add(mul(n0,Math.cos(pron)),mul(toward,Math.sin(pron))), axis=cross(m,n);
   const pts=[T.cmc, add(T.cmc,mul(m,T.lengths[0]))];
-  const mcp=T.mcp[0]*pose[0]+T.mcp[1]*pose[2], flex=[rad(mcp*reach), rad((mcp+pose[2])*reach)];
+  const mcp=T.mcp[0]*pose[0]+T.mcp[1]*pose[2]+(w?W.mcp*w:0), flex=[rad(mcp*reach), rad((mcp+pose[2])*reach)];
   // the ring on the proximal phalanx (0, the default) or the distal one (1: c.thumbRing 'distal', or mounts[0].segment)
   const seg=c.mounts?.[0]?.segment ?? (c.thumbRing==='distal'?1:0);
   if(seg!==0&&seg!==1) throw new RangeError("Invalid thumb ring segment");
