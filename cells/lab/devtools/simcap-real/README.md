@@ -20,3 +20,5 @@ python3 -I fit_run.py <raw>/GAMBIT/2025-12-31T14_06_18.270Z.json loose.json 16 l
 python3 -I streams.py <raw>/GAMBIT && python3 -I replay_models.py current && python3 -I replay_models.py aligned && python3 -I replay_score.py
 python3 -I wrist.py; python3 -I wristbend.py
 ```
+
+2026-12-23 little-finger note: see the header of `little-finger.mjs` (no recording needed).

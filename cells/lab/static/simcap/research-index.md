@@ -133,3 +133,5 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 23 December 2026 · [The device as built: a second sensor helps, hidden polarity costs a lot](/simcap/a/2026-12-23-built-v1.md) · [results](/simcap/a/2026-12-23-built-v1.json). Twelve models, three seeds: two sensors .100 against .117; a polarity the model is not told adds .045 and does not fade within a minute. All overfit.
 
 23 December 2026 · DRAFT · [Plan: three small bets towards a general model](/simcap/a/2026-12-23-general-model-plan.md).
+
+23 December 2026 · [The simulator cannot reproduce the real little-finger reading](/simcap/a/2026-12-23-little-finger.md). No simulated rig in 1 200 to 2 800 per setting gives the real little finger (3 294 µT) and the other four together, except .2 % in one setting. Parts moving between holds is the likeliest cause. The plan stops here for a decision.

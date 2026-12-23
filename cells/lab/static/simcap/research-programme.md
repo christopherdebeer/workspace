@@ -344,3 +344,8 @@ Decision: PROPOSED. Next: one documented recording; add wrist bend to the simula
 [Note](/simcap/a/2026-12-23-built-v1.md). Two sensors 14 mm apart: −.017 (aligned). Polarity hidden from the model: +.045, not recovered within a minute. Training is limited by data variety, not passes.
 
 Decision: PROPOSED. Two sensors, polarity fixed or told. Next: the [draft plan](/simcap/a/2026-12-23-general-model-plan.md), one bet at a time.
+
+## 23 December 2026 · R01 gate · Little finger
+[Note](/simcap/a/2026-12-23-little-finger.md). The reality check set before the next GPU run failed: at most .2 % of simulated rigs match all five fingers, against a mark of 1 %.
+
+Decision: STOPPED before bet 1, for the owner to decide.

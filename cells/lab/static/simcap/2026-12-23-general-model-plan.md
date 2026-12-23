@@ -1,6 +1,6 @@
 # DRAFT plan: three small bets towards a general model
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: DRAFT, nothing here has run. Replaces an earlier draft of this file (51 models, about $17), which varied everything and planned to analyse afterwards. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: DRAFT. The reality check has run and [failed](/simcap/a/2026-12-23-little-finger.md); no bet has run. Replaces an earlier draft of this file (51 models, about $17), which varied everything and planned to analyse afterwards. How to run: `devtools/simcap-training.md`.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we build or train next.
@@ -15,7 +15,7 @@
 - **More passes** on the same data do not help.
 
 ## Before any bet ($0)
-1. **Reality check.** Real little-finger readings reached about 3 400 µT; the simulator mostly gives under 400. Find which puck and ring positions reproduce it. If none do, stop: the simulator is wrong and no bet is worth running.
+1. **Reality check: FAILED, 23 December.** Real little-finger readings reached about 3 400 µT; the simulator mostly gives under 400. Find which puck and ring positions reproduce it. If none do, stop: the simulator is wrong and no bet is worth running.
 2. **Timing gaps** of about 100 ms in all training data, as the real puck has.
 3. **Final test set** of people and activities set aside, unused until the end.
 
