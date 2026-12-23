@@ -331,3 +331,8 @@ Decision: IMPLEMENTED (owner direction). Next: the owner tries the view on the i
 - **Correction:** the 1 469 µT thumb hold was misframed packets.
 
 Decision: PROPOSED. Next: one documented recording; add wrist bend to the simulator before choosing wrist hardware.
+
+## 23 December 2026 · The device as built: sensors and polarity
+[Note](/simcap/a/2026-12-23-built-v1.md). Two sensors 14 mm apart: −.017 (aligned). Polarity hidden from the model: +.045, not recovered within a minute. Training is limited by data variety, not passes.
+
+Decision: PROPOSED. Two sensors, polarity fixed or told. Next: the [draft general-model plan](/simcap/a/2026-12-23-general-model-plan.md), stage A.

@@ -1,11 +1,13 @@
 # DRAFT plan: one model that adapts to the rig, the wearer and the place
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: DRAFT, to be revised when the `built-v1` results are in. Nothing here has run. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: DRAFT, revised after the [`built-v1` results](/simcap/a/2026-12-23-built-v1.md). Stage 0 is done; stages A to C have not run. How to run: `devtools/simcap-training.md`.
 
 ## Question
 Can one model, told nothing about the set-up, work across Earth's fields, surroundings, magnet polarity, placement and everyday movement, and come close to a model trained for one set-up?
 
-It would adapt by itself: every training session has a different hidden set-up, so the network has to work it out from the stream. Earlier models already do some of this. Not knowing the rig cost .018 in the first 10 s and about .002 after 30 s ([rig-aware note](/simcap/a/2026-12-18-rig-aware.md)).
+**Stage 0 says not for polarity, so far:** a model not told the ring polarity is .045 worse, and does not catch up within a minute. The plan now gives the model the polarity, which is known when a device is built, and tests separately whether more data removes the need.
+
+The hope was that it would adapt by itself: every training session has a different hidden set-up, so the network has to work it out from the stream. Earlier models already do some of this. Not knowing the rig cost .018 in the first 10 s and about .002 after 30 s ([rig-aware note](/simcap/a/2026-12-18-rig-aware.md)).
 
 ## What varies per session
 
@@ -22,12 +24,12 @@ It would adapt by itself: every training session has a different hidden set-up, 
 
 | Stage | Question | Models | GPU h | Cost |
 |---|---|---|---|---|
-| 0. `built-v1` (running) | One or two sensors; the price of unknown polarity | 12 | 1.1 | ~$1.2 |
-| A. One variation at a time | What does each variation cost? Base, + Earth and surroundings, + placement, + motion and faults, all; one and two sensors; 3 seeds | 30 | 2.7 | ~$2.9 |
-| B. Data and size | All variations, equal training steps: 1 600, 6 400, 25 600 sessions; and a network twice as wide on the largest; 3 seeds | 12 | 6.9 | ~$7.6 |
+| 0. `built-v1` (done) | One or two sensors; the price of unknown polarity | 12 | 1.0 | ~$1.1 |
+| A. One variation at a time | Does telling the model the polarity remove its cost? What does each other variation cost? Base, polarity told, + Earth and surroundings, + placement, + motion and faults, all; two sensors, and one sensor for base and all; 3 seeds | 24 | 2.2 | ~$2.4 |
+| B. Data and size | All variations, equal training steps: 1 600, 6 400, 25 600 sessions; a network twice as wide on the largest; and hidden polarity on the largest; 3 seeds | 15 | 8.6 | ~$10 |
 | C. Final and specialists | The best recipe trained twice as long (3 seeds), against a specialist for each of 4 set-ups (3 seeds) | 15 | 4.5 | ~$4.5 |
 
-**A to C: about $15; allow $23.** Within Modal's $30 of monthly credit together with stage 0. Training time about 3.5 h at four GPUs at once. From the timing run: 0.2 s per step on an L4 (batch 192, 30 s crops), 1.45 CPU s per session, plus 30 % for the added variations; L4 $.000206/s, listed CPU and memory rates. The A–C estimates have not been measured.
+**A to C: about $17; allow $25.** Within Modal's $30 of monthly credit together with stage 0. Training time about 4 h at four GPUs at once. From the timing run: 0.2 s per step on an L4 (batch 192, 30 s crops), 1.45 CPU s per session, plus 30 % for the added variations; L4 $.000206/s, listed CPU and memory rates. The A–C estimates have not been measured.
 
 Stage B holds the number of steps equal so that more data is not confused with more training, which earlier comparisons mixed.
 
@@ -42,7 +44,7 @@ Every pass of every model logs training loss, validation loss, validation error 
 5. **Real recordings:** the labelled session as a sanity check only; it cannot rank models ([real-fit note](/simcap/a/2026-12-23-real-fit.md)).
 
 ## Decision points
-- **After 0:** if two sensors are no better, drop the two-sensor arms (half of stage A). If unknown polarity costs more than .010 with two sensors, keep polarity fixed by the hardware.
+- **After 0 (decided by the results):** two sensors are better by .017 to .018, so they stay. Unknown polarity costs .045, over the .010 limit, so polarity is fixed or told, not hidden.
 - **After A:** a variation that costs more than .020 gets its own model, or an input saying which set-up it is. The wrist is the likeliest: one finger gives 10–15 µT there.
 - **After B:** stop at the size where error stops falling.
 
