@@ -37,6 +37,10 @@ try {
   }
   assert.ok(used.some((q) => q.flip) && used.some((q) => !q.flip) && used.some((q) => q.gait) && used.some((q) => !q.gait));
   assert.throws(() => run(dir + '/x', {SIMCAP_POLARITY: 'aligned', SIMCAP_SETUP: 'earth'}));
+  // one property of the puck removed
+  for (const k of ['stalls', 'limit']) run(`${dir}/w-${k}`, {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_WITHOUT: k});
+  const W = f32(dir + '/w-stalls/train-0000.X.f32'); for (let k = 1; k < T; k++) assert.notEqual(row(W, k).join(), row(W, k - 1).join(), 'a stall left');
+  assert.ok(f32(dir + '/w-limit/train-0000.X.f32').every((v, i) => i % 10 !== 9 || v === 0), 'an overload left');
   process.argv.splice(2, 9, 'train', '0', '1', dir + '/none', '2');
   process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck} = await import('./simcap-seqbench-gen.mjs');
   const {synergy, handPose, clearance} = await import('../client/simcap/pose.mjs');

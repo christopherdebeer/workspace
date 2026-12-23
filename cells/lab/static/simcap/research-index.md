@@ -139,3 +139,5 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 23 December 2026 · [What is inside the puck matters: it stretches the field about 2.5 to 1](/simcap/a/2026-12-23-puck-internals.md). Measured in 12 real recordings, probably the steel coin cell. Ignored, it costs a one-sensor model .023 in simulation; a measured 3×3 correction removes it. It does not explain the little finger.
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
+
+23 December 2026 · [Bet 2: missed, and the puck is to blame, not the variety](/simcap/a/2026-12-23-setups-v1.md) · [results](/simcap/a/2026-12-23-setups-v1.json) · [plot](/simcap/a/2026-12-23-setups-v1.png). One sensor, everything varied: .142 (mark .1136). Set-up changes add .001; the real puck costs the rest. The real firmware freezes ~100 ms at each magnetometer reading.

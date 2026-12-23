@@ -359,3 +359,8 @@ Decision: PROPOSED. Add the calibration, the matrix and the case to the simulato
 [Note](/simcap/a/2026-12-23-variety-v1.md). One sensor on 6 400 sessions scores .1036 (.117 on 1 600; two sensors on 1 600: .100). Pass mark .105 met.
 
 Decision: stay with one sensor. Bet 2 waits for the owner.
+
+## 23 December 2026 · Bet 2 · One model for many set-ups
+[Note](/simcap/a/2026-12-23-setups-v1.md). .1419 against a mark of .1136: missed. Earth's field, metal, position, upside down and walking cost .001 together once trained on; the real puck is the cost. In real recordings the firmware freezes about 100 ms at each magnetometer reading.
+
+Decision: PROPOSED. Fix the firmware; bet 3 (no stalls) waits for the owner.

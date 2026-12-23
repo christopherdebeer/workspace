@@ -26,6 +26,8 @@
 //     flip    half the sessions: puck upside down between palm and strap. It is told, not hidden: the streams are turned back
 //             (gravity gives it away when a session starts palm up), so what changes is the chip's height and the steel's side
 //     motion  60 % of the sessions: walking, with arm swing (.8–1.1 Hz, 5–30°), turning, and 1–3 m/s² of shaking
+//   SIMCAP_WITHOUT=<some of steel,limit,stalls,offset,calibration> (with SIMCAP_PUCK=real): that property of the puck removed: no
+//     distortion, no sensor limit, no stalls, the chip in the middle, a perfect correction. Same draws otherwise. For diagnosis.
 import {writeFileSync, readFileSync, mkdirSync} from 'node:fs';
 import {rng} from '../client/simcap/model.js';
 import {measure} from '../client/simcap/physics.mjs';
@@ -43,6 +45,9 @@ const REAL=process.env.SIMCAP_PUCK||'';
 if(REAL && !(BUILT && ['real','uncorrected'].includes(REAL))) throw Error('SIMCAP_PUCK: real or uncorrected, with SIMCAP_RIG=built');
 const KINDS=['earth','metal','place','flip','motion'], SETUP=(e=>e==='all'?KINDS:e?e.split(','):[])(process.env.SIMCAP_SETUP||'');
 if(SETUP.length && (REAL!=='real' || SETUP.some(k=>!KINDS.includes(k)))) throw Error(`SIMCAP_SETUP: all, or some of ${KINDS}, with SIMCAP_PUCK=real`);
+const PARTS=['steel','limit','stalls','offset','calibration'], WITHOUT=(process.env.SIMCAP_WITHOUT||'').split(',').filter(Boolean), no=k=>WITHOUT.includes(k);
+if(WITHOUT.length && (REAL!=='real' || WITHOUT.some(k=>!PARTS.includes(k)))) throw Error(`SIMCAP_WITHOUT: some of ${PARTS}, with SIMCAP_PUCK=real`);
+const CELL=no('steel')?[[1,0,0],[0,1,0],[0,0,1]]:STEEL;
 if(POL==='random' && !BUILT) throw Error('SIMCAP_POLARITY=random needs SIMCAP_RIG=built');
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
 const all=JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url),'utf8')).poses;
@@ -109,8 +114,8 @@ export function builtSession(seed){
   const D=S.map(a=>[0,1,2].map(j=>a[0]*T[0][j]+a[1]*T[1][j]+a[2]*T[2][j]));
   let extra={};
   if(REAL){                                                   // its own draws, so the hand, rings and rotation match the plain built rig
-    const q=rng(seed*32452843+5), n=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,q())))*Math.cos(2*Math.PI*q()), [cx,cy]=PUCK_V21.chip.at;
-    const e=[0,1,2].map(i=>[0,1,2].map(j=>(i===j)+.05*n())), back=inv3(STEEL);
+    const q=rng(seed*32452843+5), n=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,q())))*Math.cos(2*Math.PI*q()), [cx,cy]=no('offset')?[0,0]:PUCK_V21.chip.at;
+    const e=[0,1,2].map(i=>[0,1,2].map(j=>(i===j)+(no('calibration')?0:.05)*n())), back=inv3(CELL);
     const K=PUCK_V21, lift=.004*q(), z=setup.flip?PALM+K.height-K.chip.z:.0185+K.chip.z;
     extra={centre:[site[0],site[1],z+lift], top:setup.flip?K.chip.z+STRAP:PUCK.top, fix:e.map(row=>[0,1,2].map(j=>row[0]*back[0][j]+row[1]*back[1][j]+row[2]*back[2][j]))};
     extra.centre.forEach((v,j)=>{ site[j]=v+D[0][j]*cx+(setup.flip?-1:1)*D[1][j]*cy; });
@@ -166,13 +171,14 @@ function renderBuilt(s, P, c, att, ins, nr){
     // under 6 mm no field model applies (seen once in some thousands of sessions): the last reading is held, also not scored
     const sample=gap<=.00601?{fingers:handPose(pose,c), field:last}:fieldAt(pose,sites,near?{...c,field:'point'}:c,ambient(k));
     last=sample.field;
-    const m=measure(sample.field.map((f,i)=>(REAL?mulMV(STEEL,F(mv(D,f))):mv(D,f)).map((v,j)=>v*s.sensors[i].gain[j]+s.sensors[i].offset[j])),s.rig.noise,nr);
+    const sense=(B,noise,q)=>no('limit')?measure(B.map(()=>[0,0,0]),noise,q).map((e,i)=>({uT:e.uT.map((v,j)=>v+B[i][j]),rail:false})):measure(B,noise,q);
+    const m=sense(sample.field.map((f,i)=>(REAL?mulMV(CELL,F(mv(D,f))):mv(D,f)).map((v,j)=>v*s.sensors[i].gain[j]+s.sensors[i].offset[j])),s.rig.noise,nr);
     if(REAL==='real') for(const x of m) x.uT=F(mulMV(s.built.fix,x.uT));
     X.set([...m[0].uT, ...mv(D,ins[k].gyro), ...mv(D,ins[k].accel), m[0].rail?1:0], k*NIN); ref.set(m[1].uT, k*3);
     Y.set([...fingerFlexion(pose), ...pose, ...sample.fingers.flatMap(f=>f.pts.at(-1).map(v=>v*1000))], k*NOUT);
     valid[k]=near?0:1;          // a railed axis is what the device sees when worn: kept, and flagged in the input
   });
-  if(REAL){ const g=rng(s.seed*49979687+3);                  // the stream stalls: the last sample repeats for 2–4 frames
+  if(REAL && !no('stalls')){ const g=rng(s.seed*49979687+3);                  // the stream stalls: the last sample repeats for 2–4 frames
     for(let k=1;k<N;k++) if(g()<.04){ const n=2+Math.floor(3*g()); for(let j=0;j<n&&k+j<N;j++){ X.copyWithin((k+j)*NIN,(k-1)*NIN,k*NIN); ref.copyWithin((k+j)*3,(k-1)*3,k*3); } k+=n; } }
   return {X, Y, valid, ref, frames:[], c};
 }
@@ -216,5 +222,5 @@ const tag=`${SPLIT}-${String(first).padStart(4,'0')}`;
 writeFileSync(`${OUT}/${tag}.X.f32`, cat(Xs)); writeFileSync(`${OUT}/${tag}.Y.f32`, cat(Ys)); writeFileSync(`${OUT}/${tag}.valid.u8`, cat(Vs));
 if(Rf.length) writeFileSync(`${OUT}/${tag}.ref14.f32`, cat(Rf));
 if(Bn.length){ writeFileSync(`${OUT}/${tag}.b3nominal.f32`, cat(Bn)); writeFileSync(`${OUT}/${tag}.b3exact.f32`, cat(Be)); }
-writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), ...(REAL?{puck:REAL}:{}), ...(SETUP.length?{setup:SETUP}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
+writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), ...(REAL?{puck:REAL}:{}), ...(SETUP.length?{setup:SETUP}:{}), ...(WITHOUT.length?{without:WITHOUT}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
 console.log(tag, count, 'sessions', ((Date.now()-t0)/1000).toFixed(1)+'s');

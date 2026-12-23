@@ -1,6 +1,6 @@
 # DRAFT plan: one sensor, small bets
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 approved. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 missed ([.1419](/simcap/a/2026-12-23-setups-v1.md)); bet 3 is DRAFT. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
@@ -52,6 +52,19 @@ Approved by the owner 23 December. Written before any bet 2 result was seen.
 | Over .125 | Too much for one model of this size and data. Narrow the set-ups |
 
 A miss would not prove that generality is the cause. A set-up can be harder in itself, such as an upside-down puck further from the rings. Only a specialist model for that set-up would tell the two apart.
+
+**Result: .1419, missed.** The set-up changes cost .001 together; the puck itself is the cost, and its data stalls come from the firmware.
+
+## Bet 3 (DRAFT, not approved): does fixing the firmware bring the precision back?
+- **Run:** bet 2 exactly, without the stalls (`"without": "stalls"`), as if the puck streamed steadily. Two seeds. About $0.40.
+- **Why:** the stalls are the only costly part of the puck that software can remove. The answer says whether the firmware fix is worth building the rest on.
+- **Prediction:** .125 to .135 on the mixed test without stalls.
+
+| Mixed test, no stalls | Then |
+|---|---|
+| .120 or less | Stalls were most of the loss. Fix the firmware; next, real recordings |
+| .120 to .134 | Part of it. Fix the firmware, then the chip: a fixed way to wear the puck, or tell the model where the chip points |
+| Over .134 | Stalls were not the limit. The off-centre chip or the model's size is next |
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.

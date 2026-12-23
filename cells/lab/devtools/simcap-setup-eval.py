@@ -3,14 +3,17 @@
 python3 devtools/simcap-setup-eval.py DATA_DIR OUT.json LABEL=model.pt[,model.pt] [LABEL=...]     (needs numpy, torch, node)
 
 Tests, 240 sessions each, the same hands and intended motion: plain (built-v1's own test), puck (the real puck), puck plus one of earth, metal,
-place, flip, motion, and all of them. Data is made on first use. Median flexion error over the frames the trainer scores; per
+place, flip, motion, and all of them; and the real puck without one of its properties (no-*).
+TESTS=a,b in the environment runs only those. Data is made on first use. Median flexion error over the frames the trainer scores; per
 session it is averaged over a label's models, and intervals are bootstraps over sessions.
 """
 import glob, importlib.util, json, os, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); spec = importlib.util.spec_from_file_location('run', f'{HERE}/simcap-built-run.py'); R = importlib.util.module_from_spec(spec); spec.loader.exec_module(R)
-TESTS = {'plain': {}, 'puck': {'puck': 'real'}, **{k: {'puck': 'real', 'setup': k} for k in ('earth', 'metal', 'place', 'flip', 'motion', 'all')}}
+TESTS = {'plain': {}, 'puck': {'puck': 'real'}, **{k: {'puck': 'real', 'setup': k} for k in ('earth', 'metal', 'place', 'flip', 'motion', 'all')},
+         **{f'no-{k}': {'puck': 'real', 'without': k} for k in ('steel', 'limit', 'stalls', 'offset', 'calibration')}}
+if os.environ.get('TESTS'): TESTS = {k: TESTS[k] for k in os.environ['TESTS'].split(',')}
 
 def data(root, name, workers=4):
     job = {'sessions': {'test': 240}, 'seconds': 60, **TESTS[name]}; d = f"{root}/{R.data_key(job, 'aligned')}"
