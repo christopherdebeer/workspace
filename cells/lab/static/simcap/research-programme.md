@@ -349,3 +349,8 @@ Decision: PROPOSED. Two sensors, polarity fixed or told. Next: the [draft plan](
 [Note](/simcap/a/2026-12-23-little-finger.md). The reality check set before the next GPU run failed: at most .2 % of simulated rigs match all five fingers, against a mark of 1 %.
 
 Decision: STOPPED before bet 1, for the owner to decide.
+
+## 23 December 2026 · R01 · Puck internals, and one sensor
+[Note](/simcap/a/2026-12-23-puck-internals.md). The real puck stretches a uniform field about 2.5 : 1; a turn-it-over calibration corrects it. Owner direction: one sensor preferred; the GAMBIT recordings are informative, not ground truth.
+
+Decision: PROPOSED. Add the calibration, the matrix and the case to the simulator and the scene. Next: bet 1 of the [draft plan](/simcap/a/2026-12-23-general-model-plan.md).

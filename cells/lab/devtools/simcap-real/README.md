@@ -22,3 +22,5 @@ python3 -I wrist.py; python3 -I wristbend.py
 ```
 
 2026-12-23 little-finger note: see the header of `little-finger.mjs` (no recording needed).
+
+2026-12-23 puck-internals note: `python3 -I puck_steel.py <raw>/GAMBIT matrix.json`.
