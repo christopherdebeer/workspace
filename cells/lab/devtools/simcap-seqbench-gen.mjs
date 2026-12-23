@@ -15,7 +15,7 @@
 //   the most that fits in the 35 mm puck, for the trainer's SIMCAP_EXTRA=ref14, so one and two sensors train on the same sessions.
 //   SIMCAP_POLARITY=random draws each ring's sign per session. No physics-filter baseline (it assumes a known mount).
 //   SIMCAP_PUCK=real (2026-12-23, with SIMCAP_RIG=built): the puck of client/simcap/puck.mjs. Its case stops the fingers, the
-//   chip sits up to 8 mm off its axis, the steel cell distorts the field before the sensor's limit applies, the reading is
+//   chip sits 12 mm off its axis, the steel cell distorts the field before the sensor's limit applies, the reading is
 //   then corrected with a turn-it-over calibration that is off by about 5 %, and all streams freeze for ~100 ms about once a second.
 //   SIMCAP_PUCK=uncorrected: the same without the correction.
 import {writeFileSync, readFileSync, mkdirSync} from 'node:fs';
@@ -87,12 +87,14 @@ export function builtSession(seed){
   const D=S.map(a=>[0,1,2].map(j=>a[0]*T[0][j]+a[1]*T[1][j]+a[2]*T[2][j]));
   let extra={};
   if(REAL){                                                   // its own draws, so the hand, rings and rotation match the plain built rig
-    const q=rng(seed*32452843+5), n=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,q())))*Math.cos(2*Math.PI*q()), a=2*Math.PI*q(), d=PUCK_V21.chip.offset*Math.sqrt(q());
+    const q=rng(seed*32452843+5), n=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,q())))*Math.cos(2*Math.PI*q()), [cx,cy]=PUCK_V21.chip.at;
     const e=[0,1,2].map(i=>[0,1,2].map(j=>(i===j)+.05*n())), back=inv3(STEEL);
     extra={centre:[site[0],site[1],.0185+PUCK_V21.chip.z+.004*q()], fix:e.map(row=>[0,1,2].map(j=>row[0]*back[0][j]+row[1]*back[1][j]+row[2]*back[2][j]))};
-    const c0=extra.centre; site[0]=c0[0]+d*Math.cos(a); site[1]=c0[1]+d*Math.sin(a); site[2]=c0[2];
+    extra.centre.forEach((v,j)=>{ site[j]=v+D[0][j]*cx+D[1][j]*cy; });
   }
-  const sites=[site, site.map((v,j)=>v+.014*D[0][j])];       // the second sensor is 14 mm along the device's own x
+  // the second sensor is 14 mm along the device's own x; on the real board, 14 mm from the chip towards the middle
+  const far=REAL?(l=>[-PUCK_V21.chip.at[0]/l,-PUCK_V21.chip.at[1]/l])(Math.hypot(...PUCK_V21.chip.at)):[1,0];
+  const sites=[site, site.map((v,j)=>v+.014*(far[1]?far[0]*D[0][j]+far[1]*D[1][j]:D[0][j]))];
   const sensors=sites.map(()=>({offset:[u(60),u(60),u(60)], gain:[1+u(.02),1+u(.02),1+u(.02)]}));
   return {...s, built:{D, sites, spin:spin*180/Math.PI, tilt:til*180/Math.PI, ...extra}, sensors};
 }

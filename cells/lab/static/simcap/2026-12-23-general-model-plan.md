@@ -1,6 +1,6 @@
 # DRAFT plan: one sensor, small bets
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 started 23 December (`devtools/simcap-jobs/variety-v1.json`); the rest is DRAFT. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); the rest is DRAFT. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
@@ -24,6 +24,8 @@
 | .105 or less | Stay with one sensor; bet 2 |
 | .105 to .112 | Variety helps but is not enough alone: price 16 times the data |
 | Over .112 | Variety is not the limit; one sensor costs about .017, and the owner chooses |
+
+**Result: .1036, passed.** Go to bet 2.
 
 ## Bet 2: can one model cover many set-ups?
 Only after bet 1, on its recipe. The real puck (case, steel left over after calibration, 100 ms timing gaps), Earth's field 22–67 µT, nearby metal, puck position, inverted puck, walking and arm swing, all varied together. About $0.30. **Pass:** within .010 of bet 1. The same models are scored on tests that each change one thing, so a failure shows its cause without more training.

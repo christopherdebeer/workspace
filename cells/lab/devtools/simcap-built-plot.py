@@ -30,7 +30,7 @@ for c, p in enumerate(pols):
         if 'train_median' in L[0][0]: ax[1, c].plot(x, np.mean([[e['train_median'] for e in l] for l in L], 0), color=COL[n], lw=1.6, ls=(0, (4, 2)), label=NAME[n] + ' (training)')
     ax[0, c].set_title(f'{p.capitalize()} polarity'); ax[1, c].set_xlabel('pass through the training data'); ax[1, c].xaxis.set_major_locator(MaxNLocator(integer=True))
 for r in (0, 1):
-    v = np.concatenate([[e[('train_loss', 'val_median')[r]] for e in l][min(1, len(l) - 1):] for l in log.values()]); pad = .06 * (v.max() - v.min() + 1e-6); ax[r, 0].set_ylim(v.min() - pad, v.max() + pad)
+    v = np.concatenate([[e[k] for e in l][min(1, len(l) - 1):] for l in log.values() for k in (('train_loss',), ('val_median', 'train_median'))[r] if k in l[0]]); pad = .06 * (v.max() - v.min() + 1e-6); ax[r, 0].set_ylim(v.min() - pad, v.max() + pad)
 ax[0, 0].set_ylabel('training loss'); ax[1, 0].set_ylabel('median flexion error, validation'); ax[0, 0].legend(); ax[1, 0].legend()
 fig.text(0, -.02, 'Bold: mean over seeds. Thin: each seed. Dots: the pass whose weights were kept (lowest validation error).', color=INK2, fontsize=9.5); fig.tight_layout(); save(fig, 'curves.png')
 

@@ -354,3 +354,8 @@ Decision: STOPPED before bet 1, for the owner to decide.
 [Note](/simcap/a/2026-12-23-puck-internals.md). The real puck stretches a uniform field about 2.5 : 1; a turn-it-over calibration corrects it. Owner direction: one sensor preferred; the GAMBIT recordings are informative, not ground truth.
 
 Decision: PROPOSED. Add the calibration, the matrix and the case to the simulator and the scene. Next: bet 1 of the [draft plan](/simcap/a/2026-12-23-general-model-plan.md).
+
+## 23 December 2026 · Bet 1 · Variety against a second sensor
+[Note](/simcap/a/2026-12-23-variety-v1.md). One sensor on 6 400 sessions scores .1036 (.117 on 1 600; two sensors on 1 600: .100). Pass mark .105 met.
+
+Decision: stay with one sensor. Bet 2 waits for the owner.

@@ -453,7 +453,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   function upload(s, plant, solved) {
     s.plant = plant;
     if (!plant) { s.count = 0; return; }
-    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, surface:s.surface, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, ranges });   // (a ghost needs less: about half the time)
+    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, surface:s.surface, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, open: st.xray && !solved, ranges });   // (a ghost needs less: about half the time)
     s.caps = handCapsules(plant, { forearm: true }).subarray(0, MAXC > 1 ? 8 * MAXC : 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,s.surfaceBuffer);
@@ -593,24 +593,27 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     if (flags.length) { g.fillStyle = '#ffc28c'; g.font = `${11 * st.dpr}px ui-monospace,monospace`; g.fillText(`visual proxy fit: ${flags.length} possible overlap${flags.length > 1 ? 's' : ''}`, fr[0].x + 12 * st.dpr, fr[0].y + fr[0].h - 12 * st.dpr); }
   }
 
-  // The puck's inside, base to top: steel cell, board, magnetometer (puck.mjs). The chip is drawn at its estimated height,
-  // with the area it may lie in dotted, and a thin line to A, where this view's simulation puts the sensor.
+  // Names for the open puck's parts (the mesh is hand-render's openPuck), the case as an outline where the cover was,
+  // and a thin line from the magnetometer to A, where this view's simulation puts the sensor.
   function puckInside(g, pr, site) {
-    const s = st.dpr, e = prototypeEnvelope(site), [x, y, z0] = e.center, K = PUCK_V21;
-    const loop = (R, h) => { g.beginPath(); for (let k = 0; k <= 48; k++) { const a = k / 48 * TAU, q = pr([x + R * Math.cos(a), y + R * Math.sin(a), z0 + h]); if (k) g.lineTo(...q); else g.moveTo(...q); } };
-    const disc = (R, a, b, fill, line) => { for (let k = 0; k <= 6; k++) { loop(R, a + (b - a) * k / 6); g.fillStyle = fill; g.fill(); } g.strokeStyle = line; g.lineWidth = 1.2 * s; g.setLineDash([]); for (const h of [a, b]) { loop(R, h); g.stroke(); } };
-    g.save(); g.setLineDash([]); g.lineWidth = 1 * s; g.strokeStyle = 'rgba(255,255,255,.45)'; for (const h of [.24, .74]) { loop(e.radius, h * e.height); g.stroke(); }
-    disc(K.cell.radius, K.cell.z0, K.cell.z1, 'rgba(50,60,72,.22)', '#2f3a46');
-    disc(K.board.radius, K.board.z0, K.board.z1, 'rgba(70,150,105,.08)', '#6fbf92');
-    loop(K.chip.offset, K.chip.z); g.setLineDash([2 * s, 3 * s]); g.strokeStyle = '#7ae8e4'; g.stroke(); g.setLineDash([]);
-    const c = pr([x, y, z0 + K.chip.z]), a = pr(site); g.strokeStyle = 'rgba(122,232,228,.6)'; g.beginPath(); g.moveTo(...c); g.lineTo(...a); g.stroke();
-    g.fillStyle = '#7ae8e4'; g.fillRect(c[0] - 3 * s, c[1] - 3 * s, 6 * s, 6 * s);
-    // labels in a column beside the case, in the order the parts are stacked
-    const edge = []; for (const h of [0, e.height]) for (let k = 0; k < 24; k++) edge.push(pr([x + e.radius * Math.cos(k / 24 * TAU), y + e.radius * Math.sin(k / 24 * TAU), z0 + h]));
-    const ex = edge.map((q) => q[0]), left = a[0] > Math.max(...ex), lx = left ? Math.min(...ex) - 12 * s : Math.max(...ex) + 12 * s, rows = [['magnetometer (est.)', '#7ae8e4', K.chip.z, 0], ['board', '#6fbf92', K.board.z1, K.board.radius], ['steel coin cell', '#c3ccd4', (K.cell.z0 + K.cell.z1) / 2, K.cell.radius]];
-    g.font = `${11 * s}px ui-monospace,monospace`; g.textAlign = 'left'; g.textBaseline = 'middle';
-    rows.forEach(([t, col, h, R], i) => { const ly = c[1] + (i - 1) * 16 * s; let q = pr([x, y, z0 + h]); if (R) for (let k = 0; k < 24; k++) { const w = pr([x + R * Math.cos(k / 24 * TAU), y + R * Math.sin(k / 24 * TAU), z0 + h]); if (left ? w[0] < q[0] : w[0] > q[0]) q = w; }
-      g.strokeStyle = col; g.lineWidth = .8 * s; g.beginPath(); g.moveTo(...q); g.lineTo(lx, ly); g.stroke(); const w = g.measureText(t).width, tx = left ? lx - w - 5 * s : lx; g.fillStyle = 'rgba(12,18,20,.72)'; g.fillRect(tx, ly - 7.5 * s, w + 5 * s, 15 * s); g.fillStyle = col; g.fillText(t, tx + 2.5 * s, ly); });
+    const s = st.dpr, e = prototypeEnvelope(site), [x, y, z0] = e.center, K = PUCK_V21, at = (p, h) => pr([x + p[0], y + p[1], z0 + h]);
+    const rim = (R, h) => { const o = []; for (let k = 0; k <= 48; k++) o.push(at([R * Math.cos(k / 48 * TAU), R * Math.sin(k / 48 * TAU)], h)); return o; };
+    const line = (o, col, w, dash = []) => { g.beginPath(); o.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = col; g.lineWidth = w * s; g.setLineDash(dash.map((v) => v * s)); g.stroke(); g.setLineDash([]); };
+    g.save(); for (const h of [.24, .74]) line(rim(e.radius, h * e.height), 'rgba(255,255,255,.4)', 1);
+    line(rim(K.cell.radius, (K.cell.z0 + K.cell.z1) / 2), 'rgba(150,170,190,.75)', 1, [3, 3]);
+    const c = at(K.chip.at, K.chip.z + .0005), a = pr(site); line([c, a], 'rgba(122,232,228,.6)', 1);
+    g.strokeStyle = '#7ae8e4'; g.lineWidth = 1.4 * s; g.beginPath(); g.arc(...c, 5 * s, 0, TAU); g.stroke();
+    // (names only while the board faces the viewer: seen from the edge or behind they would point at nothing visible)
+    const face = rim(e.radius, e.height), wide = Math.max(...face.map((q) => Math.hypot(q[0] - face[0][0], q[1] - face[0][1])), Math.hypot(face[12][0] - face[36][0], face[12][1] - face[36][1]));
+    const area = -face.reduce((t, q, k) => { const n = face[(k + 1) % face.length]; return t + q[0] * n[1] - n[0] * q[1]; }, 0) / 2;
+    if (area < .3 * Math.PI * wide * wide / 4) { g.restore(); return; }
+    // the names in a column beside the case, top to bottom as the parts lie on screen
+    const ex = [...rim(e.radius, 0), ...rim(e.radius, e.height)].map((q) => q[0]), left = a[0] > Math.max(...ex), lx = left ? Math.min(...ex) - 12 * s : Math.max(...ex) + 12 * s;
+    const cell = rim(K.cell.radius, (K.cell.z0 + K.cell.z1) / 2).reduce((p, q) => (left ? q[0] < p[0] : q[0] > p[0]) ? q : p);
+    const rows = [['magnetometer', '#7ae8e4', c], ['accelerometer + gyro', '#e8d9a8', at(K.imu.at, K.imu.z)], ['radio + processor', '#d8b974', at(K.radio.at, K.radio.z)], ['steel coin cell', '#b9c6d2', cell]].sort((p, q) => p[2][1] - q[2][1]);
+    const mid = pr([x, y, z0 + e.height / 2])[1]; g.font = `${11 * s}px ui-monospace,monospace`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    rows.forEach(([t, col, q], i) => { const ly = mid + (i - 1.5) * 17 * s, w = g.measureText(t).width, tx = left ? lx - w - 5 * s : lx; line([q, [lx, ly]], col, .9);
+      g.fillStyle = 'rgba(12,18,20,.76)'; g.fillRect(tx, ly - 7.5 * s, w + 5 * s, 15 * s); g.fillStyle = col; g.fillText(t, tx + 2.5 * s, ly); });
     g.restore();
   }
 
@@ -693,7 +696,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
       st.dirty = true;
     },
     compare(mode) { const was = st.compare; st.compare = mode; if ((was === 'ghost') !== (mode === 'ghost')) upload(est, est.plant, true); st.dirty = true; },
-    xray(on) { st.xray = on; st.dirty = true; },
+    xray(on) { st.xray = on; upload(truth, truth.plant, false); st.dirty = true; },   // (X-ray takes the puck's cover off)
     /** wrist attitudes (hand-from-world 3×3, or null): the gizmo shows them; `label` says what the estimate is,
      *  `note` why there is none. The estimate's hand is drawn at the truth's attitude when it has none of its own. */
     attitude({ truth: t = null, estimate: e = null, label = '', note = '' } = {}) { st.att = { truth: t, estimate: e, label, note }; st.dirty = true; },

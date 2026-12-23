@@ -19,6 +19,12 @@ const yawWorld = (d) => { const a = d * Math.PI / 180; return [[Math.cos(a), Mat
  *  earthFrom(R, d) = R·yawWorld(d)·Earth, so R·yawWorld(d) is the estimated hand-from-world rotation */
 export const headingCorrected = (R, d) => mm(R, yawWorld(d));
 
+/** the heading correction d that brings an IMU filter's R closest to attitude Rt: what setting the heading once does
+ *  (Rt = R·yawWorld(d) when the two differ in heading alone) */
+export function headingOffset(R, Rt) {
+  const Q = mm(tr(R), Rt); return deg(Math.atan2(Q[0][1] - Q[1][0], Q[0][0] + Q[1][1]));
+}
+
 /** display-from-hand rotation for the stage's world frame: display x east, y up, z south (so the stage's orbit, whose
  *  up is +y, keeps the world's vertical up and the home camera looks north) */
 export function displayFromHand(R) {

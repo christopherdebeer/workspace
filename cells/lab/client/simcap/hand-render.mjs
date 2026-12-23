@@ -1,4 +1,4 @@
-import {PUCK_V21} from './puck.mjs';
+import {PUCK_V21, PARTS, PADS} from './puck.mjs';
 // SIMCAP display-only anatomical skin and hardware. All positions in metres.
 // Consumes the plant's actual pts, marker centre/axis/lateral and sites; never changes them.
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
@@ -560,7 +560,25 @@ function cube(dst,p,size,col,mat=2){
 // simulated sensor stays at plant.sites[0]; X-ray shows it, and the puck's own cell, board and estimated chip height.
 const STRAP_TOP=.0185;
 export function prototypeEnvelope(site){const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015,STRAP_TOP)],radius:PUCK_V21.radius,height:PUCK_V21.height};}
-function prototype(dst,site){
+// The puck with its cover off: base tray, coin cell, board and its parts, each where it sits in the closed case.
+function openPuck(dst,[px,py,pz]){
+  const K=PUCK_V21,dark=[.10,.10,.11],white=[.90,.91,.89],gold=[.80,.62,.32],
+    KIND={module:[[.05,.20,.30],4],shield:[[.72,.62,.42],2],aerial:[[.88,.87,.80],4],chip:[[.07,.07,.08],4],led:[[.86,.85,.70],4],cap:[[.55,.47,.38],4]};
+  const ring=(r0,z0,r1,z1,n0,n1,col,mat,x=0,y=0,N=48)=>{for(let k=0;k<N;k++){const at=(j,r,z)=>[px+x+r*Math.cos(TAU*j/N),py+y+r*Math.sin(TAU*j/N),pz+z],nn=j=>unit([Math.cos(TAU*j/N)*n0,Math.sin(TAU*j/N)*n0,n1]);
+    quad(dst,at(k,r0,z0),at(k+1,r0,z0),at(k+1,r1,z1),at(k,r1,z1),nn(k),nn(k+1),nn(k+1),nn(k),col,mat);}};
+  const drum=(R,z0,z1,col,mat,x=0,y=0,N=48)=>{ring(R,z0,R,z1,1,0,col,mat,x,y,N);ring(0,z1,R,z1,0,1,col,mat,x,y,N);ring(0,z0,R,z0,0,-1,col,mat,x,y,N);};
+  const box=(x,y,w,d,z0,z1,col,mat)=>cube(dst,[px+x/1000,py+y/1000,pz+(z0+z1)/2],[w/1000,d/1000,z1-z0],col,mat);
+  drum(.0170,0,.0010,dark,4);ring(.0170,.0010,.0172,.0060,1,0,dark,4);ring(.0157,.0010,.0157,.0060,-1,0,dark,4);ring(.0157,.0060,.0172,.0060,0,1,dark,4);
+  const c=K.cell;drum(c.radius,c.z0,c.z1-.0004,metal,2);drum(c.radius-.0014,c.z1-.0004,c.z1,metal,2);
+  const b=K.board;drum(b.radius,b.z0,b.z1,white,4);
+  for(const [x,y] of PADS){ring(.0003,b.z1+.00004,.0008,b.z1+.00004,0,1,gold,2,x/1000,y/1000,14);ring(0,b.z1+.00004,.0003,b.z1+.00004,0,1,dark,4,x/1000,y/1000,10);}
+  for(const [x,y,w,d,h,kind] of PARTS){const [col,mat]=KIND[kind],top=b.z1+h/1000;
+    if(kind==='cap'||kind==='led'){const long=w>=d,e=.24*(long?w:d),q=long?(w-e)/2:(d-e)/2;box(x,y,long?w-2*e:w,long?d:d-2*e,b.z1,top,col,mat);for(const s of [-1,1])box(x+(long?s*q:0),y+(long?0:s*q),long?e:w,long?d:e,b.z1,top+.00003,metal,2);}
+    else box(x,y,w,d,kind==='shield'||kind==='aerial'?b.z1+.0008:b.z1,top,col,mat);
+    if(kind==='chip')for(let k=0;k<4;k++)for(const s of [-1,1])box(x+s*(w/2+.12),y+(k-1.5)*d/4.6,.3,d/9,b.z1,b.z1+.0002,metal,2);
+    if(kind==='module')for(let k=0;k<13;k++){for(const s of [-1,1])box(x-w/2+2.2+k*.82,y+s*(d/2-.25),.42,.7,top,top+.00006,gold,2);if(k<11)box(x-w/2+.3,y-d/2+1.2+k*.8,.7,.42,top,top+.00006,gold,2);}}
+}
+function prototype(dst,site,open=false){
   const centerY=site[1],xs=[1,0,0],ys=[0,1,0],zs=[0,0,1];
   const along=unit([.32,1,0]);
   // Strap wrapped around an elliptical palm section; slightly raised edges for textile thickness.
@@ -591,6 +609,7 @@ function prototype(dst,site){
   }
   // Softly rounded white enclosure is offset from the active sensing point, rather than moving it.
   const p=prototypeEnvelope(site).center;
+  if(open){openPuck(dst,p);return;}
   const kr=PUCK_V21.radius/.017,kz=PUCK_V21.height/.01055;
   const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0079,.0169],[.0100,.01445],[.01015,.01405],[.01040,.009],[.01055,0]].map(([z,q])=>[z*kz,q*kr]);
   for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
@@ -676,7 +695,7 @@ function sculptMcp(a,start,end){
     a[i+3]=nx*inv;a[i+4]=ny*inv;a[i+5]=nz*inv;
   }
 }
-export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null,forearm=false,surface=null}={}){
+export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null,forearm=false,surface=null,open=false}={}){
   const out={surface,data:buffer||new Float32Array(1400000),offset:0},col=solved?estimate:skin;
   const joined=forearm&&plant.fingers.length===5;
   let openings;
@@ -690,7 +709,7 @@ export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototype
   if(!joined)palmWebs(out,plant.fingers,col);if(ranges)ranges.palm=[0,out.offset];
   plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(ranges)ranges[i]=[a,out.offset];});
   if(ranges)ranges.hardware=[out.offset,out.offset];
-  if(hardware){const sites=plant.sites||[];copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,sites]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0]);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});}
+  if(hardware){const sites=plant.sites||[];copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,sites,open]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0],open&&sites.length===1);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});}
   if(ranges)ranges.hardware[1]=out.offset;
   if(out.offset>out.data.length)throw Error('Hand mesh capacity exceeded');return out.data.subarray(0,out.offset);
 }

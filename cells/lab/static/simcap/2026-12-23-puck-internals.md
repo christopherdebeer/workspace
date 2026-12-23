@@ -31,10 +31,16 @@ Median flexion error, `built-v1` aligned models on 120 test sessions, with this 
 | Part | Model it? |
 |---|---|
 | Steel cell, as one 3×3 matrix | yes: large, measured, cheap |
-| Chip's place in the puck | yes, as an unknown up to 8 mm; the exact place is not published |
+| Chip's place in the puck | yes: 12 mm off the axis, near the board's edge (see below) |
 | Case size and height above the palm | yes; ours is 35 mm across and the chip 9 mm below the top |
 | Other board parts | no evidence yet that they matter beyond the matrix |
 | Puck inverted | as a separate set-up: the cell would lie between chip and fingers. Current models allow any rotation about the puck's axis but only 20° of tilt, so not this |
+
+## Added later the same day: where the chip sits
+Measured on the maker's photo of the v2 board (±.5 mm): the magnetometer is 12 mm from the middle, the accelerometer and gyro 8 mm. The prototype is a v2.1 with another magnetometer; that it sits in the same place is ASSUMED.
+- **It fits the steel explanation:** the measured stretch leans within 12° of the direction to the chip.
+- **It does not rescue the labelled session:** with this position .75 % of 1 200 rigs match all five fingers, still under the 1 % mark (.33 % without the steel).
+- The scene now shows the opened puck in X-ray.
 
 ## Limits
 - The matrix is for a uniform field. A magnet a centimetre away is not uniform, and the cell will distort it differently.
