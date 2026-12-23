@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+23 December 2026 · [Bet 9: smaller steps fix the larger network, and now it memorises](/simcap/a/2026-12-23-smaller-steps-v1.md) · [results](/simcap/a/2026-12-23-smaller-steps-v1.json). Named poses .194 (mark .190), ordinary movement .132 (mark .130): the best yet. The gap to training hands is .034.
+
 23 December 2026 · [Bet 8: the larger network was trained with steps too big, so size is still open](/simcap/a/2026-12-23-wide-network-v1.md) · [results](/simcap/a/2026-12-23-wide-network-v1.json). Named poses .234, ordinary movement .159, both worse than bet 7. The training loss rose as the learning rate peaked.
 
 23 December 2026 · [Bet 7: any finger speed is learnable, deliberate poses barely moved](/simcap/a/2026-12-23-worn-broad-long-v1.md) · [results](/simcap/a/2026-12-23-worn-broad-long-v1.json). Ordinary movement at any speed .165 → .137 (mark .135); named poses .210 (mark .18). Longer training is spent.

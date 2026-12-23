@@ -198,6 +198,14 @@ Approved by the owner 23 December. Written before the run. Job: `devtools/simcap
 | Trains smoothly, training hands much better than new ones (gap over .025) | It memorises. New hands on every pass, or dropout, next |
 | Trains smoothly, C stays near .21, no such gap | Probably not size. Give a model the exact set-up |
 
+**Result: C .194, D .132, better than bet 7 on both and just short of both marks** ([note](/simcap/a/2026-12-23-smaller-steps-v1.md)). The loss fell smoothly. The gap between training and new hands is .034, so it memorises.
+
+## Draft for bet 10: four times the hands
+- **Run:** bet 9 with 51 200 training hands instead of 12 800, and the same number of training steps (10 passes, not 40). Each hand is seen a quarter as often. Two seeds, about $1.60, total about $7 of $10. Most of the extra is making the hands.
+- **Why not new hands on every pass:** at about $0.25 per 12 800, 40 passes would cost about $10.
+- **What it settles:** how much of the error is memorising. If named poses stay near .19 with the gap closed, the limit is elsewhere, and the exact-set-up test is next.
+- Not started; it waits for the owner.
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 

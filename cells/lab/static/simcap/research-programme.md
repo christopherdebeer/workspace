@@ -382,3 +382,5 @@ Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/
 [Bet 7](/simcap/a/2026-12-23-worn-broad-long-v1.md): ordinary movement at any speed .137, named poses .210; both marks missed, the first narrowly. Longer training is spent. Network size is the next question.
 
 [Bet 8](/simcap/a/2026-12-23-wide-network-v1.md): twice the network width, worse on both tests, because training went backwards at the learning rate's peak. Size is still open; the learning rate comes first.
+
+[Bet 9](/simcap/a/2026-12-23-smaller-steps-v1.md): the larger network with a learning-rate peak of .002. Named poses .194, ordinary movement .132, the best yet and just short of both marks. It memorises, so more hands are the next lever.
