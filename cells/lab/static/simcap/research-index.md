@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+23 December 2026 · [Bet 7: any finger speed is learnable, deliberate poses barely moved](/simcap/a/2026-12-23-worn-broad-long-v1.md) · [results](/simcap/a/2026-12-23-worn-broad-long-v1.json). Ordinary movement at any speed .165 → .137 (mark .135); named poses .210 (mark .18). Longer training is spent.
+
 23 December 2026 · [Bet 6: deliberate hands in training help, but not enough](/simcap/a/2026-12-23-wide-hands-v1.md) · [results](/simcap/a/2026-12-23-wide-hands-v1.json). Named poses .280 → .234, mixed test .114 → .131, both short of the pass marks. A look-up that knows the set-up scores .094, so one sensor is not the main limit.
 
 23 December 2026 · [Bet 5: twice the hands is worth .003, as predicted](/simcap/a/2026-12-23-more-hands-v1.md) · [results](/simcap/a/2026-12-23-more-hands-v1.json). .1136 on everything mixed without stalls, against .1166.

@@ -154,6 +154,14 @@ Approved by the owner 23 December. Written before the run. Job: `devtools/simcap
 
 Several things change at once, on purpose: the first three make the simulation more like the owner's device, and only the longer training is a bet. The result will not say how much each was worth.
 
+**Result: C .210, D .137, both short of the marks, D narrowly** ([note](/simcap/a/2026-12-23-worn-broad-long-v1.md)). Last row of the table: longer training is spent, and a larger network is next.
+
+## Draft for bet 8: is the network too small?
+- **Run:** bet 7 again with a wider memory, 384 units instead of 192, and nothing else changed. The hands are already made and stored. Two seeds, about $1.50 (a guess until the first pass is timed), total about $6 of $10.
+- **What it settles:** whether the model is too small to hold this many hands and set-ups. If named poses stay near .21, the limit is working out the set-up, and the next test gives a model the exact set-up as an input.
+- **A doubt, written down first:** bet 7 had begun to memorise, and a larger network can do that faster.
+- Not started; it waits for the owner.
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 

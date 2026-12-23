@@ -378,3 +378,5 @@ Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/
 [Bet 5](/simcap/a/2026-12-23-more-hands-v1.md): .1136, inside the prediction; twice the hands is worth .003. [Named poses](/simcap/a/2026-12-23-named-poses.md): .27 against .12 on random movement. A wider range of training poses is the leading candidate.
 
 [Bet 6](/simcap/a/2026-12-23-wide-hands-v1.md): named poses .234, mixed test .131; missed both marks. With the set-up known, one still reading gives .094, so the unknown fit and the training are the limits to work on.
+
+[Bet 7](/simcap/a/2026-12-23-worn-broad-long-v1.md): ordinary movement at any speed .137, named poses .210; both marks missed, the first narrowly. Longer training is spent. Network size is the next question.
