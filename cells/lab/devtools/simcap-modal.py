@@ -26,7 +26,7 @@ def runner():
 def generate(shard, key):
     vol.reload(); s = runner().generate(tuple(shard), f'/data/{key}'); vol.commit(); return s
 
-@app.function(image=code(base.pip_install('torch')), volumes={'/data': vol}, gpu=GPU, cpu=2.0, memory=16384, timeout=5400, max_containers=4)
+@app.function(image=code(base.pip_install('torch')), volumes={'/data': vol}, gpu=GPU, cpu=2.0, memory=32768, timeout=5400, max_containers=4)
 def train(job, pol, sensors, seed, key):
     vol.reload(); r = runner(); o = f'/tmp/out/{pol}-{sensors}-{seed}'; row = r.train(job, pol, sensors, seed, f'/data/{key}', o, 'cuda')
     return row, {p.name: p.read_bytes() for p in pathlib.Path(o).iterdir() if p.suffix in ('.json', '.pt')}

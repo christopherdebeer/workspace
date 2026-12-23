@@ -1,6 +1,6 @@
 # DRAFT plan: one sensor, small bets
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 missed ([.1419](/simcap/a/2026-12-23-setups-v1.md)); bet 3 got part of it back ([.1320](/simcap/a/2026-12-23-nostalls-v1.md)); bet 4 passed ([.1166](/simcap/a/2026-12-23-nostalls-long-v1.md)). Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 missed ([.1419](/simcap/a/2026-12-23-setups-v1.md)); bet 3 got part of it back ([.1320](/simcap/a/2026-12-23-nostalls-v1.md)); bet 4 passed ([.1166](/simcap/a/2026-12-23-nostalls-long-v1.md)); bet 5 started 23 December. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
@@ -85,6 +85,20 @@ Bet 3's models miss by .124 on hands they trained on, and bet 1's models beat th
 | Over .129 | Longer does nothing. A larger network, or separate models for set-ups |
 
 **Result: .1166, under-trained.** New hands stopped gaining over the last ten passes, so a longer run on the same hands should add little ([note](/simcap/a/2026-12-23-nostalls-long-v1.md)). Fresh hands, a learning-rate check, and a puck the fingers can nudge ([note](/simcap/a/2026-12-23-puck-nudge.md)) are the candidates; none is started.
+
+## Bet 5: are more hands the next lever?
+Approved by the owner 23 December, before any result was seen. Job: `devtools/simcap-jobs/setups-nudge-12800-v1.json`.
+- **Run:** bet 4's recipe on 12 800 hands instead of 6 400, for the same number of training steps (20 passes, about 2 660 steps), with the [puck nudged by the fingers](/simcap/a/2026-12-23-puck-nudge.md). Two seeds. About $0.70, which brings the total to about $2.55.
+- **Two changes at once, told apart by the tests:** it is scored with the puck fixed (more hands) and nudged. It cannot show whether the nudges carry information. That needs the unrelated-nudges control.
+- **Prediction:** .109 to .114 on the mixed test without stalls, puck fixed. Bet 4 scored .1166.
+
+| Mixed test, puck fixed, no stalls | Then |
+|---|---|
+| .112 or less | More hands help. Next: the learning rate, then real recordings |
+| .112 to .117 | Little left in hands at this length. Learning rate or a larger network |
+| Over .117 | The nudges or the shorter look at each hand cost more than the hands gain |
+
+**A leak fixed before the run.** Training hands were numbered into the validation hands' range past the 10 000th. The bets so far used at most 6 400, so none is affected.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.

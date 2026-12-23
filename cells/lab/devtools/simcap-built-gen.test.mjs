@@ -46,7 +46,8 @@ try {
   assert.throws(() => run(dir + '/x', {SIMCAP_POLARITY: 'aligned', SIMCAP_SEAT: 'pose'}));
   for (const k of ['pose', 'unrelated']) { const A = f32(`${dir}/n-${k}/train-0000.X.f32`); assert.ok(A.every(Number.isFinite)); assert.notDeepEqual(A, Q); assert.deepEqual(f32(`${dir}/n-${k}/train-0000.Y.f32`), f32(dir + '/r/train-0000.Y.f32')); }
   process.argv.splice(2, 9, 'train', '0', '1', dir + '/none', '2');
-  process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck} = await import('./simcap-seqbench-gen.mjs');
+  process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck, seedOf} = await import('./simcap-seqbench-gen.mjs');
+  { const seen = new Set(); for (let i = 0; i < 50000; i++) seen.add(seedOf('train', i)); assert.equal(seen.size, 50000); for (const k of ['val', 'test', 'null']) for (let i = 0; i < 2000; i++) assert.ok(!seen.has(seedOf(k, i)), `${k} hand ${i} is also a training hand`); }
   const {synergy, handPose, clearance} = await import('../client/simcap/pose.mjs');
   for (let i = 0; i < 40; i++) {
     const s = builtSession(900000 + i), D = s.built.D, c = {...s.rig, mounts: s.mounts};

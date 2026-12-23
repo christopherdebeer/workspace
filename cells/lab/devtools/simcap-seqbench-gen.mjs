@@ -42,6 +42,8 @@ import {imuTrack, attitudeFilter, earthFrom, rotation, apply} from '../client/si
 
 export const HZ=25, NIN=10, NOUT=39, FAMILIES=['random','sparse','structured'];
 export const SEEDS={train:200000, val:210000, test:220000, null:230000};
+/** training sessions past the first 10 000 jump to 300000, so they never reach the validation and test hands (2026-12-23) */
+export const seedOf=(split,i)=>split==='train'&&i>=10000?300000+i-10000:SEEDS[split]+i;
 // SIMCAP_POLARITY=aligned (2026-12-18): every ring's north axis the same way (trajectory.POLARITY; default 'current')
 const POL=process.env.SIMCAP_POLARITY||'current', BUILT=process.env.SIMCAP_RIG==='built';
 if(process.env.SIMCAP_RIG && !BUILT) throw Error('SIMCAP_RIG: built (or unset)');
@@ -230,7 +232,7 @@ if(SPLIT==='null'){
   }
 } else {
   for(let i=first;i<first+count;i++){
-    const family=FAMILIES[i%3], s=BUILT?builtSession(SEEDS[SPLIT]+i):singleSession(SEEDS[SPLIT]+i,{side:'dorsal', polarity:POL}), {poses:P0, coupling}=poses(s, family, SEC), P=BUILT?stopAtPuck(P0,s):P0, R=render(s,P);
+    const family=FAMILIES[i%3], s=BUILT?builtSession(seedOf(SPLIT,i)):singleSession(seedOf(SPLIT,i),{side:'dorsal', polarity:POL}), {poses:P0, coupling}=poses(s, family, SEC), P=BUILT?stopAtPuck(P0,s):P0, R=render(s,P);
     Xs.push(R.X); Ys.push(R.Y); Vs.push(R.valid); meta.push({seed:s.seed, family, coupling, T:P.length, ...(BUILT?{polarity:s.mounts.map(m=>m.sign), spin:+s.built.spin.toFixed(1), tilt:+s.built.tilt.toFixed(1), ...(SETUP.length?{setup:s.built.setup}:{})}:{})}); if(BUILT) Rf.push(R.ref);
     if(SPLIT==='test' && !BUILT){ Bn.push(flat(b3(R.frames,s,false))); Be.push(flat(b3(R.frames,s,true))); }
   }
