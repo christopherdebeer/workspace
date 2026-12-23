@@ -1,6 +1,6 @@
 # DRAFT plan: one sensor, small bets
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 missed ([.1419](/simcap/a/2026-12-23-setups-v1.md)); bet 3 got part of it back ([.1320](/simcap/a/2026-12-23-nostalls-v1.md)); bet 4 is DRAFT. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 missed ([.1419](/simcap/a/2026-12-23-setups-v1.md)); bet 3 got part of it back ([.1320](/simcap/a/2026-12-23-nostalls-v1.md)); bet 4 started 23 December. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
@@ -69,7 +69,9 @@ Approved by the owner 23 December. Job: `devtools/simcap-jobs/setups-nostalls-v1
 
 **Result: .1320, part of it.** The firmware fix stays. The chip is not next after all: centring it gains .003 in a free test.
 
-## Bet 4 (DRAFT, not approved): under-trained, or at its limit?
+## Bet 4: under-trained, or at its limit?
+Approved by the owner 23 December, before any result was seen. Job: `devtools/simcap-jobs/setups-nostalls-long-v1.json`.
+
 Bet 3's models miss by .124 on hands they trained on, and bet 1's models beat them on a puck they never saw. So there is something left to learn.
 - **Run:** bet 3 exactly, with 40 passes instead of 20. Two seeds. About $0.65, which brings the total to about $1.85.
 - **Why not a larger network first:** longer training changes one number and needs no new code in the live demo. If it fails, size is the next suspect.
