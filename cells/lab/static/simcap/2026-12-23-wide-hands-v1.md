@@ -33,7 +33,7 @@ A look-up over 8 000 random deliberate hands, given one still reading and the ex
 {"type":"bars","title":"Named poses, hardest first","unit":"median flexion error","series":["bet 5 models","bet 6 models","look-up, set-up known"],"rows":[["ell",0.47,0.47,0.13],["two together",0.5,0.46,0.07],["three thumb",0.48,0.44,0.07],["horns",0.44,0.43,0.18],["two",0.49,0.42,0.13],["four",0.51,0.39,0.39],["three",0.48,0.35,0.06],["point",0.38,0.34,0.1],["thumb up",0.43,0.32,0.09],["beckon",0.32,0.27,0.12],["fist",0.32,0.25,0.1],["ok",0.21,0.19,0.05],["loose fist",0.14,0.16,0.2],["claw",0.12,0.15,0.16],["spread",0.14,0.13,0.01],["relaxed",0.1,0.12,0.14],["pinch",0.07,0.12,0.26],["flat",0.14,0.1,0.03],["cup",0.06,0.09,0.21]]}
 ```
 
-"Four" is the one pose the look-up also finds hard (.39). A second sensor fixes it there (.07).
+"Four" is the hardest for the look-up (.39), and a second sensor fixes it there (.07). On soft poses such as pinch and cup the models beat the look-up, because they expect everyday hands and it does not.
 
 ## Learning curves
 ```chart
