@@ -10,21 +10,21 @@ import {earthFrom, rotation} from './imu.mjs';
 import {headingCorrected, headingOffset} from './attitude.mjs';
 import {createStage, errorTint} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
-import {run, ensureModel, HZ, SECONDS} from './single-worker.mjs';
+import {run, ensureModel, modelName, HZ, SECONDS} from './single-worker.mjs';
 import {gpuProbeSection, wireGpuProbe} from './gpu-probe.mjs';
 import {readOptions, urlSync, spawnWorker, markNav, bootStep, bootDone, selectField, playButton, miniCompare, compareSection, viewSection, wireControls, player, drawTrace, COMPARE} from './shell.mjs';
 
 const PLAY = 25;
 const OPTIONS = {
   hand: [['exact', 'exact synergy'], ['tight', 'tight'], ['natural', 'natural'], ['independent', 'independent fingers'], ['measured', 'measured (daily activities)']],
-  rings: [['dorsal', 'back of finger'], ['palmar', 'palm side']],
+  rings: [['worn', 'palm side, as worn'], ['palmar', 'palm side, old bench rig'], ['dorsal', 'back of finger, old bench rig']],
   polarity: [['aligned', 'aligned + + + + +'], ['current', 'mixed + + − + −']],
   rig: [['learned', 'learned model'], ['calibrated', 'filter · 12-pose routine'], ['nominal', 'filter · nominal rig'], ['exact', 'filter · rig known (oracle)']],
   seed: [101, 102, 103, 104].map((s) => [String(s), `session ${s}`]),
   gate: [['fade', 'fade uncertain fingers'], ['off', 'draw every finger alike']],
   compare: COMPARE,
 };
-const DEFAULTS = {hand: 'natural', rings: 'dorsal', polarity: 'aligned', rig: 'learned', seed: '101', gate: 'fade', compare: 'ghost'};
+const DEFAULTS = {hand: 'natural', rings: 'worn', polarity: 'aligned', rig: 'learned', seed: '101', gate: 'fade', compare: 'bones'};
 const RIG_NOTE = {learned: 'learned model', calibrated: 'filter, calibrated rig', nominal: 'filter, nominal rig', exact: 'filter, oracle rig'};
 const RIG_SHORT = {learned: 'learned', calibrated: 'calibrated filter', nominal: 'nominal filter', exact: 'oracle filter'};   // (beside the error numbers, on one line)
 const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
@@ -35,7 +35,8 @@ const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
 // as a confident move.
 // The 2026-12-18 Mac-trained models have their σ calibrated on held-out people (2σ covers about 95 %, where the earlier
 // models were overconfident), so their σ is larger; the same two quantiles on v1 are, per polarity:
-const GATE = {current: [.213, .445], aligned: [.201, .468]};
+// The worn model (bet 4, 2026-12-23): the same two quantiles on its own rig's test sessions.
+const GATE = {current: [.213, .445], aligned: [.201, .468], worn: [.188, .339]};
 const presenceOf = (polarity) => { const [sure, unsure] = GATE[polarity] ?? GATE.current; return (sd) => 1 - .75 * Math.min(1, Math.max(0, (sd - sure) / (unsure - sure))); };
 export function startSingleStage(doc = document) {
   const q = new URLSearchParams(location.search), preview = q.has('preview');
@@ -68,13 +69,17 @@ export function startSingleStage(doc = document) {
     <section><h3>Readout</h3><table><thead><tr><th class="rowname">coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody class="coords"></tbody></table><p class="stats"></p></section>
     ${gpuProbeSection}
     <section class="about"><h3>What this is</h3>
-      <p>The default estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions of scripted motion, 1 160 of real hand motion (KIN-MUS UJI daily activities, 14 people, replayed through the simulated sensor, half of them with the ring band slipping on a strap mount) and 600 more strap sessions, with unseen rigs, with a loss on how the hand changes as well as where it is (<a href="/simcap/notes/2026-12-17-real-motion-training">real-motion training</a>, <a href="/simcap/notes/2026-12-17-real-motion-controls">controls and wear</a>), trained longer on a Mac GPU and with its uncertainty calibrated on held-out people (<a href="/simcap/notes/2026-12-18-mac-training">Mac training</a>). It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. Fingers it is unsure of (σ above about .21) are drawn faint, fading to a quarter by σ .45 (about .20 and .47 for aligned rings); set “Uncertain fingers” to draw every finger alike. The fade tracks general uncertainty: it does not mark a still finger that is drifting because its neighbour moves, nor a small real movement the model missed (<a href="/simcap/notes/2026-12-17-hold-or-move">probe</a>). It was trained with rings on the back of the fingers and a sensor close to the palm. The built prototype has its magnets on the palm side and a raised puck; simulated on that geometry, this model does worse than a constant guess, so it does not work on the prototype until it is retrained (<a href="/simcap/notes/2026-12-22-programme-critique">critique, 22 December</a>). <a href="/simcap/notes/2026-12-16-sequence-benchmark">Benchmark</a>.</p>
-      <p>Ring polarity is which way each ring's north face points. The mixed pattern (+ + − + −) was the original design. With every ring the same way round (+ + + + +), now the default, an isolated ring-finger move is no longer read as its neighbours moving the other way, and cross-talk is about a third lower. The middle finger is picked out less often in return, so across the five fingers the right one is named only slightly more often (<a href="/simcap/notes/2026-12-18-aligned-attribution">deployed models on isolated moves</a>). Each polarity has its own learned model, trained on the same recipe; the aligned one is more accurate on real hand motion, worn and unworn, for both training seeds (<a href="/simcap/notes/2026-12-18-aligned-default">aligned default</a>). Each drawn magnet is marked + or − on its outward face (zoom in). Real rings would have to be built, or two of them flipped, to match.</p>
+      <p>The default scene is the device as built: magnets on the palm side of the fingers, all the same way round, and a Puck.js on a strap, with its steel cell, sensor limit and off-centre chip. The estimator is a recurrent network trained on 6 400 simulated sessions of that device in many set-ups (<a href="/simcap/notes/2026-12-23-nostalls-long-v1">bet 4</a>). It reads the raw streams and is told nothing about how the puck is turned or placed. Not in this scene yet: <a href="/simcap/notes/2026-12-23-puck-nudge">the fingers nudging the puck</a>.</p>
+      <p>Bones: the truth is dashed, the estimate solid. What separates them is filled, yellow to red with distance, and a fingertip more than 12 mm off is labelled.</p>
+      <p>The rest of this text is about the two old bench rigs, still offered under Rings.</p>
+      <p>The bench rigs' estimator is learned: a recurrent network trained on simulated raw magnetometer, gyro and accelerometer streams against the true hand, across 1 200 sessions of scripted motion, 1 160 of real hand motion (KIN-MUS UJI daily activities, 14 people, replayed through the simulated sensor, half of them with the ring band slipping on a strap mount) and 600 more strap sessions, with unseen rigs, with a loss on how the hand changes as well as where it is (<a href="/simcap/notes/2026-12-17-real-motion-training">real-motion training</a>, <a href="/simcap/notes/2026-12-17-real-motion-controls">controls and wear</a>), trained longer on a Mac GPU and with its uncertainty calibrated on held-out people (<a href="/simcap/notes/2026-12-18-mac-training">Mac training</a>). It needs no calibration, estimates all five fingers, and states its uncertainty (± one standard deviation in the readout); it cannot separate hands whose readings are identical, and says so with wider uncertainty. Fingers it is unsure of (σ above about .21) are drawn faint, fading to a quarter by σ .45 (about .20 and .47 for aligned rings); set “Uncertain fingers” to draw every finger alike. The fade tracks general uncertainty: it does not mark a still finger that is drifting because its neighbour moves, nor a small real movement the model missed (<a href="/simcap/notes/2026-12-17-hold-or-move">probe</a>). It was trained with rings on the back of the fingers and a sensor close to the palm. The built prototype has its magnets on the palm side and a raised puck; simulated on that geometry, this model does worse than a constant guess, so it does not work on the prototype until it is retrained (<a href="/simcap/notes/2026-12-22-programme-critique">critique, 22 December</a>). <a href="/simcap/notes/2026-12-16-sequence-benchmark">Benchmark</a>.</p>
+      <p>Ring polarity is which way each ring's north face points. The mixed pattern (+ + − + −) was the original design. With every ring the same way round (+ + + + +), an isolated ring-finger move is no longer read as its neighbours moving the other way, and cross-talk is about a third lower. The middle finger is picked out less often in return, so across the five fingers the right one is named only slightly more often (<a href="/simcap/notes/2026-12-18-aligned-attribution">deployed models on isolated moves</a>). Each polarity has its own learned model, trained on the same recipe; the aligned one is more accurate on real hand motion, worn and unworn, for both training seeds (<a href="/simcap/notes/2026-12-18-aligned-default">aligned default</a>). Each drawn magnet is marked + or − on its outward face (zoom in). Real rings would have to be built, or two of them flipped, to match.</p>
       <p>The filter: one magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error, tinted on the estimated fingers.</p>
       <p>X-ray takes the cover off the puck: a steel coin cell under the board, and the magnetometer near the board's edge, 12 mm from the middle (measured on the maker's photo of the v2 board; the prototype is a v2.1, and how the puck was turned in the strap is unknown). The ring marked A is where this view simulates the sensor, about 15 mm closer to the bones than the real chip. The cell also stretches the field about 2.5 to 1, which this view leaves out (<a href="/simcap/notes/2026-12-23-puck-internals">puck internals</a>).</p>
       <p>The default rig is what a wearer would have: ring mounts, sensor offset and gain solved from a 12-pose routine. "Known exactly" is the oracle: the simulator's own rig, which no wearer has. Synthetic throughout: authored mounts, couplings and IMU noise; no hardware performance is claimed.</p>
       <p class="links"><a href="/simcap/notes/2026-12-13-single-sensor">Method and results</a> · <a href="/simcap/notes">Research notes</a> · <a href="/simcap/readme">README</a></p></section>`;
 
+  const rigNow = () => opt.rings === 'worn' ? 'learned' : opt.rig;   // (the filter needs a known mount, which the worn puck has not)
   let job = 0, worker = null, busy = false, s = null, fr = null, est = null, truthRig = null, estRig = null, calibration = null, phase = '', i = 0;
   let traceDirty = true, lastTrace = -1;
   const status = sheetEl.querySelector('.status'), scrub = sheetEl.querySelector('.scrub'), legend = $('#legend');
@@ -90,10 +95,10 @@ export function startSingleStage(doc = document) {
   worker = makeWorker();
   function landed(d) {
     if (d.id !== job) return;
-    if (d.stage === 'frames') { s = d.s; fr = d.fr; truthRig = {...s.rig, mounts: s.mounts}; i = Math.min(i, fr.length - 1); phase = opt.rig === 'calibrated' ? 'calibrating' : opt.rig === 'learned' ? 'estimating' : 'filtering'; }
+    if (d.stage === 'frames') { s = d.s; fr = d.fr; truthRig = {...s.rig, mounts: s.mounts}; i = Math.min(i, fr.length - 1); phase = rigNow() === 'calibrated' ? 'calibrating' : rigNow() === 'learned' ? 'estimating' : 'filtering'; }
     else if (d.stage === 'model') phase = 'model';
     else if (d.stage === 'calibrating') phase = 'calibrating';
-    else if (d.stage === 'tracking') { phase = opt.rig === 'learned' ? 'estimating' : 'filtering'; calibration = d.calibration; }
+    else if (d.stage === 'tracking') { phase = rigNow() === 'learned' ? 'estimating' : 'filtering'; calibration = d.calibration; }
     else if (d.stage === 'done') { est = d.est ?? null; estRig = d.estimatedRig ?? null; calibration = d.calibration ?? null; phase = ''; busy = false; }
     else if (d.stage === 'error') { phase = `failed: ${d.message}`; busy = false; }
     if (fr || d.stage === 'error') bootDone(doc);
@@ -102,7 +107,7 @@ export function startSingleStage(doc = document) {
   function ask() {
     const id = ++job; s = fr = est = estRig = calibration = null; phase = 'generating'; i = 0;
     bootStep(doc, 'simulating a 40-second session…');
-    const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, polarity: opt.polarity, rig: opt.rig, truthOnly: preview, assets: doc.body.dataset.assets ?? ''};
+    const a = {seed: +opt.seed, side: opt.rings, coupling: opt.hand, polarity: opt.polarity, rig: rigNow(), truthOnly: preview, assets: doc.body.dataset.assets ?? ''};
     if (worker) {
       if (busy) { worker.terminate(); worker = makeWorker(); }
       if (worker) { busy = true; worker.postMessage({id, ...a}); show(true); return; }
@@ -110,7 +115,7 @@ export function startSingleStage(doc = document) {
     show(true);
     setTimeout(async () => {
       try {
-        const weights = a.rig === 'learned' && !a.truthOnly ? ensureModel(a.assets, a.polarity) : null; weights?.catch(() => {});
+        const weights = a.rig === 'learned' && !a.truthOnly ? ensureModel(a.assets, modelName(a.side, a.polarity)) : null; weights?.catch(() => {});
         const out = run({...a, awaitModel: !!weights}, (stage, data) => landed({id, stage, ...data}));
         if (out.pending) { landed({id, stage: 'model'}); await weights; landed({id, stage: 'done', ...out.pending()}); } else landed({id, stage: 'done', ...out});
       }
@@ -120,7 +125,7 @@ export function startSingleStage(doc = document) {
 
   // ─── controls ───
   const sync = preview ? () => {} : urlSync(opt, DEFAULTS);
-  wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask, attitude: true});
+  wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask, attitude: true, xray: !preview});
   // (the gate only changes the drawing: no new session)
   const gateSel = sheetEl.querySelector('select[data-k="gate"]'); if (gateSel) gateSel.onchange = () => { opt.gate = gateSel.value; sync(); show(true); };
   const playback = player({doc, sheetEl, onScrub: (v) => { if (fr) { i = v; show(true); } }});
@@ -147,18 +152,19 @@ export function startSingleStage(doc = document) {
       stage.set({truth: null, estimate: null}); return;
     }
     const k = Math.floor(i) % fr.length, f = fr[k], e = est?.[k];
-    const truth = {fingers: handPose(f.pose, truthRig), sites: LAYOUTS.A};
+    const device = s.worn ? {sites: [s.worn.site], puck: s.worn.puck} : {sites: LAYOUTS.A};
+    const truth = {fingers: handPose(f.pose, truthRig), ...device};
     const errs = e ? e.q.map((v, j) => Math.abs(v - f.coords[j])) : null;
     const ferrs = e ? fingersOf(e).map((v, j) => Math.abs(v - f.fingers[j])) : null;
     // the learned model predicts the joints themselves; the filter's three coordinates go through the synergy
-    const estimate = e ? {fingers: handPose(e.joints ?? synergy(toFingers(e.q)), estRig || truthRig), sites: LAYOUTS.A} : null;
+    const estimate = e ? {fingers: handPose(e.joints ?? synergy(toFingers(e.q)), estRig || truthRig), ...device} : null;
     // the wrist: the true attitude, and the estimate's. The filter solves a heading correction on top of the IMU's
     // attitude; the learned model estimates no attitude, so its hand carries the IMU's own. A gyro cannot know north, so
     // the simulated filter starts at a random heading; it is set right once, at the first frame, and what then shows is drift
     stage.attitude({truth: rotation(...f.attitude), estimate: e ? (e.heading != null ? headingCorrected(f.R, e.heading) : headingCorrected(f.R, headingOffset(fr[0].R, rotation(...fr[0].attitude)))) : null,
       label: e ? (e.heading != null ? 'est.: IMU + filter heading' : 'est.: IMU, heading set at the start') : ''});
     stage.set({truth, estimate, tints: ferrs ? ferrs.map(errorTint) : [null, null, null, null, null],
-      presence: e?.sd && opt.gate === 'fade' ? e.sd.map(presenceOf(opt.polarity)) : [1, 1, 1, 1, 1]});
+      presence: e?.sd && opt.gate === 'fade' ? e.sd.map(presenceOf(modelName(opt.rings, opt.polarity))) : [1, 1, 1, 1, 1]});
     if (preview) { window.__simcap = {view: 'single', preview: true, frame: k, frames: fr.length}; return; }
     scrub.value = String(k);
     meters.forEach((m, j) => {
@@ -167,9 +173,9 @@ export function startSingleStage(doc = document) {
       const er = m.querySelector('.err'); er.textContent = errs ? errs[j].toFixed(2) : '—'; er.className = `err ${errs ? (errs[j] < .1 ? 'good' : 'warn') : ''}`;
     });
     const w = e ? windowErrors(k) : null;
-    const base = RIG_NOTE[opt.rig] + (opt.rig === 'learned' && opt.rings === 'palmar' ? ' (trained on back-of-finger rings only)' : '');
+    const kind = rigNow(), base = RIG_NOTE[kind] + (kind !== 'learned' ? '' : opt.rings === 'palmar' ? ' (trained on back-of-finger rings only)' : opt.rings === 'worn' && opt.polarity !== 'aligned' ? ' (trained on aligned rings only)' : '');
     status.textContent = phase ? `${base} · ${phase === 'calibrating' ? 'calibrating 12 poses…' : phase === 'filtering' ? 'filtering…' : phase === 'estimating' ? 'estimating…' : phase === 'model' ? 'fetching its weights…' : phase}`
-      : w ? `${base.replace(RIG_NOTE[opt.rig], RIG_SHORT[opt.rig])} · median ${short(w.median)} · p90 ${short(w.p90)}` : base;
+      : w ? `${base.replace(RIG_NOTE[kind], RIG_SHORT[kind])} · median ${short(w.median)} · p90 ${short(w.p90)}` : base;
     if (sheet && sheet.state !== 'peek') {
       coordsBody.innerHTML = e?.f
         ? FINGER_NAMES.map((n, j) => `<tr><td>${n}</td><td>${f.fingers[j].toFixed(2)}</td><td>${e.f[j].toFixed(2)} <span class="hint">±${e.sd[j].toFixed(2)}</span></td><td class="${ferrs[j] < .1 ? 'good' : 'warn'}">${ferrs[j].toFixed(2)}</td></tr>`).join('')
@@ -181,7 +187,7 @@ export function startSingleStage(doc = document) {
         + (eErr != null ? `Earth field predicted to ${eErr.toFixed(1)} µT. ` : '') + `Frame ${k + 1} of ${fr.length} (${(k / HZ).toFixed(1)} s).`;
       if (force || traceDirty || k !== lastTrace) { drawTraceAt(k); traceDirty = false; lastTrace = k; }
     }
-    window.__simcap = {view: 'single', frame: k, frames: fr.length, estimate: !!est, phase, compare: opt.compare, rig: opt.rig, sheet: sheet?.state, errors: errs, fingerErrors: ferrs, sd: e?.sd ?? null, presence: stage.state.presence, gate: opt.gate, window: w};
+    window.__simcap = {view: 'single', frame: k, frames: fr.length, estimate: !!est, phase, compare: opt.compare, rig: kind, rings: opt.rings, sheet: sheet?.state, errors: errs, fingerErrors: ferrs, sd: e?.sd ?? null, presence: stage.state.presence, gate: opt.gate, window: w};
   }
   const trace = sheetEl.querySelector('.trace');
   const drawTraceAt = (k) => drawTrace(trace, COORDS.map((name, j) => ({name, truth: (a) => fr[a].coords[j], est: (a) => est ? est[a].q[j] : null})), k, 10 * HZ);

@@ -64,8 +64,9 @@ const ease=t=>t*t*t*(10-15*t+6*t*t);
 /** a session's samples: true pose (19 joints), true coordinates, wrist attitude, IMU readings, the attitude the IMU
  *  filter reports (started with a heading error), and the magnetometer reading. Starts with `openHold` seconds of
  *  open hand (the estimator uses it to find the heading). */
-export function singleFrames(s, {seconds=30, hz=50, openHold=1, headingError=null, imu={}}={}){
-  const r=rng(s.seed*7919+11), nr=rng(s.seed*104729+13), cp=COUPLING[s.coupling], c={...s.rig, mounts:s.mounts};
+/** the hand and wrist of a session: poses and wrist attitudes per frame (and the generator, for what is drawn next) */
+export function singleMotion(s, {seconds=30, hz=50, openHold=1}={}){
+  const r=rng(s.seed*7919+11), cp=COUPLING[s.coupling];
   const gauss=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
   const target=()=>randomPose(cp, r, gauss);
   const open=synergy([.05,.05,.05,.05,.05]);
@@ -77,6 +78,10 @@ export function singleFrames(s, {seconds=30, hz=50, openHold=1, headingError=nul
     while(t>t0+dur+hold){ t0+=dur+hold; from=to; to=target(); dur=.4+.8*r(); hold=r()<.3?.3+.5*r():0; }
     const a=ease(Math.min(1,(t-t0)/dur)); poses.push(from.map((v,i)=>v+(to[i]-v)*a));
   }
+  return {att, poses, r};
+}
+export function singleFrames(s, {seconds=30, hz=50, openHold=1, headingError=null, imu={}}={}){
+  const {att, poses, r}=singleMotion(s, {seconds, hz, openHold}), nr=rng(s.seed*104729+13), c={...s.rig, mounts:s.mounts};
   const ins=imuTrack(att, hz, s.seed*31+5, imu);
   const h0=headingError ?? (360*r()-180), start=[att[0][0]+h0, att[0][1], att[0][2]];
   const Rest=attitudeFilter(ins, hz, start);

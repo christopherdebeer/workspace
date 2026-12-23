@@ -37,10 +37,11 @@ import {rng} from '../client/simcap/model.js';
 import {measure} from '../client/simcap/physics.mjs';
 import {JOINTS, LAYOUTS, synergy, fieldAt, clearance, handPose} from '../client/simcap/pose.mjs';
 import {COUPLING, setHandPrior, randomPose, fingerFlexion, singleSession, trackSingle, nominalRig, toFingers} from '../client/simcap/single.mjs';
-import {PUCK_V21, STEEL, mulMV, inv3} from '../client/simcap/puck.mjs';
+import {builtRig, SETUPS, HZ, NIN, NOUT} from '../client/simcap/built.mjs';
+export {HZ, NIN, NOUT};
 import {imuTrack, attitudeFilter, earthFrom, rotation, apply} from '../client/simcap/imu.mjs';
 
-export const HZ=25, NIN=10, NOUT=39, FAMILIES=['random','sparse','structured'];
+export const FAMILIES=['random','sparse','structured'];
 export const SEEDS={train:200000, val:210000, test:220000, null:230000};
 /** training sessions past the first 10 000 jump to 300000, so they never reach the validation and test hands (2026-12-23) */
 export const seedOf=(split,i)=>split==='train'&&i>=10000?300000+i-10000:SEEDS[split]+i;
@@ -49,14 +50,14 @@ const POL=process.env.SIMCAP_POLARITY||'current', BUILT=process.env.SIMCAP_RIG==
 if(process.env.SIMCAP_RIG && !BUILT) throw Error('SIMCAP_RIG: built (or unset)');
 const REAL=process.env.SIMCAP_PUCK||'';
 if(REAL && !(BUILT && ['real','uncorrected'].includes(REAL))) throw Error('SIMCAP_PUCK: real or uncorrected, with SIMCAP_RIG=built');
-const KINDS=['earth','metal','place','flip','motion'], SETUP=(e=>e==='all'?KINDS:e?e.split(','):[])(process.env.SIMCAP_SETUP||'');
+const KINDS=SETUPS, SETUP=(e=>e==='all'?KINDS:e?e.split(','):[])(process.env.SIMCAP_SETUP||'');
 if(SETUP.length && (REAL!=='real' || SETUP.some(k=>!KINDS.includes(k)))) throw Error(`SIMCAP_SETUP: all, or some of ${KINDS}, with SIMCAP_PUCK=real`);
-const PARTS=['steel','limit','stalls','offset','calibration'], WITHOUT=(process.env.SIMCAP_WITHOUT||'').split(',').filter(Boolean), no=k=>WITHOUT.includes(k);
+const PARTS=['steel','limit','stalls','offset','calibration'], WITHOUT=(process.env.SIMCAP_WITHOUT||'').split(',').filter(Boolean);
 if(WITHOUT.length && (REAL!=='real' || WITHOUT.some(k=>!PARTS.includes(k)))) throw Error(`SIMCAP_WITHOUT: some of ${PARTS}, with SIMCAP_PUCK=real`);
 const SEAT=process.env.SIMCAP_SEAT||''; if(SEAT && !(REAL==='real' && ['pose','unrelated'].includes(SEAT))) throw Error('SIMCAP_SEAT: pose or unrelated, with SIMCAP_PUCK=real');
 const SEATMAP=SEAT?JSON.parse(readFileSync(new URL('./data/simcap-seat-maps.json', import.meta.url),'utf8')):null;
-const CELL=no('steel')?[[1,0,0],[0,1,0],[0,0,1]]:STEEL;
 if(POL==='random' && !BUILT) throw Error('SIMCAP_POLARITY=random needs SIMCAP_RIG=built');
+export const {builtSession, stopAtPuck, seatPath, renderBuilt}=builtRig({polarity:POL, puck:REAL, setup:SETUP, without:WITHOUT, seat:SEAT, seatMap:SEATMAP});   // client/simcap/built.mjs
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
 const all=JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url),'utf8')).poses;
 // KIN-MUS poses: even samples for train/val, odd for test (the same subjects; the poses themselves are disjoint)
@@ -96,55 +97,6 @@ function poses(s, family, seconds){
   return {poses:out, coupling: family==='random'?coupling:null};
 }
 
-// ---- the built device -------------------------------------------------------------------------------------------------
-const PUCK=REAL?{radius:PUCK_V21.radius, magnet:.003, top:PUCK_V21.height-PUCK_V21.chip.z}:{radius:.0175, magnet:.003, top:.009}, mv=(M,v)=>M.map(q=>q[0]*v[0]+q[1]*v[1]+q[2]*v[2]);
-// Upside down, the cover lies on the palm (taken 2 mm under the strap's top) and the strap (2 mm) runs over the base.
-const FLIP=[1,-1,-1], PALM=.0165, STRAP=.002;
-/** what this session's set-up adds; every number is drawn whatever SETUP says */
-function setupOf(seed){
-  const q=rng(seed*86028121+9), u=a=>(2*q()-1)*a, on=k=>SETUP.includes(k), rad=Math.PI/180;
-  const lat=u(70)*rad, B=31*Math.sqrt(1+3*Math.sin(lat)**2)*(1+u(.15)), dip=Math.atan(2*Math.tan(lat)), az=u(Math.PI);
-  const mz=u(1), ma=u(Math.PI), mm=25*q(), h=Math.sqrt(1-mz*mz), wander=10*q(), place=[u(.008),u(.008)], flip=q()<.5;
-  const walk=q()<.6, gait={f:.8+.3*q(), pitch:5+25*q(), roll:u(12), yaw:u(10), phase:u(Math.PI), turn:10+50*q(), turnF:.05+.1*q(), linear:1+2*q()};
-  return {earth:on('earth')?[B*Math.cos(dip)*Math.cos(az),B*Math.cos(dip)*Math.sin(az),-B*Math.sin(dip)]:null, metal:on('metal')?{fixed:[mm*h*Math.cos(ma),mm*h*Math.sin(ma),mm*mz],wander}:null,
-    place:on('place')?place:[0,0], flip:on('flip')&&flip, gait:on('motion')&&walk?gait:null};
-}
-/** a session worn as built. Ranges: the 19 Dec photos and the 23 Dec real-fit note; the spreads are assumptions. */
-export function builtSession(seed){
-  const s=singleSession(seed,{side:'palmar', polarity:POL==='random'?'current':POL}), r=rng(seed*15485863+7), u=a=>(2*r()-1)*a;
-  s.mounts=s.mounts.map(m=>({clock:180+u(45), tilt:u(15), slide:u(4), radius:9+u(2), sign:[m.sign,r()<.5?-1:1][+(POL==='random')]}));   // always drawn, so polarities share every other draw
-  s.rig={...s.rig, thumbRing:'distal'};
-  const site=[u(.008), .045+u(.007), .030+u(.006)];
-  const setup=setupOf(seed); site[0]+=setup.place[0]; site[1]+=setup.place[1];
-  // device-from-hand: any spin about the palm's normal, up to 20° of tilt
-  const spin=2*Math.PI*r(), az=2*Math.PI*r(), til=20*Math.PI/180*Math.sqrt(r()), c=Math.cos(til), q=Math.sin(til), x=Math.cos(az), y=Math.sin(az);
-  const T=[[c+x*x*(1-c),x*y*(1-c),y*q],[x*y*(1-c),c+y*y*(1-c),-x*q],[-y*q,x*q,c]], S=[[Math.cos(spin),Math.sin(spin),0],[-Math.sin(spin),Math.cos(spin),0],[0,0,1]];
-  const D=S.map(a=>[0,1,2].map(j=>a[0]*T[0][j]+a[1]*T[1][j]+a[2]*T[2][j]));
-  let extra={};
-  if(REAL){                                                   // its own draws, so the hand, rings and rotation match the plain built rig
-    const q=rng(seed*32452843+5), n=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,q())))*Math.cos(2*Math.PI*q()), [cx,cy]=no('offset')?[0,0]:PUCK_V21.chip.at;
-    const e=[0,1,2].map(i=>[0,1,2].map(j=>(i===j)+(no('calibration')?0:.05)*n())), back=inv3(CELL);
-    const K=PUCK_V21, lift=.004*q(), z=setup.flip?PALM+K.height-K.chip.z:.0185+K.chip.z;
-    extra={centre:[site[0],site[1],z+lift], top:setup.flip?K.chip.z+STRAP:PUCK.top, fix:e.map(row=>[0,1,2].map(j=>row[0]*back[0][j]+row[1]*back[1][j]+row[2]*back[2][j]))};
-    extra.centre.forEach((v,j)=>{ site[j]=v+D[0][j]*cx+(setup.flip?-1:1)*D[1][j]*cy; });
-  }
-  // the second sensor is 14 mm along the device's own x; on the real board, 14 mm from the chip towards the middle
-  const far=REAL?(l=>[-PUCK_V21.chip.at[0]/l,-PUCK_V21.chip.at[1]/l])(Math.hypot(...PUCK_V21.chip.at)):[1,0];
-  const sites=[site, site.map((v,j)=>v+.014*(far[1]?far[0]*D[0][j]+(setup.flip?-1:1)*far[1]*D[1][j]:D[0][j]))];
-  const sensors=sites.map(()=>({offset:[u(60),u(60),u(60)], gain:[1+u(.02),1+u(.02),1+u(.02)]}));
-  return {...s, built:{D, sites, spin:spin*180/Math.PI, tilt:til*180/Math.PI, setup, ...extra}, sensors};
-}
-/** fingers stop where their magnet first meets the puck on the way from open; returns the poses the hand can reach */
-export function stopAtPuck(P, s){
-  const c={...s.rig, mounts:s.mounts}, p0=s.built.centre||s.built.sites[0], R2=(PUCK.radius+PUCK.magnet)**2, zTop=p0[2]+(s.built.top??PUCK.top)+PUCK.magnet;
-  const hits=q=>handPose(q,c).map(f=>{ const m=f.marker.centre; return m[2]<zTop && (m[0]-p0[0])**2+(m[1]-p0[1])**2<R2; });
-  const at=(q,l)=>q.map((v,i)=>i<3?v*l[0]:(i-3)%4===3?v:v*l[1+((i-3)>>2)]), N=12;
-  return P.map(q=>{ const l=[1,1,1,1,1], done=[0,0,0,0,0];
-    for(let n=0;n<=N;n++){ const h=hits(at(q,[0,1,2,3,4].map(()=>n/N))); for(let i=0;i<5;i++) if(!done[i]&&h[i]){ done[i]=1; l[i]=Math.max(0,n-1)/N; } }
-    if(done.some(Boolean)) for(let d=.5/N;d>.004;d/=2){ const h=hits(at(q,l.map((v,i)=>done[i]?Math.min(1,v+d):v))); for(let i=0;i<5;i++) if(done[i]&&!h[i]) l[i]=Math.min(1,l[i]+d); }
-    return at(q,l); });
-}
-
 /** device streams and truth for given poses */
 function render(s, P, {noiseSeed=s.seed*104729+13}={}){
   const c={...s.rig, mounts:s.mounts}, nr=rng(noiseSeed), N=P.length;
@@ -165,44 +117,6 @@ function render(s, P, {noiseSeed=s.seed*104729+13}={}){
     frames.push({t:k/HZ, R:Rest[k], reading:m.uT, rail:m.rail});
   });
   return {X, Y, valid, frames, c};
-}
-
-/** per frame, how the puck sits against its fitted place: shift (m), R (puck's turn, hand frame), rate (its own turning, °/s) */
-export function seatPath(P, s, mode=SEAT){
-  const {joints,open}=SEATMAP, {perDegree}=SEATMAP[s.built.setup.flip?'under':'outside'], amp=.5+rng(s.seed*141650963+11)(), Q=mode==='unrelated'?P.slice().reverse():P;
-  const mm=(A,B)=>A.map(a=>[0,1,2].map(j=>a[0]*B[0][j]+a[1]*B[1][j]+a[2]*B[2][j])), T=A=>[0,1,2].map(i=>A.map(a=>a[i]));
-  const out=Q.map(q=>{ const v=perDegree.map(w=>amp*w.reduce((t,c,j)=>t+c*(q[joints[j]]-open[j]),0)), [a,b,g]=v.slice(3).map(d=>d*Math.PI/180);
-    const X=[[1,0,0],[0,Math.cos(a),-Math.sin(a)],[0,Math.sin(a),Math.cos(a)]], Y=[[Math.cos(b),0,Math.sin(b)],[0,1,0],[-Math.sin(b),0,Math.cos(b)]], Z=[[Math.cos(g),-Math.sin(g),0],[Math.sin(g),Math.cos(g),0],[0,0,1]];
-    return {shift:v.slice(0,3).map(x=>x/1000), R:mm(Z,mm(Y,X)), rate:[0,0,0]}; });
-  for(let k=1;k<out.length;k++){ const M=mm(T(out[k].R),out[k-1].R), f=HZ/2*180/Math.PI; out[k].rate=[(M[1][2]-M[2][1])*f,(M[2][0]-M[0][2])*f,(M[0][1]-M[1][0])*f]; }   // imu.mjs's convention
-  return out;
-}
-function renderBuilt(s, P, c, att, ins, nr){
-  const N=P.length, X=new Float32Array(N*NIN), Y=new Float32Array(N*NOUT), valid=new Uint8Array(N), ref=new Float32Array(N*3), fixed=s.built, seat=SEAT?seatPath(P,s):null;
-  let last=fixed.sites.map(()=>[0,0,0]);
-  const {earth,metal,flip}=s.built.setup, F=v=>flip?v.map((x,j)=>x*FLIP[j]):v;
-  const w=rng(s.seed*67867967+1), g1=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,w())))*Math.cos(2*Math.PI*w()), hold=Math.exp(-1/(HZ*5)); let stray=[0,1,2].map(g1);
-  const ambient=k=>{ const R=rotation(...att[k]), e=earth?earthFrom(R,0,earth):earthFrom(R); if(!metal) return e;
-    if(k) stray=stray.map(v=>hold*v+Math.sqrt(1-hold*hold)*g1()); const m=apply(R,metal.fixed.map((v,j)=>v+metal.wander*stray[j])); return e.map((v,j)=>v+m[j]); };
-  P.forEach((pose,k)=>{
-    const m0=seat?.[k];
-    const D=m0?fixed.D.map(row=>mv(m0.R,row)):fixed.D;                                        // device from hand: D·Rᵀ
-    const sites=m0?fixed.sites.map(p=>mv(m0.R,p.map((v,j)=>v-fixed.centre[j])).map((v,j)=>v+fixed.centre[j]+m0.shift[j])):fixed.sites;
-    const gyro=m0?mv(D,ins[k].gyro).map((v,j)=>v+mv(fixed.D,m0.rate)[j]):mv(D,ins[k].gyro);
-    const gap=clearance(pose,sites,c), near=gap<.007;            // too close for the disc model: use the point field, frame not scored
-    // under 6 mm no field model applies (seen once in some thousands of sessions): the last reading is held, also not scored
-    const sample=gap<=.00601?{fingers:handPose(pose,c), field:last}:fieldAt(pose,sites,near?{...c,field:'point'}:c,ambient(k));
-    last=sample.field;
-    const sense=(B,noise,q)=>no('limit')?measure(B.map(()=>[0,0,0]),noise,q).map((e,i)=>({uT:e.uT.map((v,j)=>v+B[i][j]),rail:false})):measure(B,noise,q);
-    const m=sense(sample.field.map((f,i)=>(REAL?mulMV(CELL,F(mv(D,f))):mv(D,f)).map((v,j)=>v*s.sensors[i].gain[j]+s.sensors[i].offset[j])),s.rig.noise,nr);
-    if(REAL==='real') for(const x of m) x.uT=F(mulMV(s.built.fix,x.uT));
-    X.set([...m[0].uT, ...gyro, ...mv(D,ins[k].accel), m[0].rail?1:0], k*NIN); ref.set(m[1].uT, k*3);
-    Y.set([...fingerFlexion(pose), ...pose, ...sample.fingers.flatMap(f=>f.pts.at(-1).map(v=>v*1000))], k*NOUT);
-    valid[k]=near?0:1;          // a railed axis is what the device sees when worn: kept, and flagged in the input
-  });
-  if(REAL && !no('stalls')){ const g=rng(s.seed*49979687+3);                  // the stream stalls: the last sample repeats for 2–4 frames
-    for(let k=1;k<N;k++) if(g()<.04){ const n=2+Math.floor(3*g()); for(let j=0;j<n&&k+j<N;j++){ X.copyWithin((k+j)*NIN,(k-1)*NIN,k*NIN); ref.copyWithin((k+j)*3,(k-1)*3,k*3); } k+=n; } }
-  return {X, Y, valid, ref, frames:[], c};
 }
 
 const b3=(frames, s, exact)=>{ const [c,o,g]=exact?[{...s.rig,mounts:s.mounts},s.sensors[0].offset,s.sensors[0].gain]:[nominalRig(s),[0,0,0],[1,1,1]];

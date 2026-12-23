@@ -80,3 +80,9 @@ Notes are markdown in `static/simcap/`, shown as pages at `/simcap/notes` (`note
 - **Charts:** a fenced block marked `chart` with JSON (`chart.ts` lists the fields): `bars` or `lines`. Every run's note should have the error by test, the error after each pass (new hands and training hands) and the training loss. Per-pass numbers are in `<job>/<model>.json` under `trainingLogs.still`.
 - **What the list opens with** is `static/simcap/standing.md`. Update it when a result changes what stands.
 - **Check:** `node cells/lab/devtools/simcap-notes.test.mjs` (every page, chart and link, and the width on a phone).
+
+## Putting a model in the scene
+The One sensor scene simulates the device with the same code as the training data, `client/simcap/built.mjs`. To swap its model:
+1. Export: `SIMCAP_RIG=built SIMCAP_EXPORT_SEED=<seed> SIMCAP_EXPORT_NOTE=/simcap/a/<note>.md SIMCAP_EXPORT_DATA="<what it trained on>" python3 devtools/simcap-seqbench-export.py <test data dir> <model.pt> static/simcap/<date>-seqbench-gru-<name>.json still`. The scaling comes from the checkpoint.
+2. Name the file under `worn` in `MODEL_ASSETS` (`client/simcap/single-worker.mjs`) and add it to `devtools/simcap-seqmodel.test.mjs`, which checks the browser code against PyTorch.
+3. Set `GATE.worn` in `client/simcap/single-stage.mjs` to the model's median and 98.6 % stated uncertainty on its own test data.

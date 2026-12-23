@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); GEN = f'{HERE}/simcap-seqbenc
 def data_key(job, pol):
     """changes whenever the generator, the simulator or the data settings change, so stale data is never reused"""
     h = hashlib.sha256(json.dumps([pol, job['sessions'], job['seconds']] + ([job['puck']] if job.get('puck') else []) + (['setup', job['setup']] if job.get('setup') else []) + (['without', job['without']] if job.get('without') else []) + (['seat', job['seat']] if job.get('seat') else []), sort_keys=True).encode()); d = f'{HERE}/../client/simcap'
-    for f in [GEN, f'{HERE}/data/hand-prior-kinmus.json'] + ([f'{HERE}/data/simcap-seat-maps.json'] if job.get('seat') else []) + [f'{d}/{n}' for n in ('pose.mjs', 'physics.mjs', 'single.mjs', 'imu.mjs', 'trajectory.mjs', 'estimate.mjs', 'model.js', 'puck.mjs')]: h.update(open(f, 'rb').read())
+    for f in [GEN, f'{HERE}/data/hand-prior-kinmus.json'] + ([f'{HERE}/data/simcap-seat-maps.json'] if job.get('seat') else []) + [f'{d}/{n}' for n in ('pose.mjs', 'physics.mjs', 'single.mjs', 'imu.mjs', 'trajectory.mjs', 'estimate.mjs', 'model.js', 'puck.mjs', 'built.mjs')]: h.update(open(f, 'rb').read())
     return f'{pol}-{h.hexdigest()[:12]}'
 
 def shards(job, pol):
