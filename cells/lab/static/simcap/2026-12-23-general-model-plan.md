@@ -172,12 +172,20 @@ Approved by the owner 23 December. Written before the run. Job: `devtools/simcap
 | C misses, and training hands improve much more than new ones (gap over .025, bet 7 had .015) | It memorises. New hands on every pass, or dropout, next |
 | C misses, and training hands do not improve either | Not size. Give a model the exact set-up, to see whether that is what is missing |
 
+**Result: C .234, D .159, both worse than bet 7, because training went backwards** ([note](/simcap/a/2026-12-23-wide-network-v1.md)). None of the rows applies: the loss rose as the learning rate peaked, so size is still open. It cost about $0.50, not $1.50, because the larger network trains just as fast. Total about $5 of $10.
+
 ### An outside reading of bet 7's curves
 The owner passed on advice from Gemini, which had seen only the graph: more varied sensor data, and stronger regularisation.
 - **Already in every bet:** a cosine learning-rate schedule that ends near zero, AdamW with weight decay 1e-4, random 30-second crops, per-session sensor gain and offset, and test hands that share no session with the training hands.
 - **Sensor noise is not what it memorised.** With fresh magnetometer noise on 48 of its own training sessions, bet 7's models score .1733 against .1735.
 - **Still worth trying if bet 8's gap widens:** light dropout, or new simulated hands on every pass.
 - **It can only close the smaller gap.** Training and new hands are .015 apart. On deliberate poses, a look-up that knows the set-up is about .12 better than the model.
+
+## Draft for bet 9: smaller steps
+- **Run:** bet 8 again with the learning rate peaking at .002 instead of .006, and nothing else changed. Two seeds, about $0.50, total about $5.50 of $10.
+- **Marks:** the same as bet 8's, C .190 and D .130, against bet 7's .210 and .137. First check: the training loss must not rise.
+- **If it beats bet 7,** the same peak is tried on the smaller network, to tell size from step size.
+- Not started; it waits for the owner.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
