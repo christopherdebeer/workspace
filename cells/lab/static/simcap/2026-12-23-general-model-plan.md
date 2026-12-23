@@ -1,6 +1,6 @@
 # DRAFT plan: one sensor, small bets
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 missed ([.1419](/simcap/a/2026-12-23-setups-v1.md)); bet 3 got part of it back ([.1320](/simcap/a/2026-12-23-nostalls-v1.md)); bet 4 started 23 December. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 missed ([.1419](/simcap/a/2026-12-23-setups-v1.md)); bet 3 got part of it back ([.1320](/simcap/a/2026-12-23-nostalls-v1.md)); bet 4 passed ([.1166](/simcap/a/2026-12-23-nostalls-long-v1.md)). Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
@@ -83,6 +83,8 @@ Bet 3's models miss by .124 on hands they trained on, and bet 1's models beat th
 | .122 or less | Under-trained. Train this recipe long, then real recordings |
 | .122 to .129 | It helps but slows down. Try a larger network at the same cost |
 | Over .129 | Longer does nothing. A larger network, or separate models for set-ups |
+
+**Result: .1166, under-trained.** New hands stopped gaining over the last ten passes, so a longer run on the same hands should add little ([note](/simcap/a/2026-12-23-nostalls-long-v1.md)). Fresh hands, a learning-rate check, and a puck the fingers can nudge ([note](/simcap/a/2026-12-23-puck-nudge.md)) are the candidates; none is started.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.

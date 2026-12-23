@@ -558,7 +558,9 @@ function cube(dst,p,size,col,mat=2){
 
 // The puck's published case, 36 × 12.5 mm (puck.mjs), on top of a 23 mm textile band, as the owner wears it. The
 // simulated sensor stays at plant.sites[0]; X-ray shows it, and the puck's own cell, board and estimated chip height.
-const STRAP_TOP=.0185;
+// base is pressed 2 mm into the band's highest side, so it is drawn on the strap and not floating over it (drawing only: the
+// built rig in simcap-seqbench-gen.mjs keeps its own height).
+const STRAP_TOP=.0165;
 export function prototypeEnvelope(site){const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015,STRAP_TOP)],radius:PUCK_V21.radius,height:PUCK_V21.height};}
 // The puck with its cover off: base tray, coin cell, board and its parts, each where it sits in the closed case.
 function openPuck(dst,[px,py,pz]){
@@ -580,15 +582,15 @@ function openPuck(dst,[px,py,pz]){
 }
 // The webbing as an elastic band pulled tight (2026-12-23): in each of its lengthwise cords it is the convex hull of the
 // flesh it goes round, so it spans hollows and rides over what bulges. Rebuilt for each pose: `flesh` is the drawn
-// skin [mesh, thumb's start, thumb's end, end]; the thumb's base swells under the band as the thumb crosses the palm. It leaves the palm through the web
-// between thumb and index, bunched up there. Drawing only: the simulated puck does not move with it.
-const BAND={half:.0115, over:.0008, bulge:.007, N:64, shift:.005, narrow:.3};
+// skin [mesh, thumb's start, thumb's end, end]; the thumb's base swells under the band as the thumb crosses the palm. It runs at a slant (the owner's
+// drawing, 2026-12-23): up through the web between thumb and index, a little bunched there, and lower at the little finger's edge. Drawing only: the simulated puck does not move with it.
+const BAND={half:.0115, over:.0008, bulge:.007, N:64, slope:.45, narrow:.2};
 const intoWeb=x=>{const u=clamp((-x-.004)/.026,0,1);return u*u*(3-2*u);};
 function tautStrap(dst,site,flesh=null){
-  const cords=[-1,-.92,-.6,-.2,.2,.6,.92,1], y0=site[1], yAt=(x,c)=>y0+BAND.shift*intoWeb(x)+c*BAND.half*(1-BAND.narrow*intoWeb(x));
+  const cords=[-1,-.92,-.6,-.2,.2,.6,.92,1], x0=site[0], y0=site[1], wide=x=>BAND.half*Math.hypot(1,BAND.slope)*(1-BAND.narrow*intoWeb(x)), yAt=(x,c)=>y0-BAND.slope*(x-x0)+c*wide(x);
   const loose=cords.map(()=>[]);
-  if(flesh){const [m,from,to]=flesh;for(let i=0;i<m.length&&i<flesh[3];i+=10){const x=m[i],y=m[i+1],z=m[i+2];if(Math.abs(y-y0)>.02||(i>=from&&i<to&&(x<-.031||z<0)))continue;
-    const c=(y-y0-BAND.shift*intoWeb(x))/(BAND.half*(1-BAND.narrow*intoWeb(x)));if(Math.abs(c)>1.15)continue;
+  if(flesh){const [m,from,to]=flesh;for(let i=0;i<m.length&&i<flesh[3];i+=10){const x=m[i],y=m[i+1],z=m[i+2];if(Math.abs(y-y0+BAND.slope*(x-x0))>.018||(i>=from&&i<to&&(x<-.031||z<0)))continue;
+    const c=(y-y0+BAND.slope*(x-x0))/wide(x);if(Math.abs(c)>1.15)continue;
     const [cx,rx]=palmProfile(y),u=clamp((x-cx)/rx,-1,1),skinZ=palmPoint(y,Math.acos(u)*(z<0?-1:1))[2];if(Math.abs(z)>Math.abs(skinZ)+BAND.bulge||Math.abs(x-cx)>rx+.004)continue;   // the free thumb passes in front of the band
     cords.forEach((q,k)=>{if(Math.abs(q-c)<.25)loose[k].push([x,z]);});}}
   const loops=cords.map((c,k)=>{

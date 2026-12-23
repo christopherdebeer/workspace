@@ -370,3 +370,7 @@ Decision: PROPOSED. Fix the firmware; bet 3 (no stalls) waits for the owner.
 [Firmware review](/simcap/a/2026-12-23-firmware-review.md): all 14 recordings were made in low-power mode, labelled normal, with about 5 field readings a second. Version 0.4.3 is written and has run on a mock puck only.
 
 Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/2026-12-23-general-model-plan.md) and waits for the owner.
+
+[Bet 4](/simcap/a/2026-12-23-nostalls-long-v1.md): .1166, passed; predicted .120 to .127. Under-trained was the answer. The gap between training and new hands grew to .017, so fresh hands and a learning-rate check are the candidates.
+
+[Puck movement](/simcap/a/2026-12-23-puck-nudge.md): a tissue model says thumb, ring and little finger tilt the puck 6–9°. Large in the magnetometer, small in the gyro. Training with it is untested.

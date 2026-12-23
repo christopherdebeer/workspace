@@ -140,6 +140,10 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+23 December 2026 · [Fingers nudge the puck, but hand motion mostly hides it from the gyro](/simcap/a/2026-12-23-puck-nudge.md) · [results](/simcap/a/2026-12-23-puck-nudge.json). Tissue model with the puck outside the strap: thumb, ring and little finger tilt it 6–9°, the index not. Costs today's models .001. Whether training can use it is untested.
+
+23 December 2026 · [Bet 4: training twice as long is worth .015](/simcap/a/2026-12-23-nostalls-long-v1.md) · [results](/simcap/a/2026-12-23-nostalls-long-v1.json). .1166 on everything mixed without stalls, against .1320. New hands stop gaining over the last ten passes.
+
 23 December 2026 · [Bet 3: fixing the firmware is worth .010; the rest is unfinished learning](/simcap/a/2026-12-23-nostalls-v1.md) · [results](/simcap/a/2026-12-23-nostalls-v1.json). One sensor, everything mixed, no data stalls: .1320 against .1419 with them. Bet 1's models beat these on the real puck without having seen it, so the limit is learning, not information. Corrects "nearly free" in the bet 2 note. SYNTHETIC_EXECUTED.
 
 23 December 2026 · [The puck's firmware: five field readings a second where the models expect 25](/simcap/a/2026-12-23-firmware-review.md). First full review. Three faults explain the freezes and the slow magnetometer in all 14 recordings; one of them mislabelled low-power mode as normal. Version 0.4.3 fixes them on a mock puck only. OBSERVED_REAL and source reading.
