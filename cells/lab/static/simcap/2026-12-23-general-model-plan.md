@@ -117,6 +117,8 @@ Approved by the owner 23 December, who also raised the limit for all bets from $
 | .20 to .25 | Half an answer. Look at which poses are left, and whether one sensor can tell them apart |
 | Over .25 | More training of this kind is not the way. The limit is the reading: a weaker thumb magnet, puck position, or a second sensor |
 
+**Result: A .234, B .131, both short of the pass marks** ([note](/simcap/a/2026-12-23-wide-hands-v1.md)). Third row of the table. One sensor can tell these poses apart when the set-up is known (.094 with a look-up), so the model and the unknown fit are the limit, not the reading.
+
 ## Draft for bet 7: broad on purpose
 Two points from the owner, 23 December: worn rings did not turn much, but shifted slightly along the finger; and synthetic motion could cover far more than likely hands, speeds included. A free check on bet 5's two models (16 sessions, one thing changed at a time, median error averaged over sessions):
 
@@ -126,7 +128,10 @@ Two points from the owner, 23 December: worn rings did not turn much, but shifte
 
 - **Speed is the largest gap found here.** Training used a narrow range of speeds. The slower sessions also visit fewer poses, so that bar is less certain.
 - **Straighter rings are easier**, and slow creep along the finger costs nothing measurable.
-- **Draft change:** rings turned 15° at most, 8 mm either way along the finger with creep, finger movements from a tenth of a second to several seconds with long holds, and a share of wide hands set by bet 6. Not started; it waits for bet 6 and the owner.
+- **Draft change:** rings turned 15° at most, 8 mm either way along the finger with creep, finger movements from a tenth of a second to several seconds with long holds, and half the hands deliberate, as in bet 6.
+- **After bet 6, also train twice as long** (40 passes). Bet 6 did badly even on its training hands. About $1.25, total about $4.50 of $10.
+- **Test:** bets 5 and 6 are scored on the new fit and speeds first, so the gain from an easier fit is not credited to the training. Pass marks are written then, before the launch.
+- Not started; it waits for the owner.
 
 Repeat: `devtools/simcap-fit-speed-score.mjs`.
 
