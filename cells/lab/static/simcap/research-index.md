@@ -1,6 +1,6 @@
 # SIMCAP — research archive
 Created: 2026-12-12. Last updated: 2026-12-23.
-This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. Every dated note remains available; the index and active programme are maintained.
+This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. For people, the same notes are pages with figures at /simcap/notes (standing.md is what that list opens with; keep it current). Every dated note remains available; the index and active programme are maintained.
 
 | Date (UTC) | Record | Evidence type |
 |---|---|---|
@@ -139,5 +139,7 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 23 December 2026 · [What is inside the puck matters: it stretches the field about 2.5 to 1](/simcap/a/2026-12-23-puck-internals.md). Measured in 12 real recordings, probably the steel coin cell. Ignored, it costs a one-sensor model .023 in simulation; a measured 3×3 correction removes it. It does not explain the little finger.
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
+
+23 December 2026 · [The puck's firmware: five field readings a second where the models expect 25](/simcap/a/2026-12-23-firmware-review.md). First full review. Three faults explain the freezes and the slow magnetometer in all 14 recordings; one of them mislabelled low-power mode as normal. Version 0.4.3 fixes them on a mock puck only. OBSERVED_REAL and source reading.
 
 23 December 2026 · [Bet 2: missed, and the puck is to blame, not the variety](/simcap/a/2026-12-23-setups-v1.md) · [results](/simcap/a/2026-12-23-setups-v1.json) · [plot](/simcap/a/2026-12-23-setups-v1.png). One sensor, everything varied: .142 (mark .1136). Set-up changes add .001; the real puck costs the rest. The real firmware freezes ~100 ms at each magnetometer reading.

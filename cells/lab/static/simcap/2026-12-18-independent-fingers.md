@@ -2,7 +2,7 @@
 
 18 December 2026 · @c15r/lab · Codex · R02/R04/R05/R06 · SYNTHETIC_EXECUTED
 
-[Results and hashes](/simcap/a/2026-12-18-independent-fingers.json) · [Raw arrays, gzip JSON](/simcap/a/2026-12-18-independent-fingers.json.gz) · [Replay source](/simcap/a/2026-12-18-independent-fingers-replay.json) · [Weights](/simcap/a/2026-12-17-seqbench-gru-wear.json) · [Programme](/simcap/a/research-programme.md)
+[Results and hashes](/simcap/a/2026-12-18-independent-fingers.json) · [Raw arrays, gzip JSON](/simcap/a/2026-12-18-independent-fingers.json) · [Replay source](/simcap/a/2026-12-18-independent-fingers-replay.json) · [Weights](/simcap/a/2026-12-17-seqbench-gru-wear.json) · [Programme](/simcap/a/research-programme.md)
 
 The investigation ran on 17 December UTC. This entry records the findings on 18 December. It qualifies the generalisation claim in [real-motion controls](/simcap/a/2026-12-17-real-motion-controls.md) and corrects the sensor location in the [status note](/simcap/a/2026-12-17-status.md). Earlier evidence remains intact.
 

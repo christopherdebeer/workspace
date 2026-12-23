@@ -38,6 +38,8 @@ export interface Experiment {
   /** the same for the wide picture a link to it is shown with (posters.mjs --cards), if its poster's moment isn't good wide */
   card?: { query?: string; wait?: number; from?: string; at?: string; /** of the window it is taken in, if not 800 (a multiple of 40: 480) */ width?: number };
   readme?: string;
+  /** the markdown in its assets folder is shown as research notes, at /<id>/notes (notes.ts) */
+  notes?: boolean;
   presets: Preset[];
 }
 
@@ -80,7 +82,7 @@ export const EXPERIMENTS: Experiment[] = [
     presets: [{ label: 'the idea', query: '' }],
   },
   { id: 'simcap', title: 'SIMCAP · magnetic observatory', group: 'Bench', tags: ['hand', 'hardware', 'sensor', 'science', 'magnets', 'hci'],
-    line: 'Finger magnets and one palm sensor: can it see your hand?', blurb: 'Five passive finger magnets, one palm sensor: a virtual observation and inverse-inference bench. Compare fixed-reference, attitude-corrected and differential measurements over seeded held-out orientations; vary noise, offsets, magnet displacement and sensor clipping. Synthetic research, not a calibrated device.', page: 'static/simcap.html', preview: 'preview', readme: 'static/simcap.md', presets: [{label:'observatory',query:''}] },
+    line: 'Finger magnets and one palm sensor: can it see your hand?', blurb: 'Five passive finger magnets, one palm sensor: a virtual observation and inverse-inference bench. Compare fixed-reference, attitude-corrected and differential measurements over seeded held-out orientations; vary noise, offsets, magnet displacement and sensor clipping. Synthetic research, not a calibrated device.', page: 'static/simcap.html', preview: 'preview', readme: 'static/simcap.md', notes: true, presets: [{label:'observatory',query:''}] },
   {
     id: 'lit-avatar', title: 'lit · Avatar Lab', group: 'Bench', tags: ['character', 'animation', 'avatar', 'hci'],
     line: 'A small 3D flame with a face',

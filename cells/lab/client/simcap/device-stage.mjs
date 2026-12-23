@@ -57,8 +57,8 @@ export function startDeviceStage(doc = document) {
     ${compareSection}
     ${viewSection}
     <section class="about"><h3>What this is</h3>
-      <p>The bridge from the simulator to the prototype. Connect the GAMBIT puck over Bluetooth and its magnetometer, gyro and accelerometer stream live; start the camera and the hand on the stage follows yours. Record both at once to get real field readings paired with an approximate finger pose, the data the simulator has never had. A first look at the real recordings found the built device unlike the simulated one: magnets on the palm side, the puck standing out from the palm, and fields 3–10× larger (<a href="/simcap/a/2026-12-18-real-recordings.md">real recordings</a>, <a href="/simcap/a/2026-12-19-real-setup.md">real set-up</a>). Paired recordings let its geometry be fitted, including which ring is on which finger.</p>
-      <p class="links"><a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
+      <p>The bridge from the simulator to the prototype. Connect the GAMBIT puck over Bluetooth and its magnetometer, gyro and accelerometer stream live; start the camera and the hand on the stage follows yours. Record both at once to get real field readings paired with an approximate finger pose, the data the simulator has never had. A first look at the real recordings found the built device unlike the simulated one: magnets on the palm side, the puck standing out from the palm, and fields 3–10× larger (<a href="/simcap/notes/2026-12-18-real-recordings">real recordings</a>, <a href="/simcap/notes/2026-12-19-real-setup">real set-up</a>). Paired recordings let its geometry be fitted, including which ring is on which finger.</p>
+      <p class="links"><a href="/simcap/notes">Research notes</a> · <a href="/simcap/readme">README</a></p></section>`;
 
   const status = sheetEl.querySelector('.status'), signal = sheetEl.querySelector('.signal'), devT = sheetEl.querySelector('.dev');
   const camBox = sheetEl.querySelector('.cam'), video = sheetEl.querySelector('.vid'), dots = sheetEl.querySelector('.dots');

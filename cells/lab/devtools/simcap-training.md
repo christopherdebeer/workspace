@@ -73,3 +73,10 @@ Limits: 15 min per data shard, 90 min per model, no retries, 3 h for the workflo
 ## Write it up
 A dated note in `static/simcap/` with its result JSON, a line in `research-index.md` and a section in
 `research-programme.md`. Failures included; earlier dated notes are not rewritten.
+
+## Writing the note
+Notes are markdown in `static/simcap/`, shown as pages at `/simcap/notes` (`notes.ts`); the raw file stays at `/simcap/a/<name>.md`.
+
+- **Charts:** a fenced block marked `chart` with JSON (`chart.ts` lists the fields): `bars` or `lines`. Every run's note should have the error by test, the error after each pass (new hands and training hands) and the training loss. Per-pass numbers are in `<job>/<model>.json` under `trainingLogs.still`.
+- **What the list opens with** is `static/simcap/standing.md`. Update it when a result changes what stands.
+- **Check:** `node cells/lab/devtools/simcap-notes.test.mjs` (every page, chart and link, and the width on a phone).
