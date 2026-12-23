@@ -31,10 +31,13 @@ Little: 0.275 with it held still, 0.267 nudged. The scene now shows the nudges, 
 ## Targets for the drawn hand
 Compared by eye with the reference sheet, which is not republished here:
 1. **The skin tears at the ring and little knuckles** in a tight fist, seen from the side. The join to the palm does not stretch far enough past about 80°.
-2. **The thumb does not lie across a fist.** It stops beside the index finger; on a real hand it crosses the index and middle.
+2. **The thumb did not lie across a fist.** It stopped beside the index finger. Fixed later the same day: see below.
 3. **Fingertips do not flatten** where thumb and finger press together.
 
-The thumb also matters for the data, because its magnet is then in the wrong place in every fist.
+The thumb also mattered for the data, because its magnet was then in the wrong place in every fist.
+
+## Correction, later on 23 December
+The thumb's middle joint could only bend when its base swung over. It can now bend by itself, and six poses use it (fist, pointing, index hooked, index and little, two, three). With the corrected poses the scene's model scores .272 and bet 5's two models together .280, so the finding stands. The charts above are from before the fix. [Bet 6](/simcap/a/2026-12-23-general-model-plan.md) trains on wider hands and is judged on the corrected poses.
 
 ## Repeat it
 `node --no-warnings devtools/simcap-gesture-score.mjs OUT.json FIRST_SEED END_SEED`. Poses: `client/simcap/gestures.mjs`.
