@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:49ca0d58171551ac173bc15d08adf830ffe9b40105d144ecb99fe78df00df29a",
-  "syncedAt": "2026-12-23T14:07:41.332Z",
+  "treeVersion": "tree:05a5c866a136fe2448994983681f3597bc3e780da48d24f7f790a62b87e7a5c8",
+  "syncedAt": "2026-12-23T14:10:56.149Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "client/autograph/autobiography.ts": "sha256:1aa72dbb927e6de87cdd920842be3b826ae520031f2589fadc9d4fe98abfbd67",
@@ -4320,7 +4320,7 @@
     "static/simcap/2026-12-23-real-fit.md": "sha256:33d3f2304a92ce97a93d8a94a5086d5833847c3aef415cfa03ad12481806cdb8",
     "static/simcap/2026-12-23-setups-v1.json": "sha256:29bbac184ae3b274b6cf33e82a15a51d9cd008303997b274347e6892f06fa8c4",
     "static/simcap/2026-12-23-setups-v1.md": "sha256:3925736cbe6cc3394c2a005e274e42fdac9d812390da2dfa2c3dc9613e862f60",
-    "static/simcap/2026-12-23-setups-v1.png": "sha256:77cf19b0839a4ca5f5c37807802daf919deaa62e28bc21c0848fa3c61915c58f",
+    "static/simcap/2026-12-23-setups-v1.png": "sha256:6d2a939bcfe4148dd2d8957f527c2aad8616f366683d93a31c6bde14c1ac1476",
     "static/simcap/2026-12-23-variety-v1.json": "sha256:d6fcd498805a0ca1f5e5e45d23ccaa608d5dd6348aca4e4383a14816368c2b07",
     "static/simcap/2026-12-23-variety-v1.md": "sha256:b8cf16ba7e69b270a566e16b87572cf3805eae51159377c600df6bf70e1aef76",
     "static/simcap/2026-12-23-variety-v1.png": "sha256:fed78ed739cb9e1237085b0336dbd0035f32db953b8aba011e6572b8357f8382",
