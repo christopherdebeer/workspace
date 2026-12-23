@@ -156,11 +156,21 @@ Several things change at once, on purpose: the first three make the simulation m
 
 **Result: C .210, D .137, both short of the marks, D narrowly** ([note](/simcap/a/2026-12-23-worn-broad-long-v1.md)). Last row of the table: longer training is spent, and a larger network is next.
 
-## Draft for bet 8: is the network too small?
-- **Run:** bet 7 again with a wider memory, 384 units instead of 192, and nothing else changed. The hands are already made and stored. Two seeds, about $1.50 (a guess until the first pass is timed), total about $6 of $10.
-- **What it settles:** whether the model is too small to hold this many hands and set-ups. If named poses stay near .21, the limit is working out the set-up, and the next test gives a model the exact set-up as an input.
+## Bet 8: is the network too small?
+Approved by the owner 23 December. Written before the run. Job: `devtools/simcap-jobs/worn-broad-384-v1.json`.
+- **Run:** bet 7 again with 384 memory units instead of 192, and nothing else changed. Same hands, already stored. Two seeds, about $1.50 (a guess until it is timed), total about $6 of $10.
 - **A doubt, written down first:** bet 7 had begun to memorise, and a larger network can do that faster.
-- Not started; it waits for the owner.
+
+| Test, rings as worn | Bet 7 | Prediction | Pass mark |
+|---|---|---|---|
+| C: named poses | .210 | .190 to .205 | .190 |
+| D: ordinary movement, any speed | .137 | .128 to .137 | .130 |
+
+| Outcome | Then |
+|---|---|
+| C passes | Size was a limit. The larger network becomes the standard |
+| C misses, and training hands improve much more than new ones (gap over .025, bet 7 had .015) | It memorises. New hands on every pass, or dropout, next |
+| C misses, and training hands do not improve either | Not size. Give a model the exact set-up, to see whether that is what is missing |
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.

@@ -32,10 +32,10 @@ def data(root, name, workers=4):
 def predict(path, X):
     import torch, torch.nn as nn
     class Net(nn.Module):
-        def __init__(s):
-            super().__init__(); s.inp = nn.Sequential(nn.Linear(10, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU()); s.gru = nn.GRU(128, 192, num_layers=2, batch_first=True); s.head = nn.Sequential(nn.Linear(192, 192), nn.GELU(), nn.Linear(192, 44))
+        def __init__(s, h):
+            super().__init__(); s.inp = nn.Sequential(nn.Linear(10, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU()); s.gru = nn.GRU(128, h, num_layers=2, batch_first=True); s.head = nn.Sequential(nn.Linear(h, 192), nn.GELU(), nn.Linear(192, 44))
         def forward(s, x): return s.head(s.gru(s.inp(x))[0])
-    n = Net(); n.load_state_dict(torch.load(path, weights_only=True, map_location='cpu')['state']); n.eval()
+    st = torch.load(path, weights_only=True, map_location='cpu')['state']; n = Net(st['head.0.weight'].shape[1]); n.load_state_dict(st); n.eval()
     with torch.no_grad(): o = n(torch.tensor(np.concatenate([X[..., :6] / 100, X[..., 6:9] / 9.81, X[..., 9:]], -1, dtype=np.float32))).numpy()
     return o[..., :5], np.exp(.5 * np.clip(o[..., 5:10], -9, 3))
 
