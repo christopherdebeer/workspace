@@ -117,6 +117,19 @@ Approved by the owner 23 December, who also raised the limit for all bets from $
 | .20 to .25 | Half an answer. Look at which poses are left, and whether one sensor can tell them apart |
 | Over .25 | More training of this kind is not the way. The limit is the reading: a weaker thumb magnet, puck position, or a second sensor |
 
+## Draft for bet 7: broad on purpose
+Two points from the owner, 23 December: worn rings did not turn much, but shifted slightly along the finger; and synthetic motion could cover far more than likely hands, speeds included. A free check on bet 5's two models (16 sessions, one thing changed at a time, median error averaged over sessions):
+
+```chart
+{"type":"bars","title":"What ring fit and finger speed cost","unit":"median flexion error","series":[""],"rows":[["as trained",0.122],["rings turned 10° at most",0.111],["rings turned exactly 45°",0.142],["rings 8 mm along the finger",0.129],["rings creep 4 mm in 40 s",0.122],["fingers three times faster",0.161],["fingers three times slower",0.151]]}
+```
+
+- **Speed is the largest gap found here.** Training used a narrow range of speeds. The slower sessions also visit fewer poses, so that bar is less certain.
+- **Straighter rings are easier**, and slow creep along the finger costs nothing measurable.
+- **Draft change:** rings turned 15° at most, 8 mm either way along the finger with creep, finger movements from a tenth of a second to several seconds with long holds, and a share of wide hands set by bet 6. Not started; it waits for bet 6 and the owner.
+
+Repeat: `devtools/simcap-fit-speed-score.mjs`.
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 
