@@ -142,7 +142,13 @@ def train_variant(name, tr, va, stats):
             mu, sd = predict(net, Xva, short)
             e = (mu - Yva[..., :5].numpy()); m = (Vva.numpy() > 0); m[:, :HZ] = False
             vmed = float(np.median(np.abs(e[m])))
-        log.append(dict(epoch=ep, train_loss=round(tot / steps_per_epoch, 4), val_median=round(vmed, 4), seconds=round(time.time() - t0, 1)))
+            # tracked, never used for selection (2026-12-23): the validation loss, and the error on a fixed sample of
+            # training sessions in the same units as val_median, so overfitting shows as the two errors parting
+            vloss = float(np.mean([loss_fn(Xva[i:i + 16].to(DEV), Yva[i:i + 16].to(DEV), Vva[i:i + 16].to(DEV)).item() for i in range(0, len(Xva), 16)])) if not (short or RIG_AUX) else None
+            k = np.unique(np.linspace(0, S - 1, min(S, len(Xva))).astype(int)); kt = torch.tensor(k).to(Xtr.device)
+            mt, _ = predict(net, Xtr[kt], short); mk = Vtr[kt].cpu().numpy() > 0; mk[:, :HZ] = False
+            tmed = float(np.median(np.abs(mt - Ytr[kt][..., :5].cpu().numpy())[mk]))
+        log.append(dict(epoch=ep, train_loss=round(tot / steps_per_epoch, 4), val_median=round(vmed, 4), val_loss=None if vloss is None else round(vloss, 4), train_median=round(tmed, 4), seconds=round(time.time() - t0, 1)))
         print(name, log[-1], flush=True)
         if vmed < best: best = vmed; best_state = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
     net.load_state_dict(best_state)

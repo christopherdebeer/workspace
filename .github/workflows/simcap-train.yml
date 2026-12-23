@@ -38,5 +38,10 @@ jobs:
           pip install -q 'modal>=1.7,<2'
           modal run cells/lab/devtools/simcap-modal.py --job cells/lab/devtools/simcap-jobs/current.json --out simcap-out
       - if: always() && steps.token.outputs.ready
+        continue-on-error: true
+        run: |
+          pip install -q numpy matplotlib
+          for d in simcap-out/*/; do python cells/lab/devtools/simcap-built-plot.py "$d"; python cells/lab/devtools/simcap-built-score.py "$d" "$d/report.json" | tee -a "$GITHUB_STEP_SUMMARY"; done
+      - if: always() && steps.token.outputs.ready
         uses: actions/upload-artifact@v4
         with: {name: simcap-models, path: simcap-out, if-no-files-found: ignore}

@@ -34,7 +34,9 @@ def per_session(data, pred):
     import numpy as np                      # here, not at the top: the machine that launches a Modal run has no numpy
     metas = sorted(glob.glob(f'{data}/test-*.json')); T = json.load(open(metas[0]))['sessions'][0]['T']; r = lambda e, t, n: np.concatenate([np.fromfile(m[:-5] + e, t).reshape(-1, T, n) for m in metas])
     Y, V = r('.Y.f32', '<f4', 39)[..., :5], r('.valid.u8', 'u1', 1)[..., 0] > 0; V[:, :25] = False; P = np.fromfile(pred, '<f4').reshape(len(Y), T, 44)[..., :5]
-    return [dict(all=round(float(np.median(e)), 4), fingers=np.round(np.median(e, 0), 4).tolist()) if len(e) else None for e in (np.abs(P[i] - Y[i])[V[i]] for i in range(len(Y)))]
+    A = np.abs(P - Y); bins = [slice(max(25, a), a + 125) for a in range(0, T, 125)]          # by_time: 5 s bins from the session's start
+    med = lambda e: round(float(np.median(e)), 4) if len(e) else None
+    return [dict(all=med(A[i][V[i]]), fingers=np.round(np.median(A[i][V[i]], 0), 4).tolist(), by_time=[med(A[i][b][V[i][b]]) for b in bins]) if V[i].any() else None for i in range(len(Y))]
 
 def train(job, pol, sensors, seed, data, out, device):
     os.makedirs(out, exist_ok=True); res = f'{out}/{pol}-{sensors}s-seed{seed}.json'; assert sensors in (1, 2)

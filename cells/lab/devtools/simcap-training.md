@@ -11,6 +11,7 @@ code runs it on Modal, a Mac, any GPU machine or CPU.
 | `simcap-built-run.py` | data then every arm, on this machine; also the functions Modal calls |
 | `simcap-modal.py` | the same on Modal: data on small CPU machines, one L4 GPU per model, four at a time |
 | `simcap-built-score.py` | paired comparison of the arms |
+| `simcap-built-plot.py` | loss and error curves, results and settling plots |
 | `.github/workflows/simcap-train.yml` | runs `current.json` on Modal when it changes, keeps the results as an artifact |
 
 ## Run a job
@@ -18,7 +19,8 @@ code runs it on Modal, a Mac, any GPU machine or CPU.
 secrets; never in a file, a fact or a cell):
 1. Copy a job over `simcap-jobs/current.json`, commit and push. The push is the request, and it spends Modal credit.
 2. When the run ends, download the artifact `simcap-models` from it.
-3. `python3 -I devtools/simcap-built-score.py <artifact>/<job name> report.json`
+3. The artifact holds the models, the plots and `report.json`. To redo them: `python3 devtools/simcap-built-plot.py <dir>/<job name>` and
+   `python3 devtools/simcap-built-score.py <dir>/<job name> report.json`
 
 To run the same job again, change its `name`: the workflow only starts when the file changes.
 
@@ -38,6 +40,14 @@ A cloud session cannot start Modal itself: its proxy does not carry gRPC. That i
   and new data is made; old data is never reused by mistake.
 - Without `SIMCAP_RIG` the generator's output is byte for byte what it was for earlier notes.
 - GPU training is not bit-exact between runs. Use three seeds, and do not rank differences smaller than the spread between them.
+
+## Following a run
+Each pass prints one line: `train_loss`, `val_loss`, `val_median` (median flexion error on validation hands) and
+`train_median` (the same error on a fixed sample of training sessions). It shows live in the run's Modal page and the
+workflow's log, is kept in each model's JSON (`trainingLogs`) and is drawn in `curves.png`.
+- Both errors falling: still learning. Flat together: more passes will not help.
+- Training error falling while validation error rises: overfitting. More varied data helps, more passes do not.
+- The weights kept are those of the pass with the lowest `val_median`. The test set is never used to choose.
 
 ## Before spending money
 1. `node devtools/simcap-seqbench-gen.test.mjs` and `node devtools/simcap-built-gen.test.mjs`
