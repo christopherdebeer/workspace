@@ -1,0 +1,62 @@
+# SIMCAP training: how to run it, repeat it and extend it
+
+One job file describes a whole experiment: the data, the arms (one arm = one model) and the training settings. The same
+code runs it on Modal, a Mac, any GPU machine or CPU.
+
+| File | Role |
+|---|---|
+| `simcap-jobs/*.json` | job files; `current.json` is the one the workflow runs |
+| `simcap-seqbench-gen.mjs` | simulated sessions. `SIMCAP_RIG=built` is the device as built |
+| `simcap-seqbench-train.py` | trains and scores one model |
+| `simcap-built-run.py` | data then every arm, on this machine; also the functions Modal calls |
+| `simcap-modal.py` | the same on Modal: data on small CPU machines, one L4 GPU per model, four at a time |
+| `simcap-built-score.py` | paired comparison of the arms |
+| `.github/workflows/simcap-train.yml` | runs `current.json` on Modal when it changes, keeps the results as an artifact |
+
+## Run a job
+**From any session, through GitHub Actions** (needs `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` in the repository's Actions
+secrets; never in a file, a fact or a cell):
+1. Copy a job over `simcap-jobs/current.json`, commit and push. The push is the request, and it spends Modal credit.
+2. When the run ends, download the artifact `simcap-models` from it.
+3. `python3 -I devtools/simcap-built-score.py <artifact>/<job name> report.json`
+
+To run the same job again, change its `name`: the workflow only starts when the file changes.
+
+**From a Mac, on Modal:** `pip install modal`, `modal token set`, then
+`modal run devtools/simcap-modal.py --job devtools/simcap-jobs/built-v1.json --out out`
+
+**On the machine itself** (Node 22.7+, Python with numpy and torch):
+`SIMCAP_DEVICE=mps python3 devtools/simcap-built-run.py devtools/simcap-jobs/built-v1.json out` (`cuda` or `cpu` elsewhere)
+
+A cloud session cannot start Modal itself: its proxy does not carry gRPC. That is why the workflow exists.
+
+## What makes a run repeatable
+- Every session is drawn from its seed. Train, validation and test use separate seed ranges.
+- Arms that share a polarity share every session. Across polarities the hands, motion, puck and noise draws are the same
+  and only the ring signs differ. So arms are compared session by session.
+- Data is cached under a key made from the job's data settings and the generator's and simulator's source. Change either
+  and new data is made; old data is never reused by mistake.
+- Without `SIMCAP_RIG` the generator's output is byte for byte what it was for earlier notes.
+- GPU training is not bit-exact between runs. Use three seeds, and do not rank differences smaller than the spread between them.
+
+## Before spending money
+1. `node devtools/simcap-seqbench-gen.test.mjs` and `node devtools/simcap-built-gen.test.mjs`
+2. A tiny job on CPU: 8/2/4 sessions, 60 s (the trainer needs at least 30 s), 1 epoch, batch 2, every arm.
+3. After changing `simcap-modal.py` or `simcap-built-run.py`, load them in a Python that has only `modal` installed. The
+   machine that launches the run has no numpy or torch.
+
+Limits: 15 min per data shard, 90 min per model, no retries, 3 h for the workflow.
+
+## Extend it
+- **New setting of an existing kind** (more sessions, seeds, epochs): a new job file. Nothing else.
+- **New variation in the data** (Earth's field, wear, another placement): draw it in `builtSession` from the session's own
+  random stream, **always drawing the number even when the option is off**, or every later draw shifts and arms stop being
+  paired. Record it in the shard's session list, so errors can be split by it. Add it to the test.
+- **New input stream** (another sensor): write `<shard>.<name>.f32`, `[sessions, steps, 3]` in µT, and name it in
+  `SIMCAP_EXTRA`. Then add the choice to `train()` in `simcap-built-run.py`.
+- **New kind of arm:** add its field to `arms()` and to the result file's name, and a comparison in `simcap-built-score.py`.
+- **Hold something out.** A claim that a model generalises needs a test set drawn from outside the training range.
+
+## Write it up
+A dated note in `static/simcap/` with its result JSON, a line in `research-index.md` and a section in
+`research-programme.md`. Failures included; earlier dated notes are not rewritten.
