@@ -11,6 +11,7 @@ code runs it on Modal, a Mac, any GPU machine or CPU.
 | `simcap-built-run.py` | data then every arm, on this machine; also the functions Modal calls |
 | `simcap-modal.py` | the same on Modal: data on small CPU machines, one L4 GPU per model, four at a time |
 | `simcap-built-score.py` | paired comparison of the arms |
+| `simcap-setup-eval.py` | scores saved models on tests that change one thing about the set-up; free, on a CPU |
 | `simcap-built-plot.py` | loss and error curves, results and settling plots |
 | `.github/workflows/simcap-train.yml` | runs `current.json` on Modal when it changes, keeps the results as an artifact |
 
@@ -62,6 +63,8 @@ Limits: 15 min per data shard, 90 min per model, no retries, 3 h for the workflo
 - **New variation in the data** (Earth's field, wear, another placement): draw it in `builtSession` from the session's own
   random stream, **always drawing the number even when the option is off**, or every later draw shifts and arms stop being
   paired. Record it in the shard's session list, so errors can be split by it. Add it to the test.
+  `setupOf` holds the existing ones (`SIMCAP_SETUP`, job key `"setup"`): Earth's field, metal, puck position, puck upside down, walking.
+  Then run every training set-up through the generator with short sessions first: bet 1's first run crashed on one session in 3 800.
 - **New input stream** (another sensor): write `<shard>.<name>.f32`, `[sessions, steps, 3]` in µT, and name it in
   `SIMCAP_EXTRA`. Then add the choice to `train()` in `simcap-built-run.py`.
 - **New kind of arm:** add its field to `arms()` and to the result file's name, and a comparison in `simcap-built-score.py`.

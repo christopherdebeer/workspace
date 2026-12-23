@@ -24,6 +24,19 @@ try {
   const {STEEL, mulMV, inv3} = await import('../client/simcap/puck.mjs'), Mi = inv3(STEEL); let off = 0, big = 0;
   for (let k = 0; k < T; k++) { const w = mulMV(Mi, row(U, k).slice(0, 3)), q = row(Q, k); off += Math.hypot(...w.map((v, j) => v - q[j])); big += Math.hypot(...w); }
   assert.ok(off / big < .15 && off / big > .005, `calibration error ${off / big}`);
+  // set-ups: only what is named changes. IMU unless walking; one session's magnet field unless puck or field differ
+  const kinds = ['earth', 'metal', 'place', 'flip', 'motion'], N = 12, gen12 = (o, e) => execFileSync('node', [gen, 'train', '0', String(N), o, '10'], {stdio: 'pipe', env: {...process.env, SIMCAP_RIG: 'built', SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', ...e}});
+  for (const k of ['', ...kinds, 'all']) gen12(`${dir}/s-${k}`, {SIMCAP_SETUP: k});
+  const X0 = f32(`${dir}/s-/train-0000.X.f32`); assert.deepEqual(X0.slice(0, Q.length), Q);
+  const used = JSON.parse(readFileSync(`${dir}/s-all/train-0000.json`)).sessions.map((q) => q.setup);
+  for (const k of [...kinds, 'all']) {
+    const A = f32(`${dir}/s-${k}/train-0000.X.f32`), meta = JSON.parse(readFileSync(`${dir}/s-${k}/train-0000.json`)); assert.ok(A.every(Number.isFinite), k);
+    for (let i = 0; i < N; i++) { let mag = 0, imu = 0; for (let t = i * T; t < (i + 1) * T; t++) for (let j = 0; j < 9; j++) { const d = Math.abs(A[t * 10 + j] - X0[t * 10 + j]); if (j < 3) mag = Math.max(mag, d); else imu = Math.max(imu, d); }
+      const q = meta.sessions[i].setup; if (k !== 'all') { const f = k === 'motion' ? 'gait' : k; assert.deepEqual(q[f], used[i][f], `${k}: its draws depend on what else is on`); }
+      const on = k === 'flip' ? q.flip : k === 'motion' ? !!q.gait : true; assert.equal(mag > 0, on, `${k} ${i} magnetometer`); assert.equal(imu > 0, (k === 'motion' || k === 'all') && !!q.gait, `${k} ${i} IMU`); }
+  }
+  assert.ok(used.some((q) => q.flip) && used.some((q) => !q.flip) && used.some((q) => q.gait) && used.some((q) => !q.gait));
+  assert.throws(() => run(dir + '/x', {SIMCAP_POLARITY: 'aligned', SIMCAP_SETUP: 'earth'}));
   process.argv.splice(2, 9, 'train', '0', '1', dir + '/none', '2');
   process.env.SIMCAP_RIG = 'built'; const {builtSession, stopAtPuck} = await import('./simcap-seqbench-gen.mjs');
   const {synergy, handPose, clearance} = await import('../client/simcap/pose.mjs');

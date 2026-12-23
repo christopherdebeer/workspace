@@ -1,6 +1,6 @@
 # DRAFT plan: one sensor, small bets
 
-23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); the rest is DRAFT. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
+23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 approved. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
@@ -28,7 +28,30 @@
 **Result: .1036, passed.** Go to bet 2.
 
 ## Bet 2: can one model cover many set-ups?
-Only after bet 1, on its recipe. The real puck (case, steel left over after calibration, 100 ms timing gaps), Earth's field 22–67 µT, nearby metal, puck position, inverted puck, walking and arm swing, all varied together. About $0.30. **Pass:** within .010 of bet 1. The same models are scored on tests that each change one thing, so a failure shows its cause without more training.
+Approved by the owner 23 December. Written before any bet 2 result was seen.
+- **Run:** bet 1's recipe unchanged (one sensor, aligned rings, 6 400 sessions, 20 passes, two seeds), with the real puck and every set-up change below mixed in. About $0.30. Job: `devtools/simcap-jobs/setups-v1.json`.
+- **Changes mixed in** (ranges are assumptions):
+
+| Change | Range |
+|---|---|
+| Real puck, always | 36 mm case, chip 12 mm off centre, steel left over after a 5 % calibration error, ~100 ms stalls |
+| Earth's field | anywhere between 70° south and north, about 26 to 67 µT, any heading |
+| Nearby metal | up to 25 µT fixed, plus up to 10 µT wandering over seconds |
+| Puck position | up to 16 mm across and 15 mm along the palm |
+| Puck upside down | half the sessions, between palm and strap. The model is told which way up |
+| Walking | 60 % of sessions: arm swing, turning, shaking |
+
+- **Why "told which way up":** a hidden flip looks much like a hidden polarity, which cost .045. The device can find out for free: start with the palm up, and gravity shows it.
+- **Tests:** 240 sessions with everything mixed, and the same sessions with one change at a time (`devtools/simcap-setup-eval.py`). Bet 1's models take the same tests, as the control.
+- **Prediction:** .115 to .125 on the mixed test. A near miss is likelier than a pass.
+
+| Mixed test | Then |
+|---|---|
+| .1136 or less (bet 1 + .010) | **Pass.** One model covers these set-ups; the next question is real recordings |
+| .1136 to .125 | One model works at a price. The single-change tests name the costliest change: fix it by calibration, or price more data |
+| Over .125 | Too much for one model of this size and data. Narrow the set-ups |
+
+A miss would not prove that generality is the cause. A set-up can be harder in itself, such as an upside-down puck further from the rings. Only a specialist model for that set-up would tell the two apart.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
