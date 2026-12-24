@@ -14,6 +14,7 @@ base = (modal.Image.debian_slim(python_version='3.12').apt_install('curl', 'ca-c
 def code(image):
     return (image.add_local_dir(LAB / 'client/simcap', '/lab/client/simcap').add_local_dir(LAB / 'devtools/data', '/lab/devtools/data')
             .add_local_file(LAB / 'devtools/simcap-seqbench-gen.mjs', '/lab/devtools/simcap-seqbench-gen.mjs')
+            .add_local_file(LAB / 'devtools/simcap-setup-vector.mjs', '/lab/devtools/simcap-setup-vector.mjs')
             .add_local_file(LAB / 'devtools/simcap-seqbench-train.py', '/lab/devtools/simcap-seqbench-train.py')
             .add_local_file(LAB / 'devtools/simcap-built-run.py', '/lab/devtools/simcap-built-run.py'))
 app = modal.App('simcap-train'); vol = modal.Volume.from_name('simcap-data', create_if_missing=True)

@@ -12,6 +12,7 @@ import numpy as np, torch
 
 DATA, PT, OUT = sys.argv[1:4]; NAME = sys.argv[4] if len(sys.argv) > 4 else 'long'
 here = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault('SIMCAP_DEVTOOLS', here)
 sys.argv = ['x', DATA, '/dev/null', NAME, '0']          # the trainer module reads argv at import; load it without training
 src = open(os.path.join(here, 'simcap-seqbench-train.py')).read().split("t0 = time.time()\ntr, va, te")[0]
 mod = {}; exec(compile(src, 'simcap-seqbench-train.py', 'exec'), mod)
@@ -27,11 +28,11 @@ raw = b''.join(np.ascontiguousarray(v.numpy(), dtype='<f4').tobytes() for v in s
 parity = []
 with torch.no_grad():
     for si in (0, 1):
-        x = te['X'][si, :150]; xn = torch.tensor(mod['norm_in'](x[None]))
+        x = te['X'][si, :150]; C = te['C'][si:si + 1] if mod['TELL'] else None; xn = torch.tensor(mod['told'](mod['norm_in'](x[None]), C)); x = mod['told'](x[None], C)[0]
         mu, lv, jo, ti, _ = net(xn)
         parity.append(dict(seed=te['sess'][si]['seed'], family=te['sess'][si]['family'], x=enc(x), mu=enc(mu[0].numpy()), logvar=enc(lv[0].numpy()), joints=enc(jo[0].numpy()), tips=enc(ti[0].numpy())))
 out = dict(schema='simcap-seqbench-gru-1', name=NAME, note=os.environ.get('SIMCAP_EXPORT_NOTE', '/simcap/a/2026-12-16-sequence-benchmark.md'),
-           architecture=dict(nin=10, input=[[10, 128], [128, 128]], activation='gelu-erf', gru=dict(layers=2, hidden=H), head=[[H, 192], [192, 44]],
+           architecture=dict(nin=mod['NIN'], input=[[mod['NIN'], 128], [128, 128]], activation='gelu-erf', gru=dict(layers=2, hidden=H), head=[[H, 192], [192, 44]],
                              outputs='flexion mean 0:5, flexion log-variance 5:10 (clamped −9…3), joints standardised 10:29, tips standardised 29:44'),
            inputScale=dict(mag=100, gyro=100, accel=9.81, order='mag xyz µT, gyro xyz °/s, accel xyz m/s², rail flag'),
            hz=25, training=dict(data=os.environ.get('SIMCAP_EXPORT_DATA', 'sequence benchmark v1, train split 1 200 sessions, dorsal rings'), seed=int(ck.get('seed', os.environ.get('SIMCAP_EXPORT_SEED', '1')))),   # SIMCAP_EXPORT_DATA: describe other training data

@@ -10,7 +10,7 @@ broad: that, with every other hand deliberate.
 TESTS=a,b in the environment runs only those. Data is made on first use. Median flexion error over the frames the trainer scores; per
 session it is averaged over a label's models, and intervals are bootstraps over sessions.
 """
-import glob, importlib.util, json, os, sys
+import glob, importlib.util, json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); spec = importlib.util.spec_from_file_location('run', f'{HERE}/simcap-built-run.py'); R = importlib.util.module_from_spec(spec); spec.loader.exec_module(R)
@@ -29,22 +29,29 @@ def data(root, name, workers=4):
     V = r('.valid.u8', 'u1', 1)[..., 0] > 0; V[:, :25] = False
     return r('.X.f32', '<f4', 10), r('.Y.f32', '<f4', 39)[..., :5], V, sum([json.load(open(q))['sessions'] for q in m], [])
 
-def predict(path, X):
+def vectors(name, ses):
+    """the exact set-up of each session, for models that are told it"""
+    t = TESTS[name]; o = {'polarity': 'aligned', **{k: t.get(k, '') for k in ('puck', 'seat', 'fit')}, 'setup': ['earth', 'metal', 'place', 'flip', 'motion'] if t.get('setup') == 'all' else [q for q in t.get('setup', '').split(',') if q], 'without': [q for q in t.get('without', '').split(',') if q]}
+    r = subprocess.run(['node', '--no-warnings', f'{HERE}/simcap-setup-vector.mjs'], input=json.dumps(dict(options=o, seeds=[s['seed'] for s in ses])).encode(), stdout=subprocess.PIPE, check=True); return np.frombuffer(r.stdout, '<f4').reshape(len(ses), -1)
+
+def predict(path, X, C=None):
     import torch, torch.nn as nn
     class Net(nn.Module):
-        def __init__(s, h):
-            super().__init__(); s.inp = nn.Sequential(nn.Linear(10, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU()); s.gru = nn.GRU(128, h, num_layers=2, batch_first=True); s.head = nn.Sequential(nn.Linear(h, 192), nn.GELU(), nn.Linear(192, 44))
+        def __init__(s, h, nin):
+            super().__init__(); s.inp = nn.Sequential(nn.Linear(nin, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU()); s.gru = nn.GRU(128, h, num_layers=2, batch_first=True); s.head = nn.Sequential(nn.Linear(h, 192), nn.GELU(), nn.Linear(192, 44))
         def forward(s, x): return s.head(s.gru(s.inp(x))[0])
-    st = torch.load(path, weights_only=True, map_location='cpu')['state']; n = Net(st['head.0.weight'].shape[1]); n.load_state_dict(st); n.eval()
-    with torch.no_grad(): o = n(torch.tensor(np.concatenate([X[..., :6] / 100, X[..., 6:9] / 9.81, X[..., 9:]], -1, dtype=np.float32))).numpy()
+    st = torch.load(path, weights_only=True, map_location='cpu')['state']; nin = st['inp.0.weight'].shape[1]; n = Net(st['head.0.weight'].shape[1], nin); n.load_state_dict(st); n.eval()
+    Z = np.concatenate([X[..., :6] / 100, X[..., 6:9] / 9.81, X[..., 9:]], -1, dtype=np.float32)
+    if nin > 10: Z = np.concatenate([Z, np.repeat(C[:, None], Z.shape[1], 1)], -1)       # a model told the exact set-up
+    with torch.no_grad(): o = n(torch.tensor(Z)).numpy()
     return o[..., :5], np.exp(.5 * np.clip(o[..., 5:10], -9, 3))
 
 if __name__ == '__main__':
     root, out = sys.argv[1:3]; models = {a.split('=')[0]: a.split('=')[1].split(',') for a in sys.argv[3:]}; rng = np.random.default_rng(0); res = {}
     for t in TESTS:
-        X, Y, V, ses = data(root, t); ix = rng.integers(0, len(Y), (4000, len(Y))); per = {}; res[t] = dict(guess=round(float(np.median(np.abs(Y - np.median(Y[V], 0))[V])), 4), railed=round(float(X[..., 9][V].mean()), 3), models={})
+        X, Y, V, ses = data(root, t); C = vectors(t, ses); ix = rng.integers(0, len(Y), (4000, len(Y))); per = {}; res[t] = dict(guess=round(float(np.median(np.abs(Y - np.median(Y[V], 0))[V])), 4), railed=round(float(X[..., 9][V].mean()), 3), models={})
         for l, ps in models.items():
-            P = [predict(p, X) for p in ps]; E = [np.abs(m - Y) for m, _ in P]; per[l] = np.array([[np.median(e[i][V[i]]) if V[i].any() else np.nan for i in range(len(Y))] for e in E]).mean(0)
+            P = [predict(p, X, C) for p in ps]; E = [np.abs(m - Y) for m, _ in P]; per[l] = np.array([[np.median(e[i][V[i]]) if V[i].any() else np.nan for i in range(len(Y))] for e in E]).mean(0)
             r = dict(median=round(float(np.mean([np.median(e[V]) for e in E])), 4), per_seed=[round(float(np.median(e[V])), 4) for e in E], p90=round(float(np.mean([np.percentile(e[V], 90) for e in E])), 4),
                      fingers=np.mean([np.median(e[V], 0) for e in E], 0).round(4).tolist(), coverage2sd=round(float(np.mean([(e[V] < 2 * sd[V]).mean() for e, (_, sd) in zip(E, P)])), 3))
             for name, on in (('flipped', lambda q: q['flip']), ('walking', lambda q: bool(q['gait']))):

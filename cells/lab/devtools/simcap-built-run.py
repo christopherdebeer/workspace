@@ -6,7 +6,7 @@ python3 devtools/simcap-built-run.py JOB.json OUT_DIR [workers]
 Job: {"name", "polarities": ["aligned","random"], "sensors": [1,2], "sessions": {"train","val","test"}, "seconds": 60,
       "epochs", "batch", "lr", "still_weight", "seeds": [1,2,3], "puck": "real" (optional: SIMCAP_PUCK),
       "setup": "all" (optional: SIMCAP_SETUP), "without": "stalls" (optional: SIMCAP_WITHOUT), "seat": "pose" (optional: SIMCAP_SEAT), "poses": "wide" or "linked" (optional: SIMCAP_POSES),
-      "fit": "worn" (optional: SIMCAP_FIT), "pace": "wide" (optional: SIMCAP_PACE), "hidden": 384 (optional: GRU width, 192), "beta": .5 (optional: SIMCAP_BETA)}. Every arm of a polarity trains and is tested on the same
+      "fit": "worn" (optional: SIMCAP_FIT), "pace": "wide" (optional: SIMCAP_PACE), "hidden": 384 (optional: GRU width, 192), "beta": .5 (optional: SIMCAP_BETA), "tell": "setup" (optional: SIMCAP_TELL)}. Every arm of a polarity trains and is tested on the same
 sessions; <arm>.sessions.json has each test session's median error, for paired comparisons.
 """
 import glob, hashlib, json, os, subprocess, sys, time
@@ -43,7 +43,7 @@ def per_session(data, pred):
 def train(job, pol, sensors, seed, data, out, device):
     os.makedirs(out, exist_ok=True); res = f'{out}/{pol}-{sensors}s-seed{seed}.json'; assert sensors in (1, 2)
     env = {**os.environ, 'SIMCAP_DEVICE': device, 'SIMCAP_BATCH': str(job['batch']), 'SIMCAP_LR': str(job['lr']), 'SIMCAP_STILL_WEIGHT': str(job['still_weight']),
-           'SIMCAP_TRAIN_SEED': str(seed), 'SIMCAP_EXTRA': 'ref14' if sensors == 2 else '', 'SIMCAP_HIDDEN': str(job.get('hidden', 192)), 'SIMCAP_BETA': str(job.get('beta', 0))}
+           'SIMCAP_TRAIN_SEED': str(seed), 'SIMCAP_EXTRA': 'ref14' if sensors == 2 else '', 'SIMCAP_HIDDEN': str(job.get('hidden', 192)), 'SIMCAP_BETA': str(job.get('beta', 0)), 'SIMCAP_TELL': job.get('tell', '')}
     t = time.time(); subprocess.run([sys.executable, f'{HERE}/simcap-seqbench-train.py', data, res, 'still', str(job['epochs'])], check=True, env=env)
     j = json.load(open(res)); log = j['trainingLogs']['still']; a = j['results']['still']['all']
     json.dump(per_session(data, res.replace('.json', '-still.pred.f32')), open(res.replace('.json', '.sessions.json'), 'w'))

@@ -32,14 +32,15 @@ function linear(W, b, x, out, nin) {
 export function loadSeqModel(asset) {
   const T = Object.fromEntries(Object.entries(asset.tensors).map(([k, v]) => [k, decode(v.data, v.type)]));
   const H = asset.architecture.gru.hidden, L = asset.architecture.gru.layers, sc = asset.inputScale, os = asset.outputScale;
+  const NIN = asset.architecture.nin;                       // more than 10: a model told the exact set-up, already scaled
   const layer = (l, nin) => ({Wi: T[`gru.weight_ih_l${l}`], Wh: T[`gru.weight_hh_l${l}`], bi: T[`gru.bias_ih_l${l}`], bh: T[`gru.bias_hh_l${l}`], nin});
   const gru = Array.from({length: L}, (_, l) => layer(l, l ? H : 128));
   /** fresh recurrent state */
   const init = () => gru.map(() => new Float32Array(H));
   /** one step: raw inputs [mx,my,mz, gx,gy,gz, ax,ay,az, rail] and the state (updated in place) */
   function step(raw, h) {
-    const x = Float32Array.from([raw[0] / sc.mag, raw[1] / sc.mag, raw[2] / sc.mag, raw[3] / sc.gyro, raw[4] / sc.gyro, raw[5] / sc.gyro, raw[6] / sc.accel, raw[7] / sc.accel, raw[8] / sc.accel, raw[9]]);
-    let a = linear(T['inp.0.weight'], T['inp.0.bias'], x, 128, 10).map(gelu);
+    const x = Float32Array.from([raw[0] / sc.mag, raw[1] / sc.mag, raw[2] / sc.mag, raw[3] / sc.gyro, raw[4] / sc.gyro, raw[5] / sc.gyro, raw[6] / sc.accel, raw[7] / sc.accel, raw[8] / sc.accel, ...raw.slice(9, NIN)]);
+    let a = linear(T['inp.0.weight'], T['inp.0.bias'], x, 128, NIN).map(gelu);
     a = linear(T['inp.2.weight'], T['inp.2.bias'], a, 128, 128).map(gelu);
     gru.forEach((g, l) => {
       const gi = linear(g.Wi, g.bi, a, 3 * H, g.nin), gh = linear(g.Wh, g.bh, h[l], 3 * H, H), hn = new Float32Array(H);
@@ -65,5 +66,5 @@ export function loadSeqModel(asset) {
     stream.forEach((raw, k) => { if (k % every === 0) last = step(raw, h); out.push(last); });
     return out;
   }
-  return {hz: asset.hz, sha256: asset.sha256, init, step, run};
+  return {nin: NIN, hz: asset.hz, sha256: asset.sha256, init, step, run};
 }

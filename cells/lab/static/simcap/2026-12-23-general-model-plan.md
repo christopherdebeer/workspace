@@ -282,6 +282,23 @@ Launched 24 December under the owner's go-ahead. Written before the run. Job: `d
 | Named poses better by less than .012, ordinary movement no worse | Unproven with two seeds. Keep bet 11, then the exact set-up test |
 | Either gets worse | The loss was not the problem. Keep bet 11, then the exact set-up test |
 
+## Bet 13: how much is not knowing the set-up?
+Written 24 December while bet 12 trains, before its result.
+- **Run:** the better of bets 11 and 12, with every frame also given the session's exact set-up (`"tell": "setup"`): 57 numbers for ring fit and creep, where the sensor sits and how it is turned, its offsets, the local Earth field, metal on the body, and how far the fingers nudge the puck. Not given: heading and tilt from moment to moment. Same hands, two seeds, about $1.40, total about $13.90 of $20.
+- **It is a measurement, not a product.** No wearer knows these numbers. The model never goes in the scene.
+
+"Base" is the better of bets 11 and 12.
+
+| Named poses, told the set-up | Reading | Then |
+|---|---|---|
+| Better than base by .040 or more | Not knowing the set-up is most of what is left | Work on learning it: longer sessions, or a short routine tested again on deliberate poses |
+| By .015 to .040 | It is part of it | More hands and training remain worth as much. Compare costs |
+| By less than .015 | The model already works the set-up out | Stop looking there. What is left is look-alike hands and training |
+
+Prediction: better by .020 to .045. The earlier study (18 December) found .009, on ordinary movement only.
+
+After bet 13 the paid runs stop until the owner is back, whatever it shows.
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 

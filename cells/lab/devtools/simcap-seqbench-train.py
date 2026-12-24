@@ -51,6 +51,17 @@ WIDTH = {'rig': 32}; NIN, NOUT, HZ = 10 + sum(WIDTH.get(e, 3) for e in EXTRA), 3
 RIG_AUX = float(os.environ.get('SIMCAP_RIG_AUX', '0'))
 RIG_DROP = [float(v) for v in os.environ['SIMCAP_RIG_DROP'].split(',')] if os.environ.get('SIMCAP_RIG_DROP') else None
 RIG_NOISE = float(os.environ.get('SIMCAP_RIG_NOISE', '.5'))
+# SIMCAP_TELL=setup (2026-12-24): built-device sessions only. Every frame is also given the session's exact set-up, 57 numbers from
+#                    devtools/simcap-setup-vector.mjs. Held once per session and spread over its frames a batch at a time.
+TELL = os.environ.get('SIMCAP_TELL', '') == 'setup'; NTELL = 57 if TELL else 0; NIN += NTELL
+def setup_vectors(meta, seeds):
+    import subprocess
+    o = {k: meta.get(k, d) for k, d in (('polarity', 'aligned'), ('puck', ''), ('setup', []), ('without', []), ('seat', ''), ('fit', ''))}
+    r = subprocess.run(['node', '--no-warnings', os.path.join(os.environ.get('SIMCAP_DEVTOOLS') or os.path.dirname(os.path.abspath(sys.argv[0])), 'simcap-setup-vector.mjs')], input=json.dumps(dict(options=o, seeds=seeds)).encode(), stdout=subprocess.PIPE, check=True)
+    return np.frombuffer(r.stdout, '<f4').reshape(len(seeds), NTELL).copy()
+def told(Z, C):
+    """normalised inputs [S,T,10], with the set-up [S,57] on every frame if the model is told it"""
+    return Z if C is None else np.concatenate([Z, np.repeat(C[:, None], Z.shape[1], 1)], -1)
 if RIG_DROP: assert 'rig' in EXTRA, 'SIMCAP_RIG_DROP needs SIMCAP_EXTRA=rig'; NIN += 1
 FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
 
@@ -60,16 +71,19 @@ def load_fast(split, readers=int(os.environ.get('SIMCAP_READERS', '16'))):
     from concurrent.futures import ThreadPoolExecutor
     metas = sorted(glob.glob(f'{DATA}/{split}-*.json'))
     with ThreadPoolExecutor(readers) as ex:
-        J = list(ex.map(lambda m: json.load(open(m))['sessions'], metas)); at = np.cumsum([0] + [len(j) for j in J]); n, T = int(at[-1]), J[0][0]['T']; b3 = os.path.exists(metas[0][:-5] + '.b3nominal.f32')
+        metaj = list(ex.map(lambda m: json.load(open(m)), metas)); J = [j['sessions'] for j in metaj]; at = np.cumsum([0] + [len(j) for j in J]); n, T = int(at[-1]), J[0][0]['T']; b3 = os.path.exists(metas[0][:-5] + '.b3nominal.f32')
         parts = [('X', '.X.f32', 10, np.float32), ('Y', '.Y.f32', NOUT, np.float32), ('V', '.valid.u8', 0, np.uint8)] + ([('b3nominal', '.b3nominal.f32', 5, np.float32), ('b3exact', '.b3exact.f32', 5, np.float32)] if b3 else [])
         out = {k: np.empty((n, T, w) if w else (n, T), t) for k, _, w, t in parts}
         def read(i):
             for k, e, _, t in parts: v = out[k][at[i]:at[i + 1]]; v[...] = np.fromfile(metas[i][:-5] + e, t).reshape(v.shape)
         list(ex.map(read, range(len(metas))))
-    return dict(out, sess=[s for j in J for s in j])
+    sess = [s for j in J for s in j]
+    if TELL: out['C'] = setup_vectors(metaj[0], [s['seed'] for s in sess])
+    return dict(out, sess=sess)
 
 def load(split):
     if not EXTRA and not RIG_AUX: return load_fast(split)
+    assert not TELL, 'SIMCAP_TELL needs the plain inputs'
     metas = sorted(glob.glob(f'{DATA}/{split}-*.json')); X, Y, V, B3n, B3e, sess, R = [], [], [], [], [], [], []
     for m in metas:
         j = json.load(open(m)); base = m[:-5]; T = j['sessions'][0]['T']; S = len(j['sessions'])
@@ -117,7 +131,9 @@ def train_variant(name, tr, va, stats):
     Xtr = torch.from_numpy(norm_in(tr['X'][idx], imu)); Ytr = torch.from_numpy(tr['Y'][idx]); Vtr = torch.tensor(tr['V'][idx]).float()
     if DEV.type != 'cpu': Xtr, Ytr, Vtr = Xtr.to(DEV), Ytr.to(DEV), Vtr.to(DEV)
     Rtr = torch.tensor(tr['R'][idx]).to(Xtr.device) if RIG_AUX else None
-    Xva = torch.tensor(rig_mode(norm_in(va['X'], imu), os.environ.get('SIMCAP_RIG_VAL', 'blind' if RIG_DROP else 'exact'))); Yva = torch.tensor(va['Y']); Vva = torch.tensor(va['V']).float()
+    Ctr = torch.from_numpy(tr['C'][idx]).to(Xtr.device) if TELL else None
+    spread = lambda x, i: x if Ctr is None else torch.cat([x, Ctr[i][:, None].expand(-1, x.shape[1], -1)], -1)
+    Xva = torch.tensor(rig_mode(told(norm_in(va['X'], imu), va.get('C')), os.environ.get('SIMCAP_RIG_VAL', 'blind' if RIG_DROP else 'exact'))); Yva = torch.tensor(va['Y']); Vva = torch.tensor(va['V']).float()
     jm, js, tm, ts = [torch.tensor(v).to(DEV) for v in stats]
     net = Net().to(DEV); opt = torch.optim.AdamW(net.parameters(), LR, weight_decay=1e-4)
     S, T = Xtr.shape[:2]; L = 25 if short else 750; B = 256 if short else int(os.environ.get('SIMCAP_BATCH', '24'))
@@ -151,7 +167,7 @@ def train_variant(name, tr, va, stats):
             if short: st = torch.randint(0, T - L + 1, (B,))
             else: st = torch.where(torch.rand(B) < .5, torch.zeros(B, dtype=torch.long), torch.randint(0, T - L + 1, (B,)))
             ar = (st[:, None] + torch.arange(L)[None]).to(Xtr.device)
-            x = Xtr[si[:, None], ar].to(DEV); y = Ytr[si[:, None], ar].to(DEV); v = Vtr[si[:, None], ar].to(DEV)
+            x = spread(Xtr[si[:, None], ar], si).to(DEV); y = Ytr[si[:, None], ar].to(DEV); v = Vtr[si[:, None], ar].to(DEV)
             if short: v = v * (torch.arange(L, device=DEV) >= 5).float()[None]
             if RIG_DROP:                         # per crop: exact, noisy or withheld rig input, and its flag
                 o, w = RIG_SPAN; u = torch.rand(B, 1, 1, device=DEV); keep = (u < RIG_DROP[0] + RIG_DROP[1]).float()
@@ -167,7 +183,7 @@ def train_variant(name, tr, va, stats):
             # training sessions in the same units as val_median, so overfitting shows as the two errors parting
             vloss = float(np.mean([loss_fn(Xva[i:i + 16].to(DEV), Yva[i:i + 16].to(DEV), Vva[i:i + 16].to(DEV)).item() for i in range(0, len(Xva), 16)])) if not (short or RIG_AUX) else None
             k = np.unique(np.linspace(0, S - 1, min(S, len(Xva))).astype(int)); kt = torch.tensor(k).to(Xtr.device)
-            mt, _ = predict(net, Xtr[kt], short); mk = Vtr[kt].cpu().numpy() > 0; mk[:, :HZ] = False
+            mt, _ = predict(net, spread(Xtr[kt], kt), short); mk = Vtr[kt].cpu().numpy() > 0; mk[:, :HZ] = False
             tmed = float(np.median(np.abs(mt - Ytr[kt][..., :5].cpu().numpy())[mk]))
         log.append(dict(epoch=ep, train_loss=round(tot / steps_per_epoch, 4), val_median=round(vmed, 4), val_loss=None if vloss is None else round(vloss, 4), train_median=round(tmed, 4), grad_norm=[round(float(q), 3) for q in torch.quantile(torch.stack(norms).float().cpu(), torch.tensor([.5, .9, 1.]))], clipped=round(float((torch.stack(norms) > 1).float().mean()), 3), seconds=round(time.time() - t0, 1)))
         print(name, log[-1], flush=True)
@@ -232,7 +248,7 @@ for name in VARIANTS:
         net = Net().to(DEV); ck = torch.load(os.environ['SIMCAP_LOAD'], map_location=DEV); net.load_state_dict(ck.get('state', ck)); net.eval(); logs[name] = [dict(loaded=os.environ['SIMCAP_LOAD'])]
     else:
         net, logs[name] = train_variant(name, tr, va, stats)
-    Xte = torch.tensor(rig_mode(norm_in(te['X'], name == 'imuonly'), os.environ.get('SIMCAP_RIG_TEST', 'exact'))); short = name == 'short'
+    Xte = torch.tensor(rig_mode(told(norm_in(te['X'], name == 'imuonly'), te.get('C')), os.environ.get('SIMCAP_RIG_TEST', 'exact'))); short = name == 'short'
     mu, sd = predict(net, Xte, short)
     results[name] = score(mu, sd, te, fams, tips=None if short else predict_tips(net, Xte), stats=stats)
     if nu is not None and name in ('long', 'randomonly'):
