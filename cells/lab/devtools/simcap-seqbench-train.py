@@ -54,7 +54,22 @@ RIG_NOISE = float(os.environ.get('SIMCAP_RIG_NOISE', '.5'))
 if RIG_DROP: assert 'rig' in EXTRA, 'SIMCAP_RIG_DROP needs SIMCAP_EXTRA=rig'; NIN += 1
 FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
 
+def load_fast(split, readers=int(os.environ.get('SIMCAP_READERS', '16'))):
+    """load() for the plain 10 inputs: the shards are read side by side, straight into arrays made once. On Modal's volume one at a
+    time took 23 of bet 10's 37 paid minutes (2026-12-24)"""
+    from concurrent.futures import ThreadPoolExecutor
+    metas = sorted(glob.glob(f'{DATA}/{split}-*.json'))
+    with ThreadPoolExecutor(readers) as ex:
+        J = list(ex.map(lambda m: json.load(open(m))['sessions'], metas)); at = np.cumsum([0] + [len(j) for j in J]); n, T = int(at[-1]), J[0][0]['T']; b3 = os.path.exists(metas[0][:-5] + '.b3nominal.f32')
+        parts = [('X', '.X.f32', 10, np.float32), ('Y', '.Y.f32', NOUT, np.float32), ('V', '.valid.u8', 0, np.uint8)] + ([('b3nominal', '.b3nominal.f32', 5, np.float32), ('b3exact', '.b3exact.f32', 5, np.float32)] if b3 else [])
+        out = {k: np.empty((n, T, w) if w else (n, T), t) for k, _, w, t in parts}
+        def read(i):
+            for k, e, _, t in parts: v = out[k][at[i]:at[i + 1]]; v[...] = np.fromfile(metas[i][:-5] + e, t).reshape(v.shape)
+        list(ex.map(read, range(len(metas))))
+    return dict(out, sess=[s for j in J for s in j])
+
 def load(split):
+    if not EXTRA and not RIG_AUX: return load_fast(split)
     metas = sorted(glob.glob(f'{DATA}/{split}-*.json')); X, Y, V, B3n, B3e, sess, R = [], [], [], [], [], [], []
     for m in metas:
         j = json.load(open(m)); base = m[:-5]; T = j['sessions'][0]['T']; S = len(j['sessions'])

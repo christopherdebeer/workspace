@@ -222,6 +222,10 @@ Approved by the owner 24 December. Written before the run. Job: `devtools/simcap
 
 **Gradient sizes are now logged** (`grad_norm`: median, 90 % and largest per pass; `clipped`: share of steps clipped). Gradients have been clipped at 1.0 in every run so far, bet 8 included.
 
+**Result: C .179, D .113. Both pass** ([note](/simcap/a/2026-12-24-four-times-hands-v1.md)). The gap closed to .003. The model is in the scene.
+
+**The budget is spent.** Recounted at published prices, all runs come to about $9.80 of the $10, not the $7 written above. The follow-up runs below were therefore not started. The loss change on these hands would cost about $0.80 if the new loader works as hoped, $1.70 if not.
+
 ## What happens after bet 10 without the owner
 Written 24 December, before bet 10's results. The owner is away and asked for next steps to be decided without them. Rules:
 - One paid run at a time, each scored and written up before the next. Estimated total never above $9.50 of the $10. At most two more runs.

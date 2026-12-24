@@ -12,7 +12,7 @@ export const HZ = 50, SECONDS = 40;
 export const MODEL_ASSETS = {
   current: '2026-12-18-seqbench-gru-wear-mac.json', // + + − + −: the 2026-12-17 strap recipe (scripted + real motion, half on the strap), trained longer with σ calibrated (2026-12-18 Mac training note)
   aligned: '2026-12-18-seqbench-gru-aligned.json',  // + + + + +: the same recipe and training with every ring's north axis the same way
-  worn: '2026-12-23-seqbench-gru-nudge.json',        // the device as built (built.mjs), rings palm side, all aligned: bet 5, seed 2 (2026-12-23 more-hands note)
+  worn: '2026-12-24-seqbench-gru-hands.json',        // the device as built (built.mjs), rings as worn, palm side, all aligned: bet 10, seed 2, chosen on validation (2026-12-24 four-times-hands note)
 };
 export const MODEL_ASSET = MODEL_ASSETS.current;
 const models = {}, loading = {};
@@ -32,7 +32,7 @@ const modelFor = (polarity = 'current') => models[MODEL_ASSETS[polarity] ?? MODE
  *  `progress(stage, data)` is told as each part lands: 'frames' (the session plays from here), 'calibrating', 'tracking'. */
 export function run({seed, side, coupling, polarity='current', motion='random', puck='nudged', rig, truthOnly=false, awaitModel=false}, progress=()=>{}) {
   // side 'worn': the device as built, which only the learned estimator can read (the filter needs a known mount)
-  const script = motion === 'tour' ? tour(seed).map((g) => g[2]) : null, worn = side === 'worn', {s, fr} = worn ? wornSession(seed, {coupling, polarity, seconds: SECONDS, per: HZ / 25, nudge: puck === 'nudged', script}) : (() => { const s = {...singleSession(seed, {side, coupling, polarity}), script}; return {s, fr: singleFrames(s, {seconds: SECONDS, hz: HZ})}; })();
+  const script = motion === 'tour' ? tour(seed).map((g) => g[2]) : null, worn = side === 'worn', {s, fr} = worn ? wornSession(seed, {coupling, polarity, seconds: SECONDS, per: HZ / 25, nudge: puck === 'nudged', script, fit: 'worn'}) : (() => { const s = {...singleSession(seed, {side, coupling, polarity}), script}; return {s, fr: singleFrames(s, {seconds: SECONDS, hz: HZ})}; })();
   const model = modelName(side, polarity); if (worn) rig = 'learned';
   progress('frames', {s, fr});
   if (truthOnly) return {};
@@ -55,7 +55,7 @@ export function serve() {
   self.onmessage = async (e) => {
     const {id, ...ask} = e.data;
     try {
-      // the model's weights (2.6 MB) download while the session is simulated, and the session plays before they land
+      // the model's weights (2.6 MB; the worn model's 8.5) download while the session is simulated, and the session plays before they land
       const name = modelName(ask.side, ask.polarity), learned = (ask.rig === 'learned' || ask.side === 'worn') && !ask.truthOnly, weights = learned && !modelFor(name) ? ensureModel(ask.assets, name) : null;
       weights?.catch(() => {});
       const out = run({...ask, awaitModel: !!weights}, (stage, data) => self.postMessage({id, stage, ...data}));
