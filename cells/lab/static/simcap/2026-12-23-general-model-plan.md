@@ -224,11 +224,11 @@ Approved by the owner 24 December. Written before the run. Job: `devtools/simcap
 
 **Result: C .179, D .113. Both pass** ([note](/simcap/a/2026-12-24-four-times-hands-v1.md)). The gap closed to .003. The model is in the scene.
 
-**The budget is spent.** Recounted at published prices, all runs come to about $9.80 of the $10, not the $7 written above. The follow-up runs below were therefore not started. The loss change on these hands would cost about $0.80 if the new loader works as hoped, $1.70 if not.
+**The first $10 is spent.** Recounted at published prices, all runs come to about $9.80, not the $7 written above. The owner then raised the limit to $20 in all. The loss change on these hands would cost about $0.80 if the new loader works as hoped, $1.70 if not.
 
 ## What happens after bet 10 without the owner
 Written 24 December, before bet 10's results. The owner is away and asked for next steps to be decided without them. Rules:
-- One paid run at a time, each scored and written up before the next. Estimated total never above $9.50 of the $10. At most two more runs.
+- One paid run at a time, each scored and written up before the next. Estimated total never above $9.50 of the $10. At most two more runs. (Limit since raised to $20: see bet 11.)
 - A failed run is repeated once, and only if the cause is found and fixed.
 - The scene's model changes only if both marks pass (C .180, D .127). No new hardware or layout bets (nails, a second sensor).
 
@@ -244,6 +244,26 @@ First matching row applies:
 **The loss change** (`beta` .5, about $0.55 on stored hands). The present loss lets the model call a hard reading uncertain and then learn little from it: in bet 9 the worst 10 % of readings hold 53 % of the squared error and under 4 % of the weight. [Beta-NLL](https://arxiv.org/abs/2203.09168) evens that out. Otherwise identical to the best run so far. Prediction: named poses .005 to .020 better, ordinary movement within .003. It counts as a success if named poses improve by .012 or more and ordinary movement is not worse by more than .003.
 
 **If money remains after that:** give a model the exact set-up, to measure how much of the error is not knowing it.
+
+## Bet 11: twice the training on the same hands
+Launched 24 December under the owner's $20 limit and standing go-ahead. Written before the run. Job: `devtools/simcap-jobs/worn-broad-384-51200-long-v1.json`.
+- **Run:** bet 10 with 20 passes instead of 10. The learning rate falls more slowly to match. The hands are already stored. Two seeds, about $1.40 if the new loader is fast, $2.30 if not. Total about $11.20 to $12.10 of $20.
+- **Why this before the loss change:** bet 10 was still improving on new hands at its last pass and is not memorising. Its error on training hands (.146) is under the .160 line in the rules above, so those rules pointed to the loss change. This is a change of order, made after seeing bet 10's curves.
+
+| Test, rings as worn | Bet 10 | Prediction | Pass mark |
+|---|---|---|---|
+| C: named poses | .179 | .160 to .177 | .168 |
+| D: ordinary movement, any speed | .113 | .100 to .110 | .106 |
+| Gap between training and new hands | .003 | .008 to .020 | |
+
+| Outcome | Then |
+|---|---|
+| Better than bet 10 on both tests, and the gap under .025 | It goes in the scene. The loss change next, on this recipe, about $1.40 |
+| Ordinary movement better, named poses not | More training does not reach them. The loss change next, on bet 10's shorter recipe, about $0.80 |
+| Gap over .025, or the loss on new hands turns up | These hands are used up. The loss change on bet 10's shorter recipe |
+| The training loss climbs, or the run fails | Stop and find the cause |
+
+After the loss change: a model given the exact set-up. The estimated total stays under $18, counted from each run's log at published prices, so that an error of 10 % cannot break the limit.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
