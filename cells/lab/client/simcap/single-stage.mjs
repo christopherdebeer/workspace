@@ -179,7 +179,7 @@ export function startSingleStage(doc = document) {
     // attitude; the learned model estimates no attitude, so its hand carries the IMU's own. A gyro cannot know north, so
     // the simulated filter starts at a random heading; it is set right once, at the first frame, and what then shows is drift
     stage.attitude({truth: rotation(...f.attitude), estimate: e ? (e.heading != null ? headingCorrected(f.R, e.heading) : headingCorrected(f.R, headingOffset(fr[0].R, rotation(...fr[0].attitude)))) : null,
-      label: e ? (e.heading != null ? 'est.: IMU + filter heading' : 'est.: IMU, heading set at the start') : ''});
+      label: e ? (e.heading != null ? 'IMU + filter heading' : 'IMU, heading set at start') : ''});
     stage.set({truth, estimate, tints: ferrs ? ferrs.map(errorTint) : [null, null, null, null, null],
       presence: e?.sd && opt.gate === 'fade' ? e.sd.map(presenceOf(modelName(opt.rings, opt.polarity))) : [1, 1, 1, 1, 1]});
     if (preview) { window.__simcap = {view: 'single', preview: true, frame: k, frames: fr.length}; return; }

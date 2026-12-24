@@ -658,7 +658,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
       g.strokeStyle = 'rgba(243,197,117,.8)'; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
       g.fillStyle = 'rgba(243,197,117,.9)'; g.font = `600 ${11 * s}px ui-monospace,monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', ...pr([CENTER[0], y, CENTER[2] - R0 - .03]));
     }
-    const r = (Math.min(f.w, f.h) < 520 * s ? 38 : 46) * s, cx = f.x + f.w - r - 14 * s, cy = f.y + r + 14 * s;
+    const r = (Math.min(f.w, f.h) < 520 * s ? 38 : 46) * s, cx = f.x + f.w - r - 14 * s, cy = f.y - (st.insets.strip ?? 0) + r + 44 * s;   // (two lines of numbers above it)
     // (the camera's facing, display to world: east +x, south +z)
     const viewHeading = st.world ? ((Math.atan2(cam.fwd[0], -cam.fwd[2]) * 180 / Math.PI) + 360) % 360 : null;
     drawCompass(g, { cx, cy, r, s, truth: st.att.truth, estimate: st.att.estimate, label: st.att.label, note: st.att.note, viewHeading });
@@ -731,7 +731,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     /** the world frame: each hand at its own attitude, the camera orbiting the world (up stays up) */
     world(on) { st.world = on; api.view('home'); st.dirty = true; },
     hardware(on) { st.hardware = on; const t = truth.plant, e = est.plant; upload(truth, t, false); upload(est, e, true); st.dirty = true; },
-    insets(i) { const s = st.dpr; st.insets = { top: i.top * s, right: i.right * s, bottom: i.bottom * s, left: i.left * s }; st.dirty = true; },
+    insets(i) { const s = st.dpr; st.insets = { top: i.top * s, right: i.right * s, bottom: i.bottom * s, left: i.left * s, strip: (i.strip ?? 0) * s }; st.dirty = true; },
     view(name) {
       const v = name === 'home' && st.world ? WORLD_HOME : VIEWS[name]; if (!v) return;
       // (the short way round)

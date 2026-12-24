@@ -25,16 +25,18 @@ body.stage{--ink:#e3ece8;--dim:#9fb2ae;--amber:#eab777;--good:#8fddb0;--warn:#f0
 @media(min-width:900px){.stage #topbar{left:16px;right:auto;top:16px}}
 
 /* scene controls: compare, camera and layers, on the scene's left edge */
-.stage #scenebar{position:fixed;left:10px;top:50%;translate:0 -50%;z-index:3;display:flex;flex-direction:column;gap:6px;padding:5px;border-radius:14px;max-height:calc(100dvh - 200px);overflow:auto;scrollbar-width:none}
+.stage #scenebar{position:fixed;left:10px;--top:calc(env(safe-area-inset-top) + 100px);top:var(--top);z-index:3;display:flex;flex-direction:column;gap:6px;padding:5px;border-radius:14px;max-height:max(80px,calc(100dvh - var(--top) - var(--sheet,170px) - 8px));overflow:auto;scrollbar-width:none}
+.stage #scenebar.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
 .stage #scenebar[hidden]{display:none}
 .stage #scenebar .seg.v{flex-direction:column;gap:1px;padding:2px;border-radius:10px}
 .stage #scenebar .seg.v button{padding:6px 9px;font-size:12px;border-radius:8px;text-align:left}
 .stage #scenebar .toggle{border:0;background:none}
 .stage #scenebar .toggle[aria-pressed=true]{background:rgba(122,232,228,.14);box-shadow:inset 0 0 0 1px rgba(122,232,228,.45);color:var(--ink)}
-@media(min-width:900px){.stage #scenebar{left:16px}}
+@media(min-width:900px){.stage #scenebar{left:16px;top:50%;translate:0 -50%;max-height:calc(100dvh - 200px)}}
 /* legend chip */
 .stage #legend{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 62px);padding:6px 10px;border-radius:999px;font-size:12px;color:var(--dim);z-index:2;display:flex;gap:6px;align-items:center;pointer-events:none}
 @media(min-width:900px){.stage #legend{left:16px;top:72px}}
+@media(max-width:480px){.stage #legend{padding:6px 9px;font-size:11px;gap:4px}.stage #legend .ln{width:16px;margin:0 1px 0 3px}.stage #legend .sw{width:8px;height:8px}}
 .stage .sw{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin:0 2px 0 4px}
 .stage .ln{display:inline-block;width:20px;height:0;border-top:2.5px solid #fff;vertical-align:4px;margin:0 3px 0 5px}.stage .ln.dash{border-top:2px dashed #fff}.stage .ln.gap{height:9px;border:0;border-radius:2px;vertical-align:-1px;background:linear-gradient(90deg,#ffcd46,#ff373c)}
 .stage .sw.truth{background:#c99a83}.stage .sw.ghost{background:rgba(234,183,119,.25);box-shadow:inset 0 0 0 1.5px var(--amber)}.stage .sw.est{background:var(--amber)}

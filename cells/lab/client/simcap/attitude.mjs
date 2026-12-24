@@ -86,11 +86,11 @@ export function drawCompass(g, {cx, cy, r, s = 1, truth, estimate = null, label 
   }
   if (T.heading != null) needle(T.heading, TRUTH, 3);
   if (E?.heading != null) needle(E.heading, EST, 2.2);
-  // the numbers, under the gizmo
+  // the numbers, above the gizmo, level with the legend (under it they crossed the raised fingers)
   const lines = [];
   if (E) { const gap = attitudeGap(truth, estimate); lines.push(`heading Δ ${gap.heading == null ? '—' : `${Math.round(gap.heading)}°`} · tilt Δ ${gap.tilt.toFixed(gap.tilt < 10 ? 1 : 0)}°`); if (label) lines.push(label); }
   else { lines.push(`heading ${T.heading == null ? '—' : `${Math.round(T.heading)}°`} · pitch ${Math.round(T.pitch)}°`); if (note) lines.push(note); }
   g.font = `${10 * s}px ui-monospace,monospace`; g.textAlign = 'right'; g.textBaseline = 'top';
-  lines.forEach((t, k) => { const y = cy + r + (6 + 13 * k) * s, w = g.measureText(t).width; g.fillStyle = 'rgba(10,14,16,.62)'; g.fillRect(cx + r - w - 6 * s, y - 2 * s, w + 8 * s, 14 * s); g.fillStyle = k ? 'rgba(207,216,212,.72)' : '#dfe7e3'; g.fillText(t, cx + r - 2 * s, y); });
+  lines.forEach((t, k) => { const y = cy - r - (6 + 13 * (lines.length - k)) * s, w = g.measureText(t).width; g.fillStyle = 'rgba(10,14,16,.62)'; g.fillRect(cx + r - w - 6 * s, y - 2 * s, w + 8 * s, 14 * s); g.fillStyle = k ? 'rgba(207,216,212,.72)' : '#dfe7e3'; g.fillText(t, cx + r - 2 * s, y); });
   g.restore();
 }
