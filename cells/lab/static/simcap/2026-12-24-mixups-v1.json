@@ -1,0 +1,389 @@
+{
+ "tool": "devtools/simcap-mixups.py",
+ "bet11 seed 1": {
+  "readings": 70262,
+  "all": {
+   "share_big": 0.609,
+   "other_way": 0.629,
+   "chance": 0.657,
+   "excess": [
+    -0.028,
+    -0.042,
+    -0.012
+   ],
+   "same_way": 0.672,
+   "same_excess": [
+    0.01,
+    -0.005,
+    0.023
+   ]
+  },
+  "random": {
+   "share_big": 0.368,
+   "other_way": 0.52,
+   "chance": 0.596,
+   "excess": [
+    -0.076,
+    -0.128,
+    -0.03
+   ],
+   "same_way": 0.607,
+   "same_excess": [
+    0.017,
+    -0.025,
+    0.065
+   ]
+  },
+  "sparse": {
+   "share_big": 0.677,
+   "other_way": 0.687,
+   "chance": 0.667,
+   "excess": [
+    0.02,
+    -0.016,
+    0.06
+   ],
+   "same_way": 0.679,
+   "same_excess": [
+    0.016,
+    -0.022,
+    0.053
+   ]
+  },
+  "structured": {
+   "share_big": 0.225,
+   "other_way": 0.453,
+   "chance": 0.477,
+   "excess": [
+    -0.024,
+    -0.071,
+    0.018
+   ],
+   "same_way": 0.464,
+   "same_excess": [
+    -0.045,
+    -0.102,
+    0.013
+   ]
+  },
+  "wide": {
+   "share_big": 0.798,
+   "other_way": 0.647,
+   "chance": 0.681,
+   "excess": [
+    -0.034,
+    -0.053,
+    -0.018
+   ],
+   "same_way": 0.7,
+   "same_excess": [
+    0.012,
+    -0.004,
+    0.027
+   ]
+  },
+  "correlation of errors": [
+   [
+    1.0,
+    -0.03,
+    -0.07,
+    -0.04,
+    -0.0
+   ],
+   [
+    -0.03,
+    1.0,
+    0.15,
+    0.09,
+    0.03
+   ],
+   [
+    -0.07,
+    0.15,
+    1.0,
+    0.09,
+    0.11
+   ],
+   [
+    -0.04,
+    0.09,
+    0.09,
+    1.0,
+    0.13
+   ],
+   [
+    -0.0,
+    0.03,
+    0.11,
+    0.13,
+    1.0
+   ]
+  ],
+  "both guessed half-bent": {
+   "thumb+index": {
+    "readings": 24379,
+    "exactly_one_bent": 0.501,
+    "if_unrelated": 0.499,
+    "gap": 0.002
+   },
+   "thumb+middle": {
+    "readings": 19848,
+    "exactly_one_bent": 0.535,
+    "if_unrelated": 0.5,
+    "gap": 0.036
+   },
+   "thumb+ring": {
+    "readings": 18141,
+    "exactly_one_bent": 0.484,
+    "if_unrelated": 0.5,
+    "gap": -0.017
+   },
+   "thumb+little": {
+    "readings": 18470,
+    "exactly_one_bent": 0.489,
+    "if_unrelated": 0.5,
+    "gap": -0.011
+   },
+   "index+middle": {
+    "readings": 20805,
+    "exactly_one_bent": 0.447,
+    "if_unrelated": 0.499,
+    "gap": -0.051
+   },
+   "index+ring": {
+    "readings": 16478,
+    "exactly_one_bent": 0.461,
+    "if_unrelated": 0.5,
+    "gap": -0.039
+   },
+   "index+little": {
+    "readings": 16002,
+    "exactly_one_bent": 0.485,
+    "if_unrelated": 0.501,
+    "gap": -0.016
+   },
+   "middle+ring": {
+    "readings": 18232,
+    "exactly_one_bent": 0.481,
+    "if_unrelated": 0.5,
+    "gap": -0.019
+   },
+   "middle+little": {
+    "readings": 16156,
+    "exactly_one_bent": 0.462,
+    "if_unrelated": 0.5,
+    "gap": -0.039
+   },
+   "ring+little": {
+    "readings": 17377,
+    "exactly_one_bent": 0.446,
+    "if_unrelated": 0.499,
+    "gap": -0.053
+   }
+  },
+  "truth when guessed half-bent": {
+   "straight_under_25": 0.299,
+   "middle": 0.464,
+   "bent_over_75": 0.237,
+   "share_of_guesses": 0.455
+  }
+ },
+ "bet11 seed 2": {
+  "readings": 70262,
+  "all": {
+   "share_big": 0.607,
+   "other_way": 0.633,
+   "chance": 0.654,
+   "excess": [
+    -0.021,
+    -0.034,
+    -0.004
+   ],
+   "same_way": 0.659,
+   "same_excess": [
+    0.002,
+    -0.013,
+    0.015
+   ]
+  },
+  "random": {
+   "share_big": 0.362,
+   "other_way": 0.468,
+   "chance": 0.53,
+   "excess": [
+    -0.062,
+    -0.103,
+    -0.021
+   ],
+   "same_way": 0.539,
+   "same_excess": [
+    0.008,
+    -0.037,
+    0.051
+   ]
+  },
+  "sparse": {
+   "share_big": 0.676,
+   "other_way": 0.705,
+   "chance": 0.668,
+   "excess": [
+    0.036,
+    -0.004,
+    0.077
+   ],
+   "same_way": 0.639,
+   "same_excess": [
+    -0.029,
+    -0.068,
+    0.01
+   ]
+  },
+  "structured": {
+   "share_big": 0.206,
+   "other_way": 0.485,
+   "chance": 0.475,
+   "excess": [
+    0.01,
+    -0.038,
+    0.055
+   ],
+   "same_way": 0.484,
+   "same_excess": [
+    -0.029,
+    -0.072,
+    0.018
+   ]
+  },
+  "wide": {
+   "share_big": 0.802,
+   "other_way": 0.651,
+   "chance": 0.684,
+   "excess": [
+    -0.033,
+    -0.049,
+    -0.017
+   ],
+   "same_way": 0.699,
+   "same_excess": [
+    0.012,
+    -0.005,
+    0.027
+   ]
+  },
+  "correlation of errors": [
+   [
+    1.0,
+    -0.02,
+    -0.07,
+    -0.02,
+    -0.0
+   ],
+   [
+    -0.02,
+    1.0,
+    0.15,
+    0.09,
+    0.03
+   ],
+   [
+    -0.07,
+    0.15,
+    1.0,
+    0.07,
+    0.12
+   ],
+   [
+    -0.02,
+    0.09,
+    0.07,
+    1.0,
+    0.1
+   ],
+   [
+    -0.0,
+    0.03,
+    0.12,
+    0.1,
+    1.0
+   ]
+  ],
+  "both guessed half-bent": {
+   "thumb+index": {
+    "readings": 23489,
+    "exactly_one_bent": 0.5,
+    "if_unrelated": 0.499,
+    "gap": 0.001
+   },
+   "thumb+middle": {
+    "readings": 19708,
+    "exactly_one_bent": 0.539,
+    "if_unrelated": 0.5,
+    "gap": 0.039
+   },
+   "thumb+ring": {
+    "readings": 16973,
+    "exactly_one_bent": 0.495,
+    "if_unrelated": 0.5,
+    "gap": -0.005
+   },
+   "thumb+little": {
+    "readings": 17348,
+    "exactly_one_bent": 0.482,
+    "if_unrelated": 0.5,
+    "gap": -0.018
+   },
+   "index+middle": {
+    "readings": 21216,
+    "exactly_one_bent": 0.444,
+    "if_unrelated": 0.498,
+    "gap": -0.054
+   },
+   "index+ring": {
+    "readings": 16258,
+    "exactly_one_bent": 0.462,
+    "if_unrelated": 0.499,
+    "gap": -0.037
+   },
+   "index+little": {
+    "readings": 15571,
+    "exactly_one_bent": 0.484,
+    "if_unrelated": 0.501,
+    "gap": -0.017
+   },
+   "middle+ring": {
+    "readings": 18165,
+    "exactly_one_bent": 0.484,
+    "if_unrelated": 0.5,
+    "gap": -0.016
+   },
+   "middle+little": {
+    "readings": 15970,
+    "exactly_one_bent": 0.456,
+    "if_unrelated": 0.5,
+    "gap": -0.043
+   },
+   "ring+little": {
+    "readings": 16444,
+    "exactly_one_bent": 0.457,
+    "if_unrelated": 0.5,
+    "gap": -0.043
+   }
+  },
+  "truth when guessed half-bent": {
+   "straight_under_25": 0.299,
+   "middle": 0.468,
+   "bent_over_75": 0.232,
+   "share_of_guesses": 0.445
+  }
+ },
+ "worst finger, seed 2": {
+  "any finger median": 0.129,
+  "worst finger median": 0.358,
+  "worst finger p90": 0.704,
+  "all five within .1/.2/.3": [
+   0.068,
+   0.221,
+   0.392
+  ]
+ }
+}
