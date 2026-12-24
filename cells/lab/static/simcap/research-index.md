@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+24 December 2026 · [Can the sensor see a straight index beside bent fingers? In some fits, not in others](/simcap/a/2026-12-24-hidden-index-v1.md) · [results](/simcap/a/2026-12-24-hidden-index-v1.json). Free check. No paid run for a strict loss.
+
 24 December 2026 · [A stricter loss on the output layers does not rescue the worst finger](/simcap/a/2026-12-24-strict-loss-v1.md) · [results](/simcap/a/2026-12-24-strict-loss-v1.json). Free check.
 
 24 December 2026 · [The big misses are not mix-ups between fingers](/simcap/a/2026-12-24-mixups-v1.md) · [results](/simcap/a/2026-12-24-mixups-v1.json). Free check. A loss that offers several whole hands is not worth a paid run.
