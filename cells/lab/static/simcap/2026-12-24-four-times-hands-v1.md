@@ -42,11 +42,11 @@ The worst 10 % of readings hold 52 % of the squared error and 2.4 % of the loss'
 ## What it cost: my running total was wrong
 - **Bet 10 cost about $2.80, not $1.60.** Reading 2 578 data files one at a time took 23 of the 37 minutes on the GPU.
 - **All runs so far come to about $9.80 of the $10** at Modal's published prices, recounted from every run's log. Earlier notes and plans say less, because they left out part of the processor and memory cost.
-- **So nothing more was run.** The loader now reads files side by side. It gives identical results on a small set; its speed on Modal is untested.
+- **So nothing more was run at that point.** The loader now reads files side by side. It gives identical results on a small set; its speed on Modal is untested.
 
 ## Limits
 Simulated, without stalls. Two seeds. The second model, the better one on validation, is in the scene.
 
-Decision: the scene's model is now bet 10, by the rule written before the run. PROPOSED: the variance-weighted loss next. Not started; it needs a new budget from the owner.
+Decision: the scene's model is now bet 10, by the rule written before the run. PROPOSED: the variance-weighted loss next. Since then the owner has raised the limit to $20, and [bet 11](/simcap/a/2026-12-23-general-model-plan.md) trains this model twice as long first.
 
 Repeat: `devtools/simcap-jobs/worn-broad-384-51200-v1.json`, then as in the [bet 7 note](/simcap/a/2026-12-23-worn-broad-long-v1.md).
