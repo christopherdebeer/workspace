@@ -84,5 +84,6 @@ Notes are markdown in `static/simcap/`, shown as pages at `/simcap/notes` (`note
 ## Putting a model in the scene
 The One sensor scene simulates the device with the same code as the training data, `client/simcap/built.mjs`. To swap its model:
 1. Export: `SIMCAP_RIG=built SIMCAP_EXPORT_SEED=<seed> SIMCAP_EXPORT_NOTE=/simcap/a/<note>.md SIMCAP_EXPORT_DATA="<what it trained on>" python3 devtools/simcap-seqbench-export.py <test data dir> <model.pt> static/simcap/<date>-seqbench-gru-<name>.json still`. The scaling comes from the checkpoint.
+   A 384-unit model is over the 6 MB the lab can send: store it with `devtools/simcap-half.py` (half-precision weights).
 2. Name the file under `worn` in `MODEL_ASSETS` (`client/simcap/single-worker.mjs`) and add it to `devtools/simcap-seqmodel.test.mjs`, which checks the browser code against PyTorch.
 3. Set `GATE.worn` in `client/simcap/single-stage.mjs` to the model's median and 98.6 % stated uncertainty on its own test data.

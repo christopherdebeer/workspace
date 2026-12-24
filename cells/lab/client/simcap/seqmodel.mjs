@@ -5,10 +5,12 @@
 // exported by devtools/simcap-seqbench-export.py; parity with PyTorch: devtools/simcap-seqmodel.test.mjs.
 import {JOINTS} from './pose.mjs';
 
-const decode = (b64) => {
+/** half-precision numbers (2026-12-24: the 384-unit models, which are over the 6 MB a response may be at full precision) */
+const halves = (u16) => Float32Array.from(u16, (h) => { const e = h >> 10 & 31, m = h & 1023, s = h >> 15 ? -1 : 1; return e ? s * (1 + m / 1024) * 2 ** (e - 15) : s * m * 2 ** -24; });
+const decode = (b64, type) => {
   const bin = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary');
   const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return new Float32Array(u8.buffer);
+  return type === 'f16' ? halves(new Uint16Array(u8.buffer)) : new Float32Array(u8.buffer);
 };
 // erf (Abramowitz & Stegun 7.1.26 is too coarse for parity; this is W. J. Cody's rational form to ~1e-7 relative)
 function erf(x) {
@@ -28,7 +30,7 @@ function linear(W, b, x, out, nin) {
 
 /** a model from the exported asset (parsed JSON) */
 export function loadSeqModel(asset) {
-  const T = Object.fromEntries(Object.entries(asset.tensors).map(([k, v]) => [k, decode(v.data)]));
+  const T = Object.fromEntries(Object.entries(asset.tensors).map(([k, v]) => [k, decode(v.data, v.type)]));
   const H = asset.architecture.gru.hidden, L = asset.architecture.gru.layers, sc = asset.inputScale, os = asset.outputScale;
   const layer = (l, nin) => ({Wi: T[`gru.weight_ih_l${l}`], Wh: T[`gru.weight_hh_l${l}`], bi: T[`gru.bias_ih_l${l}`], bh: T[`gru.bias_hh_l${l}`], nin});
   const gru = Array.from({length: L}, (_, l) => layer(l, l ? H : 128));

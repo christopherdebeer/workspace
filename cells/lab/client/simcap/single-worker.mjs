@@ -55,7 +55,7 @@ export function serve() {
   self.onmessage = async (e) => {
     const {id, ...ask} = e.data;
     try {
-      // the model's weights (2.6 MB; the worn model's 8.5) download while the session is simulated, and the session plays before they land
+      // the model's weights (2.6 MB; the worn model's 4.3) download while the session is simulated, and the session plays before they land
       const name = modelName(ask.side, ask.polarity), learned = (ask.rig === 'learned' || ask.side === 'worn') && !ask.truthOnly, weights = learned && !modelFor(name) ? ensureModel(ask.assets, name) : null;
       weights?.catch(() => {});
       const out = run({...ask, awaitModel: !!weights}, (stage, data) => self.postMessage({id, stage, ...data}));

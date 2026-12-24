@@ -18,6 +18,10 @@ for (const p of asset.parity) {
     for (let i = 0; i < 19; i++) worst = Math.max(worst, Math.abs(o.raw[10 + i] - jo[19 * k + i]));
   }
 }
-assert.ok(worst < 2e-4, `max difference from PyTorch ${worst}`);
+assert.ok(worst < (Object.values(asset.tensors)[0].type === "f16" ? 1e-2 : 2e-4), `max difference from PyTorch ${worst}`);
 console.log(`simcap seqmodel ok: ${file}, ${asset.parity.length} parity sessions, max difference from PyTorch ${worst.toExponential(1)}`);
 }
+// the lab answers with at most 6 MB: a larger model fails on the first visit after a deploy (2026-12-24)
+import {MODEL_ASSETS} from '../client/simcap/single-worker.mjs';
+import {statSync} from 'node:fs';
+for (const f of Object.values(MODEL_ASSETS)) assert.ok(statSync(new URL(`../static/simcap/${f}`, import.meta.url)).size < 6e6, `${f} is over 6 MB`);
