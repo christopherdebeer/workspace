@@ -200,11 +200,27 @@ Approved by the owner 23 December. Written before the run. Job: `devtools/simcap
 
 **Result: C .194, D .132, better than bet 7 on both and just short of both marks** ([note](/simcap/a/2026-12-23-smaller-steps-v1.md)). The loss fell smoothly. The gap between training and new hands is .034, so it memorises.
 
-## Draft for bet 10: four times the hands
+## Bet 10: four times the hands
+Approved by the owner 24 December. Written before the run. Job: `devtools/simcap-jobs/worn-broad-384-51200-v1.json`.
 - **Run:** bet 9 with 51 200 training hands instead of 12 800, and the same number of training steps (10 passes, not 40). Each hand is seen a quarter as often. Two seeds, about $1.60, total about $7 of $10. Most of the extra is making the hands.
 - **Why not new hands on every pass:** at about $0.25 per 12 800, 40 passes would cost about $10.
-- **What it settles:** how much of the error is memorising. If named poses stay near .19 with the gap closed, the limit is elsewhere, and the exact-set-up test is next.
-- Not started; it waits for the owner.
+
+| Test, rings as worn | Bet 9 | Prediction | Pass mark |
+|---|---|---|---|
+| C: named poses | .194 | .178 to .195 | .180 |
+| D: ordinary movement, any speed | .132 | .122 to .131 | .127 |
+| Gap between training and new hands | .034 | .005 to .015 | |
+
+| Outcome | Then |
+|---|---|
+| Both pass | It becomes the scene's model, with the scene's rings worn the same way |
+| The gap closes, C stays near .19 | Memorising was not what held the poses back. Give a model the exact set-up |
+| The gap closes, but training hands end much worse than bet 9's .136 and the loss is still falling | Now it needs more steps. Longer training on these hands, which are already paid for |
+| The gap stays over .025 | Surprising. Check the data before buying more |
+
+**A fault fixed before the run.** The trainer averaged its targets in 32-bit sums, which drift past some ten million frames. The averages in bets 5 to 9 were a few per cent off, which only shifts the scale of two helper targets. At 51 200 hands they would have been badly wrong (28° for a joint that averages 45°).
+
+**Gradient sizes are now logged** (`grad_norm`: median, 90 % and largest per pass; `clipped`: share of steps clipped). Gradients have been clipped at 1.0 in every run so far, bet 8 included.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.

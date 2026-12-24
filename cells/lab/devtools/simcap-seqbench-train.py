@@ -95,7 +95,7 @@ class Net(nn.Module):
 def train_variant(name, tr, va, stats):
     imu = name == 'imuonly'; short = name == 'short'; still = name == 'still'
     idx = np.arange(len(tr['sess'])) if name != 'randomonly' else np.array([i for i, s in enumerate(tr['sess']) if s['family'] == 'random'])
-    Xtr = torch.tensor(norm_in(tr['X'][idx], imu)); Ytr = torch.tensor(tr['Y'][idx]); Vtr = torch.tensor(tr['V'][idx]).float()
+    Xtr = torch.from_numpy(norm_in(tr['X'][idx], imu)); Ytr = torch.from_numpy(tr['Y'][idx]); Vtr = torch.tensor(tr['V'][idx]).float()
     if DEV.type != 'cpu': Xtr, Ytr, Vtr = Xtr.to(DEV), Ytr.to(DEV), Vtr.to(DEV)
     Rtr = torch.tensor(tr['R'][idx]).to(Xtr.device) if RIG_AUX else None
     Xva = torch.tensor(rig_mode(norm_in(va['X'], imu), os.environ.get('SIMCAP_RIG_VAL', 'blind' if RIG_DROP else 'exact'))); Yva = torch.tensor(va['Y']); Vva = torch.tensor(va['V']).float()
@@ -122,7 +122,7 @@ def train_variant(name, tr, va, stats):
         return base + STILL_WEIGHT * tl
     best, best_state, log = 1e9, None, []
     for ep in range(EPOCHS):
-        net.train(); t0 = time.time(); tot = 0
+        net.train(); t0 = time.time(); tot = 0; norms = []
         for _ in range(steps_per_epoch):
             si = torch.randint(0, S, (B,)).to(Xtr.device)
             # long: crops of 30 s, half of them from the session start (so the open-hand start is learnt) and half
@@ -136,7 +136,7 @@ def train_variant(name, tr, va, stats):
                 o, w = RIG_SPAN; u = torch.rand(B, 1, 1, device=DEV); keep = (u < RIG_DROP[0] + RIG_DROP[1]).float()
                 noisy = ((u >= RIG_DROP[0]) & (u < RIG_DROP[0] + RIG_DROP[1])).float()
                 x = x.clone(); x[..., o:o + w] = (x[..., o:o + w] + noisy * RIG_NOISE * torch.randn(B, 1, w, device=DEV)) * keep; x[..., -1:] = keep.expand(B, L, 1)
-            l = loss_fn(x, y, v, Rtr[si].to(DEV) if RIG_AUX else None); opt.zero_grad(); l.backward(); nn.utils.clip_grad_norm_(net.parameters(), 1.0); opt.step(); sched.step(); tot += l.item()
+            l = loss_fn(x, y, v, Rtr[si].to(DEV) if RIG_AUX else None); opt.zero_grad(); l.backward(); norms.append(nn.utils.clip_grad_norm_(net.parameters(), 1.0).detach()); opt.step(); sched.step(); tot += l.item()
         net.eval()
         with torch.no_grad():
             mu, sd = predict(net, Xva, short)
@@ -148,7 +148,7 @@ def train_variant(name, tr, va, stats):
             k = np.unique(np.linspace(0, S - 1, min(S, len(Xva))).astype(int)); kt = torch.tensor(k).to(Xtr.device)
             mt, _ = predict(net, Xtr[kt], short); mk = Vtr[kt].cpu().numpy() > 0; mk[:, :HZ] = False
             tmed = float(np.median(np.abs(mt - Ytr[kt][..., :5].cpu().numpy())[mk]))
-        log.append(dict(epoch=ep, train_loss=round(tot / steps_per_epoch, 4), val_median=round(vmed, 4), val_loss=None if vloss is None else round(vloss, 4), train_median=round(tmed, 4), seconds=round(time.time() - t0, 1)))
+        log.append(dict(epoch=ep, train_loss=round(tot / steps_per_epoch, 4), val_median=round(vmed, 4), val_loss=None if vloss is None else round(vloss, 4), train_median=round(tmed, 4), grad_norm=[round(float(q), 3) for q in torch.quantile(torch.stack(norms).float().cpu(), torch.tensor([.5, .9, 1.]))], clipped=round(float((torch.stack(norms) > 1).float().mean()), 3), seconds=round(time.time() - t0, 1)))
         print(name, log[-1], flush=True)
         if vmed < best: best = vmed; best_state = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
     net.load_state_dict(best_state)
@@ -191,10 +191,18 @@ def score(mu, sd, te, fams, tips=None, stats=None):
 t0 = time.time()
 tr, va, te = load('train'), load('val'), load('test'); nu = load('null') if glob.glob(f'{DATA}/null-*.json') else None
 print('loaded', tr['X'].shape, va['X'].shape, te['X'].shape, f'{time.time() - t0:.1f}s', flush=True)
-Ytr = tr['Y'].reshape(-1, NOUT)[tr['V'].ravel() > 0]
-stats = [Ytr[:, 5:24].mean(0), Ytr[:, 5:24].std(0) + 1e-3, Ytr[:, 24:39].mean(0), Ytr[:, 24:39].std(0) + 1e-3]
+def moments(tr, chunk=400):
+    """mean and sd of each target over the valid training frames, summed in float64 a few sessions at a time (2026-12-24: float32 sums
+    down a column drift past some 10 M frames, by 3 % at 12 800 sessions, and stall altogether at 51 200)"""
+    n, a, b = 0, np.zeros(NOUT), np.zeros(NOUT); at = range(0, len(tr['Y']), chunk); pick = lambda i: tr['Y'][i:i + chunk][tr['V'][i:i + chunk] > 0].astype(np.float64)
+    for i in at: y = pick(i); n += len(y); a += y.sum(0)
+    a /= n
+    for i in at: b += ((pick(i) - a) ** 2).sum(0)
+    return a.astype(np.float32), np.sqrt(b / n).astype(np.float32)
+YM, YS = moments(tr)
+stats = [YM[5:24], YS[5:24] + 1e-3, YM[24:39], YS[24:39] + 1e-3]
 fams = [s['family'] for s in te['sess']]
-results = {'prior': score(np.broadcast_to(Ytr[:, :5].mean(0), te['Y'][..., :5].shape), np.broadcast_to(Ytr[:, :5].std(0), te['Y'][..., :5].shape), te, fams,
+results = {'prior': score(np.broadcast_to(YM[:5], te['Y'][..., :5].shape), np.broadcast_to(YS[:5], te['Y'][..., :5].shape), te, fams,
                           tips=np.zeros(te['Y'][..., 24:39].shape, np.float32), stats=stats),
            **({'b3_nominal': score(te['b3nominal'], None, te, fams), 'b3_exact_rig': score(te['b3exact'], None, te, fams)} if 'b3nominal' in te else {})}
 logs, nulls = {}, {}
