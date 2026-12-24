@@ -265,6 +265,23 @@ Launched 24 December under the owner's $20 limit and standing go-ahead. Written 
 
 After the loss change: a model given the exact set-up. The estimated total stays under $18, counted from each run's log at published prices, so that an error of 10 % cannot break the limit.
 
+**Result: C .147, D .098. Both pass clearly** ([note](/simcap/a/2026-12-24-twice-the-training-v1.md)). The gap is .006. First row of the table: it is in the scene, and the loss change is next.
+
+## Bet 12: a loss that does not ignore hard readings
+Launched 24 December under the owner's go-ahead. Written before the run. Job: `devtools/simcap-jobs/worn-broad-384-51200-beta-v1.json`.
+- **Run:** bet 11 with the variance-weighted loss (`beta` .5) and nothing else changed. Two seeds, about $1.40, total about $12.50 of $20.
+
+| Test, rings as worn | Bet 11 | Prediction | Success |
+|---|---|---|---|
+| C: named poses | .147 | .127 to .144 | .135 or less |
+| D: ordinary movement, any speed | .098 | .095 to .101 | .101 or less |
+
+| Outcome | Then |
+|---|---|
+| Both succeed | It goes in the scene and becomes the standard. Then the exact set-up test |
+| Named poses better by less than .012, ordinary movement no worse | Unproven with two seeds. Keep bet 11, then the exact set-up test |
+| Either gets worse | The loss was not the problem. Keep bet 11, then the exact set-up test |
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 

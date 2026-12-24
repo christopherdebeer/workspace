@@ -12,7 +12,7 @@ export const HZ = 50, SECONDS = 40;
 export const MODEL_ASSETS = {
   current: '2026-12-18-seqbench-gru-wear-mac.json', // + + − + −: the 2026-12-17 strap recipe (scripted + real motion, half on the strap), trained longer with σ calibrated (2026-12-18 Mac training note)
   aligned: '2026-12-18-seqbench-gru-aligned.json',  // + + + + +: the same recipe and training with every ring's north axis the same way
-  worn: '2026-12-24-seqbench-gru-hands.json',        // the device as built (built.mjs), rings as worn, palm side, all aligned: bet 10, seed 2, chosen on validation (2026-12-24 four-times-hands note)
+  worn: '2026-12-24-seqbench-gru-long.json',        // the device as built (built.mjs), rings as worn, palm side, all aligned: bet 11, seed 2, chosen on validation (2026-12-24 twice-the-training note)
 };
 export const MODEL_ASSET = MODEL_ASSETS.current;
 const models = {}, loading = {};

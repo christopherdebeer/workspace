@@ -140,7 +140,9 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
-24 December 2026 · [Bet 10: four times the hands passes both marks](/simcap/a/2026-12-24-four-times-hands-v1.md) · [results](/simcap/a/2026-12-24-four-times-hands-v1.json). Named poses .179 (mark .180), ordinary movement .113 (mark .127). Memorising is gone. The scene uses this model. The budget is spent.
+24 December 2026 · [Bet 11: twice the training, the largest step yet](/simcap/a/2026-12-24-twice-the-training-v1.md) · [results](/simcap/a/2026-12-24-twice-the-training-v1.json). Named poses .147 (mark .168), ordinary movement .098 (mark .106). In the scene.
+
+24 December 2026 · [Bet 10: four times the hands passes both marks](/simcap/a/2026-12-24-four-times-hands-v1.md) · [results](/simcap/a/2026-12-24-four-times-hands-v1.json). Named poses .179 (mark .180), ordinary movement .113 (mark .127). Memorising is gone.
 
 24 December 2026 · [Magnets on the fingernails](/simcap/a/2026-12-24-nail-magnets-v1.md) · [results](/simcap/a/2026-12-24-nail-magnets-v1.json). A free look-up: nails .069 against rings .097 on the named poses when the fit is unknown. Untrained.
 
