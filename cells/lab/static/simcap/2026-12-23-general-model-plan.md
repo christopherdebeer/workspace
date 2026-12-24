@@ -222,6 +222,25 @@ Approved by the owner 24 December. Written before the run. Job: `devtools/simcap
 
 **Gradient sizes are now logged** (`grad_norm`: median, 90 % and largest per pass; `clipped`: share of steps clipped). Gradients have been clipped at 1.0 in every run so far, bet 8 included.
 
+## What happens after bet 10 without the owner
+Written 24 December, before bet 10's results. The owner is away and asked for next steps to be decided without them. Rules:
+- One paid run at a time, each scored and written up before the next. Estimated total never above $9.50 of the $10. At most two more runs.
+- A failed run is repeated once, and only if the cause is found and fixed.
+- The scene's model changes only if both marks pass (C .180, D .127). No new hardware or layout bets (nails, a second sensor).
+
+First matching row applies:
+
+| Bet 10 shows | Then |
+|---|---|
+| Gap between training and new hands over .025 | Spend nothing. Check the data |
+| Both marks pass | Put it in the scene, then the loss change (below), because the hardest poses will still be weak |
+| Error on training hands above .160 at the end | It is short of steps: the same run with 20 passes, about $1.10 |
+| Anything else | The loss change |
+
+**The loss change** (`beta` .5, about $0.55 on stored hands). The present loss lets the model call a hard reading uncertain and then learn little from it: in bet 9 the worst 10 % of readings hold 53 % of the squared error and under 4 % of the weight. [Beta-NLL](https://arxiv.org/abs/2203.09168) evens that out. Otherwise identical to the best run so far. Prediction: named poses .005 to .020 better, ordinary movement within .003. It counts as a success if named poses improve by .012 or more and ordinary movement is not worse by more than .003.
+
+**If money remains after that:** give a model the exact set-up, to measure how much of the error is not knowing it.
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 

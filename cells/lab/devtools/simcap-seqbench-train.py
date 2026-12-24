@@ -24,6 +24,10 @@ VARIANTS = (sys.argv[3] if len(sys.argv) > 3 else 'long,short,imuonly,randomonly
 EPOCHS = int(sys.argv[4]) if len(sys.argv) > 4 else 12
 SEED = int(os.environ.get('SIMCAP_TRAIN_SEED', '1'))
 STILL_WEIGHT = float(os.environ.get('SIMCAP_STILL_WEIGHT', '1'))   # variant 'still': weight of the temporal-change loss
+# SIMCAP_BETA (2026-12-24, default 0: the plain Gaussian loss): beta-NLL, Seitzer et al., ICLR 2022. Each reading's loss is weighted by its
+# predicted variance to this power (no gradient through the weight), so readings the model calls uncertain are not ignored. Weights are
+# scaled to average 1 in a batch, to keep the balance with the other losses. Training only: val_loss stays the plain loss.
+BETA = float(os.environ.get('SIMCAP_BETA', '0'))
 torch.manual_seed(SEED); np.random.seed(SEED); torch.set_num_threads(int(os.environ.get('THREADS', '4')))
 # SIMCAP_DEVICE=cpu|mps|cuda (2026-12-18): where the network runs; data stay in CPU memory and batches are copied over.
 # Default cpu, so every earlier command reproduces unchanged. SIMCAP_BATCH overrides the long-crop batch (24) and
@@ -105,7 +109,9 @@ def train_variant(name, tr, va, stats):
     steps_per_epoch = max(1, (S * T) // (B * L)); sched = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=EPOCHS * steps_per_epoch)
     def loss_fn(x, y, v, r=None):
         mu, lv, jo, ti, _ = net(x)
-        nll = (.5 * (lv + (y[..., :5] - mu) ** 2 / lv.exp())).sum(-1)
+        nll = .5 * (lv + (y[..., :5] - mu) ** 2 / lv.exp())
+        if BETA and net.training: w = (BETA * lv.detach()).exp(); nll = nll * w / ((w * v[..., None]).sum() / (5 * v.sum()).clamp(min=1)).clamp(min=1e-6)
+        nll = nll.sum(-1)
         mse = ((jo - (y[..., 5:24] - jm) / js) ** 2).mean(-1) + ((ti - (y[..., 24:39] - tm) / ts) ** 2).mean(-1)
         if RIG_AUX: mse = mse + 2 * RIG_AUX * ((net.rig - r[:, None]) ** 2).mean(-1)
         base = ((nll + .5 * mse) * v).sum() / v.sum().clamp(min=1)
