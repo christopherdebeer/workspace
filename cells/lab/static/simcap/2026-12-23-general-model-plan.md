@@ -282,8 +282,10 @@ Launched 24 December under the owner's go-ahead. Written before the run. Job: `d
 | Named poses better by less than .012, ordinary movement no worse | Unproven with two seeds. Keep bet 11, then the exact set-up test |
 | Either gets worse | The loss was not the problem. Keep bet 11, then the exact set-up test |
 
+**Result: C .143, D .099. No gain that can be shown** ([note](/simcap/a/2026-12-24-variance-weighted-v1.md)). Second row: bet 11 stays, and the exact set-up test is next.
+
 ## Bet 13: how much is not knowing the set-up?
-Written 24 December while bet 12 trains, before its result.
+Written 24 December while bet 12 trained, before its result. Launched after it. The base is bet 11: named poses .147, ordinary movement .098. Job: `devtools/simcap-jobs/worn-broad-384-51200-told-v1.json`.
 - **Run:** the better of bets 11 and 12, with every frame also given the session's exact set-up (`"tell": "setup"`): 57 numbers for ring fit and creep, where the sensor sits and how it is turned, its offsets, the local Earth field, metal on the body, and how far the fingers nudge the puck. Not given: heading and tilt from moment to moment. Same hands, two seeds, about $1.40, total about $13.90 of $20.
 - **It is a measurement, not a product.** No wearer knows these numbers. The model never goes in the scene.
 

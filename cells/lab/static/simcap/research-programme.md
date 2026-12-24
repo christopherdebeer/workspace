@@ -388,3 +388,5 @@ Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/
 [Bet 10](/simcap/a/2026-12-24-four-times-hands-v1.md): 51 200 hands. Named poses .179, ordinary movement .113; both marks pass, and the gap to training hands is .003. Replaced in the scene by bet 11.
 
 [Bet 11](/simcap/a/2026-12-24-twice-the-training-v1.md): 20 passes instead of 10. Named poses .147, ordinary movement .098, the best yet. In the scene. The owner raised the limit to $20. Bet 12 tests the variance-weighted loss.
+
+[Bet 12](/simcap/a/2026-12-24-variance-weighted-v1.md): the variance-weighted loss gives no gain that can be shown, so the hedging on hard readings is mostly honest. Bet 11 stays. Bet 13 gives a model the exact set-up, as a measurement.
