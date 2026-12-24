@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:16566557565f95663e8df86c057f0463b6c3d8416792fd9e2d69c87ddf2caebb",
-  "syncedAt": "2026-12-24T23:31:56.796Z",
+  "treeVersion": "tree:92fae873c105ba84faf42332e28598e7d30c496d525d65a634abd1d715241501",
+  "syncedAt": "2026-12-24T23:34:41.575Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:8f718bcbd0687087f8b403fb3aecd35e8e14de66d6f0f5488f723a401e686d36",
@@ -4378,7 +4378,7 @@
     "static/simcap/2026-12-24-nail-magnets-v1.md": "sha256:aa52d623eeb0a4c807ce735855be45a4cf7bbd20c0944b375e11a3c1045857ef",
     "static/simcap/2026-12-24-seqbench-gru-long.json": "sha256:95dfa3ffb9525fed48efaa25ebba0f177433d291cfcb01a2bc98d37723afa7d6",
     "static/simcap/2026-12-24-strict-loss-v1.json": "sha256:3089df7024efada513289adb9d55aadd3d21e2529ac3c357337c93e953f39ee9",
-    "static/simcap/2026-12-24-strict-loss-v1.md": "sha256:ea99a236b6e29ae44e280817376c590cfe1ac9bda2555a63e0d5c2f175164e23",
+    "static/simcap/2026-12-24-strict-loss-v1.md": "sha256:211e9f5300473dab92f71a688f9409f0d05442788c3a276b8a5104d03e6c990a",
     "static/simcap/2026-12-24-told-the-setup-v1.json": "sha256:dd73884f673084aac01b0bff32016656769105a17b26fb2ccec7240095a1f88c",
     "static/simcap/2026-12-24-told-the-setup-v1.md": "sha256:ce9c376caefb85d92442c11008e19674c69dccfcfcc733094d22fa2295148829",
     "static/simcap/2026-12-24-twice-the-training-v1.json": "sha256:6ad245491dd9669886f401ee156c5818d1c905edb41edab089fa76eaf15165ca",

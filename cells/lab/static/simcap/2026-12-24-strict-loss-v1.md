@@ -22,7 +22,7 @@ Rule, set before the run, against the control: worst finger 10 % better on the n
 
 - **Best strict version:** 4 % better on the named poses' worst finger and 1 point more readings right. Far from the mark, just over the lower line, and no better on ordinary movement.
 - **It got there by gambling.** It commits to straight or bent, so its bad misses grew: on named poses the worst tenth starts at an error of 1.01, against 0.85.
-- **Training on nearly the worst finger did harm** on every score but one.
+- **Training on nearly the worst finger did harm** on all four scores above.
 
 ```chart
 {"type":"bars","title":"Straight index beside bent middle and ring, named poses","unit":"median error of the index","series":[""],"rows":[["Untouched bet 11",0.69],["Old loss (control)",0.72],["Any finger off by > .2",0.94],["Nearly the worst finger",0.69],["Plain squared error",0.68],["Larger output layers, old loss",0.71],["Larger output layers, worst finger",0.7]]}
