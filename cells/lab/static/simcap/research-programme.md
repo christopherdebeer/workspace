@@ -390,3 +390,5 @@ Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/
 [Bet 11](/simcap/a/2026-12-24-twice-the-training-v1.md): 20 passes instead of 10. Named poses .147, ordinary movement .098, the best yet. In the scene. The owner raised the limit to $20. Bet 12 tests the variance-weighted loss.
 
 [Bet 12](/simcap/a/2026-12-24-variance-weighted-v1.md): the variance-weighted loss gives no gain that can be shown, so the hedging on hard readings is mostly honest. Bet 11 stays. Bet 13 gives a model the exact set-up, as a measurement.
+
+[Bet 13](/simcap/a/2026-12-24-told-the-setup-v1.md): told the exact set-up, the model scores .088 on named poses and .071 on ordinary movement. How the puck is turned matters most, and a strap could fix that. Bet 14 (told only the mount) is drafted and waits for the owner.

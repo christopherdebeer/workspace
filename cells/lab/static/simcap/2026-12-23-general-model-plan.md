@@ -301,6 +301,14 @@ Prediction: better by .020 to .045. The earlier study (18 December) found .009, 
 
 After bet 13 the paid runs stop until the owner is back, whatever it shows.
 
+**Result: C .088, D .071, better by .058 and .027** ([note](/simcap/a/2026-12-24-told-the-setup-v1.md)). First row. It is about 40 % of the error on named poses, not most of it as that row says, and nearly all the weight is on how the puck is turned, not on the rings.
+
+## Draft for bet 14: a mount that fixes the puck's turn
+- **Run:** bet 11 again, but the model is told only how the puck is mounted: its turn to within about 10°, and which way up. That is what a strap pocket that takes the puck one way round would give. Where it sits, the rings and all the rest stay unknown. Same hands, two seeds, about $1.40, total about $15.30 of $20.
+- **Prediction:** named poses .105 to .125 (bet 11 .147, told everything .088). Mark .120.
+- **If it passes:** design the strap around it, and the scene shows the puck in a fixed mount. If not, the parts only help together, and learning the set-up from movement comes back.
+- Not started; it waits for the owner.
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 

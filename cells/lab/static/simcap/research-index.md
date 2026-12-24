@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+24 December 2026 · [Bet 13: knowing the set-up is worth a great deal, mostly how the puck is turned](/simcap/a/2026-12-24-told-the-setup-v1.md) · [results](/simcap/a/2026-12-24-told-the-setup-v1.json). Told the exact set-up, a model scores .088 on the named poses (bet 11 .147). A measurement, not used.
+
 24 December 2026 · [Bet 12: weighting the hard readings changes almost nothing](/simcap/a/2026-12-24-variance-weighted-v1.md) · [results](/simcap/a/2026-12-24-variance-weighted-v1.json). Named poses .143 (bet 11 .147), ordinary movement .099 (.098). Not used.
 
 24 December 2026 · [Bet 11: twice the training, the largest step yet](/simcap/a/2026-12-24-twice-the-training-v1.md) · [results](/simcap/a/2026-12-24-twice-the-training-v1.json). Named poses .147 (mark .168), ordinary movement .098 (mark .106). In the scene.
