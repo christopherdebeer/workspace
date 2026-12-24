@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+24 December 2026 · [Magnets on the fingernails](/simcap/a/2026-12-24-nail-magnets-v1.md) · [results](/simcap/a/2026-12-24-nail-magnets-v1.json). A free look-up: nails .069 against rings .097 on the named poses when the fit is unknown. Untrained.
+
 23 December 2026 · [Bet 9: smaller steps fix the larger network, and now it memorises](/simcap/a/2026-12-23-smaller-steps-v1.md) · [results](/simcap/a/2026-12-23-smaller-steps-v1.json). Named poses .194 (mark .190), ordinary movement .132 (mark .130): the best yet. The gap to training hands is .034.
 
 23 December 2026 · [Bet 8: the larger network was trained with steps too big, so size is still open](/simcap/a/2026-12-23-wide-network-v1.md) · [results](/simcap/a/2026-12-23-wide-network-v1.json). Named poses .234, ordinary movement .159, both worse than bet 7. The training loss rose as the learning rate peaked.
