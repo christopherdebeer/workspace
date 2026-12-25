@@ -1,6 +1,8 @@
-# Put the sensor under the index finger and pointing works. The rest of the hand gains little
+# Put the sensor under the index finger and it reads the index. The rest of the hand gains little
 
 25 December 2026 · @c15r/lab · Claude (Claude Code session). SYNTHETIC_EXECUTED. Free, no training. [Numbers](/simcap/a/2026-12-25-where-the-sensor-sits-v1.json).
+
+*Corrected 25 December, after an outside review: the title said "pointing works". The index is read, but the whole hand is right in only 3 of 16 pointing readings (9 of 32 in the reviewer's own run).*
 
 **Question:** [some fits read a straight index almost perfectly](/simcap/a/2026-12-24-hidden-index-v1.md). What do they share, and is there one best way to wear it?
 
@@ -31,7 +33,7 @@ Eighty more fits were tried around the best ones, still on random hands. The win
 | Ring finger | .05 | .10 | .07 at most | missed |
 | Little finger | .08 | .13 | .10 at most | missed |
 
-**So it fails the rule set before the search**, which asked for all of them. Pointing itself is solved. L-shape and horns still have another finger badly off (.75 and .72).
+**So it fails the rule set before the search**, which asked for all of them. The straight index is solved, the pointing hand is not. L-shape and horns still have another finger badly off (.75 and .72).
 
 The fit that read most random hands right sits on the other side. It reads the little finger to .01 and gets 23 % of the named poses' readings right, no better than typical.
 
