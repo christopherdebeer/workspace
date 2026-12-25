@@ -1,5 +1,5 @@
 // Where to put one magnetometer, or two? (free, CPU; 2026-12-25; rules in static/simcap/2026-12-23-general-model-plan.md)
-//   node --no-warnings devtools/simcap-designs.mjs OUT.json FIRST_FIT END_FIT [HANDS]
+//   node --no-warnings devtools/simcap-designs.mjs OUT.json FIRST_FIT END_FIT [HANDS]      (SIZES=1 for the usual hand only)
 // Look-up with the set-up known, hand still. For each random ring fit (rings as in simcap-fit-search.mjs), the puck in one of two pockets with 2 mm and
 // 10° of slop, and hands of three sizes, the same random deliberate hands are rendered; a hand is estimated from the 15 others with the nearest readings.
 // The 19 named poses are estimated the same way and kept apart. `size`: how a library of usual-sized hands does on the other sizes (size not known).
@@ -12,7 +12,7 @@ import {rng} from '../client/simcap/model.js';
 import {writeFileSync, mkdtempSync, rmSync} from 'node:fs';
 const [,, out, a, b, M = 6000] = process.argv.map((v, i) => i > 2 ? Number(v) : v), dir = mkdtempSync('/tmp/ds-'), argv = process.argv, log = console.log;
 process.env.SIMCAP_RIG = 'built'; process.argv = [argv[0], argv[1], 'train', '0', '1', dir, '2']; console.log = () => {}; const {widePose} = await import('./simcap-seqbench-gen.mjs'); console.log = log; process.argv = argv; rmSync(dir, {recursive: true});
-const N = 15, G = GESTURES.length, SIZES = [.88, 1, 1.12], soft = (v) => Math.asinh(v / 30);
+const N = 15, G = GESTURES.length, SIZES = (process.env.SIZES || '.88,1,1.12').split(',').map(Number), soft = (v) => Math.asinh(v / 30);
 // puck middle (mm on the usual hand) and turn: the chip sits 12 mm off the middle. Index: the pocket the fit search found; centre: chip on the middle line.
 const POCKET = {index: {x: -16, y: 40, turn: 163}, centre: {x: 0, y: 45, turn: 0}}; { const [cx, cy] = K.chip.at; POCKET.centre.turn = (Math.atan2(-cx, cy) * 180 / Math.PI + 360) % 360; }
 const DESIGNS = {'one, centre': ['centre', ['chip']], 'one, index side': ['index', ['chip']], 'two close, centre': ['centre', ['chip', 'near']], 'two close, index side': ['index', ['chip', 'near']], 'one each side': ['index', ['chip', 'far']]};

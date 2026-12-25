@@ -303,10 +303,15 @@ After bet 13 the paid runs stop until the owner is back, whatever it shows.
 
 **Result: C .088, D .071, better by .058 and .027** ([note](/simcap/a/2026-12-24-told-the-setup-v1.md)). First row. It is about 40 % of the error on named poses, not most of it as that row says, and nearly all the weight is on how the puck is turned, not on the rings.
 
-## Draft for bet 14: a mount that fixes the puck's turn
-- **Run:** bet 11 again, but the model is told only how the puck is mounted: its turn to within about 10°, and which way up. That is what a strap pocket that takes the puck one way round would give. Where it sits, the rings and all the rest stay unknown. Same hands, two seeds, about $1.40, total about $15.30 of $20.
-- **Prediction:** named poses .105 to .125 (bet 11 .147, told everything .088). Mark .120.
-- **If it passes:** design the strap around it, and the scene shows the puck in a fixed mount. If not, the parts only help together, and learning the set-up from movement comes back.
+## Draft for bet 14: one pocket, any hand, one sensor or two
+Rewritten on 25 December, after the free checks below. The earlier draft told bet 11 how the puck was turned. A model told its set-up fails on other hand sizes, and a pocket that is always the same does not need telling.
+
+- **Device:** the puck in a pocket on the index side, upside down under the strap, turned to within 10° and placed to within 2 mm. Rings as worn. Hands of any size. Everything else as in bet 11: Earth, metal, walking, fingers that nudge the puck.
+- **Run:** bet 11's network, training and number of sessions, told nothing. Two models with the puck's sensor alone, and two that also get a bare chip under the strap on the little-finger side, from the same sessions. About $2.80, total about $16.70 of $20.
+- **Prediction, all five fingers right on the named poses, any hand size:** one sensor 25 to 30 % (bet 11: 17 %), two sensors 35 to 45 %.
+- **Marks:** the pocket works if one sensor reaches 25 % and ordinary movement stays at 34 % or better (bet 11: 36 %). The second sensor matters if it adds 10 points or more to both.
+- **Then** the sealed test is opened once, for the one-sensor model and its yardstick.
+- **If the pocket fails:** one magnetic sensor is close to its limit for whole hands, and a signal of each finger's own (light, touch) or a second chip is the next question, not more training.
 - Not started; it waits for the owner.
 
 ## Free checks before the next paid run (25 December, written before they ran)
@@ -321,6 +326,8 @@ An outside review asked for the whole hand to be the score, for two sensors as a
    - *Size must be known* if a look-up that expects the usual hand loses a quarter or more of its correct readings on hands 12 % smaller or larger. Prediction: yes.
    - Hands the puck or a magnet hides from a sensor count as wrong.
 4. **A sealed test** (`devtools/simcap-sealed.mjs`): 22 hands that nobody has scored a current model on, each session with its own hand size. It is opened once, for the model that comes out of all this. Every opening is logged.
+
+**What came out** ([whole hand and hand size](/simcap/a/2026-12-25-whole-hand-v1.md), [one or two sensors](/simcap/a/2026-12-25-one-or-two-sensors-v1.md)): 1 as predicted. 2 half wrong: bet 11 copes with other sizes, bet 13 loses all it gained. 3: the index side adds 1 point on random hands and 10 on the named poses; the best pair adds 8, just under the mark (10 with a larger look-up); one on each side beats a close pair; size matters on smaller hands. 4: still shut.
 
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.

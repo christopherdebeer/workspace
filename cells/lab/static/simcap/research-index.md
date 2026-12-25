@@ -140,6 +140,10 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+25 December 2026 · [Two sensors read more whole hands, most of all one on each side of the palm](/simcap/a/2026-12-25-one-or-two-sensors-v1.md) · [results](/simcap/a/2026-12-25-one-or-two-sensors-v1.json). Free look-up, five designs, three hand sizes. One sensor 14 %, one on each side 23 % of random hands.
+
+25 December 2026 · [The whole hand is right in one reading in six](/simcap/a/2026-12-25-whole-hand-v1.md) · [results](/simcap/a/2026-12-25-whole-hand-v1.json). Bets 11 and 13 scored on all five fingers at once, on three hand sizes, and the drawn thumb corrected.
+
 25 December 2026 · [Put the sensor under the index finger and it reads the index. The rest of the hand gains little](/simcap/a/2026-12-25-where-the-sensor-sits-v1.md) · [results](/simcap/a/2026-12-25-where-the-sensor-sits-v1.json). Free search of 320 fits. The trained model agrees: .16 on the index side, .42 to .59 elsewhere.
 
 24 December 2026 · [Can the sensor see a straight index beside bent fingers? In some fits, not in others](/simcap/a/2026-12-24-hidden-index-v1.md) · [results](/simcap/a/2026-12-24-hidden-index-v1.json). Free check. No paid run for a strict loss.

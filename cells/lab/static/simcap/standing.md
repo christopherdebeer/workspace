@@ -8,7 +8,9 @@ Magnets on the fingers, one magnetometer in the palm: can a model read the hand?
 
 The first three bars and the last four use different tests: the last four add the real puck, any Earth field, nearby metal, walking and an upside-down puck.
 
-- **One sensor is enough so far.** Four times the training hands closed most of the gap to two sensors ([bet 1](/simcap/a/2026-12-23-variety-v1.md)).
+- **The whole hand is right in one reading in six.** That is how often the model in the scene has all five fingers within .2 on deliberate poses; in ordinary movement, about one in three ([whole hand](/simcap/a/2026-12-25-whole-hand-v1.md)). This is the main score from 25 December. The averages below look better than the hand does.
+- **One sensor is the goal, and not yet enough.** On the average finger, more training closed most of the gap to two sensors ([bet 1](/simcap/a/2026-12-23-variety-v1.md)). On the whole hand a second one still adds a lot, most of all on the other side of the palm ([one or two](/simcap/a/2026-12-25-one-or-two-sensors-v1.md)).
+- **It copes with other hand sizes, unless it was told its set-up.** 12 % smaller or larger changes little for the model in the scene. The one told exactly how the device sits loses all it gained.
 - **One model can cover many set-ups, if it trains long enough.** Twice the training took .015 off ([bet 4](/simcap/a/2026-12-23-nostalls-long-v1.md)). Twice the hands took off only another .003 ([bet 5](/simcap/a/2026-12-23-more-hands-v1.md)).
 - **Deliberate poses are the weak spot.** Pointing, counting on fingers or a thumb across the palm score .28 where random movement scores .12 ([named poses](/simcap/a/2026-12-23-named-poses.md)). Training on such hands brings that to .23, but makes ordinary movement worse ([bet 6](/simcap/a/2026-12-23-wide-hands-v1.md)).
 - **One sensor could do much better on them.** With the set-up known, a look-up scores .09. The best model scores .15 ([bet 11](/simcap/a/2026-12-24-twice-the-training-v1.md)). Told exactly how the device sits, one scores .09 ([bet 13](/simcap/a/2026-12-24-told-the-setup-v1.md)), and how the puck is turned matters most.
