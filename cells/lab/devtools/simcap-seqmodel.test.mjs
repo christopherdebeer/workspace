@@ -25,3 +25,23 @@ console.log(`simcap seqmodel ok: ${file}, ${asset.parity.length} parity sessions
 import {MODEL_ASSETS} from '../client/simcap/single-worker.mjs';
 import {statSync} from 'node:fs';
 for (const f of Object.values(MODEL_ASSETS)) assert.ok(statSync(new URL(`../static/simcap/${f}`, import.meta.url)).size < 6e6, `${f} is over 6 MB`);
+
+// from prediction to drawing: perfect predictions must draw the true hand, for the 19 named poses and 300 random deliberate hands on
+// four fits. Until 2026-12-25 the thumb was cut off at 50° here, 43–69 mm out in six named poses, and nothing noticed.
+{
+  const {readOutput} = await import('../client/simcap/seqmodel.mjs'), {handPose} = await import('../client/simcap/pose.mjs'), {GESTURES} = await import('../client/simcap/gestures.mjs');
+  const {builtRig} = await import('../client/simcap/built.mjs'), {fingerFlexion} = await import('../client/simcap/single.mjs'), {rng} = await import('../client/simcap/model.js');
+  const {mkdtempSync, rmSync} = await import('node:fs'), dir = mkdtempSync('/tmp/st-'), argv = process.argv, log = console.log;
+  process.env.SIMCAP_RIG = 'built'; process.argv = [argv[0], argv[1], 'train', '0', '1', dir, '2']; console.log = () => {};
+  const {widePose} = await import('./simcap-seqbench-gen.mjs'); console.log = log; process.argv = argv; rmSync(dir, {recursive: true});
+  const r = rng(5), g = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r()), hands = [...GESTURES.map((q) => q[2]), ...Array.from({length: 300}, () => widePose(r, g, true))];
+  const os = JSON.parse(readFileSync(new URL(`../static/simcap/${MODEL_ASSETS[Object.keys(MODEL_ASSETS)[0]]}`, import.meta.url))).outputScale, rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn'});
+  let off = 0, folded = 0;
+  for (let seed = 900; seed < 904; seed++) { const s = rig.builtSession(seed), c = {...s.rig, mounts: s.mounts};
+    for (const p of rig.stopAtPuck(hands, s)) { const true_ = handPose(p, c), tips = true_.flatMap((f) => f.pts.at(-1).map((v) => v * 1000));
+      const o = Float32Array.from([...fingerFlexion(p), 0, 0, 0, 0, 0, ...p.map((v, i) => (v - os.jointMean[i]) / os.jointStd[i]), ...tips.map((v, i) => (v - os.tipMean[i]) / os.tipStd[i])]);
+      const e = readOutput(o, os), drawn = handPose(e.joints, c); folded += p[1] > 50;
+      true_.forEach((f, i) => f.pts.forEach((q, k) => { off = Math.max(off, Math.hypot(...q.map((v, j) => v - drawn[i].pts[k][j])) * 1000); })); e.tipsMm.forEach((v, i) => { off = Math.max(off, Math.abs(v - tips[i])); }); } }
+  assert.ok(folded > 200, 'too few folded thumbs to test'); assert.ok(off < .05, `a perfect prediction is drawn ${off.toFixed(1)} mm out`);
+  log(`simcap drawing ok: perfect predictions draw the true hand to ${off.toFixed(4)} mm (${folded} folded thumbs)`);
+}

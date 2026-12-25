@@ -57,6 +57,12 @@ export const THUMB = {cmc:[-.020,.010,.006], lengths:[.044,.033,.024],
   // contact path that ends `swing` degrees further radial, `lift` degrees more palmar and with `reach` of its flexion.
   fingerGap:.017, palmGap:.024, contact:{swing:30, lift:20, reach:.5}, contactSteps:4, contactScale:.06};
 
+/** the most each joint can really reach: JOINTS, but thumb.opp goes on to `wrap.max` where the thumb lies across curled fingers */
+export const REACH = JOINTS.map(j=>({...j, max:j.name==='thumb.opp'?THUMB.wrap.max:j.max}));
+/** a pose held to those limits. Use this for anything that may be a fist, a point, a two…; clamping to JOINTS cuts those thumbs short
+ *  (the learned model's drawn hand did until 2026-12-25) */
+export const limitPose = p => Array.from(p, (v,i)=>Math.max(REACH[i].min, Math.min(REACH[i].max, v)));
+
 function ring(i, start, tangent, len, normal, lateral, c){
   const shift=i===c.selected?(c.remount||0)/1000:0, tilt=rad(i===c.selected?(c.tilt||0):0);
   let marker={centre:add(add(start,mul(tangent,len/2+shift)),mul(normal,c.side==='dorsal'?-.007:.007)),
@@ -105,14 +111,14 @@ function segmentGap(a,b,c,d){
 }
 // 1 over the palm (x −32 … 34 mm, y 0 … 62 mm), easing to 0 within 8 mm outside it, so contact varies continuously
 const ease=(v,a,b)=>{ const t=Math.max(0,Math.min(1,(v-a)/(b-a))); return t*t*(3-2*t); };
-const overPalm=p=>ease(p[0],-.040,-.032)*(1-ease(p[0],.034,.042))*ease(p[1],-.008,0)*(1-ease(p[1],.062,.070));
+const overPalm=(p,k=1)=>ease(p[0]/k,-.040,-.032)*(1-ease(p[0]/k,.034,.042))*ease(p[1]/k,-.008,0)*(1-ease(p[1]/k,.062,.070));
 /** how far the thumb's phalanges are from touching (m; negative = passing through) the fingers or the palm */
 export function thumbClearance(thumb, fingers, T=THUMB){
   let worst=Infinity;
   for(let k=1;k<3;k++){
     const a=thumb.pts[k], b=thumb.pts[k+1];
     for(const f of fingers) for(let j=0;j<f.pts.length-1;j++) worst=Math.min(worst, segmentGap(a,b,f.pts[j],f.pts[j+1])-T.fingerGap);
-    for(const p of [a,b,add(a,mul(sub(b,a),.5))]) worst=Math.min(worst, p[2]-T.palmGap*overPalm(p));
+    for(const p of [a,b,add(a,mul(sub(b,a),.5))]) worst=Math.min(worst, p[2]-T.palmGap*overPalm(p,T.size));
   }
   return worst;
 }
@@ -129,28 +135,32 @@ export function thumbInContact(pose, c, fingers, T=THUMB){
   return t;
 }
 
+/** the thumb of a hand of another size (c.hand, below) */
+const sizedThumb=(H,T=THUMB)=>({...T, size:H.palm, cmc:mul(T.cmc,H.palm), lengths:[T.lengths[0]*H.palm,T.lengths[1]*H.fingers,T.lengths[2]*H.fingers],
+  fingerGap:T.fingerGap*H.fingers, palmGap:T.palmGap*H.palm, contactScale:T.contactScale*H.palm});
+
 /** segment points and the ring magnet of each finger, for a pose (degrees) and a rig (physics.mjs rigDefaults: side,
  *  polarity, remount, tilt, selected, mounts; anatomy 'v2' or 'legacy'). ringSegment is the segment (index into pts)
- *  that carries the ring. */
+ *  that carries the ring. c.hand {palm, fingers}: how many times larger than the usual hand (2026-12-25); absent, the usual hand. */
 export function handPose(pose, c=rigDefaults){
-  const anatomy=c.anatomy||ANATOMY;
+  const anatomy=c.anatomy||ANATOMY, H=c.hand;
   const hand=[0,1,2,3,4].map(i=>{
     if(i===0&&anatomy==='v2') return null;
     let yaw, angles;
     if(i===0){ yaw=rad(spread[0]+pose[1]); angles=[pose[0], pose[0]+pose[2]]; }
     else { const o=3+4*(i-1); yaw=rad(spread[i]+pose[o+3]); angles=[pose[o], pose[o]+pose[o+1], pose[o]+pose[o+1]+pose[o+2]]; }
-    const lateral=[Math.cos(yaw),-Math.sin(yaw),0], pts=[roots[i]], ringSegment=i===0?0:(c.mounts?.[i]?.segment??1);
+    const lateral=[Math.cos(yaw),-Math.sin(yaw),0], pts=[H?mul(roots[i],H.palm):roots[i]], ringSegment=i===0?0:(c.mounts?.[i]?.segment??1);
     if(!Number.isInteger(ringSegment)||ringSegment<0||ringSegment>=angles.length) throw new RangeError("Invalid ring segment");
     let marker;
     for(let j=0;j<angles.length;j++){
       const a=rad(angles[j]), tangent=[Math.sin(yaw)*Math.cos(a),Math.cos(yaw)*Math.cos(a),Math.sin(a)];
-      const normal=unit(cross(lateral,tangent)), start=pts[j], len=lengths[i][j];
+      const normal=unit(cross(lateral,tangent)), start=pts[j], len=H?lengths[i][j]*H.fingers:lengths[i][j];
       pts.push(add(start,mul(tangent,len)));
       if(j===ringSegment) marker=ring(i,start,tangent,len,normal,lateral,c);
     }
     return {pts, marker, ringSegment};
   });
-  if(anatomy==='v2') hand[0]=thumbInContact(pose,c,hand.slice(1));
+  if(anatomy==='v2') hand[0]=thumbInContact(pose,c,hand.slice(1),H?sizedThumb(H):THUMB);
   return hand;
 }
 

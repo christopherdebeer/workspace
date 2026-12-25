@@ -3,7 +3,7 @@
 // field or attitude. Output: five finger flexions with a standard deviation each (the model's stated uncertainty),
 // 19 joint angles (°) and five fingertips (mm, palm frame). Weights: static/simcap/2026-12-16-seqbench-gru.json,
 // exported by devtools/simcap-seqbench-export.py; parity with PyTorch: devtools/simcap-seqmodel.test.mjs.
-import {JOINTS} from './pose.mjs';
+import {limitPose} from './pose.mjs';
 
 /** half-precision numbers (2026-12-24: the 384-unit models, which are over the 6 MB a response may be at full precision) */
 const halves = (u16) => Float32Array.from(u16, (h) => { const e = h >> 10 & 31, m = h & 1023, s = h >> 15 ? -1 : 1; return e ? s * (1 + m / 1024) * 2 ** (e - 15) : s * m * 2 ** -24; });
@@ -26,6 +26,17 @@ function linear(W, b, x, out, nin) {
   const y = new Float32Array(out);
   for (let o = 0; o < out; o++) { let s = b[o]; const r = o * nin; for (let i = 0; i < nin; i++) s += W[r + i] * x[i]; y[o] = s; }
   return y;
+}
+
+/** the network's 44 numbers as a hand. Separate so a test can send perfect predictions through it (simcap-seqmodel.test.mjs) */
+export function readOutput(o, os) {
+  const lv = Array.from(o.slice(5, 10), (v) => Math.max(-9, Math.min(3, v)));
+  return {
+    raw: o, logvar: lv,
+    flexion: Array.from(o.slice(0, 5)), sd: lv.map((v) => Math.exp(v / 2)),
+    joints: limitPose(Array.from(o.slice(10, 29), (v, i) => v * os.jointStd[i] + os.jointMean[i])),
+    tipsMm: Array.from(o.slice(29, 44), (v, i) => v * os.tipStd[i] + os.tipMean[i]),
+  };
 }
 
 /** a model from the exported asset (parsed JSON) */
@@ -51,13 +62,7 @@ export function loadSeqModel(asset) {
       h[l] = hn; a = hn;
     });
     const o = linear(T['head.2.weight'], T['head.2.bias'], linear(T['head.0.weight'], T['head.0.bias'], a, 192, H).map(gelu), 44, 192);
-    const lv = Array.from(o.slice(5, 10), (v) => Math.max(-9, Math.min(3, v)));
-    return {
-      raw: o, logvar: lv,
-      flexion: Array.from(o.slice(0, 5)), sd: lv.map((v) => Math.exp(v / 2)),
-      joints: Array.from(o.slice(10, 29), (v, i) => Math.max(JOINTS[i].min, Math.min(JOINTS[i].max, v * os.jointStd[i] + os.jointMean[i]))),
-      tipsMm: Array.from(o.slice(29, 44), (v, i) => v * os.tipStd[i] + os.tipMean[i]),
-    };
+    return readOutput(o, os);
   }
   /** a whole stream: per-step outputs; `every` > 1 feeds every n-th input (a 50 Hz stream to this 25 Hz model) and
    *  holds each output for the skipped steps */

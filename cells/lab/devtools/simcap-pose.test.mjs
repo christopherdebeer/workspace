@@ -37,3 +37,20 @@ import {singleSession, singleFrames} from '../client/simcap/single.mjs';
   assert.ok(worst<.006, 'thumb ring jumps '+(worst*1e3).toFixed(1)+' mm in one frame');
   console.log('ok  v2 thumb moves continuously (largest step', (worst*1e3).toFixed(1), 'mm per 20 ms frame)');
 }
+// another hand size (2026-12-25): size 1 is the usual hand, a uniformly larger hand is the same hand drawn larger, contact included, and
+// the field of a scaled hand with scaled rings read at a scaled place falls with the cube
+{
+  const {handPose, fieldAt, THUMB} = await import('../client/simcap/pose.mjs'), {GESTURES} = await import('../client/simcap/gestures.mjs'), {builtRig} = await import('../client/simcap/built.mjs');
+  const rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn'}), s = rig.builtSession(900), c = {...s.rig, mounts: s.mounts}, k = 1.1, dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const big = {...c, hand: {palm: k, fingers: k}, field: 'point', mounts: c.mounts.map((m) => ({...m, slide: m.slide * k, radius: m.radius * k}))}, at = [[.002, .04, .025]];
+  for (const [name,, p] of GESTURES) {
+    const a = handPose(p, c), one = handPose(p, {...c, hand: {palm: 1, fingers: 1}}), b = handPose(p, big);
+    a.forEach((f, i) => f.pts.forEach((q, j) => { if (dist(q, one[i].pts[j]) > 1e-12) throw Error(`${name}: size 1 differs`); if (dist(q.map((v) => v * k), b[i].pts[j]) > 1e-9) throw Error(`${name}: a larger hand is not the same hand`); }));
+    const fa = fieldAt(p, at, {...c, field: 'point'}, [0, 0, 0]).field[0], fb = fieldAt(p, [at[0].map((v) => v * k)], big, [0, 0, 0]).field[0];
+    if (dist(fa, fb.map((v) => v * k ** 3)) > 1e-6 * Math.hypot(...fa)) throw Error(`${name}: field does not fall with the cube`);
+  }
+  const any = builtRig({polarity: 'aligned', puck: 'real', fit: 'worn', hand: 'any'}), H = Array.from({length: 400}, (_, i) => any.builtSession(i).rig.hand);
+  if (H.some((h) => h.palm < .87 || h.palm > 1.13 || Math.abs(h.fingers / h.palm - 1) > .0501) || new Set(H.map((h) => h.palm)).size < 390) throw Error('hand sizes');
+  if (any.builtSession(7).mounts.some((m, i) => m.clock !== rig.builtSession(7).mounts[i].clock)) throw Error('a size changes the other draws');
+  console.log('simcap hand sizes ok');
+}

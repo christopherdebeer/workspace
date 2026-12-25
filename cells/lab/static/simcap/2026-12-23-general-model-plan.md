@@ -309,6 +309,19 @@ After bet 13 the paid runs stop until the owner is back, whatever it shows.
 - **If it passes:** design the strap around it, and the scene shows the puck in a fixed mount. If not, the parts only help together, and learning the set-up from movement comes back.
 - Not started; it waits for the owner.
 
+## Free checks before the next paid run (25 December, written before they ran)
+An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
+
+1. **Bets 11 and 13 again, whole hand.** Prediction: told the set-up, about twice as many readings have all five right on the named poses (35 % against 17 %), and fingertips are still over 10 mm out. For the drawn hand to be called usable, half the readings need all five right and fingertips must be within 10 mm.
+2. **The same models on hands 12 % smaller and larger.** All training so far used one hand size. If the average error on the named poses rises by a quarter or more at either size, the next paid run must train on many sizes. Prediction: it does.
+3. **Where to put one sensor or two**, by look-up with the set-up known, hand still, random deliberate hands, the same ring fits for every design, three hand sizes. The designs: one in the centre, one on the index side, a second 14 mm from each of those, and one on each side of the palm.
+   - *The index side beats the centre* if it adds 5 points or more. Prediction: it does not, about 2.
+   - *A second sensor matters* if the best pair adds 10 points or more over the best single sensor, on random hands and on the named poses, at every size. Prediction: yes.
+   - *Further apart is better* if a sensor on each side adds 5 points or more over the better close pair. Prediction: yes.
+   - *Size must be known* if a look-up that expects the usual hand loses a quarter or more of its correct readings on hands 12 % smaller or larger. Prediction: yes.
+   - Hands the puck or a magnet hides from a sensor count as wrong.
+4. **A sealed test** (`devtools/simcap-sealed.mjs`): 22 hands that nobody has scored a current model on, each session with its own hand size. It is opened once, for the model that comes out of all this. Every opening is logged.
+
 ## Not worth buying now
 **The wrist with one sensor.** One finger gives 10–15 µT there, about what 10° of wrist bend gives, and a single-reading estimate leaves 85 % of the uncertainty. The answer is nearly certain, so the run would teach little. Reopen it for stronger magnets or two sensors.
 

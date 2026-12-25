@@ -6,12 +6,12 @@
 import {builtRig} from '../client/simcap/built.mjs';
 import {fingerFlexion} from '../client/simcap/single.mjs';
 import {GESTURES} from '../client/simcap/gestures.mjs';
-import {JOINTS, fieldAt, synergy, clearance} from '../client/simcap/pose.mjs';
+import {limitPose as clamp, fieldAt, synergy, clearance} from '../client/simcap/pose.mjs';
 import {rng} from '../client/simcap/model.js';
 import {writeFileSync} from 'node:fs';
 const [,, out, a, b] = process.argv, rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn'}), G = Object.fromEntries(GESTURES.map((g) => [g[0], g[2]])), rows = [];
 const CASES = [['point', 1], ['ell', 1], ['horns', 1], ['horns', 4], ['two', 1], ['four', 1], ['flat', 1], ['point', 2], ['fist', 1], ['fist', 2]];
-const clamp = (p) => p.map((v, i) => Math.max(JOINTS[i].min, Math.min(JOINTS[i].max, v))), len = (v) => Math.hypot(...v), sub = (x, y) => x.map((v, i) => v - y[i]);
+const len = (v) => Math.hypot(...v), sub = (x, y) => x.map((v, i) => v - y[i]);
 for (let seed = +a; seed < +b; seed++) {
   const s = rig.builtSession(seed), c = {...s.rig, mounts: s.mounts}, site = [s.built.sites[0]], stop = (p) => rig.stopAtPuck([clamp(p)], s)[0], r = rng(seed * 13 + 1);
   const field = (p) => fieldAt(p, site, clearance(p, site, c) < .007 ? {...c, field: 'point'} : c, [0, 0, 0]).field[0];
