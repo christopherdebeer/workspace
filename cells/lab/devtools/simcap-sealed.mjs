@@ -33,5 +33,5 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const {builtRig} = await import('../client/simcap/built.mjs'), rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn', hand: 'own'});
   const cut = SEALED.map(() => []); for (let seed = FIRST_SEED; seed < FIRST_SEED + 12; seed++) { const P = rig.stopAtPuck(SEALED.map((g) => g[2]), rig.builtSession(seed)); P.forEach((p, i) => cut[i].push(gap(p, SEALED[i][2]))); }
   SEALED.forEach(([k,, p], i) => console.log(k.padEnd(16), fingerFlexion(p).map((v) => v.toFixed(2)).join(' '), ' stopped short by the puck, median', cut[i].sort((a, b) => a - b)[6].toFixed(2)));
-  console.log(SEALED.length, 'hands; opened', existsSync(LOG) ? JSON.parse(readFileSync(LOG)).length : 0, 'times');
+  const log = existsSync(LOG) ? JSON.parse(readFileSync(LOG)) : []; console.log(SEALED.length, 'hands; opened on', new Set(log.map((l) => l.why)).size, 'occasion(s),', log.length, 'models scored');
 }
