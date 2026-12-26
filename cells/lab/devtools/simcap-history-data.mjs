@@ -15,7 +15,7 @@ import {SEAT_MAPS} from '../client/simcap/seat-maps.mjs';
 import {writeFileSync} from 'node:fs';
 const [,, stem, set, a, b] = process.argv, H = process.env.HAND || '1', hard = set === 'hard', hand = hard || H === 'own' ? 'own' : null, place = process.env.PLACE || '';
 const {SEALED, openSeal, FIRST_SEED} = await import('./simcap-sealed.mjs');
-if (hard) { if (+a < FIRST_SEED) throw Error(`seeds from ${FIRST_SEED}`); if (+a === FIRST_SEED) openSeal('every model so far, for the history plot'); }
+if (hard) { if (+a < FIRST_SEED) throw Error(`seeds from ${FIRST_SEED}`); if (+a === FIRST_SEED) openSeal(process.env.MOVE || process.env.LOOSE ? 'other movement times or ring play' : 'every model so far, for the history plot'); }
 const MOVE = +(process.env.MOVE || .7), LOOSE = +(process.env.LOOSE || 1), ease = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
 function varied(seed, script, seconds) {
   const rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn', hand, place, seat: 'pose', seatMap: SEAT_MAPS}), s = rig.builtSession(seed); s.coupling = 'natural'; s.script = script;

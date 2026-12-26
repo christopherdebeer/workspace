@@ -342,6 +342,10 @@ Earth's field and the sensor's own errors are taken out, so these numbers compar
 
 **Rules:** a change matters if it adds 5 points or more on the 22 hands with an interval above zero. If movement and tighter rings together do as well as a second sensor with movement, the next bet stays with one sensor and tighter rings. If not, the owner decides whether such hands are worth a second one.
 
+**What came out: only the second sensor reaches the mark, and barely** ([note](/simcap/a/2026-12-26-hard-hands-v1.md)). One reading 2.2 %, with movement 1.9 %, with tighter rings 4.0 %, nothing loose 6.1 %, a second sensor 7.2 % (5.0 points more, 4.2 to 5.8), movement and tighter rings 3.3 %. Every prediction was too high. By the rule the owner decides about a second sensor.
+
+**Added while it ran, with no prediction:** the best guess from one still reading, knowing the exact wearing, gets about 13 % on these hands and 44 % on the named ones. Bet 14 is above both, so it already gains from the movement. A hand that takes .3 s to arrive reads 9 points better than one that jumps.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 

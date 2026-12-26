@@ -140,6 +140,10 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+26 December 2026 · [What would tell the hard hands apart?](/simcap/a/2026-12-26-hard-hands-v1.md) · [results](/simcap/a/2026-12-26-hard-hands-v1.json). Free. Only a second sensor reaches the pass mark, by a hair. Bet 14 already does better than the best guess from one still reading.
+
+Living page · [How the models have improved, bet by bet](/simcap/a/model-history.md) · [numbers](/simcap/a/model-history.json). Every model on the same sessions: all five fingers right, worst finger, single fingers, average finger.
+
 26 December 2026 · [Bet 14: with the puck in one place the whole hand is right half the time, but not on harder hands](/simcap/a/2026-12-26-fixed-place-model-v1.md) · [results](/simcap/a/2026-12-26-fixed-place-model-v1.json). Named poses 52 % (mark 28 %), ordinary movement 51 % (43 %), 22 sealed hands 19 %. In the scene.
 
 26 December 2026 · [If the puck always sits the same way, the model hardly needs telling](/simcap/a/2026-12-26-fixed-place-v1.md) · [results](/simcap/a/2026-12-26-fixed-place-v1.json). Free look-up. The original puck on its strap at one place gives 91 % of what telling everything gave on the named poses. 4 mm and 20° is close enough, and one model can serve both hands.
