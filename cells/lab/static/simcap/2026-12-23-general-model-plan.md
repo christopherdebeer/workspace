@@ -346,6 +346,27 @@ Earth's field and the sensor's own errors are taken out, so these numbers compar
 
 **Added while it ran, with no prediction:** the best guess from one still reading, knowing the exact wearing, gets about 13 % on these hands and 44 % on the named ones. Bet 14 is above both, so it already gains from the movement. A hand that takes .3 s to arrive reads 9 points better than one that jumps.
 
+## Bet 15: go on from bet 14, and what to change in the mix and the loss (26 December, a proposal)
+The owner asked for better checkpoints, for going on from bet 14 instead of from nothing, and for a look at mix and weighting first. Measured on bet 14 for free, before proposing anything:
+
+- **Two thirds of the training push goes to holding fingers steady.** That term was set at weight 3 on 16 December, for a much smaller model, and never looked at again. Getting the bend right has about a quarter of the push.
+- **The steadiness is already there.** With the hand held, an estimate moves by .005 in a second, against a typical error of .1.
+- **The misses are in deliberate hands.** All five are right in 89 % of readings of common poses, 49 % of random movement, 30 % when one finger moves at a time and 19 % of deliberate hands, which are half of the training.
+- **Moving or held makes no difference** (17 and 20 % on deliberate hands), so weighting still moments would not help.
+- **Its memory does not go stale.** Late in a session it does 1 point better with its whole memory than with the last 20 to 40 seconds, so longer training pieces are not needed.
+- **The two models make the same mistakes** (their errors correlate at .87, and averaging them adds 1 or 2 points).
+
+**Free trial first:** four branches from each bet 14 model, 150 small steps on 2 400 new sessions, on a CPU. Every branch sees the same batches except the last, which draws its own.
+
+| Branch | One change | Prediction, all five right against the control |
+|---|---|---|
+| control | none | |
+| steady | steady term from 3 to .3 | +1 |
+| whole hand | a term for any finger more than .2 out, as strong as the bend term | +2, with worse stated uncertainty |
+| more deliberate | deliberate hands from 1/2 to 3/4, common poses from 1/6 to 1/20 | +1 on deliberate hands, −2 on common poses |
+
+**Rule:** so few steps can only rule a branch out, when it is worse than the control with an interval below zero. It cannot choose the winner.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 
