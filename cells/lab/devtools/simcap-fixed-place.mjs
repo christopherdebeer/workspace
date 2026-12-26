@@ -12,14 +12,18 @@
 // be tried on wearings of another. PREDICTION, before that run: on hands with their own proportions, examples of one hand only lose a fifth or more of the named poses that
 // examples of such hands get right; scaled copies of one hand come within 2 points of them (rings that slide ±8 mm hide most of the rest); on the usual hand, examples of
 // other people's hands cost 3 points at most.
+// SET=sealed: the 22 sealed hands (open since 26 December) in place of the 19 named ones. LIB_POSES=even: examples in which every finger bends by itself, all bends equally
+// often, in place of the deliberate hands that half of training is made of. PREDICTION, before that run: with such examples the 22 hands gain half again or more. WRONG: 3.4 % → .4 %,
+// and the named poses 20.3 % → 4.2 %: with neutral examples one reading says very little, and the 22 hands stay about ten times harder.
 import {builtRig, PLACES, PLACE_SLOP} from '../client/simcap/built.mjs';
 import {fingerFlexion} from '../client/simcap/single.mjs';
 import {GESTURES} from '../client/simcap/gestures.mjs';
-import {fieldAt, clearance, JOINTS} from '../client/simcap/pose.mjs';
+import {SEALED} from './simcap-sealed.mjs';
+import {fieldAt, clearance, JOINTS, limitPose} from '../client/simcap/pose.mjs';
 import {PUCK_V21 as K, STEEL, inv3} from '../client/simcap/puck.mjs';
 import {rng} from '../client/simcap/model.js';
 import {writeFileSync, readFileSync, mkdtempSync, rmSync} from 'node:fs';
-const argv = process.argv, [,, mode, out, kind, A, B, ...libs] = argv, a = +A, b = +B, dir = mkdtempSync('/tmp/fp-'), log = console.log, rad = Math.PI / 180, G = GESTURES.length, NEAR = 25, soft = (v) => Math.asinh(v / 30);
+const argv = process.argv, [,, mode, out, kind, A, B, ...libs] = argv, a = +A, b = +B, dir = mkdtempSync('/tmp/fp-'), log = console.log, rad = Math.PI / 180, TARGETS = process.env.SET === 'sealed' ? SEALED : GESTURES, G = TARGETS.length, NEAR = 25, soft = (v) => Math.asinh(v / 30);
 process.env.SIMCAP_RIG = 'built'; process.argv = [argv[0], argv[1], 'train', '0', '1', dir, '2']; console.log = () => {}; const {widePose} = await import('./simcap-seqbench-gen.mjs'); console.log = log; process.argv = argv; rmSync(dir, {recursive: true});
 const LIB_HANDS = +(process.env.LIB_HANDS || 300), HANDS = +(process.env.HANDS || 1000), OWN = +(process.env.OWN || 6000);
 // PLACE or PLACE:x=-4,mm=4,turn=20,tilt=5 : another middle, or looser than PLACE_SLOP (± mm along the palm, ± ° of turn, up to ° of tilt)
@@ -42,7 +46,8 @@ function draw(n, kind) {
   const o = spot(kind), H = handFor(n), k = H?.palm ?? 1; if (H) rings.forEach((r) => (r[3] *= H.fingers));
   return wear(H ? {...base, rig: {...base.rig, hand: H}} : base, rings, {x: (o.x + o.mm * v[0]) * k, y: (o.y + o.mm * v[1]) * k, z: OUTZ + 18.5 * (k * (H?.thick ?? 1) - 1) + 1 + v[2], turn: o.chip - CHIP + o.turn * v[3], tx: o.tilt * til * Math.cos(az), ty: o.tilt * til * Math.sin(az), flip: false});
 }
-function hands(seed, n) { const r = rng(seed * 7919 + 77), g = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r()); return Array.from({length: n}, () => widePose(r, g, true)); }
+const evenPose = (r) => { const u = (x, y) => x + (y - x) * r(), sp = u(-1, 1); return limitPose([u(0, 60), u(0, 90), u(0, 80), ...[0, 1, 2, 3].flatMap((k) => { const v = Math.max(0, Math.min(1, u(-.15, 1.15))), pip = 4 + 92 * v + u(-12, 12); return [2 + 80 * v + u(-12, 12), pip, .64 * pip, (1 - .8 * v) * sp * [-9, -3, 5, 12][k] + u(-3, 3)]; })]); };
+function hands(seed, n, even = false) { if (even) { const r = rng(seed * 7919 + 177); return Array.from({length: n}, () => evenPose(r)); } const r = rng(seed * 7919 + 77), g = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r()); return Array.from({length: n}, () => widePose(r, g, true)); }
 function render(s, H, stop = true) { const P = stop ? loose.stopAtPuck(H, s) : H, c = {...s.rig, mounts: s.mounts}, R = loose.renderBuilt(s, P, c, still.att(P.length), still.ins(P.length), rng(5)); return {Z: P.map((_, k) => [0, 1, 2].map((j) => soft(R.X[k * 10 + j]))), F: P.map((p) => fingerFlexion(p)), ok: P.map((p) => clearance(p, [s.built.sites[0]], c) >= .007), P}; }
 const med = (v) => { const s = [...v].sort((x, y) => x - y); return s.length ? +s[s.length >> 1].toFixed(4) : null; };
 function index(Z, F, ok) { const I = []; ok.forEach((o, i) => o && I.push(i)); I.sort((x, y) => Z[x][0] - Z[y][0]); return {Z: Float64Array.from(I.flatMap((i) => Z[i])), F: I.map((i) => F[i])}; }
@@ -66,8 +71,8 @@ function calibrate(s, kind, n) {
     if (!best || C < best.C) best = {C, x, st}; }
   return make(best.x, best.st);
 }
-if (mode === 'lib') { const Z = [], F = []; for (let n = a; n < b; n++) { const r = render(draw(n, kind), hands(n, LIB_HANDS)); r.ok.forEach((o, i) => { if (o) { Z.push(r.Z[i].map((v) => +v.toFixed(5))); F.push(r.F[i].map((v) => +v.toFixed(4))); } }); } writeFileSync(out, JSON.stringify({kind, Z, F})); }
+if (mode === 'lib') { const Z = [], F = []; for (let n = a; n < b; n++) { const r = render(draw(n, kind), hands(n, LIB_HANDS, process.env.LIB_POSES === 'even')); r.ok.forEach((o, i) => { if (o) { Z.push(r.Z[i].map((v) => +v.toFixed(5))); F.push(r.F[i].map((v) => +v.toFixed(4))); } }); } writeFileSync(out, JSON.stringify({kind, Z, F})); }
 else { const Z = [], F = []; for (const f of libs) { const l = JSON.parse(readFileSync(f)); if (l.kind !== kind) throw Error('library of another kind'); for (const z of l.Z) Z.push(z); for (const v of l.F) F.push(v); } const other = index(Z, F, Z.map(() => true)), rows = [];
-  for (let n = a; n < b; n++) { const s = draw(n, kind), q = render(s, [...GESTURES.map((g) => g[2]), ...hands(n, HANDS)]), own = hands(n + 5e5, OWN), get = (w) => { const r = render(w, own); return index(r.Z, r.F, r.ok); }, cal = ONLY ? null : calibrate(s, kind, n);
+  for (let n = a; n < b; n++) { const s = draw(n, kind), q = render(s, [...TARGETS.map((g) => g[2]), ...hands(n, HANDS)]), own = hands(n + 5e5, OWN), get = (w) => { const r = render(w, own); return index(r.Z, r.F, r.ok); }, cal = ONLY ? null : calibrate(s, kind, n);
     for (const [name, L] of ONLY ? [['other', other]] : [['other', other], ['calibrated', get(cal)], ['known', get(s)]]) rows.push({fit: n, kind, told: name, named: score(L, q, 0, G), hands: score(L, q, G, q.Z.length), hidden: +(1 - q.ok.filter(Boolean).length / q.ok.length).toFixed(4), ...(name === 'calibrated' ? {off: {turn: +(((cal.p.turn - s.p.turn + 540) % 360 + 360) % 360 - 180).toFixed(1), way: cal.p.flip === s.p.flip, chip: +(1000 * Math.hypot(...cal.built.sites[0].map((v, j) => v - s.built.sites[0][j]))).toFixed(1), slide: med(cal.rings.map((r, i) => Math.abs(r[2] - s.rings[i][2])))}} : {})}); }
   writeFileSync(out, JSON.stringify(rows)); }

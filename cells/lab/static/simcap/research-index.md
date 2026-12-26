@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+26 December 2026 · [Bet 14: with the puck in one place the whole hand is right half the time, but not on harder hands](/simcap/a/2026-12-26-fixed-place-model-v1.md) · [results](/simcap/a/2026-12-26-fixed-place-model-v1.json). Named poses 52 % (mark 28 %), ordinary movement 51 % (43 %), 22 sealed hands 19 %. In the scene.
+
 26 December 2026 · [If the puck always sits the same way, the model hardly needs telling](/simcap/a/2026-12-26-fixed-place-v1.md) · [results](/simcap/a/2026-12-26-fixed-place-v1.json). Free look-up. The original puck on its strap at one place gives 91 % of what telling everything gave on the named poses. 4 mm and 20° is close enough, and one model can serve both hands.
 
 25 December 2026 · [Two sensors read more whole hands, most of all one on each side of the palm](/simcap/a/2026-12-25-one-or-two-sensors-v1.md) · [results](/simcap/a/2026-12-25-one-or-two-sensors-v1.json). Free look-up, five designs, three hand sizes. One sensor 14 %, one on each side 23 % of random hands.

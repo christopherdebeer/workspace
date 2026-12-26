@@ -40,7 +40,7 @@
 The worst 10 % of readings hold 57 % of the squared error and 2.0 % of the loss's weight. More training did not change that. Bet 12 tests the loss that does.
 
 ## Cost
-About $1.36. The new loader cut loading from 23 minutes to about 2. All runs so far: about $11.10 of $20.
+About $1.36. Loading took about 2 minutes, not 23. (Credited to a new loader at first; bet 14 took 23 again with it, so it was probably that these files had been read before.) All runs so far: about $11.10 of $20.
 
 ## Limits
 Simulated, without stalls. Two seeds. The second model, the better one on validation, is in the scene.

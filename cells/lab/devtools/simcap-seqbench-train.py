@@ -67,7 +67,7 @@ FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
 
 def load_fast(split, readers=int(os.environ.get('SIMCAP_READERS', '16'))):
     """load() for the plain 10 inputs: the shards are read side by side, straight into arrays made once. On Modal's volume one at a
-    time took 23 of bet 10's 37 paid minutes (2026-12-24)"""
+    time took 23 of bet 10's 37 paid minutes (2026-12-24). Side by side is no faster on files nobody has read yet: 23 minutes again in bet 14"""
     from concurrent.futures import ThreadPoolExecutor
     metas = sorted(glob.glob(f'{DATA}/{split}-*.json'))
     with ThreadPoolExecutor(readers) as ex:

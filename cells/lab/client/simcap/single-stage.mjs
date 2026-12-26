@@ -42,8 +42,8 @@ const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'little'];
 // as a confident move.
 // The 2026-12-18 Mac-trained models have their σ calibrated on held-out people (2σ covers about 95 %, where the earlier
 // models were overconfident), so their σ is larger; the same two quantiles on v1 are, per polarity:
-// The worn model (bet 11, 2026-12-24): the same two quantiles on its own rig's test sessions.
-const GATE = {current: [.213, .445], aligned: [.201, .468], worn: [.209, .461]};
+// The worn model (bet 14, 2026-12-26): the same two quantiles on its own rig's test sessions.
+const GATE = {current: [.213, .445], aligned: [.201, .468], worn: [.139, .418]};
 const presenceOf = (polarity) => { const [sure, unsure] = GATE[polarity] ?? GATE.current; return (sd) => 1 - .75 * Math.min(1, Math.max(0, (sd - sure) / (unsure - sure))); };
 export function startSingleStage(doc = document) {
   const q = new URLSearchParams(location.search), preview = q.has('preview');
@@ -76,7 +76,7 @@ export function startSingleStage(doc = document) {
     <section><h3>Readout</h3><table><thead><tr><th class="rowname">coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody class="coords"></tbody></table><p class="stats"></p></section>
     ${gpuProbeSection}
     <section class="about"><h3>What this is</h3>
-      <p>The default scene is the device as built: magnets on the palm side of the fingers, all the same way round, and a Puck.js on a strap, with its steel cell, sensor limit and off-centre chip. The estimator is a recurrent network trained on 51 200 simulated sessions of that device in many set-ups, half of them deliberate hands (<a href="/simcap/notes/2026-12-24-twice-the-training-v1">bet 11</a>). It reads the raw streams and is told nothing about how the puck is turned or placed. The rings sit as they would be worn: turned 15° at most, up to 8 mm either way along the finger, and creeping. The fingers nudge the puck as they move, by <a href="/simcap/notes/2026-12-23-puck-nudge">a tissue model's estimate</a>.</p>
+      <p>The default scene is the device as built: magnets on the palm side of the fingers, all the same way round, and a Puck.js on a strap, with its steel cell, sensor limit and off-centre chip. The estimator is a recurrent network trained on 51 200 simulated sessions of that device, each on a hand with its own proportions, half of them deliberate hands (<a href="/simcap/notes/2026-12-26-fixed-place-model-v1">bet 14</a>). It reads the raw streams and is told nothing. The puck always sits at one place, to within 4 mm and 20° of turn, with its sensor on the strap’s line on the thumb’s side. Worn elsewhere, the estimate falls apart. The rings sit as they would be worn: turned 15° at most, up to 8 mm either way along the finger, and creeping. The fingers nudge the puck as they move, by <a href="/simcap/notes/2026-12-23-puck-nudge">a tissue model's estimate</a>.</p>
       <p>Go to pose: nineteen named poses, set by eye from an artist's reference sheet, each visited once in a session. All 19 joint angles are set, so spread, hooks and pinches show. The estimator reads <a href="/simcap/notes/2026-12-23-named-poses">several of them badly</a>.</p>
       <p>Bones: the truth is dashed, the estimate solid. What separates them is filled, yellow to red with distance, and a fingertip more than 12 mm off is labelled.</p>
       <p>The rest of this text is about the two old bench rigs, still offered under Rings.</p>

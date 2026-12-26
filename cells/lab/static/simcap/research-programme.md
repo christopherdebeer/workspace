@@ -392,3 +392,5 @@ Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/
 [Bet 12](/simcap/a/2026-12-24-variance-weighted-v1.md): the variance-weighted loss gives no gain that can be shown, so the hedging on hard readings is mostly honest. Bet 11 stays. Bet 13 gives a model the exact set-up, as a measurement.
 
 [Bet 13](/simcap/a/2026-12-24-told-the-setup-v1.md): told the exact set-up, the model scores .088 on named poses and .071 on ordinary movement. How the puck is turned matters most, and a strap could fix that. Bet 14 (told only the mount) is drafted and waits for the owner.
+
+[Bet 14](/simcap/a/2026-12-26-fixed-place-model-v1.md): the original puck at one place, many different hands. All five fingers right in 52 % of named-pose readings (bet 11: 20 %) and 51 % of ordinary movement (40 %). The sealed test, opened once: 19 % (4.5 %). In the scene. The hands left are ones a single reading hardly tells apart.

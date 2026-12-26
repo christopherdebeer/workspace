@@ -326,6 +326,8 @@ Rewritten on 26 December, before the run. The owner keeps the original puck on i
 
 **Written before the sealed test was opened,** 26 December: 16 sessions, hands with their own proportions, puck at the place, both models of bets 11 and 14. Prediction: bet 14 has all five right in 40 to 50 % of readings, bet 11 in 15 to 22 %. If bet 14 falls more than 10 points short of the 51 % it scores on the named poses, those have steered my choices too far to be trusted as the benchmark.
 
+**What came out: 19 % and 4.5 %.** The prediction was wrong, and the rule applies ([note](/simcap/a/2026-12-26-fixed-place-model-v1.md)). Four times better than bet 11, but these hands are far harder: they bend neighbouring fingers differently, and one reading hardly tells them apart. From now on both sets are the benchmark, and a new sealed set is drawn before the next model. It cost about $2.40, not $1.55; total about $16.30 of $20.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 
