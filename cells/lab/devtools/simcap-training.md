@@ -10,6 +10,7 @@ code runs it on Modal, a Mac, any GPU machine or CPU.
 | `simcap-seqbench-train.py` | trains and scores one model |
 | `simcap-built-run.py` | data then every arm, on this machine; also the functions Modal calls |
 | `simcap-modal.py` | the same on Modal: data on small CPU machines, one L4 GPU per model, four at a time |
+| `simcap-models.py`, `simcap-models.json` | every trained model, kept for good on Modal's volume, with its SHA-256 |
 | `simcap-built-score.py` | paired comparison of the arms |
 | `simcap-setup-eval.py` | scores saved models on tests that change one thing about the set-up; free, on a CPU |
 | `simcap-built-plot.py` | loss and error curves, results and settling plots |
@@ -42,6 +43,23 @@ A cloud session cannot start Modal itself: its proxy does not carry gRPC. That i
 - Without `SIMCAP_RIG` the generator's output is byte for byte what it was for earlier notes.
 - GPU training is not bit-exact between runs. Use three seeds, and do not rank differences smaller than the spread between them.
 
+## Checkpoints, and going on from one
+Since 26 December 2026 nothing trained is thrown away. On Modal's volume `simcap-data`, under `models/<job>/<arm>/`:
+
+| File | Holds | For |
+|---|---|---|
+| `pass-NN.pt` | the weights after pass NN, and that pass's scores | scoring any moment of a run later |
+| `full-NN.pt` (every fifth pass and the last) | also the optimiser, the learning-rate schedule and the random state | branching off while the steps are still large |
+| `last.pt` | the same, for the newest pass | a stopped run goes on by itself when the same job is started again, and ends on the same weights |
+| `still.pt` | the weights a run ended with | all there is of the 41 models before that date, bet 14 included |
+
+- **Go on from any of them:** `"from": "<job>/aligned-1s-seed{seed}/still.pt"` in a new job. It keeps the scales the model's outputs were trained in. The learning rate starts a new rise and fall, so set `lr` lower than from nothing (.001) and `warm` short (.1).
+- **Compare changes from one start:** `"branches": [{"name", "why", "still_weight", "mix", "whole", …}]`. They run one after another on data loaded once and see the same batches, unless one changes the mix. Always include a `control` with nothing changed: more passes help by themselves.
+- **New hands without starting over:** `"first": {"train": 51200}` numbers the sessions from there.
+- **Each pass now logs** the share of validation readings with all five right (`val_all5`, and by kind of session), the worst finger, and the parts of the loss. `"pick": "all5"` keeps the pass that is best by it.
+- **After a run,** `python3 devtools/simcap-models.py catalogue`, commit and push. The `simcap-models` workflow then checks and stores what is missing. It starts no machine on Modal. To bring files back here, name them under `fetch` in the catalogue; they arrive as the artifact `simcap-fetched`.
+- **Checked by** `python3 devtools/simcap-checkpoints.test.py`, about a minute on a CPU.
+
 ## Following a run
 Each pass prints one line: `train_loss`, `val_loss`, `val_median` (median flexion error on validation hands) and
 `train_median` (the same error on a fixed sample of training sessions). It shows live in the run's Modal page and the
@@ -56,7 +74,7 @@ workflow's log, is kept in each model's JSON (`trainingLogs`) and is drawn in `c
 3. After changing `simcap-modal.py` or `simcap-built-run.py`, load them in a Python that has only `modal` installed. The
    machine that launches the run has no numpy or torch.
 
-Limits: 15 min per data shard, 90 min per model, no retries, 3 h for the workflow.
+Limits: 15 min per data shard, 2 h per GPU, no retries, 3 h for the workflow. A GPU gives up if its data takes over 10 minutes to load.
 
 ## Extend it
 - **New setting of an existing kind** (more sessions, seeds, epochs): a new job file. Nothing else.
@@ -89,4 +107,4 @@ The One sensor scene simulates the device with the same code as the training dat
 3. Set `GATE.worn` in `client/simcap/single-stage.mjs` to the model's median and 98.6 % stated uncertainty on its own test data.
 
 ## Reading new files is slow
-The first read of freshly made data from Modal's volume takes about 23 minutes for 51 200 sessions, at GPU prices, with either loader (bets 10 and 14: about $0.90 for two models). Before the next run on new data, have a cheap CPU function pack each split into a few large files first.
+The first read of freshly made data from Modal's volume takes about 23 minutes for 51 200 sessions, at GPU prices, with either loader (bets 10 and 14: about $0.90 for two models). The second read takes 2 minutes. So since 26 December `simcap-modal.py` has a cheap CPU machine read new data through once before any GPU starts (`read_once`, a few cents). Not yet tried on a real run.

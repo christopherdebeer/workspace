@@ -1,5 +1,5 @@
 // One set of test sessions for every model there has been, so that their scores can be compared (2026-12-26; read by simcap-history-score.py).
-//   [HAND=1|own] [PLACE=strap] node --no-warnings devtools/simcap-history-data.mjs OUT_STEM named|random|hard FIRST_SEED END_SEED
+//   [HAND=1|own] [PLACE=strap] node --no-warnings devtools/simcap-history-data.mjs OUT_STEM named|random|hard|sealed FIRST_SEED END_SEED      (sealed: the second set, seeds from 7100)
 // MOVE=.1 … 1.3: seconds the hand takes to reach each named or hard hand, of the 2 it gets (.7); FROM: scored from this many seconds in (.9). LOOSE=.33 or 0: the rings a third as loose as worn, or not at all, for a
 // model that was trained on them as worn. With either, the session is put together here, the same way as wornSession does it.
 // The sessions of simcap-whole-hand.mjs: rings as worn, fingers nudge the puck, no metal nearby, not walking. `hard`: the 22 hands of the sealed test (open since
@@ -13,9 +13,10 @@ import {singleMotion, fingerFlexion} from '../client/simcap/single.mjs';
 import {imuTrack} from '../client/simcap/imu.mjs';
 import {SEAT_MAPS} from '../client/simcap/seat-maps.mjs';
 import {writeFileSync} from 'node:fs';
-const [,, stem, set, a, b] = process.argv, H = process.env.HAND || '1', hard = set === 'hard', hand = hard || H === 'own' ? 'own' : null, place = process.env.PLACE || '';
-const {SEALED, openSeal, FIRST_SEED} = await import('./simcap-sealed.mjs');
-if (hard) { if (+a < FIRST_SEED) throw Error(`seeds from ${FIRST_SEED}`); if (+a === FIRST_SEED) openSeal(process.env.MOVE || process.env.LOOSE ? 'other movement times or ring play' : 'every model so far, for the history plot'); }
+const [,, stem, set, a, b] = process.argv, H = process.env.HAND || '1', sealed = set === 'sealed', hard = set === 'hard' || sealed, hand = hard || H === 'own' ? 'own' : null, place = process.env.PLACE || '';
+const S = await import('./simcap-sealed.mjs'), {openSeal} = S, SEALED = sealed ? S.SEALED_2 : S.SEALED, FIRST_SEED = sealed ? S.FIRST_SEED_2 : S.FIRST_SEED;
+if (sealed && !process.env.OPEN) { console.error('The second sealed set stays shut until the next model is chosen: OPEN="why"'); process.exit(3); }
+if (hard) { if (+a < FIRST_SEED) throw Error(`seeds from ${FIRST_SEED}`); if (+a === FIRST_SEED) openSeal(process.env.MOVE || process.env.LOOSE ? 'other movement times or ring play' : 'every model so far, for the history plot', sealed ? 2 : 1); }
 const MOVE = +(process.env.MOVE || .7), LOOSE = +(process.env.LOOSE || 1), ease = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
 function varied(seed, script, seconds) {
   const rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn', hand, place, seat: 'pose', seatMap: SEAT_MAPS}), s = rig.builtSession(seed); s.coupling = 'natural'; s.script = script;

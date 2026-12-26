@@ -8,6 +8,7 @@ Job: {"name", "polarities": ["aligned","random"], "sensors": [1,2], "sessions": 
       "setup": "all" (optional: SIMCAP_SETUP), "without": "stalls" (optional: SIMCAP_WITHOUT), "seat": "pose" (optional: SIMCAP_SEAT), "poses": "wide" or "linked" (optional: SIMCAP_POSES),
       "fit": "worn" (optional: SIMCAP_FIT), "pace": "wide" (optional: SIMCAP_PACE), "place": "thumbward" (optional: SIMCAP_PLACE), "hand": "own" (or "any"; optional: SIMCAP_HAND), "hidden": 384 (optional: GRU width, 192), "beta": .5 (optional: SIMCAP_BETA), "tell": "setup" (optional: SIMCAP_TELL),
       "mix", "whole", "warm", "pick" (optional: SIMCAP_MIX, _WHOLE, _WARM, _PICK in simcap-seqbench-train.py),
+      "first": {"train": 51200} (optional: number of the first session, for hands no earlier run has seen),
       "from": "<job>/aligned-1s-seed{seed}/still.pt" (optional: go on from a kept model, not from nothing),
       "branches": [{"name", "why", and any of still_weight, mix, whole, beta, epochs, lr, warm, from}] (optional: several from one start, on data loaded once)}.
 Checkpoints: <models>/<job>/<arm>[/<branch>]/pass-NN.pt after every pass, full-NN.pt every fifth, last.pt to go on from. Every arm of a polarity trains and is tested on the same
@@ -19,12 +20,12 @@ HERE = os.path.dirname(os.path.abspath(__file__)); GEN = f'{HERE}/simcap-seqbenc
 
 def data_key(job, pol):
     """changes whenever the generator, the simulator or the data settings change, so stale data is never reused"""
-    h = hashlib.sha256(json.dumps([pol, job['sessions'], job['seconds']] + ([job['puck']] if job.get('puck') else []) + (['setup', job['setup']] if job.get('setup') else []) + (['without', job['without']] if job.get('without') else []) + (['seat', job['seat']] if job.get('seat') else []) + (['poses', job['poses']] if job.get('poses') else []) + (['fit', job['fit']] if job.get('fit') else []) + (['pace', job['pace']] if job.get('pace') else []) + (['place', job['place']] if job.get('place') else []) + (['hand', job['hand']] if job.get('hand') else []), sort_keys=True).encode()); d = f'{HERE}/../client/simcap'
+    h = hashlib.sha256(json.dumps([pol, job['sessions'], job['seconds']] + ([job['puck']] if job.get('puck') else []) + (['setup', job['setup']] if job.get('setup') else []) + (['without', job['without']] if job.get('without') else []) + (['seat', job['seat']] if job.get('seat') else []) + (['poses', job['poses']] if job.get('poses') else []) + (['fit', job['fit']] if job.get('fit') else []) + (['pace', job['pace']] if job.get('pace') else []) + (['place', job['place']] if job.get('place') else []) + (['hand', job['hand']] if job.get('hand') else []) + (['first', job['first']] if job.get('first') else []), sort_keys=True).encode()); d = f'{HERE}/../client/simcap'
     for f in [GEN, f'{HERE}/data/hand-prior-kinmus.json'] + ([f'{d}/seat-maps.mjs'] if job.get('seat') else []) + [f'{d}/{n}' for n in ('pose.mjs', 'physics.mjs', 'single.mjs', 'imu.mjs', 'trajectory.mjs', 'estimate.mjs', 'model.js', 'puck.mjs', 'built.mjs')]: h.update(open(f, 'rb').read())
     return f'{pol}-{h.hexdigest()[:12]}'
 
 def shards(job, pol):
-    return [(pol, split, a, min(SHARD, n - a), job['seconds'], job.get('puck', ''), job.get('setup', ''), job.get('without', ''), job.get('seat', ''), job.get('poses', ''), job.get('fit', ''), job.get('pace', ''), job.get('place', ''), job.get('hand', '')) for split, n in job['sessions'].items() for a in range(0, n, SHARD)]
+    return [(pol, split, b + a, min(SHARD, n - a), job['seconds'], job.get('puck', ''), job.get('setup', ''), job.get('without', ''), job.get('seat', ''), job.get('poses', ''), job.get('fit', ''), job.get('pace', ''), job.get('place', ''), job.get('hand', '')) for split, n in job['sessions'].items() for b in [job.get('first', {}).get(split, 0)] for a in range(0, n, SHARD)]
 
 def generate(shard, out):
     pol, split, first, count, sec, puck, setup, without, seat, poses, fit, pace, place, hand = shard
