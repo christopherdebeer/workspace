@@ -1,6 +1,6 @@
 # SIMCAP — research archive
-Created: 2026-12-12. Last updated: 2026-12-18.
-This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. Every dated note remains available; the index and active programme are maintained.
+Created: 2026-12-12. Last updated: 2026-12-23.
+This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. For people, the same notes are pages with figures at /simcap/notes (standing.md is what that list opens with; keep it current). Every dated note remains available; the index and active programme are maintained.
 
 | Date (UTC) | Record | Evidence type |
 |---|---|---|
@@ -125,3 +125,65 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 19 December 2026 · [The real set-up: palmar rings and a raised puck explain the size of the real fields](/simcap/a/2026-12-19-real-setup.md). Owner's photos: magnets on the palm side, a puck standing out from the palm, curled fingers wrapping its rim. With palmar rings and a sensor 2–3 cm out from the bone line, the simulator reaches the real 500–3 000 µT; 8 mm of sensor position changes a finger's field 2–4×; the live models' dorsal geometry is not the built device's.
 
 19 December 2026 · [The Device view: the prototype over Web Bluetooth, the camera as approximate finger truth, paired recording](/simcap/a/2026-12-19-device-bridge.md). New view `/simcap?view=device`: connects the GAMBIT puck (Nordic UART, the collector's decoding), runs MediaPipe hand landmarks into the simulator's joints with an open-hand zero, and records both to one file. Unit-tested and checked headless; not yet run on the puck or the owner's iPhone. Includes a correction: the 12 December physical-bench note had already found the real fields' size and a palmar best fit; the 18 December note's "never run" was wrong.
+
+22 December 2026 · [Critique of the programme, and the live models on the built device's geometry](/simcap/a/2026-12-22-programme-critique.md) · [results](/simcap/a/2026-12-22-programme-critique.json). Review of the archive with new simulation. On palm-side rings and a raised puck the deployed aligned model scores .207–.226 median flexion error, worse than a constant guess (.169; trained geometry .062). A small estimator retrained there does about as well as on the trained geometry, and aligned polarity still wins (−.015 to −.029). Rings turning ±45° cost about .02. Corrects the view's claim that aligned rings credit the right finger "far more often" (69 % against 65 % over five fingers). Recommends a paired real recording and a simulator of the built device before more model work. Built geometry estimated from photos. No model changed.
+
+23 December 2026 · [Fitting the simulator to the labelled session, the models on real data, and a wrist placement](/simcap/a/2026-12-23-real-fit.md) · [results](/simcap/a/2026-12-23-real-fit.json). Field sizes can be matched with palmar rings and a raised puck, but shuffled finger labels fit as well, so polarity and geometry stay unknown. The deployed models tell open from flexed, not which finger. No unlabelled session has comparable finger fields. At the wrist one finger is 10–15 µT and wrist bend is as large. Corrects a false 1 469 µT thumb value (misframed packets).
+
+23 December 2026 · [The device as built: a second sensor helps, hidden polarity costs a lot](/simcap/a/2026-12-23-built-v1.md) · [results](/simcap/a/2026-12-23-built-v1.json). Twelve models, three seeds: two sensors .100 against .117; a polarity the model is not told adds .045 and does not fade within a minute. All overfit.
+
+23 December 2026 · DRAFT · [Plan: one sensor, small bets](/simcap/a/2026-12-23-general-model-plan.md).
+
+23 December 2026 · [The simulator cannot reproduce the real little-finger reading](/simcap/a/2026-12-23-little-finger.md). No simulated rig in 1 200 to 2 800 per setting gives the real little finger (3 294 µT) and the other four together, except .2 % in one setting. Parts moving between holds is the likeliest cause. The plan stops here for a decision.
+
+23 December 2026 · [What is inside the puck matters: it stretches the field about 2.5 to 1](/simcap/a/2026-12-23-puck-internals.md). Measured in 12 real recordings, probably the steel coin cell. Ignored, it costs a one-sensor model .023 in simulation; a measured 3×3 correction removes it. It does not explain the little finger.
+
+23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
+
+26 December 2026 · [Bet 14: with the puck in one place the whole hand is right half the time, but not on harder hands](/simcap/a/2026-12-26-fixed-place-model-v1.md) · [results](/simcap/a/2026-12-26-fixed-place-model-v1.json). Named poses 52 % (mark 28 %), ordinary movement 51 % (43 %), 22 sealed hands 19 %. In the scene.
+
+26 December 2026 · [If the puck always sits the same way, the model hardly needs telling](/simcap/a/2026-12-26-fixed-place-v1.md) · [results](/simcap/a/2026-12-26-fixed-place-v1.json). Free look-up. The original puck on its strap at one place gives 91 % of what telling everything gave on the named poses. 4 mm and 20° is close enough, and one model can serve both hands.
+
+25 December 2026 · [Two sensors read more whole hands, most of all one on each side of the palm](/simcap/a/2026-12-25-one-or-two-sensors-v1.md) · [results](/simcap/a/2026-12-25-one-or-two-sensors-v1.json). Free look-up, five designs, three hand sizes. One sensor 14 %, one on each side 23 % of random hands.
+
+25 December 2026 · [The whole hand is right in one reading in six](/simcap/a/2026-12-25-whole-hand-v1.md) · [results](/simcap/a/2026-12-25-whole-hand-v1.json). Bets 11 and 13 scored on all five fingers at once, on three hand sizes, and the drawn thumb corrected.
+
+25 December 2026 · [Put the sensor under the index finger and it reads the index. The rest of the hand gains little](/simcap/a/2026-12-25-where-the-sensor-sits-v1.md) · [results](/simcap/a/2026-12-25-where-the-sensor-sits-v1.json). Free search of 320 fits. The trained model agrees: .16 on the index side, .42 to .59 elsewhere.
+
+24 December 2026 · [Can the sensor see a straight index beside bent fingers? In some fits, not in others](/simcap/a/2026-12-24-hidden-index-v1.md) · [results](/simcap/a/2026-12-24-hidden-index-v1.json). Free check. No paid run for a strict loss.
+
+24 December 2026 · [A stricter loss on the output layers does not rescue the worst finger](/simcap/a/2026-12-24-strict-loss-v1.md) · [results](/simcap/a/2026-12-24-strict-loss-v1.json). Free check.
+
+24 December 2026 · [The big misses are not mix-ups between fingers](/simcap/a/2026-12-24-mixups-v1.md) · [results](/simcap/a/2026-12-24-mixups-v1.json). Free check. A loss that offers several whole hands is not worth a paid run.
+
+24 December 2026 · [Bet 13: knowing the set-up is worth a great deal, mostly how the puck is turned](/simcap/a/2026-12-24-told-the-setup-v1.md) · [results](/simcap/a/2026-12-24-told-the-setup-v1.json). Told the exact set-up, a model scores .088 on the named poses (bet 11 .147). A measurement, not used.
+
+24 December 2026 · [Bet 12: weighting the hard readings changes almost nothing](/simcap/a/2026-12-24-variance-weighted-v1.md) · [results](/simcap/a/2026-12-24-variance-weighted-v1.json). Named poses .143 (bet 11 .147), ordinary movement .099 (.098). Not used.
+
+24 December 2026 · [Bet 11: twice the training, the largest step yet](/simcap/a/2026-12-24-twice-the-training-v1.md) · [results](/simcap/a/2026-12-24-twice-the-training-v1.json). Named poses .147 (mark .168), ordinary movement .098 (mark .106). In the scene.
+
+24 December 2026 · [Bet 10: four times the hands passes both marks](/simcap/a/2026-12-24-four-times-hands-v1.md) · [results](/simcap/a/2026-12-24-four-times-hands-v1.json). Named poses .179 (mark .180), ordinary movement .113 (mark .127). Memorising is gone.
+
+24 December 2026 · [Magnets on the fingernails](/simcap/a/2026-12-24-nail-magnets-v1.md) · [results](/simcap/a/2026-12-24-nail-magnets-v1.json). A free look-up: nails .069 against rings .097 on the named poses when the fit is unknown. Untrained.
+
+23 December 2026 · [Bet 9: smaller steps fix the larger network, and now it memorises](/simcap/a/2026-12-23-smaller-steps-v1.md) · [results](/simcap/a/2026-12-23-smaller-steps-v1.json). Named poses .194 (mark .190), ordinary movement .132 (mark .130): the best yet. The gap to training hands is .034.
+
+23 December 2026 · [Bet 8: the larger network was trained with steps too big, so size is still open](/simcap/a/2026-12-23-wide-network-v1.md) · [results](/simcap/a/2026-12-23-wide-network-v1.json). Named poses .234, ordinary movement .159, both worse than bet 7. The training loss rose as the learning rate peaked.
+
+23 December 2026 · [Bet 7: any finger speed is learnable, deliberate poses barely moved](/simcap/a/2026-12-23-worn-broad-long-v1.md) · [results](/simcap/a/2026-12-23-worn-broad-long-v1.json). Ordinary movement at any speed .165 → .137 (mark .135); named poses .210 (mark .18). Longer training is spent.
+
+23 December 2026 · [Bet 6: deliberate hands in training help, but not enough](/simcap/a/2026-12-23-wide-hands-v1.md) · [results](/simcap/a/2026-12-23-wide-hands-v1.json). Named poses .280 → .234, mixed test .114 → .131, both short of the pass marks. A look-up that knows the set-up scores .094, so one sensor is not the main limit.
+
+23 December 2026 · [Bet 5: twice the hands is worth .003, as predicted](/simcap/a/2026-12-23-more-hands-v1.md) · [results](/simcap/a/2026-12-23-more-hands-v1.json). .1136 on everything mixed without stalls, against .1166.
+
+23 December 2026 · [Deliberate hand poses are twice as hard as the test says](/simcap/a/2026-12-23-named-poses.md) · [results](/simcap/a/2026-12-23-named-poses.json). Nineteen named poses in the scene: .27 against .12 on random movement.
+
+23 December 2026 · [Fingers nudge the puck, but hand motion mostly hides it from the gyro](/simcap/a/2026-12-23-puck-nudge.md) · [results](/simcap/a/2026-12-23-puck-nudge.json). Tissue model with the puck outside the strap: thumb, ring and little finger tilt it 6–9°, the index not. Costs today's models .001. Whether training can use it is untested.
+
+23 December 2026 · [Bet 4: training twice as long is worth .015](/simcap/a/2026-12-23-nostalls-long-v1.md) · [results](/simcap/a/2026-12-23-nostalls-long-v1.json). .1166 on everything mixed without stalls, against .1320. New hands stop gaining over the last ten passes.
+
+23 December 2026 · [Bet 3: fixing the firmware is worth .010; the rest is unfinished learning](/simcap/a/2026-12-23-nostalls-v1.md) · [results](/simcap/a/2026-12-23-nostalls-v1.json). One sensor, everything mixed, no data stalls: .1320 against .1419 with them. Bet 1's models beat these on the real puck without having seen it, so the limit is learning, not information. Corrects "nearly free" in the bet 2 note. SYNTHETIC_EXECUTED.
+
+23 December 2026 · [The puck's firmware: five field readings a second where the models expect 25](/simcap/a/2026-12-23-firmware-review.md). First full review. Three faults explain the freezes and the slow magnetometer in all 14 recordings; one of them mislabelled low-power mode as normal. Version 0.4.3 fixes them on a mock puck only. OBSERVED_REAL and source reading.
+
+23 December 2026 · [Bet 2: missed, and the puck is to blame, not the variety](/simcap/a/2026-12-23-setups-v1.md) · [results](/simcap/a/2026-12-23-setups-v1.json) · [plot](/simcap/a/2026-12-23-setups-v1.png). One sensor, everything varied: .142 (mark .1136). Set-up changes add .001; the real puck costs the rest. The real firmware freezes ~100 ms at each magnetometer reading.

@@ -37,6 +37,7 @@ const experiments: Record<string, () => Promise<unknown>> = {
   switchback: () => import('./switchback/main'),
   autograph: () => import('./autograph/main'),
   tactile: () => import('./tactile/main'),
+  epaper: () => import('./epaper/main'),
   simcap: () => import('./simcap/main.js'),
   splats: () => import('./splats/main'),
   drawer: () => import('./drawer/main'),

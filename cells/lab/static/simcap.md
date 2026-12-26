@@ -13,7 +13,7 @@ Import real GAMBIT recordings and documented sensor range/scales; validate geome
 Source: https://github.com/christopherdebeer/simcap — especially docs/research/v4-architecture-exploration.md and docs/ml/physics/optimization-report.md. This is deliberately a small falsifiable model, not a calibrated digital twin.
 
 ## Research archive (established 2026-12-12)
-[Raw Markdown index](/simcap/a/research-index.md) · [Active programme](/simcap/a/research-programme.md) · [Historical research](/simcap/a/2026-12-12-research-history.md) · [v0.1 dated experiment](/simcap/a/2026-12-12-observatory-v0.1.md) · [Raw results](/simcap/a/2026-12-12-observatory-v0.1-results.json).
+[Research notes, with figures](/simcap/notes) · [Raw Markdown index](/simcap/a/research-index.md) · [Active programme](/simcap/a/research-programme.md) · [Historical research](/simcap/a/2026-12-12-research-history.md) · [v0.1 dated experiment](/simcap/a/2026-12-12-observatory-v0.1.md) · [Raw results](/simcap/a/2026-12-12-observatory-v0.1-results.json).
 
 Future sessions: read the index and programme first; add dated raw Markdown notes and immutable result artefacts, including failures and source provenance, and update the index/programme. See the note protocol in the programme. Do not overwrite dated evidence.
 

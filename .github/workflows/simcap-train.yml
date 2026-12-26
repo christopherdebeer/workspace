@@ -1,0 +1,47 @@
+name: SIMCAP training
+
+# Trains the SIMCAP models on Modal. Pushing a change to current.json is the request to run it: copy a job over it.
+# The Modal token lives only in this repository's Actions secrets, as PARC_TOKEN does. Without it the run stops early.
+on:
+  push:
+    paths:
+      - cells/lab/devtools/simcap-jobs/current.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simcap-train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      MODAL_IMAGE_BUILDER_VERSION: '2025.06'
+    steps:
+      - id: token
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::warning::MODAL_TOKEN_ID / MODAL_TOKEN_SECRET are not set, so nothing was trained"
+          else echo "ready=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.token.outputs.ready
+        uses: actions/checkout@v4
+      - if: steps.token.outputs.ready
+        uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - if: steps.token.outputs.ready
+        run: |
+          pip install -q 'modal>=1.7,<2'
+          modal run cells/lab/devtools/simcap-modal.py --job cells/lab/devtools/simcap-jobs/current.json --out simcap-out
+      - if: always() && steps.token.outputs.ready
+        continue-on-error: true
+        run: |
+          pip install -q numpy matplotlib
+          for d in simcap-out/*/; do python cells/lab/devtools/simcap-built-plot.py "$d"; python cells/lab/devtools/simcap-built-score.py "$d" "$d/report.json" | tee -a "$GITHUB_STEP_SUMMARY"; done
+      - if: always() && steps.token.outputs.ready
+        uses: actions/upload-artifact@v4
+        with: {name: simcap-models, path: simcap-out, if-no-files-found: ignore}

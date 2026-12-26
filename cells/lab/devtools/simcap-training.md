@@ -1,0 +1,92 @@
+# SIMCAP training: how to run it, repeat it and extend it
+
+One job file describes a whole experiment: the data, the arms (one arm = one model) and the training settings. The same
+code runs it on Modal, a Mac, any GPU machine or CPU.
+
+| File | Role |
+|---|---|
+| `simcap-jobs/*.json` | job files; `current.json` is the one the workflow runs |
+| `simcap-seqbench-gen.mjs` | simulated sessions. `SIMCAP_RIG=built` is the device as built |
+| `simcap-seqbench-train.py` | trains and scores one model |
+| `simcap-built-run.py` | data then every arm, on this machine; also the functions Modal calls |
+| `simcap-modal.py` | the same on Modal: data on small CPU machines, one L4 GPU per model, four at a time |
+| `simcap-built-score.py` | paired comparison of the arms |
+| `simcap-setup-eval.py` | scores saved models on tests that change one thing about the set-up; free, on a CPU |
+| `simcap-built-plot.py` | loss and error curves, results and settling plots |
+| `.github/workflows/simcap-train.yml` | runs `current.json` on Modal when it changes, keeps the results as an artifact |
+
+## Run a job
+**From any session, through GitHub Actions** (needs `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` in the repository's Actions
+secrets; never in a file, a fact or a cell):
+1. Copy a job over `simcap-jobs/current.json`, commit and push. The push is the request, and it spends Modal credit.
+2. When the run ends, download the artifact `simcap-models` from it.
+3. The artifact holds the models, the plots and `report.json`. To redo them: `python3 devtools/simcap-built-plot.py <dir>/<job name>` and
+   `python3 devtools/simcap-built-score.py <dir>/<job name> report.json`
+
+To run the same job again, change its `name`: the workflow only starts when the file changes.
+
+**From a Mac, on Modal:** `pip install modal`, `modal token set`, then
+`modal run devtools/simcap-modal.py --job devtools/simcap-jobs/built-v1.json --out out`
+
+**On the machine itself** (Node 22.7+, Python with numpy and torch):
+`SIMCAP_DEVICE=mps python3 devtools/simcap-built-run.py devtools/simcap-jobs/built-v1.json out` (`cuda` or `cpu` elsewhere)
+
+A cloud session cannot start Modal itself: its proxy does not carry gRPC. That is why the workflow exists.
+
+## What makes a run repeatable
+- Every session is drawn from its seed. Train, validation and test use separate seed ranges.
+- Arms that share a polarity share every session. Across polarities the hands, motion, puck and noise draws are the same
+  and only the ring signs differ. So arms are compared session by session.
+- Data is cached under a key made from the job's data settings and the generator's and simulator's source. Change either
+  and new data is made; old data is never reused by mistake.
+- Without `SIMCAP_RIG` the generator's output is byte for byte what it was for earlier notes.
+- GPU training is not bit-exact between runs. Use three seeds, and do not rank differences smaller than the spread between them.
+
+## Following a run
+Each pass prints one line: `train_loss`, `val_loss`, `val_median` (median flexion error on validation hands) and
+`train_median` (the same error on a fixed sample of training sessions). It shows live in the run's Modal page and the
+workflow's log, is kept in each model's JSON (`trainingLogs`) and is drawn in `curves.png`.
+- Both errors falling: still learning. Flat together: more passes will not help.
+- Training error falling while validation error rises: overfitting. More varied data helps, more passes do not.
+- The weights kept are those of the pass with the lowest `val_median`. The test set is never used to choose.
+
+## Before spending money
+1. `node devtools/simcap-seqbench-gen.test.mjs` and `node devtools/simcap-built-gen.test.mjs`
+2. A tiny job on CPU: 8/2/4 sessions, 60 s (the trainer needs at least 30 s), 1 epoch, batch 2, every arm.
+3. After changing `simcap-modal.py` or `simcap-built-run.py`, load them in a Python that has only `modal` installed. The
+   machine that launches the run has no numpy or torch.
+
+Limits: 15 min per data shard, 90 min per model, no retries, 3 h for the workflow.
+
+## Extend it
+- **New setting of an existing kind** (more sessions, seeds, epochs): a new job file. Nothing else.
+- **New variation in the data** (Earth's field, wear, another placement): draw it in `builtSession` from the session's own
+  random stream, **always drawing the number even when the option is off**, or every later draw shifts and arms stop being
+  paired. Record it in the shard's session list, so errors can be split by it. Add it to the test.
+  `setupOf` holds the existing ones (`SIMCAP_SETUP`, job key `"setup"`): Earth's field, metal, puck position, puck upside down, walking.
+  Then run every training set-up through the generator with short sessions first: bet 1's first run crashed on one session in 3 800.
+- **New input stream** (another sensor): write `<shard>.<name>.f32`, `[sessions, steps, 3]` in µT, and name it in
+  `SIMCAP_EXTRA`. Then add the choice to `train()` in `simcap-built-run.py`.
+- **New kind of arm:** add its field to `arms()` and to the result file's name, and a comparison in `simcap-built-score.py`.
+- **Hold something out.** A claim that a model generalises needs a test set drawn from outside the training range.
+
+## Write it up
+A dated note in `static/simcap/` with its result JSON, a line in `research-index.md` and a section in
+`research-programme.md`. Failures included; earlier dated notes are not rewritten.
+
+## Writing the note
+Notes are markdown in `static/simcap/`, shown as pages at `/simcap/notes` (`notes.ts`); the raw file stays at `/simcap/a/<name>.md`.
+
+- **Charts:** a fenced block marked `chart` with JSON (`chart.ts` lists the fields): `bars` or `lines`. Every run's note should have the error by test, the error after each pass (new hands and training hands) and the training loss. Per-pass numbers are in `<job>/<model>.json` under `trainingLogs.still`.
+- **What the list opens with** is `static/simcap/standing.md`. Update it when a result changes what stands.
+- **Check:** `node cells/lab/devtools/simcap-notes.test.mjs` (every page, chart and link, and the width on a phone).
+
+## Putting a model in the scene
+The One sensor scene simulates the device with the same code as the training data, `client/simcap/built.mjs`. To swap its model:
+1. Export: `SIMCAP_RIG=built SIMCAP_EXPORT_SEED=<seed> SIMCAP_EXPORT_NOTE=/simcap/a/<note>.md SIMCAP_EXPORT_DATA="<what it trained on>" python3 devtools/simcap-seqbench-export.py <test data dir> <model.pt> static/simcap/<date>-seqbench-gru-<name>.json still`. The scaling comes from the checkpoint.
+   A 384-unit model is over the 6 MB the lab can send: store it with `devtools/simcap-half.py` (half-precision weights).
+2. Name the file under `worn` in `MODEL_ASSETS` (`client/simcap/single-worker.mjs`) and add it to `devtools/simcap-seqmodel.test.mjs`, which checks the browser code against PyTorch.
+3. Set `GATE.worn` in `client/simcap/single-stage.mjs` to the model's median and 98.6 % stated uncertainty on its own test data.
+
+## Reading new files is slow
+The first read of freshly made data from Modal's volume takes about 23 minutes for 51 200 sessions, at GPU prices, with either loader (bets 10 and 14: about $0.90 for two models). Before the next run on new data, have a cheap CPU function pack each split into a few large files first.

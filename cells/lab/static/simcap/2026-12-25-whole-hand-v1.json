@@ -1,0 +1,216 @@
+{
+ "tool": "devtools/simcap-whole-hand.mjs",
+ "sessions": "seeds 900-915, two trained models each; hand sizes 900-907",
+ "scores": {
+  "b11 named": {
+   "any": 0.147,
+   "worst": 0.3875,
+   "all5": 0.17,
+   "tip": 19.4,
+   "tipworst": 48.25,
+   "joint": 11.335,
+   "near": 0.011
+  },
+  "b11 random": {
+   "any": 0.0975,
+   "worst": 0.2345,
+   "all5": 0.3633,
+   "tip": 13.25,
+   "tipworst": 30.95,
+   "joint": 7.095,
+   "near": 0.0165
+  },
+  "b13 named": {
+   "any": 0.088,
+   "worst": 0.27,
+   "all5": 0.3524,
+   "tip": 13.5,
+   "tipworst": 34.55,
+   "joint": 8.345,
+   "near": 0.0187
+  },
+  "b13 random": {
+   "any": 0.077,
+   "worst": 0.2015,
+   "all5": 0.4956,
+   "tip": 10.9,
+   "tipworst": 26.75,
+   "joint": 6.315,
+   "near": 0.0429
+  }
+ },
+ "hand size": {
+  "b11 named .88": {
+   "any": 0.1355,
+   "worst": 0.387,
+   "all5": 0.1793,
+   "tip": 16.3,
+   "tipworst": 42.7,
+   "joint": 11.49,
+   "near": 0.001
+  },
+  "b11 named 1": {
+   "any": 0.1353,
+   "worst": 0.372,
+   "all5": 0.1761,
+   "tip": 18.4,
+   "tipworst": 47.05,
+   "joint": 10.9725,
+   "near": 0.002
+  },
+  "b11 named 1.12": {
+   "any": 0.1545,
+   "worst": 0.38,
+   "all5": 0.1359,
+   "tip": 21.8,
+   "tipworst": 54.15,
+   "joint": 10.7975,
+   "near": 0.0
+  },
+  "b11 random .88": {
+   "any": 0.097,
+   "worst": 0.2355,
+   "all5": 0.3642,
+   "tip": 11.5,
+   "tipworst": 26.85,
+   "joint": 7.17,
+   "near": 0.0249
+  },
+  "b11 random 1": {
+   "any": 0.096,
+   "worst": 0.2285,
+   "all5": 0.376,
+   "tip": 12.9,
+   "tipworst": 29.85,
+   "joint": 6.99,
+   "near": 0.019
+  },
+  "b11 random 1.12": {
+   "any": 0.1025,
+   "worst": 0.229,
+   "all5": 0.3701,
+   "tip": 15.4,
+   "tipworst": 33.6,
+   "joint": 7.1,
+   "near": 0.009
+  },
+  "b13 named .88": {
+   "any": 0.1375,
+   "worst": 0.3925,
+   "all5": 0.1138,
+   "tip": 16.85,
+   "tipworst": 42.4,
+   "joint": 10.705,
+   "near": 0.0
+  },
+  "b13 named 1": {
+   "any": 0.0845,
+   "worst": 0.254,
+   "all5": 0.3757,
+   "tip": 13.1,
+   "tipworst": 32.925,
+   "joint": 7.7975,
+   "near": 0.0137
+  },
+  "b13 named 1.12": {
+   "any": 0.1395,
+   "worst": 0.333,
+   "all5": 0.1632,
+   "tip": 19.4,
+   "tipworst": 50.45,
+   "joint": 9.39,
+   "near": 0.0
+  },
+  "b13 random .88": {
+   "any": 0.1555,
+   "worst": 0.3315,
+   "all5": 0.0974,
+   "tip": 17.2,
+   "tipworst": 37.6,
+   "joint": 9.77,
+   "near": 0.0033
+  },
+  "b13 random 1": {
+   "any": 0.075,
+   "worst": 0.1885,
+   "all5": 0.5579,
+   "tip": 10.5,
+   "tipworst": 25.1,
+   "joint": 6.13,
+   "near": 0.0479
+  },
+  "b13 random 1.12": {
+   "any": 0.1585,
+   "worst": 0.2915,
+   "all5": 0.137,
+   "tip": 22.8,
+   "tipworst": 41.8,
+   "joint": 8.91,
+   "near": 0.0031
+  }
+ },
+ "b11 all scores, named poses": {
+  "n": 4018,
+  "any": 0.147,
+  "worst": 0.382,
+  "all5": 0.17,
+  "all5loose": 0.35,
+  "fingers": [
+   0.155,
+   0.221,
+   0.125,
+   0.09,
+   0.18
+  ],
+  "drawnWorst": 0.382,
+  "tips": [
+   22,
+   31.7,
+   17.9,
+   12.2,
+   18.8
+  ],
+  "tipAny": 19.4,
+  "tipWorst": 48.4,
+  "tipDirect": 20.5,
+  "joint": 11.38,
+  "touchSeen": 0.238,
+  "touchTrue": 0.297,
+  "surest": 0.467,
+  "leastSure": 0.01,
+  "pointsAtWorst": 0.465,
+  "in95": 0.943
+ },
+ "b13 all scores, named poses": {
+  "n": 4018,
+  "any": 0.088,
+  "worst": 0.271,
+  "all5": 0.352,
+  "all5loose": 0.556,
+  "fingers": [
+   0.122,
+   0.132,
+   0.074,
+   0.039,
+   0.105
+  ],
+  "drawnWorst": 0.267,
+  "tips": [
+   17.1,
+   19.7,
+   11.9,
+   8.4,
+   13.5
+  ],
+  "tipAny": 13.5,
+  "tipWorst": 34.7,
+  "tipDirect": 14.8,
+  "joint": 8.36,
+  "touchSeen": 0.182,
+  "touchTrue": 0.37,
+  "surest": 0.786,
+  "leastSure": 0.096,
+  "pointsAtWorst": 0.53,
+  "in95": 0.949
+ }
+}

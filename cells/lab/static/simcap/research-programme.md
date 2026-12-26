@@ -1,5 +1,5 @@
 # SIMCAP research programme
-Created: 2026-12-12. Last updated: 2026-12-18.
+Created: 2026-12-12. Last updated: 2026-12-23.
 Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
 
 ## North star
@@ -322,3 +322,75 @@ Decision: PROPOSED (owner direction): a camera-plus-device bridge in the lab cel
 - **Addendum (first camera-only recording):** the camera works in WebBLE on iPhone (about 22 fps). The finger spread reads about twice the simulator's, so abduction often saturates. Zero now works on unclamped angles. Re-zero after any tracking dropout.
 
 Decision: IMPLEMENTED (owner direction). Next: the owner tries the view on the iPhone; one paired recording with ring order and marks noted; then fit the device geometry to it, scored on a held-out segment.
+
+## 22 December 2026 · R01/R04/R05 · Critique and the built geometry
+[Critique of the programme, and the live models on the built device's geometry](/simcap/a/2026-12-22-programme-critique.md).
+- **The live models fail on the built geometry in simulation:** .207–.226 median flexion error (aligned) against .169 for a constant guess, with 2σ coverage down to .73.
+- **The geometry is workable:** a small estimator retrained there reaches .070–.086, against .073 on the trained geometry. Aligned polarity still wins; turning rings cost about .02.
+- **Process:** the field-size gap was measured on 12 December and did not stop dependent work; the KIN-MUS test people have been reused for most decisions.
+
+Decision: no model or default change; the One sensor view's text is corrected and says the model does not fit the prototype. PROPOSED (owner to decide): pause model, polarity and rendering work on the back-of-finger geometry; one paired recording with a pass mark set first; the built device in the simulator, then retraining with aligned rings; a final test set kept unused; R01 as a gate on R04 and R05.
+
+## 23 December 2026 · R01 · Fit to the labelled session, models on real data, wrist placement
+[Note](/simcap/a/2026-12-23-real-fit.md).
+- **Fit:** sizes match with palmar rings and a raised puck; finger labels and polarity are not recovered (shuffled labels fit as well).
+- **Models:** open against flexed only on the labelled session; the 31 unlabelled sessions have no comparable finger fields.
+- **Wrist:** one finger gives 10–15 µT with the current magnets, and 10° of wrist bend gives 2–10 µT.
+- **Correction:** the 1 469 µT thumb hold was misframed packets.
+
+Decision: PROPOSED. Next: one documented recording; add wrist bend to the simulator before choosing wrist hardware.
+
+## 23 December 2026 · The device as built: sensors and polarity
+[Note](/simcap/a/2026-12-23-built-v1.md). Two sensors 14 mm apart: −.017 (aligned). Polarity hidden from the model: +.045, not recovered within a minute. Training is limited by data variety, not passes.
+
+Decision: PROPOSED. Two sensors, polarity fixed or told. Next: the [draft plan](/simcap/a/2026-12-23-general-model-plan.md), one bet at a time.
+
+## 23 December 2026 · R01 gate · Little finger
+[Note](/simcap/a/2026-12-23-little-finger.md). The reality check set before the next GPU run failed: at most .2 % of simulated rigs match all five fingers, against a mark of 1 %.
+
+Decision: STOPPED before bet 1, for the owner to decide.
+
+## 23 December 2026 · R01 · Puck internals, and one sensor
+[Note](/simcap/a/2026-12-23-puck-internals.md). The real puck stretches a uniform field about 2.5 : 1; a turn-it-over calibration corrects it. Owner direction: one sensor preferred; the GAMBIT recordings are informative, not ground truth.
+
+Decision: PROPOSED. Add the calibration, the matrix and the case to the simulator and the scene. Next: bet 1 of the [draft plan](/simcap/a/2026-12-23-general-model-plan.md).
+
+## 23 December 2026 · Bet 1 · Variety against a second sensor
+[Note](/simcap/a/2026-12-23-variety-v1.md). One sensor on 6 400 sessions scores .1036 (.117 on 1 600; two sensors on 1 600: .100). Pass mark .105 met.
+
+Decision: stay with one sensor. Bet 2 waits for the owner.
+
+## 23 December 2026 · Bet 2 · One model for many set-ups
+[Note](/simcap/a/2026-12-23-setups-v1.md). .1419 against a mark of .1136: missed. Earth's field, metal, position, upside down and walking cost .001 together once trained on; the real puck is the cost. In real recordings the firmware freezes about 100 ms at each magnetometer reading.
+
+Decision: PROPOSED. Fix the firmware; bet 3 (no stalls) waits for the owner.
+
+### Bet 3 and the firmware, 23 December 2026
+[Bet 3](/simcap/a/2026-12-23-nostalls-v1.md): .1320 on everything mixed without stalls; predicted .125 to .135. Bet 1's models beat these on the real puck without having trained on it, so the limit is learning, not information. That corrects "nearly free" in the bet 2 note.
+[Firmware review](/simcap/a/2026-12-23-firmware-review.md): all 14 recordings were made in low-power mode, labelled normal, with about 5 field readings a second. Version 0.4.3 is written and has run on a mock puck only.
+
+Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/2026-12-23-general-model-plan.md) and waits for the owner.
+
+[Bet 4](/simcap/a/2026-12-23-nostalls-long-v1.md): .1166, passed; predicted .120 to .127. Under-trained was the answer. The gap between training and new hands grew to .017, so fresh hands and a learning-rate check are the candidates.
+
+[Puck movement](/simcap/a/2026-12-23-puck-nudge.md): a tissue model says thumb, ring and little finger tilt the puck 6–9°. Large in the magnetometer, small in the gyro. Training with it is untested.
+
+[Bet 5](/simcap/a/2026-12-23-more-hands-v1.md): .1136, inside the prediction; twice the hands is worth .003. [Named poses](/simcap/a/2026-12-23-named-poses.md): .27 against .12 on random movement. A wider range of training poses is the leading candidate.
+
+[Bet 6](/simcap/a/2026-12-23-wide-hands-v1.md): named poses .234, mixed test .131; missed both marks. With the set-up known, one still reading gives .094, so the unknown fit and the training are the limits to work on.
+
+[Bet 7](/simcap/a/2026-12-23-worn-broad-long-v1.md): ordinary movement at any speed .137, named poses .210; both marks missed, the first narrowly. Longer training is spent. Network size is the next question.
+
+[Bet 8](/simcap/a/2026-12-23-wide-network-v1.md): twice the network width, worse on both tests, because training went backwards at the learning rate's peak. Size is still open; the learning rate comes first.
+
+[Bet 9](/simcap/a/2026-12-23-smaller-steps-v1.md): the larger network with a learning-rate peak of .002. Named poses .194, ordinary movement .132, the best yet and just short of both marks. It memorises, so more hands are the next lever.
+
+[Bet 10](/simcap/a/2026-12-24-four-times-hands-v1.md): 51 200 hands. Named poses .179, ordinary movement .113; both marks pass, and the gap to training hands is .003. Replaced in the scene by bet 11.
+
+[Bet 11](/simcap/a/2026-12-24-twice-the-training-v1.md): 20 passes instead of 10. Named poses .147, ordinary movement .098, the best yet. In the scene. The owner raised the limit to $20. Bet 12 tests the variance-weighted loss.
+
+[Bet 12](/simcap/a/2026-12-24-variance-weighted-v1.md): the variance-weighted loss gives no gain that can be shown, so the hedging on hard readings is mostly honest. Bet 11 stays. Bet 13 gives a model the exact set-up, as a measurement.
+
+[Bet 13](/simcap/a/2026-12-24-told-the-setup-v1.md): told the exact set-up, the model scores .088 on named poses and .071 on ordinary movement. How the puck is turned matters most, and a strap could fix that. Bet 14 (told only the mount) is drafted and waits for the owner.
+
+[Bet 14](/simcap/a/2026-12-26-fixed-place-model-v1.md): the original puck at one place, many different hands. All five fingers right in 52 % of named-pose readings (bet 11: 20 %) and 51 % of ordinary movement (40 %). The sealed test, opened once: 19 % (4.5 %). In the scene. The hands left are ones a single reading hardly tells apart.

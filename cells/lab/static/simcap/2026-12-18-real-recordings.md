@@ -47,6 +47,10 @@ The size of each pose's field change from the open hand (the steadier open-hand 
 | ring + little | 737 / 489 | 72 [62, 85] | 121 [92, 155] | 212 [155, 265] | 253 [142, 384] |
 | middle + ring + little | 1 530 / 1 801 | 76 [58, 95] | 123 [85, 169] | 154 [77, 224] | 196 [122, 286] |
 
+```chart
+{"type":"bars","title":"How much each finger changes the field","unit":"µT, from the open hand","series":["real, first hold","simulated, palmar rings (median)"],"rows":[["index",1361,183],["middle",1222,189],["ring",756,231],["little (at the limit)",3129,275],["fist",912,302]],"note":"The thumb is left out: its first hold was later found to be mostly bad packets."}
+```
+
 - **Every real field change is larger than every simulated rig's, with one exception.** The second thumb hold (493 µT) is reached by about 4 % of palmar rigs. The ratio is about 3× to the closest simulated placement and about 10× to the one the live models use (dorsal, middle bone).
 - **The little-finger flexion saturates the sensor.** Its true change is larger than shown.
 - **Distance this implies:** for this magnet, 500 µT means 2.7–3.4 cm, 1 000 µT means 2.1–2.7 cm and 3 200 µT means 1.4–1.8 cm, depending on direction. The simulator's flexed magnets stay 3.3–5.8 cm away.

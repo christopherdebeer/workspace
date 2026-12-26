@@ -1,0 +1,857 @@
+{
+ "date": "2026-12-22",
+ "title": "Deployed SIMCAP models and a retrained small estimator on the built device's geometry",
+ "label": "SYNTHETIC_EXECUTED",
+ "units": "flexion 0 open to 1 closed; magnet field in µT",
+ "baseCommit": "7435690",
+ "geometry": {
+  "dorsal": "back-of-finger rings, sensor 0,33,10 mm (trained)",
+  "palmar": "palm-side rings, same sensor",
+  "built": "palm-side rings, thumb ring on tip bone, sensor 0,43,25 mm",
+  "builtUlnar": "sensor +8,43,25",
+  "builtRadial": "sensor -8,43,25"
+ },
+ "deployed": {
+  "sessions": 24,
+  "seconds": 60,
+  "hz": 25,
+  "seeds": "770000-770023",
+  "flip": "-1: every ring reversed",
+  "gyroBiasDegPerS": [
+   0.28,
+   -3.43,
+   0.17
+  ],
+  "gaps": "each fresh reading has an 18% chance of being held for the next 2 steps",
+  "models": {
+   "aligned": "static/simcap/2026-12-18-seqbench-gru-aligned.json",
+   "current": "static/simcap/2026-12-18-seqbench-gru-wear-mac.json"
+  },
+  "modelFileSha256": {
+   "aligned": "f565c22bb3c75685a8ff9dad8f95f3c5fa27e157df2ea10fe4a20d9c3447bcd6",
+   "current": "653b6f52d0793f4c144f6790ad199dc994972116c78c950a9f526fea7d4fd1fd"
+  },
+  "rows": [
+   {
+    "geometry": "dorsal",
+    "polarity": "aligned",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.062,
+    "p90": 0.1831,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     0.417,
+     0.5963,
+     0.8372,
+     0.9116,
+     0.9129
+    ],
+    "coverage2sd": 0.9951,
+    "magnetFieldUT": {
+     "median": 210,
+     "p95": 297
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "dorsal",
+    "polarity": "current",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.0777,
+    "p90": 0.2166,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     0.5436,
+     0.6164,
+     0.7097,
+     0.736,
+     0.8255
+    ],
+    "coverage2sd": 0.9947,
+    "magnetFieldUT": {
+     "median": 107,
+     "p95": 156
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "palmar",
+    "polarity": "aligned",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.0963,
+    "p90": 0.2741,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     0.2011,
+     0.1406,
+     0.5578,
+     0.7141,
+     0.7559
+    ],
+    "coverage2sd": 0.9754,
+    "magnetFieldUT": {
+     "median": 343,
+     "p95": 541
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "palmar",
+    "polarity": "aligned",
+    "flip": -1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.2524,
+    "p90": 0.6274,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -5.8885,
+     -0.6106,
+     -0.8187,
+     -0.2555,
+     -0.4991
+    ],
+    "coverage2sd": 0.949,
+    "magnetFieldUT": {
+     "median": 343,
+     "p95": 541
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "palmar",
+    "polarity": "current",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.1375,
+    "p90": 0.3625,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     0.0776,
+     -0.2317,
+     0.2687,
+     -0.2044,
+     0.6461
+    ],
+    "coverage2sd": 0.9667,
+    "magnetFieldUT": {
+     "median": 162,
+     "p95": 289
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "palmar",
+    "polarity": "current",
+    "flip": -1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.3946,
+    "p90": 0.825,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -6.8852,
+     -3.5219,
+     -2.4289,
+     -0.9644,
+     -3.4004
+    ],
+    "coverage2sd": 0.8355,
+    "magnetFieldUT": {
+     "median": 162,
+     "p95": 289
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "built",
+    "polarity": "aligned",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.2073,
+    "p90": 0.4404,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -0.3566,
+     -1.4234,
+     -0.2579,
+     -0.0959,
+     0.0166
+    ],
+    "coverage2sd": 0.8355,
+    "magnetFieldUT": {
+     "median": 483,
+     "p95": 939
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "built",
+    "polarity": "aligned",
+    "flip": -1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.1961,
+    "p90": 0.4931,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -1.4817,
+     -1.2326,
+     -0.4112,
+     0.1423,
+     -0.1296
+    ],
+    "coverage2sd": 0.9705,
+    "magnetFieldUT": {
+     "median": 483,
+     "p95": 939
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "built",
+    "polarity": "current",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.2074,
+    "p90": 0.4833,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -0.7227,
+     -0.8223,
+     -0.2522,
+     -0.6498,
+     -0.242
+    ],
+    "coverage2sd": 0.8949,
+    "magnetFieldUT": {
+     "median": 221,
+     "p95": 507
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "built",
+    "polarity": "current",
+    "flip": -1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.3569,
+    "p90": 0.7848,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -6.2077,
+     -2.3612,
+     -1.526,
+     -1.0839,
+     -3.2698
+    ],
+    "coverage2sd": 0.8148,
+    "magnetFieldUT": {
+     "median": 221,
+     "p95": 507
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "builtUlnar",
+    "polarity": "aligned",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.2263,
+    "p90": 0.4614,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -0.4462,
+     -2.0038,
+     -0.4288,
+     -0.2004,
+     -0.0011
+    ],
+    "coverage2sd": 0.7347,
+    "magnetFieldUT": {
+     "median": 503,
+     "p95": 1235
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "builtUlnar",
+    "polarity": "aligned",
+    "flip": -1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.1867,
+    "p90": 0.4964,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -2.2837,
+     -1.1048,
+     -0.4988,
+     0.2978,
+     0.1206
+    ],
+    "coverage2sd": 0.9654,
+    "magnetFieldUT": {
+     "median": 503,
+     "p95": 1235
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "builtUlnar",
+    "polarity": "current",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.2079,
+    "p90": 0.4934,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -0.6552,
+     -1.3257,
+     -0.4274,
+     -0.4552,
+     -0.2817
+    ],
+    "coverage2sd": 0.8749,
+    "magnetFieldUT": {
+     "median": 228,
+     "p95": 908
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "builtUlnar",
+    "polarity": "current",
+    "flip": -1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.3607,
+    "p90": 0.8815,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -7.739,
+     -2.3553,
+     -1.2207,
+     -0.5345,
+     -5.5559
+    ],
+    "coverage2sd": 0.7992,
+    "magnetFieldUT": {
+     "median": 228,
+     "p95": 908
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "builtRadial",
+    "polarity": "aligned",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.2178,
+    "p90": 0.4788,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -0.6226,
+     -1.2598,
+     -0.3416,
+     -0.3686,
+     -0.3048
+    ],
+    "coverage2sd": 0.8546,
+    "magnetFieldUT": {
+     "median": 479,
+     "p95": 864
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "builtRadial",
+    "polarity": "aligned",
+    "flip": -1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.1994,
+    "p90": 0.4906,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -1.1318,
+     -1.5394,
+     -0.2768,
+     0.102,
+     -0.1879
+    ],
+    "coverage2sd": 0.9762,
+    "magnetFieldUT": {
+     "median": 479,
+     "p95": 864
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "builtRadial",
+    "polarity": "current",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.2077,
+    "p90": 0.502,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -0.8396,
+     -0.9916,
+     -0.0817,
+     -0.7967,
+     -0.4026
+    ],
+    "coverage2sd": 0.9062,
+    "magnetFieldUT": {
+     "median": 227,
+     "p95": 457
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "builtRadial",
+    "polarity": "current",
+    "flip": -1,
+    "gyroBias": false,
+    "gaps": false,
+    "median": 0.352,
+    "p90": 0.7353,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -4.7227,
+     -1.9387,
+     -2.3811,
+     -1.0216,
+     -2.51
+    ],
+    "coverage2sd": 0.8686,
+    "magnetFieldUT": {
+     "median": 227,
+     "p95": 457
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "dorsal",
+    "polarity": "aligned",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": true,
+    "median": 0.0863,
+    "p90": 0.2535,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -0.0308,
+     0.1352,
+     0.6571,
+     0.8135,
+     0.8617
+    ],
+    "coverage2sd": 0.9776,
+    "magnetFieldUT": {
+     "median": 210,
+     "p95": 297
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "dorsal",
+    "polarity": "current",
+    "flip": 1,
+    "gyroBias": false,
+    "gaps": true,
+    "median": 0.0898,
+    "p90": 0.2556,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     0.2645,
+     0.4566,
+     0.6219,
+     0.6732,
+     0.767
+    ],
+    "coverage2sd": 0.9743,
+    "magnetFieldUT": {
+     "median": 107,
+     "p95": 156
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "dorsal",
+    "polarity": "aligned",
+    "flip": 1,
+    "gyroBias": true,
+    "gaps": false,
+    "median": 0.0619,
+    "p90": 0.183,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     0.4171,
+     0.5939,
+     0.8378,
+     0.912,
+     0.9131
+    ],
+    "coverage2sd": 0.9951,
+    "magnetFieldUT": {
+     "median": 210,
+     "p95": 297
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "dorsal",
+    "polarity": "current",
+    "flip": 1,
+    "gyroBias": true,
+    "gaps": false,
+    "median": 0.0778,
+    "p90": 0.2166,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     0.5434,
+     0.6163,
+     0.7097,
+     0.736,
+     0.8249
+    ],
+    "coverage2sd": 0.9945,
+    "magnetFieldUT": {
+     "median": 107,
+     "p95": 156
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "dorsal",
+    "polarity": "aligned",
+    "flip": 1,
+    "gyroBias": true,
+    "gaps": true,
+    "median": 0.0862,
+    "p90": 0.2533,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     -0.0329,
+     0.135,
+     0.6576,
+     0.8145,
+     0.863
+    ],
+    "coverage2sd": 0.9776,
+    "magnetFieldUT": {
+     "median": 210,
+     "p95": 297
+    },
+    "railShare": 0
+   },
+   {
+    "geometry": "dorsal",
+    "polarity": "current",
+    "flip": 1,
+    "gyroBias": true,
+    "gaps": true,
+    "median": 0.0901,
+    "p90": 0.256,
+    "constantMedian": 0.1692,
+    "constantP90": 0.4149,
+    "r2": [
+     0.2612,
+     0.4548,
+     0.6214,
+     0.6729,
+     0.7646
+    ],
+    "coverage2sd": 0.9737,
+    "magnetFieldUT": {
+     "median": 107,
+     "p95": 156
+    },
+    "railShare": 0
+   }
+  ]
+ },
+ "static": {
+  "rigs": 1500,
+  "testRigs": 300,
+  "posesPerRig": 40,
+  "seeds": "880000-881499",
+  "note": "one reading, Earth field removed exactly; medianPerSeed for two training seeds; p90 and per finger from the first",
+  "rows": [
+   {
+    "geometry": "dorsal",
+    "turnDeg": 0.0,
+    "aligned": {
+     "medianPerSeed": [
+      0.0728,
+      0.0727
+     ],
+     "p90": 0.2297,
+     "perFingerMedian": [
+      0.1184,
+      0.0845,
+      0.0665,
+      0.0554,
+      0.0599
+     ]
+    },
+    "constantMedian": 0.1916,
+    "current": {
+     "medianPerSeed": [
+      0.1028,
+      0.1028
+     ],
+     "p90": 0.2859,
+     "perFingerMedian": [
+      0.1315,
+      0.1034,
+      0.0954,
+      0.0972,
+      0.092
+     ]
+    },
+    "alignedMinusCurrent": [
+     -0.0305,
+     -0.033,
+     -0.0278
+    ]
+   },
+   {
+    "geometry": "palmar",
+    "turnDeg": 0.0,
+    "aligned": {
+     "medianPerSeed": [
+      0.0793,
+      0.0792
+     ],
+     "p90": 0.2478,
+     "perFingerMedian": [
+      0.1191,
+      0.0964,
+      0.0753,
+      0.063,
+      0.0605
+     ]
+    },
+    "constantMedian": 0.1916,
+    "current": {
+     "medianPerSeed": [
+      0.0958,
+      0.0962
+     ],
+     "p90": 0.2662,
+     "perFingerMedian": [
+      0.1214,
+      0.0972,
+      0.0914,
+      0.0907,
+      0.0837
+     ]
+    },
+    "alignedMinusCurrent": [
+     -0.0167,
+     -0.0192,
+     -0.0143
+    ]
+   },
+   {
+    "geometry": "built",
+    "turnDeg": 0.0,
+    "aligned": {
+     "medianPerSeed": [
+      0.0802,
+      0.0808
+     ],
+     "p90": 0.274,
+     "perFingerMedian": [
+      0.1432,
+      0.0876,
+      0.0674,
+      0.0601,
+      0.0747
+     ]
+    },
+    "constantMedian": 0.1916,
+    "current": {
+     "medianPerSeed": [
+      0.1038,
+      0.1038
+     ],
+     "p90": 0.3132,
+     "perFingerMedian": [
+      0.1353,
+      0.099,
+      0.094,
+      0.0989,
+      0.0971
+     ]
+    },
+    "alignedMinusCurrent": [
+     -0.0238,
+     -0.0259,
+     -0.0217
+    ]
+   },
+   {
+    "geometry": "builtUlnar",
+    "turnDeg": 0.0,
+    "aligned": {
+     "medianPerSeed": [
+      0.07,
+      0.0703
+     ],
+     "p90": 0.2481,
+     "perFingerMedian": [
+      0.1406,
+      0.0869,
+      0.0682,
+      0.0522,
+      0.0452
+     ]
+    },
+    "constantMedian": 0.1916,
+    "current": {
+     "medianPerSeed": [
+      0.0848,
+      0.0849
+     ],
+     "p90": 0.2855,
+     "perFingerMedian": [
+      0.1414,
+      0.0968,
+      0.0832,
+      0.0731,
+      0.0542
+     ]
+    },
+    "alignedMinusCurrent": [
+     -0.0153,
+     -0.017,
+     -0.0135
+    ]
+   },
+   {
+    "geometry": "builtRadial",
+    "turnDeg": 0.0,
+    "aligned": {
+     "medianPerSeed": [
+      0.0863,
+      0.0862
+     ],
+     "p90": 0.2773,
+     "perFingerMedian": [
+      0.1378,
+      0.0772,
+      0.0664,
+      0.0708,
+      0.1009
+     ]
+    },
+    "constantMedian": 0.1916,
+    "current": {
+     "medianPerSeed": [
+      0.1156,
+      0.1155
+     ],
+     "p90": 0.3323,
+     "perFingerMedian": [
+      0.1272,
+      0.0949,
+      0.0993,
+      0.1266,
+      0.1387
+     ]
+    },
+    "alignedMinusCurrent": [
+     -0.0292,
+     -0.0319,
+     -0.0267
+    ]
+   },
+   {
+    "geometry": "built",
+    "turnDeg": 45.0,
+    "aligned": {
+     "medianPerSeed": [
+      0.1011,
+      0.1008
+     ],
+     "p90": 0.3095,
+     "perFingerMedian": [
+      0.1568,
+      0.0997,
+      0.0904,
+      0.0858,
+      0.0921
+     ]
+    },
+    "constantMedian": 0.1938,
+    "current": {
+     "medianPerSeed": [
+      0.1239,
+      0.1238
+     ],
+     "p90": 0.3425,
+     "perFingerMedian": [
+      0.1523,
+      0.117,
+      0.1155,
+      0.1189,
+      0.1197
+     ]
+    },
+    "alignedMinusCurrent": [
+     -0.0226,
+     -0.0247,
+     -0.0205
+    ]
+   }
+  ]
+ },
+ "sources": {
+  "devtools/simcap-built/deployed.mjs": "89ea40dbf365f1fb7881a2a70954e6f5663893821377828ff9bcd5c10a49ac59",
+  "devtools/simcap-built/rigs.mjs": "4719992ff448a13db84d68412feab0e5ead8ad2b6fc8fd879aadc28e8d2f2439",
+  "devtools/simcap-built/static-gen.mjs": "b1c5131ded404a360ff6a5a61307c57180c5f95c45466c92a46d3b7fe499e93d",
+  "devtools/simcap-built/static-train.py": "46c9b7609544f121508f3d265162a7b4674bc4661cd94315ab4b7b9886b2e544"
+ },
+ "commands": "devtools/simcap-built/README.md"
+}
