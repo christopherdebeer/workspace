@@ -8,6 +8,10 @@
 //   calibrated: this wearing as worked out from eight simple poses held once (CAL), each joint 8° off what was asked.      known: this very wearing.
 // PREDICTION, written before the run: with nothing told, a fixed place gets at least half of what knowing everything about a loose puck adds, on the named poses and on
 // random hands; a calibration adds 5 points or more to a fixed place on the named poses, and gets within 5 of `known`.
+// WHO=any|own|.88 (with a fixed place; 2026-12-26): hands of any size, hands with their own proportions as well, or one size; without it the usual hand. A library of one WHO can
+// be tried on wearings of another. PREDICTION, before that run: on hands with their own proportions, examples of one hand only lose a fifth or more of the named poses that
+// examples of such hands get right; scaled copies of one hand come within 2 points of them (rings that slide ±8 mm hide most of the rest); on the usual hand, examples of
+// other people's hands cost 3 points at most.
 import {builtRig, PLACES, PLACE_SLOP} from '../client/simcap/built.mjs';
 import {fingerFlexion} from '../client/simcap/single.mjs';
 import {GESTURES} from '../client/simcap/gestures.mjs';
@@ -20,6 +24,7 @@ process.env.SIMCAP_RIG = 'built'; process.argv = [argv[0], argv[1], 'train', '0'
 const LIB_HANDS = +(process.env.LIB_HANDS || 300), HANDS = +(process.env.HANDS || 1000), OWN = +(process.env.OWN || 6000);
 // PLACE or PLACE:x=-4,mm=4,turn=20,tilt=5 : another middle, or looser than PLACE_SLOP (± mm along the palm, ± ° of turn, up to ° of tilt)
 const spot = (kind) => { const [name, more] = kind.split(':'), o = {...PLACE_SLOP, ...PLACES[name], ...Object.fromEntries((more || '').split(',').filter(Boolean).map((v) => v.split('=')).map(([k, v]) => [k, +v]))}; if (!PLACES[name]) throw Error('no such place: ' + name); return o; };
+const WHO = process.env.WHO || '', people = WHO === 'any' || WHO === 'own' ? builtRig({polarity: 'aligned', puck: 'real', fit: 'worn', hand: WHO}) : null, handFor = (n) => people ? people.builtSession(n).rig.hand : WHO ? {palm: +WHO, fingers: +WHO} : null;
 const ONLY = process.env.ONLY === 'other';                    // leave out `calibrated` and `known`
 const loose = builtRig({polarity: 'aligned', puck: 'real', setup: ['place', 'flip'], fit: 'worn', without: ['stalls', 'calibration']}), still = {att: (n) => Array(n).fill([0, 0, 0]), ins: (n) => Array(n).fill({gyro: [0, 0, 0], accel: [0, 0, 9.81]})};
 const T3 = (tx, ty) => { const [X, Y] = [tx, ty].map((d) => d * rad), Rx = [[1, 0, 0], [0, Math.cos(X), -Math.sin(X)], [0, Math.sin(X), Math.cos(X)]], Ry = [[Math.cos(Y), 0, Math.sin(Y)], [0, 1, 0], [-Math.sin(Y), 0, Math.cos(Y)]]; return Rx.map((r) => [0, 1, 2].map((j) => r[0] * Ry[0][j] + r[1] * Ry[1][j] + r[2] * Ry[2][j])); };
@@ -34,7 +39,8 @@ const base = loose.builtSession(1), CHIP = Math.atan2(K.chip.at[1], K.chip.at[0]
 function draw(n, kind) {
   const q = rng(n * 15485863 + 211), u = (c, w) => c + (2 * q() - 1) * w, rings = [0, 1, 2, 3, 4].map(() => [u(180, 15), u(0, 15), u(0, 8), u(9, 2)]), v = Array.from({length: 7}, () => u(0, 1)), way = q() < .5, az = 2 * Math.PI * q(), til = Math.sqrt(q());
   if (kind === 'loose') return wear(base, rings, {x: 8 * v[0] + 8 * v[4], y: 45 + 7 * v[1] + 8 * v[5], z: (way ? UNDERZ : OUTZ) + 2 + 2 * v[2], turn: 180 + 180 * v[3], tx: 20 * til * Math.cos(az), ty: 20 * til * Math.sin(az), flip: way});
-  const o = spot(kind); return wear(base, rings, {x: o.x + o.mm * v[0], y: o.y + o.mm * v[1], z: OUTZ + 1 + v[2], turn: o.chip - CHIP + o.turn * v[3], tx: o.tilt * til * Math.cos(az), ty: o.tilt * til * Math.sin(az), flip: false});
+  const o = spot(kind), H = handFor(n), k = H?.palm ?? 1; if (H) rings.forEach((r) => (r[3] *= H.fingers));
+  return wear(H ? {...base, rig: {...base.rig, hand: H}} : base, rings, {x: (o.x + o.mm * v[0]) * k, y: (o.y + o.mm * v[1]) * k, z: OUTZ + 18.5 * (k * (H?.thick ?? 1) - 1) + 1 + v[2], turn: o.chip - CHIP + o.turn * v[3], tx: o.tilt * til * Math.cos(az), ty: o.tilt * til * Math.sin(az), flip: false});
 }
 function hands(seed, n) { const r = rng(seed * 7919 + 77), g = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r()); return Array.from({length: n}, () => widePose(r, g, true)); }
 function render(s, H, stop = true) { const P = stop ? loose.stopAtPuck(H, s) : H, c = {...s.rig, mounts: s.mounts}, R = loose.renderBuilt(s, P, c, still.att(P.length), still.ins(P.length), rng(5)); return {Z: P.map((_, k) => [0, 1, 2].map((j) => soft(R.X[k * 10 + j]))), F: P.map((p) => fingerFlexion(p)), ok: P.map((p) => clearance(p, [s.built.sites[0]], c) >= .007), P}; }

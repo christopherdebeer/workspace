@@ -66,9 +66,9 @@ const SEATMAP=SEAT?SEAT_MAPS:null;
 //     (client/simcap/built.mjs).
 //   SIMCAP_PACE=wide (2026-12-23): finger movements from .1 to 4 s, each session with its own tempo, and holds from under .1 to 6 s.
 //   SIMCAP_PLACE=<one of PLACES in client/simcap/built.mjs> (2026-12-26, with SIMCAP_PUCK=real): the puck always at that place and turned that way, give or take a
-//     little, in place of any turn within centimetres. Not with place or flip in SIMCAP_SETUP.  SIMCAP_HAND=any: a hand size of its own each session.
+//     little, in place of any turn within centimetres. Not with place or flip in SIMCAP_SETUP.  SIMCAP_HAND=any: a hand size of its own each session; own: also its own proportions.
 const PLACE=process.env.SIMCAP_PLACE||'', HAND=process.env.SIMCAP_HAND||'';
-if(PLACE && REAL!=='real') throw Error('SIMCAP_PLACE needs SIMCAP_PUCK=real'); if(HAND && !(HAND==='any' && BUILT)) throw Error('SIMCAP_HAND: any, with SIMCAP_RIG=built');
+if(PLACE && REAL!=='real') throw Error('SIMCAP_PLACE needs SIMCAP_PUCK=real'); if(HAND && !(['any','own'].includes(HAND) && BUILT)) throw Error('SIMCAP_HAND: any or own, with SIMCAP_RIG=built');
 const POSES=process.env.SIMCAP_POSES||'', FIT=process.env.SIMCAP_FIT||'', PACE=process.env.SIMCAP_PACE||'';
 if(POSES && (!['wide','linked'].includes(POSES) || !BUILT)) throw Error('SIMCAP_POSES: wide or linked, with SIMCAP_RIG=built');
 if(FIT && !(FIT==='worn' && BUILT)) throw Error('SIMCAP_FIT: worn, with SIMCAP_RIG=built');

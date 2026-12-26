@@ -5,7 +5,7 @@
 // devtools/data/simcap-sealed-log.json, which is committed: after the first look the set is no longer unseen, and a note must say how often it was opened.
 // Hands: (1) the BSL handshapes written on 13 December for another study, less those close to a named pose; (2) twelve hands with each finger's
 // bend drawn by itself from four levels, by a fixed rule and seed. Close: no finger's flexion differs by .3 or more. Sessions: seeds from 7000,
-// each with a hand size of its own (built.mjs, hand 'any').
+// each with a hand size of its own and proportions of its own (built.mjs, hand 'own'; size only until 26 December, before it was ever opened).
 import {GESTURES} from '../client/simcap/gestures.mjs';
 import {HANDSHAPES, handshapePose} from './simcap-bsl.mjs';
 import {fingerFlexion} from '../client/simcap/single.mjs';
@@ -30,7 +30,7 @@ export function openSeal(what) {
   const log = existsSync(LOG) ? JSON.parse(readFileSync(LOG)) : []; log.push({when: new Date().toISOString(), why: process.env.OPEN, what}); writeFileSync(LOG, JSON.stringify(log, null, 1) + '\n');
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const {builtRig} = await import('../client/simcap/built.mjs'), rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn', hand: 'any'});
+  const {builtRig} = await import('../client/simcap/built.mjs'), rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn', hand: 'own'});
   const cut = SEALED.map(() => []); for (let seed = FIRST_SEED; seed < FIRST_SEED + 12; seed++) { const P = rig.stopAtPuck(SEALED.map((g) => g[2]), rig.builtSession(seed)); P.forEach((p, i) => cut[i].push(gap(p, SEALED[i][2]))); }
   SEALED.forEach(([k,, p], i) => console.log(k.padEnd(16), fingerFlexion(p).map((v) => v.toFixed(2)).join(' '), ' stopped short by the puck, median', cut[i].sort((a, b) => a - b)[6].toFixed(2)));
   console.log(SEALED.length, 'hands; opened', existsSync(LOG) ? JSON.parse(readFileSync(LOG)).length : 0, 'times');

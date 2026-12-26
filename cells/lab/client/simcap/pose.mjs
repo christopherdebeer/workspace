@@ -104,21 +104,22 @@ export function thumbV2(pose, c, k=0, T=THUMB){
 }
 /** closest distance between segments ab and cd (m) */
 function segmentGap(a,b,c,d){
-  const u=sub(b,a), v=sub(d,c), w=sub(a,c), A=dot(u,u), B=dot(u,v), C=dot(v,v), D=dot(u,w), E=dot(v,w), den=A*C-B*B;
+  const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=d[0]-c[0], vy=d[1]-c[1], vz=d[2]-c[2], wx=a[0]-c[0], wy=a[1]-c[1], wz=a[2]-c[2];       // written out: this runs ten million times a session
+  const A=ux*ux+uy*uy+uz*uz, B=ux*vx+uy*vy+uz*vz, C=vx*vx+vy*vy+vz*vz, D=ux*wx+uy*wy+uz*wz, E=vx*wx+vy*wy+vz*wz, den=A*C-B*B;
   let s=den>1e-14?Math.max(0,Math.min(1,(B*E-C*D)/den)):0, t=(B*s+E)/C;
   if(t<0){ t=0; s=Math.max(0,Math.min(1,-D/A)); } else if(t>1){ t=1; s=Math.max(0,Math.min(1,(B-D)/A)); }
-  return norm(sub(add(a,mul(u,s)),add(c,mul(v,t))));
+  return Math.hypot((a[0]+ux*s)-(c[0]+vx*t), (a[1]+uy*s)-(c[1]+vy*t), (a[2]+uz*s)-(c[2]+vz*t));
 }
 // 1 over the palm (x −32 … 34 mm, y 0 … 62 mm), easing to 0 within 8 mm outside it, so contact varies continuously
 const ease=(v,a,b)=>{ const t=Math.max(0,Math.min(1,(v-a)/(b-a))); return t*t*(3-2*t); };
-const overPalm=(p,k=1)=>ease(p[0]/k,-.040,-.032)*(1-ease(p[0]/k,.034,.042))*ease(p[1]/k,-.008,0)*(1-ease(p[1]/k,.062,.070));
+const overPalm=(p,k=1,w=1)=>ease(p[0]/k/w,-.040,-.032)*(1-ease(p[0]/k/w,.034,.042))*ease(p[1]/k,-.008,0)*(1-ease(p[1]/k,.062,.070));
 /** how far the thumb's phalanges are from touching (m; negative = passing through) the fingers or the palm */
 export function thumbClearance(thumb, fingers, T=THUMB){
   let worst=Infinity;
   for(let k=1;k<3;k++){
     const a=thumb.pts[k], b=thumb.pts[k+1];
     for(const f of fingers) for(let j=0;j<f.pts.length-1;j++) worst=Math.min(worst, segmentGap(a,b,f.pts[j],f.pts[j+1])-T.fingerGap);
-    for(const p of [a,b,add(a,mul(sub(b,a),.5))]) worst=Math.min(worst, p[2]-T.palmGap*overPalm(p,T.size));
+    for(const p of [a,b,add(a,mul(sub(b,a),.5))]) worst=Math.min(worst, p[2]-T.palmGap*overPalm(p,T.size,T.wide));
   }
   return worst;
 }
@@ -129,32 +130,35 @@ export function thumbClearance(thumb, fingers, T=THUMB){
 export function thumbInContact(pose, c, fingers, T=THUMB){
   let k=0, t=thumbV2(pose,c,0,T);
   for(let i=0;i<T.contactSteps;i++){
-    const depth=-thumbClearance(t,fingers,T); if(depth<=0) break;
+    const depth=-thumbClearance(t,fingers,T); if(depth<=(T.slack||0)) break;
     k=Math.min(1,k+depth/T.contactScale); t=thumbV2(pose,c,k,T);
   }
   return t;
 }
 
-/** the thumb of a hand of another size (c.hand, below) */
-const sizedThumb=(H,T=THUMB)=>({...T, size:H.palm, cmc:mul(T.cmc,H.palm), lengths:[T.lengths[0]*H.palm,T.lengths[1]*H.fingers,T.lengths[2]*H.fingers],
-  fingerGap:T.fingerGap*H.fingers, palmGap:T.palmGap*H.palm, contactScale:T.contactScale*H.palm});
+/** the thumb of a hand of another size (c.hand, below). With proportions of its own, four steps along the contact path left some thumbs 10 mm inside a finger; twenty leave 3, ending early within .2 mm */
+const wider=(p,H)=>[p[0]*H.palm*(H.wide??1),p[1]*H.palm,p[2]*H.palm], own=(H,i,j)=>H.digits?.[i][j]??1;
+const sizedThumb=(H,T=THUMB)=>({...T, size:H.palm, wide:H.wide??1, cmc:wider(T.cmc,H), lengths:[T.lengths[0]*H.palm*own(H,0,0),T.lengths[1]*H.fingers*own(H,0,1),T.lengths[2]*H.fingers*own(H,0,2)],
+  swing:[T.swing[0]-(H.fan?.[0]??0),T.swing[1]], fingerGap:T.fingerGap*H.fingers, palmGap:T.palmGap*H.palm*(H.thick??1), ...(H.digits?{contactSteps:20, slack:.0002}:{}), contactScale:T.contactScale*H.palm});
 
 /** segment points and the ring magnet of each finger, for a pose (degrees) and a rig (physics.mjs rigDefaults: side,
  *  polarity, remount, tilt, selected, mounts; anatomy 'v2' or 'legacy'). ringSegment is the segment (index into pts)
- *  that carries the ring. c.hand {palm, fingers}: how many times larger than the usual hand (2026-12-25); absent, the usual hand. */
+ *  that carries the ring. c.hand {palm, fingers}: how many times larger than the usual hand (2026-12-25); absent, the usual hand.
+ *  A hand with measurements of its own (2026-12-26) also has, each against its own size: wide, the palm's breadth; thick, its depth;
+ *  digits, every bone's length [thumb's three, then each finger's three]; fan, degrees each digit points further to the little finger. */
 export function handPose(pose, c=rigDefaults){
   const anatomy=c.anatomy||ANATOMY, H=c.hand;
   const hand=[0,1,2,3,4].map(i=>{
     if(i===0&&anatomy==='v2') return null;
     let yaw, angles;
     if(i===0){ yaw=rad(spread[0]+pose[1]); angles=[pose[0], pose[0]+pose[2]]; }
-    else { const o=3+4*(i-1); yaw=rad(spread[i]+pose[o+3]); angles=[pose[o], pose[o]+pose[o+1], pose[o]+pose[o+1]+pose[o+2]]; }
-    const lateral=[Math.cos(yaw),-Math.sin(yaw),0], pts=[H?mul(roots[i],H.palm):roots[i]], ringSegment=i===0?0:(c.mounts?.[i]?.segment??1);
+    else { const o=3+4*(i-1); yaw=rad(spread[i]+pose[o+3]+(H?.fan?.[i]??0)); angles=[pose[o], pose[o]+pose[o+1], pose[o]+pose[o+1]+pose[o+2]]; }
+    const lateral=[Math.cos(yaw),-Math.sin(yaw),0], pts=[H?wider(roots[i],H):roots[i]], ringSegment=i===0?0:(c.mounts?.[i]?.segment??1);
     if(!Number.isInteger(ringSegment)||ringSegment<0||ringSegment>=angles.length) throw new RangeError("Invalid ring segment");
     let marker;
     for(let j=0;j<angles.length;j++){
       const a=rad(angles[j]), tangent=[Math.sin(yaw)*Math.cos(a),Math.cos(yaw)*Math.cos(a),Math.sin(a)];
-      const normal=unit(cross(lateral,tangent)), start=pts[j], len=H?lengths[i][j]*H.fingers:lengths[i][j];
+      const normal=unit(cross(lateral,tangent)), start=pts[j], len=H?lengths[i][j]*H.fingers*own(H,i,j):lengths[i][j];
       pts.push(add(start,mul(tangent,len)));
       if(j===ringSegment) marker=ring(i,start,tangent,len,normal,lateral,c);
     }

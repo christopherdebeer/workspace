@@ -22,7 +22,8 @@ export const PLACE_SLOP={mm:2, turn:10, tilt:5, lift:.002};
  *  with seatMap, SEAT_MAPS of seat-maps.mjs; fit ''|'worn': rings turned 15° at most (not 45), up to 8 mm either way along the
  *  finger (not 4), and creeping up to 2 mm more over a minute, as the owner remembers them (2026-12-23); hand: {palm, fingers}, times
  *  the usual hand, or 'any' for a size of its own each session: .87 to 1.13, about a small woman's to a large man's, with fingers up
- *  to 5 % long or short for the palm. The device sits at the same place on the hand; puck and magnets keep their size (2026-12-25);
+ *  to 5 % long or short for the palm; or 'own': any size, and measurements of its own (ownHand below) (2026-12-26). The device sits
+ *  at the same place on the hand; puck and magnets keep their size (2026-12-25);
  *  place: one of PLACES, the puck always there, within PLACE_SLOP, in place of any turn and centre (2026-12-26) */
 export function builtRig({polarity:POL='current', puck:REAL='', setup:SETUP=[], without:WITHOUT=[], seat:SEAT='', seatMap:SEATMAP=null, fit:FIT='', hand:HAND=null, place:PLACE=''}={}){
 const WORN=FIT==='worn'; if(FIT && !WORN) throw Error('fit: worn');
@@ -42,6 +43,10 @@ function setupOf(seed){
     place:on('place')?place:[0,0], flip:on('flip')&&flip, gait:on('motion')&&walk?gait:null};
 }
 function handOf(seed){ const q=rng(seed*122949823+15), palm=.87+.26*q(); return {palm, fingers:palm*(.95+.1*q())}; }
+/** a hand with its own measurements, the same size as handOf's: palm up to 8 % broad or narrow and 12 % deep or shallow for its length, each
+ *  digit up to 6 % and each bone up to 4 % long or short, each digit fanned up to 4° its own way (2026-12-26) */
+function ownHand(seed){ const q=rng(seed*160481183+17), u=a=>(2*q()-1)*a;
+  return {...handOf(seed), wide:1+u(.08), thick:1+u(.12), digits:[0,1,2,3,4].map(()=>{ const d=1+u(.06); return [0,1,2].map(()=>d*(1+u(.04))); }), fan:[0,1,2,3,4].map(()=>u(4))}; }
 /** a session worn as built. Ranges: the 19 Dec photos and the 23 Dec real-fit note; the spreads are assumptions. */
 function builtSession(seed){
   const s=singleSession(seed,{side:'palmar', polarity:POL==='random'?'current':POL}), r=rng(seed*15485863+7), u=a=>(2*r()-1)*a;
@@ -51,7 +56,7 @@ function builtSession(seed){
   const setup=setupOf(seed); site[0]+=setup.place[0]; site[1]+=setup.place[1];
   const spot=PLACE&&{...PLACE_SLOP,...PLACES[PLACE]}, fixed=spot&&(q=>({u:[0,1,2].map(()=>2*q()-1), tilt:q(), lift:q()}))(rng(seed*141650939+21));      // its own draws: hand, rings and motion match the loose rig's
   if(fixed){ site[0]=(spot.x+spot.mm*fixed.u[0])/1000; site[1]=(spot.y+spot.mm*fixed.u[1])/1000; }
-  const hand=HAND==='any'?handOf(seed):HAND, big=hand?.palm??1;
+  const hand=HAND==='any'?handOf(seed):HAND==='own'?ownHand(seed):HAND, big=hand?.palm??1, deep=big*(hand?.thick??1);
   if(hand){ s.rig.hand=hand; s.mounts=s.mounts.map(m=>({...m, radius:m.radius*hand.fingers})); site.forEach((v,j)=>{ site[j]=v*big; }); }
   // device-from-hand: any spin about the palm's normal, up to 20° of tilt
   let spin=2*Math.PI*r(), az=2*Math.PI*r(), til=20*Math.PI/180*Math.sqrt(r());
@@ -63,7 +68,7 @@ function builtSession(seed){
   if(REAL){                                                   // its own draws, so the hand, rings and rotation match the plain built rig
     const q=rng(seed*32452843+5), n=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,q())))*Math.cos(2*Math.PI*q()), [cx,cy]=no('offset')?[0,0]:PUCK_V21.chip.at;
     const e=[0,1,2].map(i=>[0,1,2].map(j=>(i===j)+(no('calibration')?0:.05)*n())), back=inv3(CELL);
-    const K=PUCK_V21, lift=fixed?(q(),spot.lift*fixed.lift):.004*q(), z=setup.flip?PALM*big+K.height-K.chip.z:.0185*big+K.chip.z;
+    const K=PUCK_V21, lift=fixed?(q(),spot.lift*fixed.lift):.004*q(), z=setup.flip?PALM*deep+K.height-K.chip.z:.0185*deep+K.chip.z;
     extra={centre:[site[0],site[1],z+lift], top:setup.flip?K.chip.z+STRAP:PUCK.top, fix:e.map(row=>[0,1,2].map(j=>row[0]*back[0][j]+row[1]*back[1][j]+row[2]*back[2][j]))};
     extra.centre.forEach((v,j)=>{ site[j]=v+D[0][j]*cx+(setup.flip?-1:1)*D[1][j]*cy; });
   }
@@ -80,7 +85,7 @@ function stopAtPuck(P, s){
   const hits=q=>handPose(q,c).map(f=>{ const m=f.marker.centre; return m[2]<zTop && (m[0]-p0[0])**2+(m[1]-p0[1])**2<R2; });
   const at=(q,l)=>q.map((v,i)=>i<3?v*l[0]:(i-3)%4===3?v:v*l[1+((i-3)>>2)]), N=12;
   return P.map(q=>{ const l=[1,1,1,1,1], done=[0,0,0,0,0];
-    for(let n=0;n<=N;n++){ const h=hits(at(q,[0,1,2,3,4].map(()=>n/N))); for(let i=0;i<5;i++) if(!done[i]&&h[i]){ done[i]=1; l[i]=Math.max(0,n-1)/N; } }
+    for(let n=0;n<=N&&!done.every(Boolean);n++){ const h=hits(at(q,[0,1,2,3,4].map(()=>n/N))); for(let i=0;i<5;i++) if(!done[i]&&h[i]){ done[i]=1; l[i]=Math.max(0,n-1)/N; } }
     if(done.some(Boolean)) for(let d=.5/N;d>.004;d/=2){ const h=hits(at(q,l.map((v,i)=>done[i]?Math.min(1,v+d):v))); for(let i=0;i<5;i++) if(done[i]&&!h[i]) l[i]=Math.min(1,l[i]+d); }
     return at(q,l); });
 }

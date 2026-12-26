@@ -27,8 +27,8 @@ def runner():
 def generate(shard, key):
     vol.reload(); s = runner().generate(tuple(shard), f'/data/{key}'); vol.commit(); return s
 
-@app.function(image=code(base.pip_install('torch')), volumes={'/data': vol}, gpu=GPU, cpu=2.0, memory=65536, timeout=5400, max_containers=4)
-def train(job, pol, sensors, seed, key):
+@app.function(image=code(base.pip_install('torch')), volumes={'/data': vol}, gpu=GPU, cpu=2.0, memory=45056, timeout=5400, max_containers=4)
+def train(job, pol, sensors, seed, key):          # memory: .68 MB a session, measured, so 35 GB for 51 200 (2026-12-26)
     vol.reload(); r = runner(); o = f'/tmp/out/{pol}-{sensors}-{seed}'; row = r.train(job, pol, sensors, seed, f'/data/{key}', o, 'cuda')
     return row, {p.name: p.read_bytes() for p in pathlib.Path(o).iterdir() if p.suffix in ('.json', '.pt')}
 

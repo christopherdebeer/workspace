@@ -21,7 +21,7 @@ TESTS = {'plain': {}, 'puck': {'puck': 'real'}, **{k: {'puck': 'real', 'setup': 
          'wide': {'puck': 'real', 'setup': 'all', 'without': 'stalls', 'seat': 'pose', 'poses': 'wide'}}
 WORN = {**TESTS['seat-pose'], 'fit': 'worn', 'pace': 'wide'}; TESTS.update({'worn': WORN, 'broad': {**WORN, 'poses': 'linked'}})
 # the puck always at one place (2026-12-26), on the usual hand and on hands of any size
-FIXED = {**TESTS['broad'], 'setup': 'earth,metal,motion', 'place': 'strap'}; TESTS.update({'fixed': FIXED, 'fixed-any': {**FIXED, 'hand': 'any'}})
+FIXED = {**TESTS['broad'], 'setup': 'earth,metal,motion', 'place': 'strap'}; TESTS.update({'fixed': FIXED, 'fixed-any': {**FIXED, 'hand': 'any'}, 'fixed-own': {**FIXED, 'hand': 'own'}})
 if os.environ.get('TESTS'): TESTS = {k: TESTS[k] for k in os.environ['TESTS'].split(',')}
 
 def data(root, name, workers=4):

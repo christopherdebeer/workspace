@@ -27,12 +27,23 @@ Until now every training session had the puck turned any way, either side up, up
 ## Either hand
 A right hand is a left hand mirrored. With the sensor on the strap's own line, putting the strap on end for end brings it to the thumb's side again. The right hand's magnet readings then equal the left's with one axis flipped: checked on 760 poses, no difference beyond rounding. So **one model can serve both hands**, without more training. The software has to know which hand it is on. If the strap is not turned round, the sensor lies on the little finger's side, and a model trained for the thumb's side would misread the hand.
 
+## Must it train on many hands?
+Asked by the owner. Until now "any size" meant one hand drawn larger or smaller. Now every hand also has its own palm breadth and depth, digit and bone lengths, and resting spread. The ratio of index to ring finger varies by 5 %, twice what [3 172 radiographs](https://pmc.ncbi.nlm.nih.gov/articles/PMC2423386) show (2.4 %).
+
+| Examples from | Tried on other people's hands | Tried on the usual hand |
+|---|---|---|
+| the usual hand only | 19.4 % | 24.5 % |
+| that hand in many sizes | 19.1 % | 23.2 % |
+| hands with their own proportions | 20.3 % | 22.3 % |
+
+Named poses, all five fingers right, 48 wearings. **It matters less than I expected.** I had predicted that examples of one hand would lose a fifth or more on other people's hands; they lose 0.9 points (−1.2 to 3.0). Rings that sit differently each time already blur the hand they sit on. Bet 14 still trains on many hands: a trained model is sharper than a look-up, [bet 13 lost all its gain on another size](/simcap/a/2026-12-25-whole-hand-v1.md), and the cost on the usual hand is about 2 points.
+
 ## The model in the scene, at this place
-Bet 11 was trained with the puck anywhere. With the puck at the fixed place (4 mm, 20°) it gets 19.6 % of named poses and 40.1 % of ordinary movement, against 17.0 % and 36.3 % anywhere. A model trained for the place has to beat that.
+Bet 11 was trained with the puck anywhere. With the puck at the fixed place (4 mm, 20°) it gets 19.6 % of named poses and 40.1 % of ordinary movement, against 17.0 % and 36.3 % anywhere. On hands with their own proportions it gets 19.1 % and 35.5 %. A model trained for the place has to beat that.
 
 ## Limits
-Simulated. A look-up uses one reading of a still hand, so its level says little about a trained model; the differences are the point. The usual hand only. The puck's own steel is not mirrored between the hands; its correction leaves a few per cent. The named poses have steered earlier choices, this one included.
+Simulated. A look-up uses one reading of a still hand, so its level says little about a trained model; the differences are the point. The usual hand only, except where it says otherwise. The puck's own steel is not mirrored between the hands; its correction leaves a few per cent. The named poses have steered earlier choices, this one included.
 
-Decision: PROPOSED. [Bet 14](/simcap/a/2026-12-23-general-model-plan.md): the original puck at one place, hands of any size, told nothing. Waits for the owner.
+Decision: PROPOSED. [Bet 14](/simcap/a/2026-12-23-general-model-plan.md): the original puck at one place, many different hands, told nothing. Approved by the owner on 26 December.
 
-Repeat: `devtools/simcap-fixed-place.mjs`, then `PLACE=strap devtools/simcap-whole-hand.mjs`.
+Repeat: `devtools/simcap-fixed-place.mjs` (`WHO=own` for other hands), then `PLACE=strap devtools/simcap-whole-hand.mjs`.
