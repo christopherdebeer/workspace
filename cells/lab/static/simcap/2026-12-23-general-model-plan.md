@@ -322,6 +322,10 @@ Rewritten on 26 December, before the run. The owner keeps the original puck on i
 - **Then** the sealed test is opened once, the model goes in the scene, and a right hand is added by mirroring. The sealed test's hands now have their own proportions too, changed before it was ever opened.
 - **If it fails,** not knowing the puck's place was not what held one sensor back. A second sensor or a signal of each finger's own is the next question, not more training.
 
+**Result: 52 % and 51 % on the usual hand, 49 to 51 % on the others. It passes everything.** Bet 11 scores 20 % and 40 % in the same tests. That is well above the prediction, so two checks came first: without the field readings it falls to 2 %, and with the puck worn anywhere to 14 %.
+
+**Written before the sealed test was opened,** 26 December: 16 sessions, hands with their own proportions, puck at the place, both models of bets 11 and 14. Prediction: bet 14 has all five right in 40 to 50 % of readings, bet 11 in 15 to 22 %. If bet 14 falls more than 10 points short of the 51 % it scores on the named poses, those have steered my choices too far to be trusted as the benchmark.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 
