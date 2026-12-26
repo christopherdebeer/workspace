@@ -8,12 +8,13 @@ import { esc } from './look';
  *   {"type":"lines","title":"…","x":"pass","y":"error","series":[{"name":"…","points":[[1,0.2],…],"dash":true,"slot":1},…],"mark":[…],"min":0}
  *
  * `slot` (1 to 4) fixes a colour, so one thing keeps its colour from chart to chart; `note` is a line under it. `min`
- * and `max` set the axis; bars always start at zero.
+ * and `max` set the axis; bars always start at zero. In lines, `dots` marks every point, `names` writes words or numbers of
+ * your own under the x axis (one for 0, one for 1, …), and a series' `aside` holds points drawn hollow, off its line.
  */
 export interface Chart {
   type: 'bars' | 'lines'; title: string; note?: string; unit?: string;
-  rows?: Array<[string, ...Array<number | null>]>; series?: Array<string | { name: string; points?: Array<[number, number]>; dash?: boolean; slot?: number }>;
-  x?: string; y?: string; min?: number; max?: number; mark?: [number, string];
+  rows?: Array<[string, ...Array<number | null>]>; series?: Array<string | { name: string; points?: Array<[number, number]>; dash?: boolean; slot?: number; aside?: Array<[number, number]> }>;
+  dots?: boolean; names?: string[]; x?: string; y?: string; min?: number; max?: number; mark?: [number, string];
 }
 
 /** round steps across a range, at most `most` of them */
@@ -44,21 +45,21 @@ function bars(c: Chart, series: Array<{ name: string; slot: number }>): string {
   return `<div class="bars">${rows.map(([name, ...v]) => `<div class="row"><span class="name">${esc(name)}</span><div class="track">${line}${v.map((x, i) => (x === null ? '' : `<div class="bar1" title="${esc(`${name}${series[i]?.name ? `, ${series[i].name}` : ''}: ${fix(x)}`)}"><i class="s${series[i]?.slot ?? 1}" style="width:${at(x)}"></i><em>${fix(x)}</em></div>`)).join('')}</div></div>`).join('')}</div>${c.mark ? `<p class="muted note"><u class="mark"></u> ${esc(c.mark[1])}: ${plain(c.mark[0])}</p>` : ''}`;
 }
 
-type Line = { name: string; slot: number; points: Array<[number, number]>; dash?: boolean };
+type Line = { name: string; slot: number; points: Array<[number, number]>; dash?: boolean; aside?: Array<[number, number]> };
 function lines(c: Chart, series: Line[]): string {
   const W = 400, H = 240, L = 40, R = 10, T = 10, B = 34;
-  const xs = series.flatMap((s) => s.points.map((p) => p[0])), ys = [...series.flatMap((s) => s.points.map((p) => p[1])), ...(c.mark ? [c.mark[0]] : [])];
+  const all = (s: Line) => [...s.points, ...(s.aside ?? [])], xs = series.flatMap((s) => all(s).map((p) => p[0])), ys = [...series.flatMap((s) => all(s).map((p) => p[1])), ...(c.mark ? [c.mark[0]] : [])];
   const x0 = Math.min(...xs), x1 = Math.max(...xs), pad = (Math.max(...ys) - Math.min(...ys)) * 0.06 || 1;
   const y0 = c.min ?? Math.min(...ys) - pad, y1 = c.max ?? Math.max(...ys) + pad;
   const X = (v: number) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - R), Y = (v: number) => H - B - ((v - y0) / (y1 - y0)) * (H - T - B), n = (v: number) => v.toFixed(1);
   const grid = ticks(y0, y1).map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${n(Y(v))}" y2="${n(Y(v))}"/><text x="${L - 5}" y="${n(Y(v) + 3.5)}" text-anchor="end">${plain(v)}</text>`).join('');
-  const foot = ticks(x0, x1, 6).map((v) => `<text x="${n(X(v))}" y="${H - B + 14}" text-anchor="middle">${plain(v)}</text>`).join('');
+  const foot = (c.names ? c.names.map((_, i) => i) : ticks(x0, x1, 6)).map((v) => `<text x="${n(X(v))}" y="${H - B + 14}" text-anchor="middle">${c.names ? esc(c.names[v]) : plain(v)}</text>`).join('');
   const mark = c.mark ? `<line class="mark" x1="${L}" x2="${W - R}" y1="${n(Y(c.mark[0]))}" y2="${n(Y(c.mark[0]))}"/><text x="${W - R}" y="${n(Y(c.mark[0]) - 4)}" text-anchor="end">${esc(c.mark[1])} ${plain(c.mark[0])}</text>` : '';
-  const paths = series.map((s) => `<path class="s${s.slot}${s.dash ? ' dash' : ''}" d="M${s.points.map((p) => `${n(X(p[0]))} ${n(Y(p[1]))}`).join('L')}"/>`).join('');
-  const every = [...new Set(xs)].sort((a, b) => a - b), val = (s: Line, x: number) => s.points.find((p) => p[0] === x)?.[1];
-  const data = JSON.stringify({ x: every.map((x) => [x, Number(n(X(x)))]), s: series.map((s) => [s.name, every.map((x) => { const v = val(s, x); return v === undefined ? null : [plain(v), Number(n(Y(v)))]; })]), l: c.x ?? '' });
+  const paths = series.map((s) => `<path class="s${s.slot}${s.dash ? ' dash' : ''}" d="M${s.points.map((p) => `${n(X(p[0]))} ${n(Y(p[1]))}`).join('L')}"/>${(c.dots ? s.points : []).map((p) => `<circle class="s${s.slot}" cx="${n(X(p[0]))}" cy="${n(Y(p[1]))}" r="3"/>`).join('')}${(s.aside ?? []).map((p) => `<circle class="s${s.slot} aside" cx="${n(X(p[0]))}" cy="${n(Y(p[1]))}" r="3.5"/>`).join('')}`).join('');
+  const every = [...new Set(xs)].sort((a, b) => a - b), name = (x: number) => c.names?.[x] ?? plain(x), val = (s: Line, x: number) => all(s).find((p) => p[0] === x)?.[1];
+  const data = JSON.stringify({ x: every.map((x) => [name(x), Number(n(X(x)))]), s: series.map((s) => [s.name, every.map((x) => { const v = val(s, x); return v === undefined ? null : [plain(v), Number(n(Y(v)))]; })]), l: c.x ?? '' });
   return `<div class="plot" data-c="${esc(data)}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}"><title>${esc(c.title)}</title>${grid}${foot}<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${esc(c.x ?? '')}</text>${mark}${paths}<g class="hover"></g></svg><output class="tip" hidden></output></div>${c.y ? `<p class="muted note">Up: ${esc(c.y)}.</p>` : ''}
-<details><summary>numbers</summary><table><thead><tr><th>${esc(c.x ?? 'x')}</th>${series.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>${every.map((x) => `<tr><td>${plain(x)}</td>${series.map((s) => { const v = val(s, x); return `<td>${v === undefined ? '' : plain(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></details>`;
+<details><summary>numbers</summary><table><thead><tr><th>${esc(c.x ?? 'x')}</th>${series.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>${every.map((x) => `<tr><td>${esc(name(x))}</td>${series.map((s) => { const v = val(s, x); return `<td>${v === undefined ? '' : plain(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></details>`;
 }
 
 /** what a page with charts needs: their style (on look.ts's), and the reading under a pointer */
@@ -76,6 +77,8 @@ export const CHART_CSS = `
   .plot { position: relative; touch-action: pan-y; } .plot svg { width: 100%; height: auto; display: block; overflow: visible; } .plot text { font: 10.5px ui-monospace, Menlo, monospace; fill: var(--soft); }
   .plot .grid { stroke: var(--faint); } .plot line.mark { stroke: var(--ink); stroke-dasharray: 3 3; } .plot path { fill: none; stroke-width: 2; stroke-linejoin: round; } .plot path.dash { stroke-dasharray: 5 4; }
   .plot path.s1 { stroke: var(--s1); } .plot path.s2 { stroke: var(--s2); } .plot path.s3 { stroke: var(--s3); } .plot path.s4 { stroke: var(--s4); }
+  .plot circle.s1 { fill: var(--s1); } .plot circle.s2 { fill: var(--s2); } .plot circle.s3 { fill: var(--s3); } .plot circle.s4 { fill: var(--s4); } .plot circle.aside { fill: var(--paper); stroke-width: 1.8; }
+  .plot circle.aside.s1 { stroke: var(--s1); } .plot circle.aside.s2 { stroke: var(--s2); } .plot circle.aside.s3 { stroke: var(--s3); } .plot circle.aside.s4 { stroke: var(--s4); }
   .hover line { stroke: var(--soft); } .hover circle { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
   .tip { position: absolute; top: 0; background: var(--paper); border: 1px solid var(--rule); font-size: 11px; line-height: 1.45; padding: 4px 8px; pointer-events: none; white-space: pre; } .tip[hidden] { display: none; }
   .chart details { margin-top: 6px; font-size: 11px; } .chart summary { cursor: pointer; color: var(--soft); } .chart details table { max-height: 260px; overflow: auto; }

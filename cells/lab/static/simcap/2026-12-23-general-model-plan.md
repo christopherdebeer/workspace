@@ -328,6 +328,20 @@ Rewritten on 26 December, before the run. The owner keeps the original puck on i
 
 **What came out: 19 % and 4.5 %.** The prediction was wrong, and the rule applies ([note](/simcap/a/2026-12-26-fixed-place-model-v1.md)). Four times better than bet 11, but these hands are far harder: they bend neighbouring fingers differently, and one reading hardly tells them apart. From now on both sets are the benchmark, and a new sealed set is drawn before the next model. It cost about $2.40, not $1.55; total about $16.30 of $20.
 
+## What would tell the 22 hands apart? (free, 26 December, written before it ran)
+Bet 14 has all five fingers right on 19 % of the sealed hands. Small networks, all the same size, are trained on the same 160 000 deliberate hands on 4 000 wearings, none of them a named or sealed hand. Only what they see differs:
+
+- **One reading** of a hand held still.
+- **The movement into it:** the last 1.4 seconds as well.
+- **Tighter rings:** a third of the present play in turn, tilt and position. And, as the limit, nothing loose at all.
+- **A second sensor**, a bare chip under the same strap on the little-finger side. A yardstick only: the goal stays one sensor in the original puck.
+
+Earth's field and the sensor's own errors are taken out, so these numbers compare with each other, not with bet 14.
+
+**Prediction, all five right on the 22 hands:** one reading 4 %, with movement 8 %, with tighter rings 7 %, nothing loose 14 %, a second sensor 12 %, movement and tighter rings 13 %.
+
+**Rules:** a change matters if it adds 5 points or more on the 22 hands with an interval above zero. If movement and tighter rings together do as well as a second sensor with movement, the next bet stays with one sensor and tighter rings. If not, the owner decides whether such hands are worth a second one.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 

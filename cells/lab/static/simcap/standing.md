@@ -3,10 +3,10 @@
 Magnets on the fingers, one magnetometer in the palm: can a model read the hand? Everything below is simulated unless it says recorded. Error is in finger flexion, 0 open to 1 closed; always guessing the average hand scores .27.
 
 ```chart
-{"type":"bars","title":"One palm, aligned rings","unit":"median flexion error, new hands","series":[""],"rows":[["one sensor, 1 600 sessions",0.117],["two sensors, 1 600 sessions",0.1],["bet 1: one sensor, 6 400",0.104],["bet 2: real puck, any set-up",0.142],["bet 3: the same, firmware fixed",0.132],["bet 4: the same, trained twice as long",0.117],["bet 5: twice the hands",0.114]]}
+{"type":"lines","title":"All five fingers right at once","x":"bet","y":"% of readings with every finger within .2","min":0,"max":60,"dots":true,"names":["1st","1","2","3","4","5","6","7","8","9","10","11","12","13","14"],"series":[{"name":"named poses","slot":1,"points":[[0,13.0],[1,12.7],[2,8.7],[3,9.0],[4,10.0],[5,11.6],[6,12.3],[7,13.6],[8,10.4],[9,12.1],[10,18.1],[11,19.6],[12,20.7],[14,52.1]],"aside":[[13,36.5]]},{"name":"ordinary movement","slot":2,"points":[[0,15.2],[1,19.3],[2,18.5],[3,20.0],[4,25.2],[5,28.2],[6,24.3],[7,23.1],[8,15.6],[9,22.3],[10,32.1],[11,40.1],[12,38.1],[14,51.3]],"aside":[[13,52.2]]},{"name":"22 hard hands","slot":3,"points":[[0,0.1],[1,0.1],[2,0.1],[3,0.0],[4,0.1],[5,0.1],[6,0.9],[7,0.3],[8,0.4],[9,1.0],[10,0.9],[11,4.6],[12,3.7],[14,18.7]],"aside":[[13,5.7]]}]}
 ```
 
-The first three bars and the last four use different tests: the last four add the real puck, any Earth field, nearby metal, walking and an upside-down puck.
+Every model on the same sessions, with today's device. Hollow: told the exact set-up, a measurement. [All four measures, bet by bet](/simcap/a/model-history.md).
 
 - **With the puck always in one place, the whole hand is right in half the readings.** All five fingers within .2 at once: 52 % on the named poses and 51 % in ordinary movement, where the model before it got 20 % and 40 % ([bet 14](/simcap/a/2026-12-26-fixed-place-model-v1.md)). It holds on hands of other sizes and proportions. That model is in the scene.
 - **On harder hands it is right in one reading in five.** 22 hands kept sealed until the end, with neighbouring fingers bent differently: 19 %, against 4.5 % before. One sensor hardly tells some of them apart.
