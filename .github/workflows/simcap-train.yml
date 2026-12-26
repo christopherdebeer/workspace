@@ -41,7 +41,9 @@ jobs:
         continue-on-error: true
         run: |
           pip install -q numpy matplotlib
-          for d in simcap-out/*/; do python cells/lab/devtools/simcap-built-plot.py "$d"; python cells/lab/devtools/simcap-built-score.py "$d" "$d/report.json" | tee -a "$GITHUB_STEP_SUMMARY"; done
+          for d in $(find simcap-out -name summary.json -printf '%h\n' | sort); do      # a job with branches has a folder for each
+            ls "$d"/*-seed*.sessions.json > /dev/null 2>&1 || continue
+            python cells/lab/devtools/simcap-built-plot.py "$d"; python cells/lab/devtools/simcap-built-score.py "$d" "$d/report.json" | tee -a "$GITHUB_STEP_SUMMARY"; done
       - if: always() && steps.token.outputs.ready
         uses: actions/upload-artifact@v4
         with: {name: simcap-models, path: simcap-out, if-no-files-found: ignore}

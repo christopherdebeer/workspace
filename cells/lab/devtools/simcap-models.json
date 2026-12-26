@@ -1,0 +1,363 @@
+{
+ "volume": "simcap-data",
+ "root": "models",
+ "fetch": [],
+ "models": [
+  {
+   "run": "timing-l4-2",
+   "bet": "",
+   "made": "2026-12-23T11:32:10Z",
+   "artifact": 17655749809,
+   "workflow_run": 51320810112,
+   "commit": "80d78a5e",
+   "sessions": 400,
+   "passes": 5,
+   "files": {
+    "aligned-1s": {
+     "bytes": 1891449,
+     "sha256": "1c4c07bd888fa85e952d80d7ac65ec8cc18e128a222526096467fbcf13d72d18"
+    }
+   }
+  },
+  {
+   "run": "built-v1-r2",
+   "bet": "first run",
+   "made": "2026-12-23T11:59:35Z",
+   "artifact": 17658993212,
+   "workflow_run": 51322711305,
+   "commit": "da5622f1",
+   "sessions": 1600,
+   "passes": 80,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 1891645,
+     "sha256": "e83a18582df995b1b9476fb13536b6708f3d1a9e3b3248b883eefae60729ea70"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 1891645,
+     "sha256": "8bc05a7b76ec07977caa93ba7fb085c6b45fa485ee20527d38a49ff8ec9e26bf"
+    },
+    "aligned-1s-seed3": {
+     "bytes": 1891645,
+     "sha256": "4b6c9fed20e5871ded20fbcb615f49a4e9e6a9e55b726c373079fcc1e52cd394"
+    },
+    "aligned-2s-seed1": {
+     "bytes": 1893181,
+     "sha256": "cfb481bbbb6c7be8c75c0eb4ebb2298c093ff70ff1358e7b1db63a6f0411cb02"
+    },
+    "aligned-2s-seed2": {
+     "bytes": 1893181,
+     "sha256": "0553d173e96ce3a2881ea02d52e9c04cc65990af3d676a70955321d991861d2c"
+    },
+    "aligned-2s-seed3": {
+     "bytes": 1893181,
+     "sha256": "c0cbd25fca2c7ef8d0058abdf2a269bcb85d222f454675dfd6e47e72f4e64d0a"
+    },
+    "random-1s-seed1": {
+     "bytes": 1891559,
+     "sha256": "bf2df7967614770b803387d6bcf39bf3d4c17e64bf8355f1e53f1fa7ae1213e5"
+    },
+    "random-1s-seed2": {
+     "bytes": 1891559,
+     "sha256": "df0ae3445bdf3995bac0e6354803af859e5f8de84c3acfc88acda2a317686579"
+    },
+    "random-1s-seed3": {
+     "bytes": 1891559,
+     "sha256": "863880b2c56ab1afa88ea1b1e2742d1b387ec199309881b95fad0b6bb9ecb4b9"
+    },
+    "random-2s-seed1": {
+     "bytes": 1893095,
+     "sha256": "453d01befd10928da0c3404a62a90c628d42280f791de34e31c13118ea4c75a2"
+    },
+    "random-2s-seed2": {
+     "bytes": 1893095,
+     "sha256": "06b31ba1184e0993dd0b5ca3aa817d8a07a243d97d66df95a0c45f35c69bf732"
+    },
+    "random-2s-seed3": {
+     "bytes": 1893095,
+     "sha256": "3d79e80c13334064af96b4578c26cf2a5c503517cd614c8546c2f87486d4aa58"
+    }
+   }
+  },
+  {
+   "run": "variety-v1-r2",
+   "bet": "bet 1",
+   "made": "2026-12-23T13:00:11Z",
+   "artifact": 17664841669,
+   "workflow_run": 51335973531,
+   "commit": "da054353",
+   "sessions": 6400,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 1891645,
+     "sha256": "45589ff709281092911d4906e05b4f3dc76666f789520693098bcf38d4cf8fe6"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 1891645,
+     "sha256": "37ba8ea267bec57bb2af09c899f4d484b4c8141bebcb13c686dafd70192b6d07"
+    }
+   }
+  },
+  {
+   "run": "setups-v1",
+   "bet": "bet 2",
+   "made": "2026-12-23T13:42:19Z",
+   "artifact": 17666664442,
+   "workflow_run": 51343534738,
+   "commit": "0965fa9e",
+   "sessions": 6400,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 1891645,
+     "sha256": "d9fa66d9f2517e9f7f7da71623009682a893f3ecb2f699a4f4d54e34fcfbeedc"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 1891645,
+     "sha256": "dbd7485cab2a3ae5d9b95774c30278c36754aeb216d3dabf2e1d1e14bea3b53d"
+    }
+   }
+  },
+  {
+   "run": "setups-nostalls-v1",
+   "bet": "bet 3",
+   "made": "2026-12-23T14:30:02Z",
+   "artifact": 17672807233,
+   "workflow_run": 51353796128,
+   "commit": "4e933428",
+   "sessions": 6400,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 1891645,
+     "sha256": "cb283eb4c7f21c679d8ba5b231427c96bac4aa1a4e005b1e13898efc7f0645dc"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 1891645,
+     "sha256": "27fd6a73733ceea88a65af5de45cc9e25263a5a94e63f95eb1002b89c9e21a71"
+    }
+   }
+  },
+  {
+   "run": "setups-nostalls-long-v1",
+   "bet": "bet 4",
+   "made": "2026-12-23T15:57:28Z",
+   "artifact": 17680801337,
+   "workflow_run": 51373233219,
+   "commit": "1679f272",
+   "sessions": 6400,
+   "passes": 40,
+   "files": {
+    "aligned-1s-seed2": {
+     "bytes": 1891645,
+     "sha256": "1e89721d53e25d4dfe8f711c2be8575351846f87a596794a7017e4c2fe851736"
+    },
+    "aligned-1s-seed1": {
+     "bytes": 1891645,
+     "sha256": "ab010df3357966bd452ac7939d282a06de8cc8fd495aa75d421c357d8df2526f"
+    }
+   }
+  },
+  {
+   "run": "setups-nudge-12800-v1",
+   "bet": "bet 5",
+   "made": "2026-12-23T16:54:45Z",
+   "artifact": 17684903327,
+   "workflow_run": 51382583146,
+   "commit": "3ab0e1a6",
+   "sessions": 12800,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 1891645,
+     "sha256": "26a22678b64145140d88c2d8655bbca334dd4845d94f8431c8529bfe239f3621"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 1891645,
+     "sha256": "c875e17e0c8eff24c70ed8450b2563de22af5fb530ed23d2a8aceac22a4d57d4"
+    }
+   }
+  },
+  {
+   "run": "setups-wide-12800-v1",
+   "bet": "bet 6",
+   "made": "2026-12-23T18:01:41Z",
+   "artifact": 17690124508,
+   "workflow_run": 51395071022,
+   "commit": "9e2574cb",
+   "sessions": 12800,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed2": {
+     "bytes": 1891645,
+     "sha256": "734b823b8aa6c039b59f631507deb58e649310cd6e2048949a967d71d522087c"
+    },
+    "aligned-1s-seed1": {
+     "bytes": 1891645,
+     "sha256": "a59d536edea1578857c1bf231a3404b0bc68d619ad0c14cbf324f1172323c84e"
+    }
+   }
+  },
+  {
+   "run": "worn-broad-long-v1",
+   "bet": "bet 7",
+   "made": "2026-12-23T19:26:59Z",
+   "artifact": 17698614019,
+   "workflow_run": 51411224599,
+   "commit": "1a98e88c",
+   "sessions": 12800,
+   "passes": 40,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 1891645,
+     "sha256": "75430d9505dbb89cd6e6d638fc9b38222227bd91195c3ee3fcba423de528ddf0"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 1891645,
+     "sha256": "bb9f5a7a8536d7d255d11a4beeb3a1c75f192852b39fc6e640bfda893e1f719f"
+    }
+   }
+  },
+  {
+   "run": "worn-broad-384-v1",
+   "bet": "bet 8",
+   "made": "2026-12-23T19:58:37Z",
+   "artifact": 17702655047,
+   "workflow_run": 51421733981,
+   "commit": "8baf6178",
+   "sessions": 12800,
+   "passes": 40,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324541,
+     "sha256": "06f85b1fbba154e591e5823b614e67d1793c262f2452042e9814dae10c0d142b"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324541,
+     "sha256": "dfe95a0d1b4e8498339ce2dc3108f14684ca3b1f0b4c917d611f8f78663fca18"
+    }
+   }
+  },
+  {
+   "run": "worn-broad-384-lr002-v1",
+   "bet": "bet 9",
+   "made": "2026-12-23T23:47:14Z",
+   "artifact": 17719965244,
+   "workflow_run": 51464052306,
+   "commit": "7e32e194",
+   "sessions": 12800,
+   "passes": 40,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324541,
+     "sha256": "8963368f8af312bae561ec6c3974b3cf3cc444e557124e7ad0689ab43dbad0e9"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324541,
+     "sha256": "d39db622539b1e9a6c3b815e41928bab29a18d98feb1ce400011179cc36cc542"
+    }
+   }
+  },
+  {
+   "run": "worn-broad-384-51200-v1",
+   "bet": "bet 10",
+   "made": "2026-12-24T01:18:52Z",
+   "artifact": 17724658232,
+   "workflow_run": 51470109260,
+   "commit": "683346d7",
+   "sessions": 51200,
+   "passes": 10,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324541,
+     "sha256": "248e080f74052ecdfd1c1c27e1bd9280d4accd7ba2858fd792efd08fcf8cce22"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324541,
+     "sha256": "815a2c90fa073c18000995cfc935d225e6739113ac8677cadb1a497bc1928620"
+    }
+   }
+  },
+  {
+   "run": "worn-broad-384-51200-long-v1",
+   "bet": "bet 11",
+   "made": "2026-12-24T02:00:18Z",
+   "artifact": 17726114799,
+   "workflow_run": 51482754253,
+   "commit": "10b3f8ee",
+   "sessions": 51200,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324541,
+     "sha256": "551913270fb2606598f46eecd4d5131da84082ce2b8348fe48e4ee9613a704d6"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324541,
+     "sha256": "e2c0e322f6deb646a444d1dd408e5cf67ac8d704324aceb70d3743d70cf216d5"
+    }
+   }
+  },
+  {
+   "run": "worn-broad-384-51200-beta-v1",
+   "bet": "bet 12",
+   "made": "2026-12-24T02:36:13Z",
+   "artifact": 17728709127,
+   "workflow_run": 51488106316,
+   "commit": "c16d584d",
+   "sessions": 51200,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324541,
+     "sha256": "c68dee2bedf39ea9eaba12c2373aaea1f6d917883687b7ab683c75c721c61164"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324541,
+     "sha256": "a44ea64b6fa53265c8ce1b77652a0b953e8b7668f5d2e3ee37f43ce19cdf3421"
+    }
+   }
+  },
+  {
+   "run": "worn-broad-384-51200-told-v1",
+   "bet": "bet 13",
+   "made": "2026-12-24T03:11:48Z",
+   "artifact": 17732755728,
+   "workflow_run": 51493473038,
+   "commit": "b540f75f",
+   "sessions": 51200,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6353725,
+     "sha256": "bde09a21b33241e9b8519794eb6898c634a68f6d70e0c6daf637f2c470a0bf73"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6353725,
+     "sha256": "2d43968ab15356e700633c5378dc88cc4b04f0371587f21d514cd0de040a6ff0"
+    }
+   }
+  },
+  {
+   "run": "fixed-place-384-51200-v1",
+   "bet": "bet 14",
+   "made": "2026-12-26T13:11:15Z",
+   "artifact": 17913683010,
+   "workflow_run": 51945355846,
+   "commit": "f8189ccb",
+   "sessions": 51200,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324541,
+     "sha256": "c8e5821371114585da8ab649ac62512cb96ecaf7b471c8e9359271e0a3fec10e"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324541,
+     "sha256": "d31620c281062c56fea85a6cc674694b4b1946fddc749d3f0883940df832ecae"
+    }
+   }
+  }
+ ]
+}
