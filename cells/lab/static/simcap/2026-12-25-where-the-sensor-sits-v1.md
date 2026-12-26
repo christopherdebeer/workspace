@@ -45,6 +45,6 @@ The fit that read most random hands right sits on the other side. It reads the l
 ## Limits
 Simulated, one hand size. The winner lies at the edge of what was allowed (puck 16 mm towards the index, upside down, under the strap), and nothing says it is comfortable or clear of the thumb. Fits differ in many ways at once, though position explains most. The trained model's split is by chance placement, not a separate test of the winning fit.
 
-Decision: PROPOSED. A model trained only for an index-side pocket, which also fixes the puck's turn. Waits for the owner.
+Decision: PROPOSED. A model trained only for an index-side pocket, which also fixes the puck's turn. Superseded on 26 December: the owner keeps [the original puck at one place](/simcap/a/2026-12-26-fixed-place-v1.md).
 
 Repeat: `devtools/simcap-fit-search.mjs`.

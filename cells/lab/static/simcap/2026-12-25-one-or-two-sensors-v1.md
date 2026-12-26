@@ -30,6 +30,6 @@ Five designs, the same 24 ring fits and the same 6 000 random deliberate hands f
 ## Limits
 Simulated. A look-up on a still hand is neither a floor nor a ceiling for a trained model, which also sees movement. Magnets come within 7 mm of the bare chip in 2 % of hands (up to 27 % in one fit); those count as wrong. The named poses have steered earlier choices.
 
-Decision: PROPOSED. [Bet 14](/simcap/a/2026-12-23-general-model-plan.md): the index-side pocket trained on hands of any size, with one sensor and with two. Waits for the owner.
+Decision: PROPOSED. [Bet 14](/simcap/a/2026-12-23-general-model-plan.md): the index-side pocket trained on hands of any size, with one sensor and with two. Superseded on 26 December: the owner keeps [the original puck at one place](/simcap/a/2026-12-26-fixed-place-v1.md).
 
 Repeat: `devtools/simcap-designs.mjs`.

@@ -11,13 +11,22 @@ import {earthFrom, rotation, apply, imuTrack, attitudeFilter} from './imu.mjs';
 
 export const HZ=25, NIN=10, NOUT=39;
 export const SETUPS=['earth','metal','place','flip','motion'];
+// A fixed place for the owner's puck on its strap, cover out: its middle (x, y mm on the usual hand) and which way the chip lies from the middle, in degrees
+// from the little finger's side towards the fingertips. The strap climbs 24° towards the thumb, so 155.8 is along the strap to the thumb. A chip on the
+// strap's own line also suits the other hand: the strap put on end for end brings it to the thumb's side again (2026-12-26).
+// strap: the one to train on (bet 14), 4 mm towards the thumb and held only as well as the look-up needs, to 4 mm and 20°.
+export const PLACES={strap:{x:-4, y:45, chip:155.8, mm:4, turn:20}, thumbward:{x:0, y:45, chip:155.8}, thumbward8:{x:-8, y:45, chip:155.8}, littleward:{x:0, y:45, chip:-24.2}, wristward:{x:0, y:45, chip:245.8}};
+/** how far a fixed place still varies, unless it says otherwise: ± mm along the palm, ± ° of turn, up to ° of tilt, and 0 to 2 mm off the palm */
+export const PLACE_SLOP={mm:2, turn:10, tilt:5, lift:.002};
 /** options: polarity 'current'|'aligned'|'random'; puck ''|'real'|'uncorrected'; setup, without: lists; seat ''|'pose'|'unrelated'
  *  with seatMap, SEAT_MAPS of seat-maps.mjs; fit ''|'worn': rings turned 15° at most (not 45), up to 8 mm either way along the
  *  finger (not 4), and creeping up to 2 mm more over a minute, as the owner remembers them (2026-12-23); hand: {palm, fingers}, times
  *  the usual hand, or 'any' for a size of its own each session: .87 to 1.13, about a small woman's to a large man's, with fingers up
- *  to 5 % long or short for the palm. The device sits at the same place on the hand; puck and magnets keep their size (2026-12-25) */
-export function builtRig({polarity:POL='current', puck:REAL='', setup:SETUP=[], without:WITHOUT=[], seat:SEAT='', seatMap:SEATMAP=null, fit:FIT='', hand:HAND=null}={}){
+ *  to 5 % long or short for the palm. The device sits at the same place on the hand; puck and magnets keep their size (2026-12-25);
+ *  place: one of PLACES, the puck always there, within PLACE_SLOP, in place of any turn and centre (2026-12-26) */
+export function builtRig({polarity:POL='current', puck:REAL='', setup:SETUP=[], without:WITHOUT=[], seat:SEAT='', seatMap:SEATMAP=null, fit:FIT='', hand:HAND=null, place:PLACE=''}={}){
 const WORN=FIT==='worn'; if(FIT && !WORN) throw Error('fit: worn');
+if(PLACE && !(PLACES[PLACE] && REAL && !SETUP.includes('place') && !SETUP.includes('flip'))) throw Error(`place: one of ${Object.keys(PLACES)}, with a real puck and no place or flip in setup`);
 const no=k=>WITHOUT.includes(k), CELL=no('steel')?[[1,0,0],[0,1,0],[0,0,1]]:STEEL;
 // ---- the built device -------------------------------------------------------------------------------------------------
 const PUCK=REAL?{radius:PUCK_V21.radius, magnet:.003, top:PUCK_V21.height-PUCK_V21.chip.z}:{radius:.0175, magnet:.003, top:.009}, mv=(M,v)=>M.map(q=>q[0]*v[0]+q[1]*v[1]+q[2]*v[2]);
@@ -40,17 +49,21 @@ function builtSession(seed){
   s.rig={...s.rig, thumbRing:'distal'};
   const site=[u(.008), .045+u(.007), .030+u(.006)];
   const setup=setupOf(seed); site[0]+=setup.place[0]; site[1]+=setup.place[1];
+  const spot=PLACE&&{...PLACE_SLOP,...PLACES[PLACE]}, fixed=spot&&(q=>({u:[0,1,2].map(()=>2*q()-1), tilt:q(), lift:q()}))(rng(seed*141650939+21));      // its own draws: hand, rings and motion match the loose rig's
+  if(fixed){ site[0]=(spot.x+spot.mm*fixed.u[0])/1000; site[1]=(spot.y+spot.mm*fixed.u[1])/1000; }
   const hand=HAND==='any'?handOf(seed):HAND, big=hand?.palm??1;
   if(hand){ s.rig.hand=hand; s.mounts=s.mounts.map(m=>({...m, radius:m.radius*hand.fingers})); site.forEach((v,j)=>{ site[j]=v*big; }); }
   // device-from-hand: any spin about the palm's normal, up to 20° of tilt
-  const spin=2*Math.PI*r(), az=2*Math.PI*r(), til=20*Math.PI/180*Math.sqrt(r()), c=Math.cos(til), q=Math.sin(til), x=Math.cos(az), y=Math.sin(az);
+  let spin=2*Math.PI*r(), az=2*Math.PI*r(), til=20*Math.PI/180*Math.sqrt(r());
+  if(fixed){ spin=((spot.chip+spot.turn*fixed.u[2])*Math.PI/180-Math.atan2(PUCK_V21.chip.at[1],PUCK_V21.chip.at[0])+2*Math.PI)%(2*Math.PI); til=spot.tilt*Math.PI/180*Math.sqrt(fixed.tilt); }
+  const c=Math.cos(til), q=Math.sin(til), x=Math.cos(az), y=Math.sin(az);
   const T=[[c+x*x*(1-c),x*y*(1-c),y*q],[x*y*(1-c),c+y*y*(1-c),-x*q],[-y*q,x*q,c]], S=[[Math.cos(spin),Math.sin(spin),0],[-Math.sin(spin),Math.cos(spin),0],[0,0,1]];
   const D=S.map(a=>[0,1,2].map(j=>a[0]*T[0][j]+a[1]*T[1][j]+a[2]*T[2][j]));
   let extra={};
   if(REAL){                                                   // its own draws, so the hand, rings and rotation match the plain built rig
     const q=rng(seed*32452843+5), n=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,q())))*Math.cos(2*Math.PI*q()), [cx,cy]=no('offset')?[0,0]:PUCK_V21.chip.at;
     const e=[0,1,2].map(i=>[0,1,2].map(j=>(i===j)+(no('calibration')?0:.05)*n())), back=inv3(CELL);
-    const K=PUCK_V21, lift=.004*q(), z=setup.flip?PALM*big+K.height-K.chip.z:.0185*big+K.chip.z;
+    const K=PUCK_V21, lift=fixed?(q(),spot.lift*fixed.lift):.004*q(), z=setup.flip?PALM*big+K.height-K.chip.z:.0185*big+K.chip.z;
     extra={centre:[site[0],site[1],z+lift], top:setup.flip?K.chip.z+STRAP:PUCK.top, fix:e.map(row=>[0,1,2].map(j=>row[0]*back[0][j]+row[1]*back[1][j]+row[2]*back[2][j]))};
     extra.centre.forEach((v,j)=>{ site[j]=v+D[0][j]*cx+(setup.flip?-1:1)*D[1][j]*cy; });
   }
@@ -118,8 +131,8 @@ return {builtSession, stopAtPuck, seatPath, renderBuilt};
 /** a session as the lab shows it: the device as built, worn one way, no data stalls. `nudge`: the fingers
  *  move the puck. `script`: poses to visit (gestures.mjs) in place of random movement. Frames as singleFrames gives them, `per` of
  *  them for each 25 Hz sample the puck sends. */
-export function wornSession(seed, {coupling='natural', polarity='aligned', seconds=40, per=2, nudge=true, script=null, fit='', hand=null}={}){
-  const rig=builtRig({polarity, puck:'real', without:['stalls'], fit, hand, ...(nudge?{seat:'pose', seatMap:SEAT_MAPS}:{})}), s=rig.builtSession(seed); s.coupling=coupling; s.script=script;
+export function wornSession(seed, {coupling='natural', polarity='aligned', seconds=40, per=2, nudge=true, script=null, fit='', hand=null, place=''}={}){
+  const rig=builtRig({polarity, puck:'real', without:['stalls'], fit, hand, place, ...(nudge?{seat:'pose', seatMap:SEAT_MAPS}:{})}), s=rig.builtSession(seed); s.coupling=coupling; s.script=script;
   const {att, poses, r}=singleMotion(s, {seconds, hz:HZ}), P=rig.stopAtPuck(poses, s), ins=imuTrack(att, HZ, s.seed*31+5), c={...s.rig, mounts:s.mounts};
   const {X, valid}=rig.renderBuilt(s, P, c, att, ins, rng(s.seed*104729+13)), seat=nudge?rig.seatPath(P,s):null, R=attitudeFilter(ins, HZ, [att[0][0]+360*r()-180, att[0][1], att[0][2]]);
   const fr=P.flatMap((pose,k)=>{ const x=Array.from(X.subarray(k*NIN,(k+1)*NIN));

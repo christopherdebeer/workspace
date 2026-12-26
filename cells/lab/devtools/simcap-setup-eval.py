@@ -20,6 +20,8 @@ TESTS = {'plain': {}, 'puck': {'puck': 'real'}, **{k: {'puck': 'real', 'setup': 
          **{f'seat-{k}': {'puck': 'real', 'setup': 'all', 'without': 'stalls', 'seat': k} for k in ('pose', 'unrelated')},
          'wide': {'puck': 'real', 'setup': 'all', 'without': 'stalls', 'seat': 'pose', 'poses': 'wide'}}
 WORN = {**TESTS['seat-pose'], 'fit': 'worn', 'pace': 'wide'}; TESTS.update({'worn': WORN, 'broad': {**WORN, 'poses': 'linked'}})
+# the puck always at one place (2026-12-26), on the usual hand and on hands of any size
+FIXED = {**TESTS['broad'], 'setup': 'earth,metal,motion', 'place': 'strap'}; TESTS.update({'fixed': FIXED, 'fixed-any': {**FIXED, 'hand': 'any'}})
 if os.environ.get('TESTS'): TESTS = {k: TESTS[k] for k in os.environ['TESTS'].split(',')}
 
 def data(root, name, workers=4):
@@ -31,7 +33,7 @@ def data(root, name, workers=4):
 
 def vectors(name, ses):
     """the exact set-up of each session, for models that are told it"""
-    t = TESTS[name]; o = {'polarity': 'aligned', **{k: t.get(k, '') for k in ('puck', 'seat', 'fit')}, 'setup': ['earth', 'metal', 'place', 'flip', 'motion'] if t.get('setup') == 'all' else [q for q in t.get('setup', '').split(',') if q], 'without': [q for q in t.get('without', '').split(',') if q]}
+    t = TESTS[name]; o = {'polarity': 'aligned', **{k: t.get(k, '') for k in ('puck', 'seat', 'fit', 'place')}, 'hand': t.get('hand') or None, 'setup': ['earth', 'metal', 'place', 'flip', 'motion'] if t.get('setup') == 'all' else [q for q in t.get('setup', '').split(',') if q], 'without': [q for q in t.get('without', '').split(',') if q]}
     r = subprocess.run(['node', '--no-warnings', f'{HERE}/simcap-setup-vector.mjs'], input=json.dumps(dict(options=o, seeds=[s['seed'] for s in ses])).encode(), stdout=subprocess.PIPE, check=True); return np.frombuffer(r.stdout, '<f4').reshape(len(ses), -1)
 
 def predict(path, X, C=None):

@@ -56,7 +56,7 @@ RIG_NOISE = float(os.environ.get('SIMCAP_RIG_NOISE', '.5'))
 TELL = os.environ.get('SIMCAP_TELL', '') == 'setup'; NTELL = 57 if TELL else 0; NIN += NTELL
 def setup_vectors(meta, seeds):
     import subprocess
-    o = {k: meta.get(k, d) for k, d in (('polarity', 'aligned'), ('puck', ''), ('setup', []), ('without', []), ('seat', ''), ('fit', ''))}
+    o = {k: meta.get(k, d) for k, d in (('polarity', 'aligned'), ('puck', ''), ('setup', []), ('without', []), ('seat', ''), ('fit', ''), ('place', ''), ('hand', None))}
     r = subprocess.run(['node', '--no-warnings', os.path.join(os.environ.get('SIMCAP_DEVTOOLS') or os.path.dirname(os.path.abspath(sys.argv[0])), 'simcap-setup-vector.mjs')], input=json.dumps(dict(options=o, seeds=seeds)).encode(), stdout=subprocess.PIPE, check=True)
     return np.frombuffer(r.stdout, '<f4').reshape(len(seeds), NTELL).copy()
 def told(Z, C):

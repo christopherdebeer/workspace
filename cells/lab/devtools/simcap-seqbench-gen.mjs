@@ -65,12 +65,16 @@ const SEATMAP=SEAT?SEAT_MAPS:null;
 //   SIMCAP_FIT=worn (2026-12-23, built rig): how the owner remembers the rings: little turning, more shift along the finger, slow creep
 //     (client/simcap/built.mjs).
 //   SIMCAP_PACE=wide (2026-12-23): finger movements from .1 to 4 s, each session with its own tempo, and holds from under .1 to 6 s.
+//   SIMCAP_PLACE=<one of PLACES in client/simcap/built.mjs> (2026-12-26, with SIMCAP_PUCK=real): the puck always at that place and turned that way, give or take a
+//     little, in place of any turn within centimetres. Not with place or flip in SIMCAP_SETUP.  SIMCAP_HAND=any: a hand size of its own each session.
+const PLACE=process.env.SIMCAP_PLACE||'', HAND=process.env.SIMCAP_HAND||'';
+if(PLACE && REAL!=='real') throw Error('SIMCAP_PLACE needs SIMCAP_PUCK=real'); if(HAND && !(HAND==='any' && BUILT)) throw Error('SIMCAP_HAND: any, with SIMCAP_RIG=built');
 const POSES=process.env.SIMCAP_POSES||'', FIT=process.env.SIMCAP_FIT||'', PACE=process.env.SIMCAP_PACE||'';
 if(POSES && (!['wide','linked'].includes(POSES) || !BUILT)) throw Error('SIMCAP_POSES: wide or linked, with SIMCAP_RIG=built');
 if(FIT && !(FIT==='worn' && BUILT)) throw Error('SIMCAP_FIT: worn, with SIMCAP_RIG=built');
 if(PACE && PACE!=='wide') throw Error('SIMCAP_PACE: wide');
 if(POL==='random' && !BUILT) throw Error('SIMCAP_POLARITY=random needs SIMCAP_RIG=built');
-export const {builtSession, stopAtPuck, seatPath, renderBuilt}=builtRig({polarity:POL, puck:REAL, setup:SETUP, without:WITHOUT, seat:SEAT, seatMap:SEATMAP, fit:FIT});   // client/simcap/built.mjs
+export const {builtSession, stopAtPuck, seatPath, renderBuilt}=builtRig({polarity:POL, puck:REAL, setup:SETUP, without:WITHOUT, seat:SEAT, seatMap:SEATMAP, fit:FIT, place:PLACE, hand:HAND||null});   // client/simcap/built.mjs
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
 const all=JSON.parse(readFileSync(new URL('./data/hand-prior-kinmus.json', import.meta.url),'utf8')).poses;
 // KIN-MUS poses: even samples for train/val, odd for test (the same subjects; the poses themselves are disjoint)
@@ -184,5 +188,5 @@ const tag=`${SPLIT}-${String(first).padStart(4,'0')}`;
 writeFileSync(`${OUT}/${tag}.X.f32`, cat(Xs)); writeFileSync(`${OUT}/${tag}.Y.f32`, cat(Ys)); writeFileSync(`${OUT}/${tag}.valid.u8`, cat(Vs));
 if(Rf.length) writeFileSync(`${OUT}/${tag}.ref14.f32`, cat(Rf));
 if(Bn.length){ writeFileSync(`${OUT}/${tag}.b3nominal.f32`, cat(Bn)); writeFileSync(`${OUT}/${tag}.b3exact.f32`, cat(Be)); }
-writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), ...(REAL?{puck:REAL}:{}), ...(SETUP.length?{setup:SETUP}:{}), ...(WITHOUT.length?{without:WITHOUT}:{}), ...(SEAT?{seat:SEAT}:{}), ...(POSES?{poses:POSES}:{}), ...(FIT?{fit:FIT}:{}), ...(PACE?{pace:PACE}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
+writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({split:SPLIT, polarity:POL, ...(BUILT?{rig:'built'}:{}), ...(REAL?{puck:REAL}:{}), ...(SETUP.length?{setup:SETUP}:{}), ...(WITHOUT.length?{without:WITHOUT}:{}), ...(SEAT?{seat:SEAT}:{}), ...(PLACE?{place:PLACE}:{}), ...(HAND?{hand:HAND}:{}), ...(POSES?{poses:POSES}:{}), ...(FIT?{fit:FIT}:{}), ...(PACE?{pace:PACE}:{}), first, count, hz:HZ, nin:NIN, nout:NOUT, seconds:SEC, families:FAMILIES, vocab:VOCAB, sessions:meta, seconds_taken:(Date.now()-t0)/1000}));
 console.log(tag, count, 'sessions', ((Date.now()-t0)/1000).toFixed(1)+'s');

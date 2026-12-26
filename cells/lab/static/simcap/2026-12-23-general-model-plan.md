@@ -303,16 +303,17 @@ After bet 13 the paid runs stop until the owner is back, whatever it shows.
 
 **Result: C .088, D .071, better by .058 and .027** ([note](/simcap/a/2026-12-24-told-the-setup-v1.md)). First row. It is about 40 % of the error on named poses, not most of it as that row says, and nearly all the weight is on how the puck is turned, not on the rings.
 
-## Draft for bet 14: one pocket, any hand, one sensor or two
-Rewritten on 25 December, after the free checks below. The earlier draft told bet 11 how the puck was turned. A model told its set-up fails on other hand sizes, and a pocket that is always the same does not need telling.
+## Draft for bet 14: the original puck, always in one place
+Rewritten on 26 December. The owner keeps the original puck on its strap, cover out, and takes it that its place can be fixed. The upside-down pocket on the index side is dropped, and so are the two models with a second sensor. [Free check](/simcap/a/2026-12-26-fixed-place-v1.md).
 
-- **Device:** the puck in a pocket on the index side, upside down under the strap, turned to within 10° and placed to within 2 mm. Rings as worn. Hands of any size. Everything else as in bet 11: Earth, metal, walking, fingers that nudge the puck.
-- **Run:** bet 11's network, training and number of sessions, told nothing. Two models with the puck's sensor alone, and two that also get a bare chip under the strap on the little-finger side, from the same sessions. About $2.80, total about $16.70 of $20.
-- **Prediction, all five fingers right on the named poses, any hand size:** one sensor 25 to 30 % (bet 11: 17 %), two sensors 35 to 45 %.
-- **Marks:** the pocket works if one sensor reaches 25 % and ordinary movement stays at 34 % or better (bet 11: 36 %). The second sensor matters if it adds 10 points or more to both.
-- **Then** the sealed test is opened once, for the one-sensor model and its yardstick.
-- **If the pocket fails:** one magnetic sensor is close to its limit for whole hands, and a signal of each finger's own (light, touch) or a second chip is the next question, not more training.
-- Not started; it waits for the owner.
+- **Device:** middle of the puck 4 mm towards the thumb from the middle of the palm, sensor on the strap's line on the thumb's side. Held to 4 mm, 20° of turn and 5° of tilt. Rings as worn. Hands of any size. Everything else as in bet 11: Earth, metal, walking, fingers that nudge the puck.
+- **Run:** bet 11's network, training and number of sessions, one sensor, told nothing, two seeds. About $1.40, total about $15.30 of $20.
+- **To beat:** bet 11 with the puck at this place, 19.6 % of named poses and 40.1 % of ordinary movement with all five fingers right.
+- **Prediction, usual hand:** 27 to 34 % of named poses, 42 to 48 % of ordinary movement.
+- **It works if** named poses reach 28 %, ordinary movement reaches 43 %, and hands 12 % smaller or larger lose no more than 4 points.
+- **Then** the sealed test is opened once, the model goes in the scene, and a right hand is added by mirroring.
+- **If it fails,** not knowing the puck's place was not what held one sensor back. A second sensor or a signal of each finger's own is the next question, not more training.
+- Ready (`place: strap`, `hand: any` in the job); not started; it waits for the owner.
 
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
