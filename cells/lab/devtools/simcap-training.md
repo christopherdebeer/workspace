@@ -107,7 +107,7 @@ The One sensor scene simulates the device with the same code as the training dat
 3. Set `GATE.worn` in `client/simcap/single-stage.mjs` to the model's median and 98.6 % stated uncertainty on its own test data.
 
 ## Getting the data to the GPU
-A GPU can be very slow to read files on Modal's volume, about 11 MB/s. All 19 training runs that read data, and the reader tried on 27 December:
+A GPU can be very slow to read files on Modal's volume, about 11 MB/s. The 17 runs with 6 400 sessions or more (the first two, smaller, are left out):
 
 | Sessions | Files | Loading on the GPU |
 |---|---|---|
