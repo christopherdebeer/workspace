@@ -2,6 +2,8 @@
 
 27 December 2026 · @c15r/lab · Claude (Claude Code session). SYNTHETIC_EXECUTED. Asked for by the owner. A living page: each new bet adds a point. [Numbers](/simcap/a/model-history.json).
 
+**For one score on one wider test, see [the review](/simcap/a/2026-12-27-review-v1.md).** There the current model gets 44 %, against 66 % on the named poses here.
+
 **The whole hand hardly improved for nine bets, then went from 12 % to 66 % in six.** The average error hid this. From bet 1 to bet 9 it fell by almost a third on the named poses, while the share of readings with all five fingers right stayed between 9 and 14 %.
 
 Every model here read the same sessions: today's device with the puck at its fixed place, two trained models a bet, 16 sessions a test. Right means within .2 of the true bend, where 0 is open and 1 closed.

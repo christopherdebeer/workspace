@@ -123,3 +123,9 @@ A GPU can be very slow to read files on Modal's volume, about 11 MB/s. The 17 ru
 - **It is mostly where the machine is.** Runs now print it. On the third try 113 of the 160 pieces were read in Azure's US east at 17 MB/s each and one in Amazon's at 33, but Google's US east gave 5 MB/s, and the west coast, Europe and Asia 0 to 6. The GPUs were in Google's US east. Modal's documentation says nothing about where a volume is kept.
 - **So the GPU no longer reads the volume.** `simcap-modal.py` has up to 80 cheap machines read a piece each and hand it to the GPU's own disk. It rehearses first without a GPU, and stops there if reading takes over 2 minutes. A GPU gives up after 4 minutes of waiting. `simcap-modal.test.py` runs the whole job on this machine, and the files and the model are the same, bit for bit.
 - **It works** (27 December, 51 200 sessions, 12 890 files, 16.2 GB): the rehearsal took 92 s, the two GPUs had their files after 135 and 155 s, and loading them took 9.5 s more. Before, the same data took 22 minutes.
+
+## Reporting a run (from 27 December)
+1. **One score first:** the share of readings with all five fingers within .2, on the 240 mixed sessions (`simcap-review.py score`). Named poses, hard hands and gestures explain it.
+2. **Curves:** loss, error and score pass by pass, on trained and on new hands, back to the first pass from scratch (`simcap-review.py curves`).
+3. **If the loss changes,** log the old one as well, with the same parts on both sets of hands. Not in the trainer yet: `val_loss` leaves out the whole-hand part.
+4. **One change a run.**
