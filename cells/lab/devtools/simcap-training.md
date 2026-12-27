@@ -74,7 +74,7 @@ workflow's log, is kept in each model's JSON (`trainingLogs`) and is drawn in `c
 3. After changing `simcap-modal.py` or `simcap-built-run.py`, load them in a Python that has only `modal` installed. The
    machine that launches the run has no numpy or torch.
 
-Limits: 15 min per data shard, 2 h per GPU, no retries, 3 h for the workflow. A GPU gives up if its data takes over 10 minutes to load.
+Limits: 15 min per data shard, 2 h per GPU, no retries, 3 h for the workflow. A GPU gives up if its data takes over 3 minutes to load.
 
 ## Extend it
 - **New setting of an existing kind** (more sessions, seeds, epochs): a new job file. Nothing else.
@@ -107,4 +107,15 @@ The One sensor scene simulates the device with the same code as the training dat
 3. Set `GATE.worn` in `client/simcap/single-stage.mjs` to the model's median and 98.6 % stated uncertainty on its own test data.
 
 ## Reading new files is slow
-The first read of freshly made data from Modal's volume takes about 23 minutes for 51 200 sessions, at GPU prices, with either loader (bets 10 and 14: about $0.90 for two models). The second read takes 2 minutes. So since 26 December `simcap-modal.py` has a cheap CPU machine read new data through once before any GPU starts (`read_once`, a few cents). Tried on 27 December with files a run had read the day before: 198 s on the CPU machine, then 22 to 30 s on each GPU. Not yet tried on files never read.
+Files on Modal's volume are slow to read from a GPU for a while after they are made, about 11 MB/s. The pages of Modal's documentation read on 27 December (volumes, regions, preemption, data sets) do not mention it. What our runs show:
+
+| Sessions | Files made | Loading on the GPU |
+|---|---|---|
+| 51 200 | just before (bets 10, 14) | 1 320 to 1 385 s |
+| 12 800 | just before (bets 5, 6, 7) | 327 to 738 s |
+| 6 400 | just before (bets 1, 2, 3) | 149 to 361 s |
+| 6 400 to 51 200 | 43 min or more before (bets 4, 8, 9, 11, 12, 13, 15 step 1) | 5 to 33 s |
+
+- **It is their age, not whether they were read before.** In the first run, files other machines had read were still slow ten minutes after they were made. A cheap machine that read 51 200 sessions through in 66 s did not help the GPUs after it: both gave up after ten minutes (bet 15 step 2, first try, 27 December, about $.75 with the new data).
+- **So `simcap-modal.py` waits** 15 to 50 minutes after making new data, on GitHub's machine, with nothing running on Modal. Data made earlier starts at once.
+- **A GPU gives up after 3 minutes of loading.** The data stays, so the next try does not make it again.

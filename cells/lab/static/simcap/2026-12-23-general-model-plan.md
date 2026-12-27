@@ -385,7 +385,7 @@ The owner asked for better checkpoints, for going on from bet 14 instead of from
 
 **What came out of step 1** ([note](/simcap/a/2026-12-27-from-14-branches-v1.md)): both changes together win, ahead of the control on named poses (+10.2 points), ordinary movement (+2.7) and deliberate hands (+5.2). All five right: named 62 %, ordinary 54 %, hard hands 23 %. The control gained almost nothing over bet 14. The biggest misses grew a little on hard and deliberate hands.
 
-**Step 2, about $1.30** (`simcap-jobs/from-14-longer-v1.json`, launched 27 December with the owner's go-ahead): the winner goes on for 16 passes on 51 200 hands no run has seen. The first pass mark, named 57 % and ordinary 55 %, was written before step 1. Step 1 passed the first half of it and missed the second by half a point, so step 2 is held to more:
+**Step 2, about $1.30** (`simcap-jobs/from-14-longer-v1.json`, first tried 27 December with the owner's go-ahead; it stopped before any training, as files made just before are slow to load, and cost about $.75, mostly wasted GPU time and the new hands, which are kept): the winner goes on for 16 passes on 51 200 hands no run has seen. The first pass mark, named 57 % and ordinary 55 %, was written before step 1. Step 1 passed the first half of it and missed the second by half a point, so step 2 is held to more:
 
 - **Pass mark:** ahead of step 1's winner with an interval above zero on two of named poses, ordinary movement and deliberate hands, and below zero on none. In the worst tenth of readings of deliberate hands, the worst finger is no more than .75 out.
 - **Prediction:** named 65 %, ordinary 57 %, deliberate 28 % (from 62, 54 and 24).
