@@ -107,4 +107,4 @@ The One sensor scene simulates the device with the same code as the training dat
 3. Set `GATE.worn` in `client/simcap/single-stage.mjs` to the model's median and 98.6 % stated uncertainty on its own test data.
 
 ## Reading new files is slow
-The first read of freshly made data from Modal's volume takes about 23 minutes for 51 200 sessions, at GPU prices, with either loader (bets 10 and 14: about $0.90 for two models). The second read takes 2 minutes. So since 26 December `simcap-modal.py` has a cheap CPU machine read new data through once before any GPU starts (`read_once`, a few cents). Not yet tried on a real run.
+The first read of freshly made data from Modal's volume takes about 23 minutes for 51 200 sessions, at GPU prices, with either loader (bets 10 and 14: about $0.90 for two models). The second read takes 2 minutes. So since 26 December `simcap-modal.py` has a cheap CPU machine read new data through once before any GPU starts (`read_once`, a few cents). Tried on 27 December with files a run had read the day before: 198 s on the CPU machine, then 22 to 30 s on each GPU. Not yet tried on files never read.
