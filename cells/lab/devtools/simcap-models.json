@@ -2,22 +2,22 @@
  "volume": "simcap-data",
  "root": "models",
  "fetch": [
-  "from-14-branches-v1/aligned-1s-seed1/control/pass-01.pt",
-  "from-14-branches-v1/aligned-1s-seed1/control/pass-02.pt",
-  "from-14-branches-v1/aligned-1s-seed1/control/pass-03.pt",
-  "from-14-branches-v1/aligned-1s-seed1/control/pass-04.pt",
-  "from-14-branches-v1/aligned-1s-seed1/both/pass-01.pt",
-  "from-14-branches-v1/aligned-1s-seed1/both/pass-02.pt",
-  "from-14-branches-v1/aligned-1s-seed1/both/pass-03.pt",
-  "from-14-branches-v1/aligned-1s-seed1/both/pass-04.pt",
-  "from-14-branches-v1/aligned-1s-seed2/control/pass-01.pt",
-  "from-14-branches-v1/aligned-1s-seed2/control/pass-02.pt",
-  "from-14-branches-v1/aligned-1s-seed2/control/pass-03.pt",
-  "from-14-branches-v1/aligned-1s-seed2/control/pass-04.pt",
-  "from-14-branches-v1/aligned-1s-seed2/both/pass-01.pt",
-  "from-14-branches-v1/aligned-1s-seed2/both/pass-02.pt",
-  "from-14-branches-v1/aligned-1s-seed2/both/pass-03.pt",
-  "from-14-branches-v1/aligned-1s-seed2/both/pass-04.pt"
+  "from-14-longer-v1/aligned-1s-seed1/pass-02.pt",
+  "from-14-longer-v1/aligned-1s-seed1/pass-04.pt",
+  "from-14-longer-v1/aligned-1s-seed1/pass-06.pt",
+  "from-14-longer-v1/aligned-1s-seed1/pass-08.pt",
+  "from-14-longer-v1/aligned-1s-seed1/pass-10.pt",
+  "from-14-longer-v1/aligned-1s-seed1/pass-12.pt",
+  "from-14-longer-v1/aligned-1s-seed1/pass-14.pt",
+  "from-14-longer-v1/aligned-1s-seed1/pass-16.pt",
+  "from-14-longer-v1/aligned-1s-seed2/pass-02.pt",
+  "from-14-longer-v1/aligned-1s-seed2/pass-04.pt",
+  "from-14-longer-v1/aligned-1s-seed2/pass-06.pt",
+  "from-14-longer-v1/aligned-1s-seed2/pass-08.pt",
+  "from-14-longer-v1/aligned-1s-seed2/pass-10.pt",
+  "from-14-longer-v1/aligned-1s-seed2/pass-12.pt",
+  "from-14-longer-v1/aligned-1s-seed2/pass-14.pt",
+  "from-14-longer-v1/aligned-1s-seed2/pass-16.pt"
  ],
  "models": [
   {
@@ -425,6 +425,26 @@
     "aligned-1s-seed2/whole": {
      "bytes": 6324801,
      "sha256": "1917508d9dc62ba2c7a59d73864ed8b25f73476d2423749053bc9d9a7c9393ea"
+    }
+   }
+  },
+  {
+   "run": "from-14-longer-v1",
+   "bet": "bet 15, step 2",
+   "made": "2026-12-27T13:09:24Z",
+   "artifact": 17976839835,
+   "workflow_run": 52109846340,
+   "commit": "7a769aa4",
+   "sessions": 51200,
+   "passes": 16,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324541,
+     "sha256": "861ea214a0b2713bb34dd6bce34458a6509af35853ad7bdc82cf0a098cb99501"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324541,
+     "sha256": "03b0a1ba4f766dc001c1a56c3a4a563711c7402de491c65f84f6f3383122bed4"
     }
    }
   }

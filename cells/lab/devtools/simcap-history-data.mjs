@@ -16,7 +16,7 @@ import {writeFileSync} from 'node:fs';
 const [,, stem, set, a, b] = process.argv, H = process.env.HAND || '1', sealed = set === 'sealed', hard = set === 'hard' || sealed, hand = hard || H === 'own' ? 'own' : null, place = process.env.PLACE || '';
 const S = await import('./simcap-sealed.mjs'), {openSeal} = S, SEALED = sealed ? S.SEALED_2 : S.SEALED, FIRST_SEED = sealed ? S.FIRST_SEED_2 : S.FIRST_SEED;
 if (sealed && !process.env.OPEN) { console.error('The second sealed set stays shut until the next model is chosen: OPEN="why"'); process.exit(3); }
-if (hard) { if (+a < FIRST_SEED) throw Error(`seeds from ${FIRST_SEED}`); if (+a === FIRST_SEED) openSeal(process.env.MOVE || process.env.LOOSE ? 'other movement times or ring play' : 'every model so far, for the history plot', sealed ? 2 : 1); }
+if (hard) { if (+a < FIRST_SEED) throw Error(`seeds from ${FIRST_SEED}`); if (+a === FIRST_SEED) openSeal(process.env.MOVE || process.env.LOOSE ? 'other movement times or ring play' : process.env.WHAT || 'every model so far, for the history plot', sealed ? 2 : 1); }
 const MOVE = +(process.env.MOVE || .7), LOOSE = +(process.env.LOOSE || 1), ease = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
 function varied(seed, script, seconds) {
   const rig = builtRig({polarity: 'aligned', puck: 'real', without: ['stalls'], fit: 'worn', hand, place, seat: 'pose', seatMap: SEAT_MAPS}), s = rig.builtSession(seed); s.coupling = 'natural'; s.script = script;
