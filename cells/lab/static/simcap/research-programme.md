@@ -394,3 +394,5 @@ Decision: PROPOSED. Bet 4, twice the passes, is drafted in the [plan](/simcap/a/
 [Bet 13](/simcap/a/2026-12-24-told-the-setup-v1.md): told the exact set-up, the model scores .088 on named poses and .071 on ordinary movement. How the puck is turned matters most, and a strap could fix that. Bet 14 (told only the mount) is drafted and waits for the owner.
 
 [Bet 14](/simcap/a/2026-12-26-fixed-place-model-v1.md): the original puck at one place, many different hands. All five fingers right in 52 % of named-pose readings (bet 11: 20 %) and 51 % of ordinary movement (40 %). The sealed test, opened once: 19 % (4.5 %). In the scene. The hands left are ones a single reading hardly tells apart.
+
+[Bet 15](/simcap/a/2026-12-27-from-14-branches-v1.md), then [trained for longer](/simcap/a/2026-12-27-from-14-longer-v1.md): on from bet 14 with less weight on steadiness and a term for the whole hand. All five fingers right in 66 % of named-pose readings and 57 % of ordinary movement. No gain on the second sealed set (16 %). In the scene. It reads [common gestures](/simcap/a/2026-12-27-straight-or-curled-v1.md) well, and not every pattern of fingers.
