@@ -39,5 +39,11 @@
   "why": "bet 15 step 2 passed its mark (plan, 27 December); the one look at the second set",
   "what": "bet 14, step 1's winner and step 2's model, two seeds each, seeds 7100-7116",
   "set": 2
+ },
+ {
+  "when": "2026-12-27T14:43:34.708Z",
+  "why": "free checks after the scoring of 27 December",
+  "what": "the best guess from one still reading (simcap-ceiling, NEXT=1), and how often half-bent hands get a sure answer (simcap-patterns)",
+  "set": 2
  }
 ]

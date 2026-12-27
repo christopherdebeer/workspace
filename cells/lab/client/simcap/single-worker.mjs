@@ -12,7 +12,7 @@ export const HZ = 50, SECONDS = 40;
 export const MODEL_ASSETS = {
   current: '2026-12-18-seqbench-gru-wear-mac.json', // + + − + −: the 2026-12-17 strap recipe (scripted + real motion, half on the strap), trained longer with σ calibrated (2026-12-18 Mac training note)
   aligned: '2026-12-18-seqbench-gru-aligned.json',  // + + + + +: the same recipe and training with every ring's north axis the same way
-  worn: '2026-12-26-seqbench-gru-place.json',       // the device as built (built.mjs), rings as worn, palm side, all aligned, the puck always at PLACE: bet 14, seed 1, chosen on validation (2026-12-26 fixed-place-model note)
+  worn: '2026-12-27-seqbench-gru-longer.json',      // the device as built (built.mjs), rings as worn, palm side, all aligned, the puck always at PLACE: bet 15, the longer run, seed 2, chosen on validation (2026-12-27 from-14-longer note)
 };
 export const MODEL_ASSET = MODEL_ASSETS.current;
 export const PLACE = 'strap';                        // where the worn puck sits (PLACES in built.mjs): the worn model knows only this place

@@ -406,6 +406,8 @@ Reading any bend of any finger stays the goal. But many gestures come down to wh
 - **A risk to measure:** on half-bent hands the right answer is “not sure”. Prediction: 40 % get a sure answer all the same.
 - **If it passes,** the note names the patterns that work. **If not,** it names the ones that are mixed up.
 
+**What came out** ([note](/simcap/a/2026-12-27-straight-or-curled-v1.md)): it fails by this rule. 4 of 16 patterns, not 8, and with “not sure” it answers on 63 %, not 70 %. All four fingers are right in 84 % of readings, 78 % with the thumb, and 28 % of half-bent hands get a sure answer. A straight middle or ring finger beside a curled one is the usual mistake. Looked at afterwards: on the ten hands the named gestures use it is 95 % right, and 99 % when it may say “not sure” on a sixth of them.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 
