@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:113fdbb09f2b8f60895b1073eb7fc23256e9feb3b50bfa39316820032c9ca2d5",
-  "syncedAt": "2026-12-27T14:48:04.552Z",
+  "treeVersion": "tree:0e144d8a34d57ed51717a6caa716ab455dd039ebb068e56b11ff906d798fe0cc",
+  "syncedAt": "2026-12-27T14:51:28.537Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:0982c1569f226c7f9e01e1e5509a7413b9228cace8416384d6606e47aa400b4a",
@@ -4442,7 +4442,7 @@
     "static/simcap/2026-12-27-from-14-longer-v1.md": "sha256:cd735e36437a483084f37d2cf0767c257e08e1c8da6f6e9ea4e0bf8431103576",
     "static/simcap/2026-12-27-seqbench-gru-longer.json": "sha256:abc42c7e3cefe099b282fd02787c10741a27d44277bb043c1af9bcf5796c304f",
     "static/simcap/2026-12-27-straight-or-curled-v1.json": "sha256:646cf95ee285cb52ab83859784122e58f58d0b61414da48b1e181f7e75eba160",
-    "static/simcap/2026-12-27-straight-or-curled-v1.md": "sha256:39e0d1823e5622054346417ecdb4ac38b036010dd3a01cf581f24ce23b14d3dd",
+    "static/simcap/2026-12-27-straight-or-curled-v1.md": "sha256:934b4a57a978ffbcb82a8af54a3cc588eb186277874aded13063c2826759226a",
     "static/simcap/model-history.json": "sha256:5b8a3a28681753e6d98aea49609e7f2cd9e7d863a38b2fa4e68cbcaf9c973271",
     "static/simcap/model-history.md": "sha256:4b91dff66f6c0420b3e21b01cfde7f56cbb67f4c4ae977b39a69e3aeec57b0fb",
     "static/simcap/research-index.md": "sha256:8a49d80b7401651b00309bc360215f9e682eb37a75511db01ab85f0423341508",
