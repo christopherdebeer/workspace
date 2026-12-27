@@ -1,5 +1,5 @@
 {
- "name": "from-14-branches-v1",
+ "name": "from-14-longer-v1",
  "polarities": [
   "aligned"
  ],
@@ -12,10 +12,10 @@
   "test": 240
  },
  "seconds": 60,
- "epochs": 4,
+ "epochs": 16,
  "batch": 192,
  "lr": 0.001,
- "still_weight": 3,
+ "still_weight": 0.3,
  "seeds": [
   1,
   2
@@ -31,32 +31,10 @@
  "place": "strap",
  "hand": "own",
  "warm": 0.1,
- "from": "fixed-place-384-51200-v1/aligned-1s-seed{seed}/still.pt",
- "branches": [
-  {
-   "name": "control",
-   "why": "what four more passes give by themselves"
-  },
-  {
-   "name": "steady",
-   "why": "steady term from 3 to .3",
-   "still_weight": 0.3
-  },
-  {
-   "name": "whole",
-   "why": "a term for any finger more than .2 out, as strong as the bend term",
-   "whole": 15
-  },
-  {
-   "name": "both",
-   "why": "steady at .3 and the whole-hand term together",
-   "still_weight": 0.3,
-   "whole": 15
-  },
-  {
-   "name": "deliberate",
-   "why": "deliberate hands from 1/2 to 3/4, common poses from 1/6 to 1/20",
-   "mix": "wide=.75,random=.1,sparse=.1,structured=.05"
-  }
- ]
+ "from": "from-14-branches-v1/aligned-1s-seed{seed}/both/full-04.pt",
+ "first": {
+  "train": 51200
+ },
+ "whole": 15,
+ "pick": "all5"
 }
