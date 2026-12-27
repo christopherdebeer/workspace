@@ -369,7 +369,7 @@ The owner asked for better checkpoints, for going on from bet 14 instead of from
 
 **What came out** ([note](/simcap/a/2026-12-26-what-to-change-next-v1.md)): the whole-hand term is ahead of the control on every test (named +4.9 points, ordinary +2.1, hard +2.4). Less steady gains 2.5 on ordinary movement and nothing sure elsewhere. More deliberate hands gain nothing on deliberate hands. No branch is ruled out. The control lost 7 points of bet 14's on the named poses, so going on is not free.
 
-**Step 1, about $1.30** (`simcap-jobs/from-14-branches-v1.json`, not started): five branches from bet 14 on its own hands, four passes each, both models: control, steady .3, whole hand, those two together, more deliberate. Peak learning rate .001, a tenth of the run to reach it.
+**Step 1, about $1.30** (`simcap-jobs/from-14-branches-v1.json`, launched 27 December with the owner's go-ahead): five branches from bet 14 on its own hands, four passes each, both models: control, steady .3, whole hand, those two together, more deliberate. Peak learning rate .001, a tenth of the run to reach it.
 
 | All five right | Named | Ordinary |
 |---|---|---|

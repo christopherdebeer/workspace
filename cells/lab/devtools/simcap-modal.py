@@ -50,7 +50,7 @@ def train(job, pol, sensors, seed, key):          # memory: .68 MB a session, me
 def main(job: str, out: str = 'simcap-out'):
     r = runner(); j = json.load(open(job)); keys = {p: r.data_key(j, p) for p in j['polarities']}; d = pathlib.Path(out) / j['name']; d.mkdir(parents=True, exist_ok=True)
     took = list(generate.starmap([(s, keys[p]) for p in j['polarities'] for s in r.shards(j, p)])); print(f'data: {len(took)} shards, {sum(took):.0f} CPU s', flush=True)
-    if sum(took) > 60: print('read once:', list(read_once.map(keys.values())), 's', flush=True)      # only when some were made just now
+    print('read once:', list(read_once.map(keys.values())), 's', flush=True)      # always: a few cents at most, and how long files stay quick to read is not known
     rows, failed = [], 0
     for got in train.starmap([(j, p, n, s, keys[p]) for p, n, s in r.arms(j)], return_exceptions=True):
         if isinstance(got, BaseException): failed += 1; print('ARM FAILED', repr(got)[:500], flush=True); continue
