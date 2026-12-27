@@ -36,5 +36,6 @@
   "train": 51200
  },
  "whole": 15,
- "pick": "all5"
+ "pick": "all5",
+ "attempt": 2
 }
