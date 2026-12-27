@@ -4,6 +4,15 @@
 
 **Paused by the owner on 27 December** for [a review on one score](/simcap/a/2026-12-27-review-v1.md). No run starts until the way on is chosen. The goal is one sensor and the full hand. [The proposed next steps](/simcap/a/2026-12-27-training-mix-v1.md).
 
+## Two fixed tests, a map, and hands made on the fly (27 December, free, written before it ran)
+Approved by the owner, who also asked why the training hands are a fixed set at all, and not made as they are needed from rules and a seed; and said that real motion should look like something our rules could make, without narrowing the rules.
+- **Test *People*:** recorded motion of people no model has trained on: the six of KIN-MUS, and new people from Ninapro doing 40 set movements and grasps. Prediction for bet 15+: 32 % on the first (known), **28 %** on the new ones, where one fixed guess gets 15 %.
+- **Test *Every hand*:** all 243 patterns (each finger straight, part-way or curled) equally often, from any to any. Scored as the mean over patterns. Prediction: **25 %** for bet 15+, 20 % for bet 14, 9 % for bet 11.
+- **The map:** for each pattern, how often the best look-up is right on a still reading, the wearing known, hands spread evenly over the patterns. Prediction: **18 %** on average; 25 patterns at 50 % or more; 120 under 10 %. Bet 15+ beats the look-up on most patterns, as it also sees the movement.
+- **Reading the map:** a pattern the look-up gets right far more often than the model (15 points) is worth more training. One that both get wrong needs something other than training.
+- **Is real motion something our rules could make?** For each recorded 2-second clip, the distance to the nearest of our clips, against the distance to the nearest clip of *other people*. Covered means no further than 95 % of people are from each other. Prediction: today's rules cover **35 %** of recorded clips.
+- **Made on the fly:** training uses about 600 one-minute sessions a second; the present generator makes under 3 a second on one core. Prediction: written for the graphics card, the same simulator costs less than a tenth of the training time, and gives the same readings to within .1 µT.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
