@@ -396,6 +396,16 @@ The whole bet stays under $3.30.
 
 **What came out of step 2** ([note](/simcap/a/2026-12-27-from-14-longer-v1.md), third try, 27 December, about $1.10; the whole bet about $3.25): the pass mark is met. Named 66 %, ordinary 57 %, deliberate 27 %, each ahead of step 1's winner, and .74 in the worst tenth. **The sealed set does not count as a gain:** 16, 13 and 16 %, and the difference from bet 14 is +0.1 points (−3.2 to 3.3). Most of the second 22 hands have two or more fingers bent part-way. The best guess from one still reading gets 1 to 2 % of them, with a second sensor 15 %. So no more of the same training.
 
+## Free check: straight or curled? (27 December, written before it ran)
+Reading any bend of any finger stays the goal. But many gestures come down to which fingers are curled, and that decides what one sensor is good for today.
+
+**The test:** all 32 hands with each finger straight or curled and the thumb out or across the palm, 24 sessions of hands with their own proportions, a new version of each hand every time (`simcap-history-data.mjs`, set `patterns`, seeds from 7200). A finger counts as curled when the model puts it past halfway: .55, and .34 for the thumb, taken from the true bends only. The step 2 models, with bet 14 alongside.
+
+- **One sensor supports a set of gestures** if at least 8 of the 16 patterns of index to little are read right in 90 % of their readings, and 90 % of the times each is reported it is true. And if, allowed to say “not sure”, the model answers on at least 70 % of readings with 95 % of the answers right. The limit for that is set on 16 other sessions.
+- **Predictions:** all four fingers right in 80 % of readings (bet 14: 72 %), with the thumb 72 %. The weakest finger after the thumb is the ring finger. 6 patterns reach 90 %, and the worst are those where the ring finger differs from both its neighbours. With “not sure” it answers on 65 %. So I expect it to miss narrowly.
+- **A risk to measure:** on half-bent hands the right answer is “not sure”. Prediction: 40 % get a sure answer all the same.
+- **If it passes,** the note names the patterns that work. **If not,** it names the ones that are mixed up.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 
