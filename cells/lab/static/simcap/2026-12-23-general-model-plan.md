@@ -394,6 +394,8 @@ The owner asked for better checkpoints, for going on from bet 14 instead of from
 
 The whole bet stays under $3.30.
 
+**What came out of step 2** ([note](/simcap/a/2026-12-27-from-14-longer-v1.md), third try, 27 December, about $1.10; the whole bet about $3.25): the pass mark is met. Named 66 %, ordinary 57 %, deliberate 27 %, each ahead of step 1's winner, and .74 in the worst tenth. **The sealed set does not count as a gain:** 16, 13 and 16 %, and the difference from bet 14 is +0.1 points (−3.2 to 3.3). Most of the second 22 hands have two or more fingers bent part-way. The best guess from one still reading gets 1 to 2 % of them, with a second sensor 15 %. So no more of the same training.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 
