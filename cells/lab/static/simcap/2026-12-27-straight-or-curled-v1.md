@@ -61,7 +61,7 @@ I looked at this after the result above. The list was not picked to suit it: 13 
 
 ## What “not sure” buys
 ```chart
-{"type": "lines", "title": "What “not sure” buys", "x": "% of readings answered, the surest first", "y": "% of those answers right, any of 16 patterns", "min": 75, "max": 100, "dots": true, "series": [{"name": "the longer run", "slot": 1, "points": [[10, 100.0], [20, 99.7], [30, 98.3], [40, 98.4], [50, 97.8], [60, 96.5], [70, 94.9], [80, 91.8], [90, 88.8], [100, 84.1]]}, {"name": "bet 14", "slot": 2, "points": [[10, 100.0], [20, 99.2], [30, 97.1], [40, 96.0], [50, 94.9], [60, 93.9], [70, 92.0], [80, 88.7], [90, 85.1], [100, 81.6]]}]}
+{"type": "lines", "title": "What “not sure” buys", "x": "% of readings answered, the surest first", "y": "% of those answers right, any of 16 patterns", "min": 75, "max": 100, "dots": true, "series": [{"name": "bet 14", "slot": 1, "points": [[10, 100.0], [20, 99.2], [30, 97.1], [40, 96.0], [50, 94.9], [60, 93.9], [70, 92.0], [80, 88.7], [90, 85.1], [100, 81.6]]}, {"name": "bet 15, the longer run", "slot": 2, "points": [[10, 100.0], [20, 99.7], [30, 98.3], [40, 98.4], [50, 97.8], [60, 96.5], [70, 94.9], [80, 91.8], [90, 88.8], [100, 84.1]]}]}
 ```
 
 ## What follows
