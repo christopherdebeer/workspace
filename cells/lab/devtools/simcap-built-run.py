@@ -33,6 +33,10 @@ def generate(shard, out):
     t = time.time(); subprocess.run(['node', '--no-warnings', GEN, split, str(first), str(count), out, str(sec)], check=True, stdout=subprocess.DEVNULL,
                                     env={**os.environ, 'SIMCAP_RIG': 'built', 'SIMCAP_POLARITY': pol, 'SIMCAP_PUCK': puck, 'SIMCAP_SETUP': setup, 'SIMCAP_WITHOUT': without, 'SIMCAP_SEAT': seat, 'SIMCAP_POSES': poses, 'SIMCAP_FIT': fit, 'SIMCAP_PACE': pace, 'SIMCAP_PLACE': place, 'SIMCAP_HAND': hand}); return time.time() - t
 
+def piece(data, k, n):
+    """every n-th file of a data folder, from the k-th, by name"""
+    return {os.path.basename(f): open(f, 'rb').read() for f in sorted(glob.glob(f'{data}/*'))[k::n]}
+
 def arms(job):
     return [(p, n, s) for p in job['polarities'] for s in job['seeds'] for n in job['sensors']]
 
