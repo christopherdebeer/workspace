@@ -17,7 +17,7 @@
 | 17 % | one or two fingers at a time | by rule |
 | 17 % | 12 fixed hand shapes in a fixed grammar | by rule |
 
-All movement between hands is made up. The 19 named poses are never trained on. Every pass uses the same mix in a new random order, so there is no syllabus.
+All movement between hands is made up. The 19 named poses are never trained on. Every pass draws from the same mix at random, so there is no syllabus.
 
 ## How the mix shows in the score
 ```chart
@@ -36,10 +36,10 @@ The recordings are from [KIN-MUS UJI](https://zenodo.org/records/3469380): 22 pe
 
 - **Neighbouring fingers move together.** In 90 % of recorded readings neighbours are within .3 of each other, against 31 % in our training.
 - **A few patterns fill the day.** 28 of the 243 make up 90 % of the recordings. They get 30 % of our training.
-- **Real joints are freer inside a finger.** The knuckle and the middle joint of one finger differ over a wider range than in our hands, most of all in the ring finger.
+- **Real joints are freer inside a finger.** The knuckle and the middle joint of one finger differ over a wider range than in our hands. The middle 80 % of readings span 56 to 64° in the recordings and 42 to 44° in ours.
 
 ```chart
-{"type":"bars","title":"One model, three tests","unit":"% of readings with all five fingers right","series":["bet 15+","the best single fixed guess"],"rows":[["our mixed test",44.3,3.6],["recorded motion, unseen people",32.0,20.5]],"note":"The fixed guess always answers with the same hand, the one that is right most often."}
+{"type":"bars","title":"One model, two tests","unit":"% of readings with all five fingers right","series":["bet 15+","the best single fixed guess"],"rows":[["our mixed test",44.3,3.6],["recorded motion, unseen people",32.0,20.5]],"note":"The fixed guess always answers with the same hand, the one that is right most often."}
 ```
 
 Six people no model trained on, 26 minutes of motion, each on three simulated wearings. 95 % range over people: 27 to 37 %. **The model beats a fixed guess by only about 11 points there.** Bet 14 gets 27 % and bet 11 gets 21 %, so our runs did help real motion too, but less than our own test.
