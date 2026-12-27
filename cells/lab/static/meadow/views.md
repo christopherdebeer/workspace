@@ -51,6 +51,13 @@ Made by `node cells/lab/views.mjs meadow` from `client/meadow/views.mjs`. The RE
 ![Purple star: a purple star: five veined petals, a pale throat, a forked style, through a narrow lens; `flower=purple` finds it](v-flower-purple.jpg)
 ![Chamomile: a chamomile: a high dome of tiny florets, white rays turned down, through a narrow lens; `flower=chamomile` finds it](v-flower-chamomile.jpg)
 
+## Down among the plants
+
+![With the mouse: at a harvest mouse’s height (`level=mouse`), following it under the leaves, the flowers over its head; the plants between it and the eye are parted](v-level-mouse.jpg)
+![With a bumblebee: the same, with a bumblebee (`level=bumblebee`), on a flower over the forget-me-nots](v-level-bumblebee.jpg)
+![With a butterfly: and with a common blue (`level=blue`), looking out over the bed](v-level-blue.jpg)
+![The mouse: a harvest mouse, about 6 cm without its tail, in a clearing made for the picture (`bare=.12`): each hair a strand of its own](v-mouse.jpg)
+
 ## The weather
 
 ![A cloud coming over: a cloud’s shadow drifting across (the default fair weather, a minute and a half in): on the right the meadow in its shade, softer and cooler, its shadows gone; on the left still in the sun](v-cloud.jpg)

@@ -203,6 +203,35 @@
   ]
  },
  {
+  "group": "Down among the plants",
+  "views": [
+   {
+    "name": "level-mouse",
+    "title": "With the mouse",
+    "caption": "at a harvest mouse’s height (`level=mouse`), following it under the leaves, the flowers over its head; the plants between it and the eye are parted",
+    "file": "v-level-mouse.jpg"
+   },
+   {
+    "name": "level-bumblebee",
+    "title": "With a bumblebee",
+    "caption": "the same, with a bumblebee (`level=bumblebee`), on a flower over the forget-me-nots",
+    "file": "v-level-bumblebee.jpg"
+   },
+   {
+    "name": "level-blue",
+    "title": "With a butterfly",
+    "caption": "and with a common blue (`level=blue`), looking out over the bed",
+    "file": "v-level-blue.jpg"
+   },
+   {
+    "name": "mouse",
+    "title": "The mouse",
+    "caption": "a harvest mouse, about 6 cm without its tail, in a clearing made for the picture (`bare=.12`): each hair a strand of its own",
+    "file": "v-mouse.jpg"
+   }
+  ]
+ },
+ {
   "group": "The weather",
   "views": [
    {

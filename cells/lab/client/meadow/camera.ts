@@ -10,11 +10,17 @@ export interface View {
   camH: number; fovy: number;
   /** from straight down (0) toward level (radians), and the height of the point it turns about */
   tilt: number; pivot: number;
+  /** which way it looks, tilted: from north round toward east (radians) */
+  yaw?: number;
+  /** down among the plants: how far it is from what it turns about (m), whatever its height; it may then look level, or up */
+  reach?: number;
+  /** and what it goes with: its middle, and how far round it is kept in sight (m) */
+  on?: [number, number, number, number];
 }
 export interface Camera { eye: V3; fwd: V3; up: V3; right: V3; dist: number; /** the half-width and half-height of the view, a metre away */ hx: number; hy: number }
 export const cameraOf = (v: View): Camera => {
-  const s = Math.sin(v.tilt), c = Math.cos(v.tilt), dist = v.camH - v.pivot, hy = Math.tan(v.fovy / 2);
-  return { eye: v.tilt ? [v.centre[0], v.centre[1] - s * dist, v.pivot + c * dist] : [v.centre[0], v.centre[1], v.camH], fwd: [0, s, -c], up: [0, c, s], right: [1, 0, 0], dist, hx: hy * v.width / v.height, hy };
+  const s = Math.sin(v.tilt), c = Math.cos(v.tilt), dist = v.reach ?? v.camH - v.pivot, hy = Math.tan(v.fovy / 2), a = v.tilt ? v.yaw ?? 0 : 0, sa = Math.sin(a), ca = Math.cos(a);
+  return { eye: v.tilt ? [v.centre[0] - s * sa * dist, v.centre[1] - s * ca * dist, v.pivot + c * dist] : [v.centre[0], v.centre[1], v.camH], fwd: [s * sa, s * ca, -c], up: [c * sa, c * ca, s], right: [ca, -sa, 0], dist, hx: hy * v.width / v.height, hy };
 };
 export const dot3 = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** the direction through a point of the screen (-1 … 1 across and up), one metre deep */
@@ -37,6 +43,7 @@ export function onScreen(v: View, p: ArrayLike<number>): V3 {
 const TOP = .75, AREA = 4.2;
 /** how far off is drawn, tilted: until the top of the screen meets the ground, or so much ground is in view */
 export function farOf(v: View): number {
+  if (v.reach !== undefined && v.pivot < .2) return Math.max(2.2, v.reach * 5);   // (down among the plants there is not far to see)
   const c = cameraOf(v), hits = (ny: number) => { const d = ray(c, 0, ny); return d[2] < -1e-4 ? c.eye[2] / -d[2] : Infinity; };
   const n = Math.min(hits(-1), 2);
   return Math.max(c.dist * 1.6, Math.min(hits(1) + .1, Math.sqrt(n * n + AREA / Math.max(c.hx, .02)), FAR));

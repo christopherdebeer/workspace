@@ -322,6 +322,48 @@ Solid meshes from any height (`fungi.ts`, `fungi-material.ts`): some in the open
 - **What they grow on** they are only given places on: a point and which way is out. The same three can go on a stump, a root or the soil.
 - **The limb is older for it:** its torn face has gone grey, and moss covers the cracks along its top. The black dots along the bark's cracks are gone (the relief there tipped right over where a crack was a pixel wide).
 
+## Down among the plants
+
+With `level=mouse` the camera comes down to a creature's own height and goes with it: a harvest mouse, or a bee,
+bumblebee, hoverfly or butterfly (a row of names along the bottom changes over; **↑ above** goes back up). A finger looks
+about, two come closer; with the mouse, a tap sends it there. It is a study, for now: the meadow opens as it always has
+without it, and draws exactly the same picture.
+
+The meadow was made to be seen from above, and four things had to change for it to be seen from 3 cm up
+(`client/meadow/level.ts`, and in the shaders wherever `uHaze.w` is set):
+
+- **Sight of it.** Leaves and stems come between. Plants lean out of the way along the line from the eye to the
+  creature, and what still crosses it close to the eye fades. The creature stands low in the picture, with what is ahead
+  of it above.
+- **Light.** Under the leaves it is dark, so the eye opens up by how thickly they cover the ground there; and a leaf seen
+  from below glows with the sun through it.
+- **Focus.** The lens is made smaller with the distance, as a creature's eye would be, or nearly all of it is a blur.
+- **Sky, and soil.** There is a sky with clouds beyond the plants, and close to, the soil has crumbs and grit.
+
+The eye keeps off the ground, and climbs over a rock that is in its way.
+
+### The mouse
+
+A harvest mouse, about 6 cm without its tail (`client/meadow/mouse/`). It runs, stops, listens and sits up; its feet stay
+where they are set down, its tail trails the way it came, and the plants part round it.
+
+- **Its body is a distance field** (`shape.ts`): ellipsoids run smoothly together. That gives the skin, which way its
+  hair lies, how long it is, and which bones move it. It is worked out once, as the page opens, and made into a mesh.
+- **Its coat is 44 000 hairs**, each a curved strand, grey at the root, russet, with a paler band and a few dark tips.
+  Further off there are fewer and wider ones.
+
+Three ways to make the coat were tried on the same body, in the same light (`coat=strands`, `shells`, `sdf`):
+
+| Coat | How it looks | A frame |
+|---|---|---|
+| strands | soft edge, locks, hair on its ears | +0.46 s |
+| shells (28 layers) | dotted, a little yellow | +0.93 s |
+| distance field, marched | dotted, with a hard edge | +0.25 s |
+
+The times are over a meadow with a bare mouse (1.36 s) drawn without a graphics card, so they only compare the three:
+**none has been timed on a phone**. The field is cheapest and looks worst, though it and the shells had one try each
+where the strands had several.
+
 ## Sound
 
 Off until asked for: the **sound** slider under **meadow**, top right, or `?sound` in the address, which waits for the first touch (a page may not sound before one). All of it is made as it plays (`song.ts`, `sound.ts`); nothing is recorded, and no visit sounds the same as the last.
