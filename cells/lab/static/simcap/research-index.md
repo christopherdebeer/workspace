@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+26 December 2026 · [What bet 14 is trained to care about, and what to change](/simcap/a/2026-12-26-what-to-change-next-v1.md) · [results](/simcap/a/2026-12-26-what-to-change-next-v1.json). Free. Two thirds of the training push went to steadiness. A whole-hand term helped most in small trials that went on from bet 14.
+
 26 December 2026 · [What would tell the hard hands apart?](/simcap/a/2026-12-26-hard-hands-v1.md) · [results](/simcap/a/2026-12-26-hard-hands-v1.json). Free. Only a second sensor reaches the pass mark, by a hair. Bet 14 already does better than the best guess from one still reading.
 
 Living page · [How the models have improved, bet by bet](/simcap/a/model-history.md) · [numbers](/simcap/a/model-history.json). Every model on the same sessions: all five fingers right, worst finger, single fingers, average finger.

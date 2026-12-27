@@ -367,6 +367,26 @@ The owner asked for better checkpoints, for going on from bet 14 instead of from
 
 **Rule:** so few steps can only rule a branch out, when it is worse than the control with an interval below zero. It cannot choose the winner.
 
+**What came out** ([note](/simcap/a/2026-12-26-what-to-change-next-v1.md)): the whole-hand term is ahead of the control on every test (named +4.9 points, ordinary +2.1, hard +2.4). Less steady gains 2.5 on ordinary movement and nothing sure elsewhere. More deliberate hands gain nothing on deliberate hands. No branch is ruled out. The control lost 7 points of bet 14's on the named poses, so going on is not free.
+
+**Step 1, about $1.30** (`simcap-jobs/from-14-branches-v1.json`, not started): five branches from bet 14 on its own hands, four passes each, both models: control, steady .3, whole hand, those two together, more deliberate. Peak learning rate .001, a tenth of the run to reach it.
+
+| All five right | Named | Ordinary |
+|---|---|---|
+| Bet 14 now | 52 % | 51 % |
+| Control, predicted | 53 % | 53 % |
+| Steady .3 | 54 % | 55 % |
+| Whole hand | 56 % | 54 % |
+| Both | 57 % | 55 % |
+| More deliberate | 54 % | 51 % |
+
+- **The winner** has the largest mean gain over the control on named poses, ordinary movement and deliberate hands, with an interval above zero on two of them and below zero on none, and held fingers that drift less than .01 a second. If no branch does that, the control's settings go on.
+- **If even the best branch is under bet 14** on both the named poses and ordinary movement, going on from a finished model does not work. Then stop and ask the owner.
+
+**Step 2, about $1.30:** the winner goes on for 16 passes on 51 200 hands no run has seen. Pass mark: named 57 % and ordinary 55 %. Prediction 59 % and 57 %. Then the second sealed set is opened once, for bet 14 and the new model. Prediction: 15 % and 19 %. It counts if the difference has an interval above zero.
+
+The whole bet stays under $3.30.
+
 ## Free checks before the next paid run (25 December, written before they ran)
 An outside review asked for the whole hand to be the score, for two sensors as a yardstick, and for hands of other sizes. The main score from now on is **all five fingers within .2 at the same moment**. The error of the worst finger, fingertip error in mm and the average come with it.
 

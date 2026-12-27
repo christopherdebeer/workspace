@@ -22,4 +22,4 @@ Every model on the same sessions, with today's device. Hollow: told the exact se
 - **The recordings hold a fifth of the field readings they should.** The firmware is why, and a fix is written but not run on a puck ([firmware review](/simcap/a/2026-12-23-firmware-review.md)).
 - **Not shown yet:** that any of this works on a real hand. That needs the puck and [one documented recording](/simcap/a/2026-12-18-real-recordings.md).
 
-Next: [the plan](/simcap/a/2026-12-23-general-model-plan.md), one small bet at a time.
+Next, proposed: go on from bet 14 with a term for the whole hand. Two thirds of its training push went to holding fingers steady, which it [already does well](/simcap/a/2026-12-26-what-to-change-next-v1.md). [The plan](/simcap/a/2026-12-23-general-model-plan.md), one small bet at a time.
