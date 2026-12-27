@@ -1,0 +1,108 @@
+{
+ "score": 44.3,
+ "every_pattern_equal": 28.0,
+ "patterns_tested": 243,
+ "by_share": [
+  {
+   "share": [
+    0,
+    0.0015
+   ],
+   "patterns": 53,
+   "readings": 7.2,
+   "score": 17.3
+  },
+  {
+   "share": [
+    0.0015,
+    0.004
+   ],
+   "patterns": 124,
+   "readings": 29.9,
+   "score": 25.1
+  },
+  {
+   "share": [
+    0.004,
+    0.01
+   ],
+   "patterns": 50,
+   "readings": 27.9,
+   "score": 40.7
+  },
+  {
+   "share": [
+    0.01,
+    1
+   ],
+   "patterns": 16,
+   "readings": 34.9,
+   "score": 69.1
+  }
+ ],
+ "per_doubling": 11.4,
+ "partway": {
+  "training": [
+   24.9,
+   25.4,
+   20.5,
+   15.1,
+   9.1,
+   5.0
+  ],
+  "test": [
+   24.0,
+   27.0,
+   19.9,
+   14.1,
+   9.6,
+   5.4
+  ],
+  "recorded": [
+   10.6,
+   12.5,
+   11.8,
+   16.0,
+   21.1,
+   27.9
+  ]
+ },
+ "neighbours_alike": {
+  "training": 30.8,
+  "recorded": 89.9
+ },
+ "recorded_patterns": {
+  "for_90_percent": 28,
+  "training_share_on_them": 30.2
+ },
+ "tests": {
+  "mixed": {
+   "bet 15+": 44.3,
+   "best fixed guess": 3.6
+  },
+  "recorded, 6 unseen people": {
+   "bet 11": [
+    21.0,
+    17.6,
+    24.5
+   ],
+   "bet 14": [
+    27.1,
+    21.7,
+    32.5
+   ],
+   "bet 15": [
+    30.6,
+    24.7,
+    36.3
+   ],
+   "bet 15+": [
+    32.0,
+    26.5,
+    36.9
+   ],
+   "best fixed guess": 20.5
+  }
+ },
+ "between_session_variance_explained_by_movement": 0.83
+}

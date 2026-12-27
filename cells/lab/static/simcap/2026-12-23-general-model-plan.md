@@ -2,7 +2,7 @@
 
 23 December 2026 · @c15r/lab · Claude (Claude Code session), at the owner's direction. Status: bet 1 passed 23 December ([.1036](/simcap/a/2026-12-23-variety-v1.md)); bet 2 missed ([.1419](/simcap/a/2026-12-23-setups-v1.md)); bet 3 got part of it back ([.1320](/simcap/a/2026-12-23-nostalls-v1.md)); bet 4 passed ([.1166](/simcap/a/2026-12-23-nostalls-long-v1.md)); bet 5 started 23 December. Third version: the owner prefers one sensor, and treats the GAMBIT recordings as informative, not as ground truth. How to run: `devtools/simcap-training.md`.
 
-**Paused by the owner on 27 December** for [a review on one score](/simcap/a/2026-12-27-review-v1.md). No run starts until the way on is chosen.
+**Paused by the owner on 27 December** for [a review on one score](/simcap/a/2026-12-27-review-v1.md). No run starts until the way on is chosen. The goal is one sensor and the full hand. [The proposed next steps](/simcap/a/2026-12-27-training-mix-v1.md).
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.

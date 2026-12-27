@@ -1,7 +1,7 @@
 // SIMCAP_RIG=built: shapes, determinism, polarity draws, the puck's rotation applied alike to every sensor, fingers stopped at the puck.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 const gen = new URL('./simcap-seqbench-gen.mjs', import.meta.url).pathname, dir = mkdtempSync(tmpdir() + '/sbb-');
 const run = (out, env) => execFileSync('node', [gen, 'train', '0', '3', out, '10'], {stdio: 'pipe', env: {...process.env, SIMCAP_RIG: 'built', ...env}});
@@ -91,5 +91,9 @@ try {
   { const s = worn(900001), path = seatPath(Array.from({length: 26}, (_, k) => synergy([.05, .05, .05, k / 25, .05])), s, 'pose');
     let sum = [0, 0, 0]; path.forEach((q) => q.rate.forEach((v, j) => (sum[j] += v / 25))); const R = path.at(-1).R, R0 = path[0].R, tiltY = Math.asin(-R[2][0]) + Math.asin(R0[2][0]);
     assert.ok(Math.abs(sum[1] - tiltY * 180 / Math.PI) < .15 && Math.abs(tiltY) > .01, `gyro turn ${sum[1]} against ${tiltY * 180 / Math.PI}`); }
+  { // recorded motion: session i plays path i mod R; without it nothing changes (the first runs above)
+    const N = 250, P = new Float32Array(2 * N * 19); for (let i = 0; i < 2; i++) for (let k = 0; k < N; k++) for (let f = 0; f < 4; f++) P[(i * N + k) * 19 + 3 + 4 * f] = i ? 20 : 20 * k / N;
+    writeFileSync(dir + '/motion.f32', Buffer.from(P.buffer)); run(dir + '/m', {SIMCAP_POLARITY: 'aligned', SIMCAP_PUCK: 'real', SIMCAP_MOTION: dir + '/motion.f32'});
+    const Y = f32(dir + '/m/train-0000.Y.f32'); [[0, 0], [1, 1], [2, 0]].forEach(([s, r]) => { for (const k of [30, 249]) assert.ok(Math.abs(Y[(s * N + k) * 39 + 5 + 3] - P[(r * N + k) * 19 + 3]) < 1e-4, `session ${s} plays path ${r}`); }); }
   console.log('simcap built gen ok: deterministic, polarity varies, rotations proper, fingers stop at the puck');
 } finally { rmSync(dir, {recursive: true}); }

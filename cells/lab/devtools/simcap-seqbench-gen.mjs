@@ -67,12 +67,15 @@ const SEATMAP=SEAT?SEAT_MAPS:null;
 //   SIMCAP_PACE=wide (2026-12-23): finger movements from .1 to 4 s, each session with its own tempo, and holds from under .1 to 6 s.
 //   SIMCAP_PLACE=<one of PLACES in client/simcap/built.mjs> (2026-12-26, with SIMCAP_PUCK=real): the puck always at that place and turned that way, give or take a
 //     little, in place of any turn within centimetres. Not with place or flip in SIMCAP_SETUP.  SIMCAP_HAND=any: a hand size of its own each session; own: also its own proportions.
+//   SIMCAP_MOTION=<file> (2026-12-27, built rig): recorded hand motion in place of made-up movement: [R,T,19] float32 joint paths at 25 Hz from
+//     simcap-kinmus-convert.py. Session i plays path i mod R on its own rig, hand and set-up; its family is 'recorded'.
 const PLACE=process.env.SIMCAP_PLACE||'', HAND=process.env.SIMCAP_HAND||'';
 if(PLACE && REAL!=='real') throw Error('SIMCAP_PLACE needs SIMCAP_PUCK=real'); if(HAND && !(['any','own'].includes(HAND) && BUILT)) throw Error('SIMCAP_HAND: any or own, with SIMCAP_RIG=built');
 const POSES=process.env.SIMCAP_POSES||'', FIT=process.env.SIMCAP_FIT||'', PACE=process.env.SIMCAP_PACE||'';
 if(POSES && (!['wide','linked'].includes(POSES) || !BUILT)) throw Error('SIMCAP_POSES: wide or linked, with SIMCAP_RIG=built');
 if(FIT && !(FIT==='worn' && BUILT)) throw Error('SIMCAP_FIT: worn, with SIMCAP_RIG=built');
 if(PACE && PACE!=='wide') throw Error('SIMCAP_PACE: wide');
+const MOTION=process.env.SIMCAP_MOTION?(b=>new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)))(readFileSync(process.env.SIMCAP_MOTION)):null; if(MOTION && !BUILT) throw Error('SIMCAP_MOTION needs SIMCAP_RIG=built');
 if(POL==='random' && !BUILT) throw Error('SIMCAP_POLARITY=random needs SIMCAP_RIG=built');
 export const {builtSession, stopAtPuck, seatPath, renderBuilt}=builtRig({polarity:POL, puck:REAL, setup:SETUP, without:WITHOUT, seat:SEAT, seatMap:SEATMAP, fit:FIT, place:PLACE, hand:HAND||null});   // client/simcap/built.mjs
 const [SPLIT='train', FIRSTs='0', COUNTs='4', OUT='/tmp/seqbench', SECs='60']=process.argv.slice(2);
@@ -127,6 +130,10 @@ function poses(s, family, seconds){
   return {poses:out, coupling: family==='random'?coupling:null};
 }
 
+/** recorded path i mod R, as poses */
+function recorded(i, seconds){ const N=Math.round(seconds*HZ), R=MOTION.length/(N*19); if(!Number.isInteger(R)) throw Error('SIMCAP_MOTION: not whole paths of this length');
+  const o=(i%R)*N*19; return Array.from({length:N},(_,k)=>Array.from(MOTION.subarray(o+k*19,o+(k+1)*19))); }
+
 /** device streams and truth for given poses */
 function render(s, P, {noiseSeed=s.seed*104729+13}={}){
   const c={...s.rig, mounts:s.mounts}, nr=rng(noiseSeed), N=P.length;
@@ -176,7 +183,7 @@ if(SPLIT==='null'){
   }
 } else {
   for(let i=first;i<first+count;i++){
-    const family=POSES&&i%2?'wide':FAMILIES[i%3], s=BUILT?builtSession(seedOf(SPLIT,i)):singleSession(seedOf(SPLIT,i),{side:'dorsal', polarity:POL}), {poses:P0, coupling}=poses(s, family, SEC), P=BUILT?stopAtPuck(P0,s):P0, R=render(s,P);
+    const family=MOTION?'recorded':POSES&&i%2?'wide':FAMILIES[i%3], s=BUILT?builtSession(seedOf(SPLIT,i)):singleSession(seedOf(SPLIT,i),{side:'dorsal', polarity:POL}), {poses:P0, coupling}=MOTION?{poses:recorded(i, SEC), coupling:null}:poses(s, family, SEC), P=BUILT?stopAtPuck(P0,s):P0, R=render(s,P);
     Xs.push(R.X); Ys.push(R.Y); Vs.push(R.valid); meta.push({seed:s.seed, family, coupling, T:P.length, ...(BUILT?{polarity:s.mounts.map(m=>m.sign), spin:+s.built.spin.toFixed(1), tilt:+s.built.tilt.toFixed(1), ...(SETUP.length?{setup:s.built.setup}:{})}:{})}); if(BUILT) Rf.push(R.ref);
     if(SPLIT==='test' && !BUILT){ Bn.push(flat(b3(R.frames,s,false))); Be.push(flat(b3(R.frames,s,true))); }
   }

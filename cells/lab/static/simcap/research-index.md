@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+27 December 2026 · [What the training hands hold, and a more systematic plan](/simcap/a/2026-12-27-training-mix-v1.md) · [results](/simcap/a/2026-12-27-training-mix-v1.json). Free. The mix decides the score more than ring fit or hand size. The current model gets 32 % on recorded motion of unseen people. No recorded motion has been trained on since 23 December.
+
 27 December 2026 · [Where SIMCAP is, on one score](/simcap/a/2026-12-27-review-v1.md) · [results](/simcap/a/2026-12-27-review-v1.json). A review the owner asked for, with the training curves of every run. All five fingers right in 44 % of readings, 51 % on hands the model trained on. The largest step was keeping the puck in one place. Training is paused; the way on is the owner's to choose.
 
 27 December 2026 · [Straight or curled: which gestures one sensor can read](/simcap/a/2026-12-27-straight-or-curled-v1.md) · [results](/simcap/a/2026-12-27-straight-or-curled-v1.json). Free. Any of 16 finger patterns: 84 %, and it misses its mark. The ten hands that the named gestures use: 95 %.
