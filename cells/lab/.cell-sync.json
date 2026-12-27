@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:f87c2f35f20170d07ceaccd74da36bc8b71f2e6717d3f238d77173ddd3d26250",
-  "syncedAt": "2026-12-27T23:23:15.924Z",
+  "treeVersion": "tree:a4ff0cbe362602cc48022f3a04ca43450cf015c2d28397e6463c1a8a0e6bf182",
+  "syncedAt": "2026-12-27T23:26:22.057Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:0982c1569f226c7f9e01e1e5509a7413b9228cace8416384d6606e47aa400b4a",
@@ -4454,7 +4454,7 @@
     "static/simcap/2026-12-27-straight-or-curled-v1.json": "sha256:646cf95ee285cb52ab83859784122e58f58d0b61414da48b1e181f7e75eba160",
     "static/simcap/2026-12-27-straight-or-curled-v1.md": "sha256:934b4a57a978ffbcb82a8af54a3cc588eb186277874aded13063c2826759226a",
     "static/simcap/2026-12-27-training-mix-v1.json": "sha256:59f2f358923c3f13e30579245881bece9b75cc8bf166f4df1266baf1997f85d8",
-    "static/simcap/2026-12-27-training-mix-v1.md": "sha256:17b81e11fdeef3e17cb7d00a32b2c4529681dd76581792549e3a3d5b2cfa31f7",
+    "static/simcap/2026-12-27-training-mix-v1.md": "sha256:a6553f4805fccdaaf6fb65ffea69810a50ff9321d064d26aa4264477e5ed9eec",
     "static/simcap/model-history.json": "sha256:5b8a3a28681753e6d98aea49609e7f2cd9e7d863a38b2fa4e68cbcaf9c973271",
     "static/simcap/model-history.md": "sha256:1ef87d62b8826e783512bec2784bd6f4e17a64a76fa26bafe2a155e3edefdfea",
     "static/simcap/research-index.md": "sha256:29e3655dc310cabd239969b9256b4c985033e389bfe96d4a58517e059c56fd4f",
