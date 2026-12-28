@@ -1,8 +1,8 @@
 {
   "cell": "c15r/shelved",
   "cellId": "shelved-0cd7e846",
-  "treeVersion": "tree:dffbe4096a15b392837d9508123e816904100fbb10627ecb49b61f22f78fe980",
-  "syncedAt": "2026-12-28T20:35:44.586Z",
+  "treeVersion": "tree:ea20f5535abdb447d9f6008a52d1ed1c3325251d950959066415132845efd235",
+  "syncedAt": "2026-12-28T20:39:56.327Z",
   "files": {
     "client/App.tsx": "sha256:5182848f2cdccf654868141a8a8bf547684538405dc952ce73471b69da654f4e",
     "client/components/BookDetailSheet.tsx": "sha256:2d329d56381e7869dc474cf5cd351584c2cdd973b2f262239dd4a9188444e0c9",
@@ -28,7 +28,7 @@
     "client/main.tsx": "sha256:fdfa97ac62a0c889af395691b11deecd93366d73341ee9a0b7bbfe903434c1eb",
     "client/scanner/browserScanner.ts": "sha256:288709adca67b9a073bf93bb3cf811aa2f261c8ff0cd336464fc152358e9bc4b",
     "index.ts": "sha256:2175864aebc7f2a48f644d814c42880f2358226c7dd703d9139b7321e54de8b9",
-    "lib/isbn.ts": "sha256:211bd56fdc6eb2e38dcff6887af4b3b903b27e53d0610d173a484de598d95224",
+    "lib/isbn.ts": "sha256:91281c335a8de76d2fcc749b529e688f096e0e0ba06fd4ac3dd0ccb14153f107",
     "lib/notify.ts": "sha256:1dd54cc4436726e97e9bc8f2690fefb1ba5b196109f84d48d100ab76b04a9e97",
     "lib/shelves.ts": "sha256:639a7944263667e87a5ac5222bf31036de2c811913e8e79228420b5abb45deb4",
     "lib/shipping.ts": "sha256:213f08effcfb7693ab014f5a8115541dc31869ac8b352b2f95c219e3d2ec3fa6",
