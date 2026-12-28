@@ -2,7 +2,7 @@ import * as React from 'react';
 import styled, { ThemeProvider } from '../shared/styled';
 import { GlobalStyle, theme } from '../shared/theme';
 import type { AddBookInput, Availability, AvailabilityNotification, BookCopy, BorrowRequest, DiscoverCopy, Edition, PublicBookView, PublicProfile, ReadingState, ShipmentRecord, ShippingAddress, ShippingProviderStatus, ShippingRate, SocialGraph, UserBook, UserBookState } from '../shared/types';
-import { Page, Shell } from '../shared/components/Layout';
+import { Page, Panel, QuietButton, Shell } from '../shared/components/Layout';
 import { ShelfHeader } from '../shared/components/ShelfHeader';
 import { ShelfStats } from '../shared/components/ShelfStats';
 import { BookCard } from '../shared/components/BookCard';
@@ -16,9 +16,18 @@ import { CanonicalBookSheet } from './components/CanonicalBookSheet';
 import { ReadersPage } from './components/ReadersPage';
 import { ReadingPanel } from './components/ReadingPanel';
 import { completeLoginIfReturning, login, logout } from './lib/auth';
-import { act, read } from './lib/substrate';
+import { act as callAct, read } from './lib/substrate';
+import { explainFailure } from '../shared/access';
+
+/** Every action's failure is shown to the reader somewhere, so word it once here. */
+const act = async <T = unknown,>(target: string, input?: unknown): Promise<T> => {
+  try { return await callAct<T>(target, input); }
+  catch (err) { throw new Error(explainFailure(err)); }
+};
+
 
 const Grid = styled.div`display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 12px;`;
+const Notice = styled(Panel)`display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0; padding: 14px 18px; color: ${theme.clay}; line-height: 1.5;`;
 const cellPath = (path: string): string => location.host.endsWith('.on.parc.land') ? path : `/@c15r/shelved${path}`;
 
 async function loadBooks(): Promise<BookCopy[]> {
@@ -69,6 +78,9 @@ export function App(): React.JSX.Element {
   const returning = React.useMemo(() => new URLSearchParams(location.search).has('code'), []);
   const [ready, setReady] = React.useState(false);
   const [authed, setAuthed] = React.useState(false);
+  /** Why the reader's own data could not be loaded, if it could not. */
+  const [accountError, setAccountError] = React.useState('');
+  const [loadedAccount, setLoadedAccount] = React.useState(false);
   const [books, setBooks] = React.useState<BookCopy[]>([]);
   const [available, setAvailable] = React.useState<DiscoverCopy[]>([]);
   const [capture, setCapture] = React.useState(false);
@@ -93,10 +105,7 @@ export function App(): React.JSX.Element {
     setAuthed(signedIn);
     setAvailable(discovered);
     setProfiles(publicProfiles);
-    if (signedIn) {
-      const [shelf, account] = await Promise.all([loadBooks(), loadAccountData()]);
-      setBooks(shelf); setAvailable(account.browse); setRequests(account.requests); setShippingAddress(account.address); setShipping(account.shipping); setShipments(account.shipments); setSocial(account.social); setUserBooks(account.userBooks); setNotifications(account.notifications);
-    }
+    if (signedIn) await refresh();
     setReady(true);
     const match = location.pathname.match(/\/book\/([^/]+)/);
     if (match) setOpenBookView(await loadCanonicalBook(decodeURIComponent(match[1]), signedIn).catch(() => null));
@@ -131,9 +140,14 @@ export function App(): React.JSX.Element {
   const signOut = (): void => { void logout(); };
   const openShelf = (): void => { if (authed) setView('shelf'); else signIn(); };
   const openCapture = (): void => { if (authed) setCapture(true); else signIn(); };
+  /** Never rejects: it runs after actions that already succeeded, and a failed
+   *  re-read reported as a failed add invites the reader to add the book twice. */
   const refresh = async (): Promise<void> => {
-    const [shelf, publicProfiles, account] = await Promise.all([loadBooks(), loadProfiles(), loadAccountData()]);
-    setBooks(shelf); setAvailable(account.browse); setProfiles(publicProfiles); setRequests(account.requests); setShippingAddress(account.address); setShipping(account.shipping); setShipments(account.shipments); setSocial(account.social); setUserBooks(account.userBooks); setNotifications(account.notifications);
+    try {
+      const [shelf, publicProfiles, account] = await Promise.all([loadBooks(), loadProfiles(), loadAccountData()]);
+      setBooks(shelf); setAvailable(account.browse); setProfiles(publicProfiles); setRequests(account.requests); setShippingAddress(account.address); setShipping(account.shipping); setShipments(account.shipments); setSocial(account.social); setUserBooks(account.userBooks); setNotifications(account.notifications);
+      setLoadedAccount(true); setAccountError('');
+    } catch (err) { setAccountError(explainFailure(err)); }
   };
   const addBook = async (book: AddBookInput): Promise<void> => { await act('@c15r/shelved.add_book', book); await refresh(); setView('shelf'); };
   const requestBook = async (book: DiscoverCopy, deliveryMethod: 'local' | 'post'): Promise<void> => { await act('@c15r/shelved.request_book', { copyId: book.id, deliveryMethod }); await refresh(); };
@@ -158,5 +172,5 @@ export function App(): React.JSX.Element {
   };
 
   const ownBookIds = React.useMemo(() => new Set(books.map((book) => book.id)), [books]);
-  return <ThemeProvider theme={theme}><GlobalStyle /><Page><Shell><BrandNav view={view} authed={authed} onBrowse={() => { setView('discover'); history.pushState({}, '', '/'); }} onShelf={openShelf} onReaders={() => { setView('readers'); history.pushState({}, '', '/readers'); }} onSignIn={signIn} onSignOut={signOut} />{!ready ? <FirstPaintBody view={view} /> : view === 'discover' ? <Discover books={available} authed={authed} onJoin={signIn} onAdd={openCapture} onManage={() => setView('shelf')} onOpenBook={(workId) => void openCanonical(workId)} onViewProfile={viewProfile} onLookupIsbn={lookupIsbn} /> : view === 'readers' ? <ReadersPage profiles={profiles} books={available} social={social} authed={authed} onSignIn={signIn} onSaveProfile={saveProfile} onFollow={toggleFollow} onOpenBook={(workId) => void openCanonical(workId)} /> : <><ShelfHeader onAdd={openCapture} /><ShelfStats books={books} />{books.length ? <Grid>{books.map((book) => <BookCard key={book.id} book={book} onChange={(patch) => void updateBook(book.id, patch)} />)}</Grid> : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}<ReadingPanel books={userBooks} notifications={notifications} onOpenBook={(workId) => void openCanonical(workId)} onReadNotification={readNotification} /><RequestsPanel incoming={requests.incoming} outgoing={requests.outgoing} address={shippingAddress} shipping={shipping} shipments={shipments} onDecision={decideRequest} onSaveAddress={saveAddress} onQuote={quotePostage} onPurchaseTest={purchaseTestLabel} onConfigure={configureShipping} /></>}</Shell></Page>{capture ? <IsbnCapture onClose={() => setCapture(false)} onAdd={addBook} /> : null}{openBookView ? <CanonicalBookSheet view={openBookView} authed={authed} ownBookIds={ownBookIds} onClose={closeCanonical} onSignIn={signInHere} onManage={() => { closeCanonical(); setView('shelf'); }} onRequest={requestBook} onSetUserBook={setReadingState} onViewProfile={viewProfile} /> : null}</ThemeProvider>;
+  return <ThemeProvider theme={theme}><GlobalStyle /><Page><Shell><BrandNav view={view} authed={authed} onBrowse={() => { setView('discover'); history.pushState({}, '', '/'); }} onShelf={openShelf} onReaders={() => { setView('readers'); history.pushState({}, '', '/readers'); }} onSignIn={signIn} onSignOut={signOut} />{ready && accountError ? <Notice role="alert"><span>{accountError}</span><QuietButton onClick={() => void refresh()}>try again</QuietButton></Notice> : null}{!ready ? <FirstPaintBody view={view} /> : view === 'discover' ? <Discover books={available} authed={authed} onJoin={signIn} onAdd={openCapture} onManage={() => setView('shelf')} onOpenBook={(workId) => void openCanonical(workId)} onViewProfile={viewProfile} onLookupIsbn={lookupIsbn} /> : view === 'readers' ? <ReadersPage profiles={profiles} books={available} social={social} authed={authed} onSignIn={signIn} onSaveProfile={saveProfile} onFollow={toggleFollow} onOpenBook={(workId) => void openCanonical(workId)} /> : authed && !loadedAccount ? <ShelfHeader onAdd={openCapture} /> : <><ShelfHeader onAdd={openCapture} /><ShelfStats books={books} />{books.length ? <Grid>{books.map((book) => <BookCard key={book.id} book={book} onChange={(patch) => void updateBook(book.id, patch)} />)}</Grid> : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}<ReadingPanel books={userBooks} notifications={notifications} onOpenBook={(workId) => void openCanonical(workId)} onReadNotification={readNotification} /><RequestsPanel incoming={requests.incoming} outgoing={requests.outgoing} address={shippingAddress} shipping={shipping} shipments={shipments} onDecision={decideRequest} onSaveAddress={saveAddress} onQuote={quotePostage} onPurchaseTest={purchaseTestLabel} onConfigure={configureShipping} /></>}</Shell></Page>{capture ? <IsbnCapture onClose={() => setCapture(false)} onAdd={addBook} /> : null}{openBookView ? <CanonicalBookSheet view={openBookView} authed={authed} ownBookIds={ownBookIds} onClose={closeCanonical} onSignIn={signInHere} onManage={() => { closeCanonical(); setView('shelf'); }} onRequest={requestBook} onSetUserBook={setReadingState} onViewProfile={viewProfile} /> : null}</ThemeProvider>;
 }

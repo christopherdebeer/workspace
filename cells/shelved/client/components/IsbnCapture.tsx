@@ -5,6 +5,7 @@ import type { AddBookInput, Availability, Edition, ReadingState } from '../../sh
 import { Field, PrimaryButton, QuietButton, Select } from '../../shared/components/Layout';
 import { BookCover } from '../../shared/components/BookCover';
 import { BrowserIsbnScanner } from '../scanner/browserScanner';
+import { explainFailure } from '../../shared/access';
 import { read } from '../lib/substrate';
 
 const Backdrop = styled.div`position: fixed; inset: 0; z-index: 20; display: grid; place-items: end center; background: rgba(24,31,25,.58);`;
@@ -57,7 +58,7 @@ export function IsbnCapture({ onClose, onAdd }: { onClose: () => void; onAdd: (b
     try {
       const result = await read<{ edition: Edition }>('@c15r/shelved.lookup_isbn', { isbn: value });
       setEdition(result.edition); setIsbn(result.edition.isbn); setTitle(result.edition.title); setAuthors(result.edition.authors.join(', '));
-    } catch (err) { setError((err as Error).message || 'That ISBN could not be resolved.'); }
+    } catch (err) { setError(explainFailure(err)); }
     finally { setBusy(false); }
   };
 

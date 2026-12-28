@@ -189,12 +189,15 @@ function grantDenied(record: CellRecord, tool?: string): string {
  * Throw unless `user` owns or has been granted access to the cell. A full
  * grant (`grants[]`) covers everything; a per-tool grant (`toolGrants`) lets
  * the principal reach the cell (dispatch, discovery, metadata) but only call
- * the matching tools when a `tool` is named.
+ * the matching tools when a `tool` is named. `memberTools` admits any signed-in
+ * principal, but only to a NAMED tool: a member has no standing in the cell, so
+ * every tool-less check (record, data layer) still refuses them.
  */
 function authorizeAccess(record: CellRecord, user: string, tool?: string): void {
   if (record.owner === user || record.grants.includes(user)) return;
   const patterns = record.toolGrants?.[user];
   if (patterns && (!tool || toolAllowed(patterns, tool))) return;
+  if (tool && toolAllowed(record.memberTools ?? [], tool)) return;
   throw new ServiceAuthError(grantDenied(record, tool));
 }
 
@@ -226,8 +229,7 @@ function requireForgeScope(ctx: ServiceContext, what: string): void {
 /** A predicate for which of a cell's tools the user may see/call. */
 function toolVisibility(record: CellRecord, user: string): (tool: string) => boolean {
   if (record.owner === user || record.grants.includes(user)) return () => true;
-  const patterns = record.toolGrants?.[user];
-  if (!patterns) return () => false;
+  const patterns = [...(record.toolGrants?.[user] ?? []), ...(record.memberTools ?? [])];
   return (tool) => toolAllowed(patterns, tool);
 }
 
@@ -454,6 +456,7 @@ async function getCell(input: CellRefInput, ctx: ServiceContext): Promise<unknow
     status: record.status,
     grants: record.grants,
     ...(record.toolGrants ? { toolGrants: record.toolGrants } : {}),
+    ...(record.memberTools?.length ? { memberTools: record.memberTools } : {}),
     ...(record.deploy ? { deploy: record.deploy } : {}),
     ...(record.lastDeployed ? { lastDeployed: record.lastDeployed } : {}),
     description: record.description,
@@ -697,6 +700,9 @@ interface ConfigureCellInput extends CellRef {
    *  re-render the stack: it grants the S3 statement and sets the env the
    *  miss handler writes through. */
   publicNamespace?: boolean;
+  /** Tool patterns any signed-in principal may call without a grant. Replaces
+   *  the list; `[]` closes it. Registry-only, like `public`. */
+  memberTools?: string[];
 }
 async function configureCell(input: ConfigureCellInput, ctx: ServiceContext): Promise<unknown> {
   const user = requireUser(ctx.identity);
@@ -708,6 +714,15 @@ async function configureCell(input: ConfigureCellInput, ctx: ServiceContext): Pr
   if (!record) throw new Error(`Unknown cell "${cellId}"`);
   if (record.owner !== user) throw new ServiceAuthError('Only the owner can reconfigure a cell');
   const newPublic = input.public === undefined ? record.public : !!input.public;
+  // Refuse a malformed list rather than filter it: this widens access, so what
+  // lands must be exactly what was asked for.
+  if (
+    input.memberTools !== undefined &&
+    !(Array.isArray(input.memberTools) && input.memberTools.every((t) => typeof t === 'string' && t.trim() !== ''))
+  ) {
+    throw new Error('memberTools must be an array of tool names or trailing-`*` patterns');
+  }
+  const memberTools = input.memberTools ?? record.memberTools ?? [];
   // `publicNamespace` is a STACK change (an IAM statement plus the env the
   // handler writes through), so it cannot take the registry-only fast path the
   // way `public` can.
@@ -716,9 +731,9 @@ async function configureCell(input: ConfigureCellInput, ctx: ServiceContext): Pr
   const nsChanged = newPublicNs !== !!record.publicNamespace;
   // Flip `public` without touching the stack (it lives in the registry record).
   if (input.timeoutSeconds === undefined && input.memoryMb === undefined && !nsChanged) {
-    await registry.put({ ...record, public: newPublic, updatedAt: new Date().toISOString() });
-    ctx.logger.info('cell reconfigured (registry)', { cellId, public: newPublic });
-    return { ok: true, cellId, public: newPublic, publicNamespace: newPublicNs, timeoutSeconds: record.timeoutSeconds ?? null, memoryMb: record.memoryMb ?? null };
+    await registry.put({ ...record, public: newPublic, memberTools, updatedAt: new Date().toISOString() });
+    ctx.logger.info('cell reconfigured (registry)', { cellId, public: newPublic, memberTools });
+    return { ok: true, cellId, public: newPublic, memberTools, publicNamespace: newPublicNs, timeoutSeconds: record.timeoutSeconds ?? null, memoryMb: record.memoryMb ?? null };
   }
   // Stack-shape change: either knob may arrive alone; the other keeps its
   // stored (or default) value so a memory-only change never resets timeout.
@@ -759,7 +774,7 @@ async function configureCell(input: ConfigureCellInput, ctx: ServiceContext): Pr
   });
   await updateStack(record.stackName, template);
   await registry.put({
-    ...record, public: newPublic, publicNamespace: newPublicNs,
+    ...record, public: newPublic, publicNamespace: newPublicNs, memberTools,
     timeoutSeconds, memoryMb, updatedAt: new Date().toISOString(),
   });
   ctx.logger.info('cell reconfigured', { cellId, timeoutSeconds, memoryMb, public: newPublic, publicNamespace: newPublicNs });
@@ -2692,8 +2707,11 @@ async function describeCellTools(input: DescribeCellToolsInput | undefined, ctx:
   let cells: CellRecord[];
   if (input?.cellId || (input?.owner && input?.name)) {
     const rec = await registry.get(resolveCellId(input));
+    // Member tools resolve only here, by name. Enumeration below stays on
+    // grants, so nobody can push tools into every user's `$catalog`.
     const accessible =
-      rec && (rec.owner === user || rec.grants.includes(user) || !!rec.toolGrants?.[user]);
+      rec &&
+      (rec.owner === user || rec.grants.includes(user) || !!rec.toolGrants?.[user] || !!rec.memberTools?.length);
     cells = rec && accessible && rec.status === 'ACTIVE' ? [rec] : [];
   } else {
     cells = (await registry.listAccessibleBy(user)).filter((c) => c.status === 'ACTIVE').slice(0, MAX_TOOL_CELLS);
@@ -3651,7 +3669,7 @@ const TOOLS: Record<string, ToolSpec> = {
     handler: deploy as RegisteredCommand,
   },
   configureCell: {
-    description: "Reconfigure a cell you own: `timeoutSeconds` (10–300) and/or `memoryMb` (128–3008; CPU scales with memory — the latency knob) re-render the stack — run cells.deploy afterwards to restore client/static assets; `public` (registry-only, no rebuild — web-facing so a signed-out visitor gets the SPA shell). Pass any combination.",
+    description: "Reconfigure a cell you own: `timeoutSeconds` (10–300) and/or `memoryMb` (128–3008; CPU scales with memory — the latency knob) re-render the stack — run cells.deploy afterwards to restore client/static assets; `public` (registry-only, no rebuild — web-facing so a signed-out visitor gets the SPA shell); `memberTools` (registry-only — tools any signed-in user may call without a grant). Pass any combination.",
     scope: CREATE_SCOPE,
     kind: 'act',
     inputSchema: {
@@ -3664,6 +3682,7 @@ const TOOLS: Record<string, ToolSpec> = {
         memoryMb: { type: 'number', description: 'Lambda memory 128–3008 MB (default 512)' },
         public: { type: 'boolean', description: 'Allow anonymous GETs through dispatch (the SPA shell loads signed-out; the client handles sign-in for data)' },
         publicNamespace: { type: 'boolean', description: 'ADR-0095: give the cell a CDN-fronted static prefix at /@owner/name/~/… served from S3, with the cell itself as the cache-miss handler. Re-renders the stack.' },
+        memberTools: { type: 'array', items: { type: 'string' }, description: 'Tool names or trailing-`*` patterns ANY signed-in user may call without a grant. Replaces the list; [] closes it.' },
       },
       additionalProperties: false,
     },

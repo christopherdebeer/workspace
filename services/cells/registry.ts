@@ -74,6 +74,14 @@ export interface CellRecord {
    * all-or-nothing `grants[]` (docs/scope-grants.md §4).
    */
   toolGrants?: Record<string, string[]>;
+  /**
+   * Member tools: tool-name patterns any SIGNED-IN principal may call, without
+   * a grant naming them. For a cell whose readers sign themselves up (shelved),
+   * where a per-principal grant would mean the owner admitting each one by
+   * hand. Opens the named tools and nothing else: not the source, the data
+   * layer, the record, or `$catalog` enumeration.
+   */
+  memberTools?: string[];
   /** Public cells accept anonymous GETs via dispatch (a web-facing cell). */
   public: boolean;
   /**
@@ -150,6 +158,7 @@ function toRecord(item: DynamoDB.DocumentClient.AttributeMap): CellRecord {
     ...(item.toolGrants && typeof item.toolGrants === 'object'
       ? { toolGrants: item.toolGrants as Record<string, string[]> }
       : {}),
+    ...(Array.isArray(item.memberTools) ? { memberTools: item.memberTools as string[] } : {}),
     ...(Array.isArray(item.types) ? { types: item.types as Array<Record<string, unknown>> } : {}),
     ...(Array.isArray(item.ssrReads) ? { ssrReads: item.ssrReads as CellRecord['ssrReads'] } : {}),
     ...(Array.isArray(item.callerWrites) ? { callerWrites: item.callerWrites as CellRecord['callerWrites'] } : {}),

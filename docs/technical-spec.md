@@ -303,7 +303,7 @@ Pins exact versions of npm modules so server SSR (Node target via esm.sh) and cl
 ### 2.4 Tier-1 vs Tier-2 Manifests
 
 - **Tier-1 cells** (`services/*`): the *manifest* is the `ServiceDefinition` argument to `defineService`, plus the CDK declaration in `lib/platform-stack.ts` (name, routes, persistence, allow-grants).
-- **Tier-2 cells** (`cells/*`): the manifest is the per-cell `CellRecord` in the cells-registry DynamoDB table (see §8 — fields: `cellId`, `name`, `owner`, `grants[]`, `toolGrants{}`, `types[]`, `ssrReads[]`, `callerWrites[]`, `status`, `deploy{}`).
+- **Tier-2 cells** (`cells/*`): the manifest is the per-cell `CellRecord` in the cells-registry DynamoDB table (see §8 — fields: `cellId`, `name`, `owner`, `grants[]`, `toolGrants{}`, `memberTools[]`, `types[]`, `ssrReads[]`, `callerWrites[]`, `status`, `deploy{}`).
 
 There is **no** `package.json` inside cell directories. The build/deploy system (forge — `services/cells/transpile.ts`) discovers files by convention (`index.ts`/`shared.tsx`/`client/main.tsx`/`static/index.html`/`types.json`/`ssr.json`/`client/imports.json`).
 
