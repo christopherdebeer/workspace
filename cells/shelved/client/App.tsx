@@ -11,6 +11,8 @@ import { Discover } from '../shared/components/Discover';
 import { FirstPaintBody, viewForPath } from '../shared/FirstPaint';
 import { LoansPanel, PastLoans, loanNeedsMe } from './components/LoansPanel';
 import { ShelfBookSheet } from './components/ShelfBookSheet';
+import { Dialog } from './components/Dialog';
+import { ProfileSheet } from './components/ProfileSheet';
 import { Shelves } from './components/Shelves';
 import { arrange } from '../shared/shelves';
 import { cellPath } from './lib/paths';
@@ -85,6 +87,8 @@ export function App(): React.JSX.Element {
   const [loans, setLoans] = React.useState<LoanView[]>([]);
   const [loanEmails, setLoanEmails] = React.useState(true);
   const [showPhotos, setShowPhotos] = React.useState(true);
+  /** Open from the account menu. */
+  const [sheet, setSheet] = React.useState<'profile' | 'settings'>();
   const [layout, setLayout] = React.useState<ShelfLayout>();
   const [editing, setEditing] = React.useState<string | null>(null);
   const [profiles, setProfiles] = React.useState<PublicProfile[]>([]);
@@ -289,13 +293,11 @@ export function App(): React.JSX.Element {
         : missing.includes('books') ? null : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}
       {authed && (userBooks.length || !missing.includes('userBooks')) ? <ReadingPanel books={userBooks} notifications={notifications} onOpenBook={openBook} onReadNotification={readNotification} /> : null}
       <PastLoans loans={loans} />
-      {authed && !missing.includes('showPhotos') ? <Choice><input type="checkbox" checked={showPhotos} onChange={(event) => chooseShowPhotos(event.target.checked)} /><span>Show my photos of books I’m offering to anyone who visits my shelves. Photos of my other books stay private.</span></Choice> : null}
-      {authed && !missing.includes('loanEmails') ? <Choice><input type="checkbox" checked={loanEmails} onChange={(event) => chooseLoanEmails(event.target.checked)} /><span>Email me when a loan needs me. Sent to the verified email on your parc.land account, if it has one.</span></Choice> : null}
     </>
   );
   const page = !ready ? <FirstPaintBody view={view} />
     : view === 'discover' ? <Discover books={available} authed={authed} onJoin={signIn} onAdd={openCapture} onManage={openShelf} onOpenBook={openBook} onViewProfile={viewProfile} onLookupIsbn={lookupIsbn} />
-      : view === 'readers' ? <ReadersPage profiles={profiles} readerId={readerId} books={available} social={social} authed={authed} onViewProfile={viewProfile} onSignIn={signIn} onSaveProfile={saveProfile} onFollow={toggleFollow} onOpenBook={openBook} />
+      : view === 'readers' ? <ReadersPage profiles={profiles} readerId={readerId} books={available} social={social} authed={authed} onViewProfile={viewProfile} onSignIn={signIn} onEditProfile={() => setSheet('profile')} onFollow={toggleFollow} onOpenBook={openBook} />
         : shelf;
 
   return (
@@ -303,12 +305,18 @@ export function App(): React.JSX.Element {
       <GlobalStyle />
       <Page>
         <Shell>
-          <BrandNav view={view} authed={authed} waiting={waiting} onBrowse={() => go('/')} onShelf={openShelf} onReaders={() => go('/readers')} onSignIn={signIn} onSignOut={signOut} />
+          <BrandNav view={view} authed={authed} waiting={waiting} onBrowse={() => go('/')} onShelf={openShelf} onReaders={() => go('/readers')} onSignIn={signIn} profile={social?.profile} account={{ onEditProfile: () => setSheet('profile'), onPublicPage: () => viewProfile(social?.profile.id), onSettings: () => setSheet('settings'), onSignOut: signOut }} />
           {ready && accountError ? <Notice role="alert"><span>{accountError}</span><QuietButton onClick={() => void refresh()}>try again</QuietButton></Notice> : null}
           {page}
         </Shell>
       </Page>
       {capture ? <IsbnCapture onClose={() => setCapture(false)} onAdd={addBook} /> : null}
+      {sheet === 'profile' && social ? <ProfileSheet profile={social.profile} onSave={saveProfile} onClose={() => setSheet(undefined)} /> : null}
+      {sheet === 'settings' ? <Dialog label="Settings" title="Settings" onClose={() => setSheet(undefined)}>
+        {!missing.includes('showPhotos') ? <Choice><input type="checkbox" checked={showPhotos} onChange={(event) => chooseShowPhotos(event.target.checked)} /><span>Show my photos of books I’m offering to anyone who visits my shelves. Photos of my other books stay private.</span></Choice> : null}
+        {!missing.includes('loanEmails') ? <Choice><input type="checkbox" checked={loanEmails} onChange={(event) => chooseLoanEmails(event.target.checked)} /><span>Email me when a loan needs me. Sent to the verified email on your parc.land account, if it has one.</span></Choice> : null}
+        {accountError ? <Notice role="alert">{accountError}</Notice> : null}
+      </Dialog> : null}
       {editingBook ? <ShelfBookSheet key={editingBook.id} showPhotos={showPhotos} book={editingBook} layout={arranged} loanNote={loanNote(editingBook)} onClose={putBack} onArrange={arrangeShelves} onChange={(patch) => updateBook(editingBook.id, patch)} onPhoto={photograph(editingBook.id)} onRemovePhoto={unphotograph(editingBook.id)} onRemove={() => removeBook(editingBook.id)} /> : null}
       {openBookView ? <CanonicalBookSheet view={openBookView} from={view === 'readers' ? readerId : undefined} authed={authed} ownBookIds={ownBookIds} loans={loans} unnamed={social?.profile.displayName === 'A reader'} onClose={closeCanonical} onSignIn={signInHere} onManage={() => go('/shelf')} onRequest={requestBook} onSetUserBook={setReadingState} onViewProfile={viewProfile} /> : null}
     </ThemeProvider>

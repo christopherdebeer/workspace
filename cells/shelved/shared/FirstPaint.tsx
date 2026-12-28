@@ -90,7 +90,6 @@ export function FirstPaint({ view }: { view: ShelvedView }): React.JSX.Element {
             onShelf={noop}
             onReaders={noop}
             onSignIn={noop}
-            onSignOut={noop}
           />
           <FirstPaintBody view={view} />
         </Shell>
