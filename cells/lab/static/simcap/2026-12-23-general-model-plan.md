@@ -18,6 +18,13 @@ On this container's processor, no cost. Both bet 15+ models go on for 600 small 
 - **Prediction:** *People* (Ninapro) from 16 % to **24 %**, still under the fixed guess (28 %); *People* (KIN-MUS) from 32 % to 35 %; *Every hand* from 18 % to 16 %; our old mixed test from 44 % to 35 %.
 - **Pass:** both sets of people rise by 3 points or more in both models, and *Every hand* loses no more than 3. Then the mix run should be made this way. **If people do not rise:** the mix is not what holds the model back on real movement, and the plan's third step changes.
 
+**Result (28 December): passed on people, failed on every hand.** New people 16 to 33 %, daily activities 32 to 48 %, every hand 19 to 12 %, the old mixed test 44 to 23 %. All of it came in the first 100 steps ([note](/simcap/a/2026-12-28-live-hands-v1.md)).
+
+### A second free pilot: half and half (28 December, written before it ran)
+The same, for 200 steps, with one change: half of each batch is every hand evenly, from any to any (`simcap-tests.py`, other seeds than the test's), the other half the overlapping rules.
+- **Prediction:** new people **28 %**, daily activities 43 %, every hand **17 %**.
+- **Pass:** new people above the fixed guess (27.5 %) and every hand within 3 points of bet 15+ (16 % or more), in both models. Then this is the mix to train in full.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
