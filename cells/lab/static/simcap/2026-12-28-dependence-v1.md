@@ -30,6 +30,7 @@ The same recorded movement after different first 8 seconds, scored over seconds 
 - **Its own opening beats another wearing's by 10.6 points** (95 % interval 7 to 14), for all 21 people. The rule written first asked for 3.
 - **It lasts.** The gain is 5 points in the last ten seconds of the minute, much as in the middle.
 - **It can also hurt.** An opening that no longer fits costs 6 points against ordinary movement. If a ring slips or turns afterwards, the opening should be done again.
+- **That harm is not just the join.** Swapping in another wearing's opening also puts a jump in the readings. Holding still from another wearing has the same kind of jump and costs 1 point; ordinary movement from another wearing costs 2.
 - **It cannot be learning a person's range here.** The four fingers' flat and fist are the same for everyone in this test, by construction.
 - **Curling each finger in turn is worse than a fist,** by 2.6 points (1 to 4). Predicted to be better.
 
