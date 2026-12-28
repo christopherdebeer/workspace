@@ -18,7 +18,7 @@ import { join } from 'node:path';
 describe('the page shelved serves before it knows anything', () => {
   it('renders real layout, not a spinner', () => {
     const html = renderToString(createElement(FirstPaint, { view: 'discover' as const }));
-    expect(html).toContain('Borrow books from people you know.');
+    expect(html).toContain('Find your next book on someone else’s shelf.');
     expect(html).toContain('Shelved');
     // The thing this replaced.
     expect(html).not.toContain('Opening the shelves');
@@ -47,7 +47,7 @@ describe('the page shelved serves before it knows anything', () => {
 
   it('says it is still looking, in text and not just in pixels', () => {
     const discover = renderToString(createElement(FirstPaint, { view: 'discover' as const }));
-    expect(discover).toContain('Opening Shelved…');
+    expect(discover).toContain('Seeing what’s on the shelves…');
     expect(discover).toContain('role="status"');
     const shelf = renderToString(createElement(FirstPaint, { view: 'shelf' as const }));
     expect(shelf).toContain('Fetching the books you have shelved');

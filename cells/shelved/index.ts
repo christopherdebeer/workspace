@@ -9,7 +9,7 @@ import { getShelves, saveShelves } from './lib/shelves';
 import { addBook, declineWaiting, getPhotos, listBooks, listBorrowRequests, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from './lib/store';
 import { cleanBook, toIsbn } from './shared/books';
 import { lookupIsbn, searchBooks } from './lib/isbn';
-import { browseFor, ensureProfile, getPublicBook, getReader, listNotifications, listUserBooks, markNotificationRead, setLoanEmails, setShowPhotos, setUserBook, showsPhotos, updateProfile, wantsLoanEmails } from './lib/social';
+import { browseFor, ensureProfile, getPublicBook, getReader, listNotifications, listUserBooks, markNotificationRead, rateBook, ratingsFor, setLoanEmails, setShowPhotos, setUserBook, showsPhotos, updateProfile, wantsLoanEmails } from './lib/social';
 import { createGroup, isReader, joinGroup, leaveGroup, listGroups, previewInvite, removeMember, renameGroup, renewInvite } from './lib/groups';
 import { notifyOther } from './lib/notify';
 
@@ -56,19 +56,19 @@ const availabilities: Availability[] = ['private', 'ask', 'lend', 'pass'];
 const requestTransitions: BorrowRequest['status'][] = ['accepted', 'declined', 'cancelled', 'delivered', 'returned', 'completed'];
 
 const TOOLS = [
-  { name: 'home', kind: 'read', description: 'Everything the caller’s own page shows, in one call: their books, how those stand on their shelves, loans (with the other reader, messages and return date), profile, groups with their members, reading list, notices, and books to browse.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'home', kind: 'read', description: 'Everything the caller’s own page shows, in one call: their books, how those stand on their shelves, loans (with the other reader, messages and return date), profile, groups with their members, reading list, notices, books to browse, and what people in their groups have read and rated.', inputSchema: { type: 'object', properties: {} } },
   { name: 'list_books', kind: 'read', description: 'List the authenticated caller’s physical book copies.', inputSchema: { type: 'object', properties: {} } },
   { name: 'browse_available', kind: 'read', description: 'Browse what people in the caller’s groups are offering to lend or pass on, best matches for the caller first.', inputSchema: { type: 'object', properties: { limit: { type: 'number' } } } },
   { name: 'list_borrow_requests', kind: 'read', description: 'List the authenticated caller’s incoming and outgoing borrow requests.', inputSchema: { type: 'object', properties: {} } },
   { name: 'list_groups', kind: 'read', description: 'The caller’s groups and who is in them. People see each other’s books only if they share a group. `code` ends the invite link, /join/<code>.', inputSchema: { type: 'object', properties: {} } },
-  { name: 'get_reader', kind: 'read', description: 'Open the page of someone in one of the caller’s groups: their profile, and the books they offer as they stand on their shelves.', inputSchema: { type: 'object', properties: { profileId: { type: 'string' } }, required: ['profileId'] } },
+  { name: 'get_reader', kind: 'read', description: 'Open the page of someone in one of the caller’s groups: their profile, the books they offer as they stand on their shelves, and the books they have rated.', inputSchema: { type: 'object', properties: { profileId: { type: 'string' } }, required: ['profileId'] } },
   { name: 'create_group', kind: 'act', description: 'Start a private group. Everyone in it sees the books the others offer.', inputSchema: { type: 'object', properties: { name: { type: 'string', maxLength: 60 } }, required: ['name'] } },
   { name: 'join_group', kind: 'act', description: 'Join a group with the code from its invite link. This is also how someone new gets into Shelved.', inputSchema: { type: 'object', properties: { code: { type: 'string' }, displayName: { type: 'string', maxLength: 60 } }, required: ['code'] } },
   { name: 'leave_group', kind: 'act', description: 'Leave a group. If the caller runs it, whoever joined first takes over; the last one out closes it.', inputSchema: { type: 'object', properties: { groupId: { type: 'string' } }, required: ['groupId'] } },
   { name: 'rename_group', kind: 'act', description: 'Rename a group the caller runs.', inputSchema: { type: 'object', properties: { groupId: { type: 'string' }, name: { type: 'string', maxLength: 60 } }, required: ['groupId', 'name'] } },
   { name: 'renew_invite', kind: 'act', description: 'Replace the invite link of a group the caller runs. The old link stops working.', inputSchema: { type: 'object', properties: { groupId: { type: 'string' } }, required: ['groupId'] } },
   { name: 'remove_member', kind: 'act', description: 'Remove someone from a group the caller runs. Its invite link is replaced too.', inputSchema: { type: 'object', properties: { groupId: { type: 'string' }, profileId: { type: 'string' } }, required: ['groupId', 'profileId'] } },
-  { name: 'get_book', kind: 'read', description: 'Open a canonical book with the copies on offer in the caller’s groups and the caller’s reading state.', inputSchema: { type: 'object', properties: { workId: { type: 'string' } }, required: ['workId'] } },
+  { name: 'get_book', kind: 'read', description: 'Open a canonical book with the copies on offer in the caller’s groups, the ratings people there gave it, and the caller’s reading state and rating.', inputSchema: { type: 'object', properties: { workId: { type: 'string' } }, required: ['workId'] } },
   { name: 'list_user_books', kind: 'read', description: 'List the caller’s want, reading, read, and DNF books independently of ownership.', inputSchema: { type: 'object', properties: {} } },
   { name: 'list_notifications', kind: 'read', description: 'List availability notifications for wanted books.', inputSchema: { type: 'object', properties: {} } },
   { name: 'lookup_isbn', kind: 'read', description: 'Resolve an ISBN to canonical edition metadata, backed by the cell’s edition cache.', inputSchema: { type: 'object', properties: { isbn: { type: 'string' } }, required: ['isbn'] } },
@@ -89,6 +89,8 @@ const TOOLS = [
   { name: 'set_loan_emails', kind: 'act', description: 'Turn emails about the caller’s own loans on or off. They go to the verified email on their parc.land account.', inputSchema: { type: 'object', properties: { enabled: { type: 'boolean' } }, required: ['enabled'] } },
   { name: 'update_profile', kind: 'act', description: 'Update the caller’s profile, which people in their groups see. Fields left out are kept; an empty one is cleared. Their handle is their parc.land username and cannot be changed.', inputSchema: { type: 'object', properties: { displayName: { type: 'string' }, bio: { type: 'string' }, location: { type: 'string' }, favouriteGenres: { type: 'array', items: { type: 'string' } } } } },
   { name: 'set_user_book', kind: 'act', description: 'Set where the caller is with a book: unread, want, reading, read, or DNF. One state per book, shown on every copy they own; wanting also watches for availability.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, state: { type: 'string', enum: readingStates } }, required: ['workId', 'state'] } },
+  { name: 'list_ratings', kind: 'read', description: 'Books people in the caller’s groups have read and rated out of five, best first, with who gave what. Nobody need be offering them.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'rate_book', kind: 'act', description: 'Rate a book the caller has read, 1 to 5, or 0 to take the rating back. Marks it read. People in the caller’s groups see the rating.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, rating: { type: 'integer', minimum: 0, maximum: 5 } }, required: ['workId', 'rating'] } },
   { name: 'mark_notification_read', kind: 'act', description: 'Mark one availability notification read.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, copyId: { type: 'string' } }, required: ['workId', 'copyId'] } },
 ];
 
@@ -108,7 +110,7 @@ function validAdd(args: Args): AddBookInput {
  */
 async function homeFor(caller: string): Promise<HomeView> {
   const parts: { [K in keyof HomeParts]: Promise<HomeParts[K]> } = {
-    books: listBooks(caller), loans: listLoans(caller), profile: ensureProfile(caller), groups: listGroups(caller), userBooks: listUserBooks(caller),
+    books: listBooks(caller), loans: listLoans(caller), profile: ensureProfile(caller), groups: listGroups(caller), ratings: ratingsFor(caller), userBooks: listUserBooks(caller),
     notifications: listNotifications(caller), browse: browseFor(caller), shelves: getShelves(caller), loanEmails: wantsLoanEmails(caller), showPhotos: showsPhotos(caller),
   };
   const names = Object.keys(parts) as Array<keyof HomeParts>;
@@ -176,6 +178,8 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
   if (name === 'update_borrow_request') { const requestId = typeof args.requestId === 'string' ? args.requestId : ''; const status = args.status; if (!requestId || !requestTransitions.includes(status as BorrowRequest['status'])) throw new Error(`requestId and one of ${requestTransitions.join(', ')} are required`); const request = await updateBorrowRequest(caller, requestId, status as BorrowRequest['status']); await notifyOther(caller, request); if (request.kind === 'pass' && request.status === 'completed') await tellWaiting(request.ownerId, request.copyId); return { request }; }
   if (name === 'update_profile') return { profile: await updateProfile(caller, { displayName: typeof args.displayName === 'string' ? args.displayName : undefined, bio: typeof args.bio === 'string' ? args.bio : undefined, location: typeof args.location === 'string' ? args.location : undefined, favouriteGenres: Array.isArray(args.favouriteGenres) ? args.favouriteGenres.filter((value): value is string => typeof value === 'string') : undefined }) };
   if (name === 'set_user_book') { const state = args.state as UserBookState; if (!readingStates.includes(state)) throw new Error('a valid reading state is required'); return { book: await setUserBook(caller, String(args.workId ?? ''), state) }; }
+  if (name === 'list_ratings') return { books: await ratingsFor(caller) };
+  if (name === 'rate_book') return { book: await rateBook(caller, String(args.workId ?? ''), typeof args.rating === 'number' ? args.rating : NaN) };
   if (name === 'mark_notification_read') { await markNotificationRead(caller, String(args.workId ?? ''), String(args.copyId ?? '')); return { read: true }; }
   throw Object.assign(new Error(`unknown tool ${name}`), { statusCode: 404 });
 }

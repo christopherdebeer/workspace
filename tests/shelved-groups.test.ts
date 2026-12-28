@@ -136,3 +136,42 @@ it('shows an invitation without its members, and joining twice changes nothing',
   expect((await send(`/api/invites/${gate.code}`)).status).toBe(404);
   expect((await send(`/api/invites/${renewed.code}`)).status).toBe(200);
 });
+
+describe('ratings', () => {
+  const stars = async (who: string) => (await call(who, 'home')).ratings.map((b: any) => [b.title, b.ratings.map((r: any) => [r.name, r.rating])]);
+  it('shows a group what someone thought of a book, even one they keep to themselves, and nobody else', async () => {
+    const { copy: mine } = await call('ann', 'add_book', { ...emma, isbn: '9780141439587', title: 'Persuasion', availability: 'private' });
+    await call('ann', 'update_profile', { displayName: 'Ann B' });
+    const { book } = await call('ann', 'rate_book', { workId: mine.workId, rating: 4 });
+    expect(book).toMatchObject({ state: 'read', rating: 4 });
+    expect((await call('ann', 'list_books')).books.find((b: any) => b.id === mine.id)).toMatchObject({ readingState: 'read', rating: 4 });
+    expect(await stars('bob')).toEqual([['Persuasion', [['Ann B', 4]]]]);
+    expect((await call('bob', 'get_book', { workId: mine.workId })).book).toMatchObject({ copies: [], ratings: [{ name: 'Ann B', rating: 4 }] });
+    expect((await call('bob', 'get_reader', { profileId: profileIdFor('ann') })).reader.rated).toHaveLength(1);
+    expect(JSON.stringify((await call('bob', 'home')).ratings)).not.toMatch(/"(ownerId|account|availability)"/);
+    // Not my own, not to another group, not signed out, and not once we part.
+    expect(await stars('ann')).toEqual([]);
+    expect(await stars('cat')).toEqual([]);
+    expect((await call('cat', 'get_book', { workId: mine.workId })).book.ratings).toEqual([]);
+    expect(JSON.parse((await send(`/api/works/${mine.workId}`)).text).ratings).toEqual([]);
+    await call('bob', 'leave_group', { groupId: gate.id }); await make('bob', 'Mine');
+    expect(await stars('bob')).toEqual([]);
+  });
+  it('gathers everyone’s, best loved first, and changes or goes with the reader’s mind', async () => {
+    await join('dee', gate.code);
+    const other = (await call('ann', 'add_book', { ...emma, isbn: '', title: 'Zuleika' })).copy.workId;
+    await call('ann', 'rate_book', { workId: copy.workId, rating: 3 }); await call('bob', 'rate_book', { workId: copy.workId, rating: 5 });
+    await call('bob', 'rate_book', { workId: other, rating: 5 });
+    expect(await stars('dee')).toEqual([['Zuleika', [['bob', 5]]], ['Emma', [['bob', 5], ['ann', 3]]]]);
+    await call('bob', 'rate_book', { workId: copy.workId, rating: 1 }); expect((await stars('dee'))[1][1]).toEqual([['ann', 3], ['bob', 1]]);
+    // Reading it again keeps the rating; taking it back, or wanting to read it, does not.
+    await call('bob', 'set_user_book', { workId: copy.workId, state: 'reading' }); expect((await stars('dee'))[1][1]).toHaveLength(2);
+    const { book } = await call('bob', 'rate_book', { workId: copy.workId, rating: 0 }); expect(book).toMatchObject({ state: 'reading' }); expect(book.rating).toBeUndefined();
+    await call('ann', 'set_user_book', { workId: copy.workId, state: 'want' });
+    expect(await stars('dee')).toEqual([['Zuleika', [['bob', 5]]]]);
+  });
+  it('takes only whole stars, on books that exist', async () => {
+    for (const rating of [6, -1, 2.5, '4', undefined]) await expect(call('ann', 'rate_book', { workId: copy.workId, rating })).rejects.toMatchObject({ status: 400 });
+    await expect(call('ann', 'rate_book', { workId: 'nope', rating: 3 })).rejects.toMatchObject({ status: 404 });
+  });
+});

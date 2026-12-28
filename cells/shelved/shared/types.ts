@@ -42,6 +42,8 @@ export interface BookCopy extends Edition {
    * own. What is stored here is only a fallback for books added before that.
    */
   readingState: ReadingState;
+  /** The owner's own rating, filled in from the same place. */
+  rating?: number;
   /** The owner's standing intent. Not "is it free" — see `loan`. */
   availability: Availability;
   /** Set while a request is live. Absent means the copy is actually free. */
@@ -106,10 +108,17 @@ export interface Work {
 export interface UserBook {
   workId: string;
   state: UserBookState;
+  /** One to five. Unlike the rest of this, people in their groups see it. */
+  rating?: number;
   work: Work;
   createdAt: string;
   updatedAt: string;
 }
+
+/** What someone in the reader's groups gave a book. */
+export interface PeerRating { profileId: string; name: string; rating: number; at: string }
+/** A book as it is shown beside a rating. Nobody need be offering it. */
+export interface RatedBook extends Pick<Work, 'title' | 'authors' | 'coverUrl'> { workId: string; ratings: PeerRating[] }
 
 /** A book found by title. No ISBN: the catalogue cannot tell which edition is in your hand. */
 export type FoundBook = Pick<Edition, 'title' | 'authors' | 'coverUrl' | 'publishedDate' | 'pages'>;
@@ -161,10 +170,14 @@ export interface ReaderView {
   books: Array<DiscoverCopy & Pick<BookCopy, 'photos'>>;
   shelves: Array<{ books: string[] }>;
   pose: Record<string, Pose>;
+  /** Books they have read and rated, on offer or not. */
+  rated: RatedBook[];
 }
 
 export interface PublicBookView {
   work: Work;
+  /** From the reader's groups, not themselves. */
+  ratings: PeerRating[];
   copies: DiscoverCopy[];
   userBook?: UserBook;
 }
@@ -188,6 +201,8 @@ export interface HomeParts {
   loans: LoanView[];
   profile: PublicProfile;
   groups: GroupView[];
+  /** What people in their groups have read and rated, best first. */
+  ratings: RatedBook[];
   userBooks: UserBook[];
   notifications: AvailabilityNotification[];
   browse: DiscoverCopy[];

@@ -4,6 +4,7 @@ import { theme } from '../../shared/theme';
 import type { Availability, BookCopy, PhotoKind, Pose, ReadingState, ShelfLayout } from '../../shared/types';
 import { place, turn } from '../../shared/shelves';
 import { Field, PrimaryButton, QuietButton, Select } from '../../shared/components/Layout';
+import { RateBook } from '../../shared/components/Stars';
 import { sizeOf } from '../lib/spines';
 import { CropPhoto, openPhoto } from './CropPhoto';
 import { Dialog } from './Dialog';
@@ -26,7 +27,7 @@ const ErrorText = styled.p`margin: 12px 0 0; color: ${theme.clay}; font-size: 14
 type Patch = Partial<Pick<BookCopy, 'readingState' | 'availability' | 'title' | 'authors'>>;
 
 /** One of the reader's own books, taken down to look at. */
-export function ShelfBookSheet({ book, layout, loanNote, showPhotos, onClose, onArrange, onChange, onPhoto, onRemovePhoto, onRemove }: {
+export function ShelfBookSheet({ book, layout, loanNote, showPhotos, onClose, onArrange, onChange, onRate, onPhoto, onRemovePhoto, onRemove }: {
   book: BookCopy; layout: ShelfLayout;
   /** Where the book is, while it is promised or out. Replaces the lending choice. */
   loanNote?: string;
@@ -35,6 +36,7 @@ export function ShelfBookSheet({ book, layout, loanNote, showPhotos, onClose, on
   onClose: () => void;
   onArrange: (next: ShelfLayout) => void;
   onChange: (patch: Patch) => Promise<void>;
+  onRate: (rating: number) => Promise<void>;
   onPhoto: (kind: PhotoKind, data: string, ratio: number) => Promise<void>;
   onRemovePhoto: (kind: PhotoKind) => Promise<void>;
   onRemove: () => Promise<void>;
@@ -81,6 +83,7 @@ export function ShelfBookSheet({ book, layout, loanNote, showPhotos, onClose, on
           <option value="private">Just mine</option><option value="ask">Ask me</option><option value="lend">Happy to lend</option><option value="pass">Ready to pass on</option>
         </Select>}</Label>
       </Pair>
+      {book.workId ? <Part><h3>What did you make of it?</h3><RateBook title={book.title} value={book.rating} busy={busy} onRate={(rating) => void run(() => onRate(rating))} /></Part> : null}
       <Part><h3>How it stands</h3><Row>{([['spine', 'Spine out'], ['face', 'Face out'], ['flat', 'Lying flat']] as const).map(([value, label]) => <Choice key={value} aria-pressed={pose === value} onClick={() => onArrange(turn(layout, book.id, value))}>{label}</Choice>)}</Row></Part>
       <Part><h3>Make it look like yours</h3>{photos('spine')}{photos('cover')}</Part>
       <Part><h3>Move it</h3><Row>

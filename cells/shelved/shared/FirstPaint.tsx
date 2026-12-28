@@ -60,7 +60,7 @@ export function FirstPaintBody({ view }: { view: ShelvedView }): React.JSX.Eleme
   }
   // Groups are private, so there is nothing to draw of them until we know who
   // is looking; the front page's frame says the same thing for both.
-  return <Discover books={[]} grouped="none" authed={false} pending onSignIn={noop} onAdd={noop} onGroups={noop} onOpenBook={noop} onViewReader={noop} onLookupIsbn={noopAsync} />;
+  return <Discover books={[]} ratings={[]} grouped="none" authed={false} pending onSignIn={noop} onAdd={noop} onGroups={noop} onOpenBook={noop} onViewReader={noop} onLookupIsbn={noopAsync} />;
 }
 
 /** The whole page as the server sends it. Must match `App`'s first render. */

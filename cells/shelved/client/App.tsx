@@ -1,7 +1,7 @@
 import * as React from 'react';
 import styled, { ThemeProvider } from '../shared/styled';
 import { GlobalStyle, theme } from '../shared/theme';
-import type { AddBookInput, Availability, AvailabilityNotification, BookCopy, DiscoverCopy, Edition, GroupView, HomeParts, HomeView, LoanView, PhotoKind, PublicBookView, PublicProfile, ShelfLayout, UserBook, UserBookState } from '../shared/types';
+import type { AddBookInput, Availability, AvailabilityNotification, BookCopy, DiscoverCopy, Edition, GroupView, HomeParts, HomeView, LoanView, PhotoKind, PublicBookView, PublicProfile, RatedBook, ShelfLayout, UserBook, UserBookState } from '../shared/types';
 import { Page, Panel, QuietButton, Shell } from '../shared/components/Layout';
 import { ShelfHeader } from '../shared/components/ShelfHeader';
 import { EmptyShelf } from '../shared/components/EmptyShelf';
@@ -37,7 +37,7 @@ const Choice = styled.label`display: flex; align-items: center; gap: 12px; min-h
 const Notice = styled(Panel)`display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0; padding: 14px 18px; color: ${theme.clay}; line-height: 1.5;`;
 
 /** What to call a part of the page that would not load. */
-const partNames: Record<keyof HomeParts, string> = { books: 'your books', loans: 'your loans', profile: 'your profile', groups: 'your groups', userBooks: 'your reading list', notifications: 'your notices', browse: 'books to borrow', shelves: 'how your shelves are arranged', showPhotos: 'your photo setting', loanEmails: 'your email setting' };
+const partNames: Record<keyof HomeParts, string> = { books: 'your books', loans: 'your loans', profile: 'your profile', groups: 'your groups', ratings: 'your friends’ ratings', userBooks: 'your reading list', notifications: 'your notices', browse: 'books to borrow', shelves: 'how your shelves are arranged', showPhotos: 'your photo setting', loanEmails: 'your email setting' };
 
 async function loadCanonicalBook(workId: string, authed: boolean): Promise<PublicBookView> {
   if (authed) {
@@ -82,6 +82,7 @@ export function App(): React.JSX.Element {
   const [groups, setGroups] = React.useState<GroupView[]>([]);
   /** Signed in, but not asked in by anyone yet. */
   const [uninvited, setUninvited] = React.useState(false);
+  const [ratings, setRatings] = React.useState<RatedBook[]>([]);
   const [userBooks, setUserBooks] = React.useState<UserBook[]>([]);
   const [notifications, setNotifications] = React.useState<AvailabilityNotification[]>([]);
   const [openBookView, setOpenBookView] = React.useState<PublicBookView | null>(null);
@@ -164,6 +165,7 @@ export function App(): React.JSX.Element {
       setUninvited(false);
       if (home.profile) setProfile(home.profile);
       if (home.groups) setGroups(home.groups);
+      if (home.ratings) setRatings(home.ratings);
       if (home.userBooks) setUserBooks(home.userBooks);
       if (home.notifications) setNotifications(home.notifications);
       if (home.loanEmails !== undefined) setLoanEmails(home.loanEmails);
@@ -233,7 +235,9 @@ export function App(): React.JSX.Element {
   /** Group changes decide what can be seen, so everything is asked for again. */
   const groupAction = (tool: string) => async (input: Record<string, string>): Promise<void> => { await act(`@c15r/shelved.${tool}`, input); await refresh(); };
   const join = async (code: string, name: string): Promise<void> => { await groupAction('join_group')({ code, displayName: name }); go('/groups'); };
-  const setReadingState = async (workId: string, state: UserBookState): Promise<void> => { await act('@c15r/shelved.set_user_book', { workId, state }); await refresh(); const book = await loadCanonicalBook(workId, true); if (segment(appPath(), 'book') === workId) setOpenBookView(book); };
+  const reading = async (tool: string, workId: string, input: object): Promise<void> => { await act(`@c15r/shelved.${tool}`, { workId, ...input }); await refresh(); const book = await loadCanonicalBook(workId, true); if (segment(appPath(), 'book') === workId) setOpenBookView(book); };
+  const setReadingState = (workId: string, state: UserBookState): Promise<void> => reading('set_user_book', workId, { state });
+  const rate = (workId: string, rating: number): Promise<void> => reading('rate_book', workId, { rating });
   const saveProfile = async (patch: Partial<PublicProfile>): Promise<void> => { await act('@c15r/shelved.update_profile', patch); await refresh(); };
   const readNotification = async (notice: AvailabilityNotification): Promise<void> => { await act('@c15r/shelved.mark_notification_read', { workId: notice.workId, copyId: notice.copyId }); setNotifications((current) => current.map((item) => item.id === notice.id ? { ...item, read: true } : item)); };
   const viewReader = (profileId?: string): void => go(profileId ? `/reader/${encodeURIComponent(profileId)}` : '/groups');
@@ -312,7 +316,7 @@ export function App(): React.JSX.Element {
   const page = !ready ? <FirstPaintBody view={view} />
     : joining ? <JoinPage key={joining} code={joining} authed={authed} profile={profile} groups={groups} onSignIn={signInToJoin} onJoin={join} onOpen={() => go('/groups')} />
       : uninvited ? <Uninvited />
-        : view === 'discover' ? <Discover books={available} pending={authed && !loadedAccount && !accountError} grouped={groups.some((group) => group.members.length > 1) ? 'yes' : groups.length ? 'alone' : 'none'} authed={authed} onSignIn={signIn} onAdd={openCapture} onGroups={() => go('/groups')} onOpenBook={openBook} onViewReader={viewReader} onLookupIsbn={lookupIsbn} />
+        : view === 'discover' ? <Discover books={available} ratings={ratings} pending={authed && !loadedAccount && !accountError} grouped={groups.some((group) => group.members.length > 1) ? 'yes' : groups.length ? 'alone' : 'none'} authed={authed} onSignIn={signIn} onAdd={openCapture} onGroups={() => go('/groups')} onOpenBook={openBook} onViewReader={viewReader} onLookupIsbn={lookupIsbn} />
           : view === 'groups' && readerId ? <ReaderPage key={readerId} id={readerId} me={profile?.id} authed={authed} available={available} onBack={() => viewReader()} onSignIn={signInToJoin} onEditProfile={() => setSheet('profile')} onOpenBook={openBook} />
             : view === 'groups' ? <GroupsPage groups={groups} me={profile?.id} books={available} authed={authed} onSignIn={signInToJoin} onViewReader={viewReader} onCreate={(name) => groupAction('create_group')({ name })} onRename={(groupId, name) => groupAction('rename_group')({ groupId, name })} onRenew={(groupId) => groupAction('renew_invite')({ groupId })} onRemove={(groupId, profileId) => groupAction('remove_member')({ groupId, profileId })} onLeave={(groupId) => groupAction('leave_group')({ groupId })} />
               : shelf;
@@ -334,8 +338,8 @@ export function App(): React.JSX.Element {
         {!missing.includes('loanEmails') ? <Choice><input type="checkbox" checked={loanEmails} onChange={(event) => chooseLoanEmails(event.target.checked)} /><span>Email me when a loan needs me. Sent to the verified email on your parc.land account, if it has one.</span></Choice> : null}
         {accountError ? <Notice role="alert">{accountError}</Notice> : null}
       </Dialog> : null}
-      {editingBook ? <ShelfBookSheet key={editingBook.id} showPhotos={showPhotos} book={editingBook} layout={arranged} loanNote={loanNote(editingBook)} onClose={putBack} onArrange={arrangeShelves} onChange={(patch) => updateBook(editingBook.id, patch)} onPhoto={photograph(editingBook.id)} onRemovePhoto={unphotograph(editingBook.id)} onRemove={() => removeBook(editingBook.id)} /> : null}
-      {openBookView ? <CanonicalBookSheet view={openBookView} from={view === 'groups' ? readerId : undefined} authed={authed} ownBookIds={ownBookIds} loans={loans} unnamed={!!profile && profile.displayName === profile.handle} onClose={closeCanonical} onSignIn={signInHere} onManage={() => go('/shelf')} onRequest={requestBook} onSetUserBook={setReadingState} onViewProfile={viewReader} /> : null}
+      {editingBook ? <ShelfBookSheet key={editingBook.id} showPhotos={showPhotos} book={editingBook} layout={arranged} loanNote={loanNote(editingBook)} onClose={putBack} onArrange={arrangeShelves} onChange={(patch) => updateBook(editingBook.id, patch)} onRate={async (rating) => { await act('@c15r/shelved.rate_book', { workId: editingBook.workId, rating }); await refresh(); }} onPhoto={photograph(editingBook.id)} onRemovePhoto={unphotograph(editingBook.id)} onRemove={() => removeBook(editingBook.id)} /> : null}
+      {openBookView ? <CanonicalBookSheet view={openBookView} from={view === 'groups' ? readerId : undefined} authed={authed} ownBookIds={ownBookIds} loans={loans} unnamed={!!profile && profile.displayName === profile.handle} onClose={closeCanonical} onSignIn={signInHere} onManage={() => go('/shelf')} onRequest={requestBook} onSetUserBook={setReadingState} onRate={rate} onViewProfile={viewReader} /> : null}
     </ThemeProvider>
   );
 }

@@ -98,8 +98,8 @@ export async function listBooks(caller: string): Promise<BookCopy[]> {
     queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :copy)', ExpressionAttributeValues: { ':pk': userPk(caller), ':copy': 'COPY#' } }),
     listUserBooks(caller),
   ]);
-  const states = new Map(userBooks.map((book) => [book.workId, book.state]));
-  return rows.map((row) => row.value as BookCopy).map((copy) => ({ ...copy, readingState: states.get(copy.workId ?? '') ?? copy.readingState })).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  const mine = new Map(userBooks.map((book) => [book.workId, book]));
+  return rows.map((row) => row.value as BookCopy).map((copy) => { const life = mine.get(copy.workId ?? ''); return { ...copy, readingState: life?.state ?? copy.readingState, rating: life?.rating }; }).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
 }
 
 export async function getBook(caller: string, id: string): Promise<BookCopy | null> {

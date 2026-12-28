@@ -1,21 +1,25 @@
 import * as React from 'react';
 import styled from '../styled';
 import { theme } from '../theme';
-import type { DiscoverCopy } from '../types';
+import type { DiscoverCopy, RatedBook } from '../types';
 import { ClayButton, Field, Panel, PrimaryButton, QuietButton } from './Layout';
 import { DiscoveryBookCard } from './DiscoveryBookCard';
 import { BookCover } from './BookCover';
-import { PendingNote, PendingRail } from './Pending';
+import { PendingCover, PendingNote, PendingRail } from './Pending';
+import { RatedBookCard } from './RatedBookCard';
 
-const Head = styled.header`padding: 26px 0 22px;`;
-const Title = styled.h1`max-width: 760px; margin: 0; font: 500 clamp(34px, 7vw, 68px)/1 ${theme.serif}; letter-spacing: -.045em;`;
-const Copy = styled.p`max-width: 580px; margin: 14px 0 0; color: ${theme.quiet}; font-size: 17px; line-height: 1.55;`;
-const Steps = styled.ol`display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 30px 0 0; padding: 0; list-style: none;`;
-const Step = styled.li`padding: 18px; border: 1px solid ${theme.line}; border-radius: 18px; background: ${theme.paperRaised}; & h2 { margin: 0 0 6px; font: 600 21px/1.15 ${theme.serif}; } & p { margin: 0; color: ${theme.quiet}; font-size: 15px; line-height: 1.5; }`;
-const Actions = styled.div`display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px;`;
+const Hero = styled.header`display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr); gap: 32px; align-items: center; padding: clamp(34px, 7vw, 76px) 0 34px; @media (max-width: 720px) { grid-template-columns: 1fr; }`;
+const Eyebrow = styled.p`margin: 0 0 10px; color: ${theme.clay}; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;`;
+const Title = styled.h1`max-width: 760px; margin: 0; font: 500 clamp(43px, 8vw, 80px)/.94 ${theme.serif}; letter-spacing: -.045em;`;
+const Copy = styled.p`max-width: 580px; margin: 22px 0 0; color: ${theme.quiet}; font-size: clamp(17px, 2vw, 20px); line-height: 1.55;`;
+const Stack = styled.div`position: relative; height: 315px; & > div { position: absolute; bottom: 0; } & > :nth-child(1) { left: 8%; transform: rotate(-8deg); } & > :nth-child(2) { left: 36%; bottom: 14px; z-index: 2; transform: rotate(3deg); } & > :nth-child(3) { right: 1%; transform: rotate(10deg); } @media (max-width: 720px) { display: none; }`;
+const Ways = styled.ol`display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 26px 34px; margin: 0; padding: 30px 0; border-top: 1px solid ${theme.line}; list-style: none; & h2 { margin: 0 0 7px; font: 600 25px/1.12 ${theme.serif}; letter-spacing: -.01em; } & p { margin: 0; color: ${theme.quiet}; font-size: 16px; line-height: 1.55; }`;
+const Invited = styled.p`margin: 0; padding: 20px 0 30px; border-top: 1px solid ${theme.line}; color: ${theme.moss}; font-size: 15px; line-height: 1.55;`;
+const Actions = styled.div`display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px;`;
 const Section = styled.section`padding: 24px 0 34px; border-top: 1px solid ${theme.line};`;
-const Heading = styled.h2`margin: 0 0 16px; font: 600 clamp(25px, 4vw, 36px)/1.05 ${theme.serif};`;
-const Rail = styled.div`display: flex; gap: 22px; overflow-x: auto; padding: 2px 4px 24px; scroll-snap-type: x proximity;`;
+const Heading = styled.h2`margin: 0; font: 600 clamp(27px, 4vw, 42px)/1.05 ${theme.serif};`;
+const Sub = styled.p`max-width: 520px; margin: 7px 0 18px; color: ${theme.quiet}; font-size: 15px; line-height: 1.5;`;
+const Rail = styled.div`display: flex; align-items: flex-start; gap: 22px; overflow-x: auto; padding: 2px 4px 24px; scroll-snap-type: x proximity;`;
 const Chips = styled.div`display: flex; gap: 8px; overflow-x: auto; padding-bottom: 17px;`;
 const Chip = styled.button`min-height: 44px; white-space: nowrap; border: 1px solid ${theme.line}; border-radius: 999px; background: ${theme.paperRaised}; padding: 8px 13px; color: ${theme.ink}; cursor: pointer; &[aria-pressed="true"] { background: ${theme.moss}; color: white; border-color: ${theme.moss}; }`;
 const ShelfGrid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px;`;
@@ -25,12 +29,16 @@ const ShelfMeta = styled.p`margin: 0 0 14px; color: ${theme.quiet}; font-size: 1
 const ShelfBooks = styled.div`display: flex; align-items: end; gap: 7px; height: 83px; overflow: hidden;`;
 const Next = styled(Panel)`padding: 24px 20px; box-shadow: none; & h2 { margin: 0 0 6px; font: 600 25px/1.15 ${theme.serif}; } & p { max-width: 520px; margin: 0; color: ${theme.quiet}; font-size: 16px; line-height: 1.55; }`;
 const Search = styled.form`display: flex; gap: 8px; max-width: 430px; & button { flex: none; }`;
-const Quiet = styled.p`max-width: 520px; margin: 0 0 12px; color: ${theme.quiet}; font-size: 15px; line-height: 1.5;`;
 const Wrong = styled.p`margin: 9px 0 0; color: ${theme.clay}; font-size: 14px;`;
 
-export function Discover({ books, grouped, authed, pending, onSignIn, onAdd, onGroups, onOpenBook, onViewReader, onLookupIsbn }: {
+/** For visitors, who cannot see anyone's shelves. Only ever decoration. */
+const CLASSICS: Array<Pick<DiscoverCopy, 'title' | 'coverUrl'>> = [{ title: 'Middlemarch' }, { title: 'Treasure Island' }, { title: 'Persuasion' }];
+
+export function Discover({ books, ratings, grouped, authed, pending, onSignIn, onAdd, onGroups, onOpenBook, onViewReader, onLookupIsbn }: {
   /** What other people in this reader's groups are offering. */
   books: DiscoverCopy[];
+  /** What those people have read and rated, on offer or not. */
+  ratings: RatedBook[];
   /** Whether they are in a group with anyone else yet. */
   grouped: 'none' | 'alone' | 'yes';
   authed: boolean;
@@ -47,31 +55,39 @@ export function Discover({ books, grouped, authed, pending, onSignIn, onAdd, onG
   const visible = genre && genres.includes(genre) ? books.filter((b) => b.genres?.includes(genre)) : books;
   const shelves = React.useMemo(() => { const map = new Map<string, DiscoverCopy[]>(); for (const book of books) map.set(book.shelfId, [...(map.get(book.shelfId) ?? []), book]); return [...map.values()]; }, [books]);
   const lookup = async (event: React.FormEvent): Promise<void> => { event.preventDefault(); setSearching(true); setSearchError(''); try { await onLookupIsbn(isbn); setIsbn(''); } catch (err) { setSearchError((err as Error).message); } finally { setSearching(false); } };
+  const said = React.useMemo(() => new Map(ratings.map((book) => [book.workId, book.ratings])), [ratings]);
   // The heading is the same for everyone, so nothing jumps once we know who it is.
-  const head = <Title>Borrow books from people you know.</Title>;
-  if (pending) return <><Head>{head}</Head><PendingRail /><PendingNote>Opening Shelved…</PendingNote></>;
+  const hero = (more?: React.ReactNode) => (
+    <Hero>
+      <div><Eyebrow>Books are better shared</Eyebrow><Title>Find your next book on someone else’s shelf.</Title>{more}</div>
+      {pending ? <Stack aria-hidden="true"><div><PendingCover $w={164} $h={242} /></div><div><PendingCover $w={172} $h={255} /></div><div><PendingCover $w={158} $h={234} /></div></Stack>
+        : <Stack aria-hidden="true">{(authed ? books : CLASSICS).slice(0, 3).map((book, i) => <div key={book.title}><BookCover title={book.title} url={book.coverUrl} width={[164, 172, 158][i]} height={[242, 255, 234][i]} /></div>)}</Stack>}
+    </Hero>
+  );
+  if (pending) return <>{hero()}<PendingRail /><PendingNote>Seeing what’s on the shelves…</PendingNote></>;
   if (!authed) return (
-    <Head>{head}
-      <Copy>Put your own books on a shelf, and share them with the people you’d lend to anyway.</Copy>
-      <Actions><ClayButton onClick={onSignIn}>Sign in</ClayButton></Actions>
-      <Steps>
-        <Step><h2>Fill your shelves</h2><p>Scan the barcodes on a pile of books, and arrange them as you would at home.</p></Step>
-        <Step><h2>Make a group</h2><p>Friends, neighbours, the school gate. Send them a link.</p></Step>
-        <Step><h2>Borrow and lend</h2><p>Only your groups see what you offer. Everything else stays private.</p></Step>
-      </Steps>
-      <Copy style={{ fontSize: 15 }}>Shelved is by invitation. If someone sent you a link, open it to join them.</Copy>
-    </Head>
+    <>
+      {hero(<><Copy>The best recommendations come from people you know. See what your friends have loved, borrow it from their shelf, and let your own books travel too.</Copy>
+        <Actions><ClayButton onClick={onSignIn}>Open my shelf</ClayButton></Actions></>)}
+      <Ways>
+        <li><h2>Shelves with some life in them</h2><p>Scan a pile of books, then stand them as you would at home: spines out, favourites facing the room.</p></li>
+        <li><h2>Readers, not strangers</h2><p>Friends, neighbours, the school gate. Send one link, and only your group sees what you share.</p></li>
+        <li><h2>Books that go places</h2><p>Lend one, borrow one, help one travel onwards. Then say what you made of it.</p></li>
+      </Ways>
+      <Invited>Shelved is by invitation. If a friend sent you a link, open it to join them.</Invited>
+    </>
   );
   return (
     <>
-      <Head>{head}</Head>
-      {books.length ? <>
-        <Section>{genres.length > 1 ? <Chips>{['', ...genres].map((item) => <Chip key={item} aria-pressed={genre === item} onClick={() => setGenre(item)}>{item || 'All books'}</Chip>)}</Chips> : null}
-          <Rail>{visible.map((book) => <DiscoveryBookCard key={book.id} book={book} onSelect={(copy) => copy.workId && onOpenBook(copy.workId)} />)}</Rail></Section>
-        <Section><Heading>Look along their shelves</Heading><ShelfGrid>{shelves.map((shelf) => <ShelfCard key={shelf[0].shelfId} onClick={() => onViewReader(shelf[0].shelfId)}><ShelfName>{shelf[0].shelfLabel}</ShelfName><ShelfMeta>{shelf.length} book{shelf.length === 1 ? '' : 's'} on offer</ShelfMeta><ShelfBooks>{shelf.slice(0, 6).map((book) => <BookCover key={book.id} title={book.title} url={book.coverUrl} width={48} height={72} />)}</ShelfBooks></ShelfCard>)}</ShelfGrid></Section>
-      </> : grouped === 'yes' ? <Next><h2>Nothing on offer yet.</h2><p>When someone in your groups offers a book, it will be here. You could go first.</p><Actions><PrimaryButton onClick={onAdd}>Add your books</PrimaryButton><QuietButton onClick={onGroups}>See your groups</QuietButton></Actions></Next>
-        : <Next><h2>{grouped === 'alone' ? 'Your group is just you so far.' : 'Start with a group.'}</h2><p>{grouped === 'alone' ? 'Send someone the link, and the books they offer will be here.' : 'Make one for the people you’d lend a book to, and send them the link. You’ll see each other’s books here.'}</p><Actions><PrimaryButton onClick={onGroups}>{grouped === 'alone' ? 'Invite someone' : 'Make a group'}</PrimaryButton><QuietButton onClick={onAdd}>Add your books</QuietButton></Actions></Next>}
-      <Section style={{ marginTop: books.length ? 0 : 28 }}><Heading>After a particular book?</Heading><Quiet>Look it up and mark it “Want to read”. We’ll tell you when someone in your groups offers it.</Quiet>
+      {hero()}
+      {books.length ? <Section><Heading>Ready for a new reader</Heading><Sub>Borrow it, ask for it, or help it travel onwards.</Sub>{genres.length > 1 ? <Chips>{['', ...genres].map((item) => <Chip key={item} aria-pressed={genre === item} onClick={() => setGenre(item)}>{item || 'All books'}</Chip>)}</Chips> : null}
+        <Rail>{visible.map((book) => <DiscoveryBookCard key={book.id} book={book} ratings={said.get(book.workId ?? '')} onSelect={(copy) => copy.workId && onOpenBook(copy.workId)} />)}</Rail></Section>
+        : grouped === 'yes' ? <Next><h2>Nobody has put a book out yet.</h2><p>The first shared shelf will make this place come alive. It could be yours.</p><Actions><PrimaryButton onClick={onAdd}>Add your books</PrimaryButton><QuietButton onClick={onGroups}>See your groups</QuietButton></Actions></Next>
+          : <Next><h2>{grouped === 'alone' ? 'It’s just you in here so far.' : 'Who would you lend a book to?'}</h2><p>{grouped === 'alone' ? 'Send someone your group’s link. Their shelves will open up here.' : 'Start a group with them and send the link. Their shelves will open up here, and yours to them.'}</p><Actions><PrimaryButton onClick={onGroups}>{grouped === 'alone' ? 'Invite someone' : 'Make a group'}</PrimaryButton><QuietButton onClick={onAdd}>Add your books</QuietButton></Actions></Next>}
+      {ratings.length ? <Section style={{ marginTop: books.length ? 0 : 28 }}><Heading>What your friends thought</Heading><Sub>Books they’ve read, best loved first. Tap one to see if you can borrow it.</Sub>
+        <Rail>{ratings.slice(0, 40).map((book) => <RatedBookCard key={book.workId} book={book} onOpen={onOpenBook} />)}</Rail></Section> : null}
+      {books.length ? <Section><Heading>Explore the shelves</Heading><Sub>Every shelf belongs to a reader, not a shop.</Sub><ShelfGrid>{shelves.map((shelf) => <ShelfCard key={shelf[0].shelfId} onClick={() => onViewReader(shelf[0].shelfId)}><ShelfName>{shelf[0].shelfLabel}</ShelfName><ShelfMeta>{shelf.length} book{shelf.length === 1 ? '' : 's'} on offer</ShelfMeta><ShelfBooks>{shelf.slice(0, 6).map((book) => <BookCover key={book.id} title={book.title} url={book.coverUrl} width={48} height={72} />)}</ShelfBooks></ShelfCard>)}</ShelfGrid></Section> : null}
+      <Section style={{ marginTop: books.length || ratings.length ? 0 : 28 }}><Heading>After a particular book?</Heading><Sub>Save it even if nobody has a copy, and Shelved will watch the shelves for you.</Sub>
         <Search onSubmit={(event: React.FormEvent) => void lookup(event)}><Field inputMode="numeric" value={isbn} onChange={(event) => setIsbn(event.target.value)} aria-label="ISBN" placeholder="ISBN" /><QuietButton type="submit" disabled={searching || !isbn}>{searching ? 'Finding…' : 'Find book'}</QuietButton></Search>{searchError ? <Wrong role="alert">{searchError}</Wrong> : null}</Section>
     </>
   );
