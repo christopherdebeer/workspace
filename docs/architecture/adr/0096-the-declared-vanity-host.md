@@ -456,3 +456,40 @@ distribution's certificate when the tenant has none of its own.
 - POST to `/_tools/*` answers 401. Dispatch refuses the anonymous POST before
   routing, so it never reaches the cell.
 - `http://` redirects to `https://`.
+
+---
+
+## Amendment A2 — Whole-cell hosts: a cell's app at its own address (2026-12-28)
+
+- **Status:** Accepted and built. First consumer: `shelved.parc.land`.
+- **Replaces** parts 1 to 3 of the decision (a SAN on the cell certificate, a map
+  baked into the viewer function, a redirect at the edge). A1's machinery makes
+  all three unnecessary. **Keeps** part 5, that every site reads a fact.
+
+### Decision
+
+1. **One reviewed list**, `CELL_HOSTS` in `platform/runtime/cell-hosts.ts`, maps
+   exact host names to cells. Auth, the consent screen, `/mcp` CORS and the
+   `domains` service all read it. A listed host is trusted like a cell host: it
+   gets that cell's scope ceiling and nothing more. It is code and not a table
+   because reflecting an unlisted origin is the change that widens a boundary.
+2. **A second tenant-only distribution** (`CellHostDistribution`) with every path
+   open to `{{cell}}.<cellDomain>`. It uses A1's connection group, so a host
+   needs the same DNS record either way.
+3. **`domains.verify` moves a tenant** to the distribution its host belongs on.
+   The domain and certificate go with it.
+4. **The page declares its cell**: `<meta name="parc-cell" content="owner/name">`.
+   The kernel reads it when the host is not `<owner>-<name>.on.parc.land`. It
+   steers only that page's requests; auth decides from the redirect's host.
+5. **The cell's old address moves people on in the browser**, not at the edge.
+   Requests from the new host reach the cell under its old host name, so an edge
+   redirect there would loop. The page knows which host it is really on.
+
+WebAuthn is unchanged: the ceremony runs on the apex, in the sign-in sheet. A
+host outside `parc.land` is still out of scope, because passkeys would not carry.
+
+### Adding one
+
+List the host, deploy the platform, `domains.claim`, add the DNS record, then
+`domains.verify` until it is live. Only then make the old address redirect.
+Anything the browser stored at the old address, the session included, stays there.

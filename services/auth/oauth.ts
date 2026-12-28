@@ -5,6 +5,7 @@
  * Ported from c15r/mcp-auth/oauth.ts onto the platform's
  * `ServiceHttpRequest` and a storage-agnostic `AuthStore`.
  */
+import { CELL_HOSTS, cellForHost } from '../../platform/runtime/cell-hosts';
 import type { ServiceHttpRequest, ServiceHttpResponse } from '../../platform/runtime';
 import { intersectScopes } from '../../platform/runtime';
 import {
@@ -22,7 +23,8 @@ import {
 } from './store';
 
 /**
- * A cell-host redirect (`https://<owner>-<name>.<cellDomain>/…`) means the token
+ * A cell-host redirect (`https://<owner>-<name>.<cellDomain>/…`, or a host in
+ * `CELL_HOSTS`) means the token
  * is for a host-isolated cell acting AS the user (model A,
  * docs/cell-origin-isolation.md §4.5). Cap it to `workspace:read/write` + the
  * cell's own tools — never `platform:*` / cell-creation / other cells. Returns
@@ -39,11 +41,8 @@ function cellCeiling(redirectUri: string | undefined): string[] | null {
   } catch {
     return null;
   }
-  if (!host.endsWith(suffix)) return null;
-  const label = host.slice(0, -suffix.length);
-  const i = label.indexOf('-');
-  if (i <= 0) return null;
-  return ['workspace:read', 'workspace:write', `cell:${label.slice(0, i)}/${label.slice(i + 1)}:*`];
+  const cell = cellForHost(host, suffix);
+  return cell && ['workspace:read', 'workspace:write', `cell:${cell.owner}/${cell.name}:*`];
 }
 
 /** The platform's own host, from the configured public base URL. Unset (local,
@@ -73,15 +72,8 @@ function cellFromRedirect(redirectUri: string | undefined): { owner: string; nam
     return null;
   }
   const suffix = process.env.CELL_DOMAIN_SUFFIX; // e.g. ".on.parc.land"
-  if (suffix && u.host.endsWith(suffix)) {
-    const label = u.host.slice(0, -suffix.length);
-    const i = label.indexOf('-');
-    if (i > 0) {
-      const owner = label.slice(0, i);
-      const name = label.slice(i + 1);
-      return { owner, name, address: `@${owner}/${name}` };
-    }
-  }
+  const cell = suffix ? cellForHost(u.host, suffix) : null;
+  if (cell) return { ...cell, address: `@${cell.owner}/${cell.name}` };
   // THE PATH FORM ONLY MEANS ANYTHING ON OUR OWN HOST. `/@owner/name` is a
   // route the platform serves; on somebody else's origin it is just a path
   // they chose. Unanchored, `https://evil.example/@c15r/shelved` reported
@@ -403,7 +395,8 @@ export async function handleDCR(req: ServiceHttpRequest, store: AuthStore): Prom
  * a cell drawing sign-in as an in-page sheet around this document
  * (docs/auth-in-page.md), which is why this is an allowlist and not DENY.
  *
- * Cell hosts only. A CSP host wildcard matches exactly ONE label, so
+ * Cell hosts only: the cell domain, and the exact names in `CELL_HOSTS`. A CSP
+ * host wildcard matches exactly ONE label, so
  * `https://*.on.parc.land` admits `c15r-shelved.on.parc.land` and not a
  * deeper `on.parc.land.evil.example` — and never a bare `*`, which would put
  * the clickjacking hole back while looking like a policy. Unset cell domain
@@ -411,7 +404,8 @@ export async function handleDCR(req: ServiceHttpRequest, store: AuthStore): Prom
  */
 export function frameAncestors(): string {
   const suffix = process.env.CELL_DOMAIN_SUFFIX; // e.g. ".on.parc.land"
-  return suffix ? `frame-ancestors 'self' https://*${suffix}` : "frame-ancestors 'self'";
+  if (!suffix) return "frame-ancestors 'self'";
+  return [`frame-ancestors 'self' https://*${suffix}`, ...Object.keys(CELL_HOSTS).map((host) => `https://${host}`)].join(' ');
 }
 
 // ─── Consent ─────────────────────────────────────────────────────

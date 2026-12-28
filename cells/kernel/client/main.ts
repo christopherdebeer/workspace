@@ -73,7 +73,7 @@ function setTokens(t: Tokens | null): void {
   // x-cell-caller, the cell renders the owner's content) — no anonymous-SSR →
   // authed-client flash. Same exposure as the localStorage token (origin-
   // isolated, and it's the capped cell token). Cleared on sign-out (t === null).
-  if (typeof location !== 'undefined' && location.host.endsWith('.' + CELL_DOMAIN)) {
+  if (typeof location !== 'undefined' && onCellHost()) {
     try {
       document.cookie = t?.access_token
         ? `parc_session=${t.access_token}; Secure; SameSite=Lax; Path=/; Max-Age=3600`
@@ -96,17 +96,27 @@ export const grantedScopes = (): string[] => (getTokens()?.scope ?? '').split(/\
 // otherwise from the `/@owner/cell` path.
 const CELL_DOMAIN = 'on.parc.land';
 const APEX = 'https://parc.land';
-const onCellHost = (): boolean => location.host.endsWith('.' + CELL_DOMAIN);
+/** A cell with an address of its own (shelved.parc.land) says which it is in its
+ *  page: `<meta name="parc-cell" content="owner/name">`. It only steers this
+ *  page's own requests; what they may do is decided by auth, from the host. */
+const declaredCell = (): { owner: string; name: string } | null => {
+  if (typeof document === 'undefined' || location.origin === APEX) return null;
+  const m = document.querySelector<HTMLMetaElement>('meta[name="parc-cell"]')?.content.match(/^([a-z0-9]+)\/([a-z0-9][a-z0-9-]*)$/);
+  return m ? { owner: m[1], name: m[2] } : null;
+};
+const onCellHost = (): boolean => location.host.endsWith('.' + CELL_DOMAIN) || declaredCell() !== null;
 const apiBase = (): string => (onCellHost() ? APEX : '');
 
 /** The cell being viewed: `{owner, name}` from the host (`<owner>-<name>.on.parc.land`
  *  — owner is hyphen-free, so split on the first hyphen) or the `/@owner/cell` path. */
 export function cellAddress(): { owner: string; name: string } | null {
-  if (onCellHost()) {
+  if (location.host.endsWith('.' + CELL_DOMAIN)) {
     const label = location.host.slice(0, -(CELL_DOMAIN.length + 1));
     const i = label.indexOf('-');
     if (i > 0) return { owner: label.slice(0, i), name: label.slice(i + 1) };
   }
+  const declared = declaredCell();
+  if (declared) return declared;
   const m = location.pathname.match(/^\/@([^/]+)\/([^/]+)/);
   return m ? { owner: decodeURIComponent(m[1]), name: decodeURIComponent(m[2]) } : null;
 }

@@ -44,19 +44,26 @@ export const STOREFRONT_CLOSED_PREFIX = '/_storefront-closed';
 const CACHING_DISABLED = '4135ea2d-6df8-44a3-9df3-4b5a84be39ad';
 const ALL_VIEWER_EXCEPT_HOST_HEADER = 'b689b0a8-53d0-40ab-baf2-68738e2966ac';
 
-export class StorefrontDistribution extends Construct {
-  readonly distribution: cloudfront.CfnDistribution;
-  readonly connectionGroup: cloudfront.CfnConnectionGroup;
-
-  constructor(scope: Construct, id: string, props: StorefrontProps) {
-    super(scope, id);
-    const originDomain = `{{cell}}.${props.cellDomain}`;
-    const custom = {
-      originProtocolPolicy: 'https-only',
-      originSslProtocols: ['TLSv1.2'],
-      originReadTimeout: 30,
-    };
-    const behaviour = (targetOriginId: string) => ({
+/** A tenant-only distribution whose tenants each open onto one cell's own host. */
+function tenantDistribution(
+  scope: Construct,
+  props: StorefrontProps,
+  comment: string,
+  routes: (behaviour: (targetOriginId: 'cell' | 'closed') => cloudfront.CfnDistribution.DefaultCacheBehaviorProperty) => Pick<
+    cloudfront.CfnDistribution.DistributionConfigProperty,
+    'defaultCacheBehavior' | 'cacheBehaviors'
+  >,
+): cloudfront.CfnDistribution {
+  const domainName = `{{cell}}.${props.cellDomain}`;
+  const customOriginConfig = { originProtocolPolicy: 'https-only', originSslProtocols: ['TLSv1.2'], originReadTimeout: 30 };
+  const origins = {
+    cell: { id: 'cell', domainName, customOriginConfig },
+    closed: { id: 'closed', domainName, originPath: STOREFRONT_CLOSED_PREFIX, customOriginConfig },
+  };
+  const used = new Set<keyof typeof origins>();
+  const routed = routes((targetOriginId) => {
+    used.add(targetOriginId);
+    return {
       targetOriginId,
       viewerProtocolPolicy: 'redirect-to-https',
       allowedMethods: ['GET', 'HEAD', 'OPTIONS', 'PUT', 'PATCH', 'POST', 'DELETE'],
@@ -64,44 +71,68 @@ export class StorefrontDistribution extends Construct {
       cachePolicyId: CACHING_DISABLED,
       originRequestPolicyId: ALL_VIEWER_EXCEPT_HOST_HEADER,
       compress: true,
-    });
+    };
+  });
+  return new cloudfront.CfnDistribution(scope, 'Distribution', {
+    distributionConfig: {
+      enabled: true,
+      comment,
+      connectionMode: 'tenant-only',
+      httpVersion: 'http2and3',
+      viewerCertificate: {
+        acmCertificateArn: props.certificate.certificateArn,
+        sslSupportMethod: 'sni-only',
+        minimumProtocolVersion: 'TLSv1.2_2021',
+      },
+      tenantConfig: {
+        parameterDefinitions: [
+          { name: 'cell', definition: { stringSchema: { required: true, comment: 'Cell host label <owner>-<name>' } } },
+        ],
+      },
+      origins: (['cell', 'closed'] as const).filter((id) => used.has(id)).map((id) => origins[id]),
+      ...routed,
+      // Never cache a failure (same reasoning as the platform router).
+      customErrorResponses: [500, 502, 503, 504].map((errorCode) => ({ errorCode, errorCachingMinTtl: 0 })),
+    },
+  });
+}
 
+export class StorefrontDistribution extends Construct {
+  readonly distribution: cloudfront.CfnDistribution;
+  readonly connectionGroup: cloudfront.CfnConnectionGroup;
+
+  constructor(scope: Construct, id: string, props: StorefrontProps) {
+    super(scope, id);
     this.connectionGroup = new cloudfront.CfnConnectionGroup(this, 'ConnectionGroup', {
       name: `${cdk.Stack.of(this).stackName}-storefront`.slice(0, 64),
       ipv6Enabled: true,
       enabled: true,
     });
-
-    this.distribution = new cloudfront.CfnDistribution(this, 'Distribution', {
-      distributionConfig: {
-        enabled: true,
-        comment: 'Storefront hosts: customer domains onto cell storefront paths (tenants)',
-        connectionMode: 'tenant-only',
-        httpVersion: 'http2and3',
-        viewerCertificate: {
-          acmCertificateArn: props.certificate.certificateArn,
-          sslSupportMethod: 'sni-only',
-          minimumProtocolVersion: 'TLSv1.2_2021',
-        },
-        tenantConfig: {
-          parameterDefinitions: [
-            { name: 'cell', definition: { stringSchema: { required: true, comment: 'Cell host label <owner>-<name>' } } },
-          ],
-        },
-        origins: [
-          { id: 'cell', domainName: originDomain, customOriginConfig: custom },
-          { id: 'closed', domainName: originDomain, originPath: STOREFRONT_CLOSED_PREFIX, customOriginConfig: custom },
-        ],
-        defaultCacheBehavior: behaviour('closed'),
-        cacheBehaviors: STOREFRONT_OPEN_PATHS.map((pathPattern) => ({ pathPattern, ...behaviour('cell') })),
-        // Never cache a failure (same reasoning as the platform router).
-        customErrorResponses: [500, 502, 503, 504].map((errorCode) => ({ errorCode, errorCachingMinTtl: 0 })),
-      },
-    });
+    this.distribution = tenantDistribution(this, props, 'Storefront hosts: customer domains onto cell storefront paths (tenants)', (behaviour) => ({
+      defaultCacheBehavior: behaviour('closed'),
+      cacheBehaviors: STOREFRONT_OPEN_PATHS.map((pathPattern) => ({ pathPattern, ...behaviour('cell') })),
+    }));
 
     new cdk.CfnOutput(this, 'StorefrontRoutingEndpoint', {
       value: this.connectionGroup.attrRoutingEndpoint,
       description: 'Storefront hosts point DNS (CNAME / ALIAS) here',
     });
+  }
+}
+
+/**
+ * Whole-cell hosts (ADR-0096 amendment A2): the few names in `CELL_HOSTS`, each
+ * serving all of one cell. A connection group belongs to the tenant and not to a
+ * distribution, so these share the storefront's, and a host can move here with
+ * its DNS record and certificate as they are.
+ */
+export class CellHostDistribution extends Construct {
+  readonly distribution: cloudfront.CfnDistribution;
+
+  constructor(scope: Construct, id: string, props: StorefrontProps) {
+    super(scope, id);
+    this.distribution = tenantDistribution(this, props, 'Whole-cell hosts: cells with an address of their own (tenants)', (behaviour) => ({
+      defaultCacheBehavior: behaviour('cell'),
+    }));
   }
 }

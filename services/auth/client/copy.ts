@@ -5,6 +5,8 @@
  * shown when one fails, which is worth pinning.
  */
 
+import { cellAtHost } from '../../../platform/runtime/cell-hosts';
+
 /**
  * What the person thinks they are signing in to, from the redirect_uri.
  *
@@ -34,6 +36,9 @@ export function requesterName(redirectUri?: string, apexOrigin?: string): string
   if (u.host === apex.host) {
     // Our own host: the `/@owner/name` route we serve.
     name = u.pathname.match(/^\/@([^/]+)\/([^/]+)/)?.[2];
+  } else if (u.protocol === 'https:' && u.host.endsWith(`.${apex.host}`) && cellAtHost(u.host)) {
+    // A cell with an address of its own, from the platform's reviewed list.
+    name = cellAtHost(u.host)!.name;
   } else if (u.host.endsWith(`.on.${apex.host}`)) {
     // A cell host under our cell domain. One label before `.on.`, and the
     // owner is hyphen-free, so split on the first hyphen.

@@ -13,6 +13,7 @@
  * which is exactly how an MCP client discovers the authorization server. Bearer
  * validation itself is handled upstream by the runtime (`ctx.identity`).
  */
+import { isCellOrigin } from './cell-hosts';
 import { defineService } from './define-service';
 import { requireScope, hasScope } from './auth';
 import type {
@@ -387,13 +388,13 @@ export function defineMcpService(def: McpServiceDefinition) {
   // Cross-origin access for host-isolated cells (docs/cell-origin-isolation.md):
   // a cell on `<owner>-<name>.on.parc.land` calls the apex `/mcp` with its scoped
   // bearer in the Authorization header. Reflect only origins under the configured
-  // suffix (`MCP_CORS_ORIGIN_SUFFIX`, e.g. ".on.parc.land"); unset ⇒ no CORS.
+  // suffix (`MCP_CORS_ORIGIN_SUFFIX`, e.g. ".on.parc.land") or listed in CELL_HOSTS; unset ⇒ no CORS.
   // Credentialless (bearer header, never the cookie), so no CSRF surface.
   function corsHeaders(req: ServiceHttpRequest): Record<string, string> {
     const suffix = process.env.MCP_CORS_ORIGIN_SUFFIX;
     if (!suffix) return {};
     const origin = req.headers['origin'] ?? req.headers['Origin'];
-    if (!origin || !origin.startsWith('https://') || !origin.endsWith(suffix)) return {};
+    if (!isCellOrigin(origin, suffix)) return {};
     return {
       'access-control-allow-origin': origin,
       'access-control-allow-methods': 'POST, OPTIONS',

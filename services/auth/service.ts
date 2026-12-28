@@ -8,6 +8,7 @@
  *     the platform runtime already understands.
  *   - Raw HTTP routes: `/.well-known/*`, `/oauth/*`, `/webauthn/*`, `/auth/device*`.
  */
+import { isCellOrigin } from '../../platform/runtime/cell-hosts';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
@@ -715,12 +716,13 @@ function describeTools() {
 
 // CORS for host-isolated cells: a cell origin (`*.<cellDomain>`) fetches the apex
 // /oauth/register + /oauth/token cross-origin during its sign-in. Reflect only
-// https origins under CELL_DOMAIN_SUFFIX (our domain); credentialless (no cookie).
+// https origins under CELL_DOMAIN_SUFFIX (our domain) or listed in CELL_HOSTS;
+// credentialless (no cookie).
 function authCors(req: ServiceHttpRequest): Record<string, string> {
   const suffix = process.env.CELL_DOMAIN_SUFFIX;
   if (!suffix) return {};
   const origin = req.headers['origin'] ?? req.headers['Origin'];
-  if (!origin || !origin.startsWith('https://') || !origin.endsWith(suffix)) return {};
+  if (!isCellOrigin(origin, suffix)) return {};
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
