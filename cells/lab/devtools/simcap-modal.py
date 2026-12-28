@@ -74,8 +74,8 @@ def pace_l4(job): return paced(job)
 @app.function(**small, gpu='A10', timeout=300, max_containers=1)
 def pace_a10(job): return paced(job)
 
-LONGEST = 5700      # seconds a model may take, all in; its own check stops it in the first minutes if it would need more than the job's "limit"
-@app.function(**small, gpu=GPU, timeout=LONGEST, max_containers=2)
+LONGEST = 4800      # seconds a model may take, all in ($1.47 on an A10, December 2026); its own check stops it in the first minutes if it would need more than the job's "limit"
+@app.function(**small, gpu='A10', timeout=LONGEST, max_containers=2)      # timed: a third dearer an hour than an L4, and nearly half as fast again
 def train_live(job, seed):
     vol.reload(); o = f'/tmp/out/{seed}'
     try: row = trainer().train(job, seed, o, '/data/models', 'cuda')
@@ -93,7 +93,7 @@ def live(j, d):
         if isinstance(got, BaseException): failed += 1; print('ARM FAILED', repr(got)[:500], flush=True); continue
         row, files = got; rows.append(row); print(row, flush=True)
         for n, b in files.items(): (d / n).write_bytes(b)
-        (d / 'summary.json').write_text(json.dumps(dict(job=j, gpu=GPU, arms=rows), indent=1))
+        (d / 'summary.json').write_text(json.dumps(dict(job=j, gpu='A10', arms=rows), indent=1))
     if failed: raise SystemExit(f'{failed} model(s) failed; the others are saved, and what a failed one had finished is on the volume')
 
 @app.local_entrypoint()

@@ -1,11 +1,22 @@
 {
- "name": "live-thirds-pace",
- "live": "pace",
+ "name": "live-thirds-v1",
+ "live": "train",
  "from": "from-14-longer-v1/aligned-1s-seed{seed}/full-16.pt",
  "seeds": [
   1,
   2
  ],
+ "passes": 20,
+ "steps": 533,
  "batch": 192,
- "attempt": 2
+ "make": 1536,
+ "lr": 0.001,
+ "warm": 0.1,
+ "kinds": [
+  "rules",
+  "every",
+  "deliberate"
+ ],
+ "limit": 4400,
+ "val": 40
 }

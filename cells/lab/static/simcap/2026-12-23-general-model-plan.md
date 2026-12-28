@@ -40,6 +40,7 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 - **One change from bet 15+:** the hands. A third overlapping rules, a third every hand, a third deliberate hands, all made as it trains and none seen twice. Network, loss, batch, learning rate and its slow start stay.
 - **Start:** bet 15+'s last pass, with its optimiser. Two models. 20 passes of 533 steps, about 2 million half-minutes each. No stored set is made or moved.
 - **Cost:** the owner raised the limit to $23 for this run; about $19.50 is spent. First a timing job, a few cents. If 20 passes would not fit 90 minutes a model, fewer passes, decided from the timing alone. The run also times itself and stops if it is too slow.
+- **Timing (28 December, before the run):** a step takes .16 s to train on an L4 and .12 s on an A10, but making its hands took .48 and .32 s. Two thirds of that was one part sending the card many tiny jobs. It now sends few large ones, with every reading the same. So all 20 passes stay, on an A10, which does the same work for less money. The limit became 73 minutes a model, $1.35 each, and 80 minutes all in.
 - **Curves:** every pass, the loss and its four parts on new hands and on a fixed validation set of 120 minutes (40 of each kind). The four fixed tests are scored on the kept passes afterwards.
 - **The model is the last pass.** Nothing is picked by a score.
 - **Prediction:** people daily **49 %**, people new **31 %**, every hand **26 %**, gestures **62 %**, the old mixed test 43 %.

@@ -37,7 +37,7 @@ try: M.bring(key, str(T / 'short'), len(kept) + 1, 1); raise SystemExit('it went
 except AssertionError as e: print('ok 3: a missing file stops it:', e)
 
 net = M.trainer().B15.Net(16); start = T / 'data/models/old/aligned-1s-seed1'; start.mkdir(parents=True); torch.save(dict(state=net.state_dict(), stats=[[20.] * 19, [20.] * 19, [10.] * 15, [30.] * 15], log=[dict(epoch=15)]), start / 'full-16.pt')
-job = {'name': 'livetiny', 'live': 'pace', 'seeds': [1], 'passes': 2, 'steps': 2, 'batch': 6, 'make': 12, 'lr': 1e-3, 'warm': .1, 'kinds': ['rules', 'every', 'deliberate'], 'limit': 5000, 'val': 1, 'from': 'old/aligned-1s-seed{seed}/full-16.pt'}
+job = {'name': 'livetiny', 'live': 'pace', 'seeds': [1], 'passes': 2, 'steps': 2, 'batch': 6, 'make': 12, 'lr': 1e-3, 'warm': .1, 'kinds': ['rules', 'every', 'deliberate'], 'limit': 4400, 'val': 1, 'from': 'old/aligned-1s-seed{seed}/full-16.pt'}
 for how in ('pace', 'train'): (T / 'job2.json').write_text(json.dumps({**job, 'live': how, 'name': how})); calls.clear(); M.main(str(T / 'job2.json'), str(T / 'out3')); assert 'generate' not in calls
 p = json.loads((T / 'out3/pace/summary.json').read_text())['pace']; assert p['L4']['finite'] and p['A10']['start 1']['log'] == dict(epoch=15), p
 assert sorted(f.name for f in (T / 'out3/train').iterdir()) == ['aligned-1s-seed1-pass-01.pt', 'aligned-1s-seed1-pass-02.pt', 'aligned-1s-seed1-still.pt', 'aligned-1s-seed1.json', 'summary.json']; print('ok 4: hands made as it trains')
