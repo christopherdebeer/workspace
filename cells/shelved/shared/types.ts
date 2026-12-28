@@ -11,6 +11,8 @@ export interface Edition {
   publisher?: string;
   publishedDate?: string;
   genres?: string[];
+  /** How thick to draw its spine. */
+  pages?: number;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface Loan {
   withId: string;
   /** Whether the book is expected back. */
   kind: 'lend' | 'pass';
-  status: 'reserved' | 'in-transit' | 'held' | 'returning';
+  status: 'reserved' | 'held' | 'returning';
   since: string;
 }
 
@@ -46,8 +48,31 @@ export interface BookCopy extends Edition {
   loan?: Loan;
   condition?: 'new' | 'very-good' | 'good' | 'fair';
   note?: string;
+  /** The owner's own pictures of this copy. Others see them only while it is on offer. */
+  photos?: Partial<Record<PhotoKind, PhotoRef>>;
   addedAt: string;
   updatedAt: string;
+}
+
+export type PhotoKind = 'spine' | 'cover';
+/** `id` changes with every new picture, so a stored one can be kept for good. */
+export interface PhotoRef {
+  id: string;
+  /** Width over height. */
+  ratio: number;
+  /** Taken since readers were told that others may see it. Older ones were promised privacy. */
+  shown?: true;
+}
+export interface Photo { copyId: string; kind: PhotoKind; id: string; /** Base64 JPEG. */ data: string }
+
+export type Pose = 'spine' | 'face' | 'flat';
+export interface Shelf { id: string; name: string; books: string[] }
+export interface ShelfLayout {
+  /** Counts saves; a save must name the one it was made from. */
+  version: number;
+  shelves: Shelf[];
+  /** Books not standing spine out. */
+  pose: Record<string, Exclude<Pose, 'spine'>>;
 }
 
 export interface AddBookInput extends Edition {
@@ -55,12 +80,6 @@ export interface AddBookInput extends Edition {
   availability?: Availability;
   condition?: BookCopy['condition'];
   note?: string;
-}
-
-export interface ShelfViewModel {
-  authed: boolean;
-  ownerName?: string;
-  books: BookCopy[];
 }
 
 export interface DiscoverCopy extends Edition {
@@ -92,9 +111,14 @@ export interface UserBook {
   updatedAt: string;
 }
 
+/** A book found by title. No ISBN: the catalogue cannot tell which edition is in your hand. */
+export type FoundBook = Pick<Edition, 'title' | 'authors' | 'coverUrl' | 'publishedDate' | 'pages'>;
+
 export interface PublicProfile {
   id: string;
+  /** Their parc.land username, which is unique and cannot be changed here. */
   handle: string;
+  /** What they like to be called. Their username until they say. */
   displayName: string;
   bio?: string;
   location?: string;
@@ -102,11 +126,21 @@ export interface PublicProfile {
   joinedAt: string;
 }
 
-export interface SocialGraph {
-  profile: PublicProfile;
-  following: PublicProfile[];
-  followers: PublicProfile[];
+/** A group as its members see it. */
+export interface GroupView {
+  id: string;
+  name: string;
+  /** What its invite link ends with. Any member may pass it on. */
+  code: string;
+  /** Whether the reader looking runs it. */
+  mine: boolean;
+  /** Profile id of whoever does. */
+  runBy: string;
+  members: PublicProfile[];
 }
+
+/** What an invite link shows before joining. */
+export interface InviteView { name: string; runBy: string; members: number }
 
 export interface AvailabilityNotification {
   id: string;
@@ -118,6 +152,15 @@ export interface AvailabilityNotification {
   shelfLabel: string;
   read: boolean;
   createdAt: string;
+}
+
+/** A reader's page. Their shelves hold only what is on offer, and go unnamed:
+ *  names describe a home, and a gap would say that something is hidden. */
+export interface ReaderView {
+  profile: PublicProfile;
+  books: Array<DiscoverCopy & Pick<BookCopy, 'photos'>>;
+  shelves: Array<{ books: string[] }>;
+  pose: Record<string, Pose>;
 }
 
 export interface PublicBookView {
@@ -143,12 +186,16 @@ export interface LoanView extends BorrowRequest {
 export interface HomeParts {
   books: BookCopy[];
   loans: LoanView[];
-  social: SocialGraph;
+  profile: PublicProfile;
+  groups: GroupView[];
   userBooks: UserBook[];
   notifications: AvailabilityNotification[];
   browse: DiscoverCopy[];
+  shelves: ShelfLayout;
   /** Email this reader when a loan needs them. */
   loanEmails: boolean;
+  /** Whether others see the reader's photos of books they are offering. */
+  showPhotos: boolean;
 }
 
 /** Each part loads on its own. One that failed is absent and named in `failed`. */
@@ -162,13 +209,12 @@ export interface BorrowRequest {
   requesterId: string;
   ownerId: string;
   /**
-   * The lifecycle used to stop at `accepted`, with no transition out of it, so
-   * a posted book stayed "accepted" forever and the copy never came back.
-   * `shipped`/`delivered` are the journey; `returned` closes a lend;
-   * `completed` is terminal for both kinds.
+   * `delivered` is handed over; `returned` is the borrower saying a lend is
+   * back, and `completed` ends either kind.
    */
-  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'shipped' | 'delivered' | 'returned' | 'completed';
-  deliveryMethod: 'local' | 'post';
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'delivered' | 'returned' | 'completed';
+  /** When the owner said yes, if they did. */
+  acceptedAt?: string;
   /** Expected back, or theirs to keep. Settled when the owner accepts. */
   kind?: Loan['kind'];
   /** The note sent with the request. Anything said after it is in `messages`. */
@@ -182,49 +228,3 @@ export interface BorrowRequest {
   updatedAt: string;
 }
 
-export interface ShippingProviderStatus {
-  provider: 'shippo';
-  configured: boolean;
-  mode: 'test' | 'live' | 'unconfigured';
-  canConfigure?: boolean;
-}
-
-export interface ShippingAddress {
-  name: string;
-  street1: string;
-  street2?: string;
-  city: string;
-  postcode: string;
-  country: 'GB';
-  email?: string;
-  phone?: string;
-}
-
-export interface ShippingRate {
-  id: string;
-  provider: string;
-  service: string;
-  amount: string;
-  currency: string;
-  estimatedDays?: number;
-  duration?: string;
-}
-
-export interface ShipmentRecord {
-  id: string;
-  requestId: string;
-  provider: 'shippo';
-  direction: 'outbound' | 'return';
-  status: 'quoted' | 'label-created' | 'pre-transit' | 'in-transit' | 'delivered' | 'returned' | 'failed';
-  rateId?: string;
-  carrier?: string;
-  service?: string;
-  amount?: string;
-  currency?: string;
-  labelUrl?: string;
-  qrCodeUrl?: string;
-  trackingNumber?: string;
-  trackingUrl?: string;
-  createdAt: string;
-  updatedAt: string;
-}

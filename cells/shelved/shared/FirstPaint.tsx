@@ -30,12 +30,12 @@ import { Discover } from './components/Discover';
 import { ShelfHeader } from './components/ShelfHeader';
 import { EmptyShelf } from './components/EmptyShelf';
 
-export type ShelvedView = 'discover' | 'shelf' | 'readers';
+export type ShelvedView = 'discover' | 'shelf' | 'groups';
 
 /** The view a path lands on, resolved the same way on both sides of the wire. */
 export function viewForPath(pathname: string): ShelvedView {
   if (pathname === '/shelf') return 'shelf';
-  if (pathname === '/readers' || pathname.startsWith('/reader')) return 'readers';
+  if (/^\/(groups|join|readers?)(\/|$)/.test(pathname)) return 'groups';
   return 'discover';
 }
 
@@ -58,22 +58,9 @@ export function FirstPaintBody({ view }: { view: ShelvedView }): React.JSX.Eleme
       </>
     );
   }
-  // `readers` shares this body rather than getting its own: the readers page is
-  // a grid of profiles we do not have yet, so its empty first paint is the
-  // discover hero either way, and one less surface can drift from the live one.
-  return (
-    <Discover
-      books={[]}
-      authed={false}
-      pending
-      onJoin={noop}
-      onAdd={noop}
-      onManage={noop}
-      onOpenBook={noop}
-      onViewProfile={noop}
-      onLookupIsbn={noopAsync}
-    />
-  );
+  // Groups are private, so there is nothing to draw of them until we know who
+  // is looking; the front page's frame says the same thing for both.
+  return <Discover books={[]} grouped="none" authed={false} pending onSignIn={noop} onAdd={noop} onGroups={noop} onOpenBook={noop} onViewReader={noop} onLookupIsbn={noopAsync} />;
 }
 
 /** The whole page as the server sends it. Must match `App`'s first render. */
@@ -88,9 +75,8 @@ export function FirstPaint({ view }: { view: ShelvedView }): React.JSX.Element {
             authed={false}
             onBrowse={noop}
             onShelf={noop}
-            onReaders={noop}
+            onGroups={noop}
             onSignIn={noop}
-            onSignOut={noop}
           />
           <FirstPaintBody view={view} />
         </Shell>

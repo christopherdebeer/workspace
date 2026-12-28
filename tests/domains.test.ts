@@ -5,6 +5,8 @@
 process.env.SERVICE_NAME = 'domains';
 process.env.CELL_DOMAIN = 'on.parc.land';
 process.env.STOREFRONT_ROUTING_ENDPOINT = 'd123.cloudfront.net';
+process.env.STOREFRONT_DISTRIBUTION_ID = 'DSTORE';
+process.env.CELL_HOST_DISTRIBUTION_ID = 'DWHOLE';
 process.env.DOMAINS_ADMIN_USERNAMES = 'c15r';
 process.env.SERVICE_REGISTRY = JSON.stringify({ cells: 'cells-fn' });
 
@@ -16,7 +18,7 @@ import { createMemoryDomainStore } from '../services/domains/store';
 import { EdgeError, type Edge, type TenantView, type CertView } from '../services/domains/edge';
 import { handler, __setDomainStore, __setEdge } from '../services/domains/service';
 import { __setLambda } from '../platform/runtime/service-client';
-import { StorefrontDistribution, STOREFRONT_CLOSED_PREFIX } from '../platform/infra/storefront';
+import { CellHostDistribution, StorefrontDistribution, STOREFRONT_CLOSED_PREFIX } from '../platform/infra/storefront';
 
 describe('storefront host rules', () => {
   it('normalises and rejects bad hosts', () => {
@@ -66,9 +68,9 @@ describe('domains service', () => {
   const calls: string[] = [];
   const edge: Edge = {
     lookup: async () => (pointed ? { cname: ['d123.cloudfront.net'], a: [], endpointA: [] } : { cname: [], a: [], endpointA: [] }),
-    createTenant: async ({ name, host, label }) => {
+    createTenant: async ({ name, host, label, distributionId }) => {
       calls.push(`create ${name} ${host} ${label}`);
-      tenant = { id: 'T1', enabled: true, domains: [{ domain: host, status: 'inactive' }] };
+      tenant = { id: 'T1', distributionId, enabled: true, domains: [{ domain: host, status: 'inactive' }] };
       return tenant;
     },
     getTenant: async () => tenant,
@@ -77,6 +79,10 @@ describe('domains service', () => {
     attachCertificate: async (_id, arn) => {
       calls.push(`attach ${arn}`);
       if (tenant) tenant.certificateArn = arn;
+    },
+    moveTenant: async (_id, distributionId) => {
+      calls.push(`move ${distributionId}`);
+      if (tenant) Object.assign(tenant, { distributionId, status: 'InProgress' });
     },
     presentedNames: async () => presented,
     disableTenant: async () => {
@@ -88,7 +94,7 @@ describe('domains service', () => {
       tenant = undefined;
     },
   };
-  const cells: Record<string, { cellId: string; owner: string }> = { 'c15r/docket': { cellId: 'docket-cb48dfe5', owner: 'c15r' } };
+  const cells: Record<string, { cellId: string; owner: string }> = { 'c15r/docket': { cellId: 'docket-cb48dfe5', owner: 'c15r' }, 'c15r/shelved': { cellId: 'shelved-0cd7e846', owner: 'c15r' } };
   beforeAll(() => {
     __setDomainStore(store);
     __setEdge(edge);
@@ -180,6 +186,27 @@ describe('domains service', () => {
     expect((await call('release', { host: 'shop3.example.com' })).result).toMatchObject({ released: true });
   });
 
+  it('moves a listed host to the whole-cell distribution, keeping its certificate', async () => {
+    pointed = true;
+    calls.length = 0;
+    expect((await call('claim', { host: 'shelved.parc.land', cell: 'docket' })).error).toMatch(/host_belongs_to_another_cell/);
+    // As it stands before this shipped: live on the storefront paths.
+    tenant = { id: 'T9', distributionId: 'DSTORE', enabled: true, status: 'Deployed', certificateArn: 'arn:cert/9', domains: [{ domain: 'shelved.parc.land', status: 'active' }] };
+    cert = { status: 'issued', arn: 'arn:cert/9' };
+    presented = ['shelved.parc.land'];
+    await call('claim', { host: 'shelved.parc.land', cell: 'shelved' });
+    const orig = edge.moveTenant;
+    edge.moveTenant = async () => { throw new Error('refused'); };
+    expect((await call('verify', { host: 'shelved.parc.land' })).result?.detail).toMatch(/refused.*still works as before/);
+    edge.moveTenant = orig;
+    expect((await call('verify', { host: 'shelved.parc.land' })).result).toMatchObject({ state: 'provisioning' });
+    expect((await call('verify', { host: 'shelved.parc.land' })).result).toMatchObject({ state: 'provisioning', detail: expect.stringContaining('rolling out') });
+    tenant!.status = 'Deployed';
+    expect((await call('verify', { host: 'shelved.parc.land' })).result).toMatchObject({ state: 'live', serves: ['/*'] });
+    expect(calls).toEqual(['move DWHOLE']);
+    await call('release', { host: 'shelved.parc.land' });
+  });
+
   it('describes its tools for the gateway', async () => {
     const d = await handler({ __command: 'describeTools', payload: {} });
     expect(((d as Res).result?.tools as Array<{ name: string }>).map((t) => t.name)).toEqual(['claim', 'verify', 'domains', 'release']);
@@ -226,5 +253,19 @@ describe('storefront distribution', () => {
     ]);
     // No edge code on a multi-tenant distribution: nothing to be unsupported.
     expect(JSON.stringify(cfg)).not.toMatch(/LambdaFunctionAssociations|FunctionAssociations/);
+  });
+});
+
+describe('whole-cell distribution', () => {
+  it('sends every path to the cell, on the storefront’s connection group', () => {
+    const stack = new Stack(new App(), 'S', { env: { account: '111111111111', region: 'us-east-1' } });
+    new CellHostDistribution(stack, 'CellHosts', { cellDomain: 'on.parc.land', certificate: acm.Certificate.fromCertificateArn(stack, 'C', 'arn:aws:acm:us-east-1:111111111111:certificate/x') });
+    const t = Template.fromStack(stack);
+    t.resourceCountIs('AWS::CloudFront::ConnectionGroup', 0);
+    const [dist] = Object.values(t.findResources('AWS::CloudFront::Distribution')) as Array<{ Properties: { DistributionConfig: any } }>;
+    const cfg = dist.Properties.DistributionConfig;
+    expect(cfg.DefaultCacheBehavior.TargetOriginId).toBe('cell');
+    expect(cfg.CacheBehaviors).toBeUndefined();
+    expect(cfg.Origins).toEqual([expect.objectContaining({ Id: 'cell', DomainName: '{{cell}}.on.parc.land' })]);
   });
 });

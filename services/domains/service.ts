@@ -20,6 +20,9 @@
  *   domains {}           your storefront hosts and their state
  *   release {host}       detach (disable, then delete the tenant) and free the name
  *
+ * The few names in CELL_HOSTS (amendment A2) are the exception: they serve the
+ * whole cell, from a second distribution. `verify` moves a tenant between the two.
+ *
  * Proof of control is the DNS record itself: the tenant is only created once the
  * host resolves to the routing endpoint, and the managed certificate is only
  * issued if CloudFront can answer its HTTP challenge on that host.
@@ -31,6 +34,7 @@ import {
   requireUser,
   type ServiceContext,
 } from '../../platform/runtime';
+import { cellAtHost } from '../../platform/runtime/cell-hosts';
 import {
   normaliseHost,
   isReserved,
@@ -63,11 +67,18 @@ const cellDomain = (): string => getOptional('CELL_DOMAIN') ?? 'on.parc.land';
 const admins = (): string[] => (getOptional('DOMAINS_ADMIN_USERNAMES') ?? '').split(/[\s,]+/).filter(Boolean);
 function getEdge(): Edge {
   if (edge) return edge;
-  const distributionId = getOptional('STOREFRONT_DISTRIBUTION_ID');
   const connectionGroupId = getOptional('STOREFRONT_CONNECTION_GROUP_ID');
-  if (!distributionId || !connectionGroupId || !endpoint()) throw new Error('storefronts_not_configured');
-  edge = createAwsEdge({ distributionId, connectionGroupId });
+  if (!connectionGroupId || !endpoint()) throw new Error('storefronts_not_configured');
+  edge = createAwsEdge({ connectionGroupId });
   return edge;
+}
+
+/** A name in CELL_HOSTS serves its whole cell (amendment A2); any other, the storefront paths. */
+const isWhole = (host: string): boolean => cellAtHost(host) !== null;
+function distributionFor(host: string): string {
+  const id = getOptional(isWhole(host) ? 'CELL_HOST_DISTRIBUTION_ID' : 'STOREFRONT_DISTRIBUTION_ID');
+  if (!id) throw new Error('storefronts_not_configured');
+  return id;
 }
 
 const now = () => new Date().toISOString();
@@ -81,7 +92,7 @@ function view(r: DomainRecord) {
     ...(r.certificate ? { certificate: r.certificate } : {}),
     ...(r.detail ? { detail: r.detail } : {}),
     ...(done ? { url: `https://${r.host}/` } : { dns: dnsInstructions(r.host, endpoint()) }),
-    serves: STOREFRONT_PATHS,
+    serves: isWhole(r.host) ? ['/*'] : STOREFRONT_PATHS,
     origin: `https://${r.label}.${cellDomain()}`,
     updatedAt: r.updatedAt,
   };
@@ -102,6 +113,8 @@ async function claim(input: { host?: unknown; cell?: unknown }, ctx: ServiceCont
   if (isReserved(n.host) && !admins().includes(owner)) throw new Error('reserved_host');
   const ref = parseCellRef(input?.cell, owner);
   if ('error' in ref) throw new Error(ref.error);
+  const listed = cellAtHost(n.host);
+  if (listed && (listed.owner !== ref.owner || listed.name !== ref.name)) throw new Error('host_belongs_to_another_cell');
   const label = cellLabel(ref.owner, ref.name);
   if (!label) throw new Error('cell_name_not_addressable');
   const cell = (await ctx.serviceClient('cells').command('resolveCell', { owner: ref.owner, name: ref.name })) as { cellId?: string; owner?: string } | null;
@@ -139,7 +152,7 @@ async function verify(input: { host?: unknown }, ctx: ServiceContext) {
     }
     try {
       // Idempotent across retries: a tenant from an earlier half-finished verify is reused.
-      const t = (await e.findTenantByDomain(r.host)) ?? (await e.createTenant({ name: tenantName(r.host), host: r.host, label: r.label }));
+      const t = (await e.findTenantByDomain(r.host)) ?? (await e.createTenant({ name: tenantName(r.host), host: r.host, label: r.label, distributionId: distributionFor(r.host) }));
       r.tenantId = t.id;
       r.state = 'provisioning';
       r.detail = `DNS verified (${how}). CloudFront is issuing a certificate for ${r.host}; this usually takes minutes, occasionally longer. Run domains.verify to check.`;
@@ -159,6 +172,19 @@ async function verify(input: { host?: unknown }, ctx: ServiceContext) {
       r.state = 'failed';
       r.detail = 'The CloudFront tenant for this host no longer exists. Run domains.verify to recreate it.';
       r.tenantId = undefined;
+    } else if (t.distributionId && t.distributionId !== distributionFor(r.host)) {
+      // Attached before the host was listed in CELL_HOSTS (or since it was taken off).
+      try {
+        await e.moveTenant(r.tenantId, distributionFor(r.host));
+        r.state = 'provisioning';
+        r.detail = `Switching ${r.host} to serve ${isWhole(r.host) ? 'the whole cell' : 'the storefront paths only'}; the edge picks it up within minutes. Run domains.verify to check.`;
+      } catch (err) {
+        r.detail = `Could not switch what ${r.host} serves: ${(err as Error).message}. It still works as before; release and claim it again to switch.`;
+        ctx.logger.error('storefront move failed', { host: r.host, error: (err as Error).message });
+      }
+    } else if (t.status === 'InProgress' && isWhole(r.host)) {
+      r.state = 'provisioning';
+      r.detail = 'CloudFront is still rolling out the last change. Run domains.verify again shortly.';
     } else {
       r.certificate = cert?.status;
       const domainActive = t.domains.some((d) => d.domain === r.host && d.status === 'active');

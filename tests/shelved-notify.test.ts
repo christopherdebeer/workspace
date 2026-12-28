@@ -7,12 +7,12 @@ jest.mock('@aws-sdk/client-eventbridge', () => ({
   PutEventsCommand: class { constructor(public input: any) {} },
 }), { virtual: true });
 jest.mock('../cells/shelved/lib/social', () => ({
-  ensureProfile: async (u: string) => ({ displayName: u === 'c15r' ? 'Chris' : 'A reader' }),
+  ensureProfile: async (u: string) => ({ displayName: u === 'c15r' ? 'Chris' : u }),
   wantsLoanEmails: async (u: string) => settings[u] !== false,
 }));
 import { noticeLine, notifyOther } from '../cells/shelved/lib/notify';
 
-const request = { id: 'r1', copyId: 'c', title: 'Emma', ownerId: 'c15r', requesterId: 'emily', status: 'pending', kind: 'lend', deliveryMethod: 'local', createdAt: '1', updatedAt: '2' } as any;
+const request = { id: 'r1', copyId: 'c', title: 'Emma', ownerId: 'c15r', requesterId: 'emily', status: 'pending', kind: 'lend', createdAt: '1', updatedAt: '2' } as any;
 beforeEach(() => { events.length = 0; settings = {}; fail = false; });
 
 it('tells the owner who asked, and the borrower the answer', async () => {
@@ -24,8 +24,11 @@ it('tells the owner who asked, and the borrower the answer', async () => {
   ]);
 });
 it('says something sensible for every step', () => {
-  for (const status of ['pending', 'accepted', 'declined', 'cancelled', 'shipped', 'delivered', 'returned', 'completed']) for (const kind of ['lend', 'pass']) for (const side of ['owner', 'requester'] as const)
-    expect(noticeLine({ ...request, status, kind }, side, 'X', 'step')).toMatch(/X.*“Emma”|“Emma”.*X/);
+  for (const status of ['pending', 'accepted', 'declined', 'cancelled', 'delivered', 'returned', 'completed']) for (const kind of ['lend', 'pass']) for (const side of ['owner', 'requester'] as const)
+    expect(noticeLine({ ...request, status, kind, acceptedAt: '2' }, side, 'X', 'step')).toMatch(/X.*“Emma”|“Emma”.*X/);
+});
+it('does not email about a question taken back before it was answered', () => {
+  expect(noticeLine({ ...request, status: 'cancelled' }, 'requester', 'X', 'step')).toBeNull();
 });
 it('emails once for a run of messages, and again after they have been read', () => {
   const m = (at: string, from = 'owner') => ({ from, text: 'hi', at });

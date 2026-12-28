@@ -20,6 +20,7 @@ import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import {
   HttpServiceCell,
   ServiceRouter,
+  CellHostDistribution,
   StorefrontDistribution,
   PlatformEventBus,
   DynamicCellControlPlane,
@@ -742,6 +743,8 @@ export class PlatformStack extends cdk.Stack {
     // service creates tenants at runtime; no deploy per domain.
     if (props?.cellDomain && cellCertificate) {
       const storefront = new StorefrontDistribution(this, 'Storefront', { cellDomain: props.cellDomain, certificate: cellCertificate });
+      // Cells with an address of their own (amendment A2): all paths, exact names only.
+      const cellHosts = new CellHostDistribution(this, 'CellHosts', { cellDomain: props.cellDomain, certificate: cellCertificate });
       const domainsSvc = new HttpServiceCell(this, 'DomainsService', {
         name: 'domains',
         entry: serviceEntry('domains'),
@@ -751,12 +754,13 @@ export class PlatformStack extends cdk.Stack {
         environment: {
           CELL_DOMAIN: props.cellDomain,
           STOREFRONT_DISTRIBUTION_ID: storefront.distribution.attrId,
+          CELL_HOST_DISTRIBUTION_ID: cellHosts.distribution.attrId,
           STOREFRONT_CONNECTION_GROUP_ID: storefront.connectionGroup.attrId,
           STOREFRONT_ROUTING_ENDPOINT: storefront.connectionGroup.attrRoutingEndpoint,
           DOMAINS_ADMIN_USERNAMES: 'c15r',
         },
       });
-      const distributionArn = `arn:aws:cloudfront::${this.account}:distribution/${storefront.distribution.attrId}`;
+      const distributionArns = [storefront, cellHosts].map((d) => `arn:aws:cloudfront::${this.account}:distribution/${d.distribution.attrId}`);
       const tenantArns = `arn:aws:cloudfront::${this.account}:distribution-tenant/*`;
       domainsSvc.fn.addToRolePolicy(
         new iam.PolicyStatement({
@@ -771,7 +775,7 @@ export class PlatformStack extends cdk.Stack {
             'cloudfront:CreateConnectionGroup',
             'cloudfront:GetConnectionGroup',
           ],
-          resources: [distributionArn, tenantArns, storefront.connectionGroup.attrArn],
+          resources: [...distributionArns, tenantArns, storefront.connectionGroup.attrArn],
         }),
       );
       // CloudFront requests and attaches the managed certificate on the caller's behalf.

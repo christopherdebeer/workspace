@@ -62,30 +62,39 @@ jest.mock('@aws-sdk/lib-dynamodb', () => {
   };
 });
 
-import { addBook, getBook, listBooks, listDiscovery, listLoans, markLoanRead, putEdition, removeBook, requestBook, sendLoanMessage, setDueDate, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
-import { getProfile, getPublicBook, listNotifications, listUserBooks, profileIdFor, setUserBook, upsertWork } from '../cells/shelved/lib/social';
+import { getShelves, saveShelves } from '../cells/shelved/lib/shelves';
+import { addBook, getBook, getPhotos, listBooks, listLoans, markLoanRead, putEdition, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
+import { createGroup, joinGroup } from '../cells/shelved/lib/groups';
+import { browseFor, getPublicBook, getReader, listNotifications, listUserBooks, profileIdFor, setShowPhotos, setUserBook, upsertWork } from '../cells/shelved/lib/social';
 import { conversation, hasUnread, isOpen, needs, stepsFor } from '../cells/shelved/shared/loans';
 
 const emma = { isbn: '9780141439518', title: 'Emma', authors: ['Jane Austen'] };
-const offered = async (id: string) => (await listDiscovery()).some((b) => b.id === id);
+const offered = async (id: string) => (await browseFor('cat')).some((b) => b.id === id);
 const twoAsk = async (availability: 'lend' | 'pass' = 'lend') => {
   const copy = await addBook('owner', { ...emma, availability });
   return { copy, first: await requestBook('ann', copy.id), second: await requestBook('bob', copy.id) };
 };
-beforeEach(() => { table.clear(); raced = undefined; busy = 0; });
+/** Put people in groups with the owner. */
+const share = async (...names: string[]) => {
+  for (let i = 0; i < names.length; i += 40) {
+    const { code } = await createGroup('owner', 'Readers');
+    for (const name of names.slice(i, i + 40)) await joinGroup(name, code);
+  }
+};
+beforeEach(async () => { table.clear(); raced = undefined; busy = 0; await share('ann', 'bob', 'cat', 'dan'); });
 
 describe('reading life is private', () => {
   it('never shows a private book, or any reading state, on the public profile', async () => {
     const copy = await addBook('owner', { ...emma, availability: 'private', readingState: 'reading' });
     await setUserBook('owner', copy.workId!, 'dnf');
     expect((await listUserBooks('owner'))[0].state).toBe('dnf');
-    expect(JSON.stringify(await getProfile(profileIdFor('owner')))).not.toContain('Emma');
+    expect(JSON.stringify(await getReader(profileIdFor('owner'), 'ann'))).not.toContain('Emma');
   });
   it('does not serve rows mirrored before this was fixed, and clears them on the next change', async () => {
     const copy = await addBook('owner', { ...emma });
     const pk = `PROFILE#${profileIdFor('owner')}`; const sk = `USERBOOK#${copy.workId}`;
     table.set(`${pk}|${sk}`, { pk, sk, value: { work: { title: 'Emma' } } });
-    expect(JSON.stringify(await getProfile(profileIdFor('owner')))).not.toContain('Emma');
+    expect(JSON.stringify(await getReader(profileIdFor('owner'), 'ann'))).not.toContain('Emma');
     await setUserBook('owner', copy.workId!, 'read');
     expect(table.has(`${pk}|${sk}`)).toBe(false);
   });
@@ -143,7 +152,6 @@ describe('one book, one reader at a time', () => {
   it('brings a lent book back, and then the next reader can have it', async () => {
     const { copy, first, second } = await twoAsk();
     await updateBorrowRequest('owner', first.id, 'accepted');
-    await updateBorrowRequest('owner', first.id, 'shipped');
     await updateBorrowRequest('ann', first.id, 'delivered');
     // Changing the shelf setting midway must not turn the loan into a gift.
     await updateBook('owner', copy.id, { availability: 'pass' });
@@ -156,8 +164,6 @@ describe('one book, one reader at a time', () => {
   it('hands a passed-on book over exactly once', async () => {
     const { copy, first } = await twoAsk('pass');
     await updateBorrowRequest('owner', first.id, 'accepted');
-    await updateBorrowRequest('owner', first.id, 'shipped');
-    await updateBorrowRequest('ann', first.id, 'delivered');
     await updateBorrowRequest('ann', first.id, 'completed');
     expect(await listBooks('owner')).toEqual([]);
     expect(await listBooks('ann')).toMatchObject([{ id: copy.id, ownerId: 'ann', availability: 'private' }]);
@@ -193,12 +199,11 @@ describe('a loan between two readers, in person', () => {
   };
   it('goes from asking to home again using only the buttons offered', async () => {
     const copy = await addBook('owner', { ...emma, availability: 'lend' });
-    const { id } = await requestBook('ann', copy.id, 'local', 'I’m at the school gate on Fridays');
-    expect(await viewOf('owner', id)).toMatchObject({ side: 'owner', other: { account: 'ann', name: 'A reader' }, message: expect.stringContaining('school gate') });
+    const { id } = await requestBook('ann', copy.id, 'I’m at the school gate on Fridays');
+    expect(await viewOf('owner', id)).toMatchObject({ side: 'owner', other: { account: 'ann', name: 'ann' }, message: expect.stringContaining('school gate') });
     expect(needs(await viewOf('owner', id), 'owner', today)).toBe(true);
     expect(needs(await viewOf('ann', id), 'requester', today)).toBe(false);
     await press('owner', id, 'accepted');
-    expect(stepsFor(await viewOf('owner', id), 'owner')).not.toContain('shipped');
     await setDueDate('owner', id, '2027-01-09');
     await press('ann', id, 'delivered');
     expect((await getBook('owner', copy.id))!.loan!.status).toBe('held');
@@ -221,9 +226,9 @@ describe('a loan between two readers, in person', () => {
     expect(await listBooks('owner')).toEqual([]);
   });
   it('always leaves someone a way forward', async () => {
-    for (const status of ['pending', 'accepted', 'shipped', 'delivered', 'returned'] as const) for (const kind of ['lend', 'pass'] as const) for (const deliveryMethod of ['local', 'post'] as const) {
+    for (const status of ['pending', 'accepted', 'delivered', 'returned'] as const) for (const kind of ['lend', 'pass'] as const) {
       if (status === 'returned' && kind === 'pass') continue;
-      const r = { status, kind, deliveryMethod } as any;
+      const r = { status, kind } as any;
       expect([...stepsFor(r, 'owner'), ...stepsFor(r, 'requester')].filter((s) => s !== 'cancelled')).not.toEqual([]);
     }
   });
@@ -298,6 +303,7 @@ describe('readers waiting for a book', () => {
   it('are all told, however many, even when the table is busy', async () => {
     const copy = await addBook('owner', { ...emma, availability: 'private' });
     const readers = Array.from({ length: 60 }, (_, i) => `r${i}`);
+    await share(...readers);
     for (const who of readers) await setUserBook(who, copy.workId!, 'want');
     busy = 2;
     await updateBook('owner', copy.id, { availability: 'lend' });
@@ -307,6 +313,7 @@ describe('readers waiting for a book', () => {
     const copy = await addBook('owner', { ...emma, availability: 'private' });
     await setUserBook('cat', copy.workId!, 'want');
     await setUserBook('dan', copy.workId!, 'want');
+    await share(...Array.from({ length: 9 }, (_, i) => `r${i}`));
     for (let i = 0; i < 9; i++) await setUserBook(`r${i}`, copy.workId!, 'want');
     busy = 99;
     const quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -359,5 +366,94 @@ describe('asking again', () => {
       expect(mine.find((l) => l.id === first.id)!.messages).toMatchObject([{ text: 'Friday?' }]);
     }
     await expect(updateBorrowRequest('owner', first.id, 'accepted')).rejects.toThrow('cannot become');
+  });
+});
+
+describe('a reader’s own shelves and photos', () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+  const picturesOf = (id: string) => [...table.keys()].filter((key) => key.includes(`PHOTO#${id}`)).length;
+
+  test('a photo is kept from strangers, and never listed with the book on offer', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    const kept = await setPhoto('owner', copy.id, 'spine', jpeg, 0.2);
+    expect(await getPhotos('owner', [{ copyId: copy.id, kind: 'spine' }])).toEqual([{ copyId: copy.id, kind: 'spine', id: kept.photos!.spine!.id, data: jpeg }]);
+    expect(await getPhotos('mallory', [{ copyId: copy.id, kind: 'spine' }])).toEqual([]);
+    await expect(setPhoto('ann', copy.id, 'cover', jpeg, 0.7)).rejects.toThrow('not found');
+    expect(JSON.stringify([await browseFor('ann'), await getPublicBook(copy.workId!, 'ann')])).not.toMatch(/photo|spine/i);
+    expect((await removePhoto('owner', copy.id, 'spine')).photos).toEqual({});
+    expect(picturesOf(copy.id)).toBe(0);
+  });
+  test('only a sensible JPEG is kept', async () => {
+    const copy = await addBook('owner', emma);
+    await expect(setPhoto('owner', copy.id, 'spine', Buffer.from('<svg/>').toString('base64'), 0.2)).rejects.toThrow('JPEG');
+    await expect(setPhoto('owner', copy.id, 'spine', `/9j/${'A'.repeat(200_000)}`, 0.2)).rejects.toThrow('too large');
+    await expect(setPhoto('owner', copy.id, 'spine', jpeg, NaN)).rejects.toThrow('shape');
+  });
+  test('photos leave with the book, given away or removed', async () => {
+    const { copy, first } = await twoAsk('pass');
+    await setPhoto('owner', copy.id, 'cover', jpeg, 0.7);
+    await updateBorrowRequest('owner', first.id, 'accepted');
+    await updateBorrowRequest('ann', first.id, 'completed');
+    expect((await getBook('ann', copy.id))!.photos).toBeUndefined();
+    expect(picturesOf(copy.id)).toBe(0);
+    await setPhoto('ann', copy.id, 'cover', jpeg, 0.7);
+    await removeBook('ann', copy.id);
+    expect(picturesOf(copy.id)).toBe(0);
+  });
+  test('a stale arrangement cannot overwrite a newer one', async () => {
+    const start = await getShelves('owner');
+    const named = (name: string) => ({ ...start, shelves: [{ ...start.shelves[0], name }] });
+    const saved = await saveShelves('owner', named('Hall'));
+    await expect(saveShelves('owner', named('Attic'))).rejects.toMatchObject({ statusCode: 409 });
+    await saveShelves('owner', { ...named('Study'), version: saved.version });
+    expect((await getShelves('owner')).shelves[0].name).toBe('Study');
+    expect((await getShelves('ann')).version).toBe(0);
+  });
+
+  test('visitors see the shelves with only what is on offer, and no sign of the rest', async () => {
+    const add = (n: number, availability: 'private' | 'lend' | 'pass') => addBook('owner', { ...emma, isbn: `978000000000${n}`, title: `Book ${n}`, availability });
+    const [a, secret, b, hidden, c] = [await add(1, 'lend'), await add(2, 'private'), await add(3, 'pass'), await add(4, 'private'), await add(5, 'lend')];
+    await saveShelves('owner', { version: 0, pose: { [a.id]: 'flat', [secret.id]: 'face' }, shelves: [
+      { id: 'sbedroom', name: 'By the bed', books: [b.id, secret.id] },
+      { id: 'ssafe', name: 'Locked cupboard', books: [hidden.id] },
+      { id: 'shall', name: 'Hall', books: [c.id, a.id] },
+    ] });
+    const kept = await setPhoto('owner', secret.id, 'cover', jpeg, 0.7);
+    const seen = (await getReader(profileIdFor('owner'), 'ann'))!;
+    expect(seen.shelves).toEqual([{ books: [b.id] }, { books: [c.id, a.id] }]);
+    expect(seen.pose).toEqual({ [a.id]: 'flat' });
+    const all = JSON.stringify(seen);
+    for (const word of [secret.id, hidden.id, 'By the bed', 'Locked', 'Hall', 'sbedroom', 'ssafe', kept.photos!.cover!.id, 'version', 'ownerId']) expect(all).not.toContain(word);
+
+    // Out on loan is not on offer either, and leaves no gap.
+    const { request } = await requestBook('ann', c.id) as unknown as { request?: { id: string } };
+    const loanId = request?.id ?? (await listLoans('owner')).find((loan) => loan.copyId === c.id)!.id;
+    await updateBorrowRequest('owner', loanId, 'accepted');
+    expect((await getReader(profileIdFor('owner'), 'ann'))!.shelves).toEqual([{ books: [b.id] }, { books: [a.id] }]);
+  });
+  test('others see a photo only while its book is on offer and its owner agrees', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    const id = (await setPhoto('owner', copy.id, 'spine', jpeg, 0.2)).photos!.spine!.id;
+    const shown = async () => [(await getReader(profileIdFor('owner'), 'ann'))!.books[0]?.photos?.spine?.id, (await getPhotos('ann', [{ copyId: copy.id, kind: 'spine' }]))[0]?.data];
+    expect(await shown()).toEqual([id, jpeg]);
+
+    await setShowPhotos('owner', false);
+    expect(await shown()).toEqual([undefined, undefined]);
+    await setShowPhotos('owner', true);
+    await updateBook('owner', copy.id, { availability: 'private' });
+    expect(await shown()).toEqual([undefined, undefined]);
+    await updateBook('owner', copy.id, { availability: 'lend' });
+    expect(await shown()).toEqual([id, jpeg]);
+
+    // Taken when the page said only its owner could see it, so still true.
+    const row = [...table.values()].find((item) => (item as { sk: string }).sk === `COPY#${copy.id}` && (item as { pk: string }).pk === 'USER#owner') as unknown as { value: { photos: { spine: { shown?: true } } } };
+    delete row.value.photos.spine.shown;
+    expect(await shown()).toEqual([undefined, undefined]);
+    expect(await getPhotos('owner', [{ copyId: copy.id, kind: 'spine' }])).toHaveLength(1);
+  });
+  test('a reader who never arranged anything still has a shelf to look along', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    expect((await getReader(profileIdFor('owner'), 'ann'))!.shelves).toEqual([{ books: [copy.id] }]);
+    expect(await getReader('nobody', 'ann')).toBeNull();
   });
 });

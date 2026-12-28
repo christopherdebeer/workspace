@@ -9,6 +9,7 @@ import type { DnsAnswers } from './host';
 
 export interface TenantView {
   id: string;
+  distributionId?: string;
   etag?: string;
   enabled: boolean;
   /** CloudFront's own status for the tenant (e.g. InProgress, Deployed). */
@@ -26,12 +27,14 @@ export interface CertView {
 
 export interface Edge {
   lookup(host: string, endpoint: string): Promise<DnsAnswers>;
-  createTenant(input: { name: string; host: string; label: string }): Promise<TenantView>;
+  createTenant(input: { name: string; host: string; label: string; distributionId: string }): Promise<TenantView>;
   getTenant(id: string): Promise<TenantView | undefined>;
   findTenantByDomain(host: string): Promise<TenantView | undefined>;
   certificate(id: string): Promise<CertView | undefined>;
   /** Point the tenant at a certificate, keeping every other tenant setting. */
   attachCertificate(id: string, arn: string): Promise<void>;
+  /** Hand the tenant to another distribution, keeping its domain and certificate. */
+  moveTenant(id: string, distributionId: string): Promise<void>;
   /** The DNS names on the certificate the edge actually presents for `host` (SNI). */
   presentedNames(host: string): Promise<string[]>;
   disableTenant(id: string): Promise<void>;
@@ -59,11 +62,12 @@ function cloudfront() {
 
 const errName = (e: unknown) => (e as { name?: string }).name ?? '';
 
-export function createAwsEdge(cfg: { distributionId: string; connectionGroupId: string }): Edge {
+export function createAwsEdge(cfg: { connectionGroupId: string }): Edge {
   const view = (t: import('@aws-sdk/client-cloudfront').DistributionTenant | undefined, etag?: string): TenantView | undefined =>
     t?.Id
       ? {
           id: t.Id,
+          distributionId: t.DistributionId,
           etag,
           enabled: Boolean(t.Enabled),
           status: t.Status,
@@ -71,17 +75,36 @@ export function createAwsEdge(cfg: { distributionId: string; connectionGroupId: 
           certificateArn: t.Customizations?.Certificate?.Arn,
         }
       : undefined;
+  /** Update replaces the tenant's settings, so send them all back but for the change. */
+  const update = async (id: string, change: { certificateArn?: string; distributionId?: string }): Promise<void> => {
+    const { mod, client } = cloudfront();
+    const cur = await client.send(new mod.GetDistributionTenantCommand({ Identifier: id }));
+    const t = cur.DistributionTenant;
+    if (!t) throw new EdgeError('tenant_missing', 'The tenant no longer exists.');
+    await client.send(
+      new mod.UpdateDistributionTenantCommand({
+        Id: id,
+        IfMatch: cur.ETag,
+        DistributionId: change.distributionId ?? t.DistributionId,
+        Domains: (t.Domains ?? []).map((d) => ({ Domain: d.Domain })),
+        Parameters: t.Parameters,
+        ConnectionGroupId: t.ConnectionGroupId,
+        Enabled: t.Enabled,
+        Customizations: change.certificateArn ? { ...(t.Customizations ?? {}), Certificate: { Arn: change.certificateArn } } : t.Customizations,
+      }),
+    );
+  };
   return {
     async lookup(host, endpoint) {
       const [cname, a, endpointA] = await Promise.all([quiet(dns.resolveCname(host)), quiet(dns.resolve4(host)), quiet(dns.resolve4(endpoint))]);
       return { cname, a, endpointA };
     },
-    async createTenant({ name, host, label }) {
+    async createTenant({ name, host, label, distributionId }) {
       const { mod, client } = cloudfront();
       try {
         const r = await client.send(
           new mod.CreateDistributionTenantCommand({
-            DistributionId: cfg.distributionId,
+            DistributionId: distributionId,
             Name: name,
             Domains: [{ Domain: host }],
             Parameters: [{ Name: 'cell', Value: label }],
@@ -133,25 +156,8 @@ export function createAwsEdge(cfg: { distributionId: string; connectionGroupId: 
         throw e;
       }
     },
-    async attachCertificate(id, arn) {
-      const { mod, client } = cloudfront();
-      const cur = await client.send(new mod.GetDistributionTenantCommand({ Identifier: id }));
-      const t = cur.DistributionTenant;
-      if (!t) throw new EdgeError('tenant_missing', 'The tenant no longer exists.');
-      // Update replaces the tenant's settings, so send them all back unchanged.
-      await client.send(
-        new mod.UpdateDistributionTenantCommand({
-          Id: id,
-          IfMatch: cur.ETag,
-          DistributionId: t.DistributionId,
-          Domains: (t.Domains ?? []).map((d) => ({ Domain: d.Domain })),
-          Parameters: t.Parameters,
-          ConnectionGroupId: t.ConnectionGroupId,
-          Enabled: t.Enabled,
-          Customizations: { ...(t.Customizations ?? {}), Certificate: { Arn: arn } },
-        }),
-      );
-    },
+    attachCertificate: (id, arn) => update(id, { certificateArn: arn }),
+    moveTenant: (id, distributionId) => update(id, { distributionId }),
     presentedNames(host) {
       return new Promise((resolve) => {
         const sock = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: false, timeout: 8000 }, () => {

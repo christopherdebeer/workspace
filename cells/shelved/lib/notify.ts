@@ -25,8 +25,9 @@ export function noticeLine(request: BorrowRequest, actor: Side, who: string, wha
     case 'pending': return `${who} would like ${gift ? 'to have' : 'to borrow'} ${book}`;
     case 'accepted': return `${who} said yes to ${book}. Arrange the handover`;
     case 'declined': return `${who} said no to ${book} this time`;
-    case 'cancelled': return `${who} called off ${book}`;
-    case 'shipped': return `${who} has posted ${book}`;
+    // Taking back a question nobody answered is not news. It was also a way to
+    // use up everyone's emails for the day.
+    case 'cancelled': return request.acceptedAt ? `${who} called off ${book}` : null;
     case 'delivered': return actor === 'owner' ? `${who} says you now have ${book}` : `${who} now has ${book}`;
     case 'returned': return `${who} says ${book} is back with you. Please confirm`;
     case 'completed': return gift ? (actor === 'owner' ? `${who} has handed you ${book}. It’s on your shelf now` : `${who} has picked up ${book}`) : `${who} confirmed ${book} is back home`;
@@ -40,7 +41,7 @@ export async function notifyOther(caller: string, request: BorrowRequest, what: 
     const user = actor === 'owner' ? request.requesterId : request.ownerId;
     if (!(await wantsLoanEmails(user))) return;
     const { displayName } = await ensureProfile(caller);
-    const line = noticeLine(request, actor, displayName === 'A reader' ? `@${caller}` : `${displayName} (@${caller})`, what);
+    const line = noticeLine(request, actor, displayName === caller ? `@${caller}` : `${displayName} (@${caller})`, what);
     if (!line) return;
     bus ??= new EventBridgeClient({});
     const out = await bus.send(new PutEventsCommand({ Entries: [{

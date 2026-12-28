@@ -22,10 +22,8 @@ export const TRANSITIONS: Partial<Record<Status, Step[]>> = {
   accepted: [
     { to: 'delivered', by: 'either', kind: 'lend' },
     { to: 'completed', by: 'either', kind: 'pass' },
-    { to: 'shipped', by: 'owner' },
     { to: 'cancelled', by: 'either' },
   ],
-  shipped: [{ to: 'delivered', by: 'requester' }],
   // Only the owner can say a lent book is home, since that offers it again.
   delivered: [
     { to: 'returned', by: 'requester', kind: 'lend' },
@@ -40,11 +38,10 @@ export const stepsFrom = (status: Status, kind: Loan['kind']): Step[] =>
 
 export const isOpen = (status: Status): boolean => !!TRANSITIONS[status];
 
-/** The steps to offer one reader. Posting is only offered on a postal request. */
+/** The steps to offer one reader. */
 export const stepsFor = (request: BorrowRequest, side: Side): Status[] =>
   stepsFrom(request.status, request.kind ?? 'lend')
     .filter((step) => step.by === 'either' || step.by === side)
-    .filter((step) => request.status !== 'accepted' || step.to === 'cancelled' || (step.to === 'shipped') === (request.deliveryMethod === 'post'))
     .map((step) => step.to);
 
 /** Everything said on a request, the opening note included. */
@@ -64,5 +61,5 @@ export function needs(request: BorrowRequest, side: Side, today: string): boolea
   if (hasUnread(request, side)) return true;
   if (request.status === 'accepted') return true; // both have a handover to arrange
   if (side === 'owner') return request.status === 'pending' || request.status === 'returned';
-  return request.status === 'shipped' || isOverdue(request, today);
+  return isOverdue(request, today);
 }

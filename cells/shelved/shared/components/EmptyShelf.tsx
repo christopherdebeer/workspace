@@ -15,5 +15,5 @@ export function EmptyShelf({ authed, pending, onAdd, onLogin }: { authed: boolea
   // a reader who does have books it is simply wrong — so while it is pending,
   // hold the same panel and say what is actually happening.
   if (pending) return <Empty aria-busy="true"><Mark>∫</Mark><Title>Opening your shelf.</Title><Text role="status" aria-live="polite">Fetching the books you have shelved.</Text><PendingRail count={3} /></Empty>;
-  return <Empty><Mark>∫</Mark><Title>{authed ? 'Begin with one spine.' : 'Your shelf is personal.'}</Title><Text>{authed ? 'Scan the ISBN barcode on a book. Its edition becomes a physical copy you can read, lend, or pass on.' : 'Sign in through parc.land to open the shelf attached to your identity.'}</Text>{authed && onAdd ? <PrimaryButton onClick={onAdd}>scan your first book</PrimaryButton> : onLogin ? <PrimaryButton onClick={onLogin}>sign in</PrimaryButton> : null}</Empty>;
+  return <Empty><Mark>∫</Mark><Title>{authed ? 'Your shelves are empty.' : 'Your shelves are waiting.'}</Title><Text>{authed ? 'Grab a pile of books and scan the barcodes, or search by title. Nobody sees them until you say so.' : 'Sign in to see your books.'}</Text>{authed && onAdd ? <PrimaryButton onClick={onAdd}>Add your books</PrimaryButton> : onLogin ? <PrimaryButton onClick={onLogin}>Sign in</PrimaryButton> : null}</Empty>;
 }
