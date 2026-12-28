@@ -61,6 +61,21 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 
 **Result (28 December), [note](/simcap/a/2026-12-28-dependence-v1.md).** A: 6 % with another session's magnetometer, and 24 % against that session's hand; 22 without the motion sensor. Every hand 1 %, and 12 without the motion sensor. B: 25, 25, 25, 30, 27 and 19; its own opening beats another wearing's by 10.6 points (7 to 14), for all 21 people, so it stays a proposal. C: about a tenth of how the rings are turned and slid, three quarters of how the puck is turned.
 
+## Free pilot: two ways to learn the wearing (28 December, written before it ran)
+Approved by the owner. **Question:** does knowing better how the device is worn give better fingers, and can the model learn it without a calibration step?
+
+- **Three arms, side by side,** from bet 16's last pass, two models each. The same new hands in the same order, 600 small steps of 24 half-minutes on this processor. `devtools/simcap-wearing-pilot.py`.
+  - **Control:** training goes on unchanged.
+  - **Opening:** every half-minute begins with a flat hand, a fist and a flat hand, about 7 seconds, never quite the same twice.
+  - **Naming:** the control's own sessions, but the model must also say how it is worn: how each ring is turned, tilted and slid, its size, how the puck is turned and where it sits, and the hand's size. A straight line from its memory does the naming, so the network is unchanged. Its weight is set once, before the first step, so that it pulls half as hard as the main loss.
+- **Scores:** the 21 new people (all open now), seconds 11 to 60, after ordinary movement and after their own opening. The other fixed tests as before, with ordinary movement. All five fingers right throughout.
+- **Prediction for the 21 people** (ordinary, then with the opening): control 25 and 30 %; opening 24 and **35**; naming **27** and 32. The memory holds a tenth of how the rings are turned and slid; after naming, a fifth.
+- **Opening passes if** both its models, given the opening, beat the control's models given the same opening by 3 points or more.
+- **Naming passes if** both its models, on ordinary movement, beat the control's by 3 points or more.
+- **Either fails if** daily activities, every hand or gestures (ordinary movement) end more than 3 points under the control's.
+- **Then:** if one passes, one full run on it is proposed. If the naming improves but the fingers do not, knowing the wearing is not what holds people back, and a separate part for it is dropped. If the naming does not improve, small steps cannot teach it. The next check is then whether one sensor can tell it at all.
+- **Limit:** 600 small steps are under 1 % of bet 16. They can show a quick gain, and can miss a slow one.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
