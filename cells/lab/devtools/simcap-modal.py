@@ -68,7 +68,7 @@ def paced(job):
     import torch
     out = trainer().pace('cuda', batch=job['batch'])
     for s in job['seeds']: c = torch.load('/data/models/' + job['from'].replace('{seed}', str(s)), map_location='cpu', weights_only=False); out[f'start {s}'] = dict(has=sorted(c), log=c['log'][-1])
-    return out
+    print(out, flush=True); return out
 @app.function(**small, gpu='L4', timeout=360, max_containers=1)
 def pace_l4(job): return paced(job)
 @app.function(**small, gpu='A10', timeout=300, max_containers=1)
@@ -85,8 +85,8 @@ def train_live(job, seed):
 def live(j, d):
     if j['live'] == 'pace':
         rows = {}
-        for f in (pace_l4, pace_a10):
-            for got in f.starmap([(j,)], return_exceptions=True): rows[f.__name__] = repr(got)[:800] if isinstance(got, BaseException) else got; print(f.__name__, rows[f.__name__], flush=True)
+        for card, f in (('L4', pace_l4), ('A10', pace_a10)):
+            for got in f.starmap([(j,)], return_exceptions=True): rows[card] = repr(got)[:800] if isinstance(got, BaseException) else got; print('pace', card, rows[card], flush=True)
         (d / 'summary.json').write_text(json.dumps(dict(job=j, pace=rows), indent=1)); return
     assert j['limit'] < LONGEST - 180; rows, failed = [], 0
     for got in train_live.starmap([(j, s) for s in j['seeds']], return_exceptions=True):
