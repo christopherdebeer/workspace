@@ -1,4 +1,4 @@
-export type ReadingState = 'unread' | 'reading' | 'read' | 'want';
+export type ReadingState = 'unread' | 'reading' | 'read' | 'want' | 'dnf';
 export type Availability = 'private' | 'ask' | 'lend' | 'pass';
 
 export interface Edition {
@@ -34,6 +34,11 @@ export interface Loan {
 export interface BookCopy extends Edition {
   id: string;
   ownerId: string;
+  /**
+   * Filled in from the reader's `UserBook` when a copy is read. Where they are
+   * with a book is about the book, so it is kept once however many copies they
+   * own. What is stored here is only a fallback for books added before that.
+   */
   readingState: ReadingState;
   /** The owner's standing intent. Not "is it free" — see `loan`. */
   availability: Availability;
@@ -67,7 +72,7 @@ export interface DiscoverCopy extends Edition {
   addedAt: string;
 }
 
-export type UserBookState = 'want' | 'reading' | 'read' | 'dnf';
+export type UserBookState = ReadingState;
 
 export interface Work {
   id: string;
@@ -135,7 +140,7 @@ export interface LoanView extends BorrowRequest {
   other: { account: string; profileId: string; name: string; location?: string };
 }
 
-export interface HomeView {
+export interface HomeParts {
   books: BookCopy[];
   loans: LoanView[];
   social: SocialGraph;
@@ -145,6 +150,9 @@ export interface HomeView {
   /** Email this reader when a loan needs them. */
   loanEmails: boolean;
 }
+
+/** Each part loads on its own. One that failed is absent and named in `failed`. */
+export type HomeView = Partial<HomeParts> & { failed: Array<keyof HomeParts> };
 
 export interface BorrowRequest {
   id: string;

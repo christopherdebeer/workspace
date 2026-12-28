@@ -3,7 +3,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan, LoanView } from '../shared/types';
 import { isOpen, stepsFrom, type Side } from '../shared/loans';
-import { ensureProfile, notifyAvailability, ensureWork, setUserBook, workIdFor } from './social';
+import { ensureProfile, notifyAvailability, ensureWork, listUserBooks, queryAll, setUserBook, workIdFor } from './social';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
@@ -21,7 +21,7 @@ const copySk = (id: string): string => `COPY#${id}`;
  */
 const isPublic = (copy: BookCopy): boolean => copy.availability !== 'private' && !copy.loan;
 
-/** Read one of the owner's copies. */
+/** One of the owner's copies as stored, for changing. To show one, use getBook. */
 async function ownedCopy(ownerId: string, copyId: string): Promise<BookCopy | null> {
   const row = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(ownerId), sk: copySk(copyId) } }));
   return (row.Item?.value as BookCopy | undefined) ?? null;
@@ -91,8 +91,12 @@ async function persist(input: BookCopy, announceAvailability = false, replacing?
 }
 
 export async function listBooks(caller: string): Promise<BookCopy[]> {
-  const res = await ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :copy)', ExpressionAttributeValues: { ':pk': userPk(caller), ':copy': 'COPY#' } }));
-  return (res.Items ?? []).map((row) => row.value as BookCopy).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  const [rows, userBooks] = await Promise.all([
+    queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :copy)', ExpressionAttributeValues: { ':pk': userPk(caller), ':copy': 'COPY#' } }),
+    listUserBooks(caller),
+  ]);
+  const states = new Map(userBooks.map((book) => [book.workId, book.state]));
+  return rows.map((row) => row.value as BookCopy).map((copy) => ({ ...copy, readingState: states.get(copy.workId ?? '') ?? copy.readingState })).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
 }
 
 export async function listDiscovery(limit = 60): Promise<DiscoverCopy[]> {
@@ -101,29 +105,29 @@ export async function listDiscovery(limit = 60): Promise<DiscoverCopy[]> {
 }
 
 export async function getBook(caller: string, id: string): Promise<BookCopy | null> {
-  const res = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(caller), sk: copySk(id) } }));
-  return (res.Item?.value as BookCopy | undefined) ?? null;
+  return (await listBooks(caller)).find((book) => book.id === id) ?? null;
 }
 
 export async function addBook(caller: string, input: AddBookInput): Promise<BookCopy> {
   const stamp = new Date().toISOString();
-  const copy: BookCopy = { ...input, id: randomUUID(), ownerId: caller, readingState: input.readingState ?? 'unread', availability: input.availability ?? 'private', addedAt: stamp, updatedAt: stamp };
+  const copy: BookCopy = { ...input, id: randomUUID(), ownerId: caller, readingState: 'unread', availability: input.availability ?? 'private', addedAt: stamp, updatedAt: stamp };
   const stored = await persist(copy, isPublic(copy));
-  if (stored.readingState !== 'unread') await setUserBook(caller, stored.workId!, stored.readingState === 'want' ? 'want' : stored.readingState);
-  return stored;
+  // "Unread" is the form's default, so it must not undo a book already marked read.
+  if (input.readingState && input.readingState !== 'unread') await setUserBook(caller, stored.workId!, input.readingState);
+  return (await getBook(caller, stored.id)) ?? stored;
 }
 
-export async function updateBook(caller: string, id: string, patch: Partial<BookCopy>): Promise<BookCopy | null> {
-  const current = await getBook(caller, id);
+export async function updateBook(caller: string, id: string, { readingState, ...patch }: Partial<BookCopy>): Promise<BookCopy | null> {
+  const current = await ownedCopy(caller, id);
   if (!current) return null;
   const next: BookCopy = { ...current, ...patch, id: current.id, ownerId: caller, addedAt: current.addedAt, updatedAt: new Date().toISOString() };
   const stored = await persist(next, !isPublic(current) && isPublic(next), current);
-  if (patch.readingState && patch.readingState !== 'unread') await setUserBook(caller, stored.workId!, patch.readingState === 'want' ? 'want' : patch.readingState);
-  return stored;
+  if (readingState) await setUserBook(caller, stored.workId!, readingState);
+  return getBook(caller, id);
 }
 
 export async function removeBook(caller: string, id: string): Promise<boolean> {
-  const current = await getBook(caller, id);
+  const current = await ownedCopy(caller, id);
   if (!current) return false;
   if (current.loan) throw Object.assign(new Error('This book is promised or out on loan. Finish or cancel that first.'), { statusCode: 409 });
   await commit([
@@ -145,11 +149,18 @@ export async function requestBook(caller: string, copyId: string, deliveryMethod
   // One live request per reader per copy: asking again must not wipe out the
   // first one, still less one that has since been accepted.
   if (previous && isOpen(previous.status)) throw Object.assign(new Error('You have already asked for this book.'), { statusCode: 409 });
+  // The live request keeps the plain key, which is what allows only one. A
+  // finished one moves aside under its own id, where the same lists find it.
+  const archive: TransactItems = previous ? [
+    { Put: { TableName: TABLE, Item: { pk: incomingKey.pk, sk: `${incomingKey.sk}#${previous.id}`, entity: 'borrow-request', value: previous } } },
+    { Put: { TableName: TABLE, Item: { pk: sentKey.pk, sk: `${sentKey.sk}#${previous.id}`, entity: 'borrow-request-sent', value: previous } } },
+  ] : [];
   const stamp = new Date().toISOString();
   const request: BorrowRequest = { id: randomUUID(), copyId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', deliveryMethod, kind: book.availability === 'pass' ? 'pass' : 'lend', message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
   await commit([
     { Put: { TableName: TABLE, Item: { ...incomingKey, entity: 'borrow-request', value: request }, ...(previous ? sameRequest(previous) : { ConditionExpression: 'attribute_not_exists(pk)' }) } },
     { Put: { TableName: TABLE, Item: { ...sentKey, entity: 'borrow-request-sent', value: request } } },
+    ...archive,
   ], 'You have already asked for this book.');
   return request;
 }
@@ -192,8 +203,9 @@ async function changeRequest(caller: string, requestId: string, change: (current
 const refuse = (message: string, statusCode = 400): Error => Object.assign(new Error(message), { statusCode });
 
 /** Who may move a request where is in shared/loans.ts; this applies it. */
-export function updateBorrowRequest(caller: string, requestId: string, status: BorrowRequest['status']): Promise<BorrowRequest> {
-  return changeRequest(caller, requestId, async (current, side, stamp) => {
+export async function updateBorrowRequest(caller: string, requestId: string, status: BorrowRequest['status']): Promise<BorrowRequest> {
+  let released = false;
+  const updated = await changeRequest(caller, requestId, async (current, side, stamp) => {
     const copy = await ownedCopy(current.ownerId, current.copyId);
     // Fixed when the loan starts: changing the book's availability midway must
     // not turn a loan into a gift.
@@ -204,8 +216,18 @@ export function updateBorrowRequest(caller: string, requestId: string, status: B
     if (!steps.length) throw refuse(`a ${current.status} request cannot become ${status}`);
     if (!steps.some((step) => step.by === 'either' || step.by === side)) throw refuse(steps[0].by === 'owner' ? 'only the owner can do that' : 'only the borrower can do that', 403);
     const next: BorrowRequest = { ...current, status, kind, updatedAt: stamp };
+    released = copy?.loan?.requestId === current.id && !isOpen(status);
     return { patch: { status, kind }, items: await loanWrites(next, kind, copy) };
   });
+  // Back on offer, so tell whoever is waiting. The public row is only there if
+  // it is: not when it was passed on, or the owner has since made it private.
+  if (released) await announceFree(updated).catch((err: Error) => console.error('[shelved] could not tell waiting readers', err.message));
+  return updated;
+}
+
+async function announceFree(request: BorrowRequest): Promise<void> {
+  const row = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(request.copyId) } }));
+  if (row.Item?.value) await notifyAvailability(row.Item.value as DiscoverCopy, request.requesterId);
 }
 
 export function sendLoanMessage(caller: string, requestId: string, raw: string): Promise<BorrowRequest> {
@@ -284,11 +306,11 @@ async function loanWrites(request: BorrowRequest, kind: Loan['kind'], copy: Book
 }
 
 export async function listBorrowRequests(caller: string): Promise<{ incoming: BorrowRequest[]; outgoing: BorrowRequest[] }> {
-  const query = (prefix: string) => ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': prefix } }));
+  const query = (prefix: string) => queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': prefix } });
   const [incoming, outgoing] = await Promise.all([query('REQUEST#'), query('SENT#')]);
   return {
-    incoming: (incoming.Items ?? []).map((row) => row.value as BorrowRequest),
-    outgoing: (outgoing.Items ?? []).map((row) => row.value as BorrowRequest),
+    incoming: incoming.map((row) => row.value as BorrowRequest),
+    outgoing: outgoing.map((row) => row.value as BorrowRequest),
   };
 }
 

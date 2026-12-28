@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type BatchWriteCommandInput, type QueryCommandInput } from '@aws-sdk/lib-dynamodb';
 import type { AvailabilityNotification, DiscoverCopy, Edition, PublicBookView, PublicProfile, SocialGraph, UserBook, UserBookState, Work } from '../shared/types';
 
 const TABLE = process.env.TABLE_NAME ?? '';
@@ -139,6 +139,19 @@ export async function socialGraph(caller: string): Promise<SocialGraph> {
   return { profile, following: (following.Items ?? []).map((row) => row.value as PublicProfile), followers: (followers.Items ?? []).map((row) => row.value as PublicProfile) };
 }
 
+/** Every row, however many pages DynamoDB splits them into. */
+export async function queryAll(input: Omit<QueryCommandInput, 'TableName' | 'Limit'>): Promise<Array<Record<string, unknown>>> {
+  const rows: Array<Record<string, unknown>> = [];
+  let ExclusiveStartKey: QueryCommandInput['ExclusiveStartKey'];
+  do {
+    const page = await ddb.send(new QueryCommand({ ...input, TableName: TABLE, ExclusiveStartKey }));
+    rows.push(...(page.Items ?? []));
+    ExclusiveStartKey = page.LastEvaluatedKey;
+  } while (ExclusiveStartKey);
+  return rows;
+}
+
+/** Where a reader is with one book. The only place that is written. */
 export async function setUserBook(caller: string, workId: string, state: UserBookState): Promise<UserBook> {
   const profile = await ensureProfile(caller);
   const workResult = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'CATALOG', sk: `WORK#${workId}` } }));
@@ -161,20 +174,39 @@ export async function setUserBook(caller: string, workId: string, state: UserBoo
 }
 
 export async function listUserBooks(caller: string): Promise<UserBook[]> {
-  const result = await ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'USERBOOK#' } }));
-  return (result.Items ?? []).map((row) => row.value as UserBook).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const rows = await queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'USERBOOK#' } });
+  return rows.map((row) => row.value as UserBook).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export async function notifyAvailability(book: DiscoverCopy): Promise<void> {
+/**
+ * Tell everyone waiting for this book that a copy is free.
+ *
+ * Runs after the change that freed it has been saved, so a failure here is
+ * logged and never reported as that change failing.
+ */
+export async function notifyAvailability(book: DiscoverCopy, except?: string): Promise<void> {
   if (!book.workId) return;
-  const watchers = await ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': `WATCH#${book.workId}` }, Limit: 50 }));
-  const requests = (watchers.Items ?? []).flatMap((watcher) => {
-    const userId = watcher.userId as string | undefined;
-    if (!userId || profileIdFor(userId) === book.shelfId) return [];
-    const notice: AvailabilityNotification = { id: randomUUID(), type: 'available', workId: book.workId!, copyId: book.id, title: book.title, coverUrl: book.coverUrl, shelfLabel: book.shelfLabel, read: false, createdAt: new Date().toISOString() };
-    return [{ PutRequest: { Item: { pk: userPk(userId), sk: `NOTICE#${book.workId}#${book.id}`, entity: 'notification', value: notice } } }];
-  });
-  if (requests.length) await ddb.send(new BatchWriteCommand({ RequestItems: { [TABLE]: requests.slice(0, 25) } }));
+  try {
+    const watchers = await queryAll({ KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': `WATCH#${book.workId}` } });
+    const createdAt = new Date().toISOString();
+    const requests = watchers.flatMap((watcher) => {
+      const userId = watcher.userId as string | undefined;
+      if (!userId || userId === except || profileIdFor(userId) === book.shelfId) return [];
+      const notice: AvailabilityNotification = { id: randomUUID(), type: 'available', workId: book.workId!, copyId: book.id, title: book.title, coverUrl: book.coverUrl, shelfLabel: book.shelfLabel, read: false, createdAt };
+      return [{ PutRequest: { Item: { pk: userPk(userId), sk: `NOTICE#${book.workId}#${book.id}`, entity: 'notification', value: notice } } }];
+    });
+    // 25 is the most one batch may hold, and a busy table can hand some back.
+    for (let at = 0; at < requests.length; at += 25) {
+      let batch: NonNullable<BatchWriteCommandInput['RequestItems']> = { [TABLE]: requests.slice(at, at + 25) };
+      for (let attempt = 0; batch[TABLE]?.length; attempt++) {
+        if (attempt === 5) throw new Error(`${batch[TABLE].length} readers were not told`);
+        if (attempt) await new Promise((done) => setTimeout(done, 50 * 2 ** attempt));
+        batch = (await ddb.send(new BatchWriteCommand({ RequestItems: batch }))).UnprocessedItems ?? {};
+      }
+    }
+  } catch (err) {
+    console.error('[shelved] could not tell waiting readers', (err as Error).message);
+  }
 }
 
 export async function listNotifications(caller: string): Promise<AvailabilityNotification[]> {

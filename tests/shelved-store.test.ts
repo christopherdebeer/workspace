@@ -7,6 +7,8 @@ type Row = { pk: string; sk: string; [k: string]: unknown };
 const table = new Map<string, Row>();
 /** Runs once, just before the next transaction: another reader getting in first. */
 let raced: (() => void) | undefined;
+/** How many batch writes to hand back unprocessed, as a busy table does. */
+let busy = 0;
 
 jest.mock('@aws-sdk/client-dynamodb', () => ({ DynamoDBClient: class {} }));
 jest.mock('@aws-sdk/lib-dynamodb', () => {
@@ -32,7 +34,17 @@ jest.mock('@aws-sdk/lib-dynamodb', () => {
     if (kind === 'query') {
       const { ':pk': pk, ...rest } = input.ExpressionAttributeValues;
       const prefix = (Object.values(rest)[0] as string) ?? '';
-      return { Items: [...table.values()].filter((r) => r.pk === pk && r.sk.startsWith(prefix)) };
+      // Small pages, so forgetting to ask for the next one shows.
+      const all = [...table.values()].filter((r) => r.pk === pk && r.sk.startsWith(prefix));
+      const from = input.ExclusiveStartKey?.at ?? 0; const to = from + Math.min(input.Limit ?? 10, 10);
+      return { Items: all.slice(from, to), ...(to < all.length ? { LastEvaluatedKey: { at: to } } : {}) };
+    }
+    if (kind === 'batch') {
+      const [[name, requests]] = Object.entries<any[]>(input.RequestItems);
+      if (!requests.length || requests.length > 25) throw fail('ValidationException');
+      if (busy) { busy--; write(requests[0].PutRequest.Item); return { UnprocessedItems: requests.length > 1 ? { [name]: requests.slice(1) } : {} }; }
+      requests.forEach((r) => write(r.PutRequest.Item));
+      return { UnprocessedItems: {} };
     }
     if (kind === 'transact') {
       const race = raced; raced = undefined; race?.();
@@ -51,7 +63,7 @@ jest.mock('@aws-sdk/lib-dynamodb', () => {
 });
 
 import { addBook, getBook, listBooks, listDiscovery, listLoans, markLoanRead, putEdition, removeBook, requestBook, sendLoanMessage, setDueDate, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
-import { getProfile, getPublicBook, listUserBooks, profileIdFor, setUserBook, upsertWork } from '../cells/shelved/lib/social';
+import { getProfile, getPublicBook, listNotifications, listUserBooks, profileIdFor, setUserBook, upsertWork } from '../cells/shelved/lib/social';
 import { conversation, hasUnread, isOpen, needs, stepsFor } from '../cells/shelved/shared/loans';
 
 const emma = { isbn: '9780141439518', title: 'Emma', authors: ['Jane Austen'] };
@@ -60,7 +72,7 @@ const twoAsk = async (availability: 'lend' | 'pass' = 'lend') => {
   const copy = await addBook('owner', { ...emma, availability });
   return { copy, first: await requestBook('ann', copy.id), second: await requestBook('bob', copy.id) };
 };
-beforeEach(() => { table.clear(); raced = undefined; });
+beforeEach(() => { table.clear(); raced = undefined; busy = 0; });
 
 describe('reading life is private', () => {
   it('never shows a private book, or any reading state, on the public profile', async () => {
@@ -247,5 +259,105 @@ describe('a loan between two readers, in person', () => {
     await expect(setDueDate('ann', first.id, '2027-02-01')).rejects.toMatchObject({ statusCode: 403 });
     expect(() => setDueDate('owner', first.id, 'soon')).toThrow('a date like');
     expect((await setDueDate('owner', first.id, '2027-02-01')).dueAt).toBe('2027-02-01');
+  });
+});
+
+describe('readers waiting for a book', () => {
+  const told = async (who: string) => (await listNotifications(who)).filter((n) => !n.read).length;
+  it('are told when a lent book comes home, but not the reader who just had it', async () => {
+    const { copy, first } = await twoAsk();
+    for (const who of ['ann', 'cat', 'owner']) await setUserBook(who, copy.workId!, 'want');
+    await updateBorrowRequest('owner', first.id, 'accepted');
+    await updateBorrowRequest('ann', first.id, 'delivered');
+    await updateBorrowRequest('ann', first.id, 'returned');
+    expect(await told('cat')).toBe(0);
+    await updateBorrowRequest('owner', first.id, 'completed');
+    expect([await told('cat'), await told('ann'), await told('owner')]).toEqual([1, 0, 0]);
+  });
+  it('are told when a promise is called off, and only then', async () => {
+    const { copy, first, second } = await twoAsk();
+    await setUserBook('cat', copy.workId!, 'want');
+    await updateBorrowRequest('owner', second.id, 'declined'); // it was free all along
+    await updateBorrowRequest('owner', first.id, 'accepted');
+    expect(await told('cat')).toBe(0);
+    await updateBorrowRequest('owner', first.id, 'cancelled');
+    expect(await told('cat')).toBe(1);
+  });
+  it('hear nothing when it is passed on, or no longer offered', async () => {
+    const gift = await twoAsk('pass');
+    await setUserBook('cat', gift.copy.workId!, 'want');
+    await updateBorrowRequest('owner', gift.first.id, 'accepted');
+    await updateBorrowRequest('owner', gift.first.id, 'completed');
+    const lent = await twoAsk();
+    table.delete(`USER#cat|NOTICE#${lent.copy.workId}#${lent.copy.id}`);
+    await updateBorrowRequest('owner', lent.first.id, 'accepted');
+    await updateBook('owner', lent.copy.id, { availability: 'private' });
+    await updateBorrowRequest('owner', lent.first.id, 'cancelled');
+    expect(await told('cat')).toBe(0);
+  });
+  it('are all told, however many, even when the table is busy', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'private' });
+    const readers = Array.from({ length: 60 }, (_, i) => `r${i}`);
+    for (const who of readers) await setUserBook(who, copy.workId!, 'want');
+    busy = 2;
+    await updateBook('owner', copy.id, { availability: 'lend' });
+    expect(await Promise.all(readers.map(told))).toEqual(readers.map(() => 1));
+  });
+  it('never make the change itself look failed', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'private' });
+    await setUserBook('cat', copy.workId!, 'want');
+    await setUserBook('dan', copy.workId!, 'want');
+    for (let i = 0; i < 9; i++) await setUserBook(`r${i}`, copy.workId!, 'want');
+    busy = 99;
+    const quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await updateBook('owner', copy.id, { availability: 'lend' }))!.availability).toBe('lend');
+    expect(quiet).toHaveBeenCalledWith(expect.stringContaining('could not tell'), expect.any(String));
+    quiet.mockRestore();
+  });
+});
+
+describe('one reading state per book', () => {
+  const both = async (who: string, id: string) => {
+    const copy = (await listBooks(who)).find((b) => b.id === id)!;
+    return [copy.readingState, (await getPublicBook(copy.workId!, who))!.userBook?.state];
+  };
+  it('agrees wherever it is changed, on every copy, and can go back to unread', async () => {
+    const one = await addBook('owner', { ...emma, readingState: 'reading' });
+    const two = await addBook('owner', emma);
+    expect([one.readingState, two.readingState]).toEqual(['reading', 'reading']);
+    await setUserBook('owner', one.workId!, 'dnf');
+    expect(await both('owner', one.id)).toEqual(['dnf', 'dnf']);
+    expect((await updateBook('owner', two.id, { readingState: 'unread' }))!.readingState).toBe('unread');
+    expect(await both('owner', one.id)).toEqual(['unread', 'unread']);
+  });
+  it('settles rows that already disagree in favour of the book’s own record', async () => {
+    const copy = await addBook('owner', emma);
+    const row = table.get(`USER#owner|COPY#${copy.id}`)! as any;
+    row.value.readingState = 'reading';
+    expect((await getBook('owner', copy.id))!.readingState).toBe('reading'); // no record yet
+    await setUserBook('owner', copy.workId!, 'read');
+    expect(await both('owner', copy.id)).toEqual(['read', 'read']);
+    await updateBook('owner', copy.id, { note: 'hi' });
+    expect(await both('owner', copy.id)).toEqual(['read', 'read']);
+  });
+});
+
+describe('asking again', () => {
+  it('keeps the finished request, on both sides, and works on the new one', async () => {
+    const { copy, first } = await twoAsk();
+    await updateBorrowRequest('owner', first.id, 'accepted');
+    await sendLoanMessage('owner', first.id, 'Friday?');
+    await updateBorrowRequest('ann', first.id, 'cancelled');
+    const again = await requestBook('ann', copy.id);
+    await updateBorrowRequest('owner', again.id, 'declined');
+    const third = await requestBook('ann', copy.id);
+    await expect(requestBook('ann', copy.id)).rejects.toMatchObject({ statusCode: 409 });
+    await updateBorrowRequest('owner', third.id, 'accepted');
+    for (const who of ['ann', 'owner']) {
+      const mine = (await listLoans(who)).filter((l) => l.requesterId === 'ann');
+      expect(Object.fromEntries(mine.map((l) => [l.id, l.status]))).toEqual({ [first.id]: 'cancelled', [again.id]: 'declined', [third.id]: 'accepted' });
+      expect(mine.find((l) => l.id === first.id)!.messages).toMatchObject([{ text: 'Friday?' }]);
+    }
+    await expect(updateBorrowRequest('owner', first.id, 'accepted')).rejects.toThrow('cannot become');
   });
 });

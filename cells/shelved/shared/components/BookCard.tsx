@@ -32,7 +32,7 @@ const Badge = styled.span`
 `;
 const WarmBadge = styled(Badge)`color: ${theme.clay}; background: #f1ddd5;`;
 
-const pretty = (value: string): string => value.replace('-', ' ');
+const pretty = (value: string): string => value === 'dnf' ? 'did not finish' : value.replace('-', ' ');
 
 export function BookCard({ book, loanNote, onEdit, onChange }: {
   book: BookCopy;
@@ -51,7 +51,7 @@ export function BookCard({ book, loanNote, onEdit, onChange }: {
         {onChange ? (
           <Controls>
             <Select aria-label={`Reading state for ${book.title}`} value={book.readingState} onChange={(e) => onChange({ readingState: e.target.value as ReadingState })}>
-              <option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="want">Want</option>
+              <option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="want">Want</option><option value="dnf">Did not finish</option>
             </Select>
             {loanNote ? <Badge>{loanNote}</Badge> : <Select aria-label={`Availability for ${book.title}`} value={book.availability} onChange={(e) => onChange({ availability: e.target.value as Availability })}>
               <option value="private">Mine</option><option value="ask">Ask me</option><option value="lend">Lend</option><option value="pass">Pass on</option>

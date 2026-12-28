@@ -1,7 +1,7 @@
 import * as React from 'react';
 import styled, { ThemeProvider } from '../shared/styled';
 import { GlobalStyle, theme } from '../shared/theme';
-import type { AddBookInput, Availability, AvailabilityNotification, BookCopy, DiscoverCopy, Edition, HomeView, LoanView, PublicBookView, PublicProfile, SocialGraph, UserBook, UserBookState } from '../shared/types';
+import type { AddBookInput, Availability, AvailabilityNotification, BookCopy, DiscoverCopy, Edition, HomeParts, HomeView, LoanView, PublicBookView, PublicProfile, SocialGraph, UserBook, UserBookState } from '../shared/types';
 import { Page, Panel, QuietButton, Shell } from '../shared/components/Layout';
 import { ShelfHeader } from '../shared/components/ShelfHeader';
 import { ShelfStats } from '../shared/components/ShelfStats';
@@ -40,12 +40,15 @@ async function loadDiscovery(): Promise<DiscoverCopy[]> {
   return result.books ?? [];
 }
 
-async function loadProfiles(): Promise<PublicProfile[]> {
+async function loadProfiles(): Promise<PublicProfile[] | null> {
   const response = await fetch(cellPath('/api/profiles'), { headers: { accept: 'application/json' } });
-  if (!response.ok) return [];
+  if (!response.ok) return null;
   const result = await response.json() as { profiles?: PublicProfile[] };
   return result.profiles ?? [];
 }
+
+/** What to call a part of the page that would not load. */
+const partNames: Record<keyof HomeParts, string> = { books: 'your books', loans: 'your loans', social: 'your profile', userBooks: 'your reading list', notifications: 'your notices', browse: 'books to borrow', loanEmails: 'your email setting' };
 
 async function loadCanonicalBook(workId: string, authed: boolean): Promise<PublicBookView> {
   if (authed) {
@@ -73,6 +76,8 @@ export function App(): React.JSX.Element {
   const [authed, setAuthed] = React.useState(false);
   /** Why the reader's own data could not be loaded, if it could not. */
   const [accountError, setAccountError] = React.useState('');
+  /** Parts of the page that failed last time, so they are not shown as empty. */
+  const [missing, setMissing] = React.useState<Array<keyof HomeParts>>([]);
   const [loadedAccount, setLoadedAccount] = React.useState(false);
   const [books, setBooks] = React.useState<BookCopy[]>([]);
   const [available, setAvailable] = React.useState<DiscoverCopy[]>([]);
@@ -94,10 +99,10 @@ export function App(): React.JSX.Element {
   const [readerId, setReaderId] = React.useState<string | undefined>();
 
   React.useEffect(() => { void (async () => {
-    const [signedIn, discovered, publicProfiles] = await Promise.all([completeLoginIfReturning(), loadDiscovery().catch(() => []), loadProfiles()]);
+    const [signedIn, discovered, publicProfiles] = await Promise.all([completeLoginIfReturning(), loadDiscovery().catch(() => []), loadProfiles().catch(() => null)]);
     setAuthed(signedIn);
     setAvailable(discovered);
-    setProfiles(publicProfiles);
+    if (publicProfiles) setProfiles(publicProfiles);
     if (signedIn) await refresh();
     setReady(true);
     if (returning) history.replaceState({}, '', cellPath('/shelf'));
@@ -151,9 +156,18 @@ export function App(): React.JSX.Element {
    *  re-read reported as a failed add invites the reader to add the book twice. */
   const refresh = async (): Promise<void> => {
     try {
-      const [home, publicProfiles] = await Promise.all([loadHome(), loadProfiles()]);
-      setBooks(home.books); setLoans(home.loans); setSocial(home.social); setUserBooks(home.userBooks); setNotifications(home.notifications); setLoanEmails(home.loanEmails); setAvailable(home.browse); setProfiles(publicProfiles);
-      setLoadedAccount(true); setAccountError('');
+      const [home, publicProfiles] = await Promise.all([loadHome(), loadProfiles().catch(() => null)]);
+      // A part that did not load keeps whatever was already on the page.
+      if (home.books) setBooks(home.books);
+      if (home.loans) setLoans(home.loans);
+      if (home.social) setSocial(home.social);
+      if (home.userBooks) setUserBooks(home.userBooks);
+      if (home.notifications) setNotifications(home.notifications);
+      if (home.loanEmails !== undefined) setLoanEmails(home.loanEmails);
+      if (home.browse) setAvailable(home.browse);
+      if (publicProfiles) setProfiles(publicProfiles);
+      setMissing(home.failed); setLoadedAccount(true);
+      setAccountError(home.failed.length ? `Couldn’t load ${new Intl.ListFormat('en-GB').format(home.failed.map((part) => partNames[part]))} just now.` : '');
     } catch (err) { setAccountError(explainFailure(err)); }
   };
   const addBook = async (book: AddBookInput): Promise<void> => { await act('@c15r/shelved.add_book', book); await refresh(); go('/shelf'); };
@@ -239,10 +253,10 @@ export function App(): React.JSX.Element {
       {books.length ? <ShelfStats books={books} /> : null}
       {books.length
         ? <Grid>{books.map((book) => <BookCard key={book.id} book={book} loanNote={loanNote(book)} onEdit={() => setEditing(book.id)} onChange={(patch) => void updateBook(book.id, patch).catch((err: Error) => setAccountError(err.message))} />)}</Grid>
-        : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}
-      {authed ? <ReadingPanel books={userBooks} notifications={notifications} onOpenBook={openBook} onReadNotification={readNotification} /> : null}
+        : missing.includes('books') ? null : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}
+      {authed && (userBooks.length || !missing.includes('userBooks')) ? <ReadingPanel books={userBooks} notifications={notifications} onOpenBook={openBook} onReadNotification={readNotification} /> : null}
       <PastLoans loans={loans} />
-      {authed ? <Choice><input type="checkbox" checked={loanEmails} onChange={(event) => chooseLoanEmails(event.target.checked)} /><span>Email me when a loan needs me. Sent to the verified email on your parc.land account, if it has one.</span></Choice> : null}
+      {authed && !missing.includes('loanEmails') ? <Choice><input type="checkbox" checked={loanEmails} onChange={(event) => chooseLoanEmails(event.target.checked)} /><span>Email me when a loan needs me. Sent to the verified email on your parc.land account, if it has one.</span></Choice> : null}
     </>
   );
   const page = !ready ? <FirstPaintBody view={view} />
