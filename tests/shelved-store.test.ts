@@ -403,4 +403,31 @@ describe('a reader’s own shelves and photos', () => {
     expect((await getShelves('owner')).shelves[0].name).toBe('Study');
     expect((await getShelves('ann')).version).toBe(0);
   });
+
+  test('visitors see the shelves with only what is on offer, and no sign of the rest', async () => {
+    const add = (n: number, availability: 'private' | 'lend' | 'pass') => addBook('owner', { ...emma, isbn: `978000000000${n}`, title: `Book ${n}`, availability });
+    const [a, secret, b, hidden, c] = [await add(1, 'lend'), await add(2, 'private'), await add(3, 'pass'), await add(4, 'private'), await add(5, 'lend')];
+    await setPhoto('owner', a.id, 'spine', jpeg, 0.2);
+    await saveShelves('owner', { version: 0, pose: { [a.id]: 'flat', [secret.id]: 'face' }, shelves: [
+      { id: 'sbedroom', name: 'By the bed', books: [b.id, secret.id] },
+      { id: 'ssafe', name: 'Locked cupboard', books: [hidden.id] },
+      { id: 'shall', name: 'Hall', books: [c.id, a.id] },
+    ] });
+    const seen = (await getProfile(profileIdFor('owner')))!;
+    expect(seen.shelves).toEqual([{ books: [b.id] }, { books: [c.id, a.id] }]);
+    expect(seen.pose).toEqual({ [a.id]: 'flat' });
+    const all = JSON.stringify(seen);
+    for (const word of [secret.id, hidden.id, 'By the bed', 'Locked', 'Hall', 'sbedroom', 'ssafe', 'photo', 'version', 'ownerId']) expect(all).not.toContain(word);
+
+    // Out on loan is not on offer either, and leaves no gap.
+    const { request } = await requestBook('ann', c.id) as unknown as { request?: { id: string } };
+    const loanId = request?.id ?? (await listLoans('owner')).find((loan) => loan.copyId === c.id)!.id;
+    await updateBorrowRequest('owner', loanId, 'accepted');
+    expect((await getProfile(profileIdFor('owner')))!.shelves).toEqual([{ books: [b.id] }, { books: [a.id] }]);
+  });
+  test('a reader who never arranged anything still has a shelf to look along', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    expect((await getProfile(profileIdFor('owner')))!.shelves).toEqual([{ books: [copy.id] }]);
+    expect(await getProfile('nobody')).toBeNull();
+  });
 });

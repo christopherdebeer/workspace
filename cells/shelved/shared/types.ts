@@ -133,6 +133,15 @@ export interface AvailabilityNotification {
   createdAt: string;
 }
 
+/** A reader's page. Their shelves hold only what is on offer, and go unnamed:
+ *  names describe a home, and a gap would say that something is hidden. */
+export interface ReaderView {
+  profile: PublicProfile;
+  books: DiscoverCopy[];
+  shelves: Array<{ books: string[] }>;
+  pose: Record<string, Pose>;
+}
+
 export interface PublicBookView {
   work: Work;
   copies: DiscoverCopy[];

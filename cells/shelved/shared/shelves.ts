@@ -3,7 +3,7 @@
  * say otherwise. It is about the room, not the book, so it is one record per
  * reader and never on the copies, which other readers can partly see.
  */
-import type { BookCopy, Pose, ShelfLayout } from './types';
+import type { BookCopy, DiscoverCopy, Pose, ReaderView, ShelfLayout } from './types';
 
 export const FIRST_SHELF = { id: 'first', name: 'My books' };
 
@@ -34,6 +34,17 @@ export function place(layout: ShelfLayout, id: string, shelfId: string, before?:
 export function turn(layout: ShelfLayout, id: string, pose: Pose): ShelfLayout {
   const { [id]: _was, ...rest } = layout.pose;
   return { ...layout, pose: pose === 'spine' ? rest : { ...rest, [id]: pose } };
+}
+
+/** The same shelves as a visitor may see them: just the books on offer, closed
+ *  up, with no trace of the names, the empty shelves or anything held back. */
+export function shelvesForVisitors(layout: ShelfLayout | undefined, onOffer: DiscoverCopy[]): Pick<ReaderView, 'shelves' | 'pose'> {
+  const arranged = arrange(layout, [...onOffer].sort((a, b) => b.addedAt.localeCompare(a.addedAt)));
+  const seen = new Set(onOffer.map((book) => book.id));
+  return {
+    shelves: arranged.shelves.filter((shelf) => shelf.books.length).map((shelf) => ({ books: shelf.books })),
+    pose: Object.fromEntries(Object.entries(arranged.pose).filter(([id]) => seen.has(id))),
+  };
 }
 
 /** Only what a layout may hold, however it was sent. */

@@ -1,12 +1,15 @@
 /** What a book looks like from the side: its size, and colours from its cover. */
 import * as React from 'react';
-import type { BookCopy } from '../../shared/types';
+import type { BookCopy, Edition } from '../../shared/types';
+
+/** Any copy that can stand on a shelf. Only the reader's own carry photos. */
+export type ShelvedBook = Edition & Pick<BookCopy, 'id' | 'photos'>;
 
 export const hash = (text: string): number => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** Millimetres. Catalogues rarely give a size, so the height is one of the usual
  *  paperback ones, always the same for a given book. */
-export function sizeOf(book: BookCopy): { h: number; w: number } {
+export function sizeOf(book: ShelvedBook): { h: number; w: number } {
   const seed = hash(book.isbn + book.title);
   const h = [181, 198, 198, 198, 210, 216][seed % 6];
   const ratio = book.photos?.spine?.ratio;
@@ -19,7 +22,7 @@ const cloths: Colours[] = [
   { back: '#315448', text: '#f3e6c4' }, { back: '#7a2f22', text: '#f3d9a4' }, { back: '#3d6a7d', text: '#f4ead2' }, { back: '#d8c7a3', text: '#3a2b20' },
   { back: '#4b3a52', text: '#ecdcc0' }, { back: '#8c6a2e', text: '#fff4dc' }, { back: '#2c3440', text: '#d9c79c' }, { back: '#b5563f', text: '#fff1dc' },
 ];
-export const clothFor = (book: BookCopy): Colours => cloths[hash(book.title) % cloths.length];
+export const clothFor = (book: ShelvedBook): Colours => cloths[hash(book.title) % cloths.length];
 
 const KEY = 'shelved-spine-colours';
 const known: Record<string, Colours> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, Colours>; } catch { return {}; } })();
@@ -69,7 +72,7 @@ function ask(url: string): Promise<Colours | undefined> {
   return work;
 }
 
-export function useSpineColours(book: BookCopy, cover?: string): Colours {
+export function useSpineColours(book: ShelvedBook, cover?: string): Colours {
   const [found, setFound] = React.useState<Colours | undefined>(cover ? known[cover] : undefined);
   React.useEffect(() => {
     let here = true;

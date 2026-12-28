@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type BatchWriteCommandInput, type QueryCommandInput } from '@aws-sdk/lib-dynamodb';
-import type { AvailabilityNotification, DiscoverCopy, Edition, PublicBookView, PublicProfile, SocialGraph, UserBook, UserBookState, Work } from '../shared/types';
+import type { AvailabilityNotification, DiscoverCopy, Edition, PublicBookView, PublicProfile, ReaderView, SocialGraph, UserBook, UserBookState, Work } from '../shared/types';
+import { shelvesForVisitors } from '../shared/shelves';
+import { getShelves } from './shelves';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
@@ -102,14 +104,18 @@ export async function listProfiles(): Promise<PublicProfile[]> {
   return (result.Items ?? []).map((row) => row.value as PublicProfile);
 }
 
-export async function getProfile(profileId: string): Promise<{ profile: PublicProfile; books: DiscoverCopy[] } | null> {
-  const [profileResult, booksResult] = await Promise.all([
+/** A reader's page, which anyone may open: see `shelvesForVisitors`. */
+export async function getProfile(profileId: string): Promise<ReaderView | null> {
+  const [row, onOffer] = await Promise.all([
     ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'PROFILES', sk: `PROFILE#${profileId}` } })),
-    ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'DISCOVER' } })),
+    queryAll({ KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'DISCOVER' } }),
   ]);
-  const profile = profileResult.Item?.value as PublicProfile | undefined;
+  const profile = row.Item?.value as PublicProfile | undefined;
   if (!profile) return null;
-  return { profile, books: (booksResult.Items ?? []).map((row) => row.value as DiscoverCopy).filter((book) => book.shelfId === profileId) };
+  const books = onOffer.map((item) => item.value as DiscoverCopy).filter((book) => book.shelfId === profileId);
+  // Their order is a nicety: without it the books still stand in a row.
+  const layout = row.Item?.ownerId ? await getShelves(row.Item.ownerId as string).catch(() => undefined) : undefined;
+  return { profile, books, ...shelvesForVisitors(layout, books) };
 }
 
 export async function followProfile(caller: string, targetProfileId: string): Promise<void> {

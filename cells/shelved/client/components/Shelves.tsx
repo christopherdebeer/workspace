@@ -4,28 +4,28 @@ import { theme } from '../../shared/theme';
 import type { BookCopy, Pose, Shelf, ShelfLayout } from '../../shared/types';
 import { place } from '../../shared/shelves';
 import { QuietButton } from '../../shared/components/Layout';
-import { sizeOf } from '../lib/spines';
+import { sizeOf, type ShelvedBook } from '../lib/spines';
 import { Dialog } from './Dialog';
 import { footprint, Spine } from './Spine';
 
 const Tools = styled.div`display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px; scrollbar-width: none; &::-webkit-scrollbar { display: none; }`;
 const Tool = styled(QuietButton)`flex: none; font-size: 14px; &[aria-pressed="true"] { border-color: ${theme.moss}; background: ${theme.mossSoft}; }`;
 const Hint = styled.p`margin: 10px 0 0; color: ${theme.quiet}; font-size: 14px; line-height: 1.5;`;
-const Wall = styled.div`display: grid; column-gap: 40px; align-items: start; overflow-x: clip; margin: 0 -8px; padding: 0 8px 12px;`;
+export const Wall = styled.div`display: grid; column-gap: 40px; align-items: start; overflow-x: clip; margin: 0 -8px; padding: 0 8px 12px;`;
 const Head = styled.div`display: flex; align-items: center; gap: 8px; margin-top: 22px; color: ${theme.quiet}; font-size: 14px;`;
 const Name = styled.input`flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 4px; background: none; color: ${theme.ink}; font: 600 21px/1 ${theme.serif}; text-overflow: ellipsis; &:focus { outline: 2px solid ${theme.gold}; outline-offset: 3px; }`;
 const Quiet = styled.button`min-width: 44px; min-height: 44px; border: 0; background: none; color: ${theme.moss}; font-size: 14px; font-weight: 700; cursor: pointer;`;
 /** Books stand straight against the page: the wall is whatever is behind them. */
-const Books = styled.div`display: flex; align-items: flex-end; padding: 20px 10px 0;`;
-const Plank = styled.div`position: relative; height: 13px; border-radius: 2px; background: linear-gradient(180deg, #d3ab7d, #bd9062 22%, #a87c50 78%, #8b6440); box-shadow: 0 9px 13px -4px rgba(72,53,37,.38), 0 22px 26px -14px rgba(72,53,37,.24);`;
-const Holder = styled.button`
+export const Books = styled.div`display: flex; align-items: flex-end; padding: 20px 10px 0;`;
+export const Plank = styled.div`position: relative; height: 13px; border-radius: 2px; background: linear-gradient(180deg, #d3ab7d, #bd9062 22%, #a87c50 78%, #8b6440); box-shadow: 0 9px 13px -4px rgba(72,53,37,.38), 0 22px 26px -14px rgba(72,53,37,.24);`;
+export const Holder = styled.button`
   position: relative; flex: none; display: block; margin: 0 1px 0 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .16s;
   &:focus-visible { outline: 3px solid ${theme.clay}; outline-offset: 2px; z-index: 2; }
   @media (hover: hover) { &[data-stands="true"]:hover { transform: translateY(-7px); } }
   @media (prefers-reduced-motion: reduce) { transition: none; }
   &[data-lifted="true"] { width: 0 !important; height: 0 !important; margin: 0; overflow: hidden; opacity: 0; }
 `;
-const Pile = styled.div`flex: none; display: flex; flex-direction: column-reverse; align-items: flex-start; margin: 0 3px;`;
+export const Pile = styled.div`flex: none; display: flex; flex-direction: column-reverse; align-items: flex-start; margin: 0 3px;`;
 const Away = styled.span`display: flex; align-items: center; justify-content: center; border: 1.5px dashed ${theme.quiet}; border-bottom: 0; border-radius: 3px 3px 0 0; color: ${theme.quiet}; writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; font: italic 500 13px/1.1 ${theme.serif};`;
 const Slip = styled.span`position: absolute; background: ${theme.moss}; &[data-give="true"] { background: ${theme.clay}; }`;
 const Gap = styled.div`flex: 0 1 auto; min-width: 10px; margin: 0 2px; border: 1.5px dashed ${theme.moss}; border-radius: 3px; background: ${theme.mossSoft};`;
@@ -39,7 +39,7 @@ const PAD = 10;
 type Unit = { ids: string[]; w: number; flat: boolean };
 
 /** Books run along a plank until it is full, then carry on along another below. */
-function planks(shelf: Shelf, byId: Map<string, BookCopy>, poseOf: (id: string) => Pose, unit: number, width: number): Unit[][] {
+export function planks(shelf: Pick<Shelf, 'books'>, byId: Map<string, ShelvedBook>, poseOf: (id: string) => Pose, unit: number, width: number): Unit[][] {
   const units: Unit[] = []; let tall = 0;
   for (const id of shelf.books) {
     const book = byId.get(id)!; const pose = poseOf(id); const size = footprint(book, pose); const last = units[units.length - 1];
@@ -63,6 +63,20 @@ const orders: Array<[string, (a: BookCopy, b: BookCopy) => number]> = [
   ['Newest first', (a, b) => b.addedAt.localeCompare(a.addedAt)],
 ];
 
+/** How the wall divides at this width: two shelves abreast when there is room. */
+export function measure(width: number, shelves: number): { unit: number; columns: number; column: number } {
+  const columns = width >= 860 && shelves > 1 ? 2 : 1;
+  return { unit: width < 700 ? 1.15 : 1.2, columns, column: Math.floor((width - (columns - 1) * 40) / columns) };
+}
+export function useWidth(ref: React.RefObject<HTMLElement>): number {
+  const [width, setWidth] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const look = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    look.observe(ref.current!); return () => look.disconnect();
+  }, []);
+  return width;
+}
+
 type Lift = { id: string; from: HTMLElement; pointer: number; x: number; y: number; startX: number; startY: number; dx: number; dy: number; on: boolean; timer?: number; frame?: number; target?: { shelf: string; before?: string } };
 type Spot = { shelf: string; row: number; at: number };
 
@@ -77,7 +91,7 @@ export function Shelves({ layout, books, awayNote, onChange, onOpen }: {
   const byId = React.useMemo(() => new Map(books.map((book) => [book.id, book])), [books]);
   const poseOf = (id: string): Pose => awayNote(byId.get(id)!) ? 'spine' : layout.pose[id] ?? 'spine';
   const wall = React.useRef<HTMLDivElement>(null); const ghost = React.useRef<HTMLDivElement>(null);
-  const [width, setWidth] = React.useState(0);
+  const width = useWidth(wall);
   const [far, setFar] = React.useState(false); const [lending, setLending] = React.useState(false);
   const [past, setPast] = React.useState<ShelfLayout[]>([]);
   const [tidying, setTidying] = React.useState<string>();
@@ -85,16 +99,11 @@ export function Shelves({ layout, books, awayNote, onChange, onOpen }: {
   const [lifted, setLifted] = React.useState<string>(); const [spot, setSpot] = React.useState<Spot>();
   const naming = React.useRef<string>();
 
-  React.useLayoutEffect(() => {
-    const look = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    look.observe(wall.current!); return () => look.disconnect();
-  }, []);
   React.useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(''), 3500); return () => clearTimeout(t); }, [said]);
   React.useEffect(() => { if (!naming.current) return; const field = document.getElementById(`shelf-${naming.current}`) as HTMLInputElement | null; if (field) { naming.current = undefined; field.focus(); field.select(); } });
 
-  const unit = (width < 700 ? 1.15 : 1.2) * (far ? 0.5 : 1);
-  const columns = width >= 860 && layout.shelves.length > 1 ? 2 : 1;
-  const column = Math.floor((width - (columns - 1) * 40) / columns);
+  const { columns, column, unit: near } = measure(width, layout.shelves.length);
+  const unit = near * (far ? 0.5 : 1);
   const change = (next: ShelfLayout): void => { setPast((all) => [...all.slice(-24), layout]); onChange(next); };
   const undo = (): void => { const was = past[past.length - 1]; setPast(past.slice(0, -1)); onChange({ ...was, version: layout.version }); };
 

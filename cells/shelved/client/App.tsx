@@ -13,6 +13,7 @@ import { LoansPanel, PastLoans, loanNeedsMe } from './components/LoansPanel';
 import { ShelfBookSheet } from './components/ShelfBookSheet';
 import { Shelves } from './components/Shelves';
 import { arrange } from '../shared/shelves';
+import { cellPath } from './lib/paths';
 import { forgetPhotos, keepPhoto } from './lib/photos';
 import { hasUnread } from '../shared/loans';
 import { CanonicalBookSheet } from './components/CanonicalBookSheet';
@@ -31,7 +32,6 @@ const act = async <T = unknown,>(target: string, input?: unknown): Promise<T> =>
 
 const Choice = styled.label`display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 18px; color: ${theme.quiet}; font-size: 14px; line-height: 1.45; cursor: pointer; & input { flex: none; width: 22px; height: 22px; accent-color: ${theme.moss}; }`;
 const Notice = styled(Panel)`display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0; padding: 14px 18px; color: ${theme.clay}; line-height: 1.5;`;
-const cellPath = (path: string): string => location.host.endsWith('.on.parc.land') ? path : `/@c15r/shelved${path}`;
 
 async function loadDiscovery(): Promise<DiscoverCopy[]> {
   const response = await fetch(cellPath('/api/discover'), { headers: { accept: 'application/json' } });
@@ -303,7 +303,7 @@ export function App(): React.JSX.Element {
       </Page>
       {capture ? <IsbnCapture onClose={() => setCapture(false)} onAdd={addBook} /> : null}
       {editingBook ? <ShelfBookSheet key={editingBook.id} book={editingBook} layout={arranged} loanNote={loanNote(editingBook)} onClose={putBack} onArrange={arrangeShelves} onChange={(patch) => updateBook(editingBook.id, patch)} onPhoto={photograph(editingBook.id)} onRemovePhoto={unphotograph(editingBook.id)} onRemove={() => removeBook(editingBook.id)} /> : null}
-      {openBookView ? <CanonicalBookSheet view={openBookView} authed={authed} ownBookIds={ownBookIds} loans={loans} unnamed={social?.profile.displayName === 'A reader'} onClose={closeCanonical} onSignIn={signInHere} onManage={() => go('/shelf')} onRequest={requestBook} onSetUserBook={setReadingState} onViewProfile={viewProfile} /> : null}
+      {openBookView ? <CanonicalBookSheet view={openBookView} from={view === 'readers' ? readerId : undefined} authed={authed} ownBookIds={ownBookIds} loans={loans} unnamed={social?.profile.displayName === 'A reader'} onClose={closeCanonical} onSignIn={signInHere} onManage={() => go('/shelf')} onRequest={requestBook} onSetUserBook={setReadingState} onViewProfile={viewProfile} /> : null}
     </ThemeProvider>
   );
 }

@@ -42,6 +42,7 @@ function discovery(copy: BookCopy, shelfLabel?: string): DiscoverCopy {
     publisher: copy.publisher,
     publishedDate: copy.publishedDate,
     genres: copy.genres,
+    pages: copy.pages,
     availability: copy.availability as DiscoverCopy['availability'],
     condition: copy.condition,
     addedAt: copy.addedAt,

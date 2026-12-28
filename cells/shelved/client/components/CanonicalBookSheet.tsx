@@ -35,8 +35,11 @@ const ErrorText = styled.p`margin: 12px 0 0; color: ${theme.clay}; font-size: 12
 
 const availability = (copy: DiscoverCopy): string => copy.availability === 'pass' ? 'Pass it on' : copy.availability === 'lend' ? 'Available to borrow' : 'Ask to borrow';
 
-export function CanonicalBookSheet({ view, authed, ownBookIds, loans, unnamed, onClose, onSignIn, onManage, onRequest, onSetUserBook, onViewProfile }: {
-  view: PublicBookView; authed: boolean; ownBookIds: Set<string>; loans: LoanView[];
+export function CanonicalBookSheet({ view, from, authed, ownBookIds, loans, unnamed, onClose, onSignIn, onManage, onRequest, onSetUserBook, onViewProfile }: {
+  view: PublicBookView;
+  /** The reader whose shelf it was taken from, so it is their copy that is asked for. */
+  from?: string;
+  authed: boolean; ownBookIds: Set<string>; loans: LoanView[];
   /** Still called “A reader”, so worth asking what to be called. */
   unnamed: boolean;
   onClose: () => void; onSignIn: () => void; onManage: () => void;
@@ -44,7 +47,7 @@ export function CanonicalBookSheet({ view, authed, ownBookIds, loans, unnamed, o
   onSetUserBook: (workId: string, state: UserBookState) => Promise<void>;
   onViewProfile: (profileId: string) => void;
 }): React.JSX.Element {
-  const firstBorrowable = view.copies.find((copy) => !ownBookIds.has(copy.id)) ?? view.copies[0];
+  const firstBorrowable = view.copies.find((copy) => copy.shelfId === from) ?? view.copies.find((copy) => !ownBookIds.has(copy.id)) ?? view.copies[0];
   const [selectedId, setSelectedId] = React.useState(firstBorrowable?.id ?? '');
   const [message, setMessage] = React.useState('');
   const [name, setName] = React.useState('');

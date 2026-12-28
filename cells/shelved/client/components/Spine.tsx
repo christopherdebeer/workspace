@@ -1,8 +1,8 @@
 import * as React from 'react';
 import styled from '../../shared/styled';
 import { theme } from '../../shared/theme';
-import type { BookCopy, Pose } from '../../shared/types';
-import { hash, sizeOf, useSpineColours } from '../lib/spines';
+import type { Pose } from '../../shared/types';
+import { hash, sizeOf, useSpineColours, type ShelvedBook } from '../lib/spines';
 import { usePhoto } from '../lib/photos';
 
 const Body = styled.span`
@@ -16,12 +16,12 @@ const Lettering = styled.span`position: absolute; inset: 0; overflow: hidden; di
 const Band = styled.span`position: absolute; left: 0; right: 0; top: 4%; height: 2.5%; border: solid; border-width: 1px 0; opacity: .7;`;
 
 /** How wide and tall a book stands, in millimetres. */
-export function footprint(book: BookCopy, pose: Pose): { w: number; h: number } {
+export function footprint(book: ShelvedBook, pose: Pose): { w: number; h: number } {
   const { w, h } = sizeOf(book);
   return pose === 'flat' ? { w: h, h: w } : pose === 'face' ? { w: h * (book.photos?.cover?.ratio ?? 0.65), h } : { w, h };
 }
 
-export function Spine({ book, pose, unit }: { book: BookCopy; pose: Pose; /** Pixels to the millimetre. */ unit: number }): React.JSX.Element {
+export function Spine({ book, pose, unit }: { book: ShelvedBook; pose: Pose; /** Pixels to the millimetre. */ unit: number }): React.JSX.Element {
   const spine = usePhoto(book.id, 'spine', pose === 'face' ? undefined : book.photos?.spine);
   const coverPhoto = usePhoto(book.id, 'cover', book.photos?.cover);
   const cover = coverPhoto ?? book.coverUrl;
