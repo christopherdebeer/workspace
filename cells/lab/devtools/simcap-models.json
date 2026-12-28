@@ -447,6 +447,26 @@
      "sha256": "03b0a1ba4f766dc001c1a56c3a4a563711c7402de491c65f84f6f3383122bed4"
     }
    }
+  },
+  {
+   "run": "live-thirds-v1",
+   "bet": "bet 16",
+   "made": "2026-12-28T11:37:16Z",
+   "artifact": 18047305982,
+   "workflow_run": 52276248054,
+   "commit": "272dba16",
+   "sessions": null,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324671,
+     "sha256": "a67d242a12b66f03683072d0c04d01dc0ee2881bff6e942347edb97442cb9016"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324671,
+     "sha256": "3dd0348da8f0082c94601b7ad678c62d2f21b37c7d1752d2dbc51b7e9a49f5d9"
+    }
+   }
   }
  ]
 }

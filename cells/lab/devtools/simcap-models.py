@@ -10,7 +10,7 @@ full-NN.pt (with the optimiser) every fifth and last.pt. To go on from one, name
 import hashlib, io, json, os, pathlib, subprocess, sys, tempfile, zipfile
 HERE = pathlib.Path(__file__).resolve().parent; CAT = HERE / 'simcap-models.json'; REPO = os.environ.get('GITHUB_REPOSITORY', 'christopherdebeer/workspace'); VOL = 'simcap-data'
 BET = {'built-v1-r2': 'first run', 'variety-v1-r2': 'bet 1', 'setups-v1': 'bet 2', 'setups-nostalls-v1': 'bet 3', 'setups-nostalls-long-v1': 'bet 4', 'setups-nudge-12800-v1': 'bet 5', 'setups-wide-12800-v1': 'bet 6', 'worn-broad-long-v1': 'bet 7',
-       'worn-broad-384-v1': 'bet 8', 'worn-broad-384-lr002-v1': 'bet 9', 'worn-broad-384-51200-v1': 'bet 10', 'worn-broad-384-51200-long-v1': 'bet 11', 'worn-broad-384-51200-beta-v1': 'bet 12', 'worn-broad-384-51200-told-v1': 'bet 13', 'fixed-place-384-51200-v1': 'bet 14', 'from-14-branches-v1': 'bet 15, step 1', 'from-14-longer-v1': 'bet 15, step 2'}
+       'worn-broad-384-v1': 'bet 8', 'worn-broad-384-lr002-v1': 'bet 9', 'worn-broad-384-51200-v1': 'bet 10', 'worn-broad-384-51200-long-v1': 'bet 11', 'worn-broad-384-51200-beta-v1': 'bet 12', 'worn-broad-384-51200-told-v1': 'bet 13', 'fixed-place-384-51200-v1': 'bet 14', 'from-14-branches-v1': 'bet 15, step 1', 'from-14-longer-v1': 'bet 15, step 2', 'live-thirds-v1': 'bet 16'}
 def sh(*a): return subprocess.run(a, check=True, stdout=subprocess.PIPE).stdout
 def artifact(i):
     z = zipfile.ZipFile(io.BytesIO(sh('gh', 'api', f'repos/{REPO}/actions/artifacts/{i}/zip'))); return {n: z.read(n) for n in z.namelist() if n.endswith(('-still.pt', 'summary.json'))}
@@ -26,7 +26,7 @@ if sys.argv[1] == 'catalogue':
         F = artifact(a['id']); runs = sorted({n.split('/')[0] for n in F})
         for run in runs:
             s = json.loads(F.get(f'{run}/summary.json', b'{"job": {}}'))['job']; files = {key(n): dict(bytes=len(b), sha256=hashlib.sha256(b).hexdigest()) for n, b in F.items() if n.startswith(run + '/') and n.endswith('.pt') and n.count('/') < 3}
-            if files: out.append(dict(run=run, bet=BET.get(run, ''), made=a['created_at'], artifact=a['id'], workflow_run=a['workflow_run']['id'], commit=a['workflow_run']['head_sha'][:8], sessions=s.get('sessions', {}).get('train'), passes=s.get('epochs'), files=files))
+            if files: out.append(dict(run=run, bet=BET.get(run, ''), made=a['created_at'], artifact=a['id'], workflow_run=a['workflow_run']['id'], commit=a['workflow_run']['head_sha'][:8], sessions=s.get('sessions', {}).get('train'), passes=s.get('epochs', s.get('passes')), files=files))
     out.sort(key=lambda m: m['made']); CAT.write_text(json.dumps(dict(volume=VOL, root='models', fetch=old.get('fetch', []), models=out), indent=1) + '\n'); print(len(out), 'runs,', sum(len(m['files']) for m in out), 'models')
 elif sys.argv[1] == 'store':
     bad = 0; there = set(on_volume('models'))
