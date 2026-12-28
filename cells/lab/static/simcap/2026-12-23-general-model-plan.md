@@ -46,6 +46,7 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 - **Prediction:** people daily **49 %**, people new **31 %**, every hand **26 %**, gestures **62 %**, the old mixed test 43 %.
 - **Pass, in both models:** people new 30.5 % or more (3 above the fixed guess), people daily 45 %, every hand 22 %, gestures 61 % (5 below bet 15+).
 - **Ten people nobody has scored on:** the three mixes were chosen after seeing the tests, so ten more people from Ninapro are prepared the same way and opened once, for bet 15+ and this run together. Prediction: 30 %, within 3 points of the other new people, and above their own fixed guess.
+- **Added after the run, before the ten were opened (28 December):** on the first new people, the thumb scored no better than a guess in every model, and its true bend there rests on our own assumed scale. So the ten are also scored on the four fingers without the thumb. Prediction: 48 %, against 25 % for bet 15+. All five fingers stays the main score.
 - **If it fails:** on gestures only, the shares of the mix are next. On people, the ranges of the rules. If every hand and gestures stay where the third pilot left them, more training on this mix adds no skill, and the next question is the network or the sensor.
 
 ## Rules
