@@ -1,41 +1,7 @@
 {
- "name": "from-14-longer-v1",
- "polarities": [
-  "aligned"
- ],
- "sensors": [
-  1
- ],
- "sessions": {
-  "train": 51200,
-  "val": 120,
-  "test": 240
- },
- "seconds": 60,
- "epochs": 16,
- "batch": 192,
- "lr": 0.001,
- "still_weight": 0.3,
- "seeds": [
-  1,
-  2
- ],
- "puck": "real",
- "setup": "earth,metal,motion",
- "without": "stalls",
- "seat": "pose",
- "poses": "linked",
- "fit": "worn",
- "pace": "wide",
- "hidden": 384,
- "place": "strap",
- "hand": "own",
- "warm": 0.1,
- "from": "from-14-branches-v1/aligned-1s-seed{seed}/both/full-04.pt",
- "first": {
-  "train": 51200
- },
- "whole": 15,
- "pick": "all5",
- "attempt": 3
+ "name": "live-thirds-pace",
+ "live": "pace",
+ "from": "from-14-longer-v1/aligned-1s-seed{seed}/full-16.pt",
+ "seeds": [1, 2],
+ "batch": 192
 }

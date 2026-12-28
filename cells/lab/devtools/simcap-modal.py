@@ -4,6 +4,7 @@ modal run devtools/simcap-modal.py --job devtools/simcap-jobs/current.json --out
 
 Credentials: `modal token set` on a Mac, or MODAL_TOKEN_ID / MODAL_TOKEN_SECRET (the simcap-train workflow). Never in the
 repo. Every function has a time limit and no retries, so a stuck run stops by itself.
+A job with "live" makes its hands as it trains (simcap-live-train.py): no data is made or moved, one GPU per model. "live": "pace" only times it, on two kinds of GPU.
 """
 import importlib.util, json, os, pathlib, shutil, time
 import modal
@@ -53,9 +54,52 @@ def train(job, pol, sensors, seed, key, files, size):          # memory: .68 MB 
     finally: vol.commit(); shutil.rmtree(f'/tmp/data/{key}', ignore_errors=True)
     return row, {p.name: p.read_bytes() for p in pathlib.Path(o).iterdir() if p.suffix in ('.json', '.pt')}
 
+LIVE = [LAB / 'devtools' / f for f in ('simcap_live.py', 'simcap-live-pilot.py', 'simcap-live-train.py', 'simcap-tests.py')]
+def live_code(image):
+    image = image.add_local_file(LAB / 'client/simcap/seat-maps.mjs', '/lab/client/simcap/seat-maps.mjs')
+    for f in LIVE: image = image.add_local_file(f, f'/lab/devtools/{f.name}')
+    return image
+small = dict(image=live_code(base.pip_install('torch')), volumes={'/data': vol}, cpu=1.0, memory=8192)
+def trainer():
+    spec = importlib.util.spec_from_file_location('live', LAB / 'devtools/simcap-live-train.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+
+def paced(job):
+    """how long a step takes here, and that the models to start from are there. Costs a few cents"""
+    import torch
+    out = trainer().pace('cuda', batch=job['batch'])
+    for s in job['seeds']: c = torch.load('/data/models/' + job['from'].replace('{seed}', str(s)), map_location='cpu', weights_only=False); out[f'start {s}'] = dict(has=sorted(c), log=c['log'][-1])
+    return out
+@app.function(**small, gpu='L4', timeout=360, max_containers=1)
+def pace_l4(job): return paced(job)
+@app.function(**small, gpu='A10', timeout=300, max_containers=1)
+def pace_a10(job): return paced(job)
+
+LONGEST = 5700      # seconds a model may take, all in; its own check stops it in the first minutes if it would need more than the job's "limit"
+@app.function(**small, gpu=GPU, timeout=LONGEST, max_containers=2)
+def train_live(job, seed):
+    vol.reload(); o = f'/tmp/out/{seed}'
+    try: row = trainer().train(job, seed, o, '/data/models', 'cuda')
+    finally: vol.commit()
+    return row, {p.name: p.read_bytes() for p in pathlib.Path(o).iterdir()}
+
+def live(j, d):
+    if j['live'] == 'pace':
+        rows = {}
+        for f in (pace_l4, pace_a10):
+            for got in f.starmap([(j,)], return_exceptions=True): rows[f.__name__] = repr(got)[:800] if isinstance(got, BaseException) else got; print(f.__name__, rows[f.__name__], flush=True)
+        (d / 'summary.json').write_text(json.dumps(dict(job=j, pace=rows), indent=1)); return
+    assert j['limit'] < LONGEST - 180; rows, failed = [], 0
+    for got in train_live.starmap([(j, s) for s in j['seeds']], return_exceptions=True):
+        if isinstance(got, BaseException): failed += 1; print('ARM FAILED', repr(got)[:500], flush=True); continue
+        row, files = got; rows.append(row); print(row, flush=True)
+        for n, b in files.items(): (d / n).write_bytes(b)
+        (d / 'summary.json').write_text(json.dumps(dict(job=j, gpu=GPU, arms=rows), indent=1))
+    if failed: raise SystemExit(f'{failed} model(s) failed; the others are saved, and what a failed one had finished is on the volume')
+
 @app.local_entrypoint()
 def main(job: str, out: str = 'simcap-out'):
-    r = runner(); j = json.load(open(job)); keys = {p: r.data_key(j, p) for p in j['polarities']}; d = pathlib.Path(out) / j['name']; d.mkdir(parents=True, exist_ok=True)
+    r = runner(); j = json.load(open(job)); keys = {p: r.data_key(j, p) for p in j.get('polarities', [])}; d = pathlib.Path(out) / j['name']; d.mkdir(parents=True, exist_ok=True)
+    if j.get('live'): return live(j, d)
     took = list(generate.starmap([(s, keys[p]) for p in j['polarities'] for s in r.shards(j, p)])); print(f'data: {len(took)} shards, {sum(took):.0f} CPU s', flush=True)
     # A GPU can be very slow to read the volume (twice, 11 MB/s: 23 min for 51 200 sessions) while a cheap machine reads the same files in a minute (simcap-training.md).
     # So cheap machines read them, a piece each, and hand them over. First without a GPU: if that is slow, stop here, for a cent or two.

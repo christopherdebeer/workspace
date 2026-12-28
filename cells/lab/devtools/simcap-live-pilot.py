@@ -23,12 +23,12 @@ def hands(n, g, T=750, later=50):
     if EVEN or THIRDS: P[e] = torch.from_numpy(TS.every(int(e.sum()), 10 ** 6 + int(torch.randint(10 ** 9, (1,), generator=g)))[:, :T + later]).to(P)
     if THIRDS: d = torch.arange(n) % 3 == 1; P[d] = L.deliberate(int(d.sum()), T + later, g)
     w = L.wearings(n, g); X, Y, V = L.render(L.reach(P, w), w, g); at = torch.arange(n) >= n // 2; cut = lambda a: torch.where(at.view(-1, *[1] * (a.dim() - 1)), a[:, later:], a[:, :T]); return cut(X) / SCALE, cut(Y), cut(V).float()
-def loss(net, x, y, v, stats):
+def loss(net, x, y, v, stats, numbers=True):
     jm, js, tm, ts = stats; mu, lv, jo, ti = net(x); n = v.sum(); yj, yt, yf = (y[..., 5:24] - jm) / js, (y[..., 24:39] - tm) / ts, y[..., :5]; mean = lambda a: (a * v).sum() / n
     bend = mean((.5 * (lv + (yf - mu) ** 2 / lv.exp())).sum(-1)); shape = mean(.5 * (((jo - yj) ** 2).mean(-1) + ((ti - yt) ** 2).mean(-1))); worst = (((mu - yf).abs() + 1e-4) ** 8).sum(-1) ** .125; whole = mean(torch.sigmoid((worst - .2) / .07)); steady = 0
     for d in (5, 25):
         w = v[:, d:] * v[:, :-d]; c = lambda a, b: (((a[:, d:] - a[:, :-d]) - (b[:, d:] - b[:, :-d])) ** 2).mean(-1); steady = steady + ((c(mu, yf) / .01 + c(jo, yj) + c(ti, yt)) * w).sum() / w.sum()
-    return bend + shape + 15 * whole + .3 * steady, dict(bend=float(bend), shape=float(shape), whole=float(whole), steady=float(steady), all5=float(mean((worst < .2).float())))
+    part = dict(bend=bend, shape=shape, whole=whole, steady=steady, all5=mean((((mu - yf).abs().amax(-1)) < .2).float())); return bend + shape + 15 * whole + .3 * steady, {k: float(q) if numbers else q.detach() for k, q in part.items()}
 if __name__ == '__main__':
     src, out, seed = sys.argv[1], sys.argv[2], int(sys.argv[3]); steps = int(sys.argv[4]) if len(sys.argv) > 4 else 600; lr = float(sys.argv[5]) if len(sys.argv) > 5 else 3e-4
     d = torch.load(src, map_location='cpu', weights_only=False); net = Net(d['state']['gru.weight_hh_l0'].shape[1]); net.load_state_dict(d['state']); stats = [torch.tensor(q) for q in d['stats']]; opt = torch.optim.AdamW(net.parameters(), lr, weight_decay=1e-4); g = torch.Generator().manual_seed(50000 + seed); log = []; t0 = time.time()

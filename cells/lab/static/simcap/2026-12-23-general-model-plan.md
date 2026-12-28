@@ -34,6 +34,19 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 
 **Result (28 December): failed, narrowly.** New people 27 %, daily activities 46 %, every hand 21 %, gestures 56 %: the prediction held on all four. Both sets of people are 12 to 14 points up and every hand 2, but gestures lost 9 and 12 points in the two models where 5 was allowed. The best balance of the three ([note](/simcap/a/2026-12-28-live-hands-v1.md)).
 
+## Bet 16: one full run on hands made as we train (28 December, written before it ran)
+**Question:** the pilots moved what the model expects. Does a full run also add skill, and win the gestures back?
+
+- **One change from bet 15+:** the hands. A third overlapping rules, a third every hand, a third deliberate hands, all made as it trains and none seen twice. Network, loss, batch, learning rate and its slow start stay.
+- **Start:** bet 15+'s last pass, with its optimiser. Two models. 20 passes of 533 steps, about 2 million half-minutes each. No stored set is made or moved.
+- **Cost:** the owner raised the limit to $23 for this run; about $19.50 is spent. First a timing job, a few cents. If 20 passes would not fit 90 minutes a model, fewer passes, decided from the timing alone. The run also times itself and stops if it is too slow.
+- **Curves:** every pass, the loss and its four parts on new hands and on a fixed validation set of 120 minutes (40 of each kind). The four fixed tests are scored on the kept passes afterwards.
+- **The model is the last pass.** Nothing is picked by a score.
+- **Prediction:** people daily **49 %**, people new **31 %**, every hand **26 %**, gestures **62 %**, the old mixed test 43 %.
+- **Pass, in both models:** people new 30.5 % or more (3 above the fixed guess), people daily 45 %, every hand 22 %, gestures 61 % (5 below bet 15+).
+- **Ten people nobody has scored on:** the three mixes were chosen after seeing the tests, so ten more people from Ninapro are prepared the same way and opened once, for bet 15+ and this run together. Prediction: 30 %, within 3 points of the other new people, and above their own fixed guess.
+- **If it fails:** on gestures only, the shares of the mix are next. On people, the ranges of the rules. If every hand and gestures stay where the third pilot left them, more training on this mix adds no skill, and the next question is the network or the sensor.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
