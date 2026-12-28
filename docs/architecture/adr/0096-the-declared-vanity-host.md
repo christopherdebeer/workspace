@@ -478,6 +478,7 @@ distribution's certificate when the tenant has none of its own.
    needs the same DNS record either way.
 3. **`domains.verify` moves a tenant** to the distribution its host belongs on.
    The domain and certificate go with it.
+   Done live for `shelved.parc.land` on 2026-12-28; it took under a minute.
 4. **The page declares its cell**: `<meta name="parc-cell" content="owner/name">`.
    The kernel reads it when the host is not `<owner>-<name>.on.parc.land`. It
    steers only that page's requests; auth decides from the redirect's host.

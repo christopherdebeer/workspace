@@ -1,0 +1,14 @@
+{
+  "cell": "c15r/kernel",
+  "cellId": "kernel-01235741",
+  "treeVersion": "tree:88f8f46e1c819afc6160a3a1994559d85d3ac309ec22c27350a3b80c7b22b219",
+  "syncedAt": "2026-12-28T22:45:43.306Z",
+  "files": {
+    "client/main.ts": "sha256:f895a16c86c192fce22b4c88a502ffbdb2730eed3fc635efafe5638642a438e6",
+    "index.ts": "sha256:2964a3ea9e9665cf28a81943f366d6f9af77b317493a22eb8b1ef1cfefe92aa3",
+    "static/cell-jobs.js": "sha256:f5791bf6452d38af172a1615607ad26252a6237c1090f72e6b85e64afbd9f119",
+    "static/command-core.js": "sha256:7ec9591d3fab6ce86b190bda72e25c249faed085d985d00e46aa70d2f10aa83c",
+    "static/gateway-client.js": "sha256:75e6298a230c6d0d78f2ff3cde635ebee602a5560e512487e2932cd873a481c0",
+    "static/substrate.js": "sha256:bc171e41501aa6225ceee0da8899927309c0c07c8be6865fdf0eedc60d0260e9"
+  }
+}

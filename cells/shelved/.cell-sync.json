@@ -1,8 +1,8 @@
 {
   "cell": "c15r/shelved",
   "cellId": "shelved-0cd7e846",
-  "treeVersion": "tree:727bed9ef4efacacf2b7838b1053a46c0042d651800a3163c9bedf698a176012",
-  "syncedAt": "2026-12-28T22:22:34.211Z",
+  "treeVersion": "tree:b01f810010f65b0a6122b5b003aa21813013823372b7b0d7436e642f98cb5b46",
+  "syncedAt": "2026-12-28T22:46:39.741Z",
   "files": {
     "client/App.tsx": "sha256:8275c19711acd0473e64604a0dddf5ef4cfcb1638085efdef92bd764c6a889e8",
     "client/components/CanonicalBookSheet.tsx": "sha256:b4c1b8c51fb430c298e33c26ad049c29e853d27f9cca545d6b1d03d44d46b20b",
@@ -20,14 +20,14 @@
     "client/components/Spine.tsx": "sha256:9832d4a9fe0a99bf333d27427e2301b1a5f672b4e7a003de365b880247529d68",
     "client/imports.json": "sha256:4686a003e3e759b705f63ecccf7b339765946877bc5b3243b79b0ee1928e6807",
     "client/lib/auth.ts": "sha256:04aa44477e3981c8f17406784b36e3777944af682384652404cf4f6a79a166ba",
-    "client/lib/paths.ts": "sha256:0435a94face3538296e3a489b01f77503a772df2a41b287c91eb5af35dc5dc90",
+    "client/lib/paths.ts": "sha256:29e7273550832f831512a7786edf1bbe9d83d92a509aeb6c1766e97b5a20a3ab",
     "client/lib/photos.ts": "sha256:659b861ae1c68ab847a4a9212dc1db41859b7ce236d69362f9da1c0d56b87766",
     "client/lib/spines.ts": "sha256:9c364f82fdb7caf619d6264cc5190ab4ef20f46b7b0ad9834a00797f2913d54d",
     "client/lib/straighten.ts": "sha256:a0b4a51b1deb275ed58e621f4f5a8c091de5f4e7d79a7c722e08e5e4c2d6e59b",
     "client/lib/substrate.ts": "sha256:7d104f09a43645189e6b4c3090a4d9a6b9f00f90ba8dc5d63066896bb575eaa9",
     "client/main.tsx": "sha256:fdfa97ac62a0c889af395691b11deecd93366d73341ee9a0b7bbfe903434c1eb",
     "client/scanner/browserScanner.ts": "sha256:288709adca67b9a073bf93bb3cf811aa2f261c8ff0cd336464fc152358e9bc4b",
-    "index.ts": "sha256:f6cb275ba8c271ed21f2a70899bdfdbb5f9bd4ab9efd16a953dce642701e86a9",
+    "index.ts": "sha256:b969bfd6a172a294dd0e651d83f80b4a185e1ba745c5d73a4b110c86238dceb5",
     "lib/groups.ts": "sha256:4f3dfa75416826d173244f6f5a778659f85d9047eddd64936c37ef615c201ad4",
     "lib/isbn.ts": "sha256:91281c335a8de76d2fcc749b529e688f096e0e0ba06fd4ac3dd0ccb14153f107",
     "lib/notify.ts": "sha256:8f48aeb1a5bbc918a120b040a8c527b9713f02b71d52a9f200702a473a7ca51e",
@@ -51,7 +51,7 @@
     "shared/styled.tsx": "sha256:3dca23005e6714331401a5b4eb587e94f8c80d9f7af03f653fc5f78a98cac377",
     "shared/theme.ts": "sha256:5ecfdccfb7e28571aa17014fb7cb7c2417e711f358091d23dce4a9f1d484f49c",
     "shared/types.ts": "sha256:0c87e7937c35c1c0d8425451f3134b0cc3be8bc504e6e64cfab153319f5ace93",
-    "static/index.html": "sha256:b3fafe470b8921cc56f515826db668ceebe42ca9636cd9cf955471296d40ad73",
+    "static/index.html": "sha256:74604d63c8ed00d74261c933e51f17716a64f0ee877a01225d0cdfcac56ebe36",
     "types.json": "sha256:457563eddf07f2d8637aaa5737ff966a10d321cdd5114d1e9e377e8e6465f9dd"
   }
 }
