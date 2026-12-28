@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type BatchWriteCommandInput, type QueryCommandInput } from '@aws-sdk/lib-dynamodb';
-import type { AvailabilityNotification, DiscoverCopy, Edition, PublicBookView, PublicProfile, ReaderView, SocialGraph, UserBook, UserBookState, Work } from '../shared/types';
+import type { AvailabilityNotification, BookCopy, DiscoverCopy, Edition, PublicBookView, PublicProfile, ReaderView, SocialGraph, UserBook, UserBookState, Work } from '../shared/types';
 import { shelvesForVisitors } from '../shared/shelves';
 import { getShelves } from './shelves';
 
@@ -104,6 +104,28 @@ export async function listProfiles(): Promise<PublicProfile[]> {
   return (result.Items ?? []).map((row) => row.value as PublicProfile);
 }
 
+/** On unless the reader turned them off. A row of its own, so that saving one
+ *  choice can never undo another. */
+const photoChoice = (caller: string) => ({ pk: userPk(caller), sk: 'SETTINGS#PHOTOS' });
+export async function showsPhotos(caller: string): Promise<boolean> {
+  const row = await ddb.send(new GetCommand({ TableName: TABLE, Key: photoChoice(caller) }));
+  return (row.Item?.value as { show?: boolean } | undefined)?.show !== false;
+}
+export async function setShowPhotos(caller: string, show: boolean): Promise<void> {
+  await ddb.send(new PutCommand({ TableName: TABLE, Item: { ...photoChoice(caller), entity: 'settings', value: { show } } }));
+}
+
+export async function ownerOf(profileId: string): Promise<string | undefined> {
+  return (await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'PROFILES', sk: `PROFILE#${profileId}` } }))).Item?.ownerId as string | undefined;
+}
+
+/** The photos of a reader's books that others may see, by book. */
+async function shownPhotos(ownerId: string): Promise<Map<string, BookCopy['photos']>> {
+  if (!(await showsPhotos(ownerId))) return new Map();
+  const rows = await queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :copy)', ExpressionAttributeValues: { ':pk': userPk(ownerId), ':copy': 'COPY#' } });
+  return new Map(rows.map((row) => row.value as BookCopy).map((copy) => [copy.id, Object.fromEntries(Object.entries(copy.photos ?? {}).filter(([, ref]) => ref.shown).map(([kind, { id, ratio }]) => [kind, { id, ratio }]))]));
+}
+
 /** A reader's page, which anyone may open: see `shelvesForVisitors`. */
 export async function getProfile(profileId: string): Promise<ReaderView | null> {
   const [row, onOffer] = await Promise.all([
@@ -114,8 +136,10 @@ export async function getProfile(profileId: string): Promise<ReaderView | null> 
   if (!profile) return null;
   const books = onOffer.map((item) => item.value as DiscoverCopy).filter((book) => book.shelfId === profileId);
   // Their order is a nicety: without it the books still stand in a row.
-  const layout = row.Item?.ownerId ? await getShelves(row.Item.ownerId as string).catch(() => undefined) : undefined;
-  return { profile, books, ...shelvesForVisitors(layout, books) };
+  // So are their photos.
+  const ownerId = row.Item?.ownerId as string | undefined;
+  const [layout, photos] = ownerId ? await Promise.all([getShelves(ownerId).catch(() => undefined), shownPhotos(ownerId).catch(() => undefined)]) : [];
+  return { profile, books: books.map((book) => ({ ...book, photos: photos?.get(book.id) })), ...shelvesForVisitors(layout, books) };
 }
 
 export async function followProfile(caller: string, targetProfileId: string): Promise<void> {

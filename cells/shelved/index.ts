@@ -6,11 +6,11 @@ import { FirstPaint, viewForPath } from './shared/FirstPaint';
 import { collectStyles } from './shared/styled';
 import type { AddBookInput, Availability, BookCopy, BorrowRequest, HomeParts, HomeView, PhotoKind, ReadingState, ShippingAddress, UserBookState } from './shared/types';
 import { getShelves, saveShelves } from './lib/shelves';
-import { addBook, getPhotos, listBooks, listBorrowRequests, listDiscovery, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from './lib/store';
+import { addBook, getPhotos, getShownPhoto, listBooks, listBorrowRequests, listDiscovery, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from './lib/store';
 import { lookupIsbn } from './lib/isbn';
 import { SIMULATED_TRACKING, configureShipping, getShippingAddress, listShipments, purchaseTestLabel, quoteRequestShipping, saveShippingAddress, shippingStatus, trackShipment } from './lib/shipping';
 import type { SimulatedTracking } from './lib/shipping';
-import { browseFor, followProfile, getProfile, getPublicBook, listNotifications, listProfiles, listUserBooks, markNotificationRead, setLoanEmails, setUserBook, socialGraph, unfollowProfile, updateProfile, wantsLoanEmails } from './lib/social';
+import { browseFor, followProfile, getProfile, getPublicBook, listNotifications, listProfiles, listUserBooks, markNotificationRead, setLoanEmails, setShowPhotos, setUserBook, showsPhotos, socialGraph, unfollowProfile, updateProfile, wantsLoanEmails } from './lib/social';
 import { notifyOther } from './lib/notify';
 
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
@@ -75,7 +75,8 @@ const TOOLS = [
   { name: 'update_copy', kind: 'act', description: 'Change a copy’s availability, condition, note, or edition metadata, or where the caller is with the book.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, genres: { type: 'array', items: { type: 'string' } }, readingState: { type: 'string', enum: readingStates }, availability: { type: 'string', enum: availabilities }, condition: { type: 'string', enum: ['new', 'very-good', 'good', 'fair'] }, note: { type: 'string' } }, required: ['id'] } },
   { name: 'remove_copy', kind: 'act', description: 'Remove one copy from the authenticated caller’s shelf.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'get_photos', kind: 'read', description: 'The caller’s own photos of their copies, as base64 JPEGs. Up to 8 at a time; which exist is in each book’s `photos`.', inputSchema: { type: 'object', properties: { photos: { type: 'array', maxItems: 8, items: { type: 'object', properties: { copyId: { type: 'string' }, kind: { type: 'string', enum: photoKinds } }, required: ['copyId', 'kind'] } } }, required: ['photos'] } },
-  { name: 'set_photo', kind: 'act', description: 'Keep the caller’s own photo of a copy’s spine or cover, cropped straight, as a base64 JPEG of at most 200,000 characters. Private to them. `ratio` is width over height.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', enum: photoKinds }, data: { type: 'string' }, ratio: { type: 'number' } }, required: ['id', 'kind', 'data', 'ratio'] } },
+  { name: 'set_photo', kind: 'act', description: 'Keep the caller’s own photo of a copy’s spine or cover, cropped straight, as a base64 JPEG of at most 200,000 characters. Anyone can see it while the copy is on offer, unless the caller has turned that off with set_show_photos. `ratio` is width over height.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', enum: photoKinds }, data: { type: 'string' }, ratio: { type: 'number' } }, required: ['id', 'kind', 'data', 'ratio'] } },
+  { name: 'set_show_photos', kind: 'act', description: 'Choose whether visitors to the caller’s public shelves see their photos of the copies they are offering. On unless turned off. Photos of private copies are never shown.', inputSchema: { type: 'object', properties: { enabled: { type: 'boolean' } }, required: ['enabled'] } },
   { name: 'remove_photo', kind: 'act', description: 'Delete the caller’s photo of a copy’s spine or cover.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', enum: photoKinds } }, required: ['id', 'kind'] } },
   { name: 'save_shelves', kind: 'act', description: 'Arrange the caller’s own shelves: named shelves with copy ids in order, and which books face out or lie flat. Private to them. Replaces the whole arrangement, so read `home` first and send back its `version`.', inputSchema: { type: 'object', properties: { version: { type: 'number' }, shelves: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, books: { type: 'array', items: { type: 'string' } } }, required: ['id', 'name', 'books'] } }, pose: { type: 'object', additionalProperties: { type: 'string', enum: ['face', 'flat'] } } }, required: ['version', 'shelves'] } },
   { name: 'request_book', kind: 'act', description: 'Ask the owner to borrow or receive an available copy.', inputSchema: { type: 'object', properties: { copyId: { type: 'string' }, deliveryMethod: { type: 'string', enum: ['local', 'post'] }, message: { type: 'string' } }, required: ['copyId'] } },
@@ -121,7 +122,7 @@ function validAdd(args: Args): AddBookInput {
 async function homeFor(caller: string): Promise<HomeView> {
   const parts: { [K in keyof HomeParts]: Promise<HomeParts[K]> } = {
     books: listBooks(caller), loans: listLoans(caller), social: socialGraph(caller), userBooks: listUserBooks(caller),
-    notifications: listNotifications(caller), browse: browseFor(caller), shelves: getShelves(caller), loanEmails: wantsLoanEmails(caller),
+    notifications: listNotifications(caller), browse: browseFor(caller), shelves: getShelves(caller), loanEmails: wantsLoanEmails(caller), showPhotos: showsPhotos(caller),
   };
   const names = Object.keys(parts) as Array<keyof HomeParts>;
   const settled = await Promise.allSettled(Object.values(parts));
@@ -137,6 +138,7 @@ async function homeFor(caller: string): Promise<HomeView> {
 async function tool(name: string, caller: string, args: Args): Promise<unknown> {
   if (name === 'home') return homeFor(caller);
   if (name === 'send_loan_message') { const request = await sendLoanMessage(caller, String(args.requestId ?? ''), String(args.text ?? '')); await notifyOther(caller, request, 'message'); return { request }; }
+  if (name === 'set_show_photos') { if (typeof args.enabled !== 'boolean') throw new Error('enabled is required'); await setShowPhotos(caller, args.enabled); return { showPhotos: args.enabled }; }
   if (name === 'set_loan_emails') { if (typeof args.enabled !== 'boolean') throw new Error('enabled is required'); await setLoanEmails(caller, args.enabled); return { loanEmails: args.enabled }; }
   if (name === 'mark_loan_read') return { request: await markLoanRead(caller, String(args.requestId ?? '')) };
   if (name === 'set_due_date') return { request: await setDueDate(caller, String(args.requestId ?? ''), String(args.dueAt ?? '')) };
@@ -218,6 +220,12 @@ export const handler = async (event: Event) => {
       if (method === 'GET' && path === '/api/profiles') return response(200, { profiles: await listProfiles() }, 'application/json', { 'cache-control': 'public, max-age=30' });
       const profileMatch = path.match(/^\/api\/profiles\/([^/]+)$/);
       if (method === 'GET' && profileMatch) { const profile = await getProfile(profileMatch[1]); return response(profile ? 200 : 404, profile ?? { error: 'reader not found' }, 'application/json', { 'cache-control': 'public, max-age=30' }); }
+      const photoMatch = path.match(/^\/api\/profiles\/([^/]+)\/photos\/([^/]+)\/(spine|cover)\/([^/]+)$/);
+      if (method === 'GET' && photoMatch) {
+        const data = await getShownPhoto(photoMatch[1], photoMatch[2], photoMatch[3] as PhotoKind, photoMatch[4]);
+        // `private`: a shared cache must not outlive its owner's change of mind.
+        return data ? { ...response(200, data, 'image/jpeg', { 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff' }), isBase64Encoded: true } : response(404, { error: 'photo not found' });
+      }
       const workMatch = path.match(/^\/api\/works\/([^/]+)$/);
       if (method === 'GET' && workMatch) { const book = await getPublicBook(workMatch[1], caller); return response(book ? 200 : 404, book ?? { error: 'book not found' }, 'application/json', { 'cache-control': caller ? 'private, no-store' : 'public, max-age=30' }); }
       if (!caller) return response(401, { error: 'sign in through parc.land' });

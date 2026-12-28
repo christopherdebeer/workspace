@@ -63,8 +63,8 @@ jest.mock('@aws-sdk/lib-dynamodb', () => {
 });
 
 import { getShelves, saveShelves } from '../cells/shelved/lib/shelves';
-import { addBook, getBook, getPhotos, listBooks, listDiscovery, listLoans, markLoanRead, putEdition, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
-import { getProfile, getPublicBook, listNotifications, listUserBooks, profileIdFor, setUserBook, upsertWork } from '../cells/shelved/lib/social';
+import { addBook, getBook, getPhotos, getShownPhoto, listBooks, listDiscovery, listLoans, markLoanRead, putEdition, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
+import { getProfile, getPublicBook, listNotifications, listUserBooks, profileIdFor, setShowPhotos, setUserBook, upsertWork } from '../cells/shelved/lib/social';
 import { conversation, hasUnread, isOpen, needs, stepsFor } from '../cells/shelved/shared/loans';
 
 const emma = { isbn: '9780141439518', title: 'Emma', authors: ['Jane Austen'] };
@@ -407,23 +407,47 @@ describe('a reader’s own shelves and photos', () => {
   test('visitors see the shelves with only what is on offer, and no sign of the rest', async () => {
     const add = (n: number, availability: 'private' | 'lend' | 'pass') => addBook('owner', { ...emma, isbn: `978000000000${n}`, title: `Book ${n}`, availability });
     const [a, secret, b, hidden, c] = [await add(1, 'lend'), await add(2, 'private'), await add(3, 'pass'), await add(4, 'private'), await add(5, 'lend')];
-    await setPhoto('owner', a.id, 'spine', jpeg, 0.2);
     await saveShelves('owner', { version: 0, pose: { [a.id]: 'flat', [secret.id]: 'face' }, shelves: [
       { id: 'sbedroom', name: 'By the bed', books: [b.id, secret.id] },
       { id: 'ssafe', name: 'Locked cupboard', books: [hidden.id] },
       { id: 'shall', name: 'Hall', books: [c.id, a.id] },
     ] });
+    const kept = await setPhoto('owner', secret.id, 'cover', jpeg, 0.7);
     const seen = (await getProfile(profileIdFor('owner')))!;
     expect(seen.shelves).toEqual([{ books: [b.id] }, { books: [c.id, a.id] }]);
     expect(seen.pose).toEqual({ [a.id]: 'flat' });
     const all = JSON.stringify(seen);
-    for (const word of [secret.id, hidden.id, 'By the bed', 'Locked', 'Hall', 'sbedroom', 'ssafe', 'photo', 'version', 'ownerId']) expect(all).not.toContain(word);
+    for (const word of [secret.id, hidden.id, 'By the bed', 'Locked', 'Hall', 'sbedroom', 'ssafe', kept.photos!.cover!.id, 'version', 'ownerId']) expect(all).not.toContain(word);
 
     // Out on loan is not on offer either, and leaves no gap.
     const { request } = await requestBook('ann', c.id) as unknown as { request?: { id: string } };
     const loanId = request?.id ?? (await listLoans('owner')).find((loan) => loan.copyId === c.id)!.id;
     await updateBorrowRequest('owner', loanId, 'accepted');
     expect((await getProfile(profileIdFor('owner')))!.shelves).toEqual([{ books: [b.id] }, { books: [a.id] }]);
+  });
+  test('others see a photo only while its book is on offer and its owner agrees', async () => {
+    const me = profileIdFor('owner');
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    const id = (await setPhoto('owner', copy.id, 'spine', jpeg, 0.2)).photos!.spine!.id;
+    const shown = async () => [(await getProfile(me))!.books[0]?.photos?.spine?.id, await getShownPhoto(me, copy.id, 'spine', id)];
+    expect(await shown()).toEqual([id, jpeg]);
+    expect(await getShownPhoto(profileIdFor('ann'), copy.id, 'spine', id)).toBeNull();
+    expect(await getShownPhoto(me, copy.id, 'spine', 'guess')).toBeNull();
+    expect(await getShownPhoto(me, copy.id, 'cover', id)).toBeNull();
+
+    await setShowPhotos('owner', false);
+    expect(await shown()).toEqual([undefined, null]);
+    await setShowPhotos('owner', true);
+    await updateBook('owner', copy.id, { availability: 'private' });
+    expect(await shown()).toEqual([undefined, null]);
+    await updateBook('owner', copy.id, { availability: 'lend' });
+    expect(await shown()).toEqual([id, jpeg]);
+
+    // Taken when the page said only its owner could see it, so still true.
+    const row = [...table.values()].find((item) => (item as { sk: string }).sk === `COPY#${copy.id}` && (item as { pk: string }).pk === 'USER#owner') as unknown as { value: { photos: { spine: { shown?: true } } } };
+    delete row.value.photos.spine.shown;
+    expect(await shown()).toEqual([undefined, null]);
+    expect(await getPhotos('owner', [{ copyId: copy.id, kind: 'spine' }])).toHaveLength(1);
   });
   test('a reader who never arranged anything still has a shelf to look along', async () => {
     const copy = await addBook('owner', { ...emma, availability: 'lend' });

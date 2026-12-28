@@ -30,10 +30,12 @@ export async function openPhoto(file: Blob): Promise<HTMLCanvasElement> {
   finally { URL.revokeObjectURL(url); }
 }
 
-export function CropPhoto({ photo, kind, height, onUse, onCancel }: {
+export function CropPhoto({ photo, kind, height, audience, onUse, onCancel }: {
   photo: HTMLCanvasElement; kind: PhotoKind;
   /** The book's height in millimetres, to say how thick the photo makes it. */
   height: number;
+  /** Who will see it, said before it is saved. */
+  audience: string;
   onUse: (data: string, ratio: number) => Promise<void>; onCancel: () => void;
 }): React.JSX.Element {
   const [pic, setPic] = React.useState(photo);
@@ -97,7 +99,7 @@ export function CropPhoto({ photo, kind, height, onUse, onCancel }: {
           onPointerUp={() => setHeld(undefined)} onPointerCancel={() => setHeld(undefined)} onKeyDown={nudge(i)} />)}
         {held === undefined ? null : <Loupe ref={loupe} width={240} height={240} style={{ left: p[held][0] < w / 2 ? w - 122 : 2 }} />}
       </Stage>
-      <Result><div ref={result} /><Text>{kind === 'spine' ? `About ${thick} mm thick, judging by its height.` : 'This is how it will look face out.'} Only you can see your photos.</Text></Result>
+      <Result><div ref={result} /><Text>{kind === 'spine' ? `About ${thick} mm thick, judging by its height.` : 'This is how it will look face out.'} {audience}</Text></Result>
       <Actions><PrimaryButton disabled={busy} onClick={() => void use()}>{busy ? 'Saving…' : 'Use this photo'}</PrimaryButton><QuietButton disabled={busy} onClick={rotate}>Turn it</QuietButton><QuietButton disabled={busy} onClick={onCancel}>Cancel</QuietButton></Actions>
       {error ? <ErrorText role="alert">{error}</ErrorText> : null}
     </>

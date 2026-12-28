@@ -1,7 +1,8 @@
-/** The reader's own pictures. They have no address of their own, so they come
+/** The reader's own pictures. Some are private and have no address, so all come
  *  through the signed-in connection, a few at a time, and are kept here after. */
 import * as React from 'react';
-import type { Photo, PhotoKind, PhotoRef } from '../../shared/types';
+import type { Photo, PhotoKind } from '../../shared/types';
+import type { ShelvedPhoto } from './spines';
 import { read } from './substrate';
 
 const STORE = 'shelved-photos';
@@ -43,9 +44,9 @@ async function flush(): Promise<void> {
 }
 
 /** A picture's source, once it is here. Until then, draw the book without it. */
-export function usePhoto(copyId: string, kind: PhotoKind, ref?: PhotoRef): string | undefined {
+export function usePhoto(copyId: string, kind: PhotoKind, ref?: ShelvedPhoto): string | undefined {
   const [, redraw] = React.useState(0);
-  const id = ref?.id;
+  const id = ref?.url ? undefined : ref?.id;
   React.useEffect(() => {
     if (!id || held.has(id)) return;
     let here = true;
@@ -55,5 +56,5 @@ export function usePhoto(copyId: string, kind: PhotoKind, ref?: PhotoRef): strin
     else { waiting.set(id, [done]); if (!queue.length) setTimeout(() => void flush(), 20); queue.push({ copyId, kind, id }); }
     return () => { here = false; };
   }, [copyId, kind, id]);
-  return id ? held.get(id) : undefined;
+  return ref?.url ?? (id ? held.get(id) : undefined);
 }

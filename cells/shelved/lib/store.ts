@@ -3,7 +3,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan, LoanView, Photo, PhotoKind } from '../shared/types';
 import { isOpen, stepsFrom, type Side } from '../shared/loans';
-import { ensureProfile, notifyAvailability, ensureWork, listUserBooks, queryAll, setUserBook, workIdFor } from './social';
+import { ensureProfile, notifyAvailability, ensureWork, listUserBooks, ownerOf, queryAll, setUserBook, showsPhotos, workIdFor } from './social';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
@@ -139,7 +139,7 @@ export async function setPhoto(caller: string, copyId: string, kind: PhotoKind, 
   const current = await ownedCopy(caller, copyId);
   if (!current) throw refuse('copy not found', 404);
   const photo: Photo = { copyId, kind, id: randomUUID(), data };
-  const next: BookCopy = { ...current, photos: { ...current.photos, [kind]: { id: photo.id, ratio } }, updatedAt: new Date().toISOString() };
+  const next: BookCopy = { ...current, photos: { ...current.photos, [kind]: { id: photo.id, ratio, shown: true } }, updatedAt: new Date().toISOString() };
   return persist(next, false, current, [{ Put: { TableName: TABLE, Item: { pk: userPk(caller), sk: photoSk(copyId, kind), entity: 'photo', value: photo } } }]);
 }
 
@@ -148,6 +148,19 @@ export async function removePhoto(caller: string, copyId: string, kind: PhotoKin
   if (!current) throw refuse('copy not found', 404);
   const { [kind]: _gone, ...photos } = current.photos ?? {};
   return persist({ ...current, photos, updatedAt: new Date().toISOString() }, false, current, [{ Delete: { TableName: TABLE, Key: { pk: userPk(caller), sk: photoSk(copyId, kind) } } }]);
+}
+
+/** A photo anyone may see: the one its reader's page shows now, and no other. */
+export async function getShownPhoto(profileId: string, copyId: string, kind: PhotoKind, photoId: string): Promise<string | null> {
+  const [offered, ownerId] = await Promise.all([
+    ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(copyId) } })),
+    ownerOf(profileId),
+  ]);
+  if (!ownerId || (offered.Item?.value as DiscoverCopy | undefined)?.shelfId !== profileId || !(await showsPhotos(ownerId))) return null;
+  const ref = (await ownedCopy(ownerId, copyId))?.photos?.[kind];
+  if (!ref?.shown || ref.id !== photoId) return null;
+  const [photo] = await getPhotos(ownerId, [{ copyId, kind }]);
+  return photo?.id === photoId ? photo.data : null;
 }
 
 export async function getPhotos(caller: string, wanted: Array<{ copyId: string; kind: PhotoKind }>): Promise<Photo[]> {

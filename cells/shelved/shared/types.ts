@@ -48,7 +48,7 @@ export interface BookCopy extends Edition {
   loan?: Loan;
   condition?: 'new' | 'very-good' | 'good' | 'fair';
   note?: string;
-  /** The owner's own pictures of this copy. Only they can fetch them. */
+  /** The owner's own pictures of this copy. Others see them only while it is on offer. */
   photos?: Partial<Record<PhotoKind, PhotoRef>>;
   addedAt: string;
   updatedAt: string;
@@ -56,7 +56,13 @@ export interface BookCopy extends Edition {
 
 export type PhotoKind = 'spine' | 'cover';
 /** `id` changes with every new picture, so a stored one can be kept for good. */
-export interface PhotoRef { id: string; /** Width over height. */ ratio: number }
+export interface PhotoRef {
+  id: string;
+  /** Width over height. */
+  ratio: number;
+  /** Taken since readers were told that others may see it. Older ones were promised privacy. */
+  shown?: true;
+}
 export interface Photo { copyId: string; kind: PhotoKind; id: string; /** Base64 JPEG. */ data: string }
 
 export type Pose = 'spine' | 'face' | 'flat';
@@ -137,7 +143,7 @@ export interface AvailabilityNotification {
  *  names describe a home, and a gap would say that something is hidden. */
 export interface ReaderView {
   profile: PublicProfile;
-  books: DiscoverCopy[];
+  books: Array<DiscoverCopy & Pick<BookCopy, 'photos'>>;
   shelves: Array<{ books: string[] }>;
   pose: Record<string, Pose>;
 }
@@ -172,6 +178,8 @@ export interface HomeParts {
   shelves: ShelfLayout;
   /** Email this reader when a loan needs them. */
   loanEmails: boolean;
+  /** Whether others see the reader's photos of books they are offering. */
+  showPhotos: boolean;
 }
 
 /** Each part loads on its own. One that failed is absent and named in `failed`. */

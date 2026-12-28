@@ -38,12 +38,6 @@ export function Spine({ book, pose, unit }: { book: ShelvedBook; pose: Pose; /**
       {cover && cover !== broken ? <Picture src={cover} alt="" draggable={false} style={{ objectFit: 'cover' }} onError={() => setBroken(cover)} /> : null}
     </Body>
   );
-  if (spine) return (
-    <Body data-pose={pose} style={box}>
-      {/* A photo is always upright, so for a book lying down it is laid down too. */}
-      <Picture src={spine} alt="" draggable={false} style={pose === 'flat' ? { inset: 'auto', left: 0, top: '100%', width: w * unit, height: h * unit, maxWidth: 'none', transformOrigin: '0 0', transform: 'rotate(-90deg)' } : undefined} />
-    </Body>
-  );
   // No two publishers set a spine alike, so neither do these.
   const look = hash(book.title);
   const caps = look % 4 === 1; const band = look % 5 < 2;
@@ -57,6 +51,9 @@ export function Spine({ book, pose, unit }: { book: ShelvedBook; pose: Pose; /**
       <Lettering style={{ ...(pose === 'spine' ? { writingMode: 'vertical-rl', padding: `${(band ? 20 : 9) * unit}px 0 ${9 * unit}px` } : { padding: `0 ${9 * unit}px` }), gap: 5, fontFamily: look % 3 ? theme.serif : '"Arial Narrow", "Helvetica Neue", Inter, sans-serif' }}>
         <b style={{ fontSize: Math.max(titleSize, 6 * unit), textTransform: caps ? 'uppercase' : 'none', overflow: 'hidden', textOverflow: 'ellipsis' }}>{book.title}</b>{small ? null : <i style={{ fontSize: authorSize }}>{author}</i>}
       </Lettering>
+      {/* Over the lettering, which shows until the photo is here. A photo is always
+          upright, so for a book lying down it is laid down too. */}
+      {spine && spine !== broken ? <Picture src={spine} alt="" draggable={false} onError={() => setBroken(spine)} style={pose === 'flat' ? { inset: 'auto', left: 0, top: '100%', width: w * unit, height: h * unit, maxWidth: 'none', transformOrigin: '0 0', transform: 'rotate(-90deg)' } : undefined} /> : null}
     </Body>
   );
 }

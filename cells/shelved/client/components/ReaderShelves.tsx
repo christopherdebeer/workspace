@@ -4,6 +4,7 @@ import { theme } from '../../shared/theme';
 import type { DiscoverCopy, Pose, PublicProfile, ReaderView } from '../../shared/types';
 import { shelvesForVisitors } from '../../shared/shelves';
 import { cellPath } from '../lib/paths';
+import type { ShelvedBook } from '../lib/spines';
 import { Books, Holder, measure, Pile, Plank, planks, useWidth, Wall } from './Shelves';
 import { Spine } from './Spine';
 
@@ -15,7 +16,9 @@ async function load(id: string): Promise<ReaderView> {
   // Always asked afresh: a book its owner has just kept back should be gone.
   const response = await fetch(cellPath(`/api/profiles/${encodeURIComponent(id)}`), { cache: 'no-cache' });
   if (!response.ok) throw new Error('reader not loaded');
-  return await response.json() as ReaderView;
+  const view = await response.json() as ReaderView;
+  const addressed = (book: ReaderView['books'][number]): ShelvedBook['photos'] => Object.fromEntries(Object.entries(book.photos ?? {}).map(([kind, ref]) => [kind, { ...ref, url: cellPath(`/api/profiles/${encodeURIComponent(id)}/photos/${book.id}/${kind}/${ref.id}`) }]));
+  return { ...view, books: view.books.map((book) => ({ ...book, photos: addressed(book) })) };
 }
 
 const offer = (books: DiscoverCopy[]): string => {
@@ -53,7 +56,7 @@ export function ReaderShelves({ profile, isMe, available, onOpenBook }: {
   return (
     <Section aria-label={`${profile.displayName}’s shelves`} aria-busy={!view}>
       <Heading>{isMe ? 'Your shelves, as others see them' : `${profile.displayName}’s shelves`}</Heading>
-      <Text>{!view ? 'Fetching the books…' : !view.books.length ? 'Nothing on offer just now.' : `${offer(view.books)}. ${isMe ? 'Only books you’re happy to share are here. Your shelf names and photos stay with you.' : 'Tap a book to ask for it.'}`}</Text>
+      <Text>{!view ? 'Fetching the books…' : !view.books.length ? 'Nothing on offer just now.' : `${offer(view.books)}. ${isMe ? 'Only books you’re offering are here. Your shelf names stay with you.' : 'Tap a book to ask for it.'}`}</Text>
       <Wall ref={wall} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, rowGap: 14 }}>
         {width ? shelves.map((shelf, i) => (
           <div key={i}>{planks(shelf, byId, poseOf, unit, column).map((row, r) => (

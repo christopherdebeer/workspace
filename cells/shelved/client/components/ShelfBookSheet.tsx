@@ -26,10 +26,12 @@ const ErrorText = styled.p`margin: 12px 0 0; color: ${theme.clay}; font-size: 14
 type Patch = Partial<Pick<BookCopy, 'readingState' | 'availability' | 'title' | 'authors'>>;
 
 /** One of the reader's own books, taken down to look at. */
-export function ShelfBookSheet({ book, layout, loanNote, onClose, onArrange, onChange, onPhoto, onRemovePhoto, onRemove }: {
+export function ShelfBookSheet({ book, layout, loanNote, showPhotos, onClose, onArrange, onChange, onPhoto, onRemovePhoto, onRemove }: {
   book: BookCopy; layout: ShelfLayout;
   /** Where the book is, while it is promised or out. Replaces the lending choice. */
   loanNote?: string;
+  /** Whether others see the reader's photos of books on offer. */
+  showPhotos: boolean;
   onClose: () => void;
   onArrange: (next: ShelfLayout) => void;
   onChange: (patch: Patch) => Promise<void>;
@@ -52,9 +54,12 @@ export function ShelfBookSheet({ book, layout, loanNote, onClose, onArrange, onC
   const at = shelf.books.indexOf(book.id);
   const camera = React.useMemo(() => matchMedia('(pointer: coarse)').matches, []);
 
+  const audience = !showPhotos ? 'Only you will see it.'
+    : book.availability === 'private' ? 'Only you will see it while this book is just yours. If you offer it, anyone visiting your shelves will too.'
+      : 'Anyone visiting your shelves will see it.';
   if (crop) return (
     <Dialog key="crop" label={`Crop the ${crop.kind}`} title={`Crop the ${crop.kind}`} onClose={() => setCrop(undefined)}>
-      <CropPhoto photo={crop.photo} kind={crop.kind} height={sizeOf(book).h} onCancel={() => setCrop(undefined)}
+      <CropPhoto photo={crop.photo} kind={crop.kind} height={sizeOf(book).h} audience={audience} onCancel={() => setCrop(undefined)}
         onUse={async (data, ratio) => { await onPhoto(crop.kind, data, ratio); setCrop(undefined); }} />
     </Dialog>
   );

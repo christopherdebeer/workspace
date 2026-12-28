@@ -48,7 +48,7 @@ async function loadProfiles(): Promise<PublicProfile[] | null> {
 }
 
 /** What to call a part of the page that would not load. */
-const partNames: Record<keyof HomeParts, string> = { books: 'your books', loans: 'your loans', social: 'your profile', userBooks: 'your reading list', notifications: 'your notices', browse: 'books to borrow', shelves: 'how your shelves are arranged', loanEmails: 'your email setting' };
+const partNames: Record<keyof HomeParts, string> = { books: 'your books', loans: 'your loans', social: 'your profile', userBooks: 'your reading list', notifications: 'your notices', browse: 'books to borrow', shelves: 'how your shelves are arranged', showPhotos: 'your photo setting', loanEmails: 'your email setting' };
 
 async function loadCanonicalBook(workId: string, authed: boolean): Promise<PublicBookView> {
   if (authed) {
@@ -84,6 +84,7 @@ export function App(): React.JSX.Element {
   const [capture, setCapture] = React.useState(false);
   const [loans, setLoans] = React.useState<LoanView[]>([]);
   const [loanEmails, setLoanEmails] = React.useState(true);
+  const [showPhotos, setShowPhotos] = React.useState(true);
   const [layout, setLayout] = React.useState<ShelfLayout>();
   const [editing, setEditing] = React.useState<string | null>(null);
   const [profiles, setProfiles] = React.useState<PublicProfile[]>([]);
@@ -165,6 +166,7 @@ export function App(): React.JSX.Element {
       if (home.userBooks) setUserBooks(home.userBooks);
       if (home.notifications) setNotifications(home.notifications);
       if (home.loanEmails !== undefined) setLoanEmails(home.loanEmails);
+      if (home.showPhotos !== undefined) setShowPhotos(home.showPhotos);
       // A move still on its way to the server is newer than what it sent back.
       if (home.shelves && !saving.current) { version.current = home.shelves.version; setLayout(home.shelves); }
       if (home.browse) setAvailable(home.browse);
@@ -225,6 +227,10 @@ export function App(): React.JSX.Element {
     catch (err) { setBooks(previous); throw err; }
   };
 
+  const chooseShowPhotos = (enabled: boolean): void => {
+    setShowPhotos(enabled);
+    void act('@c15r/shelved.set_show_photos', { enabled }).catch((err: Error) => { setShowPhotos(!enabled); setAccountError(err.message); });
+  };
   const chooseLoanEmails = (enabled: boolean): void => {
     setLoanEmails(enabled);
     void act('@c15r/shelved.set_loan_emails', { enabled }).catch((err: Error) => { setLoanEmails(!enabled); setAccountError(err.message); });
@@ -283,6 +289,7 @@ export function App(): React.JSX.Element {
         : missing.includes('books') ? null : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}
       {authed && (userBooks.length || !missing.includes('userBooks')) ? <ReadingPanel books={userBooks} notifications={notifications} onOpenBook={openBook} onReadNotification={readNotification} /> : null}
       <PastLoans loans={loans} />
+      {authed && !missing.includes('showPhotos') ? <Choice><input type="checkbox" checked={showPhotos} onChange={(event) => chooseShowPhotos(event.target.checked)} /><span>Show my photos of books I’m offering to anyone who visits my shelves. Photos of my other books stay private.</span></Choice> : null}
       {authed && !missing.includes('loanEmails') ? <Choice><input type="checkbox" checked={loanEmails} onChange={(event) => chooseLoanEmails(event.target.checked)} /><span>Email me when a loan needs me. Sent to the verified email on your parc.land account, if it has one.</span></Choice> : null}
     </>
   );
@@ -302,7 +309,7 @@ export function App(): React.JSX.Element {
         </Shell>
       </Page>
       {capture ? <IsbnCapture onClose={() => setCapture(false)} onAdd={addBook} /> : null}
-      {editingBook ? <ShelfBookSheet key={editingBook.id} book={editingBook} layout={arranged} loanNote={loanNote(editingBook)} onClose={putBack} onArrange={arrangeShelves} onChange={(patch) => updateBook(editingBook.id, patch)} onPhoto={photograph(editingBook.id)} onRemovePhoto={unphotograph(editingBook.id)} onRemove={() => removeBook(editingBook.id)} /> : null}
+      {editingBook ? <ShelfBookSheet key={editingBook.id} showPhotos={showPhotos} book={editingBook} layout={arranged} loanNote={loanNote(editingBook)} onClose={putBack} onArrange={arrangeShelves} onChange={(patch) => updateBook(editingBook.id, patch)} onPhoto={photograph(editingBook.id)} onRemovePhoto={unphotograph(editingBook.id)} onRemove={() => removeBook(editingBook.id)} /> : null}
       {openBookView ? <CanonicalBookSheet view={openBookView} from={view === 'readers' ? readerId : undefined} authed={authed} ownBookIds={ownBookIds} loans={loans} unnamed={social?.profile.displayName === 'A reader'} onClose={closeCanonical} onSignIn={signInHere} onManage={() => go('/shelf')} onRequest={requestBook} onSetUserBook={setReadingState} onViewProfile={viewProfile} /> : null}
     </ThemeProvider>
   );

@@ -1,9 +1,10 @@
 /** What a book looks like from the side: its size, and colours from its cover. */
 import * as React from 'react';
-import type { BookCopy, Edition } from '../../shared/types';
+import type { BookCopy, Edition, PhotoKind, PhotoRef } from '../../shared/types';
 
-/** Any copy that can stand on a shelf. Only the reader's own carry photos. */
-export type ShelvedBook = Edition & Pick<BookCopy, 'id' | 'photos'>;
+/** Any copy that can stand on a shelf. Another reader's photos have an address. */
+export type ShelvedPhoto = PhotoRef & { url?: string };
+export type ShelvedBook = Edition & Pick<BookCopy, 'id'> & { photos?: Partial<Record<PhotoKind, ShelvedPhoto>> };
 
 export const hash = (text: string): number => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
