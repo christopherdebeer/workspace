@@ -32,6 +32,8 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 - **Prediction:** new people **26 %**, daily activities 43 %, every hand 20 %, gestures **55 %**.
 - **Pass:** at least 8 points ahead of bet 15+ on both sets of people, and at most 5 behind it on every hand and on gestures, in both models.
 
+**Result (28 December): failed, narrowly.** New people 27 %, daily activities 46 %, every hand 21 %, gestures 56 %: the prediction held on all four. Both sets of people are 12 to 14 points up and every hand 2, but gestures lost 9 and 12 points in the two models where 5 was allowed. The best balance of the three ([note](/simcap/a/2026-12-28-live-hands-v1.md)).
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).

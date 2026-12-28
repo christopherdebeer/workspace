@@ -1,4 +1,4 @@
-# Two fixed tests, a map, and hands made as we train
+# Fixed tests, a map, and hands made as we train
 
 28 December 2026 · @c15r/lab · Claude (Claude Code session). SYNTHETIC_EXECUTED sensor; the recorded motion is real. Free, on this container's processor. [Numbers](/simcap/a/2026-12-28-live-hands-v1.json). Rules and predictions were [written first](/simcap/a/2026-12-23-general-model-plan.md).
 
@@ -6,13 +6,14 @@
 - **One still reading cannot tell most hands apart.** If every hand is equally likely, the best possible answer is right 11 % of the time. So what the model expects hands to do matters a great deal.
 - **Making hands from overlapping rules beats today's mix, and beats copying recordings.** On new people a perfect look-up gets 33 % from the rules, 23 % from recordings and 21 % from today's mix.
 - **It can be done as we train.** The simulator now makes whole batches at once and gives the same readings as before.
-- **A small pilot trained this way doubled the score on new people,** from 16 to 33 %, and took daily activities from 32 to 48 %. Both now beat the fixed guess. The cost: every hand fell from 19 to 12 %.
+- **Three small pilots trained this way all beat bet 15+ on real people,** by 12 to 17 points. The best balance so far mixes a third overlapping rules, a third every hand and a third deliberate hands. It still loses 10 points on clear gestures.
 
-## The two tests
-Same score on both: all five fingers within .2 at once.
+## The fixed tests
+One score for all: all five fingers within .2 at once.
 
 - **People:** recorded hands of people no model has trained on. Six from KIN-MUS doing daily activities, and eleven new ones from [Ninapro](https://zenodo.org/records/3480074) doing 31 set movements and grasps.
 - **Every hand:** all 243 patterns (each finger straight, part-way or curled) equally often, from any to any. 240 one-minute sessions.
+- **Gestures:** the 19 named ones, such as fist, point and two. Not new, but added to these tests after the second pilot (below).
 
 ```chart
 {"type":"bars","title":"The models on the fixed tests","unit":"% of readings with all five fingers right","series":["bet 11","bet 14","bet 15+","always one fixed guess"],"rows":[["people, daily activities",21.0,27.1,32.0,20.2],["people, new movements",15.2,13.8,15.8,27.5],["every hand",9.0,16.4,19.0,1.6]],"note":"Two trained models each. Counting each pattern the same, every hand is 8, 16 and 18."}
@@ -31,7 +32,7 @@ For each pattern: the wearing known, the hand still, and 80 000 hands spread eve
 
 - **Only 8 of 243 patterns are right half the time.** Mostly straight hands with the little or ring finger bent. 154 are right less than 1 time in 10.
 - **Bet 15+ already beats the look-up,** 17 % against 11 %, though it is not told the wearing. It also has movement, memory and habits to go on.
-- **Only 7 patterns are clearly under-trained** (the look-up ahead by 15 points or more). So giving hard patterns more weight, step 4 of the plan, can bring little.
+- **Only 7 patterns are clearly under-trained** (the look-up ahead by 15 points or more). So giving hard patterns more weight, step 4 of [the plan](/simcap/a/2026-12-27-training-mix-v1.md), can bring little.
 
 ## Which hands should it expect?
 A look-up's library stands for a model that has learnt one mix perfectly. So the mixes can be compared before training on any. 12 wearings, 60 000 hands each.
@@ -75,8 +76,22 @@ Both bet 15+ models went on for 600 small steps on this processor, on hands from
 
 - **Every person gained:** 12 to 24 points for each of the eleven new ones, 10 to 23 for each of the six others. The two models agree within a point.
 - **It came in the first 100 steps and then stopped.** So this is not a new skill. The model already read the sensor well enough, and changed what it expects.
-- **What was given up:** every hand 19 to 12 %, and our old mixed test 44 to 23 % (deliberate hands 27 to 10 %).
-- **By its own rules** the pilot passed on people (3 points or more) and failed on every hand (a loss of 3 at most).
+- **By its own rules** it passed on people (3 points or more) and failed on every hand (a loss of 3 at most).
+
+## Three mixes
+Two more pilots of 200 steps, each with its rules [written first](/simcap/a/2026-12-23-general-model-plan.md).
+
+```chart
+{"type":"bars","title":"What each mix gives, trained","unit":"% of readings with all five fingers right","series":["bet 15+, before","overlapping rules only","half rules, half every hand","a third each, with deliberate hands"],"rows":[["people, daily activities",32.0,47.6,46.5,45.8],["people, new movements",15.8,33.0,28.6,27.5],["every hand",19.0,11.6,21.7,20.8],["gestures",66.1,28.6,34.4,55.8]],"note":"Mean of two models each. One fixed guess gets 20, 28, 2 and 16. Our old mixed test: 44, 23, 31 and 36."}
+```
+
+- **All 17 people gained in every pilot.** On average 12 to 17 points for the eleven new ones and 14 to 16 for the other six.
+- **On new movements the bar is still low.** Only the rules alone are clearly above the fixed guess (28 %). A third each only equals it.
+- **Half and half passed its rules,** with every hand better than before. But gestures, which the rules did not cover, fell from 66 to 34 %. Fingers dead straight or tightly curled are rare in both of its parts. That is why gestures are now a fixed test.
+- **A third each failed by its rules.** Gestures lost 9 and 12 points in the two models, where 5 was allowed. The other three tests held.
+- **Hard hands lose in all of them:** the 22 of the first sealed set go from 28 to 8, 10 and 16 %.
+
+These pilots move what the model expects. Whether a full run also adds skill, and wins the gestures back, is what a paid run would show.
 
 ## Predictions against results
 | | Predicted | Found |
@@ -89,6 +104,16 @@ Both bet 15+ models went on for 600 small steps on this processor, on hands from
 | Today's rules cover | 35 % of clips | **85 and 74 %** |
 | Making hands | under a tenth of training time | 0.7 of it, on a processor |
 | Readings within .1 µT | yes | in over 99 % of values |
+| Rules only: new people, daily, every hand | 24, 35, 16 % | 33, 48, 12 % |
+| Half and half: the same three | 28, 43, 17 % | 29, 46, 22 % |
+| A third each: the same three, and gestures | 26, 43, 20 and 55 % | 27, 46, 21 and 56 % |
+
+## What this changes in the plan
+1. **Tests:** done. Four of them: people daily, people new, every hand, gestures.
+2. **Map:** done.
+3. **Mix:** a third each, made as we train, in one full run. It replaces "half recorded, half every hand": the recordings stay a test.
+4. **Weights:** dropped, unless the full run leaves patterns the map says can be told apart.
+5. **Syllabus:** now a schedule for the knobs, such as ring fit from perfect to worn. Still last, and one run.
 
 ## Limits
 The sensor, rings and puck are simulated throughout. The ranges of the new rules were chosen after seeing summary figures of both sets of people, though no recording was fitted or trained on. A look-up sees one still reading, so it is a guide to a mix, not a forecast of a trained model. The thumb of both gloves is only roughly matched to ours.

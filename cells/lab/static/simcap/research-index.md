@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+28 December 2026 · [Fixed tests, a map, and hands made as we train](/simcap/a/2026-12-28-live-hands-v1.md) · [results](/simcap/a/2026-12-28-live-hands-v1.json). Free. Eleven new people (Ninapro): bet 15+ gets 16 %, a fixed guess 28 %. One still reading tells 11 % of hands. A batch simulator that gives the reference's readings, and movement from overlapping rules. Three small pilots on them: people up 12 to 17 points, gestures down 10 or more.
+
 27 December 2026 · [What the training hands hold, and a more systematic plan](/simcap/a/2026-12-27-training-mix-v1.md) · [results](/simcap/a/2026-12-27-training-mix-v1.json). Free. The mix decides the score more than ring fit or hand size. The current model gets 32 % on recorded motion of unseen people. No recorded motion has been trained on since 23 December.
 
 27 December 2026 · [Where SIMCAP is, on one score](/simcap/a/2026-12-27-review-v1.md) · [results](/simcap/a/2026-12-27-review-v1.json). A review the owner asked for, with the training curves of every run. All five fingers right in 44 % of readings, 51 % on hands the model trained on. The largest step was keeping the puck in one place. Training is paused; the way on is the owner's to choose.
