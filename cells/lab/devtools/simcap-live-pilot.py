@@ -4,8 +4,8 @@
 
 Goes on from a stored model (inputs, network and loss as simcap-seqbench-train.py in bet 15: bend + half shape + .3 steadiness + 15 whole hand). Every step draws 24 new
 half-minutes from simcap_live.py, half from the open start and half from later on; none is seen twice, so the training loss is itself a score on new hands. Writes
-SIMCAP_EVEN: the share of each batch that plays every hand evenly (simcap-tests.py) instead of the overlapping rules.
 OUT_DIR/step-NNN/aligned-1s-seedS-still.pt every 100 steps and OUT_DIR/log-seedS.json.
+SIMCAP_EVEN: the share of each batch that plays every hand evenly (simcap-tests.py) instead of the overlapping rules.
 """
 import importlib.util, json, math, os, sys, time
 import torch, torch.nn as nn

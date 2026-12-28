@@ -6,7 +6,7 @@
 - **One still reading cannot tell most hands apart.** If every hand is equally likely, the best possible answer is right 11 % of the time. So what the model expects hands to do matters a great deal.
 - **Making hands from overlapping rules beats today's mix, and beats copying recordings.** On new people a perfect look-up gets 33 % from the rules, 23 % from recordings and 21 % from today's mix.
 - **It can be done as we train.** The simulator now makes whole batches at once and gives the same readings as before.
-- **A small pilot that trains this way is still running** (28 December).
+- **A small pilot trained this way doubled the score on new people,** from 16 to 33 %, and took daily activities from 32 to 48 %. Both now beat the fixed guess. The cost: every hand fell from 19 to 12 %.
 
 ## The two tests
 Same score on both: all five fingers within .2 at once.
@@ -66,8 +66,17 @@ So real motion mostly *is* inside what our rules can make, and was already. What
 - **Cost:** on one core of this processor, making a batch takes about 0.7 of the time training on it takes. On a graphics card it is not measured yet.
 - **Validation stays fixed.** The tests above are stored once and never drawn again, and the recorded people are never trained on. Because no training hand is seen twice, the training loss is itself a score on new hands.
 
-## The pilot
-Still running. Its rules and predictions are in the [plan](/simcap/a/2026-12-23-general-model-plan.md); the result will be added here.
+## The pilot: training on them
+Both bet 15+ models went on for 600 small steps on this processor, on hands from the overlapping rules only. That is 14 400 half-minutes, under 1 % of a full run. No recorded motion was used.
+
+```chart
+{"type":"lines","title":"The pilot, step by step","x":"steps","y":"% of readings with all five fingers right","min":0,"max":60,"dots":true,"series":[{"name":"people, daily activities","slot":1,"points":[[0,32.0],[100,47.9],[200,47.6],[300,47.6],[400,47.2],[600,47.6]]},{"name":"people, new movements","slot":2,"points":[[0,15.8],[100,32.0],[200,32.4],[300,31.9],[400,31.9],[600,33.0]]},{"name":"every hand","slot":3,"points":[[0,19.0],[100,11.8],[200,12.1],[300,12.2],[400,12.4],[600,11.6]]},{"name":"the hands it trains on (all new)","slot":4,"points":[[0,17.8],[100,29.9],[200,30.9],[300,31.5],[400,31.4],[600,32.3]]}],"note":"Mean of two models. Every hand is on a third of its sessions from step 100 to 400. The training loss fell from 9.9 to 5.4."}
+```
+
+- **Every person gained:** 12 to 24 points for each of the eleven new ones, 10 to 23 for each of the six others. The two models agree within a point.
+- **It came in the first 100 steps and then stopped.** So this is not a new skill. The model already read the sensor well enough, and changed what it expects.
+- **What was given up:** every hand 19 to 12 %, and our old mixed test 44 to 23 % (deliberate hands 27 to 10 %).
+- **By its own rules** the pilot passed on people (3 points or more) and failed on every hand (a loss of 3 at most).
 
 ## Predictions against results
 | | Predicted | Found |
