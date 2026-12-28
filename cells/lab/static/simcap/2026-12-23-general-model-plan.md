@@ -13,6 +13,11 @@ Approved by the owner, who also asked why the training hands are a fixed set at 
 - **Is real motion something our rules could make?** For each recorded 2-second clip, the distance to the nearest of our clips, against the distance to the nearest clip of *other people*. Covered means no further than 95 % of people are from each other. Prediction: today's rules cover **35 %** of recorded clips.
 - **Made on the fly:** training uses about 600 one-minute sessions a second; the present generator makes under 3 a second on one core. Prediction: written for the graphics card, the same simulator costs less than a tenth of the training time, and gives the same readings to within .1 µT.
 
+### A free pilot of hands made on the fly (28 December, written before it ran)
+On this container's processor, no cost. Both bet 15+ models go on for 600 small steps (24 half-minutes each, step size 3e-4 falling to nothing, the same loss), on hands made as they go from the overlapping rules of `simcap_live.py`; none is seen twice, and no recorded motion is used. A pilot: a full run is about 85 000 steps.
+- **Prediction:** *People* (Ninapro) from 16 % to **24 %**, still under the fixed guess (28 %); *People* (KIN-MUS) from 32 % to 35 %; *Every hand* from 18 % to 16 %; our old mixed test from 44 % to 35 %.
+- **Pass:** both sets of people rise by 3 points or more in both models, and *Every hand* loses no more than 3. Then the mix run should be made this way. **If people do not rise:** the mix is not what holds the model back on real movement, and the plan's third step changes.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
