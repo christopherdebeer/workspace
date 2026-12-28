@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+28 December 2026 · [Bet 16: the full run on hands made as we train](/simcap/a/2026-12-28-live-thirds-v1.md) · [results](/simcap/a/2026-12-28-live-thirds-v1.json). About $2.40, two models. Failed narrowly: people new 29 % (30.5 needed), one model's gestures 60.4 (61). Every hand 19 to 33 %, daily 48 %. Ten unseen people: 21 %, against 12 before and 15 for a fixed guess. People stop gaining after one pass; a flat hand and fist at the start helps them untrained.
+
 28 December 2026 · [Fixed tests, a map, and hands made as we train](/simcap/a/2026-12-28-live-hands-v1.md) · [results](/simcap/a/2026-12-28-live-hands-v1.json). Free. Eleven new people (Ninapro): bet 15+ gets 16 %, a fixed guess 28 %. One still reading tells 11 % of hands. A batch simulator that gives the reference's readings, and movement from overlapping rules. Three small pilots on them: people up 12 to 17 points, gestures down 10 or more.
 
 27 December 2026 · [What the training hands hold, and a more systematic plan](/simcap/a/2026-12-27-training-mix-v1.md) · [results](/simcap/a/2026-12-27-training-mix-v1.json). Free. The mix decides the score more than ring fit or hand size. The current model gets 32 % on recorded motion of unseen people. No recorded motion has been trained on since 23 December.

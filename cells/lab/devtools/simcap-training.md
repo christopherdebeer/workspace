@@ -60,6 +60,15 @@ Since 26 December 2026 nothing trained is thrown away. On Modal's volume `simcap
 - **After a run,** `python3 devtools/simcap-models.py catalogue`, commit and push. The `simcap-models` workflow then checks and stores what is missing. It starts no machine on Modal. To bring files back here, name them under `fetch` in the catalogue; they arrive as the artifact `simcap-fetched`.
 - **Checked by** `python3 devtools/simcap-checkpoints.test.py`, about a minute on a CPU.
 
+## Training on hands made as we train (bet 16)
+No stored set, no data machines: the graphics card makes each batch and trains on it.
+- **Job:** `"live": "train"`, as in `simcap-jobs/live-thirds-v1.json`: `from`, `seeds`, `passes`, `steps`, `batch`, `make` (hands made at once), `kinds` and `limit`. `"live": "pace"` only times it, for a few cents (`live-thirds-pace.json`). Do that first after changing the simulator.
+- **Trainer:** `simcap-live-train.py`. It times 60 steps and stops if the whole run would pass `limit` seconds. A new seed is new hands; the validation set of 120 minutes is made once and kept with the models.
+- **Cost:** 20 passes of 533 steps took 65 minutes a model on an A10, $1.20 each. Two thirds of that is making the hands.
+- **Stopped part-way:** Modal may take a machine back. It did in bet 16, and the model went on from its last pass by itself.
+- **Afterwards:** score the kept passes on the fixed tests, but let the last pass be the model.
+- **New people:** Ninapro is one large file on a slow server. Read its directory once, then ask for each person's file in one long request. Many small ones time out.
+
 ## Following a run
 Each pass prints one line: `train_loss`, `val_loss`, `val_median` (median flexion error on validation hands) and
 `train_median` (the same error on a fixed sample of training sessions). It shows live in the run's Modal page and the

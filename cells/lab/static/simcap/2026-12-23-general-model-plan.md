@@ -50,6 +50,8 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 - **Also added before opening them:** two of the first ten people in number order (4 and 13) have a finger sensor that hardly moves, so the next two (16 and 17) take their places, as the rule says. And one more score: the same sessions, each opening with that person's own flat hand, fist and flat hand (7 seconds). On the first new people that lifted this run from 30 to 34 % with no training. Prediction for the ten: 4 points more than without it, over seconds 10 to 60.
 - **If it fails:** on gestures only, the shares of the mix are next. On people, the ranges of the rules. If every hand and gestures stay where the third pilot left them, more training on this mix adds no skill, and the next question is the network or the sensor.
 
+**Result (28 December): failed, narrowly.** People new 29.2 and 29.6 % (30.5 needed), gestures 60.4 and 62.4 (61), people daily 47.5 and 49.2, every hand 32.8 and 33.0, old mixed test 32. The ten unseen people: 21 % all five, against 12 for bet 15+ and 15 for their fixed guess; four fingers 36 %. Every hand rose all through the run, so it added skill. People did not move after the first pass. A flat hand and a fist at the start lift the first eleven from 30 to 34 % and the ten from 20 to 26, untrained ([note](/simcap/a/2026-12-28-live-thirds-v1.md)). About $2.40, so about $22 of $23 is spent.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
