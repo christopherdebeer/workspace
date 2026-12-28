@@ -29,7 +29,7 @@ export interface Loan {
   withId: string;
   /** Whether the book is expected back. */
   kind: 'lend' | 'pass';
-  status: 'reserved' | 'in-transit' | 'held' | 'returning';
+  status: 'reserved' | 'held' | 'returning';
   since: string;
 }
 
@@ -116,7 +116,9 @@ export type FoundBook = Pick<Edition, 'title' | 'authors' | 'coverUrl' | 'publis
 
 export interface PublicProfile {
   id: string;
+  /** Their parc.land username, which is unique and cannot be changed here. */
   handle: string;
+  /** What they like to be called. Their username until they say. */
   displayName: string;
   bio?: string;
   location?: string;
@@ -124,11 +126,21 @@ export interface PublicProfile {
   joinedAt: string;
 }
 
-export interface SocialGraph {
-  profile: PublicProfile;
-  following: PublicProfile[];
-  followers: PublicProfile[];
+/** A group as its members see it. */
+export interface GroupView {
+  id: string;
+  name: string;
+  /** What its invite link ends with. Any member may pass it on. */
+  code: string;
+  /** Whether the reader looking runs it. */
+  mine: boolean;
+  /** Profile id of whoever does. */
+  runBy: string;
+  members: PublicProfile[];
 }
+
+/** What an invite link shows before joining. */
+export interface InviteView { name: string; runBy: string; members: number }
 
 export interface AvailabilityNotification {
   id: string;
@@ -174,7 +186,8 @@ export interface LoanView extends BorrowRequest {
 export interface HomeParts {
   books: BookCopy[];
   loans: LoanView[];
-  social: SocialGraph;
+  profile: PublicProfile;
+  groups: GroupView[];
   userBooks: UserBook[];
   notifications: AvailabilityNotification[];
   browse: DiscoverCopy[];
@@ -196,15 +209,12 @@ export interface BorrowRequest {
   requesterId: string;
   ownerId: string;
   /**
-   * The lifecycle used to stop at `accepted`, with no transition out of it, so
-   * a posted book stayed "accepted" forever and the copy never came back.
-   * `shipped`/`delivered` are the journey; `returned` closes a lend;
-   * `completed` is terminal for both kinds.
+   * `delivered` is handed over; `returned` is the borrower saying a lend is
+   * back, and `completed` ends either kind.
    */
-  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'shipped' | 'delivered' | 'returned' | 'completed';
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'delivered' | 'returned' | 'completed';
   /** When the owner said yes, if they did. */
   acceptedAt?: string;
-  deliveryMethod: 'local' | 'post';
   /** Expected back, or theirs to keep. Settled when the owner accepts. */
   kind?: Loan['kind'];
   /** The note sent with the request. Anything said after it is in `messages`. */
@@ -218,49 +228,3 @@ export interface BorrowRequest {
   updatedAt: string;
 }
 
-export interface ShippingProviderStatus {
-  provider: 'shippo';
-  configured: boolean;
-  mode: 'test' | 'live' | 'unconfigured';
-  canConfigure?: boolean;
-}
-
-export interface ShippingAddress {
-  name: string;
-  street1: string;
-  street2?: string;
-  city: string;
-  postcode: string;
-  country: 'GB';
-  email?: string;
-  phone?: string;
-}
-
-export interface ShippingRate {
-  id: string;
-  provider: string;
-  service: string;
-  amount: string;
-  currency: string;
-  estimatedDays?: number;
-  duration?: string;
-}
-
-export interface ShipmentRecord {
-  id: string;
-  requestId: string;
-  provider: 'shippo';
-  direction: 'outbound' | 'return';
-  status: 'quoted' | 'label-created' | 'pre-transit' | 'in-transit' | 'delivered' | 'returned' | 'failed';
-  rateId?: string;
-  carrier?: string;
-  service?: string;
-  amount?: string;
-  currency?: string;
-  labelUrl?: string;
-  qrCodeUrl?: string;
-  trackingNumber?: string;
-  trackingUrl?: string;
-  createdAt: string;
-  updatedAt: string;
-}

@@ -2,9 +2,8 @@
 import * as React from 'react';
 import type { BookCopy, Edition, PhotoKind, PhotoRef } from '../../shared/types';
 
-/** Any copy that can stand on a shelf. Another reader's photos have an address. */
-export type ShelvedPhoto = PhotoRef & { url?: string };
-export type ShelvedBook = Edition & Pick<BookCopy, 'id'> & { photos?: Partial<Record<PhotoKind, ShelvedPhoto>> };
+/** Any copy that can stand on a shelf. */
+export type ShelvedBook = Edition & Pick<BookCopy, 'id'> & { photos?: Partial<Record<PhotoKind, PhotoRef>> };
 
 export const hash = (text: string): number => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 

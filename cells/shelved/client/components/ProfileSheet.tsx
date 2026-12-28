@@ -15,9 +15,9 @@ const ErrorText = styled.p`margin: 0; color: ${theme.clay}; font-size: 14px;`;
 /** What other readers know about this one. */
 export function ProfileSheet({ profile, onSave, onClose }: { profile: PublicProfile; onSave: (patch: Partial<PublicProfile>) => Promise<void>; onClose: () => void }): React.JSX.Element {
   const [form, setForm] = React.useState({
-    // “A reader” is what we call someone who hasn't said.
-    displayName: profile.displayName === 'A reader' ? '' : profile.displayName,
-    handle: profile.handle, location: profile.location ?? '', bio: profile.bio ?? '', genres: profile.favouriteGenres?.join(', ') ?? '',
+    // Until they say, the username stands in.
+    displayName: profile.displayName === profile.handle ? '' : profile.displayName,
+    location: profile.location ?? '', bio: profile.bio ?? '', genres: profile.favouriteGenres?.join(', ') ?? '',
   });
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -30,10 +30,9 @@ export function ProfileSheet({ profile, onSave, onClose }: { profile: PublicProf
   };
   return (
     <Dialog label="Edit profile" title="Edit profile" onClose={onClose}>
-      <Text>Anyone can see this on your page.</Text>
+      <Text>People in your groups see this, along with your parc.land username, @{profile.handle}.</Text>
       <Form onSubmit={(event: React.FormEvent) => void save(event)}>
-        <Label>Name<Field maxLength={60} placeholder="What should people call you?" {...field('displayName')} /></Label>
-        <Label>Handle<Field maxLength={28} autoCapitalize="none" autoCorrect="off" spellCheck={false} {...field('handle')} /></Label>
+        <Label>Name<Field maxLength={60} placeholder={profile.handle} {...field('displayName')} /></Label>
         <Label>Rough area, never your address<Field maxLength={80} placeholder="Edinburgh" {...field('location')} /></Label>
         <Label>Favourite genres, separated by commas<Field {...field('genres')} /></Label>
         <Label>About your reading life<About maxLength={280} placeholder="A sentence or two" {...field('bio')} /></Label>

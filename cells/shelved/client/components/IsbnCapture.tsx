@@ -135,7 +135,7 @@ export function IsbnCapture({ books, onAdd, onRemove, onLend, onClose }: { books
     const toggle = (id: string): void => setLending((now) => { const then = new Set(now); if (!then.delete(id)) then.add(id); return then; });
     return (
       <Dialog key="lend" label="Which would you lend?" title="Which would you lend?" onClose={close}>
-        <Hint>Tick the ones people can ask to borrow. The rest stay private. You can change this any time from your shelf.</Hint>
+        <Hint>Tick the ones people in your groups can ask to borrow. The rest stay private. You can change this any time from your shelf.</Hint>
         {added.length > 1 ? <QuietButton onClick={() => setLending(new Set(all ? [] : added.map((entry) => entry.copy!.id)))}>{all ? 'Untick all' : 'Tick all'}</QuietButton> : null}
         <div>{added.map((entry) => <Tick key={entry.key}><Cover book={entry.book} /><span><Name>{entry.title}</Name><Small>{entry.book.authors.join(', ')}</Small></span><input type="checkbox" checked={lending.has(entry.copy!.id)} onChange={() => toggle(entry.copy!.id)} /></Tick>)}</div>
         {error ? <ErrorText role="alert">{error}</ErrorText> : null}

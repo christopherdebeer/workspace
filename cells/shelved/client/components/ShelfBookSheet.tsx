@@ -55,8 +55,8 @@ export function ShelfBookSheet({ book, layout, loanNote, showPhotos, onClose, on
   const camera = React.useMemo(() => matchMedia('(pointer: coarse)').matches, []);
 
   const audience = !showPhotos ? 'Only you will see it.'
-    : book.availability === 'private' ? 'Only you will see it while this book is just yours. If you offer it, anyone visiting your shelves will too.'
-      : 'Anyone visiting your shelves will see it.';
+    : book.availability === 'private' ? 'Only you will see it while this book is just yours. If you offer it, people in your groups will too.'
+      : 'People in your groups will see it.';
   if (crop) return (
     <Dialog key="crop" label={`Crop the ${crop.kind}`} title={`Crop the ${crop.kind}`} onClose={() => setCrop(undefined)}>
       <CropPhoto photo={crop.photo} kind={crop.kind} height={sizeOf(book).h} audience={audience} onCancel={() => setCrop(undefined)}

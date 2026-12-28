@@ -1,4 +1,4 @@
-/** What has to hold before people who don't know each other share this cell. */
+/** What has to hold with people in it who don't know each other. */
 const table = new Map<string, any>();
 jest.mock('@aws-sdk/client-dynamodb', () => ({ DynamoDBClient: class {} }));
 const events: any[] = [];
@@ -43,7 +43,10 @@ const call = async (caller: string, tool: string, args: unknown = {}) => { const
 const get = async (path: string) => (await send(path, 'GET')).body;
 const emma = { isbn: '9780141439518', title: 'Emma', authors: ['Jane Austen'] };
 const web = (answer: (url: string) => unknown) => jest.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => { const body = answer(String(url)); return { ok: !!body, json: async () => body } as any; });
-beforeEach(() => { table.clear(); events.length = 0; jest.spyOn(console, 'warn').mockImplementation(() => undefined); });
+beforeEach(async () => { table.clear();
+  const { code } = (await call('c15r', 'create_group', { name: 'Readers' })).group;
+  for (const who of ['ann', 'bob', 'cat', 'dan']) await call(who, 'join_group', { code });
+  events.length = 0; jest.spyOn(console, 'warn').mockImplementation(() => undefined); });
 afterEach(() => jest.restoreAllMocks());
 
 describe('what may be stored about a book', () => {
@@ -79,27 +82,21 @@ describe('what may be stored about a book', () => {
 
 describe('who people are', () => {
   it('shows today’s name everywhere, after a rename', async () => {
-    await call('ann', 'update_profile', { displayName: 'Oldname', handle: 'ann' });
+    await call('ann', 'update_profile', { displayName: 'Oldname' });
     const { copy } = await call('ann', 'add_book', { ...emma, availability: 'lend' });
-    await call('bob', 'follow_profile', { profileId: profileIdFor('ann') });
-    await call('ann', 'follow_profile', { profileId: profileIdFor('bob') });
     await call('ann', 'update_profile', { displayName: 'Newname' });
-    const seen = JSON.stringify([await get('/api/discover'), await get('/api/profiles'), await get(`/api/profiles/${profileIdFor('ann')}`), await get(`/api/works/${copy.workId}`), await call('bob', 'home'), await call('bob', 'browse_available')]);
+    const seen = JSON.stringify([await call('bob', 'list_groups'), await call('bob', 'get_reader', { profileId: profileIdFor('ann') }), await call('bob', 'get_book', { workId: copy.workId }), await call('bob', 'home'), await call('bob', 'browse_available')]);
     expect(seen).toContain('Newname’s shelf'); expect(seen).not.toContain('Oldname');
   });
-  it('gives a handle to one reader, frees it when they change, and refuses account names', async () => {
-    await call('ann', 'update_profile', { handle: 'Austen' });
-    await expect(call('bob', 'update_profile', { handle: 'austen' })).rejects.toMatchObject({ status: 409, message: '@austen is taken. Try another.' });
-    await expect(call('bob', 'update_profile', { handle: 'ann' })).rejects.toMatchObject({ status: 409 });
-    await call('ann', 'update_profile', { handle: 'ann' });
-    expect((await call('bob', 'update_profile', { handle: 'austen' })).profile.handle).toBe('austen');
-    const both = await Promise.allSettled([call('cat', 'update_profile', { handle: 'same' }), call('dan', 'update_profile', { handle: 'same' })]);
-    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+  it('go by their parc.land username, which nobody can change to someone else’s', async () => {
+    expect((await call('bob', 'home')).profile).toMatchObject({ handle: 'bob', displayName: 'bob' });
+    expect((await call('bob', 'update_profile', { handle: 'ann', displayName: 'Bob' })).profile).toMatchObject({ handle: 'bob', displayName: 'Bob' });
+    expect((await call('bob', 'update_profile', { displayName: ' ' })).profile.displayName).toBe('bob');
   });
   it('changes only the parts of a profile that were sent', async () => {
     await call('ann', 'update_profile', { displayName: 'Ann', bio: 'Trains', location: 'Leith', favouriteGenres: ['Essays'] });
     expect((await call('ann', 'update_profile', { displayName: 'Anna', bio: '' })).profile).toMatchObject({ displayName: 'Anna', location: 'Leith', favouriteGenres: ['Essays'] });
-    expect((await call('ann', 'home')).social.profile.bio).toBeUndefined();
+    expect((await call('ann', 'home')).profile.bio).toBeUndefined();
   });
 });
 
@@ -137,15 +134,10 @@ describe('asking', () => {
     expect((await call('bob', 'list_borrow_requests')).outgoing.map((r: any) => r.status)).toEqual(['declined', 'declined']);
     expect(events.filter((e) => e.user === 'bob' && /said no/.test(e.line))).toHaveLength(2);
   });
-  it('lets an owner give up on a parcel that never arrived', async () => {
-    const { request } = await call('bob', 'request_book', { copyId: (await offer()).id, deliveryMethod: 'post' });
-    for (const status of ['accepted', 'shipped', 'cancelled']) await call('ann', 'update_borrow_request', { requestId: request.id, status });
-    expect((await call('ann', 'list_books')).books[0].loan).toBeUndefined();
-  });
   it('browses the newest books, however many there are', async () => {
-    for (let i = 0; i < 70; i++) table.set(`DISCOVER|COPY#${String(i).padStart(3, '0')}`, { pk: 'DISCOVER', sk: `COPY#${String(i).padStart(3, '0')}`, value: { id: `c${i}`, title: `B${i}`, shelfId: 's', shelfLabel: 'S', availability: 'lend', addedAt: String(1000 + i) } });
-    expect((await get('/api/discover')).books[0].id).toBe('c69');
-    expect((await call('ann', 'browse_for_me')).books).toHaveLength(70);
+    for (let i = 0; i < 70; i++) table.set(`DISCOVER|COPY#${String(i).padStart(3, '0')}`, { pk: 'DISCOVER', sk: `COPY#${String(i).padStart(3, '0')}`, value: { id: `c${i}`, title: `B${i}`, shelfId: profileIdFor('ann'), shelfLabel: 'S', availability: 'lend', addedAt: String(1000 + i) } });
+    const { books } = await call('bob', 'browse_available');
+    expect([books.length, books[0].id]).toEqual([70, 'c69']);
   });
 });
 
@@ -180,9 +172,9 @@ describe('the catalogues', () => {
   it('looks nothing up for a number that is not a book', async () => {
     const asked = web(() => null);
     const alarm = jest.spyOn(console, 'error');
-    expect((await send('/api/isbn/5012345678900', 'GET')).status).toBe(400);
+    expect((await send('/_tools/lookup_isbn', 'POST', 'ann', { isbn: '5012345678900' })).status).toBe(400);
     expect(asked).not.toHaveBeenCalled();
-    expect((await send(`/api/isbn/${emma.isbn}`, 'GET')).status).toBe(404);
+    expect((await send('/_tools/lookup_isbn', 'POST', 'ann', { isbn: emma.isbn })).status).toBe(404);
     expect(alarm).not.toHaveBeenCalled(); // an unknown book is not a fault
   });
 });

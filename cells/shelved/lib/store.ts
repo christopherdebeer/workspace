@@ -2,8 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan, LoanView, Photo, PhotoKind } from '../shared/types';
+import { circleOf } from './groups';
 import { isOpen, stepsFrom, type Side } from '../shared/loans';
-import { ensureProfile, notifyAvailability, ensureWork, listOffered, listUserBooks, ownerOf, queryAll, setUserBook, showsPhotos, withNames, workIdFor } from './social';
+import { ensureProfile, notifyAvailability, ensureWork, listUserBooks, queryAll, setUserBook, showsPhotos, workIdFor } from './social';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
@@ -101,12 +102,6 @@ export async function listBooks(caller: string): Promise<BookCopy[]> {
   return rows.map((row) => row.value as BookCopy).map((copy) => ({ ...copy, readingState: states.get(copy.workId ?? '') ?? copy.readingState })).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
 }
 
-export async function listDiscovery(limit = 60): Promise<DiscoverCopy[]> {
-  // The rows are keyed by copy, not date, so the newest can only be found among all of them.
-  const newest = (await listOffered()).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-  return withNames(newest.slice(0, Math.min(Math.max(limit, 1), 100)));
-}
-
 export async function getBook(caller: string, id: string): Promise<BookCopy | null> {
   return (await listBooks(caller)).find((book) => book.id === id) ?? null;
 }
@@ -151,22 +146,22 @@ export async function removePhoto(caller: string, copyId: string, kind: PhotoKin
   return persist({ ...current, photos, updatedAt: new Date().toISOString() }, false, current, [{ Delete: { TableName: TABLE, Key: { pk: userPk(caller), sk: photoSk(copyId, kind) } } }]);
 }
 
-/** A photo anyone may see: the one its reader's page shows now, and no other. */
-export async function getShownPhoto(profileId: string, copyId: string, kind: PhotoKind, photoId: string): Promise<string | null> {
-  const [offered, ownerId] = await Promise.all([
-    ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(copyId) } })),
-    ownerOf(profileId),
-  ]);
-  if (!ownerId || (offered.Item?.value as DiscoverCopy | undefined)?.shelfId !== profileId || !(await showsPhotos(ownerId))) return null;
+/** Someone else's photo: only while the book is on offer to this reader and its owner shares photos. */
+async function shownPhoto(circle: Map<string, string>, copyId: string, kind: PhotoKind): Promise<Photo | undefined> {
+  const offered = (await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(copyId) } }))).Item?.value as DiscoverCopy | undefined;
+  const ownerId = offered && circle.get(offered.shelfId);
+  if (!ownerId || !(await showsPhotos(ownerId))) return undefined;
   const ref = (await ownedCopy(ownerId, copyId))?.photos?.[kind];
-  if (!ref?.shown || ref.id !== photoId) return null;
-  const [photo] = await getPhotos(ownerId, [{ copyId, kind }]);
-  return photo?.id === photoId ? photo.data : null;
+  const photo = ref?.shown ? (await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(ownerId), sk: photoSk(copyId, kind) } }))).Item?.value as Photo | undefined : undefined;
+  return photo?.id === ref?.id ? photo : undefined;
 }
 
+/** The caller's own photos, and those their groups may see. */
 export async function getPhotos(caller: string, wanted: Array<{ copyId: string; kind: PhotoKind }>): Promise<Photo[]> {
   const rows = await Promise.all(wanted.map(({ copyId, kind }) => ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(caller), sk: photoSk(copyId, kind) } }))));
-  return rows.flatMap((row) => row.Item?.value ? [row.Item.value as Photo] : []);
+  const circle = rows.every((row) => row.Item) ? undefined : await circleOf(caller);
+  const photos = await Promise.all(rows.map((row, i) => row.Item?.value as Photo | undefined ?? shownPhoto(circle!, wanted[i].copyId, wanted[i].kind)));
+  return photos.filter((photo): photo is Photo => !!photo);
 }
 
 export async function removeBook(caller: string, id: string): Promise<boolean> {
@@ -182,11 +177,11 @@ export async function removeBook(caller: string, id: string): Promise<boolean> {
   return true;
 }
 
-export async function requestBook(caller: string, copyId: string, deliveryMethod: BorrowRequest['deliveryMethod'] = 'local', message?: string): Promise<BorrowRequest> {
+export async function requestBook(caller: string, copyId: string, message?: string): Promise<BorrowRequest> {
   const publicCopy = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(copyId) } }));
   const book = publicCopy.Item?.value as DiscoverCopy | undefined;
   const ownerId = publicCopy.Item?.ownerId as string | undefined;
-  if (!book || !ownerId) throw Object.assign(new Error('This book is no longer available.'), { statusCode: 404 });
+  if (!book || !ownerId || !(await circleOf(caller)).has(book.shelfId)) throw Object.assign(new Error('This book is no longer available.'), { statusCode: 404 });
   if (ownerId === caller) throw Object.assign(new Error('This is your own copy.'), { statusCode: 400 });
   const [incomingKey, sentKey] = [{ pk: userPk(ownerId), sk: `REQUEST#${copyId}#${caller}` }, { pk: userPk(caller), sk: `SENT#${copyId}#${ownerId}` }];
   const previous = (await ddb.send(new GetCommand({ TableName: TABLE, Key: incomingKey }))).Item?.value as BorrowRequest | undefined;
@@ -204,7 +199,7 @@ export async function requestBook(caller: string, copyId: string, deliveryMethod
     { Put: { TableName: TABLE, Item: { pk: sentKey.pk, sk: `${sentKey.sk}#${previous.id}`, entity: 'borrow-request-sent', value: previous } } },
   ] : [];
   const stamp = new Date().toISOString();
-  const request: BorrowRequest = { id: randomUUID(), copyId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', deliveryMethod, kind: book.availability === 'pass' ? 'pass' : 'lend', message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
+  const request: BorrowRequest = { id: randomUUID(), copyId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', kind: book.availability === 'pass' ? 'pass' : 'lend', message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
   await commit([
     { Put: { TableName: TABLE, Item: { ...incomingKey, entity: 'borrow-request', value: request }, ...(previous ? sameRequest(previous) : { ConditionExpression: 'attribute_not_exists(pk)' }) } },
     { Put: { TableName: TABLE, Item: { ...sentKey, entity: 'borrow-request-sent', value: request } } },
@@ -313,7 +308,7 @@ export function setDueDate(caller: string, requestId: string, dueAt: string): Pr
   if (dueAt && (!/^\d{4}-\d{2}-\d{2}$/.test(dueAt) || Number.isNaN(Date.parse(dueAt)))) throw refuse('a date like 2027-01-31 is required');
   return changeRequest(caller, requestId, async (current, side) => {
     if (side !== 'owner') throw refuse('only the owner can do that', 403);
-    if (current.kind === 'pass' || !['accepted', 'shipped', 'delivered'].includes(current.status)) throw refuse('Only a book on loan can have a return date.', 409);
+    if (current.kind === 'pass' || !['accepted', 'delivered'].includes(current.status)) throw refuse('Only a book on loan can have a return date.', 409);
     return { patch: { dueAt: dueAt || undefined } };
   });
 }
@@ -356,7 +351,6 @@ async function loanWrites(request: BorrowRequest, kind: Loan['kind'], copy: Book
   const held = (status: Loan['status']) => put({ requestId: request.id, withId: request.requesterId, kind, since: request.updatedAt, status });
   switch (request.status) {
     case 'accepted': return held('reserved');
-    case 'shipped': return held('in-transit');
     case 'delivered': return held('held');
     case 'returned': return held('returning');
     // Terminal, and the two kinds end differently: a lend comes back into

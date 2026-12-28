@@ -18,8 +18,7 @@ import { join } from 'node:path';
 describe('the page shelved serves before it knows anything', () => {
   it('renders real layout, not a spinner', () => {
     const html = renderToString(createElement(FirstPaint, { view: 'discover' as const }));
-    expect(html).toContain('Find your next book on someone else’s shelf.');
-    expect(html).toContain('Available books');
+    expect(html).toContain('Borrow books from people you know.');
     expect(html).toContain('Shelved');
     // The thing this replaced.
     expect(html).not.toContain('Opening the shelves');
@@ -36,9 +35,10 @@ describe('the page shelved serves before it knows anything', () => {
   // asserts the second. A reader who does have books was told, in confident
   // prose, that they had none. Nothing in the first paint may claim emptiness.
   it('never claims to be empty before it has looked', () => {
-    for (const view of ['discover', 'shelf', 'readers'] as const) {
+    for (const view of ['discover', 'shelf', 'groups'] as const) {
       const html = renderToString(createElement(FirstPaint, { view }));
-      expect(html).not.toContain('No books in this category yet');
+      expect(html).not.toContain('Nothing on offer yet');
+      expect(html).not.toContain('Start with a group');
       expect(html).not.toContain('Your shelves are waiting.');
       expect(html).not.toContain('Your shelves are empty.');
       expect(html).not.toContain('will appear here');
@@ -47,7 +47,7 @@ describe('the page shelved serves before it knows anything', () => {
 
   it('says it is still looking, in text and not just in pixels', () => {
     const discover = renderToString(createElement(FirstPaint, { view: 'discover' as const }));
-    expect(discover).toContain('Finding books readers have shared');
+    expect(discover).toContain('Opening Shelved…');
     expect(discover).toContain('role="status"');
     const shelf = renderToString(createElement(FirstPaint, { view: 'shelf' as const }));
     expect(shelf).toContain('Fetching the books you have shelved');
@@ -80,8 +80,7 @@ describe('the page shelved serves before it knows anything', () => {
   // Both sides resolve the landing view through this, so they cannot disagree.
   it('resolves the same view from a path on either side of the wire', () => {
     expect(viewForPath('/')).toBe('discover');
-    expect(viewForPath('/readers')).toBe('readers');
-    expect(viewForPath('/reader/abc')).toBe('readers');
+    for (const path of ['/groups', '/join/abc', '/readers', '/reader/abc']) expect(viewForPath(path)).toBe('groups');
     expect(viewForPath('/book/w_1')).toBe('discover');
   });
 

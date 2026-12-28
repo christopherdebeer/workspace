@@ -34,7 +34,6 @@ function statusLine(loan: LoanView, promisedTo?: string): string {
   switch (loan.status) {
     case 'pending': return !mine ? `Waiting for ${name} to answer` : promisedTo ? `${name} asked too, but it’s promised to ${promisedTo}` : `${name} would like ${gift ? 'to have' : 'to borrow'} this`;
     case 'accepted': return mine ? `Promised to ${name}. Arrange the handover below.` : `${name} said yes. Arrange the handover below.`;
-    case 'shipped': return mine ? `On its way to ${name}` : `On its way to you`;
     case 'delivered': return isOverdue(loan, todayIso())
       ? (mine ? `With ${name}. It was due back ${day(loan.dueAt!)}.` : `This was due back to ${name} on ${day(loan.dueAt!)}`)
       : `${mine ? `With ${name}` : `You have ${name}’s copy`}${loan.dueAt ? `, due back ${day(loan.dueAt)}` : ''}`;
@@ -50,7 +49,6 @@ function stepLabel(step: Step, loan: LoanView): string {
   if (step === 'accepted') return 'Say yes';
   if (step === 'declined') return 'Say no';
   if (step === 'cancelled') return loan.status === 'pending' ? 'Cancel request' : 'Call it off';
-  if (step === 'shipped') return 'I’ve posted it';
   if (step === 'returned') return 'I’ve given it back';
   if (step === 'completed' && loan.kind !== 'pass') return 'It’s back with me';
   return mine ? 'I’ve handed it over' : 'I’ve got it';
@@ -76,7 +74,7 @@ function LoanCard({ loan, promisedTo, onStep, onMessage, onDueDate }: LoanAction
     try { await work(); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
   const steps = stepsFor(loan, loan.side).filter((step) => !(promisedTo && step === 'accepted'));
-  const canSetDue = loan.side === 'owner' && loan.kind !== 'pass' && ['accepted', 'shipped', 'delivered'].includes(loan.status);
+  const canSetDue = loan.side === 'owner' && loan.kind !== 'pass' && ['accepted', 'delivered'].includes(loan.status);
   return (
     <div>
       <Row>
