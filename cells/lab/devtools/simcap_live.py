@@ -91,7 +91,7 @@ def _gap(a, b, c, d):
 def thumb_at(P, w, pts, steps=20):
     """the thumb, moved along its contact path until it no longer passes through the fingers (pts) or the palm: its points [B,T,4,3] and its ring's bone.
     Only the hands still touching go round again, so the cost follows the contacts"""
-    B, N = P.shape[:2]; who = torch.arange(B, device=P.device)[:, None].expand(B, N).reshape(-1); P = P.reshape(-1, 19); ends = pts.reshape(-1, 4, 4, 3)
+    B, N = P.shape[:2]; who = torch.arange(B, device=P.device)[:, None].expand(B, N).reshape(-1); P = P.reshape(-1, 19); ends = pts.reshape(-1, 4, 4, 3) if steps else None
     n, ip = P[:, 0], P[:, 2]; over = (P[:, 1] - 50).clamp(min=0); opp = P[:, 1] - over; pron = (42 + .6 * opp + .5 * n) * RAD; mcp = .8 * n + 1.5 * over; swing0, lift0, cp, sp = 40 - w['fan'][who, 0] - .55 * n, 8 + .6 * opp + over, pron.cos()[:, None], pron.sin()[:, None]
     size, wide = w['palm'][who], w['wide'][who]; finger_gap, palm_gap = .017 * w['fingers'][who], (.024 * w['palm'] * w['thick'])[who]; tl, cmc = w['tlen'][who], w['cmc'][who]
     def at(k, i):
@@ -109,7 +109,7 @@ def thumb_at(P, w, pts, steps=20):
         for x, v in zip(out, now): x[i] = v
     m, nn, a, b, c, tan, normal = (x.reshape(B, N, 3) for x in out); return torch.stack([w['cmc'][:, None].expand(B, N, 3), a, b, c], 2), (b, tan, normal, cross(m, nn), w['tlen'][:, None, 2].expand(B, N))
 
-FINGERS, THUMB, ALL = slice(1, 5), slice(0, 1), slice(0, 5)
+FINGERS, THUMB = slice(1, 5), slice(0, 1); NEED = ('palm', 'fingers', 'wide', 'thick', 'fan', 'clock', 'tilt', 'slide', 'radius', 'sign', 'roots', 'cmc', 'len', 'tlen')
 def rings(P, w, slide):
     """points of all five digits and all five ring magnets (centre, axis, lateral), each [B,T,5,...]"""
     pts, b = fingers_at(P, w); f = ring(*b, w, FINGERS, slide[..., 1:]); T, tb = thumb_at(P, w, pts); t = ring(*(x[:, :, None] for x in tb), w, THUMB, slide[..., :1]); return T, pts, [torch.cat([x, y], 2) for x, y in zip(t, f)]
@@ -119,23 +119,31 @@ def reach(P, w):
     The four fingers do not depend on the thumb, so the slow part, the thumb, is worked out only for hands where it could come near the puck"""
     B, T, _ = P.shape; c = w['centre'][:, None, None]; still = w['slide'][:, None]; top = c[..., 2] + HEIGHT - CHIP_Z + MAG; N = 12; q = P[..., 3:].unflatten(-1, (4, 4))
     def scaled(l): return torch.cat([P[..., :3] * l[..., :1], torch.cat([q[..., :3] * l[..., 1:, None], q[..., 3:]], -1).flatten(-2)], -1)
-    touch = lambda m: (m[..., 2] < top) & (((m[..., :2] - c[..., :2]) ** 2).sum(-1) < (PUCK_R + MAG) ** 2)
-    f_hits = lambda l: touch(ring(*fingers_at(scaled(l), w)[1], w, FINGERS, still[..., 1:])[0])
+    # where a finger's ring is when its bend is a share l of the pose's: only the first two bones matter, and the sideways angle does not change
+    e = lambda k: w[k][:, None, 1:]; yaw = (torch.tensor(FAN, device=P.device, dtype=P.dtype) + q[..., 3] + e('fan')) * RAD; sy, cy = yaw.sin(), yaw.cos(); a1, a2 = q[..., 0] * RAD, (q[..., 0] + q[..., 1]) * RAD; l0, along, out = w['len'][:, None, :, 0], w['len'][:, None, :, 1] / 2 + still[..., 1:] / 1000, e('radius') / 1000
+    down, side = out * (e('clock') * RAD).cos(), out * (e('clock') * RAD).sin(); rx, ry, rz = w['roots'][:, None].unbind(-1); near2, tz = (PUCK_R + MAG) ** 2, top
+    def f_hits(l):
+        """l: shares of the four fingers [B,T,4]"""
+        u1, u2 = a1 * l, a2 * l; s2, c2 = u2.sin(), u2.cos(); far = l0 * u1.cos() + along * c2 + down * s2; x = rx + sy * far - cy * side - c[..., 0]; y = ry + cy * far + sy * side - c[..., 1]; return (rz + l0 * u1.sin() + along * s2 - down * c2 < tz) & (x * x + y * y < near2)
     def t_hits(l, who, k):
         """thumb of wearings who, readings k (flat), fingers as bent as l says"""
-        x = scaled_at(l, who, k); v = {a: b[who] for a, b in w.items() if a != 'imu'}; pts, _ = fingers_at(x[:, None], v); _, b = thumb_at(x[:, None], v, pts); m = ring(*(y[:, :, None] for y in b), v, THUMB, v['slide'][:, None, :1])[0][:, 0, 0]
-        return (m[:, 2] < top[who, 0, 0]) & (((m[:, :2] - c[who, 0, 0, :2]) ** 2).sum(-1) < (PUCK_R + MAG) ** 2)
+        x = scaled_at(l, who, k); out = torch.zeros(len(who), dtype=torch.bool, device=P.device)
+        def at(i, steps):
+            v = {a: b[who[i]] for a, b in w.items() if a in NEED}; y = x[i][:, None]; b = thumb_at(y, v, fingers_at(y, v)[0] if steps else None, steps)[1]; m = ring(*(z[:, :, None] for z in b), v, THUMB, v['slide'][:, None, :1])[0][:, 0, 0]; return m, ((m[:, :2] - c[who[i], 0, 0, :2]) ** 2).sum(-1)
+        i = (at(torch.arange(len(who), device=P.device), 0)[1] < (PUCK_R + MAG + .015) ** 2).nonzero()[:, 0]          # touching the fingers moves a thumb away from the puck, so one that is far without them stays far
+        if len(i): m, d = at(i, 20); out[i] = (m[:, 2] < top[who[i], 0, 0]) & (d < (PUCK_R + MAG) ** 2)
+        return out
     def scaled_at(l, who, k): y = P[who, k]; g = y[:, 3:].unflatten(-1, (4, 4)); return torch.cat([y[:, :3] * l[:, :1], torch.cat([g[..., :3] * l[:, 1:, None], g[..., 3:]], -1).flatten(-2)], -1)
     l = torch.ones(B, T, 5, device=P.device, dtype=P.dtype); done = torch.zeros_like(l, dtype=torch.bool)
     for n in range(N + 1):
-        h = f_hits(torch.full_like(l, n / N)) & ~done[..., 1:]; l[..., 1:] = torch.where(h, torch.full_like(l[..., 1:], max(0, n - 1) / N), l[..., 1:]); done[..., 1:] |= h
+        h = f_hits(torch.full_like(sy, n / N)) & ~done[..., 1:]; l[..., 1:] = torch.where(h, torch.full_like(l[..., 1:], max(0, n - 1) / N), l[..., 1:]); done[..., 1:] |= h
     who, k = torch.meshgrid(torch.arange(B, device=P.device), torch.arange(T, device=P.device), indexing='ij'); who, k = who.reshape(-1), k.reshape(-1); far = P[who, k, 0] > 12; who, k = who[far], k[far]              # a thumb held away never meets it
     for n in range(4, N + 1):                                                                    # nor in the first third of its way
         if not len(who): break
         h = t_hits(torch.full((len(who), 5), n / N, device=P.device, dtype=P.dtype), who, k); l[who[h], k[h], 0] = (n - 1) / N; done[who[h], k[h], 0] = True; who, k = who[~h], k[~h]
     d = .5 / N
     while d > .004:
-        up = torch.where(done, (l + d).clamp(max=1), l); h = torch.zeros_like(done); h[..., 1:] = f_hits(up); who, k = done[..., 0].nonzero(as_tuple=True)
+        up = torch.where(done, (l + d).clamp(max=1), l); h = torch.zeros_like(done); h[..., 1:] = f_hits(up[..., 1:]); who, k = done[..., 0].nonzero(as_tuple=True)
         if len(who): h[who, k, 0] = t_hits(up[who, k], who, k)
         l = torch.where(done & ~h, up, l); d /= 2
     return scaled(l)
