@@ -4,8 +4,8 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { FirstPaint, viewForPath } from './shared/FirstPaint';
 import { collectStyles } from './shared/styled';
-import type { AddBookInput, Availability, BookCopy, BorrowRequest, ReadingState, ShippingAddress, UserBookState } from './shared/types';
-import { addBook, listBooks, listBorrowRequests, listDiscovery, removeBook, requestBook, updateBook, updateBorrowRequest } from './lib/store';
+import type { AddBookInput, Availability, BookCopy, BorrowRequest, HomeView, ReadingState, ShippingAddress, UserBookState } from './shared/types';
+import { addBook, listBooks, listBorrowRequests, listDiscovery, listLoans, markLoanRead, removeBook, requestBook, sendLoanMessage, setDueDate, updateBook, updateBorrowRequest } from './lib/store';
 import { lookupIsbn } from './lib/isbn';
 import { SIMULATED_TRACKING, configureShipping, getShippingAddress, listShipments, purchaseTestLabel, quoteRequestShipping, saveShippingAddress, shippingStatus, trackShipment } from './lib/shipping';
 import type { SimulatedTracking } from './lib/shipping';
@@ -54,6 +54,7 @@ const availabilities: Availability[] = ['private', 'ask', 'lend', 'pass'];
 const requestTransitions: BorrowRequest['status'][] = ['accepted', 'declined', 'cancelled', 'shipped', 'delivered', 'returned', 'completed'];
 
 const TOOLS = [
+  { name: 'home', kind: 'read', description: 'Everything the caller’s own page shows, in one call: their books, loans (with the other reader, messages and return date), profile, reading list, notices, and books to browse.', inputSchema: { type: 'object', properties: {} } },
   { name: 'list_books', kind: 'read', description: 'List the authenticated caller’s physical book copies.', inputSchema: { type: 'object', properties: {} } },
   { name: 'browse_available', kind: 'read', description: 'Browse copies readers have made available to ask for, borrow, or pass on.', inputSchema: { type: 'object', properties: { limit: { type: 'number' } } } },
   { name: 'list_borrow_requests', kind: 'read', description: 'List the authenticated caller’s incoming and outgoing borrow requests.', inputSchema: { type: 'object', properties: {} } },
@@ -71,7 +72,10 @@ const TOOLS = [
   { name: 'update_copy', kind: 'act', description: 'Change a copy’s reading state, availability, condition, note, or edition metadata.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, genres: { type: 'array', items: { type: 'string' } }, readingState: { type: 'string', enum: readingStates }, availability: { type: 'string', enum: availabilities }, condition: { type: 'string', enum: ['new', 'very-good', 'good', 'fair'] }, note: { type: 'string' } }, required: ['id'] } },
   { name: 'remove_copy', kind: 'act', description: 'Remove one copy from the authenticated caller’s shelf.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'request_book', kind: 'act', description: 'Ask the owner to borrow or receive an available copy.', inputSchema: { type: 'object', properties: { copyId: { type: 'string' }, deliveryMethod: { type: 'string', enum: ['local', 'post'] }, message: { type: 'string' } }, required: ['copyId'] } },
-  { name: 'update_borrow_request', kind: 'act', description: 'Move a borrow request along: accept, decline, cancel, or mark it shipped, delivered, returned or completed.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, status: { type: 'string', enum: requestTransitions } }, required: ['requestId', 'status'] } },
+  { name: 'update_borrow_request', kind: 'act', description: 'Move a borrow request along: accept, decline, cancel, or mark it shipped, delivered (also: handed over in person), returned or completed. The owner completes a loan when the book is home.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, status: { type: 'string', enum: requestTransitions } }, required: ['requestId', 'status'] } },
+  { name: 'send_loan_message', kind: 'act', description: 'Send a message to the other reader on an open request, for example to arrange a handover.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, text: { type: 'string', maxLength: 500 } }, required: ['requestId', 'text'] } },
+  { name: 'mark_loan_read', kind: 'act', description: 'Mark the messages on one request as seen by the caller.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' } }, required: ['requestId'] } },
+  { name: 'set_due_date', kind: 'act', description: 'Owner only: set the day a lent book should come back (YYYY-MM-DD), or clear it with an empty string.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, dueAt: { type: 'string' } }, required: ['requestId', 'dueAt'] } },
   { name: 'configure_shipping', kind: 'act', description: 'Cell-owner-only, write-only configuration of a Shippo test or live token.', inputSchema: { type: 'object', properties: { token: { type: 'string' } }, required: ['token'] } },
   { name: 'set_shipping_address', kind: 'act', description: 'Save the authenticated caller’s private UK postal address in their cell partition.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, street1: { type: 'string' }, street2: { type: 'string' }, city: { type: 'string' }, postcode: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } }, required: ['name', 'street1', 'city', 'postcode'] } },
   { name: 'quote_shipping', kind: 'act', description: 'Get live UK postage rates for a postal request using both readers’ private saved addresses. `direction: return` quotes the journey home.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, parcel: { type: 'string', enum: ['single-book', 'book-box'] }, direction: { type: 'string', enum: ['outbound', 'return'] } }, required: ['requestId'] } },
@@ -103,6 +107,13 @@ function validAdd(args: Args): AddBookInput {
 }
 
 async function tool(name: string, caller: string, args: Args): Promise<unknown> {
+  if (name === 'home') {
+    const [books, loans, social, userBooks, notifications, browse] = await Promise.all([listBooks(caller), listLoans(caller), socialGraph(caller), listUserBooks(caller), listNotifications(caller), browseFor(caller)]);
+    return { books, loans, social, userBooks, notifications, browse } satisfies HomeView;
+  }
+  if (name === 'send_loan_message') return { request: await sendLoanMessage(caller, String(args.requestId ?? ''), String(args.text ?? '')) };
+  if (name === 'mark_loan_read') return { request: await markLoanRead(caller, String(args.requestId ?? '')) };
+  if (name === 'set_due_date') return { request: await setDueDate(caller, String(args.requestId ?? ''), String(args.dueAt ?? '')) };
   if (name === 'list_books') { const books = await listBooks(caller); return { books, count: books.length }; }
   if (name === 'browse_available') { const books = await listDiscovery(typeof args.limit === 'number' ? args.limit : 60); return { books, count: books.length }; }
   if (name === 'list_borrow_requests') return await listBorrowRequests(caller);
@@ -181,7 +192,7 @@ export const handler = async (event: Event) => {
       if (match && method === 'DELETE') return response(200, await tool('remove_copy', caller, { id: match[1] }));
       return response(404, { error: `no API route for ${method} ${path}` });
     }
-    if (method === 'GET' && (path === '/' || path === '' || path === '/readers' || path.startsWith('/book/') || path.startsWith('/reader/'))) {
+    if (method === 'GET' && (path === '/' || path === '' || path === '/shelf' || path === '/readers' || path.startsWith('/book/') || path.startsWith('/reader/'))) {
       return response(200, renderPage(path || '/'), 'text/html; charset=utf-8');
     }
     return response(404, { error: `no route for ${method} ${path}` });

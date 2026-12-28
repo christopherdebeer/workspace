@@ -34,6 +34,7 @@ export type ShelvedView = 'discover' | 'shelf' | 'readers';
 
 /** The view a path lands on, resolved the same way on both sides of the wire. */
 export function viewForPath(pathname: string): ShelvedView {
+  if (pathname === '/shelf') return 'shelf';
   if (pathname === '/readers' || pathname.startsWith('/reader')) return 'readers';
   return 'discover';
 }

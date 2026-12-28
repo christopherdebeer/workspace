@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
-import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan } from '../shared/types';
+import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan, LoanView } from '../shared/types';
+import { isOpen, stepsFrom, type Side } from '../shared/loans';
 import { ensureProfile, notifyAvailability, ensureWork, setUserBook, workIdFor } from './social';
 
 const TABLE = process.env.TABLE_NAME ?? '';
@@ -139,69 +140,109 @@ export async function requestBook(caller: string, copyId: string, deliveryMethod
   const ownerId = publicCopy.Item?.ownerId as string | undefined;
   if (!book || !ownerId) throw Object.assign(new Error('This book is no longer available.'), { statusCode: 404 });
   if (ownerId === caller) throw Object.assign(new Error('This is your own copy.'), { statusCode: 400 });
+  const [incomingKey, sentKey] = [{ pk: userPk(ownerId), sk: `REQUEST#${copyId}#${caller}` }, { pk: userPk(caller), sk: `SENT#${copyId}#${ownerId}` }];
+  const previous = (await ddb.send(new GetCommand({ TableName: TABLE, Key: incomingKey }))).Item?.value as BorrowRequest | undefined;
+  // One live request per reader per copy: asking again must not wipe out the
+  // first one, still less one that has since been accepted.
+  if (previous && isOpen(previous.status)) throw Object.assign(new Error('You have already asked for this book.'), { statusCode: 409 });
   const stamp = new Date().toISOString();
-  const request: BorrowRequest = { id: randomUUID(), copyId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', deliveryMethod, message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
-  await ddb.send(new TransactWriteCommand({ TransactItems: [
-    { Put: { TableName: TABLE, Item: { pk: userPk(ownerId), sk: `REQUEST#${copyId}#${caller}`, entity: 'borrow-request', value: request } } },
-    { Put: { TableName: TABLE, Item: { pk: userPk(caller), sk: `SENT#${copyId}#${ownerId}`, entity: 'borrow-request-sent', value: request } } },
-  ] }));
+  const request: BorrowRequest = { id: randomUUID(), copyId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', deliveryMethod, kind: book.availability === 'pass' ? 'pass' : 'lend', message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
+  await commit([
+    { Put: { TableName: TABLE, Item: { ...incomingKey, entity: 'borrow-request', value: request }, ...(previous ? sameRequest(previous) : { ConditionExpression: 'attribute_not_exists(pk)' }) } },
+    { Put: { TableName: TABLE, Item: { ...sentKey, entity: 'borrow-request-sent', value: request } } },
+  ], 'You have already asked for this book.');
   return request;
 }
 
-/**
- * Who may move a request where.
- *
- * There used to be no way OUT of `accepted`: the owner could accept and then
- * the request sat there permanently, the copy never left the discover index,
- * and a posted book was indistinguishable from one still on the shelf. Each
- * entry is `from -> [to, who]`, because most of these are only sensible from
- * one side — the owner says it is on its way, the borrower says it arrived.
- */
-export const TRANSITIONS: Record<string, Array<{ to: BorrowRequest['status']; by: 'owner' | 'requester' | 'either' }>> = {
-  pending: [
-    { to: 'accepted', by: 'owner' },
-    { to: 'declined', by: 'owner' },
-    { to: 'cancelled', by: 'requester' },
-  ],
-  // Still recallable until it moves: plans change, and a copy stuck reserved
-  // forever because someone went quiet is worse than an ungraceful cancel.
-  accepted: [
-    { to: 'shipped', by: 'owner' },
-    { to: 'cancelled', by: 'either' },
-  ],
-  shipped: [{ to: 'delivered', by: 'requester' }],
-  // A lend goes back; a pass is done when it lands. Which of these is offered
-  // depends on the copy's kind, enforced below rather than here.
-  delivered: [
-    { to: 'returned', by: 'either' },
-    { to: 'completed', by: 'either' },
-  ],
-  returned: [{ to: 'completed', by: 'either' }],
-};
+/** True only while a request is exactly the one we read. */
+const sameRequest = (request: BorrowRequest) => ({
+  ConditionExpression: '#v.#id = :id AND #v.#updatedAt = :seen',
+  ExpressionAttributeNames: { '#v': 'value', '#id': 'id', '#updatedAt': 'updatedAt' },
+  ExpressionAttributeValues: { ':id': request.id, ':seen': request.updatedAt },
+});
 
-export async function updateBorrowRequest(caller: string, requestId: string, status: BorrowRequest['status']): Promise<BorrowRequest> {
-  const lists = await listBorrowRequests(caller);
-  const current = [...lists.incoming, ...lists.outgoing].find((request) => request.id === requestId);
-  if (!current) throw Object.assign(new Error('request not found'), { statusCode: 404 });
-  const isOwner = current.ownerId === caller;
-  const move = (TRANSITIONS[current.status] ?? []).find((t) => t.to === status);
-  if (!move) throw Object.assign(new Error(`a ${current.status} request cannot become ${status}`), { statusCode: 400 });
-  if (move.by !== 'either' && (move.by === 'owner') !== isOwner) {
-    throw Object.assign(new Error(move.by === 'owner' ? 'only the owner can do that' : 'only the borrower can do that'), { statusCode: 403 });
+/**
+ * Change a request on both readers' sides at once.
+ *
+ * Each side holds a whole copy, so two readers acting together (a message
+ * crossing an accept) could overwrite one another. The write only lands on the
+ * version it was based on; if that has moved, read again and re-decide.
+ */
+async function changeRequest(caller: string, requestId: string, change: (current: BorrowRequest, side: Side, stamp: string) => Promise<{ patch: Partial<BorrowRequest>; items?: TransactItems }>): Promise<BorrowRequest> {
+  for (let attempt = 1; ; attempt++) {
+    const lists = await listBorrowRequests(caller);
+    const current = [...lists.incoming, ...lists.outgoing].find((request) => request.id === requestId);
+    if (!current) throw Object.assign(new Error('request not found'), { statusCode: 404 });
+    const stamp = new Date(Math.max(Date.now(), Date.parse(current.updatedAt) + 1)).toISOString();
+    const { patch, items = [] } = await change(current, current.ownerId === caller ? 'owner' : 'requester', stamp);
+    const next: BorrowRequest = { ...current, ...patch, updatedAt: stamp };
+    try {
+      await commit([
+        { Put: { TableName: TABLE, Item: { pk: userPk(current.ownerId), sk: `REQUEST#${current.copyId}#${current.requesterId}`, entity: 'borrow-request', value: next }, ...sameRequest(current) } },
+        { Put: { TableName: TABLE, Item: { pk: userPk(current.requesterId), sk: `SENT#${current.copyId}#${current.ownerId}`, entity: 'borrow-request-sent', value: next } } },
+        ...items,
+      ], 'This book or request just changed. Refresh and try again.');
+      return next;
+    } catch (err) {
+      if ((err as { statusCode?: number }).statusCode !== 409 || attempt === 3) throw err;
+    }
   }
-  const next: BorrowRequest = { ...current, status, updatedAt: new Date().toISOString() };
-  // Still the same request, still in the state this move starts from.
-  const guard = {
-    ConditionExpression: '#v.#id = :id AND #v.#status = :from',
-    ExpressionAttributeNames: { '#v': 'value', '#id': 'id', '#status': 'status' },
-    ExpressionAttributeValues: { ':id': current.id, ':from': current.status },
+}
+
+const refuse = (message: string, statusCode = 400): Error => Object.assign(new Error(message), { statusCode });
+
+/** Who may move a request where is in shared/loans.ts; this applies it. */
+export function updateBorrowRequest(caller: string, requestId: string, status: BorrowRequest['status']): Promise<BorrowRequest> {
+  return changeRequest(caller, requestId, async (current, side, stamp) => {
+    const copy = await ownedCopy(current.ownerId, current.copyId);
+    // Fixed when the loan starts: changing the book's availability midway must
+    // not turn a loan into a gift.
+    const kind: Loan['kind'] = copy?.loan?.requestId === current.id ? copy.loan.kind
+      : current.status === 'pending' && copy ? (copy.availability === 'pass' ? 'pass' : 'lend')
+        : current.kind ?? 'lend';
+    const steps = stepsFrom(current.status, kind).filter((step) => step.to === status);
+    if (!steps.length) throw refuse(`a ${current.status} request cannot become ${status}`);
+    if (!steps.some((step) => step.by === 'either' || step.by === side)) throw refuse(steps[0].by === 'owner' ? 'only the owner can do that' : 'only the borrower can do that', 403);
+    const next: BorrowRequest = { ...current, status, kind, updatedAt: stamp };
+    return { patch: { status, kind }, items: await loanWrites(next, kind, copy) };
+  });
+}
+
+export function sendLoanMessage(caller: string, requestId: string, raw: string): Promise<BorrowRequest> {
+  const text = raw.trim().slice(0, 500);
+  if (!text) throw refuse('a message is required');
+  return changeRequest(caller, requestId, async (current, side, stamp) => {
+    if (!isOpen(current.status)) throw refuse('This request is finished, so it can’t take new messages.', 409);
+    // Both copies are one item each; the cap keeps them far below its limit.
+    if ((current.messages ?? []).length >= 100) throw refuse('This conversation is full.', 409);
+    return { patch: { messages: [...(current.messages ?? []), { from: side, text, at: stamp }], seen: { ...current.seen, [side]: stamp } } };
+  });
+}
+
+export function markLoanRead(caller: string, requestId: string): Promise<BorrowRequest> {
+  return changeRequest(caller, requestId, async (current, side, stamp) => ({ patch: { seen: { ...current.seen, [side]: stamp } } }));
+}
+
+/** An empty date clears it. */
+export function setDueDate(caller: string, requestId: string, dueAt: string): Promise<BorrowRequest> {
+  if (dueAt && (!/^\d{4}-\d{2}-\d{2}$/.test(dueAt) || Number.isNaN(Date.parse(dueAt)))) throw refuse('a date like 2027-01-31 is required');
+  return changeRequest(caller, requestId, async (current, side) => {
+    if (side !== 'owner') throw refuse('only the owner can do that', 403);
+    if (current.kind === 'pass' || !['accepted', 'shipped', 'delivered'].includes(current.status)) throw refuse('Only a book on loan can have a return date.', 409);
+    return { patch: { dueAt: dueAt || undefined } };
+  });
+}
+
+/** The caller's requests, each with who the other reader is. */
+export async function listLoans(caller: string): Promise<LoanView[]> {
+  const { incoming, outgoing } = await listBorrowRequests(caller);
+  const people = new Map(await Promise.all([...new Set([...incoming.map((r) => r.requesterId), ...outgoing.map((r) => r.ownerId)])].map(async (account) => [account, await ensureProfile(account)] as const)));
+  const view = (request: BorrowRequest, side: Side): LoanView => {
+    const account = side === 'owner' ? request.requesterId : request.ownerId;
+    const profile = people.get(account)!;
+    return { ...request, side, other: { account, profileId: profile.id, name: profile.displayName, location: profile.location } };
   };
-  await commit([
-    { Put: { TableName: TABLE, Item: { pk: userPk(current.ownerId), sk: `REQUEST#${current.copyId}#${current.requesterId}`, entity: 'borrow-request', value: next }, ...guard } },
-    { Put: { TableName: TABLE, Item: { pk: userPk(current.requesterId), sk: `SENT#${current.copyId}#${current.ownerId}`, entity: 'borrow-request-sent', value: next } } },
-    ...await loanWrites(next),
-  ], 'This book or request just changed. Refresh and try again.');
-  return next;
+  return [...incoming.map((r) => view(r, 'owner')), ...outgoing.map((r) => view(r, 'requester'))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 /**
@@ -212,8 +253,7 @@ export async function updateBorrowRequest(caller: string, requestId: string, sta
  * on offer while the first reader still had it. So a copy's loan now belongs to
  * exactly one request, and no other request can replace or clear it.
  */
-async function loanWrites(request: BorrowRequest): Promise<TransactItems> {
-  const copy = await ownedCopy(request.ownerId, request.copyId);
+async function loanWrites(request: BorrowRequest, kind: Loan['kind'], copy: BookCopy | null): Promise<TransactItems> {
   const accepting = request.status === 'accepted';
   if (!copy) {
     if (accepting) throw Object.assign(new Error('This book is no longer on your shelf.'), { statusCode: 404 });
@@ -223,9 +263,6 @@ async function loanWrites(request: BorrowRequest): Promise<TransactItems> {
     if (accepting) throw Object.assign(new Error('This book is already promised to another reader.'), { statusCode: 409 });
     return [];
   }
-  // Fixed when the loan starts: changing the book's availability midway must
-  // not turn a loan into a gift.
-  const kind: Loan['kind'] = copy.loan?.kind ?? (copy.availability === 'pass' ? 'pass' : 'lend');
   const put = async (loan?: Loan): Promise<TransactItems> => {
     const next: BookCopy = { ...copy, updatedAt: request.updatedAt };
     if (loan) next.loan = loan; else delete next.loan;

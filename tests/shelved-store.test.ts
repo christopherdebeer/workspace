@@ -50,8 +50,9 @@ jest.mock('@aws-sdk/lib-dynamodb', () => {
   };
 });
 
-import { addBook, getBook, listBooks, listDiscovery, putEdition, removeBook, requestBook, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
+import { addBook, getBook, listBooks, listDiscovery, listLoans, markLoanRead, putEdition, removeBook, requestBook, sendLoanMessage, setDueDate, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
 import { getProfile, getPublicBook, listUserBooks, profileIdFor, setUserBook, upsertWork } from '../cells/shelved/lib/social';
+import { conversation, hasUnread, isOpen, needs, stepsFor } from '../cells/shelved/shared/loans';
 
 const emma = { isbn: '9780141439518', title: 'Emma', authors: ['Jane Austen'] };
 const offered = async (id: string) => (await listDiscovery()).some((b) => b.id === id);
@@ -166,5 +167,85 @@ describe('removing a book', () => {
     await removeBook('owner', copy.id);
     await expect(updateBorrowRequest('owner', first.id, 'accepted')).rejects.toMatchObject({ statusCode: 404 });
     expect((await updateBorrowRequest('owner', second.id, 'declined')).status).toBe('declined');
+  });
+});
+
+describe('a loan between two readers, in person', () => {
+  const today = '2027-01-10';
+  const viewOf = async (who: string, id: string) => (await listLoans(who)).find((l) => l.id === id)!;
+  /** Only ever take a step the page would have offered. */
+  const press = async (who: string, id: string, to: any) => {
+    const loan = await viewOf(who, id);
+    expect(stepsFor(loan, loan.side)).toContain(to);
+    return updateBorrowRequest(who, id, to);
+  };
+  it('goes from asking to home again using only the buttons offered', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    const { id } = await requestBook('ann', copy.id, 'local', 'I’m at the school gate on Fridays');
+    expect(await viewOf('owner', id)).toMatchObject({ side: 'owner', other: { account: 'ann', name: 'A reader' }, message: expect.stringContaining('school gate') });
+    expect(needs(await viewOf('owner', id), 'owner', today)).toBe(true);
+    expect(needs(await viewOf('ann', id), 'requester', today)).toBe(false);
+    await press('owner', id, 'accepted');
+    expect(stepsFor(await viewOf('owner', id), 'owner')).not.toContain('shipped');
+    await setDueDate('owner', id, '2027-01-09');
+    await press('ann', id, 'delivered');
+    expect((await getBook('owner', copy.id))!.loan!.status).toBe('held');
+    expect(needs(await viewOf('ann', id), 'requester', today)).toBe(true); // overdue
+    // The borrower cannot put someone else's book back on offer.
+    await expect(updateBorrowRequest('ann', id, 'completed')).rejects.toMatchObject({ statusCode: 403 });
+    await press('ann', id, 'returned');
+    expect(await offered(copy.id)).toBe(false);
+    await press('owner', id, 'completed');
+    expect(await offered(copy.id)).toBe(true);
+    expect((await requestBook('ann', copy.id)).status).toBe('pending'); // may ask again
+  });
+  it('gives a passed-on book to its new reader at the handover', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'pass' });
+    const { id } = await requestBook('ann', copy.id);
+    await press('owner', id, 'accepted');
+    expect(stepsFor(await viewOf('ann', id), 'requester')).toEqual(['completed', 'cancelled']);
+    await press('owner', id, 'completed');
+    expect(await listBooks('ann')).toMatchObject([{ id: copy.id }]);
+    expect(await listBooks('owner')).toEqual([]);
+  });
+  it('always leaves someone a way forward', async () => {
+    for (const status of ['pending', 'accepted', 'shipped', 'delivered', 'returned'] as const) for (const kind of ['lend', 'pass'] as const) for (const deliveryMethod of ['local', 'post'] as const) {
+      if (status === 'returned' && kind === 'pass') continue;
+      const r = { status, kind, deliveryMethod } as any;
+      expect([...stepsFor(r, 'owner'), ...stepsFor(r, 'requester')].filter((s) => s !== 'cancelled')).not.toEqual([]);
+    }
+  });
+  it('carries messages both ways, and knows which are unread', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    const { id } = await requestBook('ann', copy.id);
+    await sendLoanMessage('owner', id, ' Friday? ');
+    const ann = await viewOf('ann', id);
+    expect(conversation(ann)).toMatchObject([{ from: 'owner', text: 'Friday?' }]);
+    expect([hasUnread(ann, 'requester'), hasUnread(await viewOf('owner', id), 'owner')]).toEqual([true, false]);
+    await markLoanRead('ann', id);
+    expect(hasUnread(await viewOf('ann', id), 'requester')).toBe(false);
+    await expect(sendLoanMessage('mallory', id, 'hi')).rejects.toMatchObject({ statusCode: 404 });
+    await updateBorrowRequest('ann', id, 'cancelled');
+    await expect(sendLoanMessage('owner', id, 'hi')).rejects.toMatchObject({ statusCode: 409 });
+  });
+  it('keeps a message that crosses an accept', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    const { id } = await requestBook('ann', copy.id);
+    raced = () => { for (const key of [`USER#owner|REQUEST#${copy.id}#ann`, `USER#ann|SENT#${copy.id}#owner`]) { const row = table.get(key)! as any; table.set(key, { ...row, value: { ...row.value, updatedAt: '2027-01-01T00:00:00.000Z', messages: [{ from: 'requester', text: 'Any day', at: 'x' }] } }); } };
+    expect(await updateBorrowRequest('owner', id, 'accepted')).toMatchObject({ status: 'accepted', messages: [{ text: 'Any day' }] });
+  });
+  it('does not let asking twice wipe the first request', async () => {
+    const { copy, first } = await twoAsk();
+    await expect(requestBook('ann', copy.id)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('already asked') });
+    raced = () => { const key = `USER#owner|REQUEST#${copy.id}#cat`; table.set(key, { pk: 'USER#owner', sk: `REQUEST#${copy.id}#cat`, value: { id: 'x', status: 'accepted' } }); };
+    await expect(requestBook('cat', copy.id)).rejects.toMatchObject({ statusCode: 409 });
+    expect(isOpen((await viewOf('ann', first.id)).status)).toBe(true);
+  });
+  it('lets only the owner set a sensible return date', async () => {
+    const { first } = await twoAsk();
+    await updateBorrowRequest('owner', first.id, 'accepted');
+    await expect(setDueDate('ann', first.id, '2027-02-01')).rejects.toMatchObject({ statusCode: 403 });
+    expect(() => setDueDate('owner', first.id, 'soon')).toThrow('a date like');
+    expect((await setDueDate('owner', first.id, '2027-02-01')).dueAt).toBe('2027-02-01');
   });
 });

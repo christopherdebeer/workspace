@@ -9,24 +9,17 @@ const Row = styled(Panel)`
   grid-template-columns: repeat(4, 1fr);
   overflow: hidden;
   margin-bottom: 18px;
-  @media (max-width: 620px) { grid-template-columns: repeat(2, 1fr); }
 `;
 const Stat = styled.div`
-  padding: 16px 18px;
+  padding: 12px;
   border-right: 1px solid ${theme.line};
   &:last-child { border-right: 0; }
-  @media (max-width: 620px) {
-    &:nth-child(2) { border-right: 0; }
-    &:nth-child(-n+2) { border-bottom: 1px solid ${theme.line}; }
-  }
 `;
 const Value = styled.div`font: 500 26px/1 ${theme.serif};`;
 const Label = styled.div`
   margin-top: 5px;
   color: ${theme.quiet};
-  font-size: 11px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font-size: 12px;
 `;
 
 export function ShelfStats({ books }: { books: BookCopy[] }): React.JSX.Element {

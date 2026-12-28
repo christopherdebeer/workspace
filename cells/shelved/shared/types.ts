@@ -121,6 +121,29 @@ export interface PublicBookView {
   userBook?: UserBook;
 }
 
+export interface LoanMessage {
+  from: 'owner' | 'requester';
+  text: string;
+  at: string;
+}
+
+/** A request as one of its two readers sees it. */
+export interface LoanView extends BorrowRequest {
+  side: 'owner' | 'requester';
+  /** The other reader. `account` is their parc.land sign-in, which unlike a
+   *  display name nobody else can take. */
+  other: { account: string; profileId: string; name: string; location?: string };
+}
+
+export interface HomeView {
+  books: BookCopy[];
+  loans: LoanView[];
+  social: SocialGraph;
+  userBooks: UserBook[];
+  notifications: AvailabilityNotification[];
+  browse: DiscoverCopy[];
+}
+
 export interface BorrowRequest {
   id: string;
   copyId: string;
@@ -136,7 +159,15 @@ export interface BorrowRequest {
    */
   status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'shipped' | 'delivered' | 'returned' | 'completed';
   deliveryMethod: 'local' | 'post';
+  /** Expected back, or theirs to keep. Settled when the owner accepts. */
+  kind?: Loan['kind'];
+  /** The note sent with the request. Anything said after it is in `messages`. */
   message?: string;
+  messages?: LoanMessage[];
+  /** When each reader last looked, so an unread message can be pointed out. */
+  seen?: { owner?: string; requester?: string };
+  /** The day the owner would like it back, YYYY-MM-DD. */
+  dueAt?: string;
   createdAt: string;
   updatedAt: string;
 }
