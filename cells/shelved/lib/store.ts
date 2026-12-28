@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan } from '../shared/types';
-import { ensureProfile, notifyAvailability, setUserBook, upsertWork, workIdFor } from './social';
+import { ensureProfile, notifyAvailability, ensureWork, setUserBook, workIdFor } from './social';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
@@ -26,17 +26,6 @@ async function ownedCopy(ownerId: string, copyId: string): Promise<BookCopy | nu
   return (row.Item?.value as BookCopy | undefined) ?? null;
 }
 
-/** Re-persist a copy with its loan set or cleared, which moves it in/out of discovery. */
-async function setLoan(ownerId: string, copyId: string, loan: Loan | undefined): Promise<void> {
-  const copy = await ownedCopy(ownerId, copyId);
-  if (!copy) return; // the copy was removed underneath the request; nothing to reserve
-  const next: BookCopy = { ...copy, updatedAt: new Date().toISOString() };
-  if (loan) next.loan = loan; else delete next.loan;
-  // `announceAvailability` false: coming back from a loan is not a new arrival,
-  // and notifying every watcher each time a book is returned would be noise.
-  await persist(next, false);
-}
-
 function discovery(copy: BookCopy, shelfLabel?: string): DiscoverCopy {
   const shelfId = createHash('sha256').update(copy.ownerId).digest('hex').slice(0, 12);
   return {
@@ -57,21 +46,45 @@ function discovery(copy: BookCopy, shelfLabel?: string): DiscoverCopy {
   };
 }
 
-async function persist(input: BookCopy, announceAvailability = false): Promise<BookCopy> {
-  const [work, profile] = await Promise.all([upsertWork(input), ensureProfile(input.ownerId)]);
+type TransactItems = NonNullable<TransactWriteCommandInput['TransactItems']>;
+
+/**
+ * Commit together or not at all. A failed condition means someone else moved
+ * first, which the reader can act on, so it is a 409 and not a crash.
+ */
+async function commit(items: TransactItems, conflict: string): Promise<void> {
+  try { await ddb.send(new TransactWriteCommand({ TransactItems: items })); }
+  catch (err) {
+    if ((err as Error).name === 'TransactionCanceledException') throw Object.assign(new Error(conflict), { statusCode: 409 });
+    throw err;
+  }
+}
+
+/** True only while the copy is exactly the one we read, so a stale edit cannot erase a loan. */
+const unchanged = (copy: BookCopy) => ({
+  ConditionExpression: '#v.#updatedAt = :seen',
+  ExpressionAttributeNames: { '#v': 'value', '#updatedAt': 'updatedAt' },
+  ExpressionAttributeValues: { ':seen': copy.updatedAt },
+});
+
+/** A copy's rows: the owner's own, plus the two public indexes it is in or out of. */
+async function copyWrites(input: BookCopy, replacing?: BookCopy): Promise<{ copy: BookCopy; publicCopy: DiscoverCopy; items: TransactItems }> {
+  const [work, profile] = await Promise.all([ensureWork(input, input.workId ?? (await getEdition(input.isbn))?.workId), ensureProfile(input.ownerId)]);
   const copy: BookCopy = { ...input, workId: work.id };
   const publicCopy = discovery(copy, `${profile.displayName}’s shelf`);
-  const publicAction = isPublic(copy)
-    ? { Put: { TableName: TABLE, Item: { pk: 'DISCOVER', sk: copySk(copy.id), entity: 'discover-copy', ownerId: copy.ownerId, value: publicCopy } } }
-    : { Delete: { TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(copy.id) } } };
-  const workCopyAction = isPublic(copy)
-    ? { Put: { TableName: TABLE, Item: { pk: `WORK#${work.id}`, sk: copySk(copy.id), entity: 'work-copy', ownerId: copy.ownerId, value: publicCopy } } }
-    : { Delete: { TableName: TABLE, Key: { pk: `WORK#${work.id}`, sk: copySk(copy.id) } } };
-  await ddb.send(new TransactWriteCommand({ TransactItems: [
-    { Put: { TableName: TABLE, Item: { pk: userPk(copy.ownerId), sk: copySk(copy.id), entity: 'copy', isbn: copy.isbn, value: copy } } },
-    publicAction,
-    workCopyAction,
-  ] }));
+  const index = (pk: string, entity: string) => isPublic(copy)
+    ? { Put: { TableName: TABLE, Item: { pk, sk: copySk(copy.id), entity, ownerId: copy.ownerId, value: publicCopy } } }
+    : { Delete: { TableName: TABLE, Key: { pk, sk: copySk(copy.id) } } };
+  return { copy, publicCopy, items: [
+    { Put: { TableName: TABLE, Item: { pk: userPk(copy.ownerId), sk: copySk(copy.id), entity: 'copy', isbn: copy.isbn, value: copy }, ...(replacing ? unchanged(replacing) : {}) } },
+    index('DISCOVER', 'discover-copy'),
+    index(`WORK#${work.id}`, 'work-copy'),
+  ] };
+}
+
+async function persist(input: BookCopy, announceAvailability = false, replacing?: BookCopy): Promise<BookCopy> {
+  const { copy, publicCopy, items } = await copyWrites(input, replacing);
+  await commit(items, 'This book changed while you were editing it. Please try again.');
   if (announceAvailability && isPublic(copy)) await notifyAvailability(publicCopy);
   return copy;
 }
@@ -103,7 +116,7 @@ export async function updateBook(caller: string, id: string, patch: Partial<Book
   const current = await getBook(caller, id);
   if (!current) return null;
   const next: BookCopy = { ...current, ...patch, id: current.id, ownerId: caller, addedAt: current.addedAt, updatedAt: new Date().toISOString() };
-  const stored = await persist(next, !isPublic(current) && isPublic(next));
+  const stored = await persist(next, !isPublic(current) && isPublic(next), current);
   if (patch.readingState && patch.readingState !== 'unread') await setUserBook(caller, stored.workId!, patch.readingState === 'want' ? 'want' : patch.readingState);
   return stored;
 }
@@ -111,11 +124,12 @@ export async function updateBook(caller: string, id: string, patch: Partial<Book
 export async function removeBook(caller: string, id: string): Promise<boolean> {
   const current = await getBook(caller, id);
   if (!current) return false;
-  await ddb.send(new TransactWriteCommand({ TransactItems: [
-    { Delete: { TableName: TABLE, Key: { pk: userPk(caller), sk: copySk(id) } } },
+  if (current.loan) throw Object.assign(new Error('This book is promised or out on loan. Finish or cancel that first.'), { statusCode: 409 });
+  await commit([
+    { Delete: { TableName: TABLE, Key: { pk: userPk(caller), sk: copySk(id) }, ...unchanged(current) } },
     { Delete: { TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(id) } } },
     { Delete: { TableName: TABLE, Key: { pk: `WORK#${current.workId || workIdFor(current)}`, sk: copySk(id) } } },
-  ] }));
+  ], 'This book changed while you were removing it. Please try again.');
   return true;
 }
 
@@ -176,40 +190,59 @@ export async function updateBorrowRequest(caller: string, requestId: string, sta
     throw Object.assign(new Error(move.by === 'owner' ? 'only the owner can do that' : 'only the borrower can do that'), { statusCode: 403 });
   }
   const next: BorrowRequest = { ...current, status, updatedAt: new Date().toISOString() };
-  await ddb.send(new TransactWriteCommand({ TransactItems: [
-    { Put: { TableName: TABLE, Item: { pk: userPk(current.ownerId), sk: `REQUEST#${current.copyId}#${current.requesterId}`, entity: 'borrow-request', value: next } } },
+  // Still the same request, still in the state this move starts from.
+  const guard = {
+    ConditionExpression: '#v.#id = :id AND #v.#status = :from',
+    ExpressionAttributeNames: { '#v': 'value', '#id': 'id', '#status': 'status' },
+    ExpressionAttributeValues: { ':id': current.id, ':from': current.status },
+  };
+  await commit([
+    { Put: { TableName: TABLE, Item: { pk: userPk(current.ownerId), sk: `REQUEST#${current.copyId}#${current.requesterId}`, entity: 'borrow-request', value: next }, ...guard } },
     { Put: { TableName: TABLE, Item: { pk: userPk(current.requesterId), sk: `SENT#${current.copyId}#${current.ownerId}`, entity: 'borrow-request-sent', value: next } } },
-  ] }));
-  await applyLoanFor(next);
+    ...await loanWrites(next),
+  ], 'This book or request just changed. Refresh and try again.');
   return next;
 }
 
 /**
- * Keep the copy in step with its request.
+ * The copy's half of a request moving, committed in the SAME transaction.
  *
- * Written after the request, not inside its transaction: the two live under
- * different partition keys and a copy that lags its request by a moment is
- * recoverable, whereas a request that cannot be accepted because the copy row
- * moved is not. Worst case the copy stays reserved a beat too long.
+ * It used to follow in a second write, unconditionally: accepting two pending
+ * requests promised one book twice, and declining the second put the book back
+ * on offer while the first reader still had it. So a copy's loan now belongs to
+ * exactly one request, and no other request can replace or clear it.
  */
-async function applyLoanFor(request: BorrowRequest): Promise<void> {
+async function loanWrites(request: BorrowRequest): Promise<TransactItems> {
   const copy = await ownedCopy(request.ownerId, request.copyId);
-  if (!copy) return;
-  const kind: Loan['kind'] = copy.availability === 'pass' ? 'pass' : 'lend';
-  const base = { requestId: request.id, withId: request.requesterId, kind, since: request.updatedAt };
+  const accepting = request.status === 'accepted';
+  if (!copy) {
+    if (accepting) throw Object.assign(new Error('This book is no longer on your shelf.'), { statusCode: 404 });
+    return []; // nothing left to reserve or release; let the request finish
+  }
+  if (copy.loan && copy.loan.requestId !== request.id) {
+    if (accepting) throw Object.assign(new Error('This book is already promised to another reader.'), { statusCode: 409 });
+    return [];
+  }
+  // Fixed when the loan starts: changing the book's availability midway must
+  // not turn a loan into a gift.
+  const kind: Loan['kind'] = copy.loan?.kind ?? (copy.availability === 'pass' ? 'pass' : 'lend');
+  const put = async (loan?: Loan): Promise<TransactItems> => {
+    const next: BookCopy = { ...copy, updatedAt: request.updatedAt };
+    if (loan) next.loan = loan; else delete next.loan;
+    return (await copyWrites(next, copy)).items;
+  };
+  const held = (status: Loan['status']) => put({ requestId: request.id, withId: request.requesterId, kind, since: request.updatedAt, status });
   switch (request.status) {
-    case 'accepted': return setLoan(request.ownerId, request.copyId, { ...base, status: 'reserved' });
-    case 'shipped': return setLoan(request.ownerId, request.copyId, { ...base, status: 'in-transit' });
-    case 'delivered': return setLoan(request.ownerId, request.copyId, { ...base, status: 'held' });
-    case 'returned': return setLoan(request.ownerId, request.copyId, { ...base, status: 'returning' });
+    case 'accepted': return held('reserved');
+    case 'shipped': return held('in-transit');
+    case 'delivered': return held('held');
+    case 'returned': return held('returning');
     // Terminal, and the two kinds end differently: a lend comes back into
     // circulation, a pass has changed hands.
-    case 'completed': return kind === 'pass'
-      ? transferCopy(request)
-      : setLoan(request.ownerId, request.copyId, undefined);
+    case 'completed': return kind === 'pass' ? transferWrites(request, copy) : put();
     case 'declined':
-    case 'cancelled': return setLoan(request.ownerId, request.copyId, undefined);
-    default: return;
+    case 'cancelled': return copy.loan ? put() : [];
+    default: return [];
   }
 }
 
@@ -239,22 +272,15 @@ export async function putEdition(edition: Edition): Promise<void> {
  * looked up from the ISBN and leave the new owner re-scanning a book they are
  * holding. The copy keeps its id, so the request history still points at it.
  *
- * The new row is written BEFORE the old one is removed. Neither order is
- * atomic across two partition keys, and of the two failure modes a book that
- * briefly exists twice is recoverable while one that exists nowhere is not.
- *
  * What does not travel: the previous owner's lending intent, their private
  * note, and their reading state. Those were about them.
  */
-async function transferCopy(request: BorrowRequest): Promise<void> {
-  const copy = await ownedCopy(request.ownerId, request.copyId);
-  if (!copy) return;
-  const stamp = new Date().toISOString();
-  const moved: BookCopy = { ...copy, ownerId: request.requesterId, availability: 'private', readingState: 'unread', addedAt: stamp, updatedAt: stamp };
+async function transferWrites(request: BorrowRequest, copy: BookCopy): Promise<TransactItems> {
+  const moved: BookCopy = { ...copy, ownerId: request.requesterId, availability: 'private', readingState: 'unread', addedAt: request.updatedAt, updatedAt: request.updatedAt };
   delete moved.loan;
   delete moved.note;
-  await persist(moved, false);
-  await ddb.send(new TransactWriteCommand({ TransactItems: [
-    { Delete: { TableName: TABLE, Key: { pk: userPk(request.ownerId), sk: copySk(request.copyId) } } },
-  ] }));
+  return [
+    ...(await copyWrites(moved)).items,
+    { Delete: { TableName: TABLE, Key: { pk: userPk(request.ownerId), sk: copySk(request.copyId) }, ...unchanged(copy) } },
+  ];
 }

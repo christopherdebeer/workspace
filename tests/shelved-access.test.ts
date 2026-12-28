@@ -7,6 +7,9 @@ describe('what shelved tells a reader whose call failed', () => {
   ])('explains a refusal: %s', (message) => {
     expect(explainFailure(new Error(message))).toContain('doesn’t have access to Shelved');
   });
+  it('keeps the cell’s own sentence and drops the gateway framing', () => {
+    expect(explainFailure(new Error('x returned an error: Cell tool "remove_copy" failed (status 409): This book is out.'))).toBe('This book is out.');
+  });
   it('passes any other error through', () => {
     expect(explainFailure(new Error('title is required'))).toBe('title is required');
   });

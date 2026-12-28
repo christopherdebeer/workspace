@@ -10,6 +10,8 @@ const userPk = (caller: string): string => `USER#${caller}`;
 export const profileIdFor = (caller: string): string => createHash('sha256').update(caller).digest('hex').slice(0, 12);
 export const workIdFor = (edition: Pick<Edition, 'title' | 'authors'>): string => `w_${createHash('sha256').update(`${edition.title.trim().toLowerCase()}|${(edition.authors[0] ?? '').trim().toLowerCase()}`).digest('hex').slice(0, 16)}`;
 
+/** Write the shared catalogue entry. For catalogue lookups ONLY: everyone sees
+ *  a work, so nothing a reader typed about their own copy may reach it. */
 export async function upsertWork(edition: Edition): Promise<Work> {
   const id = edition.workId || workIdFor(edition);
   const current = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'CATALOG', sk: `WORK#${id}` } }));
@@ -25,6 +27,30 @@ export async function upsertWork(edition: Edition): Promise<Work> {
   };
   await ddb.send(new PutCommand({ TableName: TABLE, Item: { pk: 'CATALOG', sk: `WORK#${id}`, entity: 'work', value: work } }));
   return work;
+}
+
+/**
+ * The work a reader's copy belongs to: found, or started if nobody has one.
+ *
+ * An existing work is never touched. This was `upsertWork`, so retitling your
+ * own copy retitled the book for every reader. A work started here carries no
+ * cover, since that would be a reader-chosen URL loaded in everyone's browser;
+ * the next ISBN lookup fills it in.
+ */
+export async function ensureWork(edition: Edition, workId?: string): Promise<Work> {
+  const id = workId || workIdFor(edition);
+  const Key = { pk: 'CATALOG', sk: `WORK#${id}` };
+  const read = async (): Promise<Work | undefined> => (await ddb.send(new GetCommand({ TableName: TABLE, Key }))).Item?.value as Work | undefined;
+  const existing = await read();
+  if (existing) return existing;
+  const work: Work = { id, title: edition.title, authors: edition.authors, genres: edition.genres, firstPublished: edition.publishedDate, editionIsbns: [edition.isbn] };
+  try {
+    await ddb.send(new PutCommand({ TableName: TABLE, Item: { ...Key, entity: 'work', value: work }, ConditionExpression: 'attribute_not_exists(pk)' }));
+    return work;
+  } catch (err) {
+    if ((err as Error).name !== 'ConditionalCheckFailedException') throw err;
+    return (await read()) ?? work;
+  }
 }
 
 export async function getPublicBook(workId: string, caller?: string | null): Promise<PublicBookView | null> {
@@ -66,15 +92,14 @@ export async function listProfiles(): Promise<PublicProfile[]> {
   return (result.Items ?? []).map((row) => row.value as PublicProfile);
 }
 
-export async function getProfile(profileId: string): Promise<{ profile: PublicProfile; books: DiscoverCopy[]; reading: UserBook[] } | null> {
-  const [profileResult, booksResult, readingResult] = await Promise.all([
+export async function getProfile(profileId: string): Promise<{ profile: PublicProfile; books: DiscoverCopy[] } | null> {
+  const [profileResult, booksResult] = await Promise.all([
     ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'PROFILES', sk: `PROFILE#${profileId}` } })),
     ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'DISCOVER' } })),
-    ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': `PROFILE#${profileId}`, ':prefix': 'USERBOOK#' } })),
   ]);
   const profile = profileResult.Item?.value as PublicProfile | undefined;
   if (!profile) return null;
-  return { profile, books: (booksResult.Items ?? []).map((row) => row.value as DiscoverCopy).filter((book) => book.shelfId === profileId), reading: (readingResult.Items ?? []).map((row) => row.value as UserBook) };
+  return { profile, books: (booksResult.Items ?? []).map((row) => row.value as DiscoverCopy).filter((book) => book.shelfId === profileId) };
 }
 
 export async function followProfile(caller: string, targetProfileId: string): Promise<void> {
@@ -117,7 +142,9 @@ export async function setUserBook(caller: string, workId: string, state: UserBoo
     : { Delete: { TableName: TABLE, Key: { pk: `WATCH#${workId}`, sk: `USER#${caller}` } } };
   await ddb.send(new TransactWriteCommand({ TransactItems: [
     { Put: { TableName: TABLE, Item: { pk: userPk(caller), sk: `USERBOOK#${workId}`, entity: 'user-book', value: userBook } } },
-    { Put: { TableName: TABLE, Item: { pk: `PROFILE#${profile.id}`, sk: `USERBOOK#${workId}`, entity: 'public-user-book', value: userBook } } },
+    // Reading life is private. It used to be mirrored under the public profile,
+    // which published books marked "Just me"; clear any copy left from then.
+    { Delete: { TableName: TABLE, Key: { pk: `PROFILE#${profile.id}`, sk: `USERBOOK#${workId}` } } },
     watch,
   ] }));
   return userBook;
