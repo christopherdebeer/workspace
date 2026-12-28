@@ -9,14 +9,15 @@ declare global { interface Window { BarcodeDetector?: DetectorCtor } }
 export class BrowserIsbnScanner {
   private stream?: MediaStream;
   private controls?: { stop(): void };
-  private frame = 0;
+  private timer = 0;
   private stopped = false;
 
   static supported(): boolean {
     return !!navigator.mediaDevices?.getUserMedia;
   }
 
-  async start(video: HTMLVideoElement, onCode: (isbn: string) => void): Promise<void> {
+  /** Reports every barcode it sees, over and over, until stopped. */
+  async start(video: HTMLVideoElement, onCode: (code: string) => void): Promise<void> {
     if (!BrowserIsbnScanner.supported()) throw new Error('Camera access is not available in this browser.');
     this.stopped = false;
     video.setAttribute('playsinline', 'true');
@@ -24,34 +25,30 @@ export class BrowserIsbnScanner {
     const Detector = window.BarcodeDetector;
     if (!Detector) {
       const reader = new BrowserMultiFormatReader(undefined, { delayBetweenScanAttempts: 180, delayBetweenScanSuccess: 600 });
-      const controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } }, audio: false }, video, (result) => {
-        if (!result || this.stopped) return;
-        const code = result.getText().replace(/[^0-9X]/gi, '');
-        if (code.length === 13 || code.length === 10) { onCode(code); this.stop(); }
-      });
-      this.controls = controls;
-      if (this.stopped) controls.stop();
+      const controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } }, audio: false }, video, (result) => { if (result && !this.stopped) onCode(result.getText()); });
+      // Closed while the browser was still asking for permission.
+      if (this.stopped) controls.stop(); else this.controls = controls;
       return;
     }
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-    video.srcObject = this.stream;
-    await video.play();
-    const detector = new Detector({ formats: ['ean_13', 'ean_8'] });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    if (this.stopped) { stream.getTracks().forEach((track) => track.stop()); return; }
+    this.stream = stream;
+    video.srcObject = stream;
+    // Closing the sheet interrupts this, which is not a camera failure.
+    try { await video.play(); } catch (err) { if (this.stopped) return; throw err; }
+    const detector = new Detector({ formats: ['ean_13'] });
     const tick = async (): Promise<void> => {
       if (this.stopped) return;
-      try {
-        const hits = await detector.detect(video);
-        const code = hits.map((h) => h.rawValue.replace(/[^0-9X]/gi, '')).find((v) => v.length === 13 || v.length === 10);
-        if (code) { onCode(code); this.stop(); return; }
-      } catch { /* a transient frame decode is normal */ }
-      this.frame = requestAnimationFrame(() => void tick());
+      try { for (const hit of await detector.detect(video)) if (!this.stopped) onCode(hit.rawValue); }
+      catch { /* a transient frame decode is normal */ }
+      if (!this.stopped) this.timer = window.setTimeout(() => void tick(), 120);
     };
     await tick();
   }
 
   stop(): void {
     this.stopped = true;
-    cancelAnimationFrame(this.frame);
+    clearTimeout(this.timer);
     this.controls?.stop();
     this.controls = undefined;
     this.stream?.getTracks().forEach((track) => track.stop());

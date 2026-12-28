@@ -25,7 +25,10 @@ it('tells the owner who asked, and the borrower the answer', async () => {
 });
 it('says something sensible for every step', () => {
   for (const status of ['pending', 'accepted', 'declined', 'cancelled', 'shipped', 'delivered', 'returned', 'completed']) for (const kind of ['lend', 'pass']) for (const side of ['owner', 'requester'] as const)
-    expect(noticeLine({ ...request, status, kind }, side, 'X', 'step')).toMatch(/X.*“Emma”|“Emma”.*X/);
+    expect(noticeLine({ ...request, status, kind, acceptedAt: '2' }, side, 'X', 'step')).toMatch(/X.*“Emma”|“Emma”.*X/);
+});
+it('does not email about a question taken back before it was answered', () => {
+  expect(noticeLine({ ...request, status: 'cancelled' }, 'requester', 'X', 'step')).toBeNull();
 });
 it('emails once for a run of messages, and again after they have been read', () => {
   const m = (at: string, from = 'owner') => ({ from, text: 'hi', at });

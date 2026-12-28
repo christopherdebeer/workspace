@@ -25,7 +25,8 @@ export const TRANSITIONS: Partial<Record<Status, Step[]>> = {
     { to: 'shipped', by: 'owner' },
     { to: 'cancelled', by: 'either' },
   ],
-  shipped: [{ to: 'delivered', by: 'requester' }],
+  // The owner can give up on a parcel, or the book would be stuck for good.
+  shipped: [{ to: 'delivered', by: 'requester' }, { to: 'cancelled', by: 'owner' }],
   // Only the owner can say a lent book is home, since that offers it again.
   delivered: [
     { to: 'returned', by: 'requester', kind: 'lend' },

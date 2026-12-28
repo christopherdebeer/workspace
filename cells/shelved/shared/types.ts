@@ -111,6 +111,9 @@ export interface UserBook {
   updatedAt: string;
 }
 
+/** A book found by title. No ISBN: the catalogue cannot tell which edition is in your hand. */
+export type FoundBook = Pick<Edition, 'title' | 'authors' | 'coverUrl' | 'publishedDate' | 'pages'>;
+
 export interface PublicProfile {
   id: string;
   handle: string;
@@ -199,6 +202,8 @@ export interface BorrowRequest {
    * `completed` is terminal for both kinds.
    */
   status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'shipped' | 'delivered' | 'returned' | 'completed';
+  /** When the owner said yes, if they did. */
+  acceptedAt?: string;
   deliveryMethod: 'local' | 'post';
   /** Expected back, or theirs to keep. Settled when the owner accepts. */
   kind?: Loan['kind'];

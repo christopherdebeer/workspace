@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type BatchWriteCommandInput, type QueryCommandInput } from '@aws-sdk/lib-dynamodb';
 import type { AvailabilityNotification, BookCopy, DiscoverCopy, Edition, PublicBookView, PublicProfile, ReaderView, SocialGraph, UserBook, UserBookState, Work } from '../shared/types';
+import { safeCover, text } from '../shared/books';
 import { shelvesForVisitors } from '../shared/shelves';
 import { getShelves } from './shelves';
 
@@ -35,9 +36,7 @@ export async function upsertWork(edition: Edition): Promise<Work> {
  * The work a reader's copy belongs to: found, or started if nobody has one.
  *
  * An existing work is never touched. This was `upsertWork`, so retitling your
- * own copy retitled the book for every reader. A work started here carries no
- * cover, since that would be a reader-chosen URL loaded in everyone's browser;
- * the next ISBN lookup fills it in.
+ * own copy retitled the book for every reader.
  */
 export async function ensureWork(edition: Edition, workId?: string): Promise<Work> {
   const id = workId || workIdFor(edition);
@@ -45,7 +44,7 @@ export async function ensureWork(edition: Edition, workId?: string): Promise<Wor
   const read = async (): Promise<Work | undefined> => (await ddb.send(new GetCommand({ TableName: TABLE, Key }))).Item?.value as Work | undefined;
   const existing = await read();
   if (existing) return existing;
-  const work: Work = { id, title: edition.title, authors: edition.authors, genres: edition.genres, firstPublished: edition.publishedDate, editionIsbns: [edition.isbn] };
+  const work: Work = { id, title: edition.title, authors: edition.authors, coverUrl: safeCover(edition.coverUrl), genres: edition.genres, firstPublished: edition.publishedDate, editionIsbns: edition.isbn ? [edition.isbn] : [] };
   try {
     await ddb.send(new PutCommand({ TableName: TABLE, Item: { ...Key, entity: 'work', value: work }, ConditionExpression: 'attribute_not_exists(pk)' }));
     return work;
@@ -63,7 +62,7 @@ export async function getPublicBook(workId: string, caller?: string | null): Pro
   ]);
   const work = workResult.Item?.value as Work | undefined;
   if (!work) return null;
-  return { work, copies: (copiesResult.Items ?? []).map((row) => row.value as DiscoverCopy), userBook: (userResult as { Item?: { value?: UserBook } }).Item?.value };
+  return { work, copies: await withNames((copiesResult.Items ?? []).map((row) => row.value as DiscoverCopy)), userBook: (userResult as { Item?: { value?: UserBook } }).Item?.value };
 }
 
 export async function ensureProfile(caller: string): Promise<PublicProfile> {
@@ -90,18 +89,54 @@ export async function setLoanEmails(caller: string, loanEmails: boolean): Promis
 
 export async function updateProfile(caller: string, patch: Partial<Pick<PublicProfile, 'handle' | 'displayName' | 'bio' | 'location' | 'favouriteGenres'>>): Promise<PublicProfile> {
   const current = await ensureProfile(caller);
-  const cleanHandle = patch.handle?.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 28);
-  const next: PublicProfile = { ...current, handle: cleanHandle || current.handle, displayName: patch.displayName?.trim().slice(0, 60) || current.displayName, bio: patch.bio?.trim().slice(0, 280) || undefined, location: patch.location?.trim().slice(0, 80) || undefined, favouriteGenres: patch.favouriteGenres?.map((value) => value.trim()).filter(Boolean).slice(0, 8) };
-  await ddb.send(new TransactWriteCommand({ TransactItems: [
-    { Put: { TableName: TABLE, Item: { pk: userPk(caller), sk: 'PROFILE', entity: 'private-profile', value: next } } },
-    { Put: { TableName: TABLE, Item: { pk: 'PROFILES', sk: `PROFILE#${next.id}`, entity: 'public-profile', ownerId: caller, value: next } } },
-  ] }));
+  const handle = patch.handle?.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 28) || current.handle;
+  const next: PublicProfile = {
+    ...current, handle,
+    displayName: text(patch.displayName, 60) ?? current.displayName,
+    // Left out means leave alone; sent empty means clear.
+    ...(patch.bio !== undefined ? { bio: patch.bio.trim().slice(0, 280) || undefined } : {}),
+    ...(patch.location !== undefined ? { location: text(patch.location, 80) } : {}),
+    ...(patch.favouriteGenres !== undefined ? { favouriteGenres: patch.favouriteGenres.flatMap((genre) => text(genre, 40) ?? []).slice(0, 8) } : {}),
+  };
+  // A handle is how readers know who they are lending to. It cannot be one that
+  // someone else has, nor another reader's account name, which loans also show.
+  const taken = Object.assign(new Error(`@${handle} is taken. Try another.`), { statusCode: 409 });
+  const claim = { pk: 'HANDLE', sk: handle };
+  if (handle !== current.handle && (await listProfiles()).some((other) => other.id !== current.id && (other.handle === handle || other.id === profileIdFor(handle)))) throw taken;
+  try {
+    await ddb.send(new TransactWriteCommand({ TransactItems: [
+      { Put: { TableName: TABLE, Item: { pk: userPk(caller), sk: 'PROFILE', entity: 'private-profile', value: next } } },
+      { Put: { TableName: TABLE, Item: { pk: 'PROFILES', sk: `PROFILE#${next.id}`, entity: 'public-profile', ownerId: caller, value: next } } },
+      // Two readers may ask for it at the same moment; only one row can be new.
+      ...(handle !== current.handle ? [
+        { Put: { TableName: TABLE, Item: { ...claim, entity: 'handle', profileId: next.id }, ConditionExpression: 'attribute_not_exists(pk)' } },
+        { Delete: { TableName: TABLE, Key: { pk: 'HANDLE', sk: current.handle } } },
+      ] : []),
+    ] }));
+  } catch (err) {
+    if ((err as Error).name === 'TransactionCanceledException') throw taken;
+    throw err;
+  }
   return next;
 }
 
 export async function listProfiles(): Promise<PublicProfile[]> {
-  const result = await ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'PROFILES' } }));
-  return (result.Items ?? []).map((row) => row.value as PublicProfile);
+  return (await queryAll({ KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'PROFILES' } })).map((row) => row.value as PublicProfile);
+}
+
+export const listOffered = async (): Promise<DiscoverCopy[]> => (await queryAll({ KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'DISCOVER' } })).map((row) => row.value as DiscoverCopy);
+const shelfOf = (profile: PublicProfile): string => `${profile.displayName}’s shelf`;
+
+/** Profiles as they are now, by id. The copies kept elsewhere may hold an old name. */
+async function currentProfiles(ids: string[]): Promise<Map<string, PublicProfile>> {
+  const rows = await Promise.all([...new Set(ids)].map((id) => ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'PROFILES', sk: `PROFILE#${id}` } }))));
+  return new Map(rows.flatMap((row) => row.Item?.value ? [row.Item.value as PublicProfile] : []).map((profile) => [profile.id, profile]));
+}
+
+/** Books on offer, under the name their owner goes by today. */
+export async function withNames(copies: DiscoverCopy[]): Promise<DiscoverCopy[]> {
+  const people = await currentProfiles(copies.map((copy) => copy.shelfId));
+  return copies.map((copy) => { const owner = people.get(copy.shelfId); return owner ? { ...copy, shelfLabel: shelfOf(owner) } : copy; });
 }
 
 /** On unless the reader turned them off. A row of its own, so that saving one
@@ -130,11 +165,11 @@ async function shownPhotos(ownerId: string): Promise<Map<string, BookCopy['photo
 export async function getProfile(profileId: string): Promise<ReaderView | null> {
   const [row, onOffer] = await Promise.all([
     ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'PROFILES', sk: `PROFILE#${profileId}` } })),
-    queryAll({ KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'DISCOVER' } }),
+    listOffered(),
   ]);
   const profile = row.Item?.value as PublicProfile | undefined;
   if (!profile) return null;
-  const books = onOffer.map((item) => item.value as DiscoverCopy).filter((book) => book.shelfId === profileId);
+  const books = onOffer.filter((book) => book.shelfId === profileId).map((book) => ({ ...book, shelfLabel: shelfOf(profile) }));
   // Their order is a nicety: without it the books still stand in a row.
   // So are their photos.
   const ownerId = row.Item?.ownerId as string | undefined;
@@ -164,9 +199,11 @@ export async function unfollowProfile(caller: string, targetProfileId: string): 
 
 export async function socialGraph(caller: string): Promise<SocialGraph> {
   const profile = await ensureProfile(caller);
-  const query = (pk: string, prefix: string) => ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': pk, ':prefix': prefix } }));
+  const query = async (pk: string, prefix: string) => (await queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': pk, ':prefix': prefix } })).map((row) => row.value as PublicProfile);
   const [following, followers] = await Promise.all([query(userPk(caller), 'FOLLOWING#'), query(`PROFILE#${profile.id}`, 'FOLLOWER#')]);
-  return { profile, following: (following.Items ?? []).map((row) => row.value as PublicProfile), followers: (followers.Items ?? []).map((row) => row.value as PublicProfile) };
+  const now = await currentProfiles([...following, ...followers].map((person) => person.id));
+  const fresh = (people: PublicProfile[]) => people.map((person) => now.get(person.id) ?? person);
+  return { profile, following: fresh(following), followers: fresh(followers) };
 }
 
 /** Every row, however many pages DynamoDB splits them into. */
@@ -252,16 +289,17 @@ export async function markNotificationRead(caller: string, workId: string, copyI
 }
 
 export async function browseFor(caller: string): Promise<DiscoverCopy[]> {
-  const [booksResult, graph, userBooks] = await Promise.all([
-    ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'DISCOVER' } })),
+  const [offered, graph, userBooks] = await Promise.all([
+    listOffered(),
     socialGraph(caller),
     listUserBooks(caller),
   ]);
   const following = new Set(graph.following.map((profile) => profile.id));
   const wants = new Set(userBooks.filter((book) => book.state === 'want').map((book) => book.workId));
   const taste = new Set(userBooks.filter((book) => book.state === 'read').flatMap((book) => book.work.genres ?? []));
-  return (booksResult.Items ?? []).map((row) => row.value as DiscoverCopy).sort((a, b) => {
+  const ranked = offered.sort((a, b) => {
     const score = (book: DiscoverCopy) => (book.workId && wants.has(book.workId) ? 100 : 0) + (following.has(book.shelfId) ? 50 : 0) + (book.genres?.some((genre) => taste.has(genre)) ? 10 : 0);
     return score(b) - score(a) || b.addedAt.localeCompare(a.addedAt);
   });
+  return withNames(ranked.slice(0, 200));
 }

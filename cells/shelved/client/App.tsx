@@ -158,11 +158,16 @@ export function App(): React.JSX.Element {
   const signOut = (): void => { void forgetPhotos().then(logout); };
   const openShelf = (): void => { if (authed) go('/shelf'); else signIn(); };
   const openCapture = (): void => { if (authed) setCapture(true); else signIn(); };
+  const asked = React.useRef(0);
+  const shown = React.useRef(0);
   /** Never rejects: it runs after actions that already succeeded, and a failed
    *  re-read reported as a failed add invites the reader to add the book twice. */
   const refresh = async (): Promise<void> => {
     try {
+      const turn = ++asked.current;
       const [home, publicProfiles] = await Promise.all([loadHome(), loadProfiles().catch(() => null)]);
+      if (turn < shown.current) return; // a later look has already been drawn
+      shown.current = turn;
       // A part that did not load keeps whatever was already on the page.
       if (home.books) setBooks(home.books);
       if (home.loans) setLoans(home.loans);
@@ -172,7 +177,8 @@ export function App(): React.JSX.Element {
       if (home.loanEmails !== undefined) setLoanEmails(home.loanEmails);
       if (home.showPhotos !== undefined) setShowPhotos(home.showPhotos);
       // A move still on its way to the server is newer than what it sent back.
-      if (home.shelves && !saving.current) { version.current = home.shelves.version; setLayout(home.shelves); }
+      // So is one saved since we asked.
+      if (home.shelves && !saving.current && home.shelves.version >= version.current) { version.current = home.shelves.version; setLayout(home.shelves); }
       if (home.browse) setAvailable(home.browse);
       if (publicProfiles) setProfiles(publicProfiles);
       setMissing(home.failed); setLoadedAccount(true);
@@ -200,10 +206,16 @@ export function App(): React.JSX.Element {
     saving.current = false;
     if (failure) { await refresh(); setAccountError(failure); }
   };
-  const addBook = async (book: AddBookInput): Promise<void> => { await act('@c15r/shelved.add_book', book); await refresh(); go('/shelf'); };
+  const addBook = async (book: AddBookInput): Promise<BookCopy> => {
+    const { copy } = await act<{ copy: BookCopy }>('@c15r/shelved.add_book', book);
+    setBooks((current) => [copy, ...current.filter((other) => other.id !== copy.id)]);
+    return copy;
+  };
+  const undoAdd = async (id: string): Promise<void> => { await act('@c15r/shelved.remove_copy', { id }); setBooks((current) => current.filter((book) => book.id !== id)); };
+  const lendBooks = async (ids: string[]): Promise<void> => { for (const id of ids) await act('@c15r/shelved.update_copy', { id, availability: 'lend' }); };
+  const closeCapture = (added: boolean): void => { setCapture(false); if (added) { go('/shelf'); void refresh(); } };
   const requestBook = async (book: DiscoverCopy, message: string, name: string): Promise<void> => {
-    // `update_profile` replaces the whole profile, so send back what is there.
-    if (name.trim()) await act('@c15r/shelved.update_profile', { ...social?.profile, displayName: name });
+    if (name.trim()) await act('@c15r/shelved.update_profile', { displayName: name });
     await act('@c15r/shelved.request_book', { copyId: book.id, message });
     await refresh();
   };
@@ -212,14 +224,16 @@ export function App(): React.JSX.Element {
   const messageLoan = loanAction('send_loan_message');
   const dateLoan = loanAction('set_due_date');
   const openCanonical = async (workId: string): Promise<void> => {
+    const from = appPath();
     const book = await loadCanonicalBook(workId, authed);
+    if (appPath() !== from) return; // they went somewhere else while it loaded
     setOpenBookView(book);
     history.pushState({ inApp: true }, '', cellPath(`/book/${encodeURIComponent(workId)}`));
   };
   /** Back to the page underneath, or to the front page if they arrived here. */
   const closeCanonical = (): void => { if ((history.state as { inApp?: boolean } | null)?.inApp) history.back(); else go('/'); };
   const lookupIsbn = async (isbn: string): Promise<void> => { const response = await fetch(cellPath(`/api/isbn/${encodeURIComponent(isbn)}`)); const result = await response.json() as { edition?: Edition; error?: string }; if (!response.ok || !result.edition?.workId) throw new Error(result.error || 'That ISBN was not found.'); await openCanonical(result.edition.workId); };
-  const setReadingState = async (workId: string, state: UserBookState): Promise<void> => { await act('@c15r/shelved.set_user_book', { workId, state }); await refresh(); const book = await loadCanonicalBook(workId, true); setOpenBookView(book); };
+  const setReadingState = async (workId: string, state: UserBookState): Promise<void> => { await act('@c15r/shelved.set_user_book', { workId, state }); await refresh(); const book = await loadCanonicalBook(workId, true); if (segment(appPath(), 'book') === workId) setOpenBookView(book); };
   const saveProfile = async (patch: Partial<PublicProfile>): Promise<void> => { await act('@c15r/shelved.update_profile', patch); await refresh(); };
   const toggleFollow = async (profileId: string, follow: boolean): Promise<void> => { await act(follow ? '@c15r/shelved.follow_profile' : '@c15r/shelved.unfollow_profile', { profileId }); await refresh(); };
   const readNotification = async (notice: AvailabilityNotification): Promise<void> => { await act('@c15r/shelved.mark_notification_read', { workId: notice.workId, copyId: notice.copyId }); setNotifications((current) => current.map((item) => item.id === notice.id ? { ...item, read: true } : item)); };
@@ -267,7 +281,7 @@ export function App(): React.JSX.Element {
   const seeLoan = (loan: LoanView): void => {
     if (!hasUnread(loan, loan.side)) return;
     setLoans((current) => current.map((other) => other.id === loan.id ? { ...other, seen: { ...other.seen, [loan.side]: loan.updatedAt } } : other));
-    void act('@c15r/shelved.mark_loan_read', { requestId: loan.id }).catch(() => undefined);
+    void act('@c15r/shelved.mark_loan_read', { requestId: loan.id, upTo: loan.updatedAt }).catch(() => undefined);
   };
 
   const ownBookIds = React.useMemo(() => new Set(books.map((book) => book.id)), [books]);
@@ -282,7 +296,8 @@ export function App(): React.JSX.Element {
   /** Promised is not gone: the book is still here until it is handed over. */
   const awayNote = (book: BookCopy): string | undefined => book.loan && book.loan.status !== 'reserved' ? loanNote(book)!.replace(/^[A-Z]/, (c) => c.toLowerCase()) : undefined;
   const putBack = (): void => { const id = editing; setEditing(null); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-book="${id}"]`)?.focus({ preventScroll: true })); };
-  const openBook = (workId: string): void => { void openCanonical(workId); };
+  const say = (err: unknown): void => setAccountError(explainFailure(err));
+  const openBook = (workId: string): void => { void openCanonical(workId).catch(say); };
 
   const shelf = authed && !loadedAccount ? <ShelfHeader onAdd={openCapture} /> : (
     <>
@@ -291,13 +306,13 @@ export function App(): React.JSX.Element {
       {books.length
         ? <Shelves layout={arranged} books={books} awayNote={awayNote} onChange={arrangeShelves} onOpen={setEditing} />
         : missing.includes('books') ? null : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}
-      {authed && (userBooks.length || !missing.includes('userBooks')) ? <ReadingPanel books={userBooks} notifications={notifications} onOpenBook={openBook} onReadNotification={readNotification} /> : null}
+      {authed && (userBooks.length || !missing.includes('userBooks')) ? <ReadingPanel books={userBooks} notifications={notifications} onOpenBook={openBook} onReadNotification={(notice) => readNotification(notice).catch(say)} /> : null}
       <PastLoans loans={loans} />
     </>
   );
   const page = !ready ? <FirstPaintBody view={view} />
     : view === 'discover' ? <Discover books={available} authed={authed} onJoin={signIn} onAdd={openCapture} onManage={openShelf} onOpenBook={openBook} onViewProfile={viewProfile} onLookupIsbn={lookupIsbn} />
-      : view === 'readers' ? <ReadersPage profiles={profiles} readerId={readerId} books={available} social={social} authed={authed} onViewProfile={viewProfile} onSignIn={signIn} onEditProfile={() => setSheet('profile')} onFollow={toggleFollow} onOpenBook={openBook} />
+      : view === 'readers' ? <ReadersPage profiles={profiles} readerId={readerId} books={available} social={social} authed={authed} onViewProfile={viewProfile} onSignIn={signIn} onEditProfile={() => setSheet('profile')} onFollow={(id, follow) => toggleFollow(id, follow).catch(say)} onOpenBook={openBook} />
         : shelf;
 
   return (
@@ -310,7 +325,7 @@ export function App(): React.JSX.Element {
           {page}
         </Shell>
       </Page>
-      {capture ? <IsbnCapture onClose={() => setCapture(false)} onAdd={addBook} /> : null}
+      {capture ? <IsbnCapture books={books} onClose={closeCapture} onAdd={addBook} onRemove={undoAdd} onLend={lendBooks} /> : null}
       {sheet === 'profile' && social ? <ProfileSheet profile={social.profile} onSave={saveProfile} onClose={() => setSheet(undefined)} /> : null}
       {sheet === 'settings' ? <Dialog label="Settings" title="Settings" onClose={() => setSheet(undefined)}>
         {!missing.includes('showPhotos') ? <Choice><input type="checkbox" checked={showPhotos} onChange={(event) => chooseShowPhotos(event.target.checked)} /><span>Show my photos of books I’m offering to anyone who visits my shelves. Photos of my other books stay private.</span></Choice> : null}

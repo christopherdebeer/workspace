@@ -25,7 +25,9 @@ export function noticeLine(request: BorrowRequest, actor: Side, who: string, wha
     case 'pending': return `${who} would like ${gift ? 'to have' : 'to borrow'} ${book}`;
     case 'accepted': return `${who} said yes to ${book}. Arrange the handover`;
     case 'declined': return `${who} said no to ${book} this time`;
-    case 'cancelled': return `${who} called off ${book}`;
+    // Taking back a question nobody answered is not news. It was also a way to
+    // use up everyone's emails for the day.
+    case 'cancelled': return request.acceptedAt ? `${who} called off ${book}` : null;
     case 'shipped': return `${who} has posted ${book}`;
     case 'delivered': return actor === 'owner' ? `${who} says you now have ${book}` : `${who} now has ${book}`;
     case 'returned': return `${who} says ${book} is back with you. Please confirm`;

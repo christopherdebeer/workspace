@@ -3,7 +3,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan, LoanView, Photo, PhotoKind } from '../shared/types';
 import { isOpen, stepsFrom, type Side } from '../shared/loans';
-import { ensureProfile, notifyAvailability, ensureWork, listUserBooks, ownerOf, queryAll, setUserBook, showsPhotos, workIdFor } from './social';
+import { ensureProfile, notifyAvailability, ensureWork, listOffered, listUserBooks, ownerOf, queryAll, setUserBook, showsPhotos, withNames, workIdFor } from './social';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
@@ -72,7 +72,7 @@ const unchanged = (copy: BookCopy) => ({
 
 /** A copy's rows: the owner's own, plus the two public indexes it is in or out of. */
 async function copyWrites(input: BookCopy, replacing?: BookCopy): Promise<{ copy: BookCopy; publicCopy: DiscoverCopy; items: TransactItems }> {
-  const [work, profile] = await Promise.all([ensureWork(input, input.workId ?? (await getEdition(input.isbn))?.workId), ensureProfile(input.ownerId)]);
+  const [work, profile] = await Promise.all([ensureWork(input, input.workId ?? (input.isbn ? await getEdition(input.isbn) : null)?.workId), ensureProfile(input.ownerId)]);
   const copy: BookCopy = { ...input, workId: work.id };
   const publicCopy = discovery(copy, `${profile.displayName}’s shelf`);
   const index = (pk: string, entity: string) => isPublic(copy)
@@ -102,8 +102,9 @@ export async function listBooks(caller: string): Promise<BookCopy[]> {
 }
 
 export async function listDiscovery(limit = 60): Promise<DiscoverCopy[]> {
-  const res = await ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': 'DISCOVER' }, Limit: Math.min(Math.max(limit, 1), 100) }));
-  return (res.Items ?? []).map((row) => row.value as DiscoverCopy).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  // The rows are keyed by copy, not date, so the newest can only be found among all of them.
+  const newest = (await listOffered()).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  return withNames(newest.slice(0, Math.min(Math.max(limit, 1), 100)));
 }
 
 export async function getBook(caller: string, id: string): Promise<BookCopy | null> {
@@ -192,6 +193,10 @@ export async function requestBook(caller: string, copyId: string, deliveryMethod
   // One live request per reader per copy: asking again must not wipe out the
   // first one, still less one that has since been accepted.
   if (previous && isOpen(previous.status)) throw Object.assign(new Error('You have already asked for this book.'), { statusCode: 409 });
+  // Each ask emails the owner, and only so many emails go out in a day.
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+  const recent = (await listBorrowRequests(caller)).outgoing.filter((sent) => sent.createdAt > dayAgo);
+  if (recent.length >= 20 || recent.filter((sent) => sent.ownerId === ownerId).length >= 8) throw refuse('That’s a lot of asking for one day. Try again tomorrow.', 429);
   // The live request keeps the plain key, which is what allows only one. A
   // finished one moves aside under its own id, where the same lists find it.
   const archive: TransactItems = previous ? [
@@ -250,17 +255,15 @@ export async function updateBorrowRequest(caller: string, requestId: string, sta
   let released = false;
   const updated = await changeRequest(caller, requestId, async (current, side, stamp) => {
     const copy = await ownedCopy(current.ownerId, current.copyId);
-    // Fixed when the loan starts: changing the book's availability midway must
-    // not turn a loan into a gift.
-    const kind: Loan['kind'] = copy?.loan?.requestId === current.id ? copy.loan.kind
-      : current.status === 'pending' && copy ? (copy.availability === 'pass' ? 'pass' : 'lend')
-        : current.kind ?? 'lend';
+    // Fixed when it was asked for, which is what both readers' cards say:
+    // changing the book's availability since must not turn a loan into a gift.
+    const kind: Loan['kind'] = copy?.loan?.requestId === current.id ? copy.loan.kind : current.kind ?? 'lend';
     const steps = stepsFrom(current.status, kind).filter((step) => step.to === status);
     if (!steps.length) throw refuse(`a ${current.status} request cannot become ${status}`);
     if (!steps.some((step) => step.by === 'either' || step.by === side)) throw refuse(steps[0].by === 'owner' ? 'only the owner can do that' : 'only the borrower can do that', 403);
     const next: BorrowRequest = { ...current, status, kind, updatedAt: stamp };
     released = copy?.loan?.requestId === current.id && !isOpen(status);
-    return { patch: { status, kind }, items: await loanWrites(next, kind, copy) };
+    return { patch: { status, kind, ...(status === 'accepted' ? { acceptedAt: stamp } : {}) }, items: await loanWrites(next, kind, copy) };
   });
   // Back on offer, so tell whoever is waiting. The public row is only there if
   // it is: not when it was passed on, or the owner has since made it private.
@@ -284,8 +287,25 @@ export function sendLoanMessage(caller: string, requestId: string, raw: string):
   });
 }
 
-export function markLoanRead(caller: string, requestId: string): Promise<BorrowRequest> {
-  return changeRequest(caller, requestId, async (current, side, stamp) => ({ patch: { seen: { ...current.seen, [side]: stamp } } }));
+/** `upTo` is the request's `updatedAt` as it was shown, so that a message which
+ *  arrived since, and is not on that screen, still counts as unread. */
+export function markLoanRead(caller: string, requestId: string, upTo?: string): Promise<BorrowRequest> {
+  return changeRequest(caller, requestId, async (current, side, stamp) => {
+    const shown = upTo && upTo < stamp ? upTo : stamp;
+    const before = current.seen?.[side] ?? '';
+    return { patch: { seen: { ...current.seen, [side]: shown > before ? shown : before } } };
+  });
+}
+
+/** The book has left this shelf, so nobody still waiting can have it. */
+export async function declineWaiting(ownerId: string, copyId: string): Promise<BorrowRequest[]> {
+  const waiting = (await listBorrowRequests(ownerId)).incoming.filter((request) => request.copyId === copyId && request.status === 'pending');
+  const told: BorrowRequest[] = [];
+  for (const request of waiting) {
+    try { told.push(await updateBorrowRequest(ownerId, request.id, 'declined')); }
+    catch (err) { console.error('[shelved] could not decline a waiting request', (err as Error).message); }
+  }
+  return told;
 }
 
 /** An empty date clears it. */

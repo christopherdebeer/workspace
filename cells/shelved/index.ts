@@ -6,8 +6,9 @@ import { FirstPaint, viewForPath } from './shared/FirstPaint';
 import { collectStyles } from './shared/styled';
 import type { AddBookInput, Availability, BookCopy, BorrowRequest, HomeParts, HomeView, PhotoKind, ReadingState, ShippingAddress, UserBookState } from './shared/types';
 import { getShelves, saveShelves } from './lib/shelves';
-import { addBook, getPhotos, getShownPhoto, listBooks, listBorrowRequests, listDiscovery, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from './lib/store';
-import { lookupIsbn } from './lib/isbn';
+import { addBook, declineWaiting, getPhotos, getShownPhoto, listBooks, listBorrowRequests, listDiscovery, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from './lib/store';
+import { cleanBook, toIsbn } from './shared/books';
+import { lookupIsbn, searchBooks } from './lib/isbn';
 import { SIMULATED_TRACKING, configureShipping, getShippingAddress, listShipments, purchaseTestLabel, quoteRequestShipping, saveShippingAddress, shippingStatus, trackShipment } from './lib/shipping';
 import type { SimulatedTracking } from './lib/shipping';
 import { browseFor, followProfile, getProfile, getPublicBook, listNotifications, listProfiles, listUserBooks, markNotificationRead, setLoanEmails, setShowPhotos, setUserBook, showsPhotos, socialGraph, unfollowProfile, updateProfile, wantsLoanEmails } from './lib/social';
@@ -71,7 +72,8 @@ const TOOLS = [
   { name: 'list_notifications', kind: 'read', description: 'List availability notifications for wanted books.', inputSchema: { type: 'object', properties: {} } },
   { name: 'browse_for_me', kind: 'read', description: 'Browse available copies ranked by wants, followed readers, and reading taste.', inputSchema: { type: 'object', properties: {} } },
   { name: 'lookup_isbn', kind: 'read', description: 'Resolve an ISBN to canonical edition metadata, backed by the cell’s edition cache.', inputSchema: { type: 'object', properties: { isbn: { type: 'string' } }, required: ['isbn'] } },
-  { name: 'add_book', kind: 'act', description: 'Add one physical copy to the authenticated caller’s shelf.', inputSchema: { type: 'object', properties: { isbn: { type: 'string' }, title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, publisher: { type: 'string' }, publishedDate: { type: 'string' }, genres: { type: 'array', items: { type: 'string' } }, pages: { type: 'number' }, readingState: { type: 'string', enum: readingStates }, availability: { type: 'string', enum: availabilities }, condition: { type: 'string', enum: ['new', 'very-good', 'good', 'fair'] }, note: { type: 'string' } }, required: ['isbn', 'title', 'authors'] } },
+  { name: 'search_books', kind: 'read', description: 'Find books by title or author in the public catalogues, to add with add_book. Results carry no ISBN, since the edition is not known.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+  { name: 'add_book', kind: 'act', description: 'Add one physical copy to the authenticated caller’s shelf. Leave `isbn` out for a book that has none. Covers are kept only from Open Library or Google Books.', inputSchema: { type: 'object', properties: { isbn: { type: 'string' }, title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, publisher: { type: 'string' }, publishedDate: { type: 'string' }, genres: { type: 'array', items: { type: 'string' } }, pages: { type: 'number' }, readingState: { type: 'string', enum: readingStates }, availability: { type: 'string', enum: availabilities }, condition: { type: 'string', enum: ['new', 'very-good', 'good', 'fair'] }, note: { type: 'string' } }, required: ['title'] } },
   { name: 'update_copy', kind: 'act', description: 'Change a copy’s availability, condition, note, or edition metadata, or where the caller is with the book.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, genres: { type: 'array', items: { type: 'string' } }, readingState: { type: 'string', enum: readingStates }, availability: { type: 'string', enum: availabilities }, condition: { type: 'string', enum: ['new', 'very-good', 'good', 'fair'] }, note: { type: 'string' } }, required: ['id'] } },
   { name: 'remove_copy', kind: 'act', description: 'Remove one copy from the authenticated caller’s shelf.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'get_photos', kind: 'read', description: 'The caller’s own photos of their copies, as base64 JPEGs. Up to 8 at a time; which exist is in each book’s `photos`.', inputSchema: { type: 'object', properties: { photos: { type: 'array', maxItems: 8, items: { type: 'object', properties: { copyId: { type: 'string' }, kind: { type: 'string', enum: photoKinds } }, required: ['copyId', 'kind'] } } }, required: ['photos'] } },
@@ -82,7 +84,7 @@ const TOOLS = [
   { name: 'request_book', kind: 'act', description: 'Ask the owner to borrow or receive an available copy.', inputSchema: { type: 'object', properties: { copyId: { type: 'string' }, deliveryMethod: { type: 'string', enum: ['local', 'post'] }, message: { type: 'string' } }, required: ['copyId'] } },
   { name: 'update_borrow_request', kind: 'act', description: 'Move a borrow request along: accept, decline, cancel, or mark it shipped, delivered (also: handed over in person), returned or completed. The owner completes a loan when the book is home.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, status: { type: 'string', enum: requestTransitions } }, required: ['requestId', 'status'] } },
   { name: 'send_loan_message', kind: 'act', description: 'Send a message to the other reader on an open request, for example to arrange a handover.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, text: { type: 'string', maxLength: 500 } }, required: ['requestId', 'text'] } },
-  { name: 'mark_loan_read', kind: 'act', description: 'Mark the messages on one request as seen by the caller.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' } }, required: ['requestId'] } },
+  { name: 'mark_loan_read', kind: 'act', description: 'Mark the messages on one request as seen by the caller. `upTo` is its `updatedAt` as last read, so that anything newer stays unread.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, upTo: { type: 'string' } }, required: ['requestId'] } },
   { name: 'set_due_date', kind: 'act', description: 'Owner only: set the day a lent book should come back (YYYY-MM-DD), or clear it with an empty string.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, dueAt: { type: 'string' } }, required: ['requestId', 'dueAt'] } },
   { name: 'set_loan_emails', kind: 'act', description: 'Turn emails about the caller’s own loans on or off. They go to the verified email on their parc.land account.', inputSchema: { type: 'object', properties: { enabled: { type: 'boolean' } }, required: ['enabled'] } },
   { name: 'configure_shipping', kind: 'act', description: 'Cell-owner-only, write-only configuration of a Shippo test or live token.', inputSchema: { type: 'object', properties: { token: { type: 'string' } }, required: ['token'] } },
@@ -90,7 +92,7 @@ const TOOLS = [
   { name: 'quote_shipping', kind: 'act', description: 'Get live UK postage rates for a postal request using both readers’ private saved addresses. `direction: return` quotes the journey home.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, parcel: { type: 'string', enum: ['single-book', 'book-box'] }, direction: { type: 'string', enum: ['outbound', 'return'] } }, required: ['requestId'] } },
   { name: 'purchase_test_label', kind: 'act', description: 'Purchase a non-chargeable Shippo test label for a quoted rate. Live purchases are blocked until payment confirmation exists.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, rateId: { type: 'string' }, direction: { type: 'string', enum: ['outbound', 'return'] } }, required: ['requestId', 'rateId'] } },
   { name: 'track_shipment', kind: 'act', description: 'Ask the carrier where a parcel is and record the answer. `simulate` uses Shippo’s reserved test numbers to reach a given state; test token only.', inputSchema: { type: 'object', properties: { shipmentId: { type: 'string' }, simulate: { type: 'string', enum: SIMULATED_TRACKING } }, required: ['shipmentId'] } },
-  { name: 'update_profile', kind: 'act', description: 'Update the caller’s public reader profile.', inputSchema: { type: 'object', properties: { handle: { type: 'string' }, displayName: { type: 'string' }, bio: { type: 'string' }, location: { type: 'string' }, favouriteGenres: { type: 'array', items: { type: 'string' } } } } },
+  { name: 'update_profile', kind: 'act', description: 'Update the caller’s public reader profile. Fields left out are kept; an empty one is cleared.', inputSchema: { type: 'object', properties: { handle: { type: 'string' }, displayName: { type: 'string' }, bio: { type: 'string' }, location: { type: 'string' }, favouriteGenres: { type: 'array', items: { type: 'string' } } } } },
   { name: 'follow_profile', kind: 'act', description: 'Follow a public reader profile.', inputSchema: { type: 'object', properties: { profileId: { type: 'string' } }, required: ['profileId'] } },
   { name: 'unfollow_profile', kind: 'act', description: 'Stop following a reader profile.', inputSchema: { type: 'object', properties: { profileId: { type: 'string' } }, required: ['profileId'] } },
   { name: 'set_user_book', kind: 'act', description: 'Set where the caller is with a book: unread, want, reading, read, or DNF. One state per book, shown on every copy they own; wanting also watches for availability.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, state: { type: 'string', enum: readingStates } }, required: ['workId', 'state'] } },
@@ -106,13 +108,13 @@ function validAddress(value: unknown): ShippingAddress {
 }
 
 function validAdd(args: Args): AddBookInput {
-  const isbn = typeof args.isbn === 'string' ? args.isbn.replace(/[^0-9X]/gi, '') : '';
-  const title = typeof args.title === 'string' ? args.title.trim() : '';
-  const authors = Array.isArray(args.authors) ? args.authors.filter((x): x is string => typeof x === 'string').map((x) => x.trim()).filter(Boolean) : [];
-  if ((isbn.length !== 10 && isbn.length !== 13) || !title) throw new Error('isbn and title are required');
+  const { title, authors = [], ...book } = cleanBook(args);
+  // Plenty of books have no ISBN: old ones, small presses, a child's own.
+  const isbn = args.isbn ? toIsbn(args.isbn) : '';
+  if (isbn === undefined || !title) throw Object.assign(new Error(title ? 'that ISBN is not valid; leave it out if the book has none' : 'a title is required'), { statusCode: 400 });
   const readingState = readingStates.includes(args.readingState as ReadingState) ? args.readingState as ReadingState : 'unread';
   const availability = availabilities.includes(args.availability as Availability) ? args.availability as Availability : 'private';
-  return { isbn, title, authors, coverUrl: typeof args.coverUrl === 'string' ? args.coverUrl : undefined, publisher: typeof args.publisher === 'string' ? args.publisher : undefined, publishedDate: typeof args.publishedDate === 'string' ? args.publishedDate : undefined, genres: Array.isArray(args.genres) ? args.genres.filter((x): x is string => typeof x === 'string').slice(0, 8) : undefined, pages: Number(args.pages) > 0 && Number(args.pages) < 20000 ? Math.round(Number(args.pages)) : undefined, readingState, availability, condition: args.condition as BookCopy['condition'], note: typeof args.note === 'string' ? args.note.slice(0, 1000) : undefined };
+  return { ...book, isbn, title, authors, readingState, availability };
 }
 
 /**
@@ -135,12 +137,17 @@ async function homeFor(caller: string): Promise<HomeView> {
   return { ...Object.fromEntries(settled.flatMap((result, i) => result.status === 'fulfilled' ? [[names[i], result.value]] : [])), failed };
 }
 
+/** Say no for the owner to anyone still asking for a book that has gone. */
+async function tellWaiting(ownerId: string, copyId: string): Promise<void> {
+  for (const request of await declineWaiting(ownerId, copyId)) await notifyOther(ownerId, request);
+}
+
 async function tool(name: string, caller: string, args: Args): Promise<unknown> {
   if (name === 'home') return homeFor(caller);
   if (name === 'send_loan_message') { const request = await sendLoanMessage(caller, String(args.requestId ?? ''), String(args.text ?? '')); await notifyOther(caller, request, 'message'); return { request }; }
   if (name === 'set_show_photos') { if (typeof args.enabled !== 'boolean') throw new Error('enabled is required'); await setShowPhotos(caller, args.enabled); return { showPhotos: args.enabled }; }
   if (name === 'set_loan_emails') { if (typeof args.enabled !== 'boolean') throw new Error('enabled is required'); await setLoanEmails(caller, args.enabled); return { loanEmails: args.enabled }; }
-  if (name === 'mark_loan_read') return { request: await markLoanRead(caller, String(args.requestId ?? '')) };
+  if (name === 'mark_loan_read') return { request: await markLoanRead(caller, String(args.requestId ?? ''), typeof args.upTo === 'string' ? args.upTo : undefined) };
   if (name === 'set_due_date') return { request: await setDueDate(caller, String(args.requestId ?? ''), String(args.dueAt ?? '')) };
   if (name === 'list_books') { const books = await listBooks(caller); return { books, count: books.length }; }
   if (name === 'browse_available') { const books = await listDiscovery(typeof args.limit === 'number' ? args.limit : 60); return { books, count: books.length }; }
@@ -155,6 +162,7 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
   if (name === 'list_notifications') return { notifications: await listNotifications(caller) };
   if (name === 'browse_for_me') return { books: await browseFor(caller) };
   if (name === 'lookup_isbn') return { edition: await lookupIsbn(args.isbn) };
+  if (name === 'search_books') return { books: await searchBooks(args.query) };
   if (name === 'add_book') return { copy: await addBook(caller, validAdd(args)) };
   if (name === 'update_copy') {
     const id = typeof args.id === 'string' ? args.id : '';
@@ -162,12 +170,7 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
     const patch: Partial<BookCopy> = {};
     if (readingStates.includes(args.readingState as ReadingState)) patch.readingState = args.readingState as ReadingState;
     if (availabilities.includes(args.availability as Availability)) patch.availability = args.availability as Availability;
-    if (['new', 'very-good', 'good', 'fair'].includes(args.condition as string)) patch.condition = args.condition as BookCopy['condition'];
-    if (typeof args.note === 'string') patch.note = args.note.slice(0, 1000);
-    if (typeof args.title === 'string' && args.title.trim()) patch.title = args.title.trim();
-    if (Array.isArray(args.authors)) patch.authors = args.authors.filter((x): x is string => typeof x === 'string').map((x) => x.trim()).filter(Boolean);
-    if (typeof args.coverUrl === 'string') patch.coverUrl = args.coverUrl;
-    if (Array.isArray(args.genres)) patch.genres = args.genres.filter((x): x is string => typeof x === 'string').slice(0, 8);
+    Object.assign(patch, cleanBook(args));
     const copy = await updateBook(caller, id, patch); if (!copy) throw Object.assign(new Error('copy not found'), { statusCode: 404 }); return { copy };
   }
   if (name === 'get_photos') {
@@ -180,9 +183,9 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
     return { copy: name === 'set_photo' ? await setPhoto(caller, id, kind, String(args.data ?? ''), Number(args.ratio)) : await removePhoto(caller, id, kind) };
   }
   if (name === 'save_shelves') return { shelves: await saveShelves(caller, args) };
-  if (name === 'remove_copy') { const id = typeof args.id === 'string' ? args.id : ''; return { removed: id ? await removeBook(caller, id) : false }; }
+  if (name === 'remove_copy') { const id = typeof args.id === 'string' ? args.id : ''; const removed = id ? await removeBook(caller, id) : false; if (removed) await tellWaiting(caller, id); return { removed }; }
   if (name === 'request_book') { const copyId = typeof args.copyId === 'string' ? args.copyId : ''; if (!copyId) throw new Error('copyId is required'); const deliveryMethod = args.deliveryMethod === 'post' ? 'post' : 'local'; const request = await requestBook(caller, copyId, deliveryMethod, typeof args.message === 'string' ? args.message : undefined); await notifyOther(caller, request); return { request }; }
-  if (name === 'update_borrow_request') { const requestId = typeof args.requestId === 'string' ? args.requestId : ''; const status = args.status; if (!requestId || !requestTransitions.includes(status as BorrowRequest['status'])) throw new Error(`requestId and one of ${requestTransitions.join(', ')} are required`); const request = await updateBorrowRequest(caller, requestId, status as BorrowRequest['status']); await notifyOther(caller, request); return { request }; }
+  if (name === 'update_borrow_request') { const requestId = typeof args.requestId === 'string' ? args.requestId : ''; const status = args.status; if (!requestId || !requestTransitions.includes(status as BorrowRequest['status'])) throw new Error(`requestId and one of ${requestTransitions.join(', ')} are required`); const request = await updateBorrowRequest(caller, requestId, status as BorrowRequest['status']); await notifyOther(caller, request); if (request.kind === 'pass' && request.status === 'completed') await tellWaiting(request.ownerId, request.copyId); return { request }; }
   if (name === 'configure_shipping') return { shipping: await configureShipping(caller, typeof args.token === 'string' ? args.token : '') };
   if (name === 'set_shipping_address') { const address = validAddress(args); await saveShippingAddress(caller, address); return { saved: true, address }; }
   if (name === 'quote_shipping') return { rates: await quoteRequestShipping(caller, String(args.requestId ?? ''), args.parcel === 'book-box' ? 'book-box' : 'single-book', args.direction === 'return' ? 'return' : 'outbound') };
@@ -242,7 +245,9 @@ export const handler = async (event: Event) => {
     return response(404, { error: `no route for ${method} ${path}` });
   } catch (err) {
     const status = typeof (err as { statusCode?: unknown }).statusCode === 'number' ? (err as { statusCode: number }).statusCode : /required|invalid/i.test((err as Error).message) ? 400 : 500;
-    console.error('[shelved]', method, path, err);
+    // Being told no is not a fault here, nor is a book catalogue being down (503),
+    // and faults are what raise the alarm.
+    if (status >= 500 && status !== 503) console.error('[shelved]', method, path, err); else console.warn('[shelved]', method, path, status, (err as Error).message);
     return response(status, { error: (err as Error).message });
   }
 };

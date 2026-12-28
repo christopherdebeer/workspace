@@ -39,8 +39,8 @@ describe('the page shelved serves before it knows anything', () => {
     for (const view of ['discover', 'shelf', 'readers'] as const) {
       const html = renderToString(createElement(FirstPaint, { view }));
       expect(html).not.toContain('No books in this category yet');
-      expect(html).not.toContain('Your shelf is personal.');
-      expect(html).not.toContain('Begin with one spine.');
+      expect(html).not.toContain('Your shelves are waiting.');
+      expect(html).not.toContain('Your shelves are empty.');
       expect(html).not.toContain('will appear here');
     }
   });
@@ -58,7 +58,7 @@ describe('the page shelved serves before it knows anything', () => {
   // flag must not have swallowed them.
   it('still tells an actually-empty shelf that it is empty', () => {
     const html = renderToString(createElement(EmptyShelf, { authed: true }));
-    expect(html).toContain('Begin with one spine.');
+    expect(html).toContain('Your shelves are empty.');
     expect(html).not.toContain('Fetching the books');
   });
 

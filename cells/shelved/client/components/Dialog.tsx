@@ -31,7 +31,9 @@ export function Dialog({ label, title, onClose, children }: { label: string; tit
       if (active && active !== document.body && !sheet.contains(active)) return;
       if (event.key === 'Escape') { close.current(); return; }
       if (event.key !== 'Tab') return;
-      const stops = Array.from(sheet.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]')).filter((el) => !(el as HTMLButtonElement).disabled);
+      const stops = Array.from(sheet.querySelectorAll<HTMLElement>('button, input, select, textarea, summary, a[href]'))
+        // What is folded away cannot take focus, though its own heading can.
+        .filter((el) => !(el as HTMLButtonElement).disabled && (el.tagName === 'SUMMARY' || !el.closest('details:not([open])')));
       const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
       if (!stops.length || (active !== edge && active !== sheet && sheet.contains(active))) return;
       if (active === sheet && !event.shiftKey) return;
