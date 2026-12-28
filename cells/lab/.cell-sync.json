@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:4cea7ba4e880e2643375fab6d15bdc5dd694456f5f4eeeaba75e6e8435fc07f5",
-  "syncedAt": "2026-12-28T23:28:14.214Z",
+  "treeVersion": "tree:5a21178ebf88649d3f5578c80dbd7f43e505e45be2186cc33b481451d282e8d6",
+  "syncedAt": "2026-12-28T23:32:51.107Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:0982c1569f226c7f9e01e1e5509a7413b9228cace8416384d6606e47aa400b4a",
@@ -4469,6 +4469,8 @@
     "static/simcap/2026-12-27-straight-or-curled-v1.md": "sha256:934b4a57a978ffbcb82a8af54a3cc588eb186277874aded13063c2826759226a",
     "static/simcap/2026-12-27-training-mix-v1.json": "sha256:59f2f358923c3f13e30579245881bece9b75cc8bf166f4df1266baf1997f85d8",
     "static/simcap/2026-12-27-training-mix-v1.md": "sha256:a6553f4805fccdaaf6fb65ffea69810a50ff9321d064d26aa4264477e5ed9eec",
+    "static/simcap/2026-12-28-dependence-v1.json": "sha256:fe7612e679bbccec8a04bd1eea656949a93178c6a335c0cff6757277ba12dfe4",
+    "static/simcap/2026-12-28-dependence-v1.md": "sha256:b48a09216fc23251e1f36012c1df1df09599efabe2efc236f9ef2c5d95ed4086",
     "static/simcap/2026-12-28-live-hands-v1.json": "sha256:66eb8624ea694f3c037d44a2d8bfbb794ef181f95420369ebe9fb27f9f621bc1",
     "static/simcap/2026-12-28-live-hands-v1.md": "sha256:3835cbeb94723f5d72a754fd934d522cccdc29bd6185e01da373f4bf3ccb83e4",
     "static/simcap/2026-12-28-live-thirds-v1.json": "sha256:af228f3489828b004eba35c0fc683b9374294d86da1df16979570a660aeaa66b",
