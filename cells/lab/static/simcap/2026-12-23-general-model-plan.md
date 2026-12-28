@@ -25,6 +25,13 @@ The same, for 200 steps, with one change: half of each batch is every hand evenl
 - **Prediction:** new people **28 %**, daily activities 43 %, every hand **17 %**.
 - **Pass:** new people above the fixed guess (27.5 %) and every hand within 3 points of bet 15+ (16 % or more), in both models. Then this is the mix to train in full.
 
+**Result (28 December): passed.** New people 29 %, daily activities 46 %, every hand 22 %, all above bet 15+. But a test that was not in the rules fell: the 19 named gestures, 66 to 34 % (29 % after the first pilot). Fingers dead straight or tightly curled are rare in both kinds of new hands. So *Gestures*, those 19 and never trained on, joins the fixed tests.
+
+### A third and last free pilot: a third of each (28 December, written before it ran)
+The same 200 steps, with a third of each batch from the overlapping rules, a third every hand evenly, and a third the deliberate hands of today's training (`widePose`, the `linked` kind).
+- **Prediction:** new people **26 %**, daily activities 43 %, every hand 20 %, gestures **55 %**.
+- **Pass:** at least 8 points ahead of bet 15+ on both sets of people, and at most 5 behind it on every hand and on gestures, in both models.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
