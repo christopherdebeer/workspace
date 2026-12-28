@@ -21,6 +21,9 @@
  *   deliver {address, to}            tool: destinations — forward and/or fact (ADR-0101 §3b)
  *   peekApproval / approveByToken    auth's held-mail approval page (peers only)
  *
+ * `mail.notice.requested` (source cell-<id>, listed cells only) mails one of the
+ * cell's users at their verified address (notices.ts, ADR-0101 §4a).
+ *
  * Events: `auth.email.verified` (source auth) keeps each owner's verified email,
  * the default sender. Inbound SES receipts are parsed and announced as
  * `mail.received`; the workspace writes the fact (receive.ts).
@@ -58,6 +61,7 @@ import { sendMail, sendRaw } from './ses';
 import { isSesReceiptEvent, type SesReceiptEvent } from './inbound';
 import { isSnsEvent, renderAlarm, type SnsEvent } from './alarms';
 import { createEvents } from '../../platform/runtime';
+import { noticeCells, sendNotice } from './notices';
 
 let store: MailStore = getOptional('TABLE_NAME') ? createDynamoMailStore(getOptional('TABLE_NAME')!) : createMemoryMailStore();
 export function __setMailStore(s: MailStore): void {
@@ -446,6 +450,18 @@ async function onEmailVerified(detail: Record<string, unknown>, ctx: ServiceCont
   ctx.logger.info('owner email recorded', { owner: username, domain: email.split('@')[1] });
 }
 
+/** A listed cell telling one of its users something is waiting (notices.ts). */
+async function onNoticeRequested(detail: Record<string, unknown>, ctx: ServiceContext, meta: { source: string }): Promise<void> {
+  await ensureSeeded();
+  const outcome = await sendNotice(detail, meta.source, {
+    store,
+    cells: noticeCells(getOptional('MAIL_NOTICE_CELLS')),
+    now: Date.now(),
+    send: (to, mail) => sendMail({ from: systemFrom(), to, ...mail, configurationSet: getOptional('MAIL_CONFIGURATION_SET') }),
+  });
+  ctx.logger.info('cell notice', { source: meta.source, outcome });
+}
+
 const base = defineService({
   name: 'mail',
   commands: {
@@ -464,7 +480,7 @@ const base = defineService({
     approveByToken,
     describeTools: () => describeTools(),
   },
-  events: { emits: ['mail.received', 'mail.held.released'], handles: { 'auth.email.verified': onEmailVerified } },
+  events: { emits: ['mail.received', 'mail.held.released'], handles: { 'auth.email.verified': onEmailVerified, 'mail.notice.requested': onNoticeRequested } },
   // Nothing here is for the public HTTP route: peers invoke directly (IAM).
   httpCommandGuard: (command) => {
     throw new UnknownCommandError(command);

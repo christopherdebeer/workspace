@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 type Base = keyof React.JSX.IntrinsicElements | React.ComponentType<any>;
-type StyledComponent = React.ComponentType<any> & { __styledClass?: string; toString(): string };
+type StyledComponent = React.ComponentType<any> & { __styledClass?: string; __install?: () => void; toString(): string };
 
 const injected = new Set<string>();
 
@@ -87,8 +87,12 @@ function template(base: Base) {
     const css = cssText(strings, values);
     const id = classFor(css);
     if (!rules.some((r) => r.id === id)) rules.push({ id, css });
+    // An extension overrides its base only if its rule comes later in the page.
+    // The outer component renders first, so left alone the base landed last and
+    // won: clay buttons came out green and the current tab looked like the rest.
+    const installAll = (): void => { (base as StyledComponent).__install?.(); install(id, css); };
     const Component = React.forwardRef<any, Record<string, unknown>>((props, ref) => {
-      install(id, css);
+      installAll();
       const forwarded: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(props)) if (!key.startsWith('$') && key !== 'className') forwarded[key] = value;
       forwarded.ref = ref;
@@ -96,6 +100,7 @@ function template(base: Base) {
       return React.createElement(base, forwarded);
     }) as StyledComponent;
     Component.__styledClass = id;
+    Component.__install = installAll;
     Component.toString = () => `.${id}`;
     return Component;
   };

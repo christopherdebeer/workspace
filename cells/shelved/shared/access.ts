@@ -8,5 +8,6 @@ export function explainFailure(err: unknown): string {
   if (/grant_denied|not authorised|unknown (target|capability)/i.test(message)) {
     return 'You’re signed in, but this account doesn’t have access to Shelved yet. Ask the owner to let you in.';
   }
-  return message || 'Something went wrong. Please try again.';
+  // Keep the cell's own sentence, not the gateway's framing around it.
+  return message.replace(/^[\s\S]*?failed \(status \d+\): /, '') || 'Something went wrong. Please try again.';
 }

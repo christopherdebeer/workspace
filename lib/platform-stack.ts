@@ -601,6 +601,11 @@ export class PlatformStack extends cdk.Stack {
           MAIL_SYSTEM_FROM: `parc.land <no-reply@${mailDomain}>`,
           MAIL_BUCKET: mailBucket.bucketName,
           MAIL_ADMIN_USERNAMES: 'c15r',
+          // Cells that may email their own users (ADR-0101 §4a). Being listed
+          // here is the permission, and the link is ours rather than the cell's.
+          ...(props.cellDomain
+            ? { MAIL_NOTICE_CELLS: JSON.stringify({ 'shelved-0cd7e846': { name: 'Shelved', url: `https://c15r-shelved.${props.cellDomain}/shelf` } }) }
+            : {}),
           MAIL_CONFIGURATION_SET: `parc-system-${envName}`,
           MAIL_RELAY_CONFIGURATION_SET: `parc-relay-${envName}`,
           ALARM_TOPIC_ARN: alarmTopic.topicArn,
@@ -660,6 +665,8 @@ export class PlatformStack extends cdk.Stack {
       // and parsed inbound mail becomes a fact (mail → workspace). Bus events,
       // not invokes: no allow-cycle (workspace already reaches auth).
       eventBus.routeTo('AuthEmailToMailRoute', mail.fn, ['auth.email.verified'], 'auth');
+      // `cell-` sources are pinned by IAM; which cells may is MAIL_NOTICE_CELLS.
+      eventBus.routeTo('CellNoticeRoute', mail.fn, ['mail.notice.requested'], 'cell-');
       eventBus.routeTo('MailReceivedRoute', workspace.fn, ['mail.received', 'mail.held.released'], 'mail');
 
       // Alarms → the owner's inbox, through the mail service.
