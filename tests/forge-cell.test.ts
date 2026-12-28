@@ -782,6 +782,50 @@ describe('cells: backend commands', () => {
     expect(gone.error).toMatch(/grant_denied/);
   });
 
+  it('member tools: any signed-in principal can call the named tools, and gets nothing else', async () => {
+    lambdaResponse = { statusCode: 200, body: JSON.stringify({ ok: true }) };
+    await call('alice', 'create', { name: 'shelved', code: cellCode });
+    const reg = createRegistry('forge-table');
+    const [cell] = await reg.listByOwner('alice');
+    await reg.setStatus(cell.cellId, 'ACTIVE');
+    const ref = { owner: 'alice', name: 'shelved' };
+    const invoke = (user: string | undefined, tool: string) => call(user, 'callCellTool', { ...ref, tool, args: {} });
+
+    expect((await invoke('emily', 'add_book')).ok).toBe(false);
+    // Only the owner opens a cell, and a malformed list is refused whole.
+    expect((await call('emily', 'configureCell', { ...ref, memberTools: ['*'] })).ok).toBe(false);
+    expect((await call('alice', 'configureCell', { ...ref, memberTools: ['add_book', ''] })).ok).toBe(false);
+    expect((await call('alice', 'configureCell', { ...ref, memberTools: ['add_book', 'list_*'] })).ok).toBe(true);
+
+    expect((await invoke('emily', 'add_book')).ok).toBe(true);
+    expect((await invoke('emily', 'list_books')).ok).toBe(true);
+    expect((await invoke('emily', 'configure_shipping')).error).toMatch(/grant_denied/);
+    expect((await invoke(undefined, 'add_book')).ok).toBe(false);
+
+    // No standing beyond the tools: record, other routes, data layer, source.
+    expect((await call('emily', 'get', { cellId: cell.cellId })).error).toMatch(/grant_denied/);
+    expect((await call('emily', 'call', { ...ref, method: 'POST', path: '/api/books' })).error).toMatch(/grant_denied/);
+    expect((await call('emily', 'putData', { ...ref, key: 'x', content: 'x' })).error).toMatch(/grant_denied/);
+    expect((await call('emily', 'writeFile', { ...ref, path: 'index.ts', content: 'x' })).error).toMatch(/grant_denied/);
+
+    // Discovery: resolvable by name, filtered, and absent from enumeration.
+    lambdaResponse = {
+      statusCode: 200,
+      body: JSON.stringify({ tools: [{ name: 'add_book', kind: 'act' }, { name: 'configure_shipping', kind: 'act' }] }),
+    };
+    const named = await call<{ tools: Array<{ tool: string }> }>('emily', 'describeCellTools', ref);
+    expect(named.result!.tools.map((t) => t.tool)).toEqual(['add_book']);
+    const listed = await call<{ tools: unknown[] }>('emily', 'describeCellTools', {});
+    expect(listed.result!.tools).toEqual([]);
+
+    // An unrelated reconfigure keeps the list; [] closes the cell again.
+    lambdaResponse = { statusCode: 200, body: JSON.stringify({ ok: true }) };
+    await call('alice', 'configureCell', { ...ref, public: true });
+    expect((await invoke('emily', 'add_book')).ok).toBe(true);
+    await call('alice', 'configureCell', { ...ref, memberTools: [] });
+    expect((await invoke('emily', 'add_book')).ok).toBe(false);
+  });
+
   it('describeTypes aggregates declared types from ACTIVE cells, keyed by bare type', async () => {
     const reg = createRegistry('forge-table');
     const base = {

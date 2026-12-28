@@ -40,6 +40,7 @@ interface CellRecord {
   functionName: string; stackName: string;
   grants: string[];                              // principals who may invoke (always incl. owner)
   toolGrants?: Record<string, string[]>;         // principal → tool-name patterns (exact or `list_*`)
+  memberTools?: string[];                        // tool patterns any signed-in principal may call
   public: boolean;                               // accepts anonymous GETs via dispatch
   types?: Array<Record<string, unknown>>;        // from types.json — the GLOBAL type vocabulary
   ssrReads?: Array<{ as; target; input?; paths?; where? }>;   // declared reads forge runs AS CALLER
@@ -221,6 +222,9 @@ credential. SSR-read results ride in the event as `ssrData` (`service.ts:527-530
   dispatch); everything else requires an owner-or-granted authenticated caller.
 - A tool call names its tool in the path (`/_tools/<tool>`); per-tool grants
   (`toolGrants`) apply via `authorizeAccess`.
+- `memberTools` (set with `cells.configureCell`) opens the named tools to any
+  signed-in caller. It gives no access to the source, the record or the data
+  layer, and the tools are not listed in `$catalog`; they resolve by name only.
 - Non-`ACTIVE` cells reject invocation (`service.ts:506`).
 - `public/` blobs under a user's data space stream **straight from S3** (no
   Lambda hop) with immutable caching (`service.ts:486-503`).
