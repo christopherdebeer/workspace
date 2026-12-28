@@ -12,7 +12,7 @@ const safeFetch = async (url: string, ms = 6500): Promise<Response | null> => {
 async function googleEdition(isbn: string): Promise<Edition | null> {
   const response = await safeFetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}&maxResults=1`);
   if (!response) return null;
-  const data = await response.json() as { items?: Array<{ volumeInfo?: { title?: string; authors?: string[]; publisher?: string; publishedDate?: string; categories?: string[]; imageLinks?: Record<string, string> } }> };
+  const data = await response.json() as { items?: Array<{ volumeInfo?: { title?: string; authors?: string[]; publisher?: string; publishedDate?: string; pageCount?: number; categories?: string[]; imageLinks?: Record<string, string> } }> };
   const info = data.items?.[0]?.volumeInfo;
   if (!info?.title) return null;
   const images = info.imageLinks ?? {};
@@ -23,6 +23,7 @@ async function googleEdition(isbn: string): Promise<Edition | null> {
     authors: info.authors ?? [],
     publisher: info.publisher,
     publishedDate: info.publishedDate,
+    pages: info.pageCount || undefined,
     genres: (info.categories ?? []).flatMap((category) => category.split('/')).map((value) => value.trim()).filter(Boolean).slice(0, 6),
     coverUrl: cover?.replace(/^http:/, 'https:'),
   };
@@ -31,7 +32,7 @@ async function googleEdition(isbn: string): Promise<Edition | null> {
 async function openLibraryEdition(isbn: string): Promise<Edition | null> {
   const response = await safeFetch(`https://openlibrary.org/isbn/${encodeURIComponent(isbn)}.json`);
   if (!response) return null;
-  const data = await response.json() as { title?: string; authors?: Array<{ key?: string }>; publishers?: string[]; publish_date?: string; covers?: number[]; subjects?: string[] };
+  const data = await response.json() as { title?: string; authors?: Array<{ key?: string }>; publishers?: string[]; publish_date?: string; covers?: number[]; subjects?: string[]; number_of_pages?: number };
   const authorNames = await Promise.all((data.authors ?? []).slice(0, 4).map(async ({ key }) => {
     if (!key) return '';
     const author = await safeFetch(`https://openlibrary.org${key}.json`, 4000);
@@ -58,6 +59,7 @@ async function openLibraryEdition(isbn: string): Promise<Edition | null> {
     authors: authorNames.filter(Boolean),
     publisher: data.publishers?.[0],
     publishedDate: data.publish_date,
+    pages: data.number_of_pages || undefined,
     genres: [...(data.subjects ?? []), ...searchGenres].filter((subject, index, all) => subject.length < 36 && all.indexOf(subject) === index).slice(0, 6),
     coverUrl: coverId ? `https://covers.openlibrary.org/b/id/${coverId}-L.jpg` : undefined,
   };
@@ -67,7 +69,7 @@ export async function lookupIsbn(raw: unknown): Promise<Edition> {
   const isbn = normalizeIsbn(raw);
   if (isbn.length !== 10 && isbn.length !== 13) throw new Error('A valid 10 or 13 digit ISBN is required.');
   const cached = await getEdition(isbn);
-  const cacheIsRich = cached?.metadataVersion === 2 && !!cached?.genres?.length && !!cached.coverUrl && !cached.coverUrl.includes('/b/isbn/');
+  const cacheIsRich = cached?.metadataVersion === 3 && !!cached?.genres?.length && !!cached.coverUrl && !cached.coverUrl.includes('/b/isbn/');
   if (cached && cacheIsRich) {
     const work = await upsertWork(cached);
     const enriched = { ...cached, workId: work.id };
@@ -79,12 +81,13 @@ export async function lookupIsbn(raw: unknown): Promise<Edition> {
   if (!google && !openLibrary && cached) return cached;
   if (!google && !openLibrary) throw new Error('That ISBN was not found in the book catalogues.');
   let edition: Edition = {
-    metadataVersion: 2,
+    metadataVersion: 3,
     isbn,
     title: google?.title || openLibrary?.title || cached?.title || 'Unknown title',
     authors: google?.authors?.length ? google.authors : openLibrary?.authors?.length ? openLibrary.authors : cached?.authors ?? [],
     publisher: google?.publisher || openLibrary?.publisher || cached?.publisher,
     publishedDate: google?.publishedDate || openLibrary?.publishedDate || cached?.publishedDate,
+    pages: google?.pages || openLibrary?.pages || cached?.pages,
     genres: google?.genres?.length ? google.genres : openLibrary?.genres?.length ? openLibrary.genres : cached?.genres,
     coverUrl: google?.coverUrl || openLibrary?.coverUrl,
   };

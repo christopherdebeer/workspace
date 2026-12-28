@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
-import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan, LoanView } from '../shared/types';
+import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan, LoanView, Photo, PhotoKind } from '../shared/types';
 import { isOpen, stepsFrom, type Side } from '../shared/loans';
 import { ensureProfile, notifyAvailability, ensureWork, listUserBooks, queryAll, setUserBook, workIdFor } from './social';
 
@@ -10,6 +10,7 @@ const OWNER = process.env.CELL_OWNER ?? 'c15r';
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const userPk = (caller: string): string => `USER#${caller}`;
 const copySk = (id: string): string => `COPY#${id}`;
+const photoSk = (copyId: string, kind: PhotoKind): string => `PHOTO#${copyId}#${kind}`;
 /**
  * Is this copy actually offerable right now?
  *
@@ -83,9 +84,9 @@ async function copyWrites(input: BookCopy, replacing?: BookCopy): Promise<{ copy
   ] };
 }
 
-async function persist(input: BookCopy, announceAvailability = false, replacing?: BookCopy): Promise<BookCopy> {
+async function persist(input: BookCopy, announceAvailability = false, replacing?: BookCopy, also: TransactItems = []): Promise<BookCopy> {
   const { copy, publicCopy, items } = await copyWrites(input, replacing);
-  await commit(items, 'This book changed while you were editing it. Please try again.');
+  await commit([...items, ...also], 'This book changed while you were editing it. Please try again.');
   if (announceAvailability && isPublic(copy)) await notifyAvailability(publicCopy);
   return copy;
 }
@@ -126,6 +127,33 @@ export async function updateBook(caller: string, id: string, { readingState, ...
   return getBook(caller, id);
 }
 
+/** A picture leaves with its book, whether that is removed or given away. */
+const dropPhotos = (ownerId: string, copyId: string): TransactItems => (['spine', 'cover'] as const).map((kind) => ({ Delete: { TableName: TABLE, Key: { pk: userPk(ownerId), sk: photoSk(copyId, kind) } } }));
+
+/** Pictures sit beside the copy in its owner's own rows, never at a web address. */
+export async function setPhoto(caller: string, copyId: string, kind: PhotoKind, data: string, ratio: number): Promise<BookCopy> {
+  if (!/^\/9j\/[A-Za-z0-9+/]+=*$/.test(data)) throw refuse('a JPEG photo is required');
+  if (data.length > 200_000) throw refuse('That photo is too large.', 413);
+  if (!(ratio >= 0.01 && ratio <= 3)) throw refuse('a valid photo shape is required');
+  const current = await ownedCopy(caller, copyId);
+  if (!current) throw refuse('copy not found', 404);
+  const photo: Photo = { copyId, kind, id: randomUUID(), data };
+  const next: BookCopy = { ...current, photos: { ...current.photos, [kind]: { id: photo.id, ratio } }, updatedAt: new Date().toISOString() };
+  return persist(next, false, current, [{ Put: { TableName: TABLE, Item: { pk: userPk(caller), sk: photoSk(copyId, kind), entity: 'photo', value: photo } } }]);
+}
+
+export async function removePhoto(caller: string, copyId: string, kind: PhotoKind): Promise<BookCopy> {
+  const current = await ownedCopy(caller, copyId);
+  if (!current) throw refuse('copy not found', 404);
+  const { [kind]: _gone, ...photos } = current.photos ?? {};
+  return persist({ ...current, photos, updatedAt: new Date().toISOString() }, false, current, [{ Delete: { TableName: TABLE, Key: { pk: userPk(caller), sk: photoSk(copyId, kind) } } }]);
+}
+
+export async function getPhotos(caller: string, wanted: Array<{ copyId: string; kind: PhotoKind }>): Promise<Photo[]> {
+  const rows = await Promise.all(wanted.map(({ copyId, kind }) => ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(caller), sk: photoSk(copyId, kind) } }))));
+  return rows.flatMap((row) => row.Item?.value ? [row.Item.value as Photo] : []);
+}
+
 export async function removeBook(caller: string, id: string): Promise<boolean> {
   const current = await ownedCopy(caller, id);
   if (!current) return false;
@@ -134,6 +162,7 @@ export async function removeBook(caller: string, id: string): Promise<boolean> {
     { Delete: { TableName: TABLE, Key: { pk: userPk(caller), sk: copySk(id) }, ...unchanged(current) } },
     { Delete: { TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(id) } } },
     { Delete: { TableName: TABLE, Key: { pk: `WORK#${current.workId || workIdFor(current)}`, sk: copySk(id) } } },
+    ...dropPhotos(caller, id),
   ], 'This book changed while you were removing it. Please try again.');
   return true;
 }
@@ -332,14 +361,16 @@ export async function putEdition(edition: Edition): Promise<void> {
  * holding. The copy keeps its id, so the request history still points at it.
  *
  * What does not travel: the previous owner's lending intent, their private
- * note, and their reading state. Those were about them.
+ * note, their photos, and their reading state. Those were about them.
  */
 async function transferWrites(request: BorrowRequest, copy: BookCopy): Promise<TransactItems> {
   const moved: BookCopy = { ...copy, ownerId: request.requesterId, availability: 'private', readingState: 'unread', addedAt: request.updatedAt, updatedAt: request.updatedAt };
   delete moved.loan;
   delete moved.note;
+  delete moved.photos;
   return [
     ...(await copyWrites(moved)).items,
     { Delete: { TableName: TABLE, Key: { pk: userPk(request.ownerId), sk: copySk(request.copyId) }, ...unchanged(copy) } },
+    ...dropPhotos(request.ownerId, request.copyId),
   ];
 }

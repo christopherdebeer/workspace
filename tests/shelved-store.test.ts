@@ -62,7 +62,8 @@ jest.mock('@aws-sdk/lib-dynamodb', () => {
   };
 });
 
-import { addBook, getBook, listBooks, listDiscovery, listLoans, markLoanRead, putEdition, removeBook, requestBook, sendLoanMessage, setDueDate, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
+import { getShelves, saveShelves } from '../cells/shelved/lib/shelves';
+import { addBook, getBook, getPhotos, listBooks, listDiscovery, listLoans, markLoanRead, putEdition, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from '../cells/shelved/lib/store';
 import { getProfile, getPublicBook, listNotifications, listUserBooks, profileIdFor, setUserBook, upsertWork } from '../cells/shelved/lib/social';
 import { conversation, hasUnread, isOpen, needs, stepsFor } from '../cells/shelved/shared/loans';
 
@@ -359,5 +360,47 @@ describe('asking again', () => {
       expect(mine.find((l) => l.id === first.id)!.messages).toMatchObject([{ text: 'Friday?' }]);
     }
     await expect(updateBorrowRequest('owner', first.id, 'accepted')).rejects.toThrow('cannot become');
+  });
+});
+
+describe('a reader’s own shelves and photos', () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+  const picturesOf = (id: string) => [...table.keys()].filter((key) => key.includes(`PHOTO#${id}`)).length;
+
+  test('a photo is kept for its owner only, and never shown with the book on offer', async () => {
+    const copy = await addBook('owner', { ...emma, availability: 'lend' });
+    const kept = await setPhoto('owner', copy.id, 'spine', jpeg, 0.2);
+    expect(await getPhotos('owner', [{ copyId: copy.id, kind: 'spine' }])).toEqual([{ copyId: copy.id, kind: 'spine', id: kept.photos!.spine!.id, data: jpeg }]);
+    expect(await getPhotos('ann', [{ copyId: copy.id, kind: 'spine' }])).toEqual([]);
+    await expect(setPhoto('ann', copy.id, 'cover', jpeg, 0.7)).rejects.toThrow('not found');
+    expect(JSON.stringify([await listDiscovery(), await getPublicBook(copy.workId!, 'ann')])).not.toMatch(/photo|spine/i);
+    expect((await removePhoto('owner', copy.id, 'spine')).photos).toEqual({});
+    expect(picturesOf(copy.id)).toBe(0);
+  });
+  test('only a sensible JPEG is kept', async () => {
+    const copy = await addBook('owner', emma);
+    await expect(setPhoto('owner', copy.id, 'spine', Buffer.from('<svg/>').toString('base64'), 0.2)).rejects.toThrow('JPEG');
+    await expect(setPhoto('owner', copy.id, 'spine', `/9j/${'A'.repeat(200_000)}`, 0.2)).rejects.toThrow('too large');
+    await expect(setPhoto('owner', copy.id, 'spine', jpeg, NaN)).rejects.toThrow('shape');
+  });
+  test('photos leave with the book, given away or removed', async () => {
+    const { copy, first } = await twoAsk('pass');
+    await setPhoto('owner', copy.id, 'cover', jpeg, 0.7);
+    await updateBorrowRequest('owner', first.id, 'accepted');
+    await updateBorrowRequest('ann', first.id, 'completed');
+    expect((await getBook('ann', copy.id))!.photos).toBeUndefined();
+    expect(picturesOf(copy.id)).toBe(0);
+    await setPhoto('ann', copy.id, 'cover', jpeg, 0.7);
+    await removeBook('ann', copy.id);
+    expect(picturesOf(copy.id)).toBe(0);
+  });
+  test('a stale arrangement cannot overwrite a newer one', async () => {
+    const start = await getShelves('owner');
+    const named = (name: string) => ({ ...start, shelves: [{ ...start.shelves[0], name }] });
+    const saved = await saveShelves('owner', named('Hall'));
+    await expect(saveShelves('owner', named('Attic'))).rejects.toMatchObject({ statusCode: 409 });
+    await saveShelves('owner', { ...named('Study'), version: saved.version });
+    expect((await getShelves('owner')).shelves[0].name).toBe('Study');
+    expect((await getShelves('ann')).version).toBe(0);
   });
 });

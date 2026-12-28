@@ -4,8 +4,9 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { FirstPaint, viewForPath } from './shared/FirstPaint';
 import { collectStyles } from './shared/styled';
-import type { AddBookInput, Availability, BookCopy, BorrowRequest, HomeParts, HomeView, ReadingState, ShippingAddress, UserBookState } from './shared/types';
-import { addBook, listBooks, listBorrowRequests, listDiscovery, listLoans, markLoanRead, removeBook, requestBook, sendLoanMessage, setDueDate, updateBook, updateBorrowRequest } from './lib/store';
+import type { AddBookInput, Availability, BookCopy, BorrowRequest, HomeParts, HomeView, PhotoKind, ReadingState, ShippingAddress, UserBookState } from './shared/types';
+import { getShelves, saveShelves } from './lib/shelves';
+import { addBook, getPhotos, listBooks, listBorrowRequests, listDiscovery, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from './lib/store';
 import { lookupIsbn } from './lib/isbn';
 import { SIMULATED_TRACKING, configureShipping, getShippingAddress, listShipments, purchaseTestLabel, quoteRequestShipping, saveShippingAddress, shippingStatus, trackShipment } from './lib/shipping';
 import type { SimulatedTracking } from './lib/shipping';
@@ -49,13 +50,14 @@ const authedCaller = (event: Event): string | null => { const caller = event.hea
 type Event = { rawPath?: string; requestContext?: { http?: { method?: string } }; headers?: Record<string, string | undefined>; body?: string };
 type Args = Record<string, unknown>;
 const readingStates: ReadingState[] = ['unread', 'reading', 'read', 'want', 'dnf'];
+const photoKinds: PhotoKind[] = ['spine', 'cover'];
 const availabilities: Availability[] = ['private', 'ask', 'lend', 'pass'];
 // The schema and the handler check used to carry separate copies of this, so
 // widening the tool left the handler still rejecting the new values.
 const requestTransitions: BorrowRequest['status'][] = ['accepted', 'declined', 'cancelled', 'shipped', 'delivered', 'returned', 'completed'];
 
 const TOOLS = [
-  { name: 'home', kind: 'read', description: 'Everything the caller’s own page shows, in one call: their books, loans (with the other reader, messages and return date), profile, reading list, notices, and books to browse.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'home', kind: 'read', description: 'Everything the caller’s own page shows, in one call: their books, how those stand on their shelves, loans (with the other reader, messages and return date), profile, reading list, notices, and books to browse.', inputSchema: { type: 'object', properties: {} } },
   { name: 'list_books', kind: 'read', description: 'List the authenticated caller’s physical book copies.', inputSchema: { type: 'object', properties: {} } },
   { name: 'browse_available', kind: 'read', description: 'Browse copies readers have made available to ask for, borrow, or pass on.', inputSchema: { type: 'object', properties: { limit: { type: 'number' } } } },
   { name: 'list_borrow_requests', kind: 'read', description: 'List the authenticated caller’s incoming and outgoing borrow requests.', inputSchema: { type: 'object', properties: {} } },
@@ -69,9 +71,13 @@ const TOOLS = [
   { name: 'list_notifications', kind: 'read', description: 'List availability notifications for wanted books.', inputSchema: { type: 'object', properties: {} } },
   { name: 'browse_for_me', kind: 'read', description: 'Browse available copies ranked by wants, followed readers, and reading taste.', inputSchema: { type: 'object', properties: {} } },
   { name: 'lookup_isbn', kind: 'read', description: 'Resolve an ISBN to canonical edition metadata, backed by the cell’s edition cache.', inputSchema: { type: 'object', properties: { isbn: { type: 'string' } }, required: ['isbn'] } },
-  { name: 'add_book', kind: 'act', description: 'Add one physical copy to the authenticated caller’s shelf.', inputSchema: { type: 'object', properties: { isbn: { type: 'string' }, title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, publisher: { type: 'string' }, publishedDate: { type: 'string' }, genres: { type: 'array', items: { type: 'string' } }, readingState: { type: 'string', enum: readingStates }, availability: { type: 'string', enum: availabilities }, condition: { type: 'string', enum: ['new', 'very-good', 'good', 'fair'] }, note: { type: 'string' } }, required: ['isbn', 'title', 'authors'] } },
+  { name: 'add_book', kind: 'act', description: 'Add one physical copy to the authenticated caller’s shelf.', inputSchema: { type: 'object', properties: { isbn: { type: 'string' }, title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, publisher: { type: 'string' }, publishedDate: { type: 'string' }, genres: { type: 'array', items: { type: 'string' } }, pages: { type: 'number' }, readingState: { type: 'string', enum: readingStates }, availability: { type: 'string', enum: availabilities }, condition: { type: 'string', enum: ['new', 'very-good', 'good', 'fair'] }, note: { type: 'string' } }, required: ['isbn', 'title', 'authors'] } },
   { name: 'update_copy', kind: 'act', description: 'Change a copy’s availability, condition, note, or edition metadata, or where the caller is with the book.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, genres: { type: 'array', items: { type: 'string' } }, readingState: { type: 'string', enum: readingStates }, availability: { type: 'string', enum: availabilities }, condition: { type: 'string', enum: ['new', 'very-good', 'good', 'fair'] }, note: { type: 'string' } }, required: ['id'] } },
   { name: 'remove_copy', kind: 'act', description: 'Remove one copy from the authenticated caller’s shelf.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+  { name: 'get_photos', kind: 'read', description: 'The caller’s own photos of their copies, as base64 JPEGs. Up to 8 at a time; which exist is in each book’s `photos`.', inputSchema: { type: 'object', properties: { photos: { type: 'array', maxItems: 8, items: { type: 'object', properties: { copyId: { type: 'string' }, kind: { type: 'string', enum: photoKinds } }, required: ['copyId', 'kind'] } } }, required: ['photos'] } },
+  { name: 'set_photo', kind: 'act', description: 'Keep the caller’s own photo of a copy’s spine or cover, cropped straight, as a base64 JPEG of at most 200,000 characters. Private to them. `ratio` is width over height.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', enum: photoKinds }, data: { type: 'string' }, ratio: { type: 'number' } }, required: ['id', 'kind', 'data', 'ratio'] } },
+  { name: 'remove_photo', kind: 'act', description: 'Delete the caller’s photo of a copy’s spine or cover.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', enum: photoKinds } }, required: ['id', 'kind'] } },
+  { name: 'save_shelves', kind: 'act', description: 'Arrange the caller’s own shelves: named shelves with copy ids in order, and which books face out or lie flat. Private to them. Replaces the whole arrangement, so read `home` first and send back its `version`.', inputSchema: { type: 'object', properties: { version: { type: 'number' }, shelves: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, books: { type: 'array', items: { type: 'string' } } }, required: ['id', 'name', 'books'] } }, pose: { type: 'object', additionalProperties: { type: 'string', enum: ['face', 'flat'] } } }, required: ['version', 'shelves'] } },
   { name: 'request_book', kind: 'act', description: 'Ask the owner to borrow or receive an available copy.', inputSchema: { type: 'object', properties: { copyId: { type: 'string' }, deliveryMethod: { type: 'string', enum: ['local', 'post'] }, message: { type: 'string' } }, required: ['copyId'] } },
   { name: 'update_borrow_request', kind: 'act', description: 'Move a borrow request along: accept, decline, cancel, or mark it shipped, delivered (also: handed over in person), returned or completed. The owner completes a loan when the book is home.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, status: { type: 'string', enum: requestTransitions } }, required: ['requestId', 'status'] } },
   { name: 'send_loan_message', kind: 'act', description: 'Send a message to the other reader on an open request, for example to arrange a handover.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, text: { type: 'string', maxLength: 500 } }, required: ['requestId', 'text'] } },
@@ -105,7 +111,7 @@ function validAdd(args: Args): AddBookInput {
   if ((isbn.length !== 10 && isbn.length !== 13) || !title) throw new Error('isbn and title are required');
   const readingState = readingStates.includes(args.readingState as ReadingState) ? args.readingState as ReadingState : 'unread';
   const availability = availabilities.includes(args.availability as Availability) ? args.availability as Availability : 'private';
-  return { isbn, title, authors, coverUrl: typeof args.coverUrl === 'string' ? args.coverUrl : undefined, publisher: typeof args.publisher === 'string' ? args.publisher : undefined, publishedDate: typeof args.publishedDate === 'string' ? args.publishedDate : undefined, genres: Array.isArray(args.genres) ? args.genres.filter((x): x is string => typeof x === 'string').slice(0, 8) : undefined, readingState, availability, condition: args.condition as BookCopy['condition'], note: typeof args.note === 'string' ? args.note.slice(0, 1000) : undefined };
+  return { isbn, title, authors, coverUrl: typeof args.coverUrl === 'string' ? args.coverUrl : undefined, publisher: typeof args.publisher === 'string' ? args.publisher : undefined, publishedDate: typeof args.publishedDate === 'string' ? args.publishedDate : undefined, genres: Array.isArray(args.genres) ? args.genres.filter((x): x is string => typeof x === 'string').slice(0, 8) : undefined, pages: Number(args.pages) > 0 && Number(args.pages) < 20000 ? Math.round(Number(args.pages)) : undefined, readingState, availability, condition: args.condition as BookCopy['condition'], note: typeof args.note === 'string' ? args.note.slice(0, 1000) : undefined };
 }
 
 /**
@@ -115,7 +121,7 @@ function validAdd(args: Args): AddBookInput {
 async function homeFor(caller: string): Promise<HomeView> {
   const parts: { [K in keyof HomeParts]: Promise<HomeParts[K]> } = {
     books: listBooks(caller), loans: listLoans(caller), social: socialGraph(caller), userBooks: listUserBooks(caller),
-    notifications: listNotifications(caller), browse: browseFor(caller), loanEmails: wantsLoanEmails(caller),
+    notifications: listNotifications(caller), browse: browseFor(caller), shelves: getShelves(caller), loanEmails: wantsLoanEmails(caller),
   };
   const names = Object.keys(parts) as Array<keyof HomeParts>;
   const settled = await Promise.allSettled(Object.values(parts));
@@ -162,6 +168,16 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
     if (Array.isArray(args.genres)) patch.genres = args.genres.filter((x): x is string => typeof x === 'string').slice(0, 8);
     const copy = await updateBook(caller, id, patch); if (!copy) throw Object.assign(new Error('copy not found'), { statusCode: 404 }); return { copy };
   }
+  if (name === 'get_photos') {
+    const wanted = (Array.isArray(args.photos) ? args.photos as Args[] : []).filter((p) => typeof p?.copyId === 'string' && photoKinds.includes(p.kind as PhotoKind)).slice(0, 8);
+    return { photos: await getPhotos(caller, wanted as Array<{ copyId: string; kind: PhotoKind }>) };
+  }
+  if (name === 'set_photo' || name === 'remove_photo') {
+    const id = String(args.id ?? ''); const kind = args.kind as PhotoKind;
+    if (!id || !photoKinds.includes(kind)) throw new Error('id and kind are required');
+    return { copy: name === 'set_photo' ? await setPhoto(caller, id, kind, String(args.data ?? ''), Number(args.ratio)) : await removePhoto(caller, id, kind) };
+  }
+  if (name === 'save_shelves') return { shelves: await saveShelves(caller, args) };
   if (name === 'remove_copy') { const id = typeof args.id === 'string' ? args.id : ''; return { removed: id ? await removeBook(caller, id) : false }; }
   if (name === 'request_book') { const copyId = typeof args.copyId === 'string' ? args.copyId : ''; if (!copyId) throw new Error('copyId is required'); const deliveryMethod = args.deliveryMethod === 'post' ? 'post' : 'local'; const request = await requestBook(caller, copyId, deliveryMethod, typeof args.message === 'string' ? args.message : undefined); await notifyOther(caller, request); return { request }; }
   if (name === 'update_borrow_request') { const requestId = typeof args.requestId === 'string' ? args.requestId : ''; const status = args.status; if (!requestId || !requestTransitions.includes(status as BorrowRequest['status'])) throw new Error(`requestId and one of ${requestTransitions.join(', ')} are required`); const request = await updateBorrowRequest(caller, requestId, status as BorrowRequest['status']); await notifyOther(caller, request); return { request }; }

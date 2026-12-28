@@ -2,14 +2,13 @@ import * as React from 'react';
 import styled from '../../shared/styled';
 import { theme } from '../../shared/theme';
 import type { BookCopy, BorrowRequest, LoanView } from '../../shared/types';
-import { conversation, isOpen, isOverdue, needs, stepsFor } from '../../shared/loans';
+import { conversation, hasUnread, isOpen, isOverdue, needs, stepsFor } from '../../shared/loans';
 import { BookCover } from '../../shared/components/BookCover';
 import { Field, PrimaryButton, QuietButton } from '../../shared/components/Layout';
+import { Dialog } from './Dialog';
 
-const Section = styled.section`margin: 18px 0 26px;`;
-const Heading = styled.h2`margin: 0 0 12px; font: 600 26px/1.1 ${theme.serif};`;
-const Grid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; margin-bottom: 20px;`;
-const Card = styled.article`padding: 15px; border: 1px solid ${theme.line}; border-radius: 15px; background: ${theme.paperRaised}; &[data-needs="true"] { border-color: ${theme.clay}; }`;
+const Strip = styled.section`display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px 14px; padding: 4px 16px 8px; scrollbar-width: none; &::-webkit-scrollbar { display: none; }`;
+const Slip = styled.button`flex: 0 0 min(292px, 84%); display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 11px; align-items: center; min-height: 72px; padding: 8px 12px 8px 9px; border: 1px solid ${theme.line}; border-radius: 13px; background: ${theme.paperRaised}; color: ${theme.ink}; text-align: left; cursor: pointer; &[data-needs="true"] { border-color: ${theme.clay}; } &:focus-visible { outline: 3px solid ${theme.gold}; } & strong, & em { display: block; overflow: hidden; text-overflow: ellipsis; } & strong { white-space: nowrap; font: 600 16px/1.25 ${theme.serif}; } & em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 2px; color: ${theme.quiet}; font-style: normal; font-size: 13px; line-height: 1.35; } &[data-needs="true"] em { color: ${theme.clayDeep}; font-weight: 650; }`;
 const Row = styled.div`display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px;`;
 const Title = styled.h3`margin: 2px 0 5px; font: 600 19px/1.15 ${theme.serif}; overflow-wrap: anywhere;`;
 const Meta = styled.p`margin: 4px 0; color: ${theme.quiet}; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere;`;
@@ -63,7 +62,7 @@ export interface LoanActions {
   onDueDate: (requestId: string, dueAt: string) => Promise<void>;
 }
 
-function LoanCard({ loan, needsMe, promisedTo, onStep, onMessage, onDueDate }: LoanActions & { loan: LoanView; needsMe: boolean; promisedTo?: string }): React.JSX.Element {
+function LoanCard({ loan, promisedTo, onStep, onMessage, onDueDate }: LoanActions & { loan: LoanView; promisedTo?: string }): React.JSX.Element {
   const [text, setText] = React.useState('');
   const [due, setDue] = React.useState(loan.dueAt ?? '');
   const [busy, setBusy] = React.useState(false);
@@ -79,7 +78,7 @@ function LoanCard({ loan, needsMe, promisedTo, onStep, onMessage, onDueDate }: L
   const steps = stepsFor(loan, loan.side).filter((step) => !(promisedTo && step === 'accepted'));
   const canSetDue = loan.side === 'owner' && loan.kind !== 'pass' && ['accepted', 'shipped', 'delivered'].includes(loan.status);
   return (
-    <Card data-needs={needsMe}>
+    <div>
       <Row>
         <BookCover title={loan.title} url={loan.coverUrl} width={58} height={86} />
         <div>
@@ -106,7 +105,7 @@ function LoanCard({ loan, needsMe, promisedTo, onStep, onMessage, onDueDate }: L
         return <Button key={step} disabled={busy} onClick={() => void run(() => onStep(loan.id, step))}>{stepLabel(step, loan)}</Button>;
       })}</Actions> : null}
       {error ? <ErrorText role="alert">{error}</ErrorText> : null}
-    </Card>
+    </div>
   );
 }
 
@@ -119,17 +118,25 @@ const promisedElsewhere = (loan: LoanView, books: BookCopy[], loans: LoanView[])
 export const loanNeedsMe = (loan: LoanView, books: BookCopy[], loans: LoanView[]): boolean =>
   needs(loan, loan.side, todayIso()) && !promisedElsewhere(loan, books, loans);
 
-export function LoansPanel({ loans, books, ...actions }: LoanActions & { loans: LoanView[]; books: BookCopy[] }): React.JSX.Element | null {
-  const open = loans.filter((loan) => isOpen(loan.status));
-  const urgent = open.filter((loan) => loanNeedsMe(loan, books, loans));
-  const waiting = open.filter((loan) => !urgent.includes(loan));
-  if (!open.length) return null;
-  const cards = (list: LoanView[], needsMe: boolean) => <Grid>{list.map((loan) => <LoanCard key={loan.id} loan={loan} needsMe={needsMe} promisedTo={promisedElsewhere(loan, books, loans)} {...actions} />)}</Grid>;
+/** A line for each open loan, above the shelves. The whole of it opens on a tap. */
+export function LoansPanel({ loans, books, onSeen, ...actions }: LoanActions & { loans: LoanView[]; books: BookCopy[]; /** Its messages are on screen. */ onSeen: (loan: LoanView) => void }): React.JSX.Element | null {
+  const [openId, setOpenId] = React.useState<string>();
+  const live = loans.filter((loan) => isOpen(loan.status));
+  const opened = live.find((loan) => loan.id === openId);
+  React.useEffect(() => { if (opened) onSeen(opened); }, [opened?.id, opened?.updatedAt]);
+  if (!live.length) return null;
+  const urgent = (loan: LoanView): boolean => loanNeedsMe(loan, books, loans);
+  const ordered = [...live.filter(urgent), ...live.filter((loan) => !urgent(loan))];
+  const line = (loan: LoanView): string => hasUnread(loan, loan.side) && loan.status !== 'pending'
+    ? `${loan.other.name}: “${conversation(loan).filter((m) => m.from !== loan.side).pop()!.text}”`
+    : statusLine(loan, promisedElsewhere(loan, books, loans)).replace(' Arrange the handover below.', ' Arrange the handover.');
   return (
-    <Section aria-label="Borrowing and lending">
-      {urgent.length ? <><Heading>Needs you</Heading>{cards(urgent, true)}</> : null}
-      {waiting.length ? <><Heading>Lending and borrowing</Heading>{cards(waiting, false)}</> : null}
-    </Section>
+    <>
+      <Strip aria-label="Borrowing and lending">
+        {ordered.map((loan) => <Slip key={loan.id} type="button" data-needs={urgent(loan)} onClick={() => setOpenId(loan.id)}><BookCover title={loan.title} url={loan.coverUrl} width={38} height={56} /><span><strong>{loan.title}</strong><em>{line(loan)}</em></span></Slip>)}
+      </Strip>
+      {opened ? <Dialog label={`${opened.title}, ${opened.other.name}`} title={opened.side === 'owner' ? 'Your book' : 'Borrowing'} onClose={() => setOpenId(undefined)}><LoanCard key={opened.id} loan={opened} promisedTo={promisedElsewhere(opened, books, loans)} {...actions} /></Dialog> : null}
+    </>
   );
 }
 

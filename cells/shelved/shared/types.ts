@@ -11,6 +11,8 @@ export interface Edition {
   publisher?: string;
   publishedDate?: string;
   genres?: string[];
+  /** How thick to draw its spine. */
+  pages?: number;
 }
 
 /**
@@ -46,8 +48,25 @@ export interface BookCopy extends Edition {
   loan?: Loan;
   condition?: 'new' | 'very-good' | 'good' | 'fair';
   note?: string;
+  /** The owner's own pictures of this copy. Only they can fetch them. */
+  photos?: Partial<Record<PhotoKind, PhotoRef>>;
   addedAt: string;
   updatedAt: string;
+}
+
+export type PhotoKind = 'spine' | 'cover';
+/** `id` changes with every new picture, so a stored one can be kept for good. */
+export interface PhotoRef { id: string; /** Width over height. */ ratio: number }
+export interface Photo { copyId: string; kind: PhotoKind; id: string; /** Base64 JPEG. */ data: string }
+
+export type Pose = 'spine' | 'face' | 'flat';
+export interface Shelf { id: string; name: string; books: string[] }
+export interface ShelfLayout {
+  /** Counts saves; a save must name the one it was made from. */
+  version: number;
+  shelves: Shelf[];
+  /** Books not standing spine out. */
+  pose: Record<string, Exclude<Pose, 'spine'>>;
 }
 
 export interface AddBookInput extends Edition {
@@ -55,12 +74,6 @@ export interface AddBookInput extends Edition {
   availability?: Availability;
   condition?: BookCopy['condition'];
   note?: string;
-}
-
-export interface ShelfViewModel {
-  authed: boolean;
-  ownerName?: string;
-  books: BookCopy[];
 }
 
 export interface DiscoverCopy extends Edition {
@@ -147,6 +160,7 @@ export interface HomeParts {
   userBooks: UserBook[];
   notifications: AvailabilityNotification[];
   browse: DiscoverCopy[];
+  shelves: ShelfLayout;
   /** Email this reader when a loan needs them. */
   loanEmails: boolean;
 }
