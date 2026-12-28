@@ -19,6 +19,12 @@ const yawWorld = (d) => { const a = d * Math.PI / 180; return [[Math.cos(a), Mat
  *  earthFrom(R, d) = R·yawWorld(d)·Earth, so R·yawWorld(d) is the estimated hand-from-world rotation */
 export const headingCorrected = (R, d) => mm(R, yawWorld(d));
 
+/** the heading correction d that brings an IMU filter's R closest to attitude Rt: what setting the heading once does
+ *  (Rt = R·yawWorld(d) when the two differ in heading alone) */
+export function headingOffset(R, Rt) {
+  const Q = mm(tr(R), Rt); return deg(Math.atan2(Q[0][1] - Q[1][0], Q[0][0] + Q[1][1]));
+}
+
 /** display-from-hand rotation for the stage's world frame: display x east, y up, z south (so the stage's orbit, whose
  *  up is +y, keeps the world's vertical up and the home camera looks north) */
 export function displayFromHand(R) {
@@ -80,11 +86,11 @@ export function drawCompass(g, {cx, cy, r, s = 1, truth, estimate = null, label 
   }
   if (T.heading != null) needle(T.heading, TRUTH, 3);
   if (E?.heading != null) needle(E.heading, EST, 2.2);
-  // the numbers, under the gizmo
+  // the numbers, above the gizmo, level with the legend (under it they crossed the raised fingers)
   const lines = [];
   if (E) { const gap = attitudeGap(truth, estimate); lines.push(`heading Δ ${gap.heading == null ? '—' : `${Math.round(gap.heading)}°`} · tilt Δ ${gap.tilt.toFixed(gap.tilt < 10 ? 1 : 0)}°`); if (label) lines.push(label); }
   else { lines.push(`heading ${T.heading == null ? '—' : `${Math.round(T.heading)}°`} · pitch ${Math.round(T.pitch)}°`); if (note) lines.push(note); }
   g.font = `${10 * s}px ui-monospace,monospace`; g.textAlign = 'right'; g.textBaseline = 'top';
-  lines.forEach((t, k) => { const y = cy + r + (6 + 13 * k) * s, w = g.measureText(t).width; g.fillStyle = 'rgba(10,14,16,.62)'; g.fillRect(cx + r - w - 6 * s, y - 2 * s, w + 8 * s, 14 * s); g.fillStyle = k ? 'rgba(207,216,212,.72)' : '#dfe7e3'; g.fillText(t, cx + r - 2 * s, y); });
+  lines.forEach((t, k) => { const y = cy - r - (6 + 13 * (lines.length - k)) * s, w = g.measureText(t).width; g.fillStyle = 'rgba(10,14,16,.62)'; g.fillRect(cx + r - w - 6 * s, y - 2 * s, w + 8 * s, 14 * s); g.fillStyle = k ? 'rgba(207,216,212,.72)' : '#dfe7e3'; g.fillText(t, cx + r - 2 * s, y); });
   g.restore();
 }

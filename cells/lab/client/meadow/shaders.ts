@@ -66,6 +66,7 @@ vec4 fieldAt(vec2 p) { vec2 t = (p - uFieldO.xy) / uFieldO.z; return any(lessTha
 // a plant leant by a touch: about its root, by the field's lean there, softer plants further, the softest a little
 // behind it (so a heavy head swings after the stem that carries it)
 uniform vec4 uFinger;    // where a finger is brushing now (x, y), its reach, how hard (0: none)
+uniform vec4 uPart; uniform float uPartR;    // down among the plants: from the eye to what it looks at, and how wide a way is parted between them
 vec3 touched(vec4 pl, float z) {
   if (pl.w > 6.) return vec3(0);   // (rooted in a rock: not leant)
   vec4 f = fieldAt(pl.xy);
@@ -75,6 +76,10 @@ vec3 touched(vec4 pl, float z) {
   if (uFinger.w > 0. && d < R * 1.4) {
     vec2 push = r / max(d, 1e-4) * .85 * sqrt(max(1. - d / R, 0.)) * uFinger.w;
     b = mix(b, push, smoothstep(R * 1.4, R * .7, d) * min(uFinger.w * 1.5, 1.));
+  }
+  if (uPartR > 0.) {
+    vec2 ab = uPart.zw - uPart.xy, q = pl.xy - uPart.xy; q -= ab * clamp(dot(q, ab) / max(dot(ab, ab), 1e-8), 0., .85);
+    float e = length(q); if (e < uPartR) b += q / max(e, 1e-5) * .9 * sqrt(1. - e / uPartR);
   }
   b *= 1.15 / (.55 + .45 * pl.w);
   // (a finger moves a stem aside by a few centimetres, not over: the lean carries a low part by its angle, a high one
@@ -105,7 +110,7 @@ vec2 swayTilt(vec4 pl, float z) { return (sway(pl, z + .01).xy - sway(pl, z).xy)
 vec2 headState(float seed) { float s = hash11(seed * 53.1 + 1.7); return vec2(s < .13 ? .45 + s * 3. : 1., smoothstep(.85, 1., s)); }
 ${DAY_GLSL}
 // how deep in the view a point is (m), and the world metres per pixel there
-float deep(vec3 P) { return max(dot(P - uEye, uFwd), .05); }
+float deep(vec3 P) { return max(dot(P - uEye, uFwd), .003); }
 float pixAt(vec3 P) { return uPixK * deep(P); }
 `;
 
@@ -121,7 +126,7 @@ export const LIGHT = CLOUDS_GLSL + GRADE + `
 uniform vec3 uSun;
 uniform vec3 uSunC, uSkyC, uCloudC, uLeafC;   // the hour's light (light.ts): the sun's, the sky's clear and clouded, the leaves'
 uniform float uKey, uSoft;    // what it is exposed for (0 the eye … 1 the flowers); how soft the shadows' edges are
-uniform vec4 uHaze;           // tilted: from how deep to how deep the meadow goes over into what is beyond it (0, 0: no), the shade beyond the sun's map
+uniform vec4 uHaze;           // tilted: from how deep to how deep the meadow goes over into what is beyond it (0, 0: no), the shade beyond the sun's map; down among the plants, how far off it stands from what it looks at (m; 0: it is not)
 uniform sampler2DShadow uShadow;
 uniform mat4 uLightVP;
 uniform float uExposure, uShadowTexel, uShadowBias;
@@ -149,12 +154,29 @@ vec3 tonemap(vec3 c) {
   if (uKey > 0.) { float m = max(max(c.r, c.g * .8), c.b); c *= mix(1., pow(clamp(m / .42, .02, 1.), 1.25), uKey); }
   return uLinear > .5 ? c : grade(c);
 }
+// down among the plants, what is close in front of the eye is left out, not to stand between it and what it looks at
+uniform vec4 uOn;    // (it: its middle, and how far round it is kept in sight)
+float opened(vec3 wp) {
+  if (uHaze.w <= 0.) return 1.;
+  vec3 w = wp - uEye, l = uOn.xyz - uEye; float k = dot(w, l) / dot(l, l);
+  float off = length(w - l * k) / max(k, .05);    // (how far from the line of sight, as wide as it would be at the creature)
+  float way = smoothstep(uOn.w * .75, uOn.w * 1.35, off);
+  return smoothstep(.2, .45, k) * max(way, smoothstep(.72, .86, k));
+}
 // what is beyond the meadow, along rd, tilted: the far side of it, out of focus, up to the trees, with the sky through them
 vec3 beyond(vec3 rd) {
   vec2 a = vec2(atan(rd.x, rd.y), rd.z);
   float g = vnoise(a * vec2(5., 9.) + 3.) * .6 + vnoise(a * vec2(13., 21.) + 8.) * .4, up = smoothstep(-.12, .3, rd.z);
   vec3 light = uSunC * .3 + uSkyC + uLeafC * .4, c = mix(vec3(.018, .042, .014), vec3(.105, .15, .032), smoothstep(.28, .74, g)) * light;
   c = mix(c, vec3(.022, .045, .02) * light, up * .8 * smoothstep(.2, .6, g + up * .3));
+  if (uHaze.w > 0.) {
+    // (from down there: the soft tops of the far plants, and over them the sky, with clouds)
+    float top = .2 + .22 * (vnoise(vec2(a.x * 3., 2.)) - .5) + .1 * (vnoise(vec2(a.x * 11., 5.)) - .5), cl = 0.;
+    vec2 q = rd.xy / max(rd.z + .12, .1); cl = smoothstep(.42, .8, vnoise(q * .8 + 3.) * .65 + vnoise(q * 2.1 + 9.) * .35);
+    vec3 blue = mix(uSkyC * 1.5 + uSunC * .1, uSkyC * vec3(.8, 1., 1.25), smoothstep(0., .8, rd.z)), sky = mix(blue, uCloudC * 1.1 + uSunC * .22, cl * .75);
+    sky += uSunC * (.35 * pow(max(dot(rd, uSun), 0.), 24.) + .1 * pow(max(dot(rd, uSun), 0.), 4.));
+    return mix(c * 1.25 + uSkyC * .05, sky, smoothstep(top - .09, top + .1, rd.z));
+  }
   // (the sky between the leaves: round soft discs, as a lens makes of points of light far out of focus)
   for (int k = 0; k < 2; k++) {
     vec2 q = a * (k == 0 ? 7. : 11.) + float(k) * 5.3, i = floor(q), d = fract(q) - .5; float h = hash12(i + 2.7);
@@ -170,10 +192,12 @@ vec3 beyond(vec3 rd) {
 // lit from behind glows with its own colour.
 // petal: a petal is thinner than a leaf, and what shades it is mostly another petal: a good part of the sun comes through
 // that, and some of the light off the sunlit green below comes up through this one, so in the shade it is soft, not slate
+bool lying = false;    // (the soil: its lumps have no other side to see, and are flat to the sun's map)
 vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans, float petal) {
   vec3 V = normalize(uEye - wp);
-  if (dot(n, V) < 0.) n = -n;
-  float sh = shadowAt(wp, n), ao = canopy(wp), nl = dot(n, uSun);
+  if (dot(n, V) < 0. && !lying) n = -n;
+  // (a thin leaf seen from its dark side is lit through: what counts is what shades its other side, not itself)
+  float nl = dot(n, uSun), sh = shadowAt(wp, lying ? vec3(0, 0, 1) : uHaze.w > 0. && nl < 0. && trans > .3 ? -n : n), ao = canopy(wp);
   // (under a cloud, its shadow cast along the sun: a tenth of the sun gets through, and the sky, lit by the cloud,
   // is brighter, greyer)
   float sunny = sunlitAt(wp.xy - uSun.xy / uSun.z * wp.z);
@@ -187,6 +211,7 @@ vec3 shade(vec3 alb, vec3 n, vec3 wp, float gloss, float trans, float petal) {
   vec3 lit = alb * (sky * (.55 + .45 * n.z) * ao
                   + direct * (mix(max(nl, 0.), wrap, trans * .3) * mix(.35, 1., ao))
                   + leafy * .42 * (1. - ao) * mix(.6, 1., n.z * .5 + .5));   // (bounced between the plants)
+  if (uHaze.w > 0.) lit += alb * sun * vec3(.5, .62, .2) * max(-nl, 0.) * trans * sh * mix(.4, 1., ao);
   lit += alb * alb * sun * max(-nl, 0.) * trans * 1.2 * sh * mix(.3, 1., ao);   // (lit from behind: its colour, deeper)
   lit += alb * (sky * .3 + leafy * .35) * petal * trans * ao;
   lit += sun * spec * sh * ao * .22 + sky * fres * ao;
@@ -233,6 +258,7 @@ in vec3 vW, vN, vT, vCol; in float vS, vSide, vSeed, vAlpha, vGust; flat in floa
 out vec4 o;
 void main() {
   if (uShadowPass > .5) { if (vAlpha < .45) discard; o = vec4(1); return; }
+  float open1 = opened(vW); if (open1 < .02) discard;
   vec3 alb = vCol;
   vec3 n = normalize(vN);
   if (vKind < .5) {
@@ -255,7 +281,7 @@ void main() {
   }
   alb = mix(alb, alb * 1.5 + vec3(.03, .04, .02), clamp(vGust, 0., 1.) * .6);
   vec3 c = shade(alb, n, vW, vKind > .5 && vKind < 1.5 ? .2 : .6, .6);
-  o = vec4(tonemap(c), vAlpha);
+  o = vec4(tonemap(c), vAlpha * open1);
 }`;
 
 /** leaves: a bent card, 4 × 3 cells, its outline and veins drawn here */
@@ -315,6 +341,7 @@ void main() {
   }
   float alpha = mix(clamp((a - .5) / max(fwidth(a), 1e-3) + .5, 0., 1.), min(A.b, smoothstep(.2, .5, a) + step(5.5, vKind)), far);
   if (uShadowPass > .5) { if (alpha < .5) discard; o = vec4(1); return; }
+  alpha *= opened(vW);
   if (alpha < .02) discard;
   vec4 B = texture(uLeafB, at); vec2 sl = (A.xy * 2. - 1.) * vec2(1., flip);
   vec3 alb = vCol * (.62 + .76 * B.b) * (.82 + .36 * h2);
@@ -594,6 +621,7 @@ void main() {
   float discD = r - D, d = min(best, discD);
   float alpha = clamp(.5 - d / max(fwidth(d), 1e-4), 0., 1.);
   if (uShadowPass > .5) { if (alpha < .5) discard; gl_FragDepth = gl_FragCoord.z; o = vec4(1); return; }
+  alpha *= opened(vW);
   if (alpha < .02) discard;
   gl_FragDepth = vDepth;
   float wDisc = clamp(.5 - discD / aa, 0., 1.);
@@ -697,7 +725,7 @@ void main() {
     discLook(p, dFdx(p), dFdy(p), sp, D, vSeed, sl, alb, alpha);
     alpha = clamp((alpha - .5) / max(fwidth(alpha), .02) + .5, 0., 1.);
     if (uShadowPass > .5) { if (alpha < .5) discard; o = vec4(1); return; }
-    if (alpha < .02) discard;
+    alpha *= opened(vW); if (alpha < .02) discard;
     alb = mix(alb, alb * vec3(.75, .58, .38), age.y * .6);
   } else {
     float id = vPet.x, L = vPet.y, w = vPet.z, back = vPet.w, bt = vST.x / L, bc = vST.y / w, flip;
@@ -705,7 +733,7 @@ void main() {
     float d = bite(petalEdge(texture(uPetalA, petalAt(bt, bc, sp, id, flip)).a), vST.x, vST.y, L, w, id, age);
     alpha = clamp(.5 - d / max(fwidth(d), 1e-5), 0., 1.);
     if (uShadowPass > .5) { if (alpha < .5) discard; o = vec4(1); return; }
-    if (alpha < .02) discard;
+    alpha *= opened(vW); if (alpha < .02) discard;
     // (the shade between petals: where its neighbour's edge lies over it, and a back one under the front row)
     float contact = min(underOf(vBy0, vST, shape), underOf(vBy1, vST, shape));
     if (back > .5) contact *= mix(.3, 1., smoothstep(.6, 1.05, bt));
@@ -729,9 +757,12 @@ out vec3 vW;
 void main() { vW = vec3(mix(uBounds.xy, uBounds.zw, aV * .5 + .5), 0.); gl_Position = uVP * vec4(vW, 1.); }`;
 export const GROUND_FS = HEAD + LIGHT + `
 in vec3 vW; out vec4 o;
+uniform vec4 uStands;    // where a mouse stands (x, y), which way it faces, and whether there is one: the dark under it
+// the soil, close to: crumbs and grains, how high (0 … 1)
+float soil(vec2 p) { float c = vnoise(p * 210.), g = vnoise(p * 640. + 7.); return .55 * smoothstep(.3, .75, c) + .3 * smoothstep(.35, .7, g) + .15 * vnoise(p * 1900.); }
 void main() {
   if (uShadowPass > .5) { o = vec4(1); return; }
-  vec2 p = vW.xy;
+  vec2 p = vW.xy; vec3 up = vec3(0, 0, 1);
   float n = vnoise(p * 30.) * .5 + vnoise(p * 90.) * .3 + vnoise(p * 300.) * .2;
   vec3 alb = mix(vec3(.035, .028, .02), vec3(.09, .075, .045), n);
   alb = mix(alb, vec3(.06, .1, .03), smoothstep(.55, .8, vnoise(p * 14. + 5.)));   // moss
@@ -768,7 +799,15 @@ void main() {
     alb = mix(alb,earth,exposed);
   }
 #endif
-  vec3 c = shade(alb, vec3(0, 0, 1), vW, .05, 0.);
+  if (uHaze.w > 0.) {
+    // (its lumps, lit; and the grit standing up out of it, round)
+    float fade = smoothstep(.0022, .0004, pixAt(vW)), e = .0007, h = soil(p); vec2 d = vec2(soil(p + vec2(e, 0.)), soil(p + vec2(0., e))) - h;
+    up.xy -= d * 2.1 * fade; alb *= mix(1., .5 + .85 * h, fade);
+    lying = true;
+    up.xy += gf * 3.2 * peb * bare; alb *= mix(1., .75 + .5 * vnoise(p * 1300.), peb * bare * fade); up = normalize(up);
+  }
+  vec3 c = shade(alb, up, vW, .05, 0.);
+  if (uStands.w > 0.) { vec2 q = vW.xy - uStands.xy; float cs = cos(uStands.z), sn = sin(uStands.z); q = vec2(q.x * cs + q.y * sn, q.y * cs - q.x * sn) / vec2(.029, .016); c *= 1. - .62 * uStands.w * exp(-dot(q, q) * 1.1); }
   o = vec4(tonemap(c), 1.);
 }`;
 

@@ -5,16 +5,18 @@
 // far (`coupling`), and that departure is reported as error, not hidden. Units: µT, degrees, flexion 0 open … 1 closed.
 import {rng} from './model.js';
 import {measure} from './physics.mjs';
-import {JOINTS, LAYOUTS, synergy, fieldAt, clearance} from './pose.mjs';
+import {JOINTS, LAYOUTS, THUMB, synergy, fieldAt, clearance} from './pose.mjs';
 import {session as baseSession, nominalRig} from './trajectory.mjs';
 import {imuTrack, attitudeFilter, earthFrom, yawWorld, rotation} from './imu.mjs';
 import {solveLinear, mountsFrom} from './estimate.mjs';
 
 export const COORDS=['thumb','index','grasp'];
 export const toFingers=q=>[q[0],q[1],q[2],q[2],q[2]];
-/** each finger's flexion (0…1) read from a full pose: thumb from CMC, fingers from the mean of MCP and PIP */
+/** each finger's flexion (0…1) read from a full pose: thumb from CMC, fingers from the mean of MCP and PIP. A thumb laid across
+ *  curled fingers (thumb.opp past 50, pose.mjs) counts toward closed by how far it is laid, whatever its CMC. */
 export function fingerFlexion(p){
-  return [(p[0]-12)/45, ...[0,1,2,3].map(f=>((p[3+4*f]-4)/66+(p[4+4*f]-5)/76)/2)];
+  const t=(p[0]-12)/45, w=Math.max(0,p[1]-THUMB.wrap.from)/(THUMB.wrap.max-THUMB.wrap.from);
+  return [w?t+w*(1-t):t, ...[0,1,2,3].map(f=>((p[3+4*f]-4)/66+(p[4+4*f]-5)/76)/2)];
 }
 /** the three coordinates a full pose projects to: thumb, index, mean of the other three */
 export const coordsOf=p=>{ const f=fingerFlexion(p); return [f[0],f[1],(f[2]+f[3]+f[4])/3]; };
@@ -64,11 +66,20 @@ const ease=t=>t*t*t*(10-15*t+6*t*t);
 /** a session's samples: true pose (19 joints), true coordinates, wrist attitude, IMU readings, the attitude the IMU
  *  filter reports (started with a heading error), and the magnetometer reading. Starts with `openHold` seconds of
  *  open hand (the estimator uses it to find the heading). */
-export function singleFrames(s, {seconds=30, hz=50, openHold=1, headingError=null, imu={}}={}){
-  const r=rng(s.seed*7919+11), nr=rng(s.seed*104729+13), cp=COUPLING[s.coupling], c={...s.rig, mounts:s.mounts};
+/** seconds a scripted session gives each pose */
+export const VISIT=2;
+/** the hand and wrist of a session: poses and wrist attitudes per frame (and the generator, for what is drawn next) */
+export function singleMotion(s, {seconds=30, hz=50, openHold=1}={}){
+  const r=rng(s.seed*7919+11), cp=COUPLING[s.coupling];
   const gauss=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
   const target=()=>randomPose(cp, r, gauss);
   const open=synergy([.05,.05,.05,.05,.05]);
+  if(s.script){                                               // named poses in turn: .7 s to reach one, 1.3 s held (gestures.mjs)
+    const N=Math.round(seconds*hz), att=[], poses=[];
+    for(let k=0;k<N;k++){ const t=k/hz, u=Math.max(0,t-openHold), n=Math.floor(u/VISIT), at=j=>j<0?open:s.script[j%s.script.length], a=ease(Math.min(1,(u-n*VISIT)/.7));
+      att.push(s.wrist.map(w=>w.bias+w.amp*Math.sin(2*Math.PI*w.f*t+w.phase))); poses.push(t<openHold?open:at(n-1).map((v,i)=>v+(at(n)[i]-v)*a)); }
+    return {att, poses, r};
+  }
   let t0=openHold, from=open, to=target(), dur=.4+.8*r(), hold=r()<.3?.3+.5*r():0;
   const N=Math.round(seconds*hz), att=[], poses=[];
   for(let k=0;k<N;k++){
@@ -77,6 +88,10 @@ export function singleFrames(s, {seconds=30, hz=50, openHold=1, headingError=nul
     while(t>t0+dur+hold){ t0+=dur+hold; from=to; to=target(); dur=.4+.8*r(); hold=r()<.3?.3+.5*r():0; }
     const a=ease(Math.min(1,(t-t0)/dur)); poses.push(from.map((v,i)=>v+(to[i]-v)*a));
   }
+  return {att, poses, r};
+}
+export function singleFrames(s, {seconds=30, hz=50, openHold=1, headingError=null, imu={}}={}){
+  const {att, poses, r}=singleMotion(s, {seconds, hz, openHold}), nr=rng(s.seed*104729+13), c={...s.rig, mounts:s.mounts};
   const ins=imuTrack(att, hz, s.seed*31+5, imu);
   const h0=headingError ?? (360*r()-180), start=[att[0][0]+h0, att[0][1], att[0][2]];
   const Rest=attitudeFilter(ins, hz, start);

@@ -1,0 +1,228 @@
+{
+ "tools": [
+  "devtools/simcap-seqbench-train.py (SIMCAP_FROM, SIMCAP_MIX, SIMCAP_WHOLE)",
+  "devtools/simcap-history-score.py"
+ ],
+ "push_on_the_weights": {
+  "what": "share of a training step along its own direction, seed 1 and seed 2",
+  "bend": [
+   0.294,
+   0.219
+  ],
+  "shape": [
+   0.014,
+   0.011
+  ],
+  "steady_bend": [
+   0.639,
+   0.71
+  ],
+  "steady_shape": [
+   0.053,
+   0.06
+  ]
+ },
+ "all_five_by_kind": {
+  "what": "bet 14, 240 new sessions, %",
+  "structured": 89.0,
+  "random": 49.1,
+  "sparse": 29.7,
+  "wide": 18.7,
+  "wide_moving": 17.3,
+  "wide_held": 20.4
+ },
+ "memory_from_20_s_minus_from_the_start": {
+  "what": "all five right at 40-60 s, points",
+  "seed1": -1.1,
+  "seed2": -1.3
+ },
+ "errors_correlate": [
+  0.87,
+  0.88,
+  0.89,
+  0.86,
+  0.87
+ ],
+ "trial": {
+  "settings": {
+   "steps": 150,
+   "batch": 32,
+   "peak_lr": 0.0003,
+   "sessions": 2400,
+   "seeds": [
+    1,
+    2
+   ]
+  },
+  "shared_tests": {
+   "named": {
+    "b14": {
+     "all5": 52.4,
+     "minus_control": 6.6,
+     "ci": [
+      2.8,
+      10.6
+     ]
+    },
+    "control": {
+     "all5": 45.8,
+     "minus_control": 0.0,
+     "ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "steady": {
+     "all5": 47.4,
+     "minus_control": 1.6,
+     "ci": [
+      -0.6,
+      3.9
+     ]
+    },
+    "whole": {
+     "all5": 50.7,
+     "minus_control": 4.9,
+     "ci": [
+      2.8,
+      7.2
+     ]
+    },
+    "mixed": {
+     "all5": 49.4,
+     "minus_control": 3.6,
+     "ci": [
+      0.9,
+      6.3
+     ]
+    }
+   },
+   "random": {
+    "b14": {
+     "all5": 51.3,
+     "minus_control": 1.5,
+     "ci": [
+      -0.0,
+      2.9
+     ]
+    },
+    "control": {
+     "all5": 49.8,
+     "minus_control": 0.0,
+     "ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "steady": {
+     "all5": 52.2,
+     "minus_control": 2.5,
+     "ci": [
+      1.5,
+      3.3
+     ]
+    },
+    "whole": {
+     "all5": 51.9,
+     "minus_control": 2.1,
+     "ci": [
+      1.2,
+      3.1
+     ]
+    },
+    "mixed": {
+     "all5": 48.2,
+     "minus_control": -1.6,
+     "ci": [
+      -3.5,
+      0.4
+     ]
+    }
+   },
+   "hard": {
+    "b14": {
+     "all5": 18.5,
+     "minus_control": 3.1,
+     "ci": [
+      0.7,
+      5.5
+     ]
+    },
+    "control": {
+     "all5": 15.4,
+     "minus_control": 0.0,
+     "ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "steady": {
+     "all5": 14.4,
+     "minus_control": -1.0,
+     "ci": [
+      -2.3,
+      0.2
+     ]
+    },
+    "whole": {
+     "all5": 17.9,
+     "minus_control": 2.4,
+     "ci": [
+      1.2,
+      3.8
+     ]
+    },
+    "mixed": {
+     "all5": 15.9,
+     "minus_control": 0.5,
+     "ci": [
+      -1.5,
+      2.4
+     ]
+    }
+   }
+  },
+  "new_sessions": {
+   "b14": {
+    "all5": 37.4,
+    "minus_control": 0.9,
+    "ci": [
+     0.5,
+     1.4
+    ]
+   },
+   "control": {
+    "all5": 36.4,
+    "minus_control": 0,
+    "ci": [
+     0,
+     0
+    ]
+   },
+   "steady": {
+    "all5": 36.9,
+    "minus_control": 0.5,
+    "ci": [
+     0.1,
+     0.9
+    ]
+   },
+   "whole": {
+    "all5": 37.6,
+    "minus_control": 1.2,
+    "ci": [
+     0.9,
+     1.5
+    ]
+   },
+   "mixed": {
+    "all5": 36.2,
+    "minus_control": -0.2,
+    "ci": [
+     -0.7,
+     0.3
+    ]
+   }
+  }
+ }
+}

@@ -3,11 +3,12 @@
  * (nested by indent), fenced code, rules, tables, and inline code, bold, italic, links and images. No
  * dependencies, no raw HTML passed through (everything is escaped first; a line that's only an HTML comment, as
  * `<!-- views -->`, is left out). A paragraph of nothing but images is a gallery: each a figure, its alt its caption.
- * Images' sources go through `resolve` (an experiment's README points its own at its deployed assets).
+ * Images' sources go through `resolve` (an experiment's README points its own at its deployed assets), and links
+ * through `link`. A fenced block goes to `fence` first, with its word: what that returns, if anything, stands for it.
  */
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-let resolve = (src: string) => src;
+let resolve = (src: string) => src, link = (href: string) => href;
 const IMG = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
 const img = (alt: string, src: string) => `<img src="${/^(https?:|\/|\.|[\w-]+\/)/.test(src) ? resolve(src) : '#'}" alt="${alt}" loading="lazy">`;
 function inline(s: string): string {
@@ -16,7 +17,7 @@ function inline(s: string): string {
   let t = esc(s).replace(/`([^`]+)`/g, (_, c: string) => `\u0000${codes.push(c) - 1}\u0000`);
   t = t
     .replace(IMG, (_, alt: string, src: string) => img(alt, src))
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, href: string) => `<a href="${/^(https?:|\/|#|\.)/.test(href) ? href : '#'}">${label}</a>`)
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, href: string) => `<a href="${/^(https?:|\/|#|\.)/.test(link(href)) ? link(href) : '#'}">${label}</a>`)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
     .replace(/(^|[\s(])_([^_\s][^_]*)_/g, '$1<em>$2</em>');
@@ -26,8 +27,9 @@ function inline(s: string): string {
 /** A heading's id: its text, lower-cased, words joined by hyphens. */
 export const slug = (s: string) => s.toLowerCase().replace(/`/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-export function markdown(src: string, opts: { resolve?: (src: string) => string } = {}): { html: string; title: string; headings: Array<{ level: number; text: string; id: string }> } {
+export function markdown(src: string, opts: { resolve?: (src: string) => string; link?: (href: string) => string; fence?: (word: string, body: string) => string | null } = {}): { html: string; title: string; headings: Array<{ level: number; text: string; id: string }> } {
   resolve = opts.resolve ?? ((x) => x);
+  link = opts.link ?? ((x) => x);
   const lines = src.replace(/\r/g, '').split('\n');
   const out: string[] = [];
   const headings: Array<{ level: number; text: string; id: string }> = [];
@@ -59,7 +61,7 @@ export function markdown(src: string, opts: { resolve?: (src: string) => string 
       closeLists();
       const code: string[] = [];
       for (i++; i < lines.length && !/^```/.test(lines[i]); i++) code.push(lines[i]);
-      out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+      out.push(opts.fence?.(line.slice(3).trim(), code.join('\n')) ?? `<pre><code>${esc(code.join('\n'))}</code></pre>`);
       continue;
     }
     const h = /^(#{1,4})\s+(.*)$/.exec(line);

@@ -52,7 +52,7 @@ export function startReplayStage(doc = document) {
     <section class="about"><h3>What this is</h3>
       <p>A real capture, 31 December 2025: 3,807 samples from one palm magnetometer, with explicit five-finger labels for 2,187 of them, every board-frame field sample in acquisition order. Open and each single flex fix six anchors; summed, they predict all 32 chords. The four compound holds never enter the fit, so they test it, and the nearest of the 32 predictions named none of their medians and 2 of 806 frames. The ghost hand is that nearest prediction.</p>
       <p>Wrist pose and movement vary through the capture, so this tests the end-to-end baseline, not the cause of its errors. Ring polarity and sites were not recorded for this capture. Photos from a session of the same period show the magnets on the palm side of the middle bones, the thumb's on its tip bone, and the rings free to turn; the hand is drawn that way by default, or with either guide mount. Playback is ${RATE} samples a second: the capture's own rate is not part of the record.</p>
-      <p class="links"><a href="/simcap/a/2026-12-12-physical-bench.md">Physical bench and replay</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
+      <p class="links"><a href="/simcap/notes/2026-12-12-physical-bench">Physical bench and replay</a> · <a href="/simcap/notes">Research notes</a> · <a href="/simcap/readme">README</a></p></section>`;
 
   const status = sheetEl.querySelector('.status'), scrub = sheetEl.querySelector('.scrub'), legend = $('#legend');
   const readout = sheetEl.querySelector('.readout'), holdSel = sheetEl.querySelector('.hold'), signal = sheetEl.querySelector('.signal');

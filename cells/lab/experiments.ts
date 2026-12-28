@@ -38,6 +38,8 @@ export interface Experiment {
   /** the same for the wide picture a link to it is shown with (posters.mjs --cards), if its poster's moment isn't good wide */
   card?: { query?: string; wait?: number; from?: string; at?: string; /** of the window it is taken in, if not 800 (a multiple of 40: 480) */ width?: number };
   readme?: string;
+  /** the markdown in its assets folder is shown as research notes, at /<id>/notes (notes.ts) */
+  notes?: boolean;
   presets: Preset[];
 }
 
@@ -80,7 +82,7 @@ export const EXPERIMENTS: Experiment[] = [
     presets: [{ label: 'the idea', query: '' }],
   },
   { id: 'simcap', title: 'SIMCAP · magnetic observatory', group: 'Bench', tags: ['hand', 'hardware', 'sensor', 'science', 'magnets', 'hci'],
-    line: 'Finger magnets and one palm sensor: can it see your hand?', blurb: 'Five passive finger magnets, one palm sensor: a virtual observation and inverse-inference bench. Compare fixed-reference, attitude-corrected and differential measurements over seeded held-out orientations; vary noise, offsets, magnet displacement and sensor clipping. Synthetic research, not a calibrated device.', page: 'static/simcap.html', preview: 'preview', readme: 'static/simcap.md', presets: [{label:'observatory',query:''}] },
+    line: 'Finger magnets and one palm sensor: can it see your hand?', blurb: 'Five passive finger magnets, one palm sensor: a virtual observation and inverse-inference bench. Compare fixed-reference, attitude-corrected and differential measurements over seeded held-out orientations; vary noise, offsets, magnet displacement and sensor clipping. Synthetic research, not a calibrated device.', page: 'static/simcap.html', preview: 'preview', readme: 'static/simcap.md', notes: true, presets: [{label:'observatory',query:''}] },
   {
     id: 'lit-avatar', title: 'lit · Avatar Lab', group: 'Bench', tags: ['character', 'animation', 'avatar', 'hci'],
     line: 'A small 3D flame with a face',
@@ -176,6 +178,13 @@ export const EXPERIMENTS: Experiment[] = [
     blurb: 'A hardware simulation of the Tactile pebble (an M5Stack AtomS3R) for working out its interaction away from the bench. The firmware\'s own direct-dial reader, compiled unchanged from C to WebAssembly behind the board\'s IMU mount, runs on a simulated BMI270 held in a simulated hand: turn the 3D device like a dial and the angle sets the reading speed, centre stops it, and the text stays upright however it is held. Or hold the phone itself as the device. Gauges carry the firmware\'s thresholds, a wrong mount tilts the text as the first v0.7 did on the device, tremor, walking and sensor noise can be dialled in, and sessions record in the device\'s telemetry schema (and device captures replay here).',
     page: 'static/tactile.html', preview: 'preview', readme: 'static/tactile.md',
     presets: [{ label: 'hold it', query: '' }, { label: 'watch it used', query: 'auto' }, { label: 'v0.7.0 mount', query: 'mount=0' }, { label: 'walking', query: 'walk=1' }, { label: 'the phone is the pebble', query: 'mode=motion' }],
+  },
+  {
+    id: 'epaper', title: 'E-paper · round and slow', group: 'Bench', tags: ['hardware', 'device', 'firmware', 'e-paper', 'colour'],
+    line: 'A six-ink round screen, simulated with its own driver',
+    blurb: 'A simulation of the Waveshare 1.69 inch round e-paper board running the Muse Gadget SDK, before anything is flashed. The SDK\'s status screen and the port\'s panel driver, compiled unchanged from C to WebAssembly, send every command and pixel down simulated wires to the panel\'s two controllers, so a wrong split or order would show here as it would on the glass. Set it up with KEY as on the desk, wait out the eighteen-second refresh or hurry it, put your own picture through the firmware\'s six-ink dithering, unplug the panel, and see what the round glass cuts off.',
+    page: 'static/epaper.html', preview: 'preview', readme: 'static/epaper.md', poster: 'preview&still=picture', card: { query: 'preview&still=picture' },
+    presets: [{ label: 'set it up', query: '' }, { label: 'a picture in six inks', query: 'still=picture' }, { label: 'what the corners cut', query: 'still=BLE_ADVERTISING&square' }],
   },
   {
     id: 'rsvp', title: 'Afterword · RSVP', group: 'Think', tags: ['reading', 'text', 'rhythm', 'sound', 'hci'],

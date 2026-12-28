@@ -5,7 +5,8 @@
 // The view is framed in the part of the screen the glass leaves clear (`setInsets`), at a fixed size: no autoscale
 // that could hide an error.
 import {skinRelief} from './skin-relief.mjs';
-import {handMesh, handCapsules, inspectFit} from './hand-render.mjs';
+import {handMesh, handCapsules, inspectFit, prototypeEnvelope, seated} from './hand-render.mjs';
+import {PUCK_V21} from './puck.mjs';
 import {displayFromHand, drawCompass} from './attitude.mjs';
 
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -452,7 +453,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   function upload(s, plant, solved) {
     s.plant = plant;
     if (!plant) { s.count = 0; return; }
-    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, surface:s.surface, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, ranges });   // (a ghost needs less: about half the time)
+    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, surface:s.surface, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, open: st.xray && !solved, ranges });   // (a ghost needs less: about half the time)
     s.caps = handCapsules(plant, { forearm: true }).subarray(0, MAXC > 1 ? 8 * MAXC : 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,s.surfaceBuffer);
@@ -573,23 +574,75 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     const P = (cam) => (p) => { const m = cam.vp, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [(x / w + 1) / 2 * W, (1 - y / w) / 2 * H]; };
     if (st.att.truth && !preview) attitudeLayer(g, fr[0], P);
     if (!st.xray && mode !== 'bones') return;
-    // (in bones mode the estimate's skeleton is the comparison: drawn heavier, a finger tinted where it is wrong)
-    const tinted = (i, col) => { const t = st.tints?.[i]; return t ? `rgb(${t.slice(0, 3).map((v) => Math.round(v * 255)).join(',')})` : col; };
-    const plot = (plant, cam, col, dashed, heavy = false) => {
+    // Bones: both skeletons white, the truth dashed and the estimate solid, so colour is left for what separates them: the
+    // gap between each true bone and its estimate is filled and hatched, yellow to red by the distance between the two.
+    const gapBones = (prT, prE) => {
+      const T = truth.plant, E = est.plant, s = st.dpr; if (!T) return;
+      const mixp = (a, b, u) => a.map((v, k) => v + (b[k] - v) * u), heat = (mm, alpha) => { const u = clamp((mm - 4) / 21, 0, 1); return `rgba(255,${Math.round(205 - 150 * u)},${Math.round(70 - 10 * u)},${(alpha * clamp((mm - 2) / 5, 0, 1)).toFixed(3)})`; };
+      const path = (pts, pr) => { g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(...pr(p)) : g.moveTo(...pr(p))); };
+      g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+      if (E) T.fingers.forEach((f, i) => { const e = E.fingers[i].pts, N = 8;
+        for (let j = 0; j < Math.min(f.pts.length, e.length) - 1; j++) for (let n = 0; n < N; n++) {
+          const a0 = mixp(f.pts[j], f.pts[j + 1], n / N), a1 = mixp(f.pts[j], f.pts[j + 1], (n + 1) / N), b0 = mixp(e[j], e[j + 1], n / N), b1 = mixp(e[j], e[j + 1], (n + 1) / N);
+          const mm = 1000 * Math.hypot(...a1.map((v, k) => v - b1[k])); if (mm < 2) continue;
+          g.fillStyle = heat(mm, .42); g.beginPath(); g.moveTo(...prT(a0)); g.lineTo(...prT(a1)); g.lineTo(...prE(b1)); g.lineTo(...prE(b0)); g.fill();
+          g.strokeStyle = heat(mm, .95); g.lineWidth = 1.1 * s; g.beginPath(); g.moveTo(...prT(a1)); g.lineTo(...prE(b1)); g.stroke();
+        } });
+      const halo = 'rgba(8,12,14,.6)';
+      T.fingers.forEach((f) => { path(f.pts, prT); g.setLineDash([]); g.strokeStyle = halo; g.lineWidth = 3.4 * s; g.stroke(); path(f.pts, prT); g.setLineDash([4 * s, 4.5 * s]); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6 * s; g.stroke(); });
+      g.setLineDash([]);
+      E?.fingers.forEach((f, i) => { const p = clamp(st.presence[i] ?? 1, 0, 1); g.globalAlpha = .35 + .65 * p;
+        path(f.pts, prE); g.strokeStyle = halo; g.lineWidth = 5 * s; g.stroke(); path(f.pts, prE); g.strokeStyle = '#fff'; g.lineWidth = 2.6 * s; g.stroke();
+        for (const q of f.pts) { g.beginPath(); g.arc(...prE(q), 3 * s, 0, TAU); g.fillStyle = '#fff'; g.fill(); } g.globalAlpha = 1; });
+      for (const f of T.fingers) for (const q of f.pts) { g.beginPath(); g.arc(...prT(q), 3 * s, 0, TAU); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.3 * s; g.stroke(); }
+      // how far a fingertip is off, where that is worth reading
+      if (E) { g.font = `600 ${11 * s}px ui-monospace,monospace`; g.textAlign = 'left'; g.textBaseline = 'middle';
+        T.fingers.forEach((f, i) => { const a = f.pts.at(-1), b = E.fingers[i].pts.at(-1), mm = 1000 * Math.hypot(...a.map((v, k) => v - b[k])); if (mm < 12) return;
+          const [x, y] = mixp(prT(a), prE(b), .5), t = `${Math.round(mm)} mm`, w = g.measureText(t).width; g.fillStyle = 'rgba(8,12,14,.78)'; g.fillRect(x + 7 * s, y - 8 * s, w + 8 * s, 16 * s); g.fillStyle = heat(mm, 1); g.fillText(t, x + 11 * s, y); }); }
+      g.restore();
+    };
+    // the ring magnets and the sensor alone, without a skeleton
+    const hardwareMarks = (plant, cam) => { const pr = P(cam), s = st.dpr; g.lineWidth = 1.4 * s;
+      for (const f of plant.fingers) { const m = f.marker; if (!m) continue; const a = pr(m.centre), b = pr(m.centre.map((v, k) => v + m.axis[k] * .012)); g.strokeStyle = '#7ae8e4'; g.beginPath(); g.arc(...a, 4.5 * s, 0, TAU); g.moveTo(...a); g.lineTo(...b); g.stroke(); } };
+    const plot = (plant, cam, col, dashed) => {
       if (!plant) return; const pr = P(cam), s = st.dpr;
-      g.lineWidth = (heavy ? 3 : 1.4) * s; g.setLineDash(dashed ? [4 * s, 3 * s] : []);
-      plant.fingers.forEach((f, i) => { g.strokeStyle = heavy ? tinted(i, col) : col; g.beginPath(); f.pts.forEach((p, k) => k ? g.lineTo(...pr(p)) : g.moveTo(...pr(p))); g.stroke(); });
+      g.lineWidth = 1.4 * s; g.setLineDash(dashed ? [4 * s, 3 * s] : []);
+      plant.fingers.forEach((f, i) => { g.strokeStyle = col; g.beginPath(); f.pts.forEach((p, k) => k ? g.lineTo(...pr(p)) : g.moveTo(...pr(p))); g.stroke(); });
       g.setLineDash([]); g.lineWidth = 1.4 * s;
-      plant.fingers.forEach((f, i) => { for (const p of f.pts) { g.beginPath(); g.arc(...pr(p), (heavy ? 3.2 : 2.2) * s, 0, TAU); g.fillStyle = heavy ? tinted(i, col) : col; g.fill(); } });
+      plant.fingers.forEach((f) => { for (const p of f.pts) { g.beginPath(); g.arc(...pr(p), 2.2 * s, 0, TAU); g.fillStyle = col; g.fill(); } });
       for (const f of plant.fingers) { const m = f.marker; if (!m) continue; const a = pr(m.centre), b = pr(m.centre.map((v, k) => v + m.axis[k] * .012)); g.strokeStyle = '#f3c575'; g.beginPath(); g.arc(...a, 4.5 * s, 0, TAU); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
       (plant.sites || []).forEach((p, k) => { const q = pr(p); g.strokeStyle = '#7ae8e4'; g.beginPath(); g.arc(...q, 6 * s, 0, TAU); g.stroke(); g.fillStyle = '#a5ffff'; g.font = `${11 * s}px ui-monospace,monospace`; g.fillText(String.fromCharCode(65 + k), q[0] + 8 * s, q[1] + 4 * s); });
     };
-    if (mode !== 'estimate' && st.xray) plot(truth.plant, camT, '#d6e4dc', true);
+    if (mode !== 'estimate' && st.xray) { if (st.hardware && truth.plant?.sites?.length === 1) puckInside(g, P(camT), truth.plant.sites[0], truth.plant.puck); if (mode === 'bones') { if (truth.plant) hardwareMarks(truth.plant, camT); } else plot(truth.plant, camT, '#d6e4dc', true); }
     if (mode === 'ghost' || mode === 'estimate') plot(est.plant, camA, '#eab777', false);
-    if (mode === 'bones') plot(est.plant, camA, '#eab777', false, true);
+    if (mode === 'bones') gapBones(P(camT), P(camA));
     if (mode === 'split') plot(est.plant, camB, '#eab777', false);
-    const flags = truth.plant && mode !== 'estimate' && st.xray ? inspectFit(truth.plant) : [];
+    const flags = truth.plant && mode !== 'estimate' && mode !== 'bones' && st.xray ? inspectFit(truth.plant) : [];
     if (flags.length) { g.fillStyle = '#ffc28c'; g.font = `${11 * st.dpr}px ui-monospace,monospace`; g.fillText(`visual proxy fit: ${flags.length} possible overlap${flags.length > 1 ? 's' : ''}`, fr[0].x + 12 * st.dpr, fr[0].y + fr[0].h - 12 * st.dpr); }
+  }
+
+  // Names for the open puck's parts (the mesh is hand-render's openPuck), the case as an outline where the cover was,
+  // and a thin line from the magnetometer to A, where this view's simulation puts the sensor.
+  function puckInside(g, pr, site, puck = null) {
+    const s = st.dpr, e = prototypeEnvelope(site, puck), [x, y, z0] = e.center, K = PUCK_V21, C = Math.cos((puck?.spin ?? 0) * Math.PI / 180), Q = Math.sin((puck?.spin ?? 0) * Math.PI / 180), at = (p, h) => pr(seated(puck, [x + C * p[0] - Q * p[1], y + Q * p[0] + C * p[1], z0 + h]));
+    const rim = (R, h) => { const o = []; for (let k = 0; k <= 48; k++) o.push(at([R * Math.cos(k / 48 * TAU), R * Math.sin(k / 48 * TAU)], h)); return o; };
+    const line = (o, col, w, dash = []) => { g.beginPath(); o.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = col; g.lineWidth = w * s; g.setLineDash(dash.map((v) => v * s)); g.stroke(); g.setLineDash([]); };
+    g.save(); for (const h of [.24, .74]) line(rim(e.radius, h * e.height), 'rgba(255,255,255,.4)', 1);
+    line(rim(K.cell.radius, (K.cell.z0 + K.cell.z1) / 2), 'rgba(150,170,190,.75)', 1, [3, 3]);
+    const c = at(K.chip.at, K.chip.z + .0005), a = pr(site); line([c, a], 'rgba(122,232,228,.6)', 1);
+    g.strokeStyle = '#7ae8e4'; g.lineWidth = 1.4 * s; g.beginPath(); g.arc(...c, 5 * s, 0, TAU); g.stroke();
+    // (no names in bones mode, where they would cover the fingers; else only while the board faces the viewer: seen from the edge or behind they would point at nothing visible)
+    const face = rim(e.radius, e.height), wide = Math.max(...face.map((q) => Math.hypot(q[0] - face[0][0], q[1] - face[0][1])), Math.hypot(face[12][0] - face[36][0], face[12][1] - face[36][1]));
+    const area = -face.reduce((t, q, k) => { const n = face[(k + 1) % face.length]; return t + q[0] * n[1] - n[0] * q[1]; }, 0) / 2;
+    if (st.compare === 'bones' || area < .3 * Math.PI * wide * wide / 4) { g.restore(); return; }
+    // the names in a column beside the case, top to bottom as the parts lie on screen
+    const ex = [...rim(e.radius, 0), ...rim(e.radius, e.height)].map((q) => q[0]), left = a[0] > Math.max(...ex), lx = left ? Math.min(...ex) - 12 * s : Math.max(...ex) + 12 * s;
+    const cell = rim(K.cell.radius, (K.cell.z0 + K.cell.z1) / 2).reduce((p, q) => (left ? q[0] < p[0] : q[0] > p[0]) ? q : p);
+    const rows = [['magnetometer', '#7ae8e4', c], ['accelerometer + gyro', '#e8d9a8', at(K.imu.at, K.imu.z)], ['radio + processor', '#d8b974', at(K.radio.at, K.radio.z)], ['steel coin cell', '#b9c6d2', cell]].sort((p, q) => p[2][1] - q[2][1]);
+    const mid = pr([x, y, z0 + e.height / 2])[1]; g.font = `${11 * s}px ui-monospace,monospace`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    rows.forEach(([t, col, q], i) => { const ly = mid + (i - 1.5) * 17 * s, w = g.measureText(t).width, tx = left ? lx - w - 5 * s : lx; line([q, [lx, ly]], col, .9);
+      g.fillStyle = 'rgba(12,18,20,.76)'; g.fillRect(tx, ly - 7.5 * s, w + 5 * s, 15 * s); g.fillStyle = col; g.fillText(t, tx + 2.5 * s, ly); });
+    g.restore();
   }
 
   // ─── attitude: the compass gizmo (always, when the view gives an attitude) and, in the world frame, a north ring
@@ -605,7 +658,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
       g.strokeStyle = 'rgba(243,197,117,.8)'; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
       g.fillStyle = 'rgba(243,197,117,.9)'; g.font = `600 ${11 * s}px ui-monospace,monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', ...pr([CENTER[0], y, CENTER[2] - R0 - .03]));
     }
-    const r = (Math.min(f.w, f.h) < 520 * s ? 38 : 46) * s, cx = f.x + f.w - r - 14 * s, cy = f.y + r + 14 * s;
+    const r = (Math.min(f.w, f.h) < 520 * s ? 38 : 46) * s, cx = f.x + f.w - r - 14 * s, cy = f.y - (st.insets.strip ?? 0) + r + 44 * s;   // (two lines of numbers above it)
     // (the camera's facing, display to world: east +x, south +z)
     const viewHeading = st.world ? ((Math.atan2(cam.fwd[0], -cam.fwd[2]) * 180 / Math.PI) + 360) % 360 : null;
     drawCompass(g, { cx, cy, r, s, truth: st.att.truth, estimate: st.att.estimate, label: st.att.label, note: st.att.note, viewHeading });
@@ -671,14 +724,14 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
       st.dirty = true;
     },
     compare(mode) { const was = st.compare; st.compare = mode; if ((was === 'ghost') !== (mode === 'ghost')) upload(est, est.plant, true); st.dirty = true; },
-    xray(on) { st.xray = on; st.dirty = true; },
+    xray(on) { st.xray = on; upload(truth, truth.plant, false); st.dirty = true; },   // (X-ray takes the puck's cover off)
     /** wrist attitudes (hand-from-world 3×3, or null): the gizmo shows them; `label` says what the estimate is,
      *  `note` why there is none. The estimate's hand is drawn at the truth's attitude when it has none of its own. */
     attitude({ truth: t = null, estimate: e = null, label = '', note = '' } = {}) { st.att = { truth: t, estimate: e, label, note }; st.dirty = true; },
     /** the world frame: each hand at its own attitude, the camera orbiting the world (up stays up) */
     world(on) { st.world = on; api.view('home'); st.dirty = true; },
     hardware(on) { st.hardware = on; const t = truth.plant, e = est.plant; upload(truth, t, false); upload(est, e, true); st.dirty = true; },
-    insets(i) { const s = st.dpr; st.insets = { top: i.top * s, right: i.right * s, bottom: i.bottom * s, left: i.left * s }; st.dirty = true; },
+    insets(i) { const s = st.dpr; st.insets = { top: i.top * s, right: i.right * s, bottom: i.bottom * s, left: i.left * s, strip: (i.strip ?? 0) * s }; st.dirty = true; },
     view(name) {
       const v = name === 'home' && st.world ? WORLD_HOME : VIEWS[name]; if (!v) return;
       // (the short way round)

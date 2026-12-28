@@ -37,6 +37,7 @@ const experiments: Record<string, () => Promise<unknown>> = {
   switchback: () => import('./switchback/main'),
   autograph: () => import('./autograph/main'),
   tactile: () => import('./tactile/main'),
+  epaper: () => import('./epaper/main'),
   simcap: () => import('./simcap/main.js'),
   splats: () => import('./splats/main'),
   drawer: () => import('./drawer/main'),
@@ -48,7 +49,8 @@ const experiments: Record<string, () => Promise<unknown>> = {
   penny: () => import('./penny/main'),
   piste: () => import('./piste/main'),
   dialogue: () => import('./dialogue/main'),
-  meadow: () => new URLSearchParams(location.search).get('study') === 'insects'
+  meadow: () => new URLSearchParams(location.search).get('play') === 'field'
+    ? import('./meadow/game/main.mjs') : new URLSearchParams(location.search).get('study') === 'insects'
     ? import('./meadow/insect-study/main') : import('./meadow/main'),
 };
 
@@ -66,8 +68,8 @@ if (typeof document === 'undefined') {
   void workers[w]?.();
 } else {
   // (the page itself never zooms: each experiment zooms its own way)
-  noPageZoom();
   const id = document.documentElement.dataset.exp ?? '';
+  if (id !== 'meadow' || new URLSearchParams(location.search).get('play') !== 'field') noPageZoom();
   const start = experiments[id];
   if (start) void start();
   else document.body.textContent = `no experiment "${id}" in this lab`;

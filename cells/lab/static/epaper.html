@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-exp="epaper"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d9dfdd"><title>E-paper · round and slow</title>
+<style>
+:root{--desk:#d9dfdd;--panel:#edf0ee;--ink:#1b2423;--muted:#54625f;--edge:#b9c4c1;--red:#a8302b;--pcb:#17324d;--case:#20262b;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--desk);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--desk:#161c1c;--panel:#1f2727;--ink:#e2e8e5;--muted:#9aa8a4;--edge:#36413f;--red:#f0867c;--pcb:#20456a;--case:#0c1012;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0;background:var(--desk);-webkit-text-size-adjust:100%}
+button,select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--edge);background:var(--panel);border-radius:8px;padding:0 14px}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--desk);border-color:var(--ink)}a{color:inherit;text-underline-offset:3px}
+#app{display:flex;flex-direction:column;min-height:100dvh;max-width:640px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:max(8px,env(safe-area-inset-top)) 16px 0}h1{font-size:17px;line-height:1.25;margin:0}
+#stage{flex:1 1 auto;display:grid;place-items:center;align-content:center;gap:16px;padding:14px 16px 10px;perspective:900px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#device{position:relative;width:min(76vw,44dvh,360px);aspect-ratio:1;border-radius:50%;background:var(--case);box-shadow:0 22px 34px -14px rgba(10,22,24,.45),inset 0 0 0 3px #39434a;transition:transform .5s cubic-bezier(.2,.8,.3,1),border-radius .25s}
+#device canvas{position:absolute;inset:6.5%;width:87%;height:87%;border-radius:50%;transition:border-radius .25s;image-rendering:auto;background:#e9e8e0}
+#device::after{content:"";position:absolute;inset:6.5%;border-radius:50%;pointer-events:none;background:radial-gradient(circle at var(--gx,50%) var(--gy,30%),rgba(255,255,255,.16),transparent 46%)}
+#device.square{border-radius:7%}#device.square canvas{border-radius:0}#device.square::after{background:radial-gradient(closest-side,transparent 99.4%,rgba(168,48,43,.34) 100%);border-radius:0}
+#progress{width:min(60vw,280px);height:3px;border-radius:2px;background:color-mix(in srgb,var(--edge) 60%,transparent);overflow:hidden}#bar{height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left}
+#hint{margin:0;min-height:1.4em;font-size:15px;line-height:1.4;text-align:center}
+#keys{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}#key{min-width:112px;min-height:52px;border-radius:26px;background:var(--pcb);border-color:var(--pcb);color:#fff;font-weight:650}#key:active{transform:translateY(2px)}
+#sheet{background:var(--panel);border-top:1px solid var(--edge);padding-bottom:env(safe-area-inset-bottom)}
+#tabs{display:flex;border-bottom:1px solid var(--edge);padding:0 8px}#tabs button{flex:1;border:0;border-radius:0;background:none;color:var(--muted);font-size:15px;padding:0 4px;box-shadow:none}#tabs button[aria-selected=true]{color:var(--ink);font-weight:650;box-shadow:inset 0 -3px var(--ink)}
+#sheet section{height:200px;overflow-y:auto;padding:14px 16px 18px;font-size:14px;line-height:1.5}#sheet p{margin:0 0 10px;max-width:60ch}#sheet .row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+label{display:flex;align-items:center;gap:10px;min-height:40px}label input{width:20px;height:20px;accent-color:var(--pcb)}label select{flex:1;min-width:0}
+#log{list-style:none;margin:0;padding:0;font-size:13px}#log li{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}#log time{flex:0 0 48px;color:var(--muted);font-variant-numeric:tabular-nums}#log .fw{color:var(--muted)}#log .bad{color:var(--red)}
+.preview header,.preview #sheet,.preview #keys,.preview #hint,.preview #progress{display:none}.preview #app{max-width:none}.preview #device{width:min(80vw,80vh)}
+@media(min-width:900px) and (min-height:560px){#app:not(.preview *){max-width:1040px;display:grid;grid-template:auto 1fr/1.2fr 1fr}header{grid-column:1/-1}#sheet{margin:16px;border:1px solid var(--edge);border-radius:10px;align-self:center}#sheet section{height:340px}.preview #app{display:flex}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main id="app">
+<header><h1>Round e-paper board</h1><button id="fast" aria-pressed="false">8× faster</button></header>
+<div id="stage">
+  <div id="device"><canvas id="glass" width="400" height="400" role="img" aria-label="The board's screen"></canvas></div>
+  <div id="progress"><div id="bar"></div></div>
+  <p id="hint" aria-live="polite"></p>
+  <div id="keys"><button id="key">KEY</button><button id="phone" hidden>Phone finds it</button></div>
+</div>
+<div id="sheet">
+  <div id="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="t-picture">Picture</button><button role="tab" aria-selected="false" tabindex="-1" data-tab="t-screens">Screens</button><button role="tab" aria-selected="false" tabindex="-1" data-tab="t-log">Log</button><button role="tab" aria-selected="false" tabindex="-1" data-tab="t-about">About</button></div>
+  <section id="t-picture"><p>Muse can put a picture on the board. The firmware turns it into six inks.</p><div class="row"><button id="sample">Send the postcard</button><button id="choose">Choose a photo</button><button id="back" hidden>Back to the status screen</button></div><p>A photo stays in this page. It is not uploaded.</p><input type="file" id="file" accept="image/*" hidden></section>
+  <section id="t-screens" hidden><label>Show <select id="state"></select></label><p id="cut"></p><label><input type="checkbox" id="square"> Show what the round glass hides</label><label><input type="checkbox" id="unplug"> Unplug the panel</label></section>
+  <section id="t-log" hidden><ol id="log"></ol></section>
+  <section id="t-about" hidden><p>This runs the board's own screen code: the <a href="https://github.com/meta/muse-gadget-sdk">Muse Gadget SDK</a>'s status screen and a new driver for the Waveshare ESP32-S3-ePaper-1.69-ER2, in WebAssembly. The driver has not been run on a real board yet.</p><p>Wi-Fi, voice and Muse itself are not simulated. The character is a stand-in, and the flicker is only like the real one.</p><p><span id="build"></span>. SDK code © Meta Platforms, <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>; font © Adafruit Industries, BSD. Not made or endorsed by Meta. <a href="/epaper/readme">More about it</a></p></section>
+</div>
+</main>
+<script type="module" src="{{app}}"></script></body></html>

@@ -1,0 +1,37 @@
+name: SIMCAP models
+
+# Keeps every trained SIMCAP model on Modal's volume (cells/lab/devtools/simcap-models.py), as artifacts here expire after 90 days.
+# Storage only: it starts no machine on Modal. Runs when the catalogue changes.
+on:
+  push:
+    paths:
+      - cells/lab/devtools/simcap-models.json
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: simcap-models
+  cancel-in-progress: false
+
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          pip install -q 'modal>=1.7,<2'
+          python cells/lab/devtools/simcap-models.py store
+          python cells/lab/devtools/simcap-models.py fetch fetched
+          modal volume ls simcap-data
+          modal volume ls simcap-data models
+      - uses: actions/upload-artifact@v4
+        with: {name: simcap-fetched, path: fetched, if-no-files-found: ignore}

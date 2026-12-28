@@ -20,6 +20,8 @@ import { createFootContacts } from './insect-study/contact';
 import { createInsectLod, crossing, lengthOf, selectInsects } from './insect-study/lod';
 import { HEAD as MEADOW_GLSL, LIGHT as MEADOW_LIGHT } from './shaders';
 import { bakeWings, WING_N } from './wings';
+import { createMouse, type CoatKind, type Mouse } from './mouse/draw';
+import type { Rigged } from './mouse/rig';
 import { BLADE, HEAD, LEAF, type Meadow } from './meadow';
 import { cameraOf, farOf, nearestOf, onPlane, runsOn, type View } from './camera';
 import type { Light } from './light';
@@ -62,7 +64,7 @@ export interface Frame {
 
 export const SHADOW_SIZE = 2048;
 
-export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true, solids: { mesh: WoodMesh; fs: string }[] = [], track?: ReturnType<typeof createTrackSurface>) {
+export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true, solids: { mesh: WoodMesh; fs: string }[] = [], track?: ReturnType<typeof createTrackSurface>, mouseCoat?: CoatKind) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const compile = (vs: string, fs: string) => {
@@ -238,6 +240,10 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(p); gl.uniform1i(u(p, 'uWings'), 5); gl.uniform4fv(u(p, 'uWingBox'), b.box); gl.uniform4fv(u(p, 'uWingMark'), b.marks);
   };
+
+  // ── a mouse (mouse/): its bones as they are this frame, and where it is ──
+  const mouse: Mouse | null = mouseCoat ? createMouse(gl, mouseCoat) : null;
+  let mousePose: { rigged: Rigged; at: [number, number, number]; sniff: number } | null = null, stands = [0, 0, 0, 0];
 
   // ── life (life.ts): a card for each insect and seed, its instances rewritten each frame ──
   const lifeVao = gl.createVertexArray()!, lifeInst = gl.createBuffer()!;
@@ -455,6 +461,8 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
       lifeCount = totalLife;
       if (lifeCount) { gl.bindBuffer(gl.ARRAY_BUFFER, lifeInst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, lifeCount * LIFE); }
     },
+    /** the mouse, as it is this frame (`all`: made ready now, however long it takes) */
+    setMouse(rigged: Rigged, at: [number, number, number], all = false, sniff = 0, stand = [0, 0, 0, 0]) { if (!mouse) return; do { if (mouse.prepare()) break; } while (all); mousePose = { rigged, at, sniff }; stands = stand; },
     /** the rocks near the view (rocks.ts pack) */
     setRocks(data: Float32Array, count: number) {
       rockCount = count; if (!count) return;
@@ -500,7 +508,7 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
       let draws = 0;
       const { width: W, height: H, camH, fovy, tilt } = view, aspect = W / H, SUN = f.light.dir;
       // (the plainer meshes above 1.9 m, the fine ones moved onto them from 1.55 m)
-      const cam = cameraOf(view), { eye, fwd } = cam, far = tilt ? farOf(view) : camH + .5, open = !!tilt && runsOn(view, far), near = tilt ? Math.max(.05, cam.dist * .3 * Math.sin(tilt)) : .05, coarse = camH > 1.9, morph = Math.min(1, Math.max(0, (camH - 1.55) / .35));
+      const cam = cameraOf(view), { eye, fwd } = cam, far = tilt ? farOf(view) : camH + .5, open = !!tilt && runsOn(view, far), near = view.reach !== undefined ? Math.max(.003, Math.min(.05, cam.dist * .12)) : tilt ? Math.max(.05, cam.dist * .3 * Math.sin(tilt)) : .05, coarse = camH > 1.9, morph = Math.min(1, Math.max(0, (camH - 1.55) / .35));
       setCover(ground);
       setTrack(groundR);
       const VP = mul(perspective(fovy, aspect, near, far), lookAt(eye, [eye[0] + fwd[0], eye[1] + fwd[1], eye[2] + fwd[2]], cam.up));
@@ -557,7 +565,9 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
         gl.uniform3fv(u(p, 'uSun'), SUN); gl.uniform3fv(u(p, 'uEye'), eye); gl.uniform3fv(u(p, 'uFwd'), fwd);
         gl.uniform3fv(u(p, 'uSunC'), f.light.sun); gl.uniform3fv(u(p, 'uSkyC'), f.light.sky); gl.uniform3fv(u(p, 'uCloudC'), f.light.cloud); gl.uniform3fv(u(p, 'uLeafC'), f.light.leafy);
         gl.uniform1f(u(p, 'uKey'), f.key); gl.uniform1f(u(p, 'uSoft'), f.light.soft); gl.uniform1f(u(p, 'uShadowBias'), .0006 * deepL / (deepL + back));
-        gl.uniform4f(u(p, 'uHaze'), open ? Math.max(cam.dist * 1.3, far * .55) : 0, open ? far * .97 : 0, tilt ? .75 : 1, 0);
+        gl.uniform4f(u(p, 'uHaze'), open ? Math.max(cam.dist * 1.3, far * .55) : 0, open ? far * .97 : 0, tilt ? .75 : 1, view.reach ?? 0);
+        const on = view.on ?? [view.centre[0], view.centre[1], view.pivot, (view.reach ?? 0) * .15];
+        gl.uniform4f(u(p, 'uPart'), eye[0], eye[1], on[0], on[1]); gl.uniform1f(u(p, 'uPartR'), (view.reach ?? 0) * .16); gl.uniform4fv(u(p, 'uOn'), on); gl.uniform4fv(u(p, 'uStands'), stands);
         gl.uniformMatrix4fv(u(p, 'uLightVP'), false, LVP); gl.uniform1f(u(p, 'uExposure'), f.exposure); gl.uniform1f(u(p, 'uLinear'), dof && hdr ? 1 : 0); gl.uniform4f(u(p, 'uLens'), 1 / W, 1 / H, Math.max(1, aspect), Math.max(1, 1 / aspect)); gl.uniform4f(u(p, 'uCloud'), f.cloud[0], f.cloud[1], f.cloud[2], 0); gl.uniform2f(u(p, 'uDay'), f.hour, f.cloud[2]); gl.uniform4f(u(p, 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0); gl.uniform1f(u(p, 'uShadowTexel'), 1 / SHADOW_SIZE);
         gl.uniform1i(u(p, 'uShadow'), 0); gl.uniform1i(u(p, 'uLoads'), loadN); if (loadN) gl.uniform4fv(u(p, 'uLoad'), loadAt); gl.uniform4fv(u(p, 'uBounds'), groundR);
         gl.uniform1i(u(p, 'uCover'), 2); gl.uniform4fv(u(p, 'uCoverO'), coverO); gl.uniform2fv(u(p, 'uCoverN'), coverN);
@@ -609,6 +619,11 @@ export function createRenderer(canvas: HTMLCanvasElement, detailedInsects = true
         // (from the top down, what stands highest first: whatever it hides is then thrown out by its depth, not lit)
         if (lifeCount) { wingsReady(); common(programs.life, vp, shadow); gl.uniform1f(u(programs.life, 'uMorph'), 0); gl.bindVertexArray(lifeVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lifeCount); draws++; }
         drawNear(false);
+        if (mouse && mousePose) {
+          // (so many pixels to a centimetre of it: all its hairs are drawn only close to)
+          const { at, rigged, sniff } = mousePose, d = Math.max(.02, (at[0] - eye[0]) * fwd[0] + (at[1] - eye[1]) * fwd[1] + (at[2] - eye[2]) * fwd[2]), px = .01 / (pixK * d);
+          draws += mouse.draw((p) => common(p, vp, shadow), shadow, SUN, rigged, Math.max(.1, Math.min(1, px / 75)), sniff);
+        }
         // (the near heads' own petals)
         common(programs.petal, vp, shadow); gl.uniform1f(u(programs.petal, 'uMorph'), 0);
         each(({ petals: pt }, nearest) => {

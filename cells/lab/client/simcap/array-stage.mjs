@@ -61,7 +61,7 @@ export function startArrayStage(doc = document) {
     <section class="about"><h3>What this is</h3>
       <p>Six three-axis sensors on the palm read the five ring magnets together, and every frame the solver finds the 14 joint angles (thumb CMC and opposition; MCP, PIP and abduction of each finger) that explain the reading, starting from its last answer. DIP and thumb IP carry no magnet, so no reading can tell them; they follow fixed rules. The tint on the solved fingers is their mean joint error.</p>
       <p>The default rig is what a wearer would have: ring mounts, sensor offsets and gains solved from 16 roughly held poses. "Known exactly" is the oracle: the simulator's own rig, which no wearer has. An upper bound for an array, not a wearable design. Synthetic throughout: authored mounts, noise 0.5 µT; no hardware performance is claimed.</p>
-      <p class="links"><a href="/simcap/a/2026-12-13-continuous-pose.md">Method and results</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
+      <p class="links"><a href="/simcap/notes/2026-12-13-continuous-pose">Method and results</a> · <a href="/simcap/notes">Research notes</a> · <a href="/simcap/readme">README</a></p></section>`;
 
   let job = 0, worker = null, busy = false, s = null, fr = null, truthRig = null, estRig = null, calibration = null, phase = '', i = 0;
   let theta = [], rms = [], solved = 0, solveT0 = 0, follow = false, traceDirty = true, lastTrace = -1;

@@ -87,7 +87,7 @@ export function startBenchStage(doc = document) {
     <section><h3>Hand and sensors</h3><div class="grid2">${ranges(HAND, c)}${ranges(SENSORS, c)}</div></section>
     <section class="timeline"><h3>Virtual timeline</h3><div class="grid2"><label class="field"><span>Scenario seed</span><input type="number" class="seed" value="${seed}" min="0" max="4294967295" step="1"></label></div>
       <div class="actions"><button type="button" class="toggle" data-act="train">Run trained models on this seed</button><button type="button" class="toggle" data-act="csv" hidden>Download seed CSV</button></div>
-      <p class="hint trainout"></p><p class="hint">32 chords in a seeded order, a second each, at a 120 Hz virtual clock; the wrist turns as it goes. <a href="/simcap/a/2026-12-13-virtual-clock.md">Sampling-rate study</a></p></section>
+      <p class="hint trainout"></p><p class="hint">32 chords in a seeded order, a second each, at a 120 Hz virtual clock; the wrist turns as it goes. <a href="/simcap/notes/2026-12-13-virtual-clock">Sampling-rate study</a></p></section>
     <section class="wear"><h3>Ring placement and wear</h3><div class="grid2">
       ${selectField({finger: NAMES.map((n, i) => [String(i), n])}, {finger: '0'}, 'finger', 'Edit finger')}
       ${selectField({sign: [['1', '+'], ['-1', '−']]}, {sign: '1'}, 'sign', 'Polarity')}
@@ -100,7 +100,7 @@ export function startBenchStage(doc = document) {
     <section class="about"><h3>What this is</h3>
       <p>One palm sensor (A), an optional second (B), five ring magnets, and a decoder that names the nearest of 32 open/flexed chords against references captured once, at one wrist attitude. The ghost is that decoded chord; a tinted finger is one it gets wrong. Turn the wrist and the Earth's field moves under a frozen calibration: the A−B differential cancels it, a single sensor does not.</p>
       <p>Synthetic: authored geometry, magnet model and noise. The capture-fit candidate is the mount the 2026-12-12 geometry search fitted to the GAMBIT recording. No hardware performance is claimed. The hand is drawn with the current thumb; the bench's field still comes from the archived physics and its legacy thumb.</p>
-      <p class="links"><a href="/simcap/a/2026-12-13-remount-study.md">Remount study</a> · <a href="/simcap/a/2026-12-12-physical-bench.md">Physical bench</a> · <a href="/simcap/a/research-index.md">Research log</a> · <a href="/simcap/readme">README</a></p></section>`;
+      <p class="links"><a href="/simcap/notes/2026-12-13-remount-study">Remount study</a> · <a href="/simcap/notes/2026-12-12-physical-bench">Physical bench</a> · <a href="/simcap/notes">Research notes</a> · <a href="/simcap/readme">README</a></p></section>`;
 
   const status = sheetEl.querySelector('.status'), scrub = sheetEl.querySelector('.scrub'), legend = $('#legend');
   const readout = sheetEl.querySelector('.readout'), chips = [...sheetEl.querySelectorAll('.chip')];

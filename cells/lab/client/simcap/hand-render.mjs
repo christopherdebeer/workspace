@@ -1,3 +1,4 @@
+import {PUCK_V21, PARTS, PADS} from './puck.mjs';
 // SIMCAP display-only anatomical skin and hardware. All positions in metres.
 // Consumes the plant's actual pts, marker centre/axis/lateral and sites; never changes them.
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
@@ -555,41 +556,75 @@ function cube(dst,p,size,col,mat=2){
   }
 }
 
-// Photo-inspired package, not metrology. Nominal dimensions: 34 mm puck × 10 mm thick,
-// 23 mm textile band. The actual sensor stays at plant.sites[0] and is visible in X-ray.
-export function prototypeEnvelope(site){const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015)],radius:.017,height:.01035};}
-function prototype(dst,site){
-  const centerY=site[1],xs=[1,0,0],ys=[0,1,0],zs=[0,0,1];
-  const along=unit([.32,1,0]);
-  // Strap wrapped around an elliptical palm section; slightly raised edges for textile thickness.
-  const strapAt=(a,w,offset)=>{
-    // Route the webbing through the index/thumb saddle. The radial return is
-    // rounded and narrower at the web, with a smooth transition to the long runs.
-    const x=Math.cos(a), z=Math.sin(a), radial=clamp((-x-.38)/.62,0,1);
-    const bend=radial*radial*(3-2*radial);
-    const y=centerY-.012*x-.001*bend+w*(.95-.07*bend);
-    const px=-.001+.039*x+.0033*bend;
-    const thenar=Math.exp(-(((px+.021)/.012)**2+((y-.032)/.017)**2));
-    const p=[px,y,(z>0?.0165+.004*thenar:.0138)*z-.001*bend];
-    const edgeLift=clamp((Math.abs(w)-.009)/.0025,0,1);
-    p[0]-=x*.0011*edgeLift*edgeLift;
-    const n=unit([x*.43,.12*edgeLift*Math.sign(w),z]);
-    return [add(p,mul(n,.001+offset)),n];
-  };
-  const widths=[-.0115,-.0111,-.0106,-.0102,-.0097,-.006,0,.006,.0097,.0102,.0106,.0111,.0115];
-  const binding=w=>.0008+.0004*Math.exp(-((Math.abs(w)-.0108)**2)/.00000019);
-  for(let k=0;k<40;k++)for(let j=0;j<widths.length-1;j++){
-    const a=TAU*k/40,b=TAU*(k+1)/40,w0=widths[j],w1=widths[j+1];
-    const [p,np]=strapAt(a,w0,binding(w0)),[q,nq]=strapAt(b,w0,binding(w0)),[r,nr]=strapAt(b,w1,binding(w1)),[s,ns]=strapAt(a,w1,binding(w1));const edge=Math.abs((w0+w1)*.5);
-    const thread=edge>.0106?[.75,.74,.70]:edge>.0097?[.65,.64,.60]:fabric;
-    quad(dst,p,q,r,s,np,nq,nr,ns,thread,3);
-  }
-  for(const w of [-.0115,.0115])for(let k=0;k<40;k++){
-    const a=TAU*k/40,b=TAU*(k+1)/40,[p]=strapAt(a,w,0),[q]=strapAt(b,w,0),[r]=strapAt(b,w,.0008),[s]=strapAt(a,w,.0008),n=mul(along,Math.sign(w));quad(dst,p,q,r,s,n,n,n,n,fabric,3);
-  }
+// The puck's published case, 36 × 12.5 mm (puck.mjs), on top of a 23 mm textile band, as the owner wears it. The
+// simulated sensor stays at plant.sites[0]; X-ray shows it, and the puck's own cell, board and estimated chip height.
+// base is pressed 2 mm into the band's highest side, so it is drawn on the strap and not floating over it (drawing only: the
+// built rig in simcap-seqbench-gen.mjs keeps its own height).
+const STRAP_TOP=.0165;
+/** `puck`, if given ({centre:[x,y], spin}), is where the case's middle is and how it is turned; the chip is off its middle. */
+export function prototypeEnvelope(site,puck=null){if(puck)return {center:[...puck.centre,STRAP_TOP],radius:PUCK_V21.radius,height:PUCK_V21.height};const [cx,rx]=palmProfile(site[1]),a=Math.acos(clamp((site[0]-cx)/rx,-1,1));return {center:[site[0],site[1],Math.max(site[2]+.003,palmPoint(site[1],a)[2]+.0015,STRAP_TOP)],radius:PUCK_V21.radius,height:PUCK_V21.height};}
+// The puck with its cover off: base tray, coin cell, board and its parts, each where it sits in the closed case.
+const turned=(R,v)=>R.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]);
+/** a point of the puck once the fingers have nudged it (built.mjs seatPath): turned by R about its pivot, then shifted */
+export const seated=(puck,p)=>puck?.R?turned(puck.R,p.map((v,j)=>v-puck.pivot[j])).map((v,j)=>v+puck.pivot[j]+puck.shift[j]):p;
+function openPuck(dst,[px,py,pz]){
+  const K=PUCK_V21,dark=[.10,.10,.11],white=[.90,.91,.89],gold=[.80,.62,.32],
+    KIND={module:[[.05,.20,.30],4],shield:[[.72,.62,.42],2],aerial:[[.88,.87,.80],4],chip:[[.07,.07,.08],4],led:[[.86,.85,.70],4],cap:[[.55,.47,.38],4]};
+  const ring=(r0,z0,r1,z1,n0,n1,col,mat,x=0,y=0,N=48)=>{for(let k=0;k<N;k++){const at=(j,r,z)=>[px+x+r*Math.cos(TAU*j/N),py+y+r*Math.sin(TAU*j/N),pz+z],nn=j=>unit([Math.cos(TAU*j/N)*n0,Math.sin(TAU*j/N)*n0,n1]);
+    quad(dst,at(k,r0,z0),at(k+1,r0,z0),at(k+1,r1,z1),at(k,r1,z1),nn(k),nn(k+1),nn(k+1),nn(k),col,mat);}};
+  const drum=(R,z0,z1,col,mat,x=0,y=0,N=48)=>{ring(R,z0,R,z1,1,0,col,mat,x,y,N);ring(0,z1,R,z1,0,1,col,mat,x,y,N);ring(0,z0,R,z0,0,-1,col,mat,x,y,N);};
+  const box=(x,y,w,d,z0,z1,col,mat)=>cube(dst,[px+x/1000,py+y/1000,pz+(z0+z1)/2],[w/1000,d/1000,z1-z0],col,mat);
+  drum(.0170,0,.0010,dark,4);ring(.0170,.0010,.0172,.0060,1,0,dark,4);ring(.0157,.0010,.0157,.0060,-1,0,dark,4);ring(.0157,.0060,.0172,.0060,0,1,dark,4);
+  const c=K.cell;drum(c.radius,c.z0,c.z1-.0004,metal,2);drum(c.radius-.0014,c.z1-.0004,c.z1,metal,2);
+  const b=K.board;drum(b.radius,b.z0,b.z1,white,4);
+  for(const [x,y] of PADS){ring(.0003,b.z1+.00004,.0008,b.z1+.00004,0,1,gold,2,x/1000,y/1000,14);ring(0,b.z1+.00004,.0003,b.z1+.00004,0,1,dark,4,x/1000,y/1000,10);}
+  for(const [x,y,w,d,h,kind] of PARTS){const [col,mat]=KIND[kind],top=b.z1+h/1000;
+    if(kind==='cap'||kind==='led'){const long=w>=d,e=.24*(long?w:d),q=long?(w-e)/2:(d-e)/2;box(x,y,long?w-2*e:w,long?d:d-2*e,b.z1,top,col,mat);for(const s of [-1,1])box(x+(long?s*q:0),y+(long?0:s*q),long?e:w,long?d:e,b.z1,top+.00003,metal,2);}
+    else box(x,y,w,d,kind==='shield'||kind==='aerial'?b.z1+.0008:b.z1,top,col,mat);
+    if(kind==='chip')for(let k=0;k<4;k++)for(const s of [-1,1])box(x+s*(w/2+.12),y+(k-1.5)*d/4.6,.3,d/9,b.z1,b.z1+.0002,metal,2);
+    if(kind==='module')for(let k=0;k<13;k++){for(const s of [-1,1])box(x-w/2+2.2+k*.82,y+s*(d/2-.25),.42,.7,top,top+.00006,gold,2);if(k<11)box(x-w/2+.3,y-d/2+1.2+k*.8,.7,.42,top,top+.00006,gold,2);}}
+}
+// The webbing as an elastic band pulled tight (2026-12-23): in each of its lengthwise cords it is the convex hull of the
+// flesh it goes round, so it spans hollows and rides over what bulges. Rebuilt for each pose: `flesh` is the drawn
+// skin [mesh, thumb's start, thumb's end, end]; the thumb's base swells under the band as the thumb crosses the palm. It runs at a slant (the owner's
+// drawing, 2026-12-23): up through the web between thumb and index, a little bunched there, and lower at the little finger's edge. Drawing only: the simulated puck does not move with it.
+const BAND={half:.0115, over:.0008, bulge:.007, N:64, slope:.45, narrow:.2};
+const intoWeb=x=>{const u=clamp((-x-.004)/.026,0,1);return u*u*(3-2*u);};
+function tautStrap(dst,site,flesh=null){
+  const cords=[-1,-.92,-.6,-.2,.2,.6,.92,1], x0=site[0], y0=site[1], wide=x=>BAND.half*Math.hypot(1,BAND.slope)*(1-BAND.narrow*intoWeb(x)), yAt=(x,c)=>y0-BAND.slope*(x-x0)+c*wide(x);
+  const loose=cords.map(()=>[]);
+  if(flesh){const [m,from,to]=flesh;for(let i=0;i<m.length&&i<flesh[3];i+=10){const x=m[i],y=m[i+1],z=m[i+2];if(Math.abs(y-y0+BAND.slope*(x-x0))>.018||(i>=from&&i<to&&(x<-.031||z<0)))continue;
+    const c=(y-y0+BAND.slope*(x-x0))/wide(x);if(Math.abs(c)>1.15)continue;
+    const [cx,rx]=palmProfile(y),u=clamp((x-cx)/rx,-1,1),skinZ=palmPoint(y,Math.acos(u)*(z<0?-1:1))[2];if(Math.abs(z)>Math.abs(skinZ)+BAND.bulge||Math.abs(x-cx)>rx+.004)continue;   // the free thumb passes in front of the band
+    cords.forEach((q,k)=>{if(Math.abs(q-c)<.25)loose[k].push([x,z]);});}}
+  const loops=cords.map((c,k)=>{
+    const pts=loose[k].slice();
+    for(let i=0;i<72;i++){const a=TAU*i/72;let x=.036*Math.cos(a);for(let n=0;n<4;n++)x=palmPoint(yAt(x,c),a)[0];pts.push([x,palmPoint(yAt(x,c),a)[2]]);}
+    pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const turn=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+    const half=list=>{const h=[];for(const q of list){while(h.length>1&&turn(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q);}return h.slice(0,-1);};
+    const H=[...half(pts),...half(pts.slice().reverse())];
+    // where a ray from the middle meets the hull
+    return Array.from({length:BAND.N},(_,i)=>{const a=TAU*i/BAND.N,d=[Math.cos(a),Math.sin(a)];let r=0;
+      for(let e=0;e<H.length;e++){const p=H[e],q=H[(e+1)%H.length],ex=q[0]-p[0],ez=q[1]-p[1],den=d[0]*ez-d[1]*ex;if(Math.abs(den)<1e-12)continue;
+        const t=(p[0]*ez-p[1]*ex)/den,u=(p[0]*d[1]-p[1]*d[0])/den;if(t>0&&u>=-1e-6&&u<=1+1e-6)r=Math.max(r,t);}
+      return [r*d[0],r*d[1]];});
+  });
+  const N=BAND.N,at=(k,i)=>{const [x,z]=loops[k][(i+N)%N];return [x,yAt(x,cords[k]),z];};
+  const normal=(k,i)=>{const n=unit(cross(sub(at(Math.min(k+1,cords.length-1),i),at(Math.max(k-1,0),i)),sub(at(k,i+1),at(k,i-1))));const p=at(k,i);return n[0]*p[0]+n[2]*p[2]<0?mul(n,-1):n;};
+  const P=[],Q=[];cords.forEach((c,k)=>{P.push([]);Q.push([]);for(let i=0;i<N;i++){const n=normal(k,i);Q[k].push(n);P[k].push(add(at(k,i),mul(n,BAND.over+.0010+(Math.abs(c)>.9?.0003:0))));}});
+  for(let k=0;k<cords.length-1;k++)for(let i=0;i<N;i++){const j=(i+1)%N,edge=k===0||k===cords.length-2;
+    quad(dst,P[k][i],P[k][j],P[k+1][j],P[k+1][i],Q[k][i],Q[k][j],Q[k+1][j],Q[k+1][i],edge?[.70,.69,.65]:fabric,3);}
+  for(const [k,s] of [[0,-1],[cords.length-1,1]])for(let i=0;i<N;i++){const j=(i+1)%N,n=[0,s,0],inn=(p,q)=>add(p,mul(q,-.0016));
+    quad(dst,P[k][i],P[k][j],inn(P[k][j],Q[k][j]),inn(P[k][i],Q[k][i]),n,n,n,n,fabric,3);}
+}
+function prototype(dst,site,open=false,puck=null){
+  const zs=[0,0,1];
   // Softly rounded white enclosure is offset from the active sensing point, rather than moving it.
-  const p=prototypeEnvelope(site).center;
-  const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0079,.0169],[.0100,.01445],[.01015,.01405],[.01040,.009],[.01055,0]];
+  const p=prototypeEnvelope(site,puck).center;
+  if(open){const a=dst.offset;openPuck(dst,p);if(puck){const c=Math.cos(puck.spin*Math.PI/180),q=Math.sin(puck.spin*Math.PI/180);
+    for(let i=a;i<dst.offset;i+=10)for(const [j,ox,oy] of [[0,p[0],p[1]],[3,0,0]]){const x=dst.data[i+j]-ox,y=dst.data[i+j+1]-oy;dst.data[i+j]=ox+c*x-q*y;dst.data[i+j+1]=oy+q*x+c*y;}}return;}
+  const kr=PUCK_V21.radius/.017,kz=PUCK_V21.height/.01055;
+  const rows=[[0,.0145],[.0008,.0160],[.0025,.0170],[.0075,.0170],[.0079,.0169],[.0100,.01445],[.01015,.01405],[.01040,.009],[.01055,0]].map(([z,q])=>[z*kz,q*kr]);
   for(let j=0;j<rows.length-1;j++)for(let k=0;k<40;k++){
     const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0];
     const at=(n,row)=>add(add(p,mul(n,row[1])),mul(zs,row[0]));
@@ -597,7 +632,7 @@ function prototype(dst,site){
     quad(dst,at(na,rows[j]),at(nb,rows[j]),at(nb,rows[j+1]),at(na,rows[j+1]),normal(na),normal(nb),normal(nb),normal(na),plastic,4);
   }
   // Fine housing seam at the lower bevel.
-  for(let k=0;k<40;k++){const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0],at=(n,z)=>add(add(p,mul(n,.01665)),mul(zs,z));quad(dst,at(na,.0016),at(nb,.0016),at(nb,.0018),at(na,.0018),na,nb,nb,na,[.70,.71,.69],4);}
+  for(let k=0;k<40;k++){const a=TAU*k/40,b=TAU*(k+1)/40,na=[Math.cos(a),Math.sin(a),0],nb=[Math.cos(b),Math.sin(b),0],at=(n,z)=>add(add(p,mul(n,.01665*kr)),mul(zs,z*kz));quad(dst,at(na,.0016),at(nb,.0016),at(nb,.0018),at(na,.0018),na,nb,nb,na,[.70,.71,.69],4);}
 }
 
 const staticMeshes=new Map(), openingCache=new Map();
@@ -673,7 +708,7 @@ function sculptMcp(a,start,end){
     a[i+3]=nx*inv;a[i+4]=ny*inv;a[i+5]=nz*inv;
   }
 }
-export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null,forearm=false,surface=null}={}){
+export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null,forearm=false,surface=null,open=false}={}){
   const out={surface,data:buffer||new Float32Array(1400000),offset:0},col=solved?estimate:skin;
   const joined=forearm&&plant.fingers.length===5;
   let openings;
@@ -685,9 +720,12 @@ export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototype
   else copyStatic(out,(solved?'palm-est':'palm-truth')+(forearm?'-arm':'')+detail,d=>palmSurface(d,col,forearm,detail>=2?56:40));
   if(joined)sculptMcp(out.data,0,out.offset);
   if(!joined)palmWebs(out,plant.fingers,col);if(ranges)ranges.palm=[0,out.offset];
-  plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(ranges)ranges[i]=[a,out.offset];});
+  let thumb=null;
+  plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(i===0)thumb=[out.data,a,out.offset];if(ranges)ranges[i]=[a,out.offset];});
   if(ranges)ranges.hardware=[out.offset,out.offset];
-  if(hardware){const sites=plant.sites||[];copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,sites]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0]);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});}
+  if(hardware&&prototypeHardware&&plant.sites?.length>0&&plant.sites.length<=2)tautStrap(out,plant.puck?.shift?plant.puck.centre.map((v,j)=>v+plant.puck.shift[j]):plant.puck?.centre||plant.sites[0],thumb&&[...thumb,out.offset]);
+  if(hardware){const sites=plant.sites||[],from=out.offset;copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,plant.puck?[plant.puck.centre,plant.puck.spin]:sites,open]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0],open&&sites.length===1,plant.puck);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});
+    if(plant.puck?.R&&prototypeHardware)for(let i=from,a=out.data;i<out.offset;i+=10){const p=seated(plant.puck,[a[i],a[i+1],a[i+2]]),n=turned(plant.puck.R,[a[i+3],a[i+4],a[i+5]]);a.set(p,i);a.set(n,i+3);}}
   if(ranges)ranges.hardware[1]=out.offset;
   if(out.offset>out.data.length)throw Error('Hand mesh capacity exceeded');return out.data.subarray(0,out.offset);
 }
@@ -748,7 +786,7 @@ export function inspectFit(plant){
     if(inner<nominal-.001)flags.push({kind:'mount',finger:i,overlapMm:(nominal-inner)*1000});
   }
   if(plant.sites?.length===1){
-    const e=prototypeEnvelope(plant.sites[0]),f=plant.fingers[0],start=f.pts.length===4?1:0;
+    const e=prototypeEnvelope(plant.sites[0],plant.puck),f=plant.fingers[0],start=f.pts.length===4?1:0;
     let deepest=0;
     for(let j=start;j<f.pts.length-1;j++)for(let k=0;k<=12;k++){
       const p=mix(f.pts[j],f.pts[j+1],k/12),r=.008;

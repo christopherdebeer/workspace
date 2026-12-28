@@ -1,10 +1,12 @@
 // SIMCAP first-principles sandbox. SI geometry, dipole moments in A m², fields in µT.
 export const NAMES=['Thumb','Index','Middle','Ring','Little'];
-export const add=(a,b)=>a.map((x,i)=>x+b[i]);
-export const sub=(a,b)=>a.map((x,i)=>x-b[i]);
-export const mul=(a,s)=>a.map(x=>x*s);
-export const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
-export const norm=a=>Math.hypot(...a);
+// Written out for plain triples, which nearly all are: the same sums in the same order, to the last bit, several times faster (2026-12-26)
+const triple=a=>a.length===3&&Array.isArray(a);
+export const add=(a,b)=>triple(a)?[a[0]+b[0],a[1]+b[1],a[2]+b[2]]:a.map((x,i)=>x+b[i]);
+export const sub=(a,b)=>triple(a)?[a[0]-b[0],a[1]-b[1],a[2]-b[2]]:a.map((x,i)=>x-b[i]);
+export const mul=(a,s)=>triple(a)?[a[0]*s,a[1]*s,a[2]*s]:a.map(x=>x*s);
+export const dot=(a,b)=>triple(a)?0+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]:a.reduce((s,x,i)=>s+x*b[i],0);
+export const norm=a=>triple(a)?Math.hypot(a[0],a[1],a[2]):Math.hypot(...a);
 const rad=d=>d*Math.PI/180;
 export const rng=seed=>{let s=seed>>>0;return()=>{s=(s+0x6d2b79f5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}};
 const gaussian=r=>Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());

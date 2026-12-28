@@ -74,7 +74,7 @@ export function startBench(){
  if(preview){commands[1]=.68;commands[2]=.25;commands[3]=.85;update(false);return}
  update(true);
  const timeline=document.createElement('section');timeline.className='panel full';
- timeline.innerHTML='<h3>Virtual timeline</h3><label>Scenario seed <input type="number" value="301" min="0" max="4294967295" step="1"></label><label>Simulation tick <input type="range" min="0" max="3839" value="0"></label><output></output><p><a href="/simcap/a/2026-12-13-virtual-clock.md">Sampling-rate study</a></p>';
+ timeline.innerHTML='<h3>Virtual timeline</h3><label>Scenario seed <input type="number" value="301" min="0" max="4294967295" step="1"></label><label>Simulation tick <input type="range" min="0" max="3839" value="0"></label><output></output><p><a href="/simcap/notes/2026-12-13-virtual-clock">Sampling-rate study</a></p>';
  $('v2body').prepend(timeline);
  wearPanel($('v2body'),drawHand,$('v2').dataset.assets);
  const [seedInput,tickInput]=timeline.querySelectorAll('input'), report=timeline.querySelector('output');

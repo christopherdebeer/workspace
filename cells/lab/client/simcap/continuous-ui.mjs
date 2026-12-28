@@ -17,7 +17,7 @@ export function startContinuous(root){
   </div><button id="cplay">Pause</button>
   <table><thead><tr><th>joint</th><th>truth</th><th>solved</th><th>error</th></tr></thead><tbody id="cjoints"></tbody></table>
   <p id="cstats" class="readout"></p>
-  <small>14 joint angles solved from one reading per frame (thumb CMC and opposition; MCP, PIP and abduction of each finger), starting from the last answer. DIP and thumb IP carry no magnet here, so no reading can tell them; they follow fixed rules. Synthetic: authored mounts, noise 0.5 µT. <a href="/simcap/a/2026-12-13-continuous-pose.md">Method and results</a></small></div></div>`;
+  <small>14 joint angles solved from one reading per frame (thumb CMC and opposition; MCP, PIP and abduction of each finger), starting from the last answer. DIP and thumb IP carry no magnet here, so no reading can tell them; they follow fixed rules. Synthetic: authored mounts, noise 0.5 µT. <a href="/simcap/notes/2026-12-13-continuous-pose">Method and results</a></small></div></div>`;
   const $=id=>root.querySelector('#'+id);
   let s, fr, i=0, prev=null, prev2=null, playing=true, errs=[], learnt=null, busy=false;
   const reset=()=>{

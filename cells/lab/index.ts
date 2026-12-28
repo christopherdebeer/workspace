@@ -8,6 +8,7 @@ import { EXPERIMENTS, type Experiment } from './experiments';
 import { frontPage, type Poster } from './front';
 import { HEAD, esc } from './look';
 import { markdown } from './md';
+import { noteOf, notePage, notesPage, toNotes, type Note } from './notes';
 import { shareTags, urlTag, type Cards } from './share';
 import { probe } from './client/squishy-lab/probes';
 import { truthmineApi } from './truthmine-api';
@@ -21,7 +22,8 @@ import { observeApi } from './things-observe-api';
  *
  *   /            the front page (front.ts): every experiment, to be found and seen running
  *   /<id>        that experiment's page as it is now, with what a link to it is shown with (share.ts), or a redirect to
- *                the cell it is, the query kept; /<id>/readme, a redirect to its README
+ *                the cell it is, the query kept; /<id>/readme, a redirect to its README;
+ *                /<id>/notes, its research notes as pages (notes.ts)
  *   /~/…         a miss in the public namespace (ADR-0095): the file is in this package, so it is
  *                written to the namespace and returned — and never asked of this Lambda again
  *
@@ -40,7 +42,7 @@ type Obj = { body: Buffer; type: string };
 const here = (rel: string) => join(__dirname, rel);
 const hash = (b: Buffer | string) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 
-const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', bin: 'application/octet-stream' };
+const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', bin: 'application/octet-stream' };
 const typeOf = (f: string) => TYPES[f.split('.').pop() ?? ''];
 
 /**
@@ -129,6 +131,14 @@ function readmeOf(n: Entry): { path: string; body: Buffer } | null {
   return (n.readme = { path: `/~/r/${e.id}/${hash(body)}/`, body });
 }
 
+/** an experiment's notes: read once, all of them (they are small, and the list needs every one's title) */
+const noteList = new Map<string, Note[]>();
+function notesOf(n: Entry): Note[] {
+  let l = noteList.get(n.e.id);
+  if (!l) noteList.set(n.e.id, (l = [...n.files].filter((f) => f.endsWith('.md')).map((f) => noteOf(f, assetBytes(n.e.id, f).toString('utf8')))));
+  return l;
+}
+
 /** what a `/~/…` path names in this deploy, or null */
 function object(path: string): Obj | null {
   const a = app();
@@ -184,7 +194,8 @@ function picturesOf(views: ViewGroup[], assets: string): { button: string; dialo
 function readmePage(e: Experiment, src: string, page: string, assets: string, views: ViewGroup[] = []): string {
   const pics = picturesOf(views, assets);
   // (its pictures are relative to it, `<id>/…` as in the repo: here, its deployed assets)
-  const doc = markdown(src, { resolve: (p) => (assets && p.startsWith(`${e.id}/`) ? assets + p.slice(e.id.length + 1) : p) });
+  const doc = markdown(src, { resolve: (p) => (assets && p.startsWith(`${e.id}/`) ? assets + p.slice(e.id.length + 1) : p),
+    ...(e.notes ? { link: toNotes(e.id, (f) => existsSync(here(`static/${e.id}/${f}.md`))) } : {}) });
   const toc = doc.headings.filter((h) => h.level === 2).map((h) => `<a href="#${h.id}">${esc(h.text.replace(/`/g, ''))}</a>`).join('');
   return `${HEAD(`${doc.title || e.title} — readme`)}
 <style>
@@ -305,6 +316,13 @@ export const handler = async (event: { rawPath?: string; rawQueryString?: string
     // (/<id>/readme: its README as it is now)
     const rd = /^\/([^/]+)\/readme\/?$/.exec(path);
     if (rd) { const n = entry(rd[1]), r = n && readmeOf(n); if (r) return go(r.path); }
+    // (/<id>/notes and /<id>/notes/<name>: here and not by a redirect, so the address is one to share)
+    const nt = /^\/([^/]+)\/notes(?:\/([\w.-]+))?\/?$/.exec(path), ne = nt && entry(nt[1]);
+    if (ne?.e.notes) {
+      const all = notesOf(ne), src = (name: string) => assetBytes(ne.e.id, `${name}.md`).toString('utf8'), one = all.find((x) => x.name === nt![2]);
+      if (!nt![2]) return text(200, 'text/html; charset=utf-8', notesPage(ne.e, all, ne.files.has('standing.md') ? src('standing') : undefined), 'no-cache');
+      if (one) return text(200, 'text/html; charset=utf-8', notePage(ne.e, one, src(one.name), all), 'no-cache');
+    }
     const n = entry(path.replace(/^\/|\/$/g, ''));
     if (n && !n.e.page) return go(`${n.page.path}${event.rawQueryString ? `?${event.rawQueryString}` : ''}`);
     // (its page, here and not by a redirect: see urlTag. It says it is at the address asked for, so a link to one

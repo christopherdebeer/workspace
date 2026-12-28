@@ -18,7 +18,7 @@ export function startSingle(root){
   </div><button id="splay">Pause</button>
   <table><thead><tr><th>coordinate</th><th>truth</th><th>estimate</th><th>error</th></tr></thead><tbody id="scoords"></tbody></table>
   <p id="sstats" class="readout"></p>
-  <small>One magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error. Synthetic: authored mounts, couplings and IMU noise. <a href="/simcap/a/2026-12-13-single-sensor.md">Method and results</a></small></div></div>`;
+  <small>One magnetometer gives three numbers, so the hand is reduced to three coordinates: thumb, index, and the other three fingers together (0 open, 1 closed). The filter solves them with the IMU's heading error, which drifts because heading comes from the gyro alone. "Natural" and "independent" hands leave the three coordinates; that departure shows as error. Synthetic: authored mounts, couplings and IMU noise. <a href="/simcap/notes/2026-12-13-single-sensor">Method and results</a></small></div></div>`;
   const $=id=>root.querySelector('#'+id);
   let s, fr, est, estimatedRig, i=0, playing=true, note='';
   const reset=()=>{

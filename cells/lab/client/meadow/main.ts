@@ -25,7 +25,11 @@
  * seen; flowers: the flowers set right and the leaves let go dark; or so many stops brighter, or darker below 0; unless
  * asked, the hour's own), tilt (degrees from straight down, 0 (the default) … 80: to look across the flowers rather than down
  * on them; camera.ts), sound (0, the default … 1: how loud;
- * it waits for a touch, as a page must: sound.ts), tune (opens with the panel of sliders for those four: it is under the page's name, tune.ts).
+ * it waits for a touch, as a page must: sound.ts), tune (opens with the panel of sliders for those four: it is under the page's name, tune.ts),
+ * level (mouse, bee, bumblebee, hoverfly, white, blue, copper or butterfly: down among the plants, going with one: level.ts;
+ * side, tilt (degrees) and away (its half-lengths) set where the eye stands, wait (seconds, held still) how long the mouse has been about). For
+ * studies: mouse (stands one still at mx, my, facing `face` degrees), coat (strands (the default), shells, sdf, none), bare (metres of ground cleared
+ * round it), and a camera of one's own: reach (metres from what it looks at), z (its height), yaw and fov (degrees).
  *
  * Clouds drift over, their shadows running across the meadow, and the eye adjusts to the light; gust fronts sweep
  * through now and then, and a double tap (or g) sends one (weather.ts).
@@ -48,6 +52,12 @@ import { createTurfFungi, type Cap } from './turf-fungi';
 import { WOOD_FS } from './deadwood-material';
 import { FUNGI_FS } from './fungi-material';
 import { createPace } from './pace';
+import { put, rig, STILL } from './mouse/rig';
+import { createRunner, MOUSE_SIZE } from './mouse/run';
+import { NOSE, SKULL } from './mouse/shape';
+import { createLevel, type Subject } from './level';
+import { createLevelBar } from './level-bar';
+import { COATS, type CoatKind } from './mouse/draw';
 import { cloudsAt, frontWarp, hash11, smooth, sunlitAt, WEATHER, swayAt } from './weather';
 
 const params = new URLSearchParams(location.search);
@@ -84,16 +94,21 @@ const cover = sky in WEATHER ? WEATHER[sky] : Math.max(0, Math.min(1, num('weath
 
 let hour = hourOf(params.get('time')), light = lightAt(hour), [keyFor, stops] = exposureOf(params.get('exposure'));
 const TILT_MAX = 80 * Math.PI / 180;
+/** down among the plants (camera.ts): how far off it stands from what it looks at (m), which way it looks, how wide */
+const reachQ = params.has('reach') ? Math.max(.01, Math.min(2, num('reach', .25))) : undefined, yawQ = num('yaw', 0) * Math.PI / 180, fovQ = Math.max(10, Math.min(100, num('fov', 62))) * Math.PI / 180;
 /** the day goes by of itself, unless the page is asked for one time of it, or is a picture or a study; how long it takes (minutes) */
 const dayLong = Math.max(0, Math.min(1440, params.get('day') ? num('day', 10) : 10));
 let passing = dayLong > 0 && !still && !preview && !site && !terrain && !isDeadwood && (params.has('day') || !params.has('time'));
-let tilt = Math.max(0, Math.min(TILT_MAX, num('tilt', site?.tilt ?? 0) * Math.PI / 180));
+let tilt = Math.max(0, Math.min(reachQ ? 100 * Math.PI / 180 : TILT_MAX, num('tilt', site?.tilt ?? 0) * Math.PI / 180));
 
+/** a mouse, and which coat it wears (mouse/shaders.ts) */
+const levelQ = params.get('level');
+const mouseQ = params.has('mouse') || levelQ !== null ? COATS.find((c) => c === params.get('coat')) ?? 'strands' as CoatKind : undefined;
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 /** near honeybees and butterflies solid (insect-study/); `insects=flat`: all of them cards, as they are from farther off */
 const detailedInsects = params.get('insects') !== 'flat';
 const R = createRenderer(canvas, detailedInsects, deadwood ? [{ mesh: deadwood.mesh, fs: WOOD_FS }, { mesh: deadwood.growth, fs: FUNGI_FS }] : [],
-  worldTrails ? createTrackSurface(worldTrails, geology, eco) : undefined);
+  worldTrails ? createTrackSurface(worldTrails, geology, eco) : undefined, mouseQ);
 const status = (text: string) => { const el = document.getElementById('nogl'); if (el) { el.textContent = text; el.hidden = false; } };
 declare global { interface Window { __meadow?: Record<string, unknown> } }
 
@@ -144,9 +159,13 @@ else {
   if (found) { [home[0], home[1]] = [found.x, found.y]; flowerZ = .05; }
   const cam = { x: flowerQ >= 0 || found ? home[0] : num('x', home[0]), y: flowerQ >= 0 || found ? home[1] : num('y', home[1]), h: 1.6, f: FOVY };
   /** the height the camera turns about, tilted: of what it is looking at (straight down, it makes no difference) */
-  let pivot = flowerZ;
+  let pivot = reachQ ? num('z', .03) : flowerZ;
+  // (down among the plants, going with the mouse or an insect: level.ts. `above`: how it was seen from there, to go back to)
+  const level = levelQ !== null ? createLevel() : null;
+  let low = !!level && !preview, withMouse = low && !LIFE_NAMES.includes(levelQ!) && levelQ !== 'butterfly', above = { h: 1.6, f: FOVY, tilt, pivot };
   let view: View = { width: 1, height: 1, centre: [cam.x, cam.y], camH: cam.h, fovy: FOVY, tilt, pivot }, css = { w: 1, h: 1 };
   const clampH = () => {
+    if (low) return;
     const max = maxCameraHeight({ ...view, width: css.w, height: css.h, fovy: FOVY, tilt, pivot }, wideStudy);
     cam.h = Math.max(MIN_H, Math.min(max, cam.h));
   };
@@ -267,10 +286,12 @@ else {
     }
     return Number.isFinite(surface) ? surface : got;
   }
+  /** bare ground round a mouse on show (x, y, how far; `bare`, metres) */
+  const stage = mouseQ && params.has('bare') ? [num('mx', num('x', home[0])), num('my', num('y', home[1])), num('bare', .1)] as const : null;
   function grow(i: number, j: number) {
     const b: [number, number, number, number] = [i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE], stones = rocks.near(...b);
     const m = growMeadow(seed, b, preview ? .6 : 1, [i, j], {
-      avoid: stones.length ? (x, y) => stones.some((k) => under(k, x, y, .004)) : undefined,
+      avoid: stones.length || stage ? (x, y) => stones.some((k) => under(k, x, y, .004)) || (!!stage && Math.hypot(x - stage[0], y - stage[1]) < stage[2]) : undefined,
       cushions: stones.length ? rocks.cushions(...b) : undefined,
       wear: deadwood?.track.overlaps(...b) ? deadwood.wear : undefined,
       track: worldTrails?.(...b),
@@ -297,7 +318,7 @@ else {
     else if (!missing.length) { const next = missingC[0] ?? (c ? all : tilesFor(rect, .6)).find((t) => !R!.hasTile(t.key)); if (next) grow(next.i, next.j); }
     // (closer in than the lowest the camera goes, the lens narrowed: the meadow round it is grown too, as the plain lens
     // would see it from a little higher, for the insects to live in; only what is in view is drawn)
-    const around = cam.f < FOVY ? groundRect(FOVY, 1.1) : c ? groundRect() : rect;
+    const around = low || cam.f < FOVY ? groundRect(FOVY, 1.1) : c ? groundRect() : rect;
     if (around !== rect) {
       const more = tilesFor(around, .16).filter((t) => !R!.hasTile(t.key));
       if (still) more.forEach((t) => grow(t.i, t.j));
@@ -337,7 +358,7 @@ else {
   const chase = { x: 0, y: 0 };        // (how fast the screen is going after it)
   let hold = SLACK;                    // (and how tightly it is held to it)
   let follow = -1, downOn = -1, letGo = { id: -1, at: -1e9 };
-  const followQ = params.get('follow') ?? (opens ? 'butterfly' : '');
+  const followQ = params.get('follow') ?? (levelQ && (LIFE_NAMES.includes(levelQ) || levelQ === 'butterfly') ? levelQ : opens && !low ? 'butterfly' : '');
   const local = (e: PointerEvent | WheelEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const at = (p: { x: number; y: number }, z = GRIP_Z) => R!.unproject({ ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f, tilt, pivot }, p.x, p.y, css.w, css.h, z);
   /** metres of ground per CSS pixel at the brushing plane, and a finger's reach there (about 30 px) */
@@ -396,14 +417,31 @@ else {
   const sound = still || preview ? null : createSound(Math.floor(Math.random() * 2 ** 31)), loud = params.get('sound') === '' ? .4 : Math.max(0, Math.min(1, num('sound', 0)));
   if (loud) sound?.set(loud, false);
   const hint = document.getElementById('hint');
-  if (hint) hint.textContent = sound?.waiting ? `${fine ? 'click' : 'tap'} anywhere for sound` : (opens ? `following a butterfly: ${fine ? 'click' : 'tap'} anywhere to let it go · ` : '')
-    + (fine ? 'drag to brush through the plants · right-drag or the edges to wander · scroll to zoom · double-click for a gust' : 'brush with a finger · two fingers to wander and zoom · double-tap for a gust')
-    + (opens ? '' : fine ? ' · click an insect to follow it' : ' · tap an insect to follow it');
+  if (hint) hint.textContent = sound?.waiting ? `${fine ? 'click' : 'tap'} anywhere for sound` : (low ? `drag to look about · pinch to come closer · ${fine ? 'click' : 'tap'} somewhere to send the mouse there` : '') + (low ? '' : opens ? `following a butterfly: ${fine ? 'click' : 'tap'} anywhere to let it go · ` : '')
+    + (low ? '' : fine ? 'drag to brush through the plants · right-drag or the edges to wander · scroll to zoom · double-click for a gust' : 'brush with a finger · two fingers to wander and zoom · double-tap for a gust')
+    + (opens || low ? '' : fine ? ' · click an insect to follow it' : ' · tap an insect to follow it');
+  // (down among the plants: a finger looks about, two come closer or stand back; a tap on a creature goes with it, and
+  // with the mouse, one anywhere else sends it there)
+  const lowMove = (e: PointerEvent) => {
+    const p = local(e), was = pointers.get(e.pointerId); if (!was) return;
+    if (pointers.size === 1) level!.turn((p.x - was.x) * -.0065, (p.y - was.y) * .0045);
+    pointers.set(e.pointerId, p);
+    if (pointers.size === 2) { const m = mid(); if (pinchD) level!.zoom(pinchD / Math.max(10, m.d)); pinchD = m.d; }
+  };
+  const lowTap = (p: { x: number; y: number }) => {
+    const on = bugAt(p); if (on >= 0 && on !== follow) { withMouse = false; startFollow(on); level!.fresh(); focus = -1; bar?.show(whoNow()); return; }
+    if (!runner) return;
+    const [mx, my, d] = onScreen(view, [runner.pose.x, runner.pose.y, .015]);
+    if (!withMouse) { if (d > 0 && Math.hypot((mx + 1) * css.w / 2 - p.x, (1 - my) * css.h / 2 - p.y) < 40) goDown('mouse'); return; }
+    const g = onPlane({ ...view, width: css.w, height: css.h }, p.x / css.w * 2 - 1, 1 - p.y / css.h * 2, 0), l = Math.hypot(g[0] - runner.pose.x, g[1] - runner.pose.y), k = Math.min(1, 1.2 / l);
+    if (l > .02) runner.go([runner.pose.x + (g[0] - runner.pose.x) * k, runner.pose.y + (g[1] - runner.pose.y) * k]);
+  };
   if (!preview) {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture?.(e.pointerId); pointers.set(e.pointerId, local(e)); glide = { x: 0, y: 0 }; gone();
       const p0 = local(e), t = performance.now();
+      if (low) { if (pointers.size === 1) tap = { at: t, x: p0.x, y: p0.y, up: -1e9 }; else tap.at = -1e9; pinchD = 0; return; }
       if (pointers.size === 1 && t - tap.up < 320 && t - tap.at < 600 && Math.hypot(p0.x - tap.x, p0.y - tap.y) < 40) {
         sendGust = 0; tap.at = -1e9; downOn = -1;
         if (follow < 0 && t - letGo.at < 700 && life.where(letGo.id)) { follow = letGo.id; life.hold(follow); }   // (the tap that let go was the first of a double tap: still following)
@@ -414,6 +452,7 @@ else {
       else { mode = 'wander'; brushAt = null; downOn = -1; if (pointers.size === 2) { const m = mid(); pinchD = m.d; pinch0 = m; } else if (wanders) stopFollow(); }
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (low) return lowMove(e);
       const now = performance.now(), p = local(e), was = pointers.get(e.pointerId);
       if (!was) {   // (a mouse passing over, no button: it stirs the plants a little, in the frame loop)
         if (e.pointerType === 'mouse') hover = { x: p.x, y: p.y, at: hover?.at ?? null };
@@ -431,6 +470,7 @@ else {
     });
     const up = (e: PointerEvent) => {
       if (!pointers.delete(e.pointerId)) return;
+      if (low) { const p = local(e); pinchD = 0; mode = 'none'; if (!pointers.size && performance.now() - tap.at < 300 && Math.hypot(p.x - tap.x, p.y - tap.y) < 14) lowTap(p); return; }
       { const p = local(e), t = performance.now();
         if (t - tap.at < 250 && Math.hypot(p.x - tap.x, p.y - tap.y) < 20) {
           tap.up = t;
@@ -449,6 +489,7 @@ else {
     canvas.addEventListener('pointerleave', () => { hover = null; });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault(); gone();
+      if (low) return level!.zoom(Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0015)));
       // (a trackpad's pinch comes as a wheel with ctrl; its two-finger scroll as small sideways-and-up deltas:
       // it wanders, or, following, zooms like a wheel)
       const trackpad = !e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY));
@@ -458,6 +499,7 @@ else {
     canvas.tabIndex = 0;
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+      if (low) { if (e.key === 'Escape') goUp(); else if (e.key === '+' || e.key === '=') level!.zoom(.85); else if (e.key === '-') level!.zoom(1 / .85); else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') level!.turn(e.key === 'ArrowLeft' ? -.15 : .15, 0); else if (e.key === 'g') sendGust = 0; return; }
       const s = cam.h * .15, d: Record<string, [number, number]> = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] };
       if (d[e.key]) { stopFollow(); cam.x += d[e.key][0]; cam.y += d[e.key][1]; e.preventDefault(); }
       else if (e.key === '+' || e.key === '=') zoomAbout({ x: css.w / 2, y: css.h / 2 }, .85);
@@ -513,6 +555,40 @@ else {
     strokeDone = true;
   }
 
+  // ── the mouse (mouse/): it runs about by itself, or where it is sent, the plants parting round it ──
+  const mouseAt = [num('mx', num('x', home[0])), num('my', num('y', home[1]))];
+  const runner = mouseQ && !params.has('mouse') ? createRunner(seed, mouseAt[0], mouseAt[1], num('face', 60) * Math.PI / 180, { blocked: (x, y) => rocks.near(x, y, x, y).some((k) => under(k, x, y, .03)) }) : null;
+  let mouseRig = rig(runner?.pose ?? { ...STILL, x: mouseAt[0], y: mouseAt[1], heading: num('face', 0) * Math.PI / 180 });
+  function mouseNow(dt: number) {
+    if (!runner) return;
+    const p = runner.pose, from: [number, number] = [p.x, p.y];
+    runner.step(dt); field.brush({ from, to: [p.x, p.y], radius: .034, strength: .55 }, dt);
+  }
+  /** who it goes with, down there */
+  const subjectNow = (time: number): Subject | null => {
+    if (withMouse && runner) return { p: [runner.pose.x, runner.pose.y, .016 + .012 * runner.pose.rise], heading: runner.pose.heading, speed: runner.speed, size: MOUSE_SIZE };
+    const b = follow >= 0 ? life.where(follow) : null;
+    return b && { p: perchPosition(b, time), heading: b.heading, speed: Math.hypot(...b.v), size: b.size };
+  };
+  const BUGS = ['bee', 'bumblebee', 'hoverfly', 'butterfly'];
+  /** down, to go with one of these (or the one already followed) */
+  function goDown(name: string | null) {
+    if (!level) return;
+    if (!low) { above = { h: cam.h, f: cam.f, tilt, pivot }; low = true; }
+    if (name === 'mouse') { stopFollow(true); withMouse = true; }
+    else if (name) {
+      const k = LIFE_NAMES.indexOf(name), near = life.list().filter((b) => k < 0 ? b.kind >= 3 && b.kind <= 5 : b.kind === k).sort((a, b) => Math.hypot(a.p[0] - cam.x, a.p[1] - cam.y) - Math.hypot(b.p[0] - cam.x, b.p[1] - cam.y))[0];
+      const id = near?.id ?? life.welcome(cam.x, cam.y, k);
+      if (life.where(id)) { withMouse = false; startFollow(id, true); } else { tell(`no ${name} about just now`); return; }
+    } else if (follow < 0) withMouse = true;
+    level.fresh(); focus = -1; bar?.show(whoNow());
+  }
+  function goUp() { if (!low) return; low = false; ({ h: cam.h, f: cam.f, tilt, pivot } = above); clampH(); focus = -1; bar?.show(null); }
+  const whoNow = () => { const b = withMouse ? null : life.where(follow); return withMouse || !b ? 'mouse' : b.kind >= 3 && b.kind <= 5 ? 'butterfly' : LIFE_NAMES[b.kind]; };
+  const bar = level && !still && !preview ? createLevelBar(['mouse', ...BUGS], (n) => goDown(n), goUp, () => goDown(null)) : null;
+  if (level) level.set({ side: params.has('side') ? num('side', 35) * Math.PI / 180 : undefined, tilt: params.has('tilt') ? tilt : undefined, away: params.has('away') ? num('away', 7) : undefined });
+  bar?.show(low ? withMouse ? 'mouse' : 'butterfly' : null);
+
   // ── the loop ──
   const start = performance.now();
   // (the meadow's own clock: it runs with the frames, at most a twentieth of a second a frame, so a slow frame, or
@@ -543,8 +619,11 @@ else {
     if (!still && frames) clock += dt;
     const time = still ? t0 : clock;
     if (passing) { hour = later(hour, dt, dayLong); light = lightAt(hour); if (frames % 12 === 0) tune?.at('time', hour); }
+    if (!still) mouseNow(dt);
+    else if (runner && !frames) { for (let k = num('wait', 0) * 60; k > 0; k--) mouseNow(1 / 60); for (let k = 0; k < 30; k++) { field.brush({ from: [runner.pose.x, runner.pose.y], to: [runner.pose.x, runner.pose.y], radius: .034, strength: .55 }, 1 / 60); field.step(1 / 60); } R!.setField(field.texels(), FIELD_N, field.origin, field.size); }
     if (!strokeDone) replayStroke();
     else if (!still) touchNow(dt);
+    if (runner && !finger[3]) finger = [runner.pose.x, runner.pose.y, .03, .6];
     if (!pointers.size && (glide.x || glide.y)) {
       cam.x += glide.x * dt; cam.y += glide.y * dt;
       const k = Math.exp(-dt * 3.2); glide = { x: glide.x * k, y: glide.y * k };
@@ -565,9 +644,9 @@ else {
       }
     }
     const followed = follow >= 0 ? life.where(follow) : null;
-    if (follow >= 0 && !followed) { stopFollow(); tell('it has gone'); }
+    if (follow >= 0 && !followed) { stopFollow(); tell('it has gone'); if (low) goDown('mouse'); }
     if (!followed) chase.x = chase.y = 0;
-    if (followed) {
+    if (followed && !low) {
       // (where it will be when this frame is drawn: the insects move on after the view is set)
       const at = perchPosition(followed, time); if (!still) for (const i of [0, 1, 2]) at[i] += followed.v[i] * dt;
       if (still) {
@@ -585,8 +664,13 @@ else {
       }
       glide = { x: 0, y: 0 };
     }
-    { const to = followed ? followed.p[2] : flowerZ; pivot = still || !tilt ? to : pivot + (to - pivot) * (1 - Math.exp(-dt * (followed ? Math.max(3, hold) : 3))); }
+    if (!low) { const to = followed ? followed.p[2] : flowerZ; pivot = still || !tilt ? to : pivot + (to - pivot) * (1 - Math.exp(-dt * (followed ? Math.max(3, hold) : 3))); }
     view = { ...view, centre: [cam.x, cam.y], camH: cam.h, fovy: cam.f, tilt, pivot };
+    if (low && level) {
+      const s = subjectNow(time); if (s) level.step(still ? 1 : dt, s);
+      view = level.view(view, (x, y) => rocks.near(x, y, x, y).reduce((h, k) => Math.max(h, topAt(k, x, y) || 0), 0)); [cam.x, cam.y] = view.centre; cam.h = view.camH; cam.f = view.fovy; tilt = view.tilt; pivot = view.pivot; glide = { x: 0, y: 0 };
+    }
+    if (reachQ && !low) view = { ...view, camH: num('z', .03) + reachQ, pivot: num('z', .03), reach: reachQ, yaw: yawQ, fovy: fovQ };
     const { rect, near: lit, ground, around, keys, shown, casters } = tilesNow();
     { const near = rocks.near(rect[0] - .5, rect[1] - .5, rect[2] + .5, rect[3] + .5), key = near.map((k) => k.seed).join();
       if (key !== rocksShown) { visibleRocks = near; R!.setRocks(rocks.pack(near), near.length); rocksShown = key; } }
@@ -603,12 +687,13 @@ else {
       gust = [time - sendGust, cam.x * d[0] + cam.y * d[1] - r + frontWarp(-cam.x * d[1] + cam.y * d[0], time), 1.6]; sendGust = -1;
     }
     if (lively && (!preview || followQ)) {
-      const lifeAt = (t: number, h: number) => { const o = cloudsAt(t); return life.step({ hour, cover, sun: (x, y) => sunlitAt(x, y, o, cover), time: t, dt: h, rect: around, camH: cam.h, finger: mode === 'brush' ? finger : NOBODY, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt }); };
+      const lifeAt = (t: number, h: number) => { const o = cloudsAt(t); return life.step({ hour, cover, sun: (x, y) => sunlitAt(x, y, o, cover), time: t, dt: h, rect: around, camH: low ? 1.1 : cam.h, finger: mode === 'brush' ? finger : NOBODY, wind: gusty, windDir: dirAt(t), gust, lean: field.leanAt }); };
       let got = lifeAt(time, still ? 0 : dt);
       if (still && frames === 0) for (let k = 150; k > 0; k--) got = lifeAt(time - k / 30, 1 / 30);
       if (still || frames > 3) R!.makeModels(still);   // (the near insects' solid shapes, a step a frame)
       R!.setLife(got.data, got.count, got.loads, got.nLoads, got.perches, got.followedRow);
     }
+    if (mouseQ) { if (runner) mouseRig = rig(runner.pose); const p = runner?.pose ?? { x: mouseAt[0], y: mouseAt[1], heading: 0, sniff: 0 }; if (still || frames > 3) R!.setMouse(mouseRig, [p.x, p.y, .015], still, p.sniff, [p.x, p.y, runner ? p.heading : num('face', 0) * Math.PI / 180, 1]); }
     if (sound?.on) {
       const d = dirAt(time), at = ([x, y]: [number, number]) => Math.hypot(...windAt(x, y, time, d, gusty, gust));
       const hums = !lively ? [] : life.list().filter((b) => !b.on).flatMap((b) => {
@@ -618,7 +703,7 @@ else {
       sound.update({ hour, cover, wind: gusty, sides: [at(onPlane(view, -1, 0, .3)), at(onPlane(view, 1, 0, .3))], hums });
     }
     // (the focus: looked for four times a second, eased there over about a third of a second)
-    if (time - focusLooked > .25 || time < focusLooked || still) {
+    if (!low && (time - focusLooked > .25 || time < focusLooked || still)) {
       const r = Math.tan(cam.f / 2) * cam.h * .35, at = mode === 'brush' && brushAt ? brushAt : [cam.x, cam.y];
       focusWant = focusAt(at[0], at[1], r, time, gusty); focusLooked = time;
       // (close up, on an insect sitting in the middle, if there is one: it stands well clear of its flower there. In the
@@ -648,6 +733,8 @@ else {
         focusWant = subject.p[2] + subject.depth;
       }
       if (tilt) focusWant = onScreen(view, target)[2];
+    } else if (low && withMouse) {
+      focusWant = onScreen(view, put(mouseRig.bones, [NOSE[0] - .8, 0, NOSE[2] + .3], SKULL * 16))[2];
     } else if (tilt) {
       if (time - depthLooked > .25 || time < depthLooked || still) { depthWant = depthAt(view); depthLooked = time; }
       focusWant = depthWant;
@@ -657,10 +744,10 @@ else {
     // (the clouds, and the eye opening up under them over a couple of seconds, closing down again in the sun quicker)
     const cloud = cloudsAt(time);
     sunny = sunInView(cloud, rect);
-    const want = (.9 + .75 * (1 - sunny) * light.adapt) * light.open * 2 ** stops * (.76 + .24 * smooth(.4, 1.3, zoomOf()));   // (closer, more of what it sees is bright petals)
+    const want = (.9 + .75 * (1 - sunny) * light.adapt) * light.open * 2 ** stops * (view.reach ? 1 + 1.35 * eco.cover(cam.x, cam.y) * (1 - smooth(.02, .4, view.pivot)) : .76 + .24 * smooth(.4, 1.3, zoomOf()));   // (closer, more of what it sees is bright petals)
     exposure = still || !exposure ? want : exposure + (want - exposure) * (1 - Math.exp(-dt / (want > exposure ? 2.2 : 1.2)));
     // (the lens stopped down as it narrows, as a macro lens is, or a flower's petals and the bee on it could not both be sharp)
-    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], light, hour, exposure, key: keyFor ?? light.key, focus: tilt ? focus : cam.h - focus, aperture: aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .45) }, shown, casters, lit, ground); }
+    try { draws = R!.draw(view, { time, wind: gusty, windDir: dirAt(time), finger, gust, cloud: [cloud[0], cloud[1], cover], light, hour, exposure, key: keyFor ?? light.key, focus: tilt ? focus : cam.h - focus, aperture: view.reach ? aperture * 1.8 * view.reach : aperture * Math.pow(Math.tan(cam.f / 2) / Math.tan(FOVY / 2), .45) }, shown, casters, lit, ground); }
     catch (e) { status(String((e as Error).message ?? e)); throw e; }
     frames++;
     if (!still && frames > 30 && raw < .5) { const next = pace.frame(raw, now / 1000, zoomOf()); if (next !== scale) { scale = next; resize(); } }

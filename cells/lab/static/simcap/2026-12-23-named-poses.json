@@ -1,0 +1,889 @@
+{
+ "model": "2026-12-23-seqbench-gru-nudge.json (bet 5, seed 2)",
+ "sessions": "seeds 900\u2013915",
+ "conditions": {
+  "random": {
+   "median": 0.118,
+   "p90": 0.315,
+   "sessionLow": 0.091,
+   "sessionHigh": 0.203,
+   "sensorAtLimit": 0.052,
+   "samples": 15584
+  },
+  "measured": {
+   "median": 0.11,
+   "p90": 0.294,
+   "sessionLow": 0.091,
+   "sessionHigh": 0.16,
+   "sensorAtLimit": 0.051,
+   "samples": 15584
+  },
+  "independent": {
+   "median": 0.153,
+   "p90": 0.375,
+   "sessionLow": 0.126,
+   "sessionHigh": 0.174,
+   "sensorAtLimit": 0.058,
+   "samples": 15584
+  },
+  "asDrawn": {
+   "median": 0.267,
+   "p90": 0.713,
+   "sessionLow": 0.148,
+   "sessionHigh": 0.386,
+   "sensorAtLimit": 0.213,
+   "samples": 7749
+  },
+  "puckStill": {
+   "median": 0.275,
+   "p90": 0.69,
+   "sessionLow": 0.155,
+   "sessionHigh": 0.392,
+   "sensorAtLimit": 0.242,
+   "samples": 8046
+  },
+  "fiveNumbers": {
+   "median": 0.161,
+   "p90": 0.543,
+   "sessionLow": 0.099,
+   "sessionHigh": 0.259,
+   "sensorAtLimit": 0.171,
+   "samples": 8208
+  },
+  "fourSoft": {
+   "median": 0.118,
+   "p90": 0.428,
+   "sessionLow": 0.049,
+   "sessionHigh": 0.213,
+   "sensorAtLimit": 0.088,
+   "samples": 8208
+  }
+ },
+ "poses": {
+  "four": {
+   "asDrawn": {
+    "median": 0.607,
+    "byFinger": [
+     0.435,
+     0.691,
+     0.671,
+     0.716,
+     0.442
+    ]
+   },
+   "puckStill": {
+    "median": 0.53,
+    "byFinger": [
+     0.329,
+     0.631,
+     0.608,
+     0.691,
+     0.461
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.358,
+    "byFinger": [
+     0.115,
+     0.403,
+     0.386,
+     0.537,
+     0.527
+    ]
+   },
+   "fourSoft": {
+    "median": 0.258,
+    "byFinger": [
+     0.11,
+     0.377,
+     0.272,
+     0.302,
+     0.225
+    ]
+   }
+  },
+  "ell": {
+   "asDrawn": {
+    "median": 0.448,
+    "byFinger": [
+     0.648,
+     0.655,
+     0.432,
+     0.232,
+     0.402
+    ]
+   },
+   "puckStill": {
+    "median": 0.461,
+    "byFinger": [
+     0.591,
+     0.684,
+     0.367,
+     0.233,
+     0.398
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.232,
+    "byFinger": [
+     0.358,
+     0.633,
+     0.168,
+     0.121,
+     0.184
+    ]
+   },
+   "fourSoft": {
+    "median": 0.157,
+    "byFinger": [
+     0.261,
+     0.489,
+     0.157,
+     0.057,
+     0.119
+    ]
+   }
+  },
+  "relaxed": {
+   "asDrawn": {
+    "median": 0.093,
+    "byFinger": [
+     0.201,
+     0.152,
+     0.056,
+     0.059,
+     0.067
+    ]
+   },
+   "puckStill": {
+    "median": 0.098,
+    "byFinger": [
+     0.195,
+     0.119,
+     0.034,
+     0.082,
+     0.073
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.082,
+    "byFinger": [
+     0.173,
+     0.123,
+     0.047,
+     0.035,
+     0.056
+    ]
+   },
+   "fourSoft": {
+    "median": 0.076,
+    "byFinger": [
+     0.12,
+     0.137,
+     0.063,
+     0.048,
+     0.051
+    ]
+   }
+  },
+  "two": {
+   "asDrawn": {
+    "median": 0.449,
+    "byFinger": [
+     0.343,
+     0.552,
+     0.771,
+     0.254,
+     0.407
+    ]
+   },
+   "puckStill": {
+    "median": 0.414,
+    "byFinger": [
+     0.3,
+     0.555,
+     0.751,
+     0.24,
+     0.387
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.246,
+    "byFinger": [
+     0.206,
+     0.336,
+     0.616,
+     0.152,
+     0.117
+    ]
+   },
+   "fourSoft": {
+    "median": 0.134,
+    "byFinger": [
+     0.076,
+     0.152,
+     0.446,
+     0.038,
+     0.057
+    ]
+   }
+  },
+  "three-thumb": {
+   "asDrawn": {
+    "median": 0.44,
+    "byFinger": [
+     0.545,
+     0.435,
+     0.492,
+     0.304,
+     0.414
+    ]
+   },
+   "puckStill": {
+    "median": 0.463,
+    "byFinger": [
+     0.541,
+     0.522,
+     0.547,
+     0.294,
+     0.431
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.235,
+    "byFinger": [
+     0.284,
+     0.452,
+     0.579,
+     0.158,
+     0.138
+    ]
+   },
+   "fourSoft": {
+    "median": 0.179,
+    "byFinger": [
+     0.118,
+     0.273,
+     0.362,
+     0.148,
+     0.081
+    ]
+   }
+  },
+  "three": {
+   "asDrawn": {
+    "median": 0.512,
+    "byFinger": [
+     0.424,
+     0.548,
+     0.526,
+     0.784,
+     0.513
+    ]
+   },
+   "puckStill": {
+    "median": 0.561,
+    "byFinger": [
+     0.376,
+     0.494,
+     0.592,
+     0.728,
+     0.672
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.344,
+    "byFinger": [
+     0.157,
+     0.319,
+     0.496,
+     0.73,
+     0.297
+    ]
+   },
+   "fourSoft": {
+    "median": 0.267,
+    "byFinger": [
+     0.108,
+     0.242,
+     0.308,
+     0.502,
+     0.262
+    ]
+   }
+  },
+  "loose-fist": {
+   "asDrawn": {
+    "median": 0.14,
+    "byFinger": [
+     0.172,
+     0.273,
+     0.094,
+     0.085,
+     0.205
+    ]
+   },
+   "puckStill": {
+    "median": 0.18,
+    "byFinger": [
+     0.182,
+     0.218,
+     0.12,
+     0.09,
+     0.228
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.078,
+    "byFinger": [
+     0.068,
+     0.106,
+     0.066,
+     0.071,
+     0.111
+    ]
+   },
+   "fourSoft": {
+    "median": 0.07,
+    "byFinger": [
+     0.03,
+     0.086,
+     0.06,
+     0.052,
+     0.105
+    ]
+   }
+  },
+  "flat": {
+   "asDrawn": {
+    "median": 0.141,
+    "byFinger": [
+     0.258,
+     0.24,
+     0.103,
+     0.12,
+     0.115
+    ]
+   },
+   "puckStill": {
+    "median": 0.153,
+    "byFinger": [
+     0.213,
+     0.335,
+     0.112,
+     0.123,
+     0.113
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.135,
+    "byFinger": [
+     0.192,
+     0.205,
+     0.081,
+     0.098,
+     0.099
+    ]
+   },
+   "fourSoft": {
+    "median": 0.118,
+    "byFinger": [
+     0.16,
+     0.224,
+     0.089,
+     0.075,
+     0.101
+    ]
+   }
+  },
+  "beckon": {
+   "asDrawn": {
+    "median": 0.312,
+    "byFinger": [
+     0.317,
+     0.351,
+     0.292,
+     0.216,
+     0.347
+    ]
+   },
+   "puckStill": {
+    "median": 0.311,
+    "byFinger": [
+     0.319,
+     0.329,
+     0.306,
+     0.231,
+     0.371
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.148,
+    "byFinger": [
+     0.133,
+     0.337,
+     0.163,
+     0.099,
+     0.164
+    ]
+   },
+   "fourSoft": {
+    "median": 0.138,
+    "byFinger": [
+     0.116,
+     0.285,
+     0.135,
+     0.061,
+     0.146
+    ]
+   }
+  },
+  "pinch": {
+   "asDrawn": {
+    "median": 0.081,
+    "byFinger": [
+     0.341,
+     0.069,
+     0.051,
+     0.086,
+     0.045
+    ]
+   },
+   "puckStill": {
+    "median": 0.089,
+    "byFinger": [
+     0.324,
+     0.066,
+     0.081,
+     0.098,
+     0.055
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.131,
+    "byFinger": [
+     0.07,
+     0.115,
+     0.117,
+     0.164,
+     0.166
+    ]
+   },
+   "fourSoft": {
+    "median": 0.122,
+    "byFinger": [
+     0.086,
+     0.12,
+     0.107,
+     0.175,
+     0.17
+    ]
+   }
+  },
+  "fist": {
+   "asDrawn": {
+    "median": 0.303,
+    "byFinger": [
+     0.274,
+     0.446,
+     0.285,
+     0.184,
+     0.409
+    ]
+   },
+   "puckStill": {
+    "median": 0.297,
+    "byFinger": [
+     0.255,
+     0.352,
+     0.292,
+     0.214,
+     0.42
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.132,
+    "byFinger": [
+     0.16,
+     0.142,
+     0.09,
+     0.081,
+     0.206
+    ]
+   },
+   "fourSoft": {
+    "median": 0.088,
+    "byFinger": [
+     0.154,
+     0.121,
+     0.068,
+     0.038,
+     0.157
+    ]
+   }
+  },
+  "claw": {
+   "asDrawn": {
+    "median": 0.107,
+    "byFinger": [
+     0.357,
+     0.108,
+     0.077,
+     0.06,
+     0.081
+    ]
+   },
+   "puckStill": {
+    "median": 0.093,
+    "byFinger": [
+     0.398,
+     0.096,
+     0.059,
+     0.054,
+     0.087
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.089,
+    "byFinger": [
+     0.315,
+     0.057,
+     0.061,
+     0.064,
+     0.096
+    ]
+   },
+   "fourSoft": {
+    "median": 0.093,
+    "byFinger": [
+     0.231,
+     0.058,
+     0.056,
+     0.075,
+     0.1
+    ]
+   }
+  },
+  "thumb-up": {
+   "asDrawn": {
+    "median": 0.371,
+    "byFinger": [
+     0.679,
+     0.371,
+     0.304,
+     0.23,
+     0.371
+    ]
+   },
+   "puckStill": {
+    "median": 0.366,
+    "byFinger": [
+     0.696,
+     0.389,
+     0.339,
+     0.264,
+     0.374
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.138,
+    "byFinger": [
+     0.282,
+     0.127,
+     0.098,
+     0.092,
+     0.168
+    ]
+   },
+   "fourSoft": {
+    "median": 0.098,
+    "byFinger": [
+     0.21,
+     0.091,
+     0.072,
+     0.057,
+     0.124
+    ]
+   }
+  },
+  "two-together": {
+   "asDrawn": {
+    "median": 0.437,
+    "byFinger": [
+     0.466,
+     0.577,
+     0.74,
+     0.276,
+     0.38
+    ]
+   },
+   "puckStill": {
+    "median": 0.442,
+    "byFinger": [
+     0.535,
+     0.527,
+     0.702,
+     0.263,
+     0.379
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.269,
+    "byFinger": [
+     0.273,
+     0.488,
+     0.623,
+     0.139,
+     0.147
+    ]
+   },
+   "fourSoft": {
+    "median": 0.16,
+    "byFinger": [
+     0.15,
+     0.353,
+     0.482,
+     0.043,
+     0.04
+    ]
+   }
+  },
+  "cup": {
+   "asDrawn": {
+    "median": 0.059,
+    "byFinger": [
+     0.051,
+     0.066,
+     0.034,
+     0.073,
+     0.059
+    ]
+   },
+   "puckStill": {
+    "median": 0.059,
+    "byFinger": [
+     0.075,
+     0.059,
+     0.042,
+     0.059,
+     0.068
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.051,
+    "byFinger": [
+     0.048,
+     0.071,
+     0.035,
+     0.041,
+     0.06
+    ]
+   },
+   "fourSoft": {
+    "median": 0.06,
+    "byFinger": [
+     0.048,
+     0.091,
+     0.061,
+     0.055,
+     0.046
+    ]
+   }
+  },
+  "spread": {
+   "asDrawn": {
+    "median": 0.105,
+    "byFinger": [
+     0.291,
+     0.092,
+     0.079,
+     0.093,
+     0.107
+    ]
+   },
+   "puckStill": {
+    "median": 0.104,
+    "byFinger": [
+     0.272,
+     0.099,
+     0.076,
+     0.089,
+     0.105
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.108,
+    "byFinger": [
+     0.219,
+     0.155,
+     0.073,
+     0.089,
+     0.114
+    ]
+   },
+   "fourSoft": {
+    "median": 0.084,
+    "byFinger": [
+     0.095,
+     0.131,
+     0.071,
+     0.06,
+     0.086
+    ]
+   }
+  },
+  "ok": {
+   "asDrawn": {
+    "median": 0.183,
+    "byFinger": [
+     0.353,
+     0.057,
+     0.194,
+     0.17,
+     0.164
+    ]
+   },
+   "puckStill": {
+    "median": 0.186,
+    "byFinger": [
+     0.368,
+     0.065,
+     0.247,
+     0.186,
+     0.161
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.173,
+    "byFinger": [
+     0.333,
+     0.1,
+     0.196,
+     0.163,
+     0.143
+    ]
+   },
+   "fourSoft": {
+    "median": 0.136,
+    "byFinger": [
+     0.194,
+     0.102,
+     0.15,
+     0.111,
+     0.12
+    ]
+   }
+  },
+  "point": {
+   "asDrawn": {
+    "median": 0.379,
+    "byFinger": [
+     0.379,
+     0.792,
+     0.333,
+     0.254,
+     0.388
+    ]
+   },
+   "puckStill": {
+    "median": 0.351,
+    "byFinger": [
+     0.331,
+     0.67,
+     0.317,
+     0.256,
+     0.356
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.203,
+    "byFinger": [
+     0.202,
+     0.629,
+     0.185,
+     0.106,
+     0.173
+    ]
+   },
+   "fourSoft": {
+    "median": 0.155,
+    "byFinger": [
+     0.135,
+     0.477,
+     0.082,
+     0.025,
+     0.159
+    ]
+   }
+  },
+  "horns": {
+   "asDrawn": {
+    "median": 0.416,
+    "byFinger": [
+     0.371,
+     0.546,
+     0.326,
+     0.229,
+     0.817
+    ]
+   },
+   "puckStill": {
+    "median": 0.384,
+    "byFinger": [
+     0.254,
+     0.416,
+     0.388,
+     0.282,
+     0.784
+    ]
+   },
+   "fiveNumbers": {
+    "median": 0.294,
+    "byFinger": [
+     0.34,
+     0.431,
+     0.167,
+     0.114,
+     0.712
+    ]
+   },
+   "fourSoft": {
+    "median": 0.202,
+    "byFinger": [
+     0.135,
+     0.467,
+     0.079,
+     0.068,
+     0.524
+    ]
+   }
+  }
+ },
+ "otherModels": {
+  "columns": [
+   "random movement",
+   "five numbers",
+   "as drawn"
+  ],
+  "bet 4 seed 1": [
+   0.124,
+   0.181,
+   0.297
+  ],
+  "bet 4 seed 2": [
+   0.119,
+   0.167,
+   0.282
+  ],
+  "bet 5 seed 1": [
+   0.119,
+   0.175,
+   0.276
+  ],
+  "bet 5 seed 2": [
+   0.118,
+   0.161,
+   0.267
+  ]
+ }
+}

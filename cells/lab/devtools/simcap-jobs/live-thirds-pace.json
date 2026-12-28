@@ -1,0 +1,7 @@
+{
+ "name": "live-thirds-pace",
+ "live": "pace",
+ "from": "from-14-longer-v1/aligned-1s-seed{seed}/full-16.pt",
+ "seeds": [1, 2],
+ "batch": 192
+}

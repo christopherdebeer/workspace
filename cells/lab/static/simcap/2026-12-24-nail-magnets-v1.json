@@ -1,0 +1,60 @@
+{
+ "oneSensorAndTwo": {
+  "rings-exact 1 named": 0.081,
+  "rings-exact 1 fresh": 0.131,
+  "rings-exact 2 named": 0.07,
+  "rings-exact 2 fresh": 0.092,
+  "nails-exact 1 named": 0.069,
+  "nails-exact 1 fresh": 0.103,
+  "nails-exact 2 named": 0.06,
+  "nails-exact 2 fresh": 0.084,
+  "rings-fit 1 named": 0.097,
+  "rings-fit 1 fresh": 0.159,
+  "rings-fit 2 named": 0.084,
+  "rings-fit 2 fresh": 0.118,
+  "nails-fit 1 named": 0.069,
+  "nails-fit 1 fresh": 0.107,
+  "nails-fit 2 named": 0.059,
+  "nails-fit 2 fresh": 0.083
+ },
+ "nails minus rings per session, one sensor": {
+  "known named": [
+   -0.012,
+   -0.031,
+   0.004
+  ],
+  "known random": [
+   -0.028,
+   -0.041,
+   -0.016
+  ],
+  "unknown named": [
+   -0.026,
+   -0.04,
+   -0.012
+  ],
+  "unknown random": [
+   -0.048,
+   -0.07,
+   -0.029
+  ]
+ },
+ "fieldChange_uT": {
+  "rings": {
+   "fist60": 866,
+   "index": 377,
+   "middle": 280,
+   "ring": 291,
+   "little": 278,
+   "indexTip20deg": 0
+  },
+  "nails": {
+   "fist60": 421,
+   "index": 110,
+   "middle": 89,
+   "ring": 104,
+   "little": 123,
+   "indexTip20deg": 32
+  }
+ }
+}

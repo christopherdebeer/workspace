@@ -1,0 +1,49 @@
+[
+ {
+  "when": "2026-12-26T13:25:59.969Z",
+  "why": "bet 14 passed its marks (plan, 26 December); bet 11 alongside for comparison; one occasion",
+  "what": "b14s1.json seeds 7000–7016"
+ },
+ {
+  "when": "2026-12-26T13:26:01.972Z",
+  "why": "bet 14 passed its marks (plan, 26 December); bet 11 alongside for comparison; one occasion",
+  "what": "b14s2.json seeds 7000–7016"
+ },
+ {
+  "when": "2026-12-26T13:26:04.016Z",
+  "why": "bet 14 passed its marks (plan, 26 December); bet 11 alongside for comparison; one occasion",
+  "what": "b11s1.json seeds 7000–7016"
+ },
+ {
+  "when": "2026-12-26T13:26:06.027Z",
+  "why": "bet 14 passed its marks (plan, 26 December); bet 11 alongside for comparison; one occasion",
+  "what": "b11s2.json seeds 7000–7016"
+ },
+ {
+  "when": "2026-12-26T22:46:05.982Z",
+  "why": "every model so far, for the history plot",
+  "what": "every model so far, for the history plot"
+ },
+ {
+  "when": "2026-12-26T23:00:13.614Z",
+  "why": "free check: what tells the 22 hands apart",
+  "what": "small networks (simcap-apart-*), the best guess from one reading (simcap-ceiling), bets 11 and 14 with other movement times and ring play"
+ },
+ {
+  "when": "2026-12-27T00:04:00.000Z",
+  "why": "free trial of changes to the loss and the mix",
+  "what": "bet 14 and four small branches of it, on the sessions made for the history plot"
+ },
+ {
+  "when": "2026-12-27T13:11:20.471Z",
+  "why": "bet 15 step 2 passed its mark (plan, 27 December); the one look at the second set",
+  "what": "bet 14, step 1's winner and step 2's model, two seeds each, seeds 7100-7116",
+  "set": 2
+ },
+ {
+  "when": "2026-12-27T14:43:34.708Z",
+  "why": "free checks after the scoring of 27 December",
+  "what": "the best guess from one still reading (simcap-ceiling, NEXT=1), and how often half-bent hands get a sure answer (simcap-patterns)",
+  "set": 2
+ }
+]

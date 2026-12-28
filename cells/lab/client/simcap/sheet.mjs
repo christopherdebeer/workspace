@@ -18,14 +18,17 @@ export function createSheet(el, {onInsets = () => {}, onState = () => {}, topbar
     const f = full(), p = Math.min(f, grip.offsetHeight + peek.offsetHeight + 6);
     return {peek: p, half: Math.min(f, Math.max(p + 140, Math.round(window.innerHeight * (wide.matches ? .62 : .52)))), full: f};
   };
+  // (on a phone, the 38 px under the top bar hold the legend and the wrist numbers: the subject is framed below them)
   function place(h, animate) {
     const f = full();
     el.style.height = `${f}px`;
     el.style.transition = animate ? '' : 'none';
     el.style.transform = `translateY(${Math.max(0, f - h)}px)`;
     body.style.maxHeight = `${Math.max(0, h - grip.offsetHeight - peek.offsetHeight)}px`;
+    // (the scene's own controls end where the sheet begins)
+    document.documentElement.style.setProperty('--sheet', `${wide.matches ? 0 : Math.round(h)}px`);
     if (wide.matches) onInsets({top: 0, right: el.getBoundingClientRect().width + 32, bottom: 0, left: 0});
-    else onInsets({top: topbar ? topbar.getBoundingClientRect().bottom : 0, right: 0, bottom: h, left: 0});
+    else onInsets({top: topbar ? topbar.getBoundingClientRect().bottom + 38 : 0, strip: 38, right: 0, bottom: h, left: 0});
   }
   function set(next, animate = true) {
     state = next; el.dataset.state = state;
