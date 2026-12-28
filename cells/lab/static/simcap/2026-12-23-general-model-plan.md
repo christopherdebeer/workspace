@@ -59,6 +59,8 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 - **B. What does the opening give?** The same 50 seconds after: nothing; ordinary movement; the hand held still; flat, fist, flat; each finger curled in turn; and flat, fist, flat from *another wearing*. Prediction: 23, 25, 25, 30, 32 and 24. **The flat hand and fist stays a proposal only if** it beats the one from another wearing by 3 points or more, with the 95 % interval over people above zero. By construction the four fingers' flat and fist are the same for everyone here, so it cannot be teaching the model a person's range.
 - **C. Does it already know how it is worn?** A straight-line read-out from the model's memory to the true wearing, tried on wearings it was not fitted on. Prediction: it explains under a third of the variation in how the rings sit after 30 seconds. If it explains most of it, a separate part for the wearing has little to add.
 
+**Result (28 December), [note](/simcap/a/2026-12-28-dependence-v1.md).** A: 6 % with another session's magnetometer, and 24 % against that session's hand; 22 without the motion sensor. Every hand 1 %, and 12 without the motion sensor. B: 25, 25, 25, 30, 27 and 19; its own opening beats another wearing's by 10.6 points (7 to 14), for all 21 people, so it stays a proposal. C: about a tenth of how the rings are turned and slid, three quarters of how the puck is turned.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).

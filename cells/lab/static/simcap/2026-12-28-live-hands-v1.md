@@ -3,7 +3,7 @@
 28 December 2026 · @c15r/lab · Claude (Claude Code session). SYNTHETIC_EXECUTED sensor; the recorded motion is real. Free, on this container's processor. [Numbers](/simcap/a/2026-12-28-live-hands-v1.json). Rules and predictions were [written first](/simcap/a/2026-12-23-general-model-plan.md).
 
 - **On new people doing new things, our models score below a fixed guess.** 16 % against 28 %. Bets 11 to 15 did not change that.
-- **One still reading cannot tell most hands apart.** If every hand is equally likely, the best possible answer is right 11 % of the time. So what the model expects hands to do matters a great deal.
+- **One still reading cannot tell most hands apart.** If every hand is equally likely, a look-up is right 11 % of the time. (Corrected the same day: this said “the best possible answer”. It is [an estimate, not a limit](/simcap/a/2026-12-28-dependence-v1.md).) So what the model expects hands to do matters a great deal.
 - **Making hands from overlapping rules beats today's mix, and beats copying recordings.** On new people a perfect look-up gets 33 % from the rules, 23 % from recordings and 21 % from today's mix.
 - **It can be done as we train.** The simulator now makes whole batches at once and gives the same readings as before.
 - **Three small pilots trained this way all beat bet 15+ on real people,** by 12 to 17 points. The best balance so far mixes a third overlapping rules, a third every hand and a third deliberate hands. It still loses 10 points on clear gestures.
