@@ -31,39 +31,24 @@ async function googleEdition(isbn: string): Promise<Edition | null> {
   };
 }
 
+/** One request brings the edition with its authors, subjects and cover. Asking
+ *  for each in turn took three times as long, with a reader waiting. */
 async function openLibraryEdition(isbn: string): Promise<Edition | null> {
-  const response = await safeFetch(`https://openlibrary.org/isbn/${encodeURIComponent(isbn)}.json`);
+  const response = await safeFetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`, 9000);
   if (!response) return null;
-  const data = await response.json() as { title?: string; authors?: Array<{ key?: string }>; publishers?: string[]; publish_date?: string; covers?: number[]; subjects?: string[]; number_of_pages?: number };
-  const authorNames = await Promise.all((data.authors ?? []).slice(0, 4).map(async ({ key }) => {
-    if (!key) return '';
-    const author = await safeFetch(`https://openlibrary.org${key}.json`, 4000);
-    if (!author) return '';
-    const body = await author.json() as { name?: string };
-    return body.name ?? '';
-  }));
-  let coverId = data.covers?.find((id) => Number.isFinite(id) && id > 0);
-  let searchGenres: string[] = [];
-  let searchTitle = '';
-  if (!coverId || !(data.subjects ?? []).length) {
-    const search = await safeFetch(`https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&fields=cover_i,subject,title,author_name,publisher,first_publish_year&limit=1`);
-    if (search) {
-      const body = await search.json() as { docs?: Array<{ cover_i?: number; subject?: string[]; title?: string }> };
-      const doc = body.docs?.[0];
-      if (!coverId && doc?.cover_i) coverId = doc.cover_i;
-      searchGenres = doc?.subject ?? [];
-      searchTitle = doc?.title?.trim() ?? '';
-    }
+  const data = (await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; publishers?: Array<{ name?: string }>; publish_date?: string; subjects?: Array<{ name?: string }>; number_of_pages?: number; cover?: { large?: string } } | undefined>)[`ISBN:${isbn}`];
+  if (!data?.title) return null;
+  let coverUrl = safeCover(data.cover?.large);
+  if (!coverUrl) {
+    // Another edition of the same book often has one.
+    const search = await safeFetch(`https://openlibrary.org/search.json?isbn=${isbn}&fields=cover_i&limit=1`);
+    const id = search ? (await search.json() as { docs?: Array<{ cover_i?: number }> }).docs?.[0]?.cover_i : undefined;
+    if (id && id > 0) coverUrl = `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
   }
+  const names = (list?: Array<{ name?: string }>): string[] => (list ?? []).flatMap(({ name }) => name?.trim() || []);
   return {
-    isbn,
-    title: [data.title?.trim(), searchTitle].filter((value): value is string => !!value).sort((a, b) => b.length - a.length)[0] || 'Unknown title',
-    authors: authorNames.filter(Boolean),
-    publisher: data.publishers?.[0],
-    publishedDate: data.publish_date,
-    pages: data.number_of_pages || undefined,
-    genres: [...(data.subjects ?? []), ...searchGenres].filter((subject, index, all) => subject.length < 36 && all.indexOf(subject) === index).slice(0, 6),
-    coverUrl: coverId ? `https://covers.openlibrary.org/b/id/${coverId}-L.jpg` : undefined,
+    isbn, title: data.title.trim(), authors: names(data.authors).slice(0, 4), publisher: names(data.publishers)[0], publishedDate: data.publish_date, pages: data.number_of_pages || undefined, coverUrl,
+    genres: [...new Set(names(data.subjects))].filter((subject) => subject.length < 36 && !/[:=]/.test(subject)).slice(0, 6),
   };
 }
 

@@ -164,9 +164,18 @@ describe('the catalogues', () => {
   it('keeps an ISBN on one book when the catalogues disagree about its title', async () => {
     web((url) => url.includes('googleapis') ? { items: [{ volumeInfo: { title: 'Emma', authors: ['Jane Austen'] } }] } : null);
     const first = (await call('ann', 'lookup_isbn', { isbn: '0141439513' })).edition;
-    web((url) => url.includes('/isbn/') ? { title: 'Emma: a novel' } : null);
+    web((url) => url.includes('/api/books') ? { [`ISBN:${emma.isbn}`]: { title: 'Emma: a novel' } } : null);
     const later = (await call('bob', 'lookup_isbn', { isbn: emma.isbn })).edition;
     expect([later.title, later.workId]).toEqual(['Emma: a novel', first.workId]);
+  });
+  it('gets everything about a book in one request, and asks again only for a missing cover', async () => {
+    const book = { title: 'Emma', authors: [{ name: 'Jane Austen' }], publishers: [{ name: 'Penguin' }], subjects: [{ name: 'Fiction' }, { name: 'nyt:x=1' }], number_of_pages: 474, cover: { large: 'https://covers.openlibrary.org/b/id/9-L.jpg' } };
+    const asked = web((url) => url.includes('/api/books') ? { [`ISBN:${emma.isbn}`]: book } : null);
+    expect((await call('ann', 'lookup_isbn', { isbn: emma.isbn })).edition).toMatchObject({ title: 'Emma', authors: ['Jane Austen'], publisher: 'Penguin', genres: ['Fiction'], pages: 474, coverUrl: book.cover.large });
+    expect(asked.mock.calls.filter(([url]) => String(url).includes('openlibrary'))).toHaveLength(1);
+    table.clear();
+    web((url) => url.includes('/api/books') ? { [`ISBN:${emma.isbn}`]: { ...book, cover: undefined } } : url.includes('search.json') ? { docs: [{ cover_i: 7 }] } : null);
+    expect((await call('ann', 'lookup_isbn', { isbn: emma.isbn })).edition.coverUrl).toBe('https://covers.openlibrary.org/b/id/7-L.jpg');
   });
   it('looks nothing up for a number that is not a book', async () => {
     const asked = web(() => null);
