@@ -52,6 +52,13 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 
 **Result (28 December): failed, narrowly.** People new 29.2 and 29.6 % (30.5 needed), gestures 60.4 and 62.4 (61), people daily 47.5 and 49.2, every hand 32.8 and 33.0, old mixed test 32. The ten unseen people: 21 % all five, against 12 for bet 15+ and 15 for their fixed guess; four fingers 36 %. Every hand rose all through the run, so it added skill. People did not move after the first pass. A flat hand and a fist at the start lift the first eleven from 30 to 34 % and the ten from 20 to 26, untrained ([note](/simcap/a/2026-12-28-live-thirds-v1.md)). About $2.40, so about $22 of $23 is spent.
 
+## Three free checks after Astra's second review (28 December, written before they ran)
+**Why:** Astra asks whether bet 16 measures the hand or mostly expects one, and whether the flat hand and fist helps by showing the wearing or only by warming the model up. Both decide the next step, and both are free. Bet 16's two models, no training. The score is all five fingers right. All 21 new people are open now, so they are used together (126 sessions, seconds 11 to 60 for check B).
+
+- **A. What does it take from each sensor?** Same sessions, with the magnetometer's stream taken from another session, held still, or shuffled in time, and the motion sensor's stream the same ways. Prediction for new people (25 % as it is): 12 % with another session's magnetometer, 12 held, 8 shuffled; 22 without the motion sensor. Every hand (34): 2 % with another session's magnetometer. When the magnetometer comes from another session, its answers should fit *that* hand almost as well as its own (23).
+- **B. What does the opening give?** The same 50 seconds after: nothing; ordinary movement; the hand held still; flat, fist, flat; each finger curled in turn; and flat, fist, flat from *another wearing*. Prediction: 23, 25, 25, 30, 32 and 24. **The flat hand and fist stays a proposal only if** it beats the one from another wearing by 3 points or more, with the 95 % interval over people above zero. By construction the four fingers' flat and fist are the same for everyone here, so it cannot be teaching the model a person's range.
+- **C. Does it already know how it is worn?** A straight-line read-out from the model's memory to the true wearing, tried on wearings it was not fitted on. Prediction: it explains under a third of the variation in how the rings sit after 30 seconds. If it explains most of it, a separate part for the wearing has little to add.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
