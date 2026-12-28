@@ -3,6 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <script>
+    // Shelved lives at shelved.parc.land. Bring old links along, but not a
+    // sign-in code: it only works at the address that asked for it.
+    if (location.host === 'c15r-shelved.on.parc.land') {
+      var to = new URL(location.pathname.replace(/^\/@c15r\/shelved(?=\/|$)/, '') + location.search + location.hash, 'https://shelved.parc.land');
+      to.searchParams.delete('code'); to.searchParams.delete('state');
+      if (to.host === 'shelved.parc.land') location.replace(to.href);
+    }
+  </script>
   <meta name="theme-color" content="#f3eee2" />
   <meta name="description" content="Find books to borrow or pass on from the shelves around you." />
   <meta name="parc-cell" content="c15r/shelved" />

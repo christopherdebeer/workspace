@@ -13,8 +13,6 @@ import { browseFor, ensureProfile, getPublicBook, getReader, listNotifications, 
 import { createGroup, isReader, joinGroup, leaveGroup, listGroups, previewInvite, removeMember, renameGroup, renewInvite } from './lib/groups';
 import { notifyOther } from './lib/notify';
 
-const OWNER = process.env.CELL_OWNER ?? 'c15r';
-const APP_HOST = `https://${OWNER}-shelved.on.parc.land`;
 const readAsset = (path: string): string => readFileSync(join(__dirname, path), 'utf8');
 const response = (statusCode: number, body: unknown, contentType = 'application/json', headers: Record<string, string> = {}) => ({ statusCode, headers: { 'content-type': contentType, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const jsonBody = (raw?: string): Record<string, unknown> => { try { return raw ? JSON.parse(raw) as Record<string, unknown> : {}; } catch { throw new Error('invalid JSON body'); } };
@@ -187,12 +185,6 @@ export const handler = async (event: Event) => {
   const path = event.rawPath ?? '/';
   const caller = authedCaller(event);
   try {
-    // shelved.parc.land comes through parc.land's storefront, which hands every
-    // path to us under this prefix. Send people on to where the app itself lives.
-    const viaStorefront = path.match(/^\/_storefront-closed(\/.*)?$/);
-    if (viaStorefront && (method === 'GET' || method === 'HEAD')) {
-      return response(302, '', 'text/plain', { location: `${APP_HOST}${viaStorefront[1] ?? '/'}`, 'cache-control': 'no-store' });
-    }
     if (method === 'GET' && path === '/_tools') return response(200, { tools: TOOLS });
     if (method === 'POST' && path.startsWith('/_tools/')) {
       if (!caller) return response(401, { error: 'sign in through parc.land' });

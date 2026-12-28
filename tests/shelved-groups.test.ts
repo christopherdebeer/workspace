@@ -136,10 +136,3 @@ it('shows an invitation without its members, and joining twice changes nothing',
   expect((await send(`/api/invites/${gate.code}`)).status).toBe(404);
   expect((await send(`/api/invites/${renewed.code}`)).status).toBe(200);
 });
-
-it('sends people from the storefront address to the app, and only there', async () => {
-  const at = async (path: string) => (await send(path)).headers.location;
-  expect(await at('/_storefront-closed/join/abc')).toBe('https://c15r-shelved.on.parc.land/join/abc');
-  expect(await at('/_storefront-closed')).toBe('https://c15r-shelved.on.parc.land/');
-  expect(await at('/_storefront-closed.evil.example')).toBeUndefined();
-});
