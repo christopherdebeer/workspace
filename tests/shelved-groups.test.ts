@@ -36,6 +36,7 @@ jest.mock('@aws-sdk/lib-dynamodb', () => {
 
 import { handler } from '../cells/shelved/index';
 import { profileIdFor } from '../cells/shelved/lib/social';
+import { toRate } from '../cells/shelved/shared/loans';
 
 const send = async (path: string, method = 'GET', caller?: string, body?: unknown) => { const r: any = await handler({ rawPath: path, requestContext: { http: { method } }, headers: { 'x-cell-caller': caller }, body: body ? JSON.stringify(body) : undefined }); return { status: r.statusCode as number, headers: r.headers, text: r.body as string }; };
 const call = async (caller: string, tool: string, args: unknown = {}) => { const r = await send(`/_tools/${tool}`, 'POST', caller, args); const body = JSON.parse(r.text); if (r.status !== 200) throw Object.assign(new Error(body.error), { status: r.status }); return body; };
@@ -173,5 +174,45 @@ describe('ratings', () => {
   it('takes only whole stars, on books that exist', async () => {
     for (const rating of [6, -1, 2.5, '4', undefined]) await expect(call('ann', 'rate_book', { workId: copy.workId, rating })).rejects.toMatchObject({ status: 400 });
     await expect(call('ann', 'rate_book', { workId: 'nope', rating: 3 })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('asking what a borrower made of a book', () => {
+  const asks = async (who: string) => { const home = await call(who, 'home'); return toRate(home.loans, home.userBooks).map((loan) => loan.id); };
+  const borrow = async (last: 'returned' | 'completed' = 'returned', from = copy) => {
+    const { request } = await call('bob', 'request_book', { copyId: from.id });
+    await call('ann', 'update_borrow_request', { requestId: request.id, status: 'accepted' }); await call('bob', 'update_borrow_request', { requestId: request.id, status: 'delivered' });
+    expect(await asks('bob')).toEqual([]); // still reading it
+    await call(last === 'returned' ? 'bob' : 'ann', 'update_borrow_request', { requestId: request.id, status: last });
+    return request.id as string;
+  };
+  it('asks the borrower once it is given back, whoever said so, until they answer', async () => {
+    const first = await borrow();
+    expect(await asks('bob')).toEqual([first]); expect(await asks('ann')).toEqual([]);
+    await call('ann', 'update_borrow_request', { requestId: first, status: 'completed' }); expect(await asks('bob')).toEqual([first]);
+    await call('bob', 'rate_book', { workId: copy.workId, rating: 5 }); expect(await asks('bob')).toEqual([]);
+    const second = (await call('ann', 'add_book', { ...emma, isbn: '', title: 'Zuleika' })).copy;
+    const loan = await borrow('completed', second); expect(await asks('bob')).toEqual([loan]);
+    await call('bob', 'set_user_book', { workId: second.workId, state: 'dnf' }); expect(await asks('bob')).toEqual([]);
+  });
+  it('takes "not now" for an answer without telling the owner, and asks afresh after another loan', async () => {
+    const first = await borrow('completed');
+    await expect(call('ann', 'skip_rating', { requestId: first })).rejects.toMatchObject({ status: 404 });
+    await call('bob', 'skip_rating', { requestId: first }); expect(await asks('bob')).toEqual([]);
+    expect(JSON.stringify([await call('ann', 'home'), await call('ann', 'list_borrow_requests')])).not.toMatch(/unasked/i);
+    const again = await borrow('completed'); expect(await asks('bob')).toEqual([again]);
+    await call('bob', 'skip_rating', { requestId: again }); expect(await asks('bob')).toEqual([]); // and not the older one either
+  });
+  it('does not ask about a book that is theirs to keep', async () => {
+    const gift = (await call('ann', 'add_book', { ...emma, isbn: '', title: 'Zuleika', availability: 'pass' })).copy;
+    const { request } = await call('bob', 'request_book', { copyId: gift.id });
+    await call('ann', 'update_borrow_request', { requestId: request.id, status: 'accepted' }); await call('bob', 'update_borrow_request', { requestId: request.id, status: 'completed' });
+    expect(await asks('bob')).toEqual([]);
+  });
+  it('knows the book on loans begun before requests kept it', async () => {
+    const { request } = await call('bob', 'request_book', { copyId: copy.id });
+    for (const row of table.values()) if (row.value?.id === request.id) delete row.value.workId;
+    for (const [who, status] of [['ann', 'accepted'], ['bob', 'delivered'], ['bob', 'returned']]) await call(who, 'update_borrow_request', { requestId: request.id, status });
+    expect(await asks('bob')).toEqual([request.id]);
   });
 });

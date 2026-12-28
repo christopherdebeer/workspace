@@ -199,7 +199,7 @@ export async function requestBook(caller: string, copyId: string, message?: stri
     { Put: { TableName: TABLE, Item: { pk: sentKey.pk, sk: `${sentKey.sk}#${previous.id}`, entity: 'borrow-request-sent', value: previous } } },
   ] : [];
   const stamp = new Date().toISOString();
-  const request: BorrowRequest = { id: randomUUID(), copyId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', kind: book.availability === 'pass' ? 'pass' : 'lend', message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
+  const request: BorrowRequest = { id: randomUUID(), copyId, workId: book.workId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', kind: book.availability === 'pass' ? 'pass' : 'lend', message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
   await commit([
     { Put: { TableName: TABLE, Item: { ...incomingKey, entity: 'borrow-request', value: request }, ...(previous ? sameRequest(previous) : { ConditionExpression: 'attribute_not_exists(pk)' }) } },
     { Put: { TableName: TABLE, Item: { ...sentKey, entity: 'borrow-request-sent', value: request } } },
@@ -258,7 +258,7 @@ export async function updateBorrowRequest(caller: string, requestId: string, sta
     if (!steps.some((step) => step.by === 'either' || step.by === side)) throw refuse(steps[0].by === 'owner' ? 'only the owner can do that' : 'only the borrower can do that', 403);
     const next: BorrowRequest = { ...current, status, kind, updatedAt: stamp };
     released = copy?.loan?.requestId === current.id && !isOpen(status);
-    return { patch: { status, kind, ...(status === 'accepted' ? { acceptedAt: stamp } : {}) }, items: await loanWrites(next, kind, copy) };
+    return { patch: { status, kind, workId: current.workId ?? copy?.workId, ...(status === 'accepted' ? { acceptedAt: stamp } : {}) }, items: await loanWrites(next, kind, copy) };
   });
   // Back on offer, so tell whoever is waiting. The public row is only there if
   // it is: not when it was passed on, or the owner has since made it private.
@@ -314,15 +314,24 @@ export function setDueDate(caller: string, requestId: string, dueAt: string): Pr
 }
 
 /** The caller's requests, each with who the other reader is. */
+/** "Not now" to rating a borrowed book. Kept on the borrower's side alone: the
+ *  request itself is shared, and the owner has no business knowing. */
+export async function skipRating(caller: string, requestId: string): Promise<void> {
+  const loan = (await listBorrowRequests(caller)).outgoing.find((request) => request.id === requestId);
+  if (!loan) throw refuse('request not found', 404);
+  await ddb.send(new PutCommand({ TableName: TABLE, Item: { pk: userPk(caller), sk: `UNASKED#${loan.id}`, entity: 'rating-skipped', value: { requestId: loan.id } } }));
+}
+
 export async function listLoans(caller: string): Promise<LoanView[]> {
-  const { incoming, outgoing } = await listBorrowRequests(caller);
+  const [{ incoming, outgoing }, skipped] = await Promise.all([listBorrowRequests(caller), queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'UNASKED#' } })]);
+  const unasked = new Set(skipped.map((row) => (row.value as { requestId: string }).requestId));
   const people = new Map(await Promise.all([...new Set([...incoming.map((r) => r.requesterId), ...outgoing.map((r) => r.ownerId)])].map(async (account) => [account, await ensureProfile(account)] as const)));
   const view = (request: BorrowRequest, side: Side): LoanView => {
     const account = side === 'owner' ? request.requesterId : request.ownerId;
     const profile = people.get(account)!;
     return { ...request, side, other: { account, profileId: profile.id, name: profile.displayName, location: profile.location } };
   };
-  return [...incoming.map((r) => view(r, 'owner')), ...outgoing.map((r) => view(r, 'requester'))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return [...incoming.map((r) => view(r, 'owner')), ...outgoing.map((r) => ({ ...view(r, 'requester'), ...(unasked.has(r.id) ? { unasked: true } : {}) }))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 /**

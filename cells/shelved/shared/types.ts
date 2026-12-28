@@ -191,6 +191,8 @@ export interface LoanMessage {
 /** A request as one of its two readers sees it. */
 export interface LoanView extends BorrowRequest {
   side: 'owner' | 'requester';
+  /** They said "not now" when asked what they made of it. Only ever told to them. */
+  unasked?: boolean;
   /** The other reader. `account` is their parc.land sign-in, which unlike a
    *  display name nobody else can take. */
   other: { account: string; profileId: string; name: string; location?: string };
@@ -219,6 +221,8 @@ export type HomeView = Partial<HomeParts> & { failed: Array<keyof HomeParts> };
 export interface BorrowRequest {
   id: string;
   copyId: string;
+  /** The book the copy is of. Missing on loans finished before this was kept. */
+  workId?: string;
   title: string;
   coverUrl?: string;
   requesterId: string;

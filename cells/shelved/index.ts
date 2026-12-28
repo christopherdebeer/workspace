@@ -6,7 +6,7 @@ import { FirstPaint, viewForPath } from './shared/FirstPaint';
 import { collectStyles } from './shared/styled';
 import type { AddBookInput, Availability, BookCopy, BorrowRequest, HomeParts, HomeView, PhotoKind, ReadingState, UserBookState } from './shared/types';
 import { getShelves, saveShelves } from './lib/shelves';
-import { addBook, declineWaiting, getPhotos, listBooks, listBorrowRequests, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, updateBook, updateBorrowRequest } from './lib/store';
+import { addBook, declineWaiting, getPhotos, listBooks, listBorrowRequests, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, skipRating, updateBook, updateBorrowRequest } from './lib/store';
 import { cleanBook, toIsbn } from './shared/books';
 import { lookupIsbn, searchBooks } from './lib/isbn';
 import { browseFor, ensureProfile, getPublicBook, getReader, listNotifications, listUserBooks, markNotificationRead, rateBook, ratingsFor, setLoanEmails, setShowPhotos, setUserBook, showsPhotos, updateProfile, wantsLoanEmails } from './lib/social';
@@ -91,6 +91,7 @@ const TOOLS = [
   { name: 'set_user_book', kind: 'act', description: 'Set where the caller is with a book: unread, want, reading, read, or DNF. One state per book, shown on every copy they own; wanting also watches for availability.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, state: { type: 'string', enum: readingStates } }, required: ['workId', 'state'] } },
   { name: 'list_ratings', kind: 'read', description: 'Books people in the caller’s groups have read and rated out of five, best first, with who gave what. Nobody need be offering them.', inputSchema: { type: 'object', properties: {} } },
   { name: 'rate_book', kind: 'act', description: 'Rate a book the caller has read, 1 to 5, or 0 to take the rating back. Marks it read. People in the caller’s groups see the rating.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, rating: { type: 'integer', minimum: 0, maximum: 5 } }, required: ['workId', 'rating'] } },
+  { name: 'skip_rating', kind: 'act', description: 'Stop asking the caller what they made of a book they borrowed and gave back. The owner is not told.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' } }, required: ['requestId'] } },
   { name: 'mark_notification_read', kind: 'act', description: 'Mark one availability notification read.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, copyId: { type: 'string' } }, required: ['workId', 'copyId'] } },
 ];
 
@@ -180,6 +181,7 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
   if (name === 'set_user_book') { const state = args.state as UserBookState; if (!readingStates.includes(state)) throw new Error('a valid reading state is required'); return { book: await setUserBook(caller, String(args.workId ?? ''), state) }; }
   if (name === 'list_ratings') return { books: await ratingsFor(caller) };
   if (name === 'rate_book') return { book: await rateBook(caller, String(args.workId ?? ''), typeof args.rating === 'number' ? args.rating : NaN) };
+  if (name === 'skip_rating') { await skipRating(caller, String(args.requestId ?? '')); return { skipped: true }; }
   if (name === 'mark_notification_read') { await markNotificationRead(caller, String(args.workId ?? ''), String(args.copyId ?? '')); return { read: true }; }
   throw Object.assign(new Error(`unknown tool ${name}`), { statusCode: 404 });
 }

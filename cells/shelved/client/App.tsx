@@ -218,6 +218,7 @@ export function App(): React.JSX.Element {
   const loanAction = (tool: string) => async (requestId: string, input: Record<string, string>): Promise<void> => { await act(`@c15r/shelved.${tool}`, { requestId, ...input }); await refresh(); };
   const moveLoan = loanAction('update_borrow_request');
   const messageLoan = loanAction('send_loan_message');
+  const skipRating = loanAction('skip_rating');
   const dateLoan = loanAction('set_due_date');
   const openCanonical = async (workId: string): Promise<void> => {
     const from = appPath();
@@ -235,7 +236,7 @@ export function App(): React.JSX.Element {
   /** Group changes decide what can be seen, so everything is asked for again. */
   const groupAction = (tool: string) => async (input: Record<string, string>): Promise<void> => { await act(`@c15r/shelved.${tool}`, input); await refresh(); };
   const join = async (code: string, name: string): Promise<void> => { await groupAction('join_group')({ code, displayName: name }); go('/groups'); };
-  const reading = async (tool: string, workId: string, input: object): Promise<void> => { await act(`@c15r/shelved.${tool}`, { workId, ...input }); await refresh(); const book = await loadCanonicalBook(workId, true); if (segment(appPath(), 'book') === workId) setOpenBookView(book); };
+  const reading = async (tool: string, workId: string, input: object): Promise<void> => { await act(`@c15r/shelved.${tool}`, { workId, ...input }); await refresh(); if (segment(appPath(), 'book') !== workId) return; const book = await loadCanonicalBook(workId, true); if (segment(appPath(), 'book') === workId) setOpenBookView(book); };
   const setReadingState = (workId: string, state: UserBookState): Promise<void> => reading('set_user_book', workId, { state });
   const rate = (workId: string, rating: number): Promise<void> => reading('rate_book', workId, { rating });
   const saveProfile = async (patch: Partial<PublicProfile>): Promise<void> => { await act('@c15r/shelved.update_profile', patch); await refresh(); };
@@ -305,7 +306,7 @@ export function App(): React.JSX.Element {
   const shelf = authed && !loadedAccount ? <ShelfHeader onAdd={openCapture} /> : (
     <>
       <ShelfHeader onAdd={openCapture} />
-      <LoansPanel loans={loans} books={books} onSeen={seeLoan} onStep={(id, status) => moveLoan(id, { status })} onMessage={(id, text) => messageLoan(id, { text })} onDueDate={(id, dueAt) => dateLoan(id, { dueAt })} />
+      <LoansPanel loans={loans} books={books} reading={missing.includes('userBooks') ? undefined : userBooks} onSeen={seeLoan} onStep={(id, status) => moveLoan(id, { status })} onMessage={(id, text) => messageLoan(id, { text })} onDueDate={(id, dueAt) => dateLoan(id, { dueAt })} onRate={rate} onUnfinished={(workId) => setReadingState(workId, 'dnf')} onSkipRating={(id) => skipRating(id, {})} />
       {books.length
         ? <Shelves layout={arranged} books={books} awayNote={awayNote} onChange={arrangeShelves} onOpen={setEditing} />
         : missing.includes('books') ? null : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}
