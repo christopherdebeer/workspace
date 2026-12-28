@@ -29,6 +29,7 @@ const act = async <T = unknown,>(target: string, input?: unknown): Promise<T> =>
 
 
 const Grid = styled.div`display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 12px;`;
+const Choice = styled.label`display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 18px; color: ${theme.quiet}; font-size: 14px; line-height: 1.45; cursor: pointer; & input { flex: none; width: 22px; height: 22px; accent-color: ${theme.moss}; }`;
 const Notice = styled(Panel)`display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0; padding: 14px 18px; color: ${theme.clay}; line-height: 1.5;`;
 const cellPath = (path: string): string => location.host.endsWith('.on.parc.land') ? path : `/@c15r/shelved${path}`;
 
@@ -77,6 +78,7 @@ export function App(): React.JSX.Element {
   const [available, setAvailable] = React.useState<DiscoverCopy[]>([]);
   const [capture, setCapture] = React.useState(false);
   const [loans, setLoans] = React.useState<LoanView[]>([]);
+  const [loanEmails, setLoanEmails] = React.useState(true);
   const [editing, setEditing] = React.useState<string | null>(null);
   const [profiles, setProfiles] = React.useState<PublicProfile[]>([]);
   const [social, setSocial] = React.useState<SocialGraph | null>(null);
@@ -150,7 +152,7 @@ export function App(): React.JSX.Element {
   const refresh = async (): Promise<void> => {
     try {
       const [home, publicProfiles] = await Promise.all([loadHome(), loadProfiles()]);
-      setBooks(home.books); setLoans(home.loans); setSocial(home.social); setUserBooks(home.userBooks); setNotifications(home.notifications); setAvailable(home.browse); setProfiles(publicProfiles);
+      setBooks(home.books); setLoans(home.loans); setSocial(home.social); setUserBooks(home.userBooks); setNotifications(home.notifications); setLoanEmails(home.loanEmails); setAvailable(home.browse); setProfiles(publicProfiles);
       setLoadedAccount(true); setAccountError('');
     } catch (err) { setAccountError(explainFailure(err)); }
   };
@@ -185,6 +187,10 @@ export function App(): React.JSX.Element {
     catch (err) { setBooks(previous); throw err; }
   };
 
+  const chooseLoanEmails = (enabled: boolean): void => {
+    setLoanEmails(enabled);
+    void act('@c15r/shelved.set_loan_emails', { enabled }).catch((err: Error) => { setLoanEmails(!enabled); setAccountError(err.message); });
+  };
   const removeBook = async (id: string): Promise<void> => { await act('@c15r/shelved.remove_copy', { id }); await refresh(); };
 
   const waiting = loans.filter((loan) => loanNeedsMe(loan, books, loans)).length;
@@ -236,6 +242,7 @@ export function App(): React.JSX.Element {
         : <EmptyShelf authed={authed} onAdd={openCapture} onLogin={signIn} />}
       {authed ? <ReadingPanel books={userBooks} notifications={notifications} onOpenBook={openBook} onReadNotification={readNotification} /> : null}
       <PastLoans loans={loans} />
+      {authed ? <Choice><input type="checkbox" checked={loanEmails} onChange={(event) => chooseLoanEmails(event.target.checked)} /><span>Email me when a loan needs me. Sent to the verified email on your parc.land account, if it has one.</span></Choice> : null}
     </>
   );
   const page = !ready ? <FirstPaintBody view={view} />

@@ -9,7 +9,8 @@ import { addBook, listBooks, listBorrowRequests, listDiscovery, listLoans, markL
 import { lookupIsbn } from './lib/isbn';
 import { SIMULATED_TRACKING, configureShipping, getShippingAddress, listShipments, purchaseTestLabel, quoteRequestShipping, saveShippingAddress, shippingStatus, trackShipment } from './lib/shipping';
 import type { SimulatedTracking } from './lib/shipping';
-import { browseFor, followProfile, getProfile, getPublicBook, listNotifications, listProfiles, listUserBooks, markNotificationRead, setUserBook, socialGraph, unfollowProfile, updateProfile } from './lib/social';
+import { browseFor, followProfile, getProfile, getPublicBook, listNotifications, listProfiles, listUserBooks, markNotificationRead, setLoanEmails, setUserBook, socialGraph, unfollowProfile, updateProfile, wantsLoanEmails } from './lib/social';
+import { notifyOther } from './lib/notify';
 
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
 const readAsset = (path: string): string => readFileSync(join(__dirname, path), 'utf8');
@@ -76,6 +77,7 @@ const TOOLS = [
   { name: 'send_loan_message', kind: 'act', description: 'Send a message to the other reader on an open request, for example to arrange a handover.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, text: { type: 'string', maxLength: 500 } }, required: ['requestId', 'text'] } },
   { name: 'mark_loan_read', kind: 'act', description: 'Mark the messages on one request as seen by the caller.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' } }, required: ['requestId'] } },
   { name: 'set_due_date', kind: 'act', description: 'Owner only: set the day a lent book should come back (YYYY-MM-DD), or clear it with an empty string.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, dueAt: { type: 'string' } }, required: ['requestId', 'dueAt'] } },
+  { name: 'set_loan_emails', kind: 'act', description: 'Turn emails about the caller’s own loans on or off. They go to the verified email on their parc.land account.', inputSchema: { type: 'object', properties: { enabled: { type: 'boolean' } }, required: ['enabled'] } },
   { name: 'configure_shipping', kind: 'act', description: 'Cell-owner-only, write-only configuration of a Shippo test or live token.', inputSchema: { type: 'object', properties: { token: { type: 'string' } }, required: ['token'] } },
   { name: 'set_shipping_address', kind: 'act', description: 'Save the authenticated caller’s private UK postal address in their cell partition.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, street1: { type: 'string' }, street2: { type: 'string' }, city: { type: 'string' }, postcode: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } }, required: ['name', 'street1', 'city', 'postcode'] } },
   { name: 'quote_shipping', kind: 'act', description: 'Get live UK postage rates for a postal request using both readers’ private saved addresses. `direction: return` quotes the journey home.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, parcel: { type: 'string', enum: ['single-book', 'book-box'] }, direction: { type: 'string', enum: ['outbound', 'return'] } }, required: ['requestId'] } },
@@ -108,10 +110,11 @@ function validAdd(args: Args): AddBookInput {
 
 async function tool(name: string, caller: string, args: Args): Promise<unknown> {
   if (name === 'home') {
-    const [books, loans, social, userBooks, notifications, browse] = await Promise.all([listBooks(caller), listLoans(caller), socialGraph(caller), listUserBooks(caller), listNotifications(caller), browseFor(caller)]);
-    return { books, loans, social, userBooks, notifications, browse } satisfies HomeView;
+    const [books, loans, social, userBooks, notifications, browse, loanEmails] = await Promise.all([listBooks(caller), listLoans(caller), socialGraph(caller), listUserBooks(caller), listNotifications(caller), browseFor(caller), wantsLoanEmails(caller)]);
+    return { books, loans, social, userBooks, notifications, browse, loanEmails } satisfies HomeView;
   }
-  if (name === 'send_loan_message') return { request: await sendLoanMessage(caller, String(args.requestId ?? ''), String(args.text ?? '')) };
+  if (name === 'send_loan_message') { const request = await sendLoanMessage(caller, String(args.requestId ?? ''), String(args.text ?? '')); await notifyOther(caller, request, 'message'); return { request }; }
+  if (name === 'set_loan_emails') { if (typeof args.enabled !== 'boolean') throw new Error('enabled is required'); await setLoanEmails(caller, args.enabled); return { loanEmails: args.enabled }; }
   if (name === 'mark_loan_read') return { request: await markLoanRead(caller, String(args.requestId ?? '')) };
   if (name === 'set_due_date') return { request: await setDueDate(caller, String(args.requestId ?? ''), String(args.dueAt ?? '')) };
   if (name === 'list_books') { const books = await listBooks(caller); return { books, count: books.length }; }
@@ -143,8 +146,8 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
     const copy = await updateBook(caller, id, patch); if (!copy) throw Object.assign(new Error('copy not found'), { statusCode: 404 }); return { copy };
   }
   if (name === 'remove_copy') { const id = typeof args.id === 'string' ? args.id : ''; return { removed: id ? await removeBook(caller, id) : false }; }
-  if (name === 'request_book') { const copyId = typeof args.copyId === 'string' ? args.copyId : ''; if (!copyId) throw new Error('copyId is required'); const deliveryMethod = args.deliveryMethod === 'post' ? 'post' : 'local'; return { request: await requestBook(caller, copyId, deliveryMethod, typeof args.message === 'string' ? args.message : undefined) }; }
-  if (name === 'update_borrow_request') { const requestId = typeof args.requestId === 'string' ? args.requestId : ''; const status = args.status; if (!requestId || !requestTransitions.includes(status as BorrowRequest['status'])) throw new Error(`requestId and one of ${requestTransitions.join(', ')} are required`); return { request: await updateBorrowRequest(caller, requestId, status as BorrowRequest['status']) }; }
+  if (name === 'request_book') { const copyId = typeof args.copyId === 'string' ? args.copyId : ''; if (!copyId) throw new Error('copyId is required'); const deliveryMethod = args.deliveryMethod === 'post' ? 'post' : 'local'; const request = await requestBook(caller, copyId, deliveryMethod, typeof args.message === 'string' ? args.message : undefined); await notifyOther(caller, request); return { request }; }
+  if (name === 'update_borrow_request') { const requestId = typeof args.requestId === 'string' ? args.requestId : ''; const status = args.status; if (!requestId || !requestTransitions.includes(status as BorrowRequest['status'])) throw new Error(`requestId and one of ${requestTransitions.join(', ')} are required`); const request = await updateBorrowRequest(caller, requestId, status as BorrowRequest['status']); await notifyOther(caller, request); return { request }; }
   if (name === 'configure_shipping') return { shipping: await configureShipping(caller, typeof args.token === 'string' ? args.token : '') };
   if (name === 'set_shipping_address') { const address = validAddress(args); await saveShippingAddress(caller, address); return { saved: true, address }; }
   if (name === 'quote_shipping') return { rates: await quoteRequestShipping(caller, String(args.requestId ?? ''), args.parcel === 'book-box' ? 'book-box' : 'single-book', args.direction === 'return' ? 'return' : 'outbound') };

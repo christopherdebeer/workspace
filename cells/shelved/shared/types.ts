@@ -142,6 +142,8 @@ export interface HomeView {
   userBooks: UserBook[];
   notifications: AvailabilityNotification[];
   browse: DiscoverCopy[];
+  /** Email this reader when a loan needs them. */
+  loanEmails: boolean;
 }
 
 export interface BorrowRequest {

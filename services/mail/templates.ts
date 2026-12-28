@@ -48,7 +48,7 @@ export function checkLink(link: string | undefined, allowedOrigin: string): stri
   return url.toString();
 }
 
-function layout(title: string, paragraphs: string[], action?: { label: string; href: string }): string {
+export function layout(title: string, paragraphs: string[], action?: { label: string; href: string }): string {
   const ps = paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p)}</p>`).join('');
   const button = action
     ? `<p style="margin:24px 0"><a href="${escapeHtml(action.href)}" style="background:#2f5d3a;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">${escapeHtml(action.label)}</a></p>` +
@@ -62,7 +62,7 @@ function layout(title: string, paragraphs: string[], action?: { label: string; h
   );
 }
 
-const footer = '\n\n--\nparc.land · this mailbox doesn\'t accept replies.';
+export const footer = '\n\n--\nparc.land · this mailbox doesn\'t accept replies.';
 const expiry = (m?: number): string => (m ? ` The link expires in ${m} minutes.` : '');
 
 export function renderTemplate(template: SystemTemplate, vars: TemplateVars, allowedOrigin: string): RenderedMail {

@@ -76,6 +76,16 @@ export async function ensureProfile(caller: string): Promise<PublicProfile> {
   return profile;
 }
 
+/** On unless the reader turned them off. */
+export async function wantsLoanEmails(caller: string): Promise<boolean> {
+  const row = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(caller), sk: 'SETTINGS' } }));
+  return (row.Item?.value as { loanEmails?: boolean } | undefined)?.loanEmails !== false;
+}
+
+export async function setLoanEmails(caller: string, loanEmails: boolean): Promise<void> {
+  await ddb.send(new PutCommand({ TableName: TABLE, Item: { pk: userPk(caller), sk: 'SETTINGS', entity: 'settings', value: { loanEmails } } }));
+}
+
 export async function updateProfile(caller: string, patch: Partial<Pick<PublicProfile, 'handle' | 'displayName' | 'bio' | 'location' | 'favouriteGenres'>>): Promise<PublicProfile> {
   const current = await ensureProfile(caller);
   const cleanHandle = patch.handle?.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 28);

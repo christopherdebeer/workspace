@@ -287,6 +287,24 @@ The account already has SES **production access** in us-east-1 (granted for
 psst.im: 10,000 a day, 5 a second), so no phase waits on a sandbox exit. The
 grants, caps and suppression list are what protect reputation.
 
+### 4a. Notices from a cell to its users (built ahead of phase 4)
+
+`mail.send` stays unbuilt. What Shelved needed was smaller: tell a reader that
+someone has asked for their book. A listed cell emits
+`mail.notice.requested {id, user, line}` and the mail service does the rest.
+
+- **Which cells:** only those in `MAIL_NOTICE_CELLS`, set in the platform stack
+  (today, Shelved). The event's `source` is IAM-pinned to `cell-<id>`.
+- **To whom:** a username. The service looks up that account's verified email;
+  the cell never learns the address, or whether there is one.
+- **What:** one line of plain text, stripped of control characters and anything
+  a mail app would turn into a link, since it can carry another user's words.
+  The link comes from the stack, not the event.
+- **How many:** 10 a day per recipient and 200 a day per cell, counted apart from
+  system mail so notices can't use up the recovery allowance. Each `id` is sent
+  at most once.
+- **Opting out** is the cell's job. Shelved has a switch on My shelf.
+
 ### 5. Verified owner addresses
 
 Owners register their own addresses with `mail.verify`, which sends a
