@@ -55,7 +55,7 @@ def train(job, pol, sensors, seed, key, files, size):          # memory: .68 MB 
     finally: vol.commit(); shutil.rmtree(f'/tmp/data/{key}', ignore_errors=True)
     return row, {p.name: p.read_bytes() for p in pathlib.Path(o).iterdir() if p.suffix in ('.json', '.pt')}
 
-LIVE = [LAB / 'devtools' / f for f in ('simcap_live.py', 'simcap-live-pilot.py', 'simcap-live-train.py', 'simcap-tests.py', 'simcap-judge.py', 'simcap-magnets.py', 'simcap_signal.py')]
+LIVE = [LAB / 'devtools' / f for f in ('simcap_live.py', 'simcap_life.py', 'simcap-live-pilot.py', 'simcap-live-train.py', 'simcap-tests.py', 'simcap-judge.py', 'simcap-magnets.py', 'simcap_signal.py')]
 def live_code(image):
     image = image.add_local_file(LAB / 'client/simcap/seat-maps.mjs', '/lab/client/simcap/seat-maps.mjs')
     for f in LIVE: image = image.add_local_file(f, f'/lab/devtools/{f.name}')

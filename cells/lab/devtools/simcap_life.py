@@ -26,21 +26,21 @@ DIALS = dict(
 
 def glide(v, d, h, T, g):
     """[n,c,T] from pose to pose v [n,c,K+1]: least-jerk moves lasting d, pauses h [n,c,K], begun at a random moment"""
-    n, c, K = d.shape; start = (d + h).cumsum(-1) - d - h; start = start - start[..., 3:4] * torch.rand(n, c, 1, generator=g); t = (torch.arange(T) / L.HZ).expand(n, c, T).contiguous(); k = (torch.searchsorted(start.contiguous(), t, right=True) - 1).clamp(0, K - 1)
+    n, c, K = d.shape; start = (d + h).cumsum(-1) - d - h; start = start - start[..., 3:4] * torch.rand(n, c, 1, generator=g, device=d.device); t = (torch.arange(T, device=d.device) / L.HZ).expand(n, c, T).contiguous(); k = (torch.searchsorted(start.contiguous(), t, right=True) - 1).clamp(0, K - 1)
     q = lambda x: x.gather(-1, k); a, b = q(v[..., :-1]), q(v[..., 1:]); return a + (b - a) * L.ease(((t - q(start)) / q(d)).clamp(0, 1))
 
-def lifelike(n, T, g=None, dials=None):
-    D = {**DIALS, **(dials or {})}; r = lambda *s: torch.rand(*s, generator=g); z = lambda *s: torch.randn(*s, generator=g); K = max(60, int(T / L.HZ * 2.5)); on = lambda *s, p: (r(*s) < p).float()
+def lifelike(n, T, g=None, dials=None, device='cpu'):
+    D = {**DIALS, **(dials or {})}; r = lambda *s: torch.rand(*s, generator=g, device=device); z = lambda *s: torch.randn(*s, generator=g, device=device); K = max(60, int(T / L.HZ * 2.5)); on = lambda *s, p: (r(*s) < p).float()
     def one(k, *s):
-        a = D[k]; return torch.full(s, float(a)) if not isinstance(a, (tuple, list)) else a[0] + (a[1] - a[0]) * r(*s)
+        a = D[k]; return torch.full(s, float(a), device=device) if not isinstance(a, (tuple, list)) else a[0] + (a[1] - a[0]) * r(*s)
     home, reach, stay, tie = (one(k, n, 1, 1) for k in ('home', 'reach', 'stay', 'tie')); pace = D['pace'][0] * (D['pace'][1] / D['pace'][0]) ** r(n, 1, 1); long = D['long'][0] * (D['long'][1] / D['long'][0]) ** r(n, 1, 1)
     lasts = lambda size: (pace * (size / .3).clamp(min=.1) ** D['stretch'] * (D['vary'] * z(*size.shape)).exp()).clamp(.12, 4); rests = lambda c: torch.where(r(n, c, K) < stay, long * (.7 * z(n, c, K)).exp(), D['short'] * 2 * r(n, c, K))
-    col = lambda k: torch.tensor(D[k])[None, :, None]; free = (D['loose'] * z(n, 3, 1)).exp(); fs, fh, ft = free[:, :1], free[:, 1:2], free[:, 2:]
+    col = lambda k: torch.tensor(D[k], device=device)[None, :, None]; free = (D['loose'] * z(n, 3, 1)).exp(); fs, fh, ft = free[:, :1], free[:, 1:2], free[:, 2:]
     def late(x):                                                                                 # x, less a part that follows with a lag of a second and a half
-        m = 96; e = (-torch.arange(m) / (1.5 * L.HZ)).exp(); e = (e / e.sum()).flip(0)[None, None]; q = torch.nn.functional.pad(x, (m - 1, 0), mode='replicate').flatten(0, 1)[:, None]; return x - D['settle'] * (x - torch.nn.functional.conv1d(q, e)[:, 0].view_as(x))
+        m = 96; e = (-torch.arange(m, device=device) / (1.5 * L.HZ)).exp(); e = (e / e.sum()).flip(0)[None, None]; q = torch.nn.functional.pad(x, (m - 1, 0), mode='replicate').flatten(0, 1)[:, None]; return x - D['settle'] * (x - torch.nn.functional.conv1d(q, e)[:, 0].view_as(x))
     # the hand as a whole, and everything that moves on its clock: one glide of 1 + 3 + 4 + 1 + 1 channels
     w = home + torch.where(r(n, 1, K + 1) < D['back'], .04 * z(n, 1, K + 1), reach * z(n, 1, K + 1)); w = w.clamp(-.12, 1.15); same = torch.cat([w, fs * col('step') * z(n, 3, K + 1), fh * D['share'] * z(n, 1, K + 1), fh * D['shareown'] * z(n, 4, K + 1), ft * D['thumb'] * z(n, 1, K + 1)], 1)
-    old = r(n, K + 1) < one('again', n, 1); at = torch.arange(K + 1).expand(n, K + 1).clone()
+    old = r(n, K + 1) < one('again', n, 1); at = torch.arange(K + 1, device=device).expand(n, K + 1).clone()
     for k in range(2, K + 1): at[:, k] = torch.where(old[:, k], at[:, k - 2], at[:, k])
     same = same.gather(-1, at[:, None].expand_as(same)) + torch.cat([.02 * z(n, 1, K + 1), .01 * z(n, 9, K + 1)], 1); w = same[:, :1]; d, h = lasts((w[..., 1:] - w[..., :-1]).abs()), rests(1)
     s = late(glide(same, d.expand(-1, 10, -1), h.expand(-1, 10, -1), T, g))
@@ -49,8 +49,10 @@ def lifelike(n, T, g=None, dials=None):
     slow = torch.nn.functional.avg_pool1d(z(n, 5, T + 24), 25, 1) * 5 * D['wander']; bent = s[:, :1] - home
     step = col('step0') * z(n, 3, 1) + (col('close') + col('gain') * z(n, 3, 1)) * bent + s[:, 1:4] + u[:, :3]; middle = s[:, 0]; ring = middle + step[:, 1]; f = torch.stack([middle + step[:, 0] - D['lag'], middle, ring, ring + step[:, 2]], 1) + slow[:, :4]
     share = D['share0'] * z(n, 1, 1) + D['share0own'] * z(n, 4, 1) + D['tilt'] + s[:, 4:5] + s[:, 5:9] + u[:, 3:7] + D['sharebend'] * bent
-    mcp, pip = (4 + 66 * (f + share)).clamp(-10, 90), (5 + 76 * (f - share)).clamp(0, 110); like = torch.zeros(()); quick = pace[:, 0, 0] * 1.5; tip = L.track(n, 4, T, g, quick, lambda k: 4 * z(n, 4, k), like); dip = (.64 * pip + tip).clamp(0, 80)
-    side = L.track(n, 5, T, g, quick, lambda k: torch.cat([2 * r(n, 1, k) - 1, 3 * z(n, 4, k)], 1), like); fan = torch.tensor([-9., -3, 5, 12])[None, :, None]; abd = (side[:, :1] * fan * (1 - .8 * f.clamp(0, 1)) + side[:, 1:]).clamp(-15, 15)
+    mcp, pip = (4 + 66 * (f + share)).clamp(-10, 90), (5 + 76 * (f - share)).clamp(0, 110); like = torch.zeros((), device=device); quick = pace[:, 0, 0] * 1.5; tip = L.track(n, 4, T, g, quick, lambda k: 4 * z(n, 4, k), like); dip = (.64 * pip + tip).clamp(0, 80)
+    side = L.track(n, 5, T, g, quick, lambda k: torch.cat([2 * r(n, 1, k) - 1, 3 * z(n, 4, k)], 1), like); fan = torch.tensor([-9., -3, 5, 12], device=device)[None, :, None]; abd = (side[:, :1] * fan * (1 - .8 * f.clamp(0, 1)) + side[:, 1:]).clamp(-15, 15)
     t = D['rest'] + D['thumb0'] * z(n, 1, 1) + tie * bent + s[:, 9:10] + u[:, 7:8] + slow[:, 4:]; own = D['thumb0'] * z(n, 2, 1) + 1.2 * u[:, 8:10]; laid = L.track(n, 1, T, g, 2 + 0 * pace[:, 0, 0], lambda k: on(n, 1, k, p=D['laid']) * (.4 + .6 * r(n, 1, k)), like)
     th = torch.cat([(12 + 45 * t).clamp(0, 57), (17 + 35 * (.5 * (t - .5) + own[:, :1]) + 50 * laid * t.clamp(0, 1)).clamp(0, 90), (34 + 58 * (.5 * (t - .5) + own[:, 1:])).clamp(0, 80)], 1)
-    P = torch.cat([th, torch.stack([mcp, pip, dip, abd], 2).flatten(1, 2)], 1).transpose(1, 2); e = L.ease(((torch.arange(T) / L.HZ - 1) / .8).clamp(0, 1))[None, :, None]; q = torch.tensor(L.OPEN, dtype=torch.float32); return q + (P - q) * e
+    P = torch.cat([th, torch.stack([mcp, pip, dip, abd], 2).flatten(1, 2)], 1).transpose(1, 2); e = L.ease(((torch.arange(T, device=device) / L.HZ - 1) / .8).clamp(0, 1))[None, :, None]; q = torch.tensor(L.OPEN, dtype=torch.float32, device=device); return q + (P - q) * e
+
+KINDS = dict(lifelike=lambda n, T, g=None, device='cpu': lifelike(n, T, g, device=device))              # as simcap_live.kind asks for it

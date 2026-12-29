@@ -4,7 +4,7 @@
   python3 devtools/simcap-live-train.py pace [cpu|cuda]                                  only time it: making hands, and training on them
 
 Job: {"name", "from": "<job>/<arm>/full-16.pt" ({seed} is filled in; found under MODELS_DIR), "seeds", "passes", "steps": steps a pass, "batch", "lr", "warm": share of the run
-      spent raising the rate, "kinds": simcap_live.KINDS to take turns, "make": half-minutes made at once, "limit": seconds, "val": sessions of each kind}
+      spent raising the rate, "kinds": simcap_live.KINDS (or lifelike, simcap_life.py) to take turns, "make": half-minutes made at once, "limit": seconds, "val": sessions of each kind}
 With "magnets" (and "reuse") in the job the model is also told which magnets it reads, and half of the time does without the motion sensor: simcap-judge.py.
 Network and loss are bet 15's (bend + half shape + .3 steadiness + 15 whole hand), from simcap-live-pilot.py. After 60 steps the run works out how long it would take, and stops itself
 if that is over the limit. No hand is seen twice, so the training score is a score on new hands. The validation set is made once on the processor from its own seed and kept beside
@@ -31,7 +31,7 @@ def supply(batch, make, kinds, g, dev):
 def validation(path, kinds, n):
     """n whole minutes of each kind, made once, on the processor, from a seed no training uses"""
     if os.path.exists(path): return torch.load(path, map_location='cpu', weights_only=False)
-    g = torch.Generator().manual_seed(77); P = torch.cat([L.KINDS[k](n, 1500, g) for k in kinds]); w = L.wearings(len(P), g); X, Y, V = L.render(L.reach(P, w), w, g); V = V.float(); V[:, :25] = 0; d = dict(X=X, Y=Y, V=V, kind=[k for k in kinds for _ in range(n)]); put(d, path); return d
+    g = torch.Generator().manual_seed(77); P = torch.cat([L.kind(k)(n, 1500, g) for k in kinds]); w = L.wearings(len(P), g); X, Y, V = L.render(L.reach(P, w), w, g); V = V.float(); V[:, :25] = 0; d = dict(X=X, Y=Y, V=V, kind=[k for k in kinds for _ in range(n)]); put(d, path); return d
 
 def check(net, val, stats, dev, at_once=40, scale=B15.SCALE):
     """the loss and its parts on the validation set, and all five fingers right by kind"""

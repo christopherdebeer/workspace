@@ -285,11 +285,16 @@ def evenly(n, T, g=None, device='cpu', dtype=torch.float32):
     i = i[..., None].expand(n, T, 19); a = V.gather(1, i); return a + (V.gather(1, i + 1) - a) * s
 
 KINDS = dict(rules=movements, every=evenly, deliberate=deliberate)
+def kind(name):
+    """who makes a kind of movement: one of KINDS, or simcap_life's (kept apart, because what runs over all of KINDS must stay as it was)"""
+    if name in KINDS: return KINDS[name]
+    import simcap_life; return simcap_life.KINDS[name]
+
 def hands(n, g, T=750, kinds=tuple(KINDS), device='cpu', at_once=192, edit=None, tell=False):
     """n half-minutes ready to train on: inputs, targets, scored (tell: and the wearings; edit: changes the movements first). The kinds take turns; of each, half begin with the open hand a device is put on with, and half two seconds
     into a movement, with the device worn for 2 to 30 seconds"""
-    k = len(kinds); i = torch.arange(n, device=device); kind, late = i % k, i // k % 2 == 1; P = torch.empty(n, T, 19, device=device)
-    for j, name in enumerate(kinds): m = kind == j; p = KINDS[name](int(m.sum()), T + 50, g, device); P[m] = torch.where(late[m][:, None, None], p[:, 50:], p[:, :T])
+    k = len(kinds); i = torch.arange(n, device=device); which, late = i % k, i // k % 2 == 1; P = torch.empty(n, T, 19, device=device)
+    for j, name in enumerate(kinds): m = which == j; p = kind(name)(int(m.sum()), T + 50, g, device); P[m] = torch.where(late[m][:, None, None], p[:, 50:], p[:, :T])
     w = wearings(n, g, device); start = torch.where(late, 2 + 28 * torch.rand(n, generator=g, device=device), torch.zeros(n, device=device)); P = reach(edit(P) if edit else P, w); out = []
     for a in range(0, n, at_once): out.append(render(P[a:a + at_once], {q: (v[a:a + at_once] if q != 'imu' else v) for q, v in w.items()}, g, start[a:a + at_once]))
     X, Y, V = (torch.cat(o) for o in zip(*out)); return (X, Y, V.float(), w) if tell else (X, Y, V.float())

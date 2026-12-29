@@ -102,6 +102,12 @@ Its rules, written before it ran (`simcap-several.py`; both bet 16 models, the f
 
 ## Then one full run
 Two models, about $2.40, asked for separately, with what passed. Prediction and pass mark first, loss and validation drawn pass by pass, then the proving tests once.
+- **Bet 18, written on 29 December before it started.** The owner agreed to five passes, about $.60.
+  - **One change from bet 16:** the first third of practice is [movements closer to a person's](/simcap/a/2026-12-29-lifelike-v1.md) in place of the overlapping rules. It goes on from bet 16's last pass, with its loss, step size and everything else, for 5 passes of 533 steps instead of 20. Two models. The last pass is the model.
+  - **First test:** question 2's four, in the honest world, on the 13 people the dials never saw. **Pass:** the average of the two people tests up by 4 points on bet 16 in both models, and neither other test down by more than 2 on their mean. (The pilot, a fourteenth of one pass, gained 4.3.)
+  - *Predicted* (bet 16, then this): daily activities 37.7, 39; new movements 19.7, 30; every hand 13.3, 14; gestures 24.1, 25.
+  - **Proving test, once, whatever the first says:** ten people nobody has scored on, the first ten of Ninapro's 29 to 67 whose glove passes the rule used before. **Pass:** up by 3 points on bet 16 on the mean of the two models, and better for at least 7 of the ten. *Predicted:* 17, then 23, and 8 of ten.
+  - **Longer is worth asking for** only if the people average still rises by a point or more from pass 3 to pass 5 in both models. *Predicted:* it does not.
 
 ## Question 4: the order, last
 Only after that run: the same training with its ranges starting narrow and widening, against all at once. It needs full runs on both sides, so it costs as much again.
