@@ -121,6 +121,26 @@ Only after that run: the same training with its ranges starting narrow and widen
 - A small network still tells them from a person's 91 % of the time (predicted 75; today's 95). So the aim of this question is only partly met.
 - Question 3, the mix, is next.
 
+**Question 3: a third stays** ([numbers](/simcap/a/2026-12-29-mix-v1.json)). The mix hardly matters, over the range we tried.
+
+```chart
+{"type":"bars","title":"More practice on movements like a person's","unit":"% with all five fingers right, honest world, mean of two models","series":["a third","half","two thirds"],"rows":[["people, daily activities",38.1,38.3,39.2],["people, new movements",27.9,27.4,28.5],["every hand",13.0,13.0,12.7],["gestures",24.2,24.9,25.3],["average of the four",25.8,25.9,26.4]]}
+```
+
+- **Neither larger share gains the point it needed.** Half gains .1 in both models, two thirds .7 and .6.
+- **I predicted that a third would stay, but not why.** I expected people to gain and our other hands to lose as much. Hands of every kind lost only .3 (predicted 2), and gestures gained 1.1 (predicted −1.5).
+- **Two thirds is probably a little better, really.** Drawing the people and hands again, it stays ahead by .4 to .9 points. That is too little to choose by, and a pilot this short may hide what a long run forgets.
+
+```chart
+{"type":"lines","title":"Validation: the average of the four tests","x":"training step","y":"% with all five fingers right","min":22,"max":28,"dots":true,"series":[{"name":"a third","points":[[0,23.7],[100,25.3],[200,25.6],[300,25.8]]},{"name":"half","points":[[0,23.7],[100,25.5],[200,26.3],[300,25.9]]},{"name":"two thirds","points":[[0,23.7],[100,25.2],[200,26.3],[300,26.4]]}]}
+```
+
+```chart
+{"type":"lines","title":"Training loss","x":"training step","y":"loss, averaged over 30 steps","min":2,"max":7,"dots":true,"series":[{"name":"a third","points":[[15,5.81],[45,5.94],[75,5.67],[105,5.73],[135,5.69],[165,5.63],[195,5.56],[225,5.45],[255,5.33],[285,5.42]]},{"name":"half","points":[[15,4.95],[45,4.91],[75,4.62],[105,4.6],[135,4.57],[165,4.42],[195,4.45],[225,4.37],[255,4.21],[285,4.34]]},{"name":"two thirds","points":[[15,4.09],[45,3.73],[75,3.59],[105,3.49],[135,3.41],[165,3.29],[195,3.27],[225,3.03],[255,3.05],[285,3.13]]}],"note":"Movements like a person's are easier for the model, so the more of them, the lower the loss. Only the slope compares."}
+```
+
+**What this means for the full run: make it shorter.** In [bet 16](/simcap/a/2026-12-28-live-thirds-v1.md) people gained nearly all they ever did in the first of 20 passes, and the rest by the fifth. The other 15 only helped our own hands. So five passes should show nearly all there is for people, at about $.60 for two models instead of $2.40, and every pass is kept, so it can go on if people still gain at the end.
+
 **One answer or several: not worth building yet** ([numbers](/simcap/a/2026-12-29-several-v1.json)).
 
 ```chart
