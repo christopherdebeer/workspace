@@ -100,6 +100,23 @@ Approved by the owner, who also asked to see how the sensor's values spread and 
 - **What knowing them is worth:** 1.6, 3.1 and 2.6 points for today's models on three tests, 1.1 to 1.9 by the calculation. Under 3 on average, so the last rule decides.
 - **Not foreseen:** told the exact wearing, the search still finds a wrong movement that fits. The reading is what limits us. Uneven magnets look like the first lever worth trying.
 
+## Free search: which five magnets? (29 December, written before it ran)
+Approved by the owner. Free, on this processor. **Question:** with one sensor, today's puck and today's rings, which five magnets let a model get all five fingers right most often?
+
+- **What may change:** how strong each magnet is, up to today's 6 × 3 mm disc and no larger, so the rings and their cups look the same. And which way it points: out of the finger as now, along it, or across it. A disc magnetised across its width does that in the same cup.
+- **What may not:** the sensor, the puck, its strap, where the rings sit, how they turn and slip.
+- **How.** A reading is the sum of what each magnet adds, so each finger's share is worked out once, for thousands of half-minutes, and any set of magnets is then a quick sum.
+  1. **Search:** a small practice model and the magnets learn together, from several starts, on our three kinds of training movement.
+  2. **Check:** new practice models, trained from scratch with the magnets fixed, two for each set. As built is one of the sets.
+  3. **Real discs:** the best set, rounded to discs one can buy.
+  4. **Confirm, once:** that set against as built, in larger practice models with a memory, two of each, from scratch. Four tests the search never sees: the 21 new people, daily activities, every hand (new ones), and the 19 gestures.
+- **Score:** all five fingers within .2 at once, as always. Practice models are far smaller than bet 16's, so only the difference between two sets means anything, not the figure itself.
+- **Pass:** on the 21 new people, both models with the new magnets beat both as built by 3 points or more, and no other test falls. Then a full training run with them is worth proposing.
+- **Fail:** anything less. Then the magnets stay as they are.
+- **Predictions:** strengths alone bring 3 points on training movements, and free directions 5 in all. The index ends weakest and the little finger strongest. New people gain 3, gestures 5.
+- **Also reported:** how often the best answer to one still reading is right, before and after, as in the look-alike check. It does not decide.
+- **Known limits:** it is all simulated, and a small model may like magnets that a large one does not need.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
