@@ -5,20 +5,21 @@
   python3 devtools/simcap-honest.py look OUT.json TESTS MODEL.pt               a model on them: % of readings after 11 seconds with all five fingers within .2, in both worlds, with the motion
                                                                               sensor silent, and with pushes no model has practised on. A bet 17 judge is told today's magnets
   python3 devtools/simcap-honest.py pilot OUT_DIR MODEL.pt SEED ARMS [STEPS=300] [LR=3e-4]     goes on from a model, 24 half-minutes a step, for each arm in ARMS (such as AB) on the same hands:
-                                                                              A as now, B motion sensor silent in half, C the honest world, D both
+                                                                              A as now, B motion sensor silent in half, C the honest world, D both, E rough wrists and no finger pushes
 """
 import importlib.util, json, math, os, sys, time
 import numpy as np, torch, torch.nn as nn
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, HERE); import simcap_live as L
 def load(f): s = importlib.util.spec_from_file_location(f.replace('-', '_'), f'{HERE}/{f}.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
-B15 = load('simcap-live-pilot'); T, LATE = 750, 275; ODD = {**L.HONEST, 'nudge': (1, 1), 'unfelt': 0, 'joint': 0, 'aside': 1.}                       # as strong as the tissue model, but in no way like it
+B15 = load('simcap-live-pilot'); T, LATE = 750, 275; NONE = {**L.HONEST, 'nudge': (0, 0)}
+WORLDS = dict(now=None, honest=L.HONEST, none=NONE, late=L.LATE, odd={**L.HONEST, 'nudge': (1, 1), 'unfelt': 0, 'joint': 0, 'aside': 1.})          # none: the puck is never pushed, for either sensor. No model practises on the last two; odd: as strong as the tissue model, but in no way like it
 
 def read(P, seed, start, worlds):
-    """the same movements on the same wearers, in several worlds (ranges): inputs of each [B,T,10], as the model takes them, targets and what is scored"""
-    X = []
+    """the same movements on the same wearers, in several worlds (ranges): inputs of each [B,T,10], as the model takes them, targets, and what can be scored in each (a push may bring a magnet too close)"""
+    X, can = [], []
     for ranges in worlds:
-        w = L.wearings(len(P), torch.Generator().manual_seed(seed), ranges=ranges); Q = L.reach(P, w) if not X else Q; x, Y, ok = L.render(Q, w, torch.Generator().manual_seed(seed + 1), start); X.append(x / B15.SCALE)
-    return X, Y, ok
+        w = L.wearings(len(P), torch.Generator().manual_seed(seed), ranges=ranges); Q = L.reach(P, w) if not X else Q; x, Y, ok = L.render(Q, w, torch.Generator().manual_seed(seed + 1), start); X.append(x / B15.SCALE); can.append(ok)
+    return X, Y, can
 
 def silent(x, who=None):
     q = torch.cat([x[..., :3], x[..., 3:9] * 0, x[..., 9:]], -1); return q if who is None else torch.where(who[:, None, None], q, x)
@@ -30,8 +31,8 @@ def tests(out, daily, new, each=288, at_once=24):
         if name in ('daily', 'new'): p = own(daily if name == 'daily' else new); i = torch.arange(each) % len(p); P = p[i]; start = 30. * (i % 2)
         elif name == 'every': P = L.evenly(each, T, g)
         else: P, still = M.gestures(each, g)
-        parts = [read(P[a:a + at_once], 10 ** 5 * (k + 1) + a, start[a:a + at_once], (None, L.HONEST, ODD)) for a in range(0, each, at_once)]; ok = torch.cat([q[2] for q in parts]); ok = ok & still if still is not None else ok
-        torch.save(dict(X={w: torch.cat([q[0][j] for q in parts]) for j, w in enumerate(('now', 'honest', 'odd'))}, bends=torch.cat([q[1][..., :5] for q in parts]), ok=ok), f'{out}/{name}.pt'); print(name, tuple(ok.shape), flush=True)
+        parts = [read(P[a:a + at_once], 10 ** 5 * (k + 1) + a, start[a:a + at_once], tuple(WORLDS.values())) for a in range(0, each, at_once)]; ok = torch.cat([torch.stack(q[2]).all(0) for q in parts]); ok = ok & still if still is not None else ok
+        torch.save(dict(X={w: torch.cat([q[0][j] for q in parts]) for j, w in enumerate(WORLDS)}, bends=torch.cat([q[1][..., :5] for q in parts]), ok=ok), f'{out}/{name}.pt'); print(name, tuple(ok.shape), flush=True)
 
 def model(path):
     s = torch.load(path, map_location='cpu', weights_only=False)['state']; net = B15.Net(s['gru.weight_hh_l0'].shape[1], s['inp.0.weight'].shape[1]); net.load_state_dict({k: v.float() for k, v in s.items()}); return net
@@ -43,7 +44,7 @@ def look(net, where, at_once=24):
     r = {}; sees = net.inp[0].in_features
     for name in ('daily', 'new', 'every', 'gestures'):
         d = torch.load(f'{where}/{name}.pt', weights_only=False, mmap=True); ok = d['ok'][:, LATE:]; n = int(ok.sum())
-        for world, X, f in (('now', 'now', None), ('honest', 'honest', None), ('silent', 'now', silent), ('odd', 'odd', None)):
+        for world, X, f in [*((w, w, None) for w in WORLDS), ('silent', 'now', silent)]:
             hit = torch.zeros(6)
             for a in range(0, len(ok), at_once):
                 x = d['X'][X][a:a + at_once].clone(); x = x if f is None else f(x)
@@ -53,20 +54,21 @@ def look(net, where, at_once=24):
     for w in r.values(): w['average'] = round(sum(v[0] for v in w.values()) / 4, 2)
     return r
 
-def batch(n, g):
-    """n half-minutes as bet 16 practises, in both worlds, and who has no motion sensor. Every arm gets the same movements, wearers and noise"""
+def batch(n, g, worlds):
+    """n half-minutes as bet 16 practises, in each of the worlds, what counts (in the honest world, for every arm alike), and who has no motion sensor. Every arm gets the same movements, wearers and noise"""
     k = len(L.KINDS); i = torch.arange(n); late = i // k % 2 == 1; P = torch.empty(n, T, 19)
     for j, m in enumerate(L.KINDS.values()): on = i % k == j; p = m(int(on.sum()), T + 50, g); P[on] = torch.where(late[on][:, None, None], p[:, 50:], p[:, :T])
-    start = torch.where(late, 2 + 28 * torch.rand(n, generator=g), torch.zeros(n)); (now, honest), Y, ok = read(P, int(torch.randint(2 ** 40, (1,), generator=g)), start, (None, L.HONEST)); return now, honest, Y, ok.float(), torch.rand(n, generator=g) < .5
+    start = torch.where(late, 2 + 28 * torch.rand(n, generator=g), torch.zeros(n)); X, Y, ok = read(P, int(torch.randint(2 ** 40, (1,), generator=g)), start, (L.HONEST, *worlds)); return X[1:], Y, ok[0].float(), torch.rand(n, generator=g) < .5
 
+PRACTISE = dict(A='now', B='now', C='honest', D='honest', E='none')
 def pilot(out, path, seed, arms, steps=300, lr=3e-4, n=24):
     d = torch.load(path, map_location='cpu', weights_only=False); stats = [torch.tensor(q, dtype=torch.float32) for q in d['stats']]; g = torch.Generator().manual_seed(70000 + seed); t0 = time.time(); os.makedirs(out, exist_ok=True)
-    nets = {a: model(path) for a in arms}; opts = {a: torch.optim.AdamW(net.parameters(), lr, weight_decay=1e-4) for a, net in nets.items()}; log = {a: [] for a in arms}
+    nets = {a: model(path) for a in arms}; opts = {a: torch.optim.AdamW(net.parameters(), lr, weight_decay=1e-4) for a, net in nets.items()}; log = {a: [] for a in arms}; need = list(dict.fromkeys(PRACTISE[a] for a in arms))
     for k in range(steps):
-        with torch.no_grad(): now, honest, Y, v, who = batch(n, g)
+        with torch.no_grad(): X, Y, v, who = batch(n, g, [WORLDS[w] for w in need])
         for a in arms:
             for q in opts[a].param_groups: q['lr'] = lr * min(1, (k + 1) / 30) * .5 * (1 + math.cos(math.pi * k / steps))
-            x = honest if a in 'CD' else now; x = silent(x, who) if a in 'BD' else x; l, part = B15.loss(nets[a], x, Y, v, stats); opts[a].zero_grad(); l.backward(); nn.utils.clip_grad_norm_(nets[a].parameters(), 1.); opts[a].step(); log[a].append(dict(step=k + 1, loss=round(float(l), 4), all5=round(part['all5'], 4)))
+            x = X[need.index(PRACTISE[a])]; x = silent(x, who) if a in 'BD' else x; l, part = B15.loss(nets[a], x, Y, v, stats); opts[a].zero_grad(); l.backward(); nn.utils.clip_grad_norm_(nets[a].parameters(), 1.); opts[a].step(); log[a].append(dict(step=k + 1, loss=round(float(l), 4), all5=round(part['all5'], 4)))
         if (k + 1) % 20 == 0: print(k + 1, round(time.time() - t0), 's', {a: [round(sum(q[b] for q in log[a][-20:]) / 20, 3) for b in ('loss', 'all5')] for a in arms}, flush=True)
         if (k + 1) % 100 == 0 or k + 1 == steps:
             for a in arms: torch.save(dict(state=nets[a].state_dict(), stats=d['stats'], log=log[a]), f'{out}/{a}-seed{seed}-step{k + 1:03d}.pt')

@@ -15,7 +15,7 @@ RANGES = dict(turn=15, tilt=15, slide=8, radius=(9, 2), creep=2, palm=(.87, 1.13
               place_tilt=5, lift=.002, offset=60, gain=.02, fix=.05, latitude=70, metal=25, wander=10, walks=.6, nudge=(.5, 1.5), stalls=.04)
 # what we do not know about the motion sensor, as wide as it is unknown (29 December 2026, the training plan's question 1): wearings(n, g, ranges=HONEST). Finger pushes from none (one wearer in five)
 # to twice the tissue model, each joint 0 to 2 times its own share and half as much again some other way; and a wrist rough by 3 to 30 deg/s, as our seven real recordings are (simcap-imu.py `rough`)
-HONEST = dict(nudge=(0, 2), unfelt=.2, joint=2, aside=.5, rough=(3, 30)); TREMBLE = .5, 8, 16; ROUGH = .655         # Hz from and to, waves an axis; what the waves' size is multiplied by to be rough by 1 deg/s
+HONEST = dict(nudge=(0, 2), unfelt=.2, joint=2, aside=.5, rough=(3, 30)); LATE = dict(HONEST, lag=(.1, .6), fade=.5); TREMBLE = .5, 8, 16; ROUGH = .655         # Hz from and to, waves an axis; what the waves' size is multiplied by to be rough by 1 deg/s
 ROOTS = [[-.024, .058, 0], [-.006, .064, 0], [.012, .061, 0], [.028, .052, 0]]; LEN = [[.040, .024, .017], [.044, .028, .019], [.041, .025, .018], [.032, .020, .015]]; FAN = [-8., -2., 6., 14.]
 CMC, TLEN = (-.020, .010, .006), (.044, .033, .024); CHIP, CHIP_Z, HEIGHT, PUCK_R, MAG = (.0046, -.0113), .0067, .0125, .018, .003
 STEEL = [[0.791, -0.195, -0.274], [-0.195, 0.976, 0.391], [-0.274, 0.391, 1.436]]; MOMENT = 1.4 * math.pi * .003 ** 2 * .003 / (4e-7 * math.pi); COUNT = 100 / 1024
@@ -67,6 +67,7 @@ def wearings(n, g=None, device='cpu', dtype=torch.float32, ranges=None):
         w['push'] = per * q['joint'] * r(1, per.shape[1]) + q['aside'] * size * z(*per.shape)
     if 'rough' in q:
         lo, hi, K = TREMBLE; f = lo * (hi / lo) ** r(3, K); w['tremble_f'], w['tremble_phase'] = f, 2 * math.pi * r(3, K); w['tremble'] = (q['rough'][0] * (q['rough'][1] / q['rough'][0]) ** r())[:, None, None] * ROUGH / (2 * math.pi * f) / math.sqrt(K / 2)
+    if 'lag' in q: w['lag'] = q['lag'][0] + (q['lag'][1] - q['lag'][0]) * r(); w['fade'], w['fade_time'] = q['fade'] * r(), 2 + 8 * r()                       # pushes that come late, and partly fade as flesh gives way
     return finish(w)
 
 def device_from_hand(spin, til, az):
@@ -187,7 +188,11 @@ def wrist(w, t):
 
 def pushed(P, w):
     """how far the fingers have pushed the puck: mm along x, y, z and degrees about them [B,T,6]"""
-    joints, open_, per = seat_map(); k = lambda v: torch.tensor(v, device=P.device, dtype=P.dtype); q = P.clone(); q[..., 1] = q[..., 1].clamp(max=50); v = q[..., joints] - k(open_); return (v @ k(per).T if 'push' not in w else v @ w['push'].transpose(-1, -2)) * w['nudge'][:, None, None]
+    joints, open_, per = seat_map(); k = lambda v: torch.tensor(v, device=P.device, dtype=P.dtype); q = P.clone(); q[..., 1] = q[..., 1].clamp(max=50); v = q[..., joints] - k(open_); v = (v @ k(per).T if 'push' not in w else v @ w['push'].transpose(-1, -2)) * w['nudge'][:, None, None]
+    if 'lag' not in w: return v
+    a, b, late, slow, out = (1 - (-1 / (HZ * w['lag'])).exp())[:, None], (1 - (-1 / (HZ * w['fade_time'])).exp())[:, None], v[:, 0], v[:, 0], []
+    for t in range(v.shape[1]): late = late + a * (v[:, t] - late); slow = slow + b * (late - slow); out.append(late - w['fade'][:, None] * slow)
+    return torch.stack(out, 1)
 
 def held_back(lost):
     """for every reading, the last one before it that was not lost [B,T]"""

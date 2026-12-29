@@ -65,8 +65,15 @@
 - **Pass:** beats A by 2 points or more on the average of the four tests in the honest world, in both models, and loses at most 2 to A in the world of before. If more than one passes, the best goes on; B or C is preferred to D unless D is a full point better.
 - **Fail:** the motion sensor stays as it is for the next full run.
 - *Predicted, against A:* B +1.5, C +3, D +3. Without the sensor at all: B and D +2. In the world of before: B −1, C −2, D −2. People gain least, since they lean on the sensor least.
+- **Added after Astra's review of 29 December, before any score of the pilot or the choosing tests was looked at:**
+  - **Mechanics nobody has practised on,** two kinds. *Odd:* pushes as strong as the tissue model, in directions that have nothing to do with it. *Late:* honest pushes that lag by .1 to .6 s, with up to half fading within 2 to 10 s, as flesh does. **To pass, a way must also beat A on the average of these two, in both models.** Otherwise it has only learned another guess.
+  - **No pushes at all, in either sensor.** The [earlier check](/simcap/a/2026-12-29-motion-sensor-v1.md) took them out of the motion sensor only, while the field still felt the puck move. Reported, not a rule.
+  - **A fifth way, E:** rough wrists, and the puck never pushed. It says what the pushes are worth once they are uncertain. If C beats E by 3 points or more in the honest world, they are worth measuring on the real puck first. If by less than 1, they are only a nuisance. *Predicted:* C +2.
 - **Not with the small practice model,** as first proposed: it scores the same with and without the motion sensor, so it cannot answer this.
 - **Known limit:** a pilot shifts what a model relies on. It does not show how much a full run would win.
+
+## After question 1, a free check: one answer or several?
+Astra asks whether the model should keep a few possible hands instead of one. Many hands do explain the same readings. But our loss already rewards one wholly right hand over an average of several, so it may not be hedging. The check: how often is the true hand among the best three or five that fit the readings, and does bet 16's own answer fit them? Its rules are written before it runs.
 
 ## Question 2: movements a person would make
 - **Set the dials of the rules** (pace, how often fingers rest, rest part-way, move together, share bend between joints) so that a small network can no longer tell our clips from the choosing people's. No recording is trained on; only the dials are set.

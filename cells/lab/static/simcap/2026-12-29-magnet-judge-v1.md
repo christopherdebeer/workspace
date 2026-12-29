@@ -6,7 +6,7 @@
 - **Seven of eight searches ended at the same set,** though five began at random. It is nearly today's: a somewhat weaker thumb and index, the rest at full strength, all pointing nearly straight out of the finger.
 - **The small practice model said the same,** for nothing. It is less than half as accurate, but it was a good enough guide here.
 - **The look-alike calculation was wrong about uneven magnets.** It promised 5 points for a weak index and a strong little finger. By the judge, the same balance within today's strengths loses 5: about 3 for being weaker overall, the rest for the balance.
-- **There is room for thinner magnets.** With the index at a third (a 6 × 1 mm disc) nothing is lost beyond half a point. With all five at a third, 3 to 4 points.
+- **Thinner magnets have a price.** With the index at a third (a 6 × 1 mm disc) the total loses only half a point, but the index itself falls from 90 to 81 % right, and the others gain. With all five at a third, 3 to 4 points are lost. So all five stay as they are. (Corrected after Astra's review: this first said there was room for a thinner index magnet.)
 
 The score is all five fingers within .2 at once.
 
