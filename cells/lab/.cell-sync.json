@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:f591007ac52685896ac2133960f29dc53cc55196c5e7003e89af65e7bae4db1d",
-  "syncedAt": "2026-12-29T19:32:40.278Z",
+  "treeVersion": "tree:8f53b3939722b93d7bc4afcfa4aa6cbbe1a5e9d5ef43dc62aa669c7323484995",
+  "syncedAt": "2026-12-29T19:37:14.912Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:0982c1569f226c7f9e01e1e5509a7413b9228cace8416384d6606e47aa400b4a",
@@ -4510,7 +4510,7 @@
     "static/simcap/2026-12-29-motion-sensor-v1.json": "sha256:051273cd9e22d87aba643d0586468e7473a473ba4db8fef48f9d3ed68c240e4a",
     "static/simcap/2026-12-29-motion-sensor-v1.md": "sha256:5835b0606df4100d867430d38a71cd2d22a1a46fbefcc2a202e7e702e4dcebca",
     "static/simcap/2026-12-29-several-v1.json": "sha256:7fd546877d7365f09bd2f5d50b6a08561374c061a5c1057d01696a0ca119a921",
-    "static/simcap/2026-12-29-training-plan-v1.md": "sha256:226e0b750afd74fa95189f0a189f796a9449c97a7ffdc17649509a3ab3a7580a",
+    "static/simcap/2026-12-29-training-plan-v1.md": "sha256:e9d88de4673b04f52d9eef608d80f16c9724cc1883a79a8d5d1b48261a2a7f56",
     "static/simcap/2026-12-29-wearing-pilot-v1.json": "sha256:3894a32950b21362a7c51f36e1d090cbab72f5c5b49232f02d0ef4a16fcf75ee",
     "static/simcap/2026-12-29-wearing-pilot-v1.md": "sha256:5e1ca0ac6f38cbc228166ec0dbcbe68fee5753cfb1648feb8ac3c60f4f76bec0",
     "static/simcap/model-history.json": "sha256:5b8a3a28681753e6d98aea49609e7f2cd9e7d863a38b2fa4e68cbcaf9c973271",
