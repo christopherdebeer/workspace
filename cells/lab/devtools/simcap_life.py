@@ -25,9 +25,10 @@ DIALS = dict(
     settle=.087, wander=.008)                                          # how much of a move comes late, over the next second or two; and a held hand is never quite still
 
 def glide(v, d, h, T, g):
-    """[n,c,T] from pose to pose v [n,c,K+1]: least-jerk moves lasting d, pauses h [n,c,K], begun at a random moment"""
-    n, c, K = d.shape; start = (d + h).cumsum(-1) - d - h; start = start - start[..., 3:4] * torch.rand(n, c, 1, generator=g, device=d.device); t = (torch.arange(T, device=d.device) / L.HZ).expand(n, c, T).contiguous(); k = (torch.searchsorted(start.contiguous(), t, right=True) - 1).clamp(0, K - 1)
-    q = lambda x: x.gather(-1, k); a, b = q(v[..., :-1]), q(v[..., 1:]); return a + (b - a) * L.ease(((t - q(start)) / q(d)).clamp(0, 1))
+    """[n,c,T] from pose to pose v [n,c,K+1]: least-jerk moves lasting d, pauses h, begun at a random moment. d and h are [n,c,K], or [n,1,K] for channels that move as one: one schedule, so one beginning
+    (until 29 December each of those channels began at its own moment, up to seconds apart: found by Astra)"""
+    n, m, K = d.shape; start = (d + h).cumsum(-1) - d - h; start = start - start[..., 3:4] * torch.rand(n, m, 1, generator=g, device=d.device); t = (torch.arange(T, device=d.device) / L.HZ).expand(n, m, T).contiguous(); k = (torch.searchsorted(start.contiguous(), t, right=True) - 1).clamp(0, K - 1)
+    at = k.expand(n, v.shape[1], T); a, b = v[..., :-1].gather(-1, at), v[..., 1:].gather(-1, at); return a + (b - a) * L.ease(((t - start.gather(-1, k)) / d.gather(-1, k)).clamp(0, 1))
 
 def lifelike(n, T, g=None, dials=None, device='cpu'):
     D = {**DIALS, **(dials or {})}; r = lambda *s: torch.rand(*s, generator=g, device=device); z = lambda *s: torch.randn(*s, generator=g, device=device); K = max(60, int(T / L.HZ * 2.5)); on = lambda *s, p: (r(*s) < p).float()
@@ -43,7 +44,7 @@ def lifelike(n, T, g=None, dials=None, device='cpu'):
     old = r(n, K + 1) < one('again', n, 1); at = torch.arange(K + 1, device=device).expand(n, K + 1).clone()
     for k in range(2, K + 1): at[:, k] = torch.where(old[:, k], at[:, k - 2], at[:, k])
     same = same.gather(-1, at[:, None].expand_as(same)) + torch.cat([.02 * z(n, 1, K + 1), .01 * z(n, 9, K + 1)], 1); w = same[:, :1]; d, h = lasts((w[..., 1:] - w[..., :-1]).abs()), rests(1)
-    s = late(glide(same, d.expand(-1, 10, -1), h.expand(-1, 10, -1), T, g))
+    s = late(glide(same, d, h, T, g))
     # what moves in its own time: each step of the chain, each finger's sharing, the thumb; and now and then a finger alone
     away = on(n, 3, K + 1, p=col('alone')) * (.35 + .5 * r(n, 3, K + 1)) * (2 * on(n, 3, K + 1, p=.5) - 1); o = torch.cat([fs * col('own') * z(n, 3, K + 1) + away, fh * D['shareown'] * z(n, 4, K + 1), ft * D['thumbown'] * z(n, 4, K + 1)], 1); u = glide(o, lasts((o[..., 1:] - o[..., :-1]).abs() + .1), rests(11), T, g)
     slow = torch.nn.functional.avg_pool1d(z(n, 5, T + 24), 25, 1) * 5 * D['wander']; bent = s[:, :1] - home
