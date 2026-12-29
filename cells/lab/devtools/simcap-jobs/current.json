@@ -1,15 +1,15 @@
 {
- "name": "live-thirds-v1",
+ "name": "judge-rehearsal",
  "live": "train",
- "from": "from-14-longer-v1/aligned-1s-seed{seed}/full-16.pt",
+ "from": "live-thirds-v1/aligned-1s-seed{seed}/full-20.pt",
  "seeds": [
-  1,
-  2
+  1
  ],
- "passes": 20,
- "steps": 533,
+ "passes": 1,
+ "steps": 64,
  "batch": 192,
  "make": 1536,
+ "reuse": 2,
  "lr": 0.001,
  "warm": 0.1,
  "kinds": [
@@ -17,6 +17,13 @@
   "every",
   "deliberate"
  ],
- "limit": 4400,
- "val": 40
+ "limit": 240,
+ "val": 40,
+ "magnets": "any",
+ "slide": {
+  "steps": 10,
+  "pool": 1536,
+  "check": 384,
+  "batch": 48
+ }
 }
