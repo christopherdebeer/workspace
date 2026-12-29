@@ -9,6 +9,10 @@ import torch
 import simcap_live as L
 RAIL = 32767 * L.COUNT                                         # uT: beyond it an axis says only 'more than this'
 
+def magnets(text):
+    """five strengths, thumb to little finger, in today's discs (1,.33,.33,1,1), or fifteen numbers: each magnet across, along and out of its finger"""
+    v = torch.tensor([float(x) for x in text.split(',')]); return v.view(5, 3) if len(v) == 15 else torch.stack([0 * v, 0 * v, v], 1)
+
 def nudged(P, w):
     """how the fingers have pushed the puck: its turn [B,T,3,3] and shift [B,T,3] (render's lines)"""
     joints, open_, per = L.seat_map(); q = P.clone(); q[..., 1] = q[..., 1].clamp(max=50); k = lambda v: torch.tensor(v, device=P.device, dtype=P.dtype); v = (q[..., joints] - k(open_)) @ k(per).T * w['nudge'][:, None, None]

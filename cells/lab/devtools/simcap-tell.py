@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = Tru
 F64 = torch.float64; T, HZ, r3 = 750, L.HZ, math.sqrt(3); STEEL = torch.tensor(L.STEEL, dtype=F64); R = L.RANGES; LOST = 1e12; DT = 1 / HZ
 RINGS, PUCK, HAND = ('clock', 'tilt', 'slide', 'radius', 'creep'), ('puck turn', 'puck tilt', 'puck place', 'puck height', 'nudge'), ('palm', 'fingers', 'wide', 'thick', 'digits', 'fan')
 
-if os.environ.get('MAGNETS'): L.MOMENT = L.MOMENT * torch.tensor([float(v) for v in os.environ['MAGNETS'].split(',')])[:, None]      # thumb to little finger, times the usual strength
+if os.environ.get('MAGNETS'): L.MAGNETS = S.magnets(os.environ['MAGNETS'])
 
 def moved(w, name, i, d):
     """the wearings with one unknown changed by d (its own units; sizes as a share)"""

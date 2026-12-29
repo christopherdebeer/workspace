@@ -16,6 +16,7 @@ RANGES = dict(turn=15, tilt=15, slide=8, radius=(9, 2), creep=2, palm=(.87, 1.13
 ROOTS = [[-.024, .058, 0], [-.006, .064, 0], [.012, .061, 0], [.028, .052, 0]]; LEN = [[.040, .024, .017], [.044, .028, .019], [.041, .025, .018], [.032, .020, .015]]; FAN = [-8., -2., 6., 14.]
 CMC, TLEN = (-.020, .010, .006), (.044, .033, .024); CHIP, CHIP_Z, HEIGHT, PUCK_R, MAG = (.0046, -.0113), .0067, .0125, .018, .003
 STEEL = [[0.791, -0.195, -0.274], [-0.195, 0.976, 0.391], [-0.274, 0.391, 1.436]]; MOMENT = 1.4 * math.pi * .003 ** 2 * .003 / (4e-7 * math.pi); COUNT = 100 / 1024
+MAGNETS = None                                                 # other magnets than as built: [5,3], thumb to little finger, in whole 6 x 3 mm discs pointing across, along and out of the finger
 OPEN = (14.25, 1.75, 7.9) + (7.3, 8.8, 7.35, 0.) * 4
 
 @functools.lru_cache(None)
@@ -156,7 +157,9 @@ def field(ring_, site, point=False, _n={}):
     c, ax, lat = ring_; r = site[..., None, :] - c; oth = cross(ax, lat); q = torch.cat([dot(r, lat), dot(r, oth), dot(r, ax)], -1); key = (q.dtype, q.device)
     if key not in _n: _n[key] = nodes(*key)
     d = q[..., None, :] - (torch.zeros(1, 3, dtype=q.dtype, device=q.device) if point else _n[key]); i2 = 1 / (d * d).sum(-1); i3 = .1 * MOMENT / d.shape[-2] * i2 * i2.sqrt(); a = 3 * d[..., 2] * i2
-    b = [(i3 * a * d[..., 0]).sum(-1), (i3 * a * d[..., 1]).sum(-1), (i3 * (a * d[..., 2] - 1)).sum(-1)]; return (lat * b[0][..., None] + oth * b[1][..., None] + ax * b[2][..., None]).sum(-2)
+    b = [(i3 * a * d[..., 0]).sum(-1), (i3 * a * d[..., 1]).sum(-1), (i3 * (a * d[..., 2] - 1)).sum(-1)]
+    if MAGNETS is not None: m = MAGNETS.to(d)[:, None]; a = 3 * (d * m).sum(-1) * i2; b = [(i3 * (a * d[..., j] - m[..., j])).sum(-1) for j in range(3)]
+    return (lat * b[0][..., None] + oth * b[1][..., None] + ax * b[2][..., None]).sum(-2)
 
 def drift(B, T, n, tau, g, like):
     """noise that forgets itself over tau seconds, spread 1: [B,T,n]"""

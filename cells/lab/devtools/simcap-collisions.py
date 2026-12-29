@@ -15,7 +15,7 @@ LIM = torch.tensor([(0., 57), (0, 90), (0, 80)] + [(-10., 90), (0, 110), (0, 80)
 EASY = torch.tensor([10., 10, 10] + [10., 10, 4, 3] * 4)     # how readily each joint is moved, degrees
 squash = lambda s: torch.asinh(s / 30)
 
-if os.environ.get('MAGNETS'): L.MOMENT = L.MOMENT * torch.tensor([float(v) for v in os.environ['MAGNETS'].split(',')])[:, None]      # thumb to little finger, times the usual strength
+if os.environ.get('MAGNETS'): L.MAGNETS = S.magnets(os.environ['MAGNETS'])
 
 def reads(P, w):
     """hands [N,19] in one wearing: what the sensor says, at most RAIL on an axis"""
