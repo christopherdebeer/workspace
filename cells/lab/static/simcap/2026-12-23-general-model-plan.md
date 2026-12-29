@@ -78,6 +78,20 @@ Approved by the owner. **Question:** does knowing better how the device is worn 
 
 **Result (29 December), [note](/simcap/a/2026-12-29-wearing-pilot-v1.md): both fail.** The 21 people, ordinary then with the opening: control 25.7 and 30.0, opening 23.6 and 32.6, naming 25.5 and 28.9. Opening beats the control by 2.6 and 2.5 points, and ends 7.1 under it on gestures in one model. Naming: 0.0 and −0.6. The memory's hold on how the rings are turned and slid went from 8 to 10 %, not to a fifth. So the third branch applies: small steps cannot teach it, and the next check is whether one sensor can tell it at all.
 
+## Free check: can one sensor tell at all? (29 December, written before it ran)
+Approved by the owner, who also asked to see how the sensor's values spread and where they collide. No training. **Collision:** two hands that give the same reading, with at least one finger more than .2 apart, the same .2 as in the score.
+
+- **A. Still hands, the wearing known exactly.** For a hand, find the hands that give the same reading to within the sensor's noise. Three numbers cannot fix five fingers, so every hand should have some. How far apart are they, in which fingers, and for which hands? Prediction: over 95 % of hands collide; index and thumb are the best fixed, ring and little the worst.
+- **B. The same hand worn differently.** Ten gestures, 300 wearings. Prediction: one gesture's readings spread wider over wearings than the distance to the next gesture, so a look-up on one still reading names the gesture 60 % of the time, against 100 % with the wearing known.
+- **C. Half a minute of movement.** From the simulator's own slopes, the usual spread of wearings, and how our hands move: how closely could the readings fix each ring, and each finger? A calculation close to the best possible, not a proof. Four cases: ordinary movement; the first 7 seconds known (flat, fist, flat); all movement known; and the wearing known. Prediction for how the rings are turned and slid (the models hold 8 %): 25, 30 and 90 % of the variation.
+- **D. Twin recordings.** Turn or slide a ring, then look for a slightly different movement that gives the same half-minute of readings. If there is one, no model can tell the two apart. Prediction: there is one for the ring and little fingers, not for the index.
+- **When to trust C:** no trained model may know more than it says is possible (5 points of slack), and a real fit with all movement known must come out as close as it says.
+- **Then, for how the rings are turned and slid:**
+  - **half or more could be told** from ordinary movement: the model leaves a lot unread, and teaching it the wearing deserves a proper run;
+  - **under a quarter,** even after the opening: one sensor cannot tell, and rings that always sit the same way are the route;
+  - **between:** compare what learning and fixing would each bring.
+  - **Whatever that says:** if knowing the rings brings the fingers less than 3 points, the rings are not what to work on.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
