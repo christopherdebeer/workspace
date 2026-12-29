@@ -110,6 +110,13 @@ Only after that run: the same training with its ranges starting narrow and widen
 - A model that learned to go without the motion sensor scores the same with it switched off.
 - So training keeps the motion sensor as it is, and question 2 is next.
 
+**Question 2: passes** ([note](/simcap/a/2026-12-29-lifelike-v1.md)).
+- With movements closer to a person's in the first third, people never trained on go from 28.5 to 33 % on average (3.9 and 5.1 points in the two models; 2 needed). The other two tests lose nothing.
+- Almost all of it is in new movements, +8.5 (predicted 3). Daily activities gain half a point (predicted 2).
+- It rests on 13 people: drawing them again, the gain is between .9 and 7.4.
+- A small network still tells them from a person's 91 % of the time (predicted 75; today's 95). So the aim of this question is only partly met.
+- Question 3, the mix, is next.
+
 **One answer or several: not worth building yet** ([numbers](/simcap/a/2026-12-29-several-v1.json)).
 
 ```chart
