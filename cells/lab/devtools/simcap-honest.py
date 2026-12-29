@@ -4,12 +4,13 @@
                                                                               (simcap_live.HONEST: wrists as rough as real ones, finger pushes as uncertain as they are to us)
   python3 devtools/simcap-honest.py look OUT.json TESTS MODEL.pt [WORLD..]           a model on them: % of readings after 11 seconds with all five fingers within .2, in both worlds, with the motion
                                                                               sensor silent, and with pushes no model has practised on. A bet 17 judge is told today's magnets
-  python3 devtools/simcap-honest.py pilot OUT_DIR MODEL.pt SEED ARMS [STEPS=300] [LR=3e-4] [DIALS.json]     goes on from a model, 24 half-minutes a step, for each arm in ARMS (such as AB) on the same hands:
-                                                                              A as now, B motion sensor silent in half, C the honest world, D both, E rough wrists and no finger pushes. DIALS: simcap_life.py's movements in place of the overlapping rules (question 2)
+  python3 devtools/simcap-honest.py pilot OUT_DIR MODEL.pt SEED ARMS [STEPS=300] [LR=3e-4] [DIALS.json] [SHARE=1/3]     goes on from a model, 24 half-minutes a step, for each arm in ARMS (such as AB) on the same hands:
+                                                                              A as now, B motion sensor silent in half, C the honest world, D both, E rough wrists and no finger pushes. DIALS: simcap_life.py's movements in place of the overlapping rules (question 2). SHARE: 1/2 or 2/3 of practice, the rest every hand and deliberate, half each (question 3)
   python3 devtools/simcap-honest.py half-minutes OUT.json TESTS MODEL.pt       the honest world only, half-minute by half-minute, motion sensor heard and silent, to say how sure a difference is (doubt)
   python3 devtools/simcap-honest.py report OUT.json LOOKS PILOT                                the plan's rules put to look-{b16,A..E}-{1,2}.json and look-judge.json in LOOKS, with the training curves from PILOT
 """
 import importlib.util, json, math, os, sys, time
+from fractions import Fraction
 import numpy as np, torch, torch.nn as nn
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, HERE); import simcap_live as L
 def load(f): s = importlib.util.spec_from_file_location(f.replace('-', '_'), f'{HERE}/{f}.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
@@ -83,21 +84,24 @@ def look(net, where, only=None, at_once=24):
     for w in r.values(): w['average'] = round(sum(v[0] for v in w.values()) / 4, 2)
     return r
 
-def batch(n, g, worlds, people=None):
-    """n half-minutes as bet 16 practises, in each of the worlds, what counts (in the honest world, for every arm alike), and who has no motion sensor. Every arm gets the same movements, wearers and noise. people(n, T): other movements in place of the first kind, the rest unchanged"""
+def batch(n, g, worlds, people=None, more=None, share=1 / 3):
+    """n half-minutes as bet 16 practises, in each of the worlds, what counts (in the honest world, for every arm alike), and who has no motion sensor. Every arm gets the same movements, wearers and noise. people(n, T): other movements in place of the first kind, the rest unchanged. share over a third: more(n, T) in place of some of the other two kinds as well, as many of each, half of them late, the rows left as they were"""
     k = len(L.KINDS); i = torch.arange(n); late = i // k % 2 == 1; P = torch.empty(n, T, 19)
     for j, m in enumerate(L.KINDS.values()): on = i % k == j; p = m(int(on.sum()), T + 50, g); P[on] = torch.where(late[on][:, None, None], p[:, 50:], p[:, :T])
     if people: on = i % k == 0; p = people(int(on.sum()), T + 50); P[on] = torch.where(late[on][:, None, None], p[:, 50:], p[:, :T])
+    if share > .34:
+        rows = n // k; take = round(rows * (share * k - 1) / (k - 1)); assert take % 2 == 0 and abs((rows + (k - 1) * take) / n - share) < 1e-6, 'this share does not come out even'
+        on = (i % k > 0) & (i // k >= rows - take); p = more(int(on.sum()), T + 50); P[on] = torch.where(late[on][:, None, None], p[:, 50:], p[:, :T])
     start = torch.where(late, 2 + 28 * torch.rand(n, generator=g), torch.zeros(n)); X, Y, ok = read(P, int(torch.randint(2 ** 40, (1,), generator=g)), start, (L.HONEST, *worlds)); return X[1:], Y, ok[0].float(), torch.rand(n, generator=g) < .5
 
 PRACTISE = dict(A='now', B='now', C='honest', D='honest', E='none')
-def pilot(out, path, seed, arms, steps=300, lr=3e-4, n=24, life=None):
-    if life: import simcap_life as F; q, own = json.load(open(life))['dials'], torch.Generator().manual_seed(80000 + seed); people = lambda m, T: F.lifelike(m, T, own, q)
-    else: people = None
+def pilot(out, path, seed, arms, steps=300, lr=3e-4, n=24, life=None, share=1 / 3):
+    if life: import simcap_life as F; q, own, own2 = json.load(open(life))['dials'], torch.Generator().manual_seed(80000 + seed), torch.Generator().manual_seed(90000 + seed); people, more = (lambda m, T: F.lifelike(m, T, own, q)), (lambda m, T: F.lifelike(m, T, own2, q))
+    else: people = more = None
     d = torch.load(path, map_location='cpu', weights_only=False); stats = [torch.tensor(q, dtype=torch.float32) for q in d['stats']]; g = torch.Generator().manual_seed(70000 + seed); t0 = time.time(); os.makedirs(out, exist_ok=True)
     nets = {a: model(path) for a in arms}; opts = {a: torch.optim.AdamW(net.parameters(), lr, weight_decay=1e-4) for a, net in nets.items()}; log = {a: [] for a in arms}; need = list(dict.fromkeys(PRACTISE[a] for a in arms))
     for k in range(steps):
-        with torch.no_grad(): X, Y, v, who = batch(n, g, [WORLDS[w] for w in need], people)
+        with torch.no_grad(): X, Y, v, who = batch(n, g, [WORLDS[w] for w in need], people, more, share)
         for a in arms:
             for q in opts[a].param_groups: q['lr'] = lr * min(1, (k + 1) / 30) * .5 * (1 + math.cos(math.pi * k / steps))
             x = X[need.index(PRACTISE[a])]; x = silent(x, who) if a in 'BD' else x; l, part = B15.loss(nets[a], x, Y, v, stats); opts[a].zero_grad(); l.backward(); nn.utils.clip_grad_norm_(nets[a].parameters(), 1.); opts[a].step(); log[a].append(dict(step=k + 1, loss=round(float(l), 4), all5=round(part['all5'], 4)))
@@ -128,4 +132,4 @@ if __name__ == '__main__':
     elif what == 'look': r = look(model(a[2]), a[1], a[3:]); json.dump(r, open(a[0], 'w')); print(os.path.basename(a[2]), {w: {k: v if k == 'average' else v[0] for k, v in q.items()} for w, q in r.items()})
     elif what == 'report': report(*a)
     elif what == 'half-minutes': json.dump(by_half_minute(model(a[2]), a[1]), open(a[0], 'w'))
-    elif what == 'pilot': pilot(a[0], a[1], int(a[2]), a[3], *(f(v) for f, v in zip((int, float), a[4:6])), life=(a[6:] or [None])[0])
+    elif what == 'pilot': pilot(a[0], a[1], int(a[2]), a[3], *(f(v) for f, v in zip((int, float), a[4:6])), life=(a[6:] or [None])[0], share=float(Fraction((a[7:] or ['1/3'])[0])))

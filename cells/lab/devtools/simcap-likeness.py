@@ -7,6 +7,7 @@
                                                                                                DIALS: a file, `today` (simcap_live.movements) or `people` (the first half against the other, always about people it has not met)
   python3 devtools/simcap-likeness.py verdict OUT.json A1 A2 L1 L2                               the plan's rule on the pilot: simcap-honest.py half-minutes of today's movements (A) and the new (L), two models
   python3 devtools/simcap-likeness.py picture OUT.png DIR [SEED=5]                              twenty-second stretches of each, drawn at random (needs matplotlib)
+  python3 devtools/simcap-likeness.py mix OUT.json T1 T2 -- H1 H2 [-- M1 M2]                      question 3's rule: a third of such movements (T) against larger shares, half-minutes as above
 
 A clip is 8 seconds of nine numbers: knuckle and middle joint of four fingers, and the thumb's root, as bend. fit compares some hundred simple measures of a clip (where it is, how much it moves in .1 to
 3 s, how long it is still, what moves with what) by their energy distance: 0 when both spread alike. The network sees the clip itself, with a grain of .01 on both so that no glove's fingerprint counts.
@@ -109,6 +110,11 @@ def picture(out, where, seed=5):
         ax[r, 0].set_title(name, loc='left', fontsize=11.5, fontweight='bold', pad=5)
     f.legend([plt.Line2D([], [], color=h, lw=2.5) for h in HUES], ['thumb', 'index', 'middle', 'ring', 'little'], ncol=5, frameon=False, loc='upper left', bbox_to_anchor=(.09, .94), fontsize=10, handlelength=1.2, columnspacing=1.4); f.text(.115, .955, 'How five fingers move together', fontsize=15, fontweight='bold'); f.savefig(out, dpi=150, bbox_inches='tight', facecolor=PAPER, pad_inches=.15)
 
+def mix(third, *others):
+    """which share of movements like a person's goes on: the best average of the four tests, if it beats a third by 1 point in both models; else a third. Returns its place among them, 0 for a third"""
+    pc = lambda q: 100 * sum(x for x, _ in q) / sum(n for _, n in q); T4 = ('daily', 'new', 'every', 'gestures'); sc = [[{t: pc(m['heard'][t]) for t in T4} for m in q] for q in (third, *others)]; av = [[sum(m.values()) / 4 for m in q] for q in sc]
+    gain = [[x - y for x, y in zip(q, av[0])] for q in av]; ok = [k for k in range(1, len(av)) if min(gain[k]) >= 1]; return dict(goes_on=max(ok, key=lambda k: sum(av[k]), default=0), average=[[round(v, 2) for v in q] for q in av], gain=[[round(v, 2) for v in q] for q in gain], by_test=[{t: round(sum(m[t] for m in q) / 2, 1) for t in T4} for q in sc])
+
 def verdict(a, l):
     """a, l: two models each, as simcap-honest.py half-minutes gives them. The average of the two people tests up by 2 points in both models, neither other test down by more than 2 on their mean"""
     s = importlib.util.spec_from_file_location('honest', HERE + '/simcap-honest.py'); H = importlib.util.module_from_spec(s); s.loader.exec_module(H); pc = lambda q: 100 * sum(x for x, _ in q) / sum(n for _, n in q); d = {t: [pc(y['heard'][t]) - pc(x['heard'][t]) for x, y in zip(a, l)] for t in ('daily', 'new', 'every', 'gestures')}
@@ -120,5 +126,7 @@ if __name__ == '__main__':
     if what == 'halves': halves(*a)
     elif what == 'fit': fit(a[0], a[1], *map(int, a[2:4]), *a[4:5])
     elif what == 'picture': picture(a[0], a[1], *map(int, a[2:3]))
+    elif what == 'mix':
+        q = ' '.join(a[1:]).split(' -- '); v = mix(*([json.load(open(f)) for f in k.split()] for k in q)); json.dump(v, open(a[0], 'w')); print(json.dumps(v, indent=1))
     elif what == 'verdict': v = verdict(*([json.load(open(f)) for f in q] for q in (a[1:3], a[3:5]))); json.dump(v, open(a[0], 'w')); print(json.dumps(v, indent=1))
     elif what == 'tell': tell(*a[:4])

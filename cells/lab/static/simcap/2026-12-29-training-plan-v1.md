@@ -95,6 +95,10 @@ Its rules, written before it ran (`simcap-several.py`; both bet 16 models, the f
 
 ## Question 3: the mix
 - **Three shares of movements like a person's:** a third, half, two thirds; the rest split between every hand and deliberate hands. **Pick** the best average of the four tests, if it beats a third by 1 point in both models.
+- **Made exact on 29 December, before any of it ran:**
+  - **As question 2's pilot,** whose new movements are the third: both bet 16 models, 300 small steps, the same tests and people, honest world. Of 24 half-minutes a step, 8, 12 or 16 are movements like a person's. The rest are every hand and deliberate hands, half each. The larger shares only swap some of those rows; all others stay as they were.
+  - **If both larger shares pass,** the better average goes on. If neither, a third stays.
+  - *Predicted, against a third:* half: daily activities +.5, new movements +1, every hand −1, gestures −.5, so no change on average. Two thirds: +1, +2, −2, −1.5, again about none. So a third stays.
 
 ## Then one full run
 Two models, about $2.40, asked for separately, with what passed. Prediction and pass mark first, loss and validation drawn pass by pass, then the proving tests once.
