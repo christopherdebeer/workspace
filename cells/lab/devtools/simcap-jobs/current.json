@@ -1,1 +1,22 @@
-{"name": "judge-v1", "live": "train", "from": "live-thirds-v1/aligned-1s-seed{seed}/full-20.pt", "seeds": [1], "passes": 20, "steps": 640, "batch": 192, "make": 1536, "reuse": 2, "lr": 0.001, "warm": 0.1, "kinds": ["rules", "every", "deliberate"], "limit": 4400, "val": 40, "magnets": "any", "slide": {"steps": 500, "pool": 6144, "check": 1536, "batch": 48}}
+{
+ "name": "live-lifelike-v1",
+ "live": "train",
+ "from": "live-thirds-v1/aligned-1s-seed{seed}/full-20.pt",
+ "seeds": [
+  1,
+  2
+ ],
+ "passes": 5,
+ "steps": 533,
+ "batch": 192,
+ "make": 1536,
+ "lr": 0.001,
+ "warm": 0.1,
+ "kinds": [
+  "lifelike",
+  "every",
+  "deliberate"
+ ],
+ "limit": 1600,
+ "val": 40
+}
