@@ -38,13 +38,13 @@
 | | To choose with | To prove with, once, at the end |
 |---|---|---|
 | People, daily activities | the 16 KIN-MUS people we never tested on | the six we always use |
-| People, new movements | the twelve left in [Ninapro](https://zenodo.org/records/3480074) whose files are laid out like those of the 21: 19, 20, 22, 23, 25, 26, 70, 71, 73, 74, 76, 77 | the 21 of before, and ten more that are not even downloaded: the first ten of 28 to 67 whose glove passes |
+| People, new movements | the twelve left in [Ninapro](https://zenodo.org/records/3480074) whose files are laid out like those of the 21: 19, 20, 22, 23, 25, 26, 70, 71, 73, 74, 76, 77 | the 21 of before, and ten more that are not even downloaded: the first ten of 29 to 67 whose glove passes |
 | Every hand | new ones | the fixed set |
 | Gestures | the 19, new sessions | the fixed set |
 
 - **None of these people is ever trained on,** nor the 19 gestures.
 - **Every test is read in an honest world:** wrists as rough as real ones, and finger pushes that vary far more (below). The world of before is still reported, as is the motion sensor switched off.
-- **A person is left out** only if a glove sensor hardly moves, as before.
+- **A person is left out** only if a glove sensor hardly moves, as before. That takes 19 and 26 out of the twelve, so ten choose.
 
 ## Question 1: how far to trust the motion sensor
 **The honest world.** Each session draws its own:
