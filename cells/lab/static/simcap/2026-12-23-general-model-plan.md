@@ -150,6 +150,8 @@ Then the model is frozen and the magnets slide to where it does best, from eight
 
 **Known limits:** one judge, not two. Step 2 starts from a model that has already seen many magnets, so it says which set is better, not how good a model made for one set could get.
 
+**Result (29 December): the magnets stay.** The judge was good enough, 32.4 % as built against bet 16's 34.2. Its best set gained .5 with the motion sensor and .9 without, where 3 were needed, so step 2 does not run. Seven of eight searches ended there, and the free practice model agrees. The four sealed tests were not opened. The predictions of 4 and 5 points were wrong ([note](/simcap/a/2026-12-29-magnet-judge-v1.md)).
+
 ### Added after Astra's review: does the motion sensor settle it? (29 December, written before it ran)
 The [look-alike note](/simcap/a/2026-12-29-collisions-v1.md) says half a minute of movement does not settle which hand it was. Its search saw the magnetometer only. The motion sensor also feels the fingers push the puck, which is three more numbers at each moment. Free, same 8 recordings, same search.
 

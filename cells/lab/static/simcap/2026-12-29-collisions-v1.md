@@ -7,7 +7,7 @@
 - **The rings are not the main reason.** Told exactly how everything is worn, the search still finds a wrong movement that fits.
 - **Today's model already gets most of what we think is there:** 34 to 44 %, where a hopeful calculation of the best possible gives 38 to 47.
 - **So neither teaching the model the wearing nor fixing the rings is the next step.** Each would bring 1 to 3 points.
-- **A first look at uneven magnets is more promising:** a weaker one on the index and a stronger one on the little finger, 5 points by the same calculation. Still one sensor.
+- **Uneven magnets looked promising, and are not.** A weaker one on the index and a stronger one on the little finger gave 5 points by the same calculation. A trained model tried it the same day and [found today's magnets about the best](/simcap/a/2026-12-29-magnet-judge-v1.md).
 
 The score is all five fingers within .2 at once. **Collision:** two hands with the same reading and some finger more than .2 apart.
 
@@ -87,7 +87,7 @@ Not in the plan: added after the result, to see what could make one reading hold
 - **It is the balance that helps, not the strength.** All stronger or all weaker brings nothing, and staying on the sensor's scale hardly matters.
 - **The last one gained 7.7 points on one set of eight recordings and 2.4 on the other.** Knowing the whole wearing is worth 3.0 on the same sixteen.
 - **Easy to build:** a third is a 6 × 1 mm disc in place of 6 × 3 mm. Three times is about 10 × 3 mm.
-- **Not tested with a trained model.** The gestures, and new people, may answer differently.
+- **Since tested with a trained model, and wrong:** the index at a third gains nothing, and the whole pattern, within today's strengths, loses 5 points ([bet 17](/simcap/a/2026-12-29-magnet-judge-v1.md)).
 
 ## Predictions
 | | Predicted | Found |
@@ -102,7 +102,7 @@ Not in the plan: added after the result, to see what could make one reading hold
 1. **One sensor cannot tell how the rings sit from ordinary movement,** and hardly after a flat hand and a fist. By the rules that points to rings that always sit the same way. But the last rule overrides it: that is worth under 3 points, so the rings are not what to work on. If a ring is redesigned for other reasons, 5° and 2 mm are enough.
 2. **Teaching the model the wearing is closed.** The pilot could not do it, and now we know why.
 3. **More training of the same kind probably has little left to win:** 3 to 5 points on hands like those we train on, by an estimate with known faults both ways. Use it to rank ideas, not as a limit. New people are different, since there the model's idea of how hands move is wrong. That is still the larger gap.
-4. **Next, proposed: find the best set of magnets, free,** with this calculation and the look-alike search, on gestures and people's movements too. Only if it holds up there, one full training run with them.
+4. **Done, no gain** ([bet 17](/simcap/a/2026-12-29-magnet-judge-v1.md)). It was proposed here as: find the best set of magnets, free, with this calculation and the look-alike search, on gestures and people's movements too. Only if it holds up there, one full training run with them.
 
 ## Limits
 - Simulated throughout, and only one trained model was scored against the calculation.

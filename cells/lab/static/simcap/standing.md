@@ -28,6 +28,7 @@
 - **Fingers probably nudge the puck, and the model now leans on it.** On hands of every kind it gets 27 % with those nudges and 12 without. They come from assumed anatomy and were never measured, and real wrists are rougher than ours, which hides them ([motion sensor](/simcap/a/2026-12-29-motion-sensor-v1.md)). New people depend on it much less.
 - **Steady data from the puck is worth .010** ([bet 3](/simcap/a/2026-12-23-nostalls-v1.md)).
 - **The recordings hold a fifth of the field readings they should.** The firmware is why, and a fix is written but not run on a puck ([firmware review](/simcap/a/2026-12-23-firmware-review.md)).
+- **Today's five equal magnets are about the best** for one sensor. A full-size model that can judge any set, up to today's strength and in any direction, found only half a point more ([bet 17](/simcap/a/2026-12-29-magnet-judge-v1.md)).
 - **Not shown yet:** that any of this works on a real hand. That needs the puck and [one documented recording](/simcap/a/2026-12-18-real-recordings.md).
 
-Next, running since 29 December: a full-size model that reads any set of magnets, to find the best five for one sensor. A weaker magnet on the index and a stronger one on the little finger [look worth 5 points](/simcap/a/2026-12-29-collisions-v1.md) by a calculation, more than knowing the wearing. A trained model has yet to agree. [The older plan](/simcap/a/2026-12-23-general-model-plan.md) holds every bet so far.
+Next: the training itself, what it practises on, in what mix and order. Nothing is running. [The older plan](/simcap/a/2026-12-23-general-model-plan.md) holds every bet so far.
