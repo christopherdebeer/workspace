@@ -211,7 +211,7 @@ async function friendsRatings(profileIds: string[], workId?: string): Promise<Ra
 /** What people in this reader's groups have read and rated. */
 export async function ratingsFor(caller: string): Promise<RatedBook[]> {
   const me = profileIdFor(caller);
-  return (await friendsRatings([...(await circleOf(caller)).keys()].filter((id) => id !== me))).slice(0, 200);
+  return friendsRatings([...(await circleOf(caller)).keys()].filter((id) => id !== me));
 }
 
 /** Rate a book out of five, which says they have read it. Zero takes it back. */
@@ -255,6 +255,20 @@ export async function setUserBook(caller: string, workId: string, state: UserBoo
   return userBook;
 }
 
+/** The book has reached them, so stop looking out for a copy. */
+export async function inHand(account: string, workId: string): Promise<void> {
+  const { Item } = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(account), sk: `USERBOOK#${workId}` } }));
+  if ((Item?.value as UserBook | undefined)?.state === 'want') await setUserBook(account, workId, 'unread');
+}
+
+export async function forgetUserBook(caller: string, workId: string): Promise<void> {
+  await ddb.send(new TransactWriteCommand({ TransactItems: [
+    { Delete: { TableName: TABLE, Key: { pk: userPk(caller), sk: `USERBOOK#${workId}` } } },
+    { Delete: { TableName: TABLE, Key: { pk: `WATCH#${workId}`, sk: `USER#${caller}` } } },
+    { Delete: { TableName: TABLE, Key: ratingKey(profileIdFor(caller), workId) } },
+  ] }));
+}
+
 export async function listUserBooks(caller: string): Promise<UserBook[]> {
   const rows = await queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'USERBOOK#' } });
   return rows.map((row) => row.value as UserBook).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -294,8 +308,11 @@ export async function notifyAvailability(book: DiscoverCopy, except?: string): P
 }
 
 export async function listNotifications(caller: string): Promise<AvailabilityNotification[]> {
-  const result = await ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'NOTICE#' } }));
-  return (result.Items ?? []).map((row) => row.value as AvailabilityNotification).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const notices = (await queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'NOTICE#' } })).map((row) => row.value as AvailabilityNotification);
+  if (!notices.length) return [];
+  // Said when it was true. Only worth repeating while it still is.
+  const [circle, offers] = await Promise.all([circleOf(caller), Promise.all(notices.map((notice) => ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DISCOVER', sk: `COPY#${notice.copyId}` } }))))]);
+  return notices.filter((_, i) => { const offer = offers[i].Item?.value as DiscoverCopy | undefined; return offer && circle.has(offer.shelfId); }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function markNotificationRead(caller: string, workId: string, copyId: string): Promise<void> {
@@ -319,5 +336,5 @@ export async function browseFor(caller: string): Promise<DiscoverCopy[]> {
     const score = (book: DiscoverCopy) => (book.workId && wants.has(book.workId) ? 100 : 0) + (book.genres?.some((genre) => taste.has(genre)) ? 10 : 0);
     return score(b) - score(a) || b.addedAt.localeCompare(a.addedAt);
   });
-  return withNames(ranked.slice(0, 200));
+  return withNames(ranked);
 }

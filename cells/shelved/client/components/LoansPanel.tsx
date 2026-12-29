@@ -34,7 +34,10 @@ function statusLine(loan: LoanView, promisedTo?: string): string {
   const mine = loan.side === 'owner';
   const gift = loan.kind === 'pass';
   switch (loan.status) {
-    case 'pending': return !mine ? `Waiting for ${name} to answer` : promisedTo ? `${name} asked too, but it’s promised to ${promisedTo}` : `${name} would like ${gift ? 'to have' : 'to borrow'} this`;
+    case 'pending': return !mine ? `Waiting for ${name} to answer. ${gift ? 'It’s yours to keep if they say yes.' : 'It’s to borrow.'}`
+      : loan.stuck === 'apart' ? `${name} asked for this, but you don’t share a group any more`
+      : loan.stuck === 'private' ? `${name} asked for this, but you’ve since made it private. Offer it again if you’d like to say yes.`
+      : promisedTo ? `${name} asked too, but it’s promised to ${promisedTo}` : `${name} would like ${gift ? 'to have' : 'to borrow'} this`;
     case 'accepted': return mine ? `Promised to ${name}. Arrange the handover below.` : `${name} said yes. Arrange the handover below.`;
     case 'delivered': return isOverdue(loan, todayIso())
       ? (mine ? `With ${name}. It was due back ${day(loan.dueAt!)}.` : `This was due back to ${name} on ${day(loan.dueAt!)}`)
@@ -78,7 +81,7 @@ function LoanCard({ loan, promisedTo, asking, rating, onStep, onMessage, onDueDa
     setBusy(true); setError('');
     try { await work(); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
-  const steps = stepsFor(loan, loan.side).filter((step) => !(promisedTo && step === 'accepted'));
+  const steps = stepsFor(loan, loan.side).filter((step) => !((promisedTo || loan.stuck) && step === 'accepted'));
   const canSetDue = loan.side === 'owner' && loan.kind !== 'pass' && ['accepted', 'delivered'].includes(loan.status);
   return (
     <div>

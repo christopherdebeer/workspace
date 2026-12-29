@@ -147,7 +147,7 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
   if (name === 'mark_loan_read') return { request: await markLoanRead(caller, String(args.requestId ?? ''), typeof args.upTo === 'string' ? args.upTo : undefined) };
   if (name === 'set_due_date') return { request: await setDueDate(caller, String(args.requestId ?? ''), String(args.dueAt ?? '')) };
   if (name === 'list_books') { const books = await listBooks(caller); return { books, count: books.length }; }
-  if (name === 'browse_available') { const books = (await browseFor(caller)).slice(0, Math.max(1, Number(args.limit) || 200)); return { books, count: books.length }; }
+  if (name === 'browse_available') { const all = await browseFor(caller); const books = all.slice(0, Math.max(1, Number(args.limit) || 200)); return { books, count: books.length, total: all.length }; }
   if (name === 'list_borrow_requests') return await listBorrowRequests(caller);
   if (name === 'get_book') return { book: await getPublicBook(String(args.workId ?? ''), caller) };
   if (name === 'list_user_books') return { books: await listUserBooks(caller) };

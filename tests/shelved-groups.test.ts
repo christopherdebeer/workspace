@@ -36,6 +36,7 @@ jest.mock('@aws-sdk/lib-dynamodb', () => {
 
 import { handler } from '../cells/shelved/index';
 import { profileIdFor } from '../cells/shelved/lib/social';
+import { listLoans } from '../cells/shelved/lib/store';
 import { toRate } from '../cells/shelved/shared/loans';
 
 const send = async (path: string, method = 'GET', caller?: string, body?: unknown) => { const r: any = await handler({ rawPath: path, requestContext: { http: { method } }, headers: { 'x-cell-caller': caller }, body: body ? JSON.stringify(body) : undefined }); return { status: r.statusCode as number, headers: r.headers, text: r.body as string }; };
@@ -216,3 +217,77 @@ describe('asking what a borrower made of a book', () => {
     expect(await asks('bob')).toEqual([request.id]);
   });
 });
+
+describe('saying yes to what is true now, not when they asked', () => {
+  const ask = async (id: string) => (await call('bob', 'request_book', { copyId: id })).request.id as string;
+  const move = (who: string, requestId: string, status: string) => call(who, 'update_borrow_request', { requestId, status });
+  const seen = async (who: string, id: string) => (await listLoans(who)).find((loan) => loan.id === id)!;
+  it('lends a book the owner has stopped giving away, and tells both readers before the yes', async () => {
+    const gift = (await call('ann', 'add_book', { ...emma, isbn: '', title: 'Zuleika', availability: 'pass' })).copy;
+    const id = await ask(gift.id); expect((await seen('bob', id)).kind).toBe('pass');
+    await call('ann', 'update_copy', { id: gift.id, availability: 'lend' });
+    expect([(await seen('ann', id)).kind, (await seen('bob', id)).kind]).toEqual(['lend', 'lend']);
+    expect((await move('ann', id, 'accepted')).request.kind).toBe('lend');
+    await expect(move('ann', id, 'completed')).rejects.toMatchObject({ status: 400 });
+    await move('bob', id, 'delivered'); await move('ann', id, 'completed');
+    expect((await call('ann', 'list_books')).books.map((b: any) => b.title)).toContain('Zuleika'); expect((await call('bob', 'list_books')).books).toEqual([]);
+  });
+  it('lends it even if the request was never updated', async () => {
+    const gift = (await call('ann', 'add_book', { ...emma, isbn: '', title: 'Zuleika', availability: 'pass' })).copy; const id = await ask(gift.id);
+    await call('ann', 'update_copy', { id: gift.id, availability: 'ask' });
+    for (const row of table.values()) if (row.value?.id === id) row.value.kind = 'pass';
+    expect((await move('ann', id, 'accepted')).request.kind).toBe('lend');
+  });
+  it('cannot promise a book marked as just theirs, but can offer it again or say no', async () => {
+    const id = await ask(copy.id); await call('ann', 'update_copy', { id: copy.id, availability: 'private' });
+    expect((await seen('ann', id)).stuck).toBe('private'); expect((await seen('bob', id)).stuck).toBeUndefined();
+    await expect(move('ann', id, 'accepted')).rejects.toMatchObject({ status: 409 });
+    await call('ann', 'update_copy', { id: copy.id, availability: 'lend' }); expect((await seen('ann', id)).stuck).toBeUndefined();
+    expect((await move('ann', id, 'accepted')).request.status).toBe('accepted');
+  });
+  it('cannot promise a book to someone who has left, and a promise already made still stands', async () => {
+    const id = await ask(copy.id); await call('bob', 'leave_group', { groupId: gate.id });
+    expect((await seen('ann', id)).stuck).toBe('apart'); await expect(move('ann', id, 'accepted')).rejects.toMatchObject({ status: 409 });
+    expect((await move('ann', id, 'declined')).request.status).toBe('declined');
+    await join('bob', gate.code); const again = await ask(copy.id); await move('ann', again, 'accepted'); await call('bob', 'leave_group', { groupId: gate.id });
+    await move('bob', again, 'delivered'); expect((await move('ann', again, 'completed')).request.status).toBe('completed');
+  });
+  it('stops looking for a book once it is in their hands', async () => {
+    const state = async () => (await call('bob', 'list_user_books')).books[0].state;
+    await call('bob', 'set_user_book', { workId: copy.workId, state: 'want' }); const id = await ask(copy.id); await move('ann', id, 'accepted'); expect(await state()).toBe('want');
+    await move('bob', id, 'delivered'); expect(await state()).toBe('unread');
+    await call('bob', 'set_user_book', { workId: copy.workId, state: 'reading' }); await move('bob', id, 'returned'); expect(await state()).toBe('reading');
+  });
+  it('only says a book is available while it is', async () => {
+    const told = async () => (await call('bob', 'list_notifications')).notifications.length;
+    await call('ann', 'update_copy', { id: copy.id, availability: 'private' }); await call('bob', 'set_user_book', { workId: copy.workId, state: 'want' });
+    await call('ann', 'update_copy', { id: copy.id, availability: 'lend' }); expect(await told()).toBe(1);
+    await call('ann', 'update_copy', { id: copy.id, availability: 'private' }); expect(await told()).toBe(0);
+    await call('ann', 'update_copy', { id: copy.id, availability: 'lend' }); expect(await told()).toBe(1);
+    await call('bob', 'leave_group', { groupId: gate.id }); expect(await told()).toBe(0);
+  });
+});
+
+describe('correcting a title', () => {
+  it('makes a book typed by hand the book it should have been, and takes what was said of it along', async () => {
+    const typo = (await call('ann', 'add_book', { isbn: '', title: 'Zulieka', authors: ['Max Beerbohm'], availability: 'lend' })).copy;
+    await call('ann', 'rate_book', { workId: typo.workId, rating: 4 });
+    const { copy: right } = await call('ann', 'update_copy', { id: typo.id, title: 'Zuleika' });
+    expect(right).toMatchObject({ title: 'Zuleika', readingState: 'read', rating: 4 }); expect(right.workId).not.toBe(typo.workId);
+    const { book } = await call('bob', 'get_book', { workId: right.workId });
+    expect(book.work.title).toBe('Zuleika'); expect(book.copies).toHaveLength(1); expect(book.ratings).toHaveLength(1);
+    const { book: old } = await call('bob', 'get_book', { workId: typo.workId }); expect([old.copies, old.ratings]).toEqual([[], []]);
+    expect((await call('ann', 'list_user_books')).books).toHaveLength(1);
+  });
+  it('leaves everyone else’s page of a catalogued book alone', async () => {
+    const { copy: mine } = await call('ann', 'update_copy', { id: copy.id, title: 'Emma, annotated' });
+    expect(mine.workId).toBe(copy.workId); const { book } = await call('bob', 'get_book', { workId: copy.workId });
+    expect(book.work.title).toBe('Emma'); expect(book.copies[0].title).toBe('Emma, annotated');
+  });
+});
+
+it('offers every book, however many there are', async () => {
+  for (let i = 0; i < 205; i++) await call('ann', 'add_book', { isbn: '', title: `Volume ${i}`, authors: [], availability: 'lend' });
+  expect((await call('bob', 'home')).browse).toHaveLength(206);
+  expect(await call('bob', 'browse_available', { limit: 10 })).toMatchObject({ count: 10, total: 206 });
+}, 30000);

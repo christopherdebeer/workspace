@@ -193,6 +193,9 @@ export interface LoanView extends BorrowRequest {
   side: 'owner' | 'requester';
   /** They said "not now" when asked what they made of it. Only ever told to them. */
   unasked?: boolean;
+  /** Why the owner cannot say yes to this just now: they have made the book
+   *  private, or no longer share a group with whoever asked. */
+  stuck?: 'private' | 'apart';
   /** The other reader. `account` is their parc.land sign-in, which unlike a
    *  display name nobody else can take. */
   other: { account: string; profileId: string; name: string; location?: string };
