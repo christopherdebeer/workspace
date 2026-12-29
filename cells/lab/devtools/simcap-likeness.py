@@ -6,6 +6,7 @@
                                                                                                (two parts of the first half, each asked about after learning on the other) or judge (the other half)
                                                                                                DIALS: a file, `today` (simcap_live.movements) or `people` (the first half against the other, always about people it has not met)
   python3 devtools/simcap-likeness.py verdict OUT.json A1 A2 L1 L2                               the plan's rule on the pilot: simcap-honest.py half-minutes of today's movements (A) and the new (L), two models
+  python3 devtools/simcap-likeness.py picture OUT.png DIR [SEED=5]                              twenty-second stretches of each, drawn at random (needs matplotlib)
 
 A clip is 8 seconds of nine numbers: knuckle and middle joint of four fingers, and the thumb's root, as bend. fit compares some hundred simple measures of a clip (where it is, how much it moves in .1 to
 3 s, how long it is still, what moves with what) by their energy distance: 0 when both spread alike. The network sees the clip itself, with a grain of .01 on both so that no glove's fingerprint counts.
@@ -96,6 +97,18 @@ def tell(out, where, who, D=None, seeds=3):
         else: r += [told(a, [ours(D, 400, 500 + s)], b, [ours(D, 200, 900 + s)], s) for a, b in ([(A, J)] if who == 'judge' else [(part(A, 'set', h), part(A, 'set', 1 - h)) for h in (0, 1)])]
     t = {k: round(sum(q[k] for q in r) / len(r), 1) for k in ('right', 'auc', 'ours_taken_for_people')}; t['by_set'] = [round(sum(q['by_set'][i] for q in r) / len(r), 1) for i in (0, 1)]; json.dump(dict(who=who, **t, runs=r), open(out, 'w')); print(who, t, flush=True)
 
+def picture(out, where, seed=5):
+    import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+    INK, MUTE, GRID, PAPER = '#1f1f1d', '#6b6a65', '#e4e3de', '#fcfcfb'; HUES = ('#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac'); plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 11, 'text.color': INK, 'axes.facecolor': PAPER, 'figure.facecolor': PAPER, 'xtick.color': MUTE, 'ytick.color': MUTE})
+    A = people(where, 'set'); g = G(seed); rows = (('People, daily activities (recorded)', A[0]), ('People, new movements (recorded)', A[1]), ('Our new rules', ours(F.DIALS, 200, 21)), ("Our rules until today", ours('today', 200, 21))); f, ax = plt.subplots(4, 2, figsize=(7.2, 10.5), sharex=True, sharey=True, gridspec_kw=dict(hspace=.28, wspace=.06))
+    for r, (name, P) in enumerate(rows):
+        for a in ax[r]:
+            b = L.bends(P[int(torch.randint(len(P), (1,), generator=g))])[int(torch.randint(1000, (1,), generator=g)):][:500]; [s.set_visible(False) for s in a.spines.values()]; a.tick_params(length=0); a.set_ylim(-.35, 1.5); a.set_xlim(0, 20); a.set_yticks([0, .5, 1], ['straight', 'half', 'curled'], fontsize=9); a.set_xticks([0, 5, 10, 15], ['0', '5', '10', '15 s'], fontsize=9)
+            for y in (0, .5, 1): a.axhline(y, color=GRID, lw=.8, zorder=0)
+            for k in range(5): a.plot(np.arange(500) / L.HZ, b[:, k], color=HUES[k], lw=1.6, solid_capstyle='round')
+        ax[r, 0].set_title(name, loc='left', fontsize=11.5, fontweight='bold', pad=5)
+    f.legend([plt.Line2D([], [], color=h, lw=2.5) for h in HUES], ['thumb', 'index', 'middle', 'ring', 'little'], ncol=5, frameon=False, loc='upper left', bbox_to_anchor=(.09, .94), fontsize=10, handlelength=1.2, columnspacing=1.4); f.text(.115, .955, 'How five fingers move together', fontsize=15, fontweight='bold'); f.savefig(out, dpi=150, bbox_inches='tight', facecolor=PAPER, pad_inches=.15)
+
 def verdict(a, l):
     """a, l: two models each, as simcap-honest.py half-minutes gives them. The average of the two people tests up by 2 points in both models, neither other test down by more than 2 on their mean"""
     s = importlib.util.spec_from_file_location('honest', HERE + '/simcap-honest.py'); H = importlib.util.module_from_spec(s); s.loader.exec_module(H); pc = lambda q: 100 * sum(x for x, _ in q) / sum(n for _, n in q); d = {t: [pc(y['heard'][t]) - pc(x['heard'][t]) for x, y in zip(a, l)] for t in ('daily', 'new', 'every', 'gestures')}
@@ -106,5 +119,6 @@ if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]; torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', 1)))
     if what == 'halves': halves(*a)
     elif what == 'fit': fit(a[0], a[1], *map(int, a[2:4]), *a[4:5])
+    elif what == 'picture': picture(a[0], a[1], *map(int, a[2:3]))
     elif what == 'verdict': v = verdict(*([json.load(open(f)) for f in q] for q in (a[1:3], a[3:5]))); json.dump(v, open(a[0], 'w')); print(json.dumps(v, indent=1))
     elif what == 'tell': tell(*a[:4])
