@@ -16,7 +16,7 @@
 | Every hand | 33 % | 2 % |
 | Gestures | 61 % | 16 % |
 
-- **People are the gap.** Eighteen of twenty passes brought them nothing ([bet 16](/simcap/a/2026-12-28-live-thirds-v1.md)).
+- **People are the gap.** Nineteen of its twenty passes brought them almost nothing ([bet 16](/simcap/a/2026-12-28-live-thirds-v1.md)).
 - **On our own hands little is left:** 3 to 5 points by [a rough estimate](/simcap/a/2026-12-29-collisions-v1.md).
 
 ## Every dial of the training

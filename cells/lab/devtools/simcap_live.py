@@ -13,6 +13,9 @@ HZ, RAD = 25, math.pi / 180
 # every range a wearing is drawn from: +- unless it says otherwise. client/simcap/built.mjs says where each comes from
 RANGES = dict(turn=15, tilt=15, slide=8, radius=(9, 2), creep=2, palm=(.87, 1.13), fingers=.05, wide=.08, thick=.12, digit=.06, bone=.04, fan=4, place=(-4, 45), chip=155.8, place_mm=4, place_turn=20,
               place_tilt=5, lift=.002, offset=60, gain=.02, fix=.05, latitude=70, metal=25, wander=10, walks=.6, nudge=(.5, 1.5), stalls=.04)
+# what we do not know about the motion sensor, as wide as it is unknown (29 December 2026, the training plan's question 1): wearings(n, g, ranges=HONEST). Finger pushes from none (one wearer in five)
+# to twice the tissue model, each joint 0 to 2 times its own share and half as much again some other way; and a wrist rough by 3 to 30 deg/s, as our seven real recordings are (simcap-imu.py `rough`)
+HONEST = dict(nudge=(0, 2), unfelt=.2, joint=2, aside=.5, rough=(3, 30)); TREMBLE = .5, 8, 16; ROUGH = .655         # Hz from and to, waves an axis; what the waves' size is multiplied by to be rough by 1 deg/s
 ROOTS = [[-.024, .058, 0], [-.006, .064, 0], [.012, .061, 0], [.028, .052, 0]]; LEN = [[.040, .024, .017], [.044, .028, .019], [.041, .025, .018], [.032, .020, .015]]; FAN = [-8., -2., 6., 14.]
 CMC, TLEN = (-.020, .010, .006), (.044, .033, .024); CHIP, CHIP_Z, HEIGHT, PUCK_R, MAG = (.0046, -.0113), .0067, .0125, .018, .003
 STEEL = [[0.791, -0.195, -0.274], [-0.195, 0.976, 0.391], [-0.274, 0.391, 1.436]]; MOMENT = 1.4 * math.pi * .003 ** 2 * .003 / (4e-7 * math.pi); COUNT = 100 / 1024
@@ -58,7 +61,13 @@ def wearings(n, g=None, device='cpu', dtype=torch.float32, ranges=None):
     a, m, k = u(math.pi), q['metal'] * r(), u(1); h = (1 - k * k).sqrt(); w['metal'] = vec(m * h * a.cos(), m * h * a.sin(), m * k); w['wander'] = q['wander'] * r()
     w['wrist_amp'] = torch.tensor([160., 55, 50], device=device, dtype=dtype).expand(n, 3); w['wrist_f'], w['wrist_phase'] = .04 + .2 * r(3), 2 * math.pi * r(3); w['wrist_bias'] = torch.stack([360 * r() - 180, 0 * r(), 0 * r()], 1)
     on = (r() < q['walks']).to(dtype); w['gait_f'], w['gait_phase'], w['turn_f'] = .8 + .3 * r(), u(math.pi), .05 + .1 * r(); w['gait_amp'] = torch.stack([u(10), 5 + 25 * r(), u(12)], 1) * on[:, None]; w['turn_amp'] = (10 + 50 * r()) * on; w['shake'] = torch.where(on > 0, 1 + 2 * r(), torch.full_like(on, .4))
-    w['stalls'] = torch.full_like(on, q['stalls']); w['noise'] = torch.full_like(on, .5); w['imu'] = torch.tensor([.07, .3, .004, .03], device=device, dtype=dtype); return finish(w)
+    w['stalls'] = torch.full_like(on, q['stalls']); w['noise'] = torch.full_like(on, .5); w['imu'] = torch.tensor([.07, .3, .004, .03], device=device, dtype=dtype)
+    if 'joint' in q:                                                                             # drawn last, so everything else is as it would have been
+        w['nudge'] = w['nudge'] * (r() >= q['unfelt']); per = torch.tensor(seat_map()[2], device=device, dtype=dtype); size = torch.cat([per[:3].pow(2).mean(0, keepdim=True).sqrt().expand(3, -1), per[3:].pow(2).mean(0, keepdim=True).sqrt().expand(3, -1)])
+        w['push'] = per * q['joint'] * r(1, per.shape[1]) + q['aside'] * size * z(*per.shape)
+    if 'rough' in q:
+        lo, hi, K = TREMBLE; f = lo * (hi / lo) ** r(3, K); w['tremble_f'], w['tremble_phase'] = f, 2 * math.pi * r(3, K); w['tremble'] = (q['rough'][0] * (q['rough'][1] / q['rough'][0]) ** r())[:, None, None] * ROUGH / (2 * math.pi * f) / math.sqrt(K / 2)
+    return finish(w)
 
 def device_from_hand(spin, til, az):
     c, q, x, y, cs, ss, o = til.cos(), til.sin(), az.cos(), az.sin(), spin.cos(), spin.sin(), torch.zeros_like(spin)
@@ -173,7 +182,12 @@ def bends(P):
 def wrist(w, t):
     """the hand from the world at times t [B,T]: [B,T,3,3]"""
     two = 2 * math.pi; e = lambda k: w[k][:, None]; att = e('wrist_bias') + e('wrist_amp') * (two * e('wrist_f') * t[..., None] + e('wrist_phase')).sin(); s = (two * e('gait_f') * t + e('gait_phase')).sin(); att = att + e('gait_amp') * s[..., None]
+    if 'tremble' in w: att = att + (e('tremble') * (two * e('tremble_f') * t[..., None, None] + e('tremble_phase')).sin()).sum(-1)
     att = torch.cat([att[..., :1] + (e('turn_amp') * (two * e('turn_f') * t + e('gait_phase')).sin())[..., None], att[..., 1:]], -1); return rotation(*att.unbind(-1))
+
+def pushed(P, w):
+    """how far the fingers have pushed the puck: mm along x, y, z and degrees about them [B,T,6]"""
+    joints, open_, per = seat_map(); k = lambda v: torch.tensor(v, device=P.device, dtype=P.dtype); q = P.clone(); q[..., 1] = q[..., 1].clamp(max=50); v = q[..., joints] - k(open_); return (v @ k(per).T if 'push' not in w else v @ w['push'].transpose(-1, -2)) * w['nudge'][:, None, None]
 
 def held_back(lost):
     """for every reading, the last one before it that was not lost [B,T]"""
@@ -193,7 +207,7 @@ def render(P, w, g=None, start=None):
     th = torch.atan2(sn, (M.diagonal(dim1=-2, dim2=-1).sum(-1, keepdim=True) - 1) / 2); rate = sk * torch.where(th < 1e-6, torch.full_like(th, HZ / 2), th * HZ / (2 * sn.clamp(min=1e-9))) / RAD; gn, gb, gw, an = w['imu']
     gyro = rate + gb * rand(B, 1, 3) + gw * math.sqrt(1 / HZ) * rand(B, T, 3).cumsum(1) + gn * rand(B, T, 3); gyro = gyro if start is None else gyro + gw * start.sqrt()[:, None, None] * rand(B, 1, 3); accel = R[..., 2] * 9.81 + e('shake')[..., None] * drift(B, T, 3, .3, g, P) + an * rand(B, T, 3)
     # the puck, nudged by the fingers
-    joints, open_, per = seat_map(); q = P.clone(); q[..., 1] = q[..., 1].clamp(max=50); v = (q[..., joints] - torch.tensor(open_, device=P.device, dtype=P.dtype)) @ torch.tensor(per, device=P.device, dtype=P.dtype).T * e('nudge')[..., None]
+    v = pushed(P, w)
     shift = v[..., :3] / 1000; a, b, c = (v[..., 3:] * RAD).unbind(-1); o, i = torch.zeros_like(a), torch.ones_like(a); m3 = lambda *r: torch.stack([vec(*x) for x in r], -2)
     S = m3((c.cos(), -c.sin(), o), (c.sin(), c.cos(), o), (o, o, i)) @ m3((b.cos(), o, b.sin()), (o, i, o), (-b.sin(), o, b.cos())) @ m3((i, o, o), (o, a.cos(), -a.sin()), (o, a.sin(), a.cos()))
     own = torch.cat([torch.zeros_like(shift[:, :1]), skew(S[:, 1:].transpose(-1, -2) @ S[:, :-1]) * HZ / 2 / RAD], 1); D0 = w['D'][:, None]; D = D0 @ S.transpose(-1, -2)

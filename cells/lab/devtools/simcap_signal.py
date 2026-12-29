@@ -15,8 +15,7 @@ def magnets(text):
 
 def nudged(P, w):
     """how the fingers have pushed the puck: its turn [B,T,3,3] and shift [B,T,3] (render's lines)"""
-    joints, open_, per = L.seat_map(); q = P.clone(); q[..., 1] = q[..., 1].clamp(max=50); k = lambda v: torch.tensor(v, device=P.device, dtype=P.dtype); v = (q[..., joints] - k(open_)) @ k(per).T * w['nudge'][:, None, None]
-    a, b, c = (v[..., 3:] * L.RAD).unbind(-1); o, i = torch.zeros_like(a), torch.ones_like(a); m = lambda *r: torch.stack([L.vec(*x) for x in r], -2)
+    v = L.pushed(P, w); a, b, c = (v[..., 3:] * L.RAD).unbind(-1); o, i = torch.zeros_like(a), torch.ones_like(a); m = lambda *r: torch.stack([L.vec(*x) for x in r], -2)
     return m((c.cos(), -c.sin(), o), (c.sin(), c.cos(), o), (o, o, i)) @ m((b.cos(), o, b.sin()), (o, i, o), (-b.sin(), o, b.cos())) @ m((i, o, o), (o, a.cos(), -a.sin()), (o, a.sin(), a.cos())), v[..., :3] / 1000
 
 def signal(P, w, creep=None):
