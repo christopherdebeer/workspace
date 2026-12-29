@@ -1,7 +1,8 @@
 """python3 devtools/simcap-modal.test.py      the Modal job from end to end with Modal itself played by this machine (nothing is sent, nothing is paid), about a minute
 1. every file handed to the GPU's machine is the file on the volume, byte for byte, and the model is the one trained from the volume directly   2. a slow rehearsal stops before any GPU is started
 3. a piece that goes missing stops the run rather than training on less   4. a job that makes its hands as it trains runs, times itself, and brings back every pass
-5. a magnet judge is trained, the magnets are looked for with it, and that can be done again by itself"""
+5. a magnet judge is trained, the magnets are looked for with it, and that can be done again by itself
+6. a job Modal loses goes on from its last pass and ends as the same model; one of our own errors is not tried again"""
 import json, pathlib, re, sys, tempfile, types
 H = pathlib.Path(__file__).resolve().parent; T = pathlib.Path(tempfile.mkdtemp()); calls = []; brought = {}
 class Any:                                   # an image or a volume: whatever is asked of it, itself
@@ -47,3 +48,20 @@ assert sorted(f.name for f in (T / 'out3/train').iterdir()) == ['aligned-1s-seed
 torch.save(dict(torch.load(start / 'full-16.pt', weights_only=False), opt=torch.optim.AdamW(net.parameters()).state_dict()), start / 'full-16.pt'); judge = {**job, 'name': 'judge', 'live': 'train', 'magnets': 'any', 'reuse': 2, 'slide': dict(steps=2, pool=6, check=6, batch=6, starts=['random-free', 'built-axis'])}
 for how in ('train', 'slide'): (T / 'job3.json').write_text(json.dumps({**judge, 'live': how})); calls.clear(); M.main(str(T / 'job3.json'), str(T / f'out4-{how}')); assert calls == dict(train=['train_live', 'slide_live'], slide=['slide_live'])[how], calls
 a, b = (json.loads((T / f'out4-{how}/judge/slide-seed1.json').read_text()) for how in ('train', 'slide')); assert a['magnets'] == b['magnets'] and len(a['check']) == 2 and (T / 'out4-train/judge/aligned-1s-seed1-pass-02.pt').exists(); print('ok 5: the judge, and the search with it')
+
+class InternalFailure(Exception): pass          # what Modal raises when it has lost a job
+whole, made = M.trainer, []
+def lose(error):
+    def f():                                     # the first machine is taken away while it writes its second pass
+        m = whole(); put = m.put; made.append(1); first = len(made) == 1
+        def broken(x, p):
+            if first and p.endswith('pass-02.pt'): raise error
+            put(x, p)
+        m.put = broken; return m
+    return f
+M.trainer = lose(InternalFailure('Server has lost track of input')); (T / 'job4.json').write_text(json.dumps({**job, 'live': 'train', 'name': 'lost'})); calls.clear(); M.main(str(T / 'job4.json'), str(T / 'out5'))
+a, b = (torch.load(T / p / 'aligned-1s-seed1-still.pt', weights_only=False)['state'] for p in ('out5/lost', 'out3/train')); assert calls == ['train_live'] * 2 and all(torch.equal(a[k], b[k]) for k in a), calls
+made.clear(); M.trainer = lose(ValueError('ours')); (T / 'job4.json').write_text(json.dumps({**job, 'live': 'train', 'name': 'ours'})); calls.clear()
+try: M.main(str(T / 'job4.json'), str(T / 'out6')); raise AssertionError('it went on')
+except SystemExit as e: assert calls == ['train_live'], calls
+print('ok 6: a job Modal loses goes on from its last pass')

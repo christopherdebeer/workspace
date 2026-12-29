@@ -135,6 +135,8 @@ A GPU can be very slow to read files on Modal's volume, about 11 MB/s. The 17 ru
 - **So the GPU no longer reads the volume.** `simcap-modal.py` has up to 80 cheap machines read a piece each and hand it to the GPU's own disk. It rehearses first without a GPU, and stops there if reading takes over 2 minutes. A GPU gives up after 4 minutes of waiting. `simcap-modal.test.py` runs the whole job on this machine, and the files and the model are the same, bit for bit.
 - **It works** (27 December, 51 200 sessions, 12 890 files, 16.2 GB): the rehearsal took 92 s, the two GPUs had their files after 135 and 155 s, and loading them took 9.5 s more. Before, the same data took 22 minutes.
 
+- **Modal takes graphics cards back whenever it likes** (29 December: four times in 20 minutes, then it lost the job: "Input failed after 8 attempts"). [Its page](https://modal.com/docs/guide/preemption) says a GPU job cannot be spared this. Training goes on from the last whole pass, so each time costs up to a pass and about a minute of starting. `simcap-modal.py` now sends a job Modal lost again by itself, until the job's own time limit. To go on by hand, push the same job written differently (a run starts when `current.json` changes).
+
 ## Reporting a run (from 27 December)
 1. **One score first:** the share of readings with all five fingers within .2, on four fixed tests (28 December): people in daily activities, people in new movements, every hand (`simcap-tests.py`), and the 19 gestures (`simcap-history-data.mjs`). The 240 mixed sessions are the old test, for comparing with earlier bets.
 2. **Curves:** loss, error and score pass by pass, on trained and on new hands, back to the first pass from scratch (`simcap-review.py curves`).

@@ -91,6 +91,17 @@ def slid(j, d):
     """after the training: the best magnets by each model. A failure here loses nothing, the models are on the volume"""
     for s in j['seeds']: r = slide_live.remote(j, s); (d / f'slide-seed{s}.json').write_text(json.dumps(r)); print('slid', s, r['seconds'], 's', r['check'], flush=True)
 
+def trained(j):
+    """each seed's result, or its error. Modal takes graphics cards back whenever it likes (four times in 20 minutes on 29 December 2026) and after enough of that loses track of the job.
+    The model is not lost: training goes on from the last whole pass. So a job Modal lost is sent again, but no new try starts after the job's own time limit; our own errors are never tried again"""
+    t0, todo = time.time(), list(j['seeds'])
+    while todo:
+        lost = []
+        for s, got in zip(todo, train_live.starmap([(j, s) for s in todo], return_exceptions=True)):
+            if type(got).__name__ == 'InternalFailure' and time.time() - t0 < j['limit']: lost.append(s); print('Modal lost seed', s, repr(got)[:200], 'going on from its last pass', flush=True)
+            else: yield got
+        todo = lost
+
 def live(j, d):
     if j['live'] == 'slide': return slid(j, d)
     if j['live'] == 'pace':
@@ -99,7 +110,7 @@ def live(j, d):
             for got in f.starmap([(j,)], return_exceptions=True): rows[card] = repr(got)[:800] if isinstance(got, BaseException) else got; print('pace', card, rows[card], flush=True)
         (d / 'summary.json').write_text(json.dumps(dict(job=j, pace=rows), indent=1)); return
     assert j['limit'] < LONGEST - 180; rows, failed = [], 0
-    for got in train_live.starmap([(j, s) for s in j['seeds']], return_exceptions=True):
+    for got in trained(j):
         if isinstance(got, BaseException): failed += 1; print('ARM FAILED', repr(got)[:500], flush=True); continue
         row, files = got; rows.append(row); print(row, flush=True)
         for n, b in files.items(): (d / n).write_bytes(b)
