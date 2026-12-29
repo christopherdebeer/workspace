@@ -10,7 +10,8 @@
 
 A magnet is three numbers, in today's 6 x 3 mm discs: across the finger, along it, and out of it (as built: 0, 0, 1). Together never more than 1, so nothing gets larger than it is.
 A reading is a sum over the magnets, so any set of them is one multiplication; Earth, metal, noise, rounding, the sensor's scale and the puck's calibration come after it, as in
-simcap_live.render. Left out: the stream's stalls. The practice model has a memory and sees every fourth reading. Score: % of readings, after 11 seconds, with all five fingers within .2.
+simcap_live.render. In half of all half-minutes the motion sensor says nothing: it mostly tells a model how far the fingers push the puck (simcap-imu.py), which was never measured on a
+real hand, so the magnets must also do without. Every test is scored both ways. Left out: the stream's stalls. The practice model has a memory and sees every fourth reading. Score: % of readings, after 11 seconds, with all five fingers within .2.
 """
 import importlib.util, json, math, os, sys, time
 import numpy as np, torch, torch.nn as nn
@@ -73,6 +74,10 @@ def inputs(parts, m, g, told=False):
     A, b, imu, fix = parts; m = m.expand(len(A), 5, 3); raw = torch.einsum('btkij,bkj->bti', A, m) + b; raw = raw + .5 * torch.randn(raw.shape, generator=g); n = raw / L.COUNT; n = n + (n.round() - n).detach(); top = n.clamp(-32768, 32767); off = (n != top).any(-1, keepdim=True).float()
     x = [torch.asinh(L.mv(fix[:, None], L.COUNT * top) / 30) / 2, imu, off]; return torch.cat(x + ([m.flatten(1)[:, None].expand(-1, A.shape[1], -1)] if told else []), -1)
 
+def silent(parts, which=True):
+    """the same half-minutes with the motion sensor saying nothing, in all of them or some [B]"""
+    A, b, imu, fix = parts; return A, b, imu * 0 if which is True else imu * (~which)[:, None, None], fix
+
 # ---- practice models ----
 class Memory(nn.Module):
     def __init__(s, h=192, told=False): super().__init__(); s.told = told; s.inp = nn.Sequential(nn.Linear(25 if told else 10, 96), nn.GELU(), nn.Linear(96, 96), nn.GELU()); s.gru = nn.GRU(96, h, batch_first=True); s.head = nn.Sequential(nn.Linear(h, 128), nn.GELU(), nn.Linear(128, 10))
@@ -82,11 +87,12 @@ def loss(o, y, v):
     """bet 16's two main parts: each finger's bend with its own doubt, and 15 times the whole hand; and the score"""
     mu, lv = o; e = (mu - y).abs(); worst = ((e + 1e-4) ** 8).sum(-1) ** .125; mean = lambda a: (a * v).sum() / v.sum(); return mean((.5 * (lv + e ** 2 / lv.exp())).sum(-1) + 15 * torch.sigmoid((worst - .2) / .07)), 100 * mean((e.amax(-1) < .2).float())
 
-def tested(net, m, lib, most=10 ** 6):
-    """loss and score, and how often each finger is right"""
+def tested(net, m, lib, most=10 ** 6, quiet=False):
+    """loss and score, and how often each finger is right; quiet: without the motion sensor"""
     r = []
     with torch.no_grad():
         for a, p, y, v in lib.all(48, most):
+            if quiet: p = silent(p)
             if float(v.sum()): o = net(inputs(p, m, torch.Generator().manual_seed(9 + a), net.told)); l, s = loss(o, y, v); r.append([float(l), float(s), *(100 * (((o[0] - y).abs() < .2) * v[..., None]).sum((0, 1)) / v.sum()).tolist(), float(v.sum())])
     r = np.array(r); return (r[:, :-1] * r[:, -1:]).sum(0) / r[:, -1].sum()
 
@@ -97,13 +103,13 @@ def learn(path, libs, check, seed, which, steps, start=None, me=0, workers=1, B=
     opt = torch.optim.Adam(net.parameters(), lr); sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda k: min(1, (k + 1) / 200) * (.02 + .98 * .5 * (1 + math.cos(math.pi * k / steps)))); look = [SETS['as built'], SETS['index a ninth, little whole, the others a third']] if m is None else [m]
     if workers > 1: import torch.distributed as D; D.init_process_group('gloo', init_method='file://' + os.path.abspath(path) + '.meet', rank=me, world_size=workers)
     for k in range(1, steps + 1):
-        p, y, v = lib.draw(B, g); l, s = loss(net(inputs(p, any_set(B, g) if m is None else m, g, told)), y, v); opt.zero_grad(); l.backward()
+        p, y, v = lib.draw(B, g); p = silent(p, torch.rand(B, generator=g) < .5); l, s = loss(net(inputs(p, any_set(B, g) if m is None else m, g, told)), y, v); opt.zero_grad(); l.backward()
         if workers > 1:
             flat = torch.cat([q.grad.flatten() for q in net.parameters()]); D.all_reduce(flat); i = 0
             for q in net.parameters(): q.grad.copy_(flat[i:i + q.numel()].view_as(q) / workers); i += q.numel()
         nn.utils.clip_grad_norm_(net.parameters(), 1.); opt.step(); sched.step(); seen.append((float(l.detach()), float(s)))
         if k % (steps // 20) == 0 and me == 0:
-            log.append(dict(step=k, loss=[round(float(np.mean([a[j] for a in seen])), 3) for j in (0, 1)], check=[[round(float(a), 2) for a in tested(net, q, Library(check), 192)] for q in look], seconds=round(time.time() - t0))); seen = []; print(os.path.basename(path), log[-1], flush=True)
+            log.append(dict(step=k, loss=[round(float(np.mean([a[j] for a in seen])), 3) for j in (0, 1)], check=[[round(float(a), 2) for a in tested(net, q, Library(check), 192, quiet)] for q in look for quiet in (False, True)], seconds=round(time.time() - t0))); seen = []; print(os.path.basename(path), log[-1], flush=True)
             if k % (steps // 10) == 0: torch.save(dict(net=net.state_dict(), opt=opt.state_dict(), told=told, magnets=which if m is None else m.tolist(), seed=seed, step=k, steps=steps, start=start, log=log), path)
     if workers > 1: D.barrier(); D.destroy_process_group()
 
@@ -117,9 +123,9 @@ def search(model, libs, check, seed, how, steps=600, B=48, lr=.03):
     d = torch.load(model, weights_only=False); net = Memory(told=True); net.load_state_dict(d['net']); net.requires_grad_(False); g = torch.Generator().manual_seed(seed + 300); axis = how.endswith('axis'); lib = Library(libs)
     m = SETS['as built'] * .7 if how.startswith('built') else held(any_set(2, g)[1] if not axis else torch.stack([0 * torch.rand(5), 0 * torch.rand(5), .05 * 20 ** torch.rand(5, generator=g)], 1), axis); first = m.tolist(); m = nn.Parameter(m.clone()); opt = torch.optim.Adam([m], lr); sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda k: .05 + .95 * .5 * (1 + math.cos(math.pi * k / steps))); log = []
     for k in range(1, steps + 1):
-        p, y, v = lib.draw(B, g); l, s = loss(net(inputs(p, m, g, True)), y, v); opt.zero_grad(); l.backward(); opt.step(); sched.step()
+        p, y, v = lib.draw(B, g); p = silent(p, torch.arange(B) % 2 == 0); l, s = loss(net(inputs(p, m, g, True)), y, v); opt.zero_grad(); l.backward(); opt.step(); sched.step()
         with torch.no_grad(): m.copy_(held(m, axis))
-        if k % (steps // 6) == 0: log.append(dict(step=k, check=[round(float(a), 2) for a in tested(net, m, Library(check))], magnets=[[round(v, 3) for v in r] for r in m.tolist()]))
+        if k % (steps // 6) == 0: log.append(dict(step=k, check=[[round(float(a), 2) for a in tested(net, m, Library(check), quiet=q)] for q in (False, True)], magnets=[[round(v, 3) for v in r] for r in m.tolist()]))
     return dict(how=how, seed=seed, model=os.path.basename(model), first=first, magnets=log[-1]['magnets'], log=log)
 
 def magnets(name):
@@ -134,4 +140,4 @@ if __name__ == '__main__':
         else: learn(*args)
     elif what == 'search': r = search(a[1], a[2], a[3], int(a[4]), a[5], *map(int, a[6:7])); json.dump(r, open(a[0], 'w')); print(r['how'], r['seed'], r['log'][-1], round(time.time() - t0), 's', flush=True)
     elif what == 'score':
-        d = torch.load(a[1], weights_only=False); net = Memory(told=d['told']); net.load_state_dict(d['net']); m = magnets(a[2]); r = {os.path.basename(q): [round(float(v), 2) for v in tested(net, m, Library(q))] for q in a[3:]}; json.dump(dict(model=os.path.basename(a[1]), seed=d['seed'], magnets=m.tolist(), right=r), open(a[0], 'w')); print(os.path.basename(a[1]), a[2][:60], {k: v[1] for k, v in r.items()}, round(time.time() - t0), 's', flush=True)
+        d = torch.load(a[1], weights_only=False); net = Memory(told=d['told']); net.load_state_dict(d['net']); m = magnets(a[2]); r = {os.path.basename(q) + n: [round(float(v), 2) for v in tested(net, m, Library(q), quiet=quiet)] for q in a[3:] for n, quiet in (('', False), (', motion sensor silent', True))}; json.dump(dict(model=os.path.basename(a[1]), seed=d['seed'], magnets=m.tolist(), right=r), open(a[0], 'w')); print(os.path.basename(a[1]), a[2][:60], {k: v[1] for k, v in r.items()}, round(time.time() - t0), 's', flush=True)

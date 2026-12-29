@@ -37,3 +37,8 @@ for (const name of ['flat', 'three', 'point', 'fist']) test(`${name}: other hand
     t.pose.forEach((v, i) => assert.ok(v >= REACH[i].min && v <= REACH[i].max));
   }
 });
+test('a hand that brings a magnet too close to simulate is left out, not the end of the search', () => {
+  const three = GESTURES.find((g) => g[0] === 'three')[2], w = wornStill(207), {twins} = alikes(w.reach([three])[0], w, {seed: 207}); assert.ok(twins.length > 0); twins.forEach((q) => assert.ok(q.reading.every(Number.isFinite)));
+  const close = {read: () => { throw new RangeError('too close'); }, reach: (p) => p}; assert.deepEqual(alikes(three, close, {tries: 30}), {reading: null, twins: []});
+  assert.throws(() => alikes(three, {read: () => { throw new TypeError('a real mistake'); }, reach: (p) => p}, {tries: 30}), TypeError);
+});

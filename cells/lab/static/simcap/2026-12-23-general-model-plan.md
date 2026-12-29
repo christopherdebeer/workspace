@@ -120,6 +120,9 @@ Approved by the owner. Free, on this processor. **Question:** with one sensor, t
   - Practice models have a memory from the start of the half-minute, and see every fourth reading.
   - **Search:** one such model learns with a new random set of magnets every half-minute, and is told which. It can then judge any set, and the magnets slide to where it does best. As built gets no head start.
   - **Check** and **confirm** as written: from scratch, magnets fixed, the four sealed tests once.
+- **Changed again, also before any set was chosen.** Astra's review of 29 December asked what the motion sensor really gives. A free test says: mostly how the fingers push the puck, which we simulate from assumed anatomy and never measured. Magnets that lean on it could fail on a real hand. So:
+  - In half of all half-minutes the motion sensor says nothing, in the search and in every practice model. Every test is scored both ways.
+  - **To pass,** the rule above holds with the motion sensor, and without it the new magnets must also beat as built on the 21 new people, in both models.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
