@@ -28,6 +28,7 @@ The same recorded movement after different first 8 seconds, scored over seconds 
 ```
 
 - **Its own opening beats another wearing's by 10.6 points** (95 % interval 7 to 14), for all 21 people. The rule written first asked for 3.
+- **Not for every kind of movement** (added 29 December): in daily activities the same opening costs 3 points ([pilot](/simcap/a/2026-12-29-wearing-pilot-v1.md)).
 - **It lasts.** The gain is 5 points in the last ten seconds of the minute, much as in the middle.
 - **It can also hurt.** An opening that no longer fits costs 6 points against ordinary movement. If a ring slips or turns afterwards, the opening should be done again.
 - **That harm is not just the join.** Swapping in another wearing's opening also puts a jump in the readings. Holding still from another wearing has the same kind of jump and costs 1 point; ordinary movement from another wearing costs 2.

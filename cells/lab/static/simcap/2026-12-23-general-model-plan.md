@@ -76,6 +76,8 @@ Approved by the owner. **Question:** does knowing better how the device is worn 
 - **Then:** if one passes, one full run on it is proposed. If the naming improves but the fingers do not, knowing the wearing is not what holds people back, and a separate part for it is dropped. If the naming does not improve, small steps cannot teach it. The next check is then whether one sensor can tell it at all.
 - **Limit:** 600 small steps are under 1 % of bet 16. They can show a quick gain, and can miss a slow one.
 
+**Result (29 December), [note](/simcap/a/2026-12-29-wearing-pilot-v1.md): both fail.** The 21 people, ordinary then with the opening: control 25.7 and 30.0, opening 23.6 and 32.6, naming 25.5 and 28.9. Opening beats the control by 2.6 and 2.5 points, and ends 7.1 under it on gestures in one model. Naming: 0.0 and −0.6. The memory's hold on how the rings are turned and slid went from 8 to 10 %, not to a fifth. So the third branch applies: small steps cannot teach it, and the next check is whether one sensor can tell it at all.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).

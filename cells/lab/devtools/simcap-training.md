@@ -64,6 +64,7 @@ Since 26 December 2026 nothing trained is thrown away. On Modal's volume `simcap
 No stored set, no data machines: the graphics card makes each batch and trains on it.
 - **Job:** `"live": "train"`, as in `simcap-jobs/live-thirds-v1.json`: `from`, `seeds`, `passes`, `steps`, `batch`, `make` (hands made at once), `kinds` and `limit`. `"live": "pace"` only times it, for a few cents (`live-thirds-pace.json`). Do that first after changing the simulator.
 - **Trainer:** `simcap-live-train.py`. It times 60 steps and stops if the whole run would pass `limit` seconds. A new seed is new hands; the validation set of 120 minutes is made once and kept with the models.
+- **Small free pilots first:** `simcap-wearing-pilot.py` trains several versions side by side on this processor, on the same hands in the same order, with a fixed validation set (three versions, two models each, 600 steps: about 100 minutes).
 - **Cost:** 20 passes of 533 steps took 65 minutes a model on an A10, $1.20 each. Two thirds of that is making the hands.
 - **Stopped part-way:** Modal may take a machine back. It did in bet 16, and the model went on from its last pass by itself.
 - **Afterwards:** score the kept passes on the fixed tests, but let the last pass be the model.

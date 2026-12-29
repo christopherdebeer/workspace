@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+29 December 2026 · [Two ways to learn the wearing: a small pilot](/simcap/a/2026-12-29-wearing-pilot-v1.md) · [results](/simcap/a/2026-12-29-wearing-pilot-v1.json). Free. Both failed. Naming the wearing: 25.5 % on new people against 25.7 for plain training, and it barely learned to name it. Training on a flat hand and a fist: 2.5 points (3 needed), gone if done carelessly. That opening costs 3 points in daily activities.
+
 28 December 2026 · [Does it measure the hand, or guess it?](/simcap/a/2026-12-28-dependence-v1.md) · [results](/simcap/a/2026-12-28-dependence-v1.json). Free checks after Astra's second review. With another session's magnetometer bet 16 reports that other hand (24 % against 6 on its own). A flat hand and fist helps by showing the wearing: the same opening from another wearing scores 19 %, its own 30. The memory holds how the puck is turned, hardly how each ring sits.
 
 28 December 2026 · [Bet 16: the full run on hands made as we train](/simcap/a/2026-12-28-live-thirds-v1.md) · [results](/simcap/a/2026-12-28-live-thirds-v1.json). About $2.40, two models. Failed narrowly: people new 29 % (30.5 needed), one model's gestures 60.4 (61). Every hand 19 to 33 %, daily 48 %. Ten unseen people: 21 %, against 12 before and 15 for a fixed guess. People stop gaining after one pass; a flat hand and fist at the start helps them untrained.

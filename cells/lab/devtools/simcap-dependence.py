@@ -1,7 +1,7 @@
 """What a trained model takes from its sensors, from a session's opening, and what it knows about how it is worn. Free: runs on a CPU. (Astra's review, 28 December 2026)
 
   python3 devtools/simcap-dependence.py sensors MODEL.pt TEST_DIR…           each sensor's stream from another session, held still, or shuffled in time
-  python3 devtools/simcap-dependence.py openings PATHS.f32 ENDS.json OUT      the same recorded paths with other first 8 s: OUT-flat.f32, OUT-still.f32, OUT-curls.f32
+  python3 devtools/simcap-dependence.py openings PATHS.f32 ENDS.json OUT      the same recorded paths with other first 8 s: OUT-flat, -still, -curls, -careless.f32
   python3 devtools/simcap-dependence.py memory MODEL.pt OUT.json [N=400]      a straight-line read-out from the model's memory to the true wearing
 
 TEST_DIR is made by simcap-seqbench-gen.mjs. ENDS.json is {"people": [one per path], "ends": {person: [flat hand, fist]}}, each 19 joint angles. Make the sessions of every
@@ -35,6 +35,12 @@ def opening(kind, path, flat, fist):
         P[k] = x if z < 7 else flat + (b - flat) * ease(z - 7)
     return P
 
+def careless(flat, fist, r):
+    """a person's flat hand and fist, not quite done: knuckle and middle joints stop up to 20 degrees short of flat and 25 short of the fist"""
+    a, b = np.array(flat, float), np.array(fist, float)
+    for o in range(3, 19, 4): a[o:o + 2] += r.uniform(0, 20, 2); b[o:o + 2] -= r.uniform(0, 25, 2); b[o + 2] = b[o + 1] * .65
+    return a, b
+
 def explained(H, Y, folds=4, lam=(300, 1500, 7000)):
     """share of each target's variation a ridge line from H explains on rows it was not fitted on"""
     X = (H - H.mean(0)) / (H.std(0) + 1e-6); Y = (Y - Y.mean(0)) / Y.std(0); f = np.arange(len(X)) % folds; P = np.zeros((len(lam),) + Y.shape)
@@ -64,4 +70,5 @@ if __name__ == '__main__':
     elif what == 'openings':
         j = json.load(open(a[1])); P = np.fromfile(a[0], '<f4').reshape(-1, 1500, 19)
         for k in ('flat', 'still', 'curls'): np.stack([opening(k, p, *np.array(j['ends'][str(w)])) for p, w in zip(P, j['people'])]).astype('<f4').tofile(f'{a[2]}-{k}.f32')
+        r = np.random.default_rng(3); np.stack([opening('flat', p, *careless(*j['ends'][str(w)], r)) for p, w in zip(P, j['people'])]).astype('<f4').tofile(f'{a[2]}-careless.f32')
     else: r = memory(a[0], int(a[2]) if len(a) > 2 else 400); json.dump(r, open(a[1], 'w')); print(r)
