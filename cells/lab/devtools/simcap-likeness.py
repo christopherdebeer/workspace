@@ -5,11 +5,12 @@
   python3 devtools/simcap-likeness.py tell OUT.json DIR WHO [DIALS.json]                        a small network learns people from ours on the first half's people, and is asked about others. WHO: inside
                                                                                                (two parts of the first half, each asked about after learning on the other) or judge (the other half)
                                                                                                DIALS: a file, `today` (simcap_live.movements) or `people` (the first half against the other, always about people it has not met)
+  python3 devtools/simcap-likeness.py verdict OUT.json A1 A2 L1 L2                               the plan's rule on the pilot: simcap-honest.py half-minutes of today's movements (A) and the new (L), two models
 
 A clip is 8 seconds of nine numbers: knuckle and middle joint of four fingers, and the thumb's root, as bend. fit compares some hundred simple measures of a clip (where it is, how much it moves in .1 to
 3 s, how long it is still, what moves with what) by their energy distance: 0 when both spread alike. The network sees the clip itself, with a grain of .01 on both so that no glove's fingerprint counts.
 """
-import json, math, os, sys
+import importlib.util, json, math, os, sys
 import numpy as np, torch, torch.nn as nn
 from torch.multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, HERE); import simcap_live as L, simcap_life as F
@@ -29,7 +30,7 @@ def clips(P, by=100):
 def measures(x):
     """[N,C,9] -> [N,M]"""
     b, d = (x[..., :4] + x[..., 4:8]) / 2, (x[..., :4] - x[..., 4:8]) / 2; w = b.mean(-1, keepdim=True); s = torch.cat([w, b[..., :1] - b[..., 1:2], b[..., 2:3] - b[..., 1:2], b[..., 3:] - b[..., 2:3], d, x[..., 8:]], -1)      # 9 signals: the hand, three steps, four shares, the thumb
-    lag = lambda k: s[:, k:] - s[:, :-k]; log = lambda v: (v + .003).log(); v = lag(2).abs(); o = [s.mean(1), s.std(1), s.quantile(.1, 1), s.quantile(.9, 1), *(log(lag(k).abs().mean(1)) for k in (2, 10, 25, 75)), log(v.quantile(.95, 1)), (v < .008).float().mean(1)]
+    lag = lambda k: s[:, k:] - s[:, :-k]; log = lambda v: (v + .003).log(); v = lag(2).abs(); o = [s.mean(1), s.std(1), s.quantile(.1, 1), s.quantile(.9, 1), *(log(lag(k).abs().mean(1)) for k in (2, 10, 25, 75, 125)), log(v.quantile(.95, 1)), (v < .008).float().mean(1)]
     q = lag(10); q = q - q.mean(1, keepdim=True); c = torch.einsum('nti,ntj->nij', q, q); e = c.diagonal(dim1=1, dim2=2).add(1e-4).sqrt(); c = c / (e[:, :, None] * e[:, None]); o.append(c[:, [0] * 8 + [4, 5, 6, 1, 2], [1, 2, 3, 4, 5, 6, 7, 8, 5, 6, 7, 2, 3]]); return torch.cat(o, 1)
 
 def distance(a, b, wa=None):
@@ -37,14 +38,14 @@ def distance(a, b, wa=None):
     wa = torch.full((len(a),), 1 / len(a)) if wa is None else wa; wb = torch.full((len(b),), 1 / len(b)); return float(2 * wa @ torch.cdist(a, b) @ wb - wa @ torch.cdist(a, a) @ wa - wb @ torch.cdist(b, b) @ wb)
 
 # the dials as one row of free numbers: sizes, times and shares by their logarithm (positive), the rest as they are
-PLAIN = {'tilt', 'lag', 'sharebend', 'stretch'}; FIXED = {'laid'}
+PLAIN = {'tilt', 'lag', 'close', 'rest', 'sharebend', 'stretch'}; FIXED = {'laid'}
 def row(D): return np.array([(x if k in PLAIN else math.log(max(x, 1e-3))) for k, v in D.items() if k not in FIXED for x in (v if isinstance(v, (tuple, list)) else (v,))])
 def dials(u, D=F.DIALS):
     o, i = {}, 0
     for k, v in D.items():
         if k in FIXED: o[k] = v; continue
         m = len(v) if isinstance(v, (tuple, list)) else 1; q = [float(x) if k in PLAIN else math.exp(x) for x in u[i:i + m]]; i += m
-        if k in ('home', 'stay', 'tie', 'back', 'alone'): q = [min(x, 1.) for x in q]
+        if k in ('home', 'stay', 'tie', 'back', 'alone', 'again'): q = [min(x, 1.) for x in q]
         o[k] = (tuple(sorted(q)) if m == 2 else tuple(q)) if m > 1 else q[0]
     return o
 
@@ -94,8 +95,15 @@ def tell(out, where, who, D=None, seeds=3):
         else: r += [told(a, [ours(D, 400, 500 + s)], b, [ours(D, 200, 900 + s)], s) for a, b in ([(A, J)] if who == 'judge' else [(part(A, 'set', h), part(A, 'set', 1 - h)) for h in (0, 1)])]
     t = {k: round(sum(q[k] for q in r) / len(r), 1) for k in ('right', 'auc', 'ours_taken_for_people')}; t['by_set'] = [round(sum(q['by_set'][i] for q in r) / len(r), 1) for i in (0, 1)]; json.dump(dict(who=who, **t, runs=r), open(out, 'w')); print(who, t, flush=True)
 
+def verdict(a, l):
+    """a, l: two models each, as simcap-honest.py half-minutes gives them. The average of the two people tests up by 2 points in both models, neither other test down by more than 2 on their mean"""
+    s = importlib.util.spec_from_file_location('honest', HERE + '/simcap-honest.py'); H = importlib.util.module_from_spec(s); s.loader.exec_module(H); pc = lambda q: 100 * sum(x for x, _ in q) / sum(n for _, n in q); d = {t: [pc(y['heard'][t]) - pc(x['heard'][t]) for x, y in zip(a, l)] for t in ('daily', 'new', 'every', 'gestures')}
+    people_ = [(d['daily'][i] + d['new'][i]) / 2 for i in (0, 1)]; other = {t: sum(d[t]) / 2 for t in ('every', 'gestures')}; arr = lambda q, t: np.stack([np.array(m['heard'][t]) for m in q]); sure = {t: [round(4 * v, 2) for v in H.doubt({t: arr(l, t)}, {t: arr(a, t)})[1]] for t in d}
+    return dict(gain=d, people=people_, passes=min(people_) >= 2 and min(other.values()) >= -2, sure=sure, score={k: {t: round(sum(pc(m['heard'][t]) for m in q) / 2, 1) for t in d} for k, q in (('today', a), ('new', l))})
+
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]; torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', 1)))
     if what == 'halves': halves(*a)
     elif what == 'fit': fit(a[0], a[1], *map(int, a[2:4]), *a[4:5])
+    elif what == 'verdict': v = verdict(*([json.load(open(f)) for f in q] for q in (a[1:3], a[3:5]))); json.dump(v, open(a[0], 'w')); print(json.dumps(v, indent=1))
     elif what == 'tell': tell(*a[:4])
