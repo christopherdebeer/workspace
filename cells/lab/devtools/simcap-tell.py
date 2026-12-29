@@ -7,6 +7,8 @@
                                                                                 starting from what the model says about another session), near (ordinary, but starting at the
                                                                                 truth and never allowed far off: how good is the best answer around it?), worn (the wearing is
                                                                                 given, only the movement is looked for)
+                                                                                PUSH=0 or 3.7: the motion sensor counts too. It feels the fingers push the puck, on top of the wrist's turns,
+                                                                                which are known to within so many deg/s on each axis at each reading
 
 `tell` only looks close to the truth: the readings are taken as a straight line in every unknown around the true session (slopes from simcap_signal.py), and every unknown as bell-shaped with its true spread and, for the
 movement, its true memory from one moment to the next. Under those two assumptions the answer is exact: no estimator does better on average. Real spreads have hard ends and the readings
@@ -110,30 +112,42 @@ def seen(X, V, w, i):
     """session i's readings along the sensor's axes, as far as its calibration knows them [T,3], and which of them tell nothing: off the scale, or the last one repeated"""
     x = X[i, :, :3].double(); raw = torch.linalg.solve(w['fix'][i].double(), x.T).T; stuck = torch.cat([torch.zeros(1, dtype=torch.bool), (x[1:] == x[:-1]).all(-1)]); return (STEEL @ x.T).T, (raw.abs() > S.RAIL - 1) | stuck[:, None] | ~V[i][:, None]
 
-def fit(y, off, Rw, hab, P0, z0, known=False, before=None, given=1., near=False, worn_known=False, rounds=((1., 3), (.3, 4), (.1, 6), (.03, 8), (.01, 12)), wander=5., say=False):
+def pushed(P, z, open_=False):
+    """how far the fingers have turned the puck [T,3], degrees, for a movement and a wearing in spreads; open_: and its slopes, by joint [3,19] and by unknown [T,3,U]"""
+    joints, zero, per = L.seat_map(); M = torch.zeros(3, 19, dtype=F64); M[:, joints] = torch.tensor(per, dtype=F64)[3:]; o = torch.zeros(19, dtype=F64); o[joints] = torch.tensor(zero, dtype=F64); j = NAMES.index('nudge'); k = 1 + z[j] * SD[j]; q = P.clone(); q[:, 1] = q[:, 1].clamp(max=50); one = (q - o) @ M.T
+    if not open_: return one * k
+    W = torch.zeros(len(P), 3, len(NAMES), dtype=F64); W[:, :, j] = one * SD[j]; J = M.expand(len(P), 3, 19).clone(); J[:, :, 1] *= (P[:, 1] < 50)[:, None]; return one * k, W, J * k
+
+def fit(y, off, Rw, hab, P0, z0, known=False, before=None, given=1., near=False, worn_known=False, rounds=((1., 3), (.3, 4), (.1, 6), (.03, 8), (.01, 12)), wander=5., say=False, push=None):
     """the wearing (in spreads) and the movement that explain readings y [T,3] best, from a first guess (known: the movement is P0, only the wearing is looked for). rounds: how far off the
     simulator is allowed to be, and for how many steps, so that the fit is not caught in the first hollow it meets. before, given: the movement [T,19] of the first `given` seconds, when
     it is known (an open hand for a second otherwise). Every step is cut until it lowers the cost: the misfit, and how
-    unusual the wearing and the movement are. Returns movement, wearing, and those three costs at the end"""
+    unusual the wearing and the movement are. Returns movement, wearing, and those three costs at the end.
+    push: how far the puck has been turned [T,3], as the motion sensor has it, and how far off that may be [T,T]: three more numbers at every moment"""
     t = torch.arange(T, dtype=F64) * DT; mins = (t / 60)[None]; lim = torch.tensor([(0., 57), (0, 90), (0, 80)] + [(-10., 90), (0, 110), (0, 80), (-15, 15)] * 4, dtype=F64); e = gate(t, given)[:, None]; o = torch.tensor(L.OPEN, dtype=F64) if before is None else before; mean = o + e * (hab[2] - o); z = z0.clone(); keep = ~off.reshape(-1)
     if not known: K = torch.stack([lagged(hab, k) for k in range(T)]).transpose(1, 2).reshape(19 * T, 19 * T)
     times = lambda q: (K @ (q * e).reshape(-1)).view(T, 19) * e                                                             # the movement's own spread, times q
     if known: q = P = None; at = lambda q: P0
     else: q = first(hab, e, P0 - mean, times, *((1e-5, 1500) if near else ())); at = lambda q: (mean + times(q)).clamp(lim[:, 0], lim[:, 1])
-    size = (y.clamp(-S.RAIL, S.RAIL).norm(dim=1)).repeat_interleave(3); base = None
+    size = (y.clamp(-S.RAIL, S.RAIL).norm(dim=1)).repeat_interleave(3); base = None; C = 3; seen_ = lambda P, z: S.signal(P[None], worn(z), mins)[0][0]; all_ = y
+    if push is not None: C = 6; all_ = torch.cat([y, push[0]], 1); keep = torch.cat([~off, off | True], 1).reshape(-1); size = torch.stack([size.view(T, 3), torch.zeros(T, 3, dtype=F64)], 1).reshape(-1); mag = seen_; seen_ = lambda P, z: torch.cat([mag(P, z), pushed(P, z)], 1)
     for loose, steps in rounds:
         wide = {}; now = None
         for _ in range(steps):
-            P = at(q); w = worn(z); W, J, s, turn = (x[0] for x in slopes(P[None], w, mins, fast=min(1., max(.02, 10 * loose if loose > .01 else 0)))); W = W * (not worn_known); A = W.reshape(3 * T, -1)
+            P = at(q); w = worn(z); W, J, s, turn = (x[0] for x in slopes(P[None], w, mins, fast=min(1., max(.02, 10 * loose if loose > .01 else 0)))); 
+            if push is not None: s_, W_, J_ = pushed(P, z, True); W, J, s = torch.cat([W, W_], 1), torch.cat([J, J_], 1), torch.cat([s, s_], 1)
+            W = W * (not worn_known); A = W.reshape(C * T, -1)
             if not known: J = J * (P == mean + times(q))[:, None]                          # a joint at the end of its range: going further changes nothing
             G = J * e[:, :, None] * (not known)
-            if base is None: base = expected(0 * A, 0 * G, y, turn, Rw, hab, wander, off)
+            if base is None:
+                base = expected(torch.zeros(3 * T, 1, dtype=F64), 0 * G, y, turn, Rw, hab, wander, off)
+                if push is not None: both = torch.zeros(T, 6, T, 6, dtype=F64); both[:, :3, :, :3] = base.view(T, 3, T, 3); both[:, 3:, :, 3:] = torch.einsum('ij,ab->iajb', push[1], torch.eye(3, dtype=F64)); base = both.reshape(6 * T, 6 * T)
             noise = lambda m: base + torch.diag((m * loose * size) ** 2); N = wide.setdefault(1, torch.linalg.cholesky(noise(1)))
             def cost(z, q):
-                r = (y - S.signal(at(q)[None], worn(z), mins)[0][0]).reshape(-1) * keep; a = torch.linalg.solve_triangular(N, r[:, None], upper=False); return float((a ** 2).sum()), float((z ** 2).sum()), 0. if known else float((q * times(q)).sum())
-            now = now or sum(cost(z, q)); line = lambda d: (W @ z).reshape(-1) + (0 if known else (J @ d[..., None])[..., 0].reshape(-1)); r = (y - s).reshape(-1) + line(None if known else P - mean); D = A @ A.T + (0 if known else spread_of(G, hab)); best = (now, z, q); held = line(None if known else times(q))
+                r = (all_ - seen_(at(q), z)).reshape(-1) * keep; a = torch.linalg.solve_triangular(N, r[:, None], upper=False); return float((a ** 2).sum()), float((z ** 2).sum()), 0. if known else float((q * times(q)).sum())
+            now = now or sum(cost(z, q)); line = lambda d: (W @ z).reshape(-1) + (0 if known else (J @ d[..., None])[..., 0].reshape(-1)); r = (all_ - s).reshape(-1) + line(None if known else P - mean); D = A @ A.T + (0 if known else spread_of(G, hab)); best = (now, z, q); held = line(None if known else times(q))
             for h, m in ((0, 1), (0, 3), (0, 10), (0, 40), (.1, 1), (1, 1), (10, 1), (100, 1), (1000, 1)):      # trust the slopes less and less: a looser fit, or a shorter step (h: how strongly the last answer is held on to)
-                c = h / (1 + h); a = torch.cholesky_solve(((r - c * held) * keep)[:, None], torch.linalg.cholesky(noise(m) + D / (1 + h)))[:, 0]; z1, q1 = z if worn_known else c * z + A.T @ a / (1 + h), None if known else c * q + torch.einsum('txi,tx->ti', J, a.view(T, 3)) / (1 + h)
+                c = h / (1 + h); a = torch.cholesky_solve(((r - c * held) * keep)[:, None], torch.linalg.cholesky(noise(m) + D / (1 + h)))[:, 0]; z1, q1 = z if worn_known else c * z + A.T @ a / (1 + h), None if known else c * q + torch.einsum('txi,tx->ti', J, a.view(T, C)) / (1 + h)
                 for k in (1., .4):
                     z2, q2 = z + k * (z1 - z), None if known else q + k * (q1 - q); c = sum(cost(z2, q2)); best = (c, z2, q2) if c < best[0] else best
             if say: print('   loose', loose, 'cost', round(now), '->', round(best[0]), flush=True)
@@ -148,9 +162,9 @@ def first(hab, e, d, times, ridge=.02, steps=120):
     return q
 
 def spread_of(G, hab):
-    Y = torch.empty(T, 3, T, 3, dtype=F64)
+    C = G.shape[1]; Y = torch.empty(T, C, T, C, dtype=F64)
     for a in range(T): Y[a] = torch.einsum('xi,sij,syj->xsy', G[a], lagged(hab, a), G)
-    Y = Y.reshape(3 * T, 3 * T); return (Y + Y.T) / 2
+    Y = Y.reshape(C * T, C * T); return (Y + Y.T) / 2
 
 def right(E, n=4000):
     """how often all five fingers come within .2, for bell-shaped errors with these spreads [k,5,5]"""
@@ -213,9 +227,11 @@ def explain(out, seed, i, what, pace=.6, n=12, step=3):
     with torch.no_grad(): mu, _, jo, _ = net(X / scale)
     free_thumb(); X, Y, V = L.render(P, w, g); mins = (torch.arange(750, dtype=F64) / HZ / 60).expand(n, 750); Rw = L.wrist(double(w), mins * 60)[i]; y, off = seen(X, V, w, i); hab = shaky(habits(pace))
     guess = (jo * torch.tensor(st[1]) + torch.tensor(st[0])).double(); start = P[i].double() if what in ('known', 'near') else guess[(i + 1) % n if what == 'other' else i].clamp(-10, 100); coarse(step); k = slice(None, None, step); hab = (hab[0], hab[1][k], hab[2]); kw = dict(before=P[i].double()[k], given=7.) if what == 'opening' else {}
+    if os.environ.get('PUSH'):                                                                # what the motion sensor would have of the push: the truth, with the wrist's error adding up from reading to reading
+        a = math.hypot(float(os.environ['PUSH']), .07) / HZ * math.sqrt(step); m = torch.arange(1, T + 1, dtype=F64); true = pushed(P[i].double()[k], spreads(w, i)); kw['push'] = (true + (a * torch.randn(T, 3, dtype=F64, generator=torch.Generator().manual_seed(900 + i))).cumsum(0), a ** 2 * torch.minimum(m[:, None], m) + .02 ** 2 * torch.eye(T, dtype=F64))
     p, z, cost = fit(y[k], off[k], Rw[k], hab, start[k], spreads(w, i) if what in ('near', 'worn') else torch.zeros(len(UNKNOWN), dtype=F64), known=what == 'known', worn_known=what == 'worn', **(dict(near=True, rounds=((.01, 40),)) if what == 'near' else {}), **kw); s, _ = S.signal(p[None], worn(z), mins[:1, k]); m = mins[0, k] * 60 >= 11; right = lambda b: round(100 * float(((b - Y[i][k][:, :5]).abs().amax(-1) < .2)[m & V[i][k]].float().mean()), 1)
-    r = dict(what=what, seed=seed, session=i, cost=cost, readings=int((~off[k]).sum()), right=right(L.bends(p).float()), model=right(mu[i][k]), z=z, true_z=spreads(w, i), p=p, true_p=P[i][k].double(), y=y[k], off=off[k], fitted=s[0], model_bends=mu[i][k]); torch.save(r, out); e = z - r['true_z']; f = lambda name: [round(float(v), 1) for v in e[[j for j, q in enumerate(NAMES) if q == name]]]
-    print(what, i, 'misfit', round(cost[0]), 'for', r['readings'], 'readings | right', r['right'], 'model', r['model'], '| off by, in spreads: turn', f('clock'), 'slide', f('slide'), 'puck', f('puck turn'), flush=True)
+    r = dict(what=what, seed=seed, session=i, cost=cost, readings=int((~off[k]).sum()), right=right(L.bends(p).float()), model=right(mu[i][k]), z=z, true_z=spreads(w, i), p=p, true_p=P[i][k].double(), y=y[k], off=off[k], fitted=s[0], model_bends=mu[i][k]); turn = lambda a: (a[1:] - a[:-1]) / DT; r['push_apart'] = float((turn(pushed(p, z)) - turn(pushed(r['true_p'], r['true_z']))).norm(dim=1).median()); torch.save(r, out); e = z - r['true_z']; f = lambda name: [round(float(v), 1) for v in e[[j for j, q in enumerate(NAMES) if q == name]]]
+    print(what, i, 'misfit', round(cost[0]), 'for', r['readings'], 'readings | right', r['right'], 'model', r['model'], '| push', round(r['push_apart'], 2), 'deg/s apart | off by, in spreads: turn', f('clock'), 'slide', f('slide'), 'puck', f('puck turn'), flush=True)
 
 if __name__ == '__main__':
     what, out, seed = sys.argv[1], sys.argv[2], int(sys.argv[3]); n = int(sys.argv[4]) if len(sys.argv) > 4 else 6

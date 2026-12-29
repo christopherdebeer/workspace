@@ -124,6 +124,13 @@ Approved by the owner. Free, on this processor. **Question:** with one sensor, t
   - In half of all half-minutes the motion sensor says nothing, in the search and in every practice model. Every test is scored both ways.
   - **To pass,** the rule above holds with the motion sensor, and without it the new magnets must also beat as built on the 21 new people, in both models.
 
+### Added after Astra's review: does the motion sensor settle it? (29 December, written before it ran)
+The [look-alike note](/simcap/a/2026-12-29-collisions-v1.md) says half a minute of movement does not settle which hand it was. Its search saw the magnetometer only. The motion sensor also feels the fingers push the puck, which is three more numbers at each moment. Free, same 8 recordings, same search.
+
+- **Two cases,** both kind to the motion sensor (how each finger pushes the puck is known exactly, but for one overall strength): the wrist's own turning known perfectly, or to within 3.7 °/s on each axis at each reading. That is as rough as the calmest of our real recordings with a moving hand.
+- **Prediction:** a wrong movement still explains all 8 in both cases. The found hand is right more often than the 13 % of before: 35 % with the wrist known perfectly, 20 % otherwise.
+- **If instead** the found hand is right more than half the time, the note's claim holds for the magnetometer only, and must say so.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).
