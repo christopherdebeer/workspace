@@ -147,6 +147,41 @@ Only after that run: the same training with its ranges starting narrow and widen
 
 **What this means for the full run: make it shorter.** In [bet 16](/simcap/a/2026-12-28-live-thirds-v1.md) people gained nearly all they ever did in the first of 20 passes, and the rest by the fifth. The other 15 only helped our own hands. So five passes should show nearly all there is for people, at about $.60 for two models instead of $2.40, and every pass is kept, so it can go on if people still gain at the end.
 
+**Bet 18, the run: passes both tests** ([numbers](/simcap/a/2026-12-29-lifelike-run-v1.json)). About $.60, two models, 17 minutes.
+
+*The proving test, once, on ten people nobody had scored on:*
+- **19.5 to 26.3 % of readings with all five fingers right.** Up 6.2 and 7.4 points in the two models (3 needed), and better for all ten people (7 needed). Predicted: 17 to 23, and 8 of ten.
+- **One hand that never moves scores 18 %.** So bet 16 was hardly better than not looking, and this is 8.5 points better. That is still about one reading in four.
+- **It holds if the ten are drawn again:** 4.1 to 9.8 points.
+- **Part of it is the thumb,** which the gloves measure poorly. On the four other fingers the gain is 3.6 points, and that could be chance (−2.2 to 9.3).
+
+```chart
+{"type":"bars","title":"The ten untouched people","unit":"% with all five fingers right, honest world, mean of two models","series":["bet 16","bet 18"],"rows":[["person 29",8.3,20.3],["person 30",13.1,20.2],["person 32",25.5,27.6],["person 35",17.2,18.6],["person 36",14.2,17.1],["person 37",20.0,32.4],["person 40",29.0,34.5],["person 41",26.7,42.4],["person 42",28.5,33.4],["person 43",12.5,16.3]]}
+```
+
+*The first test, on the 13 people of question 2:*
+
+| All five right, % | Bet 16 | Bet 18 | Predicted |
+|---|---|---|---|
+| People, daily activities | 37.7 | 39.6 | 39 |
+| People, new movements | 19.7 | 27.8 | 30 |
+| Every hand | 13.3 | 12.7 | 14 |
+| Gestures | 24.1 | 24.0 | 25 |
+| Average | 23.7 | 26.0 | 27 |
+
+- **It passes:** people gain 4.9 and 5.1 points (4 needed), and nothing else falls by more than .6.
+- **The full run gave hardly more than the free pilot** (25.8). From pass 3 to pass 5 people gain .4 in one model and lose .3 in the other, so by the rule a longer run is not worth asking for.
+
+```chart
+{"type":"lines","title":"The four tests, pass by pass","x":"pass","y":"% with all five fingers right","min":0,"max":45,"dots":true,"series":[{"name":"people, daily activities","points":[[0,37.7],[1,37.2],[2,39.0],[3,37.7],[4,39.6],[5,39.6]]},{"name":"people, new movements","points":[[0,19.7],[1,29.2],[2,27.5],[3,29.6],[4,28.0],[5,27.8]]},{"name":"gestures","points":[[0,24.1],[1,24.9],[2,20.8],[3,24.4],[4,24.2],[5,24.0]]},{"name":"every hand","points":[[0,13.3],[1,12.1],[2,12.6],[3,11.9],[4,12.3],[5,12.7]]}]}
+```
+
+```chart
+{"type":"lines","title":"Loss","x":"pass","y":"loss, mean of two models","min":4,"max":6,"dots":true,"series":[{"name":"training","points":[[1,5.66],[2,5.59],[3,5.35],[4,5.06],[5,4.85]]},{"name":"validation, new hands of the same kinds","points":[[0,5.72],[1,5.44],[2,5.07],[3,4.94],[4,4.56],[5,4.47]]}],"note":"The loss still falls at the end, and people stop gaining. What it goes on learning is our own hands."}
+```
+
+**A mistake in the new movements, found by Astra.** Fingers that should have moved together each began at their own random moment, so they were less alike than intended. Questions 2 and 3 and this run all used the flawed version. The gains stand, because they are measured on recorded people, but the match to people's movements was worse than it could have been. It is fixed and has a check. The dials have not been set again.
+
 **One answer or several: not worth building yet** ([numbers](/simcap/a/2026-12-29-several-v1.json)).
 
 ```chart

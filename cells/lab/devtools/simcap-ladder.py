@@ -3,6 +3,7 @@
   python3 devtools/simcap-ladder.py still OUT.json [TESTS=300] [NOISE=.3]        one still reading; one to five free fingers; one, two and three sensors
   python3 devtools/simcap-ladder.py moving OUT.json [SESSIONS=24] [NOISE=.5] [SECONDS=30] [KEPT=1500] [START=open|any] (env RUNGS=3,4,5 SEED=3)      the same, while the fingers move, each in its own time
   python3 devtools/simcap-ladder.py natural OUT.json [NOISE=.3] [LIBRARY=300000] [PEOPLE.f32]      one still reading of whole hands, all nineteen joints: hands of every kind, and hands as people move them (simcap_life.py; and recorded ones, if given, as questions only)
+  python3 devtools/simcap-ladder.py learn OUT.json [STEPS=3000] [NOISE=.3]      a small network on each rung's still readings (RUNGS=4,5 SENSORS=1,2): does training reach what the readings allow?
 
 The easiest world there is: one wearing, known exactly; no earth, metal, wrist, rings slipping or puck moving; each finger bends one way, from straight to curled, every bend equally likely and none tied to
 another; the fingers that are not free are known. NOISE is in uT, .3 being a quarter second's average. No network: many hands are simulated, the few hundred nearest to a reading are moved until they read
@@ -119,5 +120,24 @@ def natural(noise=.3, library=300000, people=None, tests=400, keep=300):
             out['hands'][label] = row; print(label, {k: v['whole_hand'] for k, v in row.items()}, flush=True)
     return out
 
+def learn(steps=3000, noise=.3, width=384, batch=2048):
+    """a network that sees one still reading of one rung, scored on the very hands still() is scored on"""
+    tab, mid, _ = tables(); out = dict(noise=noise, steps=steps, rungs=[]); many = [int(v) for v in os.environ.get('SENSORS', '1,2').split(',')]
+    for free in ORDER:
+        if str(len(free)) not in os.environ.get('RUNGS', '3,4,5').split(','): continue
+        on = torch.zeros(5); on[list(free)] = 1; row = dict(free=len(free))
+        for m in many:
+            g = torch.Generator().manual_seed(7); torch.manual_seed(7); draw = lambda n: torch.where(on > 0, torch.rand(n, 5, generator=g), torch.full((n, 5), .5))
+            def see(b): z = added(tab, mid, b, m).permute(1, 0, 2).flatten(1); z = z + noise * torch.randn(z.shape, generator=g); d = z - mean; return torch.cat([d / sd] + [torch.asinh(d / s) / 3 for s in (3, 30)], 1)
+            z = added(tab, mid, draw(20000), m).permute(1, 0, 2).flatten(1); mean, sd = z.mean(0), z.std(0); N = torch.nn; net = N.Sequential(N.Linear(9 * m, width), N.GELU(), N.Linear(width, width), N.GELU(), N.Linear(width, width), N.GELU(), N.Linear(width, 5)); o = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-4); test = draw(4000); Z = see(test); curve = []
+            for k in range(steps + 1):
+                if k % (steps // 6) == 0:
+                    with torch.no_grad(): curve.append([k, round(100 * float((((net(Z) - test).abs() < .2) | (on == 0)).all(1).float().mean()), 1)])
+                for q in o.param_groups: q['lr'] = 2e-3 * min(1, (k + 1) / 100) * (.5 + .5 * np.cos(np.pi * k / steps)) + 1e-5
+                b = draw(batch); e = (net(see(b)) - b).abs() * on; loss = e.sum(1).mean() / len(free) + torch.sigmoid((e.amax(1) - .2) / .07).mean(); o.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(net.parameters(), 1.); o.step()
+            row[f'sensors_{m}'] = dict(whole_hand=curve[-1][1], curve=curve); print(len(free), m, curve, flush=True)
+        out['rungs'].append(row)
+    return out
+
 if __name__ == '__main__':
-    what, path, a = sys.argv[1], sys.argv[2], sys.argv[3:]; torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', 1))); r = still(*(f(v) for f, v in zip((int, float), a))) if what == 'still' else natural(*(f(v) for f, v in zip((float, int, str), a))) if what == 'natural' else moving(*(f(v) for f, v in zip((int, float, float, int, str), a))); json.dump(r, open(path, 'w'))
+    what, path, a = sys.argv[1], sys.argv[2], sys.argv[3:]; torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', 1))); r = still(*(f(v) for f, v in zip((int, float), a))) if what == 'still' else natural(*(f(v) for f, v in zip((float, int, str), a))) if what == 'natural' else learn(*(f(v) for f, v in zip((int, float), a))) if what == 'learn' else moving(*(f(v) for f, v in zip((int, float, float, int, str), a))); json.dump(r, open(path, 'w'))

@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+29 December 2026 · [The feasibility ladder: what one sensor can tell when everything else is known](/simcap/a/2026-12-29-ladder-v1.md) · [numbers](/simcap/a/2026-12-29-ladder-v1.json). Free, mostly no training, proposed by Astra. One still reading is enough for three free fingers and not for five; following the movement gets much of it back; a second sensor settles the clean case; small errors in the set-up undo most of it.
+
 29 December 2026 · [The training plan: what the model practises on, and how we choose it](/simcap/a/2026-12-29-training-plan-v1.md). Written before it ran. One number to choose by, separate people to choose with and to prove with, and four questions in order: the motion sensor, movements like a person's, the mix, the order.
 
 29 December 2026 · One answer or several possible hands: [results in the training plan](/simcap/a/2026-12-29-training-plan-v1.md) · [numbers](/simcap/a/2026-12-29-several-v1.json). Synthetic, free. The best three hands that fit the reading hold the right one in 40 % of readings, plain guesses 32; 10 points more were needed to build it.
