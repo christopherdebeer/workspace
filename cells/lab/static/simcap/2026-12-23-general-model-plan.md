@@ -135,6 +135,11 @@ Approved by the owner, limit now $27 in all. The owner asked whether the small p
 Then the model is frozen and the magnets slide to where it does best, from eight starts at once: four random, one as built, and three where only the strength may change.
 - **The judge is good enough if,** as built and with the motion sensor, it is no more than 4 points below bet 16 on the same 1536 new half-minutes. If not, stop.
 - **The pick:** the set with the best average of the two scores, with and without the motion sensor, that gives no finger up (none more than 5 points below as built). Then rounded to discs one can buy, and checked again.
+- **The rounding** (written on 29 December while the judge was training, before any of its magnets were seen):
+  - Flat discs facing out of the finger, either way up: 6 mm wide and 3, 2, 1.5 or 1 mm thick, or 4 mm wide and 2 or 1 mm thick, N35 or N52.
+  - Discs magnetised across their width, turned to any angle in the ring: N35, 6 mm wide and [3](https://www.digikey.co.uk/en/products/detail/radial-magnets-inc/8996/5126078) or [2.5 mm](https://www.digikey.com/en/products/detail/radial-magnets-inc/9049/6030786) thick.
+  - No tilted discs: they would need a thicker ring.
+  - Each finger gets one of its three nearest discs, whichever the judge does best with on 384 half-minutes. The result is then checked on others.
 - **Step 2 runs only if** that rounded set beats as built by 3 points or more with the motion sensor, and by any amount without it.
 
 **Step 2, about $2.40: the comparison.** From the judge's last pass, four models for about half an hour each: as built and the new set, two of each, on the same hands in pairs. Then the four sealed tests, once.

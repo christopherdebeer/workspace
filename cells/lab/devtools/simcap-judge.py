@@ -114,6 +114,28 @@ def score(path, which, libs, at_once=48):
             r[os.path.basename(lib) + name] = [round(100 * float(h) / n, 2) for h in hit]
     return dict(model=path.split('/')[-1], magnets=m.tolist(), right=r)
 
+BR = dict(N35=1.19, N52=1.45); DISCS = [(6, 3, 1.4)] + [(6, h, BR[g]) for h, g in ((3, 'N35'), (2, 'N52'), (2, 'N35'), (1.5, 'N52'), (1.5, 'N35'), (1, 'N52'), (1, 'N35'))] + [(4, 2, BR['N35']), (4, 1, BR['N35'])]; ACROSS = [(6, 3, BR['N35']), (6, 2.5, BR['N35'])]
+def strength(d, h, br): return (d / 6) ** 2 * h / 3 * br / 1.4          # in today's discs: 6 by 3 mm, 1.4 T
+def real(m):
+    """the discs one can buy for a finger's magnet m, nearest first: (how far off, name, its three numbers). Flat ones face out of the finger, either way up; ones magnetised across their width can be turned to any angle in the ring"""
+    m = [float(v) for v in m]; flat = math.hypot(m[0], m[1]) or 1.; r = []
+    for d, h, br in DISCS: r += [(f'{d}x{h:g} mm, {br} T, ' + way, (0., 0., s * strength(d, h, br))) for way, s in (('out', 1), ('in', -1))]
+    for d, h, br in ACROSS: r.append((f'{d}x{h:g} mm, {br} T, across at {math.degrees(math.atan2(m[1], m[0])):.0f} deg', (m[0] / flat * strength(d, h, br), m[1] / flat * strength(d, h, br), 0.)))
+    return sorted((round(math.dist(m, v), 3), n, v) for n, v in r)
+
+def buy(path, wanted, lib, few=384, near=3, rounds=2):
+    """a free set turned into discs one can buy: the nearest for each finger, then finger by finger any of its `near` nearest that does better on part of a library (mean of the two scores). To be checked on other half-minutes"""
+    net = model(path, 'cpu'); held = [torch.cat(q)[:few] for q in zip(*[(*p, y, v) for a, p, y, v in library(lib) if a < few])]; held = (tuple(held[:4]), held[4], held[5]); rate = lambda m: (lambda b: (b['heard'][0] + b['silent'][0]) / 2)(both(net, held, torch.tensor(m, dtype=torch.float32)))
+    pick = [real(m)[:near] for m in wanted]; now = [0] * 5; at = lambda k: [pick[f][i][2] for f, i in enumerate(k)]; free, first = rate(wanted), rate(at(now)); best, tried = first, {tuple(now): first}
+    for _ in range(rounds):
+        for f in range(5):
+            for i in range(near):
+                k = now[:f] + [i] + now[f + 1:]
+                if tuple(k) in tried: continue
+                r = tried[tuple(k)] = rate(at(k))
+                if r > best: best, now = r, k; print('better', round(r, 2), pick[f][i][1], flush=True)
+    return dict(wanted=wanted, magnets=at(now), discs=[pick[f][i][1] for f, i in enumerate(now)], score=dict(free=free, nearest=first, best=best), tried=len(tried))
+
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]; torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', 1)))
-    r = search(json.load(open(a[1])), int(a[2]), a[3], a[4] if len(a) > 4 else 'cpu') if what == 'slide' else score(a[1], a[2], a[3:]); json.dump(r, open(a[0], 'w')); print(r.get('right') or r['check'])
+    r = search(json.load(open(a[1])), int(a[2]), a[3], a[4] if len(a) > 4 else 'cpu') if what == 'slide' else buy(a[1], json.loads(a[2]), a[3], *map(int, a[4:])) if what == 'buy' else score(a[1], a[2], a[3:]); json.dump(r, open(a[0], 'w')); print(r.get('right') or r.get('discs') or r['check'])

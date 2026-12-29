@@ -1,5 +1,5 @@
 """Checks for simcap-judge.py (under a minute): python3 -W ignore devtools/simcap-judge.test.py"""
-import importlib.util, json, os, pathlib, sys, tempfile
+import importlib.util, math, json, os, pathlib, sys, tempfile
 import torch
 HERE = pathlib.Path(__file__).resolve().parent; sys.dont_write_bytecode = True; sys.path.insert(0, str(HERE)); torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', 2)))
 def load(f): sp = importlib.util.spec_from_file_location(f.replace('-', '_'), HERE / f'{f}.py'); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
@@ -30,4 +30,6 @@ with tempfile.TemporaryDirectory() as t:
     a, b = (J.search(job, 1, str(T), 'cpu') for _ in range(2)); m = torch.tensor(a['magnets']); f = torch.tensor(a['first']); ok('the magnets slide, stay in their cups, and end in the same place twice', float((m - f).abs().amax()) > .01 and float(m.norm(dim=-1).max()) <= 1.001 and a['magnets'] == b['magnets'] and a['check'] == b['check'])
     ok('where only strength may change, no magnet leans', float(m[1][:, :2].abs().max()) == 0 and set(a['known']) == set(M.SETS) and len(a['before']['heard']) == 6)
     M.make(t + '/lib', 5, 24); z = J.score(str(T / 'judge/aligned-1s-seed1/last.pt'), 'as built', [t + '/lib']); ok('it can be scored on a stored library, both ways', list(z['right']) == ['lib', 'lib, motion sensor silent'])
+    b = J.buy(str(T / 'judge/aligned-1s-seed1/last.pt'), J.begin('random-free', G(4), 'cpu').tolist(), t + '/lib', 12, 2, 1); ok('a free set becomes five discs one can buy, no worse than the nearest', len(b['discs']) == 5 and b['score']['best'] >= b['score']['nearest'] and b['tried'] > 5 and all(any(math.dist(m, v) < 1e-6 for _, _, v in J.real(m)) for m in b['magnets']))
+r = J.real([0, 0, 1]), J.real([0, 0, -.33]), J.real([.6, .5, .1]); ok('nearest discs: as built, a thin one the other way up, and one magnetised across', r[0][0][0] == 0 and r[1][0][1].startswith('6x1 mm, 1.45') and r[1][0][1].endswith('in') and 'across at 40 deg' in r[2][0][1] and all(math.hypot(*v) <= 1 for q in r for _, _, v in q), [q[0][1] for q in r])
 print('all fine' if not bad else f'{len(bad)} bad: {bad}'); sys.exit(bool(bad))
