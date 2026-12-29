@@ -5,7 +5,7 @@
  * step cannot exist on one side only. That gap is how accepted loans got stuck:
  * the server knew how to finish one and the page had no button for it.
  */
-import type { BorrowRequest, Loan, LoanMessage } from './types';
+import type { BorrowRequest, Loan, LoanMessage, LoanView, UserBook } from './types';
 
 export type Side = 'owner' | 'requester';
 type Status = BorrowRequest['status'];
@@ -62,4 +62,23 @@ export function needs(request: BorrowRequest, side: Side, today: string): boolea
   if (request.status === 'accepted') return true; // both have a handover to arrange
   if (side === 'owner') return request.status === 'pending' || request.status === 'returned';
   return isOverdue(request, today);
+}
+
+const givenBack = (loan: LoanView): boolean =>
+  loan.side === 'requester' && loan.kind !== 'pass' && (loan.status === 'returned' || loan.status === 'completed');
+
+/**
+ * Borrowed books to ask the reader about: given back, and nothing said of them
+ * yet. Once per book, by its latest loan, so that borrowing it again starts
+ * afresh and "not now" is not undone by an older loan of the same book.
+ */
+export function toRate(loans: LoanView[], reading: UserBook[]): LoanView[] {
+  const life = new Map(reading.map((book) => [book.workId, book]));
+  const latest = new Map<string, LoanView>();
+  for (const loan of loans) {
+    if (loan.side !== 'requester' || !loan.workId) continue;
+    const other = latest.get(loan.workId);
+    if (!other || loan.createdAt > other.createdAt) latest.set(loan.workId, loan);
+  }
+  return [...latest.values()].filter((loan) => givenBack(loan) && !loan.unasked && !life.get(loan.workId!)?.rating && life.get(loan.workId!)?.state !== 'dnf');
 }

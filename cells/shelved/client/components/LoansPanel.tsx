@@ -1,10 +1,11 @@
 import * as React from 'react';
 import styled from '../../shared/styled';
 import { theme } from '../../shared/theme';
-import type { BookCopy, BorrowRequest, LoanView } from '../../shared/types';
-import { conversation, hasUnread, isOpen, isOverdue, needs, stepsFor } from '../../shared/loans';
+import type { BookCopy, BorrowRequest, LoanView, UserBook } from '../../shared/types';
+import { conversation, hasUnread, isOpen, isOverdue, needs, stepsFor, toRate } from '../../shared/loans';
 import { BookCover } from '../../shared/components/BookCover';
 import { Field, PrimaryButton, QuietButton } from '../../shared/components/Layout';
+import { RateBook } from '../../shared/components/Stars';
 import { Dialog } from './Dialog';
 
 const Strip = styled.section`display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px 14px; padding: 4px 16px 8px; scrollbar-width: none; &::-webkit-scrollbar { display: none; }`;
@@ -20,6 +21,7 @@ const DueRow = styled.div`display: grid; grid-template-columns: minmax(0, 1fr) a
 const Due = styled.label`display: grid; gap: 5px; margin-top: 12px; color: ${theme.quiet}; font-size: 13px;`;
 const Actions = styled.div`display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px;`;
 const ErrorText = styled.p`margin: 10px 0 0; color: ${theme.clay}; font-size: 13px;`;
+const Ask = styled.section`margin-top: 16px; padding: 14px 15px 15px; border-radius: 13px; background: ${theme.mossSoft}; & h4 { margin: 0 0 4px; font: 600 19px/1.2 ${theme.serif}; } & > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }`;
 const Past = styled.details`color: ${theme.quiet}; font-size: 14px; & summary { padding: 12px 0; cursor: pointer; } & li { margin: 6px 0; }`;
 
 const day = (iso: string): string => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -32,7 +34,10 @@ function statusLine(loan: LoanView, promisedTo?: string): string {
   const mine = loan.side === 'owner';
   const gift = loan.kind === 'pass';
   switch (loan.status) {
-    case 'pending': return !mine ? `Waiting for ${name} to answer` : promisedTo ? `${name} asked too, but it’s promised to ${promisedTo}` : `${name} would like ${gift ? 'to have' : 'to borrow'} this`;
+    case 'pending': return !mine ? `Waiting for ${name} to answer. ${gift ? 'It’s yours to keep if they say yes.' : 'It’s to borrow.'}`
+      : loan.stuck === 'apart' ? `${name} asked for this, but you don’t share a group any more`
+      : loan.stuck === 'private' ? `${name} asked for this, but you’ve since made it private. Offer it again if you’d like to say yes.`
+      : promisedTo ? `${name} asked too, but it’s promised to ${promisedTo}` : `${name} would like ${gift ? 'to have' : 'to borrow'} this`;
     case 'accepted': return mine ? `Promised to ${name}. Arrange the handover below.` : `${name} said yes. Arrange the handover below.`;
     case 'delivered': return isOverdue(loan, todayIso())
       ? (mine ? `With ${name}. It was due back ${day(loan.dueAt!)}.` : `This was due back to ${name} on ${day(loan.dueAt!)}`)
@@ -58,9 +63,12 @@ export interface LoanActions {
   onStep: (requestId: string, status: Step) => Promise<void>;
   onMessage: (requestId: string, text: string) => Promise<void>;
   onDueDate: (requestId: string, dueAt: string) => Promise<void>;
+  onRate: (workId: string, rating: number) => Promise<void>;
+  onUnfinished: (workId: string) => Promise<void>;
+  onSkipRating: (requestId: string) => Promise<void>;
 }
 
-function LoanCard({ loan, promisedTo, onStep, onMessage, onDueDate }: LoanActions & { loan: LoanView; promisedTo?: string }): React.JSX.Element {
+function LoanCard({ loan, promisedTo, asking, rating, onStep, onMessage, onDueDate, onRate, onUnfinished, onSkipRating, onDone }: LoanActions & { loan: LoanView; promisedTo?: string; /** Not yet said what they made of it. */ asking: boolean; rating?: number; onDone: () => void }): React.JSX.Element {
   const [text, setText] = React.useState('');
   const [due, setDue] = React.useState(loan.dueAt ?? '');
   const [busy, setBusy] = React.useState(false);
@@ -73,7 +81,7 @@ function LoanCard({ loan, promisedTo, onStep, onMessage, onDueDate }: LoanAction
     setBusy(true); setError('');
     try { await work(); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
-  const steps = stepsFor(loan, loan.side).filter((step) => !(promisedTo && step === 'accepted'));
+  const steps = stepsFor(loan, loan.side).filter((step) => !((promisedTo || loan.stuck) && step === 'accepted'));
   const canSetDue = loan.side === 'owner' && loan.kind !== 'pass' && ['accepted', 'delivered'].includes(loan.status);
   return (
     <div>
@@ -85,11 +93,18 @@ function LoanCard({ loan, promisedTo, onStep, onMessage, onDueDate }: LoanAction
           <Meta>{loan.other.name} signs in as @{loan.other.account}{loan.other.location ? ` · ${loan.other.location}` : ''}</Meta>
         </div>
       </Row>
+      {asking || rating ? (
+        <Ask>
+          <h4>What did you make of it?</h4>
+          <RateBook title={loan.title} value={rating} busy={busy} onRate={(stars) => void run(() => onRate(loan.workId!, stars))} />
+          {asking ? <div><QuietButton disabled={busy} onClick={() => void run(async () => { await onUnfinished(loan.workId!); onDone(); })}>Didn’t finish it</QuietButton><QuietButton disabled={busy} onClick={() => void run(async () => { await onSkipRating(loan.id); onDone(); })}>Not now</QuietButton></div> : null}
+        </Ask>
+      ) : null}
       {said.length ? <Talk ref={talk} tabIndex={0} aria-label={`Messages with ${loan.other.name}`}>{said.map((m, i) => <Bubble key={i} data-mine={m.from === loan.side}>{m.text}</Bubble>)}</Talk> : null}
-      <Reply onSubmit={(event: React.FormEvent) => { event.preventDefault(); if (text.trim()) void run(async () => { await onMessage(loan.id, text); setText(''); }); }}>
+      {isOpen(loan.status) ? <Reply onSubmit={(event: React.FormEvent) => { event.preventDefault(); if (text.trim()) void run(async () => { await onMessage(loan.id, text); setText(''); }); }}>
         <Field aria-label={`Message ${loan.other.name}`} placeholder={loan.status === 'accepted' && !said.length ? 'Where and when suits you?' : `Message ${loan.other.name}`} maxLength={500} value={text} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setText(event.target.value)} />
         <QuietButton type="submit" disabled={busy || !text.trim()}>Send</QuietButton>
-      </Reply>
+      </Reply> : null}
       {canSetDue ? (
         <Due>Back by (optional)
           <DueRow>
@@ -117,23 +132,26 @@ export const loanNeedsMe = (loan: LoanView, books: BookCopy[], loans: LoanView[]
   needs(loan, loan.side, todayIso()) && !promisedElsewhere(loan, books, loans);
 
 /** A line for each open loan, above the shelves. The whole of it opens on a tap. */
-export function LoansPanel({ loans, books, onSeen, ...actions }: LoanActions & { loans: LoanView[]; books: BookCopy[]; /** Its messages are on screen. */ onSeen: (loan: LoanView) => void }): React.JSX.Element | null {
+export function LoansPanel({ loans, books, reading, onSeen, ...actions }: LoanActions & { loans: LoanView[]; books: BookCopy[]; /** The reader's own reading life. Left out until it has loaded, so nobody is asked twice. */ reading?: UserBook[]; /** Its messages are on screen. */ onSeen: (loan: LoanView) => void }): React.JSX.Element | null {
   const [openId, setOpenId] = React.useState<string>();
-  const live = loans.filter((loan) => isOpen(loan.status));
-  const opened = live.find((loan) => loan.id === openId);
+  const asked = new Set((reading ? toRate(loans, reading) : []).map((loan) => loan.id));
+  const live = loans.filter((loan) => isOpen(loan.status) || asked.has(loan.id));
+  const ratingOf = (loan: LoanView): number | undefined => loan.side === 'requester' && loan.kind !== 'pass' && (loan.status === 'returned' || loan.status === 'completed') ? reading?.find((book) => book.workId === loan.workId)?.rating : undefined;
+  // Stays open once rated, so a slip of the thumb can be put right.
+  const opened = loans.find((loan) => loan.id === openId && (live.includes(loan) || ratingOf(loan)));
   React.useEffect(() => { if (opened) onSeen(opened); }, [opened?.id, opened?.updatedAt]);
-  if (!live.length) return null;
+  if (!live.length && !opened) return null;
   const urgent = (loan: LoanView): boolean => loanNeedsMe(loan, books, loans);
   const ordered = [...live.filter(urgent), ...live.filter((loan) => !urgent(loan))];
-  const line = (loan: LoanView): string => hasUnread(loan, loan.side) && loan.status !== 'pending'
+  const line = (loan: LoanView): string => asked.has(loan.id) && !hasUnread(loan, loan.side) ? 'What did you make of it?' : hasUnread(loan, loan.side) && loan.status !== 'pending'
     ? `${loan.other.name}: “${conversation(loan).filter((m) => m.from !== loan.side).pop()!.text}”`
     : statusLine(loan, promisedElsewhere(loan, books, loans)).replace(' Arrange the handover below.', ' Arrange the handover.');
   return (
     <>
-      <Strip aria-label="Borrowing and lending">
+      {live.length ? <Strip aria-label="Borrowing and lending">
         {ordered.map((loan) => <Slip key={loan.id} type="button" data-needs={urgent(loan)} onClick={() => setOpenId(loan.id)}><BookCover title={loan.title} url={loan.coverUrl} width={38} height={56} /><span><strong>{loan.title}</strong><em>{line(loan)}</em></span></Slip>)}
-      </Strip>
-      {opened ? <Dialog label={`${opened.title}, ${opened.other.name}`} title={opened.side === 'owner' ? 'Your book' : 'Borrowing'} onClose={() => setOpenId(undefined)}><LoanCard key={opened.id} loan={opened} promisedTo={promisedElsewhere(opened, books, loans)} {...actions} /></Dialog> : null}
+      </Strip> : null}
+      {opened ? <Dialog label={`${opened.title}, ${opened.other.name}`} title={opened.side === 'owner' ? 'Your book' : 'Borrowing'} onClose={() => setOpenId(undefined)}><LoanCard key={opened.id} loan={opened} promisedTo={promisedElsewhere(opened, books, loans)} asking={asked.has(opened.id)} rating={ratingOf(opened)} onDone={() => setOpenId(undefined)} {...actions} /></Dialog> : null}
     </>
   );
 }

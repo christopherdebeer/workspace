@@ -4,7 +4,7 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactW
 import type { AddBookInput, BookCopy, BorrowRequest, DiscoverCopy, Edition, Loan, LoanView, Photo, PhotoKind } from '../shared/types';
 import { circleOf } from './groups';
 import { isOpen, stepsFrom, type Side } from '../shared/loans';
-import { ensureProfile, notifyAvailability, ensureWork, listUserBooks, queryAll, setUserBook, showsPhotos, workIdFor } from './social';
+import { ensureProfile, forgetUserBook, inHand, notifyAvailability, ensureWork, listUserBooks, profileIdFor, queryAll, setUserBook, showsPhotos, workIdFor } from './social';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const OWNER = process.env.CELL_OWNER ?? 'c15r';
@@ -98,8 +98,8 @@ export async function listBooks(caller: string): Promise<BookCopy[]> {
     queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :copy)', ExpressionAttributeValues: { ':pk': userPk(caller), ':copy': 'COPY#' } }),
     listUserBooks(caller),
   ]);
-  const states = new Map(userBooks.map((book) => [book.workId, book.state]));
-  return rows.map((row) => row.value as BookCopy).map((copy) => ({ ...copy, readingState: states.get(copy.workId ?? '') ?? copy.readingState })).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  const mine = new Map(userBooks.map((book) => [book.workId, book]));
+  return rows.map((row) => row.value as BookCopy).map((copy) => { const life = mine.get(copy.workId ?? ''); return { ...copy, readingState: life?.state ?? copy.readingState, rating: life?.rating }; }).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
 }
 
 export async function getBook(caller: string, id: string): Promise<BookCopy | null> {
@@ -119,9 +119,32 @@ export async function updateBook(caller: string, id: string, { readingState, ...
   const current = await ownedCopy(caller, id);
   if (!current) return null;
   const next: BookCopy = { ...current, ...patch, id: current.id, ownerId: caller, addedAt: current.addedAt, updatedAt: new Date().toISOString() };
-  const stored = await persist(next, !isPublic(current) && isPublic(next), current);
+  // A book typed in by hand is known only by its title and author, so correcting
+  // those can make it a different book. One with an ISBN stays what it is, and
+  // the correction is about this copy alone: the book's page is everyone's.
+  const [from, to] = [current.workId ?? workIdFor(current), workIdFor(next)];
+  const moved = !current.isbn && !current.loan && from !== to && (patch.title !== undefined || patch.authors !== undefined);
+  if (moved) next.workId = to;
+  const stored = await persist(next, !isPublic(current) && isPublic(next), current, moved ? [{ Delete: { TableName: TABLE, Key: { pk: `WORK#${from}`, sk: copySk(id) } } }] : []);
+  if (moved) await followBook(caller, from, to);
+  if (current.availability === 'pass' && next.availability !== 'pass') await noLongerGiving(caller, id);
   if (readingState) await setUserBook(caller, stored.workId!, readingState);
   return getBook(caller, id);
+}
+
+/** What the reader has said of a book goes with it when it turns out to be another. */
+async function followBook(caller: string, from: string, to: string): Promise<void> {
+  const [books, life] = await Promise.all([listBooks(caller), listUserBooks(caller)]);
+  const said = life.find((book) => book.workId === from);
+  if (!said || books.some((book) => book.workId === from)) return;
+  if (!life.some((book) => book.workId === to)) await setUserBook(caller, to, said.state, said.rating);
+  await forgetUserBook(caller, from);
+}
+
+/** The owner would now rather lend it, so nobody is still asking to keep it. */
+async function noLongerGiving(ownerId: string, copyId: string): Promise<void> {
+  const asking = (await listBorrowRequests(ownerId)).incoming.filter((request) => request.copyId === copyId && request.status === 'pending' && request.kind === 'pass');
+  for (const request of asking) await changeRequest(ownerId, request.id, async (now) => ({ patch: now.status === 'pending' ? { kind: 'lend' } : {} }));
 }
 
 /** A picture leaves with its book, whether that is removed or given away. */
@@ -199,7 +222,7 @@ export async function requestBook(caller: string, copyId: string, message?: stri
     { Put: { TableName: TABLE, Item: { pk: sentKey.pk, sk: `${sentKey.sk}#${previous.id}`, entity: 'borrow-request-sent', value: previous } } },
   ] : [];
   const stamp = new Date().toISOString();
-  const request: BorrowRequest = { id: randomUUID(), copyId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', kind: book.availability === 'pass' ? 'pass' : 'lend', message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
+  const request: BorrowRequest = { id: randomUUID(), copyId, workId: book.workId, title: book.title, coverUrl: book.coverUrl, requesterId: caller, ownerId, status: 'pending', kind: book.availability === 'pass' ? 'pass' : 'lend', message: message?.trim().slice(0, 500) || undefined, createdAt: stamp, updatedAt: stamp };
   await commit([
     { Put: { TableName: TABLE, Item: { ...incomingKey, entity: 'borrow-request', value: request }, ...(previous ? sameRequest(previous) : { ConditionExpression: 'attribute_not_exists(pk)' }) } },
     { Put: { TableName: TABLE, Item: { ...sentKey, entity: 'borrow-request-sent', value: request } } },
@@ -252,19 +275,33 @@ export async function updateBorrowRequest(caller: string, requestId: string, sta
     const copy = await ownedCopy(current.ownerId, current.copyId);
     // Fixed when it was asked for, which is what both readers' cards say:
     // changing the book's availability since must not turn a loan into a gift.
-    const kind: Loan['kind'] = copy?.loan?.requestId === current.id ? copy.loan.kind : current.kind ?? 'lend';
+    // The other way round is the owner's to decide, right up to their yes.
+    const asked: Loan['kind'] = copy?.loan?.requestId === current.id ? copy.loan.kind : current.kind ?? 'lend';
+    const kind: Loan['kind'] = current.status === 'pending' && asked === 'pass' && copy && copy.availability !== 'pass' ? 'lend' : asked;
     const steps = stepsFrom(current.status, kind).filter((step) => step.to === status);
     if (!steps.length) throw refuse(`a ${current.status} request cannot become ${status}`);
     if (!steps.some((step) => step.by === 'either' || step.by === side)) throw refuse(steps[0].by === 'owner' ? 'only the owner can do that' : 'only the borrower can do that', 403);
+    // Things may have changed since they asked.
+    if (status === 'accepted' && copy) {
+      const stuck = stuckFor(current, copy, await circleOf(current.ownerId));
+      if (stuck === 'private') throw refuse('This book is marked as just yours. Offer it again before you say yes.', 409);
+      if (stuck === 'apart') throw refuse('You don’t share a group with them any more, so you can’t lend it to them here.', 409);
+    }
     const next: BorrowRequest = { ...current, status, kind, updatedAt: stamp };
     released = copy?.loan?.requestId === current.id && !isOpen(status);
-    return { patch: { status, kind, ...(status === 'accepted' ? { acceptedAt: stamp } : {}) }, items: await loanWrites(next, kind, copy) };
+    return { patch: { status, kind, workId: copy?.workId ?? current.workId, ...(status === 'accepted' ? { acceptedAt: stamp } : {}) }, items: await loanWrites(next, kind, copy) };
   });
+  // They have it now, so they are not still looking for one.
+  if ((status === 'delivered' || (status === 'completed' && updated.kind === 'pass')) && updated.workId) await inHand(updated.requesterId, updated.workId).catch((err: Error) => console.error('[shelved] could not clear a want', err.message));
   // Back on offer, so tell whoever is waiting. The public row is only there if
   // it is: not when it was passed on, or the owner has since made it private.
   if (released) await announceFree(updated).catch((err: Error) => console.error('[shelved] could not tell waiting readers', err.message));
   return updated;
 }
+
+/** Why the owner cannot say yes just now, if they cannot. */
+const stuckFor = (request: BorrowRequest, copy: BookCopy | null, circle: Map<string, string>): LoanView['stuck'] =>
+  !circle.has(profileIdFor(request.requesterId)) ? 'apart' : copy?.availability === 'private' ? 'private' : undefined;
 
 async function announceFree(request: BorrowRequest): Promise<void> {
   const row = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DISCOVER', sk: copySk(request.copyId) } }));
@@ -313,16 +350,28 @@ export function setDueDate(caller: string, requestId: string, dueAt: string): Pr
   });
 }
 
+/** "Not now" to rating a borrowed book. Kept on the borrower's side alone: the
+ *  request itself is shared, and the owner has no business knowing. */
+export async function skipRating(caller: string, requestId: string): Promise<void> {
+  const loan = (await listBorrowRequests(caller)).outgoing.find((request) => request.id === requestId);
+  if (!loan) throw refuse('request not found', 404);
+  await ddb.send(new PutCommand({ TableName: TABLE, Item: { pk: userPk(caller), sk: `UNASKED#${loan.id}`, entity: 'rating-skipped', value: { requestId: loan.id } } }));
+}
+
 /** The caller's requests, each with who the other reader is. */
 export async function listLoans(caller: string): Promise<LoanView[]> {
-  const { incoming, outgoing } = await listBorrowRequests(caller);
+  const [{ incoming, outgoing }, skipped] = await Promise.all([listBorrowRequests(caller), queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'UNASKED#' } })]);
+  const unasked = new Set(skipped.map((row) => (row.value as { requestId: string }).requestId));
   const people = new Map(await Promise.all([...new Set([...incoming.map((r) => r.requesterId), ...outgoing.map((r) => r.ownerId)])].map(async (account) => [account, await ensureProfile(account)] as const)));
   const view = (request: BorrowRequest, side: Side): LoanView => {
     const account = side === 'owner' ? request.requesterId : request.ownerId;
     const profile = people.get(account)!;
     return { ...request, side, other: { account, profileId: profile.id, name: profile.displayName, location: profile.location } };
   };
-  return [...incoming.map((r) => view(r, 'owner')), ...outgoing.map((r) => view(r, 'requester'))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const asking = incoming.filter((request) => request.status === 'pending');
+  const circle = asking.length ? await circleOf(caller) : undefined;
+  const stuck = new Map(await Promise.all(asking.map(async (request) => [request.id, stuckFor(request, await ownedCopy(caller, request.copyId), circle!)] as const)));
+  return [...incoming.map((r) => ({ ...view(r, 'owner'), ...(stuck.get(r.id) ? { stuck: stuck.get(r.id) } : {}) })), ...outgoing.map((r) => ({ ...view(r, 'requester'), ...(unasked.has(r.id) ? { unasked: true } : {}) }))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 /**

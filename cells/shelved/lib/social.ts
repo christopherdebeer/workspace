@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type BatchWriteCommandInput, type QueryCommandInput } from '@aws-sdk/lib-dynamodb';
-import type { AvailabilityNotification, BookCopy, DiscoverCopy, Edition, PublicBookView, PublicProfile, ReaderView, UserBook, UserBookState, Work } from '../shared/types';
+import type { AvailabilityNotification, BookCopy, DiscoverCopy, Edition, PeerRating, PublicBookView, PublicProfile, RatedBook, ReaderView, UserBook, UserBookState, Work } from '../shared/types';
 import { safeCover, text } from '../shared/books';
 import { shelvesForVisitors } from '../shared/shelves';
 import { circleOf } from './groups';
@@ -65,7 +65,11 @@ export async function getPublicBook(workId: string, caller?: string | null): Pro
   ]);
   const work = workResult.Item?.value as Work | undefined;
   if (!work) return null;
-  return { work, copies: await withNames(copyRows.map((row) => row.value as DiscoverCopy).filter((copy) => circle?.has(copy.shelfId))), userBook: (userResult as { Item?: { value?: UserBook } }).Item?.value };
+  const [copies, ratings] = await Promise.all([
+    withNames(copyRows.map((row) => row.value as DiscoverCopy).filter((copy) => circle?.has(copy.shelfId))),
+    caller && circle ? friendsRatings([...circle.keys()].filter((id) => id !== profileIdFor(caller)), workId) : [],
+  ]);
+  return { work, copies, ratings: ratings[0]?.ratings ?? [], userBook: (userResult as { Item?: { value?: UserBook } }).Item?.value };
 }
 
 export async function ensureProfile(caller: string): Promise<PublicProfile> {
@@ -157,8 +161,8 @@ export async function getReader(profileId: string, caller: string): Promise<Read
   // Their order is a nicety: without it the books still stand in a row.
   // So are their photos.
   const ownerId = row.Item?.ownerId as string | undefined;
-  const [layout, photos] = ownerId ? await Promise.all([getShelves(ownerId).catch(() => undefined), shownPhotos(ownerId).catch(() => undefined)]) : [];
-  return { profile, books: books.map((book) => ({ ...book, photos: photos?.get(book.id) })), ...shelvesForVisitors(layout, books) };
+  const [layout, photos, rated] = await Promise.all([ownerId && getShelves(ownerId).catch(() => undefined), ownerId && shownPhotos(ownerId).catch(() => undefined), friendsRatings([profileId]).catch(() => [])]);
+  return { profile, books: books.map((book) => ({ ...book, photos: photos ? photos.get(book.id) : undefined })), rated, ...shelvesForVisitors(layout || undefined, books) };
 }
 
 /** Every row, however many pages DynamoDB splits them into. */
@@ -173,15 +177,70 @@ export async function queryAll(input: Omit<QueryCommandInput, 'TableName' | 'Lim
   return rows;
 }
 
-/** Where a reader is with one book. The only place that is written. */
-export async function setUserBook(caller: string, workId: string, state: UserBookState): Promise<UserBook> {
+/**
+ * Ratings are kept apart from the rest of a reading life, which is private.
+ * One row for each book a reader has rated, under their profile id; it goes
+ * when the rating does. Read only for people the caller shares a group with.
+ */
+const ratingKey = (profileId: string, workId: string) => ({ pk: `RATED#${profileId}`, sk: `WORK#${workId}` });
+interface StoredRating extends Omit<RatedBook, 'ratings'> { rating: number; at: string }
+
+/** What these readers rated, one entry a book, best first; or just one book. */
+async function friendsRatings(profileIds: string[], workId?: string): Promise<RatedBook[]> {
+  const [people, ...rows] = await Promise.all([
+    currentProfiles(profileIds),
+    ...profileIds.map((id) => workId
+      ? ddb.send(new GetCommand({ TableName: TABLE, Key: ratingKey(id, workId) })).then(({ Item }) => Item ? [Item] : [])
+      : queryAll({ KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': `RATED#${id}` } })),
+  ]);
+  const books = new Map<string, RatedBook>();
+  profileIds.forEach((profileId, i) => {
+    for (const row of rows[i] as Array<Record<string, unknown>>) {
+      const { rating, at, ...book } = row.value as StoredRating;
+      const entry = books.get(book.workId) ?? { ...book, ratings: [] };
+      entry.ratings.push({ profileId, name: people.get(profileId)?.displayName ?? 'A reader', rating, at } satisfies PeerRating);
+      books.set(book.workId, entry);
+    }
+  });
+  const latest = (book: RatedBook) => book.ratings.reduce((max, { at }) => at > max ? at : max, '');
+  const average = (book: RatedBook) => book.ratings.reduce((sum, { rating }) => sum + rating, 0) / book.ratings.length;
+  for (const book of books.values()) book.ratings.sort((a, b) => b.rating - a.rating || b.at.localeCompare(a.at));
+  return [...books.values()].sort((a, b) => average(b) - average(a) || b.ratings.length - a.ratings.length || latest(b).localeCompare(latest(a)));
+}
+
+/** What people in this reader's groups have read and rated. */
+export async function ratingsFor(caller: string): Promise<RatedBook[]> {
+  const me = profileIdFor(caller);
+  return friendsRatings([...(await circleOf(caller)).keys()].filter((id) => id !== me));
+}
+
+/** Rate a book out of five, which says they have read it. Zero takes it back. */
+export async function rateBook(caller: string, workId: string, rating: number): Promise<UserBook> {
+  if (!Number.isInteger(rating) || rating < 0 || rating > 5) throw Object.assign(new Error('a rating is a whole number from 1 to 5, or 0 to take it back'), { statusCode: 400 });
+  if (rating) return setUserBook(caller, workId, 'read', rating);
+  const { Item } = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(caller), sk: `USERBOOK#${workId}` } }));
+  return setUserBook(caller, workId, (Item?.value as UserBook | undefined)?.state ?? 'read', 0);
+}
+
+/**
+ * Where a reader is with one book. The only place that is written.
+ *
+ * `rating` left out keeps the one they gave, for as long as they have read it.
+ */
+export async function setUserBook(caller: string, workId: string, state: UserBookState, rating?: number): Promise<UserBook> {
   const profile = await ensureProfile(caller);
   const workResult = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'CATALOG', sk: `WORK#${workId}` } }));
   const work = workResult.Item?.value as Work | undefined;
   if (!work) throw Object.assign(new Error('book not found'), { statusCode: 404 });
   const current = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(caller), sk: `USERBOOK#${workId}` } }));
   const stamp = new Date().toISOString();
-  const userBook: UserBook = { workId, state, work, createdAt: (current.Item?.value as UserBook | undefined)?.createdAt ?? stamp, updatedAt: stamp };
+  const before = current.Item?.value as UserBook | undefined;
+  const stars = state === 'read' || state === 'reading' ? rating ?? before?.rating : 0;
+  const userBook: UserBook = { workId, state, ...(stars ? { rating: stars } : {}), work, createdAt: before?.createdAt ?? stamp, updatedAt: stamp };
+  const key = ratingKey(profile.id, workId);
+  const shared = stars
+    ? [{ Put: { TableName: TABLE, Item: { ...key, entity: 'rating', value: { workId, title: work.title, authors: work.authors, coverUrl: work.coverUrl, rating: stars, at: stamp } satisfies StoredRating } } }]
+    : before?.rating ? [{ Delete: { TableName: TABLE, Key: key } }] : [];
   const watch = state === 'want'
     ? { Put: { TableName: TABLE, Item: { pk: `WATCH#${workId}`, sk: `USER#${caller}`, entity: 'availability-watch', userId: caller } } }
     : { Delete: { TableName: TABLE, Key: { pk: `WATCH#${workId}`, sk: `USER#${caller}` } } };
@@ -191,8 +250,23 @@ export async function setUserBook(caller: string, workId: string, state: UserBoo
     // which published books marked "Just me"; clear any copy left from then.
     { Delete: { TableName: TABLE, Key: { pk: `PROFILE#${profile.id}`, sk: `USERBOOK#${workId}` } } },
     watch,
+    ...shared,
   ] }));
   return userBook;
+}
+
+/** The book has reached them, so stop looking out for a copy. */
+export async function inHand(account: string, workId: string): Promise<void> {
+  const { Item } = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: userPk(account), sk: `USERBOOK#${workId}` } }));
+  if ((Item?.value as UserBook | undefined)?.state === 'want') await setUserBook(account, workId, 'unread');
+}
+
+export async function forgetUserBook(caller: string, workId: string): Promise<void> {
+  await ddb.send(new TransactWriteCommand({ TransactItems: [
+    { Delete: { TableName: TABLE, Key: { pk: userPk(caller), sk: `USERBOOK#${workId}` } } },
+    { Delete: { TableName: TABLE, Key: { pk: `WATCH#${workId}`, sk: `USER#${caller}` } } },
+    { Delete: { TableName: TABLE, Key: ratingKey(profileIdFor(caller), workId) } },
+  ] }));
 }
 
 export async function listUserBooks(caller: string): Promise<UserBook[]> {
@@ -234,8 +308,11 @@ export async function notifyAvailability(book: DiscoverCopy, except?: string): P
 }
 
 export async function listNotifications(caller: string): Promise<AvailabilityNotification[]> {
-  const result = await ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'NOTICE#' } }));
-  return (result.Items ?? []).map((row) => row.value as AvailabilityNotification).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const notices = (await queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': userPk(caller), ':prefix': 'NOTICE#' } })).map((row) => row.value as AvailabilityNotification);
+  if (!notices.length) return [];
+  // Said when it was true. Only worth repeating while it still is.
+  const [circle, offers] = await Promise.all([circleOf(caller), Promise.all(notices.map((notice) => ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DISCOVER', sk: `COPY#${notice.copyId}` } }))))]);
+  return notices.filter((_, i) => { const offer = offers[i].Item?.value as DiscoverCopy | undefined; return offer && circle.has(offer.shelfId); }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function markNotificationRead(caller: string, workId: string, copyId: string): Promise<void> {
@@ -259,5 +336,5 @@ export async function browseFor(caller: string): Promise<DiscoverCopy[]> {
     const score = (book: DiscoverCopy) => (book.workId && wants.has(book.workId) ? 100 : 0) + (book.genres?.some((genre) => taste.has(genre)) ? 10 : 0);
     return score(b) - score(a) || b.addedAt.localeCompare(a.addedAt);
   });
-  return withNames(ranked.slice(0, 200));
+  return withNames(ranked);
 }
