@@ -116,6 +116,10 @@ Approved by the owner. Free, on this processor. **Question:** with one sensor, t
 - **Predictions:** strengths alone bring 3 points on training movements, and free directions 5 in all. The index ends weakest and the little finger strongest. New people gain 3, gestures 5.
 - **Also reported:** how often the best answer to one still reading is right, before and after, as in the look-alike check. It does not decide.
 - **Known limits:** it is all simulated, and a small model may like magnets that a large one does not need.
+- **Changed on the way (29 December, before any set was chosen).** The first practice model looked back only 5 seconds. It levelled off at 7.5 % right, and its idea of better magnets was to switch the thumb's off and give up on it. Too weak a judge, so nothing from it is used. Instead:
+  - Practice models have a memory from the start of the half-minute, and see every fourth reading.
+  - **Search:** one such model learns with a new random set of magnets every half-minute, and is told which. It can then judge any set, and the magnets slide to where it does best. As built gets no head start.
+  - **Check** and **confirm** as written: from scratch, magnets fixed, the four sealed tests once.
 
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
