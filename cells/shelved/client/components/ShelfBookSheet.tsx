@@ -8,10 +8,10 @@ import { RateBook } from '../../shared/components/Stars';
 import { sizeOf } from '../lib/spines';
 import { CropPhoto, openPhoto } from './CropPhoto';
 import { Dialog } from './Dialog';
-import { Spine } from './Spine';
+import { TurnBook } from './Volume';
 
-const Top = styled.div`display: flex; align-items: flex-end; gap: 16px; & h2 { margin: 0; font: 600 25px/1.12 ${theme.serif}; overflow-wrap: anywhere; } & p { margin: 5px 0 0; color: ${theme.quiet}; font-size: 15px; line-height: 1.4; }`;
-const Pictures = styled.div`display: flex; align-items: flex-end; gap: 7px; flex: none;`;
+const Top = styled.div`display: flex; align-items: center; gap: 16px; & h2 { margin: 0; font: 600 25px/1.12 ${theme.serif}; overflow-wrap: anywhere; } & p { margin: 5px 0 0; color: ${theme.quiet}; font-size: 15px; line-height: 1.4; }`;
+const Pictures = styled.div`display: flex; flex: none;`;
 const Pair = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px;`;
 const Label = styled.label`display: grid; gap: 5px; align-content: start; color: ${theme.quiet}; font-size: 13px; font-weight: 700;`;
 const Out = styled.p`margin: 0; padding: 12px 0; color: ${theme.moss}; font-size: 15px;`;
@@ -74,7 +74,7 @@ export function ShelfBookSheet({ book, layout, loanNote, showPhotos, onClose, on
   );
   return (
     <Dialog key="book" label={book.title} onClose={onClose}>
-      <Top><Pictures aria-hidden="true"><Spine book={book} pose="spine" unit={0.62} /><Spine book={book} pose="face" unit={0.62} /></Pictures><div><h2>{book.title}</h2><p>{book.authors.join(', ') || 'Unknown author'}</p></div></Top>
+      <Top><Pictures aria-hidden="true"><TurnBook book={book} unit={0.92} /></Pictures><div><h2>{book.title}</h2><p>{book.authors.join(', ') || 'Unknown author'}</p></div></Top>
       <Pair>
         <Label>Reading<Select aria-label={`Reading state for ${book.title}`} value={book.readingState} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => void run(() => onChange({ readingState: e.target.value as ReadingState }))}>
           <option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="want">Want to read</option><option value="dnf">Did not finish</option>

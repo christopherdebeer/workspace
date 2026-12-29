@@ -3,7 +3,7 @@ import * as React from 'react';
 import type { BookCopy, Edition, PhotoKind, PhotoRef } from '../../shared/types';
 
 /** Any copy that can stand on a shelf. */
-export type ShelvedBook = Edition & Pick<BookCopy, 'id'> & { photos?: Partial<Record<PhotoKind, PhotoRef>> };
+export type ShelvedBook = Edition & Pick<BookCopy, 'id'> & { photos?: Partial<Record<PhotoKind, PhotoRef>>; /** Only known for the reader's own. */ readingState?: BookCopy['readingState'] };
 
 export const hash = (text: string): number => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
@@ -16,6 +16,11 @@ export function sizeOf(book: ShelvedBook): { h: number; w: number } {
   const w = ratio ? h * ratio : book.pages ? book.pages * 0.062 + 2 : 16 + seed % 15;
   return { h, w: Math.min(90, Math.max(9, w)) };
 }
+
+/** How far back a book goes, which is how wide its cover is. */
+export const depthOf = (book: ShelvedBook): number => sizeOf(book).h * (book.photos?.cover?.ratio ?? 0.65);
+/** Boards or paper. Nobody tells us, so thick books and some others get boards. */
+export const isHardback = (book: ShelvedBook): boolean => sizeOf(book).h > 205 || hash(book.title) % 5 === 0;
 
 export interface Colours { back: string; text: string }
 const cloths: Colours[] = [
