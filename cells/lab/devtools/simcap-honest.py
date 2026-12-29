@@ -6,6 +6,7 @@
                                                                               sensor silent, and with pushes no model has practised on. A bet 17 judge is told today's magnets
   python3 devtools/simcap-honest.py pilot OUT_DIR MODEL.pt SEED ARMS [STEPS=300] [LR=3e-4]     goes on from a model, 24 half-minutes a step, for each arm in ARMS (such as AB) on the same hands:
                                                                               A as now, B motion sensor silent in half, C the honest world, D both, E rough wrists and no finger pushes
+  python3 devtools/simcap-honest.py half-minutes OUT.json TESTS MODEL.pt       the honest world only, half-minute by half-minute, motion sensor heard and silent, to say how sure a difference is (doubt)
   python3 devtools/simcap-honest.py report OUT.json LOOKS PILOT                                the plan's rules put to look-{b16,A..E}-{1,2}.json and look-judge.json in LOOKS, with the training curves from PILOT
 """
 import importlib.util, json, math, os, sys, time
@@ -24,6 +25,28 @@ def read(P, seed, start, worlds):
 
 def silent(x, who=None):
     q = torch.cat([x[..., :3], x[..., 3:9] * 0, x[..., 9:]], -1); return q if who is None else torch.where(who[:, None, None], q, x)
+
+def by_half_minute(net, where, at_once=24):
+    """in the honest world, with the motion sensor and with it silent: right and scored readings of every half-minute {hears: {test: [[right, scored]..]}}"""
+    r = {'heard': {}, 'silent': {}}; sees = net.inp[0].in_features
+    for name in ('daily', 'new', 'every', 'gestures'):
+        d = torch.load(f'{where}/{name}.pt', weights_only=False, mmap=True); ok = d['ok'][:, LATE:]
+        for hears, f in (('heard', lambda x: x), ('silent', silent)):
+            q = []
+            for a in range(0, len(ok), at_once):
+                with torch.no_grad(): e = ((net(told(f(d['X']['honest'][a:a + at_once].clone()), sees))[0] - d['bends'][a:a + at_once])[:, LATE:].abs() < .2).all(-1)
+                w = ok[a:a + at_once]; q += torch.stack([(e & w).sum(1), w.sum(1)], 1).tolist()
+            r[hears][name] = q
+    return r
+
+def doubt(a, b, n=2000, seed=0):
+    """a, b: {test: [seeds, half-minutes, 2]}, on the same half-minutes. The four-test average of a, and of a less b, each with where 95 % of redrawn half-minutes put it"""
+    g = np.random.default_rng(seed); A, B = [], []
+    for k in range(n + 1):
+        x = y = 0
+        for t in a: i = np.arange(a[t].shape[1]) if k == 0 else g.integers(0, a[t].shape[1], a[t].shape[1]); m = lambda q: (q[:, i, 0].sum(1) / q[:, i, 1].sum(1)).mean() * 25; x += m(a[t]); y += m(b[t])
+        A.append(x); B.append(x - y)
+    return [[round(float(v), 2) for v in (q[0], *np.percentile(q[1:], (2.5, 97.5)))] for q in (A, B)]
 
 def scenes(name, each, daily, new):
     """a choosing test's movements [each,T,19], when in its session each begins, its first wearers' seed, and (gestures) which readings are of a hand held still"""
@@ -101,4 +124,5 @@ if __name__ == '__main__':
     if what == 'tests': tests(a[0], a[1], a[2], *map(int, a[3:]))
     elif what == 'look': r = look(model(a[2]), a[1], a[3:]); json.dump(r, open(a[0], 'w')); print(os.path.basename(a[2]), {w: {k: v if k == 'average' else v[0] for k, v in q.items()} for w, q in r.items()})
     elif what == 'report': report(*a)
+    elif what == 'half-minutes': json.dump(by_half_minute(model(a[2]), a[1]), open(a[0], 'w'))
     elif what == 'pilot': pilot(a[0], a[1], int(a[2]), a[3], *(f(v) for f, v in zip((int, float), a[4:])))

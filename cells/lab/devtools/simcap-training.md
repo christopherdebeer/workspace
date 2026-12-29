@@ -142,3 +142,6 @@ A GPU can be very slow to read files on Modal's volume, about 11 MB/s. The 17 ru
 2. **Curves:** loss, error and score pass by pass, on trained and on new hands, back to the first pass from scratch (`simcap-review.py curves`).
 3. **If the loss changes,** log the old one as well, with the same parts on both sets of hands. Not in the trainer yet: `val_loss` leaves out the whole-hand part.
 4. **One change a run.**
+
+## Choosing what to practise on (since 29 December)
+The [training plan](/simcap/a/2026-12-29-training-plan-v1.md) has the questions and their rules. `simcap-honest.py tests` builds the four choosing tests, `pilot` goes on from a finished model for 300 small steps in several ways on the same hands (about 50 minutes on a processor), `look` and `half-minutes` score them, and `report` applies the written rules. `simcap-several.py` asks whether several possible hands would beat one. Movement recordings are not in the repository: `simcap-kinmus-export.py` and `simcap-tests.py ninapro` make them from the public archives.

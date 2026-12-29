@@ -96,4 +96,20 @@ Two models, about $2.40, asked for separately, with what passed. Prediction and 
 Only after that run: the same training with its ranges starting narrow and widening, against all at once. It needs full runs on both sides, so it costs as much again.
 
 ## Results
-Question 1 is running, free, since 17:23 GMT on 29 December.
+**Question 1: no way passes** ([note](/simcap/a/2026-12-29-honest-motion-sensor-v1.md)).
+- Bet 16 falls from 34 to 25 % in the honest world. Predicted: a fall of 5 points.
+- Honest practice gains 1.1 points there (2 needed), and loses 4.4 in the world of before (at most 2 allowed). The other two gain less.
+- Finger pushes are only a nuisance as long as they are not measured.
+- A model that learned to go without the motion sensor scores the same with it switched off.
+- So training keeps the motion sensor as it is, and question 2 is next.
+
+**One answer or several: not worth building yet** ([numbers](/simcap/a/2026-12-29-several-v1.json)).
+
+```chart
+{"type":"bars","title":"How often the right hand is among them","unit":"% of readings, average of four tests","series":["made to fit the reading","plain guesses"],"rows":[["the best one",26.5,23.6],["the best three",39.8,32.4],["the best five",46.9,39.4]],"note":"Honest world, 2880 readings, mean of two models. The model's own single answer is the best plain guess. The wearing is told exactly, so this is the best case."}
+```
+
+- **Three hands that fit lead plain guesses by 7 to 8 points.** 10 were needed to build it, and under 5 would have dropped it. Predicted: 4. It stays on the list.
+- **In six readings of ten the right hand is not among the best three,** even in this best case. So it is not only a matter of choosing between hands.
+- **Correcting the one answer gains 1 point** (5 needed). Making it fit the reading rarely makes it right.
+- **It is mostly imprecise, not hedging.** Its wrong answers do not fit the reading. They fit 20 to 30 % better than the same mistakes on other readings; I had predicted twice as well.
