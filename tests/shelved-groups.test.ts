@@ -291,3 +291,14 @@ it('offers every book, however many there are', async () => {
   expect((await call('bob', 'home')).browse).toHaveLength(206);
   expect(await call('bob', 'browse_available', { limit: 10 })).toMatchObject({ count: 10, total: 206 });
 }, 30000);
+
+describe('opening a book from the catalogues', () => {
+  it('starts its page once, and never rewrites one that exists', async () => {
+    const found = { title: 'Zuleika Dobson', authors: ['Max Beerbohm'], publishedDate: '1911' };
+    const { workId } = await call('bob', 'open_found', found);
+    expect(await call('ann', 'open_found', { ...found, publishedDate: '2000', coverUrl: 'https://evil.example/x.jpg' })).toEqual({ workId });
+    expect((await call('ann', 'get_book', { workId })).book.work).toMatchObject({ title: 'Zuleika Dobson', firstPublished: '1911' });
+    await call('bob', 'set_user_book', { workId, state: 'want' }); await call('ann', 'add_book', { isbn: '', ...found, availability: 'lend' });
+    expect((await call('bob', 'list_notifications')).notifications).toHaveLength(1);
+  });
+});

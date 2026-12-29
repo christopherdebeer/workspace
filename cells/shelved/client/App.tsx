@@ -1,7 +1,7 @@
 import * as React from 'react';
 import styled, { ThemeProvider } from '../shared/styled';
 import { GlobalStyle, theme } from '../shared/theme';
-import type { AddBookInput, Availability, AvailabilityNotification, BookCopy, DiscoverCopy, Edition, GroupView, HomeParts, HomeView, LoanView, PhotoKind, PublicBookView, PublicProfile, RatedBook, ShelfLayout, UserBook, UserBookState } from '../shared/types';
+import type { AddBookInput, Availability, AvailabilityNotification, BookCopy, DiscoverCopy, Edition, FoundBook, GroupView, HomeParts, HomeView, LoanView, PhotoKind, PublicBookView, PublicProfile, RatedBook, ShelfLayout, UserBook, UserBookState } from '../shared/types';
 import { Page, Panel, QuietButton, Shell } from '../shared/components/Layout';
 import { ShelfHeader } from '../shared/components/ShelfHeader';
 import { EmptyShelf } from '../shared/components/EmptyShelf';
@@ -21,6 +21,8 @@ import { hasUnread } from '../shared/loans';
 import { CanonicalBookSheet } from './components/CanonicalBookSheet';
 import { GroupsPage, JoinPage, Uninvited } from './components/Groups';
 import { ReaderPage } from './components/ReaderPage';
+import { FindBook } from './components/FindBook';
+import { ShowShelf } from './components/ShowShelf';
 import { ReadingPanel } from './components/ReadingPanel';
 import { completeLoginIfReturning, login, logout } from './lib/auth';
 import { act as callAct, read } from './lib/substrate';
@@ -233,6 +235,8 @@ export function App(): React.JSX.Element {
     const { edition } = await read<{ edition: Edition }>('@c15r/shelved.lookup_isbn', { isbn }).catch((err) => { throw new Error(explainFailure(err)); });
     if (edition.workId) await openCanonical(edition.workId);
   };
+  const searchBooks = async (query: string): Promise<FoundBook[]> => (await read<{ books: FoundBook[] }>('@c15r/shelved.search_books', { query }).catch((err) => { throw new Error(explainFailure(err)); })).books;
+  const openFound = async ({ title, authors, coverUrl, publishedDate }: FoundBook): Promise<void> => openCanonical((await act<{ workId: string }>('@c15r/shelved.open_found', { title, authors, coverUrl, publishedDate })).workId);
   /** Group changes decide what can be seen, so everything is asked for again. */
   const groupAction = (tool: string) => async (input: Record<string, string>): Promise<void> => { await act(`@c15r/shelved.${tool}`, input); await refresh(); };
   const join = async (code: string, name: string): Promise<void> => { await groupAction('join_group')({ code, displayName: name }); go('/groups'); };
@@ -317,7 +321,8 @@ export function App(): React.JSX.Element {
   const page = !ready ? <FirstPaintBody view={view} />
     : joining ? <JoinPage key={joining} code={joining} authed={authed} profile={profile} groups={groups} onSignIn={signInToJoin} onJoin={join} onOpen={() => go('/groups')} />
       : uninvited ? <Uninvited />
-        : view === 'discover' ? <Discover books={available} ratings={ratings} pending={authed && !loadedAccount && !accountError} grouped={groups.some((group) => group.members.length > 1) ? 'yes' : groups.length ? 'alone' : 'none'} authed={authed} onSignIn={signIn} onAdd={openCapture} onGroups={() => go('/groups')} onOpenBook={openBook} onViewReader={viewReader} onLookupIsbn={lookupIsbn} />
+        : view === 'discover' ? <Discover books={available} ratings={ratings} pending={authed && !loadedAccount && !accountError} grouped={groups.some((group) => group.members.length > 1) ? 'yes' : groups.length ? 'alone' : 'none'} authed={authed} onSignIn={signIn} onAdd={openCapture} onGroups={() => go('/groups')} onOpenBook={openBook} onViewReader={viewReader}
+            find={<FindBook mine={books} offered={available} rated={ratings} reading={userBooks} onOpenMine={(id) => { go('/shelf'); setEditing(id); }} onOpenBook={openBook} onOpenIsbn={lookupIsbn} onSearch={searchBooks} onOpenFound={openFound} />} shelf={<ShowShelf onSignIn={signIn} />} />
           : view === 'groups' && readerId ? <ReaderPage key={readerId} id={readerId} me={profile?.id} authed={authed} available={available} onBack={() => viewReader()} onSignIn={signInToJoin} onEditProfile={() => setSheet('profile')} onOpenBook={openBook} />
             : view === 'groups' ? <GroupsPage groups={groups} me={profile?.id} books={available} authed={authed} onSignIn={signInToJoin} onViewReader={viewReader} onCreate={(name) => groupAction('create_group')({ name })} onRename={(groupId, name) => groupAction('rename_group')({ groupId, name })} onRenew={(groupId) => groupAction('renew_invite')({ groupId })} onRemove={(groupId, profileId) => groupAction('remove_member')({ groupId, profileId })} onLeave={(groupId) => groupAction('leave_group')({ groupId })} />
               : shelf;

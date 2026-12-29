@@ -9,7 +9,7 @@ import { getShelves, saveShelves } from './lib/shelves';
 import { addBook, declineWaiting, getPhotos, listBooks, listBorrowRequests, listLoans, markLoanRead, removeBook, removePhoto, requestBook, sendLoanMessage, setDueDate, setPhoto, skipRating, updateBook, updateBorrowRequest } from './lib/store';
 import { cleanBook, toIsbn } from './shared/books';
 import { lookupIsbn, searchBooks } from './lib/isbn';
-import { browseFor, ensureProfile, getPublicBook, getReader, listNotifications, listUserBooks, markNotificationRead, rateBook, ratingsFor, setLoanEmails, setShowPhotos, setUserBook, showsPhotos, updateProfile, wantsLoanEmails } from './lib/social';
+import { browseFor, ensureProfile, ensureWork, getPublicBook, getReader, listNotifications, listUserBooks, markNotificationRead, rateBook, ratingsFor, setLoanEmails, setShowPhotos, setUserBook, showsPhotos, updateProfile, wantsLoanEmails } from './lib/social';
 import { createGroup, isReader, joinGroup, leaveGroup, listGroups, previewInvite, removeMember, renameGroup, renewInvite } from './lib/groups';
 import { notifyOther } from './lib/notify';
 
@@ -88,6 +88,7 @@ const TOOLS = [
   { name: 'set_due_date', kind: 'act', description: 'Owner only: set the day a lent book should come back (YYYY-MM-DD), or clear it with an empty string.', inputSchema: { type: 'object', properties: { requestId: { type: 'string' }, dueAt: { type: 'string' } }, required: ['requestId', 'dueAt'] } },
   { name: 'set_loan_emails', kind: 'act', description: 'Turn emails about the caller’s own loans on or off. They go to the verified email on their parc.land account.', inputSchema: { type: 'object', properties: { enabled: { type: 'boolean' } }, required: ['enabled'] } },
   { name: 'update_profile', kind: 'act', description: 'Update the caller’s profile, which people in their groups see. Fields left out are kept; an empty one is cleared. Their handle is their parc.land username and cannot be changed.', inputSchema: { type: 'object', properties: { displayName: { type: 'string' }, bio: { type: 'string' }, location: { type: 'string' }, favouriteGenres: { type: 'array', items: { type: 'string' } } } } },
+  { name: 'open_found', kind: 'act', description: 'Open one of search_books’ results: gives its workId, for get_book, set_user_book or rate_book, starting the book’s page if nobody has yet. A page that exists is never changed.', inputSchema: { type: 'object', properties: { title: { type: 'string' }, authors: { type: 'array', items: { type: 'string' } }, coverUrl: { type: 'string' }, publishedDate: { type: 'string' } }, required: ['title'] } },
   { name: 'set_user_book', kind: 'act', description: 'Set where the caller is with a book: unread, want, reading, read, or DNF. One state per book, shown on every copy they own; wanting also watches for availability.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, state: { type: 'string', enum: readingStates } }, required: ['workId', 'state'] } },
   { name: 'list_ratings', kind: 'read', description: 'Books people in the caller’s groups have read and rated out of five, best first, with who gave what. Nobody need be offering them.', inputSchema: { type: 'object', properties: {} } },
   { name: 'rate_book', kind: 'act', description: 'Rate a book the caller has read, 1 to 5, or 0 to take the rating back. Marks it read. People in the caller’s groups see the rating.', inputSchema: { type: 'object', properties: { workId: { type: 'string' }, rating: { type: 'integer', minimum: 0, maximum: 5 } }, required: ['workId', 'rating'] } },
@@ -154,6 +155,7 @@ async function tool(name: string, caller: string, args: Args): Promise<unknown> 
   if (name === 'list_notifications') return { notifications: await listNotifications(caller) };
   if (name === 'lookup_isbn') return { edition: await lookupIsbn(args.isbn) };
   if (name === 'search_books') return { books: await searchBooks(args.query) };
+  if (name === 'open_found') { const { title, authors = [], coverUrl, publishedDate } = cleanBook(args); if (!title) throw new Error('title is required'); return { workId: (await ensureWork({ isbn: '', title, authors, coverUrl, publishedDate })).id }; }
   if (name === 'add_book') return { copy: await addBook(caller, validAdd(args)) };
   if (name === 'update_copy') {
     const id = typeof args.id === 'string' ? args.id : '';

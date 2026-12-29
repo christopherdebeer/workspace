@@ -40,7 +40,6 @@ export function viewForPath(pathname: string): ShelvedView {
 }
 
 const noop = (): void => undefined;
-const noopAsync = async (): Promise<void> => undefined;
 
 /**
  * The part inside the app frame. Split out because `App` renders its own
@@ -60,7 +59,7 @@ export function FirstPaintBody({ view }: { view: ShelvedView }): React.JSX.Eleme
   }
   // Groups are private, so there is nothing to draw of them until we know who
   // is looking; the front page's frame says the same thing for both.
-  return <Discover books={[]} ratings={[]} grouped="none" authed={false} pending onSignIn={noop} onAdd={noop} onGroups={noop} onOpenBook={noop} onViewReader={noop} onLookupIsbn={noopAsync} />;
+  return <Discover books={[]} ratings={[]} grouped="none" authed={false} pending onSignIn={noop} onAdd={noop} onGroups={noop} onOpenBook={noop} onViewReader={noop} />;
 }
 
 /** The whole page as the server sends it. Must match `App`'s first render. */
