@@ -85,6 +85,13 @@ Its rules, written before it ran (`simcap-several.py`; both bet 16 models, the f
 ## Question 2: movements a person would make
 - **Set the dials of the rules** (pace, how often fingers rest, rest part-way, move together, share bend between joints) so that a small network can no longer tell our clips from the choosing people's. No recording is trained on; only the dials are set.
 - **Pilot:** those rules against today's, in the first third. **Pass:** 2 points on the two people tests, in both models, and at most 2 lost on the other two.
+- **Made exact on 29 December, after a first look at how the two differ, before any dial was moved:**
+  - **Dials are set on half of the choosing people, and judged on the other half** (every second person of each set: 8 and 5 people each). Otherwise the pilot would be marked on what set it.
+  - **New rules are allowed where a dial is missing.** Three are, already: neighbouring fingers hang together like a chain, larger moves take longer, and neighbours share a bend between their two joints alike. They stay rules: a page of numbers, no stored movement, and no recording trained on.
+  - **The small network** sees 8 seconds of the knuckles and middle joints of four fingers and the thumb's root. (The gloves measure no fingertip joint, and their spread and thumb are only indicative.) It learns on the first half's people and is asked about the other half's. At most three rounds of changing rules, each checked inside the first half only; the other half once, at the end.
+  - *Predicted:* it tells today's movements from a person's 95 % of the time, the new ones 75 %. For half of the people against the other half, 55 %. (50 % is guessing.)
+  - **Pilot as in question 1:** both bet 16 models, 300 small steps, the new movements in the first third against today's there; the other two thirds are the same hands. Honest world. **Pass:** the average of the two people tests, on the other half's people, up by 2 points in both models, and neither of the other two tests down by more than 2 on the mean of the models.
+  - *Predicted:* daily activities +2, new movements +3, every hand and gestures −1 each.
 
 ## Question 3: the mix
 - **Three shares of movements like a person's:** a third, half, two thirds; the rest split between every hand and deliberate hands. **Pick** the best average of the four tests, if it beats a third by 1 point in both models.
