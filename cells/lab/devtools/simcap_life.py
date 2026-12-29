@@ -10,18 +10,19 @@ Every size is in bend (0 straight, 1 curled), every time in seconds.
 import torch
 import simcap_live as L
 
+# set on 29 December 2026 on half of the choosing people (fit, seed 3, 200 rounds)
 DIALS = dict(
-    home=(.25, .75), reach=(.15, .4), back=.3,                        # the resting hand; how far poses lie from it; how often the next pose is home again
-    pace=(.25, .8), stretch=.5, vary=.35,                             # seconds a move of .3 takes; how much longer larger ones take (0 not at all, 1 in proportion); how uneven that is
-    again=(.1, .7),                                                   # how often the next pose is the one before last: open, grasp, open, the same grasp
-    stay=(.2, .7), long=(.6, 3.), short=.1,                           # how often a pose is held; for how long; the pause otherwise
-    step0=(.08, .06, .07), lag=.08,                                   # neighbours' own offset (index from middle, ring from middle, little from ring); index straighter by
-    close=(-.15, 0., .1), gain=(.15, .1, .1),                         # each closes this much less or more than its neighbour, on average; and from person to person
-    step=(.08, .05, .05), own=(.08, .04, .05), alone=(.08, .02, .05), # neighbours part as the hand moves; in their own time; how often a finger really goes alone
-    loose=.4,                                                         # how much looser some people's fingers are than others' (all sizes of the line above, the share's and the thumb's)
-    share0=.06, share0own=.04, tilt=-.07, share=.12, shareown=.05, sharebend=.1,     # knuckle less middle joint, half of it: a person's own, and each finger's; on average; as the hand moves; each finger's own; the more bent
-    rest=.45, thumb0=.12, tie=(0., .5), thumb=.15, thumbown=.12, laid=.1,            # the thumb's resting place, and from person to person; how far it follows; as the hand moves; in its own time; how often it is laid across the fingers
-    settle=.06, wander=.012)                                          # how much of a move comes late, over the next second or two; and a held hand is never quite still
+    home=(.401, .601), reach=(.224, .419), back=.326,                        # the resting hand; how far poses lie from it; how often the next pose is home again
+    pace=(.216, 1.059), stretch=.723, vary=.198,                             # seconds a move of .3 takes; how much longer larger ones take (0 not at all, 1 in proportion); how uneven that is
+    again=(.056, .703),                                                   # how often the next pose is the one before last: open, grasp, open, the same grasp
+    stay=(.142, .527), long=(.608, 8.951), short=.324,                           # how often a pose is held; for how long; the pause otherwise
+    step0=(.022, .036, .085), lag=.116,                                   # neighbours' own offset (index from middle, ring from middle, little from ring); index straighter by
+    close=(-.188, .005, -.082), gain=(.135, .109, .243),                         # each closes this much less or more than its neighbour, on average; and from person to person
+    step=(.036, .046, .035), own=(.014, .015, .01), alone=(.07, .029, .013), # neighbours part as the hand moves; in their own time; how often a finger really goes alone
+    loose=.248,                                                         # how much looser some people's fingers are than others' (all sizes of the line above, the share's and the thumb's)
+    share0=.113, share0own=.095, tilt=-.081, share=.139, shareown=.039, sharebend=.136,     # knuckle less middle joint, half of it: a person's own, and each finger's; on average; as the hand moves; each finger's own; the more bent
+    rest=.441, thumb0=.076, tie=(.001, .456), thumb=.184, thumbown=.106, laid=.1,            # the thumb's resting place, and from person to person; how far it follows; as the hand moves; in its own time; how often it is laid across the fingers
+    settle=.087, wander=.008)                                          # how much of a move comes late, over the next second or two; and a held hand is never quite still
 
 def glide(v, d, h, T, g):
     """[n,c,T] from pose to pose v [n,c,K+1]: least-jerk moves lasting d, pauses h [n,c,K], begun at a random moment"""
