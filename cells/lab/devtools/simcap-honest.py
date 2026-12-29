@@ -2,7 +2,7 @@
 
   python3 devtools/simcap-honest.py tests OUT DAILY.f32 NEW.f32 [EACH=288]     the four choosing tests, each half-minute read in two worlds: as we have simulated it, and an honest one
                                                                               (simcap_live.HONEST: wrists as rough as real ones, finger pushes as uncertain as they are to us)
-  python3 devtools/simcap-honest.py look OUT.json TESTS MODEL.pt               a model on them: % of readings after 11 seconds with all five fingers within .2, in both worlds, with the motion
+  python3 devtools/simcap-honest.py look OUT.json TESTS MODEL.pt [WORLD..]           a model on them: % of readings after 11 seconds with all five fingers within .2, in both worlds, with the motion
                                                                               sensor silent, and with pushes no model has practised on. A bet 17 judge is told today's magnets
   python3 devtools/simcap-honest.py pilot OUT_DIR MODEL.pt SEED ARMS [STEPS=300] [LR=3e-4]     goes on from a model, 24 half-minutes a step, for each arm in ARMS (such as AB) on the same hands:
                                                                               A as now, B motion sensor silent in half, C the honest world, D both, E rough wrists and no finger pushes
@@ -45,11 +45,12 @@ def told(x, sees):
     """a judge also sees the field on a squeezed scale and which magnets there are: today's"""
     return x if sees == 10 else torch.cat([x, torch.asinh(x[..., :3] * 100 / 30) / 2, torch.tensor([0., 0, 1] * 5).expand(*x.shape[:2], 15)], -1)
 
-def look(net, where, at_once=24):
+def look(net, where, only=None, at_once=24):
     r = {}; sees = net.inp[0].in_features
     for name in ('daily', 'new', 'every', 'gestures'):
         d = torch.load(f'{where}/{name}.pt', weights_only=False, mmap=True); ok = d['ok'][:, LATE:]; n = int(ok.sum())
         for world, X, f in [*((w, w, None) for w in WORLDS), ('silent', 'now', silent)]:
+            if only and world not in only: continue
             hit = torch.zeros(6)
             for a in range(0, len(ok), at_once):
                 x = d['X'][X][a:a + at_once].clone(); x = x if f is None else f(x)
@@ -98,6 +99,6 @@ def report(out, looks, pilots):
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]; torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', 1)))
     if what == 'tests': tests(a[0], a[1], a[2], *map(int, a[3:]))
-    elif what == 'look': r = look(model(a[2]), a[1]); json.dump(r, open(a[0], 'w')); print(os.path.basename(a[2]), {w: {k: v if k == 'average' else v[0] for k, v in q.items()} for w, q in r.items()})
+    elif what == 'look': r = look(model(a[2]), a[1], a[3:]); json.dump(r, open(a[0], 'w')); print(os.path.basename(a[2]), {w: {k: v if k == 'average' else v[0] for k, v in q.items()} for w, q in r.items()})
     elif what == 'report': report(*a)
     elif what == 'pilot': pilot(a[0], a[1], int(a[2]), a[3], *(f(v) for f, v in zip((int, float), a[4:])))
