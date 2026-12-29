@@ -5,6 +5,7 @@
 
 Job: {"name", "from": "<job>/<arm>/full-16.pt" ({seed} is filled in; found under MODELS_DIR), "seeds", "passes", "steps": steps a pass, "batch", "lr", "warm": share of the run
       spent raising the rate, "kinds": simcap_live.KINDS to take turns, "make": half-minutes made at once, "limit": seconds, "val": sessions of each kind}
+With "magnets" (and "reuse") in the job the model is also told which magnets it reads, and half of the time does without the motion sensor: simcap-judge.py.
 Network and loss are bet 15's (bend + half shape + .3 steadiness + 15 whole hand), from simcap-live-pilot.py. After 60 steps the run works out how long it would take, and stops itself
 if that is over the limit. No hand is seen twice, so the training score is a score on new hands. The validation set is made once on the processor from its own seed and kept beside
 the models: its curves never move because the hands did. The model is the last pass: nothing is picked by a score.
@@ -16,6 +17,7 @@ import torch, torch.nn as nn
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, HERE); import simcap_live as L
 spec = importlib.util.spec_from_file_location('pilot', f'{HERE}/simcap-live-pilot.py'); B15 = importlib.util.module_from_spec(spec); spec.loader.exec_module(B15)
 
+def judge(): s = importlib.util.spec_from_file_location('judge', f'{HERE}/simcap-judge.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 def put(obj, path): os.makedirs(os.path.dirname(path), exist_ok=True); torch.save(obj, path + '.tmp'); os.replace(path + '.tmp', path)      # never half a file
 def cpu(state): return {k: v.detach().cpu().clone() for k, v in state.items()}
 
@@ -31,35 +33,37 @@ def validation(path, kinds, n):
     if os.path.exists(path): return torch.load(path, map_location='cpu', weights_only=False)
     g = torch.Generator().manual_seed(77); P = torch.cat([L.KINDS[k](n, 1500, g) for k in kinds]); w = L.wearings(len(P), g); X, Y, V = L.render(L.reach(P, w), w, g); V = V.float(); V[:, :25] = 0; d = dict(X=X, Y=Y, V=V, kind=[k for k in kinds for _ in range(n)]); put(d, path); return d
 
-def check(net, val, stats, dev, at_once=40):
+def check(net, val, stats, dev, at_once=40, scale=B15.SCALE):
     """the loss and its parts on the validation set, and all five fingers right by kind"""
     rows, right, all_ = [], {}, {}
     with torch.no_grad():
         for a in range(0, len(val['X']), at_once):
-            x, y, v = (val[k][a:a + at_once].to(dev) for k in 'XYV'); x = x / B15.SCALE.to(dev); l, part = B15.loss(net, x, y, v, stats); rows.append((len(x), dict(loss=float(l), **part)))
+            x, y, v = (val[k][a:a + at_once].to(dev) for k in 'XYV'); x = x / scale.to(dev); l, part = B15.loss(net, x, y, v, stats); rows.append((len(x), dict(loss=float(l), **part)))
             ok = ((net(x)[0] - y[..., :5]).abs().amax(-1) < .2) & (v > 0)
             for i, k in enumerate(val['kind'][a:a + at_once]): right[k] = right.get(k, 0) + int(ok[i].sum()); all_[k] = all_.get(k, 0) + int((v[i] > 0).sum())
     n = sum(m for m, _ in rows); return {**{k: round(sum(m * r[k] for m, r in rows) / n, 4) for k in rows[0][1]}, 'by_kind': {k: round(right[k] / all_[k], 4) for k in right}}
 
 def train(job, seed, out, models, dev):
     arm = f'aligned-1s-seed{seed}'; keep = f"{models}/{job['name']}/{arm}"; t0 = time.time(); steps, passes, B = job['steps'], job['passes'], job['batch']; make = job.get('make', B); assert make % B == 0 and B % (2 * len(job['kinds'])) == 0
-    src = torch.load(f"{models}/{job['from']}".replace('{seed}', str(seed)), map_location='cpu', weights_only=False); net = B15.Net(src['state']['gru.weight_hh_l0'].shape[1]).to(dev); net.load_state_dict(src['state']); stats = [torch.tensor(q, dtype=torch.float32, device=dev) for q in src['stats']]
+    src = torch.load(f"{models}/{job['from']}".replace('{seed}', str(seed)), map_location='cpu', weights_only=False); J = judge() if job.get('magnets') else None
+    if J: src['state'] = J.widen(src['state']); src['opt']['state'] = J.widen_opt(src['opt']['state'])
+    net = B15.Net(src['state']['gru.weight_hh_l0'].shape[1], src['state']['inp.0.weight'].shape[1]).to(dev); net.load_state_dict(src['state']); stats = [torch.tensor(q, dtype=torch.float32, device=dev) for q in src['stats']]
     opt = torch.optim.AdamW(net.parameters(), job['lr'], weight_decay=1e-4); sched = torch.optim.lr_scheduler.OneCycleLR(opt, job['lr'], total_steps=steps * passes, pct_start=job['warm'])
     if 'opt' in src: opt.load_state_dict(dict(state=src['opt']['state'], param_groups=opt.state_dict()['param_groups']))                          # its averages, this run's schedule
-    g = torch.Generator(dev).manual_seed(10 ** 6 + seed); val = validation(f"{models}/{job['name']}/val-{'-'.join(job['kinds'])}-{job['val']}.pt", job['kinds'], job['val']); log, first = [], 0; save = lambda f: json.dump(dict(job=job, seed=seed, log=log, seconds=round(time.time() - t0)), open(f, 'w'))
+    g = torch.Generator(dev).manual_seed(10 ** 6 + seed); val = (J.validation if J else validation)(f"{models}/{job['name']}/val-{'-'.join(job['kinds'])}-{job['val']}.pt", job['kinds'], job['val'], *([job['magnets']] if J else [])); look = lambda: check(net, val, stats, dev, scale=torch.ones(1) if J else B15.SCALE); fresh = lambda: J.supply(B, make, job['kinds'], g, dev, job['magnets'], job.get('reuse', 1)) if J else supply(B, make, job['kinds'], g, dev); log, first = [], 0; save = lambda f: json.dump(dict(job=job, seed=seed, log=log, seconds=round(time.time() - t0)), open(f, 'w'))
     if os.path.exists(f'{keep}/last.pt'):
         c = torch.load(f'{keep}/last.pt', map_location='cpu', weights_only=False); assert c['job'] == job, f'{keep} holds another run'; net.load_state_dict(c['state']); opt.load_state_dict(c['opt']); sched.load_state_dict(c['sched']); g.set_state(c['rng']); log, first = c['log'], c['pass']; print('going on after pass', first, flush=True)
-    else: log.append({'pass': 0, 'val': check(net, val, stats, dev)}); print(log[-1], flush=True)
+    else: log.append({'pass': 0, 'val': look()}); print(log[-1], flush=True)
     os.makedirs(out, exist_ok=True); more = None; began = time.time(); done = 0
     for p in range(first, passes):
-        t = time.time(); parts, norms, lost = {}, [], 0.; more = supply(B, make, job['kinds'], g, dev)
+        t = time.time(); parts, norms, lost = {}, [], 0.; more = fresh()
         for k in range(steps):
             x, y, v = next(more); l, part = B15.loss(net, x, y, v, stats, numbers=False); opt.zero_grad(); l.backward(); n = nn.utils.clip_grad_norm_(net.parameters(), 1.).detach(); opt.step(); sched.step(); norms.append(n); done += 1
             for a, b in dict(part, loss=l.detach()).items(): parts[a] = parts.get(a, 0) + b
             if done == 60:
                 float(l.detach()); need = (time.time() - began) / 60 * steps * (passes - first); print(f'pace: {(time.time() - began) / 60:.3f} s a step, {need:.0f} s in all, limit {job["limit"]}', flush=True)
                 if need > job['limit']: raise SystemExit(f'too slow: {need:.0f} s, over the limit of {job["limit"]}')
-        q = torch.stack(norms).float().cpu(); row = {'pass': p + 1, 'train': {a: round(float(b) / steps, 4) for a, b in parts.items()}, 'val': check(net, val, stats, dev), 'grad_norm': [round(float(i), 3) for i in torch.quantile(q, torch.tensor([.5, .9, 1.]))], 'clipped': round(float((q > 1).float().mean()), 3), 'lr': sched.get_last_lr()[0], 'seconds': round(time.time() - t, 1)}
+        q = torch.stack(norms).float().cpu(); row = {'pass': p + 1, 'train': {a: round(float(b) / steps, 4) for a, b in parts.items()}, 'val': look(), 'grad_norm': [round(float(i), 3) for i in torch.quantile(q, torch.tensor([.5, .9, 1.]))], 'clipped': round(float((q > 1).float().mean()), 3), 'lr': sched.get_last_lr()[0], 'seconds': round(time.time() - t, 1)}
         assert all(torch.isfinite(torch.tensor(b)) for b in row['train'].values()), row
         log.append(row); print(row, flush=True); st = cpu(net.state_dict()); full = dict(state=st, stats=src['stats'], opt=opt.state_dict(), sched=sched.state_dict(), rng=g.get_state(), log=log, job=job); full['pass'] = p + 1
         put(dict(state=st, stats=src['stats'], log=row), f'{keep}/pass-{p + 1:02d}.pt'); put(full, f'{keep}/last.pt')

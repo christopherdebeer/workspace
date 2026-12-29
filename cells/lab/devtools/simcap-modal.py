@@ -5,6 +5,7 @@ modal run devtools/simcap-modal.py --job devtools/simcap-jobs/current.json --out
 Credentials: `modal token set` on a Mac, or MODAL_TOKEN_ID / MODAL_TOKEN_SECRET (the simcap-train workflow). Never in the
 repo. Every function has a time limit and no retries, so a stuck run stops by itself.
 A job with "live" makes its hands as it trains (simcap-live-train.py): no data is made or moved, one GPU per model. "live": "pace" only times it, on two kinds of GPU.
+With "slide" in the job, the best magnets are looked for with each finished model (simcap-judge.py); "live": "slide" does only that, with models already there.
 """
 import importlib.util, json, os, pathlib, shutil, time
 import modal
@@ -54,7 +55,7 @@ def train(job, pol, sensors, seed, key, files, size):          # memory: .68 MB 
     finally: vol.commit(); shutil.rmtree(f'/tmp/data/{key}', ignore_errors=True)
     return row, {p.name: p.read_bytes() for p in pathlib.Path(o).iterdir() if p.suffix in ('.json', '.pt')}
 
-LIVE = [LAB / 'devtools' / f for f in ('simcap_live.py', 'simcap-live-pilot.py', 'simcap-live-train.py', 'simcap-tests.py')]
+LIVE = [LAB / 'devtools' / f for f in ('simcap_live.py', 'simcap-live-pilot.py', 'simcap-live-train.py', 'simcap-tests.py', 'simcap-judge.py', 'simcap-magnets.py', 'simcap_signal.py')]
 def live_code(image):
     image = image.add_local_file(LAB / 'client/simcap/seat-maps.mjs', '/lab/client/simcap/seat-maps.mjs')
     for f in LIVE: image = image.add_local_file(f, f'/lab/devtools/{f.name}')
@@ -82,7 +83,16 @@ def train_live(job, seed):
     finally: vol.commit()
     return row, {p.name: p.read_bytes() for p in pathlib.Path(o).iterdir()}
 
+@app.function(**small, gpu='A10', timeout=900, max_containers=1)
+def slide_live(job, seed):
+    vol.reload(); return trainer().judge().search(job, seed, '/data/models', 'cuda')
+
+def slid(j, d):
+    """after the training: the best magnets by each model. A failure here loses nothing, the models are on the volume"""
+    for s in j['seeds']: r = slide_live.remote(j, s); (d / f'slide-seed{s}.json').write_text(json.dumps(r)); print('slid', s, r['seconds'], 's', r['check'], flush=True)
+
 def live(j, d):
+    if j['live'] == 'slide': return slid(j, d)
     if j['live'] == 'pace':
         rows = {}
         for card, f in (('L4', pace_l4), ('A10', pace_a10)):
@@ -95,6 +105,7 @@ def live(j, d):
         for n, b in files.items(): (d / n).write_bytes(b)
         (d / 'summary.json').write_text(json.dumps(dict(job=j, gpu='A10', arms=rows), indent=1))
     if failed: raise SystemExit(f'{failed} model(s) failed; the others are saved, and what a failed one had finished is on the volume')
+    if j.get('slide'): slid(j, d)
 
 @app.local_entrypoint()
 def main(job: str, out: str = 'simcap-out'):

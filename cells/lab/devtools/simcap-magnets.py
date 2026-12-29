@@ -22,13 +22,13 @@ out = lambda *k: torch.tensor([[0., 0, v] for v in k]); SETS = {'as built': out(
 # ---- the library ----
 def shares(P, w, g=None, start=None):
     """each magnet's share of the raw reading [B,T,5,3,3] (what a whole disc adds, pointing across, along and out of its finger), everything else in it, and simcap_live.render's inputs and targets"""
-    B, T_, _ = P.shape; X, Y, ok = L.render(P, {**w, 'stalls': w['stalls'] * 0}, g, start); s = torch.arange(T_, dtype=P.dtype)[None] / L.HZ + (0 if start is None else start[:, None]); s = s.expand(B, T_)
-    turned, shift = S.nudged(P, w); site = L.mv(turned, (w['site'] - w['centre'])[:, None].expand(B, T_, 3)) + w['centre'][:, None] + shift; turn = w['gain'][:, None, :, None] * (torch.tensor(L.STEEL, dtype=P.dtype) @ (w['D'][:, None] @ turned.transpose(-1, -2)))
+    B, T_, _ = P.shape; X, Y, ok = L.render(P, {**w, 'stalls': w['stalls'] * 0}, g, start); s = torch.arange(T_, device=P.device, dtype=P.dtype)[None] / L.HZ + (0 if start is None else start[:, None]); s = s.expand(B, T_)
+    turned, shift = S.nudged(P, w); site = L.mv(turned, (w['site'] - w['centre'])[:, None].expand(B, T_, 3)) + w['centre'][:, None] + shift; turn = w['gain'][:, None, :, None] * (torch.tensor(L.STEEL, device=P.device, dtype=P.dtype) @ (w['D'][:, None] @ turned.transpose(-1, -2)))
     c, ax, lat = L.rings(P, w, w['slide'][:, None] + w['creep'][:, None] * (s[..., None] / 60))[2]; frame = torch.stack([lat, L.cross(ax, lat), ax], -1); d = L.mv(frame.transpose(-1, -2), site[..., None, :] - c)[..., None, :] - L.nodes(P.dtype, P.device); i2 = 1 / (d * d).sum(-1); i3 = i2 * i2.sqrt()
-    G = 3 * torch.einsum('...ni,...nj,...n->...ij', d, d, i3 * i2) - i3.sum(-1)[..., None, None] * torch.eye(3, dtype=P.dtype); A = turn[:, :, None] @ frame @ G * (.1 * L.MOMENT / d.shape[-2])
+    G = 3 * torch.einsum('...ni,...nj,...n->...ij', d, d, i3 * i2) - i3.sum(-1)[..., None, None] * torch.eye(3, device=P.device, dtype=P.dtype); A = turn[:, :, None] @ frame @ G * (.1 * L.MOMENT / d.shape[-2])
     F = L.mv(L.wrist(w, s), w['earth'][:, None] + w['metal'][:, None] + w['wander'][:, None, None] * L.drift(B, T_, 3, 5, g, P)); rest = L.mv(turn, F) + w['offset'][:, None]
-    held = torch.where(ok, torch.arange(T_)[None].expand(B, T_), torch.zeros_like(ok, dtype=torch.long)).cummax(1).values; A = A.gather(1, held[..., None, None, None].expand_as(A))                                        # a magnet too close for any field model: the last reading stays, and is not scored
-    return dict(share=A, rest=rest, imu=X[..., 3:9] / torch.tensor([100.] * 3 + [9.81] * 3), bends=Y[..., :5], ok=ok, fix=w['fix'])
+    held = L.held_back(~ok); A = A.gather(1, held[..., None, None, None].expand_as(A))                                        # a magnet too close for any field model: the last reading stays, and is not scored
+    return dict(share=A, rest=rest, imu=X[..., 3:9] / torch.tensor([100.] * 3 + [9.81] * 3, device=P.device), bends=Y[..., :5], targets=Y, ok=ok, fix=w['fix'])
 
 def gestures(n, g):
     """the 19 named gestures in turn, each session in its own order, held 1 to 2 s, a little different every time"""
@@ -66,8 +66,8 @@ class Library:
 
 def any_set(B, g):
     """random magnets [B,5,3]: each from a twentieth of today's disc to a whole one; a tenth of the sets as built, in half of the others all point in or out of the finger"""
-    r = lambda *s: torch.rand(*s, generator=g); way = torch.randn(B, 5, 3, generator=g); way = way / way.norm(dim=-1, keepdim=True); axis = torch.zeros(B, 5, 3); axis[..., 2] = torch.where(r(B, 5) < .8, 1., -1.); m = .05 * 20 ** r(B, 5, 1) * torch.where(r(B, 1, 1) < .5, axis, way)
-    return torch.where(r(B, 1, 1) < .1, SETS['as built'], m)
+    r = lambda *s: torch.rand(*s, generator=g, device=g.device); way = torch.randn(B, 5, 3, generator=g, device=g.device); way = way / way.norm(dim=-1, keepdim=True); axis = torch.zeros(B, 5, 3, device=g.device); axis[..., 2] = torch.where(r(B, 5) < .8, 1., -1.); m = .05 * 20 ** r(B, 5, 1) * torch.where(r(B, 1, 1) < .5, axis, way)
+    return torch.where(r(B, 1, 1) < .1, SETS['as built'].to(m), m)
 
 def inputs(parts, m, g, told=False):
     """what the model sees with magnets m [5,3] or [B,5,3]: the field on a squeezed scale (the magnets differ tenfold from set to set), gyro and accelerometer, whether an axis is off the scale, and, if told, the magnets"""

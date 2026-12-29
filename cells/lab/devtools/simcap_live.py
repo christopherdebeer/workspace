@@ -175,6 +175,16 @@ def wrist(w, t):
     two = 2 * math.pi; e = lambda k: w[k][:, None]; att = e('wrist_bias') + e('wrist_amp') * (two * e('wrist_f') * t[..., None] + e('wrist_phase')).sin(); s = (two * e('gait_f') * t + e('gait_phase')).sin(); att = att + e('gait_amp') * s[..., None]
     att = torch.cat([att[..., :1] + (e('turn_amp') * (two * e('turn_f') * t + e('gait_phase')).sin())[..., None], att[..., 1:]], -1); return rotation(*att.unbind(-1))
 
+def held_back(lost):
+    """for every reading, the last one before it that was not lost [B,T]"""
+    return torch.where(lost, torch.zeros_like(lost, dtype=torch.long), torch.arange(lost.shape[1], device=lost.device)[None].expand_as(lost)).cummax(1).values
+
+def stalled(X, share, g=None):
+    """the stream stalls: the last sample repeats for 2 to 4 frames (a stall may begin inside another here, which built.mjs does not allow). share [B,1]: how often one begins"""
+    r = torch.rand(*X.shape[:2], 2, generator=g, device=X.device, dtype=X.dtype); n = torch.where(r[..., 0] < share, 2 + (3 * r[..., 1]).floor(), torch.zeros_like(r[..., 0])); n[:, 0] = 0; lost = n > 0
+    for k in (1, 2, 3): lost[:, k:] |= n[:, :-k] > k
+    return X.gather(1, held_back(lost)[..., None].expand_as(X))
+
 def render(P, w, g=None, start=None):
     """start [B]: seconds since each device was put on, when P is not a session's beginning (the rings have crept and the gyro has wandered by then)"""
     B, T, _ = P.shape; t = torch.arange(T, device=P.device, dtype=P.dtype)[None] / HZ; t = t if start is None else t + start[:, None]; e = lambda k: w[k][:, None]; rand = lambda *s: torch.randn(*s, generator=g, device=P.device, dtype=P.dtype)
@@ -191,14 +201,10 @@ def render(P, w, g=None, start=None):
     # the magnets, Earth and metal, through the puck's steel cell and the sensor
     slide = e('slide') + e('creep') * (t[..., None] / 60); thumb, pts, rg = rings(P, w, slide); gap = torch.stack([(s_[..., None, :] - rg[0]).norm(dim=-1).amin(-1) for s_ in sites]).amin(0); near = gap < .007
     F = field(rg, sites[0]); F = torch.where(near[..., None], field(rg, sites[0], point=True), F); F = F + mv(R, e('earth') + e('metal') + e('wander')[..., None] * drift(B, T, 3, 5, g, P))
-    keep = lambda lost: torch.where(lost, torch.zeros_like(lost, dtype=torch.long), torch.arange(T, device=P.device)[None].expand(B, T)).cummax(1).values
-    F = F.gather(1, keep(gap <= .00601)[..., None].expand(B, T, 3))                    # closer than any field model holds: the last reading stays, not scored
+    F = F.gather(1, held_back(gap <= .00601)[..., None].expand(B, T, 3))                    # closer than any field model holds: the last reading stays, not scored
     raw = mv(torch.tensor(STEEL, device=P.device, dtype=P.dtype), mv(D, F)) * e('gain') + e('offset'); n = ((raw + e('noise')[..., None] * rand(B, T, 3)) / COUNT).round(); rail = ((n <= -32768) | (n >= 32767)).any(-1, keepdim=True)
     X = torch.cat([mv(w['fix'][:, None], COUNT * n.clamp(-32768, 32767)), gyro, accel, rail.to(P.dtype)], -1)
-    # the stream stalls: the last sample repeats for 2 to 4 frames (a stall may begin inside another here, which built.mjs does not allow)
-    r = torch.rand(B, T, 2, generator=g, device=P.device, dtype=P.dtype); n = torch.where(r[..., 0] < e('stalls'), 2 + (3 * r[..., 1]).floor(), torch.zeros_like(r[..., 0])); n[:, 0] = 0; lost = n > 0
-    for k in (1, 2, 3): lost[:, k:] |= n[:, :-k] > k
-    X = X.gather(1, keep(lost)[..., None].expand(B, T, 10)); tips = torch.cat([thumb[..., -1:, :], pts[..., -1, :]], 2) * 1000; return X, torch.cat([bends(P), P, tips.flatten(-2)], -1), ~near
+    X = stalled(X, e('stalls'), g); tips = torch.cat([thumb[..., -1:, :], pts[..., -1, :]], 2) * 1000; return X, torch.cat([bends(P), P, tips.flatten(-2)], -1), ~near
 
 # ---- movement: overlapping rules, each with its own timing ------------------------------------------------------------------------------------------------------------
 # Three layers run at once and none waits for another: the whole hand (all fingers go somewhere together), each finger on its own, and how each finger's bend is shared
