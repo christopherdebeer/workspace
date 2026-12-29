@@ -140,6 +140,8 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+29 December 2026 · [What the motion sensor gives: mostly fingers pushing the puck](/simcap/a/2026-12-29-motion-sensor-v1.md) · [results](/simcap/a/2026-12-29-motion-sensor-v1.json). Free, bet 16's models and real recordings. On hands of every kind 27 % with it, 12 without the finger pushes, which were never measured on a real hand. Real wrists are rougher than ours. It does not tell look-alikes apart.
+
 29 December 2026 · [Look-alike readings: what one sensor cannot tell](/simcap/a/2026-12-29-collisions-v1.md) · [results](/simcap/a/2026-12-29-collisions-v1.json). Free, no training, with pictures. Every hand has others that read the same. In 8 of 8 half-minutes a different movement explains the whole recording, even with the wearing known. Knowing the rings is worth 1 to 3 points, so they are not what to work on. Uneven magnets look better.
 
 29 December 2026 · [Two ways to learn the wearing: a small pilot](/simcap/a/2026-12-29-wearing-pilot-v1.md) · [results](/simcap/a/2026-12-29-wearing-pilot-v1.json). Free. Both failed. Naming the wearing: 25.5 % on new people against 25.7 for plain training, and it barely learned to name it. Training on a flat hand and a fist: 2.5 points (3 needed), gone if done carelessly. That opening costs 3 points in daily activities.

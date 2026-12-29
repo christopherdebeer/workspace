@@ -152,6 +152,8 @@ The [look-alike note](/simcap/a/2026-12-29-collisions-v1.md) says half a minute 
 - **Prediction:** a wrong movement still explains all 8 in both cases. The found hand is right more often than the 13 % of before: 35 % with the wrist known perfectly, 20 % otherwise.
 - **If instead** the found hand is right more than half the time, the note's claim holds for the magnetometer only, and must say so.
 
+**Result: it does not settle it.** A wrong movement explains 8 of 8 in both cases, as predicted, but its hand is no better than before: right 14 % with the wrist known perfectly, 12 otherwise ([note](/simcap/a/2026-12-29-motion-sensor-v1.md)).
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).

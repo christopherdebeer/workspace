@@ -56,6 +56,8 @@ A search looks for a hand and a wearing that explain a 30-second recording. It s
 - **With the whole movement known, the rings are found,** to about 1° and 1 mm. The information is there, but only for someone who already knows the movement.
 - **The trained model beats these answers,** 43 % to 13 on the same recordings. It has learned how our hands move, and answers with the middle of what is possible. The search returns one possible story.
 
+- **The motion sensor does not change this** (added after a review). The searches above saw the magnetometer only. Told also how the fingers push the puck, with the wrist's own turning known perfectly, a wrong movement still explains 8 of 8, and its hand is right 14 % of the time ([motion sensor](/simcap/a/2026-12-29-motion-sensor-v1.md)).
+
 ## What could be told about the rings
 ```chart
 {"type":"bars","title":"How the rings are turned and slid: what can be told after 30 s","unit":"% of the variation explained","series":["calculated near the truth","found by the search"],"rows":[["ordinary movement",74,0],["after a flat hand, a fist and a flat hand",88,4],["all movement known",100,97]],"note":"0: no better than guessing the middle; the search's own figure for ordinary movement is below that. Trained models hold 8 to 10."}
@@ -107,5 +109,9 @@ Not in the plan: added after the result, to see what could make one reading hold
 - In the searches the thumb may pass through the fingers, in the recording too. Otherwise it flips from one side of a finger to the other, and no search gets past that.
 - The search may be up to 1 % wrong on each reading, about how well the simulator itself is trusted. The recordings are 8, at one speed.
 - “Best possible” is worked out for hands that move like our training hands.
+
+- Every third reading was used. Quicker changes than that are not tested.
+
+Corrected on 29 December after Astra's review: the stricter count and the motion sensor added, “little left to win” softened. The scene's search no longer stops when a hand brings a magnet too close to simulate.
 
 Repeat: `devtools/simcap-collisions.py`, `simcap-tell.py`, `simcap-fixed-wearing.py`; pictures and numbers `simcap-collision-figures.py`, `simcap-alike-shot.mjs`; checks `simcap-collisions.test.py`, `simcap-alike.test.mjs`.

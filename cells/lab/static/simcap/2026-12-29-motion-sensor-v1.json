@@ -1,0 +1,390 @@
+{
+ "parts_taken_away": {
+  "mean": {
+   "every hand": {
+    "right": {
+     "as it is, whole": 26.9,
+     "as it is, without the fingers": 12.3,
+     "as it is, held still": 9.8,
+     "nothing around, whole": 27.5,
+     "nothing around, without the fingers": 13.2,
+     "nothing around, held still": 11.0,
+     "as it is, a wrist rough by 7": 16.9,
+     "as it is, a wrist rough by 25": 12.2
+    },
+    "sitting and walking": {
+     "as it is, whole": {
+      "sitting": 32.0,
+      "walking": 23.6
+     },
+     "as it is, without the fingers": {
+      "sitting": 11.5,
+      "walking": 12.8
+     },
+     "as it is, held still": {
+      "sitting": 9.1,
+      "walking": 10.3
+     }
+    }
+   },
+   "training movements": {
+    "right": {
+     "as it is, whole": 32.1,
+     "as it is, without the fingers": 20.9,
+     "as it is, held still": 16.8,
+     "nothing around, whole": 32.4,
+     "nothing around, without the fingers": 20.9,
+     "nothing around, held still": 18.1,
+     "as it is, a wrist rough by 7": 24.8,
+     "as it is, a wrist rough by 25": 20.2
+    },
+    "sitting and walking": {
+     "as it is, whole": {
+      "sitting": 33.4,
+      "walking": 31.1
+     },
+     "as it is, without the fingers": {
+      "sitting": 17.3,
+      "walking": 23.9
+     },
+     "as it is, held still": {
+      "sitting": 14.2,
+      "walking": 18.9
+     }
+    }
+   }
+  },
+  "each_model": [
+   {
+    "every hand": {
+     "right": {
+      "as it is, whole": 26.4,
+      "as it is, without the fingers": 12.3,
+      "as it is, held still": 9.8,
+      "nothing around, whole": 27.7,
+      "nothing around, without the fingers": 13.0,
+      "nothing around, held still": 11.3,
+      "as it is, a wrist rough by 7": 16.8,
+      "as it is, a wrist rough by 25": 11.3
+     },
+     "apart": {
+      "as it is, whole": {
+       "sitting": 31.1,
+       "walking": 23.4
+      },
+      "as it is, without the fingers": {
+       "sitting": 11.3,
+       "walking": 13.0
+      },
+      "as it is, held still": {
+       "sitting": 9.1,
+       "walking": 10.2
+      }
+     },
+     "fingers_turn_the_puck": {
+      "half the time over": 7.2,
+      "a tenth of the time over": 20.1
+     }
+    },
+    "training movements": {
+     "right": {
+      "as it is, whole": 32.4,
+      "as it is, without the fingers": 21.4,
+      "as it is, held still": 16.9,
+      "nothing around, whole": 32.6,
+      "nothing around, without the fingers": 21.6,
+      "nothing around, held still": 18.3,
+      "as it is, a wrist rough by 7": 24.7,
+      "as it is, a wrist rough by 25": 19.6
+     },
+     "apart": {
+      "as it is, whole": {
+       "sitting": 33.7,
+       "walking": 31.4
+      },
+      "as it is, without the fingers": {
+       "sitting": 18.3,
+       "walking": 23.9
+      },
+      "as it is, held still": {
+       "sitting": 15.0,
+       "walking": 18.4
+      }
+     },
+     "fingers_turn_the_puck": {
+      "half the time over": 7.0,
+      "a tenth of the time over": 21.0
+     }
+    }
+   },
+   {
+    "every hand": {
+     "right": {
+      "as it is, whole": 27.4,
+      "as it is, without the fingers": 12.3,
+      "as it is, held still": 9.8,
+      "nothing around, whole": 27.4,
+      "nothing around, without the fingers": 13.3,
+      "nothing around, held still": 10.7,
+      "as it is, a wrist rough by 7": 17.0,
+      "as it is, a wrist rough by 25": 13.0
+     },
+     "apart": {
+      "as it is, whole": {
+       "sitting": 33.0,
+       "walking": 23.8
+      },
+      "as it is, without the fingers": {
+       "sitting": 11.7,
+       "walking": 12.7
+      },
+      "as it is, held still": {
+       "sitting": 9.0,
+       "walking": 10.4
+      }
+     },
+     "fingers_turn_the_puck": {
+      "half the time over": 7.2,
+      "a tenth of the time over": 20.1
+     }
+    },
+    "training movements": {
+     "right": {
+      "as it is, whole": 31.8,
+      "as it is, without the fingers": 20.5,
+      "as it is, held still": 16.7,
+      "nothing around, whole": 32.2,
+      "nothing around, without the fingers": 20.2,
+      "nothing around, held still": 18.0,
+      "as it is, a wrist rough by 7": 24.9,
+      "as it is, a wrist rough by 25": 20.9
+     },
+     "apart": {
+      "as it is, whole": {
+       "sitting": 33.1,
+       "walking": 30.8
+      },
+      "as it is, without the fingers": {
+       "sitting": 16.3,
+       "walking": 23.8
+      },
+      "as it is, held still": {
+       "sitting": 13.3,
+       "walking": 19.4
+      }
+     },
+     "fingers_turn_the_puck": {
+      "half the time over": 7.0,
+      "a tenth of the time over": 21.0
+     }
+    }
+   }
+  ]
+ },
+ "roughness": {
+  "real": [
+   [
+    "2025-12-29T13_03_43.384Z",
+    1182,
+    15.4,
+    7.0
+   ],
+   [
+    "2025-12-29T13_34_29.711Z",
+    1808,
+    0.2,
+    0.2
+   ],
+   [
+    "2025-12-29T14_45_22.542Z",
+    684,
+    0.2,
+    0.1
+   ],
+   [
+    "2025-12-29T15_25_45.056Z",
+    884,
+    13.4,
+    8.5
+   ],
+   [
+    "2025-12-29T15_38_05.178Z",
+    2395,
+    58.2,
+    36.1
+   ],
+   [
+    "2025-12-29T16_32_16.887Z",
+    1688,
+    3.0,
+    3.4
+   ],
+   [
+    "2025-12-29T16_47_12.160Z",
+    1791,
+    25.6,
+    14.9
+   ],
+   [
+    "2025-12-29T22_34_22.919Z",
+    3572,
+    104.2,
+    60.1
+   ],
+   [
+    "2025-12-30T22_46_28.771Z",
+    4839,
+    58.0,
+    32.2
+   ],
+   [
+    "2025-12-31T12_34_54.116Z",
+    5352,
+    0.6,
+    0.2
+   ],
+   [
+    "2025-12-31T14_06_18.270Z",
+    3807,
+    56.3,
+    19.6
+   ],
+   [
+    "2026-01-06T17_05_59.415Z",
+    3480,
+    1.2,
+    0.8
+   ],
+   [
+    "2026-01-06T17_11_14.947Z",
+    1127,
+    1.6,
+    0.8
+   ],
+   [
+    "2026-01-06T17_11_56.230Z",
+    753,
+    1.9,
+    0.8
+   ],
+   [
+    "2026-01-09T00_17_52.609Z",
+    827,
+    0.8,
+    0.4
+   ],
+   [
+    "2026-01-09T00_18_57.799Z",
+    893,
+    0.9,
+    0.2
+   ]
+  ],
+  "simulated": {
+   "wrist, sitting": [
+    99.5,
+    2.2
+   ],
+   "wrist, walking": [
+    132.3,
+    20.6
+   ],
+   "the fingers pushing the puck": [
+    7.2,
+    1.0
+   ]
+  }
+ },
+ "look_alikes": {
+  "wrist within 3.7 deg/s": {
+   "recordings": 8,
+   "right": 12.3,
+   "model": 43.3,
+   "left_uT": [
+    1.9,
+    0.9,
+    2.2,
+    0.6,
+    1.6,
+    0.6,
+    1.1,
+    0.9
+   ],
+   "worst_finger": [
+    0.43,
+    0.38,
+    0.33,
+    0.24,
+    0.56,
+    0.4,
+    0.48,
+    0.35
+   ],
+   "right_each": [
+    1.3,
+    19.0,
+    6.3,
+    36.7,
+    13.3,
+    8.9,
+    3.8,
+    8.9
+   ],
+   "push_apart": [
+    2.28,
+    2.22,
+    2.24,
+    2.3,
+    2.09,
+    2.31,
+    2.3,
+    2.26
+   ]
+  },
+  "wrist known perfectly": {
+   "recordings": 8,
+   "right": 14.2,
+   "model": 43.3,
+   "left_uT": [
+    1.2,
+    1.0,
+    1.6,
+    0.5,
+    1.2,
+    0.8,
+    0.7,
+    1.1
+   ],
+   "worst_finger": [
+    0.41,
+    0.32,
+    0.31,
+    0.26,
+    0.39,
+    0.31,
+    0.41,
+    0.31
+   ],
+   "right_each": [
+    0.6,
+    17.7,
+    25.9,
+    4.4,
+    19.0,
+    21.5,
+    11.4,
+    13.3
+   ],
+   "push_apart": [
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.05,
+    0.05
+   ]
+  }
+ }
+}
