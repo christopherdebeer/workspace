@@ -1,0 +1,84 @@
+# The training plan: what the model practises on, and how we choose it
+
+29 December 2026 · @c15r/lab · Claude (Claude Code session). Written before any of it ran. The goal is the owner's: **one sensor, the full hand,** with the training data, its mix, its weights and its order done systematically. The device is settled ([bet 17](/simcap/a/2026-12-29-magnet-judge-v1.md)), so what is left is the training.
+
+- **One number to choose by:** the average of four tests, all five fingers within .2 at once.
+- **Choose on some people, prove on others.** So far we did both on the same 21.
+- **Four questions, one at a time, each answered free on this machine first.** Then one paid run with what passed.
+- **First question: how far can the model trust the motion sensor?** It leans on finger pushes nobody has measured, and on a wrist smoother than any real one.
+
+## Where we stand
+| | Bet 16 | One fixed guess |
+|---|---|---|
+| People, daily activities | 48 % | 20 % |
+| People, new movements, first eleven | 29 % | 29 % |
+| People, new movements, ten more | 21 % | 15 % |
+| Every hand | 33 % | 2 % |
+| Gestures | 61 % | 16 % |
+
+- **People are the gap.** Eighteen of twenty passes brought them nothing ([bet 16](/simcap/a/2026-12-28-live-thirds-v1.md)).
+- **On our own hands little is left:** 3 to 5 points by [a rough estimate](/simcap/a/2026-12-29-collisions-v1.md).
+
+## Every dial of the training
+| Dial | Now | Where that is from | Verdict |
+|---|---|---|---|
+| **Movement** | a third overlapping rules, a third every hand, a third deliberate | our rules | matters most. Only 36 % of the first third looks like a person's: **question 2** |
+| **Mix** | a third each | three pilots | trades people against rare hands: **question 3** |
+| **Motion sensor: wrist** | slow waves, rough by 2 °/s sitting | assumed | real ones 7 to 60: **question 1** |
+| **Motion sensor: finger pushes** | one tissue model, .5 to 1.5 times | assumed anatomy | never measured: **question 1** |
+| Rings: turn, tilt, slip | ±15°, ±15°, ±8 mm | the owner's memory | leave; told exactly, they are worth 1 to 3 points |
+| Puck: place, turn, tilt | ±4 mm, ±20°, 5° | assumed, strap in place | leave |
+| Hand size and proportions | ±13 %, ±4 to 12 % | assumed | leave; no effect seen |
+| Earth, metal, walking | up to 25 µT, 60 % walk | assumed | leave; taking them away changes under 1.5 points |
+| Lost readings | 4 % | assumes our firmware fix | leave until it runs on a puck |
+| **Weights in the loss** | the same for every reading | | dropped: only 7 of 243 patterns are under-trained ([map](/simcap/a/2026-12-28-live-hands-v1.md)) |
+| **Order** | none, all ranges full from the start | | **question 4,** last: other people's work finds little in it |
+
+## The tests
+| | To choose with | To prove with, once, at the end |
+|---|---|---|
+| People, daily activities | the 16 KIN-MUS people we never tested on | the six we always use |
+| People, new movements | the next twelve from [Ninapro](https://zenodo.org/records/3480074), in number order from 19 | the 21 of before, and ten more that are not even downloaded |
+| Every hand | new ones | the fixed set |
+| Gestures | the 19, new sessions | the fixed set |
+
+- **None of these people is ever trained on,** nor the 19 gestures.
+- **Every test is read in an honest world:** wrists as rough as real ones, and finger pushes that vary far more (below). The world of before is still reported, as is the motion sensor switched off.
+- **A person is left out** only if a glove sensor hardly moves, as before.
+
+## Question 1: how far to trust the motion sensor
+**The honest world.** Each session draws its own:
+- **Wrist:** also rough by 3 to 30 °/s, as real recordings are. The hand really turns, so the field and gravity feel it as well.
+- **Finger pushes:** from none to twice the tissue model. One wearer in five has none. Every joint has its own strength, 0 to 2 times, and pushes partly another way.
+
+**First, no training:** bet 16's two models and the bet 17 judge, which practised with the sensor silent half of the time, are read in it.
+- *Predicted:* bet 16's average falls by 5 points, mostly on every hand. The judge falls by 2.
+
+**Then a pilot.** Both bet 16 models go on for 300 small steps, 7200 half-minutes, in four ways. The hands are the same in all four.
+| | Wrist and pushes | Motion sensor silent |
+|---|---|---|
+| A, as now | as now | never |
+| B, silent | as now | half of the time |
+| C, honest | honest | never |
+| D, both | honest | half of the time |
+
+- **Pass:** beats A by 2 points or more on the average of the four tests in the honest world, in both models, and loses at most 2 to A in the world of before. If more than one passes, the best goes on; B or C is preferred to D unless D is a full point better.
+- **Fail:** the motion sensor stays as it is for the next full run.
+- *Predicted, against A:* B +1.5, C +3, D +3. Without the sensor at all: B and D +2. In the world of before: B −1, C −2, D −2. People gain least, since they lean on the sensor least.
+- **Not with the small practice model,** as first proposed: it scores the same with and without the motion sensor, so it cannot answer this.
+- **Known limit:** a pilot shifts what a model relies on. It does not show how much a full run would win.
+
+## Question 2: movements a person would make
+- **Set the dials of the rules** (pace, how often fingers rest, rest part-way, move together, share bend between joints) so that a small network can no longer tell our clips from the choosing people's. No recording is trained on; only the dials are set.
+- **Pilot:** those rules against today's, in the first third. **Pass:** 2 points on the two people tests, in both models, and at most 2 lost on the other two.
+
+## Question 3: the mix
+- **Three shares of movements like a person's:** a third, half, two thirds; the rest split between every hand and deliberate hands. **Pick** the best average of the four tests, if it beats a third by 1 point in both models.
+
+## Then one full run
+Two models, about $2.40, asked for separately, with what passed. Prediction and pass mark first, loss and validation drawn pass by pass, then the proving tests once.
+
+## Question 4: the order, last
+Only after that run: the same training with its ranges starting narrow and widening, against all at once. It needs full runs on both sides, so it costs as much again.
+
+## Results
