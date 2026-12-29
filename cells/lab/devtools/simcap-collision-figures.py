@@ -53,13 +53,15 @@ def twins(path, out, seconds=30.):
     ax[0].plot([], [], color=BLUE, lw=3, label='the real hand, as it is worn'); ax[0].plot([], [], color=ORANGE, lw=2, label='another hand, worn another way'); ax[0].legend(loc='lower left', bbox_to_anchor=(-.01, 1.22), ncol=2, frameon=False, fontsize=10, handlelength=1.4); save(f, out)
 
 def still_numbers(paths):
-    """how often one still reading collides, the wearing known: hands with at least 20 look-alikes. best answer: the largest group of look-alikes that agree"""
+    """how often one still reading collides, the wearing known: hands with at least 20 look-alikes. best answer: the largest group of look-alikes that agree.
+    apart_4: the same, counting only look-alikes with a finger more than .4 away: one answer can be within .2 of both of two hands that are nearer than that"""
     d = [np.load(p) for p in paths]; b = np.concatenate([x['bends'] for x in d]); t = np.concatenate([x['twin_bends'] for x in d]); s = np.concatenate([x['reading'] for x in d]); ok = ~np.isnan(t[..., 0]); use = ok.sum(1) >= 20; far = np.abs(t - b[:, None]) > .2; n = np.maximum(ok.sum(1), 1)[:, None]
     hit = []
     for i in np.flatnonzero(use): q = t[i][ok[i]]; near = (np.abs(q[:, None] - q[None]) < .2).all(-1); hit.append(np.abs(q[near[near.sum(1).argmax()]].mean(0) - b[i]) < .2)
-    pc = lambda v: round(100 * float(v), 1); by = (far & ok[..., None]).sum(1) / n; hit = np.array(hit); kind = lambda f, lo, hi: use & (b[:, f] >= lo) & (b[:, f] < hi)
+    wide = (np.abs(t - b[:, None]) > .4) & ok[..., None]; pc = lambda v: round(100 * float(v), 1); by = (far & ok[..., None]).sum(1) / n; hit = np.array(hit); kind = lambda f, lo, hi: use & (b[:, f] >= lo) & (b[:, f] < hi)
     return dict(hands=len(b), with_20=pc(use.mean()), collide=pc((far.any(-1) & ok).any(1)[use].mean()), look_alikes_off=pc(((far.any(-1) & ok).sum(1) / n[:, 0])[use].mean()), by_finger=[pc(v) for v in by[use].mean(0)], index_curled=[pc(v) for v in by[kind(1, .75, 9)].mean(0)], index_not=[pc(v) for v in by[kind(1, -9, .75)].mean(0)],
-                best_answer=pc(hit.all(1).mean()), best_by_finger=[pc(v) for v in hit.mean(0)], off_scale=pc((np.abs(s) > RAIL - 1).any(1).mean()))
+                best_answer=pc(hit.all(1).mean()), best_by_finger=[pc(v) for v in hit.mean(0)], off_scale=pc((np.abs(s) > RAIL - 1).any(1).mean()),
+                apart_4=dict(collide=pc(wide.any(-1).any(1)[use].mean()), look_alikes_off=pc((wide.any(-1).sum(1) / n[:, 0])[use].mean()), by_finger=[pc(v) for v in (wide.sum(1) / n)[use].mean(0)]))
 
 def named_numbers(path, ten=('spread', 'flat', 'three', 'two', 'ell', 'point', 'fist', 'thumb-up', 'ok', 'pinch')):
     """naming a gesture from one still reading, by the 15 nearest readings among the other wearings"""

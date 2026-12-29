@@ -33,6 +33,7 @@ Now the wearing is known exactly. 1944 hands of each kind, 16 wearings, up to 10
 ```
 
 - **All but 0.3 % of hands collide.** Of their look-alikes, 95 % have a finger clearly wrong, or 85 % among hands from our training motion.
+- **A stricter count gives the same answer** (added after a review). One answer can be within .2 of two hands that are up to .4 apart, so only look-alikes further apart than .4 rule out every single answer. 99.9 % of any hands, and 97.9 % of hands from our training motion, have one of those too. They are 76 and 52 % of all look-alikes.
 - **A curled index is the one thing a reading settles:** it is wrong in 6 to 12 % of look-alikes then. It sits closest to the sensor and drowns out the rest, so the ring and little fingers get a little worse.
 - **The thumb is as open as the ring finger.** That was not expected.
 - **The best single answer** from one still reading has all five right for 11 % of any hands, and 29 % of training hands.
@@ -98,7 +99,7 @@ Not in the plan: added after the result, to see what could make one reading hold
 ## What this means
 1. **One sensor cannot tell how the rings sit from ordinary movement,** and hardly after a flat hand and a fist. By the rules that points to rings that always sit the same way. But the last rule overrides it: that is worth under 3 points, so the rings are not what to work on. If a ring is redesigned for other reasons, 5° and 2 mm are enough.
 2. **Teaching the model the wearing is closed.** The pilot could not do it, and now we know why.
-3. **More training of the same kind has little left to win:** 3 to 5 points on hands like those we train on. New people are different, since there the model's idea of how hands move is wrong. That is still the larger gap.
+3. **More training of the same kind probably has little left to win:** 3 to 5 points on hands like those we train on, by an estimate with known faults both ways. Use it to rank ideas, not as a limit. New people are different, since there the model's idea of how hands move is wrong. That is still the larger gap.
 4. **Next, proposed: find the best set of magnets, free,** with this calculation and the look-alike search, on gestures and people's movements too. Only if it holds up there, one full training run with them.
 
 ## Limits
