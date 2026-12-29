@@ -9,12 +9,13 @@
 
 A clip is 8 seconds of nine numbers: knuckle and middle joint of four fingers, and the thumb's root, as bend. fit compares some hundred simple measures of a clip (where it is, how much it moves in .1 to
 3 s, how long it is still, what moves with what) by their energy distance: 0 when both spread alike. The network sees the clip itself, with a grain of .01 on both so that no glove's fingerprint counts.
+GRAIN=.05: more of it, over readings smoothed to a fifth of a second, to see whether what gives ours away is as fine as a glove's own steps (a flat stretch in the recordings is often just that).
 """
 import importlib.util, json, math, os, sys
 import numpy as np, torch, torch.nn as nn
 from torch.multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, HERE); import simcap_live as L, simcap_life as F
-C = 200; paths = lambda f: torch.from_numpy(np.fromfile(f, '<f4').reshape(-1, 1500, 19).copy()); G = lambda k: torch.Generator().manual_seed(k)
+GRAIN = float(os.environ.get('GRAIN', .01)); C = 200; paths = lambda f: torch.from_numpy(np.fromfile(f, '<f4').reshape(-1, 1500, 19).copy()); G = lambda k: torch.Generator().manual_seed(k)
 
 def halves(out, daily, dj, new, nj):
     os.makedirs(out, exist_ok=True); who = {}
@@ -77,7 +78,7 @@ class Eye(nn.Module):
 
 def told(real, fake, asked, asked_fake, seed, steps=500):
     """learns real [sets of movements] from fake movements, then answers about others: % right for real and fake (the sets weigh the same), and how it ranks them (AUC)"""
-    g = G(seed); torch.manual_seed(seed); net = Eye(); opt = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-2); grain = lambda x: x + .01 * torch.randn(x.shape, generator=g); loss = []
+    g = G(seed); torch.manual_seed(seed); net = Eye(); opt = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-2); soft = lambda x: x if GRAIN <= .01 else nn.functional.avg_pool1d(x.transpose(1, 2), 5, 1, 2, count_include_pad=False).transpose(1, 2); grain = lambda x: soft(x) + GRAIN * torch.randn(x.shape, generator=g); loss = []
     def some(P, m): i, a = torch.randint(len(P), (m,), generator=g), torch.randint(1500 - C, (m,), generator=g); return clips(torch.stack([P[j, b:b + C] for j, b in zip(i.tolist(), a.tolist())]))
     for k in range(steps):
         for q in opt.param_groups: q['lr'] = 2e-3 * min(1, (k + 1) / 30) * .5 * (1 + math.cos(math.pi * k / steps))
