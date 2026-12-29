@@ -20,19 +20,19 @@
 - **On our own hands little is left:** 3 to 5 points by [a rough estimate](/simcap/a/2026-12-29-collisions-v1.md).
 
 ## Every dial of the training
-| Dial | Now | Where that is from | Verdict |
-|---|---|---|---|
-| **Movement** | a third overlapping rules, a third every hand, a third deliberate | our rules | matters most. Only 36 % of the first third looks like a person's: **question 2** |
-| **Mix** | a third each | three pilots | trades people against rare hands: **question 3** |
-| **Motion sensor: wrist** | slow waves, rough by 2 °/s sitting | assumed | real ones 7 to 60: **question 1** |
-| **Motion sensor: finger pushes** | one tissue model, .5 to 1.5 times | assumed anatomy | never measured: **question 1** |
-| Rings: turn, tilt, slip | ±15°, ±15°, ±8 mm | the owner's memory | leave; told exactly, they are worth 1 to 3 points |
-| Puck: place, turn, tilt | ±4 mm, ±20°, 5° | assumed, strap in place | leave |
-| Hand size and proportions | ±13 %, ±4 to 12 % | assumed | leave; no effect seen |
-| Earth, metal, walking | up to 25 µT, 60 % walk | assumed | leave; taking them away changes under 1.5 points |
-| Lost readings | 4 % | assumes our firmware fix | leave until it runs on a puck |
-| **Weights in the loss** | the same for every reading | | dropped: only 7 of 243 patterns are under-trained ([map](/simcap/a/2026-12-28-live-hands-v1.md)) |
-| **Order** | none, all ranges full from the start | | **question 4,** last: other people's work finds little in it |
+| Dial | Now, and where from | Verdict |
+|---|---|---|
+| **Movement** | a third overlapping rules, a third every hand, a third deliberate (our rules) | matters most. Only 36 % of the first third looks like a person's: **question 2** |
+| **Mix** | a third each (three pilots) | trades people against rare hands: **question 3** |
+| **Motion sensor: wrist** | slow waves, rough by 2 °/s sitting (assumed) | real ones 7 to 60: **question 1** |
+| **Motion sensor: finger pushes** | one tissue model, .5 to 1.5 times (assumed anatomy) | never measured: **question 1** |
+| Rings: turn, tilt, slip | ±15°, ±15°, ±8 mm (the owner's memory) | leave; told exactly, they are worth 1 to 3 points |
+| Puck: place, turn, tilt | ±4 mm, ±20°, 5° (assumed, strap in place) | leave |
+| Hand size and proportions | ±13 %, ±4 to 12 % (assumed) | leave; no effect seen |
+| Earth, metal, walking | up to 25 µT, 60 % walk (assumed) | leave; taking them away changes under 1.5 points |
+| Lost readings | 4 % (assumes our firmware fix) | leave until it runs on a puck |
+| **Weights in the loss** | the same for every reading | dropped: only 7 of 243 patterns are under-trained ([map](/simcap/a/2026-12-28-live-hands-v1.md)) |
+| **Order** | none, all ranges full from the start | **question 4,** last: other people's work finds little in it |
 
 ## The tests
 | | To choose with | To prove with, once, at the end |
@@ -89,3 +89,4 @@ Two models, about $2.40, asked for separately, with what passed. Prediction and 
 Only after that run: the same training with its ranges starting narrow and widening, against all at once. It needs full runs on both sides, so it costs as much again.
 
 ## Results
+Question 1 is running, free, since 17:23 GMT on 29 December.
