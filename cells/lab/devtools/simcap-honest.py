@@ -6,6 +6,7 @@
                                                                               sensor silent, and with pushes no model has practised on. A bet 17 judge is told today's magnets
   python3 devtools/simcap-honest.py pilot OUT_DIR MODEL.pt SEED ARMS [STEPS=300] [LR=3e-4]     goes on from a model, 24 half-minutes a step, for each arm in ARMS (such as AB) on the same hands:
                                                                               A as now, B motion sensor silent in half, C the honest world, D both, E rough wrists and no finger pushes
+  python3 devtools/simcap-honest.py report OUT.json LOOKS PILOT                                the plan's rules put to look-{b16,A..E}-{1,2}.json and look-judge.json in LOOKS, with the training curves from PILOT
 """
 import importlib.util, json, math, os, sys, time
 import numpy as np, torch, torch.nn as nn
@@ -24,14 +25,18 @@ def read(P, seed, start, worlds):
 def silent(x, who=None):
     q = torch.cat([x[..., :3], x[..., 3:9] * 0, x[..., 9:]], -1); return q if who is None else torch.where(who[:, None, None], q, x)
 
+def scenes(name, each, daily, new):
+    """a choosing test's movements [each,T,19], when in its session each begins, its first wearers' seed, and (gestures) which readings are of a hand held still"""
+    k = ('daily', 'new', 'every', 'gestures').index(name); g = torch.Generator().manual_seed(9100 + k); still = None; start = torch.zeros(each)
+    if k < 2: p = torch.from_numpy(np.fromfile((daily, new)[k], '<f4').reshape(-1, 1500, 19).copy()).unflatten(1, (2, T)).flatten(0, 1); i = torch.arange(each) % len(p); P = p[i]; start = 30. * (i % 2)
+    elif name == 'every': P = L.evenly(each, T, g)
+    else: P, still = load('simcap-magnets').gestures(each, g)
+    return P, start, 10 ** 5 * (k + 1), still
+
 def tests(out, daily, new, each=288, at_once=24):
-    M = load('simcap-magnets'); own = lambda f: torch.from_numpy(np.fromfile(f, '<f4').reshape(-1, 1500, 19).copy()).unflatten(1, (2, T)).flatten(0, 1); os.makedirs(out, exist_ok=True)
-    for k, name in enumerate(('daily', 'new', 'every', 'gestures')):
-        g = torch.Generator().manual_seed(9100 + k); still = None; start = torch.zeros(each)
-        if name in ('daily', 'new'): p = own(daily if name == 'daily' else new); i = torch.arange(each) % len(p); P = p[i]; start = 30. * (i % 2)
-        elif name == 'every': P = L.evenly(each, T, g)
-        else: P, still = M.gestures(each, g)
-        parts = [read(P[a:a + at_once], 10 ** 5 * (k + 1) + a, start[a:a + at_once], tuple(WORLDS.values())) for a in range(0, each, at_once)]; ok = torch.cat([torch.stack(q[2]).all(0) for q in parts]); ok = ok & still if still is not None else ok
+    os.makedirs(out, exist_ok=True)
+    for name in ('daily', 'new', 'every', 'gestures'):
+        P, start, seed, still = scenes(name, each, daily, new); parts = [read(P[a:a + at_once], seed + a, start[a:a + at_once], tuple(WORLDS.values())) for a in range(0, each, at_once)]; ok = torch.cat([torch.stack(q[2]).all(0) for q in parts]); ok = ok & still if still is not None else ok
         torch.save(dict(X={w: torch.cat([q[0][j] for q in parts]) for j, w in enumerate(WORLDS)}, bends=torch.cat([q[1][..., :5] for q in parts]), ok=ok), f'{out}/{name}.pt'); print(name, tuple(ok.shape), flush=True)
 
 def model(path):
@@ -73,8 +78,26 @@ def pilot(out, path, seed, arms, steps=300, lr=3e-4, n=24):
         if (k + 1) % 100 == 0 or k + 1 == steps:
             for a in arms: torch.save(dict(state=nets[a].state_dict(), stats=d['stats'], log=log[a]), f'{out}/{a}-seed{seed}-step{k + 1:03d}.pt')
 
+def verdict(l):
+    """the plan's rules, as written before any score was seen. l[arm][seed 0 or 1] is what look() gives"""
+    av = lambda a, s, w: l[a][s][w]['average']; new = lambda a, s: (av(a, s, 'late') + av(a, s, 'odd')) / 2; r = {}
+    for a in 'BCD':
+        gain = [av(a, s, 'honest') - av('A', s, 'honest') for s in (0, 1)]; before = [av(a, s, 'now') - av('A', s, 'now') for s in (0, 1)]; unseen = [new(a, s) - new('A', s) for s in (0, 1)]
+        r[a] = dict(honest=gain, now=before, unseen=unseen, silent=[av(a, s, 'silent') - av('A', s, 'silent') for s in (0, 1)], passes=min(gain) >= 2 and min(before) >= -2 and min(unseen) > 0)
+    mean = lambda a: sum(r[a]['honest']) / 2; ok = [a for a in 'BCD' if r[a]['passes']]; best = max((a for a in ok if a != 'D'), key=mean, default=None)
+    if 'D' in ok and (best is None or mean('D') >= mean(best) + 1): best = 'D'
+    push = [av('C', s, 'honest') - av('E', s, 'honest') for s in (0, 1)]; m = sum(push) / 2
+    return dict(arms=r, goes_on=best, pushes=dict(gain=push, says='worth measuring first' if m >= 3 else 'only a nuisance' if m < 1 else 'worth a little'))
+
+def report(out, looks, pilots):
+    j = lambda n: json.load(open(f'{looks}/look-{n}.json')); l = {a: [j(f'{a}-{s}') for s in (1, 2)] for a in ('b16', *'ABCDE')}; v = verdict(l); log = lambda a, s: torch.load(f'{pilots}/{a}-seed{s}-step300.pt', map_location='cpu', weights_only=False)['log']
+    curve = {a: [[round(sum(q['loss'] for q in log(a, s)[i:i + 30]) / 30, 3) for i in range(0, 300, 30)] for s in (1, 2)] for a in 'ABCDE'}
+    for a, w in l.items(): print(a, {c: [w[s][c]['average'] for s in (0, 1)] for c in w[0]})
+    print('judge', {c: q['average'] for c, q in j('judge').items()}); print(json.dumps(v, indent=1)); json.dump(dict(scores=l, judge=j('judge'), verdict=v, loss_every_30_steps=curve), open(out, 'w'))
+
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]; torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', 1)))
     if what == 'tests': tests(a[0], a[1], a[2], *map(int, a[3:]))
     elif what == 'look': r = look(model(a[2]), a[1]); json.dump(r, open(a[0], 'w')); print(os.path.basename(a[2]), {w: {k: v if k == 'average' else v[0] for k, v in q.items()} for w, q in r.items()})
+    elif what == 'report': report(*a)
     elif what == 'pilot': pilot(a[0], a[1], int(a[2]), a[3], *(f(v) for f, v in zip((int, float), a[4:])))

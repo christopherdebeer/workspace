@@ -27,4 +27,9 @@ with tempfile.TemporaryDirectory() as t:
     ok('an arm is the same whether or not others run beside it, and the arms differ', all(torch.equal(c['state'][k], s['C']['state'][k]) for k in c['state']) and len({round(float(s[a]['state']['head.0.weight'].sum()), 7) for a in s}) == 5)
     p = np.stack([L.movements(1, 1500, G(i))[0].numpy() for i in range(3)]).astype('<f4'); p.tofile(t + '/p.f32'); H.tests(t + '/tests', t + '/p.f32', t + '/p.f32', 6, 3); a = H.look(H.model(t + '/m.pt'), t + '/tests'); torch.save(dict(state=J.widen(net.state_dict())), t + '/wide.pt'); b = H.look(H.model(t + '/wide.pt'), t + '/tests')
     ok('a judge that has learned nothing yet answers as the model it came from, in every world', a == b and set(a) == {'now', 'honest', 'silent', 'odd', 'none', 'late'} and set(a['now']) == {'daily', 'new', 'every', 'gestures', 'average'})
+# the plan's rules, on made-up scores: (honest, now, late, odd) above A's
+def fake(b, c, d, e=(0, 0, 0, 0)): return {k: [{w: dict(average=20 + v) for w, v in zip(('honest', 'now', 'late', 'odd', 'silent'), (*x, 0))} for x in ([q, q] if not isinstance(q[0], tuple) else q)] for k, q in dict(A=(0, 0, 0, 0), B=b, C=c, D=d, E=e).items()}
+no = (0, 0, 0, 0); go = lambda *q: H.verdict(fake(*q))['goes_on']
+ok('the rules: 2 points in both models, at most 2 lost before, better on mechanics never practised; D only if a full point better', [go((1.9, 0, 1, 1), no, no), go((3, -2.1, 1, 1), no, no), go((3, 0, 1, -2), no, no), go(((3, 0, 1, 1), (1, 0, 1, 1)), no, no), go((3, -1, 1, 1), (4, -2, 1, 1), (4.9, 0, 1, 1)), go((3, -1, 1, 1), (4, -2, 1, 1), (5, 0, 1, 1)), go(no, no, (2, 0, 1, 1))] == [None, None, None, None, 'C', 'D', 'D'])
+ok('the rules: what pushes are worth', [H.verdict(fake(no, (c, 0, 0, 0), no))['pushes']['says'] for c in (3, 2, .5)] == ['worth measuring first', 'worth a little', 'only a nuisance'])
 print('all fine' if not bad else f'{len(bad)} bad: {bad}'); sys.exit(bool(bad))

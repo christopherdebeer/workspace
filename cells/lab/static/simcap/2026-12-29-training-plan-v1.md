@@ -73,7 +73,14 @@
 - **Known limit:** a pilot shifts what a model relies on. It does not show how much a full run would win.
 
 ## After question 1, a free check: one answer or several?
-Astra asks whether the model should keep a few possible hands instead of one. Many hands do explain the same readings. But our loss already rewards one wholly right hand over an average of several, so it may not be hedging. The check: how often is the true hand among the best three or five that fit the readings, and does bet 16's own answer fit them? Its rules are written before it runs.
+Astra asks whether the model should keep a few possible hands instead of one. Many hands do explain the same readings. But our loss already rewards one wholly right hand over an average of several, so it may not be hedging. The check: how often is the true hand among the best three or five that fit the readings, and does bet 16's own answer fit them? 
+
+Its rules, written before it ran (`simcap-several.py`; both bet 16 models, the four choosing tests, one reading a half-minute):
+- **The best case for Astra's idea:** the check is told the wearing exactly, and the magnets' field without noise. If several hands do not help here, they will not on a real hand.
+- **Several hands:** 64 are drawn from the model's own doubts, each is moved as little as possible until it fits the reading, and hands alike in every finger count once. **Worth building** if the best three hold the right hand 10 points more often than the best three of the same guesses *not* made to fit. More guesses alone always score higher, so that is what to beat. **Dropped** below 5 points.
+- **One hand, corrected:** if moving the model's single answer until it fits gains 5 points or more, that step is worth a try of its own.
+- **Is it hedging?** If the model averages hands that cannot all be right, its wrong answers will fit the reading no better than the same mistakes made on other readings.
+- *Predicted:* the best three hold it 4 points more often than plain guesses, one hand corrected gains 3, and wrong answers fit twice as well as shuffled ones.
 
 ## Question 2: movements a person would make
 - **Set the dials of the rules** (pace, how often fingers rest, rest part-way, move together, share bend between joints) so that a small network can no longer tell our clips from the choosing people's. No recording is trained on; only the dials are set.
