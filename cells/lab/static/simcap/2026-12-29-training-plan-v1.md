@@ -106,7 +106,7 @@ Only after that run: the same training with its ranges starting narrow and widen
 **One answer or several: not worth building yet** ([numbers](/simcap/a/2026-12-29-several-v1.json)).
 
 ```chart
-{"type":"bars","title":"How often the right hand is among them","unit":"% of readings, average of four tests","series":["made to fit the reading","plain guesses"],"rows":[["the best one",26.5,23.6],["the best three",39.8,32.4],["the best five",46.9,39.4]],"note":"Honest world, 2880 readings, mean of two models. The model's own single answer is the best plain guess. The wearing is told exactly, so this is the best case."}
+{"type":"bars","title":"How often the right hand is among them","unit":"% of readings, average of four tests","series":["made to fit the reading","plain guesses"],"rows":[["the best one",26.5,23.6],["the best three",39.8,32.4],["the best five",46.9,39.4]],"note":"Honest world, 1440 readings, mean of two models. The model's own single answer is the best plain guess. The wearing is told exactly, so this is the best case."}
 ```
 
 - **Three hands that fit lead plain guesses by 7 to 8 points.** 10 were needed to build it, and under 5 would have dropped it. Predicted: 4. It stays on the list.
