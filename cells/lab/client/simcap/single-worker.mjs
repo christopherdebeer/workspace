@@ -4,7 +4,8 @@
 // instead of the filter: no rig, calibration or Earth model; its weights are fetched once from the assets.
 import {singleSession, singleFrames, trackSingle, singleCalibrationFrames, calibrateSingle, nominalRig} from './single.mjs';
 import {loadSeqModel} from './seqmodel.mjs';
-import {wornSession} from './built.mjs';
+import {wornSession, wornStill} from './built.mjs';
+import {alikes} from './alike.mjs';
 import {tour} from './gestures.mjs';
 
 export const HZ = 50, SECONDS = 40;
@@ -52,10 +53,14 @@ export function run({seed, side, coupling, polarity='current', motion='random', 
   return {est, estimatedRig: c, calibration};
 }
 
+/** other hands that read as this one does, for the worn device: the same session's device, held still (alike.mjs) */
+export const lookAlikes = ({seed, polarity, puck, pose}) => alikes(pose, wornStill(seed, {polarity, nudge: puck === 'nudged', fit: 'worn', place: PLACE}));
+
 export function serve() {
   self.onmessage = async (e) => {
     const {id, ...ask} = e.data;
     try {
+      if (ask.alike) return self.postMessage({id, stage: 'alike', frame: ask.frame, ...lookAlikes(ask)});
       // the model's weights (2.6 MB; the worn model's 4.3) download while the session is simulated, and the session plays before they land
       const name = modelName(ask.side, ask.polarity), learned = (ask.rig === 'learned' || ask.side === 'worn') && !ask.truthOnly, weights = learned && !modelFor(name) ? ensureModel(ask.assets, name) : null;
       weights?.catch(() => {});

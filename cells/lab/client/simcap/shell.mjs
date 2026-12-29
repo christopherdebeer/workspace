@@ -94,6 +94,7 @@ export function wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario
   };
   paintCompare();
   if (xray) doc.querySelector('#scenebar [data-toggle="xray"]')?.click();
+  return {legend: paintCompare};
 }
 
 /** the play button, the scrub and the space bar. `onScrub(frame)` as the scrub moves. */

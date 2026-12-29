@@ -92,6 +92,14 @@ Approved by the owner, who also asked to see how the sensor's values spread and 
   - **between:** compare what learning and fixing would each bring.
   - **Whatever that says:** if knowing the rings brings the fingers less than 3 points, the rings are not what to work on.
 
+**Result (29 December), [note](/simcap/a/2026-12-29-collisions-v1.md): the rings are not what to work on.**
+- **A:** 99.7 to 100 % of hands collide. The index is the best fixed, the thumb is not.
+- **B:** 69 % of ten gestures named, against 60 predicted.
+- **C, the calculation:** 74 % of how the rings are turned and slid from ordinary movement, 88 after the opening, 100 with all movement known. It passes both of its checks, and is still far too hopeful.
+- **D, done as a blind search** for a hand and a wearing, not by turning one ring at a time: in 8 of 8 recordings a different hand, worn differently, explains the half-minute. It tells nothing of the rings from ordinary movement and 4 % after the opening. So one sensor cannot tell.
+- **What knowing them is worth:** 1.6, 3.1 and 2.6 points for today's models on three tests, 1.1 to 1.9 by the calculation. Under 3 on average, so the last rule decides.
+- **Not foreseen:** told the exact wearing, the search still finds a wrong movement that fits. The reading is what limits us. Uneven magnets look like the first lever worth trying.
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).

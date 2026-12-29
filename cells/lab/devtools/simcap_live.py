@@ -167,12 +167,15 @@ def drift(B, T, n, tau, g, like):
 def bends(P):
     t = (P[..., 0] - 12) / 45; o = (P[..., 1] - 50).clamp(min=0) / 40; q = P[..., 3:].unflatten(-1, (4, 4)); return torch.cat([(t + o * (1 - t))[..., None], ((q[..., 0] - 4) / 66 + (q[..., 1] - 5) / 76) / 2], -1)
 
+def wrist(w, t):
+    """the hand from the world at times t [B,T]: [B,T,3,3]"""
+    two = 2 * math.pi; e = lambda k: w[k][:, None]; att = e('wrist_bias') + e('wrist_amp') * (two * e('wrist_f') * t[..., None] + e('wrist_phase')).sin(); s = (two * e('gait_f') * t + e('gait_phase')).sin(); att = att + e('gait_amp') * s[..., None]
+    att = torch.cat([att[..., :1] + (e('turn_amp') * (two * e('turn_f') * t + e('gait_phase')).sin())[..., None], att[..., 1:]], -1); return rotation(*att.unbind(-1))
+
 def render(P, w, g=None, start=None):
     """start [B]: seconds since each device was put on, when P is not a session's beginning (the rings have crept and the gyro has wandered by then)"""
-    B, T, _ = P.shape; t = torch.arange(T, device=P.device, dtype=P.dtype)[None] / HZ; t = t if start is None else t + start[:, None]; two = 2 * math.pi; e = lambda k: w[k][:, None]; rand = lambda *s: torch.randn(*s, generator=g, device=P.device, dtype=P.dtype)
-    # the wrist, and what its gyro and accelerometer say
-    att = e('wrist_bias') + e('wrist_amp') * (two * e('wrist_f') * t[..., None] + e('wrist_phase')).sin(); s = (two * e('gait_f') * t + e('gait_phase')).sin(); att = att + e('gait_amp') * s[..., None]
-    att = torch.cat([att[..., :1] + (e('turn_amp') * (two * e('turn_f') * t + e('gait_phase')).sin())[..., None], att[..., 1:]], -1); R = rotation(*att.unbind(-1))
+    B, T, _ = P.shape; t = torch.arange(T, device=P.device, dtype=P.dtype)[None] / HZ; t = t if start is None else t + start[:, None]; e = lambda k: w[k][:, None]; rand = lambda *s: torch.randn(*s, generator=g, device=P.device, dtype=P.dtype)
+    R = wrist(w, t)                                                                             # and what its gyro and accelerometer say
     skew = lambda M: vec(M[..., 1, 2] - M[..., 2, 1], M[..., 2, 0] - M[..., 0, 2], M[..., 0, 1] - M[..., 1, 0]); M = R[:, 1:] @ R[:, :-1].transpose(-1, -2); M = torch.cat([M[:, :1], M], 1); sk = skew(M); sn = sk.norm(dim=-1, keepdim=True) / 2
     th = torch.atan2(sn, (M.diagonal(dim1=-2, dim2=-1).sum(-1, keepdim=True) - 1) / 2); rate = sk * torch.where(th < 1e-6, torch.full_like(th, HZ / 2), th * HZ / (2 * sn.clamp(min=1e-9))) / RAD; gn, gb, gw, an = w['imu']
     gyro = rate + gb * rand(B, 1, 3) + gw * math.sqrt(1 / HZ) * rand(B, T, 3).cumsum(1) + gn * rand(B, T, 3); gyro = gyro if start is None else gyro + gw * start.sqrt()[:, None, None] * rand(B, 1, 3); accel = R[..., 2] * 9.81 + e('shake')[..., None] * drift(B, T, 3, .3, g, P) + an * rand(B, T, 3)
@@ -237,14 +240,19 @@ def deliberate(n, T, g=None, device='cpu', dtype=torch.float32, K=160):
     pace = .15 * (2.5 / .15) ** r(n); s = track(n, 1, T, g, pace, lambda m: torch.arange(m, device=device, dtype=dtype).expand(n, 1, m).contiguous(), like, K)[:, 0]; i = s.floor().long().clamp(0, K - 1)[..., None].expand(n, T, 19); a = V.gather(1, i); P = a + (V.gather(1, i + 1) - a) * (s[..., None] - i)
     o = torch.tensor(OPEN, device=device, dtype=dtype); return o + (P - o) * ease(((torch.arange(T, device=device, dtype=dtype) / HZ - 1) / .8).clamp(0, 1))[None, :, None]
 
-def evenly(n, T, g=None, device='cpu', dtype=torch.float32):
-    """every hand: all 243 patterns (each finger straight, part-way or curled) equally often, from any to any, as simcap-tests.py `every` draws them"""
+def even_hands(n, k, g=None, device='cpu', dtype=torch.float32):
+    """hands [n,k,19] in which all 243 patterns (each finger straight, part-way or curled) come equally often"""
     r = lambda *s: torch.rand(*s, generator=g, device=device, dtype=dtype); z = lambda *s: torch.randn(*s, generator=g, device=device, dtype=dtype); between = lambda lo, hi, *s: lo + (hi - lo) * r(*s); t_ = lambda v: torch.tensor(v, device=device, dtype=dtype)
-    K = int(T / HZ / .5) + 2; k = K + 1; card = torch.cat([torch.randperm(243, generator=g, device=device) for _ in range(-(-n * k // 243))])[:n * k].view(n, k); level = torch.stack([card // 3 ** i % 3 for i in (4, 3, 2, 1, 0)], -1)
+    card = torch.cat([torch.randperm(243, generator=g, device=device) for _ in range(-(-n * k // 243))])[:n * k].view(n, k); level = torch.stack([card // 3 ** i % 3 for i in (4, 3, 2, 1, 0)], -1)
     lo, hi = t_([0., .25, .75])[level], t_([.25, .75, 1.1])[level]; f = lo + (hi - lo) * r(n, k, 5); t = f[..., :1].clamp(max=1); laid = (level[..., :1] == 2) & (r(n, k, 1) < .5)
     across = torch.stack([between(25, 57, n, k), between(55, 90, n, k), between(10, 75, n, k)], -1); th = torch.where(laid, across, torch.cat([12 + 45 * t, 35 * t + 6 * z(n, k, 1), 5 + 58 * t + 12 * z(n, k, 1)], -1)); th = torch.minimum(th.clamp(min=0), t_([57., 90, 80]))
     d, f4 = 12.5 * z(n, k, 4), f[..., 1:]; mcp, pip = (4 + 66 * f4 + d).clamp(-10, 90), (5 + 76 * f4 - d * 76 / 66).clamp(0, 110); abd = (between(-1, 1, n, k, 1) * t_([-9., -3, 5, 12]) * torch.where(level[..., 1:] == 2, .2, 1.) + 3 * z(n, k, 4)).clamp(-15, 15)
-    V = torch.cat([th, torch.stack([mcp, pip, (.64 * pip + 4 * z(n, k, 4)).clamp(0, 80), abd], -1).flatten(2)], -1); V[:, 0] = t_(OPEN); move, hold = .2 * 7.5 ** r(n, K), .3 * (2 / .3) ** r(n, K)
+    V = torch.cat([th, torch.stack([mcp, pip, (.64 * pip + 4 * z(n, k, 4)).clamp(0, 80), abd], -1).flatten(2)], -1)
+    return V
+
+def evenly(n, T, g=None, device='cpu', dtype=torch.float32):
+    """every hand: from any to any, as simcap-tests.py `every` draws them"""
+    r = lambda *s: torch.rand(*s, generator=g, device=device, dtype=dtype); K = int(T / HZ / .5) + 2; V = even_hands(n, K + 1, g, device, dtype); V[:, 0] = torch.tensor(OPEN, device=device, dtype=dtype); move, hold = .2 * 7.5 ** r(n, K), .3 * (2 / .3) ** r(n, K)
     begin = 1 + (move + hold).cumsum(1) - move - hold; at = (torch.arange(T, device=device, dtype=dtype) / HZ).expand(n, T).contiguous(); i = (torch.searchsorted(begin.contiguous(), at, right=True) - 1).clamp(0, K - 1); s = ease(((at - begin.gather(1, i)) / move.gather(1, i)).clamp(0, 1))[..., None]
     i = i[..., None].expand(n, T, 19); a = V.gather(1, i); return a + (V.gather(1, i + 1) - a) * s
 
