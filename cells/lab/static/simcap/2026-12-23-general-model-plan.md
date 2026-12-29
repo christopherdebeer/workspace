@@ -124,6 +124,27 @@ Approved by the owner. Free, on this processor. **Question:** with one sensor, t
   - In half of all half-minutes the motion sensor says nothing, in the search and in every practice model. Every test is scored both ways.
   - **To pass,** the rule above holds with the motion sensor, and without it the new magnets must also beat as built on the 21 new people, in both models.
 
+### Bet 17: a full-size judge for the magnets (29 December, written before it ran)
+Approved by the owner, limit now $27 in all. The owner asked whether the small practice model is a poor stand-in for a fully trained one. It may well be: it gets 12 % right where bet 16 gets 35, and it disagrees with the look-alike calculation about uneven magnets. So the choice is made by a full-size model, and the free search becomes a cross-check. The four sealed tests stay closed until step 2.
+
+**Step 1, about $1.20 to $1.50: one judge.** Bet 16's first model goes on for about an hour, on the same three kinds of hands, with these changes:
+- Every half-minute has another random set of magnets, and the model is told which. A tenth of them are as built. Each half-minute is used twice, with different magnets.
+- Three more inputs: the field on a squeezed scale, so that weak magnets can be read. All new inputs start at zero, so with magnets as built it begins as exactly bet 16.
+- In half of the half-minutes the motion sensor says nothing.
+
+Then the model is frozen and the magnets slide to where it does best, from eight starts at once: four random, one as built, and three where only the strength may change.
+- **The judge is good enough if,** as built and with the motion sensor, it is no more than 4 points below bet 16 on the same 1536 new half-minutes. If not, stop.
+- **The pick:** the set with the best average of the two scores, with and without the motion sensor, that gives no finger up (none more than 5 points below as built). Then rounded to discs one can buy, and checked again.
+- **Step 2 runs only if** that rounded set beats as built by 3 points or more with the motion sensor, and by any amount without it.
+
+**Step 2, about $2.40: the comparison.** From the judge's last pass, four models for about half an hour each: as built and the new set, two of each, on the same hands in pairs. Then the four sealed tests, once.
+- **Pass:** on the 21 new people both new models beat both as built by 3 points or more, and without the motion sensor by any amount. On the other three tests the new pair's average is no more than 1 point lower. Then the magnets change.
+- **Fail:** anything less. Then they stay as they are.
+
+**Predictions:** the judge gets 31 % as built (bet 16: 35), and 20 without the motion sensor. The best set is 4 points better with it and 5 without. The index ends weakest, the little finger strongest. New people gain 3. The small practice model agrees on the weakest finger, but not on the directions.
+
+**Known limits:** one judge, not two. Step 2 starts from a model that has already seen many magnets, so it says which set is better, not how good a model made for one set could get.
+
 ### Added after Astra's review: does the motion sensor settle it? (29 December, written before it ran)
 The [look-alike note](/simcap/a/2026-12-29-collisions-v1.md) says half a minute of movement does not settle which hand it was. Its search saw the magnetometer only. The motion sensor also feels the fingers push the puck, which is three more numbers at each moment. Free, same 8 recordings, same search.
 
