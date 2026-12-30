@@ -7,11 +7,12 @@ def ok(name, good, *seen): print('ok  ' if good else 'BAD ', name, *seen, flush=
 g = torch.Generator().manual_seed(3); n = 60; u = ((2 * torch.rand(n, F.P, generator=g) - 1) * 3 ** .5).double(); b = torch.rand(n, 5, generator=g).double(); q = lambda v, at: float(np.quantile(np.abs(v), at))
 
 # the magnet model in C++ is the simulator's, for the second sensor too unless a ring almost touches it (there the disc is not a point with corrections)
-t, m = F.felt(F.worn(u, 1., torch.float64), 2); p = b * (F.KN - 1); i = p.floor().long().clamp(max=F.KN - 2); f = (p - i)[..., None]; r = torch.arange(n); A = (sum(t[r, k, i[:, k]] * (1 - f[:, k]) + t[r, k, i[:, k] + 1] * f[:, k] for k in range(5)) + m).numpy(); R = [F.reading(b[k], u[k], 2) for k in range(n)]; B = np.stack([v[0] for v in R])
+t, m = F.felt(F.worn(u, 1., torch.float64), 2); p = b * (F.KN - 1); i = p.floor().long().clamp(max=F.KN - 2); f = (p - i)[..., None]; r = torch.arange(n); A = (sum(t[r, k, i[:, k]] * (1 - f[:, k]) + t[r, k, i[:, k] + 1] * f[:, k] for k in range(5)) + m).numpy(); R = [F.reading(b[k], u[k], 2, soft=0.) for k in range(n)]; B = np.stack([v[0] for v in R])
 ok('reads as the simulator does, uT', q(A[:, :3] - B[:, :3], 1) < .02 and q(A[:, 3:] - B[:, 3:], .9) < .05, round(q(A[:, :3] - B[:, :3], 1), 4), round(q(A[:, 3:] - B[:, 3:], .9), 4))
-d = 1e-4; off = []
-for k in range(20): J = np.array([(F.reading(b[k], u[k] + d * e, 1)[0] - F.reading(b[k], u[k] - d * e, 1)[0]) / (2 * d) for e in torch.eye(F.P).double()]).T; off.append(np.abs(J - R[k][2][:3]).max() / np.abs(J).max())
-ok('its slopes are right, but where the thumb rests on something: the simulator lets it go .2 mm in, so there it moves in small steps', np.median(off) < .02 and np.mean(np.array(off) > .25) < .3, 'typical', f'{np.median(off):.0e}', 'worst', f'{max(off):.0e}')
+Q = [F.reading(b[k], u[k], 1) for k in range(n)]; d = 1e-4; off = []
+for k in range(20): J = np.array([(F.reading(b[k], u[k] + d * e, 1)[0] - F.reading(b[k], u[k] - d * e, 1)[0]) / (2 * d) for e in torch.eye(F.P).double()]).T; off.append(np.abs(J - Q[k][2]).max() / np.abs(J).max())
+ok('its slopes are right, the thumb sliding smoothly over what it rests on', np.quantile(off, .9) < 2e-3, 'most', f'{np.quantile(off, .9):.0e}', 'worst', f'{max(off):.0e}')
+far = np.concatenate([np.abs(Q[k][0] - B[k, :3]) / np.maximum(Q[k][3], .05) for k in range(n)]); ok('where the simulator stops the thumb is within what it allows for, in spreads', np.quantile(far, .97) < 2.5, np.quantile(far, [.5, .9, .97]).round(1))
 def numbers(n, seed):
     """the 55 numbers of simcap-ladder-net.py's first n set-ups: the same draws in the same order as simcap_live.py's wearings"""
     g = torch.Generator().manual_seed(seed); r3 = 3 ** .5; r = lambda *s: torch.rand(n, *s, generator=g); u = lambda *s: (2 * r(*s) - 1) * r3; hand = [u(), u(), u(), u()]; digit, bone, fan = u(5, 1)[..., 0], u(5, 3), u(5); ring = [u(5) for _ in range(4)]; u(5); spin, far, way = u(), r().sqrt() * 2, 2 * np.pi * r(); place = [u(), u()]

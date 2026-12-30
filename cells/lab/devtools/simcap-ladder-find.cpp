@@ -25,6 +25,7 @@ static inline Dual operator*(double b, const Dual &a) { return a * b; }
 static inline Dual operator+(const Dual &a, double b) { Dual r = a; r.v += b; return r; }
 static inline Dual operator+(double b, const Dual &a) { return a + b; }
 static inline Dual operator-(const Dual &a, double b) { return a + -b; }
+static inline Dual operator-(double a, const Dual &b) { return b * -1. + a; }
 static inline Dual chain(const Dual &a, double f, double g) { Dual r; r.v = f; EACH r.d[i] = g * a.d[i]; return r; }
 static inline Dual sin(const Dual &a) { return chain(a, std::sin(a.v), std::cos(a.v)); }
 static inline Dual cos(const Dual &a) { return chain(a, std::cos(a.v), -std::sin(a.v)); }
@@ -75,6 +76,7 @@ static inline double cl(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 static double gap(const V3<double> &a, const V3<double> &b, const V3<double> &c, const V3<double> &d, double *S_ = nullptr, double *T_ = nullptr) {
   V3<double> u = b - a, v = d - c, w = a - c; double A = dot(u, u), B = dot(u, v), C = dot(v, v), D = dot(u, w), E = dot(v, w), den = A * C - B * B, s = den > 1e-14 ? cl((B * E - C * D) / den) : 0, t = (B * s + E) / C; s = t < 0 ? cl(-D / A) : t > 1 ? cl((B - D) / A) : s; t = cl(t); V3<double> r = w + u * s - v * t; if (S_) *S_ = s, *T_ = t; return std::sqrt(dot(r, r)); }
 static double ease2(double v, double a, double b) { double t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }
+static Dual ease2(const Dual &v, double a, double b) { double t = cl((v.v - a) / (b - a)); return chain(v, t * t * (3 - 2 * t), 6 * t * (1 - t) / (b - a)); }
 template <class T> struct Thumb { V3<T> m, nn, p1, p2, p3, t2, normal; T len; };
 template <class T, class G> static Thumb<T> thumb_at(double b, const T &k, const Body<T> &w, const G &u) {
   double n = 12 + 45 * b, ip = 5 + 58 * b, pr = (42 + .6 * 17 + .5 * n) * RAD, mcp = .8 * n, cp = std::cos(pr), sp = std::sin(pr); Thumb<T> o; T sw = (k * 30. + (40 - .55 * n) - u(FAN_) * (4 / R3)) * RAD, ab = (k * 20. + (8 + .6 * 17)) * RAD, r = (1. - k * .5) * RAD, ca = cos(ab), h = ca, g = 1. + u(DIGIT) * (.06 / R3);
@@ -86,7 +88,6 @@ template <class G> static Touch touch(double b, double k, const Body<double> &w,
   Thumb<double> o = thumb_at<double>(b, k, w, u); Touch r; V3<double> t[3] = {o.p1, o.p2, o.p3}; double fg = .017 * w.fingers, pg = .024 * w.palm * w.thick;
   for (int s = 0; s < 2; s++) for (int f = 0; f < 4; f++) for (int j = 0; j < 3; j++) { double g = gap(t[s], t[s + 1], F.p[f][j], F.p[f][j + 1]) - fg; if (g < r.worst) r = {0, s, f, j, g}; }
   V3<double> q[5] = {t[0], t[1], t[2], (t[0] + t[1]) * .5, (t[1] + t[2]) * .5}; for (int i = 0; i < 5; i++) { double x = q[i].x / w.size.x, y = q[i].y / w.size.y, g = q[i].z - pg * ease2(x, -.040, -.032) * (1 - ease2(x, .034, .042)) * ease2(y, -.008, 0) * (1 - ease2(y, .062, .070)); if (g < r.worst) r = {1, i, 0, 0, g}; } return r; }
-template <class G> static double settle(double b, const Body<double> &w, const G &u, const Fingers &F, Touch &last) { double k = 0; for (int i = 0; i < 20; i++) { last = touch(b, k, w, u, F); if (!(-last.worst > .0002)) break; k = std::min(1., k - last.worst / (.06 * w.palm)); } return k; }
 
 // the magnet's field at r from it, its axis ax: a point's and three corrections for its size
 template <class T> struct Poly; static inline void shape(double t, double q, double &G, double &Gt, double &Gq, double &H, double &Ht, double &Hq) {
@@ -98,46 +99,61 @@ static inline double val(double x) { return x; } static inline double val(const 
 template <class T> static V3<T> field(const V3<T> &r, const V3<T> &ax) {
   T u = dot(r, ax), q = inv(dot(r, r)), t = u * u * q; double G, Gt, Gq, H, Ht, Hq; shape(val(t), val(q), G, Gt, Gq, H, Ht, Hq); T i3 = q * sqrt(q) * POWER, g = two(t, q, G, Gt, Gq) * i3, h = two(t, q, H, Ht, Hq) * i3 * q * u; return ax * (g * -1.) + r * (h * -1.); }
 
+// The simulator moves the thumb aside in small steps and stops when less than .2 mm of it is still inside, so where it stops jumps about by that much as the set-up changes. Here it slides smoothly, to just .1 mm inside,
+// and readings are taken to be off by what SOFT (m, one spread) of the thumb's way makes. 0: the simulator's own steps, for checks
+static double SOFT = .7e-4; constexpr double DEEP = 1e-4;
 struct World { int m; double spread; const double *tab, *mid; };   // m readings; tab [5][KN][m], mid [m] when the set-up is told
 // One set-up, and what each finger adds to the reading at each knot of its bend, with how that changes with the set-up: worked out when first asked for, and kept.
 // Between knots readings go in a straight line, as in simcap-ladder-net.py's tables
 struct Place {
-  struct Slope { double own[6][K], push[6][K], by[2][6][5]; bool pushed; int n, who[2]; };     // by, who: where the thumb rests against a finger, how that finger's own length, bones and fan move it
-  World W; double u[P]; Body<double> w0; Fingers half; double rest; bool drawn[5]; Body<Dual> w[5]; int at[5][K], where[5][P]; char has[5][KN]; double v[5][KN][6]; Slope d[5][KN];
+  struct Slope { double own[6][K], all[6][P]; bool pushed; };     // how the finger's own ring moves the reading, by the numbers it depends on; and how the thumb pushed aside does, by all of them
+  struct Aside { double k, sd, to[P]; };                           // how far the thumb is pushed aside, how unsure that is, and how it changes with the set-up
+  World W; double u[P]; Body<double> w0; Fingers half; Aside rest; bool drawn[5], easy; Body<Dual> w[5]; int at[5][K], where[5][P]; char has[5][KN]; double v[5][KN][6], soft[5][KN][6]; Slope d[5][KN];
   double g(int k) const { return std::min(3., std::max(-3., u[k])) * W.spread; }
-  bool fresh; void go(const World &W_, const double *u_) { if (!fresh) return; fresh = false; W = W_; std::memset(has, 0, sizeof has); if (W.tab) return; std::memcpy(u, u_, sizeof u); auto f = [&](int k) { return g(k); }; w0 = body<double>(f, W.spread); half = bent(w0, f); std::fill(drawn, drawn + 5, false); Touch t; rest = settle(.5, w0, f, half, t); }
+  bool fresh; void go(const World &W_, const double *u_) { if (!fresh) return; fresh = false; W = W_; std::memset(has, 0, sizeof has); if (W.tab) return; std::memcpy(u, u_, sizeof u); auto f = [&](int k) { return g(k); }; w0 = body<double>(f, W.spread); half = bent(w0, f); std::fill(drawn, drawn + 5, false); rest = settle(.5, half, -1, .5, false); easy = true; }
   Dual gd(int f, int q) const { Dual x(g(q)); if (where[f][q] >= 0) x.d[where[f][q]] = W.spread; return x; }
   const Body<Dual> &about(int f) { if (!drawn[f]) { drawn[f] = true; own(f, at[f]); std::fill(where[f], where[f] + P, -1); for (int q = 0; q < K; q++) where[f][at[f][q]] = q; w[f] = body<Dual>([&](int q) { return gd(f, q); }, W.spread); } return w[f]; }
   void add0(const V3<double> &c, const V3<double> &ax, double sign, double *out) const { for (int s = 0; s < W.m / 3; s++) { V3<double> B = w0.D.on(field(w0.site[s] - c, ax)); out[3 * s] += sign * B.x; out[3 * s + 1] += sign * B.y; out[3 * s + 2] += sign * B.z; } }
   void add(const Body<Dual> &b, const V3<Dual> &c, const V3<Dual> &ax, double sign, double *out, double to[6][K]) const { for (int s = 0; s < W.m / 3; s++) { V3<Dual> B = b.D.on(field(b.site[s] - c, ax)); const Dual *z[3] = {&B.x, &B.y, &B.z}; for (int j = 0; j < 3; j++) { out[3 * s + j] += sign * z[j]->v; for (int q = 0; q < K; q++) to[3 * s + j][q] += sign * z[j]->d[q]; } } }
-  void thumb(double x, const Fingers &F, double k0, double sign, double *out, double (*to)[K], Slope *more = nullptr, int bending = -1, double bx = .5) {       // the thumb bent x among fingers F, gone k0 of its way aside
-    auto g0 = [&](int q) { return g(q); }; if (!to) { V3<double> c, ax; auto o = thumb_at<double>(x, k0, w0, g0); ring(o.p2, o.t2, o.normal, cross(o.m, o.nn), o.len, w0, g0, 0, c, ax); add0(c, ax, sign, out); return; }
-    const Body<Dual> &b = about(0); auto g1 = [&](int q) { return gd(0, q); }; Dual kk(k0);
-    if (k0 > 0 && k0 < 1) {                                    // still touching: how far it goes changes with the set-up so that it goes on just touching
-      Touch t = touch(x, k0, w0, g0, F); auto o = thumb_at<Dual>(x, kk, b, g1); V3<Dual> p[3] = {o.p1, o.p2, o.p3}; Dual worst;
-      double d = (touch(x, k0 + 1e-4, w0, g0, F).worst - touch(x, k0 - 1e-4, w0, g0, F).worst) / 2e-4;
-      if (t.kind == 0) { V3<double> a{p[t.seg].x.v, p[t.seg].y.v, p[t.seg].z.v}, e{p[t.seg + 1].x.v, p[t.seg + 1].y.v, p[t.seg + 1].z.v}; double s, q; gap(a, e, F.p[t.f][t.j], F.p[t.f][t.j + 1], &s, &q); const double fb = t.f == bending ? bx : .5; V3<Dual> z = p[t.seg] * (1 - s) + p[t.seg + 1] * s - along<Dual>(b, g1, t.f, fb, t.j, q); worst = sqrt(dot(z, z)) - b.fingers * .017;
-        if (more && d > .01) { int m = more->n++; more->who[m] = t.f; double far = std::sqrt(z.x.v * z.x.v + z.y.v * z.y.v + z.z.v * z.z.v), up[6] = {}, down[6] = {}; const int own_[5] = {DIGIT + t.f + 1, BONE + 3 + 3 * t.f, BONE + 4 + 3 * t.f, BONE + 5 + 3 * t.f, FAN_ + 1 + t.f}; auto at_ = [&](double k, double *o) { V3<double> c, ax; auto h = thumb_at<double>(x, k, w0, g0); ring(h.p2, h.t2, h.normal, cross(h.m, h.nn), h.len, w0, g0, 0, c, ax); add0(c, ax, sign, o); }; at_(k0 + 1e-4, up); at_(k0 - 1e-4, down);
-          for (int n = 0; n < 5; n++) { V3<double> h[2]; for (int e = 0; e < 2; e++) h[e] = along<double>(w0, [&](int i) { return g(i) + (i == own_[n] ? (e ? -1e-3 : 1e-3) : 0); }, t.f, fb, t.j, q); double by = (z.x.v * (h[0].x - h[1].x) + z.y.v * (h[0].y - h[1].y) + z.z.v * (h[0].z - h[1].z)) / far / 2e-3 / d * W.spread; for (int j = 0; j < W.m; j++) more->by[m][j][n] = (up[j] - down[j]) / 2e-4 * by; } } }
-      else { V3<Dual> z = t.seg < 3 ? p[t.seg] : (p[t.seg - 3] + p[t.seg - 2]) * .5; worst = z.z - b.palm * b.thick * .024; }
-      if (d > .01) EACH kk.d[i] = -worst.d[i] / d; }
-    V3<Dual> c, ax; auto o = thumb_at<Dual>(x, kk, b, g1); ring(o.p2, o.t2, o.normal, cross(o.m, o.nn), o.len, b, g1, 0, c, ax); add(b, c, ax, sign, out, to); }
+  // how deep the thumb bent x, gone k of its way aside, is in whatever is nearest, and how that changes with every number of the set-up; bending: the finger that is not half bent but bx
+  double deep(double x, double k, const Fingers &F, int bending, double bx, double *to) {
+    auto g0 = [&](int q) { return g(q); }; const Body<Dual> &b = about(0); auto g1 = [&](int q) { return gd(0, q); }; Touch t = touch(x, k, w0, g0, F); auto o = thumb_at<Dual>(x, Dual(k), b, g1); V3<Dual> p[3] = {o.p1, o.p2, o.p3}; Dual worst; std::fill(to, to + P, 0.);
+    if (t.kind == 0) { V3<double> a{p[t.seg].x.v, p[t.seg].y.v, p[t.seg].z.v}, e{p[t.seg + 1].x.v, p[t.seg + 1].y.v, p[t.seg + 1].z.v}; double s, q; gap(a, e, F.p[t.f][t.j], F.p[t.f][t.j + 1], &s, &q); const double fb = t.f == bending ? bx : .5; V3<Dual> z = p[t.seg] * (1 - s) + p[t.seg + 1] * s - along<Dual>(b, g1, t.f, fb, t.j, q); worst = sqrt(dot(z, z)) - b.fingers * .017;
+      const double far = std::sqrt(z.x.v * z.x.v + z.y.v * z.y.v + z.z.v * z.z.v); for (int n : {DIGIT + t.f + 1, BONE + 3 + 3 * t.f, BONE + 4 + 3 * t.f, BONE + 5 + 3 * t.f, FAN_ + 1 + t.f}) { V3<double> h[2]; for (int e2 = 0; e2 < 2; e2++) h[e2] = along<double>(w0, [&](int i) { return g(i) + (i == n ? (e2 ? -1e-3 : 1e-3) : 0); }, t.f, fb, t.j, q); to[n] -= (z.x.v * (h[0].x - h[1].x) + z.y.v * (h[0].y - h[1].y) + z.z.v * (h[0].z - h[1].z)) / far / 2e-3 * W.spread; } }
+    else { V3<Dual> z = t.seg < 3 ? p[t.seg] : (p[t.seg - 3] + p[t.seg - 2]) * .5; Dual u = z.x * inv(b.size.x), v = z.y * inv(b.size.y); worst = z.z - b.palm * b.thick * .024 * (ease2(u, -.040, -.032) * (1. - ease2(u, .034, .042)) * ease2(v, -.008, 0) * (1. - ease2(v, .062, .070))); }     // the palm slopes away at its edges
+    for (int q = 0; q < K; q++) to[at[0][q]] += worst.d[q]; return t.worst; }
+  Aside settle(double x, const Fingers &F, int bending, double bx, bool slopes) {
+    Aside a; a.k = a.sd = 0; std::fill(a.to, a.to + P, 0.); auto g0 = [&](int q) { return g(q); }; auto in = [&](double k) { return touch(x, k, w0, g0, F).worst; }; auto rise = [&](double k) { return (in(k + 1e-4) - in(k - 1e-4)) / 2e-4; };
+    double way[21], worst = in(0), one = .06 * w0.palm; int n = 0; way[0] = 0; while (n < 20 && -worst > .0002) { way[n + 1] = std::min(1., way[n] - worst / one); worst = in(way[++n]); } a.k = way[n]; if (!n) return a;
+    double d = a.k < 1 ? rise(a.k) : 0;
+    if (worst > -.0002 && worst < .00005 && d > .01) {         // it has settled: it goes on just touching whatever the set-up
+      if (SOFT > 0) { double k = a.k; for (int i = 0; i < 3; i++) { k -= (in(k) + DEEP) / d; } if (std::fabs(in(k) + DEEP) < .3 * DEEP && k > 0 && std::fabs(k - a.k) * d < 4 * DEEP) { a.k = k; d = std::max(.01, rise(k)); } a.sd = SOFT / d; }
+      if (slopes) { deep(x, a.k, F, bending, bx, a.to); for (double &v : a.to) v /= -d; } }
+    else if (slopes && a.k < 1) {                               // it has not, or has sprung clear: as far as the steps took it, whatever that is
+      double to[P]; const double grow = .13 / R3 * W.spread; for (int i = 0; i < n; i++) { double w = deep(x, way[i], F, bending, bx, to), r = i ? rise(way[i]) : (in(1e-4) - w) / 1e-4; for (int q = 0; q < P; q++) a.to[q] -= (to[q] + r * a.to[q]) / one; a.to[PALM] += w / one / w0.palm * grow; }
+      double most = 0; for (double v : a.to) most = std::max(most, std::fabs(v)); if (most > 6) { for (double &v : a.to) v *= 6 / most; } }
+    return a; }
+  void thumb(double x, const Aside &a, double sign, double *out, double *soft, double (*own)[K], double (*all)[P]) {       // what the thumb bent x and pushed aside adds to the reading
+    auto g0 = [&](int q) { return g(q); }; auto at_ = [&](double k, double s, double *to) { V3<double> c, ax; auto o = thumb_at<double>(x, k, w0, g0); ring(o.p2, o.t2, o.normal, cross(o.m, o.nn), o.len, w0, g0, 0, c, ax); add0(c, ax, s, to); };
+    double by[6] = {}; if (a.k > 0) { at_(a.k + 1e-4, sign / 2e-4, by); at_(a.k - 1e-4, -sign / 2e-4, by); for (int j = 0; j < W.m; j++) soft[j] += by[j] * by[j] * a.sd * a.sd; } if (!own && !all) { at_(a.k, sign, out); return; }
+    const Body<Dual> &b = about(0); auto g1 = [&](int q) { return gd(0, q); }; double to[6][K] = {}; V3<Dual> c, ax; auto o = thumb_at<Dual>(x, Dual(a.k), b, g1); ring(o.p2, o.t2, o.normal, cross(o.m, o.nn), o.len, b, g1, 0, c, ax); add(b, c, ax, sign, out, to);
+    for (int j = 0; j < W.m; j++) { if (own) std::memcpy(own[j], to[j], sizeof to[j]); else for (int q = 0; q < K; q++) all[j][at[0][q]] += to[j][q]; for (int q = 0; q < P; q++) all[j][q] += by[j] * a.to[q]; } }
   const double *knot(int k, int i, bool slopes) {
-    if (W.tab) return W.tab + (k * KN + i) * W.m; double *out = v[k][i]; if (has[k][i] > slopes) return out; has[k][i] = 1 + slopes; std::fill(out, out + 6, 0.); auto g0 = [&](int q) { return g(q); }; double x = i / (KN - 1.); Touch t; Slope &s = d[k][i]; if (slopes) { std::memset(s.own, 0, sizeof s.own); s.pushed = false; s.n = 0; }
-    if (!k) { thumb(x, half, settle(x, w0, g0, half, t), 1, out, slopes ? s.own : nullptr, &s); return out; }
+    if (W.tab) return W.tab + (k * KN + i) * W.m; double *out = v[k][i]; if (has[k][i] > slopes) return out; has[k][i] = 1 + slopes; std::fill(out, out + 6, 0.); double *soft_ = soft[k][i]; std::fill(soft_, soft_ + 6, 0.); auto g0 = [&](int q) { return g(q); }; double x = i / (KN - 1.); Slope &s = d[k][i]; if (slopes) { std::memset(&s, 0, sizeof s); }
+    if (!k) { Aside a = settle(x, half, -1, .5, slopes); s.pushed = a.k > 0; thumb(x, a, 1, out, soft_, slopes ? s.own : nullptr, slopes ? s.all : nullptr); return out; }
     if (slopes) { const Body<Dual> &b = about(k); V3<Dual> c, ax; finger(x, k, b, [&](int q) { return gd(k, q); }, c, ax); add(b, c, ax, 1, out, s.own); } else { V3<double> c, ax; finger(x, k, w0, g0, c, ax); add0(c, ax, 1, out); }
-    Fingers F = bent(w0, g0, k - 1, x); double pushed = settle(.5, w0, g0, F, t); if (pushed != rest) { if (slopes) { s.pushed = true; std::memset(s.push, 0, sizeof s.push); } thumb(.5, F, pushed, 1, out, slopes ? s.push : nullptr, &s, k - 1, x); thumb(.5, half, rest, -1, out, slopes ? s.push : nullptr, &s); } return out; }
+    Fingers F = bent(w0, g0, k - 1, x); Aside a = settle(.5, F, k - 1, x, slopes); if (a.k != rest.k) { if (slopes && easy) { easy = false; rest = settle(.5, half, -1, .5, true); } s.pushed = true; thumb(.5, a, 1, out, soft_, nullptr, slopes ? s.all : nullptr); thumb(.5, rest, -1, out, soft_, nullptr, slopes ? s.all : nullptr); } return out; }
 };
 // the last few set-ups looked at, so that what was worked out for them is not worked out again; one of them can be held on to
 struct Places { vector<Place> v; long now = 0, used[5] = {}; int held = -1, last = -1; Places() : v(5) { for (Place &p : v) p.fresh = true; }
   Place &at(const World &W, const double *u) { int k = -1; if (W.tab) k = 0; else for (int i = 0; i < 5; i++) if (!v[i].fresh && !std::memcmp(v[i].u, u, sizeof v[i].u)) k = i; if (k < 0) { for (int i = 0; i < 5; i++) if (i != held && (k < 0 || used[i] < used[k])) k = i; v[k].fresh = true; } v[k].go(W, u); used[k] = ++now; last = k; return v[k]; } };
 static inline double within(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 
-// the reading of bends b; Hb: how it changes with each bend; Hs: how it changes with each number of the set-up (or not, if null)
-static void feel(Place &p, const double *b, double *r, double *Hb, double *Hs) {
-  int m = p.W.m; if (Hs) std::fill(Hs, Hs + m * P, 0.); for (int j = 0; j < m; j++) r[j] = p.W.tab ? p.W.mid[j] : 0;
-  for (int k = 0; k < 5; k++) { double x = within(b[k]) * (KN - 1); int i = std::min((int)x, KN - 2); double f = x - i; const double *lo = p.knot(k, i, Hs), *hi = p.knot(k, i + 1, Hs); for (int j = 0; j < m; j++) { r[j] += lo[j] + (hi[j] - lo[j]) * f; Hb[j * 5 + k] = (hi[j] - lo[j]) * (KN - 1); }
-    if (Hs) for (int e = 0; e < 2; e++) { const Place::Slope &s = p.d[k][i + e]; double share = e ? f : 1 - f; for (int j = 0; j < m; j++) { for (int q = 0; q < K; q++) Hs[j * P + p.at[k][q]] += share * s.own[j][q]; if (s.pushed) for (int q = 0; q < K; q++) Hs[j * P + p.at[0][q]] += share * s.push[j][q]; for (int n = 0; n < s.n; n++) { const int f = s.who[n]; const double *v = s.by[n][j]; Hs[j * P + DIGIT + f + 1] += share * v[0]; for (int q = 0; q < 3; q++) Hs[j * P + BONE + 3 + 3 * f + q] += share * v[1 + q]; Hs[j * P + FAN_ + 1 + f] += share * v[4]; } } } } }
+// the reading of bends b, and how far off it may be for want of knowing just where the thumb is (its square, more than the noise); Hb: how it changes with each bend; Hs: how it changes with each number of the set-up (or not, if null)
+static void feel(Place &p, const double *b, double *r, double *Hb, double *Hs, double *off) {
+  int m = p.W.m; if (Hs) std::fill(Hs, Hs + m * P, 0.); for (int j = 0; j < m; j++) { r[j] = p.W.tab ? p.W.mid[j] : 0; off[j] = 0; }
+  for (int k = 0; k < 5; k++) { double x = within(b[k]) * (KN - 1); int i = std::min((int)x, KN - 2); double f = x - i; const double *lo = p.knot(k, i, Hs), *hi = p.knot(k, i + 1, Hs); for (int j = 0; j < m; j++) { r[j] += lo[j] + (hi[j] - lo[j]) * f; Hb[j * 5 + k] = (hi[j] - lo[j]) * (KN - 1); } if (!p.W.tab) for (int j = 0; j < m; j++) off[j] += p.soft[k][i][j] * (1 - f) + p.soft[k][i + 1][j] * f;
+    if (Hs) for (int e = 0; e < 2; e++) { const Place::Slope &s = p.d[k][i + e]; double share = e ? f : 1 - f; for (int j = 0; j < m; j++) { for (int q = 0; q < K; q++) Hs[j * P + p.at[k][q]] += share * s.own[j][q]; if (s.pushed) for (int q = 0; q < P; q++) Hs[j * P + q] += share * s.all[j][q]; } } } }
 
 // a small symmetric V [m,m] as L times itself, and the log of its determinant; false if it is no longer one that can be. And e divided by it
 static bool chol(const double *V, int m, double *L, double &ld) { ld = 0; for (int i = 0; i < m; i++) for (int j = 0; j <= i; j++) { double s = V[i * m + j]; for (int k = 0; k < j; k++) s -= L[i * m + k] * L[j * m + k]; if (i == j) { if (!(s > 0)) return false; L[i * m + i] = std::sqrt(s); ld += std::log(s); } else L[i * m + j] = s / L[j * m + j]; } return true; }
@@ -155,10 +171,10 @@ static double done(double D, double o, double lam, int since, double g[4]) { dou
 struct Story { int ns[5]; Stroke st[5][MOST]; double sh[P]; int c, curc[5]; double xc[S], Cc[S][S], ec; double x[S], C[S][S], e, odd; };
 static void afresh(Story &a, const double *mean, const double *cov, bool told) { a.c = 0; a.ec = 0; std::fill(a.curc, a.curc + 5, -1); std::memset(a.xc, 0, sizeof a.xc); std::memset(a.Cc, 0, sizeof a.Cc); for (int k = 0; k < 5; k++) a.Cc[k][k] = REST2; if (!told) for (int k = 0; k < P; k++) { a.xc[MV + k] = mean[k]; a.Cc[MV + k][MV + k] = cov[k]; } }
 
-struct Line { double r[6], H[6][S]; };                         // the reading at some point, and how it changes
+struct Line { double r[6], off[6], H[6][S]; };                         // the reading at some point, and how it changes
 static void line(Place &p, const double *x, const int *since, Line &l) {
   double b[5], G[5][4], hb[30], hs[6 * P]; for (int k = 0; k < 5; k++) b[k] = x[k] + x[5 + k] * done(x[5 + k], x[10 + k], x[15 + k], since[k], G[k]);
-  const World &W = p.W; feel(p, b, l.r, hb, W.tab ? nullptr : hs); for (int j = 0; j < W.m; j++) { for (int k = 0; k < 5; k++) for (int q = 0; q < 4; q++) l.H[j][5 * q + k] = hb[j * 5 + k] * G[k][q]; if (!W.tab) std::memcpy(l.H[j] + MV, hs + j * P, sizeof(double) * P); } }
+  const World &W = p.W; feel(p, b, l.r, hb, W.tab ? nullptr : hs, l.off); for (int j = 0; j < W.m; j++) { for (int k = 0; k < 5; k++) for (int q = 0; q < 4; q++) l.H[j][5 * q + k] = hb[j * 5 + k] * G[k][q]; if (!W.tab) std::memcpy(l.H[j] + MV, hs + j * P, sizeof(double) * P); } }
 
 constexpr double ROUGH2 = 1e-8;                                // a ring almost touching a sensor reads tens of thousands of uT, and the straight lines drawn are not good to .5 of those: readings are taken to be off by one part in ten thousand as well
 
@@ -167,7 +183,7 @@ struct Fix { double HC[6][S], L[36], s[6], off; };
 static double correct(const Line &l, const double *y, const double *at, double *x, double C[S][S], int m, int N, double noise2, Fix &f) {
   double V[36], e[6], d, Li[6][S]; for (int j = 0; j < m; j += 3) { double *h0 = f.HC[j], *h1 = f.HC[j + 1], *h2 = f.HC[j + 2]; std::fill(h0, h0 + S, 0.); std::fill(h1, h1 + S, 0.); std::fill(h2, h2 + S, 0.);   // three at a time, which is quicker
     for (int k = 0; k < N; k++) { const double a = l.H[j][k], b = l.H[j + 1][k], g = l.H[j + 2][k], *q = C[k]; if (a != 0 || b != 0 || g != 0) for (int c = 0; c < N; c++) { h0[c] += a * q[c]; h1[c] += b * q[c]; h2[c] += g * q[c]; } } }
-  for (int j = 0; j < m; j++) { e[j] = y[j] - l.r[j]; for (int k = 0; k < N; k++) e[j] -= l.H[j][k] * (x[k] - at[k]); for (int q = 0; q < m; q++) { double v = j == q ? noise2 + ROUGH2 * y[j] * y[j] : 0; for (int k = 0; k < N; k++) v += f.HC[j][k] * l.H[q][k]; V[j * m + q] = v; } }
+  for (int j = 0; j < m; j++) { e[j] = y[j] - l.r[j]; for (int k = 0; k < N; k++) e[j] -= l.H[j][k] * (x[k] - at[k]); for (int q = 0; q < m; q++) { double v = j == q ? noise2 + ROUGH2 * y[j] * y[j] + l.off[j] : 0; for (int k = 0; k < N; k++) v += f.HC[j][k] * l.H[q][k]; V[j * m + q] = v; } }
   if (!chol(V, m, f.L, d)) return -1e300; std::memcpy(f.s, e, sizeof e); solve(f.L, m, f.s); f.off = 0; for (int j = 0; j < m; j++) f.off += f.s[j] * e[j];
   for (int j = 0; j < m; j++) { for (int c = 0; c < N; c++) { x[c] += f.HC[j][c] * f.s[j]; double s = f.HC[j][c]; for (int k = 0; k < j; k++) s -= f.L[j * m + k] * Li[k][c]; Li[j][c] = s / f.L[j * m + j]; } }
   for (int j = 0; j < m; j += 3) for (int c = 0; c < N; c++) { const double a = Li[j][c], b = Li[j + 1][c], g = Li[j + 2][c]; double *q = C[c]; for (int k = 0; k < N; k++) q[k] -= a * Li[j][k] + b * Li[j + 1][k] + g * Li[j + 2][k]; } for (int c = 0; c < N; c++) if (C[c][c] < 1e-11) C[c][c] = 1e-11; return -.5 * (f.off + d); }
@@ -182,11 +198,11 @@ static double outside(double to) { return to < 0 ? to : to > 1 ? to - 1 : 0; }
 // how badly an account does from reading c on: what was known before, the strokes since that are unlikely, the readings missed. Also works out where each stroke begins
 static void footing(Story &a, int N, Work &w) { w.n = 0; for (int k = 0; k < 5; k++) if (a.curc[k] >= 0) for (int q = 0; q < 4; q++) w.on[w.n++] = 5 * q + k; for (int i = MV; i < N; i++) w.on[w.n++] = i; for (int i = 0; i < w.n; i++) for (int j = 0; j <= i; j++) { double s = a.Cc[w.on[i]][w.on[j]] + (i == j ? 1e-10 : 0); for (int k = 0; k < j; k++) s -= w.L[i][k] * w.L[j][k]; w.L[i][j] = i == j ? std::sqrt(std::max(s, 1e-12)) : s / w.L[j][j]; } }
 static double misfit(Places &all_, const World &W, const double *z, int T, Story &a, double noise2, Work &w) {
-  double J = 0, r[6], hb[30], g[4], b[5], at[S] = {}, v[S]; int cur[5];
+  double J = 0, r[6], soft[6], hb[30], g[4], b[5], at[S] = {}, v[S]; int cur[5];
   for (int k = 0; k < 5; k++) { cur[k] = a.curc[k]; double x = 0; if (cur[k] >= 0) { const Stroke &s = a.st[k][cur[k]]; x = s.x0; at[k] = s.x0; at[5 + k] = s.D; at[10 + k] = s.o; at[15 + k] = s.lam; }
     for (int j = std::max(0, cur[k]); j < a.ns[k]; j++) { Stroke &s = a.st[k][j]; s.x0 = x; double to = x + s.D, out = outside(to), l = s.lam - PACE; J += out * out / EDGE2; if (j > cur[k]) J += s.D * s.D / REACH2 + (to - .5) * (to - .5) / MID2 + s.o * s.o / WHEN2 + l * l / PACE2; if (j + 1 < a.ns[k]) x += s.D * done(s.D, s.o, s.lam, a.st[k][j + 1].at - s.at, g); } }
   std::memcpy(at + MV, a.sh, sizeof a.sh); for (int i = 0; i < w.n; i++) { v[i] = at[w.on[i]] - a.xc[w.on[i]]; for (int k = 0; k < i; k++) v[i] -= w.L[i][k] * v[k]; v[i] /= w.L[i][i]; J += v[i] * v[i]; }
-  Place &p = all_.at(W, a.sh); for (int t = a.c; t < T; t++) { for (int k = 0; k < 5; k++) { while (cur[k] + 1 < a.ns[k] && a.st[k][cur[k] + 1].at <= t) cur[k]++; if (cur[k] < 0) b[k] = 0; else { const Stroke &s = a.st[k][cur[k]]; b[k] = s.x0 + s.D * done(s.D, s.o, s.lam, t - s.at, g); } } feel(p, b, r, hb, nullptr); for (int j = 0; j < W.m; j++) { double y = z[t * W.m + j], e = y - r[j]; J += e * e / (noise2 + ROUGH2 * y * y); } }
+  Place &p = all_.at(W, a.sh); for (int t = a.c; t < T; t++) { for (int k = 0; k < 5; k++) { while (cur[k] + 1 < a.ns[k] && a.st[k][cur[k] + 1].at <= t) cur[k]++; if (cur[k] < 0) b[k] = 0; else { const Stroke &s = a.st[k][cur[k]]; b[k] = s.x0 + s.D * done(s.D, s.o, s.lam, t - s.at, g); } } feel(p, b, r, hb, nullptr, soft); for (int j = 0; j < W.m; j++) { double y = z[t * W.m + j], e = y - r[j], v = noise2 + ROUGH2 * y * y; J += e * e / (v + soft[j]) + (soft[j] > 0 ? std::log1p(soft[j] / v) : 0); } }
   return J / 2; }
 
 // forwards over the readings from c to T, with straight lines drawn where the account now has them. Leaves x, C, e; from reading `save` on is then all that need be gone over next time
@@ -237,7 +253,7 @@ static double bend(const Story &a, int k, int at) { double x = 0; for (int j = 0
 static bool rests(const Story &a, int k, int from, int to) { for (int j = 0; j < a.ns[k]; j++) { const Stroke &s = a.st[k][j]; if (s.at - 3 < to && s.at - s.o + 25 * std::exp(s.lam) + 2 > from) return false; } return a.ns[k] + 1 < MOST; }
 
 extern "C" void magnet(double c3, double c5, double c7, double power, const double *second) { C3 = c3; C5 = c5; C7 = c7; POWER = power; SECOND = {second[0], second[1], second[2]}; }
-extern "C" void felt(const double *b, const double *u, int m, double spread, const double *tab, const double *mid, double *r, double *Hb, double *Hs) { Place *p = new Place; p->fresh = true; p->go({m, spread, tab, mid}, u); feel(*p, b, r, Hb, Hs); delete p; }
+extern "C" void felt(const double *b, const double *u, int m, double spread, const double *tab, const double *mid, double *r, double *Hb, double *Hs, double *off, double soft) { const double was = SOFT; SOFT = soft; Place *p = new Place; p->fresh = true; p->go({m, spread, tab, mid}, u); feel(*p, b, r, Hb, Hs, off); delete p; SOFT = was; }
 static void bends(const Story &a, int T, double *b, double *c) { double G[5][4]; for (int k = 0; k < 5; k++) { G[k][0] = 1; G[k][1] = G[k][2] = G[k][3] = 0; b[k] = a.x[k]; if (a.ns[k]) { const Stroke &s = a.st[k][a.ns[k] - 1]; double E = done(s.D, s.o, s.lam, T - 1 - s.at, G[k]); b[k] += E * a.x[5 + k] + G[k][2] * (a.x[10 + k] - s.o) + G[k][3] * (a.x[15 + k] - s.lam); } }
   for (int k = 0; k < 5; k++) for (int l = 0; l < 5; l++) { double v = 0; for (int q = 0; q < 4; q++) for (int w = 0; w < 4; w++) v += G[k][q] * G[l][w] * a.C[5 * q + k][5 * w + l]; c[k * 5 + l] = v; } }
 
@@ -251,7 +267,7 @@ extern "C" int follow(const double *z, int T, int m, double spread_, const doubl
   auto ends = [&](const Story &a, int k, int j) { const Stroke &s = a.st[k][j]; return s.at - s.o + 25 * std::exp(s.lam); };
   auto able = [&](const Story &a, int k, int at) { if (at < a.c || a.ns[k] + 1 >= MOST) return false; if (!a.ns[k]) return at >= 6; return at > a.st[k][a.ns[k] - 1].at + 5 && at >= ends(a, k, a.ns[k] - 1) + 3; };
   auto same_again = [](const vector<Got> &v) { vector<Got> r; for (const Got &o : v) r.push_back({o.s, One(new Story(*o.a)), o.sure}); return r; };
-  struct Past { int t, last; vector<Got> pool; }; std::deque<Past> past; vector<Got> stash; int stashed = -1, tries = 0, wide = -1, t = 0;       // the last looks, to go back to when it has lost its way
+  struct Past { int t, last; vector<Got> pool; }; std::deque<Past> past; vector<Got> stash; int stashed = -1, furthest = -1, tries = 0, wide = -1, t = 0;       // the last looks, to go back to when it has lost its way
   while (t < T) { t++; if (t % step && t % every) continue; const bool wider = t <= wide; int width = (t <= 75 ? n : std::max(late, n * 75 / t)) * (wider ? 2 : 1); double best = -1e300;
     for (int round = 0; round < rounds; round++) {              // gone over again at once if even the best account misses the last readings: two fingers may have set off, or one gone somewhere unforeseen
     next.clear(); best = -1e300; auto keep = [&](One a, bool sure) { double s = a->e + when(*a, t); if (!std::isfinite(s)) return; if (sure) best = std::max(best, s); next.push_back({s, std::move(a), sure}); };
@@ -289,15 +305,15 @@ extern "C" int follow(const double *z, int T, int m, double spread_, const doubl
     last = t;
     // lost: go back a little, look more widely until past this place, and keep whichever did better. Answers already given stay as they are
     if (t == stashed) { for (Got &o : stash) now.push_back(std::move(o)); stash.clear(); std::stable_sort(now.begin(), now.end(), [](const Got &a, const Got &b) { return a.s > b.s; }); if ((int)now.size() > n) now.resize(n); }
-    if (t < stashed) ; else if (now[0].a->odd < 2) tries = 0; else if (t > stashed + 24) tries = std::min(tries, 1);
-    if (again && now[0].a->odd > 3 && tries < 2 && past.size() > 1) { int to = t - (tries ? 30 : 15); while (past.size() > 1 && past.back().t > to) past.pop_back(); tries++; stash = same_again(now); stashed = t; wide = t + 6; now = same_again(past.back().pool); t = past.back().t; last = past.back().last; if (loud) std::fprintf(stderr, "[%d>%d] ", stashed, t); continue; }
+    if (t > furthest) { if (now[0].a->odd < 2) tries = 0; else if (t > furthest + 24) tries = std::min(tries, 1); }
+    if (again && now[0].a->odd > 3 && tries < 2 && past.size() > 1) { int to = t - (tries ? 30 : 15); while (past.size() > 1 && past.back().t > to) past.pop_back(); tries++; stash = same_again(now); stashed = t; furthest = std::max(furthest, t); wide = t + 6; now = same_again(past.back().pool); t = past.back().t; last = past.back().last; if (loud) std::fprintf(stderr, "[%d>%d] ", stashed, t); continue; }
     past.push_back({t, last, same_again(now)}); if (past.size() > 14) past.pop_front();
     if (loud && t % 25 == 0) std::fprintf(stderr, "%d:%zu:%.0f:%.1f:%lds ", t, now.size(), now[0].s, now[0].a->odd, (long)(std::time(nullptr) - began));
     if (t % every == 0 && t / every > marks) { double all = 0; for (size_t i = 0; i < now.size(); i++) { double *x = out_x + (marks * n + i) * (5 + P); const Story &a = *now[i].a; bends(a, t, x, out_c + (marks * n + i) * 25); std::memcpy(x + 5, a.sh, sizeof a.sh); all += out_w[marks * n + i] = std::exp((now[i].s - now[0].s) * trust); } for (size_t i = 0; i < now.size(); i++) out_w[marks * n + i] /= all; double *q = tell + marks * 4; q[0] = now[0].s; q[1] = now.size(); q[2] = fits; q[3] = now[0].a->odd; marks++; } }
   strokes_.clear(); for (int k = 0; k < 5; k++) for (int j = 0; j < now[0].a->ns[k]; j++) { const Stroke &s = now[0].a->st[k][j]; for (double v : {(double)k, (double)s.at, s.D, s.o, s.lam}) strokes_.push_back(v); }
   return marks; }
 
-// one account whose strokes' beginnings are given, fitted to all its readings: for checks. st [count,5]: finger, at, D, o, lam; u [P] in and out; the bends as they are now, and how unsure, in now [5] and c [25]
-extern "C" double refit(const double *z, int T, int m, double spread_, const double *st, int count, double *u, double *now, double *c, double noise, int times) {
+// one account whose strokes' beginnings are given, fitted to all its readings: for checks. st [count,5]: finger, at, D, o, lam; u [P] both in and out; the bends as they are now, and how unsure, in now [5] and c [25]
+extern "C" double refit(const double *z, int T, int m, double spread_, double *st, int count, double *u, double *now, double *c, double noise, int times) {
   World W{m, spread_, nullptr, nullptr}; Places p; Work w; std::unique_ptr<Story> a(new Story); std::memset(a.get(), 0, sizeof(Story)); double mean[P] = {}, one[P]; std::fill(one, one + P, 1.); afresh(*a, mean, one, false); for (int i = 0; i < count; i++) { const double *s = st + i * 5; int k = (int)s[0]; a->st[k][a->ns[k]++] = {(int)s[1], 0, s[2], s[3], s[4]}; }
-  std::memcpy(a->sh, u, sizeof a->sh); if (!fit(p, W, z, T, *a, noise * noise, times, w, -1)) return -1e300; std::memcpy(u, a->sh, sizeof a->sh); bends(*a, T, now, c); return a->e + when(*a, T); }
+  std::memcpy(a->sh, u, sizeof a->sh); if (!fit(p, W, z, T, *a, noise * noise, times, w, -1)) return -1e300; std::memcpy(u, a->sh, sizeof a->sh); bends(*a, T, now, c); int seen[5] = {}; for (int i = 0; i < count; i++) { double *s = st + i * 5; const Stroke &v = a->st[(int)s[0]][seen[(int)s[0]]++]; s[2] = v.D; s[3] = v.o; s[4] = v.lam; } return a->e + when(*a, T); }

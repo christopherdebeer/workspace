@@ -49,9 +49,9 @@ def fast():
 def ptr(a): return None if a is None else a.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
 def arr(a): return None if a is None else np.ascontiguousarray(a.double().numpy() if torch.is_tensor(a) else a, dtype=np.float64)
 
-def reading(b, u, sensors, spread=1.):
-    """the compiled part's reading of bends b [5] with set-up u [P], and its slopes"""
-    m = 3 * sensors; r, Hb, Hs = np.zeros(m), np.zeros((m, 5)), np.zeros((m, P)); b, u = arr(b), arr(u); fast().felt(ptr(b), ptr(u), m, ctypes.c_double(spread), None, None, ptr(r), ptr(Hb), ptr(Hs)); return r, Hb, Hs
+def reading(b, u, sensors, spread=1., soft=.7e-4):
+    """the compiled part's reading of bends b [5] with set-up u [P], its slopes, and how far off it may be for want of knowing just where the thumb rests (uT). soft=0: exactly as the simulator stops the thumb"""
+    m = 3 * sensors; r, off, Hb, Hs = np.zeros(m), np.zeros(m), np.zeros((m, 5)), np.zeros((m, P)); b, u = arr(b), arr(u); fast().felt(ptr(b), ptr(u), m, ctypes.c_double(spread), None, None, ptr(r), ptr(Hb), ptr(Hs), ptr(off), ctypes.c_double(soft)); return r, Hb, Hs, off ** .5
 
 def follow(z, sensors, spread=1., kept=60, told=None, seed=1, first=None, every=25, **ways):
     """z [T,3 a sensor]: every second the possible hands' bends [marks,kept,5], how unsure each is [marks,kept,5,5], their weights, their set-ups, and how well all readings so far were foreseen (log)"""
