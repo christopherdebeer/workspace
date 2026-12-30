@@ -160,12 +160,14 @@ static void line(Place &p, const double *x, const int *since, Line &l) {
   double b[5], G[5][4], hb[30], hs[6 * P]; for (int k = 0; k < 5; k++) b[k] = x[k] + x[5 + k] * done(x[5 + k], x[10 + k], x[15 + k], since[k], G[k]);
   const World &W = p.W; feel(p, b, l.r, hb, W.tab ? nullptr : hs); for (int j = 0; j < W.m; j++) { for (int k = 0; k < 5; k++) for (int q = 0; q < 4; q++) l.H[j][5 * q + k] = hb[j * 5 + k] * G[k][q]; if (!W.tab) std::memcpy(l.H[j] + MV, hs + j * P, sizeof(double) * P); } }
 
+constexpr double ROUGH2 = 1e-8;                                // a ring almost touching a sensor reads tens of thousands of uT, and the straight lines drawn are not good to .5 of those: readings are taken to be off by one part in ten thousand as well
+
 // a Kalman filter's correction of x, C by reading y, the line being drawn at `at`; returns how well it was foreseen (log)
 struct Fix { double HC[6][S], L[36], s[6], off; };
 static double correct(const Line &l, const double *y, const double *at, double *x, double C[S][S], int m, int N, double noise2, Fix &f) {
   double V[36], e[6], d, Li[6][S]; for (int j = 0; j < m; j += 3) { double *h0 = f.HC[j], *h1 = f.HC[j + 1], *h2 = f.HC[j + 2]; std::fill(h0, h0 + S, 0.); std::fill(h1, h1 + S, 0.); std::fill(h2, h2 + S, 0.);   // three at a time, which is quicker
     for (int k = 0; k < N; k++) { const double a = l.H[j][k], b = l.H[j + 1][k], g = l.H[j + 2][k], *q = C[k]; if (a != 0 || b != 0 || g != 0) for (int c = 0; c < N; c++) { h0[c] += a * q[c]; h1[c] += b * q[c]; h2[c] += g * q[c]; } } }
-  for (int j = 0; j < m; j++) { e[j] = y[j] - l.r[j]; for (int k = 0; k < N; k++) e[j] -= l.H[j][k] * (x[k] - at[k]); for (int q = 0; q < m; q++) { double v = j == q ? noise2 : 0; for (int k = 0; k < N; k++) v += f.HC[j][k] * l.H[q][k]; V[j * m + q] = v; } }
+  for (int j = 0; j < m; j++) { e[j] = y[j] - l.r[j]; for (int k = 0; k < N; k++) e[j] -= l.H[j][k] * (x[k] - at[k]); for (int q = 0; q < m; q++) { double v = j == q ? noise2 + ROUGH2 * y[j] * y[j] : 0; for (int k = 0; k < N; k++) v += f.HC[j][k] * l.H[q][k]; V[j * m + q] = v; } }
   if (!chol(V, m, f.L, d)) return -1e300; std::memcpy(f.s, e, sizeof e); solve(f.L, m, f.s); f.off = 0; for (int j = 0; j < m; j++) f.off += f.s[j] * e[j];
   for (int j = 0; j < m; j++) { for (int c = 0; c < N; c++) { x[c] += f.HC[j][c] * f.s[j]; double s = f.HC[j][c]; for (int k = 0; k < j; k++) s -= f.L[j * m + k] * Li[k][c]; Li[j][c] = s / f.L[j * m + j]; } }
   for (int j = 0; j < m; j += 3) for (int c = 0; c < N; c++) { const double a = Li[j][c], b = Li[j + 1][c], g = Li[j + 2][c]; double *q = C[c]; for (int k = 0; k < N; k++) q[k] -= a * Li[j][k] + b * Li[j + 1][k] + g * Li[j + 2][k]; } for (int c = 0; c < N; c++) if (C[c][c] < 1e-11) C[c][c] = 1e-11; return -.5 * (f.off + d); }
@@ -184,7 +186,7 @@ static double misfit(Places &all_, const World &W, const double *z, int T, Story
   for (int k = 0; k < 5; k++) { cur[k] = a.curc[k]; double x = 0; if (cur[k] >= 0) { const Stroke &s = a.st[k][cur[k]]; x = s.x0; at[k] = s.x0; at[5 + k] = s.D; at[10 + k] = s.o; at[15 + k] = s.lam; }
     for (int j = std::max(0, cur[k]); j < a.ns[k]; j++) { Stroke &s = a.st[k][j]; s.x0 = x; double to = x + s.D, out = outside(to), l = s.lam - PACE; J += out * out / EDGE2; if (j > cur[k]) J += s.D * s.D / REACH2 + (to - .5) * (to - .5) / MID2 + s.o * s.o / WHEN2 + l * l / PACE2; if (j + 1 < a.ns[k]) x += s.D * done(s.D, s.o, s.lam, a.st[k][j + 1].at - s.at, g); } }
   std::memcpy(at + MV, a.sh, sizeof a.sh); for (int i = 0; i < w.n; i++) { v[i] = at[w.on[i]] - a.xc[w.on[i]]; for (int k = 0; k < i; k++) v[i] -= w.L[i][k] * v[k]; v[i] /= w.L[i][i]; J += v[i] * v[i]; }
-  Place &p = all_.at(W, a.sh); for (int t = a.c; t < T; t++) { for (int k = 0; k < 5; k++) { while (cur[k] + 1 < a.ns[k] && a.st[k][cur[k] + 1].at <= t) cur[k]++; if (cur[k] < 0) b[k] = 0; else { const Stroke &s = a.st[k][cur[k]]; b[k] = s.x0 + s.D * done(s.D, s.o, s.lam, t - s.at, g); } } feel(p, b, r, hb, nullptr); for (int j = 0; j < W.m; j++) { double e = z[t * W.m + j] - r[j]; J += e * e / noise2; } }
+  Place &p = all_.at(W, a.sh); for (int t = a.c; t < T; t++) { for (int k = 0; k < 5; k++) { while (cur[k] + 1 < a.ns[k] && a.st[k][cur[k] + 1].at <= t) cur[k]++; if (cur[k] < 0) b[k] = 0; else { const Stroke &s = a.st[k][cur[k]]; b[k] = s.x0 + s.D * done(s.D, s.o, s.lam, t - s.at, g); } } feel(p, b, r, hb, nullptr); for (int j = 0; j < W.m; j++) { double y = z[t * W.m + j], e = y - r[j]; J += e * e / (noise2 + ROUGH2 * y * y); } }
   return J / 2; }
 
 // forwards over the readings from c to T, with straight lines drawn where the account now has them. Leaves x, C, e; from reading `save` on is then all that need be gone over next time
