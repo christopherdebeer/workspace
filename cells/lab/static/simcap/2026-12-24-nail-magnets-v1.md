@@ -39,6 +39,6 @@ The look-up knows the hand's heading and tilt and how the puck sits. A trained m
 
 Earlier related work: [distal rings](/simcap/a/2026-12-13-ring-slip-review.md), December 13 and 15, moved one or two rings to the end segment, never magnets on the nails.
 
-Decision: NOT NOW (30 December; it was proposed until then). Followed over time, nails give no better readings than palm rings, so there is no case for a training run on them. Looks and comfort may still decide for them.
+Decision: NOT NOW (30 December; it was proposed until then). Followed over time, nails give no better readings than palm rings, so there is no case yet for a training run on them. They stay a candidate, as step 4 left out slipping rings and fingertips that bend on their own.
 
 Repeat: `WORN=nails FIT=10,2` and `WORN=rings FIT=15,8` with `devtools/simcap-tell-apart.mjs OUT FIRST END 4000`, seeds 900 to 907.
