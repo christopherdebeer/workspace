@@ -11,7 +11,7 @@
 #include <random>
 #include <vector>
 using std::vector;
-constexpr int K = 18, P = 50, MV = 20, S = MV + P, KN = 41;   // numbers of the set-up that one ring's reading depends on; all of them; four for each finger's movement; both; knots of a bend
+constexpr int K = 19, P = 51, MV = 20, S = MV + P, KN = 41;   // numbers of the set-up that one ring's reading depends on; all of them; four for each finger's movement; both; knots of a bend
 constexpr double RAD = M_PI / 180, R3 = 1.7320508075688772;
 
 // a number and how it changes with K others
@@ -41,9 +41,9 @@ template <class T> struct M3 { V3<T> r[3]; V3<T> on(const V3<T> &v) const { retu
 
 // the hand and the ranges, as simcap_live.py has them
 static const double ROOTS[4][3] = {{-.024, .058, 0}, {-.006, .064, 0}, {.012, .061, 0}, {.028, .052, 0}}, LEN[4][3] = {{.040, .024, .017}, {.044, .028, .019}, {.041, .025, .018}, {.032, .020, .015}}, FAN[4] = {-8, -2, 6, 14}, CMC[3] = {-.020, .010, .006}, TLEN[3] = {.044, .033, .024};
-enum { PALM, FINGERS, WIDE, THICK, DIGIT, BONE = DIGIT + 5, FAN_ = BONE + 11, TURN = FAN_ + 4, TILT = TURN + 5, SLIDE = TILT + 5, RADIUS = SLIDE + 5, SPIN = RADIUS + 5, LEAN, PLACE = LEAN + 2, LIFT = PLACE + 2 };
-// what one ring's reading depends on: ten numbers all share, and eight of its own
-static void own(int f, int at[K]) { int i = 0; for (int k : {(int)PALM, (int)FINGERS, (int)WIDE, (int)THICK, (int)SPIN, (int)LEAN, LEAN + 1, (int)PLACE, PLACE + 1, (int)LIFT}) at[i++] = k; at[i++] = DIGIT + f; if (!f) for (int k = 0; k < 3; k++) at[i++] = BONE + k; else { at[i++] = BONE + 3 + 2 * (f - 1); at[i++] = BONE + 4 + 2 * (f - 1); at[i++] = FAN_ + f - 1; } for (int k : {TURN, TILT, SLIDE, RADIUS}) at[i++] = k + f; }
+enum { PALM, FINGERS, WIDE, THICK, DIGIT, BONE = DIGIT + 5, FAN_ = BONE + 11, TURN = FAN_ + 5, TILT = TURN + 5, SLIDE = TILT + 5, RADIUS = SLIDE + 5, SPIN = RADIUS + 5, LEAN, PLACE = LEAN + 2, LIFT = PLACE + 2 };
+// what one ring's reading depends on: eleven numbers all share (the thumb's fan matters only to the thumb), and eight of its own
+static void own(int f, int at[K]) { int i = 0; for (int k : {(int)PALM, (int)FINGERS, (int)WIDE, (int)THICK, (int)SPIN, (int)LEAN, LEAN + 1, (int)PLACE, PLACE + 1, (int)LIFT}) at[i++] = k; at[i++] = DIGIT + f; if (!f) for (int k = 0; k < 3; k++) at[i++] = BONE + k; else { at[i++] = BONE + 3 + 2 * (f - 1); at[i++] = BONE + 4 + 2 * (f - 1); at[i++] = FAN_ + f; } at[i++] = FAN_; for (int k : {TURN, TILT, SLIDE, RADIUS}) at[i++] = k + f; }
 
 template <class T> struct Body { T palm, fingers, wide, thick; V3<T> size; M3<T> D; V3<T> site[2]; };
 static double C3, C5, C7, POWER; static V3<double> SECOND;     // the magnet's shape beyond a point's, and its strength; the second sensor from the first, in the sensor's own axes
@@ -60,21 +60,21 @@ template <class T, class G> static void ring(const V3<T> &start, const V3<T> &ta
   T an = (u(TURN + f) * (15 / R3) + 180.) * RAD, inc = u(TILT + f) * (15 / R3 * RAD); V3<T> rad = normal * cos(an) + lateral * sin(an); c = start + tan * (len * .5 + u(SLIDE + f) * (.008 / R3)) - rad * ((u(RADIUS + f) * (2 / R3) + 9.) * w.fingers * .001); ax = (rad * cos(inc) + tan * sin(inc)) * -1.; }
 static void joints(double b, double a[3]) { double p = 4 + 66 * b, q = 5 + 76 * b; a[0] = p * RAD; a[1] = (p + q) * RAD; a[2] = (p + q + .64 * q) * RAD; }
 template <class T, class G> static void finger(double b, int f, const Body<T> &w, const G &u, V3<T> &c, V3<T> &ax) {
-  int k = f - 1; double a[3]; joints(b, a); T yaw = (u(FAN_ + k) * (4 / R3) + FAN[k]) * RAD, s = sin(yaw), co = cos(yaw), l = w.fingers * (1. + u(DIGIT + f) * (.06 / R3)); double c0 = std::cos(a[0]), s0 = std::sin(a[0]), c1 = std::cos(a[1]), s1 = std::sin(a[1]);
+  int k = f - 1; double a[3]; joints(b, a); T yaw = (u(FAN_ + 1 + k) * (4 / R3) + FAN[k]) * RAD, s = sin(yaw), co = cos(yaw), l = w.fingers * (1. + u(DIGIT + f) * (.06 / R3)); double c0 = std::cos(a[0]), s0 = std::sin(a[0]), c1 = std::cos(a[1]), s1 = std::sin(a[1]);
   V3<T> t0{s * c0, co * c0, T(s0)}, t1{s * c1, co * c1, T(s1)}, root{w.size.x * ROOTS[k][0], w.size.y * ROOTS[k][1], w.size.z * ROOTS[k][2]}, start = root + t0 * (l * (1. + u(BONE + 3 + 2 * k) * (.04 / R3)) * LEN[k][0]);
   ring(start, t1, V3<T>{s * -s1, co * -s1, T(c1)}, V3<T>{co, s * -1., T(0.)}, l * (1. + u(BONE + 4 + 2 * k) * (.04 / R3)) * LEN[k][1], w, u, f, c, ax); }
 
 // the thumb goes along its path until it no longer passes through the fingers or the palm. simcap-ladder-net.py's tables bend one finger at a time with the others half bent, so a bent finger
 // that pushes the half-bent thumb aside carries that change with it, and so it is here
 struct Fingers { V3<double> p[4][4]; };
-template <class G> static Fingers bent(const Body<double> &w, const G &u, int which = -1, double b = .5) { Fingers o; for (int k = 0; k < 4; k++) { double a[3]; joints(k == which ? b : .5, a); double yaw = (u(FAN_ + k) * (4 / R3) + FAN[k]) * RAD, l = w.fingers * (1 + u(DIGIT + k + 1) * (.06 / R3)); V3<double> q{w.size.x * ROOTS[k][0], w.size.y * ROOTS[k][1], 0}; o.p[k][0] = q; for (int j = 0; j < 3; j++) { double e = l * LEN[k][j] * (j < 2 ? 1 + u(BONE + 3 + 2 * k + j) * (.04 / R3) : 1); q = q + V3<double>{std::sin(yaw) * std::cos(a[j]), std::cos(yaw) * std::cos(a[j]), std::sin(a[j])} * e; o.p[k][j + 1] = q; } } return o; }
+template <class G> static Fingers bent(const Body<double> &w, const G &u, int which = -1, double b = .5) { Fingers o; for (int k = 0; k < 4; k++) { double a[3]; joints(k == which ? b : .5, a); double yaw = (u(FAN_ + 1 + k) * (4 / R3) + FAN[k]) * RAD, l = w.fingers * (1 + u(DIGIT + k + 1) * (.06 / R3)); V3<double> q{w.size.x * ROOTS[k][0], w.size.y * ROOTS[k][1], 0}; o.p[k][0] = q; for (int j = 0; j < 3; j++) { double e = l * LEN[k][j] * (j < 2 ? 1 + u(BONE + 3 + 2 * k + j) * (.04 / R3) : 1); q = q + V3<double>{std::sin(yaw) * std::cos(a[j]), std::cos(yaw) * std::cos(a[j]), std::sin(a[j])} * e; o.p[k][j + 1] = q; } } return o; }
 static inline double cl(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 static double gap(const V3<double> &a, const V3<double> &b, const V3<double> &c, const V3<double> &d, double *S_ = nullptr, double *T_ = nullptr) {
   V3<double> u = b - a, v = d - c, w = a - c; double A = dot(u, u), B = dot(u, v), C = dot(v, v), D = dot(u, w), E = dot(v, w), den = A * C - B * B, s = den > 1e-14 ? cl((B * E - C * D) / den) : 0, t = (B * s + E) / C; s = t < 0 ? cl(-D / A) : t > 1 ? cl((B - D) / A) : s; t = cl(t); V3<double> r = w + u * s - v * t; if (S_) *S_ = s, *T_ = t; return std::sqrt(dot(r, r)); }
 static double ease2(double v, double a, double b) { double t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }
 template <class T> struct Thumb { V3<T> m, nn, p1, p2, p3, t2, normal; T len; };
 template <class T, class G> static Thumb<T> thumb_at(double b, const T &k, const Body<T> &w, const G &u) {
-  double n = 12 + 45 * b, ip = 5 + 58 * b, pr = (42 + .6 * 17 + .5 * n) * RAD, mcp = .8 * n, cp = std::cos(pr), sp = std::sin(pr); Thumb<T> o; T sw = (k * 30. + (40 - .55 * n)) * RAD, ab = (k * 20. + (8 + .6 * 17)) * RAD, r = (1. - k * .5) * RAD, ca = cos(ab), h = ca, g = 1. + u(DIGIT) * (.06 / R3);
+  double n = 12 + 45 * b, ip = 5 + 58 * b, pr = (42 + .6 * 17 + .5 * n) * RAD, mcp = .8 * n, cp = std::cos(pr), sp = std::sin(pr); Thumb<T> o; T sw = (k * 30. + (40 - .55 * n) - u(FAN_) * (4 / R3)) * RAD, ab = (k * 20. + (8 + .6 * 17)) * RAD, r = (1. - k * .5) * RAD, ca = cos(ab), h = ca, g = 1. + u(DIGIT) * (.06 / R3);
   T sa = sin(ab), ss = sin(sw), cs = cos(sw); o.m = {ss * ca * -1., cs * ca, sa}; T ih = inv(h); V3<T> n0{o.m.x * sa * ih * -1., o.m.y * sa * ih * -1., h}, to{o.m.y * ih * -1., o.m.x * ih, T(0.)}; double flip = (*(double *)&to.x) < 0 ? -1 : 1; o.nn = n0 * cp + to * (sp * flip);
   T f1 = r * mcp, f2 = r * (mcp + ip), c1 = cos(f1), s1 = sin(f1), c2 = cos(f2), s2 = sin(f2); T l0 = w.palm * g * (1. + u(BONE) * (.04 / R3)) * TLEN[0], l1 = w.fingers * g * (1. + u(BONE + 1) * (.04 / R3)) * TLEN[1]; o.len = w.fingers * g * (1. + u(BONE + 2) * (.04 / R3)) * TLEN[2];
   V3<T> cmc{w.size.x * CMC[0], w.size.y * CMC[1], w.size.z * CMC[2]}; o.p1 = cmc + o.m * l0; o.p2 = o.p1 + (o.m * c1 + o.nn * s1) * l1; o.t2 = o.m * c2 + o.nn * s2; o.p3 = o.p2 + o.t2 * o.len; o.normal = o.nn * c2 - o.m * s2; return o; }

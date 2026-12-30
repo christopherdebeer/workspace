@@ -3,7 +3,7 @@
   python3 devtools/simcap-ladder-find.py OUT.json SETUPS.pt SENSORS [SPREAD=1] [FIRST=0] [LAST=24] [KEPT=1000] [SEED0=500] [told]
 
 Five free fingers; the session, its movement and its noise are those of simcap-ladder-ceiling.py. SETUPS.pt (simcap-ladder-net.py) holds the true set-ups, which are used to make the readings and for nothing else, unless 'told'.
-Each possible hand holds the strokes its five fingers have made (when each began, how long it takes, how far it goes) and 50 numbers for the set-up: hand size and bone lengths, how each ring sits, where the puck sits. All it knows of these at the
+Each possible hand holds the strokes its five fingers have made (when each began, how long it takes, how far it goes) and 51 numbers for the set-up: hand size and bone lengths, how each ring sits, where the puck sits. All it knows of these at the
 start is how widely they vary, and that the hand is open and still. Every reading corrects all of them together (a Kalman filter for each, about what the magnet model says of that very hand), and the hands are thinned
 out and refilled by how well they foresaw it. Copies share out what they are unsure of, so that they are different hands. Now and then the likeliest are each fitted again to all the readings so far, and hands
 whose fingers went differently (stories) are kept apart until the readings settle which is right. The work is done by simcap-ladder-find.cpp, built when first needed.
@@ -13,7 +13,7 @@ import numpy as np, torch
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True
 def load(f): s = importlib.util.spec_from_file_location(f.replace('-', '_'), f'{HERE}/{f}.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 N = load('simcap-ladder-net'); C_ = load('simcap-ladder-ceiling'); D, L = N.D, N.L; KN, R3 = N.KNOTS, 3 ** .5
-PARTS = dict(palm=1, fingers=1, wide=1, thick=1, digit=5, bone=11, fan=4, turn=5, tilt=5, slide=5, radius=5, spin=1, lean=2, place=2, lift=1); P = sum(PARTS.values())
+PARTS = dict(palm=1, fingers=1, wide=1, thick=1, digit=5, bone=11, fan=5, turn=5, tilt=5, slide=5, radius=5, spin=1, lean=2, place=2, lift=1); P = sum(PARTS.values())
 # how it follows: noise allowed for, uT; how far an account's fit is trusted for the answer; how much worse than the best (log) an account may be and still go on; readings between looks; how many readings back are gone over
 # each time; how many set-ups to start from; how many accounts go on once things are settled; how often, in readings, all of it is gone over; and how many times
 # over one look goes when even the best account misses the last readings; and how many of the best have all their strokes thought about again then;
@@ -27,7 +27,7 @@ def worn(u, spread=1., dtype=torch.float32):
     u = u.to(dtype); q, n = L.RANGES, len(u); w = {k: v.to(dtype) if torch.is_tensor(v) else v for k, v in L.wearings(n, torch.Generator().manual_seed(0), ranges=N.ranges(0.)).items()}; s, i = {}, 0
     for k, m in PARTS.items(): s[k] = u[:, i:i + m] * spread; i += m
     a = lambda k, name=None: s[k] * q[name or k] / R3; w['palm'] = 1 + s['palm'][:, 0] * (q['palm'][1] - 1) / R3; w['fingers'] = w['palm'] * (1 + a('fingers')[:, 0]); w['wide'], w['thick'] = 1 + a('wide')[:, 0], 1 + a('thick')[:, 0]
-    b = torch.zeros(n, 5, 3, dtype=dtype); b[:, 0] = a('bone')[:, :3]; b[:, 1:, :2] = a('bone')[:, 3:].view(n, 4, 2); w['digits'] = (1 + a('digit')[:, :, None]) * (1 + b); w['fan'] = torch.cat([torch.zeros(n, 1, dtype=dtype), a('fan')], 1)
+    b = torch.zeros(n, 5, 3, dtype=dtype); b[:, 0] = a('bone')[:, :3]; b[:, 1:, :2] = a('bone')[:, 3:].view(n, 4, 2); w['digits'] = (1 + a('digit')[:, :, None]) * (1 + b); w['fan'] = a('fan')
     w['clock'], w['tilt'], w['slide'] = 180 + a('turn'), a('tilt'), a('slide'); w['radius'] = (q['radius'][0] + s['radius'] * q['radius'][1] / R3) * w['fingers'][:, None]
     x, y = (s['lean'] * q['place_tilt'] / 2 * L.RAD).unbind(1); spin = (q['chip'] + s['spin'][:, 0] * q['place_turn'] / R3) * L.RAD - math.atan2(L.CHIP[1], L.CHIP[0]); w['D'] = L.device_from_hand(spin, torch.sqrt(x * x + y * y + 1e-24), torch.atan2(y, x + 1e-15))
     place = L.vec(q['place'][0] + a('place', 'place_mm')[:, 0], q['place'][1] + a('place', 'place_mm')[:, 1]) / 1000 * w['palm'][:, None]; w['centre'] = torch.cat([place, (.0185 * w['palm'] * w['thick'] + L.CHIP_Z + q['lift'] * (spread / 2 + s['lift'][:, 0] / 12 ** .5))[:, None]], 1); return L.finish(w)
