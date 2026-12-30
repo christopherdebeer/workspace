@@ -14,9 +14,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = Tru
 def load(f): s = importlib.util.spec_from_file_location(f.replace('-', '_'), f'{HERE}/{f}.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 N = load('simcap-ladder-net'); C_ = load('simcap-ladder-ceiling'); D, L = N.D, N.L; KN, R3 = N.KNOTS, 3 ** .5
 PARTS = dict(palm=1, fingers=1, wide=1, thick=1, digit=5, bone=11, fan=4, turn=5, tilt=5, slide=5, radius=5, spin=1, lean=2, place=2, lift=1); P = sum(PARTS.values())
-# how it follows: what it allows for noise, uT; how much of what they are unsure of copies share out; how long a finger rests, s; how many times over each correction is worked out;
-# then for going over all the readings again: noise, uT; how many fits each time (0: never); how many hands at most; how far their fit is trusted for the answer; and for letting a story go
-WAYS = dict(noise=1., split=.3, rest=1.1, times=2, fine=.6, fits=4, most=60, trust=.5, loyal=.15)
+# how it follows: noise allowed for, uT; how far an account's fit is trusted for the answer; how much worse than the best (log) an account may be and still go on; readings between looks; how many readings back are gone over
+# each time; how many set-ups to start from; how many accounts go on once things are settled; how often, in readings, all of it is gone over; and how many times
+# over one look goes when even the best account misses the last readings; and how many of the best have all their strokes thought about again then
+WAYS = dict(noise=.6, trust=.5, cut=30, step=3, far=100, starts=12, late=30, whole=15, rounds=4, look=10)
 
 def worn(u, spread=1., dtype=torch.float32):
     """set-ups from [n,P] numbers, each of mean 0 and spread 1 over the ways a device is worn; as L.wearings makes them"""
@@ -52,7 +53,7 @@ def reading(b, u, sensors, spread=1.):
 
 def follow(z, sensors, spread=1., kept=1000, told=None, seed=1, first=None, every=25, **ways):
     """z [T,3 a sensor]: every second the possible hands' bends [marks,kept,5], how unsure each is [marks,kept,5,5], their weights, their set-ups, and how well all readings so far were foreseen (log)"""
-    q = {**WAYS, **ways}; z = arr(z); T, m = z.shape; M = T // every; x, c, w, e = np.zeros((M, kept, 5 + P)), np.zeros((M, kept, 5, 5)), np.zeros((M, kept)), np.zeros(M); mean, cov = first or (np.zeros(P), np.ones(P)); t, d = [arr(v) for v in told] if told else (None, None)
+    q = {**WAYS, **ways}; z = arr(z); T, m = z.shape; M = T // every; x, c, w, e = np.zeros((M, kept, 5 + P)), np.zeros((M, kept, 5, 5)), np.zeros((M, kept)), np.zeros((M, 4)); mean, cov = first or (np.zeros(P), np.ones(P)); t, d = [arr(v) for v in told] if told else (None, None)
     mean, cov = arr(mean), arr(cov); n = fast().follow(ptr(z), T, m, ctypes.c_double(spread), ptr(t), ptr(d), ptr(mean), ptr(cov), kept, ptr(np.array([q[k] for k in WAYS], float)), seed, every, ptr(x), ptr(c), ptr(w), ptr(e)); assert n == M, 'it broke down'
     return x[..., :5], c, w, x[..., 5:], e
 
@@ -72,5 +73,5 @@ if __name__ == '__main__':
     T, M = torch.load(path); res = []; ways = json.loads(os.environ.get('WAYS', '{}'))
     for k in range(first, last):
         t0 = time.time(); b, z, g = session(T[k], M[k], sensors, seed0 + k); x, c, w, s, e = follow(z, sensors, spread, kept, (T[k][..., :3 * sensors], M[k][:3 * sensors]) if told else None, seed0 + k, **ways); r = answers(x, c, w, b[24::25], g)
-        res.append(dict(session=k, right=[int(v[0]) for v in r], sure=[round(v[1], 2) for v in r], each=[[int(q) for q in v[2:]] for v in r], foreseen=round(float(e[-1])), seconds=round(time.time() - t0))); s = [100 * np.mean(v['right'][10:20]) for v in res]; print(k, ''.join(map(str, res[-1]['right'])), 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean(s)), 1), flush=True)
+        res.append(dict(session=k, right=[int(v[0]) for v in r], sure=[round(v[1], 2) for v in r], each=[[int(q) for q in v[2:]] for v in r], foreseen=round(float(e[-1, 0])), accounts=round(float(e[-1, 1])), seconds=round(time.time() - t0))); s = [100 * np.mean(v['right'][10:20]) for v in res]; print(k, ''.join(map(str, res[-1]['right'])), 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean(s)), 1), flush=True)
         json.dump(dict(sensors=sensors, spread=spread, kept=kept, told=told, ways={**WAYS, **ways}, sessions=res), open(out, 'w'))
