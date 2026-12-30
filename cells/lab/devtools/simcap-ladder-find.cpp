@@ -11,7 +11,7 @@
 #include <random>
 #include <vector>
 using std::vector;
-constexpr int K = 19, P = 51, MV = 20, S = MV + P, KN = 41;   // numbers of the set-up that one ring's reading depends on; all of them; four for each finger's movement; both; knots of a bend
+constexpr int K = 19, P = 55, MV = 20, S = MV + P, KN = 41;   // numbers of the set-up that one ring's reading depends on; all of them; four for each finger's movement; both; knots of a bend
 constexpr double RAD = M_PI / 180, R3 = 1.7320508075688772;
 
 // a number and how it changes with K others
@@ -41,9 +41,9 @@ template <class T> struct M3 { V3<T> r[3]; V3<T> on(const V3<T> &v) const { retu
 
 // the hand and the ranges, as simcap_live.py has them
 static const double ROOTS[4][3] = {{-.024, .058, 0}, {-.006, .064, 0}, {.012, .061, 0}, {.028, .052, 0}}, LEN[4][3] = {{.040, .024, .017}, {.044, .028, .019}, {.041, .025, .018}, {.032, .020, .015}}, FAN[4] = {-8, -2, 6, 14}, CMC[3] = {-.020, .010, .006}, TLEN[3] = {.044, .033, .024};
-enum { PALM, FINGERS, WIDE, THICK, DIGIT, BONE = DIGIT + 5, FAN_ = BONE + 11, TURN = FAN_ + 5, TILT = TURN + 5, SLIDE = TILT + 5, RADIUS = SLIDE + 5, SPIN = RADIUS + 5, LEAN, PLACE = LEAN + 2, LIFT = PLACE + 2 };
+enum { PALM, FINGERS, WIDE, THICK, DIGIT, BONE = DIGIT + 5, FAN_ = BONE + 15, TURN = FAN_ + 5, TILT = TURN + 5, SLIDE = TILT + 5, RADIUS = SLIDE + 5, SPIN = RADIUS + 5, LEAN, PLACE = LEAN + 2, LIFT = PLACE + 2 };
 // what one ring's reading depends on: eleven numbers all share (the thumb's fan matters only to the thumb), and eight of its own
-static void own(int f, int at[K]) { int i = 0; for (int k : {(int)PALM, (int)FINGERS, (int)WIDE, (int)THICK, (int)SPIN, (int)LEAN, LEAN + 1, (int)PLACE, PLACE + 1, (int)LIFT}) at[i++] = k; at[i++] = DIGIT + f; if (!f) for (int k = 0; k < 3; k++) at[i++] = BONE + k; else { at[i++] = BONE + 3 + 2 * (f - 1); at[i++] = BONE + 4 + 2 * (f - 1); at[i++] = FAN_ + f; } at[i++] = FAN_; for (int k : {TURN, TILT, SLIDE, RADIUS}) at[i++] = k + f; }
+static void own(int f, int at[K]) { int i = 0; for (int k : {(int)PALM, (int)FINGERS, (int)WIDE, (int)THICK, (int)SPIN, (int)LEAN, LEAN + 1, (int)PLACE, PLACE + 1, (int)LIFT}) at[i++] = k; at[i++] = DIGIT + f; if (!f) for (int k = 0; k < 3; k++) at[i++] = BONE + k; else { at[i++] = BONE + 3 * f; at[i++] = BONE + 3 * f + 1; at[i++] = FAN_ + f; } at[i++] = FAN_; for (int k : {TURN, TILT, SLIDE, RADIUS}) at[i++] = k + f; }
 
 template <class T> struct Body { T palm, fingers, wide, thick; V3<T> size; M3<T> D; V3<T> site[2]; };
 static double C3, C5, C7, POWER; static V3<double> SECOND;     // the magnet's shape beyond a point's, and its strength; the second sensor from the first, in the sensor's own axes
@@ -61,13 +61,16 @@ template <class T, class G> static void ring(const V3<T> &start, const V3<T> &ta
 static void joints(double b, double a[3]) { double p = 4 + 66 * b, q = 5 + 76 * b; a[0] = p * RAD; a[1] = (p + q) * RAD; a[2] = (p + q + .64 * q) * RAD; }
 template <class T, class G> static void finger(double b, int f, const Body<T> &w, const G &u, V3<T> &c, V3<T> &ax) {
   int k = f - 1; double a[3]; joints(b, a); T yaw = (u(FAN_ + 1 + k) * (4 / R3) + FAN[k]) * RAD, s = sin(yaw), co = cos(yaw), l = w.fingers * (1. + u(DIGIT + f) * (.06 / R3)); double c0 = std::cos(a[0]), s0 = std::sin(a[0]), c1 = std::cos(a[1]), s1 = std::sin(a[1]);
-  V3<T> t0{s * c0, co * c0, T(s0)}, t1{s * c1, co * c1, T(s1)}, root{w.size.x * ROOTS[k][0], w.size.y * ROOTS[k][1], w.size.z * ROOTS[k][2]}, start = root + t0 * (l * (1. + u(BONE + 3 + 2 * k) * (.04 / R3)) * LEN[k][0]);
-  ring(start, t1, V3<T>{s * -s1, co * -s1, T(c1)}, V3<T>{co, s * -1., T(0.)}, l * (1. + u(BONE + 4 + 2 * k) * (.04 / R3)) * LEN[k][1], w, u, f, c, ax); }
+  V3<T> t0{s * c0, co * c0, T(s0)}, t1{s * c1, co * c1, T(s1)}, root{w.size.x * ROOTS[k][0], w.size.y * ROOTS[k][1], w.size.z * ROOTS[k][2]}, start = root + t0 * (l * (1. + u(BONE + 3 + 3 * k) * (.04 / R3)) * LEN[k][0]);
+  ring(start, t1, V3<T>{s * -s1, co * -s1, T(c1)}, V3<T>{co, s * -1., T(0.)}, l * (1. + u(BONE + 4 + 3 * k) * (.04 / R3)) * LEN[k][1], w, u, f, c, ax); }
 
 // the thumb goes along its path until it no longer passes through the fingers or the palm. simcap-ladder-net.py's tables bend one finger at a time with the others half bent, so a bent finger
 // that pushes the half-bent thumb aside carries that change with it, and so it is here
 struct Fingers { V3<double> p[4][4]; };
-template <class G> static Fingers bent(const Body<double> &w, const G &u, int which = -1, double b = .5) { Fingers o; for (int k = 0; k < 4; k++) { double a[3]; joints(k == which ? b : .5, a); double yaw = (u(FAN_ + 1 + k) * (4 / R3) + FAN[k]) * RAD, l = w.fingers * (1 + u(DIGIT + k + 1) * (.06 / R3)); V3<double> q{w.size.x * ROOTS[k][0], w.size.y * ROOTS[k][1], 0}; o.p[k][0] = q; for (int j = 0; j < 3; j++) { double e = l * LEN[k][j] * (j < 2 ? 1 + u(BONE + 3 + 2 * k + j) * (.04 / R3) : 1); q = q + V3<double>{std::sin(yaw) * std::cos(a[j]), std::cos(yaw) * std::cos(a[j]), std::sin(a[j])} * e; o.p[k][j + 1] = q; } } return o; }
+template <class G> static Fingers bent(const Body<double> &w, const G &u, int which = -1, double b = .5) { Fingers o; for (int k = 0; k < 4; k++) { double a[3]; joints(k == which ? b : .5, a); double yaw = (u(FAN_ + 1 + k) * (4 / R3) + FAN[k]) * RAD, l = w.fingers * (1 + u(DIGIT + k + 1) * (.06 / R3)); V3<double> q{w.size.x * ROOTS[k][0], w.size.y * ROOTS[k][1], 0}; o.p[k][0] = q; for (int j = 0; j < 3; j++) { double e = l * LEN[k][j] * (1 + u(BONE + 3 + 3 * k + j) * (.04 / R3)); q = q + V3<double>{std::sin(yaw) * std::cos(a[j]), std::cos(yaw) * std::cos(a[j]), std::sin(a[j])} * e; o.p[k][j + 1] = q; } } return o; }
+// the point q of the way along bone j of finger k, as `bent` has it
+template <class T, class G> static V3<T> along(const Body<T> &w, const G &u, int k, double b, int j, double q) { double a[3]; joints(b, a); T yaw = (u(FAN_ + 1 + k) * (4 / R3) + FAN[k]) * RAD, s = sin(yaw), c = cos(yaw), l = w.fingers * (1. + u(DIGIT + k + 1) * (.06 / R3)); V3<T> p{w.size.x * ROOTS[k][0], w.size.y * ROOTS[k][1], T(0.)};
+  for (int i = 0; i <= j; i++) { T e = l * LEN[k][i] * (1. + u(BONE + 3 + 3 * k + i) * (.04 / R3)); if (i == j) e = e * q; p = p + V3<T>{s * std::cos(a[i]), c * std::cos(a[i]), T(std::sin(a[i]))} * e; } return p; }
 static inline double cl(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 static double gap(const V3<double> &a, const V3<double> &b, const V3<double> &c, const V3<double> &d, double *S_ = nullptr, double *T_ = nullptr) {
   V3<double> u = b - a, v = d - c, w = a - c; double A = dot(u, u), B = dot(u, v), C = dot(v, v), D = dot(u, w), E = dot(v, w), den = A * C - B * B, s = den > 1e-14 ? cl((B * E - C * D) / den) : 0, t = (B * s + E) / C; s = t < 0 ? cl(-D / A) : t > 1 ? cl((B - D) / A) : s; t = cl(t); V3<double> r = w + u * s - v * t; if (S_) *S_ = s, *T_ = t; return std::sqrt(dot(r, r)); }
@@ -99,7 +102,7 @@ struct World { int m; double spread; const double *tab, *mid; };   // m readings
 // One set-up, and what each finger adds to the reading at each knot of its bend, with how that changes with the set-up: worked out when first asked for, and kept.
 // Between knots readings go in a straight line, as in simcap-ladder-net.py's tables
 struct Place {
-  struct Slope { double own[6][K], push[6][K]; bool pushed; };
+  struct Slope { double own[6][K], push[6][K], by[2][6][5]; bool pushed; int n, who[2]; };     // by, who: where the thumb rests against a finger, how that finger's own length, bones and fan move it
   World W; double u[P]; Body<double> w0; Fingers half; double rest; bool drawn[5]; Body<Dual> w[5]; int at[5][K], where[5][P]; char has[5][KN]; double v[5][KN][6]; Slope d[5][KN];
   double g(int k) const { return std::min(3., std::max(-3., u[k])) * W.spread; }
   bool fresh; void go(const World &W_, const double *u_) { if (!fresh) return; fresh = false; W = W_; std::memset(has, 0, sizeof has); if (W.tab) return; std::memcpy(u, u_, sizeof u); auto f = [&](int k) { return g(k); }; w0 = body<double>(f, W.spread); half = bent(w0, f); std::fill(drawn, drawn + 5, false); Touch t; rest = settle(.5, w0, f, half, t); }
@@ -107,20 +110,23 @@ struct Place {
   const Body<Dual> &about(int f) { if (!drawn[f]) { drawn[f] = true; own(f, at[f]); std::fill(where[f], where[f] + P, -1); for (int q = 0; q < K; q++) where[f][at[f][q]] = q; w[f] = body<Dual>([&](int q) { return gd(f, q); }, W.spread); } return w[f]; }
   void add0(const V3<double> &c, const V3<double> &ax, double sign, double *out) const { for (int s = 0; s < W.m / 3; s++) { V3<double> B = w0.D.on(field(w0.site[s] - c, ax)); out[3 * s] += sign * B.x; out[3 * s + 1] += sign * B.y; out[3 * s + 2] += sign * B.z; } }
   void add(const Body<Dual> &b, const V3<Dual> &c, const V3<Dual> &ax, double sign, double *out, double to[6][K]) const { for (int s = 0; s < W.m / 3; s++) { V3<Dual> B = b.D.on(field(b.site[s] - c, ax)); const Dual *z[3] = {&B.x, &B.y, &B.z}; for (int j = 0; j < 3; j++) { out[3 * s + j] += sign * z[j]->v; for (int q = 0; q < K; q++) to[3 * s + j][q] += sign * z[j]->d[q]; } } }
-  void thumb(double x, const Fingers &F, double k0, double sign, double *out, double (*to)[K]) {       // the thumb bent x among fingers F, gone k0 of its way aside
+  void thumb(double x, const Fingers &F, double k0, double sign, double *out, double (*to)[K], Slope *more = nullptr, int bending = -1, double bx = .5) {       // the thumb bent x among fingers F, gone k0 of its way aside
     auto g0 = [&](int q) { return g(q); }; if (!to) { V3<double> c, ax; auto o = thumb_at<double>(x, k0, w0, g0); ring(o.p2, o.t2, o.normal, cross(o.m, o.nn), o.len, w0, g0, 0, c, ax); add0(c, ax, sign, out); return; }
     const Body<Dual> &b = about(0); auto g1 = [&](int q) { return gd(0, q); }; Dual kk(k0);
     if (k0 > 0 && k0 < 1) {                                    // still touching: how far it goes changes with the set-up so that it goes on just touching
       Touch t = touch(x, k0, w0, g0, F); auto o = thumb_at<Dual>(x, kk, b, g1); V3<Dual> p[3] = {o.p1, o.p2, o.p3}; Dual worst;
-      if (t.kind == 0) { V3<double> a{p[t.seg].x.v, p[t.seg].y.v, p[t.seg].z.v}, e{p[t.seg + 1].x.v, p[t.seg + 1].y.v, p[t.seg + 1].z.v}; double s, q; gap(a, e, F.p[t.f][t.j], F.p[t.f][t.j + 1], &s, &q); V3<double> h = F.p[t.f][t.j] * (1 - q) + F.p[t.f][t.j + 1] * q; V3<Dual> z = p[t.seg] * (1 - s) + p[t.seg + 1] * s - V3<Dual>{b.size.x * (h.x / w0.size.x), b.size.y * (h.y / w0.size.y), b.fingers * (h.z / w0.fingers)}; worst = sqrt(dot(z, z)) - b.fingers * .017; }
+      double d = (touch(x, k0 + 1e-4, w0, g0, F).worst - touch(x, k0 - 1e-4, w0, g0, F).worst) / 2e-4;
+      if (t.kind == 0) { V3<double> a{p[t.seg].x.v, p[t.seg].y.v, p[t.seg].z.v}, e{p[t.seg + 1].x.v, p[t.seg + 1].y.v, p[t.seg + 1].z.v}; double s, q; gap(a, e, F.p[t.f][t.j], F.p[t.f][t.j + 1], &s, &q); const double fb = t.f == bending ? bx : .5; V3<Dual> z = p[t.seg] * (1 - s) + p[t.seg + 1] * s - along<Dual>(b, g1, t.f, fb, t.j, q); worst = sqrt(dot(z, z)) - b.fingers * .017;
+        if (more && d > .01) { int m = more->n++; more->who[m] = t.f; double far = std::sqrt(z.x.v * z.x.v + z.y.v * z.y.v + z.z.v * z.z.v), up[6] = {}, down[6] = {}; const int own_[5] = {DIGIT + t.f + 1, BONE + 3 + 3 * t.f, BONE + 4 + 3 * t.f, BONE + 5 + 3 * t.f, FAN_ + 1 + t.f}; auto at_ = [&](double k, double *o) { V3<double> c, ax; auto h = thumb_at<double>(x, k, w0, g0); ring(h.p2, h.t2, h.normal, cross(h.m, h.nn), h.len, w0, g0, 0, c, ax); add0(c, ax, sign, o); }; at_(k0 + 1e-4, up); at_(k0 - 1e-4, down);
+          for (int n = 0; n < 5; n++) { V3<double> h[2]; for (int e = 0; e < 2; e++) h[e] = along<double>(w0, [&](int i) { return g(i) + (i == own_[n] ? (e ? -1e-3 : 1e-3) : 0); }, t.f, fb, t.j, q); double by = (z.x.v * (h[0].x - h[1].x) + z.y.v * (h[0].y - h[1].y) + z.z.v * (h[0].z - h[1].z)) / far / 2e-3 / d * W.spread; for (int j = 0; j < W.m; j++) more->by[m][j][n] = (up[j] - down[j]) / 2e-4 * by; } } }
       else { V3<Dual> z = t.seg < 3 ? p[t.seg] : (p[t.seg - 3] + p[t.seg - 2]) * .5; worst = z.z - b.palm * b.thick * .024; }
-      double d = (touch(x, k0 + 1e-4, w0, g0, F).worst - touch(x, k0 - 1e-4, w0, g0, F).worst) / 2e-4; if (d > .01) EACH kk.d[i] = -worst.d[i] / d; }
+      if (d > .01) EACH kk.d[i] = -worst.d[i] / d; }
     V3<Dual> c, ax; auto o = thumb_at<Dual>(x, kk, b, g1); ring(o.p2, o.t2, o.normal, cross(o.m, o.nn), o.len, b, g1, 0, c, ax); add(b, c, ax, sign, out, to); }
   const double *knot(int k, int i, bool slopes) {
-    if (W.tab) return W.tab + (k * KN + i) * W.m; double *out = v[k][i]; if (has[k][i] > slopes) return out; has[k][i] = 1 + slopes; std::fill(out, out + 6, 0.); auto g0 = [&](int q) { return g(q); }; double x = i / (KN - 1.); Touch t; Slope &s = d[k][i]; if (slopes) { std::memset(s.own, 0, sizeof s.own); s.pushed = false; }
-    if (!k) { thumb(x, half, settle(x, w0, g0, half, t), 1, out, slopes ? s.own : nullptr); return out; }
+    if (W.tab) return W.tab + (k * KN + i) * W.m; double *out = v[k][i]; if (has[k][i] > slopes) return out; has[k][i] = 1 + slopes; std::fill(out, out + 6, 0.); auto g0 = [&](int q) { return g(q); }; double x = i / (KN - 1.); Touch t; Slope &s = d[k][i]; if (slopes) { std::memset(s.own, 0, sizeof s.own); s.pushed = false; s.n = 0; }
+    if (!k) { thumb(x, half, settle(x, w0, g0, half, t), 1, out, slopes ? s.own : nullptr, &s); return out; }
     if (slopes) { const Body<Dual> &b = about(k); V3<Dual> c, ax; finger(x, k, b, [&](int q) { return gd(k, q); }, c, ax); add(b, c, ax, 1, out, s.own); } else { V3<double> c, ax; finger(x, k, w0, g0, c, ax); add0(c, ax, 1, out); }
-    Fingers F = bent(w0, g0, k - 1, x); double pushed = settle(.5, w0, g0, F, t); if (pushed != rest) { if (slopes) { s.pushed = true; std::memset(s.push, 0, sizeof s.push); } thumb(.5, F, pushed, 1, out, slopes ? s.push : nullptr); thumb(.5, half, rest, -1, out, slopes ? s.push : nullptr); } return out; }
+    Fingers F = bent(w0, g0, k - 1, x); double pushed = settle(.5, w0, g0, F, t); if (pushed != rest) { if (slopes) { s.pushed = true; std::memset(s.push, 0, sizeof s.push); } thumb(.5, F, pushed, 1, out, slopes ? s.push : nullptr, &s, k - 1, x); thumb(.5, half, rest, -1, out, slopes ? s.push : nullptr, &s); } return out; }
 };
 // the last few set-ups looked at, so that what was worked out for them is not worked out again; one of them can be held on to
 struct Places { vector<Place> v; long now = 0, used[5] = {}; int held = -1, last = -1; Places() : v(5) { for (Place &p : v) p.fresh = true; }
@@ -131,7 +137,7 @@ static inline double within(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 static void feel(Place &p, const double *b, double *r, double *Hb, double *Hs) {
   int m = p.W.m; if (Hs) std::fill(Hs, Hs + m * P, 0.); for (int j = 0; j < m; j++) r[j] = p.W.tab ? p.W.mid[j] : 0;
   for (int k = 0; k < 5; k++) { double x = within(b[k]) * (KN - 1); int i = std::min((int)x, KN - 2); double f = x - i; const double *lo = p.knot(k, i, Hs), *hi = p.knot(k, i + 1, Hs); for (int j = 0; j < m; j++) { r[j] += lo[j] + (hi[j] - lo[j]) * f; Hb[j * 5 + k] = (hi[j] - lo[j]) * (KN - 1); }
-    if (Hs) for (int e = 0; e < 2; e++) { const Place::Slope &s = p.d[k][i + e]; double share = e ? f : 1 - f; for (int j = 0; j < m; j++) { for (int q = 0; q < K; q++) Hs[j * P + p.at[k][q]] += share * s.own[j][q]; if (s.pushed) for (int q = 0; q < K; q++) Hs[j * P + p.at[0][q]] += share * s.push[j][q]; } } } }
+    if (Hs) for (int e = 0; e < 2; e++) { const Place::Slope &s = p.d[k][i + e]; double share = e ? f : 1 - f; for (int j = 0; j < m; j++) { for (int q = 0; q < K; q++) Hs[j * P + p.at[k][q]] += share * s.own[j][q]; if (s.pushed) for (int q = 0; q < K; q++) Hs[j * P + p.at[0][q]] += share * s.push[j][q]; for (int n = 0; n < s.n; n++) { const int f = s.who[n]; const double *v = s.by[n][j]; Hs[j * P + DIGIT + f + 1] += share * v[0]; for (int q = 0; q < 3; q++) Hs[j * P + BONE + 3 + 3 * f + q] += share * v[1 + q]; Hs[j * P + FAN_ + 1 + f] += share * v[4]; } } } } }
 
 // a small symmetric V [m,m] as L times itself, and the log of its determinant; false if it is no longer one that can be. And e divided by it
 static bool chol(const double *V, int m, double *L, double &ld) { ld = 0; for (int i = 0; i < m; i++) for (int j = 0; j <= i; j++) { double s = V[i * m + j]; for (int k = 0; k < j; k++) s -= L[i * m + k] * L[j * m + k]; if (i == j) { if (!(s > 0)) return false; L[i * m + i] = std::sqrt(s); ld += std::log(s); } else L[i * m + j] = s / L[j * m + j]; } return true; }
