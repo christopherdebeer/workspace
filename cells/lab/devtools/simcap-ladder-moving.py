@@ -73,8 +73,9 @@ def glide(z, tab, mid, gyro, seed=1, n=100000, every=5, link=None, near=None, sh
 # ---- marking ----
 def answer(x, c, w, g):
     """the hand most of the possible ones agree with, and how sure it is: as simcap-ladder-find.py's answers, but says the hand"""
+    if not (np.isfinite(w).all() and np.isfinite(x).all() and (w >= 0).all() and w.sum() > 0): return torch.full((5,), 9.), 0.                 # it broke down here: counts as wrong
     i = torch.multinomial(torch.as_tensor(w), 400, replacement=True, generator=g); b = torch.as_tensor(x)[i].double()
-    if c is not None: k = torch.as_tensor(c)[i]; b = b + (torch.linalg.cholesky((k + k.transpose(1, 2)) / 2 + 1e-9 * torch.eye(5).double()) @ torch.randn(400, 5, 1, generator=g).double())[..., 0]
+    if c is not None: k = torch.as_tensor(np.nan_to_num(c))[i]; b = b + (torch.linalg.cholesky_ex((k + k.transpose(1, 2)) / 2 + 1e-9 * torch.eye(5).double())[0].nan_to_num(0.) @ torch.randn(400, 5, 1, generator=g).double())[..., 0]
     b = b.clamp(0, 1).float(); near = ((b[:300, None] - b[None]).abs() < .2).all(-1).float().mean(1); k = int(near.argmax()); return b[k], float(near[k])
 
 def one(search, kind, seed, k, told, sensors, kept, every=5, **knobs):

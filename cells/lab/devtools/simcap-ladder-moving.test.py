@@ -24,6 +24,8 @@ k, b, z, gyro, tables = next(M.sessions('strokes', 41, 1, 2, 1, T=250)); X, seen
 r = M.one('smooth', 'strokes', 41, 0, True, 1, 3000); ok('each session is marked five times a second', len(r['right']) == 100 == len(r['sure']) and all(len(e) == 100 for e in r['each']) and all(int(a) <= int(b_) for a, b_ in zip(r['closer'], r['right'])))
 a = M.answer(np.array([[.5] * 5, [.1] * 5]), np.zeros((2, 5, 5)), np.array([.8, .2]), G(2)); ok('it says the hand most agree with, and how sure that is', float((a[0] - .5).abs().max()) < .01 and .7 < a[1] < .9)
 
+ok('where a search broke down, the answer is wrong and not sure', M.answer(np.zeros((2, 5)), None, np.array([np.nan, 1.]), G(2))[1] == 0. and float(M.answer(np.zeros((2, 5)), None, np.array([np.nan, 1.]), G(2))[0].min()) > 1)
+
 # recorded people: nothing of the recording is written out
 with tempfile.TemporaryDirectory() as d:
     torch.save(dict(bends=torch.rand(64, 750, 5)), f'{d}/daily.pt'); torch.save(dict(bends=torch.rand(60, 750, 5)), f'{d}/new.pt'); json.dump({'judge-daily': [k // 4 for k in range(32)], 'judge-new': [9 + k // 6 for k in range(30)]}, open(f'{d}/who.json', 'w')); os.environ['RECORDED'] = d
