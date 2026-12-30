@@ -22,8 +22,8 @@ def still(path, tests=200):
     T, M = torch.load(path); g = torch.Generator().manual_seed(2); lib, b = torch.rand(100000, 5, generator=g), torch.rand(tests, 5, generator=g); r = [one(*table(T[k], M[k]), b[k], lib, g) for k in range(tests)]; return dict(sensors=T.shape[-1] // 3, tests=tests, whole_hand=round(100 * sum(r) / tests, 1))
 
 def moving(path, sessions=24, kept=2000):
-    T, M = torch.load(path); os.environ['RUNGS'] = '5'; out = []
-    for k in range(sessions): D.tables = lambda k=k: (*table(T[k][..., :3], M[k][:3]), None); os.environ['SEED'] = str(500 + k); out.append(D.moving(1, .5, 20, kept)['rungs'][0]['sensors_1']['whole_hand'])
+    T, M = torch.load(path); out = []
+    for k in range(sessions): D.tables = lambda k=k: (*table(T[k][..., :3], M[k][:3]), None); os.environ['SEED'] = str(500 + k); out.append(next(r for r in D.moving(1, .5, 20, kept, 'open', (5,))['rungs'] if r['free'] == 5)['sensors_1']['whole_hand'])
     return dict(sensors=1, sessions=sessions, kept=kept, whole_hand=round(sum(out) / sessions, 1), by_session=out)
 
 if __name__ == '__main__':
