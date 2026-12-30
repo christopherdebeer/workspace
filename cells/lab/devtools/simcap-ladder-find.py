@@ -14,27 +14,35 @@ import numpy as np, torch
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True
 def load(f): s = importlib.util.spec_from_file_location(f.replace('-', '_'), f'{HERE}/{f}.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 N = load('simcap-ladder-net'); C_ = load('simcap-ladder-ceiling'); D, L = N.D, N.L; KN, R3 = N.KNOTS, 3 ** .5
-PARTS = dict(palm=1, fingers=1, wide=1, thick=1, digit=5, bone=15, fan=5, turn=5, tilt=5, slide=5, radius=5, spin=1, lean=2, place=2, lift=1); P = sum(PARTS.values())
+PARTS = dict(palm=1, fingers=1, wide=1, thick=1, digit=5, bone=15, fan=5, turn=5, tilt=5, slide=5, radius=5, spin=1, lean=2, place=2, lift=1); P = sum(PARTS.values()); ROOM = 6      # and six for the room: Earth's field and the gyro's steady error, wanted only where there is a field (simcap-ladder-worlds.py)
+NAIL = dict(clock=0., turn=10, tilt=10, along=4., slide=2, out=8., radius=1)                    # a magnet on the nail instead of a ring: on the back of the end bone, and how far off it may sit (degrees, mm)
 # how it follows. noise: allowed for, uT. trust: how far an account's fit is trusted for the answer. cut: how much worse than the best (log) an account may be and still go on, and least: how many go on whatever. step:
 # readings between looks. far: how many readings back are gone over. starts: how many set-ups to start from. late: how many accounts go on once things are settled. whole: how often, in readings, all of it is gone over, when
 # the best `look` accounts have every stroke of the last `reach` readings thought about again. rounds: how often one look is gone over while even the best misses the last readings, the best `few` then trying everything.
 # amiss: how much (in noise, squared; .7 is right) the last 60 readings may be missed by before their strokes are thought about again. blurred: how much the last 6 may be missed by (as amiss) before what is tried is also fitted blurred. slow, most: how patient a fit that is not yet good is, and how many times over it is tried. again: whether to go back a little when it has lost its way
 WAYS = dict(noise=.6, trust=.5, cut=30, step=3, far=100, starts=12, late=20, whole=15, rounds=4, look=5, slow=12, reach=50, most=12, least=8, few=12, again=1, amiss=.9, blurred=5.)
 
-def worn(u, spread=1., dtype=torch.float32):
-    """set-ups from [n,P] numbers, each of mean 0 and spread 1 over the ways a device is worn; as L.wearings makes them"""
+def worn(u, spread=1., dtype=torch.float32, nail=False):
+    """set-ups from [n,P] numbers, each of mean 0 and spread 1 over the ways a device is worn; as L.wearings makes them. nail: the magnets on the nails, off from there by the same numbers"""
     u = u.to(dtype); q, n = L.RANGES, len(u); w = {k: v.to(dtype) if torch.is_tensor(v) else v for k, v in L.wearings(n, torch.Generator().manual_seed(0), ranges=N.ranges(0.)).items()}; s, i = {}, 0
     for k, m in PARTS.items(): s[k] = u[:, i:i + m] * spread; i += m
     a = lambda k, name=None: s[k] * q[name or k] / R3; w['palm'] = 1 + s['palm'][:, 0] * (q['palm'][1] - 1) / R3; w['fingers'] = w['palm'] * (1 + a('fingers')[:, 0]); w['wide'], w['thick'] = 1 + a('wide')[:, 0], 1 + a('thick')[:, 0]
     w['digits'] = (1 + a('digit')[:, :, None]) * (1 + a('bone').view(n, 5, 3)); w['fan'] = a('fan')
     w['clock'], w['tilt'], w['slide'] = 180 + a('turn'), a('tilt'), a('slide'); w['radius'] = (q['radius'][0] + s['radius'] * q['radius'][1] / R3) * w['fingers'][:, None]
-    x, y = (s['lean'] * q['place_tilt'] / 2 * L.RAD).unbind(1); spin = (q['chip'] + s['spin'][:, 0] * q['place_turn'] / R3) * L.RAD - math.atan2(L.CHIP[1], L.CHIP[0]); w['D'] = L.device_from_hand(spin, torch.sqrt(x * x + y * y + 1e-24), torch.atan2(y, x + 1e-15))
+    if nail: k = NAIL; b = lambda name: s[name] * k[name] / R3; w['clock'], w['tilt'], w['slide'], w['radius'] = k['clock'] + b('turn'), b('tilt'), k['along'] + b('slide'), (k['out'] + b('radius')) * w['fingers'][:, None]
+    w['nail'] = nail; x, y = (s['lean'] * q['place_tilt'] / 2 * L.RAD).unbind(1); spin = (q['chip'] + s['spin'][:, 0] * q['place_turn'] / R3) * L.RAD - math.atan2(L.CHIP[1], L.CHIP[0]); w['D'] = L.device_from_hand(spin, torch.sqrt(x * x + y * y + 1e-24), torch.atan2(y, x + 1e-15))
     place = L.vec(q['place'][0] + a('place', 'place_mm')[:, 0], q['place'][1] + a('place', 'place_mm')[:, 1]) / 1000 * w['palm'][:, None]; w['centre'] = torch.cat([place, (.0185 * w['palm'] * w['thick'] + L.CHIP_Z + q['lift'] * (spread / 2 + s['lift'][:, 0] / 12 ** .5))[:, None]], 1); return L.finish(w)
 
 _x = torch.linspace(0, 1, KN); _b = torch.full((5, KN, 5), .5); _b[range(5), :, range(5)] = _x; POSES = torch.cat([D.hand(_b.view(-1, 5)), D.hand(torch.full((1, 5), .5))])
+def magnets(P_, w):
+    """the five magnets of hands P_ [n,m,19]: L.rings, or on the nails"""
+    n, m = P_.shape[:2]; slide = w['slide'][:, None].expand(n, m, 5)
+    if not w.get('nail'): return L.rings(P_, w, slide)[2]
+    pts, _ = L.fingers_at(P_, w); q = P_[..., 3:].unflatten(-1, (4, 4)); yaw = (torch.tensor(L.FAN, dtype=P_.dtype) + q[..., 3] + w['fan'][:, None, 1:]) * L.RAD; a = q[..., :3].cumsum(-1)[..., 2] * L.RAD; s, c, ca, sa = yaw.sin(), yaw.cos(), a.cos(), a.sin()
+    f = L.ring(pts[..., 2, :], L.vec(s * ca, c * ca, sa), L.vec(-s * sa, -c * sa, ca), L.vec(c, -s, torch.zeros_like(c)), w['len'][:, None, :, 2], w, L.FINGERS, slide[..., 1:]); t = L.ring(*(x[:, :, None] for x in L.thumb_at(P_, w, pts)[1]), w, L.THUMB, slide[..., :1]); return [torch.cat([x, y], 2) for x, y in zip(t, f)]
 def felt(w, sensors):
     """[n,5,KNOTS,3 a sensor], [n,3 a sensor]: simcap-ladder-net.py's tables for these set-ups"""
-    m, k = len(w['palm']), len(POSES); R = L.rings(POSES.to(w['palm']).expand(m, k, 19), w, w['slide'][:, None].expand(m, k, 5))[2]; F = torch.cat([L.mv(w['D'][:, None], L.field(R, c[:, None].expand(m, k, 3))) for c in sites(w)[:sensors]], -1); return (F[:, :-1] - F[:, -1:]).view(m, 5, KN, 3 * sensors), F[:, -1]
+    m, k = len(w['palm']), len(POSES); R = magnets(POSES.to(w['palm']).expand(m, k, 19), w); F = torch.cat([L.mv(w['D'][:, None], L.field(R, c[:, None].expand(m, k, 3))) for c in sites(w)[:sensors]], -1); return (F[:, :-1] - F[:, -1:]).view(m, 5, KN, 3 * sensors), F[:, -1]
 def sites(w): usual = L.wearings(1, torch.Generator().manual_seed(0), ranges=N.ranges(0.))['D'][0]; return w['centre'], w['centre'] + L.mv(w['D'].transpose(1, 2), (usual @ N.SECOND).to(w['D']))
 
 _lib = None
@@ -49,15 +57,15 @@ def fast():
 def ptr(a): return None if a is None else a.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
 def arr(a): return None if a is None else np.ascontiguousarray(a.double().numpy() if torch.is_tensor(a) else a, dtype=np.float64)
 
-def reading(b, u, sensors, spread=1., soft=.7e-4):
+def reading(b, u, sensors, spread=1., soft=.7e-4, nail=False):
     """the compiled part's reading of bends b [5] with set-up u [P], its slopes, and how far off it may be for want of knowing just where the thumb rests (uT). soft=0: exactly as the simulator stops the thumb"""
-    m = 3 * sensors; r, off, Hb, Hs = np.zeros(m), np.zeros(m), np.zeros((m, 5)), np.zeros((m, P)); b, u = arr(b), arr(u); fast().felt(ptr(b), ptr(u), m, ctypes.c_double(spread), None, None, ptr(r), ptr(Hb), ptr(Hs), ptr(off), ctypes.c_double(soft)); return r, Hb, Hs, off ** .5
+    m = 3 * sensors; r, off, Hb, Hs = np.zeros(m), np.zeros(m), np.zeros((m, 5)), np.zeros((m, ROOM + P)); b, u = arr(b), np.concatenate([np.zeros(ROOM), arr(u)]); fast().worn(int(nail)); fast().felt(ptr(b), ptr(u), m, ctypes.c_double(spread), None, None, ptr(r), ptr(Hb), ptr(Hs), ptr(off), ctypes.c_double(soft)); return r, Hb, Hs[:, ROOM:], off ** .5
 
-def follow(z, sensors, spread=1., kept=60, told=None, seed=1, first=None, every=25, **ways):
-    """z [T,3 a sensor]: every second the possible hands' bends [marks,kept,5], how unsure each is [marks,kept,5,5], their weights, their set-ups, and how well all readings so far were foreseen (log)"""
-    q = {**WAYS, **ways}; z = arr(z); T, m = z.shape; M = T // every; x, c, w, e = np.zeros((M, kept, 5 + P)), np.zeros((M, kept, 5, 5)), np.zeros((M, kept)), np.zeros((M, 4)); mean, cov = first or (np.zeros(P), np.ones(P)); t, d = [arr(v) for v in told] if told else (None, None)
-    mean, cov = arr(mean), arr(cov); n = fast().follow(ptr(z), T, m, ctypes.c_double(spread), ptr(t), ptr(d), ptr(mean), ptr(cov), kept, ptr(np.array([q[k] for k in WAYS], float)), seed, every, ptr(x), ptr(c), ptr(w), ptr(e)); assert n == M, 'it broke down'
-    return x[..., :5], c, w, x[..., 5:], e
+def follow(z, sensors, spread=1., kept=60, told=None, seed=1, first=None, every=25, gyro=None, nail=False, **ways):
+    """z [T,3 a sensor]: every second the possible hands' bends [marks,kept,5], how unsure each is [marks,kept,5,5], their weights, their set-ups, and how well all readings so far were foreseen (log). gyro [T,3], deg/s in the puck's axes: there is an Earth field to be found"""
+    q = {**WAYS, **ways}; z = arr(z); T, m = z.shape; M = T // every; x, c, w, e = np.zeros((M, kept, 5 + ROOM + P)), np.zeros((M, kept, 5, 5)), np.zeros((M, kept)), np.zeros((M, 4)); mean, cov = first or (np.zeros(P), np.ones(P)); t, d = [arr(v) for v in told] if told else (None, None)
+    mean, cov, gyro = np.concatenate([np.zeros(ROOM), arr(mean)]), np.concatenate([np.full(ROOM, float(gyro is not None)), arr(cov)]), arr(gyro); fast().worn(int(nail)); n = fast().follow(ptr(z), T, m, ctypes.c_double(spread), ptr(t), ptr(d), ptr(gyro), ptr(mean), ptr(cov), kept, ptr(np.array([q[k] for k in WAYS], float)), seed, every, ptr(x), ptr(c), ptr(w), ptr(e)); assert n == M, 'it broke down'
+    return x[..., :5], c, w, x[..., 5 + ROOM:], e
 
 def answers(b, c, w, truth, g):
     """each mark: is the whole hand right, how sure it is, and each finger. truth [marks,5] only marks the answers"""
