@@ -19,8 +19,8 @@ PARTS = dict(palm=1, fingers=1, wide=1, thick=1, digit=5, bone=11, fan=4, turn=5
 # over one look goes when even the best account misses the last readings; and how many of the best have all their strokes thought about again then;
 # how patient a fit that is not yet good is; and how far back, in readings, strokes are thought about again once it is under way; and how many times
 # over a bad fit is tried; and how many accounts go on however much worse than the best they are;
-# and how many of the best try everything when even the best misses
-WAYS = dict(noise=.6, trust=.5, cut=30, step=3, far=100, starts=12, late=20, whole=15, rounds=4, look=5, slow=12, reach=50, most=12, least=8, few=12)
+# and how many of the best try everything when even the best misses; and whether it goes back a little and looks more widely when it has lost its way
+WAYS = dict(noise=.6, trust=.5, cut=30, step=3, far=100, starts=12, late=20, whole=15, rounds=4, look=5, slow=12, reach=50, most=12, least=8, few=12, again=1)
 
 def worn(u, spread=1., dtype=torch.float32):
     """set-ups from [n,P] numbers, each of mean 0 and spread 1 over the ways a device is worn; as L.wearings makes them"""

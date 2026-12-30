@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <deque>
 #include <memory>
 #include <random>
 #include <vector>
@@ -138,7 +139,7 @@ static void solve(const double *L, int m, double *e) { for (int i = 0; i < m; i+
 
 // A finger's movement is a run of strokes: from where it rests, one smooth reach of D, begun o readings before reading `at` and lasting exp(lam) seconds; then it stays there until the next.
 // The state is, for the five fingers in turn, where the stroke began, D, o, lam; and then the set-up. What is usual: any end from open to closed, a quarter of a second to a second long
-constexpr int MOST = 34; constexpr double REST2 = 1e-7, PACE = -.693, PACE2 = .4 * .4, WHEN2 = 1.5 * 1.5, REACH2 = 1, MID2 = .3 * .3, EDGE2 = 4e-4;
+constexpr int MOST = 34; constexpr double REST2 = 1e-7, PACE = -.693, PACE2 = .4 * .4, WHEN2 = 1.5 * 1.5, REACH2 = 1, MID2 = .3 * .3, EDGE2 = 1e-4;
 struct Stroke { int at; double x0, D, o, lam; };
 // how much of a stroke is done, and how the bend changes with its four numbers
 static double done(double D, double o, double lam, int since, double g[4]) { double rho = std::exp(-lam) / 25, u = (since + o) * rho, E = u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (10 + u * (-15 + 6 * u)), s = u <= 0 || u >= 1 ? 0 : 30 * u * u * (1 - u) * (1 - u); g[0] = 1; g[1] = E; g[2] = D * s * rho; g[3] = -D * s * u; return E; }
@@ -236,12 +237,14 @@ static vector<double> strokes_;                              // the best account
 extern "C" int strokes(double *out) { std::copy(strokes_.begin(), strokes_.end(), out); return strokes_.size() / 5; }
 // z [T,m]: every `every` readings, the likeliest accounts' bends out_x [marks,n,5+P] (and set-ups), how unsure each is of its bends out_c [marks,n,5,5], and their weights. tell [marks,4]: how good the best is, how many there are, fits, and the best's oddness
 extern "C" int follow(const double *z, int T, int m, double spread_, const double *tab, const double *mid, const double *mean, const double *cov, int n, const double *ways, int seed, int every, double *out_x, double *out_c, double *out_w, double *tell) {
-  const World W{m, spread_, tab, mid}; const double noise2 = ways[0] * ways[0], trust = ways[1], cut = ways[2]; const int step = (int)ways[3], far = (int)ways[4], starts = tab ? 1 : (int)ways[5], late = (int)ways[6], whole = (int)ways[7], rounds = (int)ways[8], look = (int)ways[9]; slow = ways[10]; const int reach = (int)ways[11]; ::most = (int)ways[12]; const int least = (int)ways[13], few = (int)ways[14];
+  const World W{m, spread_, tab, mid}; const double noise2 = ways[0] * ways[0], trust = ways[1], cut = ways[2]; const int step = (int)ways[3], far = (int)ways[4], starts = tab ? 1 : (int)ways[5], late = (int)ways[6], whole = (int)ways[7], rounds = (int)ways[8], look = (int)ways[9]; slow = ways[10]; const int reach = (int)ways[11]; ::most = (int)ways[12]; const int least = (int)ways[13], few = (int)ways[14]; const bool again = ways[15] > 0;
   std::mt19937_64 g(seed); std::normal_distribution<double> gauss; Places p; Work w; const bool loud = std::getenv("LOUD"); const std::time_t began = std::time(nullptr); typedef std::unique_ptr<Story> One; struct Got { double s; One a; bool sure; }; vector<Got> now, next; int marks = 0, last = 0; double fits = 0;
   for (int i = 0; i < starts; i++) { One a(new Story); std::memset(a.get(), 0, sizeof(Story)); afresh(*a, mean, cov, tab); if (!tab) for (int k = 0; k < P; k++) a->sh[k] = mean[k] + (i ? .8 * std::sqrt(cov[k]) * std::max(-2., std::min(2., gauss(g))) : 0); now.push_back({0, std::move(a), true}); }
   auto ends = [&](const Story &a, int k, int j) { const Stroke &s = a.st[k][j]; return s.at - s.o + 25 * std::exp(s.lam); };
   auto able = [&](const Story &a, int k, int at) { if (at < a.c || a.ns[k] + 1 >= MOST) return false; if (!a.ns[k]) return at >= 6; return at > a.st[k][a.ns[k] - 1].at + 5 && at >= ends(a, k, a.ns[k] - 1) + 3; };
-  for (int t = 1; t <= T; t++) { if (t % step && t % every) continue; int width = t <= 75 ? n : std::max(late, n * 75 / t); double best = -1e300;
+  auto same_again = [](const vector<Got> &v) { vector<Got> r; for (const Got &o : v) r.push_back({o.s, One(new Story(*o.a)), o.sure}); return r; };
+  struct Past { int t, last; vector<Got> pool; }; std::deque<Past> past; vector<Got> stash; int stashed = -1, tries = 0, wide = -1, t = 0;       // the last looks, to go back to when it has lost its way
+  while (t < T) { t++; if (t % step && t % every) continue; const bool wider = t <= wide; int width = (t <= 75 ? n : std::max(late, n * 75 / t)) * (wider ? 2 : 1); double best = -1e300;
     for (int round = 0; round < rounds; round++) {              // gone over again at once if even the best account misses the last readings: two fingers may have set off, or one gone somewhere unforeseen
     next.clear(); best = -1e300; auto keep = [&](One a, bool sure) { double s = a->e + when(*a, t); if (!std::isfinite(s)) return; if (sure) best = std::max(best, s); next.push_back({s, std::move(a), sure}); };
     vector<Mark> marks_;                                       // a change matters only from reading `at` on: only those are gone over, from what was known then
@@ -249,9 +252,9 @@ extern "C" int follow(const double *z, int T, int m, double spread_, const doubl
       change(*a); fits++;
       if (!fit(p, W, z, t, *a, noise2, times, w, -1, than) || a->e + when(*a, t) < than) return; a->c = from.c; a->ec = from.ec; std::memcpy(a->curc, from.curc, sizeof from.curc); std::memcpy(a->xc, from.xc, sizeof from.xc); std::memcpy(a->Cc, from.Cc, sizeof from.Cc); keep(std::move(a), false); };
     for (size_t i = 0; i < now.size(); i++) { One a = std::move(now[i].a); if (!round && t / whole != last / whole) { if (i >= (size_t)std::max(late, 12) && t > 100) { if (now[i].s < now[0].s - cut / 2) continue; } afresh(*a, mean, cov, tab); }
-      w.want = {t - 2, t - 5, t - 9, t - 14}; for (int k = 0; k < 5; k++) if (a->ns[k]) w.want.push_back(a->st[k][a->ns[k] - 1].at); fits++; bool fine = fit(p, W, z, t, *a, noise2, a->odd > 2 ? 4 : 2, w, -1); w.want.clear(); if (!fine) continue; std::swap(marks_, w.marks); p.held = p.last; const double mine = a->e + when(*a, t); const bool odd = a->odd > 2.2, back = !round && i < (size_t)look && t / whole != last / whole; if (mine < best - 2 * cut && !odd) continue; if (round && (!odd || i >= (size_t)few)) { keep(std::move(a), true); continue; }
+      w.want = {t - 2, t - 5, t - 9, t - 14}; for (int k = 0; k < 5; k++) if (a->ns[k]) w.want.push_back(a->st[k][a->ns[k] - 1].at); fits++; bool fine = fit(p, W, z, t, *a, noise2, a->odd > 2 ? 4 : 2, w, -1); w.want.clear(); if (!fine) continue; std::swap(marks_, w.marks); p.held = p.last; const double mine = a->e + when(*a, t); const bool odd = a->odd > 2.2 || (wider && !round && i < (size_t)few), back = !round && i < (size_t)look && t / whole != last / whole; if (mine < best - 2 * cut && !odd) continue; if (round && (!odd || i >= (size_t)few)) { keep(std::move(a), true); continue; }
       // one finger more has set off, just now or a little while ago
-      for (int k = 0; k < 5; k++) for (int ago : {2, 5, 9, 14}) { if (ago > 5 && (!odd || i >= (size_t)few * 2)) break; int at = t - ago; if (!able(*a, k, at)) continue; tried(*a, at, false, [&](Story &b) { b.st[k][b.ns[k]] = {at, 0, 0, 0, PACE}; b.ns[k]++; }, odd ? 4 : 2, mine - 1); if (round && odd) for (double to : {.15, .4, .65, .9}) if (double x0 = bend(*a, k, at); std::fabs(to - x0) > .15) tried(*a, at, false, [&](Story &b) { b.st[k][b.ns[k]] = {at, 0, to - x0, 0, -1}; b.ns[k]++; }, 4, mine - 1); }
+      for (int k = 0; k < 5; k++) for (int ago : {2, 5, 9, 14}) { if (ago > 5 && (!odd || i >= (size_t)few * 2)) break; int at = t - ago; if (!able(*a, k, at)) continue; tried(*a, at, false, [&](Story &b) { b.st[k][b.ns[k]] = {at, 0, 0, 0, PACE}; b.ns[k]++; }, odd ? 4 : 2, mine - 1); if ((round || wider) && odd) for (double to : {.15, .4, .65, .9}) if (double x0 = bend(*a, k, at); std::fabs(to - x0) > .15) tried(*a, at, false, [&](Story &b) { b.st[k][b.ns[k]] = {at, 0, to - x0, 0, -1}; b.ns[k]++; }, 4, mine - 1); }
       // or a stroke that began a little while ago was another finger's, or goes elsewhere, or never was
       if (i < (size_t)few * 2) for (int k = 0; k < 5; k++) if (a->ns[k]) { const Stroke s = a->st[k][a->ns[k] - 1]; int age = t - s.at; if (s.at < a->c || a->ns[k] - 1 <= a->curc[k] || !(age / step == 2 || age / step == 4 || (!k && age / step == 6) || (odd && age < 25 && age > 3))) continue;
           tried(*a, s.at, true, [&](Story &b) { b.ns[k]--; }, 2, mine - 1);
@@ -268,15 +271,21 @@ extern "C" int follow(const double *z, int T, int m, double spread_, const doubl
       fit(p, W, z, t, *a, noise2, 0, w, std::max(a->c, t - far)); keep(std::move(a), true); }
     if (next.empty()) return -1; auto worse = [](const Got &a, const Got &b) { return a.s < b.s; }; std::make_heap(next.begin(), next.end(), worse);
     // the best go on, once their fit is known to hold for the readings before their last change too; and of those that say the same of the last two seconds only a few
-    const int U = std::min(17, t / 3 + 1), alike = tab ? 1 : t < 25 ? starts : t < 75 ? 4 : 2; auto trace = [&](const Story &a, float *to) { double q[4]; for (int k = 0; k < 5; k++) { int j = a.ns[k] - 1; for (int u = 0; u < U; u++) { int v = t - 1 - 3 * u; while (j >= 0 && a.st[k][j].at > v) j--; to[u * 5 + k] = 0; if (j >= 0) { const Stroke &s = a.st[k][j]; to[u * 5 + k] = s.x0 + s.D * done(s.D, s.o, s.lam, v - s.at, q); } } } };
-    bool lost = true; now.clear(); vector<float> path; while (!next.empty() && (int)now.size() < width) { std::pop_heap(next.begin(), next.end(), worse); Got o = std::move(next.back()); next.pop_back(); if ((int)now.size() >= least && !lost && o.s < now[0].s - cut) break;
+    const int U = std::min(17, t / 3 + 1), alike = (tab ? 1 : t < 25 ? starts : t < 75 ? 4 : 2) * (wider ? 2 : 1); auto trace = [&](const Story &a, float *to) { double q[4]; for (int k = 0; k < 5; k++) { int j = a.ns[k] - 1; for (int u = 0; u < U; u++) { int v = t - 1 - 3 * u; while (j >= 0 && a.st[k][j].at > v) j--; to[u * 5 + k] = 0; if (j >= 0) { const Stroke &s = a.st[k][j]; to[u * 5 + k] = s.x0 + s.D * done(s.D, s.o, s.lam, v - s.at, q); } } } };
+    bool lost = true; now.clear(); vector<float> path; while (!next.empty() && (int)now.size() < width) { std::pop_heap(next.begin(), next.end(), worse); Got o = std::move(next.back()); next.pop_back(); if ((int)now.size() >= (wider ? width / 2 : least) && !lost && o.s < now[0].s - cut) break;
       float q[17 * 5]; trace(*o.a, q); int same = 0; for (size_t i = 0; i < now.size() && same < alike; i++) { bool like = true; for (int u = 0; u < U * 5 && like; u++) like = std::fabs(path[i * 85 + u] - q[u]) < .05; same += like; } if (same >= alike) continue;
       if (!o.sure) { fits++; if (!fit(p, W, z, t, *o.a, noise2, 2, w, std::max(o.a->c, t - far))) continue; o.s = o.a->e + when(*o.a, t); if (!std::isfinite(o.s)) continue; o.sure = true; next.push_back(std::move(o)); std::push_heap(next.begin(), next.end(), worse); continue; }
       if (now.empty()) lost = o.a->odd > 2; path.insert(path.end(), q, q + 85); now.push_back(std::move(o)); }
     if (now.empty()) return -1;
     if (!lost) break; }
-    last = t; if (loud && t % 25 == 0) std::fprintf(stderr, "%d:%zu:%.0f:%.1f:%lds ", t, now.size(), now[0].s, now[0].a->odd, (long)(std::time(nullptr) - began));
-    if (t % every == 0) { double all = 0; for (size_t i = 0; i < now.size(); i++) { double *x = out_x + (marks * n + i) * (5 + P); const Story &a = *now[i].a; bends(a, t, x, out_c + (marks * n + i) * 25); std::memcpy(x + 5, a.sh, sizeof a.sh); all += out_w[marks * n + i] = std::exp((now[i].s - now[0].s) * trust); } for (size_t i = 0; i < now.size(); i++) out_w[marks * n + i] /= all; double *q = tell + marks * 4; q[0] = now[0].s; q[1] = now.size(); q[2] = fits; q[3] = now[0].a->odd; marks++; } }
+    last = t;
+    // lost: go back a little, look more widely until past this place, and keep whichever did better. Answers already given stay as they are
+    if (t == stashed) { for (Got &o : stash) now.push_back(std::move(o)); stash.clear(); std::stable_sort(now.begin(), now.end(), [](const Got &a, const Got &b) { return a.s > b.s; }); if ((int)now.size() > n) now.resize(n); }
+    if (t < stashed) ; else if (now[0].a->odd < 2) tries = 0; else if (t > stashed + 24) tries = std::min(tries, 1);
+    if (again && now[0].a->odd > 3 && tries < 2 && past.size() > 1) { int to = t - (tries ? 30 : 15); while (past.size() > 1 && past.back().t > to) past.pop_back(); tries++; stash = same_again(now); stashed = t; wide = t + 6; now = same_again(past.back().pool); t = past.back().t; last = past.back().last; if (loud) std::fprintf(stderr, "[%d>%d] ", stashed, t); continue; }
+    past.push_back({t, last, same_again(now)}); if (past.size() > 14) past.pop_front();
+    if (loud && t % 25 == 0) std::fprintf(stderr, "%d:%zu:%.0f:%.1f:%lds ", t, now.size(), now[0].s, now[0].a->odd, (long)(std::time(nullptr) - began));
+    if (t % every == 0 && t / every > marks) { double all = 0; for (size_t i = 0; i < now.size(); i++) { double *x = out_x + (marks * n + i) * (5 + P); const Story &a = *now[i].a; bends(a, t, x, out_c + (marks * n + i) * 25); std::memcpy(x + 5, a.sh, sizeof a.sh); all += out_w[marks * n + i] = std::exp((now[i].s - now[0].s) * trust); } for (size_t i = 0; i < now.size(); i++) out_w[marks * n + i] /= all; double *q = tell + marks * 4; q[0] = now[0].s; q[1] = now.size(); q[2] = fits; q[3] = now[0].a->odd; marks++; } }
   strokes_.clear(); for (int k = 0; k < 5; k++) for (int j = 0; j < now[0].a->ns[k]; j++) { const Stroke &s = now[0].a->st[k][j]; for (double v : {(double)k, (double)s.at, s.D, s.o, s.lam}) strokes_.push_back(v); }
   return marks; }
 
