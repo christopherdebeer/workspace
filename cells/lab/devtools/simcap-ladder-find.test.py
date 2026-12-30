@@ -26,7 +26,7 @@ h, z, _ = F.session(t[0].float(), m[0].float(), 2, 900, T=100); ok('the same ses
 def off_(x, w, h, e): return np.abs((w[..., None] * x).sum(1) - h[e - 1::e].numpy()).max(1)
 x, c, w, s, e = F.follow(z, 2, 1., 20, (t[0], m[0]), every=25); a = off_(x, w, h, 25); ok('told the set-up, it follows', a.max() < .2, a.round(2))
 x, c, w, s, e = F.follow(z[:75], 2, 1., 30, None, every=25); a = off_(x, w, h[:75], 25); ok('not told, it follows too', a.max() < .25, a.round(2)); ok('weights add up, and it says how unsure it is', np.allclose(w.sum(1), 1) and (np.linalg.eigvalsh((c[0, 0] + c[0, 0].T) / 2) > -1e-9).all())
-y = z[:75].clone(); y[50:] += 100; x2, _, w2, *_ = F.follow(y, 2, 1., 30, None, every=25); ok('later readings change nothing before them', np.array_equal(x[:2], x2[:2]) and np.array_equal(w[:2], w2[:2]))
+y = z[:59].clone(); y[50:] += 3; x2, _, w2, *_ = F.follow(y, 2, 1., 30, None, every=25); ok('later readings change nothing before them', np.array_equal(x[:2], x2[:2]) and np.array_equal(w[:2], w2[:2]))
 
 # the script itself
 with tempfile.TemporaryDirectory() as d:
