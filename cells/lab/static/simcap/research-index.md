@@ -1,6 +1,8 @@
 # SIMCAP — research archive
 Created: 2026-12-12. Last updated: 2026-12-30.
 
+[R2B wearable board](/simcap/a/2026-12-30-hardware-rev2b.md) · [KiCad](/simcap/a/SIMCAP-R2B-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R2B-schematic.pdf). The 24.5 mm sensor pair and five simulated mounting positions are documented with the fabrication checks. Bench validation is pending.
+
 [Rev 1 hardware](/simcap/a/2026-12-30-hardware-rev1.md) · [Magnetic range and placement](/simcap/a/2026-12-30-SIMCAP-dual-magnetometer.md). Design checks and simulation only. No physical measurements.
 
 This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. For people, the same notes are pages with figures at /simcap/notes (standing.md is what that list opens with; keep it current). Every dated note remains available; the index and active programme are maintained.

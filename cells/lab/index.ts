@@ -44,8 +44,8 @@ const hash = (b: Buffer | string) => createHash('sha256').update(b).digest('hex'
 
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', bin: 'application/octet-stream' };
 // Only SIMCAP release assets opt in to ZIP and placement downloads.
-const typeOf = (f: string) => /^SIMCAP-R\d+-[\w-]+\.zip$/.test(f) ? 'application/zip'
-  : /^SIMCAP-R\d+-[\w-]+\.csv$/.test(f) ? 'text/csv; charset=utf-8'
+const typeOf = (f: string) => /^SIMCAP-R\d+[A-Z]?-[\w-]+\.zip$/.test(f) ? 'application/zip'
+  : /^SIMCAP-R\d+[A-Z]?-[\w-]+\.csv$/.test(f) ? 'text/csv; charset=utf-8'
   : TYPES[f.split('.').pop() ?? ''];
 
 /**

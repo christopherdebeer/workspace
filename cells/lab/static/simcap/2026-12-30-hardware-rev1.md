@@ -4,6 +4,8 @@ The board lets us compare one sensor with two on the same hand movement. Rev 1 i
 
 30 December 2026 · @c15r/lab · Design review and synthetic evidence
 
+[R2B wearable board](/simcap/a/2026-12-30-hardware-rev2b.md) · [KiCad](/simcap/a/SIMCAP-R2B-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R2B-schematic.pdf). The 24.5 mm sensor pair and five simulated mounting positions are documented with the fabrication checks. Bench validation is pending.
+
 ## Design files
 
 - [Assembly review and first power-up guide](/simcap/a/SIMCAP-R1-Review.pdf) includes the placement drawing, pin 1 markers and part references.
