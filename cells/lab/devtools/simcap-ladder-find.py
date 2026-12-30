@@ -1,12 +1,13 @@
 """Following many possible hands that each find the set-up too (30 December 2026; the rule is step 3 of static/simcap/2026-12-29-ladder-v1.md). No network, no training.
 
-  python3 devtools/simcap-ladder-find.py OUT.json SETUPS.pt SENSORS [SPREAD=1] [FIRST=0] [LAST=24] [KEPT=1000] [SEED0=500] [told]
+  python3 devtools/simcap-ladder-find.py OUT.json SETUPS.pt SENSORS [SPREAD=1] [FIRST=0] [LAST=24] [KEPT=60] [SEED0=500] [told]
 
 Five free fingers; the session, its movement and its noise are those of simcap-ladder-ceiling.py. SETUPS.pt (simcap-ladder-net.py) holds the true set-ups, which are used to make the readings and for nothing else, unless 'told'.
-Each possible hand holds the strokes its five fingers have made (when each began, how long it takes, how far it goes) and 55 numbers for the set-up: hand size and bone lengths, how each ring sits, where the puck sits. All it knows of these at the
-start is how widely they vary, and that the hand is open and still. Every reading corrects all of them together (a Kalman filter for each, about what the magnet model says of that very hand), and the hands are thinned
-out and refilled by how well they foresaw it. Copies share out what they are unsure of, so that they are different hands. Now and then the likeliest are each fitted again to all the readings so far, and hands
-whose fingers went differently (stories) are kept apart until the readings settle which is right. The work is done by simcap-ladder-find.cpp, built when first needed.
+A possible hand here is an account of the session so far: which finger set off when (each stroke's beginning, how long it takes, how far it goes) and 55 numbers for the set-up: hand size and bone lengths, how each
+ring sits, where the puck sits. All it knows of these at the start is how widely they vary, and that the hand is open and still. Every third reading each account is fitted again to the last readings (a Kalman filter
+forwards and a smoother backwards, over and over, about what the magnet model says of that very hand), and is then tried with something changed: one finger more has set off; a stroke never was, went elsewhere or was
+another finger's. The accounts that fit best and are not all alike go on. Now and then everything is fitted from the start. When even the best no longer fits it goes back a second or so and looks more widely; an
+answer once given is never changed. The answer is all accounts together, the better fitting counting for more. The work is done by simcap-ladder-find.cpp, built when first needed.
 """
 import ctypes, importlib.util, json, math, os, shutil, subprocess, sys, tempfile, time
 import numpy as np, torch
@@ -14,12 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = Tru
 def load(f): s = importlib.util.spec_from_file_location(f.replace('-', '_'), f'{HERE}/{f}.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 N = load('simcap-ladder-net'); C_ = load('simcap-ladder-ceiling'); D, L = N.D, N.L; KN, R3 = N.KNOTS, 3 ** .5
 PARTS = dict(palm=1, fingers=1, wide=1, thick=1, digit=5, bone=15, fan=5, turn=5, tilt=5, slide=5, radius=5, spin=1, lean=2, place=2, lift=1); P = sum(PARTS.values())
-# how it follows: noise allowed for, uT; how far an account's fit is trusted for the answer; how much worse than the best (log) an account may be and still go on; readings between looks; how many readings back are gone over
-# each time; how many set-ups to start from; how many accounts go on once things are settled; how often, in readings, all of it is gone over; and how many times
-# over one look goes when even the best account misses the last readings; and how many of the best have all their strokes thought about again then;
-# how patient a fit that is not yet good is; and how far back, in readings, strokes are thought about again once it is under way; and how many times
-# over a bad fit is tried; and how many accounts go on however much worse than the best they are;
-# and how many of the best try everything when even the best misses; and whether it goes back a little and looks more widely when it has lost its way
+# how it follows. noise: allowed for, uT. trust: how far an account's fit is trusted for the answer. cut: how much worse than the best (log) an account may be and still go on, and least: how many go on whatever. step:
+# readings between looks. far: how many readings back are gone over. starts: how many set-ups to start from. late: how many accounts go on once things are settled. whole: how often, in readings, all of it is gone over, when
+# the best `look` accounts have every stroke of the last `reach` readings thought about again. rounds: how often one look is gone over while even the best misses the last readings, the best `few` then trying everything.
+# slow, most: how patient a fit that is not yet good is, and how many times over it is tried. again: whether to go back a little when it has lost its way
 WAYS = dict(noise=.6, trust=.5, cut=30, step=3, far=100, starts=12, late=20, whole=15, rounds=4, look=5, slow=12, reach=50, most=12, least=8, few=12, again=1)
 
 def worn(u, spread=1., dtype=torch.float32):
@@ -54,7 +53,7 @@ def reading(b, u, sensors, spread=1.):
     """the compiled part's reading of bends b [5] with set-up u [P], and its slopes"""
     m = 3 * sensors; r, Hb, Hs = np.zeros(m), np.zeros((m, 5)), np.zeros((m, P)); b, u = arr(b), arr(u); fast().felt(ptr(b), ptr(u), m, ctypes.c_double(spread), None, None, ptr(r), ptr(Hb), ptr(Hs)); return r, Hb, Hs
 
-def follow(z, sensors, spread=1., kept=1000, told=None, seed=1, first=None, every=25, **ways):
+def follow(z, sensors, spread=1., kept=60, told=None, seed=1, first=None, every=25, **ways):
     """z [T,3 a sensor]: every second the possible hands' bends [marks,kept,5], how unsure each is [marks,kept,5,5], their weights, their set-ups, and how well all readings so far were foreseen (log)"""
     q = {**WAYS, **ways}; z = arr(z); T, m = z.shape; M = T // every; x, c, w, e = np.zeros((M, kept, 5 + P)), np.zeros((M, kept, 5, 5)), np.zeros((M, kept)), np.zeros((M, 4)); mean, cov = first or (np.zeros(P), np.ones(P)); t, d = [arr(v) for v in told] if told else (None, None)
     mean, cov = arr(mean), arr(cov); n = fast().follow(ptr(z), T, m, ctypes.c_double(spread), ptr(t), ptr(d), ptr(mean), ptr(cov), kept, ptr(np.array([q[k] for k in WAYS], float)), seed, every, ptr(x), ptr(c), ptr(w), ptr(e)); assert n == M, 'it broke down'
@@ -72,9 +71,11 @@ def session(tab, mid, sensors, seed, T=500, noise=.5):
     g = torch.Generator().manual_seed(seed); b = D.moves(1, T, (0, 1, 2, 3, 4), g)[0]; t, m = C_.table(tab[..., :3 * sensors], mid[:3 * sensors]); z = D.added(t, m, b, sensors).permute(1, 0, 2).flatten(1); return b, z + noise * torch.randn(z.shape, generator=g), g
 
 if __name__ == '__main__':
-    torch.set_num_threads(1); a = sys.argv[1:]; told = 'told' in a; a = [v for v in a if v != 'told']; out, path, sensors = a[0], a[1], int(a[2]); spread, first, last, kept, seed0 = [f(v) for f, v in zip((float, int, int, int, int), a[3:] + ['1', '0', '24', '1000', '500'][len(a) - 3:])]
+    torch.set_num_threads(1); a = sys.argv[1:]; told = 'told' in a; a = [v for v in a if v != 'told']; out, path, sensors = a[0], a[1], int(a[2]); spread, first, last, kept, seed0 = [f(v) for f, v in zip((float, int, int, int, int), a[3:] + ['1', '0', '24', '60', '500'][len(a) - 3:])]
     T, M = torch.load(path); res = []; ways = json.loads(os.environ.get('WAYS', '{}'))
     for k in range(first, last):
-        t0 = time.time(); b, z, g = session(T[k], M[k], sensors, seed0 + k); x, c, w, s, e = follow(z, sensors, spread, kept, (T[k][..., :3 * sensors], M[k][:3 * sensors]) if told else None, seed0 + k, **ways); r = answers(x, c, w, b[24::25], g)
-        res.append(dict(session=k, right=[int(v[0]) for v in r], sure=[round(v[1], 2) for v in r], each=[[int(q) for q in v[2:]] for v in r], foreseen=round(float(e[-1, 0])), accounts=round(float(e[-1, 1])), seconds=round(time.time() - t0))); s = [100 * np.mean(v['right'][10:20]) for v in res]; print(k, ''.join(map(str, res[-1]['right'])), 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean(s)), 1), flush=True)
+        t0 = time.time(); b, z, g = session(T[k], M[k], sensors, seed0 + k)
+        try: x, c, w, s, e = follow(z, sensors, spread, kept, (T[k][..., :3 * sensors], M[k][:3 * sensors]) if told else None, seed0 + k, **ways); r = answers(x, c, w, b[24::25], g)
+        except AssertionError: r, e = [[False, 0.] + [False] * 5] * (len(z) // 25), np.full((1, 4), np.nan)                   # it broke down: every answer counts as wrong
+        res.append(dict(session=k, right=[int(v[0]) for v in r], sure=[round(v[1], 2) for v in r], each=[[int(q) for q in v[2:]] for v in r], foreseen=None if np.isnan(e[-1, 0]) else round(float(e[-1, 0])), accounts=int(np.nan_to_num(e[-1, 1])), seconds=round(time.time() - t0))); s = [100 * np.mean(v['right'][10:20]) for v in res]; print(k, ''.join(map(str, res[-1]['right'])), 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean(s)), 1), flush=True)
         json.dump(dict(sensors=sensors, spread=spread, kept=kept, told=told, ways={**WAYS, **ways}, sessions=res), open(out, 'w'))
