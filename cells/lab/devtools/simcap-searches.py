@@ -1,4 +1,4 @@
-"""Runs a list of the ladder's searches, one session a process, as many at once as there are processors.
+"""Runs a list of the ladder's searches, one session a process, as many at once as there are processors (.github/workflows/simcap-search.yml runs it on GitHub's free machines; it works anywhere).
 
   python3 devtools/simcap-searches.py JOB.json OUT [PART OF]        its share of the sessions, one file each
   python3 devtools/simcap-searches.py join OUT                      the files of each run together: OUT/<run>.json

@@ -1,0 +1,230 @@
+{
+ "name": "check-test-today-and-practice",
+ "minutes": 90,
+ "machines": 15,
+ "runs": [
+  {
+   "name": "check-told",
+   "script": "worlds",
+   "args": "rings earth 9100",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "60 told"
+  },
+  {
+   "name": "check-find",
+   "script": "worlds",
+   "args": "rings earth 9100",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "60"
+  },
+  {
+   "name": "test-today-together-told",
+   "script": "moving",
+   "args": "today together 9500",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "told"
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "told"
+  },
+  {
+   "name": "try-smooth-strokes-2000000",
+   "script": "moving",
+   "args": "smooth strokes 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "2000000 told"
+  },
+  {
+   "name": "try-smooth-strokes-two",
+   "script": "moving",
+   "args": "smooth strokes 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "100000 told two"
+  },
+  {
+   "name": "try-smooth-together-2000000",
+   "script": "moving",
+   "args": "smooth together 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "2000000 told"
+  },
+  {
+   "name": "try-smooth-together-two",
+   "script": "moving",
+   "args": "smooth together 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "100000 told two"
+  },
+  {
+   "name": "try-smooth-constant-2000000",
+   "script": "moving",
+   "args": "smooth constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "2000000 told"
+  },
+  {
+   "name": "try-smooth-constant-two",
+   "script": "moving",
+   "args": "smooth constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "100000 told two"
+  },
+  {
+   "name": "try-smooth-made-2000000",
+   "script": "moving",
+   "args": "smooth made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "2000000 told"
+  },
+  {
+   "name": "try-linked-made-2000000",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "2000000 told"
+  },
+  {
+   "name": "try-linked-made-knobs0",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "paces": [
+      0.25,
+      1.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "name": "try-linked-made-knobs1",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "few": 0.002
+    }
+   }
+  },
+  {
+   "name": "try-linked-made-knobs2",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "still": 0.08
+    }
+   }
+  },
+  {
+   "name": "try-linked-made-knobs3",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "paces": [
+      0.4,
+      1.5,
+      5.0,
+      12.0
+     ]
+    }
+   }
+  },
+  {
+   "name": "try-linked-made-knobs4",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "on": 1.5,
+     "all": 1.2
+    }
+   }
+  },
+  {
+   "name": "test-today-together-find",
+   "script": "moving",
+   "args": "today together 9500",
+   "sessions": [
+    0,
+    24
+   ]
+  },
+  {
+   "name": "test-today-constant-find",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    0,
+    24
+   ]
+  }
+ ]
+}
