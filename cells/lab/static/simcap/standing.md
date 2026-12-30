@@ -2,6 +2,8 @@
 
 **The goal: one sensor, the full hand** (the owner, 27 December). Magnets on the fingers, one magnetometer in the palm: can a model read the hand? Everything below is simulated unless it says recorded. Error is in finger flexion, 0 open to 1 closed; always guessing the average hand scores .27.
 
+**Hardware comparison · 30 December.** [Rev 1 hardware](/simcap/a/2026-12-30-hardware-rev1.md) puts two magnetometers on one board so we can test A alone and A+B on identical movements. The design passed KiCad checks. Physical accuracy remains unmeasured. [Assembly review](/simcap/a/SIMCAP-R1-Review.pdf) · [KiCad project](/simcap/a/SIMCAP-R1-KiCad.zip)
+
 ```chart
 {"type":"lines","title":"One score, one test, every model","x":"bet","y":"% of readings with all five fingers right at once","min":0,"max":60,"dots":true,"names":["1st","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","15+"],"series":[{"name":"any hand, puck in its place","slot":1,"points":[[0,6.5],[1,6.7],[2,8.4],[3,8.1],[4,8.8],[5,9.6],[6,8.5],[7,12.4],[8,9.1],[9,13.2],[10,17.7],[11,22.6],[12,22.2],[14,37.4],[15,41.3],[16,44.3]]}],"note":"The puck was worn differently each time until bet 12, and is always in one place from bet 14. Bet 13 is left out: it was told its set-up."}
 ```
