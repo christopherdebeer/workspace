@@ -1,10 +1,10 @@
 """Nail magnets or palm rings, and Earth's field with a moving wrist (30 December 2026; the rule is step 4 of static/simcap/2026-12-29-ladder-v1.md). No network, no training.
 
-  python3 devtools/simcap-ladder-worlds.py OUT.json rings|nails clean|earth PEOPLE FIRST LAST [KEPT=60] [told]
+  python3 devtools/simcap-ladder-worlds.py OUT.json rings|nails clean|earth PEOPLE FIRST LAST [KEPT=60] [told] [unaware]
 
 simcap-ladder-find.py's method, one sensor, on sessions whose people and set-ups are drawn here: PEOPLE is the seed. The same person moves the same way with the same noise in all four cases, and a nail magnet is off from
 its place by the same share of what is possible as the ring is. earth: Earth's field and the room's steady metal, felt by a puck whose wrist turns as in simcap_live.py, rough wrists too; its gyro, with that simulator's noise
-and steady error, is all the method is given of this. told: the hand and how the magnets and the puck sit, never the field.
+and steady error, is all the method is given of this. told: the hand and how the magnets and the puck sit, never the field. unaware: the field is there and the method does not know it, a check that it matters.
 """
 import importlib.util, json, math, os, sys, time
 import numpy as np, torch
@@ -28,10 +28,10 @@ def sessions(people, first, last, nail, earth, T=500, n=24):
         b, z, g = F.session(tab[k], mid[k], 1, 10 * people + k, T); D = w['D'][k]; yield k, b, z.double() + (field[k] @ D.T if earth else 0), rate[k] @ D.T if earth else None, u[k], (tab[k], mid[k]), g
 
 if __name__ == '__main__':
-    torch.set_num_threads(1); a = sys.argv[1:]; told = 'told' in a; a = [v for v in a if v != 'told']; out, nail, earth = a[0], a[1] == 'nails', a[2] == 'earth'; people, first, last = map(int, a[3:6]); kept = int(a[6]) if len(a) > 6 else 60; res = []; ways = json.loads(os.environ.get('WAYS', '{}'))
+    torch.set_num_threads(1); a = sys.argv[1:]; told, unaware = 'told' in a, 'unaware' in a; a = [v for v in a if v not in ('told', 'unaware')]; out, nail, earth = a[0], a[1] == 'nails', a[2] == 'earth'; people, first, last = map(int, a[3:6]); kept = int(a[6]) if len(a) > 6 else 60; res = []; ways = json.loads(os.environ.get('WAYS', '{}'))
     for k, b, z, gyro, u, tables, g in sessions(people, first, last, nail, earth):
         t0 = time.time()
-        try: x, c, w, s, e = F.follow(z, 1, 1., kept, tables if told else None, 10 * people + k, gyro=gyro, nail=nail, **ways); r = F.answers(x, c, w, b[24::25], g)
+        try: x, c, w, s, e = F.follow(z, 1, 1., kept, tables if told else None, 10 * people + k, gyro=None if unaware else gyro, nail=nail, **ways); r = F.answers(x, c, w, b[24::25], g)
         except AssertionError: r, e = [[False, 0.] + [False] * 5] * (len(z) // 25), np.full((1, 4), np.nan)                   # it broke down: every answer counts as wrong
         res.append(dict(session=k, right=[int(v[0]) for v in r], sure=[round(v[1], 2) for v in r], each=[[int(q) for q in v[2:]] for v in r], foreseen=None if np.isnan(e[-1, 0]) else round(float(e[-1, 0])), seconds=round(time.time() - t0))); print(k, ''.join(map(str, res[-1]['right'])), 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean([100 * np.mean(v['right'][10:20]) for v in res])), 1), flush=True)
-        json.dump(dict(worn=a[1], world=a[2], people=people, kept=kept, told=told, ways={**F.WAYS, **ways}, sessions=res), open(out, 'w'))
+        json.dump(dict(worn=a[1], world=a[2], people=people, kept=kept, told=told, unaware=unaware, ways={**F.WAYS, **ways}, sessions=res), open(out, 'w'))

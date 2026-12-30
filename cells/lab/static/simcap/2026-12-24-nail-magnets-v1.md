@@ -28,6 +28,8 @@ Astra suggested making nails a main set-up, mostly because in 20,000 simulated h
 - **Range is a two-sensor matter.** With palm rings 5 % of hands take one of two chips past 5 mT, as Astra found, and none with a single sensor.
 - **The signal is less than half,** 350 µT against 766. Earth's field and the wrist, left out here, would weigh about twice as much. A magnet a third as thick would make it a third again.
 
+**Later that day, following whole sessions, it was a draw:** with Earth's field and a moving wrist one sensor gets 91 % with nails and 95 with palm rings, in 24 sessions ([the ladder](/simcap/a/2026-12-29-ladder-v1.md), step 4). So the lead above goes once the hand has moved for some seconds.
+
 One still reading understates every layout: a session's movement also shows how the magnets sit ([the ladder](/simcap/a/2026-12-29-ladder-v1.md), step 3).
 
 Repeat: `devtools/simcap-ladder-worn.py OUT palm|palm_snug|back|nail`.
@@ -37,6 +39,6 @@ The look-up knows the hand's heading and tilt and how the puck sits. A trained m
 
 Earlier related work: [distal rings](/simcap/a/2026-12-13-ring-slip-review.md), December 13 and 15, moved one or two rings to the end segment, never magnets on the nails.
 
-Decision: PROPOSED. Worth a training bet after the current questions are settled. Not started; it waits for the owner.
+Decision: NOT NOW (30 December; it was proposed until then). Followed over time, nails give no better readings than palm rings, so there is no case for a training run on them. Looks and comfort may still decide for them.
 
 Repeat: `WORN=nails FIT=10,2` and `WORN=rings FIT=15,8` with `devtools/simcap-tell-apart.mjs OUT FIRST END 4000`, seeds 900 to 907.
