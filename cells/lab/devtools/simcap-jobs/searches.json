@@ -1,0 +1,137 @@
+{
+ "name": "check-and-practice",
+ "minutes": 40,
+ "machines": 12,
+ "runs": [
+  {
+   "name": "check-told",
+   "script": "worlds",
+   "args": "rings earth 9100",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "60 told"
+  },
+  {
+   "name": "check-find",
+   "script": "worlds",
+   "args": "rings earth 9100",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "60"
+  },
+  {
+   "name": "try-smooth-strokes-6000",
+   "script": "moving",
+   "args": "smooth strokes 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "6000 told"
+  },
+  {
+   "name": "try-smooth-strokes-24000",
+   "script": "moving",
+   "args": "smooth strokes 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "24000 told"
+  },
+  {
+   "name": "try-smooth-strokes-two",
+   "script": "moving",
+   "args": "smooth strokes 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "3000 told two"
+  },
+  {
+   "name": "try-smooth-together-6000",
+   "script": "moving",
+   "args": "smooth together 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "6000 told"
+  },
+  {
+   "name": "try-smooth-together-24000",
+   "script": "moving",
+   "args": "smooth together 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "24000 told"
+  },
+  {
+   "name": "try-smooth-together-two",
+   "script": "moving",
+   "args": "smooth together 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "3000 told two"
+  },
+  {
+   "name": "try-today-together",
+   "script": "moving",
+   "args": "today together 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "told"
+  },
+  {
+   "name": "try-smooth-constant-6000",
+   "script": "moving",
+   "args": "smooth constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "6000 told"
+  },
+  {
+   "name": "try-smooth-constant-24000",
+   "script": "moving",
+   "args": "smooth constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "24000 told"
+  },
+  {
+   "name": "try-smooth-constant-two",
+   "script": "moving",
+   "args": "smooth constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "3000 told two"
+  },
+  {
+   "name": "try-today-constant",
+   "script": "moving",
+   "args": "today constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "told"
+  }
+ ]
+}

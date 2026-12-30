@@ -1,0 +1,43 @@
+name: SIMCAP searches
+
+# Runs the feasibility ladder's searches (cells/lab/devtools/simcap-ladder-*.py) on GitHub's free machines: many separate sessions, no network training, no secrets, nothing paid.
+# Pushing a change to searches.json is the request to run it. It never uses more than 15 machines, so that deploys always find one free.
+on:
+  push:
+    paths:
+      - cells/lab/devtools/simcap-jobs/searches.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simcap-search
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: parts
+        run: python3 -c "import json; print('parts=' + json.dumps(list(range(min(15, json.load(open('cells/lab/devtools/simcap-jobs/searches.json'))['machines'])))))" >> "$GITHUB_OUTPUT"
+  search:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install -q numpy==2.5.3 torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - run: python cells/lab/devtools/simcap-searches.py cells/lab/devtools/simcap-jobs/searches.json out ${{ strategy.job-index }} ${{ strategy.job-total }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'searches-${{ matrix.part }}', path: out, if-no-files-found: ignore}
