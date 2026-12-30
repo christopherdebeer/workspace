@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:68c61dc46c5d9a8ff6b04b94a7eb97f51eb7aa735675fd5ba60bc1e19c98f130",
-  "syncedAt": "2026-12-29T23:59:24.899Z",
+  "treeVersion": "tree:d7b68463be54d4c8dc46ff0c6f67df965862bcf04d8f1fc9bfdea785d95e995a",
+  "syncedAt": "2026-12-30T00:14:43.168Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:0982c1569f226c7f9e01e1e5509a7413b9228cace8416384d6606e47aa400b4a",
@@ -1351,6 +1351,8 @@
     "devtools/simcap-kinmus-export.py": "sha256:6c7d72bd14da2217ee54e5281619c517295dabde280c8634e84b04255a5d92bb",
     "devtools/simcap-kinmus-load.py": "sha256:e1f45bf88f6ee258c4bdeb017d510931be699ae1d7e6126e3f20795d4d78f0a3",
     "devtools/simcap-kinmus-prior.py": "sha256:f160563b4372f4570f94f083782e9ebc57d299ac63c16231d66fa016945262ba",
+    "devtools/simcap-ladder-net.py": "sha256:d1473132f668ccc21f1c9949954bb29fbf9e1d1abf833138560e740f63e59327",
+    "devtools/simcap-ladder-net.test.py": "sha256:058b6ffd65c31170f05bf2dec167d6f7b9bfe96de4b3b645448e23af4d67fbb3",
     "devtools/simcap-ladder.py": "sha256:d17826dc6876538acc90ef81cd1fb51d13ce9fff038b2b7f9648f75ab6160d3c",
     "devtools/simcap-ladder.test.py": "sha256:577605062e821e6172bc0992e672b7a6f98433174dca0a9508c15fceb4c0f46d",
     "devtools/simcap-layoutbench-gen.mjs": "sha256:83418fe76a07653347ad218cd4d516478ce0798cdf220feaeffb7c0a6e9cd8df",
@@ -4514,7 +4516,7 @@
     "static/simcap/2026-12-29-honest-motion-sensor-v1.json": "sha256:d355112c4a7f40968aba442f0e9b0aab96b0434ad6c350e2d7a7d5818cb16926",
     "static/simcap/2026-12-29-honest-motion-sensor-v1.md": "sha256:dfc8e5c8c216ec6d817a74ea80ebf61dd1d6f9bf17f972b7f78ab46005037d10",
     "static/simcap/2026-12-29-ladder-v1.json": "sha256:0de6b58b1c8b7c9797e1948e41861ab007d087736d642f30d08a3bd7a47f7d9c",
-    "static/simcap/2026-12-29-ladder-v1.md": "sha256:0f4cfb6b5534066fc7577df3de73dd136db0260789b9f1658408e650968a7ef8",
+    "static/simcap/2026-12-29-ladder-v1.md": "sha256:dbd6c08b731bb8d7842493a95ffb26bc1010320e1b99fce711aaaae9cc565596",
     "static/simcap/2026-12-29-lifelike-run-v1.json": "sha256:8a19d5d61098e5653b817685f027922996a6b457dd49a4e9100b6789c7068459",
     "static/simcap/2026-12-29-lifelike-v1.json": "sha256:64e0be59f4b0fab95c08154b9ff54293b83e98bc60fd5192e47ae76f5cc68adb",
     "static/simcap/2026-12-29-lifelike-v1.md": "sha256:2330eaeb69581437ca055f948d08b13d79817afd4f7aa40ca3bd37b3c7801a24",
