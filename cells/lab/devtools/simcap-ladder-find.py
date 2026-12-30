@@ -16,8 +16,11 @@ N = load('simcap-ladder-net'); C_ = load('simcap-ladder-ceiling'); D, L = N.D, N
 PARTS = dict(palm=1, fingers=1, wide=1, thick=1, digit=5, bone=11, fan=4, turn=5, tilt=5, slide=5, radius=5, spin=1, lean=2, place=2, lift=1); P = sum(PARTS.values())
 # how it follows: noise allowed for, uT; how far an account's fit is trusted for the answer; how much worse than the best (log) an account may be and still go on; readings between looks; how many readings back are gone over
 # each time; how many set-ups to start from; how many accounts go on once things are settled; how often, in readings, all of it is gone over; and how many times
-# over one look goes when even the best account misses the last readings; and how many of the best have all their strokes thought about again then
-WAYS = dict(noise=.6, trust=.5, cut=30, step=3, far=100, starts=12, late=30, whole=15, rounds=4, look=10)
+# over one look goes when even the best account misses the last readings; and how many of the best have all their strokes thought about again then;
+# how patient a fit that is not yet good is; and how far back, in readings, strokes are thought about again once it is under way; and how many times
+# over a bad fit is tried; and how many accounts go on however much worse than the best they are;
+# and how many of the best try everything when even the best misses
+WAYS = dict(noise=.6, trust=.5, cut=30, step=3, far=100, starts=12, late=20, whole=15, rounds=4, look=5, slow=12, reach=50, most=12, least=8, few=12)
 
 def worn(u, spread=1., dtype=torch.float32):
     """set-ups from [n,P] numbers, each of mean 0 and spread 1 over the ways a device is worn; as L.wearings makes them"""
@@ -40,7 +43,7 @@ def fast():
     """the compiled part, told the magnet's shape: the disc's 120 points as a point magnet and three corrections, which is the same from about 7 mm on"""
     global _lib
     if _lib is None:
-        at = tempfile.mkdtemp(prefix='simcap-find-'); out = os.path.join(at, 'find.so'); subprocess.run(['g++', '-O3', '-march=native', '-ffast-math', '-fno-finite-math-only', '-shared', '-fPIC', '-o', out, f'{HERE}/simcap-ladder-find.cpp'], check=True); _lib = ctypes.CDLL(out); shutil.rmtree(at); _lib.follow.restype = ctypes.c_int
+        at = tempfile.mkdtemp(prefix='simcap-find-'); out = os.path.join(at, 'find.so'); subprocess.run(['g++', '-O3', '-march=native', '-ffast-math', '-fno-finite-math-only', '-mprefer-vector-width=512', '-funroll-loops', '-shared', '-fPIC', '-o', out, f'{HERE}/simcap-ladder-find.cpp'], check=True); _lib = ctypes.CDLL(out); shutil.rmtree(at); _lib.follow.restype = ctypes.c_int
         q = L.nodes(torch.float64, 'cpu'); r2, z = (q * q).sum(1), q[:, 2]; c = [3 * float(((3 * z ** 2 - r2) / 2).mean()), 5 * float(((35 * z ** 4 - 30 * z ** 2 * r2 + 3 * r2 ** 2) / 8).mean()), 7 * float(((231 * z ** 6 - 315 * z ** 4 * r2 + 105 * z ** 2 * r2 ** 2 - 5 * r2 ** 3) / 16).mean())]
         usual = L.wearings(1, torch.Generator().manual_seed(0), ranges=N.ranges(0.))['D'][0]; _lib.magnet(*[ctypes.c_double(v) for v in c + [.1 * L.MOMENT]], ptr((usual @ N.SECOND).double().numpy()))
     return _lib
