@@ -211,7 +211,7 @@ Living page · [How the models have improved, bet by bet](/simcap/a/model-histor
 
 24 December 2026 · [Bet 10: four times the hands passes both marks](/simcap/a/2026-12-24-four-times-hands-v1.md) · [results](/simcap/a/2026-12-24-four-times-hands-v1.json). Named poses .179 (mark .180), ordinary movement .113 (mark .127). Memorising is gone.
 
-24 December 2026 · [Magnets on the fingernails](/simcap/a/2026-12-24-nail-magnets-v1.md) · [results](/simcap/a/2026-12-24-nail-magnets-v1.json). A free look-up: nails .069 against rings .097 on the named poses when the fit is unknown. Untrained.
+24 December 2026 · [Magnets on the fingernails](/simcap/a/2026-12-24-nail-magnets-v1.md) · [results](/simcap/a/2026-12-24-nail-magnets-v1.json). A free look-up: nails .069 against rings .097 on the named poses when the fit is unknown. Untrained. Looked at again 30 December, all five fingers at once with one sensor: nails 21 %, palm rings 7, rings on the back 12 with the fit unknown; no difference when it is known.
 
 23 December 2026 · [Bet 9: smaller steps fix the larger network, and now it memorises](/simcap/a/2026-12-23-smaller-steps-v1.md) · [results](/simcap/a/2026-12-23-smaller-steps-v1.json). Named poses .194 (mark .190), ordinary movement .132 (mark .130): the best yet. The gap to training hands is .034.
 
