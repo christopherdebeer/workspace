@@ -7,7 +7,7 @@ today: simcap-ladder-find.py's search as it is, which expects strokes and rests.
 linked: the same, and knows which fingers tend to go together, from simcap_life.py's made-up movement. made: that movement, to practise on. people: recorded movement, from the folder in RECORDED (never in this repository);
 what is written out then holds scores only.
 """
-import importlib.util, json, math, os, sys, time
+import ctypes, importlib.util, json, math, os, shutil, subprocess, sys, tempfile, time
 import numpy as np, torch
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, HERE); s_ = importlib.util.spec_from_file_location('worlds', f'{HERE}/simcap-ladder-worlds.py'); W = importlib.util.module_from_spec(s_); s_.loader.exec_module(W); F, L, D = W.F, W.L, W.F.D; HZ = 25
 
@@ -48,8 +48,7 @@ def sessions(kind, seed, first, last, sensors=1, T=500, n=24, noise=.5):
 
 # ---- the search that expects no more than smooth movement, told the fit ----
 # Each possible hand is a place for every finger, whether each rests or moves, and what is then left to know, which is a Gaussian: the fingers' speeds and pushes, the room's field and the gyro's error (16 numbers).
-WATCH = None
-KNOBS = dict(paces=(.4, 1.5, 5.), coast=.4, push=.05, still=.03, on=.8, off=2., swap=2., all=.6, noise=.6, wide=1., few=60)          # a finger's usual speeds, bends a second; how long a speed and a push last, s; at rest; how often a finger sets off, stops, changes pace, and how often the whole hand does (a second)
+KNOBS = dict(paces=(.4, 1.5, 5.), coast=.4, push=.05, still=.03, on=.8, off=2., swap=2., all=.6, noise=.6, few=.01)          # a finger's usual speeds, bends a second; how long a speed and a push last, s; at rest; how often a finger sets off, stops, changes pace, and how often the whole hand does (a second)
 def step(speed, coast, push, h=1 / HZ):
     """place, speed and push after one reading [3,3], and what chance adds [3,3]"""
     A = np.array([[0, 1, 0], [0, -1 / coast, 1], [0, 0, -1 / push]]); q = 2 * speed ** 2 * (coast + push) / (coast * push) ** 2; M = np.zeros((6, 6)); M[:3, :3] = -A; M[2, 5] = q; M[3:, 3:] = A.T
@@ -58,41 +57,18 @@ def linked():
     """how alike the fingers' speeds are, in made-up movement"""
     g = torch.Generator().manual_seed(77); v = torch.cat([(lambda b: (b[5:] - b[:-5])[25:])(made(750, g)) for _ in range(60)]); v = v[v.abs().sum(1) > .02]; c = torch.corrcoef(v.T).double().numpy(); return c
 
-def glide(z, tab, mid, gyro, seed=1, n=4000, every=5, link=None, **knobs):
-    """z [T,3 a sensor]; every few readings the possible hands [marks,n,5] and their weights [marks,n]; and how well all was foreseen (log)"""
-    q = {**KNOBS, **knobs}; g = torch.Generator().manual_seed(seed); z = z.double(); T, m = z.shape; tab, mid = tab.double(), mid.double(); K = tab.shape[1]; dt = 1 / HZ; lib = F.fast(); gy = F.arr(gyro); I = torch.eye
-    sp = [q['still'], *q['paces']]; kinds = len(q['paces']); Fm, Qm = zip(*[step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate(sp)]); Fm, Qm = torch.from_numpy(np.stack(Fm)), torch.from_numpy(np.stack(Qm)); LQ = torch.linalg.cholesky(Qm + 1e-16 * I(3).double()); link = I(5).double() if link is None else torch.from_numpy(link)
-    def h(p):
-        x = p * (K - 1); i = x.floor().long().clamp(0, K - 2); f = (x - i)[..., None]; k = torch.arange(5).expand_as(i); lo, hi = tab[k, i], tab[k, i + 1]; return (lo + (hi - lo) * f).sum(-2) + mid, ((hi - lo) * (K - 1)).transpose(-1, -2)
-    p = torch.zeros(n, 5).double() + .001 * torch.randn(n, 5, generator=g).double(); mode = torch.zeros(n, 5, dtype=torch.long); y = torch.zeros(n, 16).double(); C = torch.diag(torch.tensor([1e-6] * 10 + [1.] * 6)).double().expand(n, 16, 16).clone(); lw = torch.zeros(n).double(); u = np.zeros(6); seen = 0.; X, V = [], []; R = q['noise'] ** 2 * I(m).double(); r5 = torch.arange(5)
-    for t in range(T):
-        # who sets off, who stops
-        a = torch.rand(n, 5, generator=g); at = torch.rand(n, 1, generator=g) < q['all'] * dt; a2 = torch.rand(n, 5, generator=g); pace = torch.randint(1, kinds + 1, (n, 5), generator=g); rest = mode == 0
-        flip = torch.where(rest, (a < q['on'] * dt) | (at & (a2 < .8)), (a < q['off'] * dt) | (at & (a2 < .5) & ~rest.any(1, keepdim=True))); swap = ~rest & ~flip & (a2 < q['swap'] * dt); mode = torch.where(flip, torch.where(rest, pace, 0), torch.where(swap, pace, mode))
-        if not t: mode[:] = 0
-        Fk, Lk = Fm[mode], LQ[mode]; M = torch.zeros(n, 21, 16).double()                                                  # Fk [n,5,3,3]
-        for i in range(3): M[:, 5 * i + r5, r5], M[:, 5 * i + r5, 5 + r5] = Fk[:, :, i, 1], Fk[:, :, i, 2]
-        M[:, torch.arange(15, 21), torch.arange(10, 16)] = 1; alike = torch.where(((mode[:, :, None] > 0) & (mode[:, None] > 0)), link, I(5).double()); Q = torch.einsum('naij,nblj,nab->nialb', Lk, Lk, alike).reshape(n, 15, 15)
-        mu = (M @ y[..., None])[..., 0]; mu[:, :5] += p; S = M @ C @ M.transpose(1, 2); S[:, :15, :15] += Q; S[:, :5, :5] += 1e-10 * I(5).double()
-        ru, Hu = np.zeros(3), np.zeros((3, 6)); lib.room(F.ptr(gy), t, F.ptr(u), F.ptr(ru), F.ptr(Hu)); ru, Hu = torch.from_numpy(ru).repeat(m // 3), torch.from_numpy(Hu).repeat(m // 3, 1); u_ = torch.from_numpy(u.copy()); left = z[t] - ru - (mu[:, 15:] - u_) @ Hu.T
-        x = mu[:, :5]; Spp = S[:, :5, :5]; H = torch.zeros(n, m, 21).double(); H[:, :, 15:] = Hu
-        for _ in range(3): v, J = h(x); H[:, :, :5] = J; PH = S @ H.transpose(1, 2); G = torch.linalg.solve(H @ PH + R, PH.transpose(1, 2)).transpose(1, 2); x = mu[:, :5] + (G[:, :5] @ (left - v - (J @ (mu[:, :5] - x)[..., None])[..., 0])[..., None])[..., 0]
-        Pn = Spp - G[:, :5] @ PH[:, :5].transpose(1, 2); Pn = q['wide'] ** 2 * (Pn + Pn.transpose(1, 2)) / 2 + 1e-12 * I(5).double(); l, bad = torch.linalg.cholesky_ex(Pn); l = torch.where((bad > 0)[:, None, None], 1e-4 * I(5).double(), l); e = torch.randn(n, 5, generator=g).double(); p = x + (l @ e[..., None])[..., 0]
-        # exactly how likely that place was, and the reading there
-        lp = torch.linalg.cholesky(Spp); d = (p - mu[:, :5])[..., None]; a_ = torch.linalg.solve_triangular(lp, d, upper=False)[..., 0]; prior = -.5 * (a_ ** 2).sum(1) - lp.diagonal(dim1=1, dim2=2).log().sum(1); drawn = -.5 * (e ** 2).sum(1) - l.diagonal(dim1=1, dim2=2).log().sum(1)
-        B = torch.cholesky_solve(S[:, :5, 5:], lp).transpose(1, 2); y = mu[:, 5:] + (B @ d)[..., 0]; C = S[:, 5:, 5:] - B @ S[:, :5, 5:]; v, _ = h(p); Hy = torch.zeros(m, 16).double(); Hy[:, 10:] = Hu; o = z[t] - ru - v - (y[:, 10:] - u_) @ Hu.T; PH = C @ Hy.T; S2 = Hy @ PH + R; ls = torch.linalg.cholesky(S2)
-        o_ = torch.linalg.solve_triangular(ls, o[..., None], upper=False)[..., 0]; G = torch.cholesky_solve(PH.transpose(1, 2), ls).transpose(1, 2); y = y + (G @ o[..., None])[..., 0]; C = C - G @ PH.transpose(1, 2); C = (C + C.transpose(1, 2)) / 2; out = (p - p.clamp(0, 1)).abs()
-        lw = lw + prior - drawn - .5 * (o_ ** 2).sum(1) - ls.diagonal(dim1=1, dim2=2).log().sum(1) - .5 * ((out / .02) ** 2).sum(1); lw = lw.nan_to_num(-1e30, -1e30, -1e30); s = torch.logsumexp(lw, 0); w = (lw - s).exp()
-        if 1 / float((w ** 2).sum()) < q['few']:                                                                         # nearly all are ruled out at once: rule them out more gently, so that more than one way of moving stays in play
-            lo, hi = 0., 1.
-            for _ in range(20): k = (lo + hi) / 2; w = (lw * k).softmax(0); lo, hi = (k, hi) if 1 / float((w ** 2).sum()) > q['few'] else (lo, k)
-            w = (lw * lo).softmax(0); lw = w.log() + s
-        u = (w @ y[:, 10:]).numpy().copy()
-        if WATCH is not None: WATCH(t, p, y, C, w, mode, o, S2, float(s))
-        if (t + 1) % every == 0: X.append(p.clamp(0, 1).float()); V.append(w.clone())
-        if 1 / float((w ** 2).sum()) < n / 2:
-            seen += float(s) - math.log(n); i = torch.searchsorted(w.cumsum(0), (torch.arange(n) + torch.rand(1, generator=g)).double() / n).clamp(max=n - 1); p, y, C, mode = p[i], y[i], C[i], mode[i]; lw = torch.zeros(n).double()
-    return torch.stack(X), torch.stack(V), seen + float(torch.logsumexp(lw, 0)) - math.log(n)
+_lib = None
+def fast():
+    global _lib
+    if _lib is None:
+        at = tempfile.mkdtemp(prefix='simcap-smooth-'); out = os.path.join(at, 'smooth.so'); subprocess.run(['g++', '-O3', '-march=native', '-ffast-math', '-fno-finite-math-only', '-funroll-loops', '-shared', '-fPIC', '-o', out, f'{HERE}/simcap-ladder-smooth.cpp'], check=True); _lib = ctypes.CDLL(out); shutil.rmtree(at); _lib.glide.restype = ctypes.c_double
+    return _lib
+
+def glide(z, tab, mid, gyro, seed=1, n=100000, every=5, link=None, near=None, show=2000, **knobs):
+    """z [T,3 a sensor]; every few readings `show` of the possible hands, each as likely as the next [marks,show,5]; and how well all was foreseen (log). near [T,5]: only hands within .2 of these on every finger are kept, a check on
+    whether the true movement was there to be found"""
+    q = {**KNOBS, **knobs}; T, m = z.shape; A, Q = zip(*[step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate([q['still'], *q['paces']])]); a = [F.arr(np.ascontiguousarray(v)) for v in (np.stack(A), np.stack(Q), np.eye(5) if link is None else link, np.array([q['on'], q['off'], q['swap'], q['all']]) / HZ)]
+    z, tab, mid, gyro, near = [F.arr(v) for v in (z, tab, mid, gyro, near)]; X = np.zeros((T // every, show, 5)); seen = fast().glide(F.ptr(z), T, m, F.ptr(tab), F.ptr(mid), F.ptr(gyro), len(A), *[F.ptr(v) for v in a], ctypes.c_double(q['noise']), n, max(10, int(q['few'] * n)), every, show, F.ptr(near), ctypes.c_uint64(seed), F.ptr(X)); return X, seen
 
 # ---- marking ----
 def answer(x, c, w, g):
@@ -106,7 +82,7 @@ def one(search, kind, seed, k, told, sensors, kept, every=5, **knobs):
     if search == 'today':
         try: x, c, w, _, e = F.follow(z, sensors, 1., kept or 60, tables if told else None, 10 * seed + k, every=every, gyro=gyro, **knobs); foreseen = float(e[-1, 0]); said = [answer(x[j], c[j], w[j], g) for j in range(len(x))]
         except AssertionError: said = None                                                       # it broke down
-    else: assert told; X, V, foreseen = glide(z, *tables, gyro, 10 * seed + k, kept or 6000, every, linked() if search == 'linked' else None, **knobs); said = [answer(X[j], None, V[j], g) for j in range(len(X))]
+    else: assert told; X, foreseen = glide(z, *tables, gyro, 10 * seed + k, kept or 100000, every, linked() if search == 'linked' else None, **knobs); said = [answer(v, None, np.ones(len(v)), g) for v in X]
     at = torch.arange(every - 1, len(b), every); speed = torch.zeros_like(b); speed[1:] = (b[1:] - b[:-1]).abs() * HZ; r = dict(session=k, seconds=round(time.time() - t0), foreseen=foreseen and round(foreseen), broke=said is None, moving=[int(v) for v in (speed[at] > .25).sum(1)])
     h = torch.stack([v[0] for v in said]) if said else torch.full((len(at), 5), 9.); off = (h - b[at]).abs(); r |= dict(right=''.join(str(int(v)) for v in (off < .2).all(1)), closer=''.join(str(int(v)) for v in (off < .1).all(1)), each=[''.join(str(int(v)) for v in (off[:, f] < .2)) for f in range(5)], sure=[round(v[1], 2) for v in said] if said else [0] * len(at), error=[round(float(v), 3) for v in off.mean(0)])
     if kind != 'people' and said: r['said'] = [[round(float(v), 3) for v in q] for q in h]

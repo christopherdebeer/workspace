@@ -1,7 +1,7 @@
 {
  "name": "check-and-practice",
- "minutes": 40,
- "machines": 12,
+ "minutes": 60,
+ "machines": 15,
  "runs": [
   {
    "name": "check-told",
@@ -24,24 +24,24 @@
    "then": "60"
   },
   {
-   "name": "try-smooth-strokes-6000",
+   "name": "try-smooth-strokes-400000",
    "script": "moving",
    "args": "smooth strokes 8200",
    "sessions": [
     0,
     8
    ],
-   "then": "6000 told"
+   "then": "400000 told"
   },
   {
-   "name": "try-smooth-strokes-24000",
+   "name": "try-smooth-strokes-2000000",
    "script": "moving",
    "args": "smooth strokes 8200",
    "sessions": [
     0,
     8
    ],
-   "then": "24000 told"
+   "then": "2000000 told"
   },
   {
    "name": "try-smooth-strokes-two",
@@ -51,27 +51,27 @@
     0,
     8
    ],
-   "then": "3000 told two"
+   "then": "100000 told two"
   },
   {
-   "name": "try-smooth-together-6000",
+   "name": "try-smooth-together-400000",
    "script": "moving",
    "args": "smooth together 8200",
    "sessions": [
     0,
     8
    ],
-   "then": "6000 told"
+   "then": "400000 told"
   },
   {
-   "name": "try-smooth-together-24000",
+   "name": "try-smooth-together-2000000",
    "script": "moving",
    "args": "smooth together 8200",
    "sessions": [
     0,
     8
    ],
-   "then": "24000 told"
+   "then": "2000000 told"
   },
   {
    "name": "try-smooth-together-two",
@@ -81,7 +81,152 @@
     0,
     8
    ],
-   "then": "3000 told two"
+   "then": "100000 told two"
+  },
+  {
+   "name": "try-smooth-constant-400000",
+   "script": "moving",
+   "args": "smooth constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "400000 told"
+  },
+  {
+   "name": "try-smooth-constant-2000000",
+   "script": "moving",
+   "args": "smooth constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "2000000 told"
+  },
+  {
+   "name": "try-smooth-constant-two",
+   "script": "moving",
+   "args": "smooth constant 8200",
+   "sessions": [
+    0,
+    8
+   ],
+   "then": "100000 told two"
+  },
+  {
+   "name": "try-smooth-made-400000",
+   "script": "moving",
+   "args": "smooth made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told"
+  },
+  {
+   "name": "try-linked-made-400000",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told"
+  },
+  {
+   "name": "try-linked-made-2000000",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "2000000 told"
+  },
+  {
+   "name": "try-linked-made-knobs0",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "paces": [
+      0.25,
+      1.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "name": "try-linked-made-knobs1",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "few": 0.002
+    }
+   }
+  },
+  {
+   "name": "try-linked-made-knobs2",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "still": 0.08
+    }
+   }
+  },
+  {
+   "name": "try-linked-made-knobs3",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "paces": [
+      0.4,
+      1.5,
+      5.0,
+      12.0
+     ]
+    }
+   }
+  },
+  {
+   "name": "try-linked-made-knobs4",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "on": 1.5,
+     "all": 1.2
+    }
+   }
   },
   {
    "name": "try-today-together",
@@ -92,36 +237,6 @@
     8
    ],
    "then": "told"
-  },
-  {
-   "name": "try-smooth-constant-6000",
-   "script": "moving",
-   "args": "smooth constant 8200",
-   "sessions": [
-    0,
-    8
-   ],
-   "then": "6000 told"
-  },
-  {
-   "name": "try-smooth-constant-24000",
-   "script": "moving",
-   "args": "smooth constant 8200",
-   "sessions": [
-    0,
-    8
-   ],
-   "then": "24000 told"
-  },
-  {
-   "name": "try-smooth-constant-two",
-   "script": "moving",
-   "args": "smooth constant 8200",
-   "sessions": [
-    0,
-    8
-   ],
-   "then": "3000 told two"
   },
   {
    "name": "try-today-constant",
