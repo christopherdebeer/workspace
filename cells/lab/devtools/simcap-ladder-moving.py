@@ -1,11 +1,13 @@
 """How much does one sensor lean on knowing how fingers move? (30 December 2026; the rule is step 5 of static/simcap/2026-12-29-ladder-v1.md). No network, no training.
 
-  python3 devtools/simcap-ladder-moving.py OUT.json today|smooth|linked strokes|together|constant|made|people PEOPLE FIRST LAST [KEPT] [told] [two] [warm]
+  python3 devtools/simcap-ladder-moving.py OUT.json today|smooth|linked strokes|together|constant|made|people PEOPLE FIRST LAST [KEPT] [told] [two] [warm] [limit] [held]
 
 The world is simcap-ladder-worlds.py's with rings, Earth and wrist; what changes is how the fingers move, and what the search expects of that. PEOPLE is the seed the wearers are drawn with.
 today: simcap-ladder-find.py's search as it is, which expects strokes and rests. smooth: thousands of possible hands, each finger of which moves smoothly, may rest and stays between open and closed; told the fit only.
-linked: the same, and knows which fingers tend to go together, from simcap_life.py's made-up movement. warm: a session of one-finger strokes comes first, and what today's search learns of the fit from it is where it starts from (it is never told).
+linked: the same, and knows which fingers tend to go together, from simcap_life.py's made-up movement. warm: a session of strokes and rests comes first, and what today's search learns of the fit from it is where it starts from (it is never told).
 made: that movement, to practise on. people: recorded movement, from the folder in RECORDED (never in this repository);
+limit: a sensor past a real chip's range is missing for that reading. held: only hands within .2 of the true ones may be followed, to see how well the truth foresees the readings beside what the search finds.
+
 what is written out then holds scores only.
 """
 import ctypes, importlib.util, json, math, os, shutil, subprocess, sys, tempfile, time
@@ -81,7 +83,7 @@ def answer(x, c, w, g):
     b = b.clamp(0, 1).float(); near = ((b[:300, None] - b[None]).abs() < .2).all(-1).float().mean(1); k = int(near.argmax()); return b[k], float(near[k])
 
 def warm_up(seed, k, sensors=1, kept=60, wider=100.):
-    """20 seconds of one-finger strokes, read by today's search, which nobody tells the fit: the 55 numbers it ends with, how unsure they are [55,55], and how well it read the strokes. It is far too sure of the fit it finds, about ten times
+    """20 seconds of strokes and rests, each finger in its own time, read by today's search, which nobody tells the fit: the 55 numbers it ends with, how unsure they are [55,55], and how well it read the strokes. It is far too sure of the fit it finds, about ten times
     going by practice wearers 8200 0 to 3; wider makes up for that"""
     k, b, z, gyro, _ = next(sessions('strokes', seed, k, k + 1, sensors, take=1)); x, c, w, u, e = F.follow(z, sensors, 1., kept, None, 10 * seed + k, every=5, gyro=gyro); mean, C = F.learned(); v = w[-1] / w[-1].sum(); mean = v @ u[-1]; d = u[-1] - mean
     g = torch.Generator().manual_seed(k); right = ''.join(str(int(((answer(x[j], c[j], w[j], g)[0] - b[5 * j + 4]).abs() < .2).all())) for j in range(len(x))); return mean, wider * (C + (v[:, None] * d).T @ d), right
@@ -93,22 +95,29 @@ def marks(said, b, k, kind, began, foreseen, every=5):
     if kind != 'people' and said: r['said'] = [[round(float(v), 3) for v in q] for q in h]
     return r
 
-def one(search, kind, seed, k, told, sensors, kept, every=5, warm=False, **knobs):
+LIMIT = 4915.                                                                                    # uT: the most the board's magnetometer can read on any axis (49 gauss)
+def within(z):
+    """the readings a real chip could give: where a sensor passes its limit on any axis, all three of its numbers are missing"""
+    v = z.clone().view(len(z), -1, 3); v[(v.abs() > LIMIT).any(2)] = float('nan'); return v.flatten(1)
+
+def one(search, kind, seed, k, told, sensors, kept, every=5, warm=False, limit=False, held=False, **knobs):
     t0 = time.time(); first = strokes = None
     if warm:
         try: *first, strokes = warm_up(seed, k, sensors)
         except AssertionError: pass                                                              # it broke down: the free movement starts from nothing
     k, b, z, gyro, tables = next(sessions(kind, seed, k, k + 1, sensors)); g = torch.Generator().manual_seed(10 * seed + k); foreseen = None
+    if limit: assert search != 'today'; z = within(z)
     if search == 'today':
         try: x, c, w, _, e = F.follow(z, sensors, 1., kept or 60, tables if told else None, 10 * seed + k, first, every=every, gyro=gyro, **knobs); foreseen = float(e[-1, 0]); said = [answer(x[j], c[j], w[j], g) for j in range(len(x))]
         except AssertionError: said = None                                                       # it broke down
-    else: assert told; X, foreseen = glide(z, *tables, gyro, 10 * seed + k, kept or 400000, every, linked() if search == 'linked' else None, **knobs); said = [answer(v, None, np.ones(len(v)), g) for v in X]
+    else: assert told; X, foreseen = glide(z, *tables, gyro, 10 * seed + k, kept or 400000, every, linked() if search == 'linked' else None, b.double() if held else None, **knobs); said = [answer(v, None, np.ones(len(v)), g) for v in X]
     r = marks(said, b, k, kind, t0, foreseen, every)
     if warm: r['strokes'] = strokes
+    if limit: r['missing'] = [round(100 * float(v), 1) for v in z.view(len(z), -1, 3)[..., 0].isnan().double().mean(0)]
     return r
 
 if __name__ == '__main__':
-    torch.set_num_threads(1); a = sys.argv[1:]; told, two, warm = 'told' in a, 'two' in a, 'warm' in a; a = [v for v in a if v not in ('told', 'two', 'warm')]; out, search, kind = a[:3]; seed, first, last = map(int, a[3:6]); kept = int(a[6]) if len(a) > 6 else 0; knobs = json.loads(os.environ.get('KNOBS', '{}')); res = []
+    torch.set_num_threads(1); a = sys.argv[1:]; told, two, warm, limit, held = [v in a for v in ('told', 'two', 'warm', 'limit', 'held')]; a = [v for v in a if v not in ('told', 'two', 'warm', 'limit', 'held')]; out, search, kind = a[:3]; seed, first, last = map(int, a[3:6]); kept = int(a[6]) if len(a) > 6 else 0; knobs = json.loads(os.environ.get('KNOBS', '{}')); res = []
     for k in range(first, last):
-        res.append(one(search, kind, seed, k, told, 2 if two else 1, kept, warm=warm, **knobs)); r = res[-1]['right']; print(search, kind, k, r[4::5], 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean([[int(c) for c in v['right'][54::5]] for v in res])) * 100, 1), flush=True)
-        json.dump(dict(search=search, moves=kind, people=seed, told=told, **(dict(warm=True) if warm else {}), sensors=2 if two else 1, kept=kept, knobs=knobs, every=5, sessions=res), open(out, 'w'))
+        res.append(one(search, kind, seed, k, told, 2 if two else 1, kept, warm=warm, limit=limit, held=held, **knobs)); r = res[-1]['right']; print(search, kind, k, r[4::5], 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean([[int(c) for c in v['right'][54::5]] for v in res])) * 100, 1), flush=True)
+        json.dump(dict(search=search, moves=kind, people=seed, told=told, **{n: True for n, v in (('warm', warm), ('limit', limit), ('held', held)) if v}, sensors=2 if two else 1, kept=kept, knobs=knobs, every=5, sessions=res), open(out, 'w'))

@@ -1,4 +1,4 @@
-"""Can a warm-up of simple strokes teach the fit well enough for free movement to be read? (31 December 2026, practice only: made-up movement and practice wearers. It is no part of step 5's rule.) No network, no training.
+"""Can a warm-up of strokes and rests teach the fit well enough for free movement to be read? (31 December 2026, practice only: made-up movement and practice wearers. It is no part of step 5's rule.) No network, no training.
 
   python3 devtools/simcap-ladder-warm.py OUT.json KIND PEOPLE FIRST LAST [cold]          cold: no warm-up either, the linked search on its own
   ... OUT.json strokes PEOPLE FIRST LAST teach     what each wearer's 20 seconds of made-up strokes teach of the fit, and nothing else. No recorded movement is needed, so it can run anywhere
@@ -6,7 +6,7 @@
   ... OUT.json KIND PEOPLE FIRST LAST alone     as cold, once, for a test: only the try foreseen best is marked
 teach, taught and alone write what simcap-ladder-score.py reads.
 
-Nobody tells the search the fit. A wearer's warm-up is 20 or 40 seconds of one-finger strokes, once or several times over, each with a room of its own, read by today's search, which starts each time from what it learned before. Then the
+Nobody tells the search the fit. A wearer's warm-up is 20 or 40 seconds of strokes and rests, each finger in its own time, once or several times over, each with a room of its own, read by today's search, which starts each time from what it learned before. Then the
 linked search reads KIND (made, together, ...) with what was learned, taken as right and the readings trusted less ('plain'), or with every possible hand carrying what is still unsure of the fit ('each'). Beside them, the same told the fit.
 """
 import ctypes, importlib.util, json, os, shutil, subprocess, sys, tempfile, time
