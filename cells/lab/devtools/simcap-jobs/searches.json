@@ -1,17 +1,27 @@
 {
- "name": "step 5's extra: what 20 seconds of made-up strokes teach of the test wearers' fit",
- "minutes": 90,
+ "name": "two sensors: practice of a warm-up and then free movement (practice wearers), and what the test wearers' strokes teach. Made-up movement only",
+ "minutes": 110,
  "machines": 12,
  "runs": [
   {
-   "name": "teach-9500",
+   "name": "practice-two",
+   "script": "warm",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "two limit"
+  },
+  {
+   "name": "teach-two-9500",
    "script": "warm",
    "args": "strokes 9500",
    "sessions": [
     0,
     24
    ],
-   "then": "teach"
+   "then": "teach two limit"
   }
  ]
 }

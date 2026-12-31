@@ -206,7 +206,8 @@ static void line(Place &p, const double *x, const int *since, Line &l, const Roo
   const World &W = p.W; feel(p, b, l.r, hb, W.tab ? nullptr : hs, l.off); for (int j = 0; j < W.m; j++) { for (int k = 0; k < 5; k++) for (int q = 0; q < 4; q++) l.H[j][5 * q + k] = hb[j * 5 + k] * G[k][q]; if (!W.tab) std::memcpy(l.H[j] + MV, hs + j * P, sizeof(double) * P); } if (room) room->add(t, x + MV, W.m, l.r, l.H[0] + MV); }
 
 // a ring almost touching a sensor reads tens of thousands of uT, and the straight lines drawn are not good to .5 of those; closer still, the simulator's magnet has twelve sides
-static inline double rough(double y) { double a = std::fabs(y) / 65000, b = 2 * a * a * a * a; return y * y * 1e-8 * (1 + b * b); }
+// a reading given as 1e9 is missing, and may be anything
+static inline double rough(double y) { if (y > 9e8) return 1e24; double a = std::fabs(y) / 65000, b = 2 * a * a * a * a; return y * y * 1e-8 * (1 + b * b); }
 
 // a Kalman filter's correction of x, C by reading y, the line being drawn at `at`; returns how well it was foreseen (log)
 struct Fix { double HC[6][S], L[36], s[6], off; };

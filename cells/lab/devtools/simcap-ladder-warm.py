@@ -4,6 +4,7 @@
   ... OUT.json strokes PEOPLE FIRST LAST teach     what each wearer's 20 seconds of made-up strokes teach of the fit, and nothing else. No recorded movement is needed, so it can run anywhere
   TAUGHT=TEACH.json ... OUT.json KIND PEOPLE FIRST LAST taught     the linked search reads KIND with what teach saved, taken as right
   ... OUT.json KIND PEOPLE FIRST LAST alone     as cold, once, for a test: only the try foreseen best is marked
+  two, and limit or careful, after any of these but alone and cold     a second sensor too; and each only as far as its chip can read, a reading past that being missing
 teach, taught and alone write what simcap-ladder-score.py reads.
 
 Nobody tells the search the fit. A wearer's warm-up is 20 or 40 seconds of strokes and rests, each finger in its own time, once or several times over, each with a room of its own, read by today's search, which starts each time from what it learned before. Then the
@@ -19,11 +20,12 @@ def fairer(cov, power=.35):
     w, V = np.linalg.eigh((cov + cov.T) / 2); return (V * np.maximum(w, 1e-12) ** power) @ V.T
 
 def warm_up(seed, k, take, T=500, first=None):
-    _, b, z, gyro, _ = next(M.sessions('strokes', seed, k, k + 1, T=T, take=take)); x, c, w, u, e = F.follow(z, 1, 1., 60, None, 10 * seed + k, first, every=5, gyro=gyro); C = F.learned()[1]; v = w[-1] / w[-1].sum(); mean = v @ u[-1]; d = u[-1] - mean
+    _, b, z, gyro, _ = next(M.sessions('strokes', seed, k, k + 1, SENSORS, T=T, take=take)); z = M.within(z, LIMIT) if LIMIT else z; x, c, w, u, e = F.follow(z, SENSORS, 1., 60, None, 10 * seed + k, first, every=5, gyro=gyro); C = F.learned()[1]; v = w[-1] / w[-1].sum(); mean = v @ u[-1]; d = u[-1] - mean
     g = torch.Generator().manual_seed(k); right = ''.join(str(int(((M.answer(x[j], c[j], w[j], g)[0] - b[5 * j + 4]).abs() < .2).all())) for j in range(len(x))); return mean, fairer(C + (v[:, None] * d).T @ d), right
 
-def tables(U): w = F.worn(torch.from_numpy(np.atleast_2d(U)).double(), 1., torch.float32); w['nail'] = False; t, d = F.felt(w, 1); return t.double().numpy(), d.double().numpy()
-def reads(U, b): t, d = tables(U); t, d = F.C_.table(torch.from_numpy(t[0]).float(), torch.from_numpy(d[0]).float()); return D.added(t, d, b, 1).permute(1, 0, 2).flatten(1).double().numpy()
+SENSORS, LIMIT = 1, False                                                                        # 'two' and 'limit' on the command line
+def tables(U): w = F.worn(torch.from_numpy(np.atleast_2d(U)).double(), 1., torch.float32); w['nail'] = False; t, d = F.felt(w, SENSORS); return t.double().numpy(), d.double().numpy()
+def reads(U, b): t, d = tables(U); t, d = F.C_.table(torch.from_numpy(t[0]).float(), torch.from_numpy(d[0]).float()); return D.added(t, d, b, SENSORS).permute(1, 0, 2).flatten(1).double().numpy()
 
 _lib = None
 def fast():
@@ -62,7 +64,7 @@ def marked(X, b, seed):
 main = lambda right: round(100 * float(np.mean([int(c) for c in right[54::5]])), 1)
 
 def one(kind, seed, k, hands=(400000, 200000), plans=dict(one=[500], long=[1000], three=[500, 500, 500])):
-    _, b, z, gyro, tabs = next(M.sessions(kind, seed, k, k + 1)); link = M.linked(); true = W.numbers(24, seed)[k].numpy(); at = b[::5]; real = reads(true, at); r = dict(session=k); s = 10 * seed + k; magnet()
+    _, b, z, gyro, tabs = next(M.sessions(kind, seed, k, k + 1, SENSORS)); z = M.within(z, LIMIT) if LIMIT else z; link = M.linked(); true = W.numbers(24, seed)[k].numpy(); at = b[::5]; real = reads(true, at); r = dict(session=k); s = 10 * seed + k; magnet()
     X, seen = M.glide(z, *tabs, gyro, s, hands[0], 5, link); right, _ = marked(X, b, s); r['told'] = dict(score=main(right), right=right, foreseen=round(seen))
     for name, plan in plans.items():
         t0 = time.time(); first = None; r[name] = q = dict(strokes=[], off=[])
@@ -70,7 +72,8 @@ def one(kind, seed, k, hands=(400000, 200000), plans=dict(one=[500], long=[1000]
             for take, T in enumerate(plan): *first, right = warm_up(seed, k, take + 1, T, first); e = np.abs(reads(first[0], at) - real); q['strokes'].append(round(100 * np.mean([int(c) for c in right[-50:]]))); q['off'].append([round(float((e ** 2).mean() ** .5), 1), round(float(np.median(e)), 1)])
         except AssertionError: q['broke'] = True; continue
         q['warm_seconds'] = round(time.time() - t0); t, d = tables(first[0])
-        for noise in (4., 10.): X, seen = M.glide(z, t[0], d[0], gyro, s, hands[0], 5, link, noise=noise); right, sure = marked(X, b, s); q[f'plain {noise:.0f}'] = dict(score=main(right), right=right, sure=sure[54::5], foreseen=round(seen))
+        for noise in (4., 10.) if SENSORS == 1 else (1., 2., 4., 8.): X, seen = M.glide(z, t[0], d[0], gyro, s, hands[0], 5, link, noise=noise); right, sure = marked(X, b, s); q[f'plain {noise:.0f}'] = dict(score=main(right), right=right, sure=sure[54::5], foreseen=round(seen))
+        if SENSORS > 1: continue                                                                 # 'each' knows one sensor only
         X, seen, _ = taught(z, gyro, *first, s, hands[1], 5, link); right, sure = marked(X, b, s); q['each'] = dict(score=main(right), right=right, sure=sure[54::5], foreseen=round(seen))
     return r
 
@@ -89,20 +92,20 @@ def one_teach(kind, seed, k):
     return dict(session=k, fit=[float(v) for v in mean], strokes=right, seconds=round(time.time() - t0))
 
 def one_taught(kind, seed, k):
-    t0 = time.time(); fit = {v['session']: v.get('fit') for v in json.load(open(os.environ['TAUGHT']))['sessions']}[k]; _, b, z, gyro, _ = next(M.sessions(kind, seed, k, k + 1)); s = 10 * seed + k
+    t0 = time.time(); fit = {v['session']: v.get('fit') for v in json.load(open(os.environ['TAUGHT']))['sessions']}[k]; _, b, z, gyro, _ = next(M.sessions(kind, seed, k, k + 1, SENSORS)); z = M.within(z, LIMIT) if LIMIT else z; s = 10 * seed + k
     if fit is None: return M.marks(None, b, k, kind, t0, None)
-    t, d = tables(np.array(fit)); X, seen = M.glide(z, t[0], d[0], gyro, s, 400000, 5, M.linked(), noise=4.); return M.marks(answers(X, s), b, k, kind, t0, seen)
+    t, d = tables(np.array(fit)); X, seen = M.glide(z, t[0], d[0], gyro, s, 400000, 5, M.linked(), noise=KNOBS.get('noise', 4.)); return M.marks(answers(X, s), b, k, kind, t0, seen)
 
 def one_alone(kind, seed, k):
     t0 = time.time(); _, b, z, gyro, _ = next(M.sessions(kind, seed, k, k + 1)); s = 10 * seed + k; magnet(); X, seen, _ = max((q for t in cold(z, gyro, s, link=M.linked(), **KNOBS) for q in t), key=lambda q: q[1]); return M.marks(answers(X, s), b, k, kind, t0, seen)
 
 KNOBS = json.loads(os.environ.get('KNOBS', '{}'))
 if __name__ == '__main__':
-    torch.set_num_threads(1); out, kind = sys.argv[1:3]; seed, first, last = map(int, sys.argv[3:6]); res = []
+    torch.set_num_threads(1); SENSORS, LIMIT = 1 + ('two' in sys.argv), next((v for v in sys.argv if v in ('limit', 'careful')), False); sys.argv = [v for v in sys.argv if v not in ('two', 'limit', 'careful')]; out, kind = sys.argv[1:3]; seed, first, last = map(int, sys.argv[3:6]); res = []
     for k in range(first, last):
         t0 = time.time(); how = sys.argv[6] if len(sys.argv) > 6 else ''
         if how in ('teach', 'taught', 'alone'):
             res.append(dict(teach=one_teach, taught=one_taught, alone=one_alone)[how](kind, seed, k)); r = res[-1]; print(how, kind, k, r.get('right', r.get('strokes', 'broke'))[4::5], 'foreseen', r.get('foreseen'), r.get('seconds'), 's', flush=True)
-            json.dump(dict(search='linked', moves=kind, people=seed, told=False, **({} if how == 'alone' else dict(warm=True)), sensors=1, kept=400000 if how == 'taught' else KNOBS.get('n', 100000), knobs=KNOBS, every=5, sessions=res), open(out, 'w')); continue
+            json.dump(dict(search='linked', moves=kind, people=seed, told=False, **({} if how == 'alone' else dict(warm=True)), **(dict(limit=LIMIT) if LIMIT else {}), **(dict(second=os.environ['SECOND']) if os.environ.get('SECOND') else {}), sensors=SENSORS, kept=400000 if how == 'taught' else KNOBS.get('n', 100000), knobs=KNOBS, every=5, sessions=res), open(out, 'w')); continue
         if 'cold' in sys.argv: res.append(one_cold(kind, seed, k, **KNOBS)); r = res[-1]; print(kind, k, 'told', r['told']['score'], r['told']['foreseen'], 'cold', r['cold']['score'], r['cold']['foreseen'], [[(q['score'], q['foreseen'], q['off']) for q in t] for t in r['tries']], round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, cold=True, sessions=res), open(out, 'w')); continue
-        res.append(one(kind, seed, k)); r = res[-1]; print(kind, k, 'told', r['told']['score'], {n: {'off': v['off'], **{w: q['score'] for w, q in v.items() if isinstance(q, dict)}} for n, v in r.items() if isinstance(v, dict) and n != 'told'}, round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, warm=True, sessions=res), open(out, 'w'))
+        res.append(one(kind, seed, k, **(dict(plans=dict(one=[500])) if SENSORS > 1 else {}))); r = res[-1]; print(kind, k, 'told', r['told']['score'], {n: {'off': v['off'], **{w: q['score'] for w, q in v.items() if isinstance(q, dict)}} for n, v in r.items() if isinstance(v, dict) and n != 'told'}, round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, warm=True, sessions=res), open(out, 'w'))

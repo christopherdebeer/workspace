@@ -1,12 +1,12 @@
 """How much does one sensor lean on knowing how fingers move? (30 December 2026; the rule is step 5 of static/simcap/2026-12-29-ladder-v1.md). No network, no training.
 
-  python3 devtools/simcap-ladder-moving.py OUT.json today|smooth|linked strokes|together|constant|made|people PEOPLE FIRST LAST [KEPT] [told] [two] [warm] [limit] [held]
+  python3 devtools/simcap-ladder-moving.py OUT.json today|smooth|linked strokes|together|constant|made|people PEOPLE FIRST LAST [KEPT] [told] [two] [warm] [limit|careful|wide] [held]
 
 The world is simcap-ladder-worlds.py's with rings, Earth and wrist; what changes is how the fingers move, and what the search expects of that. PEOPLE is the seed the wearers are drawn with.
 today: simcap-ladder-find.py's search as it is, which expects strokes and rests. smooth: thousands of possible hands, each finger of which moves smoothly, may rest and stays between open and closed; told the fit only.
 linked: the same, and knows which fingers tend to go together, from simcap_life.py's made-up movement. warm: a session of strokes and rests comes first, and what today's search learns of the fit from it is where it starts from (it is never told).
 made: that movement, to practise on. people: recorded movement, from the folder in RECORDED (never in this repository);
-limit: a sensor past a real chip's range is missing for that reading. held: only hands within .2 of the true ones may be followed, to see how well the truth foresees the readings beside what the search finds.
+limit, careful, wide: a sensor past a real chip's range is missing for that reading (LIMITS below). SECOND=22.34,-10.04 in the environment: the second sensor where the housing holds rev 3A's. held: only hands within .2 of the true ones may be followed, to see how well the truth foresees the readings beside what the search finds.
 
 what is written out then holds scores only.
 """
@@ -52,7 +52,7 @@ def sessions(kind, seed, first, last, sensors=1, T=500, n=24, noise=.5, take=0):
 # ---- the search that expects no more than smooth movement, told the fit ----
 # Each possible hand is a place for every finger, whether each rests or moves, and what is then left to know, which is a Gaussian: the fingers' speeds and pushes, the room's field and the gyro's error (16 numbers).
 # Fixed on 31 December, before any test, from practice on our own made-up movement (24 wearers, linked, 400,000 hands, fit told): still .03 65 %, .05 73, .08 82, .12 78, .2 73, .35 60; looking anew, and speeds learned from that movement, did not help
-KNOBS = dict(paces=(.4, 1.5, 5.), coast=.4, push=.05, still=.08, on=.8, off=2., swap=2., all=.6, noise=.6, few=.01, jump=0.)          # a finger's usual speeds, bends a second; how long a speed and a push last, s; at rest; how often a finger sets off, stops, changes pace, how often the whole hand does, and how often it is looked for anew (a second)
+KNOBS = dict(paces=(.4, 1.5, 5.), coast=.4, push=.05, still=.08, on=.8, off=2., swap=2., all=.6, noise=.6, few=.01, jump=0., noisier=0.)          # a finger's usual speeds, bends a second; how long a speed and a push last, s; at rest; how often a finger sets off, stops, changes pace, how often the whole hand does, and how often it is looked for anew (a second)
 def step(speed, coast, push, h=1 / HZ):
     """place, speed and push after one reading [3,3], and what chance adds [3,3]"""
     A = np.array([[0, 1, 0], [0, -1 / coast, 1], [0, 0, -1 / push]]); q = 2 * speed ** 2 * (coast + push) / (coast * push) ** 2; M = np.zeros((6, 6)); M[:3, :3] = -A; M[2, 5] = q; M[3:, 3:] = A.T
@@ -71,7 +71,7 @@ def fast():
 def glide(z, tab, mid, gyro, seed=1, n=100000, every=5, link=None, near=None, show=2000, **knobs):
     """z [T,3 a sensor]; every few readings `show` of the possible hands, each as likely as the next [marks,show,5]; and how well all was foreseen (log). near [T,5]: only hands within .2 of these on every finger are kept, a check on
     whether the true movement was there to be found"""
-    q = {**KNOBS, **knobs}; T, m = z.shape; A, Q = zip(*[step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate([q['still'], *q['paces']])]); a = [F.arr(np.ascontiguousarray(v)) for v in (np.stack(A), np.stack(Q), np.eye(5) if link is None else link, np.array([q['on'], q['off'], q['swap'], q['all'], q['jump']]) / HZ)]
+    q = {**KNOBS, **knobs}; T, m = z.shape; A, Q = zip(*[step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate([q['still'], *q['paces']])]); a = [F.arr(np.ascontiguousarray(v)) for v in (np.stack(A), np.stack(Q), np.eye(5) if link is None else link, np.array([q['on'], q['off'], q['swap'], q['all'], q['jump']]) / HZ)]; a[3] = np.append(a[3], q['noisier'])
     z, tab, mid, gyro, near = [F.arr(v) for v in (z, tab, mid, gyro, near)]; X = np.zeros((T // every, show, 5)); seen = fast().glide(F.ptr(z), T, m, F.ptr(tab), F.ptr(mid), F.ptr(gyro), len(A), *[F.ptr(v) for v in a], ctypes.c_double(q['noise']), n, max(10, int(q['few'] * n)), every, show, F.ptr(near), ctypes.c_uint64(seed), F.ptr(X)); return X, seen
 
 # ---- marking ----
@@ -95,10 +95,13 @@ def marks(said, b, k, kind, began, foreseen, every=5):
     if kind != 'people' and said: r['said'] = [[round(float(v), 3) for v in q] for q in h]
     return r
 
-LIMIT = 4915.                                                                                    # uT: the most the board's magnetometer can read on any axis (49 gauss)
-def within(z):
+if os.environ.get('SECOND'): F.N.SECOND = torch.tensor([float(v) / 1000 for v in os.environ['SECOND'].split(',')] + [0.])          # mm: the second sensor somewhere else, seen from the first (across to the little finger, towards the fingertips)
+# uT: the most rev 3A's two chips can read on any axis (MMC5603NJ, LIS2MDL). limit: what their data sheets promise first. careful: what they promise when it matters: the first no more than 16 gauss on an axis for long, the second 25 when the field is strong
+# across it. wide: the same first chip, and for the second one that reads to 50 mT (as an MLX90397 does) with five times the noise. On the morning of 31 December limit meant 4915 for both; no recorded session has the first past 3000, so nothing changes
+LIMITS = dict(limit=(3000., 4915.), careful=(1600., 2457.), wide=(1600., 50000.)); WIDE = 2.5
+def within(z, how='limit'):
     """the readings a real chip could give: where a sensor passes its limit on any axis, all three of its numbers are missing"""
-    v = z.clone().view(len(z), -1, 3); v[(v.abs() > LIMIT).any(2)] = float('nan'); return v.flatten(1)
+    v = z.clone().view(len(z), -1, 3); v[v.abs().amax(2) > torch.tensor(LIMITS[how][:v.shape[1]], dtype=v.dtype)] = float('nan'); return v.flatten(1)
 
 def one(search, kind, seed, k, told, sensors, kept, every=5, warm=False, limit=False, held=False, **knobs):
     t0 = time.time(); first = strokes = None
@@ -106,7 +109,9 @@ def one(search, kind, seed, k, told, sensors, kept, every=5, warm=False, limit=F
         try: *first, strokes = warm_up(seed, k, sensors)
         except AssertionError: pass                                                              # it broke down: the free movement starts from nothing
     k, b, z, gyro, tables = next(sessions(kind, seed, k, k + 1, sensors)); g = torch.Generator().manual_seed(10 * seed + k); foreseen = None
-    if limit: assert search != 'today'; z = within(z)
+    if limit:
+        if limit == 'wide': z[:, 3:] += (WIDE ** 2 - .25) ** .5 * torch.randn(len(z), 3, generator=torch.Generator().manual_seed(10 * seed + k + 9)).double(); knobs['noisier'] = 1.44 * (WIDE ** 2 - .25)          # as with the first sensor, the search allows for a fifth more than there is
+        z = within(z, limit)
     if search == 'today':
         try: x, c, w, _, e = F.follow(z, sensors, 1., kept or 60, tables if told else None, 10 * seed + k, first, every=every, gyro=gyro, **knobs); foreseen = float(e[-1, 0]); said = [answer(x[j], c[j], w[j], g) for j in range(len(x))]
         except AssertionError: said = None                                                       # it broke down
@@ -117,7 +122,7 @@ def one(search, kind, seed, k, told, sensors, kept, every=5, warm=False, limit=F
     return r
 
 if __name__ == '__main__':
-    torch.set_num_threads(1); a = sys.argv[1:]; told, two, warm, limit, held = [v in a for v in ('told', 'two', 'warm', 'limit', 'held')]; a = [v for v in a if v not in ('told', 'two', 'warm', 'limit', 'held')]; out, search, kind = a[:3]; seed, first, last = map(int, a[3:6]); kept = int(a[6]) if len(a) > 6 else 0; knobs = json.loads(os.environ.get('KNOBS', '{}')); res = []
+    torch.set_num_threads(1); a = sys.argv[1:]; told, two, warm, held = [v in a for v in ('told', 'two', 'warm', 'held')]; limit = next((v for v in a if v in LIMITS), False); a = [v for v in a if v not in ('told', 'two', 'warm', 'held', *LIMITS)]; out, search, kind = a[:3]; seed, first, last = map(int, a[3:6]); kept = int(a[6]) if len(a) > 6 else 0; knobs = json.loads(os.environ.get('KNOBS', '{}')); res = []
     for k in range(first, last):
         res.append(one(search, kind, seed, k, told, 2 if two else 1, kept, warm=warm, limit=limit, held=held, **knobs)); r = res[-1]['right']; print(search, kind, k, r[4::5], 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean([[int(c) for c in v['right'][54::5]] for v in res])) * 100, 1), flush=True)
-        json.dump(dict(search=search, moves=kind, people=seed, told=told, **{n: True for n, v in (('warm', warm), ('limit', limit), ('held', held)) if v}, sensors=2 if two else 1, kept=kept, knobs=knobs, every=5, sessions=res), open(out, 'w'))
+        json.dump(dict(search=search, moves=kind, people=seed, told=told, **{n: v for n, v in (('warm', warm), ('limit', limit), ('held', held), ('second', os.environ.get('SECOND'))) if v}, sensors=2 if two else 1, kept=kept, knobs=knobs, every=5, sessions=res), open(out, 'w'))
