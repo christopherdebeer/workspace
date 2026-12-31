@@ -1,6 +1,6 @@
 """Can a warm-up of simple strokes teach the fit well enough for free movement to be read? (31 December 2026, practice only: made-up movement and practice wearers. It is no part of step 5's rule.) No network, no training.
 
-  python3 devtools/simcap-ladder-warm.py OUT.json KIND PEOPLE FIRST LAST
+  python3 devtools/simcap-ladder-warm.py OUT.json KIND PEOPLE FIRST LAST [cold]          cold: no warm-up either, the linked search on its own
 
 Nobody tells the search the fit. A wearer's warm-up is 20 or 40 seconds of one-finger strokes, once or several times over, each with a room of its own, read by today's search, which starts each time from what it learned before. Then the
 linked search reads KIND (made, together, ...) with what was learned, taken as right and the readings trusted less ('plain'), or with every possible hand carrying what is still unsure of the fit ('each'). Beside them, the same told the fit.
@@ -28,15 +28,25 @@ def fast():
         at = tempfile.mkdtemp(prefix='simcap-taught-'); out = os.path.join(at, 'taught.so'); subprocess.run(['g++', '-O3', '-march=native', '-ffast-math', '-fno-finite-math-only', '-funroll-loops', '-shared', '-fPIC', '-o', out, f'{HERE}/simcap-ladder-taught.cpp'], check=True); _lib = ctypes.CDLL(out); shutil.rmtree(at); _lib.taughtglide.restype = ctypes.c_double
     return _lib
 
-def unsure(mean, cov):
-    """the ways of the fit that change the readings most, as the warm-up left them, each about 1: the tables, how each way changes them [5,41,3,WAYS] and [3,WAYS], and what the rest amount to, uT"""
+def unsure(mean, cov, about=None):
+    """the ways of the fit that change the readings most, as the warm-up left them, each about 1: the tables, how each way changes them [5,41,3,WAYS] and [3,WAYS], what the rest amount to, uT, the ways themselves [WAYS,55], and where the
+    expected fit is among them. about: lines are drawn about this fit rather than the expected one"""
+    expected = mean; mean = mean if about is None else about
     L = np.linalg.cholesky(cov + 1e-9 * np.eye(55)); t, d = tables(np.r_[mean + .3 * L.T, mean - .3 * L.T]); J = np.nan_to_num(np.concatenate([(t[:55] - t[55:]).reshape(55, -1), 3 * (d[:55] - d[55:])], 1) / .6); U, s, _ = np.linalg.svd(J, full_matrices=False); V = (L @ U).T[:WAYS]
-    t, d = tables(np.r_[mean + V, mean - V, mean[None]]); half = lambda a: np.ascontiguousarray(np.moveaxis((a[:WAYS] - a[WAYS:2 * WAYS]) / 2, 0, -1), np.float32); return t[-1], d[-1], half(t), half(d), float((s[WAYS:] ** 2).sum() / J.shape[1]) ** .5
+    t, d = tables(np.r_[mean + V, mean - V, mean[None]]); half = lambda a: np.ascontiguousarray(np.moveaxis((a[:WAYS] - a[WAYS:2 * WAYS]) / 2, 0, -1), np.float32); return t[-1], d[-1], half(t), half(d), float((s[WAYS:] ** 2).sum() / J.shape[1]) ** .5, V, np.ascontiguousarray((U.T @ np.linalg.solve(L, expected - mean))[:WAYS], np.float32)
 
-def taught(z, gyro, mean, cov, seed=1, n=200000, every=5, link=None, show=2000, curve=.1, noise=None, **knobs):
-    """as simcap-ladder-moving.py's glide, but every hand is unsure of the fit too"""
-    tab, mid, st, sd, left = unsure(mean, cov); q = {**M.KNOBS, **knobs}; T, m = z.shape; A, Q = zip(*[M.step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate([q['still'], *q['paces']])]); a = [arr(np.ascontiguousarray(v)) for v in (np.stack(A), np.stack(Q), np.eye(5) if link is None else link, np.array([q['on'], q['off'], q['swap'], q['all'], 0.]) / HZ)]
-    z, tab, mid, gyro = [arr(v) for v in (z, tab, mid, gyro)]; X = np.zeros((T // every, show, 5)); seen = fast().taughtglide(ptr(z), T, m, ptr(tab), ptr(mid), floats(st), floats(sd), ctypes.c_double(curve), ptr(gyro), len(A), *[ptr(v) for v in a], ctypes.c_double(noise or (q['noise'] ** 2 + left ** 2) ** .5), n, max(10, int(q['few'] * n)), every, show, None, ctypes.c_uint64(seed), ptr(X)); return X, seen
+def taught(z, gyro, mean, cov, seed=1, n=200000, every=5, link=None, show=2000, curve=.1, noise=None, about=None, **knobs):
+    """as simcap-ladder-moving.py's glide, but every hand is unsure of the fit too. Also gives what was learned of the fit [55]"""
+    tab, mid, st, sd, left, V, start = unsure(mean, cov, about); learned = np.zeros(WAYS + WAYS ** 2); q = {**M.KNOBS, **knobs}; T, m = z.shape; A, Q = zip(*[M.step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate([q['still'], *q['paces']])]); a = [arr(np.ascontiguousarray(v)) for v in (np.stack(A), np.stack(Q), np.eye(5) if link is None else link, np.array([q['on'], q['off'], q['swap'], q['all'], 0.]) / HZ)]
+    z, tab, mid, gyro = [arr(v) for v in (z, tab, mid, gyro)]; X = np.zeros((T // every, show, 5)); seen = fast().taughtglide(ptr(z), T, m, ptr(tab), ptr(mid), floats(st), floats(sd), ctypes.c_double(curve), floats(start), ptr(learned), ptr(gyro), len(A), *[ptr(v) for v in a], ctypes.c_double(noise or (q['noise'] ** 2 + left ** 2) ** .5), n, max(10, int(q['few'] * n)), every, show, None, ctypes.c_uint64(seed), ptr(X)); return X, seen, (mean if about is None else about) + learned[:WAYS] @ V
+
+def cold(z, gyro, seed=1, n=100000, link=None, tries=6, passes=3, **knobs):
+    """nobody tells the fit and nothing teaches it: several tries from nothing, each gone over again with the lines drawn about the fit it came to; what was foreseen best is to be believed. All of them [tries][passes] (possible hands, foreseen, fit)"""
+    out = []
+    for go in range(tries):
+        out.append([]); about = None
+        for again in range(passes): out[-1].append(taught(z, gyro, np.zeros(55), np.eye(55), seed + 1000 * go + 100000 * again, n, 5, link, about=about, **knobs)); about = np.clip(out[-1][-1][2], -2.5, 2.5)
+    return out
 
 def magnet():
     """tells the second compiled part the magnet's shape, as simcap-ladder-find.py's fast() tells the first"""
@@ -57,10 +67,18 @@ def one(kind, seed, k, hands=(400000, 200000), plans=dict(one=[500], long=[1000]
         except AssertionError: q['broke'] = True; continue
         q['warm_seconds'] = round(time.time() - t0); t, d = tables(first[0])
         for noise in (4., 10.): X, seen = M.glide(z, t[0], d[0], gyro, s, hands[0], 5, link, noise=noise); right, sure = marked(X, b, s); q[f'plain {noise:.0f}'] = dict(score=main(right), right=right, sure=sure[54::5], foreseen=round(seen))
-        X, seen = taught(z, gyro, *first, s, hands[1], 5, link); right, sure = marked(X, b, s); q['each'] = dict(score=main(right), right=right, sure=sure[54::5], foreseen=round(seen))
+        X, seen, _ = taught(z, gyro, *first, s, hands[1], 5, link); right, sure = marked(X, b, s); q['each'] = dict(score=main(right), right=right, sure=sure[54::5], foreseen=round(seen))
     return r
+
+def one_cold(kind, seed, k, **ways):
+    _, b, z, gyro, tabs = next(M.sessions(kind, seed, k, k + 1)); link = M.linked(); true = W.numbers(24, seed)[k].numpy(); at = b[::5]; real = reads(true, at); s = 10 * seed + k; magnet(); r = dict(session=k, tries=[])
+    X, seen = M.glide(z, *tabs, gyro, s, 400000, 5, link); right, _ = marked(X, b, s); r['told'] = dict(score=main(right), right=right, foreseen=round(seen))
+    for t in cold(z, gyro, s, link=link, **ways): r['tries'].append([dict(zip(('score', 'right', 'foreseen', 'off'), (main(q), q, round(e), round(float(np.median(np.abs(reads(u, at) - real))), 1)))) for X, e, u in t for q in [marked(X, b, s)[0]]])
+    best = max((q for t in r['tries'] for q in t), key=lambda q: q['foreseen']); r['cold'] = best; return r
 
 if __name__ == '__main__':
     torch.set_num_threads(1); out, kind = sys.argv[1:3]; seed, first, last = map(int, sys.argv[3:6]); res = []
     for k in range(first, last):
-        t0 = time.time(); res.append(one(kind, seed, k)); r = res[-1]; print(kind, k, 'told', r['told']['score'], {n: {'off': v['off'], **{w: q['score'] for w, q in v.items() if isinstance(q, dict)}} for n, v in r.items() if isinstance(v, dict) and n != 'told'}, round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, warm=True, sessions=res), open(out, 'w'))
+        t0 = time.time()
+        if 'cold' in sys.argv: res.append(one_cold(kind, seed, k, **json.loads(os.environ.get('KNOBS', '{}')))); r = res[-1]; print(kind, k, 'told', r['told']['score'], r['told']['foreseen'], 'cold', r['cold']['score'], r['cold']['foreseen'], [[(q['score'], q['foreseen'], q['off']) for q in t] for t in r['tries']], round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, cold=True, sessions=res), open(out, 'w')); continue
+        res.append(one(kind, seed, k)); r = res[-1]; print(kind, k, 'told', r['told']['score'], {n: {'off': v['off'], **{w: q['score'] for w, q in v.items() if isinstance(q, dict)}} for n, v in r.items() if isinstance(v, dict) and n != 'told'}, round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, warm=True, sessions=res), open(out, 'w'))

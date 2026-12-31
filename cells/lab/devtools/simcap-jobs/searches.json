@@ -1,16 +1,24 @@
 {
- "name": "practice: can a warm-up of strokes teach the fit?",
+ "name": "practice: the linked search on its own, nobody telling it the fit",
  "minutes": 300,
  "machines": 15,
  "runs": [
   {
-   "name": "warm-made",
+   "name": "cold-made",
    "script": "warm",
    "args": "made 8200",
    "sessions": [
     0,
     24
-   ]
+   ],
+   "then": "cold",
+   "env": {
+    "KNOBS": {
+     "n": 100000,
+     "tries": 5,
+     "passes": 3
+    }
+   }
   }
  ]
 }
