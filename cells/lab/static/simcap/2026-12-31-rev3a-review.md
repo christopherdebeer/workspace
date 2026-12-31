@@ -4,7 +4,7 @@
 **In short:** the idea serves the goal: one puck in the palm, with two chips on one small board. It should not be ordered as drawn. It needs a small revision, so that it drops into a case made for the original Puck, and a second chip that reads further. Before that comes a bench test that needs no new board at all.
 
 ## What is right
-- **Two chips, 24.5 mm apart, on one stiff board.** That is what our two-sensor tests assume, and there two sensors beat one by a wide margin: [85 % against 40 in new movements](/simcap/notes/2026-12-29-ladder-v1.md) when told how the puck is worn, and 85 against 30 after a 20-second warm-up.
+- **Two chips, 24.5 mm apart, on one stiff board.** That is what our two-sensor tests assume, and there two sensors beat one by a wide margin: [85 % against 40 in new movements](/simcap/notes/2026-12-29-ladder-v1) when told how the puck is worn, and 85 against 30 after a 20-second warm-up.
 - **Its angle.** Held in line with the strap, it does as well as at the ladder's angle, so the case needs no special turn.
 - **It can answer both questions.** Reading chip A alone and both together, on the same movements, compares one sensor with two fairly.
 - **The wiring.** All six chips' connections agree with their data sheets.
@@ -33,7 +33,7 @@ Less far than the headline on their data sheets. Chip A should not have more tha
 
 In daily activities it is 2 % or less throughout. In line with the strap, chip B sits 5 mm nearer the wrist, and that alone halves the first number.
 
-**Should chip B be one that reads further?** Yes, by the rule [written down first](/simcap/notes/2026-12-29-ladder-v1.md), which asked for 10 points more in new movements. It got 11.7, with five times the noise. That is a narrow pass, and one session of twelve gives most of it.
+**Should chip B be one that reads further?** Yes, by the rule [written down first](/simcap/notes/2026-12-29-ladder-v1), which asked for 10 points more in new movements. It got 11.7, with five times the noise. That is a narrow pass, and one session of twelve gives most of it.
 
 ```chart
 {"type":"bars","title":"Two sensors in line with the strap, told how it is worn","unit":"% with every finger right","series":["chip B as drawn, careful limits","a chip B that reads further"],"rows":[["daily activities",98.3,99.2],["new movements",84.2,95.8]],"note":"24 recorded sessions, 12 of each kind. Likely ranges in new movements: 65 to 98, and 89 to 100."}
