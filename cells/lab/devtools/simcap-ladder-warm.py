@@ -2,7 +2,7 @@
 
   python3 devtools/simcap-ladder-warm.py OUT.json KIND PEOPLE FIRST LAST [cold]          cold: no warm-up either, the linked search on its own
   ... OUT.json strokes PEOPLE FIRST LAST teach     what each wearer's 20 seconds of made-up strokes teach of the fit, and nothing else. No recorded movement is needed, so it can run anywhere
-  TAUGHT=TEACH.json ... OUT.json KIND PEOPLE FIRST LAST taught     the linked search reads KIND with what teach saved, taken as right
+  TAUGHT=TEACH.json ... OUT.json KIND PEOPLE FIRST LAST taught     the linked search reads KIND with what teach saved, taken as right. KNOBS={"n":3000} follows that many hands, not 400,000: about 13 times faster than live on one core
   ... OUT.json KIND PEOPLE FIRST LAST alone     as cold, once, for a test: only the try foreseen best is marked
   two, and limit or careful, after any of these but alone and cold     a second sensor too; and each only as far as its chip can read, a reading past that being missing
   unlike=build (or joints, touch, build+joints+touch, build:.5 for half as much)     the true hand is not the one the search believes in (simcap-ladder-unlike.py). KNOBS={"warm":{"noise":3,"share":.03},"noise":8,"share":.03}: what is allowed for
@@ -103,7 +103,7 @@ def one_teach(kind, seed, k):
 def one_taught(kind, seed, k):
     t0 = time.time(); fit = {v['session']: v.get('fit') for v in json.load(open(os.environ['TAUGHT']))['sessions']}[k]; _, b, z, gyro, _ = next(sessions(kind, seed, k)); z = M.within(z, LIMIT) if LIMIT else z; s = 10 * seed + k
     if fit is None: return M.marks(None, b, k, kind, t0, None)
-    t, d = tables(np.array(fit)); X, seen = M.glide(z, t[0], d[0], gyro, s, 400000, 5, M.linked(), noise=KNOBS.get('noise', 4.), share=KNOBS.get('share', 0.)); return M.marks(answers(X, s), b, k, kind, t0, seen)
+    t, d = tables(np.array(fit)); X, seen = M.glide(z, t[0], d[0], gyro, s, KNOBS.get('n', 400000), 5, M.linked(), noise=KNOBS.get('noise', 4.), share=KNOBS.get('share', 0.)); return M.marks(answers(X, s), b, k, kind, t0, seen)
 
 def one_alone(kind, seed, k):
     t0 = time.time(); _, b, z, gyro, _ = next(M.sessions(kind, seed, k, k + 1)); s = 10 * seed + k; magnet(); X, seen, _ = max((q for t in cold(z, gyro, s, link=M.linked(), **KNOBS) for q in t), key=lambda q: q[1]); return M.marks(answers(X, s), b, k, kind, t0, seen)
@@ -115,6 +115,6 @@ if __name__ == '__main__':
         t0 = time.time(); how = sys.argv[6] if len(sys.argv) > 6 else ''
         if how in ('teach', 'taught', 'alone'):
             res.append(dict(teach=one_teach, taught=one_taught, alone=one_alone)[how](kind, seed, k)); r = res[-1]; print(how, kind, k, r.get('right', r.get('strokes', 'broke'))[4::5], 'foreseen', r.get('foreseen'), r.get('seconds'), 's', flush=True)
-            json.dump(dict(search='linked', moves=kind, people=seed, told=False, **({} if how == 'alone' else dict(warm=True)), **(dict(limit=LIMIT) if LIMIT else {}), **(dict(unlike=UNLIKE) if UNLIKE else {}), **(dict(second=os.environ['SECOND']) if os.environ.get('SECOND') else {}), sensors=SENSORS, kept=400000 if how == 'taught' else KNOBS.get('n', 100000), knobs=KNOBS, every=5, sessions=res), open(out, 'w')); continue
+            json.dump(dict(search='linked', moves=kind, people=seed, told=False, **({} if how == 'alone' else dict(warm=True)), **(dict(limit=LIMIT) if LIMIT else {}), **(dict(unlike=UNLIKE) if UNLIKE else {}), **(dict(second=os.environ['SECOND']) if os.environ.get('SECOND') else {}), sensors=SENSORS, kept=KNOBS.get('n', 400000) if how == 'taught' else KNOBS.get('n', 100000), knobs=KNOBS, every=5, sessions=res), open(out, 'w')); continue
         if 'cold' in sys.argv: res.append(one_cold(kind, seed, k, **KNOBS)); r = res[-1]; print(kind, k, 'told', r['told']['score'], r['told']['foreseen'], 'cold', r['cold']['score'], r['cold']['foreseen'], [[(q['score'], q['foreseen'], q['off']) for q in t] for t in r['tries']], round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, cold=True, sessions=res), open(out, 'w')); continue
         res.append(one(kind, seed, k, **(dict(plans=dict(one=[KNOBS.get('strokes', 500)])) if SENSORS > 1 else {}))); r = res[-1]; print(kind, k, 'told', r['told']['score'], {n: {'off': v['off'], **{w: q['score'] for w, q in v.items() if isinstance(q, dict)}} for n, v in r.items() if isinstance(v, dict) and n != 'told'}, round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, warm=True, unlike=UNLIKE, knobs=KNOBS, sessions=res), open(out, 'w'))
