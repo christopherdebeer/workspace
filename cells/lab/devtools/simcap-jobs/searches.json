@@ -1,7 +1,7 @@
 {
  "name": "practice: the linked search on its own, nobody telling it the fit",
  "minutes": 300,
- "machines": 15,
+ "machines": 12,
  "runs": [
   {
    "name": "cold-made",

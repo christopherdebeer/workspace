@@ -10,8 +10,9 @@ on:
 permissions:
   contents: read
 
+# One batch waits for the one before. A commit whose message has [beside] does not wait: only for when both together need no more than 15 machines.
 concurrency:
-  group: simcap-search
+  group: ${{ contains(github.event.head_commit.message, '[beside]') && format('simcap-search-{0}', github.run_id) || 'simcap-search' }}
   cancel-in-progress: false
 
 jobs:
