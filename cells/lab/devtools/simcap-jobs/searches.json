@@ -1,213 +1,12 @@
 {
- "name": "practice-3",
+ "name": "step 5, the smooth search told the fit, and two sensors",
  "minutes": 90,
  "machines": 15,
  "runs": [
   {
-   "name": "test-today-constant-told",
+   "name": "test-smooth-together-told",
    "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    1,
-    2
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    3,
-    4
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    5,
-    6
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    8,
-    9
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    9,
-    10
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    10,
-    11
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    15,
-    16
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    16,
-    17
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    17,
-    18
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "test-today-constant-told",
-   "script": "moving",
-   "args": "today constant 9500",
-   "sessions": [
-    23,
-    24
-   ],
-   "then": "told",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "try3-today-together-cold",
-   "script": "moving",
-   "args": "today together 8200",
-   "sessions": [
-    0,
-    12
-   ],
-   "then": "",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "try3-today-together-warm",
-   "script": "moving",
-   "args": "today together 8200",
-   "sessions": [
-    0,
-    12
-   ],
-   "then": "warm",
-   "env": {
-    "KNOBS": {}
-   }
-  },
-  {
-   "name": "try3-linked-made-still05",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "still": 0.05
-    }
-   }
-  },
-  {
-   "name": "try3-linked-made-still12",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "still": 0.12
-    }
-   }
-  },
-  {
-   "name": "try3-linked-made-still20",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "still": 0.2
-    }
-   }
-  },
-  {
-   "name": "try3-linked-made-still08",
-   "script": "moving",
-   "args": "linked made 8200",
+   "args": "smooth together 9500",
    "sessions": [
     0,
     24
@@ -220,28 +19,12 @@
    }
   },
   {
-   "name": "try3-linked-made-still08-jump05",
+   "name": "test-smooth-constant-told",
    "script": "moving",
-   "args": "linked made 8200",
+   "args": "smooth constant 9500",
    "sessions": [
     0,
     24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "still": 0.08,
-     "jump": 0.05
-    }
-   }
-  },
-  {
-   "name": "try3-smooth-together-still08",
-   "script": "moving",
-   "args": "smooth together 8200",
-   "sessions": [
-    0,
-    12
    ],
    "then": "400000 told",
    "env": {
@@ -251,14 +34,29 @@
    }
   },
   {
-   "name": "try3-smooth-constant-still08",
+   "name": "test-smooth-together-two",
    "script": "moving",
-   "args": "smooth constant 8200",
+   "args": "smooth together 9500",
    "sessions": [
     0,
-    12
+    24
    ],
-   "then": "400000 told",
+   "then": "100000 told two",
+   "env": {
+    "KNOBS": {
+     "still": 0.08
+    }
+   }
+  },
+  {
+   "name": "test-smooth-constant-two",
+   "script": "moving",
+   "args": "smooth constant 9500",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "100000 told two",
    "env": {
     "KNOBS": {
      "still": 0.08
