@@ -1,24 +1,17 @@
 {
- "name": "practice: the linked search on its own, nobody telling it the fit",
- "minutes": 300,
+ "name": "step 5's extra: what 20 seconds of made-up strokes teach of the test wearers' fit",
+ "minutes": 90,
  "machines": 12,
  "runs": [
   {
-   "name": "cold-made",
+   "name": "teach-9500",
    "script": "warm",
-   "args": "made 8200",
+   "args": "strokes 9500",
    "sessions": [
     0,
     24
    ],
-   "then": "cold",
-   "env": {
-    "KNOBS": {
-     "n": 100000,
-     "tries": 5,
-     "passes": 3
-    }
-   }
+   "then": "teach"
   }
  ]
 }

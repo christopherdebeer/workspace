@@ -1,6 +1,10 @@
 """Can a warm-up of simple strokes teach the fit well enough for free movement to be read? (31 December 2026, practice only: made-up movement and practice wearers. It is no part of step 5's rule.) No network, no training.
 
   python3 devtools/simcap-ladder-warm.py OUT.json KIND PEOPLE FIRST LAST [cold]          cold: no warm-up either, the linked search on its own
+  ... OUT.json strokes PEOPLE FIRST LAST teach     what each wearer's 20 seconds of made-up strokes teach of the fit, and nothing else. No recorded movement is needed, so it can run anywhere
+  TAUGHT=TEACH.json ... OUT.json KIND PEOPLE FIRST LAST taught     the linked search reads KIND with what teach saved, taken as right
+  ... OUT.json KIND PEOPLE FIRST LAST alone     as cold, once, for a test: only the try foreseen best is marked
+teach, taught and alone write what simcap-ladder-score.py reads.
 
 Nobody tells the search the fit. A wearer's warm-up is 20 or 40 seconds of one-finger strokes, once or several times over, each with a room of its own, read by today's search, which starts each time from what it learned before. Then the
 linked search reads KIND (made, together, ...) with what was learned, taken as right and the readings trusted less ('plain'), or with every possible hand carrying what is still unsure of the fit ('each'). Beside them, the same told the fit.
@@ -76,9 +80,29 @@ def one_cold(kind, seed, k, **ways):
     for t in cold(z, gyro, s, link=link, **ways): r['tries'].append([dict(zip(('score', 'right', 'foreseen', 'off'), (main(q), q, round(e), round(float(np.median(np.abs(reads(u, at) - real))), 1)))) for X, e, u in t for q in [marked(X, b, s)[0]]])
     best = max((q for t in r['tries'] for q in t), key=lambda q: q['foreseen']); r['cold'] = best; return r
 
+def answers(X, s): g = torch.Generator().manual_seed(s); return [M.answer(v, None, np.ones(len(v)), g) for v in X]
+
+def one_teach(kind, seed, k):
+    t0 = time.time()
+    try: mean, _, right = warm_up(seed, k, 1)
+    except AssertionError: return dict(session=k, broke=True)                                    # nothing learned: what follows counts as wrong
+    return dict(session=k, fit=[float(v) for v in mean], strokes=right, seconds=round(time.time() - t0))
+
+def one_taught(kind, seed, k):
+    t0 = time.time(); fit = {v['session']: v.get('fit') for v in json.load(open(os.environ['TAUGHT']))['sessions']}[k]; _, b, z, gyro, _ = next(M.sessions(kind, seed, k, k + 1)); s = 10 * seed + k
+    if fit is None: return M.marks(None, b, k, kind, t0, None)
+    t, d = tables(np.array(fit)); X, seen = M.glide(z, t[0], d[0], gyro, s, 400000, 5, M.linked(), noise=4.); return M.marks(answers(X, s), b, k, kind, t0, seen)
+
+def one_alone(kind, seed, k):
+    t0 = time.time(); _, b, z, gyro, _ = next(M.sessions(kind, seed, k, k + 1)); s = 10 * seed + k; magnet(); X, seen, _ = max((q for t in cold(z, gyro, s, link=M.linked(), **KNOBS) for q in t), key=lambda q: q[1]); return M.marks(answers(X, s), b, k, kind, t0, seen)
+
+KNOBS = json.loads(os.environ.get('KNOBS', '{}'))
 if __name__ == '__main__':
     torch.set_num_threads(1); out, kind = sys.argv[1:3]; seed, first, last = map(int, sys.argv[3:6]); res = []
     for k in range(first, last):
-        t0 = time.time()
-        if 'cold' in sys.argv: res.append(one_cold(kind, seed, k, **json.loads(os.environ.get('KNOBS', '{}')))); r = res[-1]; print(kind, k, 'told', r['told']['score'], r['told']['foreseen'], 'cold', r['cold']['score'], r['cold']['foreseen'], [[(q['score'], q['foreseen'], q['off']) for q in t] for t in r['tries']], round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, cold=True, sessions=res), open(out, 'w')); continue
+        t0 = time.time(); how = sys.argv[6] if len(sys.argv) > 6 else ''
+        if how in ('teach', 'taught', 'alone'):
+            res.append(dict(teach=one_teach, taught=one_taught, alone=one_alone)[how](kind, seed, k)); r = res[-1]; print(how, kind, k, r.get('right', r.get('strokes', 'broke'))[4::5], 'foreseen', r.get('foreseen'), r.get('seconds'), 's', flush=True)
+            json.dump(dict(search='linked', moves=kind, people=seed, told=False, **({} if how == 'alone' else dict(warm=True)), sensors=1, kept=400000 if how == 'taught' else KNOBS.get('n', 100000), knobs=KNOBS, every=5, sessions=res), open(out, 'w')); continue
+        if 'cold' in sys.argv: res.append(one_cold(kind, seed, k, **KNOBS)); r = res[-1]; print(kind, k, 'told', r['told']['score'], r['told']['foreseen'], 'cold', r['cold']['score'], r['cold']['foreseen'], [[(q['score'], q['foreseen'], q['off']) for q in t] for t in r['tries']], round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, cold=True, sessions=res), open(out, 'w')); continue
         res.append(one(kind, seed, k)); r = res[-1]; print(kind, k, 'told', r['told']['score'], {n: {'off': v['off'], **{w: q['score'] for w, q in v.items() if isinstance(q, dict)}} for n, v in r.items() if isinstance(v, dict) and n != 'told'}, round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, warm=True, sessions=res), open(out, 'w'))

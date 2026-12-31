@@ -86,6 +86,13 @@ def warm_up(seed, k, sensors=1, kept=60, wider=100.):
     k, b, z, gyro, _ = next(sessions('strokes', seed, k, k + 1, sensors, take=1)); x, c, w, u, e = F.follow(z, sensors, 1., kept, None, 10 * seed + k, every=5, gyro=gyro); mean, C = F.learned(); v = w[-1] / w[-1].sum(); mean = v @ u[-1]; d = u[-1] - mean
     g = torch.Generator().manual_seed(k); right = ''.join(str(int(((answer(x[j], c[j], w[j], g)[0] - b[5 * j + 4]).abs() < .2).all())) for j in range(len(x))); return mean, wider * (C + (v[:, None] * d).T @ d), right
 
+def marks(said, b, k, kind, began, foreseen, every=5):
+    """a session as the scores read it. said: (hand, how sure) for every answer, or None where the search broke down"""
+    at = torch.arange(every - 1, len(b), every); speed = torch.zeros_like(b); speed[1:] = (b[1:] - b[:-1]).abs() * HZ; r = dict(session=k, seconds=round(time.time() - began), foreseen=foreseen and round(foreseen), broke=said is None, moving=[int(v) for v in (speed[at] > .25).sum(1)])
+    h = torch.stack([v[0] for v in said]) if said else torch.full((len(at), 5), 9.); off = (h - b[at]).abs(); r |= dict(right=''.join(str(int(v)) for v in (off < .2).all(1)), closer=''.join(str(int(v)) for v in (off < .1).all(1)), each=[''.join(str(int(v)) for v in (off[:, f] < .2)) for f in range(5)], sure=[round(v[1], 2) for v in said] if said else [0] * len(at), error=[round(float(v), 3) for v in off.mean(0)])
+    if kind != 'people' and said: r['said'] = [[round(float(v), 3) for v in q] for q in h]
+    return r
+
 def one(search, kind, seed, k, told, sensors, kept, every=5, warm=False, **knobs):
     t0 = time.time(); first = strokes = None
     if warm:
@@ -96,10 +103,8 @@ def one(search, kind, seed, k, told, sensors, kept, every=5, warm=False, **knobs
         try: x, c, w, _, e = F.follow(z, sensors, 1., kept or 60, tables if told else None, 10 * seed + k, first, every=every, gyro=gyro, **knobs); foreseen = float(e[-1, 0]); said = [answer(x[j], c[j], w[j], g) for j in range(len(x))]
         except AssertionError: said = None                                                       # it broke down
     else: assert told; X, foreseen = glide(z, *tables, gyro, 10 * seed + k, kept or 400000, every, linked() if search == 'linked' else None, **knobs); said = [answer(v, None, np.ones(len(v)), g) for v in X]
-    at = torch.arange(every - 1, len(b), every); speed = torch.zeros_like(b); speed[1:] = (b[1:] - b[:-1]).abs() * HZ; r = dict(session=k, seconds=round(time.time() - t0), foreseen=foreseen and round(foreseen), broke=said is None, moving=[int(v) for v in (speed[at] > .25).sum(1)])
-    h = torch.stack([v[0] for v in said]) if said else torch.full((len(at), 5), 9.); off = (h - b[at]).abs(); r |= dict(right=''.join(str(int(v)) for v in (off < .2).all(1)), closer=''.join(str(int(v)) for v in (off < .1).all(1)), each=[''.join(str(int(v)) for v in (off[:, f] < .2)) for f in range(5)], sure=[round(v[1], 2) for v in said] if said else [0] * len(at), error=[round(float(v), 3) for v in off.mean(0)])
+    r = marks(said, b, k, kind, t0, foreseen, every)
     if warm: r['strokes'] = strokes
-    if kind != 'people' and said: r['said'] = [[round(float(v), 3) for v in q] for q in h]
     return r
 
 if __name__ == '__main__':
