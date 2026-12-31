@@ -52,7 +52,7 @@ def sessions(kind, seed, first, last, sensors=1, T=500, n=24, noise=.5, take=0):
 # ---- the search that expects no more than smooth movement, told the fit ----
 # Each possible hand is a place for every finger, whether each rests or moves, and what is then left to know, which is a Gaussian: the fingers' speeds and pushes, the room's field and the gyro's error (16 numbers).
 # Fixed on 31 December, before any test, from practice on our own made-up movement (24 wearers, linked, 400,000 hands, fit told): still .03 65 %, .05 73, .08 82, .12 78, .2 73, .35 60; looking anew, and speeds learned from that movement, did not help
-KNOBS = dict(paces=(.4, 1.5, 5.), coast=.4, push=.05, still=.08, on=.8, off=2., swap=2., all=.6, noise=.6, few=.01, jump=0., noisier=0.)          # a finger's usual speeds, bends a second; how long a speed and a push last, s; at rest; how often a finger sets off, stops, changes pace, how often the whole hand does, and how often it is looked for anew (a second)
+KNOBS = dict(paces=(.4, 1.5, 5.), coast=.4, push=.05, still=.08, on=.8, off=2., swap=2., all=.6, noise=.6, few=.01, jump=0., noisier=0., share=0.)          # a finger's usual speeds, bends a second; how long a speed and a push last, s; at rest; how often a finger sets off, stops, changes pace, how often the whole hand does, and how often it is looked for anew (a second)
 def step(speed, coast, push, h=1 / HZ):
     """place, speed and push after one reading [3,3], and what chance adds [3,3]"""
     A = np.array([[0, 1, 0], [0, -1 / coast, 1], [0, 0, -1 / push]]); q = 2 * speed ** 2 * (coast + push) / (coast * push) ** 2; M = np.zeros((6, 6)); M[:3, :3] = -A; M[2, 5] = q; M[3:, 3:] = A.T
@@ -71,7 +71,7 @@ def fast():
 def glide(z, tab, mid, gyro, seed=1, n=100000, every=5, link=None, near=None, show=2000, **knobs):
     """z [T,3 a sensor]; every few readings `show` of the possible hands, each as likely as the next [marks,show,5]; and how well all was foreseen (log). near [T,5]: only hands within .2 of these on every finger are kept, a check on
     whether the true movement was there to be found"""
-    q = {**KNOBS, **knobs}; T, m = z.shape; A, Q = zip(*[step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate([q['still'], *q['paces']])]); a = [F.arr(np.ascontiguousarray(v)) for v in (np.stack(A), np.stack(Q), np.eye(5) if link is None else link, np.array([q['on'], q['off'], q['swap'], q['all'], q['jump']]) / HZ)]; a[3] = np.append(a[3], q['noisier'])
+    q = {**KNOBS, **knobs}; T, m = z.shape; A, Q = zip(*[step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate([q['still'], *q['paces']])]); a = [F.arr(np.ascontiguousarray(v)) for v in (np.stack(A), np.stack(Q), np.eye(5) if link is None else link, np.array([q['on'], q['off'], q['swap'], q['all'], q['jump']]) / HZ)]; a[3] = np.append(a[3], [q['noisier'], q['share'] ** 2])
     z, tab, mid, gyro, near = [F.arr(v) for v in (z, tab, mid, gyro, near)]; X = np.zeros((T // every, show, 5)); seen = fast().glide(F.ptr(z), T, m, F.ptr(tab), F.ptr(mid), F.ptr(gyro), len(A), *[F.ptr(v) for v in a], ctypes.c_double(q['noise']), n, max(10, int(q['few'] * n)), every, show, F.ptr(near), ctypes.c_uint64(seed), F.ptr(X)); return X, seen
 
 # ---- marking ----

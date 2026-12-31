@@ -1,27 +1,266 @@
 {
- "name": "two sensors: practice of a warm-up and then free movement (practice wearers), and what the test wearers' strokes teach. Made-up movement only",
+ "name": "step 6, practice: hands that are not quite what the search believes, and how much to allow for it. Practice wearers, made-up movement only",
  "minutes": 110,
- "machines": 12,
+ "machines": 14,
  "runs": [
   {
-   "name": "practice-two",
+   "name": "p-build-0.6-0",
    "script": "warm",
    "args": "made 8200",
    "sessions": [
     0,
     24
    ],
-   "then": "two limit"
+   "then": "two limit unlike=build",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 0.6,
+      "share": 0
+     },
+     "tries": [
+      [
+       2,
+       0
+      ],
+      [
+       5,
+       0.02
+      ],
+      [
+       8,
+       0.04
+      ],
+      [
+       15,
+       0.08
+      ]
+     ],
+     "n": 150000
+    }
+   }
   },
   {
-   "name": "teach-two-9500",
+   "name": "p-build-2-0.02",
    "script": "warm",
-   "args": "strokes 9500",
+   "args": "made 8200",
    "sessions": [
     0,
     24
    ],
-   "then": "teach two limit"
+   "then": "two limit unlike=build",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 2,
+      "share": 0.02
+     },
+     "tries": [
+      [
+       2,
+       0
+      ],
+      [
+       5,
+       0.02
+      ],
+      [
+       8,
+       0.04
+      ],
+      [
+       15,
+       0.08
+      ]
+     ],
+     "n": 150000
+    }
+   }
+  },
+  {
+   "name": "p-build-5-0.05",
+   "script": "warm",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "two limit unlike=build",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 5,
+      "share": 0.05
+     },
+     "tries": [
+      [
+       2,
+       0
+      ],
+      [
+       5,
+       0.02
+      ],
+      [
+       8,
+       0.04
+      ],
+      [
+       15,
+       0.08
+      ]
+     ],
+     "n": 150000
+    }
+   }
+  },
+  {
+   "name": "p-build-10-0.1",
+   "script": "warm",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "two limit unlike=build",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 10,
+      "share": 0.1
+     },
+     "tries": [
+      [
+       2,
+       0
+      ],
+      [
+       5,
+       0.02
+      ],
+      [
+       8,
+       0.04
+      ],
+      [
+       15,
+       0.08
+      ]
+     ],
+     "n": 150000
+    }
+   }
+  },
+  {
+   "name": "p-joints-5-0.05",
+   "script": "warm",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "two limit unlike=joints",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 5,
+      "share": 0.05
+     },
+     "tries": [
+      [
+       5,
+       0.05
+      ],
+      [
+       10,
+       0.1
+      ],
+      [
+       20,
+       0.2
+      ],
+      [
+       40,
+       0.4
+      ]
+     ],
+     "n": 150000
+    }
+   }
+  },
+  {
+   "name": "p-joints-10-0.1",
+   "script": "warm",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "two limit unlike=joints",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 10,
+      "share": 0.1
+     },
+     "tries": [
+      [
+       5,
+       0.05
+      ],
+      [
+       10,
+       0.1
+      ],
+      [
+       20,
+       0.2
+      ],
+      [
+       40,
+       0.4
+      ]
+     ],
+     "n": 150000
+    }
+   }
+  },
+  {
+   "name": "p-joints-20-0.2",
+   "script": "warm",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "two limit unlike=joints",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 20,
+      "share": 0.2
+     },
+     "tries": [
+      [
+       5,
+       0.05
+      ],
+      [
+       10,
+       0.1
+      ],
+      [
+       20,
+       0.2
+      ],
+      [
+       40,
+       0.4
+      ]
+     ],
+     "n": 150000
+    }
+   }
   }
  ]
 }
