@@ -5,7 +5,7 @@
 // The view is framed in the part of the screen the glass leaves clear (`setInsets`), at a fixed size: no autoscale
 // that could hide an error.
 import {skinRelief} from './skin-relief.mjs';
-import {handMesh, handCapsules, inspectFit, prototypeEnvelope, seated} from './hand-render.mjs';
+import {handMesh, handCapsules, inspectFit, prototypeEnvelope, seated, devicePlace} from './hand-render.mjs';
 import {PUCK_V21} from './puck.mjs';
 import {displayFromHand, drawCompass} from './attitude.mjs';
 
@@ -453,7 +453,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   let trace;
 
   const st = {
-    yaw: VIEWS.home.yaw, pitch: VIEWS.home.pitch, zoom: 1, compare: 'ghost', xray: false, hardware: true,
+    yaw: VIEWS.home.yaw, pitch: VIEWS.home.pitch, zoom: 1, compare: 'ghost', xray: false, hardware: true, device: null,
     // (wrist attitudes, hand-from-world: the gizmo compares them, and the world frame draws each hand at its own)
     world: false, att: { truth: null, estimate: null, label: '', note: '' },
     insets: { top: 0, right: 0, bottom: 0, left: 0 }, tints: [null, null, null, null, null], presence: [1, 1, 1, 1, 1], dirty: true, W: 1, H: 1, dpr: 1, lost: false,
@@ -463,7 +463,7 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
   function upload(s, plant, solved) {
     s.plant = plant;
     if (!plant) { s.count = 0; return; }
-    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, surface:s.surface, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, open: st.xray && !solved, ranges });   // (a ghost needs less: about half the time)
+    const ranges = {}, mesh = handMesh(plant, { solved, buffer: s.data, surface:s.surface, hardware: st.hardware && !solved, detail: solved && st.compare === 'ghost' ? 1 : 2, forearm: true, open: st.xray && !solved, device: solved ? null : st.device, ranges });   // (a ghost needs less: about half the time)
     s.caps = handCapsules(plant, { forearm: true }).subarray(0, MAXC > 1 ? 8 * MAXC : 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,s.surfaceBuffer);
@@ -627,13 +627,30 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     if (mode === 'ghost' || mode === 'estimate') plot(est.plant, camA, '#eab777', false);
     if (mode === 'bones') gapBones(P(camT), P(camA));
     if (mode === 'split') plot(est.plant, camB, '#eab777', false);
-    const flags = truth.plant && mode !== 'estimate' && mode !== 'bones' && st.xray ? inspectFit(truth.plant) : [];
+    const flags = truth.plant && mode !== 'estimate' && mode !== 'bones' && st.xray && !st.device ? inspectFit(truth.plant) : [];   // (the check knows the Puck's case only)
     if (flags.length) { g.fillStyle = '#ffc28c'; g.font = `${11 * st.dpr}px ui-monospace,monospace`; g.fillText(`visual proxy fit: ${flags.length} possible overlap${flags.length > 1 ? 's' : ''}`, fr[0].x + 12 * st.dpr, fr[0].y + fr[0].h - 12 * st.dpr); }
+  }
+
+  // The same for a loaded housing and board: their own parts, by name, and the line from magnetometer A to the simulated sensor.
+  function deviceInside(g, pr, site, puck, device) {
+    const s = st.dpr, {p, spin} = devicePlace(device, site, puck), C = Math.cos(spin), Q = Math.sin(spin), at = (v) => pr(seated(puck, [p[0] + C * v[0] - Q * v[1], p[1] + Q * v[0] + C * v[1], p[2] + v[2]]));
+    const line = (o, col, w) => { g.beginPath(); o.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = col; g.lineWidth = w * s; g.stroke(); };
+    const rim = Array.from({length: 32}, (_, k) => at([device.radius * Math.cos(k / 32 * TAU), device.radius * Math.sin(k / 32 * TAU), device.height])), a = pr(site), pts = device.marks.map(([t, col, v]) => [t, col, at(v)]);
+    g.save(); for (const [t, col, q] of pts) if (/^magnetometer/.test(t)) { g.strokeStyle = col; g.lineWidth = 1.4 * s; g.beginPath(); g.arc(...q, 5 * s, 0, TAU); g.stroke(); }
+    if (pts[0]) line([pts[0][2], a], 'rgba(122,232,228,.6)', 1);
+    const area = -rim.reduce((t, q, k) => { const n = rim[(k + 1) % 32]; return t + q[0] * n[1] - n[0] * q[1]; }, 0) / 2, wide = Math.max(...rim.map((q) => Math.hypot(q[0] - rim[0][0], q[1] - rim[0][1])));
+    if (st.compare === 'bones' || area < .3 * Math.PI * wide * wide / 4) { g.restore(); return; }
+    const xs = rim.map((q) => q[0]), left = a[0] > Math.max(...xs), lx = left ? Math.min(...xs) - 8 * s : Math.max(...xs) + 8 * s, mid = at([0, 0, device.height / 2])[1];
+    g.font = `${11 * s}px ui-monospace,monospace`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    pts.sort((m, n) => m[2][1] - n[2][1]).forEach(([t, col, q], i) => { const ly = mid + (i - (pts.length - 1) / 2) * 17 * s, w = g.measureText(t).width, tx = left ? lx - w - 5 * s : Math.min(lx, st.W - w - 8 * s); line([q, [left ? lx : tx, ly]], col, .9);
+      g.fillStyle = 'rgba(12,18,20,.76)'; g.fillRect(tx, ly - 7.5 * s, w + 5 * s, 15 * s); g.fillStyle = col; g.fillText(t, tx + 2.5 * s, ly); });
+    g.restore();
   }
 
   // Names for the open puck's parts (the mesh is hand-render's openPuck), the case as an outline where the cover was,
   // and a thin line from the magnetometer to A, where this view's simulation puts the sensor.
   function puckInside(g, pr, site, puck = null) {
+    if (st.device) return deviceInside(g, pr, site, puck, st.device);
     const s = st.dpr, e = prototypeEnvelope(site, puck), [x, y, z0] = e.center, K = PUCK_V21, C = Math.cos((puck?.spin ?? 0) * Math.PI / 180), Q = Math.sin((puck?.spin ?? 0) * Math.PI / 180), at = (p, h) => pr(seated(puck, [x + C * p[0] - Q * p[1], y + Q * p[0] + C * p[1], z0 + h]));
     const rim = (R, h) => { const o = []; for (let k = 0; k <= 48; k++) o.push(at([R * Math.cos(k / 48 * TAU), R * Math.sin(k / 48 * TAU)], h)); return o; };
     const line = (o, col, w, dash = []) => { g.beginPath(); o.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = col; g.lineWidth = w * s; g.setLineDash(dash.map((v) => v * s)); g.stroke(); g.setLineDash([]); };
@@ -740,6 +757,12 @@ export function createStage(canvas, overlay, { preview = false } = {}) {
     attitude({ truth: t = null, estimate: e = null, label = '', note = '' } = {}) { st.att = { truth: t, estimate: e, label, note }; st.dirty = true; },
     /** the world frame: each hand at its own attitude, the camera orbiting the world (up stays up) */
     world(on) { st.world = on; api.view('home'); st.dirty = true; },
+    /** a housing and board from files (device-model.mjs compose), or null for the drawn puck */
+    device(d) {
+      st.device = d; const room = 1400000 + (d ? Math.max(d.open.length, d.closed?.length ?? 0) : 0);
+      if (truth.data.length < room) { truth.data = new Float32Array(room); truth.surface = new Float32Array(room / 10 * 4); }
+      upload(truth, truth.plant, false); st.dirty = true;
+    },
     hardware(on) { st.hardware = on; const t = truth.plant, e = est.plant; upload(truth, t, false); upload(est, e, true); st.dirty = true; },
     insets(i) { const s = st.dpr; st.insets = { top: i.top * s, right: i.right * s, bottom: i.bottom * s, left: i.left * s, strip: (i.strip ?? 0) * s }; st.dirty = true; },
     view(name) {
