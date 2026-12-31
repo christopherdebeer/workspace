@@ -2,6 +2,10 @@
 Created: 2026-12-12. Last updated: 2026-12-31.
 Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
 
+[Palm motion](/simcap/a/2026-12-31-palm-motion.md) · [Surface and motion checks](/simcap/a/2026-12-31-palm-motion.json). The thumb web, palm mounds and finger pads now move with the grip. [Inspect a bare cupped hand](/simcap?view=single&pose=cup&compare=truth&bare=1).
+
+**31 December 2026 · Display geometry.** [Artec hand surface fit](/simcap/a/2026-12-31-artec-fit.md) · [44-pose checks](/simcap/a/2026-12-31-artec-fit.json). The joined hand now uses measured palm relief, finger profiles and thumb depth. The sensing model is unchanged.
+
 **31 December 2026 · Hardware comparison.** [Rev 3A dual-magnetometer puck](/simcap/a/2026-12-31-hardware-rev3a.md) is an unbuilt coin-cell alternative to R2B. The [paired range study](/simcap/a/2026-12-31-hardware-rev3a.json) supports testing both mount positions. Compare A alone with A+B on identical held-out movements before choosing a mount. The single-sensor goal and existing tracking scores stand.
 
 ## North star

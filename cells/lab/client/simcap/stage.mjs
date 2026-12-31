@@ -126,23 +126,32 @@ void main(){
     vec3 shc=vec3(.10,.054,.037)+(1.-vec3(.10,.054,.037))*pow(vec3(sh),vec3(.64,.94,1.1));
     vec3 diff=KEY*dk*dk*shc+FILL*clamp((nf+.3)/1.3,0.,1.)*ao+hemi*.55;
     // (the rim light through the thin parts: fingers glow, the palm barely)
-    float thin=M<.5?1.:.3, t=pow(clamp(dot(v,-normalize(rL+n*.45)),0.,1.),3.5)*thin*(.35+.65*ao);
+    bool thumbBase=M<.5 && S.z< -90.;
+    float thin=M<.5 && !thumbBase?1.:.3, t=pow(clamp(dot(v,-normalize(rL+n*.45)),0.,1.),3.5)*thin*(.35+.65*ao);
     vec3 trans=RIM*vec3(1.,.28,.12)*t*.7;
-    float volar=M<.5?smoothstep(-.08,.75,S.w):smoothstep(.04,.78,N.z);
+    float volar=M<.5 && !thumbBase?smoothstep(-.08,.75,S.w):smoothstep(.04,.78,N.z);
     // Softer light across thick palmar skin and the thumb web.
     vec3 scatter=vec3(.34,.295,.26)*(.48+.52*ao);
     col=alb*(mix(diff,diff*.73+scatter,volar)+trans*.53)*(.42+.58*ao);
     // The palm has thick, matte stratum corneum. Dorsal skin carries a narrower oil highlight.
-    float palm=M>4.5?smoothstep(-.2,.7,N.z):.38;
+    float palm=M>4.5 || thumbBase?smoothstep(-.2,.7,N.z):.38;
     float rough=mix(.47,.58,palm);
     float spec=.72*ggx(n,v,kL,rough,.029)+.28*ggx(n,v,kL,.73,.025);
     // Adjacent fingers screen the studio rim in the shallow web folds.
     vec3 gap=(P.x-vec3(-.015,.003,.020))/.005;
     vec3 height=(P.y-vec3(.075,.079,.070))/.012;
     float screen=clamp(dot(exp(-gap*gap-height*height),vec3(1.)),0.,1.)*(1.-smoothstep(-.002,.004,P.z));
+    if(thumbBase)screen=max(screen,.94*smoothstep(-130.,-107.,S.z));
     col+=KEY*spec*sh+RIM*.8*ggx(n,v,rL,.5,.028)*ao*(1.-.90*screen);
     col+=env(reflect(-v,n),.3)*(.028+.972*pow(1.-nv,5.))*.22*ao*(1.-.84*screen);
-    if(M<.5 && lite<.5){
+    if(thumbBase && lite<.5){
+      // The thenar fold stays with the web, deepening in opposition.
+      float d=-S.z-100.-2.5+.0028*(S.y-12.)*(S.y-12.)+.29*sin(.61*S.y)+.12*sin(1.4*S.y);
+      float fold=bell(d/.53)+.38*bell((d-1.9+.027*S.y)/.44);
+      float arc=S.w*bell((S.y-13.)/22.);
+      float wrinkles=skinPatch(mirrorTile(S.xy*vec2(.065,.086)),vec2(1.,1.));
+      col*=1.+.27*wrinkles+.18*(vnoise(P*232.)-.5)+arc*(.17*bell((d-.8)/.57)-.41*fold-.16*bell(d/2.8));
+    }else if(M<.5 && lite<.5){
       float x=S.x, j=S.z+.031*x*x+.22*sin(x*1.1+S.y*.2)+.12*sin(x*3.3);
       float back=smoothstep(.07,.84,-S.w);
       vec2 uv=vec2(.5+S.x/15.,.49+(S.z+.025*S.x*S.x)/17.);
@@ -182,6 +191,7 @@ void main(){
     }
     if(lite<.5){
       vec2 st=M<.5?S.xy:P.xy*1000.;
+      if(thumbBase)st+=vec2(.31,-.24)*S.z;
       float grain=skinPatch(mirrorTile(st*.37+vec2(.35,.1)),vec2(0.,1.));
       float pores=speck(floor(st*5.))*(1.-smoothstep(.00012,.00045,pix));
       col*=1.+.47*grain+.139*pores;
