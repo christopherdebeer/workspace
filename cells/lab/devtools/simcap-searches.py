@@ -13,7 +13,7 @@ def tasks(job): return [(r, k) for r in job['runs'] for k in range(*r['sessions'
 def run(job, r, k, out):
     at = os.path.join(out, f"{r['name']}.{k:02d}.json"); t0 = time.time()
     if os.path.exists(at): return
-    try: p = subprocess.run([sys.executable, '-W', 'ignore', f"{HERE}/{SCRIPTS[r['script']]}", at + '.part', *r['args'].split(), str(k), str(k + 1), *r.get('then', '').split()], timeout=60 * job['minutes'], capture_output=True, text=True, env={**os.environ, 'OMP_NUM_THREADS': '1', **{a: json.dumps(v) for a, v in r.get('env', {}).items()}}); said = (p.stdout + p.stderr[-1500 * bool(p.returncode):]).strip()
+    try: p = subprocess.run([sys.executable, '-W', 'ignore', f"{HERE}/{SCRIPTS[r['script']]}", at + '.part', *r['args'].split(), str(k), str(k + 1), *r.get('then', '').split()], timeout=60 * job['minutes'], capture_output=True, text=True, env={**os.environ, 'OMP_NUM_THREADS': '1', **{a: v if isinstance(v, str) else json.dumps(v) for a, v in r.get('env', {}).items()}}); said = (p.stdout + p.stderr[-1500 * bool(p.returncode):]).strip()
     except subprocess.TimeoutExpired: json.dump(dict(late=True, sessions=[dict(session=k, late=True, seconds=60 * job['minutes'])]), open(at + '.part', 'w')); said = f'{k} late'
     if os.path.exists(at + '.part'): os.replace(at + '.part', at)
     print(r['name'], said, f'({time.time() - t0:.0f} s in all)', flush=True)

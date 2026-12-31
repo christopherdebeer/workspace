@@ -2,6 +2,8 @@
 
 **The goal: one sensor, the full hand** (the owner, 27 December). Magnets on the fingers, one magnetometer in the palm: can a model read the hand? Everything below is simulated unless it says recorded. Error is in finger flexion, 0 open to 1 closed; always guessing the average hand scores .27.
 
+[Rev 3A dual-magnetometer puck](/simcap/a/2026-12-31-hardware-rev3a.md) · [KiCad](/simcap/a/SIMCAP-R3A-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R3A-schematic.pdf). The 29 mm board pairs the Puck.js v2.1 sensor with a second magnetometer. In simulation a 5 mm move towards the wrist reduced both clipping and little-finger sensitivity. Keep both mounts adjustable for testing. The board is unbuilt.
+
 [R2B wearable board](/simcap/a/2026-12-30-hardware-rev2b.md) · [KiCad](/simcap/a/SIMCAP-R2B-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R2B-schematic.pdf). The 24.5 mm sensor pair and five simulated mounting positions are documented with the fabrication checks. Bench validation is pending.
 
 **Hardware comparison · 30 December.** [Rev 1 hardware](/simcap/a/2026-12-30-hardware-rev1.md) puts two magnetometers on one board so we can test A alone and A+B on identical movements. The design passed KiCad checks. Physical accuracy remains unmeasured. [Assembly review](/simcap/a/SIMCAP-R1-Review.pdf) · [KiCad project](/simcap/a/SIMCAP-R1-KiCad.zip)

@@ -1,6 +1,8 @@
 # SIMCAP research programme
-Created: 2026-12-12. Last updated: 2026-12-23.
+Created: 2026-12-12. Last updated: 2026-12-31.
 Status: ACTIVE / virtual research. Owner direction: investigate simulation first; original SIMCAP development stalled due to calibration, iteration friction and WebBLE. No physical firmware changes authorized by this programme.
+
+**31 December 2026 · Hardware comparison.** [Rev 3A dual-magnetometer puck](/simcap/a/2026-12-31-hardware-rev3a.md) is an unbuilt coin-cell alternative to R2B. The [paired range study](/simcap/a/2026-12-31-hardware-rev3a.json) supports testing both mount positions. Compare A alone with A+B on identical held-out movements before choosing a mount. The single-sensor goal and existing tracking scores stand.
 
 ## North star
 Establish what hand state is observable with minimal active sensing and passive markers, design sensing geometry and estimation jointly, and reduce time from hypothesis to reproducible evidence. Preserve uncertainty and failure cases. Build a scientific instrument, not a demo that only works under its own assumptions.

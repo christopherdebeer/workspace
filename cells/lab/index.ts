@@ -68,8 +68,8 @@ interface Entry { e: Experiment; assets: string; files: Set<string>; page: { pat
 function assetBytes(id: string, name: string): Buffer {
   const file = here(`static/${id}/${name}`);
   if (name.endsWith('.json') && !existsSync(file)) return gunzipSync(readFileSync(file + '.gz'));
-  // The project is stored as base64 to allow chunked source writes. Hash and serve the decoded ZIP.
-  if (id === 'simcap' && name === 'SIMCAP-R1-KiCad.zip' && !existsSync(file)) return Buffer.from(readFileSync(file + '.b64', 'ascii'), 'base64');
+  // The R1 and R3A projects are stored as base64 to allow chunked source writes. Hash and serve the decoded ZIP.
+  if (id === 'simcap' && (name === 'SIMCAP-R1-KiCad.zip' || name === 'SIMCAP-R3A-KiCad.zip') && !existsSync(file)) return Buffer.from(readFileSync(file + '.b64', 'ascii'), 'base64');
   return readFileSync(file);
 }
 /** What this deploy publishes rather than packages (publish.json → the platform copies those source files into the
@@ -105,7 +105,7 @@ function entry(id: string): Entry | null {
     for (const f of pub) files.add(f);
     assets = `/~/${prefix}`;
   } else if (existsSync(dir)) {
-    const names = [...new Set(readdirSync(dir).map(f => id === 'simcap' && f === 'SIMCAP-R1-KiCad.zip.b64' ? f.slice(0, -4) : f.endsWith('.json.gz') ? f.slice(0, -3) : f).filter(f => typeOf(f)))].sort();
+    const names = [...new Set(readdirSync(dir).map(f => id === 'simcap' && (f === 'SIMCAP-R1-KiCad.zip.b64' || f === 'SIMCAP-R3A-KiCad.zip.b64') ? f.slice(0, -4) : f.endsWith('.json.gz') ? f.slice(0, -3) : f).filter(f => typeOf(f)))].sort();
     const h = createHash('sha256');
     for (const f of names) { h.update(assetBytes(id, f)); files.add(f); }
     assets = `/~/a/${e.id}/${h.digest('hex').slice(0, 16)}/`;

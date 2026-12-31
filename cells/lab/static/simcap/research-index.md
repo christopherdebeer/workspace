@@ -1,5 +1,7 @@
 # SIMCAP — research archive
-Created: 2026-12-12. Last updated: 2026-12-30.
+Created: 2026-12-12. Last updated: 2026-12-31.
+
+[Rev 3A dual-magnetometer puck](/simcap/a/2026-12-31-hardware-rev3a.md) · [KiCad](/simcap/a/SIMCAP-R3A-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R3A-schematic.pdf) · [Raw range results](/simcap/a/2026-12-31-hardware-rev3a.json). Routed 29 mm coin-cell design with MMC5603NJ and LIS2MDL. KiCad checks, mock tests and a 20,000-pose simulation are archived. Bench validation is pending.
 
 [R2B wearable board](/simcap/a/2026-12-30-hardware-rev2b.md) · [KiCad](/simcap/a/SIMCAP-R2B-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R2B-schematic.pdf). The 24.5 mm sensor pair and five simulated mounting positions are documented with the fabrication checks. Bench validation is pending.
 
