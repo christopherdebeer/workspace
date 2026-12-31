@@ -1,23 +1,166 @@
 {
- "name": "practice-2",
- "minutes": 60,
+ "name": "practice-3",
+ "minutes": 90,
  "machines": 15,
  "runs": [
   {
-   "name": "try2-linked-made-plain",
+   "name": "test-today-constant-told",
    "script": "moving",
-   "args": "linked made 8200",
+   "args": "today constant 9500",
    "sessions": [
-    0,
-    24
+    1,
+    2
    ],
-   "then": "400000 told",
+   "then": "told",
    "env": {
     "KNOBS": {}
    }
   },
   {
-   "name": "try2-linked-made-jump05",
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    3,
+    4
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    5,
+    6
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    8,
+    9
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    9,
+    10
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    10,
+    11
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    15,
+    16
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    16,
+    17
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    17,
+    18
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "test-today-constant-told",
+   "script": "moving",
+   "args": "today constant 9500",
+   "sessions": [
+    23,
+    24
+   ],
+   "then": "told",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "try3-today-together-cold",
+   "script": "moving",
+   "args": "today together 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "try3-today-together-warm",
+   "script": "moving",
+   "args": "today together 8200",
+   "sessions": [
+    0,
+    12
+   ],
+   "then": "warm",
+   "env": {
+    "KNOBS": {}
+   }
+  },
+  {
+   "name": "try3-linked-made-still05",
    "script": "moving",
    "args": "linked made 8200",
    "sessions": [
@@ -27,158 +170,73 @@
    "then": "400000 told",
    "env": {
     "KNOBS": {
+     "still": 0.05
+    }
+   }
+  },
+  {
+   "name": "try3-linked-made-still12",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "still": 0.12
+    }
+   }
+  },
+  {
+   "name": "try3-linked-made-still20",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "still": 0.2
+    }
+   }
+  },
+  {
+   "name": "try3-linked-made-still08",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "still": 0.08
+    }
+   }
+  },
+  {
+   "name": "try3-linked-made-still08-jump05",
+   "script": "moving",
+   "args": "linked made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "400000 told",
+   "env": {
+    "KNOBS": {
+     "still": 0.08,
      "jump": 0.05
     }
    }
   },
   {
-   "name": "try2-linked-made-jump5",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "jump": 0.5
-    }
-   }
-  },
-  {
-   "name": "try2-linked-made-fit",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "paces": [
-      0.32,
-      1.5,
-      10.0
-     ],
-     "coast": 0.5,
-     "push": 0.12,
-     "still": 0.019,
-     "on": 1.6,
-     "off": 2.5,
-     "swap": 0.5
-    }
-   }
-  },
-  {
-   "name": "try2-linked-made-fit-jump05",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "paces": [
-      0.32,
-      1.5,
-      10.0
-     ],
-     "coast": 0.5,
-     "push": 0.12,
-     "still": 0.019,
-     "on": 1.6,
-     "off": 2.5,
-     "swap": 0.5,
-     "jump": 0.05
-    }
-   }
-  },
-  {
-   "name": "try2-linked-made-fit-jump5",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "paces": [
-      0.32,
-      1.5,
-      10.0
-     ],
-     "coast": 0.5,
-     "push": 0.12,
-     "still": 0.019,
-     "on": 1.6,
-     "off": 2.5,
-     "swap": 0.5,
-     "jump": 0.5
-    }
-   }
-  },
-  {
-   "name": "try2-linked-made-fit-jump05-few002",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "paces": [
-      0.32,
-      1.5,
-      10.0
-     ],
-     "coast": 0.5,
-     "push": 0.12,
-     "still": 0.019,
-     "on": 1.6,
-     "off": 2.5,
-     "swap": 0.5,
-     "jump": 0.05,
-     "few": 0.002
-    }
-   }
-  },
-  {
-   "name": "try2-linked-made-fit-jump05-few05",
-   "script": "moving",
-   "args": "linked made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "paces": [
-      0.32,
-      1.5,
-      10.0
-     ],
-     "coast": 0.5,
-     "push": 0.12,
-     "still": 0.019,
-     "on": 1.6,
-     "off": 2.5,
-     "swap": 0.5,
-     "jump": 0.05,
-     "few": 0.05
-    }
-   }
-  },
-  {
-   "name": "try2-smooth-together-jump05",
+   "name": "try3-smooth-together-still08",
    "script": "moving",
    "args": "smooth together 8200",
    "sessions": [
@@ -188,38 +246,12 @@
    "then": "400000 told",
    "env": {
     "KNOBS": {
-     "jump": 0.05
+     "still": 0.08
     }
    }
   },
   {
-   "name": "try2-smooth-together-fit-jump05",
-   "script": "moving",
-   "args": "smooth together 8200",
-   "sessions": [
-    0,
-    12
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "paces": [
-      0.32,
-      1.5,
-      10.0
-     ],
-     "coast": 0.5,
-     "push": 0.12,
-     "still": 0.019,
-     "on": 1.6,
-     "off": 2.5,
-     "swap": 0.5,
-     "jump": 0.05
-    }
-   }
-  },
-  {
-   "name": "try2-smooth-constant-jump05",
+   "name": "try3-smooth-constant-still08",
    "script": "moving",
    "args": "smooth constant 8200",
    "sessions": [
@@ -229,33 +261,7 @@
    "then": "400000 told",
    "env": {
     "KNOBS": {
-     "jump": 0.05
-    }
-   }
-  },
-  {
-   "name": "try2-smooth-constant-fit-jump05",
-   "script": "moving",
-   "args": "smooth constant 8200",
-   "sessions": [
-    0,
-    12
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "paces": [
-      0.32,
-      1.5,
-      10.0
-     ],
-     "coast": 0.5,
-     "push": 0.12,
-     "still": 0.019,
-     "on": 1.6,
-     "off": 2.5,
-     "swap": 0.5,
-     "jump": 0.05
+     "still": 0.08
     }
    }
   }

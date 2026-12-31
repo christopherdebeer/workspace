@@ -1,10 +1,11 @@
 """How much does one sensor lean on knowing how fingers move? (30 December 2026; the rule is step 5 of static/simcap/2026-12-29-ladder-v1.md). No network, no training.
 
-  python3 devtools/simcap-ladder-moving.py OUT.json today|smooth|linked strokes|together|constant|made|people PEOPLE FIRST LAST [told] [two] [KEPT]
+  python3 devtools/simcap-ladder-moving.py OUT.json today|smooth|linked strokes|together|constant|made|people PEOPLE FIRST LAST [KEPT] [told] [two] [warm]
 
 The world is simcap-ladder-worlds.py's with rings, Earth and wrist; what changes is how the fingers move, and what the search expects of that. PEOPLE is the seed the wearers are drawn with.
 today: simcap-ladder-find.py's search as it is, which expects strokes and rests. smooth: thousands of possible hands, each finger of which moves smoothly, may rest and stays between open and closed; told the fit only.
-linked: the same, and knows which fingers tend to go together, from simcap_life.py's made-up movement. made: that movement, to practise on. people: recorded movement, from the folder in RECORDED (never in this repository);
+linked: the same, and knows which fingers tend to go together, from simcap_life.py's made-up movement. warm: a session of one-finger strokes comes first, and what today's search learns of the fit from it is where it starts from (it is never told).
+made: that movement, to practise on. people: recorded movement, from the folder in RECORDED (never in this repository);
 what is written out then holds scores only.
 """
 import ctypes, importlib.util, json, math, os, shutil, subprocess, sys, tempfile, time
@@ -39,12 +40,12 @@ def people(k, T):
 def move(kind, k, seed, T=500):
     g = torch.Generator().manual_seed(seed); return people(k, T) if kind == 'people' else D.moves(1, T, range(5), g)[0] if kind == 'strokes' else dict(together=together, constant=constant, made=made)[kind](T, g)
 
-def sessions(kind, seed, first, last, sensors=1, T=500, n=24, noise=.5):
-    """session by session: bends, readings [T,3 a sensor], gyro, the fit's tables. Wearers as simcap-ladder-worlds.py draws them"""
-    w = F.worn(W.numbers(n, seed), 1., torch.float32); w['nail'] = False; tab, mid = F.felt(w, sensors); field, rate = W.rooms(n, seed + 1, T)
+def sessions(kind, seed, first, last, sensors=1, T=500, n=24, noise=.5, take=0):
+    """session by session: bends, readings [T,3 a sensor], gyro, the fit's tables. Wearers as simcap-ladder-worlds.py draws them. take: another session of the same wearers, with a room and a movement of its own"""
+    w = F.worn(W.numbers(n, seed), 1., torch.float32); w['nail'] = False; tab, mid = F.felt(w, sensors); field, rate = W.rooms(n, seed + 1 + 100003 * take, T)
     for k in range(first, last):
-        b = move(kind, k, 10 * seed + k, T); t, m = F.C_.table(tab[k], mid[k]); z = D.added(t, m, b, sensors).permute(1, 0, 2).flatten(1); turn = w['D'][k].double()
-        yield k, b, z.double() + (field[k] @ turn.T).repeat(1, sensors) + noise * torch.randn(z.shape, generator=torch.Generator().manual_seed(10 * seed + k + 5)).double(), rate[k] @ turn.T, (tab[k], mid[k])
+        b = move(kind, k, 10 * seed + k + 1000003 * take, T); t, m = F.C_.table(tab[k], mid[k]); z = D.added(t, m, b, sensors).permute(1, 0, 2).flatten(1); turn = w['D'][k].double()
+        yield k, b, z.double() + (field[k] @ turn.T).repeat(1, sensors) + noise * torch.randn(z.shape, generator=torch.Generator().manual_seed(10 * seed + k + 5 + 1000003 * take)).double(), rate[k] @ turn.T, (tab[k], mid[k])
 
 # ---- the search that expects no more than smooth movement, told the fit ----
 # Each possible hand is a place for every finger, whether each rests or moves, and what is then left to know, which is a Gaussian: the fingers' speeds and pushes, the room's field and the gyro's error (16 numbers).
@@ -78,19 +79,30 @@ def answer(x, c, w, g):
     if c is not None: k = torch.as_tensor(np.nan_to_num(c))[i]; b = b + (torch.linalg.cholesky_ex((k + k.transpose(1, 2)) / 2 + 1e-9 * torch.eye(5).double())[0].nan_to_num(0.) @ torch.randn(400, 5, 1, generator=g).double())[..., 0]
     b = b.clamp(0, 1).float(); near = ((b[:300, None] - b[None]).abs() < .2).all(-1).float().mean(1); k = int(near.argmax()); return b[k], float(near[k])
 
-def one(search, kind, seed, k, told, sensors, kept, every=5, **knobs):
-    k, b, z, gyro, tables = next(sessions(kind, seed, k, k + 1, sensors)); t0 = time.time(); g = torch.Generator().manual_seed(10 * seed + k); foreseen = None
+def warm_up(seed, k, sensors=1, kept=60, wider=100.):
+    """20 seconds of one-finger strokes, read by today's search, which nobody tells the fit: the 55 numbers it ends with, how unsure they are [55,55], and how well it read the strokes. It is far too sure of the fit it finds, about ten times
+    going by practice wearers 8200 0 to 3; wider makes up for that"""
+    k, b, z, gyro, _ = next(sessions('strokes', seed, k, k + 1, sensors, take=1)); x, c, w, u, e = F.follow(z, sensors, 1., kept, None, 10 * seed + k, every=5, gyro=gyro); mean, C = F.learned(); v = w[-1] / w[-1].sum(); mean = v @ u[-1]; d = u[-1] - mean
+    g = torch.Generator().manual_seed(k); right = ''.join(str(int(((answer(x[j], c[j], w[j], g)[0] - b[5 * j + 4]).abs() < .2).all())) for j in range(len(x))); return mean, wider * (C + (v[:, None] * d).T @ d), right
+
+def one(search, kind, seed, k, told, sensors, kept, every=5, warm=False, **knobs):
+    t0 = time.time(); first = strokes = None
+    if warm:
+        try: *first, strokes = warm_up(seed, k, sensors)
+        except AssertionError: pass                                                              # it broke down: the free movement starts from nothing
+    k, b, z, gyro, tables = next(sessions(kind, seed, k, k + 1, sensors)); g = torch.Generator().manual_seed(10 * seed + k); foreseen = None
     if search == 'today':
-        try: x, c, w, _, e = F.follow(z, sensors, 1., kept or 60, tables if told else None, 10 * seed + k, every=every, gyro=gyro, **knobs); foreseen = float(e[-1, 0]); said = [answer(x[j], c[j], w[j], g) for j in range(len(x))]
+        try: x, c, w, _, e = F.follow(z, sensors, 1., kept or 60, tables if told else None, 10 * seed + k, first, every=every, gyro=gyro, **knobs); foreseen = float(e[-1, 0]); said = [answer(x[j], c[j], w[j], g) for j in range(len(x))]
         except AssertionError: said = None                                                       # it broke down
     else: assert told; X, foreseen = glide(z, *tables, gyro, 10 * seed + k, kept or 100000, every, linked() if search == 'linked' else None, **knobs); said = [answer(v, None, np.ones(len(v)), g) for v in X]
     at = torch.arange(every - 1, len(b), every); speed = torch.zeros_like(b); speed[1:] = (b[1:] - b[:-1]).abs() * HZ; r = dict(session=k, seconds=round(time.time() - t0), foreseen=foreseen and round(foreseen), broke=said is None, moving=[int(v) for v in (speed[at] > .25).sum(1)])
     h = torch.stack([v[0] for v in said]) if said else torch.full((len(at), 5), 9.); off = (h - b[at]).abs(); r |= dict(right=''.join(str(int(v)) for v in (off < .2).all(1)), closer=''.join(str(int(v)) for v in (off < .1).all(1)), each=[''.join(str(int(v)) for v in (off[:, f] < .2)) for f in range(5)], sure=[round(v[1], 2) for v in said] if said else [0] * len(at), error=[round(float(v), 3) for v in off.mean(0)])
+    if warm: r['strokes'] = strokes
     if kind != 'people' and said: r['said'] = [[round(float(v), 3) for v in q] for q in h]
     return r
 
 if __name__ == '__main__':
-    torch.set_num_threads(1); a = sys.argv[1:]; told, two = 'told' in a, 'two' in a; a = [v for v in a if v not in ('told', 'two')]; out, search, kind = a[:3]; seed, first, last = map(int, a[3:6]); kept = int(a[6]) if len(a) > 6 else 0; knobs = json.loads(os.environ.get('KNOBS', '{}')); res = []
+    torch.set_num_threads(1); a = sys.argv[1:]; told, two, warm = 'told' in a, 'two' in a, 'warm' in a; a = [v for v in a if v not in ('told', 'two', 'warm')]; out, search, kind = a[:3]; seed, first, last = map(int, a[3:6]); kept = int(a[6]) if len(a) > 6 else 0; knobs = json.loads(os.environ.get('KNOBS', '{}')); res = []
     for k in range(first, last):
-        res.append(one(search, kind, seed, k, told, 2 if two else 1, kept, **knobs)); r = res[-1]['right']; print(search, kind, k, r[4::5], 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean([[int(c) for c in v['right'][54::5]] for v in res])) * 100, 1), flush=True)
-        json.dump(dict(search=search, moves=kind, people=seed, told=told, sensors=2 if two else 1, kept=kept, knobs=knobs, every=5, sessions=res), open(out, 'w'))
+        res.append(one(search, kind, seed, k, told, 2 if two else 1, kept, warm=warm, **knobs)); r = res[-1]['right']; print(search, kind, k, r[4::5], 'foreseen', res[-1]['foreseen'], res[-1]['seconds'], 's; so far', round(float(np.mean([[int(c) for c in v['right'][54::5]] for v in res])) * 100, 1), flush=True)
+        json.dump(dict(search=search, moves=kind, people=seed, told=told, **(dict(warm=True) if warm else {}), sensors=2 if two else 1, kept=kept, knobs=knobs, every=5, sessions=res), open(out, 'w'))

@@ -196,7 +196,9 @@ static double done(double D, double o, double lam, int since, double g[4]) { dou
 // One account of the session so far: which finger set off when, and with which set-up. sh and st are where the straight lines are drawn; x, C what is then known now, after the last reading;
 // xc, Cc, curc, ec what was known before reading c, so that only the readings since need going over again
 struct Story { int ns[5]; Stroke st[5][MOST]; double sh[P]; int c, curc[5]; double xc[S], Cc[S][S], ec; double x[S], C[S][S], e, odd, amiss; };       // odd, amiss: how much it misses the last 6 readings, and the last 60, by (about .7 if it is right)
-static void afresh(Story &a, const double *mean, const double *cov, int free) { a.c = 0; a.ec = 0; std::fill(a.curc, a.curc + 5, -1); std::memset(a.xc, 0, sizeof a.xc); std::memset(a.Cc, 0, sizeof a.Cc); for (int k = 0; k < 5; k++) a.Cc[k][k] = REST2; for (int k = 0; k < free; k++) { a.xc[MV + k] = mean[k]; a.Cc[MV + k][MV + k] = cov[k]; } }
+// what an earlier session taught about the set-up, and how sure of it (all 55 numbers together), if there was one
+static double TAUGHT[P][P], LAST[P], LASTC[P][P]; static bool taught_ = false;
+static void afresh(Story &a, const double *mean, const double *cov, int free) { a.c = 0; a.ec = 0; std::fill(a.curc, a.curc + 5, -1); std::memset(a.xc, 0, sizeof a.xc); std::memset(a.Cc, 0, sizeof a.Cc); for (int k = 0; k < 5; k++) a.Cc[k][k] = REST2; for (int k = 0; k < free; k++) { a.xc[MV + k] = mean[k]; a.Cc[MV + k][MV + k] = cov[k]; } if (taught_ && free == P) for (int i = ROOM; i < P; i++) for (int j = ROOM; j < P; j++) a.Cc[MV + i][MV + j] = TAUGHT[i][j]; }
 
 struct Line { double r[6], off[6], H[6][S]; };                         // the reading at some point, and how it changes
 static void line(Place &p, const double *x, const int *since, Line &l, const Room *room, int t) {
@@ -348,7 +350,10 @@ extern "C" int follow(const double *z, int T, int m, double spread_, const doubl
     if (loud && t % 25 == 0) std::fprintf(stderr, "%d:%zu:%.0f:%.1f/%.2f:%lds ", t, now.size(), now[0].s, now[0].a->odd, now[0].a->amiss, (long)(std::time(nullptr) - began));
     if (t % every == 0 && t / every > marks) { double all = 0; for (size_t i = 0; i < now.size(); i++) { double *x = out_x + (marks * n + i) * (5 + P); const Story &a = *now[i].a; bends(a, t, x, out_c + (marks * n + i) * 25); std::memcpy(x + 5, a.sh, sizeof a.sh); all += out_w[marks * n + i] = std::exp((now[i].s - now[0].s) * trust); } for (size_t i = 0; i < now.size(); i++) out_w[marks * n + i] /= all; double *q = tell + marks * 4; q[0] = now[0].s; q[1] = now.size(); q[2] = fits; q[3] = now[0].a->odd; marks++; } }
   strokes_.clear(); for (int k = 0; k < 5; k++) for (int j = 0; j < now[0].a->ns[k]; j++) { const Stroke &s = now[0].a->st[k][j]; for (double v : {(double)k, (double)s.at, s.D, s.o, s.lam}) strokes_.push_back(v); }
+  for (int i = 0; i < P; i++) { LAST[i] = now[0].a->x[MV + i]; for (int j = 0; j < P; j++) LASTC[i][j] = now[0].a->C[MV + i][MV + j]; }
   return marks; }
+extern "C" void taught(const double *c) { taught_ = c != nullptr; if (c) std::copy(c, c + P * P, &TAUGHT[0][0]); }
+extern "C" void learned(double *x, double *c) { std::copy(LAST, LAST + P, x); std::copy(&LASTC[0][0], &LASTC[0][0] + P * P, c); }
 
 // one account whose strokes' beginnings are given, fitted to all its readings: for checks. st [count,5]: finger, at, D, o, lam; u [P] both in and out; the bends as they are now, and how unsure, in now [5] and c [25]
 extern "C" double refit(const double *z, int T, int m, double spread_, const double *gyro, double *st, int count, double *u, double *now, double *c, double noise, int times) {

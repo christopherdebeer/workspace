@@ -26,6 +26,11 @@ a = M.answer(np.array([[.5] * 5, [.1] * 5]), np.zeros((2, 5, 5)), np.array([.8, 
 
 ok('where a search broke down, the answer is wrong and not sure', M.answer(np.zeros((2, 5)), None, np.array([np.nan, 1.]), G(2))[1] == 0. and float(M.answer(np.zeros((2, 5)), None, np.array([np.nan, 1.]), G(2))[0].min()) > 1)
 
+# another session of the same wearer: the fit is the same, the movement, the room and the noise are not
+s0, s1 = [next(M.sessions('strokes', 41, 2, 3, T=100, take=k)) for k in (0, 1)]; ok('another take is the same wearer, moving anew', torch.equal(s0[4][0], s1[4][0]) and not torch.equal(s0[1], s1[1]) and not torch.allclose(s0[3], s1[3]))
+# a fit taught beforehand: almost sure of the right one, the search foresees the readings better than from nothing, if not as well as when told, when it need not allow for where the thumb rests; and it says how unsure it is of all 55 numbers together
+u = M.W.numbers(24, 41)[2].double().numpy(); told, taught, cold = [M.F.follow(s0[2], 1, 1., 20, *a, every=25, gyro=s0[3])[4][-1, 0] for a in ((s0[4], 1), (None, 1, (u, np.eye(55) * 1e-6)), (None, 1))]; x, c = M.F.learned(); ok('a fit taught beforehand is used, and forgotten by the next session', cold + 20 < taught < told and x.shape == (55,) and c.shape == (55, 55) and np.linalg.eigvalsh((c + c.T) / 2).min() > -1e-6, (told, taught, cold))
+
 # recorded people: nothing of the recording is written out
 with tempfile.TemporaryDirectory() as d:
     torch.save(dict(bends=torch.rand(64, 750, 5)), f'{d}/daily.pt'); torch.save(dict(bends=torch.rand(60, 750, 5)), f'{d}/new.pt'); json.dump({'judge-daily': [k // 4 for k in range(32)], 'judge-new': [9 + k // 6 for k in range(30)]}, open(f'{d}/who.json', 'w')); os.environ['RECORDED'] = d

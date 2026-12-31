@@ -62,10 +62,17 @@ def reading(b, u, sensors, spread=1., soft=.7e-4, nail=False):
     m = 3 * sensors; r, off, Hb, Hs = np.zeros(m), np.zeros(m), np.zeros((m, 5)), np.zeros((m, ROOM + P)); b, u = arr(b), np.concatenate([np.zeros(ROOM), arr(u)]); fast().worn(int(nail)); fast().felt(ptr(b), ptr(u), m, ctypes.c_double(spread), None, None, ptr(r), ptr(Hb), ptr(Hs), ptr(off), ctypes.c_double(soft)); return r, Hb, Hs[:, ROOM:], off ** .5
 
 def follow(z, sensors, spread=1., kept=60, told=None, seed=1, first=None, every=25, gyro=None, nail=False, **ways):
-    """z [T,3 a sensor]: every second the possible hands' bends [marks,kept,5], how unsure each is [marks,kept,5,5], their weights, their set-ups, and how well all readings so far were foreseen (log). gyro [T,3], deg/s in the puck's axes: there is an Earth field to be found"""
-    q = {**WAYS, **ways}; z = arr(z); T, m = z.shape; M = T // every; x, c, w, e = np.zeros((M, kept, 5 + ROOM + P)), np.zeros((M, kept, 5, 5)), np.zeros((M, kept)), np.zeros((M, 4)); mean, cov = first or (np.zeros(P), np.ones(P)); t, d = [arr(v) for v in told] if told else (None, None)
+    """z [T,3 a sensor]: every second the possible hands' bends [marks,kept,5], how unsure each is [marks,kept,5,5], their weights, their set-ups, and how well all readings so far were foreseen (log). gyro [T,3], deg/s in the puck's axes: there is an Earth field to be found. first: what is known of the fit beforehand, its
+    mean [55] and how unsure each number is [55], or all of them together [55,55] when an earlier session taught it"""
+    q = {**WAYS, **ways}; z = arr(z); T, m = z.shape; M = T // every; x, c, w, e = np.zeros((M, kept, 5 + ROOM + P)), np.zeros((M, kept, 5, 5)), np.zeros((M, kept)), np.zeros((M, 4)); mean, cov = first or (np.zeros(P), np.ones(P)); cov = arr(cov); full = None
+    if cov.ndim == 2: full = np.eye(ROOM + P); full[ROOM:, ROOM:] = cov; cov = np.diag(cov).copy(); q['starts'] = 1                                       # taught by an earlier session
+    fast().taught(ptr(full)); t, d = [arr(v) for v in told] if told else (None, None)
     mean, cov, gyro = np.concatenate([np.zeros(ROOM), arr(mean)]), np.concatenate([np.full(ROOM, float(gyro is not None)), arr(cov)]), arr(gyro); fast().worn(int(nail)); n = fast().follow(ptr(z), T, m, ctypes.c_double(spread), ptr(t), ptr(d), ptr(gyro), ptr(mean), ptr(cov), kept, ptr(np.array([q[k] for k in WAYS], float)), seed, every, ptr(x), ptr(c), ptr(w), ptr(e)); assert n == M, 'it broke down'
     return x[..., :5], c, w, x[..., 5 + ROOM:], e
+
+def learned():
+    """what the last session followed taught about the fit, by its best account: the 55 numbers and how unsure it is of them [55,55]"""
+    x, c = np.zeros(ROOM + P), np.zeros((ROOM + P, ROOM + P)); fast().learned(ptr(x), ptr(c)); return x[ROOM:], c[ROOM:, ROOM:]
 
 def answers(b, c, w, truth, g):
     """each mark: is the whole hand right, how sure it is, and each finger. truth [marks,5] only marks the answers"""
