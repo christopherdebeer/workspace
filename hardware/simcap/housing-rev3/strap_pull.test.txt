@@ -1,0 +1,49 @@
+{
+ "title": "Strap pulled hard",
+ "format": "5.163",
+ "target": 2,
+ "body": "base",
+ "inputs": [
+  "base.ramp_x",
+  "base.ramp",
+  "base.strap_w",
+  "base.strap_t",
+  "base.foot_t"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=dxscarq2166136261;axis=z;parts=8t3na,7,0 b3ltf,1,0 kt2is,1,0 kz5jn,1,0 njh0p,1,1 ojxsz,1,0 p1bpw,1,1 qusya,1,1 w0vbu,1,0 x8z7p,1,1 y71o2,7,0;njh0p:contact=-27.5,27.5,-25.5,25.5 -21,21,-21,21 -1.9,9.3,4.1,9.3;p1bpw:contact=-27.5,27.5,-27.5,27.5 -21,21,-10,10 -1.9,9.3,-1.9,1.9;qusya:contact=-27.5,27.5,-18.7,18.8 -21,21,-18.8,18.8 -1.9,9.3,0.3,9.3;x8z7p:contact=-27.5,27.5,-15.4,15.4 -21,21,-15.4,15.4 -1.9,9.3,9.3,9.3;p1bpw:material=Nylon webbing;base.ramp_x @ base.ramp_x:mm1:12.7 @ base.ramp_x=12.7;base.ramp @ base.ramp:deg1:18.5 @ base.ramp=18.5;base.strap_w @ base.strap_w:mm1:20 @ base.strap_w=20;base.strap_t @ base.strap_t:mm1:1.2 @ base.strap_t=1.2;base.foot_t @ base.foot_t:mm1:1.2 @ base.foot_t=1.2;p1bpw:layout=1450,0,0,0,-0.3,54.9,42,11.2;ojxsz:layout=2310,0,72,0,3.6,54.9,42,11.2;#=kiu1al",
+  "touches": "0=1;0:p1bpw=1;1=1;1:p1bpw=1",
+  "strength": "formed=",
+  "answer": "source=dxscarq2166136261;axis=z;solid=4001794154;strength=1815368988;up=[0,0,1];asked=3611685505;seconds=40",
+  "edges": "feq0jq=x -10~10 -10.75~10.75 middle min:-10.75 max:10.75"
+ },
+ "partBox": [
+  [-27.45,-21,-1.9],
+  [27.45,21.01,9.3]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "loadDuration": "10 s",
+ "clamps": [
+  {
+   "name": "Middle of the foot",
+   "faces": [
+    "strap_path flat [0,0,-1] from [-10.75,-10,-1.2] to [10.75,10,-1.2] 0t7z-rmna-100-xeqp-wyh8-@po6x"
+   ],
+   "between": {
+    "x": ["-10 mm","10 mm"]
+   }
+  }
+ ],
+ "forces": [
+  {
+   "name": "Strap over the lip",
+   "faces": [
+    "strap_path flat [0.07,0,1] from [23.79,-10,0.28] to [27.45,10,0.53] 0t7z-s0yb-100-04ec-@upod"
+   ],
+   "force": ["-11 N",0,"-42 N"],
+   "supports": false
+  }
+ ]
+}

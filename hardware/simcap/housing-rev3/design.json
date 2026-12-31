@@ -1,0 +1,28 @@
+{
+ "v": 1,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-24T22:15:00Z"
+ },
+ "title": "Puck palm base",
+ "units": "metric",
+ "couldInjure": true,
+ "risks": [
+  "injury"
+ ],
+ "suggest": [
+  {
+   "title": "Try it",
+   "about": "Hold it on the palm and look inside"
+  },
+  {
+   "title": "Build it",
+   "about": "Order the prints and move the puck over"
+  },
+  {
+   "title": "Second sensor",
+   "about": "See its pocket and where the wires go"
+  }
+ ],
+ "safetyCheck": {"risks":["injury"],"outcome":"done","at":"2026-12-31T23:47:25.423Z"}
+}

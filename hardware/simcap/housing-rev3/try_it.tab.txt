@@ -1,0 +1,1956 @@
+{
+ "title": "Try it",
+ "about": "Curl the fingers over the puck, open it, or see the strap below",
+ "show": "world",
+ "format": "4.163",
+ "physics": 8,
+ "result": "illustrated",
+ "place": "desk",
+ "floor": {
+  "z": "-38 mm"
+ },
+ "design": {
+  "fixed": true,
+  "at": [
+   "5.00 mm",
+   "4.00 mm",
+   "1.1 mm"
+  ],
+  "turn": [
+   0,
+   0,
+   "-11.8 deg"
+  ]
+ },
+ "camera": {
+  "from": [
+   "-34 deg",
+   "34 deg"
+  ],
+  "at": [
+   0,
+   "16 mm",
+   "10 mm"
+  ],
+  "span": "215 mm"
+ },
+ "scenes": [
+  {
+   "title": "On the palm",
+   "duration": "6 s",
+   "expect": [],
+   "inputs": [
+    "base.foot_t <= 1.2 mm",
+    "base.ramp_x = 12.7 mm",
+    "base.strap_w = 20 mm",
+    "base.strap_t <= 1.3 mm",
+    "base.ramp = 18.5 deg"
+   ],
+   "props": {
+    "fingers": {
+     "at": [
+      0,
+      "46 mm",
+      "-11 mm"
+     ],
+     "mass": "120 g",
+     "shapes": [
+      {
+       "ball": "14.7 mm",
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true,
+       "at": [
+        "-31 mm",
+        0,
+        0
+       ]
+      },
+      {
+       "tube": [
+        [
+         "-31 mm",
+         "2.20 mm",
+         "0.00 mm"
+        ],
+        [
+         "-31 mm",
+         "37.80 mm",
+         "0.00 mm"
+        ]
+       ],
+       "d": "16.8 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "14.7 mm",
+       "at": [
+        "-31 mm",
+        "40.00 mm",
+        "0.00 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "tube": [
+        [
+         "-31 mm",
+         "41.73 mm",
+         "1.35 mm"
+        ],
+        [
+         "-31 mm",
+         "57.97 mm",
+         "14.04 mm"
+        ]
+       ],
+       "d": "15.6 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "13.7 mm",
+       "at": [
+        "-31 mm",
+        "59.70 mm",
+        "15.39 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "tube": [
+        [
+         "-31 mm",
+         "60.52 mm",
+         "17.43 mm"
+        ],
+        [
+         "-31 mm",
+         "66.84 mm",
+         "33.05 mm"
+        ]
+       ],
+       "d": "14.4 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "12.6 mm",
+       "at": [
+        "-31 mm",
+        "67.66 mm",
+        "35.09 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "cylinder": [
+        "19.8 mm",
+        "7 mm"
+       ],
+       "at": [
+        "-31 mm",
+        "49.85 mm",
+        "7.70 mm"
+       ],
+       "turn": [
+        "-52 deg",
+        0,
+        0
+       ],
+       "color": "#f1efe9",
+       "finish": "metal",
+       "ghost": true
+      },
+      {
+       "cylinder": [
+        "6 mm",
+        "4 mm"
+       ],
+       "at": [
+        "-31 mm",
+        "42.83 mm",
+        "16.68 mm"
+       ],
+       "turn": [
+        "38 deg",
+        0,
+        0
+       ],
+       "color": "#cf2230",
+       "finish": "metal",
+       "ghost": true
+      },
+      {
+       "ball": "14.7 mm",
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true,
+       "at": [
+        "-10.5 mm",
+        0,
+        0
+       ]
+      },
+      {
+       "tube": [
+        [
+         "-10.5 mm",
+         "2.20 mm",
+         "0.00 mm"
+        ],
+        [
+         "-10.5 mm",
+         "41.80 mm",
+         "0.00 mm"
+        ]
+       ],
+       "d": "16.8 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "14.7 mm",
+       "at": [
+        "-10.5 mm",
+        "44.00 mm",
+        "0.00 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "tube": [
+        [
+         "-10.5 mm",
+         "45.73 mm",
+         "1.35 mm"
+        ],
+        [
+         "-10.5 mm",
+         "64.33 mm",
+         "15.88 mm"
+        ]
+       ],
+       "d": "15.6 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "13.7 mm",
+       "at": [
+        "-10.5 mm",
+        "66.06 mm",
+        "17.24 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "tube": [
+        [
+         "-10.5 mm",
+         "66.89 mm",
+         "19.28 mm"
+        ],
+        [
+         "-10.5 mm",
+         "74.16 mm",
+         "37.27 mm"
+        ]
+       ],
+       "d": "14.4 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "12.6 mm",
+       "at": [
+        "-10.5 mm",
+        "74.98 mm",
+        "39.31 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "cylinder": [
+        "19.8 mm",
+        "7 mm"
+       ],
+       "at": [
+        "-10.5 mm",
+        "55.03 mm",
+        "8.62 mm"
+       ],
+       "turn": [
+        "-52 deg",
+        0,
+        0
+       ],
+       "color": "#f1efe9",
+       "finish": "metal",
+       "ghost": true
+      },
+      {
+       "cylinder": [
+        "6 mm",
+        "4 mm"
+       ],
+       "at": [
+        "-10.5 mm",
+        "48.01 mm",
+        "17.60 mm"
+       ],
+       "turn": [
+        "38 deg",
+        0,
+        0
+       ],
+       "color": "#cf2230",
+       "finish": "metal",
+       "ghost": true
+      },
+      {
+       "ball": "14.7 mm",
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true,
+       "at": [
+        "10.5 mm",
+        0,
+        0
+       ]
+      },
+      {
+       "tube": [
+        [
+         "10.5 mm",
+         "2.20 mm",
+         "0.00 mm"
+        ],
+        [
+         "10.5 mm",
+         "38.80 mm",
+         "0.00 mm"
+        ]
+       ],
+       "d": "16.8 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "14.7 mm",
+       "at": [
+        "10.5 mm",
+        "41.00 mm",
+        "0.00 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "tube": [
+        [
+         "10.5 mm",
+         "42.73 mm",
+         "1.35 mm"
+        ],
+        [
+         "10.5 mm",
+         "59.75 mm",
+         "14.65 mm"
+        ]
+       ],
+       "d": "15.6 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "13.7 mm",
+       "at": [
+        "10.5 mm",
+        "61.49 mm",
+        "16.01 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "tube": [
+        [
+         "10.5 mm",
+         "62.31 mm",
+         "18.05 mm"
+        ],
+        [
+         "10.5 mm",
+         "68.94 mm",
+         "34.46 mm"
+        ]
+       ],
+       "d": "14.4 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "12.6 mm",
+       "at": [
+        "10.5 mm",
+        "69.77 mm",
+        "36.50 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "cylinder": [
+        "19.8 mm",
+        "7 mm"
+       ],
+       "at": [
+        "10.5 mm",
+        "51.24 mm",
+        "8.00 mm"
+       ],
+       "turn": [
+        "-52 deg",
+        0,
+        0
+       ],
+       "color": "#f1efe9",
+       "finish": "metal",
+       "ghost": true
+      },
+      {
+       "cylinder": [
+        "6 mm",
+        "4 mm"
+       ],
+       "at": [
+        "10.5 mm",
+        "44.23 mm",
+        "16.99 mm"
+       ],
+       "turn": [
+        "38 deg",
+        0,
+        0
+       ],
+       "color": "#cf2230",
+       "finish": "metal",
+       "ghost": true
+      },
+      {
+       "ball": "13.0 mm",
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true,
+       "at": [
+        "30 mm",
+        0,
+        0
+       ]
+      },
+      {
+       "tube": [
+        [
+         "30 mm",
+         "2.20 mm",
+         "0.00 mm"
+        ],
+        [
+         "30 mm",
+         "29.80 mm",
+         "0.00 mm"
+        ]
+       ],
+       "d": "14.8 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "13.0 mm",
+       "at": [
+        "30 mm",
+        "32.00 mm",
+        "0.00 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "tube": [
+        [
+         "30 mm",
+         "33.73 mm",
+         "1.35 mm"
+        ],
+        [
+         "30 mm",
+         "46.03 mm",
+         "10.96 mm"
+        ]
+       ],
+       "d": "13.8 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "12.0 mm",
+       "at": [
+        "30 mm",
+        "47.76 mm",
+        "12.31 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "tube": [
+        [
+         "30 mm",
+         "48.58 mm",
+         "14.35 mm"
+        ],
+        [
+         "30 mm",
+         "53.30 mm",
+         "26.04 mm"
+        ]
+       ],
+       "d": "12.7 mm",
+       "color": "#d9b27c",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "ball": "11.1 mm",
+       "at": [
+        "30 mm",
+        "54.13 mm",
+        "28.08 mm"
+       ],
+       "color": "#c79a62",
+       "finish": "wood",
+       "ghost": true
+      },
+      {
+       "cylinder": [
+        "17.8 mm",
+        "7 mm"
+       ],
+       "at": [
+        "30 mm",
+        "39.88 mm",
+        "6.16 mm"
+       ],
+       "turn": [
+        "-52 deg",
+        0,
+        0
+       ],
+       "color": "#f1efe9",
+       "finish": "metal",
+       "ghost": true
+      },
+      {
+       "cylinder": [
+        "6 mm",
+        "4 mm"
+       ],
+       "at": [
+        "30 mm",
+        "33.48 mm",
+        "14.35 mm"
+       ],
+       "turn": [
+        "38 deg",
+        0,
+        0
+       ],
+       "color": "#cf2230",
+       "finish": "metal",
+       "ghost": true
+      }
+     ]
+    },
+    "palm": {
+     "fixed": true,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "shapes": [
+      {
+       "box": [
+        "84 mm",
+        "92 mm",
+        "20 mm"
+       ],
+       "round": "9 mm",
+       "at": [
+        0,
+        "-2 mm",
+        "-11.1 mm"
+       ],
+       "color": "#d9b27c",
+       "finish": "wood"
+      },
+      {
+       "cylinder": [
+        "52 mm",
+        "70 mm"
+       ],
+       "at": [
+        0,
+        "-78 mm",
+        "-12.5 mm"
+       ],
+       "turn": [
+        "90 deg",
+        0,
+        0
+       ],
+       "color": "#d9b27c",
+       "finish": "wood"
+      },
+      {
+       "ball": [
+        "34 mm",
+        "50 mm",
+        "22 mm"
+       ],
+       "at": [
+        "-31.00 mm",
+        "-37.00 mm",
+        "-10.50 mm"
+       ],
+       "turn": [
+        0,
+        0,
+        "20 deg"
+       ],
+       "color": "#c79a62",
+       "finish": "wood"
+      },
+      {
+       "tube": [
+        [
+         "-41.00 mm",
+         "-30.00 mm",
+         "-12.00 mm"
+        ],
+        [
+         "-64.00 mm",
+         "0.00 mm",
+         "-4.00 mm"
+        ],
+        [
+         "-72.00 mm",
+         "28.00 mm",
+         "4.00 mm"
+        ]
+       ],
+       "d": [
+        "19 mm",
+        "17 mm",
+        "14 mm"
+       ],
+       "color": "#d9b27c",
+       "finish": "wood"
+      },
+      {
+       "cylinder": [
+        "19 mm",
+        "7 mm"
+       ],
+       "at": [
+        "-69.00 mm",
+        "17.50 mm",
+        "1.00 mm"
+       ],
+       "turn": [
+        "-74 deg",
+        0,
+        "16 deg"
+       ],
+       "color": "#f1efe9",
+       "finish": "metal"
+      },
+      {
+       "cylinder": [
+        "6 mm",
+        "4 mm"
+       ],
+       "at": [
+        "-67.60 mm",
+        "14.80 mm",
+        "11.30 mm"
+       ],
+       "turn": [
+        "16 deg",
+        "6 deg",
+        0
+       ],
+       "color": "#cf2230",
+       "finish": "metal"
+      }
+     ]
+    },
+    "band": {
+     "fixed": true,
+     "at": [
+      "design",
+      0,
+      0,
+      0
+     ],
+     "shapes": [
+      {
+       "prism": [
+        [
+         "29.10 mm",
+         "0.02 mm"
+        ],
+        [
+         "32.20 mm",
+         "-1.70 mm"
+        ],
+        [
+         "32.78 mm",
+         "-0.65 mm"
+        ],
+        [
+         "29.68 mm",
+         "1.07 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "32.20 mm",
+         "-1.70 mm"
+        ],
+        [
+         "35.20 mm",
+         "-3.90 mm"
+        ],
+        [
+         "35.91 mm",
+         "-2.93 mm"
+        ],
+        [
+         "32.91 mm",
+         "-0.73 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "35.20 mm",
+         "-3.90 mm"
+        ],
+        [
+         "37.60 mm",
+         "-8.10 mm"
+        ],
+        [
+         "38.64 mm",
+         "-7.50 mm"
+        ],
+        [
+         "36.24 mm",
+         "-3.30 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "37.60 mm",
+         "-8.10 mm"
+        ],
+        [
+         "38.20 mm",
+         "-12.10 mm"
+        ],
+        [
+         "39.39 mm",
+         "-11.92 mm"
+        ],
+        [
+         "38.79 mm",
+         "-7.92 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "38.20 mm",
+         "-12.10 mm"
+        ],
+        [
+         "38.20 mm",
+         "-21.60 mm"
+        ],
+        [
+         "39.40 mm",
+         "-21.60 mm"
+        ],
+        [
+         "39.40 mm",
+         "-12.10 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "-29.10 mm",
+         "0.02 mm"
+        ],
+        [
+         "-34.00 mm",
+         "-1.85 mm"
+        ],
+        [
+         "-34.43 mm",
+         "-0.73 mm"
+        ],
+        [
+         "-29.53 mm",
+         "1.14 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "-34.00 mm",
+         "-1.85 mm"
+        ],
+        [
+         "-41.00 mm",
+         "-1.85 mm"
+        ],
+        [
+         "-41.00 mm",
+         "-0.65 mm"
+        ],
+        [
+         "-34.00 mm",
+         "-0.65 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "-41.00 mm",
+         "-1.85 mm"
+        ],
+        [
+         "-45.20 mm",
+         "-3.90 mm"
+        ],
+        [
+         "-45.73 mm",
+         "-2.82 mm"
+        ],
+        [
+         "-41.53 mm",
+         "-0.77 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "-45.20 mm",
+         "-3.90 mm"
+        ],
+        [
+         "-47.60 mm",
+         "-8.10 mm"
+        ],
+        [
+         "-48.64 mm",
+         "-7.50 mm"
+        ],
+        [
+         "-46.24 mm",
+         "-3.30 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "-47.60 mm",
+         "-8.10 mm"
+        ],
+        [
+         "-48.20 mm",
+         "-12.10 mm"
+        ],
+        [
+         "-49.39 mm",
+         "-11.92 mm"
+        ],
+        [
+         "-48.79 mm",
+         "-7.92 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "prism": [
+        [
+         "-48.20 mm",
+         "-12.10 mm"
+        ],
+        [
+         "-48.20 mm",
+         "-21.60 mm"
+        ],
+        [
+         "-49.40 mm",
+         "-21.60 mm"
+        ],
+        [
+         "-49.40 mm",
+         "-12.10 mm"
+        ]
+       ],
+       "width": "20 mm",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "box": [
+        "54.20 mm",
+        "20 mm",
+        "1.2 mm"
+       ],
+       "at": [
+        "11.10 mm",
+        0,
+        "-22.80 mm"
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      },
+      {
+       "box": [
+        "56.20 mm",
+        "20 mm",
+        "1.2 mm"
+       ],
+       "at": [
+        "-20.10 mm",
+        0,
+        "-24.00 mm"
+       ],
+       "color": "#dccfb4",
+       "finish": "fabric",
+       "ghost": true
+      }
+     ]
+    }
+   },
+   "electronics": {
+    "sensors": {
+     "curl": {
+      "tilt": "fingers"
+     }
+    },
+    "loop": {
+     "q": "curl",
+     "yi": "(-39.51 - 42.83 * cos(q) + 16.68 * sin(q))",
+     "zi": "(19.10 - 42.83 * sin(q) - 16.68 * cos(q))",
+     "di": "sqrt(578.779 + yi * yi + zi * zi)",
+     "si": "3 * (yi * cos(q + 128 deg) + zi * sin(q + 128 deg)) / (di * di)",
+     "mi": "11700000 / (di * di * di)",
+     "yj": "(-39.51 - 48.01 * cos(q) + 17.6 * sin(q))",
+     "zj": "(19.10 - 48.01 * sin(q) - 17.6 * cos(q))",
+     "dj": "sqrt(12.658 + yj * yj + zj * zj)",
+     "sj": "3 * (yj * cos(q + 128 deg) + zj * sin(q + 128 deg)) / (dj * dj)",
+     "mj": "11700000 / (dj * dj * dj)",
+     "yk": "(-39.51 - 44.23 * cos(q) + 16.99 * sin(q))",
+     "zk": "(19.10 - 44.23 * sin(q) - 16.99 * cos(q))",
+     "dk": "sqrt(304.230 + yk * yk + zk * zk)",
+     "sk": "3 * (yk * cos(q + 128 deg) + zk * sin(q + 128 deg)) / (dk * dk)",
+     "mk": "11700000 / (dk * dk * dk)",
+     "yl": "(-39.51 - 33.48 * cos(q) + 14.35 * sin(q))",
+     "zl": "(19.10 - 33.48 * sin(q) - 14.35 * cos(q))",
+     "dl": "sqrt(1364.725 + yl * yl + zl * zl)",
+     "sl": "3 * (yl * cos(q + 128 deg) + zl * sin(q + 128 deg)) / (dl * dl)",
+     "ml": "11700000 / (dl * dl * dl)",
+     "ex": "mi * si * (24.06) + mj * sj * (3.56) + mk * sk * (-17.44) + ml * sl * (-36.94) - (-14.90)",
+     "ey": "mi * (si * yi - cos(q + 128 deg)) + mj * (sj * yj - cos(q + 128 deg)) + mk * (sk * yk - cos(q + 128 deg)) + ml * (sl * yl - cos(q + 128 deg)) - (-92.88)",
+     "ez": "mi * (si * zi - sin(q + 128 deg)) + mj * (sj * zj - sin(q + 128 deg)) + mk * (sk * zk - sin(q + 128 deg)) + ml * (sl * zl - sin(q + 128 deg)) - (-60.08)",
+     "field": "sqrt(ex * ex + ey * ey + ez * ez)"
+    }
+   },
+   "readouts": [
+    {
+     "name": "Change at the puck's sensor",
+     "signal": "field",
+     "unit": "µT"
+    }
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "plain_base",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "board_r3c",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "slim_top",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "slim_top_r3c",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "button_r3c",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_small_a",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_small_b",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_a",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_b",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_c",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_large_a",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_large_b",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_small_a",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_small_b",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_a",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_b",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_c",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_large_a",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_large_b",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.4 s",
+     "carry": "fingers",
+     "to": [
+      0,
+      "46 mm",
+      "-11 mm"
+     ],
+     "turn": [
+      "5 deg",
+      0,
+      0
+     ],
+     "lift": 0,
+     "hand": false,
+     "hold": "999 s"
+    },
+    {
+     "t": "1 s",
+     "for": "1.6 s",
+     "carry": "fingers",
+     "to": [
+      0,
+      "46 mm",
+      "-11 mm"
+     ],
+     "turn": [
+      "70 deg",
+      0,
+      0
+     ],
+     "lift": 0,
+     "hand": false,
+     "hold": "999 s",
+     "button": "Curl the fingers"
+    },
+    {
+     "t": "3.6 s",
+     "for": "1.4 s",
+     "carry": "fingers",
+     "to": [
+      0,
+      "46 mm",
+      "-11 mm"
+     ],
+     "turn": [
+      "5 deg",
+      0,
+      0
+     ],
+     "lift": 0,
+     "hand": false,
+     "hold": "999 s",
+     "button": "Open the hand"
+    }
+   ]
+  },
+  {
+   "title": "Look inside",
+   "duration": "7 s",
+   "expect": [
+    "design stays upright"
+   ],
+   "inputs": [],
+   "floor": {
+    "z": 0
+   },
+   "design": {
+    "fixed": true,
+    "at": [
+     0,
+     0,
+     "2.35 mm"
+    ],
+    "turn": [
+     0,
+     0,
+     0
+    ]
+   },
+   "props": {
+    "coin": {
+     "model": "coin",
+     "at": [
+      "-46 mm",
+      "-20 mm",
+      0
+     ],
+     "mass": "8 g"
+    },
+    "pencil": {
+     "model": "pencil",
+     "at": [
+      "0 mm",
+      "27 mm",
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      "8 deg"
+     ],
+     "mass": "5 g"
+    }
+   },
+   "camera": {
+    "from": [
+     "-28 deg",
+     "30 deg"
+    ],
+    "at": [
+     0,
+     0,
+     "26 mm"
+    ],
+    "span": "128 mm"
+   },
+   "steps": [
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "plain_base",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "board_r3c",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "slim_top",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "slim_top_r3c",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "button_r3c",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_small_a",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_small_b",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_a",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_b",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_c",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_large_a",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_large_b",
+     "shift": [
+      0,
+      "300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_small_a",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_small_b",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_a",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_b",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_c",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_large_a",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_large_b",
+     "shift": [
+      0,
+      0,
+      "-300 mm"
+     ]
+    },
+    {
+     "t": "0.4 s",
+     "for": "1.2 s",
+     "change": "ring",
+     "shift": [
+      0,
+      0,
+      "38 mm"
+     ],
+     "button": "Open it"
+    },
+    {
+     "t": "1.5 s",
+     "for": "0.7 s",
+     "change": "button",
+     "shift": [
+      0,
+      0,
+      "26 mm"
+     ]
+    },
+    {
+     "t": "2.1 s",
+     "for": "0.7 s",
+     "change": "board",
+     "shift": [
+      0,
+      0,
+      "13 mm"
+     ]
+    },
+    {
+     "t": "4 s",
+     "for": "0.7 s",
+     "change": "board",
+     "shift": [
+      0,
+      0,
+      0
+     ],
+     "button": "Close it"
+    },
+    {
+     "t": "4.6 s",
+     "for": "0.7 s",
+     "change": "button",
+     "shift": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": "5.2 s",
+     "for": "1.2 s",
+     "change": "ring",
+     "shift": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "title": "From below",
+   "duration": "5 s",
+   "expect": [
+    "design stays upright"
+   ],
+   "inputs": [],
+   "floor": {
+    "z": 0
+   },
+   "design": {
+    "fixed": true,
+    "at": [
+     0,
+     0,
+     "11.35 mm"
+    ],
+    "turn": [
+     "180 deg",
+     0,
+     0
+    ]
+   },
+   "props": {
+    "coin": {
+     "model": "coin",
+     "at": [
+      "46 mm",
+      "-18 mm",
+      0
+     ],
+     "mass": "8 g"
+    }
+   },
+   "camera": {
+    "from": [
+     "-24 deg",
+     "42 deg"
+    ],
+    "at": [
+     0,
+     0,
+     "10 mm"
+    ],
+    "span": "100 mm"
+   },
+   "steps": [
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "plain_base",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "board_r3c",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "slim_top",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "slim_top_r3c",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "button_r3c",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_small_a",
+     "shift": [
+      0,
+      "-300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_small_b",
+     "shift": [
+      0,
+      "-300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_a",
+     "shift": [
+      0,
+      "-300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_b",
+     "shift": [
+      0,
+      "-300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_medium_c",
+     "shift": [
+      0,
+      "-300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_large_a",
+     "shift": [
+      0,
+      "-300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "cover_large_b",
+     "shift": [
+      0,
+      "-300 mm",
+      0
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_small_a",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_small_b",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_a",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_b",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_medium_c",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_large_a",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": 0,
+     "for": "0.1 s",
+     "change": "clip_large_b",
+     "shift": [
+      0,
+      0,
+      "300 mm"
+     ]
+    },
+    {
+     "t": "0.6 s",
+     "for": "0.8 s",
+     "change": "strap",
+     "shift": [
+      0,
+      0,
+      "-16 mm"
+     ],
+     "button": "Lift the strap"
+    },
+    {
+     "t": "2.6 s",
+     "for": "0.8 s",
+     "change": "strap",
+     "shift": [
+      0,
+      0,
+      0
+     ],
+     "button": "Put it back"
+    }
+   ]
+  }
+ ]
+}

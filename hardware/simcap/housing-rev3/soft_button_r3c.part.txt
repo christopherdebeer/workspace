@@ -1,0 +1,42 @@
+partdown 3
+part "Soft button for Rev 3C" {
+  // The plain soft button, with two pips for the edge buttons on the Rev 3C board.
+  material "TPU 95A" (density: 1210 kg/m3)
+  color "#cf2230"
+  made by print(walls: 3, infill: 100%, layer: 0.2 mm)
+
+  use board = part("board.part")
+
+  param web_t = 0.8 mm in 0.6..1 mm "Thickness of the soft part that bends"
+  param pad_r = 10.8 mm in 9..11 mm "Radius of the button"
+  param pad_h = 1.45 mm in 1.2..2 mm "Height of the button"
+  // Its edge is squeezed between the ring and the base's wall. It prints on its raised face, so the rim needs a low support.
+  let low_z = 9.3 mm
+  sketch half_plan on xz { half = polygon([[0, low_z], [15.4 mm, low_z], [15.4 mm, low_z + web_t], [pad_r, low_z + web_t], [pad_r, low_z + pad_h - 0.3 mm], [pad_r - 0.3 mm, low_z + pad_h], [0, low_z + pad_h]]) }
+  body = revolve(half_plan, axis: y)
+  // Hidden under the ring. They let every colour of the puck's lights up into the white ring, and make the button softer to press.
+  sketch lights_plan on xy(low_z + web_t) { slots = spin((circle(r: 14 mm) - circle(r: 11.9 mm)) & polygon([[0, 0], [20 mm, -6.9 mm], [20 mm, 6.9 mm]]), count: 6) }
+  light_slots = cut(lights_plan)
+  // Which version this is, underneath.
+  sketch words_plan on xy(low_z + 0.3 mm) { words = mirror(text("SIMCAP", height: 2.6 mm, font: bold, at: [0, 0.9 mm], align: center) + text("REV3C", height: 2.6 mm, font: bold, at: [0, -3.1 mm], align: center), across: y) }
+  words = cut(words_plan, depth: 0.3 mm)
+  // Two pips reach down to the board's edge buttons. They stop 0.55 mm short, so a press in the middle works only the main button.
+  // why: these are the edge buttons' centres in the board's own axes, turned and shifted as the base holds it.
+  let turn_by = 180 deg - board.sensor_angle
+  let pip_a = [2.3 mm * cos(turn_by) - 9 mm * sin(turn_by), 2.3 mm * sin(turn_by) + 9 mm * cos(turn_by)]
+  let pip_b = [-2.95 mm * cos(turn_by) + 9.25 mm * sin(turn_by), -2.95 mm * sin(turn_by) - 9.25 mm * cos(turn_by)]
+  sketch pip_a_low on xy(8 mm) { dot = circle(d: 2.4 mm, center: pip_a) }
+  sketch pip_a_high on xy(low_z + 0.1 mm) { dot = circle(d: 3.2 mm, center: pip_a) }
+  pip_1 = loft([pip_a_low, pip_a_high])
+  sketch pip_b_low on xy(7.85 mm) { dot = circle(d: 2.4 mm, center: pip_b) }
+  sketch pip_b_high on xy(low_z + 0.1 mm) { dot = circle(d: 3.2 mm, center: pip_b) }
+  pip_2 = loft([pip_b_low, pip_b_high])
+  // Three tabs at uneven spacing fit the notches in the base's wall, so it goes on only one way round.
+  sketch tabs_plan on xy(8.55 mm) { outline = turn((circle(r: 15.3 mm) - circle(r: 14.8 mm)) & (turn(rect(6 mm, 1.7 mm, center: [15.5 mm, 0]), 100 deg) + turn(rect(6 mm, 1.7 mm, center: [15.5 mm, 0]), 180 deg) + turn(rect(6 mm, 1.7 mm, center: [15.5 mm, 0]), 250 deg)), turn_by) }
+  tabs = extrude(tabs_plan, low_z + 0.1 mm - 8.55 mm)
+  // A small ring shows where to press for each edge button.
+  sketch ring_marks_plan on xy(low_z + pad_h) { marks = (circle(r: 1.9 mm, center: pip_a) - circle(r: 1.4 mm, center: pip_a)) + (circle(r: 1.9 mm, center: pip_b) - circle(r: 1.4 mm, center: pip_b)) }
+  ring_marks = cut(ring_marks_plan, depth: 0.3 mm)
+  frame print_bed = place(origin: [0, 0, low_z + pad_h], z: [0, 0, 1], x: [1, 0, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

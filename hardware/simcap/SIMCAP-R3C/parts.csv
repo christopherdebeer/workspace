@@ -1,0 +1,55 @@
+Reference,Component,Function,Footprint,Side,X_mm_from_center_right,Y_mm_from_center_up,KiCad_rotation_deg,Selection / review
+BT1,BC-2003,Power,BC2003_Centre6,B,1.14,0.0,90.0,"MPD retainer, same place as the Puck cell. Nickel plated, also under the gold on BC-2003-G. Measure its field. CR2032 positive out. No charging."
+C1,10uF,Power,C_0603_1608Metric,F,-1.4,7.15,90.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C2,1uF,Power,C_0402_1005Metric,F,3.15,6.9,90.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C3,100nF,Power,C_0402_1005Metric,F,-2.65,6.8,90.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C4,100nF,Motion,C_0402_1005Metric,F,0.35,-10.97,180.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C5,100nF,Motion,C_0402_1005Metric,F,3.78,-8.1,90.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C6,4.7uF,Mag A,C_0603_1608Metric,F,6.38,-9.82,0.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C7,1uF,Mag A,C_0402_1005Metric,F,8.16,-7.25,-90.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C8,220nF,Mag B,C_0402_1005Metric,F,-4.8,9.12,0.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C9,100nF,Mag B,C_0402_1005Metric,F,-2.2,12.5,0.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C10,100nF,Temp,C_0402_1005Metric,F,-10.32,-7.38,180.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C11,10uF,Mag B,C_0603_1608Metric,F,-1.6,10.98,0.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C12,1uF,Switch,C_0402_1005Metric,F,6.35,9.95,0.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C13,100nF,Switch,C_0402_1005Metric,F,8.35,9.9,0.0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias. Holds the switch off while VDD empties."
+D1,RED,Controls,LED_0402_1005Metric,F,-4.3,-1.56,0.0,"High efficiency LED, select Vf at low current"
+D2,GREEN,Controls,LED_0402_1005Metric,F,-4.3,0.0,0.0,"High efficiency LED, select Vf at low current"
+D3,BLUE,Controls,LED_0402_1005Metric,F,-4.3,1.56,0.0,"High efficiency LED, select Vf at low current"
+D5,BAS16L,Switch,D_SOD-882,F,5.8,8.85,180.0,"Nexperia, 30 nA at most at 25 V and 25 C. Not a Schottky: its leakage would drag on R10."
+L1,15nH,Power,L_0402_1005Metric,F,1.85,6.95,-90.0,"High frequency, rated >=300 mA"
+L2,10uH,Power,L_0603_1608Metric,F,0.3,7.17,90.0,"Low DCR, rated >=50 mA. Qualify for Nordic DC/DC."
+Q1,DMP21D0UFB4,Switch,Diodes_DFN1006-3,F,5.05,12.15,180.0,"Diodes Inc P-channel MOSFET, 0.69 ohm at 2.5 V. Blocks a cell put in backwards."
+R1,10k,Mag A,R_0402_1005Metric,F,3.17,-10.88,90.0,1%
+R2,10k,Mag A,R_0402_1005Metric,F,2.1,-11.25,90.0,1%
+R3,4.7k,Mag B,R_0402_1005Metric,F,-7.0,7.35,0.0,1%
+R4,4.7k,Mag B,R_0402_1005Metric,F,-7.0,6.2,0.0,1%
+R5,1M,Controls,R_0402_1005Metric,F,-3.73,-6.64,90.0,1%
+R6,1k,Controls,R_0402_1005Metric,F,-6.24,-1.56,180.0,1%
+R7,470,Controls,R_0402_1005Metric,F,-6.24,0.0,180.0,1%
+R8,470,Controls,R_0402_1005Metric,F,-6.24,1.56,180.0,1%
+R10,1M,Switch,R_0402_1005Metric,F,9.65,8.6,180.0,1%. Keeps the board on without any firmware.
+R11,1k,Switch,R_0402_1005Metric,F,7.65,8.8,0.0,1%
+R12,10k,Switch,R_0402_1005Metric,F,9.5,7.35,180.0,1%
+SW1,PTS636SM50JSMTR,Controls,SW_PTS636_J50,B,-11.24,0.0,90.0,"C&K PTS636SM50JSMTR LFS, 5.0 mm, battery side. Same button and place as Puck.js v2.1a. Check pads against the drawing."
+SW2,KMT011NGJ ULC,Controls,SW_KMT0,F,-2.42,-9.08,0.0,"C&K KMT0 1.0 N, ultra low current version (needs 1 uA, the standard one 1 mA). Confirm the order code."
+SW3,KMT011NGJ ULC,Controls,SW_KMT0,F,3.0,9.33,180.0,"C&K KMT0 1.0 N, ultra low current version (needs 1 uA, the standard one 1 mA). Confirm the order code."
+U1,MDBT42Q-512KV2,Radio,Raytac_MDBT42Q,F,5.3,0.0,-90.0,"Raytac chip antenna, nRF52832 512/64. Requires a PUCKJS build and SWD bring-up."
+U2,LSM6DS3TR-C,Motion,LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,F,1.25,-8.05,0.0,"ST, SA0 low, 0x6A"
+U3,MMC5603NJ,Mag A,MMC5603NJ,F,4.7,-11.31,90.0,"MEMSIC, 0x30. Check A1 and WLP process."
+U4,LIS2MDL,Mag B,LGA-12_2x2mm_P0.5mm,F,-4.7,11.31,0.0,"ST LIS2MDLTR, 0x1E. D2 = DRDY."
+U5,TPS22919DCKR,Mag A,SOT-363_SC-70-6,F,5.8,-7.35,-90.0,TI load switch. Measure startup to first ACK.
+U6,PCT2075DP,Temp,TSSOP-8_3x3mm_P0.65mm,F,-8.42,-4.65,180.0,NXP. Verify operation above 2.7 V and address on bench.
+U7,TPS22916CYFPR,Switch,Texas_YFP0004_DSBGA-4_0.78x0.78mm_P0.4mm,F,6.7,11.4,90.0,"TI load switch, slow start, discharges VDD when off. 0.5 uA on, 10 nA off (typical)."
+TP1,SWCLK,Access,TestPoint_Pad_D1.0mm,F,9.34,-9.32,0.0,"Bare copper finish, no placement"
+TP2,SWDIO,Access,TestPoint_Pad_D1.0mm,F,9.98,-7.19,0.0,"Bare copper finish, no placement"
+TP3,GND,Access,TestPoint_Pad_D1.0mm,F,-8.0,-9.9,0.0,"Bare copper finish, no placement"
+TP4,VDD,Access,TestPoint_Pad_D1.0mm,F,-0.9,-12.87,0.0,"Bare copper finish, no placement"
+TP5,B_SCL,Access,TestPoint_Pad_D1.0mm,F,-9.3,7.35,0.0,"Bare copper finish, no placement"
+TP6,B_SDA,Access,TestPoint_Pad_D1.0mm,F,-10.45,5.25,0.0,"Bare copper finish, no placement"
+TP7,B_RDY,Access,TestPoint_Pad_D1.0mm,F,-8.1,9.45,0.0,"Bare copper finish, no placement"
+TP8,TX,Access,TestPoint_Pad_D1.0mm,F,5.03,6.8,0.0,"Bare copper finish, no placement"
+TP9,RX,Access,TestPoint_Pad_D1.0mm,F,7.25,6.8,0.0,"Bare copper finish, no placement"
+TP10,NFC1,Access,TestPoint_Pad_D1.0mm,F,-3.2,-11.55,0.0,"Bare copper finish, no placement"
+TP11,NFC2,Access,TestPoint_Pad_D1.0mm,F,-5.3,-11.2,0.0,"Bare copper finish, no placement"
+TP12,CAP_IN,Access,TestPoint_Pad_D1.5mm,F,-5.62,-8.17,0.0,"Bare copper finish, no placement"

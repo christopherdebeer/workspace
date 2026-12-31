@@ -1,0 +1,58 @@
+partdown 3
+part "Finger clip" {
+  // why: thin and springy, and always a little stretched, so that one size fits fingers about 3.5 mm apart in width.
+  material "PETG"
+  color "#f1efe9"
+  made by print(walls: 4, infill: 100%, layer: 0.12 mm)
+  or made by print(process: "SLS"), material "PA12"
+
+  param inside_d = 16 mm in 12..22 mm "Width inside, before it stretches"
+  param arm_t = 1.25 mm in 1.1..1.8 mm "Thickness of the arms"
+  param pod_d = 9.2 mm in 8.8..12 mm "Width of the pod round the magnet"
+  param magnet_d = 6 mm in 4..8 mm "Magnet's diameter"
+  param magnet_h = 3 mm in 1..4 mm "Magnet's thickness"
+  param tip_at = 138 deg in 120..145 deg "How far round the arms reach"
+  let r = inside_d / 2
+  let mid = r + arm_t / 2
+  let mid_z = pod_d / 2 - 0.3 mm
+  // The cover lies this far under the finger's side, and the magnet lies behind it.
+  let cover_top = r + 0.15 mm
+  let cover_low = cover_top + 0.75 mm
+  let deep = cover_low + magnet_h + 0.05 mm
+  // The floor over the magnet, with the painted dot sunk into it.
+  let front = deep + 1.1 mm
+
+  // One soft band, widest at the magnet, that narrows to rounded tips. It's rounded outside, and swells into a pod for the magnet.
+  let run = r + 0.35 mm
+  let from_pod = 6.7 mm / run * 57.3 deg
+  let on_arc = formula(a, is: [run * sin(a), -run * cos(a), mid_z])
+  let bow = formula(t, w, is: [2 * t - 0.7 mm, 2 * t - 0.7 mm, w])
+  clip = sculpt([
+    limb([on_arc(0 deg), on_arc(28 deg), on_arc(56 deg), on_arc(84 deg), on_arc(112 deg), on_arc(tip_at)],
+      d: [bow(1.6 mm, 8.4 mm), bow(1.5 mm, 8 mm), bow(1.4 mm, 7.2 mm), bow(arm_t + 0.15 mm, 5.8 mm), bow(arm_t, 4.6 mm), bow(arm_t, 4 mm)], pair: true),
+    slab(circle(d: pod_d), 6 mm, on: xz, round: 2.8 mm, at: [0, 3 mm - front + 0.1 mm, mid_z], blend: 2.2 mm),
+    // An almond-shaped window on each side of the pod.
+    cut(limb([on_arc(from_pod), on_arc((from_pod + 80 deg) / 2), on_arc(80 deg)], d: [[4 mm, 4 mm, 2.6 mm], [4 mm, 4 mm, 3.9 mm], [4 mm, 4 mm, 1.2 mm]]), blend: 0.8 mm),
+    cut(limb([on_arc(-from_pod), on_arc(-(from_pod + 80 deg) / 2), on_arc(-80 deg)], d: [[4 mm, 4 mm, 2.6 mm], [4 mm, 4 mm, 3.9 mm], [4 mm, 4 mm, 1.2 mm]]), blend: 0.8 mm)
+  ], blend: 1 mm, detail: 0.2 mm)
+  // Keeps the finger's side clear.
+  sketch finger_plan on xy(20 mm) { finger = circle(r: r) }
+  finger = cut(finger_plan)
+  // The magnet goes in from the finger's side, so it can't fall outward. Then its oval cover goes in along the finger and turns a quarter, so that its ends lie behind the two lips beside the opening. Glue holds the magnet and the cover.
+  sketch magnet_plan on xz(deep) { hole = circle(d: magnet_d + 0.15 mm, center: [0, mid_z]) }
+  magnet_hole = cut(magnet_plan, depth: deep - cover_low + 0.1 mm)
+  sketch pocket_plan on xz(cover_low) { round_pocket = circle(d: magnet_d + 1.4 mm, center: [0, mid_z]) }
+  cover_pocket = cut(pocket_plan, depth: cover_low - cover_top)
+  sketch mouth_plan on xz(cover_top + 0.1 mm) { opening = circle(d: magnet_d + 1.4 mm, center: [0, mid_z]) & rect(magnet_d + 0.4 mm, 20 mm, center: [0, mid_z]) }
+  mouth = cut(mouth_plan, depth: r)
+  // A shallow dot to paint. It marks the side where every magnet's north faces out.
+  sketch dot_plan on xz(front + 2 mm) { dot = circle(d: 4.6 mm, center: [0, mid_z]) }
+  dot = cut(dot_plan, depth: 2.3 mm)
+  // A small flat to stand on while it prints.
+  sketch flat_plan on xy(0) { all = rect(60 mm, 60 mm) }
+  flat = cut(flat_plan, depth: 10 mm)
+  color dot.floor "#cf2230"
+  frame print_bed = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame cover_seat = place(origin: [0, -cover_low + 0.02 mm, mid_z], z: [0, 1, 0], x: [1, 0, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,22 @@
+partdown 3
+part "Soft button" {
+  material "TPU 95A" (density: 1210 kg/m3)
+  color "#cf2230"
+  made by print(walls: 3, infill: 100%, layer: 0.2 mm)
+
+  param web_t = 0.8 mm in 0.6..1 mm "Thickness of the soft part that bends"
+  param pad_r = 10.8 mm in 9..11 mm "Radius of the button"
+  param pad_h = 1.45 mm in 1.2..2 mm "Height of the button"
+  // Its edge is squeezed between the ring and the base's wall. Flat underneath, so it prints without supports.
+  let low_z = 9.3 mm
+  sketch half_plan on xz { half = polygon([[0, low_z], [15.4 mm, low_z], [15.4 mm, low_z + web_t], [pad_r, low_z + web_t], [pad_r, low_z + pad_h - 0.3 mm], [pad_r - 0.3 mm, low_z + pad_h], [0, low_z + pad_h]]) }
+  body = revolve(half_plan, axis: y)
+  // Hidden under the ring. They let every colour of the puck's lights up into the white ring, and make the button softer to press.
+  sketch lights_plan on xy(low_z + web_t) { slots = spin((circle(r: 14 mm) - circle(r: 11.9 mm)) & polygon([[0, 0], [20 mm, -6.9 mm], [20 mm, 6.9 mm]]), count: 6) }
+  light_slots = cut(lights_plan)
+  // Which version this is, underneath.
+  sketch words_plan on xy(low_z + 0.3 mm) { words = mirror(text("SIMCAP", height: 2.8 mm, font: bold, at: [0, 2.9 mm], align: center) + text("REV3", height: 2.8 mm, font: bold, at: [0, -1.5 mm], align: center) + text("PUCK 2.1A", height: 2.2 mm, font: bold, at: [0, -5.3 mm], align: center), across: y) }
+  words = cut(words_plan, depth: 0.3 mm)
+  frame print_bed = place(origin: [0, 0, low_z], z: [0, 0, -1], x: [1, 0, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

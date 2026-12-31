@@ -1,0 +1,18 @@
+partdown 3
+part "Magnet cover" {
+  // Shuts a magnet into a finger clip. Its long ends turn in behind the clip's two lips, and glue keeps it there.
+  material "PETG"
+  color "#cf2230"
+  made by print(walls: 4, infill: 100%, layer: 0.12 mm)
+  or made by print(process: "SLS"), material "PA12"
+
+  param magnet_d = 6 mm in 4..8 mm "Magnet's diameter"
+  param cover_t = 0.65 mm in 0.5..0.7 mm "Thickness"
+  sketch plan on xy { outline = circle(d: magnet_d + 1.2 mm) & rect(20 mm, magnet_d + 0.15 mm) }
+  plate = extrude(plan, cover_t)
+  // For a small screwdriver, to turn it by.
+  sketch slot_plan on plate.end { slit = rect(0.9 mm, 4 mm) }
+  slit = cut(slot_plan, depth: 0.3 mm)
+  frame print_bed = place(plate.start, at: [0, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
