@@ -1,0 +1,66 @@
+"""Can a warm-up of simple strokes teach the fit well enough for free movement to be read? (31 December 2026, practice only: made-up movement and practice wearers. It is no part of step 5's rule.) No network, no training.
+
+  python3 devtools/simcap-ladder-warm.py OUT.json KIND PEOPLE FIRST LAST
+
+Nobody tells the search the fit. A wearer's warm-up is 20 or 40 seconds of one-finger strokes, once or several times over, each with a room of its own, read by today's search, which starts each time from what it learned before. Then the
+linked search reads KIND (made, together, ...) with what was learned, taken as right and the readings trusted less ('plain'), or with every possible hand carrying what is still unsure of the fit ('each'). Beside them, the same told the fit.
+"""
+import ctypes, importlib.util, json, os, shutil, subprocess, sys, tempfile, time
+import numpy as np, torch
+HERE = os.path.dirname(os.path.abspath(__file__)); s_ = importlib.util.spec_from_file_location('moving', f'{HERE}/simcap-ladder-moving.py'); M = importlib.util.module_from_spec(s_); s_.loader.exec_module(M); F, W, D, HZ = M.F, M.W, M.D, M.HZ
+WAYS = 26; ptr, arr = F.ptr, F.arr; floats = lambda v: v.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+
+def fairer(cov, power=.35):
+    """the search is sure of the fit to a thousandth where it is right to a twentieth, and right about the rest: its doubt to this power is fair on practice wearers 8200 0 to 3"""
+    w, V = np.linalg.eigh((cov + cov.T) / 2); return (V * np.maximum(w, 1e-12) ** power) @ V.T
+
+def warm_up(seed, k, take, T=500, first=None):
+    _, b, z, gyro, _ = next(M.sessions('strokes', seed, k, k + 1, T=T, take=take)); x, c, w, u, e = F.follow(z, 1, 1., 60, None, 10 * seed + k, first, every=5, gyro=gyro); C = F.learned()[1]; v = w[-1] / w[-1].sum(); mean = v @ u[-1]; d = u[-1] - mean
+    g = torch.Generator().manual_seed(k); right = ''.join(str(int(((M.answer(x[j], c[j], w[j], g)[0] - b[5 * j + 4]).abs() < .2).all())) for j in range(len(x))); return mean, fairer(C + (v[:, None] * d).T @ d), right
+
+def tables(U): w = F.worn(torch.from_numpy(np.atleast_2d(U)).double(), 1., torch.float32); w['nail'] = False; t, d = F.felt(w, 1); return t.double().numpy(), d.double().numpy()
+def reads(U, b): t, d = tables(U); t, d = F.C_.table(torch.from_numpy(t[0]).float(), torch.from_numpy(d[0]).float()); return D.added(t, d, b, 1).permute(1, 0, 2).flatten(1).double().numpy()
+
+_lib = None
+def fast():
+    global _lib
+    if _lib is None:
+        at = tempfile.mkdtemp(prefix='simcap-taught-'); out = os.path.join(at, 'taught.so'); subprocess.run(['g++', '-O3', '-march=native', '-ffast-math', '-fno-finite-math-only', '-funroll-loops', '-shared', '-fPIC', '-o', out, f'{HERE}/simcap-ladder-taught.cpp'], check=True); _lib = ctypes.CDLL(out); shutil.rmtree(at); _lib.taughtglide.restype = ctypes.c_double
+    return _lib
+
+def unsure(mean, cov):
+    """the ways of the fit that change the readings most, as the warm-up left them, each about 1: the tables, how each way changes them [5,41,3,WAYS] and [3,WAYS], and what the rest amount to, uT"""
+    L = np.linalg.cholesky(cov + 1e-9 * np.eye(55)); t, d = tables(np.r_[mean + .3 * L.T, mean - .3 * L.T]); J = np.nan_to_num(np.concatenate([(t[:55] - t[55:]).reshape(55, -1), 3 * (d[:55] - d[55:])], 1) / .6); U, s, _ = np.linalg.svd(J, full_matrices=False); V = (L @ U).T[:WAYS]
+    t, d = tables(np.r_[mean + V, mean - V, mean[None]]); half = lambda a: np.ascontiguousarray(np.moveaxis((a[:WAYS] - a[WAYS:2 * WAYS]) / 2, 0, -1), np.float32); return t[-1], d[-1], half(t), half(d), float((s[WAYS:] ** 2).sum() / J.shape[1]) ** .5
+
+def taught(z, gyro, mean, cov, seed=1, n=200000, every=5, link=None, show=2000, curve=.1, noise=None, **knobs):
+    """as simcap-ladder-moving.py's glide, but every hand is unsure of the fit too"""
+    tab, mid, st, sd, left = unsure(mean, cov); q = {**M.KNOBS, **knobs}; T, m = z.shape; A, Q = zip(*[M.step(s, *((.02, .02) if i == 0 else (q['coast'], q['push']))) for i, s in enumerate([q['still'], *q['paces']])]); a = [arr(np.ascontiguousarray(v)) for v in (np.stack(A), np.stack(Q), np.eye(5) if link is None else link, np.array([q['on'], q['off'], q['swap'], q['all'], 0.]) / HZ)]
+    z, tab, mid, gyro = [arr(v) for v in (z, tab, mid, gyro)]; X = np.zeros((T // every, show, 5)); seen = fast().taughtglide(ptr(z), T, m, ptr(tab), ptr(mid), floats(st), floats(sd), ctypes.c_double(curve), ptr(gyro), len(A), *[ptr(v) for v in a], ctypes.c_double(noise or (q['noise'] ** 2 + left ** 2) ** .5), n, max(10, int(q['few'] * n)), every, show, None, ctypes.c_uint64(seed), ptr(X)); return X, seen
+
+def magnet():
+    """tells the second compiled part the magnet's shape, as simcap-ladder-find.py's fast() tells the first"""
+    q = F.L.nodes(torch.float64, 'cpu'); r2, z = (q * q).sum(1), q[:, 2]; c = [3 * float(((3 * z ** 2 - r2) / 2).mean()), 5 * float(((35 * z ** 4 - 30 * z ** 2 * r2 + 3 * r2 ** 2) / 8).mean()), 7 * float(((231 * z ** 6 - 315 * z ** 4 * r2 + 105 * z ** 2 * r2 ** 2 - 5 * r2 ** 3) / 16).mean())]
+    usual = F.L.wearings(1, torch.Generator().manual_seed(0), ranges=F.N.ranges(0.))['D'][0]; fast().magnet(*[ctypes.c_double(v) for v in c + [.1 * F.L.MOMENT]], ptr((usual @ F.N.SECOND).double().numpy()))
+
+def marked(X, b, seed):
+    g = torch.Generator().manual_seed(seed); said = [M.answer(v, None, np.ones(len(v)), g) for v in X]; h = torch.stack([v[0] for v in said]); return ''.join(str(int(v)) for v in ((h - b[4::5]).abs() < .2).all(1)), [round(v[1], 2) for v in said]
+main = lambda right: round(100 * float(np.mean([int(c) for c in right[54::5]])), 1)
+
+def one(kind, seed, k, hands=(400000, 200000), plans=dict(one=[500], long=[1000], three=[500, 500, 500])):
+    _, b, z, gyro, tabs = next(M.sessions(kind, seed, k, k + 1)); link = M.linked(); true = W.numbers(24, seed)[k].numpy(); at = b[::5]; real = reads(true, at); r = dict(session=k); s = 10 * seed + k; magnet()
+    X, seen = M.glide(z, *tabs, gyro, s, hands[0], 5, link); right, _ = marked(X, b, s); r['told'] = dict(score=main(right), right=right, foreseen=round(seen))
+    for name, plan in plans.items():
+        t0 = time.time(); first = None; r[name] = q = dict(strokes=[], off=[])
+        try:
+            for take, T in enumerate(plan): *first, right = warm_up(seed, k, take + 1, T, first); e = np.abs(reads(first[0], at) - real); q['strokes'].append(round(100 * np.mean([int(c) for c in right[-50:]]))); q['off'].append([round(float((e ** 2).mean() ** .5), 1), round(float(np.median(e)), 1)])
+        except AssertionError: q['broke'] = True; continue
+        q['warm_seconds'] = round(time.time() - t0); t, d = tables(first[0])
+        for noise in (4., 10.): X, seen = M.glide(z, t[0], d[0], gyro, s, hands[0], 5, link, noise=noise); right, sure = marked(X, b, s); q[f'plain {noise:.0f}'] = dict(score=main(right), right=right, sure=sure[54::5], foreseen=round(seen))
+        X, seen = taught(z, gyro, *first, s, hands[1], 5, link); right, sure = marked(X, b, s); q['each'] = dict(score=main(right), right=right, sure=sure[54::5], foreseen=round(seen))
+    return r
+
+if __name__ == '__main__':
+    torch.set_num_threads(1); out, kind = sys.argv[1:3]; seed, first, last = map(int, sys.argv[3:6]); res = []
+    for k in range(first, last):
+        t0 = time.time(); res.append(one(kind, seed, k)); r = res[-1]; print(kind, k, 'told', r['told']['score'], {n: {'off': v['off'], **{w: q['score'] for w, q in v.items() if isinstance(q, dict)}} for n, v in r.items() if isinstance(v, dict) and n != 'told'}, round(time.time() - t0), 's', flush=True); json.dump(dict(moves=kind, people=seed, warm=True, sessions=res), open(out, 'w'))

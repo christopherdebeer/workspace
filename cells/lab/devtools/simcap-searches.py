@@ -3,11 +3,11 @@
   python3 devtools/simcap-searches.py JOB.json OUT [PART OF]        its share of the sessions, one file each
   python3 devtools/simcap-searches.py join OUT                      the files of each run together: OUT/<run>.json
 
-JOB.json: {"name", "minutes": the longest a session may take, "machines", "runs": [{"name", "script": "moving" or "worlds", "args": what goes between the file and the sessions, "sessions": [first, last], "then": what goes after them}]}
-Nothing here costs money, and only these two scripts can be run. A session that takes too long is written down as late.
+JOB.json: {"name", "minutes": the longest a session may take, "machines", "runs": [{"name", "script": "moving", "worlds" or "warm", "args": what goes between the file and the sessions, "sessions": [first, last], "then": what goes after them}]}
+Nothing here costs money, and only these three scripts can be run. A session that takes too long is written down as late.
 """
 import concurrent.futures, glob, json, os, subprocess, sys, time
-HERE = os.path.dirname(os.path.abspath(__file__)); SCRIPTS = dict(moving='simcap-ladder-moving.py', worlds='simcap-ladder-worlds.py')
+HERE = os.path.dirname(os.path.abspath(__file__)); SCRIPTS = dict(moving='simcap-ladder-moving.py', worlds='simcap-ladder-worlds.py', warm='simcap-ladder-warm.py')
 
 def tasks(job): return [(r, k) for r in job['runs'] for k in range(*r['sessions'])]
 def run(job, r, k, out):

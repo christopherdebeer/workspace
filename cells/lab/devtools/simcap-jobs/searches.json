@@ -1,67 +1,16 @@
 {
- "name": "step 5, the smooth search told the fit, and two sensors",
- "minutes": 90,
+ "name": "practice: can a warm-up of strokes teach the fit?",
+ "minutes": 300,
  "machines": 15,
  "runs": [
   {
-   "name": "test-smooth-together-told",
-   "script": "moving",
-   "args": "smooth together 9500",
+   "name": "warm-made",
+   "script": "warm",
+   "args": "made 8200",
    "sessions": [
     0,
     24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "still": 0.08
-    }
-   }
-  },
-  {
-   "name": "test-smooth-constant-told",
-   "script": "moving",
-   "args": "smooth constant 9500",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "400000 told",
-   "env": {
-    "KNOBS": {
-     "still": 0.08
-    }
-   }
-  },
-  {
-   "name": "test-smooth-together-two",
-   "script": "moving",
-   "args": "smooth together 9500",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "100000 told two",
-   "env": {
-    "KNOBS": {
-     "still": 0.08
-    }
-   }
-  },
-  {
-   "name": "test-smooth-constant-two",
-   "script": "moving",
-   "args": "smooth constant 9500",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "100000 told two",
-   "env": {
-    "KNOBS": {
-     "still": 0.08
-    }
-   }
+   ]
   }
  ]
 }
