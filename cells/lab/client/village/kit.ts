@@ -4,15 +4,18 @@
  * block's side, three metres; so a hand's breadth is about .03.
  *
  * One mesh is drawn at a time: `begin`, then parts, then `finish`. What's drawn inside `finely` is the fine work (roof
- * tiles one by one, balusters, half the leaves), left out while the view moves on a slow device.
+ * tiles one by one, balusters, half the leaves), left out while the view moves on a slow device. What's drawn inside
+ * `moving` is alive: it throws a shadow with the rest, but isn't in the still picture (living.ts draws it, over that).
  */
 export type V3 = [number, number, number];
 export type Frame = { o: V3; r: V3; u: V3; n: V3 };
 export type Col = number[];
 export type Rand = () => number;
 /** a finished mesh: 16 bytes a vertex (where, from its middle `o` in units of `s`; its normal and stuff; its colour and
- * one number more), triangles with the fine ones last, places on it to throw light from, and its lamps */
-export type Meshed = { o: V3; s: number; v: Uint8Array; i: Uint32Array; coarse: number; spots: Float32Array; lamps: Float32Array };
+ * one number more), triangles (the plain ones, then those alive, then the fine), places on it to throw light from, and its lamps */
+export type Meshed = { o: V3; s: number; v: Uint8Array; i: Uint32Array; coarse: number; alive: number; live: Live[]; spots: Float32Array; lamps: Float32Array };
+/** something alive in a mesh: what; the point it moves about, and which way it faces; how wide and high, if that's wanted; and its triangles (none: it's only a place) */
+export type Live = { kind: 'boat' | 'washing' | 'water' | 'door' | 'chimney'; o: V3; d: V3; w: number; h: number; from: number; n: number };
 
 export const rng = (s: number): Rand => { let a = s >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 /** a number from a place: the same there always, so what's chosen by it stays as the build grows round it */
@@ -34,9 +37,11 @@ export const upright = (x: number, y: number, z: number): Frame => ({ o: [x, y, 
 // ─── the pen ───
 let cap = 1 << 15, count = 0, P = new Float32Array(cap * 3), B = new Uint8Array(cap * 8);
 let coarse = new Uint32Array(1 << 16), nCoarse = 0, finer = new Uint32Array(1 << 16), nFine = 0, fine = false;
-let lamps: number[] = [];
-export function begin() { count = 0; nCoarse = 0; nFine = 0; fine = false; lamps = []; }
+let lamps: number[] = [], alive: number[] = [], live: Live[] = [], living = false;
+export function begin() { count = 0; nCoarse = 0; nFine = 0; fine = living = false; lamps = []; alive = []; live = []; }
 export function finely(draw: () => void) { const was = fine; fine = true; draw(); fine = was; }
+/** something alive, and what it's made of */
+export function moving(kind: Live['kind'], o: V3, d: V3, draw?: () => void, w = 0, h = 0) { const from = alive.length; living = true; draw?.(); living = false; live.push({ kind, o, d, w, h, from, n: alive.length - from }); }
 export const drawn = () => count;
 const s8 = (v: number) => Math.max(-127, Math.min(127, Math.round(v * 127))) & 255;
 export function vert(p: V3, n: V3, c: Col, mat: number, e = 255): number {
@@ -47,7 +52,8 @@ export function vert(p: V3, n: V3, c: Col, mat: number, e = 255): number {
   return count++;
 }
 export function tri3(a: number, b: number, c: number) {
-  if (fine) { if (nFine + 3 > finer.length) { const t = new Uint32Array(finer.length * 2); t.set(finer); finer = t; } finer[nFine++] = a; finer[nFine++] = b; finer[nFine++] = c; }
+  if (living) alive.push(a, b, c);
+  else if (fine) { if (nFine + 3 > finer.length) { const t = new Uint32Array(finer.length * 2); t.set(finer); finer = t; } finer[nFine++] = a; finer[nFine++] = b; finer[nFine++] = c; }
   else { if (nCoarse + 3 > coarse.length) { const t = new Uint32Array(coarse.length * 2); t.set(coarse); coarse = t; } coarse[nCoarse++] = a; coarse[nCoarse++] = b; coarse[nCoarse++] = c; }
 }
 export const four = (a: number, b: number, c: number, d: number) => { tri3(a, b, c); tri3(a, c, d); };
@@ -65,7 +71,11 @@ export function finish(): Meshed | null {
     for (let k = 0; k < 3; k++) q[i * 8 + k] = Math.round(((P[i * 3 + k] - o[k]) / s) * 32767);
     for (let k = 0; k < 8; k++) v[i * 16 + 8 + k] = B[i * 8 + k];
   }
-  const ix = new Uint32Array(nCoarse + nFine); ix.set(coarse.subarray(0, nCoarse)); ix.set(finer.subarray(0, nFine), nCoarse);
+  // (the tops of water, once more, for its ripples)
+  const wet = alive.length; for (let t = 0; t < nCoarse; t += 3) { const b = coarse[t] * 8; if (B[b + 3] === MAT.water && B[b + 1] > 100 && B[b + 1] < 128) alive.push(coarse[t], coarse[t + 1], coarse[t + 2]); }
+  if (alive.length > wet) live.push({ kind: 'water', o: [0, 0, 0], d: UP, w: 0, h: 0, from: wet, n: alive.length - wet });
+  for (const l of live) l.from += nCoarse;
+  const ix = new Uint32Array(nCoarse + alive.length + nFine); ix.set(coarse.subarray(0, nCoarse)); ix.set(alive, nCoarse); ix.set(finer.subarray(0, nFine), nCoarse + alive.length);
   // (places on it, evenly by area)
   const spots: number[] = [], R = rng(nCoarse); let due = R() * SPOT;
   for (let t = 0; t < nCoarse; t += 3) {
@@ -82,7 +92,7 @@ export function finish(): Meshed | null {
       spots.push(P[a] + ux * f + wx * g, P[a + 1] + uy * f + wy * g, P[a + 2] + uz * f + wz * g, sg(0), sg(1), sg(2), B[n + 4], B[n + 5], B[n + 6]);
     }
   }
-  return { o, s, v, i: ix, coarse: nCoarse, spots: Float32Array.from(spots), lamps: Float32Array.from(lamps) };
+  return { o, s, v, i: ix, coarse: nCoarse, alive: alive.length, live, spots: Float32Array.from(spots), lamps: Float32Array.from(lamps) };
 }
 
 // ─── frames ───
@@ -251,7 +261,7 @@ export function windowIn(F: Frame, o: Hole, R: Rand, d: Dress) {
 /** a door in an opening: boards, a light over it if it's arched, a step or two, and a lantern by it */
 export function doorIn(F: Frame, o: Hole, R: Rand, d: Dress) {
   const { x, y } = o, X = x + o.w, Y = y + o.h, D = 0.05, r = o.w / 2, sp = o.arch ? Y - r : Y, c = tint(d.door, 0.12, R), m = 5;
-  band(F, o, 0.04, 0.012, TRIM);
+  band(F, o, 0.04, 0.012, TRIM); moving('door', at(F, x + r, y, -D + 0.02), F.n, undefined, o.w, sp - y);
   for (let k = 0; k < m; k++) { const a = x + (o.w * k) / m; box(F, a + 0.002, a + o.w / m - 0.002, y, sp, -D - 0.01, -D + 0.006, tint(c, 0.06, R), MAT.paint, 255, 4 | 8 | 32); }
   for (const v of [0.12, 0.55, 0.9]) box(F, x, X, y + (sp - y) * v, y + (sp - y) * v + 0.022, -D, -D + 0.013, c, MAT.paint, 255, 1 | 2 | 32);
   if (o.arch) { const on = R() < 0.5; quad(F, [x, sp, -D], [X, sp, -D], [X, Y, -D], [x, Y, -D], [0, 0, 1], on ? GLOW : DARK, on ? MAT.lit : MAT.glass, 90); box(F, x, X, sp - 0.01, sp + 0.012, -D, -D + 0.016, c, MAT.paint, 255, 32); box(F, x + r - 0.006, x + r + 0.006, sp, Y, -D, -D + 0.014, c, MAT.paint, 255, 32); }

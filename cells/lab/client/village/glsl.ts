@@ -15,7 +15,7 @@ export const DEPTH_F = `void main(){}`;
 export const LIT_V = `${PLACE} uniform mat4 uM; out vec3 vW; out vec3 vN; out vec3 vC; out float vE; flat out int vMat; void main(){ vW=place(); vN=aN.xyz; vC=aC.rgb; vE=aC.a; vMat=int(aN.w*127.+.5); gl_Position=uM*vec4(vW,1.); }`;
 const BACK = `vec3 back(vec2 u){ vec3 top=vec3(.50,.455,.40), low=vec3(.93,.84,.72); return mix(low,top,smoothstep(.45,1.1,u.y)); }`;
 /** is a place in the light: what's off the map is (`off` 1), or, by a small light that can't see it, isn't (0); and how strong a small light is, so far round from where it faces (it's gone by the edge of its map) */
-const SHADE = `float shade(sampler2DShadow t, mat4 m, vec3 p, float off){ vec4 q=m*vec4(p,1.); vec3 s=q.xyz/q.w*.5+.5; if(q.w<=0.||any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.)))) return off; return texture(t,s); } float sh(sampler2DShadow t, mat4 m, vec3 p){ return shade(t,m,p,1.); } float wide(float c){ return c*smoothstep(.31,.48,c)*1.12; }`;
+export const SHADE = `float shade(sampler2DShadow t, mat4 m, vec3 p, float off){ vec4 q=m*vec4(p,1.); vec3 s=q.xyz/q.w*.5+.5; if(q.w<=0.||any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.)))) return off; return texture(t,s); } float sh(sampler2DShadow t, mat4 m, vec3 p){ return shade(t,m,p,1.); } float wide(float c){ return c*smoothstep(.31,.48,c)*1.12; }`;
 /** the light in the air: at each of a grid of points, what would fall on six small cards facing ±x, ±y, ±z. The points are
  * laid out level by level on one flat picture: cards facing up the axes in its first half, down them in its second */
 const GRID = `uniform ivec4 uN; uniform int uRows; vec3 point(ivec2 q, out float way){ int H=uRows*uN.z; way=q.y<H?1.:-1.; q.y=q.y%H; int l=q.x/uN.x+(q.y/uN.z)*uN.w; return l<uN.y?vec3(q.x%uN.x,l,q.y%uN.z):vec3(-1.); }
@@ -32,14 +32,19 @@ void main(){ float way; ivec2 q=ivec2(gl_FragCoord.xy); vec3 c=point(q,way); if(
   for(int i=0;i<27;i++){ ivec3 d=ivec3(i%3,(i/3)%3,i/9)-1, e=ivec3(c)+d; if(i==13||any(lessThan(e,ivec3(0)))||any(greaterThanEqual(e,uN.xyz))) continue; ivec2 p=flat2(e,way); vec4 x=texelFetch(tX,p,0); if(x.a<=.015) continue;
     vec3 D=vec3(d), g=vec3(1./dot(D,D))*mix(vec3(1.),vec3(12.),step(.5,D*way)*step(dot(D,D),1.5)); X+=x*g.x; Y+=texelFetch(tY,p,0)*g.y; Z+=texelFetch(tZ,p,0)*g.z; w+=g; }
   if(w.x>0.){ oX=X/w.x; oY=Y/w.y; oZ=Z/w.z; } }`;
+/** what falls, from all round, on a face at P that looks along n: from the light in the air */
+export const CARDS = `vec4 card(sampler3D t, vec3 q, float way){ vec3 N=vec3(uN.xyz); return texture(t,vec3(q.x/N.x,q.z/N.z,(q.y+(way<0.?N.y:0.))/(2.*N.y))); }
+vec4 air(vec3 P, vec3 n){ vec3 q=clamp((P-uLo)/uStep,vec3(.5),vec3(uN.xyz)-.5), w=n*n; w*=step(.02,w); w/=w.x+w.y+w.z; vec4 f=vec4(0.); if(w.x>0.) f+=card(tX,q,n.x)*w.x; if(w.y>0.) f+=card(tY,q,n.y)*w.y; if(w.z>0.) f+=card(tZ,q,n.z)*w.z; return f; }`;
+/** any noise that's wanted */
+export const NOISE = `float h1(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
+float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 export const LIT_F = `
 in vec3 vW; in vec3 vN; in vec3 vC; in float vE; flat in int vMat; out vec4 o;
 uniform vec3 uEye, uSun, uSunC, uSky, uSkyC, uVP, uVN, uVC, uUp, uDown, uEnv, uMid; uniform float uLamp, uNear, uWide, uCap; uniform vec2 uRes; uniform mat4 uSunM, uSkyM, uVM; uniform sampler2DShadow tSun, tSky, tV;
 /* (uAir: under 0, lit by this picture's own part of the sky and small light; or how much of what's known of the light in the air to go by) */
 uniform float uAir, uStep; uniform vec3 uLo; uniform ivec4 uN; uniform sampler3D tX, tY, tZ;
 ${BACK}
-float h1(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
-float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z); }
+${NOISE}
 float fb(vec3 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*ns(p); p=p*2.03+7.1; a*=.5; } return s/.9375; }
 vec3 bump(vec3 n, float h, float k){ vec3 dx=dFdx(vW), dy=dFdy(vW), r1=cross(dy,n), r2=cross(n,dx); float d=dot(dx,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2)*k; /* (no steeper than this: a joint narrower than a pixel isn't a cliff) */ g*=min(1.,.45*abs(d)/max(length(g),1e-9)); return normalize(abs(d)*n-g); }
 vec2 face(vec3 n){ vec3 a=abs(n); return a.y>.7?vW.xz:a.z>a.x?vW.xy:vW.zy; }
@@ -49,9 +54,7 @@ float px; vec2 fine(vec3 p, float k){ vec2 s=vec2(0.); float a=.5; for(int i=0;i
 vec3 stones(vec2 p, vec2 s){ float v=p.y/s.y+ns(vec3(p*3.,1.))*.5, r=floor(v), w=p.x/s.x+h1(vec3(r,3.,1.))*7.+ns(vec3(p*4.,5.))*.35; float c=floor(w); vec2 f=vec2(fract(w),fract(v)); return vec3(min(min(f.x,1.-f.x)*s.x,min(f.y,1.-f.y)*s.y),h1(vec3(c,r,2.)),h1(vec3(c,r,9.))); }
 vec3 env(vec3 d){ float h=d.y; return uEnv*mix(vec3(1.05,.86,.66),vec3(.50,.62,.86),smoothstep(0.,.75,h))*(h<0.?.45:1.); }
 ${SHADE}
-vec4 card(sampler3D t, vec3 q, float way){ vec3 N=vec3(uN.xyz); return texture(t,vec3(q.x/N.x,q.z/N.z,(q.y+(way<0.?N.y:0.))/(2.*N.y))); }
-/* what falls, from all round, on a face at P that looks along n */
-vec4 air(vec3 P, vec3 n){ vec3 q=clamp((P-uLo)/uStep,vec3(.5),vec3(uN.xyz)-.5), w=n*n; w*=step(.02,w); w/=w.x+w.y+w.z; vec4 f=vec4(0.); if(w.x>0.) f+=card(tX,q,n.x)*w.x; if(w.y>0.) f+=card(tY,q,n.y)*w.y; if(w.z>0.) f+=card(tZ,q,n.z)*w.z; return f; }
+${CARDS}
 /* open ground: dry earth, grass and pebbles; and, as it's more trodden, a lane laid with small stones */
 vec3 turf(out float hi, float trod){ float b=fb(vW*.9+4.), m=fb(vW*3.1), f=fine(vW*23.,23.).y, g=.9*smoothstep(.40,.70,b+(m-.5)*.6), p=smoothstep(.62,.72,ns(vec3(vW.xz*19.,2.))); vec3 dry=vec3(.47,.385,.27)*mix(.78,1.14,m)*mix(.8,1.14,f), grass=mix(vec3(.17,.20,.075),vec3(.30,.285,.12),m)*mix(.66,1.22,f), c=mix(dry,grass,g); c=mix(c,vec3(.52,.47,.39),p*(1.-g)*.5); hi=f*.012+p*.008*(1.-g)+g*f*.02;
   if(trod>0.){ float bare=smoothstep(.12,.45,trod+(m-.5)*.5), laid=smoothstep(.42,.62,trod+(f-.5)*.45+(m-.5)*.3); c=mix(c,dry*1.04,bare); hi*=1.-.6*bare; vec3 s=stones(vW.xz+vec2(ns(vW*2.)*.2,0.),vec2(.13,.10)); float e=smoothstep(.001,.014,s.x); c=mix(c,mix(vec3(.25,.215,.15),vec3(.50,.43,.33)*mix(.72,1.14,s.y)*mix(vec3(1.05,.98,.9),vec3(.94,.98,1.02),s.z),e)*mix(.82,1.12,f),laid); hi=mix(hi,e*.008+f*.005,laid); }
@@ -63,7 +66,7 @@ void main(){
     a*=mix(.80,1.14,big)*mix(.9,1.08,mid)*mix(.95,1.05,fine); a=mix(a,a*vec3(.62,.58,.54),smoothstep(.52,.82,st)*.55); a=mix(a,mix(a,vec3(.62,.54,.42),.65),smoothstep(.64,.74,mid)*.2);
     a=mix(a,vec3(.34,.30,.24)*mix(.8,1.2,mid),smoothstep(.45,1.15,1.-vE+(mid-.5)*.9)*.75); n=bump(n,fine*.006+mid*.012,1.); }
   else if(vMat==1){ float f=fb(vW*24.); a*=mix(.78,1.1,f)*mix(.85,1.06,fb(vW*3.)); n=bump(n,f*.006,1.); }
-  else if(vMat==2){ vec3 s=stones(face(N),vec2(.17,.1)); float e=smoothstep(.002,.018,s.x), f=fb(vW*26.); a=mix(vec3(.25,.21,.165),a*mix(.62,1.22,s.y)*mix(vec3(1.06,.98,.88),vec3(.92,.97,1.03),s.z),e)*mix(.72,1.16,f); a=mix(a,vec3(.12,.15,.06),smoothstep(.6,.8,fb(vW*4.+3.))*.45); n=bump(n,e*.014*(.6+s.z)+f*.012,1.); }
+  else if(vMat==2){ vec3 s=stones(face(N),vec2(.17,.1)); float e=smoothstep(.002,.018,s.x), f=fb(vW*26.); a=mix(min(vec3(.25,.21,.165),a*.75),a*mix(.62,1.22,s.y)*mix(vec3(1.06,.98,.88),vec3(.92,.97,1.03),s.z),e)*mix(.72,1.16,f); a=mix(a,vec3(.12,.15,.06),smoothstep(.6,.8,fb(vW*4.+3.))*.45); n=bump(n,e*.014*(.6+s.z)+f*.012,1.); }
   else if(vMat==3){ vec2 F=fine(vec3(vW.x*6.,vW.y*1.6,vW.z*6.),6.), G=fine(vW*17.,17.); float f=F.x, g=G.x, c=smoothstep(.52,.9,ns(vec3(vW.x*11.,vW.y*2.6,vW.z*11.)+3.));
     /* (its faces are chipped flat, more than round) */ n=normalize(n+.75*normalize(cross(dFdx(vW),dFdy(vW)))); a*=mix(.7,1.22,f)*mix(.8,1.14,g)*mix(.42,1.,vE); a*=1.-.35*c; a=mix(a,vec3(.155,.165,.075),smoothstep(.5,.9,ns(vW*3.1+9.)*.75+f*.25)*.5*smoothstep(-.1,.6,N.y+.3)); float hi=F.y*.05+G.y*.034;
     /* (earth and turf lie where it's level enough to hold them) */
@@ -104,11 +107,13 @@ vec3 at(vec2 u){ u=clamp(u,vec2(0.),vec2(.9999)); return mix((k<1.?soft(u):vec3(
 /** the bright parts of it, small; and those, spread */
 export const BRIGHT_F = `${AT} void main(){ vec3 c=vec3(0.); for(int i=0;i<16;i++) c+=min(at(vU+(vec2(float(i&3),float(i>>2))-1.5)*px),vec3(8.)); c/=16.; float l=max(c.r,max(c.g,c.b)); o=vec4(c*max(l-1.9,0.)/max(l,.01),1.); }`;
 export const BLUR_F = `in vec2 vU; out vec4 o; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=vec3(0.); float s=0.; for(int i=-7;i<=7;i++){ float g=exp(-float(i*i)/18.); c+=texture(t,vU+d*float(i)).rgb*g; s+=g; } o=vec4(c/s,1.); }`;
+/** light, as film shows it: its curve, a little colour taken out, and the corners of the picture a little darker */
+export const GRADE = `float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } vec3 film(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+vec3 grade(vec3 c, vec2 u){ float y=dot(c,vec3(.25,.65,.1)), z=film(vec3(y)).x; c=clamp(mix(film(c),c*z/max(y,1e-4),.35),0.,1.); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,.84); c=mix(c,c*vec3(1.03,1.,.95),.8); vec2 q=u-.5; return c*(1.-.42*dot(q,q)); }`;
 /** what's shown: the average, over the picture drawn while it moved (each as bright as its own hour shows it); bright things glow a little; the film's curve */
 export const SHOW_F = `${AT} uniform sampler2D g;
-float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } vec3 film(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-void main(){ vec3 c=at(vU)*.6+texture(g,vU).rgb*.3;
-  float y=dot(c,vec3(.25,.65,.1)), z=film(vec3(y)).x; c=clamp(mix(film(c),c*z/max(y,1e-4),.35),0.,1.); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,.84); c=mix(c,c*vec3(1.03,1.,.95),.8); vec2 q=vU-.5; c*=1.-.42*dot(q,q); o=vec4(c+(h(vU*971.)-.5)*.012,1.); }`;
+${GRADE}
+void main(){ vec3 c=grade(at(vU)*.6+texture(g,vU).rgb*.3,vU); o=vec4(c+(h(vU*971.)-.5)*.012,1.); }`;
 /** the block to come, or to go: a faint box over the picture */
 export const GHOST_V = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aQ; uniform mat4 uM; uniform vec3 uO; out vec3 vQ; out vec3 vP; void main(){ vP=aP; vQ=aQ; gl_Position=uM*vec4(uO+aP*.5,1.); }`;
 export const GHOST_F = `in vec3 vQ; in vec3 vP; out vec4 o; uniform vec4 uC; uniform vec3 uZ; uniform vec2 uPx; uniform sampler2D dep;

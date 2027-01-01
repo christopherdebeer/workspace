@@ -5,14 +5,15 @@
  */
 import { Mason, make, type Plan } from './mason';
 import type { Meshed } from './kit';
+import type { Walk } from './ways';
 
 /** a change, or to begin with, everything; with that, which of how many this mason is */
 export type Ask = { v: number; add: number[]; del: number[]; share?: [number, number] };
-/** a piece made (null: it's gone), and then, how far this mason has come */
-export type Tell = { v: number; id: string; mesh: Meshed | null } | { v: number; done: number };
+/** a piece made (null: it's gone); from the first of them, where people can go, if that's changed; and then, how far this mason has come */
+export type Tell = { v: number; id: string; mesh: Meshed | null } | { v: number; walk: Walk } | { v: number; done: number };
 
 export class Work {
-  private mason = new Mason(); private me = 0; private v = -1; private stale = false; private todo = new Map<string, Plan>();
+  private mason = new Mason(); private me = 0; private v = -1; private stale = false; private todo = new Map<string, Plan>(); private walks = '';
   constructor(private tell: (t: Tell, move: Transferable[]) => void) {}
   ask(a: Ask) { if (a.share) { this.me = a.share[0]; this.mason = new Mason(...a.share); } this.mason.edit(a.add, a.del); this.v = a.v; this.stale = true; }
   /** one thing: plan, or make a piece; true while there's more to do */
@@ -21,6 +22,7 @@ export class Work {
       this.stale = false; const { todo, gone } = this.mason.due();
       for (const id of gone) { this.todo.delete(id); this.tell({ v: this.v, id, mesh: null }, []); }
       for (const { id, plan } of todo) this.todo.set(id, plan);
+      if (!this.me) { const walk = this.mason.walk, s = JSON.stringify(walk); if (walk && s !== this.walks) { this.walks = s; this.tell({ v: this.v, walk }, []); } }
     } else for (const [id, plan] of this.todo) { this.todo.delete(id); const mesh = make(plan); this.tell({ v: this.v, id, mesh }, mesh ? [mesh.v.buffer, mesh.i.buffer, mesh.spots.buffer, mesh.lamps.buffer] : []); break; }
     if (this.todo.size || this.stale) return true;
     this.tell({ v: this.v, done: this.me }, []);

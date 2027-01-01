@@ -1,8 +1,8 @@
 // The hand on Village, with real touches on a phone's screen: what Blocks' test asks of it (setting, resting, runs, two
 // fingers, taking, the sky, builds kept apart), and what's new here: a block shows plain at once and becomes the real
 // thing; your own build in Blocks is where yours begins, and neither changes the other; the light goes round the clock;
-// once its picture's gathered, nothing's drawn; and the light keeps as the view turns.
-// (node cells/lab/devtools/village-hand.test.mjs [a|b|c|d|e|f]: a part of it; each takes half a minute or so)
+// once its picture's gathered, only what's alive is drawn, and nothing once that rests; and the light keeps as the view turns.
+// (node cells/lab/devtools/village-hand.test.mjs [a|b|c|d|e|f|g]: a part of it; each takes half a minute or so)
 import assert from 'node:assert/strict';
 import { withWood } from './harness.mjs';
 process.env.EXPERIMENT = 'village'; process.env.READY = '__village';
@@ -92,7 +92,7 @@ await withWood(async (wood) => {
   }
   if (!part || part === 'd') {
     const still = (p) => p.waitForFunction(() => window.__village.still, null, { timeout: 60000 }), drawn = async (p, ms) => { const a = await p.evaluate(() => __village.frames); await p.waitForTimeout(ms); return (await p.evaluate(() => __village.frames)) - a; };
-    const p = await open('demo=house'); await settle(p); await still(p); assert.equal(await drawn(p, 2000), 0, 'gathered, and nothing more is drawn');
+    const p = await open('demo=house&life=0'); await settle(p); await still(p); assert.equal(await drawn(p, 2000), 0, 'gathered, and nothing more is drawn');
     await p.touch('touchStart', [40, 150]); for (let i = 1; i <= 6; i++) await p.touch('touchMove', [40 + i * 15, 150]); const turning = await drawn(p, 300); await p.touch('touchEnd'); assert.ok(turning > 0, 'drawn as it turns'); await still(p); assert.equal(await drawn(p, 1500), 0, 'and still again');
     // (a block: plain at once, and then what it is)
     const n = await p.evaluate(() => { const v = __village, n = v.triangles; v.place(3, 2, 5); return [n, v.triangles, v.plain, v.settled]; }); assert.ok(n[1] === n[0] + 12 && n[2] === 1 && !n[3], `shown at once, plain (${n})`);
@@ -108,6 +108,20 @@ await withWood(async (wood) => {
     // (and without workers)
     await q.goto(wood.base + '?passes=4&demo=stones&noworkers'); await q.waitForFunction(() => !!window.__village); await settle(q); assert.ok((await q.evaluate(() => [__village.workers, __village.triangles]))[1] > 5e4, 'made on the page where there are no workers'); await q.evaluate(() => __village.place(0, 3, 0)); await settle(q);
     assert.deepEqual(q.errors, []); await q.close(); console.log(`d: still, blocks made, light, Blocks' build ok (made again in ${m[2].toFixed(0)} ms)`);
+  }
+  if (!part || part === 'g') {
+    // (what's alive: it goes on over the picture, and leaves it alone; and it rests)
+    const still = (p) => p.waitForFunction(() => window.__village.still, null, { timeout: 60000 }), now = (p) => p.evaluate(() => ({ n: __village.frames, clock: __village.clock, t: performance.now(), folk: JSON.stringify(__village.folk), pace: __village.pace })), over = async (p, ms) => { const a = await now(p); await p.waitForTimeout(ms); const b = await now(p); return { n: b.n - a.n, each: ((b.n - a.n) * 1000) / (b.t - a.t), ran: b.clock - a.clock, moved: a.folk !== b.folk, pace: b.pace }; };
+    const p = await open('demo=stones&rest=6'); await p.tap('#all'); await still(p); assert.ok((await p.evaluate(() => __village.folk.length)) > 1, 'there are people about');
+    const s0 = await p.evaluate(() => __village.see()), a = await over(p, 2000), s1 = await p.evaluate(() => __village.see()); assert.ok(a.each > 5 && a.each < 34 && a.ran > 1 && a.moved, `it goes on, no more than thirty times a second (${JSON.stringify(a)})`); assert.deepEqual(s1, s0, 'and the picture under it is the same one');
+    // (out of sight: nothing)
+    const hide = (v) => p.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v); await hide(true); await p.waitForTimeout(150); assert.equal((await over(p, 1000)).n, 0, 'nothing out of sight'); await hide(false); await p.touch('touchStart', [40, 150]); await p.touch('touchEnd'); await still(p); assert.ok((await over(p, 700)).n > 2, 'on again when it is back');
+    // (left alone: it comes to rest; touched, it wakes)
+    await p.waitForFunction(() => __village.pace === 0, null, { timeout: 30000 }); await p.waitForTimeout(200); const r = await over(p, 1500); assert.ok(!r.n && !r.moved, `left alone, it rests, and nothing is drawn (${JSON.stringify(r)})`); await p.touch('touchStart', [40, 150]); await p.touch('touchEnd'); await p.waitForTimeout(900); assert.ok((await over(p, 700)).ran > 0.1, 'and wakes at a touch');
+    // (somebody building goes on as ever)
+    const n = await cells(p); await p.evaluate(() => __village.place(1, 0, 9)); await settle(p); assert.equal(await cells(p), n + 1); assert.deepEqual(p.errors, []); await p.close();
+    // (asked for less motion: they're there, and nothing moves)
+    const q = await open('demo=stones'); await q.emulateMedia({ reducedMotion: 'reduce' }); await q.reload(); await q.waitForFunction(() => !!window.__village); await settle(q); await still(q); const m = await over(q, 1000); assert.ok(!m.n && (await q.evaluate(() => __village.folk.length)) > 1, `no motion, where that is asked for (${JSON.stringify(m)})`); assert.deepEqual(q.errors, []); await q.close(); console.log(`g: alive, out of the picture's way, and at rest when left, ok (${a.each.toFixed(0)} a second)`);
   }
   // (e: the view turned; f: a block set, and night come on)
   for (const which of ['e', 'f'].filter((k) => !part || part === k)) {

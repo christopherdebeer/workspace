@@ -2,7 +2,7 @@
  * The stonework and the ground, drawn: each kind of part that `Site` (site.ts) plans, from the kit (kit.ts).
  */
 import { SIDES } from '../blocks/courts';
-import { at, add, mul, norm, cross, rng, hash, chance, quad, box, rod, lathe, vert, four, wall, windowIn, arch, balustrade, merlons, column, clump, pot, tree, cypress, climber, tint, upright, MAT, UP, TRIM, RUB, PAVE, WOOD, IRON, GREEN, GERAN, ROSE, BOUG, type V3, type Frame, type Col, type Rand, type Hole } from './kit';
+import { moving, at, add, mul, norm, cross, rng, hash, chance, quad, box, rod, lathe, vert, four, wall, windowIn, arch, balustrade, merlons, column, clump, pot, tree, cypress, climber, tint, upright, MAT, UP, TRIM, RUB, PAVE, WOOD, IRON, GREEN, GERAN, ROSE, BOUG, type V3, type Frame, type Col, type Rand, type Hole } from './kit';
 import { DEEP, type Part } from './site';
 import { turf, boulder, shrub } from './earth';
 import { steps, landing, posts } from './steps';
@@ -93,12 +93,14 @@ function dome(p: V3, r: number) {
 
 // ─── what stands on the ground, and floats ───
 const PAINTS: Col[] = [[46, 96, 128], [176, 64, 46], [222, 212, 186], [58, 112, 92], [206, 156, 70]];
+/** a boat, moored. (The number of its inside is 0, where others have 255: that's seen though it's lower than the water round it) */
 function boat(x: number, z: number, side: number, which: number) {
   const R = rng(hash(x, z, 77)), s = side < 0 ? 0 : side, yaw = (s < 2 ? Math.PI / 2 : 0) + (R() - 0.5) * 0.16 + (R() < 0.5 ? Math.PI : 0), [dx, dz] = side < 0 ? [0, 0] : SIDES[side], o: V3 = [x + 0.5 + dx * 0.2, -WATER - 0.02, z + 0.5 + dz * 0.2], F: Frame = { o, r: [Math.cos(yaw), 0, Math.sin(yaw)], u: UP, n: [-Math.sin(yaw), 0, Math.cos(yaw)] };
+  moving('boat', o, F.r, () => {
   const L = 0.58 + R() * 0.08, B = 0.19, M = 12, paint = PAINTS[(which + Math.floor(R() * 5)) % 5], rows: number[][] = [], inner: number[][] = [], rim: V3[][] = [[], []];
   for (let i = 0; i <= M; i++) {
     const t = i / M, u = t * 2 - 1, b = B * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), u > 0 ? 2.2 : 3.4)), 0.6) + 0.004, sheer = 0.1 + 0.055 * u * u + (u > 0 ? 0.03 * u : 0), a: number[] = [], c: number[] = [];
-    for (let k = 0; k <= 8; k++) { const q = (k / 8) * 2 - 1, w = Math.sin(q * 1.5) / Math.sin(1.5), y = -0.06 + (sheer + 0.06) * Math.pow(Math.abs(q), 2.2), n = norm([u * 0.4, -0.5 + Math.abs(q) * 0.4, q * 1.4]), p = at(F, u * L, y, w * b), N: V3 = add(add(mul(F.r, n[0]), mul(F.n, n[2])), [0, n[1], 0]); a.push(vert(p, norm(N), Math.abs(q) > 0.8 ? [232, 226, 206] : paint, MAT.paint)); c.push(vert(at(F, u * L * 0.97, y + 0.012, w * b * 0.9), mul(norm(N), -1), [150, 118, 82], MAT.paint)); }
+    for (let k = 0; k <= 8; k++) { const q = (k / 8) * 2 - 1, w = Math.sin(q * 1.5) / Math.sin(1.5), y = -0.06 + (sheer + 0.06) * Math.pow(Math.abs(q), 2.2), n = norm([u * 0.4, -0.5 + Math.abs(q) * 0.4, q * 1.4]), p = at(F, u * L, y, w * b), N: V3 = add(add(mul(F.r, n[0]), mul(F.n, n[2])), [0, n[1], 0]); a.push(vert(p, norm(N), Math.abs(q) > 0.8 ? [232, 226, 206] : paint, MAT.paint)); c.push(vert(at(F, u * L * 0.97, y + 0.012, w * b * 0.9), mul(norm(N), -1), [150, 118, 82], MAT.paint, 0)); }
     rows.push(a); inner.push(c); rim[0].push(at(F, u * L, sheer, -b)); rim[1].push(at(F, u * L, sheer, b));
   }
   for (let i = 0; i < M; i++) for (let k = 0; k < 8; k++) { four(rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]); four(inner[i][k], inner[i + 1][k], inner[i + 1][k + 1], inner[i][k + 1]); }
@@ -107,11 +109,15 @@ function boat(x: number, z: number, side: number, which: number) {
   if (R() < 0.45) { const top = at(F, 0.12 * L, 0.85, 0); rod(at(F, 0.12 * L, -0.03, 0), top, 0.014, 0.009, [170, 134, 92], MAT.paint, 6); const g = at(F, -0.8 * L, 0.2, 0), e = at(F, 0.12 * L, 0.2, 0); rod(e, g, 0.01, 0.007, [170, 134, 92], MAT.paint, 5); for (let k = 0; k < 6; k++) { const a = add(mul(e, 1 - k / 6), mul(g, k / 6)), b = add(mul(e, 1 - (k + 1.1) / 6), mul(g, (k + 1.1) / 6)); rod(add(a, [0, 0.022, 0]), add(b, [0, 0.022, 0]), 0.024 + R() * 0.008, 0.024 + R() * 0.006, [226, 214, 188], MAT.cloth, 6); } for (const b of [-1, 1]) rod(top, at(F, 0.1 * L, 0.11, b * B), 0.002, 0.002, [90, 80, 66], MAT.paint, 3); rod(top, at(F, L, 0.17, 0), 0.002, 0.002, [90, 80, 66], MAT.paint, 3); }
   else for (const b of [-1, 1]) rod(at(F, -0.7 * L, 0.08, b * 0.04), at(F, 0.5 * L, 0.085, b * 0.07), 0.007, 0.007, [190, 156, 110], MAT.paint, 5);
   if (side >= 0) { const e = Math.cos(yaw) * (dx || 1) + Math.sin(yaw) * (dz || 1) > 0 ? 1 : -1, a = at(F, e * L * 0.96, 0.16, 0), b: V3 = [x + 0.5 + dx * 0.56 + Math.abs(dz) * e * 0.3, 1.02, z + 0.5 + dz * 0.56 + Math.abs(dx) * e * 0.3]; let p = a; for (let k = 1; k <= 6; k++) { const t = k / 6, q: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(Math.PI * t) * 0.1, a[2] + (b[2] - a[2]) * t]; rod(p, q, 0.006, 0.006, [176, 156, 118], MAT.paint, 4); p = q; } }
+  });
 }
+/** washing on a line. (The number of what's pegged is 255, and of what hangs free 0) */
 function washing(x: number, y: number, z: number, ax: number) {
   const F = along(x, y, z, ax), R = rng(hash(x, y, z, 5)), hang = (v: number) => 0.62 - 0.09 * (1 - (2 * v - 1) ** 2), C: Col[] = [[238, 234, 224], [238, 234, 224], [148, 170, 190], [206, 138, 112], [224, 196, 138], [178, 192, 170]]; let p = at(F, -0.06, hang(0) + 0.02, 0);
+  moving('washing', at(F, 0.5, 0.6, 0), F.n, () => {
   for (let k = 1; k <= 8; k++) { const v = k / 8, q = at(F, -0.06 + 1.12 * v, hang(v) + (k === 8 ? 0.02 : 0), 0); rod(p, q, 0.004, 0.004, [214, 206, 186], MAT.paint, 3); p = q; }
-  for (let u = 0.06 + R() * 0.06; u < 0.84; ) { const w = 0.1 + R() * 0.14, h = 0.2 + R() * 0.2, c = C[Math.floor(R() * C.length)], K = 4, a: number[] = [], b: number[] = [], bow = (R() - 0.5) * 0.08; for (let k = 0; k <= K; k++) { const g = u + (w * k) / K, sway = Math.sin(k * 1.9 + u * 9) * 0.014, n = norm(add(mul(F.n, 1), mul(F.r, Math.cos(k * 1.9 + u * 9) * 0.5))); a.push(vert(at(F, g, hang(g) + 0.004, 0), n, c, MAT.cloth)); b.push(vert(at(F, g, hang(g) - h, bow + sway), n, c, MAT.cloth)); } for (let k = 0; k < K; k++) four(b[k], b[k + 1], a[k + 1], a[k]); u += w + 0.02 + R() * 0.07; }
+  for (let u = 0.06 + R() * 0.06; u < 0.84; ) { const w = 0.1 + R() * 0.14, h = 0.2 + R() * 0.2, c = C[Math.floor(R() * C.length)], K = 4, a: number[] = [], b: number[] = [], bow = (R() - 0.5) * 0.08; for (let k = 0; k <= K; k++) { const g = u + (w * k) / K, sway = Math.sin(k * 1.9 + u * 9) * 0.014, n = norm(add(mul(F.n, 1), mul(F.r, Math.cos(k * 1.9 + u * 9) * 0.5))); a.push(vert(at(F, g, hang(g) + 0.004, 0), n, c, MAT.cloth)); b.push(vert(at(F, g, hang(g) - h, bow + sway), n, c, MAT.cloth, 0)); } for (let k = 0; k < K; k++) four(b[k], b[k + 1], a[k + 1], a[k]); u += w + 0.02 + R() * 0.07; }
+  });
 }
 function bed(x: number, z: number, rim: number, by: number) {
   const F = upright(x, 0, z), R = rng(hash(x, z, 13)); quad(F, [0, 0.06, 1], [1, 0.06, 1], [1, 0.06, 0], [0, 0.06, 0], [0, 1, 0], SOIL, MAT.soil);

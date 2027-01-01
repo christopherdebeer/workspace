@@ -17,7 +17,7 @@ import { key, unkey } from '../blocks/world';
 import { SIDES, type Look } from '../blocks/courts';
 import { inSquare } from '../blocks/tops';
 import type { Building } from '../blocks/town';
-import { at, dir, mul, add, sub, cross, norm, rng, hash, chance, quad, tri, box, rod, lamp, lathe, wall, windowIn, doorIn, balcony, balustrade, tiles, caps, column, arch, merlons, climber, clump, pot, finely, tint, upright, MAT, UP, TRIM, PAVE, WOOD, GREEN, BOUG, GERAN, type V3, type Frame, type Hole, type Col, type Dress } from './kit';
+import { moving, at, dir, mul, add, sub, cross, norm, rng, hash, chance, quad, tri, box, rod, lamp, lathe, wall, windowIn, doorIn, balcony, balustrade, tiles, caps, column, arch, merlons, climber, clump, pot, finely, tint, upright, MAT, UP, TRIM, PAVE, WOOD, GREEN, BOUG, GERAN, type V3, type Frame, type Hole, type Col, type Dress } from './kit';
 
 type Cell = [number, number, number];
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
@@ -288,6 +288,7 @@ export function drawHouse(h: HousePlan) {
     if (r.chimney) {
       const [x, z] = r.chimney, y = rise(r, h.pitch, x, z), C: Frame = { o: P(x, r.y + Math.max(0, y - 0.12), z), r: B.r, u: UP, n: B.n }, t = 0.42;
       box(C, -0.06, 0.06, 0, t, -0.06, 0.06, wash.map((v) => v * 0.95), MAT.plaster, 255, 8); box(C, -0.08, 0.08, t, t + 0.025, -0.08, 0.08, TRIM, MAT.trim);
+      if (!h.tower && chance(h.seed, x, z, 9) < 0.6) moving('chimney', at(C, 0, t + 0.15, 0), UP);
       for (const a of [-0.05, 0.05]) for (const c of [-0.05, 0.05]) box(C, a - 0.014, a + 0.014, t + 0.025, t + 0.1, c - 0.014, c + 0.014, TRIM, MAT.trim, 255, 12);
       for (const s of [-1, 1]) box({ o: at(C, 0, t + 0.17, 0), r: [0, 0, s], u: norm([-s, 0.55, 0]), n: norm([s * 0.55, 1, 0]) }, -0.1, 0.1, -0.125, 0, 0, 0.016, hue, MAT.tile);
     }

@@ -8,10 +8,12 @@
  * that a change makes different is put in together, so nothing's seen half done.
  *
  * It draws one plain picture a frame while anything moves. When all's still it gathers light for a hundred or so, and then
- * stops: a page left alone does nothing.
+ * that picture's done. From then on only what's alive is drawn, over it (living.ts), thirty times a second; and when the page
+ * has been left alone for a while, or is out of sight, that stops too, and nothing's done at all.
  *
  * `?demo=…` starts from a build (../blocks/demos.ts); `?preview` is a picture of one, with no hand on it (`near=…`: how near); `?hour=…` the hour; `?stats` says how fast
- * it goes; `?passes=…` gathers fewer pictures; `?less=…` (0 to 4) draws that much less as it moves. `window.__village` is for the harness.
+ * it goes; `?passes=…` gathers fewer pictures; `?less=…` (0 to 4) draws that much less as it moves; `?life=0` has nobody about and
+ * nothing stirring; `?rest=…` how long, in seconds, till it rests. `window.__village` is for the harness.
  */
 import { World, key, unkey, type Edit } from '../blocks/world';
 import { load, keepWorld } from '../blocks/kept';
@@ -23,6 +25,8 @@ import { Renderer, LENS, LEAST, dayAt, eyeOf } from './render';
 import { begin, finish, box, quad, upright, MAT, type V3 } from './kit';
 import { DEEP } from './site';
 import { Work, type Ask, type Tell } from './yard';
+import { Folk } from './folk';
+import type { Walk } from './ways';
 
 const params = new URLSearchParams(location.search), preview = params.has('preview'), stats = params.has('stats');
 if (preview) document.body.classList.add('preview');
@@ -72,6 +76,22 @@ R.clear = (p, d) => {
   return true;
 };
 
+// ─── what's alive ───
+/** is anything to be seen stirring, and does it move: not if you've asked your device for less of that, nor in a picture of the page */
+const LIFE = params.get('life') !== '0', MOVES = LIFE && !preview && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** how long after you last touched it the place goes on, before it rests; and how long it takes to come to rest, or wake (seconds) */
+const REST = Number(params.get('rest') ?? 120), EASY = 1.6;
+const folk = new Folk(); let walk: Walk | null = null, clock = 60, pace = 1, nap = 0;
+/** the place has changed: where people can go now, and its doors. (The first time, they've been about a while) */
+function people(first: boolean) { if (!LIFE) return; folk.set(walk, R.every('door').map(({ o, d, w, h }) => ({ o, d, w, h }))); if (first) for (let t = 0; t < 60; t += 0.05) folk.step(0.05); tellLife(); }
+function tellLife() { R.now = { t: clock, people: folk.out, doors: folk.doors, stirring: LIFE }; }
+/** is it going on, or still coming to rest */
+const astir = () => MOVES && !document.hidden && (pace > 0 || performance.now() - about < REST * 1000);
+function pass(dt: number) {
+  if (!MOVES) return; const wake = performance.now() - about < REST * 1000; pace = Math.max(0, Math.min(1, pace + ((wake ? 1 : -1) * dt) / EASY)); if (!pace) return;
+  const d = dt * pace * pace * (3 - 2 * pace); clock += d; folk.step(d); tellLife();
+}
+
 // ─── the masons ───
 let version = 0, shown = -1, asked = 0;
 /** what each has come to; what's been made since it was last shown */
@@ -80,12 +100,12 @@ let at: number[] = []; const ready = new Map<string, Extract<Tell, { id: string 
 let since: Array<{ v: number; e: Edit }> = []; const plain = new Set<number>();
 let masons: Array<{ ask(a: Ask): void }> = [], local: Work | null = null;
 function told(t: Tell) {
-  if ('done' in t) at[t.done] = t.v; else if (shown < 0 && t.mesh) R.put(t.id, t.mesh); else ready.set(t.id, t);
+  if ('walk' in t) walk = t.walk; else if ('done' in t) at[t.done] = t.v; else if (shown < 0 && t.mesh) R.put(t.id, t.mesh); else ready.set(t.id, t);
   const all = Math.min(...at);
   if (all > shown && all >= 0) {
     const first = shown < 0; shown = all;
     for (const p of ready.values()) R.put(p.id, p.mesh, !first && (p.id[0] === 'h' || p.id[0] === 't'));
-    ready.clear(); since = since.filter((s) => s.v > shown); settle(); madeMs = performance.now() - asked; lively(700);
+    ready.clear(); since = since.filter((s) => s.v > shown); settle(); people(first); madeMs = performance.now() - asked; lively(700);
   }
   lively(60);
 }
@@ -128,7 +148,7 @@ function commit(add: number[], del: number[], join = false) { const e = world.ap
 function undo() { const e = world.undo(); if (e) { changed(e); bar.click(0, 1, false); } }
 
 // ─── the hand, and what's round the build ───
-let ghost: Cell | null = null, mark: Cell | null = null, going: Cell[] = [], about = -1e9;
+let ghost: Cell | null = null, mark: Cell | null = null, going: Cell[] = [], about = performance.now();
 function boxes() {
   const out: Renderer['ghosts'] = going.filter((c) => !has(...c)).map((c) => ({ at: c as V3, c: [0.62, 0.17, 0.1, 0.4], grow: 1.03 }));
   const breath = performance.now() - about < 3000 && !stillNow ? 0.08 * Math.sin(performance.now() / 150) : 0;
@@ -168,7 +188,7 @@ try { hour = Math.max(0, HOURS.findIndex(([n]) => n === localStorage.getItem('vi
 // (an hour asked for: the button is named for the nearest)
 { const own = Number(params.get('hour')); if (own) hour = HOURS.reduce((b, [, h], i) => (Math.abs(h - own) < Math.abs(HOURS[b][1] - own) ? i : b), 0); }
 const lightBtn = document.getElementById('light');
-function daylight() { const own = Number(params.get('hour')); R.hour(dayAt(own || HOURS[hour][1])); if (lightBtn) lightBtn.textContent = HOURS[hour][0]; document.body.classList.toggle('dark', R.day.dark > 0.5); lively(60); }
+function daylight() { const own = Number(params.get('hour')); R.hour(dayAt(own || HOURS[hour][1])); folk.busy = 1 - 0.65 * R.day.dark; if (lightBtn) lightBtn.textContent = HOURS[hour][0]; document.body.classList.toggle('dark', R.day.dark > 0.5); lively(60); }
 press(lightBtn, () => { hour = (hour + 1) % HOURS.length; params.delete('hour'); try { localStorage.setItem('village:light', HOURS[hour][0]); } catch { /* not kept */ } daylight(); });
 
 // ─── each frame, while there's anything to see move; then, the light gathered ───
@@ -186,6 +206,7 @@ function frame() {
   if (R.size()) moving = Math.max(moving, now + 30);
   const before = [view.yaw, view.pitch, view.dist, ...view.focus].join(); view.step(dt); const moved = eyeWas !== [view.yaw, view.pitch, view.dist, ...view.focus].join() || before !== eyeWas; eyeWas = [view.yaw, view.pitch, view.dist, ...view.focus].join();
   const go = now < moving || moved || view.easing || R.settling;
+  pass(dt);
   R.ghosts = boxes();
   if (go) {
     if (stillNow) lessWas = R.less;
@@ -213,6 +234,8 @@ function frame() {
   if (stats) say();
   const busy = ghost && performance.now() - about < 3000 && !go && stillNow;
   if (go || R.gathered < R.passes || busy || (local && shown < version)) lively(0, false);
+  // (the picture's done, and only what's alive goes on: thirty times a second is enough for that)
+  else if (astir() && !nap) nap = window.setTimeout(() => { nap = 0; lively(0, false); }, Math.max(0, 31 - (performance.now() - now)));
 }
 let eyeWas = '';
 /** (for the harness: called as each picture's put on the screen, while it can still be read) */
@@ -238,5 +261,6 @@ if (!world.cells.size && !preview) bar.say('touch the ground to set a block · r
   view: (yaw: number, pitch: number, dist: number, focus?: number[]) => { view.hold(yaw, pitch, dist, focus); lively(30); },
   get eye() { return { yaw: view.yaw, pitch: view.pitch, dist: view.dist, focus: [...view.focus] }; },
   ground: (x: number, y: number) => view.ground(x, y),
+  get folk() { return folk.out.map((q) => ({ p: [...q.p], doing: q.doing, yaw: q.yaw })); }, get clock() { return clock; }, get pace() { return pace; },
   get ghost() { return ghost; }, get mark() { return mark; }, get laying() { return laying; }, see: () => R.see(26, 56), wake: (ms = 40) => lively(ms), set after(f: (() => void) | null) { after = f; },
 };

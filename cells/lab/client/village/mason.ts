@@ -14,7 +14,7 @@ import { planHouse, drawHouse, type HousePlan } from './house';
 import { CH, Site, THIN, MARGIN, chunkOf, type Bounds, type Part } from './site';
 import { drawSite } from './stone';
 import { drawRock, type Rock } from './earth';
-import { Ways } from './ways';
+import { Ways, type Walk } from './ways';
 
 export type Plan = { house: HousePlan } | { parts: Part[] } | { rock: Rock };
 /** how near a change has to be, along x and along z, to change a piece that isn't read differently */
@@ -83,6 +83,8 @@ export class Mason {
     this.had = now; this.near = []; this.reread = new Set(); this.edges = edges;
     return { todo, gone };
   }
+  /** where people can go, as last planned */
+  get walk(): Walk | null { return this.ways?.walk() ?? null; }
   /** every piece's plan, as now known */
   get plans(): ReadonlyMap<string, string> { return this.had; }
 }

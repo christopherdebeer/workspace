@@ -35,6 +35,10 @@ class Heap<T extends { cost: number }> {
   pop(): T { const a = this.a, top = a[0], v = a.pop()!; if (a.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= a.length) break; if (c + 1 < a.length && a[c + 1].cost < a[c].cost) c++; if (a[c].cost >= v.cost) break; a[i] = a[c]; i = c; } a[i] = v; } return top; }
 }
 
+/** where people go: the cells they walk over; the places by an edge to stop and look from (a cell, to which side, and is it over
+ * water); and the flights, each from the cell it leaves down to the one it reaches, by its own (the side steps climb to, or -1) */
+export type Walk = { cells: Array<[number, number, number]>; looks: Array<[number, number, number, number, number]>; flights: Array<{ from: [number, number, number]; to: [number, number, number]; cells: Array<[number, number, number, number]> }> };
+
 export class Ways {
   /** the flights' cells, by the cell walked through (the lower one, of steps) */
   readonly built = new Map<number, Built>();
@@ -199,6 +203,19 @@ export class Ways {
       }
     }
     this.shut.sort((a, b) => a - b);
+  }
+  /** where people go: along the lanes, and to an edge beside one with something to see */
+  walk(): Walk {
+    const cells = new Map<number, [number, number, number]>(), looks: Walk['looks'] = [], { B, site } = this; for (const k of this.lanes.keys()) if (!this.taken.has(k)) cells.set(k, unkey(k));
+    for (const [x, y, z] of [...cells.values()]) for (const [a, c] of [[0, 0], ...SIDES]) {
+      const p = x + a, q = z + c, k = key(p, y, q); if (!this.place.has(k) || this.taken.has(k) || ((a || c) && this.lanes.has(k)) || (y === 0 && (site.reads.at(p, 0, q).bed || site.reads.at(p, 0, q).court >= 3))) continue;
+      SIDES.forEach(([dx, dz], s) => {
+        const u = p + dx, v = q + dz; if (u < B.x0 || u > B.x1 || v < B.z0 || v > B.z1 || this.is(u, y, v, 1) || this.place.has(key(u, y, v)) || this.taken.has(key(u, y, v)) || ((this.gaps.get(k) ?? 0) & (1 << s)) || (this.steps.get(k) ?? 0)) return;
+        let low = y; while (low > 0 && !this.is(u, low - 1, v, 1)) low--; const sea = low === 0 && site.sea(u, v); if (!sea && (y < 1 || this.is(u, low, v, 2))) return;
+        cells.set(k, [p, y, q]); looks.push([p, y, q, s, sea ? 1 : 0]);
+      });
+    }
+    return { cells: [...cells.values()], looks, flights: this.flights.map((f) => ({ from: unkey(f.from), to: unkey(f.to), cells: f.cells.map((c) => [c.x, c.y, c.z, c.up]) })) };
   }
   /** is there a lane in a cell, or in any of the eight about it */
   busy(x: number, y: number, z: number): boolean { for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (this.lanes.has(key(x + a, y, z + c))) return true; return false; }
