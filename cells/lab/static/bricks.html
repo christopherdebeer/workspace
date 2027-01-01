@@ -18,14 +18,21 @@
     #next { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; width: 100px; height: 112px; display: flex; align-items: flex-end; justify-content: center; font-size: 13px; letter-spacing: .1em; font-variant: small-caps; padding-bottom: 7px; box-sizing: border-box; color: #454b4f; white-space: nowrap; cursor: grab; touch-action: none; border-radius: 16px; outline: none; }
     #next:active { cursor: grabbing; }
     /* what there is to do, with the next brick or with one that's chosen */
-    #tray { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px 0 max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
+    #foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px 0 max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
     #hands { display: flex; justify-content: center; gap: 8px; padding: 8px 10px 0; }
     #hands button { pointer-events: auto; min-width: 78px; height: 52px; padding: 0 12px; border-radius: 26px; text-align: center; line-height: 52px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); font-size: 15px; letter-spacing: .08em; font-variant: small-caps; white-space: nowrap; background: rgba(255,255,255,.8); box-shadow: 0 4px 14px rgba(40,40,40,.1); transition: opacity .15s; }
     #hands button:active { background: #fff; }
     #hands #undo.none { opacity: .45; }
     #hands #remove { color: #9c2a1f; display: none; }
-    .has-sel #hands #remove { display: inline-block; } .has-sel #hands #all { display: none; }
-    .carrying #undo, .carrying #colour, .carrying #remove, .carrying #all { opacity: .3; }
+    .has-sel #hands #remove { display: inline-block; } .has-sel #hands #dig { display: none; }
+    .carrying #undo, .carrying #colour, .carrying #remove, .carrying #dig { opacity: .3; }
+    #hands #dig[aria-expanded=true] { background: #34383b; color: #fff; }
+    /* loose bricks, in a tray that slides up under the buttons */
+    #tray { position: fixed; left: 50%; bottom: 0; width: min(100vw, 620px); height: clamp(320px, 54vh, 520px); transform: translate(-50%, 104%); visibility: hidden; transition: transform .3s cubic-bezier(.3,.9,.4,1), visibility 0s .3s; border-radius: 22px 22px 0 0; overflow: hidden; background: #cfd0ce; box-shadow: 0 -8px 30px rgba(40,40,40,.22); touch-action: none; }
+    #tray.up { transform: translate(-50%, 0); visibility: visible; transition: transform .34s cubic-bezier(.2,.9,.3,1); }
+    #tray canvas { position: absolute; cursor: grab; touch-action: none; } #tray canvas:active { cursor: grabbing; }
+    #tray .grip { position: absolute; left: 0; right: 0; top: 0; height: 26px; cursor: ns-resize; touch-action: none; } #tray .grip::after { content: ''; position: absolute; left: 50%; top: 9px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(0,0,0,.26); }
+    .tray-up #hint { bottom: calc(clamp(320px, 54vh, 520px) + 12px); }
     #dot { display: inline-block; width: 17px; height: 17px; border-radius: 50%; vertical-align: -3px; margin-right: 7px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
     #paints { pointer-events: auto; width: min(408px, calc(100vw - 16px)); margin: 0 auto; box-sizing: border-box; padding: 8px; border-radius: 20px; background: rgba(250,249,246,.93); box-shadow: 0 6px 26px rgba(40,40,40,.18); max-height: calc(100vh - 190px); overflow: auto; }
     #paints[hidden], #paints [hidden] { display: none; }
@@ -36,7 +43,7 @@
     #paints .grid button[aria-pressed=true] { box-shadow: 0 0 0 2px #faf9f6, 0 0 0 5px #34383b; }
     #hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; font-style: italic; font-size: 15px; line-height: 1.35; opacity: 0; transition: opacity .6s; pointer-events: none; padding: 8px 16px; border-radius: 18px; background: rgba(255,255,255,.8); }
     #hint.on { opacity: 1; }
-    .preview nav, .preview #tray, .preview #hint, .preview #next { display: none; }
+    .preview nav, .preview #foot, .preview #tray, .preview #hint, .preview #next { display: none; }
   </style>
 </head>
 <body>
@@ -44,7 +51,8 @@
   <nav><button id="again">begin again</button><button id="sound">sound · on</button><a href="{{readme}}">notes</a></nav>
   <div id="hint" role="status"></div>
   <div id="next" role="button" tabindex="0"><span id="word">next</span></div>
-  <div id="tray"><div id="hands"><button id="undo">undo</button><button id="turn">turn</button><button id="colour"><i id="dot"></i>colour</button><button id="all">see all</button><button id="remove">remove</button></div></div>
+  <div id="tray" role="group" aria-label="a tray of loose bricks"><canvas></canvas><div class="grip"></div></div>
+  <div id="foot"><div id="hands"><button id="undo">undo</button><button id="turn">turn</button><button id="colour"><i id="dot"></i>colour</button><button id="dig" aria-expanded="false" aria-controls="tray">tray</button><button id="remove">remove</button></div></div>
   <script type="module" src="{{app}}"></script>
 </body>
 </html>

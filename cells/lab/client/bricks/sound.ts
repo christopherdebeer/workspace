@@ -113,3 +113,5 @@ export function knock() { snap(700, 0.5); tone(98, 0.03, 0.5, 0.05); }
 export function thud() { snap(420, 0.3); }
 /** the note of a colour: any number will do */
 export const noteOf = (colour: number) => note(colour % 14);
+/** loose bricks, knocking together: so hard, from hardly (0) to well (1) */
+export function rattle(k: number) { snap(1500 + Math.random() * 3800, 0.04 + 0.4 * k * (0.6 + Math.random() * 0.4)); if (k > 0.5) snap(700 + Math.random() * 500, 0.16 * k); }

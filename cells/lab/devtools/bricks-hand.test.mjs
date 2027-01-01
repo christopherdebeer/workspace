@@ -81,7 +81,7 @@ await withWood(async (wood) => {
       // (away again: and it goes back in)
       for (const r of mid([to[0], to[1] + ABOVE], [200, 190], 3)) await p.touch('touchMove', r); await drawn(p); assert.deepEqual(await get(p, 'base'), before); await p.touch('touchMove', [to[0], to[1] + ABOVE]); await drawn(p); await p.touch('touchEnd'); await drawn(p); assert.deepEqual(await get(p, 'base'), b1);
     }
-    assert.deepEqual(await get(p, 'base'), { x0: -4, z0: -4, x1: 28, z1: 28 }); await p.tap('#all'); await drawn(p); for (const [x, z] of [[-4, -4], [28, -4], [-4, 28], [28, 28]]) { const q = await at(p, x, 0, z); assert.ok(q[0] >= 0 && q[0] <= W && q[1] > 50 && q[1] < H - 70, `'see all' shows all of it: ${q}`); }
+    assert.deepEqual(await get(p, 'base'), { x0: -4, z0: -4, x1: 28, z1: 28 }); await Promise.all([p.touch('touchStart', [30, 700]), p.touch('touchEnd'), p.touch('touchStart', [30, 700]), p.touch('touchEnd')]); await drawn(p); for (const [x, z] of [[-4, -4], [28, -4], [-4, 28], [28, 28]]) { const q = await at(p, x, 0, z); assert.ok(q[0] >= 0 && q[0] <= W && q[1] > 50 && q[1] < H - 70, `two taps on nothing show all of it: ${q}`); }
     await p.reload(); await p.waitForFunction(() => !!window.__bricks); await ready(p); assert.deepEqual(await get(p, 'base'), { x0: -4, z0: -4, x1: 28, z1: 28 }); await p.close();
     const u = await open(); await out(u, await at(u, 18.5, 0, 12.5)); const e = await at(u, 21.5, 0, 12.5); await out(u, [Math.min(e[0], W - 4), e[1]]); assert.equal((await get(u, 'base')).x1 + (await get(u, 'base')).z1, 48); await u.tap('#undo'); await drawn(u); assert.deepEqual(await get(u, 'base'), b0, 'undo, and it is as it was'); await u.close();
     // a build kept by the page as it was before: every brick of it, and what was offered

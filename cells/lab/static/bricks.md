@@ -1,7 +1,8 @@
 # Bricks
 
 A base, and bricks offered one at a time, as in Tetris: the next one waits in its corner. Tap it
-for another, or drag it out onto the build and let go to press it on. Nothing falls, nothing
+for another, or drag it out onto the build and let go to press it on. Or open the tray and dig for
+the one you want. In the build nothing falls, nothing
 clears and there's no clock. You build, and you can change your mind.
 
 ## Hands
@@ -9,9 +10,10 @@ clears and there's no clock. You build, and you can change your mind.
 | | Touch | Mouse and keys |
 |---|---|---|
 | look around | drag, from anywhere; two fingers pinch, twist and slide | drag; right-drag (or shift) slides; the wheel |
-| see it all | `see all` | F |
+| see it all | tap twice on nothing | F; or click twice on nothing |
 | another brick | tap the one in the corner | click it; N |
 | use it | drag it out of its corner; let go where it should go | the same |
+| find one yourself | `tray`, then pull one up and out of it | T |
 | move a placed brick | rest a finger on it till it lifts, then drag | the same; or click it, then drag it |
 | choose a placed brick | tap it | click it |
 | turn | `turn`: the one in your hand, or the one you've chosen, or the next | R |
@@ -19,7 +21,7 @@ clears and there's no clock. You build, and you can change your mind.
 | change its colour | `colour`: the one you've chosen, or the next | C |
 | take it away | choose it, then `remove` | Delete |
 | think better of it | let go over the sky, or back over the corner | Esc |
-| step back | `undo`; a brick pressed on goes back to its corner | Z |
+| step back | `undo`; a brick pressed on goes back to where it came from | Z |
 
 A drag never moves a brick unless you've rested on it first. That way, looking around can't change
 the build. A brick you've just pressed on isn't chosen, so `turn` and `colour` go to the next one.
@@ -28,6 +30,23 @@ You hold a brick a little above your fingertip, so you can see it. It goes on to
 there, under an overhang, or beside a brick (level with it, if something holds it there). If
 it can't go just there, it goes to the nearest place that you can see. Its outline
 shows through anything in front of it.
+
+## The tray
+
+`tray` slides up a tub of loose bricks, and the build moves up out of its way. Drag a brick and it
+shoves the others aside; drag from a gap and your fingertip does the shoving. Tap a brick and it
+comes up from under the others, turning over, and lies on top. Pull one up over the far side and the
+tray slides away, with the brick in your hand over the build. Let go where it can't go and the tray
+comes back for it. Undo drops it back in too. To put the tray away yourself, tap `tray` again or draw
+it down by its edge.
+
+What's in it is fresh each time you load the page: the same sizes and colours as come out of the bag,
+fifty to a hundred of them. What you've used is made up again the next time you open it. They keep their own
+colours, whatever you've chosen for the next brick.
+
+These are the only bricks here that fall. Each is a box with weight (its studs don't catch on
+anything). Sixty times a second, any two that touch are pushed apart, and rub. One that has hardly moved for
+a while is let lie till something knocks it. The heap settles out of sight before you open it.
 
 ## The base
 
@@ -76,12 +95,15 @@ drawn until you touch it.
 
 Pressing a brick on (or putting it down after a move) makes a double click (filtered noise) and a soft tone from a pentatonic
 scale, chosen by colour and height. The base growing makes a low knock. Putting a brick back or
-undoing makes a softer pop. Underneath is a low drone. `sound` turns it off.
+undoing makes a softer pop. Loose bricks rattle, louder for a harder knock. Underneath is a low drone. `sound` turns it off.
 
 ## Notes
 
 - The rules (`client/bricks/build.ts`) are kept apart from the drawing and tested on their own
   (`node cells/lab/devtools/bricks.test.mjs`). The hands are tested with real touches
   (`node cells/lab/devtools/bricks-hand.test.mjs`).
+- The heap is on its own too (`client/bricks/heap.ts`), with the tray's drawing apart from it. Both are tested in
+  `node cells/lab/devtools/bricks-tray.test.mjs`: every heap comes to rest, with no brick more than a tenth
+  of a stud into another.
 - `?town` (and the index's `?preview`) builds a little town by itself from a seed. The walls are
   laid in courses with their joints staggered, roofs are plates, and there are a few trees.

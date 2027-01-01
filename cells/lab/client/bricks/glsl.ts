@@ -8,7 +8,7 @@
 import { H, PLATE } from './build';
 
 export const STUD_R = 0.3, STUD_H = 0.21;
-const HEAD = `#version 300 es
+export const HEAD = `#version 300 es
 precision highp float; precision highp sampler3D; precision highp int;
 const float CH = ${PLATE.toFixed(3)}, TALL = ${H.toFixed(1)}, R = ${STUD_R.toFixed(3)}, SH = ${STUD_H.toFixed(3)};
 `;
@@ -31,8 +31,12 @@ float sunlight(vec3 w){
 }`;
 
 /* what's seen looking out that way, where nothing's near: sky over, the ground under, and one side a little brighter */
-const AROUND = `
+export const AROUND = `
 vec3 around(vec3 d){ vec3 s=normalize(vec3(uSun.x,0.,uSun.z)); return mix(uGround,mix(vec3(.93,.9,.85),vec3(.6,.67,.78),smoothstep(-.05,.9,d.y)),smoothstep(-.25,.12,d.y))*(1.+.16*dot(d,s)+.1*dot(d,vec3(s.z,0.,-s.x))); }`;
+
+/** light, as a screen wants it: the brightest eased off, not cut off */
+export const SHOWN = `
+vec3 shown(vec3 c){ c=max(c,0.); c=mix(c,.72+.28*tanh((c-.72)/.28),step(.72,c)); return pow(c,vec3(1./2.2)); }`;
 
 /** the light in the air: for a layer of cells, and one way a face there might look, all that comes to it from round about */
 export const AIR_F = `${HEAD}out vec4 o; uniform float uZ; uniform vec3 uN; ${CELLS}${AROUND}
@@ -54,7 +58,7 @@ vec3 air(vec3 w, vec3 n){
   if(k.x>.02) s+=k.x*texture(uAir,(q+vec3(0.,0.,n.x>0.?0.:D))/z); if(k.y>.02) s+=k.y*texture(uAir,(q+vec3(0.,0.,n.y>0.?2.*D:3.*D))/z); if(k.z>.02) s+=k.z*texture(uAir,(q+vec3(0.,0.,n.z>0.?4.*D:5.*D))/z);
   return s.rgb/max(s.a,.05);
 }
-vec3 shown(vec3 c){ c=max(c,0.); c=mix(c,.72+.28*tanh((c-.72)/.28),step(.72,c)); return pow(c,vec3(1./2.2)); }`;
+${SHOWN}`;
 
 export const SOLID_V = `${HEAD}
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aOff; layout(location=3) in vec3 aScale; layout(location=4) in vec4 aCol; layout(location=5) in float aKind;

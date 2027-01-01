@@ -11,7 +11,10 @@ export const dot = (a: C3, b: C3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const unit = (a: C3): C3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const along = (a: C3, d: C3, t: number): C3 => [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
-const FOV = 0.62, TAN = Math.tan(FOV / 2), NEAR = 5;
+const FOV = 0.62;
+/** half how much an eye takes in, up and down */
+export const TAN = Math.tan(FOV / 2);
+const NEAR = 5;
 
 export interface Cam { eye: C3; fwd: C3; right: C3; up: C3; vp: Float32Array; dist: number }
 /** the page, and what of it is kept for buttons above and below, in its own pixels */
