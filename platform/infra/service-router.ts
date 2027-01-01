@@ -7,6 +7,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import { HttpServiceCell } from './http-service-cell';
+import { PLATFORM_NODE_RUNTIME } from './runtime';
 
 /**
  * How long CloudFront waits for an origin response.
@@ -46,10 +47,13 @@ const ORIGIN_READ_TIMEOUT = cdk.Duration.seconds(60);
  * signing, hashes the (unmodified) body, and sets that header so the signature
  * covers the payload. GET/HEAD/etc. pass through (OAC already signs empty
  * bodies). Note: origin-request includeBody caps the body at 1 MB.
+ *
+ * Async, not callback-style: Node 24 dropped callback handlers, and one here would
+ * fail every request to the platform. `tests/edge-functions.test.ts` runs both sources.
  */
-const ORIGIN_SIGNER_SRC = `'use strict';
+export const ORIGIN_SIGNER_SRC = `'use strict';
 const crypto = require('crypto');
-exports.handler = (event, _ctx, callback) => {
+exports.handler = async (event) => {
   const request = event.Records[0].cf.request;
   // OAC SigV4-signs the origin request and OVERWRITES the viewer's Authorization
   // header with its signature — clobbering bearer tokens (MCP/OAuth resources).
@@ -62,7 +66,7 @@ exports.handler = (event, _ctx, callback) => {
   }
   const m = request.method;
   if (m !== 'POST' && m !== 'PUT' && m !== 'PATCH' && m !== 'DELETE') {
-    return callback(null, request);
+    return request;
   }
   const body = request.body || {};
   const buf = body.data
@@ -70,7 +74,7 @@ exports.handler = (event, _ctx, callback) => {
     : Buffer.alloc(0);
   const hash = crypto.createHash('sha256').update(buf).digest('hex');
   request.headers['x-amz-content-sha256'] = [{ key: 'x-amz-content-sha256', value: hash }];
-  callback(null, request);
+  return request;
 };
 `;
 
@@ -80,8 +84,8 @@ exports.handler = (event, _ctx, callback) => {
  * so RFC 9728 / MCP clients see the literal header on a 401. (A CloudFront
  * Function can't — that response header is read-only there.)
  */
-const WWW_AUTH_FIX_SRC = `'use strict';
-exports.handler = (event, _ctx, callback) => {
+export const WWW_AUTH_FIX_SRC = `'use strict';
+exports.handler = async (event) => {
   const response = event.Records[0].cf.response;
   const h = response.headers;
   const remapped = h['x-amzn-remapped-www-authenticate'];
@@ -89,7 +93,7 @@ exports.handler = (event, _ctx, callback) => {
     h['www-authenticate'] = [{ key: 'WWW-Authenticate', value: remapped[0].value }];
     delete h['x-amzn-remapped-www-authenticate'];
   }
-  callback(null, response);
+  return response;
 };
 `;
 
@@ -280,7 +284,7 @@ export class ServiceRouter extends Construct {
     // us-east-1 (this stack), so a plain Function + version suffices — no
     // cross-region EdgeFunction needed.
     const originSigner = new lambda.Function(this, 'OriginSigner', {
-      runtime: lambda.Runtime.NODEJS_20_X,
+      runtime: PLATFORM_NODE_RUNTIME,
       handler: 'index.handler',
       code: lambda.Code.fromInline(ORIGIN_SIGNER_SRC),
       timeout: cdk.Duration.seconds(5),
@@ -297,7 +301,7 @@ export class ServiceRouter extends Construct {
     // CloudFront Function under id 'RestoreWwwAuthenticate'; CFN can't change a
     // resource's type in place, so this gets a distinct id.)
     const wwwAuthFix = new lambda.Function(this, 'WwwAuthEdge', {
-      runtime: lambda.Runtime.NODEJS_20_X,
+      runtime: PLATFORM_NODE_RUNTIME,
       handler: 'index.handler',
       code: lambda.Code.fromInline(WWW_AUTH_FIX_SRC),
       timeout: cdk.Duration.seconds(5),
