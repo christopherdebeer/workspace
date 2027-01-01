@@ -17,7 +17,9 @@ SIZES = dict(knuckle=2., thumb=3., points=5., first=.10, second=.10, last=.15, o
 def drawn(n, seed, size=1.):
     """n hands' differences from the hand the search knows"""
     z = lambda *s: size * torch.randn(n, *s, generator=torch.Generator().manual_seed(seed * 100 + len(q))).clamp(-2.5, 2.5); q = {}
-    q['knuckle'] = z(4, 3) * SIZES['knuckle'] / 1000; q['thumb'] = z(3) * SIZES['thumb'] / 1000; q['points'] = z(3) * SIZES['points'] * L.RAD; q['first'], q['second'], q['last'] = [1 + z(5) * SIZES[k] for k in ('first', 'second', 'last')]; q['opens'] = z(5, 2) * SIZES['opens']; return q
+    q['knuckle'] = z(4, 3) * SIZES['knuckle'] / 1000; q['thumb'] = z(3) * SIZES['thumb'] / 1000; q['points'] = z(3) * SIZES['points'] * L.RAD
+    for k in ('first', 'second', 'last'): q[k] = 1 + z(5) * SIZES[k]          # one at a time: z draws anew for each thing that q already holds
+    q['opens'] = z(5, 2) * SIZES['opens']; return q
 
 def built(w, q):
     """the wearers w with hands made that way"""

@@ -1,10 +1,84 @@
 {
- "name": "step 6, the test wearers' warm-ups: made-up strokes only, no recorded movement",
+ "name": "step 6 again, a hand made differently with each joint off by its own amount: practice for the two best warm-up allowances, and the test wearers' warm-ups with both. Made-up movement only",
  "minutes": 110,
  "machines": 14,
  "runs": [
   {
-   "name": "teach-build-9500",
+   "name": "p2-build-2-0.02",
+   "script": "warm",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "two limit unlike=build",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 2,
+      "share": 0.02
+     },
+     "tries": [
+      [
+       2,
+       0
+      ],
+      [
+       5,
+       0.02
+      ],
+      [
+       8,
+       0.04
+      ],
+      [
+       15,
+       0.08
+      ]
+     ],
+     "n": 150000
+    }
+   }
+  },
+  {
+   "name": "p2-build-5-0.05",
+   "script": "warm",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "two limit unlike=build",
+   "env": {
+    "KNOBS": {
+     "warm": {
+      "noise": 5,
+      "share": 0.05
+     },
+     "tries": [
+      [
+       2,
+       0
+      ],
+      [
+       5,
+       0.02
+      ],
+      [
+       8,
+       0.04
+      ],
+      [
+       15,
+       0.08
+      ]
+     ],
+     "n": 150000
+    }
+   }
+  },
+  {
+   "name": "teach2-build-2-0.02",
    "script": "warm",
    "args": "strokes 9500",
    "sessions": [
@@ -22,19 +96,19 @@
    }
   },
   {
-   "name": "teach-joints-9500",
+   "name": "teach2-build-5-0.05",
    "script": "warm",
    "args": "strokes 9500",
    "sessions": [
     0,
     24
    ],
-   "then": "teach two limit unlike=joints",
+   "then": "teach two limit unlike=build",
    "env": {
     "KNOBS": {
      "warm": {
-      "noise": 20,
-      "share": 0.2
+      "noise": 5,
+      "share": 0.05
      }
     }
    }
