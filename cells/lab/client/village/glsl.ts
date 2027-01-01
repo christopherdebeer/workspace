@@ -15,7 +15,7 @@ export const LIT_V = `${PLACE} uniform mat4 uM; out vec3 vW; out vec3 vN; out ve
 const BACK = `vec3 back(vec2 u){ vec3 top=vec3(.50,.455,.40), low=vec3(.93,.84,.72); return mix(low,top,smoothstep(.45,1.1,u.y)); }`;
 export const LIT_F = `
 in vec3 vW; in vec3 vN; in vec3 vC; in float vE; flat in int vMat; out vec4 o;
-uniform vec3 uEye, uSun, uSunC, uSky, uSkyC, uVP, uVN, uVC, uUp, uDown, uEnv, uMid; uniform float uLamp, uNear, uWide; uniform vec2 uRes; uniform mat4 uSunM, uSkyM, uVM; uniform sampler2DShadow tSun, tSky, tV;
+uniform vec3 uEye, uSun, uSunC, uSky, uSkyC, uVP, uVN, uVC, uUp, uDown, uEnv, uMid; uniform float uLamp, uNear, uWide, uCap; uniform vec2 uRes; uniform mat4 uSunM, uSkyM, uVM; uniform sampler2DShadow tSun, tSky, tV;
 ${BACK}
 float h1(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z); }
@@ -38,7 +38,7 @@ void main(){
   else if(vMat==4){ float f=fb(vW*30.); a*=mix(.72,1.16,f); a=mix(a,vec3(.16,.135,.09),smoothstep(.58,.82,fb(vW*3.3+2.))*.5); n=bump(n,f*.004,1.); a*=vE; }
   else if(vMat==5){ float f=fb(vec3(vW.x*30.,vW.y*9.,vW.z*30.)); a*=mix(.8,1.12,f); gloss=.25; }
   else if(vMat==6){ gloss=1.; f0=.09; a*=.35; if(vE<(uLamp-1.)*.34){ em=vec3(1.5,.86,.38)*mix(.35,.9,ns(vec3(vW.x*26.+vW.z*26.,vW.y*1.5,vE*9.)))*uLamp*.5; } }
-  else if(vMat==7){ float cur=ns(vec3(vW.x*26.+vW.z*26.,vW.y*1.5,vE*9.)); em=a*vec3(1.7,1.15,.62)*mix(.7,1.45,cur)*(vE>.9?3.2:1.25)*uLamp; gloss=.6; f0=.06; a*=.3; }
+  else if(vMat==7){ float cur=ns(vec3(vW.x*26.+vW.z*26.,vW.y*1.5,vE*9.)); em=a*vec3(1.7,1.15,.62)*mix(.7,1.45,cur)*(vE>.9?3.2:1.25)*uLamp*uLamp*.42; gloss=.6; f0=.06; a*=.3; }
   else if(vMat==8){ a*=vE; thru=.55; gloss=.12; }
   else if(vMat==9){ vec3 q=vec3(vW.x*1.6,vW.z*2.4,0.); float w=fb(q*1.5)*.5+fb(q*5.)*.16; n=N.y>.5?normalize(vec3(0,1,0)+vec3((fb(q*3.+1.)-.5),0.,(fb(q*3.+5.)-.5))*.16):N; a*=mix(.7,1.5,w); gloss=1.; f0=.03; }
   else if(vMat==10){ vec3 s=stones(vW.xz,vec2(.24,.17)); float e=smoothstep(.001,.011,s.x), f=fb(vW*20.); a=mix(vec3(.26,.225,.165),a*mix(.74,1.12,s.y),e)*mix(.8,1.12,f); a=mix(a,vec3(.16,.17,.075),smoothstep(.62,.8,fb(vW*2.7))*.5); n=bump(n,e*.006+f*.005,1.); }
@@ -50,7 +50,7 @@ void main(){
   vec3 P=vW+N*.014;
   float s=sh(tSun,uSunM,(two?vW+uSun*.02:P)), nl=dot(n,uSun); vec3 L=uSunC*s*(max(nl,0.)+thru*max(-nl,0.)*.8);
   float ns2=dot(n,uSky), k=sh(tSky,uSkyM,(two?vW+uSky*.03:P+uSky*.01)); L+=uSkyC*k*(max(ns2,0.)+thru*max(-ns2,0.)*.6);
-  vec3 d=uVP-vW; float r2=dot(d,d); vec3 dn=d/sqrt(r2); float cv=max(-dot(uVN,dn),0.), cr=max(dot(n,dn),0.)+thru*max(-dot(n,dn),0.)*.5; L+=uVC*cv*cr/(r2+uNear)*(cv*cr>0.&&uVC.x>0.?sh(tV,uVM,P):0.);
+  vec3 d=uVP-vW; float r2=dot(d,d); vec3 dn=d/sqrt(r2); float cv=max(-dot(uVN,dn),0.), cr=max(dot(n,dn),0.)+thru*max(-dot(n,dn),0.)*.5; vec3 bl=uVC*cv*cr/(r2+uNear)*(cv*cr>0.&&uVC.x>0.?sh(tV,uVM,P):0.); L+=bl*min(1.,uCap/max(max(bl.r,bl.g),.001));
   L+=vec3(.05,.045,.04)*(uUp.b+.02)+mix(uDown,uUp,n.y*.5+.5)*mix(.55,1.,k);
   vec3 c=a*L+em; if(gloss>0.){ vec3 rf=reflect(-v,n); float F=f0+(1.-f0)*pow(1.-max(dot(n,v),0.),5.); c+=F*gloss*env(rf)*mix(.55,1.,k); float sp=pow(max(dot(rf,uSun),0.),vMat==9?300.:90.); c+=uSunC*s*sp*gloss*(vMat==9?1.2:.35); }
   /* (the table it all stands on, lost in the paper behind it further off) */
@@ -60,11 +60,15 @@ export const FULL_V = `out vec2 vU; void main(){ vec2 p=vec2(gl_VertexID==1?3.:-
 export const BACK_F = `in vec2 vU; out vec4 o; uniform vec3 uB; ${BACK} void main(){ o=vec4(back(vU)*uB,1.); }`;
 /** one more picture into the average */
 export const MIX_F = `in vec2 vU; out vec4 o; uniform sampler2D t, p; uniform float k; void main(){ ivec2 q=ivec2(gl_FragCoord.xy); o=vec4(mix(texelFetch(p,q,0).rgb,min(texelFetch(t,q,0).rgb,vec3(6.)),k),1.); }`;
+const AT = `in vec2 vU; out vec4 o; uniform sampler2D t, m; uniform float k, ex, sc; uniform vec2 px;
+vec3 at(vec2 u){ u=clamp(u,vec2(0.),vec2(.9999)); return mix(texture(m,u*sc).rgb,texelFetch(t,ivec2(u/px),0).rgb,k); }`;
+/** the bright parts of it, small; and those, spread */
+export const BRIGHT_F = `${AT} void main(){ vec3 c=vec3(0.); for(int i=0;i<16;i++) c+=min(at(vU+(vec2(float(i&3),float(i>>2))-1.5)*px),vec3(8.)); c*=ex/16.; float l=max(c.r,max(c.g,c.b)); o=vec4(c*max(l-1.9,0.)/max(l,.01),1.); }`;
+export const BLUR_F = `in vec2 vU; out vec4 o; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=vec3(0.); float s=0.; for(int i=-7;i<=7;i++){ float g=exp(-float(i*i)/18.); c+=texture(t,vU+d*float(i)).rgb*g; s+=g; } o=vec4(c/s,1.); }`;
 /** what's shown: the average, over the picture drawn while it moved; bright things glow a little; the film's curve */
-export const SHOW_F = `in vec2 vU; out vec4 o; uniform sampler2D t, m; uniform float k, ex, sc; uniform vec2 px;
-vec3 at(vec2 u){ u=clamp(u,vec2(0.),vec2(.9999)); return mix(texture(m,u*sc).rgb,texelFetch(t,ivec2(u/px),0).rgb,k); }
+export const SHOW_F = `${AT} uniform sampler2D g;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } vec3 film(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-void main(){ vec3 c=at(vU), b=vec3(0.); float w=0., a0=h(vU*713.)*6.283; for(int i=0;i<20;i++){ float q=(float(i)+.5)/20., a=a0+float(i)*2.39996, g=exp(-q*q*3.); b+=min(max(at(vU+vec2(cos(a),sin(a))*q*px*26.).rgb*ex-vec3(1.9),0.),vec3(3.))*g; w+=g; } c+=b/w*.45; c*=.60*ex;
+void main(){ vec3 c=at(vU)*.6*ex+texture(g,vU).rgb*.3;
   float y=dot(c,vec3(.25,.65,.1)), z=film(vec3(y)).x; c=clamp(mix(film(c),c*z/max(y,1e-4),.35),0.,1.); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.04); c=mix(c,c*vec3(1.03,1.,.95),.8); vec2 q=vU-.5; c*=1.-.42*dot(q,q); o=vec4(c+(h(vU*971.)-.5)*.012,1.); }`;
 /** the block to come, or to go: a faint box over the picture */
 export const GHOST_V = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aQ; uniform mat4 uM; uniform vec3 uO; out vec3 vQ; out vec3 vP; void main(){ vP=aP; vQ=aQ; gl_Position=uM*vec4(uO+aP*.5,1.); }`;

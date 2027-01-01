@@ -52,7 +52,7 @@ export class Hand {
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.touches.size === 2) {
         // (a second finger: whatever the first began is no stroke after all)
-        if (this.stroke) this.endStroke(true);
+        if (this.stroke) this.endStroke(true, e.timeStamp);
         this.swing = null;
         this.twoFinger = this.two();
         return;
@@ -97,7 +97,7 @@ export class Hand {
         this.rightTap = null;
         return;
       }
-      if (this.stroke && this.stroke.id === e.pointerId) this.endStroke(e.type === 'pointercancel');
+      if (this.stroke && this.stroke.id === e.pointerId) this.endStroke(e.type === 'pointercancel', e.timeStamp);
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
@@ -149,7 +149,7 @@ export class Hand {
     const axis = h.normal[0] ? 0 : h.normal[1] ? 1 : 2;
     // (the plane of the face touched: a run is laid across it, at the height (or depth) of the block set on it)
     const plane = target[axis] - h.normal[axis] * 0.5;
-    this.stroke = { id: e.pointerId, x0: e.clientX, y0: e.clientY, axis, plane, layer: target[axis], last: target, taking: take, started: false, moved: false, at: performance.now(), first: h };
+    this.stroke = { id: e.pointerId, x0: e.clientX, y0: e.clientY, axis, plane, layer: target[axis], last: target, taking: take, started: false, moved: false, at: e.timeStamp, first: h };
     if (take) { if (!h.ground) this.h.mark(h.cell); }
     else this.h.ghost(target);
   }
@@ -183,12 +183,13 @@ export class Hand {
     s.last = c;
     this.h.ghost(null);
   }
-  private endStroke(cancel = false) {
+  /** `when`: by the finger's own clock, so a slow page doesn't take two fingers for one */
+  private endStroke(cancel: boolean, when: number) {
     const s = this.stroke;
     if (!s) return;
     this.stroke = null;
     // (two fingers seldom land together: what the first did before the second came was no stroke)
-    if (cancel && s.started && performance.now() - s.at < 300) this.h.undo();
+    if (cancel && s.started && when - s.at < 300) this.h.undo();
     if (!cancel && !s.started) {
       if (s.taking) { if (!s.first.ground) this.take1(s.first.cell, false); }
       else this.setAll([s.last], false);

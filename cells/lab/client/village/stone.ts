@@ -8,7 +8,7 @@ import { DEEP, type Part } from './site';
 const ROCK: Col = [138, 126, 110], ASHLAR: Col = [206, 190, 160], SEA: Col = [26, 84, 98], LEAD: Col = [124, 134, 128], SOIL: Col = [96, 74, 54];
 /** how high a garden wall is; how far water lies below the ground */
 const GARDEN = 0.62, WATER = 0.14;
-const CITRUS: Col[] = [[62, 92, 42], [80, 110, 50], [52, 78, 38], [226, 138, 40]], OLIVE: Col[] = [[118, 130, 94], [134, 144, 108], [98, 112, 78], [88, 100, 70]], HEDGE: Col[] = [[66, 88, 44], [84, 104, 54], [56, 76, 40]];
+const CITRUS: Col[] = [[62, 92, 42], [80, 110, 50], [52, 78, 38], [70, 100, 44], [58, 86, 40], [88, 116, 54], [66, 94, 46], [226, 138, 40]], OLIVE: Col[] = [[118, 130, 94], [134, 144, 108], [98, 112, 78], [88, 100, 70]], HEDGE: Col[] = [[66, 88, 44], [84, 104, 54], [56, 76, 40]];
 
 /** the frame of a cell's side: along it from its left as you face it, up, and out */
 export function sideOf(x: number, y: number, z: number, s: number): Frame {
@@ -35,19 +35,20 @@ function barrel(F: Frame, a: number, b: number, y: number, rise: number, z0: num
 // ─── rock ───
 const sm = (t: number) => t * t * (3 - 2 * t), h3 = (i: number, j: number, k: number) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const noise = (x: number, y: number, z: number) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = sm(x - i), b = sm(y - j), c = sm(z - k), L = (p: number, q: number, t: number) => p + (q - p) * t; return L(L(L(h3(i, j, k), h3(i + 1, j, k), a), L(h3(i, j + 1, k), h3(i + 1, j + 1, k), a), b), L(L(h3(i, j, k + 1), h3(i + 1, j, k + 1), a), L(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), a), b), c); };
-/** upright blocks of no set size: how near a crack between them, and how far this one stands out */
+/** upright blocks of no set size: how near a crack between them, and how far this one stands out here (each has a flat
+ * face, set at a slant of its own) */
 function blocks(x: number, y: number, z: number): [number, number] {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let a = 9, b = 9, id = 0;
-  for (let p = i - 1; p <= i + 1; p++) for (let q = j - 1; q <= j + 1; q++) for (let r = k - 1; r <= k + 1; r++) { const u = p + h3(p, q, r) - x, v = q + h3(p + 57, q, r) - y, w = r + h3(p, q + 57, r) - z, d = u * u + v * v + w * w; if (d < a) { b = a; a = d; id = h3(p, q, r + 91); } else if (d < b) b = d; }
-  return [Math.sqrt(b) - Math.sqrt(a), id];
+  for (let p = i - 1; p <= i + 1; p++) for (let q = j - 1; q <= j + 1; q++) for (let r = k - 1; r <= k + 1; r++) { const u = p + h3(p, q, r) - x, v = q + h3(p + 57, q, r) - y, w = r + h3(p, q + 57, r) - z, d = Math.max(Math.abs(u), Math.abs(w)) + Math.abs(v) * 0.5; if (d < a) { b = a; a = d; id = h3(p, q, r + 91) + (u * (h3(p, q + 7, r) - 0.5) + v * (h3(p + 7, q, r) - 0.65) + w * (h3(p, q, r + 7) - 0.5)) * 1.5; } else if (d < b) b = d; }
+  return [b - a, id];
 }
 /** how far rock stands out from its blocks' side, at a place */
 function stands(x: number, y: number, z: number): number {
   const t = noise(x * 0.8, y * 0.6, z * 0.8) - 0.5, [e, i] = blocks(x * 1.15 + t, y * 0.62 + t * 0.5, z * 1.15), [f, j] = blocks(x * 2.9, y * 1.7 + t, z * 2.9);
-  return 0.12 + t * 0.3 + (i - 0.5) * 0.3 - Math.max(0, 0.16 - e) * 1.3 + (j - 0.5) * 0.11 - Math.max(0, 0.1 - f) * 0.5;
+  return 0.1 + t * 0.34 + (i - 0.5) * 0.24 - Math.max(0, 0.07 - e) * 1.2 + (j - 0.5) * 0.07 - Math.max(0, 0.06 - f) * 0.4;
 }
 function crag(x: number, y: number, z: number, s: number, left: number, right: number, below: number, above: number) {
-  const F = sideOf(x, y, z, s), N = 10, R = rng(hash(x, y, z, s, 3)), P: V3[] = [], W = N + 1;
+  const F = sideOf(x, y, z, s), N = 12, R = rng(hash(x, y, z, s, 3)), P: V3[] = [], W = N + 1;
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const a = i / N, b = j / N, p = at(F, a, b, 0);
     let w = Math.max(-0.2, stands(...p));

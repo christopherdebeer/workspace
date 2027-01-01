@@ -23,8 +23,8 @@ type Cell = [number, number, number];
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
 /** a stretch of wall, one storey high: on its side s (0…3: +x −x +z −z), its plane p, from a0 to a1 along it, y0 to y1;
  * its openings (x along it, as a0 and a1); how high its foot is over the ground outside; its eave, if a roof comes down
- * to it; a balcony's ends; a climber's foot; where pots stand */
-export type Wall = { s: number; p: number; a0: number; a1: number; y0: number; y1: number; holes: Hole[]; foot: number; eave: boolean; balcony: Array<[number, number]>; climber: number | null; pots: number[] };
+ * to it; a balcony's ends; a climber's foot, and how much wall it has over it; where pots stand */
+export type Wall = { s: number; p: number; a0: number; a1: number; y0: number; y1: number; holes: Hole[]; foot: number; eave: boolean; balcony: Array<[number, number]>; climber: [number, number] | null; pots: number[] };
 /** a roof over a rectangle: its edges, the height of its eaves, and its kind: a ridge along x or z, a lean-to (falling
  * to side `to`), hipped, flat (a terrace), or battlements; what else there is that may hide some of it */
 export type Roof = Rect & { y: number; kind: 'x' | 'z' | 'lean' | 'hip' | 'flat' | 'teeth'; to: number; over: number[]; chimney: [number, number] | null; rails: Array<[number, number, number, number]>; vine: boolean; others: number[]; walls: Array<[number, number]> };
@@ -190,7 +190,7 @@ export function planHouse(has: Look, t: Building, stone = false): HousePlan {
       // ─── at its foot ───
       if (footed(from) && stands && !tower) {
         const clear = (x: number) => x > a0 + 0.07 && x < a1 - 0.07 && doors.every((d) => Math.abs(d - x) > 0.3) && footed(Math.floor(x)), c = chance(seed, s, p, 21) < 0.5 ? a0 + 0.1 : a1 - 0.1;
-        if (room(from) > 1 && chance(seed, s, p, y, 20) < 0.42 && clear(c)) w.climber = c;
+        if (room(from) > 1 && chance(seed, s, p, y, 20) < 0.42 && clear(c)) { const b = cell(Math.floor(c)); let up = 1; while (mine(b[0], y + up, b[2])) up++; w.climber = [c, up]; }
         for (let q = a0 + 0.12; q < a1; q += 0.16 + 0.34 * chance(q, p, s)) if (chance(q, p, 4, s) < 0.42 && clear(q)) w.pots.push(Math.round(q * 100) / 100);
       }
     }
@@ -231,7 +231,7 @@ export function drawHouse(h: HousePlan) {
       if (chance(w.s, w.p, w.a0) < 0.6) { const C: Col = [122, 92, 72]; rod(at(F, 0.06, w.y0 + 0.02, 0.022), at(F, 0.06, w.y1 - 0.04, 0.022), 0.013, 0.013, C, MAT.iron, 6); rod(at(F, 0.06, w.y1 - 0.04, 0.022), at(F, 0.06, w.y1, 0.09), 0.013, 0.013, C, MAT.iron, 6); }
     }
     const G: Frame = { ...F, o: at(F, 0, w.y0, 0) };
-    if (w.climber !== null) climber(G, x(w.climber), 1.3 + 0.9 * R(), R, R() < 0.8 ? BOUG : GREEN);
+    if (w.climber !== null) climber(G, x(w.climber[0]), Math.min(w.climber[1] * 0.72, 1.3 + 0.9 * R()), R, R() < 0.8 ? BOUG : GREEN);
     for (const q of w.pots) pot(at(G, x(q), 0, 0.1 + R() * 0.04), 0.08 + R() * 0.05, R, R() < 0.35 ? GERAN : GREEN);
   }
   // ─── under it ───

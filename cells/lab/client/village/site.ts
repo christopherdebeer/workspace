@@ -4,7 +4,7 @@
  * world, so only what has really changed is drawn again.
  *
  * Stone is one of four things: a **house**'s (../blocks/town.ts); **rock**, in the thick of a mass; **broad**, one of
- * four in a square along its level (a terrace, a quay, a hall's roof); or **thin**. What's thin:
+ * four in a square along its level (a house's among them, or not) (a terrace, a quay, a hall's roof); or **thin**. What's thin:
  *
  * - standing alone with nothing on it, a hut, or from three high a tower: a small house of its own (`lone`);
  * - standing alone and carrying something, a column or a pier;
@@ -45,7 +45,7 @@ export class Site {
   kind(x: number, y: number, z: number): number {
     if (!this.has(x, y, z)) return EMPTY;
     const k = key(x, y, z); let v = this.kinds.get(k);
-    if (v === undefined) { const plain = (a: number, b: number, c: number) => this.has(a, b, c) && !this.reads.town.at(a, b, c); v = this.reads.town.at(x, y, z) ? HOUSE : rockAt(this.has, x, y, z) ? ROCK : inSquare(this.has, x, y, z, plain) ? BROAD : THIN; this.kinds.set(k, v); }
+    if (v === undefined) { v = this.reads.town.at(x, y, z) ? HOUSE : rockAt(this.has, x, y, z) ? ROCK : inSquare(this.has, x, y, z) ? BROAD : THIN; this.kinds.set(k, v); }
     return v;
   }
   /** is a block's underside over nothing */
