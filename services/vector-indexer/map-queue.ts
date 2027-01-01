@@ -31,6 +31,8 @@ export interface MapQueue {
 
 /** Most vectors per queue item (1024-d float32 = 4 KB each; items cap at 400 KB). */
 const VECTORS_PER_ITEM = 16;
+/** BatchWriteItem's cap. */
+const DELETES_PER_CALL = 25;
 const pad = (b: number) => String(b).padStart(12, '0');
 const rand = () => Math.random().toString(36).slice(2, 10);
 
@@ -83,7 +85,11 @@ export function createMemoryMapQueue(): MapQueue & { items: Map<string, Map<stri
 }
 
 interface DocLike {
-  send(cmd: unknown): Promise<{ Items?: Array<Record<string, unknown>>; LastEvaluatedKey?: Record<string, unknown> }>;
+  send(cmd: unknown): Promise<{
+    Items?: Array<Record<string, unknown>>;
+    LastEvaluatedKey?: Record<string, unknown>;
+    UnprocessedItems?: Record<string, unknown[]>;
+  }>;
 }
 
 export function createDynamoMapQueue(tableName: string): MapQueue {
@@ -146,7 +152,15 @@ export function createDynamoMapQueue(tableName: string): MapQueue {
     },
     async remove(scope, sks) {
       const { doc, lib } = await client();
-      for (const sk of sks) await doc.send(new lib.DeleteCommand({ TableName: tableName, Key: { pk: scope, sk } }));
+      for (let i = 0; i < sks.length; i += DELETES_PER_CALL) {
+        let requests: unknown[] = sks.slice(i, i + DELETES_PER_CALL).map((sk) => ({ DeleteRequest: { Key: { pk: scope, sk } } }));
+        for (let attempt = 0; requests.length; attempt++) {
+          if (attempt === 5) throw new Error(`map queue: ${requests.length} rows could not be cleared`);
+          if (attempt) await new Promise((r) => setTimeout(r, 50 * 2 ** attempt));
+          const res = await doc.send(new lib.BatchWriteCommand({ RequestItems: { [tableName]: requests as never } }));
+          requests = res.UnprocessedItems?.[tableName] ?? [];
+        }
+      }
     },
   };
 }

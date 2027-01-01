@@ -64,6 +64,32 @@ describe('read-cost contracts (2026-08-02)', () => {
   });
 });
 
+describe('single-fact calls never list the partition (2027-01-01)', () => {
+  // Scoring one fact used to read the whole scope: ~3,600 read units per get or
+  // put in production, which is what the December bill was made of.
+  it('put, get, getMany and supersede score the fact from its own record', async () => {
+    const { store, listCalls } = spyStore();
+    const state = await seed(store);
+    listCalls.length = 0;
+    await state.put({ scope: 'o', key: 'kb/new', value: { title: 'new' }, type: 'knowledge' }, ID);
+    await state.get('o', 'kb/new', ID);
+    await state.getMany('o', ['kb/new', 'kb/other']);
+    await state.supersede('o', 'kb/new', null, ID);
+    expect(listCalls).toEqual([]);
+  });
+
+  it('authored links still count towards the score', async () => {
+    const { store } = spyStore();
+    const state = await seed(store);
+    await state.put({ scope: 'o', key: 'kb/lonely', value: { title: 'lonely' }, type: 'knowledge' }, ID);
+    const linked = (await state.get('o', 'kb/other', ID))!._meta.centrality!;
+    const lonely = (await state.get('o', 'kb/lonely', ID))!._meta.centrality!;
+    expect(linked).toBeGreaterThan(lonely);
+    // ...and a plain fact scores the same here as in a ranked whole-slice read.
+    expect(linked).toBe((await state.read('o', { elision: 'none' }, ID)).entries['kb/other']._meta.centrality);
+  });
+});
+
 describe('denormalized weighted degree (degW, 2026-08-02)', () => {
   it('putEdge/deleteEdge maintain both endpoints; re-puts adjust by strength delta, not +1', async () => {
     const store = createMemoryStateStore();

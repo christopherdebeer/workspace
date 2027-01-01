@@ -1657,18 +1657,20 @@ function assertEdgePart(label: string, v: string): void {
 export function createObservedState(store: StateStore, salience?: SalienceOptions): ObservedState {
   const s = resolveSalience(salience);
 
-  /** Build per-key GRAPH signals (degree) for a whole scope in one edge pass.
+  /** Build per-key GRAPH signals (degree) for the records in hand. It never
+   *  reads: `records` is required, so no caller can fall into a whole-partition
+   *  scan to score one fact (2027-01-01 cost review: that fallback made every
+   *  `get`/`put` cost ~3,600 read units).
    *  Activity signals no longer come from here: lifetime + window terms live on
    *  each record as actor-classed counters (ADR-0050 — `touchSignals`), so the
    *  trajectory is never scanned to score a read. Callers in bulk paths build
    *  this once and share it across `wrap`s. */
-  async function signalsFor(
-    scope: string,
+  function signalsFor(
     nowMs: number,
     windowMs: number,
-    records?: StateRecord[],
+    records: StateRecord[],
     typeRules?: Record<string, TypeRules>,
-  ): Promise<Map<string, KeySignals>> {
+  ): Map<string, KeySignals> {
     // AUTHORED degree comes off the records themselves now (`degW`, the
     // denormalized weighted counter — 2026-08-02 cost review): `listEdges`
     // read every edge row in the scope on every ranked read, and the ONLY
@@ -1676,9 +1678,8 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
     // the records in hand (pure CPU). Callers pass the records they already
     // read — a subset (type/prefix candidates) yields subset-honest signals,
     // which is the deal that lets those paths skip whole-partition reads.
-    const recs = records ?? (await store.list(scope));
-    const m = buildSignals([], deriveBackboneEdges(recs, typeRules), nowMs, windowMs);
-    for (const r of recs) {
+    const m = buildSignals([], deriveBackboneEdges(records, typeRules), nowMs, windowMs);
+    for (const r of records) {
       if (!r.degW) continue;
       const v = m.get(r.key);
       if (v) v.degree += r.degW;
@@ -1817,7 +1818,8 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
     cfg ? resolveSalience({ ...s, ...cfg }) : s;
 
   /** Wrap a stored record into a read-facing entry with a computed score. Pass a
-   *  precomputed `signals` map (bulk paths) to avoid a per-record scope scan, and
+   *  precomputed `signals` map (bulk paths, whose derived degree sees the whole
+   *  candidate set); without one the fact is scored from its own record alone, and
    *  `sCall` to score under a per-read lens (defaults to the instance settings).
    *  `relevance` is the read's per-key intent map (ADR-0051), when it has one. */
   async function wrap(
@@ -1828,7 +1830,7 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
     explain = false,
     relevance?: Record<string, number>,
   ): Promise<Entry> {
-    const sig = (signals ?? (await signalsFor(rec.scope, nowMs, sCall.windowMs))).get(rec.key) ?? EMPTY_SIGNALS;
+    const sig = (signals ?? signalsFor(nowMs, sCall.windowMs, [rec])).get(rec.key) ?? EMPTY_SIGNALS;
     // Activity terms come from the record's own actor-classed counters; import
     // priors fold into the cumulative (standing) counts only — never the recent
     // window — so a ported fact's earned importance shows without faking
@@ -2087,14 +2089,13 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
     async getMany(scope: string, keys: string[]): Promise<Record<string, Entry | null>> {
       if (!keys.length) return {};
       const nowMs = Date.now();
-      // One signals pass for the whole batch — wrap would otherwise rescan the
-      // scope per key. Touch-free by design (see the interface note).
-      const signals = await signalsFor(scope, nowMs, s.windowMs);
+      // Point reads only, each scored from its own record (see `wrap`).
+      // Touch-free by design (see the interface note).
       const out: Record<string, Entry | null> = {};
       await Promise.all(
         keys.map(async (key) => {
           const rec = await store.get(scope, key);
-          out[key] = rec && isTimerLive(rec, nowMs) ? await wrap(rec, nowMs, signals) : null;
+          out[key] = rec && isTimerLive(rec, nowMs) ? await wrap(rec, nowMs) : null;
         }),
       );
       return out;
@@ -2115,7 +2116,7 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
       const lenses = opts?.lensesConfig !== undefined ? opts.lensesConfig : await loadLensesConfig(scope);
       const sCall = callSalience(baseSalience(cfg), opts?.lens, opts?.salience, lenses);
       const records = await store.list(scope);
-      const signals = await signalsFor(scope, nowMs, sCall.windowMs, records, opts?.typeRules);
+      const signals = signalsFor(nowMs, sCall.windowMs, records, opts?.typeRules);
 
       // Score every live entry (no elision yet); shape in one pass below.
       // (A scope-wide read is NOT per-fact attention — no touch, no trajectory:
@@ -2213,7 +2214,7 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
       // Type/prefix candidates get subset-honest derived contributions (their
       // own backbone edges; cross-subset inbound derived links don't count) —
       // the documented trade that keeps filtered reads O(candidates).
-      const signals = await signalsFor(scope, nowMs, sCall.windowMs, records, queryTypeRules);
+      const signals = signalsFor(nowMs, sCall.windowMs, records, queryTypeRules);
       const candidates = records.filter((rec) => {
         // A cache is not content (recall's rule for its digest, applied to the
         // whole `_index/` derived namespace): the ranking digest would otherwise
@@ -2341,7 +2342,7 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
       // Fast path scores still carry authored degree — it rides the
       // point-got records (degW); only the derived-backbone term is skipped.
       const signals = wantDerived
-        ? await signalsFor(scope, nowMs, sCall.windowMs, records, opts?.typeRules)
+        ? signalsFor(nowMs, sCall.windowMs, records, opts?.typeRules)
         : new Map<string, KeySignals>();
       const neighborKeys = new Set<string>();
       for (const e of outbound) neighborKeys.add(e.to);
@@ -2426,7 +2427,7 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
       }
       // Honor the scope's `_config/salience` (the intensional branch already does, via query).
       const sCall = baseSalience(await loadSalienceConfig(scope));
-      const signals = await signalsFor(scope, nowMs, sCall.windowMs, records, opts?.typeRules);
+      const signals = signalsFor(nowMs, sCall.windowMs, records, opts?.typeRules);
       const members: MemberEntry[] = [];
       const seqOf = new Map<string, number>();
       for (const k of memberKeys) {
@@ -2532,7 +2533,7 @@ export function createObservedState(store: StateStore, salience?: SalienceOption
       // structure, or with earned standing (lifetime reads/writes incl. import
       // priors), has earned its idleness — recall already elides it gracefully.
       const sCall = baseSalience(await loadSalienceConfig(scope));
-      const signals = await signalsFor(scope, nowMs, sCall.windowMs, records, opts?.typeRules);
+      const signals = signalsFor(nowMs, sCall.windowMs, records, opts?.typeRules);
       const isSettled = (r: StateRecord): boolean => {
         if (authoredAsserted.has(r.key)) return true;
         const sig = signals.get(r.key) ?? EMPTY_SIGNALS;

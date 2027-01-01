@@ -38,6 +38,7 @@ import {
 } from '../../platform/runtime';
 import { vectorsFromEnv } from '../../platform/runtime/s3-vectors-store';
 import { bucketOf, createDynamoMapQueue, createSchedulerRefresh, mergeBatches, type MapQueue, type ScheduleRefresh } from './map-queue';
+import { contentHash } from '../../platform/runtime/content-hash';
 import { createDynamoStateStoreV3 as createDynamoStateStore } from '../../platform/runtime/dynamo-state-store-v3';
 
 const unmarshall = DynamoDB.Converter.unmarshall;
@@ -173,20 +174,46 @@ interface LambdaContext {
   invokedFunctionArn?: string;
 }
 
+/** Most queue rows one refresh step applies before clearing them. */
+const REFRESH_CHUNK = 200;
+
+/** Time a refresh step needs before it may start: a step that starts must be
+ *  able to finish, or its rows are applied again next time. */
+const REFRESH_RESERVE_MS = 40_000;
+
 /** The scheduled half of map upkeep: apply every queued change for the scope
  *  from windows that have ended — one patch per touched shard, then one public
- *  patch, or one public rebuild when a share changed. */
-export async function applyMapQueue(scope: string, store: StateStore, deps: MapDeps): Promise<Record<string, unknown>> {
+ *  patch, or one public rebuild when a share changed.
+ *
+ *  Works oldest-first in steps of {@link REFRESH_CHUNK} rows and clears each
+ *  step's rows once its writes landed, so a refresh that fails or runs low on
+ *  time keeps what it finished. Before 2027-01-01 the queue was cleared only at
+ *  the very end: once one refresh timed out the backlog never shrank, and every
+ *  later refresh timed out too. Rows left over get a refresh of their own. */
+export async function applyMapQueue(
+  scope: string,
+  store: StateStore,
+  deps: MapDeps,
+  timeLeft: () => number = () => Infinity,
+): Promise<Record<string, unknown>> {
   const started = Date.now();
   const batches = await deps.queue.pending(scope, bucketOf(deps.now()));
-  if (!batches.length) return { msg: 'map refresh', scope, batches: 0 };
-  const { puts, removes, publicRebuild } = mergeBatches(batches);
-  if (puts.length || removes.length) await patchProjection(store, scope, puts, removes);
-  if (publicRebuild) await rebuildPublicProjection(store, scope);
-  else if (puts.length || removes.length) await patchPublicProjection(store, scope, puts, removes);
-  // Only after the writes landed: a failure leaves the queue for the retry or the next window.
-  await deps.queue.remove(scope, batches.map((b) => b.sk));
-  return { msg: 'map refresh', scope, batches: batches.length, puts: puts.length, removes: removes.length, publicRebuild, ms: Date.now() - started };
+  const stats = { batches: 0, puts: 0, removes: 0, publicRebuild: false, left: batches.length };
+  for (let i = 0; i < batches.length && timeLeft() >= REFRESH_RESERVE_MS; i += REFRESH_CHUNK) {
+    const step = batches.slice(i, i + REFRESH_CHUNK);
+    const { puts, removes, publicRebuild } = mergeBatches(step);
+    if (puts.length || removes.length) await patchProjection(store, scope, puts, removes);
+    if (publicRebuild) await rebuildPublicProjection(store, scope);
+    else if (puts.length || removes.length) await patchPublicProjection(store, scope, puts, removes);
+    await deps.queue.remove(scope, step.map((b) => b.sk));
+    stats.batches += step.length;
+    stats.puts += puts.length;
+    stats.removes += removes.length;
+    stats.publicRebuild ||= publicRebuild;
+    stats.left -= step.length;
+  }
+  if (stats.left) await deps.schedule(scope, bucketOf(deps.now()));
+  return { msg: 'map refresh', scope, ...stats, ms: Date.now() - started };
 }
 
 export async function handler(event: StreamEvent | { mapRefresh: { scope: string } }, context?: LambdaContext): Promise<void> {
@@ -194,7 +221,8 @@ export async function handler(event: StreamEvent | { mapRefresh: { scope: string
     const table = process.env.SUBSTRATE_TABLE;
     const deps = mapDeps(context?.invokedFunctionArn);
     if (!table || !deps || typeof event.mapRefresh?.scope !== 'string') return;
-    console.log(JSON.stringify(await applyMapQueue(event.mapRefresh.scope, createDynamoStateStore(table), deps)));
+    const timeLeft = context?.getRemainingTimeInMillis ? () => context.getRemainingTimeInMillis!() : undefined;
+    console.log(JSON.stringify(await applyMapQueue(event.mapRefresh.scope, createDynamoStateStore(table), deps, timeLeft)));
     return;
   }
   const vectors = vectorsFromEnv();
@@ -375,6 +403,14 @@ export async function handler(event: StreamEvent | { mapRefresh: { scope: string
   else console.log(JSON.stringify(summary));
 }
 
+/** Read a map item straight from the store. `state.get` would also record the
+ *  read as attention: a write billed at the item's full size (~38 KB a shard,
+ *  again on `gsi-type`) for a platform read that isn't attention at all. */
+async function peekMap(store: StateStore, scope: string, key: string): Promise<{ value: unknown; version: string } | null> {
+  const rec = await store.get(scope, key);
+  return rec ? { value: rec.value, version: rec.version || contentHash(rec.value) } : null;
+}
+
 /** Read-patch-write `_home/embed2d`'s coords for the keys this batch touched,
  *  using its persisted PCA basis. CAS'd on the read version, and RETRIED on a
  *  lost race (re-read fresh, re-apply this batch's delta, up to
@@ -389,6 +425,7 @@ export async function handler(event: StreamEvent | { mapRefresh: { scope: string
  *  only its own delta on top. Exported (like {@link planStreamWork}) so the
  *  logic is unit-testable against a plain `StateStore`, without AWS. */
 const PATCH_ATTEMPTS = 4;
+
 export async function patchProjection(
   store: StateStore,
   scope: string,
@@ -396,7 +433,7 @@ export async function patchProjection(
   removes: string[],
 ): Promise<void> {
   const state = createObservedState(store);
-  const entry = await state.get(scope, LAYOUT_KEY);
+  const entry = await peekMap(store, scope, LAYOUT_KEY);
   if (!entry) return; // no map yet — the first `workspace.project` creates one
   const mv = entry.value as Partial<LayoutManifest> & Partial<ProjectionFact>;
   if (!mv?.basis || !mv?.norm) return; // pre-basis projection — needs a fresh `project()` first
@@ -414,13 +451,13 @@ export async function patchProjection(
     };
     for (const { key, vector } of puts) bucket(layoutShardOf(key, mv.shards)).puts.push({ key, xyz: projectVector(vector, basis, norm) });
     for (const key of removes) bucket(layoutShardOf(key, mv.shards)).removes.push(key);
-    for (const [i, delta] of byShard) await patchShard(state, scope, layoutShardKey(i), delta);
+    for (const [i, delta] of byShard) await patchShard(store, state, scope, layoutShardKey(i), delta);
     return;
   }
 
   // Legacy monolith (pre-migration window): the original whole-fact CAS+retry.
   for (let attempt = 0; attempt < PATCH_ATTEMPTS; attempt++) {
-    const cur = attempt === 0 ? entry : await state.get(scope, LAYOUT_KEY);
+    const cur = attempt === 0 ? entry : await peekMap(store, scope, LAYOUT_KEY);
     if (!cur) return;
     const fact = cur.value as ProjectionFact;
     if (!fact?.basis || !fact?.norm) return;
@@ -444,7 +481,7 @@ export async function patchProjection(
         value: { ...fact, coords, count: Object.keys(coords).length },
         via: 'vector-indexer',
         type: 'graph-layout',
-        ifVersion: cur._meta.version,
+        ifVersion: cur.version,
       });
       return;
     } catch (err) {
@@ -471,12 +508,12 @@ export async function patchPublicProjection(
   removes: string[],
 ): Promise<void> {
   const state = createObservedState(store);
-  const manifest = await state.get(scope, LAYOUT_KEY);
+  const manifest = await peekMap(store, scope, LAYOUT_KEY);
   const mv = manifest?.value as (Partial<LayoutManifest> & Partial<ProjectionFact>) | undefined;
   if (!mv?.basis || !mv?.norm) return; // no basis → nothing to project on
   const basis = mv.basis, norm = mv.norm;
   for (let attempt = 0; attempt < PATCH_ATTEMPTS; attempt++) {
-    const cur = await state.get(scope, PUB_LAYOUT_KEY);
+    const cur = await peekMap(store, scope, PUB_LAYOUT_KEY);
     if (!cur) return; // project()/rebuild creates it; until then there is no public artifact
     const pub = cur.value as PublicLayout;
     const patterns = Array.isArray(pub?.patterns) ? pub.patterns : [];
@@ -501,7 +538,7 @@ export async function patchPublicProjection(
         value: { ...pub, patterns, coords, count: Object.keys(coords).length },
         via: 'vector-indexer',
         type: 'graph-layout-public',
-        ifVersion: cur._meta.version,
+        ifVersion: cur.version,
       });
       return;
     } catch (err) {
@@ -519,13 +556,13 @@ export async function patchPublicProjection(
  *  any `_public/` share/unshare seen on the stream. Exported for tests. */
 export async function rebuildPublicProjection(store: StateStore, scope: string): Promise<void> {
   const state = createObservedState(store);
-  const manifest = await state.get(scope, LAYOUT_KEY);
+  const manifest = await peekMap(store, scope, LAYOUT_KEY);
   const mv = manifest?.value as (Partial<LayoutManifest> & Partial<ProjectionFact>) | undefined;
   if (!mv) return; // no atlas yet → nothing to filter into a public view
   const coords: Record<string, [number, number, number]> = {};
   if (typeof mv.shards === 'number' && mv.shards > 0) {
     for (let i = 0; i < mv.shards; i++) {
-      const shard = await state.get(scope, layoutShardKey(i));
+      const shard = await peekMap(store, scope, layoutShardKey(i));
       const sc = (shard?.value as LayoutShard | undefined)?.coords;
       if (sc) Object.assign(coords, sc);
     }
@@ -551,13 +588,14 @@ export async function rebuildPublicProjection(store: StateStore, scope: string):
 /** CAS+retry read-modify-write of ONE coord shard. A shard that doesn't
  *  exist yet (created between full project() runs) starts empty. */
 async function patchShard(
+  store: StateStore,
   state: ReturnType<typeof createObservedState>,
   scope: string,
   shardKey: string,
   delta: { puts: Array<{ key: string; xyz: [number, number, number] }>; removes: string[] },
 ): Promise<void> {
   for (let attempt = 0; attempt < PATCH_ATTEMPTS; attempt++) {
-    const cur = await state.get(scope, shardKey);
+    const cur = await peekMap(store, scope, shardKey);
     const coords: Record<string, [number, number, number]> = { ...((cur?.value as LayoutShard | undefined)?.coords ?? {}) };
     let changed = false;
     for (const p of delta.puts) {
@@ -578,7 +616,7 @@ async function patchShard(
         value: { coords },
         via: 'vector-indexer',
         type: 'graph-layout-shard',
-        ...(cur ? { ifVersion: cur._meta.version } : { ifAbsent: true }),
+        ...(cur ? { ifVersion: cur.version } : { ifAbsent: true }),
       });
       return;
     } catch (err) {
