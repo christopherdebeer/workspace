@@ -18,6 +18,8 @@ import { inSquare, rockAt } from '../blocks/tops';
 import type { Reads } from '../blocks/rules';
 import type { Building } from '../blocks/town';
 import { chance, hash } from './kit';
+import type { Rock } from './earth';
+import type { Built, Ways } from './ways';
 
 export const CH = 4;
 export const chunkOf = (x: number, y: number, z: number) => `${Math.floor(x / CH)},${Math.floor(y / CH)},${Math.floor(z / CH)}`;
@@ -39,6 +41,8 @@ export type Bounds = { x0: number; x1: number; z0: number; z1: number };
 
 export class Site {
   private kinds = new Map<number, number>();
+  /** how you'd get about it (ways.ts), once that's known */
+  ways: Ways | null = null;
   constructor(readonly has: Look, readonly reads: Reads) {}
   forget() { this.kinds.clear(); }
 
@@ -69,7 +73,7 @@ export class Site {
     // (its door: on the side with the most room to walk out)
     let best = -1, most = 0;
     SIDES.forEach(([dx, dz], s) => { if (y > 0 && !this.has(x + dx, y - 1, z + dz)) return; let n = 1; while (n < 4 && !this.has(x + dx * n, y, z + dz * n) && (y === 0 || this.has(x + dx * n, y - 1, z + dz * n))) n++; const v = n + chance(x, z, s); if (v > most) { most = v; best = s; } });
-    if (best >= 0 && !this.over(x, y, z)) { doors.set(key(x, y, z), 1 << best); steps.set(key(x + SIDES[best][0], y, z + SIDES[best][1]), 1 << (best ^ 1)); }
+    if (best >= 0 && !this.over(x, y, z)) { doors.set(key(x, y, z), 1 << best); steps.set(key(x + SIDES[best][0], y, z + SIDES[best][1]), 1 << best); }
     return { blocks, wash: 1, seed, doors, steps };
   }
   /** the arch a block over nothing is part of: a run of such blocks between two that stand, along x or along z (the
@@ -109,8 +113,8 @@ export class Site {
     if (k === EMPTY) { this.air(x, y, z, B, out); return; }
     const up = this.kind(x, y + 1, z), covered = up === BROAD || up === ROCK;
     if (k === THIN) { this.thin(x, y, z, out); return; }
-    if (!covered) { out.push(['floor', x, y, z]); this.edge(x, y, z, out); }
-    if (k === ROCK) { this.crag(x, y, z, out); return; }
+    if (this.rocky(x, y, z)) { if (!covered && up === EMPTY) this.wild(x, y + 1, z, out); return; }
+    if (!covered) { if (this.kind(x, y - 1, z) === ROCK && !this.hall(x, y, z)) { out.push(['turf', x, y + 1, z, 0, SIDES.reduce((b, [dx, dz], s) => b | (this.has(x + dx, y + 1, z + dz) ? 1 << s : 0), 0), ...this.lanesBy(x, y + 1, z)]); if (up === EMPTY && !this.ways?.lanes.has(key(x, y + 1, z))) this.wild(x, y + 1, z, out); } else out.push(['floor', x, y, z]); this.edge(x, y, z, out); }
     // (broad stone: a hall's if it's over a room, else a terrace's or a quay's)
     const hall = this.hall(x, y, z);
     const a = this.span(x, y, z), bare = SIDES.map(([dx, dz]) => { const f = this.kind(x + dx, y, z + dz); return !(f === BROAD || f === ROCK || (f === THIN && this.width(x + dx, y, z + dz) === FULL)); });
@@ -118,30 +122,51 @@ export class Site {
     if (a) out.push(['vault', x, y, z, a.axis, a.from, a.to, a.spring, a.rise, a.first === (a.axis ? z : x) ? 1 : 0, bare[a.axis ? 0 : 2] ? 1 : 0, bare[a.axis ? 1 : 3] ? 1 : 0, hall ? 1 : 0]);
     else if (this.over(x, y, z)) out.push(['soffit', x, y, z]);
   }
-  /** the bare sides of rock. Each is worn into shape by itself (stone.ts), and where two meet they have to agree; so
-   * what's said of an edge, or of a corner, is the same from whichever side it's asked. For each edge, left and right:
-   * which way the rock goes on there (0 straight, 1 round a corner, -1 into one; 2: it stops, and has to be flush), and
-   * whether what it meets there stands on a floor if this does. Then the four corners that have to be flush (bits: left
-   * and right at the foot, left and right at the top), and whether it goes on below, and above */
-  private crag(x: number, y: number, z: number, out: Part[]) {
-    const bare = (a: number, c: number, p: number, q: number, t: number) => { if (this.kind(a, t, c) !== ROCK) return false; const f = this.kind(p, t, q); return f !== ROCK && f !== BROAD; };
-    SIDES.forEach(([dx, dz], s) => {
-      if (!bare(x, z, x + dx, z + dz, y)) return;
-      // (the four columns of cells round an edge, this one first; and the four sides that may meet at it)
-      const edge = (g: number) => {
-        const rx = (s === 2 ? 1 : s === 3 ? -1 : 0) * g, rz = (s === 0 ? -1 : s === 1 ? 1 : 0) * g, A = [x, z], B = [x + rx, z + rz], C = [x + dx, z + dz], D = [x + rx + dx, z + rz + dz];
-        const sides: Array<[number, number[], number[]]> = [[9, A, C], [0, B, D], [1, A, B], [-1, D, C]], at = (t: number) => sides.map(([, a, b]) => bare(a[0], a[1], b[0], b[1], t) || bare(b[0], b[1], a[0], a[1], t));
-        const row = (t: number) => { const on = at(t), n = on.filter(Boolean).length; return { on, n, flush: n > 0 && (n !== 2 || [A, B, C, D].some(([a, c]) => { const k = this.kind(a, t, c); return k !== EMPTY && k !== ROCK; })) }; };
-        const below = row(y - 1), here = row(y), above = row(y + 1), to = here.flush ? 2 : sides[here.on.findIndex((v, i) => v && i > 0)][0], other = here.on.findIndex((v, i) => v && i > 0);
-        const ends = (lo: typeof here, hi: typeof here) => lo.flush || hi.flush || lo.on.some((v, i) => v && !hi.on[i]);
-        return { to, foot: other > 0 && y > 0 && below.on[other] !== below.on[0] ? 1 : 0, low: ends(below, here), high: ends(here, above) };
-      };
-      const l = edge(-1), r = edge(1);
-      out.push(['crag', x, y, z, s, l.to, r.to, l.foot, r.foot, (l.low ? 1 : 0) | (r.low ? 2 : 0) | (l.high ? 4 : 0) | (r.high ? 8 : 0), y > 0 && bare(x, z, x + dx, z + dz, y - 1) ? 1 : 0, bare(x, z, x + dx, z + dz, y + 1) ? 1 : 0]);
-    });
+  /** is a block part of the rock as it's drawn: rock, and the broad stone over it where nobody walks and nothing's built up to
+   * hold a path (there it's a terrace wall) */
+  rocky(x: number, y: number, z: number): boolean {
+    const k = this.kind(x, y, z); if (k === ROCK) return true;
+    return k === BROAD && this.kind(x, y - 1, z) === ROCK && !this.ways?.busy(x, y + 1, z);
+  }
+  /** the rock of one cube of the world, and what's about it (earth.ts) */
+  rock(id: string): Rock {
+    const [x0, y0, z0] = id.split(',').map((v) => Number(v) * CH), crest: number[] = [], { ways } = this; let what = '';
+    for (let x = x0 - 1; x <= x0 + CH; x++) for (let h = y0 - 1; h <= y0 + CH; h++) for (let z = z0 - 1; z <= z0 + CH; z++) {
+      // (under the ground it's as it is at the foot)
+      const y = Math.max(0, h), rock = this.rocky(x, y, z); let c = 0;
+      if (rock) { c = 1; let t = y; while (this.rocky(x, t + 1, z)) t++; crest.push(t + 1); } else crest.push(0);
+      if (!rock) {
+        const k = this.kind(x, y, z), at = key(x, y, z);
+        if (k !== EMPTY) c = k === HOUSE ? 3 : 2; else if (ways?.taken.has(at) && !ways.built.has(at) && !ways.built.has(key(x, y - 1, z))) c = 2; else if (ways && (ways.taken.has(at) || ways.lanes.has(at) || (y > 0 && ways.lanes.has(key(x, y - 1, z))))) c = 4; else if (y > 0 && this.has(x, y - 1, z) && !this.rocky(x, y - 1, z)) c = 5; else if (y === 0 && this.sea(x, z)) c = 6;
+        if (!c && ways) for (let d = 2; d <= 4 && d <= y && !this.has(x, y - d + 1, z); d++) if (ways.lanes.has(key(x, y - d, z))) c = 7;
+      }
+      what += c;
+    }
+    return { x: x0, y: y0, z: z0, what, crest };
+  }
+  /** the lanes through a cell and the eight about it */
+  private lanesBy(x: number, y: number, z: number): number[] { const o: number[] = []; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) o.push(this.ways?.lanes.get(key(x + a, y, z + c)) ?? 0); return o; }
+  /** what's on open ground where nobody walks: a tree with room round it, and stones fallen from the rock beside it */
+  private wild(x: number, y: number, z: number, out: Part[]) {
+    // (a tree needs the cells at its sides clear, and leans away from whatever's at its corners; no two stand together)
+    const luck = (a: number, c: number) => chance(a, y, c, 31), tall = (a: number, c: number) => { for (let b = 0; b <= 2; b++) if (this.has(a, y + b, c) || this.ways?.taken.has(key(a, y + b, c))) return true; return false; };
+    if (y > 1 && luck(x, z) < 0.3 && !SIDES.some(([dx, dz]) => tall(x + dx, z + dz) || (luck(x + dx, z + dz) < luck(x, z) && this.rocky(x + dx, y - 1, z + dz)))) {
+      let lx = 0, lz = 0; for (const a of [-1, 1]) for (const c of [-1, 1]) if (tall(x + a, z + c)) { lx -= a * 0.16; lz -= c * 0.16; }
+      out.push(['tree', x + 0.4 + 0.2 * chance(x, z, 1) + lx, y - 0.03, z + 0.4 + 0.2 * chance(x, z, 2) + lz, 2 + 0.9 * chance(x, z, 3), 0]);
+    }
+    const wet = y === 0 && this.sea(x, z);
+    SIDES.forEach(([dx, dz], s) => { if (!this.rocky(x + dx, y, z + dz)) return; for (let n = 0; n < 3; n++) { const c = chance(x, y, z, s, n, 61); if (c > 0.3) continue; const u = (chance(x, y, z, s, n, 62) - 0.5) * 0.9, o = 0.02 + 0.3 * chance(x, y, z, s, n, 63); out.push(['boulder', x + 0.5 + dx * (0.5 - o) + dz * u, y - (wet ? 0.16 : 0.01), z + 0.5 + dz * (0.5 - o) + dx * u, 0.07 + 0.16 * (c / 0.3) ** 2]); } });
+  }
+  /** a cell of a flight */
+  private flight(c: Built, out: Part[]) {
+    const { x, y, z, up, base } = c, { ways } = this, by = (s: number) => { const [dx, dz] = SIDES[s]; return this.has(x + dx, y, z + dz) ? 1 : 0; };
+    if (up < 0) { out.push(['landing', x, y, z, base, ...SIDES.map(([dx, dz], s) => (c.on & (1 << s) ? 2 : by(s) ? 1 : 0))]); return; }
+    // (at a side: something to lean on, or the floor it stands on, or a drop)
+    const l = [3, 2, 0, 1][up], r = l ^ 1, side = (s: number) => by(s) || (base === y && ways!.stand(x + SIDES[s][0], y, z + SIDES[s][1]) ? 2 : 0);
+    out.push(['steps', x, y, z, up, base, side(l), side(r), c.on ? 0 : 1]);
   }
   /** is broad stone the roof of a room: over nothing, or on walls; or beside some that is */
-  private hall(x: number, y: number, z: number): boolean {
+  hall(x: number, y: number, z: number): boolean {
     const under = (a: number, c: number) => this.kind(a, y, c) === BROAD && y > 0 && (!this.has(a, y - 1, c) || this.kind(a, y - 1, c) === THIN);
     if (under(x, z)) return true;
     for (const [dx, dz] of SIDES) if (under(x + dx, z + dz)) return true;
@@ -152,12 +177,12 @@ export class Site {
     const hall = this.kind(x, y, z) === BROAD && this.hall(x, y, z);
     SIDES.forEach(([dx, dz], s) => {
       if (this.has(x + dx, y, z + dz) || this.has(x, y + 1, z)) return;
-      const fall = this.fall(x + dx, y, z + dz), sea = y - fall < 0 && fall === 1 && this.sea(x + dx, z + dz), ends = [1, -1].map((g) => { const a = x + Math.abs(dz) * g, c = z + Math.abs(dx) * g; return this.has(a, y, c) && !this.has(a + dx, y, c + dz) ? 0 : this.has(a + dx, y, c + dz) ? 2 : 1; });
+      const gap = (a: number, c: number) => ((this.ways?.gaps.get(key(a, y + 1, c)) ?? 0) & (1 << s)) > 0;
+      const fall = this.fall(x + dx, y, z + dz), sea = y - fall < 0 && fall === 1 && this.sea(x + dx, z + dz), ends = [1, -1].map((g) => { const a = x + Math.abs(dz) * g, c = z + Math.abs(dx) * g; return this.has(a, y, c) && !this.has(a + dx, y, c + dz) ? (gap(a, c) || this.rocky(a, y, c) ? 1 : 0) : this.has(a + dx, y, c + dz) ? 2 : 1; });
+      if (gap(x, z)) { if (fall > 1) out.push(['posts', x, y + 1, z, s]); return; }
       out.push(['edge', x, y, z, s, hall ? 2 : fall > 1 ? 1 : sea ? 3 : 0, ends[0], ends[1]]);
     });
     if (hall) { const d = this.reads.tops.at(x, y, z)?.dome; if (d && Math.floor(d.x) === x && Math.floor(d.z) === z) out.push(['dome', d.x + 0.5, y + 1, d.z + 0.5, d.r]); return; }
-    // (a tree, here and there, on open ground high up)
-    if (y > 1 && this.has(x, y - 1, z) && !this.has(x, y + 1, z) && chance(x, y, z, 31) < 0.13) { let free = true; for (let a = -1; a <= 1 && free; a++) for (let c = -1; c <= 1 && free; c++) for (let b = 1; b <= 3 && free; b++) free = !this.has(x + a, y + b, z + c); if (free) out.push(['tree', x + 0.35 + 0.3 * chance(x, z, 1), y + 1, z + 0.35 + 0.3 * chance(x, z, 2), 2.1 + chance(x, z, 3), 0]); }
   }
   private thin(x: number, y: number, z: number, out: Part[]) {
     const top = !this.has(x, y + 1, z), joins = SIDES.map(([dx, dz]) => this.has(x + dx, y, z + dz));
@@ -200,23 +225,29 @@ export class Site {
     });
   }
   private air(x: number, y: number, z: number, B: Bounds, out: Part[]) {
+    const { ways } = this, f = ways?.built.get(key(x, y, z)); if (f) this.flight(f, out);
     if (y > 0) {
+      if (ways?.taken.has(key(x, y, z)) || ways?.taken.has(key(x, y - 1, z))) return;
       // (washing, hung across a gap between two houses, over where people walk)
       for (const ax of [0, 1]) { const [dx, dz] = SIDES[ax * 2]; if (this.kind(x + dx, y, z + dz) === HOUSE && this.kind(x - dx, y, z - dz) === HOUSE && !this.has(x, y - 1, z) && this.reads.town.at(x + dx, y, z + dz) !== this.reads.town.at(x - dx, y, z - dz) && chance(x, y, z, 41) < 0.62) { out.push(['washing', x, y, z, ax]); return; } }
       return;
     }
     if (x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return;
+    const trod = ways?.lanes.get(key(x, 0, z)) ?? 0, filled = ways?.taken.has(key(x, 0, z));
     const r = this.reads.at(x, 0, z), near = (is: (a: number, c: number) => boolean) => SIDES.reduce((n, [dx, dz], s) => n | (is(x + dx, z + dz) ? 1 << s : 0), 0);
     if (this.sea(x, z)) {
       const inside = (a: number, c: number) => a >= B.x0 && a <= B.x1 && c >= B.z0 && c <= B.z1;
       out.push(['water', x, z, near((a, c) => inside(a, c) && !this.has(a, 0, c) && !this.sea(a, c)), near((a, c) => !inside(a, c))]);
+      this.wild(x, 0, z, out);
       if (r.boat) { const side = SIDES.findIndex(([dx, dz]) => this.has(x + dx, 0, z + dz)); out.push(['boat', x, z, side, r.boat]); }
       return;
     }
     const wet = (a: number, c: number) => !this.has(a, 0, c) && this.reads.at(a, 0, c).pool && !this.sea(a, c), bedded = (a: number, c: number) => !this.has(a, 0, c) && this.reads.at(a, 0, c).bed;
     if (r.pool) out.push(['pool', x, z, near((a, c) => !wet(a, c))]);
-    else if (r.bed) { out.push(['bed', x, z, near((a, c) => !bedded(a, c)), near((a, c) => this.has(a, 0, c))]); if (r.tree === 1) out.push(['tree', x + 0.5, 0.06, z + 0.5, 2.3 + 0.5 * chance(x, z), chance(x, z, 9) < 0.6 ? 1 : 2]); }
-    else if (r.court >= 3) out.push(['court', x, z]);
+    else if (r.bed && !trod && !filled) { out.push(['bed', x, z, near((a, c) => !bedded(a, c)), near((a, c) => this.has(a, 0, c))]); if (r.tree === 1) out.push(['tree', x + 0.5, 0.06, z + 0.5, 2.3 + 0.5 * chance(x, z), chance(x, z, 9) < 0.6 ? 1 : 2]); }
+    else if (r.court >= 3 && !(r.bed && !trod)) out.push(['court', x, z]);
+    else if (ways?.busy(x, 0, z)) out.push(['turf', x, 0, z, 0.008, 0, ...this.lanesBy(x, 0, z)]);
+    else if (!filled) { this.wild(x, 0, z, out); if (ways?.any && chance(x, z, 51) < 0.1) out.push(['shrub', x + 0.2 + 0.6 * chance(x, z, 52), 0, z + 0.2 + 0.6 * chance(x, z, 53), 0.09 + 0.12 * chance(x, z, 54)]); }
     // (a gate between the ends of two garden walls)
     for (const ax of [0, 1]) { const [dx, dz] = SIDES[ax * 2]; if ([1, -1].every((g) => this.kind(x + dx * g, 0, z + dz * g) === THIN && this.width(x + dx * g, 0, z + dz * g) === LOW && !this.has(x + dx * g + dz, 0, z + dz * g + dx) && !this.has(x + dx * g - dz, 0, z + dz * g - dx))) out.push(['gate', x, z, ax]); }
   }

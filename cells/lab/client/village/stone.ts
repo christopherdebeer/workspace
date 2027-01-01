@@ -2,10 +2,12 @@
  * The stonework and the ground, drawn: each kind of part that `Site` (site.ts) plans, from the kit (kit.ts).
  */
 import { SIDES } from '../blocks/courts';
-import { at, add, mul, norm, cross, sub, rng, hash, chance, quad, box, rod, lathe, vert, four, wall, windowIn, arch, balustrade, merlons, column, clump, pot, tree, cypress, climber, tint, upright, MAT, UP, TRIM, RUB, PAVE, WOOD, IRON, GREEN, GERAN, ROSE, BOUG, type V3, type Frame, type Col, type Rand, type Hole } from './kit';
+import { at, add, mul, norm, cross, rng, hash, chance, quad, box, rod, lathe, vert, four, wall, windowIn, arch, balustrade, merlons, column, clump, pot, tree, cypress, climber, tint, upright, MAT, UP, TRIM, RUB, PAVE, WOOD, IRON, GREEN, GERAN, ROSE, BOUG, type V3, type Frame, type Col, type Rand, type Hole } from './kit';
 import { DEEP, type Part } from './site';
+import { turf, boulder, shrub } from './earth';
+import { steps, landing, posts } from './steps';
 
-const ROCK: Col = [138, 126, 110], ASHLAR: Col = [206, 190, 160], SEA: Col = [26, 84, 98], LEAD: Col = [124, 134, 128], SOIL: Col = [96, 74, 54];
+const ASHLAR: Col = [206, 190, 160], SEA: Col = [26, 84, 98], LEAD: Col = [124, 134, 128], SOIL: Col = [96, 74, 54];
 /** how high a garden wall is; how far water lies below the ground */
 const GARDEN = 0.62, WATER = 0.14;
 const CITRUS: Col[] = [[62, 92, 42], [80, 110, 50], [52, 78, 38], [70, 100, 44], [58, 86, 40], [88, 116, 54], [66, 94, 46], [226, 138, 40]], OLIVE: Col[] = [[118, 130, 94], [134, 144, 108], [98, 112, 78], [88, 100, 70]], HEDGE: Col[] = [[66, 88, 44], [84, 104, 54], [56, 76, 40]];
@@ -30,41 +32,6 @@ function spandrel(F: Frame, a: number, b: number, y: number, rise: number, top: 
 function barrel(F: Frame, a: number, b: number, y: number, rise: number, z0: number, z1: number, col: Col, mat: number) {
   const c = curve(a, b, y, rise), K = 14; let p: V3 = [a, y, 0];
   for (let k = 1; k <= K; k++) { const q = c.a1 + ((c.a0 - c.a1) * k) / K, v: V3 = [c.cx + Math.cos(q) * c.R, c.cy + Math.sin(q) * c.R, 0], n: V3 = [(c.cx - (p[0] + v[0]) / 2) / c.R, (c.cy - (p[1] + v[1]) / 2) / c.R, 0]; quad(F, [p[0], p[1], z0], [v[0], v[1], z0], [v[0], v[1], z1], [p[0], p[1], z1], n, col, mat); p = v; }
-}
-
-// ─── rock ───
-const sm = (t: number) => t * t * (3 - 2 * t), h3 = (i: number, j: number, k: number) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const noise = (x: number, y: number, z: number) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = sm(x - i), b = sm(y - j), c = sm(z - k), L = (p: number, q: number, t: number) => p + (q - p) * t; return L(L(L(h3(i, j, k), h3(i + 1, j, k), a), L(h3(i, j + 1, k), h3(i + 1, j + 1, k), a), b), L(L(h3(i, j, k + 1), h3(i + 1, j, k + 1), a), L(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), a), b), c); };
-/** upright blocks of no set size: how near a crack between them, and how far this one stands out here (each has a flat
- * face, set at a slant of its own) */
-function blocks(x: number, y: number, z: number): [number, number] {
-  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let a = 9, b = 9, id = 0;
-  for (let p = i - 1; p <= i + 1; p++) for (let q = j - 1; q <= j + 1; q++) for (let r = k - 1; r <= k + 1; r++) { const u = p + h3(p, q, r) - x, v = q + h3(p + 57, q, r) - y, w = r + h3(p, q + 57, r) - z, d = Math.max(Math.abs(u), Math.abs(w)) + Math.abs(v) * 0.5; if (d < a) { b = a; a = d; id = h3(p, q, r + 91) + (u * (h3(p, q + 7, r) - 0.5) + v * (h3(p + 7, q, r) - 0.65) + w * (h3(p, q, r + 7) - 0.5)) * 1.5; } else if (d < b) b = d; }
-  return [b - a, id];
-}
-/** how far rock stands out from its blocks' side, at a place */
-function stands(x: number, y: number, z: number): number {
-  const t = noise(x * 0.8, y * 0.6, z * 0.8) - 0.5, [e, i] = blocks(x * 1.15 + t, y * 0.62 + t * 0.5, z * 1.15), [f, j] = blocks(x * 2.9, y * 1.7 + t, z * 2.9);
-  return 0.1 + t * 0.34 + (i - 0.5) * 0.24 - Math.max(0, 0.07 - e) * 1.2 + (j - 0.5) * 0.07 - Math.max(0, 0.06 - f) * 0.4;
-}
-/** a bare side of rock (`Site.crag` says what its numbers are) */
-function crag(x: number, y: number, z: number, s: number, left: number, right: number, leftFoot: number, rightFoot: number, flush: number, below: number, above: number) {
-  const F = sideOf(x, y, z, s), N = 12, R = rng(hash(x, y, z, s, 3)), P: V3[] = [], W = N + 1, ramp = (d: number) => Math.min(1, d / 0.3);
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-    const a = i / N, b = j / N;
-    // (spread a little at its foot; flush with the stone over it, and with what it stops at)
-    let foot = below ? 0 : 0.16 * Math.max(0, 1 - b / 0.45) ** 2, k = 1;
-    if (leftFoot) foot *= ramp(a); if (rightFoot) foot *= ramp(1 - a);
-    if (!above) k = Math.min(k, ramp(1 - b)); if (left === 2) k = Math.min(k, ramp(a)); if (right === 2) k = Math.min(k, ramp(1 - a));
-    if (flush & 1) k = Math.min(k, ramp(Math.hypot(a, b))); if (flush & 2) k = Math.min(k, ramp(Math.hypot(1 - a, b))); if (flush & 4) k = Math.min(k, ramp(Math.hypot(a, 1 - b))); if (flush & 8) k = Math.min(k, ramp(Math.hypot(1 - a, 1 - b)));
-    const w = (Math.max(-0.2, stands(...at(F, a, b, 0))) + foot) * k, side = i === 0 && left < 2 ? -left : i === N && right < 2 ? right : 0;
-    P.push(at(F, a + side * w, b, w));
-  }
-  const q = (i: number, j: number) => P[j * W + i], c = (v: number) => Math.max(0, Math.min(N, v)), norms = P.map((_, k) => { const i = k % W, j = (k - i) / W; return norm(cross(sub(q(c(i + 1), j), q(c(i - 1), j)), sub(q(i, c(j + 1)), q(i, c(j - 1))))); });
-  const v = P.map((p, k) => { const flat = norms[k][1] > 0.8; return vert(p, norms[k], flat ? [150, 138, 104] : tint(ROCK, 0.05, R), MAT.rock); });
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * W + i; four(v[k], v[k + 1], v[k + W + 1], v[k + W]); }
-  // (what grows in its cracks and on its ledges)
-  P.forEach((p, k) => { if (norms[k][1] > 0.3 && R() < 0.14 && (k / W) % 1) clump(add(p, mul(norms[k], 0.04)), 0.07 + R() * 0.1, 46, 0.024, [[108, 116, 66], [88, 102, 54], [134, 128, 80], [72, 90, 46]], R, 0.7); });
 }
 
 // ─── walls ───
@@ -195,7 +162,12 @@ export function drawSite(parts: Part[]) {
     }
     else if (what === 'wall') freeWall(x, y, z, v[3], v.slice(4, 8), v[8]);
     else if (what === 'bay') bay(x, y, z, v[3], v[4], v[5]);
-    else if (what === 'crag') crag(x, y, z, v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]);
+    else if (what === 'turf') turf(x, y, z, v[3], v[4], v.slice(5));
+    else if (what === 'steps') steps(x, y, z, v[3], v[4], v[5], v[6], v[7]);
+    else if (what === 'landing') landing(x, y, z, v[3], v.slice(4));
+    else if (what === 'posts') posts(x, y, z, v[3]);
+    else if (what === 'boulder') boulder([x, y, z], v[3], R());
+    else if (what === 'shrub') shrub([x, y, z], v[3], R());
     else if (what === 'dome') dome([x, y, z], v[3]);
     else if (what === 'tree') { const r = R(); if (v[4] === 1) cypress([x, y, z], v[3], r); else tree([x, y, z], v[3], r, v[4] === 2 ? CITRUS : chance(x, z) < 0.5 ? OLIVE : undefined); }
     else if (what === 'water') { const [a, c, shore] = v; SIDES.forEach(([dx, dz], s) => { if (shore & (1 << s)) { const F = sideOf(a + dx, 0, c + dz, s ^ 1); quad(F, [0, -0.4, 0], [1, -0.4, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1], [120, 112, 92], MAT.rubble); box(F, 0, 1, -0.05, 0.03, -0.14, 0.02, TRIM, MAT.trim, 255, 32); } }); }

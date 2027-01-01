@@ -71,6 +71,8 @@ export function finish(): Meshed | null {
   for (let t = 0; t < nCoarse; t += 3) {
     const a = coarse[t] * 3, b = coarse[t + 1] * 3, c = coarse[t + 2] * 3, m = B[coarse[t] * 8 + 3];
     if (m === MAT.glass || m === MAT.water || m === MAT.lit || m === MAT.leaf) continue;
+    // (rock that's gone in under something has no light to throw back)
+    if (m === MAT.rock && !(B[coarse[t] * 8 + 7] && B[coarse[t + 1] * 8 + 7] && B[coarse[t + 2] * 8 + 7])) continue;
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
     due -= Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2;
     while (due < 0) {

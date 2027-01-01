@@ -65,10 +65,10 @@ function fitted() {
   R.bounds(mid, far, [b.x0 - 1.5, -1.7, b.z0 - 1.5], [b.x1 + 1.5, Math.ceil((span.top + 3) / 2) * 2, b.z1 + 1.5]);
   begin(); quad(upright(mid[0] + 0.5, -DEEP, mid[2] + 0.5), [-T, 0, T], [T, 0, T], [T, 0, -T], [-T, 0, -T], [0, 1, 0], [200, 180, 150], 18); R.put('table', finish());
 }
-/** (a ray from a place towards the sun, block by block: does it get there) */
+/** (a ray from a place towards the sun, block by block: does it get there. It may begin just inside one: rock's worn back from its blocks) */
 R.clear = (p, d) => {
   let out = false; const far = 1.8 * 24;
-  for (let t = 0; t < far; t += 0.3) { const q = [0, 1, 2].map((i) => Math.round(p[i] + d[i] * t)); if (q[1] > span.top) return true; if (has(q[0], q[1], q[2])) { if (out) return false; } else out = true; }
+  for (let t = 0; t < far; t += 0.3) { const q = [0, 1, 2].map((i) => Math.round(p[i] + d[i] * t)); if (q[1] > span.top) return true; if (has(q[0], q[1], q[2])) { if (out || t > 0.7) return false; } else out = true; }
   return true;
 };
 

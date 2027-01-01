@@ -48,7 +48,7 @@ const smooth = (a: number, b: number, x: number) => { const q = Math.min(1, Math
 export function dayAt(hour: number): Day {
   const el = Math.sin(((hour - 6) / 12) * Math.PI) * 36, night = el < -3, e = ((night ? 46 : Math.max(el, 1.5)) * Math.PI) / 180, th = (((12 - (night ? 10.5 : hour)) * 15 + 28) * Math.PI) / 180, k = smooth(-1, 6, el), high = smooth(3, 26, el), d = smooth(-14, 14, el), q = Math.SQRT1_2, m = 0.22 * smooth(3, 12, -el), cool: V3 = [0.62 + 0.38 * d, 0.78 + 0.22 * d, 1.25 - 0.25 * d];
   return {
-    sun: norm([(-q * Math.cos(th) + q * Math.sin(th)) * Math.cos(e), Math.sin(e), (-q * Math.cos(th) - q * Math.sin(th)) * Math.cos(e)]), c: night ? [0.62 * m, 0.8 * m, 1.3 * m] : [3.9 * k, (1.75 + 1.2 * high) * k, (0.7 + 1.35 * high) * k],
+    sun: norm([(-q * Math.cos(th) + q * Math.sin(th)) * Math.cos(e), Math.sin(e), (-q * Math.cos(th) - q * Math.sin(th)) * Math.cos(e)]), c: night ? [0.62 * m, 0.8 * m, 1.3 * m] : [3.45 * k, (1.8 + 1.0 * high) * k, (0.9 + 1.1 * high) * k],
     sky: 0.24 + 0.76 * d, tint: cool, lamp: 1 + 1.6 * (1 - smooth(-4, 10, el)), ex: 1 + 1.5 * (1 - smooth(-10, 12, el)), dark: 1 - smooth(-4, 8, el), back: cool.map((v) => v * (0.16 + 0.84 * d)) as V3,
   };
 }
@@ -179,7 +179,7 @@ export class Renderer {
   }
   private shadow(f: WebGLFramebuffer, s: number, M: Float32Array, coarse: boolean) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, s, s); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); this.geometry(this.depth, M, coarse, false, 'table'); gl.disable(gl.POLYGON_OFFSET_FILL); }
   /** everything, as seen from far off in a direction */
-  private from(d: V3) { return mul(ortho(-this.far, this.far, -this.far, this.far, 1, 2 * this.far + 30), look(add(this.mid, times(d, this.far + 12)), this.mid)); }
+  private from(d: V3, off: V3 = [0, 0, 0]) { const m = add(this.mid, off); return mul(ortho(-this.far, this.far, -this.far, this.far, 1, 2 * this.far + 30), look(add(m, times(d, this.far + 12)), m)); }
 
   /** where the sunlit places throw light back from, each with its strength; and the lamps */
   private findLight() {
@@ -206,7 +206,7 @@ export class Renderer {
     const B = this.bounces!, lit = B.length > 0, dark = day.dark > 0 && this.lamps.length > 0 && (!lit || i % 2 === 1), both = day.dark > 0 && this.lamps.length > 0 && lit ? 2 : 1;
     if (dark) { const L = this.lamps[Math.floor(((i * 0.618034) % 1) * this.lamps.length)]; p = L.p; n = L.n; near = 0.12; c = [1.5, 0.82, 0.36].map((v) => (v * L.k * day.dark * this.lamps.length * both) / 17) as V3; }
     else if (lit) { const b = B[(i * 37) % B.length]; p = b.p; n = b.n; c = times(b.c, both); }
-    if (dark || lit) { const e = add(p, times(n, 0.06)); m = mul(persp(1.9, 1, 0.05, Math.max(30, this.far * 2)), look(e, add(e, n))); this.shadow(this.nearF, NEAR_MAP, m, true); }
+    if (dark || lit) { const e = add(p, times(n, 0.06)); m = mul(persp(2.5, 1, 0.05, Math.max(30, this.far * 2)), look(e, add(e, n))); this.shadow(this.nearF, NEAR_MAP, m, true); }
     return { sky, skyC, skyM, p, n, c, near, m };
   }
   private units(u: Prog['u'], list: Array<[WebGLTexture, string, boolean?]>, from = 0) { const gl = this.gl; list.forEach(([t, k, deep], q) => { gl.activeTexture(gl.TEXTURE0 + from + q); gl.bindTexture(deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, t); gl.uniform1i(u[k], from + q); }); }
@@ -260,7 +260,8 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL);
     const around = (d: V3, r: number, a: number): V3 => { const p = norm(cross(Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], d)), t = cross(d, p), q = Math.sqrt(r); return add(times(p, q * Math.cos(a * 6.28318)), times(t, q * Math.sin(a * 6.28318))); };
     const sun = moving ? day.sun : norm(add(day.sun, times(around(day.sun, halton(i + 1, 2), halton(i + 1, 3)), 0.022)));
-    const need = coarse ? 1 : 2; if (!moving || this.fresh < need || this.settling) { this.sunM = this.from(sun); this.shadow(this.sunF, SUN_MAP, this.sunM, coarse); this.fresh = moving ? need : 0; }
+    // (never on quite the same grid twice, so none shows)
+    const need = coarse ? 1 : 2; if (!moving || this.fresh < need || this.settling) { this.sunM = this.from(sun, moving ? undefined : times(around(sun, halton(i + 1, 5), halton(i + 1, 7)), (2.4 * this.far) / SUN_MAP)); this.shadow(this.sunF, SUN_MAP, this.sunM, coarse); this.fresh = moving ? need : 0; }
     const none = new Float32Array(16); let L: ReturnType<Renderer['lights']> | null = null;
     // (a still picture begins with the lights the air hasn't had yet; so what's gathered for the one is gathered for both)
     if (!moving) {

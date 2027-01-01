@@ -32,8 +32,8 @@ export type Roof = Rect & { y: number; kind: 'x' | 'z' | 'lean' | 'hip' | 'flat'
 export type Arcade = { s: number; p: number; a0: number; a1: number; y: number; deep: number };
 export type HousePlan = { x: number; z: number; turn: number; seed: number; tower: boolean; pitch: number; walls: Wall[]; roofs: Roof[]; arcades: Arcade[]; soffits: Array<[number, number, number]> };
 
-const WASH: Col[] = [[212, 172, 116], [204, 150, 122], [186, 116, 88], [158, 164, 184], [218, 192, 150], [206, 164, 138], [214, 180, 104], [196, 132, 104]], STONE: Col = [196, 180, 152];
-const SHUT: Col[] = [[74, 104, 76], [88, 120, 96], [62, 92, 74], [104, 134, 124]], DOOR: Col[] = [[92, 58, 40], [58, 88, 68], [110, 66, 44], [50, 84, 88]], HUE: Col[] = [[186, 116, 82], [176, 106, 74], [192, 126, 90]];
+const WASH: Col[] = [[206, 172, 120], [200, 154, 130], [182, 124, 100], [158, 162, 178], [212, 190, 152], [202, 166, 142], [204, 174, 112], [190, 136, 112]], STONE: Col = [196, 180, 152];
+const SHUT: Col[] = [[82, 104, 78], [94, 118, 94], [70, 92, 74], [108, 130, 118]], DOOR: Col[] = [[92, 58, 40], [58, 88, 68], [110, 66, 44], [50, 84, 88]], HUE: Col[] = [[164, 104, 78], [154, 95, 70], [172, 114, 86]];
 /** how far walls stand in from the edge of the blocks; how far eaves and verges stand out over them */
 const IN = 0.06, EAVE = 0.1, VERGE = 0.06;
 
@@ -60,8 +60,9 @@ export function cover(cells: Array<[number, number]>): Rect[] {
   return out;
 }
 
-/** `stone`: it's a tower whatever its height (a lookout on a wall) */
-export function planHouse(has: Look, t: Building, stone = false): HousePlan {
+/** `stone`: it's a tower whatever its height (a lookout on a wall). `hid`: where a flight of steps stands, so a window there would
+ * look out on nothing */
+export function planHouse(has: Look, t: Building, stone = false, hid: Look = () => false): HousePlan {
   // (in the same order however it was built, so what's chosen in passing is chosen the same)
   const list = [...t.blocks].sort((a, b) => a - b).map(unkey) as Cell[], seed = t.seed;
   const lo = [0, 1, 2].map((i) => list.reduce((m, c) => Math.min(m, c[i]), Infinity)), hi = [0, 1, 2].map((i) => list.reduce((m, c) => Math.max(m, c[i] + 1), -Infinity));
@@ -173,7 +174,7 @@ export function planHouse(has: Look, t: Building, stone = false): HousePlan {
       const out = !doors.length && footed(from) && n <= 2 && open.has(key(...front(from)));
       for (let k = 0; k < cols; k++) {
         const x = a0 + ((a1 - a0) * (k + 0.5)) / cols + (chance(k, from, p, s) - 0.5) * 0.05, a = Math.max(from, Math.min(to - 1, Math.floor(x))), luck = chance(x, p, s, 1), foot = footed(a), low = y1 < y + 1;
-        if (doors.some((d) => Math.abs(d - x) < 0.4)) continue;
+        if (doors.some((d) => Math.abs(d - x) < 0.4) || hid(...front(a))) continue;
         if (tower) { if (k === cols >> 1 && (!foot || doors.length === 0) && luck < 0.7 && (y - lo[1]) % 2) put(a0 + (a1 - a0) / 2, { y: y + 0.3, w: 0.15, h: 0.42, arch: true, kind: 'small' }); continue; }
         if (out) { if (k === 0) put(x, { y: y + 0.03, w: 0.3, h: 0.7, kind: 'tall' }); continue; }
         const quiet = room(a) < 2 || (!doors.length && n < 3 && chance(seed, s, p) < 0.5);
@@ -189,7 +190,7 @@ export function planHouse(has: Look, t: Building, stone = false): HousePlan {
       }
       // ─── at its foot ───
       if (footed(from) && stands && !tower) {
-        const clear = (x: number) => x > a0 + 0.07 && x < a1 - 0.07 && doors.every((d) => Math.abs(d - x) > 0.3) && footed(Math.floor(x)), c = chance(seed, s, p, 21) < 0.5 ? a0 + 0.1 : a1 - 0.1;
+        const clear = (x: number) => x > a0 + 0.07 && x < a1 - 0.07 && doors.every((d) => Math.abs(d - x) > 0.3) && footed(Math.floor(x)) && !hid(...front(Math.floor(x))), c = chance(seed, s, p, 21) < 0.5 ? a0 + 0.1 : a1 - 0.1;
         if (room(from) > 1 && chance(seed, s, p, y, 20) < 0.42 && clear(c)) { const b = cell(Math.floor(c)); let up = 1; while (mine(b[0], y + up, b[2])) up++; w.climber = [c, up]; }
         for (let q = a0 + 0.12; q < a1; q += 0.16 + 0.34 * chance(q, p, s)) if (chance(q, p, 4, s) < 0.42 && clear(q)) w.pots.push(Math.round(q * 100) / 100);
       }
