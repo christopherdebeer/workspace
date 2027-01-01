@@ -3,7 +3,8 @@
 [Blocks](/blocks) again, made of real parts. You set the same plain blocks, with the same hand, and
 nothing else. What they make is worked out the way a builder would: a house gets roofs, windows by
 the bay, shutters, balconies and a front door; a wall gets battlements, or a coping; a span is an
-arch, stone by stone. Then light is gathered on it, about a hundred pictures averaged into one.
+arch, stone by stone; a mass of blocks is a worn rock. Lanes and flights of steps find their own way
+to every door. Then light is gathered on it, about a hundred pictures averaged into one.
 
 Blocks fills each cell with small cubes, twelve a side. That gives it its look, and its limit: a cube
 is a hand's breadth and a half, so nothing thinner can be there. No railing, no shutter, no slat, no
@@ -49,10 +50,10 @@ It goes in three steps, each of them plain data for the next:
 
 1. **The reading** is Blocks' (`../blocks/rules.ts`): which blocks are one building, its colour and
    its doors; what's rock; which ground is a court, a bed, a pool, a harbour. Nothing of it is changed here.
-2. **The plan** (`house.ts`, `site.ts`) is a short list of what there is: each stretch of wall with its
-   openings, each roof, each arch with its span and its rise. Nothing's drawn yet. So it's quick, it
+2. **The plan** (`house.ts`, `site.ts`, `ways.ts`) is a short list of what there is: each stretch of wall with its
+   openings, each roof, each arch with its span and its rise, each flight of steps. Nothing's drawn yet. So it's quick, it
    can be tested, and a piece whose plan hasn't changed isn't made again.
-3. **The parts** (`kit.ts`, `stone.ts`) are drawn from the plan: a window is panes, bars, a surround, a
+3. **The parts** (`kit.ts`, `stone.ts`, `steps.ts`, `earth.ts`) are drawn from the plan: a window is panes, bars, a surround, a
    sill and two shutters on their hinges; a roof is its tiles, one by one.
 
 A cell is three metres. A whole house is one piece; everything else is cut in cubes of four cells.
@@ -79,13 +80,39 @@ above the street, small ones at its foot and where the next wall is close.
 | a gap in a garden wall | a gate |
 | blocks over nothing, held at both ends | an arch, as round as there's height for |
 | held at one end | a bracketed end on timber struts |
-| two across or more | a terrace: paved, a parapet over a drop, a kerb over a step, moorings on a quay |
+| two across or more | a quay or a terrace: a parapet over a drop, a kerb over a step, moorings by water |
 | a broad roof over a room | a hall: tall windows, a balustrade, and the dome on its drum |
-| the thick of a mass | rock: every bare side is broken into slanting faces with cracks between and plants on the ledges |
+| the thick of a mass | rock, worn and cracked, with earth and grass on top, shrubs, and a tree where there's room |
+| a place with a door, higher than the one below it | a flight of steps down, and lanes |
 
 Whatever's chosen by chance (which shutters are closed, where a climber grows) is chosen by where it is. So
 the same blocks are always the same place, however you came to build them, and adding a block
-leaves the rest alone. A test makes 192 random changes and checks that against building from nothing.
+leaves the rest alone (unless it's in somebody's way: then they go round). A test makes 192 random changes and checks that against building from nothing.
+
+### How you'd get about
+
+Nobody builds the ways. They come of the blocks, as windows do. All the floor at one height that you can cross
+without a step is *a place*: the ground, a quay, a terrace. From each place, the easiest flight of steps is looked for
+down to each of those below it. It may turn, with a landing. It stands on stonework of its own, in cells that are
+empty. It won't block a door, nor cross a house's windows if it can help it, and it likes rock or a wall at its back, or
+an alley between two houses. Then only as many are built as it takes to join everything up, the easiest first, and
+none to a ledge with no door and hardly room to stand.
+
+Lanes run from every door to the edge of the ground, by the steps, and run together where they can. Where people
+walk, the ground is laid with small stones, and a terrace has a retaining wall and a parapet. Where nobody does it's
+earth and grass, and the rock is left bare to its edge.
+
+Some doors can't be reached: a court with no gate, a ledge with nothing below it to stand steps on. Those are left as they are.
+A test throws 120 places together, and walks each one from the edge of the ground. It gets to 97 doors in every hundred. To the
+other three it finds no way.
+
+### Rock
+
+Rock isn't made side by side from its blocks. The whole mass is taken together as a solid, full within and empty
+without, with a soft step between. That alone rounds its edges and fills its corners. Then it's worn: it stands in ribs with
+clefts between, it spreads toward its foot, and every point of it is set in or out by the block it's cracked into.
+It meets what's built: it stands out a little under a wall, goes in under a floor, lies level by a house, and
+keeps out of a lane. Each piece is worked out from the blocks a cell about it, so pieces join with no seam.
 
 ## The light
 
@@ -114,7 +141,7 @@ where it is, so a wall runs from one piece to the next without a seam.
 
 The parts are made off the page's thread, by up to three workers that share the pieces out. Each keeps the
 whole build. On a change, each works out which plans could have been touched, and makes only its own pieces
-whose plans differ: four or so for most blocks. The cliff village is about half a million
+whose plans differ: a handful for most blocks, more if a lane moves. The cliff village is under half a million
 triangles; a courtyard house is a third of a million.
 
 If frames come slowly while you turn it, it draws less: first fewer pixels, and only at the last without the
@@ -123,8 +150,7 @@ it's going.
 
 ## What it doesn't do yet
 
-- **Ways.** A terrace is where you put it, and nothing leads up to it: no steps, no lanes. A front door
-  may open onto a ledge with no way down.
 - **Life.** Nobody lives here. The water is still, and the washing hangs still.
-- **Slopes.** The ground is flat, and rock is as square as the blocks it came from, under its surface.
+- **Slopes.** The ground is flat, and a big rock still shows, from far off, that it was set in squares.
+- **Streets.** Houses stand apart as you set them. None leans on its neighbour over an arch.
 - **The hand's click** is the same for every stone. (Blocks tunes it to how slender each one is.)

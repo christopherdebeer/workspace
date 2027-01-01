@@ -64,8 +64,8 @@ void main(){
     a=mix(a,vec3(.34,.30,.24)*mix(.8,1.2,mid),smoothstep(.45,1.15,1.-vE+(mid-.5)*.9)*.75); n=bump(n,fine*.006+mid*.012,1.); }
   else if(vMat==1){ float f=fb(vW*24.); a*=mix(.78,1.1,f)*mix(.85,1.06,fb(vW*3.)); n=bump(n,f*.006,1.); }
   else if(vMat==2){ vec3 s=stones(face(N),vec2(.17,.1)); float e=smoothstep(.002,.018,s.x), f=fb(vW*26.); a=mix(vec3(.25,.21,.165),a*mix(.62,1.22,s.y)*mix(vec3(1.06,.98,.88),vec3(.92,.97,1.03),s.z),e)*mix(.72,1.16,f); a=mix(a,vec3(.12,.15,.06),smoothstep(.6,.8,fb(vW*4.+3.))*.45); n=bump(n,e*.014*(.6+s.z)+f*.012,1.); }
-  else if(vMat==3){ vec2 F=fine(vec3(vW.x*6.,vW.y*1.6,vW.z*6.),6.), G=fine(vW*17.,17.); float f=F.x, g=G.x, c=smoothstep(.55,.8,fb(vec3(vW.x*9.,vW.y*2.2,vW.z*9.)+3.));
-    /* (its faces are chipped flat, more than round) */ n=normalize(n+.75*normalize(cross(dFdx(vW),dFdy(vW)))); a*=mix(.7,1.22,f)*mix(.8,1.14,g)*mix(.42,1.,vE); a*=1.-.35*c; a=mix(a,vec3(.155,.165,.075),smoothstep(.56,.76,fb(vW*2.2+9.))*.45*smoothstep(-.1,.6,N.y+.3)); float hi=F.y*.05+G.y*.034;
+  else if(vMat==3){ vec2 F=fine(vec3(vW.x*6.,vW.y*1.6,vW.z*6.),6.), G=fine(vW*17.,17.); float f=F.x, g=G.x, c=smoothstep(.52,.9,ns(vec3(vW.x*11.,vW.y*2.6,vW.z*11.)+3.));
+    /* (its faces are chipped flat, more than round) */ n=normalize(n+.75*normalize(cross(dFdx(vW),dFdy(vW)))); a*=mix(.7,1.22,f)*mix(.8,1.14,g)*mix(.42,1.,vE); a*=1.-.35*c; a=mix(a,vec3(.155,.165,.075),smoothstep(.5,.9,ns(vW*3.1+9.)*.75+f*.25)*.5*smoothstep(-.1,.6,N.y+.3)); float hi=F.y*.05+G.y*.034;
     /* (earth and turf lie where it's level enough to hold them) */
     float lie=smoothstep(.70,.86,N.y+(g-.5)*.3); if(lie>0.){ float h2; vec3 e=turf(h2,0.); a=mix(a,e,lie); hi=mix(hi,h2,lie); } n=bump(n,hi,1.); }
   else if(vMat==4){ float f=fb(vW*30.); a*=mix(.72,1.16,f); a=mix(a,vec3(.16,.135,.09),smoothstep(.58,.82,fb(vW*3.3+2.))*.5); n=bump(n,f*.004,1.); a*=vE; }

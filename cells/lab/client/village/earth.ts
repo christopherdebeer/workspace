@@ -43,7 +43,7 @@ function spread(src: Float32Array, out: Float32Array) {
   for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) for (let z = 0; z < IN; z++) { const v = T2[(i * G + j) * IN + z]; if (v) for (let k = 0; k < G; k++) { const w = SHARE[k * IN + z]; if (w) out[(i * G + j) * G + k] += v * w; } }
 }
 const field = () => new Float32Array(G * G * G), cells = () => new Float32Array(IN * IN * IN);
-const all = field(), rocks = field(), kept = field(), high = field(), full = field(), flat = field(), held = field(), seam = field(), sunk = field(), cAll = cells(), cRock = cells(), cKept = cells(), cHigh = cells();
+const all = field(), rocks = field(), kept = field(), high = field(), full = field(), flat = field(), held = field(), seam = field(), sunk = field(), solid = new Uint8Array(G * G * G), tally = new Uint8Array(G * G), cAll = cells(), cRock = cells(), cKept = cells(), cHigh = cells();
 
 /** how much of what's there isn't rock */
 const other = (m: number, rk: number) => (m - rk) / (m || 1);
@@ -53,6 +53,7 @@ export function drawRock(r: Rock) {
   spread(cAll, all); spread(cRock, rocks); spread(cKept, kept); spread(cHigh, high);
   const at3 = (i: number, j: number, k: number) => (i * G + j) * G + k, place = (i: number, o: number) => o + (i - 2) / FINE;
   // (how far inside it each point is, or outside)
+  solid.fill(0); tally.fill(0);
   for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) for (let k = 0; k < G; k++) {
     const q = at3(i, j, k), m = all[q], rk = rocks[q]; let g = (m - 0.5) * 2 * SPAN;
     if (rk > 0.001 && g > -0.6 && g < 0.42) {
@@ -71,18 +72,18 @@ export function drawRock(r: Rock) {
       // (and goes in under whatever's built by it)
       g = mix(g + mix(side, top, up), -0.08, sink) - 0.22 * step(0.12, 0.35, kept[q]) * step(0.15, 0.35, other(m, rk)) - 0.4 * step(0.25, 0.42, kept[q]) * (1 - step(0.28, 0.42, rk)); sunk[q] = sink; flat[q] = up; held[q] = by; seam[q] = step(0.01, 0.1, s);
     } else { flat[q] = 0; held[q] = seam[q] = sunk[q] = 1; if (rk <= 0.001) g = -1; }
-    full[q] = g;
+    full[q] = g; if (g > 0) { solid[q] = 1; tally[i * G + j]++; }
   }
   // (its surface: a point in each small cube it passes through, and a face across each edge it crosses)
   const H = G - 1, id = new Int32Array(H * H * H).fill(-1), P: V3[] = [], up: number[] = [], dark: number[] = [], where: number[] = [];
-  for (let i = 0; i < H; i++) for (let j = 0; j < H; j++) for (let k = 0; k < H; k++) {
-    const q = at3(i, j, k), sign = full[q] > 0; if (full[q + 1] > 0 === sign && full[q + G] > 0 === sign && full[q + G + 1] > 0 === sign && full[q + G * G] > 0 === sign && full[q + G * G + 1] > 0 === sign && full[q + G * G + G] > 0 === sign && full[q + G * G + G + 1] > 0 === sign) continue;
+  for (let i = 0; i < H; i++) for (let j = 0; j < H; j++) { const c = i * G + j, row = tally[c] + tally[c + 1] + tally[c + G] + tally[c + G + 1]; if (row && row < 4 * G) for (let k = 0; k < H; k++) {
+    const q = at3(i, j, k), n = solid[q] + solid[q + 1] + solid[q + G] + solid[q + G + 1] + solid[q + G * G] + solid[q + G * G + 1] + solid[q + G * G + G] + solid[q + G * G + G + 1]; if (!n || n === 8) continue;
     const c = [full[q], full[q + 1], full[q + G], full[q + G + 1], full[q + G * G], full[q + G * G + 1], full[q + G * G + G], full[q + G * G + G + 1]];
     let x = 0, y = 0, z = 0, m = 0; for (let a = 0; a < 8; a++) for (const bit of [1, 2, 4]) if (!(a & bit)) { const u = c[a], v = c[a | bit]; if (u > 0 !== v > 0) { const t = u / (u - v); x += (a >> 2 & 1) + (bit === 4 ? t : 0); y += (a >> 1 & 1) + (bit === 2 ? t : 0); z += (a & 1) + (bit === 1 ? t : 0); m++; } }
     const p: V3 = [place(i + x / m, r.x), place(j + y / m, r.y), place(k + z / m, r.z)], n1 = norm([c[0] + c[1] + c[2] + c[3] - c[4] - c[5] - c[6] - c[7], c[0] + c[1] + c[4] + c[5] - c[2] - c[3] - c[6] - c[7], c[0] + c[2] + c[4] + c[6] - c[1] - c[3] - c[5] - c[7]]);
     const t = noise(p[0] * 0.8, p[1] * 0.6, p[2] * 0.8) - 0.5, [e, w] = blocks(p[0] * 1.15 + t, p[1] * 0.62 + t * 0.5, p[2] * 1.15), [f, v] = blocks(p[0] * 2.9, p[1] * 1.7 + t, p[2] * 2.9), lie = flat[q], crack = (Math.max(0, 0.1 - e) * 1.5 + Math.max(0, 0.07 - f) * 0.6) * (1 - lie), set = Math.min(0.17, (w - 0.58) * 0.42 + (v - 0.5) * 0.1) * (1 - 0.9 * lie) * (1 - 0.6 * held[q]), part = other(all[q], rocks[q]), out = (1 - sunk[q]) * Math.max(-0.22, mix(set, Math.max(0, set), seam[q]) - crack * (1 - 0.4 * held[q]) * (1 - 0.6 * seam[q]));
     id[(i * H + j) * H + k] = P.length; P.push(add(p, mul(n1, out))); up.push(lie); dark.push(part > 0.6 ? 0 : Math.round(255 * Math.max(0.05, 1 - crack * 5.5))); where.push(i, j, k);
-  }
+  } }
   const N: V3[] = P.map(() => [0, 0, 0]), faces: number[] = [], cube = (i: number, j: number, k: number) => id[(i * H + j) * H + k];
   const face = (a: number, b: number, c: number, d: number, flip: boolean, mine: boolean) => {
     if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) [b, d] = [d, b];
@@ -90,8 +91,8 @@ export function drawRock(r: Rock) {
     if (mine) faces.push(a, b, c, d);
   };
   const L = 2, U = SIDE * FINE + 2, foot = r.y ? L : 1, own = (i: number, j: number, k: number) => i >= L && i < U && j >= foot && j < U && k >= L && k < U;
-  for (let i = 1; i < H; i++) for (let j = 1; j < H; j++) for (let k = 1; k < H; k++) {
-    const q = at3(i, j, k), a = full[q] > 0;
+  for (let w = 0; w < where.length; w += 3) {
+    const i = where[w], j = where[w + 1], k = where[w + 2]; if (!i || !j || !k) continue; const q = at3(i, j, k), a = full[q] > 0;
     if (a !== full[q + G * G] > 0) face(cube(i, j - 1, k - 1), cube(i, j, k - 1), cube(i, j, k), cube(i, j - 1, k), !a, own(i, j, k));
     if (a !== full[q + G] > 0) face(cube(i - 1, j, k - 1), cube(i - 1, j, k), cube(i, j, k), cube(i, j, k - 1), !a, own(i, j, k));
     if (a !== full[q + 1] > 0) face(cube(i - 1, j - 1, k), cube(i, j - 1, k), cube(i, j, k), cube(i - 1, j, k), !a, own(i, j, k));

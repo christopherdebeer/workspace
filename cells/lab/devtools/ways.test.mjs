@@ -47,5 +47,5 @@ for (const h of [1, 2, 4]) { const p = plan(hill(h)), w = wrong(p); ok(`a house 
     const top = new Map(); for (const [x, y, z] of cells) top.set(`${x},${z}`, Math.max(top.get(`${x},${z}`) ?? 0, y)); for (let i = 0; i < 5; i++) { const x = Math.floor(R() * 14), z = Math.floor(R() * 14), y = (top.get(`${x},${z}`) ?? -1) + 1, w = 1 + Math.floor(R() * 2); cells.push(...box(x, x + w, y, y + 1 + Math.floor(R() * 2), z, z + 1)); }
     const p = plan(cells), a = performance.now(), w = wrong(p); slow = Math.max(slow, performance.now() - a); doors += p.ways.doors; shut += p.ways.shut.length; flights += p.ways.flights.length; if (w.length) worst ||= `${t}: ${w.join('; ')}`;
   }
-  ok(`120 places thrown together: ${flights} flights, all sound; ${doors - shut} of ${doors} doors reached, and the rest couldn't be`, !worst && flights > 150 && shut < doors * 0.12, [worst, doors, shut, flights]); }
+  ok(`120 places thrown together: ${flights} flights, all sound; ${doors - shut} of ${doors} doors reached; no way found to the rest`, !worst && flights > 150 && shut < doors * 0.12, [worst, doors, shut, flights]); }
 done();
