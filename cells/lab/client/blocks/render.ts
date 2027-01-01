@@ -295,17 +295,23 @@ export class Renderer {
   /** what the finger is about to take (reddened) */
   setMark(cells: Drawn[]) { if (this.mark) this.drop(this.mark); this.mark = cells.length ? this.build(cells) : null; }
 
-  draw(o: { vp: Float32Array; light: Float32Array; sun: number[]; time: number; slab: { lo: number[]; hi: number[] }; cursor: number[] | null; ghostAlpha: number }) {
-    const gl = this.gl, c = this.canvas;
-    const w = Math.round(c.clientWidth * Math.min(devicePixelRatio, 2)), h = Math.round(c.clientHeight * Math.min(devicePixelRatio, 2));
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    // ─── the sun's view ───
+  private shadow(o: { light: Float32Array; time: number }) {
+    const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFb); gl.viewport(0, 0, 2048, 2048);
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
     gl.useProgram(this.shadowP);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.shadowP, 'uLight'), false, o.light); gl.uniform1f(gl.getUniformLocation(this.shadowP, 'uTime'), o.time);
     for (const ch of this.chunks.values()) { gl.bindVertexArray(ch.vao); gl.drawElements(gl.TRIANGLES, ch.count, gl.UNSIGNED_INT, 0); }
     gl.cullFace(gl.BACK);
+  }
+  draw(o: { vp: Float32Array; light: Float32Array; sun: number[]; time: number; slab: { lo: number[]; hi: number[] }; cursor: number[] | null; ghostAlpha: number; shadows: boolean }) {
+    const gl = this.gl, c = this.canvas;
+    const w = Math.round(c.clientWidth * Math.min(devicePixelRatio, 2)), h = Math.round(c.clientHeight * Math.min(devicePixelRatio, 2));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    // ─── the sun's view (kept from the last time, unless what's built is moving) ───
+    if (o.shadows) this.shadow(o);
+
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     // ─── the picture ───
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     gl.clearColor(0.86, 0.84, 0.81, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

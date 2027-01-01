@@ -15,9 +15,9 @@
  * from the walls, it holds water; against a wall, a bed; in a corner of walls, a tree, which grows on up through the
  * cells over it.
  *
- * And some things are settled for a whole mass and not a block at a time (tops.ts): a **house**, its walls washed in one
- * colour from its foot to its roof, and its pitched roof; and the one **dome** over a hall. Each cell reads its own piece
- * of them. Stone with stone on it, in a solid square four or more across, is **rock**. And on the ground, a basin
+ * And some things are settled for a whole mass and not a block at a time: a **building** (town.ts), washed in one colour
+ * from its foot to its roofs, with a door or two where you'd look for one; its pitched roofs, and the one **dome** over a
+ * hall (tops.ts). Each cell reads its own piece of them. Stone with stone on it, in a solid square four or more across, is **rock**. And on the ground, a basin
  * walled three ways and wide between two facing walls is a **harbour**: open water right up to the walls, not a pool.
  *
  * And the neighbourhood itself, turned to a canonical orientation (the least of its eight turns and mirrors about the
@@ -25,7 +25,10 @@
  * comes of it, turned with them. Nothing is kept: a block is read again whenever what's round it changes.
  */
 import { key, unkey } from './world';
-import { Tops, domeAt, houseAt, roofAt, rockAt, cellsOf, DEEP, DOME_UP, type Look, type Top } from './tops';
+import { Tops, domeAt, roofAt, rockAt, inSquare, cellsOf, DEEP, DOME_UP, type Top } from './tops';
+import { Town, differs, type Building } from './town';
+import { SIDES, COURT, courtAt, harbourAt, waterAt, courtsOf, type Look } from './courts';
+export { SIDES, COURT, courtsOf };
 export type { Look };
 
 /** a block as read from what's round it */
@@ -52,6 +55,8 @@ export type Read = {
   court: number; pool: boolean; bed: boolean; tree: number;
   /** stone: rock (solid and thick along its level, loaded); a house (0 not, else 1 + its wash, 0…4) */
   rock: boolean; house: number;
+  /** a house's stone: which of its sides have a door (bits 0..3: +x −x +z −z); an empty cell: which of its sides do */
+  door: number; step: number;
   /** an empty cell over a house's top block: its piece of the roof (tops.ts roofAt); 0 otherwise */
   roof: number;
   /** an empty cell a dome stands in: where its middle is from here, its radius, and how many cells up from the roof */
@@ -70,8 +75,7 @@ export type Read = {
 };
 
 export const FACES: Array<[number, number, number]> = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-/** the four sides: +x −x +z −z, as (dx, dz), and their faces */
-export const SIDES: Array<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+/** the faces of the four sides (+x −x +z −z) */
 export const SIDE_FACE = [0, 1, 4, 5];
 
 // ─── the neighbourhood, gathered once a read: 0 empty, 1 stone, 2 the ground ───
@@ -138,31 +142,20 @@ export function thinning(r: Read): [number, number] {
 export const exposure = (r: Read) => r.open.reduce((s, o) => s + o, 0) / 24;
 
 const EMPTY_OPEN = [0, 0, 0, 0, 0, 0];
-/** how far an empty cell's court reaches, each way along its level */
-export const COURT = 6;
-/** how far along the ground a cell looks for the walls of a harbour, and how wide a basin between two facing walls
- * has to be to be one */
-export const FAR = 10, HARBOUR_WIDE = 9;
-/** how many of the four ways along its level, from a cell, meet stone within COURT */
-function courtAt(has: Look, x: number, y: number, z: number): number {
-  let n = 0;
-  for (const [dx, dz] of SIDES) for (let d = 1; d <= COURT; d++) if (has(x + dx * d, y, z + dz * d)) { n++; break; }
-  return n;
-}
-/** an empty cell on the ground against walls, in a court (G gathered round the cell b over it): a bed; in a corner of
- * walls, a tree's foot */
-function bedAt(has: Look, x: number, z: number, b: number): [boolean, boolean] {
+/** an empty cell on the ground against walls, in a court (G gathered round the cell b over it): a bed, unless a door
+ * opens on it; in a corner of walls, a tree's foot */
+function bedAt(has: Look, town: Town, x: number, z: number, b: number): [boolean, boolean] {
   // (open to the sky, as far up as the cell sees)
   for (let k = -b; k <= 2; k++) if (stone(0, k, 0)) return [false, false];
   const px = stone(1, -b, 0), nx = stone(-1, -b, 0), pz = stone(0, -b, 1), nz = stone(0, -b, -1);
   if (!(px || nx || pz || nz)) return [false, false];
   const court = courtAt(has, x, 0, z);
-  if (court < 2) return [false, false];
+  if (court < 2 || town.step(x, 0, z)) return [false, false];
   return [true, (px || nx) && (pz || nz) && court >= 3];
 }
 
-/** a cell, read. `tops`: the tops round it, remembered (made afresh if they aren't given) */
-export function read(has: Look, x: number, y: number, z: number, tops: Tops = new Tops(has)): Read {
+/** a cell, read. `tops`, `town`: the tops and the buildings round it, remembered (made afresh if they aren't given) */
+export function read(has: Look, x: number, y: number, z: number, tops: Tops = new Tops(has), town: Town = new Town(has, tops)): Read {
   for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) G[gi(a, b, c)] = y + b < 0 ? 2 : has(x + a, y + b, z + c) ? 1 : 0;
   let n = 0;
   for (let i = 0; i < 125; i++) if (G[i] === 1) n++;
@@ -174,29 +167,19 @@ export function read(has: Look, x: number, y: number, z: number, tops: Tops = ne
     let joins = 0;
     FACES.forEach(([a, b, c], f) => { if (stone(a, b, c)) joins |= 1 << f; });
     const court = y === 0 || (y > 0 && n) ? courtAt(has, x, y, z) : 0;
-    let pool = false, bed = false, tree = 0;
-    if (y === 0 && court >= 3) {
-      pool = true;
-      for (let a = -2; a <= 2 && pool; a++) for (let c = -2; c <= 2 && pool; c++) pool = !stone(a, 0, c) && !stone(a, 1, c);
-    }
-    // (a harbour: walled three ways, wide between two facing walls: open water right up to them)
-    let harbour = false;
-    if (y === 0 && !has(x, 1, z)) {
-      const d = SIDES.map(([dx, dz]) => { let k = 1; while (k <= FAR && !has(x + dx * k, 0, z + dz * k)) k++; return k; });
-      const walled = d.filter((k) => k <= FAR).length, wide = (d[0] <= FAR && d[1] <= FAR && d[0] + d[1] - 1 >= HARBOUR_WIDE) || (d[2] <= FAR && d[3] <= FAR && d[2] + d[3] - 1 >= HARBOUR_WIDE);
-      if (walled >= 3 && wide) { harbour = true; pool = true; }
-    }
-    if (y === 0 && !pool) { const [b, corner] = bedAt(has, x, z, 0); bed = b; if (corner) tree = 1; }
+    let bed = false, tree = 0;
+    const harbour = y === 0 && harbourAt(has, x, z), pool = harbour || (y === 0 && court >= 3 && waterAt(has, x, z));
+    if (y === 0 && !pool) { const [b, corner] = bedAt(has, town, x, z, 0); bed = b; if (corner) tree = 1; }
     // (over a tree's foot, with nothing between: the tree goes on up)
     if (y === 1 || y === 2) {
       let clear = true;
       for (let b = 1; b <= y && clear; b++) clear = !stone(0, -b, 0);
-      if (clear && bedAt(has, x, z, y)[1]) tree = y + 1;
+      if (clear && bedAt(has, town, x, z, y)[1]) tree = y + 1;
     }
-    const roof = y > 1 && has(x, y - 1, z) ? roofAt(has, tops, x, y - 1, z) : 0, dome = y > 1 ? domeAt(has, tops, x, y, z) : null;
+    const roof = y > 1 && has(x, y - 1, z) ? roofAt(has, tops, x, y - 1, z, !inSquare(has, x, y - 1, z) && !!town.at(x, y - 1, z)) : 0, step = joins & 0b110011 ? town.step(x, y, z) : 0, dome = y > 1 ? domeAt(has, tops, x, y, z) : null;
     const [code, frame] = n || pool || bed ? canonical() : [0, 0];
-    const name = `.${joins}.${level}.${court}${pool ? 1 : 0}${bed ? 1 : 0}${tree}.${roof}.${dome ? [dome.x, dome.z, dome.r, dome.up].join('_') : ''}.${harbour ? 1 : 0}.${code.toString(36)}`;
-    return { solid: false, joins, soft, open: EMPTY_OPEN, above: 0, standing: false, level, under: 0, court, pool, bed, tree, rock: false, house: 0, roof, dome, harbour, code, frame, name, h1: textHash(name, 1), h2: textHash(name, 7) };
+    const name = `.${joins}.${level}.${court}${pool ? 1 : 0}${bed ? 1 : 0}${tree}.${step}.${roof}.${dome ? [dome.x, dome.z, dome.r, dome.up].join('_') : ''}.${harbour ? 1 : 0}.${code.toString(36)}`;
+    return { solid: false, joins, soft, open: EMPTY_OPEN, above: 0, standing: false, level, under: 0, court, pool, bed, tree, rock: false, house: 0, door: 0, step, roof, dome, harbour, code, frame, name, h1: textHash(name, 1), h2: textHash(name, 7) };
   }
   let joins = 0;
   const open = FACES.map(([a, b, c], f) => {
@@ -211,64 +194,63 @@ export function read(has: Look, x: number, y: number, z: number, tops: Tops = ne
     for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if ((a || c) && stone(a, 0, c) && occupied(a, -1, c)) under |= 1 << ((a + 2) * 5 + (c + 2));
     if (under) under |= 1 << 25;
   }
-  const rock = rockAt(has, x, y, z), house = rock ? 0 : houseAt(has, tops, x, y, z);
+  const rock = rockAt(has, x, y, z), home = rock ? null : town.at(x, y, z), house = home?.wash ?? 0, door = home?.doors.get(key(x, y, z)) ?? 0;
   const [code, frame] = canonical();
-  const name = `${joins}.${open.join('')}.${above}${standing ? 1 : 0}${level}.${under.toString(36)}.${rock ? 1 : 0}${house}.${code.toString(36)}`;
-  return { solid: true, joins, soft, open, above, standing, level, under, court: 0, pool: false, bed: false, tree: 0, rock, house, roof: 0, dome: null, harbour: false, code, frame, name, h1: textHash(name, 1), h2: textHash(name, 7) };
-}
-
-/** the cells whose court a change at a cell can change: along its level within COURT each way (and on the ground, the
- * two cells over each, where a tree may grow) */
-export function courtsOf(x: number, y: number, z: number): Array<[number, number, number]> {
-  const out: Array<[number, number, number]> = [];
-  for (const [dx, dz] of SIDES) for (let d = 1; d <= (y === 0 ? FAR : COURT); d++) for (let b = 0; b <= (y === 0 ? 2 : 0); b++) out.push([x + dx * d, y + b, z + dz * d]);
-  return out;
+  const name = `${joins}.${open.join('')}.${above}${standing ? 1 : 0}${level}.${under.toString(36)}.${rock ? 1 : 0}${house}${door ? `d${door}` : ''}.${code.toString(36)}`;
+  return { solid: true, joins, soft, open, above, standing, level, under, court: 0, pool: false, bed: false, tree: 0, rock, house, door, step: 0, roof: 0, dome: null, harbour: false, code, frame, name, h1: textHash(name, 1), h2: textHash(name, 7) };
 }
 
 /** reads, remembered until what's round them changes */
 export class Reads {
   private memo = new Map<number, Read>();
   readonly tops: Tops;
-  constructor(private has: Look) { this.tops = new Tops(has); }
+  readonly town: Town;
+  constructor(private has: Look) { this.tops = new Tops(has); this.town = new Town(has, this.tops); }
   at(x: number, y: number, z: number): Read {
     const k = key(x, y, z);
     let r = this.memo.get(k);
-    if (!r) { r = read(this.has, x, y, z, this.tops); this.memo.set(k, r); }
+    if (!r) { r = read(this.has, x, y, z, this.tops, this.town); this.memo.set(k, r); }
     return r;
   }
   /** these cells were filled or emptied: forget every read that may have come of them, and say which those are. What's
-   * near a cell reads it (three across, for rock and how broad a mass is; up and down its column, for a house and a
-   * dome), and so do the courts it bounds; and where it changes the top of a mass, all that stands under that top and
-   * over it */
+   * near a cell reads it (three across, for rock), and so do the courts it bounds, and what's over it, for a dome. And
+   * where it changes the top of a mass, all there is over that top reads differently; where it changes a building,
+   * whatever of it has another colour now, or another door */
   changed(cells: Iterable<number>): Set<number> {
     const out = new Set<number>(), add = (x: number, y: number, z: number) => { if (y >= 0) out.add(key(x, y, z)); };
-    const column = (x: number, y: number, z: number) => { for (let b = -DEEP - 1; b <= DOME_UP + 1; b++) add(x, y + b, z); };
-    const list = [...cells].map(unkey), old = new Set<Top>(), fresh = new Set<Top>();
+    const over = (x: number, y: number, z: number) => { for (let b = 0; b <= DOME_UP + 1; b++) add(x, y + b, z); };
+    const list = [...cells].map(unkey), old = new Set<Top>(), fresh = new Set<Top>(), were = new Set<Building>();
     for (const [x, y, z] of list) {
-      for (let a = -3; a <= 3; a++) for (let b = -DEEP; b <= 2; b++) for (let c = -3; c <= 3; c++) {
+      for (let a = -3; a <= 3; a++) for (let b = -2; b <= 2; b++) for (let c = -3; c <= 3; c++) {
         // (further than two off, only stone is read differently)
-        if ((Math.abs(a) < 3 && b > -3 && Math.abs(c) < 3) || this.has(x + a, y + b, z + c)) add(x + a, y + b, z + c);
+        if ((Math.abs(a) < 3 && Math.abs(c) < 3) || this.has(x + a, y + b, z + c)) add(x + a, y + b, z + c);
       }
-      column(x, y, z);
+      over(x, y, z);
       for (const c of courtsOf(x, y, z)) add(...c);
       this.tops.near(x, y, z, old);
     }
+    const under = new Set<number>();
+    for (const t of old) for (const k of t.cells) under.add(k);
+    this.town.near(list, under, were);
     for (const t of old) this.tops.drop(t);
+    for (const t of were) this.town.drop(t);
     for (const t of old) {
-      // (the same top as before, when all's said: nothing under it or over it has changed)
+      // (the same top as before, when all's said: nothing over it has changed)
       const now = cellsOf(t).map(([x, y, z]) => this.tops.at(x, y, z));
       if (now.every((n) => n && n === now[0] && n.sig === t.sig)) continue;
-      for (const c of cellsOf(t)) column(...c);
+      for (const c of cellsOf(t)) over(...c);
       for (const n of now) if (n) fresh.add(n);
     }
     for (const [x, y, z] of list) for (let b = -DOME_UP - 1; b <= 2; b++) for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) {
       const k = this.has(x + a, y + b, z + c) ? this.tops.at(x + a, y + b, z + c) : null;
       if (k && !seenIn(old, k)) fresh.add(k);
     }
-    for (const t of fresh) for (const c of cellsOf(t)) column(...c);
+    for (const t of fresh) { for (const c of cellsOf(t)) over(...c); for (const k of t.cells) under.add(k); }
+    const are = this.town.again(list, under, were);
+    for (const k of differs(were, are)) out.add(k);
     for (const k of out) this.memo.delete(k);
     return out;
   }
-  clear() { this.memo.clear(); this.tops.clear(); }
+  clear() { this.memo.clear(); this.tops.clear(); this.town.clear(); }
 }
 const seenIn = (old: Set<Top>, t: Top) => { for (const o of old) if (o.sig === t.sig) return true; return false; };

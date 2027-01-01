@@ -13,8 +13,8 @@ What comes of that is a small diorama. Ring a patch of ground with walls and it 
 - windows look onto it;
 - a covered bay open to the court becomes a porch, with a door at its back framed in tile.
 
-A mass two or three across and at least two high is a house: one colour, under one tiled roof,
-whatever its plan. A flat roof at least four across over a room bears a dome. Walls carry a
+A mass two or three across and at least two high is a house, whatever its plan: one colour, tiled
+roofs, and a front door where you'd look for one. A flat roof at least four across over a room bears a dome. Walls carry a
 cornice, and roofs a parapet. Stacks taper into fluted columns, arches are cut under what has
 nothing beneath it, and ivy climbs here and there.
 
@@ -78,13 +78,25 @@ however turned, get the same ivy. A house's colour is the exception: it goes by 
 A **top** is all the blocks at one height that touch along their sides, with nothing on them, at
 least two across. Each top is read once, whole (`tops.ts`), and each cell takes its piece of it:
 
-- **a house**: a top over the ground, mostly carried by stone under it, with no part of it, nor of
-  the stone it's part of, four across both ways. So 2 × 9 is a house, and so is an L or a cloister
-  two thick. It has one of five washes, chosen by its corner, for up to seven blocks down from its
-  top (or down to broader stone it stands on), and one roof.
+- **a house's roof**: a top over the ground, mostly carried by stone under it, with no part of it, nor
+  of the stone it's part of, four across both ways. So 2 × 9 is a house's, and so is an L or a
+  cloister two thick. Something thin on it, like a turret or a storey half laid, leaves it a roof.
 - **a dome**: one on a roof at least four across over a room, where the roof is widest, leaving the
   edge a way round. It needs clear space over it, so a block set on the roof there takes its place.
   The top of solid rock has none.
+
+A **building** is all the house stone that touches or stands on one another (`town.ts`). That's what
+is under those roofs, up to seven blocks down or to broader stone it stands on, and what's built
+on or against it: a turret, or the ledge left where the top storey is set back. A thin wall that
+only runs up to it is not. Each building has:
+
+- **one colour**, of five, however many roofs it has. It goes by one of its columns, so a house seldom
+  changes colour as it grows.
+- **a door** on each level that has floor outside to step out on: the ground, a quay, a terrace, the
+  ledge of its own top storey. It goes at the back of a porch before anywhere else. Failing that,
+  it's in the middle of the longest clear wall, with a way on from it, and never onto water.
+- **a second door** on that level, five cells off or more, if it has both a court and a side to the
+  street: one onto each.
 
 And two more:
 
@@ -93,7 +105,7 @@ And two more:
 - **a harbour**: on the ground, a basin walled three ways within ten cells, nine or more across
   between two facing walls. A court is never that wide.
 
-These are rules with edges: a roof three across is a house's, and one four across over a room has a
+These are rules with sharp edges: a roof three across is a house's, and one four across over a room has a
 dome. Nothing in between is drawn.
 
 ## What a stone cell becomes
@@ -117,16 +129,16 @@ dome. Nothing in between is drawn.
 | covered, with stone beyond it | a sunk panel of tile (a niche) |
 | covered, walled at its sides | the back of a porch: a pointed opening framed in tile, a door on the ground, a window above |
 | covered | a pointed opening |
-| a court, with stone over this block | a window, or a door on the ground |
+| a court, with stone over this block | a window, or on the ground a door, unless a bed or water is in the way |
 | outside, above the ground, with stone over this block | a slit window |
 
   Where the empty cell's code says so, ivy grows over the face, thicker low down.
 
 - **A house's stone** is render in its wash. Each open face facing outward gets a window four
-  cubes wide with a pair of green shutters, open flat on the wall or now and then closed. On its
-  lowest storey, where the ground or stone in front would take a step, now and then there's a door.
-  Bougainvillea, leaf thick with magenta flowers, spills down some faces. On the ground facing a
-  court, a house keeps the court's own openings (the porch door, the pointed windows).
+  cubes wide with a pair of green shutters, open flat on the wall or now and then closed. Where its
+  building has a door, there's a door, with a step before it and nothing planted there. Bougainvillea,
+  leaf thick with magenta flowers, spills down some faces. The ledge of a set-back storey is a
+  paved terrace.
 - **Rock** is grey stone in beds, weathered back a cube or two in blotches, with no openings and a
   few tufts on top.
 
@@ -149,7 +161,7 @@ dome. Nothing in between is drawn.
   railing. Between two houses' facing walls, there's washing on a line in several colours.
 - **In a harbour:** open water right up to the walls, a plain stone kerb, and a rowing boat moored
   in each cell along a quay, bow to it.
-- **Over stone:** along a roof's open edges, a low parapet with a crest of dentils.
+- **Over stone:** along the open edges of a flat roof or a terrace, a low parapet with a crest of dentils.
 - **In a dome:** its piece of it. A wide one has a drum with windows all round and a tiled shell in
   twelve ribs; a small one, a plaster shell in eight. Both have a finial.
 
@@ -167,13 +179,18 @@ whatever order it was built in.
 
 When you set a block:
 1. The block itself is shaped already; the faint preview made it.
-2. The cells round it are read again, and so are the cells across its court, and all of any top it
-   changes (`Reads.changed` in `rules.ts`, `reach.ts`).
+2. The cells round it are read again, and so are the cells across its court, whatever is over a top
+   it changes, and whatever of a building has another colour or door for it (`Reads.changed` in
+   `rules.ts`, `reach.ts`). A run dragged in one go is one edit.
 3. Workers shape whatever is new, nearest first, and each new shape is put in as it arrives. The
    workers are this lab's own bundle, loaded again as workers.
 
 The page's own thread spends a few milliseconds on an edit. The shapes spring, settle and sink in
 the vertex shader, so a touch is felt without any work on the CPU.
+
+The page draws only while something moves: a hand on it, blocks springing, the view on its way. Water
+ripples a dozen times a second, and stops half a minute after the last touch. With nothing moving,
+nothing is drawn. The shadows are drawn again only when what's built changes.
 
 ## Drawing
 
@@ -227,15 +244,20 @@ and small masses on each terrace with gaps between. The village comes from the r
 `node cells/lab/devtools/blocks-reading.test.mjs` checks what a build looks like, as it's drawn:
 - no rubble in a thin wall, or in the castle, the courtyard or a hall;
 - a house of any plan is one colour from foot to roof, and roofed all over without a step;
+- one building, one colour, with wings, a turret or a storey set back; built up a block at a time, it
+  stays a house in the same colour throughout;
+- every building has a door, at most two on a level, with floor before it, and never onto a bed, water
+  or a pitched roof; and no wall of any demo has a door behind a bed;
 - a roof over a room bears one dome, round and even; rock and a floor on the ground, none;
 - each demo holds what its name says;
-- after each of 180 random edits, every cell remembered is what a fresh look gives, and every shape
+- after each of 240 random edits, every cell remembered is what a fresh look gives, and every shape
   that changed is one the page was told to make again;
 - a reload draws all there is.
 
 `node cells/lab/devtools/blocks-hand.test.mjs` tries the hand in a browser with real touches: a
 finger resting takes nothing, the sky sets nothing, two fingers keep hold of the ground, the view
-keeps still, your own build is safe, and every button is at least 44 pixels each way.
+keeps still, your own build is safe, every button is at least 44 pixels each way, and nothing is
+drawn while nothing moves.
 
 `node cells/lab/devtools/blocks-shot.mjs [outdir] [view,view…]` draws each demo in
 a browser.

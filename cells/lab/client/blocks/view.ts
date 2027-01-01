@@ -66,6 +66,8 @@ export class View {
   }
   /** held on a place (the harness) */
   hold(yaw: number, pitch: number, dist: number, focus?: number[]) { this.to = null; this.yaw = yaw; this.pitch = pitch; this.dist = dist; if (focus) this.focus = [...focus]; this.aim(); }
+  /** on its way somewhere by itself */
+  get easing() { return this.to !== null; }
   step(dt: number) {
     if (this.to) {
       const g = 1 - Math.exp(-dt * 5);

@@ -22,8 +22,9 @@
  * - **over stone**: along a roof's open edges, a low parapet with a crest of dentils;
  * - **in a dome** (tops.ts): its own piece of it: a drum with windows, the shell in ribs, a finial.
  *
- * And where the mass's top makes it a house or rock (rules.ts): a house's stone is washed render, its open faces
- * windows with a pair of shutters (on its lowest storey, now and then a door), bougainvillea over some; over its top,
+ * And where the mass it's part of makes it a house or rock (rules.ts): a house's stone is washed render in its building's
+ * colour, its open faces windows with a pair of shutters, or a door where its building has one (a step before it, and
+ * nothing planted there), bougainvillea over some; over its top,
  * a pitched roof of clay tile, one roof whatever its plan, rising from every eave at the same pitch (gabled on a plain
  * long house, the gable washed; hipped else, with a valley in each inner corner), now and then a chimney; an empty cell hung off a house's wall, a
  * balcony, and one between two houses' walls, washing on a line. Rock is weathered back, windowless, with a tuft on
@@ -64,7 +65,8 @@ const bits = (n: number) => { let c = 0; while (n) { c += n & 1; n >>= 1; } retu
 
 /** how far a stone block's side s is drawn in at row j, in cubes: as shape was (rules.ts thinning), under load less */
 export function insetOf(r: Read, s: number, j: number): number {
-  if (!r.solid || (r.joins >> SIDE_FACE[s]) & 1) return 0;
+  // (a house's walls stand straight, a turret's too)
+  if (!r.solid || r.house || (r.joins >> SIDE_FACE[s]) & 1) return 0;
   const [tx, tz] = thinning(r), t = s < 2 ? tx : tz;
   const y = (j + 0.5) / M - 0.5, L = clamp01((r.above + 0.5 - y) / 1.5), load = L * L * (3 - 2 * L);
   return Math.round(4 * t * (1 - 0.45 * load));
@@ -116,6 +118,8 @@ function stoneCell(g: Grid, N: Near) {
       g[at(i, j, k)] = body;
     }
   }
+  // (the flat top of a house's ledge: a paved terrace)
+  if (r.house && !up.solid && !up.roof) for (let i = 0; i < M; i++) for (let k = 0; k < M; k++) g[at(i, M - 1, k)] = MAT.paving;
   // (rock: weathered back a cube or two in blotches on its open faces, no openings, a tuft on top)
   if (r.rock) { weather(g, r, ins); return; }
   // (a slender stone fluted: every other cube of its faces cut back)
@@ -142,20 +146,22 @@ function stoneCell(g: Grid, N: Near) {
     const a = s < 2 ? 3 : 1, b = s < 2 ? 2 : 0;
     const wide = M - ins[M >> 1][a] - ins[M >> 1][b] >= 8;
     if (!wide) return;
-    // (on the ground facing a court, a house keeps the court's openings: the porch door, the pointed windows)
-    if (r.house && !covered && !(v.court >= 3 && r.level === 0)) {
-      // (a house: a window with shutters in each block of the wall; on its lowest storey, where the ground or stone in
-      // front would take a step, now and then a door; bougainvillea over some)
-      const lowest = !dn.solid || !dn.house, floor = v.level === 0 || N(dx, -1, dz).solid;
-      if (lowest && floor && (r.code >> 3) % 3 === 0) door(g, s, ins, body);
-      else window(g, s, ins, (r.code >> 5) & 1);
+    const way = (r.door >> s) & 1;
+    if (r.house && !covered) {
+      // (a house: a door where its building has one, else a window with shutters in each block of the wall; bougainvillea
+      // over some)
+      if (way) { door(g, s, ins, body); return; }
+      window(g, s, ins, (r.code >> 5) & 1);
       if (v.code && (v.code & 7) < 2) climber(g, s, ins, v.code, r.level, body);
       return;
     }
-    if (covered && beyond) panel(g, s, ins);
-    else if (covered && walled >= 2) opening(g, s, ins, 3, r.level === 0 ? 0 : 2, 6, MAT.glass, MAT.wood, r.level === 0 ? 6 : 2, MAT.tile);
-    else if (covered) opening(g, s, ins, 2, r.level === 0 ? 0 : 3, 6, MAT.glass, MAT.wood, r.level === 0 ? 6 : 0, MAT.trim);
-    else if (v.court >= 3 && r.above >= 1) opening(g, s, ins, 2, r.level === 0 ? 0 : 3, 6, MAT.glass, MAT.wood, r.level === 0 ? 6 : 1, MAT.trim);
+    // (an opening goes down to the floor as a door: a house's where its building has one; else on the ground, unless a bed
+    // or water is in the way)
+    const foot = r.house ? way : r.level === 0 && !v.bed && !v.pool ? 1 : 0;
+    if (covered && beyond && !way) panel(g, s, ins);
+    else if (covered && walled >= 2) opening(g, s, ins, 3, foot ? 0 : 2, 6, MAT.glass, MAT.wood, foot ? 6 : 2, MAT.tile);
+    else if (covered) opening(g, s, ins, 2, foot ? 0 : 3, 6, MAT.glass, MAT.wood, foot ? 6 : 0, MAT.trim);
+    else if (v.court >= 3 && r.above >= 1) opening(g, s, ins, 2, foot ? 0 : 3, 6, MAT.glass, MAT.wood, foot ? 6 : 1, MAT.trim);
     else if (r.level >= 1 && r.above >= 1) opening(g, s, ins, 1, 4, 7, MAT.glass, MAT.glass, 0, 0);
     if (!covered && v.code && (v.code & 7) < 2) ivy(g, s, ins, v.code, r.level);
   });
@@ -260,6 +266,11 @@ function emptyCell(g: Grid, N: Near) {
     if (v.level === 0 && w.standing && runs && !v.bed) {
       for (let u = 0; u < M; u++) { g[side(s, u, 0, 0)] = MAT.trim; g[side(s, u, 1, 0)] = MAT.trim; g[side(s, u, 0, 1)] = MAT.trim; }
     }
+    // (before a door, the plinth gives way to a step)
+    if ((v.step >> s) & 1) {
+      for (let u = 4; u < 8; u++) g[side(s, u, 1, 0)] = MAT.air;
+      for (let u = 2; u < M - 2; u++) for (let d = 0; d < 3; d++) g[side(s, u, 0, d)] = MAT.trim;
+    }
     if (w.above === 0 && runs && w.level >= 1 && !(v.joins & 4)) {
       for (let u = 0; u < M; u++) {
         g[side(s, u, M - 1, 0)] = MAT.trim; g[side(s, u, M - 2, 0)] = MAT.trim; g[side(s, u, M - 1, 1)] = MAT.trim;
@@ -268,7 +279,7 @@ function emptyCell(g: Grid, N: Near) {
     }
   });
   // (over stone: along a roof's open edges, a parapet)
-  if (below.solid && !below.under && !below.house) {
+  if (below.solid && !below.under) {
     const hj = bits(below.joins & 0b110011);
     if (hj >= 1 && below.level >= 1) SIDES.forEach(([dx, dz], s) => {
       if ((below.joins >> SIDE_FACE[s]) & 1) return;
@@ -330,7 +341,8 @@ function roof(g: Grid, v: Read, below: Read) {
     const h = Math.min(M - 1, Math.round(PITCH * d * M));
     for (let j = 0; j <= h; j++) g[at(i, j, k)] = j >= h - 1 ? MAT.roof : wash;
   }
-  if ((v.code & 31) < 4) for (let j = 0; j < M; j++) for (const [i, k] of [[3, 3], [3, 4], [4, 3], [4, 4]]) g[at(i, j, k)] = j > M - 3 ? MAT.trim : wash;
+  // (none on a turret's)
+  if ((v.code & 31) < 4 && bits(v.roof & ((1 << 25) - 1)) >= 4) for (let j = 0; j < M; j++) for (const [i, k] of [[3, 3], [3, 4], [4, 3], [4, 4]]) g[at(i, j, k)] = j > M - 3 ? MAT.trim : wash;
 }
 /** a dome's piece in this cell: a drum between two bands of trim, with windows round it where it's wide enough; the
  * shell on it, of plaster or tile, in ribs; a finial */

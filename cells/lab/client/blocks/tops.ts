@@ -1,26 +1,28 @@
 /**
  * The top of a mass, read as a whole: all the blocks at one height that touch along their sides, with nothing on them
- * and at least two across. What a roof is, is settled once for all of it: whether it's a house's (and so its one
- * colour, and which way its ridge runs), and whether it bears a dome (and so where, and how wide). Each cell then reads
- * its own piece of that, so a house is one colour under one roof and a hall has one dome, whatever their plans.
+ * and at least two across. What a roof is, is settled once for all of it: whether it's a house's (and so which way its
+ * ridge runs), and whether it bears a dome (and so where, and how wide). Each cell then reads its own piece of that, so a
+ * house has one roof and a hall one dome, whatever their plans. (What's under a house's roof, its colour and its doors,
+ * is its building's: town.ts.)
  *
- * - **a house**: no part of it, nor of the stone it's part of, four across both ways; over the ground; and most of it
- *   carried by stone under it (a deck over nothing is a deck).
- * - **a dome**: a roof at least four across over a room. It stands where the roof is widest, and leaves the edge a way
+ * - **a house's**: no part of it, nor of the stone it's part of, four across both ways; over the ground; and most of it
+ *   carried by stone under it (a deck over nothing is a deck). Something thin standing on it (a turret, a storey just
+ *   begun) is a thing on the roof, and the roof goes on round it.
+ * - **a dome's**: a roof at least four across over a room. It stands where the roof is widest, and leaves the edge a way
  *   round. Not on solid rock: the top of rock is open ground.
  *
  * Tops are remembered, and forgotten when something near them changes (`near`, `drop`).
  */
 import { key, unkey } from './world';
 
-export type Look = (x: number, y: number, z: number) => boolean;
+import type { Look } from './courts';
 /** how far down from its top a house reaches; how high a dome stands over its roof, at most, in cells; and the most
  * blocks a top is followed over (a wider one is a plain: no house, no dome) */
 export const DEEP = 6, DOME_UP = 4, MANY = 400;
-const WASHES = 5, WIDEST = 2.5, EDGE = 0.9;
+const WIDEST = 2.5, EDGE = 0.9;
 
 export type Dome = { x: number; z: number; r: number };
-export type Top = { y: number; cells: Set<number>; house: number; gable: 0 | 1 | 2; dome: Dome | null; sig: string };
+export type Top = { y: number; cells: Set<number>; house: boolean; gable: 0 | 1 | 2; dome: Dome | null; sig: string };
 
 /** a dome's drum and its whole height, in cells, by its radius */
 export const drumOf = (r: number) => (r >= 1.4 ? 0.5 : 0.25);
@@ -43,6 +45,11 @@ export function square4(has: Look, x: number, y: number, z: number, ok: Look = h
   }
   return false;
 }
+/** is a block one of four in a square along its level, every block of it `ok` */
+export function inSquare(has: Look, x: number, y: number, z: number, ok: Look = has): boolean {
+  for (const a of [-1, 1]) if (ok(x + a, y, z)) for (const c of [-1, 1]) if (ok(x, y, z + c) && ok(x + a, y, z + c)) return true;
+  return false;
+}
 /** rock: stone with stone on it, in a square four across that stands on stone or the ground all over */
 export const rockAt = (has: Look, x: number, y: number, z: number) => has(x, y, z) && has(x, y + 1, z) && square4(has, x, y, z, (a, b, c) => b === 0 || has(a, b - 1, c));
 
@@ -50,12 +57,10 @@ export class Tops {
   private memo = new Map<number, Top>();
   constructor(private has: Look) {}
   private isTop = (x: number, y: number, z: number) => this.has(x, y, z) && !this.has(x, y + 1, z);
-  /** two across both ways: in some square of four top blocks */
-  private broad(x: number, y: number, z: number): boolean {
-    if (!this.isTop(x, y, z)) return false;
-    for (const a of [-1, 1]) for (const c of [-1, 1]) if (this.isTop(x + a, y, z) && this.isTop(x, y, z + c) && this.isTop(x + a, y, z + c)) return true;
-    return false;
-  }
+  /** a top block, or one with something only thin standing on it */
+  private bears = (x: number, y: number, z: number) => this.has(x, y, z) && (!this.has(x, y + 1, z) || !inSquare(this.has, x, y + 1, z));
+  /** two across both ways: in some square of four such */
+  private broad(x: number, y: number, z: number): boolean { return this.isTop(x, y, z) && inSquare(this.has, x, y, z, this.bears); }
   /** the top that the block (x, y, z) is part of, or null */
   at(x: number, y: number, z: number): Top | null {
     const had = this.memo.get(key(x, y, z));
@@ -71,7 +76,7 @@ export class Tops {
       const [a, c] = list[n];
       for (const [p, q] of [[a + 1, c], [a - 1, c], [a, c + 1], [a, c - 1]]) { const k = key(p, y, q); if (!cells.has(k) && this.broad(p, y, q)) { cells.add(k); list.push([p, q]); } }
     }
-    const t: Top = { y, cells, house: 0, gable: 0, dome: null, sig: 'plain' };
+    const t: Top = { y, cells, house: false, gable: 0, dome: null, sig: 'plain' };
     if (list.length > MANY) return t;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, carried = 0, wide = false, sum = 0;
     for (const [a, c] of list) {
@@ -81,14 +86,11 @@ export class Tops {
       sum = (sum + Math.imul(a * 31 + 7, 0x27d4eb2d) + Math.imul(c * 17 + 3, 0x165667b1)) >>> 0;
     }
     if (!wide && carried * 2 >= list.length) {
-      // (its wash: one of five, by its corner)
-      let h = Math.imul(x0 + 1013, 0x27d4eb2d) ^ Math.imul(z0 + 7919, 0x165667b1);
-      h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12;
-      t.house = 1 + ((h >>> 0) % WASHES);
+      t.house = true;
       const w = x1 - x0 + 1, d = z1 - z0 + 1;
       if (list.length === w * d && w !== d) t.gable = w > d ? 1 : 2;
     } else if (wide) t.dome = this.domeOn(t, list);
-    t.sig = `${y}.${t.house}.${t.gable}.${list.length}.${sum}.${t.dome ? [t.dome.x, t.dome.z, t.dome.r].join('_') : ''}`;
+    t.sig = `${y}.${t.house ? 1 : 0}.${t.gable}.${list.length}.${sum}.${t.dome ? [t.dome.x, t.dome.z, t.dome.r].join('_') : ''}`;
     return t;
   }
   /** where a roof is widest, and how wide a dome goes there */
@@ -131,23 +133,14 @@ export function domeAt(has: Look, tops: Tops, x: number, y: number, z: number): 
   }
   return null;
 }
-/** the house the stone (x, y, z) is part of: 0, else 1 + its wash. Its column's top is a house's, and nowhere from there
- * down to it is the stone so broad that it's something else the house stands on */
-export function houseAt(has: Look, tops: Tops, x: number, y: number, z: number): number {
-  let t = y;
-  while (t < y + DEEP && has(x, t + 1, z)) t++;
-  if (has(x, t + 1, z)) return 0;
-  const h = tops.at(x, t, z)?.house ?? 0;
-  for (let b = y; h && b < t; b++) if (square4(has, x, b, z)) return 0;
-  return h;
-}
 /** over a house's top block (x, y, z): which of the cells two each way round it the roof runs on over, or up to (the
- * same roof's, or stone standing higher: 25 bits), and which way the ridge runs; 0 where there's no roof */
-export function roofAt(has: Look, tops: Tops, x: number, y: number, z: number): number {
+ * same roof's, or stone standing higher: 25 bits), and which way the ridge runs; 0 where there's no roof. `thin`: a top
+ * too narrow to be one of these, on a house: roofed by itself */
+export function roofAt(has: Look, tops: Tops, x: number, y: number, z: number, thin: boolean): number {
   const t = tops.at(x, y, z);
-  if (!t?.house) return 0;
+  if (!t?.house && !thin) return 0;
   let m = 0;
-  for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (t.cells.has(key(x + a, y, z + c)) || has(x + a, y + 1, z + c)) m |= 1 << ((a + 2) * 5 + (c + 2));
-  return m + t.gable * (1 << 25) + (1 << 27);
+  for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (has(x + a, y + 1, z + c) || (t?.house ? t.cells.has(key(x + a, y, z + c)) : has(x + a, y, z + c))) m |= 1 << ((a + 2) * 5 + (c + 2));
+  return m + (t?.house ? t.gable : 0) * (1 << 25) + (1 << 27);
 }
 export const cellsOf = (t: Top) => [...t.cells].map(unkey);

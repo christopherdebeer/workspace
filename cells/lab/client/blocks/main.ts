@@ -14,6 +14,9 @@
  * `see all` takes in the whole build. On a desktop, right-drag turns, shift- or middle-drag moves, the wheel nears what's
  * under it, a right click takes.
  *
+ * It draws only while there's something to see move: a hand on it, blocks springing up, the view on its way somewhere.
+ * Water goes on rippling for half a minute after the last touch, at a dozen frames a second, and then that stops too.
+ *
  * What's built is kept with its steps (kept.ts), so undo works after a reload; each demo has a place of its own.
  *
  * Responsive first: the block under the finger and its ring are shaped at once; the rest of what it changes comes over
@@ -25,7 +28,7 @@
  */
 import { World, key, unkey } from './world';
 import { load, keepWorld } from './kept';
-import { Reads, read, thinning, type Read } from './rules';
+import { Reads, thinning } from './rules';
 import { around, drawnOf } from './reach';
 import { patch, cellMesh, cacheStats, known, keep, type Mesh } from './shape';
 import type { Job, Done } from './mesher';
@@ -62,6 +65,8 @@ const now = () => (performance.now() - t0) / 1000;
 type Cellv = Drawn & { name: string };
 const drawn = new Map<number, Cellv>();
 const chunkCells = new Map<string, Set<number>>();
+/** the cells of it that are water */
+const water = new Set<number>();
 const dirty = new Set<string>();
 /** cells to shape again, by ring (how far from the edit that changed them) */
 const RINGS = 5;
@@ -90,6 +95,8 @@ function reshape(k: number, ring: number, born: Set<number>, sync: boolean) {
 }
 function put(k: number, name: string, mesh: Mesh, isBorn: boolean, ring: number) {
   const [x, y, z] = unkey(k), t = now(), ch = chunkOf(x, y, z), had = drawn.get(k);
+  if (readAt(x, y, z).pool) water.add(k); else water.delete(k);
+  spring();
   if (!mesh.i.length) { if (had) { drawn.delete(k); chunkCells.get(ch)?.delete(k); dirty.add(ch); } return; }
   // (the set block springs up; those round it settle, later and less the further they are)
   const amp = isBorn ? 1 : 0.07 / (1 + ring), at = isBorn ? t : t + ring * 0.045;
@@ -146,6 +153,7 @@ function changed(cells: number[], added: number[]) {
     for (let r = 0; r < ring && !nearer; r++) nearer = queue[r].has(k);
     if (!nearer) queue[ring].add(k);
   }
+  spring();
   // (the touched cell at once (its shape's known already, from the ghost); its ring as soon as it can be)
   pump(pool.length ? 3 : 4, 1);
 }
@@ -177,7 +185,7 @@ function flush() {
 
 /** every cell drawn again from nothing (a new world) */
 function rebuildAll() {
-  R.clearChunks(); drawn.clear(); chunkCells.clear(); reads.clear();
+  R.clearChunks(); drawn.clear(); chunkCells.clear(); water.clear(); reads.clear();
   for (const q of queue) q.clear();
   born = new Set();
   for (const k of drawnOf(world, reads)) queue[2].add(k);
@@ -225,9 +233,11 @@ function spanNow(): Span {
  * build does */
 const slabOf = (s: Span) => (s.n ? { x0: s.x0 - 2, x1: s.x1 + 2, z0: s.z0 - 2, z1: s.z1 + 2 } : { x0: -4, x1: 4, z0: -4, z1: 4 });
 const slab = { lo: [-4.5, -1.6, -4.5], hi: [4.5, -0.5, 4.5] };
-function frameSlab(dt: number) {
+/** (true while it's still on its way) */
+function frameSlab(dt: number): boolean {
   const b = slabOf(spanNow()), lo = [b.x0 - 0.5, -1.6, b.z0 - 0.5], hi = [b.x1 + 0.5, -0.5, b.z1 + 0.5], g = 1 - Math.exp(-dt * 6);
   for (let i = 0; i < 3; i++) { slab.lo[i] += (lo[i] - slab.lo[i]) * g; slab.hi[i] += (hi[i] - slab.hi[i]) * g; }
+  return slab.lo.some((v, i) => Math.abs(v - lo[i]) > 0.002) || slab.hi.some((v, i) => Math.abs(v - hi[i]) > 0.002);
 }
 const SUN = (() => { const s = [-0.62, 0.62, 0.32], l = Math.hypot(s[0], s[1], s[2]); return s.map((v) => v / l); })();
 function lightMatrix(): Float32Array {
@@ -276,9 +286,8 @@ function onPlane(cx: number, cy: number, s: Stroke): Cell | null {
 function asIf(add: Cell): Mesh {
   const ka = key(...add);
   const look = (x: number, y: number, z: number) => has(x, y, z) || (y >= 0 && key(x, y, z) === ka);
-  const memo = new Map<number, Read>();
-  const at = (x: number, y: number, z: number) => { const k = key(x, y, z); let r = memo.get(k); if (!r) memo.set(k, (r = read(look, x, y, z))); return r; };
-  return cellMesh(patch(at, ...add));
+  const as = new Reads(look);
+  return cellMesh(patch((x, y, z) => as.at(x, y, z), ...add));
 }
 let ghostAt = '';
 function showGhost(c: Cell | null) {
@@ -324,10 +333,12 @@ function take1(c: Cell, join: boolean) {
   if (e) { click(c[1], 1, true); buzz(6); }
   showMark(null);
 }
-function set1(c: Cell, join: boolean) {
-  if (c[1] < 0 || has(...c)) return;
-  const e = commit([key(...c)], [], join);
-  if (e) { const r = reads.at(...c), [tx, tz] = thinning(r); click(c[1], 1 + 0.35 * Math.min(tx, tz) - 0.2 * (1 - r.soft / 7), false); buzz(5); }
+/** set these, as one step (or as part of the one before), heard once */
+function setAll(cells: Cell[], join: boolean) {
+  const e = commit(cells.filter((c) => c[1] >= 0 && !has(...c)).map((c) => key(...c)), [], join);
+  if (!e) return;
+  const c = unkey(e.add[e.add.length - 1]), r = reads.at(...c), [tx, tz] = thinning(r);
+  click(c[1], 1 + 0.35 * Math.min(tx, tz) - 0.2 * (1 - r.soft / 7), false); buzz(5);
 }
 function moveStroke(e: PointerEvent) {
   const s = stroke!;
@@ -341,8 +352,9 @@ function moveStroke(e: PointerEvent) {
   const c = onPlane(e.clientX, e.clientY, s);
   if (!c || c.join() === s.last.join()) return;
   // (every cell from the last to this, so a quick drag leaves no gaps)
-  if (!s.started) { set1(s.last, false); s.started = true; }
-  for (const q of line(s.last, c, s.axis)) set1(q, true);
+  const run = line(s.last, c, s.axis);
+  setAll(s.started ? run : [s.last, ...run], s.started);
+  s.started = true;
   s.last = c;
   showGhost(null);
 }
@@ -354,7 +366,7 @@ function endStroke(cancel = false) {
   if (cancel && s.started && performance.now() - s.at < 300) undo();
   if (!cancel && !s.started) {
     if (s.taking) { if (!s.first.ground) take1(s.first.cell, false); }
-    else set1(s.last, false);
+    else setAll([s.last], false);
   }
   showGhost(null); showMark(null);
 }
@@ -504,9 +516,20 @@ function autobuild(t: number) {
   else { commit([], [...world.cells]); world.history.length = 0; scriptAt = 0; scriptNext = t + 1.2; }
 }
 
-// ─── each frame ───
-let frames = 0, last = now(), meshMs = 0;
+// ─── each frame, while there's anything to see move ───
+/** how long a set block springs and its neighbours settle; how long water ripples on after the last touch, and how often
+ * it's drawn then (ms) */
+const SPRING = 1000, RIPPLE = 30000, RIPPLES = 80;
+let frames = 0, last = now(), meshMs = 0, due = false, springing = 0, lively = 0, touched = performance.now(), later = 0;
+/** draw again, and go on drawing for at least `ms` */
+function wake(ms = 0) {
+  lively = Math.max(lively, performance.now() + ms);
+  if (!due) { due = true; requestAnimationFrame(frame); }
+}
+/** what's built is moving: its shadow too */
+function spring() { springing = performance.now() + SPRING; wake(SPRING); }
 function frame() {
+  due = false; clearTimeout(later);
   const t = now(), dt = Math.min(t - last, 0.1);
   last = t;
   autobuild(t);
@@ -514,14 +537,26 @@ function frame() {
   if (preview) { view.yaw += dt * 0.12; view.fit(spanNow()); }
   const m0 = performance.now();
   pump(preview ? 4 : 6);
+  const shadows = !frames || dirty.size > 0 || leavingDirty || leaving.length > 0 || performance.now() < springing;
   flush();
   meshMs = performance.now() - m0;
-  frameSlab(dt); view.step(dt);
-  R.draw({ vp: view.vp, light: lightMatrix(), sun: SUN, time: t, slab, cursor: null, ghostAlpha: 0.5 + 0.14 * Math.sin(t * 7) });
+  const settling = frameSlab(dt);
+  view.step(dt);
+  // (the block to come breathes while the hand's about, and then waits)
+  const about = performance.now() - touched < 3000;
+  R.draw({ vp: view.vp, light: lightMatrix(), sun: SUN, time: t, slab, cursor: null, ghostAlpha: 0.5 + (about ? 0.14 * Math.sin(t * 7) : 0), shadows });
   frames++;
-  requestAnimationFrame(frame);
+  const at = performance.now();
+  if (preview || at < lively || settling || view.easing || leaving.length || queue.some((q) => q.size) || (ghostAt && about)) wake();
+  else if (water.size && at - touched < RIPPLE && !document.hidden) later = window.setTimeout(() => wake(), RIPPLES);
 }
-requestAnimationFrame(frame);
+for (const what of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'click']) addEventListener(what, () => { touched = performance.now(); wake(100); }, { capture: true, passive: true });
+for (const what of ['resize', 'pageshow', 'orientationchange']) addEventListener(what, () => wake(300));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(300); });
+// (the picture lost, as a phone may drop it while the page is away: the build's kept, so open it again)
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+wake(SPRING);
 
 // ─── for the harness ───
 (window as unknown as { __blocks: unknown }).__blocks = {
@@ -536,7 +571,9 @@ requestAnimationFrame(frame);
   place: (x: number, y: number, z: number) => commit([key(x, y, z)], []),
   take: (x: number, y: number, z: number) => commit([], [key(x, y, z)]),
   read: (x: number, y: number, z: number) => reads.at(x, y, z),
-  view: (yaw: number, pitch: number, dist: number, focus?: number[]) => view.hold(yaw, pitch, dist, focus),
+  view: (yaw: number, pitch: number, dist: number, focus?: number[]) => { view.hold(yaw, pitch, dist, focus); wake(); },
+  /** go on drawing for so long; and as if nobody had touched it for a while */
+  wake, leave: () => { touched = -1e9; },
   get eye() { return { yaw: view.yaw, pitch: view.pitch, dist: view.dist, focus: [...view.focus] }; },
   ground: (x: number, y: number) => view.ground(x, y),
   get list() { return [...world.cells].map(unkey); },

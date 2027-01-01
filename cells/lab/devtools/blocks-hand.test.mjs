@@ -1,15 +1,15 @@
 // The hand on Blocks, with real touches on a phone's screen: a finger resting on a block never takes it; lifting sets;
 // the sky builds nothing and turns the view; two fingers hold the ground under them as they move, spread and twist, and
 // set nothing; the view keeps still while you build; take takes; your own build is safe from demos, and comes back
-// after begin again and a reload; every button is big enough to touch.
-// (node cells/lab/devtools/blocks-hand.test.mjs [a|b|c]: a part of it; each takes half a minute or so)
+// after begin again and a reload; every button is big enough to touch; and with nothing to see move, nothing's drawn.
+// (node cells/lab/devtools/blocks-hand.test.mjs [a|b|c|d]: a part of it; each takes half a minute or so)
 import assert from 'node:assert/strict';
 import { withWood } from './harness.mjs';
 process.env.EXPERIMENT = 'blocks'; process.env.READY = '__blocks';
 const part = process.argv[2], W = 390, H = 844;
 await withWood(async (wood) => {
   const settle = async (p) => { await p.waitForFunction(() => window.__blocks.settled(), null, { timeout: 60000 }); await frames(p, 2); };
-  const frames = async (p, n) => { const a = await p.evaluate(() => __blocks.frames); await p.waitForFunction((b) => window.__blocks.frames > b, a + n, { timeout: 60000 }); };
+  const frames = async (p, n) => { const a = await p.evaluate(() => __blocks.frames); await p.waitForFunction((b) => { window.__blocks.wake(); return window.__blocks.frames > b; }, a + n, { timeout: 60000 }); };
   const cells = (p) => p.evaluate(() => __blocks.cells), list = (p) => p.evaluate(() => __blocks.list), eye = (p) => p.evaluate(() => __blocks.eye), ground = (p, x, y) => p.evaluate(([x, y]) => __blocks.ground(x, y), [x, y]);
   const open = async (q) => { const p = await wood.open(q, { hasTouch: true }), c = await p.context().newCDPSession(p); p.touch = (type, ...pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); p.tapAt = async (x, y) => { await p.touch('touchStart', [x, y]); await frames(p, 1); await p.touch('touchEnd'); await settle(p); }; await settle(p); return p; };
   const near = (a, b, d, what) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < d), `${what}: ${a.map((v) => v.toFixed(2))} and ${b.map((v) => v.toFixed(2))}`);
@@ -70,6 +70,17 @@ await withWood(async (wood) => {
     // (begin again, at once a reload, undo)
     await p.tap('#again'); await frames(p, 1); assert.equal(await cells(p), 0); assert.match(await p.textContent('#hint'), /undo brings back/); await p.reload(); await p.waitForFunction(() => !!window.__blocks); await p.tap('#undo'); await settle(p); assert.deepEqual((await list(p)).sort(), mine.sort(), 'begun again, reloaded, and brought back');
     assert.deepEqual(p.errors, []); console.log('c: kept builds ok'); await p.close();
+  }
+  if (!part || part === 'd') {
+    const drawn = async (p, ms) => { const a = await p.evaluate(() => __blocks.frames); await p.waitForTimeout(ms); return (await p.evaluate(() => __blocks.frames)) - a; };
+    // (no water: still a moment after it's all in place; drawn again at a touch, for as long as that takes; then still)
+    const p = await open('demo=house'); await p.waitForTimeout(2500); assert.equal(await drawn(p, 3000), 0, 'nothing drawn with nothing to see move');
+    await p.touch('touchStart', [40, 150]); for (let i = 1; i <= 6; i++) await p.touch('touchMove', [40 + i * 15, 150]); const turning = await drawn(p, 200); await p.touch('touchEnd'); assert.ok(turning > 0, 'drawn as it turns'); await p.waitForTimeout(1200); assert.equal(await drawn(p, 2000), 0, 'and still again');
+    const n = await cells(p); await p.evaluate(() => __blocks.place(3, 2, 5)); const sprung = await drawn(p, 600); assert.ok(sprung > 1, `a block set springs (${sprung})`); await settle(p); assert.equal(await cells(p), n + 1); await p.waitForTimeout(2500); assert.equal(await drawn(p, 2000), 0, 'and settles');
+    await p.setViewportSize({ width: 420, height: 800 }); assert.ok((await drawn(p, 500)) > 0, 'drawn again at another size'); assert.deepEqual(p.errors, []); await p.close();
+    // (water: a few frames a second while someone's about, and none after)
+    const q = await open('demo=courtyard'); await q.waitForTimeout(2500); const ripples = await drawn(q, 3000); assert.ok(ripples > 3 && ripples < 42, `water ripples, slowly (${ripples} in 3 s)`);
+    await q.evaluate(() => __blocks.leave()); await q.waitForTimeout(1200); assert.equal(await drawn(q, 2000), 0, 'left alone, it stops too'); assert.deepEqual(q.errors, []); console.log(`d: still when nothing moves ok (${ripples} frames of ripples in 3 s)`); await q.close();
   }
 });
 console.log('hand ok');

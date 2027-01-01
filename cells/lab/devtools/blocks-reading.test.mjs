@@ -36,6 +36,32 @@ ok('the pitch runs on from block to block: no step of more than a cube or two an
   let worst = 0; for (const [p, h] of H) { const [a, b] = p.split(',').map(Number); for (const q of [`${a + 1},${b}`, `${a},${b + 1}`]) if (H.has(q)) worst = Math.max(worst, Math.abs(H.get(q) - h)); } assert.ok(worst <= 2, `a step of ${worst} cubes`);
 });
 
+// ─── one building, one colour, and doors you could use ───
+/** the buildings of a build: its house blocks, those that touch along a side or stand on one another counted together */
+const buildings = (c) => { const w = worldOf(c), R = readsOf(w), left = new Set([...w.cells].filter((k) => R.at(...unkey(k)).house)), out = []; while (left.size) { const b = [left.values().next().value]; left.delete(b[0]); for (let n = 0; n < b.length; n++) { const [x, y, z] = unkey(b[n]); for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const k = key(x + d[0], y + d[1], z + d[2]); if (left.delete(k)) b.push(k); } } out.push(b); } return [out, R, w]; };
+const stepped = [...box(0, 2, 0, 1, 0, 2), ...box(0, 1, 2, 3, 0, 1)], joined = [...box(0, 1, 0, 4, 0, 1), ...box(2, 6, 0, 1, 0, 1), ...box(0, 1, 0, 2, 2, 5)];
+for (const [n, c, many] of [['the courtyard', DEMOS.courtyard(), 1], ['a tower with two wings, each its own height', joined, 1], ['a house with its top storey set back', stepped, 1], ['a house with one block set on it', [...box(0, 1, 0, 1, 0, 1), [0, 2, 0]], 1], ['a long house with a block set on its middle', [...plans['a terrace 3 x 14'], [1, 3, 7]], 1], ['the castle', DEMOS.castle(), 4], ['the cliff', DEMOS.cliff(), 10]]) ok(`${n}: ${many === 1 ? 'one building, one colour' : `${many} buildings, one colour each`}`, () => {
+  const [bs, R] = buildings(c); assert.equal(bs.length, many, `${bs.length} buildings`); for (const b of bs) assert.equal(new Set(b.map((k) => R.at(...unkey(k)).house)).size, 1, 'more than one colour');
+  if (many === 1 && n !== 'the courtyard') assert.equal(bs[0].length, c.length, `${c.length - bs[0].length} blocks left plain`);
+});
+ok('built up a block at a time, a house keeps its colour and every block of it', () => {
+  for (const [W, D] of [[2, 2], [2, 3], [3, 3], [2, 6]]) { const w = worldOf(box(0, W - 1, 0, 1, 0, D - 1)), first = readsOf(w).at(0, 0, 0).house; assert.ok(first); for (const c of box(0, W - 1, 2, 3, 0, D - 1)) { w.cells.add(key(...c)); const R = readsOf(w); for (const k of w.cells) assert.equal(R.at(...unkey(k)).house, first, `${W} x ${D}, after ${c}: the block ${unkey(k)}`); } }
+});
+ok('made longer, it seldom changes colour', () => { let n = 0, all = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const w = worldOf(box(0, 1, 0, 1, 0, 1)); let was = readsOf(w).at(0, 0, 0).house; for (let i = 1; i <= 12; i++) { for (const c of box(0, 1, 0, 1, 0, 1)) w.cells.add(key(c[0] + dx * i, c[1], c[2] + dz * i)); const now = readsOf(w).at(0, 0, 0).house; all++; if (now !== was) n++; was = now; } } assert.ok(n <= 12, `${n} of ${all}`); return `${n} of ${all}`; });
+const S4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], face = (s, u, j, d) => (s === 0 ? [M - 1 - d, j, u] : s === 1 ? [d, j, M - 1 - u] : s === 2 ? [M - 1 - u, j, M - 1 - d] : [u, j, d]);
+/** is there a door, as drawn: wood low down in the face s of a block's cubes */
+const doorIn = (G, s) => { let n = 0; for (let u = 4; u < 8; u++) for (let j = 1; j < 5; j++) for (let d = 1; d < 4; d++) { const [i, jj, k] = face(s, u, j, d); if (G[(i * M + jj) * M + k] === MAT.wood) n++; } return n >= 12; };
+const doorsOf = (c) => { const [bs, R, w] = buildings(c); return bs.map((b) => { const out = []; for (const k of b) { const [x, y, z] = unkey(k), G = cubes(R, x, y, z); S4.forEach(([dx, dz], s) => { if (!w.has(x + dx, y, z + dz) && doorIn(G, s)) out.push({ at: [x, y, z], s, front: [x + dx, y, z + dz] }); }); } return out; }); };
+for (const [n, c] of [...Object.entries(plans), ['a tower with two wings', joined], ['a house set back', stepped], ...['courtyard', 'castle', 'house', 'harbour', 'cliff'].map((d) => [`the ${d}`, DEMOS[d]()])]) ok(`${n}: a door to each building, one or two on a level, each with floor before it and a clear way`, () => {
+  const w = worldOf(c), R = readsOf(w), all = doorsOf(c); let many = 0; for (const ds of all) { assert.ok(ds.length >= 1, 'no door'); for (const d of ds) { const level = ds.filter((e) => e.at[1] === d.at[1]); assert.ok(level.length <= 2, `${level.length} doors on a level`); } many += ds.length; for (const d of ds) { const [x, y, z] = d.front, v = R.at(x, y, z); assert.ok(y === 0 || w.has(x, y - 1, z), 'a door over nothing'); assert.ok(y === 0 || !R.at(x, y, z).roof, 'a door onto a pitched roof'); assert.ok(!v.bed && !v.tree && !v.pool, `a door onto ${v.bed ? 'a bed' : v.tree ? 'a tree' : 'water'}`); } } return `${many} in ${all.length}`;
+});
+ok('the door of a plain long house is in the middle of a long side', () => { const [[d]] = doorsOf(plans['a terrace 2 x 9']); assert.ok(d.s < 2 && Math.abs(d.at[2] - 4) < 1, JSON.stringify(d)); });
+ok('the courtyard: one door at the middle of the back of its porch, and one to the street', () => { const [ds] = doorsOf(DEMOS.courtyard()); assert.deepEqual(ds.filter((d) => d.front[0] > 1 && d.front[0] < 9 && d.front[2] > 0 && d.front[2] < 8).map((d) => d.at), [[5, 0, 8]]); assert.equal(ds.length, 2); });
+ok('the harbour: every house has a door onto the quay', () => { for (const ds of doorsOf(DEMOS.harbour())) assert.ok(ds.some((d) => d.at[1] === 1 && d.front[2] === 8), JSON.stringify(ds)); });
+ok('a small tower has one door, and another onto the wall it stands in; a house set back, one onto its terrace; a garden wall, none', () => { assert.equal(doorsOf(plans['a tower six high'])[0].length, 1); for (const ds of doorsOf(DEMOS.castle())) assert.deepEqual(ds.map((d) => d.at[1]).sort(), [0, 3], 'a tower: one on the ground, one onto the top of the wall'); assert.ok(doorsOf(stepped)[0].some((d) => d.at[1] === 2)); assert.ok(doorsOf(DEMOS.house())[0].every((d) => d.at[1] === 0)); });
+ok('a ledge is paved, a turret stands straight, and nothing is drawn through its roof', () => { const R = readsOf(worldOf([...stepped, ...box(0, 0, 4, 5, 0, 0)])); assert.ok(count(cubes(R, 2, 1, 2), MAT.paving) >= M * M, 'paved'); const G = cubes(R, 0, 5, 0), T = cubes(R, 0, 6, 0); assert.ok(R.at(0, 5, 0).house && G[6 * M] && G[((M - 1) * M + 6) * M + M - 1], 'as wide as its cell'); assert.ok(count(T, MAT.roof) > 0 && count(T, MAT.trim) === 0); });
+ok('no wall of any demo has a door behind a bed or over water', () => { let n = 0; for (const [name, f] of Object.entries(DEMOS)) { const c = f(), w = worldOf(c), R = readsOf(w); for (const [x, y, z] of c) { const G = cubes(R, x, y, z); S4.forEach(([dx, dz], s) => { if (w.has(x + dx, y, z + dz)) return; const v = R.at(x + dx, y, z + dz); if (v.bed || v.pool || v.tree) { n++; assert.ok(!doorIn(G, s), `${name}: a door at ${x},${y},${z} opens onto ${v.bed ? 'a bed' : 'water'}`); } }); } } return `${n} walls looked at`; });
+
 // ─── domes ───
 /** how many separate domes stand on a build: cells over its roofs holding a good deal of dome, those that touch counted once */
 const domes = (c) => {
@@ -57,7 +83,7 @@ ok('the cliff is rock with houses over a harbour, and no roof on its paths', () 
 
 // ─── remembered, and drawn again ───
 let seed = 11; const rnd = (n) => Math.floor(((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * n);
-const starts = [hollow(6, 5, 3), box(0, 4, 0, 5, 0, 3), plans['an L'], DEMOS.courtyard(), [...box(0, 6, 0, 2, 0, 5), ...box(1, 2, 3, 8, 1, 2)], ring(8, 2)];
+const starts = [stepped, joined, hollow(6, 5, 3), box(0, 4, 0, 5, 0, 3), plans['an L'], DEMOS.courtyard(), [...box(0, 6, 0, 2, 0, 5), ...box(1, 2, 3, 8, 1, 2)], ring(8, 2)];
 /** every cell that could hold anything, well past a build */
 const wide = (w) => { const s = new Set(); for (const k of w.cells) { const [x, y, z] = unkey(k); for (let a = -3; a <= 3; a++) for (let b = -3; b <= 5; b++) for (let c = -3; c <= 3; c++) if (y + b >= 0) s.add(key(x + a, y + b, z + c)); if (!y) for (let a = -12; a <= 12; a++) for (let c = -12; c <= 12; c += a ? 1 : 1) if (!a || !c || Math.abs(a) < 7 && Math.abs(c) < 7) s.add(key(x + a, 0, z + c)); } return s; };
 ok('after any edit, what is remembered is what a fresh look gives', () => {
