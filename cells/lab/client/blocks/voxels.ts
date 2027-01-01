@@ -19,17 +19,18 @@
  * - **on the ground in a court**: paving; far from its walls, water in a rimmed basin, with lilies; against a wall, a
  *   bed of shrubs and flowers; in a corner, a cypress, growing up through the cells over it;
  * - **beside stone**: at the foot of stone on the ground, a plinth; under the top of a wall, a cornice on dentils;
- * - **over stone**: along a roof's open edges, a low parapet with a crest of dentils; over a roof surrounded by roof, a
- *   dome.
+ * - **over stone**: along a roof's open edges, a low parapet with a crest of dentils;
+ * - **in a dome** (tops.ts): its own piece of it: a drum with windows, the shell in ribs, a finial.
  *
  * And where the mass's top makes it a house or rock (rules.ts): a house's stone is washed render, its open faces
  * windows with a pair of shutters (on its lowest storey, now and then a door), bougainvillea over some; over its top,
- * a pitched roof of clay tile, rising from each eave at the same pitch (hipped where the top's as long as it's wide,
- * gabled where it's longer, the gable washed), now and then a chimney; an empty cell hung off a house's wall, a
+ * a pitched roof of clay tile, one roof whatever its plan, rising from every eave at the same pitch (gabled on a plain
+ * long house, the gable washed; hipped else, with a valley in each inner corner), now and then a chimney; an empty cell hung off a house's wall, a
  * balcony, and one between two houses' walls, washing on a line. Rock is weathered back, windowless, with a tuft on
  * top. And a harbour's water comes right up to its walls: a plain stone kerb and boats moored along it.
  */
 import { SIDES, SIDE_FACE, thinning, type Read } from './rules';
+import { drumOf } from './tops';
 
 export const M = 12;
 export const MAT = { air: 0, stone: 1, trim: 2, tile: 3, wood: 4, glass: 5, water: 6, leaf: 7, bark: 8, paving: 9, soil: 10, plaster: 11, bloom: 12, roof: 13, shutter: 14, rock: 15, wash: 16, cloth: 21 };
@@ -244,6 +245,7 @@ function emptyCell(g: Grid, N: Near) {
   }
   if (v.tree) cypress(g, v);
   if (v.roof) { roof(g, v, below); return; }
+  if (v.dome) dome(g, v.dome);
   // (hung off a house's wall over nothing: now and then a balcony; between two houses' walls, washing on a line)
   if (v.level >= 1 && !below.solid && !(v.joins & 4)) {
     const walls = SIDES.map(([dx, dz]) => N(dx, 0, dz)), houses = walls.map((w) => w.solid && w.house > 0);
@@ -265,7 +267,7 @@ function emptyCell(g: Grid, N: Near) {
       }
     }
   });
-  // (over stone: along a roof's open edges, a parapet; over a roof that's roof all round, a dome)
+  // (over stone: along a roof's open edges, a parapet)
   if (below.solid && !below.under && !below.house) {
     const hj = bits(below.joins & 0b110011);
     if (hj >= 1 && below.level >= 1) SIDES.forEach(([dx, dz], s) => {
@@ -277,17 +279,6 @@ function emptyCell(g: Grid, N: Near) {
         if (j < 3) g[side(s, u, j, d0 + 1)] = MAT.trim;
       }
     });
-    let roof = hj === 4;
-    for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) roof = roof && N(dx, -1, dz).solid;
-    for (const [dx, dz] of SIDES) roof = roof && !N(dx, 0, dz).solid;
-    if (roof) {
-      const mat = below.code & 1 ? MAT.tile : MAT.plaster;
-      for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) for (let k = 0; k < M; k++) {
-        const x = i + 0.5 - M / 2, z = k + 0.5 - M / 2, y = j + 0.5;
-        if ((x * x + z * z) / 25 + (y * y) / 20 <= 1) g[at(i, j, k)] = j === 0 ? MAT.trim : mat;
-        else if (Math.abs(x) < 1 && Math.abs(z) < 1 && y < 6.2) g[at(i, j, k)] = MAT.trim;
-      }
-    }
   }
 }
 
@@ -322,19 +313,45 @@ function boat(g: Grid, along: number) {
     }
   }
 }
-/** a pitched roof of clay tile over a house's top block: rising from each eave at one pitch (half a cell for a cell
- * in); where the top runs further one way than the other, the ridge runs that way (a gable, washed under the tile);
- * now and then a chimney */
+/** a pitched roof of clay tile over a house's top block: as high as it is far in from the nearest eave, at one pitch
+ * (half a cell up for a cell in), so it's one roof over any plan; where the ridge runs one way from end to end, the ends
+ * are no eaves (a gable, washed under the tile), and where higher stone stands against it, it runs up to that; now and
+ * then a chimney */
 function roof(g: Grid, v: Read, below: Read) {
-  const e = v.roof - 1, run = [e & 3, (e >> 2) & 3, (e >> 4) & 3, (e >> 6) & 3];
-  const sx = 1 + run[0] + run[1], sz = 1 + run[2] + run[3], wash = washOf(below.house), PITCH = 0.5;
+  const wash = washOf(below.house), gable = (v.roof >> 25) & 3, PITCH = 0.5, out: Array<[number, number]> = [];
+  for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) {
+    if ((v.roof >> ((a + 2) * 5 + (c + 2))) & 1 || (gable === 1 && a) || (gable === 2 && c)) continue;
+    out.push([a, c]);
+  }
   for (let i = 0; i < M; i++) for (let k = 0; k < M; k++) {
-    const x = (i + 0.5) / M, z = (k + 0.5) / M;
-    const ex = Math.min(run[0] + x, run[1] + 1 - x), ez = Math.min(run[2] + z, run[3] + 1 - z);
-    const d = sx > sz ? ez : sz > sx ? ex : Math.min(ex, ez), h = Math.min(M - 1, Math.round(PITCH * d * M));
+    const x = (i + 0.5) / M - 0.5, z = (k + 0.5) / M - 0.5;
+    let d = 2;
+    for (const [a, c] of out) d = Math.min(d, Math.max(Math.abs(a - x) - 0.5, Math.abs(c - z) - 0.5));
+    const h = Math.min(M - 1, Math.round(PITCH * d * M));
     for (let j = 0; j <= h; j++) g[at(i, j, k)] = j >= h - 1 ? MAT.roof : wash;
   }
   if ((v.code & 31) < 4) for (let j = 0; j < M; j++) for (const [i, k] of [[3, 3], [3, 4], [4, 3], [4, 4]]) g[at(i, j, k)] = j > M - 3 ? MAT.trim : wash;
+}
+/** a dome's piece in this cell: a drum between two bands of trim, with windows round it where it's wide enough; the
+ * shell on it, of plaster or tile, in ribs; a finial */
+function dome(g: Grid, D: NonNullable<Read['dome']>) {
+  const r = D.r, drum = drumOf(r), high = r * 1.05, wide = r >= 1.4, ribs = wide ? 12 : 8, shell = wide ? MAT.tile : MAT.plaster, one = 1 / M;
+  for (let i = 0; i < M; i++) for (let k = 0; k < M; k++) {
+    const x = (i + 0.5) / M - 0.5 - D.x, z = (k + 0.5) / M - 0.5 - D.z, d = Math.hypot(x, z), rib = Math.cos(ribs * Math.atan2(z, x));
+    if (d > r + one) continue;
+    for (let j = 0; j < M; j++) {
+      const y = D.up + (j + 0.5) / M;
+      if (y < drum) {
+        const band = y < one || y > drum - one;
+        if (d > r + (band ? one * 0.6 : 0)) continue;
+        g[at(i, j, k)] = band ? MAT.trim : wide && d > r - one * 1.5 && rib > 0.35 ? (d > r - one * 0.5 ? MAT.air : MAT.glass) : MAT.plaster;
+      } else {
+        const t = (y - drum) / high, R = t < 1 ? r * 0.96 * Math.sqrt(1 - t * t) : -1;
+        if (d <= R) g[at(i, j, k)] = rib > 0.86 && R > 0.35 ? MAT.trim : shell;
+        else if (d < one * 1.3 && y < drum + high + 0.3) g[at(i, j, k)] = MAT.trim;
+      }
+    }
+  }
 }
 /** a balcony off the wall s: a slab three cubes out, a railing at its edge */
 function balcony(g: Grid, s: number) {

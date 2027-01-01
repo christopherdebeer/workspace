@@ -36,9 +36,9 @@ export function patch(readAt: (x: number, y: number, z: number) => Read, x: numb
     h1 = Math.imul(h1 ^ r.h1, 0x01000193) >>> 0;
     h2 = Math.imul((h2 ^ r.h2) + 0x9e3779b9, 0x85ebca77) >>> 0;
   }
-  // (or something of its own: a court's paving, water, a bed, a tree)
+  // (or something of its own: a court's paving, water, a bed, a tree, a dome over a roof)
   const own = reads[at(0, 0, 0)];
-  if (own.pool || own.bed || own.tree || (own.court >= 3 && own.level === 0 && y === 0)) any = true;
+  if (own.pool || own.bed || own.tree || own.dome || (own.court >= 3 && own.level === 0 && y === 0)) any = true;
   const floor = Math.max(0, Math.min(y, 3));
   return { reads, name: any ? `${floor}|${h1.toString(36)}.${h2.toString(36)}` : '', floor };
 }

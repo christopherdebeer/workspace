@@ -42,8 +42,32 @@ function arcade(): Cell[] {
   return dedupe(out);
 }
 
-/** a pier in the water, held out both ways; a stair up to it; stones about */
+const box = (out: Cell[], x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) out.push([x, y, z]); };
+
+/** a harbour: a quay along the back and an arm out either side, round a basin eleven across; houses on the quay, and a
+ * tall thin stack at the end of an arm */
 function harbour(): Cell[] {
+  const out: Cell[] = [];
+  box(out, 0, 0, 0, 0, 0, 7); box(out, 12, 12, 0, 0, 0, 7); box(out, 0, 12, 0, 0, 8, 10);
+  for (const [x0, x1, h] of [[0, 1, 2], [3, 5, 3], [7, 8, 2], [10, 12, 3]]) box(out, x0, x1, 1, h, 9, 10);
+  box(out, 0, 0, 1, 4, 0, 0);
+  return dedupe(out);
+}
+
+/** a hall: a room seven across under one roof, a way in at its front, and a thin tower at each front corner */
+function hall(): Cell[] {
+  const out: Cell[] = [], N = 6;
+  for (let y = 0; y < 3; y++) for (let x = 0; x <= N; x++) for (let z = 0; z <= N; z++) {
+    if (y < 2 && x && z && x < N && z < N) continue;
+    if (y < 2 && z === 0 && x === N / 2) continue;
+    out.push([x, y, z]);
+  }
+  for (const x of [-1, N + 1]) for (let y = 0; y < 6; y++) out.push([x, y, -1]);
+  return dedupe(out);
+}
+
+/** a pier held out both ways; a stair up to it; stones about */
+function pier(): Cell[] {
   const out: Cell[] = [];
   for (let y = 0; y < 3; y++) out.push([0, y, 0], [1, y, 0]);
   for (let x = -2; x <= 3; x++) out.push([x, 3, 0]);
@@ -53,15 +77,12 @@ function harbour(): Cell[] {
   return dedupe(out);
 }
 
-/** a house: walls three high with windows, a floor carried over a doorway, a parapet */
+/** a house: two ranges two across and two high, set in an L, and a low wall with a gate round the ground between */
 function house(): Cell[] {
-  const out: Cell[] = [], W = 5, D = 4;
-  for (let y = 0; y < 4; y++) for (let x = 0; x <= W; x++) for (let z = 0; z <= D; z++) {
-    const edge = x === 0 || x === W || z === 0 || z === D;
-    if (!edge && y < 3) continue;
-    if (z === 0 && x === 2 && y < 2) continue;
-    out.push([x, y, z]);
-  }
+  const out: Cell[] = [];
+  box(out, 0, 7, 0, 1, 5, 6); box(out, 0, 1, 0, 1, 0, 4);
+  for (let x = 2; x <= 7; x++) if (x !== 4) out.push([x, 0, 0]);
+  box(out, 7, 7, 0, 0, 1, 4);
   return dedupe(out);
 }
 
@@ -85,21 +106,20 @@ function stones(): Cell[] {
 }
 
 /** a village on a cliff over a harbour: two quay arms and a quay along the back round a basin of water; behind it rock
- * in three terraces, each four deep and higher than the last; on each, small masses two or three across, one to
- * three high, with gaps between. Nothing else is said: the rock, the houses' washes and roofs, their shutters and
+ * in three terraces, each four deep and higher than the last; on each, small masses two or three across, two to
+ * four high (higher than the terrace behind, so each has a top of its own), with gaps between. Nothing else is said: the rock, the houses' washes and roofs, their shutters and
  * balconies, the washing across the gaps, the water and the boats in it are what the stone round them makes of it */
 function cliff(): Cell[] {
   const out: Cell[] = [];
-  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) out.push([x, y, z]); };
   // (the quays: two arms and the back)
-  box(0, 1, 0, 0, 0, 8); box(12, 13, 0, 0, 0, 8); box(0, 13, 0, 0, 7, 8);
+  box(out, 0, 1, 0, 0, 0, 8); box(out, 12, 13, 0, 0, 0, 8); box(out, 0, 13, 0, 0, 7, 8);
   // (the rock, in three terraces, and a crag at the right rising over the harbour)
-  box(0, 13, 0, 2, 9, 12); box(0, 13, 0, 4, 13, 16); box(3, 13, 0, 6, 17, 20); box(10, 13, 0, 6, 9, 12);
+  box(out, 0, 13, 0, 2, 9, 12); box(out, 0, 13, 0, 4, 13, 16); box(out, 3, 13, 0, 6, 17, 20); box(out, 10, 13, 0, 6, 9, 12);
   // (on each terrace, at its back, the masses: [x0, x1, high])
-  const row = (z0: number, y0: number, masses: Array<[number, number, number]>) => { for (const [x0, x1, h] of masses) box(x0, x1, y0, y0 + h - 1, z0, z0 + 1); };
-  row(11, 3, [[0, 1, 2], [3, 5, 3], [7, 8, 2]]);
+  const row = (z0: number, y0: number, masses: Array<[number, number, number]>) => { for (const [x0, x1, h] of masses) box(out, x0, x1, y0, y0 + h - 1, z0, z0 + 1); };
+  row(11, 3, [[0, 1, 3], [3, 5, 4], [7, 8, 3]]);
   row(11, 7, [[11, 12, 2]]);
-  row(15, 5, [[1, 2, 2], [4, 6, 3], [8, 9, 2]]);
+  row(15, 5, [[1, 2, 3], [4, 6, 4], [8, 9, 3]]);
   row(19, 7, [[4, 5, 2], [8, 10, 3], [12, 13, 2]]);
   return dedupe(out);
 }
@@ -111,4 +131,4 @@ function dedupe(cells: Cell[]): Cell[] {
   return out.sort((a, b) => a[1] - b[1]);
 }
 
-export const DEMOS: Record<string, () => Cell[]> = { courtyard, castle, arcade, aqueduct, stones, house, harbour, cliff };
+export const DEMOS: Record<string, () => Cell[]> = { courtyard, castle, hall, arcade, aqueduct, stones, pier, house, harbour, cliff };

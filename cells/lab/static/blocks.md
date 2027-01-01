@@ -1,9 +1,10 @@
 # Blocks
 
-Stone blocks on a lattice, set with a finger. You set plain blocks and nothing else: no block has a
-part to play, and no form has a name. Every cell, stone or empty, is read from the cells round it
-as a few plain quantities. Two programs then fill it with small cubes, twelve a side, from its
-read and its neighbours' reads.
+Stone blocks on a lattice, set with a finger. You set plain blocks and nothing else. What they
+become is read from how they're put together. Most of it is settled a cell at a time: every cell,
+stone or empty, is read from the cells round it, and two programs fill it with small cubes, twelve
+a side, from its read and its neighbours' reads. A few things are settled for a whole mass: a
+house and its roof, rock, a dome, a harbour.
 
 What comes of that is a small diorama. Ring a patch of ground with walls and it becomes a court:
 - the court is paved;
@@ -12,10 +13,10 @@ What comes of that is a small diorama. Ring a patch of ground with walls and it 
 - windows look onto it;
 - a covered bay open to the court becomes a porch, with a door at its back framed in tile.
 
-Walls carry a cornice. Roofs have a parapet, and a dome where the roof is roof all round. Stacks
-taper into fluted columns, arches are cut under what has nothing beneath it, and ivy climbs where
-the surroundings say. Nothing in the code asks for a courtyard, a porch or a column. Where the
-quantities fall in between, you get something in between.
+A mass two or three across and at least two high is a house: one colour, under one tiled roof,
+whatever its plan. A flat roof at least four across over a room bears a dome. Walls carry a
+cornice, and roofs a parapet. Stacks taper into fluted columns, arches are cut under what has
+nothing beneath it, and ivy climbs here and there.
 
 Set one block and the shapes round it change. So do the shapes across any court it closes or
 opens. You see the change run out from your finger, ring by ring.
@@ -24,33 +25,38 @@ opens. You see the change run out from your finger, ring by ring.
 
 | | Touch | Mouse and keys |
 |---|---|---|
-| see where a block would go | touch: it shows already as it would be there, faint | hover |
-| set it | lift your finger | click |
+| see where a block would go | touch, and rest as long as you like: it shows there, faint | hover |
+| set it | lift your finger (or put a second one down, if you change your mind) | click |
 | lay a run | drag: a floor across the top you touched, a wall up the side | drag |
-| take a block | hold on it; drag on to take more | right-click |
-| take, for a while | `take` (it goes red), then touch or drag | X |
+| take blocks | `take` (it goes red), then touch or drag; `take` again to stop | right-click, or X |
 | step back | `undo`: a run is one step | ⌘Z / Ctrl-Z |
-| look around | two fingers turn and pinch; or drag the sky | right-drag (or shift-drag); the wheel |
-| start again | `begin again` | |
+| turn and tilt | drag anywhere off the slab | right-drag, or drag off the slab |
+| move and zoom | two fingers: drag, pinch, twist | shift-drag or middle-drag; the wheel |
+| see the whole build | `see all` | `see all` |
+| start again | `begin again` (undo brings it back) | |
+
+You build on the slab, or on a block. The slab grows as the build does. The view stays where you
+put it while you build. With two fingers, or the wheel, the ground under them stays under them.
 
 Each block clicks as you set it. The click is higher the higher the block is, brighter for a
-slender stone and deeper in a mass. The phone buzzes too. The build is kept on this device.
+slender stone and deeper in a mass. The phone buzzes too.
+
+The build is kept on this device with its last 200 steps, so `undo` still works after a reload.
+Each demo is kept apart, as you left it: opening one or changing it never touches your own build.
+In a demo, `begin again` puts it back as it came, and `my build` goes back to yours.
 
 ## What a cell reads
 
 A cell reads the cells two each way round it: 124 cells. An empty cell also looks along its own
-level, up to six cells each way. Nothing about a cell is stored: read the same arrangement again,
-anywhere, and you get the same cell.
+level, up to six cells each way. Nothing about a cell is stored: it's read again whenever what's
+round it changes.
 
 A stone cell reads:
 - **joins**: which of its faces meet stone;
-- **softness**: how little stone is round it;
 - **openness** of each face: open, sheltered (stone two cells out), or closed;
 - **load**: the stone resting on it, straight up, counted to two;
 - **support**: whether it stands on stone or on the ground. If it doesn't, which blocks round it
-  at its level do;
-- **thrust**: whether stone carried over nothing pushes on it from one side, low enough that it
-  can spread its foot the other way to the ground.
+  at its level do.
 
 An empty cell reads:
 - **joins**: which of its faces meet stone. Stone over it means it's covered;
@@ -64,19 +70,31 @@ An empty cell reads:
 
 Both read their surroundings turned to a canonical orientation: the least of the eight turns and
 mirrors about the vertical, compared cell by cell. That gives a **code**, which seeds whatever is
-chosen by chance (where ivy grows, the lilies, the blooms). Cells with the same surroundings,
-however turned, come out alike.
+chosen by chance (where ivy grows, the lilies, the blooms). So cells with the same surroundings,
+however turned, get the same ivy. A house's colour is the exception: it goes by where the house is.
 
-And where a mass's top is, and how broad:
-- **a house**: stone whose column ends within four blocks, at least two high, in a top two or
-  three cells across (narrow both ways, but wider than a single wall). Its wash is one of five
-  colours, chosen by the top's corner, so a house is one colour from its foot to its roof.
-- **rock**: stone four or more thick both ways along its level, with stone resting on it.
+## What's read for a whole mass
+
+A **top** is all the blocks at one height that touch along their sides, with nothing on them, at
+least two across. Each top is read once, whole (`tops.ts`), and each cell takes its piece of it:
+
+- **a house**: a top over the ground, mostly carried by stone under it, with no part of it, nor of
+  the stone it's part of, four across both ways. So 2 × 9 is a house, and so is an L or a cloister
+  two thick. It has one of five washes, chosen by its corner, for up to seven blocks down from its
+  top (or down to broader stone it stands on), and one roof.
+- **a dome**: one on a roof at least four across over a room, where the roof is widest, leaving the
+  edge a way round. It needs clear space over it, so a block set on the roof there takes its place.
+  The top of solid rock has none.
+
+And two more:
+
+- **rock**: a block with stone on it, in a square of stone four across both ways that stands on
+  stone or the ground all over. A wall one block thick is never rock, nor is its corner.
 - **a harbour**: on the ground, a basin walled three ways within ten cells, nine or more across
   between two facing walls. A court is never that wide.
 
-None of these is a name given to a block. A small tall mass with a narrow top reads as a house;
-a thick loaded one as rock.
+These are rules with edges: a roof three across is a house's, and one four across over a room has a
+dome. Nothing in between is drawn.
 
 ## What a stone cell becomes
 
@@ -123,17 +141,17 @@ a thick loaded one as rock.
 - **Beside stone:**
   - at the foot of a standing run, a plinth;
   - under the top of a wall above the ground, open to the sky, a cornice on dentils.
-- **Over a house's top:** a pitched roof of clay tile, rising from each eave at the same pitch.
-  It's hipped where the top is as long as it's wide, and gabled (the gable washed) where it's
-  longer. Now and then there's a chimney.
+- **Over a house's top:** its piece of one pitched roof of clay tile, as high as it is far in from
+  the nearest eave. A plain long house is gabled, the gable washed. Anything else is hipped, with a
+  valley in each inner corner. Against higher stone, the roof runs up to it. Now and then there's a
+  chimney.
 - **Hung off a house's wall, over nothing:** now and then a balcony, a slab three cubes out with a
   railing. Between two houses' facing walls, there's washing on a line in several colours.
 - **In a harbour:** open water right up to the walls, a plain stone kerb, and a rowing boat moored
   in each cell along a quay, bow to it.
-- **Over stone:**
-  - along a roof's open edges, a low parapet with a crest of dentils;
-  - over a roof that's roof all round, with nothing beside it, a dome: plaster or tile, by the
-    code, with a finial.
+- **Over stone:** along a roof's open edges, a low parapet with a crest of dentils.
+- **In a dome:** its piece of it. A wide one has a drum with windows all round and a tiled shell in
+  twelve ribs; a small one, a plaster shell in eight. Both have a finial.
 
 ## How it's made
 
@@ -149,7 +167,8 @@ whatever order it was built in.
 
 When you set a block:
 1. The block itself is shaped already; the faint preview made it.
-2. The cells round it are read again, and so are the cells across its court.
+2. The cells round it are read again, and so are the cells across its court, and all of any top it
+   changes (`Reads.changed` in `rules.ts`, `reach.ts`).
 3. Workers shape whatever is new, nearest first, and each new shape is put in as it arrives. The
    workers are this lab's own bundle, loaded again as workers.
 
@@ -178,8 +197,8 @@ from the ground.
 
 ## Presets
 
-- `?demo=`: a build to start from (it replaces what's kept). The builds are `courtyard`, `castle`,
-  `arcade`, `aqueduct`, `stones`, `house`, `harbour` and `cliff`. The `cliff` demo says only where
+- `?demo=`: a build to start from, kept apart from your own. The builds are `courtyard`, `castle`,
+  `hall`, `arcade`, `aqueduct`, `stones`, `pier`, `house`, `harbour` and `cliff`. The `cliff` demo says only where
 the stone goes: two quay arms and a back quay round a basin, rock in three terraces with a crag,
 and small masses on each terrace with gaps between. The village comes from the reads.
 - `?preview`: the courtyard, building itself a block at a time, turning. The lab's index uses it. With `built`, it is already standing, and left so: its picture for links is taken there.
@@ -193,7 +212,6 @@ and small masses on each terrace with gaps between. The village comes from the r
   - a stack tapers, and its foot steps out;
   - a run is drawn in less than a stone alone, and its end least;
   - an arch sees both its supports, and its underside is cut, edged in tile;
-  - a corner pier spreads both ways;
   - the same surroundings read alike, turned;
 - the courtyard:
   - its court meets walls four ways;
@@ -203,10 +221,24 @@ and small masses on each terrace with gaps between. The village comes from the r
 - every demo and a random scatter are closed and face out, face by face on the lattice of twelfths;
 - the same build in two orders gives the same shapes;
 - one block changes nothing further than a court's reach and the cells round it;
-- undo gives back what was there.
+- undo gives back what was there, after a reload too;
+- a demo changed leaves your own build alone.
 
-`node cells/lab/devtools/blocks-shot.mjs [outdir] [view,view…]` draws each demo and tries the hand
-in a browser: a tap sets, a drag lays a run, a hold takes, and undo puts it back.
+`node cells/lab/devtools/blocks-reading.test.mjs` checks what a build looks like, as it's drawn:
+- no rubble in a thin wall, or in the castle, the courtyard or a hall;
+- a house of any plan is one colour from foot to roof, and roofed all over without a step;
+- a roof over a room bears one dome, round and even; rock and a floor on the ground, none;
+- each demo holds what its name says;
+- after each of 180 random edits, every cell remembered is what a fresh look gives, and every shape
+  that changed is one the page was told to make again;
+- a reload draws all there is.
+
+`node cells/lab/devtools/blocks-hand.test.mjs` tries the hand in a browser with real touches: a
+finger resting takes nothing, the sky sets nothing, two fingers keep hold of the ground, the view
+keeps still, your own build is safe, and every button is at least 44 pixels each way.
+
+`node cells/lab/devtools/blocks-shot.mjs [outdir] [view,view…]` draws each demo in
+a browser.
 
 `node cells/lab/devtools/cliff-board.mjs blocks` draws the cliff demo from a pinned eye beside the
 target it's working toward (`devtools/targets/cliff-village.jpg`: a village stacked on a cliff over

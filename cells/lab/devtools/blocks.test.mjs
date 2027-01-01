@@ -1,6 +1,6 @@
 // Blocks' reads and shapes, on their own: what a block reads as from what's round it, and what that makes of it
 // (a stack tapers, its foot steps out; a run is drawn in less than a stone alone, its end least; an arch sees both its
-// supports and its underside is cut; a pier pushed from one side spreads its foot the other way); what an empty cell
+// supports and its underside is cut); what an empty cell
 // reads as (a court, its water, beds, trees) and what grows there; blocks with the same surroundings, however turned,
 // read alike; the mesh of a build closed (no crack where two cells' meshes meet), facing out; the same build the same
 // whatever the order it was built in; one block changing nothing further than a court reaches; and what a shape costs.
@@ -8,22 +8,16 @@
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 const lab = new URL('../client/blocks/', import.meta.url).pathname;
-const out = await build({ stdin: { contents: `export * from './world'; export * from './rules'; export * from './shape'; export * from './voxels'; export * from './demos';`, resolveDir: lab, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const out = await build({ stdin: { contents: `export * from './world'; export * from './rules'; export * from './shape'; export * from './voxels'; export * from './demos'; export * from './reach'; export * from './kept';`, resolveDir: lab, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const g = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
-const { World, key, unkey, Reads, thinning, patch, cellMesh, cubesOf, cacheStats, clearShapes, VERTEX, DEMOS, COURT, M, MAT } = g;
+const { World, key, unkey, Reads, thinning, patch, cellMesh, cubesOf, cacheStats, clearShapes, VERTEX, DEMOS, COURT, M, MAT, drawnOf, pack, unpack, load, keepWorld } = g;
 
 const worldOf = (cells) => { const w = new World(); for (const c of cells) w.cells.add(key(...c)); return w; };
 const readsOf = (w) => new Reads((x, y, z) => w.has(x, y, z));
-/** every cell's patch name and mesh (cells within one of a block, and the ground and what grows on it within a court
- * of one) */
+/** the patch name and mesh of every cell that's drawn */
 function shapes(w, R = readsOf(w)) {
   const m = new Map();
-  const add = (p, q, r) => { if (q < 0) return; const kk = key(p, q, r); if (m.has(kk)) return; const P = patch((i, j, l) => R.at(i, j, l), p, q, r); m.set(kk, { name: P.name, mesh: cellMesh(P) }); };
-  for (const k of w.cells) {
-    const [x, y, z] = unkey(k);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) add(x + a, y + b, z + c);
-    if (y === 0) for (let a = -COURT; a <= COURT; a++) for (let c = -COURT; c <= COURT; c++) for (let b = 0; b <= 2; b++) add(x + a, b, z + c);
-  }
+  for (const k of drawnOf(w, R)) { const P = patch((i, j, l) => R.at(i, j, l), ...unkey(k)); m.set(k, { name: P.name, mesh: cellMesh(P) }); }
   return m;
 }
 /** a cell's small cubes, and how many of them are of a stuff, or filled, in a row */
@@ -83,10 +77,7 @@ function closure(m) {
   assert.ok(!span.standing && span.under & (1 << ((-1 + 2) * 5 + 2)) && span.under & (1 << ((1 + 2) * 5 + 2)), 'a span sees both supports');
   const ga = cubes(Ra, 1, 2, 0);
   assert.ok(row(ga, 0) < row(ga, M - 1) && has(ga, MAT.tile), 'its underside is cut in an arch, its edge in tile');
-  // (a pier pushed from one side spreads its foot the other way; pushed from both, neither)
   const Rr = readsOf(worldOf(DEMOS.arcade()));
-  assert.deepEqual(Rr.at(0, 0, 0).thrust, [0, 3, 0, 3], 'the corner pier is pushed inward both ways: it spreads outward both ways');
-  assert.equal(Rr.at(4, 0, 0).thrust[0] + Rr.at(4, 0, 0).thrust[1], 0, 'a pier between two arches: no spread along the run');
   // (the same surroundings, however turned, read alike, turned)
   const corners = [[0, 0, 0], [12, 0, 0], [12, 0, 4], [0, 0, 4]].map((c) => Rr.at(...c));
   assert.equal(new Set(corners.map((r) => r.code)).size, 1, 'the four corners of the arcade read alike');
@@ -134,14 +125,30 @@ for (const [name, cells] of [...Object.entries(DEMOS).map(([n, f]) => [n, f()]),
   const ma = shapes(a), mb = shapes(b);
   for (const [k, v] of ma) assert.equal(mb.get(k)?.name, v.name, 'same build, same shapes');
   const R = readsOf(a), before = shapes(a, R);
-  a.apply([key(5, 0, 3)]); R.changed(5, 0, 3);
+  a.apply([key(5, 0, 3)]); R.changed([key(5, 0, 3)]);
   const after = shapes(a, R);
   let far = 0, changed = 0;
-  for (const [k, v] of after) if (before.get(k)?.name !== v.name) { changed++; const [x, y, z] = unkey(k); far = Math.max(far, Math.abs(x - 5), Math.abs(y), Math.abs(z - 3)); }
+  for (const [k, v] of after) if ((before.get(k)?.name ?? '') !== v.name) { changed++; const [x, y, z] = unkey(k); far = Math.max(far, Math.abs(x - 5), Math.abs(y), Math.abs(z - 3)); }
   console.log(`one block in the court: ${changed} shapes change, the furthest ${far} cells off`);
   assert.ok(far <= COURT + 2, 'nothing further than a court and the cells round it changes');
   // (and undone, every shape is as it was)
-  a.undo(); R.changed(5, 0, 3);
+  a.undo(); R.changed([key(5, 0, 3)]);
   for (const [k, v] of shapes(a, R)) assert.equal(before.get(k)?.name, v.name, 'undone: as it was');
+}
+
+// ─── kept on the device: the build and its steps; each demo apart from your own ───
+{
+  const store = new Map(), S = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) };
+  const w = new World(); for (let x = 0; x < 6; x++) w.apply([key(x, 0, -2)]); w.clear(); keepWorld(S, null, w);
+  const back = load(S, null); assert.equal(back.cells.size, 0); back.undo(); assert.equal(back.cells.size, 6, 'begun again, and brought back after a reload');
+  for (let n = 0; n < 6; n++) back.undo(); assert.equal(back.cells.size, 0, 'and every step before it'); assert.equal(back.undo(), null);
+  const d = worldOf(DEMOS.house()); d.apply([key(3, 0, 3)]); keepWorld(S, 'house', d);
+  assert.equal(load(S, null).history.length, 7, 'a demo changed leaves your own alone'); assert.equal(load(S, 'house').cells.size, d.cells.size); assert.equal(load(S, 'hall'), null);
+  // (kept before steps were: read still; and nonsense is nothing kept)
+  store.clear(); store.set('blocks:v1', '[[0,0,0],[1,0,0],[1,1,0]]'); assert.equal(load(S, null).cells.size, 3, 'a build kept by the page before this one'); assert.equal(load(S, 'house'), null);
+  for (const s of ['', '{', '[]', 'null', '{"cells":"x"}', '7']) assert.equal(unpack(s), null); assert.equal(unpack('{"cells":[0,-1,0,1.5,0,0,2,0,2,9],"steps":3}').cells.size, 1);
+  const big = new World(); for (let n = 0; n < 500; n++) big.apply([key(n, 0, 0)]); big.clear(); const p = pack(big), u = unpack(p); assert.equal(u.history.length, 200, 'the latest steps'); u.undo(); assert.equal(u.cells.size, 500);
+  const huge = new World(); huge.apply(Array.from({ length: 30000 }, (_, n) => key(n % 200, 0, Math.floor(n / 200)))); huge.clear(); const v = unpack(pack(huge)); assert.equal(v.history.length, 1); v.undo(); assert.equal(v.cells.size, 30000, 'the last step always, however big');
+  console.log('kept ok');
 }
 console.log('blocks ok');
