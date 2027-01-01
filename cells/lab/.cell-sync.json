@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:4d4e7b0481311b861b54d59c5390c8022b8aa4338dc7c32f590235e2e784f690",
-  "syncedAt": "2027-01-01T15:09:11.790Z",
+  "treeVersion": "tree:db739051241f5e7fb3616fa8af068e4670e17c838fba3a4d7bbd45d9ff7d2f68",
+  "syncedAt": "2027-01-01T15:24:34.537Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:0982c1569f226c7f9e01e1e5509a7413b9228cace8416384d6606e47aa400b4a",
@@ -820,6 +820,11 @@
     "devtools/blocks-hand.test.mjs": "sha256:572a37ddd785b37c94cb4d890f18a91d827f21ed9ac4e9506e285405d485572f",
     "devtools/blocks-reading.test.mjs": "sha256:69f2266cd7114de2b2c1bbb167499ad2a5b9b5e01ad68e2d14abd82f1ba81755",
     "devtools/blocks-shot.mjs": "sha256:2f56a403c53583cb0dec2fc9c522844af756ea04ea40d3f1f69e3ab81b7ce711",
+    "devtools/blocks-study/kit.js": "sha256:90857596947a4297fdd988b63d50466329b9c35ee6ec2c3bbac7932977d5f163",
+    "devtools/blocks-study/live.js": "sha256:02d40df8035ef183198973d84b165080bd8bdbb0dbd1852565c01ecb885049d0",
+    "devtools/blocks-study/make.mjs": "sha256:2a6f8fec5b170f997819551fbb1b3c5089e3939f95f93be939f8c398546a7a16",
+    "devtools/blocks-study/shell.html": "sha256:04a66d82a58c490b571d58c4b6cb392b062ab2c23990000b4d7da7595f46702a",
+    "devtools/blocks-study/village.js": "sha256:aa6ef7ec93772cc3909c7d36003879046bb98165e8c6afa5499325586540bdb0",
     "devtools/blocks.test.mjs": "sha256:b4cc2dadfddd81cc5f23b15f0ec2cf0790da429e313dfa82a0141a422ef3ac16",
     "devtools/bricks.test.mjs": "sha256:74f19ad88b8cfe164d37ade543df1e118b53616b1939d6040da7a27e0eccb018",
     "devtools/check-flags.mjs": "sha256:9ba17ee00f7b1436a944f1a5b4df510c71958f15cf99d2b2a6318a9bace25d52",
