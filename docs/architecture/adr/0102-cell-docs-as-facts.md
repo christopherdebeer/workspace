@@ -37,9 +37,9 @@ What that costs, measured:
 
 ### The corpus
 
-Measured on the lab, the largest. `cells/lab/static/` holds 198 markdown files. Leaving out 15 generated picture
-lists (`views.md`) and one running log gives **182 documents, 2.5 MB, 1,494
-sections** at heading levels 1–3.
+Measured on the lab, the largest. `cells/lab/static/` holds 198 markdown files.
+Leaving out 15 generated picture lists (`views.md`) and one running log gives
+**182 documents, 2.5 MB, 1,494 sections** at heading levels 1–3.
 
 - Search embeds the first 8,000 characters of a fact (`MAX_EMBED_CHARS`). With
   one fact per file, over half of the lab's markdown would never be embedded.
@@ -61,9 +61,8 @@ A cell's markdown is captured because it is there. Nobody has to ask for it.
 (Owner direction, 2027-01-01. The first draft was opt-in.)
 
 An opt-in repeats the fault this ADR is about: notes missing, and nothing to say
-so. Nearly all of Drive's design reviews and performance notes sit at its source
-root, where nobody had thought to index them. They would have stayed invisible
-until someone did.
+so. Most of Drive's design reviews and performance notes sit at its source root. An
+opt-in would have left them invisible until someone remembered to list them.
 
 The defaults, over every `*.md` in the deployed tree:
 
