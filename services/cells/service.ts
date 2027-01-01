@@ -27,6 +27,7 @@ import type { DeployNote } from './registry';
 import { leafActOf, hasScope } from '../../platform/runtime/auth';
 import { buildCellTemplate, cellResourceName, cellStackName } from './cell-template';
 import { transpileCell, bundleFiles, bundleClientFiles } from './transpile';
+import type { LazyZipFileEntry } from './zip';
 import {
   uploadCode,
   uploadPackage,
@@ -2122,10 +2123,16 @@ async function loadDeploySource(
   record: CellRecord,
   env: ForgeEnv,
   treeVersion: string | undefined,
-): Promise<{ files: Record<string, string>; blobs: Record<string, Buffer>; published: PublishSource[] }> {
+): Promise<{ files: Record<string, string>; blobs: Record<string, () => Promise<Buffer>>; published: PublishSource[] }> {
   const files: Record<string, string> = {};
-  /** Bytes, kept out of `files` so nothing can hand them to a bundler. */
-  const blobs: Record<string, Buffer> = {};
+  /**
+   * The bytes that ship: `static/` only, and as a way to read them rather than the bytes,
+   * so the package upload can pass them through one at a time. Kept out of `files` so
+   * nothing can hand them to a bundler. Images elsewhere (a cell's `devtools/`) never
+   * ship and are not read at all.
+   */
+  const blobs: Record<string, () => Promise<Buffer>> = {};
+  const ships = (path: string): boolean => path.startsWith('static/');
   /** Files `publish.json` sends to the public namespace: never read here, copied server-side by the deploy. */
   const published: PublishSource[] = [];
   // THE CONTENT TYPE DECIDES, not the extension and not the caller. Anything
@@ -2134,10 +2141,6 @@ async function loadDeploySource(
   // `files` stays `Record<string, string>` deliberately — the bundler, the
   // types.json parse and the ssr.json parse all take strings, and widening
   // that type is how a Buffer would end up concatenated into a bundle.
-  const place = (path: string, body: Buffer, contentType: string): void => {
-    if (isTextType(contentType)) files[path] = body.toString('utf-8');
-    else blobs[path] = body;
-  };
   if (treeVersion) {
     const store = new TreeStore(env.codeBucket, record.cellId);
     const snap = await store.loadSnapshot(treeVersion);
@@ -2149,9 +2152,13 @@ async function loadDeploySource(
         published.push({ path: f.path, version: f.version, fromKey: blobKey(record.cellId, f.version), contentType: f.contentType });
         return;
       }
-      const body = await store.readBlob(f.version);
-      if (!body) throw new Error(`snapshot ${treeVersion} is missing the blob for ${f.path} (${f.version})`);
-      place(f.path, body, f.contentType);
+      const read = async (): Promise<Buffer> => {
+        const body = await store.readBlob(f.version);
+        if (!body) throw new Error(`snapshot ${treeVersion} is missing the blob for ${f.path} (${f.version})`);
+        return body;
+      };
+      if (isTextType(f.contentType)) files[f.path] = (await read()).toString('utf-8');
+      else if (ships(f.path)) blobs[f.path] = read;
     });
     return { files, blobs, published };
   }
@@ -2169,7 +2176,8 @@ async function loadDeploySource(
     }
     const raw = await getObjectRaw(env.codeBucket, o.key);
     if (raw === null) continue;
-    place(rel, raw.body, raw.contentType);
+    if (isTextType(raw.contentType)) files[rel] = raw.body.toString('utf-8');
+    else if (ships(rel)) blobs[rel] = async () => raw.body;
   }
   return { files, blobs, published };
 }
@@ -2201,7 +2209,7 @@ async function deployCell(record: CellRecord, env: ForgeEnv, ctx: ServiceContext
   } catch (err) {
     throw new Error(`Cell source failed to bundle: ${(err as Error).message}`);
   }
-  const pkg: Array<{ name: string; content: string | Buffer }> = [{ name: 'index.js', content: js }];
+  const pkg: LazyZipFileEntry[] = [{ name: 'index.js', content: js }];
 
   // The tier-2 mirror of home's `clientEntry`: a `client/` entry in the src
   // tree browser-bundles to `app.js` (declared deps become esm.sh externals);
@@ -2217,10 +2225,10 @@ async function deployCell(record: CellRecord, env: ForgeEnv, ctx: ServiceContext
   }
   // `static/` ships verbatim — text as text, bytes as bytes. The blob half is
   // what makes an icon, a font or a sound possible at all: it goes into the
-  // package as a Buffer and `zipStore` writes it without a decode, so what the
+  // package as bytes and `zipStream` writes it without a decode, so what the
   // cell's handler reads off /var/task is byte-for-byte what was written.
   const staticText = Object.keys(files).filter((f) => f.startsWith('static/'));
-  const staticBlobs = Object.keys(blobs).filter((f) => f.startsWith('static/'));
+  const staticBlobs = Object.keys(blobs).sort();
   for (const f of staticText) pkg.push({ name: f, content: files[f] });
   for (const f of staticBlobs) pkg.push({ name: f, content: blobs[f] });
   const staticFiles = [...staticText, ...staticBlobs];

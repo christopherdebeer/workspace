@@ -218,7 +218,7 @@ export function buildCellTemplate(p: CellTemplateParams): Record<string, unknown
         DependsOn: 'CellRole',
         Properties: {
           FunctionName: name,
-          Runtime: 'nodejs20.x',
+          Runtime: 'nodejs24.x',
           Handler: 'index.handler',
           Role: { 'Fn::GetAtt': ['CellRole', 'Arn'] },
           Code: { S3Bucket: p.codeBucket, S3Key: p.codeKey },

@@ -59,6 +59,7 @@ function memoryS3(): { store: Map<string, string | Buffer>; etags: Map<string, s
   const heads = new Map<string, { CacheControl?: string; Metadata: Record<string, string> }>();
   const copies: string[] = [];
   const etags = new Map<string, string>();
+  const uploads = new Map<string, { key: string; parts: Map<number, Buffer> }>();
   let generation = 0;
   const preconditionFailed = (): Error => {
     const e = new Error('At least one of the pre-conditions you specified did not hold') as Error & { code: string; statusCode: number };
@@ -127,6 +128,25 @@ function memoryS3(): { store: Map<string, string | Buffer>; etags: Map<string, s
         return {};
       },
     }),
+    // Multipart, as S3 does it: nothing exists at the key until the upload completes.
+    uploads,
+    createMultipartUpload: ({ Bucket, Key }: { Bucket: string; Key: string }) => ({
+      promise: async () => { const UploadId = `u${++generation}`; uploads.set(UploadId, { key: `${Bucket}/${Key}`, parts: new Map() }); return { UploadId }; },
+    }),
+    uploadPart: ({ UploadId, PartNumber, Body }: { UploadId: string; PartNumber: number; Body: Buffer }) => ({
+      promise: async () => { uploads.get(UploadId)!.parts.set(PartNumber, Body); return { ETag: `"p${PartNumber}"` }; },
+    }),
+    completeMultipartUpload: ({ UploadId, MultipartUpload }: { UploadId: string; MultipartUpload: { Parts: Array<{ ETag: string; PartNumber: number }> } }) => ({
+      promise: async () => {
+        const u = uploads.get(UploadId)!;
+        const bodies = MultipartUpload.Parts.map((p) => u.parts.get(p.PartNumber)!);
+        if (bodies.slice(0, -1).some((b) => b.length < 5 * 1024 * 1024)) throw new Error('EntityTooSmall');
+        store.set(u.key, Buffer.concat(bodies));
+        uploads.delete(UploadId);
+        return {};
+      },
+    }),
+    abortMultipartUpload: ({ UploadId }: { UploadId: string }) => ({ promise: async () => { uploads.delete(UploadId); return {}; } }),
     headObject: ({ Bucket, Key }: { Bucket: string; Key: string }) => ({
       promise: async () => {
         const k = `${Bucket}/${Key}`;
@@ -283,6 +303,42 @@ describe('forge: cell common layer (S3 files + data)', () => {
     expect(zip.includes(png)).toBe(true);
     // The inflation is the signature of the old bug: assert it did NOT happen.
     expect(zip.includes(Buffer.from(png.toString('utf8'), 'utf8'))).toBe(false);
+  });
+
+  it('a package too big for one part is streamed, whole and in order, without reading what never ships', async () => {
+    const cellId = await makeCell('alice');
+    const put = (path: string, b: Buffer) => call('alice', 'writeFile', { cellId, path, content: b.toString('base64'), encoding: 'base64' });
+    const media = [0, 1, 2].map((i) => Buffer.alloc(9 * 1024 * 1024, 0x80 + i));
+    for (const [i, b] of media.entries()) await put(`static/m${i}.png`, b);
+    await put('devtools/shot.png', Buffer.from([0x89, 0xff, 0x01]));
+    const reads: string[] = [];
+    const get = s3mem.getObject;
+    s3mem.getObject = (p) => { reads.push(p.Key); return get(p); };
+
+    const deploy = await deployAndRun('alice', cellId);
+    expect(deploy.phase).toBe('DEPLOYED');
+    const zip = s3mem.store.get(`code-bucket/cells/${cellId}/build/${deploy.version}.zip`) as Buffer;
+    expect(zip.length).toBeGreaterThan(27 * 1024 * 1024);
+    for (const b of media) expect(zip.includes(b)).toBe(true);
+    expect(zip.readUInt16LE(zip.length - 12)).toBe(4); // index.js + three images, no devtools/
+    expect(s3mem.uploads.size).toBe(0);
+    const shot = s3mem.store.get(`code-bucket/cells/${cellId}/src/devtools/shot.png`) as Buffer;
+    const shotBlob = [...s3mem.store].filter(([k, v]) => k.includes('/blobs/') && Buffer.isBuffer(v) && v.equals(shot)).map(([k]) => k);
+    expect(shotBlob).toHaveLength(1);
+    expect(reads).not.toContain(shotBlob[0].slice('code-bucket/'.length));
+  });
+
+  it('a package that fails part-way leaves no upload behind and the cell on its old build', async () => {
+    const cellId = await makeCell('alice');
+    for (const i of [0, 1, 2]) {
+      await call('alice', 'writeFile', { cellId, path: `static/m${i}.png`, content: Buffer.alloc(9 * 1024 * 1024, 0x80 + i).toString('base64'), encoding: 'base64' });
+    }
+    const part = s3mem.uploadPart;
+    s3mem.uploadPart = (p) => (p.PartNumber === 2 ? { promise: async () => { throw new Error('SlowDown'); } } : part(p));
+    const deploy = await deployAndRun('alice', cellId);
+    expect(deploy).toMatchObject({ phase: 'FAILED', error: expect.stringContaining('SlowDown') });
+    expect(s3mem.uploads.size).toBe(0);
+    expect(updateCodeCalls).toHaveLength(0);
   });
 
   it('refuses content that is not the base64 it claims to be', async () => {

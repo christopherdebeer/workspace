@@ -10,7 +10,7 @@
  * `describeTools` advertises the create scope for the gateway to enforce.
  */
 import { handler as forge, redactLogLine, deployChangesOf, deployNoteOf } from '../services/cells/service';
-import { crc32, zipStore } from '../services/cells/zip';
+import { crc32, zipStore, zipStream } from '../services/cells/zip';
 import { buildCellTemplate, cellResourceName } from '../services/cells/cell-template';
 import { createRegistry, __setDocumentClient, CellRecord } from '../services/cells/registry';
 import { __setEsbuild } from '../services/cells/transpile';
@@ -171,6 +171,20 @@ describe('cells: zip framing', () => {
   it('crc32 matches the known IEEE vector for "123456789"', () => {
     expect(crc32(Buffer.from('123456789'))).toBe(0xcbf43926);
   });
+  it('zipStream writes the same bytes as zipStore, holding only a window of files', async () => {
+    const files = Array.from({ length: 50 }, (_, i) => ({ name: `static/é${i}.bin`, content: Buffer.alloc(i * 7, i) }));
+    let open = 0;
+    let most = 0;
+    const lazy = files.map((f) => ({
+      name: f.name,
+      content: async () => { most = Math.max(most, ++open); await new Promise((r) => setImmediate(r)); open--; return f.content; },
+    }));
+    const out: Buffer[] = [];
+    for await (const c of zipStream([{ name: 'index.js', content: 'x=1' }, ...lazy], 4)) out.push(c);
+    expect(Buffer.concat(out).equals(zipStore([{ name: 'index.js', content: 'x=1' }, ...files]))).toBe(true);
+    expect(most).toBeLessThanOrEqual(4);
+  });
+
   it('zipStore frames a local header + EOCD signature', () => {
     const zip = zipStore([{ name: 'index.js', content: 'exports.x=1' }]);
     expect(zip.readUInt32LE(0)).toBe(0x04034b50);
