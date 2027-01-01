@@ -9,6 +9,7 @@
  */
 import { defineService } from '../../platform/runtime';
 import { workspaceHttpGuard } from './http-guard';
+import { CELL_DOCS_EVENT, createCellDocsHandler } from './cell-docs';
 import { createWorkspaceCommands, createSubstrateWriteHandler, createTendHandler, createMachineTickHandler, createCellLifecycleHandler, createDataFileMirrorHandler,
   createMailReceivedHandler, createFactReactionHandler, createReindexHandler, createCapabilityTouchHandler, dynamoDeps } from './handlers';
 
@@ -31,6 +32,8 @@ export const handler = defineService({
       'workspace.grant.resolved',
       // The async, chunked reindex chains continuation events to itself (ADR-0030/0031).
       'workspace.reindex.requested',
+      // ADR-0102: a deploy asks for its docs to be indexed; a pass asks for the next.
+      CELL_DOCS_EVENT,
     ],
     // The organ-to-reef write path: dynamic cells emit substrate.write.requested
     // (source IAM-pinned to cell-<id>); the workspace applies it as a fact in
@@ -52,6 +55,8 @@ export const handler = defineService({
       'cell.deployed': createCellLifecycleHandler(dynamoDeps),
       'cell.files.changed': createCellLifecycleHandler(dynamoDeps),
       'cell.delete.requested': createCellLifecycleHandler(dynamoDeps),
+      // ADR-0102: the cell's markdown as facts, one bounded pass per event.
+      [CELL_DOCS_EVENT]: createCellDocsHandler(dynamoDeps),
       // ADR-0027 Inc 2: a cell data blob mirrors into a `file` fact in the uploader's slice.
       'cell.data.changed': createDataFileMirrorHandler(dynamoDeps),
       // ADR-0101: inbound mail (source pinned to `mail`) → `email` fact in the owner's slice.

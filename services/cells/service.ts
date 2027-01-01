@@ -2025,6 +2025,42 @@ async function readFiles(input: ReadFilesInput, ctx: ServiceContext): Promise<un
   return { cellId: record.cellId, files: out, budget, used: budget - Math.max(0, remaining) };
 }
 
+interface SourceDocsInput extends CellRef {
+  treeVersion: string;
+  /** Read these; omitted, list every document. */
+  paths?: string[];
+}
+
+/** The one ignore rule, shared with the script that fills src/ (pure, no I/O). */
+const { isIgnored: isSyncIgnored } = require('../../scripts/cell-sync-plan.cjs') as { isIgnored: (path: string) => boolean };
+/** A Lambda response holds 6 MB; nothing a person wrote comes near this. */
+const SOURCE_DOC_MAX_CHARS = 1_000_000;
+
+/**
+ * The markdown in an exact source tree (ADR-0102, internal: the workspace's docs
+ * projector calls it as the owner). Reads the SNAPSHOT: `readFiles` reads live src/,
+ * which may have moved on since the deploy being indexed. `docs: null` means that
+ * tree was never snapshotted (a deploy from before pinning).
+ */
+async function sourceDocs(input: SourceDocsInput, ctx: ServiceContext): Promise<unknown> {
+  const user = requireUser(ctx.identity);
+  if (!isTreeVersion(input?.treeVersion)) throw new Error('treeVersion is required');
+  const { record, bucket } = await resolveAuthorized(input, user, 'source');
+  const store = new TreeStore(bucket, record.cellId);
+  const snap = await store.loadSnapshot(input.treeVersion);
+  if (!snap) return { docs: null };
+  const docs = snap.files.filter((f) => /\.md$/i.test(f.path) && !isSyncIgnored(f.path));
+  if (!input.paths) return { docs: docs.map(({ path, version, bytes }) => ({ path, version, bytes })) };
+  const ask = new Set(input.paths);
+  return {
+    docs: await mapLimit(docs.filter((f) => ask.has(f.path)), 8, async (f) => {
+      const text = (await store.readVersion(f.path, f.version)).toString('utf-8');
+      const truncated = text.length > SOURCE_DOC_MAX_CHARS;
+      return { path: f.path, version: f.version, content: truncated ? text.slice(0, SOURCE_DOC_MAX_CHARS) : text, ...(truncated ? { truncated } : {}) };
+    }),
+  };
+}
+
 /** Bundle the cell's src/ tree and point its Lambda at the new code (deploy-on-update). */
 /** Client entry conventions, in priority order (the tier-2 `clientEntry`). */
 const CLIENT_ENTRIES = ['client/main.tsx', 'client/main.ts', 'client/index.tsx', 'client/index.ts'];
@@ -3794,6 +3830,7 @@ const commands: Record<string, RegisteredCommand> = {
   describeCellTools: describeCellTools as RegisteredCommand,
   callCellTool: callCellTool as RegisteredCommand,
   describeTypes: describeTypes as RegisteredCommand,
+  sourceDocs: sourceDocs as RegisteredCommand,
   contracts: cellContracts as RegisteredCommand,
   platformLogs: platformLogs as RegisteredCommand,
 };

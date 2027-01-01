@@ -28,6 +28,13 @@ describe('degeneracyOf — one source wearing more than one namespace', () => {
     expect(degeneracyOf('decompose-run/docs/x/40', 'file/docs/x.md')).toBe('contains');
   });
 
+  it('knows the sections of a cell document by its path, not by a number (ADR-0102)', () => {
+    const doc = 'file/cells/lab-1/src/static/simcap/standing.md';
+    expect(degeneracyOf(`${doc}/results`, `${doc}/what-next`)).toBe('same-source');
+    expect(degeneracyOf(`${doc}/results/2`, doc)).toBe('same-source');
+    expect(degeneracyOf(`${doc}/results`, 'file/cells/lab-1/src/static/simcap/plan.md/results')).toBeUndefined();
+  });
+
   it('does not collapse genuinely distinct facts', () => {
     // Distinct sources — the whole point of the predicate is that it stays narrow.
     expect(degeneracyOf('doc-block:docs/x/3', 'doc-block:docs/y/3')).toBeUndefined();

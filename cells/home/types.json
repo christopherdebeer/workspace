@@ -230,6 +230,96 @@
       }
     },
     {
+      "type": "cell-doc",
+      "icon": "📓",
+      "label": "value.title",
+      "manager": "@c15r/home",
+      "note": "A markdown file in a cell's deployed source, as an index entry (ADR-0102): what it is called, what it says in a line, its headings. Keyed `file/cells/<cellId>/src/<path>`. The cell is the source: a deploy rewrites this, so edit the file there (cells.readFile reads it whole). Its text is in the `cell-doc-section` facts under `<this key>/`.",
+      "schema": {
+        "title": "string — the document's first heading, led by its folder when that names the subject",
+        "summary": "string — one line from its summary or result section, else its opening",
+        "outline": "string — its headings",
+        "path": "string — path in the cell's source",
+        "cell": "ref — the cell's fact",
+        "contentVersion": "string — sha256 of the deployed file",
+        "deploy": "string — the deploy it was last projected from",
+        "bytes": "number",
+        "references": "ref[] — captured documents it links to",
+        "sections": "array — {slug, heading, sha, body} of each section written, for the next diff"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "cell",
+          "type": "ref",
+          "rel": "partOf",
+          "required": true
+        },
+        {
+          "name": "references",
+          "type": "ref",
+          "rel": "references",
+          "list": true,
+          "required": false
+        }
+      ],
+      "handlers": {
+        "render": [
+          {
+            "hint": "fields"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cell-doc-section",
+      "icon": "🔖",
+      "label": "value.title",
+      "manager": "@c15r/home",
+      "note": "One section of a cell's markdown (ADR-0102), keyed by its heading: `<cell-doc key>/<slug>`, with `/2`, `/3` for the continuations of a long one. `title` carries the document and the headings above it. Read-only: a deploy writes it from the cell. To keep a conclusion, write a claim that points here.",
+      "schema": {
+        "title": "string — document › heading › heading",
+        "content": "string — the section's markdown, as written (chart data reduced to its caption)",
+        "doc": "ref — its document",
+        "slug": "string",
+        "sha": "string"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "doc",
+          "type": "ref",
+          "rel": "partOf",
+          "required": true
+        }
+      ],
+      "handlers": {
+        "render": [
+          {
+            "hint": "markdown"
+          }
+        ]
+      }
+    },
+    {
       "type": "email",
       "icon": "✉️",
       "label": "value.subject",

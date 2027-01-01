@@ -310,6 +310,25 @@ describe('forge: cell common layer (S3 files + data)', () => {
     expect(read.result!.content).toBe(src);
   });
 
+  it('sourceDocs lists and reads the markdown of the DEPLOYED tree, not the working one (ADR-0102)', async () => {
+    const cellId = await makeCell('alice');
+    for (const [path, content] of [['static/note.md', '# As deployed\n'], ['native/vendored.md', '# no'], ['.hidden/x.md', '# no']]) {
+      await call('alice', 'writeFile', { cellId, path, content });
+    }
+    const { treeVersion } = (await call<{ treeVersion: string }>('alice', 'snapshot', { cellId })).result!;
+    await call('alice', 'writeFile', { cellId, path: 'static/note.md', content: '# Edited since\n' });
+    await call('alice', 'writeFile', { cellId, path: 'static/later.md', content: '# Later\n' });
+
+    type Docs = { docs: Array<{ path: string; version: string; content?: string }> | null };
+    const listing = (await call<Docs>('alice', 'sourceDocs', { cellId, treeVersion })).result!;
+    expect(listing.docs!.map((d) => d.path)).toEqual(['static/note.md']);
+    const read = (await call<Docs>('alice', 'sourceDocs', { cellId, treeVersion, paths: ['static/note.md'] })).result!;
+    expect(read.docs).toEqual([{ path: 'static/note.md', version: listing.docs![0].version, content: '# As deployed\n' }]);
+
+    expect((await call<Docs>('alice', 'sourceDocs', { cellId, treeVersion: `tree:${'0'.repeat(64)}` })).result!.docs).toBeNull();
+    expect((await call('mallory', 'sourceDocs', { cellId, treeVersion })).ok).toBe(false);
+  });
+
   it('rejects path traversal', async () => {
     const cellId = await makeCell('alice');
     const res = await call('alice', 'writeFile', { cellId, path: '../escape.ts', content: 'x' });

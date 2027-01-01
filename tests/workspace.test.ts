@@ -1643,6 +1643,17 @@ describe('cell lifecycle projection (the platform reflected in the substrate)', 
     });
   });
 
+  it('asks for the docs to be indexed once the pointer says what is live (ADR-0102)', async () => {
+    const { ctx, emitted } = ctxFor(null);
+    const bus = { ...(ctx as unknown as Record<string, unknown>), identity: { scopes: [] } } as unknown as ServiceContext;
+    const detail = { cellId: 'docs-abc', owner: 'alice', name: 'docs', version: '1', treeVersion: 'tree:1' };
+    await handler(detail, bus, { source: 'cells', detailType: 'cell.deployed' });
+    await handler({ ...detail, paths: ['a.md'], op: 'write' }, bus, { source: 'cells', detailType: 'cell.files.changed' });
+    expect(emitted.filter((e) => e.type === 'workspace.celldocs.requested')).toEqual([
+      { type: 'workspace.celldocs.requested', payload: { cellId: 'docs-abc', owner: 'alice' } },
+    ]);
+  });
+
   it('tracks file mutations as a dirty manifest until the next deploy', async () => {
     await event('cell.files.changed', { cellId: 'notes-abc', owner: 'alice', name: 'notes', op: 'write', paths: ['lib/util.ts'] });
     let value = (await cmds.peek({ key: 'cells/notes-abc' }, ctxFor('alice').ctx))?.value as { files: string[]; dirty: boolean };

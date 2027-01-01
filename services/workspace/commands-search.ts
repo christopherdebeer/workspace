@@ -211,6 +211,10 @@ export interface SuggestionEntry extends SuggestionCandidate {
  *  (`docs/x/4` → `docs/x`). Conservative on `/`-namespaces (only extensions and
  *  numeric tails are stripped) so `goal/123` and `note/123` stay distinct.
  *
+ *  A key nested under a markdown FILE is a section of it (ADR-0102:
+ *  `file/cells/x/src/a.md/results`). Its tail is a heading, not a number, so it
+ *  comes off with the extension.
+ *
  *  Colon namespaces STACK, and only one used to come off. A fact projected
  *  twice wears both — `el:blk:mq9nt1ig` beside its own `blk:mq9nt1ig` — and
  *  reduced to `blk:mq9nt1ig` vs `mq9nt1ig`, which do not match, so the pair read
@@ -222,6 +226,7 @@ function keyBase(key: string): string {
   return key
     .toLowerCase()
     .replace(/^([a-z][\w.-]*:)+/, '')
+    .replace(/\.md\/.*$/, '')
     .replace(/\.[a-z0-9]{1,8}$/, '')
     .replace(/(\/\d+)+$/, '');
 }
