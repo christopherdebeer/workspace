@@ -240,6 +240,11 @@ export class PlatformStack extends cdk.Stack {
       // 120s with a time budget in the handler: at 60s, large batches timed out
       // on every retry and were dropped unindexed (2026-12-14).
       timeout: cdk.Duration.seconds(120),
+      // Scheduled map refreshes are async invokes, which Lambda retries twice by
+      // default, timeouts included: each failing refresh ran (and read) three
+      // times over. What a failed refresh didn't finish stays queued for the next
+      // one. (Stream batches have their own retries, set on the event source.)
+      retryAttempts: 0,
       logRetention: logs.RetentionDays.ONE_WEEK,
       // Plus SUBSTRATE_TABLE so the indexer can write inferred similarTo edges (ADR-0031).
       environment: { ...vectorEnv, SUBSTRATE_TABLE: substrate.table.tableName },
@@ -837,6 +842,32 @@ export class PlatformStack extends cdk.Stack {
         }),
       );
     }
+    // Slow failures the 5-minute alarms above can't see (2027-01-01 cost review):
+    // the map refresh failed on every run for two weeks, mostly below five errors
+    // in any five minutes, and was found on the bill.
+    notify(
+      new cloudwatch.Alarm(this, 'VectorIndexerRepeatErrorsAlarm', {
+        alarmDescription: 'The vector indexer failed in 3 or more of the last 6 hours. Something fails on every run; read it with platform.logs.',
+        metric: vectorIndexer.metricErrors({ period: cdk.Duration.hours(1), statistic: 'Sum' }),
+        threshold: 1,
+        evaluationPeriods: 6,
+        datapointsToAlarm: 3,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      }),
+    );
+    // Idle hours read almost nothing. A whole-partition read is ~3,600 units, so
+    // this is over a thousand of them in a day: a scan on a hot path.
+    notify(
+      new cloudwatch.Alarm(this, 'SubstrateReadsAlarm', {
+        alarmDescription: 'The substrate table used 4 million+ read units in a day (about $0.50). Likely a whole-partition read on a hot path; see docs/cost-review-2027-01.md.',
+        metric: substrate.table.metricConsumedReadCapacityUnits({ period: cdk.Duration.days(1), statistic: 'Sum' }),
+        threshold: 4_000_000,
+        evaluationPeriods: 1,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      }),
+    );
     new cdk.CfnOutput(this, 'PlatformAlarmTopic', { value: alarmTopic.topicArn });
 
     const router = new ServiceRouter(this, 'Router', {
