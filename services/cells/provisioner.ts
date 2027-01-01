@@ -7,7 +7,7 @@
  * injectable so the control-plane logic is unit-testable without AWS.
  */
 import type { CloudFormation, S3, Lambda, CloudWatchLogs } from 'aws-sdk';
-import { zipStore } from './zip';
+import { zipStore, zipStream, type LazyZipFileEntry } from './zip';
 
 let cfnClient: CloudFormation | undefined;
 let s3Client: S3 | undefined;
@@ -70,15 +70,55 @@ export interface UploadPackageParams {
    * A Buffer entry ships verbatim — that is how a `static/` icon, font or sound
    * reaches /var/task intact rather than as UTF-8 replacement characters.
    */
-  files: Array<{ name: string; content: string | Buffer }>;
+  files: LazyZipFileEntry[];
 }
 
-/** Upload a multi-file deployment package (the tier-2 mirror of home's asset). */
+/** Bytes gathered before a part is sent. S3's floor is 5 MB for all but the last. */
+const UPLOAD_PART_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Upload a multi-file deployment package (the tier-2 mirror of home's asset).
+ *
+ * STREAMED, because the package must not have to fit in memory. Building it whole
+ * held every static file twice (the bytes, then the archive made of them): the lab,
+ * at 220 MB of static/, ran the function out of memory at 1 GB and again at 2 GB.
+ * A package smaller than one part is a plain PUT.
+ */
 export async function uploadPackage(p: UploadPackageParams): Promise<void> {
-  const body = zipStore(p.files);
-  await s3()
-    .putObject({ Bucket: p.bucket, Key: p.key, Body: body, ContentType: 'application/zip' })
-    .promise();
+  const at = { Bucket: p.bucket, Key: p.key };
+  const parts: Array<{ ETag?: string; PartNumber: number }> = [];
+  let uploadId: string | undefined;
+  let pending: Buffer[] = [];
+  let size = 0;
+  const sendPart = async (): Promise<void> => {
+    if (!uploadId) {
+      uploadId = (await s3().createMultipartUpload({ ...at, ContentType: 'application/zip' }).promise()).UploadId;
+      if (!uploadId) throw new Error('S3 did not start the package upload');
+    }
+    const Body = Buffer.concat(pending);
+    pending = [];
+    size = 0;
+    const PartNumber = parts.length + 1;
+    const { ETag } = await s3().uploadPart({ ...at, UploadId: uploadId, PartNumber, Body }).promise();
+    parts.push({ ETag, PartNumber });
+  };
+  try {
+    for await (const chunk of zipStream(p.files)) {
+      pending.push(chunk);
+      size += chunk.length;
+      if (size >= UPLOAD_PART_BYTES) await sendPart();
+    }
+    if (!uploadId) {
+      await s3().putObject({ ...at, Body: Buffer.concat(pending), ContentType: 'application/zip' }).promise();
+      return;
+    }
+    if (size) await sendPart();
+    await s3().completeMultipartUpload({ ...at, UploadId: uploadId, MultipartUpload: { Parts: parts } }).promise();
+  } catch (err) {
+    // Parts of an abandoned upload are stored, and billed, until it is aborted.
+    if (uploadId) await s3().abortMultipartUpload({ ...at, UploadId: uploadId }).promise().catch(() => undefined);
+    throw err;
+  }
 }
 
 /** Create the per-cell CloudFormation stack from a template. */
@@ -294,7 +334,7 @@ export async function getObjectRaw(
     const res = await s3().getObject({ Bucket: bucket, Key: key }).promise();
     const body = res.Body;
     return {
-      body: body == null ? Buffer.alloc(0) : typeof body === 'string' ? Buffer.from(body) : Buffer.from(body as Uint8Array),
+      body: body == null ? Buffer.alloc(0) : Buffer.isBuffer(body) ? body : typeof body === 'string' ? Buffer.from(body) : Buffer.from(body as Uint8Array),
       contentType: res.ContentType ?? 'application/octet-stream',
       // The S3 generation token: what a conditional put (`putObjectIf`) pins.
       etag: res.ETag,

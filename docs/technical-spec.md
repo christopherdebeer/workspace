@@ -174,7 +174,7 @@ Modules following this pattern: `service-client.ts` (`__setLambda`), `events.ts`
 
 The substrate currently runs **two SDKs side-by-side**, on a clean axis:
 
-- **Platform + first-class services (this repo's `platform/`, `services/`):** AWS SDK **v2** (`aws-sdk@^2.1692.0`). Bundled into each Lambda's zip by `HttpServiceCell` (`platform/infra/http-service-cell.ts:111-122`) — `runtime: NODEJS_20_X` no longer ships v2 in the image, so `bundling: { externalModules: [] }` forces every dep into the artifact. Used in: `service-client.ts`, `events.ts`, `dynamo-state-store.ts`, `provisioner.ts`, `registry.ts`, `services/auth/dynamo-store.ts`.
+- **Platform + first-class services (this repo's `platform/`, `services/`):** AWS SDK **v2** (`aws-sdk@^2.1692.0`). Bundled into each Lambda's zip by `HttpServiceCell` (`platform/infra/http-service-cell.ts:111-122`) — the Node image no longer ships v2 in the image, so `bundling: { externalModules: [] }` forces every dep into the artifact. Used in: `service-client.ts`, `events.ts`, `dynamo-state-store.ts`, `provisioner.ts`, `registry.ts`, `services/auth/dynamo-store.ts`.
 - **Userland cells (`/cells/*`):** AWS SDK **v3** (`@aws-sdk/client-*`). The cell transpiler (`services/cells/transpile.ts:222,280`) marks `@aws-sdk` as `external`, expecting it provided by the Lambda runtime. v3 is also typically constructed eagerly at module scope in cells (e.g. `cells/models/index.ts:26-31`) because cell handlers are tiny and the lazy-singleton ceremony adds no value at userland scale.
 
 When in doubt — code lives under `platform/` or `services/` → v2 + lazy + `__setX`; code lives under `/cells/` → v3 + eager top-level construction is acceptable.
@@ -1644,7 +1644,7 @@ A `cells.create` call:
 
 1. Slugifies name; `cellId = slug + '-' + sha256(owner:slug).slice(0,8)`.
 2. Uploads initial code `cells/<cellId>/<uuid>.zip` to codeBucket.
-3. Deploys per-cell CloudFormation stack `cell-<cellId>` with: `AWS::Lambda::Function` (FunctionName=`cell-<cellId>`, nodejs20.x, MemorySize=128, Timeout=p.timeoutSeconds??10), `AWS::DynamoDB::Table` (PAY_PER_REQUEST), `AWS::IAM::Role` (RoleName=`cell-<cellId>`, PermissionsBoundary set, inline policy: OwnLogs/OwnTable/InvokeSelf/PublishEvents pinned to `events:source = cell-<cellId>`, optional `SubstrateOwnScopeRead`).
+3. Deploys per-cell CloudFormation stack `cell-<cellId>` with: `AWS::Lambda::Function` (FunctionName=`cell-<cellId>`, nodejs24.x, MemorySize=128, Timeout=p.timeoutSeconds??10), `AWS::DynamoDB::Table` (PAY_PER_REQUEST), `AWS::IAM::Role` (RoleName=`cell-<cellId>`, PermissionsBoundary set, inline policy: OwnLogs/OwnTable/InvokeSelf/PublishEvents pinned to `events:source = cell-<cellId>`, optional `SubstrateOwnScopeRead`).
 4. Stack uses `OnFailure: DELETE` so orphan records can be reclaimed.
 
 #### 9.7.1 The deploy event-driven worker (`onDeployRequested`)

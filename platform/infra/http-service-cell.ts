@@ -7,6 +7,7 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { TableFactory } from './table-factory';
 import { PlatformEventBus } from './event-bus';
 import type { ServiceManifest } from '../manifest';
+import { PLATFORM_NODE_RUNTIME } from './runtime';
 
 export interface CellPersistence {
   /** Provision a standard DynamoDB table owned by this cell. */
@@ -112,7 +113,7 @@ export class HttpServiceCell extends Construct {
     }
 
     this.fn = new NodejsFunction(this, 'Function', {
-      runtime: lambda.Runtime.NODEJS_20_X,
+      runtime: PLATFORM_NODE_RUNTIME,
       entry: props.entry,
       handler: 'handler',
       memorySize: props.memorySize ?? 256,
@@ -121,7 +122,7 @@ export class HttpServiceCell extends Construct {
       environment,
       bundling: {
         // Bundle the AWS SDK (v2) used by the runtime; it is not present in the
-        // Node.js 20 Lambda image by default.
+        // Node.js Lambda image.
         externalModules: [],
         // Packages with non-JS assets are installed into the asset instead of
         // being bundled (esbuild can't inline a `.wasm`).

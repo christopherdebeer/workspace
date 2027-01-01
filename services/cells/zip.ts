@@ -45,72 +45,117 @@ export interface ZipFileEntry {
   content: string | Buffer;
 }
 
+/** An entry whose bytes are fetched only when the archive reaches them. */
+export interface LazyZipFileEntry {
+  name: string;
+  content: string | Buffer | (() => Promise<Buffer>);
+}
+
 // Fixed DOS timestamp (1980-01-01 00:00:00) for deterministic, reproducible
 // archives — the build does not depend on wall-clock time.
 const DOS_TIME = 0;
 const DOS_DATE = 0x0021; // (1980-1980)<<9 | 1<<5 | 1
 
-/** Build a STORED (uncompressed) ZIP archive from the given entries. */
-export function zipStore(entries: ZipFileEntry[]): Buffer {
-  const locals: Buffer[] = [];
-  const centrals: Buffer[] = [];
-  let offset = 0;
+const bytesOf = (content: string | Buffer): Buffer => (Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8'));
 
-  for (const entry of entries) {
-    const nameBuf = Buffer.from(entry.name, 'utf8');
-    const dataBuf = Buffer.isBuffer(entry.content) ? entry.content : Buffer.from(entry.content, 'utf8');
-    const crc = crc32(dataBuf);
-    const size = dataBuf.length;
+/** The header that goes before an entry's data, and its record for the central directory. */
+function entryHeaders(name: string, data: Buffer, offset: number): { local: Buffer; central: Buffer } {
+  const nameBuf = Buffer.from(name, 'utf8');
+  const crc = crc32(data);
+  const size = data.length;
 
-    const local = Buffer.alloc(30 + nameBuf.length);
-    local.writeUInt32LE(0x04034b50, 0); // local file header signature
-    local.writeUInt16LE(20, 4); // version needed
-    local.writeUInt16LE(0, 6); // flags
-    local.writeUInt16LE(0, 8); // method 0 = stored
-    local.writeUInt16LE(DOS_TIME, 10);
-    local.writeUInt16LE(DOS_DATE, 12);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(size, 18); // compressed size
-    local.writeUInt32LE(size, 22); // uncompressed size
-    local.writeUInt16LE(nameBuf.length, 26);
-    local.writeUInt16LE(0, 28); // extra length
-    nameBuf.copy(local, 30);
-    locals.push(local, dataBuf);
+  const local = Buffer.alloc(30 + nameBuf.length);
+  local.writeUInt32LE(0x04034b50, 0); // local file header signature
+  local.writeUInt16LE(20, 4); // version needed
+  local.writeUInt16LE(0, 6); // flags
+  local.writeUInt16LE(0, 8); // method 0 = stored
+  local.writeUInt16LE(DOS_TIME, 10);
+  local.writeUInt16LE(DOS_DATE, 12);
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(size, 18); // compressed size
+  local.writeUInt32LE(size, 22); // uncompressed size
+  local.writeUInt16LE(nameBuf.length, 26);
+  local.writeUInt16LE(0, 28); // extra length
+  nameBuf.copy(local, 30);
 
-    const central = Buffer.alloc(46 + nameBuf.length);
-    central.writeUInt32LE(0x02014b50, 0); // central dir header signature
-    central.writeUInt16LE(20, 4); // version made by
-    central.writeUInt16LE(20, 6); // version needed
-    central.writeUInt16LE(0, 8); // flags
-    central.writeUInt16LE(0, 10); // method
-    central.writeUInt16LE(DOS_TIME, 12);
-    central.writeUInt16LE(DOS_DATE, 14);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(size, 20);
-    central.writeUInt32LE(size, 24);
-    central.writeUInt16LE(nameBuf.length, 28);
-    central.writeUInt16LE(0, 30); // extra length
-    central.writeUInt16LE(0, 32); // comment length
-    central.writeUInt16LE(0, 34); // disk number
-    central.writeUInt16LE(0, 36); // internal attrs
-    central.writeUInt32LE(0, 38); // external attrs
-    central.writeUInt32LE(offset, 42); // local header offset
-    nameBuf.copy(central, 46);
-    centrals.push(central);
+  const central = Buffer.alloc(46 + nameBuf.length);
+  central.writeUInt32LE(0x02014b50, 0); // central dir header signature
+  central.writeUInt16LE(20, 4); // version made by
+  central.writeUInt16LE(20, 6); // version needed
+  central.writeUInt16LE(0, 8); // flags
+  central.writeUInt16LE(0, 10); // method
+  central.writeUInt16LE(DOS_TIME, 12);
+  central.writeUInt16LE(DOS_DATE, 14);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(size, 20);
+  central.writeUInt32LE(size, 24);
+  central.writeUInt16LE(nameBuf.length, 28);
+  central.writeUInt16LE(0, 30); // extra length
+  central.writeUInt16LE(0, 32); // comment length
+  central.writeUInt16LE(0, 34); // disk number
+  central.writeUInt16LE(0, 36); // internal attrs
+  central.writeUInt32LE(0, 38); // external attrs
+  central.writeUInt32LE(offset, 42); // local header offset
+  nameBuf.copy(central, 46);
+  return { local, central };
+}
 
-    offset += local.length + dataBuf.length;
-  }
-
+/** The central directory and the end-of-archive record. */
+function zipTail(centrals: Buffer[], offset: number): Buffer {
   const centralDir = Buffer.concat(centrals);
   const eocd = Buffer.alloc(22);
   eocd.writeUInt32LE(0x06054b50, 0); // end of central directory signature
   eocd.writeUInt16LE(0, 4); // disk number
   eocd.writeUInt16LE(0, 6); // central dir start disk
-  eocd.writeUInt16LE(entries.length, 8); // entries on this disk
-  eocd.writeUInt16LE(entries.length, 10); // total entries
+  eocd.writeUInt16LE(centrals.length, 8); // entries on this disk
+  eocd.writeUInt16LE(centrals.length, 10); // total entries
   eocd.writeUInt32LE(centralDir.length, 12); // central dir size
   eocd.writeUInt32LE(offset, 16); // central dir offset
   eocd.writeUInt16LE(0, 20); // comment length
+  return Buffer.concat([centralDir, eocd]);
+}
 
-  return Buffer.concat([...locals, centralDir, eocd]);
+/** Build a STORED (uncompressed) ZIP archive from the given entries. */
+export function zipStore(entries: ZipFileEntry[]): Buffer {
+  const out: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const data = bytesOf(entry.content);
+    const { local, central } = entryHeaders(entry.name, data, offset);
+    out.push(local, data);
+    centrals.push(central);
+    offset += local.length + data.length;
+  }
+  return Buffer.concat([...out, zipTail(centrals, offset)]);
+}
+
+/**
+ * The same archive, byte for byte, in pieces: an entry's bytes exist only while it
+ * passes through. Up to `ahead` lazy entries are fetched at once, so thousands of
+ * small files do not cost one round trip each.
+ */
+export async function* zipStream(entries: LazyZipFileEntry[], ahead = 16): AsyncGenerator<Buffer> {
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  let next = 0;
+  const window: Array<{ name: string; data: Promise<Buffer> }> = [];
+  const fill = (): void => {
+    while (window.length < ahead && next < entries.length) {
+      const { name, content } = entries[next++];
+      const data = typeof content === 'function' ? content() : Promise.resolve(bytesOf(content));
+      data.catch(() => undefined); // reported when its turn comes, not as an unhandled rejection
+      window.push({ name, data });
+    }
+  };
+  for (fill(); window.length; fill()) {
+    const head = window.shift()!;
+    const data = await head.data;
+    const { local, central } = entryHeaders(head.name, data, offset);
+    centrals.push(central);
+    offset += local.length + data.length;
+    yield local;
+    yield data;
+  }
+  yield zipTail(centrals, offset);
 }

@@ -27,6 +27,7 @@ import {
   SubstrateTable,
   SubstrateAnalyticsLane,
 } from '../platform/infra';
+import { PLATFORM_NODE_RUNTIME } from '../platform/infra/runtime';
 
 export interface PlatformStackProps extends cdk.StackProps {
   /**
@@ -230,7 +231,7 @@ export class PlatformStack extends cdk.Stack {
     // index; supersession/delete removes it. A standalone Lambda off the stream — no
     // hot-path cost, and a failure here can't perturb the write path or the reactor.
     const vectorIndexer = new NodejsFunction(this, 'VectorIndexer', {
-      runtime: lambda.Runtime.NODEJS_20_X,
+      runtime: PLATFORM_NODE_RUNTIME,
       entry: path.join(__dirname, '..', '..', 'services', 'vector-indexer', 'handler.ts'),
       handler: 'handler',
       // 1024: the ADR-0092 public-projection rebuild reads the layout manifest
@@ -248,7 +249,7 @@ export class PlatformStack extends cdk.Stack {
       logRetention: logs.RetentionDays.ONE_WEEK,
       // Plus SUBSTRATE_TABLE so the indexer can write inferred similarTo edges (ADR-0031).
       environment: { ...vectorEnv, SUBSTRATE_TABLE: substrate.table.tableName },
-      bundling: { externalModules: [] }, // bundle the SDKs (not in the Node 20 image)
+      bundling: { externalModules: [] }, // bundle the SDKs (pinned to what we tested, not the image's)
     });
     vectorIndexer.addToRolePolicy(new iam.PolicyStatement({ actions: ['s3vectors:*'], resources: ['*'] }));
     // Deferred, coalesced map upkeep (2026-12-15): stream batches queue map
@@ -306,13 +307,13 @@ export class PlatformStack extends cdk.Stack {
       region: this.region,
     });
     const archiver = new NodejsFunction(this, 'SubstrateArchiver', {
-      runtime: lambda.Runtime.NODEJS_20_X,
+      runtime: PLATFORM_NODE_RUNTIME,
       entry: path.join(__dirname, '..', '..', 'services', 'substrate-archiver', 'handler.ts'),
       handler: 'handler',
       memorySize: 256,
       timeout: cdk.Duration.seconds(60),
       logRetention: logs.RetentionDays.ONE_WEEK,
-      bundling: { externalModules: [] }, // bundle the SDK (not in the Node 20 image)
+      bundling: { externalModules: [] }, // bundle the SDK (pinned to what we tested, not the image's)
     });
     analytics.grantPutRecords(archiver);
     // The admin-gated `workspace.athena` SQL surface reads the lake via Athena.
@@ -342,14 +343,14 @@ export class PlatformStack extends cdk.Stack {
     // stream-riding consumers (indexer, archiver) kept working. Now whatever
     // writes the table announces — the emit cannot be forgotten.
     const factFanout = new NodejsFunction(this, 'FactFanout', {
-      runtime: lambda.Runtime.NODEJS_20_X,
+      runtime: PLATFORM_NODE_RUNTIME,
       entry: path.join(__dirname, '..', '..', 'services', 'fact-fanout', 'handler.ts'),
       handler: 'handler',
       memorySize: 256,
       timeout: cdk.Duration.seconds(30),
       logRetention: logs.RetentionDays.ONE_WEEK,
       environment: { EVENT_BUS_NAME: eventBus.bus.eventBusName },
-      bundling: { externalModules: [] }, // bundle the SDK (not in the Node 20 image)
+      bundling: { externalModules: [] }, // bundle the SDK (pinned to what we tested, not the image's)
     });
     eventBus.grantPutEvents(factFanout);
     factFanout.addEventSource(
@@ -522,6 +523,9 @@ export class PlatformStack extends cdk.Stack {
       // client tree) now runs out at 1024 the same way (Runtime.OutOfMemory at
       // 39 s, 1023 MB used), every deploy superseded by its retry and the cell
       // left serving the previous build.
+      // 2027-01-01: at 2048 it happened again (220 MB of static/). The package is
+      // streamed now (`uploadPackage`), so a deploy needs room for the bundler and
+      // the text sources, not for the cell's media; look there before raising this.
       memorySize: 2048,
       // The bundle (esm.sh dep fetches + esbuild) runs off the request path as an
       // event-driven invocation now (cell.deploy.requested → onDeployRequested),
