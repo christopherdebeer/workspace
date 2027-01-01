@@ -1,0 +1,1 @@
+(fp_lib_table (version 7) (lib (name "R3C")(type "KiCad")(uri "${KIPRJMOD}/R3C.pretty")(options "")(descr "Rev 3C project footprints")))

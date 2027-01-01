@@ -9,6 +9,7 @@ import {handPose, synergy, LAYOUTS} from './pose.mjs';
 import {earthFrom, rotation} from './imu.mjs';
 import {headingCorrected, headingOffset} from './attitude.mjs';
 import {createStage, errorTint} from './stage.mjs';
+import {deviceFields, wireDevice} from './device-picker.mjs';
 import {createSheet} from './sheet.mjs';
 import {run, ensureModel, modelName, lookAlikes, HZ, SECONDS} from './single-worker.mjs';
 import {gpuProbeSection, wireGpuProbe} from './gpu-probe.mjs';
@@ -72,6 +73,7 @@ export function startSingleStage(doc = document) {
   sheetEl.querySelector('.body').innerHTML = `
     <section><h3>Scenario</h3><div class="grid2">${select('motion', 'Movement')}${select('pose', 'Go to pose')}${select('hand', 'Finger independence')}${select('rings', 'Rings')}${select('polarity', 'Ring polarity')}${select('rig', 'Estimator')}${select('puck', 'Puck')}${select('seed', 'Session')}${select('gate', 'Uncertain fingers')}</div></section>
     ${compareSection}
+    ${deviceFields}
     ${viewSection}
     <section><h3>Last 10 s</h3><canvas class="trace" aria-label="Thumb, index and grasp over the last ten seconds, true and estimated"></canvas>
       <p class="hint"><i class="sw truth"></i>truth <i class="sw est"></i>estimate · 0 open, 1 closed</p></section>
@@ -154,6 +156,7 @@ export function startSingleStage(doc = document) {
 
   // ─── controls ───
   const sync = preview ? () => {} : urlSync(opt, DEFAULTS), legends = {...LEGEND};
+  if (!preview) wireDevice({doc, sheetEl, stage, assets: doc.body.dataset.assets ?? ''});
   const bare = q.get('bare') === '1';
   const controls = wireControls({doc, sheetEl, stage, opt, legend, sync, onScenario: ask, attitude: true, xray: !preview && !bare, legends});
   if (bare) doc.querySelector('#scenebar [data-toggle="bare"]')?.click();

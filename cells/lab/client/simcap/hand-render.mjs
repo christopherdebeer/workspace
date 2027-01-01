@@ -733,14 +733,15 @@ export function prototypeEnvelope(site,puck=null){if(puck)return {center:[...puc
 const turned=(R,v)=>R.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]);
 /** a point of the puck once the fingers have nudged it (built.mjs seatPath): turned by R about its pivot, then shifted */
 export const seated=(puck,p)=>puck?.R?turned(puck.R,p.map((v,j)=>v-puck.pivot[j])).map((v,j)=>v+puck.pivot[j]+puck.shift[j]):p;
-function openPuck(dst,[px,py,pz]){
+/** `tray`: true with the case's tray, false without it, 'only' the tray alone (device-model.mjs puts other boards in it) */
+export function openPuck(dst,[px,py,pz],tray=true){
   const K=PUCK_V21,dark=[.10,.10,.11],white=[.90,.91,.89],gold=[.80,.62,.32],
     KIND={module:[[.05,.20,.30],4],shield:[[.72,.62,.42],2],aerial:[[.88,.87,.80],4],chip:[[.07,.07,.08],4],led:[[.86,.85,.70],4],cap:[[.55,.47,.38],4]};
   const ring=(r0,z0,r1,z1,n0,n1,col,mat,x=0,y=0,N=48)=>{for(let k=0;k<N;k++){const at=(j,r,z)=>[px+x+r*Math.cos(TAU*j/N),py+y+r*Math.sin(TAU*j/N),pz+z],nn=j=>unit([Math.cos(TAU*j/N)*n0,Math.sin(TAU*j/N)*n0,n1]);
     quad(dst,at(k,r0,z0),at(k+1,r0,z0),at(k+1,r1,z1),at(k,r1,z1),nn(k),nn(k+1),nn(k+1),nn(k),col,mat);}};
   const drum=(R,z0,z1,col,mat,x=0,y=0,N=48)=>{ring(R,z0,R,z1,1,0,col,mat,x,y,N);ring(0,z1,R,z1,0,1,col,mat,x,y,N);ring(0,z0,R,z0,0,-1,col,mat,x,y,N);};
   const box=(x,y,w,d,z0,z1,col,mat)=>cube(dst,[px+x/1000,py+y/1000,pz+(z0+z1)/2],[w/1000,d/1000,z1-z0],col,mat);
-  drum(.0170,0,.0010,dark,4);ring(.0170,.0010,.0172,.0060,1,0,dark,4);ring(.0157,.0010,.0157,.0060,-1,0,dark,4);ring(.0157,.0060,.0172,.0060,0,1,dark,4);
+  if(tray){drum(.0170,0,.0010,dark,4);ring(.0170,.0010,.0172,.0060,1,0,dark,4);ring(.0157,.0010,.0157,.0060,-1,0,dark,4);ring(.0157,.0060,.0172,.0060,0,1,dark,4);}if(tray==='only')return;
   const c=K.cell;drum(c.radius,c.z0,c.z1-.0004,metal,2);drum(c.radius-.0014,c.z1-.0004,c.z1,metal,2);
   const b=K.board;drum(b.radius,b.z0,b.z1,white,4);
   for(const [x,y] of PADS){ring(.0003,b.z1+.00004,.0008,b.z1+.00004,0,1,gold,2,x/1000,y/1000,14);ring(0,b.z1+.00004,.0003,b.z1+.00004,0,1,dark,4,x/1000,y/1000,10);}
@@ -783,7 +784,22 @@ function tautStrap(dst,site,flesh=null){
   for(const [k,s] of [[0,-1],[cords.length-1,1]])for(let i=0;i<N;i++){const j=(i+1)%N,n=[0,s,0],inn=(p,q)=>add(p,mul(q,-.0016));
     quad(dst,P[k][i],P[k][j],inn(P[k][j],Q[k][j]),inn(P[k][i],Q[k][i]),n,n,n,n,fabric,3);}
 }
-function prototype(dst,site,open=false,puck=null){
+// A real housing and board (device-model.mjs), turned and placed as the puck is. With no puck to follow, magnetometer A goes over the
+// simulated sensor and the housing's strap line along the band.
+function placeDevice(dst,device,site,open,puck){
+  const m=open?device.open:device.closed;if(!m)return false;
+  const at=devicePlace(device,site,puck),c=Math.cos(at.spin),q=Math.sin(at.spin),a=dst.data;let o=dst.offset;
+  for(let i=0;i<m.length;i+=10,o+=10){a[o]=at.p[0]+c*m[i]-q*m[i+1];a[o+1]=at.p[1]+q*m[i]+c*m[i+1];a[o+2]=at.p[2]+m[i+2];a[o+3]=c*m[i+3]-q*m[i+4];a[o+4]=q*m[i+3]+c*m[i+4];a[o+5]=m[i+5];a[o+6]=m[i+6];a[o+7]=m[i+7];a[o+8]=m[i+8];a[o+9]=m[i+9];}
+  dst.offset=o;return true;
+}
+/** where a loaded device's middle is and how it is turned (radians) */
+export function devicePlace(device,site,puck=null){
+  const p=prototypeEnvelope(site,puck).center;if(puck)return {p,spin:puck.spin*Math.PI/180};
+  const spin=device.turn==null?0:device.turn*Math.PI/180-Math.atan(BAND.slope),[x,y]=device.marks[0]?.[2]??[0,0],c=Math.cos(spin),q=Math.sin(spin);
+  return {p:[site[0]-c*x+q*y,site[1]-q*x-c*y,p[2]],spin};
+}
+function prototype(dst,site,open=false,puck=null,device=null){
+  if(device&&placeDevice(dst,device,site,open,puck))return;
   const zs=[0,0,1];
   // Softly rounded white enclosure is offset from the active sensing point, rather than moving it.
   const p=prototypeEnvelope(site,puck).center;
@@ -802,9 +818,9 @@ function prototype(dst,site,open=false,puck=null){
 }
 
 const staticMeshes=new Map(), openingCache=new Map();
-function copyStatic(dst,key,make){
+function copyStatic(dst,key,make,extra=0){
   let mesh=staticMeshes.get(key);
-  if(!mesh){const tmp={data:new Float32Array(400000),offset:0};make(tmp);if(tmp.offset>tmp.data.length)throw Error('Static mesh capacity exceeded');mesh=tmp.data.slice(0,tmp.offset);if(staticMeshes.size>=12)staticMeshes.delete(staticMeshes.keys().next().value);staticMeshes.set(key,mesh);}
+  if(!mesh){const tmp={data:new Float32Array(400000+extra),offset:0};make(tmp);if(tmp.offset>tmp.data.length)throw Error('Static mesh capacity exceeded');mesh=tmp.data.slice(0,tmp.offset);if(staticMeshes.size>=12)staticMeshes.delete(staticMeshes.keys().next().value);staticMeshes.set(key,mesh);}
   dst.data.set(mesh,dst.offset);dst.offset+=mesh.length;
 }
 // `ranges`, if given, gets where each part landed in the result (floats; 10 to a vertex): palm, finger 0…4, hardware.
@@ -874,7 +890,7 @@ function sculptMcp(a,start,end){
     a[i+3]=nx*inv;a[i+4]=ny*inv;a[i+5]=nz*inv;
   }
 }
-export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null,forearm=false,surface=null,open=false}={}){
+export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototypeHardware=true,detail=1,ranges=null,forearm=false,surface=null,open=false,device=null}={}){
   const out={surface,data:buffer||new Float32Array(1400000),offset:0},col=solved?estimate:skin;
   const joined=forearm&&plant.fingers.length===5;
   let openings;
@@ -891,7 +907,7 @@ export function handMesh(plant,{solved=false,hardware=true,buffer=null,prototype
   plant.fingers.forEach((f,i)=>{const a=out.offset;finger(out,f,i,col,hardware,detail,openings?.[i]);if(i===0)thumb=[out.data,a,out.offset];if(ranges)ranges[i]=[a,out.offset];});
   if(ranges)ranges.hardware=[out.offset,out.offset];
   if(hardware&&prototypeHardware&&plant.sites?.length>0&&plant.sites.length<=2)tautStrap(out,plant.puck?.shift?plant.puck.centre.map((v,j)=>v+plant.puck.shift[j]):plant.puck?.centre||plant.sites[0],thumb&&[...thumb,out.offset]);
-  if(hardware){const sites=plant.sites||[],from=out.offset;copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,plant.puck?[plant.puck.centre,plant.puck.spin]:sites,open]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0],open&&sites.length===1,plant.puck);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));});
+  if(hardware){const sites=plant.sites||[],from=out.offset;copyStatic(out,'hardware:'+JSON.stringify([prototypeHardware,plant.puck?[plant.puck.centre,plant.puck.spin]:sites,open,device?.key]),d=>{if(prototypeHardware&&sites.length>0&&sites.length<=2){prototype(d,sites[0],open&&sites.length===1,plant.puck,sites.length===1?device:null);sites.slice(1).forEach(p=>cube(d,p,[.004,.004,.003],sensor));}else sites.forEach(p=>cube(d,p,[.004,.004,.003],sensor));},device?device.open.length+(device.closed?.length??0):0);
     if(plant.puck?.R&&prototypeHardware)for(let i=from,a=out.data;i<out.offset;i+=10){const p=seated(plant.puck,[a[i],a[i+1],a[i+2]]),n=turned(plant.puck.R,[a[i+3],a[i+4],a[i+5]]);a.set(p,i);a.set(n,i+3);}}
   if(ranges)ranges.hardware[1]=out.offset;
   if(out.offset>out.data.length)throw Error('Hand mesh capacity exceeded');return out.data.subarray(0,out.offset);

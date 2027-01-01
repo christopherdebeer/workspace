@@ -1,0 +1,51 @@
+partdown 3
+part "Puck.js v2.1a board" {
+  // rough: drawn from the maker's circuit drawing, first board layout and photos, with its parts simplified. Measure your own.
+  mass 7 g
+  color "#1f6b4a"
+  bought
+  designation "Espruino Puck.js v2.1a, out of its case, with its CR2032 cell"
+
+  param pcb_t = 1 mm in 0.6..1.6 mm "Thickness of the bare board"
+  param under = 5 mm in 4.3..5.2 mm "Height of the button under the board"
+  let sensor_angle = 112.15 deg
+  // How the board's own zero sits in the base: its button just rests on the floor.
+  let seat_drop = 0.73 mm
+
+  // The button is on +x. The coin cell faces the palm.
+  sketch pcb_plan on xy(under) { outline = circle(d: 28.7 mm) - repeat(circle(d: 1 mm), at: [[10.44 mm, -5.37 mm], [8.65 mm, -7.16 mm], [6.85 mm, -8.96 mm], [5.06 mm, -10.75 mm], [10.44 mm, 5.37 mm], [8.65 mm, 7.16 mm], [6.85 mm, 8.96 mm], [5.06 mm, 10.75 mm]]) }
+  pcb = extrude(pcb_plan, pcb_t)
+  sketch cell_plan on xy(under) { outline = circle(d: 20 mm, center: [-1.14 mm, 0]) }
+  cell = extrude(cell_plan, 3.3 mm, down: true)
+  // rough: the clip that holds the cell.
+  sketch clip_plan on xy(under - 3.7 mm) { outline = rect(5 mm, 22 mm, center: [-1.14 mm, 0]) }
+  clip = extrude(clip_plan, 0.5 mm)
+  sketch legs_plan on xy(under - 3.7 mm) { outline = rect(5 mm, 0.6 mm, center: [-1.14 mm, 10.7 mm]) + rect(5 mm, 0.6 mm, center: [-1.14 mm, -10.7 mm]) }
+  legs = extrude(legs_plan, 3.8 mm)
+  sketch button_plan on xy(under) { outline = rect(3.5 mm, 6 mm, center: [11.24 mm, 0]) }
+  button = extrude(button_plan, 3.5 mm, down: true)
+  sketch plunger_plan on xy { outline = circle(d: 2.4 mm, center: [11.24 mm, 0]) }
+  plunger = extrude(plunger_plan, 2 mm)
+  sketch module_plan on xy(under + pcb_t) { outline = rect(15.6 mm, 10.4 mm, center: [-4.9 mm, 0.2 mm]) }
+  module = extrude(module_plan, 0.8 mm)
+  sketch shield_plan on xy(under + pcb_t + 0.7 mm) { outline = rect(11.2 mm, 9 mm, center: [-2.9 mm, 0.2 mm], corner: 0.5 mm) }
+  shield = extrude(shield_plan, 1.5 mm)
+  sketch magnetometer_plan on xy(under + pcb_t) { outline = rect(1.6 mm, 1.6 mm, center: [-4.6 mm, 11.3 mm]) }
+  magnetometer = extrude(magnetometer_plan, 0.8 mm)
+  sketch motion_plan on xy(under + pcb_t) { outline = rect(3 mm, 2.5 mm, center: [-1.4 mm, 7.9 mm]) }
+  motion = extrude(motion_plan, 0.9 mm)
+  sketch lights_plan on xy(under + pcb_t) { outline = repeat(rect(1.6 mm, 0.8 mm), at: [[5.2 mm, -1.5 mm], [5.2 mm, 0], [5.2 mm, 1.5 mm]]) }
+  lights = extrude(lights_plan, 0.8 mm)
+  sketch pads_plan on xy(under + pcb_t) { outline = repeat(circle(d: 1.7 mm) - circle(d: 1 mm), at: [[10.44 mm, -5.37 mm], [8.65 mm, -7.16 mm], [6.85 mm, -8.96 mm], [5.06 mm, -10.75 mm], [10.44 mm, 5.37 mm], [8.65 mm, 7.16 mm], [6.85 mm, 8.96 mm], [5.06 mm, 10.75 mm]]) }
+  pads = extrude(pads_plan, 0.05 mm)
+  color cell.sides + cell.end "#c9ccd0"
+  color clip.sides + clip.start + legs.sides "#d6d9dc"
+  color shield.sides + shield.end "#c9ccd0"
+  color button.sides + button.end + plunger.sides "#d8d8d4"
+  color magnetometer.sides + magnetometer.end "#d97757"
+  color motion.sides + motion.end "#2b2d30"
+  color lights.sides + lights.end "#f3e9c0"
+  color pads.sides + pads.end "#e2c14a"
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,42 @@
+{
+  "existing centre": {
+    "n": 20000,
+    "invalid": 23,
+    "A": 4900,
+    "B": 0,
+    "either": 4900,
+    "typicalB": 4900,
+    "twinMMC": 4912
+  },
+  "centred between targets": {
+    "n": 20000,
+    "invalid": 1,
+    "A": 167,
+    "B": 1045,
+    "either": 1208,
+    "typicalB": 1236,
+    "twinMMC": 2308,
+    "sensitivityPairs": 19999,
+    "medianBchange_uT": 689.2419443920635
+  },
+  "5 mm wristward": {
+    "n": 20000,
+    "invalid": 0,
+    "A": 0,
+    "B": 259,
+    "either": 259,
+    "typicalB": 266,
+    "twinMMC": 769,
+    "sensitivityPairs": 19999,
+    "medianBchange_uT": 381.84578092947584
+  },
+  "straight": {
+    "n": 20000,
+    "invalid": 35,
+    "A": 134,
+    "B": 2498,
+    "either": 2621,
+    "typicalB": 2663,
+    "twinMMC": 4386
+  }
+}

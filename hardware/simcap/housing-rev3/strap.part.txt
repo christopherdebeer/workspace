@@ -1,0 +1,33 @@
+partdown 3
+part "Soft strap" {
+  // Only the middle of the strap is drawn. It goes on round the hand.
+  material "Nylon webbing" (density: 700 kg/m3)
+  color "#dccfb4"
+  bought
+  designation "Soft nylon webbing, 20 mm wide, about 1.2 mm thick, 400 mm long, with no metal thread"
+  use base = part("base.part")
+  let t = base.strap_t
+  let mid_z = -base.foot_t - t / 2 - 0.03 mm
+  // It lies on the lip, and bends gently at both ends of the ramp.
+  let lift = -base.foot_t - base.path_h + t / 2 / cos(base.ramp) + 0.04 mm
+  let bend_x = base.ramp_x + (mid_z - lift) / tan(base.ramp)
+  let bend_r = 4 mm
+  let bend_l = bend_r * tan(base.ramp / 2)
+  let over_x = base.roll_x + 0.3 mm
+  let over_z = lift + (over_x - base.ramp_x) * tan(base.ramp)
+  let down = 4 deg
+  let over_l = bend_r * tan((base.ramp + down) / 2)
+  sketch run on xz {
+    one = stroke([0, mid_z], line([bend_x - bend_l, mid_z]), arc([bend_x + bend_l * cos(base.ramp), mid_z + bend_l * sin(base.ramp)], center: [bend_x - bend_l, mid_z + bend_r], way: ccw), line([over_x - over_l * cos(base.ramp), over_z - over_l * sin(base.ramp)]), arc([over_x + over_l * cos(down), over_z - over_l * sin(down)], center: [over_x - over_l * cos(base.ramp) + bend_r * sin(base.ramp), over_z - over_l * sin(base.ramp) - bend_r * cos(base.ramp)], way: cw), line([over_x + 13 mm, over_z - 13 mm * tan(down)]), width: t)
+    all = one + mirror(one, across: y)
+  }
+  strap = extrude(run, base.strap_w, both: true)
+  // A red stitch down the middle.
+  sketch stitch_run on xz {
+    one = stroke([0, mid_z], line([bend_x - bend_l, mid_z]), arc([bend_x + bend_l * cos(base.ramp), mid_z + bend_l * sin(base.ramp)], center: [bend_x - bend_l, mid_z + bend_r], way: ccw), line([over_x - over_l * cos(base.ramp), over_z - over_l * sin(base.ramp)]), arc([over_x + over_l * cos(down), over_z - over_l * sin(down)], center: [over_x - over_l * cos(base.ramp) + bend_r * sin(base.ramp), over_z - over_l * sin(base.ramp) - bend_r * cos(base.ramp)], way: cw), line([over_x + 12.9 mm, over_z - 12.9 mm * tan(down)]), width: t + 0.04 mm)
+    all = one + mirror(one, across: y)
+  }
+  stitch = extrude(stitch_run, 1.2 mm, both: true)
+  color stitch.sides "#cf2230"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

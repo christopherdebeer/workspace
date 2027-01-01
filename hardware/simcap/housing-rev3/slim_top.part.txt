@@ -1,0 +1,35 @@
+partdown 3
+part "Slim flexible top" {
+  // Fits the wall of the Puck.js rear case by Gordon Williams, Pur3 Ltd (CC BY-SA 3.0). This part has the same licence.
+  material "TPU 95A" (density: 1210 kg/m3)
+  color "#cf2230"
+  made by print(walls: 3, infill: 100%, layer: 0.12 mm)
+
+  param skin_t = 0.8 mm in 0.6..1.2 mm "Thickness of the top"
+  param wall_t = 1.2 mm in 0.9..1.2 mm "Thickness of the side"
+  param slack = 0.1 mm in 0..0.2 mm "Gap round the base's wall"
+  param grip = 0.42 mm in 0.3..0.55 mm "How far the bead reaches into the groove"
+  // why: the board's radio stands up to 9 mm, so the top just clears it.
+  let inside_z = 9.3 mm
+  let r_in = 16.5 mm + slack
+  let r_out = r_in + wall_t
+
+  // The top of the pebble. At its edge it has the same slope as the base, so the curve carries on across the seam.
+  let top_z = inside_z + skin_t
+  sketch outside on xz { half = path([0, 3.52 mm], line([r_out, 3.52 mm]), line([r_out, 5.1 mm]), line([20.58 mm, 5.1 mm]), spline([[20.15 mm, 5.890 mm], [19.4 mm, 7.024 mm], [18.3 mm, 8.157 mm], [17 mm, 9.088 mm], [15.6 mm, 9.736 mm], [14.4 mm, 10.100 mm]]), line([0, top_z])) }
+  body = revolve(outside, axis: y)
+  // The room inside follows the wall, with its slope at the top.
+  sketch inside on xz { half = polygon([[0, 3 mm], [r_in, 3 mm], [r_in, 7.3 mm], [15.5 mm, 9.05 mm], [15 mm, inside_z], [0, inside_z]]) }
+  room = cut(inside, axis: y)
+  // Snaps into the wall's groove. Sloped both ways, so that it goes on, comes off, and prints without supports.
+  sketch bead_half on xz { half = polygon([[r_in + 0.2 mm, 3.7 mm], [r_in - slack - grip + 0.1 mm, 4.4 mm], [r_in - slack - grip + 0.1 mm, 4.6 mm], [r_in + 0.2 mm, 5.3 mm]]) }
+  bead = revolve(bead_half, axis: y)
+  // Which version this is, inside.
+  sketch words_plan on xy(inside_z + 0.25 mm) { words = mirror(text("SIMCAP", height: 3.4 mm, font: bold, at: [0, 3.6 mm], align: center) + text("REV3", height: 3.4 mm, font: bold, at: [0, -1.7 mm], align: center) + text("PUCK 2.1A", height: 3 mm, font: bold, at: [0, -6.6 mm], align: center), across: y) }
+  words = cut(words_plan, depth: 0.25 mm)
+  // A fine circle shows where to press, like the button on the screw-top version.
+  sketch circle_half on xz { line_cut = circle(d: 0.7 mm, center: [10.8 mm, top_z + 0.05 mm]) }
+  press_circle = cut(circle_half, axis: y)
+  frame print_bed = place(origin: [0, 0, inside_z + skin_t], z: [0, 0, 1], x: [1, 0, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

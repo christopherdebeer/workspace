@@ -1,0 +1,41 @@
+partdown 3
+part "Screw cap" {
+  material "PETG"
+  color "#f1efe9"
+  made by print(walls: 4, infill: 100%, layer: 0.12 mm)
+
+  param slack = 0.25 mm in 0.15..0.4 mm "Gap round the thread"
+  param lip_t = 1.2 mm in 1..2 mm "Thickness of the lip over the button"
+  param opening_r = 11.2 mm in 10..11.8 mm "Radius of the opening for the button"
+  param turned = 74 deg in 0..360 deg "How far it's turned when tight"
+  // The button's edge is squeezed between this lip and the base's wall.
+  let under_lip = 10.1 mm
+  // The skirt's lower edge, hidden in the base's well.
+  let low_z = 4.12 mm
+
+  // The top of the pebble. At its edge it has the same slope as the base, so the curve carries on across the seam. Below the edge, a skirt goes down inside the base.
+  sketch outside on xz { half = path([0, low_z], line([18.05 mm, low_z]), line([18.05 mm, 5.12 mm]), line([20.58 mm, 5.12 mm]), spline([[20.15 mm, 6.100 mm], [19.4 mm, 7.500 mm], [18.3 mm, 8.900 mm], [17 mm, 10.050 mm], [15.6 mm, 10.850 mm], [14.4 mm, 11.300 mm]]), line([0, under_lip + lip_t])) }
+  body = revolve(outside, axis: y)
+  sketch bore_half on xz { half = polygon([[0, 0], [15.6 mm + slack, 0], [15.6 mm + slack, 9.45 mm], [15.6 mm, 9.7 mm], [15.6 mm, under_lip], [0, under_lip]]) }
+  bore = cut(bore_half, axis: y)
+  sketch opening_half on xz { half = polygon([[0, 9 mm], [opening_r, 9 mm], [opening_r, under_lip + lip_t - 0.9 mm], [opening_r + 1 mm, under_lip + lip_t + 0.1 mm], [0, under_lip + lip_t + 0.1 mm]]) }
+  opening = cut(opening_half, axis: y)
+  turns = thread(bore.wall(half.edge[1]), pitch: 2 mm, length: 6 mm, from: body.side(half.seg[0]), depth: 0.8 mm, angle: 90 deg)
+  // Room at both ends, so that the threads never jam before the ring is tight.
+  sketch relief_half on xz { half = polygon([[15 mm, 7.6 mm], [16.4 mm + slack, 7.6 mm], [16.4 mm + slack, 8.7 mm], [15.6 mm + slack, 9.45 mm], [15 mm, 9.45 mm]]) + polygon([[15 mm, 2 mm], [16.4 mm + slack, 2 mm], [16.4 mm + slack, 4.3 mm], [15.6 mm + slack, 5.1 mm], [15 mm, 5.1 mm]]) }
+  relief = cut(relief_half, axis: y)
+  // Two soft oval hollows for a finger and thumb, to turn it by.
+  let hollow_at = 22.65 mm
+  let hollow_z = 10.85 mm
+  frame front_hollow = place(origin: [hollow_at * sin(turned), -hollow_at * cos(turned), hollow_z], z: [0, 0, 1], x: [cos(turned), sin(turned), 0])
+  frame back_hollow = place(origin: [-hollow_at * sin(turned), hollow_at * cos(turned), hollow_z], z: [0, 0, 1], x: [cos(turned), sin(turned), 0])
+  sketch front_plan on front_hollow { oval = path([-15 mm, 0], arc([15 mm, 0], through: [0, 5.5 mm])) }
+  sketch back_plan on back_hollow { oval = path([-15 mm, 0], arc([15 mm, 0], through: [0, 5.5 mm])) }
+  front_scoop = cut(front_plan, axis: x)
+  back_scoop = cut(back_plan, axis: x)
+  // A fine line round the button.
+  sketch line_half on xz { groove = circle(d: 0.6 mm, center: [14 mm, under_lip + lip_t + 0.08 mm]) }
+  fine_line = cut(line_half, axis: y)
+  frame print_bed = place(origin: [0, 0, under_lip + lip_t], z: [0, 0, 1], x: [1, 0, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [cos(turned), sin(turned), 0])
+}
