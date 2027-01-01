@@ -155,9 +155,11 @@ These are ordinary facts, with the store's ordinary rules.
   follows a renamed heading or a moved file.
 - **Coming back revives.** Writing to a superseded key makes it live again and
   continues its revisions.
-- **Nothing is erased.** The workspace has no command that hard-deletes a fact, and
-  this adds none. Removing a secret that was committed to a note would also have
-  to cover the lake and the cell's snapshots, which is a separate job.
+- **The projector does not erase.** Supersession is how this store retires a fact.
+  A true delete exists only as a delete timer: the fact vanishes when it expires
+  and its row goes about a day later. That remains available by hand. Removing a
+  secret from a note would also have to cover the lake and the cell's snapshots,
+  which is a separate job.
 - **Superseding one by hand lasts until its text next changes in the cell.** The
   lasting way to remove a note is to remove it there.
 
