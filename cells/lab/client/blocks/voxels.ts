@@ -298,29 +298,27 @@ function emptyCell(g: Grid, N: Near) {
 function pool(g: Grid, N: Near, v: Read) {
   const harbour = v.harbour;
   for (let i = 0; i < M; i++) for (let k = 0; k < M; k++) g[at(i, 0, k)] = !harbour && chance(v.code, i, 0, k) < 0.07 ? MAT.leaf : MAT.water;
-  let round = 0, edge = -1;
+  let round = 0;
   SIDES.forEach(([dx, dz], s) => {
     if (N(dx, 0, dz).pool) { round++; return; }
-    edge = s;
     for (let u = 0; u < M; u++) { g[side(s, u, 0, 0)] = harbour ? MAT.trim : MAT.tile; g[side(s, u, 1, 0)] = harbour ? MAT.paving : MAT.tile; g[side(s, u, 0, 1)] = MAT.trim; }
   });
-  // (a harbour: a boat moored in each cell along a quay, its bow to it)
-  if (harbour) { if (round === 3) boat(g, edge < 2 ? 1 : 0); return; }
+  // (a harbour: here and there along a quay, a boat)
+  if (harbour) { if (v.boat) boat(g, (v.joins & 3 ? 1 : 0) ^ (v.boat > 2 ? 1 : 0), v.boat % 2 ? MAT.shutter : MAT.roof); return; }
   if (round === 4) for (let j = 0; j < 4; j++) for (const [i, k] of [[5, 5], [5, 6], [6, 5], [6, 6]]) g[at(i, j, k)] = j === 3 ? MAT.water : MAT.trim;
 }
-/** a rowing boat moored: a hull ten cubes long and five across, white outside with a coloured strake, wood within, a
- * thwart; lying along x (along 1) or along z */
-function boat(g: Grid, along: number) {
-  const off = 0;
+/** a rowing boat moored: a hull ten cubes long and five across, white outside with a strake of some colour, wood
+ * within, a thwart; lying along x (along 1) or along z */
+function boat(g: Grid, along: number, strake: number) {
   for (let a = 0; a < M; a++) for (let c = 0; c < M; c++) {
-    const L = (a + 0.5 - M / 2) / 5, W = (c + 0.5 - M / 2 - off) / 2.6;
+    const L = (a + 0.5 - M / 2) / 5, W = (c + 0.5 - M / 2) / 2.6;
     const e = L * L + W * W * (1 + 0.6 * L * L);
     if (e > 1) continue;
     const [i, k] = along ? [a, c] : [c, a];
     const rim = e > 0.55;
     for (let j = 1; j <= 3; j++) {
       if (!rim && j > 1) { if (j === 2 && Math.abs(L) < 0.12) g[at(i, j, k)] = MAT.wood; continue; }
-      g[at(i, j, k)] = rim ? (j === 2 ? MAT.shutter : MAT.trim) : MAT.wood;
+      g[at(i, j, k)] = rim ? (j === 2 ? strake : MAT.trim) : MAT.wood;
     }
   }
 }

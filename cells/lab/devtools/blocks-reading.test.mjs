@@ -77,6 +77,14 @@ ok('a dome makes way for a block set on the roof where it stood', () => { const 
 // ─── the demos hold what they say ───
 const holds = (name, f) => { const c = DEMOS[name](), R = readsOf(worldOf(c)), by = {}; const see = (r) => { for (const k of ['house', 'rock', 'pool', 'harbour', 'bed', 'tree', 'roof']) if (r[k]) by[k] = (by[k] ?? 0) + 1; }; for (const k of drawnOf ? drawnOf(worldOf(c), R) : around(c)) see(R.at(...unkey(k))); f(by); return JSON.stringify(by); };
 ok('the house is a house, with a garden', () => holds('house', (b) => assert.ok(b.house > 10 && b.roof > 5 && b.bed > 0, JSON.stringify(b))));
+ok('boats in about one space in three along a quay, never side by side, and only against a wall', () => {
+  let boats = 0, spaces = 0; const kinds = new Set();
+  for (const c of [DEMOS.harbour(), DEMOS.cliff(), [...box(0, 0, 0, 0, 0, 16), ...box(16, 16, 0, 0, 0, 16), ...box(0, 16, 0, 0, 16, 16)]]) {
+    const has = worldOf(c), R = readsOf(has), at = (x, z) => R.at(x, 0, z), wall = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => at(x + a, z + b).solid).length;
+    for (let x = -4; x < 24; x++) for (let z = -4; z < 24; z++) { const r = at(x, z); if (!r.harbour) { assert.equal(r.boat, 0); continue; } if (wall(x, z) === 1) spaces++; if (!r.boat) continue; boats++; kinds.add(r.boat); assert.equal(wall(x, z), 1); for (const [a, b] of [[1, 0], [0, 1]]) assert.equal(at(x + a, z + b).boat, 0, `two together at ${x},${z}`); }
+  }
+  assert.ok(boats > spaces * 0.2 && boats < spaces * 0.45, `${boats} in ${spaces}`); assert.equal(kinds.size, 4); return `${boats} boats in ${spaces} spaces`;
+});
 ok('the harbour is a harbour, with houses', () => holds('harbour', (b) => assert.ok(b.harbour > 20 && b.house > 10, JSON.stringify(b))));
 ok('the hall has its dome', () => assert.equal(domes(DEMOS.hall())[0], 1));
 ok('the cliff is rock with houses over a harbour, and no roof on its paths', () => holds('cliff', (b) => { assert.ok(b.rock > 400 && b.harbour > 20, JSON.stringify(b)); const c = DEMOS.cliff(), R = readsOf(worldOf(c)); for (const [x, y, z] of [[0, 5, 11], [4, 6, 11], [7, 5, 11], [11, 8, 11], [1, 7, 15], [5, 8, 15], [8, 7, 15], [4, 8, 19], [9, 9, 19], [12, 8, 19]]) { assert.ok(R.at(x, y, z).house, `a house at ${x},${z}`); assert.ok(R.at(x, y + 1, z).roof); } assert.equal(R.at(5, 3, 9).roof, 0, 'the path before the houses is open'); }));

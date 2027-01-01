@@ -27,7 +27,7 @@
 import { key, unkey } from './world';
 import { Tops, domeAt, roofAt, rockAt, inSquare, cellsOf, DEEP, DOME_UP, type Top } from './tops';
 import { Town, differs, type Building } from './town';
-import { SIDES, COURT, courtAt, harbourAt, waterAt, courtsOf, type Look } from './courts';
+import { SIDES, COURT, courtAt, harbourAt, mooredAt, waterAt, courtsOf, type Look } from './courts';
 export { SIDES, COURT, courtsOf };
 export type { Look };
 
@@ -64,6 +64,8 @@ export type Read = {
   /** an empty cell on the ground in a harbour: walled three ways within FAR, and HARBOUR_WIDE or more across between two
    * facing walls (a court is never so wide): open water, right up to the walls */
   harbour: boolean;
+  /** the boat moored in it (courts.ts mooredAt), or 0 */
+  boat: number;
   /** its surroundings, turned to their canonical orientation: 12 bits from the 26 cells round it, 12 from all 124 */
   code: number;
   /** which of the eight turns and mirrors about the vertical brings it to that orientation */
@@ -178,8 +180,9 @@ export function read(has: Look, x: number, y: number, z: number, tops: Tops = ne
     }
     const roof = y > 1 && has(x, y - 1, z) ? roofAt(has, tops, x, y - 1, z, !inSquare(has, x, y - 1, z) && !!town.at(x, y - 1, z)) : 0, step = joins & 0b110011 ? town.step(x, y, z) : 0, dome = y > 1 ? domeAt(has, tops, x, y, z) : null;
     const [code, frame] = n || pool || bed ? canonical() : [0, 0];
-    const name = `.${joins}.${level}.${court}${pool ? 1 : 0}${bed ? 1 : 0}${tree}.${step}.${roof}.${dome ? [dome.x, dome.z, dome.r, dome.up].join('_') : ''}.${harbour ? 1 : 0}.${code.toString(36)}`;
-    return { solid: false, joins, soft, open: EMPTY_OPEN, above: 0, standing: false, level, under: 0, court, pool, bed, tree, rock: false, house: 0, door: 0, step, roof, dome, harbour, code, frame, name, h1: textHash(name, 1), h2: textHash(name, 7) };
+    const boat = harbour ? mooredAt(has, x, z) : 0;
+    const name = `.${joins}.${level}.${court}${pool ? 1 : 0}${bed ? 1 : 0}${tree}.${step}.${roof}.${dome ? [dome.x, dome.z, dome.r, dome.up].join('_') : ''}.${harbour ? 1 + boat : 0}.${code.toString(36)}`;
+    return { solid: false, joins, soft, open: EMPTY_OPEN, above: 0, standing: false, level, under: 0, court, pool, bed, tree, rock: false, house: 0, door: 0, step, roof, dome, harbour, boat, code, frame, name, h1: textHash(name, 1), h2: textHash(name, 7) };
   }
   let joins = 0;
   const open = FACES.map(([a, b, c], f) => {
@@ -197,7 +200,7 @@ export function read(has: Look, x: number, y: number, z: number, tops: Tops = ne
   const rock = rockAt(has, x, y, z), home = rock ? null : town.at(x, y, z), house = home?.wash ?? 0, door = home?.doors.get(key(x, y, z)) ?? 0;
   const [code, frame] = canonical();
   const name = `${joins}.${open.join('')}.${above}${standing ? 1 : 0}${level}.${under.toString(36)}.${rock ? 1 : 0}${house}${door ? `d${door}` : ''}.${code.toString(36)}`;
-  return { solid: true, joins, soft, open, above, standing, level, under, court: 0, pool: false, bed: false, tree: 0, rock, house, door, step: 0, roof: 0, dome: null, harbour: false, code, frame, name, h1: textHash(name, 1), h2: textHash(name, 7) };
+  return { solid: true, joins, soft, open, above, standing, level, under, court: 0, pool: false, bed: false, tree: 0, rock, house, door, step: 0, roof: 0, dome: null, harbour: false, boat: 0, code, frame, name, h1: textHash(name, 1), h2: textHash(name, 7) };
 }
 
 /** reads, remembered until what's round them changes */

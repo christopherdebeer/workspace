@@ -159,8 +159,8 @@ dome. Nothing in between is drawn.
   chimney.
 - **Hung off a house's wall, over nothing:** now and then a balcony, a slab three cubes out with a
   railing. Between two houses' facing walls, there's washing on a line in several colours.
-- **In a harbour:** open water right up to the walls, a plain stone kerb, and a rowing boat moored
-  in each cell along a quay, bow to it.
+- **In a harbour:** open water right up to the walls, a plain stone kerb, and here and there along a
+  quay a rowing boat, bow to it or alongside. There's one in about three spaces, never two together.
 - **Over stone:** along the open edges of a flat roof or a terrace, a low parapet with a crest of dentils.
 - **In a dome:** its piece of it. A wide one has a drum with windows all round and a tiled shell in
   twelve ribs; a small one, a plaster shell in eight. Both have a finial.

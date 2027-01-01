@@ -25,6 +25,15 @@ export function harbourAt(has: Look, x: number, z: number): boolean {
   const wide = (d[0] <= FAR && d[1] <= FAR && d[0] + d[1] - 1 >= HARBOUR_WIDE) || (d[2] <= FAR && d[3] <= FAR && d[2] + d[3] - 1 >= HARBOUR_WIDE);
   return wide && d.filter((k) => k <= FAR).length >= 3;
 }
+/** the boat moored in a cell of harbour water, or 0: along a straight quay, in about one space in three, and never two
+ * side by side. 1 or 2 lies with its bow to the quay, 3 or 4 alongside it; odd or even, its colour */
+export function mooredAt(has: Look, x: number, z: number): number {
+  const at = SIDES.map(([dx, dz]) => has(x + dx, 0, z + dz)), n = at.filter(Boolean).length;
+  if (n !== 1) return 0;
+  const draw = (a: number, c: number) => { let h = Math.imul(a + 509, 0x27d4eb2d) ^ Math.imul(c + 1021, 0x165667b1); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) >>> 0; };
+  const [dx, dz] = SIDES[at.indexOf(true)], h = draw(x, z);
+  return h < draw(x + dz, z + dx) && h < draw(x - dz, z - dx) ? 1 + ((h >>> 3) & 3) : 0;
+}
 /** an empty cell on the ground that holds water: in a court, nothing within two; or in a harbour */
 export function waterAt(has: Look, x: number, z: number): boolean {
   let clear = courtAt(has, x, 0, z) >= 3;
