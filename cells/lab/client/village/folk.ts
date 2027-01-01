@@ -70,19 +70,21 @@ export class Folk {
     const { R } = this, home = Math.floor(R() * this.doors.length);
     return { p: [0, 0, 0], yaw: 0, stride: R() * 6, swing: 0, size: R() < 0.16 ? 0.68 : 0.95 + R() * 0.1, here: 1, who: Math.floor(R() * 4), dress: Math.floor(R() * 1e6), doing: 'in', wait: 1 + R() * 14, cell: this.doors[home] ? this.cellOf(this.doors[home]) : 0, path: null, s: 0, v: 0, face: 0, spot: -1, to: -1, home };
   }
+  /** is a place in the cell it's said to be in? (A sill's in the wall, so that takes a door: and doors move, as a house is built on) */
+  private within(k: number, x: number, y: number, z: number) { const [a, , c] = unkey(k); return (Math.round(x) === a && Math.round(z) === c) || this.doors.some((d) => Math.hypot(d.o[0] - x, d.o[2] - z) < 0.42 && Math.abs(d.o[1] - y) < 0.12); }
   /** the place has changed under someone: on, by another way, or gone */
   private settle(q: Person) {
     const n = this.doors.length; if (q.home >= n) q.home = n ? Math.floor(this.R() * n) : 0;
     if (q.doing === 'in') { q.cell = n ? this.cellOf(this.doors[q.home]) : 0; return; }
     if (q.path) {
       const { path } = q, from = Math.floor(q.s / STEP), good = (k: number) => this.links.has(k) || (() => { const [x, y, z] = unkey(k); return (this.stairs.get(`${x},${z}`) ?? []).some(([b]) => b === y); })();
-      let whole = true; for (let i = from; i < path.n && whole; i++) whole = good(path.cells[i]) && ((path.out >= 0 && i < 0.6 / STEP) || (path.into > 0 && i > path.n - 1 - 0.6 / STEP) || Math.abs(this.floor(path.at[i * 3], path.at[i * 3 + 2], path.at[i * 3 + 1]) - path.at[i * 3 + 1]) < 0.08);
+      let whole = true; for (let i = from; i < path.n && whole; i++) whole = good(path.cells[i]) && this.within(path.cells[i], path.at[i * 3], path.at[i * 3 + 1], path.at[i * 3 + 2]) && ((path.out >= 0 && i < 0.6 / STEP) || (path.into > 0 && i > path.n - 1 - 0.6 / STEP) || Math.abs(this.floor(path.at[i * 3], path.at[i * 3 + 2], path.at[i * 3 + 1]) - path.at[i * 3 + 1]) < 0.08);
       const d = path.end < 0 ? -2 : this.doors.findIndex((e) => Math.hypot(e.o[0] - path.at[path.n * 3 - 3], e.o[2] - path.at[path.n * 3 - 1]) < 0.3); if (whole && d !== -1) { if (d >= 0) path.end = d; path.out = -1; return; }
       q.cell = path.cells[Math.min(from, path.n - 1)];
     }
     q.path = null; q.spot = -1;
     // (they may have been on steps that are a floor now)
-    const held = this.links.has(q.cell) && Math.abs(unkey(q.cell)[1] - 0.5 - q.p[1]) < 0.1;
+    const held = this.links.has(q.cell) && Math.abs(unkey(q.cell)[1] - 0.5 - q.p[1]) < 0.1 && this.within(q.cell, ...q.p);
     if (held && (q.doing === 'stand' || this.leave(q, [...q.p]))) return;
     q.here = 0; q.doing = 'in'; q.wait = 2 + this.R() * 8; q.cell = n ? this.cellOf(this.doors[q.home]) : 0;
   }

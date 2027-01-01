@@ -4,7 +4,8 @@
 nothing else. What they make is worked out the way a builder would: a house gets roofs, windows by
 the bay, shutters, balconies and a front door; a wall gets battlements, or a coping; a span is an
 arch, stone by stone; a mass of blocks is a worn rock. Lanes and flights of steps find their own way
-to every door. Then light is gathered on it, about a hundred pictures averaged into one.
+to every door. Then light is gathered on it, about a hundred pictures averaged into one. And people come out of
+the doors, and go about.
 
 Blocks fills each cell with small cubes, twelve a side. That gives it its look, and its limit: a cube
 is a hand's breadth and a half, so nothing thinner can be there. No railing, no shutter, no slat, no
@@ -131,11 +132,35 @@ Each point, and the picture once all's still, is lit 96 times over, each time wi
 - everything, part of a pixel: edges are smooth.
 
 The average of those is the picture. It comes up slowly over the one you turned, which is nearly the same: what it
-adds is fine shade under sills and between leaves, and soft edges to the sun's shadows. Then it stops, and a page left
-alone does nothing. The same 96 go to the points in the air, so a new build is ready to turn by the time it's done.
+adds is fine shade under sills and between leaves, and soft edges to the sun's shadows. Then it's done, and kept: only
+what's alive is drawn from then on, over it. The same 96 go to the points in the air, so a new build is ready to turn by the time it's done.
 
 Plaster, rubble, tile and rock have no pictures on them. Each is coloured by a sum worked out from
 where it is, so a wall runs from one piece to the next without a seam.
+
+## What's alive
+
+Most houses with a door have somebody living in them, up to twelve in all. They come out, take the lanes and the steps, stop
+for a while at an edge with a view (by the water, more often than not), and go in again, at home or at somebody
+else's. They keep to the right, slow on the steps, and don't walk into whoever's in front. Two at the same rail turn to each
+other. After dark few are out, and most of those carry a lantern.
+
+They walk on the same floor the lanes are found on, so they go wherever you've made a way, and nowhere else. Build
+on somebody's path and they go round. Take the floor from under them and they're gone, and come out of a door again later. A test
+follows everybody, in all ten of the builds here and 40 thrown together, and checks every step against the
+blocks: never off a floor, never into a wall. It sets blocks where people stand, 200 times over, too.
+
+Besides them: ripples, boats at their moorings, washing, and smoke from some of the chimneys. It's all small, on purpose.
+
+None of it touches the picture. A finished picture took about a hundred drawings, and would be out of date at the first
+step anybody took. So whatever's alive is left out of it, and drawn by itself in a thin layer: hidden by what's
+in front, lit by the same sun and the same kept light, and laid over the picture, which stays as it was. Only
+that layer is drawn again, thirty times a second. (Boats and washing throw their shadows in the picture, where those stay
+still. People's are worked out as they go.)
+
+It rests. Two minutes after you last touched it, everything slows to a stop, and nothing at all is drawn till you touch it again.
+Out of sight, it stops at once. If your phone is set to reduce motion, people stand where they are. `?life=0` leaves nobody
+about.
 
 ## Making it quick
 
@@ -150,7 +175,8 @@ it's going.
 
 ## What it doesn't do yet
 
-- **Life.** Nobody lives here. The water is still, and the washing hangs still.
+- **Company.** People walk and stand, and that's all: nobody sits, carries a thing in, or rows. No cats, no gulls.
+- **Shadows that move.** A boat's shadow and the washing's stay still while they don't.
 - **Slopes.** The ground is flat, and a big rock still shows, from far off, that it was set in squares.
 - **Streets.** Houses stand apart as you set them. None leans on its neighbour over an arch.
 - **The hand's click** is the same for every stone. (Blocks tunes it to how slender each one is.)

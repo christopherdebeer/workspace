@@ -43,9 +43,11 @@ for (const [name, cells] of Object.entries(DEMOS)) { const pl = place(cells()), 
     const pl = place(cells), f = start(pl, t), w = watch(pl, f, 90); total.touch += w.touch; total.out += w.out; walked += w.walked; lived += f.people.length; if (w.bad.length) worst ||= `${t}: ${w.bad.join('; ')}`; }
   ok(`40 places thrown together: ${lived} people walk ${walked.toFixed(0)} cells, never off a floor or into a wall`, !worst && walked > 500, worst); }
 ok(`they keep out of each other's way (${((100 * total.touch) / total.out).toFixed(2)}% of the time touching)`, total.touch / total.out < 0.01, total);
-{ // (built on, and taken from, as they go about)
-  const pl = place(DEMOS.cliff()), f = start(pl), R = seeded(3); let bad = ''; const put = [];
-  for (let n = 0; n < 60 && !bad; n++) { watch(pl, f, 4); const q = f.out[Math.floor(R() * f.out.length)]; if (q && n % 3) { const c = [Math.round(q.p[0]), Math.round(q.p[1] + 0.5), Math.round(q.p[2])]; if (!pl.m.world.has(...c)) { put.push(c); pl.edit([c]); } } else if (put.length) pl.edit([], [put.pop()]); f.set(pl.m.walk, doorsOf(pl)); for (const p of f.out) { const w = wrong({ m: pl.m, doors: pl.doors }, p); if (w) bad ||= `after edit ${n}: ${w}`; } const w = watch(pl, f, 1); const real = w.bad.filter((b) => !/nowhere/.test(b)); if (real.length) bad ||= `after edit ${n}: ${real.join('; ')}`; }
-  ok(`blocks set where people stand, ${put.length} of them left there: they go round`, !bad && f.people.length > 2, bad); }
+{ // (built on, and taken from, as they go about: from several beginnings, for what goes wrong here is rare)
+  let bad = '', left = 0, few = 99;
+  for (const t of [3, 4, 5, 6, 8]) { const pl = place(DEMOS[t === 8 ? 'harbour' : 'cliff']()), f = start(pl, t), R = seeded(t), put = [];
+  for (let n = 0; n < 40 && !bad; n++) { watch(pl, f, 4); const q = f.out[Math.floor(R() * f.out.length)]; if (q && n % 3) { const c = [Math.round(q.p[0]), Math.round(q.p[1] + 0.5), Math.round(q.p[2])]; if (!pl.m.world.has(...c)) { put.push(c); pl.edit([c]); } } else if (put.length) pl.edit([], [put.pop()]); f.set(pl.m.walk, doorsOf(pl)); for (const p of f.out) { const w = wrong({ m: pl.m, doors: pl.doors }, p); if (w) bad ||= `after edit ${n}: ${w}`; } const w = watch(pl, f, 1); const real = w.bad.filter((b) => !/nowhere/.test(b)); if (real.length) bad ||= `after edit ${n}: ${real.join('; ')}`; }
+  left += put.length; few = Math.min(few, f.people.length); }
+  ok(`200 changes where people stand, ${left} blocks left there: they go round`, !bad && few > 2, bad); }
 { const pl = place(DEMOS.cliff()), a = start(pl), b = start(pl); watch(pl, a, 30); watch(pl, b, 30); ok('the same beginning, the same comings and goings', JSON.stringify(a.people.map((q) => q.p)) === JSON.stringify(b.people.map((q) => q.p))); const f = start(pl); f.busy = 0.3; const w = watch(pl, f, 120); ok(`after dark, few are out (${w.most} at most)`, w.most > 0 && w.most <= Math.ceil(f.people.length * 0.3)); const none = new Folk(); none.set(null, []); none.step(1); ok('nowhere built, nobody there', !none.people.length); }
 done();
