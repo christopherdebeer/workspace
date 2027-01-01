@@ -148,6 +148,8 @@ if (demo) { const mine = document.getElementById('mine'); if (mine) mine.hidden 
 const HOURS: Array<[string, number]> = [['morning', 9.3], ['noon', 12.6], ['evening', 17.1], ['night', 20.5]];
 let hour = 0;
 try { hour = Math.max(0, HOURS.findIndex(([n]) => n === localStorage.getItem('village:light'))); } catch { /* as it comes */ }
+// (an hour asked for: the button is named for the nearest)
+{ const own = Number(params.get('hour')); if (own) hour = HOURS.reduce((b, [, h], i) => (Math.abs(h - own) < Math.abs(HOURS[b][1] - own) ? i : b), 0); }
 const lightBtn = document.getElementById('light');
 function daylight() { const own = Number(params.get('hour')); R.day = dayAt(own || HOURS[hour][1]); if (lightBtn) lightBtn.textContent = HOURS[hour][0]; R.stale(); document.body.classList.toggle('dark', R.day.dark > 0.5); lively(60); }
 lightBtn?.addEventListener('click', () => { hour = (hour + 1) % HOURS.length; params.delete('hour'); try { localStorage.setItem('village:light', HOURS[hour][0]); } catch { /* not kept */ } daylight(); });

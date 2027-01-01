@@ -81,6 +81,7 @@ await withWood(async (wood) => {
     await still(p); assert.equal(await drawn(p, 1500), 0, 'and settles');
     // (the light)
     const said = []; for (let i = 0; i < 4; i++) { await p.tap('#light'); await frames(p, 2); said.push(await p.textContent('#light')); } assert.deepEqual(said, ['noon', 'evening', 'night', 'morning']); await still(p);
+    const o = await open('demo=house&hour=20.5'); assert.equal(await o.textContent('#light'), 'night', 'opened at night, it says so'); await o.tap('#light'); await frames(o, 1); assert.equal(await o.textContent('#light'), 'morning'); await o.close();
     await p.setViewportSize({ width: 420, height: 800 }); assert.ok((await drawn(p, 500)) > 0, 'drawn again at another size'); assert.deepEqual(p.errors, []); await p.close();
     // (yours begins as it stands in Blocks, and is its own from then on)
     const q = await open(''); await q.evaluate(() => { localStorage.clear(); localStorage.setItem('blocks:v2', JSON.stringify({ cells: [0, 0, 0, 1, 0, 0, 2, 0, 0], steps: [] })); }); await q.goto(wood.base + '?passes=6'); await q.waitForFunction(() => !!window.__village); await settle(q);
