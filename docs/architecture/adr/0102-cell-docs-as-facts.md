@@ -250,7 +250,7 @@ down before the load):
 | how to render ink washes and brush strokes with gaussian splats | `splats.md` |
 | what did we learn about making speed feel fast in a drawn bike racing game | `switchback.md` |
 | how far should a jelly skin stretch before it looks wrong and how does honey hold | `squishy.md` |
-| keeping two characters consistent across shots in an AI generated film | anything in `dialogue/` |
+| keeping two characters consistent across shots in an AI generated film | `dialogue.md`, or anything in `dialogue/` |
 | what makes a generated handwriting or signature look like one person wrote it | `autograph.md` |
 
 **The controls**, run on 1 January 2027 before the load. Each answer came first.
