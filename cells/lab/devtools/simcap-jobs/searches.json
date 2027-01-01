@@ -1,10 +1,10 @@
 {
- "name": "step 7, joints that move separately: practice for what the search with two numbers a digit allows for, and the same for the one with one number. Told the fit, made-up movement only",
- "minutes": 60,
- "machines": 14,
+ "name": "step 7, joints that move separately: practice for how many possible hands to follow, and one run held near the true hand. Told the fit, made-up movement only",
+ "minutes": 150,
+ "machines": 15,
  "runs": [
   {
-   "name": "a1-2-0.01",
+   "name": "a2-1500k",
    "script": "apart",
    "args": "made 8200",
    "sessions": [
@@ -14,48 +14,14 @@
    "then": "limit",
    "env": {
     "KNOBS": {
-     "n": 150000,
-     "noise": 2,
-     "share": 0.01
-    }
-   }
-  },
-  {
-   "name": "a1-4-0.02",
-   "script": "apart",
-   "args": "made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "limit",
-   "env": {
-    "KNOBS": {
-     "n": 150000,
-     "noise": 4,
-     "share": 0.02
-    }
-   }
-  },
-  {
-   "name": "a1-8-0.04",
-   "script": "apart",
-   "args": "made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "limit",
-   "env": {
-    "KNOBS": {
-     "n": 150000,
+     "n": 1500000,
      "noise": 8,
      "share": 0.04
     }
    }
   },
   {
-   "name": "a1-12-0.06",
+   "name": "a2-500k",
    "script": "apart",
    "args": "made 8200",
    "sessions": [
@@ -65,14 +31,14 @@
    "then": "limit",
    "env": {
     "KNOBS": {
-     "n": 150000,
-     "noise": 12,
-     "share": 0.06
+     "n": 500000,
+     "noise": 8,
+     "share": 0.04
     }
    }
   },
   {
-   "name": "a1-20-0.1",
+   "name": "a2-50k",
    "script": "apart",
    "args": "made 8200",
    "sessions": [
@@ -82,96 +48,26 @@
    "then": "limit",
    "env": {
     "KNOBS": {
-     "n": 150000,
-     "noise": 20,
-     "share": 0.1
+     "n": 50000,
+     "noise": 8,
+     "share": 0.04
     }
    }
   },
   {
-   "name": "a1-8-0.04-together-0",
+   "name": "a2-held-150k",
    "script": "apart",
    "args": "made 8200",
    "sessions": [
     0,
     24
    ],
-   "then": "limit",
+   "then": "held limit",
    "env": {
     "KNOBS": {
      "n": 150000,
      "noise": 8,
-     "share": 0.04,
-     "together": 0
-    }
-   }
-  },
-  {
-   "name": "a1-8-0.04-together-0.1",
-   "script": "apart",
-   "args": "made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "limit",
-   "env": {
-    "KNOBS": {
-     "n": 150000,
-     "noise": 8,
-     "share": 0.04,
-     "together": 0.1
-    }
-   }
-  },
-  {
-   "name": "s1-10-0.1",
-   "script": "apart",
-   "args": "made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "single limit",
-   "env": {
-    "KNOBS": {
-     "n": 150000,
-     "noise": 10,
-     "share": 0.1
-    }
-   }
-  },
-  {
-   "name": "s1-20-0.2",
-   "script": "apart",
-   "args": "made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "single limit",
-   "env": {
-    "KNOBS": {
-     "n": 150000,
-     "noise": 20,
-     "share": 0.2
-    }
-   }
-  },
-  {
-   "name": "s1-40-0.4",
-   "script": "apart",
-   "args": "made 8200",
-   "sessions": [
-    0,
-    24
-   ],
-   "then": "single limit",
-   "env": {
-    "KNOBS": {
-     "n": 150000,
-     "noise": 40,
-     "share": 0.4
+     "share": 0.04
     }
    }
   }
