@@ -55,35 +55,17 @@ Leaving out 15 generated picture lists (`views.md`) and one running log gives
 the owner's slice: one fact per document, one per section, and only what
 changed is written.**
 
-### 1. Every cell, by default
+### 1. Every cell, every markdown file
 
-A cell's markdown is captured because it is there. Nobody has to ask for it.
-(Owner direction, 2027-01-01. The first draft was opt-in.)
+A cell's markdown is captured because it is there. Every `*.md` in the deployed
+tree is indexed, less what `cell-sync` already ignores: `node_modules/`, a root
+`native/`, and dot-folders. The projector uses that same rule, not a copy of it.
 
-An opt-in repeats the fault this ADR is about: notes missing, and nothing to say
-so. Most of Drive's design reviews and performance notes sit at its source root. An
-opt-in would have left them invisible until someone remembered to list them.
-
-The defaults, over every `*.md` in the deployed tree:
-
-- **Skipped:** `node_modules/`, a root `native/`, and dot-folders — what
-  `cell-sync` already ignores.
-- **Outline only:** `log.md` and `*-log.md`. These get the document fact and no
-  sections: a running log is worth finding, but not worth splitting on every
-  pass.
-- **Everything else:** in full, `devtools/` included.
-
-A cell that needs to differ says so in an optional `docs.json` at its source
-root, beside `publish.json`. It only narrows:
-
-```json
-{ "except": ["**/views.md"], "outline": ["static/some-diary.md"] }
-```
-
-`{ "except": ["**"] }` turns capture off. The lab needs the first line above, for
-its 15 generated picture lists. If the file cannot be parsed, the last good index
-is kept and a warning logged: falling back to the defaults would capture what the
-cell had asked to leave out.
+There is no per-cell configuration and no special case for logs, generated lists
+or `devtools/`. (Owner direction, 2027-01-01. Earlier drafts had an opt-in, then
+a `docs.json` of exceptions.) Each would be something to remember, and a note
+left out by a forgotten setting is the fault this ADR is about: missing, with
+nothing to say so. What is dull is left to ranking (§4).
 
 ### 2. Two types
 
@@ -94,7 +76,7 @@ cell had asked to leave out.
   path, title, summary,
   contentVersion,                      // sha256 of the deployed file
   deploy,                              // version of the deploy last projected from
-  bytes, outline?: true,
+  bytes,
   sections: [{ slug, heading, sha }] } // what was written, for the next diff
 ```
 
@@ -139,8 +121,8 @@ pointer, its deploy fact or its capabilities.
 2. Split, hash, and compare with the stored `sections`. Write changed sections,
    retire missing ones, then write the document fact **last**, so that a run
    that dies is repeated and not mistaken for finished.
-3. Retire the facts of files that were removed or are now excepted. Deleting the
-   cell retires them all.
+3. Retire the facts of files that were removed. Deleting the cell retires them
+   all.
 
 Three rules follow from how deploys behave:
 
@@ -195,9 +177,8 @@ and is the place to try it.
 ## Increments
 
 1. **Lab pilot.** The `cells` read command, the projector, both types, the
-   `degeneracyOf` rule, the lab's `docs.json`, and a paced first load. Until the
-   test passes, the projector acts only on cells named in a `_config/cell-docs`
-   fact. That list is scaffolding for the rollout, not an opt-in.
+   `degeneracyOf` rule, and a paced first load. Until the test passes, the projector acts only on cells named in a `_config/cell-docs`
+   fact. That list is scaffolding for the rollout and goes with increment 2.
 2. **Every cell.** Remove the list, then make one paced pass over the cells that
    exist, since a cell nobody redeploys would otherwise never be read.
 3. **Findings**, tried on SIMCAP. Independent of 2, and worth its own decision
@@ -223,23 +204,22 @@ lab comes off the list and its facts are retired.
 
 - "What did we learn about X?" can reach an experiment's own notes, with the cell
   and deploy they came from.
-- **Size.** The lab comes to about 1,880 facts: 204 documents and 1,680 sections.
-  Every cell in this repo comes to about 2,760: 269 documents and 2,490 sections,
+- **Size.** The lab comes to about 2,040 facts: 219 documents and 1,820 sections.
+  Every cell in this repo comes to about 2,920: 284 documents and 2,640 sections,
   600 of them Drive's. Cells whose source is not in the repo are not counted.
 - **Upkeep.** At December's pace the lab then rewrites about 1,340 sections a
-  month. The cost has not been priced; each write also causes an embedding and a
+  month, not counting its generated picture lists. The cost has not been priced; each write also causes an embedding and a
   place in the map refresh, so the first loads should be watched.
-- **Some of it will be dull.** Default capture brings in probe instructions and
-  image prompts along with the reviews. The low type priors are there for that,
-  and `except` is the remedy where they are not enough.
+- **Some of it will be dull.** Picture lists, probe instructions and image prompts
+  come in along with the reviews. The low type priors are there for that. If they
+  are not enough, the fix is in ranking, for every cell at once.
 - The index is as current as the last deploy. Undeployed edits are not in it.
 - Markdown saved through `putData` keeps its present path, so for now there are
   two. Moving it onto this one is a later simplification.
 
 ## Alternatives considered
 
-- **Opt-in per cell.** Quieter, and the first draft's choice. Rejected by the
-  owner: see §1.
+- **Opt-in, or exceptions, per cell.** Quieter. Rejected by the owner: see §1.
 - **Extend docs-sync to `cells/**`.** Least code. Rejected: it reads a git branch
   and not the cell, and it brings lit's numbering and whole-document
   continuations to files of 130 KB edited many times a month.
