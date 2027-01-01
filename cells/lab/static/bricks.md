@@ -1,60 +1,87 @@
 # Bricks
 
-A baseplate, and bricks offered one at a time, as in Tetris: the next one turns in its corner.
-Tap it for another, or drag it out onto the build and let go to press it on. Nothing falls,
-nothing clears and there's no clock. You build, and you can change your mind.
+A base, and bricks offered one at a time, as in Tetris: the next one waits in its corner. Tap it
+for another, or drag it out onto the build and let go to press it on. Nothing falls, nothing
+clears and there's no clock. You build, and you can change your mind.
 
 ## Hands
 
 | | Touch | Mouse and keys |
 |---|---|---|
+| look around | drag, from anywhere; two fingers pinch, twist and slide | drag; right-drag (or shift) slides; the wheel |
+| see it all | `see all` | F |
 | another brick | tap the one in the corner | click it; N |
 | use it | drag it out of its corner; let go where it should go | the same |
-| select a placed brick | tap it (the one you just pressed on already is) | click it |
-| move it | drag the selected brick: the stud you take it by stays under your finger | the same |
-| turn it | `turn` (with nothing selected, it turns the one on offer) | R |
-| change its colour | `colour`: the next of the bag's colours | C |
-| take it away | `remove` | Delete |
-| let it go | tap nothing | Esc |
-| step back | `undo`: through all of it; a brick pressed on goes back to its corner | Z |
-| look around | drag anything else; two fingers pinch, twist and slide | drag; right-drag (or shift) slides; the wheel |
+| move a placed brick | rest a finger on it till it lifts, then drag | the same; or click it, then drag it |
+| choose a placed brick | tap it | click it |
+| turn | `turn`: the one in your hand, or the one you've chosen, or the next | R |
+| turn while you hold it | tap with a second finger | R |
+| change its colour | `colour`: the one you've chosen, or the next | C |
+| take it away | choose it, then `remove` | Delete |
+| think better of it | let go over the sky, or back over the corner | Esc |
+| step back | `undo`; a brick pressed on goes back to its corner | Z |
 
-Where a brick goes is the cell under your finger: on top of what's there, under an overhang, or
-beside a brick (level with it, if something holds it there).
+A drag never moves a brick unless you've rested on it first. That way, looking around can't change
+the build. A brick you've just pressed on isn't chosen, so `turn` and `colour` go to the next one.
+
+You hold a brick a little above your fingertip, so you can see it. It goes on top of what's
+there, under an overhang, or beside a brick (level with it, if something holds it there). If
+it can't go just there, it goes to the nearest place that you can see. Its outline
+shows through anything in front of it.
+
+## The base
+
+The base is as big as your build needs. It starts at 16 × 16 studs. Hold a brick out past the edge and
+another strip of eight comes out under it, that way only. Take the brick away, or undo, and the
+strip goes again. It's always worked out from the bricks, so there's nothing to set. It can reach about 250
+studs across, and 72 plates up.
+
+## Colours
+
+There are forty, and `mix your own` for any other. With a brick chosen, `colour` colours that brick.
+Otherwise it colours the next one, and the ones after it stay that colour until you choose
+`any, as they come`. A colour you've mixed is offered again for as long as it's in the build. Trying several on one
+brick is one step to undo.
 
 ## The bag
 
 The bricks come from a seeded bag. The everyday sizes come most often (2×4, 1×2, 2×2, 1×4), the
-long and the tiny ones less. About one in five is a plate. Each bag has a colour scheme of a few
-colours that sit together, so a build looks like one place: harbour, village, garden, stone or
-sunset. Each scheme has its own baseplate. `begin again` (it asks twice) starts a new bag.
+long and the tiny ones less. About one in five is a plate. They come in any of the forty colours, the
+plainer ones more often. `begin again` (it asks twice) starts a new bag.
 Your build, the bag and the brick on offer are kept in this browser.
 
 ## How bricks go together
 
 The proportions are the real ones. A stud is 8 mm apart, a brick is 9.6 mm high and a plate is
 3.2 mm (a third of a brick), so plates and bricks stack into the same courses. The world is a
-grid of cells, each one stud across and one plate high: 24 × 24 studs, 72 plates up.
+grid of cells, each one stud across and one plate high.
 
-A brick connects as the real ones do: on the baseplate, on the studs of something below it, or
-under something above it. Never beside one alone, and never in mid-air. Put a brick against
-the side of another and it sits level with that brick's bottom, if something holds it there.
-Otherwise it finds the nearest place that does.
+A brick goes down where it connects as the real ones do: on the base, on the studs of something
+below it, or under something above it. It won't go beside one alone, or in mid-air. But if you take away
+what was holding a brick, it stays where it is.
 
 ## Light and sound
 
-The plastic is glossy, with a sun's highlight and a little sky in the edges. The fine line where
-two bricks meet is a real gap. Shadows are found by walking the grid toward the sun, cell by
-cell; the build's cells sit in a small 3D texture. Each face's ambient occlusion comes from the
-same cells, and each stud's foot darkens where it meets its brick.
+The sun comes over your shoulder as you first see the build, and it stays put as you go round. Its
+shadows are found by walking the grid toward it, cell by cell. The rest of the light comes from
+the sky and off whatever's near. For each empty cell, and each of six ways a face could look,
+nine widening cones are followed out through the build. So corners are darker, a red wall reddens
+what's beside it, and a side in the shade keeps its colour. That's worked out only around a brick that's
+changed, and not for every picture. Light is added up as light, and turned into what
+a screen wants at the very end.
+
+A picture's drawn when something changes. When nothing does, 24 more are averaged into it,
+each with the sun a hair to one side, which softens the shadows and smooths the edges. Then nothing's
+drawn until you touch it.
 
 Pressing a brick on (or putting it down after a move) makes a double click (filtered noise) and a soft tone from a pentatonic
-scale, chosen by colour and height. Undoing makes a softer pop. Underneath
-is a low drone. `sound` turns it off.
+scale, chosen by colour and height. The base growing makes a low knock. Putting a brick back or
+undoing makes a softer pop. Underneath is a low drone. `sound` turns it off.
 
 ## Notes
 
 - The rules (`client/bricks/build.ts`) are kept apart from the drawing and tested on their own
-  (`node cells/lab/devtools/bricks.test.mjs`).
+  (`node cells/lab/devtools/bricks.test.mjs`). The hands are tested with real touches
+  (`node cells/lab/devtools/bricks-hand.test.mjs`).
 - `?town` (and the index's `?preview`) builds a little town by itself from a seed. The walls are
   laid in courses with their joints staggered, roofs are plates, and there are a few trees.

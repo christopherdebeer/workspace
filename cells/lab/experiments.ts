@@ -345,9 +345,9 @@ export const EXPERIMENTS: Experiment[] = [
     title: 'Bricks',
     group: 'Build', tags: ['toy', 'bricks', 'for children'],
     line: 'Little studded bricks, offered one at a time',
-    blurb: 'Lego, Tetris-fashion: bricks are offered one at a time — tap for another, drag it out to use it — and any placed brick can be picked up, moved, turned or recoloured. Nothing falls, nothing clears; you build.',
+    blurb: 'Lego, Tetris-fashion: bricks are offered one at a time. Tap for another, or drag it out to use it, in any colour you like, on a base that grows as you build. Rest a finger on a placed brick to move it. Nothing falls, nothing clears; you build.',
     page: 'static/bricks.html',
-    preview: 'preview&seed=21', card: { query: 'preview&town&seed=21', wait: 70 },
+    preview: 'preview&seed=21', card: { query: 'town=built&seed=25', wait: 20 },
     readme: 'static/bricks.md',
     presets: [
       { label: 'build', query: '' },
