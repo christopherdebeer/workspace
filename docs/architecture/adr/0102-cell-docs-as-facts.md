@@ -65,7 +65,7 @@ There is no per-cell configuration and no special case for logs, generated lists
 or `devtools/`. (Owner direction, 2027-01-01. Earlier drafts had an opt-in, then
 a `docs.json` of exceptions.) Each would be something to remember, and a note
 left out by a forgotten setting is the fault this ADR is about: missing, with
-nothing to say so. What is dull is left to ranking (§4).
+nothing to say so. What is dull is left to ranking (§5).
 
 ### 2. Two types
 
@@ -131,14 +131,37 @@ Three rules follow from how deploys behave:
   `cells` command that reads from the snapshot.
 - **Do not trust `changes`.** Its lists are clipped at 50 paths. Content versions
   are complete.
-- **An older deploy never overwrites a newer one.** A document whose stored
-  `deploy` is later than the event's is skipped.
+- **An older deploy never overwrites a newer one.** An event for anything but the
+  cell's latest landed deploy is skipped, so a late one can neither roll a note
+  back nor revive one that was removed.
 
 Work is capped per run. What is left continues by an event that carries a cursor
 and never content. The first load is paced the same way: docs-sync records what
 a bulk import does to a slice whose writes share one partition.
 
-### 4. Findable, and quiet
+### 4. Updates, retirement and deletion
+
+These are ordinary facts, with the store's ordinary rules.
+
+- **A change is a revision.** A changed section is written to the same key and its
+  `revision` goes up. The live fact holds the current text; earlier text is in
+  the analytics lake and in the cell's snapshots. The store counts every write as
+  a revision, even an identical one, so the projector compares hashes first.
+- **A removal is a supersession.** When a section, a file or the cell goes, its
+  facts are marked `superseded`: out of search and recall, still readable by key.
+- **A move keeps its links.** If a retired section's body, or a retired file,
+  reappears unchanged under a new key in the same deploy, the old fact is
+  superseded **by** the new one with `migrateLinks`. A claim citing it then
+  follows a renamed heading or a moved file.
+- **Coming back revives.** Writing to a superseded key makes it live again and
+  continues its revisions.
+- **Nothing is erased.** The workspace has no command that hard-deletes a fact, and
+  this adds none. Removing a secret that was committed to a note would also have
+  to cover the lake and the cell's snapshots, which is a separate job.
+- **Superseding one by hand lasts until its text next changes in the cell.** The
+  lasting way to remove a note is to remove it there.
+
+### 5. Findable, and quiet
 
 - **Private.** Facts land in the owner's slice and nothing is shared, including
   where the cell serves the same note publicly.
@@ -156,7 +179,7 @@ a bulk import does to a slice whose writes share one partition.
   from `ref` fields (`doc`, `cell`), so they cost no writes and the sections do
   not arrive unlinked.
 
-### 5. Findings are a separate step
+### 6. Findings are a separate step
 
 An index makes notes findable. It does not say what we now believe, and that is
 the larger gap: new `claim` facts fell from 87–99 a month in July–September to
@@ -177,8 +200,9 @@ and is the place to try it.
 ## Increments
 
 1. **Lab pilot.** The `cells` read command, the projector, both types, the
-   `degeneracyOf` rule, and a paced first load. Until the test passes, the projector acts only on cells named in a `_config/cell-docs`
-   fact. That list is scaffolding for the rollout and goes with increment 2.
+   `degeneracyOf` rule, and a paced first load. Until the test passes, the
+   projector acts only on cells named in a `_config/cell-docs` fact. That list is
+   scaffolding for the rollout and goes with increment 2.
 2. **Every cell.** Remove the list, then make one paced pass over the cells that
    exist, since a cell nobody redeploys would otherwise never be read.
 3. **Findings**, tried on SIMCAP. Independent of 2, and worth its own decision
@@ -194,7 +218,9 @@ The same eight questions, with the expected notes written down before the load.
 | Both SIMCAP questions | side studies of 13 December | a current note above them |
 | Eight control questions about `docs/`, claims and decisions | recorded before the load | no expected answer leaves the top five |
 | Redeploy with no doc change | — | no section or document writes |
-| A one-section edit | — | one section and one document written |
+| A one-section edit | — | one section and one document written, each one revision on |
+| A removed section, then the same text restored | — | superseded and out of search, then live again |
+| A renamed heading with a link to it | — | the link points at the new section |
 
 The eight questions were written by someone who had read the notes, so passing
 shows that the index works, not that it is good. If it fails on relevance, the
@@ -208,8 +234,9 @@ lab comes off the list and its facts are retired.
   Every cell in this repo comes to about 2,920: 284 documents and 2,640 sections,
   600 of them Drive's. Cells whose source is not in the repo are not counted.
 - **Upkeep.** At December's pace the lab then rewrites about 1,340 sections a
-  month, not counting its generated picture lists. The cost has not been priced; each write also causes an embedding and a
-  place in the map refresh, so the first loads should be watched.
+  month, not counting its generated picture lists. The cost has not been priced;
+  each write also causes an embedding and a place in the map refresh, so the
+  first loads should be watched.
 - **Some of it will be dull.** Picture lists, probe instructions and image prompts
   come in along with the reviews. The low type priors are there for that. If they
   are not enough, the fix is in ranking, for every cell at once.
@@ -235,8 +262,6 @@ lab comes off the list and its facts are retired.
 
 - Do living documents need a settling delay? December's numbers say no; a cell
   that deploys every few minutes might say otherwise.
-- Should a retired section stay as history? Superseded facts leave the search
-  index but not the table, and the cell's snapshots already hold every version.
 
 ## Sources
 
