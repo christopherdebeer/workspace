@@ -19,8 +19,8 @@ import { square4, inSquare, DEEP, type Tops } from './tops';
  * at least */
 const WASHES = 5, HIGH = 4, APART = 5;
 export type Building = {
-  /** its blocks, and its wash (1 … 5) */
-  blocks: Set<number>; wash: number;
+  /** its blocks, its wash (1 … 5), and the number that came from (its own, and kept as it grows) */
+  blocks: Set<number>; wash: number; seed: number;
   /** its doors, by block: which sides (bits 0..3: +x −x +z −z); and by the empty cell each opens on: which side the
    * door is on */
   doors: Map<number, number>; steps: Map<number, number>;
@@ -90,7 +90,7 @@ export class Town {
         if (!blocks.has(k) && y + b >= 0 && !this.not.has(k) && this.isHouse(x + a, y + b, z + c)) { blocks.add(k); list.push(k); }
       }
     }
-    const t: Building = { blocks, wash: 1 + (mix(wash % 65521, 7) % WASHES), doors: new Map(), steps: new Map() };
+    const t: Building = { blocks, wash: 1 + (mix(wash % 65521, 7) % WASHES), seed: wash, doors: new Map(), steps: new Map() };
     for (const k of blocks) { const o = this.memo.get(k); if (o && o !== t) { this.drop(o); this.taken.push(o); } this.memo.set(k, t); }
     this.hang(t);
     return t;

@@ -34,6 +34,8 @@ import { patch, cellMesh, cacheStats, known, keep, type Mesh } from './shape';
 import type { Job, Done } from './mesher';
 import { Renderer, chunkOf, ortho, lookAt, mul, type Drawn } from './render';
 import { View, type Span } from './view';
+import { Hand, slabOf } from './hand';
+import { Bar } from './bar';
 import { DEMOS, type Cell } from './demos';
 
 const params = new URLSearchParams(location.search);
@@ -207,15 +209,15 @@ function commit(add: number[], del: number[], join = false) {
   if (!e) return null;
   changed([...e.add, ...e.del], e.add);
   lastEditMs = performance.now() - t;
-  save(); showUndo();
+  save(); bar.steps(world.history.length);
   return e;
 }
 function undo() {
   const e = world.undo();
   if (!e) return;
   changed([...e.add, ...e.del], e.add);
-  click(0, 1, false);
-  save(); showUndo();
+  bar.click(0, 1, false);
+  save(); bar.steps(world.history.length);
 }
 
 // ─── the camera ───
@@ -229,9 +231,6 @@ function spanNow(): Span {
   spanned = world.version; spanOf = world;
   return (span = n ? { n, x0, x1, z0, z1, top } : { n: 0, x0: 0, x1: 0, z0: 0, z1: 0, top: 0 });
 }
-/** the slab the build stands on, the ground cut square round it: all the ground there is to build on. It grows as the
- * build does */
-const slabOf = (s: Span) => (s.n ? { x0: s.x0 - 2, x1: s.x1 + 2, z0: s.z0 - 2, z1: s.z1 + 2 } : { x0: -4, x1: 4, z0: -4, z1: 4 });
 const slab = { lo: [-4.5, -1.6, -4.5], hi: [4.5, -0.5, 4.5] };
 /** (true while it's still on its way) */
 function frameSlab(dt: number): boolean {
@@ -244,42 +243,6 @@ function lightMatrix(): Float32Array {
   // (the sun's view, fitted round the build, wherever the eye is)
   const s = spanNow(), c = [(s.x0 + s.x1) / 2, 0, (s.z0 + s.z1) / 2], r = Math.min(90, Math.max(8, Math.hypot((s.x1 - s.x0) / 2, s.top, (s.z1 - s.z0) / 2) + 2));
   return mul(ortho(-r, r, -r, r, 1, 260), lookAt([c[0] + SUN[0] * 120, c[1] + SUN[1] * 120, c[2] + SUN[2] * 120], c, [0, 1, 0]));
-}
-
-// ─── picking: the ray from a point on the screen, through the lattice, to a block or the ground ───
-type Hit = { cell: Cell; normal: Cell; ground: boolean; at: number[] };
-/** what's under a point of the screen: a block, or the slab; nothing (the sky) past its edge */
-function pick(cx: number, cy: number): Hit | null {
-  const { o, d } = view.ray(cx, cy);
-  const tg = d[1] < -1e-6 ? (-0.5 - o[1]) / d[1] : Infinity;
-  // (the lattice, cell by cell along the ray: cells are centred on whole numbers)
-  const p = [o[0] + 0.5, o[1] + 0.5, o[2] + 0.5], c = p.map(Math.floor), step = d.map((v) => (v > 0 ? 1 : -1));
-  const tMax = [0, 1, 2].map((i) => (d[i] === 0 ? Infinity : ((d[i] > 0 ? c[i] + 1 - p[i] : p[i] - c[i]) / Math.abs(d[i]))));
-  const tDelta = d.map((v) => (v === 0 ? Infinity : 1 / Math.abs(v)));
-  let n: Cell = [0, 0, 0], t = 0;
-  for (let i = 0; i < 600 && t < Math.min(tg, 300); i++) {
-    if (c[1] >= 0 && has(c[0], c[1], c[2])) return { cell: [c[0], c[1], c[2]], normal: n, ground: false, at: [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t] };
-    const ax = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : tMax[1] < tMax[2] ? 1 : 2;
-    t = tMax[ax]; c[ax] += step[ax]; tMax[ax] += tDelta[ax];
-    n = [0, 0, 0]; n[ax] = -step[ax];
-  }
-  if (tg < 300) {
-    const g = [o[0] + d[0] * tg, -0.5, o[2] + d[2] * tg], b = slabOf(spanNow()), x = Math.floor(g[0] + 0.5), z = Math.floor(g[2] + 0.5);
-    if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) return null;
-    return { cell: [Math.floor(g[0] + 0.5), -1, Math.floor(g[2] + 0.5)], normal: [0, 1, 0], ground: true, at: g };
-  }
-  return null;
-}
-/** the cell under a point of the screen, in the plane a stroke is laid in */
-function onPlane(cx: number, cy: number, s: Stroke): Cell | null {
-  const { o, d } = view.ray(cx, cy), ax = s.axis, at = s.plane;
-  if (Math.abs(d[ax]) < 1e-4) return null;
-  const t = (at - o[ax]) / d[ax];
-  if (t < 0 || t > 300) return null;
-  const q = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t].map((v) => Math.floor(v + 0.5)) as Cell;
-  q[ax] = s.layer;
-  if (q[1] < 0) return null;
-  return q;
 }
 
 // ─── the ghost: the block to come, as it would be there ───
@@ -305,200 +268,17 @@ function showMark(c: Cell | null) {
   R.setMark(d ? [{ ...d, t0: 0, amp: 0 }] : []);
 }
 
-// ─── the hand ───
-type Stroke = { id: number; x0: number; y0: number; axis: number; plane: number; layer: number; last: Cell; taking: boolean; started: boolean; moved: boolean; at: number; first: Hit };
-let stroke: Stroke | null = null;
-let taking = false;
-const touches = new Map<number, { x: number; y: number }>();
-let twoFinger: Two | null = null;
-/** one finger on the sky, or the mouse's other buttons: turning the view, or moving it */
-let swing: { id: number; x: number; y: number; pan: boolean } | null = null;
-type Two = { d: number; a: number; at: [number, number] };
-const two = (): Two => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), at: [(a.x + b.x) / 2, (a.y + b.y) / 2] }; };
-
-function placeFor(h: Hit): Cell { return [h.cell[0] + h.normal[0], h.cell[1] + h.normal[1], h.cell[2] + h.normal[2]]; }
-function beginStroke(e: PointerEvent, h: Hit) {
-  const take = taking || e.button === 2;
-  const target = take ? h.cell : placeFor(h);
-  const axis = h.normal[0] ? 0 : h.normal[1] ? 1 : 2;
-  // (the plane of the face touched: a run is laid across it, at the height (or depth) of the block set on it)
-  const plane = target[axis] - h.normal[axis] * 0.5;
-  stroke = { id: e.pointerId, x0: e.clientX, y0: e.clientY, axis, plane, layer: target[axis], last: target, taking: take, started: false, moved: false, at: performance.now(), first: h };
-  if (take) { if (!h.ground) showMark(h.cell); }
-  else showGhost(target);
-}
-function take1(c: Cell, join: boolean) {
-  if (!has(...c)) return;
-  const e = commit([], [key(...c)], join);
-  if (e) { click(c[1], 1, true); buzz(6); }
-  showMark(null);
-}
-/** set these, as one step (or as part of the one before), heard once */
-function setAll(cells: Cell[], join: boolean) {
-  const e = commit(cells.filter((c) => c[1] >= 0 && !has(...c)).map((c) => key(...c)), [], join);
-  if (!e) return;
-  const c = unkey(e.add[e.add.length - 1]), r = reads.at(...c), [tx, tz] = thinning(r);
-  click(c[1], 1 + 0.35 * Math.min(tx, tz) - 0.2 * (1 - r.soft / 7), false); buzz(5);
-}
-function moveStroke(e: PointerEvent) {
-  const s = stroke!;
-  if (!s.moved && Math.hypot(e.clientX - s.x0, e.clientY - s.y0) < 6) return;
-  s.moved = true;
-  if (s.taking) {
-    const h = pick(e.clientX, e.clientY);
-    if (h && !h.ground) { take1(h.cell, s.started); s.started = true; }
-    return;
-  }
-  const c = onPlane(e.clientX, e.clientY, s);
-  if (!c || c.join() === s.last.join()) return;
-  // (every cell from the last to this, so a quick drag leaves no gaps)
-  const run = line(s.last, c, s.axis);
-  setAll(s.started ? run : [s.last, ...run], s.started);
-  s.started = true;
-  s.last = c;
-  showGhost(null);
-}
-function endStroke(cancel = false) {
-  const s = stroke;
-  if (!s) return;
-  stroke = null;
-  // (two fingers seldom land together: what the first did before the second came was no stroke)
-  if (cancel && s.started && performance.now() - s.at < 300) undo();
-  if (!cancel && !s.started) {
-    if (s.taking) { if (!s.first.ground) take1(s.first.cell, false); }
-    else setAll([s.last], false);
-  }
-  showGhost(null); showMark(null);
-}
-/** the cells from a to b in a stroke's plane, a step at a time (a's left out) */
-function line(a: Cell, b: Cell, axis: number): Cell[] {
-  const [u, v] = axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1];
-  const out: Cell[] = [], du = b[u] - a[u], dv = b[v] - a[v], n = Math.max(Math.abs(du), Math.abs(dv));
-  let pu = a[u], pv = a[v];
-  for (let i = 1; i <= n; i++) {
-    const nu = a[u] + Math.round((du * i) / n), nv = a[v] + Math.round((dv * i) / n);
-    // (no diagonal steps: a run joins face to face)
-    if (nu !== pu && nv !== pv) { const q = [...a] as Cell; q[u] = nu; q[v] = pv; out.push(q); }
-    const q = [...a] as Cell; q[u] = nu; q[v] = nv; out.push(q);
-    pu = nu; pv = nv;
-  }
-  return out;
-}
-
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('pointerdown', (e) => {
-  if (preview) return;
-  canvas.setPointerCapture(e.pointerId);
-  audio();
-  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (touches.size === 2) {
-    // (a second finger: whatever the first began is no stroke after all)
-    if (stroke) endStroke(true);
-    swing = null;
-    twoFinger = two();
-    return;
-  }
-  if (touches.size > 2) return;
-  if (e.button === 1 || (e.button === 2 && e.pointerType === 'mouse') || e.shiftKey) { swing = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: e.button === 1 || e.shiftKey }; rightTap = { x: e.clientX, y: e.clientY, button: e.button }; return; }
-  const h = pick(e.clientX, e.clientY);
-  // (on the sky: turn the view)
-  if (!h) { swing = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: false }; return; }
-  beginStroke(e, h);
+// ─── the hand, and what's round the build ───
+const hand = new Hand({
+  canvas, view, has, span: spanNow, commit, undo, ghost: showGhost, mark: showMark, touched: () => { if (!preview) bar.audio(); },
+  // (each stone's own note: higher for a slender one, deeper in a mass)
+  struck(c, taken) { if (taken) { bar.click(c[1], 1, true); bar.buzz(6); return; } const r = reads.at(...c), [tx, tz] = thinning(r); bar.click(c[1], 1 + 0.35 * Math.min(tx, tz) - 0.2 * (1 - r.soft / 7), false); bar.buzz(5); },
+}, preview);
+const bar = new Bar(hand, {
+  undo, fit: () => view.fit(spanNow()),
+  again() { const start = new Set(demo ? cellsOf(DEMOS[demo]()) : []); return !!commit([...start], [...world.cells].filter((k) => !start.has(k))); },
 });
-let rightTap: { x: number; y: number; button: number } | null = null;
-canvas.addEventListener('pointermove', (e) => {
-  const t = touches.get(e.pointerId);
-  if (t) { t.x = e.clientX; t.y = e.clientY; }
-  if (twoFinger && touches.size >= 2) {
-    // (the ground held between the fingers stays there, as they move, spread and twist)
-    const was = twoFinger, is = two();
-    view.grip(was.at, is.at, spanNow(), () => { view.dist *= was.d / Math.max(is.d, 1); view.yaw += Math.atan2(Math.sin(is.a - was.a), Math.cos(is.a - was.a)); });
-    twoFinger = is;
-    return;
-  }
-  if (swing && swing.id === e.pointerId) {
-    if (swing.pan) view.grip([swing.x, swing.y], [e.clientX, e.clientY], spanNow()); else view.turn(e.clientX - swing.x, e.clientY - swing.y);
-    swing.x = e.clientX; swing.y = e.clientY;
-    return;
-  }
-  if (stroke && stroke.id === e.pointerId) { moveStroke(e); return; }
-  // (a mouse hovering: where a block would go)
-  if (e.pointerType === 'mouse' && !e.buttons && !preview) {
-    const h = pick(e.clientX, e.clientY);
-    if (taking) { showGhost(null); showMark(h && !h.ground ? h.cell : null); }
-    else { showMark(null); showGhost(h ? placeFor(h) : null); }
-  }
-});
-const up = (e: PointerEvent) => {
-  touches.delete(e.pointerId);
-  if (twoFinger) { if (touches.size < 2) twoFinger = null; return; }
-  if (swing && swing.id === e.pointerId) {
-    swing = null;
-    // (a right click that didn't turn: take what's under it)
-    if (rightTap && rightTap.button === 2 && Math.hypot(e.clientX - rightTap.x, e.clientY - rightTap.y) < 5) { const h = pick(e.clientX, e.clientY); if (h && !h.ground) take1(h.cell, false); }
-    rightTap = null;
-    return;
-  }
-  if (stroke && stroke.id === e.pointerId) endStroke(e.type === 'pointercancel');
-};
-canvas.addEventListener('pointerup', up);
-canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('pointerleave', () => { if (!stroke) { showGhost(null); showMark(null); } });
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); const at: [number, number] = [e.clientX, e.clientY]; view.grip(at, at, spanNow(), () => { view.dist *= Math.exp(e.deltaY * 0.0015); }); }, { passive: false });
-// ─── the bar ───
-const $ = (id: string) => document.getElementById(id);
-const undoBtn = $('undo');
-function showUndo() { undoBtn?.classList.toggle('none', !world.history.length); }
-undoBtn?.addEventListener('click', undo);
-$('all')?.addEventListener('click', () => view.fit(spanNow()));
-const takeBtn = $('take');
-function setTaking(on: boolean) { taking = on; takeBtn?.classList.toggle('on', on); showGhost(null); showMark(null); }
-takeBtn?.addEventListener('click', () => setTaking(!taking));
-const hint = $('hint');
-let hintTimer = 0;
-function say(text: string, ms: number) { if (!hint) return; hint.textContent = text; hint.classList.add('on'); clearTimeout(hintTimer); hintTimer = window.setTimeout(() => hint.classList.remove('on'), ms); }
-/** begin again: your own, from bare ground; a demo, as it came */
-$('again')?.addEventListener('click', () => {
-  const start = new Set(demo ? cellsOf(DEMOS[demo]()) : []);
-  if (!commit([...start], [...world.cells].filter((k) => !start.has(k)))) return;
-  click(0, 0.8, true);
-  say('begun again · undo brings back what was here', 6000);
-});
-if (demo) { const mine = $('mine'); if (mine) mine.hidden = false; }
-let soundOn = true;
-try { soundOn = localStorage.getItem('blocks:sound') !== 'off'; } catch { /* default */ }
-const soundBtn = $('sound');
-const showSound = () => { if (soundBtn) soundBtn.textContent = `sound · ${soundOn ? 'on' : 'off'}`; };
-showSound();
-soundBtn?.addEventListener('click', () => { soundOn = !soundOn; try { localStorage.setItem('blocks:sound', soundOn ? 'on' : 'off'); } catch { /* not kept */ } showSound(); });
-addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); undo(); }
-  else if (e.key === 'x' || e.key === 'e') setTaking(!taking);
-});
-
-// ─── touch felt: a click of stone on stone, higher up the higher it's set; a buzz ───
-let ac: AudioContext | null = null;
-function audio() {
-  if (ac || preview) return;
-  try { ac = new AudioContext(); } catch { ac = null; }
-}
-/** `tone`: the stone's own (higher for a slender one, deeper in a mass) */
-function click(y: number, tone: number, down: boolean) {
-  if (!ac || !soundOn) return;
-  if (ac.state === 'suspended') void ac.resume();
-  const t = ac.currentTime, f = (down ? 180 : 320) * Math.pow(2, Math.min(y, 14) / 14) * tone;
-  // (the knock: a short burst of noise through a band, and the stone's own note under it)
-  const n = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.04), ac.sampleRate), ch = n.getChannelData(0);
-  for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 3);
-  const src = ac.createBufferSource(); src.buffer = n;
-  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * 4; bp.Q.value = 3;
-  const g = ac.createGain(); g.gain.value = 0.35;
-  src.connect(bp).connect(g).connect(ac.destination); src.start(t);
-  const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * (down ? 0.6 : 0.92), t + 0.12);
-  const og = ac.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.28, t + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-  o.connect(og).connect(ac.destination); o.start(t); o.stop(t + 0.16);
-}
-const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* none */ } };
+if (demo) { const mine = document.getElementById('mine'); if (mine) mine.hidden = false; }
 
 // ─── the preview: a build by itself, a block at a time ───
 let script: Cell[] = [], scriptAt = 0, scriptNext = 0;
@@ -506,9 +286,9 @@ if (preview) script = (DEMOS[params.get('demo') ?? ''] ?? DEMOS.courtyard)();
 // (`built`: already standing, and left so, for a picture of it)
 if (preview && params.has('built')) { world = new World(); for (const c of script) world.cells.add(key(...c)); scriptNext = Infinity; }
 if (!preview) view.fit(spanNow(), true);
-showUndo();
+bar.steps(world.history.length);
 if (world.cells.size) rebuildAll();
-if (!world.cells.size && !preview) say('touch the slab to set a block · drag to lay a run · off the slab, drag to turn · two fingers to move and zoom', 9000);
+if (!world.cells.size && !preview) bar.say('touch the slab to set a block · drag to lay a run · off the slab, drag to turn · two fingers to move and zoom', 9000);
 function autobuild(t: number) {
   if (!preview || t < scriptNext) return;
   if (scriptAt < script.length) { const c = script[scriptAt++]; commit([key(...c)], [], scriptAt > 1); scriptNext = t + 0.12; }

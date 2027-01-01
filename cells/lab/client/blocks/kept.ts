@@ -8,7 +8,8 @@ import { World, key, unkey, type Edit } from './world';
 /** the most steps kept, and the most cells in them altogether (the latest first; the last step always) */
 const STEPS = 200, CELLS = 20000;
 const OLD = 'blocks:v1';
-export const placeFor = (demo: string | null) => (demo ? `blocks:v2:demo:${demo}` : 'blocks:v2');
+/** `who`: whose build it is (another page that builds the same way keeps its own) */
+export const placeFor = (demo: string | null, who = 'blocks') => (demo ? `${who}:v2:demo:${demo}` : `${who}:v2`);
 
 const flat = (ks: Iterable<number>) => { const out: number[] = []; for (const k of ks) out.push(...unkey(k)); return out; };
 const keys = (v: unknown) => { const a = Array.isArray(v) ? (v as number[]) : [], out: number[] = []; for (let i = 0; i + 2 < a.length; i += 3) if ([a[i], a[i + 1], a[i + 2]].every(Number.isInteger) && a[i + 1] >= 0) out.push(key(a[i], a[i + 1], a[i + 2])); return out; };
@@ -36,12 +37,12 @@ export function unpack(s: string): World | null {
 }
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 /** what's kept at a place, if anything (your own build, kept as it was before steps were: read too) */
-export function load(store: Store, demo: string | null): World | null {
+export function load(store: Store, demo: string | null, who = 'blocks'): World | null {
   try {
-    const s = store.getItem(placeFor(demo));
+    const s = store.getItem(placeFor(demo, who));
     if (s) return unpack(s);
-    const old = demo ? null : store.getItem(OLD);
+    const old = demo || who !== 'blocks' ? null : store.getItem(OLD);
     return old ? World.decode(old) : null;
   } catch { return null; }
 }
-export function keepWorld(store: Store, demo: string | null, w: World) { try { store.setItem(placeFor(demo), pack(w)); } catch { /* not kept */ } }
+export function keepWorld(store: Store, demo: string | null, w: World, who = 'blocks') { try { store.setItem(placeFor(demo, who), pack(w)); } catch { /* not kept */ } }

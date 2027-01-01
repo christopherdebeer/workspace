@@ -3,7 +3,7 @@
  * moves it. Whatever the hand takes hold of stays under it (`grip`): the ground under two fingers, or under the mouse,
  * is the same ground after they've moved, spread or twisted. `fit` eases it out, or in, to all that's built.
  */
-import { ortho, lookAt, mul, invert } from './render';
+import { ortho, lookAt, mul, invert } from './mat';
 
 export type Span = { n: number; x0: number; x1: number; z0: number; z1: number; top: number };
 export const NEAR = 3, WIDE = 40, FLAT = 0.3, STEEP = 1.3;
@@ -19,7 +19,7 @@ export class View {
   vp: Float32Array = new Float32Array(16);
   /** where it's easing to, unless a hand takes it */
   private to: { focus: number[]; dist: number } | null = null;
-  constructor(private size: () => { left: number; top: number; width: number; height: number }) {}
+  constructor(protected size: () => { left: number; top: number; width: number; height: number }) {}
 
   aim() {
     const s = this.size(), f = this.focus, cp = Math.cos(this.pitch), h = this.dist, w = (h * s.width) / Math.max(s.height, 1);

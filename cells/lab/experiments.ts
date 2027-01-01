@@ -208,6 +208,13 @@ export const EXPERIMENTS: Experiment[] = [
     presets: [{ label: 'build', query: '' }, { label: 'a courtyard house', query: 'demo=courtyard' }, { label: 'a castle', query: 'demo=castle' }, { label: 'a hall with a dome', query: 'demo=hall' }, { label: 'an arcade', query: 'demo=arcade' }, { label: 'an aqueduct', query: 'demo=aqueduct' }, { label: 'standing stones', query: 'demo=stones' }, { label: 'a house', query: 'demo=house' }, { label: 'a harbour', query: 'demo=harbour' }, { label: 'a cliff village', query: 'demo=cliff' }, { label: 'a pier', query: 'demo=pier' }, { label: 'the stuffs', query: 'demo=courtyard&debug=3' }],
   },
   {
+    id: 'village', title: 'Village', group: 'Build', tags: ['toy', 'architecture', 'stone', 'light'],
+    line: 'Set plain stones; real houses stand there, in real light',
+    blurb: 'Blocks again, made of real parts. You set the same plain blocks with a finger, and nothing else. What they make is planned as a builder would plan it, whatever its shape: a house gets its roofs, its windows by the bay, shutters, balconies and a front door; a wall its battlements or coping; a span its arch, stone by stone; a mass of stone becomes a crag with terraces on it. Then the light is gathered, a hundred pictures averaged into one, with soft shadows and the glow that sunlit walls throw on each other. Morning, noon, evening or night.',
+    page: 'static/village.html', preview: 'preview', card: { query: 'preview&demo=cliff', wait: 40 }, readme: 'static/village.md',
+    presets: [{ label: 'build', query: '' }, { label: 'a cliff village', query: 'demo=cliff' }, { label: 'a courtyard house', query: 'demo=courtyard' }, { label: 'a castle', query: 'demo=castle' }, { label: 'a hall with a dome', query: 'demo=hall' }, { label: 'a harbour', query: 'demo=harbour' }, { label: 'a house', query: 'demo=house' }, { label: 'an arcade', query: 'demo=arcade' }, { label: 'an aqueduct', query: 'demo=aqueduct' }, { label: 'follies', query: 'demo=stones' }, { label: 'how fast it goes', query: 'demo=cliff&stats' }],
+  },
+  {
     id: 'rescue', title: 'Rescue Race', group: 'Play', tags: ['game', 'for children', 'sea', 'race', 'boats'],
     line: 'Lily’s first game: pick up the most people, then race home',
     blurb: 'A game designed by Lily. Little people are waiting out on the sea in tiny boats of every colour; steer your boat near enough and they jump across onto yours. Rescue as many as you can and reach the finish line: four other boats are out there doing the same, and the winner is the boat that rescued the most, 1st to 5th. Hold a finger where you want to go.',
