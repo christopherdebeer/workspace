@@ -13,7 +13,7 @@ thumb's last joint are left out.
 import ctypes, importlib.util, json, os, shutil, subprocess, sys, tempfile, time
 import numpy as np, torch
 HERE = os.path.dirname(os.path.abspath(__file__)); s_ = importlib.util.spec_from_file_location('unlike', f'{HERE}/simcap-ladder-unlike.py'); U = importlib.util.module_from_spec(s_); s_.loader.exec_module(U); M, F, W, L, D = U.M, U.F, U.W, U.L, U.D; HZ, ptr, arr = M.HZ, F.ptr, F.arr
-G, LOW, HIGH, SWING = 129, -.3, 1.3, .34                                                         # the tables' square, close enough together for the places where the thumb slips past a finger and its magnet jumps; the swing of the hand that bends as one, 17 of 50 degrees
+G, LOW, HIGH, SWING, MOST = 129, -.3, 1.3, .34, 30000.                                                         # the tables' square, close enough together for the places where the thumb slips past a finger and its magnet jumps; the swing of the hand that bends as one, 17 of 50 degrees. MOST: uT, far past what either chip reads
 # second: how fast the swing and a finger's difference go beside its bend, from our own made-up movement. together: how strongly a finger's two joints keep together. past: how far a single joint may go beyond open and closed
 KNOBS = dict(M.KNOBS, n=100000, noise=4., share=.02, second=(.55, 1.25), together=.02, past=.3)
 
@@ -36,7 +36,7 @@ def tables(w, sensors=2):
             if f: x[:, f], x[:, 5 + f] = (a + b) / 2, a - b
             else: x[:, 0], x[:, 5] = a, b - SWING
             P = half[0].expand(G * G, 19).clone(); P[:, U.OWN[f]] = joints(x)[:, U.OWN[f]]; tab.append(torch.cat([U.whole(p[None], w, sensors)[0] for p in P.split(1000)]) - mid)
-    return torch.stack(tab).view(5, G, G, -1).double(), mid.double()
+    t = torch.stack(tab).view(5, G, G, sensors, 3).double(); return (t * (MOST / t.norm(dim=-1, keepdim=True).clamp(min=MOST))).flatten(3), mid.double()          # a magnet all but inside a sensor would give numbers no search can work with
 
 def linked():
     """how alike the ten numbers' speeds are, in our own made-up movement"""
