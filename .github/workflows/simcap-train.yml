@@ -4,6 +4,7 @@ name: SIMCAP training
 # The Modal token lives only in this repository's Actions secrets, as PARC_TOKEN does. Without it the run stops early.
 on:
   push:
+    branches-ignore: [main]          # work is started from a branch. Without this, merging that branch starts a paid run again
     paths:
       - cells/lab/devtools/simcap-jobs/current.json
 

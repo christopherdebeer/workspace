@@ -4,6 +4,7 @@ name: SIMCAP searches
 # Pushing a change to searches.json is the request to run it. It never uses more than 15 machines, so that deploys always find one free.
 on:
   push:
+    branches-ignore: [main]          # work is started from a branch. Without this, merging that branch runs a finished batch again
     paths:
       - cells/lab/devtools/simcap-jobs/searches.json
 
