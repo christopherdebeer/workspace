@@ -1,7 +1,8 @@
 # ADR-0102 — Cell docs as facts: a deploy indexes what the cell wrote down
 
-- **Status:** Proposed 2027-01-01 — nothing built. Increment 1 is a pilot on the
-  lab cell, and a retrieval test decides whether it goes further.
+- **Status:** Accepted 2027-01-01. Increment 1, the lab pilot, is built
+  (`services/workspace/cell-docs.ts`, `cell-docs-plan.ts`; `cells.sourceDocs`) and
+  not yet switched on. A retrieval test decides whether it goes further.
 - **Depends on:** ADR-0027 (files as facts), ADR-0081/0083 (typed ingestion,
   chunked decomposition), ADR-0099 (deploys are facts), ADR-0098 (System One),
   ADR-0045 (synthesis must not become spam).
@@ -74,10 +75,13 @@ nothing to say so. What is dull is left to ranking (§5).
 ```ts
 { cell,                                // the cell fact's key, `cells/<cellId>`
   path, title, summary,
+  outline,                             // its headings, so a search can match them
+  references,                          // captured documents it links to
   contentVersion,                      // sha256 of the deployed file
   deploy,                              // version of the deploy last projected from
   bytes,
-  sections: [{ slug, heading, sha }] } // what was written, for the next diff
+  sections: [{ slug, heading, sha,     // what was written, for the next diff
+               body }] }               // text alone: finds a renamed heading
 ```
 
 **`cell-doc-section`** — `file/cells/<cellId>/src/<path>/<slug>`
@@ -86,7 +90,7 @@ nothing to say so. What is dull is left to ranking (§5).
 { title,      // "SIMCAP: where it stands › What holds people back"
   content,    // the section as written
   doc,        // the document fact's key
-  slug, sha, part? }
+  slug, sha }
 ```
 
 - **Not a second original.** ADR-0027 asked for "a thin pointer, never a copy of
@@ -101,7 +105,10 @@ nothing to say so. What is dull is left to ranking (§5).
 - **Keyed by heading, not by position.** Lit's blocks are numbered, so inserting
   one renumbers and rewrites all that follow. Here an insertion writes one
   section. Renaming a heading retires one key and adds another. A repeated
-  heading takes `-2`; text before the first heading takes `_top`.
+  heading takes `-2`; the text under the document's own title takes `_top`. Slugs
+  match the lab's page anchors.
+- **A heading with no text of its own is not a section.** It lives on in the
+  titles of the sections below it. Splitting is at heading levels 1–3.
 - **Long sections split** at paragraph breaks, near 7,000 characters, as
   `<slug>/2`, `<slug>/3`.
 - **Chart data is left out.** A fenced `chart` block is replaced by its title and
@@ -111,16 +118,19 @@ nothing to say so. What is dull is left to ranking (§5).
 continuation facts each carry the whole document, its blocks are numbered, and
 it would write a second copy of everything.
 
-### 3. Projection happens on `cell.deployed`
+### 3. Projection happens on a landed deploy
 
-A separate subscriber, so a slow or failed projection cannot delay the cell's
-pointer, its deploy fact or its capabilities.
+The lifecycle projection writes the cell's pointer, then asks for the docs with an
+event of their own, `workspace.celldocs.requested`. A slow or failed projection
+then cannot delay the pointer, the deploy fact or the capabilities.
 
 1. Ask `cells` for the documents of the deployed `treeVersion`: path and content
-   version. Compare with the `cell-doc` facts and read only files that differ.
+   version. Compare with a per-cell manifest, `_index/cell-docs/<cellId>`, and read
+   only files that differ. A redeploy that touched no docs ends here.
 2. Split, hash, and compare with the stored `sections`. Write changed sections,
    retire missing ones, then write the document fact **last**, so that a run
-   that dies is repeated and not mistaken for finished.
+   that dies is repeated and not mistaken for finished. The document fact, not the
+   manifest, is the record of which sections exist.
 3. Retire the facts of files that were removed. Deleting the cell retires them
    all.
 
@@ -131,13 +141,17 @@ Three rules follow from how deploys behave:
   `cells` command that reads from the snapshot.
 - **Do not trust `changes`.** Its lists are clipped at 50 paths. Content versions
   are complete.
-- **An older deploy never overwrites a newer one.** An event for anything but the
-  cell's latest landed deploy is skipped, so a late one can neither roll a note
-  back nor revive one that was removed.
+- **An older deploy never overwrites a newer one.** The event names a cell, not a
+  version. Every run aims at the version in the cell's pointer, so a late event can
+  neither roll a note back nor revive one that was removed.
 
-Work is capped per run. What is left continues by an event that carries a cursor
-and never content. The first load is paced the same way: docs-sync records what
-a bulk import does to a slice whose writes share one partition.
+Work is capped per run, at about 200 writes or 45 seconds, and always stops between
+documents. What is left continues by another event. It carries no cursor: the next
+run compares again and finds what is missing, so a repeated or lost event does no
+harm. A lease keeps one run at a time per cell, and a run that ends looks for a
+deploy that landed meanwhile. The first load is paced the same way, one write at a
+time: docs-sync records what a bulk import does to a slice whose writes share one
+partition.
 
 ### 4. Updates, retirement and deletion
 
@@ -177,9 +191,10 @@ These are ordinary facts, with the store's ordinary rules.
 - **System One stays out.** Its subscription already excludes keys under `file/`,
   so no section costs a judgment.
 - **Edges:** section `partOf` document, document `partOf` cell, and `references`
-  for links between captured notes. The first two derive at read time
-  from `ref` fields (`doc`, `cell`), so they cost no writes and the sections do
-  not arrive unlinked.
+  for links between captured notes. All three derive at read time from `ref`
+  fields, so they cost no writes and the sections do not arrive unlinked. A link
+  written as a route of the cell's site counts when only one document has that
+  file name.
 
 ### 6. Findings are a separate step
 
@@ -224,6 +239,33 @@ The same eight questions, with the expected notes written down before the load.
 | A removed section, then the same text restored | — | superseded and out of search, then live again |
 | A renamed heading with a link to it | — | the link points at the new section |
 
+**The questions, and the notes that should answer them** (under `static/`; written
+down before the load):
+
+| Question | Expected, any of |
+|---|---|
+| does telling the model where the sensor sits on the hand improve finger pose prediction | `simcap/2026-12-26-fixed-place-v1.md`, `simcap/standing.md` |
+| how well does one magnetometer hand model work on real people it never trained on | `simcap/2026-12-28-live-thirds-v1.md`, `simcap/standing.md` |
+| how do we stop a running character's feet from sliding when using motion capture | `roofjumps.md`, `roofjumps-log.md` |
+| how to render ink washes and brush strokes with gaussian splats | `splats.md` |
+| what did we learn about making speed feel fast in a drawn bike racing game | `switchback.md` |
+| how far should a jelly skin stretch before it looks wrong and how does honey hold | `squishy.md` |
+| keeping two characters consistent across shots in an AI generated film | anything in `dialogue/` |
+| what makes a generated handwriting or signature look like one person wrote it | `autograph.md` |
+
+**The controls**, run on 1 January 2027 before the load. Each answer came first.
+
+| Question | Answer that must stay in the top five |
+|---|---|
+| why are deploys recorded as facts | ADR-0099 |
+| how does inbound email reach a cell and who can send to it | ADR-0101 |
+| what is the commons manifesto and how is the levy pooled | `decision/commons-levy-through-shared-rails` |
+| tactile handheld controller hypotheses about multimodal sensing | `experiment/tactile-hid/hypotheses-v1` |
+| second-order thinking mental model | `model/second-order-thinking` |
+| can the form of a prompt carry intention better than plain prose | `kb/proj_poetics` |
+| what does System One do on each settled write | the `system1` cell |
+| e-paper dev board hardware arrival and bring-up | `kb/hardware-waveshare-esp32-s3-epaper-169-er2-2026-12-22` |
+
 The eight questions were written by someone who had read the notes, so passing
 shows that the index works, not that it is good. If it fails on relevance, the
 lab comes off the list and its facts are retired.
@@ -232,11 +274,12 @@ lab comes off the list and its facts are retired.
 
 - "What did we learn about X?" can reach an experiment's own notes, with the cell
   and deploy they came from.
-- **Size.** The lab comes to about 2,040 facts: 219 documents and 1,820 sections.
-  Every cell in this repo comes to about 2,920: 284 documents and 2,640 sections,
-  600 of them Drive's. Cells whose source is not in the repo are not counted.
-- **Upkeep.** At December's pace the lab then rewrites about 1,340 sections a
-  month, not counting its generated picture lists. The cost has not been priced;
+- **Size.** Run over the repo, the splitter makes 2,015 facts for the lab: 219
+  documents and 1,796 sections. Every cell in this repo comes to 2,891: 284
+  documents and 2,607 sections, 595 of them Drive's. Cells whose source is not in the repo are not counted.
+- **Upkeep.** December's lab commits, replayed through the splitter as if each were
+  a deploy, write 1,462 sections and 558 documents, where whole rewrites would
+  write 5,763 sections. The cost has not been priced;
   each write also causes an embedding and a place in the map refresh, so the
   first loads should be watched.
 - **Some of it will be dull.** Picture lists, probe instructions and image prompts

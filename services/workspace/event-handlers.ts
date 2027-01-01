@@ -32,6 +32,7 @@ import {
 import { GROUPS_NS, PUBLIC_NS } from './grants';
 import { type DepsBuilder, typeRulesFor } from './shared';
 import { TOOL_DESCRIPTORS } from './descriptors';
+import { CELL_DOCS_EVENT } from './cell-docs';
 
 /** A tending pass distilled into a written report — the audit fact. */
 export interface TendReport {
@@ -965,6 +966,16 @@ export function createCellLifecycleHandler(build: DepsBuilder): EventBridgeHandl
         } catch (err) {
           ctx.logger.warn('deploy fact projection failed (pointer already written)', { cellId, error: (err as Error).message });
         }
+      }
+    }
+
+    // ADR-0102: the cell's markdown is indexed on its own event, after the pointer
+    // that says which tree is live. Best-effort here: a pass does its own retrying.
+    if (meta.detailType === 'cell.deployed' || meta.detailType === 'cell.delete.requested') {
+      try {
+        await ctx.events.emit(CELL_DOCS_EVENT, { cellId, owner });
+      } catch (err) {
+        ctx.logger.warn('cell docs request failed (pointer already written)', { cellId, error: (err as Error).message });
       }
     }
 

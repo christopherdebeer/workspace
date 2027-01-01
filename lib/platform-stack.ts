@@ -403,6 +403,9 @@ export class PlatformStack extends cdk.Stack {
     // a `workspace.reindex.requested` event and the handler chains continuation events to
     // itself (source 'workspace'), one bounded page per invocation, off the 30s edge.
     eventBus.routeTo('ReindexRoute', workspace.fn, ['workspace.reindex.requested'], 'workspace');
+    // ADR-0102: indexing a cell's markdown after a deploy. Its own event, so it cannot
+    // hold up the lifecycle projection, and self-chained one bounded pass at a time.
+    eventBus.routeTo('CellDocsRoute', workspace.fn, ['workspace.celldocs.requested'], 'workspace');
     // ADR-0085 Inc 0 (usage → salience): the gateway announces every successful
     // read/act dispatch as `capability.invoked` (source pinned to the gateway —
     // only the real dispatch path may claim a capability was used); the workspace
@@ -498,7 +501,7 @@ export class PlatformStack extends cdk.Stack {
       routes: [],
       // The cell registry (owners, grants, deploy state): retained.
       persistence: { dynamo: true, retain: true },
-      commands: ['create', 'list', 'get', 'call', 'grant', 'revoke', 'delete', 'logs', 'describeTools', 'catalogCells', 'describeCellTools', 'callCellTool', 'describeTypes', 'writeFile', 'replaceInFile', 'appendToFile', 'readFile', 'readFiles', 'listFiles', 'searchFiles', 'deleteFile', 'moveFile', 'applyPatchSet', 'status', 'snapshot', 'diff', 'deploy', 'putData', 'getData', 'listData'],
+      commands: ['create', 'list', 'get', 'call', 'grant', 'revoke', 'delete', 'logs', 'describeTools', 'catalogCells', 'describeCellTools', 'callCellTool', 'describeTypes', 'sourceDocs', 'writeFile', 'replaceInFile', 'appendToFile', 'readFile', 'readFiles', 'listFiles', 'searchFiles', 'deleteFile', 'moveFile', 'applyPatchSet', 'status', 'snapshot', 'diff', 'deploy', 'putData', 'getData', 'listData'],
       emits: ['cell.create.requested', 'cell.shared', 'cell.unshared', 'cell.delete.requested', 'cell.deployed', 'cell.files.changed', 'cell.data.changed'],
       eventBus,
       // esbuild-wasm transpiles submitted TypeScript cells; install (don't bundle)
