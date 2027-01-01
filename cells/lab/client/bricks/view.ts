@@ -79,10 +79,11 @@ export class View {
     this.slide(-x * (k - 1), -y * (k - 1));
   }
   private get most() { const b = this.base; return 60 + 3.2 * Math.hypot(b.x1 - b.x0, b.z1 - b.z0, this.top); }
-  /** all of it, as near as it goes between the buttons */
-  fit() {
+  /** all of it, as near as it goes between the buttons: the base, and as high as it goes all over it; or, given them, only
+   * the places that stand highest */
+  fit(tops?: C3[]) {
     const f = this.frame(), b = this.base, half = 1 - (f.above + f.below) / f.height, a = f.width / f.height, hs = [-0.3, this.top], all: C3[] = [];
-    for (const x of [b.x0, b.x1]) for (const z of [b.z0, b.z1]) for (const y of hs) all.push([x, y, z]);
+    for (const x of [b.x0, b.x1]) for (const z of [b.z0, b.z1]) for (const y of tops ? [hs[0]] : hs) all.push([x, y, z]); if (tops) all.push(...tops);
     this.look = [(b.x0 + b.x1) / 2, this.top / 2, (b.z0 + b.z1) / 2];
     for (let n = 0; n < 4; n++) {
       // (each corner says how far off the eye must be for it to be in the picture; then the picture's put in the middle)
@@ -91,5 +92,7 @@ export class View {
       const ys = rel.map(([, y, z]) => y / (this.dist + z)), xs = rel.map(([x, , z]) => x / (this.dist + z)); this.look = along(along(this.look, c.up, ((Math.min(...ys) + Math.max(...ys)) / 2) * this.dist), c.right, ((Math.min(...xs) + Math.max(...xs)) / 2) * this.dist);
     }
   }
+  /** where it is, to go back to */
+  get held() { return { yaw: this.yaw, pitch: this.pitch, dist: this.dist, look: [...this.look] as C3 }; }
   hold(yaw: number, pitch: number, dist: number, look?: C3) { this.yaw = yaw; this.pitch = pitch; this.dist = dist; if (look) this.look = [...look]; }
 }

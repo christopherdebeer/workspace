@@ -29,7 +29,7 @@ export class Draw {
   pic: Picture;
   private empty: WebGLVertexArrayObject;
   private bricks: Lot; private studs: Lot; private plate: Lot; private plateStuds: Lot; private few: Lot; private fewStuds: Lot;
-  private cells: WebGLTexture; private air: WebGLTexture | null = null; private airF: WebGLFramebuffer; private airIs = ''; private rows = 8; private deep = 256; private kept = { x0: 0, z0: 0, w: 0, d: 0, top: 0 };
+  private cells: WebGLTexture; private high: WebGLTexture; private highs = new Uint8Array(0); private air: WebGLTexture | null = null; private airF: WebGLFramebuffer; private airIs = ''; private rows = 8; private deep = 256; private kept = { x0: 0, z0: 0, w: 0, d: 0, top: 0 };
   private base: Rect = { x0: 0, z0: 0, x1: 0, z1: 0 }; private baseCol: C3 = [1, 1, 1];
   private sharp = 1;
   /** how much less it draws while it moves (0: no less) */
@@ -44,7 +44,7 @@ export class Draw {
     this.empty = gl.createVertexArray()!;
     const boxes = [boxMesh()], stud = [studMesh(20, 0.035), studMesh(12, 0.035), studMesh(8, 0)];
     this.bricks = this.lot(boxes); this.studs = this.lot(stud); this.plate = this.lot(boxes); this.plateStuds = this.lot(stud); this.deep = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE); this.few = this.lot(boxes); this.fewStuds = this.lot(stud.slice(0, 1));
-    this.cells = gl.createTexture()!; this.airF = gl.createFramebuffer()!; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.cells = gl.createTexture()!; this.high = gl.createTexture()!; this.airF = gl.createFramebuffer()!; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   }
   private lot(meshes: number[][]): Lot {
     const gl = this.gl, buf = gl.createBuffer()!;
@@ -93,6 +93,9 @@ export class Draw {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, this.cells);
     if (w !== k.w || d !== k.d) { gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, w, H, d, 0, gl.RGBA, gl.UNSIGNED_BYTE, v); this.edges(gl.LINEAR_MIPMAP_LINEAR); }
     else gl.texSubImage3D(gl.TEXTURE_3D, 0, lo[0] - x0, lo[1], lo[2] - z0, W, T, D, gl.RGBA, gl.UNSIGNED_BYTE, v);
+    // (and how high the highest thing stands in each patch of four cells by four)
+    const a = w / 4, b = d / 4; if (this.highs.length !== a * b || whole) this.highs = new Uint8Array(a * b); for (let j = Math.max(0, (lo[2] - z0) >> 2); j < b && z0 + j * 4 < hi[2]; j++) for (let i = Math.max(0, (lo[0] - x0) >> 2); i < a && x0 + i * 4 < hi[0]; i++) { let y = top; const any = (q: number) => { for (let k = 0; k < 16; k++) if (world.at(x0 + i * 4 + (k & 3), q, z0 + j * 4 + (k >> 2))) return true; return false; }; while (y && !any(y - 1)) y--; this.highs[j * a + i] = y; }
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.high); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, a, b, 0, gl.RED, gl.UNSIGNED_BYTE, this.highs); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); gl.activeTexture(gl.TEXTURE0);
     gl.generateMipmap(gl.TEXTURE_3D); this.kept = { x0, z0, w, d, top }; this.of = world;
     const s = this.stale; this.stale = whole || !s ? { lo, hi } : { lo: lo.map((q, a) => Math.min(q, s.lo[a])) as C3, hi: hi.map((q, a) => Math.max(q, s.hi[a])) as C3 };
   }
@@ -114,7 +117,7 @@ export class Draw {
   }
 
   private tell(q: Prog, c: Cam | null, sun: C3, shake: [number, number]) {
-    const { gl, kept: k, base: b } = this, { u } = q; gl.useProgram(q.p); if (c) gl.uniformMatrix4fv(u.uVP, false, c.vp); if (u.uAir) { gl.uniform1i(u.uAir, 3); gl.uniform1f(u.uRows, this.rows); } gl.uniform2f(u.uShake, ...shake); gl.uniform1i(u.uCells, 0); gl.uniform3f(u.uBox, k.x0, 0, k.z0); gl.uniform3f(u.uBoxN, k.w, H, k.d); gl.uniform3f(u.uSun, ...sun); gl.uniform4f(u.uBase, b.x0, b.z0, b.x1, b.z1); gl.uniform1f(u.uTop, k.top + 0.01);
+    const { gl, kept: k, base: b } = this, { u } = q; gl.useProgram(q.p); if (c) gl.uniformMatrix4fv(u.uVP, false, c.vp); if (u.uAir) { gl.uniform1i(u.uAir, 3); gl.uniform1f(u.uRows, this.rows); } gl.uniform2f(u.uShake, ...shake); gl.uniform1i(u.uCells, 0); gl.uniform1i(u.uHigh, 4); gl.uniform3f(u.uBox, k.x0, 0, k.z0); gl.uniform3f(u.uBoxN, k.w, H, k.d); gl.uniform3f(u.uSun, ...sun); gl.uniform4f(u.uBase, b.x0, b.z0, b.x1, b.z1); gl.uniform1f(u.uTop, k.top + 0.01);
     if (u.uGround) gl.uniform3f(u.uGround, ...(this.baseCol.map((v) => v * 0.5 + 0.17) as C3)); if (c && u.uEye) gl.uniform3f(u.uEye, ...c.eye);
   }
   private one(s: Scene, w: number, h: number, sun: C3, shake: [number, number]) {

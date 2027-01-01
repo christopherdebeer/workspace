@@ -5,6 +5,17 @@ for another, or drag it out onto the build and let go to press it on. Or open th
 the one you want. In the build nothing falls, nothing
 clears and there's no clock. You build, and you can change your mind.
 
+## Your builds
+
+The page opens on the builds you've kept, in a row, over a picture of one. Until you choose, that's a
+demo: a lighthouse, in 1,085 bricks. Tap a build and it shows behind the menu, where you can turn it to look
+round it. `open` (or a second tap) takes the menu away and there you are. Tap its name to change it.
+`delete` asks twice. `new build` starts from an empty base and a new bag.
+
+A build is kept as you go, from its first brick on, in this browser only. `builds` takes you back to the
+menu, and so does going back. Loading the page again keeps your place. If you had a build from before there
+was a menu, it's there as the first.
+
 ## Hands
 
 | | Touch | Mouse and keys |
@@ -66,8 +77,8 @@ brick is one step to undo.
 
 The bricks come from a seeded bag. The everyday sizes come most often (2×4, 1×2, 2×2, 1×4), the
 long and the tiny ones less. About one in five is a plate. They come in any of the forty colours, the
-plainer ones more often. `begin again` (it asks twice) starts a new bag.
-Your build, the bag and the brick on offer are kept in this browser.
+plainer ones more often. Each build
+has its own bag, and it's kept with it, as is the brick on offer.
 
 ## How bricks go together
 
@@ -82,7 +93,8 @@ what was holding a brick, it stays where it is.
 ## Light and sound
 
 The sun comes over your shoulder as you first see the build, and it stays put as you go round. Its
-shadows are found by walking the grid toward it, cell by cell. The rest of the light comes from
+shadows are found by walking the grid toward it, cell by cell, and straight across wherever it's
+higher than anything stands. The rest of the light comes from
 the sky and off whatever's near. For each empty cell, and each of six ways a face could look,
 nine widening cones are followed out through the build. So corners are darker, a red wall reddens
 what's beside it, and a side in the shade keeps its colour. That's worked out only around a brick that's
@@ -102,6 +114,9 @@ undoing makes a softer pop. Loose bricks rattle, louder for a harder knock. Unde
 - The rules (`client/bricks/build.ts`) are kept apart from the drawing and tested on their own
   (`node cells/lab/devtools/bricks.test.mjs`). The hands are tested with real touches
   (`node cells/lab/devtools/bricks-hand.test.mjs`).
+- The lighthouse (`client/bricks/demo.ts`) is described as what fills each cell, and then bricks are laid to fill it, by the
+  rules you build by: the big ones first, across the joints below, and overhangs laid crosswise so that each layer
+  holds the other. So you could build it. The menu is tested in `node cells/lab/devtools/bricks-menu.test.mjs`.
 - The heap is on its own too (`client/bricks/heap.ts`), with the tray's drawing apart from it. Both are tested in
   `node cells/lab/devtools/bricks-tray.test.mjs`: every heap comes to rest, with no brick more than a tenth
   of a stud into another.

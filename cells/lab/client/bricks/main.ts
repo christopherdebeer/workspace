@@ -1,7 +1,11 @@
 /**
  * Bricks: a base, and bricks offered one at a time: the next one lies in its corner. Tap it for another; drag it out onto
- * the build and let go to press it on; or open the tray (`tray.ts`) and dig for the one you want. Bricks connect as the real ones do (on studs, or under something) and stay: nothing
- * falls, nothing clears, you build. The base grows as you need it.
+ * the build and let go to press it on; or open the tray (`tray.ts`) and dig for the one you want. Bricks connect as the real
+ * ones do (on studs, or under something) and stay: nothing falls, nothing clears, you build. The base grows as you need it.
+ *
+ * It begins at the menu (`menu.ts`): the builds you've kept (`shelf.ts`), over the one you're choosing, or a demo (`demo.ts`).
+ * What's behind the menu is the build itself, so opening it is only the menu going away. The page's address says which
+ * build you're at, so that going back goes to the menu, and loading the page again doesn't lose your place.
  *
  * The hands are a state or two: what's in hand (`carry`), and what's chosen (`selected`). A drag that isn't carrying
  * anything turns the view, wherever it starts. What's drawn is drawn when something changes, and not otherwise (`ask`).
@@ -11,23 +15,28 @@
  */
 import { press } from '../blocks/bar';
 import { Bag, EDGE, FIELD, PLATE, World, aim, baseFor, raycast, reachOf, town, turnOf, type Brick, type C3, type Rect, type Spec } from './build';
-import { hexOf, isAny, nameOf } from './colours';
+import { hexOf, isAny, nameOf, rgbOf } from './colours';
+import { demo } from './demo';
 import { Draw, type Loose, type Scene } from './draw';
+import { Menu } from './menu';
 import { Sheet } from './paints';
+import { Shelf, type Saved } from './shelf';
 import { Tray } from './tray';
 import { clickSound, knock, noteOf, popSound, setSound, soundOn, thud, tick, tone, wake as soundWake } from './sound';
 import { View } from './view';
 
-const params = new URLSearchParams(location.search), preview = params.has('preview'), auto = preview || params.has('town'), built = params.get('town') === 'built', STORE = 'bricks:v1';
+const params = new URLSearchParams(location.search), preview = params.has('preview'), auto = preview || params.has('town'), built = params.get('town') === 'built';
 const $ = (id: string) => document.getElementById(id)!;
 const canvas = $('build') as HTMLCanvasElement, corner = $('next');
 if (auto) document.body.classList.add('preview');
 const wake = () => { if (!auto) soundWake(); };
 
 const draw = new Draw(canvas, preview);
-/** how far the build has moved up out of the tray's way (0 to 1) */
-let risen = 0;
-const view = new View(() => ({ width: innerWidth, height: innerHeight, above: auto ? 0 : 52, below: auto ? 0 : (1 - risen) * (innerHeight - $('hands').getBoundingClientRect().top) + risen * $('tray').offsetHeight }));
+/** what of the page is the menu's, the tray's or the buttons', above and below; and how much is left free for them now: it
+ * goes from the one to the other, so that the build moves out of their way */
+const room = (): [number, number] => (auto ? [0, 0] : menu!.up ? menu!.room : [52, loose!.up ? $('tray').offsetHeight : innerHeight - $('hands').getBoundingClientRect().top]);
+let spare: [number, number] = [0, 0];
+const view = new View(() => ({ width: innerWidth, height: innerHeight, above: spare[0], below: spare[1] }));
 
 // ─── the build ─────────────────────────────────────────────────────────────────────────────────
 let world = new World();
@@ -57,22 +66,20 @@ type Carry = { w: number; d: number; h: number; colour: number; from: number; wa
 let carry: Carry | null = null;
 const CORNER = -1, TRAY = -2;
 
-interface Saved { bricks: Brick[]; seed: number; drawn: number; offer: Spec; queue: Spec[]; turned: boolean; paint?: number | null }
+/** where builds are kept; which of them this is (null: one that's only just begun, or the demo); and whether it has changed since its picture was made */
+const shelf = new Shelf((() => { try { return localStorage; } catch { return null; } })());
+let here: string | null = null, altered = false, warned = false;
 function save() {
-  if (auto || (carry && carry.from >= 0)) return;
-  try {
-    const s: Saved = { bricks: world.list(), seed: bag.seed, drawn: bag.drawn, offer, queue, turned, paint };
-    localStorage.setItem(STORE, JSON.stringify(s));
-  } catch { /* (a private window: it still builds, it just won't remember) */ }
+  if (auto || menu!.up || (carry && carry.from >= 0) || (!here && !world.count())) return; altered = true;
+  const id = shelf.write(here, { bricks: world.list(), seed: bag.seed, drawn: bag.drawn, offer, queue, turned, paint });
+  if (!id) { if (!warned) { warned = true; hint('this browser isn’t keeping builds: this one will be gone when you leave', 6000); } return; }
+  if (!here) { here = id; window.history.replaceState(window.history.state, '', '#' + id); }
 }
-function load() {
-  if (auto) return;
-  try {
-    const s = JSON.parse(localStorage.getItem(STORE) ?? 'null') as (Saved & { hand?: Spec }) | null;
-    if (!s || !s.seed) { hint('drag the next brick out of its corner · tap it for another · rest a finger on a brick to move it', 0); return; }
-    for (const b of s.bricks ?? []) if (world.fits(b.w, b.d, b.h, b.at)) world.add(b);
-    bag = new Bag(s.seed, s.drawn); offer = s.offer ?? s.hand ?? bag.next(); queue = s.queue ?? []; turned = !!s.turned; paint = s.paint ?? null;
-  } catch { /* */ }
+/** have this in hand: a build that was kept; or nothing, and a new bag */
+function put(s: Saved | null) {
+  world = new World(); history = []; lift.clear(); tried = null; selected = -1; document.body.classList.remove('has-sel'); altered = false; ground = null;
+  for (const b of s?.bricks ?? []) if (world.fits(b.w, b.d, b.h, b.at)) world.add(b);
+  bag = s ? new Bag(s.seed, s.drawn) : new Bag(Math.floor(Math.random() * 90000) + 1); paint = s?.paint ?? null; queue = s?.queue ?? []; offer = s?.offer ?? another(); turned = !!s?.turned; labels(); changed();
 }
 /** the bricks have changed: their light, and the base under them */
 function changed() {
@@ -183,13 +190,14 @@ const spanOf = () => { const [a, b] = [...pointers.values()]; return { d: Math.h
 const helps = (id: number) => !!carry && carry.by !== id;
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (auto) return; wake(); hush(); sheet.away(); canvas.setPointerCapture(e.pointerId);
+  if (auto) return; wake(); hush(); sheet.away(); flight = null; canvas.setPointerCapture(e.pointerId);
   const p: Ptr = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, moved: false, slide: e.button === 2 || e.button === 1 || e.shiftKey, mouse: e.pointerType === 'mouse', on: null }; pointers.set(e.pointerId, p);
   // (a second finger, and the first has only just lifted something: it's the view they want)
   if (carry && carry.from >= 0 && !carry.moved && helps(e.pointerId)) letGo(true);
   if (carry) return;
   if (pointers.size > 1) { two = pointers.size === 2 ? spanOf() : null; for (const q of pointers.values()) q.moved = true; view.settle(middle()); return; }
-  if (!p.slide) p.on = brickAt(e.clientX, e.clientY); else view.settle(middle());
+  // (behind the menu, a build's only to look at)
+  if (p.slide) view.settle(middle()); else if (!menu!.up) p.on = brickAt(e.clientX, e.clientY);
   if (p.on) setTimeout(() => { if (pointers.get(e.pointerId) === p && pointers.size === 1 && !p.moved && !carry) pickUp(e, p.on!.id, p.on!.anchor); }, HOLD);
 });
 /** how far off what's in the middle of the picture is */
@@ -220,13 +228,13 @@ const up = (e: PointerEvent) => {
     const c = carry, id = c.from, still = !c.moved && !c.turned; letGo(e.type !== 'pointerup'); if (still) select(id); return;
   }
   if (p.slide) view.settle(middle());
-  if (p.moved || e.type !== 'pointerup' || p.slide) return;
+  if (p.moved || e.type !== 'pointerup' || p.slide || menu!.up) return;
   // a tap: on a brick, choose it (or let it be); on nothing, let be what was chosen (and twice: see all of it)
   if (!p.on) { if (e.timeStamp - tapped < 350) { tapped = 0; all(); } else tapped = e.timeStamp; }
   select(p.on && p.on.id !== selected ? p.on.id : -1);
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.settle(middle()); view.closer(Math.exp(-e.deltaY * 0.0012), e.clientX, e.clientY); ask(); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); flight = null; view.settle(middle()); view.closer(Math.exp(-e.deltaY * 0.0012), e.clientX, e.clientY); ask(); }, { passive: false });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // the offered brick, in its corner: tap for another, drag it out onto the build to use it
@@ -241,7 +249,7 @@ corner.addEventListener('pointerup', dropped); corner.addEventListener('pointerc
 corner.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); skip(); } });
 
 addEventListener('keydown', (e) => {
-  if (auto || (e.target as HTMLElement).tagName === 'INPUT') return; const k = e.key.toLowerCase();
+  if (auto || (e.target as HTMLElement).tagName === 'INPUT') return; if (menu!.up) { if (e.key === 'Escape' && menu!.chosen) menu!.pick(null); return; } const k = e.key.toLowerCase();
   if (k === 'z') undo(); else if (e.metaKey || e.ctrlKey || e.altKey) return;
   else if (k === 'r') turn(); else if (k === 'n') skip(); else if (k === 'f') all(); else if (k === 't') { if (!carry) { if (loose?.up) loose.away(); else loose?.open(); } }
   else if (k === 'c') { if (!carry) { if (sheet.up) sheet.away(); else sheet.open(); } }
@@ -276,14 +284,54 @@ function hint(text: string, ms = 2600) { const h = $('hint'); h.textContent = te
 function hush() { $('hint').classList.remove('on'); }
 function all() { view.all(base, world.top); view.fit(); ask(); }
 press($('turn'), () => { wake(); turn(); }); press($('undo'), () => { wake(); undo(); }); press($('remove'), () => { wake(); removeSelected(); });
-let armed = 0;
-press($('again'), () => {
-  // (twice, to be sure: a build is a lot to lose)
-  const now = performance.now(), el = $('again'); if (carry) return;
-  if (now - armed > 3000) { armed = now; el.textContent = 'clear it all?'; setTimeout(() => { el.textContent = 'begin again'; }, 3000); return; }
-  armed = 0; el.textContent = 'begin again'; world = new World(); history = []; lift.clear(); tried = null; select(-1);
-  bag = new Bag(Math.floor(Math.random() * 90000) + 1); queue = []; offer = another(); turned = false; changed(); all(); labels(); save();
+
+// ─── the menu, and going to and from it ─────────────────────────────────────────────────────────
+/** the demo's bricks, once it's been worked out; and what it stands on */
+let shown: Brick[] | null = null, ground: C3 | null = null;
+const lighthouse = () => (shown ??= auto ? [] : demo().bricks);
+const menu = auto ? null : new Menu($('menu'), {
+  list: () => shelf.list(), face: (id) => shelf.face(id), rename: (id, name) => shelf.rename(id, name), drop: (id) => shelf.drop(id), get about() { return `a lighthouse, in ${lighthouse().length.toLocaleString('en-GB')} bricks`; },
+  choose(id) {
+    // (it fades to the next, so that one doesn't jump into the other)
+    wake(); tick(1.5); canvas.style.opacity = '0'; swap = () => { swap = null; behind(id); canvas.style.opacity = ''; }; const mine = swap; setTimeout(() => { if (swap === mine) mine(); }, 170);
+  },
+  open() { wake(); swap?.(); if (here) { window.history.pushState({ menu: true }, '', '#' + here); build(); } },
+  fresh() { wake(); swap?.(); window.history.pushState({ menu: true }, '', '#new'); begin(); },
 });
+let swap: (() => void) | null = null;
+/** put a build behind the menu (null: the demo), and come round to it */
+function behind(id: string | null) {
+  const s = id ? shelf.read(id) : null; here = s ? id : null;
+  if (s) put(s); else { put({ bricks: lighthouse(), seed: 9, drawn: 0, offer: bag.next(), queue: [], turned: false }); ground = rgbOf(13); regrown = true; }
+  spare = room(); view.all(base, world.top); view.yaw = -2.25; view.pitch = s ? 0.62 : 0.5; fly(1.5, -0.55);
+}
+/** the menu goes, and there you are */
+function build() { menu!.away(); labels(); fly(); }
+function begin() { here = null; put(null); if (!shelf.list().length) hint('drag the next brick out of its corner · tap it for another · rest a finger on a brick to move it', 0); build(); }
+/** to the menu, with what you were at behind it */
+function leave() {
+  if (carry) letGo(true); sheet.away(); loose!.away(); hush(); select(-1); portrait(); if (here && !world.count()) { shelf.drop(here); here = null; }
+  menu!.show(here); if (here) fly(); else behind(null);
+}
+/** be where the page's address says */
+function arrive() {
+  const id = location.hash.slice(1), s = id && id !== 'new' ? shelf.read(id) : null; swap?.(); if (!menu!.up && id === (here ?? 'new')) return;
+  if (s) { if (here !== id) { here = id; put(s); } build(); } else if (id === 'new') begin(); else if (!menu!.up) leave();
+}
+addEventListener('popstate', arrive);
+press($('builds'), () => { if (carry) return; wake(); if ((window.history.state as { menu?: boolean } | null)?.menu) window.history.back(); else { window.history.replaceState(null, '', location.pathname + location.search); leave(); } });
+
+/** a little picture of this build, all of it, from the side you're looking from: for its place in the menu */
+const FACE = { w: 232, h: 168 };
+function portrait() {
+  if (!here || !altered || !world.count()) return; altered = false; lift.clear(); rebuilt = true; draw.size(); ready();
+  const tall = Math.min(innerHeight, (innerWidth * FACE.h) / FACE.w), wide = (tall * FACE.w) / FACE.h, m = (innerHeight - tall) / 2, k = canvas.width / innerWidth, all = world.list(), shot = new View(() => ({ width: innerWidth, height: innerHeight, above: m, below: m }));
+  const x = all.flatMap((b) => [b.at[0], b.at[0] + b.w]), z = all.flatMap((b) => [b.at[2], b.at[2] + b.d]); shot.all({ x0: Math.min(...x) - 1, z0: Math.min(...z) - 1, x1: Math.max(...x) + 1, z1: Math.max(...z) + 1 }, world.top); shot.yaw = view.yaw; shot.pitch = 0.6; shot.fit(tops());
+  draw.moving({ cam: shot.cam, stud: shot.stud * k, hand: null, chosen: null, next: null }); const to = document.createElement('canvas'); to.width = FACE.w; to.height = FACE.h;
+  to.getContext('2d')!.drawImage(canvas, ((innerWidth - wide) / 2) * k, m * k, wide * k, tall * k, 0, 0, FACE.w, FACE.h); shelf.keepFace(here, to.toDataURL('image/jpeg', 0.84)); draw.moving(scene()); ask();
+}
+// (the page may never be seen again once it's hidden)
+if (!auto) document.addEventListener('visibilitychange', () => { if (document.hidden && !menu!.up && !carry) portrait(); });
 const sounding = () => { $('sound').textContent = soundOn() ? 'sound · on' : 'sound · off'; }; sounding();
 press($('sound'), () => { wake(); setSound(!soundOn()); sounding(); });
 
@@ -291,6 +339,14 @@ press($('sound'), () => { wake(); setSound(!soundOn()); sounding(); });
 let asked = 0, fresh = true, seen = '', rebuilt = true, regrown = true, last = 0, slow = 0, quick = 0, busy = false, frames = 0;
 /** how far the picture has still to slide, in px: so that what's being coloured isn't under the colours */
 let glide = 0;
+/** the eye's on its way somewhere: from where, to where, how long that takes, and how far along it is */
+let flight: { from: View['held']; to: View['held']; s: number; t: number } | null = null;
+/** the top corners of every brick: what there is to fit in the picture */
+const tops = (): C3[] => world.list().flatMap((b) => [0, b.w].flatMap((x) => [0, b.d].map((z): C3 => [b.at[0] + x, (b.at[1] + b.h) * PLATE, b.at[2] + z])));
+/** go to where all of it shows, as the page is to be (starting so far round from there) */
+function fly(s = 0.6, round = 0) {
+  const was = spare; spare = room(); const from = view.held; view.all(base, world.top); view.fit(menu!.up ? tops() : undefined); const to = view.held; spare = was; if (round) Object.assign(from, to, { yaw: to.yaw + round }); view.hold(from.yaw, from.pitch, from.dist, from.look); flight = { from, to, s, t: 0 }; ask();
+}
 function clearOf() {
   const b = world.bricks[selected]; if (!b || !sheet.up) return;
   const low = Math.max(...[0, b.w].flatMap((x) => [0, b.d].map((z) => view.at([b.at[0] + x, b.at[1] * PLATE, b.at[2] + z])[1]))), over = low - $('paints').getBoundingClientRect().top + 24;
@@ -317,16 +373,21 @@ function scene(): Scene {
     else { const { o, d } = view.ray(...held(c)), t = view.dist * 0.8; hand = { at: [o[0] + d[0] * t - c.w / 2, o[1] + d[1] * t - (c.h * PLATE) / 2, o[2] + d[2] * t - c.d / 2], w: c.w, d: c.d, h: c.h, colour: c.colour, alpha: 0.5 }; }
   }
   const [w, d, h] = offered(), gone = c?.from === CORNER;
-  return { cam, stud: view.stud * (canvas.width / innerWidth), hand, chosen: c ? null : world.bricks[selected] ?? null, next: auto ? null : { box: corner.getBoundingClientRect(), on: gone, yaw: view.yaw, pitch: Math.max(0.45, Math.min(1, view.pitch)), brick: { at: [-w / 2, (-h * PLATE) / 2, -d / 2], w, d, h, colour: offer.colour, alpha: gone ? 0 : 1 } } };
+  return { cam, stud: view.stud * (canvas.width / innerWidth), hand, chosen: c ? null : world.bricks[selected] ?? null, next: auto || menu!.up ? null : { box: corner.getBoundingClientRect(), on: gone, yaw: view.yaw, pitch: Math.max(0.45, Math.min(1, view.pitch)), brick: { at: [-w / 2, (-h * PLATE) / 2, -d / 2], w, d, h, colour: offer.colour, alpha: gone ? 0 : 1 } } };
+}
+/** what's changed of the bricks and the base, sent to be drawn */
+function ready() {
+  if (regrown) { draw.ground(world, base, auto ? [0.25, 0.52, 0.27] : ground ?? bag.base); regrown = false; fresh = true; }
+  if (rebuilt) { draw.build(world, lift); rebuilt = false; fresh = true; }
 }
 function frame(now: number) {
   asked = 0; frames++; const gap = now - last, dt = Math.min(0.05, gap / 1000); last = now; if (draw.size()) fresh = true;
   if (auto && !built) quietly(dt);
   for (const [id, l] of lift) { const n = Math.max(0, l - Math.max(l * dt * 7, dt * 0.3)); if (n <= 0) lift.delete(id); else lift.set(id, n); rebuilt = true; }
-  if (regrown) { draw.ground(world, base, auto ? [0.25, 0.52, 0.27] : bag.base); regrown = false; fresh = true; }
-  if (rebuilt) { draw.build(world, lift); rebuilt = false; fresh = true; }
+  ready();
   if (glide) { const g = Math.abs(glide) < 1 ? glide : glide * Math.min(1, dt * 12); view.slide(0, g); glide -= g; fresh = true; }
-  const rise = loose?.up ? 1 : 0; if (risen !== rise) { risen += (rise - risen) * Math.min(1, dt * 11); if (Math.abs(rise - risen) < 0.003) risen = rise; if (carry) follow(); }
+  const want = room(), off = Math.max(Math.abs(want[0] - spare[0]), Math.abs(want[1] - spare[1])); if (off) { const k = off < 1 ? 1 : Math.min(1, dt * 11); spare = [spare[0] + (want[0] - spare[0]) * k, spare[1] + (want[1] - spare[1]) * k]; if (carry) follow(); }
+  if (flight) { const f = flight; f.t = Math.min(1, f.t + Math.min(0.3, gap / 1000) / f.s); const k = 1 - (1 - f.t) ** 3, on = (a: number, b: number) => a + (b - a) * k; view.hold(on(f.from.yaw, f.to.yaw), on(f.from.pitch, f.to.pitch), on(f.from.dist, f.to.dist), f.from.look.map((v, i) => on(v, f.to.look[i])) as C3); if (f.t >= 1) flight = null; }
   // (the view's changed, whoever changed it: what's been gathered is of the old one)
   const from = view.cam.vp.join(); if (from !== seen) { seen = from; fresh = true; }
   if (fresh) {
@@ -334,17 +395,24 @@ function frame(now: number) {
     if (busy && gap < 400) { slow = slow * 0.85 + gap * 0.15; if (slow > 27 && draw.less < 3) { draw.less++; slow = 18; quick = 0; } else if (slow < 17.5 && draw.less && ++quick > 240) { draw.less--; quick = 0; } } else slow = 16;
     fresh = false; busy = true; draw.moving(scene());
   } else { busy = false; if (draw.pic.gathered < draw.pic.passes) draw.still(scene()); }
-  if ((auto && !built) || lift.size || glide || risen !== rise || draw.pic.gathered < draw.pic.passes) { if (!asked) asked = requestAnimationFrame(frame); }
+  if ((auto && !built) || lift.size || glide || flight || off > 1 || draw.pic.gathered < draw.pic.passes) { if (!asked) asked = requestAnimationFrame(frame); }
 }
-function fitted() { view.all(base, world.top); ask(); }
+function fitted() { view.all(base, world.top); if (menu?.up && !flight) { spare = room(); view.fit(tops()); } ask(); }
 addEventListener('resize', () => { fitted(); loose?.resize(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
 
-draw.size(); load(); if (built) for (const b of builder) if (world.takes(b.w, b.d, b.h, b.at)) world.add(b);
-changed(); all(); labels(); if (built) view.dist *= 0.66; else if (preview) view.dist *= 0.92;
+draw.size();
+if (auto) { if (built) for (const b of builder) if (world.takes(b.w, b.d, b.h, b.at)) world.add(b); changed(); all(); labels(); if (built) view.dist *= 0.66; else if (preview) view.dist *= 0.92; }
+else {
+  // (one that was kept before there were pictures has none yet)
+  for (const b of shelf.list()) if (!shelf.face(b.id)) { const s = shelf.read(b.id); if (s) { put(s); here = b.id; altered = true; view.pitch = 0.6; portrait(); } } here = null;
+  menu!.up = true; arrive(); if (menu!.up) { menu!.show(null); behind(null); } else { spare = room(); flight = null; all(); }
+  requestAnimationFrame(() => document.body.classList.add('begun'));
+}
 Object.defineProperty(window, '__bricks', { value: {
   get bricks() { return world.count(); }, get height() { return world.height(); }, get list() { return world.list(); }, get base() { return base; }, get offer() { return { ...offer, turned }; }, get paint() { return paint; }, get selected() { return selected; }, get sel() { return world.bricks[selected] ?? null; },
+  get here() { return here; }, get menu() { return { up: menu!.up, chosen: menu!.chosen, list: shelf.list() }; }, /** to the last one there was, or a new one */ enter() { const [b] = shelf.list(); if (b) { menu!.pick(b.id); menu!.pick(b.id); } else $('fresh').click(); flight = null; spare = room(); all(); },
   get carrying() { return carry ? { from: carry.from, w: carry.w, d: carry.d, to: carry.to, moved: carry.moved } : null; }, get ghost() { return carry?.to ?? null; }, get undo() { return history.length; }, get frames() { return frames; }, get still() { return !asked && !fresh; }, get gathered() { return draw.pic.gathered; }, get less() { return draw.less; }, get triangles() { return draw.triangles; }, get tray() { return loose?.state; }, under: (x: number, y: number) => loose?.under(x, y) ?? -1, trayPixels: () => loose?.pixels(),
   get eye() { return { yaw: view.yaw, pitch: view.pitch, dist: view.dist, look: [...view.look] }; }, view(yaw: number, pitch: number, dist: number, look?: C3) { view.hold(yaw, pitch, dist, look); ask(); }, at: (p: C3) => view.at(p), aim: (x: number, y: number, w: number, d: number, h: number) => { const { o, d: q } = view.ray(x, y); return aim(world, o, q, [w, d, h], reachOf(base)); }, on: (x: number, y: number) => brickAt(x, y)?.id ?? -1, pixels: () => draw.pic.pixels(), size: () => [draw.pic.w, draw.pic.h],
 } });

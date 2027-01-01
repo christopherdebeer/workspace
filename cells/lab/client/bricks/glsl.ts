@@ -18,15 +18,18 @@ float grain(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.
 export const BACK_F = `${HEAD}in vec2 vU; out vec4 o; ${BACK} void main(){ o=vec4(back(vU.y)+grain(gl_FragCoord.xy)/255.,1.); }`;
 
 /** the cells: what fills them, and its colour (times how full, so that wider looks average rightly) */
-const CELLS = `uniform sampler3D uCells; uniform vec3 uBox, uBoxN, uSun; uniform vec4 uBase; uniform float uTop; uniform vec3 uGround;
+const CELLS = `uniform sampler3D uCells; uniform sampler2D uHigh; uniform vec3 uBox, uBoxN, uSun; uniform vec4 uBase; uniform float uTop; uniform vec3 uGround;
 float filled(ivec3 c){ if(c.y<0) return float(c.x)>=uBase.x&&float(c.z)>=uBase.y&&float(c.x)<uBase.z&&float(c.z)<uBase.w?1.:0.; c-=ivec3(uBox); if(any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,ivec3(uBoxN)))) return 0.; return texelFetch(uCells,c,0).a; }
-/* does the sun reach a place: from cell to cell toward it, till something's in the way */
+/* does the sun reach a place: from cell to cell toward it, till something's in the way. Where it's higher than anything in
+   that patch (four cells by four) stands, it goes straight across the patch: there's only air */
 float sunlight(vec3 w){
   vec3 p=vec3(w.x,w.y/CH,w.z), d=normalize(vec3(uSun.x,uSun.y/CH,uSun.z)), lo=min(uBox,vec3(uBase.x,-1.,uBase.y)), hi=max(uBox+uBoxN,vec3(uBase.z,0.,uBase.w)); hi.y=uTop; lo.y=-9.;
   vec3 a=(lo-p)/d, b=(hi-p)/d, n=min(a,b), f=max(a,b); float t=max(0.,max(n.x,n.z)), e=min(f.x,min(f.y,f.z)); if(t>=e) return 1.; p+=d*(t>0.?t+1e-4:0.); e-=t;
   ivec3 c=ivec3(floor(p)), s=ivec3(sign(d)); vec3 tD=abs(1./d), tM=(vec3(c)+max(sign(d),0.)-p)/d;
   if(t>0.&&filled(c)>.5) return 0.;
-  for(int i=0;i<320;i++){ float at; if(tM.x<tM.y&&tM.x<tM.z){ c.x+=s.x; at=tM.x; tM.x+=tD.x; } else if(tM.y<tM.z){ c.y+=s.y; at=tM.y; tM.y+=tD.y; } else { c.z+=s.z; at=tM.z; tM.z+=tD.z; } if(at>=e) return 1.; if(filled(c)>.5) return 0.; }
+  for(int i=0;i<320;i++){ ivec2 h=c.xz-ivec2(uBox.xz); bool off=any(lessThan(h,ivec2(0)))||any(greaterThanEqual(h,ivec2(uBoxN.xz)));
+    if(c.y>=0&&!off&&float(c.y)+.5>texelFetch(uHigh,h>>2,0).r*255.){ vec2 to=vec2(ivec2(uBox.xz)+((h>>2)+max(s.xz,0))*4), k=(to-p.xz)/d.xz; float at=min(k.x,k.y)+2e-4; if(at>=e) return 1.; c=ivec3(floor(p+d*at)); tM=(vec3(c)+max(sign(d),0.)-p)/d; if(filled(c)>.5) return 0.; continue; }
+    float at; if(tM.x<tM.y&&tM.x<tM.z){ c.x+=s.x; at=tM.x; tM.x+=tD.x; } else if(tM.y<tM.z){ c.y+=s.y; at=tM.y; tM.y+=tD.y; } else { c.z+=s.z; at=tM.z; tM.z+=tD.z; } if(at>=e) return 1.; if(filled(c)>.5) return 0.; }
   return 1.;
 }`;
 
