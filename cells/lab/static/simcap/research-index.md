@@ -1,5 +1,9 @@
 # SIMCAP — research archive
-Created: 2026-12-12. Last updated: 2026-12-31.
+Created: 2026-12-12. Last updated: 2027-01-01.
+
+[Thumb opposition and first web](/simcap/a/2027-01-01-thumb-web.md) · [Surface tests](/simcap/a/2027-01-01-thumb-web.json). Thumb pad roll and web compression now follow the simulated bones. [Inspect in profile](/simcap?view=single&pose=horns&compare=truth&bare=1&profile=thumb).
+
+[Hand surface in profile](/simcap/a/2027-01-01-skin-seams.md) · [Mesh checks](/simcap/a/2027-01-01-skin-seams.json). Closed seams along the palm and curled fingers. [Inspect the little-finger side](/simcap?view=single&pose=two-together&compare=truth&bare=1&profile=little).
 
 [Palm motion](/simcap/a/2026-12-31-palm-motion.md) · [Surface and motion checks](/simcap/a/2026-12-31-palm-motion.json). The thumb web, palm mounds and finger pads now move with the grip. [Inspect a bare cupped hand](/simcap?view=single&pose=cup&compare=truth&bare=1).
 

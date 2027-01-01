@@ -148,7 +148,12 @@ void main(){
       // The thenar fold stays with the web, deepening in opposition.
       float d=-S.z-100.-2.5+.0028*(S.y-12.)*(S.y-12.)+.29*sin(.61*S.y)+.12*sin(1.4*S.y);
       float fold=bell(d/.53)+.38*bell((d-1.9+.027*S.y)/.44);
-      float arc=S.w*bell((S.y-13.)/22.);
+      float arc=max(0.,S.w)*bell((S.y-13.)/22.);
+      // The gathered saddle has a shorter, oblique crease of its own.
+      // S.w is negative here and goes slack as the hand opens.
+      float web=max(0.,-S.w);
+      float line=-S.z-116.5+.30*(S.y-31.)-.27*(S.x+34.)+.23*sin(.83*S.x)+.12*sin(1.66*S.y);
+      col*=1.+web*(.12*bell((line-.85)/.65)-.30*bell(line/.44)-.11*bell((line+2.4)/.60)-.09*bell(line/3.));
       float wrinkles=skinPatch(mirrorTile(S.xy*vec2(.065,.086)),vec2(1.,1.));
       col*=1.+.27*wrinkles+.18*(vnoise(P*232.)-.5)+arc*(.17*bell((d-.8)/.57)-.41*fold-.16*bell(d/2.8));
     }else if(M<.5 && lite<.5){

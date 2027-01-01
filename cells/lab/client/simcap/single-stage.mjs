@@ -58,6 +58,11 @@ export function startSingleStage(doc = document) {
   const stage = createStage($('#gl'), $('#xr'), {preview});
   if (!stage) { $('#nogl').hidden = false; bootDone(doc); return; }
   stage.compare(opt.compare);
+  // Reproduce side views without changing the default camera or orbit controls.
+  const profile = q.get('profile');
+  if (profile === 'thumb' || profile === 'little') {
+    Object.assign(stage.state, {yaw: profile === 'thumb' ? 4.70 : 1.56, pitch: .08, zoom: .84});
+  }
 
   // ─── the sheet's contents ───
   const sheetEl = $('#sheet');
