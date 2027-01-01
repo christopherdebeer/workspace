@@ -118,15 +118,26 @@ export class Site {
     if (a) out.push(['vault', x, y, z, a.axis, a.from, a.to, a.spring, a.rise, a.first === (a.axis ? z : x) ? 1 : 0, bare[a.axis ? 0 : 2] ? 1 : 0, bare[a.axis ? 1 : 3] ? 1 : 0, hall ? 1 : 0]);
     else if (this.over(x, y, z)) out.push(['soffit', x, y, z]);
   }
-  /** the bare sides of rock: for each, how its left and right edges go (0 straight on, 1 round a corner, -1 into one, 2 to
-   * an end), and whether it goes on below and above */
+  /** the bare sides of rock. Each is worn into shape by itself (stone.ts), and where two meet they have to agree; so
+   * what's said of an edge, or of a corner, is the same from whichever side it's asked. For each edge, left and right:
+   * which way the rock goes on there (0 straight, 1 round a corner, -1 into one; 2: it stops, and has to be flush), and
+   * whether what it meets there stands on a floor if this does. Then the four corners that have to be flush (bits: left
+   * and right at the foot, left and right at the top), and whether it goes on below, and above */
   private crag(x: number, y: number, z: number, out: Part[]) {
+    const bare = (a: number, c: number, p: number, q: number, t: number) => { if (this.kind(a, t, c) !== ROCK) return false; const f = this.kind(p, t, q); return f !== ROCK && f !== BROAD; };
     SIDES.forEach(([dx, dz], s) => {
-      const f = this.kind(x + dx, y, z + dz); if (f === ROCK || f === BROAD) return;
-      const edge = (rx: number, rz: number) => { const r = this.kind(x + rx, y, z + rz); return r !== ROCK ? (this.has(x + rx, y, z + rz) ? 2 : 1) : this.kind(x + rx + dx, y, z + rz + dz) === ROCK ? -1 : 0; }, goes = (b: number) => (this.kind(x, b, z) === ROCK && this.kind(x + dx, b, z + dz) !== ROCK ? 1 : 0);
-      // (right, as you face it)
-      const rx = s === 2 ? 1 : s === 3 ? -1 : 0, rz = s === 0 ? -1 : s === 1 ? 1 : 0;
-      out.push(['crag', x, y, z, s, edge(-rx, -rz), edge(rx, rz), goes(y - 1), goes(y + 1)]);
+      if (!bare(x, z, x + dx, z + dz, y)) return;
+      // (the four columns of cells round an edge, this one first; and the four sides that may meet at it)
+      const edge = (g: number) => {
+        const rx = (s === 2 ? 1 : s === 3 ? -1 : 0) * g, rz = (s === 0 ? -1 : s === 1 ? 1 : 0) * g, A = [x, z], B = [x + rx, z + rz], C = [x + dx, z + dz], D = [x + rx + dx, z + rz + dz];
+        const sides: Array<[number, number[], number[]]> = [[9, A, C], [0, B, D], [1, A, B], [-1, D, C]], at = (t: number) => sides.map(([, a, b]) => bare(a[0], a[1], b[0], b[1], t) || bare(b[0], b[1], a[0], a[1], t));
+        const row = (t: number) => { const on = at(t), n = on.filter(Boolean).length; return { on, n, flush: n > 0 && (n !== 2 || [A, B, C, D].some(([a, c]) => { const k = this.kind(a, t, c); return k !== EMPTY && k !== ROCK; })) }; };
+        const below = row(y - 1), here = row(y), above = row(y + 1), to = here.flush ? 2 : sides[here.on.findIndex((v, i) => v && i > 0)][0], other = here.on.findIndex((v, i) => v && i > 0);
+        const ends = (lo: typeof here, hi: typeof here) => lo.flush || hi.flush || lo.on.some((v, i) => v && !hi.on[i]);
+        return { to, foot: other > 0 && y > 0 && below.on[other] !== below.on[0] ? 1 : 0, low: ends(below, here), high: ends(here, above) };
+      };
+      const l = edge(-1), r = edge(1);
+      out.push(['crag', x, y, z, s, l.to, r.to, l.foot, r.foot, (l.low ? 1 : 0) | (r.low ? 2 : 0) | (l.high ? 4 : 0) | (r.high ? 8 : 0), y > 0 && bare(x, z, x + dx, z + dz, y - 1) ? 1 : 0, bare(x, z, x + dx, z + dz, y + 1) ? 1 : 0]);
     });
   }
   /** is broad stone the roof of a room: over nothing, or on walls; or beside some that is */

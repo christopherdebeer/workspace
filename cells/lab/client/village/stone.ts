@@ -47,15 +47,17 @@ function stands(x: number, y: number, z: number): number {
   const t = noise(x * 0.8, y * 0.6, z * 0.8) - 0.5, [e, i] = blocks(x * 1.15 + t, y * 0.62 + t * 0.5, z * 1.15), [f, j] = blocks(x * 2.9, y * 1.7 + t, z * 2.9);
   return 0.1 + t * 0.34 + (i - 0.5) * 0.24 - Math.max(0, 0.07 - e) * 1.2 + (j - 0.5) * 0.07 - Math.max(0, 0.06 - f) * 0.4;
 }
-function crag(x: number, y: number, z: number, s: number, left: number, right: number, below: number, above: number) {
-  const F = sideOf(x, y, z, s), N = 12, R = rng(hash(x, y, z, s, 3)), P: V3[] = [], W = N + 1;
+/** a bare side of rock (`Site.crag` says what its numbers are) */
+function crag(x: number, y: number, z: number, s: number, left: number, right: number, leftFoot: number, rightFoot: number, flush: number, below: number, above: number) {
+  const F = sideOf(x, y, z, s), N = 12, R = rng(hash(x, y, z, s, 3)), P: V3[] = [], W = N + 1, ramp = (d: number) => Math.min(1, d / 0.3);
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-    const a = i / N, b = j / N, p = at(F, a, b, 0);
-    let w = Math.max(-0.2, stands(...p));
-    // (it meets the stone over it, and what's beside it, flush; and spreads a little at its foot)
-    if (!above) w *= Math.min(1, (1 - b) / 0.3) ** 0.7; if (!below) w += 0.16 * Math.max(0, 1 - b / 0.45) ** 2;
-    if (left === 2) w *= Math.min(1, a / 0.3); if (right === 2) w *= Math.min(1, (1 - a) / 0.3);
-    const side = i === 0 && Math.abs(left) === 1 ? -left : i === N && Math.abs(right) === 1 ? right : 0;
+    const a = i / N, b = j / N;
+    // (spread a little at its foot; flush with the stone over it, and with what it stops at)
+    let foot = below ? 0 : 0.16 * Math.max(0, 1 - b / 0.45) ** 2, k = 1;
+    if (leftFoot) foot *= ramp(a); if (rightFoot) foot *= ramp(1 - a);
+    if (!above) k = Math.min(k, ramp(1 - b)); if (left === 2) k = Math.min(k, ramp(a)); if (right === 2) k = Math.min(k, ramp(1 - a));
+    if (flush & 1) k = Math.min(k, ramp(Math.hypot(a, b))); if (flush & 2) k = Math.min(k, ramp(Math.hypot(1 - a, b))); if (flush & 4) k = Math.min(k, ramp(Math.hypot(a, 1 - b))); if (flush & 8) k = Math.min(k, ramp(Math.hypot(1 - a, 1 - b)));
+    const w = (Math.max(-0.2, stands(...at(F, a, b, 0))) + foot) * k, side = i === 0 && left < 2 ? -left : i === N && right < 2 ? right : 0;
     P.push(at(F, a + side * w, b, w));
   }
   const q = (i: number, j: number) => P[j * W + i], c = (v: number) => Math.max(0, Math.min(N, v)), norms = P.map((_, k) => { const i = k % W, j = (k - i) / W; return norm(cross(sub(q(c(i + 1), j), q(c(i - 1), j)), sub(q(i, c(j + 1)), q(i, c(j - 1))))); });
@@ -193,7 +195,7 @@ export function drawSite(parts: Part[]) {
     }
     else if (what === 'wall') freeWall(x, y, z, v[3], v.slice(4, 8), v[8]);
     else if (what === 'bay') bay(x, y, z, v[3], v[4], v[5]);
-    else if (what === 'crag') crag(x, y, z, v[3], v[4], v[5], v[6], v[7]);
+    else if (what === 'crag') crag(x, y, z, v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]);
     else if (what === 'dome') dome([x, y, z], v[3]);
     else if (what === 'tree') { const r = R(); if (v[4] === 1) cypress([x, y, z], v[3], r); else tree([x, y, z], v[3], r, v[4] === 2 ? CITRUS : chance(x, z) < 0.5 ? OLIVE : undefined); }
     else if (what === 'water') { const [a, c, shore] = v; SIDES.forEach(([dx, dz], s) => { if (shore & (1 << s)) { const F = sideOf(a + dx, 0, c + dz, s ^ 1); quad(F, [0, -0.4, 0], [1, -0.4, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1], [120, 112, 92], MAT.rubble); box(F, 0, 1, -0.05, 0.03, -0.14, 0.02, TRIM, MAT.trim, 255, 32); } }); }

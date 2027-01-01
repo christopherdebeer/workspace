@@ -1,6 +1,6 @@
 /**
  * Village, without a page: what's planned for a build, and what's made of it.
- *   node devtools/village.test.mjs [plans|edits|parts]   (all of them, without a name)
+ *   node devtools/village.test.mjs [plans|edits|parts|rock]   (all of them, without a name)
  */
 import { createRequire } from 'node:module'; import { bundleNode, checks } from './harness.mjs'; import { writeFileSync, mkdtempSync } from 'node:fs'; import { join, dirname } from 'node:path'; import { tmpdir } from 'node:os'; import { fileURLToPath } from 'node:url';
 const need = createRequire(import.meta.url), lab = join(dirname(fileURLToPath(import.meta.url)), '..'), entry = join(mkdtempSync(join(tmpdir(), 'village-')), 'e.ts'), from = (p) => JSON.stringify(join(lab, 'client', p));
@@ -63,5 +63,18 @@ run('parts', () => {
     total[name] = [Math.round(tris / 1000), Math.round(coarse / 1000)]; if (bad) ok(`${name} is sound`, false, bad);
   }
   ok(`every piece is sound, and made the same twice; thousands of triangles, and without the fine work: ${Object.entries(total).map(([k, v]) => `${k} ${v.join('/')}`).join(', ')}; the slowest piece ${worst.toFixed(0)} ms`, Object.values(total).every(([a, b]) => a < 700 && b < 300), total);
+});
+run('rock', () => {
+  // (where two worn sides of rock meet, they meet: every edge of a side is another's, or flush with the plane of its blocks, or a foot or an end)
+  const R = seeded(3), cells = DEMOS.cliff(); for (let i = 0; i < 90; i++) { const x = Math.floor(R() * 14), z = 9 + Math.floor(R() * 12), y = Math.floor(R() * 7); cells.push(...box(x, x + 1, y, y, z, z + 1)); }
+  const edges = new Map(), m = build(cells), q = (v) => v.map((n) => Math.round(n * 500)).join(); let sides = 0;
+  for (const p of parts(plansOf(m)).filter((p) => p[0] === 'crag')) {
+    sides++; const g = make({ parts: [p] }), P = new Int16Array(g.v.buffer), at = (i) => [0, 1, 2].map((k) => g.o[k] + (P[i * 8 + k] / 32767) * g.s), N = 12, W = N + 1;
+    for (const [name, list] of [['l', (k) => k * W], ['r', (k) => k * W + N], ['b', (k) => k], ['t', (k) => N * W + k]]) for (let k = 0; k < N; k++) { const a = at(list(k)), b = at(list(k + 1)), id = [q(a), q(b)].sort().join('|'); const e = edges.get(id) ?? []; e.push({ name, p, a, b }); edges.set(id, e); }
+  }
+  // (those that round apart: matched by how near they are)
+  const near = (u, v) => u.every((n, i) => Math.abs(n - v[i]) < 0.001), alone = [...edges.values()].filter((e) => e.length < 2), met = (e) => alone.some((o) => o !== e && ((near(o[0].a, e[0].a) && near(o[0].b, e[0].b)) || (near(o[0].a, e[0].b) && near(o[0].b, e[0].a))));
+  let torn = 0, first = null; for (const e of alone) { if (met(e)) continue; const { name, p, a, b } = e[0], n = p[4] < 2 ? 0 : 2, plane = p[4] < 2 ? p[1] + (p[4] === 0 ? 1 : 0) : p[3] + (p[4] === 2 ? 1 : 0), flat = Math.abs(a[n] - plane) < 0.004 && Math.abs(b[n] - plane) < 0.004; if (!flat && !(name === 'b' && !p[10])) { torn++; first ??= { name, p, off: a[n] - plane }; } }
+  ok(`rock has no tears in it (${sides} bare sides)`, sides > 120 && !torn, { sides, torn, first });
 });
 done();
