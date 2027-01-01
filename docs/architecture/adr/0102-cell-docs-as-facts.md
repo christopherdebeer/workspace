@@ -37,7 +37,7 @@ What that costs, measured:
 
 ### The corpus
 
-`cells/lab/static/` holds 198 markdown files. Leaving out 15 generated picture
+Measured on the lab, the largest. `cells/lab/static/` holds 198 markdown files. Leaving out 15 generated picture
 lists (`views.md`) and one running log gives **182 documents, 2.5 MB, 1,494
 sections** at heading levels 1–3.
 
@@ -55,24 +55,36 @@ sections** at heading levels 1–3.
 the owner's slice: one fact per document, one per section, and only what
 changed is written.**
 
-### 1. A cell opts in, with a file
+### 1. Every cell, by default
 
-`docs.json` at the source root, beside `publish.json` and in its style:
+A cell's markdown is captured because it is there. Nobody has to ask for it.
+(Owner direction, 2027-01-01. The first draft was opt-in.)
+
+An opt-in repeats the fault this ADR is about: notes missing, and nothing to say
+so. Nearly all of Drive's design reviews and performance notes sit at its source
+root, where nobody had thought to index them. They would have stayed invisible
+until someone did.
+
+The defaults, over every `*.md` in the deployed tree:
+
+- **Skipped:** `node_modules/`, a root `native/`, and dot-folders — what
+  `cell-sync` already ignores.
+- **Outline only:** `log.md` and `*-log.md`. These get the document fact and no
+  sections: a running log is worth finding, but not worth splitting on every
+  pass.
+- **Everything else:** in full, `devtools/` included.
+
+A cell that needs to differ says so in an optional `docs.json` at its source
+root, beside `publish.json`. It only narrows:
 
 ```json
-{
-  "include": ["static/**/*.md"],
-  "except": ["**/views.md"],
-  "outline": ["**/*-log.md"]
-}
+{ "except": ["**/views.md"], "outline": ["static/some-diary.md"] }
 ```
 
-No file, no capture. `outline` documents get the document fact and no sections:
-a running log is worth finding, but not worth splitting on every pass.
-
-Opt-in because cells differ. Drive's markdown includes probe instructions, image
-prompts and a generated package README; only the cell knows which of its files
-are worth finding.
+`{ "except": ["**"] }` turns capture off. The lab needs the first line above, for
+its 15 generated picture lists. If the file cannot be parsed, the last good index
+is kept and a warning logged: falling back to the defaults would capture what the
+cell had asked to leave out.
 
 ### 2. Two types
 
@@ -110,7 +122,7 @@ are worth finding.
   section. Renaming a heading retires one key and adds another. A repeated
   heading takes `-2`; text before the first heading takes `_top`.
 - **Long sections split** at paragraph breaks, near 7,000 characters, as
-  `<slug>/2`, `<slug>/3`. The pilot comes to about 1,550 section facts.
+  `<slug>/2`, `<slug>/3`.
 - **Chart data is left out.** A fenced `chart` block is replaced by its title and
   note; its numbers are not language.
 
@@ -128,8 +140,8 @@ pointer, its deploy fact or its capabilities.
 2. Split, hash, and compare with the stored `sections`. Write changed sections,
    retire missing ones, then write the document fact **last**, so that a run
    that dies is repeated and not mistaken for finished.
-3. Retire the facts of removed files. Deleting the cell, or removing `docs.json`,
-   retires them all.
+3. Retire the facts of files that were removed or are now excepted. Deleting the
+   cell retires them all.
 
 Three rules follow from how deploys behave:
 
@@ -184,8 +196,11 @@ and is the place to try it.
 ## Increments
 
 1. **Lab pilot.** The `cells` read command, the projector, both types, the
-   `degeneracyOf` rule, `docs.json` in `cells/lab`, and a paced first load.
-2. **Other cells**, each by adding its own `docs.json`, if the test passes.
+   `degeneracyOf` rule, the lab's `docs.json`, and a paced first load. Until the
+   test passes, the projector acts only on cells named in a `_config/cell-docs`
+   fact. That list is scaffolding for the rollout, not an opt-in.
+2. **Every cell.** Remove the list, then make one paced pass over the cells that
+   exist, since a cell nobody redeploys would otherwise never be read.
 3. **Findings**, tried on SIMCAP. Independent of 2, and worth its own decision
    once there is something to look at.
 
@@ -203,22 +218,29 @@ The same eight questions, with the expected notes written down before the load.
 
 The eight questions were written by someone who had read the notes, so passing
 shows that the index works, not that it is good. If it fails on relevance, the
-pilot is removed by deleting `docs.json`.
+lab comes off the list and its facts are retired.
 
 ## Consequences
 
 - "What did we learn about X?" can reach an experiment's own notes, with the cell
   and deploy they came from.
-- The pilot adds about 1,730 facts: 182 documents and 1,550 sections. At
-  December's pace it then rewrites about 1,340 sections a month. The cost has not
-  been priced; each write also causes an embedding and a place in the map
-  refresh, so the first load should be watched.
+- **Size.** The lab comes to about 1,880 facts: 204 documents and 1,680 sections.
+  Every cell in this repo comes to about 2,760: 269 documents and 2,490 sections,
+  600 of them Drive's. Cells whose source is not in the repo are not counted.
+- **Upkeep.** At December's pace the lab then rewrites about 1,340 sections a
+  month. The cost has not been priced; each write also causes an embedding and a
+  place in the map refresh, so the first loads should be watched.
+- **Some of it will be dull.** Default capture brings in probe instructions and
+  image prompts along with the reviews. The low type priors are there for that,
+  and `except` is the remedy where they are not enough.
 - The index is as current as the last deploy. Undeployed edits are not in it.
 - Markdown saved through `putData` keeps its present path, so for now there are
   two. Moving it onto this one is a later simplification.
 
 ## Alternatives considered
 
+- **Opt-in per cell.** Quieter, and the first draft's choice. Rejected by the
+  owner: see §1.
 - **Extend docs-sync to `cells/**`.** Least code. Rejected: it reads a git branch
   and not the cell, and it brings lit's numbering and whole-document
   continuations to files of 130 KB edited many times a month.
@@ -232,7 +254,6 @@ pilot is removed by deleting `docs.json`.
 
 ## Open questions
 
-- Should `docs.json` become the default for new cells once the pilot has run?
 - Do living documents need a settling delay? December's numbers say no; a cell
   that deploys every few minutes might say otherwise.
 - Should a retired section stay as history? Superseded facts leave the search
