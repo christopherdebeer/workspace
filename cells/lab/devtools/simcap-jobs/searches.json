@@ -1,115 +1,177 @@
 {
- "name": "step 6 again, a hand made differently with each joint off by its own amount: practice for the two best warm-up allowances, and the test wearers' warm-ups with both. Made-up movement only",
- "minutes": 110,
+ "name": "step 7, joints that move separately: practice for what the search with two numbers a digit allows for, and the same for the one with one number. Told the fit, made-up movement only",
+ "minutes": 60,
  "machines": 14,
  "runs": [
   {
-   "name": "p2-build-2-0.02",
-   "script": "warm",
+   "name": "a1-2-0.01",
+   "script": "apart",
    "args": "made 8200",
    "sessions": [
     0,
     24
    ],
-   "then": "two limit unlike=build",
+   "then": "limit",
    "env": {
     "KNOBS": {
-     "warm": {
-      "noise": 2,
-      "share": 0.02
-     },
-     "tries": [
-      [
-       2,
-       0
-      ],
-      [
-       5,
-       0.02
-      ],
-      [
-       8,
-       0.04
-      ],
-      [
-       15,
-       0.08
-      ]
-     ],
-     "n": 150000
+     "n": 150000,
+     "noise": 2,
+     "share": 0.01
     }
    }
   },
   {
-   "name": "p2-build-5-0.05",
-   "script": "warm",
+   "name": "a1-4-0.02",
+   "script": "apart",
    "args": "made 8200",
    "sessions": [
     0,
     24
    ],
-   "then": "two limit unlike=build",
+   "then": "limit",
    "env": {
     "KNOBS": {
-     "warm": {
-      "noise": 5,
-      "share": 0.05
-     },
-     "tries": [
-      [
-       2,
-       0
-      ],
-      [
-       5,
-       0.02
-      ],
-      [
-       8,
-       0.04
-      ],
-      [
-       15,
-       0.08
-      ]
-     ],
-     "n": 150000
+     "n": 150000,
+     "noise": 4,
+     "share": 0.02
     }
    }
   },
   {
-   "name": "teach2-build-2-0.02",
-   "script": "warm",
-   "args": "strokes 9500",
+   "name": "a1-8-0.04",
+   "script": "apart",
+   "args": "made 8200",
    "sessions": [
     0,
     24
    ],
-   "then": "teach two limit unlike=build",
+   "then": "limit",
    "env": {
     "KNOBS": {
-     "warm": {
-      "noise": 2,
-      "share": 0.02
-     }
+     "n": 150000,
+     "noise": 8,
+     "share": 0.04
     }
    }
   },
   {
-   "name": "teach2-build-5-0.05",
-   "script": "warm",
-   "args": "strokes 9500",
+   "name": "a1-12-0.06",
+   "script": "apart",
+   "args": "made 8200",
    "sessions": [
     0,
     24
    ],
-   "then": "teach two limit unlike=build",
+   "then": "limit",
    "env": {
     "KNOBS": {
-     "warm": {
-      "noise": 5,
-      "share": 0.05
-     }
+     "n": 150000,
+     "noise": 12,
+     "share": 0.06
+    }
+   }
+  },
+  {
+   "name": "a1-20-0.1",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "limit",
+   "env": {
+    "KNOBS": {
+     "n": 150000,
+     "noise": 20,
+     "share": 0.1
+    }
+   }
+  },
+  {
+   "name": "a1-8-0.04-together-0",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "limit",
+   "env": {
+    "KNOBS": {
+     "n": 150000,
+     "noise": 8,
+     "share": 0.04,
+     "together": 0
+    }
+   }
+  },
+  {
+   "name": "a1-8-0.04-together-0.1",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "limit",
+   "env": {
+    "KNOBS": {
+     "n": 150000,
+     "noise": 8,
+     "share": 0.04,
+     "together": 0.1
+    }
+   }
+  },
+  {
+   "name": "s1-10-0.1",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "single limit",
+   "env": {
+    "KNOBS": {
+     "n": 150000,
+     "noise": 10,
+     "share": 0.1
+    }
+   }
+  },
+  {
+   "name": "s1-20-0.2",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "single limit",
+   "env": {
+    "KNOBS": {
+     "n": 150000,
+     "noise": 20,
+     "share": 0.2
+    }
+   }
+  },
+  {
+   "name": "s1-40-0.4",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "single limit",
+   "env": {
+    "KNOBS": {
+     "n": 150000,
+     "noise": 40,
+     "share": 0.4
     }
    }
   }
