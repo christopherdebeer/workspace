@@ -1,8 +1,11 @@
 /**
  * Drawing the place (WebGL2), the way a photograph gathers light.
  *
- * - **While anything moves**, one picture a frame: the sun with its shadows, and a plain sky. The shadows are drawn once
- *   and kept until the build or the sun changes.
+ * - **The light in the air** belongs to the place, not to where it's seen from: what falls from the sky, off sunlit walls and
+ *   from lamps, at points a quarter of a cell apart all through it (`light`). It's gathered once, when the build or the
+ *   hour changes, and kept.
+ * - **While anything moves**, one picture a frame: the sun with its shadows, and that light. So it looks as it does when it's
+ *   still. The shadows are drawn once too, and kept until the build or the sun changes.
  * - **When all's still**, the same picture is drawn again and again (`STILL` times), each time with the sun moved a hair
  *   within its disc, another part of the sky, another small light standing for what some sunlit place throws back (or,
  *   after dark, for a lamp), and the eye moved a little over its lens. Their average has soft shadows, light from every
@@ -11,19 +14,32 @@
  * Nothing's ever read back from the graphics card: where light's thrown back from is worked out here, from places the
  * meshes give (`spots`) and a ray through the blocks to the sun.
  *
- * If frames come slowly while the view moves, it draws less: first without the fine work, then fewer pixels.
+ * If frames come slowly while the view moves, it draws less: first fewer pixels (`SCALE`), and only at the last without the
+ * fine work, since tiles and railings that come and go are plainer to see than a picture a little soft.
  */
 import { ortho, lookAt, mul } from '../blocks/mat';
-import { HEAD, DEPTH_V, DEPTH_F, LIT_V, LIT_F, FULL_V, BACK_F, MIX_F, BRIGHT_F, BLUR_F, SHOW_F, GHOST_V, GHOST_F } from './glsl';
+import { HEAD, DEPTH_V, DEPTH_F, LIT_V, LIT_F, FULL_V, BACK_F, MIX_F, AIR_F, FILL_F, BRIGHT_F, BLUR_F, SHOW_F, GHOST_V, GHOST_F } from './glsl';
 import { SPOT, cross, norm, add, mul as times, dot, type Meshed, type V3 } from './kit';
 
 /** how many pictures make a still one */
 export const STILL = 96;
 /** half the height of the view over how far off it's seen from: a long lens */
 export const LENS = 0.157;
+/** how many steps new light in the air takes to take over from old, so nothing jumps */
+const EASE = 8;
+/** the most points there may be in the air */
+const POINTS = 300e3;
+/** the most one small light may give a place: right up against it, it'd be no small light */
+const CAP = 4;
 const SUN_MAP = 2048, SKY_MAP = 1024, NEAR_MAP = 768;
+/** how much of its width and height is drawn while it moves, as it's asked for less */
+const SCALE = [1, 0.82, 0.66, 0.5, 0.5];
+/** the least it draws: as few pixels as the one before, and no fine work */
+export const LEAST = 4;
 type Prog = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
 type Piece = { vao: WebGLVertexArrayObject; vb: WebGLBuffer; ib: WebGLBuffer; n: number; coarse: number; o: V3; s: number; foot: number; born: number; spots: Float32Array; lamps: Float32Array; bytes: number };
+/** the light in the air: where its points are (from `lo`, `step` apart, `n` each way, `cols` levels to a row); the cards, gathering; and those to draw by */
+type Air = { lo: V3; step: number; n: V3; cols: number; rows: number; w: number; h: number; now: WebGLTexture[]; nowF: WebGLFramebuffer; kept: WebGLTexture[]; keptF: WebGLFramebuffer; cards: WebGLTexture[] };
 type Shot = { eye: V3; at: V3; tan: number };
 export type Day = { sun: V3; c: V3; sky: number; tint: V3; lamp: number; ex: number; dark: number; back: V3 };
 const smooth = (a: number, b: number, x: number) => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
@@ -36,6 +52,8 @@ export function dayAt(hour: number): Day {
     sky: 0.24 + 0.76 * d, tint: cool, lamp: 1 + 1.6 * (1 - smooth(-4, 10, el)), ex: 1 + 1.5 * (1 - smooth(-10, 12, el)), dark: 1 - smooth(-4, 8, el), back: cool.map((v) => v * (0.16 + 0.84 * d)) as V3,
   };
 }
+/** how wide the lens is, seen from so far off */
+const lensAt = (d: number, tan: number) => 0.0066 * d * Math.min(1.25, 0.5 + 4 / (d * tan));
 const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 const persp = (t: number, a: number, n: number, f: number) => new Float32Array([1 / (t * a), 0, 0, 0, 0, 1 / t, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, (-2 * f * n) / (f - n), 0]);
 const look = (e: V3, t: V3) => { const d = norm([t[0] - e[0], t[1] - e[1], t[2] - e[2]]); return lookAt(e, t, Math.abs(d[1]) > 0.99 ? [1, 0, 0] : [0, 1, 0]); };
@@ -44,20 +62,30 @@ export function eyeOf(s: Shot, aspect: number, jx = 0, jy = 0) { const d = Math.
 
 export class Renderer {
   private gl: WebGL2RenderingContext;
-  private depth: Prog; private lit: Prog; private back: Prog; private mix: Prog; private show: Prog; private bright: Prog; private blur: Prog; private ghostP: Prog;
+  private depth: Prog; private lit: Prog; private back: Prog; private mix: Prog; private show: Prog; private bright: Prog; private blur: Prog; private ghostP: Prog; private airP: Prog; private fill: Prog;
   private pieces = new Map<string, Piece>();
   private empty: WebGLVertexArrayObject; private ghostV: WebGLVertexArrayObject;
   private sunD: WebGLTexture; private skyD: WebGLTexture; private nearD: WebGLTexture; private sunF: WebGLFramebuffer; private skyF: WebGLFramebuffer; private nearF: WebGLFramebuffer;
   private wide: number; private w = 0; private h = 0;
   private cM!: WebGLTexture; private dM!: WebGLTexture; private cL!: WebGLTexture; private fM!: WebGLFramebuffer; private fL!: WebGLFramebuffer; private cA: WebGLTexture[] = []; private fA: WebGLFramebuffer[] = []; private cB: WebGLTexture[] = []; private fB: WebGLFramebuffer[] = [];
-  /** the shadows kept while it moves are of this build and this sun */
-  private fresh = false; private sunM: Float32Array = new Float32Array(16); private skyM: Float32Array = new Float32Array(16);
+  /** the shadows kept while it moves are of this build and this sun (1: without the fine work; 2: with it) */
+  private fresh = 0; private sunM: Float32Array = new Float32Array(16);
   private bounces: Array<{ p: V3; n: V3; c: V3 }> | null = null; private lamps: Array<{ p: V3; n: V3; k: number }> = [];
   /** the middle of all there is, and how far it reaches from there */
-  private mid: V3 = [0, 1, 0]; private far = 8;
+  private mid: V3 = [0, 1, 0]; private far = 8; private lo: V3 = [-5, -1.6, -5]; private hi: V3 = [5, 3, 5];
+  /** the light being gathered in the air, and what's drawn by (the same one, but for a while after the build outgrows it) */
+  private next: Air | null = null; private air: Air | null = null;
+  /** how many pictures' light the air has of this build and hour; how far what's drawn by has come to it, in `EASE` steps; is there any to draw by */
+  private aired = 0; private eased = 0; private known = 0;
+  /** which of the lights the still picture being gathered began with */
+  private first = 0;
+  /** the last picture of the hour before, while this one comes up over it: how much of it is left, and how bright it was */
+  private before = 0; private exWas = 1; private sharp = 1;
+  /** nothing springs or settles in the picture being drawn: it's for the light */
+  private calm = false;
   day = dayAt(10.1);
   /** the boxes drawn over it */
-  ghosts: Array<{ at: V3; c: [number, number, number, number]; grow: number }> = [];
+  ghosts: Array<{ at: V3; size?: V3; c: [number, number, number, number]; grow: number }> = [];
   /** can light go straight from a place to the sun, past the blocks */
   clear: (p: V3, d: V3) => boolean = () => true;
   /** how many pictures are in the average, and how many make it done; how little it draws while it moves (0 all, then less) */
@@ -68,7 +96,7 @@ export class Renderer {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('this browser has no WebGL 2');
     this.gl = gl; gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float');
-    this.depth = this.prog(DEPTH_V, DEPTH_F); this.lit = this.prog(LIT_V, LIT_F); this.back = this.prog(FULL_V, BACK_F); this.mix = this.prog(FULL_V, MIX_F); this.show = this.prog(FULL_V, SHOW_F); this.bright = this.prog(FULL_V, BRIGHT_F); this.blur = this.prog(FULL_V, BLUR_F); this.ghostP = this.prog(GHOST_V, GHOST_F);
+    this.depth = this.prog(DEPTH_V, DEPTH_F); this.lit = this.prog(LIT_V, LIT_F); this.back = this.prog(FULL_V, BACK_F); this.mix = this.prog(FULL_V, MIX_F); this.show = this.prog(FULL_V, SHOW_F); this.bright = this.prog(FULL_V, BRIGHT_F); this.blur = this.prog(FULL_V, BLUR_F); this.ghostP = this.prog(GHOST_V, GHOST_F); this.airP = this.prog(FULL_V, AIR_F); this.fill = this.prog(FULL_V, FILL_F);
     this.empty = gl.createVertexArray()!; this.ghostV = this.boxes();
     const map = (s: number) => { const d = this.tex(s, s, gl.DEPTH_COMPONENT24, true); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); return d; };
     this.sunD = map(SUN_MAP); this.skyD = map(SKY_MAP); this.nearD = map(NEAR_MAP); this.sunF = this.target([], this.sunD); this.skyF = this.target([], this.skyD); this.nearF = this.target([], this.nearD);
@@ -117,10 +145,23 @@ export class Renderer {
   }
   has(id: string) { return this.pieces.has(id); }
   /** the build, or the sun, has changed: its light is worked out again */
-  stale() { this.fresh = false; this.bounces = null; this.gathered = 0; }
-  bounds(mid: V3, far: number) { if (mid.every((v, i) => Math.abs(v - this.mid[i]) < 1e-3) && Math.abs(far - this.far) < 1e-3) return; this.mid = mid; this.far = far; this.stale(); }
+  stale() { this.fresh = 0; this.bounces = null; this.gathered = 0; this.aired = this.eased = 0; }
+  /** another hour: what's on the screen stays (`waiting`) till there's light in the air to draw by, then goes as the new comes up */
+  hour(d: Day) { if (this.known && this.gathered > 0) { this.before = 1; this.exWas = this.day.ex; this.shownBy = (this.gathered - 1) % 2; } this.day = d; this.known = 0; this.stale(); }
+  private shownBy = 0;
+  get waiting() { return this.before > 0; }
+  /** is the new hour coming up */
+  get rising() { return this.before > 0 && this.known >= 1; }
+  /** the new hour comes up over the old, once there's light to draw it by; or at once (`now`), if the view's moved from under it */
+  rise(dt: number, now = false) { if (now) this.before = 0; else if (this.known >= 1) this.before = Math.max(0, this.before - dt / 0.6); }
+  /** the middle of it all and how far it reaches; and the box its light's gathered in */
+  bounds(mid: V3, far: number, lo: V3, hi: V3) { if (`${[mid, far, lo, hi]}` === `${[this.mid, this.far, this.lo, this.hi]}`) return; this.mid = mid; this.far = far; this.lo = lo; this.hi = hi; this.stale(); }
   get triangles() { let n = 0; for (const p of this.pieces.values()) n += p.n / 3; return n; }
   get bytes() { let n = 0; for (const p of this.pieces.values()) n += p.bytes; return n; }
+  /** is there light in the air to draw by, of this hour */
+  get filled() { return this.known >= 1; }
+  /** is the light in the air all gathered */
+  get airy() { return this.aired >= STILL && this.eased >= EASE; }
   /** is anything still settling */
   get settling() { for (const p of this.pieces.values()) if (this.time - p.born < 0.7) return true; return false; }
 
@@ -131,7 +172,7 @@ export class Renderer {
     for (const [id, p] of list) {
       if (id === skip) continue;
       if (cull) { const [x, y, z] = p.o, w = M[3] * x + M[7] * y + M[11] * z + M[15], r = p.s * 1.733, off = (i: number) => { const v = M[i] * x + M[i + 4] * y + M[i + 8] * z + M[i + 12], n = Math.hypot(M[i], M[i + 4], M[i + 8]) + Math.hypot(M[3], M[7], M[11]); return Math.abs(v) > w + r * n; }; if (off(0) || off(1)) continue; }
-      const t = this.time - p.born, blocks = id.startsWith('set'), grow = t > 0.7 || t < 0 ? 1 : blocks ? Math.min(1.2, 1 - Math.exp(-t * 13) * Math.cos(t * 19)) : 1 + 0.035 * Math.exp(-t * 9) * Math.sin(t * 34);
+      const t = this.time - p.born, blocks = id.startsWith('set'), grow = this.calm || t > 0.7 || t < 0 ? 1 : blocks ? Math.min(1.2, 1 - Math.exp(-t * 13) * Math.cos(t * 19)) : 1 + 0.035 * Math.exp(-t * 9) * Math.sin(t * 34);
       gl.uniform3fv(g.u.uO, p.o); gl.uniform1f(g.u.uS, p.s); gl.uniform1f(g.u.uGrow, grow); gl.uniform1f(g.u.uFoot, p.foot);
       gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, coarse ? p.coarse : p.n, gl.UNSIGNED_INT, 0);
     }
@@ -156,51 +197,113 @@ export class Renderer {
     this.bounces = out;
   }
 
-  /** one picture: while it moves (plain light, the shadows kept), or the next of a still one */
-  draw(s: Shot, moving: boolean) {
-    const gl = this.gl, u = this.lit.u, { day } = this, i = moving ? 0 : this.gathered, coarse = moving && this.less > 0;
+  /** the lights of the `i`th picture: a part of the sky and a small light, with the shadows of each */
+  private lights(i: number) {
+    const { day } = this, uz = -0.22 + (1.22 * (((i * 37) % STILL) + halton(i + 1, 7))) / STILL, ua = halton(i + 1, 5) * 6.28318, ur = Math.sqrt(Math.max(0, 1 - uz * uz)), sky: V3 = [Math.cos(ua) * ur, uz, Math.sin(ua) * ur];
+    const up = Math.max(0, uz), skyC = (uz < 0 ? [0.42, 0.34, 0.26] : [0.98 - 0.52 * up, 0.86 - 0.26 * up, 0.74 + 0.16 * up]).map((v, q) => v * 1.71 * day.sky * day.tint[q]), skyM = this.from(sky); this.shadow(this.skyF, SKY_MAP, skyM, true);
+    let p: V3 = [0, -99, 0], n: V3 = [0, 1, 0], c: V3 = [0, 0, 0], near = 1.6, m: Float32Array = new Float32Array(16);
+    if (!this.bounces) this.findLight();
+    const B = this.bounces!, lit = B.length > 0, dark = day.dark > 0 && this.lamps.length > 0 && (!lit || i % 2 === 1), both = day.dark > 0 && this.lamps.length > 0 && lit ? 2 : 1;
+    if (dark) { const L = this.lamps[Math.floor(((i * 0.618034) % 1) * this.lamps.length)]; p = L.p; n = L.n; near = 0.12; c = [1.5, 0.82, 0.36].map((v) => (v * L.k * day.dark * this.lamps.length * both) / 17) as V3; }
+    else if (lit) { const b = B[(i * 37) % B.length]; p = b.p; n = b.n; c = times(b.c, both); }
+    if (dark || lit) { const e = add(p, times(n, 0.06)); m = mul(persp(1.9, 1, 0.05, Math.max(30, this.far * 2)), look(e, add(e, n))); this.shadow(this.nearF, NEAR_MAP, m, true); }
+    return { sky, skyC, skyM, p, n, c, near, m };
+  }
+  private units(u: Prog['u'], list: Array<[WebGLTexture, string, boolean?]>, from = 0) { const gl = this.gl; list.forEach(([t, k, deep], q) => { gl.activeTexture(gl.TEXTURE0 + from + q); gl.bindTexture(deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, t); gl.uniform1i(u[k], from + q); }); }
+  private grid(u: Prog['u'], a: Air) { const gl = this.gl; gl.uniform4i(u.uN, a.n[0], a.n[1], a.n[2], a.cols); gl.uniform1i(u.uRows, a.rows); gl.uniform3fv(u.uLo, a.lo); gl.uniform1f(u.uStep, a.step); }
+  /** room for the light in the air, over the box it's gathered in */
+  private room(): Air {
+    const gl = this.gl, { lo, hi } = this, size = hi.map((v, i) => v - lo[i]), step = Math.max(0.25, Math.cbrt((size[0] * size[1] * size[2]) / POINTS), size[1] / 127, size[0] / 255, size[2] / 255), n = size.map((v) => Math.max(2, Math.ceil(v / step))) as V3, cols = Math.max(1, Math.min(Math.floor(4096 / n[0]), Math.ceil(Math.sqrt((2 * n[1] * n[2]) / n[0])))), rows = Math.ceil(n[1] / cols);
+    const w = cols * n[0], h = rows * n[2] * 2, three = () => [0, 1, 2].map(() => this.tex(w, h, gl.RGBA16F)), now = three(), kept = three();
+    const cards = [0, 1, 2].map(() => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA16F, n[0], n[2], n[1] * 2); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v); return t; });
+    return { lo: [...lo], step, n, cols, rows, w, h, now, nowF: this.target(now), kept, keptF: this.target(kept), cards };
+  }
+  /** (something to have in hand before there's any) */
+  private none() { return (this.next ??= this.room()); }
+  private drop(a: Air) { const gl = this.gl; for (const t of [...a.now, ...a.kept, ...a.cards]) gl.deleteTexture(t); gl.deleteFramebuffer(a.nowF); gl.deleteFramebuffer(a.keptF); }
+  /** the air to gather into: made anew if the box has changed */
+  private ready(): Air {
+    const a = this.next; if (a && `${a.lo}` === `${this.lo}` && a.n.every((v, i) => v === Math.max(2, Math.ceil((this.hi[i] - this.lo[i]) / a.step)))) return a;
+    if (a && a !== this.air) this.drop(a); this.aired = 0; return (this.next = this.room());
+  }
+  /** the light of one picture more, into the air (its shadows are drawn already) */
+  private soak(a: Air, L: ReturnType<Renderer['lights']>) {
+    const gl = this.gl, { p, u } = this.airP; gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 1 / ++this.aired); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, a.nowF); gl.viewport(0, 0, a.w, a.h); gl.useProgram(p); this.units(u, [[this.skyD, 'tSky'], [this.nearD, 'tV']]); this.grid(u, a);
+    gl.uniform3fv(u.uSky, L.sky); gl.uniform3fv(u.uSkyC, L.skyC); gl.uniform3fv(u.uVP, L.p); gl.uniform3fv(u.uVN, L.n); gl.uniform3fv(u.uVC, L.c); gl.uniform1f(u.uNear, L.near); gl.uniform1f(u.uCap, CAP); gl.uniformMatrix4fv(u.uSkyM, false, L.skyM); gl.uniformMatrix4fv(u.uVM, false, L.m);
+    gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+  }
+  /** gather some more of the light in the air, up to `n` pictures' worth, while there's no still picture being gathered to take
+   * it from. Once it has it all, what's drawn by comes round to it a step at a time. (The first time, or at another hour,
+   * it's drawn by as soon as there's something to go by) */
+  light(n: number) {
+    const gl = this.gl; if (this.airy || n < 1) return;
+    const a = this.ready(); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL);
+    this.calm = true; for (; n > 0 && this.aired < STILL; n--) this.soak(a, this.lights(this.aired)); this.calm = false;
+    if (this.aired >= STILL) { if (this.air !== a || !this.known) this.eased = EASE - 1; this.keep(a, 1 / (EASE - this.eased)); this.eased++; }
+    else if (!this.known && this.aired >= 24) this.keep(a, 1);
+    if (this.known) this.known = Math.min(1, this.known + 1 / EASE);
+  }
+  /** let what's drawn by come this far towards what's been gathered */
+  private keep(a: Air, k: number) {
+    const gl = this.gl, { p, u } = this.fill; gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, k); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, a.keptF); gl.viewport(0, 0, a.w, a.h); gl.useProgram(p); this.units(u, [[a.now[0], 'tX'], [a.now[1], 'tY'], [a.now[2], 'tZ']]); this.grid(u, a); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
+    gl.activeTexture(gl.TEXTURE0);
+    a.cards.forEach((t, x) => { gl.readBuffer(gl.COLOR_ATTACHMENT0 + x); gl.bindTexture(gl.TEXTURE_3D, t); for (let l = 0; l < a.n[1]; l++) for (const d of [0, 1]) gl.copyTexSubImage3D(gl.TEXTURE_3D, 0, 0, 0, l + d * a.n[1], (l % a.cols) * a.n[0], (Math.floor(l / a.cols) + d * a.rows) * a.n[2], a.n[0], a.n[2]); });
+    gl.readBuffer(gl.COLOR_ATTACHMENT0); if (this.air && this.air !== a) this.drop(this.air); this.air = a; this.known = Math.max(this.known, 0.01);
+  }
+
+  /** one picture: while it moves (by the light in the air, the shadows kept; `whole`: with all its fine work, whatever it can
+   * keep up with), or the next of a still one */
+  draw(s: Shot, moving: boolean, whole = false) {
+    const gl = this.gl, u = this.lit.u, { day } = this, i = moving ? 0 : this.gathered, less = whole ? 0 : this.less, coarse = moving && less >= LEAST, air = this.air ?? this.none();
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL);
     const around = (d: V3, r: number, a: number): V3 => { const p = norm(cross(Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], d)), t = cross(d, p), q = Math.sqrt(r); return add(times(p, q * Math.cos(a * 6.28318)), times(t, q * Math.sin(a * 6.28318))); };
     const sun = moving ? day.sun : norm(add(day.sun, times(around(day.sun, halton(i + 1, 2), halton(i + 1, 3)), 0.022)));
-    const uz = -0.22 + (1.22 * ((i + halton(i + 1, 7)) % STILL)) / STILL, ua = halton(i + 1, 5) * 6.28318, ur = Math.sqrt(Math.max(0, 1 - uz * uz)), skyD: V3 = moving ? norm([-0.5, 1, -0.35]) : [Math.cos(ua) * ur, uz, Math.sin(ua) * ur];
-    if (!moving || !this.fresh || this.settling) {
-      this.sunM = this.from(sun); this.skyM = this.from(skyD);
-      this.shadow(this.sunF, SUN_MAP, this.sunM, coarse); this.shadow(this.skyF, SKY_MAP, this.skyM, true);
-      this.fresh = moving;
-    }
-    let vp: V3 = [0, -99, 0], vn: V3 = [0, 1, 0], vc: V3 = [0, 0, 0], near = 1.6, vm: Float32Array = new Float32Array(16);
+    const need = coarse ? 1 : 2; if (!moving || this.fresh < need || this.settling) { this.sunM = this.from(sun); this.shadow(this.sunF, SUN_MAP, this.sunM, coarse); this.fresh = moving ? need : 0; }
+    const none = new Float32Array(16); let L: ReturnType<Renderer['lights']> | null = null;
+    // (a still picture begins with the lights the air hasn't had yet; so what's gathered for the one is gathered for both)
     if (!moving) {
-      if (!this.bounces) this.findLight();
-      const B = this.bounces!, lit = B.length > 0, dark = day.dark > 0 && this.lamps.length > 0 && (!lit || i % 2 === 1), both = day.dark > 0 && this.lamps.length > 0 && lit ? 2 : 1;
-      if (dark) { const L = this.lamps[Math.floor(((i * 0.618034) % 1) * this.lamps.length)]; vp = L.p; vn = L.n; near = 0.12; vc = [1.5, 0.82, 0.36].map((v) => (v * L.k * day.dark * this.lamps.length * both) / 17) as V3; }
-      else if (lit) { const b = B[(i * 37) % B.length]; vp = b.p; vn = b.n; vc = times(b.c, both); }
-      if (dark || lit) { const e = add(vp, times(vn, 0.06)); vm = mul(persp(1.9, 1, 0.05, Math.max(30, this.far * 2)), look(e, add(e, vn))); this.shadow(this.nearF, NEAR_MAP, vm, true); }
+      if (!i) { this.ready(); this.first = this.aired % STILL; } const j = (i + this.first) % STILL; L = this.lights(j);
+      if (this.aired === j && this.known) { this.soak(this.next!, L); if (this.aired === STILL) { this.keep(this.next!, 1); this.eased = EASE; this.known = 1; } }
     }
     // (the eye, somewhere over its lens, and a part of a pixel aside)
-    const fro = norm([s.eye[0] - s.at[0], s.eye[1] - s.at[1], s.eye[2] - s.at[2]]), dist = Math.hypot(s.eye[0] - s.at[0], s.eye[1] - s.at[1], s.eye[2] - s.at[2]), lens = moving ? 0 : 0.0066 * dist * Math.min(1.25, 0.5 + 4 / (dist * s.tan));
-    const eye = add(s.eye, times(around(fro, halton(i + 1, 3), halton(i + 1, 5)), lens)), scale = moving ? [1, 1, 0.7, 0.5][this.less] : 1, w = Math.round(this.w * scale), h = Math.round(this.h * scale), view = eyeOf({ ...s, eye }, this.aspect, moving ? 0 : ((halton(i + 1, 2) - 0.5) * 2) / w, moving ? 0 : ((halton(i + 1, 3) - 0.5) * 2) / h);
+    const fro = norm([s.eye[0] - s.at[0], s.eye[1] - s.at[1], s.eye[2] - s.at[2]]), dist = Math.hypot(s.eye[0] - s.at[0], s.eye[1] - s.at[1], s.eye[2] - s.at[2]), lens = moving ? 0 : lensAt(dist, s.tan);
+    const eye = add(s.eye, times(around(fro, halton(i + 1, 3), halton(i + 1, 5)), lens)), scale = moving ? SCALE[less] : 1, w = Math.round(this.w * scale), h = Math.round(this.h * scale), view = eyeOf({ ...s, eye }, this.aspect, moving ? 0 : ((halton(i + 1, 2) - 0.5) * 2) / w, moving ? 0 : ((halton(i + 1, 3) - 0.5) * 2) / h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, moving ? this.fL : this.fM); gl.viewport(0, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.useProgram(this.back.p); gl.uniform3fv(this.back.u.uB, day.back); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
-    gl.useProgram(this.lit.p); ([[this.sunD, 'tSun'], [this.skyD, 'tSky'], [this.nearD, 'tV']] as Array<[WebGLTexture, string]>).forEach(([t, k], q) => { gl.activeTexture(gl.TEXTURE0 + q); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[k], q); });
-    gl.uniformMatrix4fv(u.uSunM, false, this.sunM); gl.uniformMatrix4fv(u.uSkyM, false, this.skyM); gl.uniformMatrix4fv(u.uVM, false, vm);
-    const up = Math.max(0, skyD[1]), sc = skyD[1] < 0 ? [0.42, 0.34, 0.26] : [0.98 - 0.52 * up, 0.86 - 0.26 * up, 0.74 + 0.16 * up], am = moving ? day.sky : 0, set = (k: string, v: number[]) => gl.uniform3fv(u[k], v);
-    set('uEye', eye); set('uSun', sun); set('uSunC', day.c); set('uSky', skyD); set('uSkyC', sc.map((v, q) => v * 1.71 * day.sky * day.tint[q] * (moving ? 0.34 : 1))); set('uUp', day.tint.map((v, q) => v * am * [0.44, 0.47, 0.56][q])); set('uDown', day.tint.map((v, q) => v * am * [0.3, 0.24, 0.18][q] * (0.5 + day.c[0] / 5))); set('uEnv', day.back); set('uVP', vp); set('uVN', vn); set('uVC', vc); set('uMid', this.mid);
-    gl.uniform1f(u.uLamp, day.lamp); gl.uniform1f(u.uNear, near); gl.uniform1f(u.uCap, i < 24 && !(day.dark > 0.5) ? 1.1 : 4); gl.uniform1f(u.uWide, this.far * 2.6); gl.uniform2f(u.uRes, w, h);
+    gl.useProgram(this.lit.p); this.units(u, [[this.sunD, 'tSun'], [this.skyD, 'tSky'], [this.nearD, 'tV']]); this.units(u, [[air.cards[0], 'tX', true], [air.cards[1], 'tY', true], [air.cards[2], 'tZ', true]], 3); this.grid(u, air); gl.uniform1f(u.uAir, moving ? this.known : -1);
+    gl.uniformMatrix4fv(u.uSunM, false, this.sunM); gl.uniformMatrix4fv(u.uSkyM, false, L?.skyM ?? none); gl.uniformMatrix4fv(u.uVM, false, L?.m ?? none);
+    const am = day.sky, set = (k: string, v: number[]) => gl.uniform3fv(u[k], v);
+    set('uEye', eye); set('uSun', sun); set('uSunC', day.c); if (L) { set('uSky', L.sky); set('uSkyC', L.skyC); set('uVP', L.p); set('uVN', L.n); set('uVC', L.c); gl.uniform1f(u.uNear, L.near); gl.uniform1f(u.uCap, CAP); } set('uUp', day.tint.map((v, q) => v * am * [0.44, 0.47, 0.56][q])); set('uDown', day.tint.map((v, q) => v * am * [0.3, 0.24, 0.18][q] * (0.5 + day.c[0] / 5))); set('uEnv', day.back); set('uMid', this.mid);
+    gl.uniform1f(u.uLamp, day.lamp); gl.uniform1f(u.uWide, this.far * 2.6); gl.uniform2f(u.uRes, w, h);
     this.geometry(this.lit, view, coarse, true);
-    if (moving) { this.gathered = 0; return; }
+    if (moving) { this.gathered = 0; this.sharp = scale; return; }
+    this.before = 0;
     gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fA[i % 2]); const m = this.mix; gl.useProgram(m.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.cM); gl.uniform1i(m.u.t, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.cA[1 - (i % 2)]); gl.uniform1i(m.u.p, 1); gl.uniform1f(m.u.k, 1 / (i + 1)); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.gathered = i + 1;
+  }
+  /** (for the harness) how much light there is in what's shown, patch by patch, before it's made into colours for a screen */
+  see(W: number, H: number): number[] {
+    const gl = this.gl, k = this.gathered ? smooth(0, 1, this.gathered / this.passes) : 0, out = new Array<number>(W * H).fill(0);
+    for (const [f, w, h, part] of [[this.fL, Math.round(this.w * this.sharp), Math.round(this.h * this.sharp), 1 - k], [this.fA[(Math.max(1, this.gathered) - 1) % 2], this.w, this.h, k]] as Array<[WebGLFramebuffer, number, number, number]>) {
+      if (!part) continue; const d = new Float32Array(w * h * 4), s = new Array<number>(W * H).fill(0), n = new Array<number>(W * H).fill(0); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, d);
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const q = (H - 1 - Math.floor((y * H) / h)) * W + Math.floor((x * W) / w); s[q] += Math.min(d[i], 2) + Math.min(d[i + 1], 2) + Math.min(d[i + 2], 2); n[q] += 3; }
+      s.forEach((v, q) => { out[q] += (v / n[q]) * part; });
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); return out.map((v) => Math.pow(Math.min(1, v * 0.6 * this.day.ex), 1 / 2.2) * 255);
   }
   /** put what there is on the screen: the average, over what was drawn while it moved; and the boxes on top */
   present(s: Shot) {
     const gl = this.gl, W = this.w >> 2, H = this.h >> 2, unit = (n: number, t: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); };
-    const picture = ({ p, u }: Prog) => { gl.useProgram(p); unit(0, this.cA[(Math.max(1, this.gathered) - 1) % 2]); gl.uniform1i(u.t, 0); unit(1, this.cL); gl.uniform1i(u.m, 1); gl.uniform1f(u.k, Math.min(1, this.gathered / 20)); gl.uniform1f(u.ex, this.day.ex); gl.uniform1f(u.sc, [1, 1, 0.7, 0.5][this.less]); gl.uniform2f(u.px, 1 / this.w, 1 / this.h); };
+    const D = Math.hypot(s.eye[0] - s.at[0], s.eye[1] - s.at[1], s.eye[2] - s.at[2]);
+    const picture = ({ p, u }: Prog, soft: boolean) => { gl.useProgram(p); const old = this.before > 0, q = this.gathered / this.passes; unit(0, this.cA[old ? this.shownBy : (Math.max(1, this.gathered) - 1) % 2]); gl.uniform1i(u.t, 0); unit(1, this.cL); gl.uniform1i(u.m, 1); unit(3, this.dM); gl.uniform1i(u.dep, 3); gl.uniform4f(u.uDof, Math.max(0.5, D * 0.25), D * 2 + 70, D, soft ? (lensAt(D, s.tan) / D / s.tan / 2) : 0); gl.uniform1f(u.k, old ? smooth(0, 1, this.before) : this.gathered ? smooth(0, 1, q) : 0); gl.uniform1f(u.ex, old ? this.exWas : this.day.ex); gl.uniform1f(u.em, this.day.ex); gl.uniform1f(u.sc, this.sharp); gl.uniform2f(u.px, 1 / this.w, 1 / this.h); };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(this.empty);
-    gl.viewport(0, 0, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fB[0]); picture(this.bright); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.viewport(0, 0, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fB[0]); picture(this.bright, false); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.useProgram(this.blur.p); gl.uniform1i(this.blur.u.t, 0); for (const [from, to, x, y] of [[0, 1, 1, 0], [1, 0, 0, 1]]) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.fB[to]); unit(0, this.cB[from]); gl.uniform2f(this.blur.u.d, x / W, y / H); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); picture(this.show); unit(2, this.cB[0]); gl.uniform1i(this.show.u.g, 2); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); picture(this.show, true); unit(2, this.cB[0]); gl.uniform1i(this.show.u.g, 2); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!this.ghosts.length) return;
-    const g = this.ghostP; gl.useProgram(g.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.bindVertexArray(this.ghostV); const M = eyeOf(s, this.aspect);
-    for (const b of this.ghosts) { const m = M.slice(); for (const c of [0, 4, 8]) for (let r = 0; r < 4; r++) m[c + r] *= b.grow; for (let r = 0; r < 4; r++) m[12 + r] = M[12 + r] + M[r] * b.at[0] + M[4 + r] * b.at[1] + M[8 + r] * b.at[2]; gl.uniformMatrix4fv(g.u.uM, false, m); gl.uniform3f(g.u.uO, 0, 0, 0); gl.uniform4fv(g.u.uC, b.c); gl.drawArrays(gl.TRIANGLES, 0, 36); }
+    const g = this.ghostP; gl.useProgram(g.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.bindVertexArray(this.ghostV); const M = eyeOf(s, this.aspect); unit(0, this.dM); gl.uniform1i(g.u.dep, 0); gl.uniform2f(g.u.uPx, this.sharp / this.w, this.sharp / this.h);
+    for (const b of this.ghosts) { const m = M.slice(), z = (b.size ?? [1, 1, 1]).map((v) => v * b.grow); for (const c of [0, 1, 2]) for (let r = 0; r < 4; r++) m[c * 4 + r] *= z[c]; gl.uniform3fv(g.u.uZ, z); for (let r = 0; r < 4; r++) m[12 + r] = M[12 + r] + M[r] * b.at[0] + M[4 + r] * b.at[1] + M[8 + r] * b.at[2]; gl.uniformMatrix4fv(g.u.uM, false, m); gl.uniform3f(g.u.uO, 0, 0, 0); gl.uniform4fv(g.u.uC, b.c); gl.drawArrays(gl.TRIANGLES, 0, 36); }
     gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
   }
 }

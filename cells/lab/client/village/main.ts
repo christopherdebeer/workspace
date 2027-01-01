@@ -11,15 +11,15 @@
  * stops: a page left alone does nothing.
  *
  * `?demo=…` starts from a build (../blocks/demos.ts); `?preview` is a picture of one, with no hand on it (`near=…`: how near); `?hour=…` the hour; `?stats` says how fast
- * it goes; `?passes=…` gathers fewer pictures. `window.__village` is for the harness.
+ * it goes; `?passes=…` gathers fewer pictures; `?less=…` (0 to 4) draws that much less as it moves. `window.__village` is for the harness.
  */
 import { World, key, unkey, type Edit } from '../blocks/world';
 import { load, keepWorld } from '../blocks/kept';
 import { View, type Span } from '../blocks/view';
 import { Hand, slabOf, type Cell } from '../blocks/hand';
-import { Bar } from '../blocks/bar';
+import { Bar, press } from '../blocks/bar';
 import { DEMOS } from '../blocks/demos';
-import { Renderer, LENS, dayAt, eyeOf } from './render';
+import { Renderer, LENS, LEAST, dayAt, eyeOf } from './render';
 import { begin, finish, box, quad, upright, MAT, type V3 } from './kit';
 import { DEEP } from './site';
 import { Work, type Ask, type Tell } from './yard';
@@ -62,7 +62,7 @@ function spanNow(): Span {
 /** the light and the table, to fit all there is */
 function fitted() {
   const b = slabOf(spanNow()), mid: V3 = [(b.x0 + b.x1) / 2, span.top / 2, (b.z0 + b.z1) / 2], far = Math.hypot((b.x1 - b.x0 + 1) / 2, span.top / 2 + 1.8, (b.z1 - b.z0 + 1) / 2), T = far * 4;
-  R.bounds(mid, far);
+  R.bounds(mid, far, [b.x0 - 1.5, -1.7, b.z0 - 1.5], [b.x1 + 1.5, Math.ceil((span.top + 3) / 2) * 2, b.z1 + 1.5]);
   begin(); quad(upright(mid[0] + 0.5, -DEEP, mid[2] + 0.5), [-T, 0, T], [T, 0, T], [T, 0, -T], [-T, 0, -T], [0, 1, 0], [200, 180, 150], 18); R.put('table', finish());
 }
 /** (a ray from a place towards the sun, block by block: does it get there) */
@@ -132,14 +132,31 @@ let ghost: Cell | null = null, mark: Cell | null = null, going: Cell[] = [], abo
 function boxes() {
   const out: Renderer['ghosts'] = going.filter((c) => !has(...c)).map((c) => ({ at: c as V3, c: [0.62, 0.17, 0.1, 0.4], grow: 1.03 }));
   const breath = performance.now() - about < 3000 && !stillNow ? 0.08 * Math.sin(performance.now() / 150) : 0;
-  if (ghost && !has(...ghost)) out.push({ at: ghost as V3, c: [0.98, 0.93, 0.82, 0.55 + breath], grow: 0.98 });
+  if (laying) { if (laying.taking) for (const c of laying.cells) out.push({ at: c as V3, c: [0.72, 0.2, 0.12, 0.5], grow: 1.03 }); else laying.legs.forEach((l, i) => { const b = stretch(l, i); if (b) out.push(b); }); }
+  if (ghost && !has(...ghost)) out.push({ at: ghost as V3, c: [0.98, 0.93, 0.82, rested ? 0.85 : 0.55 + breath], grow: rested ? 1.1 : 0.98 });
   if (mark) out.push({ at: mark as V3, c: [0.72, 0.2, 0.12, 0.5], grow: 1.03 });
   return out;
 }
+/** the run a finger's laying, or the blocks it's taking, before it lifts; and whether it's rested long enough to */
+let laying: { cells: Cell[]; legs: Array<[Cell, Cell]>; taking: boolean } | null = null, rested = false, heard = 0;
+/** a stretch of a run as one long box (its first cell left out, where that's the last one's corner) */
+function stretch([a, b]: [Cell, Cell], i: number): Renderer['ghosts'][number] | null {
+  const d = b.map((v, k) => Math.sign(v - a[k])), from = i ? a.map((v, k) => v + d[k]) : a; if (i && from.join() === b.map((v, k) => v + d[k]).join()) return null;
+  return { at: from.map((v, k) => (v + b[k]) / 2) as V3, size: from.map((v, k) => Math.abs(b[k] - v) + 0.98) as V3, c: [0.98, 0.93, 0.82, 0.62], grow: 1 };
+}
 const same = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.join() === b.join());
+/** how often it's been said how to lay a run */
+let advised = 0; try { advised = Number(localStorage.getItem('village:told')) || 0; } catch { /* as if never */ }
 const hand = new Hand({
   canvas, view, has, span: spanNow, commit, undo, touched: () => bar.audio(),
-  ghost(c) { if (!same(c, ghost)) { ghost = c; lively(30, false); } }, mark(c) { if (!same(c, mark)) { mark = c; lively(30, false); } },
+  ghost(c) { if (!same(c, ghost)) { ghost = c; rested = false; lively(30, false); } }, mark(c) { if (!same(c, mark)) { mark = c; lively(30, false); } },
+  lay(cells, legs, taking) {
+    // (each cell it gains or gives back, heard)
+    if (cells && cells.length !== laying?.cells.length && performance.now() - heard > 45) { heard = performance.now(); bar.click(cells[cells.length - 1]?.[1] ?? 0, taking ? 1.2 : 1.5, taking); }
+    laying = cells ? { cells, legs, taking } : null; lively(30, false);
+  },
+  held(c, taken) { rested = true; bar.click(c[1], 1.5, taken); bar.buzz(8); lively(30, false); },
+  turned() { if (advised < 2) { advised++; bar.say('to lay a run, rest your finger a moment, then drag', 5000); try { localStorage.setItem('village:told', String(advised)); } catch { /* not kept */ } } },
   struck(c, taken) { bar.click(c[1], 1, taken); bar.buzz(taken ? 6 : 5); },
 }, preview);
 const bar = new Bar(hand, { undo, fit: () => { view.fit(spanNow()); lively(60); }, again() { const s = new Set(start()); return !!commit([...s], [...world.cells].filter((k) => !s.has(k))); } });
@@ -151,13 +168,16 @@ try { hour = Math.max(0, HOURS.findIndex(([n]) => n === localStorage.getItem('vi
 // (an hour asked for: the button is named for the nearest)
 { const own = Number(params.get('hour')); if (own) hour = HOURS.reduce((b, [, h], i) => (Math.abs(h - own) < Math.abs(HOURS[b][1] - own) ? i : b), 0); }
 const lightBtn = document.getElementById('light');
-function daylight() { const own = Number(params.get('hour')); R.day = dayAt(own || HOURS[hour][1]); if (lightBtn) lightBtn.textContent = HOURS[hour][0]; R.stale(); document.body.classList.toggle('dark', R.day.dark > 0.5); lively(60); }
-lightBtn?.addEventListener('click', () => { hour = (hour + 1) % HOURS.length; params.delete('hour'); try { localStorage.setItem('village:light', HOURS[hour][0]); } catch { /* not kept */ } daylight(); });
+function daylight() { const own = Number(params.get('hour')); R.hour(dayAt(own || HOURS[hour][1])); if (lightBtn) lightBtn.textContent = HOURS[hour][0]; document.body.classList.toggle('dark', R.day.dark > 0.5); lively(60); }
+press(lightBtn, () => { hour = (hour + 1) % HOURS.length; params.delete('hour'); try { localStorage.setItem('village:light', HOURS[hour][0]); } catch { /* not kept */ } daylight(); });
 
 // ─── each frame, while there's anything to see move; then, the light gathered ───
-let due = false, moving = 0, last = performance.now(), frames = 0, each = 1, gap = 16, slow = 0, stillAt = 0, stillMs = 0, madeMs = 0, stillNow = false, turned = 0, quick = 0;
-/** the most it's been found too slow to draw while it moves. (A phone begins with less, and is given more if it keeps up) */
+let due = false, moving = 0, last = performance.now(), frames = 0, each = 1, gap = 16, slow = 0, stillAt = 0, stillMs = 0, madeMs = 0, stillNow = false, turned = 0, quick = 0, whole = false, some = 2, lessWas = -1;
+/** the most it's been found too slow to draw while it moves. (A phone begins with less, and is given more if it keeps up; where
+ * that came to is kept for next time) */
 let tooMuch = -1; if (matchMedia('(pointer: coarse)').matches) R.less = 2;
+try { const was = localStorage.getItem('village:less'); if (was !== null) R.less = Math.min(LEAST, Math.max(0, Number(was) || 0)); } catch { /* as it comes */ }
+const fixed = params.has('less'); if (fixed) R.less = Math.min(LEAST, Number(params.get('less')) || 0);
 /** draw it moving for at least `ms`; or (`again` false) only put what there is on the screen once more */
 function lively(ms: number, again = true) { if (again) moving = Math.max(moving, performance.now() + ms); if (!due) { due = true; requestAnimationFrame(frame); } }
 function frame() {
@@ -168,26 +188,35 @@ function frame() {
   const go = now < moving || moved || view.easing || R.settling;
   R.ghosts = boxes();
   if (go) {
-    stillNow = false; stillAt = 0;
-    // (too slow while it moves: draw less; a good while fast enough: a little more again)
+    if (stillNow) lessWas = R.less;
+    stillNow = whole = false; stillAt = 0; if (R.waiting && (moved || view.easing)) R.rise(0, true);
+    // (the light in the air, if there's any still to gather: a little each frame)
+    const busy = !R.airy; if (busy) R.light(gap < 20 ? 2 : gap < 34 || frames % 2 ? 1 : 0);
+    // (too slow while it moves, and that not why: draw less; a good while fast enough: a little more again)
     if (was < 250) gap += (was - gap) * 0.15;
-    if (gap > 36 && ++slow > 8 && R.less < 3) { tooMuch = R.less++; slow = -12; gap = 26; quick = 0; } else if (gap <= 36 && slow > 0) slow = 0;
-    if (gap < 18.5 && ++quick > 45 && R.less - 1 > tooMuch) { R.less--; quick = 0; } else if (gap >= 18.5) quick = 0;
+    if (busy || fixed) slow = Math.min(slow, 0); else if (gap > 36 && ++slow > 8 && R.less < LEAST) { tooMuch = R.less++; slow = -12; gap = 26; quick = 0; } else if (gap <= 36 && slow > 0) slow = 0;
+    if (gap < 18.5 && ++quick > 45 && R.less - 1 > tooMuch && !fixed) { R.less--; quick = 0; } else if (gap >= 18.5) quick = 0;
     if (moved && was < 250) turned = turned ? turned + (was - turned) * 0.08 : was;
-    R.draw(view.shot(), true); each = 1;
+    if (!R.waiting) R.draw(view.shot(), true); each = 1;
+  } else if (!R.filled || R.waiting) {
+    // (all still, and no light yet to draw by: some of that first, and it shows as it comes)
+    if (!stillAt) { stillAt = now; some = 2; } else if (was < 24) some = Math.min(12, some + 1); else if (was > 40) some = Math.max(1, some - 1);
+    R.light(some); R.rise(dt); if (!R.waiting || R.rising) R.draw(view.shot(), true);
+  } else if (!whole) { if (!stillAt) stillAt = now; whole = true; R.draw(view.shot(), true, true);
   } else if (R.gathered < R.passes) {
-    if (!stillAt) stillAt = now;
     // (as many pictures a frame as keep it at thirty a second or so)
     if (R.gathered) { if (was < 22) each = Math.min(6, each + 1); else if (was > 40) each = Math.max(1, each - 1); }
     for (let i = 0; i < each && R.gathered < R.passes; i++) R.draw(view.shot(), false);
-    if (R.gathered >= R.passes) { stillMs = performance.now() - stillAt; stillNow = true; }
+    if (R.gathered >= R.passes) { stillMs = performance.now() - stillAt; stillNow = true; if (R.less !== lessWas) try { localStorage.setItem('village:less', String(R.less)); } catch { /* not kept */ } }
   }
-  R.present(view.shot());
+  R.present(view.shot()); after?.();
   if (stats) say();
   const busy = ghost && performance.now() - about < 3000 && !go && stillNow;
   if (go || R.gathered < R.passes || busy || (local && shown < version)) lively(0, false);
 }
 let eyeWas = '';
+/** (for the harness: called as each picture's put on the screen, while it can still be read) */
+let after: (() => void) | null = null;
 const line = document.getElementById('stats');
 function say() { if (line) line.textContent = `${turned ? `turning: ${Math.round(1000 / turned)} a second` : 'turn it to see how fast'} · full picture in: ${stillMs ? (stillMs / 1000).toFixed(1) + ' s' : '…'} · made in ${(madeMs / 1000).toFixed(2)} s · ${(R.triangles / 1e6).toFixed(2)} M triangles, ${Math.round(R.bytes / 1e6)} MB${R.less ? ` · drawing less (${R.less})` : ''}`; }
 for (const what of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'click']) addEventListener(what, () => { about = performance.now(); lively(0, false); }, { capture: true, passive: true });
@@ -198,7 +227,7 @@ canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 daylight(); fitted(); view.fit(spanNow(), true); if (preview) view.dist *= Number(params.get('near') ?? 0.8); bar.steps(world.history.length); lively(60);
-if (!world.cells.size && !preview) bar.say('touch the ground to set a block · drag to lay a run · off it, drag to turn · two fingers to move and zoom', 9000);
+if (!world.cells.size && !preview) bar.say('touch the ground to set a block · rest, then drag, to lay a run · drag at once to turn · two fingers to move and zoom', 9000);
 
 // ─── for the harness ───
 (window as unknown as { __village: unknown }).__village = {
@@ -209,5 +238,5 @@ if (!world.cells.size && !preview) bar.say('touch the ground to set a block · d
   view: (yaw: number, pitch: number, dist: number, focus?: number[]) => { view.hold(yaw, pitch, dist, focus); lively(30); },
   get eye() { return { yaw: view.yaw, pitch: view.pitch, dist: view.dist, focus: [...view.focus] }; },
   ground: (x: number, y: number) => view.ground(x, y),
-  get ghost() { return ghost; }, get mark() { return mark; }, wake: (ms = 40) => lively(ms),
+  get ghost() { return ghost; }, get mark() { return mark; }, get laying() { return laying; }, see: () => R.see(26, 56), wake: (ms = 40) => lively(ms), set after(f: (() => void) | null) { after = f; },
 };

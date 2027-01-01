@@ -1,8 +1,8 @@
 // The hand on Village, with real touches on a phone's screen: what Blocks' test asks of it (setting, resting, runs, two
 // fingers, taking, the sky, builds kept apart), and what's new here: a block shows plain at once and becomes the real
 // thing; your own build in Blocks is where yours begins, and neither changes the other; the light goes round the clock;
-// and once its picture's gathered, nothing's drawn.
-// (node cells/lab/devtools/village-hand.test.mjs [a|b|c|d]: a part of it; each takes half a minute or so)
+// once its picture's gathered, nothing's drawn; and the light keeps as the view turns.
+// (node cells/lab/devtools/village-hand.test.mjs [a|b|c|d|e|f]: a part of it; each takes half a minute or so)
 import assert from 'node:assert/strict';
 import { withWood } from './harness.mjs';
 process.env.EXPERIMENT = 'village'; process.env.READY = '__village';
@@ -11,7 +11,7 @@ await withWood(async (wood) => {
   const settle = async (p) => { await p.waitForFunction(() => window.__village.settled, null, { timeout: 60000 }); await frames(p, 2); };
   const frames = async (p, n) => { const a = await p.evaluate(() => __village.frames); await p.waitForFunction((b) => { window.__village.wake(40); return window.__village.frames > b; }, a + n, { timeout: 60000 }); };
   const cells = (p) => p.evaluate(() => __village.cells), list = (p) => p.evaluate(() => __village.list), eye = (p) => p.evaluate(() => __village.eye), ground = (p, x, y) => p.evaluate(([x, y]) => __village.ground(x, y), [x, y]);
-  const open = async (q) => { const p = await wood.open(`${q}${q ? '&' : ''}passes=6`, { hasTouch: true }), c = await p.context().newCDPSession(p); p.touch = (type, ...pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); p.tapAt = async (x, y) => { await p.touch('touchStart', [x, y]); await frames(p, 1); await p.touch('touchEnd'); await settle(p); }; await settle(p); return p; };
+  const open = async (q, passes = 6) => { const p = await wood.open(`${q}${q ? '&' : ''}passes=${passes}`, { hasTouch: true }), c = await p.context().newCDPSession(p); p.touch = (type, ...pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); p.tapAt = async (x, y) => { await p.touch('touchStart', [x, y]); await frames(p, 1); await p.touch('touchEnd'); await settle(p); }; await settle(p); return p; };
   const near = (a, b, d, what) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < d), `${what}: ${a.map((v) => v.toFixed(2))} and ${b.map((v) => v.toFixed(2))}`);
   /** where a block's top shows on the screen: the ground under that point is where the block hides it, so found by trying */
   const same = (a, b) => near([a.yaw, a.pitch, a.dist, ...a.focus], [b.yaw, b.pitch, b.dist, ...b.focus], 0.001, 'the view kept still');
@@ -27,16 +27,34 @@ await withWood(async (wood) => {
     // (a second finger: a change of mind)
     await p.touch('touchStart', [W / 2, H / 2 + 30]); await p.touch('touchStart', [W / 2, H / 2 + 30], [W / 2 + 90, H / 2 + 60]); await p.touch('touchEnd'); await settle(p); assert.equal(await cells(p), 2, 'a second finger down, and nothing is set');
     // (two fingers that land apart in time: the run the first began is taken back)
-    await Promise.all([p.touch('touchStart', [120, 470]), ...[135, 150, 170].map((x) => p.touch('touchMove', [x, 470])), p.touch('touchStart', [170, 470], [290, 470])]); await p.touch('touchEnd'); await settle(p); assert.equal(await cells(p), 2, 'nor a run begun as the fingers landed');
+    await Promise.all([p.touch('touchStart', [120, 470]), ...[135, 150, 170].map((x) => p.touch('touchMove', [x, 470])), p.touch('touchStart', [170, 470], [290, 470])]); await p.touch('touchEnd'); await settle(p); assert.equal(await cells(p), 2, 'nor a run begun as the fingers landed'); await p.evaluate((e) => __village.view(e.yaw, e.pitch, e.dist, e.focus), was); await frames(p, 1);
     // (the sky, all round: nothing set)
     for (const at of [[W / 2, 90], [20, 130], [W - 12, 200], [30, 720], [W - 20, 730]]) await p.tapAt(...at);
     assert.equal(await cells(p), 2, 'the sky sets nothing'); same(was, await eye(p));
     await p.touch('touchStart', [40, 150]); for (let i = 1; i <= 6; i++) await p.touch('touchMove', [40 + i * 15, 150 + i * 5]); await p.touch('touchEnd'); await frames(p, 1);
     const t = await eye(p); assert.ok(Math.abs(t.yaw - was.yaw) > 0.4 && t.pitch > was.pitch + 0.1 && (await cells(p)) === 2, 'a finger dragged on it turns the view');
-    // (a run, and it undone as one)
-    await p.evaluate(() => __village.view(-2.356, 0.6, 9)); await frames(p, 1); const n = await cells(p);
-    await p.touch('touchStart', [110, 440]); for (let i = 1; i <= 8; i++) await p.touch('touchMove', [110 + i * 7, 440 + i * 9]); await p.touch('touchEnd'); await settle(p);
-    const run = await cells(p); assert.ok(run > n + 1, `a drag lays a run (${n} to ${run})`); await p.tap('#undo'); await settle(p); assert.equal(await cells(p), n, 'undone as one');
+    // (off at once, from a block: that turns the view, and lays nothing)
+    await p.evaluate(() => __village.view(-2.356, 0.6, 9)); await frames(p, 1); const n = await cells(p), e0 = await eye(p), list0 = await list(p);
+    const drag = async (from, pts, { rest = 0, lift = true } = {}) => { if (rest) { await p.touch('touchStart', from); await p.waitForTimeout(rest); for (const q of pts) await p.touch('touchMove', q); } else await Promise.all([p.touch('touchStart', from), ...pts.map((q) => p.touch('touchMove', q))]); await frames(p, 1); if (lift) { await p.touch('touchEnd'); await settle(p); } }, laying = () => p.evaluate(() => __village.laying?.cells ?? null);
+    const way = (dx, dy, n = 8) => Array.from({ length: n }, (_, i) => [110 + (dx * (i + 1)) / n, 440 + (dy * (i + 1)) / n]);
+    await drag([110, 440], way(56, 20)); assert.equal(await cells(p), n, 'a quick drag from the build lays nothing'); assert.ok(Math.abs((await eye(p)).yaw - e0.yaw) > 0.3, 'it turns the view'); assert.match(await p.textContent('#hint'), /rest your finger/); await p.evaluate(() => __village.view(-2.356, 0.6, 9)); await frames(p, 1);
+    // (rested first: shown as it goes, and nothing set till the finger lifts; then all of it, as one step)
+    await drag([110, 440], way(60, 76), { rest: 400, lift: false }); const shown = await laying(); assert.ok(shown.length > 2, `a run is shown (${shown?.length})`); assert.equal(await cells(p), n, 'before any of it is set'); same(await eye(p), { ...e0, yaw: -2.356, pitch: 0.6, dist: 9 });
+    await p.touch('touchEnd'); await settle(p); assert.equal(await laying(), null); const now = await list(p), fresh = now.filter((c) => !list0.some((d) => d.join() === c.join())); assert.ok(fresh.length >= shown.length - n && fresh.every((c) => shown.some((d) => d.join() === c.join())), 'just what was shown'); await p.tap('#undo'); await settle(p); assert.equal(await cells(p), n, 'undone as one');
+    // (a finger that wobbles, along one way: straight)
+    const g = await p.evaluate(() => { const r = (x, y) => __village.ground(x, y), a = r(110, 440), b = r(170, 474); return [a, b]; }); await drag([110, 440], Array.from({ length: 16 }, (_, i) => [110 + i * 6, 440 + i * 3.4 + (i % 2 ? 5 : -5)]), { rest: 400, lift: false }); const wob = await laying(); assert.ok(wob.length > 3 && (new Set(wob.map((c) => c[0])).size === 1 || new Set(wob.map((c) => c[2])).size === 1), `straight (${JSON.stringify(wob)}; ${JSON.stringify(g)})`);
+    // (a second finger: a change of mind; and drawn back to where it began: one block)
+    await p.touch('touchStart', [200, 490], [290, 560]); await p.touch('touchEnd'); await settle(p); assert.equal(await cells(p), n, 'a second finger, and none of it is laid'); assert.equal(await laying(), null);
+    await p.evaluate(() => __village.view(-2.356, 0.6, 9)); await frames(p, 1); await drag([110, 440], [...way(60, 34), ...way(60, 34).reverse(), [110, 440]], { rest: 400 }); assert.equal(await cells(p), n + 1, 'drawn back, it is one block');
+    // (taking: the same; a quick drag takes nothing, a rested one all it passes over, as one step)
+    await p.evaluate(() => { for (let x = 0; x < 7; x++) for (let z = 0; z < 7; z++) __village.place(x, 0, z); __village.view(-2.356, 0.9, 9, [3, 0, 3]); }); await settle(p); const full = await cells(p); await p.tap('#take');
+    await drag([W / 2 - 30, H / 2], [[W / 2, H / 2], [W / 2 + 40, H / 2]]); assert.equal(await cells(p), full, 'a quick drag takes nothing'); await p.evaluate(() => __village.view(-2.356, 0.9, 9, [3, 0, 3])); await frames(p, 1);
+    await drag([W / 2 - 40, H / 2], [[W / 2 + 40, H / 2]], { rest: 400, lift: false }); const marked = (await laying()).length; assert.ok(marked > 2, `marked, all along it (${marked})`); assert.equal(await cells(p), full); await p.touch('touchEnd'); await settle(p); assert.equal(await cells(p), full - marked, 'and taken'); await p.tap('#undo'); await settle(p); assert.equal(await cells(p), full, 'as one step');
+    // (a button hears every tap, however quick; not a finger that slides off it; and a mouse, or a key, once)
+    { const m = await cells(p); await p.evaluate(() => { for (let i = 0; i < 9; i++) __village.place(-3 + i, 0, -3); }); await settle(p); const b = await p.locator('#undo').boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2], put = await cells(p); assert.ok(put > m);
+    for (let i = 0; i < 6; i++) { await p.touch('touchStart', at); await p.touch('touchEnd'); await p.waitForTimeout(90); } await settle(p); assert.equal(await cells(p), put - 6, 'six quick taps, six steps back');
+    await p.touch('touchStart', at); await p.touch('touchMove', [at[0], at[1] - 120]); await p.touch('touchEnd'); await settle(p); assert.equal(await cells(p), put - 6, 'slid off, and nothing');
+    await p.mouse.click(...at); await settle(p); assert.equal(await cells(p), put - 7, 'a mouse, once'); await p.focus('#undo'); await p.keyboard.press('Enter'); await settle(p); assert.equal(await cells(p), put - 8, 'a key, once'); }
     assert.deepEqual(p.errors, []); console.log('a: setting, resting, sky, runs ok'); await p.close();
   }
   if (!part || part === 'b') {
@@ -57,6 +75,7 @@ await withWood(async (wood) => {
     // (take: a tap takes one, and only that; off again, a tap sets)
     await p.evaluate(() => __village.view(-2.356, 0.6, 9, [3.5, 1, 3])); await frames(p, 1); await p.tap('#take'); await p.tapAt(195, 400); assert.equal(await cells(p), n - 1, 'take takes one'); await p.tap('#take'); await p.tapAt(195, 400); assert.equal(await cells(p), n, 'and off again, a tap sets');
     const sizes = await p.evaluate(() => [...document.querySelectorAll('nav button, nav a, #hands button')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.width), Math.round(r.height), Math.round(r.left), Math.round(r.right)]; }));
+    { const top = sizes.slice(0, 4), wide = Math.max(...top.map((s) => s[4])); assert.ok(wide <= W - 50, `room at the top for a wider face (${wide} of ${W})`); }
     for (const [t, w, h, l, r] of sizes) assert.ok(w >= 44 && h >= 44 && l >= 0 && r <= W, `${t}: ${w} x ${h}, from ${l} to ${r}`);
     assert.deepEqual(p.errors, []); console.log('b: two fingers, take, buttons ok', JSON.stringify(sizes)); await p.close();
   }
@@ -80,7 +99,7 @@ await withWood(async (wood) => {
     await settle(p); const m = await p.evaluate(() => [__village.plain, __village.triangles, __village.madeMs, __village.workers]); assert.ok(m[0] === 0 && m[1] !== n[0] && m[3] > 0, `then made (${m})`);
     await still(p); assert.equal(await drawn(p, 1500), 0, 'and settles');
     // (the light)
-    const said = []; for (let i = 0; i < 4; i++) { await p.tap('#light'); await frames(p, 2); said.push(await p.textContent('#light')); } assert.deepEqual(said, ['noon', 'evening', 'night', 'morning']); await still(p);
+    const said = []; for (let i = 0; i < 4; i++) { const was = await p.textContent('#light'); await p.tap('#light'); await p.waitForFunction((w) => document.getElementById('light').textContent !== w, was, { timeout: 8000 }); said.push(await p.textContent('#light')); } assert.deepEqual(said, ['noon', 'evening', 'night', 'morning']); await still(p);
     const o = await open('demo=house&hour=20.5'); assert.equal(await o.textContent('#light'), 'night', 'opened at night, it says so'); await o.tap('#light'); await frames(o, 1); assert.equal(await o.textContent('#light'), 'morning'); await o.close();
     await p.setViewportSize({ width: 420, height: 800 }); assert.ok((await drawn(p, 500)) > 0, 'drawn again at another size'); assert.deepEqual(p.errors, []); await p.close();
     // (yours begins as it stands in Blocks, and is its own from then on)
@@ -89,6 +108,36 @@ await withWood(async (wood) => {
     // (and without workers)
     await q.goto(wood.base + '?passes=4&demo=stones&noworkers'); await q.waitForFunction(() => !!window.__village); await settle(q); assert.ok((await q.evaluate(() => [__village.workers, __village.triangles]))[1] > 5e4, 'made on the page where there are no workers'); await q.evaluate(() => __village.place(0, 3, 0)); await settle(q);
     assert.deepEqual(q.errors, []); await q.close(); console.log(`d: still, blocks made, light, Blocks' build ok (made again in ${m[2].toFixed(0)} ms)`);
+  }
+  // (e: the view turned; f: a block set, and night come on)
+  for (const which of ['e', 'f'].filter((k) => !part || part === k)) {
+    // (the light keeps: every frame looked at, small and soft, from before a finger's down till the picture's gathered again)
+    const still = (p) => p.waitForFunction(() => window.__village.still, null, { timeout: 90000 }), watched = async (q, passes) => { const p = await open(q, passes); await p.evaluate(() => {
+      // (each frame in 26 by 56 patches: how much light comes off each, as an eye would add it up, not the numbers the screen's sent)
+      const from = document.querySelector('canvas'), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), W = 26, H = 56, lin = Float32Array.from({ length: 256 }, (_, v) => Math.pow(v / 255, 2.2));
+      window.look = () => { const w = (c.width = from.width), h = (c.height = from.height); g.drawImage(from, 0, 0); const d = g.getImageData(0, 0, w, h).data, o = new Float64Array(W * H), n = new Float64Array(W * H); for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const k = Math.floor((y * H) / h) * W + Math.floor((x * W) / w); o[k] += lin[d[i]] + lin[d[i + 1]] + lin[d[i + 2]]; n[k] += 3; } return [...o].map((v, k) => Math.pow(v / n[k], 1 / 2.2) * 255); };
+      window.roll = (light) => { window.film = []; let n = 0; __village.after = () => { if (!__village.gathered || __village.still || n++ % 4 === 0) if (!light || Math.abs(__village.eye.yaw - window.from) < 1e-3) window.film.push(light ? __village.see() : look()); }; window.from = __village.eye.yaw; }; window.cut = () => { __village.after = null; return window.film; };
+    }); await settle(p); await still(p); return p; };
+    const apart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length, mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+    const film = async (p, what, light = false) => { await p.evaluate((l) => roll(l), light); await what(); await frames(p, 2); await still(p); const f = await p.evaluate(() => cut()); assert.ok(f.length > 8 && f.every((x) => mean(x) > 20), 'every frame seen'); return f; };
+    if (which === 'e') {
+    // (a walled court, where the light differs most from an even sky)
+    const o = await watched('demo=courtyard&less=2', 96);
+    // (a hair's breadth of a turn and back, and only what's seen from the very same place; and the light itself, before it's made into colours)
+    const a = await film(o, async () => { await o.touch('touchStart', [40, 150]); for (const x of [41, 40, 41, 40, 41, 40]) { await o.touch('touchMove', [x, 150]); await frames(o, 1); } await o.touch('touchEnd'); }, true); assert.deepEqual(o.errors, []); await o.close();
+    // (the build, not the paper round it)
+    const mid = (f) => f.slice(26 * 21, 26 * 38); a.forEach((f, i) => { a[i] = mid(f); });
+    const end = a[a.length - 1], worst = Math.max(...a.map((f) => apart(f, end))), swing = Math.max(...a.map((f) => Math.abs(mean(f) - mean(end))));
+    assert.ok(a.length > 8 && worst < 3.5 && swing < 1, `a drag leaves the light as it was (${a.length} frames; at most ${worst.toFixed(2)} of 255 apart, ${swing.toFixed(2)} lighter or darker)`); console.log(`e: the light keeps as it turns ok (${worst.toFixed(2)} apart, ${swing.toFixed(2)} lighter or darker)`); continue;
+    }
+    const p = await watched('demo=house&less=2', 24);
+    // (a block set at the front of the slab: what's far from it stays as it was)
+    const b = await film(p, () => p.evaluate(() => __village.place(-1, 0, -1))), top = (f) => f.slice(0, 26 * 24), w2 = Math.max(...b.map((f) => apart(top(f), top(b[b.length - 1]))));
+    assert.ok(w2 < 3, `nor does a block set change what's away from it (${w2.toFixed(2)})`);
+    // (another hour: from the one to the other, and never past either, nor back)
+    const c = (await film(p, () => p.evaluate(() => { for (let i = 0; i < 3; i++) document.getElementById('light').click(); }))), m = c.map(mean), lo = Math.min(m[0], m[m.length - 1]), hi = Math.max(m[0], m[m.length - 1]);
+    assert.ok(hi - lo > 20 && m.every((v) => v > lo - 3 && v < hi + 3) && m.every((v, i) => !i || v < m[i - 1] + 3), `night comes on without a flash (${m.map((v) => v.toFixed(0)).join(' ')})`);
+    assert.deepEqual(p.errors, []); console.log(`f: and as it's built, and night comes, ok (block ${w2.toFixed(2)}; ${m[0].toFixed(0)} to ${m[m.length - 1].toFixed(0)} at night)`); await p.close();
   }
 });
 console.log('hand ok');

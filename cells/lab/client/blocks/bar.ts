@@ -7,21 +7,33 @@ import type { Hand } from './hand';
 const $ = (id: string) => document.getElementById(id);
 export interface Does { undo(): void; fit(): void; /** false if there was nothing to do */ again(): boolean }
 
+/**
+ * A button that acts as the finger lifts from it. A browser takes two quick taps for a zoom now and then, when it's busy,
+ * and then there's no click for the second: so an `undo` tapped quickly would miss some. A mouse and keys click as ever.
+ */
+export function press(el: HTMLElement | null, act: () => void) {
+  let touched = false; if (!el) return;
+  el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') touched = false; });
+  el.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' || (el as HTMLButtonElement).disabled || !el.contains(document.elementFromPoint(e.clientX, e.clientY))) return; touched = true; act(); });
+  // (the click that follows a touch has been answered; one from a key has no count)
+  el.addEventListener('click', (e) => { if (!(touched && e.detail)) act(); });
+}
+
 export class Bar {
   private soundOn = true;
   private ac: AudioContext | null = null;
   private timer = 0;
   constructor(hand: Hand, does: Does) {
-    $('undo')?.addEventListener('click', does.undo);
-    $('all')?.addEventListener('click', does.fit);
+    press($('undo'), does.undo);
+    press($('all'), does.fit);
     const take = $('take'), taking = (on: boolean) => { hand.taking = on; take?.classList.toggle('on', on); hand.away(); };
-    take?.addEventListener('click', () => taking(!hand.taking));
+    press(take, () => taking(!hand.taking));
     /** begin again: your own, from bare ground; a demo, as it came */
-    $('again')?.addEventListener('click', () => { if (!does.again()) return; this.click(0, 0.8, true); this.say('begun again · undo brings back what was here', 6000); });
+    press($('again'), () => { if (!does.again()) return; this.click(0, 0.8, true); this.say('begun again · undo brings back what was here', 6000); });
     try { this.soundOn = localStorage.getItem('blocks:sound') !== 'off'; } catch { /* default */ }
     const sound = $('sound'), show = () => { if (sound) sound.textContent = `sound · ${this.soundOn ? 'on' : 'off'}`; };
     show();
-    sound?.addEventListener('click', () => { this.soundOn = !this.soundOn; try { localStorage.setItem('blocks:sound', this.soundOn ? 'on' : 'off'); } catch { /* not kept */ } show(); });
+    press(sound, () => { this.soundOn = !this.soundOn; try { localStorage.setItem('blocks:sound', this.soundOn ? 'on' : 'off'); } catch { /* not kept */ } show(); });
     addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); does.undo(); }
       else if (e.key === 'x' || e.key === 'e') taking(!hand.taking);

@@ -37,6 +37,11 @@ await withWood(async (wood) => {
     await p.evaluate(() => __blocks.view(-2.356, 0.6, 9)); await frames(p, 1); const n = await cells(p);
     await p.touch('touchStart', [110, 440]); for (let i = 1; i <= 8; i++) await p.touch('touchMove', [110 + i * 7, 440 + i * 9]); await p.touch('touchEnd'); await settle(p);
     const run = await cells(p); assert.ok(run > n + 1, `a drag lays a run (${n} to ${run})`); await p.tap('#undo'); await settle(p); assert.equal(await cells(p), n, 'undone as one');
+    // (a button hears every tap, however quick; not a finger that slides off it; and a mouse, or a key, once)
+    { const m = await cells(p); await p.evaluate(() => { for (let i = 0; i < 9; i++) __blocks.place(-3 + i, 0, -3); }); await settle(p); const b = await p.locator('#undo').boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2], put = await cells(p); assert.ok(put > m);
+    for (let i = 0; i < 6; i++) { await p.touch('touchStart', at); await p.touch('touchEnd'); await p.waitForTimeout(90); } await settle(p); assert.equal(await cells(p), put - 6, 'six quick taps, six steps back');
+    await p.touch('touchStart', at); await p.touch('touchMove', [at[0], at[1] - 120]); await p.touch('touchEnd'); await settle(p); assert.equal(await cells(p), put - 6, 'slid off, and nothing');
+    await p.mouse.click(...at); await settle(p); assert.equal(await cells(p), put - 7, 'a mouse, once'); await p.focus('#undo'); await p.keyboard.press('Enter'); await settle(p); assert.equal(await cells(p), put - 8, 'a key, once'); }
     assert.deepEqual(p.errors, []); console.log('a: setting, resting, sky, runs ok'); await p.close();
   }
   if (!part || part === 'b') {

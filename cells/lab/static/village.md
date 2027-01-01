@@ -16,20 +16,26 @@ Three things cubes can't do:
 
 ## Hands
 
-They're Blocks' own; the same code runs both.
+They're Blocks' own, but for how a drag is read: here a finger has to rest before it lays anything.
 
 | | Touch | Mouse and keys |
 |---|---|---|
 | see where a block would go | touch, and rest as long as you like | hover |
 | set it | lift your finger (or put a second one down, if you change your mind) | click |
-| lay a run | drag: a floor across the top you touched, a wall up the side | drag |
-| take blocks | `take` (it goes red), then touch or drag; `take` again to stop | right-click, or X |
+| lay a run | rest your finger a moment (the block swells, with a click), then drag: across the top you touched, or up the side | drag |
+| take blocks | `take` (it goes red), then touch, or rest and drag; `take` again to stop | right-click, or X |
 | step back | `undo`: a run is one step | ⌘Z / Ctrl-Z |
-| turn and tilt | drag anywhere off the ground | right-drag, or drag off the ground |
+| turn and tilt | drag at once, from anywhere, blocks and all | right-drag, or drag off the ground |
 | move and zoom | two fingers: drag, pinch, twist | shift-drag or middle-drag; the wheel |
 | see the whole build | `see all` | `see all` |
 | morning, noon, evening, night | the last button goes round them | the same |
 | start again | `begin again` (undo brings it back) | |
+
+A run is shown while you drag, and nothing's built till you lift your finger. Draw it back and it shortens; put a
+second finger down and it's dropped. It goes straight, though a finger wobbles. Turn plainly and it turns too, with a
+square corner, so you can go round a court in one drag; a slanting drag makes one corner. (At first a drag laid blocks as
+it went, wherever it began, and followed the finger cell by cell. Once a build filled the screen, nearly every drag meant
+to turn the view began on a block, so it left a trail of steps across the place instead.)
 
 A block you set shows at once, plain, and springs up. What it makes of the place follows a moment
 later, all together. A block you take stays, marked red, until what's left has been made good.
@@ -83,8 +89,12 @@ leaves the rest alone. A test makes 192 random changes and checks that against b
 
 ## The light
 
-While anything moves, it's one plain picture a frame: the sun, its shadows, an even sky. When all's
-still, the same picture is drawn 96 times, and each time a few things are moved:
+The light belongs to the place, not to where you look from. So it's worked out once, when you change the
+blocks or the hour, and kept: at points a quarter of a cell apart, all through the air of the place, how much
+falls there from each of six sides. That's what you see by as you turn the view. (Before, a turning view had an even sky
+instead, and its shadows went pale at every drag.)
+
+Each point, and the picture once all's still, is lit 96 times over, each time with a few things moved:
 
 - the sun, a hair, within its own disc: shadows soften with distance;
 - one direction of sky, with its own shadows: corners and eaves darken;
@@ -93,7 +103,9 @@ still, the same picture is drawn 96 times, and each time a few things are moved:
 - the eye, a little, across its lens: what's far from the middle blurs;
 - everything, part of a pixel: edges are smooth.
 
-The average of those is the picture. Then it stops, and a page left alone does nothing.
+The average of those is the picture. It comes up slowly over the one you turned, which is nearly the same: what it
+adds is fine shade under sills and between leaves, and soft edges to the sun's shadows. Then it stops, and a page left
+alone does nothing. The same 96 go to the points in the air, so a new build is ready to turn by the time it's done.
 
 Plaster, rubble, tile and rock have no pictures on them. Each is coloured by a sum worked out from
 where it is, so a wall runs from one piece to the next without a seam.
@@ -105,8 +117,8 @@ whole build. On a change, each works out which plans could have been touched, an
 whose plans differ: four or so for most blocks. The cliff village is about half a million
 triangles; a courtyard house is a third of a million.
 
-If frames come slowly while you turn it, it draws less: first without the fine work (single tiles,
-balusters, half the leaves), then fewer pixels. The still picture is always whole. `?stats` shows how fast
+If frames come slowly while you turn it, it draws less: first fewer pixels, and only at the last without the
+fine work (single tiles, balusters, half the leaves). It keeps where it came to for next time. The still picture is always whole. `?stats` shows how fast
 it's going.
 
 ## What it doesn't do yet

@@ -2,9 +2,14 @@
  * The hand on a build: what a finger, or a mouse, does to it. Touch to see where a block would go, lift to set it, drag
  * to lay a run in the plane you touched; taking, the same but it takes. One finger off the slab turns the view, two hold
  * the ground and move it. It knows nothing of how the build is drawn: a page hands it a `Host`.
+ *
+ * A page that can show a run before it's laid (`Host.lay`) gets a steadier hand: a finger that sets off at once turns the
+ * view, wherever it came down; one that rests a moment first (`HOLD`) lays a run, straight (run.ts), and nothing's built
+ * till it lifts. A mouse has another button to turn with, so it needn't wait. (Village does; Blocks lays as it goes.)
  */
 import { key, unkey, type Edit } from './world';
 import type { View, Span } from './view';
+import { Run } from './run';
 
 export type Cell = [number, number, number];
 export type Hit = { cell: Cell; normal: Cell; ground: boolean; at: number[] };
@@ -24,8 +29,16 @@ export interface Host {
   struck(c: Cell, taken: boolean): void;
   /** a finger came down (sound may begin only then) */
   touched(): void;
+  /** show the run a drag would lay, by its stretches, or the blocks it would take; or nothing (null) */
+  lay?(cells: Cell[] | null, legs: Array<[Cell, Cell]>, taking: boolean): void;
+  /** a finger has rested long enough: from here a drag lays */
+  held?(c: Cell, taking: boolean): void;
+  /** a finger on the build set off at once, so it turned the view */
+  turned?(): void;
 }
-type Stroke = { id: number; x0: number; y0: number; axis: number; plane: number; layer: number; last: Cell; taking: boolean; started: boolean; moved: boolean; at: number; first: Hit };
+/** how long a finger rests before its drag lays a run, in ms; and how far it may stray meanwhile, in px */
+const HOLD = 260, STRAY = 9;
+type Stroke = { id: number; x0: number; y0: number; axis: number; plane: number; layer: number; last: Cell; taking: boolean; started: boolean; moved: boolean; at: number; first: Hit; held: boolean; run: Run | null; swept: Map<string, Cell>; x: number; y: number };
 type Two = { d: number; a: number; at: [number, number] };
 
 /** the slab the build stands on, the ground cut square round it: all the ground there is to build on. It grows as the
@@ -149,10 +162,13 @@ export class Hand {
     const axis = h.normal[0] ? 0 : h.normal[1] ? 1 : 2;
     // (the plane of the face touched: a run is laid across it, at the height (or depth) of the block set on it)
     const plane = target[axis] - h.normal[axis] * 0.5;
-    this.stroke = { id: e.pointerId, x0: e.clientX, y0: e.clientY, axis, plane, layer: target[axis], last: target, taking: take, started: false, moved: false, at: e.timeStamp, first: h };
+    const b = slabOf(this.h.span()), lay = !!this.h.lay;
+    const s: Stroke = this.stroke = { id: e.pointerId, x0: e.clientX, y0: e.clientY, axis, plane, layer: target[axis], last: target, taking: take, started: false, moved: false, at: e.timeStamp, first: h, held: e.pointerType === 'mouse', run: lay && !take ? new Run(target, axis, [b.x0, 0, b.z0], [b.x1, this.h.span().top + 8, b.z1]) : null, swept: new Map(), x: e.clientX, y: e.clientY };
+    if (lay && !s.held) setTimeout(() => this.hold(s), HOLD);
     if (take) { if (!h.ground) this.h.mark(h.cell); }
     else this.h.ghost(target);
   }
+  private hold(s: Stroke) { if (this.stroke !== s || s.held) return; s.held = true; this.h.held?.(s.last, s.taking); }
   private take1(c: Cell, join: boolean) {
     if (!this.h.has(...c)) return;
     const e = this.h.commit([], [key(...c)], join);
@@ -167,6 +183,27 @@ export class Hand {
   }
   private moveStroke(e: PointerEvent) {
     const s = this.stroke!;
+    if (this.h.lay) {
+      const far = Math.hypot(e.clientX - s.x0, e.clientY - s.y0);
+      if (!s.moved && e.pointerType !== 'mouse') {
+        // (had it set off before it had rested? Then it's turning the view. By the finger's own clock, and every place it's
+        // been, so a page that's slow, or that hears of several moves at once, doesn't mistake it)
+        const been = e.getCoalescedEvents?.() ?? [], off = (been.length ? been : [e]).find((q) => q.timeStamp - s.at < HOLD && Math.hypot(q.clientX - s.x0, q.clientY - s.y0) >= STRAY);
+        if (off) { this.stroke = null; this.away(); this.swing = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: false }; this.h.view.turn(e.clientX - off.clientX, e.clientY - off.clientY); this.h.turned?.(); return; }
+        if (far < STRAY) return;
+        this.hold(s);
+      }
+      if (!s.moved && far < 6) return;
+      s.moved = true; this.away();
+      if (!s.run) {
+        // (all it passes over, however quick)
+        const n = Math.max(1, Math.ceil(Math.hypot(e.clientX - s.x, e.clientY - s.y) / 5));
+        for (let i = s.swept.size ? 1 : 0; i <= n; i++) { const h = this.pick(s.x + ((e.clientX - s.x) * i) / n, s.y + ((e.clientY - s.y) * i) / n); if (h && !h.ground) s.swept.set(h.cell.join(), h.cell); }
+        s.x = e.clientX; s.y = e.clientY; this.h.lay([...s.swept.values()], [], true); return;
+      }
+      const c = this.onPlane(e.clientX, e.clientY, s); if (c) s.run.to(c);
+      this.h.lay(s.run.cells, s.run.legs, false); return;
+    }
     if (!s.moved && Math.hypot(e.clientX - s.x0, e.clientY - s.y0) < 6) return;
     s.moved = true;
     if (s.taking) {
@@ -188,6 +225,13 @@ export class Hand {
     const s = this.stroke;
     if (!s) return;
     this.stroke = null;
+    if (this.h.lay) {
+      this.h.lay(null, [], s.taking); this.away(); if (cancel) return;
+      if (!s.moved) { if (!s.taking) this.setAll([s.last], false); else if (!s.first.ground) this.take1(s.first.cell, false); }
+      else if (s.run) this.setAll(s.run.cells, false);
+      else { const cs = [...s.swept.values()], did = this.h.commit([], cs.map((c) => key(...c))); if (did) this.h.struck(cs[cs.length - 1], true); }
+      return;
+    }
     // (two fingers seldom land together: what the first did before the second came was no stroke)
     if (cancel && s.started && when - s.at < 300) this.h.undo();
     if (!cancel && !s.started) {
