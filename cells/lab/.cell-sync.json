@@ -1,8 +1,8 @@
 {
   "cell": "c15r/lab",
   "cellId": "lab-8928acf3",
-  "treeVersion": "tree:c0a540e3a5b402dc03b7052a822031ac3e514dc98df5c1243eed252f20ee9be8",
-  "syncedAt": "2027-01-01T01:02:11.094Z",
+  "treeVersion": "tree:7996e1deb06b040e5f20ba92cf5b77da4777ccb6f6675931eac682f14e6e9a48",
+  "syncedAt": "2027-01-01T01:07:17.867Z",
   "files": {
     "README.md": "sha256:a01e7c1ace222c585968ff3cb3f615bd5d72fb6c91ebb62b2351480e40e2f38c",
     "chart.ts": "sha256:0982c1569f226c7f9e01e1e5509a7413b9228cace8416384d6606e47aa400b4a",
@@ -4549,7 +4549,7 @@
     "static/simcap/2026-12-29-honest-motion-sensor-v1.json": "sha256:d355112c4a7f40968aba442f0e9b0aab96b0434ad6c350e2d7a7d5818cb16926",
     "static/simcap/2026-12-29-honest-motion-sensor-v1.md": "sha256:dfc8e5c8c216ec6d817a74ea80ebf61dd1d6f9bf17f972b7f78ab46005037d10",
     "static/simcap/2026-12-29-ladder-v1.json": "sha256:2c44052c2d6ec72afd1bdac6621f1b4c09b9a161061d851591634f29dea5c3eb",
-    "static/simcap/2026-12-29-ladder-v1.md": "sha256:183bfd3ab42fa9b8331a86476aa55f1c096d95eff714827b25f9ab08e9229900",
+    "static/simcap/2026-12-29-ladder-v1.md": "sha256:174ae24fd9fa851900b065d2b289ec40428fe90f1d4e4d4b4a6ebb444ae133cb",
     "static/simcap/2026-12-29-lifelike-run-v1.json": "sha256:8a19d5d61098e5653b817685f027922996a6b457dd49a4e9100b6789c7068459",
     "static/simcap/2026-12-29-lifelike-v1.json": "sha256:64e0be59f4b0fab95c08154b9ff54293b83e98bc60fd5192e47ae76f5cc68adb",
     "static/simcap/2026-12-29-lifelike-v1.md": "sha256:2330eaeb69581437ca055f948d08b13d79817afd4f7aa40ca3bd37b3c7801a24",
