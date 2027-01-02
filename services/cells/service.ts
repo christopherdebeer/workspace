@@ -25,7 +25,7 @@ import {
 import { createRegistry, CellRecord, CellRegistry, DeployState } from './registry';
 import type { DeployNote } from './registry';
 import { leafActOf, hasScope } from '../../platform/runtime/auth';
-import { buildCellTemplate, cellResourceName, cellStackName } from './cell-template';
+import { buildCellTemplate, CELL_NODE_RUNTIME, cellResourceName, cellStackName } from './cell-template';
 import { transpileCell, bundleFiles, bundleClientFiles } from './transpile';
 import type { LazyZipFileEntry } from './zip';
 import {
@@ -46,6 +46,7 @@ import {
   deleteObject,
   presignPut,
   updateFunctionCode,
+  ensureFunctionRuntime,
   listObjectsMeta,
   headObjectMeta,
   putObjectIf,
@@ -787,6 +788,33 @@ async function configureCell(input: ConfigureCellInput, ctx: ServiceContext): Pr
     publicNamespace: newPublicNs,
     note: 'stack update in progress — static/client assets need a cells.deploy after it completes',
   };
+}
+
+interface SetRuntimeInput {
+  cellId?: string;
+  owner?: string;
+  name?: string;
+  runtime?: string;
+}
+/** Runtimes `setRuntime` accepts: the current one, and the one before it as a way back. */
+const CELL_RUNTIMES = [CELL_NODE_RUNTIME, 'nodejs20.x'];
+
+/**
+ * Change a live cell's Node.js version and nothing else. Not a deploy: that would
+ * rebuild from src/, which for a cell with unreleased edits ships them.
+ */
+async function setRuntime(input: SetRuntimeInput, ctx: ServiceContext): Promise<unknown> {
+  const user = requireUser(ctx.identity);
+  requireForgeScope(ctx, 'setRuntime');
+  const runtime = input.runtime ?? CELL_NODE_RUNTIME;
+  if (!CELL_RUNTIMES.includes(runtime)) throw new Error(`runtime must be one of ${CELL_RUNTIMES.join(', ')}`);
+  const cellId = resolveCellId(input);
+  const record = await createRegistry(loadForgeEnv().registryTable).get(cellId);
+  if (!record) throw new Error(`Unknown cell "${cellId}"`);
+  if (record.owner !== user) throw new ServiceAuthError('Only the owner can change a cell\'s runtime');
+  const moved = await ensureFunctionRuntime(record.functionName, runtime);
+  if (moved.from !== moved.to) ctx.logger.info('cell runtime moved', { cellId, ...moved });
+  return { ok: true, cellId, ...moved, changed: moved.from !== moved.to };
 }
 
 async function deleteCell(input: DeleteInput, ctx: ServiceContext): Promise<unknown> {
@@ -2302,6 +2330,10 @@ async function deployCell(record: CellRecord, env: ForgeEnv, ctx: ServiceContext
       throw new DeploySupersededError(`deploy ${pin.version} superseded by ${latest.version}`);
     }
   }
+  // Runtime before code: once AWS closes a runtime to updates it refuses new code for a
+  // function still on it, while moving that function off it stays allowed.
+  const runtime = await ensureFunctionRuntime(record.functionName, CELL_NODE_RUNTIME);
+  if (runtime.from !== runtime.to) ctx.logger.info('cell runtime moved', { cellId: record.cellId, ...runtime });
   await updateFunctionCode(record.functionName, env.codeBucket, codeKey);
   await createRegistry(env.registryTable).put({
     ...record,
@@ -3731,6 +3763,22 @@ const TOOLS: Record<string, ToolSpec> = {
       additionalProperties: false,
     },
     handler: configureCell as RegisteredCommand,
+  },
+  setRuntime: {
+    description: `Move a cell you own to the current Node.js runtime (${CELL_NODE_RUNTIME}) without deploying it: the code stays exactly what is live. Returns \`from\`, \`to\` and \`changed\`; calling it again is a no-op. Every deploy does this too. \`runtime: "nodejs20.x"\` goes back, while AWS still allows it, and lasts until the cell's next deploy.`,
+    scope: CREATE_SCOPE,
+    kind: 'act',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cellId: { type: 'string' },
+        owner: { type: 'string' },
+        name: { type: 'string' },
+        runtime: { type: 'string', enum: CELL_RUNTIMES },
+      },
+      additionalProperties: false,
+    },
+    handler: setRuntime as RegisteredCommand,
   },
   putData: {
     description: "Store a blob in a cell's per-caller data space (cells/<id>/data/<you>/<key>) — for content too big/binary for the substrate. Pass encoding 'base64' + a contentType for binary (images); keys under public/ in a public cell are web-served at /@owner/cell/_data/<you>/<key> (returned as `url`).",

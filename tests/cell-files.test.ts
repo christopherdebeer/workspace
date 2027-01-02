@@ -159,6 +159,10 @@ function memoryS3(): { store: Map<string, string | Buffer>; etags: Map<string, s
 
 let s3mem: ReturnType<typeof memoryS3>;
 const updateCodeCalls: Array<{ FunctionName: string; S3Key: string }> = [];
+/** The function's live configuration, and the order its updates arrived in. */
+let fn: { Runtime: string; LastUpdateStatus: string; LastUpdateStatusReason?: string };
+const lambdaUpdates: string[] = [];
+let settleAs = 'Successful';
 
 interface CommandResult<T = unknown> { ok: boolean; result?: T; error?: string }
 /** What a cell owner's deploy token carries (scripts/cell-sync.mjs mints it). */
@@ -200,6 +204,9 @@ describe('forge: cell common layer (S3 files + data)', () => {
     process.env.CELL_ACCOUNT_ID = '111';
     process.env.CELL_REGION = 'us-east-1';
     updateCodeCalls.length = 0;
+    lambdaUpdates.length = 0;
+    settleAs = 'Successful';
+    fn = { Runtime: 'nodejs24.x', LastUpdateStatus: 'Successful' };
     s3mem = memoryS3();
 
     __setDocumentClient(memoryDocClient() as unknown as Parameters<typeof __setDocumentClient>[0]);
@@ -212,7 +219,22 @@ describe('forge: cell common layer (S3 files + data)', () => {
     __setProvisionerLambda({
       invoke: () => ({ promise: async () => ({ Payload: JSON.stringify({ statusCode: 200, body: '{}' }) }) }),
       updateFunctionCode: (p: { FunctionName: string; S3Key: string }) => ({
-        promise: async () => { updateCodeCalls.push(p); return {}; },
+        promise: async () => {
+          if (fn.LastUpdateStatus === 'InProgress') throw new Error('ResourceConflictException');
+          updateCodeCalls.push(p);
+          lambdaUpdates.push('code');
+          return {};
+        },
+      }),
+      getFunction: () => ({
+        promise: async () => {
+          const Configuration = { ...fn };
+          if (fn.LastUpdateStatus === 'InProgress') fn.LastUpdateStatus = settleAs;
+          return { Configuration };
+        },
+      }),
+      updateFunctionConfiguration: (p: { Runtime: string }) => ({
+        promise: async () => { lambdaUpdates.push(p.Runtime); fn = { Runtime: p.Runtime, LastUpdateStatus: 'InProgress' }; return {}; },
       }),
     } as unknown as Parameters<typeof __setProvisionerLambda>[0]);
     __setCloudWatchLogs({ filterLogEvents: () => ({ promise: async () => ({ events: [] }) }) } as unknown as Parameters<typeof __setCloudWatchLogs>[0]);
@@ -303,6 +325,35 @@ describe('forge: cell common layer (S3 files + data)', () => {
     expect(zip.includes(png)).toBe(true);
     // The inflation is the signature of the old bug: assert it did NOT happen.
     expect(zip.includes(Buffer.from(png.toString('utf8'), 'utf8'))).toBe(false);
+  });
+
+  it('a deploy moves a cell on an old runtime first, then its code', async () => {
+    const cellId = await makeCell('alice');
+    fn.Runtime = 'nodejs20.x';
+    expect((await deployAndRun('alice', cellId)).phase).toBe('DEPLOYED');
+    expect(lambdaUpdates).toEqual(['nodejs24.x', 'code']);
+    expect((await deployAndRun('alice', cellId)).phase).toBe('DEPLOYED');
+    expect(lambdaUpdates).toEqual(['nodejs24.x', 'code', 'code']);
+  });
+
+  it('a runtime move that fails fails the deploy and leaves the live code alone', async () => {
+    const cellId = await makeCell('alice');
+    fn.Runtime = 'nodejs20.x';
+    settleAs = 'Failed';
+    expect(await deployAndRun('alice', cellId)).toMatchObject({ phase: 'FAILED', error: expect.stringContaining('nodejs24.x failed') });
+    expect(updateCodeCalls).toHaveLength(0);
+  });
+
+  it('setRuntime moves a cell and back without touching its code; owner only', async () => {
+    const cellId = await makeCell('alice');
+    fn.Runtime = 'nodejs20.x';
+    expect((await call('bob', 'setRuntime', { cellId })).ok).toBe(false);
+    expect((await call('alice', 'setRuntime', { cellId, runtime: 'nodejs18.x' })).ok).toBe(false);
+    expect(lambdaUpdates).toEqual([]);
+    expect((await call('alice', 'setRuntime', { cellId })).result).toMatchObject({ from: 'nodejs20.x', to: 'nodejs24.x', changed: true });
+    expect((await call('alice', 'setRuntime', { cellId })).result).toMatchObject({ changed: false });
+    expect((await call('alice', 'setRuntime', { cellId, runtime: 'nodejs20.x' })).result).toMatchObject({ to: 'nodejs20.x', changed: true });
+    expect(lambdaUpdates).toEqual(['nodejs24.x', 'nodejs20.x']);
   });
 
   it('a package too big for one part is streamed, whole and in order, without reading what never ships', async () => {

@@ -524,3 +524,22 @@ export async function deleteObject(bucket: string, key: string): Promise<void> {
 export async function updateFunctionCode(functionName: string, bucket: string, key: string): Promise<void> {
   await lambda().updateFunctionCode({ FunctionName: functionName, S3Bucket: bucket, S3Key: key }).promise();
 }
+
+/**
+ * Put a function on `runtime`, and wait until it has settled: Lambda refuses a second
+ * update while one is in progress. Reads first, so it costs one call when there is
+ * nothing to do.
+ */
+export async function ensureFunctionRuntime(functionName: string, runtime: string): Promise<{ from: string; to: string }> {
+  const config = async () => (await lambda().getFunction({ FunctionName: functionName }).promise()).Configuration;
+  const from = (await config())?.Runtime ?? 'unknown';
+  if (from === runtime) return { from, to: runtime };
+  await lambda().updateFunctionConfiguration({ FunctionName: functionName, Runtime: runtime }).promise();
+  for (let i = 0; i < 80; i++) {
+    const now = await config();
+    if (now?.LastUpdateStatus === 'Failed') throw new Error(`moving ${functionName} to ${runtime} failed: ${now.LastUpdateStatusReason ?? 'no reason given'}`);
+    if (now?.LastUpdateStatus !== 'InProgress') return { from, to: runtime };
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`${functionName} was still moving to ${runtime} after 40s`);
+}
