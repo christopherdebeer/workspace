@@ -80,5 +80,16 @@ Written before it was built. The same hands, the same errors, the same rule. The
 
 *Predicted for four in the puck:* 80 when perfect, 66 with a real hand's errors, so partly again. Two sensors: 64 and 58.
 
+**The checks, before the recorded hands were run.** The new thumb reads as our own hand does, to within a typical .6 µT in some 460. The method still agrees with plainly counting a million hands.
+
+**Practice,** 240 moments of made-up movement, % with every finger right, and in brackets what it said itself:
+
+| | perfect | small errors | a real hand's |
+|---|---|---|---|
+| One | 58 (56) | 60 (55) | 59 (56) |
+| Two | 81 (75) | 78 (76) | 77 (76) |
+| **Four in the puck** | 88 (84) | 84 (81) | 79 (79) |
+| Four, twice as far apart | 86 (84) | 86 (84) | 85 (83) |
+
 ## What it leaves out
 The battery's steel, which sits under the board. How the device is worn being learned rather than told. A ring that slips and a puck that moves. So a pass here says a board is worth designing, not that it would work.
