@@ -19,7 +19,7 @@ The original puck's board is a circle 28.7 mm across. Our boards have their two 
 One still reading at a time, with no search through movement and no network.
 
 1. Take a hand, with every joint free that can move a ring: the thumb's three, and for each finger its knuckle, its second joint and its sideways movement. That is 15 numbers. Work out what the sensors read.
-2. Take 200 other plausible hands. Change each one as little as possible until it gives the same reading, within the error allowed for.
+2. Draw 4,000 plausible hands and let the reading in little by little. Hands that fit worse give way to ones that fit better, and all keep moving about among those that fit as well. What is left is every hand that could have given the reading, each as often as it should be.
 3. Say the hand that most of them agree with, as the ladder does. It is right when all five fingers are within .2 of the truth at once. That is the main score, as everywhere.
 
 If very different hands can be made to give one reading, the sensors do not hold enough, however clever the model. *Plausible* comes from our own made-up movement, never from recordings.
@@ -30,6 +30,8 @@ If very different hands can be made to give one reading, the sensors do not hold
 - **a real hand:** 5 µT and 2 % of the field, which is what step 6 had to allow for on a hand made a little differently.
 
 The room's field is known to within 2 µT, the same for all sensors. Fields past a chip's range are missing. How the device is worn is told, as in step 7.
+
+*Changed before any recorded hand was used:* step 2 first took 200 hands and pulled each one the shortest way to the reading. With two sensors that gave the ladder's answers, but with one it was right 28 % of the time while saying 42. Hands crowd together where a small change does a lot. The way above agrees with plainly counting a million hands, where that can be done. The rule and the predictions are as they were.
 
 **First a check of the method itself:** with each finger's joints tied together and any bend as likely as any other, it must give what the ladder found by another way: 46 % for one sensor and 99 for two. Then practice on the 24 practice wearers and made-up movement, to find mistakes. **Then once on recorded hands:** the same 24 sessions and the same 240 moments that step 7 was marked on.
 
@@ -42,4 +44,4 @@ For four in the puck, on the recorded hands:
 *Predicted for four in the puck:* 70 when perfect, 45 with a real hand's errors, so partly. Two sensors: 30 and 20. One: 12. Four twice as far apart: 85 and 65. The thumb stays the worst finger everywhere.
 
 ## What it leaves out
-The battery's steel, which sits under the board. How the device is worn being learned rather than told. A ring that slips and a puck that moves. So a pass here says a board is worth designing, not that it would work.
+A finger that pushes the thumb aside: the thumb stops as if the others were half bent. The battery's steel, which sits under the board. How the device is worn being learned rather than told. A ring that slips and a puck that moves. So a pass here says a board is worth designing, not that it would work.
