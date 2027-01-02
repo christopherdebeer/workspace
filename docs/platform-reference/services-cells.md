@@ -57,6 +57,7 @@ interface CellRegistry {
   listAccessibleBy(principal): Promise<CellRecord[]>;  // owns OR granted
   listActive(): Promise<CellRecord[]>;                 // ALL active — type decls are public
   setStatus(cellId, status); setDeploy(cellId, deploy);
+  removeDeleted(record): Promise<boolean>;             // DELETING + stack gone → drop both rows
   addGrant(cellId, principal, tools?); removeGrant(cellId, principal);
 }
 createRegistry(tableName: string): CellRegistry

@@ -118,10 +118,16 @@ function statusFromStack(stackStatus: string): CellRecord['status'] {
  * Refresh a record's status from its live stack so callers see CREATING → ACTIVE
  * (or → FAILED). Only non-terminal records (CREATING/DELETING) are probed — a
  * stack describe per record is the cost, so terminal ACTIVE/FAILED records are
- * left untouched. A vanished stack is left as-is (createCell treats it as an
- * orphan and allows recreate). Mutates and returns the record.
+ * left untouched. A DELETING record whose stack is gone has finished deleting:
+ * its record is removed and this returns null (source in S3 is kept). A CREATING
+ * one is left as-is (createCell treats it as an orphan and allows recreate).
+ * Mutates and returns the record.
  */
-async function reconcileStatus(registry: CellRegistry, record: CellRecord): Promise<CellRecord> {
+async function reconcileStatus(
+  registry: CellRegistry,
+  record: CellRecord,
+  logger: ServiceContext['logger'],
+): Promise<CellRecord | null> {
   if (record.status !== 'CREATING' && record.status !== 'DELETING') return record;
   const stack = await describeStack(record.stackName);
   if (stack) {
@@ -130,6 +136,9 @@ async function reconcileStatus(registry: CellRegistry, record: CellRecord): Prom
       await registry.setStatus(record.cellId, fresh);
       record.status = fresh;
     }
+  } else if (record.status === 'DELETING' && (await registry.removeDeleted(record))) {
+    logger.info('deleted cell removed from the registry', { cellId: record.cellId, owner: record.owner });
+    return null;
   }
   return record;
 }
@@ -392,12 +401,14 @@ async function listCells(_input: unknown, ctx: ServiceContext): Promise<unknown>
   const user = requireUser(ctx.identity);
   const env = loadForgeEnv();
   const registry = createRegistry(env.registryTable);
-  const cells = await registry.listByOwner(user);
+  const records = await registry.listByOwner(user);
   // Reconcile non-terminal records against their live stacks so the list reflects
   // CREATING → ACTIVE without a getCell round-trip (the gotcha: a stack could be
   // CREATE_COMPLETE while the registry still said CREATING). Only CREATING/DELETING
   // records are probed; the describes run in parallel.
-  await Promise.all(cells.map((c) => reconcileStatus(registry, c)));
+  const cells = (await Promise.all(records.map((c) => reconcileStatus(registry, c, ctx.logger)))).filter(
+    (c): c is CellRecord => c !== null,
+  );
   return {
     cells: cells.map((c) => ({
       cellId: c.cellId,
@@ -449,7 +460,7 @@ async function getCell(input: CellRefInput, ctx: ServiceContext): Promise<unknow
   if (!record) throw new Error(`Unknown cell "${input?.cellId}"`);
   authorizeAccess(record, user);
 
-  await reconcileStatus(registry, record);
+  if (!(await reconcileStatus(registry, record, ctx.logger))) throw new Error(`Unknown cell "${record.cellId}"`);
 
   return {
     cellId: record.cellId,
@@ -3243,7 +3254,7 @@ const TOOLS: Record<string, ToolSpec> = {
     handler: revokeCapability as RegisteredCommand,
   },
   delete: {
-    description: 'Delete a cell you own (tears down its stack).',
+    description: 'Delete a cell you own (tears down its stack). It shows as DELETING until that finishes, then leaves `list` and `get` reports an unknown cell.',
     scope: CREATE_SCOPE,
     kind: 'act',
     inputSchema: {

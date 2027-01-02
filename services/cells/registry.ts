@@ -196,6 +196,8 @@ export interface CellRegistry {
   /** All ACTIVE cells — for the global type vocabulary (read-only, type decls are public). */
   listActive(): Promise<CellRecord[]>;
   setStatus(cellId: string, status: CellStatus): Promise<void>;
+  /** Drop a DELETING cell's rows. False, removing nothing, if it is no longer DELETING (being recreated). */
+  removeDeleted(record: CellRecord): Promise<boolean>;
   /** Record the async deploy phase (DEPLOYING → DEPLOYED/FAILED). */
   setDeploy(cellId: string, deploy: DeployState): Promise<void>;
   /** Record the deploy that landed (survives the next DEPLOYING marker). */
@@ -297,6 +299,33 @@ export function createRegistry(tableName: string): CellRegistry {
           ExpressionAttributeValues: { ':s': status, ':u': new Date().toISOString() },
         })
         .promise();
+    },
+
+    async removeDeleted(record: CellRecord): Promise<boolean> {
+      // Both rows or neither: a create of the same name can land at any moment, and
+      // losing its owner row would leave a live cell missing from `list`.
+      try {
+        await db
+          .transactWrite({
+            TransactItems: [
+              {
+                Delete: {
+                  TableName: tableName,
+                  Key: profileKey(record.cellId),
+                  ConditionExpression: '#s = :deleting',
+                  ExpressionAttributeNames: { '#s': 'status' },
+                  ExpressionAttributeValues: { ':deleting': 'DELETING' },
+                },
+              },
+              { Delete: { TableName: tableName, Key: { pk: `OWNER#${record.owner}`, sk: `CELL#${record.cellId}` } } },
+            ],
+          })
+          .promise();
+        return true;
+      } catch (err) {
+        if ((err as { code?: string }).code === 'TransactionCanceledException') return false;
+        throw err;
+      }
     },
 
     async setDeploy(cellId: string, deploy: DeployState): Promise<void> {
