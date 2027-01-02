@@ -60,6 +60,20 @@ function memoryDocClient(): { store: Map<string, Item> } & Record<string, unknow
         return {};
       },
     }),
+    transactWrite: ({ TransactItems }: {
+      TransactItems: Array<{ Delete: { Key: { pk: string; sk: string }; ExpressionAttributeValues?: Record<string, unknown> } }>;
+    }) => ({
+      promise: async () => {
+        for (const { Delete: d } of TransactItems) {
+          const want = d.ExpressionAttributeValues?.[':deleting'];
+          if (want && store.get(key(d.Key))?.status !== want) {
+            throw Object.assign(new Error('cancelled'), { code: 'TransactionCanceledException' });
+          }
+        }
+        for (const { Delete: d } of TransactItems) store.delete(key(d.Key));
+        return {};
+      },
+    }),
     query: ({ ExpressionAttributeValues }: { ExpressionAttributeValues: Record<string, unknown> }) => ({
       promise: async () => ({
         Items: [...store.values()].filter((i) => i.pk === ExpressionAttributeValues[':pk']),
@@ -399,6 +413,62 @@ describe('cells: backend commands', () => {
     // The reconcile is persisted, not just reflected in the response.
     const reg = createRegistry('forge-table');
     expect((await reg.listByOwner('alice'))[0].status).toBe('ACTIVE');
+  });
+
+  describe('a deleted cell', () => {
+    // What CloudFormation says about the stack: a status, or null once it is gone.
+    const stackIs = (status: string | null): void =>
+      __setCloudFormation({
+        createStack: () => ({ promise: async () => ({ StackId: 'id' }) }),
+        describeStacks: () => ({
+          promise: async () => {
+            if (status) return { Stacks: [{ StackStatus: status, Outputs: [] }] };
+            throw Object.assign(new Error('Stack does not exist'), { code: 'ValidationError' });
+          },
+        }),
+        deleteStack: () => ({ promise: async () => ({}) }),
+      } as unknown as Parameters<typeof __setCloudFormation>[0]);
+    const list = async (): Promise<string[]> =>
+      (await call<{ cells: Array<{ name: string; status: string }> }>('alice', 'list', {})).result!.cells.map((c) => `${c.name} ${c.status}`);
+    let cellId: string;
+    beforeEach(async () => {
+      cellId = (await call<{ cellId: string }>('alice', 'create', { name: 'notes', code: cellCode })).result!.cellId;
+      await call('alice', 'create', { name: 'keep', code: cellCode });
+      await list(); // both settle to ACTIVE
+      await call('alice', 'delete', { cellId });
+    });
+
+    it('stays listed while its stack is being torn down, and if that fails', async () => {
+      stackIs('DELETE_IN_PROGRESS');
+      expect((await list()).sort()).toEqual(['keep ACTIVE', 'notes DELETING']);
+      stackIs('DELETE_FAILED');
+      expect((await list()).sort()).toEqual(['keep ACTIVE', 'notes FAILED']);
+    });
+
+    it('leaves the list and the registry once its stack is gone; the name can be used again', async () => {
+      stackIs(null);
+      expect(await list()).toEqual(['keep ACTIVE']);
+      const reg = createRegistry('forge-table');
+      expect(await reg.get(cellId)).toBeNull();
+      expect((await reg.listByOwner('alice')).map((c) => c.name)).toEqual(['keep']);
+      expect((await call<{ cellId: string }>('alice', 'create', { name: 'notes', code: cellCode })).result!.cellId).toBe(cellId);
+      expect((await list()).sort()).toEqual(['keep ACTIVE', 'notes CREATING']);
+    });
+
+    it('get reports an unknown cell once its stack is gone', async () => {
+      stackIs(null);
+      const res = await call('alice', 'get', { cellId });
+      expect(res.ok).toBe(false);
+      expect(res.error).toContain('Unknown cell');
+    });
+
+    it('is not removed if it was recreated in the meantime', async () => {
+      const reg = createRegistry('forge-table');
+      const stale = (await reg.get(cellId))!;
+      await reg.put({ ...stale, status: 'CREATING' });
+      expect(await reg.removeDeleted(stale)).toBe(false);
+      expect((await reg.listByOwner('alice')).map((c) => c.name).sort()).toEqual(['keep', 'notes']);
+    });
   });
 
   it('create recreates over an orphaned record whose stack has vanished', async () => {

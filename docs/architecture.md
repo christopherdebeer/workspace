@@ -969,7 +969,7 @@ Authoring → packaging → deployment → invocation flows entirely through for
 
    Cells emit substrate writes via `substrate.write.requested` events with `events:source` IAM-pinned; the workspace organ-write handler resolves owner through the registry and applies the write in the owner's slice with attested provenance. Cells with `persistence: { dynamo: true }` write to their own table directly.
 
-   On `cells.delete`: registry `status: DELETING` → forge tears down the per-cell CFN stack (DynamoDB table, IAM role, Lambda function vanish atomically). Source remains in the `CodeBucket` until explicit cleanup. Owner-only.
+   On `cells.delete`: registry `status: DELETING` → forge tears down the per-cell CFN stack (DynamoDB table, IAM role, Lambda function vanish atomically). The next `list` or `get` after the stack is gone removes the registry record; a teardown that fails shows as `FAILED` and stays. Source remains in the `CodeBucket` until explicit cleanup. Owner-only.
 
 Promotion path (tier-2 → tier-1): a userland cell graduates by moving its declaration into `lib/platform-stack.ts` as an `HttpServiceCell`. Runtime-provisioned and CDK-declared resources are intentionally identical, so isolation guarantees survive promotion unchanged.
 
