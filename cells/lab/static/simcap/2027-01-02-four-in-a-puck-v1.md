@@ -1,0 +1,45 @@
+# Four sensors in one puck: do they hold enough to read a hand?
+
+2 January 2027 · @c15r/lab · Claude (Claude Code session), asked for by the owner. SYNTHETIC_EXECUTED, free, no training. The question, rule and prediction below were written and saved before any of it was built.
+
+## Why
+[Step 7 of the ladder](/simcap/a/2026-12-29-ladder-v1.md) ended with two sensors reading 33 % of whole hands right on recorded people. Other hands explained the readings better than the true one, so a better search would not help. What is sensed has to change. The goal is one device that reads the whole hand, and the original puck keeps its look and size. So: **would four small magnetic sensors inside the original puck tell hands apart, thumb included?**
+
+## What is compared
+The original puck's board is a circle 28.7 mm across. Our boards have their two chips near opposite edges of it, 24.5 mm apart. Two more fit on the same circle, a quarter turn round.
+
+| | Where the sensors are |
+|---|---|
+| One | the puck's own chip |
+| Two | as on our boards, 24.5 mm apart |
+| **Four in the puck** | those two, and two more a quarter turn round: each 17.3 mm from its neighbours |
+| Four, twice as far apart | the same square at twice the size, which no original puck could hold. It shows whether the puck's size is what limits four |
+
+## How it is worked out
+One still reading at a time, with no search through movement and no network.
+
+1. Take a hand, with every joint free that can move a ring: the thumb's three, and for each finger its knuckle, its second joint and its sideways movement. That is 15 numbers. Work out what the sensors read.
+2. Take 200 other plausible hands. Change each one as little as possible until it gives the same reading, within the error allowed for.
+3. Say the hand that most of them agree with, as the ladder does. It is right when all five fingers are within .2 of the truth at once. That is the main score, as everywhere.
+
+If very different hands can be made to give one reading, the sensors do not hold enough, however clever the model. *Plausible* comes from our own made-up movement, never from recordings.
+
+**Three sizes of error.** Each sensor's reading is off by chance, and the calculation knows by how much as a rule:
+- **perfect:** .5 µT, the noise of the chip;
+- **small:** 2 µT and 1 % of the field;
+- **a real hand:** 5 µT and 2 % of the field, which is what step 6 had to allow for on a hand made a little differently.
+
+The room's field is known to within 2 µT, the same for all sensors. Fields past a chip's range are missing. How the device is worn is told, as in step 7.
+
+**First a check of the method itself:** with each finger's joints tied together and any bend as likely as any other, it must give what the ladder found by another way: 46 % for one sensor and 99 for two. Then practice on the 24 practice wearers and made-up movement, to find mistakes. **Then once on recorded hands:** the same 24 sessions and the same 240 moments that step 7 was marked on.
+
+## The rule
+For four in the puck, on the recorded hands:
+- **75 % or more with a real hand's errors: worth designing.**
+- **50 % or less even when perfect: not worth it.** Magnets read from inside a puck do not hold enough, and the thumb needs another kind of sensing.
+- **Between: partly.** Then we say what would decide it. Following the movement helps: in the ladder's first world it took one sensor from 46 to 77.
+
+*Predicted for four in the puck:* 70 when perfect, 45 with a real hand's errors, so partly. Two sensors: 30 and 20. One: 12. Four twice as far apart: 85 and 65. The thumb stays the worst finger everywhere.
+
+## What it leaves out
+The battery's steel, which sits under the board. How the device is worn being learned rather than told. A ring that slips and a puck that moves. So a pass here says a board is worth designing, not that it would work.
