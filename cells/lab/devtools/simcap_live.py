@@ -100,9 +100,9 @@ def _gap(a, b, c, d):
     s = torch.where(den > 1e-14, ((B * E - C * D) / den.clamp(min=1e-14)).clamp(0, 1), torch.zeros_like(den)); t = (B * s + E) / C
     s = torch.where(t < 0, (-D / A).clamp(0, 1), torch.where(t > 1, ((B - D) / A).clamp(0, 1), s)); t = t.clamp(0, 1); return (w + u * s[..., None] - v * t[..., None]).norm(dim=-1)
 
-def thumb_at(P, w, pts, steps=20):
+def thumb_at(P, w, pts, steps=20, start=None):
     """the thumb, moved along its contact path until it no longer passes through the fingers (pts) or the palm: its points [B,T,4,3] and its ring's bone.
-    Only the hands still touching go round again, so the cost follows the contacts"""
+    Only the hands still touching go round again, so the cost follows the contacts. start: how far along the path each begins (0 to 1)"""
     B, N = P.shape[:2]; who = torch.arange(B, device=P.device)[:, None].expand(B, N).reshape(-1); P = P.reshape(-1, 19); ends = pts.reshape(-1, 4, 4, 3) if steps else None
     n, ip = P[:, 0], P[:, 2]; over = (P[:, 1] - 50).clamp(min=0); opp = P[:, 1] - over; pron = (42 + .6 * opp + .5 * n) * RAD; mcp = .8 * n + 1.5 * over; swing0, lift0, cp, sp = 40 - w['fan'][who, 0] - .55 * n, 8 + .6 * opp + over, pron.cos()[:, None], pron.sin()[:, None]
     size, wide = w['palm'][who], w['wide'][who]; finger_gap, palm_gap = .017 * w['fingers'][who], (.024 * w['palm'] * w['thick'])[who]; tl, cmc = w['tlen'][who], w['cmc'][who]
@@ -111,7 +111,7 @@ def thumb_at(P, w, pts, steps=20):
         n0 = torch.cat([-h * m[:, 2:] / hn, hn], -1); to = torch.stack([-m[:, 1], m[:, 0], torch.zeros_like(k)], -1) / hn; to = torch.where(to[:, :1] < 0, -to, to); nn = n0 * cp[i] + to * sp[i]                       # the palm side of the thumb, and towards the fingers
         f1, f2 = (mcp[i] * r)[:, None], ((mcp[i] + ip[i]) * r)[:, None]; l = tl[i]; p1 = cmc[i] + m * l[:, :1]; t1 = m * f1.cos() + nn * f1.sin(); p2 = p1 + t1 * l[:, 1:2]; t2 = m * f2.cos() + nn * f2.sin(); p3 = p2 + t2 * l[:, 2:]
         return (m, nn, p1, p2, p3, t2, nn * f2.cos() - m * f2.sin()) if all_ else (p1, p2, p3)
-    k = torch.zeros_like(n); i = torch.arange(len(n), device=P.device)
+    k = torch.zeros_like(n) if start is None else start.reshape(-1).to(n); i = torch.arange(len(n), device=P.device)
     for _ in range(steps):
         a, b, c = at(k[i], i, False); fa, fb = ends[i][:, :, :3].flatten(1, 2)[:, None], ends[i][:, :, 1:].flatten(1, 2)[:, None]
         worst = _gap(torch.stack([a, b], 1)[:, :, None], torch.stack([b, c], 1)[:, :, None], fa, fb).amin((1, 2)) - finger_gap[i]; q = torch.stack([a, b, c, (a + b) / 2, (b + c) / 2], 1); x, y = q[..., 0] / (size * wide)[i][:, None], q[..., 1] / size[i][:, None]

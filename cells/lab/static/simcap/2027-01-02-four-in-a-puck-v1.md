@@ -81,4 +81,4 @@ Written before it was built. The same hands, the same errors, the same rule. The
 *Predicted for four in the puck:* 80 when perfect, 66 with a real hand's errors, so partly again. Two sensors: 64 and 58.
 
 ## What it leaves out
-A finger that pushes the thumb aside: the thumb stops as if the others were half bent. The battery's steel, which sits under the board. How the device is worn being learned rather than told. A ring that slips and a puck that moves. So a pass here says a board is worth designing, not that it would work.
+The battery's steel, which sits under the board. How the device is worn being learned rather than told. A ring that slips and a puck that moves. So a pass here says a board is worth designing, not that it would work.
