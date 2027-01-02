@@ -18,7 +18,7 @@ let initPromise: Promise<void> | undefined;
 /** The platform SDK for cells (ADR-0042 Inc 1a): a cell's `@parc/runtime/cell`
  *  import resolves to the pre-bundled `CELL_RUNTIME_BUNDLE` (the read/present
  *  pipeline + v3 store), served as a virtual module. Its own `@aws-sdk/*`
- *  requires stay external (the cell's Node 20 runtime provides v3). This is how
+ *  requires stay external (the cell's Node runtime provides v3). This is how
  *  a cell runs the SAME core the gateway does without importing the monorepo
  *  (which the in-Lambda bundler can't reach) or hand-rolling raw DDB. */
 const PARC_SDK_PKG = '@parc/runtime';

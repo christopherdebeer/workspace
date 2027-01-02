@@ -13,6 +13,12 @@
  * function by ARN.
  */
 
+/**
+ * The Node.js runtime of a dynamic cell. A new cell is created on it; an existing one
+ * is moved to it by its next deploy, or by `cells.setRuntime` with no deploy at all.
+ */
+export const CELL_NODE_RUNTIME = 'nodejs24.x';
+
 export interface CellTemplateParams {
   /** Sanitised, unique cell identifier. */
   cellId: string;
@@ -218,7 +224,7 @@ export function buildCellTemplate(p: CellTemplateParams): Record<string, unknown
         DependsOn: 'CellRole',
         Properties: {
           FunctionName: name,
-          Runtime: 'nodejs24.x',
+          Runtime: CELL_NODE_RUNTIME,
           Handler: 'index.handler',
           Role: { 'Fn::GetAtt': ['CellRole', 'Arn'] },
           Code: { S3Bucket: p.codeBucket, S3Key: p.codeKey },

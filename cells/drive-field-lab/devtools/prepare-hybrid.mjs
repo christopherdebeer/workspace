@@ -1,0 +1,8 @@
+import fs from 'node:fs';import {stripTypeScriptTypes} from 'node:module';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../client/',import.meta.url));
+fs.mkdirSync('/tmp/lab-hybrid',{recursive:true});
+for(const f of ['eco','data','forest','forest-renderer','composite']){let s=stripTypeScriptTypes(fs.readFileSync(root+f+'.ts','utf8'));s=s.replace(/from '\.\/(.*?)'/g,"from './$1.mjs'");fs.writeFileSync('/tmp/lab-hybrid/'+f+'.mjs',s);}
+const {buildStand,forestVertex,forestFragment}=await import('file:///tmp/lab-hybrid/forest.mjs');const {fixture}=await import('file:///tmp/lab-hybrid/data.mjs');const {cameraMatrix,lightMatrix}=await import('file:///tmp/lab-hybrid/forest-renderer.mjs');const {copyFragment,accumulateFragment}=await import('file:///tmp/lab-hybrid/composite.mjs');
+const f=fixture(),start=performance.now(),s=buildStand(f);fs.writeFileSync('/tmp/lab-hybrid/wood.bin',Buffer.from(s.wood.buffer));fs.writeFileSync('/tmp/lab-hybrid/leaves.bin',Buffer.from(s.leaves.buffer));fs.writeFileSync('/tmp/lab-hybrid/forest.vert',forestVertex);fs.writeFileSync('/tmp/lab-hybrid/forest.frag',forestFragment);fs.writeFileSync('/tmp/lab-hybrid/copy.frag',copyFragment);fs.writeFileSync('/tmp/lab-hybrid/acc.frag',accumulateFragment);
+let sun=[-.6062178,.5,.35];let l=Math.hypot(...sun);sun=sun.map(v=>v/l);let eye=[0,1.8,0],target=[Math.sin(2.3),1.82,Math.cos(2.3)];const m={woodVertices:s.wood.length/9,leaves:s.leaves.length/12,trees:s.trees,triangles:s.triangles,origin:s.origin,sun,eye,target,vp:Array.from(cameraMatrix(eye,target,426/240)),lightVP:Array.from(lightMatrix(s.origin,sun)),buildMs:performance.now()-start};fs.writeFileSync('/tmp/lab-hybrid/scene.json',JSON.stringify(m));console.log(m);

@@ -222,6 +222,9 @@ credential. SSR-read results ride in the event as `ssrData` (`service.ts:527-530
   dispatch); everything else requires an owner-or-granted authenticated caller.
 - A tool call names its tool in the path (`/_tools/<tool>`); per-tool grants
   (`toolGrants`) apply via `authorizeAccess`.
+- **Node.js version.** New cells start on `CELL_NODE_RUNTIME` (`cell-template.ts`). An
+  existing cell is moved to it by its next deploy, or by `cells.setRuntime`, which
+  changes the version and leaves the live code alone.
 - `memberTools` (set with `cells.configureCell`) opens the named tools to any
   signed-in caller. It gives no access to the source, the record or the data
   layer, and the tools are not listed in `$catalog`; they resolve by name only.
