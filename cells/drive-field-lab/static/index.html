@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071311"><title>Drive / Field Lab</title><link rel="stylesheet" href="/style.css"></head><body>
+<canvas id="view" aria-label="Interactive GPU landscape"></canvas>
+<header><div class="eyebrow">AUXILIARY FIELD / EXPERIMENT 01</div><h1>Drive <span>/ FIELD LAB</span></h1><p>Real world data. Detailed geometry. Native 240p.</p></header>
+<button id="toggle" aria-label="Toggle lab controls">LAB ◫</button>
+<aside id="panel"><div class="section">WORLD / <span id="region">loading site…</span></div>
+<label>Site<select id="site"><option value="34.40358,131.09362">Shimonoseki · woodland</option><option value="37.74832,-119.61952">Yosemite · granite & conifer</option><option value="-34.08712,18.42394">Cape Peninsula · coastal scrub</option><option value="56.82,-5.10">Highlands · mountain & moor</option><option value="fixture" selected>Forest clearing · photographic study</option></select></label>
+<form id="location"><input id="lat" type="number" min="-80" max="80" step="any" aria-label="Latitude" placeholder="Latitude"><input id="lon" type="number" min="-180" max="180" step="any" aria-label="Longitude" placeholder="Longitude"><button>GO</button></form>
+<label>View<select id="camera"><option value="walk">Under canopy · eye level</option><option value="chase">Chase · survey rig</option><option value="fly">Fly · free survey</option></select></label>
+<label>Time <output id="hourOut">16:00</output><input id="hour" type="range" min="0" max="24" step=".1" value="16"></label>
+<label>Weather<select id="weather"><option value="0">Clear / dry air</option><option value="1">Damp / morning mist</option><option value="2">Rain / wet surfaces</option><option value="3">Storm / low cloud</option></select></label>
+<label>Field inspection<select id="debug"><option value="0">Rendered environment</option><option value="1">Surface identity</option><option value="2">Normals</option><option value="3">Ray cost</option><option value="4">Depth</option><option value="5">Canopy shelter</option><option value="6">Source land cover</option></select></label>
+<label>Detail budget<select id="quality"><option value="0">Lean · 192 steps</option><option value="1">Full · 384 steps</option><option value="2" selected>Extreme · 640 steps</option></select></label>
+<label class="check"><input id="mesh" type="checkbox" checked> Detailed geometry · compare</label>
+<label class="check"><input id="grade" type="checkbox"> Palette & ordered dither</label>
+<div class="actions"><button id="reset">RESET VIEW</button><button id="capture">SAVE 240P</button></div>
+<div id="sources">Connecting to Drive’s public dataset feeds…</div><div class="note">Drag to look · WASD / arrows to move · Q/E fly height · Shift faster. Touch: left pad moves, drag scene to look.</div>
+<div class="credit">Terrain: Mapterhorn / Terrarium · ESA WorldCover · © OpenStreetMap contributors · RESOLVE 2017 · Bark: Rob Tuytel / Poly Haven (CC0)</div></aside>
+<div id="status">Compiling the world…</div><div id="reticle">+</div><div id="pad"><button data-key="w">↑</button><div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div></div>
+<footer><span id="metrics">RAW WEBGL2 · 240P</span><span>HYBRID RAW GPU / NO THREE.JS</span></footer><script type="module" src="/app.js"></script></body></html>

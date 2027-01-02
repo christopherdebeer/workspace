@@ -1,0 +1,16 @@
+{
+  "cell": "c15r/incommon",
+  "cellId": "incommon-dcda1a77",
+  "treeVersion": "tree:fd02e8d9bd9eeb05d6a47e7b27fe110f698e0154d4eb35e45d8066b36005bb9f",
+  "syncedAt": "2027-01-02T00:21:54.428Z",
+  "files": {
+    "README.md": "sha256:f23c034a72e8aa2a7d8e693c2783f0b834b02ec2148b235fbbb821038e60a244",
+    "browser.js": "sha256:4495c32d82d38bb06a9ae046c0e75587741fa408ca809d7159bcef87cf1b9414",
+    "build.mjs": "sha256:fcdbcb1cc85f81d61945c8380b1f522e82af15e0b37c20eb487404280a287721",
+    "core.mjs": "sha256:864a6c514e55cb2e5713309bebd1183b84ac0c3dc7e5db08854a05a32296de79",
+    "index.ts": "sha256:6acdfbdfd6823627ee17c7895ec2ded60c9e9f8905d2cfa4baed3b18742b20d3",
+    "page.ts": "sha256:04cfa424799060ffaabd8aeddc679c8d571b846731177a06c9e6c87ae5984d50",
+    "style.css": "sha256:3aacba03d4890372536316fc2d2c2b76e8404208ab85c9437fffe7d8f41a7fad",
+    "test.mjs": "sha256:9c8419e7e5c8707baf6522eb15a555a232e7e87e4b2bb81ac2dc94e17ecf04ad"
+  }
+}

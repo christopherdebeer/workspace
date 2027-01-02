@@ -1,0 +1,23 @@
+{
+  "cell": "c15r/drive-field-lab",
+  "cellId": "drive-field-lab-5315808f",
+  "treeVersion": "tree:c876b9a4a10a8282f3578597260d58232e672d3811159ed59a0f3b3eab26287a",
+  "syncedAt": "2027-01-02T00:21:58.751Z",
+  "files": {
+    "README.md": "sha256:662e00ad4f0d649a6aa29212ce8e6959f2c18b121db83995c82aa91c25d9a7f5",
+    "check_gpu.py": "sha256:e647b3b97490e5eb315cc8033f36b98559adb0b6500947b76b5550412d20eb3c",
+    "check_hybrid.py": "sha256:af1bac7e0b68afa1953343dde5ff69bed340bc125477267d09d564052e7fca16",
+    "client/composite.ts": "sha256:ee2ebe3d8e87225826bb2deb72d44785390327cd9c0f48a438e962d7891baf75",
+    "client/data.ts": "sha256:7f239fe8c8aed4784749da64c00b42a9a948de3ee91a8641dce8c2652ee6b0b6",
+    "client/eco.ts": "sha256:f6e733da31ef28ef9e4b559c5847d9d00e4cfe193928661be7f20130399f8527",
+    "client/forest-renderer.ts": "sha256:cbe3fb35e24ddbcb21b84bcebc394f7b8239ca99e3f43285aec61663d53baa3a",
+    "client/forest.ts": "sha256:f8dbd73429cfd1dc986a7dc29c5ffc47a5218bc2dd98d5202ff5340a97302a0b",
+    "client/main.ts": "sha256:b17cd9bbac2e177e62a4ea36167b05350417321889212cc3ad4827e5b8687fcc",
+    "devtools/prepare-hybrid.mjs": "sha256:7f8511ca773f82ab793cafb78e90d43c278b40e3d16bf39df3bb0d756c9e972f",
+    "index.ts": "sha256:ac655e421f21539e0e48e2be75e2bb0837e988c4a9f5d06eed01e0c55ab01e05",
+    "static/index.html": "sha256:2fbce748dcca99a2bb7b460bb5959ad58a0e61e0796a09552ac39a203b9e7c13",
+    "static/present.frag": "sha256:236fad3e58f8bf85ed015e0f8952b1a6fef6af52230f14780df30e42fef1cbda",
+    "static/style.css": "sha256:deff711e6a107a998ae729fe45f82621ed57bf013069445bf69a837ca8ebe2b4",
+    "static/world.frag": "sha256:396a5c88fc34c17373dffe46e3b319aef9a7a465513ade3bf8982749825d76d0"
+  }
+}

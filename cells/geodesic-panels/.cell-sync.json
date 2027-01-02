@@ -1,0 +1,12 @@
+{
+  "cell": "c15r/geodesic-panels",
+  "cellId": "geodesic-panels-7a561c63",
+  "treeVersion": "tree:f5c1ce2ac674412237b57de951179c1160f885c78064a40ae7825bedd52b7e3c",
+  "syncedAt": "2027-01-02T00:21:52.253Z",
+  "files": {
+    "client/imports.json": "sha256:c29a790ea2caed89081e61a686da0b0563420308310df8c291e11479bd0e8f48",
+    "client/main.ts": "sha256:c1164e0284b8e6b1f943721581c2e74c816119a8cdfb5f0cdb6b79abb7360ce3",
+    "index.ts": "sha256:347e1c27d819c4fdca67430b256a2fe07b4d83ff909bd748a2e0aa6878d25396",
+    "static/index.html": "sha256:07958206508ecb690cdf06e48f4946e3183b8ae7b87e5dcc4aabc4423cbe6c56"
+  }
+}
