@@ -1,6 +1,12 @@
 # SIMCAP · magnetic observatory / 0.1
 A virtual experiment about observability, before attempting to improve the real calibration or phone client. Inspired by the Tactile lab's separation of plant, sensor and controller. No WebBLE needed.
 
+## Hardware
+
+[R2B wearable board](/simcap/a/2026-12-30-hardware-rev2b.md) · [KiCad](/simcap/a/SIMCAP-R2B-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R2B-schematic.pdf). The 24.5 mm sensor pair and five simulated mounting positions are documented with the fabrication checks. Bench validation is pending.
+
+[Rev 1 hardware](/simcap/a/2026-12-30-hardware-rev1.md) · [Schematic](/simcap/a/SIMCAP-R1-Schematic.pdf) · [KiCad project](/simcap/a/SIMCAP-R1-KiCad.zip). The dual-sensor prototype is a separate comparison. The virtual model below retains its original geometry.
+
 ## Model
 Five articulated fingers with a dipole attached to each middle segment, hand-fixed sensor A and optional sensor B 28 mm away. Geometry in metres; 0.08 A m² default magnetic moment is a plausible order of magnitude for a small neodymium disc, not measured hardware. The point-dipole field is computed in µT; a 49 µT earth field rotates into the hand frame. Gaussian noise, common offset, inter-sensor mismatch, attitude error, magnet displacement and clipping are independent controllable nuisances. Dipole approximation is unreliable very close to magnets. No exact anatomy, finite magnet geometry, soft-iron matrix, IMU time series, hysteresis or sensor quantisation yet.
 

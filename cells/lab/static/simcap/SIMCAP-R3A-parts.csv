@@ -1,0 +1,44 @@
+Reference,Component,Function,Package,Footprint,Side,X_mm_from_center_right,Y_mm_from_center_up,KiCad_rotation_deg,Selection / review
+U1,MDBT42Q-512KV2,Radio,16 x 10 mm,Raytac_MDBT42Q,F,5.3,0,-90,"Raytac chip antenna, nRF52832 512/64. Requires a PUCKJS build and SWD bring-up."
+U2,LSM6DS3TR-C,Motion,LGA14,LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,F,1.25,-8.05,0,"ST, SA0 low, 0x6A"
+U3,MMC5603NJ,Mag A,WLP4 0.4 mm,MMC5603NJ,F,4.7,-11.31,90,"MEMSIC, 0x30. Check A1 and WLP process."
+U4,LIS2MDL,Mag B,LGA12,LGA-12_2x2mm_P0.5mm,F,-4.7,11.31,0,"ST LIS2MDLTR, 0x1E. D2 = DRDY."
+U5,TPS22919DCKR,Mag A,SC70-6,SOT-363_SC-70-6,F,5.8,-7.35,-90,TI load switch. Measure startup to first ACK.
+U6,PCT2075DP,Temp,TSSOP-8,TSSOP-8_3x3mm_P0.65mm,F,-8.42,-4.65,180,NXP. Verify operation above 2.7 V and address on bench.
+BT1,BC-2003,Power,Rear SMD,BC2003_Centre6,B,-1.2,0,90,MPD retainer. Modified centre contact. CR2032 positive out. No charging.
+SW1,PTS810,Controls,4.2 x 3.2 mm,SW_SPST_PTS810,F,-10.15,1.0,0,C&K PTS810 series. Offset actuator needs cap transfer. Check selected height.
+L1,15nH,Power,0402,L_0402_1005Metric,F,1.85,6.95,-90,"High frequency, rated >=300 mA"
+L2,10uH,Power,0603,L_0603_1608Metric,F,0.3,7.17,90,"Low DCR, rated >=50 mA. Qualify for Nordic DC/DC."
+C1,10uF,Power,0603,C_0603_1608Metric,F,-1.4,7.15,90,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C2,1uF,Power,0402,C_0402_1005Metric,F,3.15,7.0,90,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C3,100nF,Power,0402,C_0402_1005Metric,F,-2.65,6.8,90,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C4,100nF,Motion,0402,C_0402_1005Metric,F,-0.1,-10.45,180,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C5,100nF,Motion,0402,C_0402_1005Metric,F,3.78,-8.1,90,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C6,4.7uF,Mag A,0603,C_0603_1608Metric,F,6.21,-9.82,0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C7,1uF,Mag A,0402,C_0402_1005Metric,F,8.16,-7.25,-90,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C8,220nF,Mag B,0402,C_0402_1005Metric,F,-4.8,9.12,0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C9,100nF,Mag B,0402,C_0402_1005Metric,F,-2.45,11.65,0,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+C10,100nF,Temp,0402,C_0402_1005Metric,F,-10.32,-7.38,180,"X5R or X7R, >= 6.3 V. Verify effective capacitance at bias."
+R1,10k,Mag A,0402,R_0402_1005Metric,F,3.17,-10.88,90,1%
+R2,10k,Mag A,0402,R_0402_1005Metric,F,2.1,-11.25,90,1%
+R3,4.7k,Mag B,0402,R_0402_1005Metric,F,-0.2,10.03,180,1%
+R4,4.7k,Mag B,0402,R_0402_1005Metric,F,-0.2,11.16,180,1%
+R5,1M,Controls,0402,R_0402_1005Metric,F,-3.73,-6.8,90,1%
+D1,RED,Controls,0402,LED_0402_1005Metric,F,-4.3,-1.56,0,"High efficiency LED, select Vf at low current"
+R6,1k,Controls,0402,R_0402_1005Metric,F,-6.24,-1.56,180,1%
+D2,GREEN,Controls,0402,LED_0402_1005Metric,F,-4.3,0,0,"High efficiency LED, select Vf at low current"
+R7,470,Controls,0402,R_0402_1005Metric,F,-6.24,0,180,1%
+D3,BLUE,Controls,0402,LED_0402_1005Metric,F,-4.3,1.56,0,"High efficiency LED, select Vf at low current"
+R8,470,Controls,0402,R_0402_1005Metric,F,-6.24,1.56,180,1%
+TP1,SWCLK,Access,Test pad,TestPoint_Pad_D1.0mm,F,9.34,-9.32,0,"Bare copper finish, no placement"
+TP2,SWDIO,Access,Test pad,TestPoint_Pad_D1.0mm,F,9.98,-7.19,0,"Bare copper finish, no placement"
+TP3,GND,Access,Test pad,TestPoint_Pad_D1.0mm,F,-1.74,-8.0,0,"Bare copper finish, no placement"
+TP4,VDD,Access,Test pad,TestPoint_Pad_D1.0mm,F,-2.15,-12.94,0,"Bare copper finish, no placement"
+TP5,B_SCL,Access,Test pad,TestPoint_Pad_D1.0mm,F,2.05,9.7,0,"Bare copper finish, no placement"
+TP6,B_SDA,Access,Test pad,TestPoint_Pad_D1.0mm,F,4.16,9.7,0,"Bare copper finish, no placement"
+TP7,B_RDY,Access,Test pad,TestPoint_Pad_D1.0mm,F,-7.65,9.45,0,"Bare copper finish, no placement"
+TP8,TX,Access,Test pad,TestPoint_Pad_D1.0mm,F,5.03,6.8,0,"Bare copper finish, no placement"
+TP9,RX,Access,Test pad,TestPoint_Pad_D1.0mm,F,7.25,6.8,0,"Bare copper finish, no placement"
+TP10,NFC1,Access,Test pad,TestPoint_Pad_D1.0mm,F,-2.72,-10.78,0,"Bare copper finish, no placement"
+TP11,NFC2,Access,Test pad,TestPoint_Pad_D1.0mm,F,-4.85,-10.78,0,"Bare copper finish, no placement"
+TP12,CAP_IN,Access,Test pad,TestPoint_Pad_D1.5mm,F,-5.45,-8.17,0,"Bare copper finish, no placement"

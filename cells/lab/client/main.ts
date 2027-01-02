@@ -15,6 +15,7 @@ const experiments: Record<string, () => Promise<unknown>> = {
   plate: () => import('./plate/main'),
   bricks: () => import('./bricks/main'),
   blocks: () => import('./blocks/main'),
+  village: () => import('./village/main'),
   technic: () => import('./technic/main'),
   marbles: () => import('./marbles/main'),
   squishy: () => import('./squishy/main'),
@@ -57,6 +58,7 @@ const experiments: Record<string, () => Promise<unknown>> = {
 // (loaded as a worker by an experiment that shapes off the page's thread: serve it)
 const workers: Record<string, () => Promise<unknown>> = {
   blocks: () => import('./blocks/mesher').then((m) => m.serve()),
+  village: () => import('./village/yard').then((m) => m.serve()),
   labyrinth: () => import('./labyrinth/mesher').then((m) => m.serve()),
   splats: () => import('./splats/sort').then((m) => m.serve()),
   simcap: () => import('./simcap/single-worker.mjs').then((m) => m.serve()),

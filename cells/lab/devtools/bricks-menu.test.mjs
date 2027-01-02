@@ -1,0 +1,62 @@
+// Bricks' menu: the demo is a build you could build; builds are kept apart, the one there was before among them; and with
+// real touches on a phone's screen: choosing one shows it behind the menu, opening it only takes the menu away, going back
+// brings it again, a new one's its own, and none's lost or thrown away by accident.
+// (node cells/lab/devtools/bricks-menu.test.mjs [demo|shelf|a|b]: a part of it; each takes half a minute or so)
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { withWood } from './harness.mjs';
+process.env.EXPERIMENT = 'bricks'; process.env.READY = '__bricks';
+const part = process.argv[2], W = 390, H = 844, run = (k) => !part || part === k;
+const load = async (contents) => { const out = await build({ stdin: { contents, resolveDir: new URL('../client/bricks', import.meta.url).pathname, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' }); return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64')); };
+const B = (x, y, z, w = 2, d = 4, h = 3, colour = 4) => ({ w, d, h, colour, at: [x, y, z] }), kept = (bricks, seed = 31) => ({ bricks, seed, drawn: 1, offer: { w: 2, d: 4, h: 3, colour: 7 }, queue: [], turned: false });
+
+if (run('demo')) {
+  const { demo, World, baseFor } = await load("export * from './demo'; export { World, baseFor } from './build';"), d = demo(), w = new World();
+  assert.deepEqual(d.missed, [], 'a brick for every cell of it'); for (const b of d.bricks) { assert.ok(w.fits(b.w, b.d, b.h, b.at), `it fits: ${b.at}`); w.add(b); } for (const b of d.bricks) { const id = w.remove(w.at(...b.at) - 1); assert.ok(w.connects(b.w, b.d, b.h, b.at), `something holds it: ${b.at}`); w.add(id); }
+  assert.deepEqual(baseFor(d.bricks), { x0: -4, z0: -4, x1: 28, z1: 28 }, 'and it covers its base'); assert.equal(JSON.stringify(demo()), JSON.stringify(d), 'the same each time'); console.log(`demo ok: ${d.bricks.length} bricks`);
+}
+if (run('shelf')) {
+  const { Shelf, when } = await load("export * from './shelf'; export { when } from './menu';"), store = (m = new Map(), most = Infinity) => ({ m, getItem: (k) => m.get(k) ?? null, setItem(k, v) { if (v.length > most) throw new Error('full'); m.set(k, String(v)); }, removeItem: (k) => m.delete(k) });
+  let t = 1000; const s = store(), a = new Shelf(s, () => ++t); assert.deepEqual(a.list(), []); assert.equal(s.m.size, 0, 'nothing kept for only looking');
+  const one = a.write(null, kept([B(4, 0, 4)])), two = a.write(null, kept([B(4, 0, 4), B(8, 0, 4)])); assert.notEqual(one, two); assert.deepEqual(a.list().map((b) => [b.id, b.name, b.count]), [[two, 'Build 2', 2], [one, 'Build 1', 1]], 'the last first');
+  assert.equal(a.write(one, kept([])), one); assert.deepEqual(a.list().map((b) => b.id), [one, two]); assert.equal(a.read(two).bricks.length, 2, 'each its own'); a.rename(two, '  A wall '); a.rename(one, '   '); assert.deepEqual(a.list().map((b) => b.name), ['Build 1', 'A wall']); a.keepFace(two, 'data:x'); assert.equal(a.face(two), 'data:x');
+  a.drop(two); assert.deepEqual([a.read(two), a.face(two), a.list().length], [null, null, 1]); a.write(null, kept([B(4, 0, 4)])); assert.equal(a.list()[0].name, 'Build 3', 'no name twice');
+  // the one there was before there was a menu: taken in once, its own copy left alone; thrown away, it doesn't come back
+  const old = JSON.stringify(kept([B(0, 0, 0), B(0, 3, 0)])), o = store(new Map([['bricks:v1', old]])), b = new Shelf(o, () => ++t), [first, ...more] = b.list(); assert.deepEqual([first.count, more.length], [2, 0]); assert.deepEqual(b.read(first.id).bricks, JSON.parse(old).bricks); assert.equal(b.list().length, 1); b.drop(first.id); assert.equal(b.list().length, 0); assert.equal(o.m.get('bricks:v1'), old);
+  // no room, or not allowed: it says so, and loses nothing
+  const f = new Shelf(store(new Map(), 300)); assert.equal(f.write(null, kept(Array.from({ length: 40 }, () => B(0, 0, 0)))), null); assert.deepEqual(f.list(), []); assert.equal(new Shelf(null).write(null, kept([])), null); assert.deepEqual(new Shelf(null).list(), []);
+  const at = (d, h = 12) => new Date(2027, 0, d, h).getTime(); assert.deepEqual([when(at(20, 1), at(20, 23)), when(at(19, 23), at(20, 1)), when(at(15), at(20)), when(at(2), at(20)), when(new Date(2026, 4, 9).getTime(), at(20))], ['today', 'yesterday', 'Friday', '2 January', '9 May 2026']); console.log('shelf ok');
+}
+
+if (!part || 'ab'.includes(part)) await withWood(async (wood) => {
+  const get = (p, k) => p.evaluate((k) => __bricks[k], k), still = (p) => p.waitForFunction(() => __bricks.still, null, { timeout: 60000 }), mid = (a, b, n) => Array.from({ length: n }, (_, i) => a.map((v, k) => v + ((b[k] - v) * (i + 1)) / n));
+  const ready = async (p) => { await p.waitForFunction(() => !!window.__bricks); const c = await p.context().newCDPSession(p); p.touch = (type, ...pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); return p; }, menu = (p) => get(p, 'menu'), up = (p, is = true) => p.waitForFunction((is) => __bricks.menu.up === is, is, { timeout: 20000 });
+  const place = async (p, x, z) => { await p.waitForFunction(() => __bricks.still, null, { timeout: 60000 }); const to = await p.evaluate(([x, z]) => __bricks.at([x, 0, z]), [x, z]); await p.touch('touchStart', [W - 50, 60]); for (const q of mid([W - 50, 60], [to[0], to[1] + 58], 5)) await p.touch('touchMove', q); await p.waitForTimeout(300); await p.touch('touchEnd'); await p.waitForTimeout(250); };
+  const gone = async (p) => assert.ok(await p.evaluate(() => ['#next', '#foot', '#builds'].every((s) => getComputedStyle(document.querySelector(s)).visibility === 'hidden')), 'nothing of the building shows over the menu');
+
+  if (run('a')) {
+    // the first time: the demo, and a way to begin; no build's kept till there's a brick of it
+    const p = await ready(await wood.open('', { hasTouch: true })); let m = await menu(p); assert.deepEqual([m.up, m.chosen, m.list], [true, null, []]); assert.ok(await get(p, 'bricks') > 900, 'the demo is behind it'); await gone(p); await still(p); assert.ok(await p.isVisible('h1') && await p.isHidden('#open') && await p.isHidden('#drop'));
+    for (const q of [[-4, 0, -4], [28, 0, -4], [-4, 0, 28], [28, 0, 28], [17, 28, 14]]) { const [x, y] = await p.evaluate((q) => __bricks.at(q), q), r = await p.evaluate(() => [document.querySelector('header').getBoundingClientRect().bottom, document.querySelector('.below').getBoundingClientRect().top]); assert.ok(x >= 0 && x <= W && y >= r[0] - 2 && y <= r[1] + 2, `clear of the words and the buttons: ${q} at ${x.toFixed()},${y.toFixed()}`); }
+    // it can be looked round, and not touched
+    const n = await get(p, 'bricks'), e = await get(p, 'eye'); await p.touch('touchStart', [200, 450]); await p.waitForTimeout(400); for (const q of mid([200, 450], [290, 450], 4)) await p.touch('touchMove', q); await p.touch('touchEnd'); await still(p); assert.ok(Math.abs((await get(p, 'eye')).yaw - e.yaw) > 0.3); await p.tap('#build', { position: { x: 200, y: 450 } }); assert.deepEqual([await get(p, 'bricks'), await get(p, 'selected'), await get(p, 'carrying')], [n, -1, null]); const f = await get(p, 'frames'); await p.waitForTimeout(700); assert.equal(await get(p, 'frames'), f, 'nothing drawn once it is still'); assert.equal(await p.evaluate(() => localStorage.getItem('bricks:v2')), null);
+    // begin one; go back; begin another
+    await p.tap('#fresh'); await up(p, false); assert.equal(await get(p, 'bricks'), 0); assert.ok(await p.isVisible('#turn')); await p.goBack(); await up(p); assert.deepEqual((await menu(p)).list, [], 'one with nothing in it is not kept'); await p.tap('#fresh'); await up(p, false); await place(p, 10, 10); assert.equal(await get(p, 'bricks'), 1); m = await menu(p); assert.deepEqual(m.list.map((b) => [b.name, b.count]), [['Build 1', 1]]); assert.equal(await p.evaluate(() => location.hash), '#' + m.list[0].id);
+    const was = JSON.stringify(await get(p, 'list')); await p.reload(); await ready(p); assert.equal((await menu(p)).up, false, 'loading the page again keeps your place'); assert.equal(JSON.stringify(await get(p, 'list')), was);
+    await still(p); await p.tap('#builds'); await up(p); m = await menu(p); assert.equal(m.chosen, m.list[0].id, 'what you were at is what shows'); assert.ok((await p.evaluate((id) => localStorage.getItem('bricks:v2:face:' + id), m.chosen)).startsWith('data:image/jpeg'), 'with a picture of it'); await gone(p); assert.equal(await get(p, 'bricks'), 1);
+    await p.tap('#fresh'); await up(p, false); assert.equal(await get(p, 'bricks'), 0); await place(p, 8, 8); await place(p, 14, 14); m = await menu(p); assert.deepEqual(m.list.map((b) => [b.name, b.count]), [['Build 2', 2], ['Build 1', 1]], 'and the other is as it was'); assert.deepEqual(p.errors, []); await p.close(); console.log('a: the first, and another ok');
+  }
+  if (run('b')) {
+    // two kept (the older from before there was a menu): choose, name, open, go back, throw away
+    const p = await wood.open('', { hasTouch: true }); await p.evaluate((s) => localStorage.setItem('bricks:v1', s), JSON.stringify(kept([B(10, 0, 10), B(10, 3, 10)]))); await p.reload(); await ready(p); let m = await menu(p); assert.deepEqual(m.list.map((b) => [b.name, b.count]), [['Build 1', 2]]); const a = m.list[0].id; assert.ok(await get(p, 'bricks') > 900);
+    await p.evaluate((s) => { const l = JSON.parse(localStorage.getItem('bricks:v2')); l.builds.push({ id: 'b', name: 'Build 2', at: l.builds[0].at + 5, count: 3 }); l.made = 2; localStorage.setItem('bricks:v2', JSON.stringify(l)); localStorage.setItem('bricks:v2:build:b', s); }, JSON.stringify(kept([B(6, 0, 6), B(12, 0, 6), B(6, 0, 12)], 40))); await p.reload(); await ready(p); await still(p); assert.equal(await p.locator('.card').count(), 2);
+    await p.tap(`.card[data-id="${a}"]`); await p.waitForFunction(() => __bricks.bricks === 2); assert.deepEqual([(await menu(p)).chosen, (await menu(p)).up], [a, true], 'it shows behind the menu'); assert.equal(await p.inputValue('#name'), 'Build 1'); await p.tap('.card[data-id="b"]'); await p.waitForFunction(() => __bricks.bricks === 3); await still(p); assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#build')).opacity), '1');
+    await p.fill('#name', 'Three corners'); await p.press('#name', 'Enter'); assert.equal((await menu(p)).list[0].name, 'Three corners'); assert.equal(await p.textContent('.card.on span'), 'Three corners');
+    // opened: the same build, no menu; changed, it's kept as itself; undo's still there after a look at the menu
+    const yaw = (await get(p, 'eye')).yaw; await p.tap('#open'); await up(p, false); await still(p); assert.ok(Math.abs((await get(p, 'eye')).yaw - yaw) < 1e-6, 'from the side you were looking'); assert.equal(await p.evaluate(() => location.hash), '#b'); await place(p, 14, 14); assert.equal(await get(p, 'bricks'), 4); await p.goBack(); await up(p); m = await menu(p); assert.deepEqual([m.chosen, m.list.find((b) => b.id === 'b').count, m.list.find((b) => b.id === a).count], ['b', 4, 2]); await p.tap('#open'); await up(p, false); await p.tap('#undo'); assert.equal(await get(p, 'bricks'), 3); await p.goBack(); await up(p);
+    // a second tap on the one that's chosen opens it as well; two taps quickly, before it's even shown
+    await Promise.all([p.evaluate((id) => { const c = document.querySelector(`.card[data-id="${id}"]`); c.click(); c.click(); }, a)]); await up(p, false); assert.deepEqual([await get(p, 'here'), await get(p, 'bricks')], [a, 2]); await p.goBack(); await up(p);
+    // thrown away: only if you say so twice; the other stays
+    await p.tap('#drop'); assert.equal((await menu(p)).list.length, 2); assert.equal(await p.textContent('#drop'), 'sure?'); await p.tap('#drop'); await p.waitForFunction(() => __bricks.bricks > 900); m = await menu(p); assert.deepEqual([m.chosen, m.list.map((b) => b.id)], [null, ['b']]); assert.ok(await p.isVisible('h1')); await p.evaluate((a) => { location.hash = '#' + a; }, a); await p.waitForTimeout(300); assert.equal((await menu(p)).up, true, 'an address of one that is gone is the menu'); await p.reload(); await ready(p); assert.deepEqual((await menu(p)).list.map((b) => b.id), ['b']); assert.deepEqual(p.errors, []); await p.close(); console.log('b: choosing, naming, opening, throwing away ok');
+  }
+}, { width: W, height: H });

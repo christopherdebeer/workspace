@@ -4,6 +4,7 @@ name: SIMCAP models
 # Storage only: it starts no machine on Modal. Runs when the catalogue changes.
 on:
   push:
+    branches-ignore: [main]          # work is started from a branch. Without this, merging that branch stores the same models again
     paths:
       - cells/lab/devtools/simcap-models.json
 

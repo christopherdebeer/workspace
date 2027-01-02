@@ -13,8 +13,8 @@ import torch, torch.nn as nn
 sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import simcap_live as L
 EVEN, THIRDS = float(os.environ.get('SIMCAP_EVEN', '0')), bool(os.environ.get('SIMCAP_THIRDS')); sp = importlib.util.spec_from_file_location('tests', os.path.dirname(os.path.abspath(__file__)) + '/simcap-tests.py'); TS = importlib.util.module_from_spec(sp); sp.loader.exec_module(TS)
 class Net(nn.Module):
-    def __init__(s, hidden):
-        super().__init__(); s.inp = nn.Sequential(nn.Linear(10, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU()); s.gru = nn.GRU(128, hidden, num_layers=2, batch_first=True); s.head = nn.Sequential(nn.Linear(hidden, 192), nn.GELU(), nn.Linear(192, 44))
+    def __init__(s, hidden, sees=10):
+        super().__init__(); s.inp = nn.Sequential(nn.Linear(sees, 128), nn.GELU(), nn.Linear(128, 128), nn.GELU()); s.gru = nn.GRU(128, hidden, num_layers=2, batch_first=True); s.head = nn.Sequential(nn.Linear(hidden, 192), nn.GELU(), nn.Linear(192, 44))
     def forward(s, x): o = s.head(s.gru(s.inp(x))[0]); return o[..., :5], o[..., 5:10].clamp(-9, 3), o[..., 10:29], o[..., 29:44]
 SCALE = torch.tensor([100.] * 6 + [9.81] * 3 + [1.])
 def hands(n, g, T=750, later=50):

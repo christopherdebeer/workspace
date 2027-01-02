@@ -8,6 +8,7 @@ import {rigDefaults} from './physics.mjs';
 import {createStage} from './stage.mjs';
 import {createSheet} from './sheet.mjs';
 import {connectGambit, NAME_PREFIXES} from './gambit-ble.mjs';
+import {deviceFields, wireDevice} from './device-picker.mjs';
 import {startHandCam, applyZero, iOS} from './handcam.mjs';
 import {esc, markNav, bootDone, compareSection, viewSection, wireControls} from './shell.mjs';
 
@@ -55,6 +56,7 @@ export function startDeviceStage(doc = document) {
       <div class="seg" role="group" aria-label="Recording"><button type="button" data-act="save" disabled>Save file</button><button type="button" data-act="copy" disabled>Copy JSON</button></div>
       <p class="hint">Device samples and camera frames, each stamped with this page's clock (ms) and the device's own. Saved as one JSON file for the lab's geometry fit.</p></section>
     ${compareSection}
+    ${deviceFields}
     ${viewSection}
     <section class="about"><h3>What this is</h3>
       <p>The bridge from the simulator to the prototype. Connect the GAMBIT puck over Bluetooth and its magnetometer, gyro and accelerometer stream live; start the camera and the hand on the stage follows yours. Record both at once to get real field readings paired with an approximate finger pose, the data the simulator has never had. A first look at the real recordings found the built device unlike the simulated one: magnets on the palm side, the puck standing out from the palm, and fields 3–10× larger (<a href="/simcap/notes/2026-12-18-real-recordings">real recordings</a>, <a href="/simcap/notes/2026-12-19-real-setup">real set-up</a>). Paired recordings let its geometry be fitted, including which ring is on which finger.</p>
@@ -66,6 +68,7 @@ export function startDeviceStage(doc = document) {
   const btn = (k) => sheetEl.querySelector(`[data-act="${k}"]`);
   const sheet = preview ? null : createSheet(sheetEl, {topbar: $('#topbar'), onInsets: (v) => stage.insets(v), onState: () => queueMicrotask(draw)});
   if (preview) stage.insets({top: 0, right: 0, bottom: 0, left: 0});
+  if (!preview) wireDevice({doc, sheetEl, stage, assets: doc.body.dataset.assets ?? ''});
   wireControls({doc, sheetEl, stage, opt, legend: $('#legend'), sync: () => {}, onScenario: () => {}, compare: false, legends: {truth: '<i class="sw truth"></i>camera pose'}});
 
   const rig = {...rigDefaults, side: 'palmar'};

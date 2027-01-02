@@ -467,6 +467,58 @@
      "sha256": "3dd0348da8f0082c94601b7ad678c62d2f21b37c7d1752d2dbc51b7e9a49f5d9"
     }
    }
+  },
+  {
+   "run": "live-thirds-v1",
+   "bet": "bet 16",
+   "made": "2026-12-28T15:49:52Z",
+   "artifact": 18062499882,
+   "workflow_run": 52329778657,
+   "commit": "f4f7999f",
+   "sessions": null,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6324671,
+     "sha256": "a67d242a12b66f03683072d0c04d01dc0ee2881bff6e942347edb97442cb9016"
+    },
+    "aligned-1s-seed2": {
+     "bytes": 6324671,
+     "sha256": "3dd0348da8f0082c94601b7ad678c62d2f21b37c7d1752d2dbc51b7e9a49f5d9"
+    }
+   }
+  },
+  {
+   "run": "judge-rehearsal",
+   "bet": "",
+   "made": "2026-12-29T15:46:01Z",
+   "artifact": 18160170390,
+   "workflow_run": 52555502435,
+   "commit": "3765a572",
+   "sessions": null,
+   "passes": 1,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6333887,
+     "sha256": "94eda0888f884f3b0ed152491d2c368dd149f362d444892f41c0fbaa586c4ce9"
+    }
+   }
+  },
+  {
+   "run": "judge-v1",
+   "bet": "bet 17, the judge",
+   "made": "2026-12-29T17:06:26Z",
+   "artifact": 18165672167,
+   "workflow_run": 52561797840,
+   "commit": "36b62f4a",
+   "sessions": null,
+   "passes": 20,
+   "files": {
+    "aligned-1s-seed1": {
+     "bytes": 6333887,
+     "sha256": "51698663dd781e165960b87042fabe113649a24723946ccb6b66cffa307dc2d2"
+    }
+   }
   }
  ]
 }

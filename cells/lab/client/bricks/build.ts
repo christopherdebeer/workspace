@@ -1,43 +1,33 @@
 /**
  * Bricks: the rules, apart from the drawing (so they can be tested on their own).
  *
- * A baseplate N studs a side. The world is a grid of cells one stud across and one plate high
- * (a brick is three plates, as the real ones are: 9.6 mm to 3.2 mm, on an 8 mm stud). A brick
- * goes where it fits and connects as the real ones do: on the baseplate, on the studs of
- * something below it, or under something above it. Nothing clears; you build.
+ * The world is a grid of cells one stud across and one plate high (a brick is three plates, as the real ones are: 9.6 mm to
+ * 3.2 mm, on an 8 mm stud). It has no edge to speak of: the base under it is as big as what's built needs (`baseFor`). A
+ * brick goes where it fits and connects as the real ones do: on the base, on the studs of something below it, or under
+ * something above it. Nothing clears; you build.
  */
 import { hash, seeded } from '../kit/rng';
+import { COLOURS, EVERYDAY, type C3 } from './colours';
+export type { C3 };
 
-export type C3 = [number, number, number];
-
-/** studs a side */
-export const N = 24;
 /** plates high */
 export const H = 72;
 /** a plate's height, in studs */
 export const PLATE = 0.4;
+/** a piece of ground: from a stud, up to but not with another */
+export interface Rect { x0: number; z0: number; x1: number; z1: number }
+/** the base there is to begin with, and how much more comes at a time */
+export const START: Rect = { x0: 4, z0: 4, x1: 20, z1: 20 };
+export const STEP = 8;
+/** as far as it goes, each way: more studs than a phone could draw */
+export const EDGE: Rect = { x0: -116, z0: -116, x1: 140, z1: 140 };
+/** the field the little town is built on */
+export const N = 24;
+export const FIELD: Rect = { x0: 0, z0: 0, x1: N, z1: N };
 
-/** The sizes in the tray: studs across and along. */
+/** The sizes in the bag: studs across and along. */
 export const SIZES: Array<[number, number]> = [
   [1, 1], [1, 2], [1, 3], [1, 4], [1, 6], [2, 2], [2, 3], [2, 4], [2, 6],
-];
-
-/** The colours in the tray (the classic ones), and their names. */
-export const COLOURS: Array<{ name: string; rgb: C3 }> = [
-  { name: 'white', rgb: [0.93, 0.93, 0.9] },
-  { name: 'light grey', rgb: [0.62, 0.64, 0.64] },
-  { name: 'dark grey', rgb: [0.36, 0.38, 0.39] },
-  { name: 'black', rgb: [0.12, 0.12, 0.13] },
-  { name: 'red', rgb: [0.72, 0.09, 0.08] },
-  { name: 'orange', rgb: [0.93, 0.45, 0.1] },
-  { name: 'yellow', rgb: [0.97, 0.79, 0.06] },
-  { name: 'tan', rgb: [0.85, 0.76, 0.55] },
-  { name: 'reddish brown', rgb: [0.41, 0.2, 0.11] },
-  { name: 'lime', rgb: [0.62, 0.77, 0.1] },
-  { name: 'green', rgb: [0.0, 0.5, 0.24] },
-  { name: 'azure', rgb: [0.32, 0.68, 0.87] },
-  { name: 'blue', rgb: [0.05, 0.32, 0.68] },
-  { name: 'dark blue', rgb: [0.05, 0.2, 0.36] },
 ];
 
 export interface Brick {
@@ -51,28 +41,54 @@ export interface Brick {
   at: C3;
 }
 
+/** The base under some bricks: what there is to begin with, and as much more, a strip at a time, as they need. */
+export function baseFor(bricks: Iterable<Brick | null>, more?: Brick | null): Rect {
+  const r = { ...START }, take = (b: Brick) => {
+    while (b.at[0] < r.x0) r.x0 -= STEP; while (b.at[2] < r.z0) r.z0 -= STEP;
+    while (b.at[0] + b.w > r.x1) r.x1 += STEP; while (b.at[2] + b.d > r.z1) r.z1 += STEP;
+  };
+  for (const b of bricks) if (b) take(b);
+  if (more) take(more);
+  return r;
+}
+/** The ground you can build on from a base: itself, and a strip beyond it all round. */
+export const reachOf = (r: Rect): Rect => ({ x0: Math.max(EDGE.x0, r.x0 - STEP), z0: Math.max(EDGE.z0, r.z0 - STEP), x1: Math.min(EDGE.x1, r.x1 + STEP), z1: Math.min(EDGE.z1, r.z1 + STEP) });
+
 export class World {
-  /** 0 empty, else the index of the brick there + 1 */
+  /** the cells kept: a box of them, which grows; 0 empty, else the index of the brick there + 1 */
+  x0 = 0; z0 = 0; w = N; d = N;
   cells = new Int32Array(N * H * N);
   bricks: Array<Brick | null> = [];
-  idx(x: number, y: number, z: number) {
-    return (y * N + z) * N + x;
+  /** how many cells are filled on each level */
+  private level = new Int32Array(H);
+  /** how high it's built, in plates */
+  top = 0;
+  /** the cells that have changed since this was last asked (from, and up to) */
+  private fresh: { lo: C3; hi: C3 } | null = null;
+  changes() { const f = this.fresh; this.fresh = null; return f; }
+  private idx(x: number, y: number, z: number) {
+    return (y * this.d + z - this.z0) * this.w + x - this.x0;
   }
   inside(x: number, y: number, z: number) {
-    return x >= 0 && x < N && z >= 0 && z < N && y >= 0 && y < H;
+    return y >= 0 && y < H && x >= EDGE.x0 && x < EDGE.x1 && z >= EDGE.z0 && z < EDGE.z1;
   }
   at(x: number, y: number, z: number) {
-    return this.inside(x, y, z) ? this.cells[this.idx(x, y, z)] : 0;
+    return x >= this.x0 && x < this.x0 + this.w && z >= this.z0 && z < this.z0 + this.d && y >= 0 && y < H ? this.cells[this.idx(x, y, z)] : 0;
+  }
+  /** room for a brick's cells, and for eight more all round (the light there's changed by it); kept in eights */
+  private room(b: Brick) {
+    const down = (v: number) => Math.floor(v / 8) * 8, x0 = Math.min(this.x0, down(b.at[0] - 8)), z0 = Math.min(this.z0, down(b.at[2] - 8)), x1 = Math.max(this.x0 + this.w, -down(-b.at[0] - b.w - 8)), z1 = Math.max(this.z0 + this.d, -down(-b.at[2] - b.d - 8));
+    if (x1 - x0 === this.w && z1 - z0 === this.d) return;
+    const was = { c: this.cells, x0: this.x0, z0: this.z0, w: this.w, d: this.d }; this.x0 = x0; this.z0 = z0; this.w = x1 - x0; this.d = z1 - z0; this.cells = new Int32Array(this.w * this.d * H);
+    for (let y = 0; y < this.top; y++) for (let z = 0; z < was.d; z++) { const from = (y * was.d + z) * was.w; this.cells.set(was.c.subarray(from, from + was.w), this.idx(was.x0, y, was.z0 + z)); }
   }
   /** Whether a brick of this size fits with its corner at p. */
   fits(w: number, d: number, h: number, p: C3): boolean {
-    for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
-      const q: C3 = [p[0] + x, p[1] + y, p[2] + z];
-      if (!this.inside(...q) || this.at(...q)) return false;
-    }
+    if (!this.inside(...p) || !this.inside(p[0] + w - 1, p[1] + h - 1, p[2] + d - 1)) return false;
+    for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) if (this.at(p[0] + x, p[1] + y, p[2] + z)) return false;
     return true;
   }
-  /** Whether it connects: on the baseplate, on the studs of something below, or under something. */
+  /** Whether it connects: on the base, on the studs of something below, or under something. */
   connects(w: number, d: number, h: number, p: C3): boolean {
     if (p[1] === 0) return true;
     for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
@@ -81,6 +97,8 @@ export class World {
     }
     return false;
   }
+  /** Whether it can go there: it fits, and something holds it. */
+  takes(w: number, d: number, h: number, p: C3) { return this.fits(w, d, h, p) && this.connects(w, d, h, p); }
   add(b: Brick): number {
     const id = this.bricks.length;
     this.bricks.push(b);
@@ -100,17 +118,17 @@ export class World {
     this.mark(b, id + 1);
   }
   private mark(b: Brick, v: number) {
-    for (let y = 0; y < b.h; y++) for (let z = 0; z < b.d; z++) for (let x = 0; x < b.w; x++) {
-      this.cells[this.idx(b.at[0] + x, b.at[1] + y, b.at[2] + z)] = v;
+    this.room(b); const f = (this.fresh ??= { lo: [...b.at], hi: [...b.at] }), size = [b.w, b.h, b.d]; for (let a = 0; a < 3; a++) { f.lo[a] = Math.min(f.lo[a], b.at[a]); f.hi[a] = Math.max(f.hi[a], b.at[a] + size[a]); }
+    for (let y = 0; y < b.h; y++) {
+      for (let z = 0; z < b.d; z++) for (let x = 0; x < b.w; x++) this.cells[this.idx(b.at[0] + x, b.at[1] + y, b.at[2] + z)] = v;
+      this.level[b.at[1] + y] += (v ? 1 : -1) * b.w * b.d;
     }
+    this.top = Math.max(this.top, b.at[1] + b.h); while (this.top && !this.level[this.top - 1]) this.top--;
   }
   count(): number {
     return this.bricks.filter(Boolean).length;
   }
-  height(): number {
-    for (let y = H - 1; y >= 0; y--) for (let i = 0; i < N * N; i++) if (this.cells[y * N * N + i]) return y + 1;
-    return 0;
-  }
+  height(): number { return this.top; }
   /** Whether the top of the cell at (x, y, z) shows its stud (nothing sits on it). */
   studShows(x: number, y: number, z: number) {
     return !this.at(x, y + 1, z);
@@ -126,65 +144,63 @@ export interface Hit {
   cell: C3;
   /** the face it came through */
   normal: C3;
-  /** the brick it met (-1: the baseplate) */
+  /** the brick it met (-1: the ground) */
   brick: number;
+  /** how far along it that was, in studs */
+  t: number;
 }
 
-/**
- * Where a ray (in the world: studs across, studs up) meets what's built: the empty cell in front
- * of the first brick it hits, or the baseplate.
- */
-export function raycast(world: World, o: C3, d: C3): Hit | null {
+/** The first filled cell along a ray (in the world: studs across, studs up), no further than `most`; and the face it's met by. */
+function march(world: World, o: C3, d: C3, most: number): { cell: C3; axis: number; t: number } | null {
   // into cell space: a cell is one stud across, one plate high
-  const O: C3 = [o[0], o[1] / PLATE, o[2]];
-  const D: C3 = [d[0], d[1] / PLATE, d[2]];
-  let t0 = 0;
-  let t1 = 1e9;
-  const hi = [N, H, N];
+  const O = [o[0], o[1] / PLATE, o[2]], D = [d[0], d[1] / PLATE, d[2]], lo = [world.x0, 0, world.z0], hi = [world.x0 + world.w, world.top, world.z0 + world.d];
+  let t = 0, end = most, axis = -1;
   for (let a = 0; a < 3; a++) {
-    if (Math.abs(D[a]) < 1e-9) {
-      if (O[a] < 0 || O[a] > hi[a]) return null;
-      continue;
-    }
-    let ta = (0 - O[a]) / D[a];
-    let tb = (hi[a] - O[a]) / D[a];
-    if (ta > tb) [ta, tb] = [tb, ta];
-    t0 = Math.max(t0, ta);
-    t1 = Math.min(t1, tb);
+    if (Math.abs(D[a]) < 1e-9) { if (O[a] < lo[a] || O[a] >= hi[a]) return null; continue; }
+    const from = ((D[a] > 0 ? lo[a] : hi[a]) - O[a]) / D[a], to = ((D[a] > 0 ? hi[a] : lo[a]) - O[a]) / D[a];
+    if (from > t) { t = from; axis = a; }
+    end = Math.min(end, to);
   }
-  if (t0 > t1) return null;
-  const p = [0, 1, 2].map((a) => O[a] + D[a] * (t0 + 1e-6));
-  const cell = p.map((v, a) => Math.max(0, Math.min(Math.floor(v), hi[a] - 1))) as C3;
-  const step = D.map((v) => (v > 0 ? 1 : -1));
-  const tMax = [0, 1, 2].map((a) => (Math.abs(D[a]) < 1e-9 ? 1e9 : (cell[a] + (D[a] > 0 ? 1 : 0) - O[a]) / D[a]));
-  const tDelta = D.map((v) => (Math.abs(v) < 1e-9 ? 1e9 : Math.abs(1 / v)));
-  let prev: C3 | null = null;
-  let normal: C3 = [0, 1, 0];
-  for (let i = 0; i < 400; i++) {
-    if (!world.inside(...cell)) {
-      if (cell[1] < 0 && prev) return { cell: prev, normal: [0, 1, 0], brick: -1 };
-      return null;
-    }
-    const v = world.at(...cell);
-    if (v) return prev ? { cell: prev, normal, brick: v - 1 } : null;
-    prev = [...cell] as C3;
-    const a = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : tMax[1] < tMax[2] ? 1 : 2;
-    cell[a] += step[a];
-    tMax[a] += tDelta[a];
-    normal = [0, 0, 0];
-    normal[a] = -step[a];
+  if (t >= end) return null;
+  const cell = [0, 1, 2].map((a) => (a === axis ? (D[a] > 0 ? lo[a] : hi[a] - 1) : Math.min(hi[a] - 1, Math.max(lo[a], Math.floor(O[a] + D[a] * t))))) as C3;
+  const step = D.map((v) => (v > 0 ? 1 : -1)), next = [0, 1, 2].map((a) => (Math.abs(D[a]) < 1e-9 ? Infinity : (cell[a] + (D[a] > 0 ? 1 : 0) - O[a]) / D[a])), each = D.map((v) => (Math.abs(v) < 1e-9 ? Infinity : Math.abs(1 / v)));
+  for (;;) {
+    if (world.at(...cell)) return { cell, axis, t };
+    axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2;
+    t = next[axis]; if (t >= end) return null;
+    cell[axis] += step[axis]; next[axis] += each[axis];
   }
-  return null;
 }
 
+/** Where a ray meets what's built: the empty cell in front of the first brick it hits, or on the ground (a piece of it). */
+export function raycast(world: World, o: C3, d: C3, ground: Rect): Hit | null {
+  const m = march(world, o, d, 1e6);
+  if (m) {
+    const normal: C3 = [0, 0, 0]; if (m.axis < 0) normal[1] = 1; else normal[m.axis] = d[m.axis] > 0 ? -1 : 1;
+    return { cell: m.cell.map((v, a) => v + normal[a]) as C3, normal, brick: world.at(...m.cell) - 1, t: m.t };
+  }
+  if (d[1] > -1e-6) return null;
+  const t = -o[1] / d[1], x = Math.floor(o[0] + d[0] * t), z = Math.floor(o[2] + d[2] * t);
+  return t > 0 && x >= ground.x0 && x < ground.x1 && z >= ground.z0 && z < ground.z1 ? { cell: [x, 0, z], normal: [0, 1, 0], brick: -1, t } : null;
+}
+
+/** the places near one, nearest first: on top of things, sideways counts for little; against a wall, up and down do */
+const near = (() => {
+  const kept: Record<string, C3[]> = {};
+  return (wall: boolean) => (kept[String(wall)] ??= (() => {
+    const all: Array<[number, C3]> = [], R = 6;
+    for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) for (let y = -H; y <= H; y++) { const flat = Math.hypot(x, z), up = Math.abs(y) * PLATE; all.push([wall ? flat + up * 0.8 : flat * 0.5 + up + (y ? 0.4 : 0), [x, y, z]]); }
+    return all.sort((a, b) => a[0] - b[0]).map((v) => v[1]);
+  })());
+})();
+
 /**
- * Where a w×d brick, h plates high, goes for a hit: on top of what it met, under it, or beside
- * it at the same level — the cell under the finger at its `anchor` stud (by default, its middle) — and,
- * if that doesn't fit or connect, the nearest place that does.
+ * Where a w×d brick, h plates high, goes for a hit: on top of what it met, under it, or beside it at the same level, with
+ * the cell under the finger at its `anchor` stud (by default, its middle). If that doesn't fit, or nothing would hold it,
+ * the nearest place that does, as long as it's `seen`: halfway up a bare wall, that's along its top or at its foot.
  */
-export function placeFor(world: World, w: number, d: number, h: number, hit: Hit, anchor?: [number, number]): C3 | null {
-  const n = hit.normal;
-  const c = hit.cell;
+export function placeFor(world: World, w: number, d: number, h: number, hit: Hit, anchor?: [number, number], seen: (p: C3) => boolean = () => true): C3 | null {
+  const n = hit.normal, c = hit.cell;
   // which of its studs is under the finger: the one it was taken by, or its middle — or (beside
   // a brick) its near edge
   let ox = anchor ? Math.min(w - 1, Math.max(0, anchor[0])) : Math.floor((w - 1) / 2);
@@ -197,20 +213,28 @@ export function placeFor(world: World, w: number, d: number, h: number, hit: Hit
   if (n[1] < 0) y = c[1] - h + 1;
   else if (n[1] === 0 && hit.brick >= 0) y = world.bricks[hit.brick]?.at[1] ?? c[1];
   const base: C3 = [c[0] - ox, y, c[2] - oz];
-  const tries: C3[] = [];
-  const lateral: Array<[number, number]> = [[0, 0]];
-  for (let r = 1; r <= 2; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
-    if (Math.max(Math.abs(dx), Math.abs(dz)) === r) lateral.push([dx, dz]);
-  }
-  // (beside a brick, never into it: no sliding back along the normal)
-  const ok = ([dx, dz]: [number, number]) => !(n[0] && Math.sign(dx) === -n[0]) && !(n[2] && Math.sign(dz) === -n[2]);
-  const vertical = n[1] < 0 ? [0, -1, -2, -3] : [0, 1, 2, 3, -1, -2, -3];
-  for (const dy of vertical) for (const l of lateral) if (ok(l)) tries.push([l[0], dy, l[1]]);
-  for (const t of tries) {
-    const p: C3 = [base[0] + t[0], base[1] + t[1], base[2] + t[2]];
-    if (world.fits(w, d, h, p) && world.connects(w, d, h, p)) return p;
+  if (world.takes(w, d, h, base)) return base;
+  for (const o of near(n[1] === 0)) {
+    const p: C3 = [base[0] + o[0], base[1] + o[1], base[2] + o[2]];
+    if (p[1] >= 0 && p[1] <= world.top && world.takes(w, d, h, p) && seen(p)) return p;
   }
   return null;
+}
+
+/** Where a brick goes for a ray from the eye: never somewhere hidden from it. Nowhere, if the ray meets nothing. */
+export function aim(world: World, o: C3, d: C3, size: [number, number, number], ground: Rect, anchor?: [number, number]): C3 | null {
+  const hit = raycast(world, o, d, ground), [w, dd, h] = size; if (!hit) return null;
+  const clear = (q: C3) => { const v = q.map((x, i) => x - o[i]) as C3, l = Math.hypot(...v); return !march(world, o, v.map((x) => x / l) as C3, l - 0.02); };
+  return placeFor(world, w, dd, h, hit, anchor, (p) => { const y = (p[1] + h) * PLATE - 0.05; return [[w / 2, dd / 2], [0.3, 0.3], [w - 0.3, 0.3], [0.3, dd - 0.3], [w - 0.3, dd - 0.3]].some(([x, z]) => clear([p[0] + x, y, p[2] + z])); });
+}
+
+/** A placed brick turned a quarter, about its middle as near as it can be; or nothing, if there's no room for it. */
+export function turnOf(world: World, id: number): Brick | null {
+  const b = world.bricks[id]; if (!b) return null;
+  const w = b.d, d = b.w, mx = b.at[0] + b.w / 2, mz = b.at[2] + b.d / 2, tries: Array<[number, C3]> = [];
+  for (let x = b.at[0] - 6; x <= b.at[0] + 6; x++) for (let z = b.at[2] - 6; z <= b.at[2] + 6; z++) { const off = Math.hypot(x + w / 2 - mx, z + d / 2 - mz); if (off < 3.2) tries.push([off, [x, b.at[1], z]]); }
+  world.remove(id); const at = tries.sort((a, q) => a[0] - q[0]).find(([, p]) => world.takes(w, d, b.h, p)); world.restore(id, b);
+  return at ? { ...b, w, d, at: at[1] } : null;
 }
 
 /** Drop a brick in a column: the lowest place it rests on what's below (the quiet builder). */
@@ -295,38 +319,32 @@ export function* town(seed: number): Generator<Brick> {
   }
 }
 
-/** A brick before it's set: its size and colour, not yet anywhere. */
+/** A brick before it's set: its size and colour, not yet anywhere (and the colour it came out of the bag in, if you've changed it). */
 export interface Spec {
   w: number;
   d: number;
   h: number;
   colour: number;
+  own?: number;
 }
 
-/** The bag's colour schemes: a few that sit together, so a build looks like one place. */
-export const SCHEMES: Array<{ name: string; colours: number[]; base: C3 }> = [
-  // (and a baseplate each, one the colours stand out on)
-  { name: 'harbour', colours: [0, 11, 12, 13, 1], base: [0.8, 0.79, 0.74] },
-  { name: 'village', colours: [4, 7, 0, 8, 10], base: [0.25, 0.52, 0.27] },
-  { name: 'garden', colours: [10, 9, 6, 7, 0], base: [0.82, 0.74, 0.58] },
-  { name: 'stone', colours: [1, 2, 7, 0, 3], base: [0.25, 0.52, 0.27] },
-  { name: 'sunset', colours: [5, 6, 4, 7, 8], base: [0.62, 0.64, 0.64] },
-];
+/** What the base is made in, by the bag. */
+const BASES: C3[] = [[0.8, 0.79, 0.74], [0.25, 0.52, 0.27], [0.82, 0.74, 0.58], [0.25, 0.52, 0.27], [0.62, 0.64, 0.64]];
 
 /** How often each size comes (by SIZES index): the everyday bricks most. */
 const SIZE_WEIGHT = [0.6, 1.3, 0.8, 1.1, 0.5, 1.2, 0.8, 1.4, 0.5];
 
 /**
- * The bag: bricks one at a time from a seed, Tetris-fashion — you don't choose, you place what
- * comes. A plate now and then; colours from the bag's scheme, rarely the same twice running.
+ * The bag: bricks one at a time from a seed. A plate now and then; any of the colours, the everyday ones twice as often,
+ * never the same twice running.
  */
 export class Bag {
   private r: () => number;
   private last = -1;
-  readonly scheme: (typeof SCHEMES)[number];
+  readonly base: C3;
   constructor(public seed: number, public drawn = 0) {
     this.r = seeded(hash(seed, 0xba9));
-    this.scheme = SCHEMES[hash(seed, 0x5c4) % SCHEMES.length];
+    this.base = BASES[hash(seed, 0x5c4) % BASES.length];
     const n = drawn;
     this.drawn = 0;
     for (let i = 0; i < n; i++) this.next();
@@ -337,13 +355,11 @@ export class Bag {
     let t = this.r() * total;
     let i = 0;
     while (i < SIZES.length - 1 && (t -= SIZE_WEIGHT[i]) > 0) i++;
-    const [a, b] = SIZES[i];
-    const plate = this.r() < 0.22;
-    const cs = this.scheme.colours;
-    let c = Math.floor(this.r() * cs.length);
-    if (c === this.last && this.r() < 0.8) c = (c + 1) % cs.length;
+    const [a, b] = SIZES[i], plate = this.r() < 0.22, n = COLOURS.length, k = Math.floor(this.r() * (n + EVERYDAY));
+    let c = k < n ? k : k - n;
+    if (c === this.last) c = (c + 1) % n;
     this.last = c;
     const turned = this.r() < 0.5;
-    return { w: turned ? b : a, d: turned ? a : b, h: plate ? 1 : 3, colour: cs[c] };
+    return { w: turned ? b : a, d: turned ? a : b, h: plate ? 1 : 3, colour: c };
   }
 }

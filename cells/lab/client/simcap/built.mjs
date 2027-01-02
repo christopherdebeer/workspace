@@ -2,14 +2,14 @@
 // strap (puck.mjs) with its steel cell, sensor limit and calibration. One copy for the training data
 // (devtools/simcap-seqbench-gen.mjs, where the options are described) and for the lab's One sensor scene (2026-12-23).
 import {rng} from './model.js';
-import {measure} from './physics.mjs';
+import {measure, scale} from './physics.mjs';
 import {fieldAt, clearance, handPose} from './pose.mjs';
 import {fingerFlexion, singleSession, singleMotion, coordsOf} from './single.mjs';
 import {PUCK_V21, STEEL, mulMV, inv3} from './puck.mjs';
 import {SEAT_MAPS} from './seat-maps.mjs';
 import {earthFrom, rotation, apply, imuTrack, attitudeFilter} from './imu.mjs';
 
-export const HZ=25, NIN=10, NOUT=39;
+export const HZ=25, NIN=10, NOUT=39, RAIL=32767*scale;                 // RAIL: the most one axis can say, uT
 export const SETUPS=['earth','metal','place','flip','motion'];
 // A fixed place for the owner's puck on its strap, cover out: its middle (x, y mm on the usual hand) and which way the chip lies from the middle, in degrees
 // from the little finger's side towards the fingertips. The strap climbs 24° towards the thumb, so 155.8 is along the strap to the thumb. A chip on the
@@ -130,14 +130,24 @@ function renderBuilt(s, P, c, att, ins, nr){
   return {X, Y, valid, ref, frames:[], c};
 }
 
-return {builtSession, stopAtPuck, seatPath, renderBuilt};
+/** what the sensor reads of a still hand from the magnets alone, uT along its own axes: no noise, Earth or offset, at most the sensor's limit */
+function still(s, pose){
+  const c={...s.rig, mounts:s.mounts}, b=s.built, m=SEAT?seatPath([pose],s)[0]:null, D=m?b.D.map(row=>mv(m.R,row)):b.D, p=b.sites[0];
+  const site=m?mv(m.R,p.map((v,j)=>v-b.centre[j])).map((v,j)=>v+b.centre[j]+m.shift[j]):p, raw=mulMV(CELL,mv(D,fieldAt(pose,[site],c,[0,0,0]).field[0]));
+  return raw.map((v,j)=>Math.max(-RAIL,Math.min(RAIL,v*s.sensors[0].gain[j])));
+}
+
+return {builtSession, stopAtPuck, seatPath, renderBuilt, still};
 }
 
 /** a session as the lab shows it: the device as built, worn one way, no data stalls. `nudge`: the fingers
  *  move the puck. `script`: poses to visit (gestures.mjs) in place of random movement. Frames as singleFrames gives them, `per` of
  *  them for each 25 Hz sample the puck sends. */
+const labRig=({polarity='aligned', nudge=true, fit='', hand=null, place=''}={})=>builtRig({polarity, puck:'real', without:['stalls'], fit, hand, place, ...(nudge?{seat:'pose', seatMap:SEAT_MAPS}:{})});
+/** the same session's device, for one still hand at a time: read(pose) its reading, reach(poses) where the puck stops them */
+export function wornStill(seed, options){ const rig=labRig(options), s=rig.builtSession(seed); return {read:(pose)=>rig.still(s,pose), reach:(poses)=>rig.stopAtPuck(poses,s)}; }
 export function wornSession(seed, {coupling='natural', polarity='aligned', seconds=40, per=2, nudge=true, script=null, fit='', hand=null, place=''}={}){
-  const rig=builtRig({polarity, puck:'real', without:['stalls'], fit, hand, place, ...(nudge?{seat:'pose', seatMap:SEAT_MAPS}:{})}), s=rig.builtSession(seed); s.coupling=coupling; s.script=script;
+  const rig=labRig({polarity, nudge, fit, hand, place}), s=rig.builtSession(seed); s.coupling=coupling; s.script=script;
   const {att, poses, r}=singleMotion(s, {seconds, hz:HZ}), P=rig.stopAtPuck(poses, s), ins=imuTrack(att, HZ, s.seed*31+5), c={...s.rig, mounts:s.mounts};
   const {X, valid}=rig.renderBuilt(s, P, c, att, ins, rng(s.seed*104729+13)), seat=nudge?rig.seatPath(P,s):null, R=attitudeFilter(ins, HZ, [att[0][0]+360*r()-180, att[0][1], att[0][2]]);
   const fr=P.flatMap((pose,k)=>{ const x=Array.from(X.subarray(k*NIN,(k+1)*NIN));

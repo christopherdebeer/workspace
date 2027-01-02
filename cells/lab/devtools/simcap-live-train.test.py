@@ -31,3 +31,9 @@ except SystemExit as e: assert 'too slow' in str(e); print('ok 4:', e)
 
 w = L.wearings(8, g(2)); w = {**w, 'noise': 0 * w['noise'], 'wander': 0 * w['wander'], 'imu': 0 * w['imu'], 'shake': 0 * w['shake'], 'stalls': 0 * w['stalls']}; P = L.reach(L.movements(8, 500, g(1)), w)
 x, y, _ = L.render(P, w, g(3)); x2, y2, _ = L.render(P[:, 250:], w, g(4), torch.full((8,), 10.)); d = (x[:, 251:] - x2[:, 1:]).abs().amax((0, 1)); assert torch.equal(y[:, 250:], y2) and d[:3].max() < .25 and d[3:].max() < .1, d; print('ok 5: a half-minute from the middle is what the whole session has there')
+
+torch.set_default_device('meta')
+try: x, y, v = L.hands(12, g(1), kinds=('lifelike', 'every', 'deliberate'), device='cpu')
+finally: torch.set_default_device('cpu')
+torch.set_default_device(None); import simcap_life as F; a, b = (L.hands(12, g(1), kinds=k) for k in (('lifelike', 'every', 'deliberate'), ('rules', 'every', 'deliberate'))); assert torch.equal(a[0], x) and x.isfinite().all() and v.mean() > .9 and not torch.equal(a[1][0], b[1][0]); assert torch.equal(F.lifelike(4, 300, g(5)), F.KINDS['lifelike'](4, 300, g(5), 'cpu')) and set(L.KINDS) == {'rules', 'every', 'deliberate'}
+r = R.train({**job, 'name': 'like', 'kinds': ['lifelike', 'every', 'deliberate']}, 1, str(T / 'o4'), str(T), 'cpu'); assert (T / 'like/aligned-1s-seed1/last.pt').exists() and set(r['val']['by_kind']) == {'lifelike', 'every', 'deliberate'}; print('ok 6: movements closer to a person\'s are a kind like the others, and every tensor of theirs names its device')

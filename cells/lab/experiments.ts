@@ -202,10 +202,17 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: 'blocks', title: 'Blocks', group: 'Build', tags: ['toy', 'architecture', 'stone', 'garden'],
-    line: 'Set plain stones; courts, arches and gardens appear',
-    blurb: 'Plain stone blocks on a lattice, set with a finger, and every form comes from how they are put together. Each cell, stone or empty, is read from the cells round it as a few plain quantities (how open each face is, how much rests on it, how far walls close round an empty cell along its level), and two programs fill it with small cubes from those. Ring some ground with walls and it becomes a paved court with a tiled pool, rose beds and cypresses, windows looking onto it and a porch with a tiled door; walls grow cornices, roofs parapets and domes, stacks fluted columns, spans arches. Nothing names any of them. Drawn as a diorama on a slab in the dark.',
+    line: 'Set plain stones; courts, houses and gardens appear',
+    blurb: 'Plain stone blocks on a slab, set with a finger; what they become is read from how they are put together. Ring some ground with walls and it becomes a paved court with a tiled pool, rose beds and cypresses, and windows looking onto it. Two or three across and two high is a house, whatever its plan: one colour, tiled roofs, and a front door where you would look for it. A broad roof over a room bears a dome. Stack blocks for a column, span a gap for an arch, wall in a wide basin for a harbour. Each cell, stone or empty, is read from the cells round it and filled with small cubes, twelve a side.',
     page: 'static/blocks.html', preview: 'preview', card: { query: 'preview&built', wait: 12 }, readme: 'static/blocks.md',
-    presets: [{ label: 'build', query: '' }, { label: 'a courtyard house', query: 'demo=courtyard' }, { label: 'a castle', query: 'demo=castle' }, { label: 'an arcade', query: 'demo=arcade' }, { label: 'an aqueduct', query: 'demo=aqueduct' }, { label: 'standing stones', query: 'demo=stones' }, { label: 'a house', query: 'demo=house' }, { label: 'a harbour', query: 'demo=harbour' }, { label: 'the stuffs', query: 'demo=courtyard&debug=3' }],
+    presets: [{ label: 'build', query: '' }, { label: 'a courtyard house', query: 'demo=courtyard' }, { label: 'a castle', query: 'demo=castle' }, { label: 'a hall with a dome', query: 'demo=hall' }, { label: 'an arcade', query: 'demo=arcade' }, { label: 'an aqueduct', query: 'demo=aqueduct' }, { label: 'standing stones', query: 'demo=stones' }, { label: 'a house', query: 'demo=house' }, { label: 'a harbour', query: 'demo=harbour' }, { label: 'a cliff village', query: 'demo=cliff' }, { label: 'a pier', query: 'demo=pier' }, { label: 'the stuffs', query: 'demo=courtyard&debug=3' }],
+  },
+  {
+    id: 'village', title: 'Village', group: 'Build', tags: ['toy', 'architecture', 'stone', 'light'],
+    line: 'Set plain stones; real houses stand there, in real light',
+    blurb: 'Blocks again, made of real parts. You set the same plain blocks with a finger, and nothing else. What they make is planned as a builder would plan it, whatever its shape: a house gets its roofs, its windows by the bay, shutters, balconies and a front door; a wall its battlements or coping; a span its arch, stone by stone; a mass of stone becomes a crag with terraces on it. Then the light is gathered, a hundred pictures averaged into one, with soft shadows and the glow that sunlit walls throw on each other. Morning, noon, evening or night.',
+    page: 'static/village.html', preview: 'preview&passes=48', poster: { query: 'preview&passes=64&near=.72', wait: 50 }, card: { query: 'preview&passes=64&near=.62', wait: 50 }, readme: 'static/village.md',
+    presets: [{ label: 'build', query: '' }, { label: 'a cliff village', query: 'demo=cliff' }, { label: 'a courtyard house', query: 'demo=courtyard' }, { label: 'a castle', query: 'demo=castle' }, { label: 'a hall with a dome', query: 'demo=hall' }, { label: 'a harbour', query: 'demo=harbour' }, { label: 'a house', query: 'demo=house' }, { label: 'an arcade', query: 'demo=arcade' }, { label: 'an aqueduct', query: 'demo=aqueduct' }, { label: 'follies', query: 'demo=stones' }, { label: 'how fast it goes', query: 'demo=cliff&stats' }],
   },
   {
     id: 'rescue', title: 'Rescue Race', group: 'Play', tags: ['game', 'for children', 'sea', 'race', 'boats'],
@@ -338,9 +345,9 @@ export const EXPERIMENTS: Experiment[] = [
     title: 'Bricks',
     group: 'Build', tags: ['toy', 'bricks', 'for children'],
     line: 'Little studded bricks, offered one at a time',
-    blurb: 'Lego, Tetris-fashion: bricks are offered one at a time — tap for another, drag it out to use it — and any placed brick can be picked up, moved, turned or recoloured. Nothing falls, nothing clears; you build.',
+    blurb: 'Lego, Tetris-fashion: bricks are offered one at a time. Tap for another, drag it out to use it, or dig for the one you want in a tray of loose ones; in any colour you like, on a base that grows as you build. Rest a finger on a placed brick to move it. Nothing falls, nothing clears; you build, and keep as many builds as you like.',
     page: 'static/bricks.html',
-    preview: 'preview&seed=21', card: { query: 'preview&town&seed=21', wait: 70 },
+    preview: 'preview&seed=21', card: { query: 'town=built&seed=25', wait: 20 },
     readme: 'static/bricks.md',
     presets: [
       { label: 'build', query: '' },

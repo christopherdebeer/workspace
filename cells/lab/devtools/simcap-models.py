@@ -10,7 +10,7 @@ full-NN.pt (with the optimiser) every fifth and last.pt. To go on from one, name
 import hashlib, io, json, os, pathlib, subprocess, sys, tempfile, zipfile
 HERE = pathlib.Path(__file__).resolve().parent; CAT = HERE / 'simcap-models.json'; REPO = os.environ.get('GITHUB_REPOSITORY', 'christopherdebeer/workspace'); VOL = 'simcap-data'
 BET = {'built-v1-r2': 'first run', 'variety-v1-r2': 'bet 1', 'setups-v1': 'bet 2', 'setups-nostalls-v1': 'bet 3', 'setups-nostalls-long-v1': 'bet 4', 'setups-nudge-12800-v1': 'bet 5', 'setups-wide-12800-v1': 'bet 6', 'worn-broad-long-v1': 'bet 7',
-       'worn-broad-384-v1': 'bet 8', 'worn-broad-384-lr002-v1': 'bet 9', 'worn-broad-384-51200-v1': 'bet 10', 'worn-broad-384-51200-long-v1': 'bet 11', 'worn-broad-384-51200-beta-v1': 'bet 12', 'worn-broad-384-51200-told-v1': 'bet 13', 'fixed-place-384-51200-v1': 'bet 14', 'from-14-branches-v1': 'bet 15, step 1', 'from-14-longer-v1': 'bet 15, step 2', 'live-thirds-v1': 'bet 16'}
+       'worn-broad-384-v1': 'bet 8', 'worn-broad-384-lr002-v1': 'bet 9', 'worn-broad-384-51200-v1': 'bet 10', 'worn-broad-384-51200-long-v1': 'bet 11', 'worn-broad-384-51200-beta-v1': 'bet 12', 'worn-broad-384-51200-told-v1': 'bet 13', 'fixed-place-384-51200-v1': 'bet 14', 'from-14-branches-v1': 'bet 15, step 1', 'from-14-longer-v1': 'bet 15, step 2', 'live-thirds-v1': 'bet 16', 'judge-v1': 'bet 17, the judge'}
 def sh(*a): return subprocess.run(a, check=True, stdout=subprocess.PIPE).stdout
 def artifact(i):
     z = zipfile.ZipFile(io.BytesIO(sh('gh', 'api', f'repos/{REPO}/actions/artifacts/{i}/zip'))); return {n: z.read(n) for n in z.namelist() if n.endswith(('-still.pt', 'summary.json'))}

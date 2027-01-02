@@ -1,22 +1,22 @@
 {
- "name": "live-thirds-v1",
+ "name": "live-lifelike-v1",
  "live": "train",
- "from": "from-14-longer-v1/aligned-1s-seed{seed}/full-16.pt",
+ "from": "live-thirds-v1/aligned-1s-seed{seed}/full-20.pt",
  "seeds": [
   1,
   2
  ],
- "passes": 20,
+ "passes": 5,
  "steps": 533,
  "batch": 192,
  "make": 1536,
  "lr": 0.001,
  "warm": 0.1,
  "kinds": [
-  "rules",
+  "lifelike",
   "every",
   "deliberate"
  ],
- "limit": 4400,
+ "limit": 1600,
  "val": 40
 }

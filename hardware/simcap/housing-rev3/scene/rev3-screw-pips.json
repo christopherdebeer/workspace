@@ -1,0 +1,47 @@
+{
+ "name": "SIMCAP REV3, screw top, button with pips",
+ "copyright": "Shape follows the Puck.js case, Gordon Williams, Pur3 Ltd, CC BY-SA 3.0",
+ "parts": [
+  {
+   "name": "base",
+   "stl": "screw_base.stl",
+   "color": [
+    0.86,
+    0.87,
+    0.85
+   ],
+   "triangles": 6000
+  },
+  {
+   "name": "top cap",
+   "stl": "screw_ring.stl",
+   "color": [
+    0.88,
+    0.89,
+    0.87
+   ],
+   "triangles": 3500
+  },
+  {
+   "name": "top button",
+   "stl": "soft_button_r3c.stl",
+   "color": [
+    0.62,
+    0.03,
+    0.03
+   ],
+   "triangles": 1500
+  }
+ ],
+ "board_seat": {
+  "at": [
+   -0.0008,
+   -0.0021,
+   5.728
+  ],
+  "turn": 247.85,
+  "lean": 1.63,
+  "lean_towards": 247.85
+ },
+ "strap_top": -1.2
+}

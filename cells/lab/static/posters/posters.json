@@ -87,6 +87,10 @@
   "hash": "2e8b29234ea66a13",
   "colour": "#c0b69c"
  },
+ "village": {
+  "hash": "430c8028cc053550",
+  "colour": "#8a7f6a"
+ },
  "rescue": {
   "hash": "8a56b4d7fe894bb4",
   "colour": "#2c7abb"
@@ -140,8 +144,8 @@
   "colour": "#ede9e2"
  },
  "bricks": {
-  "hash": "253d14e10ed45a85",
-  "colour": "#89ab95"
+  "hash": "e63656a084267a36",
+  "colour": "#98b3a3"
  },
  "technic": {
   "hash": "bb7f1dc0feacc6ec",

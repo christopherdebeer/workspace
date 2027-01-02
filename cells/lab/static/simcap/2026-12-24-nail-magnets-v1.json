@@ -56,5 +56,351 @@
    "little": 123,
    "indexTip20deg": 32
   }
+ },
+ "all_five_at_once_2026_12_30": {
+  "palm": {
+   "all known": {
+    "one": {
+     "right": 34.0,
+     "each": [
+      62,
+      78,
+      75,
+      78,
+      73
+     ],
+     "usual_uT": 821,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 55.3,
+     "each": [
+      71,
+      92,
+      85,
+      94,
+      100
+     ],
+     "usual_uT": 1319,
+     "over_5": 0.37,
+     "over_3": 15.66
+    }
+   },
+   "fit not known": {
+    "one": {
+     "right": 7.3,
+     "each": [
+      51,
+      62,
+      60,
+      62,
+      52
+     ],
+     "usual_uT": 766,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 19.7,
+     "each": [
+      46,
+      82,
+      60,
+      77,
+      96
+     ],
+     "usual_uT": 1227,
+     "over_5": 5.02,
+     "over_3": 10.11
+    }
+   },
+   "fit not known, joints loose": {
+    "one": {
+     "right": 8.0,
+     "each": [
+      44,
+      58,
+      62,
+      61,
+      48
+     ],
+     "usual_uT": 758,
+     "over_5": 0.06,
+     "over_3": 0.44
+    },
+    "two": {
+     "right": 18.7,
+     "each": [
+      50,
+      76,
+      66,
+      74,
+      96
+     ],
+     "usual_uT": 1226,
+     "over_5": 5.88,
+     "over_3": 11.09
+    }
+   }
+  },
+  "palm_snug": {
+   "all known": {
+    "one": {
+     "right": 34.0,
+     "each": [
+      62,
+      78,
+      75,
+      78,
+      73
+     ],
+     "usual_uT": 821,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 55.3,
+     "each": [
+      71,
+      92,
+      85,
+      94,
+      100
+     ],
+     "usual_uT": 1319,
+     "over_5": 0.37,
+     "over_3": 15.66
+    }
+   },
+   "fit not known": {
+    "one": {
+     "right": 14.0,
+     "each": [
+      55,
+      71,
+      66,
+      71,
+      60
+     ],
+     "usual_uT": 806,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 32.0,
+     "each": [
+      59,
+      86,
+      73,
+      80,
+      98
+     ],
+     "usual_uT": 1297,
+     "over_5": 3.22,
+     "over_3": 13.34
+    }
+   },
+   "fit not known, joints loose": {
+    "one": {
+     "right": 10.3,
+     "each": [
+      47,
+      64,
+      64,
+      65,
+      53
+     ],
+     "usual_uT": 796,
+     "over_5": 0.01,
+     "over_3": 0.41
+    },
+    "two": {
+     "right": 27.0,
+     "each": [
+      57,
+      83,
+      72,
+      76,
+      98
+     ],
+     "usual_uT": 1303,
+     "over_5": 6.01,
+     "over_3": 13.01
+    }
+   }
+  },
+  "back": {
+   "all known": {
+    "one": {
+     "right": 32.3,
+     "each": [
+      65,
+      68,
+      69,
+      73,
+      71
+     ],
+     "usual_uT": 352,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 64.7,
+     "each": [
+      81,
+      92,
+      84,
+      93,
+      100
+     ],
+     "usual_uT": 466,
+     "over_5": 0.0,
+     "over_3": 0.0
+    }
+   },
+   "fit not known": {
+    "one": {
+     "right": 12.3,
+     "each": [
+      46,
+      65,
+      58,
+      58,
+      61
+     ],
+     "usual_uT": 342,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 24.7,
+     "each": [
+      53,
+      78,
+      67,
+      76,
+      97
+     ],
+     "usual_uT": 452,
+     "over_5": 0.0,
+     "over_3": 0.0
+    }
+   },
+   "fit not known, joints loose": {
+    "one": {
+     "right": 6.7,
+     "each": [
+      48,
+      58,
+      58,
+      57,
+      56
+     ],
+     "usual_uT": 342,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 20.7,
+     "each": [
+      53,
+      75,
+      67,
+      78,
+      95
+     ],
+     "usual_uT": 456,
+     "over_5": 0.0,
+     "over_3": 0.01
+    }
+   }
+  },
+  "nail": {
+   "all known": {
+    "one": {
+     "right": 35.7,
+     "each": [
+      61,
+      77,
+      73,
+      79,
+      81
+     ],
+     "usual_uT": 352,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 53.7,
+     "each": [
+      70,
+      92,
+      82,
+      91,
+      99
+     ],
+     "usual_uT": 554,
+     "over_5": 0.0,
+     "over_3": 0.12
+    }
+   },
+   "fit not known": {
+    "one": {
+     "right": 21.0,
+     "each": [
+      56,
+      77,
+      69,
+      70,
+      74
+     ],
+     "usual_uT": 350,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 33.3,
+     "each": [
+      56,
+      87,
+      73,
+      84,
+      98
+     ],
+     "usual_uT": 550,
+     "over_5": 0.0,
+     "over_3": 0.26
+    }
+   },
+   "fit not known, joints loose": {
+    "one": {
+     "right": 15.7,
+     "each": [
+      50,
+      70,
+      62,
+      67,
+      68
+     ],
+     "usual_uT": 347,
+     "over_5": 0.0,
+     "over_3": 0.0
+    },
+    "two": {
+     "right": 29.0,
+     "each": [
+      57,
+      83,
+      71,
+      81,
+      96
+     ],
+     "usual_uT": 551,
+     "over_5": 0.24,
+     "over_3": 1.88
+    }
+   }
+  }
  }
 }

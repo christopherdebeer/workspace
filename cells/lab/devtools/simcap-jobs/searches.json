@@ -1,0 +1,75 @@
+{
+ "name": "step 7, joints that move separately: practice for how many possible hands to follow, and one run held near the true hand. Told the fit, made-up movement only",
+ "minutes": 150,
+ "machines": 15,
+ "runs": [
+  {
+   "name": "a2-1500k",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "limit",
+   "env": {
+    "KNOBS": {
+     "n": 1500000,
+     "noise": 8,
+     "share": 0.04
+    }
+   }
+  },
+  {
+   "name": "a2-500k",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "limit",
+   "env": {
+    "KNOBS": {
+     "n": 500000,
+     "noise": 8,
+     "share": 0.04
+    }
+   }
+  },
+  {
+   "name": "a2-50k",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "limit",
+   "env": {
+    "KNOBS": {
+     "n": 50000,
+     "noise": 8,
+     "share": 0.04
+    }
+   }
+  },
+  {
+   "name": "a2-held-150k",
+   "script": "apart",
+   "args": "made 8200",
+   "sessions": [
+    0,
+    24
+   ],
+   "then": "held limit",
+   "env": {
+    "KNOBS": {
+     "n": 150000,
+     "noise": 8,
+     "share": 0.04
+    }
+   }
+  }
+ ]
+}

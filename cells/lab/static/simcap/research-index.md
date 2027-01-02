@@ -1,5 +1,20 @@
 # SIMCAP — research archive
-Created: 2026-12-12. Last updated: 2026-12-23.
+Created: 2026-12-12. Last updated: 2027-01-01.
+
+[Thumb opposition and first web](/simcap/a/2027-01-01-thumb-web.md) · [Surface tests](/simcap/a/2027-01-01-thumb-web.json). Thumb pad roll and web compression now follow the simulated bones. [Inspect in profile](/simcap?view=single&pose=horns&compare=truth&bare=1&profile=thumb).
+
+[Hand surface in profile](/simcap/a/2027-01-01-skin-seams.md) · [Mesh checks](/simcap/a/2027-01-01-skin-seams.json). Closed seams along the palm and curled fingers. [Inspect the little-finger side](/simcap?view=single&pose=two-together&compare=truth&bare=1&profile=little).
+
+[Palm motion](/simcap/a/2026-12-31-palm-motion.md) · [Surface and motion checks](/simcap/a/2026-12-31-palm-motion.json). The thumb web, palm mounds and finger pads now move with the grip. [Inspect a bare cupped hand](/simcap?view=single&pose=cup&compare=truth&bare=1).
+
+[Artec hand surface fit](/simcap/a/2026-12-31-artec-fit.md) · [44-pose checks](/simcap/a/2026-12-31-artec-fit.json). The joined hand now uses measured palm relief, finger profiles and thumb depth. The sensing model is unchanged.
+
+[Rev 3A dual-magnetometer puck](/simcap/a/2026-12-31-hardware-rev3a.md) · [KiCad](/simcap/a/SIMCAP-R3A-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R3A-schematic.pdf) · [Raw range results](/simcap/a/2026-12-31-hardware-rev3a.json). Routed 29 mm coin-cell design with MMC5603NJ and LIS2MDL. KiCad checks, mock tests and a 20,000-pose simulation are archived. Bench validation is pending.
+
+[R2B wearable board](/simcap/a/2026-12-30-hardware-rev2b.md) · [KiCad](/simcap/a/SIMCAP-R2B-KiCad.zip) · [Schematic](/simcap/a/SIMCAP-R2B-schematic.pdf). The 24.5 mm sensor pair and five simulated mounting positions are documented with the fabrication checks. Bench validation is pending.
+
+[Rev 1 hardware](/simcap/a/2026-12-30-hardware-rev1.md) · [Magnetic range and placement](/simcap/a/2026-12-30-SIMCAP-dual-magnetometer.md). Design checks and simulation only. No physical measurements.
+
 This is the canonical raw Markdown entry point for research agents and future chat sessions. Cell @c15r/lab (lab-8928acf3), directory static/simcap/. Read this index and research-programme.md before modifying the experiment. Links use stable raw asset routes. For people, the same notes are pages with figures at /simcap/notes (standing.md is what that list opens with; keep it current). Every dated note remains available; the index and active programme are maintained.
 
 | Date (UTC) | Record | Evidence type |
@@ -140,6 +155,30 @@ Current focus: single palm sensor + IMU (owner direction, 13 Dec): three synergy
 
 23 December 2026 · [Bet 1: four times the hands closes most of the one-sensor gap](/simcap/a/2026-12-23-variety-v1.md) · [results](/simcap/a/2026-12-23-variety-v1.json) · [plot](/simcap/a/2026-12-23-variety-v1.png). One sensor .117 → .104 (two sensors on the smaller data: .100). Pass mark met.
 
+31 December 2026 · [Rev 3A against the goal: what to keep, what to change](/simcap/a/2026-12-31-rev3a-review.md). The board read against its data sheets, the original Puck's shape and our simulated wearers. Two chips on one board is right; it does not fit where the Puck fits, and the second chip runs out of range. The battery's steel is the largest unknown, and an original Puck with a small second board can test it first.
+
+29 December 2026 · [The feasibility ladder: what one sensor can tell when everything else is known](/simcap/a/2026-12-29-ladder-v1.md) · [numbers](/simcap/a/2026-12-29-ladder-v1.json). Free, mostly no training, proposed by Astra. One still reading is enough for three free fingers and not for five; following the movement gets much of it back; a second sensor settles the clean case; small errors in the set-up undo most of it. Added 30 December: with a new set-up every session, a small network gets 30 % when told it, where following many possible hands gets 77; not told, 20 % with one sensor and 37 with two. Step 3: following hands that also find the set-up gets 91 % with one sensor and 99 with two, in the same clean world. Step 4: with Earth's field and a moving wrist one sensor gets 95 % with palm rings and 91 with nail magnets, a draw. Step 5: on recorded people it gets 61 % when told how it is worn, 51 after a 20-second warm-up and 32 when it must find out by itself, so it passes in part. Added 31 December: in new movements it lacks signal; told how it is worn, one sensor gets 40 % and two get 85 with a real chip's range, 100 with no limit. After a 20-second warm-up and told nothing else, two sensors get 99 % in daily activities and 85 in new movements, as good as when told; one gets 72 and 30. A second chip that reads further takes new movements from 84 to 96. Added 1 January 2027: a hand made a little differently takes the two sensors from 92 to 63 %, and joints that do not bend together to 19. Following 3,000 hands rather than 400,000 is faster than live and loses 2 to 4 points.
+
+29 December 2026 · [The training plan: what the model practises on, and how we choose it](/simcap/a/2026-12-29-training-plan-v1.md). Written before it ran. One number to choose by, separate people to choose with and to prove with, and four questions in order: the motion sensor, movements like a person's, the mix, the order.
+
+29 December 2026 · One answer or several possible hands: [results in the training plan](/simcap/a/2026-12-29-training-plan-v1.md) · [numbers](/simcap/a/2026-12-29-several-v1.json). Synthetic, free. The best three hands that fit the reading hold the right one in 40 % of readings, plain guesses 32; 10 points more were needed to build it.
+
+29 December 2026 · [How far to trust the motion sensor: not as far as the model does](/simcap/a/2026-12-29-honest-motion-sensor-v1.md) · [numbers](/simcap/a/2026-12-29-honest-motion-sensor-v1.json). Question 1 of the training plan. Synthetic; bet 16's two models, five short pilots on a processor. With wrists as rough as real ones and unknown finger pushes, bet 16 falls from 34 to 25 % (average of four tests). No way of practising passed: the best eligible one gains 1.1 points, 2 needed. Pushes are only a nuisance until measured, and a model that learned to go without the motion sensor loses nothing when it is off.
+
+29 December 2026 · [Bet 17: today's magnets are already about the best](/simcap/a/2026-12-29-magnet-judge-v1.md) · [results](/simcap/a/2026-12-29-magnet-judge-v1.json). About $1.30, one full-size judge that reads any set of magnets. Best set 32.9 % against 32.4 for five equal discs; 3 points were needed, so the magnets stay and no new models were trained. The free practice model said the same.
+
+29 December 2026 · [What the motion sensor gives: mostly fingers pushing the puck](/simcap/a/2026-12-29-motion-sensor-v1.md) · [results](/simcap/a/2026-12-29-motion-sensor-v1.json). Free, bet 16's models and real recordings. On hands of every kind 27 % with it, 12 without the finger pushes, which were never measured on a real hand. Real wrists are rougher than ours. It does not tell look-alikes apart.
+
+29 December 2026 · [Look-alike readings: what one sensor cannot tell](/simcap/a/2026-12-29-collisions-v1.md) · [results](/simcap/a/2026-12-29-collisions-v1.json). Free, no training, with pictures. Every hand has others that read the same. In 8 of 8 half-minutes a different movement explains the whole recording, even with the wearing known. Knowing the rings is worth 1 to 3 points, so they are not what to work on. Uneven magnets look better.
+
+29 December 2026 · [Two ways to learn the wearing: a small pilot](/simcap/a/2026-12-29-wearing-pilot-v1.md) · [results](/simcap/a/2026-12-29-wearing-pilot-v1.json). Free. Both failed. Naming the wearing: 25.5 % on new people against 25.7 for plain training, and it barely learned to name it. Training on a flat hand and a fist: 2.5 points (3 needed), gone if done carelessly. That opening costs 3 points in daily activities.
+
+29 December 2026 · [Movements a person would make: do they help?](/simcap/a/2026-12-29-lifelike-v1.md) · [numbers](/simcap/a/2026-12-29-lifelike-v1.json) · [picture](/simcap/a/2026-12-29-likeness.png). Question 2 of the training plan. New rules for practice movements, their dials set on 13 recorded people and judged on 13 others; no recording trained on. Pilot from bet 16's two models, 300 small steps: the average of the two people tests goes from 28.5 to 33 % (rule: 2 points in both models; found 3.9 and 5.1), other tests unchanged. Drawing the people again, the gain is .9 to 7.4. A small network still tells the new movements from a person's 91 % of the time (today's 95).
+
+29 December 2026 · How much of practice should be movements like a person's: [results in the training plan](/simcap/a/2026-12-29-training-plan-v1.md) · [numbers](/simcap/a/2026-12-29-mix-v1.json). Question 3. Pilot, 300 small steps from bet 16's two models: half gains .1 points on the average of four tests over a third, two thirds .6 (rule: 1 in both models). A third stays.
+
+28 December 2026 · [Does it measure the hand, or guess it?](/simcap/a/2026-12-28-dependence-v1.md) · [results](/simcap/a/2026-12-28-dependence-v1.json). Free checks after Astra's second review. With another session's magnetometer bet 16 reports that other hand (24 % against 6 on its own). A flat hand and fist helps by showing the wearing: the same opening from another wearing scores 19 %, its own 30. The memory holds how the puck is turned, hardly how each ring sits.
+
 28 December 2026 · [Bet 16: the full run on hands made as we train](/simcap/a/2026-12-28-live-thirds-v1.md) · [results](/simcap/a/2026-12-28-live-thirds-v1.json). About $2.40, two models. Failed narrowly: people new 29 % (30.5 needed), one model's gestures 60.4 (61). Every hand 19 to 33 %, daily 48 %. Ten unseen people: 21 %, against 12 before and 15 for a fixed guess. People stop gaining after one pass; a flat hand and fist at the start helps them untrained.
 
 28 December 2026 · [Fixed tests, a map, and hands made as we train](/simcap/a/2026-12-28-live-hands-v1.md) · [results](/simcap/a/2026-12-28-live-hands-v1.json). Free. Eleven new people (Ninapro): bet 15+ gets 16 %, a fixed guess 28 %. One still reading tells 11 % of hands. A batch simulator that gives the reference's readings, and movement from overlapping rules. Three small pilots on them: people up 12 to 17 points, gestures down 10 or more.
@@ -184,7 +223,7 @@ Living page · [How the models have improved, bet by bet](/simcap/a/model-histor
 
 24 December 2026 · [Bet 10: four times the hands passes both marks](/simcap/a/2026-12-24-four-times-hands-v1.md) · [results](/simcap/a/2026-12-24-four-times-hands-v1.json). Named poses .179 (mark .180), ordinary movement .113 (mark .127). Memorising is gone.
 
-24 December 2026 · [Magnets on the fingernails](/simcap/a/2026-12-24-nail-magnets-v1.md) · [results](/simcap/a/2026-12-24-nail-magnets-v1.json). A free look-up: nails .069 against rings .097 on the named poses when the fit is unknown. Untrained.
+24 December 2026 · [Magnets on the fingernails](/simcap/a/2026-12-24-nail-magnets-v1.md) · [results](/simcap/a/2026-12-24-nail-magnets-v1.json). A free look-up: nails .069 against rings .097 on the named poses when the fit is unknown. Untrained. Looked at again 30 December, all five fingers at once with one sensor: nails 21 %, palm rings 7, rings on the back 12 with the fit unknown; no difference when it is known. Followed over whole sessions the lead goes: 91 against 95 for palm rings.
 
 23 December 2026 · [Bet 9: smaller steps fix the larger network, and now it memorises](/simcap/a/2026-12-23-smaller-steps-v1.md) · [results](/simcap/a/2026-12-23-smaller-steps-v1.json). Named poses .194 (mark .190), ordinary movement .132 (mark .130): the best yet. The gap to training hands is .034.
 

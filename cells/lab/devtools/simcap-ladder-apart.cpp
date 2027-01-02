@@ -1,0 +1,59 @@
+// The smooth search of simcap-ladder-smooth.cpp with two numbers a digit, for joints that do not bend together (step 7 of static/simcap/2026-12-29-ladder-v1.md).
+// Ten places are followed: the five bends, as before, then the thumb's swing across the palm, then for each finger how much further its knuckle has gone than its second joint. A digit's two numbers rest and move together.
+// As there, a place's speed and push are a Gaussian of its own given the places so far, and how unsure the room and the gyro are is the same for every possible hand.
+#include "simcap-ladder-smooth.cpp"
+namespace apart {
+using smooth::Rng; using smooth::Small; constexpr int N = 10; static inline int digit(int k) { return k < 5 ? k : k - 5; }
+struct Hand { double p[N], v[N], a[N], c[N][3], room[6]; unsigned char mode[5]; };
+// what each digit adds to the readings, on a square of two joints' places, and how that changes with its two numbers. [5][G][G][M]: first joint, then second; for the thumb its curl, then its swing
+template<int M> struct Map { const double *tab, *mid; int G; double lo, step, swing;
+  void operator()(const double *p, double *r, double (*J)[N]) const { for (int m = 0; m < M; m++) r[m] = mid[m];
+    for (int f = 0; f < 5; f++) { const double a = f ? p[f] + .5 * p[5 + f] : p[0], b = f ? p[f] - .5 * p[5 + f] : p[5] + swing; double x = (a - lo) / step, y = (b - lo) / step; const int i = std::max(0, std::min(G - 2, (int)std::floor(x))), j = std::max(0, std::min(G - 2, (int)std::floor(y))); x -= i; y -= j;
+      const double *q = tab + ((size_t(f) * G + i) * G + j) * M, *s = q + M, *u = q + size_t(G) * M, *v = u + M;
+      for (int m = 0; m < M; m++) { const double l = q[m] + (s[m] - q[m]) * y, h = u[m] + (v[m] - u[m]) * y; r[m] += l + (h - l) * x; if (J) { const double da = (h - l) / step, db = ((s[m] - q[m]) * (1 - x) + (v[m] - u[m]) * x) / step; J[m][f] = f ? da + db : da; J[m][5 + f] = f ? .5 * (da - db) : db; } } } } };
+
+// F, Q [3][modes][3][3]: as in smooth, for a bend, the thumb's swing and a finger's difference. link [N][N]. rate: sets off, stops, changes pace, the whole hand does (chance a reading), the second sensor's extra noise, a share of the field allowed for (squares both).
+// keep: how strongly a finger's two joints keep together (a reading's worth, for a difference of 1), and how far past open and closed a single joint may go
+template<int M> double follow(const double *z, int T, const Map<M> &map, const double *gyro, int modes, const double *F, const double *Q, const double *link, const double *rate, const double *keep, double noise, int n, int few, int every, int show, const double *near, uint64_t seed, double *out) {
+  Rng g{seed}; vector<Hand> h(n), h2(n); vector<double> lw(n, 0.), w(n), cum(n); double CE[6][6] = {}, u[6] = {}, seen = 0; const double R = noise * noise; for (int i = 0; i < 6; i++) CE[i][i] = 1; Small<N> lk; { double A[N][N]; std::memcpy(A, link, sizeof A); lk.root(A); }
+  for (Hand &x : h) { std::memset(&x, 0, sizeof x); for (int k = 0; k < N; k++) x.p[k] = .001 * g.n(), x.c[k][0] = x.c[k][2] = 1e-6; }
+  int mark = 0; for (int t = 0; t < T; t++) {
+    double zt[M], gone[M]; for (int j = 0; j < M; j++) { const bool none = std::isnan(z[t * M + j]); zt[j] = none ? 0 : z[t * M + j]; const double *q = z + t * M + j - j % 3; gone[j] = none ? 1e12 : (j < 3 ? 0 : rate[4]) + rate[5] * (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]); }
+    double r3[3], H3[3][6], ru[M], Hu[M][6]; room(gyro, t, u, r3, H3[0]); for (int m = 0; m < M; m++) { ru[m] = r3[m % 3]; for (int k = 0; k < 6; k++) { Hu[m][k] = H3[m % 3][k]; ru[m] -= Hu[m][k] * u[k]; } }
+    double HC[M][6], Re[M][M]; for (int m = 0; m < M; m++) for (int k = 0; k < 6; k++) { HC[m][k] = 0; for (int j = 0; j < 6; j++) HC[m][k] += Hu[m][j] * CE[j][k]; } for (int a = 0; a < M; a++) for (int b = 0; b < M; b++) { Re[a][b] = a == b ? R + gone[a] : 0; for (int k = 0; k < 6; k++) Re[a][b] += HC[a][k] * Hu[b][k]; }
+    Small<M> le; le.root(Re); double K[6][M]; for (int k = 0; k < 6; k++) { double x[M]; for (int m = 0; m < M; m++) x[m] = HC[m][k]; le.down(x); le.up(x); for (int m = 0; m < M; m++) K[k][m] = x[m]; }
+    for (int i = 0; i < n; i++) { Hand &x = h[i]; const bool all = g.u() < rate[3]; bool rests = false; for (int f = 0; f < 5; f++) rests |= !x.mode[f];
+      if (t) for (int f = 0; f < 5; f++) { const double a = g.u(); if (!x.mode[f]) { if (a < rate[0] || (all && g.u() < .8)) x.mode[f] = 1 + g.next() % (modes - 1); } else if (a < rate[1] || (all && !rests && g.u() < .5)) x.mode[f] = 0; else if (a > 1 - rate[2]) x.mode[f] = 1 + g.next() % (modes - 1); }
+      double m[N], sd[N], G[N][2], mv[N], ma[N], c[N][3]; for (int k = 0; k < N; k++) { const int at = 9 * ((k < 5 ? 0 : k == 5 ? 1 : 2) * modes + x.mode[digit(k)]); const double *A = F + at, *q = Q + at, pp = A[0], pv = A[1], pa = A[2], vv = A[4], va = A[5], aa = A[8], cv = x.c[k][0], cx = x.c[k][1], ca = x.c[k][2];
+        m[k] = pp * x.p[k] + pv * x.v[k] + pa * x.a[k]; mv[k] = vv * x.v[k] + va * x.a[k]; ma[k] = aa * x.a[k]; const double Pv = pv * cv + pa * cx, Pa = pv * cx + pa * ca, Vv = vv * cv + va * cx, Va = vv * cx + va * ca;
+        const double s = Pv * pv + Pa * pa + q[0] + 1e-10, sv = Pv * vv + Pa * va + q[1], sa = Pa * aa + q[2]; c[k][0] = Vv * vv + Va * va + q[4]; c[k][1] = Va * aa + q[5]; c[k][2] = ca * aa * aa + q[8]; sd[k] = std::sqrt(s); G[k][0] = sv / s; G[k][1] = sa / s; c[k][0] -= sv * G[k][0]; c[k][1] -= sv * G[k][1]; c[k][2] -= sa * G[k][1]; }
+      double left[M]; for (int j = 0; j < M; j++) { left[j] = zt[j] - ru[j]; for (int k = 0; k < 6; k++) left[j] -= Hu[j][k] * x.room[k]; }
+      double L[N][N]; bool free = true; for (int f = 0; f < 5; f++) free &= x.mode[f] > 0; for (int a = 0; a < N; a++) for (int b = 0; b < N; b++) L[a][b] = sd[a] * sd[b] * (a == b || (x.mode[digit(a)] && x.mode[digit(b)]) ? link[N * a + b] : 0);
+      // where the readings pull it, the line drawn three times over
+      double at[N], r[M], J[M][N], PJ[N][M], in[M], S[M][M], ds = 0; Small<M> ls; std::memcpy(at, m, sizeof at); for (int go = 0; go < 3; go++) { map(at, r, J); for (int f = 0; f < N; f++) { for (int j = 0; j < M; j++) PJ[f][j] = 0; for (int k = 0; k < N; k++) { const double l = L[f][k]; if (l != 0) for (int j = 0; j < M; j++) PJ[f][j] += l * J[j][k]; } }
+        for (int a = 0; a < M; a++) for (int b = 0; b <= a; b++) { double s = Re[a][b]; for (int f = 0; f < N; f++) s += J[a][f] * PJ[f][b]; S[a][b] = s; } ds = ls.root(S); for (int j = 0; j < M; j++) { in[j] = left[j] - r[j]; for (int f = 0; f < N; f++) in[j] -= J[j][f] * (m[f] - at[f]); }
+        if (go < 2) { double q[M]; std::memcpy(q, in, sizeof q); ls.down(q); ls.up(q); for (int f = 0; f < N; f++) { double s = m[f]; for (int j = 0; j < M; j++) s += PJ[f][j] * q[j]; at[f] = std::max(f < 5 ? -.3 : -1.5, std::min(f < 5 ? 1.3 : 1.5, s)); } } }
+      // a place drawn from what that picture allows; then exactly how likely it was
+      double e[N], x0[N], y0[M], q[M]; for (int f = 0; f < N; f++) e[f] = g.n(); if (free) for (int f = 0; f < N; f++) { double s = 0; for (int k = 0; k <= f; k++) s += lk.l[f][k] * e[k]; x0[f] = sd[f] * s; }
+      else { int go = 0; for (int f = 0; f < 5; f++) go += x.mode[f] > 0; if (!go) for (int f = 0; f < N; f++) x0[f] = sd[f] * e[f]; else { Small<N> l; l.root(L); for (int f = 0; f < N; f++) { x0[f] = 0; for (int k = 0; k <= f; k++) x0[f] += l.l[f][k] * e[k]; } } }
+      for (int j = 0; j < M; j++) q[j] = g.n(); for (int j = 0; j < M; j++) { y0[j] = 0; for (int k = 0; k <= j; k++) y0[j] += le.l[j][k] * q[k]; } double o[M]; std::memcpy(o, in, sizeof o); ls.down(o); double like = -ds; for (int j = 0; j < M; j++) like -= .5 * o[j] * o[j];
+      for (int j = 0; j < M; j++) { q[j] = in[j] - y0[j]; for (int f = 0; f < N; f++) q[j] -= J[j][f] * x0[f]; } ls.down(q); ls.up(q); double p[N]; for (int f = 0; f < N; f++) { p[f] = m[f] + x0[f]; for (int j = 0; j < M; j++) p[f] += PJ[f][j] * q[j]; }
+      double r2[M], ex[M], lin[M], miss[M]; map(p, r2, nullptr); for (int j = 0; j < M; j++) { ex[j] = left[j] - r2[j]; lin[j] = in[j]; for (int f = 0; f < N; f++) lin[j] -= J[j][f] * (p[f] - m[f]); } std::memcpy(miss, ex, sizeof miss); le.down(ex); le.down(lin); for (int j = 0; j < M; j++) like += .5 * (lin[j] * lin[j] - ex[j] * ex[j]);
+      // bends and the swing stay between open and closed, single joints nearly so, and a finger's two joints keep roughly together
+      const auto past = [](double v, double over) { const double a = std::max(0., std::max(-over - v, v - 1 - over)); return a * a; }; double out_ = past(p[5] + map.swing, 0), wide = 0, gap = 0; for (int f = 0; f < 5; f++) out_ += past(p[f], 0); for (int f = 1; f < 5; f++) { wide += past(p[f] + .5 * p[5 + f], keep[1]) + past(p[f] - .5 * p[5 + f], keep[1]); gap += p[5 + f] * p[5 + f]; }
+      like -= .5 * (out_ / (.02 * .02) + wide / (.05 * .05) + gap * keep[0]); if (near) for (int f = 0; f < 5; f++) if (std::fabs(p[f] - near[5 * t + f]) > .2) like -= 1e6;
+      for (int f = 0; f < N; f++) { const double d = p[f] - m[f]; x.p[f] = p[f]; x.v[f] = mv[f] + G[f][0] * d; x.a[f] = ma[f] + G[f][1] * d; std::memcpy(x.c[f], c[f], sizeof c[f]); } for (int k = 0; k < 6; k++) for (int j = 0; j < M; j++) x.room[k] += K[k][j] * miss[j];
+      if (std::isfinite(like)) lw[i] += like; else { lw[i] = -1e30; std::memset(&x, 0, sizeof x); for (int f = 0; f < N; f++) x.c[f][0] = x.c[f][2] = 1; } }
+    for (int a = 0; a < 6; a++) for (int b = 0; b < 6; b++) for (int j = 0; j < M; j++) CE[a][b] -= K[a][j] * HC[j][b];
+    double top = *std::max_element(lw.begin(), lw.end()), s = 0, s2 = 0; for (int i = 0; i < n; i++) { w[i] = std::exp(lw[i] - top); s += w[i]; } for (double &v : w) v /= s, s2 += v * v; const double sum = top + std::log(s);
+    if (1 / s2 < few) { double lo = 0, hi = 1; for (int go = 0; go < 20; go++) { const double k = (lo + hi) / 2; s = s2 = 0; for (int i = 0; i < n; i++) { w[i] = std::exp(k * (lw[i] - top)); s += w[i]; } for (double &v : w) v /= s, s2 += v * v; (1 / s2 > few ? lo : hi) = k; }      // nearly all are ruled out at once: more gently, as in smooth
+      s = s2 = 0; for (int i = 0; i < n; i++) { w[i] = std::exp(lo * (lw[i] - top)); s += w[i]; } for (int i = 0; i < n; i++) { w[i] /= s; s2 += w[i] * w[i]; lw[i] = std::log(std::max(w[i], 1e-300)) + sum; } }
+    std::fill(u, u + 6, 0.); for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) u[k] += w[i] * h[i].room[k];
+    double c0 = 0; for (int i = 0; i < n; i++) cum[i] = c0 += w[i]; auto draw = [&](int k, auto &&take) { double at = g.u(); int i = 0; for (int j = 0; j < k; j++) { const double want = (j + at) / k; while (i < n - 1 && cum[i] < want) i++; take(j, i); } };
+    if ((t + 1) % every == 0) { draw(show, [&](int j, int i) { std::memcpy(out + (size_t(mark) * show + j) * N, h[i].p, sizeof h[i].p); }); mark++; }
+    if (1 / s2 < n / 2.) { seen += sum - std::log(double(n)); draw(n, [&](int j, int i) { h2[j] = h[i]; }); h.swap(h2); std::fill(lw.begin(), lw.end(), 0.); } }
+  double top = *std::max_element(lw.begin(), lw.end()), s = 0; for (double v : lw) s += std::exp(v - top); return seen + top + std::log(s / n); }
+}
+extern "C" double apartglide(const double *z, int T, int m, const double *tab, const double *mid, int G, double lo, double step, double swing, const double *gyro, int modes, const double *F, const double *Q, const double *link, const double *rate, const double *keep, double noise, int n, int few, int every, int show, const double *near, uint64_t seed, double *out) {
+  if (m == 3) { apart::Map<3> map{tab, mid, G, lo, step, swing}; return apart::follow<3>(z, T, map, gyro, modes, F, Q, link, rate, keep, noise, n, few, every, show, near, seed, out); }
+  apart::Map<6> map{tab, mid, G, lo, step, swing}; return apart::follow<6>(z, T, map, gyro, modes, F, Q, link, rate, keep, noise, n, few, every, show, near, seed, out); }

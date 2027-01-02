@@ -43,7 +43,10 @@ const here = (rel: string) => join(__dirname, rel);
 const hash = (b: Buffer | string) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', mp3: 'audio/mpeg', mp4: 'video/mp4', m4s: 'video/iso.segment', m3u8: 'application/vnd.apple.mpegurl', pdf: 'application/pdf', json: 'application/json', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', bin: 'application/octet-stream' };
-const typeOf = (f: string) => TYPES[f.split('.').pop() ?? ''];
+// Only SIMCAP release assets opt in to ZIP and placement downloads.
+const typeOf = (f: string) => /^SIMCAP-R\d+[A-Z]?-[\w-]+\.zip$/.test(f) ? 'application/zip'
+  : /^SIMCAP-R\d+[A-Z]?-[\w-]+\.csv$/.test(f) ? 'text/csv; charset=utf-8'
+  : TYPES[f.split('.').pop() ?? ''];
 
 /**
  * Nothing is read until it is asked for. The static files are hundreds of MB (the films' frames and streams), and a
@@ -65,6 +68,8 @@ interface Entry { e: Experiment; assets: string; files: Set<string>; page: { pat
 function assetBytes(id: string, name: string): Buffer {
   const file = here(`static/${id}/${name}`);
   if (name.endsWith('.json') && !existsSync(file)) return gunzipSync(readFileSync(file + '.gz'));
+  // The R1 and R3A projects are stored as base64 to allow chunked source writes. Hash and serve the decoded ZIP.
+  if (id === 'simcap' && (name === 'SIMCAP-R1-KiCad.zip' || name === 'SIMCAP-R3A-KiCad.zip') && !existsSync(file)) return Buffer.from(readFileSync(file + '.b64', 'ascii'), 'base64');
   return readFileSync(file);
 }
 /** What this deploy publishes rather than packages (publish.json → the platform copies those source files into the
@@ -100,7 +105,7 @@ function entry(id: string): Entry | null {
     for (const f of pub) files.add(f);
     assets = `/~/${prefix}`;
   } else if (existsSync(dir)) {
-    const names = [...new Set(readdirSync(dir).map(f => f.endsWith('.json.gz') ? f.slice(0, -3) : f).filter(f => typeOf(f)))].sort();
+    const names = [...new Set(readdirSync(dir).map(f => id === 'simcap' && (f === 'SIMCAP-R1-KiCad.zip.b64' || f === 'SIMCAP-R3A-KiCad.zip.b64') ? f.slice(0, -4) : f.endsWith('.json.gz') ? f.slice(0, -3) : f).filter(f => typeOf(f)))].sort();
     const h = createHash('sha256');
     for (const f of names) { h.update(assetBytes(id, f)); files.add(f); }
     assets = `/~/a/${e.id}/${h.digest('hex').slice(0, 16)}/`;

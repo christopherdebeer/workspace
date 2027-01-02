@@ -52,6 +52,115 @@ The same 200 steps, with a third of each batch from the overlapping rules, a thi
 
 **Result (28 December): failed, narrowly.** People new 29.2 and 29.6 % (30.5 needed), gestures 60.4 and 62.4 (61), people daily 47.5 and 49.2, every hand 32.8 and 33.0, old mixed test 32. The ten unseen people: 21 % all five, against 12 for bet 15+ and 15 for their fixed guess; four fingers 36 %. Every hand rose all through the run, so it added skill. People did not move after the first pass. A flat hand and a fist at the start lift the first eleven from 30 to 34 % and the ten from 20 to 26, untrained ([note](/simcap/a/2026-12-28-live-thirds-v1.md)). About $2.40, so about $22 of $23 is spent.
 
+## Three free checks after Astra's second review (28 December, written before they ran)
+**Why:** Astra asks whether bet 16 measures the hand or mostly expects one, and whether the flat hand and fist helps by showing the wearing or only by warming the model up. Both decide the next step, and both are free. Bet 16's two models, no training. The score is all five fingers right. All 21 new people are open now, so they are used together (126 sessions, seconds 11 to 60 for check B).
+
+- **A. What does it take from each sensor?** Same sessions, with the magnetometer's stream taken from another session, held still, or shuffled in time, and the motion sensor's stream the same ways. Prediction for new people (25 % as it is): 12 % with another session's magnetometer, 12 held, 8 shuffled; 22 without the motion sensor. Every hand (34): 2 % with another session's magnetometer. When the magnetometer comes from another session, its answers should fit *that* hand almost as well as its own (23).
+- **B. What does the opening give?** The same 50 seconds after: nothing; ordinary movement; the hand held still; flat, fist, flat; each finger curled in turn; and flat, fist, flat from *another wearing*. Prediction: 23, 25, 25, 30, 32 and 24. **The flat hand and fist stays a proposal only if** it beats the one from another wearing by 3 points or more, with the 95 % interval over people above zero. By construction the four fingers' flat and fist are the same for everyone here, so it cannot be teaching the model a person's range.
+- **C. Does it already know how it is worn?** A straight-line read-out from the model's memory to the true wearing, tried on wearings it was not fitted on. Prediction: it explains under a third of the variation in how the rings sit after 30 seconds. If it explains most of it, a separate part for the wearing has little to add.
+
+**Result (28 December), [note](/simcap/a/2026-12-28-dependence-v1.md).** A: 6 % with another session's magnetometer, and 24 % against that session's hand; 22 without the motion sensor. Every hand 1 %, and 12 without the motion sensor. B: 25, 25, 25, 30, 27 and 19; its own opening beats another wearing's by 10.6 points (7 to 14), for all 21 people, so it stays a proposal. C: about a tenth of how the rings are turned and slid, three quarters of how the puck is turned.
+
+## Free pilot: two ways to learn the wearing (28 December, written before it ran)
+Approved by the owner. **Question:** does knowing better how the device is worn give better fingers, and can the model learn it without a calibration step?
+
+- **Three arms, side by side,** from bet 16's last pass, two models each. The same new hands in the same order, 600 small steps of 24 half-minutes on this processor. `devtools/simcap-wearing-pilot.py`.
+  - **Control:** training goes on unchanged.
+  - **Opening:** every half-minute begins with a flat hand, a fist and a flat hand, about 7 seconds, never quite the same twice.
+  - **Naming:** the control's own sessions, but the model must also say how it is worn: how each ring is turned, tilted and slid, its size, how the puck is turned and where it sits, and the hand's size. A straight line from its memory does the naming, so the network is unchanged. Its weight is set once, before the first step, so that it pulls half as hard as the main loss.
+- **Scores:** the 21 new people (all open now), seconds 11 to 60, after ordinary movement and after their own opening. The other fixed tests as before, with ordinary movement. All five fingers right throughout.
+- **Prediction for the 21 people** (ordinary, then with the opening): control 25 and 30 %; opening 24 and **35**; naming **27** and 32. The memory holds a tenth of how the rings are turned and slid; after naming, a fifth.
+- **Opening passes if** both its models, given the opening, beat the control's models given the same opening by 3 points or more.
+- **Naming passes if** both its models, on ordinary movement, beat the control's by 3 points or more.
+- **Either fails if** daily activities, every hand or gestures (ordinary movement) end more than 3 points under the control's.
+- **Then:** if one passes, one full run on it is proposed. If the naming improves but the fingers do not, knowing the wearing is not what holds people back, and a separate part for it is dropped. If the naming does not improve, small steps cannot teach it. The next check is then whether one sensor can tell it at all.
+- **Limit:** 600 small steps are under 1 % of bet 16. They can show a quick gain, and can miss a slow one.
+
+**Result (29 December), [note](/simcap/a/2026-12-29-wearing-pilot-v1.md): both fail.** The 21 people, ordinary then with the opening: control 25.7 and 30.0, opening 23.6 and 32.6, naming 25.5 and 28.9. Opening beats the control by 2.6 and 2.5 points, and ends 7.1 under it on gestures in one model. Naming: 0.0 and −0.6. The memory's hold on how the rings are turned and slid went from 8 to 10 %, not to a fifth. So the third branch applies: small steps cannot teach it, and the next check is whether one sensor can tell it at all.
+
+## Free check: can one sensor tell at all? (29 December, written before it ran)
+Approved by the owner, who also asked to see how the sensor's values spread and where they collide. No training. **Collision:** two hands that give the same reading, with at least one finger more than .2 apart, the same .2 as in the score.
+
+- **A. Still hands, the wearing known exactly.** For a hand, find the hands that give the same reading to within the sensor's noise. Three numbers cannot fix five fingers, so every hand should have some. How far apart are they, in which fingers, and for which hands? Prediction: over 95 % of hands collide; index and thumb are the best fixed, ring and little the worst.
+- **B. The same hand worn differently.** Ten gestures, 300 wearings. Prediction: one gesture's readings spread wider over wearings than the distance to the next gesture, so a look-up on one still reading names the gesture 60 % of the time, against 100 % with the wearing known.
+- **C. Half a minute of movement.** From the simulator's own slopes, the usual spread of wearings, and how our hands move: how closely could the readings fix each ring, and each finger? A calculation close to the best possible, not a proof. Four cases: ordinary movement; the first 7 seconds known (flat, fist, flat); all movement known; and the wearing known. Prediction for how the rings are turned and slid (the models hold 8 %): 25, 30 and 90 % of the variation.
+- **D. Twin recordings.** Turn or slide a ring, then look for a slightly different movement that gives the same half-minute of readings. If there is one, no model can tell the two apart. Prediction: there is one for the ring and little fingers, not for the index.
+- **When to trust C:** no trained model may know more than it says is possible (5 points of slack), and a real fit with all movement known must come out as close as it says.
+- **Then, for how the rings are turned and slid:**
+  - **half or more could be told** from ordinary movement: the model leaves a lot unread, and teaching it the wearing deserves a proper run;
+  - **under a quarter,** even after the opening: one sensor cannot tell, and rings that always sit the same way are the route;
+  - **between:** compare what learning and fixing would each bring.
+  - **Whatever that says:** if knowing the rings brings the fingers less than 3 points, the rings are not what to work on.
+
+**Result (29 December), [note](/simcap/a/2026-12-29-collisions-v1.md): the rings are not what to work on.**
+- **A:** 99.7 to 100 % of hands collide. The index is the best fixed, the thumb is not.
+- **B:** 69 % of ten gestures named, against 60 predicted.
+- **C, the calculation:** 74 % of how the rings are turned and slid from ordinary movement, 88 after the opening, 100 with all movement known. It passes both of its checks, and is still far too hopeful.
+- **D, done as a blind search** for a hand and a wearing, not by turning one ring at a time: in 8 of 8 recordings a different hand, worn differently, explains the half-minute. It tells nothing of the rings from ordinary movement and 4 % after the opening. So one sensor cannot tell.
+- **What knowing them is worth:** 1.6, 3.1 and 2.6 points for today's models on three tests, 1.1 to 1.9 by the calculation. Under 3 on average, so the last rule decides.
+- **Not foreseen:** told the exact wearing, the search still finds a wrong movement that fits. The reading is what limits us. Uneven magnets look like the first lever worth trying.
+
+## Free search: which five magnets? (29 December, written before it ran)
+Approved by the owner. Free, on this processor. **Question:** with one sensor, today's puck and today's rings, which five magnets let a model get all five fingers right most often?
+
+- **What may change:** how strong each magnet is, up to today's 6 × 3 mm disc and no larger, so the rings and their cups look the same. And which way it points: out of the finger as now, along it, or across it. A disc magnetised across its width does that in the same cup.
+- **What may not:** the sensor, the puck, its strap, where the rings sit, how they turn and slip.
+- **How.** A reading is the sum of what each magnet adds, so each finger's share is worked out once, for thousands of half-minutes, and any set of magnets is then a quick sum.
+  1. **Search:** a small practice model and the magnets learn together, from several starts, on our three kinds of training movement.
+  2. **Check:** new practice models, trained from scratch with the magnets fixed, two for each set. As built is one of the sets.
+  3. **Real discs:** the best set, rounded to discs one can buy.
+  4. **Confirm, once:** that set against as built, in larger practice models with a memory, two of each, from scratch. Four tests the search never sees: the 21 new people, daily activities, every hand (new ones), and the 19 gestures.
+- **Score:** all five fingers within .2 at once, as always. Practice models are far smaller than bet 16's, so only the difference between two sets means anything, not the figure itself.
+- **Pass:** on the 21 new people, both models with the new magnets beat both as built by 3 points or more, and no other test falls. Then a full training run with them is worth proposing.
+- **Fail:** anything less. Then the magnets stay as they are.
+- **Predictions:** strengths alone bring 3 points on training movements, and free directions 5 in all. The index ends weakest and the little finger strongest. New people gain 3, gestures 5.
+- **Also reported:** how often the best answer to one still reading is right, before and after, as in the look-alike check. It does not decide.
+- **Known limits:** it is all simulated, and a small model may like magnets that a large one does not need.
+- **Changed on the way (29 December, before any set was chosen).** The first practice model looked back only 5 seconds. It levelled off at 7.5 % right, and its idea of better magnets was to switch the thumb's off and give up on it. Too weak a judge, so nothing from it is used. Instead:
+  - Practice models have a memory from the start of the half-minute, and see every fourth reading.
+  - **Search:** one such model learns with a new random set of magnets every half-minute, and is told which. It can then judge any set, and the magnets slide to where it does best. As built gets no head start.
+  - **Check** and **confirm** as written: from scratch, magnets fixed, the four sealed tests once.
+- **Changed again, also before any set was chosen.** Astra's review of 29 December asked what the motion sensor really gives. A free test says: mostly how the fingers push the puck, which we simulate from assumed anatomy and never measured. Magnets that lean on it could fail on a real hand. So:
+  - In half of all half-minutes the motion sensor says nothing, in the search and in every practice model. Every test is scored both ways.
+  - **To pass,** the rule above holds with the motion sensor, and without it the new magnets must also beat as built on the 21 new people, in both models.
+
+### Bet 17: a full-size judge for the magnets (29 December, written before it ran)
+Approved by the owner, limit now $27 in all. The owner asked whether the small practice model is a poor stand-in for a fully trained one. It may well be: it gets 12 % right where bet 16 gets 35, and it disagrees with the look-alike calculation about uneven magnets. So the choice is made by a full-size model, and the free search becomes a cross-check. The four sealed tests stay closed until step 2.
+
+**Step 1, about $1.20 to $1.50: one judge.** Bet 16's first model goes on for about an hour, on the same three kinds of hands, with these changes:
+- Every half-minute has another random set of magnets, and the model is told which. A tenth of them are as built. Each half-minute is used twice, with different magnets.
+- Three more inputs: the field on a squeezed scale, so that weak magnets can be read. All new inputs start at zero, so with magnets as built it begins as exactly bet 16.
+- In half of the half-minutes the motion sensor says nothing.
+
+Then the model is frozen and the magnets slide to where it does best, from eight starts at once: four random, one as built, and three where only the strength may change.
+- **The judge is good enough if,** as built and with the motion sensor, it is no more than 4 points below bet 16 on the same 1536 new half-minutes. If not, stop.
+- **The pick:** the set with the best average of the two scores, with and without the motion sensor, that gives no finger up (none more than 5 points below as built). Then rounded to discs one can buy, and checked again.
+- **The rounding** (written on 29 December while the judge was training, before any of its magnets were seen):
+  - Flat discs facing out of the finger, either way up: 6 mm wide and 3, 2, 1.5 or 1 mm thick, or 4 mm wide and 2 or 1 mm thick, N35 or N52.
+  - Discs magnetised across their width, turned to any angle in the ring: N35, 6 mm wide and [3](https://www.digikey.co.uk/en/products/detail/radial-magnets-inc/8996/5126078) or [2.5 mm](https://www.digikey.com/en/products/detail/radial-magnets-inc/9049/6030786) thick.
+  - No tilted discs: they would need a thicker ring.
+  - Each finger gets one of its three nearest discs, whichever the judge does best with on 384 half-minutes. The result is then checked on others.
+- **Step 2 runs only if** that rounded set beats as built by 3 points or more with the motion sensor, and by any amount without it.
+
+**Step 2, about $2.40: the comparison.** From the judge's last pass, four models for about half an hour each: as built and the new set, two of each, on the same hands in pairs. Then the four sealed tests, once.
+- **Pass:** on the 21 new people both new models beat both as built by 3 points or more, and without the motion sensor by any amount. On the other three tests the new pair's average is no more than 1 point lower. Then the magnets change.
+- **Fail:** anything less. Then they stay as they are.
+
+**Predictions:** the judge gets 31 % as built (bet 16: 35), and 20 without the motion sensor. The best set is 4 points better with it and 5 without. The index ends weakest, the little finger strongest. New people gain 3. The small practice model agrees on the weakest finger, but not on the directions.
+
+**Known limits:** one judge, not two. Step 2 starts from a model that has already seen many magnets, so it says which set is better, not how good a model made for one set could get.
+
+**Result (29 December): the magnets stay.** The judge was good enough, 32.4 % as built against bet 16's 34.2. Its best set gained .5 with the motion sensor and .9 without, where 3 were needed, so step 2 does not run. Seven of eight searches ended there, and the free practice model agrees. The four sealed tests were not opened. The predictions of 4 and 5 points were wrong ([note](/simcap/a/2026-12-29-magnet-judge-v1.md)).
+
+### Added after Astra's review: does the motion sensor settle it? (29 December, written before it ran)
+The [look-alike note](/simcap/a/2026-12-29-collisions-v1.md) says half a minute of movement does not settle which hand it was. Its search saw the magnetometer only. The motion sensor also feels the fingers push the puck, which is three more numbers at each moment. Free, same 8 recordings, same search.
+
+- **Two cases,** both kind to the motion sensor (how each finger pushes the puck is known exactly, but for one overall strength): the wrist's own turning known perfectly, or to within 3.7 °/s on each axis at each reading. That is as rough as the calmest of our real recordings with a moving hand.
+- **Prediction:** a wrong movement still explains all 8 in both cases. The found hand is right more often than the 13 % of before: 35 % with the wrist known perfectly, 20 % otherwise.
+- **If instead** the found hand is right more than half the time, the note's claim holds for the magnetometer only, and must say so.
+
+**Result: it does not settle it.** A wrong movement explains 8 of 8 in both cases, as predicted, but its hand is no better than before: right 14 % with the wrist known perfectly, 12 otherwise ([note](/simcap/a/2026-12-29-motion-sensor-v1.md)).
+
 ## Rules
 - One question per bet, chosen because the answer changes what we do next. Prediction and pass mark first.
 - Two models per bet (two seeds; seeds differ by about .003).

@@ -1,0 +1,29 @@
+{
+ "name": "judge-rehearsal",
+ "live": "train",
+ "from": "live-thirds-v1/aligned-1s-seed{seed}/full-20.pt",
+ "seeds": [
+  1
+ ],
+ "passes": 1,
+ "steps": 64,
+ "batch": 192,
+ "make": 1536,
+ "reuse": 2,
+ "lr": 0.001,
+ "warm": 0.1,
+ "kinds": [
+  "rules",
+  "every",
+  "deliberate"
+ ],
+ "limit": 240,
+ "val": 40,
+ "magnets": "any",
+ "slide": {
+  "steps": 10,
+  "pool": 1536,
+  "check": 384,
+  "batch": 48
+ }
+}

@@ -1,0 +1,12 @@
+{
+  "housings": [
+    {"id": "rev3-screw", "name": "REV3, screw top", "file": "SIMCAP-housing-rev3-screw.glb.bin"},
+    {"id": "rev3-screw-pips", "name": "REV3, screw top, button pips", "file": "SIMCAP-housing-rev3-screw-pips.glb.bin", "note": "The button that reaches Rev 3C's two edge buttons."},
+    {"id": "rev3-push", "name": "REV3, push-on top", "file": "SIMCAP-housing-rev3-push.glb.bin"},
+    {"id": "rev3-push-pips", "name": "REV3, push-on top, button pips", "file": "SIMCAP-housing-rev3-push-pips.glb.bin", "note": "The top that reaches Rev 3C's two edge buttons."}
+  ],
+  "boards": [
+    {"id": "r3b", "name": "SIMCAP Rev 3B", "file": "SIMCAP-R3B-board.glb.bin", "note": "Rev 3B: routed, never built."},
+    {"id": "r3c", "name": "SIMCAP Rev 3C", "file": "SIMCAP-R3C-board.glb.bin", "note": "Rev 3C: power switch and two edge buttons. Routed, never built."}
+  ]
+}

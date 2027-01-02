@@ -1,0 +1,297 @@
+{
+ "title": "Build it",
+ "about": "Order the small prints, then put them together",
+ "show": "build",
+ "format": "4.163",
+ "inputs": [
+  "base.strap_w = 20 mm",
+  "1 mm <= base.strap_t <= 1.3 mm",
+  "0.8 mm <= board.pcb_t <= 1.2 mm",
+  "4.9 mm <= board.under <= 5.1 mm",
+  "1 mm <= base.foot_t <= 1.3 mm"
+ ],
+ "buy": [
+  {
+   "name": "Sew-on hook and loop tape, 20 mm wide",
+   "note": "50 mm of hook and 80 mm of loop"
+  },
+  {
+   "name": "Polyester thread"
+  }
+ ],
+ "tools": [
+  "Needle",
+  "Scissors",
+  "Lighter or hot knife, to seal the webbing",
+  "Fine sandpaper",
+  "Two-part epoxy",
+  "Small flat screwdriver",
+  "1 mm pin, such as a straightened paper clip"
+ ],
+ "before": [
+  {
+   "title": "Open your puck",
+   "note": "A coin cell can kill a small child who swallows it. Keep the open puck and any loose cell away from children. If one may have been swallowed, get emergency help at once.\nPeel the soft cover off the black case, and lift the board out. Leave the cell in its holder, and note where the button is.\nThe inside of both bases copies the maker's own case, so you don't need to measure the board for a trial print. If you do, it's drawn {board.pcb_t as length:1} thick, with {board.under as length:1} from the button's top to the board."
+  }
+ ],
+ "making": [
+  {
+   "parts": [
+    "screw_base.part",
+    "screw_ring.part",
+    "base.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "Order the bases and the cap in PETG",
+     "do": [
+      "laptop",
+      "printer_3d"
+     ],
+     "note": "Order them in white PETG with 4 walls, high infill and 0.12 mm layers.\nThe bases stand on their feet, and the cap stands on its flat top. Ask for no supports, above all in the thin slot in each base's wall. It frees the springy strip that carries the board's catch. If the strip has stuck when it comes, run a thin blade along the slot.\nThe cap's rounded edge may come out a little rough near its flat top.\nThey're for a first try of the fit, and nobody has printed these catches yet. If you like it, order again in nylon PA12.\nThe bases are adapted from the Puck.js case by Gordon Williams, Pur3 Ltd, under CC BY-SA 3.0. If you share them, credit him and keep the same licence."
+    }
+   ]
+  },
+  {
+   "parts": [
+    "soft_button.part",
+    "slim_top.part",
+    "soft_button_r3c.part",
+    "slim_top_r3c.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "Order the buttons and slim tops in TPU",
+     "do": [
+      "laptop",
+      "printer_3d"
+     ],
+     "note": "Order them in TPU 95A, in translucent red. The plain button and plain slim top are for the Puck. The two marked REV3C are for the Rev 3C board, with two pips inside that reach its edge buttons.\nThe plain button lies flat with its raised side up. The REV3C one lies on its raised side, with a low support under its rim. Both slim tops stand on their flat tops.\nThe small slots round each button hide under the cap. They let the board's lights shine up into the white cap. How brightly it glows depends on the print.\nThe slim tops are for the plain base, so leave out whichever kind you don't want. They cover the lights with red, so green and blue hardly show through."
+    }
+   ]
+  },
+  {
+   "parts": [
+    "finger_clip.part",
+    "magnet_cover.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "Order the finger clips and covers in PETG",
+     "do": [
+      "laptop",
+      "printer_3d"
+     ],
+     "note": "Order seven clips in white PETG and seven small covers in red PETG, all with 4 walls and 0.12 mm layers. A few spare covers are worth having, because they're tiny.\nEach clip stands on the small flat on its side, and needs supports under the curved edge. Ask for the supports to be taken off, and for none inside the magnet's pocket. The covers lie flat.\nThere are two small, three medium and two large. They spring open, and their ranges nearly meet, so there's no need to measure your fingers.\nThe pockets are for magnets 6 mm across and 3 mm thick. If yours differ, change those two sizes first, in the clip and in the cover.\nWhen they come, smooth off any support marks with fine sandpaper, especially where they touch skin. In white nylon PA12 (SLS) they'd need no supports and should come out smoother."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "title": "Leave the sensor pockets empty",
+   "moves": [
+    {
+     "on": "base",
+     "up": "+z"
+    }
+   ],
+   "note": "The two shallow pockets are for a second magnetometer, for the Puck's board only. Skip them for now: everything works without it. A Rev 3C board carries both sensors itself, so with that they always stay empty.\nTo use one later, you need a LIS2MDL on a board of about 3.2 x 8 mm, no more than 3 mm high with its wires. It goes in before the puck's board, held with a dab of silicone.\nIt needs GND, 3V, D1 and D2, which the maker's v2.1 drawing puts together on one row of holes. Read the names on yours. The other row, D28 to D31, has no power or ground.\nThe pocket right under that row needs only short wires, but sits about 11 mm from the built-in sensor. The pocket across from it is about 24 mm away, which tells near magnets from far ones better. Its wires run about 25 mm round the rim.\nTake the coin cell out before you solder anything to the board.\nKeep every wire flat, insulated, and clear of the coin cell's metal clip."
+  },
+  {
+   "title": "Pull the strap through",
+   "moves": [
+    {
+     "add": "strap",
+     "on": "base",
+     "from": "-z"
+    }
+   ],
+   "note": "Do this on the bare base, before the board goes in.\nSeal the webbing's two ends first, on a heatproof surface, with the coin cell well away from the flame. Pinch the sealed end thin, away from your fingers until it's cool, so that it passes easily.\nPush it in under one hood and down the ramp. Run it flat along the channel underneath, then up the other ramp and out under the other hood. Tweezers help.\nPull it through until both sides are equally long. It lies flat, with no twist or fold, because this part is the cushion on your palm.\nIf it's too tight under a hood, scrape off any sagging plastic inside."
+  },
+  {
+   "title": "Cut the strap to your hand",
+   "note": "Hold the bare base in your palm with the strap side on the skin. Bring both ends round so they overlap about 50 mm on the back of the hand.\nMark where to cut, and take it off your hand.\nCut it, and seal the cut on a heatproof surface. Never seal it on your hand: melted nylon sticks to skin.\nSew the loop tape on the outside of the lower end, and the hook tape on the inside of the upper one. Sew off the hand too."
+  },
+  {
+   "title": "Sew a stop beside each hood",
+   "note": "Without these, the puck can creep along the strap.\nCenter the base on the strap. Just outside each hood, where the strap comes out, sew a folded strip of webbing about 5 mm wide across the top of the strap.\nEach strip should touch the hood, so that it can't pull in under it.\nPull the strap hard both ways. The base may move about 1 mm, no more."
+  },
+  {
+   "title": "Click the board in",
+   "moves": [
+    {
+     "add": "board",
+     "on": "base",
+     "from": "+z",
+     "by": "snap"
+    }
+   ],
+   "note": "This is the Puck's board. A Rev 3C board goes in the same way.\nBefore you start, check that the springy strip at the button's end moves outward a little when you push it with a fingernail.\nHold the board by its edges, with the coin cell facing down. Tip the end away from its button in first, under the two small lips, until it rests on the step. Then press the button's end down until the catch clicks over its edge.\nIt goes in only this way round, so never force it. The button rests on the floor, so that a press on the top works it.\nTurn the base over and shake it gently over something soft. The board should stay in. If it doesn't, don't use the base.\nThis only shows that the catch has clicked. By my estimate a light push with a fingernail opens it, and a drop with the top off could break it. So try the first print with no coin cell in it, and don't count on the catch to keep a cell from a child."
+  },
+  {
+   "title": "Lay the soft button on the wall",
+   "moves": [
+    {
+     "add": "button",
+     "on": "base",
+     "from": "+z"
+    }
+   ],
+   "note": "This is the plain button, for the Puck. The raised side faces up, and the lettering faces the board. Its edge rests on top of the wall all the way round.\nWith a Rev 3C board, use the button marked REV3C. Turn it until its three tabs drop into the three notches in the wall. The two small rings on it are then over the board's edge buttons.\nIts slots leave small gaps under the cap, so keep the puck dry."
+  },
+  {
+   "title": "Screw the cap on",
+   "moves": [
+    {
+     "add": "ring",
+     "on": "base",
+     "from": "+z",
+     "by": "screw"
+    }
+   ],
+   "note": "Set it on straight, and turn it clockwise until it catches, then a little over one turn. Stop when it grips the soft edge, and don't force it. It can end up turned either way, because the cap is round.\nPress the middle. The puck should click. If it's pressed all the time, loosen the cap a little, and tell me.\nThe cap unscrews by hand, and a fingernail opens the catch under it, so a child could get the cell out. A swallowed coin cell can kill, so keep the puck locked away from children, even when it's off.\nTo change the cell, unscrew the cap and lift out the soft button. Push the pin straight down into the small funnel at the button's end of the wall, between the wall and the board. It pushes the catch outward. Lift that end of the board, then slide the board out from under the lips.\nFit a new CR2032 with its + side facing away from the board. Never use a rechargeable LIR2032, because its voltage is too high. A Rev 3C board is meant to guard against a cell put in backwards, but nobody has built one yet, so check it every time. Tape over both faces of the old cell at once, and take it to battery recycling."
+  },
+  {
+   "title": "Or try the push-on version",
+   "moves": [
+    {
+     "add": "plain_base",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": "board_r3c",
+     "on": "plain_base",
+     "from": "+z",
+     "by": "snap"
+    },
+    {
+     "add": "slim_top_r3c",
+     "on": "plain_base",
+     "from": "+z",
+     "by": "snap"
+    }
+   ],
+   "note": "This is the slimmer alternative, with a soft pebble-shaped top. Move the strap and your board over to the plain base in the same way. It has the same lips, catch and pin funnel.\nIt's shown with the Rev 3C board and the slim top marked REV3C. Turn that top until its three tabs find the notches in the wall. Then press it on until its bead snaps into the groove all round.\nPress inside the large circle for the main button, and on a small ring for an edge button. An edge press can work the main button too, so try each one.\nTo take the top off, get a fingertip under it at the scoop on one long side.\nEither top comes off by hand, so keep the puck where children can't reach it."
+  },
+  {
+   "title": "Keep the other two tops",
+   "moves": [
+    {
+     "add": "slim_top",
+     "on": "plain_base",
+     "from": "+z"
+    },
+    {
+     "add": "button_r3c",
+     "on": "base",
+     "from": "+z"
+    }
+   ],
+   "note": "These are for when you swap boards. The plain slim top goes with the Puck on the plain base, and the button marked REV3C goes with a Rev 3C board on the screw base.\nEither board fits either base. Only the soft top has to match the board."
+  },
+  {
+   "title": "Shut a magnet into each clip",
+   "note": "Magnets like these are very dangerous if swallowed. Keep them away from children, pacemakers and other implants, count them, and work with one at a time, because they jump together.\nTry the empty clips on first, and pick one that's snug but not tight for each finger. It sits on the finger's middle bone, and on the thumb's tip bone. Slide it on over the fingertip. Don't pull the arms wide apart, since they can snap.\nMark the north side of each magnet with a pen. A compass needle's south end points to it.\nPut a little epoxy in the pocket, and push the magnet in from the finger's side, with the marked side going in first. North then faces the dot on the outside. Do all five the same way.\nPut epoxy on the magnet and on the cover's edges. Lay the cover in with its slot running along the clip's band, then turn it a quarter with the screwdriver. Its long ends go behind the two lips, and the slot then runs across the band.\nFill over the cover with epoxy, smooth and a little below the skin side, and let it set for a day before it touches skin. Push and twist each cover hard. If it moves, don't wear that clip until you've glued it again.\nPaint the shallow dot outside with red nail varnish, if you like.\nTake a clip off if the finger tingles or changes color, or if the clip cracks.",
+   "moves": [
+    {
+     "add": "clip_small_a",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": "clip_small_b",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": "clip_medium_a",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": "clip_medium_b",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": "clip_medium_c",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": "clip_large_a",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": "clip_large_b",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": "cover_small_a",
+     "on": "clip_small_a",
+     "from": "-y",
+     "by": "snap"
+    },
+    {
+     "add": "cover_small_b",
+     "on": "clip_small_b",
+     "from": "-y",
+     "by": "snap"
+    },
+    {
+     "add": "cover_medium_a",
+     "on": "clip_medium_a",
+     "from": "-y",
+     "by": "snap"
+    },
+    {
+     "add": "cover_medium_b",
+     "on": "clip_medium_b",
+     "from": "-y",
+     "by": "snap"
+    },
+    {
+     "add": "cover_medium_c",
+     "on": "clip_medium_c",
+     "from": "-y",
+     "by": "snap"
+    },
+    {
+     "add": "cover_large_a",
+     "on": "clip_large_a",
+     "from": "-y",
+     "by": "snap"
+    },
+    {
+     "add": "cover_large_b",
+     "on": "clip_large_b",
+     "from": "-y",
+     "by": "snap"
+    }
+   ]
+  },
+  {
+   "title": "Wear it and calibrate",
+   "note": "Put the strap side on your palm, and the end with the dot underneath toward your thumb. For the other hand, turn the whole thing end for end, and tell the software which hand it's on.\nWear it snug and not tight. Loosen it if your hand tingles or changes color, and stop if your skin reacts to the nylon. Wash the strap now and then, because it holds sweat.\nWith no finger magnets near, turn it through every direction for about 30 seconds. Do this again after each battery change, because the cell is steel.\nTake it off to wash, cook, drive or climb, and near machinery. It isn't waterproof.\nThe finger magnets are dangerous if swallowed, and the clips' covers rely partly on glue. Push at each cover before you put its clip on, and don't wear one that moves. Count the clips after use, and lock them and this puck away from children. If one may have been swallowed, go to emergency care at once. Keep them away from pacemakers and other implants."
+  }
+ ],
+ "flexible": [
+  "board",
+  "button",
+  "slim_top",
+  "strap"
+ ]
+}
