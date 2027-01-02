@@ -4,6 +4,7 @@
   KIND: tied      any bend as likely as any other, each finger's joints together: the ladder's first world, to check this method against it
         made      our own made-up movement, joints going their own ways
         people    recorded hands, from the folder in RECORDED (never in this repository); the 10 moments of each session that the ladder marks
+  THUMB=free in the environment: a thumb that no finger ever stops, to see whether the way it is stopped decides anything
   LAYOUTS: any of one,two,four,wide (LAYOUTS below). ERRORS: any of perfect,small,real (ERRORS below), or numbers: uT, and a room that is known
 
 What is plausible is drawn as thousands of hands. The reading is let in little by little: hands that fit worse give way to ones that fit better, and all keep moving about among those that fit as well (simcap-puck-four.cpp). What is left is every hand that could have given the reading, each as often
@@ -16,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); s_ = importlib.util.spec_from
 MID, SIDE = (11.17, -5.02), (5.02, 11.17); ring = lambda by: [(MID[0] + by * x, MID[1] + by * y) for x, y in ((-MID[0], -MID[1]), MID, SIDE, (-SIDE[0], -SIDE[1]))]
 LAYOUTS = dict(one=ring(1)[:1], two=ring(1)[:2], four=ring(1), wide=ring(2)); ALL = ring(1) + ring(2); WHICH = dict(one=[0], two=[0, 1], four=[0, 1, 2, 3], wide=[4, 5, 6, 7])
 ERRORS = dict(perfect=(.5, 0.), small=(2., .01), real=(5., .02)); ROOM, MOST = 2., (3000., 4915., 4915., 4915.)          # uT and share of the field; uT, the room's field; uT, where each chip stops
+if os.environ.get('THUMB') == 'free': _at = L.thumb_at; L.thumb_at = lambda P, w, pts, steps=0: _at(P, w, pts, 0)
 HANDS, MOVES, LEAST = 4000, 4, .2                                                                                    # how many, how often they move at each step, and how small their steps may get
 # three numbers a digit move its ring: the thumb's three joints, a finger's knuckle, second joint and sideways. The last joint does not move the ring; it follows the second
 JOINTS = [0, 1, 2] + [3 + 4 * k + j for k in range(4) for j in (0, 1, 3)]; SIZE = (97, 97, 17); LOW = [0, -10, -10] + [-30, -15, -30] * 4; HIGH = [70, 90, 90] + [95, 125, 30] * 4; STEP = [(b - a) / (SIZE[j % 3] - 1) for j, (a, b) in enumerate(zip(LOW, HIGH))]; Z = np.linspace(-4, 4, 161)
@@ -78,4 +80,4 @@ if __name__ == '__main__':
     torch.set_num_threads(1); out, kind, seed, first, last, layouts, errors = sys.argv[1:8]; like = plausible(kind); res = []
     for k in range(int(first), int(last)):
         t0 = time.time(); res.append(one(kind, int(seed), k, layouts.split(','), errors.split(','), like)); print(kind, k, {n: 10 * sum(v['right']) for n, v in res[-1]['cells'].items()} if kind != 'people' else 'done', round(time.time() - t0), 's', flush=True)
-        json.dump(dict(kind=kind, people=int(seed), hands=HANDS, places={n: [[round(c, 2) for c in p] for p in LAYOUTS[n]] for n in layouts.split(',')}, errors={e: ERRORS.get(e) or [float(e), 0] for e in errors.split(',')}, sessions=res), open(out, 'w'))
+        json.dump(dict(kind=kind, thumb=os.environ.get('THUMB', 'stopped'), people=int(seed), hands=HANDS, places={n: [[round(c, 2) for c in p] for p in LAYOUTS[n]] for n in layouts.split(',')}, errors={e: ERRORS.get(e) or [float(e), 0] for e in errors.split(',')}, sessions=res), open(out, 'w'))

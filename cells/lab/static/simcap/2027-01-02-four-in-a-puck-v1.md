@@ -57,7 +57,28 @@ For four in the puck, on the recorded hands:
 | **Four in the puck** | 89 (83) | 78 (79) | 75 (77) |
 | Four, twice as far apart | 87 (82) | 85 (83) | 78 (80) |
 
-These are flattering: what is plausible was learned from the same kind of movement. The four fingers are right 94 to 100 % of the time throughout, so nearly everything lost is the thumb. The predictions stay as they were.
+These are flattering: what is plausible was learned from the same kind of movement. The four fingers are right 93 to 100 % of the time throughout, so nearly everything lost is the thumb. The predictions stay as they were.
+
+## First result, and a fault in our own world
+The recorded hands, run once, % with every finger right [where it would fall 95 times in 100 with other sessions like these]:
+
+| | perfect | small errors | a real hand's |
+|---|---|---|---|
+| One | 48.8 [37, 59] | 47.5 [35, 58] | 48.8 [36, 60] |
+| Two | 55.4 [42, 67] | 55.0 [42, 66] | 53.3 [41, 64] |
+| **Four in the puck** | 70.0 [59, 80] | 61.2 [49, 72] | **55.8** [43, 67] |
+| Four, twice as far apart | 70.4 [59, 80] | 65.0 [53, 75] | 62.1 [50, 72] |
+
+By the rule that is **partly**. But nearly everything lost is the thumb, right 58 % of the time with four in the puck where the other fingers are right 97 to 100. So we asked why, and found a fault in the world itself.
+
+**Our thumb is stopped in the wrong place.** Since the ladder began, the thumb has been stopped as if the other fingers were always half bent. That lets each finger's magnet be worked out alone. On the recorded hands it pushes the thumb 19 mm aside in a typical moment. Stopped by the fingers where they are, it is pushed .7 mm.
+
+**It decides the answer.** With a thumb that nothing ever stops, four in the puck get 87.5 when perfect and 76.2 with a real hand's errors, which would pass. Two sensors get 71.7 and 65.8. The truth is between: fingers do stop the thumb, about half the time.
+
+## Again, with the thumb stopped where the fingers are
+Written before it was built. The same hands, the same errors, the same rule. The thumb now slides along its path until it clears the fingers where they really are, for the hand that is read and for every hand it is compared with.
+
+*Predicted for four in the puck:* 80 when perfect, 66 with a real hand's errors, so partly again. Two sensors: 64 and 58.
 
 ## What it leaves out
 A finger that pushes the thumb aside: the thumb stops as if the others were half bent. The battery's steel, which sits under the board. How the device is worn being learned rather than told. A ring that slips and a puck that moves. So a pass here says a board is worth designing, not that it would work.
