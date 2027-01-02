@@ -43,5 +43,21 @@ For four in the puck, on the recorded hands:
 
 *Predicted for four in the puck:* 70 when perfect, 45 with a real hand's errors, so partly. Two sensors: 30 and 20. One: 12. Four twice as far apart: 85 and 65. The thumb stays the worst finger everywhere.
 
+## The checks and the practice
+2 January 2027, written before the recorded hands were run.
+
+**The method holds.** In the ladder's first world it gets 99 % with two sensors and 39 [31, 46] with one, where the ladder had 99 and 46. There and in practice it is right about as often as it says it is, which is the test of counting each hand as often as it should be.
+
+**Practice,** 240 moments of made-up movement from 24 wearers, % with every finger right, and in brackets what it said itself:
+
+| | perfect | small errors | a real hand's |
+|---|---|---|---|
+| One | 64 (59) | 62 (59) | 63 (60) |
+| Two | 75 (73) | 73 (75) | 72 (73) |
+| **Four in the puck** | 89 (83) | 78 (79) | 75 (77) |
+| Four, twice as far apart | 87 (82) | 85 (83) | 78 (80) |
+
+These are flattering: what is plausible was learned from the same kind of movement. The four fingers are right 94 to 100 % of the time throughout, so nearly everything lost is the thumb. The predictions stay as they were.
+
 ## What it leaves out
 A finger that pushes the thumb aside: the thumb stops as if the others were half bent. The battery's steel, which sits under the board. How the device is worn being learned rather than told. A ring that slips and a puck that moves. So a pass here says a board is worth designing, not that it would work.
